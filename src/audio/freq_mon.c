@@ -9,6 +9,77 @@ static double us_to_s(uint64_t us) {
     return (double)us / (1000 * 1000);
 }
 
+static bool within_range(double a, double b, double range) {
+
+}
+
+static void freq_mon_print_harmonics(freq_mon_t *mon) {
+    double hc;
+    for (int i = 0; i < HARMONIC_COUNT; i++) {
+        hc = (double)mon->harm_counts[i];
+        printf("    harmonic %i: F=%lf, PW=%lf, T/C=%lf / %li\n", 
+            i, 
+            mon->harm_values[i] / hc, 
+            mon->harm_widths[i] / hc, 
+            mon->harm_values[i], 
+            mon->harm_counts[i]);
+    }
+}
+
+static void freq_mon_merge_harmonics(freq_mon_t *mon) {
+    if (mon->edge_count % HARMONIC_MERGE_DIV == 0) {
+        for (int a = 0; a < HARMONIC_COUNT; a++) {
+            double aw = mon->harm_widths[a] / (double)mon->harm_counts[a];
+            double range = aw * HARMONIC_MERGE_RANGE;
+            for (int b = a + 1; b < HARMONIC_COUNT; b++) {
+                if (mon->harm_counts[b] == 0) {
+                    break;
+                } else if (a == b) {
+                    continue;
+                }
+
+                double bw = mon->harm_widths[b] / (double)mon->harm_counts[b];
+                int sanity = 0;
+
+                while (bw > (aw - range) && bw < (aw + range)) {
+                    sanity++;
+                    if (sanity > 10) {
+                        printf("ERROR: while loop sanity check failed!\n");
+                        return;
+                    }
+                    // merge the two
+                    // printf("merging harmonics %i and %i...\n", a, b);
+                    // freq_mon_print_harmonics(mon);
+
+                    mon->harm_counts[a] += mon->harm_counts[b];
+                    mon->harm_values[a] += mon->harm_values[b];
+                    mon->harm_widths[a] += mon->harm_widths[b];
+
+                    for (int i = b; i < HARMONIC_COUNT; i++) {
+                        // shift remaining values over
+                        if (i == HARMONIC_COUNT - 1) {
+                            // printf("clearing harmonic %i...\n", i);
+                            mon->harm_counts[i] = 0;
+                            mon->harm_values[i] = 0;
+                            mon->harm_widths[i] = 0;
+                            // freq_mon_print_harmonics(mon);
+                            break;
+                        } else {
+                            // printf("shifting harmonic left from %i to %i...\n", i + 1, i);
+                            mon->harm_counts[i] = mon->harm_counts[i + 1];
+                            mon->harm_values[i] = mon->harm_values[i + 1];
+                            mon->harm_widths[i] = mon->harm_widths[i + 1];
+                            // freq_mon_print_harmonics(mon);
+                        }
+                    }
+
+                    bw = mon->harm_widths[b] / (double)mon->harm_counts[b];
+                }
+            }
+        }
+    }
+}
+
 static void freq_mon_reset(freq_mon_t *mon) {
     mon->was_idle = true;
     mon->init_count = 0;
@@ -20,13 +91,12 @@ static void freq_mon_reset(freq_mon_t *mon) {
     mon->edge_count = 0;
     mon->print_elapsed = 0;
     mon->skip_count = 0;
-    // for (int i = 0; i < ROLLING_COUNT; i++) {
-    //     mon->freqs[i] = 0;
-    // }
+
     for (int i = 0; i < HARMONIC_COUNT; i++) {
         mon->harm_counts[i] = 0;
         mon->harm_values[i] = 0;
         mon->harm_widths[i] = 0;
+        // mon->harm_last[i] = 0;
     }
 }
 
@@ -47,10 +117,10 @@ static void freq_mon_update(freq_mon_t *mon, bool rising, bool falling) {
         return;
     }
     
-    if (rising && falling) {
-        mon->skip_count++;
-        return;
-    }
+    // if (rising && falling) {
+    //     mon->skip_count++;
+    //     return;
+    // }
     
     mon->print_elapsed += elapsed;
     mon->last = now;
@@ -70,39 +140,52 @@ static void freq_mon_update(freq_mon_t *mon, bool rising, bool falling) {
             mon->avg_freq = (mon->total + mon->freq) / (double)mon->edge_count;
             mon->total += mon->avg_freq;
 
-            if (mon->freq == 0) {
-                printf("ERROR: got 0 freq from %lf / %lf\n", (double)mon->edge_count, us_to_s(now - mon->start));
-                return;
-            }
+            if (mon->edge_count > ROLLING_COUNT) {
+                // if (mon->freq == 0) {
+                //     printf("ERROR: got 0 freq from %lf / %lf\n", (double)mon->edge_count, us_to_s(now - mon->start));
+                //     return;
+                // }
 
-            // Measure pulse width. Rising edge indicates the end of the harmonic.
-            printf("got pulse width of: %lf sec\n", elapsed);
+                // Measure pulse width. Rising edge indicates the end of the harmonic.
+                // printf("got pulse width of: %lf sec\n", elapsed);
 
-            int harm_index = -1;
+                int harm_index = -1;
 
-            for (int i = 0; i < HARMONIC_COUNT; i++) {
-                if (mon->harm_widths[i] == 0) {
-                    // If we find an empty value, we've reached the end of our tracked widths
-                    mon->harm_widths[i] = elapsed;
-                    harm_index = i;
-                    break;
-                } else {
-                    double avg = mon->harm_widths[i] / (double)mon->harm_counts[i];
-                    double range = avg * .25;
-                    if (elapsed > (avg - range) && elapsed < (avg + range)) {
-                        mon->harm_widths[i] += elapsed;
+                for (int i = 0; i < HARMONIC_COUNT; i++) {
+                    if (mon->harm_widths[i] == 0) {
+                        // If we find an empty value, we've reached the end of our tracked widths
+                        mon->harm_widths[i] = elapsed;
                         harm_index = i;
                         break;
+                    } else {
+                        double avg = mon->harm_widths[i] / (double)mon->harm_counts[i];
+                        double range = avg * HARMONIC_WIDTH_RANGE;
+                        if (elapsed > (avg - range) && elapsed < (avg + range)) {
+                            mon->harm_widths[i] += (mon->harm_widths[i] + elapsed) / (double)mon->harm_counts[i];
+                            // mon->harm_widths[i] += elapsed;
+                            harm_index = i;
+                            break;
+                        }
                     }
                 }
-            }
 
-            if (harm_index < 0) {
-                printf("ERROR: failed to find harm_index for pulse: %lf", elapsed);
-            }
+                if (harm_index < 0) {
+                    // printf("ERROR: failed to find harm_index for pulse: %lf\n", elapsed);
+                    // freq_mon_print_harmonics(mon);
+                    return;
+                }
 
-            mon->harm_values[harm_index] += mon->freq;
-            mon->harm_counts[harm_index]++;
+                // double harm_elapsed = us_to_s(now - mon->harm_last[harm_index]);
+                // double harm_freq = 1.0 / harm_elapsed;
+                // mon->harm_last[harm_index] = now;
+                mon->harm_counts[harm_index]++;
+                mon->harm_values[harm_index] += mon->freq;
+                // mon->harm_values[harm_index] += ((mon->harm_values[harm_index] + mon->freq) / (double)mon->harm_counts[harm_index]);
+
+                if (mon->edge_count % HARMONIC_MERGE_DIV == 0) {
+                    // freq_mon_merge_harmonics(mon);
+                }
+            }
 
 
 
@@ -175,15 +258,6 @@ void freq_mon_end(freq_mon_t *mon) {
 
 void freq_mon_print(freq_mon_t *mon) {
     printf("FREQ=%lf, T/C=%lf/%i, skipped=%i, elapsed=%lf\n", mon->avg_freq, mon->total, mon->edge_count, mon->skip_count, us_to_s(time_us_64() - mon->start));
-    double hc;
-    for (int i = 0; i < HARMONIC_COUNT; i++) {
-        hc = (double)mon->harm_counts[i];
-        printf("    harmonic %i: F=%lf, PW=%lf, T/C=%lf / %li\n", 
-            i, 
-            mon->harm_values[i] / hc, 
-            mon->harm_widths[i] / hc, 
-            mon->harm_values[i], 
-            mon->harm_counts[i]);
-    }
+    freq_mon_print_harmonics(mon);
     printf("\n\n");
 }
