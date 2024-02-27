@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include "pico/stdlib.h"
-#include "freq_mon.h"
+#include "t3/freq_mon.h"
 
 static freq_mon_t current;
 
