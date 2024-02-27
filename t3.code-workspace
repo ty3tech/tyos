@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"files.associations": {
+			"memory": "c",
+			"random": "c",
+			"stdlib.h": "c"
+		}
+	}
+}
