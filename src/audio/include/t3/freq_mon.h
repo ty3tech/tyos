@@ -7,8 +7,9 @@
 #define IDLE_ELAPSED .25
 #define FIRST_SAMPLES 0
 #define PRINT_FREQ .1
-#define HARMONIC_COUNT 4
-#define MONITOR_EDGE GPIO_IRQ_EDGE_FALL
+#define HARMONIC_COUNT 5
+// #define MONITOR_EDGE GPIO_IRQ_EDGE_FALL | GPIO_IRQ_EDGE_RISE
+#define MONITOR_EDGE GPIO_IRQ_EDGE_RISE
 #define STRING_LEN .66
 
 typedef struct {
@@ -23,9 +24,11 @@ typedef struct {
     double print_elapsed;
     double avg_freq;
     double freq;
+    int32_t skip_count;
     // double freqs[ROLLING_COUNT];
-    uint32_t duty_counts[HARMONIC_COUNT];
-    double duty_values[HARMONIC_COUNT];
+    uint32_t harm_counts[HARMONIC_COUNT];
+    double harm_widths[HARMONIC_COUNT];
+    double harm_values[HARMONIC_COUNT];
 } freq_mon_t;
 
 freq_mon_t* freq_mon_begin(uint pin);
