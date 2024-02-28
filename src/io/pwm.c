@@ -5,7 +5,7 @@
 #include "hardware/gpio.h"
 
 #include "t3/io.h"
-#include "t3/pwmout.h"
+#include "t3/pwm.h"
 
 uint32_t target_slice_frequencies[NUM_PWM_SLICES];
 uint32_t slice_variable_frequency;
@@ -60,7 +60,7 @@ void pwmout_never_reset(uint8_t slice, uint8_t ab_channel) {
 void common_hal_pwmio_pwmout_never_reset(pwmio_pwmout_obj_t *self) {
     pwmout_never_reset(self->slice, self->ab_channel);
 
-    never_reset_pin_number(self->pin->number);
+    never_reset_pin_number(self->pin);
 }
 
 void pwmout_reset(void) {
@@ -217,7 +217,7 @@ void pwmio_pwmout_set_top(pwmio_pwmout_obj_t *self, uint16_t top) {
 
 void common_hal_pwmio_pwmout_set_frequency(pwmio_pwmout_obj_t *self, uint32_t frequency) {
     if (frequency == 0 || frequency > (common_hal_mcu_processor_get_frequency() / 2)) {
-        mp_arg_error_invalid(MP_QSTR_frequency);
+        raise_error
     }
 
     target_slice_frequencies[self->slice] = frequency;

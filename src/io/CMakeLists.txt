@@ -1,5 +1,5 @@
 pack(h_list)
-t3_add_headers_library(t3_devices ${h_list})
+t3_add_headers_library(t3_io ${h_list})
 
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/io.c
@@ -11,6 +11,6 @@ pack(lib_list
     # hardware_pwm
 )
 
-t3_add_impl_library(t3_devices ${src_list} ${lib_list})
+t3_add_impl_library(t3_io ${src_list} ${lib_list})
 
-t3_mirrored_target_link_libraries(t3_devices INTERFACE hardware_pwm)
+t3_mirrored_target_link_libraries(t3_io INTERFACE hardware_pwm)

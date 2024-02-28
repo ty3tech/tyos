@@ -2,8 +2,7 @@
 
 #include <stdlib.h>
 #include "pico/stdlib.h"
-
-typedef void (*output_pin_action)(output_pin_t *pin);
+#include "t3/core.h"
 
 typedef struct {
     uint pin;

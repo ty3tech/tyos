@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include "pico/stdlib.h"
+#include "t3/core.h"
 
 #define IDLE_ELAPSED .25
 #define FIRST_SAMPLES 10

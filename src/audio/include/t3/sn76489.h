@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include "pico/stdlib.h"
+#include "t3/core.h"
 
 #define CLK_SPEED SYS_CLK_MHZ / 80
 
