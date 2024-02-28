@@ -8,7 +8,9 @@ pack(src_list
 )
 
 pack(lib_list
-    hardware_pwm
+    # hardware_pwm
 )
 
 t3_add_impl_library(t3_devices ${src_list} ${lib_list})
+
+t3_mirrored_target_link_libraries(t3_devices INTERFACE hardware_pwm)

@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include "pico/stdlib.h"
+#include "hardware/pwm.h"
 
 typedef enum pwmout_result_t {
     PWMOUT_OK,

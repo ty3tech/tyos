@@ -15,7 +15,6 @@ void raise_error_type(uint err_type) {
 
 void raise_error_type_msg(uint err_type, char *msg, ...) {
     va_list valist;
-    raise_error_msg("ERROR[%i]: %s", ...);
-    str sad;
-    snprintf()
+    // raise_error_msg("ERROR[%i]: %s", ...);
+    snprintf(msg, sizeof(valist), valist);
 }

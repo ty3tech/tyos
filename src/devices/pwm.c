@@ -1,12 +1,11 @@
 #include <stdlib.h>
 #include "pico/stdlib.h"
-#include "t3/pwm.h"
-
 #include "hardware/platform_defs.h"
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
-#include "hardware/pwm.h"
-#include "t3"
+
+#include "t3/io.h"
+#include "t3/pwmout.h"
 
 uint32_t target_slice_frequencies[NUM_PWM_SLICES];
 uint32_t slice_variable_frequency;
