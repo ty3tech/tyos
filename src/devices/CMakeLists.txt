@@ -1,4 +1,5 @@
-t3_add_headers_library(t3_devices)
+pack(h_list)
+t3_add_headers_library(t3_devices ${h_list})
 
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/io.c

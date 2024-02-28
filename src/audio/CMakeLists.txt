@@ -1,4 +1,8 @@
-t3_add_headers_library(t3_audio)
+pack(h_list
+    $ENV{T3_SRC_DIR}/devices/io.h
+)
+
+t3_add_headers_library(t3_audio ${h_list})
 
 
 pack(src_list

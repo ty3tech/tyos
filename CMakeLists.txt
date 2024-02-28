@@ -1,11 +1,9 @@
 cmake_minimum_required(VERSION 3.12)
 
-
+# Allows functions to propagate output variables
 cmake_policy(SET CMP0140 NEW)
 
-
 # Pull in SDK (must be before project)
-# include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 message("including pico_sdk")
 include(pico_sdk_import.cmake)
 
@@ -19,29 +17,6 @@ set(CMAKE_CXX_STANDARD 17)
 include(cmake/utils.cmake)
 
 set(ENV{T3_SRC_DIR} "${CMAKE_CURRENT_LIST_DIR}/src")
-# set(CACHE EMPTY "")
-# dump_env_variables()
-# dump_scope_variables()
-
-# set(CMAKE_CXX_VISIBLITY_PRESET hidden)
-# set(CMAKE_VISIBILITY_INLINE_HIDDEN YES)
-
-# include(GenerateExportHeader)
-# include(CMakePackageConfigHelpers)
-
-# configure_package_config_file (
-#   ${CMAKE_CURRENT_SOURCE_DIR}/t3Config.cmake.in
-#   ${CMAKE_CURRENT_BINARY_DIR}/t3Config.cmake
-#   INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/t3
-# )
-
-# write_basic_package_version_file(
-#     ${CMAKE_CURRENT_BINARY_DIR}/t3ConfigVersion.cmake
-#     VERSION ${PROJECT_VERSION}
-#     COMPATIBILITY SameMajorVersion
-# )
-
-# install("${CMAKE_INSTALL_LIBDIR}/cmake/t3/t3ConfigVersion.cmake")
 
 set(DPICO_BOARD "pico_w")
 set(DWIFI_SSID "whatamesh")
@@ -55,8 +30,6 @@ endif()
 
 message("Initializing the SDK")
 pico_sdk_init()
-
-# include(example_auto_set_url.cmake)
 
 message("adding src dir")
 add_subdirectory(src)
