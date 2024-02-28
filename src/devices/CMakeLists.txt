@@ -1,0 +1,13 @@
+t3_add_headers_library(t3_devices)
+
+pack(src_list
+    ${CMAKE_CURRENT_LIST_DIR}/io.c
+    ${CMAKE_CURRENT_LIST_DIR}/pwm.c
+    ${CMAKE_CURRENT_LIST_DIR}/sn74hc595.c
+)
+
+pack(lib_list
+    hardware_pwm
+)
+
+t3_add_impl_library(t3_devices ${src_list} ${lib_list})

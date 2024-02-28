@@ -1,7 +1,48 @@
 if (NOT TARGET _t3_utils_marker)
     add_library(_t3_utils_marker INTERFACE)
 
-    message("registering utility functions")
+
+    function(log msg)
+        string(CONCAT __msg "  ||== T3 ==|| " ${msg})
+        # set(argv_count ${ARGC})
+
+        # math(EXPR argv_count "${argv_count} - 1" OUTPUT_FORMAT DECIMAL)
+        # foreach(i RANGE 1 ${argv_count})
+        #     message("argv${i} is ${ARGV${i}}")
+        #     string(APPEND __msg ${ARGV${i}})
+        # endforeach()
+
+        message(${__msg})
+        unset(__msg)
+    endfunction()
+
+    log("registering utility functions")
+
+    function(dump_scope_variables)
+        message("")
+        message("******** SCOPE VARIABLES ********")
+        get_cmake_property(_variableNames VARIABLES)
+        list (SORT _variableNames)
+        foreach (_variableName ${_variableNames})
+            if (CMAKE_ARGV0)
+                unset(MATCHED)
+                string(REGEX MATCH ${CMAKE_ARGV0} MATCHED ${_variableName})
+                if (NOT MATCHED)
+                    continue()
+                endif()
+            endif()
+            message(STATUS "${_variableName}=${${_variableName}}")
+        endforeach()
+        message("")
+    endfunction()
+
+
+    function(dump_env_variables)
+        message("")
+        message("******** ENV VARIABLES ********")
+        execute_process(COMMAND "${CMAKE_COMMAND}" "-E" "environment")
+        message("")
+    endfunction()
 
 
     # call add_subdirectory(subdir) unless SKIP_SUBDIR evaluates to true
@@ -42,20 +83,50 @@ if (NOT TARGET _t3_utils_marker)
     endfunction()
 
 
+    function(t3_add_headers_library target)
+        if (NOT TARGET ${target}_headers)
+            log("adding headers lib: ${target}_headers")
+            add_library(${target}_headers INTERFACE)
+
+            set(src_list $ENV{T3_SRC_DIR}/core.h)
+            if(${ARGC} GREATER 1)
+                list(APPEND src_list ${ARGV1})
+            endif()
+            
+            foreach (src IN LISTS src_list)
+                log("  adding source file: ${src}")
+            endforeach()
+
+            target_sources(${target}_headers INTERFACE ${src_list})
+            target_include_directories(${target}_headers INTERFACE ${CMAKE_CURRENT_LIST_DIR}/include)
+        endif()
+    endfunction()
+
+
     # create an INTERFACE library named target, and define LIB_TARGET=1 (upper case) as a compile option
     # and make it dependent on a pre-existing corresponding _headers library
     # optional arg NOFLAG will skip the LIB_TARGET definition
-    function(t3_add_impl_library target)
-        add_library(${target} INTERFACE)
-        string(TOUPPER ${target} TARGET_UPPER)
-        if (${ARGC} GREATER 1)
-            if (NOT "${ARGV1}" STREQUAL "NOFLAG")
-                message(FATAL_ERROR "Unknown parameter ${ARGV1}")
-            endif()
-        else()
+    function(t3_add_impl_library target src_list lib_list)
+        if (NOT TARGET ${target})
+            log("adding impl lib: ${target}")
+            add_library(${target} INTERFACE)
+            string(TOUPPER ${target} TARGET_UPPER)
+
+            unpack(src_list ${src_list})
+            list(PREPEND src_list $ENV{T3_SRC_DIR}/core.c)
+            foreach (src IN LISTS src_list)
+                log("  adding source file: ${src}")
+            endforeach()
+            target_sources(${target} INTERFACE ${src_list})
             target_compile_definitions(${target} INTERFACE LIB_${TARGET_UPPER}=1)
+
+            unpack(lib_list ${lib_list})
+            list(PREPEND lib_list ${target}_headers)
+            foreach (lib IN LISTS lib_list)
+            log("  adding link lib: ${lib}")
+            endforeach()
+            target_link_libraries(${target} INTERFACE ${lib_list})
         endif()
-        target_link_libraries(${target} INTERFACE ${target}_headers)
     endfunction()
 
     # create an INTERFACE library named target along with associated header, and define LIB_TARGET=1 (upper case) as a compile option
@@ -80,26 +151,39 @@ if (NOT TARGET _t3_utils_marker)
     endmacro()
 
 
-    function(dump_cmake_variables)
-        get_cmake_property(_variableNames VARIABLES)
-        list (SORT _variableNames)
-        foreach (_variableName ${_variableNames})
-            if (CMAKE_ARGV0)
-                unset(MATCHED)
-                string(REGEX MATCH ${CMAKE_ARGV0} MATCHED ${_variableName})
-                if (NOT MATCHED)
-                    continue()
+    function(pack var_name)
+        set(nargs ${ARGC})
+        set(${var_name} " ")
+        foreach(i RANGE 1 ${nargs})
+            set(val "${ARGV${i}}")
+            string(REPLACE " " "" val "${val}")
+            string(REPLACE ";" "" val "${val}")
+            string(REPLACE "\n" "" val "${val}")
+
+            if (NOT ${val} EQUAL "")
+                # message("PACKING val: ${val}")
+                if (i EQUAL 1)
+                    string(APPEND ${var_name} "${val}")
+                else()
+                    string(APPEND ${var_name} ",${val}")
                 endif()
             endif()
-            message(STATUS "${_variableName}=${${_variableName}}")
         endforeach()
+        return(PROPAGATE ${var_name})
     endfunction()
 
-    function(dump_env_variables)
-        execute_process(COMMAND "${CMAKE_COMMAND}" "-E" "environment")
+    
+    function(unpack var_name value)
+        # message("UNPACKING ${${var_name}}")
+        string(REPLACE " " "" ${var_name} ${${var_name}})
+        string(REPLACE "\n" "" ${var_name} "${${var_name}}")
+        string(REPLACE "," ";" ${var_name} "${${var_name}}")
+        return(PROPAGATE ${var_name})
     endfunction()
+    
 
     set(T3_PROMOTE_COMMON_SCOPE_VARS
+            T3_SRC_DIR
             T3_INCLUDE_DIRS
             T3_SDK_POST_LIST_DIRS
             T3_SDK_POST_LIST_FILES
@@ -107,3 +191,4 @@ if (NOT TARGET _t3_utils_marker)
             T3_RP2040_CONFIG_HEADER_FILES
     )
 endif()
+

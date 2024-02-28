@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.12)
 
 
+cmake_policy(SET CMP0140 NEW)
+
+
 # Pull in SDK (must be before project)
 # include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 message("including pico_sdk")
@@ -14,6 +17,11 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 
 include(cmake/utils.cmake)
+
+set(ENV{T3_SRC_DIR} "${CMAKE_CURRENT_LIST_DIR}/src")
+# set(CACHE EMPTY "")
+# dump_env_variables()
+# dump_scope_variables()
 
 # set(CMAKE_CXX_VISIBLITY_PRESET hidden)
 # set(CMAKE_VISIBILITY_INLINE_HIDDEN YES)
