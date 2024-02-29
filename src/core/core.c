@@ -6,44 +6,34 @@
 #include "pico/stdlib.h"
 #include "t3/core.h"
 
-static jmp_buf *err_handler;
-static char buffer[255];
-
-static void print_error_msg(char *msg, ...) {
-    va_list valist;
-    char buffer[255];
-    
-    snprintf(buffer, sizeof(buffer), msg);
-}
+jmp_buf *_core_err_handler = NULL;
+char _core_err_buffer[255];
 
 static void handle_error(int retval) {
-    if (err_handler != NULL) {
-        longjmp(*err_handler, retval);
+    if (_core_err_handler != NULL) {
+        printf("jumping to err_handler: %i\n", _core_err_handler);
+        longjmp(*_core_err_handler, retval);
     }
 }
 
-bool set_error_handler(jmp_buf *buf) {
-    err_handler = buf;
-    printf("err_handler set to %i\n", buf);
-    return setjmp(*buf) != 0;
+int set_error_handler(jmp_buf *buf) {
+    _core_err_handler = buf;
+    printf("err_handler set to: %i\n", _core_err_handler);
+    return setjmp(*_core_err_handler);
 }
 
 void raise_error_msg(char *msg, ...) {
     va_list vl;
     va_start(vl, msg);
-    // printf("ERROR: %s\n", msg);
-    // int len = vsnprintf(buffer, sizeof(buffer), msg, vl);
     void *a = va_arg(vl, void*);
 
     if (a == NULL) {
         printf("[ERROR] %s\n", msg);
     } else {
-        int len = vsprintf(buffer, msg, vl);
-        printf("[ERROR] %.*s\n", len, buffer);
-        // vprintf(msg, vl);
+        int len = vsprintf(_core_err_buffer, msg, vl);
+        printf("[ERROR] %.*s\n", len, _core_err_buffer);
     }
 
-    // snprintf(buffer, len, )
     va_end(vl);
     handle_error(-1);
 }

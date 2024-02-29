@@ -2,9 +2,9 @@
 #include "pico/stdlib.h"
 #include "t3/freq_mon.h"
 
-static freq_mon_t *current = NULL;
-static uint8_t instances_count = 0;
-static freq_mon_t *instances = NULL;
+freq_mon_t *_freq_mon_current = NULL;
+uint8_t _freq_mon_instances_count = 0;
+freq_mon_t *_freq_mon_instances = NULL;
 
 static double us_to_s(uint64_t us) {
     return (double)us / (1000 * 1000);
@@ -107,7 +107,7 @@ static void freq_mon_update(freq_mon_t *mon) {
     if (mon->last > 0) {
         if (elapsed > IDLE_ELAPSED) {
             freq_mon_reset(mon);
-            // printf("resetting monitor...\n\n");
+            printf("resetting monitor...\n\n");
             return;
         }
     }
@@ -172,9 +172,9 @@ static void freq_mon_update(freq_mon_t *mon) {
 }
 
 static freq_mon_t *find_instance(uint gpio) {
-    for (uint8_t i = 0; i < instances_count; i++) {
-        if (instances[i].pin == gpio) {
-            return &instances[i];
+    for (uint8_t i = 0; i < _freq_mon_instances_count; i++) {
+        if (_freq_mon_instances[i].pin == gpio) {
+            return &_freq_mon_instances[i];
         }
     }
     return NULL;
@@ -187,13 +187,12 @@ static void on_edge_change(uint gpio, uint32_t event_mask) {
         raise_error_msg("unable to find freq_mon for gpio: %i", gpio);
     }
 
-    if (!sem_acquire_timeout_us(mon->lock, 500)) {
+    if (sem_acquire_timeout_us(mon->lock, 500)) {
+        freq_mon_update(mon);
+        sem_release(mon->lock);
+    } else {
         raise_error_msg("on_edge_change failed to acquire lock");
     }
-
-    freq_mon_update(mon);
-
-    sem_release(mon->lock);
 }
 
 bool freq_mon_is_idle(freq_mon_t *mon) {
@@ -201,35 +200,32 @@ bool freq_mon_is_idle(freq_mon_t *mon) {
 }
 
 freq_mon_t* freq_mon_begin(uint pin) {
-    
     freq_mon_t *mon = malloc(sizeof(freq_mon_t));
-    // freq_mon_t mon = { 
-    //     .lock = malloc(sizeof(semaphore_t)),
-    //     .pin = pin 
-    // };
     mon->lock = malloc(sizeof(semaphore_t));
     mon->pin = pin;
 
-    if (instances == NULL) {
-        instances = mon;
+    if (_freq_mon_instances == NULL) {
+        _freq_mon_instances = mon;
     } else {
-        freq_mon_t *tmp = malloc((instances_count + 1) * sizeof(freq_mon_t));
-        for (int i = 0; i < instances_count; i++) {
-            tmp[i] = instances[i];
+        freq_mon_t *tmp = malloc((_freq_mon_instances_count + 1) * sizeof(freq_mon_t));
+        for (int i = 0; i < _freq_mon_instances_count; i++) {
+            tmp[i] = _freq_mon_instances[i];
         }
-        tmp[instances_count] = *mon;
-        free(instances);
-        instances = tmp;
+        tmp[_freq_mon_instances_count] = *mon;
+        free(_freq_mon_instances);
+        _freq_mon_instances = tmp;
     }
 
-    instances_count++;
+    _freq_mon_instances_count++;
 
-    current = mon;
-    freq_mon_t *comp = &instances[instances_count - 1];
+    _freq_mon_current = mon;
+    freq_mon_t *comp = &_freq_mon_instances[_freq_mon_instances_count - 1];
 
     sem_init(mon->lock, 1, 1);
 
     gpio_set_irq_enabled_with_callback(pin, MONITOR_EDGE, true, &on_edge_change);
+
+    printf("initialized freq_mon on pin %i\n", pin);
     return mon;
 }
 
