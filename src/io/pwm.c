@@ -30,7 +30,7 @@ static uint32_t _mask(uint8_t slice, uint8_t ab_channel) {
     return 1 << (slice * AB_CHANNELS_PER_SLICE + ab_channel);
 }
 
-bool pwmio_claim_slice_ab_channels(uint8_t slice) {
+bool pwm_claim_slice_ab_channels(uint8_t slice) {
     uint32_t channel_use_mask_a = _mask(slice, 0);
     uint32_t channel_use_mask_b = _mask(slice, 1);
 
@@ -46,24 +46,24 @@ bool pwmio_claim_slice_ab_channels(uint8_t slice) {
     return true;
 }
 
-void pwmio_release_slice_ab_channels(uint8_t slice) {
+void pwm_release_slice_ab_channels(uint8_t slice) {
     uint32_t channel_mask = _mask(slice, 0);
     channel_use &= ~channel_mask;
     channel_mask = _mask(slice, 1);
     channel_use &= ~channel_mask;
 }
 
-void pwmout_never_reset(uint8_t slice, uint8_t ab_channel) {
+void pwm_never_reset(uint8_t slice, uint8_t ab_channel) {
     never_reset_channel |= _mask(slice, ab_channel);
 }
 
-void common_hal_pwmio_pwmout_never_reset(pwmio_pwmout_obj_t *self) {
-    pwmout_never_reset(self->slice, self->ab_channel);
+void pwmout_never_reset(pwmout_t *self) {
+    pwm_never_reset(self->slice, self->ab_channel);
 
     never_reset_pin_number(self->pin);
 }
 
-void pwmout_reset(void) {
+void pwm_reset(void) {
     // Reset all slices
     for (size_t slice = 0; slice < NUM_PWM_SLICES; slice++) {
         bool reset = true;
@@ -115,26 +115,26 @@ pwmout_result_t pwmout_allocate(uint8_t slice, uint8_t ab_channel, bool variable
     return PWMOUT_OK;
 }
 
-pwm_create_result_t common_hal_pwmio_pwmout_construct(uint pin, uint16_t duty, uint32_t frequency, bool variable_frequency) {
-    claim_pin(pin);
+pwmout_create_result_t pwmout_create(uint pin, uint16_t duty, uint32_t frequency, bool variable_frequency) {
+    // claim_pin(pin);
 
-    pwm_create_result_t result;
+    pwmout_create_result_t result;
 
-    if (frequency == 0 || frequency > (common_hal_mcu_processor_get_frequency() / 2)) {
+    if (frequency == 0 || frequency > (clock_get_hz(clk_sys) / 2)) {
         result.code = PWMOUT_INVALID_FREQUENCY;
         return result;
     }
 
-    pwmio_pwmout_obj_t *self = malloc(sizeof(pwmio_pwmout_obj_t));
+    pwmout_t *self = malloc(sizeof(pwmout_t));
     self->pin = pin;
     self->variable_frequency = variable_frequency;
     self->duty_cycle = duty;
-    // pwmio_pwmout_obj_t self = { 
+    // pwmout_t self = { 
     //     .pin = pin, 
     //     .variable_frequency = variable_frequency,  
     //     .duty_cycle = duty 
     // };
-    result.pwm = self;
+    result.pwmout = self;
 
     uint8_t slice = pwm_gpio_to_slice_num(pin);
     uint8_t ab_channel = pwm_gpio_to_channel(pin);
@@ -150,12 +150,12 @@ pwm_create_result_t common_hal_pwmio_pwmout_construct(uint pin, uint16_t duty, u
     if (target_slice_frequencies[slice] != frequency) {
         // Reset the counter and compare values.
         pwm_hw->slice[slice].ctr = PWM_CH0_CTR_RESET;
-        common_hal_pwmio_pwmout_set_duty_cycle(&self, duty);
-        common_hal_pwmio_pwmout_set_frequency(&self, frequency);
+        pwmout_set_duty_cycle(self, duty);
+        pwmout_set_frequency(self, frequency);
         pwm_set_enabled(slice, true);
     } else {
-        common_hal_pwmio_pwmout_set_frequency(&self, frequency);
-        common_hal_pwmio_pwmout_set_duty_cycle(&self, duty);
+        pwmout_set_frequency(self, frequency);
+        pwmout_set_duty_cycle(self, duty);
     }
 
     // Connect to the pad last to avoid any glitches from changing settings.
@@ -164,7 +164,7 @@ pwm_create_result_t common_hal_pwmio_pwmout_construct(uint pin, uint16_t duty, u
     return result;
 }
 
-bool common_hal_pwmio_pwmout_deinited(pwmio_pwmout_obj_t *self) {
+bool pwmout_deinited(pwmout_t *self) {
     return self->is_disposed == true;
 }
 
@@ -180,16 +180,7 @@ void pwmout_free(uint8_t slice, uint8_t ab_channel) {
     }
 }
 
-void common_hal_pwmio_pwmout_deinit(pwmio_pwmout_obj_t *self) {
-    if (common_hal_pwmio_pwmout_deinited(self)) {
-        return;
-    }
-    pwmout_free(self->slice, self->ab_channel);
-    reset_pin_number(self->pin);
-    self->pin = NULL;
-}
-
-extern void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uint16_t duty) {
+extern void pwmout_set_duty_cycle(pwmout_t *self, uint16_t duty) {
     self->duty_cycle = duty;
     // Do arithmetic in 32 bits to prevent overflow.
     uint16_t compare_count;
@@ -204,26 +195,26 @@ extern void common_hal_pwmio_pwmout_set_duty_cycle(pwmio_pwmout_obj_t *self, uin
     pwm_set_chan_level(self->slice, self->ab_channel, compare_count);
 }
 
-uint16_t common_hal_pwmio_pwmout_get_duty_cycle(pwmio_pwmout_obj_t *self) {
+uint16_t pwmout_get_duty_cycle(pwmout_t *self) {
     return self->duty_cycle;
 }
 
-void pwmio_pwmout_set_top(pwmio_pwmout_obj_t *self, uint16_t top) {
-    self->actual_frequency = common_hal_mcu_processor_get_frequency() / top;
+void pwmout_set_top(pwmout_t *self, uint16_t top) {
+    self->actual_frequency = clock_get_hz(clk_sys) / top;
     self->top = top;
     pwm_set_clkdiv_int_frac(self->slice, 1, 0);
     pwm_set_wrap(self->slice, self->top);
 }
 
-void common_hal_pwmio_pwmout_set_frequency(pwmio_pwmout_obj_t *self, uint32_t frequency) {
-    if (frequency == 0 || frequency > (common_hal_mcu_processor_get_frequency() / 2)) {
-        raise_error
+void pwmout_set_frequency(pwmout_t *self, uint32_t frequency) {
+    if (frequency == 0 || frequency > (clock_get_hz(clk_sys) / 2)) {
+        // raise_error
     }
 
     target_slice_frequencies[self->slice] = frequency;
 
     // For low frequencies use the divider to give us full resolution duty_cycle.
-    if (frequency <= (common_hal_mcu_processor_get_frequency() / (1 << 16))) {
+    if (frequency <= (clock_get_hz(clk_sys) / (1 << 16))) {
         // Compute the divisor. It's an 8 bit integer and 4 bit fraction. Therefore,
         // we compute everything * 16 for the fractional part.
         // This is 1 << 12 because 4 bits are the * 16.
@@ -242,24 +233,33 @@ void common_hal_pwmio_pwmout_set_frequency(pwmio_pwmout_obj_t *self, uint32_t fr
         pwm_set_clkdiv_int_frac(self->slice, div16 / 16, div16 % 16);
         pwm_set_wrap(self->slice, self->top);
     } else {
-        uint32_t top = common_hal_mcu_processor_get_frequency() / frequency;
-        self->actual_frequency = common_hal_mcu_processor_get_frequency() / top;
+        uint32_t top = clock_get_hz(clk_sys) / frequency;
+        self->actual_frequency = clock_get_hz(clk_sys) / top;
         self->top = MIN(MAX_TOP, top);
         pwm_set_clkdiv_int_frac(self->slice, 1, 0);
         // Set TOP register. For 100% duty cycle, CC must be set to TOP+1.
         pwm_set_wrap(self->slice, self->top);
     }
-    common_hal_pwmio_pwmout_set_duty_cycle(self, self->duty_cycle);
+    pwmout_set_duty_cycle(self, self->duty_cycle);
 }
 
-uint32_t common_hal_pwmio_pwmout_get_frequency(pwmio_pwmout_obj_t *self) {
+uint32_t pwmout_get_frequency(pwmout_t *self) {
     return self->actual_frequency;
 }
 
-bool common_hal_pwmio_pwmout_get_variable_frequency(pwmio_pwmout_obj_t *self) {
+bool pwmout_get_variable_frequency(pwmout_t *self) {
     return self->variable_frequency;
 }
 
-const uint common_hal_pwmio_pwmout_get_pin(pwmio_pwmout_obj_t *self) {
+const uint pwmout_get_pin(pwmout_t *self) {
     return self->pin;
+}
+
+void pwmout_dispose(pwmout_t *self) {
+    if (pwmout_deinited(self)) {
+        return;
+    }
+    pwmout_free(self->slice, self->ab_channel);
+    // reset_pin_number(self->pin);
+    self->pin = -1;
 }

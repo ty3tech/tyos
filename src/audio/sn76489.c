@@ -1,25 +1,195 @@
 // https://github.com/maxint-rd/mxUnifiedSN76489/tree/master
 // https://github.com/allenhuffman/MusicSequencerTest/tree/master
 
-#include <stdlib.h>
-#include "pico/stdlib.h"
+#include "t3/core.h"
 #include "t3/sn76489.h"
 #include "t3/pwm.h"
+#include "hardware/divider.h"
+#include "hardware/clocks.h"
+#include "pico/divider.h"
 
 
-sn76589_t sn76589_create(uint clock, uint ce, uint we) {
-    sn76589_t self = { .clock = clock, .ce = ce };
+#define CLK_SPEED       div_u32u32(clock_get_hz(clk_sys), 80)
+#define TIMEOUT_US      1000000
 
-    gpio_set_function(clock, GPIO_FUNC_PWM);
-    uint slice_num = pwm_gpio_to_slice_num(clock);
-    pwm_config config = pwm_get_default_config();
-    pwm_config_set_clkdiv(&config, 80.f);
-    pwm_set_wrap(slice_num, 0xffff);
-    pwm_set_chan_level(slice_num, PWM_CHAN_A, 0xffff / 2);
+#define MAX_FREQ_N      0b1111111111
 
-    gpio_init(ce);
-    gpio_set_dir(ce, GPIO_OUT);
-    gpio_pull_up(ce);
+#define LATCH_BYTE      0b1
+#define DATA_BYTE       0b0
+
+#define REG_NOISE       0b11
+#define MODE_TONE       0b0
+#define MODE_ATTEN      0b1
+
+
+static void validate_channel(uint8_t channel) {
+    if (channel < 0 || channel > 3) {
+        raise_error_msg("invalid channel: %i, must be between 0 and 3", channel);
+    }
+}
+
+static void validate_atten(uint8_t atten) {
+    if (atten < 0 || atten > 15) {
+        raise_error_msg("invalid atten: %i, must be between 0 and 15", atten);
+    }
+}
+
+static void validate_freq(uint16_t freq) {
+    if (freq < MIN_FREQ || freq > MAX_FREQ) {
+        raise_error_msg("invalid freq: %i, must be between %i and %i", freq, MIN_FREQ, MAX_FREQ);
+    }
+}
+
+static void validate_noise(uint8_t noise_type, uint8_t shift_rate) {
+    if (noise_type < 0 || noise_type > 1) {
+        raise_error_msg("invalid noise_type: %i, must be between 0 and 1", noise_type);
+    }
+    if (shift_rate < 0 || shift_rate > 3) {
+        raise_error_msg("invalid shift_rate: %i, must be between 0 and 3", shift_rate);
+    }
+}
+
+static void await_ready(sn76589_t *self, bool value) {
+    uint32_t start = time_us_32();
+    
+    while (input_pin_get_active(self->rdy) != value && time_us_32() - start < TIMEOUT_US) {
+        sleep_us(5);
+
+        if (time_us_32() - start > TIMEOUT_US) {
+            raise_error_msg("timeout in await_ready");
+            return;
+        }
+    }
+}
+
+static void write_next_byte(sn76589_t *self, uint8_t b) {
+    await_ready(self, true);
+
+    if (self->outputs != NULL) {
+        for (uint8_t i = 0; i < OUTPUT_PIN_COUNT; i++) {
+            gpio_put(self->outputs[i].pin, ((b & (1 << i)) >> i) > 0);
+        }
+    } else if (self->shift_reg != NULL) {
+        raise_error_msg("shift_reg not yet implemented");
+    } else {
+        raise_error_msg("SN76489AN requires either shift_reg or outputs");
+    }
+
+    sleep_us(1);
+    output_pin_set_active(self->ce, true);
+    sleep_us(1);
+    output_pin_set_active(self->we, true);
+
+    await_ready(self, true);
+    
+    output_pin_set_active(self->ce, false);
+    sleep_us(1);
+    output_pin_set_active(self->we, false);
+}
+
+static void init_output_pins(sn76589_t *self) {
+    for (int i = 0; i < OUTPUT_PIN_COUNT; i++) {
+        // any init to do here?
+    }
+}
+
+static void init_output_shift_reg() {
+    // any init to do here?
+}
+
+static bool is_disposed(sn76589_t *self) {
+    return self->clock == NULL;
+}
+
+sn76589_t *sn76589_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, output_pin_t outputs[8], sn74hc595_t *shift_reg) {
+    pwmout_create_result_t result = pwmout_create(clock_pin, 0xffff / 2, CLK_SPEED, false);
+
+    if (result.code != PWMOUT_OK) {
+        raise_error_msg("error creating pwmout: %i", result.code);
+    }
+
+    sn76589_t *self = malloc(sizeof(sn76589_t));
+    self->clock = result.pwmout;
+    self->ce = output_pin_create(ce_pin, false, false);
+    self->we = output_pin_create(we_pin, false, false);
+    self->rdy = input_pin_create(rdy_pin, true);
+    self->outputs = outputs;
+    self->shift_reg = shift_reg;
+
+    if (self->outputs != NULL) {
+        init_output_pins(self);
+    } else if (self->shift_reg != NULL) {
+        init_output_shift_reg(self);
+    } else {
+        raise_error_msg("SN76489AN requires either shift_reg or outputs");
+    }
+
+    // for (int i = 0; i < 8; i++) {
+    //     output_pin_t *out = output_pin_create(ce_pin, false, false);
+    // }
+
+    // gpio_set_function(clock_pin, GPIO_FUNC_PWM);
+    // uint slice_num = pwm_gpio_to_slice_num(clock_pin);
+    // pwm_config config = pwm_get_default_config();
+    // pwm_config_set_clkdiv(&config, 80.f);
+    // pwm_set_wrap(slice_num, 0xffff);
+    // pwm_set_chan_level(slice_num, PWM_CHAN_A, 0xffff / 2);
 
     return self;
+}
+
+void sn76489_set_atten(sn76589_t *self, uint8_t channel, uint8_t atten) {
+    validate_channel(channel);
+    validate_atten(atten);
+
+    uint8_t b = (LATCH_BYTE << 7) | (channel << 5) | MODE_ATTEN << 4 | (0b00001111 & atten);
+    write_next_byte(self, b);
+}
+
+void sn76589_set_noise(sn76589_t *self, uint8_t noise_type, uint8_t shift_rate) {
+    validate_noise(noise_type, shift_rate);
+
+    uint8_t b = (LATCH_BYTE << 7) | (REG_NOISE << 5) | (noise_type << 2) | shift_rate;
+    write_next_byte(self, b);
+}
+
+void sn76589_set_tone(sn76589_t *self, uint8_t channel, uint16_t freq) {
+    validate_channel(channel);
+    validate_freq(freq);
+
+    uint32_t n = div_u32u32(div_u32u32(CLK_SPEED, freq), 32);
+
+    if (n > MAX_FREQ_N) {
+        raise_error_msg("freq n must be less than %i", MAX_FREQ_N);
+    }
+
+    uint8_t lb = (LATCH_BYTE << 7) | (channel << 5) | (MODE_TONE << 4) | (n & 0b00001111);
+    uint8_t db = (n >> 4) & 0b00111111 | (DATA_BYTE << 7); // Unnecessary but demonstrates the data byte placement.
+
+    write_next_byte(self, lb);
+    write_next_byte(self, db);
+}
+
+void sn76589_dispose(sn76589_t *self) {
+    if (!is_disposed(self)) {
+        pwmout_dispose(self->clock);
+        output_pin_dispose(self->ce);
+        output_pin_dispose(self->we);
+        input_pin_dispose(self->rdy);
+        self->clock = NULL;
+        self->ce = NULL;
+        self->we = NULL;
+        self->rdy = NULL;
+
+        if (self->outputs != NULL) {
+            for (int i = 0; i < OUTPUT_PIN_COUNT; i++) {
+                output_pin_t p = self->outputs[i];
+                output_pin_dispose(&p);
+            }
+            self->outputs = NULL;
+        } else if (self->shift_reg != NULL) {
+            sn74hc595_dispose(self->shift_reg);
+            self->shift_reg = NULL;
+        }
+    }
 }

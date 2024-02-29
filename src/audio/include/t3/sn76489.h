@@ -1,19 +1,29 @@
 #pragma once
 
-#include <stdlib.h>
-#include "pico/stdlib.h"
 #include "t3/core.h"
+#include "t3/io.h"
+#include "t3/pwm.h"
+#include "t3/sn74hc595.h"
 
-#define CLK_SPEED SYS_CLK_MHZ / 80
 
-#define NUM_CHANNELS 4
-#define MAX_ATTEN 0b1110
-#define ATTEN_MUTE 0b1111
+#define NUM_CHANNELS        4
+#define MAX_ATTEN           0b1110
+#define ATTEN_MUTE          0b1111
+#define OUTPUT_PIN_COUNT    8
+#define MIN_FREQ            div_u32u32(div_u32u32(CLK_SPEED, MAX_FREQ_N), 32)
+#define MAX_FREQ            div_u32u32(CLK_SPEED, 32)
 
 typedef struct {
-    uint clock;
-    uint ce;
-    uint we;
-    uint rdy;
-
+    pwmout_t *clock;
+    output_pin_t *ce;
+    output_pin_t *we;
+    input_pin_t *rdy;
+    output_pin_t *outputs;
+    sn74hc595_t *shift_reg;
 } sn76589_t;
+
+sn76589_t *sn76589_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, output_pin_t outputs[8], sn74hc595_t *shift_reg);
+void sn76489_set_atten(sn76589_t *self, uint8_t channel, uint8_t atten);
+void sn76589_set_noise(sn76589_t *self, uint8_t noise_type, uint8_t shift_rate);
+void sn76589_set_tone(sn76589_t *self, uint8_t channel, uint16_t freq);
+void sn76589_dispose(sn76589_t *self);

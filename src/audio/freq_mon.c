@@ -3,6 +3,7 @@
 #include "t3/freq_mon.h"
 
 static freq_mon_t current;
+static freq_mon_t *instances;
 
 static double us_to_s(uint64_t us) {
     return (double)us / (1000 * 1000);

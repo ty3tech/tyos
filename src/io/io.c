@@ -12,13 +12,55 @@ static void output_pin_on(output_pin_t *output) {
     gpio_put(output->pin, output->active_high);
 }
 
-output_pin_t output_pin_create(uint pin, bool active_high) {
-    output_pin_t output = { 
-        .pin = pin, 
-        .active_high = active_high,
-    };
+static bool pin_is_disposed(uint pin) {
+    return pin == -1;
+}
+
+output_pin_t *output_pin_create(uint pin, bool active_high, bool init_active) {
+    output_pin_t *output = malloc(sizeof(output_pin_t)); 
+    output->pin = pin;
+    output->active_high = active_high;
+
+    gpio_init(pin);
+    gpio_set_dir(pin, true);
+    output_pin_set_active(output, init_active);
 
     return output;
+}
+
+input_pin_t *input_pin_create(uint pin, bool active_high) {
+    input_pin_t *input = malloc(sizeof(input_pin_t)); 
+    input->pin = pin;
+    input->active_high = active_high;
+
+    gpio_init(pin);
+    gpio_set_dir(pin, false);
+
+    return input;
+}
+
+bool output_pin_get_active(output_pin_t *output) {
+    if (output->active_high) {
+        return gpio_get(output->pin);
+    } else {
+        return !gpio_get(output->pin);
+    }
+}
+
+void output_pin_set_active(output_pin_t *output, bool is_active) {
+    if (output->active_high) {
+        gpio_put(output->pin, is_active);
+    } else {
+        gpio_put(output->pin, !is_active);
+    }
+}
+
+bool input_pin_get_active(input_pin_t *input) {
+    if (input->active_high) {
+        return gpio_get(input->pin);
+    } else {
+        return !gpio_get(input->pin);
+    }
 }
 
 void never_reset_pin_number(uint8_t pin_number) {
@@ -27,4 +69,20 @@ void never_reset_pin_number(uint8_t pin_number) {
     }
 
     never_reset_pins |= 1 << pin_number;
+}
+
+void output_pin_dispose(output_pin_t *output) {
+    if (!pin_is_disposed(output->pin)) {
+        gpio_deinit(output->pin);
+        output->pin = -1;
+        free(output);
+    }
+}
+
+void input_pin_dispose(input_pin_t *input) {
+    if (!pin_is_disposed(input->pin)) {
+        gpio_deinit(input->pin);
+        input->pin = -1;
+        free(input);
+    }
 }
