@@ -3,6 +3,7 @@
 #include "t3/freq_mon.h"
 
 static freq_mon_t current;
+static uint8_t instances_count = 0;
 static freq_mon_t *instances;
 
 static double us_to_s(uint64_t us) {
@@ -167,6 +168,16 @@ static void freq_mon_update(freq_mon_t *mon) {
         //     mon->print_elapsed = 0;
         // }
     }
+}
+
+static freq_mon_t *find_instance(uint gpio) {
+    for (uint8_t i = 0; i < instances_count; i++) {
+        if (instances[i].pin == gpio) {
+            return &instances[i];
+        }
+    }
+    raise_error_msg("unable to find freq_mon for gpio: %i", gpio);
+    return NULL;
 }
 
 static void on_edge_change(uint gpio, uint32_t event_mask) {
