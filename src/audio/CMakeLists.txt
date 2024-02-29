@@ -12,6 +12,7 @@ pack(src_list
 )
 pack(lib_list
     hardware_pwm
+    pico_sync_sem
 )
 
 t3_add_impl_library(t3_audio ${src_list} ${lib_list})

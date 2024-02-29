@@ -2,7 +2,10 @@
 
 #include <stdlib.h>
 #include "pico/stdlib.h"
+#include "pico/sem.h"
+
 #include "t3/core.h"
+
 
 #define IDLE_ELAPSED .25
 #define FIRST_SAMPLES 10
@@ -14,6 +17,7 @@
 #define HARMONIC_MERGE_DIV 50
 
 typedef struct {
+    semaphore_t *lock;
     uint pin;
     double total;
     uint32_t init_count;
