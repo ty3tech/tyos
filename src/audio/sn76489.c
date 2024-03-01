@@ -49,7 +49,7 @@ static void validate_noise(uint8_t noise_type, uint8_t shift_rate) {
     }
 }
 
-static void await_ready(sn76589_t *self, bool value) {
+static void await_ready(sn76489_t *self, bool value) {
     uint32_t start = time_us_32();
     
     while (input_pin_get_active(self->rdy) != value && time_us_32() - start < TIMEOUT_US) {
@@ -62,32 +62,33 @@ static void await_ready(sn76589_t *self, bool value) {
     }
 }
 
-static void write_next_byte(sn76589_t *self, uint8_t b) {
+static void write_next_byte(sn76489_t *self, uint8_t b) {
     await_ready(self, true);
+
+    self->buf[0] = b;
+    printf("sn76489 writing byte: %i\n", self->buf[0]);
 
     if (self->outputs != NULL) {
         for (uint8_t i = 0; i < OUTPUT_PIN_COUNT; i++) {
             gpio_put(self->outputs[i].pin, ((b & (1 << i)) >> i) > 0);
         }
     } else if (self->shift_reg != NULL) {
-        raise_error_msg("shift_reg not yet implemented");
+        sn74hc595_write_blocking(self->shift_reg, self->buf);
     } else {
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }
 
-    sleep_us(1);
+    sleep_us(10);
     output_pin_set_active(self->ce, true);
-    sleep_us(1);
     output_pin_set_active(self->we, true);
 
     await_ready(self, true);
     
     output_pin_set_active(self->ce, false);
-    sleep_us(1);
     output_pin_set_active(self->we, false);
 }
 
-static void init_output_pins(sn76589_t *self) {
+static void init_output_pins(sn76489_t *self) {
     for (int i = 0; i < OUTPUT_PIN_COUNT; i++) {
         // any init to do here?
     }
@@ -97,18 +98,18 @@ static void init_output_shift_reg() {
     // any init to do here?
 }
 
-static bool is_disposed(sn76589_t *self) {
+static bool is_disposed(sn76489_t *self) {
     return self->clock == NULL;
 }
 
-sn76589_t *sn76589_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, output_pin_t outputs[8], sn74hc595_t *shift_reg) {
+sn76489_t *sn76489_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, sn74hc595_t *shift_reg, output_pin_t outputs[8]) {
     pwmout_create_result_t result = pwmout_create(clock_pin, 0xffff / 2, CLK_SPEED, false);
 
     if (result.code != PWMOUT_OK) {
         raise_error_msg("error creating pwmout: %i", result.code);
     }
 
-    sn76589_t *self = malloc(sizeof(sn76589_t));
+    sn76489_t *self = malloc(sizeof(sn76489_t));
     self->clock = result.pwmout;
     self->ce = output_pin_create(ce_pin, false, false);
     self->we = output_pin_create(we_pin, false, false);
@@ -138,7 +139,7 @@ sn76589_t *sn76589_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin
     return self;
 }
 
-void sn76489_set_atten(sn76589_t *self, uint8_t channel, uint8_t atten) {
+void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten) {
     validate_channel(channel);
     validate_atten(atten);
 
@@ -146,14 +147,14 @@ void sn76489_set_atten(sn76589_t *self, uint8_t channel, uint8_t atten) {
     write_next_byte(self, b);
 }
 
-void sn76589_set_noise(sn76589_t *self, uint8_t noise_type, uint8_t shift_rate) {
+void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate) {
     validate_noise(noise_type, shift_rate);
 
     uint8_t b = (LATCH_BYTE << 7) | (REG_NOISE << 5) | (noise_type << 2) | shift_rate;
     write_next_byte(self, b);
 }
 
-void sn76589_set_tone(sn76589_t *self, uint8_t channel, uint16_t freq) {
+void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
     validate_channel(channel);
     validate_freq(freq);
 
@@ -170,7 +171,7 @@ void sn76589_set_tone(sn76589_t *self, uint8_t channel, uint16_t freq) {
     write_next_byte(self, db);
 }
 
-void sn76589_dispose(sn76589_t *self) {
+void sn76489_dispose(sn76489_t *self) {
     if (!is_disposed(self)) {
         pwmout_dispose(self->clock);
         output_pin_dispose(self->ce);
@@ -187,7 +188,8 @@ void sn76589_dispose(sn76589_t *self) {
                 output_pin_dispose(&p);
             }
             self->outputs = NULL;
-        } else if (self->shift_reg != NULL) {
+        }
+        if (self->shift_reg != NULL) {
             sn74hc595_dispose(self->shift_reg);
             self->shift_reg = NULL;
         }

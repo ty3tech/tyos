@@ -18,10 +18,10 @@ include(cmake/utils.cmake)
 
 set(ENV{T3_SRC_DIR} "${CMAKE_CURRENT_LIST_DIR}/src")
 
-set(DPICO_BOARD "pico_w")
-set(DWIFI_SSID "whatamesh")
-set(DWIFI_PASSWORD "gA2of96yQsgk")
-set(CMAKE_BUILD_TYPE "Debug")
+# set(DPICO_BOARD "pico")
+# set(DWIFI_SSID "whatamesh")
+# set(DWIFI_PASSWORD "gA2of96yQsgk")
+# set(CMAKE_BUILD_TYPE "Debug")
 
 
 if (PICO_SDK_VERSION_STRING VERSION_LESS "1.3.0")

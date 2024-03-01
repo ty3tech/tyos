@@ -20,10 +20,11 @@ typedef struct {
     input_pin_t *rdy;
     output_pin_t *outputs;
     sn74hc595_t *shift_reg;
-} sn76589_t;
+    uint8_t buf[1];
+} sn76489_t;
 
-sn76589_t *sn76589_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, output_pin_t outputs[8], sn74hc595_t *shift_reg);
-void sn76489_set_atten(sn76589_t *self, uint8_t channel, uint8_t atten);
-void sn76589_set_noise(sn76589_t *self, uint8_t noise_type, uint8_t shift_rate);
-void sn76589_set_tone(sn76589_t *self, uint8_t channel, uint16_t freq);
-void sn76589_dispose(sn76589_t *self);
+sn76489_t *sn76489_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, sn74hc595_t *shift_reg, output_pin_t outputs[8]);
+void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten);
+void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate);
+void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq);
+void sn76489_dispose(sn76489_t *self);
