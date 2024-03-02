@@ -17,6 +17,7 @@ typedef struct {
 
 typedef struct {
     spi_inst_t *spi;
+    sn74hc595_pin_config_t *pin_config;
     size_t chain_length;
     uint baud_rate;
     uint8_t *data;
@@ -31,10 +32,11 @@ typedef struct {
 } sn74hc595_pin_t;
 
 
-void *sn74hc595_create(uint clock, uint latch, uint mosi, size_t chain_length);
+void *sn74hc595_create(pin_number_t ser, pin_number_t srclk, pin_number_t rclk, pin_number_t srclr, pin_number_t oe, size_t chain_length);
 sn74hc595_t *sn74hc595_create_spi_default(size_t chain_length);
 sn74hc595_t *sn74hc595_create_spi(spi_inst_t *spi, uint baud_rate, size_t chain_length);
-void sn74hc595_write_blocking(sn74hc595_t *self, uint8_t *data);
+void sn74hc595_write_byte_blocking(sn74hc595_t *self, uint8_t data);
+void sn74hc595_write_blocking(sn74hc595_t *self, uint8_t *data, uint8_t len);
 void sn74hc595_dispose(sn74hc595_t *self);
 
 sn74hc595_pin_t *sn74hc595_get_pin(sn74hc595_t *self, uint pin_num);

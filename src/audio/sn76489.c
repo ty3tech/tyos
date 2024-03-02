@@ -65,15 +65,14 @@ static void await_ready(sn76489_t *self, bool value) {
 static void write_next_byte(sn76489_t *self, uint8_t b) {
     await_ready(self, true);
 
-    self->buf[0] = b;
-    printf("sn76489 writing byte: %i\n", self->buf[0]);
+    printf("sn76489 writing byte: %i\n", b);
 
     if (self->outputs != NULL) {
         for (uint8_t i = 0; i < OUTPUT_PIN_COUNT; i++) {
             gpio_put(self->outputs[i].pin, ((b & (1 << i)) >> i) > 0);
         }
     } else if (self->shift_reg != NULL) {
-        sn74hc595_write_blocking(self->shift_reg, self->buf);
+        sn74hc595_write_byte_blocking(self->shift_reg, b);
     } else {
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }

@@ -1,6 +1,8 @@
 pack(h_list)
 t3_add_headers_library(t3_io ${h_list})
 
+pico_generate_pio_header(t3_io_headers ${CMAKE_CURRENT_LIST_DIR}/sn74hc595.pio)
+
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/io.c
     ${CMAKE_CURRENT_LIST_DIR}/pwm.c
@@ -14,4 +16,4 @@ pack(lib_list
 
 t3_add_impl_library(t3_io ${src_list} ${lib_list})
 
-t3_mirrored_target_link_libraries(t3_io INTERFACE hardware_pwm hardware_spi)
+t3_mirrored_target_link_libraries(t3_io INTERFACE hardware_pwm hardware_spi hardware_pio)
