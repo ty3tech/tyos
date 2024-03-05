@@ -10,42 +10,48 @@
 
 
 #define TIMEOUT_US      1000000
-
 #define MAX_FREQ_N      0b1111111111
-
 #define LATCH_BYTE      0b1
 #define DATA_BYTE       0b0
-
 #define REG_NOISE       0b11
 #define MODE_TONE       0b0
 #define MODE_ATTEN      0b1
 
 
-static void validate_channel(uint8_t channel) {
+static bool validate_channel(uint8_t channel) {
     if (channel < 0 || channel > 3) {
         raise_error_msg("invalid channel: %i, must be between 0 and 3", channel);
+        return false;
     }
+    return true;
 }
 
-static void validate_atten(uint8_t atten) {
+static bool validate_atten(uint8_t atten) {
     if (atten < 0 || atten > 15) {
         raise_error_msg("invalid atten: %i, must be between 0 and 15", atten);
+        return false;
     }
+    return true;
 }
 
-static void validate_freq(uint16_t freq) {
-    if (freq < MIN_FREQ || freq > MAX_FREQ) {
-        raise_error_msg("invalid freq: %i, must be between %i and %i", freq, MIN_FREQ, MAX_FREQ);
+static bool validate_freq(sn76489_t *self, uint16_t freq) {
+    if (freq < self->min_tone || freq > self->max_tone) {
+        raise_error_msg("invalid freq: %i, must be between %i and %i", freq, self->min_tone, self->max_tone);
+        return false;
     }
+    return true;
 }
 
-static void validate_noise(uint8_t noise_type, uint8_t shift_rate) {
+static bool validate_noise(uint8_t noise_type, uint8_t shift_rate) {
     if (noise_type < 0 || noise_type > 1) {
         raise_error_msg("invalid noise_type: %i, must be between 0 and 1", noise_type);
+        return false;
     }
     if (shift_rate < 0 || shift_rate > 3) {
         raise_error_msg("invalid shift_rate: %i, must be between 0 and 3", shift_rate);
+        return false;
     }
+    return true;
 }
 
 static void await_ready(sn76489_t *self, bool value) {
@@ -65,8 +71,6 @@ static void await_ready(sn76489_t *self, bool value) {
 
 static void write_next_byte(sn76489_t *self, uint8_t b) {
     await_ready(self, true);
-
-    printf("sn76489 writing byte: %i\n", b);
 
     if (self->outputs != NULL) {
         for (uint8_t i = 0; i < OUTPUT_PIN_COUNT; i++) {
@@ -106,20 +110,33 @@ static bool is_disposed(sn76489_t *self) {
     return self->clock == NULL;
 }
 
-sn76489_t *sn76489_create(pin_number_t clock_pin, pin_number_t we_pin, pin_number_t ce_pin, pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
-    pwmout_create_result_t *result = pwmout_create(clock_pin, 0xffff / 2, CLK_SPEED, false);
-
-    if (result->code != PWMOUT_OK) {
-        raise_error_msg("error creating pwmout: %i", result->code);
-    }
-
+sn76489_t *sn76489_create(pin_number_t clock_pin, uint32_t clock_freq, pin_number_t we_pin, pin_number_t ce_pin, 
+    pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
+    
     sn76489_t *self = malloc(sizeof(sn76489_t));
-    self->clock = result->pwmout;
     self->ce = output_pin_create(ce_pin, false, false);
     self->we = output_pin_create(we_pin, false, false);
     self->rdy = input_pin_create(rdy_pin, true);
     self->outputs = outputs;
     self->shift_reg = shift_reg;
+
+    if (clock_pin != IO_PIN_NULL) {
+        pwmout_create_result_t *result = pwmout_create(clock_pin, 0xffff / 2, clock_freq, false);
+
+        if (result->code != PWMOUT_OK) {
+            raise_error_msg("error creating pwmout: %i", result->code);
+        }
+
+        self->clock = result->pwmout;
+        self->clock_freq = clock_freq;
+        self->min_tone = div_u32u32(div_u32u32(clock_freq, MAX_FREQ_N), 32);
+        self->max_tone = div_u32u32(clock_freq, 32);
+
+        free(result);
+    } else {
+        // external clock
+        self->clock = NULL;
+    }
 
     if (self->outputs != NULL) {
         init_output_pins(self);
@@ -129,48 +146,39 @@ sn76489_t *sn76489_create(pin_number_t clock_pin, pin_number_t we_pin, pin_numbe
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }
 
-    // free(result);
-
-    // for (int i = 0; i < 8; i++) {
-    //     output_pin_t *out = output_pin_create(ce_pin, false, false);
-    // }
-
-    // gpio_set_function(clock_pin, GPIO_FUNC_PWM);
-    // uint slice_num = pwm_gpio_to_slice_num(clock_pin);
-    // pwm_config config = pwm_get_default_config();
-    // pwm_config_set_clkdiv(&config, 80.f);
-    // pwm_set_wrap(slice_num, 0xffff);
-    // pwm_set_chan_level(slice_num, PWM_CHAN_A, 0xffff / 2);
-
     return self;
 }
 
 void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten) {
-    validate_channel(channel);
-    validate_atten(atten);
+    if (!validate_channel(channel) || !validate_atten(atten)) {
+        return;
+    }
 
     uint8_t b = (LATCH_BYTE << 7) | (channel << 5) | MODE_ATTEN << 4 | (0b00001111 & atten);
     write_next_byte(self, b);
 }
 
 void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate) {
-    validate_noise(noise_type, shift_rate);
+    if (!validate_noise(noise_type, shift_rate)) {
+        return;
+    }
 
     uint8_t b = (LATCH_BYTE << 7) | (REG_NOISE << 5) | (noise_type << 2) | shift_rate;
     write_next_byte(self, b);
 }
 
 void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
-    validate_channel(channel);
-    validate_freq(freq);
+    // printf("setting tone freq to %i\n", freq);
+    
+    if (!validate_channel(channel) || !validate_freq(self, freq)) {
+        return;
+    }
 
-    uint32_t n = div_u32u32(div_u32u32(CLK_SPEED, freq), 32);
+    uint32_t n = div_u32u32(div_u32u32(self->clock_freq, freq), 32);
 
     if (n > MAX_FREQ_N) {
         raise_error_msg("freq n must be less than %i", MAX_FREQ_N);
     }
-
-    printf("setting tone freq to %i, with n=%i\n", freq, n);
 
     uint8_t lb = (LATCH_BYTE << 7) | (channel << 5) | (MODE_TONE << 4) | (n & 0b00001111);
     uint8_t db = (n >> 4) & 0b00111111 | (DATA_BYTE << 7); // Unnecessary but demonstrates the data byte placement.

@@ -6,6 +6,8 @@
 #include "t3/core.h"
 
 typedef int pin_number_t;
+typedef int pin_opt_t;
+typedef uint pin_req_t;
 
 static const pin_number_t IO_PIN_NULL = -1;
 

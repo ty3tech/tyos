@@ -10,12 +10,24 @@
 #define MAX_ATTEN           0b1110
 #define ATTEN_MUTE          0b1111
 #define OUTPUT_PIN_COUNT    8
-#define CLK_SPEED           div_u32u32(clock_get_hz(clk_sys), 80)
-#define MIN_FREQ            div_u32u32(div_u32u32(CLK_SPEED, MAX_FREQ_N), 32)
-#define MAX_FREQ            div_u32u32(CLK_SPEED, 32)
+
+
+// TODO: necessary to allow more options?
+// typedef struct {
+//     pin_number_t clock;
+//     uint clock_freq;
+//     pin_number_t ce;
+//     pin_number_t we;
+//     pin_number_t rdy;
+//     output_pin_t *outputs;
+//     sn74595_t *shift_reg;
+// } sn76489_config_t;
 
 typedef struct {
     pwmout_t *clock;
+    uint32_t clock_freq;
+    uint32_t min_tone;
+    uint32_t max_tone;
     output_pin_t *ce;
     output_pin_t *we;
     input_pin_t *rdy;
@@ -24,7 +36,8 @@ typedef struct {
     uint8_t buf[1];
 } sn76489_t;
 
-sn76489_t *sn76489_create(pin_number_t clock_pin, pin_number_t we_pin, pin_number_t ce_pin, pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]);
+sn76489_t *sn76489_create(pin_number_t clock_pin, uint32_t clock_freq, pin_number_t we_pin, pin_number_t ce_pin, 
+    pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]);
 void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten);
 void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate);
 void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq);
