@@ -72,7 +72,7 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
             gpio_put(self->outputs[i].pin, ((b & (1 << i)) >> i) > 0);
         }
     } else if (self->shift_reg != NULL) {
-        sn74hc595_write_byte_blocking(self->shift_reg, b);
+        sn74595_write_byte_blocking(self->shift_reg, b);
     } else {
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }
@@ -101,7 +101,7 @@ static bool is_disposed(sn76489_t *self) {
     return self->clock == NULL;
 }
 
-sn76489_t *sn76489_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, sn74hc595_t *shift_reg, output_pin_t outputs[8]) {
+sn76489_t *sn76489_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
     pwmout_create_result_t result = pwmout_create(clock_pin, 0xffff / 2, CLK_SPEED, false);
 
     if (result.code != PWMOUT_OK) {
@@ -189,7 +189,7 @@ void sn76489_dispose(sn76489_t *self) {
             self->outputs = NULL;
         }
         if (self->shift_reg != NULL) {
-            sn74hc595_dispose(self->shift_reg);
+            sn74595_dispose(self->shift_reg);
             self->shift_reg = NULL;
         }
     }

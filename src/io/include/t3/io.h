@@ -2,11 +2,12 @@
 
 #include <stdlib.h>
 #include "pico/stdlib.h"
+#include "hardware/spi.h"
 #include "t3/core.h"
 
 typedef int pin_number_t;
 
-static const pin_number_t IO_NULL_PIN = -1;
+static const pin_number_t IO_PIN_NULL = -1;
 
 typedef struct {
     pin_number_t pin;
@@ -18,6 +19,8 @@ typedef struct {
     bool active_high;
 } input_pin_t;
 
+
+spi_inst_t *spi_create_inst(pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs);
 
 output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_active);
 bool output_pin_get_active(output_pin_t *output);
