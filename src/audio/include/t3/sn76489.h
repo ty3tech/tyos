@@ -22,7 +22,7 @@
 //     output_pin_t *outputs;
 //     sn74595_t *shift_reg;
 // } sn76489_config_t;
-
+    
 typedef struct {
     pwmout_t *clock;
     uint32_t clock_freq;

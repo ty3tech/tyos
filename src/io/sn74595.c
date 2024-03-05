@@ -136,7 +136,7 @@ void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
     if (self->spi != NULL) {
         spi_write_blocking(self->spi, self->data, 1);
     } else if (self->pio_config != NULL) {
-        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, data);
+        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, (uint32_t)data);
     } else if (self->pin_config != NULL) {
         _sn74595_write_byte(self, data);
     }
@@ -157,6 +157,17 @@ void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
     if (self->spi != NULL) {
         spi_write_blocking(self->spi, data, len);
         sn74595_latch(self);
+    } else if (self->pio_config != NULL) {
+        if (len > 4) {
+            raise_error_msg("PIO only supports a chain length up to 4 devices.");
+        }
+
+        uint32_t pdata;
+        for (i = 0; i < len; i++) {
+            // should this be MSB or LSB?
+            pdata |= (data[i] << (i * 8));
+        }
+        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, pdata);
     } else if (self->pin_config != NULL) {
         for (i = 0; i < len; i++) {
             _sn74595_write_byte(self, data[i]);
