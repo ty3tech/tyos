@@ -9,7 +9,6 @@
 #include "pico/divider.h"
 
 
-#define CLK_SPEED       div_u32u32(clock_get_hz(clk_sys), 80)
 #define TIMEOUT_US      1000000
 
 #define MAX_FREQ_N      0b1111111111
@@ -50,14 +49,16 @@ static void validate_noise(uint8_t noise_type, uint8_t shift_rate) {
 }
 
 static void await_ready(sn76489_t *self, bool value) {
-    uint32_t start = time_us_32();
+    if (self->rdy != NULL) {
+        uint32_t start = time_us_32();
     
-    while (input_pin_get_active(self->rdy) != value && time_us_32() - start < TIMEOUT_US) {
-        sleep_us(5);
+        while (input_pin_get_active(self->rdy) != value && time_us_32() - start < TIMEOUT_US) {
+            sleep_us(5);
 
-        if (time_us_32() - start > TIMEOUT_US) {
-            raise_error_msg("timeout in await_ready");
-            return;
+            if (time_us_32() - start > TIMEOUT_US) {
+                raise_error_msg("timeout in await_ready");
+                return;
+            }
         }
     }
 }
@@ -78,12 +79,16 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
     }
 
     sleep_us(10);
-    output_pin_set_active(self->ce, true);
+    if (self->ce != NULL) {
+        output_pin_set_active(self->ce, true);
+    }
     output_pin_set_active(self->we, true);
 
     await_ready(self, true);
     
-    output_pin_set_active(self->ce, false);
+    if (self->ce != NULL) {
+        output_pin_set_active(self->ce, false);
+    }
     output_pin_set_active(self->we, false);
 }
 
@@ -101,15 +106,15 @@ static bool is_disposed(sn76489_t *self) {
     return self->clock == NULL;
 }
 
-sn76489_t *sn76489_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
-    pwmout_create_result_t result = pwmout_create(clock_pin, 0xffff / 2, CLK_SPEED, false);
+sn76489_t *sn76489_create(pin_number_t clock_pin, pin_number_t we_pin, pin_number_t ce_pin, pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
+    pwmout_create_result_t *result = pwmout_create(clock_pin, 0xffff / 2, CLK_SPEED, false);
 
-    if (result.code != PWMOUT_OK) {
-        raise_error_msg("error creating pwmout: %i", result.code);
+    if (result->code != PWMOUT_OK) {
+        raise_error_msg("error creating pwmout: %i", result->code);
     }
 
     sn76489_t *self = malloc(sizeof(sn76489_t));
-    self->clock = result.pwmout;
+    self->clock = result->pwmout;
     self->ce = output_pin_create(ce_pin, false, false);
     self->we = output_pin_create(we_pin, false, false);
     self->rdy = input_pin_create(rdy_pin, true);
@@ -123,6 +128,8 @@ sn76489_t *sn76489_create(uint clock_pin, uint ce_pin, uint we_pin, uint rdy_pin
     } else {
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }
+
+    // free(result);
 
     // for (int i = 0; i < 8; i++) {
     //     output_pin_t *out = output_pin_create(ce_pin, false, false);
@@ -162,6 +169,8 @@ void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
     if (n > MAX_FREQ_N) {
         raise_error_msg("freq n must be less than %i", MAX_FREQ_N);
     }
+
+    printf("setting tone freq to %i, with n=%i\n", freq, n);
 
     uint8_t lb = (LATCH_BYTE << 7) | (channel << 5) | (MODE_TONE << 4) | (n & 0b00001111);
     uint8_t db = (n >> 4) & 0b00111111 | (DATA_BYTE << 7); // Unnecessary but demonstrates the data byte placement.

@@ -32,7 +32,6 @@ static void sn74595_end_op(sn74595_t *self) {
 
 static void sn74595_clock(sn74595_t *self){
     if (self->pin_config != NULL) {
-        printf("clocking data\n");
         output_pin_set_active(self->pin_config->srclk, true);
         output_pin_set_active(self->pin_config->srclk, false);
     }
@@ -43,7 +42,6 @@ static void sn74595_latch(sn74595_t *self){
         gpio_put(5, true);
         gpio_put(5, false);
     } else if (self->pin_config != NULL) {
-        printf("latching data\n");
         output_pin_set_active(self->pin_config->rclk, true);
         output_pin_set_active(self->pin_config->rclk, false);
     }
@@ -52,7 +50,6 @@ static void sn74595_latch(sn74595_t *self){
 static void _sn74595_write_byte(sn74595_t *self, uint8_t data) {
     for (int i = 7; i >= 0; i--) {
         int bit = (data & (1 << i)) != 0;
-        printf("setting bit %i to %i\n", i, bit);
         gpio_put(self->pin_config->ser->pin, bit);
 		sn74595_clock(self);
 	}

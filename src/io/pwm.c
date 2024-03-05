@@ -115,13 +115,13 @@ pwmout_result_t pwmout_allocate(uint8_t slice, uint8_t ab_channel, bool variable
     return PWMOUT_OK;
 }
 
-pwmout_create_result_t pwmout_create(uint pin, uint16_t duty, uint32_t frequency, bool variable_frequency) {
+pwmout_create_result_t *pwmout_create(uint pin, uint16_t duty, uint32_t frequency, bool variable_frequency) {
     // claim_pin(pin);
 
-    pwmout_create_result_t result;
+    pwmout_create_result_t *result = malloc(sizeof(pwmout_create_result_t));
 
     if (frequency == 0 || frequency > (clock_get_hz(clk_sys) / 2)) {
-        result.code = PWMOUT_INVALID_FREQUENCY;
+        result->code = PWMOUT_INVALID_FREQUENCY;
         return result;
     }
 
@@ -134,13 +134,13 @@ pwmout_create_result_t pwmout_create(uint pin, uint16_t duty, uint32_t frequency
     //     .variable_frequency = variable_frequency,  
     //     .duty_cycle = duty 
     // };
-    result.pwmout = self;
+    result->pwmout = self;
 
     uint8_t slice = pwm_gpio_to_slice_num(pin);
     uint8_t ab_channel = pwm_gpio_to_channel(pin);
 
-    result.code = pwmout_allocate(slice, ab_channel, variable_frequency, frequency);
-    if (result.code != PWMOUT_OK) {
+    result->code = pwmout_allocate(slice, ab_channel, variable_frequency, frequency);
+    if (result->code != PWMOUT_OK) {
         return result;
     }
 
