@@ -88,9 +88,9 @@ static bool pin_is_disposed(pin_number_t pin) {
 }
 
 output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_active) {
-    // if (pin == IO_PIN_NULL) {
-    //     return (output_pin_t *)NULL;
-    // }
+    if (pin == IO_PIN_NULL) {
+        return NULL;
+    }
 
     output_pin_t *output = malloc(sizeof(output_pin_t)); 
     output->pin = pin;

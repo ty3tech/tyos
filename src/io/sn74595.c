@@ -15,52 +15,37 @@
 
 /**** CHIP FUNCTIONS */
 static void sn74595_begin_op(sn74595_t *self) {
-    // if (self->pin_config != NULL) {
-    //     if (self->pin_config->oe != NULL) {
-    //         output_pin_set_active(self->pin_config->oe, true);
-    //     }
-    // }
+    if (self->pin_config != NULL) {
+        if (self->pin_config->oe != NULL) {
+            output_pin_set_active(self->pin_config->oe, true);
+        }
+    }
 }
 
 static void sn74595_end_op(sn74595_t *self) {
-    // if (self->pin_config != NULL) {
-    //     if (self->pin_config->oe != NULL) {
-    //         output_pin_set_active(self->pin_config->oe, false);
-    //     }
-    // }
+    if (self->pin_config != NULL) {
+        if (self->pin_config->oe != NULL) {
+            output_pin_set_active(self->pin_config->oe, false);
+        }
+    }
 }
 
 static void sn74595_clock(sn74595_t *self){
-    // if (self->spi != NULL) {
-    //     // gpio_put(PICO_DEFAULT_SPI_CSN_PIN, true);
-    //     // sleep_us(1);
-    //     // gpio_put(PICO_DEFAULT_SPI_CSN_PIN, false);
-    //     // sleep_us(1);
-    // } else 
     if (self->pin_config != NULL) {
         printf("clocking data\n");
-        // sleep_us(5);
         output_pin_set_active(self->pin_config->srclk, true);
-        // sleep_us(5);
         output_pin_set_active(self->pin_config->srclk, false);
-        // sleep_us(5);
     }
 }
 
 static void sn74595_latch(sn74595_t *self){
     if (self->spi != NULL) {
-        // sleep_us(5);
         gpio_put(5, true);
-        // sleep_us(5);
         gpio_put(5, false);
-        // sleep_us(5);
     } else if (self->pin_config != NULL) {
         printf("latching data\n");
-        // sleep_us(5);
         output_pin_set_active(self->pin_config->rclk, true);
-        // sleep_us(5);
         output_pin_set_active(self->pin_config->rclk, false);
-        // sleep_us(5);
     }
 }
 
@@ -70,7 +55,6 @@ static void _sn74595_write_byte(sn74595_t *self, uint8_t data) {
         printf("setting bit %i to %i\n", i, bit);
         gpio_put(self->pin_config->ser->pin, bit);
 		sn74595_clock(self);
-        // gpio_put(self->pin_config->ser->pin, 0);
 	}
     sn74595_latch(self);
 }
@@ -108,8 +92,8 @@ sn74595_t *sn74595_create(pin_number_t ser, pin_number_t srclk, pin_number_t rcl
     // clk pins can be tied together
     cfg->srclk = output_pin_create(srclk, true, false);
     // optional pins, can be tied high/low
-    cfg->oe = NULL;  //output_pin_create(oe, false, false);
-    cfg->srclr = NULL; //output_pin_create(srclr, false, false);
+    cfg->oe = output_pin_create(oe, false, false);
+    cfg->srclr = output_pin_create(srclr, false, false);
 
     sn74595_t *self = malloc(sizeof(sn74595_t));
     self->pin_config = cfg;
@@ -151,18 +135,15 @@ sn74595_t *sn74595_create_spi(spi_inst_t *spi, uint baud_rate, size_t chain_leng
 
 void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
     self->data[0] = data;
-    // sn74595_begin_op(self);
+    sn74595_begin_op(self);
     if (self->spi != NULL) {
-        printf("sn74595.spi writing byte: %i\n", data);
         spi_write_blocking(self->spi, self->data, 1);
-        // sn74595_latch(self);
     } else if (self->pio_config != NULL) {
         sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, data);
     } else if (self->pin_config != NULL) {
-        // printf("sn74595.pins writing byte: %i\n", data);
         _sn74595_write_byte(self, data);
     }
-    // sn74595_end_op(self);
+    sn74595_end_op(self);
 }
 
 void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {

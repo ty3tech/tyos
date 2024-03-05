@@ -36,7 +36,6 @@ typedef struct {
     size_t chain_length;
     uint baud_rate;
     uint8_t *data;
-    // sn74595_pin_t pins[sn74595_PIN_COUNT];
 } sn74595_t;
 
 typedef struct {
