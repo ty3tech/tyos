@@ -4,6 +4,7 @@ t3_add_headers_library(t3_core ${h_list})
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/core.c
     ${CMAKE_CURRENT_LIST_DIR}/log.c
+    ${CMAKE_CURRENT_LIST_DIR}/time.c
 )
 
 pack(lib_list

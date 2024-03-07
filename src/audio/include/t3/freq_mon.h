@@ -7,14 +7,21 @@
 #include "t3/core.h"
 
 
-#define IDLE_ELAPSED .25
-#define FIRST_SAMPLES 10
+#define IDLE_ELAPSED .05
+#define FIRST_SAMPLES 0
 #define PRINT_FREQ 1
-#define HARMONIC_COUNT 5
+#define HARMONIC_COUNT 8
 #define HARMONIC_WIDTH_RANGE .5
-#define HARMONIC_MERGE_RANGE .35
+#define HARMONIC_MERGE_RANGE .5
 #define MONITOR_EDGE GPIO_IRQ_EDGE_RISE
-#define HARMONIC_MERGE_DIV 50
+#define HARMONIC_MERGE_DIV 20
+
+typedef struct {
+    uint32_t count;
+    double width;
+    double value;
+    uint32_t merges;
+} harmonic_mon_t;
 
 typedef struct {
     semaphore_t *lock;
@@ -29,9 +36,10 @@ typedef struct {
     double print_elapsed;
     double avg_freq;
     double freq;
-    uint32_t harm_counts[HARMONIC_COUNT];
-    double harm_widths[HARMONIC_COUNT];
-    double harm_values[HARMONIC_COUNT];
+    double raw_freq;
+    harmonic_mon_t harm[HARMONIC_COUNT];
+    uint32_t merge_attempts;
+    uint32_t merge_count;
 } freq_mon_t;
 
 freq_mon_t* freq_mon_begin(uint pin);
