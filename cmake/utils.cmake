@@ -84,11 +84,17 @@ if (NOT TARGET _t3_utils_marker)
     endfunction()
 
 
-    function(t3_add_headers_library target h_list)
+    function(t3_add_headers_library target)
         if (NOT TARGET ${target}_headers)
             log("adding headers lib: ${target}_headers")
             add_library(${target}_headers INTERFACE)
-
+            
+            if (ARGV1)
+                set(h_list ${ARGV1})
+                log("  adding additional header files: ${h_list}")
+            else()
+                set(h_list "")
+            endif()
             unpack(h_list)
             # list(PREPEND h_list $ENV{T3_SRC_DIR}/core.h)
             # set(src_list $ENV{T3_SRC_DIR}/core.h)
@@ -110,11 +116,17 @@ if (NOT TARGET _t3_utils_marker)
     # create an INTERFACE library named target, and define LIB_TARGET=1 (upper case) as a compile option
     # and make it dependent on a pre-existing corresponding _headers library
     # optional arg NOFLAG will skip the LIB_TARGET definition
-    function(t3_add_impl_library target src_list lib_list)
+    function(t3_add_impl_library target src_list)
         if (NOT TARGET ${target})
             log("adding impl lib: ${target}")
             add_library(${target} INTERFACE)
             string(TOUPPER ${target} TARGET_UPPER)
+
+            # log("ARGC: ${ARGC}")
+            # log("ARGV: ${ARGV}")
+            # log("ARGV0: ${ARGV0}")
+            # log("ARGV1: ${ARGV1}")
+            # log("ARGV2: ${ARGV2}")
 
             unpack(src_list)
             # list(PREPEND src_list $ENV{T3_SRC_DIR}/core.c)
@@ -123,6 +135,13 @@ if (NOT TARGET _t3_utils_marker)
             endforeach()
             target_sources(${target} INTERFACE ${src_list})
             target_compile_definitions(${target} INTERFACE LIB_${TARGET_UPPER}=1)
+
+            if (ARGV2)
+                set(lib_list ${ARGV2})
+                log("adding additional link libs: ${lib_list}")
+            else()
+                set(src_list "")
+            endif()
 
             unpack(lib_list ${lib_list})
             list(PREPEND lib_list pico_stdlib)

@@ -1,5 +1,5 @@
 pack(h_list)
-t3_add_headers_library(t3_io ${h_list})
+t3_add_headers_library(t3_io)
 
 pico_generate_pio_header(t3_io_headers ${CMAKE_CURRENT_LIST_DIR}/sn74595.pio)
 

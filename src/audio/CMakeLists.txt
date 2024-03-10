@@ -3,7 +3,7 @@ pack(h_list
     # $ENV{T3_SRC_DIR}/include/t3/pwm.h
 )
 
-t3_add_headers_library(t3_audio ${h_list})
+t3_add_headers_library(t3_audio)
 
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/freq_mon.c
