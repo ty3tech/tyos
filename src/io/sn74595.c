@@ -124,6 +124,7 @@ sn74595_t *sn74595_create_spi(spi_inst_t *spi, uint baud_rate, size_t chain_leng
     self->chain_length = chain_length;
     self->baud_rate = baud_rate;
     self->data = malloc(sizeof(uint8_t) * chain_length);
+    spi_set_format(self->spi, 8, 0, 0, SPI_MSB_FIRST);
 
     printf("sn74595: SPI initialized at baud: %i\n", baud_rate);
 

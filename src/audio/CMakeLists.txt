@@ -5,10 +5,10 @@ pack(h_list
 
 t3_add_headers_library(t3_audio ${h_list})
 
-
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/freq_mon.c
     ${CMAKE_CURRENT_LIST_DIR}/sn76489.c
+    ${CMAKE_CURRENT_LIST_DIR}/spectrum.c
 )
 pack(lib_list
     hardware_pwm
@@ -17,5 +17,5 @@ pack(lib_list
 
 t3_add_impl_library(t3_audio ${src_list} ${lib_list})
 
-t3_mirrored_target_link_libraries(t3_audio INTERFACE hardware_pwm t3_io)
+t3_mirrored_target_link_libraries(t3_audio INTERFACE hardware_pwm t3_io kissfft)
 

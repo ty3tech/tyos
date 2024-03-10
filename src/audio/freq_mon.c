@@ -1,5 +1,4 @@
 #include <stdio.h>
-#include "pico/stdlib.h"
 #include "t3/freq_mon.h"
 
 freq_mon_t *_freq_mon_current = NULL;

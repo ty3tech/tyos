@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <setjmp.h>
+#include "pico.h"
 #include "pico/stdlib.h"
 
 int set_error_handler(jmp_buf *buf);

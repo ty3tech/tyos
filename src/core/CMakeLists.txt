@@ -5,6 +5,7 @@ pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/core.c
     ${CMAKE_CURRENT_LIST_DIR}/log.c
     ${CMAKE_CURRENT_LIST_DIR}/time.c
+    ${CMAKE_CURRENT_LIST_DIR}/fft.c
 )
 
 pack(lib_list
