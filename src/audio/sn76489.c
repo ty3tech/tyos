@@ -28,7 +28,7 @@ static bool validate_channel(uint8_t channel) {
 
 static bool validate_atten(uint8_t atten) {
     if (atten < 0 || atten > 15) {
-        // raise_error_msg("invalid atten: %i, must be between 0 and 15", atten);
+        // printf("invalid atten: %i, must be between 0 and 15\n", atten);
         return false;
     }
     return true;
@@ -36,7 +36,7 @@ static bool validate_atten(uint8_t atten) {
 
 static bool validate_freq(sn76489_t *self, uint16_t freq) {
     if (freq < self->min_tone || freq > self->max_tone) {
-        // raise_error_msg("invalid freq: %i, must be between %i and %i", freq, self->min_tone, self->max_tone);
+        // printf("invalid freq: %i, must be between %i and %i\n", freq, self->min_tone, self->max_tone);
         return false;
     }
     return true;
@@ -44,11 +44,11 @@ static bool validate_freq(sn76489_t *self, uint16_t freq) {
 
 static bool validate_noise(uint8_t noise_type, uint8_t shift_rate) {
     if (noise_type < 0 || noise_type > 1) {
-        raise_error_msg("invalid noise_type: %i, must be between 0 and 1", noise_type);
+        printf("invalid noise_type: %i, must be between 0 and 1\n", noise_type);
         return false;
     }
     if (shift_rate < 0 || shift_rate > 3) {
-        raise_error_msg("invalid shift_rate: %i, must be between 0 and 3", shift_rate);
+        printf("invalid shift_rate: %i, must be between 0 and 3\n", shift_rate);
         return false;
     }
     return true;

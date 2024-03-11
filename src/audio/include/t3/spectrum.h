@@ -6,7 +6,7 @@
 #include "t3/lib/kiss_fftr.h"
 
 
-#define SAMPLE_SIZE 3000
+#define SAMPLE_SIZE 1000
 #define MAIN_FREQ_COUNT 4
 #define IDLE_THRESHOLD_FACTOR 2000
 #define MIN_VALID_FREQ 70

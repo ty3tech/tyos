@@ -2,6 +2,7 @@
 
 
 #define AMPLITUDE 1.0
+#define LOG_DEBUG 0
 
 
 static void __spectrum_sample_reset(spectrum_t *self) {
@@ -53,13 +54,13 @@ static void __spectrum_result_validate(spectrum_t *self, int index) {
         printf("\nfreq[%i]: invalid abs_pwr: %0.2f\n", index, result->abs_pwr);
         __print_all_results(self);
     } else if (isnanf(result->rel_pwr) || result->rel_pwr < 0 || result->rel_pwr > 1) {
-        raise_error_msg("\nfreq[%i]: invalid rel_pwr: %0.2f\n", index, result->rel_pwr);
+        printf("\nfreq[%i]: invalid rel_pwr: %0.2f\n", index, result->rel_pwr);
         __print_all_results(self);
     } else if (isnanf(result->freq) || result->freq < 0 || result->freq > MAX_VALID_FREQ || result->freq < MIN_VALID_FREQ) {
-        raise_error_msg("\nfreq[%i]: invalid freq: %0.2f\n", index, result->freq);
+        printf("\nfreq[%i]: invalid freq: %0.2f\n", index, result->freq);
         __print_all_results(self);
     } else if (result->index < 0 || result->index > SAMPLE_SIZE / 2) {
-        raise_error_msg("\nfreq[%i]: invalid index: %0.2f\n", index, result->index);
+        printf("\nfreq[%i]: invalid index: %0.2f\n", index, result->index);
         __print_all_results(self);
     }
 }
@@ -73,41 +74,37 @@ static void __combine_results(spectral_freq_t *prev, float freq, float power) {
 }
 
 static void __adjust_freq(spectrum_t *self, int i) {
-    float prev_pow = 0, next_pow = 0, pdiff = 0, fdiff = 0, init_freq = 0, init_pwr = 0;
+    float prev_freq, prev_pow, next_freq, next_pow, pdiff, fdiff, init_freq, init_pwr;
+    int ito;
     spectral_freq_t *from = &self->main_freqs[i];
 
-    if (from->index > 0) {
-        prev_pow = self->samples[from->index - 1];
-    }
-    if (from->index < SAMPLE_SIZE) {
-        next_pow = self->samples[from->index + 1];
-    }
+    prev_freq = self->fft_freqs[from->index - 1];
+    prev_pow = self->samples[from->index - 1];
+    next_freq = self->fft_freqs[from->index + 1];
+    next_pow = self->samples[from->index + 1];
 
-    spectral_freq_t *to;
     if (prev_pow > next_pow) {
-        to = &self->main_freqs[from->index - 1];
+        ito = from->index - 1;
     } else {
-        to = &self->main_freqs[from->index + 1];
+        ito = from->index + 1;
     }
 
-    pdiff = to->abs_pwr / from->abs_pwr;
+    float target_freq = self->fft_freqs[ito];
+    float target_pow = self->samples[ito];
+    pdiff = target_pow / from->abs_pwr;
 
     if (pdiff > 1) {
 #if LOG_DEBUG
         printf("replaced freq[%i] (%0.2f/%0.2f) with[%i] (%0.2f/%0.2f)\n", from->index, from->freq, from->abs_pwr,
-            to->index, to->freq, to->abs_pwr);
+            ito, target_freq, target_pow);
 #endif
-        from->abs_pwr = to->abs_pwr;
-        from->freq = to->freq;
-        from->index = to->index;
-#if LOG_DEBUG
-        printf("ERROR: adjusting freq[%i] (%0.2f/%0.2f) by %0.2f toward[%i] (%0.2f/%0.2f), but pwr is greater\n", freq_index, *freq, *pwr, ito, target_freq, target_pow, tfreq);
-        __print_all_results(self);
-#endif
+        from->abs_pwr = target_pow;
+        from->freq = target_freq;
+        from->index = ito;
     } else if (pdiff > 0) {
-        fdiff = (to->freq - from->freq) / 2;
+        fdiff = target_freq - from->freq;
         fdiff *= pdiff;
-        pdiff = (to->abs_pwr / 2) * pdiff;
+        pdiff = target_pow * pdiff;
 
         init_freq = from->freq;
         init_pwr = from->abs_pwr;
@@ -116,71 +113,20 @@ static void __adjust_freq(spectrum_t *self, int i) {
         from->abs_pwr += pdiff;
 
 #if LOG_DEBUG
-        printf("adjusted freq[%i] (%0.2f) by %0.2f toward[%i] (%0.2f), from: %0.2f to %0.2f\n", from->index, from->freq,
-            fdiff, to->index, to->freq, init_freq, from->freq);
-        printf("adjusted pwr[%i] (%0.2f) by %0.2f toward[%i] %0.2f, from: %0.2f to %0.2f\n", from->index, from->abs_pwr, 
-            pdiff, to->index, to->abs_pwr, init_pwr, from->abs_pwr);
+        printf("adjusted freq[%i] by %0.2f toward[%i] %0.2f, from: %0.2f to %0.2f\n", from->index, fdiff, ito, target_freq, init_freq, from->freq);
+        printf("adjusted pwr[%i] by %0.2f toward[%i] %0.2f, from: %0.2f to %0.2f\n", from->index, pdiff, ito, target_pow, init_pwr, from->abs_pwr);
 #endif
     } else {
 #if LOG_DEBUG
-        printf("cannot adjust freq[%i] (%0.2f/%0.2f), pdiff=%0.2f\n", from->index, from->freq, from->abs_pwr, pdiff);
+        printf("skipped adjust freq[%i] (%0.2f/%0.2f), pdiff=%0.2f\n", from->index, from->freq, from->abs_pwr, pdiff);
 #endif
     }
 }
-
-// static void __adjust_freq(spectrum_t *self, int freq_index, float *freq, float *pwr) {
-//     float prev_freq, prev_pow, next_freq, next_pow, pdiff, fdiff, tfreq, tpow, init_freq, init_pwr;
-//     int ito;
-//     prev_freq = self->fft_freqs[freq_index - 1];
-//     prev_pow = self->samples[freq_index - 1];
-//     next_freq = self->fft_freqs[freq_index + 1];
-//     next_pow = self->samples[freq_index + 1];
-
-//     if (prev_pow > next_pow) {
-//         ito = freq_index - 1;
-//         // pdiff = -prev_pow / *pwr;
-//         // fdiff = ((*freq - prev_freq) / 2) * pdiff;
-//         // pdiff = ((prev_pow / 2) * pdiff);
-//         // tfreq = prev_freq;
-//         // tpow = prev_pow;
-//     } else {
-//         ito = freq_index + 1;
-//         // pdiff = next_pow / *pwr;
-//         // fdiff = ((next_freq - *freq) / 2) * pdiff;
-//         // pdiff = ((next_pow / 2) * pdiff);
-//         // tfreq = next_freq;
-//         // tpow = next_pow;
-//     }
-
-//     float target_freq = self->fft_freqs[ito];
-//     float target_pow = self->samples[ito];
-//     pdiff = target_pow / *pwr;
-
-//     if (pdiff > 1) {
-
-//         printf("ERROR: adjusting freq[%i] (%0.2f/%0.2f) by %0.2f toward[%i] (%0.2f/%0.2f), but pwr is greater\n", freq_index, *freq, *pwr, ito, target_freq, target_pow, tfreq);
-//         __print_all_results(self);
-//     } else {
-//         fdiff = target_freq - *freq;
-//         fdiff *= pdiff;
-//         pdiff = target_pow * pdiff;
-
-//         init_freq = *freq;
-//         init_pwr = *pwr;
-
-//         *freq += fdiff;
-//         *pwr += pdiff;
-
-//         printf("adjusted freq[%i] by %0.2f toward[%i] %0.2f, from: %0.2f to %0.2f\n", freq_index, fdiff, ito, tfreq, init_freq, *freq);
-//         printf("adjusted pwr[%i] by %0.2f toward[%i] %0.2f, from: %0.2f to %0.2f\n", freq_index, pdiff, ito, tpow, init_pwr, *pwr);
-//     }
-// }
 
 static void __promote_result(spectrum_t *self, int index) {
     int offset = 1;
 
     while (index > 0 && self->main_freqs[index].abs_pwr > self->main_freqs[index - 1].abs_pwr) {
-        // TODO: shuffle the result[index] forward until it is properly sorted in the list again
         spectral_freq_t *replace = &self->main_freqs[index - 1];
         self->main_freqs[index - 1] = self->main_freqs[index];
         self->main_freqs[index] = *replace;
@@ -350,14 +296,14 @@ void spectrum_compute(spectrum_t *self) {
         }
 
 #if LOG_DEBUG
-        for (i = 0; i < MAIN_FREQ_COUNT; i++) {
-            printf("FREQ[%i] I/F/AP/RP:     %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index, self->main_freqs[i].freq, 
-                self->main_freqs[i].abs_pwr, self->main_freqs[i].rel_pwr);
-            printf("  FREQ[%i-1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, self->fft_freqs[self->main_freqs[i].index - 1], 
-                self->samples[self->main_freqs[i].index - 1], self->samples[self->main_freqs[i].index - 1] / total_pwr);
-            printf("  FREQ[%i+1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index + 1, self->fft_freqs[self->main_freqs[i].index + 1], 
-                self->samples[self->main_freqs[i].index + 1], self->samples[self->main_freqs[i].index + 1] / total_pwr);
-        }
+        // for (i = 0; i < MAIN_FREQ_COUNT; i++) {
+        //     printf("FREQ[%i] I/F/AP/RP:     %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index, self->main_freqs[i].freq, 
+        //         self->main_freqs[i].abs_pwr, self->main_freqs[i].rel_pwr);
+        //     printf("  FREQ[%i-1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, self->fft_freqs[self->main_freqs[i].index - 1], 
+        //         self->samples[self->main_freqs[i].index - 1], self->samples[self->main_freqs[i].index - 1] / total_pwr);
+        //     printf("  FREQ[%i+1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index + 1, self->fft_freqs[self->main_freqs[i].index + 1], 
+        //         self->samples[self->main_freqs[i].index + 1], self->samples[self->main_freqs[i].index + 1] / total_pwr);
+        // }
 
         printf("\n");
 #endif
