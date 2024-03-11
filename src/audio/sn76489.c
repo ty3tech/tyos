@@ -73,7 +73,7 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
     await_ready(self, true);
 
     if (self->outputs != NULL) {
-        for (uint8_t i = 0; i < OUTPUT_PIN_COUNT; i++) {
+        for (uint8_t i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
             gpio_put(self->outputs[i].pin, ((b & (1 << i)) >> i) > 0);
         }
     } else if (self->shift_reg != NULL) {
@@ -97,7 +97,7 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
 }
 
 static void init_output_pins(sn76489_t *self) {
-    for (int i = 0; i < OUTPUT_PIN_COUNT; i++) {
+    for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
         // any init to do here?
     }
 }
@@ -116,7 +116,7 @@ sn76489_t *sn76489_create(pin_number_t clock_pin, uint32_t clock_freq, pin_numbe
     // (i.e. sn74595.1 -> sn76489.8, sn74595.2 -> sn76489.7, etc.)
     // Maybe the byte creation logic can be reversed to allow the order to match
     
-    sn76489_t *self = malloc(sizeof(sn76489_t));
+    sn76489_t *self = talloc(sizeof(sn76489_t));
     self->ce = output_pin_create(ce_pin, false, false);
     self->we = output_pin_create(we_pin, false, false);
     self->rdy = input_pin_create(rdy_pin, true);
@@ -157,6 +157,8 @@ void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten) {
         return;
     }
 
+    // printf("setting channel %i atten to %i\n", channel, atten);
+
     uint8_t b = (LATCH_BYTE << 7) | (channel << 5) | MODE_ATTEN << 4 | (0b00001111 & atten);
     write_next_byte(self, b);
 }
@@ -171,7 +173,7 @@ void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate) 
 }
 
 void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
-    // printf("setting tone freq to %i\n", freq);
+    // printf("setting tone channel %i freq to %i\n", channel, freq);
     
     if (!validate_channel(channel) || !validate_freq(self, freq)) {
         return;
@@ -202,7 +204,7 @@ void sn76489_dispose(sn76489_t *self) {
         self->rdy = NULL;
 
         if (self->outputs != NULL) {
-            for (int i = 0; i < OUTPUT_PIN_COUNT; i++) {
+            for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
                 output_pin_t p = self->outputs[i];
                 output_pin_dispose(&p);
             }

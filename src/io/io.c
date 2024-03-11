@@ -95,7 +95,7 @@ output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_ac
         return NULL;
     }
 
-    output_pin_t *output = malloc(sizeof(output_pin_t)); 
+    output_pin_t *output = talloc(sizeof(output_pin_t)); 
     output->pin = pin;
     output->active_high = active_high;
 
@@ -107,7 +107,7 @@ output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_ac
 }
 
 input_pin_t *input_pin_create(pin_number_t pin, bool active_high) {
-    input_pin_t *input = malloc(sizeof(input_pin_t)); 
+    input_pin_t *input = talloc(sizeof(input_pin_t)); 
     input->pin = pin;
     input->active_high = active_high;
 
@@ -176,7 +176,7 @@ static float _adc_pin_get_value(void *parent) {
 }
 
 input_adc_t *input_adc_create(adc_channel_t ch) {
-    input_adc_t *self = malloc(sizeof(input_adc_t));
+    input_adc_t *self = talloc(sizeof(input_adc_t));
     self->channel = ADC_BASE_PIN + ch;
     self->get_value = &_adc_pin_get_value;
 

@@ -216,14 +216,14 @@ bool freq_mon_is_idle(freq_mon_t *mon) {
 }
 
 freq_mon_t* freq_mon_begin(uint pin) {
-    freq_mon_t *mon = malloc(sizeof(freq_mon_t));
-    mon->lock = malloc(sizeof(semaphore_t));
+    freq_mon_t *mon = talloc(sizeof(freq_mon_t));
+    mon->lock = talloc(sizeof(semaphore_t));
     mon->pin = pin;
 
     if (_freq_mon_instances == NULL) {
         _freq_mon_instances = mon;
     } else {
-        freq_mon_t *tmp = malloc((_freq_mon_instances_count + 1) * sizeof(freq_mon_t));
+        freq_mon_t *tmp = talloc((_freq_mon_instances_count + 1) * sizeof(freq_mon_t));
         for (int i = 0; i < _freq_mon_instances_count; i++) {
             tmp[i] = _freq_mon_instances[i];
         }

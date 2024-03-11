@@ -118,14 +118,14 @@ pwmout_result_t pwmout_allocate(uint8_t slice, uint8_t ab_channel, bool variable
 pwmout_create_result_t *pwmout_create(uint pin, uint16_t duty, uint32_t frequency, bool variable_frequency) {
     // claim_pin(pin);
 
-    pwmout_create_result_t *result = malloc(sizeof(pwmout_create_result_t));
+    pwmout_create_result_t *result = talloc(sizeof(pwmout_create_result_t));
 
     if (frequency == 0 || frequency > (clock_get_hz(clk_sys) / 2)) {
         result->code = PWMOUT_INVALID_FREQUENCY;
         return result;
     }
 
-    pwmout_t *self = malloc(sizeof(pwmout_t));
+    pwmout_t *self = talloc(sizeof(pwmout_t));
     self->pin = pin;
     self->variable_frequency = variable_frequency;
     self->duty_cycle = duty;

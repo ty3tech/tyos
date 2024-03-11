@@ -47,7 +47,7 @@ uint16_t mcp3200_read_single(mcp3200_t *self, int channel) {
 }
 
 mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_inst_t *spi, pin_number_t cs, uint baudrate) {
-    mcp3200_t* self = malloc(sizeof(mcp3200_t));
+    mcp3200_t* self = talloc(sizeof(mcp3200_t));
     // Init pins
     self->spi = spi;
     // toggle cs high/low to ensure chip is ready 

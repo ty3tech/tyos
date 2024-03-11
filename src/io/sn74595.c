@@ -61,17 +61,17 @@ sn74595_t *sn74595_create_pio_default(uint pin_base, size_t chain_length) {
 }
 
 sn74595_t *sn74595_create_pio(PIO pio, uint sm, uint pin_base, size_t chain_length) {
-    sn74595_pio_config_t *cfg = malloc(sizeof(sn74595_pio_config_t));
+    sn74595_pio_config_t *cfg = talloc(sizeof(sn74595_pio_config_t));
     cfg->pio = pio;
     cfg->sm = sm;
     cfg->pin_base = pin_base;
 
-    sn74595_t *self = malloc(sizeof(sn74595_t));
+    sn74595_t *self = talloc(sizeof(sn74595_t));
     self->pio_config = cfg;
     self->spi = NULL;
     self->pin_config = NULL;
     self->chain_length = chain_length;
-    self->data = malloc(sizeof(uint8_t) * chain_length);
+    self->data = talloc(sizeof(uint8_t) * chain_length);
     
     sn74595_pio_init(pio, sm, pin_base);
 
@@ -83,7 +83,7 @@ sn74595_t *sn74595_create(pin_number_t ser, pin_number_t srclk, pin_number_t rcl
         raise_error_msg("chain_length must be at least 1");
     }
 
-    sn74595_pin_config_t *cfg = malloc(sizeof(sn74595_pin_config_t));
+    sn74595_pin_config_t *cfg = talloc(sizeof(sn74595_pin_config_t));
     cfg->rclk = output_pin_create(rclk, true, false);
     cfg->ser = output_pin_create(ser, true, false);
     // clk pins can be tied together
@@ -92,12 +92,12 @@ sn74595_t *sn74595_create(pin_number_t ser, pin_number_t srclk, pin_number_t rcl
     cfg->oe = output_pin_create(oe, false, false);
     cfg->srclr = output_pin_create(srclr, false, false);
 
-    sn74595_t *self = malloc(sizeof(sn74595_t));
+    sn74595_t *self = talloc(sizeof(sn74595_t));
     self->pin_config = cfg;
     self->spi = NULL;
     self->pio_config = NULL;
     self->chain_length = chain_length;
-    self->data = malloc(sizeof(uint8_t) * chain_length);
+    self->data = talloc(sizeof(uint8_t) * chain_length);
 
     return self;
 }
@@ -117,13 +117,13 @@ sn74595_t *sn74595_create_spi(spi_inst_t *spi, uint baud_rate, size_t chain_leng
         raise_error_msg("chain_length must be at least 1");
     }
 
-    sn74595_t *self = malloc(sizeof(sn74595_t));
+    sn74595_t *self = talloc(sizeof(sn74595_t));
     self->spi = spi;
     self->pin_config = NULL;
     self->pio_config = NULL;
     self->chain_length = chain_length;
     self->baud_rate = baud_rate;
-    self->data = malloc(sizeof(uint8_t) * chain_length);
+    self->data = talloc(sizeof(uint8_t) * chain_length);
     spi_set_format(self->spi, 8, 0, 0, SPI_MSB_FIRST);
 
     printf("sn74595: SPI initialized at baud: %i\n", baud_rate);
@@ -236,7 +236,7 @@ void sn74595_dispose(sn74595_t *self) {
 
 /**** PIN FUNCTIONS */
 sn74595_pin_t *sn74595_get_pin(sn74595_t *self, uint pin_num) {
-    sn74595_pin_t *pin = malloc(sizeof(sn74595_pin_t));
+    sn74595_pin_t *pin = talloc(sizeof(sn74595_pin_t));
     pin->shift_reg = self;
     pin->pin_num = pin_num;
     pin->byte_pos = pin_num / sn74595_PIN_COUNT;
@@ -246,7 +246,7 @@ sn74595_pin_t *sn74595_get_pin(sn74595_t *self, uint pin_num) {
 }
 
 sn74595_pin_t *sn74595_get_pins(sn74595_t *self, uint pin_num) {
-    sn74595_pin_t *pins = malloc(sizeof(sn74595_pin_t) * sn74595_PIN_COUNT);
+    sn74595_pin_t *pins = talloc(sizeof(sn74595_pin_t) * sn74595_PIN_COUNT);
 
     for (uint8_t i = 0; i < sn74595_PIN_COUNT; i++) {
         sn74595_pin_t pin = {

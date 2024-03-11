@@ -6,10 +6,10 @@
 #include "t3/sn74595.h"
 
 
-#define NUM_CHANNELS        4
-#define MAX_ATTEN           0b1110
-#define ATTEN_MUTE          0b1111
-#define OUTPUT_PIN_COUNT    8
+#define SN76489_NUM_CHANNELS        4
+#define SN76489_MAX_ATTEN           0b1110
+#define SN76489_ATTEN_MUTE          0b1111
+#define SN76489_OUTPUT_PIN_COUNT    8
 
 
 // TODO: necessary to allow more options?

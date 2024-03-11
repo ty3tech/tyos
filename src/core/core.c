@@ -4,10 +4,20 @@
 #include <stdarg.h>
 #include <setjmp.h> 
 #include "pico/stdlib.h"
+#include "hardware/divider.h"
 #include "t3/core.h"
+
+#define __KILOBYTE 1024
+#define __MEGABYTE (__KILOBYTE * 1000)
+#define __GIGABYTE (__MEGABYTE * 1000)
+
+#define __TOTAL_RAM (1024 * 256)
+#define __SYS_ALLOC (1024 * 10)
+#define __TOTAL_FREE (__TOTAL_RAM - __SYS_ALLOC)
 
 jmp_buf *_core_err_handler = NULL;
 char _core_err_buffer[255];
+static size_t __allocated = 0;
 
 static void handle_error(int retval) {
     if (_core_err_handler != NULL) {
@@ -49,4 +59,36 @@ void raise_error_type_msg(int err_type, char *msg, ...) {
 
     // print_error_msg("ERROR[%i]: %s");
     // handle_error(err_type);
+}
+
+static char *print_size(uint64_t bytes) {
+    divmod_result_t r = hw_divider_divmod_u32(bytes, __KILOBYTE);
+    if (r > UINT32_MAX) {
+        printf("%ik %ib", r >> 32, r & UINT32_MAX);
+    } else {
+        printf("%ib");
+    }
+}
+
+static void __print_mem() {
+    printf("alloc total: %ib, free: %ib / %ib\n", __allocated, __TOTAL_FREE - __allocated, __TOTAL_FREE);
+}
+
+void *talloc(size_t size) {
+    void *result = malloc(size);
+
+    if (result != NULL) {
+        __allocated += size;
+        printf("CORE%i: allocated %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
+    } else {
+        raise_error_msg("failed to allocate %i bytes!\n", size);
+    }
+
+    return result;
+}
+
+void *tfree(void *obj, size_t size) {
+    free(obj);
+    __allocated -= size;
+    printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
 }

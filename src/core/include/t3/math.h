@@ -7,6 +7,8 @@
 # define PI	3.14159265358979323846264338327950288
 #endif
 
+
+
 typedef struct {
     float re; 
     float im;
@@ -15,3 +17,7 @@ typedef struct {
 
 void fft(complex_t *v, int n, complex_t *tmp);
 void ifft(complex_t *v, int n, complex_t *tmp);
+
+// bool is_nanf(float v) {
+//     return v == nanf("");
+// }

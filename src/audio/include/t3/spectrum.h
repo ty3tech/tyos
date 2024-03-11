@@ -10,6 +10,7 @@
 #define MAIN_FREQ_COUNT 4
 
 typedef struct {
+    int index;
     float freq;
     float abs_pwr;
     float rel_pwr;
@@ -18,6 +19,7 @@ typedef struct {
 
 typedef struct {
     double start;
+    float amplitude;
     bool auto_compute;
     uint32_t N;
     kiss_fftr_cfg cfg;
@@ -26,10 +28,13 @@ typedef struct {
     kiss_fft_cpx output[SAMPLE_SIZE];
     float sample_rate;
     float freq_res;
+    uint compute_cnt;
     spectral_freq_t main_freqs[MAIN_FREQ_COUNT];
+    spectral_freq_t avg_freqs[MAIN_FREQ_COUNT];
+    spectral_freq_t totals[MAIN_FREQ_COUNT];
+    bool is_idle;
 } spectrum_t;
 
-spectrum_t *spectrum_create(uint32_t sample_rate, bool auto_compute);
+spectrum_t *spectrum_create(uint32_t sample_rate, float amplitude, bool auto_compute);
 void spectrum_compute(spectrum_t *self);
 void spectrum_capture_sample(spectrum_t *self, float v);
-void spectrum_reset(spectrum_t *self);
