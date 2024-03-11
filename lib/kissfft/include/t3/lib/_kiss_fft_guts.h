@@ -14,8 +14,8 @@
 #ifndef _kiss_fft_guts_h
 #define _kiss_fft_guts_h
 
-#include "kiss_fft.h"
-#include "kiss_fft_log.h"
+#include "t3/lib/kiss_fft.h"
+#include "t3/lib/kiss_fft_log.h"
 #include <limits.h>
 
 #define MAXFACTORS 32

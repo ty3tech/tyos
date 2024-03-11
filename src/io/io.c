@@ -1,10 +1,13 @@
 #include <stdlib.h>
 #include "pico/stdlib.h"
+#include "hardware/adc.h"
 #include "t3/io.h"
 
 
 #define IO_SPI_NO_INSTANCE 0xff
 #define IO_SPI_DEF_BAUDRATE 250000
+
+#define ADC_BASE_PIN 26
 
 
 //**** BUS FUNCTIONS ****//
@@ -160,4 +163,46 @@ void input_pin_dispose(input_pin_t *input) {
         input->pin = IO_PIN_NULL;
         free(input);
     }
+}
+
+
+/**** ADC FUNCTIONS ****/
+static float _adc_pin_get_value(void *parent) {
+    input_adc_t *self = (input_adc_t*)parent;
+    adc_select_input(self->channel);
+    uint16_t val = adc_read();
+    self->last_value = (float)val / UINT16_MAX;
+    return self->last_value;
+}
+
+input_adc_t *input_adc_create(adc_channel_t ch) {
+    input_adc_t *self = malloc(sizeof(input_adc_t));
+    self->channel = ADC_BASE_PIN + ch;
+    self->get_value = &_adc_pin_get_value;
+
+    adc_gpio_init(ADC_BASE_PIN + ch);
+
+    if (!(adc_hw->cs & ADC_CS_READY_BITS)) {
+        adc_init();
+    }
+
+    adc_select_input(ch);
+
+    return self;
+}
+
+float input_adc_get_value(input_adc_t *self) {
+    return self->get_value(self);
+}
+
+void input_adc_dispose(input_adc_t **self) {
+    if (self && *self) {
+        gpio_deinit(ADC_BASE_PIN + (*self)->channel);
+        free(*self);
+        self = NULL;
+    }
+}
+
+uint32_t adc_calc_clock_div(uint32_t sample_rate) {
+    return ADC_BASE_CLOCK / sample_rate;
 }
