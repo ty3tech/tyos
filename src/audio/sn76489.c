@@ -28,7 +28,7 @@ static bool validate_channel(uint8_t channel) {
 
 static bool validate_atten(uint8_t atten) {
     if (atten < 0 || atten > 15) {
-        raise_error_msg("invalid atten: %i, must be between 0 and 15", atten);
+        // raise_error_msg("invalid atten: %i, must be between 0 and 15", atten);
         return false;
     }
     return true;
@@ -36,7 +36,7 @@ static bool validate_atten(uint8_t atten) {
 
 static bool validate_freq(sn76489_t *self, uint16_t freq) {
     if (freq < self->min_tone || freq > self->max_tone) {
-        raise_error_msg("invalid freq: %i, must be between %i and %i", freq, self->min_tone, self->max_tone);
+        // raise_error_msg("invalid freq: %i, must be between %i and %i", freq, self->min_tone, self->max_tone);
         return false;
     }
     return true;

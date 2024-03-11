@@ -8,6 +8,9 @@
 
 #define SAMPLE_SIZE 3000
 #define MAIN_FREQ_COUNT 4
+#define IDLE_THRESHOLD_FACTOR 2000
+#define MIN_VALID_FREQ 70
+#define MAX_VALID_FREQ 5000
 
 typedef struct {
     int index;
@@ -32,9 +35,10 @@ typedef struct {
     spectral_freq_t main_freqs[MAIN_FREQ_COUNT];
     spectral_freq_t avg_freqs[MAIN_FREQ_COUNT];
     spectral_freq_t totals[MAIN_FREQ_COUNT];
+    float idle_threshold;
     bool is_idle;
 } spectrum_t;
 
-spectrum_t *spectrum_create(uint32_t sample_rate, float amplitude, bool auto_compute);
+spectrum_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
 void spectrum_compute(spectrum_t *self);
 void spectrum_capture_sample(spectrum_t *self, float v);
