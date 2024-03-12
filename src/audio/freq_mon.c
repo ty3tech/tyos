@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include "t3/freq_mon.h"
 
 freq_mon_t *_freq_mon_current = NULL;
@@ -200,7 +199,7 @@ static void on_edge_change(uint gpio, uint32_t event_mask) {
     freq_mon_t *mon = find_instance(gpio);
 
     if (mon == NULL) {
-        raise_error_msg("on_edge_change: unable to find freq_mon for gpio: %i", gpio);
+        raise_error_msgf("on_edge_change: unable to find freq_mon for gpio: %i", gpio);
     }
 
     if (sem_acquire_timeout_us(mon->lock, 500)) {

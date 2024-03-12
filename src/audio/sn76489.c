@@ -20,7 +20,7 @@
 
 static bool validate_channel(uint8_t channel) {
     if (channel < 0 || channel > 3) {
-        raise_error_msg("invalid channel: %i, must be between 0 and 3", channel);
+        raise_error_msgf("invalid channel: %i, must be between 0 and 3", channel);
         return false;
     }
     return true;
@@ -127,7 +127,7 @@ sn76489_t *sn76489_create(pin_number_t clock_pin, uint32_t clock_freq, pin_numbe
         pwmout_create_result_t *result = pwmout_create(clock_pin, 0xffff / 2, clock_freq, false);
 
         if (result->code != PWMOUT_OK) {
-            raise_error_msg("error creating pwmout: %i", result->code);
+            raise_error_msgf("error creating pwmout: %i", result->code);
         }
 
         self->clock = result->pwmout;
@@ -182,7 +182,7 @@ void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
     uint32_t n = div_u32u32(div_u32u32(self->clock_freq, freq), 32);
 
     if (n > MAX_FREQ_N) {
-        raise_error_msg("freq n must be less than %i", MAX_FREQ_N);
+        raise_error_msgf("freq n must be less than %i", MAX_FREQ_N);
     }
 
     uint8_t lb = (LATCH_BYTE << 7) | (channel << 5) | (MODE_TONE << 4) | (n & 0b00001111);

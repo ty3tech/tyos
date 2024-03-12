@@ -15,6 +15,9 @@
 #define __SYS_ALLOC (1024 * 10)
 #define __TOTAL_FREE (__TOTAL_RAM - __SYS_ALLOC)
 
+
+
+
 jmp_buf *_core_err_handler = NULL;
 char _core_err_buffer[255];
 static size_t __allocated = 0;
@@ -32,21 +35,23 @@ int set_error_handler(jmp_buf *buf) {
     return setjmp(*_core_err_handler);
 }
 
-void raise_error_msg(char *msg, ...) {
-    va_list vl;
-    va_start(vl, msg);
-    void *a = va_arg(vl, void*);
 
-    if (a == NULL) {
-        printf("[ERROR] %s\n", msg);
-    } else {
-        int len = vsprintf(_core_err_buffer, msg, vl);
-        printf("[ERROR] %.*s\n", len, _core_err_buffer);
-    }
 
-    va_end(vl);
-    handle_error(-1);
-}
+// void raise_error_msg(char *msg, ...) {
+//     va_list vl;
+//     va_start(vl, msg);
+//     void *a = va_arg(vl, void*);
+
+//     if (a == NULL) {
+//         printf("[ERROR] %s\n", msg);
+//     } else {
+//         int len = vsprintf(_core_err_buffer, msg, vl);
+//         printf("[ERROR] %.*s\n", len, _core_err_buffer);
+//     }
+
+//     va_end(vl);
+//     handle_error(-1);
+// }
 
 void raise_error_type(int err_type) {
     // print_error_msg("ERROR[%i]", NULL);
@@ -81,7 +86,7 @@ void *talloc(size_t size) {
         __allocated += size;
         printf("CORE%i: allocated %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
     } else {
-        raise_error_msg("failed to allocate %i bytes!\n", size);
+        raise_error_msgf("failed to allocate %i bytes!\n", size);
     }
 
     return result;

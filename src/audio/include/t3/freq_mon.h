@@ -1,10 +1,7 @@
 #pragma once
 
-#include <stdlib.h>
-#include "pico/stdlib.h"
-#include "pico/sem.h"
-
 #include "t3/core.h"
+#include "pico/sem.h"
 
 
 #define IDLE_ELAPSED .05

@@ -206,7 +206,7 @@ void spectrum_compute(spectrum_t *self) {
 
         // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
 
-        if (self->compute_cnt > 0) {
+        if (self->adjust_analysis && self->compute_cnt > 0) {
 #if LOG_DEBUG
             printf("++ merging results\n");
 #endif
@@ -292,7 +292,9 @@ void spectrum_compute(spectrum_t *self) {
         for (i = 0; i < MAIN_FREQ_COUNT; i++) {
             self->main_freqs[i].rel_pwr = self->main_freqs[i].abs_pwr / total_pwr;
 
+#if LOG_DEBUG
             __spectrum_result_validate(self, i);
+#endif
         }
 
 #if LOG_DEBUG
@@ -320,6 +322,7 @@ spectrum_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_th
     self->auto_compute = auto_compute;
     self->compute_cnt = 0;
     self->is_idle = true;
+    self->adjust_analysis = false;
 
     self->idle_threshold = (self->amplitude * IDLE_THRESHOLD_FACTOR) * idle_threshold;
     int i;

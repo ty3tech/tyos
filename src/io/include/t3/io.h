@@ -30,6 +30,7 @@ typedef struct {
 } input_pin_t;
 
 typedef struct {
+    void *parent;
     adc_channel_t channel;
     float (*get_value)(void*);
     float last_value;

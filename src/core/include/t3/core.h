@@ -6,8 +6,14 @@
 #include "pico.h"
 #include "pico/stdlib.h"
 
+#define raise_error_msg(msg) \
+    printf("[ERROR] " #msg "\n")
+
+#define raise_error_msgf(msg, ...) \
+    printf("[ERROR] " #msg "\n", __VA_ARGS__)
+
 int set_error_handler(jmp_buf *buf);
-void raise_error_msg(char *msg, ...);
+// void raise_error_msg(char *msg, ...);
 void raise_error_type(int err_type);
 void raise_error_type_msg(int err_type, char *msg, ...);
 void *talloc(size_t size);

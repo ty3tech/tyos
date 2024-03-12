@@ -6,7 +6,7 @@
 #include "t3/lib/kiss_fftr.h"
 
 
-#define SAMPLE_SIZE 1000
+#define SAMPLE_SIZE 1500
 #define MAIN_FREQ_COUNT 4
 #define IDLE_THRESHOLD_FACTOR 2000
 #define MIN_VALID_FREQ 70
@@ -37,6 +37,7 @@ typedef struct {
     spectral_freq_t totals[MAIN_FREQ_COUNT];
     float idle_threshold;
     bool is_idle;
+    bool adjust_analysis;
 } spectrum_t;
 
 spectrum_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);

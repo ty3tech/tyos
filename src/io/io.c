@@ -177,6 +177,7 @@ static float _adc_pin_get_value(void *parent) {
 
 input_adc_t *input_adc_create(adc_channel_t ch) {
     input_adc_t *self = talloc(sizeof(input_adc_t));
+    self->parent = NULL;
     self->channel = ADC_BASE_PIN + ch;
     self->get_value = &_adc_pin_get_value;
 

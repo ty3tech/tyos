@@ -146,7 +146,7 @@ void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
 
 void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
     if (len > self->chain_length) {
-        raise_error_msg("data len %i larger than chain_len %i", len, self->chain_length);
+        raise_error_msgf("data len %i larger than chain_len %i", len, self->chain_length);
     }
 
     uint8_t i;
