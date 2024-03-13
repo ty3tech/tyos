@@ -12,6 +12,7 @@ typedef struct {
     input_adc_t *input;
     time_base_t start;
     stopwatch_t *clock;
+    counter_t *samples;
     stopwatch_timer_t *reset_timer;
     int dir;
     uint32_t count;

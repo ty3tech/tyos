@@ -59,6 +59,13 @@ typedef struct {
     timespan_t duration;
 } stopwatch_timer_t;
 
+typedef struct {
+    stopwatch_t *clock;
+    time_base_t start;
+    uint32_t count;
+    time_base_t end;
+} counter_t;
+
 
 //**** TIME ****//
 float ns_to_s(time_base_t ns);
@@ -86,7 +93,8 @@ stopwatch_t *stopwatch_create(time_prec_t prec, bool auto_start);
 void stopwatch_start(stopwatch_t *self);
 void stopwatch_stop(stopwatch_t *self);
 void stopwatch_pause(stopwatch_t *self, bool is_paused);
-static time_base_t __get_elapsed(stopwatch_t *self, ticks_t since);
+time_base_t stopwatch_convert_time(stopwatch_t *self, time_base_t time, time_prec_t to);
+time_base_t stopwatch_ticks_elapsed(stopwatch_t *self, ticks_t since);
 void stopwatch_update(stopwatch_t *self);
 time_base_t stopwatch_now(stopwatch_t *self);
 
@@ -98,3 +106,8 @@ void stopwatch_timer_stop(stopwatch_timer_t *self);
 void stopwatch_timer_reset(stopwatch_timer_t *self);
 bool stopwatch_timer_has_elapsed(stopwatch_timer_t *self);
 
+//**** COUNTER ****//
+counter_t *stopwatch_create_counter(stopwatch_t *self);
+float counter_per_second(counter_t *self);
+float counter_end(counter_t *self);
+float counter_reset(counter_t *self);
