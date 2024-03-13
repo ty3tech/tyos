@@ -214,7 +214,7 @@ bool freq_mon_is_idle(freq_mon_t *mon) {
     return mon->start == 0 || us_to_s(time_us_64() - mon->last) > IDLE_ELAPSED;
 }
 
-freq_mon_t* freq_mon_begin(uint pin) {
+freq_mon_t* freq_mon_begin_digital(uint pin) {
     freq_mon_t *mon = talloc(sizeof(freq_mon_t));
     mon->lock = talloc(sizeof(semaphore_t));
     mon->pin = pin;
@@ -243,6 +243,11 @@ freq_mon_t* freq_mon_begin(uint pin) {
     printf("initialized freq_mon on pin %i\n", pin);
     return mon;
 }
+
+freq_mon_t* freq_mon_begin_analog(input_adc_t *input) {
+    
+}
+
 
 void freq_mon_end(freq_mon_t *mon) {
     gpio_set_irq_enabled_with_callback(mon->pin, MONITOR_EDGE, false, NULL);

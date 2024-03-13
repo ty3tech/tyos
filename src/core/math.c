@@ -1,0 +1,34 @@
+#include "t3/math.h"
+
+
+void avg_reset(avg_t *avg) {
+    avg->count = 0;
+    avg->total = 0;
+    avg->value = 0;
+}
+
+void avg_add(avg_t *avg, uint32_t count, float total) {
+    avg->count += count;
+    avg->total += total;
+    if (avg->count > 0) {
+        avg->value = avg->total / avg->count;
+    }
+}
+
+char *avg_print(avg_t *avg) {
+    static char str[30];
+    if (sprintf(str, "[V=%0.3f, C=%i, T=%0.3f]", avg->value, avg->count, avg->total) > 30) {
+        raise_error_msg("avg_print cropped!");
+    }
+    return str;
+}
+
+bool in_rangef(float a, float b, float range_down, float range_up) {
+    if (b > 0) {
+        return a > b - (b * range_down) && a < b + (b * range_up);
+    } else if (b < 0) {
+        return a > b + (b * range_down) && a < b - (b * range_up);
+    } else {
+        return 0;
+    }
+}

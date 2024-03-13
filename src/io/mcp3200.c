@@ -67,7 +67,7 @@ mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_inst_t *spi, pin_num
 static float _mcp3200_pin_get_value(void *caller) {
     input_adc_t *input = (input_adc_t*)caller;
     mcp3200_t *self = (mcp3200_t*)input->parent;
-    input->last_value = (float)mcp3200_read_single(self, input->channel) / UINT16_MAX;
+    input->last_value = (float)mcp3200_read_single(self, input->channel) / 0xfff;
     return input->last_value;
 }
 

@@ -2,6 +2,7 @@
 
 #include "t3/core.h"
 #include "pico/sem.h"
+#include "t3/io.h"
 
 
 #define IDLE_ELAPSED .05
@@ -39,7 +40,11 @@ typedef struct {
     uint32_t merge_count;
 } freq_mon_t;
 
-freq_mon_t* freq_mon_begin(uint pin);
+typedef struct {
+    // TODO:
+} freq_mon_analog_t;
+
+freq_mon_t* freq_mon_begin_digital(uint pin);
 void freq_mon_end(freq_mon_t *mon);
 bool freq_mon_is_idle(freq_mon_t *mon);
 void freq_mon_print(freq_mon_t *mon);

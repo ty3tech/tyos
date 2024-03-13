@@ -1,7 +1,6 @@
 #pragma once
 
 #include "t3/core.h"
-#include <math.h>
 
 #ifndef PI
 # define PI	3.14159265358979323846264338327950288
@@ -14,6 +13,12 @@ typedef struct {
     float im;
 } complex_t;
 
+typedef struct {
+    float total;
+    uint32_t count;
+    float value;
+} avg_t;
+
 
 void fft(complex_t *v, int n, complex_t *tmp);
 void ifft(complex_t *v, int n, complex_t *tmp);
@@ -21,3 +26,9 @@ void ifft(complex_t *v, int n, complex_t *tmp);
 // bool is_nanf(float v) {
 //     return v == nanf("");
 // }
+
+void avg_reset(avg_t *avg);
+void avg_add(avg_t *avg, uint32_t count, float total);
+char *avg_print(avg_t *avg);
+
+bool in_rangef(float a, float b, float range_up, float range_down);

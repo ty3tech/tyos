@@ -1,7 +1,9 @@
 #pragma once
 
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <setjmp.h>
 #include "pico.h"
 #include "pico/stdlib.h"

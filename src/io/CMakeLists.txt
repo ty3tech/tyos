@@ -8,6 +8,7 @@ pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/pwm.c
     ${CMAKE_CURRENT_LIST_DIR}/sn74595.c
     ${CMAKE_CURRENT_LIST_DIR}/mcp3200.c
+    ${CMAKE_CURRENT_LIST_DIR}/peak_detect.c
 )
 
 pack(lib_list

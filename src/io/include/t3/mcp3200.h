@@ -56,3 +56,5 @@ mcp3200_t *mcp3200_create(mcp3200_channels_t model, pin_number_t sck, pin_number
 uint16_t mcp3200_read_single(mcp3200_t *self, int channel);
 uint mcp3200_get_max_baud_rate(float vcc);
 void mcp3200_dispose(mcp3200_t **mcp3008);
+
+input_adc_t *mcp3200_get_pin(mcp3200_t *self, pin_req_t channel);
