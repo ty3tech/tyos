@@ -32,6 +32,7 @@ typedef struct {
     avg_t avg_peak;
     peak_prec_t first_valley;
     avg_t avg_valley;
+    uint32_t last_capture;
 } peak_detector_t;
 
 

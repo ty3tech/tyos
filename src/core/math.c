@@ -23,7 +23,17 @@ char *avg_print(avg_t *avg) {
     return str;
 }
 
-bool in_rangef(float a, float b, float range_down, float range_up) {
+bool in_rangef_abs(float a, float b, float range_down, float range_up) {
+    if (b > 0) {
+        return a > b - range_down && a < b + range_up;
+    } else if (b < 0) {
+        return a > b + b && a < b - b;
+    } else {
+        return 0;
+    }
+}
+
+bool in_rangef_rel(float a, float b, float range_down, float range_up) {
     if (b > 0) {
         return a > b - (b * range_down) && a < b + (b * range_up);
     } else if (b < 0) {
