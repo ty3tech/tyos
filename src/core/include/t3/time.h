@@ -94,6 +94,7 @@ void stopwatch_start(stopwatch_t *self);
 void stopwatch_stop(stopwatch_t *self);
 void stopwatch_pause(stopwatch_t *self, bool is_paused);
 time_base_t stopwatch_convert_time(stopwatch_t *self, time_base_t time, time_prec_t to);
+time_base_t stopwatch_convert_now(stopwatch_t *self, time_prec_t to);
 time_base_t stopwatch_ticks_elapsed(stopwatch_t *self, ticks_t since);
 void stopwatch_update(stopwatch_t *self);
 time_base_t stopwatch_now(stopwatch_t *self);

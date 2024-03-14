@@ -168,6 +168,10 @@ time_base_t stopwatch_convert_time(stopwatch_t *self, time_base_t time, time_pre
     return convert_time(time, self->prec, to);
 }
 
+time_base_t stopwatch_convert_now(stopwatch_t *self, time_prec_t to) {
+    return convert_time(stopwatch_now(self), self->prec, to);
+}
+
 void stopwatch_update(stopwatch_t *self) {
     if (self->start > 0) {
         self->last_frame = self->ticks;

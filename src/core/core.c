@@ -6,6 +6,7 @@
 #include "pico/stdlib.h"
 #include "hardware/divider.h"
 #include "t3/core.h"
+#include "t3/log.h"
 
 #define __KILOBYTE 1024
 #define __MEGABYTE (__KILOBYTE * 1000)
@@ -24,14 +25,14 @@ static size_t __allocated = 0;
 
 static void handle_error(int retval) {
     if (_core_err_handler != NULL) {
-        printf("jumping to err_handler: %i\n", _core_err_handler);
+        info("jumping to err_handler: %i\n", _core_err_handler);
         longjmp(*_core_err_handler, retval);
     }
 }
 
 int set_error_handler(jmp_buf *buf) {
     _core_err_handler = buf;
-    printf("err_handler set to: %i\n", _core_err_handler);
+    info("err_handler set to: %i\n", _core_err_handler);
     return setjmp(*_core_err_handler);
 }
 
