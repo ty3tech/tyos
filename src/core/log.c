@@ -43,7 +43,7 @@ log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buff
 void log_write(log_writer_t *log, log_severity_t severity, int code, const char *msg, va_list valist) {
     static int len;
     static const char *tag;
-    static time_base_t time;
+    // static time_base_t time;
 
     if (log == NULL) {
         raise_error_msg("log is NULL, must call log_init before using logging calls");
@@ -51,7 +51,6 @@ void log_write(log_writer_t *log, log_severity_t severity, int code, const char 
 
     len = vsprintf(log->write_buffer, msg, valist);
     log->write_buffer[len] = 0;
-    time = stopwatch_convert_now(log->clock, TIME_PREC_S);
 
     if (severity == LOG_DEBUG) {
         tag = LOG_TAG_DEBUG;
@@ -67,8 +66,9 @@ void log_write(log_writer_t *log, log_severity_t severity, int code, const char 
         tag = LOG_TAG_UNKNOWN;
     }
 
-    // TODO: error codes, asserion/raise, ...
-    printf("[%s](%0.2f) %s\n", tag, time, log->write_buffer);
+    // TODO: error codes, asserion/raise, timestamp?, etc...
+    //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
+    printf("[%s](%i) %s\n", tag, log->clock->last_frame, log->write_buffer);
     va_end(valist);
 }
 

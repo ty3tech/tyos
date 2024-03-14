@@ -6,7 +6,6 @@
 #include "pico/stdlib.h"
 #include "hardware/divider.h"
 #include "t3/core.h"
-#include "t3/log.h"
 
 #define __KILOBYTE 1024
 #define __MEGABYTE (__KILOBYTE * 1000)
