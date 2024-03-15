@@ -12,6 +12,10 @@
 #include "t3/mcp3200.h"
 
 
+float mcp3200_read_singlef(mcp3200_t *self, int channel) {
+    return (float)mcp3200_read_single(self, channel) / MCP3200_MAX_SAMPLE_VALUE;
+}
+
 uint16_t mcp3200_read_single(mcp3200_t *self, int channel) {
     if (self->channels == MCP3202) {
         // the first byte transmitted to the A/D converter contains seven leading zeros before the start bit
@@ -23,14 +27,6 @@ uint16_t mcp3200_read_single(mcp3200_t *self, int channel) {
         }
     }
     
-    // Create Message always single mode
-    // uint8_t buf_in[3] = {0, 0, 0};
-    // uint8_t buf_out[3] = {0, 0, 0};
-
-    // buf_out[0] = 0b00000001;
-    // buf_out[1] = 0b10000000 | (channel << 4);
-
-    // Start writing and read back info
     output_pin_set_active(self->cs, true);
 
     int result = spi_write_read_blocking(self->spi, self->buf, self->buf, MCP3200_BUFFER_SIZE);
@@ -38,12 +34,27 @@ uint16_t mcp3200_read_single(mcp3200_t *self, int channel) {
         raise_error_msgf("read/write %i bytes instead of %i", result, MCP3200_BUFFER_SIZE);
     }
 
-    // finish writing
     output_pin_set_active(self->cs, false);
 
-    // return value
     return ((self->buf[1] & 0b00001111) << 8) | self->buf[2];
-    // return ((buf_in[1] & 0x03) << 8) | buf_in[2];
+}
+
+int mcp3200_readf(mcp3200_t *self, int channel, float *buf, uint32_t len, uint32_t start) {
+    int read = 0;
+    for (int i = 0; i < len; i++) {
+        buf[start + i] = mcp3200_read_singlef(self, channel);
+        read++;
+    }
+    return read;
+}
+
+int mcp3200_read(mcp3200_t *self, int channel, uint16_t *buf, uint32_t len, uint32_t start) {
+    int read = 0;
+    for (int i = 0; i < len; i++) {
+        buf[start + i] = mcp3200_read_single(self, channel);
+        read++;
+    }
+    return read;
 }
 
 mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_inst_t *spi, pin_number_t cs, uint baudrate) {

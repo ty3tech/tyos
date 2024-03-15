@@ -25,6 +25,8 @@
 #define MCP3200_MIN_SAMPLE_RATE 10000
 #define MCP3200_MSBF 0b00100000
 #define MCP3200_BUFFER_SIZE 3
+#define MCP3200_BIT_RES 12
+#define MCP3200_MAX_SAMPLE_VALUE 0xfff
 
 typedef enum {
     MCP3202 = 2,
@@ -53,7 +55,10 @@ typedef struct {
 
 mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_inst_t *spi, pin_number_t cs, uint baudrate);
 mcp3200_t *mcp3200_create(mcp3200_channels_t model, pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint baudrate);
+float mcp3200_read_singlef(mcp3200_t *self, int channel);
 uint16_t mcp3200_read_single(mcp3200_t *self, int channel);
+int mcp3200_readf(mcp3200_t *self, int channel, float *buf, uint32_t len, uint32_t start);
+int mcp3200_read(mcp3200_t *self, int channel, uint16_t *buf, uint32_t len, uint32_t start);
 uint mcp3200_get_max_baud_rate(float vcc);
 void mcp3200_dispose(mcp3200_t **mcp3008);
 
