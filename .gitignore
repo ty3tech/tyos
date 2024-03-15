@@ -1,5 +1,8 @@
 lib/ctftbx
 lib/stftbx
+lib/stk
+.venv
+__pycache__
 
 # Prerequisites
 *.d

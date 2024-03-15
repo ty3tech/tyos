@@ -1,9 +1,15 @@
 if (NOT TARGET _t3_utils_marker)
     add_library(_t3_utils_marker INTERFACE)
 
+    function(set_log_tag tag)
+        set(ENV{LOG_TAG} ${tag})
+    endfunction()
 
     function(log msg)
-        string(CONCAT __msg "  ||== T3 ==|| " ${msg})
+        if (NOT DEFINED ENV{LOG_TAG})
+            set_log_tag("T3")
+        endif()
+        string(CONCAT __msg "  ||== $ENV{LOG_TAG} ==|| " ${msg})
         # set(argv_count ${ARGC})
 
         # math(EXPR argv_count "${argv_count} - 1" OUTPUT_FORMAT DECIMAL)

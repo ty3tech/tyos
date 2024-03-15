@@ -28,7 +28,7 @@ void slide_stft(struct trans *trans, double *in, int N)
 	memcpy(stft->in, in, sizeof(double) * N);
 	for (int i = 0; i < stft->samples; i++)
 		stft->tmp[i] = stft->win[i] * stft->in[i];
-	rfft_forward(stft->plan, stft->in, 1.0);
+	rfft_forward(stft->plan, stft->tmp, 1.0);
 	// fftwf_execute(stft->plan);
 }
 

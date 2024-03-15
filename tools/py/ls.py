@@ -1,0 +1,159 @@
+from genericpath import exists
+import os
+import pathlib
+import traceback
+
+
+class PathNode:
+    def __init__(self, path: str | pathlib.Path):
+        if isinstance(path, PathNode):
+            path = path.path
+            
+        if not os.path.isabs(path):
+            path = pathlib.Path(cwd().path, path)
+            
+        if isinstance(path, str):
+            path = pathlib.Path(path)
+        
+        self.__path = path
+        self.__exists = exists(path)
+        
+        if self.exists:
+            if getattr(path, "stat"):
+                self.stats = path.stat()
+            elif getattr(path, "stats"):
+                self.stats = path.stats()
+    
+            self.size: int = self.stats.st_size
+        else:
+            self.stats = {}
+            self.size = 0
+            
+        self.ext: str = self.name.split(".")[-1] if self.is_file else "/"
+        self.__parent = None
+        # self.rel_path: str = path
+        # self.full_path: str = f"{path}{'/' if not path.endswith('/') else ''}{self.name}"
+    
+    @property
+    def is_dir(self) -> bool:
+        return self.path.is_dir()
+    
+    @property
+    def is_file(self) -> bool:
+        return self.path.is_file()
+    
+    @property 
+    def name(self):
+        return self.path.name
+    
+    @property
+    def exists(self):
+        return self.__exists
+    
+    @property 
+    def absolute(self):
+        return str(self.path.absolute())
+    
+    @property
+    def path(self) -> pathlib.Path:
+        return self.__path
+    
+    @property
+    def dir(self) -> "PathNode":
+        if self.is_dir:
+            return self
+        else:
+            if not self.__parent:
+                self.__parent = PathNode(self.path.parent)
+            return self.__parent
+
+    def sub(self, *paths):
+        return PathNode(pathlib.Path(self.path, *paths))
+            
+    def print(self, incl_path = True, verbose = True) -> str:
+        return f"{self.path.absolute() if incl_path else self.name}\t{self.size if verbose else ''}"
+
+    def __str__(self) -> str:
+        return self.print()
+    
+spacer = "    "
+
+def is_ignored(ignore, path: pathlib.Path):
+    if not path.is_file() and not path.is_dir():
+        return True
+    if not path.name:
+        return True
+    
+    if not ignore:
+        return False
+    
+    if path.absolute() in ignore:
+        return True
+    if path.name in ignore:
+        return True
+    for p in path.parents:
+        if p.is_dir() and p.name:
+            if is_ignored(ignore, p):
+                return True
+    return False
+
+def __walk(root, depth = 0, ignore = None, on_node = None):
+    path = None
+    try:
+        space = spacer * depth
+        # print(f"listing: {space}{root}")
+        # if exists(root):
+        #     pnode = PathNode(root)
+        #     yield pnode
+        
+        for p in os.listdir(root):
+            path = pathlib.Path(root, p)
+
+            if is_ignored(ignore, path):
+                pass
+                # print(f"ignoring {path}")
+            else:
+                # print(f"found child: {path}")
+                pnode = PathNode(path)
+                yield pnode
+                if on_node:
+                    on_node(pnode)
+                
+                # if on_node is not None:
+                #     on_node(pnode)
+
+                if pnode.is_dir:
+                    yield from __walk(pnode.path, ignore=ignore, depth=depth + 1, on_node=on_node)
+                    # for s in walk(pnode.path, ignore=ignore, depth=depth + 1, on_node=on_node):
+                    #     yield s
+                # else:
+                #     if not on_node:
+                #         print(f"{space}{spacer}- {pnode.print(incl_path=False, verbose=True)}")
+    except Exception as ex:
+        print(f"EXCEPTION at node: {path}")
+        traceback.print_exception(ex)
+
+def walk(root, ignore = None, on_node = None):
+    if isinstance(root, PathNode):
+        root = root.dir.path
+        
+    if exists(root):
+        pnode = PathNode(root)
+        yield pnode
+        if on_node:
+            on_node(pnode)
+
+        if pnode.is_dir:
+            yield from __walk(pnode.path, ignore=ignore, depth=1, on_node=on_node)
+    
+    
+    
+def cwd() -> PathNode:
+    return PathNode(pathlib.Path(os.getcwd()))
+
+
+
+if __name__ == "__main__":
+    for n in walk(pathlib.Path(os.getcwd()), 0):
+        print(f"found node {n}")
+        

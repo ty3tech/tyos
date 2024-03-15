@@ -5,7 +5,7 @@
 #define LOG_DEBUG 0
 
 
-static void __spectrum_sample_reset(spectrum_t *self) {
+static void __spectrum_sample_reset(spectrum_analyzer_t *self) {
     self->N = 0;
     self->start = (double)time_us_64();
 }
@@ -17,7 +17,7 @@ static void __spectrum_result_reset(spectral_freq_t *result) {
     result->rel_pwr = 0;
 }
 
-static void __spectrum_reset(spectrum_t *self) {
+static void __spectrum_reset(spectrum_analyzer_t *self) {
     __spectrum_sample_reset(self);
     for (int i = 0; i < MAIN_FREQ_COUNT; i++) {
         __spectrum_result_reset(&self->main_freqs[i]);
@@ -28,7 +28,7 @@ static void __spectrum_reset(spectrum_t *self) {
     self->compute_cnt = 0;
 }
 
-static void __print_result(spectrum_t *self, int i, bool print_neighbors) {
+static void __print_result(spectrum_analyzer_t *self, int i, bool print_neighbors) {
     printf("FREQ[%i]: I=%i, F=%0.2f, AP=%0.2f, RP=%0.2f\n", i, self->main_freqs[i].index, self->main_freqs[i].freq, 
         self->main_freqs[i].abs_pwr, self->main_freqs[i].rel_pwr);
 
@@ -40,14 +40,14 @@ static void __print_result(spectrum_t *self, int i, bool print_neighbors) {
     }
 }
 
-static void __print_all_results(spectrum_t *self) {
+static void __print_all_results(spectrum_analyzer_t *self) {
     printf("!!==== compute_cnt: %i ====!!\n", self->compute_cnt);
     for (int i = 0; i < MAIN_FREQ_COUNT; i++) {
         __print_result(self, i, true);
     }
 }
 
-static void __spectrum_result_validate(spectrum_t *self, int index) {
+static void __spectrum_result_validate(spectrum_analyzer_t *self, int index) {
     spectral_freq_t *result = &self->main_freqs[index];
 
     if (isnanf(result->abs_pwr) || result->abs_pwr < 0) {
@@ -73,7 +73,7 @@ static void __combine_results(spectral_freq_t *prev, float freq, float power) {
     prev->freq = (prev->freq + freq) / 2;
 }
 
-static void __adjust_freq(spectrum_t *self, int i) {
+static void __adjust_freq(spectrum_analyzer_t *self, int i) {
     float prev_freq, prev_pow, next_freq, next_pow, pdiff, fdiff, init_freq, init_pwr;
     int ito;
     spectral_freq_t *from = &self->main_freqs[i];
@@ -123,7 +123,7 @@ static void __adjust_freq(spectrum_t *self, int i) {
     }
 }
 
-static void __promote_result(spectrum_t *self, int index) {
+static void __promote_result(spectrum_analyzer_t *self, int index) {
     int offset = 1;
 
     while (index > 0 && self->main_freqs[index].abs_pwr > self->main_freqs[index - 1].abs_pwr) {
@@ -137,8 +137,14 @@ static void __promote_result(spectrum_t *self, int index) {
     }
 }
 
-void spectrum_compute(spectrum_t *self) {
+void spectrum_compute(spectrum_analyzer_t *self) {
+#ifdef FFT_IMPL_KISSFFT
     kiss_fftr(self->cfg, self->samples, self->output);
+#else
+    // slide_trans(self->stft, self->samples, SAMPLE_SIZE);
+    // get_trans(self->stft, self->output);
+    rfft_forward(self->fft_plan, self->samples, 1.);
+#endif
     
     int i;
     float freq = 0;
@@ -151,8 +157,11 @@ void spectrum_compute(spectrum_t *self) {
         if (freq < MIN_VALID_FREQ || freq > MAX_VALID_FREQ) {
             continue;
         }
+#ifdef FFT_IMPL_KISSFFT
         power = self->output[i].r * self->output[i].r + self->output[i].i * self->output[i].i;
-        // power = self->output[i].r * self->output[i].r;
+#else
+        power = self->output[i] * self->output[i];
+#endif
 
         if (isnanf(power) || isinff(power) || power < 0) {
             power = 0;
@@ -315,8 +324,8 @@ void spectrum_compute(spectrum_t *self) {
     __spectrum_sample_reset(self);
 }
 
-spectrum_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute) {
-    spectrum_t *self = talloc(sizeof(spectrum_t));
+spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute) {
+    spectrum_analyzer_t *self = talloc(sizeof(spectrum_analyzer_t));
     self->sample_rate = sample_rate;
     self->amplitude = amplitude;
     self->auto_compute = auto_compute;
@@ -334,14 +343,20 @@ spectrum_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_th
         // printf("added freq: %f\n", self->fft_freqs[i]);
     }
 
-    self->cfg = kiss_fftr_alloc(SAMPLE_SIZE, false, 0, 0);
+#ifdef FFT_IMPL_KISSFFT
+        self->cfg = kiss_fftr_alloc(SAMPLE_SIZE, false, 0, 0);
+#else
+        self->fft_plan = make_rfft_plan(SAMPLE_SIZE);
+	    self->stft = create_stft(SAMPLE_SIZE);
+        self->output = self->samples;
+#endif
 
     __spectrum_reset(self);
 
     return self;
 }
 
-void spectrum_capture_sample(spectrum_t *self, float v) {
+void spectrum_capture_sample(spectrum_analyzer_t *self, float v) {
     self->samples[self->N] = v;
     // self->samples[self->N].re = v;
     // self->samples[self->N].im = v;
@@ -356,7 +371,7 @@ void spectrum_capture_sample(spectrum_t *self, float v) {
     }
 }
 
-void spectrum_dispose(spectrum_t **self) {
+void spectrum_dispose(spectrum_analyzer_t **self) {
     if (self && *self) {
         free(*self);
         self = NULL;
