@@ -9,18 +9,20 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #ifndef TRANS_H
 #define TRANS_H
 
+#include "t3/fft.h"
+
 struct trans {
 	void (*free)(struct trans *);
-	void (*slide)(struct trans *, double *, int);
-	void (*get)(struct trans *, double *);
+	void (*slide)(struct trans *, fft_real_t *, int);
+	void (*get)(struct trans *, fft_output_t *);
 	void *data;
 };
 
 void free_trans(struct trans *);
-void slide_trans(struct trans *, double *, int);
-void get_trans(struct trans *, double *);
+void slide_trans(struct trans *, fft_real_t *, int);
+void get_trans(struct trans *, fft_output_t *);
 struct trans *create_stft(int);
-struct trans *create_cqt(int, double, double, double);
+struct trans *create_cqt(int, fft_real_t, fft_real_t, fft_real_t);
 
 #endif
 

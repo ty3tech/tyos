@@ -8,13 +8,16 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 
 #ifndef WINDOW_H
 #define WINDOW_H
-double sinc(double);
-double rect(double, double, double);
-double hann(double, double, double);
-double hamming(double, double, double);
-double lanczos(double, double, double);
-double gauss(double, double, double);
-double kaiser(double, double, double);
+
+#include "t3/fft.h"
+
+fft_real_t sinc(fft_real_t);
+fft_real_t rect(fft_real_t, fft_real_t, fft_real_t);
+fft_real_t hann(fft_real_t, fft_real_t, fft_real_t);
+fft_real_t hamming(fft_real_t, fft_real_t, fft_real_t);
+fft_real_t lanczos(fft_real_t, fft_real_t, fft_real_t);
+fft_real_t gauss(fft_real_t, fft_real_t, fft_real_t);
+fft_real_t kaiser(fft_real_t, fft_real_t, fft_real_t);
 
 #endif
 

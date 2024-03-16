@@ -12,12 +12,12 @@ void free_trans(struct trans *trans)
 	trans->free(trans);
 }
 
-void slide_trans(struct trans *trans, double *in, int N)
+void slide_trans(struct trans *trans, fft_real_t *in, int N)
 {
 	trans->slide(trans, in, N);
 }
 
-void get_trans(struct trans *trans, double *out)
+void get_trans(struct trans *trans, fft_output_t *out)
 {
 	trans->get(trans, out);
 }

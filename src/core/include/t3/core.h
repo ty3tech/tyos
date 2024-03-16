@@ -20,3 +20,4 @@ void raise_error_type(int err_type);
 void raise_error_type_msg(int err_type, char *msg, ...);
 void *talloc(size_t size);
 void *tfree(void *obj, size_t size);
+void memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len);

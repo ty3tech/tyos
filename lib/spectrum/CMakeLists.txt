@@ -12,4 +12,6 @@ pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/window.c
 )
 
-t3_add_impl_library(spectrum ${src_list} pocketfft)
+t3_add_impl_library(spectrum ${src_list})
+
+t3_mirrored_target_link_libraries(spectrum INTERFACE t3_fft pocketfft kissfft)

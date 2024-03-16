@@ -1,4 +1,5 @@
 #include "t3/spectrum.h"
+#include "hardware/dma.h"
 
 
 #define AMPLITUDE 1.0
@@ -59,7 +60,7 @@ static void __spectrum_result_validate(spectrum_analyzer_t *self, int index) {
     } else if (isnanf(result->freq) || result->freq < 0 || result->freq > MAX_VALID_FREQ || result->freq < MIN_VALID_FREQ) {
         printf("\nfreq[%i]: invalid freq: %0.2f\n", index, result->freq);
         __print_all_results(self);
-    } else if (result->index < 0 || result->index > SAMPLE_SIZE / 2) {
+    } else if (result->index < 0 || result->index > FFT_SAMPLE_SIZE / 2) {
         printf("\nfreq[%i]: invalid index: %0.2f\n", index, result->index);
         __print_all_results(self);
     }
@@ -137,13 +138,16 @@ static void __promote_result(spectrum_analyzer_t *self, int index) {
     }
 }
 
-void spectrum_compute(spectrum_analyzer_t *self) {
+static void __compute_frame(spectrum_analyzer_t *self) {
+#if STFT_ENABLED
+    self->stft->slide(self->stft, self->frame, STFT_HOP_LENGTH);
+    self->stft->get(self->stft, self->output);
+#else
 #ifdef FFT_IMPL_KISSFFT
     kiss_fftr(self->cfg, self->samples, self->output);
 #else
-    // slide_trans(self->stft, self->samples, SAMPLE_SIZE);
-    // get_trans(self->stft, self->output);
     rfft_forward(self->fft_plan, self->samples, 1.);
+#endif
 #endif
     
     int i;
@@ -151,13 +155,14 @@ void spectrum_compute(spectrum_analyzer_t *self) {
     float max1 = 0, max2 = 0, max3 = 0, max4 = 0;
     int imax1 = 0, imax2 = 0, imax3 = 0, imax4 = 0;
     float power = 0;
-    for (i = 0; i < SAMPLE_SIZE / 2; i++) {
+    for (i = 0; i < FFT_SAMPLE_SIZE / 2; i++) {
         freq = self->fft_freqs[i];
 
         if (freq < MIN_VALID_FREQ || freq > MAX_VALID_FREQ) {
             continue;
         }
 #ifdef FFT_IMPL_KISSFFT
+        power = self->output[i].r * self->output[i].r + self->output[i].i * self->output[i].i;
         power = self->output[i].r * self->output[i].r + self->output[i].i * self->output[i].i;
 #else
         power = self->output[i] * self->output[i];
@@ -336,24 +341,49 @@ spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, floa
     self->idle_threshold = (self->amplitude * IDLE_THRESHOLD_FACTOR) * idle_threshold;
     int i;
 
+    
     // freq resolution determines the frequencies of each fft bin and space between them
-    self->freq_res = sample_rate / SAMPLE_SIZE;
-    for (i = 0; i < SAMPLE_SIZE; i++) {
+#if STFT_ENABLED
+    self->freq_res = sample_rate / STFT_WINDOW_SIZE;
+    for (i = 0; i < STFT_WINDOW_SIZE; i++) {
         self->fft_freqs[i] = self->freq_res * i;
         // printf("added freq: %f\n", self->fft_freqs[i]);
     }
 
-#ifdef FFT_IMPL_KISSFFT
-        self->cfg = kiss_fftr_alloc(SAMPLE_SIZE, false, 0, 0);
+    self->stft = create_stft(STFT_WINDOW_SIZE);
+    for (i = 0; i < STFT_FRAME_SIZE; i++) {
+        self->frame[i] = 0;
+    }
 #else
-        self->fft_plan = make_rfft_plan(SAMPLE_SIZE);
-	    self->stft = create_stft(SAMPLE_SIZE);
+    self->freq_res = sample_rate / FFT_SAMPLE_SIZE;
+    for (i = 0; i < FFT_SAMPLE_SIZE; i++) {
+        self->fft_freqs[i] = self->freq_res * i;
+        // printf("added freq: %f\n", self->fft_freqs[i]);
+    }
+#endif
+
+#ifdef FFT_IMPL_KISSFFT
+        self->cfg = kiss_fftr_alloc(FFT_SAMPLE_SIZE, false, 0, 0);
+#else
+        self->fft_plan = make_rfft_plan(FFT_SAMPLE_SIZE);
         self->output = self->samples;
 #endif
 
     __spectrum_reset(self);
 
     return self;
+}
+
+void spectrum_compute(spectrum_analyzer_t *self) {
+    // TODO: use dma
+#if STFT_ENABLED
+    for (int i = 0; i < STFT_WINDOW_COUNT; i++) {
+        memt3copy(self->samples, 0, self->frame, STFT_WINDOW_PAD, STFT_WINDOW_SIZE);
+        __compute_frame(self);
+    }
+#else
+    __compute_frame(self);
+#endif
 }
 
 void spectrum_capture_sample(spectrum_analyzer_t *self, float v) {
@@ -366,7 +396,7 @@ void spectrum_capture_sample(spectrum_analyzer_t *self, float v) {
     //     printf("captured %i samples\n", self->N);
     // }
 
-    if (self->auto_compute && self->N == SAMPLE_SIZE) {
+    if (self->auto_compute && self->N == FFT_SAMPLE_SIZE) {
         spectrum_compute(self);
     }
 }

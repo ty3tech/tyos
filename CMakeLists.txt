@@ -39,7 +39,6 @@ pico_sdk_init()
 # include(${CMAKE_CURRENT_LIST_DIR}/cmake/stk_import.cmake)
 
 t3_add_subdirectory(lib)
-
 t3_add_subdirectory(src)
 
 add_compile_options(-Wall
