@@ -1,5 +1,6 @@
 #include "t3/playback.h"
 #include "t3/math.h"
+#include "t3/log.h"
 
 static void __playback_channel_reset(playback_channel_t *self) {
     self->is_muted = false;
@@ -14,10 +15,10 @@ sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source
     sn76489_player_t *player = talloc(sizeof(sn76489_player_t));
     player->hw = hw;
     player->base.ext_clock = clock;
-    player->base.clock = clock == NULL ? stopwatch_create(TIME_PREC_MS, true) : clock;
+    player->base.clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
     player->base.source = source;
-    player->base.timer = stopwatch_create_timer(player->base.clock, (prec_time_t){ .base = .1, .prec = player->base.clock->prec }, true);
-    player->base.rhythm = rhythm_create(120, 4, 4);
+    player->base.timer = stopwatch_create_timer(player->base.clock, 100, TIME_PREC_MS , true);
+    player->base.rhythm = rhythm_create(player->base.clock, 120, 4, 4);
 
     player->base.timeline.bar = 0;
     player->base.timeline.note = 0;
@@ -78,6 +79,7 @@ static void __channel_update(audio_player_t *player, playback_channel_t *channel
         plugin_t *plugin = channel->plugins;
         while (plugin != NULL) {
             plugin->update(plugin, player, sound);
+            plugin = plugin->next;
         }
 
         sound->note.volume *= channel->volume;
@@ -96,14 +98,19 @@ static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
 }
 
 bool audio_player_update(audio_player_t *self) {
-    if (self->ext_clock == NULL) {
-        stopwatch_update(self->clock);
-    }
+    // if (self->ext_clock == NULL) {
+    //     stopwatch_update(self->clock);
+    // }
 
-    if (stopwatch_timer_has_elapsed(self->timer)) {
+    // if (stopwatch_timer_has_elapsed(self->timer)) {
+    if (1) {
+        // debug("timeline updating");
         __timeline_update(self);
+        // debug("source updating");
         self->source->update(self->source, self);
+        // debug("mixer updating");
         __mixer_update(self, &self->mixer);
+        // debug("timer resetting");
         stopwatch_timer_reset(self->timer);
         return true;
     } else {
@@ -111,11 +118,17 @@ bool audio_player_update(audio_player_t *self) {
     }
 }
 
+void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
+    self->source = src;
+    // TODO: probably need to reset some things here...
+}
+
 void sn76489_player_update(sn76489_player_t *self) {
     if (audio_player_update(&self->base)) {
         bool noise_active = false;
 
         for (int i = 0; i < self->base.mixer.channel_count; i++) {
+            // debug("processing channel %i", i);
             playback_channel_t *channel = &self->base.mixer.channels[i];
             sound_t *sound = channel->sound;
             if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
@@ -138,6 +151,7 @@ void sn76489_player_update(sn76489_player_t *self) {
         }
 
         if (!noise_active) {
+            // debug("muting noise");
             sn76489_set_atten(self->hw, SN76489_CH_NOISE, SN76489_ATTEN_MUTE);
         }
     }

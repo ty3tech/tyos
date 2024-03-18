@@ -18,7 +18,7 @@ void event_subscribe(event_t *event, void *(*callback)(struct __event_callback, 
     ec->callback = callback;
     ec->state = state;
     event->subscribers++;
-    trealloc(event->callbacks, sizeof(event_callback_t) * event->subscribers);
+    event->callbacks = trealloc(event->callbacks, sizeof(event_callback_t) * event->subscribers);
 }
 
 bool event_unsubscribe(event_t *event, void *(*callback)(struct __event_callback, void *state, void *args)) {
@@ -35,7 +35,7 @@ bool event_unsubscribe(event_t *event, void *(*callback)(struct __event_callback
     }
 
     if (ci > -1) {
-        trealloc(event->callbacks, sizeof(event_callback_t) * event->subscribers);
+        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_t) * event->subscribers);
         return true;
     } else {
         return false;

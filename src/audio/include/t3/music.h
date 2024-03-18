@@ -1,6 +1,8 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/time.h"
+
 
 #define OCTAVE_SIZE 12
 #define PITCH_COUNT 12
@@ -11,7 +13,8 @@
 #define OCTAVE_COUNT (MIDI_MAX / OCTAVE_SIZE)
 #define NOTE_COUNT (MIDI_MAX - MIDI_MIN)
 #define SCALE_MODAL_COUNT 7
-#define SCALE_STD_COUNT 2
+#define SCALE_STD_COUNT 4
+#define NOTE_TYPE_COUNT 7
 
 typedef enum {
     MODE_IONIAN = 0,
@@ -51,17 +54,17 @@ typedef struct {
 } music_key_t;
 
 typedef struct {
-    const uint8_t *intervals_asc;
-    const uint8_t *intervals_desc;
-    const uint8_t length;
-    const char *name;
+    uint8_t *intervals_asc;
+    uint8_t *intervals_desc;
+    uint8_t length;
+    char *name;
 } scale_intervals_t;
 
 typedef struct {
     char *name;
     music_key_t *key;
-    const uint8_t *intervals_asc;
-    const uint8_t *intervals_desc;
+    uint8_t *intervals_asc;
+    uint8_t *intervals_desc;
     uint8_t length;
 } music_scale_t;
 
@@ -71,10 +74,11 @@ typedef struct {
 } rhythm_meter_t;
 
 typedef struct {
+    stopwatch_t *clock;
     uint16_t tempo;
     rhythm_meter_t meter;
-    float note_duration;
-    float bar_duration;
+    time_base_t note_duration;
+    time_base_t bar_duration;
 } rhythm_t;
 
 typedef struct {
@@ -90,19 +94,21 @@ void music_init();
 music_note_t *note_half_step(music_note_t *self, uint8_t n);
 music_note_t *note_step(music_note_t *self, uint8_t n);
 music_note_t *note_octave_step(music_note_t *self, uint8_t n);
+void note_print(music_note_t *note);
 
 //**** KEYS ****//
 music_key_t *key_random();
 
 //**** SCALES ****//
-music_scale_t *scale_create(music_key_t *key, uint8_t len, const uint8_t *intervals_asc, const uint8_t *intervals_desc);
+music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc);
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode);
 music_scale_t *scale_pentatonic_maj(music_key_t *key);
 music_scale_t *scale_pentatonic_min(music_key_t *key);
 music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_steps);
 music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_std, int gen_cnt);
 music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octave, bool ascending);
+void scale_print(music_scale_t *scale);
 
 //**** RHYTHM ****//
-rhythm_t *rhythm_create(uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
-float rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted);
+rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
+time_base_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted);

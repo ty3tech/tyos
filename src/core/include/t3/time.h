@@ -18,7 +18,7 @@ typedef struct {
     freq_prec_t prec;
 } prec_freq_t;
 
-typedef float time_base_t;
+typedef double time_base_t;
 typedef uint64_t ticks_t;
 typedef uint32_t frame_t;
 
@@ -39,7 +39,7 @@ typedef struct {
 typedef struct {
     time_base_t start;
     time_base_t length;
-    // time_prec_t prec; // necessary?
+    time_prec_t prec; // necessary?
 } timespan_t;
 
 typedef struct {
@@ -57,6 +57,7 @@ typedef struct {
 typedef struct {
     stopwatch_t *clock;
     timespan_t duration;
+    bool is_running;
 } stopwatch_timer_t;
 
 typedef struct {
@@ -68,15 +69,15 @@ typedef struct {
 
 
 //**** TIME ****//
-float ns_to_s(time_base_t ns);
-float us_to_s(time_base_t us);
-float ms_to_s(time_base_t ms);
-float s_to_ns(time_base_t s);
-float s_to_us(time_base_t s);
-float s_to_ms(time_base_t s);
-float convert_time(time_base_t time, time_prec_t from, time_prec_t to);
+time_base_t ns_to_s(time_base_t ns);
+time_base_t us_to_s(time_base_t us);
+time_base_t ms_to_s(time_base_t ms);
+time_base_t s_to_ns(time_base_t s);
+time_base_t s_to_us(time_base_t s);
+time_base_t s_to_ms(time_base_t s);
+time_base_t convert_time(time_base_t time, time_prec_t from, time_prec_t to);
 prec_time_t convert_ptime(prec_time_t time, time_prec_t to);
-float ticks_to_s(ticks_t ticks);
+time_base_t ticks_to_s(ticks_t ticks);
 ticks_t get_ticks();
 
 //**** FREQ ****//
@@ -93,14 +94,16 @@ stopwatch_t *stopwatch_create(time_prec_t prec, bool auto_start);
 void stopwatch_start(stopwatch_t *self);
 void stopwatch_stop(stopwatch_t *self);
 void stopwatch_pause(stopwatch_t *self, bool is_paused);
-time_base_t stopwatch_convert_time(stopwatch_t *self, time_base_t time, time_prec_t to);
+time_base_t stopwatch_convert_to(stopwatch_t *self, time_base_t time, time_prec_t to);
+time_base_t stopwatch_convert_from(stopwatch_t *self, time_base_t time, time_prec_t from);
 time_base_t stopwatch_convert_now(stopwatch_t *self, time_prec_t to);
 time_base_t stopwatch_ticks_elapsed(stopwatch_t *self, ticks_t since);
 void stopwatch_update(stopwatch_t *self);
 time_base_t stopwatch_now(stopwatch_t *self);
+time_base_t stopwatch_timer_remaining(stopwatch_timer_t *self);
 
 //**** TIMER ****//
-stopwatch_timer_t *stopwatch_create_timer(stopwatch_t *self, prec_time_t duration, bool auto_start);
+stopwatch_timer_t *stopwatch_create_timer(stopwatch_t *self, time_base_t duration, time_prec_t prec, bool auto_start);
 bool stopwatch_timer_is_running(stopwatch_timer_t *self);
 void stopwatch_timer_start(stopwatch_timer_t *self);
 void stopwatch_timer_stop(stopwatch_timer_t *self);
@@ -110,5 +113,5 @@ bool stopwatch_timer_has_elapsed(stopwatch_timer_t *self);
 //**** COUNTER ****//
 counter_t *stopwatch_create_counter(stopwatch_t *self);
 float counter_per_second(counter_t *self);
-float counter_end(counter_t *self);
-float counter_reset(counter_t *self);
+void counter_end(counter_t *self);
+void counter_reset(counter_t *self);

@@ -18,4 +18,9 @@ pack(lib_list
 
 t3_add_impl_library(t3_core ${src_list})
 
-t3_mirrored_target_link_libraries(t3_core INTERFACE pico_stdlib pico_rand hardware_dma)
+t3_mirrored_target_link_libraries(t3_core INTERFACE 
+    pico_stdlib 
+    pico_runtime
+    pico_rand 
+    hardware_dma
+)

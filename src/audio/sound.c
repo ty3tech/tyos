@@ -5,11 +5,11 @@ sound_t *sound_create() {
     sound_t *sound = talloc(sizeof(sound_t));
     sound->noise.type = SN76489_NOISE_NONE;
     sound->noise.rate = SN76489_SHIFT_512;
-    sound->noise.volume = 0;
+    sound->noise.volume = 1.0;
     sound->note.music_note = NULL;
     sound->note.freq_adj = 0;
     sound->note.note_start = 0;
-    sound->note.volume = 0;
+    sound->note.volume = 1.0;
     sound->sound_start = get_ticks();
     return sound;
 }

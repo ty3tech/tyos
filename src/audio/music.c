@@ -2,20 +2,21 @@
 #include "hardware/divider.h"
 #include "t3/rand.h"
 #include "t3/music.h"
+#include "t3/log.h"
 
 #define SCALE_PENTATONIC_LEN 5
 #define SCALE_MODAL_LEN 7
 
 static char *__pitch_names[12] = { "C", "C#/Db", "D", "D#/Eb", "E", "F", "F#/Gb", "G", "G#/Ab", "A", "A#/Bb", "B" };
 static char *__mode_names[7] =  { "Ionian", "Dorian", "Phrygian", "Lydian", "Mixolydian", "Aeolian", "Locrian" };
-static const uint8_t INTERVALS_MODAL[SCALE_MODAL_LEN] = { 2, 2, 1, 2, 2, 2, 1 };
-static const uint8_t INTERVALS_NATURAL_MINOR[SCALE_MODAL_LEN] = { 2, 1, 2, 2, 1, 2, 2 };
-static const uint8_t INTERVALS_HARMONIC_MINOR[SCALE_MODAL_LEN] = { 2, 1, 2, 2, 1, 3, 1 };
-static const uint8_t INTERVALS_PENTATONIC_MAJ[SCALE_PENTATONIC_LEN] = { 2, 2, 3, 2, 3 };
-static const uint8_t INTERVALS_PENTATONIC_MIN[SCALE_PENTATONIC_LEN] = { 3, 2, 2, 3, 2 };
+static uint8_t INTERVALS_MODAL[SCALE_MODAL_LEN] = { 2, 2, 1, 2, 2, 2, 1 };
+static uint8_t INTERVALS_NATURAL_MINOR[SCALE_MODAL_LEN] = { 2, 1, 2, 2, 1, 2, 2 };
+static uint8_t INTERVALS_HARMONIC_MINOR[SCALE_MODAL_LEN] = { 2, 1, 2, 2, 1, 3, 1 };
+static uint8_t INTERVALS_PENTATONIC_MAJ[SCALE_PENTATONIC_LEN] = { 2, 2, 3, 2, 3 };
+static uint8_t INTERVALS_PENTATONIC_MIN[SCALE_PENTATONIC_LEN] = { 3, 2, 2, 3, 2 };
 static music_note_t __all_notes[NOTE_COUNT];
 static music_key_t __all_keys[KEY_COUNT];
-static const scale_intervals_t __modal_scale = { .intervals_asc = INTERVALS_MODAL, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
+static scale_intervals_t __modal_scale = { .intervals_asc = INTERVALS_MODAL, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
 static scale_intervals_t __std_scales[SCALE_STD_COUNT] = { 
     { .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = NULL, .length = SCALE_MODAL_LEN },
     { .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = INTERVALS_NATURAL_MINOR, .length = SCALE_MODAL_LEN },
@@ -28,9 +29,33 @@ static bool __note_is_pitch(music_note_t *note, uint8_t pitch) {
     return note->pitch == pitch;
 }
 
+void note_print(music_note_t *note) {
+    if (note == NULL) {
+        debug("(none)");
+    } else {
+        debug("    %s[%i]: freq=%f, pitch=%i, midi=%i", note->name, note->octave, note->freq, note->pitch, note->midi);
+    }
+}
+
+void scale_print(music_scale_t *scale) {
+    char buf[20 + scale->length * 2];
+    strcpy(buf, "intervals=[");
+
+    for (int i = 0; i < scale->length; i++) {
+        char ibuf[3];
+        itoa(scale->intervals_asc[i], ibuf, 10);
+        strcat(buf, ibuf);
+        strcat(buf, ", ");
+    }
+    strcat(buf, "]");
+
+    debug("  [Scale]%s, %s", scale->name, scale->key->name, buf);
+}
+
+
 // TODO: hard-code all notes/keys instead of generating at runtime (i.e. generate header files or something)
 static void __create_all_notes() {
-    float r12 = pow(2, 1 / 12);
+    float r12 = powf(2.0, 1.0 / 12.0);
     divmod_result_t oct_pitch;
     char name_buf[2];
     uint8_t octave;
@@ -40,12 +65,12 @@ static void __create_all_notes() {
 
     for (int i = 0; i <= MIDI_MAX; i++) {
         oct_pitch = hw_divider_divmod_u32(i, 12);
-        octave = (uint8_t)(oct_pitch >> 32);
-        pitch = (uint8_t)(oct_pitch & UINT32_MAX);
+        pitch = (uint8_t)(oct_pitch >> 32);
+        octave = (uint8_t)(oct_pitch & UINT32_MAX);
         
         music_note_t note = { 
             .name = __pitch_names[pitch],
-            .freq = CONCERT_PITCH * 2 * pow(r12, i - 69),
+            .freq = (float)CONCERT_PITCH * 2.0 * powf(r12, (float)i - 69.0),
             .midi = i,
             .octave = octave,
             .pitch = pitch
@@ -84,18 +109,22 @@ music_note_t *note_octave_step(music_note_t *self, uint8_t n) {
     return note_half_step(self, n * 12);
 }
 
-
 //**** KEYS ****//
 static void __create_all_keys() {
-    for (int ik = 0; ik < OCTAVE_SIZE; ik++) {
-        music_note_t *root_notes[OCTAVE_COUNT];
-        for (int ip = 0; ip < OCTAVE_COUNT; ip++) {
-            root_notes[ip] = &__all_notes[ik * OCTAVE_SIZE];
-        }
+    for (uint8_t ik = 0; ik < OCTAVE_SIZE; ik++) {
         music_key_t key = {
             .name = __pitch_names[ik],
-            .root_notes = *root_notes
         };
+
+        // debug("generating key %s:", __pitch_names[ik]);
+
+        for (uint8_t ip = 0; ip < OCTAVE_COUNT; ip++) {
+            uint8_t offset = (ip * OCTAVE_SIZE);
+            music_note_t *note = &__all_notes[ik + offset];
+            key.root_notes[ip] = note;
+            // note_print(note);
+        }
+
         __all_keys[ik] = key;
     }
 }
@@ -106,7 +135,7 @@ music_key_t *key_random() {
 
 
 //**** SCALES ****//
-music_scale_t *__scale_create(char *name, music_key_t *key, uint8_t len, const uint8_t *intervals_asc, const uint8_t *intervals_desc) {
+music_scale_t *__scale_create(char *name, music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc) {
     music_scale_t *scale = talloc(sizeof(music_scale_t));
     scale->length = len;
     scale->key = key;
@@ -126,8 +155,8 @@ music_scale_t *__scale_create(char *name, music_key_t *key, uint8_t len, const u
     return scale;
 }
 
-music_scale_t *scale_create(music_key_t *key, uint8_t len, const uint8_t *intervals_asc, const uint8_t *intervals_desc) {
-    __scale_create("Custom", key, len, intervals_asc, intervals_desc);
+music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc) {
+    return __scale_create("Custom", key, len, intervals_asc, intervals_desc);
 }
 
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode) {
@@ -150,52 +179,73 @@ music_scale_t *scale_pentatonic_min(music_key_t *key) {
 
 music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_steps) {
     uint8_t nsteps = rand_byte(min_steps, max_steps);
-    uint8_t intervals[nsteps];
     uint8_t i;
-
-    for (i = 0; i < nsteps; i++) {
-        intervals[rand_range(0, nsteps)] += 1;
-    }
+    uint8_t r = 12;
+    music_scale_t *scale = talloc(sizeof(music_scale_t));
+    scale->intervals_asc = talloc(sizeof(uint8_t) * nsteps);
+    scale->length = nsteps;
+    scale->name = "generated";
 
     if (key == NULL) {
-        key = key_random();
+        scale->key = key_random();
+    } else {
+        scale->key = key;
     }
 
-    music_scale_t *scale = talloc(sizeof(music_scale_t));
-    scale->key = key;
-    scale->intervals_asc = intervals;
-    scale->length = nsteps;
+    debug("generating scale in key=%s with %i steps", key->name, nsteps);
 
-    if (rand_chance(.1)) {
-        // TODO: maybe unnecessary, but this logic needs testing if it will be allowed
-        uint8_t intervals_desc[nsteps];
-        uint8_t ioff = rand_range(01, nsteps);
-        bool valid_up = false;
-        bool valid_down = false;
-        int off_dir = 0;
 
-        do {
-            if (ioff > 0 && intervals[ioff - 1] > 1) {
-                valid_down = true;
-            } else if (ioff < nsteps - 1 && intervals[ioff + 1] > 1) {
-                valid_up = true;
-            }
-        } while (!valid_up && !valid_down);
+    for (i = 0; i < nsteps; i++) {
+        scale->intervals_asc[i] = 1;
+        r--;
+    }
 
-        if (valid_up && valid_down) {
-            off_dir = rand_int(-1, 1);
-        } else if (valid_up) {
-            off_dir = 1;
-        } else {
-            off_dir = -1;
-        }
+    for (i = 0; i < r; i++) {
+        scale->intervals_asc[rand_range(0, nsteps)] += 1;
+        r--;
+    }
 
+    if (rand_chance(0)) {
+        scale->intervals_desc = talloc(sizeof(uint8_t) * nsteps);
+        // TODO: maybe unnecessary, but this logic needs testing thought through and tested
+        // should the two scales be within a half-step or so? sane nsteps? should they be totally random?
         for (i = 0; i < nsteps; i++) {
-            intervals_desc[i] = intervals[i];
-            if (i == ioff) {
-                intervals_desc[ioff + off_dir]--;
-            }
+            scale->intervals_desc[i] = 1;
+            r--;
         }
+
+        for (i = 0; i < r; i++) {
+            scale->intervals_desc[rand_range(0, nsteps)] += 1;
+            r--;
+        }
+        
+        // uint8_t ioff = rand_range(01, nsteps);
+        // bool valid_up = false;
+        // bool valid_down = false;
+        // int off_dir = 0;
+
+        // do {
+        //     if (ioff > 0 && scale->intervals_desc[ioff - 1] > 1) {
+        //         valid_down = true;
+        //     } else if (ioff < nsteps - 1 && scale->intervals_desc[ioff + 1] > 1) {
+        //         valid_up = true;
+        //     }
+        // } while (!valid_up && !valid_down);
+
+        // if (valid_up && valid_down) {
+        //     off_dir = rand_int(-1, 1);
+        // } else if (valid_up) {
+        //     off_dir = 1;
+        // } else {
+        //     off_dir = -1;
+        // }
+
+        // for (i = 0; i < nsteps; i++) {
+        //     scale->intervals_desc[i] = scale->intervals_asc[i];
+        //     if (i == ioff) {
+        //         scale->intervals_desc[ioff + off_dir]--;
+        //     }
+        // }
     } else {
         scale->intervals_desc = NULL;
     }
@@ -266,18 +316,19 @@ music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octa
 
 
 //**** RHYTHM ****//
-rhythm_t *rhythm_create(uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
+rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
     rhythm_t *rhythm = talloc(sizeof(rhythm_t));
+    rhythm->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
     rhythm->tempo = tempo;
     rhythm->meter.top = meter_top;
     rhythm->meter.bottom = meter_bottom;
-    rhythm->note_duration = 60.0 / tempo;
+    rhythm->note_duration = convert_time(60.0, TIME_PREC_S, rhythm->clock->prec) / tempo;
     rhythm->bar_duration = rhythm->note_duration * rhythm->meter.top;
     return rhythm;
 }
 
-float rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted) {
-    float len = (self->meter.bottom / note_len) * self->note_duration;
+time_base_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted) {
+    time_base_t len = (self->meter.bottom / note_len) * self->note_duration;
     if (triplet) {
         len *= (2 / 3);
     }
