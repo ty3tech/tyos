@@ -94,6 +94,10 @@ void *talloc(size_t size) {
     return result;
 }
 
+void *trealloc(void *obj, size_t size) {
+    realloc(obj, size);
+}
+
 void *tfree(void *obj, size_t size) {
     free(obj);
     __allocated -= size;

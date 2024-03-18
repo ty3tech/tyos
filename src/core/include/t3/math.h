@@ -19,6 +19,10 @@ typedef struct {
     float value;
 } avg_t;
 
+typedef struct {
+    int quotient;
+    float remainder;
+} divmodf_result_t;
 
 void fft(complex_t *v, int n, complex_t *tmp);
 void ifft(complex_t *v, int n, complex_t *tmp);
@@ -33,3 +37,5 @@ char *avg_print(avg_t *avg);
 
 bool in_rangef_abs(float a, float b, float range_down, float range_up);
 bool in_rangef_rel(float a, float b, float range_down, float range_up);
+
+divmodf_result_t divmodf(float a, float b);

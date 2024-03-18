@@ -42,3 +42,10 @@ bool in_rangef_rel(float a, float b, float range_down, float range_up) {
         return 0;
     }
 }
+
+divmodf_result_t divmodf(float a, float b) {
+    divmodf_result_t result;
+    result.quotient = (int)(a / b);
+    result.remainder = (a - (b * result.quotient));
+    return result;
+}

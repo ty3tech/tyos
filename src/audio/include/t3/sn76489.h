@@ -7,9 +7,24 @@
 
 
 #define SN76489_NUM_CHANNELS        4
+#define SN76489_CH_NOISE            3
 #define SN76489_MAX_ATTEN           0b1110
 #define SN76489_ATTEN_MUTE          0b1111
 #define SN76489_OUTPUT_PIN_COUNT    8
+
+
+typedef enum {
+    SN76489_NOISE_PERIODIC = 0,
+    SN76489_NOISE_WHITE = 1,
+    SN76489_NOISE_NONE = 2,
+} sn76489_noise_t;
+
+typedef enum {
+    SN76489_SHIFT_512 = 0,
+    SN76489_SHIFT_1024 = 1,
+    SN76489_SHIFT_2048 = 2,
+    SN76489_SHIFT_TONE_3 = 3,
+} sn76489_shift_t;
 
 
 // TODO: necessary to allow more options?

@@ -1,0 +1,144 @@
+#include "t3/playback.h"
+#include "t3/math.h"
+
+static void __playback_channel_reset(playback_channel_t *self) {
+    self->is_muted = false;
+    self->volume = 1.0;
+    self->plugins = NULL;
+    self->next = NULL;
+    self->prev = NULL;
+}
+
+sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
+    int i;
+    sn76489_player_t *player = talloc(sizeof(sn76489_player_t));
+    player->hw = hw;
+    player->base.ext_clock = clock;
+    player->base.clock = clock == NULL ? stopwatch_create(TIME_PREC_MS, true) : clock;
+    player->base.source = source;
+    player->base.timer = stopwatch_create_timer(player->base.clock, (prec_time_t){ .base = .1, .prec = player->base.clock->prec }, true);
+    player->base.rhythm = rhythm_create(120, 4, 4);
+
+    player->base.timeline.bar = 0;
+    player->base.timeline.note = 0;
+    player->base.timeline.elapsed = 0;
+    player->base.timeline.note_changed = event_create();
+    player->base.timeline.bar_changed = event_create();
+    
+    player->base.mixer.channel_count = 4;
+    player->base.mixer.channels = talloc(sizeof(playback_channel_t) * player->base.mixer.channel_count);
+    __playback_channel_reset(&player->base.mixer.master);
+    playback_channel_t *first = NULL;
+    playback_channel_t *prev = NULL;
+    playback_channel_t *channel = NULL;
+    for (i = 0; i < player->base.mixer.channel_count; i++) {
+        channel = &player->base.mixer.channels[i];
+
+        __playback_channel_reset(channel);
+
+        if (first == NULL) {
+            first = channel;
+        } else {
+            channel->prev = prev;
+            prev->next = channel;
+
+            // TODO: wrap channels? or keep NULLs to identify first/last?
+            // if (i == player->base.mixer.channel_count - 1) {
+            //     first->prev = channel;
+            //     channel->next = first;
+            // }
+            
+        }
+
+        prev = channel;
+    }
+
+    return player;
+}
+
+static void __timeline_update(audio_player_t *player) {
+    playback_timeline_t *timeline = &player->timeline;
+    timeline->elapsed += player->clock->elapsed;
+    divmodf_result_t dm = divmodf(timeline->elapsed, player->rhythm->bar_duration);
+
+    uint32_t prev = timeline->bar;
+    timeline->bar = dm.quotient;
+    if (timeline->bar != prev) {
+        event_emit(timeline->bar_changed, timeline);
+    }
+    prev = timeline->note;
+    timeline->note = (int)(dm.remainder / player->rhythm->note_duration);
+    if (timeline->note != prev) {
+        event_emit(timeline->note_changed, timeline);
+    }
+}
+
+static void __channel_update(audio_player_t *player, playback_channel_t *channel, sound_t *sound) {
+    if (sound != NULL) {
+        plugin_t *plugin = channel->plugins;
+        while (plugin != NULL) {
+            plugin->update(plugin, player, sound);
+        }
+
+        sound->note.volume *= channel->volume;
+        sound->noise.volume *= channel->volume;
+    }
+
+    channel->sound = sound;
+}
+
+static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
+    for (uint8_t i = 0; i < mixer->channel_count; i++) {
+        sound_t *sound = player->source->get_channel(player->source, i);
+        __channel_update(player, &mixer->channels[i], sound);
+        __channel_update(player, &mixer->master, sound);
+    }
+}
+
+bool audio_player_update(audio_player_t *self) {
+    if (self->ext_clock == NULL) {
+        stopwatch_update(self->clock);
+    }
+
+    if (stopwatch_timer_has_elapsed(self->timer)) {
+        __timeline_update(self);
+        self->source->update(self->source, self);
+        __mixer_update(self, &self->mixer);
+        stopwatch_timer_reset(self->timer);
+        return true;
+    } else {
+        return false;
+    }
+}
+
+void sn76489_player_update(sn76489_player_t *self) {
+    if (audio_player_update(&self->base)) {
+        bool noise_active = false;
+
+        for (int i = 0; i < self->base.mixer.channel_count; i++) {
+            playback_channel_t *channel = &self->base.mixer.channels[i];
+            sound_t *sound = channel->sound;
+            if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
+                sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
+            } else {
+                if (note_sound_is_active(&sound->note)) {
+                    sn76489_set_tone(self->hw, i, (uint16_t)note_sound_freq(&sound->note));
+                    sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * SN76489_ATTEN_MUTE));
+                } else {
+                    sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
+                }
+
+                if (noise_sound_is_active(&sound->noise)) {
+                    // TODO: add noise up across channels?
+                    sn76489_set_atten(self->hw, i, SN76489_CH_NOISE - (uint8_t)(sound->noise.volume * SN76489_ATTEN_MUTE));
+                    sn76489_set_noise(self->hw, sound->noise.type, sound->noise.rate);
+                    noise_active = true;
+                }
+            }
+        }
+
+        if (!noise_active) {
+            sn76489_set_atten(self->hw, SN76489_CH_NOISE, SN76489_ATTEN_MUTE);
+        }
+    }
+}

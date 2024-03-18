@@ -6,10 +6,14 @@ pack(h_list
 t3_add_headers_library(t3_audio)
 
 pack(src_list
+    ${CMAKE_CURRENT_LIST_DIR}/music.c
+    ${CMAKE_CURRENT_LIST_DIR}/sound.c
     ${CMAKE_CURRENT_LIST_DIR}/freq_mon.c
     ${CMAKE_CURRENT_LIST_DIR}/sn76489.c
     ${CMAKE_CURRENT_LIST_DIR}/spectrum.c
-    ${CMAKE_CURRENT_LIST_DIR}/spectrum2.c
+    # ${CMAKE_CURRENT_LIST_DIR}/spectrum2.c
+    ${CMAKE_CURRENT_LIST_DIR}/playback.c
+    ${CMAKE_CURRENT_LIST_DIR}/song.c
 )
 pack(lib_list
     hardware_pwm

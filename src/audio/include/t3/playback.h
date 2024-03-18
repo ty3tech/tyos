@@ -1,0 +1,68 @@
+#pragma once
+
+#include "t3/core.h"
+#include "t3/events.h"
+#include "t3/sound.h"
+
+struct __audio_player;
+typedef struct __audio_player audio_player_t;
+
+
+struct __plugin {
+    bool is_enabled;
+    void (*update)(struct __plugin *self, audio_player_t *player, sound_t *sound);
+    struct __plugin *next;
+    struct __plugin *prev;
+};
+typedef struct __plugin plugin_t;
+
+struct __playback_source {
+    void *impl;
+    sound_t *(*get_channel)(struct __playback_source *src, uint8_t channel);
+    void (*update)(struct __playback_source *src, audio_player_t *player);
+};
+typedef struct __playback_source playback_source_t;
+
+struct __playback_channel {
+    uint8_t channel;
+    plugin_t *plugins;
+    float volume;
+    bool is_muted;
+    struct __playback_channel *next;
+    struct __playback_channel *prev;
+    sound_t *sound;
+};
+typedef struct __playback_channel playback_channel_t;
+
+struct __playback_mixer {
+    playback_channel_t *channels;
+    playback_channel_t master;
+    uint8_t channel_count;
+};
+typedef struct __playback_mixer playback_mixer_t;
+
+typedef struct {
+    time_base_t elapsed;
+    uint32_t bar;
+    uint32_t note;
+    event_t *bar_changed;
+    event_t *note_changed;
+} playback_timeline_t;
+
+struct __audio_player {
+    stopwatch_t *clock;
+    stopwatch_t *ext_clock;
+    stopwatch_timer_t *timer;
+    playback_mixer_t mixer;
+    rhythm_t *rhythm;
+    playback_source_t *source;
+    playback_timeline_t timeline;
+};
+
+typedef struct {
+    audio_player_t base;
+    sn76489_t *hw;
+} sn76489_player_t;
+
+
+bool audio_player_update(audio_player_t *self);
