@@ -52,7 +52,7 @@ typedef struct {
 struct __audio_player {
     stopwatch_t *clock;
     stopwatch_t *ext_clock;
-    stopwatch_timer_t *timer;
+    stopwatch_timer_t timer;
     playback_mixer_t mixer;
     rhythm_t *rhythm;
     playback_source_t *source;

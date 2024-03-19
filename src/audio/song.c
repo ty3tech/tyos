@@ -15,6 +15,10 @@ static sound_t *__music_generator_get_channel(playback_source_t *src, uint8_t ch
 
 static music_generator_t *__music_generator_create(uint8_t channel_count) {
     music_generator_t *self = (music_generator_t*)talloc(sizeof(music_generator_t));
+    return self;
+}
+
+static music_generator_t *__music_generator_init(music_generator_t *self, uint8_t channel_count) {
     self->base.impl = self;
     self->base.get_channel = &__music_generator_get_channel;
     self->base.update = NULL;
@@ -94,6 +98,11 @@ static void __song_generator_update(playback_source_t *src, audio_player_t *play
 
 music_generator_t *song_generator_create(uint8_t channel_count) {
     music_generator_t *self = __music_generator_create(channel_count);
+    return song_generator_init(self, channel_count);
+}
+
+music_generator_t *song_generator_init(music_generator_t *self, uint8_t channel_count) {
+    __music_generator_init(self, channel_count);
     self->base.update = &__song_generator_update;
     __song_generator_change_scale(self);
     return self;
@@ -161,6 +170,11 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
 
 music_generator_t *scale_generator_create(uint8_t channel_count) {
     music_generator_t *self = __music_generator_create(channel_count);
+    return scale_generator_init(self, channel_count);
+}
+
+music_generator_t *scale_generator_init(music_generator_t *self, uint8_t channel_count) {
+    __music_generator_init(self, channel_count);
     self->base.update = &__scale_generator_update;
     __scale_generator_change_scale(self);
     return self;

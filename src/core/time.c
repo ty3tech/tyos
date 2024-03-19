@@ -228,9 +228,11 @@ stopwatch_timer_t *stopwatch_timer_create(stopwatch_t *clock, char *name, time_b
 stopwatch_timer_t *stopwatch_timer_init(stopwatch_timer_t *self, stopwatch_t *clock, char *name, time_base_t duration, time_prec_t prec, bool auto_start) {
     self->name = name;
     self->clock = clock;
-    self->duration = timespan_create(0, duration, prec);
+    self->duration.start = 0;
+    self->duration.length = duration;
+    // self->duration = timespan_create(0, duration, prec);
     self->is_running = false;
-    debug("timer[%s] created, len=%i, auto_start=%i", self->name, self->duration->length, auto_start ? 1 : 0);
+    debug("timer[%s] created, len=%i, auto_start=%i", self->name, self->duration.length, auto_start ? 1 : 0);
     
     if (auto_start) {
         debug("timer[%s] auto-starting", self->name);
@@ -243,31 +245,31 @@ void stopwatch_timer_start(stopwatch_timer_t *self) {
     if (!self->is_running) {
         stopwatch_timer_reset(self);
         self->is_running = true;
-        // debug("timer[%s] started, start=%i, len=%i, finish=%i", self->name, self->duration->start, self->duration->length, timespan_end(self->duration));
+        debug("timer[%s] started, start=%i, len=%i, finish=%i", self->name, self->duration.start, self->duration.length, timespan_end(&self->duration));
     } else {
         raise_error_msg("stopwatch_timer already started");
     }
 }
 
 void stopwatch_timer_stop(stopwatch_timer_t *self) {
-    self->duration->start = 0;
+    self->duration.start = 0;
     self->is_running = false;
-    // debug("timer[%s] stopped at %i", self->name, get_ticks());
+    debug("timer[%s] stopped at %i", self->name, get_ticks());
 }
 
 void stopwatch_timer_reset(stopwatch_timer_t *self) {
     // self->duration.start = stopwatch_convert_to(self->clock, stopwatch_now(self->clock), self->duration.prec);
-    self->duration->start = self->clock->ticks;
-    // debug("timer[%s] reset, start=%i, len=%i, finish=%i", self->name, self->duration->start, self->duration->length, timespan_end(self->duration));
+    self->duration.start = self->clock->ticks;
+    debug("timer[%s] reset, start=%i, len=%i, finish=%i", self->name, self->duration.start, self->duration.length, timespan_end(&self->duration));
 }
 
 bool stopwatch_timer_has_elapsed(stopwatch_timer_t *self) {
-    return stopwatch_ticks_elapsed(self->clock, self->duration->start) > self->duration->length;
+    return stopwatch_ticks_elapsed(self->clock, self->duration.start) > self->duration.length;
     // return stopwatch_now(self->clock) > stopwatch_convert_from(self->clock, timespan_end(&self->duration), self->duration.prec);
 }
 
 ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self) {
-    return stopwatch_ticks_elapsed(self->clock, self->duration->start) - self->duration->length;
+    return stopwatch_ticks_elapsed(self->clock, self->duration.start) - self->duration.length;
 
     // // time_base_t end = stopwatch_convert_from(self->clock, timespan_end(&self->duration),  self->duration.prec);
     // time_base_t end = timespan_end(&self->duration);

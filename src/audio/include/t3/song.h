@@ -22,3 +22,6 @@ typedef struct {
 
 
 music_generator_t *song_generator_create(uint8_t channel_count);
+music_generator_t *song_generator_init(music_generator_t *self, uint8_t channel_count);
+music_generator_t *scale_generator_create(uint8_t channel_count);
+music_generator_t *scale_generator_init(music_generator_t *self, uint8_t channel_count);

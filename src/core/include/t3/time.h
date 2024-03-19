@@ -56,7 +56,7 @@ typedef struct {
 typedef struct {
     char *name;
     stopwatch_t *clock;
-    timespan_t *duration;
+    timespan_t duration;
     bool is_running;
 } stopwatch_timer_t;
 

@@ -21,7 +21,8 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
     self->base.ext_clock = clock;
     self->base.clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
     self->base.source = source;
-    self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
+    // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
+    stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
     self->base.rhythm = rhythm_create(self->base.clock, 120, 4, 4);
 
     self->base.timeline.bar = 0;
@@ -106,8 +107,8 @@ bool audio_player_update(audio_player_t *self) {
         stopwatch_update(self->clock);
     }
 
-    // if (stopwatch_timer_has_elapsed(self->timer)) {
-    if (1) {
+    if (stopwatch_timer_has_elapsed(&self->timer)) {
+    // if (1) {
         // debug("timeline updating");
         __timeline_update(self);
         // debug("source updating");
@@ -115,7 +116,7 @@ bool audio_player_update(audio_player_t *self) {
         // debug("mixer updating");
         __mixer_update(self, &self->mixer);
         // debug("timer resetting");
-        stopwatch_timer_reset(self->timer);
+        stopwatch_timer_reset(&self->timer);
         return true;
     } else {
         return false;
