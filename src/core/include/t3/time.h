@@ -37,8 +37,8 @@ typedef struct {
 } prec_time_t;
 
 typedef struct {
-    time_base_t start;
-    time_base_t length;
+    ticks_t start;
+    ticks_t length;
     time_prec_t prec; // necessary?
 } timespan_t;
 

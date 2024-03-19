@@ -66,7 +66,7 @@ void log_write(log_writer_t *log, log_severity_t severity, int code, const char 
         tag = LOG_TAG_UNKNOWN;
     }
 
-    // TODO: error codes, asserion/raise, timestamp?, etc...
+    // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
     printf("[%s](%i) %s\n", tag, log->clock->last_frame, log->write_buffer);
     va_end(valist);

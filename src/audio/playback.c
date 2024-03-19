@@ -98,9 +98,9 @@ static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
 }
 
 bool audio_player_update(audio_player_t *self) {
-    // if (self->ext_clock == NULL) {
-    //     stopwatch_update(self->clock);
-    // }
+    if (self->ext_clock == NULL) {
+        stopwatch_update(self->clock);
+    }
 
     // if (stopwatch_timer_has_elapsed(self->timer)) {
     if (1) {

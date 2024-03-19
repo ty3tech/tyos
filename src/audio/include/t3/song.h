@@ -11,14 +11,14 @@ typedef struct {
     note_rhythm_t rhythm;
     time_base_t duration;
     time_base_t elapsed;
-} song_generator_channel_t;
+} music_generator_channel_t;
 
 typedef struct {
     playback_source_t base;
-    song_generator_channel_t *channels;
+    music_generator_channel_t *channels;
     uint8_t channel_count;
     music_scale_t *scale;
-} song_generator_t;
+} music_generator_t;
 
 
-song_generator_t *song_generator_create(uint8_t channel_count);
+music_generator_t *song_generator_create(uint8_t channel_count);

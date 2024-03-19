@@ -16,12 +16,12 @@ static uint8_t INTERVALS_PENTATONIC_MAJ[SCALE_PENTATONIC_LEN] = { 2, 2, 3, 2, 3 
 static uint8_t INTERVALS_PENTATONIC_MIN[SCALE_PENTATONIC_LEN] = { 3, 2, 2, 3, 2 };
 static music_note_t __all_notes[NOTE_COUNT];
 static music_key_t __all_keys[KEY_COUNT];
-static scale_intervals_t __modal_scale = { .intervals_asc = INTERVALS_MODAL, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
+static scale_intervals_t __modal_scale = { .name="modal", .intervals_asc = INTERVALS_MODAL, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
 static scale_intervals_t __std_scales[SCALE_STD_COUNT] = { 
-    { .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = NULL, .length = SCALE_MODAL_LEN },
-    { .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = INTERVALS_NATURAL_MINOR, .length = SCALE_MODAL_LEN },
-    { .intervals_asc = INTERVALS_PENTATONIC_MAJ, .intervals_desc = NULL, .length = SCALE_PENTATONIC_LEN },
-    { .intervals_asc = INTERVALS_PENTATONIC_MIN, .intervals_desc = NULL, .length = SCALE_PENTATONIC_LEN },
+    { .name = "harmonic_min", .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = NULL, .length = SCALE_MODAL_LEN },
+    { .name = "melodic_min", .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = INTERVALS_NATURAL_MINOR, .length = SCALE_MODAL_LEN },
+    { .name = "pentatonic_maj", .intervals_asc = INTERVALS_PENTATONIC_MAJ, .intervals_desc = NULL, .length = SCALE_PENTATONIC_LEN },
+    { .name = "pentatonic_min", .intervals_asc = INTERVALS_PENTATONIC_MIN, .intervals_desc = NULL, .length = SCALE_PENTATONIC_LEN },
 };
 
 //**** NOTES ****//
@@ -161,7 +161,7 @@ music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_as
 
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode) {
     uint8_t step;
-    uint8_t intervals[7];
+    uint8_t *intervals = talloc(sizeof(uint8_t) * SCALE_MODAL_LEN);
     for (uint8_t i = 0; i < SCALE_MODAL_COUNT; i++) {
         intervals[i] = INTERVALS_MODAL[(mode + i) % SCALE_MODAL_COUNT];
     }
@@ -271,12 +271,15 @@ music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_s
     }
 
     if (include_modal && r < SCALE_MODAL_COUNT) {
-        return scale_modal(key, r);
+        debug("choosing modal scale");
+        return scale_modal(key, (music_mode_t)r);
     } else if (include_std && r < SCALE_MODAL_COUNT + SCALE_STD_COUNT) {
         r -= SCALE_MODAL_COUNT;
+        debug("choosing standard scale");
         return scale_create(key, __std_scales[r].length, __std_scales[r].intervals_asc, __std_scales[r].intervals_desc); 
     } else {
-        return scale_generate(key, 2, 8);
+        debug("choosing custom scale");
+        return scale_generate(key, 3, 8);
     }
 }
 
@@ -316,15 +319,16 @@ music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octa
 
 
 //**** RHYTHM ****//
+static void __rhythm_calc_durations(rhythm_t *self) {
+    self->note_duration = convert_time(60.0, TIME_PREC_S, self->clock->prec) / self->tempo / (self->meter.bottom / 4);
+    self->bar_duration = self->note_duration * self->meter.top;
+}
+
 rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
-    rhythm_t *rhythm = talloc(sizeof(rhythm_t));
-    rhythm->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
-    rhythm->tempo = tempo;
-    rhythm->meter.top = meter_top;
-    rhythm->meter.bottom = meter_bottom;
-    rhythm->note_duration = convert_time(60.0, TIME_PREC_S, rhythm->clock->prec) / tempo;
-    rhythm->bar_duration = rhythm->note_duration * rhythm->meter.top;
-    return rhythm;
+    rhythm_t *self = talloc(sizeof(rhythm_t));
+    self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
+    rhythm_change(self, tempo, meter_top, meter_bottom);
+    return self;
 }
 
 time_base_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted) {
@@ -338,6 +342,23 @@ time_base_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool tripl
     return len;
 }
 
+void rhythm_change_tempo(rhythm_t *self, uint16_t tempo) {
+    self->tempo = tempo;
+    __rhythm_calc_durations(self);
+}
+
+void rhythm_change_meter(rhythm_t *self, uint8_t meter_top, uint8_t meter_bottom) {
+    self->meter.top = meter_top;
+    self->meter.bottom = meter_bottom;
+    __rhythm_calc_durations(self);
+}
+
+void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
+    self->tempo = tempo;
+    self->meter.top = meter_top;
+    self->meter.bottom = meter_bottom;
+    __rhythm_calc_durations(self);
+}
 
 void music_init() {
     __create_all_notes();

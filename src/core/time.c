@@ -202,7 +202,7 @@ stopwatch_timer_t *stopwatch_create_timer(stopwatch_t *self, time_base_t duratio
     stopwatch_timer_t *timer = talloc(sizeof(stopwatch_timer_t));
     timer->clock = self;
     timer->duration.start = 0;
-    timer->duration.length = duration;
+    timer->duration.length = (ticks_t)(duration, prec, TICKS_PREC);
     timer->duration.prec = prec;
     timer->is_running = false;
     
@@ -227,14 +227,18 @@ void stopwatch_timer_stop(stopwatch_timer_t *self) {
 }
 
 void stopwatch_timer_reset(stopwatch_timer_t *self) {
-    self->duration.start = stopwatch_convert_to(self->clock, stopwatch_now(self->clock), self->duration.prec);
+    // self->duration.start = stopwatch_convert_to(self->clock, stopwatch_now(self->clock), self->duration.prec);
+    self->duration.start = get_ticks();
 }
 
 bool stopwatch_timer_has_elapsed(stopwatch_timer_t *self) {
-    return stopwatch_now(self->clock) > stopwatch_convert_from(self->clock, timespan_end(&self->duration), self->duration.prec);
+    return stopwatch_ticks_elapsed(self->clock, self->duration.start) > self->duration;
+    // return stopwatch_now(self->clock) > stopwatch_convert_from(self->clock, timespan_end(&self->duration), self->duration.prec);
 }
 
-time_base_t stopwatch_timer_remaining(stopwatch_timer_t *self) {
+ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self) {
+    return stopwatch_ticks_elapsed(self->clock, self->duration.start) - self->duration;
+
     // time_base_t end = stopwatch_convert_from(self->clock, timespan_end(&self->duration),  self->duration.prec);
     time_base_t end = timespan_end(&self->duration);
     time_base_t now = stopwatch_convert_now(self->clock, self->duration.prec);
