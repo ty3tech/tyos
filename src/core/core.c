@@ -22,7 +22,7 @@
 
 jmp_buf *_core_err_handler = NULL;
 char _core_err_buffer[255];
-static size_t __allocated = 0;
+size_t __allocated = 0;
 
 static void handle_error(int retval) {
     if (_core_err_handler != NULL) {

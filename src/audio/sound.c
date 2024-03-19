@@ -2,7 +2,7 @@
 
 
 sound_t *sound_create() {
-    sound_t *sound = talloc(sizeof(sound_t));
+    sound_t *sound = (sound_t*)talloc(sizeof(sound_t));
     sound->noise.type = SN76489_NOISE_NONE;
     sound->noise.rate = SN76489_SHIFT_512;
     sound->noise.volume = 1.0;

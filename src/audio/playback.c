@@ -12,12 +12,12 @@ static void __playback_channel_reset(playback_channel_t *self) {
 
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
     int i;
-    sn76489_player_t *player = talloc(sizeof(sn76489_player_t));
+    sn76489_player_t *player = (sn76489_player_t*)talloc(sizeof(sn76489_player_t));
     player->hw = hw;
     player->base.ext_clock = clock;
     player->base.clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
     player->base.source = source;
-    player->base.timer = stopwatch_create_timer(player->base.clock, 100, TIME_PREC_MS , true);
+    player->base.timer = stopwatch_create_timer(player->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
     player->base.rhythm = rhythm_create(player->base.clock, 120, 4, 4);
 
     player->base.timeline.bar = 0;
@@ -27,7 +27,7 @@ sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source
     player->base.timeline.bar_changed = event_create();
     
     player->base.mixer.channel_count = 4;
-    player->base.mixer.channels = talloc(sizeof(playback_channel_t) * player->base.mixer.channel_count);
+    player->base.mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * player->base.mixer.channel_count);
     __playback_channel_reset(&player->base.mixer.master);
     playback_channel_t *first = NULL;
     playback_channel_t *prev = NULL;

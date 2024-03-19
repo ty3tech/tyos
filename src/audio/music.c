@@ -136,7 +136,7 @@ music_key_t *key_random() {
 
 //**** SCALES ****//
 music_scale_t *__scale_create(char *name, music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc) {
-    music_scale_t *scale = talloc(sizeof(music_scale_t));
+    music_scale_t *scale = (music_scale_t*)talloc(sizeof(music_scale_t));
     scale->length = len;
     scale->key = key;
     scale->intervals_asc = intervals_asc;
@@ -161,7 +161,7 @@ music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_as
 
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode) {
     uint8_t step;
-    uint8_t *intervals = talloc(sizeof(uint8_t) * SCALE_MODAL_LEN);
+    uint8_t *intervals = (uint8_t*)talloc(sizeof(uint8_t) * SCALE_MODAL_LEN);
     for (uint8_t i = 0; i < SCALE_MODAL_COUNT; i++) {
         intervals[i] = INTERVALS_MODAL[(mode + i) % SCALE_MODAL_COUNT];
     }
@@ -181,8 +181,8 @@ music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_s
     uint8_t nsteps = rand_byte(min_steps, max_steps);
     uint8_t i;
     uint8_t r = 12;
-    music_scale_t *scale = talloc(sizeof(music_scale_t));
-    scale->intervals_asc = talloc(sizeof(uint8_t) * nsteps);
+    music_scale_t *scale = (music_scale_t*)talloc(sizeof(music_scale_t));
+    scale->intervals_asc = (uint8_t*)talloc(sizeof(uint8_t) * nsteps);
     scale->length = nsteps;
     scale->name = "generated";
 
@@ -206,7 +206,7 @@ music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_s
     }
 
     if (rand_chance(0)) {
-        scale->intervals_desc = talloc(sizeof(uint8_t) * nsteps);
+        scale->intervals_desc = (uint8_t*)talloc(sizeof(uint8_t) * nsteps);
         // TODO: maybe unnecessary, but this logic needs testing thought through and tested
         // should the two scales be within a half-step or so? sane nsteps? should they be totally random?
         for (i = 0; i < nsteps; i++) {
@@ -320,7 +320,7 @@ music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octa
 
 //**** RHYTHM ****//
 static void __rhythm_calc_durations(rhythm_t *self) {
-    self->note_duration = convert_time(60.0, TIME_PREC_S, self->clock->prec) / self->tempo / (self->meter.bottom / 4);
+    self->note_duration = time_convert(60.0, TIME_PREC_S, self->clock->prec) / self->tempo / (self->meter.bottom / 4);
     self->bar_duration = self->note_duration * self->meter.top;
 }
 

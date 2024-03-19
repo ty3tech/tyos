@@ -19,7 +19,7 @@ void __validate_def_log() {
 }
 
 log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buffer) {
-    log_writer_t *log = talloc(sizeof(log_writer_t));
+    log_writer_t *log = (log_writer_t*)talloc(sizeof(log_writer_t));
 
     if (def_log == NULL) {
         def_log = log;
@@ -34,7 +34,7 @@ log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buff
     }
 
     if (log->write_buffer == NULL) {
-        log->write_buffer = talloc(sizeof(char) * DEF_WRITE_BUFFER_SIZE);
+        log->write_buffer = (char*)talloc(sizeof(char) * DEF_WRITE_BUFFER_SIZE);
     }
 
     return log;

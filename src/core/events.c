@@ -7,14 +7,14 @@ void __callback_dispose(event_callback_t *callback) {
 }
 
 event_t *event_create() {
-    event_t *event = talloc(sizeof(event_t));
+    event_t *event = (event_t*)talloc(sizeof(event_t));
     event->callbacks = NULL;
     event->subscribers = 0;
     return event;
 }
 
 void event_subscribe(event_t *event, void *(*callback)(struct __event_callback, void *state, void *args), void *state) {
-    event_callback_t *ec = talloc(sizeof(event_callback_t));
+    event_callback_t *ec = (event_callback_t*)talloc(sizeof(event_callback_t));
     ec->callback = callback;
     ec->state = state;
     event->subscribers++;

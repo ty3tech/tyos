@@ -14,13 +14,13 @@ static sound_t *__music_generator_get_channel(playback_source_t *src, uint8_t ch
 }
 
 static music_generator_t *__music_generator_create(uint8_t channel_count) {
-    music_generator_t *self = talloc(sizeof(music_generator_t));
+    music_generator_t *self = (music_generator_t*)talloc(sizeof(music_generator_t));
     self->base.impl = self;
     self->base.get_channel = &__music_generator_get_channel;
     self->base.update = NULL;
 
     self->channel_count = channel_count;
-    self->channels = talloc(sizeof(music_generator_channel_t) * channel_count);
+    self->channels = (music_generator_channel_t*)talloc(sizeof(music_generator_channel_t) * channel_count);
     self->scale = NULL;
 
     for (int i = 0; i < channel_count; i++) {

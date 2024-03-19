@@ -330,7 +330,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 }
 
 spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute) {
-    spectrum_analyzer_t *self = talloc(sizeof(spectrum_analyzer_t));
+    spectrum_analyzer_t *self = (spectrum_analyzer_t*)talloc(sizeof(spectrum_analyzer_t));
     self->sample_rate = sample_rate;
     self->amplitude = amplitude;
     self->auto_compute = auto_compute;
