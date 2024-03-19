@@ -326,6 +326,10 @@ static void __rhythm_calc_durations(rhythm_t *self) {
 
 rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
     rhythm_t *self = talloc(sizeof(rhythm_t));
+    return rhythm_init(self, clock, tempo, meter_top, meter_bottom);
+}
+
+rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
     self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
     rhythm_change(self, tempo, meter_top, meter_bottom);
     return self;

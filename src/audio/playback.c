@@ -8,6 +8,7 @@ static void __playback_channel_reset(playback_channel_t *self) {
     self->plugins = NULL;
     self->next = NULL;
     self->prev = NULL;
+    self->volume_ctrl = NULL;
 }
 
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
@@ -23,7 +24,7 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
     self->base.source = source;
     // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
     stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
-    self->base.rhythm = rhythm_create(self->base.clock, 120, 4, 4);
+    rhythm_init(&self->base.rhythm, self->base.clock, 120, 4, 4);
 
     self->base.timeline.bar = 0;
     self->base.timeline.note = 0;
@@ -65,7 +66,7 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
 static void __timeline_update(audio_player_t *player) {
     playback_timeline_t *timeline = &player->timeline;
     timeline->elapsed += player->clock->elapsed;
-    divmodf_result_t dm = divmodf(timeline->elapsed, player->rhythm->bar_duration);
+    divmodf_result_t dm = divmodf(timeline->elapsed, player->rhythm.bar_duration);
 
     uint32_t prev = timeline->bar;
     timeline->bar = dm.quotient;
@@ -73,25 +74,28 @@ static void __timeline_update(audio_player_t *player) {
         event_emit(timeline->bar_changed, timeline);
     }
     prev = timeline->note;
-    timeline->note = (int)(dm.remainder / player->rhythm->note_duration);
+    timeline->note = (int)(dm.remainder / player->rhythm.note_duration);
     if (timeline->note != prev) {
         event_emit(timeline->note_changed, timeline);
     }
 }
 
-static void __channel_update(audio_player_t *player, playback_channel_t *channel, sound_t *sound) {
+static void __channel_update(audio_player_t *player, playback_channel_t *self, sound_t *sound) {
     if (sound != NULL) {
-        plugin_t *plugin = channel->plugins;
+        plugin_t *plugin = self->plugins;
         while (plugin != NULL) {
             plugin->update(plugin, player, sound);
             plugin = plugin->next;
         }
 
-        sound->note.volume *= channel->volume;
-        sound->noise.volume *= channel->volume;
+        if (self->volume_ctrl != NULL) {
+            self->volume = (*self->volume_ctrl)(self, self->volume, sound);
+        }
+        sound->note.volume *= self->volume;
+        sound->noise.volume *= self->volume;
     }
 
-    channel->sound = sound;
+    self->sound = sound;
 }
 
 static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
@@ -108,14 +112,9 @@ bool audio_player_update(audio_player_t *self) {
     }
 
     if (stopwatch_timer_has_elapsed(&self->timer)) {
-    // if (1) {
-        // debug("timeline updating");
         __timeline_update(self);
-        // debug("source updating");
         self->source->update(self->source, self);
-        // debug("mixer updating");
         __mixer_update(self, &self->mixer);
-        // debug("timer resetting");
         stopwatch_timer_reset(&self->timer);
         return true;
     } else {
@@ -133,7 +132,6 @@ void sn76489_player_update(sn76489_player_t *self) {
         bool noise_active = false;
 
         for (int i = 0; i < self->base.mixer.channel_count; i++) {
-            // debug("processing channel %i", i);
             playback_channel_t *channel = &self->base.mixer.channels[i];
             sound_t *sound = channel->sound;
             if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
@@ -156,7 +154,6 @@ void sn76489_player_update(sn76489_player_t *self) {
         }
 
         if (!noise_active) {
-            // debug("muting noise");
             sn76489_set_atten(self->hw, SN76489_CH_NOISE, SN76489_ATTEN_MUTE);
         }
     }

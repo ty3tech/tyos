@@ -34,14 +34,6 @@ uint64_t rand64() {
 }
 
 float randf() {
-    // uint32_t r = rand32();
-    // float f1 = ufix2float(r, E) / (float)UINT32_MAX;
-    // float f2 = (float)r / (float)UINT32_MAX;
-
-    // if (f1 != f2) {
-    //     debug("rand f1[%f] != f2[%f]", f1, f2);
-    // }
-
     return (float)rand32() / (float)UINT32_MAX;
 }
 

@@ -74,7 +74,7 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
     channel->rhythm.note_type = (note_type_t)rand_byte(1, NOTE_TYPE_COUNT);
     channel->rhythm.dotted = rand_chance(.05);
     channel->rhythm.triplet = rand_chance(.05);
-    channel->duration = rhythm_get_duration(player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+    channel->duration = rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
 
     // debug("    new note type=%i, duration=%f", channel->rhythm.note_type, channel->duration);
 }
@@ -142,7 +142,7 @@ static void __scale_generator_change_note(music_generator_t *self, audio_player_
     channel->rhythm.note_type = (note_type_t)rand_byte(1, NOTE_TYPE_COUNT);
     channel->rhythm.dotted = rand_chance(.05);
     channel->rhythm.triplet = rand_chance(.05);
-    channel->duration = rhythm_get_duration(player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+    channel->duration = rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
 
     // debug("    new note type=%i, duration=%f", channel->rhythm.note_type, channel->duration);
 }

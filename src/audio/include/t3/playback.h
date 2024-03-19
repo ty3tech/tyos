@@ -7,6 +7,8 @@
 struct __audio_player;
 typedef struct __audio_player audio_player_t;
 
+typedef float(*ctrl_map_f)(void *parent, float current_value, sound_t *sound);
+
 
 struct __plugin {
     bool is_enabled;
@@ -31,6 +33,7 @@ struct __playback_channel {
     struct __playback_channel *next;
     struct __playback_channel *prev;
     sound_t *sound;
+    ctrl_map_f volume_ctrl;
 };
 typedef struct __playback_channel playback_channel_t;
 
@@ -54,7 +57,7 @@ struct __audio_player {
     stopwatch_t *ext_clock;
     stopwatch_timer_t timer;
     playback_mixer_t mixer;
-    rhythm_t *rhythm;
+    rhythm_t rhythm;
     playback_source_t *source;
     playback_timeline_t timeline;
 };
