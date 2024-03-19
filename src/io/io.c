@@ -11,7 +11,7 @@
 
 
 //**** BUS FUNCTIONS ****//
-spi_inst_t *spi_create_inst(pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs) {
+spi_inst_t *spi_inst_create(pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs) {
     size_t instance_index = IO_SPI_NO_INSTANCE;
 
     if (clock % 4 == 2) {
@@ -39,25 +39,29 @@ spi_inst_t *spi_create_inst(pin_number_t clock, pin_number_t mosi, pin_number_t 
         return NULL;
     }
 
-    spi_inst_t *spi = NULL;
+    spi_inst_t *self = NULL;
 
     if (instance_index == 0) {
-        spi = spi0;
+        self = spi0;
     } else if (instance_index == 1) {
-        spi = spi1;
+        self = spi1;
     }
 
-    if (spi == NULL) {
+    if (self == NULL) {
         raise_error_msg("invalid SPI instance");
         return NULL;
     }
 
-    if ((spi_get_hw(spi)->cr1 & SPI_SSPCR1_SSE_BITS) != 0) {
+    if ((spi_get_hw(self)->cr1 & SPI_SSPCR1_SSE_BITS) != 0) {
         raise_error_msg("SPI instance in use");
         return NULL;
     }
 
-    spi_init(spi, IO_SPI_DEF_BAUDRATE);
+    return spi_inst_init(self, clock, mosi, miso, cs);
+}
+
+spi_inst_t *spi_inst_init(spi_inst_t *self, pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs) {
+    spi_init(self, IO_SPI_DEF_BAUDRATE);
 
     gpio_set_function(clock, GPIO_FUNC_SPI);
 
@@ -71,7 +75,7 @@ spi_inst_t *spi_create_inst(pin_number_t clock, pin_number_t mosi, pin_number_t 
         gpio_set_function(cs, GPIO_FUNC_SPI);
     }
 
-    return spi;
+    return self;
 }
 
 
@@ -91,30 +95,38 @@ static bool pin_is_disposed(pin_number_t pin) {
 }
 
 output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_active) {
+    output_pin_t *self = (output_pin_t*)talloc(sizeof(output_pin_t)); 
+    return output_pin_init(self, pin, active_high, init_active);
+}
+
+output_pin_t *output_pin_init(output_pin_t *self, pin_number_t pin, bool active_high, bool init_active) {
     if (pin == IO_PIN_NULL) {
         return NULL;
     }
 
-    output_pin_t *output = (output_pin_t*)talloc(sizeof(output_pin_t)); 
-    output->pin = pin;
-    output->active_high = active_high;
+    self->pin = pin;
+    self->active_high = active_high;
 
     gpio_init(pin);
     gpio_set_dir(pin, true);
-    output_pin_set_active(output, init_active);
+    output_pin_set_active(self, init_active);
 
-    return output;
+    return self;
 }
 
 input_pin_t *input_pin_create(pin_number_t pin, bool active_high) {
-    input_pin_t *input = (input_pin_t*)talloc(sizeof(input_pin_t)); 
-    input->pin = pin;
-    input->active_high = active_high;
+    input_pin_t *self = (input_pin_t*)talloc(sizeof(input_pin_t)); 
+    return input_pin_init(self, pin, active_high);
+}
+
+input_pin_t *input_pin_init(input_pin_t *self, pin_number_t pin, bool active_high) {
+    self->pin = pin;
+    self->active_high = active_high;
 
     gpio_init(pin);
     gpio_set_dir(pin, false);
 
-    return input;
+    return self;
 }
 
 bool output_pin_get_active(output_pin_t *output) {
@@ -177,6 +189,10 @@ static float _adc_pin_get_value(void *parent) {
 
 input_adc_t *input_adc_create(adc_channel_t ch) {
     input_adc_t *self = (input_adc_t*)talloc(sizeof(input_adc_t));
+    return input_adc_init(self, ch);
+}
+
+input_adc_t *input_adc_init(input_adc_t *self, adc_channel_t ch) {
     self->parent = NULL;
     self->channel = ADC_BASE_PIN + ch;
     self->get_value = &_adc_pin_get_value;

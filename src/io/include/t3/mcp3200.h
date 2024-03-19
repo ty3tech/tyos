@@ -55,6 +55,8 @@ typedef struct {
 
 mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_inst_t *spi, pin_number_t cs, uint baudrate);
 mcp3200_t *mcp3200_create(mcp3200_channels_t model, pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint baudrate);
+mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_inst_t *spi, pin_number_t cs, uint baudrate);
+mcp3200_t *mcp3200_init(mcp3200_t *self, mcp3200_channels_t model, pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint baudrate);
 float mcp3200_read_singlef(mcp3200_t *self, int channel);
 uint16_t mcp3200_read_single(mcp3200_t *self, int channel);
 int mcp3200_readf(mcp3200_t *self, int channel, float *buf, uint32_t len, uint32_t start);

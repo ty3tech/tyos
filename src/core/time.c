@@ -121,6 +121,13 @@ prec_freq_t ptime_to_freq(ptime_t time) {
 
 
 //**** TIMESPAN FUNCTIONS ****//
+timespan_t *timespan_create(time_base_t start, time_base_t length, time_prec_t prec) {
+    timespan_t *self = (timespan_t*)talloc(sizeof(timespan_t));
+    self->start = start != 0 ? (ticks_t)time_convert(start, prec, TICKS_PREC) : 0;
+    self->length = (ticks_t)time_convert(length, prec, TICKS_PREC);
+    return self;
+}
+
 ticks_t timespan_end(timespan_t *self) {
     return self->start + self->length;
 }
@@ -141,6 +148,10 @@ void stopwatch_reset(stopwatch_t *self) {
 
 stopwatch_t *stopwatch_create(time_prec_t prec, bool auto_start) {
     stopwatch_t *self = (stopwatch_t*)talloc(sizeof(stopwatch_t));
+    return stopwatch_init(self, prec, auto_start);
+}
+
+stopwatch_t *stopwatch_init(stopwatch_t *self, time_prec_t prec, bool auto_start) {
     self->prec = prec;
 
     stopwatch_reset(self);
@@ -209,21 +220,23 @@ time_base_t stopwatch_now(stopwatch_t *self) {
 
 
 /**** TIMER FUNCTIONS */
-stopwatch_timer_t *stopwatch_create_timer(stopwatch_t *self, char *name, time_base_t duration, time_prec_t prec, bool auto_start) {
-    stopwatch_timer_t *timer = (stopwatch_timer_t*)talloc(sizeof(stopwatch_timer_t));
-    timer->name = name;
-    timer->clock = self;
-    timer->duration = (timespan_t*)talloc(sizeof(timespan_t));
-    timer->duration->start = 0;
-    timer->duration->length = (ticks_t)time_convert(duration, prec, TICKS_PREC);
-    // timer->duration.prec = prec;
-    timer->is_running = false;
-    debug("timer[%s] created, len=%i, auto_start=%i", timer->name, timer->duration->length, auto_start ? 1 : 0);
+stopwatch_timer_t *stopwatch_timer_create(stopwatch_t *clock, char *name, time_base_t duration, time_prec_t prec, bool auto_start) {
+    stopwatch_timer_t *self = (stopwatch_timer_t*)talloc(sizeof(stopwatch_timer_t));
+    return stopwatch_timer_init(self, clock, name, duration, prec, auto_start);
+}
+
+stopwatch_timer_t *stopwatch_timer_init(stopwatch_timer_t *self, stopwatch_t *clock, char *name, time_base_t duration, time_prec_t prec, bool auto_start) {
+    self->name = name;
+    self->clock = clock;
+    self->duration = timespan_create(0, duration, prec);
+    self->is_running = false;
+    debug("timer[%s] created, len=%i, auto_start=%i", self->name, self->duration->length, auto_start ? 1 : 0);
     
     if (auto_start) {
-        stopwatch_timer_start(timer);
+        debug("timer[%s] auto-starting", self->name);
+        stopwatch_timer_start(self);
     } 
-    return timer;
+    return self;
 }
 
 void stopwatch_timer_start(stopwatch_timer_t *self) {

@@ -94,14 +94,16 @@ freq_base_t convert_freq(freq_base_t freq, freq_prec_t from, freq_prec_t to);
 prec_freq_t convert_pfreq(prec_freq_t freq, freq_prec_t to);
 
 //**** TIMESPAN ****//
+timespan_t *timespan_create(time_base_t start, time_base_t duration, time_prec_t prec);
 ticks_t timespan_end(timespan_t *self);
 
 //**** STOPWATCH ****//
-void stopwatch_reset(stopwatch_t *self);
 stopwatch_t *stopwatch_create(time_prec_t prec, bool auto_start);
+stopwatch_t *stopwatch_init(stopwatch_t *self, time_prec_t prec, bool auto_start);
 void stopwatch_start(stopwatch_t *self);
 void stopwatch_stop(stopwatch_t *self);
 void stopwatch_pause(stopwatch_t *self, bool is_paused);
+void stopwatch_reset(stopwatch_t *self);
 time_base_t stopwatch_convert_to(stopwatch_t *self, time_base_t time, time_prec_t to);
 time_base_t stopwatch_convert_from(stopwatch_t *self, time_base_t time, time_prec_t from);
 time_base_t stopwatch_convert_now(stopwatch_t *self, time_prec_t to);
@@ -110,7 +112,8 @@ void stopwatch_update(stopwatch_t *self);
 ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self);
 
 //**** TIMER ****//
-stopwatch_timer_t *stopwatch_create_timer(stopwatch_t *self, char *name, time_base_t duration, time_prec_t prec, bool auto_start);
+stopwatch_timer_t *stopwatch_timer_create(stopwatch_t *self, char *name, time_base_t duration, time_prec_t prec, bool auto_start);
+stopwatch_timer_t *stopwatch_timer_init(stopwatch_timer_t *self, stopwatch_t *clock, char *name, time_base_t duration, time_prec_t prec, bool auto_start);
 bool stopwatch_timer_is_running(stopwatch_timer_t *self);
 void stopwatch_timer_start(stopwatch_timer_t *self);
 void stopwatch_timer_stop(stopwatch_timer_t *self);

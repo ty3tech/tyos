@@ -112,11 +112,16 @@ static bool is_disposed(sn76489_t *self) {
 
 sn76489_t *sn76489_create(pin_number_t clock_pin, uint32_t clock_freq, pin_number_t we_pin, pin_number_t ce_pin, 
     pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
+    sn76489_t *self = (sn76489_t*)talloc(sizeof(sn76489_t));
+    return sn76489_init(self, clock_pin, clock_freq, we_pin, ce_pin, rdy_pin, shift_reg, outputs);
+}
+
+sn76489_t *sn76489_init(sn76489_t *self, pin_number_t clock_pin, uint32_t clock_freq, pin_number_t we_pin, pin_number_t ce_pin, 
+    pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
     // !!!REMINDER: Pins from the shift_register must be connected in reverse order to the sn76489
     // (i.e. sn74595.1 -> sn76489.8, sn74595.2 -> sn76489.7, etc.)
     // Maybe the byte creation logic can be reversed to allow the order to match
     
-    sn76489_t *self = (sn76489_t*)talloc(sizeof(sn76489_t));
     self->ce = output_pin_create(ce_pin, false, false);
     self->we = output_pin_create(we_pin, false, false);
     self->rdy = input_pin_create(rdy_pin, true);

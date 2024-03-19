@@ -11,29 +11,33 @@ static void __playback_channel_reset(playback_channel_t *self) {
 }
 
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
-    int i;
-    sn76489_player_t *player = (sn76489_player_t*)talloc(sizeof(sn76489_player_t));
-    player->hw = hw;
-    player->base.ext_clock = clock;
-    player->base.clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
-    player->base.source = source;
-    player->base.timer = stopwatch_create_timer(player->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
-    player->base.rhythm = rhythm_create(player->base.clock, 120, 4, 4);
+    sn76489_player_t *self = (sn76489_player_t*)talloc(sizeof(sn76489_player_t));
+    return sn76489_player_init(self, hw, source, clock);
+}
 
-    player->base.timeline.bar = 0;
-    player->base.timeline.note = 0;
-    player->base.timeline.elapsed = 0;
-    player->base.timeline.note_changed = event_create();
-    player->base.timeline.bar_changed = event_create();
+sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
+    int i;
+    self->hw = hw;
+    self->base.ext_clock = clock;
+    self->base.clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
+    self->base.source = source;
+    self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
+    self->base.rhythm = rhythm_create(self->base.clock, 120, 4, 4);
+
+    self->base.timeline.bar = 0;
+    self->base.timeline.note = 0;
+    self->base.timeline.elapsed = 0;
+    self->base.timeline.note_changed = event_create();
+    self->base.timeline.bar_changed = event_create();
     
-    player->base.mixer.channel_count = 4;
-    player->base.mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * player->base.mixer.channel_count);
-    __playback_channel_reset(&player->base.mixer.master);
+    self->base.mixer.channel_count = 4;
+    self->base.mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
+    __playback_channel_reset(&self->base.mixer.master);
     playback_channel_t *first = NULL;
     playback_channel_t *prev = NULL;
     playback_channel_t *channel = NULL;
-    for (i = 0; i < player->base.mixer.channel_count; i++) {
-        channel = &player->base.mixer.channels[i];
+    for (i = 0; i < self->base.mixer.channel_count; i++) {
+        channel = &self->base.mixer.channels[i];
 
         __playback_channel_reset(channel);
 
@@ -44,7 +48,7 @@ sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source
             prev->next = channel;
 
             // TODO: wrap channels? or keep NULLs to identify first/last?
-            // if (i == player->base.mixer.channel_count - 1) {
+            // if (i == self->base.mixer.channel_count - 1) {
             //     first->prev = channel;
             //     channel->next = first;
             // }
@@ -54,7 +58,7 @@ sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source
         prev = channel;
     }
 
-    return player;
+    return self;
 }
 
 static void __timeline_update(audio_player_t *player) {

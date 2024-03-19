@@ -331,6 +331,10 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 
 spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute) {
     spectrum_analyzer_t *self = (spectrum_analyzer_t*)talloc(sizeof(spectrum_analyzer_t));
+    return spectrum_init(self, sample_rate, amplitude, idle_threshold, auto_compute);
+}
+
+spectrum_analyzer_t *spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute) {
     self->sample_rate = sample_rate;
     self->amplitude = amplitude;
     self->auto_compute = auto_compute;
@@ -341,7 +345,6 @@ spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, floa
     self->idle_threshold = (self->amplitude * IDLE_THRESHOLD_FACTOR) * idle_threshold;
     int i;
 
-    
     // freq resolution determines the frequencies of each fft bin and space between them
 #if STFT_ENABLED
     self->freq_res = sample_rate / STFT_WINDOW_SIZE;
