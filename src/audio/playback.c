@@ -101,6 +101,7 @@ static void __channel_update(audio_player_t *player, playback_channel_t *self, s
 static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
     for (uint8_t i = 0; i < mixer->channel_count; i++) {
         sound_t *sound = player->source->get_channel(player->source, i);
+        sound->note.volume = 1.0;
         __channel_update(player, &mixer->channels[i], sound);
         __channel_update(player, &mixer->master, sound);
     }
@@ -139,7 +140,7 @@ void sn76489_player_update(sn76489_player_t *self) {
             } else {
                 if (note_sound_is_active(&sound->note)) {
                     sn76489_set_tone(self->hw, i, (uint16_t)note_sound_freq(&sound->note));
-                    sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * SN76489_ATTEN_MUTE));
+                    sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * (float)SN76489_ATTEN_MUTE)));
                 } else {
                     sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
                 }

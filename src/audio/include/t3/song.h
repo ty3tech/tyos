@@ -11,6 +11,7 @@ typedef struct {
     note_rhythm_t rhythm;
     time_base_t duration;
     time_base_t elapsed;
+    void *state;
 } music_generator_channel_t;
 
 typedef struct {
@@ -18,6 +19,7 @@ typedef struct {
     music_generator_channel_t *channels;
     uint8_t channel_count;
     music_scale_t *scale;
+    void *state;
 } music_generator_t;
 
 

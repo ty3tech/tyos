@@ -7,6 +7,7 @@
 #define SCALE_PENTATONIC_LEN 5
 #define SCALE_MODAL_LEN 7
 
+// TODO: cleanup 
 static char *__pitch_names[12] = { "C", "C#/Db", "D", "D#/Eb", "E", "F", "F#/Gb", "G", "G#/Ab", "A", "A#/Bb", "B" };
 static char *__mode_names[7] =  { "Ionian", "Dorian", "Phrygian", "Lydian", "Mixolydian", "Aeolian", "Locrian" };
 static uint8_t INTERVALS_MODAL[SCALE_MODAL_LEN] = { 2, 2, 1, 2, 2, 2, 1 };
@@ -16,12 +17,16 @@ static uint8_t INTERVALS_PENTATONIC_MAJ[SCALE_PENTATONIC_LEN] = { 2, 2, 3, 2, 3 
 static uint8_t INTERVALS_PENTATONIC_MIN[SCALE_PENTATONIC_LEN] = { 3, 2, 2, 3, 2 };
 static music_note_t __all_notes[NOTE_COUNT];
 static music_key_t __all_keys[KEY_COUNT];
-static scale_intervals_t __modal_scale = { .name="modal", .intervals_asc = INTERVALS_MODAL, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
-static scale_intervals_t __std_scales[SCALE_STD_COUNT] = { 
-    { .name = "harmonic_min", .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = NULL, .length = SCALE_MODAL_LEN },
-    { .name = "melodic_min", .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = INTERVALS_NATURAL_MINOR, .length = SCALE_MODAL_LEN },
-    { .name = "pentatonic_maj", .intervals_asc = INTERVALS_PENTATONIC_MAJ, .intervals_desc = NULL, .length = SCALE_PENTATONIC_LEN },
-    { .name = "pentatonic_min", .intervals_asc = INTERVALS_PENTATONIC_MIN, .intervals_desc = NULL, .length = SCALE_PENTATONIC_LEN },
+static scale_intervals_t __modal_scale = { .name="modal", .is_builtin = true, .intervals_asc = INTERVALS_MODAL, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
+static scale_intervals_t __scale_harmonic_min = { .name = "harmonic_min", .is_builtin = true, .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
+static scale_intervals_t __scale_melodic_min = { .name = "melodic_min", .is_builtin = true, .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = INTERVALS_NATURAL_MINOR, .length = SCALE_MODAL_LEN };
+static scale_intervals_t __scale_pentatonic_maj =  { .name = "pentatonic_maj", .is_builtin = true, .intervals_asc = INTERVALS_PENTATONIC_MAJ, .intervals_desc = NULL, .length = SCALE_PENTATONIC_LEN };
+static scale_intervals_t __scale_pentatonic_min = { .name = "pentatonic_min", .is_builtin = true, .intervals_asc = INTERVALS_PENTATONIC_MIN, .intervals_desc = NULL, .length = SCALE_PENTATONIC_LEN };
+static scale_intervals_t *__std_scales[SCALE_STD_COUNT] = { 
+    &__scale_harmonic_min,
+    &__scale_melodic_min,
+    &__scale_pentatonic_maj,
+    &__scale_pentatonic_min,
 };
 
 //**** NOTES ****//
@@ -43,7 +48,7 @@ void scale_print(music_scale_t *scale) {
 
     for (int i = 0; i < scale->length; i++) {
         char ibuf[3];
-        itoa(scale->intervals_asc[i], ibuf, 10);
+        itoa(scale->intervals->intervals_asc[i], ibuf, 10);
         strcat(buf, ibuf);
         strcat(buf, ", ");
     }
@@ -134,88 +139,121 @@ music_key_t *key_random() {
 }
 
 
-//**** SCALES ****//
-music_scale_t *__scale_create(char *name, music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc) {
-    music_scale_t *scale = (music_scale_t*)talloc(sizeof(music_scale_t));
-    scale->length = len;
-    scale->key = key;
-    scale->intervals_asc = intervals_asc;
-    scale->intervals_desc = intervals_desc;
-
-    if (intervals_asc == INTERVALS_PENTATONIC_MAJ) {
-        scale->name = "pentatonic_maj";
-    } else if (intervals_asc == INTERVALS_PENTATONIC_MIN) {
-        scale->name = "pentatonic_min";
-    } else if (intervals_asc == INTERVALS_MODAL) {
-        scale->name = "modal";
+//**** INTERVALS ****//
+scale_intervals_t *intervals_create(uint8_t len, uint8_t *asc, uint8_t *desc) {
+    scale_intervals_t *intervals = (scale_intervals_t*)talloc(sizeof(scale_intervals_t));
+    intervals->length = len;
+    intervals->is_builtin = false;
+    intervals->name = "Custom";
+    intervals->root_interval = 0;
+    intervals->intervals_asc = (uint8_t*)talloc(sizeof(uint8_t) * len);
+    if (asc) {
+        memcpy(intervals->intervals_asc, asc, sizeof(uint8_t) * len);
     } else {
-        scale->name = "custom";
+        // TODO: alloc? or leave null?
     }
+    if (desc) {
+        // TODO: alloc desc as well? or neither?
+        intervals->intervals_desc = (uint8_t*)talloc(sizeof(uint8_t) * len);
+        memcpy(intervals->intervals_desc, desc, sizeof(uint8_t) * len);
+    } else {
+        intervals->intervals_desc = NULL;
+    }
+    return intervals;
+}
+
+void intervals_shift(uint8_t *source, uint8_t *output, int8_t shift, uint8_t len) {
+    if (output != NULL) {
+        if (shift < 0) {
+            shift += len;
+        }
+        for (uint8_t i = 0; i < len; i++) {
+            output[i] = source[(shift + i) % len];
+        }
+    }
+}
+
+scale_intervals_t *intervals_clone(scale_intervals_t *source, uint8_t shift) {
+    scale_intervals_t *intervals = intervals_create(source->length, source->intervals_asc, source->intervals_desc);
+    if (shift != 0) {
+        if (source->intervals_asc != NULL) {
+            intervals_shift(source->intervals_asc, intervals->intervals_asc, shift, source->length);
+        } if (source->intervals_desc != NULL) {
+            intervals_shift(source->intervals_desc, intervals->intervals_desc, shift, source->length);
+        }
+    }
+    intervals->is_builtin = source->is_builtin;
+    intervals->root_interval = source->root_interval;
+    intervals->name = source->name;
+    return intervals;
+}
+
+
+//**** SCALES ****//
+music_scale_t *__scale_create(music_key_t *key, scale_intervals_t *intervals) {
+    music_scale_t *scale = (music_scale_t*)talloc(sizeof(music_scale_t));
+    scale->length = intervals->length;
+    scale->key = key;
+    scale->intervals = intervals;
+    scale->name = intervals->name;
 
     return scale;
 }
 
 music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc) {
-    return __scale_create("Custom", key, len, intervals_asc, intervals_desc);
+    scale_intervals_t *intervals = intervals_create(len, intervals_asc, intervals_desc);
+    return __scale_create(key, intervals);
 }
 
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode) {
-    uint8_t step;
-    uint8_t *intervals = (uint8_t*)talloc(sizeof(uint8_t) * SCALE_MODAL_LEN);
-    for (uint8_t i = 0; i < SCALE_MODAL_COUNT; i++) {
-        intervals[i] = INTERVALS_MODAL[(mode + i) % SCALE_MODAL_COUNT];
-    }
+    // uint8_t step;
+    // uint8_t *intervals = (uint8_t*)talloc(sizeof(uint8_t) * SCALE_MODAL_LEN);
+    // for (uint8_t i = 0; i < SCALE_MODAL_COUNT; i++) {
+    //     intervals[i] = INTERVALS_MODAL[(mode + i) % SCALE_MODAL_COUNT];
+    // }
 
-    return __scale_create(__mode_names[mode], key, SCALE_MODAL_LEN, intervals, NULL);
+    scale_intervals_t *intervals = intervals_clone(&__modal_scale, (int8_t)mode);
+    intervals->name = __mode_names[mode];
+    return __scale_create(key, intervals);
 }
 
-music_scale_t *scale_pentatonic_maj(music_key_t *key) {
-    return __scale_create("Pentatonic Maj", key, SCALE_PENTATONIC_LEN, INTERVALS_PENTATONIC_MAJ, NULL);
-}
-
-music_scale_t *scale_pentatonic_min(music_key_t *key) {
-    return __scale_create("Pentatonic Min", key, SCALE_PENTATONIC_LEN, INTERVALS_PENTATONIC_MIN, NULL);
+music_scale_t *scale_std(music_key_t *key, scale_intervals_t *std_scale) {
+    return __scale_create(key, intervals_clone(std_scale, 0));
 }
 
 music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_steps) {
     uint8_t nsteps = rand_byte(min_steps, max_steps);
     uint8_t i;
     uint8_t r = 12;
-    music_scale_t *scale = (music_scale_t*)talloc(sizeof(music_scale_t));
-    scale->intervals_asc = (uint8_t*)talloc(sizeof(uint8_t) * nsteps);
-    scale->length = nsteps;
-    scale->name = "generated";
+    scale_intervals_t *intervals = intervals_create(nsteps, NULL, NULL);
 
     if (key == NULL) {
-        scale->key = key_random();
-    } else {
-        scale->key = key;
+        key = key_random();
     }
 
     debug("generating scale in key=%s with %i steps", key->name, nsteps);
 
-
     for (i = 0; i < nsteps; i++) {
-        scale->intervals_asc[i] = 1;
+        intervals->intervals_asc[i] = 1;
         r--;
     }
 
     for (i = 0; i < r; i++) {
-        scale->intervals_asc[rand_range(0, nsteps)] += 1;
+        intervals->intervals_asc[rand_range(0, nsteps)] += 1;
         r--;
     }
 
     if (rand_chance(0)) {
-        scale->intervals_desc = (uint8_t*)talloc(sizeof(uint8_t) * nsteps);
+        intervals->intervals_desc = (uint8_t*)talloc(sizeof(uint8_t) * nsteps);
         // TODO: maybe unnecessary, but this logic needs testing thought through and tested
         // should the two scales be within a half-step or so? sane nsteps? should they be totally random?
         for (i = 0; i < nsteps; i++) {
-            scale->intervals_desc[i] = 1;
+            intervals->intervals_desc[i] = 1;
             r--;
         }
 
         for (i = 0; i < r; i++) {
-            scale->intervals_desc[rand_range(0, nsteps)] += 1;
+            intervals->intervals_desc[rand_range(0, nsteps)] += 1;
             r--;
         }
         
@@ -247,10 +285,10 @@ music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_s
         //     }
         // }
     } else {
-        scale->intervals_desc = NULL;
+        intervals->intervals_desc = NULL;
     }
 
-    return scale;
+    return __scale_create(key, intervals);
 }
 
 music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_std, int gen_cnt) {
@@ -276,7 +314,7 @@ music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_s
     } else if (include_std && r < SCALE_MODAL_COUNT + SCALE_STD_COUNT) {
         r -= SCALE_MODAL_COUNT;
         debug("choosing standard scale");
-        return scale_create(key, __std_scales[r].length, __std_scales[r].intervals_asc, __std_scales[r].intervals_desc); 
+        return scale_std(key, __std_scales[r]);
     } else {
         debug("choosing custom scale");
         return scale_generate(key, 3, 8);
@@ -300,13 +338,13 @@ music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octa
     }
 
     if (note != NULL) {
-        if (ascending || self->intervals_desc == NULL) {
+        if (ascending || self->intervals->intervals_desc == NULL) {
             for (i = 0; i < interval; i++) {
-                hs += self->intervals_asc[i % self->length];
+                hs += self->intervals->intervals_asc[i % self->length];
             }
         } else {
             for (i = 0; i < interval; i++) {
-                hs += self->intervals_desc[i % self->length];
+                hs += self->intervals->intervals_desc[i % self->length];
             }
         }
         return note_half_step(note, hs);
@@ -315,6 +353,46 @@ music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octa
     }
 
     return note;
+}
+
+void intervals_dispose(scale_intervals_t **intervals) {
+    if (intervals) {
+        scale_intervals_t *self = *intervals;
+        if (self) {
+            if (self->intervals_asc) {
+                debug("disposing intervals_asc");
+                // tfree(self->intervals_asc, sizeof(uint8_t) * self->length);
+            }
+            if (self->intervals_desc != NULL) {
+                debug("disposing intervals_desc");
+                // tfree(self->intervals_desc, sizeof(uint8_t) * self->length);
+            }
+            // debug("disposing name");
+            // tfree(self->name, strlen(self->name));
+            debug("disposing self");
+            tfree(self, sizeof(scale_intervals_t));
+        }
+        intervals = NULL;
+
+        debug("intervals disposed");
+    }
+}
+
+void scale_dispose(music_scale_t **scale) {
+    if (scale) {
+        music_scale_t *self = *scale;
+        if (self) {
+            debug("disposing intervals");
+            intervals_dispose(&self->intervals);
+            // debug("disposing name");
+            // tfree(self->name, strlen(self->name));
+            debug("disposing self");
+            tfree(self, sizeof(music_scale_t));
+        }
+        scale = NULL;
+
+        debug("scale disposed");
+    }
 }
 
 

@@ -99,12 +99,14 @@ void *trealloc(void *obj, size_t size) {
 }
 
 void *tfree(void *obj, size_t size) {
-    free(obj);
-    __allocated -= size;
-    printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
+    if (obj != NULL) {
+        free(obj);
+        __allocated -= size;
+        printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
+    }
 }
 
 
-void memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len) {
-    memcpy(dest + dest_start, src + src_start, len);
+void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len) {
+    return memcpy(dest + dest_start, src + src_start, len);
 }

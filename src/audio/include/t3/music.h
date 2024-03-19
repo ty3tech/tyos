@@ -58,13 +58,16 @@ typedef struct {
     uint8_t *intervals_desc;
     uint8_t length;
     char *name;
+    bool is_builtin;
+    uint8_t root_interval;
 } scale_intervals_t;
 
 typedef struct {
     char *name;
     music_key_t *key;
-    uint8_t *intervals_asc;
-    uint8_t *intervals_desc;
+    // uint8_t *intervals_asc;
+    // uint8_t *intervals_desc;
+    scale_intervals_t *intervals;
     uint8_t length;
 } music_scale_t;
 
@@ -108,6 +111,7 @@ music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_s
 music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_std, int gen_cnt);
 music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octave, bool ascending);
 void scale_print(music_scale_t *scale);
+void scale_dispose(music_scale_t **scale);
 
 //**** RHYTHM ****//
 rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
