@@ -12,7 +12,8 @@ typedef float(*ctrl_map_f)(void *parent, float current_value, sound_t *sound);
 
 struct __plugin {
     bool is_enabled;
-    void (*update)(struct __plugin *self, audio_player_t *player, sound_t *sound);
+    void (*update)(struct __plugin *plugin, audio_player_t *player, sound_t *sound);
+    void *impl;
     struct __plugin *next;
     struct __plugin *prev;
 };
@@ -67,9 +68,14 @@ typedef struct {
     sn76489_t *hw;
 } sn76489_player_t;
 
+//**** PLUGIN ****//
+void plugin_init(plugin_t *self, void *impl);
 
-sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
-sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
+//**** AUDIO PLAYER ****//
 bool audio_player_update(audio_player_t *self);
 void audio_player_change_source(audio_player_t *self, playback_source_t *src);
+
+//**** SN76489 PLAYER ****//
+sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
+sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
 void sn76489_player_update(sn76489_player_t *self);

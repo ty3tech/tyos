@@ -59,23 +59,21 @@ static music_generator_t *__music_generator_init(music_generator_t *self, uint8_
 
 //**** SONG GENERATOR ****//
 static void __song_generator_change_scale(music_generator_t *self) {
-    // self->scale = scale_generate(NULL, 3, 8);
     if (self->scale != NULL) {
         scale_dispose(&self->scale);
     }
 
     self->scale = scale_random(NULL, true, true, 5);
+    
     for (int i = 0; i < self->channel_count; i++) {
         self->channels[i].octave = 1 + rand_int(1 + (i * 2), 2 + (i * 2));
     }
     debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
-    // scale_print(self->scale);
 }
 
 static void __song_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel, uint8_t i) {
     if (rand_chance(.25)) {
         channel->sound->note.music_note = NULL;
-        // printf("    muted channel %i", i);
     } else {
         float r = randf();
         int8_t oct_adj;
@@ -94,8 +92,6 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
     channel->rhythm.dotted = rand_chance(.05);
     channel->rhythm.triplet = rand_chance(.05);
     channel->duration = rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
-
-    // debug("    new note type=%i, duration=%f", channel->rhythm.note_type, channel->duration);
 }
 
 static void __song_generator_update(playback_source_t *src, audio_player_t *player) {

@@ -1,6 +1,7 @@
 #include "t3/time.h"
 #include "t3/log.h"
 
+time_prec_t TICKS_PREC = TIME_PREC_US;
 
 /**** TIME FUNCTIONS */
 time_base_t ns_to_s(time_base_t ns) {
@@ -229,7 +230,8 @@ stopwatch_timer_t *stopwatch_timer_init(stopwatch_timer_t *self, stopwatch_t *cl
     self->name = name;
     self->clock = clock;
     self->duration.start = 0;
-    self->duration.length = duration;
+    self->duration.length = duration; // TODO: this should be converted to ticks, wtf
+    // self->duration.length = time_convert(duration, prec, TICKS_PREC);
     self->is_running = false;
     
     if (auto_start) {

@@ -97,6 +97,7 @@ void music_init();
 music_note_t *note_half_step(music_note_t *self, uint8_t n);
 music_note_t *note_step(music_note_t *self, uint8_t n);
 music_note_t *note_octave_step(music_note_t *self, uint8_t n);
+float note_get_octave_curve(music_note_t *self);
 void note_print(music_note_t *note);
 
 //**** KEYS ****//

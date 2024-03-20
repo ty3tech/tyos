@@ -1,5 +1,6 @@
 #include <string.h>
 #include "hardware/divider.h"
+#include "t3/math.h"
 #include "t3/rand.h"
 #include "t3/music.h"
 #include "t3/log.h"
@@ -15,6 +16,7 @@ static uint8_t INTERVALS_NATURAL_MINOR[SCALE_MODAL_LEN] = { 2, 1, 2, 2, 1, 2, 2 
 static uint8_t INTERVALS_HARMONIC_MINOR[SCALE_MODAL_LEN] = { 2, 1, 2, 2, 1, 3, 1 };
 static uint8_t INTERVALS_PENTATONIC_MAJ[SCALE_PENTATONIC_LEN] = { 2, 2, 3, 2, 3 };
 static uint8_t INTERVALS_PENTATONIC_MIN[SCALE_PENTATONIC_LEN] = { 3, 2, 2, 3, 2 };
+static plot_t __octave_curve;
 static music_note_t __all_notes[NOTE_COUNT];
 static music_key_t __all_keys[KEY_COUNT];
 static scale_intervals_t __modal_scale = { .name="modal", .is_builtin = true, .intervals_asc = INTERVALS_MODAL, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
@@ -112,6 +114,10 @@ music_note_t *note_step(music_note_t *self, uint8_t n) {
 
 music_note_t *note_octave_step(music_note_t *self, uint8_t n) {
     return note_half_step(self, n * 12);
+}
+
+float note_get_octave_curve(music_note_t *self) {
+    return plot_get_value(&__octave_curve, self->freq / 20000);
 }
 
 //**** KEYS ****//
@@ -443,6 +449,7 @@ void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t me
 }
 
 void music_init() {
+    plot_init(&__octave_curve, 2, (plot_pt_t[]){ { .x = 0, .y = 0 }, { .x = 1, .y = 1 }}, NULL, NULL);
     __create_all_notes();
     __create_all_keys();
 }

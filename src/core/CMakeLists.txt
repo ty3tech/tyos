@@ -5,6 +5,7 @@ t3_add_headers_library(t3_core)
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/core.c
     ${CMAKE_CURRENT_LIST_DIR}/math.c
+    ${CMAKE_CURRENT_LIST_DIR}/plot.c
     ${CMAKE_CURRENT_LIST_DIR}/rand.c
     ${CMAKE_CURRENT_LIST_DIR}/hash.c
     ${CMAKE_CURRENT_LIST_DIR}/log.c

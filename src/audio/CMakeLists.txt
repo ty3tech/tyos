@@ -13,6 +13,7 @@ pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/spectrum.c
     # ${CMAKE_CURRENT_LIST_DIR}/spectrum2.c
     ${CMAKE_CURRENT_LIST_DIR}/playback.c
+    ${CMAKE_CURRENT_LIST_DIR}/effects.c
     ${CMAKE_CURRENT_LIST_DIR}/song.c
 )
 pack(lib_list

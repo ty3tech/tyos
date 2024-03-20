@@ -29,7 +29,7 @@ typedef enum {
     TIME_PREC_NS = 1000000000,
 } time_prec_t;
 
-static const time_prec_t TICKS_PREC = TIME_PREC_US;
+extern time_prec_t TICKS_PREC;
 
 typedef struct {
     time_base_t base;

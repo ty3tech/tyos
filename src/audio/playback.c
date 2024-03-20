@@ -2,7 +2,9 @@
 #include "t3/math.h"
 #include "t3/log.h"
 
-static void __playback_channel_reset(playback_channel_t *self) {
+
+//**** PLAYBACK CHANNEL ****//
+static void __channel_reset(playback_channel_t *self) {
     self->is_muted = false;
     self->volume = 1.0;
     self->plugins = NULL;
@@ -11,6 +13,92 @@ static void __playback_channel_reset(playback_channel_t *self) {
     self->volume_ctrl = NULL;
 }
 
+static void __channel_update(audio_player_t *player, playback_channel_t *self, sound_t *sound) {
+    if (sound != NULL) {
+        plugin_t *plugin = self->plugins;
+        while (plugin != NULL) {
+            plugin->update(plugin, player, sound);
+            plugin = plugin->next;
+        }
+
+        if (self->volume_ctrl != NULL) {
+            self->volume = (*self->volume_ctrl)(self, self->volume, sound);
+        }
+        sound->note.volume *= self->volume;
+        sound->noise.volume *= self->volume;
+    }
+
+    self->sound = sound;
+}
+
+
+
+//**** PLAYBACK TIMELINE ****//
+static void __timeline_update(audio_player_t *player) {
+    playback_timeline_t *timeline = &player->timeline;
+    timeline->elapsed += player->clock->elapsed;
+    divmodf_result_t dm = divmodf(timeline->elapsed, player->rhythm.bar_duration);
+
+    uint32_t prev = timeline->bar;
+    timeline->bar = dm.quotient;
+    if (timeline->bar != prev) {
+        event_emit(timeline->bar_changed, timeline);
+    }
+    prev = timeline->note;
+    timeline->note = (int)(dm.remainder / player->rhythm.note_duration);
+    if (timeline->note != prev) {
+        event_emit(timeline->note_changed, timeline);
+    }
+}
+
+
+
+//**** PLAYBACK MIXER ****//
+static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
+    for (uint8_t i = 0; i < mixer->channel_count; i++) {
+        sound_t *sound = player->source->get_channel(player->source, i);
+        sound->note.volume = 1.0;
+        __channel_update(player, &mixer->channels[i], sound);
+        __channel_update(player, &mixer->master, sound);
+    }
+}
+
+
+//**** PLUGIN ****//
+void plugin_init(plugin_t *self, void *impl) {
+    self->impl = impl;
+    self->is_enabled = true;
+    self->next = NULL;
+    self->prev = NULL;
+    self->update = NULL;
+}
+
+
+
+//**** AUDIO PLAYER ****//
+bool audio_player_update(audio_player_t *self) {
+    if (self->ext_clock == NULL) {
+        stopwatch_update(self->clock);
+    }
+
+    if (stopwatch_timer_has_elapsed(&self->timer)) {
+        __timeline_update(self);
+        self->source->update(self->source, self);
+        __mixer_update(self, &self->mixer);
+        stopwatch_timer_reset(&self->timer);
+        return true;
+    } else {
+        return false;
+    }
+}
+
+void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
+    self->source = src;
+    // TODO: probably need to reset some things here...
+}
+
+
+//**** SN76489 PLAYER ****//
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
     sn76489_player_t *self = (sn76489_player_t*)talloc(sizeof(sn76489_player_t));
     return sn76489_player_init(self, hw, source, clock);
@@ -34,14 +122,14 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
     
     self->base.mixer.channel_count = 4;
     self->base.mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
-    __playback_channel_reset(&self->base.mixer.master);
+    __channel_reset(&self->base.mixer.master);
     playback_channel_t *first = NULL;
     playback_channel_t *prev = NULL;
     playback_channel_t *channel = NULL;
     for (i = 0; i < self->base.mixer.channel_count; i++) {
         channel = &self->base.mixer.channels[i];
 
-        __playback_channel_reset(channel);
+        __channel_reset(channel);
 
         if (first == NULL) {
             first = channel;
@@ -61,71 +149,6 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
     }
 
     return self;
-}
-
-static void __timeline_update(audio_player_t *player) {
-    playback_timeline_t *timeline = &player->timeline;
-    timeline->elapsed += player->clock->elapsed;
-    divmodf_result_t dm = divmodf(timeline->elapsed, player->rhythm.bar_duration);
-
-    uint32_t prev = timeline->bar;
-    timeline->bar = dm.quotient;
-    if (timeline->bar != prev) {
-        event_emit(timeline->bar_changed, timeline);
-    }
-    prev = timeline->note;
-    timeline->note = (int)(dm.remainder / player->rhythm.note_duration);
-    if (timeline->note != prev) {
-        event_emit(timeline->note_changed, timeline);
-    }
-}
-
-static void __channel_update(audio_player_t *player, playback_channel_t *self, sound_t *sound) {
-    if (sound != NULL) {
-        plugin_t *plugin = self->plugins;
-        while (plugin != NULL) {
-            plugin->update(plugin, player, sound);
-            plugin = plugin->next;
-        }
-
-        if (self->volume_ctrl != NULL) {
-            self->volume = (*self->volume_ctrl)(self, self->volume, sound);
-        }
-        sound->note.volume *= self->volume;
-        sound->noise.volume *= self->volume;
-    }
-
-    self->sound = sound;
-}
-
-static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
-    for (uint8_t i = 0; i < mixer->channel_count; i++) {
-        sound_t *sound = player->source->get_channel(player->source, i);
-        sound->note.volume = 1.0;
-        __channel_update(player, &mixer->channels[i], sound);
-        __channel_update(player, &mixer->master, sound);
-    }
-}
-
-bool audio_player_update(audio_player_t *self) {
-    if (self->ext_clock == NULL) {
-        stopwatch_update(self->clock);
-    }
-
-    if (stopwatch_timer_has_elapsed(&self->timer)) {
-        __timeline_update(self);
-        self->source->update(self->source, self);
-        __mixer_update(self, &self->mixer);
-        stopwatch_timer_reset(&self->timer);
-        return true;
-    } else {
-        return false;
-    }
-}
-
-void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
-    self->source = src;
-    // TODO: probably need to reset some things here...
 }
 
 void sn76489_player_update(sn76489_player_t *self) {
