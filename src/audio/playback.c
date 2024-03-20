@@ -203,6 +203,9 @@ void sn76489_player_update(sn76489_player_t *self) {
                 if (note_sound_is_active(&sound->note)) {
                     sn76489_set_tone(self->hw, i, (uint16_t)note_sound_freq(&sound->note));
                     sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * (float)SN76489_ATTEN_MUTE)));
+                } else if (tone_sound_is_active(&sound->tone)) {
+                    sn76489_set_tone(self->hw, i, (uint16_t)sound->tone.freq);
+                    sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->tone.volume * (float)SN76489_ATTEN_MUTE)));
                 } else {
                     sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
                 }
