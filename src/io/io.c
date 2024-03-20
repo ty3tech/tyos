@@ -2,12 +2,17 @@
 #include "pico/stdlib.h"
 #include "hardware/adc.h"
 #include "t3/io.h"
+#include "t3/log.h"
 
 
 #define IO_SPI_NO_INSTANCE 0xff
 #define IO_SPI_DEF_BAUDRATE 250000
 
 #define ADC_BASE_PIN 26
+#define ADC_VREF 3.3
+#define ADC_MAX 1.0
+#define ADC_RANGE (1 << 12)
+#define ADC_CONVERT (ADC_MAX / (ADC_RANGE - 1))
 
 
 //**** BUS FUNCTIONS ****//
@@ -183,7 +188,8 @@ static float _adc_pin_get_value(void *parent) {
     input_adc_t *self = (input_adc_t*)parent;
     adc_select_input(self->channel);
     uint16_t val = adc_read();
-    self->last_value = (float)val / UINT16_MAX;
+    self->last_value = (float)val * ADC_CONVERT;
+    // self->last_value = (float)val / UINT16_MAX;
     return self->last_value;
 }
 
@@ -194,13 +200,15 @@ input_adc_t *input_adc_create(adc_channel_t ch) {
 
 input_adc_t *input_adc_init(input_adc_t *self, adc_channel_t ch) {
     self->parent = NULL;
-    self->channel = ADC_BASE_PIN + ch;
+    self->channel = ch;
     self->get_value = &_adc_pin_get_value;
 
     adc_gpio_init(ADC_BASE_PIN + ch);
 
     if (!(adc_hw->cs & ADC_CS_READY_BITS)) {
         adc_init();
+    } else {
+        info("adc pin %i already initialized", ch);
     }
 
     adc_select_input(ch);

@@ -1,8 +1,6 @@
 #include "t3/time.h"
 #include "t3/log.h"
 
-time_prec_t TICKS_PREC = TIME_PREC_US;
-
 /**** TIME FUNCTIONS */
 time_base_t ns_to_s(time_base_t ns) {
     return ns / TIME_PREC_NS;
@@ -124,8 +122,8 @@ prec_freq_t ptime_to_freq(ptime_t time) {
 //**** TIMESPAN FUNCTIONS ****//
 timespan_t *timespan_create(time_base_t start, time_base_t length, time_prec_t prec) {
     timespan_t *self = (timespan_t*)talloc(sizeof(timespan_t));
-    self->start = start != 0 ? (ticks_t)time_convert(start, prec, TICKS_PREC) : 0;
-    self->length = (ticks_t)time_convert(length, prec, TICKS_PREC);
+    self->start = start != 0 ? (ticks_t)time_convert(start, prec, TIME_PREC_TICKS) : 0;
+    self->length = (ticks_t)time_convert(length, prec, TIME_PREC_TICKS);
     return self;
 }
 
@@ -205,8 +203,8 @@ void stopwatch_update(stopwatch_t *self) {
         self->last_frame = self->ticks;
         if (self->is_running) {
             self->ticks = get_ticks();
-            self->elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->last_frame), TICKS_PREC);
-            self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TICKS_PREC);
+            self->elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->last_frame), TIME_PREC_TICKS);
+            self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
             self->total_frames++;
             // debug("frame[%i] ticks=%i, elapsed=%f, total=%f", self->total_frames, self->ticks, self->elapsed, self->total_elapsed);
         }
@@ -216,7 +214,7 @@ void stopwatch_update(stopwatch_t *self) {
 time_base_t stopwatch_now(stopwatch_t *self) {
     // TODO: calc this on demand?
     return self->total_elapsed;
-    // return time_convert(self->ticks, TICKS_PREC, self->prec);
+    // return time_convert(self->ticks, TIME_PREC_TICKS, self->prec);
 }
 
 
@@ -231,7 +229,7 @@ stopwatch_timer_t *stopwatch_timer_init(stopwatch_timer_t *self, stopwatch_t *cl
     self->clock = clock;
     self->duration.start = 0;
     self->duration.length = duration; // TODO: this should be converted to ticks, wtf
-    // self->duration.length = time_convert(duration, prec, TICKS_PREC);
+    // self->duration.length = time_convert(duration, prec, TIME_PREC_TICKS);
     self->is_running = false;
     
     if (auto_start) {

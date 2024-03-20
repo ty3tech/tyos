@@ -157,7 +157,7 @@ static void __scale_generator_change_note(music_generator_t *self, audio_player_
 
     sound_change_note(channel->sound, scale_get_note(self->scale, state->interval, state->octave, state->dir > 0));
 
-    channel->rhythm.note_type = QUARTER_NOTE;
+    channel->rhythm.note_type = WHOLE_NOTE;
     channel->rhythm.dotted = false;
     channel->rhythm.triplet = false;
     channel->duration = rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
@@ -168,7 +168,7 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
     scale_state_t *state = (scale_state_t*)self->state;
 
     if (state->duration == 0) {
-        state->duration = rhythm_get_duration(&player->rhythm, QUARTER_NOTE, false, false);
+        state->duration = rhythm_get_duration(&player->rhythm, WHOLE_NOTE, false, false);
         // debug("scale note duration set to %fs", time_convert(state->duration, player->clock->prec, TIME_PREC_S));
     }
 

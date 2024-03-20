@@ -6,12 +6,26 @@
 void __chorus_update(plugin_t *plugin, audio_player_t *player, sound_t *sound) {
     if (sound->note.music_note != NULL) {
         chorus_plugin_t *self = (chorus_plugin_t*)plugin->impl;
+
+        if (self->speed_ctrl != NULL) {
+            self->speed = self->speed_ctrl(self, self->speed, sound);
+        }
+        if (self->depth_ctrl != NULL) {
+            self->depth = self->depth_ctrl(self, self->depth, sound);
+        }
+        if (self->level_ctrl != NULL) {
+            self->level = self->level_ctrl(self, self->level, sound);
+        }
+
         self->state.elapsed += time_convert(player->clock->elapsed, player->clock->prec, TIME_PREC_S);
         float x = (self->state.elapsed * self->speed) * 10;
 
         if (x > 1) {
             x -= 1;
             self->state.elapsed -= 1;
+            if (self->state.elapsed < 0) {
+                self->state.elapsed = 0;
+            }
         }
 
         sound->note.freq_adj = (plot_get_value(&self->state.plot, x) - .5) * (6000 * sound->note.music_note->octave_curve) * self->depth;
@@ -43,6 +57,9 @@ chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, fl
     self->depth = depth;
     self->level = level;
     self->state.elapsed = 0;
+    self->speed_ctrl = NULL;
+    self->depth_ctrl = NULL;
+    self->level_ctrl = NULL;
     plot_init(&self->state.plot, 5, (plot_pt_t[5]){
         { .x = 0, .y = .5 },
         { .x = .25, .y = 1 },

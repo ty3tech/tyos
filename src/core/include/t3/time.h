@@ -25,11 +25,9 @@ typedef uint32_t frame_t;
 typedef enum {
     TIME_PREC_S = 1,
     TIME_PREC_MS = 1000,
-    TIME_PREC_US = 1000000,
+    TIME_PREC_US, TIME_PREC_TICKS = 1000000,
     TIME_PREC_NS = 1000000000,
 } time_prec_t;
-
-extern time_prec_t TICKS_PREC;
 
 typedef struct {
     time_base_t base;

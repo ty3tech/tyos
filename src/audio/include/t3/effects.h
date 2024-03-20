@@ -30,8 +30,11 @@ typedef struct {
 typedef struct {
     plugin_t base;
     float speed;
+    ctrl_map_f speed_ctrl;
     float depth;
+    ctrl_map_f depth_ctrl;
     float level;
+    ctrl_map_f level_ctrl;
     chorus_state_t state;
 } chorus_plugin_t;
 
