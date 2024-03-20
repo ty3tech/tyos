@@ -4,6 +4,9 @@
 #include "t3/events.h"
 #include "t3/sound.h"
 
+
+#define PLUGINS_PER_CHANNEL 6
+
 struct __audio_player;
 typedef struct __audio_player audio_player_t;
 
@@ -13,6 +16,7 @@ typedef float(*ctrl_map_f)(void *parent, float current_value, sound_t *sound);
 struct __plugin {
     bool is_enabled;
     void (*update)(struct __plugin *plugin, audio_player_t *player, sound_t *sound);
+    void (*dispose)(void *impl);
     void *impl;
     struct __plugin *next;
     struct __plugin *prev;
@@ -28,7 +32,7 @@ typedef struct __playback_source playback_source_t;
 
 struct __playback_channel {
     uint8_t channel;
-    plugin_t *plugins;
+    plugin_t **plugins;
     float volume;
     bool is_muted;
     struct __playback_channel *next;
@@ -68,8 +72,12 @@ typedef struct {
     sn76489_t *hw;
 } sn76489_player_t;
 
+//**** CHANNEL ****//
+bool channel_insert_plugin(playback_channel_t *self, plugin_t *plugin, uint8_t slot, bool overwrite);
+
 //**** PLUGIN ****//
 void plugin_init(plugin_t *self, void *impl);
+void plugin_dispose(plugin_t *self);
 
 //**** AUDIO PLAYER ****//
 bool audio_player_update(audio_player_t *self);

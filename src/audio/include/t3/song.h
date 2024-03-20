@@ -16,6 +16,7 @@ typedef struct {
 
 typedef struct {
     playback_source_t base;
+    music_meta_t *meta;
     music_generator_channel_t *channels;
     uint8_t channel_count;
     music_scale_t *scale;
@@ -23,7 +24,7 @@ typedef struct {
 } music_generator_t;
 
 
-music_generator_t *song_generator_create(uint8_t channel_count);
-music_generator_t *song_generator_init(music_generator_t *self, uint8_t channel_count);
-music_generator_t *scale_generator_create(uint8_t channel_count);
-music_generator_t *scale_generator_init(music_generator_t *self, uint8_t channel_count);
+music_generator_t *song_generator_create(music_meta_t *meta, uint8_t channel_count);
+music_generator_t *song_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count);
+music_generator_t *scale_generator_create(music_meta_t *meta, uint8_t channel_count);
+music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count);

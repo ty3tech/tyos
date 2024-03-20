@@ -16,9 +16,9 @@ static uint8_t INTERVALS_NATURAL_MINOR[SCALE_MODAL_LEN] = { 2, 1, 2, 2, 1, 2, 2 
 static uint8_t INTERVALS_HARMONIC_MINOR[SCALE_MODAL_LEN] = { 2, 1, 2, 2, 1, 3, 1 };
 static uint8_t INTERVALS_PENTATONIC_MAJ[SCALE_PENTATONIC_LEN] = { 2, 2, 3, 2, 3 };
 static uint8_t INTERVALS_PENTATONIC_MIN[SCALE_PENTATONIC_LEN] = { 3, 2, 2, 3, 2 };
-static plot_t __octave_curve;
-static music_note_t __all_notes[NOTE_COUNT];
-static music_key_t __all_keys[KEY_COUNT];
+// plot_t __octave_curve;
+// static music_note_t __all_notes[NOTE_COUNT];
+// static music_key_t __all_keys[KEY_COUNT];
 static scale_intervals_t __modal_scale = { .name="modal", .is_builtin = true, .intervals_asc = INTERVALS_MODAL, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
 static scale_intervals_t __scale_harmonic_min = { .name = "harmonic_min", .is_builtin = true, .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = NULL, .length = SCALE_MODAL_LEN };
 static scale_intervals_t __scale_melodic_min = { .name = "melodic_min", .is_builtin = true, .intervals_asc = INTERVALS_HARMONIC_MINOR, .intervals_desc = INTERVALS_NATURAL_MINOR, .length = SCALE_MODAL_LEN };
@@ -61,7 +61,7 @@ void scale_print(music_scale_t *scale) {
 
 
 // TODO: hard-code all notes/keys instead of generating at runtime (i.e. generate header files or something)
-static void __create_all_notes() {
+static void __create_all_notes(music_meta_t *meta) {
     float r12 = powf(2.0, 1.0 / 12.0);
     divmod_result_t oct_pitch;
     char name_buf[2];
@@ -75,36 +75,47 @@ static void __create_all_notes() {
         pitch = (uint8_t)(oct_pitch >> 32);
         octave = (uint8_t)(oct_pitch & UINT32_MAX);
         
-        music_note_t note = { 
+        music_note_t *note = &meta->all_notes[i];
+        
+        *note = (music_note_t){ 
             .name = __pitch_names[pitch],
             .freq = (float)CONCERT_PITCH * 2.0 * powf(r12, (float)i - 69.0),
             .midi = i,
             .octave = octave,
-            .pitch = pitch
+            .pitch = pitch,
          };
 
+         note->octave_curve = plot_get_value(&meta->octave_curve, note->freq / 20000);
+
          if (first == NULL) {
-            first = &note;
+            first = note;
          }
          if (prev != NULL) {
-            prev->next = &note;
-            note.prev = prev;
+            prev->next = note;
+            note->prev = prev;
          }
          if (i == MIDI_MAX) {
             // should the note ref loop around? or use NULL to determine first/last note?
-            first->prev = &note;
-            note.next = first;
+            first->prev = note;
+            note->next = first;
          }
-         __all_notes[i] = note;
-         prev = &note;
+         
+         prev = note;
     }
 }
 
 music_note_t *note_half_step(music_note_t *self, uint8_t n) {
-    if (self->midi + n < 0 || self->midi + n > NOTE_COUNT) {
+    if (n == 0) {
+        return self;
+    } else if (self->midi + n < 0 || self->midi + n > NOTE_COUNT) {
         return NULL;
     } else {
-        return &__all_notes[self->midi + n];
+        music_note_t *hs = self->next;
+        while (hs != NULL && n > 1) {
+            n--;
+            hs = hs->next;
+        }
+        return hs;
     }
 }
 
@@ -117,31 +128,29 @@ music_note_t *note_octave_step(music_note_t *self, uint8_t n) {
 }
 
 float note_get_octave_curve(music_note_t *self) {
-    return plot_get_value(&__octave_curve, self->freq / 20000);
+    return self->octave_curve;
+    // return plot_get_value(&__octave_curve, self->freq / 20000);
 }
 
 //**** KEYS ****//
-static void __create_all_keys() {
+static void __create_all_keys(music_meta_t *meta) {
     for (uint8_t ik = 0; ik < OCTAVE_SIZE; ik++) {
-        music_key_t key = {
-            .name = __pitch_names[ik],
-        };
+        music_key_t *key = &meta->all_keys[ik];
+        key->name = __pitch_names[ik];
 
         // debug("generating key %s:", __pitch_names[ik]);
 
         for (uint8_t ip = 0; ip < OCTAVE_COUNT; ip++) {
             uint8_t offset = (ip * OCTAVE_SIZE);
-            music_note_t *note = &__all_notes[ik + offset];
-            key.root_notes[ip] = note;
+            music_note_t *note = &meta->all_notes[ik + offset];
+            key->root_notes[ip] = note;
             // note_print(note);
         }
-
-        __all_keys[ik] = key;
     }
 }
 
-music_key_t *key_random() {
-    return &__all_keys[rand_range(0, KEY_COUNT)];
+music_key_t *key_random(music_meta_t *meta) {
+    return &meta->all_keys[rand_range(0, KEY_COUNT)];
 }
 
 
@@ -227,14 +236,14 @@ music_scale_t *scale_std(music_key_t *key, scale_intervals_t *std_scale) {
     return __scale_create(key, intervals_clone(std_scale, 0));
 }
 
-music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_steps) {
+music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_steps, uint8_t max_steps) {
     uint8_t nsteps = rand_byte(min_steps, max_steps);
     uint8_t i;
     uint8_t r = 12;
     scale_intervals_t *intervals = intervals_create(nsteps, NULL, NULL);
 
     if (key == NULL) {
-        key = key_random();
+        key = key_random(meta);
     }
 
     debug("generating scale in key=%s with %i steps", key->name, nsteps);
@@ -297,7 +306,7 @@ music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_s
     return __scale_create(key, intervals);
 }
 
-music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_std, int gen_cnt) {
+music_scale_t *scale_random(music_meta_t *meta, music_key_t *key, bool include_modal, bool include_std, int gen_cnt) {
     uint32_t total = 0;
 
     if (include_modal) {
@@ -311,7 +320,7 @@ music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_s
     uint32_t r = rand_range(0, total);
 
     if (key == NULL) {
-        key = key_random();
+        key = key_random(meta);
     }
 
     if (include_modal && r < SCALE_MODAL_COUNT) {
@@ -323,7 +332,7 @@ music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_s
         return scale_std(key, __std_scales[r]);
     } else {
         debug("choosing custom scale");
-        return scale_generate(key, 3, 8);
+        return scale_generate(meta, key, 3, 8);
     }
 }
 
@@ -448,8 +457,8 @@ void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t me
     __rhythm_calc_durations(self);
 }
 
-void music_init() {
-    plot_init(&__octave_curve, 2, (plot_pt_t[]){ { .x = 0, .y = 0 }, { .x = 1, .y = 1 }}, NULL, NULL);
-    __create_all_notes();
-    __create_all_keys();
+void music_init(music_meta_t *meta) {
+    plot_init(&meta->octave_curve, 2, (plot_pt_t[2]){ { .x = 0, .y = 0 }, { .x = 1, .y = 1 }}, NULL, NULL);
+    __create_all_notes(meta);
+    __create_all_keys(meta);
 }

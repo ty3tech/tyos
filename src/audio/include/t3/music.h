@@ -2,6 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/time.h"
+#include "t3/math.h"
 
 
 #define OCTAVE_SIZE 12
@@ -42,6 +43,7 @@ struct __music_note_t {
     uint8_t octave;
     uint8_t midi;
     float freq;
+    float octave_curve;
     struct __music_note_t *prev;
     struct __music_note_t *next;
 };
@@ -90,8 +92,13 @@ typedef struct {
     bool dotted;
 } note_rhythm_t;
 
+typedef struct {
+    plot_t octave_curve;
+    music_note_t all_notes[NOTE_COUNT];
+    music_key_t all_keys[KEY_COUNT];
+} music_meta_t;
 
-void music_init();
+void music_init(music_meta_t *meta);
 
 //**** NOTES ****//
 music_note_t *note_half_step(music_note_t *self, uint8_t n);
@@ -101,15 +108,15 @@ float note_get_octave_curve(music_note_t *self);
 void note_print(music_note_t *note);
 
 //**** KEYS ****//
-music_key_t *key_random();
+music_key_t *key_random(music_meta_t *meta);
 
 //**** SCALES ****//
 music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc);
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode);
 music_scale_t *scale_pentatonic_maj(music_key_t *key);
 music_scale_t *scale_pentatonic_min(music_key_t *key);
-music_scale_t *scale_generate(music_key_t *key, uint8_t min_steps, uint8_t max_steps);
-music_scale_t *scale_random(music_key_t *key, bool include_modal, bool include_std, int gen_cnt);
+music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_steps, uint8_t max_steps);
+music_scale_t *scale_random(music_meta_t *meta, music_key_t *key, bool include_modal, bool include_std, int gen_cnt);
 music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octave, bool ascending);
 void scale_print(music_scale_t *scale);
 void scale_dispose(music_scale_t **scale);

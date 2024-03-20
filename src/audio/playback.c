@@ -4,22 +4,32 @@
 
 
 //**** PLAYBACK CHANNEL ****//
-static void __channel_reset(playback_channel_t *self) {
+static void __channel_init(playback_channel_t *self) {
     self->is_muted = false;
     self->volume = 1.0;
-    self->plugins = NULL;
     self->next = NULL;
     self->prev = NULL;
     self->volume_ctrl = NULL;
+    self->plugins = talloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
+
+    for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
+        self->plugins[i] = NULL;
+    }
 }
 
 static void __channel_update(audio_player_t *player, playback_channel_t *self, sound_t *sound) {
     if (sound != NULL) {
-        plugin_t *plugin = self->plugins;
-        while (plugin != NULL) {
-            plugin->update(plugin, player, sound);
-            plugin = plugin->next;
+        for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
+            if (self->plugins[i] != NULL) {
+                self->plugins[i]->update(self->plugins[i], player, sound);
+            }
         }
+
+        // plugin_t *plugin = self->plugins;
+        // while (plugin != NULL) {
+        //     plugin->update(plugin, player, sound);
+        //     plugin = plugin->next;
+        // }
 
         if (self->volume_ctrl != NULL) {
             self->volume = (*self->volume_ctrl)(self, self->volume, sound);
@@ -29,6 +39,27 @@ static void __channel_update(audio_player_t *player, playback_channel_t *self, s
     }
 
     self->sound = sound;
+}
+
+bool channel_insert_plugin(playback_channel_t *self, plugin_t *plugin, uint8_t slot, bool overwrite) {
+    debug("inserting plugin into slot %i...", slot);
+    if (slot > PLUGINS_PER_CHANNEL) {
+        raise_error_msgf("invalid plugin slot: %i. max per channel is %i", slot, PLUGINS_PER_CHANNEL);
+        return false;
+    }
+
+    if (self->plugins[slot] != NULL) {
+        if (!overwrite) {
+            raise_error_msgf("plugin slot %i already active and overwrite=false", slot);
+            return false;
+        } else {
+            plugin_dispose(self->plugins[slot]);
+        }
+    }
+
+    self->plugins[slot] = plugin;
+    debug("plugin inserted into slot %i", slot);
+    return true;
 }
 
 
@@ -71,6 +102,14 @@ void plugin_init(plugin_t *self, void *impl) {
     self->next = NULL;
     self->prev = NULL;
     self->update = NULL;
+}
+
+void plugin_dispose(plugin_t *self) {
+    if (self->dispose != NULL) {
+        self->dispose(self->impl);
+    }
+
+    tfree(self, sizeof(plugin_t));
 }
 
 
@@ -122,14 +161,14 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
     
     self->base.mixer.channel_count = 4;
     self->base.mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
-    __channel_reset(&self->base.mixer.master);
+    __channel_init(&self->base.mixer.master);
     playback_channel_t *first = NULL;
     playback_channel_t *prev = NULL;
     playback_channel_t *channel = NULL;
     for (i = 0; i < self->base.mixer.channel_count; i++) {
         channel = &self->base.mixer.channels[i];
 
-        __channel_reset(channel);
+        __channel_init(channel);
 
         if (first == NULL) {
             first = channel;

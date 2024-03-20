@@ -61,8 +61,8 @@ bool in_rangef_rel(float a, float b, float range_down, float range_up);
 divmodf_result_t divmodf(float a, float b);
 
 //**** PLOT ****//
-plot_t *plot_create(uint8_t size, plot_pt_t pts[], vector2_t *xconstraint, vector2_t *yconstraint);
-plot_t *plot_init(plot_t *self, uint8_t size, plot_pt_t pts[], vector2_t *xconstraint, vector2_t *yconstraint);
+plot_t *plot_create(uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint);
+plot_t *plot_init(plot_t *self, uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint);
 void plot_create_pt(plot_t *self, float x, float y, float f);
 void plot_add_pt(plot_t *self, plot_pt_t pt);
 void plot_add_pts(plot_t *self, uint8_t len, plot_pt_t pts[]);

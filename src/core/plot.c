@@ -1,4 +1,5 @@
 #include "t3/math.h"
+#include "t3/log.h"
 
 bool __plot_validate_pt(plot_t *self, float x, float y) {
     if (self->xconstraint) {
@@ -43,13 +44,20 @@ void __plot_calc_range(plot_t *self) {
     self->yrange.y = ymax ? *ymax : 0;
 }
 
-plot_t *plot_create(uint8_t size, plot_pt_t pts[], vector2_t *xconstraint, vector2_t *yconstraint) {
+plot_t *plot_create(uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint) {
     plot_t *self = talloc(sizeof(plot_t));
     return plot_init(self, size, pts, xconstraint, yconstraint);
 }
 
-plot_t *plot_init(plot_t *self, uint8_t size, plot_pt_t pts[], vector2_t *xconstraint, vector2_t *yconstraint) {
-    self->pts = memcpy(self->pts, &pts, sizeof(plot_pt_t) * size);
+plot_t *plot_init(plot_t *self, uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint) {
+    self->pts = talloc(sizeof(plot_pt_t) * size);
+    for (uint8_t i = 0; i < size; i++) {
+        self->pts[i].x = pts[i].x;
+        self->pts[i].y = pts[i].y;
+        self->pts[i].f = pts[i].f;
+    }
+    // self->pts = memcpy(self->pts, &pts, sizeof(plot_pt_t) * size);
+    // debug("copied %i pts to plot", size);
     self->size = size;
     self->xconstraint = xconstraint;
     self->yconstraint = yconstraint;
@@ -102,6 +110,7 @@ void plot_clear(plot_t *self) {
 
 float plot_get_value(plot_t *self, float x) {
     if (self->size == 0) {
+        raise_error_msg("plot has 0 pts");
         return 0;
     } else if (self->size == 1) {
         return self->pts[0].y;
