@@ -43,7 +43,7 @@ void __envelope_update(plugin_t *plugin, audio_player_t *player, sound_t *sound)
             }
         }
     } else if (note_active) {
-        float note_elapsed = time_convert(stopwatch_ticks_elapsed(player->clock, sound->note.note_start), TIME_PREC_TICKS, TIME_PREC_S);
+        float note_elapsed = time_convert(stopwatch_ticks_elapsed(player->clock, sound->note.start), TIME_PREC_TICKS, TIME_PREC_S);
         if (note_elapsed <= self->state.off_plot.xrange.y) {
                 sound->note.volume *= plot_get_value(&self->state.on_plot, note_elapsed);
         } else {

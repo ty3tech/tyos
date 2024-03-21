@@ -1,13 +1,5 @@
 #include "t3/controls.h"
 
-
-void *invoke(bound_func_t *func, ...) {
-    va_list valist;
-    va_start(valist, func);
-    func->delegate(func->owner, valist);
-    va_end(valist);
-}
-
 float pot_get_value(pot_ctrl_t *self) {
     return input_adc_get_value(self->input);
 }

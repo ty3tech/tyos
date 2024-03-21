@@ -49,3 +49,13 @@ divmodf_result_t divmodf(float a, float b) {
     result.remainder = (a - (b * result.quotient));
     return result;
 }
+
+float clampf(float n, float min, float max) {
+    if (n < min) {
+        return min;
+    } else if (n > max) {
+        return max;
+    } else {
+        return n;
+    }
+}

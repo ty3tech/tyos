@@ -1,4 +1,5 @@
 #include "t3/spectrum.h"
+#include "t3/log.h"
 #include "hardware/dma.h"
 
 
@@ -203,12 +204,14 @@ static void __compute_frame(spectrum_analyzer_t *self) {
     }
 
     float total_pwr = max1 + max2 + max3 + max4;
+    self->total_power = total_pwr;
+    // debug("PWR: %f / %f", total_pwr, self->dynamic_range);
 
-    if (total_pwr < self->idle_threshold || max1 <= 0) {
+    if (self->compute_cnt > 0 && total_pwr < self->idle_threshold || max1 <= 0) {
         if (self->compute_cnt > 0) {
             __spectrum_reset(self);
         }
-    } else {
+    } else if (total_pwr > self->active_threshold) {
         // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
         
         self->is_idle = false;
@@ -342,7 +345,9 @@ spectrum_analyzer_t *spectrum_init(spectrum_analyzer_t *self, uint32_t sample_ra
     self->is_idle = true;
     self->adjust_analysis = false;
 
-    self->idle_threshold = (self->amplitude * IDLE_THRESHOLD_FACTOR) * idle_threshold;
+    self->idle_threshold = (self->amplitude * IDLE_THRESHOLD_FACTOR) * POWER_MODIFIER;
+    self->active_threshold = (self->amplitude * ACTIVE_THRESHOLD_FACTOR) * POWER_MODIFIER;
+    self->dynamic_range = (self->amplitude * DYNAMIC_RANGE) * POWER_MODIFIER;
     int i;
 
     // freq resolution determines the frequencies of each fft bin and space between them
@@ -375,6 +380,10 @@ spectrum_analyzer_t *spectrum_init(spectrum_analyzer_t *self, uint32_t sample_ra
     __spectrum_reset(self);
 
     return self;
+}
+
+float spectrum_get_dynamic(spectrum_analyzer_t *self, float abs_pwr) {
+    return clampf(abs_pwr / self->dynamic_range, 0, 1);
 }
 
 void spectrum_compute(spectrum_analyzer_t *self) {

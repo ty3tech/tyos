@@ -1,4 +1,5 @@
 #include "t3/sound.h"
+#include "t3/log.h"
 
 
 sound_t *sound_create() {
@@ -7,14 +8,15 @@ sound_t *sound_create() {
 }
 
 sound_t *sound_init(sound_t *self) {
+    volume_init(&self->volume, 1.0);
     self->noise.type = SN76489_NOISE_NONE;
     self->noise.rate = SN76489_SHIFT_512;
     self->noise.volume = 1.0;
     self->note.music_note = NULL;
     self->note.freq_adj = 0;
-    self->note.note_start = 0;
+    self->note.start = 0;
     self->note.volume = 1.0;
-    self->sound_start = get_ticks();
+    self->start = get_ticks();
     self->tone.freq = 0;
     self->tone.volume = 0;
     self->tone.start = 0;
@@ -23,7 +25,7 @@ sound_t *sound_init(sound_t *self) {
 
 void sound_change_note(sound_t *self, music_note_t *note) {
     self->note.music_note = note;
-    self->note.note_start = get_ticks();
+    self->note.start = get_ticks();
 }
 
 void sound_change_tone(sound_t *self, freq_base_t freq) {
@@ -32,7 +34,7 @@ void sound_change_tone(sound_t *self, freq_base_t freq) {
 }
 
 bool note_sound_is_active(note_sound_t *note_sound) {
-    return note_sound->music_note != NULL && note_sound->note_start > 0 && note_sound->volume > 0;
+    return note_sound->music_note != NULL && note_sound->start > 0 && note_sound->volume > 0;
 }
 
 bool tone_sound_is_active(tone_sound_t *tone_sound) {
@@ -57,4 +59,39 @@ float sound_get_freq(sound_t *self) {
     } else {
         return self->tone.freq;
     }
+}
+
+
+//**** VOLUME ****//
+void volume_set(volume_t *self, float target) {
+    self->target = target;
+    // debug("volume target set to: %0.3f, current level: %0.3f", target, self->level);
+}
+
+void volume_adjust(volume_t *self, float rel_amt) {
+    self->target += rel_amt;
+}
+
+void volume_update(volume_t *self, stopwatch_t *clock) {
+    if (self->level != self->target) {
+        float elapsed = time_convert(clock->elapsed, clock->prec, TIME_PREC_S);
+        float diff = self->target - self->level;
+        float adj = diff * elapsed;
+        self->level += adj;
+
+        // float v = (logf((self->target - self->level) * VOLUME_LOG_RANGE_INPUT) / VOLUME_LOG_RANGE_OUTPUT) * elapsed;
+        // debug("level=%0.3f, target=%0.3f, elapsed=%0.3f, diff=%0.3f, adj=%0.3f", self->level, self->target, elapsed, diff, adj);
+        // self->level += v;
+    }
+}
+
+float volume_get_level(volume_t *self) {
+    return self->level * self->mix;
+}
+
+volume_t *volume_init(volume_t *self, float level) {
+    self->level = level;
+    self->target = level;
+    self->prev = level;
+    return self;
 }

@@ -59,6 +59,7 @@ bool in_rangef_abs(float a, float b, float range_down, float range_up);
 bool in_rangef_rel(float a, float b, float range_down, float range_up);
 
 divmodf_result_t divmodf(float a, float b);
+float clampf(float n, float min, float max);
 
 //**** PLOT ****//
 plot_t *plot_create(uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint);
