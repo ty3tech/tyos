@@ -16,9 +16,13 @@ typedef struct {
 typedef struct {
     plugin_t base;
     float attack;
+    ctrl_map_f attack_ctrl;
     float decay;
+    ctrl_map_f decay_ctrl;
     float sustain;
+    ctrl_map_f sustain_ctrl;
     float release;
+    ctrl_map_f release_ctrl;
     envelope_state_t state;
 } envelope_plugin_t;
 
@@ -38,8 +42,21 @@ typedef struct {
     chorus_state_t state;
 } chorus_plugin_t;
 
+typedef struct {
+    plugin_t base;
+    music_meta_t *meta;
+} autotune_plugin_t;
 
+
+
+//**** ENVELOPE ****//
+envelope_plugin_t *envelope_create(float attack, float decay, float sustain, float release);
+envelope_plugin_t *envelope_init(envelope_plugin_t *self, float attack, float decay, float sustain, float release);
 
 //**** CHORUS ****//
 chorus_plugin_t *chorus_create(float speed, float depth, float level);
 chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, float level);
+
+//**** AUTOTUNE ****//
+autotune_plugin_t *autotune_create(music_meta_t *meta);
+autotune_plugin_t *autotune_init(autotune_plugin_t *self, music_meta_t *meta);

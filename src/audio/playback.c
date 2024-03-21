@@ -20,7 +20,7 @@ static void __channel_init(playback_channel_t *self) {
 static void __channel_update(audio_player_t *player, playback_channel_t *self, sound_t *sound) {
     if (sound != NULL) {
         for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
-            if (self->plugins[i] != NULL) {
+            if (self->plugins[i] != NULL && self->plugins[i]->is_enabled) {
                 self->plugins[i]->update(self->plugins[i], player, sound);
             }
         }

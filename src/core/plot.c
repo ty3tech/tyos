@@ -51,10 +51,13 @@ plot_t *plot_create(uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector
 
 plot_t *plot_init(plot_t *self, uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint) {
     self->pts = talloc(sizeof(plot_pt_t) * size);
-    for (uint8_t i = 0; i < size; i++) {
-        self->pts[i].x = pts[i].x;
-        self->pts[i].y = pts[i].y;
-        self->pts[i].f = pts[i].f;
+
+    if (pts != NULL) {
+        for (uint8_t i = 0; i < size; i++) {
+            self->pts[i].x = pts[i].x;
+            self->pts[i].y = pts[i].y;
+            self->pts[i].f = pts[i].f;
+        }
     }
     // self->pts = memcpy(self->pts, &pts, sizeof(plot_pt_t) * size);
     // debug("copied %i pts to plot", size);
@@ -73,6 +76,7 @@ void plot_create_pt(plot_t *self, float x, float y, float f) {
         pt->x = x;
         pt->y = y;
         pt->f = f;
+        __plot_calc_range(self);
     }
 }
 
@@ -81,6 +85,7 @@ void plot_add_pt(plot_t *self, plot_pt_t pt) {
         self->size++;
         self->pts = trealloc(self->pts, sizeof(plot_pt_t) * self->size);
         self->pts[self->size - 1] = pt;
+        __plot_calc_range(self);
     }
 }
 
@@ -100,12 +105,15 @@ void plot_add_pts(plot_t *self, uint8_t len, plot_pt_t pts[]) {
         self->size -= invalid;
         self->pts = trealloc(self->pts, sizeof(plot_pt_t) * self->size);
     }
+
+    __plot_calc_range(self);
 }
 
 void plot_clear(plot_t *self) {
     tfree(self->pts, sizeof(plot_pt_t) * self->size);
     self->pts = NULL;
     self->size = 0;
+    __plot_calc_range(self);
 }
 
 float plot_get_value(plot_t *self, float x) {

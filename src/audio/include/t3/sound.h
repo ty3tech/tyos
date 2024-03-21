@@ -35,7 +35,10 @@ typedef struct {
 sound_t *sound_create();
 sound_t *sound_init(sound_t *self);
 void sound_change_note(sound_t *self, music_note_t *note);
+void sound_change_tone(sound_t *self, freq_base_t freq);
 bool note_sound_is_active(note_sound_t *note_sound);
 float note_sound_freq(note_sound_t *note_sound);
 bool tone_sound_is_active(tone_sound_t *tone_sound);
 bool noise_sound_is_active(sn76489_noise_sound_t *noise);
+bool sound_has_freq(sound_t *self);
+float sound_get_freq(sound_t *self);
