@@ -59,3 +59,7 @@ float clampf(float n, float min, float max) {
         return n;
     }
 }
+
+float log7f(float in) {
+    return logf(in * LOG7_RATIO_IN) / LOG7_RATIO_OUT;
+}

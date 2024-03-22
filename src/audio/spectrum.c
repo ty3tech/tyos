@@ -1,10 +1,17 @@
 #include "t3/spectrum.h"
+#include "t3/math.h"
 #include "t3/log.h"
 #include "hardware/dma.h"
 
 
 #define AMPLITUDE 1.0
 #define LOG_DEBUG 0
+
+
+plot_t freq_curve = {
+    .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
+    .size = 2,
+};
 
 
 static void __spectrum_sample_reset(spectrum_analyzer_t *self) {
@@ -28,6 +35,8 @@ static void __spectrum_reset(spectrum_analyzer_t *self) {
     }
     self->is_idle = true;
     self->compute_cnt = 0;
+    self->avg_freq = 0;
+    self->total_power = 0;
 }
 
 static void __print_result(spectrum_analyzer_t *self, int i, bool print_neighbors) {
@@ -205,6 +214,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 
     float total_pwr = max1 + max2 + max3 + max4;
     self->total_power = total_pwr;
+    self->avg_freq = (self->fft_freqs[imax1] + self->fft_freqs[imax2] + self->fft_freqs[imax3]) / 3;
     // debug("PWR: %f / %f", total_pwr, self->dynamic_range);
 
     if (self->compute_cnt > 0 && total_pwr < self->idle_threshold || max1 <= 0) {
@@ -382,8 +392,9 @@ spectrum_analyzer_t *spectrum_init(spectrum_analyzer_t *self, uint32_t sample_ra
     return self;
 }
 
-float spectrum_get_dynamic(spectrum_analyzer_t *self, float abs_pwr) {
-    return clampf(abs_pwr / self->dynamic_range, 0, 1);
+float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr) {
+    float dadj = 1.0 + (plot_get_value(&freq_curve, freq));
+    return log7f(abs_pwr / self->dynamic_range) * dadj;
 }
 
 void spectrum_compute(spectrum_analyzer_t *self) {

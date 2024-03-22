@@ -6,6 +6,9 @@
 # define PI	3.14159265358979323846264338327950288
 #endif
 
+#define LOG7_RATIO_IN 1096.0
+#define LOG7_RATIO_OUT 7.0
+
 
 typedef struct {
     float re; 
@@ -60,6 +63,7 @@ bool in_rangef_rel(float a, float b, float range_down, float range_up);
 
 divmodf_result_t divmodf(float a, float b);
 float clampf(float n, float min, float max);
+float log7f(float in);
 
 //**** PLOT ****//
 plot_t *plot_create(uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint);

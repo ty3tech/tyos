@@ -12,7 +12,7 @@
 #endif
 
 #define MAIN_FREQ_COUNT 4
-#define DYNAMIC_RANGE 1000
+#define DYNAMIC_RANGE 400
 #define ACTIVE_THRESHOLD_FACTOR 3.5
 #define IDLE_THRESHOLD_FACTOR 1.5
 #define POWER_MODIFIER 1.0
@@ -54,6 +54,7 @@ typedef struct {
     spectral_freq_t main_freqs[MAIN_FREQ_COUNT];
     spectral_freq_t avg_freqs[MAIN_FREQ_COUNT];
     spectral_freq_t totals[MAIN_FREQ_COUNT];
+    float avg_freq;
     float total_power;
     float idle_threshold;
     float active_threshold;
@@ -64,6 +65,6 @@ typedef struct {
 
 spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
 spectrum_analyzer_t *spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
-float spectrum_get_dynamic(spectrum_analyzer_t *self, float abs_pwr);
+float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr);
 void spectrum_compute(spectrum_analyzer_t *self);
 void spectrum_capture_sample(spectrum_analyzer_t *self, float v);

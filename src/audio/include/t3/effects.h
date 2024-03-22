@@ -8,6 +8,7 @@
 typedef struct {
     bool was_on;
     music_note_t *prev_note;
+    freq_base_t prev_freq;
     float release_remain;
     plot_t on_plot;
     plot_t off_plot;
@@ -45,6 +46,7 @@ typedef struct {
 typedef struct {
     plugin_t base;
     music_meta_t *meta;
+    music_scale_t *scale;
 } autotune_plugin_t;
 
 

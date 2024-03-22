@@ -232,8 +232,12 @@ music_scale_t *scale_modal(music_key_t *key, music_mode_t mode) {
     return __scale_create(key, intervals);
 }
 
-music_scale_t *scale_std(music_key_t *key, scale_intervals_t *std_scale) {
+music_scale_t *__scale_std(music_key_t *key, scale_intervals_t *std_scale) {
     return __scale_create(key, intervals_clone(std_scale, 0));
+}
+
+music_scale_t *scale_std(music_key_t *key, std_scale_t std_scale) {
+    return __scale_std(key, __std_scales[(uint8_t)std_scale]);
 }
 
 music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_steps, uint8_t max_steps) {
@@ -329,11 +333,27 @@ music_scale_t *scale_random(music_meta_t *meta, music_key_t *key, bool include_m
     } else if (include_std && r < SCALE_MODAL_COUNT + SCALE_STD_COUNT) {
         r -= SCALE_MODAL_COUNT;
         debug("choosing standard scale");
-        return scale_std(key, __std_scales[r]);
+        return __scale_std(key, __std_scales[r]);
     } else {
         debug("choosing custom scale");
         return scale_generate(meta, key, 3, 8);
     }
+}
+
+bool scale_contains_note(music_scale_t *self, music_note_t *note) {
+    music_note_t *root = self->key->root_notes[0];
+
+    if (note->pitch == root->pitch) {
+        return true;
+    }
+
+    for (uint8_t i = 0; i < self->length; i++) {
+        if (note->pitch == note_half_step(root, self->intervals->intervals_asc[i])->pitch) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octave, bool ascending) {
@@ -457,8 +477,20 @@ void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t me
     __rhythm_calc_durations(self);
 }
 
+
+//**** META ****//
 void music_init(music_meta_t *meta) {
     plot_init(&meta->octave_curve, 2, (plot_pt_t[2]){ { .x = 0, .y = 0 }, { .x = 1, .y = 1 }}, NULL, NULL);
     __create_all_notes(meta);
     __create_all_keys(meta);
+}
+
+music_key_t *music_key(music_meta_t *meta, char *name) {
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+        if (strstr(meta->all_keys[i].name, name) != NULL) {
+            return &meta->all_keys[i];
+        }
+    }
+
+    return NULL;
 }

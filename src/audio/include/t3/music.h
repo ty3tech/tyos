@@ -28,6 +28,13 @@ typedef enum {
 } music_mode_t;
 
 typedef enum {
+    STD_SCALE_HARMONIC_MIN = 0,
+    STD_SCALE_MELODIC_MIN = 1,
+    STD_SCALE_PENTATONIC_MAJ = 2,
+    STD_SCALE_PENTATONIC_MIN = 3,
+} std_scale_t;
+
+typedef enum {
     WHOLE_NOTE = 1,
     HALF_NOTE = 2,
     QUARTER_NOTE = 4,
@@ -98,7 +105,6 @@ typedef struct {
     music_key_t all_keys[KEY_COUNT];
 } music_meta_t;
 
-void music_init(music_meta_t *meta);
 
 //**** NOTES ****//
 music_note_t *note_half_step(music_note_t *self, uint8_t n);
@@ -113,10 +119,10 @@ music_key_t *key_random(music_meta_t *meta);
 //**** SCALES ****//
 music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc);
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode);
-music_scale_t *scale_pentatonic_maj(music_key_t *key);
-music_scale_t *scale_pentatonic_min(music_key_t *key);
+music_scale_t *scale_std(music_key_t *key, std_scale_t std_scale);
 music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_steps, uint8_t max_steps);
 music_scale_t *scale_random(music_meta_t *meta, music_key_t *key, bool include_modal, bool include_std, int gen_cnt);
+bool scale_contains_note(music_scale_t *self, music_note_t *note);
 music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octave, bool ascending);
 void scale_print(music_scale_t *scale);
 void scale_dispose(music_scale_t **scale);
@@ -128,3 +134,7 @@ time_base_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool tripl
 void rhythm_change_tempo(rhythm_t *self, uint16_t tempo);
 void rhythm_change_meter(rhythm_t *self, uint8_t meter_top, uint8_t meter_bottom);
 void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
+
+//**** META ****//
+music_key_t *music_key(music_meta_t *meta, char *name);
+void music_init(music_meta_t *meta);

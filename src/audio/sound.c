@@ -74,10 +74,12 @@ void volume_adjust(volume_t *self, float rel_amt) {
 
 void volume_update(volume_t *self, stopwatch_t *clock) {
     if (self->level != self->target) {
-        float elapsed = time_convert(clock->elapsed, clock->prec, TIME_PREC_S);
-        float diff = self->target - self->level;
-        float adj = diff * elapsed;
-        self->level += adj;
+        self->level = self->target;
+
+        // float elapsed = time_convert(clock->elapsed, clock->prec, TIME_PREC_S);
+        // float diff = self->target - self->level;
+        // float adj = diff * elapsed;
+        // self->level += adj;
 
         // float v = (logf((self->target - self->level) * VOLUME_LOG_RANGE_INPUT) / VOLUME_LOG_RANGE_OUTPUT) * elapsed;
         // debug("level=%0.3f, target=%0.3f, elapsed=%0.3f, diff=%0.3f, adj=%0.3f", self->level, self->target, elapsed, diff, adj);

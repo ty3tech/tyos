@@ -69,6 +69,7 @@ envelope_plugin_t *envelope_init(envelope_plugin_t *self, float attack, float de
     self->decay = decay;
     self->sustain = sustain;
     self->release = release;
+    self->state.prev_freq = 0;
     self->state.prev_note = NULL;
     self->state.release_remain = 0;
     self->state.was_on = false;
@@ -174,20 +175,30 @@ void __autotune_update(plugin_t *plugin, audio_player_t *player, sound_t *sound)
         for (uint8_t i = 0; i < NOTE_COUNT; i++) {
             note = &self->meta->all_notes[i];
             if (note->freq < freq && (low == NULL || note->freq > low->freq)) {
-                low = note;
+                if (self->scale == NULL || scale_contains_note(self->scale, note)) {
+                    low = note;
+                }
             }
             if (note->freq > freq && (high == NULL || note->freq < high->freq)) {
-                high = note;
+                if (self->scale == NULL || scale_contains_note(self->scale, note)) {
+                    high = note;
+                }
                 break;
             }
         }
 
         if (low != NULL && high != NULL) {
             if (freq - low->freq > high->freq - freq) {
+                // debug("AT-DOWN: %s, (-%fhz)", low->name, freq - low->freq);
+                sound->tone.freq = low->freq;
                 sound_change_note(sound, low);
             } else {
+                // debug("AT-UP: %s, (-%fhz)", high->name, high->freq - freq);
                 sound_change_note(sound, high);
+                sound->tone.freq = high->freq;
             }
+        } else {
+            // error(-1, "found no matching note for scale %s", self->scale ? self->scale->name : "(none)");
         }
     }
 }
@@ -199,6 +210,7 @@ autotune_plugin_t *autotune_create(music_meta_t *meta) {
 
 autotune_plugin_t *autotune_init(autotune_plugin_t *self, music_meta_t *meta) {
     self->meta = meta;
+    self->scale = NULL;
     plugin_init(&self->base, self);
     self->base.update = &__autotune_update;
     self->base.dispose = &__autotune_dispose;
