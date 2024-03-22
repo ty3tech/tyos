@@ -1,5 +1,12 @@
 #include "t3/time.h"
 #include "t3/log.h"
+#include "t3/math.h"
+
+plot_t freq_curve = {
+    .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
+    .size = 2,
+};
+
 
 /**** TIME FUNCTIONS */
 time_base_t ns_to_s(time_base_t ns) {
@@ -117,6 +124,9 @@ prec_freq_t ptime_to_freq(ptime_t time) {
     };
 }
 
+float freq_get_curve(float freq) {
+    return plot_get_value(&freq_curve, freq);
+}
 
 
 //**** TIMESPAN FUNCTIONS ****//

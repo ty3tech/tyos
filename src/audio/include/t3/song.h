@@ -5,6 +5,9 @@
 #include "t3/sound.h"
 #include "t3/playback.h"
 
+
+#define SCALE_NOTE_LENGTH EIGHTH_NOTE
+
 typedef struct {
     sound_t *sound;
     uint8_t octave;

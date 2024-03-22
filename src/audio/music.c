@@ -449,7 +449,7 @@ rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_
 }
 
 time_base_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted) {
-    time_base_t len = (self->meter.bottom / note_len) * self->note_duration;
+    time_base_t len = ((time_base_t)self->meter.bottom / (uint8_t)note_len) * self->note_duration;
     if (triplet) {
         len *= (2 / 3);
     }

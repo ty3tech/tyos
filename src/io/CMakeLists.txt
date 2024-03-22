@@ -10,6 +10,7 @@ pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/mcp3200.c
     ${CMAKE_CURRENT_LIST_DIR}/peak_detect.c
     ${CMAKE_CURRENT_LIST_DIR}/controls.c
+    ${CMAKE_CURRENT_LIST_DIR}/lcd.c
 )
 
 pack(lib_list

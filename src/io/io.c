@@ -142,12 +142,20 @@ bool output_pin_get_active(output_pin_t *output) {
     }
 }
 
+void output_pin_set_value(output_pin_t *output, bool value) {
+    gpio_put(output->pin, value);
+}
+
 void output_pin_set_active(output_pin_t *output, bool is_active) {
     if (output->active_high) {
         gpio_put(output->pin, is_active);
     } else {
         gpio_put(output->pin, !is_active);
     }
+}
+
+bool input_pin_get_value(input_pin_t *input) {
+    return gpio_get(input->pin);
 }
 
 bool input_pin_get_active(input_pin_t *input) {

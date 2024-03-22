@@ -90,6 +90,7 @@ ptime_t pfreq_to_time(prec_freq_t freq);
 ptime_t freq_to_time(freq_base_t freq, freq_prec_t prec);
 freq_base_t convert_freq(freq_base_t freq, freq_prec_t from, freq_prec_t to);
 prec_freq_t convert_pfreq(prec_freq_t freq, freq_prec_t to);
+float freq_get_curve(float freq);
 
 //**** TIMESPAN ****//
 timespan_t *timespan_create(time_base_t start, time_base_t duration, time_prec_t prec);

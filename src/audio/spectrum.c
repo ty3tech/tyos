@@ -8,12 +8,6 @@
 #define LOG_DEBUG 0
 
 
-plot_t freq_curve = {
-    .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
-    .size = 2,
-};
-
-
 static void __spectrum_sample_reset(spectrum_analyzer_t *self) {
     self->N = 0;
     self->start = (double)time_us_64();
@@ -393,7 +387,7 @@ spectrum_analyzer_t *spectrum_init(spectrum_analyzer_t *self, uint32_t sample_ra
 }
 
 float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr) {
-    float dadj = 1.0 + (plot_get_value(&freq_curve, freq));
+    float dadj = 1.0 + (freq_get_curve(freq));
     return log7f(abs_pwr / self->dynamic_range) * dadj;
 }
 

@@ -1,5 +1,17 @@
 #include "t3/math.h"
+#include <stdarg.h>
 
+float avgf(int num, ...) {
+    va_list valist;
+    va_start(valist, num);
+    float total = 0;
+
+    for (uint32_t i = 0; i < num; i++) {
+        total += (float)va_arg(valist, double);
+    }
+
+    return total / num;
+}
 
 void avg_reset(avg_t *avg) {
     avg->count = 0;
@@ -60,6 +72,31 @@ float clampf(float n, float min, float max) {
     }
 }
 
-float log7f(float in) {
+float __log7f(float in) {
     return logf(in * LOG7_RATIO_IN) / LOG7_RATIO_OUT;
+}
+
+funcf log7f = &__log7f;
+
+float algf_calc(algf_t *self, float input) {
+    return self->func(input);
+}
+
+algf_t *algf_create(funcf func, uint8_t nargs, ...) {
+    algf_t *self = talloc(sizeof(algf_t));
+    self->func = func;
+    self->nargs = nargs;
+
+    if (nargs > 0) {
+        self->args = talloc(sizeof(float) * nargs);
+        va_list valist;
+        va_start(valist, nargs);
+        for (uint8_t i = 0; i < nargs; i++) {
+            self->args[i] = (float)va_arg(valist, double);
+        }
+    } else {
+        self->args = NULL;
+    }
+
+    return self;
 }

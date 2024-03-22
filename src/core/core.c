@@ -86,7 +86,7 @@ void *talloc(size_t size) {
 
     if (result != NULL) {
         __allocated += size;
-        printf("CORE%i: allocated %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
+        // printf("CORE%i: allocated %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
     } else {
         raise_error_msgf("failed to allocate %i bytes!\n", size);
     }
@@ -102,7 +102,7 @@ void *tfree(void *obj, size_t size) {
     if (obj != NULL) {
         free(obj);
         __allocated -= size;
-        printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
+        // printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
     }
 }
 

@@ -85,6 +85,7 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
         else oct_adj = 2;
 
         sound_change_note(channel->sound, scale_get_note(self->scale, rand_range(0, self->scale->length), channel->octave + oct_adj, true));
+        channel->sound->start = player->clock->ticks;
         // debug("    channel %i note changed:");
         // note_print(channel->sound->note.music_note);
     }
@@ -153,14 +154,8 @@ static void __scale_generator_change_scale(music_generator_t *self) {
 
 static void __scale_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel, uint8_t i) {
     scale_state_t *state = (scale_state_t*)self->state;
-    scale_get_note(self->scale, state->interval, state->octave, state->dir > 0);
-
     sound_change_note(channel->sound, scale_get_note(self->scale, state->interval, state->octave, state->dir > 0));
-
-    channel->rhythm.note_type = WHOLE_NOTE;
-    channel->rhythm.dotted = false;
-    channel->rhythm.triplet = false;
-    channel->duration = rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+    channel->sound->start = player->clock->ticks;
 }
 
 static void __scale_generator_update(playback_source_t *src, audio_player_t *player) {
@@ -168,8 +163,15 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
     scale_state_t *state = (scale_state_t*)self->state;
 
     if (state->duration == 0) {
-        state->duration = rhythm_get_duration(&player->rhythm, WHOLE_NOTE, false, false);
-        // debug("scale note duration set to %fs", time_convert(state->duration, player->clock->prec, TIME_PREC_S));
+        state->duration = rhythm_get_duration(&player->rhythm, SCALE_NOTE_LENGTH, false, false);
+        for (uint8_t i = 0; i < self->channel_count; i++) {
+            music_generator_channel_t *channel = &self->channels[i];
+            // TODO: channel settings shouldn't be necessary
+            channel->rhythm.note_type = SCALE_NOTE_LENGTH;
+            channel->rhythm.dotted = false;
+            channel->rhythm.triplet = false;
+            channel->duration = rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+        }
     }
 
     state->elapsed += player->clock->elapsed;

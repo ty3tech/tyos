@@ -4,11 +4,14 @@
 #include "t3/math.h"
 #include "t3/music.h"
 #include "t3/playback.h"
+#include "t3/controls.h"
 
 typedef struct {
     bool was_on;
     music_note_t *prev_note;
     freq_base_t prev_freq;
+    ticks_t prev_note_start;
+    ticks_t prev_freq_start;
     float release_remain;
     plot_t on_plot;
     plot_t off_plot;
@@ -17,9 +20,9 @@ typedef struct {
 typedef struct {
     plugin_t base;
     float attack;
-    ctrl_map_f attack_ctrl;
+    ctrl(pot, attack);
     float decay;
-    ctrl_map_f decay_ctrl;
+    ctrl(pot, decay);
     float sustain;
     ctrl_map_f sustain_ctrl;
     float release;

@@ -45,6 +45,8 @@ spi_inst_t *spi_inst_init(spi_inst_t *self, pin_number_t clock, pin_number_t mos
 output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_active);
 output_pin_t *output_pin_init(output_pin_t *self, pin_number_t pin, bool active_high, bool init_active);
 bool output_pin_get_active(output_pin_t *output);
+bool output_pin_get_value(output_pin_t *output);
+void output_pin_set_value(output_pin_t *output, bool value);
 void output_pin_set_active(output_pin_t *output, bool is_active);
 void output_pin_dispose(output_pin_t *output);
 
