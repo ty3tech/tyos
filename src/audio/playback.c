@@ -69,12 +69,12 @@ static void __timeline_update(audio_player_t *player) {
     uint32_t prev = timeline->bar;
     timeline->bar = dm.quotient;
     if (timeline->bar != prev) {
-        event_emit(timeline->bar_changed, timeline);
+        event_emit(timeline->bar_changed, timeline, NULL);
     }
     prev = timeline->note;
     timeline->note = (int)(dm.remainder / player->rhythm.note_duration);
     if (timeline->note != prev) {
-        event_emit(timeline->note_changed, timeline);
+        event_emit(timeline->note_changed, timeline, NULL);
     }
 }
 

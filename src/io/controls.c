@@ -1,5 +1,25 @@
 #include "t3/controls.h"
 
+
+//**** BUTTON ****//
+bool __btn_get_pressed(void *owner) {
+    btn_ctrl_t *self = owner;
+    return self->input->is_active.get(self->input);
+}
+
+btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq) {
+    pin->active_high = active_high;
+    self->input = pin;
+    self->is_pressed.owner = self;
+    self->is_pressed.invoke = &__btn_get_pressed;
+
+    event_subscribe(&self->pressed, NULL, NULL);
+    if (use_irq) {
+        //user_irq_claim_unused()
+    }
+    return self;
+}
+
 float invoke_ctrl_pot(bound_func_pot_t *bfunc) {
     return bfunc->invoke(bfunc->owner);
 }
