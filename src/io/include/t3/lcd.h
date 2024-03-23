@@ -6,6 +6,21 @@
 #include "t3/io.h"
 
 #define LCD_DATA_PIN_COUNT 8
+#define LCD_DDRAM_ADDR_MIN 0x00
+#define LCD_DDRAM_ADDR_MAX 0x4F
+
+#define LCD_CGRAM_ADDR_MIN 0x00
+#define LCD_CGRAM_ADDR_MAX 0x0F
+
+#define LCD_LINE1_1_START 0x00
+#define LCD_LINE1_1_END 0x47
+#define LCD_LINE1_2_START 0x00
+#define LCD_LINE1_2_END 0x27
+#define LCD_LINE2_2_START 0x40
+#define LCD_LINE2_2_END 0x67
+#define LCD_STORE_LEN 80
+#define LCD_DISPLAY_LEN 16
+#define LCD_2LINE_ROW_LEN 40
 
 typedef enum {
     LCD_BITMODE_4 = 4,
@@ -13,16 +28,30 @@ typedef enum {
 } lcd_bitmodes_t;
 
 typedef struct {
-    output_pin_t *en;
-    output_pin_t *rs;
-    output_pin_t *rw;
-    output_pin_t *d4;
-    output_pin_t *d5;
-    output_pin_t *d6;
-    output_pin_t *d7;
-    char *text;
+    bool display_on;
+    bool shift_display;
+    bool shift_right;
+    bool font_5x11;
+    uint8_t cursor;
+    char text[LCD_STORE_LEN];
+    uint8_t lines;
+    bool cursor_on;
+    bool cursor_blink;
+} lcd_state_t;
+
+typedef struct __lcd {
+    lcd_state_t state;
+    io_pin_t *en;
+    io_pin_t *rs;
+    io_pin_t *rw;
+    io_pin_t *d4;
+    io_pin_t *d5;
+    io_pin_t *d6;
+    io_pin_t *d7;
+    bool write_only;
+    prop(char*, __lcd, text);
     lcd_bitmodes_t bitmode;
-    output_pin_t *data_pins[LCD_DATA_PIN_COUNT];
+    io_pin_t *data_pins[LCD_DATA_PIN_COUNT];
 } lcd_t;
 
 
@@ -41,5 +70,7 @@ void lcd_cursor_right(lcd_t *self);
 void lcd_cursor_left(lcd_t *self);
 void lcd_display_right(lcd_t *self);
 void lcd_display_left(lcd_t *self);
-lcd_t *lcd_init_8pin(lcd_t *self, output_pin_t *en, output_pin_t *rw, output_pin_t *rs, output_pin_t *d4, output_pin_t *d5, output_pin_t *d6, output_pin_t *d7);
-lcd_t *lcd_init_4pin(lcd_t *self, output_pin_t *en, output_pin_t *rw, output_pin_t *rs, output_pin_t *d4, output_pin_t *d5, output_pin_t *d6, output_pin_t *d7);
+lcd_t *lcd_init_8pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d0, io_pin_t *d1, io_pin_t *d2, io_pin_t *d3, 
+    io_pin_t *d4, io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only);
+lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d4, 
+    io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only);

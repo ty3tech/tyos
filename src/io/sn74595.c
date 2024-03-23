@@ -6,6 +6,7 @@
 #include "hardware/spi.h"
 #include "hardware/clocks.h"
 #include "t3/sn74595.h"
+#include "t3/log.h"
 #include "sn74595.pio.h"
 
 
@@ -68,6 +69,7 @@ sn74595_t *sn74595_create_pio(PIO pio, uint sm, uint pin_base, size_t chain_leng
 
     sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
     self->pio_config = cfg;
+    self->pin_auto_update = true;
     self->spi = NULL;
     self->pin_config = NULL;
     self->chain_length = chain_length;
@@ -94,6 +96,7 @@ sn74595_t *sn74595_create(pin_number_t ser, pin_number_t srclk, pin_number_t rcl
 
     sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
     self->pin_config = cfg;
+    self->pin_auto_update = true;
     self->spi = NULL;
     self->pio_config = NULL;
     self->chain_length = chain_length;
@@ -119,6 +122,7 @@ sn74595_t *sn74595_create_spi(spi_inst_t *spi, uint baud_rate, size_t chain_leng
 
     sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
     self->spi = spi;
+    self->pin_auto_update = true;
     self->pin_config = NULL;
     self->pio_config = NULL;
     self->chain_length = chain_length;
@@ -235,16 +239,6 @@ void sn74595_dispose(sn74595_t *self) {
 
 
 /**** PIN FUNCTIONS */
-sn74595_pin_t *sn74595_get_pin(sn74595_t *self, uint pin_num) {
-    sn74595_pin_t *pin = (sn74595_pin_t*)talloc(sizeof(sn74595_pin_t));
-    pin->shift_reg = self;
-    pin->pin_num = pin_num;
-    pin->byte_pos = pin_num / sn74595_PIN_COUNT;
-    pin->byte_pin = pin_num % sn74595_PIN_COUNT;
-
-    return pin;
-}
-
 sn74595_pin_t *sn74595_get_pins(sn74595_t *self, uint pin_num) {
     sn74595_pin_t *pins = (sn74595_pin_t*)talloc(sizeof(sn74595_pin_t) * sn74595_PIN_COUNT);
 
@@ -261,14 +255,43 @@ sn74595_pin_t *sn74595_get_pins(sn74595_t *self, uint pin_num) {
     return pins;
 }
 
+bool __sn74595_pin_get_value(io_pin_t *pin) {
+    sn74595_t *self = (sn74595_t*)pin->parent;
+    uint8_t byte_pos = pin->pin_num / sn74595_PIN_COUNT;
+    uint8_t byte_pin = pin->pin_num % sn74595_PIN_COUNT;
+    return (self->data[byte_pos] & (1 << byte_pin)) == (1 << byte_pin);
+}
+
 bool sn74595_pin_get_value(sn74595_pin_t *pin) {
     return (pin->shift_reg->data[pin->byte_pos] & (1 << pin->byte_pin)) == (1 << pin->byte_pin);
+}
+
+void __sn74595_pin_set_value(io_pin_t *pin, bool value) {
+    sn74595_t *self = (sn74595_t*)pin->parent;
+    uint8_t byte_pos = pin->pin_num / sn74595_PIN_COUNT;
+    uint8_t byte_pin = pin->pin_num % sn74595_PIN_COUNT;
+    uint8_t data = self->data[byte_pos];
+    if (value) {
+        data |= 1 << byte_pin;
+    } else {
+        data &= ~(1 << byte_pin);
+    }
+    if (self->pin_auto_update) {
+        sn74595_write_byte_blocking(self, data);
+    }
 }
 
 void sn74595_pin_set_value(sn74595_pin_t *pin, bool value) {
     pin->shift_reg->data[pin->byte_pos] &= ~(1 << pin->byte_pin);
 
     sn74595_write_byte_blocking(pin->shift_reg, pin->shift_reg->data[pin->byte_pos]);
+}
+
+io_pin_t *sn74595_get_pin(sn74595_t *self, uint pin_num, bool active_high) {
+    io_pin_t *pin = io_pin_create(self, pin_num, active_high);
+    pin->value.get = &__sn74595_pin_get_value;
+    pin->value.set = &__sn74595_pin_set_value;
+    return pin;
 }
 
 void sn74595_pin_dispose(sn74595_pin_t *self) {

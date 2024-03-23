@@ -35,6 +35,7 @@ typedef struct {
     sn74595_pio_config_t *pio_config;
     size_t chain_length;
     uint baud_rate;
+    uint8_t pin_auto_update;
     uint8_t *data;
 } sn74595_t;
 
@@ -57,7 +58,7 @@ sn74595_modes_t sn74595_get_mode(sn74595_t *self);
 char *sn74595_get_mode_name(sn74595_t *self);
 void sn74595_dispose(sn74595_t *self);
 
-sn74595_pin_t *sn74595_get_pin(sn74595_t *self, uint pin_num);
+io_pin_t *sn74595_get_pin(sn74595_t *self, uint pin_num, bool active_high);
 sn74595_pin_t *sn74595_get_pins(sn74595_t *self, uint pin_num);
 bool sn74595_pin_get_value(sn74595_pin_t *pin);
 void sn74595_pin_set_value(sn74595_pin_t *pin, bool value);

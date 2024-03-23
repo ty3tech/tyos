@@ -6,7 +6,7 @@
 #include <stdarg.h>
 
 
-#define decl_bound_func(rt, st) \
+#define decl_ctrl_func(rt, st) \
 struct __##st##_ctrl; \
 typedef struct { \
     rt (*invoke)(struct __##st##_ctrl *sender); \
@@ -14,14 +14,14 @@ typedef struct { \
 } bound_func_##st##_t; \
 float invoke_ctrl_##st(bound_func_##st##_t *bfunc); // { return bfunc->invoke(bfunc->owner); }
 
-#define bound_func(st, name) \
+#define ctrl_func(st, name) \
 bound_func_##st##_t name
 
 #define ctrl(ctrl, func_name) \
 bound_func_##ctrl##_t *func_name##_ctrl
 
-decl_bound_func(bool, sw2)
-decl_bound_func(float, pot)
+decl_ctrl_func(bool, sw2)
+decl_ctrl_func(float, pot)
 
 
 typedef float(*pot_ctrl_map_f)();
@@ -34,12 +34,12 @@ typedef struct __pot_ctrl {
     input_adc_t *input;
     vector2_t range;
     algf_t *alg;
-    bound_func(pot, get_value);
+    ctrl_func(pot, get_value);
 } pot_ctrl_t;
 
 typedef struct __sw2_ctrl {
     input_pin_t *input;
-    bound_func(sw2, get_value);
+    ctrl_func(sw2, get_value);
 } sw2_ctrl_t;
 
 
