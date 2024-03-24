@@ -250,7 +250,7 @@ music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_
         key = key_random(meta);
     }
 
-    debug("generating scale in key=%s with %i steps", key->name, nsteps);
+    // debug("generating scale in key=%s with %i steps", key->name, nsteps);
 
     for (i = 0; i < nsteps; i++) {
         intervals->intervals_asc[i] = 1;
@@ -328,14 +328,11 @@ music_scale_t *scale_random(music_meta_t *meta, music_key_t *key, bool include_m
     }
 
     if (include_modal && r < SCALE_MODAL_COUNT) {
-        debug("choosing modal scale");
         return scale_modal(key, (music_mode_t)r);
     } else if (include_std && r < SCALE_MODAL_COUNT + SCALE_STD_COUNT) {
         r -= SCALE_MODAL_COUNT;
-        debug("choosing standard scale");
         return __scale_std(key, __std_scales[r]);
     } else {
-        debug("choosing custom scale");
         return scale_generate(meta, key, 3, 8);
     }
 }
@@ -394,22 +391,9 @@ void intervals_dispose(scale_intervals_t **intervals) {
     if (intervals) {
         scale_intervals_t *self = *intervals;
         if (self) {
-            if (self->intervals_asc) {
-                debug("disposing intervals_asc");
-                // tfree(self->intervals_asc, sizeof(uint8_t) * self->length);
-            }
-            if (self->intervals_desc != NULL) {
-                debug("disposing intervals_desc");
-                // tfree(self->intervals_desc, sizeof(uint8_t) * self->length);
-            }
-            // debug("disposing name");
-            // tfree(self->name, strlen(self->name));
-            debug("disposing self");
             tfree(self, sizeof(scale_intervals_t));
         }
         intervals = NULL;
-
-        debug("intervals disposed");
     }
 }
 
@@ -417,16 +401,10 @@ void scale_dispose(music_scale_t **scale) {
     if (scale) {
         music_scale_t *self = *scale;
         if (self) {
-            debug("disposing intervals");
             intervals_dispose(&self->intervals);
-            // debug("disposing name");
-            // tfree(self->name, strlen(self->name));
-            debug("disposing self");
             tfree(self, sizeof(music_scale_t));
         }
         scale = NULL;
-
-        debug("scale disposed");
     }
 }
 

@@ -21,6 +21,33 @@ struct { \
 } name
 
 
+// BOUND FUNCTIONS
+typedef struct {
+    void *owner;
+    float (*invoke)(void *owner);
+} bound_func_f;
+
+typedef struct {
+    void *owner;
+    int32_t (*invoke)(void *owner);
+} bound_func_i;
+
+typedef struct {
+    void *owner;
+    bool (*invoke)(void *owner);
+} bound_func_b;
+
+typedef struct {
+    void *owner;
+    void (*invoke)(void *owner);
+} bound_func_v;
+
+typedef struct {
+    void *owner;
+    void *(*invoke)(void *owner);
+} bound_func_p;
+
+
 // ERROR HANDLING
 #define raise_error_msg(msg) \
     printf("[ERROR] " #msg "\n")

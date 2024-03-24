@@ -7,6 +7,19 @@
 
 
 #define ADC_BASE_CLOCK 48000000
+#define ROT_DEBOUNCE_RATE_MS 50.0
+
+typedef enum {
+    IO_PULL_UP = 1,
+    IO_PULL_DOWN = -1,
+    IO_PULL_FLOAT = 0,
+} io_pull_t;
+
+typedef enum {
+    IO_DIR_IN = -1,
+    IO_DIR_OUT = 1,
+    IO_DIR_NONE = 0,
+} io_dir_t;
 
 // TODO: differentiate between optional and required pins in functions
 typedef int pin_number_t;
@@ -35,6 +48,8 @@ typedef struct __io_pin {
     void *parent;
     pin_number_t pin_num;
     bool active_high;
+    io_dir_t dir;
+    io_pull_t pull;
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
 } io_pin_t;
@@ -88,6 +103,8 @@ void input_pin_dispose(input_pin_t *input);
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin_num, bool active_high);
+void io_pin_output(io_pin_t *self);
+void io_pin_input(io_pin_t *self, int8_t pull);
 
 /**** ADC FUNCTIONS ****/
 input_adc_t *input_adc_create(adc_channel_t ch);

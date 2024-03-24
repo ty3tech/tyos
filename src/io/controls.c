@@ -1,4 +1,90 @@
 #include "t3/controls.h"
+#include "t3/log.h"
+
+#define CTRL_IRQ_ALL_EVENTS GPIO_IRQ_LEVEL_HIGH | GPIO_IRQ_LEVEL_LOW | GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL
+
+void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq) {
+    ctrl_mgr.clock = clock;
+    ctrl_mgr.ctrls = NULL;
+    ctrl_mgr.nctrls = 0;
+    ctrl_mgr.__nid = 0;
+    ctrl_mgr.nirq_reg = 0;
+    ctrl_mgr.irq_enabled = enable_irq;
+    if (enable_irq) {
+        ctrl_mgr.irq_reg = talloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
+    } else {
+        ctrl_mgr.irq_reg = NULL;
+    }
+}
+
+void __ctrl_reg(ctrl_t *ctrl) {
+    ctrl->id = ctrl_mgr.__nid++; // TODO: could we use __nid as the count of controls too? what if ctrls get disposed?
+    if (ctrl_mgr.ctrls == NULL) {
+        ctrl_mgr.ctrls = talloc(sizeof(ctrl_t));
+    } else {
+        ctrl_mgr.ctrls = trealloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * ctrl_mgr.nctrls + 1);
+    }
+
+    if (ctrl_mgr.ctrls != NULL) {
+        ctrl_mgr.ctrls[ctrl_mgr.nctrls] = ctrl;
+        ctrl_mgr.nctrls++;
+    }
+}
+
+void __ctrl_irq_handler(uint gpio, uint32_t mask) {
+    if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
+        ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[gpio];
+        if (reg->ctrl != NULL && reg->callback != NULL && (mask & reg->event_mask) > 0) {
+            ctrl_mgr.irq_reg[gpio].callback(ctrl_mgr.irq_reg[gpio].ctrl, mask);
+        } else {
+            raise_error_msgf("ctrl_irq[%i] triggered without proper reg", gpio);
+        }
+    } else {
+        raise_error_msg("ctrl_irq triggered while irq disabled");
+        // TODO: unreg irq? assume it's a leak?
+    }
+}
+
+bool __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin, ctrl_irq_callbak_d callback, uint32_t event_mask) {
+    if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
+        // TODO: pass overwrite flag into function?
+        if (ctrl_mgr.irq_reg[pin].ctrl != NULL) {
+            warn("overwriting existing ctrl_irq[%i]", pin);
+        }
+        ctrl_mgr.irq_reg[pin].ctrl = ctrl;
+        ctrl_mgr.irq_reg[pin].callback = callback;
+        ctrl_mgr.irq_reg[pin].event_mask = event_mask;
+
+        if (ctrl_mgr.nirq_reg == 0) {
+            gpio_set_irq_enabled_with_callback(pin, event_mask, true, &__ctrl_irq_handler);
+        } else {
+            gpio_set_irq_enabled(pin, event_mask, true);
+        }
+        ctrl_mgr.nirq_reg++;
+
+        return true;
+    } else {
+        raise_error_msgf("attempt to register irq[%i] event while ctrl_irq disabled", pin);
+    }
+
+    return false;
+}
+
+bool __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin) {
+    if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
+        if (ctrl_mgr.irq_reg[pin].ctrl != NULL && ctrl_mgr.irq_reg[pin].ctrl->id == ctrl->id) {
+            ctrl_mgr.irq_reg[pin].ctrl = NULL;
+            ctrl_mgr.irq_reg[pin].callback = NULL;
+            ctrl_mgr.nirq_reg--;
+
+            if (ctrl_mgr.nirq_reg == 0) {
+                gpio_set_irq_enabled_with_callback(pin, CTRL_IRQ_ALL_EVENTS, false, NULL);
+            } else {
+                gpio_set_irq_enabled(pin, CTRL_IRQ_ALL_EVENTS, false);
+            }
+        }
+    }
+}
 
 
 //**** BUTTON ****//
@@ -7,19 +93,52 @@ bool __btn_get_pressed(void *owner) {
     return self->input->is_active.get(self->input);
 }
 
+void __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+    if (ctrl != NULL) {
+        if (ctrl->type == CTRL_TYPE_BTN) {
+            btn_ctrl_t *btn = ctrl->impl;
+            bool high = (mask & GPIO_IRQ_EDGE_RISE) == GPIO_IRQ_EDGE_RISE;
+            if (btn->input->active_high == high) {
+                event_emit(&btn->on_pressed, btn, NULL);
+            } else {
+                event_emit(&btn->on_released, btn, NULL);
+            }
+        } else {
+            raise_error_msgf("btn_press expected btn_ctrl_t but got %i", ctrl->type);
+        }
+    } else {
+        raise_error_msg("btn_press but no ctrl registered");
+    }
+}
+
 btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq) {
+    self->base.impl = self;
+    self->base.type = CTRL_TYPE_BTN;
+    __ctrl_reg(&self->base);
     pin->active_high = active_high;
     self->input = pin;
     self->is_pressed.owner = self;
     self->is_pressed.invoke = &__btn_get_pressed;
 
-    event_subscribe(&self->pressed, NULL, NULL);
+    io_pin_input(self->input, IO_PULL_UP);
+
+    event_init(&self->on_pressed);
+    event_init(&self->on_released);
     if (use_irq) {
-        //user_irq_claim_unused()
+        __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL);
     }
+
     return self;
 }
 
+void btn_dispose(btn_ctrl_t *self) {
+    __ctrl_unreg_irq(&self->base, self->input->pin_num);
+
+}
+
+
+
+//**** POTENTIOMETER ****//
 float invoke_ctrl_pot(bound_func_pot_t *bfunc) {
     return bfunc->invoke(bfunc->owner);
 }
@@ -49,6 +168,9 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, float min, float max,
     return self;
 }
 
+
+
+//**** 2-WAY SWITCH ****//
 bool sw2_get_value(sw2_ctrl_t *self) {
     return input_pin_get_active(self->input);
 }
@@ -58,4 +180,66 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, input_pin_t *input) {
     self->get_value.owner = self;
     self->get_value.invoke = &sw2_get_value;
     return self;
+}
+
+void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+    if (ctrl != NULL) {
+        if (ctrl->type == CTRL_TYPE_ROT) {
+            rot_ctrl_t *self = ctrl->impl;
+            ticks_t te = stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change);
+            time_base_t elapsed = time_convert(te, TIME_PREC_TICKS, TIME_PREC_MS);
+            // debug("irq: (%li - %li) ticks=%li, elapsed=%lfms", ctrl_mgr.clock->ticks, self->last_change, te, elapsed);
+            
+            if (elapsed > ROT_DEBOUNCE_RATE_MS) {
+                self->last_change = ctrl_mgr.clock->ticks;
+                int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
+                // debug("irq[%i] triggered, dir=%i", gpio, dir);
+                // if (self->b->value.get(self->b) == self->b->value.get(self->b)) {
+                //     if (self->dir != ROT_DIR_CW) {
+                //         self->dir = ROT_DIR_CW;
+                //     }
+                // } else {
+                //     if (self->dir != ROT_DIR_CCW) {
+                //         self->dir = ROT_DIR_CCW;
+                //     }
+                // }
+
+                // if (self->dir != dir) {
+                    self->dir = dir;
+                    event_emit(&self->on_rotate, self, NULL);
+                // }
+            }
+        } else {
+            raise_error_msgf("rot_changed expected rot_ctrl_t but got %i", ctrl->type);
+        }
+    } else {
+        raise_error_msg("rot_changed but no ctrl registered");
+    }
+}
+
+//**** ROTARY ENCODER ****//
+rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, bool use_irq) {
+    self->base.impl = self;
+    self->base.type = CTRL_TYPE_ROT;
+    self->last_change = 0;
+    self->a = a;
+    self->b = b;
+    
+    io_pin_input(self->a, IO_PULL_UP);
+    io_pin_input(self->b, IO_PULL_UP);
+    // self->dir = self->a->value.get(self->a);
+
+    __ctrl_reg(&self->base);
+    btn_init(&self->sw, sw, false, use_irq);
+    event_init(&self->on_rotate);
+
+    if (use_irq) {
+        __ctrl_reg_irq(&self->base, a->pin_num, __rot_changed_irq_handler, GPIO_IRQ_EDGE_FALL);
+    }
+}
+
+void rot_dispose(rot_ctrl_t *self) {
+    if (self != NULL) {
+        __ctrl_unreg_irq(&self->base, self->a->pin_num);
+    }
 }

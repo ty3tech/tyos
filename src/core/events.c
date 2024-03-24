@@ -1,26 +1,28 @@
 #include "t3/events.h"
 
 
-
-void __callback_dispose(event_callback_t *callback) {
-    if (callback) {  
-        tfree(callback, sizeof(event_callback_t));
-    }
-}
-
 event_t *event_create() {
-    event_t *event = (event_t*)talloc(sizeof(event_t));
-    event->callbacks = NULL;
-    event->subscribers = 0;
-    return event;
+    event_t *self = (event_t*)talloc(sizeof(event_t));
+    return event_init(self);
 }
 
-void event_subscribe(event_t *event, void *(*callback)(void *sender, void *args), void *state) {
+event_t *event_init(event_t *self) {
+    self->callbacks = NULL;
+    self->subscribers = 0;
+    return self;
+}
+
+void event_subscribe(event_t *event, event_callback_d callback) {
+    if (event->callbacks == NULL) {
+        event->callbacks = talloc(sizeof(event_callback_d));
+    } else {
+        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_d) * (event->subscribers + 1));
+    }
+    event->callbacks[event->subscribers] = callback;
     event->subscribers++;
-    event->callbacks = trealloc(event->callbacks, sizeof(event_callback_t) * event->subscribers);
 }
 
-bool event_unsubscribe(event_t *event, void *(*callback)(void *sender, void *args)) {
+bool event_unsubscribe(event_t *event, event_callback_d callback) {
     int ci = -1;
 
     for (int i = 0; i < event->subscribers; i++) {
@@ -34,7 +36,7 @@ bool event_unsubscribe(event_t *event, void *(*callback)(void *sender, void *arg
     }
 
     if (ci > -1) {
-        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_t) * event->subscribers);
+        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_d) * event->subscribers);
         return true;
     } else {
         return false;
@@ -43,7 +45,11 @@ bool event_unsubscribe(event_t *event, void *(*callback)(void *sender, void *arg
 
 void event_emit(event_t *event, void *sender, void *args) {
     for (int i = 0; i < event->subscribers; i++) {
-        event->callbacks[i](sender, args);
+        if (event->callbacks[i] != NULL) {
+            event->callbacks[i](sender, args);
+        } else {
+            raise_error_msgf("found NULL in event callbacks[%i]", i);
+        }
     }
 }
 
@@ -53,7 +59,7 @@ void event_dispose(event_t **event) {
 
         if (self != NULL) {
             // TODO: verify function pointer size should be size_t
-            tfree((*event)->callbacks, sizeof(size_t) * self->subscribers);
+            tfree((*event)->callbacks, sizeof(event_callback_d) * self->subscribers);
             tfree(self, sizeof(event_t));
         }
         event = NULL;

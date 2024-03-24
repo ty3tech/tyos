@@ -14,20 +14,21 @@ typedef struct __##name##_event { \
     name##_e name
 
 
-typedef struct __event_callback {
-    void (*callback)(struct __event_callback, void *state, void *args);
-    void *state;
-} event_callback_t;
+
+
+typedef void (*event_callback_d)(void *sender, void *args);
 
 typedef struct __event_t {
     uint32_t subscribers;
-    void(**callbacks)(void *sender, void *args);
+    event_callback_d *callbacks;
+    // void(**callbacks)(void *sender, void *args);
     // event_callback_t *callbacks;
 } event_t;
 
 
 event_t *event_create();
-void event_subscribe(event_t *event, void *(*callback)(void *sender, void *args), void *state);
-bool event_unsubscribe(event_t *event, void *(*callback)(void *sender, void *args));
+event_t *event_init(event_t *self);
+void event_subscribe(event_t *event, event_callback_d callback);
+bool event_unsubscribe(event_t *event, event_callback_d callback);
 void event_emit(event_t *event, void *sender, void *args);
 void event_dispose(event_t **event);

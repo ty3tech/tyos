@@ -1,36 +1,24 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/time.h"
 #include "t3/events.h"
 #include "t3/math.h"
 #include "t3/io.h"
 #include <stdarg.h>
 
-typedef struct {
-    void *owner;
-    float (*invoke)(void *owner);
-} bound_func_f;
 
-typedef struct {
-    void *owner;
-    int32_t (*invoke)(void *owner);
-} bound_func_i;
+typedef enum {
+    CTRL_TYPE_BTN = 0,
+    CTRL_TYPE_POT = 1,
+    CTRL_TYPE_ROT = 2,
+    CTRL_TYPE_SW2 = 3,
+    CTRL_TYPE_SW3 = 4
+} ctrl_type_t;
 
-typedef struct {
-    void *owner;
-    bool (*invoke)(void *owner);
-} bound_func_b;
-
-typedef struct {
-    void *owner;
-    void (*invoke)(void *owner);
-} bound_func_v;
-
-typedef struct {
-    void *owner;
-    void *(*invoke)(void *owner);
-} bound_func_p;
-
+#define ROT_DIR_NONE 0
+#define ROT_DIR_CW 1
+#define ROT_DIR_CCW -1
 
 #define decl_ctrl_func(rt, st) \
 struct __##st##_ctrl; \
@@ -65,6 +53,13 @@ make_event(Tret, Tctrl##_##name, struct __##Tctrl##_##ctrl sender)
 
 make_ctrl_event(void, btn, pressed);
 
+
+typedef struct {
+    uint16_t id;
+    ctrl_type_t type;
+    void *impl;
+} ctrl_t;
+
 typedef struct __pot_ctrl {
     input_adc_t *input;
     vector2_t range;
@@ -78,21 +73,61 @@ typedef struct __sw2_ctrl {
 } sw2_ctrl_t;
 
 typedef struct __btn_ctrl {
+    ctrl_t base;
     io_pin_t *input;
     bound_func_b is_pressed;
-    ctrl_event(btn, pressed);
+    event_t on_pressed;
+    event_t on_released;
     ctrl_func(btn, get_value);
 } btn_ctrl_t;
 
-
 typedef struct __rot_ctrl {
-    btn_ctrl_t *forward;
-    btn_ctrl_t *backward;
-    btn_ctrl_t *push;
+    ctrl_t base;
+    io_pin_t *a;
+    io_pin_t *b;
+    btn_ctrl_t sw;
+    int8_t dir;
+    ticks_t last_change;
+    event_t on_rotate;
 } rot_ctrl_t;
 
+typedef void(*ctrl_irq_callbak_d)(ctrl_t *ctrl, uint32_t event_mask);
+
+typedef struct {
+    ctrl_t *ctrl;
+    ctrl_irq_callbak_d callback;
+    uint32_t event_mask;
+} ctrl_irq_reg_t;
+
+typedef struct {
+    uint16_t __nid;
+    stopwatch_t *clock;
+    ctrl_t **ctrls;
+    uint8_t nctrls;
+    bool irq_enabled;
+    ctrl_irq_reg_t *irq_reg;
+    uint8_t nirq_reg;
+} ctrl_mgr_t;
+
+//**** BUTTON ****//
+btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq);
+void btn_dispose(btn_ctrl_t *self);
+
+//**** POTENTIOMETER ****//
 pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, float min, float max, algf_t *alg);
 float pot_get_value(pot_ctrl_t *self);
 
+//**** 2-WAY SWITCH ****//
 sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, input_pin_t *input);
 bool sw2_get_value(sw2_ctrl_t *self);
+
+//**** ROTARY ENCODER ****//
+rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, bool use_irq);
+void rot_dispose(rot_ctrl_t *self);
+
+
+//**** CONTROL MANAGER ****//
+void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq);
+
+
+extern ctrl_mgr_t ctrl_mgr;

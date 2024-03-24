@@ -32,6 +32,8 @@ if (PICO_SDK_VERSION_STRING VERSION_LESS "1.3.0")
 log(FATAL_ERROR "Raspberry Pi Pico SDK version 1.3.0 (or later) required. Your version is ${PICO_SDK_VERSION_STRING}")
 endif()
 
+set(CMAKE_BUILD_TYPE "Debug")
+set(PICO_DEOPTIMIZED_DEBUG 1)
 log("initializing pico SDK")
 pico_sdk_init()
 
