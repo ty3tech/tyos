@@ -51,8 +51,9 @@ void input_pin_dispose(input_pin_t *input);
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin_num, bool active_high);
-io_pin_t * io_pin_output(io_pin_t *self, bool init_value);
-io_pin_t * io_pin_input(io_pin_t *self, int8_t pull);
+io_pin_t * io_pin_output(io_pin_t *self, bool active_high, bool init_value);
+io_pin_t * io_pin_input(io_pin_t *self, bool active_high, int8_t pull);
+void io_pin_dispose(io_pin_t *pin);
 
 /**** ADC FUNCTIONS ****/
 input_adc_t *input_adc_create(adc_channel_t ch);

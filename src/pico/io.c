@@ -57,6 +57,9 @@ void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull) {
     }
 }
 
+void hal_io_pin_deinit(pin_number_t pin_num) {
+    gpio_deinit(pin_num);
+}
 
 //**** ADC ****//
 void hal_adc_init(adc_channel_t channel) {

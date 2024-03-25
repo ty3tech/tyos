@@ -239,13 +239,13 @@ lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     // self->state.lines = 2;
 
     self->write_only = write_only;
-    self->en = en->output_mode(en, false);
-    self->rs = rs->output_mode(rs, false);
-    self->rw = rw != NULL ? rw->output_mode(rw, false) : NULL;
-    self->d4 = d4->output_mode(d4, false);
-    self->d5 = d5->output_mode(d5, false);
-    self->d6 = d6->output_mode(d6, false);
-    self->d7 = d7->output_mode(d7, false);
+    self->en = en->output_mode(en, true, false);
+    self->rs = rs->output_mode(rs, false, false);
+    self->rw = rw != NULL ? rw->output_mode(rw, false, false) : NULL;
+    self->d4 = d4->output_mode(d4, true, false);
+    self->d5 = d5->output_mode(d5, true, false);
+    self->d6 = d6->output_mode(d6, true, false);
+    self->d7 = d7->output_mode(d7, true, false);
     self->text.get = &__lcd_display_get_text;
     self->text.set = &lcd_write;
     self->bitmode = LCD_BITMODE_4;

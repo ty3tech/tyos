@@ -41,8 +41,8 @@ struct __io_pin {
     bool active_high;
     io_dir_t dir;
     io_pull_t pull;
-    struct __io_pin *(*output_mode)(struct __io_pin *self, bool init_value);
-    struct __io_pin *(*input_mode)(struct __io_pin *self, io_pull_t io_pull_t);
+    struct __io_pin *(*output_mode)(struct __io_pin *self, bool active_high, bool init_value);
+    struct __io_pin *(*input_mode)(struct __io_pin *self, bool active_high, io_pull_t io_pull_t);
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
 };
@@ -60,6 +60,7 @@ extern void hal_io_pin_write_blocking(pin_number_t pin_num, bool value);
 extern bool hal_io_pin_read_blocking(pin_number_t pin_num);
 extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
 extern void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
+extern void hal_io_pin_deinit(pin_number_t pin_num);
 
 extern void hal_adc_init(adc_channel_t channel);
 extern float hal_adc_readf(adc_channel_t channel);

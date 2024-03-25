@@ -131,7 +131,7 @@ void input_pin_dispose(input_pin_t *input) {
 
 //**** IO PIN ****//
 bool __io_pin_get_value(io_pin_t *self) {
-    io_pin_input(self, self->pull);
+    io_pin_input(self, self->active_high, self->pull);
     return hal_io_pin_read_blocking(self->pin_num);
 }
 
@@ -141,7 +141,7 @@ bool __io_pin_get_active(io_pin_t *self) {
 
 void __io_pin_set_value(io_pin_t *self, bool value) {
     if (self->dir != IO_DIR_OUT) {
-        io_pin_output(self, value);
+        io_pin_output(self, self->active_high, value);
     } else {
         hal_io_pin_write_blocking(self->pin_num, value);
     }
@@ -151,23 +151,25 @@ void __io_pin_set_active(io_pin_t *self, bool value) {
     self->value.set(self, value == self->active_high);
 }
 
-io_pin_t *io_pin_output(io_pin_t *self, bool init_value) {
+io_pin_t *io_pin_output(io_pin_t *self, bool active_high, bool init_value) {
     if (self->dir != IO_DIR_OUT) {
         hal_io_pin_set_dir(self->pin_num, IO_DIR_OUT);
         self->dir = IO_DIR_OUT;
         self->pull = IO_PULL_FLOAT;
     }
+    self->active_high = active_high;
     self->value.set(self, init_value);
     return self;
 }
 
-io_pin_t *io_pin_input(io_pin_t *self, int8_t pull) {
+io_pin_t *io_pin_input(io_pin_t *self, bool active_high, int8_t pull) {
     if (self->dir != IO_DIR_IN) {
         hal_io_pin_set_dir(self->pin_num, IO_DIR_IN);
         self->dir = IO_DIR_IN;
         hal_io_pin_set_pull(self->pin_num, pull);
         self->pull = pull;
     }
+    self->active_high = active_high;
     return self;
 }
 
@@ -191,6 +193,14 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
     return self;
 }
 
+void io_pin_dispose(io_pin_t *pin) {
+    if (pin != NULL && !pin_is_disposed(pin->pin_num)) {
+        hal_io_pin_deinit(pin->pin_num);
+        pin->pin_num = IO_PIN_NULL;
+        // TODO: need to be sure we don't try to free board level pins which weren't allocated...
+        free(pin);
+    }
+}
 
 /**** ADC FUNCTIONS ****/
 static float _adc_pin_get_value(void *parent) {
