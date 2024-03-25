@@ -45,18 +45,17 @@ typedef enum {
 } mcp3200_diff_polarities_t;
 
 typedef struct {
-    // Can't do differential cause I don't need that and don't know how
-    spi_inst_t* spi;
-    output_pin_t *cs;
+    // TODO: differential mode
+    spi_t* spi;
     mcp3200_channels_t channels;
     uint8_t buf[MCP3200_BUFFER_SIZE];
 } mcp3200_t;
 
 
-mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_inst_t *spi, pin_number_t cs, uint baudrate);
-mcp3200_t *mcp3200_create(mcp3200_channels_t model, pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint baudrate);
-mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_inst_t *spi, pin_number_t cs, uint baudrate);
-mcp3200_t *mcp3200_init(mcp3200_t *self, mcp3200_channels_t model, pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint baudrate);
+mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi);
+mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baudrate);
+mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_t *spi);
+mcp3200_t *mcp3200_init(mcp3200_t *self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baudrate);
 float mcp3200_read_singlef(mcp3200_t *self, int channel);
 uint16_t mcp3200_read_single(mcp3200_t *self, int channel);
 int mcp3200_readf(mcp3200_t *self, int channel, float *buf, uint32_t len, uint32_t start);

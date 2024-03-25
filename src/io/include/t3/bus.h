@@ -1,12 +1,24 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/hal/bus.h"
 #include "t3/io.h"
-#include "hardware/spi.h"
-// TODO: HAL
 
+
+typedef struct {
+    io_pin_t *sck;
+    io_pin_t *mosi;
+    io_pin_t *miso;
+    io_pin_t *cs;
+    uint32_t baud;
+    void *impl;
+} spi_t;
 
 
 //**** BUS FUNCTIONS ****//
-spi_inst_t *spi_inst_create(pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs);
-spi_inst_t *spi_inst_init(spi_inst_t *self, pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs);
+spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baud);
+spi_t *spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baud);
+int spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
+int spi_write(spi_t *self, uint8_t *buf, size_t len);
+void spi_configure(spi_t *self, uint data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order);
+void spi_dispose(spi_t *self);

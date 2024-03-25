@@ -35,8 +35,26 @@ typedef uint adc_channel_t;
 
 static const pin_number_t IO_PIN_NULL = -1;
 
-struct __io_pin;
-struct __input_adc;
+struct __io_pin {
+    void *parent;
+    pin_number_t pin_num;
+    bool active_high;
+    io_dir_t dir;
+    io_pull_t pull;
+    struct __io_pin *(*output_mode)(struct __io_pin *self, bool init_value);
+    struct __io_pin *(*input_mode)(struct __io_pin *self, io_pull_t io_pull_t);
+    prop(bool, __io_pin, is_active);
+    prop(bool, __io_pin, value);
+};
+
+
+struct __input_adc {
+    void *parent;
+    adc_channel_t channel;
+    float (*get_value)(void*);
+    float last_value;
+};
+
 
 extern void hal_io_pin_write_blocking(pin_number_t pin_num, bool value);
 extern bool hal_io_pin_read_blocking(pin_number_t pin_num);

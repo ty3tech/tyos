@@ -1,9 +1,9 @@
 #pragma once
 
-#include "hardware/spi.h"
 #include "hardware/pio.h"
 #include "t3/core.h"
 #include "t3/io.h"
+#include "t3/bus.h"
 
 #define sn74595_PIN_COUNT         8
 #define sn74595_DEF_BAUD_RATE     100000
@@ -31,7 +31,7 @@ typedef struct {
 } sn74595_pio_config_t;
 
 typedef struct {
-    spi_inst_t *spi;
+    spi_t *spi;
     sn74595_pin_config_t *pin_config;
     sn74595_pio_config_t *pio_config;
     size_t chain_length;
@@ -53,7 +53,7 @@ sn74595_t *sn74595_create(pin_number_t ser, pin_number_t srclk, pin_number_t rcl
 sn74595_t *sn74595_create_pio_default(uint pin_base, size_t chain_length);
 sn74595_t *sn74595_create_pio(PIO pio, uint sm, uint pin_base, size_t chain_length);
 sn74595_t *sn74595_create_spi_default(size_t chain_length);
-sn74595_t *sn74595_create_spi(spi_inst_t *spi, uint baud_rate, size_t chain_length);
+sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length);
 void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data);
 void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len);
 sn74595_modes_t sn74595_get_mode(sn74595_t *self);

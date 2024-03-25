@@ -3,7 +3,6 @@
 // https://github.com/Gerhard-Vienna/PICO-PIO-74HC595/blob/main/CMakeLists.txt
 
 
-#include "hardware/spi.h"
 #include "hardware/clocks.h"
 #include "t3/sn74595.h"
 #include "t3/log.h"
@@ -115,17 +114,7 @@ sn74595_t *sn74595_create(pin_number_t ser, pin_number_t srclk, pin_number_t rcl
     return self;
 }
 
-sn74595_t *sn74595_create_spi_default(size_t chain_length) {
-    spi_deinit(spi_default);
-    uint baud_rate = spi_init(spi_default, sn74595_DEF_BAUD_RATE);
-    gpio_set_function(PICO_DEFAULT_SPI_SCK_PIN, GPIO_FUNC_SPI);
-    gpio_set_function(PICO_DEFAULT_SPI_TX_PIN, GPIO_FUNC_SPI);
-    gpio_set_function(PICO_DEFAULT_SPI_CSN_PIN, GPIO_FUNC_SPI);
-
-    return sn74595_create_spi(spi_default, baud_rate, chain_length);
-}
-
-sn74595_t *sn74595_create_spi(spi_inst_t *spi, uint baud_rate, size_t chain_length) {
+sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length) {
     if (chain_length < 1) {
         raise_error_msg("chain_length must be at least 1");
     }
@@ -136,11 +125,8 @@ sn74595_t *sn74595_create_spi(spi_inst_t *spi, uint baud_rate, size_t chain_leng
     self->pin_config = NULL;
     self->pio_config = NULL;
     self->chain_length = chain_length;
-    self->baud_rate = baud_rate;
     self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_length);
-    spi_set_format(self->spi, 8, 0, 0, SPI_MSB_FIRST);
-
-    printf("sn74595: SPI initialized at baud: %i\n", baud_rate);
+    spi_configure(self->spi, 8, 0, 0, BIT_ORDER_MSB);
 
     return self;
 }
@@ -149,7 +135,7 @@ void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
     self->data[0] = data;
     sn74595_begin_op(self);
     if (self->spi != NULL) {
-        spi_write_blocking(self->spi, self->data, 1);
+        spi_write(self->spi, self->data, 1);
     } else if (self->pio_config != NULL) {
         sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, (uint32_t)data);
     } else if (self->pin_config != NULL) {
@@ -172,7 +158,7 @@ void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
     self->data = data;
     sn74595_begin_op(self);
     if (self->spi != NULL) {
-        spi_write_blocking(self->spi, data, len);
+        spi_write(self->spi, data, len);
         sn74595_latch(self);
     } else if (self->pio_config != NULL) {
         if (len > 4) {
@@ -229,7 +215,7 @@ char *sn74595_get_mode_name(sn74595_t *self) {
 
 void sn74595_dispose(sn74595_t *self) {
     if (self->spi != NULL) {
-        spi_deinit(self->spi);
+        spi_dispose(self->spi);
         self->spi = NULL;
     }
 

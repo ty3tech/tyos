@@ -1,4 +1,5 @@
 #include "t3/bus.h"
+#include "t3/hal/bus.h"
 
 
 #define IO_SPI_NO_INSTANCE 0xff
@@ -6,69 +7,35 @@
 
 
 //**** BUS FUNCTIONS ****//
-spi_inst_t *spi_inst_create(pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs) {
-    size_t instance_index = IO_SPI_NO_INSTANCE;
-
-    if (clock % 4 == 2) {
-        instance_index = (clock / 8) % 2;
-    }
-    if (mosi != IO_PIN_NULL) {
-        // Make sure the set MOSI matches the clock settings.
-        if (mosi % 4 != 3 ||
-            (mosi / 8) % 2 != instance_index) {
-            instance_index = IO_SPI_NO_INSTANCE;
-        }
-    }
-    if (miso != IO_PIN_NULL) {
-        // Make sure the set MOSI matches the clock settings.
-        if (miso % 4 != 0 ||
-            (miso / 8) % 2 != instance_index) {
-            instance_index = IO_SPI_NO_INSTANCE;
-        }
-    }
-
-    // TODO: Check to see if we're sharing the SPI with a native APA102.
-
-    if (instance_index > 1) {
-        raise_error_msg("invalid spi pins specified");
-        return NULL;
-    }
-
-    spi_inst_t *self = NULL;
-
-    if (instance_index == 0) {
-        self = spi0;
-    } else if (instance_index == 1) {
-        self = spi1;
-    }
-
-    if (self == NULL) {
-        raise_error_msg("invalid SPI instance");
-        return NULL;
-    }
-
-    if ((spi_get_hw(self)->cr1 & SPI_SSPCR1_SSE_BITS) != 0) {
-        raise_error_msg("SPI instance in use");
-        return NULL;
-    }
-
-    return spi_inst_init(self, clock, mosi, miso, cs);
+spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baud) {
+    spi_t *self = talloc(sizeof(spi_t));
+    return spi_bus_init(self, sck, mosi, miso, cs, baud);
 }
 
-spi_inst_t *spi_inst_init(spi_inst_t *self, pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs) {
-    spi_init(self, IO_SPI_DEF_BAUDRATE);
+spi_t *spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baud) {
+    self->sck = sck;
+    self->mosi = mosi;
+    self->miso = miso;
+    self->cs = cs;
+    self->baud = baud;
 
-    gpio_set_function(clock, GPIO_FUNC_SPI);
-
-    if (mosi != IO_PIN_NULL) {
-        gpio_set_function(mosi, GPIO_FUNC_SPI);
-    }
-    if (miso != IO_PIN_NULL) {
-        gpio_set_function(miso, GPIO_FUNC_SPI);
-    }
-    if (cs != IO_PIN_NULL) {
-        gpio_set_function(cs, GPIO_FUNC_SPI);
-    }
+    self->impl = hal_spi_init(sck->pin_num, mosi->pin_num, miso->pin_num, cs->pin_num, baud);
 
     return self;
+}
+
+void spi_configure(spi_t *self, uint data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order) {
+    hal_spi_configure(self->impl, data_bits, cpol, cpha, order);
+}
+
+int spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len) {
+    return hal_spi_read_write(self->impl, read_buf, write_buf, len);
+}
+
+int spi_write(spi_t *self, uint8_t *buf, size_t len) {
+    hal_spi_write(self->impl, buf, len);
+}
+
+void spi_dispose(spi_t *self) {
+    hal_spi_deinit(self->impl);
 }

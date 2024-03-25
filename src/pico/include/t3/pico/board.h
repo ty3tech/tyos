@@ -1,7 +1,6 @@
 #pragma once
 
 #include "t3/pico/core.h"
-#include "t3/io.h"
 #include "t3/hal/io.h"
 #include "t3/hal/board.h"
 
@@ -37,10 +36,10 @@ typedef struct {
     struct __io_pin gp26;
     struct __io_pin gp27;
     struct __io_pin gp28;
-    input_adc_t adc0;
-    input_adc_t adc1;
-    input_adc_t adc2;
-    input_adc_t adc3;
+    struct __input_adc adc0;
+    struct __input_adc adc1;
+    struct __input_adc adc2;
+    struct __input_adc adc3;
 } pico_board_t;
 
 

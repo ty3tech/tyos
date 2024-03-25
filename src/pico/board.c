@@ -10,7 +10,7 @@ void pico_board_init(pico_board_t *self) {
     self->base.adc_pin_cnt = 4;
     self->base.spi_bus_cnt = 2;
     self->base.i2c_bus_cnt = 2;
-    self->base.gpio = talloc(sizeof(io_pin_t*) * self->base.io_pin_cnt);
+    self->base.gpio = talloc(sizeof(struct __io_pin*) * self->base.io_pin_cnt);
     init_pin(2);
     init_pin(3);
     init_pin(4);

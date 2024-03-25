@@ -3,6 +3,12 @@
 #include <stdlib.h>
 #include "t3/core.h"
 #include "t3/hal/io.h"
+#include "t3/hal/board.h"
+
+
+typedef struct __io_pin io_pin_t;
+typedef struct __board board_t;
+typedef struct __input_adc input_adc_t;
 
 
 typedef struct {
@@ -17,40 +23,10 @@ typedef struct {
     bool (*get_value)(void *pin);
 } input_pin_t;
 
-typedef struct __io_pin {
-    void *parent;
-    pin_number_t pin_num;
-    bool active_high;
-    io_dir_t dir;
-    io_pull_t pull;
-    struct __io_pin *(*output_mode)(struct __io_pin *self, bool init_value);
-    struct __io_pin *(*input_mode)(struct __io_pin *self, io_pull_t io_pull_t);
-    prop(bool, __io_pin, is_active);
-    prop(bool, __io_pin, value);
-} io_pin_t;
-
-typedef struct __input_adc {
-    void *parent;
-    adc_channel_t channel;
-    float (*get_value)(void*);
-    float last_value;
-} input_adc_t;
-
-
 typedef struct __led {
     io_pin_t *pin;
     prop(bool, __led, is_active);
 } led_t;
-
-typedef struct __board {
-    uint8_t io_pin_cnt;
-    uint8_t adc_pin_cnt;
-    uint8_t dac_pin_cnt;
-    uint8_t spi_bus_cnt;
-    uint8_t i2c_bus_cnt;
-    io_pin_t **gpio;
-} board_t;
-
 
 
 //**** PIN FUNCTIONS ****//
@@ -89,5 +65,3 @@ uint32_t adc_calc_clock_div(uint32_t sample_rate);
 void led_toggle(led_t *self);
 led_t *led_init(led_t *self, io_pin_t *pin, bool init_active);
 
-//**** BOARD ****//
-io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
