@@ -1,15 +1,16 @@
 // https://github.com/abc123me/driver-74hc595
 // https://github.com/admantium-sg/rp2040-pico-shift-register-74HC595/blob/main/src/rp2040_shift_register.c
-// https://github.com/Gerhard-Vienna/PICO-PIO-74HC595/blob/main/CMakeLists.txt
-
 
 #include "t3/sn74595.h"
 #include "t3/log.h"
-#include "sn74595.pio.h"
 
 
+#ifdef HAL_PICO
 /**** PIO FUNCTIONS */
+// https://github.com/Gerhard-Vienna/PICO-PIO-74HC595/blob/main/CMakeLists.txt
 #include "sn74595.pio.h"
+#include "sn74595.pio.h"
+#endif
 
 
 /**** CHIP FUNCTIONS */
@@ -64,6 +65,7 @@ static void _sn74595_write_byte(sn74595_t *self, uint8_t data) {
     sn74595_latch(self);
 }
 
+#ifdef HAL_PICO
 sn74595_t *sn74595_create_pio_default(pin_number_t pin_base, size_t chain_length) {
     return sn74595_create_pio(pio0, 1, pin_base, chain_length);
 }
@@ -86,6 +88,7 @@ sn74595_t *sn74595_create_pio(PIO pio, uint sm, pin_number_t pin_base, size_t ch
 
     return self;
 }
+#endif
 
 sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, io_pin_t *oe, size_t chain_length) {
     if (chain_length < 1) {
@@ -106,7 +109,9 @@ sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin
     self->pin_auto_update = true;
     self->bit_order = BIT_ORDER_LSB;
     self->spi = NULL;
+#ifdef HAL_PICO
     self->pio_config = NULL;
+#endif
     self->chain_length = chain_length;
     self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_length);
 
@@ -122,7 +127,9 @@ sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length) {
     self->spi = spi;
     self->pin_auto_update = true;
     self->pin_config = NULL;
+#ifdef HAL_PICO
     self->pio_config = NULL;
+#endif
     self->chain_length = chain_length;
     self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_length);
     spi_configure(self->spi, 8, 0, 0, BIT_ORDER_MSB);
@@ -135,8 +142,10 @@ void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
     sn74595_begin_op(self);
     if (self->spi != NULL) {
         spi_write(self->spi, self->data, 1);
+#ifdef HAL_PICO
     } else if (self->pio_config != NULL) {
         sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, (uint32_t)data);
+#endif
     } else if (self->pin_config != NULL) {
         _sn74595_write_byte(self, data);
     }
@@ -159,6 +168,7 @@ void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
     if (self->spi != NULL) {
         spi_write(self->spi, data, len);
         sn74595_latch(self);
+#ifdef HAL_PICO
     } else if (self->pio_config != NULL) {
         if (len > 4) {
             raise_error_msg("PIO only supports a chain length up to 4 devices.");
@@ -170,6 +180,7 @@ void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
             pdata |= (data[i] << (i * 8));
         }
         sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, pdata);
+#endif
     } else if (self->pin_config != NULL) {
         for (i = 0; i < len; i++) {
             _sn74595_write_byte(self, data[i]);
@@ -191,24 +202,13 @@ sn74595_modes_t sn74595_get_mode(sn74595_t *self) {
         return SN74595_MODE_SPI;
     } else if (self->pin_config != NULL) {
         return SN74595_MODE_PINS;
+#ifdef HAL_PICO
     } else if (self->pio_config != NULL) {
         return SN74595_MODE_PIO;
+#endif
     } else {
         raise_error_msg("unable to determine SN74595_MODE");
         return SN74595_MODE_UNKNOWN;
-    }
-}
-
-char *sn74595_get_mode_name(sn74595_t *self) {
-    if (self->spi != NULL) {
-        return "SPI";
-    } else if (self->pin_config != NULL) {
-        return "PINS";
-    } else if (self->pio_config != NULL) {
-        return "PIO";
-    } else {
-        raise_error_msg("unable to determine SN74595_MODE");
-        return "UNKNOWN";
     }
 }
 
