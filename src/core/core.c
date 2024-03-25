@@ -3,9 +3,9 @@
 #include <string.h>
 #include <stdarg.h>
 #include <setjmp.h> 
-#include "pico/stdlib.h"
-#include "hardware/divider.h"
-#include "hardware/dma.h"
+// #include "pico/stdlib.h"
+// #include "hardware/divider.h"
+// #include "hardware/dma.h"
 #include "t3/core.h"
 #include "t3/log.h"
 
@@ -68,19 +68,6 @@ void raise_error_type_msg(int err_type, char *msg, ...) {
     // handle_error(err_type);
 }
 
-static char *print_size(uint64_t bytes) {
-    divmod_result_t r = hw_divider_divmod_u32(bytes, __KILOBYTE);
-    if (r > UINT32_MAX) {
-        printf("%ik %ib", r >> 32, r & UINT32_MAX);
-    } else {
-        printf("%ib");
-    }
-}
-
-static void __print_mem() {
-    printf("alloc total: %ib, free: %ib / %ib\n", __allocated, __TOTAL_FREE - __allocated, __TOTAL_FREE);
-}
-
 void *talloc(size_t size) {
     void *result = malloc(size);
 
@@ -105,7 +92,6 @@ void *tfree(void *obj, size_t size) {
         // printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
     }
 }
-
 
 void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len) {
     return memcpy(dest + dest_start, src + src_start, len);

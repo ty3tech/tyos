@@ -94,14 +94,14 @@ algf_t *algf_create(funcf func, uint8_t nargs, ...) {
     return self;
 }
 
-#if HARDWARE_DIVIDER_ENABLED == 0
+#if !HARDWARE_DIVIDER_ENABLED
 uint32_t div_u32u32(uint32_t a, uint32_t b) {
     return a / b;
 }
 #endif
 
 divmodf_result_t divmodf(float a, float b) {
-#ifdef HAL_DIVMODF_SUPPORTED
+#if HARDWARE_DIVIDER_ENABLED
     return hal_divmodf(a, b);
 #else
     divmodf_result_t result;
@@ -112,7 +112,7 @@ divmodf_result_t divmodf(float a, float b) {
 }
 
 divmodu32_result_t divmodu32(uint32_t a, uint32_t b) {
-#ifdef HAL_DIVMODU32_SUPPORTED
+#if HARDWARE_DIVIDER_ENABLED
     return hal_divmodu32(a, b);
 #else
     divmodu32_result_t result;
