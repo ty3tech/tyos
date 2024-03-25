@@ -1,87 +1,8 @@
 #include <stdlib.h>
-#include "pico/stdlib.h"
-#include "hardware/adc.h"
 #include "t3/io.h"
 #include "t3/log.h"
 
 
-#define IO_SPI_NO_INSTANCE 0xff
-#define IO_SPI_DEF_BAUDRATE 250000
-
-#define ADC_BASE_PIN 26
-#define ADC_VREF 3.3
-#define ADC_MAX 1.0
-#define ADC_RANGE (1 << 12)
-#define ADC_CONVERT (ADC_MAX / (ADC_RANGE - 1))
-
-
-//**** BUS FUNCTIONS ****//
-spi_inst_t *spi_inst_create(pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs) {
-    size_t instance_index = IO_SPI_NO_INSTANCE;
-
-    if (clock % 4 == 2) {
-        instance_index = (clock / 8) % 2;
-    }
-    if (mosi != IO_PIN_NULL) {
-        // Make sure the set MOSI matches the clock settings.
-        if (mosi % 4 != 3 ||
-            (mosi / 8) % 2 != instance_index) {
-            instance_index = IO_SPI_NO_INSTANCE;
-        }
-    }
-    if (miso != IO_PIN_NULL) {
-        // Make sure the set MOSI matches the clock settings.
-        if (miso % 4 != 0 ||
-            (miso / 8) % 2 != instance_index) {
-            instance_index = IO_SPI_NO_INSTANCE;
-        }
-    }
-
-    // TODO: Check to see if we're sharing the SPI with a native APA102.
-
-    if (instance_index > 1) {
-        raise_error_msg("invalid spi pins specified");
-        return NULL;
-    }
-
-    spi_inst_t *self = NULL;
-
-    if (instance_index == 0) {
-        self = spi0;
-    } else if (instance_index == 1) {
-        self = spi1;
-    }
-
-    if (self == NULL) {
-        raise_error_msg("invalid SPI instance");
-        return NULL;
-    }
-
-    if ((spi_get_hw(self)->cr1 & SPI_SSPCR1_SSE_BITS) != 0) {
-        raise_error_msg("SPI instance in use");
-        return NULL;
-    }
-
-    return spi_inst_init(self, clock, mosi, miso, cs);
-}
-
-spi_inst_t *spi_inst_init(spi_inst_t *self, pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs) {
-    spi_init(self, IO_SPI_DEF_BAUDRATE);
-
-    gpio_set_function(clock, GPIO_FUNC_SPI);
-
-    if (mosi != IO_PIN_NULL) {
-        gpio_set_function(mosi, GPIO_FUNC_SPI);
-    }
-    if (miso != IO_PIN_NULL) {
-        gpio_set_function(miso, GPIO_FUNC_SPI);
-    }
-    if (cs != IO_PIN_NULL) {
-        gpio_set_function(cs, GPIO_FUNC_SPI);
-    }
-
-    return self;
-}
 
 
 //**** GENERAL PIN FUNCTIONS ****//
@@ -211,7 +132,7 @@ void input_pin_dispose(input_pin_t *input) {
 //**** IO PIN ****//
 bool __io_pin_get_value(io_pin_t *self) {
     io_pin_input(self, self->pull);
-    return gpio_get(self->pin_num);
+    return hal_io_pin_read_blocking(self->pin_num);
 }
 
 bool __io_pin_get_active(io_pin_t *self) {
@@ -222,7 +143,7 @@ void __io_pin_set_value(io_pin_t *self, bool value) {
     if (self->dir != IO_DIR_OUT) {
         io_pin_output(self, value);
     } else {
-        gpio_put(self->pin_num, value);
+        hal_io_pin_write_blocking(self->pin_num, value);
     }
 }
 
@@ -232,26 +153,22 @@ void __io_pin_set_active(io_pin_t *self, bool value) {
 
 io_pin_t *io_pin_output(io_pin_t *self, bool init_value) {
     if (self->dir != IO_DIR_OUT) {
-        gpio_set_dir(self->pin_num, true);
+        hal_io_pin_set_dir(self->pin_num, IO_DIR_OUT);
         self->dir = IO_DIR_OUT;
         self->pull = IO_PULL_FLOAT;
     }
     self->value.set(self, init_value);
+    return self;
 }
 
 io_pin_t *io_pin_input(io_pin_t *self, int8_t pull) {
     if (self->dir != IO_DIR_IN) {
-        gpio_set_dir(self->pin_num, false);
+        hal_io_pin_set_dir(self->pin_num, IO_DIR_IN);
         self->dir = IO_DIR_IN;
+        hal_io_pin_set_pull(self->pin_num, pull);
         self->pull = pull;
-        if (pull > 0) {
-            gpio_pull_up(self->pin_num);
-        } else if (pull < 0) {
-            gpio_pull_down(self->pin_num);
-        } else {
-            gpio_disable_pulls(self->pin_num);
-        }
     }
+    return self;
 }
 
 io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
@@ -278,10 +195,7 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
 /**** ADC FUNCTIONS ****/
 static float _adc_pin_get_value(void *parent) {
     input_adc_t *self = (input_adc_t*)parent;
-    adc_select_input(self->channel);
-    uint16_t val = adc_read();
-    self->last_value = (float)val * ADC_CONVERT;
-    // self->last_value = (float)val / UINT16_MAX;
+    self->last_value = hal_adc_readf(self->channel);
     return self->last_value;
 }
 
@@ -294,16 +208,7 @@ input_adc_t *input_adc_init(input_adc_t *self, adc_channel_t ch) {
     self->parent = NULL;
     self->channel = ch;
     self->get_value = &_adc_pin_get_value;
-
-    adc_gpio_init(ADC_BASE_PIN + ch);
-
-    if (!(adc_hw->cs & ADC_CS_READY_BITS)) {
-        adc_init();
-    } else {
-        info("adc pin %i already initialized", ch);
-    }
-
-    adc_select_input(ch);
+    hal_adc_init(ch);
 
     return self;
 }
@@ -314,14 +219,14 @@ float input_adc_get_value(input_adc_t *self) {
 
 void input_adc_dispose(input_adc_t **self) {
     if (self && *self) {
-        gpio_deinit(ADC_BASE_PIN + (*self)->channel);
+        hal_adc_deinit((*self)->channel);
         free(*self);
         self = NULL;
     }
 }
 
 uint32_t adc_calc_clock_div(uint32_t sample_rate) {
-    return ADC_BASE_CLOCK / sample_rate;
+    return adc_calc_clock_div(sample_rate);
 }
 
 

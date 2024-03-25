@@ -1,45 +1,9 @@
 #pragma once
 
 #include <stdlib.h>
-#include "pico/stdlib.h"
-#include "hardware/spi.h"
 #include "t3/core.h"
+#include "t3/hal/io.h"
 
-
-#define ADC_BASE_CLOCK 48000000
-
-typedef enum {
-    BIT_ORDER_MSB = 1,
-    BIT_ORDER_LSB = 2,
-} bit_order_t;
-
-typedef enum {
-    BYTE_ORDER_MSB = 1,
-    BYTE_ORDER_LSB = 2,
-} byte_order_t;
-
-typedef enum {
-    IO_PULL_UP = 1,
-    IO_PULL_DOWN = -1,
-    IO_PULL_FLOAT = 0,
-} io_pull_t;
-
-typedef enum {
-    IO_DIR_IN = -1,
-    IO_DIR_OUT = 1,
-    IO_DIR_NONE = 0,
-} io_dir_t;
-
-// TODO: differentiate between optional and required pins in functions?
-typedef int pin_number_t;
-typedef int pin_opt_t;
-typedef uint pin_req_t;
-
-typedef uint adc_channel_t;
-
-static const pin_number_t IO_PIN_NULL = -1;
-
-// typedef float (*adc_get_value(input_adc_t*));
 
 typedef struct {
     pin_number_t pin;
@@ -65,7 +29,7 @@ typedef struct __io_pin {
     prop(bool, __io_pin, value);
 } io_pin_t;
 
-typedef struct {
+typedef struct __input_adc {
     void *parent;
     adc_channel_t channel;
     float (*get_value)(void*);
@@ -73,7 +37,12 @@ typedef struct {
 } input_adc_t;
 
 
-typedef struct {
+typedef struct __led {
+    io_pin_t *pin;
+    prop(bool, __led, is_active);
+} led_t;
+
+typedef struct __board {
     uint8_t io_pin_cnt;
     uint8_t adc_pin_cnt;
     uint8_t dac_pin_cnt;
@@ -82,15 +51,7 @@ typedef struct {
     io_pin_t **gpio;
 } board_t;
 
-typedef struct __led {
-    io_pin_t *pin;
-    prop(bool, __led, is_active);
-} led_t;
 
-
-//**** BUS FUNCTIONS ****//
-spi_inst_t *spi_inst_create(pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs);
-spi_inst_t *spi_inst_init(spi_inst_t *self, pin_number_t clock, pin_number_t mosi, pin_number_t miso, pin_number_t cs);
 
 //**** PIN FUNCTIONS ****//
 void never_reset_pin_number(uint8_t pin_number);

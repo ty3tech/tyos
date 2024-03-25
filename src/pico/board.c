@@ -1,4 +1,4 @@
-#include "t3/pico.h"
+#include "t3/pico/board.h"
 #include "t3/log.h"
 
 #define init_pin(pin_num) \

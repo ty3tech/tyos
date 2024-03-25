@@ -1,0 +1,49 @@
+#pragma once
+
+#include "t3/core.h"
+
+
+
+typedef enum {
+    BIT_ORDER_MSB = 1,
+    BIT_ORDER_LSB = 2,
+} bit_order_t;
+
+typedef enum {
+    BYTE_ORDER_MSB = 1,
+    BYTE_ORDER_LSB = 2,
+} byte_order_t;
+
+typedef enum {
+    IO_PULL_UP = 1,
+    IO_PULL_DOWN = -1,
+    IO_PULL_FLOAT = 0,
+} io_pull_t;
+
+typedef enum {
+    IO_DIR_IN = -1,
+    IO_DIR_OUT = 1,
+    IO_DIR_NONE = 0,
+} io_dir_t;
+
+// TODO: differentiate between optional and required pins in functions?
+typedef int pin_number_t;
+typedef int pin_opt_t;
+typedef uint pin_req_t;
+
+typedef uint adc_channel_t;
+
+static const pin_number_t IO_PIN_NULL = -1;
+
+struct __io_pin;
+struct __input_adc;
+
+extern void hal_io_pin_write_blocking(pin_number_t pin_num, bool value);
+extern bool hal_io_pin_read_blocking(pin_number_t pin_num);
+extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
+extern void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
+
+extern void hal_adc_init(adc_channel_t channel);
+extern float hal_adc_readf(adc_channel_t channel);
+extern uint32_t hal_adc_calc_clock_div(uint32_t sample_rate);
+extern void hal_adc_deinit(adc_channel_t channel);

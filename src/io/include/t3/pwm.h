@@ -5,6 +5,7 @@
 #include "hardware/pwm.h"
 #include "t3/core.h"
 #include "t3/io.h"
+// TODO: HAL
 
 typedef enum pwmout_result_t {
     PWMOUT_OK,

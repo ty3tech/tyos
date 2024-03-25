@@ -3,14 +3,20 @@ t3_add_headers_library(t3_pico)
 
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/board.c
+    ${CMAKE_CURRENT_LIST_DIR}/io.c
 )
 
-pack(lib_list
+t3_add_impl_library(t3_pico ${src_list})
+
+t3_mirrored_target_link_libraries(t3_pico INTERFACE 
+    pico_stdlib
+    pico_multicore
+    pico_sync_sem
     hardware_pwm
     hardware_spi
     hardware_adc
+    hardware_pio
+    t3_core 
+    t3_io 
+    t3_hal
 )
-
-t3_add_impl_library(t3_pico ${src_list} ${lib_list})
-
-# t3_mirrored_target_link_libraries(t3_io INTERFACE t3_core)
