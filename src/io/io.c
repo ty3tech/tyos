@@ -125,7 +125,7 @@ void input_adc_dispose(input_adc_t **self) {
 }
 
 uint32_t adc_calc_clock_div(uint32_t sample_rate) {
-    return adc_calc_clock_div(sample_rate);
+    return hal_adc_calc_clock_div(sample_rate);
 }
 
 

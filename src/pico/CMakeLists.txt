@@ -16,8 +16,7 @@ t3_add_impl_library(t3_pico ${src_list})
 t3_mirrored_target_link_libraries(t3_pico INTERFACE 
     pico_stdlib
     pico_runtime
-    pico_multicore
-    pico_sync_sem
+    pico_rand
     hardware_pwm
     hardware_spi
     hardware_adc

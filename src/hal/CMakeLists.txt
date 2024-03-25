@@ -6,9 +6,6 @@ pack(src_list
 )
 
 pack(lib_list
-    # hardware_pwm
-    # hardware_spi
-    # hardware_adc
 )
 
 t3_add_impl_library(t3_hal ${src_list} ${lib_list})

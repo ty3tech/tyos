@@ -15,9 +15,8 @@ pack(src_list
 )
 
 pack(lib_list
-    hardware_pwm
 )
 
 t3_add_impl_library(t3_io ${src_list} ${lib_list})
 
-t3_mirrored_target_link_libraries(t3_io INTERFACE t3_core t3_hal hardware_pwm hardware_pio)
+t3_mirrored_target_link_libraries(t3_io INTERFACE t3_core t3_hal)
