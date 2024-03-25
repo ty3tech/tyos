@@ -5,6 +5,7 @@ pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/io.c
     ${CMAKE_CURRENT_LIST_DIR}/board.c
     ${CMAKE_CURRENT_LIST_DIR}/bus.c
+    ${CMAKE_CURRENT_LIST_DIR}/pwm.c
 )
 
 t3_add_impl_library(t3_pico ${src_list})

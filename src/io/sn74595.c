@@ -98,12 +98,8 @@ sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin
     // clk pins can be tied together
     cfg->srclk = srclk->output_mode(srclk, true, false);
     // optional pins, can be tied high/low
-    if (oe != NULL) {
-        cfg->oe = oe->output_mode(oe, false, false);
-    }
-    if (srclr != NULL) {
-        cfg->srclr = srclr->output_mode(srclr, false, false);
-    }
+    cfg->oe = oe != NULL ? oe->output_mode(oe, false, false) : NULL;
+    cfg->srclr = srclr != NULL ? srclr->output_mode(srclr, false, false) : NULL;
 
     sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
     self->pin_config = cfg;

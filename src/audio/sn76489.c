@@ -124,23 +124,21 @@ sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, io_
     
     self->ce = ce->output_mode(ce, false, false);
     self->we = we->output_mode(we, false, false);
-    self->rdy = rdy->input_mode(rdy, true, IO_PULL_DOWN);
+    self->rdy = rdy->input_mode(rdy, true, IO_PULL_FLOAT);
     self->outputs = outputs;
     self->shift_reg = shift_reg;
 
     if (clk != NULL) {
-        pwmout_create_result_t *result = pwmout_create(clk->pin_num, 0xffff / 2, clock_freq, false);
+        pwmout_result_t result = PWMOUT_OK;
+        self->clock = pwmout_create(clk, 0xffff / 2, clock_freq, false, &result);
 
-        if (result->code != PWMOUT_OK) {
-            raise_error_msgf("error creating pwmout: %i", result->code);
+        if (result != PWMOUT_OK) {
+            raise_error_msgf("error creating pwmout: %i", result);
         }
 
-        self->clock = result->pwmout;
         self->clock_freq = clock_freq;
         self->min_tone = div_u32u32(div_u32u32(clock_freq, MAX_FREQ_N), 32);
         self->max_tone = div_u32u32(clock_freq, 32);
-
-        free(result);
     } else {
         // external clock
         self->clock = NULL;
