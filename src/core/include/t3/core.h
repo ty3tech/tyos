@@ -7,9 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <setjmp.h>
-// #include "pico.h"
-// #include "pico/stdlib.h"
-
 
 
 // PROPERTIES

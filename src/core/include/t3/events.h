@@ -14,8 +14,6 @@ typedef struct __##name##_event { \
     name##_e name
 
 
-
-
 typedef void (*event_callback_d)(void *sender, void *args);
 
 typedef struct __event_t {

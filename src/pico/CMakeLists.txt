@@ -3,6 +3,7 @@ t3_add_headers_library(t3_pico)
 
 pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/time.c
+    ${CMAKE_CURRENT_LIST_DIR}/rand.c
     ${CMAKE_CURRENT_LIST_DIR}/io.c
     ${CMAKE_CURRENT_LIST_DIR}/board.c
     ${CMAKE_CURRENT_LIST_DIR}/bus.c

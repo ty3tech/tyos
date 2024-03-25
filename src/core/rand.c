@@ -1,5 +1,4 @@
-#include "pico/rand.h"
-#include "pico/float.h"
+#include "t3/hal/rand.h"
 #include "t3/rand.h"
 #include "t3/log.h"
 
@@ -10,12 +9,12 @@ static uint8_t __rpnt = 2;
 static uint64_t __rbuff;
 
 static void __refill_buff() {
-    __rbuff = get_rand_64();
+    __rbuff = hal_rand64();
     __rpnt = 0;
 }
 
 uint32_t rand32() {
-    return get_rand_32();
+    return hal_rand32();
     // __rpnt++;
 
     // if (__rpnt >= 2) {
@@ -30,7 +29,7 @@ uint32_t rand32() {
 }
 
 uint64_t rand64() {
-    return get_rand_64();
+    return hal_rand64();
 }
 
 float randf() {
