@@ -1,4 +1,3 @@
-#include <stdlib.h>
 #include "t3/io.h"
 #include "t3/log.h"
 

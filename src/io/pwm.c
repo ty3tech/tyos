@@ -1,7 +1,3 @@
-// #include "hardware/platform_defs.h"
-// #include "hardware/clocks.h"
-// #include "hardware/gpio.h"
-
 #include "t3/pwm.h"
 
 

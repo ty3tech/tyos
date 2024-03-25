@@ -2,6 +2,7 @@
 #include "t3/math.h"
 #include "t3/log.h"
 #include "hardware/dma.h"
+// TODO: HAL
 
 
 #define AMPLITUDE 1.0

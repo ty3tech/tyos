@@ -4,6 +4,7 @@
 #include "t3/core.h"
 #include "t3/sn76489.h"
 #include "t3/pwm.h"
+// TODO: HAL
 #include "hardware/divider.h"
 #include "hardware/clocks.h"
 #include "pico/divider.h"

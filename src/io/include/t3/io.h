@@ -1,6 +1,5 @@
 #pragma once
 
-#include <stdlib.h>
 #include "t3/core.h"
 #include "t3/hal/io.h"
 #include "t3/hal/board.h"

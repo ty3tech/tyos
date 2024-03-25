@@ -3,20 +3,7 @@
 #include "t3/core.h"
 #include "t3/io.h"
 #include "t3/hal/pwm.h"
-// TODO: HAL
 
-
-
-// typedef struct {
-//     io_pin_t *pin; // TODO: use output_pin_t?
-//     uint8_t slice;        // 0-7
-//     uint8_t ab_channel;   // 0-1: A or B slice channel
-//     bool variable_frequency;
-//     uint16_t duty_cycle;
-//     uint32_t actual_frequency;
-//     uint16_t top;
-//     bool is_disposed;
-// } pwmout_t;
 
 typedef struct {
     pwmout_t *pwmout;
