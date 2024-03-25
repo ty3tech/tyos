@@ -2,7 +2,6 @@
 #include "t3/log.h"
 
 #define init_pin(pin_num) \
-    debug("initializing board_pin %i", pin_num); \
     self->base.gpio[pin_num] = board_init_io_pin(&self->base, &self->gp##pin_num, pin_num, true); \
     sleep_us(100); \
 
@@ -11,12 +10,7 @@ void pico_board_init(pico_board_t *self) {
     self->base.adc_pin_cnt = 4;
     self->base.spi_bus_cnt = 2;
     self->base.i2c_bus_cnt = 2;
-    debug("allocating gpio space");
     self->base.gpio = talloc(sizeof(io_pin_t*) * self->base.io_pin_cnt);
-    debug("initializing %i gpio pins", self->base.io_pin_cnt);
-    // UART used for debug
-    // init_pin(0);
-    // init_pin(1);
     init_pin(2);
     init_pin(3);
     init_pin(4);

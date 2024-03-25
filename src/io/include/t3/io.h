@@ -7,7 +7,16 @@
 
 
 #define ADC_BASE_CLOCK 48000000
-#define ROT_DEBOUNCE_RATE_MS 50.0
+
+typedef enum {
+    BIT_ORDER_MSB = 1,
+    BIT_ORDER_LSB = 2,
+} bit_order_t;
+
+typedef enum {
+    BYTE_ORDER_MSB = 1,
+    BYTE_ORDER_LSB = 2,
+} byte_order_t;
 
 typedef enum {
     IO_PULL_UP = 1,

@@ -8,6 +8,7 @@
 #define sn74595_PIN_COUNT         8
 #define sn74595_DEF_BAUD_RATE     100000
 
+
 typedef enum {
     SN74595_MODE_PINS,
     SN74595_MODE_SPI,
@@ -35,6 +36,7 @@ typedef struct {
     sn74595_pio_config_t *pio_config;
     size_t chain_length;
     uint baud_rate;
+    bit_order_t bit_order;
     uint8_t pin_auto_update;
     uint8_t *data;
 } sn74595_t;

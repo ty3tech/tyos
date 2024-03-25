@@ -42,7 +42,7 @@ void plot_calc_range(plot_t *self) {
     self->xrange.y = xmax != NULL ? *xmax : 0;
     self->yrange.x = ymin != NULL ? *ymin : 0;
     self->yrange.y = ymax != NULL ? *ymax : 0;
-    debug("plot xrange[%.3f, %.3f], yrange[%.3f, %.3f]", self->xrange.x, self->xrange.y, self->yrange.x, self->yrange.y);
+    // debug("plot xrange[%.3f, %.3f], yrange[%.3f, %.3f]", self->xrange.x, self->xrange.y, self->yrange.x, self->yrange.y);
 }
 
 plot_t *plot_create(uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint) {
@@ -110,7 +110,7 @@ void plot_add_pts(plot_t *self, uint8_t len, plot_pt_t pts[]) {
         for (uint8_t i = 0; i < len; i++) {
             if (__plot_validate_pt(self, pts[i].x, pts[i].y)) {
                 self->pts[(self->size - len) + i] = pts[i];
-                debug("added pt [%.3f, %.3f] at index %i", pts[i].x, pts[i].y, (self->size - len) + i);
+                // debug("added pt [%.3f, %.3f] at index %i", pts[i].x, pts[i].y, (self->size - len) + i);
             } else {
                 invalid++;
             }

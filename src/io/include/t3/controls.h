@@ -53,11 +53,14 @@ make_event(Tret, Tctrl##_##name, struct __##Tctrl##_##ctrl sender)
 
 make_ctrl_event(void, btn, pressed);
 
+struct __ctrl;
+typedef void(*ctrl_update_handler_d)(struct __ctrl *ctrl, stopwatch_t *clock);
 
-typedef struct {
+typedef struct __ctrl {
     uint16_t id;
     ctrl_type_t type;
     void *impl;
+    ctrl_update_handler_d update;
 } ctrl_t;
 
 typedef struct __pot_ctrl {
@@ -75,10 +78,13 @@ typedef struct __sw2_ctrl {
 typedef struct __btn_ctrl {
     ctrl_t base;
     io_pin_t *input;
+    bool was_held;
+    bool is_held;
+    ticks_t last_change;
     bound_func_b is_pressed;
     event_t on_pressed;
     event_t on_released;
-    ctrl_func(btn, get_value);
+    // ctrl_func(btn, get_value);
 } btn_ctrl_t;
 
 typedef struct __rot_ctrl {
@@ -128,6 +134,6 @@ void rot_dispose(rot_ctrl_t *self);
 
 //**** CONTROL MANAGER ****//
 void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq);
-
+void ctrl_mgr_update();
 
 extern ctrl_mgr_t ctrl_mgr;

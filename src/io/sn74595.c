@@ -49,11 +49,20 @@ static void sn74595_latch(sn74595_t *self){
 }
 
 static void _sn74595_write_byte(sn74595_t *self, uint8_t data) {
-    for (int i = 7; i >= 0; i--) {
-        int bit = (data & (1 << i)) != 0;
-        gpio_put(self->pin_config->ser->pin, bit);
-		sn74595_clock(self);
-	}
+    bool bit;
+    if (self->bit_order == BIT_ORDER_MSB) {
+        for (uint8_t i = 0; i < 8; i++) {
+            bit = (data & (1 << i)) > 0;
+            gpio_put(self->pin_config->ser->pin, bit);
+            sn74595_clock(self);
+        }
+    } else {
+        for (int8_t i = 7; i >= 0; i--) {
+            bit = (data & (1 << i)) > 0;
+            gpio_put(self->pin_config->ser->pin, bit);
+            sn74595_clock(self);
+        }
+    }
     sn74595_latch(self);
 }
 
@@ -97,6 +106,7 @@ sn74595_t *sn74595_create(pin_number_t ser, pin_number_t srclk, pin_number_t rcl
     sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
     self->pin_config = cfg;
     self->pin_auto_update = true;
+    self->bit_order = BIT_ORDER_LSB;
     self->spi = NULL;
     self->pio_config = NULL;
     self->chain_length = chain_length;
@@ -146,6 +156,8 @@ void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
         _sn74595_write_byte(self, data);
     }
     sn74595_end_op(self);
+    volatile int i;
+    // for(i = 0; i < 2000; i++);
 }
 
 void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {

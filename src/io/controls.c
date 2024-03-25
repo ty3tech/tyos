@@ -1,6 +1,9 @@
 #include "t3/controls.h"
 #include "t3/log.h"
 
+#define ROT_DEBOUNCE_RATE_MS 50.0
+#define BTN_DEBOUNCE_RATE_MS 50.0
+
 #define CTRL_IRQ_ALL_EVENTS GPIO_IRQ_LEVEL_HIGH | GPIO_IRQ_LEVEL_LOW | GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL
 
 void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq) {
@@ -14,6 +17,14 @@ void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq) {
         ctrl_mgr.irq_reg = talloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
     } else {
         ctrl_mgr.irq_reg = NULL;
+    }
+}
+
+void ctrl_mgr_update() {
+    for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
+        if (ctrl_mgr.ctrls[i]->update != NULL) {
+            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], ctrl_mgr.clock);
+        }
     }
 }
 
@@ -111,9 +122,31 @@ void __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     }
 }
 
+void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
+    btn_ctrl_t *self = ctrl->impl;
+
+    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+
+    if (elapsed > BTN_DEBOUNCE_RATE_MS) {
+        self->is_held = self->is_pressed.invoke(self);
+        if (!self->was_held && self->is_held) {
+            event_emit(&self->on_pressed, self, NULL);
+            self->last_change = clock->ticks;
+        } else if (self->was_held && !self->is_held) {
+            event_emit(&self->on_released, self, NULL);
+            self->last_change = clock->ticks;
+        }
+        self->was_held = self->is_held;
+    }
+}
+
 btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq) {
     self->base.impl = self;
     self->base.type = CTRL_TYPE_BTN;
+    self->base.update = &__btn_update;
+    self->was_held = false;
+    self->is_held = false;
+    self->last_change = 0;
     __ctrl_reg(&self->base);
     pin->active_high = active_high;
     self->input = pin;
@@ -133,7 +166,6 @@ btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use
 
 void btn_dispose(btn_ctrl_t *self) {
     __ctrl_unreg_irq(&self->base, self->input->pin_num);
-
 }
 
 
@@ -182,6 +214,8 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, input_pin_t *input) {
     return self;
 }
 
+
+//**** ROTARY ENCODER ****//
 void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     if (ctrl != NULL) {
         if (ctrl->type == CTRL_TYPE_ROT) {
@@ -193,21 +227,9 @@ void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
             if (elapsed > ROT_DEBOUNCE_RATE_MS) {
                 self->last_change = ctrl_mgr.clock->ticks;
                 int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
-                // debug("irq[%i] triggered, dir=%i", gpio, dir);
-                // if (self->b->value.get(self->b) == self->b->value.get(self->b)) {
-                //     if (self->dir != ROT_DIR_CW) {
-                //         self->dir = ROT_DIR_CW;
-                //     }
-                // } else {
-                //     if (self->dir != ROT_DIR_CCW) {
-                //         self->dir = ROT_DIR_CCW;
-                //     }
-                // }
 
-                // if (self->dir != dir) {
-                    self->dir = dir;
-                    event_emit(&self->on_rotate, self, NULL);
-                // }
+                self->dir = dir;
+                event_emit(&self->on_rotate, self, NULL);
             }
         } else {
             raise_error_msgf("rot_changed expected rot_ctrl_t but got %i", ctrl->type);
@@ -217,10 +239,24 @@ void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     }
 }
 
-//**** ROTARY ENCODER ****//
+void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
+    rot_ctrl_t *self = ctrl->impl;
+    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+
+    if (elapsed > ROT_DEBOUNCE_RATE_MS) {
+        if (!self->a->value.get(self->a)) {
+            self->dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
+            event_emit(&self->on_rotate, self, NULL);
+        }
+    } else {
+        self->dir = 0;
+    }
+}
+
 rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, bool use_irq) {
     self->base.impl = self;
     self->base.type = CTRL_TYPE_ROT;
+    self->base.update = &__rot_update;
     self->last_change = 0;
     self->a = a;
     self->b = b;

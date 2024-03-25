@@ -210,9 +210,7 @@ void input_pin_dispose(input_pin_t *input) {
 
 //**** IO PIN ****//
 bool __io_pin_get_value(io_pin_t *self) {
-    if (self->dir != IO_DIR_IN) {
-        io_pin_input(self, self->pull);
-    }
+    io_pin_input(self, self->pull);
     return gpio_get(self->pin_num);
 }
 
@@ -221,9 +219,7 @@ bool __io_pin_get_active(io_pin_t *self) {
 }
 
 void __io_pin_set_value(io_pin_t *self, bool value) {
-    if (self->dir != IO_DIR_OUT) {
-        io_pin_output(self);
-    }
+    io_pin_output(self);
     gpio_put(self->pin_num, value);
 }
 
@@ -232,21 +228,25 @@ void __io_pin_set_active(io_pin_t *self, bool value) {
 }
 
 void io_pin_output(io_pin_t *self) {
-    gpio_set_dir(self->pin_num, true);
-    self->dir = IO_DIR_OUT;
-    self->pull = IO_PULL_FLOAT;
+    if (self->dir != IO_DIR_OUT) {
+        gpio_set_dir(self->pin_num, true);
+        self->dir = IO_DIR_OUT;
+        self->pull = IO_PULL_FLOAT;
+    }
 }
 
 void io_pin_input(io_pin_t *self, int8_t pull) {
-    gpio_set_dir(self->pin_num, false);
-    self->dir = IO_DIR_IN;
-    self->pull = pull;
-    if (pull > 0) {
-        gpio_pull_up(self->pin_num);
-    } else if (pull < 0) {
-        gpio_pull_down(self->pin_num);
-    } else {
-        gpio_disable_pulls(self->pin_num);
+    if (self->dir != IO_DIR_IN) {
+        gpio_set_dir(self->pin_num, false);
+        self->dir = IO_DIR_IN;
+        self->pull = pull;
+        if (pull > 0) {
+            gpio_pull_up(self->pin_num);
+        } else if (pull < 0) {
+            gpio_pull_down(self->pin_num);
+        } else {
+            gpio_disable_pulls(self->pin_num);
+        }
     }
 }
 
@@ -342,7 +342,6 @@ led_t *led_init(led_t *self, io_pin_t *pin, bool init_active) {
 
 //**** BOARD FUNCTIONS ****//
 io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
-    debug("initializing board_pin %i", pin_num);
     io_pin_init(pin, self, pin_num, active_high);
     pin->value.get = &__io_pin_get_value;
     pin->value.set = &__io_pin_set_value;
