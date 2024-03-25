@@ -20,7 +20,7 @@ void __delay() {
 void __toggle_enable(lcd_t *self) {
     // __delay();
     // debug("start writing data, en=%i", self->en->value.get(self->en));
-    __delay();
+    // __delay();
     __lcd_enable(self);
     __delay();
     __lcd_disable(self);
@@ -30,7 +30,6 @@ void __toggle_enable(lcd_t *self) {
 
 void __set_pin(io_pin_t *pin, bool value) {
     pin->value.set(pin, value);
-    __delay();
 }
 
 void __lcd_send_char(lcd_t *self, char c) {
@@ -240,13 +239,13 @@ lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     // self->state.lines = 2;
 
     self->write_only = write_only;
-    self->en = en;
-    self->rs = rs;
-    self->rw = rw;
-    self->d4 = d4;
-    self->d5 = d5;
-    self->d6 = d6;
-    self->d7 = d7;
+    self->en = en->output_mode(en, false);
+    self->rs = rs->output_mode(rs, false);
+    self->rw = rw != NULL ? rw->output_mode(rw, false) : NULL;
+    self->d4 = d4->output_mode(d4, false);
+    self->d5 = d5->output_mode(d5, false);
+    self->d6 = d6->output_mode(d6, false);
+    self->d7 = d7->output_mode(d7, false);
     self->text.get = &__lcd_display_get_text;
     self->text.set = &lcd_write;
     self->bitmode = LCD_BITMODE_4;

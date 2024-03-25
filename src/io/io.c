@@ -219,23 +219,27 @@ bool __io_pin_get_active(io_pin_t *self) {
 }
 
 void __io_pin_set_value(io_pin_t *self, bool value) {
-    io_pin_output(self);
-    gpio_put(self->pin_num, value);
+    if (self->dir != IO_DIR_OUT) {
+        io_pin_output(self, value);
+    } else {
+        gpio_put(self->pin_num, value);
+    }
 }
 
 void __io_pin_set_active(io_pin_t *self, bool value) {
     self->value.set(self, value == self->active_high);
 }
 
-void io_pin_output(io_pin_t *self) {
+io_pin_t *io_pin_output(io_pin_t *self, bool init_value) {
     if (self->dir != IO_DIR_OUT) {
         gpio_set_dir(self->pin_num, true);
         self->dir = IO_DIR_OUT;
         self->pull = IO_PULL_FLOAT;
     }
+    self->value.set(self, init_value);
 }
 
-void io_pin_input(io_pin_t *self, int8_t pull) {
+io_pin_t *io_pin_input(io_pin_t *self, int8_t pull) {
     if (self->dir != IO_DIR_IN) {
         gpio_set_dir(self->pin_num, false);
         self->dir = IO_DIR_IN;
@@ -265,6 +269,8 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
     self->is_active.set = &__io_pin_set_active;
     self->value.get = NULL;
     self->value.set = NULL;
+    self->input_mode = NULL;
+    self->output_mode = NULL;
     return self;
 }
 
@@ -345,6 +351,8 @@ io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, 
     io_pin_init(pin, self, pin_num, active_high);
     pin->value.get = &__io_pin_get_value;
     pin->value.set = &__io_pin_set_value;
+    pin->input_mode = &io_pin_input;
+    pin->output_mode = &io_pin_output;
     gpio_init(pin->pin_num);
     return pin;
 }

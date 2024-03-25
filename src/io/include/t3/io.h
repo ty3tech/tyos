@@ -30,7 +30,7 @@ typedef enum {
     IO_DIR_NONE = 0,
 } io_dir_t;
 
-// TODO: differentiate between optional and required pins in functions
+// TODO: differentiate between optional and required pins in functions?
 typedef int pin_number_t;
 typedef int pin_opt_t;
 typedef uint pin_req_t;
@@ -59,6 +59,8 @@ typedef struct __io_pin {
     bool active_high;
     io_dir_t dir;
     io_pull_t pull;
+    struct __io_pin *(*output_mode)(struct __io_pin *self, bool init_value);
+    struct __io_pin *(*input_mode)(struct __io_pin *self, io_pull_t io_pull_t);
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
 } io_pin_t;
@@ -112,8 +114,8 @@ void input_pin_dispose(input_pin_t *input);
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin_num, bool active_high);
-void io_pin_output(io_pin_t *self);
-void io_pin_input(io_pin_t *self, int8_t pull);
+io_pin_t * io_pin_output(io_pin_t *self, bool init_value);
+io_pin_t * io_pin_input(io_pin_t *self, int8_t pull);
 
 /**** ADC FUNCTIONS ****/
 input_adc_t *input_adc_create(adc_channel_t ch);

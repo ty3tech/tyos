@@ -299,10 +299,23 @@ void sn74595_pin_set_value(sn74595_pin_t *pin, bool value) {
     sn74595_write_byte_blocking(pin->shift_reg, pin->shift_reg->data[pin->byte_pos]);
 }
 
+io_pin_t *__pin_output_mode(io_pin_t *self, bool init_value) {
+    // stub to satisfy interface, can only be output mode
+    self->value.set(self, init_value);
+    return self;
+}
+
+io_pin_t *__pin_input_mode(io_pin_t *self, io_pull_t pull) {
+    raise_error_msgf("SN74595 pin[%i] can only be output_mode", self->pin_num);
+    return self;
+}
+
 io_pin_t *sn74595_get_pin(sn74595_t *self, uint pin_num, bool active_high) {
     io_pin_t *pin = io_pin_create(self, pin_num, active_high);
     pin->value.get = &__sn74595_pin_get_value;
     pin->value.set = &__sn74595_pin_set_value;
+    pin->output_mode = &__pin_output_mode;
+    pin->input_mode = &__pin_input_mode;
     return pin;
 }
 
