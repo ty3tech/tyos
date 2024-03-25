@@ -1,7 +1,6 @@
 #include "t3/spectrum.h"
 #include "t3/math.h"
 #include "t3/log.h"
-#include "hardware/dma.h"
 // TODO: HAL
 
 
@@ -11,7 +10,7 @@
 
 static void __spectrum_sample_reset(spectrum_analyzer_t *self) {
     self->N = 0;
-    self->start = (double)time_us_64();
+    self->start = (double)get_ticks();
 }
 
 static void __spectrum_result_reset(spectral_freq_t *result) {

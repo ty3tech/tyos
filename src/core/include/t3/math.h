@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/hal/math.h"
 
 #ifndef PI
 # define PI	3.14159265358979323846264338327950288
@@ -24,10 +25,7 @@ typedef struct {
     float value;
 } avg_t;
 
-typedef struct {
-    int quotient;
-    float remainder;
-} divmodf_result_t;
+
 
 typedef struct {
     float x;
@@ -71,7 +69,6 @@ char *avg_print(avg_t *avg);
 bool in_rangef_abs(float a, float b, float range_down, float range_up);
 bool in_rangef_rel(float a, float b, float range_down, float range_up);
 
-divmodf_result_t divmodf(float a, float b);
 float clampf(float n, float min, float max);
 // float log7f(float in);
 
@@ -89,5 +86,9 @@ void plot_clear(plot_t *self);
 float plot_get_value(plot_t *self, float x);
 void plot_dispose(plot_t **plot);
 
+extern uint32_t div_u32u32(uint32_t a, uint32_t b);
+
+divmodf_result_t divmodf(float a, float b);
+divmodu32_result_t divmodu32(uint32_t a, uint32_t b);
 
 extern funcf log7f;

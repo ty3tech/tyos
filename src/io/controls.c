@@ -4,7 +4,7 @@
 #define ROT_DEBOUNCE_RATE_MS 50.0
 #define BTN_DEBOUNCE_RATE_MS 50.0
 
-#define CTRL_IRQ_ALL_EVENTS GPIO_IRQ_LEVEL_HIGH | GPIO_IRQ_LEVEL_LOW | GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL
+#define CTRL_IRQ_ALL_EVENTS GPIO_LEVEL_HIGH | GPIO_LEVEL_LOW | GPIO_EDGE_RISE | GPIO_EDGE_FALL
 
 void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq) {
     ctrl_mgr.clock = clock;
@@ -42,7 +42,7 @@ void __ctrl_reg(ctrl_t *ctrl) {
     }
 }
 
-void __ctrl_irq_handler(uint gpio, uint32_t mask) {
+void __ctrl_irq_handler(pin_number_t gpio, io_event_t mask) {
     if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
         ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[gpio];
         if (reg->ctrl != NULL && reg->callback != NULL && (mask & reg->event_mask) > 0) {
@@ -56,42 +56,42 @@ void __ctrl_irq_handler(uint gpio, uint32_t mask) {
     }
 }
 
-bool __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin, ctrl_irq_callbak_d callback, uint32_t event_mask) {
+bool __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, io_event_t event_mask) {
     if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
         // TODO: pass overwrite flag into function?
-        if (ctrl_mgr.irq_reg[pin].ctrl != NULL) {
-            warn("overwriting existing ctrl_irq[%i]", pin);
+        if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
+            warn("overwriting existing ctrl_irq[%i]", pin_num);
         }
-        ctrl_mgr.irq_reg[pin].ctrl = ctrl;
-        ctrl_mgr.irq_reg[pin].callback = callback;
-        ctrl_mgr.irq_reg[pin].event_mask = event_mask;
+        ctrl_mgr.irq_reg[pin_num].ctrl = ctrl;
+        ctrl_mgr.irq_reg[pin_num].callback = callback;
+        ctrl_mgr.irq_reg[pin_num].event_mask = event_mask;
 
         if (ctrl_mgr.nirq_reg == 0) {
-            gpio_set_irq_enabled_with_callback(pin, event_mask, true, &__ctrl_irq_handler);
+            hal_io_irq_configure(pin_num, event_mask, true, &__ctrl_irq_handler);
         } else {
-            gpio_set_irq_enabled(pin, event_mask, true);
+            hal_io_irq_set_enabled(pin_num, event_mask, true);
         }
         ctrl_mgr.nirq_reg++;
 
         return true;
     } else {
-        raise_error_msgf("attempt to register irq[%i] event while ctrl_irq disabled", pin);
+        raise_error_msgf("attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
     }
 
     return false;
 }
 
-bool __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin) {
+bool __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
     if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
-        if (ctrl_mgr.irq_reg[pin].ctrl != NULL && ctrl_mgr.irq_reg[pin].ctrl->id == ctrl->id) {
-            ctrl_mgr.irq_reg[pin].ctrl = NULL;
-            ctrl_mgr.irq_reg[pin].callback = NULL;
+        if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL && ctrl_mgr.irq_reg[pin_num].ctrl->id == ctrl->id) {
+            ctrl_mgr.irq_reg[pin_num].ctrl = NULL;
+            ctrl_mgr.irq_reg[pin_num].callback = NULL;
             ctrl_mgr.nirq_reg--;
 
             if (ctrl_mgr.nirq_reg == 0) {
-                gpio_set_irq_enabled_with_callback(pin, CTRL_IRQ_ALL_EVENTS, false, NULL);
+                hal_io_irq_configure(pin_num, CTRL_IRQ_ALL_EVENTS, false, NULL);
             } else {
-                gpio_set_irq_enabled(pin, CTRL_IRQ_ALL_EVENTS, false);
+                hal_io_irq_set_enabled(pin_num, CTRL_IRQ_ALL_EVENTS, false);
             }
         }
     }
@@ -108,7 +108,7 @@ void __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     if (ctrl != NULL) {
         if (ctrl->type == CTRL_TYPE_BTN) {
             btn_ctrl_t *btn = ctrl->impl;
-            bool high = (mask & GPIO_IRQ_EDGE_RISE) == GPIO_IRQ_EDGE_RISE;
+            bool high = (mask & GPIO_EDGE_RISE) == GPIO_EDGE_RISE;
             if (btn->input->active_high == high) {
                 event_emit(&btn->on_pressed, btn, NULL);
             } else {
@@ -157,7 +157,7 @@ btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use
     event_init(&self->on_pressed);
     event_init(&self->on_released);
     if (use_irq) {
-        __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL);
+        __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, GPIO_EDGE_RISE | GPIO_EDGE_FALL);
     }
 
     return self;
@@ -203,10 +203,10 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, float min, float max,
 
 //**** 2-WAY SWITCH ****//
 bool sw2_get_value(sw2_ctrl_t *self) {
-    return input_pin_get_active(self->input);
+    return self->input->value.get(self->input);
 }
 
-sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, input_pin_t *input) {
+sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input) {
     self->input = input;
     self->get_value.owner = self;
     self->get_value.invoke = &sw2_get_value;
@@ -269,7 +269,7 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, b
     event_init(&self->on_rotate);
 
     if (use_irq) {
-        __ctrl_reg_irq(&self->base, a->pin_num, __rot_changed_irq_handler, GPIO_IRQ_EDGE_FALL);
+        __ctrl_reg_irq(&self->base, a->pin_num, __rot_changed_irq_handler, GPIO_EDGE_FALL);
     }
 }
 

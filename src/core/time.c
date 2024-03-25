@@ -1,6 +1,7 @@
 #include "t3/time.h"
 #include "t3/log.h"
 #include "t3/math.h"
+#include "t3/hal/time.h"
 
 plot_t freq_curve = {
     .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
@@ -34,7 +35,7 @@ time_base_t s_to_ms(time_base_t s) {
 }
 
 ticks_t get_ticks() {
-    return time_us_64();
+    return hal_get_ticks();
     // return get_absolute_time()._private_us_since_boot;
 }
 
@@ -71,6 +72,17 @@ ptime_t ptime_convert(ptime_t *from, ptime_t *to) {
     } else {
         to->base = time_convert(from->base, from->prec, to->prec);
     }
+}
+
+
+
+//**** SLEEP DELAY FUNCTIONS ****//
+void sleep_ticks(ticks_t ticks) {
+    sleep(ticks, TIME_PREC_TICKS);
+}
+
+void sleep(time_base_t time, time_prec_t prec) {
+    hal_sleep(time_convert(time, prec, TIME_PREC_TICKS));
 }
 
 

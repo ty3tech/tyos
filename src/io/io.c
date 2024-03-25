@@ -12,120 +12,120 @@ static bool pin_is_disposed(pin_number_t pin) {
 }
 
 void never_reset_pin_number(uint8_t pin_number) {
-    if (pin_number >= NUM_BANK0_GPIOS) {
-        return;
-    }
+    // if (pin_number >= NUM_BANK0_GPIOS) {
+    //     return;
+    // }
 
     never_reset_pins |= 1 << pin_number;
 }
 
 
 //**** OUTPUT PIN ****//
-void __output_pin_set_value(void *pin, bool value) {
-    output_pin_set_value((output_pin_t*)pin, value);
-}
+// void __output_pin_set_value(void *pin, bool value) {
+//     output_pin_set_value((output_pin_t*)pin, value);
+// }
 
-static void output_pin_off(output_pin_t *output) {
-    gpio_put(output->pin, !output->active_high);
-}
+// static void output_pin_off(output_pin_t *output) {
+//     gpio_put(output->pin, !output->active_high);
+// }
 
-static void output_pin_on(output_pin_t *output) {
-    gpio_put(output->pin, output->active_high);
-}
+// static void output_pin_on(output_pin_t *output) {
+//     gpio_put(output->pin, output->active_high);
+// }
 
-output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_active) {
-    if (pin == IO_PIN_NULL) {
-        return NULL;
-    } else {
-        output_pin_t *self = (output_pin_t*)talloc(sizeof(output_pin_t)); 
-        return output_pin_init(self, pin, active_high, init_active);
-    }
-}
+// output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_active) {
+//     if (pin == IO_PIN_NULL) {
+//         return NULL;
+//     } else {
+//         output_pin_t *self = (output_pin_t*)talloc(sizeof(output_pin_t)); 
+//         return output_pin_init(self, pin, active_high, init_active);
+//     }
+// }
 
-output_pin_t *output_pin_init(output_pin_t *self, pin_number_t pin, bool active_high, bool init_active) {
-    if (pin == IO_PIN_NULL) {
-        return NULL;
-    }
+// output_pin_t *output_pin_init(output_pin_t *self, pin_number_t pin, bool active_high, bool init_active) {
+//     if (pin == IO_PIN_NULL) {
+//         return NULL;
+//     }
 
-    self->pin = pin;
-    self->active_high = active_high;
-    self->set_value = &__output_pin_set_value;
+//     self->pin = pin;
+//     self->active_high = active_high;
+//     self->set_value = &__output_pin_set_value;
 
-    gpio_init(pin);
-    gpio_set_dir(pin, true);
-    output_pin_set_active(self, init_active);
+//     gpio_init(pin);
+//     gpio_set_dir(pin, true);
+//     output_pin_set_active(self, init_active);
 
-    return self;
-}
+//     return self;
+// }
 
-bool output_pin_get_active(output_pin_t *output) {
-    if (output->active_high) {
-        return gpio_get(output->pin);
-    } else {
-        return !gpio_get(output->pin);
-    }
-}
+// bool output_pin_get_active(output_pin_t *output) {
+//     if (output->active_high) {
+//         return gpio_get(output->pin);
+//     } else {
+//         return !gpio_get(output->pin);
+//     }
+// }
 
-void output_pin_set_value(output_pin_t *output, bool value) {
-    gpio_put(output->pin, value);
-}
+// void output_pin_set_value(output_pin_t *output, bool value) {
+//     gpio_put(output->pin, value);
+// }
 
-void output_pin_set_active(output_pin_t *output, bool is_active) {
-    if (output->active_high) {
-        output_pin_set_value(output, is_active);
-    } else {
-        output_pin_set_value(output, !is_active);
-    }
-}
+// void output_pin_set_active(output_pin_t *output, bool is_active) {
+//     if (output->active_high) {
+//         output_pin_set_value(output, is_active);
+//     } else {
+//         output_pin_set_value(output, !is_active);
+//     }
+// }
 
-void output_pin_dispose(output_pin_t *output) {
-    if (output != NULL && !pin_is_disposed(output->pin)) {
-        gpio_deinit(output->pin);
-        output->pin = IO_PIN_NULL;
-        free(output);
-    }
-}
+// void output_pin_dispose(output_pin_t *output) {
+//     if (output != NULL && !pin_is_disposed(output->pin)) {
+//         gpio_deinit(output->pin);
+//         output->pin = IO_PIN_NULL;
+//         free(output);
+//     }
+// }
 
 
 //**** INPUT PIN ****//
-bool __input_pin_get_value(void *pin) {
-    return input_pin_get_value((input_pin_t*)pin);
-}
+// bool __input_pin_get_value(void *pin) {
+//     return input_pin_get_value((input_pin_t*)pin);
+// }
 
-input_pin_t *input_pin_create(pin_number_t pin, bool active_high) {
-    input_pin_t *self = (input_pin_t*)talloc(sizeof(input_pin_t)); 
-    return input_pin_init(self, pin, active_high);
-}
+// input_pin_t *input_pin_create(pin_number_t pin, bool active_high) {
+//     input_pin_t *self = (input_pin_t*)talloc(sizeof(input_pin_t)); 
+//     return input_pin_init(self, pin, active_high);
+// }
 
-input_pin_t *input_pin_init(input_pin_t *self, pin_number_t pin, bool active_high) {
-    self->pin = pin;
-    self->active_high = active_high;
-    self->get_value = &__input_pin_get_value;
-    gpio_init(pin);
-    gpio_set_dir(pin, false);
+// input_pin_t *input_pin_init(input_pin_t *self, pin_number_t pin, bool active_high) {
+//     self->pin = pin;
+//     self->active_high = active_high;
+//     self->get_value = &__input_pin_get_value;
+//     gpio_init(pin);
+//     gpio_set_dir(pin, false);
 
-    return self;
-}
+//     return self;
+// }
 
-bool input_pin_get_value(input_pin_t *input) {
-    return gpio_get(input->pin);
-}
+// bool input_pin_get_value(input_pin_t *input) {
+//     return gpio_get(input->pin);
+// }
 
-bool input_pin_get_active(input_pin_t *input) {
-    if (input->active_high) {
-        return gpio_get(input->pin);
-    } else {
-        return !gpio_get(input->pin);
-    }
-}
+// bool input_pin_get_active(input_pin_t *input) {
+//     if (input->active_high) {
+//         return gpio_get(input->pin);
+//     } else {
+//         return !gpio_get(input->pin);
+//     }
+// }
 
-void input_pin_dispose(input_pin_t *input) {
-    if (input != NULL && !pin_is_disposed(input->pin)) {
-        gpio_deinit(input->pin);
-        input->pin = IO_PIN_NULL;
-        free(input);
-    }
-}
+// void input_pin_dispose(input_pin_t *input) {
+//     if (input != NULL && !pin_is_disposed(input->pin)) {
+//         gpio_deinit(input->pin);
+//         input->pin = IO_PIN_NULL;
+//         free(input);
+//     }
+// }
 
 
 //**** IO PIN ****//
@@ -267,6 +267,6 @@ io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, 
     pin->value.set = &__io_pin_set_value;
     pin->input_mode = &io_pin_input;
     pin->output_mode = &io_pin_output;
-    gpio_init(pin->pin_num);
+    hal_io_pin_init(pin->pin_num);
     return pin;
 }

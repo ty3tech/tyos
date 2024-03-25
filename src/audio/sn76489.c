@@ -2,12 +2,14 @@
 // https://github.com/allenhuffman/MusicSequencerTest/tree/master
 
 #include "t3/core.h"
+#include "t3/time.h"
+#include "t3/math.h"
 #include "t3/sn76489.h"
 #include "t3/pwm.h"
 // TODO: HAL
-#include "hardware/divider.h"
-#include "hardware/clocks.h"
-#include "pico/divider.h"
+// #include "hardware/divider.h"
+// #include "hardware/clocks.h"
+// #include "pico/divider.h"
 
 
 #define TIMEOUT_US      1000000
@@ -57,12 +59,12 @@ static bool validate_noise(uint8_t noise_type, uint8_t shift_rate) {
 
 static void await_ready(sn76489_t *self, bool value) {
     if (self->rdy != NULL) {
-        uint32_t start = time_us_32();
+        uint32_t start = get_ticks();
     
-        while (self->rdy->value.get(self->rdy) != value && time_us_32() - start < TIMEOUT_US) {
-            sleep_us(5);
+        while (self->rdy->value.get(self->rdy) != value && get_ticks() - start < TIMEOUT_US) {
+            sleep_ticks(5);
 
-            if (time_us_32() - start > TIMEOUT_US) {
+            if (get_ticks() - start > TIMEOUT_US) {
                 raise_error_msg("timeout in await_ready");
                 return;
             }
@@ -83,7 +85,7 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }
 
-    sleep_us(10);
+    sleep_ticks(10);
     if (self->ce != NULL) {
         self->ce->is_active.set(self->ce, true);
     }

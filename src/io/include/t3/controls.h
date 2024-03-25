@@ -71,7 +71,7 @@ typedef struct __pot_ctrl {
 } pot_ctrl_t;
 
 typedef struct __sw2_ctrl {
-    input_pin_t *input;
+    io_pin_t *input;
     ctrl_func(sw2, get_value);
 } sw2_ctrl_t;
 
@@ -124,7 +124,7 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, float min, float max,
 float pot_get_value(pot_ctrl_t *self);
 
 //**** 2-WAY SWITCH ****//
-sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, input_pin_t *input);
+sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input);
 bool sw2_get_value(sw2_ctrl_t *self);
 
 //**** ROTARY ENCODER ****//

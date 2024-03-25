@@ -26,6 +26,13 @@ typedef enum {
     IO_DIR_NONE = 0,
 } io_dir_t;
 
+typedef enum {
+    GPIO_LEVEL_LOW = 0x1u,
+    GPIO_LEVEL_HIGH = 0x2u,
+    GPIO_EDGE_FALL = 0x4u,
+    GPIO_EDGE_RISE = 0x8u,
+} io_event_t;
+
 // TODO: differentiate between optional and required pins in functions?
 typedef int pin_number_t;
 typedef int pin_opt_t;
@@ -47,7 +54,6 @@ struct __io_pin {
     prop(bool, __io_pin, value);
 };
 
-
 struct __input_adc {
     void *parent;
     adc_channel_t channel;
@@ -55,12 +61,18 @@ struct __input_adc {
     float last_value;
 };
 
+typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
+
+extern void hal_io_pin_init(pin_number_t pin_num);
 extern void hal_io_pin_write_blocking(pin_number_t pin_num, bool value);
 extern bool hal_io_pin_read_blocking(pin_number_t pin_num);
 extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
 extern void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
 extern void hal_io_pin_deinit(pin_number_t pin_num);
+
+extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
+extern void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
 
 extern void hal_adc_init(adc_channel_t channel);
 extern float hal_adc_readf(adc_channel_t channel);

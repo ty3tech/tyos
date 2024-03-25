@@ -1,12 +1,16 @@
 #pragma once
 
+#include "hal_config.h"
+#include "t3/types.h"
 #include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <setjmp.h>
-#include "pico.h"
-#include "pico/stdlib.h"
+// #include "pico.h"
+// #include "pico/stdlib.h"
+
+
 
 // PROPERTIES
 #define prop(Tval, Tobj, name) \

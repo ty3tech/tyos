@@ -10,17 +10,17 @@ typedef struct __board board_t;
 typedef struct __input_adc input_adc_t;
 
 
-typedef struct {
-    pin_number_t pin;
-    bool active_high;
-    void (*set_value)(void *pin, bool value);
-} output_pin_t;
+// typedef struct {
+//     pin_number_t pin;
+//     bool active_high;
+//     void (*set_value)(void *pin, bool value);
+// } output_pin_t;
 
-typedef struct {
-    pin_number_t pin;
-    bool active_high;
-    bool (*get_value)(void *pin);
-} input_pin_t;
+// typedef struct {
+//     pin_number_t pin;
+//     bool active_high;
+//     bool (*get_value)(void *pin);
+// } input_pin_t;
 
 typedef struct __led {
     io_pin_t *pin;
@@ -32,20 +32,20 @@ typedef struct __led {
 void never_reset_pin_number(uint8_t pin_number);
 
 //**** OUTPUT PIN ****//
-output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_active);
-output_pin_t *output_pin_init(output_pin_t *self, pin_number_t pin, bool active_high, bool init_active);
-bool output_pin_get_active(output_pin_t *output);
-bool output_pin_get_value(output_pin_t *output);
-void output_pin_set_value(output_pin_t *output, bool value);
-void output_pin_set_active(output_pin_t *output, bool is_active);
-void output_pin_dispose(output_pin_t *output);
+// output_pin_t *output_pin_create(pin_number_t pin, bool active_high, bool init_active);
+// output_pin_t *output_pin_init(output_pin_t *self, pin_number_t pin, bool active_high, bool init_active);
+// bool output_pin_get_active(output_pin_t *output);
+// bool output_pin_get_value(output_pin_t *output);
+// void output_pin_set_value(output_pin_t *output, bool value);
+// void output_pin_set_active(output_pin_t *output, bool is_active);
+// void output_pin_dispose(output_pin_t *output);
 
-//**** INPUT PIN ****//
-input_pin_t *input_pin_create(pin_number_t pin, bool active_high);
-input_pin_t *input_pin_init(input_pin_t *self, pin_number_t pin, bool active_high);
-bool input_pin_get_value(input_pin_t *output);
-bool input_pin_get_active(input_pin_t *output);
-void input_pin_dispose(input_pin_t *input);
+// //**** INPUT PIN ****//
+// input_pin_t *input_pin_create(pin_number_t pin, bool active_high);
+// input_pin_t *input_pin_init(input_pin_t *self, pin_number_t pin, bool active_high);
+// bool input_pin_get_value(input_pin_t *output);
+// bool input_pin_get_active(input_pin_t *output);
+// void input_pin_dispose(input_pin_t *input);
 
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);

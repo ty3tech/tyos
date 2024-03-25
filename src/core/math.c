@@ -55,13 +55,6 @@ bool in_rangef_rel(float a, float b, float range_down, float range_up) {
     }
 }
 
-divmodf_result_t divmodf(float a, float b) {
-    divmodf_result_t result;
-    result.quotient = (int)(a / b);
-    result.remainder = (a - (b * result.quotient));
-    return result;
-}
-
 float clampf(float n, float min, float max) {
     if (n < min) {
         return min;
@@ -99,4 +92,32 @@ algf_t *algf_create(funcf func, uint8_t nargs, ...) {
     }
 
     return self;
+}
+
+#if HARDWARE_DIVIDER_ENABLED == 0
+uint32_t div_u32u32(uint32_t a, uint32_t b) {
+    return a / b;
+}
+#endif
+
+divmodf_result_t divmodf(float a, float b) {
+#ifdef HAL_DIVMODF_SUPPORTED
+    return hal_divmodf(a, b);
+#else
+    divmodf_result_t result;
+    result.quotient = (int)(a / b);
+    result.remainder = (a - (b * result.quotient));
+    return result;
+#endif
+}
+
+divmodu32_result_t divmodu32(uint32_t a, uint32_t b) {
+#ifdef HAL_DIVMODU32_SUPPORTED
+    return hal_divmodu32(a, b);
+#else
+    divmodu32_result_t result;
+    result.quotient = a / b;
+    result.remainder = a % b;
+    return result;
+#endif
 }

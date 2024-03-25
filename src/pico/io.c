@@ -21,6 +21,10 @@ bool __dir_matches(int8_t pico_dir, io_dir_t io_dir) {
     }
 }
 
+void hal_io_pin_init(pin_number_t pin_num) {
+    gpio_init(pin_num);
+}
+
 void hal_io_pin_write_blocking(pin_number_t pin_num, bool value) {
     if (!__dir_matches(gpio_get_dir(pin_num), IO_DIR_OUT)) {
         // TODO: make this optional? adds overhead and can be the users responsibility
@@ -88,4 +92,14 @@ uint32_t hal_adc_calc_clock_div(uint32_t sample_rate) {
 
 void hal_adc_deinit(adc_channel_t channel) {
     gpio_deinit(ADC_BASE_PIN + channel);
+}
+
+
+//**** IRQ EVENTS ****//
+void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
+    gpio_set_irq_enabled_with_callback(pin_num, event_mask, enabled, (gpio_irq_callback_t)handler);
+}
+
+void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
+    gpio_set_irq_enabled(pin_num, event_mask, enabled);
 }

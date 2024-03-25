@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/hal/time.h"
 
 #define HZ_PER_S 60
 
@@ -18,9 +19,6 @@ typedef struct {
     freq_prec_t prec;
 } prec_freq_t;
 
-typedef double time_base_t;
-typedef uint64_t ticks_t;
-typedef uint32_t frame_t;
 
 typedef enum {
     TIME_PREC_S = 1,
@@ -76,6 +74,10 @@ time_base_t ms_to_s(time_base_t ms);
 time_base_t s_to_ns(time_base_t s);
 time_base_t s_to_us(time_base_t s);
 time_base_t s_to_ms(time_base_t s);
+
+//**** SLEEP DELAY FUNCTIONS ****//
+void sleep(time_base_t time, time_prec_t prec);
+void sleep_ticks(ticks_t ticks);
 
 //**** PREC TIME ****//
 ptime_t ptime_convert(ptime_t *from, ptime_t *to);
