@@ -26,5 +26,5 @@ pack(lib_list
 
 t3_add_impl_library(t3_audio ${src_list} ${lib_list})
 
-t3_mirrored_target_link_libraries(t3_audio INTERFACE hardware_pwm t3_core t3_io kissfft pocketfft spectrum)
+t3_mirrored_target_link_libraries(t3_audio INTERFACE hardware_pwm t3_io kissfft pocketfft spectrum)
 
