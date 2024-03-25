@@ -58,7 +58,7 @@ static void await_ready(sn76489_t *self, bool value) {
     if (self->rdy != NULL) {
         uint32_t start = time_us_32();
     
-        while (input_pin_get_active(self->rdy) != value && time_us_32() - start < TIMEOUT_US) {
+        while (self->rdy->value.get(self->rdy) != value && time_us_32() - start < TIMEOUT_US) {
             sleep_us(5);
 
             if (time_us_32() - start > TIMEOUT_US) {
@@ -74,7 +74,7 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
 
     if (self->outputs != NULL) {
         for (uint8_t i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
-            gpio_put(self->outputs[i].pin, ((b & (1 << i)) >> i) > 0);
+            self->outputs[i]->value.set(self->outputs[i], ((b & (1 << i)) >> i) > 0);
         }
     } else if (self->shift_reg != NULL) {
         sn74595_write_byte_blocking(self->shift_reg, b);
@@ -84,16 +84,16 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
 
     sleep_us(10);
     if (self->ce != NULL) {
-        output_pin_set_active(self->ce, true);
+        self->ce->is_active.set(self->ce, true);
     }
-    output_pin_set_active(self->we, true);
+    self->we->is_active.set(self->we, true);
 
     await_ready(self, true);
     
     if (self->ce != NULL) {
-        output_pin_set_active(self->ce, false);
+        self->ce->is_active.set(self->ce, false);
     }
-    output_pin_set_active(self->we, false);
+    self->we->is_active.set(self->we, false);
 }
 
 static void init_output_pins(sn76489_t *self) {
@@ -110,26 +110,26 @@ static bool is_disposed(sn76489_t *self) {
     return self->clock == NULL;
 }
 
-sn76489_t *sn76489_create(pin_number_t clock_pin, uint32_t clock_freq, pin_number_t we_pin, pin_number_t ce_pin, 
-    pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
+sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
+    io_pin_t *rdy, sn74595_t *shift_reg, io_pin_t *outputs[8]) {
     sn76489_t *self = (sn76489_t*)talloc(sizeof(sn76489_t));
-    return sn76489_init(self, clock_pin, clock_freq, we_pin, ce_pin, rdy_pin, shift_reg, outputs);
+    return sn76489_init(self, clk, clock_freq, we, ce, rdy, shift_reg, outputs);
 }
 
-sn76489_t *sn76489_init(sn76489_t *self, pin_number_t clock_pin, uint32_t clock_freq, pin_number_t we_pin, pin_number_t ce_pin, 
-    pin_number_t rdy_pin, sn74595_t *shift_reg, output_pin_t outputs[8]) {
+sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
+    io_pin_t *rdy, sn74595_t *shift_reg, io_pin_t *outputs[8]) {
     // !!!REMINDER: Pins from the shift_register must be connected in reverse order to the sn76489
     // (i.e. sn74595.1 -> sn76489.8, sn74595.2 -> sn76489.7, etc.)
     // Maybe the byte creation logic can be reversed to allow the order to match
     
-    self->ce = output_pin_create(ce_pin, false, false);
-    self->we = output_pin_create(we_pin, false, false);
-    self->rdy = input_pin_create(rdy_pin, true);
+    self->ce = ce->output_mode(ce, false, false);
+    self->we = we->output_mode(we, false, false);
+    self->rdy = rdy->input_mode(rdy, true, IO_PULL_DOWN);
     self->outputs = outputs;
     self->shift_reg = shift_reg;
 
-    if (clock_pin != IO_PIN_NULL) {
-        pwmout_create_result_t *result = pwmout_create(clock_pin, 0xffff / 2, clock_freq, false);
+    if (clk != NULL) {
+        pwmout_create_result_t *result = pwmout_create(clk->pin_num, 0xffff / 2, clock_freq, false);
 
         if (result->code != PWMOUT_OK) {
             raise_error_msgf("error creating pwmout: %i", result->code);
@@ -200,24 +200,26 @@ void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
 void sn76489_dispose(sn76489_t *self) {
     if (!is_disposed(self)) {
         pwmout_dispose(self->clock);
-        output_pin_dispose(self->ce);
-        output_pin_dispose(self->we);
-        input_pin_dispose(self->rdy);
+        // io_pin_dispose(self->ce);
+        // io_pin_dispose(self->we);
+        // io_pin_dispose(self->rdy);
         self->clock = NULL;
         self->ce = NULL;
         self->we = NULL;
         self->rdy = NULL;
 
-        if (self->outputs != NULL) {
-            for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
-                output_pin_t p = self->outputs[i];
-                output_pin_dispose(&p);
-            }
-            self->outputs = NULL;
-        }
-        if (self->shift_reg != NULL) {
-            sn74595_dispose(self->shift_reg);
-            self->shift_reg = NULL;
-        }
+        // TODO: should we be disposing components we didn't create?
+        // if (self->outputs != NULL) {
+        //     for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
+        //         io_pin_t p = *self->outputs[i];
+        //         io_pin_dispose(&p);
+        //     }
+        //     self->outputs = NULL;
+        // }
+        // TODO: should we be disposing components we didn't create?
+        // if (self->shift_reg != NULL) {
+        //     sn74595_dispose(self->shift_reg);
+        //     self->shift_reg = NULL;
+        // }
     }
 }
