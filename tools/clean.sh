@@ -1,3 +1,5 @@
-cd ~/src/gtr_pal/
 rm -rf ./build
 mkdir build
+cd build
+cmake ..
+cd ..

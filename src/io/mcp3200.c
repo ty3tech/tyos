@@ -1,11 +1,13 @@
+#if T3_MOD_IO_MCP3200
+
 #include "t3/mcp3200.h"
 
-
-float mcp3200_read_singlef(mcp3200_t *self, int channel) {
+#if HAL_CAPS_SPI
+float mcp3200_read_singlef(mcp3200_t *self, uint8_t channel) {
     return (float)mcp3200_read_single(self, channel) / MCP3200_MAX_SAMPLE_VALUE;
 }
 
-uint16_t mcp3200_read_single(mcp3200_t *self, int channel) {
+uint16_t mcp3200_read_single(mcp3200_t *self, uint8_t channel) {
     if (self->channels == MCP3202) {
         // the first byte transmitted to the A/D converter contains seven leading zeros before the start bit
         self->buf[0] = 0b00000001;
@@ -28,7 +30,7 @@ uint16_t mcp3200_read_single(mcp3200_t *self, int channel) {
     return ((self->buf[1] & 0b00001111) << 8) | self->buf[2];
 }
 
-int mcp3200_readf(mcp3200_t *self, int channel, float *buf, uint32_t len, uint32_t start) {
+int32_t mcp3200_readf(mcp3200_t *self, uint8_t channel, float *buf, uint32_t len, uint32_t start) {
     int read = 0;
     for (int i = 0; i < len; i++) {
         buf[start + i] = mcp3200_read_singlef(self, channel);
@@ -37,7 +39,7 @@ int mcp3200_readf(mcp3200_t *self, int channel, float *buf, uint32_t len, uint32
     return read;
 }
 
-int mcp3200_read(mcp3200_t *self, int channel, uint16_t *buf, uint32_t len, uint32_t start) {
+int32_t mcp3200_read(mcp3200_t *self, uint8_t channel, uint16_t *buf, uint32_t len, uint32_t start) {
     int read = 0;
     for (int i = 0; i < len; i++) {
         buf[start + i] = mcp3200_read_single(self, channel);
@@ -46,7 +48,7 @@ int mcp3200_read(mcp3200_t *self, int channel, uint16_t *buf, uint32_t len, uint
     return read;
 }
 
-mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baudrate) {
+mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint32_t baudrate) {
     return mcp3200_create_spi(model, spi_create(sck, mosi, miso, cs, baudrate));
 }
 
@@ -55,7 +57,7 @@ mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi) {
     return mcp3200_init_spi(self, model, spi);
 }
 
-mcp3200_t *mcp3200_init(mcp3200_t* self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baudrate) {
+mcp3200_t *mcp3200_init(mcp3200_t* self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint32_t baudrate) {
     return mcp3200_init_spi(self, model, spi_create(sck, mosi, miso, cs, baudrate));
 }
 
@@ -76,14 +78,14 @@ mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_t *sp
 }
 
 
-uint mcp3200_get_max_baud_rate(float vcc) {
+uint32_t mcp3200_get_max_baud_rate(float vcc) {
     if (vcc > MCP3200_MAX_VCC || vcc < MCP3200_MIN_VCC) {
         raise_error_msgf("invalid vcc, must be between %f and %f", MCP3200_MIN_VCC, MCP3200_MAX_VCC);
         return 0;
     }
 
     float vccp = (vcc - MCP3200_MIN_VCC) / (MCP3200_MAX_VCC - MCP3200_MIN_VCC);
-    return (uint)(MCP3200_MAX_SAMPLE_RATE_2_7V + ((MCP3200_MAX_SAMPLE_RATE_5V - MCP3200_MAX_SAMPLE_RATE_2_7V) * vccp));
+    return (int32_t)(MCP3200_MAX_SAMPLE_RATE_2_7V + ((MCP3200_MAX_SAMPLE_RATE_5V - MCP3200_MAX_SAMPLE_RATE_2_7V) * vccp));
 }
 
 void mcp3200_dispose(mcp3200_t **mcp3008) {
@@ -116,3 +118,6 @@ input_adc_t *mcp3200_get_pin(mcp3200_t *self, pin_req_t channel) {
 
     return input;
 }
+#endif
+
+#endif

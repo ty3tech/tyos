@@ -1,16 +1,4 @@
-/*
- * (C) Copyright 2021 Larry Milne (https://www.larrycloud.ca)
- *
- * This code is distributed on "AS IS" BASIS,
- * WITHOUT WARRANTINES OR CONDITIONS OF ANY KIND.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- *
- * @author: qawse3dr a.k.a Larry Milne
- */
-
-// This code was adapted from python to C from
-// http://blog.rareschool.com/2021/02/raspberry-pi-pico-project-2-mcp3008.html
+#if T3_MOD_IO_MCP3200
 
 #pragma once
 
@@ -51,16 +39,19 @@ typedef struct {
     uint8_t buf[MCP3200_BUFFER_SIZE];
 } mcp3200_t;
 
-
+#if HAL_CAPS_SPI
 mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi);
-mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baudrate);
 mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_t *spi);
-mcp3200_t *mcp3200_init(mcp3200_t *self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baudrate);
-float mcp3200_read_singlef(mcp3200_t *self, int channel);
-uint16_t mcp3200_read_single(mcp3200_t *self, int channel);
-int mcp3200_readf(mcp3200_t *self, int channel, float *buf, uint32_t len, uint32_t start);
-int mcp3200_read(mcp3200_t *self, int channel, uint16_t *buf, uint32_t len, uint32_t start);
-uint mcp3200_get_max_baud_rate(float vcc);
+mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint32_t baudrate);
+mcp3200_t *mcp3200_init(mcp3200_t *self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint32_t baudrate);
+float mcp3200_read_singlef(mcp3200_t *self, uint8_t channel);
+uint16_t mcp3200_read_single(mcp3200_t *self, uint8_t channel);
+int32_t mcp3200_readf(mcp3200_t *self, uint8_t channel, float *buf, uint32_t len, uint32_t start);
+int32_t mcp3200_read(mcp3200_t *self, uint8_t channel, uint16_t *buf, uint32_t len, uint32_t start);
+uint32_t mcp3200_get_max_baud_rate(float vcc);
 void mcp3200_dispose(mcp3200_t **mcp3008);
 
 input_adc_t *mcp3200_get_pin(mcp3200_t *self, pin_req_t channel);
+#endif
+
+#endif

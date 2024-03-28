@@ -12,6 +12,7 @@
 ; A complete transmision takes ("NUM_DEVICES" * 8 * 2) + 6 "SHIFT_CLK" cycle.
 ; ------------------------------------------------------------------------
 
+
 .program sn74595
 
 ; count of devices in daisy-chain: 1 ... 4

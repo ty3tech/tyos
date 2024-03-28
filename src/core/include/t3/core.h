@@ -1,14 +1,13 @@
 #pragma once
 
-#include "hal_config.h"
-#include "t3/types.h"
+#include "t3/hal/core.h"
 #include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <setjmp.h>
 
-
+/*
 // PROPERTIES
 #define prop(Tval, Tobj, name) \
 struct { \
@@ -56,7 +55,7 @@ typedef struct {
 #define raise_error_msgf(msg, ...) \
     printf("[ERROR] " #msg "\n", __VA_ARGS__)
 
-
+*/
 
 int set_error_handler(jmp_buf *buf);
 // void raise_error_msg(char *msg, ...);

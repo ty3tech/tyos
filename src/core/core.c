@@ -1,13 +1,8 @@
-#include <stdlib.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdarg.h>
-#include <setjmp.h> 
-// #include "pico/stdlib.h"
-// #include "hardware/divider.h"
-// #include "hardware/dma.h"
 #include "t3/core.h"
+#include <stdarg.h>
+#if T3_MOD_CORE_LOG
 #include "t3/log.h"
+#endif
 
 #define __KILOBYTE 1024
 #define __MEGABYTE (__KILOBYTE * 1000)
@@ -26,14 +21,18 @@ size_t __allocated = 0;
 
 static void handle_error(int retval) {
     if (_core_err_handler != NULL) {
-        info("jumping to err_handler: %i", _core_err_handler);
+#if T3_MOD_CORE_LOG
+        // info("jumping to err_handler: %i", _core_err_handler);
+#endif
         longjmp(*_core_err_handler, retval);
     }
 }
 
 int set_error_handler(jmp_buf *buf) {
     _core_err_handler = buf;
-    info("err_handler set to: %i", _core_err_handler);
+#if T3_MOD_CORE_LOG
+    // info("err_handler set to: %i", _core_err_handler);
+#endif
     return setjmp(*_core_err_handler);
 }
 

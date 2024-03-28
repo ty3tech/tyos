@@ -1,3 +1,5 @@
+#if T3_MOD_CORE_TIME
+
 #pragma once
 
 #include "t3/core.h"
@@ -63,6 +65,7 @@ typedef struct {
     time_base_t end;
 } counter_t;
 
+#if HAL_CAPS_TIME
 
 //**** TIME ****//
 ticks_t get_ticks();
@@ -127,3 +130,7 @@ counter_t *stopwatch_create_counter(stopwatch_t *self);
 float counter_per_second(counter_t *self);
 void counter_end(counter_t *self);
 void counter_reset(counter_t *self);
+
+#endif
+
+#endif

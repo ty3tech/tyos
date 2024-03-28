@@ -1,18 +1,20 @@
+#if T3_MOD_IO_SPI
+
 #include "t3/bus.h"
 #include "t3/hal/bus.h"
 
+#if HAL_CAPS_SPI
 
 #define IO_SPI_NO_INSTANCE 0xff
 #define IO_SPI_DEF_BAUDRATE 250000
 
-
 //**** BUS FUNCTIONS ****//
-spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baud) {
+spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint32_t baud) {
     spi_t *self = talloc(sizeof(spi_t));
     return spi_bus_init(self, sck, mosi, miso, cs, baud);
 }
 
-spi_t *spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint baud) {
+spi_t *spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint32_t baud) {
     self->sck = sck;
     self->mosi = mosi;
     self->miso = miso;
@@ -24,7 +26,7 @@ spi_t *spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, 
     return self;
 }
 
-void spi_configure(spi_t *self, uint data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order) {
+void spi_configure(spi_t *self, uint32_t data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order) {
     hal_spi_configure(self->impl, data_bits, cpol, cpha, order);
 }
 
@@ -39,3 +41,7 @@ int spi_write(spi_t *self, uint8_t *buf, size_t len) {
 void spi_dispose(spi_t *self) {
     hal_spi_deinit(self->impl);
 }
+
+#endif
+
+#endif

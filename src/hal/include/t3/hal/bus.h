@@ -1,6 +1,7 @@
+
 #pragma once
 
-#include "t3/core.h"
+#include "t3/hal/core.h"
 #include "t3/hal/io.h"
 
 
@@ -21,8 +22,12 @@ typedef enum {
 } spi_polarity_t;
 
 
-extern void *hal_spi_init(pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint baud);
+#if HAL_CAPS_SPI
+
+extern void *hal_spi_init(pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint32_t baud);
 extern int hal_spi_read_write(void *impl, uint8_t *read_buf, uint8_t *write_buf, size_t len);
 extern int hal_spi_write(void *impl, uint8_t *buf, size_t len);
-extern void hal_spi_configure(void *impl, uint data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order); // necessary?
+extern void hal_spi_configure(void *impl, uint32_t data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order); // necessary?
 extern void hal_spi_deinit(void *impl);
+
+#endif

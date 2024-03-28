@@ -1,7 +1,11 @@
+#if T3_MOD_CORE_RAND
+
 #include "t3/hal/rand.h"
 #include "t3/rand.h"
 #include "t3/log.h"
 
+
+#if HAL_CAPS_RAND
 
 #define E 10
 // TODO: use 128bit calls and cache buffer of unused?
@@ -57,3 +61,7 @@ uint8_t rand_flag(uint8_t min, uint8_t max) {
 bool rand_chance(float chance) {
     return randf() <= chance;
 }
+
+#endif
+
+#endif

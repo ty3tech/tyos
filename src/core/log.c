@@ -1,3 +1,5 @@
+#if T3_MOD_CORE_LOG
+
 #include "t3/log.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -18,7 +20,11 @@ void __validate_def_log() {
     }
 }
 
+#if HAL_CAPS_TIME
 log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buffer) {
+#else
+log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
+#endif
     log_writer_t *log = (log_writer_t*)talloc(sizeof(log_writer_t));
 
     if (def_log == NULL) {
@@ -26,12 +32,14 @@ log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buff
     }
 
     log->assert_on_crit = assert_on_crit;
-    log->clock = clock;
     log->write_buffer = write_buffer;
 
+#if HAL_CAPS_TIME
+    log->clock = clock;
     if (log->clock == NULL) {
         log->clock = stopwatch_create(TIME_PREC_US, true);
     }
+#endif
 
     if (log->write_buffer == NULL) {
         log->write_buffer = (char*)talloc(sizeof(char) * DEF_WRITE_BUFFER_SIZE);
@@ -68,7 +76,12 @@ void log_write(log_writer_t *log, log_severity_t severity, int code, const char 
 
     // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
-    printf("[%s](%i) %s\n", tag, log->clock->last_frame, log->write_buffer);
+#if HAL_CAPS_TIME
+    if (log->clock != NULL) {
+        printf("[%s](%i) %s\n", tag, log->clock->last_frame, log->write_buffer);
+    } else
+#endif
+        printf("[%s] %s\n", tag, log->write_buffer);
     va_end(valist);
 }
 
@@ -131,3 +144,5 @@ void fatal(int code, const char *msg, ...) {
     va_start(valist, msg);
     log_write(def_log, LOG_FATAL, code, msg, valist);
 }
+
+#endif

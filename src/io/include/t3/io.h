@@ -20,21 +20,33 @@ typedef struct __led {
 void never_reset_pin_number(uint8_t pin_number);
 
 
+#if HAL_CAPS_IO_PINS
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t * io_pin_output(io_pin_t *self, bool active_high, bool init_value);
-io_pin_t * io_pin_input(io_pin_t *self, bool active_high, int8_t pull);
+io_pin_t * io_pin_input(io_pin_t *self, bool active_high, io_pull_t pull);
 void io_pin_dispose(io_pin_t *pin);
 
+//**** LED ****//
+void led_toggle(led_t *self);
+led_t *led_init(led_t *self, io_pin_t *pin, bool init_active);
+
+//**** IRQ ****//
+#if HAL_CAPS_IRQ
+void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
+void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
+#endif
+
+#endif
+
+#if HAL_CAPS_ADC
 /**** ADC FUNCTIONS ****/
 input_adc_t *input_adc_create(adc_channel_t ch);
 input_adc_t *input_adc_init(input_adc_t *self, adc_channel_t ch);
 float input_adc_get_value(input_adc_t *self);
 void input_adc_dispose(input_adc_t **self);
 uint32_t adc_calc_clock_div(uint32_t sample_rate);
+#endif
 
-//**** LED ****//
-void led_toggle(led_t *self);
-led_t *led_init(led_t *self, io_pin_t *pin, bool init_active);
 

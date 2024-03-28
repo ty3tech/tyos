@@ -1,3 +1,5 @@
+#if T3_MOD_CORE_MATH
+
 #pragma once
 
 #include "t3/core.h"
@@ -25,13 +27,12 @@ typedef struct {
     float value;
 } avg_t;
 
-
-
 typedef struct {
     float x;
     float y;
 } vector2_t;
 
+#if T3_MOD_CORE_PLOT
 typedef struct {
     float x;
     float y;
@@ -46,6 +47,7 @@ typedef struct {
     vector2_t *yconstraint;
     uint8_t size;
 } plot_t;
+#endif
 
 typedef struct {
     funcf func;
@@ -92,3 +94,5 @@ divmodf_result_t divmodf(float a, float b);
 divmodu32_result_t divmodu32(uint32_t a, uint32_t b);
 
 extern funcf log7f;
+
+#endif

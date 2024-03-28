@@ -1,8 +1,6 @@
 #pragma once
 
-#include "t3/core.h"
-
-
+#include "t3/hal/core.h"
 
 typedef enum {
     BIT_ORDER_MSB = 1,
@@ -34,11 +32,11 @@ typedef enum {
 } io_event_t;
 
 // TODO: differentiate between optional and required pins in functions?
-typedef int pin_number_t;
-typedef int pin_opt_t;
-typedef uint pin_req_t;
+typedef int32_t pin_number_t;
+typedef int32_t pin_opt_t;
+typedef uint32_t pin_req_t;
 
-typedef uint adc_channel_t;
+typedef uint32_t adc_channel_t;
 
 static const pin_number_t IO_PIN_NULL = -1;
 
@@ -49,7 +47,7 @@ struct __io_pin {
     io_dir_t dir;
     io_pull_t pull;
     struct __io_pin *(*output_mode)(struct __io_pin *self, bool active_high, bool init_value);
-    struct __io_pin *(*input_mode)(struct __io_pin *self, bool active_high, io_pull_t io_pull_t);
+    struct __io_pin *(*input_mode)(struct __io_pin *self, bool active_high, io_pull_t pull);
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
 };
@@ -63,18 +61,28 @@ struct __input_adc {
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
+#if HAL_CAPS_IO_PINS
 
 extern void hal_io_pin_init(pin_number_t pin_num);
-extern void hal_io_pin_write_blocking(pin_number_t pin_num, bool value);
-extern bool hal_io_pin_read_blocking(pin_number_t pin_num);
+extern void hal_io_pin_write(pin_number_t pin_num, bool value);
+extern bool hal_io_pin_read(pin_number_t pin_num);
+// extern void hal_io_pin_config(pin_number_t pin_num, io_dir_t dir, io_pull_t pull, bool value);
 extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
 extern void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
 extern void hal_io_pin_deinit(pin_number_t pin_num);
 
+#if HAL_CAPS_IRQ
 extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
 extern void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
+#endif
+
+#endif
+
+#if HAL_CAPS_ADC
 
 extern void hal_adc_init(adc_channel_t channel);
 extern float hal_adc_readf(adc_channel_t channel);
 extern uint32_t hal_adc_calc_clock_div(uint32_t sample_rate);
 extern void hal_adc_deinit(adc_channel_t channel);
+
+#endif

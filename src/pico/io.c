@@ -25,7 +25,7 @@ void hal_io_pin_init(pin_number_t pin_num) {
     gpio_init(pin_num);
 }
 
-void hal_io_pin_write_blocking(pin_number_t pin_num, bool value) {
+void hal_io_pin_write(pin_number_t pin_num, bool value) {
     if (!__dir_matches(gpio_get_dir(pin_num), IO_DIR_OUT)) {
         // TODO: make this optional? adds overhead and can be the users responsibility
         gpio_set_dir(pin_num, true);
@@ -33,7 +33,7 @@ void hal_io_pin_write_blocking(pin_number_t pin_num, bool value) {
     gpio_put(pin_num, value);
 }
 
-bool hal_io_pin_read_blocking(pin_number_t pin_num) {
+bool hal_io_pin_read(pin_number_t pin_num) {
     if (!__dir_matches(gpio_get_dir(pin_num), IO_DIR_IN)) {
         // TODO: make this optional? adds overhead and can be the users responsibility
         gpio_set_dir(pin_num, false);

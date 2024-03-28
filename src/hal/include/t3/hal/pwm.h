@@ -1,7 +1,7 @@
 #pragma once
 
-#include "t3/core.h"
-#include "t3/io.h"
+#include "t3/hal/core.h"
+#include "t3/hal/io.h"
 
 
 
@@ -29,9 +29,13 @@ typedef struct  {
 } pwmout_t;
 
 
+#if HAL_CAPS_PWM
+
 extern pwmout_result_t hal_pwm_create(pwmout_t *self, io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency);
 extern void hal_pwm_set_chan_level(pwmout_t *self, uint16_t compare_count);
 extern void hal_pwmout_set_duty_cycle(pwmout_t *self, uint16_t duty);
 extern void hal_pwmout_set_top(pwmout_t *self, uint16_t top);
 extern void hal_pwmout_set_frequency(pwmout_t *self, uint32_t frequency);
 extern void hal_pwm_deinit(pwmout_t *pwm_out);
+
+#endif

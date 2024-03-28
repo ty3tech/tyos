@@ -1,6 +1,4 @@
-t3_add_headers_library(spectrum)
-
-pack(src_list
+t3_add_library(spectrum
     # ${CMAKE_CURRENT_LIST_DIR}/alsa.c
     # ${CMAKE_CURRENT_LIST_DIR}/cqt.c
     # ${CMAKE_CURRENT_LIST_DIR}/mmap_file.c
@@ -12,6 +10,8 @@ pack(src_list
     ${CMAKE_CURRENT_LIST_DIR}/window.c
 )
 
-t3_add_impl_library(spectrum ${src_list})
-
-t3_mirrored_target_link_libraries(spectrum INTERFACE t3_fft pocketfft kissfft)
+t3_target_link_libraries(spectrum 
+    t3_fft 
+    pocketfft 
+    kissfft
+)

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "t3/core.h"
+#include "t3/hal/core.h"
 
 
 typedef double time_base_t;
@@ -8,5 +8,10 @@ typedef uint64_t ticks_t;
 typedef uint32_t frame_t;
 
 
+#if HAL_CAPS_TIME
+
 extern ticks_t hal_get_ticks();
 extern void hal_sleep(uint64_t ticks);
+
+
+#endif

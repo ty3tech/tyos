@@ -1,8 +1,11 @@
+#if T3_MOD_IO_LCD
+
 #include "t3/lcd.h"
 #include "t3/log.h"
 
 // https://github.com/stirback/LCDDriver/tree/master
 
+#if HAL_CAPS_IO_PINS
 
 void __lcd_enable(lcd_t *self) {
     self->en->value.set(self->en, true);
@@ -270,3 +273,7 @@ lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     // __lcd_send_cmd(self, 0b00001110); //Turn on display
     return self;
 }
+
+#endif
+
+#endif

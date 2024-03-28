@@ -1,7 +1,11 @@
+#if T3_MOD_CORE_TIME
+
 #include "t3/time.h"
 #include "t3/log.h"
 #include "t3/math.h"
 #include "t3/hal/time.h"
+
+#if HAL_CAPS_TIME
 
 plot_t freq_curve = {
     .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
@@ -318,3 +322,7 @@ float counter_per_second(counter_t *self) {
             stopwatch_now(self->clock) - self->start, TIME_PREC_S));
     }
 }
+
+#endif
+
+#endif

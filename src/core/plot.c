@@ -1,3 +1,5 @@
+#if T3_MOD_CORE_PLOT
+
 #include "t3/math.h"
 #include "t3/log.h"
 
@@ -180,3 +182,5 @@ void plot_dispose(plot_t **plot) {
         plot = NULL;
     }
 }
+
+#endif

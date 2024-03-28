@@ -1,3 +1,5 @@
+#if T3_MOD_IO_CONTROLS
+
 #pragma once
 
 #include "t3/core.h"
@@ -107,7 +109,6 @@ typedef struct {
 
 typedef struct {
     uint16_t __nid;
-    stopwatch_t *clock;
     ctrl_t **ctrls;
     uint8_t nctrls;
     bool irq_enabled;
@@ -115,6 +116,7 @@ typedef struct {
     uint8_t nirq_reg;
 } ctrl_mgr_t;
 
+#if HAL_CAPS_IO_PINS
 //**** BUTTON ****//
 btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq);
 void btn_dispose(btn_ctrl_t *self);
@@ -131,9 +133,11 @@ bool sw2_get_value(sw2_ctrl_t *self);
 rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, bool use_irq);
 void rot_dispose(rot_ctrl_t *self);
 
-
 //**** CONTROL MANAGER ****//
-void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq);
+void ctrl_mgr_init(board_t *board, bool enable_irq);
 void ctrl_mgr_update();
 
 extern ctrl_mgr_t ctrl_mgr;
+#endif
+
+#endif

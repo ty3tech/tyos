@@ -1,3 +1,5 @@
+#if T3_MOD_CORE_EVENTS
+
 #pragma once
 
 #include "t3/core.h"
@@ -30,3 +32,5 @@ void event_subscribe(event_t *event, event_callback_d callback);
 bool event_unsubscribe(event_t *event, event_callback_d callback);
 void event_emit(event_t *event, void *sender, void *args);
 void event_dispose(event_t **event);
+
+#endif

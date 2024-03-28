@@ -1,3 +1,5 @@
+#if T3_MOD_IO_CONTROLS
+
 #include "t3/controls.h"
 #include "t3/log.h"
 
@@ -6,8 +8,7 @@
 
 #define CTRL_IRQ_ALL_EVENTS GPIO_LEVEL_HIGH | GPIO_LEVEL_LOW | GPIO_EDGE_RISE | GPIO_EDGE_FALL
 
-void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq) {
-    ctrl_mgr.clock = clock;
+void ctrl_mgr_init(board_t *board, bool enable_irq) {
     ctrl_mgr.ctrls = NULL;
     ctrl_mgr.nctrls = 0;
     ctrl_mgr.__nid = 0;
@@ -20,10 +21,10 @@ void ctrl_mgr_init(board_t *board, stopwatch_t *clock, bool enable_irq) {
     }
 }
 
-void ctrl_mgr_update() {
+void ctrl_mgr_update(stopwatch_t *clock) {
     for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
         if (ctrl_mgr.ctrls[i]->update != NULL) {
-            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], ctrl_mgr.clock);
+            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], clock);
         }
     }
 }
@@ -67,9 +68,9 @@ bool __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callb
         ctrl_mgr.irq_reg[pin_num].event_mask = event_mask;
 
         if (ctrl_mgr.nirq_reg == 0) {
-            hal_io_irq_configure(pin_num, event_mask, true, &__ctrl_irq_handler);
+            io_irq_configure(pin_num, event_mask, true, &__ctrl_irq_handler);
         } else {
-            hal_io_irq_set_enabled(pin_num, event_mask, true);
+            io_irq_set_enabled(pin_num, event_mask, true);
         }
         ctrl_mgr.nirq_reg++;
 
@@ -89,9 +90,9 @@ bool __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
             ctrl_mgr.nirq_reg--;
 
             if (ctrl_mgr.nirq_reg == 0) {
-                hal_io_irq_configure(pin_num, CTRL_IRQ_ALL_EVENTS, false, NULL);
+                io_irq_configure(pin_num, CTRL_IRQ_ALL_EVENTS, false, NULL);
             } else {
-                hal_io_irq_set_enabled(pin_num, CTRL_IRQ_ALL_EVENTS, false);
+                io_irq_set_enabled(pin_num, CTRL_IRQ_ALL_EVENTS, false);
             }
         }
     }
@@ -278,3 +279,5 @@ void rot_dispose(rot_ctrl_t *self) {
         __ctrl_unreg_irq(&self->base, self->a->pin_num);
     }
 }
+
+#endif

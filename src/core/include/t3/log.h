@@ -1,3 +1,5 @@
+#if T3_MOD_CORE_LOG
+
 #pragma once
 
 #include "t3/core.h"
@@ -14,12 +16,18 @@ typedef enum {
 
 typedef struct {
     bool assert_on_crit;
+#if HAL_CAPS_TIME
     stopwatch_t *clock;
+#endif
     char *write_buffer;
 } log_writer_t;
 
 
+#if HAL_CAPS_TIME
 log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buffer);
+#else
+log_writer_t *log_init(bool assert_on_crit, char *write_buffer);
+#endif
 void log_write(log_writer_t *log, log_severity_t severity, int code, const char *msg, va_list valist);
 void log_debug(log_writer_t *log, char *msg, ...);
 void debug(const char *msg, ...);
@@ -31,3 +39,5 @@ void log_error(log_writer_t *log, int code, char *msg, ...);
 void error(int code, const char *msg, ...);
 void log_fatal(log_writer_t *log, int code, char *msg, ...);
 void fatal(int code, const char *msg, ...);
+
+#endif

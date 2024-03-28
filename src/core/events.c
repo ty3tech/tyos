@@ -1,3 +1,5 @@
+#if T3_MOD_CORE_EVENTS
+
 #include "t3/events.h"
 
 
@@ -65,3 +67,5 @@ void event_dispose(event_t **event) {
         event = NULL;
     }
 }
+
+#endif

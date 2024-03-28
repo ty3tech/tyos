@@ -1,0 +1,88 @@
+if (NOT TARGET _t3_configure_marker)
+    add_library(_t3_configure_marker INTERFACE)
+
+    set(T3_HAL_CAPS "")
+    set(T3_MODS "")
+    set(T3_HAL_CAPS_ENABLED "")
+    set(T3_MODS_ENABLED "")
+
+    define_property(GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
+    define_property(GLOBAL PROPERTY T3_MODS_ENABLED)
+
+    list(APPEND T3_HAL_CAPS
+        HAL_CAPS_TIME
+        HAL_CAPS_DIVIDER
+        HAL_CAPS_RAND
+        HAL_CAPS_IO_PINS
+        HAL_CAPS_IRQ
+        HAL_CAPS_SPI
+        HAL_CAPS_ADC
+        HAL_CAPS_MATH
+        HAL_CAPS_PIO
+        HAL_CAPS_UART
+        HAL_CAPS_I2C
+    )
+
+
+    list(APPEND T3_MODS
+        #CORE
+        T3_MOD_CORE_LOG
+        T3_MOD_CORE_EVENTS
+        T3_MOD_CORE_MATH
+        T3_MOD_CORE_PLOT
+        T3_MOD_CORE_RAND
+        T3_MOD_CORE_TIME
+        #IO
+        T3_MOD_IO_SPI
+        T3_MOD_IO_CONTROLS
+        T3_MOD_IO_LCD
+        T3_MOD_IO_MCP3200
+        T3_MOD_IO_PEAK_DETECT
+        T3_MOD_IO_PWM
+        T3_MOD_IO_SN74595
+        #AUDIO
+        T3_MOD_AUDIO_EFFECTS
+        T3_MOD_AUDIO_FREQ_MON
+        T3_MOD_AUDIO_MUSIC
+        T3_MOD_AUDIO_PLAYBACK
+        T3_MOD_AUDIO_SN74689
+        T3_MOD_AUDIO_SONG
+        T3_MOD_AUDIO_SOUND
+        T3_MOD_AUDIO_SPECTRUM
+    )
+
+    function(t3_configure_target target)
+        log("configuring target: ${target}")
+
+        get_property(mods_list GLOBAL PROPERTY T3_MODS_ENABLED)
+        get_property(caps_list GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
+
+        log("MODS_ENABLED: ${mods_list}")
+        log("HAL_CAPS: ${caps_list}")
+
+        foreach(MOD ${T3_MODS})
+            list(FIND mods_list ${MOD} INDEX)
+            
+            if(${INDEX} GREATER -1)
+                log("    enabling module: ${MOD}")
+                # add_compile_definitions(${MOD}=1)
+                target_compile_definitions(${target} PUBLIC ${MOD}=1)
+            else()
+                log("    disabling module: ${MOD}")
+                target_compile_definitions(${target} PUBLIC ${MOD}=0)
+            endif()
+        endforeach()
+
+        foreach(CAP ${T3_HAL_CAPS})
+            list(FIND caps_list ${CAP} INDEX)
+            if(${INDEX} GREATER -1)
+                log("   enabling hal_cap: ${CAP}")
+                # add_compile_definitions(${CAP})
+                target_compile_definitions(${target} PUBLIC ${CAP})
+            else()
+                log("   disabling hal_cap: ${CAP}")
+                # target_compile_definitions(${target} ${CAP}=0)
+            endif()
+        endforeach()
+    endfunction(t3_configure_target)
+ endif()
