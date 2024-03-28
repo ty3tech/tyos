@@ -1,1 +1,1 @@
-minicom -b 115200 -o -D /dev/serial0
+minicom -b 115200 -w -o -D /dev/serial0

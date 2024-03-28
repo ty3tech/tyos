@@ -1,7 +1,7 @@
 #pragma once
 
-#define F_CPU 16000000
-#define BAUD 9600
+#define F_CPU 16000000UL
+#define BAUD 115200
 
 #define HAL_AVR
 #define __AVR_ATmega324P__

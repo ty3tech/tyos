@@ -78,10 +78,10 @@ void log_write(log_writer_t *log, log_severity_t severity, int code, const char 
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
 #if HAL_CAPS_TIME
     if (log->clock != NULL) {
-        printf("[%s](%i) %s\n", tag, log->clock->last_frame, log->write_buffer);
+        printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
     } else
 #endif
-        printf("[%s] %s\n", tag, log->write_buffer);
+        printf("[%s] %s\r\n", tag, log->write_buffer);
     va_end(valist);
 }
 

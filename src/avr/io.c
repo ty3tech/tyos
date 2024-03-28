@@ -1,8 +1,6 @@
 #include "t3/avr/core.h"
 #include "t3/hal/io.h"
 #include <avr/io.h>
-#include <avr/common.h>
-#include <util/setbaud.h>
 
 
 // DDxn PORTxn  PUD I/O     Pull-up Comment
