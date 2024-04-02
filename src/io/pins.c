@@ -1,4 +1,4 @@
-#include "t3/io.h"
+#include "t3/io/pins.h"
 #include "t3/log.h"
 
 
@@ -20,7 +20,16 @@ void never_reset_pin_number(uint8_t pin_number) {
 #if HAL_CAPS_IO_PINS
 
 //**** IO PIN ****//
-bool __io_pin_get_value(io_pin_t *self) {
+void io_pin_set_value(io_pin_t *self, bool value) {
+    debug("set pin %i to %i", self->pin_num, value);
+    if (self->dir != IO_DIR_OUT) {
+        io_pin_output(self, self->active_high, value);
+    } else {
+        hal_io_pin_write(self->pin_num, value);
+    }
+}
+
+bool io_pin_get_value(io_pin_t *self) {
     io_pin_input(self, self->active_high, self->pull);
     return hal_io_pin_read(self->pin_num);
 }
@@ -29,24 +38,13 @@ bool __io_pin_get_active(io_pin_t *self) {
     return self->value.get(self) == self->active_high;
 }
 
-void __io_pin_set_value(io_pin_t *self, bool value) {
-    if (self->dir != IO_DIR_OUT) {
-        io_pin_output(self, self->active_high, value);
-    } else {
-        hal_io_pin_write(self->pin_num, value);
-    }
-}
-
-void __io_pin_set_active(io_pin_t *self, bool value) {
-    self->value.set(self, value == self->active_high);
-}
-
 io_pin_t *io_pin_output(io_pin_t *self, bool active_high, bool init_value) {
     if (self->dir != IO_DIR_OUT) {
         hal_io_pin_set_dir(self->pin_num, IO_DIR_OUT);
         self->dir = IO_DIR_OUT;
         self->pull = IO_PULL_FLOAT;
     }
+    
     self->active_high = active_high;
     self->value.set(self, init_value);
     return self;
@@ -63,6 +61,11 @@ io_pin_t *io_pin_input(io_pin_t *self, bool active_high, io_pull_t pull) {
     return self;
 }
 
+void __io_pin_set_active(io_pin_t *self, bool value) {
+    self->value.set(self, value == self->active_high);
+}
+
+
 io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
     io_pin_t *self = talloc(sizeof(io_pin_t));
     return io_pin_init(self, parent, pin, active_high);
@@ -76,10 +79,10 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
     self->parent = parent;
     self->is_active.get = &__io_pin_get_active;
     self->is_active.set = &__io_pin_set_active;
-    self->value.get = NULL;
-    self->value.set = NULL;
-    self->input_mode = NULL;
-    self->output_mode = NULL;
+    self->value.get = &io_pin_get_value;
+    self->value.set = &io_pin_set_value;
+    self->input_mode = &io_pin_input;
+    self->output_mode = &io_pin_output;
     return self;
 }
 
@@ -114,17 +117,7 @@ led_t *led_init(led_t *self, io_pin_t *pin, bool init_active) {
 }
 
 
-//**** BOARD FUNCTIONS ****//
-io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
-    io_pin_init(pin, self, pin_num, active_high);
-    pin->value.get = &__io_pin_get_value;
-    pin->value.set = &__io_pin_set_value;
-    pin->input_mode = &io_pin_input;
-    pin->output_mode = &io_pin_output;
-    hal_io_pin_init(pin->pin_num);
-    return pin;
-}
-
+//** IRQ **//
 #if HAL_CAPS_IRQ
 void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
     hal_io_irq_configure(pin_num, event_mask, enabled, handler);

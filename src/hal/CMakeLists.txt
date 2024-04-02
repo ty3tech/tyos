@@ -1,12 +1,12 @@
-t3_add_library(t3_hal
-    hal.c
-)
+# t3_add_library(t3_hal
+#     hal.c
+# )
 
-t3_configure_target(t3_hal)
+# t3_configure_target(t3_hal)
 
-t3_target_link_libraries(t3_hal
-    t3_config
-)
+# t3_target_link_libraries(t3_hal
+#     t3_config
+# )
 
 # pack(src_list
 #     # ${CMAKE_CURRENT_LIST_DIR}/board.c

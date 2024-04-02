@@ -3,7 +3,7 @@
 
 #define init_pin(pin_num) \
     self->base.gpio[pin_num] = board_init_io_pin(&self->base, &self->gp##pin_num, pin_num, true); \
-    sleep_us(100); \
+    sleep_us(100);  // necessary?\
 
 void pico_board_init(pico_board_t *self) {
     self->base.io_pin_cnt = 28;

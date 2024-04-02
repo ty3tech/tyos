@@ -1,10 +1,11 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/log.h"
 #include "t3/math.h"
-#include "t3/music.h"
-#include "t3/playback.h"
-#include "t3/controls.h"
+#include "t3/audio/music.h"
+#include "t3/audio/playback.h"
+#include "t3/io/controls.h"
 
 typedef struct {
     bool was_on;

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/music.h"
-#include "t3/sound.h"
-#include "t3/playback.h"
+#include "t3/audio/music.h"
+#include "t3/audio/sound.h"
+#include "t3/audio/playback.h"
 
 
 #define SCALE_NOTE_LENGTH EIGHTH_NOTE

@@ -9,7 +9,7 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #ifndef TRANS_H
 #define TRANS_H
 
-#include "t3/fft.h"
+#include "t3/shared/fft.h"
 
 struct trans {
 	void (*free)(struct trans *);

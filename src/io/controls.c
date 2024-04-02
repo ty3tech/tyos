@@ -1,6 +1,6 @@
 #if T3_MOD_IO_CONTROLS
 
-#include "t3/controls.h"
+#include "t3/io/controls.h"
 #include "t3/log.h"
 
 #define ROT_DEBOUNCE_RATE_MS 50.0

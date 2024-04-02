@@ -9,7 +9,7 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #ifndef WINDOW_H
 #define WINDOW_H
 
-#include "t3/fft.h"
+#include "t3/shared/fft.h"
 
 fft_real_t sinc(fft_real_t);
 fft_real_t rect(fft_real_t, fft_real_t, fft_real_t);

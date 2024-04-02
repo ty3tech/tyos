@@ -1,6 +1,6 @@
 #if T3_MOD_IO_LCD
 
-#include "t3/lcd.h"
+#include "t3/io/lcd.h"
 #include "t3/log.h"
 
 // https://github.com/stirback/LCDDriver/tree/master

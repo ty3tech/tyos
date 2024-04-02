@@ -3,8 +3,8 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/io.h"
-#include "t3/bus.h"
+#include "t3/io/pins.h"
+#include "t3/io/bus.h"
 
 #define MCP3200_MAX_VCC 5.5
 #define MCP3200_MIN_VCC 2.7

@@ -2,7 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/events.h"
-#include "t3/sound.h"
+#include "t3/audio/sound.h"
 
 
 #define PLUGINS_PER_CHANNEL 6

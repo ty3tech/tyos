@@ -2,7 +2,7 @@
 
 // #include "t3/core.h"
 // #include "pico/sem.h"
-// #include "t3/io.h"
+// #include "t3/io/pins.h"
 
 
 // #define IDLE_ELAPSED .05

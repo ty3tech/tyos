@@ -1,9 +1,9 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/io.h"
-#include "t3/pwm.h"
-#include "t3/sn74595.h"
+#include "t3/io/pins.h"
+#include "t3/io/pwm.h"
+#include "t3/io/sn74595.h"
 
 
 #define SN76489_NUM_CHANNELS        4

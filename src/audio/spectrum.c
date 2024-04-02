@@ -1,4 +1,4 @@
-#include "t3/spectrum.h"
+#include "t3/audio/spectrum.h"
 #include "t3/math.h"
 #include "t3/log.h"
 // TODO: HAL

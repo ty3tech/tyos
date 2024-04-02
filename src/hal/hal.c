@@ -1,1 +1,0 @@
-#include "t3/hal/board.h"

@@ -6,7 +6,6 @@
 
 
 typedef struct __io_pin io_pin_t;
-typedef struct __board board_t;
 typedef struct __input_adc input_adc_t;
 
 
@@ -24,6 +23,8 @@ void never_reset_pin_number(uint8_t pin_number);
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin_num, bool active_high);
+void io_pin_set_value(io_pin_t *self, bool value);
+bool io_pin_get_value(io_pin_t *self);
 io_pin_t * io_pin_output(io_pin_t *self, bool active_high, bool init_value);
 io_pin_t * io_pin_input(io_pin_t *self, bool active_high, io_pull_t pull);
 void io_pin_dispose(io_pin_t *pin);

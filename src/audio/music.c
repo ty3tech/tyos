@@ -1,8 +1,7 @@
-#include "hardware/divider.h" 
 // TODO: HAL
 #include "t3/math.h"
 #include "t3/rand.h"
-#include "t3/music.h"
+#include "t3/audio/music.h"
 #include "t3/log.h"
 
 #define SCALE_PENTATONIC_LEN 5

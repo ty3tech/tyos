@@ -1,6 +1,6 @@
 #if T3_MOD_IO_PWM
 
-#include "t3/pwm.h"
+#include "t3/io/pwm.h"
 
 
 

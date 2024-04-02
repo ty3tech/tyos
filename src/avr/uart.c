@@ -1,11 +1,8 @@
 // https://www.appelsiini.net/2011/simple-usart-with-avr-libc/
 
-
-
 #include "t3/avr/core.h"
 #include "t3/hal/uart.h"
 #include "t3/avr/uart.h"
-#include <avr/io.h>
 #include <util/setbaud.h>
 
 

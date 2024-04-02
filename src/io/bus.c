@@ -1,6 +1,6 @@
 #if T3_MOD_IO_SPI
 
-#include "t3/bus.h"
+#include "t3/io/bus.h"
 #include "t3/hal/bus.h"
 
 #if HAL_CAPS_SPI

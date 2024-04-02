@@ -5,7 +5,7 @@
 // https://github.com/stirback/LCDDriver/tree/master
 
 #include "t3/core.h"
-#include "t3/io.h"
+#include "t3/io/pins.h"
 
 #define LCD_DATA_PIN_COUNT 8
 #define LCD_DDRAM_ADDR_MIN 0x00

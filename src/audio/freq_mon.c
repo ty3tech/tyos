@@ -1,4 +1,4 @@
-// #include "t3/freq_mon.h"
+// #include "t3/audio/freq_mon.h"
 
 // freq_mon_t *_freq_mon_current = NULL;
 // uint8_t _freq_mon_instances_count = 0;

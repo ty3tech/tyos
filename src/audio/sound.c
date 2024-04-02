@@ -1,4 +1,4 @@
-#include "t3/sound.h"
+#include "t3/audio/sound.h"
 #include "t3/log.h"
 
 

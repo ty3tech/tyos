@@ -6,7 +6,7 @@
 #include "t3/time.h"
 #include "t3/events.h"
 #include "t3/math.h"
-#include "t3/io.h"
+#include "t3/io/pins.h"
 #include <stdarg.h>
 
 

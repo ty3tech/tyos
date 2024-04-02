@@ -3,7 +3,9 @@
 #pragma once
 
 #include "t3/core.h"
+#if HAL_CAPS_TIME
 #include "t3/time.h"
+#endif
 
 
 typedef enum {

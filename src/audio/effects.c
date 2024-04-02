@@ -1,5 +1,4 @@
-#include "t3/effects.h"
-#include "t3/log.h"
+#include "t3/audio/effects.h"
 
 
 //**** ENVELOPE ****//

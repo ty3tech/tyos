@@ -1,6 +1,6 @@
 #if T3_MOD_IO_PEAK_DETECT
 
-#include "t3/peak_detect.h"
+#include "t3/io/peak_detect.h"
 #include <math.h>
 
 #define PEAK_DETECT_DEBUG 0

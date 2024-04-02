@@ -2,7 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/math.h"
-#include "t3/fft.h"
+#include "t3/shared/fft.h"
 #include "t3/lib/spectrum/trans.h"
 #ifdef FFT_IMPL_KISSFFT
 #include "t3/lib/kiss_fft.h"

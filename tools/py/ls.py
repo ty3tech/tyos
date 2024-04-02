@@ -4,6 +4,8 @@ import pathlib
 import traceback
 
 
+spacer = "    "
+
 class PathNode:
     def __init__(self, path: str | pathlib.Path):
         if isinstance(path, PathNode):
@@ -46,6 +48,10 @@ class PathNode:
     def name(self):
         return self.path.name
     
+    @property 
+    def name_without_ext(self):
+        return self.path.name.replace(f".{self.ext}", "")
+    
     @property
     def exists(self):
         return self.__exists
@@ -73,10 +79,17 @@ class PathNode:
     def print(self, incl_path = True, verbose = True) -> str:
         return f"{self.path.absolute() if incl_path else self.name}\t{self.size if verbose else ''}"
 
+    def read_all(self) -> str:
+        with open(self.path, "r") as file:
+            return file.read()
+    
+    def read_lines(self) -> list[str]:
+        with open(self.path, "r") as file:
+            return file.readlines()
+
     def __str__(self) -> str:
         return self.print()
     
-spacer = "    "
 
 def is_ignored(ignore, path: pathlib.Path):
     if not path.is_file() and not path.is_dir():
@@ -97,6 +110,14 @@ def is_ignored(ignore, path: pathlib.Path):
                 return True
     return False
 
+
+
+class WalkResult:
+    def __init__(self, path: PathNode, depth: int):
+        self.path = path
+        self.depth = depth
+        
+        
 def __walk(root, depth = 0, ignore = None, on_node = None):
     path = None
     try:
@@ -115,7 +136,7 @@ def __walk(root, depth = 0, ignore = None, on_node = None):
             else:
                 # print(f"found child: {path}")
                 pnode = PathNode(path)
-                yield pnode
+                yield WalkResult(pnode, depth)
                 if on_node:
                     on_node(pnode)
                 
@@ -139,7 +160,7 @@ def walk(root, ignore = None, on_node = None):
         
     if exists(root):
         pnode = PathNode(root)
-        yield pnode
+        yield WalkResult(pnode, 0)
         if on_node:
             on_node(pnode)
 

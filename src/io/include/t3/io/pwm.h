@@ -3,7 +3,7 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/io.h"
+#include "t3/io/pins.h"
 #include "t3/hal/pwm.h"
 
 

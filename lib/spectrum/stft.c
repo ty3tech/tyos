@@ -8,7 +8,7 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include "t3/fft.h"
+#include "t3/shared/fft.h"
 #ifdef FFT_IMPL_KISSFFT
 #include "t3/lib/kiss_fft.h"
 #include "t3/lib/kiss_fftr.h"

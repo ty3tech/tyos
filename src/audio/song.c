@@ -1,4 +1,4 @@
-#include "t3/song.h"
+#include "t3/audio/song.h"
 #include "t3/rand.h"
 #include "t3/log.h"
 

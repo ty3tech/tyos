@@ -2,8 +2,8 @@
 
 #include <avr/io.h>
 
-#define F_CPU 16000000UL
-#define BAUD 115200
+// #define F_CPU 16000000UL
+// #define BAUD 115200
 
 int uart_write_byte(char b, FILE *stream);
 int uart_read_byte(FILE *stream);

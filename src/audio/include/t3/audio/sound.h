@@ -1,9 +1,9 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/music.h"
+#include "t3/audio/music.h"
 #include "t3/time.h"
-#include "t3/sn76489.h"
+#include "t3/audio/sn76489.h"
 
 #define VOLUME_LOG_RANGE_INPUT 1096.0
 #define VOLUME_LOG_RANGE_OUTPUT 7.0

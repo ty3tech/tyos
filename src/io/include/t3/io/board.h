@@ -1,8 +1,8 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/io.h"
-#include "t3/uart.h"
+#include "t3/io/pins.h"
+#include "t3/io/uart.h"
 #include "t3/hal/board.h"
 
 

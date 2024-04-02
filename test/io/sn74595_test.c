@@ -1,4 +1,4 @@
-#include "t3/io.h"
+#include "t3/io/pins.h"
 
 void test_595(sn74595_t *shift_reg) {
     uint8_t data = 0;

@@ -3,6 +3,8 @@ lib/stftbx
 lib/stk
 .venv
 __pycache__
+sdk
+cmake/stm32
 
 # Prerequisites
 *.d

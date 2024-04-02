@@ -3,7 +3,7 @@
 
 #if T3_MOD_SN74595
 
-#include "t3/sn74595.h"
+#include "t3/io/sn74595.h"
 #include "t3/log.h"
 
 
