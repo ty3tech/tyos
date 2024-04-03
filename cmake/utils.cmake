@@ -1,5 +1,10 @@
+
 if (NOT TARGET _t3_utils_marker)
     add_library(_t3_utils_marker INTERFACE)
+
+    set(CMAKE_VERSION 3.22)
+    
+    cmake_minimum_required(VERSION ${CMAKE_VERSION})
 
     include(${CMAKE_CURRENT_LIST_DIR}/configure.cmake)
 
@@ -12,17 +17,30 @@ if (NOT TARGET _t3_utils_marker)
             set_log_tag("T3")
         endif()
         string(CONCAT __msg "  ||== $ENV{LOG_TAG} ==|| " ${msg})
-        # set(argv_count ${ARGC})
-
-        # math(EXPR argv_count "${argv_count} - 1" OUTPUT_FORMAT DECIMAL)
-        # foreach(i RANGE 1 ${argv_count})
-        #     message("argv${i} is ${ARGV${i}}")
-        #     string(APPEND __msg ${ARGV${i}})
-        # endforeach()
 
         message(${__msg})
         unset(__msg)
-    endfunction()
+    endfunction(log)
+
+    function(warn msg)
+    if (NOT DEFINED ENV{LOG_TAG})
+            set_log_tag("T3")
+        endif()
+        string(CONCAT __msg "  !|== WARNING($ENV{LOG_TAG}) ==|! " ${msg})
+
+        message(WARNING ${__msg})
+        unset(__msg)
+    endfunction(warn)
+
+    function(error msg)
+    if (NOT DEFINED ENV{LOG_TAG})
+            set_log_tag("T3")
+        endif()
+        string(CONCAT __msg "  !!== ERROR($ENV{LOG_TAG}) ==!! " ${msg})
+
+        message(FATAL_ERROR ${__msg})
+        unset(__msg)
+    endfunction(error)
 
     log("registering utility functions")
 
@@ -128,7 +146,8 @@ if (NOT TARGET _t3_utils_marker)
     
 
     set(T3_PROMOTE_COMMON_SCOPE_VARS
-            T3_SRC_DIR
+            T3_PATH
+            T3_SRC_PATH
             T3_INCLUDE_DIRS
             T3_SDK_POST_LIST_DIRS
             T3_SDK_POST_LIST_FILES
@@ -198,6 +217,24 @@ if (NOT TARGET _t3_utils_marker)
     endfunction()
 
 
+    function(invoke func_name)
+        cmake_language(CALL ${func_name} ${ARGN})
+    endfunction()
+
+
+    function(t3_include_hal_caps)
+        log("t3_add_hal_caps: ${ARGN}")
+        foreach (caps_file ${ARGN})
+            if (EXISTS ${caps_file})
+                log("including caps file: ${caps_file}")
+                include(${caps_file})
+            else()
+                warn("no caps file found: ${caps_file}")
+            endif()
+        endforeach()
+    endfunction()
+
+
     function(t3_add_include_path inc_path)
         get_property(inc_paths GLOBAL PROPERTY T3_INCLUDE_PATHS)
         list(APPEND inc_paths ${inc_path})
@@ -206,11 +243,11 @@ if (NOT TARGET _t3_utils_marker)
     
 
     function(t3_create_libraries src_root lib_name)
-        log("%%%%%% CREATING LIBS: ${lib_name} %%%%%%")
+        log("%%%%%% CREATING LIBS: t3_${lib_name} %%%%%%")
         set(lib_src_path ${src_root}/${lib_name})
 
         if (EXISTS ${lib_src_path}/config.cmake)
-            log("pre-configuring ${lib_name}")
+            log("pre-configuring t3_${lib_name}")
             include(${lib_src_path}/config.cmake)
         endif()
 

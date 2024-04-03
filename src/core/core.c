@@ -45,18 +45,18 @@ int set_error_handler(jmp_buf *buf) {
 //     handle_error(-1);
 // }
 
-void raise_error_type(int err_type) {
-    // print_error_msg("ERROR[%i]", NULL);
-    // handle_error(err_type);
-}
+// void raise_error_type(int err_type) {
+//     // print_error_msg("ERROR[%i]", NULL);
+//     // handle_error(err_type);
+// }
 
-void raise_error_type_msg(int err_type, char *msg, ...) {
-    // va_list valist;
-    // // va_start(valist, args);
+// void raise_error_type_msg(int err_type, char *msg, ...) {
+//     // va_list valist;
+//     // // va_start(valist, args);
 
-    // print_error_msg("ERROR[%i]: %s");
-    // handle_error(err_type);
-}
+//     // print_error_msg("ERROR[%i]: %s");
+//     // handle_error(err_type);
+// }
 
 void *talloc(size_t size) {
     void *result = malloc(size);
@@ -75,7 +75,7 @@ void *trealloc(void *obj, size_t size) {
     return realloc(obj, size);
 }
 
-void *tfree(void *obj, size_t size) {
+void tfree(void *obj, size_t size) {
     if (obj != NULL) {
         free(obj);
         __allocated -= size;

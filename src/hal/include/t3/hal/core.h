@@ -58,5 +58,5 @@ extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 extern void *talloc(size_t size);
 extern void *trealloc(void *obj, size_t size);
-extern void *tfree(void *obj, size_t size);
+extern void tfree(void *obj, size_t size);
 extern void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len);
