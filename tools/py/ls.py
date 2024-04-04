@@ -50,7 +50,10 @@ class PathNode:
     
     @property 
     def name_without_ext(self):
-        return self.path.name.replace(f".{self.ext}", "")
+        if self.is_file:
+            return self.name.replace(f".{self.ext}", "")
+        else:
+            return self.name
     
     @property
     def exists(self):
@@ -63,6 +66,12 @@ class PathNode:
     @property
     def path(self) -> pathlib.Path:
         return self.__path
+    
+    @property
+    def parent(self) -> "PathNode":
+        if not self.__parent:
+            self.__parent = PathNode(self.path.parent)
+        return self.__parent
     
     @property
     def dir(self) -> "PathNode":
@@ -86,6 +95,14 @@ class PathNode:
     def read_lines(self) -> list[str]:
         with open(self.path, "r") as file:
             return file.readlines()
+        
+    def write(self, content) -> int:
+        with open(self.path, "w") as file:
+            return file.write(content)
+        
+    def append(self, content) -> int:
+        with open(self.path, "a") as file:
+            return file.write(content)
 
     def __str__(self) -> str:
         return self.print()
@@ -103,6 +120,8 @@ def is_ignored(ignore, path: pathlib.Path):
     if path.absolute() in ignore:
         return True
     if path.name in ignore:
+        return True
+    if path.suffix in ignore:
         return True
     for p in path.parents:
         if p.is_dir() and p.name:
@@ -173,8 +192,18 @@ def cwd() -> PathNode:
     return PathNode(pathlib.Path(os.getcwd()))
 
 
+def path(first_node, *nodes) -> PathNode:
+    paths = []
+    first_node = first_node.path if isinstance(first_node, PathNode) else first_node
+    paths = map(lambda n: n.path if isinstance(n, PathNode) else n, nodes)
+    # for node in nodes:
+    #     paths.append(node.path if isinstance(node, PathNode) else node)
+    return PathNode(os.path.join(first_node, *paths))
+
 
 if __name__ == "__main__":
-    for n in walk(pathlib.Path(os.getcwd()), 0):
-        print(f"found node {n}")
+    print(f"CWD: {os.getcwd()}")
+    # for n in walk(pathlib.Path(os.getcwd()), 0):
+    for n in walk(path(os.getcwd(), "t3", "src")):
+        print(f"found node {n.path.absolute}")
         

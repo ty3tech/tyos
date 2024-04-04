@@ -225,4 +225,6 @@ macro(t3_add_executable target_name)
     log("finished building executable: ${target_name}")
 endmacro()
 
+t3_promote_common_scope_vars()
+
 log("finished initializing STM32")
