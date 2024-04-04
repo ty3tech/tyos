@@ -1,7 +1,7 @@
 set(ENV{LOG_TAG} "STM32")
 log("creating stm32_sdk lib")
 
-add_library(stm32_sdk INTERFACE)
+add_library(stm32_sdk STATIC)
 
 # Enable CMake support for ASM and C languages
 enable_language(C ASM)
@@ -11,21 +11,23 @@ string(TOUPPER ${compiler_flag_name} compiler_flag_name)
 string(APPEND compiler_flag_name "xx")
 log("compiler_flag_name: ${compiler_flag_name}")
 
-add_definitions(
-    -DUSE_HAL_DRIVER
-    -D${compiler_flag_name}
-    -DCORE_CM7
-    -D$<$<CONFIG:Debug>:DEBUG>
-    -DSTM32F730xx
+t3_add_defs(
+    USE_HAL_DRIVER
+    ${compiler_flag_name}
+    CORE_CM7
+    DEBUG
+    THUMB
 )
-# target_compile_definitions(stm32_sdk INTERFACE 
-# 	USE_HAL_DRIVER 
-#     ${compiler_flag_name}
-# 	# STM32F730xx
-#     $<$<CONFIG:Debug>:DEBUG>
+
+# target_compile_definitions(stm32_sdk
+#     INTERFACE -DUSE_HAL_DRIVER
+#     INTERFACE -D${compiler_flag_name}
+#     INTERFACE -DCORE_CM7
+#     INTERFACE -DDEBUG
+#     INTERFACE -DTHUMB
 # )
 
-target_include_directories(stm32_sdk INTERFACE
+target_include_directories(stm32_sdk PUBLIC
     ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Inc
     ${HAL_SDK}/hal/${HAL_BOARD_SERIES}/Inc
     ${HAL_SDK}/hal/${HAL_BOARD_SERIES}/Inc/Legacy
@@ -35,21 +37,7 @@ target_include_directories(stm32_sdk INTERFACE
 
 stm_get_part_number(startup_name 5 "xx")
 
-target_sources(stm32_sdk INTERFACE
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/main.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/gpio.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/adc.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/aes.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/can.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/dac.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/dma.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/i2c.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/i2s.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/rng.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/spi.c
-    # ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/usart.c
-    ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/${HAL_BOARD_SERIES}_it.c
-    ${HAL_SDK}/config/${HAL_BOARD_SERIES}/Src/${HAL_BOARD_SERIES}_hal_msp.c
+t3_target_sources(stm32_sdk PUBLIC
     ${HAL_SDK}/hal/${HAL_BOARD_SERIES}/Src/${HAL_BOARD_SERIES}_hal_adc.c
     ${HAL_SDK}/hal/${HAL_BOARD_SERIES}/Src/${HAL_BOARD_SERIES}_hal_adc_ex.c
     ${HAL_SDK}/hal/${HAL_BOARD_SERIES}/Src/${HAL_BOARD_SERIES}_hal_rcc.c
@@ -96,4 +84,7 @@ if(CMAKE_C_STANDARD LESS 11)
     error("Generated code requires C11 or higher")
 endif()
 
+function (t3_pre_hal_lib)
+    t3_configure_target(stm32_sdk)
+endfunction()
 

@@ -1,16 +1,17 @@
 if (NOT TARGET _t3_configure_marker)
     add_library(_t3_configure_marker INTERFACE)
 
-    set(T3_HAL_CAPS "")
-    set(T3_MODS "")
-    set(T3_HAL_CAPS_ENABLED "")
-    set(T3_MODS_ENABLED "")
-    set(T3_BOARD_SPECS "")
+    # set(T3_HAL_CAPS "")
+    # set(T3_MODS "")
+    # set(T3_HAL_CAPS_ENABLED "")
+    # set(T3_MODS_ENABLED "")
+    # set(T3_BOARD_SPECS "")
 
     define_property(GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
     define_property(GLOBAL PROPERTY T3_MODS_ENABLED)
     define_property(GLOBAL PROPERTY T3_BOARD_SPECS)
     define_property(GLOBAL PROPERTY T3_INCLUDE_PATHS)
+    define_property(GLOBAL PROPERTY T3_COMP_DEFS)
 
     list(APPEND T3_HAL_CAPS
         HAL_CAPS_TIME
@@ -74,6 +75,11 @@ if (NOT TARGET _t3_configure_marker)
         get_property(mods_list GLOBAL PROPERTY T3_MODS_ENABLED)
         get_property(caps_list GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
         get_property(inc_paths GLOBAL PROPERTY T3_INCLUDE_PATHS)
+        get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
+
+        foreach(comp_def ${comp_defs})
+            target_compile_definitions(${target} PUBLIC ${comp_def})            
+        endforeach(comp_def ${comp_defs})
 
         foreach(inc_path ${inc_paths})
             target_include_directories(${target} PUBLIC ${inc_path})

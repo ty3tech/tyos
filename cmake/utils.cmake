@@ -8,6 +8,10 @@ if (NOT TARGET _t3_utils_marker)
 
     include(${CMAKE_CURRENT_LIST_DIR}/configure.cmake)
 
+    function(header name)
+        message("\n  ||************ ${name} ************||")
+    endfunction()
+
     function(set_log_tag tag)
         set(ENV{LOG_TAG} ${tag})
     endfunction()
@@ -155,6 +159,12 @@ if (NOT TARGET _t3_utils_marker)
             T3_RP2040_CONFIG_HEADER_FILES
     )
 
+    function(t3_add_defs)
+        get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
+        list(APPEND comp_defs ${ARGN})
+        set_property(GLOBAL PROPERTY T3_COMP_DEFS ${comp_defs})
+    endfunction()
+
     function(t3_add_mods)
         if(NOT ARGN)
             message(FATAL_ERROR "No modules provided.")
@@ -235,15 +245,18 @@ if (NOT TARGET _t3_utils_marker)
     endfunction()
 
 
-    function(t3_add_include_path inc_path)
+    function(t3_add_include_paths)
         get_property(inc_paths GLOBAL PROPERTY T3_INCLUDE_PATHS)
-        list(APPEND inc_paths ${inc_path})
+        foreach (inc_path ${ARGN})
+            log("adding global INCLUDE: ${inc_path}")
+            list(APPEND inc_paths ${inc_path})
+        endforeach()
         set_property(GLOBAL PROPERTY T3_INCLUDE_PATHS ${inc_paths})
     endfunction()
     
 
     function(t3_create_libraries src_root lib_name)
-        log("%%%%%% CREATING LIBS: t3_${lib_name} %%%%%%")
+        header("CREATING LIB: t3_${lib_name}")
         set(lib_src_path ${src_root}/${lib_name})
 
         if (EXISTS ${lib_src_path}/config.cmake)
@@ -254,14 +267,23 @@ if (NOT TARGET _t3_utils_marker)
         if (COMMAND pre_configure_target)
             pre_configure_target(t3_${lib_name})
         endif()
-        
+
         t3_add_library(t3_${lib_name})
+
         if (EXISTS ${lib_src_path}/__init__.c)
             t3_target_sources(t3_${lib_name} PUBLIC ${lib_src_path}/__init__.c)
         endif()
-
+        
+        # scan for modules
+        if (COMMAND get_target_sources)
+            get_target_sources(files)
+            log("got custom sources for lib: ${lib_name}")
+            log("${files}")
+        else()    
+            file(GLOB files ${lib_src_path}/*.c)
+        endif()
+        
         # log("searching for mods in: ${lib_src_path}/*.c")
-        file(GLOB files ${lib_src_path}/*.c)
         foreach(mod ${files})
             string(REPLACE "${lib_src_path}/" "" mod ${mod})
             string(REPLACE ".c" "" mod ${mod})
@@ -275,6 +297,7 @@ if (NOT TARGET _t3_utils_marker)
                 # log("creating lib: t3_${lib_name}_${mod}")
                 # t3_target_sources(t3_${lib_name} PUBLIC ${mod}.c)
                 t3_add_library(t3_${lib_name}_${mod})
+                log("adding include path: ${lib_src_path}/include}")
                 target_include_directories(t3_${lib_name}_${mod} PUBLIC ${lib_src_path}/include)
                 if (EXISTS ${lib_src_path}/__init__.c)
                     t3_target_sources(t3_${lib_name}_${mod} PUBLIC ${lib_src_path}/__init__.c)
