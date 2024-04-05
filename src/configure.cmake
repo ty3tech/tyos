@@ -27,7 +27,6 @@ if (NOT TARGET _t3_configure_marker)
         HAL_CAPS_I2C
     )
 
-
     list(APPEND T3_MODS
         #CORE
         T3_MOD_CORE_LOG
@@ -56,7 +55,7 @@ if (NOT TARGET _t3_configure_marker)
     )
 
     function(t3_configure_target target)
-        log("configuring target: ${target}")
+        begin_section("CONFIG_${target}")
 
         # if (COMMAND t3_get_hal_caps)
         #     # platform can define it's own routine for including caps files
@@ -77,17 +76,29 @@ if (NOT TARGET _t3_configure_marker)
         get_property(inc_paths GLOBAL PROPERTY T3_INCLUDE_PATHS)
         get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
 
+        if (${target} STREQUAL ${CMAKE_PROJECT_NAME})
+            set(is_exe 1)
+        else()
+            set(is_exe 0)
+        endif()
+        
         foreach(comp_def ${comp_defs})
+            log("adding comp_def: ${comp_def}")
             target_compile_definitions(${target} PUBLIC ${comp_def})            
         endforeach(comp_def ${comp_defs})
 
         foreach(inc_path ${inc_paths})
+            if (${is_exe} GREATER 0)
+                log("EXE including dirs: ${inc_path}")
+            else()
+                log("including dirs: ${inc_path}")
+            endif()
             target_include_directories(${target} PUBLIC ${inc_path})
         endforeach()
         
         foreach(SPEC ${board_specs})
-            # log("defining BOARD_SPEC: ${SPEC}")
-            target_compile_definitions(${target} PUBLIC ${SPEC})
+            log("defining BOARD_SPEC: ${SPEC}")
+            target_compile_definitions(${target} ${DEF_SCOPE} ${SPEC})
         endforeach()
 
         # log("MODS_ENABLED: ${mods_list}")
@@ -97,12 +108,12 @@ if (NOT TARGET _t3_configure_marker)
             list(FIND mods_list ${MOD} INDEX)
             
             if(${INDEX} GREATER -1)
-                # log("    enabling module: ${MOD}")
+                log("enabling module: ${MOD}")
                 # add_compile_definitions(${MOD}=1)
-                target_compile_definitions(${target} PUBLIC ${MOD}=1)
+                target_compile_definitions(${target} ${DEF_SCOPE} ${MOD}=1)
             else()
                 # log("    disabling module: ${MOD}")
-                target_compile_definitions(${target} PUBLIC ${MOD}=0)
+                target_compile_definitions(${target} ${DEF_SCOPE} ${MOD}=0)
             endif()
         endforeach()
 
@@ -110,11 +121,13 @@ if (NOT TARGET _t3_configure_marker)
             list(FIND caps_list ${CAP} INDEX)
             if(${INDEX} GREATER -1)
                 # log("   enabling hal_cap: ${CAP}")
-                target_compile_definitions(${target} PUBLIC ${CAP})
+                target_compile_definitions(${target} ${DEF_SCOPE} ${CAP})
             else()
                 # log("   disabling hal_cap: ${CAP}")
                 # target_compile_definitions(${target} ${CAP}=0)
             endif()
         endforeach()
+
+        end_section()
     endfunction(t3_configure_target)
  endif()

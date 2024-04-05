@@ -3,54 +3,178 @@ if (NOT TARGET _t3_utils_marker)
     add_library(_t3_utils_marker INTERFACE)
 
     set(CMAKE_VERSION 3.22)
-    
     cmake_minimum_required(VERSION ${CMAKE_VERSION})
 
-    include(${CMAKE_CURRENT_LIST_DIR}/configure.cmake)
+    set(SECTION_STACK_DEPTH 0)
+    set(SPACER_SIZE "    ")
 
-    function(header name)
-        message("\n  ||************ ${name} ************||")
+    macro(calc_spacer)
+        set(SPACER "")
+        math(EXPR nspace "${SECTION_STACK_DEPTH} - 1")
+        foreach(i RANGE ${nspace})
+            string(APPEND SPACER "${SPACER_SIZE}")
+        endforeach()
+    endmacro()
+
+    function(log msg)
+        if (DEFINED ENV{LOG_TAG} AND NOT $ENV{LOG_TAG} STREQUAL "")
+            string(CONCAT __msg "${SPACER}|[$ENV{LOG_TAG}]  " ${msg})
+        else()
+            string(CONCAT __msg "${SPACER}||  " ${msg})
+        endif()
+
+        message(${__msg})
+        unset(__msg)
+    endfunction(log)
+
+    function(header)
+        if (ARGN)
+            message("${SPACER}||************ ${ARGN} **************")
+        else()
+            message("${SPACER}||************************************************")
+        endif()
     endfunction()
 
     function(set_log_tag tag)
         set(ENV{LOG_TAG} ${tag})
     endfunction()
 
-    function(log msg)
-        if (NOT DEFINED ENV{LOG_TAG})
-            set_log_tag("T3")
-        endif()
-        string(CONCAT __msg "  ||== $ENV{LOG_TAG} ==|| " ${msg})
-
-        message(${__msg})
-        unset(__msg)
-    endfunction(log)
-
     function(warn msg)
     if (NOT DEFINED ENV{LOG_TAG})
             set_log_tag("T3")
         endif()
-        string(CONCAT __msg "  !|== WARNING($ENV{LOG_TAG}) ==|! " ${msg})
+
+        string(CONCAT __msg "${SPACER}!|== WARNING($ENV{LOG_TAG}) ==|! " ${msg})
 
         message(WARNING ${__msg})
         unset(__msg)
     endfunction(warn)
 
     function(error msg)
-    if (NOT DEFINED ENV{LOG_TAG})
+        if (NOT DEFINED ENV{LOG_TAG})
             set_log_tag("T3")
         endif()
-        string(CONCAT __msg "  !!== ERROR($ENV{LOG_TAG}) ==!! " ${msg})
+        set(spacer "")
+        foreach(i RANGE ${SECTION_STACK_DEPTH})
+            string(APPEND spacer "${SPACER_SIZE}")
+        endforeach()
+        string(CONCAT __msg "${SPACER}!!== ERROR($ENV{LOG_TAG}) ==!! " ${msg})
 
         message(FATAL_ERROR ${__msg})
         unset(__msg)
     endfunction(error)
 
-    log("registering utility functions")
+    
+    set(T3_PROMOTE_COMMON_SCOPE_VARS
+        T3_INCLUDE_DIRS
+        T3_SDK_POST_LIST_DIRS
+        T3_SDK_POST_LIST_FILES
+        T3_CONFIG_HEADER_FILES
+        T3_RP2040_CONFIG_HEADER_FILES
+        SECTION_STACK_DEPTH
+    )
+
+    macro(t3_promote_common_scope_vars)
+        get_directory_property(hasParent PARENT_DIRECTORY)
+        # log("hasParent: ${hasParent}")
+
+        if (hasParent)
+            set(IS_TOP_LEVEL_SCOPE 0)
+            set(T3_PROMOTE_COMMON_SCOPE_VARS ${T3_PROMOTE_COMMON_SCOPE_VARS} PARENT_SCOPE)
+            foreach(VAR IN LISTS T3_PROMOTE_COMMON_SCOPE_VARS)
+                SET(${VAR} ${${VAR}} PARENT_SCOPE)
+            endforeach()
+        else()
+            # log("can't promote scope vars from top-level scope")
+            set(IS_TOP_LEVEL_SCOPE 1)
+        endif()
+    endmacro()
+
+    macro(t3_register_common_scope_var NAME)
+        if (NOT ${NAME} IN_LIST T3_PROMOTE_COMMON_SCOPE_VARS)
+            list(APPEND T3_PROMOTE_COMMON_SCOPE_VARS ${NAME})
+        endif()
+    endmacro()
+
+    set(PRINT_VARS 1)
+
+    macro(var var_name)
+        if (${ARGC} GREATER 1)
+            set(${var_name} ${ARGN})
+
+            if (${ARGC} GREATER 2)
+                set(${var_name} ${ARGV1})
+            endif()
+        endif()
+
+        if (${PRINT_VARS})
+            if (${var_name})
+                log("${var_name}: ${${var_name}}")
+            else()
+                warn("VAR [${var_name}] is not defined")
+            endif()
+        endif()
+    endmacro()
+
+    macro(begin_section section_name)
+        if (${SECTION_STACK_DEPTH} GREATER 0)
+            header()# TODO: make the same length as the prev section name
+            message("")
+        endif()
+
+        list(APPEND SECTION_STACK ${section_name})
+        set(CURRENT_SECTION ${section_name})
+        if (DEFINED CMAKE_CURRENT_FUNCTION_LIST_DIR AND NOT ${CMAKE_CURRENT_FUNCTION_LIST_DIR} STREQUAL "")
+            set(CURRENT_SECTION_DIR ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
+        else()
+            set(CURRENT_SECTION_DIR ${CMAKE_CURRENT_LIST_DIR})
+        endif()
+        list(APPEND SECTION_DIR_STACK ${CURRENT_SECTION_DIR})
+        math(EXPR SECTION_STACK_DEPTH "${SECTION_STACK_DEPTH} + 1")
+
+        calc_spacer()
+        t3_promote_common_scope_vars()
+        header("BEGIN: [${section_name}]")
+        set_log_tag("")
+        log(${CURRENT_SECTION_DIR})
+        set_log_tag(${section_name})
+        header()
+    endmacro()
+
+    macro(end_section)
+        header("END: [${CURRENT_SECTION}]")
+        message("")
+        math(EXPR SECTION_STACK_DEPTH "${SECTION_STACK_DEPTH} - 1")
+
+        if (${SECTION_STACK_DEPTH} LESS 1)
+            unset(SECTION_STACK)
+            unset(SECTION_DIR_STACK)
+            unset(CURRENT_SECTION)
+            unset(CURRENT_SECTION_DIR)
+        else()
+            list(POP_BACK SECTION_STACK prev_section)
+            list(POP_BACK SECTION_DIR_STACK prev_section_dir)
+            set(CURRENT_SECTION_DIR ${prev_section_dir})
+            set(CURRENT_SECTION ${prev_section})
+            calc_spacer()
+            header("RESUME: [${CURRENT_SECTION}]")
+            set_log_tag("")
+            log(${CURRENT_SECTION_DIR})
+            set_log_tag(${prev_section})
+            header()
+        endif()
+        
+        t3_promote_common_scope_vars()
+    endmacro()
+
+    begin_section("T3_UTILS")
+
+    log("registering util functions")
+    var(T3_CMAKE_DIR ${CURRENT_SECTION_DIR})
+
 
     function(dump_scope_variables)
-        message("")
-        message("******** SCOPE VARIABLES ********")
+        header("\nSCOPE VARIABLES\n")
         get_cmake_property(_variableNames VARIABLES)
         list (SORT _variableNames)
         foreach (_variableName ${_variableNames})
@@ -68,8 +192,7 @@ if (NOT TARGET _t3_utils_marker)
 
 
     function(dump_env_variables)
-        message("")
-        message("******** ENV VARIABLES ********")
+        header("\nENV VARIABLES\n")
         execute_process(COMMAND "${CMAKE_COMMAND}" "-E" "environment")
         message("")
     endfunction()
@@ -140,4 +263,11 @@ if (NOT TARGET _t3_utils_marker)
         cmake_language(CALL ${func_name} ${ARGN})
     endfunction()
 
+
+    macro(t3_init_platform)
+        include(${T3_CMAKE_DIR}/${HAL_TARGET}/${HAL_TARGET}_init.cmake)
+    endmacro()
+
+
+    end_section()
 endif()

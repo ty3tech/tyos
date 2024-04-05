@@ -2,6 +2,8 @@
 if (NOT TARGET _t3_targets_marker)
     add_library(_t3_targets_marker INTERFACE)
 
+    set(DEF_SCOPE PUBLIC)
+
     function(t3_add_defs)
         get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
         list(APPEND comp_defs ${ARGN})
@@ -59,17 +61,8 @@ if (NOT TARGET _t3_targets_marker)
     endfunction(t3_add_board_specs)
 
 
-    function(t3_gather_includes src_root)
-        log("GATHERING INCLUDE DIRS")
-        file(GLOB lib_dirs ${src_root}/*/include)
-        set_property(GLOBAL PROPERTY T3_INCLUDE_PATHS ${lib_dirs})
-        foreach(lib_dir ${lib_dirs})
-            log("found lib dir: ${lib_dir}")
-            # file(GLOB lib_dirs ${src_root}/*)
-        endforeach()
-    endfunction()
 
-    function(t3_include_hal_caps)
+    macro(t3_include_hal_caps)
         log("t3_add_hal_caps: ${ARGN}")
         foreach (caps_file ${ARGN})
             if (EXISTS ${caps_file})
@@ -79,17 +72,77 @@ if (NOT TARGET _t3_targets_marker)
                 warn("no caps file found: ${caps_file}")
             endif()
         endforeach()
+    endmacro()
+
+
+    
+    function(t3_gather_includes src_root)
+        # log("gathering include dirs from root: ${src_root}")
+        
+        file(GLOB_RECURSE lib_dirs LIST_DIRECTORIES TRUE ${src_root}/*)
+        # t3_add_include_paths(${lib_dirs})
+        # set_property(GLOBAL PROPERTY T3_INCLUDE_PATHS ${lib_dirs})
+        foreach(lib_dir ${lib_dirs})
+            if (IS_DIRECTORY ${lib_dir})
+                get_filename_component(dir_name ${lib_dir} NAME)
+                if (${dir_name} STREQUAL "inc")
+                    # log("found inc dir: ${lib_dir}")
+                    list(APPEND includes ${lib_dir})
+                else()
+                    t3_gather_includes(${lib_dir})
+                endif()
+            endif()
+            # t3_gather_includes(${lib_dir})
+        endforeach()
+
+        if (DEFINED includes)
+            t3_add_include_paths(${includes})
+        endif()
     endfunction()
 
 
     function(t3_add_include_paths)
         get_property(inc_paths GLOBAL PROPERTY T3_INCLUDE_PATHS)
         foreach (inc_path ${ARGN})
-            log("adding global INCLUDE: ${inc_path}")
-            list(APPEND inc_paths ${inc_path})
+            # log("adding global INCLUDE: ${inc_path}")
+            if (${inc_path} IN_LIST inc_paths)
+                # log("ignoring duplicate inc path: ${inc_path}")
+            else()
+                log("appending include path: ${inc_path}")
+                list(APPEND inc_paths ${inc_path})
+            endif()
         endforeach()
         set_property(GLOBAL PROPERTY T3_INCLUDE_PATHS ${inc_paths})
     endfunction()
+    
+
+    function(t3_add_library lib_name)
+        log("creating LIBRARY: ${lib_name} [STATIC]")
+        add_library(${lib_name} STATIC ${ARGN})
+    endfunction()
+
+
+    macro(t3_target_link_libraries target_name)
+        log("LINKING TARGET: ${target_name} [${DEF_SCOPE}]")
+        set(ELF_NAME ${target_name}.elf)
+        if (TARGET ${ELF_NAME})
+            foreach(lib ${ARGN})
+                target_link_libraries(
+                    ${ELF_NAME}
+                    ${DEF_SCOPE}
+                    ${lib})
+            endforeach(lib ${ARGN})
+        elseif (TARGET ${target_name})
+            foreach(lib ${ARGN})
+                target_link_libraries(
+                    ${target_name}
+                    ${DEF_SCOPE}
+                    ${lib})
+            endforeach(lib ${ARGN})
+        else()
+            warn("unable to find link target: ${target_name}")
+        endif()
+    endmacro()
     
 
     function(t3_create_libraries src_root lib_name)
@@ -108,7 +161,7 @@ if (NOT TARGET _t3_targets_marker)
         t3_add_library(t3_${lib_name})
 
         if (EXISTS ${lib_src_path}/__init__.c)
-            t3_target_sources(t3_${lib_name} PUBLIC ${lib_src_path}/__init__.c)
+            t3_target_sources(t3_${lib_name} ${DEF_SCOPE} ${lib_src_path}/__init__.c)
         endif()
         
         # scan for modules
@@ -117,35 +170,43 @@ if (NOT TARGET _t3_targets_marker)
             log("got custom sources for lib: ${lib_name}")
             log("${files}")
         else()    
-            file(GLOB files ${lib_src_path}/*.c)
+            file(GLOB files ${lib_src_path}/**/*.c)
         endif()
         
-        # log("searching for mods in: ${lib_src_path}/*.c")
-        foreach(mod ${files})
-            string(REPLACE "${lib_src_path}/" "" mod ${mod})
-            string(REPLACE ".c" "" mod ${mod})
-            if (mod STREQUAL "__init__")
+        # log("searching for mod_files in: ${lib_src_path}/*.c")
+        foreach(mod_path ${files})
+            get_filename_component(mod_file ${mod_path} NAME)
+            
+            string(REPLACE "${lib_src_path}/" "" mod_name ${mod_path})
+            string(REPLACE "${mod_name}/" "" mod_file ${mod_file})
+            string(REPLACE "/${mod_file}" "" mod_name ${mod_name})
+            string(REPLACE "/${mod_file}" "" mod_dir ${mod_path})
+
+            log("mod_name: ${mod_name}")
+            log("mod_file: ${mod_file}")
+
+            if (mod_file STREQUAL "__init__")
                 continue()
             else()
                 if (COMMAND pre_configure_target)
-                    pre_configure_target(t3_${lib_name}_${mod})
+                    pre_configure_target(t3_${mod_name})
                 endif()
 
-                # log("creating lib: t3_${lib_name}_${mod}")
-                # t3_target_sources(t3_${lib_name} PUBLIC ${mod}.c)
-                t3_add_library(t3_${lib_name}_${mod})
-                log("adding include path: ${lib_src_path}/include}")
-                target_include_directories(t3_${lib_name}_${mod} PUBLIC ${lib_src_path}/include)
-                if (EXISTS ${lib_src_path}/__init__.c)
-                    t3_target_sources(t3_${lib_name}_${mod} PUBLIC ${lib_src_path}/__init__.c)
+                # log("creating lib: t3_${lib_name}_${mod_file}")
+                # t3_target_sources(t3_${lib_name} PUBLIC ${mod_file}.c)
+                t3_add_library(t3_${mod_name})
+                log("adding include path: ${lib_src_path}/inc}")
+                target_include_directories(t3_${mod_name} ${DEF_SCOPE} ${mod_dir}/inc)
+                if (EXISTS ${mod_dir}/__init__.c)
+                    t3_target_sources(t3_${mod_name} ${DEF_SCOPE} ${mod_dir}/__init__.c)
                 endif()
-                t3_target_sources(t3_${lib_name}_${mod} PUBLIC ${lib_src_path}/${mod}.c)
-                target_link_libraries(t3_${lib_name} PUBLIC t3_${lib_name}_${mod})
+                t3_target_sources(t3_${mod_name} ${DEF_SCOPE} ${mod_dir}/${mod_file})
+                target_link_libraries(t3_${lib_name} ${DEF_SCOPE} t3_${mod_name})
 
-                t3_configure_target(t3_${lib_name}_${mod})
+                t3_configure_target(t3_${mod_name})
 
                 if (COMMAND post_configure_target)
-                    post_configure_target(t3_${lib_name}_${mod})
+                    post_configure_target(t3_${mod_name})
                 endif()
             endif()
         endforeach()
@@ -160,6 +221,8 @@ if (NOT TARGET _t3_targets_marker)
         if (COMMAND post_configure_target)
             post_configure_target(t3_${lib_name})
         endif()
+
+        t3_promote_common_scope_vars()
     endfunction()
 
     function(t3_target_sources target scope)

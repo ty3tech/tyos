@@ -1,4 +1,18 @@
 
+add_library(t3_stm32
+    __init__.c
+    gpio.c
+)
+
+target_include_directories(t3_stm32 ${CMAKE_CURRENT_LIST_DIR}/inc)
+
+t3_target_link_libraries(t3_stm32
+    stm32_sdk
+    t3_core
+    t3_hal
+)
+
+
 
 function(get_target_sources out_var)
     list(APPEND tmp_var
