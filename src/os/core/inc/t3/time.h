@@ -1,4 +1,4 @@
-#if T3_MOD_CORE_TIME
+#ifdef T3_MOD_CORE_TIME
 
 #pragma once
 
@@ -65,7 +65,7 @@ typedef struct {
     time_base_t end;
 } counter_t;
 
-#if HAL_CAPS_TIME
+#ifdef HAL_CAPS_TIME
 
 //**** TIME ****//
 ticks_t get_ticks();

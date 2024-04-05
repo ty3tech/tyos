@@ -1,4 +1,4 @@
-#if T3_MOD_IO_SN74595
+#ifdef T3_MOD_IO_SN74595
 
 #pragma once
 
@@ -55,10 +55,10 @@ typedef struct {
 sn74595_t *sn74595_create_pio_default(pin_number_t pin_base, size_t chain_length);
 sn74595_t *sn74595_create_pio(PIO pio, uint32_t sm, pin_number_t pin_base, size_t chain_length);
 #endif
-#if HAL_CAPS_SPI
+#ifdef HAL_CAPS_SPI
 sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length);
 #endif
-#if HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_IO_PINS
 sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, 
     io_pin_t *oe, size_t chain_length);
 void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data);

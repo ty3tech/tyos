@@ -29,7 +29,7 @@ typedef struct  {
 } pwmout_t;
 
 
-#if HAL_CAPS_PWM
+#ifdef HAL_CAPS_PWM
 
 extern pwmout_result_t hal_pwm_create(pwmout_t *self, io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency);
 extern void hal_pwm_set_chan_level(pwmout_t *self, uint16_t compare_count);

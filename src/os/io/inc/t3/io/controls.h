@@ -1,4 +1,4 @@
-#if T3_MOD_IO_CONTROLS
+#ifdef T3_MOD_IO_CONTROLS
 
 #pragma once
 
@@ -116,7 +116,7 @@ typedef struct {
     uint8_t nirq_reg;
 } ctrl_mgr_t;
 
-#if HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_IO_PINS
 //**** BUTTON ****//
 btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq);
 void btn_dispose(btn_ctrl_t *self);

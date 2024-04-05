@@ -22,7 +22,7 @@ typedef enum {
 } spi_polarity_t;
 
 
-#if HAL_CAPS_SPI
+#ifdef HAL_CAPS_SPI
 
 extern void *hal_spi_init(pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint32_t baud);
 extern int hal_spi_read_write(void *impl, uint8_t *read_buf, uint8_t *write_buf, size_t len);

@@ -1,4 +1,4 @@
-#if T3_MOD_CORE_LOG
+#ifdef T3_MOD_CORE_LOG
 
 #include "t3/log.h"
 #include <assert.h>
@@ -20,7 +20,7 @@ void __validate_def_log() {
     }
 }
 
-#if HAL_CAPS_TIME
+#ifdef HAL_CAPS_TIME
 log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buffer) {
 #else
 log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
@@ -34,7 +34,7 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
     log->assert_on_crit = assert_on_crit;
     log->write_buffer = write_buffer;
 
-#if HAL_CAPS_TIME
+#ifdef HAL_CAPS_TIME
     log->clock = clock;
     if (log->clock == NULL) {
         log->clock = stopwatch_create(TIME_PREC_US, true);
@@ -76,7 +76,7 @@ void log_write(log_writer_t *log, log_severity_t severity, int code, const char 
 
     // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
-#if HAL_CAPS_TIME
+#ifdef HAL_CAPS_TIME
     if (log->clock != NULL) {
         printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
     } else

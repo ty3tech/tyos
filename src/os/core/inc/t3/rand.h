@@ -1,11 +1,11 @@
-#if T3_MOD_CORE_RAND
+#ifdef T3_MOD_CORE_RAND
 
 #pragma once
 
 #include "t3/core.h"
 
 
-#if HAL_CAPS_RAND
+#ifdef HAL_CAPS_RAND
 
 float randf();
 uint32_t rand32();

@@ -93,6 +93,10 @@ def move_src_files():
                 sh(False, f"rmdir {lib_dir}/{lib_name}_{p.name_without_ext}")
             else:
                 sh(True, f"mkdir -p {lib_dir}/{lib_name}_{p.name_without_ext}")
+        
+        if d > 2 and p.is_file:
+            git(False, f"git mv {p.absolute} {lib_dir}/{p.name}")
+            
                 
 
 
@@ -150,12 +154,15 @@ def move_inc_files():
             if p.is_file and found_include:
                 log(f"found module inc file: {p.name}")
                 git(True, f"git mv {p.absolute} {lib_dir}/{lib_name}_{p.name_without_ext}/inc/t3{inc_path}/{p.name}")
-                git(False, f"git mv {p.absolute} {lib_dir}/include/t3{inc_path}/{p.name}")
                 
                 if os.path.exists(f"{lib_dir}/{lib_name}_{p.name_without_ext}/inc/t3{inc_path}"):
                     sh(False, f"rmdir {lib_dir}/{lib_name}_{p.name_without_ext}")
                 else:
                     sh(True, f"mkdir -p {lib_dir}/{lib_name}_{p.name_without_ext}/inc/t3{inc_path}")
+            elif p.is_file:
+                git(False, f"git mv {p.absolute} {lib_dir}/inc/t3{inc_path}/{p.name}")
+                sh(False, f"mkdir -p {lib_dir}/inc/t3{inc_path}")
+                
             # else:
             #     log(f"found invalid inc file: {p.name}, p.is_file={p.is_file}, found_include={found_include}")
         
@@ -241,7 +248,7 @@ def generate_configs():
             
 move_src_files()
 move_inc_files()
-generate_configs()
+# generate_configs()
 
 # h1("SH OUTPUT")
 # print(sh_cmd)
@@ -257,4 +264,6 @@ generate_configs()
 
 
 path(tools_dir.absolute, "reorg_sh.sh").write(sh_cmd)
+path(tools_dir.absolute, "reorg_sh_undo.sh").write(sh_undo_cmd)
 path(tools_dir.absolute, "reorg_git.sh").write(git_cmd)
+path(tools_dir.absolute, "reorg_git_undo.sh").write(git_undo_cmd)

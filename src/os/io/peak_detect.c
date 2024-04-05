@@ -1,4 +1,4 @@
-#if T3_MOD_IO_PEAK_DETECT
+#ifdef T3_MOD_IO_PEAK_DETECT
 
 #include "t3/io/peak_detect.h"
 #include <math.h>
@@ -12,7 +12,7 @@
 #define THRESH_HIGH (CENTER + THRESH_IDLE)
 // #define THRESH_HIGH .55f
 
-#if HAL_CAPS_TIME && HAL_CAPS_ADC
+#ifdef HAL_CAPS_TIME && HAL_CAPS_ADC
 void peak_detect_reset(peak_detector_t *self) {
     self->first_peak = 0;
     self->first_valley = 0;

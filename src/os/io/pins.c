@@ -17,7 +17,7 @@ void never_reset_pin_number(uint8_t pin_number) {
     never_reset_pins |= 1 << pin_number;
 }
 
-#if HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_IO_PINS
 
 //**** IO PIN ****//
 void io_pin_set_value(io_pin_t *self, bool value) {
@@ -123,7 +123,7 @@ led_t *led_init(led_t *self, io_pin_t *pin, bool init_active) {
 
 
 //** IRQ **//
-#if HAL_CAPS_IRQ
+#ifdef HAL_CAPS_IRQ
 void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
     hal_io_irq_configure(pin_num, event_mask, enabled, handler);
 }
@@ -135,7 +135,7 @@ void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enable
 
 #endif
 
-#if HAL_CAPS_ADC
+#ifdef HAL_CAPS_ADC
 
 /**** ADC FUNCTIONS ****/
 static float _adc_pin_get_value(void *parent) {

@@ -64,9 +64,8 @@ t3_target_link_libraries(t3_audio_spectrum
     t3_core_core
     t3_core_math
     t3_shared_fft
-    t3_lib_spectrum_trans
-    t3_lib_kiss_fft
-    t3_lib_kiss_fftr
+    t3_lib_spectrum
+    t3_lib_kissfft
     t3_lib_pocketfft
     t3_core_log
 )

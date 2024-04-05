@@ -1,11 +1,10 @@
-#if T3_MOD_CORE_TIME
+#ifdef T3_MOD_CORE_TIME
 
 #include "t3/time.h"
-#include "t3/log.h"
 #include "t3/math.h"
 #include "t3/hal/time.h"
 
-#if HAL_CAPS_TIME
+#ifdef HAL_CAPS_TIME
 
 plot_t freq_curve = {
     .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
@@ -232,7 +231,6 @@ void stopwatch_update(stopwatch_t *self) {
             self->elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->last_frame), TIME_PREC_TICKS);
             self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
             self->total_frames++;
-            // debug("frame[%i] ticks=%i, elapsed=%f, total=%f", self->total_frames, self->ticks, self->elapsed, self->total_elapsed);
         }
     }
 }

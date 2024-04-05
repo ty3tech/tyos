@@ -1,4 +1,4 @@
-#if T3_MOD_CORE_MATH
+#ifdef T3_MOD_CORE_MATH
 
 #pragma once
 
@@ -32,7 +32,7 @@ typedef struct {
     float y;
 } vector2_t;
 
-#if T3_MOD_CORE_PLOT
+#ifdef T3_MOD_CORE_PLOT
 typedef struct {
     float x;
     float y;

@@ -1,4 +1,4 @@
-#if T3_MOD_IO_CONTROLS
+#ifdef T3_MOD_IO_CONTROLS
 
 #include "t3/io/controls.h"
 #include "t3/log.h"

@@ -1,4 +1,4 @@
-#if T3_MOD_PWM
+#ifdef T3_MOD_PWM
 
 #pragma once
 
@@ -12,7 +12,7 @@ typedef struct {
     pwmout_result_t code;
 } pwmout_create_result_t;
 
-#if HAL_CAPS_PWM
+#ifdef HAL_CAPS_PWM
 void pwm_reset(void);
 void pwmout_set_top(pwmout_t *self, uint16_t top);
 pwmout_t *pwmout_create(io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency, pwmout_result_t* result);

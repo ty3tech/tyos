@@ -1,7 +1,8 @@
 
+begin_section("LIB_KISSFFT")
 # dump_scope_variables()
 
-t3_add_library(kissfft
+t3_add_library(t3_lib_kissfft
     ${CMAKE_CURRENT_LIST_DIR}/kiss_fft.c
     ${CMAKE_CURRENT_LIST_DIR}/kiss_fftr.c
 )
@@ -17,3 +18,5 @@ t3_add_library(kissfft
 #     ${CMAKE_CURRENT_LIST_DIR}/kiss_fft.c
 #     ${CMAKE_CURRENT_LIST_DIR}/kiss_fftr.c
 # )
+
+end_section()

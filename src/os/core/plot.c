@@ -1,4 +1,4 @@
-#if T3_MOD_CORE_PLOT
+#ifdef T3_MOD_CORE_PLOT
 
 #include "t3/math.h"
 #include "t3/log.h"

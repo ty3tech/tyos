@@ -1,11 +1,11 @@
-#if T3_MOD_CORE_RAND
+#ifdef T3_MOD_CORE_RAND
 
 #include "t3/hal/rand.h"
 #include "t3/rand.h"
 #include "t3/log.h"
 
 
-#if HAL_CAPS_RAND
+#ifdef HAL_CAPS_RAND
 
 #define E 10
 // TODO: use 128bit calls and cache buffer of unused?

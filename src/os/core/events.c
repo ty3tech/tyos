@@ -1,4 +1,4 @@
-#if T3_MOD_CORE_EVENTS
+#ifdef T3_MOD_CORE_EVENTS
 
 #include "t3/events.h"
 

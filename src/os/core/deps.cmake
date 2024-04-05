@@ -10,7 +10,6 @@ t3_target_link_libraries(t3_core
 )
 
 t3_target_link_libraries(t3_core_time
-    t3_core_log
     t3_core_math
     t3_core_core
 )

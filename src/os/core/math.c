@@ -1,4 +1,4 @@
-#if T3_MOD_CORE_MATH
+#ifdef T3_MOD_CORE_MATH
 
 #include "t3/math.h"
 #include <stdarg.h>
@@ -103,7 +103,7 @@ uint32_t div_u32u32(uint32_t a, uint32_t b) {
 #endif
 
 divmodf_result_t divmodf(float a, float b) {
-#if HAL_CAPS_DIVIDER
+#ifdef HAL_CAPS_DIVIDER
     return hal_divmodf(a, b);
 #else
     divmodf_result_t result;
@@ -114,7 +114,7 @@ divmodf_result_t divmodf(float a, float b) {
 }
 
 divmodu32_result_t divmodu32(uint32_t a, uint32_t b) {
-#if HAL_CAPS_DIVIDER
+#ifdef HAL_CAPS_DIVIDER
     return hal_divmodu32(a, b);
 #else
     divmodu32_result_t result;

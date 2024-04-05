@@ -65,7 +65,7 @@ struct __input_adc {
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
-#if HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_IO_PINS
 
 extern void hal_io_pin_init(pin_number_t pin_num);
 extern void hal_io_pin_write(pin_number_t pin_num, bool value);
@@ -75,14 +75,14 @@ extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
 extern void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
 extern void hal_io_pin_deinit(pin_number_t pin_num);
 
-#if HAL_CAPS_IRQ
+#ifdef HAL_CAPS_IRQ
 extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
 extern void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
 #endif
 
 #endif
 
-#if HAL_CAPS_ADC
+#ifdef HAL_CAPS_ADC
 
 extern void hal_adc_init(adc_channel_t channel);
 extern float hal_adc_readf(adc_channel_t channel);

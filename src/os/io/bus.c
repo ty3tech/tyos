@@ -1,9 +1,9 @@
-#if T3_MOD_IO_SPI
+#ifdef T3_MOD_IO_SPI
 
 #include "t3/io/bus.h"
 #include "t3/hal/bus.h"
 
-#if HAL_CAPS_SPI
+#ifdef HAL_CAPS_SPI
 
 #define IO_SPI_NO_INSTANCE 0xff
 #define IO_SPI_DEF_BAUDRATE 250000

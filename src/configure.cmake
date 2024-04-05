@@ -13,7 +13,7 @@ if (NOT TARGET _t3_configure_marker)
     define_property(GLOBAL PROPERTY T3_INCLUDE_PATHS)
     define_property(GLOBAL PROPERTY T3_COMP_DEFS)
 
-    list(APPEND T3_HAL_CAPS
+    set_property(GLOBAL PROPERTY T3_HAL_CAPS
         HAL_CAPS_TIME
         HAL_CAPS_DIVIDER
         HAL_CAPS_RAND
@@ -27,7 +27,7 @@ if (NOT TARGET _t3_configure_marker)
         HAL_CAPS_I2C
     )
 
-    list(APPEND T3_MODS
+    set_property(GLOBAL PROPERTY T3_MODS
         #CORE
         T3_MOD_CORE_LOG
         T3_MOD_CORE_EVENTS
@@ -53,6 +53,7 @@ if (NOT TARGET _t3_configure_marker)
         T3_MOD_AUDIO_SOUND
         T3_MOD_AUDIO_SPECTRUM
     )
+
 
     macro(print_configs name)
         header("${name}")
@@ -102,6 +103,8 @@ if (NOT TARGET _t3_configure_marker)
         #     endif()
         # endif()
 
+        get_property(all_mods GLOBAL PROPERTY T3_MODS)
+        get_property(all_hal_caps GLOBAL PROPERTY T3_HAL_CAPS)
         get_property(board_specs GLOBAL PROPERTY T3_BOARD_SPECS)
         get_property(mods_list GLOBAL PROPERTY T3_MODS_ENABLED)
         get_property(caps_list GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
@@ -115,7 +118,7 @@ if (NOT TARGET _t3_configure_marker)
         endif()
         
         foreach(comp_def ${comp_defs})
-            # log("adding comp_def: ${comp_def}")
+            log("    adding COMP_DEF: ${comp_def}")
             target_compile_definitions(${target} PUBLIC ${comp_def})            
         endforeach(comp_def ${comp_defs})
 
@@ -123,37 +126,34 @@ if (NOT TARGET _t3_configure_marker)
             # if (${is_exe} GREATER 0)
             #     log("EXE including dirs: ${inc_path}")
             # else()
-            #     log("including dirs: ${inc_path}")
+            log("    adding INC_PATH: ${inc_path}")
             # endif()
             target_include_directories(${target} PUBLIC ${inc_path})
         endforeach()
         
         foreach(SPEC ${board_specs})
-            # log("defining BOARD_SPEC: ${SPEC}")
+            log("    adding BOARD_SPEC: ${SPEC}")
             target_compile_definitions(${target} PUBLIC ${SPEC})
         endforeach()
 
-        # log("MODS_ENABLED: ${mods_list}")
-        # log("HAL_CAPS: ${caps_list}")
-
-        foreach(MOD ${T3_MODS})
+        foreach(MOD ${all_mods})
             list(FIND mods_list ${MOD} INDEX)
             
             if(${INDEX} GREATER -1)
-                # log("enabling module: ${MOD}")
+                log("    adding T3_MOD: ${MOD}")
                 # add_compile_definitions(${MOD}=1)
-                target_compile_definitions(${target} PUBLIC ${MOD}=1)
+                target_compile_definitions(${target} PUBLIC ${MOD})
             else()
                 # log("    disabling module: ${MOD}")
-                target_compile_definitions(${target} ${DEF_SCOPE} ${MOD}=0)
+                # target_compile_definitions(${target} PUBLIC ${MOD}=0)
             endif()
         endforeach()
 
-        foreach(CAP ${T3_HAL_CAPS})
+        foreach(CAP ${all_hal_caps})
             list(FIND caps_list ${CAP} INDEX)
             if(${INDEX} GREATER -1)
-                # log("   enabling hal_cap: ${CAP}")
-                target_compile_definitions(${target} ${DEF_SCOPE} ${CAP})
+                log("   adding HAL_CAP: ${CAP}")
+                target_compile_definitions(${target} PUBLIC ${CAP})
             else()
                 # log("   disabling hal_cap: ${CAP}")
                 # target_compile_definitions(${target} ${CAP}=0)

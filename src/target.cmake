@@ -2,8 +2,6 @@
 if (NOT TARGET _t3_targets_marker)
     add_library(_t3_targets_marker INTERFACE)
 
-    set(DEF_SCOPE PUBLIC)
-
     function(t3_add_defs)
         get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
         list(APPEND comp_defs ${ARGN})
@@ -136,7 +134,7 @@ if (NOT TARGET _t3_targets_marker)
 
 
     macro(t3_target_link_libraries target_name)
-        log("LINKING TARGET: ${target_name} [${DEF_SCOPE}]")
+        log("LINKING TARGET: ${target_name} [PUBLIC]")
         set(ELF_NAME ${target_name}.elf)
         if (TARGET ${ELF_NAME})
             foreach(lib ${ARGN})
@@ -175,7 +173,7 @@ if (NOT TARGET _t3_targets_marker)
         t3_add_library(t3_${lib_name})
 
         if (EXISTS ${lib_src_path}/__init__.c)
-            t3_target_sources(t3_${lib_name} ${DEF_SCOPE} ${lib_src_path}/__init__.c)
+            t3_target_sources(t3_${lib_name} PUBLIC ${lib_src_path}/__init__.c)
         endif()
         
         # scan for modules
@@ -210,12 +208,12 @@ if (NOT TARGET _t3_targets_marker)
                 # t3_target_sources(t3_${lib_name} PUBLIC ${mod_file}.c)
                 t3_add_library(t3_${mod_name})
                 log("adding include path: ${lib_src_path}/inc}")
-                target_include_directories(t3_${mod_name} ${DEF_SCOPE} ${mod_dir}/inc)
+                target_include_directories(t3_${mod_name} PUBLIC ${mod_dir}/inc)
                 if (EXISTS ${mod_dir}/__init__.c)
-                    t3_target_sources(t3_${mod_name} ${DEF_SCOPE} ${mod_dir}/__init__.c)
+                    t3_target_sources(t3_${mod_name} PUBLIC ${mod_dir}/__init__.c)
                 endif()
-                t3_target_sources(t3_${mod_name} ${DEF_SCOPE} ${mod_dir}/${mod_file})
-                target_link_libraries(t3_${lib_name} ${DEF_SCOPE} t3_${mod_name})
+                t3_target_sources(t3_${mod_name} PUBLIC ${mod_dir}/${mod_file})
+                target_link_libraries(t3_${lib_name} PUBLIC t3_${mod_name})
 
                 # t3_configure_target(t3_${mod_name})
 

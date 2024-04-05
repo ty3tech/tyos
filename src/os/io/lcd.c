@@ -1,11 +1,11 @@
-#if T3_MOD_IO_LCD
+#ifdef T3_MOD_IO_LCD
 
 #include "t3/io/lcd.h"
 #include "t3/log.h"
 
 // https://github.com/stirback/LCDDriver/tree/master
 
-#if HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_IO_PINS
 
 void __lcd_enable(lcd_t *self) {
     self->en->value.set(self->en, true);

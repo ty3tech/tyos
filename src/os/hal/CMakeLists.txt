@@ -1,4 +1,5 @@
-t3_add_library(t3_hal)
+t3_add_os_module(core)
+t3_add_os_library(hal)
 
 # t3_configure_target(t3_hal)
 

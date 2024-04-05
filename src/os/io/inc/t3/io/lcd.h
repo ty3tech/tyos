@@ -1,4 +1,4 @@
-#if T3_MOD_IO_LCD
+#ifdef T3_MOD_IO_LCD
 
 #pragma once
 
@@ -56,7 +56,7 @@ typedef struct __lcd {
     io_pin_t *data_pins[LCD_DATA_PIN_COUNT];
 } lcd_t;
 
-#if HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_IO_PINS
 lcd_t *lcd_init_8pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d0, io_pin_t *d1, io_pin_t *d2, io_pin_t *d3, 
     io_pin_t *d4, io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only);
 lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d4, 

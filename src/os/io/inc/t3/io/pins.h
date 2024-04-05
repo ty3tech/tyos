@@ -17,8 +17,9 @@ typedef struct __led {
 //**** PIN FUNCTIONS ****//
 void never_reset_pin_number(uint8_t pin_number);
 
+#define HAL_CAPS_IO_PINS 1
 
-#if HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_IO_PINS
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin_num, bool active_high);
@@ -34,14 +35,14 @@ void led_toggle(led_t *self);
 led_t *led_init(led_t *self, io_pin_t *pin, bool init_active);
 
 //**** IRQ ****//
-#if HAL_CAPS_IRQ
+#ifdef HAL_CAPS_IRQ
 void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
 void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
 #endif
 
 #endif
 
-#if HAL_CAPS_ADC
+#ifdef HAL_CAPS_ADC
 /**** ADC FUNCTIONS ****/
 input_adc_t *input_adc_create(adc_channel_t ch);
 input_adc_t *input_adc_init(input_adc_t *self, adc_channel_t ch);

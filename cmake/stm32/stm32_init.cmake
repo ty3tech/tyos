@@ -82,6 +82,6 @@ if (NOT TARGET _stm32_init_marker)
     log("HAL_BOARD_SERIES: ${HAL_BOARD_SERIES}")
 
 
-    end_section("INIT_STM32")
+    end_section()
 
 endif()

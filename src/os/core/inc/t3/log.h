@@ -1,9 +1,9 @@
-#if T3_MOD_CORE_LOG
+#ifdef T3_MOD_CORE_LOG
 
 #pragma once
 
 #include "t3/core.h"
-#if HAL_CAPS_TIME
+#ifdef HAL_CAPS_TIME
 #include "t3/time.h"
 #endif
 
@@ -18,14 +18,14 @@ typedef enum {
 
 typedef struct {
     bool assert_on_crit;
-#if HAL_CAPS_TIME
+#ifdef HAL_CAPS_TIME
     stopwatch_t *clock;
 #endif
     char *write_buffer;
 } log_writer_t;
 
 
-#if HAL_CAPS_TIME
+#ifdef HAL_CAPS_TIME
 log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buffer);
 #else
 log_writer_t *log_init(bool assert_on_crit, char *write_buffer);
