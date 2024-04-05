@@ -2,7 +2,6 @@
 
 #include "t3/core.h"
 #include "t3/hal/io.h"
-#include "t3/hal/board.h"
 
 
 typedef struct __io_pin io_pin_t;
@@ -25,6 +24,7 @@ io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin_num, bool active_high);
 void io_pin_set_value(io_pin_t *self, bool value);
 bool io_pin_get_value(io_pin_t *self);
+void io_pin_toggle(io_pin_t *self);
 io_pin_t * io_pin_output(io_pin_t *self, bool active_high, bool init_value);
 io_pin_t * io_pin_input(io_pin_t *self, bool active_high, io_pull_t pull);
 void io_pin_dispose(io_pin_t *pin);

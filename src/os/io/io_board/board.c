@@ -1,8 +1,12 @@
 #include "t3/io/board.h"
+#include "t3/io/pins.h"
+#include "t3/hal/io.h"
 #include "t3/log.h"
 
 
 //**** BOARD FUNCTIONS ****//
+__attribute__((weak)) void hal_board_init(struct __board *self) { }
+
 void board_init(board_t *self) {
 #ifdef BOARD_PIN_COUNT
     self->io_pin_cnt = BOARD_PIN_COUNT;
@@ -18,26 +22,34 @@ void board_init(board_t *self) {
 #endif
 }
 
+// overridable hal implementation
+__attribute__((weak)) void hal_io_pin_init(pin_number_t pin_num) { }
+
+__attribute__((weak)) struct __io_pin *hal_board_init_io_pin(struct __board *self, struct __io_pin *pin, pin_number_t pin_num) {
+    hal_io_pin_init(pin->pin_num);
+    return pin;
+}
+
 io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
     io_pin_init(pin, self, pin_num, active_high);
     pin->value.get = &io_pin_get_value;
     pin->value.set = &io_pin_set_value;
     pin->input_mode = &io_pin_input;
     pin->output_mode = &io_pin_output;
-    hal_io_pin_init(pin->pin_num);
+    hal_board_init_io_pin(self, pin, pin->pin_num);
     return pin;
 }
 
 void board_print_size() {
-    printf("calculating sizes");
-    uint32_t base = sizeof(board_t);
-    uint32_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);
-    uint32_t adc = (sizeof(input_adc_t) * BOARD_ADC_COUNT) + (sizeof(input_adc_t*) * BOARD_ADC_COUNT);
-    uint32_t uart = (sizeof(uart_t) * BOARD_UART_COUNT) + (sizeof(uart_t*) * BOARD_UART_COUNT);
+    // printf("calculating sizes");
+    // size_t base = sizeof(board_t);
+    // size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);
+    // size_t adc = (sizeof(input_adc_t) * BOARD_ADC_COUNT) + (sizeof(input_adc_t*) * BOARD_ADC_COUNT);
+    // // size_t uart = (sizeof(uart_t) * BOARD_UART_COUNT) + (sizeof(uart_t*) * BOARD_UART_COUNT);
     
-    printf("base: %i bytes", base);
-    printf("pins: %i bytes", pins);
-    printf("adc: %i bytes", adc);
-    printf("uart: %i bytes", uart);
-    printf("total: %i bytes", base + pins + adc + uart);
+    // printf("base: %i bytes", base);
+    // printf("pins: %i bytes", pins);
+    // printf("adc: %i bytes", adc);
+    // // printf("uart: %i bytes", uart);
+    // printf("total: %i bytes", base + pins + adc + uart);
 }

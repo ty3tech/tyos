@@ -38,6 +38,10 @@ bool __io_pin_get_active(io_pin_t *self) {
     return self->value.get(self) == self->active_high;
 }
 
+void io_pin_toggle(io_pin_t *self) {
+    io_pin_set_value(self, !io_pin_get_value(self));
+}
+
 io_pin_t *io_pin_output(io_pin_t *self, bool active_high, bool init_value) {
     if (self->dir != IO_DIR_OUT) {
         hal_io_pin_set_dir(self->pin_num, IO_DIR_OUT);
@@ -70,6 +74,7 @@ io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
     io_pin_t *self = talloc(sizeof(io_pin_t));
     return io_pin_init(self, parent, pin, active_high);
 }
+
 
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool active_high) {
     self->pin_num = pin;

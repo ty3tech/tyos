@@ -47,12 +47,13 @@ if (NOT TARGET _stm32_init_marker)
     endfunction()
 
 
-    function(stm32_include_hal_caps)
-        t3_add_hal_caps(
+    macro(stm32_include_hal_caps)
+        log("ADDING STM32 HAL_CAPS")
+        t3_include_hal_caps(
             ${T3_HAL_PATH}/boards/${HAL_BOARD}_caps.cmake
             ${T3_HAL_PATH}/boards/${HAL_BOARD_SERIES}_caps.cmake
         )
-    endfunction()
+    endmacro()
 
 
     macro(t3_init_toolchain)

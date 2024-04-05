@@ -234,14 +234,14 @@ endmacro()
 
 
 
-macro(t3_add_library target_name)
-#    add_library(${target_name}_headers INTERFACE)
-#    target_include_directories(${target_name}_headers INTERFACE ${CMAKE_CURRENT_LIST_DIR}/include)
+# macro(t3_add_library target_name)
+# #    add_library(${target_name}_headers INTERFACE)
+# #    target_include_directories(${target_name}_headers INTERFACE ${CMAKE_CURRENT_LIST_DIR}/include)
 
-   add_library(${target_name} STATIC ${ARGN})
-#    target_link_libraries(${target_name}_headers INTERFACE)
-#    target_include_directories(${target_name} PUBLIC ${CMAKE_CURRENT_LIST_DIR}/include)
-endmacro(t3_add_library)
+#    add_library(${target_name} STATIC ${ARGN})
+# #    target_link_libraries(${target_name}_headers INTERFACE)
+# #    target_include_directories(${target_name} PUBLIC ${CMAKE_CURRENT_LIST_DIR}/include)
+# endmacro(t3_add_library)
 
 
 macro(t3_add_executable target_name)
@@ -258,7 +258,7 @@ macro(t3_add_executable target_name)
         ${ARGN}
     )
 
-    t3_configure_target(${elf_file})
+    # t3_configure_target(${elf_file})
 
     set_target_properties(
         ${elf_file}

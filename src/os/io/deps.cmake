@@ -68,7 +68,7 @@ t3_target_link_libraries(t3_io_controls
 t3_target_link_libraries(t3_io_board
     t3_core_core
     t3_io_pins
-    t3_io_uart
+    # t3_io_uart
     t3_core_log
 )
 

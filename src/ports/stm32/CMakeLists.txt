@@ -36,6 +36,8 @@ macro(t3_add_executable target_name)
     header("BUILDING EXECUTABLE: ${target_name}")
     log("creating STM32 executable: ${target_name}")
 
+    t3_add_target(${target_name})
+
     set(ELF_NAME ${target_name}.elf)
     set(EXE_NAME ${target_name})
 
@@ -85,6 +87,8 @@ macro(t3_add_executable target_name)
     
     log("finished building executable: ${target_name}")
 endmacro()
+
+t3_add_defs(STM32)
 
 
 set(HAL_SDK ${CMAKE_CURRENT_LIST_DIR}/sdk)

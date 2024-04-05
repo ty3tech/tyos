@@ -37,6 +37,7 @@ if (NOT TARGET _t3_targets_marker)
         # if(NOT caps_list)
         #     message(FATAL_ERROR "no hal_caps list!")
         # endif()
+        log("appending HAL_CAPS: ${ARGN}")
         list(APPEND caps_list ${ARGN})
         set_property(GLOBAL PROPERTY T3_HAL_CAPS_ENABLED ${caps_list})
         # log("T3_HAL_CAPS_ENABLED set to ${caps_list}")
@@ -108,7 +109,7 @@ if (NOT TARGET _t3_targets_marker)
             if (${inc_path} IN_LIST inc_paths)
                 # log("ignoring duplicate inc path: ${inc_path}")
             else()
-                log("appending include path: ${inc_path}")
+                # log("appending include path: ${inc_path}")
                 list(APPEND inc_paths ${inc_path})
             endif()
         endforeach()
@@ -116,10 +117,22 @@ if (NOT TARGET _t3_targets_marker)
     endfunction()
     
 
-    function(t3_add_library lib_name)
-        log("creating LIBRARY: ${lib_name} [STATIC]")
+    macro(t3_add_library lib_name)
+        log("creating LIB: ${lib_name} [STATIC]")
         add_library(${lib_name} STATIC ${ARGN})
-    endfunction()
+        t3_add_target(${lib_name})
+    endmacro()
+
+    macro(t3_add_executable target_name)
+        t3_add_target(${target_name})
+        error("t3_add_executable should be implemented by the port platform!")
+    endmacro()
+
+    macro(t3_add_target target_name)
+        log("adding TARGET ${target_name} to T3_LIBS")
+        list(APPEND T3_LIBS ${target_name})
+        t3_promote_common_scope_vars()
+    endmacro()
 
 
     macro(t3_target_link_libraries target_name)
@@ -129,14 +142,15 @@ if (NOT TARGET _t3_targets_marker)
             foreach(lib ${ARGN})
                 target_link_libraries(
                     ${ELF_NAME}
-                    ${DEF_SCOPE}
+                    PUBLIC
                     ${lib})
             endforeach(lib ${ARGN})
         elseif (TARGET ${target_name})
             foreach(lib ${ARGN})
+                log("    linking: ${target_name}->${lib}")
                 target_link_libraries(
                     ${target_name}
-                    ${DEF_SCOPE}
+                    PUBLIC
                     ${lib})
             endforeach(lib ${ARGN})
         else()
@@ -203,7 +217,7 @@ if (NOT TARGET _t3_targets_marker)
                 t3_target_sources(t3_${mod_name} ${DEF_SCOPE} ${mod_dir}/${mod_file})
                 target_link_libraries(t3_${lib_name} ${DEF_SCOPE} t3_${mod_name})
 
-                t3_configure_target(t3_${mod_name})
+                # t3_configure_target(t3_${mod_name})
 
                 if (COMMAND post_configure_target)
                     post_configure_target(t3_${mod_name})
@@ -214,9 +228,11 @@ if (NOT TARGET _t3_targets_marker)
         if (EXISTS ${lib_src_path}/deps.cmake)
             log("configuring ${lib_name} dependencies")
             include(${src_root}/${lib_name}/deps.cmake)
+        else()
+            warn("no deps.cmake file exists for lib: ${lib_name}")
         endif()
         
-        t3_configure_target(t3_${lib_name})
+        # t3_configure_target(t3_${lib_name})
 
         if (COMMAND post_configure_target)
             post_configure_target(t3_${lib_name})
