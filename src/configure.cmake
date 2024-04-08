@@ -90,19 +90,6 @@ if (NOT TARGET _t3_configure_marker)
     function(t3_configure_target target)
         log("configuring target: ${target}")
 
-        # if (COMMAND t3_get_hal_caps)
-        #     # platform can define it's own routine for including caps files
-        #     t3_get_hal_caps()
-        # else()
-        #     # by default look for a caps file by convention
-        #     if (EXISTS ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${HAL_TARGET}/boards/${HAL_BOARD}_caps.cmake)
-        #         # log("including board specifications: ${HAL_TARGET}/${HAL_BOARD}")
-        #         include(${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${HAL_TARGET}/boards/${HAL_BOARD}_caps.cmake)
-        #     else()
-        #         warn("undefined or unknown board: ${HAL_TARGET}/boards/${HAL_BOARD}_caps.cmake")
-        #     endif()
-        # endif()
-
         get_property(all_mods GLOBAL PROPERTY T3_MODS)
         get_property(all_hal_caps GLOBAL PROPERTY T3_HAL_CAPS)
         get_property(board_specs GLOBAL PROPERTY T3_BOARD_SPECS)
