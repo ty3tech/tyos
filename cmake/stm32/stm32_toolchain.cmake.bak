@@ -30,7 +30,7 @@ set(CMAKE_EXECUTABLE_SUFFIX_CXX     ".elf")
 
 
 stm32_get_part_number(STM_LINKER_NAME 8 "x")
-set(STM_LINKER_FILE "${HAL_SDK}/config/${HAL_BOARD_SERIES}/${STM_LINKER_NAME}_flash.ld")
+set(STM_LINKER_FILE "${HAL_SDK}/config/${STM_BOARD_SERIES}/${STM_LINKER_NAME}_flash.ld")
 log("linker_file: ${STM_LINKER_FILE}")
 
 

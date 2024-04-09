@@ -21,8 +21,13 @@ if (NOT TARGET _t3_targets_marker)
         # endif()
         list(APPEND mods_list ${ARGN})
         set_property(GLOBAL PROPERTY T3_MODS_ENABLED ${mods_list})
+        foreach (def ${ARGN})
+            set(${def} 1)
+            log("#define ${def}")
+        endforeach ()
         # log("T3_MODS_ENABLED set to ${mods_list}")
     endfunction(t3_add_mods)
+
 
     function(t3_add_hal_caps)
         if(NOT ARGN)
@@ -38,9 +43,15 @@ if (NOT TARGET _t3_targets_marker)
         log("appending HAL_CAPS: ${ARGN}")
         list(APPEND caps_list ${ARGN})
         set_property(GLOBAL PROPERTY T3_HAL_CAPS_ENABLED ${caps_list})
+        foreach (cap ${ARGN})
+            set(${cap} 1)
+            log("#define ${cap}")
+        endforeach ()
+        
         # log("T3_HAL_CAPS_ENABLED set to ${caps_list}")
     endfunction(t3_add_hal_caps)
     
+
     function(t3_add_board_specs name)
         # if (NOT name OR NOT value)
         #     message(FATAL_ERROR "No board specs provided.")
@@ -239,9 +250,48 @@ if (NOT TARGET _t3_targets_marker)
         t3_promote_common_scope_vars()
     endfunction()
 
+
     function(t3_target_sources target scope)
         log("    targeting src: ${target} ${scope} (${ARGN})")
         target_sources(${target} ${scope} ${ARGN})
     endfunction()
 
+    
+    
+    function(t3_is_defined def out_var)
+        get_property(hal_caps GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
+
+        foreach (hal_cap ${hal_caps})
+            if ("${def}" STREQUAL "${hal_cap}")
+                log("is_defined: ${def}")
+                set(${out_var} 1 PARENT_SCOPE)
+                return()
+            endif()
+        endforeach ()
+        
+        get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
+
+        foreach (comp_def ${comp_defs})
+            if ("${def}" STREQUAL "${comp_def}")
+                log("is_defined: ${def}")
+                set(${out_var} 1 PARENT_SCOPE)
+                return()
+            endif()
+        endforeach ()
+
+        log("${def} is not defined")
+        set(${out_var} 0 PARENT_SCOPE)
+    endfunction()
+
+
+    macro(t3_target_conditional_source target scope def)
+        t3_is_defined(${def} is_def)
+        if (${is_def} EQUAL 1)
+            log("targetting CONDITIONAL SOURCE: ${ARGN}")
+            t3_target_sources(${target} ${scope} ${ARGN})
+        else()
+            log("skipping CONDITIONAL SOURCE: ${ARGN}")
+        endif()
+    endmacro()
+    
 endif()

@@ -3,7 +3,7 @@
         {
             "name": "STM32",
             "intelliSenseMode": "${default}",
-            "compilerPath": "/usr/local/arm/bin/arm-none-eabi-gcc",
+            "compilerPath": "/usr/bin/arm-none-eabi-gcc",
             "configurationProvider": "ms-vscode.cmake-tools",
             "cStandard": "c11",
             "cppStandard": "gnu++17",

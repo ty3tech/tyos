@@ -5,7 +5,7 @@
 
 
 //**** BOARD FUNCTIONS ****//
-__attribute__((weak)) void hal_board_init(struct __board *self) { }
+// __attribute__((weak)) void hal_board_init(struct __board *self) { }
 
 void board_init(board_t *self) {
 #ifdef BOARD_PIN_COUNT
@@ -23,22 +23,22 @@ void board_init(board_t *self) {
 }
 
 // overridable hal implementation
-__attribute__((weak)) void hal_io_pin_init(pin_number_t pin_num) { }
+// __attribute__((weak)) void hal_io_pin_init(pin_number_t pin_num) { }
 
-__attribute__((weak)) struct __io_pin *hal_board_init_io_pin(struct __board *self, struct __io_pin *pin, pin_number_t pin_num) {
-    hal_io_pin_init(pin->pin_num);
-    return pin;
-}
+// __attribute__((weak)) struct __io_pin *hal_board_init_io_pin(struct __board *self, struct __io_pin *pin, pin_number_t pin_num) {
+//     hal_io_pin_init(pin->pin_num);
+//     return pin;
+// }
 
-io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
-    io_pin_init(pin, self, pin_num, active_high);
-    pin->value.get = &io_pin_get_value;
-    pin->value.set = &io_pin_set_value;
-    pin->input_mode = &io_pin_input;
-    pin->output_mode = &io_pin_output;
-    hal_board_init_io_pin(self, pin, pin->pin_num);
-    return pin;
-}
+// io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
+//     io_pin_init(pin, self, pin_num, active_high);
+//     pin->value.get = &io_pin_get_value;
+//     pin->value.set = &io_pin_set_value;
+//     pin->input_mode = &io_pin_input;
+//     pin->output_mode = &io_pin_output;
+//     hal_board_init_io_pin(self, pin, pin->pin_num);
+//     return pin;
+// }
 
 void board_print_size() {
     // printf("calculating sizes");

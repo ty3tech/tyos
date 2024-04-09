@@ -5,7 +5,7 @@
 
 // https://github.com/stirback/LCDDriver/tree/master
 
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
 
 void __lcd_enable(lcd_t *self) {
     self->en->value.set(self->en, true);

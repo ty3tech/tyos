@@ -6,13 +6,19 @@
 
 #ifdef HAL_CAPS_TIME
 
+#ifdef T3_MOD_CORE_PLOT
 plot_t freq_curve = {
     .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
     .size = 2,
 };
+#endif
 
 
 /**** TIME FUNCTIONS */
+void time_init() {
+    hal_time_init();
+}
+
 time_base_t ns_to_s(time_base_t ns) {
     return ns / TIME_PREC_NS;
 }
@@ -69,7 +75,7 @@ void ptime_elapsed(ptime_t *start, ptime_t *end, ptime_t *to) {
     to->base = time_convert(end->base, end->prec, to->prec) - time_convert(start->base, start->prec, to->prec);
 }
 
-ptime_t ptime_convert(ptime_t *from, ptime_t *to) {
+void ptime_convert(ptime_t *from, ptime_t *to) {
     if (from->prec == to->prec) {
         to->base = from->base;
     } else {
@@ -139,9 +145,11 @@ prec_freq_t ptime_to_freq(ptime_t time) {
     };
 }
 
+#ifdef T3_MOD_CORE_PLOT
 float freq_get_curve(float freq) {
     return plot_get_value(&freq_curve, freq);
 }
+#endif
 
 
 //**** TIMESPAN FUNCTIONS ****//

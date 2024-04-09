@@ -42,6 +42,7 @@ typedef struct __stream {
 } stream_t;
 
 typedef struct __uart {
+    void *impl;
     stream_t stream;
     uint8_t port;
     stream_caps_t caps;

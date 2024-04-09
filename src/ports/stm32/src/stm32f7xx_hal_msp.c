@@ -70,6 +70,10 @@ void HAL_MspInit(void)
   __HAL_RCC_PWR_CLK_ENABLE();
   __HAL_RCC_SYSCFG_CLK_ENABLE();
 
+
+  /* System interrupt init*/
+//  __HAL_AFIO_REMAP_SWJ_DISABLE();
+
   /* System interrupt init*/
 
   /* USER CODE BEGIN MspInit 1 */

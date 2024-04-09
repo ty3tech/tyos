@@ -24,6 +24,7 @@ typedef struct {
     char *write_buffer;
 } log_writer_t;
 
+extern log_writer_t def_log;
 
 #ifdef HAL_CAPS_TIME
 log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buffer);

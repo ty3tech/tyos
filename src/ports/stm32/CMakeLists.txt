@@ -67,7 +67,15 @@ macro(t3_add_executable target_name)
     set(HEX_FILE ${PROJECT_BINARY_DIR}/${target_name}.hex)
     set(BIN_FILE ${PROJECT_BINARY_DIR}/${target_name}.obj)
     set(LST_FILE ${PROJECT_BINARY_DIR}/${target_name}.lst)
+    set(BIN_FILE ${PROJECT_BINARY_DIR}/${target_name}.bin)
 
+    add_custom_command(
+        OUTPUT ${BIN_FILE}
+        COMMAND ${CMAKE_OBJCOPY} -O binary ${ELF_FILE} ${BIN_FILE}
+        MAIN_DEPENDENCY ${target_name}
+        COMMENT "Building bin file: ${BIN_FILE}"
+        )
+    
     add_custom_command(
         OUTPUT ${LST_FILE}
         COMMAND
@@ -82,14 +90,16 @@ macro(t3_add_executable target_name)
             ${CMAKE_OBJCOPY} -j .text -j .data -O ihex ${PROJECT_BINARY_DIR}/${ELF_NAME} ${HEX_FILE}
         # COMMAND ${CMAKE_OBJCOPY} -j .text -j .data -O ihex "${PROJECT_BINARY_DIR}/${ELF_NAME}" "${BIN_FILE}"
         DEPENDS ${ELF_FILE}
-        COMMENT "Building ${HEX_FILE}"
+        COMMENT "Building hex file: ${HEX_FILE}"
         )
     
     log("finished building executable: ${target_name}")
 endmacro()
 
-t3_add_defs(STM32)
-
+stm32_get_part_number(BOARD_DEF 6)
+string(TOUPPER ${BOARD_DEF} BOARD_DEF)
+t3_add_hal_caps(${BOARD_DEF})
+t3_add_defs(STM32 ${BOARD_DEF})
 
 set(HAL_SDK ${CMAKE_CURRENT_LIST_DIR}/sdk)
 set(ARM_SDK ${CMAKE_CURRENT_LIST_DIR}/../arm/sdk)

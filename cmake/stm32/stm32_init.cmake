@@ -50,17 +50,18 @@ if (NOT TARGET _stm32_init_marker)
     macro(stm32_include_hal_caps)
         log("ADDING STM32 HAL_CAPS")
         t3_include_hal_caps(
-            ${T3_HAL_PATH}/boards/${HAL_BOARD}_caps.cmake
-            ${T3_HAL_PATH}/boards/${HAL_BOARD_SERIES}_caps.cmake
+            ${T3_HAL_PATH}/boards/stm32_caps.cmake
+            ${T3_HAL_PATH}/boards/${STM_BOARD}_caps.cmake
+            ${T3_HAL_PATH}/boards/${STM_BOARD_SERIES}_caps.cmake
         )
     endmacro()
-
 
 
     macro(t3_init_toolchain)
         include(${STM32_CMAKE_DIR}/toolchain/stm32_toolchain_common.cmake)
         include(${STM32_CMAKE_DIR}/toolchain/${STM_BOARD_SERIES}_toolchain.cmake)
     endmacro()
+
 
     macro(stm_select_board part_num)
         # stm32f730r8t6
@@ -76,7 +77,7 @@ if (NOT TARGET _stm32_init_marker)
         # set(HAL_TARGET "${STM}${STM_FAMILY}")
 
         log("parsing part_num: ${part_num}")
-
+        # TODO: error checking
         string(SUBSTRING ${part_num} 0 3 stm)
         string(SUBSTRING ${part_num} 3 2 family)
         string(SUBSTRING ${part_num} 5 1 type)
@@ -98,15 +99,28 @@ if (NOT TARGET _stm32_init_marker)
         set(STM_TEMPRANGE ${temp})
         set(HAL_TARGET "${STM}${STM_FAMILY}")
 
-        stm32_get_part_number(HAL_BOARD_SERIES 5 "xx")
-        stm32_get_part_number(STM_BOARD_SERIES 5 "xx")
+        var(STM)
+        var(STM_FAMILY)
+        var(STM_TYPE)
+        var(STM_CORE)
+        var(STM_LINE)
+        var(STM_PINCOUNT)
+        var(STM_MEMSIZE)
+        var(STM_PACKAGE)
+        var(STM_TEMPRANGE)
+        var(HAL_TARGET)
+
+        # this can differ? the stm32f1 series have an xb ending?
+        set(STM_SDK_SUFFIX "xx")
+        
+        stm32_get_part_number(STM_BOARD_SERIES 4 ${STM_SDK_SUFFIX})
         stm32_get_part_number(STM_BOARD 9)
         stm32_get_part_number(HAL_BOARD 9)
 
         var(HAL_TARGET)
-        var(HAL_BOARD_SERIES)
-        var(HAL_BOARD)
-endmacro()
+        var(STM_BOARD_SERIES)
+        var(STM_BOARD)
+    endmacro()
 
 
     set(CMAKE_C_STANDARD 11)
@@ -114,22 +128,24 @@ endmacro()
     set(CMAKE_C_STANDARD_REQUIRED ON)
     set(CMAKE_C_EXTENSIONS ON)
 
-    # set(TOOLCHAIN_PATH "/usr/local/arm/")
-    var(TOOLCHAIN_BIN_PATH "/usr/local/arm/bin/")
+    set(TOOLCHAIN_PATH "/usr/bin/")
+    # var(TOOLCHAIN_BIN_PATH "/usr/local/arm/bin/")
 
     # Validate that STM32CubeMX code is compatible with C standard
     if(CMAKE_C_STANDARD LESS 11)
         error("Generated code requires C11 or higher")
     endif()
 
-
-    stm32_get_part_number(HAL_BOARD_SERIES 4 "xx")
-    stm32_get_part_number(HAL_BOARD 9)
-
-    log("HAL_BOARD: ${HAL_BOARD}")
-    log("HAL_BOARD_SERIES: ${HAL_BOARD_SERIES}")
-
-
+    if (NOT DEFINED STM_BOARD_SERIES)
+        stm32_get_part_number(STM_BOARD_SERIES 4 "xx")
+        log("STM_BOARD_SERIES: ${STM_BOARD_SERIES}")
+    endif()
+    if (NOT DEFINED STM_BOARD)
+        stm32_get_part_number(STM_BOARD 9)
+        log("STM_BOARD: ${STM_BOARD}")
+    endif()
+    
+    
     end_section()
 
 endif()

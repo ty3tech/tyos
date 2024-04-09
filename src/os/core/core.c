@@ -16,11 +16,11 @@ jmp_buf *_core_err_handler = NULL;
 char _core_err_buffer[255];
 size_t __allocated = 0;
 
-static void handle_error(int retval) {
-    if (_core_err_handler != NULL) {
-        longjmp(*_core_err_handler, retval);
-    }
-}
+// static void handle_error(int retval) {
+//     if (_core_err_handler != NULL) {
+//         longjmp(*_core_err_handler, retval);
+//     }
+// }
 
 int set_error_handler(jmp_buf *buf) {
     _core_err_handler = buf;
@@ -83,6 +83,6 @@ void tfree(void *obj, size_t size) {
     }
 }
 
-void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len) {
-    return memcpy(dest + dest_start, src + src_start, len);
-}
+// void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len) {
+//     return memcpy(dest + dest_start, src + src_start, len);
+// }

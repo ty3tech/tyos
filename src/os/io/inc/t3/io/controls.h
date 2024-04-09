@@ -116,7 +116,7 @@ typedef struct {
     uint8_t nirq_reg;
 } ctrl_mgr_t;
 
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
 //**** BUTTON ****//
 btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq);
 void btn_dispose(btn_ctrl_t *self);

@@ -5,7 +5,7 @@
 
 typedef double time_base_t;
 typedef uint64_t ticks_t;
-typedef uint32_t frame_t;
+typedef unsigned int frame_t;
 
 
 #ifdef HAL_CAPS_TIME

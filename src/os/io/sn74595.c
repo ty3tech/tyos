@@ -17,7 +17,7 @@
 
 /**** CHIP FUNCTIONS */
 static void sn74595_begin_op(sn74595_t *self) {
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
     if (self->pin_config != NULL) {
         if (self->pin_config->oe != NULL) {
             self->pin_config->oe->value.set(self->pin_config->oe, true);
@@ -27,7 +27,7 @@ static void sn74595_begin_op(sn74595_t *self) {
 }
 
 static void sn74595_end_op(sn74595_t *self) {
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
     if (self->pin_config != NULL) {
         if (self->pin_config->oe != NULL) {
             self->pin_config->oe->value.set(self->pin_config->oe, false);
@@ -37,7 +37,7 @@ static void sn74595_end_op(sn74595_t *self) {
 }
 
 static void sn74595_clock(sn74595_t *self){
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
     if (self->pin_config != NULL) {
         self->pin_config->srclk->value.set(self->pin_config->srclk, true);
         self->pin_config->srclk->value.set(self->pin_config->srclk, false);
@@ -52,7 +52,7 @@ static void sn74595_latch(sn74595_t *self){
         self->spi->cs->value.set(self->spi->cs, true);
         self->spi->cs->value.set(self->spi->cs, false);
 #endif
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {
         self->pin_config->rclk->value.set(self->pin_config->rclk, true);
         self->pin_config->rclk->value.set(self->pin_config->rclk, false);
@@ -60,7 +60,7 @@ static void sn74595_latch(sn74595_t *self){
 #endif
 }
 
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
 static void _sn74595_write_byte(sn74595_t *self, uint8_t data) {
     bool bit;
     if (self->bit_order == BIT_ORDER_MSB) {
@@ -126,7 +126,7 @@ sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length) {
 }
 #endif
 
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
 sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, io_pin_t *oe, size_t chain_length) {
     if (chain_length < 1) {
         raise_error_msg("chain_length must be at least 1");
@@ -168,7 +168,7 @@ void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
     } else if (self->pio_config != NULL) {
         sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, (uint32_t)data);
 #endif
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {
         _sn74595_write_byte(self, data);
     }
@@ -206,7 +206,7 @@ void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
         }
         sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, pdata);
 #endif
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {
         for (i = 0; i < len; i++) {
             _sn74595_write_byte(self, data[i]);
@@ -231,7 +231,7 @@ sn74595_modes_t sn74595_get_mode(sn74595_t *self) {
     } else if (self->spi != NULL) {
         return SN74595_MODE_SPI;
 #endif
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {
         return SN74595_MODE_PINS;
 #endif
@@ -253,7 +253,7 @@ void sn74595_dispose(sn74595_t *self) {
     }
 #endif
 
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
     if (self->pin_config != NULL) {
         io_pin_dispose(self->pin_config->ser);
         io_pin_dispose(self->pin_config->srclk);
@@ -273,7 +273,7 @@ void sn74595_dispose(sn74595_t *self) {
     free(self);
 }
 
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
 /**** PIN FUNCTIONS */
 bool __sn74595_pin_get_value(io_pin_t *pin) {
     sn74595_t *self = (sn74595_t*)pin->parent;

@@ -48,6 +48,7 @@ struct __io_pin {
     void *parent;
     pin_number_t pin_num;
     bool active_high;
+    bool last_value;
     io_dir_t dir;
     io_pull_t pull;
     struct __io_pin *(*output_mode)(struct __io_pin *self, bool active_high, bool init_value);
@@ -65,9 +66,9 @@ struct __input_adc {
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
 
-extern void hal_io_pin_init(pin_number_t pin_num);
+extern void hal_io_pin_init(struct __io_pin *pin);
 extern void hal_io_pin_write(pin_number_t pin_num, bool value);
 extern bool hal_io_pin_read(pin_number_t pin_num);
 // extern void hal_io_pin_config(pin_number_t pin_num, io_dir_t dir, io_pull_t pull, bool value);

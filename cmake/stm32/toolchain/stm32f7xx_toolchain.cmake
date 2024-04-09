@@ -1,38 +1,6 @@
-begin_section("STM32_TOOLCHAIN")
+begin_section("STM32F7xx_TOOLCHAIN")
 
-include(${CMAKE_CURRENT_LIST_DIR}/stm32_init.cmake)
-
-set(CMAKE_SYSTEM_NAME               Generic)
-set(CMAKE_SYSTEM_PROCESSOR          arm)
-
-set(CMAKE_C_COMPILER_FORCED TRUE)
-set(CMAKE_CXX_COMPILER_FORCED TRUE)
-set(CMAKE_C_COMPILER_ID GNU)
-set(CMAKE_CXX_COMPILER_ID GNU)
-
-set(TOOLCHAIN_PREFIX                ${TOOLCHAIN_BIN_PATH}arm-none-eabi-)
-
-var(TOOLCHAIN_PREFIX)
-
-set(CMAKE_C_COMPILER                ${TOOLCHAIN_PREFIX}gcc)
-set(CMAKE_ASM_COMPILER              ${CMAKE_C_COMPILER})
-set(CMAKE_CXX_COMPILER              ${TOOLCHAIN_PREFIX}g++)
-set(CMAKE_LINKER                    ${TOOLCHAIN_PREFIX}gcc)
-set(CMAKE_OBJCOPY                   ${TOOLCHAIN_PREFIX}objcopy)
-set(CMAKE_OBJCDUMP                  ${TOOLCHAIN_PREFIX}objdump)
-set(CMAKE_SIZE                      ${TOOLCHAIN_PREFIX}size)
-set(SIZE                            ${CMAKE_SIZE})
-SET(CMAKE_AR                        ${TOOLCHAIN_PREFIX}ar)
-
-set(CMAKE_EXECUTABLE_SUFFIX_ASM     ".elf")
-set(CMAKE_EXECUTABLE_SUFFIX_C       ".elf")
-set(CMAKE_EXECUTABLE_SUFFIX_CXX     ".elf")
-
-
-stm32_get_part_number(STM_LINKER_NAME 8 "x")
-set(STM_LINKER_FILE "${HAL_SDK}/config/${HAL_BOARD_SERIES}/${STM_LINKER_NAME}_flash.ld")
-log("linker_file: ${STM_LINKER_FILE}")
-
+set(TARGET_FLAGS "-mcpu=cortex-m7 ")
 
 ##### COMPILER OPTIONS
 # Uncomment for software floating point calculation
@@ -40,7 +8,7 @@ set(FPU_FLAGS "-mfloat-abi=hard")
 
 # MCU specific flags
 # set(TARGET_FLAGS "-mcpu=cortex-m${STM_CORE} -mfpu=fpv5-sp-d16 -mfloat-abi=soft ")
-set(TARGET_FLAGS "-mcpu=cortex-m${STM_CORE} -mfpu=fpv5-sp-d16 -mfloat-abi=hard ")
+set(TARGET_FLAGS " -mfpu=fpv5-sp-d16 -mfloat-abi=hard ")
 # set(TARGET_FLAGS "-mcpu=cortex-m7 -march=armv7e-m ")
 
 set(CMAKE_C_FLAGS "${TARGET_FLAGS}")
@@ -77,6 +45,10 @@ SET(CMAKE_C_FLAGS_INIT "${COMMON_FLAGS} -std=gnu11 ")
 
 t3_register_common_scope_var(STM_LINKER_FILE)
 var(CMAKE_C_LINK_FLAGS)
+
+
+set(STM_SDK_SUFFIX xx)
+
 
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 enable_language(C ASM)

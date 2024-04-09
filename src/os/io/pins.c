@@ -17,7 +17,7 @@ void never_reset_pin_number(uint8_t pin_number) {
     never_reset_pins |= 1 << pin_number;
 }
 
-#ifdef HAL_CAPS_IO_PINS
+#ifdef HAL_CAPS_GPIO
 
 //**** IO PIN ****//
 void io_pin_set_value(io_pin_t *self, bool value) {
@@ -27,11 +27,13 @@ void io_pin_set_value(io_pin_t *self, bool value) {
     } else {
         hal_io_pin_write(self->pin_num, value);
     }
+    self->last_value = value;
 }
 
 bool io_pin_get_value(io_pin_t *self) {
     io_pin_input(self, self->active_high, self->pull);
-    return hal_io_pin_read(self->pin_num);
+    self->last_value = hal_io_pin_read(self->pin_num);
+    return self->last_value;
 }
 
 bool __io_pin_get_active(io_pin_t *self) {
@@ -39,7 +41,7 @@ bool __io_pin_get_active(io_pin_t *self) {
 }
 
 void io_pin_toggle(io_pin_t *self) {
-    io_pin_set_value(self, !io_pin_get_value(self));
+    io_pin_set_value(self, !self->last_value);
 }
 
 io_pin_t *io_pin_output(io_pin_t *self, bool active_high, bool init_value) {
@@ -69,12 +71,10 @@ void __io_pin_set_active(io_pin_t *self, bool value) {
     self->value.set(self, value == self->active_high);
 }
 
-
 io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
     io_pin_t *self = talloc(sizeof(io_pin_t));
     return io_pin_init(self, parent, pin, active_high);
 }
-
 
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool active_high) {
     self->pin_num = pin;
@@ -88,6 +88,7 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
     self->value.set = &io_pin_set_value;
     self->input_mode = &io_pin_input;
     self->output_mode = &io_pin_output;
+    hal_io_pin_init(self);
     return self;
 }
 
@@ -107,7 +108,7 @@ bool __led_get_active(led_t *self) {
 }
 
 void __led_set_active(led_t *self, bool value) {
-    return self->pin->is_active.set(self->pin, value);
+    self->pin->is_active.set(self->pin, value);
 }
 
 void led_toggle(led_t *self) {

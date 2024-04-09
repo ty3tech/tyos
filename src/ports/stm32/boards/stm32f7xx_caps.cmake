@@ -1,11 +1,16 @@
 t3_add_hal_caps(
-    HAL_CAPS_IO_PINS
-    HAL_CAPS_IO_UART
+    HAL_CAPS_GPIO
+    HAL_CAPS_UART
+    HAL_CAPS_I2C
+    HAL_CAPS_I2C_EX
+    HAL_CAPS_DMA
+    HAL_CAPS_DMA_EX
+    HAL_CAPS_PWR
+    HAL_CAPS_PWR_EX
+    HAL_CAPS_AES
+    HAL_CAPS_RNG
 )
 
-t3_add_mods(
-    T3_MOD_CORE_LOG
-)
 
 
 # //** T3 CORE MODULES **/
@@ -41,7 +46,7 @@ t3_add_mods(
 #define HAL_CAPS_TIME
 #define HAL_CAPS_DIVIDER
 #define HAL_CAPS_RAND
-#define HAL_CAPS_IO_PINS
+#define HAL_CAPS_GPIO
 #define HAL_CAPS_IRQ
 #define HAL_CAPS_SPI
 #define HAL_CAPS_ADC

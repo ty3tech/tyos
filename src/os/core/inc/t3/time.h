@@ -6,6 +6,9 @@
 #include "t3/hal/time.h"
 
 #define HZ_PER_S 60
+#ifndef HAL_TICKS_PER_SEC
+#define HAL_TICKS_PER_SEC 1000000
+#endif
 
 typedef float freq_base_t;
 
@@ -25,7 +28,8 @@ typedef struct {
 typedef enum {
     TIME_PREC_S = 1,
     TIME_PREC_MS = 1000,
-    TIME_PREC_US, TIME_PREC_TICKS = 1000000,
+    TIME_PREC_US = 1000000, 
+    TIME_PREC_TICKS = HAL_TICKS_PER_SEC,
     TIME_PREC_NS = 1000000000,
 } time_prec_t;
 
@@ -68,6 +72,7 @@ typedef struct {
 #ifdef HAL_CAPS_TIME
 
 //**** TIME ****//
+void time_init();
 ticks_t get_ticks();
 time_base_t time_elapsed(time_base_t start, time_base_t end, time_prec_t from, time_prec_t to);
 time_base_t time_convert(time_base_t time, time_prec_t from, time_prec_t to);
@@ -83,7 +88,7 @@ void sleep(time_base_t time, time_prec_t prec);
 void sleep_ticks(ticks_t ticks);
 
 //**** PREC TIME ****//
-ptime_t ptime_convert(ptime_t *from, ptime_t *to);
+void ptime_convert(ptime_t *from, ptime_t *to);
 void ptime_elapsed(ptime_t *start, ptime_t *end, ptime_t *to);
 void ptime_sub(ptime_t *self, ptime_t *other);
 void ptime_add(ptime_t *self, ptime_t *other);

@@ -29,7 +29,7 @@
 #define HAL_CAPS_TIME
 #define HAL_CAPS_DIVIDER
 #define HAL_CAPS_RAND
-#define HAL_CAPS_IO_PINS
+#define HAL_CAPS_GPIO
 #define HAL_CAPS_IRQ
 #define HAL_CAPS_SPI
 #define HAL_CAPS_ADC
