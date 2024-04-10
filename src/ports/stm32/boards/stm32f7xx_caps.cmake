@@ -8,7 +8,7 @@ t3_add_hal_caps(
     HAL_CAPS_PWR
     HAL_CAPS_PWR_EX
     HAL_CAPS_AES
-    HAL_CAPS_RNG
+    HAL_CAPS_RAND
 )
 
 

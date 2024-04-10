@@ -48,7 +48,12 @@ if (NOT TARGET _stm32_init_marker)
 
 
     macro(stm32_include_hal_caps)
-        log("ADDING STM32 HAL_CAPS")
+        if (NOT DEFINED T3_HAL_PATH)
+            error("T3_HAL_PATH is not defined!")
+        endif()
+
+        log("ADDING STM32 HAL_CAPS from: ${T3_HAL_PATH}")
+        
         t3_include_hal_caps(
             ${T3_HAL_PATH}/boards/stm32_caps.cmake
             ${T3_HAL_PATH}/boards/${STM_BOARD}_caps.cmake
@@ -120,13 +125,18 @@ if (NOT TARGET _stm32_init_marker)
         var(HAL_TARGET)
         var(STM_BOARD_SERIES)
         var(STM_BOARD)
+
+        t3_promote_common_scope_vars()
     endmacro()
 
 
-    set(CMAKE_C_STANDARD 11)
-    set(CMAKE_CXX_STANDARD 11)
+    # set(CMAKE_C_STANDARD 11)
+    # set(CMAKE_CXX_STANDARD 11)
     set(CMAKE_C_STANDARD_REQUIRED ON)
     set(CMAKE_C_EXTENSIONS ON)
+
+    var(STM_SDK_PATH ${T3_PORTS_PATH}/stm32/sdk PARENT_PATH)
+    var(ARM_SDK_PATH ${T3_PORTS_PATH}/arm/sdk PARENT_PATH)
 
     set(TOOLCHAIN_PATH "/usr/bin/")
     # var(TOOLCHAIN_BIN_PATH "/usr/local/arm/bin/")

@@ -11,7 +11,7 @@ typedef unsigned int frame_t;
 #ifdef HAL_CAPS_TIME
 
 extern ticks_t hal_get_ticks();
-extern void hal_sleep(uint64_t ticks);
+extern void hal_sleep(ticks_t ticks);
 
 
 #endif

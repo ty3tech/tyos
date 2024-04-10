@@ -4,6 +4,7 @@ lib/stk
 .venv
 __pycache__
 sdk
+svd
 
 # Prerequisites
 *.d

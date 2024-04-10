@@ -1,0 +1,115 @@
+if (NOT TARGET _t3_execute_marker)
+    add_library(_t3_execute_marker INTERFACE)
+
+    function(t3_add_os_executable EXECUTABLE_NAME)
+        if(NOT ARGN)
+            message(FATAL_ERROR "No source files given for ${EXECUTABLE_NAME}.")
+        endif(NOT ARGN)
+
+        set(exe_file ${EXECUTABLE_NAME}${HAL_TARGET})
+        
+        # set file names
+        set(elf_file ${exe_file}.elf)
+        set(hex_file ${exe_file}.hex)
+        set(lst_file ${exe_file}.lst)
+        set(map_file ${exe_file}.map)
+        set(eeprom_image ${exe_file}-eeprom.hex)
+
+        set (${exe_file}_ELF_TARGET ${elf_file} PARENT_SCOPE)
+        set (${exe_file}_HEX_TARGET ${hex_file} PARENT_SCOPE)
+        set (${exe_file}_LST_TARGET ${lst_file} PARENT_SCOPE)
+        set (${exe_file}_MAP_TARGET ${map_file} PARENT_SCOPE)
+        set (${exe_file}_EEPROM_TARGET ${eeprom_file} PARENT_SCOPE)
+
+        # elf file
+        add_executable(${elf_file} EXCLUDE_FROM_ALL ${ARGN})
+
+        SET_TARGET_PROPERTIES(${EXE_NAME} PROPERTIES LINKER_LANGUAGE C)
+
+        set_target_properties(
+            ${elf_file}
+            PROPERTIES
+                COMPILE_FLAGS "${CMAKE_C_FLAGS}"
+                LINK_FLAGS "${CMAKE_C_LINK_FLAGS}"
+        )
+
+        add_custom_command(
+            OUTPUT ${hex_file}
+            COMMAND
+                ${CMAKE_OBJCOPY} -j .text -j .data -O ihex ${elf_file} ${hex_file}
+            COMMAND
+                ${CMAKE_SIZE} ${AVR_SIZE_ARGS} ${elf_file}
+            DEPENDS ${elf_file}
+        )
+
+        add_custom_command(
+            OUTPUT ${lst_file}
+            COMMAND
+                ${CMAKE_OBJDUMP} -d ${elf_file} > ${lst_file}
+            DEPENDS ${elf_file}
+        )
+
+        # eeprom
+        add_custom_command(
+            OUTPUT ${eeprom_image}
+            COMMAND
+                ${CMAKE_OBJCOPY} -j .eeprom --set-section-flags=.eeprom=alloc,load
+                    --change-section-lma .eeprom=0 --no-change-warnings
+                    -O ihex ${elf_file} ${eeprom_image}
+            DEPENDS ${elf_file}
+        )
+
+        add_custom_target(
+            ${exe_file}
+            ALL
+            DEPENDS ${hex_file} ${lst_file} ${eeprom_image}
+        )
+
+        set_target_properties(
+            ${exe_file}
+            PROPERTIES
+                OUTPUT_NAME "${elf_file}"
+        )
+
+        # clean
+        get_directory_property(clean_files ADDITIONAL_MAKE_CLEAN_FILES)
+        set_directory_properties(
+            PROPERTIES
+                ADDITIONAL_MAKE_CLEAN_FILES "${map_file}"
+        )
+
+        # upload - with avrdude
+        # add_custom_target(
+        #     upload_${EXECUTABLE_NAME}
+        #     ${AVR_UPLOADTOOL} ${AVR_UPLOADTOOL_BASE_OPTIONS} ${AVR_UPLOADTOOL_OPTIONS}
+        #         -U flash:w:${hex_file}
+        #         -P ${AVR_UPLOADTOOL_PORT}
+        #     DEPENDS ${hex_file}
+        #     COMMENT "Uploading ${hex_file} to ${AVR_MCU} using ${AVR_PROGRAMMER}"
+        # )
+
+        # upload eeprom only - with avrdude
+        # see also bug http://savannah.nongnu.org/bugs/?40142
+        # add_custom_target(
+        #     upload_${EXECUTABLE_NAME}_eeprom
+        #     ${AVR_UPLOADTOOL} ${AVR_UPLOADTOOL_BASE_OPTIONS} ${AVR_UPLOADTOOL_OPTIONS}
+        #         -U eeprom:w:${eeprom_image}
+        #         -P ${AVR_UPLOADTOOL_PORT}
+        #     DEPENDS ${eeprom_image}
+        #     COMMENT "Uploading ${eeprom_image} to ${AVR_MCU} using ${AVR_PROGRAMMER}"
+        # )
+
+        # disassemble
+        add_custom_target(
+            disassemble_${exe_file}
+            ${CMAKE_OBJDUMP} -h -S ${elf_file} > ${exe_file}.lst
+            DEPENDS ${elf_file}
+        )
+
+        if (COMMAND t3_add_custom_commands)
+            t3_add_custom_commands(${exe_file})
+        endif()
+    endfunction(t3_add_os_executable)
+endif()
+
+end_section()

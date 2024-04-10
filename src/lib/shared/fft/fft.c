@@ -30,31 +30,31 @@
    [8]   Let v[m] = ve[m] + w*vo[m]
    [9]   Let v[m+N/2] = ve[m] - w*vo[m]
  */
-void fft(complex_t *v, int n, complex_t *tmp) {
-    if(n>1) {			/* otherwise, do nothing and return */
-        int k,m;
-        complex_t z, w, *vo, *ve;
-        ve = tmp; 
-        vo = tmp+n/2;
-        for(k=0; k<n/2; k++) {
-            ve[k] = v[2*k];
-            vo[k] = v[2*k+1];
-        }
-        fft( ve, n/2, v );		/* FFT on even-indexed elements of v[] */
-        fft( vo, n/2, v );		/* FFT on odd-indexed elements of v[] */
-        for(m=0; m<n/2; m++) {
-            w.re = cos(2*PI*m/(double)n);
-            w.im = -sin(2*PI*m/(double)n);
-            z.re = w.re*vo[m].re - w.im*vo[m].im;	/* re(w*vo[m]) */
-            z.im = w.re*vo[m].im + w.im*vo[m].re;	/* im(w*vo[m]) */
-            v[  m  ].re = ve[m].re + z.re;
-            v[  m  ].im = ve[m].im + z.im;
-            v[m+n/2].re = ve[m].re - z.re;
-            v[m+n/2].im = ve[m].im - z.im;
-        }
-    }
-    return;
-}
+// void fft(complex_t *v, int n, complex_t *tmp) {
+//     if(n>1) {			/* otherwise, do nothing and return */
+//         int k,m;
+//         complex_t z, w, *vo, *ve;
+//         ve = tmp; 
+//         vo = tmp+n/2;
+//         for(k=0; k<n/2; k++) {
+//             ve[k] = v[2*k];
+//             vo[k] = v[2*k+1];
+//         }
+//         fft( ve, n/2, v );		/* FFT on even-indexed elements of v[] */
+//         fft( vo, n/2, v );		/* FFT on odd-indexed elements of v[] */
+//         for(m=0; m<n/2; m++) {
+//             w.re = cos(2*PI*m/(double)n);
+//             w.im = -sin(2*PI*m/(double)n);
+//             z.re = w.re*vo[m].re - w.im*vo[m].im;	/* re(w*vo[m]) */
+//             z.im = w.re*vo[m].im + w.im*vo[m].re;	/* im(w*vo[m]) */
+//             v[  m  ].re = ve[m].re + z.re;
+//             v[  m  ].im = ve[m].im + z.im;
+//             v[m+n/2].re = ve[m].re - z.re;
+//             v[m+n/2].im = ve[m].im - z.im;
+//         }
+//     }
+//     return;
+// }
 
 /* 
    ifft(v,N):
@@ -69,30 +69,30 @@ void fft(complex_t *v, int n, complex_t *tmp) {
    [8]   Let v[m] = ve[m] + w*vo[m]
    [9]   Let v[m+N/2] = ve[m] - w*vo[m]
  */
-void ifft(complex_t *v, int n, complex_t *tmp) {
-    if(n>1) {			/* otherwise, do nothing and return */
-        int k,m;
-        complex_t z, w, *vo, *ve;
-        ve = tmp; vo = tmp+n/2;
-        for(k=0; k<n/2; k++) {
-            ve[k] = v[2*k];
-            vo[k] = v[2*k+1];
-        }
-        ifft( ve, n/2, v );		/* FFT on even-indexed elements of v[] */
-        ifft( vo, n/2, v );		/* FFT on odd-indexed elements of v[] */
-        for(m=0; m<n/2; m++) {
-            w.re = cos(2*PI*m/(double)n);
-            w.im = sin(2*PI*m/(double)n);
-            z.re = w.re*vo[m].re - w.im*vo[m].im;	/* re(w*vo[m]) */
-            z.im = w.re*vo[m].im + w.im*vo[m].re;	/* im(w*vo[m]) */
-            v[  m  ].re = ve[m].re + z.re;
-            v[  m  ].im = ve[m].im + z.im;
-            v[m+n/2].re = ve[m].re - z.re;
-            v[m+n/2].im = ve[m].im - z.im;
-        }
-    }
-    return;
-}
+// void ifft(complex_t *v, int n, complex_t *tmp) {
+//     if(n>1) {			/* otherwise, do nothing and return */
+//         int k,m;
+//         complex_t z, w, *vo, *ve;
+//         ve = tmp; vo = tmp+n/2;
+//         for(k=0; k<n/2; k++) {
+//             ve[k] = v[2*k];
+//             vo[k] = v[2*k+1];
+//         }
+//         ifft( ve, n/2, v );		/* FFT on even-indexed elements of v[] */
+//         ifft( vo, n/2, v );		/* FFT on odd-indexed elements of v[] */
+//         for(m=0; m<n/2; m++) {
+//             w.re = cos(2*PI*m/(double)n);
+//             w.im = sin(2*PI*m/(double)n);
+//             z.re = w.re*vo[m].re - w.im*vo[m].im;	/* re(w*vo[m]) */
+//             z.im = w.re*vo[m].im + w.im*vo[m].re;	/* im(w*vo[m]) */
+//             v[  m  ].re = ve[m].re + z.re;
+//             v[  m  ].im = ve[m].im + z.im;
+//             v[m+n/2].re = ve[m].re - z.re;
+//             v[m+n/2].im = ve[m].im - z.im;
+//         }
+//     }
+//     return;
+// }
 
 // int main(void) {
 //     complex_t v[N], v1[N], scratch[N];

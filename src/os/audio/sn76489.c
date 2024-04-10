@@ -12,6 +12,8 @@
 // #include "pico/divider.h"
 
 
+#ifdef HAL_CAPS_PWM
+
 #define TIMEOUT_US      1000000
 #define MAX_FREQ_N      0b1111111111
 #define LATCH_BYTE      0b1
@@ -22,7 +24,7 @@
 
 
 static bool validate_channel(uint8_t channel) {
-    if (channel < 0 || channel > 3) {
+    if (channel > 3) {
         raise_error_msgf("invalid channel: %i, must be between 0 and 3", channel);
         return false;
     }
@@ -30,7 +32,7 @@ static bool validate_channel(uint8_t channel) {
 }
 
 static bool validate_atten(uint8_t atten) {
-    if (atten < 0 || atten > 15) {
+    if (atten > 15) {
         // printf("invalid atten: %i, must be between 0 and 15\n", atten);
         return false;
     }
@@ -46,11 +48,11 @@ static bool validate_freq(sn76489_t *self, uint16_t freq) {
 }
 
 static bool validate_noise(uint8_t noise_type, uint8_t shift_rate) {
-    if (noise_type < 0 || noise_type > 1) {
+    if (noise_type > 1) {
         printf("invalid noise_type: %i, must be between 0 and 1\n", noise_type);
         return false;
     }
-    if (shift_rate < 0 || shift_rate > 3) {
+    if (shift_rate > 3) {
         printf("invalid shift_rate: %i, must be between 0 and 3\n", shift_rate);
         return false;
     }
@@ -224,3 +226,5 @@ void sn76489_dispose(sn76489_t *self) {
         // }
     }
 }
+
+#endif

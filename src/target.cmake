@@ -132,15 +132,18 @@ if (NOT TARGET _t3_targets_marker)
         t3_add_target(${lib_name})
     endmacro()
 
-    macro(t3_add_executable target_name)
-        t3_add_target(${target_name})
-        error("t3_add_executable should be implemented by the port platform!")
+    macro(t3_add_executable exe_name)
+        log("creating EXE: ${exe_name}")
+        add_executable(${exe_name} ${ARGN})
+        set(T3_EXE_NAME ${exe_name})
+        t3_add_target(${exe_name})
     endmacro()
 
     macro(t3_add_target target_name)
         log("adding TARGET ${target_name} to T3_LIBS")
-        list(APPEND T3_LIBS ${target_name})
-        t3_promote_common_scope_vars()
+        get_property(libs GLOBAL PROPERTY T3_LIBS)
+        list(APPEND libs ${target_name})
+        set_property(GLOBAL PROPERTY T3_LIBS ${libs})
     endmacro()
 
 

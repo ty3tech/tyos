@@ -66,6 +66,7 @@ if (NOT TARGET _t3_utils_marker)
 
     
     set(T3_PROMOTE_COMMON_SCOPE_VARS
+        HAL_TARGET
         T3_INCLUDE_DIRS
         T3_LIBS
         T3_SDK_POST_LIST_DIRS

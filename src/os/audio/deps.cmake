@@ -1,7 +1,7 @@
 t3_target_link_libraries(t3_audio 
     t3_audio_effects
     t3_audio_sound
-    t3_audio_freq_mon
+    # t3_audio_freq_mon
     t3_audio_song
     t3_audio_playback
     t3_audio_sn76489

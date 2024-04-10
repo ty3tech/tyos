@@ -1,4 +1,5 @@
 // TODO: HAL
+#include "t3/time.h"
 #include "t3/math.h"
 #include "t3/rand.h"
 #include "t3/audio/music.h"
@@ -62,17 +63,18 @@ void scale_print(music_scale_t *scale) {
 // TODO: hard-code all notes/keys instead of generating at runtime (i.e. generate header files or something)
 static void __create_all_notes(music_meta_t *meta) {
     float r12 = powf(2.0, 1.0 / 12.0);
-    divmod_result_t oct_pitch;
-    char name_buf[2];
+    divmodu32_result_t oct_pitch;
     uint8_t octave;
     uint8_t pitch;
     music_note_t *first = NULL;
     music_note_t *prev = NULL;
 
     for (int i = 0; i <= MIDI_MAX; i++) {
-        oct_pitch = hw_divider_divmod_u32(i, 12);
-        pitch = (uint8_t)(oct_pitch >> 32);
-        octave = (uint8_t)(oct_pitch & UINT32_MAX);
+        oct_pitch = divmodu32(i, 12);
+        pitch = (uint8_t)(oct_pitch.remainder);
+        octave = (uint8_t)(oct_pitch.quotient);
+        // pitch = (uint8_t)(oct_pitch >> 32);
+        // octave = (uint8_t)(oct_pitch & UINT32_MAX);
         
         music_note_t *note = &meta->all_notes[i];
         
@@ -84,7 +86,7 @@ static void __create_all_notes(music_meta_t *meta) {
             .pitch = pitch,
          };
 
-         note->octave_curve = plot_get_value(&meta->octave_curve, note->freq / 20000);
+         note->octave_curve = plot_get_value(&freq_curve, note->freq / 20000);
 
          if (first == NULL) {
             first = note;
@@ -148,9 +150,11 @@ static void __create_all_keys(music_meta_t *meta) {
     }
 }
 
+#ifdef HAL_CAPS_RAND
 music_key_t *key_random(music_meta_t *meta) {
     return &meta->all_keys[rand_range(0, KEY_COUNT)];
 }
+#endif
 
 
 //**** INTERVALS ****//
@@ -239,6 +243,7 @@ music_scale_t *scale_std(music_key_t *key, std_scale_t std_scale) {
     return __scale_std(key, __std_scales[(uint8_t)std_scale]);
 }
 
+#ifdef HAL_CAPS_RAND
 music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_steps, uint8_t max_steps) {
     uint8_t nsteps = rand_byte(min_steps, max_steps);
     uint8_t i;
@@ -335,6 +340,7 @@ music_scale_t *scale_random(music_meta_t *meta, music_key_t *key, bool include_m
         return scale_generate(meta, key, 3, 8);
     }
 }
+#endif
 
 bool scale_contains_note(music_scale_t *self, music_note_t *note) {
     music_note_t *root = self->key->root_notes[0];
@@ -457,7 +463,7 @@ void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t me
 
 //**** META ****//
 void music_init(music_meta_t *meta) {
-    plot_init(&meta->octave_curve, 2, (plot_pt_t[2]){ { .x = 0, .y = 0 }, { .x = 1, .y = 1 }}, NULL, NULL);
+    plot_init(&freq_curve, 2, (plot_pt_t[2]){ { .x = 0, .y = 0 }, { .x = 1, .y = 1 }}, NULL, NULL);
     __create_all_notes(meta);
     __create_all_keys(meta);
 }

@@ -11,6 +11,10 @@
 #endif
 
 typedef float freq_base_t;
+#ifdef T3_MOD_CORE_PLOT
+#include "t3/plot.h"
+extern plot_t freq_curve;
+#endif
 
 typedef enum {
     FREQ_PREC_HZ = 1,

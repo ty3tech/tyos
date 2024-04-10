@@ -94,8 +94,12 @@ bool __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
             } else {
                 io_irq_set_enabled(pin_num, CTRL_IRQ_ALL_EVENTS, false);
             }
+
+            return true;
         }
     }
+
+    return false;
 }
 
 
@@ -220,12 +224,14 @@ void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     if (ctrl != NULL) {
         if (ctrl->type == CTRL_TYPE_ROT) {
             rot_ctrl_t *self = ctrl->impl;
-            ticks_t te = stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change);
+            
+            ticks_t now = get_ticks(); 
+            ticks_t te = now - self->last_change; //stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change);
             time_base_t elapsed = time_convert(te, TIME_PREC_TICKS, TIME_PREC_MS);
             // debug("irq: (%li - %li) ticks=%li, elapsed=%lfms", ctrl_mgr.clock->ticks, self->last_change, te, elapsed);
             
             if (elapsed > ROT_DEBOUNCE_RATE_MS) {
-                self->last_change = ctrl_mgr.clock->ticks;
+                self->last_change = now;
                 int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
 
                 self->dir = dir;
@@ -241,7 +247,7 @@ void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
 
 void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
     rot_ctrl_t *self = ctrl->impl;
-    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
 
     if (elapsed > ROT_DEBOUNCE_RATE_MS) {
         if (!self->a->value.get(self->a)) {
@@ -272,6 +278,8 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, b
     if (use_irq) {
         __ctrl_reg_irq(&self->base, a->pin_num, __rot_changed_irq_handler, GPIO_EDGE_FALL);
     }
+
+    return self;
 }
 
 void rot_dispose(rot_ctrl_t *self) {

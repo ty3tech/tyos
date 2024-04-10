@@ -40,6 +40,8 @@ typedef struct {
     uint8_t buf[1];
 } sn76489_t;
 
+#ifdef HAL_CAPS_PWM
+
 sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
     io_pin_t *rdy, sn74595_t *shift_reg, io_pin_t *outputs[8]);
 sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
@@ -48,3 +50,5 @@ void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten);
 void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate);
 void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq);
 void sn76489_dispose(sn76489_t *self);
+
+#endif

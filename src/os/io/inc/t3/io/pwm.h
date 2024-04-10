@@ -1,4 +1,4 @@
-#ifdef T3_MOD_PWM
+#ifdef T3_MOD_IO_PWM
 
 #pragma once
 

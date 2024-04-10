@@ -99,11 +99,6 @@ string(TOUPPER ${BOARD_DEF} BOARD_DEF)
 t3_add_hal_caps(${BOARD_DEF})
 t3_add_defs(STM32 ${BOARD_DEF})
 
-set(HAL_SDK ${CMAKE_CURRENT_LIST_DIR}/sdk)
-set(ARM_SDK ${CMAKE_CURRENT_LIST_DIR}/../arm/sdk)
-
-t3_register_common_scope_var(HAL_SDK)
-
 t3_init_toolchain()
 
 t3_add_subdirectory(sdk)

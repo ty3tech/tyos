@@ -1,6 +1,6 @@
 #ifdef T3_MOD_CORE_PLOT
 
-#include "t3/math.h"
+#include "t3/plot.h"
 #include "t3/log.h"
 
 bool __plot_validate_pt(plot_t *self, float x, float y) {

@@ -12,8 +12,11 @@ t3_add_library(t3_lib_spectrum
     ${CMAKE_CURRENT_LIST_DIR}/window.c
 )
 
-t3_target_link_libraries(spectrum PUBLIC
-    t3_shared_fft 
+target_include_directories(t3_lib_spectrum PUBLIC ${CMAKE_CURRENT_LIST_DIR}/inc)
+
+
+t3_target_link_libraries(t3_lib_spectrum
+    t3_shared_fft
     t3_lib_pocketfft 
     t3_lib_kissfft
 )

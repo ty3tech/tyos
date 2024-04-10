@@ -4,6 +4,8 @@
 extern "C" {
 #endif
 
+#define HAL_TICKS_PER_SEC 1000
+
 /* Includes ------------------------------------------------------------------*/
 #include <sys/stat.h>
 #include <stdlib.h>

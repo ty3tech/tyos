@@ -1,15 +1,10 @@
 begin_section("PORTS")
 
-set(PORT_DIR ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET})
+if (NOT DEFINED HAL_TARGET)
+    error("HAL_TARGET not specified!")
+endif()
 
-
-# if (DEFINED HAL_TARGET)
-#     log("HAL target: ${HAL_TARGET}")
-#     log("importing HAL libraries...")
-#     include(cmake/${HAL_TARGET}/${HAL_TARGET}_init.cmake)
-# else()
-#     error("HAL_TARGET not specified!")
-# endif()
+var(PORT_DIR ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET})
 
 # set_log_tag("T3")
 # log("importing HAL caps files")
@@ -44,5 +39,6 @@ if (EXISTS ${PORT_DIR})
 else()
     error("unable to locate port dir: ${PORT_DIR}")
 endif()
+
 
 end_section()

@@ -12,6 +12,7 @@ if (NOT TARGET _t3_configure_marker)
     define_property(GLOBAL PROPERTY T3_BOARD_SPECS)
     define_property(GLOBAL PROPERTY T3_INCLUDE_PATHS)
     define_property(GLOBAL PROPERTY T3_COMP_DEFS)
+    define_property(GLOBAL PROPERTY T3_LIBS)
 
     set_property(GLOBAL PROPERTY T3_HAL_CAPS
         HAL_CAPS_TIME
@@ -72,15 +73,15 @@ if (NOT TARGET _t3_configure_marker)
         get_property(caps_list GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
         get_property(inc_paths GLOBAL PROPERTY T3_INCLUDE_PATHS)
         get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
-        print_configs(T3_LIBS)
+        get_property(libs GLOBAL PROPERTY T3_LIBS)
+        print_configs(libs)
         print_configs(board_specs)
         print_configs(mods_list)
         print_configs(caps_list)
         print_configs(inc_paths)
         print_configs(comp_defs)
 
-
-        foreach (lib ${T3_LIBS})
+        foreach (lib ${libs})
             t3_configure_target(${lib})
         endforeach()
 

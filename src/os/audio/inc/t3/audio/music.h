@@ -100,7 +100,7 @@ typedef struct {
 } note_rhythm_t;
 
 typedef struct {
-    plot_t octave_curve;
+    // plot_t octave_curve;
     music_note_t all_notes[NOTE_COUNT];
     music_key_t all_keys[KEY_COUNT];
 } music_meta_t;

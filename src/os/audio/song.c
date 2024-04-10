@@ -16,6 +16,8 @@ typedef struct {
     uint8_t octave;
 } scale_channel_state_t;
 
+#ifdef HAL_CAPS_RAND
+#ifdef T3_MOD_CORE_RAND
 
 static sound_t *__music_generator_get_channel(playback_source_t *src, uint8_t channel) {
     music_generator_t *self = (music_generator_t*)src->impl;
@@ -228,3 +230,6 @@ music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *m
     __scale_generator_change_scale(self);
     return self;
 }
+
+#endif
+#endif

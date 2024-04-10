@@ -32,23 +32,6 @@ typedef struct {
     float y;
 } vector2_t;
 
-#ifdef T3_MOD_CORE_PLOT
-typedef struct {
-    float x;
-    float y;
-    float f;
-} plot_pt_t;
-
-typedef struct {
-    plot_pt_t *pts;
-    vector2_t xrange;
-    vector2_t yrange;
-    vector2_t *xconstraint;
-    vector2_t *yconstraint;
-    uint8_t size;
-} plot_t;
-#endif
-
 typedef struct {
     funcf func;
     uint8_t nargs;
@@ -77,16 +60,7 @@ float clampf(float n, float min, float max);
 algf_t *algf_create(funcf func, uint8_t nargs, ...);
 float algf_calc(algf_t *self, float input);
 
-//**** PLOT ****//
-plot_t *plot_create(uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint);
-plot_t *plot_init(plot_t *self, uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint);
-void plot_create_pt(plot_t *self, float x, float y, float f);
-void plot_add_pt(plot_t *self, plot_pt_t pt);
-void plot_add_pts(plot_t *self, uint8_t len, plot_pt_t pts[]);
-void plot_calc_range(plot_t *self);
-void plot_clear(plot_t *self);
-float plot_get_value(plot_t *self, float x);
-void plot_dispose(plot_t **plot);
+
 
 extern uint32_t div_u32u32(uint32_t a, uint32_t b);
 

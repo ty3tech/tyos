@@ -1,7 +1,7 @@
 
-cd ./build/src
-arm-none-eabi-objcopy -O binary gtrpal_menu.elf gtrpal_menu.bin
-st-flash write gtrpal_menu.bin 0x8000000
+cd ./build/stm32/src/os/sys
+arm-none-eabi-objcopy -O binary gtrpal.elf gtrpal.bin
+st-flash write gtrpal.bin 0x8000000
 cd ../..
 
 # reset=23

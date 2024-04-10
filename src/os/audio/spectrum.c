@@ -211,7 +211,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
     self->avg_freq = (self->fft_freqs[imax1] + self->fft_freqs[imax2] + self->fft_freqs[imax3]) / 3;
     // debug("PWR: %f / %f", total_pwr, self->dynamic_range);
 
-    if (self->compute_cnt > 0 && total_pwr < self->idle_threshold || max1 <= 0) {
+    if (self->compute_cnt > 0 && (total_pwr < self->idle_threshold || max1 <= 0)) {
         if (self->compute_cnt > 0) {
             __spectrum_reset(self);
         }
@@ -222,7 +222,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 
         float maxes[MAIN_FREQ_COUNT] = { max1, max2, max3, max4 };
         int imaxes[MAIN_FREQ_COUNT] = { imax1, imax2, imax3, imax4 };
-        float adj_freq = 0, adj_abs_pwr = 0, adj_rel_pwr = 0;
+        float adj_freq = 0, adj_abs_pwr = 0;
         bool merged = false;
 
         // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);

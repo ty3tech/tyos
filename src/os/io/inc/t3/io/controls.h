@@ -7,6 +7,7 @@
 #include "t3/events.h"
 #include "t3/math.h"
 #include "t3/io/pins.h"
+#include "t3/io/board.h"
 #include <stdarg.h>
 
 

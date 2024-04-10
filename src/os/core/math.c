@@ -8,7 +8,7 @@ float avgf(int num, ...) {
     va_start(valist, num);
     float total = 0;
 
-    for (uint32_t i = 0; i < num; i++) {
+    for (int i = 0; i < num; i++) {
         total += (float)va_arg(valist, double);
     }
 
