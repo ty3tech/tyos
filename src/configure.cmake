@@ -17,7 +17,7 @@ if (NOT TARGET _t3_configure_marker)
         HAL_CAPS_TIME
         HAL_CAPS_DIVIDER
         HAL_CAPS_RAND
-        HAL_CAPS_IO_PINS
+        HAL_CAPS_GPIO
         HAL_CAPS_IRQ
         HAL_CAPS_SPI
         HAL_CAPS_ADC

@@ -145,9 +145,9 @@ if (NOT TARGET _t3_targets_marker)
 
 
     macro(t3_target_link_libraries target_name)
-        log("LINKING TARGET: ${target_name} [PUBLIC]")
         set(ELF_NAME ${target_name}.elf)
         if (TARGET ${ELF_NAME})
+            log("LINKING TARGET: ${target_name} [PRIVATE]")
             foreach(lib ${ARGN})
                 target_link_libraries(
                     ${ELF_NAME}
@@ -155,6 +155,7 @@ if (NOT TARGET _t3_targets_marker)
                     ${lib})
             endforeach(lib ${ARGN})
         elseif (TARGET ${target_name})
+            log("LINKING TARGET: ${target_name} [INTERFACE]")
             foreach(lib ${ARGN})
                 log("    linking: ${target_name}->${lib}")
                 target_link_libraries(
@@ -215,8 +216,6 @@ if (NOT TARGET _t3_targets_marker)
                     pre_configure_target(t3_${mod_name})
                 endif()
 
-                # log("creating lib: t3_${lib_name}_${mod_file}")
-                # t3_target_sources(t3_${lib_name} PUBLIC ${mod_file}.c)
                 t3_add_library(t3_${mod_name})
                 log("adding include path: ${lib_src_path}/inc}")
                 target_include_directories(t3_${mod_name} PUBLIC ${mod_dir}/inc)
@@ -225,8 +224,6 @@ if (NOT TARGET _t3_targets_marker)
                 endif()
                 t3_target_sources(t3_${mod_name} PUBLIC ${mod_dir}/${mod_file})
                 target_link_libraries(t3_${lib_name} PUBLIC t3_${mod_name})
-
-                # t3_configure_target(t3_${mod_name})
 
                 if (COMMAND post_configure_target)
                     post_configure_target(t3_${mod_name})
@@ -241,8 +238,6 @@ if (NOT TARGET _t3_targets_marker)
             warn("no deps.cmake file exists for lib: ${lib_name}")
         endif()
         
-        # t3_configure_target(t3_${lib_name})
-
         if (COMMAND post_configure_target)
             post_configure_target(t3_${lib_name})
         endif()

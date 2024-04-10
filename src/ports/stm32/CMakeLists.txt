@@ -51,8 +51,6 @@ macro(t3_add_executable target_name)
     # add_executable(${EXE_NAME} ${ARGN} ${STM_LINKER_FILE})
     add_executable(${EXE_NAME} ${ARGN})
     
-    # t3_configure_target(${EXE_NAME})
-
     # set(MAP_FILE ${PROJECT_BINARY_DIR}/${target_name}.map)
 
     # set(CMAKE_EXE_LINKER_FLAGS

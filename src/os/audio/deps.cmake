@@ -1,4 +1,4 @@
-t3_target_link_libraries(t3_audio
+t3_target_link_libraries(t3_audio 
     t3_audio_effects
     t3_audio_sound
     t3_audio_freq_mon
