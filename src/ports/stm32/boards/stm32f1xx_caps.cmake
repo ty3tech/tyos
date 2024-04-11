@@ -1,4 +1,4 @@
-begin_section("HAL_CAPS: STM32F1xx")
+beginsection("HAL_CAPS: STM32F1xx")
 
 t3_add_hal_caps(
     HAL_CAPS_GPIO
@@ -8,4 +8,4 @@ t3_add_hal_caps(
     # HAL_CAPS_PWR
 )
 
-end_section()
+endsection()

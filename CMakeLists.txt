@@ -18,7 +18,7 @@ if (NOT TARGET _t3_marker)
     # dump_env_variables()
     # dump_scope_variables()
     
-    begin_section("T3")
+    beginsection("T3")
 
     if (NOT DEFINED HAL_TARGET)
         error("HAL_TARGET not specified!")
@@ -27,7 +27,7 @@ if (NOT TARGET _t3_marker)
     set(T3_HAL_PATH "${T3_PORTS_PATH}/${HAL_TARGET}")
 
     log("setting up T3 project")
-    project(gtrpal LANGUAGES C ASM)
+    project(gtrpal LANGUAGES C CXX ASM)
     set(CMAKE_C_STANDARD 11)
     set(CMAKE_CXX_STANDARD 17)
 
@@ -61,7 +61,6 @@ if (NOT TARGET _t3_marker)
     log("CMAKE_C_LINK_FLAGS: ${CMAKE_C_LINK_FLAGS}")
     log("CMAKE_CXX_LINK_FLAGS: ${CMAKE_CXX_LINK_FLAGS}")
 
-    t3_configure_all()
 
-    end_section()
+    endsection()
 endif()

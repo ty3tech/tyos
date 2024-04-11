@@ -15,7 +15,9 @@
 			"math.h": "c",
 			"pwm.h": "c",
 			"log.h": "c",
-			"gpio.h": "c"
+			"gpio.h": "c",
+			"_kiss_fft_guts.h": "c",
+			"kiss_fftr.h": "c"
 		},
 		"search.useIgnoreFiles": false
 	}

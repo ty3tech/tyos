@@ -1,4 +1,4 @@
-begin_section("T3_LIB")
+beginsection("T3_LIB")
 
 t3_add_subdirectory(kissfft)
 t3_add_subdirectory(pocketfft)
@@ -9,4 +9,4 @@ t3_add_subdirectory(spectrum)
 # t3_add_subdirectory(ctftbx)
 # t3_add_subdirectory(stftbx)
 
-end_section()
+endsection()

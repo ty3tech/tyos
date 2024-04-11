@@ -118,7 +118,7 @@ if (NOT TARGET _t3_utils_marker)
         endif()
     endmacro()
 
-    macro(begin_section section_name)
+    macro(beginsection section_name)
         if (${SECTION_STACK_DEPTH} GREATER 0)
             header()# TODO: make the same length as the prev section name
             message("")
@@ -143,7 +143,7 @@ if (NOT TARGET _t3_utils_marker)
         header()
     endmacro()
 
-    macro(end_section)
+    macro(endsection)
         header("END: [${CURRENT_SECTION}]")
         message("")
         math(EXPR SECTION_STACK_DEPTH "${SECTION_STACK_DEPTH} - 1")
@@ -169,13 +169,13 @@ if (NOT TARGET _t3_utils_marker)
         t3_promote_common_scope_vars()
     endmacro()
 
-    begin_section("T3_UTILS")
+    beginsection("T3_UTILS")
 
     log("registering util functions")
     var(T3_CMAKE_DIR ${CURRENT_SECTION_DIR})
 
 
-    function(dump_scope_variables)
+    function(dump_scope_vars)
         header("\nSCOPE VARIABLES\n")
         get_cmake_property(_variableNames VARIABLES)
         list (SORT _variableNames)
@@ -193,7 +193,7 @@ if (NOT TARGET _t3_utils_marker)
     endfunction()
 
 
-    function(dump_env_variables)
+    function(dump_env_vars)
         header("\nENV VARIABLES\n")
         execute_process(COMMAND "${CMAKE_COMMAND}" "-E" "environment")
         message("")
@@ -201,7 +201,7 @@ if (NOT TARGET _t3_utils_marker)
 
 
     # call add_subdirectory(subdir) unless SKIP_SUBDIR evaluates to true
-    function(t3_add_subdirectory subdir)
+    macro(t3_add_subdirectory subdir)
         # todo add option to disable skip flag
         string(TOUPPER ${subdir} subdir_upper)
         set(replace_flag SKIP_${subdir_upper})
@@ -211,8 +211,10 @@ if (NOT TARGET _t3_utils_marker)
         else ()
             message("Not including ${subdir} because ${replace_flag} defined.")
         endif ()
+        unset(subdir_upper)
+        unset(replace_flag)
         t3_promote_common_scope_vars()
-    endfunction()
+    endmacro()
 
 
 
@@ -271,5 +273,5 @@ if (NOT TARGET _t3_utils_marker)
     endmacro()
 
 
-    end_section()
+    endsection()
 endif()

@@ -126,9 +126,13 @@ if (NOT TARGET _t3_targets_marker)
     endfunction()
     
 
-    macro(t3_add_library lib_name)
-        log("creating LIB: ${lib_name} [STATIC]")
-        add_library(${lib_name} STATIC ${ARGN})
+    macro(t3_add_library lib_name scope)
+        log("creating LIB: ${lib_name} [${scope}]")
+        if (${ARGN})
+            add_library(${lib_name} ${scope} ${ARGN})
+        else()
+            add_library(${lib_name} ${scope})
+        endif()
         t3_add_target(${lib_name})
     endmacro()
 
@@ -147,105 +151,166 @@ if (NOT TARGET _t3_targets_marker)
     endmacro()
 
 
-    macro(t3_target_link_libraries target_name)
-        set(ELF_NAME ${target_name}.elf)
-        if (TARGET ${ELF_NAME})
-            log("LINKING TARGET: ${target_name} [PRIVATE]")
-            foreach(lib ${ARGN})
-                target_link_libraries(
-                    ${ELF_NAME}
-                    PUBLIC
-                    ${lib})
-            endforeach(lib ${ARGN})
-        elseif (TARGET ${target_name})
-            log("LINKING TARGET: ${target_name} [INTERFACE]")
-            foreach(lib ${ARGN})
-                log("    linking: ${target_name}->${lib}")
-                target_link_libraries(
-                    ${target_name}
-                    PUBLIC
-                    ${lib})
-            endforeach(lib ${ARGN})
-        else()
-            warn("unable to find link target: ${target_name}")
+    macro(t3_target_link_libraries target scope)
+        if (${ARGC} LESS 3)
+            error("expected a target, scope and at least one dependency")
         endif()
+
+        log("linking target ${target} to: [${scope}] ${ARGN}")
+        target_link_libraries(${target} ${scope} ${ARGN})
+    
+        # set(ELF_NAME ${target_name}.elf)
+        # if (TARGET ${ELF_NAME})
+        #     log("LINKING EXE TARGET: ${target_name} [PRIVATE]")
+        #     foreach(lib ${ARGN})
+        #         target_sources(${target_name} PRIVATE $<TARGET_OBJECTS:${lib}>)
+        #         # target_link_libraries(
+        #         #     ${ELF_NAME}
+        #         #     PUBLIC
+        #         #     $<TARGET_OBJECTS:${lib}>)
+        #     endforeach(lib ${ARGN})
+        # elseif (TARGET ${target_name})
+        #     log("LINKING TARGET: ${target_name} [INTERFACE]")
+        #     foreach(lib ${ARGN})
+        #         log("    linking: ${target_name}->${lib}")
+        #         target_sources(${target_name} PRIVATE $<TARGET_OBJECTS:${lib}>)
+        #         target_link_libraries(
+        #             ${target_name}
+        #             PUBLIC
+        #             $<TARGET_OBJECTS:${lib}>)
+        #     endforeach(lib ${ARGN})
+        # else()
+        #     warn("unable to find link target: ${target_name}")
+        # endif()
     endmacro()
     
 
-    function(t3_create_libraries src_root lib_name)
-        header("CREATING LIB: t3_${lib_name}")
-        set(lib_src_path ${src_root}/${lib_name})
+    function(t3_create_headers_lib lib_name)
+        set(headers_lib ${lib_name}_headers)
+        log("creating headers lib: ${headers_lib}")
+        t3_add_library(${headers_lib} INTERFACE)
+        var(ARGC)
+        var(ARGN)
+        if (${ARGC} GREATER 1)
+            log("including dirs: ${ARGN}")
+            target_include_directories(${headers_lib} INTERFACE ${ARGN})
+        endif()
+    endfunction()
 
-        if (EXISTS ${lib_src_path}/config.cmake)
-            log("pre-configuring t3_${lib_name}")
-            include(${lib_src_path}/config.cmake)
+
+    function(t3_create_impl_lib lib_name)
+        log("creating impl lib: ${lib_name}")
+        t3_add_library(${lib_name} INTERFACE)
+
+        if (${ARGC} GREATER 1)
+            t3_target_sources(${lib_name} INTERFACE ${ARGN})
         endif()
 
-        if (COMMAND pre_configure_target)
-            pre_configure_target(t3_${lib_name})
-        endif()
+        string(TOUPPER ${lib_name} target_upper)
+        target_compile_definitions(${lib_name} INTERFACE LIB_${target_upper}=1)
+        t3_target_link_libraries(${lib_name} INTERFACE ${lib_name}_headers)
+    endfunction()
 
-        t3_add_library(t3_${lib_name})
 
-        if (EXISTS ${lib_src_path}/__init__.c)
-            t3_target_sources(t3_${lib_name} PUBLIC ${lib_src_path}/__init__.c)
-        endif()
-        
-        # scan for modules
-        if (COMMAND get_target_sources)
-            get_target_sources(files)
-            log("got custom sources for lib: ${lib_name}")
-            log("${files}")
-        else()    
-            file(GLOB files ${lib_src_path}/**/*.c)
-        endif()
-        
-        # log("searching for mod_files in: ${lib_src_path}/*.c")
-        foreach(mod_path ${files})
-            get_filename_component(mod_file ${mod_path} NAME)
-            
-            string(REPLACE "${lib_src_path}/" "" mod_name ${mod_path})
-            string(REPLACE "${mod_name}/" "" mod_file ${mod_file})
-            string(REPLACE "/${mod_file}" "" mod_name ${mod_name})
-            string(REPLACE "/${mod_file}" "" mod_dir ${mod_path})
-
-            log("mod_name: ${mod_name}")
-            log("mod_file: ${mod_file}")
-
-            if (mod_file STREQUAL "__init__")
-                continue()
-            else()
-                if (COMMAND pre_configure_target)
-                    pre_configure_target(t3_${mod_name})
-                endif()
-
-                t3_add_library(t3_${mod_name})
-                log("adding include path: ${lib_src_path}/inc}")
-                target_include_directories(t3_${mod_name} PUBLIC ${mod_dir}/inc)
-                if (EXISTS ${mod_dir}/__init__.c)
-                    t3_target_sources(t3_${mod_name} PUBLIC ${mod_dir}/__init__.c)
-                endif()
-                t3_target_sources(t3_${mod_name} PUBLIC ${mod_dir}/${mod_file})
-                target_link_libraries(t3_${lib_name} PUBLIC t3_${mod_name})
-
-                if (COMMAND post_configure_target)
-                    post_configure_target(t3_${mod_name})
-                endif()
-            endif()
-        endforeach()
-
-        if (EXISTS ${lib_src_path}/deps.cmake)
-            log("configuring ${lib_name} dependencies")
-            include(${src_root}/${lib_name}/deps.cmake)
+    ### ARG0: lib_name, ARG1: lib_src_path
+    macro(t3_create_std_lib)
+        if (${ARGC} LESS 2)
+            set(lib_src_path ${CMAKE_CURRENT_LIST_DIR})
         else()
-            warn("no deps.cmake file exists for lib: ${lib_name}")
+            set(lib_src_path ${ARGV1})
         endif()
+
+        if (${ARGC} LESS 1)
+            get_filename_component(lib_name ${lib_src_path} NAME)
+        else()
+            set(lib_name ${ARGV0})
+        endif()
+
+
+        header("CREATING LIB: t3_${lib_name}")
+
+        # if (EXISTS ${lib_src_path}/config.cmake)
+        #     log("including ${lib_src_path}/config.cmake")
+        #     include(${lib_src_path}/config.cmake)
+        # endif()
+
+        # if (COMMAND pre_configure_target)
+        #     log("pre-configuring t3_${lib_name}")
+        #     pre_configure_target(t3_${lib_name})
+        #     unset(pre_configure_target)
+        # endif()
+
+        set(headers_lib t3_${lib_name}_headers)
+        t3_create_headers_lib(t3_${lib_name} ${lib_src_path}/inc)
+        # log("creating headers lib: ${headers_lib}")
+        # t3_add_library(${headers_lib} INTERFACE)
+        # target_include_directories(${headers_lib} ${lib_src_path}/inc)
+
+        set(impl_lib t3_${lib_name})
+        # log("creating impl lib: ${impl_lib}")
+        # t3_add_library(${impl_lib} INTERFACE)
+
+        if (EXISTS ${lib_src_path}/sources.cmake)
+        # if (COMMAND get_target_sources)
+            include(${lib_src_path}/sources.cmake)
+            # get_target_sources(sources)
+            log("got custom sources for lib: ${lib_name}")
+        else()
+            log("targeting all source files in ${lib_src_path}")            
+            file(GLOB sources ${lib_src_path}/*.c)
+        endif()
+
+        var(sources)
+        t3_create_impl_lib(${impl_lib} ${sources})
+
+        # target_sources(${impl_lib} INTERFACE ${sources})
+
+        # string(TOUPPER ${impl_lib} TARGET_UPPER)
+        # target_compile_definitions(${impl_lib} INTERFACE LIB_${TARGET_UPPER}=1)
+        # target_link_libraries(${impl_lib} INTERFACE ${headers_lib})
+
+        # if (EXISTS ${lib_src_path}/deps.cmake)
+        #     log("configuring ${lib_name} dependencies")
+        #     include(${lib_src_path}/deps.cmake)
+        # else()
+        #     warn("no deps.cmake file exists for lib: ${lib_name}")
+        # endif()
         
-        if (COMMAND post_configure_target)
-            post_configure_target(t3_${lib_name})
-        endif()
+        # if (COMMAND post_configure_target)
+        #     post_configure_target(t3_${lib_name})
+        # endif()
+        
+        unset(lib_name)
+        unset(lib_src_path)
+        unset(headers_lib)
+        unset(impl_lib)
+        unset(sources)
 
         t3_promote_common_scope_vars()
+    endmacro()
+
+
+    function(t3_mirrored_link_libraries TARGET SCOPE)
+        if (${ARGC} LESS 3)
+            message(FATAL_ERROR "expected a target, scope and at least one dependency")
+        endif()
+        if (NOT TARGET ${TARGET}_headers)
+            message(FATAL_ERROR "${TARGET} does not have headers")
+        endif()
+        # library should depend on its own header
+        # should already be done
+        # target_link_libraries(${TARGET} ${SCOPE} ${TARGET}_headers)
+        foreach(DEPENDENCY IN LISTS ARGN)
+            if (DEPENDENCY MATCHES ".*_headers")
+                message(FATAL_ERROR "should not use headers with pico_mirrored_target_link_libraries")
+            endif()
+            # note, it would be nice to only add the dependency if it exists, but we do
+            # not necessarily add libraries in reverse dependency order, so we do this
+            # unconditionally, so this function should only be passed dependencies that
+            # have headers, or link will fail with a missing library -lfoo_headers
+            t3_target_link_libraries(${TARGET}_headers ${SCOPE} ${DEPENDENCY}_headers)
+            t3_target_link_libraries(${TARGET} ${SCOPE} ${DEPENDENCY})
+        endforeach()
     endfunction()
 
 
@@ -254,7 +319,6 @@ if (NOT TARGET _t3_targets_marker)
         target_sources(${target} ${scope} ${ARGN})
     endfunction()
 
-    
     
     function(t3_is_defined def out_var)
         get_property(hal_caps GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)

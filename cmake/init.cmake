@@ -1,7 +1,7 @@
 
 include(${T3_CMAKE_PATH}/utils.cmake)
 
-begin_section("TOOLCHAIN_INIT")
+beginsection("TOOLCHAIN_INIT")
 
 if (NOT DEFINED HAL_BOARD)
     error("HAL_BOARD not specified!")
@@ -22,4 +22,4 @@ else()
     error("unknown or undefined platform: ${platform}")
 endif()
 
-end_section()
+endsection()

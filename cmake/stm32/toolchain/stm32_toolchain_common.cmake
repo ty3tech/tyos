@@ -1,4 +1,4 @@
-begin_section("STM32_TOOLCHAIN_COMMON")
+beginsection("STM32_TOOLCHAIN_COMMON")
 
 
 set(CMAKE_SYSTEM_NAME               Generic)
@@ -35,4 +35,4 @@ var(STM_LINKER_FILE)
 var(STM_MAP_FILE)
 
 
-end_section()
+endsection()

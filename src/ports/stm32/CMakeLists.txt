@@ -1,4 +1,4 @@
-begin_section("PORTS_STM32")
+beginsection("PORTS_STM32")
 
 # https://community.st.com/t5/stm32-mcus-products/h755zi-selected-processor-does-not-support-isb-0xf-in-arm-mode/td-p/276906
 
@@ -44,7 +44,7 @@ macro(t3_add_executable target_name)
     # dump_env_variables()
     # dump_scope_variables()
 
-    t3_init_toolchain()
+    # t3_init_toolchain()
     var(CMAKE_C_LINK_FLAGS)
 
     # Make sure everything is compiled for the application
@@ -105,4 +105,4 @@ t3_add_subdirectory(sdk)
 t3_add_subdirectory(src)
 
 
-end_section()
+endsection()

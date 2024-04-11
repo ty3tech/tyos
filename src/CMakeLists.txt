@@ -1,4 +1,4 @@
-begin_section("T3_SRC")
+beginsection("T3_SRC")
 
 include(target.cmake)
 include(configure.cmake)
@@ -10,8 +10,21 @@ t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
 t3_add_subdirectory(ports)
 
-t3_target_link_libraries(gtrpal
+
+# create main executable
+t3_add_executable(gtrpal
+    main.c
+)
+
+t3_target_link_libraries(gtrpal PRIVATE
+    t3_hal
+    t3_core
+    t3_io
+    t3_audio
+    t3_sys
     ${HAL_LIB_NAME}
 )
 
-end_section()
+t3_configure_all()
+
+endsection()

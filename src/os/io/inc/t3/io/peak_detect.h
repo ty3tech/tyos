@@ -37,11 +37,13 @@ typedef struct {
     uint32_t last_capture;
 } peak_detector_t;
 
-#ifdef HAL_CAPS_TIME && HAL_CAPS_ADC
+#ifdef HAL_CAPS_TIME
+#ifdef HAL_CAPS_ADC
 void peak_detect_reset(peak_detector_t *self);
 peak_detector_t *peak_detect_start(input_adc_t *input, stopwatch_t *clock, bool init_measure);
 void peak_detect_update(peak_detector_t *self);
 bool peak_detect_is_valid(peak_detector_t *self);
 #endif
 
+#endif
 #endif

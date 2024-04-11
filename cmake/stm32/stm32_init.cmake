@@ -1,7 +1,7 @@
 if (NOT TARGET _stm32_init_marker)
     add_library(_stm32_init_marker INTERFACE)
 
-    begin_section("INIT_STM32")
+    beginsection("INIT_STM32")
 
     var(STM32_CMAKE_DIR ${CURRENT_SECTION_DIR})
 
@@ -156,6 +156,6 @@ if (NOT TARGET _stm32_init_marker)
     endif()
     
     
-    end_section()
+    endsection()
 
 endif()

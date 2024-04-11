@@ -1,4 +1,4 @@
-begin_section("PORTS")
+beginsection("PORTS")
 
 if (NOT DEFINED HAL_TARGET)
     error("HAL_TARGET not specified!")
@@ -41,4 +41,4 @@ else()
 endif()
 
 
-end_section()
+endsection()

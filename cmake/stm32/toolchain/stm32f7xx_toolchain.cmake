@@ -1,4 +1,4 @@
-begin_section("STM32F7xx_TOOLCHAIN")
+beginsection("STM32F7xx_TOOLCHAIN")
 
 set(TARGET_FLAGS "-mcpu=cortex-m7 ")
 
@@ -58,4 +58,4 @@ log("CMAKE_C_FLAGS: ${CMAKE_C_FLAGS}")
 log("CMAKE_C_LINK_FLAGS: ${CMAKE_C_LINK_FLAGS}")
 log("CMAKE_CXX_LINK_FLAGS: ${CMAKE_CXX_LINK_FLAGS}")
 
-end_section()
+endsection()

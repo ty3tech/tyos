@@ -1,7 +1,5 @@
 #pragma once
 
-#include "t3/core.h"
-#include "t3/math.h"
 
 #define FFT_IMPL_KISSFFT
 #define STFT_ENABLED 0

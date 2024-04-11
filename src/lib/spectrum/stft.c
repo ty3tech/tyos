@@ -94,7 +94,7 @@ struct trans *create_stft(int bins)
 	memset(stft->in, 0, sizeof(fft_input_t) * samples);
 	// stft->out = (fft_output_t *)malloc(sizeof(fft_output_t) * (bins + 1));
 #ifdef FFT_IMPL_KISSFFT
-	stft->cfg = kiss_fftr_alloc(FFT_SAMPLE_SIZE, false, 0, 0);
+	stft->cfg = kiss_fftr_alloc(FFT_SAMPLE_SIZE, 0, 0, 0);
 #else
 	stft->plan = make_rfft_plan(bins);
 #endif

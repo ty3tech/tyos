@@ -13,7 +13,7 @@
 #include <math.h>
 #include <string.h>
 
-#include "pocketfft.h"
+#include "t3/lib/pocketfft.h"
 
 #define RALLOC(type,num) \
   ((type *)malloc((num)*sizeof(type)))

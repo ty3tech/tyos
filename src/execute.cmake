@@ -112,4 +112,4 @@ if (NOT TARGET _t3_execute_marker)
     endfunction(t3_add_os_executable)
 endif()
 
-end_section()
+endsection()
