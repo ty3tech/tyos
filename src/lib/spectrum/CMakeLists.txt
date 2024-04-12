@@ -9,6 +9,13 @@ beginsection("LIB_SPECTRUM")
 #     )
 # endmacro()
 
+
+list(APPEND impl_sources
+    stft.c
+    trans.c
+    window.c
+)
+
 t3_create_std_lib(lib_spectrum)
 
 t3_mirrored_link_libraries(t3_lib_spectrum INTERFACE

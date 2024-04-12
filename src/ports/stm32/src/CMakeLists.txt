@@ -1,23 +1,18 @@
 beginsection("T3_STM32")
 
-
-macro(get_target_sources out_var)
-    list(APPEND tmp_var
-        sys.c
-        time.c
-        gpio.c
-        board.c
-        uart.c
-    )
-    set(${out_var} ${tmp_var} PARENT_SCOPE)
-endmacro()
-
+list(APPEND impl_sources
+    sys.c
+    time.c
+    gpio.c
+    board.c
+    # uart.c
+)
 
 t3_create_std_lib(${HAL_TARGET})
 t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     t3_hal
-    t3_core
     t3_io
+    t3_sys
     stm32_sdk
 )
 

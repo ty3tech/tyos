@@ -4,6 +4,6 @@ list(APPEND sources
     time.c
     gpio.c
     board.c
-    uart.c
+    # uart.c
 )
 set(sources ${sources} PARENT_SCOPE)

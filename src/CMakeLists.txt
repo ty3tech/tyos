@@ -1,3 +1,6 @@
+# add_subdirectory(example)
+# return()
+
 beginsection("T3_SRC")
 
 include(target.cmake)
@@ -8,20 +11,24 @@ set(HAL_LIB_NAME "t3_${HAL_TARGET}")
 
 t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
-t3_add_subdirectory(ports)
 
+t3_init_toolchain()
 
 # create main executable
-t3_add_executable(gtrpal
+t3_add_os_executable(gtrpal
     main.c
 )
+
+# target_include_directories(gtrpal PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+
+t3_add_subdirectory(ports)
 
 t3_target_link_libraries(gtrpal PRIVATE
     t3_hal
     t3_core
     t3_io
     t3_audio
-    t3_sys
+    # t3_sys
     ${HAL_LIB_NAME}
 )
 

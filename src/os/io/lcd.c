@@ -231,6 +231,8 @@ lcd_t *lcd_init_8pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     __lcd_send_cmd(self, 0b00000110); //Increment and shift cursor
     __lcd_send_cmd(self, 0b00001110); //Turn on display
     lcd_clear(self);
+
+    return self;
 }
 
 lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d4, 

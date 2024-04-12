@@ -4,8 +4,9 @@
         {
             "name": "default",
             "hidden": true,
-            "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/${presetName}",
+            "toolchainFile": "${sourceDir}/cmake/init.cmake",
+            "generator": "Ninja",
             "cacheVariables": {
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
             }
@@ -16,6 +17,17 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "stm32f103c8t6"
+            }
+        },
+        {
+            "name": "example",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "generator": "Ninja",
+            "toolchainFile": "${sourceDir}/src/example/cmake/gcc-arm-none-eabi.cmake",
+            "cacheVariables": {
+                "CMAKE_PROJECT_NAME": "gtrpal",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CMAKE_BUILD_TYPE": "Debug"
             }
         },
         {

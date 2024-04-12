@@ -1,5 +1,5 @@
 
-cd ./build/stm32/src/os/sys
+cd ./build/stm32/src
 arm-none-eabi-objcopy -O binary gtrpal.elf gtrpal.bin
 st-flash write gtrpal.bin 0x8000000
 cd ../..

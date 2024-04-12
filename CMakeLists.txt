@@ -1,8 +1,16 @@
 if (NOT TARGET _t3_marker)
     cmake_minimum_required(VERSION ${CMAKE_VERSION})
+    
     # Allows functions to propagate output variables
     cmake_policy(SET CMP0140 NEW)
     cmake_policy(SET CMP0079 NEW)
+
+    # add_subdirectory(src)
+    # return()
+
+    if (DEFINED T3_CMAKE_PATH)
+        message("TOOLCHAIN FILE LOADED")
+    endif()
 
     set(T3_PATH "${CMAKE_CURRENT_LIST_DIR}")
     set(T3_CMAKE_PATH "${T3_PATH}/cmake")
@@ -13,6 +21,8 @@ if (NOT TARGET _t3_marker)
 
     set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
+
+    
     include(${T3_CMAKE_PATH}/init.cmake)
 
     # dump_env_variables()

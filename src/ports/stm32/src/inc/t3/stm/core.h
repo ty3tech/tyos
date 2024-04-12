@@ -4,8 +4,6 @@
 extern "C" {
 #endif
 
-#define HAL_TICKS_PER_SEC 1000
-
 /* Includes ------------------------------------------------------------------*/
 #include <sys/stat.h>
 #include <stdlib.h>
@@ -30,6 +28,7 @@ extern "C" {
 void stm_time_init();
 void Error_Handler(void);
 
+void SystemClock_Config(void);
 void NMI_Handler(void);
 void HardFault_Handler(void);
 void MemManage_Handler(void);
@@ -38,9 +37,8 @@ void UsageFault_Handler(void);
 void SVC_Handler(void);
 void DebugMon_Handler(void);
 void PendSV_Handler(void);
-void SysTick_Handler(void);
-void DMA1_Stream5_IRQHandler(void);
-void DMA2_Stream0_IRQHandler(void);
+void RCC_IRQHandler(void);
+void SVC_Handler(void);
 
 #ifdef __cplusplus
 }

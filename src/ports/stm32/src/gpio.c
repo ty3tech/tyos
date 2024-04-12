@@ -4,12 +4,11 @@
 
 
 void stm_gpio_init() {
-  /* GPIO Ports Clock Enable */
+    /* GPIO Ports Clock Enable */
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
-    __HAL_RCC_GPIOC_CLK_ENABLE();
-    __HAL_RCC_GPIOD_CLK_ENABLE();
-    __HAL_RCC_GPIOE_CLK_ENABLE();
+    // __HAL_RCC_GPIOC_CLK_ENABLE();
+    // __HAL_RCC_GPIOD_CLK_ENABLE();
 }
 
 stm_gpio_result_t stm_gpio_get(pin_number_t pin_num) {
@@ -51,7 +50,6 @@ pin_number_t stm_gpio_get_pin_mask(uint8_t port_start, pin_number_t pin_num) {
 }
 
 void hal_io_pin_init(io_pin_t *self) {
-  stm_gpio_init();
   stm_gpio_result_t result = stm_gpio_get(self->pin_num); 
 
   // is reset necessary? maybe only if it's already active?

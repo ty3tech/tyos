@@ -2,7 +2,7 @@
 # common for all stm32 boards
 
 t3_add_board_specs(
-    HAL_TICKS_PER_SECOND=1000
+    HAL_TICKS_PER_SEC=1000
 )
 
 t3_add_hal_caps(

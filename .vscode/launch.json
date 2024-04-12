@@ -7,14 +7,14 @@
         {
             "name": "Cortex Debug",
             "cwd": "${workspaceFolder}",
-            "executable": "./build/stm32/src/os/sys/gtrpal.elf",
+            "executable": "./build/stm32/src/gtrpal.elf",
+            // "executable": "./build/example/src/example/gtrpal.elf",
             "request": "launch",
             "type": "cortex-debug",
             "runToEntryPoint": "main",
             "servertype": "openocd",
             "showDevDebugOutput": "vscode",
             // "svdPath": "${workspaceFolder}/config/arm/svd",
-            "svdPath": "${workspaceFolder}/config/arm/svd/ARMCM1.svd",
             "svdFile": "$ARMCM1.svd",
             "liveWatch": {
                 "enabled": true,

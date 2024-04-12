@@ -1,19 +1,21 @@
 if (NOT TARGET _t3_execute_marker)
     add_library(_t3_execute_marker INTERFACE)
 
-    function(t3_add_os_executable EXECUTABLE_NAME)
+    function(t3_add_os_executable target_name)
         if(NOT ARGN)
-            message(FATAL_ERROR "No source files given for ${EXECUTABLE_NAME}.")
+            error("No source files given for ${target_name}.")
         endif(NOT ARGN)
 
-        set(exe_file ${EXECUTABLE_NAME}${HAL_TARGET})
+        beginsection("OS_EXE")
+
         
         # set file names
-        set(elf_file ${exe_file}.elf)
-        set(hex_file ${exe_file}.hex)
-        set(lst_file ${exe_file}.lst)
-        set(map_file ${exe_file}.map)
-        set(eeprom_image ${exe_file}-eeprom.hex)
+        set(elf_file ${target_name}.elf)
+        set(hex_file ${target_name}.hex)
+        set(lst_file ${target_name}.lst)
+        set(map_file ${target_name}.map)
+        set(eeprom_image ${target_name}-eeprom.hex)
+        set(exe_file ${elf_file})
 
         set (${exe_file}_ELF_TARGET ${elf_file} PARENT_SCOPE)
         set (${exe_file}_HEX_TARGET ${hex_file} PARENT_SCOPE)
@@ -22,31 +24,47 @@ if (NOT TARGET _t3_execute_marker)
         set (${exe_file}_EEPROM_TARGET ${eeprom_file} PARENT_SCOPE)
 
         # elf file
-        add_executable(${elf_file} EXCLUDE_FROM_ALL ${ARGN})
+        add_executable(${target_name} ${ARGN})
+        # add_executable(${elf_file} EXCLUDE_FROM_ALL ${ARGN})
 
-        SET_TARGET_PROPERTIES(${EXE_NAME} PROPERTIES LINKER_LANGUAGE C)
+        SET_TARGET_PROPERTIES(${target_name} PROPERTIES LINKER_LANGUAGE C)
 
-        set_target_properties(
-            ${elf_file}
-            PROPERTIES
-                COMPILE_FLAGS "${CMAKE_C_FLAGS}"
-                LINK_FLAGS "${CMAKE_C_LINK_FLAGS}"
-        )
+        var(CMAKE_C_FLAGS)
+        var(CMAKE_C_LINK_FLAGS)
+        var(CMAKE_CXX_LINK_FLAGS)
+        
+        # get_target_property(link_flags_prop ${exe_file} LINK_FLAGS)
+        # get_target_property(compile_flags_prop ${exe_file} COMPILE_FLAGS)
+        # target_link_libraries(${exe_file} PRIVATE ${CMAKE_C_LINK_FLAGS})
+        
+        # var(compile_flags_prop)
+        # var(link_flags_prop)
+
+        # target_compile_options(${exe_file} PRIVATE ${CMAKE_C_FLAGS})
+        # target_link_options(${exe_file} PRIVATE ${CMAKE_C_LINK_FLAGS})
+        add_link_options(${CMAKE_C_LINK_FLAGS})
+        
+        # set_target_properties(
+        #     ${exe_file}
+        #     PROPERTIES
+        #         COMPILE_FLAGS "${CMAKE_C_FLAGS}"
+        #         LINK_FLAGS "${CMAKE_C_LINK_FLAGS}"
+        # )
 
         add_custom_command(
             OUTPUT ${hex_file}
             COMMAND
                 ${CMAKE_OBJCOPY} -j .text -j .data -O ihex ${elf_file} ${hex_file}
             COMMAND
-                ${CMAKE_SIZE} ${AVR_SIZE_ARGS} ${elf_file}
-            DEPENDS ${elf_file}
+                ${CMAKE_SIZE} -x ${elf_file}
+            DEPENDS ${target_name}
         )
 
         add_custom_command(
             OUTPUT ${lst_file}
             COMMAND
                 ${CMAKE_OBJDUMP} -d ${elf_file} > ${lst_file}
-            DEPENDS ${elf_file}
+            DEPENDS ${target_name}
         )
 
         # eeprom
@@ -56,27 +74,34 @@ if (NOT TARGET _t3_execute_marker)
                 ${CMAKE_OBJCOPY} -j .eeprom --set-section-flags=.eeprom=alloc,load
                     --change-section-lma .eeprom=0 --no-change-warnings
                     -O ihex ${elf_file} ${eeprom_image}
-            DEPENDS ${elf_file}
+            DEPENDS ${target_name}
         )
 
         add_custom_target(
-            ${exe_file}
+            output
             ALL
             DEPENDS ${hex_file} ${lst_file} ${eeprom_image}
         )
 
         set_target_properties(
-            ${exe_file}
+            output
             PROPERTIES
                 OUTPUT_NAME "${elf_file}"
         )
 
-        # clean
-        get_directory_property(clean_files ADDITIONAL_MAKE_CLEAN_FILES)
-        set_directory_properties(
-            PROPERTIES
-                ADDITIONAL_MAKE_CLEAN_FILES "${map_file}"
+        # disassemble
+        add_custom_target(
+            disassemble_${target_name}
+            ${CMAKE_OBJDUMP} -h -S ${elf_file} > ${target_name}.lst
+            DEPENDS ${target_name}
         )
+
+        # clean
+        # get_directory_property(clean_files ADDITIONAL_MAKE_CLEAN_FILES)
+        # set_directory_properties(
+        #     PROPERTIES
+        #         ADDITIONAL_MAKE_CLEAN_FILES "${map_file}"
+        # )
 
         # upload - with avrdude
         # add_custom_target(
@@ -99,16 +124,14 @@ if (NOT TARGET _t3_execute_marker)
         #     COMMENT "Uploading ${eeprom_image} to ${AVR_MCU} using ${AVR_PROGRAMMER}"
         # )
 
-        # disassemble
-        add_custom_target(
-            disassemble_${exe_file}
-            ${CMAKE_OBJDUMP} -h -S ${elf_file} > ${exe_file}.lst
-            DEPENDS ${elf_file}
-        )
 
-        if (COMMAND t3_add_custom_commands)
-            t3_add_custom_commands(${exe_file})
-        endif()
+        # if (COMMAND t3_add_custom_commands)
+        #     t3_add_custom_commands(${exe_file})
+        # endif()
+
+        t3_add_target(${target_name})
+
+        endsection()
     endfunction(t3_add_os_executable)
 endif()
 

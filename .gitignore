@@ -5,6 +5,7 @@ lib/stk
 __pycache__
 sdk
 svd
+example
 
 # Prerequisites
 *.d

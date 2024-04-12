@@ -1,177 +1,128 @@
+#include "t3/time.h"
 #include "t3/stm/core.h"
 #include "t3/stm/gpio.h"
-#include "t3/log.h"
 
+void hal_sys_init() {
+    HAL_Init();
+
+    time_init();
+    // SystemCoreClockUpdate();
+
+    stm_gpio_init();
+
+    __enable_irq();
+}
 
 
 void HAL_MspInit(void)
 {
+    __HAL_RCC_AFIO_CLK_ENABLE();
     __HAL_RCC_PWR_CLK_ENABLE();
-    __HAL_RCC_SYSCFG_CLK_ENABLE();
 
-    /* System interrupt init*/
-    //  __HAL_AFIO_REMAP_SWJ_DISABLE();
-}
+    HAL_NVIC_SetPriority(RCC_IRQn, 0, 0);
+    HAL_NVIC_EnableIRQ(RCC_IRQn);
 
-void hal_sys_init() {
-    SystemInit();
-    HAL_Init();
-    stm_time_init();
-    stm_gpio_init();
+    __HAL_AFIO_REMAP_SWJ_NOJTAG();
 }
 
 
-
-
-// /**
-//   * @brief  This function is executed in case of error occurrence.
-//   * @retval None
-//   */
-void Error_Handler(void)
-{
-//   __disable_irq();
-//   while (1)
-//   {
-//         error(-1, "stm_error_handler");
-//   }
-}
-
-// #ifdef  USE_FULL_ASSERT
-// /**
-//   * @brief  Reports the name of the source file and the source line number
-//   *         where the assert_param error has occurred.
-//   * @param  file: pointer to the source file name
-//   * @param  line: assert_param error line source number
-//   * @retval None
-//   */
-// void assert_failed(uint8_t *file, uint32_t line)
+// static void MX_GPIO_Init(void)
 // {
-//         error(-2, "assert_failed");
-// }
-// #endif /* USE_FULL_ASSERT */
+//   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
+//   __HAL_RCC_GPIOB_CLK_ENABLE();
+//   __HAL_RCC_GPIOA_CLK_ENABLE();
 
+//   /*Configure GPIO pin Output Level */
+//   HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, GPIO_PIN_RESET);
 
+//   /*Configure GPIO pin : PB12 */
+//   GPIO_InitStruct.Pin = GPIO_PIN_12;
+//   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+//   GPIO_InitStruct.Pull = GPIO_NOPULL;
+//   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+//   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-// /******************************************************************************/
-// /*           Cortex-M7 Processor Interruption and Exception Handlers          */
-// /******************************************************************************/
-// /**
-//  * @brief This function handles Non maskable interrupt.
-//  */
-// void NMI_Handler(void)
-// {
-//     while (1)
-//     {
-//         error(-3, "NMI_Handler");
-//     }
+// /* USER CODE BEGIN MX_GPIO_Init_2 */
+// /* USER CODE END MX_GPIO_Init_2 */
 // }
 
-// /**
-//  * @brief This function handles Hard fault interrupt.
-//  */
-void HardFault_Handler(void)
-{
-    while (1)
-    {
-        error(-4, "HardFault_Handler");
+
+void fatal_error(char *desc) {
+    while (1) {
+        printf(desc);
     }
 }
 
-// /**
-//  * @brief This function handles Memory management fault.
-//  */
-// void MemManage_Handler(void)
-// {
-//     while (1)
-//     {
-//         error(-5, "MemManage_Handler");
-//         // TODO: raise error/reset/blink/etc??
-//     }
-// }
+void unknown_irq(char *name) {
+    while (1) {
+        printf(name);
+    }
+}
 
-// /**
-//  * @brief This function handles Pre-fetch fault, memory access fault.
-//  */
-// void BusFault_Handler(void)
-// {
-//     while (1)
-//     {
-//         error(-6, "BusFault_Handler");
-//         // TODO: raise error/reset/blink/etc??
-//     }
-// }
+void Error_Handler(void)
+{
+    fatal_error("Error_Handler");
+}
 
-// /**
-//  * @brief This function handles Undefined instruction or illegal state.
-//  */
-// void UsageFault_Handler(void)
-// {
-//     while (1)
-//     {
-//         error(-7, "UsageFault_Handler");
-//         // TODO: raise error/reset/blink/etc??
-//     }
-// }
+#ifdef  USE_FULL_ASSERT
+void assert_failed(uint8_t *file, uint32_t line)
+{
+    fatal_error("assert_failed");
+}
+#endif
 
-// /**
-//  * @brief This function handles System service call via SWI instruction.
-//  */
-// void SVC_Handler(void)
-// {
-//     info("SVC_Handler");
-// }
+void NMI_Handler(void)
+{
+    fatal_error("NMI_Handler");
+}
 
-// /**
-//  * @brief This function handles Debug monitor.
-//  */
-// void DebugMon_Handler(void)
-// {
-//     info("DebugMon_Handler");
-//         // TODO: raise error/reset/blink/etc??
-// }
+void HardFault_Handler(void)
+{
+    fatal_error("HardFault_Handler");
+}
 
-// /**
-//  * @brief This function handles Pendable request for system service.
-//  */
-// void PendSV_Handler(void)
-// {
-//     info("PendSV_Handler");
-//     // TODO: what's this for
-// }
+void MemManage_Handler(void)
+{
+    fatal_error("MemManage_Handler");
+}
 
-// /**
-//  * @brief This function handles System tick timer.
-//  */
-// void SysTick_Handler(void)
-// {
-//     HAL_IncTick();
-// }
+void BusFault_Handler(void)
+{
+    fatal_error("BusFault_Handler");
+}
 
+void UsageFault_Handler(void)
+{
+    fatal_error("UsageFault_Handler");
+}
 
+void SVC_Handler(void)
+{
+    unknown_irq("SVC_Handler");
+}
 
-// // TODO: move to irq file?
-// /******************************************************************************/
-// /* STM32F7xx Peripheral Interrupt Handlers                                    */
-// /* Add here the Interrupt Handlers for the used peripherals.                  */
-// /* For the available peripheral interrupt handler names,                      */
-// /* please refer to the startup file (startup_stm32f7xx.s).                    */
-// /******************************************************************************/
+void DebugMon_Handler(void)
+{
+    unknown_irq("DebugMon_Handler");
+}
 
-// // /**
-// //  * @brief This function handles DMA1 stream5 global interrupt.
-// //  */
-// // void DMA1_Stream5_IRQHandler(void)
-// // {
-// //     HAL_DMA_IRQHandler(&hdma_dac1);
-// // }
+void PendSV_Handler(void)
+{
+    unknown_irq("PendSV_Handler");
+}
 
-// // /**
-// //  * @brief This function handles DMA2 stream0 global interrupt.
-// //  */
-// // void DMA2_Stream0_IRQHandler(void)
-// // {
-// //     HAL_DMA_IRQHandler(&hdma_adc3);
-// // }
+void RCC_IRQHandler(void)
+{
+    unknown_irq("RCC_IRQHandler");
+}
 
+void PVD_IRQHandler(void)
+{
+  HAL_PWR_PVD_IRQHandler();
+}
 
+void FLASH_IRQHandler(void)
+{
+  HAL_FLASH_IRQHandler();
+}

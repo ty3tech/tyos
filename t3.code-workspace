@@ -17,7 +17,13 @@
 			"log.h": "c",
 			"gpio.h": "c",
 			"_kiss_fft_guts.h": "c",
-			"kiss_fftr.h": "c"
+			"kiss_fftr.h": "c",
+			"sys.h": "c",
+			"pins.h": "c",
+			"stm32f1xx_hal.h": "c",
+			"stm32f1xx_hal_def.h": "c",
+			"stm32f1xx_hal_tim.h": "c",
+			"stm32f1xx_hal_flash.h": "c"
 		},
 		"search.useIgnoreFiles": false
 	}
