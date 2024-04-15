@@ -6,7 +6,7 @@
 
 
 // GPIO
-#define GPIO_PORT_COUNT 2
+#define GPIO_PORT_COUNT 4
 
 #define GPIO_PORT1 GPIOA
 #define GPIO_PORT2 GPIOB
@@ -39,13 +39,12 @@
 (n == 0 ? USART1 : (n == 1 ? USART2 : (n == 2 ? USART3 : NULL)))
 
 
-typedef struct __stm_board {
+typedef struct {
     board_t base;
     stm_gpio_port_t gpio1;
     stm_gpio_port_t gpio2;
     stm_gpio_port_t gpio3;
     stm_gpio_port_t gpio4;
-    // stm_gpio_port_t gpio_port5;
     stm_gpio_port_t *gpio[GPIO_PORT_COUNT];
 } stm_board_t;
 

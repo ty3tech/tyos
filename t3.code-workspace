@@ -31,8 +31,10 @@
 			"cdefs.h": "c",
 			"stdint.h": "c",
 			"stdbool.h": "c",
-			"io.h": "c"
+			"io.h": "c",
+			"board.h": "c"
 		},
-		"search.useIgnoreFiles": false
+		"search.useIgnoreFiles": false,
+		"cortex-debug.variableUseNaturalFormat": true
 	}
 }

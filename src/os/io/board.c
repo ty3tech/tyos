@@ -7,6 +7,11 @@
 //**** BOARD FUNCTIONS ****//
 // __attribute__((weak)) void hal_board_init(struct __board *self) { }
 
+
+board_t *board_create() {
+    return hal_board_create();
+}
+
 void board_init(board_t *self) {
 #ifdef BOARD_PIN_COUNT
     self->io_pin_cnt = BOARD_PIN_COUNT;
@@ -16,7 +21,6 @@ void board_init(board_t *self) {
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     self->uart_cnt = BOARD_UART_COUNT;
 
-    hal_board_init(self);
 #else
 #error "Board specifications must be defined"
 #endif

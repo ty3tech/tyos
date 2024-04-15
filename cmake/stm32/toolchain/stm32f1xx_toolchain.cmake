@@ -1,6 +1,6 @@
 beginsection("STM32F1xx_TOOLCHAIN")
 
-set(TARGET_FLAGS "-mcpu=cortex-m3 -mfpu=auto ")
+set(TARGET_FLAGS "-mthumb -mcpu=cortex-m3 ")
 
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${TARGET_FLAGS}")
 # set(CMAKE_C_FLAGS "${TARGET_FLAGS}")
@@ -15,10 +15,13 @@ endif()
 set(CMAKE_ASM_FLAGS "${CMAKE_C_FLAGS} -x assembler-with-cpp -MMD -MP")
 set(CMAKE_CXX_FLAGS "${CMAKE_C_FLAGS} -fno-rtti -fno-exceptions -fno-threadsafe-statics")
 
+
 set(CMAKE_C_LINK_FLAGS "${TARGET_FLAGS}")
 set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -T ${STM_LINKER_FILE}")
 # set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -mthumb")
 set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} --specs=nano.specs")
+# add_definitions("-DSEMIHOSTING")
+# set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -lc -lrdimon --specs=rdimon.specs")
 set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -Wl,-Map=${STM_MAP_FILE} -Wl,--gc-sections")
 set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -Wl,--start-group -lc -lm -Wl,--end-group")
 set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -Wl,--print-memory-usage")

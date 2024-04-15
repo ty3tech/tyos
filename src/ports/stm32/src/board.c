@@ -4,7 +4,8 @@
 
 bool __gpio_initialized = false;
 
-stm_board_gpio_result_t __result = {0};
+stm_board_t stm_board_inst = {0};
+static volatile stm_board_gpio_result_t __result = {0};
 
 static void __stm_board_get_gpio(stm_board_t *self, pin_number_t pin_num) {
     uint8_t c = 0;
@@ -59,23 +60,28 @@ static void __gpio_port_init(stm_gpio_port_t *inst, GPIO_TypeDef *port, pin_numb
     inst->pin_mask = 0;
     inst->pin_count = pin_count;
     inst->pin_start = start;
-    inst->pins = (io_pin_t*)talloc(sizeof(io_pin_t) * pin_count);
+    // size_t s = sizeof(io_pin_t) * pin_count;
+    
+    // inst->pins = (io_pin_t*)talloc(sizeof(io_pin_t) * pin_count);
+    inst->pins = malloc(sizeof(io_pin_t) * pin_count);
 }
 
 
-void hal_board_init(struct __board *self) {
+board_t *hal_board_create() {
+    // TODO: need board abstracted enough to init and use it only through hal layer
+    stm_board_init(&stm_board_inst);
 
+    return &stm_board_inst.base;
 }
 
 void stm_board_init(stm_board_t *self) {
     self->base.impl = self;
     board_init(&self->base);
-    stm_gpio_init();
 
     self->gpio[0] = &self->gpio1;
     self->gpio[1] = &self->gpio2;
-    // self->gpio[2] = &self->gpio3;
-    // self->gpio[3] = &self->gpio4;
+    self->gpio[2] = &self->gpio3;
+    self->gpio[3] = &self->gpio4;
     
     uint8_t start = 0;
     for (uint8_t iport = 0; iport < GPIO_PORT_COUNT; iport++) {
@@ -89,5 +95,18 @@ void stm_board_init(stm_board_t *self) {
             io_pin_init(&self->gpio[iport]->pins[ipin], self, pin_num, true);
             self->gpio[iport]->pin_mask |= stm_gpio_get_pin_mask(self->gpio[iport]->pin_start, pin_num++);
         }
+    }
+}
+
+io_pin_t *hal_board_get_pin(board_t *self, pin_number_t pin_num) {
+    stm_board_t *board = (stm_board_t *)self->impl;
+
+    __stm_board_get_gpio(board, pin_num);
+
+    if (__result.pin_num < __result.port->pin_count) {
+        return &__result.port->pins[__result.pin_num];
+    } else {
+        fatal_error("invalid pin_num: %i", pin_num);
+        return NULL;
     }
 }

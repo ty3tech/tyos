@@ -33,7 +33,7 @@ typedef enum {
 
 // TODO: differentiate between optional and required pins in functions?
 #ifdef STM32
-typedef int32_t pin_number_t;
+typedef unsigned char pin_number_t;
 #else
 typedef int32_t pin_number_t;
 #endif
@@ -44,7 +44,7 @@ typedef uint32_t adc_channel_t;
 
 static const pin_number_t IO_PIN_NULL = -1;
 
-struct __io_pin {
+typedef struct __io_pin {
     void *parent;
     pin_number_t pin_num;
     bool active_high;
@@ -55,14 +55,14 @@ struct __io_pin {
     struct __io_pin *(*input_mode)(struct __io_pin *self, bool active_high, io_pull_t pull);
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
-};
+} io_pin_t;
 
-struct __input_adc {
+typedef struct __input_adc {
     void *parent;
     adc_channel_t channel;
     float (*get_value)(void*);
     float last_value;
-};
+} input_adc_t;
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 

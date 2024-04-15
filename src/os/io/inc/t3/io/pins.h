@@ -4,10 +4,6 @@
 #include "t3/hal/io.h"
 
 
-typedef struct __io_pin io_pin_t;
-typedef struct __input_adc input_adc_t;
-
-
 typedef struct __led {
     io_pin_t *pin;
     prop(bool, __led, is_active);
