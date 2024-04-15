@@ -1,5 +1,5 @@
 #include "t3/io/pins.h"
-#include "t3/log.h"
+// #include "t3/log.h"
 
 
 //**** GENERAL PIN FUNCTIONS ****//
@@ -21,7 +21,7 @@ void never_reset_pin_number(uint8_t pin_number) {
 
 //**** IO PIN ****//
 void io_pin_set_value(io_pin_t *self, bool value) {
-    debug("set pin %i to %i", self->pin_num, value);
+    // debug("set pin %i to %i", self->pin_num, value);
     if (self->dir != IO_DIR_OUT) {
         io_pin_output(self, self->active_high, value);
     } else {
@@ -36,7 +36,7 @@ bool io_pin_get_value(io_pin_t *self) {
     return self->last_value;
 }
 
-bool __io_pin_get_active(io_pin_t *self) {
+bool io_pin_get_active(io_pin_t *self) {
     return self->value.get(self) == self->active_high;
 }
 
@@ -67,7 +67,7 @@ io_pin_t *io_pin_input(io_pin_t *self, bool active_high, io_pull_t pull) {
     return self;
 }
 
-void __io_pin_set_active(io_pin_t *self, bool value) {
+void io_pin_set_active(io_pin_t *self, bool value) {
     self->value.set(self, value == self->active_high);
 }
 
@@ -79,11 +79,12 @@ io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
 io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool active_high) {
     self->pin_num = pin;
     self->active_high = active_high;
+    self->last_value = false;
     self->pull = IO_PULL_FLOAT;
     self->dir = IO_DIR_NONE;
     self->parent = parent;
-    self->is_active.get = &__io_pin_get_active;
-    self->is_active.set = &__io_pin_set_active;
+    self->is_active.get = &io_pin_get_active;
+    self->is_active.set = &io_pin_set_active;
     self->value.get = &io_pin_get_value;
     self->value.set = &io_pin_set_value;
     self->input_mode = &io_pin_input;

@@ -53,7 +53,7 @@ typedef struct {
     printf("[ERROR] " #msg "\n", __VA_ARGS__)
 
 
-extern int set_error_handler(jmp_buf *buf);
+// extern int set_error_handler(jmp_buf *buf);
 // void raise_error_msg(char *msg, ...);
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);

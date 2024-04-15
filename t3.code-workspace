@@ -23,7 +23,15 @@
 			"stm32f1xx_hal.h": "c",
 			"stm32f1xx_hal_def.h": "c",
 			"stm32f1xx_hal_tim.h": "c",
-			"stm32f1xx_hal_flash.h": "c"
+			"stm32f1xx_hal_flash.h": "c",
+			"types.h": "c",
+			"stat.h": "c",
+			"stdio.h": "c",
+			"signal.h": "c",
+			"cdefs.h": "c",
+			"stdint.h": "c",
+			"stdbool.h": "c",
+			"io.h": "c"
 		},
 		"search.useIgnoreFiles": false
 	}

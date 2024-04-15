@@ -12,20 +12,20 @@
 
 
 
-jmp_buf *_core_err_handler = NULL;
-char _core_err_buffer[255];
+// jmp_buf *_core_err_handler = NULL;
+// char _core_err_buffer[255];
 size_t __allocated = 0;
 
-// static void handle_error(int retval) {
-//     if (_core_err_handler != NULL) {
-//         longjmp(*_core_err_handler, retval);
-//     }
-// }
+// // static void handle_error(int retval) {
+// //     if (_core_err_handler != NULL) {
+// //         longjmp(*_core_err_handler, retval);
+// //     }
+// // }
 
-int set_error_handler(jmp_buf *buf) {
-    _core_err_handler = buf;
-    return setjmp(*_core_err_handler);
-}
+// int set_error_handler(jmp_buf *buf) {
+//     _core_err_handler = buf;
+//     return setjmp(*_core_err_handler);
+// }
 
 
 

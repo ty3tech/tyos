@@ -31,7 +31,7 @@ void avg_add(avg_t *avg, uint32_t count, float total) {
 
 char *avg_print(avg_t *avg) {
     static char str[30];
-    if (sprintf(str, "[V=%0.3f, C=%i, T=%0.3f]", avg->value, avg->count, avg->total) > 30) {
+    if (sprintf(str, "[V=%0.3f, C=%li, T=%0.3f]", avg->value, avg->count, avg->total) > 30) {
         raise_error_msg("avg_print cropped!");
     }
     return str;

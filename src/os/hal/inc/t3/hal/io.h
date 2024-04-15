@@ -33,7 +33,7 @@ typedef enum {
 
 // TODO: differentiate between optional and required pins in functions?
 #ifdef STM32
-typedef intptr_t pin_number_t;
+typedef int32_t pin_number_t;
 #else
 typedef int32_t pin_number_t;
 #endif

@@ -4,7 +4,7 @@ list(APPEND impl_sources
     sys.c
     time.c
     gpio.c
-    board.c
+    # board.c
     # uart.c
 )
 

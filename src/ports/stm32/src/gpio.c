@@ -7,8 +7,8 @@ void stm_gpio_init() {
     /* GPIO Ports Clock Enable */
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
-    // __HAL_RCC_GPIOC_CLK_ENABLE();
-    // __HAL_RCC_GPIOD_CLK_ENABLE();
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
 }
 
 stm_gpio_result_t stm_gpio_get(pin_number_t pin_num) {
@@ -29,7 +29,7 @@ stm_gpio_result_t stm_gpio_get(pin_number_t pin_num) {
             port = GPIO_PORT(GPIO_PORT_COUNT - 1);
             start -= GPIO_PORT_PINS(GPIO_PORT_COUNT - 1);
         } else {
-            raise_error_msgf("invalid pin_num: %i", pin_num);
+            // fatal_error("invalid pin_num: %i", pin_num);
             return (stm_gpio_result_t){0};
         }
     }
@@ -46,21 +46,47 @@ pin_number_t stm_gpio_get_pin_index(uint8_t port_start, pin_number_t pin_num) {
 }
 
 pin_number_t stm_gpio_get_pin_mask(uint8_t port_start, pin_number_t pin_num) {
-  return (pin_number_t)pow(2, stm_gpio_get_pin_index(port_start, pin_num));
+  pin_number_t index = stm_gpio_get_pin_index(port_start, pin_num);
+  double p = pow(2, (double)(index + 1));
+  return (pin_number_t)p;
 }
 
+// static void MX_GPIO_Init(void)
+// {
+//   GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+//   __HAL_RCC_GPIOB_CLK_ENABLE();
+//   __HAL_RCC_GPIOA_CLK_ENABLE();
+
+//   /*Configure GPIO pin Output Level */
+//   HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, GPIO_PIN_RESET);
+
+//   /*Configure GPIO pin : PB12 */
+//   GPIO_InitStruct.Pin = GPIO_PIN_12;
+//   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+//   GPIO_InitStruct.Pull = GPIO_NOPULL;
+//   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+//   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+// /* USER CODE BEGIN MX_GPIO_Init_2 */
+// /* USER CODE END MX_GPIO_Init_2 */
+// }
+
 void hal_io_pin_init(io_pin_t *self) {
-  stm_gpio_result_t result = stm_gpio_get(self->pin_num); 
+    stm_gpio_result_t result = stm_gpio_get(self->pin_num); 
 
-  // is reset necessary? maybe only if it's already active?
-  HAL_GPIO_WritePin(result.port, result.pin_mask, GPIO_PIN_RESET);
+    // is reset necessary? maybe only if it's already active?
+    // HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, GPIO_PIN_RESET);
+    // HAL_GPIO_WritePin(result.port, result.pin_mask, GPIO_PIN_RESET);
 
-  GPIO_InitTypeDef GPIO_InitStruct = { 0 };
-  GPIO_InitStruct.Pin = result.pin_mask;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(result.port, &GPIO_InitStruct);
+    GPIO_InitTypeDef GPIO_InitStruct = { 0 };
+    // GPIO_InitStruct.Pin = GPIO_PIN_12;
+    GPIO_InitStruct.Pin = result.pin_mask;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(result.port, &GPIO_InitStruct);
+    // HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 }
 
 // TODO: need to make pin config and changes more verbose, able to set all config at once

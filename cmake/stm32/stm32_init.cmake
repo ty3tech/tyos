@@ -138,8 +138,7 @@ if (NOT TARGET _stm32_init_marker)
     var(STM_SDK_PATH ${T3_PORTS_PATH}/stm32/sdk PARENT_PATH)
     var(ARM_SDK_PATH ${T3_PORTS_PATH}/arm/sdk PARENT_PATH)
 
-    set(TOOLCHAIN_PATH "/usr/bin/")
-    # var(TOOLCHAIN_BIN_PATH "/usr/local/arm/bin/")
+    # set(TOOLCHAIN_PATH "/usr/bin/")
 
     # Validate that STM32CubeMX code is compatible with C standard
     if(CMAKE_C_STANDARD LESS 11)

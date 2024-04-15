@@ -23,10 +23,11 @@ extern "C" {
 typedef struct {
   GPIO_TypeDef *port;
   pin_number_t pin_num;
-  pin_number_t pin_mask;
+  uint16_t pin_mask;
 } stm_gpio_result_t;
 
 
+stm_gpio_result_t stm_gpio_get(pin_number_t pin_num);
 void stm_gpio_init();
 pin_number_t stm_gpio_get_pin_index(uint8_t port_start, pin_number_t pin_num);
 pin_number_t stm_gpio_get_pin_mask(uint8_t port_start, pin_number_t pin_num);

@@ -1,5 +1,6 @@
 beginsection("STM32_TOOLCHAIN_COMMON")
 
+var(TOOLCHAIN_BIN_PATH "/usr/local/arm/bin/")
 
 set(CMAKE_SYSTEM_NAME               Generic)
 set(CMAKE_SYSTEM_PROCESSOR          arm)

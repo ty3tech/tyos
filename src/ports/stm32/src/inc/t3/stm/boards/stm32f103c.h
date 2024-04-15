@@ -20,15 +20,15 @@
 #define GPIO_PORT4_PIN_COUNT 2
 
 #define GPIO_PORT(n) \
-    (n == 0 ? GPIO_PORT1 : \
-    (n == 1 ? GPIO_PORT2 : \
-    (n == 2 ? GPIO_PORT3 : \
-    (n == 3 ? GPIO_PORT4 : NULL))))
+    ((n) == 0 ? GPIO_PORT1 : \
+    ((n) == 1 ? GPIO_PORT2 : \
+    ((n) == 2 ? GPIO_PORT3 : \
+    ((n) == 3 ? GPIO_PORT4 : NULL))))
 #define GPIO_PORT_PINS(n) \
-    (n == 0 ? GPIO_PORT1_PIN_COUNT : \
-    (n == 1 ? GPIO_PORT2_PIN_COUNT : \
-    (n == 2 ? GPIO_PORT3_PIN_COUNT : \
-    (n == 3 ? GPIO_PORT4_PIN_COUNT : 0))))
+    ((n) == 0 ? GPIO_PORT1_PIN_COUNT : \
+    ((n) == 1 ? GPIO_PORT2_PIN_COUNT : \
+    ((n) == 2 ? GPIO_PORT3_PIN_COUNT : \
+    ((n) == 3 ? GPIO_PORT4_PIN_COUNT : 0))))
 
 
 
