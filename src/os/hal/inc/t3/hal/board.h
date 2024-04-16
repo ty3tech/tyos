@@ -2,6 +2,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/io.h"
+#include "t3/hal/uart.h"
 
 
 typedef struct __board {
@@ -17,6 +18,7 @@ typedef struct __board {
 #ifdef HAL_CAPS_GPIO
 
 extern board_t *hal_board_create();
-extern struct __io_pin *hal_board_get_pin(board_t *self, pin_number_t pin_num);
+extern io_pin_t *hal_board_get_pin(board_t *self, pin_number_t pin_num);
+extern uart_t *hal_board_get_uart(board_t *self, pin_number_t inst_num);
 
 #endif

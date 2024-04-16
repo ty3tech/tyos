@@ -16,8 +16,8 @@ typedef enum {
 } serial_bit_size_t;
 
 typedef enum {
-    UART_PARITY_ODD = 1,
-    UART_PARITY_EVEN = 2,
+    SERIAL_PARITY_ODD = 1,
+    SERIAL_PARITY_EVEN = 2,
 } serial_parity_t;
 
 typedef enum {
@@ -49,4 +49,4 @@ typedef struct __uart {
 } uart_t;
 
 
-extern void hal_uart_init(uart_t *self, uint8_t inst, stream_caps_t caps);
+extern void t3_hal_uart_init(uart_t *self, uint8_t inst, stream_caps_t caps);

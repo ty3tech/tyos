@@ -32,7 +32,9 @@
 			"stdint.h": "c",
 			"stdbool.h": "c",
 			"io.h": "c",
-			"board.h": "c"
+			"board.h": "c",
+			"uart.h": "c",
+			"stm32f1xx_hal_uart.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

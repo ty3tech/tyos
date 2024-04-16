@@ -78,27 +78,6 @@ stm_pin_mask_t stm_gpio_get_pin_mask(uint8_t port_start, pin_number_t pin_num) {
   return mask;
 }
 
-// static void MX_GPIO_Init(void)
-// {
-//   GPIO_InitTypeDef GPIO_InitStruct = {0};
-
-//   __HAL_RCC_GPIOB_CLK_ENABLE();
-//   __HAL_RCC_GPIOA_CLK_ENABLE();
-
-//   /*Configure GPIO pin Output Level */
-//   HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, GPIO_PIN_RESET);
-
-//   /*Configure GPIO pin : PB12 */
-//   GPIO_InitStruct.Pin = GPIO_PIN_12;
-//   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-//   GPIO_InitStruct.Pull = GPIO_NOPULL;
-//   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-//   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-// /* USER CODE BEGIN MX_GPIO_Init_2 */
-// /* USER CODE END MX_GPIO_Init_2 */
-// }
-
 void hal_io_pin_init(io_pin_t *self) {
     stm_gpio_result_t result = stm_gpio_get_pin(self->pin_num); 
 
@@ -109,9 +88,7 @@ void hal_io_pin_init(io_pin_t *self) {
     GPIO_InitTypeDef GPIO_InitStruct = { 0 };
     // GPIO_InitStruct.Pin = GPIO_PIN_12;
     GPIO_InitStruct.Pin = result.pin_mask;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
     HAL_GPIO_Init(result.port, &GPIO_InitStruct);
     // HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 }
@@ -167,71 +144,3 @@ extern void hal_io_pin_deinit(pin_number_t pin_num) {
   stm_gpio_result_t result = stm_gpio_get_pin(pin_num); 
   HAL_GPIO_DeInit(result.port, result.pin_mask);
 }
-
-
-/** Configure pins as
-        * Analog
-        * Input
-        * Output
-        * EVENT_OUT
-        * EXTI
-*/
-// void stm_init_gpio()
-// {
-//   // GPIO_InitTypeDef GPIO_InitStruct = { 0 };
-
-//   /* GPIO Ports Clock Enable */
-//   if (!__gpio_initialized) {
-//     __HAL_RCC_GPIOA_CLK_ENABLE();
-//     __HAL_RCC_GPIOB_CLK_ENABLE();
-//     __HAL_RCC_GPIOC_CLK_ENABLE();
-//     __HAL_RCC_GPIOD_CLK_ENABLE();
-//     __HAL_RCC_GPIOE_CLK_ENABLE();
-
-//     __gpio_initialized = true;
-//   }
-
-  // /*Configure GPIO pin Output Level */
-  // HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15 | GPIO_PIN_2
-  //   | GPIO_PIN_3, GPIO_PIN_RESET);
-
-  // /*Configure GPIO pin Output Level */
-  // HAL_GPIO_WritePin(GPIOH, GPIO_PIN_0 | GPIO_PIN_1, GPIO_PIN_RESET);
-
-  // /*Configure GPIO pin Output Level */
-  // HAL_GPIO_WritePin(GPIOA, GPIO_PIN_6, GPIO_PIN_RESET);
-
-  // /*Configure GPIO pins : PC13 PC14 PC15 PC2
-  //                          PC3 */
-  // GPIO_InitStruct.Pin = GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15 | GPIO_PIN_2
-  //   | GPIO_PIN_3;
-  // GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  // GPIO_InitStruct.Pull = GPIO_NOPULL;
-  // GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  // HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
-
-  // /*Configure GPIO pins : PH0 PH1 */
-  // GPIO_InitStruct.Pin = GPIO_PIN_0 | GPIO_PIN_1;
-  // GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  // GPIO_InitStruct.Pull = GPIO_NOPULL;
-  // GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  // HAL_GPIO_Init(GPIOH, &GPIO_InitStruct);
-
-  // /*Configure GPIO pin : PA6 */
-  // GPIO_InitStruct.Pin = GPIO_PIN_6;
-  // GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  // GPIO_InitStruct.Pull = GPIO_NOPULL;
-  // GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  // HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-  // /*Configure GPIO pins : PA9 PA10 PA11 PA12 */
-  // GPIO_InitStruct.Pin = GPIO_PIN_9 | GPIO_PIN_10 | GPIO_PIN_11 | GPIO_PIN_12;
-  // GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  // GPIO_InitStruct.Pull = GPIO_NOPULL;
-  // HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-// }
-
-/* USER CODE BEGIN 2 */
-
-/* USER CODE END 2 */

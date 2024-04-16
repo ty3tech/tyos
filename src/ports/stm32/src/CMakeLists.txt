@@ -1,11 +1,11 @@
 beginsection("T3_STM32")
 
 list(APPEND impl_sources
-    sys.c
-    time.c
-    gpio.c
-    board.c
-    # uart.c
+    ${CMAKE_CURRENT_LIST_DIR}/sys.c
+    ${CMAKE_CURRENT_LIST_DIR}/time.c
+    ${CMAKE_CURRENT_LIST_DIR}/gpio.c
+    ${CMAKE_CURRENT_LIST_DIR}/board.c
+    ${CMAKE_CURRENT_LIST_DIR}/uart.c
 )
 
 t3_create_std_lib(${HAL_TARGET})

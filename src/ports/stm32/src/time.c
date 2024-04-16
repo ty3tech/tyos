@@ -38,7 +38,7 @@ void hal_time_init(void)
 void SysTick_Handler(void)
 {
     HAL_IncTick();
-    // HAL_SYSTICK_IRQHandler();
+    HAL_SYSTICK_IRQHandler();
 }
 
 ticks_t hal_get_ticks()

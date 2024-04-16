@@ -1,5 +1,7 @@
 #include "t3/stm/board.h"
+#include "t3/stm/uart.h"
 #include "t3/io/board.h"
+#include "t3/hal/uart.h"
 
 
 bool __gpio_initialized = false;
@@ -96,6 +98,13 @@ void stm_board_init(stm_board_t *self) {
             self->gpio[iport]->pin_mask |= stm_gpio_get_pin_mask(self->gpio[iport]->pin_start, pin_num++);
         }
     }
+
+    for (int iuart = 0; iuart < UART_INST_COUNT; iuart++) {
+        self->uart[iuart].caps = 0;
+        self->uart[iuart].impl = NULL;
+        self->uart[iuart].port = 0;
+        self->uart[iuart].stream.impl = NULL;
+    }
 }
 
 io_pin_t *hal_board_get_pin(board_t *self, pin_number_t pin_num) {
@@ -109,4 +118,16 @@ io_pin_t *hal_board_get_pin(board_t *self, pin_number_t pin_num) {
         fatal_error("invalid pin_num: %i", pin_num);
         return NULL;
     }
+}
+
+uart_t *hal_board_get_uart(board_t *self, pin_number_t inst_num) {
+    // UART_INST(inst_num)
+    stm_board_t *board = self->impl;
+
+    uart_t *inst = &board->uart[inst_num];
+    if (inst->impl == NULL) {
+        t3_hal_uart_init(inst, inst_num, STREAM_CAPS_READ | STREAM_CAPS_WRITE);
+    }
+
+    return inst;
 }

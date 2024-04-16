@@ -6,7 +6,7 @@ void hal_sys_init() {
     HAL_Init();
 
     time_init();
-    SystemCoreClockUpdate();
+    // SystemCoreClockUpdate();
 
     stm_gpio_init();
 
@@ -53,57 +53,58 @@ void assert_failed(uint8_t *file, uint32_t line)
 }
 #endif
 
-void NMI_Handler(void)
-{
-    __fatal_error(3);
-}
+// // void BusFault_Handler(void)
+// // {
+// //     __fatal_error(6);
+// // }
 
-void MemManage_Handler(void)
-{
-    __fatal_error(5);
-}
+// // void UsageFault_Handler(void)
+// // {
+// //     __fatal_error(7);
+// // }
 
-void BusFault_Handler(void)
-{
-    __fatal_error(6);
-}
+// // void SVC_Handler(void)
+// // {
+// //     // unknown_irq(1);
+// // }
 
-void UsageFault_Handler(void)
-{
-    __fatal_error(7);
-}
+// // void DebugMon_Handler(void)
+// // {
+// //     // unknown_irq(2);
+// // }
 
-void SVC_Handler(void)
-{
-    // unknown_irq(1);
-}
+// // void PendSV_Handler(void)
+// // {
+// //     // unknown_irq(3);
+// // }
 
-void DebugMon_Handler(void)
-{
-    // unknown_irq(2);
-}
+// // void MemManage_Handler(void)
+// // {
+// //     // __fatal_error(5);
+// // }
 
-void PendSV_Handler(void)
-{
-    // unknown_irq(3);
-}
 
-void RCC_IRQHandler(void)
-{
-    // unknown_irq(4);
-}
+// // void NMI_Handler(void)
+// // {
+// //     // HAL_RCC_NMI_IRQHandler();
+// // }
 
-void PVD_IRQHandler(void)
-{
-    // unknown_irq(5);
-    // HAL_PWR_PVD_IRQHandler();
-}
+// // void RCC_IRQHandler(void)
+// // {
+// //     // unknown_irq(4);
+// // }
 
-void FLASH_IRQHandler(void)
-{
-    // unknown_irq(6);
-    // HAL_FLASH_IRQHandler();
-}
+// // void PVD_IRQHandler(void)
+// // {
+// //     // unknown_irq(5);
+// //     // HAL_PWR_PVD_IRQHandler();
+// // }
+
+// // void FLASH_IRQHandler(void)
+// // {
+// //     // unknown_irq(6);
+// //     // HAL_FLASH_IRQHandler();
+// // }
 
 fault_t parse_fault(
     volatile unsigned long _CFSR,
@@ -159,15 +160,18 @@ fault_t parse_fault(
         },
         .AFSR = {
             .INTID = (unsigned char)(_AFSR & 0xf),
-        },
-        .MMFAR = {
-            .ADDRESS = _MMAR
-        },
-        .BFAR = {
-            .ADDRESS = _BFAR
         }
         // ABFSR for cortex-m7
     };
+
+    // if (fault.CFSR.BFSR.BFARVALID) {
+    //     fault.BFAR.ADDRESS = (*((volatile unsigned long *)(_BFAR)));
+    //     fault.BFAR.VALUE = (volatile unsigned long *)(fault.BFAR.ADDRESS);
+    // }
+    // if (fault.CFSR.MMFSR.MMARVALID) {
+    //     fault.MMFAR.ADDRESS = (*((volatile unsigned long *)(_MMAR)));
+    //     fault.BFAR.VALUE = (volatile unsigned long *)(fault.MMFAR.ADDRESS);
+    // }
 
     return fault;
 }
@@ -235,7 +239,7 @@ void McuHardFault_HandlerC(uint32_t *hardfault_args) {
     //pg 169
     //_ICSR = (*((volatile unsigned long *)(0xE000ED04)));
 
-// #pragma GCC diagnostic ignored "-Wunused-variable"
+#pragma GCC diagnostic ignored "-Wunused-variable"
   fault_t fault = parse_fault(_CFSR, _HFSR, _DFSR, _AFSR, _BFAR, _MMAR);
  
 #if 0 /* experimental, seems not to work properly with GDB in KDS V3.2.0 */

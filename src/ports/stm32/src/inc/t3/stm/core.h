@@ -112,10 +112,12 @@ typedef struct {
 
 typedef struct {
     volatile unsigned long ADDRESS;
+    // volatile unsigned long *VALUE;
 } MMFAR_t;
 
 typedef struct {
     volatile unsigned long ADDRESS;
+    // volatile unsigned long *VALUE;
 } BFAR_t;
 
 typedef struct { // write-only

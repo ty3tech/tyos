@@ -17,8 +17,12 @@ int main(void) {
     hal_sys_init();
 
     board = board_create();
+    io_pin_t *pa0 = hal_board_get_pin(board, 0);
     io_pin_t *pb12 = hal_board_get_pin(board, 28);
+
+    uart_t *uart = hal_board_get_uart(board, 0);
     
+    printf("uart initialized!");
     // io_pin_init(&pb12, NULL, 27, true);
     bool is_on = false;
 
@@ -28,8 +32,11 @@ int main(void) {
 
         // io_pin_set_value(pb12, is_on);
         io_pin_set_value(pb12, is_on);
+        io_pin_set_value(pa0, is_on);
 
         is_on = !is_on;
+
+        printf("is_on=%i", is_on);
     }
 }
 
