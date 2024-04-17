@@ -1,21 +1,37 @@
-log("creating t3 libraries")
+# add_subdirectory(example)
+# return()
 
-log("creating t3_config lib")
-add_library(t3_config INTERFACE)
+beginsection("T3_SRC")
 
-if (HAL_TARGET)
-    log("HAL target: ${HAL_TARGET}, importing config dir:")
-    log("    ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/config")
-    target_include_directories(t3_config INTERFACE ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/config)
-else()
-# load generic implementations of anything?
-    log("WARNING: no HAL target configured, build may unstable")
-endif()
+include(target.cmake)
+include(configure.cmake)
+include(execute.cmake)
 
-t3_add_subdirectory(core)
-t3_add_subdirectory(hal)
-t3_add_subdirectory(io)
-t3_add_subdirectory(audio)
-t3_add_subdirectory(pico)
+set(HAL_LIB_NAME "t3_${HAL_TARGET}")
 
-t3_promote_common_scope_vars()
+t3_add_subdirectory(lib)
+t3_add_subdirectory(os)
+
+t3_init_toolchain()
+
+# create main executable
+t3_add_os_executable(gtrpal
+    main.c
+)
+
+# target_include_directories(gtrpal PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+
+t3_add_subdirectory(ports)
+
+t3_target_link_libraries(gtrpal PRIVATE
+    t3_hal
+    t3_core
+    t3_io
+    t3_audio
+    # t3_sys
+    ${HAL_LIB_NAME}
+)
+
+t3_configure_all()
+
+endsection()

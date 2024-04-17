@@ -1,0 +1,1 @@
+/usr/bin/avrdude -v -v -p atmega324p -c avrispmkII -C /etc/avrdude.conf -U lfuse:w:0xff:m

@@ -4,6 +4,8 @@ import pathlib
 import traceback
 
 
+spacer = "    "
+
 class PathNode:
     def __init__(self, path: str | pathlib.Path):
         if isinstance(path, PathNode):
@@ -46,6 +48,13 @@ class PathNode:
     def name(self):
         return self.path.name
     
+    @property 
+    def name_without_ext(self):
+        if self.is_file:
+            return self.name.replace(f".{self.ext}", "")
+        else:
+            return self.name
+    
     @property
     def exists(self):
         return self.__exists
@@ -57,6 +66,12 @@ class PathNode:
     @property
     def path(self) -> pathlib.Path:
         return self.__path
+    
+    @property
+    def parent(self) -> "PathNode":
+        if not self.__parent:
+            self.__parent = PathNode(self.path.parent)
+        return self.__parent
     
     @property
     def dir(self) -> "PathNode":
@@ -73,10 +88,25 @@ class PathNode:
     def print(self, incl_path = True, verbose = True) -> str:
         return f"{self.path.absolute() if incl_path else self.name}\t{self.size if verbose else ''}"
 
+    def read_all(self) -> str:
+        with open(self.path, "r") as file:
+            return file.read()
+    
+    def read_lines(self) -> list[str]:
+        with open(self.path, "r") as file:
+            return file.readlines()
+        
+    def write(self, content) -> int:
+        with open(self.path, "w") as file:
+            return file.write(content)
+        
+    def append(self, content) -> int:
+        with open(self.path, "a") as file:
+            return file.write(content)
+
     def __str__(self) -> str:
         return self.print()
     
-spacer = "    "
 
 def is_ignored(ignore, path: pathlib.Path):
     if not path.is_file() and not path.is_dir():
@@ -91,12 +121,22 @@ def is_ignored(ignore, path: pathlib.Path):
         return True
     if path.name in ignore:
         return True
+    if path.suffix in ignore:
+        return True
     for p in path.parents:
         if p.is_dir() and p.name:
             if is_ignored(ignore, p):
                 return True
     return False
 
+
+
+class WalkResult:
+    def __init__(self, path: PathNode, depth: int):
+        self.path = path
+        self.depth = depth
+        
+        
 def __walk(root, depth = 0, ignore = None, on_node = None):
     path = None
     try:
@@ -115,7 +155,7 @@ def __walk(root, depth = 0, ignore = None, on_node = None):
             else:
                 # print(f"found child: {path}")
                 pnode = PathNode(path)
-                yield pnode
+                yield WalkResult(pnode, depth)
                 if on_node:
                     on_node(pnode)
                 
@@ -139,7 +179,7 @@ def walk(root, ignore = None, on_node = None):
         
     if exists(root):
         pnode = PathNode(root)
-        yield pnode
+        yield WalkResult(pnode, 0)
         if on_node:
             on_node(pnode)
 
@@ -152,8 +192,18 @@ def cwd() -> PathNode:
     return PathNode(pathlib.Path(os.getcwd()))
 
 
+def path(first_node, *nodes) -> PathNode:
+    paths = []
+    first_node = first_node.path if isinstance(first_node, PathNode) else first_node
+    paths = map(lambda n: n.path if isinstance(n, PathNode) else n, nodes)
+    # for node in nodes:
+    #     paths.append(node.path if isinstance(node, PathNode) else node)
+    return PathNode(os.path.join(first_node, *paths))
+
 
 if __name__ == "__main__":
-    for n in walk(pathlib.Path(os.getcwd()), 0):
-        print(f"found node {n}")
+    print(f"CWD: {os.getcwd()}")
+    # for n in walk(pathlib.Path(os.getcwd()), 0):
+    for n in walk(path(os.getcwd(), "t3", "src")):
+        print(f"found node {n.path.absolute}")
         

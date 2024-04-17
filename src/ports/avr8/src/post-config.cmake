@@ -1,0 +1,5 @@
+macro(post_configure_target target)
+    log("configuring AVR target: impl=${AVR_BOARD_IMPL}, inc=${target} PUBLIC ${AVR_BOARD_INC}")
+    target_include_directories(${target} PUBLIC ${AVR_BOARD_INC})
+    target_sources(${target} PUBLIC ${AVR_BOARD_IMPL})
+endmacro()

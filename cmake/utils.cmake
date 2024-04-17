@@ -1,32 +1,182 @@
+
 if (NOT TARGET _t3_utils_marker)
     add_library(_t3_utils_marker INTERFACE)
+
+    set(CMAKE_VERSION 3.22)
+    cmake_minimum_required(VERSION ${CMAKE_VERSION})
+
+    set(SECTION_STACK_DEPTH 0)
+    set(SPACER_SIZE "    ")
+
+    macro(calc_spacer)
+        set(SPACER "")
+        math(EXPR nspace "${SECTION_STACK_DEPTH} - 1")
+        foreach(i RANGE ${nspace})
+            string(APPEND SPACER "${SPACER_SIZE}")
+        endforeach()
+    endmacro()
+
+    function(log msg)
+        if (DEFINED ENV{LOG_TAG} AND NOT $ENV{LOG_TAG} STREQUAL "")
+            string(CONCAT __msg "${SPACER}|[$ENV{LOG_TAG}]  " ${msg})
+        else()
+            string(CONCAT __msg "${SPACER}||  " ${msg})
+        endif()
+
+        message(${__msg})
+        unset(__msg)
+    endfunction(log)
+
+    function(header)
+        if (ARGN)
+            message("${SPACER}||************ ${ARGN} **************")
+        else()
+            message("${SPACER}||************************************************")
+        endif()
+    endfunction()
 
     function(set_log_tag tag)
         set(ENV{LOG_TAG} ${tag})
     endfunction()
 
-    function(log msg)
+    function(warn msg)
+    if (NOT DEFINED ENV{LOG_TAG})
+            set_log_tag("T3")
+        endif()
+
+        string(CONCAT __msg "${SPACER}!|== WARNING($ENV{LOG_TAG}) ==|! " ${msg})
+
+        message(WARNING ${__msg})
+        unset(__msg)
+    endfunction(warn)
+
+    function(error msg)
         if (NOT DEFINED ENV{LOG_TAG})
             set_log_tag("T3")
         endif()
-        string(CONCAT __msg "  ||== $ENV{LOG_TAG} ==|| " ${msg})
-        # set(argv_count ${ARGC})
+        set(spacer "")
+        foreach(i RANGE ${SECTION_STACK_DEPTH})
+            string(APPEND spacer "${SPACER_SIZE}")
+        endforeach()
+        string(CONCAT __msg "${SPACER}!!== ERROR($ENV{LOG_TAG}) ==!! " ${msg})
 
-        # math(EXPR argv_count "${argv_count} - 1" OUTPUT_FORMAT DECIMAL)
-        # foreach(i RANGE 1 ${argv_count})
-        #     message("argv${i} is ${ARGV${i}}")
-        #     string(APPEND __msg ${ARGV${i}})
-        # endforeach()
-
-        message(${__msg})
+        message(FATAL_ERROR ${__msg})
         unset(__msg)
-    endfunction()
+    endfunction(error)
 
-    log("registering utility functions")
+    
+    set(T3_PROMOTE_COMMON_SCOPE_VARS
+        HAL_TARGET
+        T3_INCLUDE_DIRS
+        T3_LIBS
+        T3_SDK_POST_LIST_DIRS
+        T3_SDK_POST_LIST_FILES
+        T3_CONFIG_HEADER_FILES
+        T3_RP2040_CONFIG_HEADER_FILES
+        SECTION_STACK_DEPTH
+    )
 
-    function(dump_scope_variables)
+    macro(t3_promote_common_scope_vars)
+        get_directory_property(hasParent PARENT_DIRECTORY)
+        # log("hasParent: ${hasParent}")
+
+        if (hasParent)
+            set(IS_TOP_LEVEL_SCOPE 0)
+            set(T3_PROMOTE_COMMON_SCOPE_VARS ${T3_PROMOTE_COMMON_SCOPE_VARS} PARENT_SCOPE)
+            foreach(VAR IN LISTS T3_PROMOTE_COMMON_SCOPE_VARS)
+                SET(${VAR} ${${VAR}} PARENT_SCOPE)
+            endforeach()
+        else()
+            set(IS_TOP_LEVEL_SCOPE 1)
+        endif()
+    endmacro()
+
+    macro(t3_register_common_scope_var NAME)
+        if (NOT ${NAME} IN_LIST T3_PROMOTE_COMMON_SCOPE_VARS)
+            log("registering common scope var: ${NAME}")
+            list(APPEND T3_PROMOTE_COMMON_SCOPE_VARS ${NAME})
+        endif()
+    endmacro()
+
+    set(PRINT_VARS 1)
+
+    macro(var var_name)
+        if (${ARGC} GREATER 1)
+            set(${var_name} ${ARGN})
+
+            if (${ARGC} GREATER 2)
+                set(${var_name} ${ARGV1})
+            endif()
+        endif()
+
+        if (${PRINT_VARS})
+            if (${var_name})
+                log("${var_name}: ${${var_name}}")
+            else()
+                warn("VAR [${var_name}] is not defined")
+            endif()
+        endif()
+    endmacro()
+
+    macro(beginsection section_name)
+        if (${SECTION_STACK_DEPTH} GREATER 0)
+            header()# TODO: make the same length as the prev section name
+            message("")
+        endif()
+
+        list(APPEND SECTION_STACK ${section_name})
+        set(CURRENT_SECTION ${section_name})
+        if (DEFINED CMAKE_CURRENT_FUNCTION_LIST_DIR AND NOT ${CMAKE_CURRENT_FUNCTION_LIST_DIR} STREQUAL "")
+            set(CURRENT_SECTION_DIR ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
+        else()
+            set(CURRENT_SECTION_DIR ${CMAKE_CURRENT_LIST_DIR})
+        endif()
+        list(APPEND SECTION_DIR_STACK ${CURRENT_SECTION_DIR})
+        math(EXPR SECTION_STACK_DEPTH "${SECTION_STACK_DEPTH} + 1")
+
+        calc_spacer()
+        t3_promote_common_scope_vars()
+        header("BEGIN: [${section_name}]")
+        set_log_tag("")
+        log(${CURRENT_SECTION_DIR})
+        set_log_tag(${section_name})
+        header()
+    endmacro()
+
+    macro(endsection)
+        header("END: [${CURRENT_SECTION}]")
         message("")
-        message("******** SCOPE VARIABLES ********")
+        math(EXPR SECTION_STACK_DEPTH "${SECTION_STACK_DEPTH} - 1")
+
+        if (${SECTION_STACK_DEPTH} LESS 2)
+            unset(SECTION_STACK)
+            unset(SECTION_DIR_STACK)
+            unset(CURRENT_SECTION)
+            unset(CURRENT_SECTION_DIR)
+        else()
+            list(POP_BACK SECTION_STACK prev_section)
+            list(POP_BACK SECTION_DIR_STACK prev_section_dir)
+            set(CURRENT_SECTION_DIR ${prev_section_dir})
+            set(CURRENT_SECTION ${prev_section})
+            calc_spacer()
+            header("RESUME: [${CURRENT_SECTION}]")
+            set_log_tag("")
+            log(${CURRENT_SECTION_DIR})
+            set_log_tag(${prev_section})
+            header()
+        endif()
+        
+        t3_promote_common_scope_vars()
+    endmacro()
+
+    beginsection("T3_UTILS")
+
+    log("registering util functions")
+    var(T3_CMAKE_DIR ${CURRENT_SECTION_DIR})
+
+
+    function(dump_scope_vars)
+        header("\nSCOPE VARIABLES\n")
         get_cmake_property(_variableNames VARIABLES)
         list (SORT _variableNames)
         foreach (_variableName ${_variableNames})
@@ -43,16 +193,15 @@ if (NOT TARGET _t3_utils_marker)
     endfunction()
 
 
-    function(dump_env_variables)
-        message("")
-        message("******** ENV VARIABLES ********")
+    function(dump_env_vars)
+        header("\nENV VARIABLES\n")
         execute_process(COMMAND "${CMAKE_COMMAND}" "-E" "environment")
         message("")
     endfunction()
 
 
     # call add_subdirectory(subdir) unless SKIP_SUBDIR evaluates to true
-    function(t3_add_subdirectory subdir)
+    macro(t3_add_subdirectory subdir)
         # todo add option to disable skip flag
         string(TOUPPER ${subdir} subdir_upper)
         set(replace_flag SKIP_${subdir_upper})
@@ -62,124 +211,11 @@ if (NOT TARGET _t3_utils_marker)
         else ()
             message("Not including ${subdir} because ${replace_flag} defined.")
         endif ()
+        unset(subdir_upper)
+        unset(replace_flag)
         t3_promote_common_scope_vars()
-    endfunction()
-
-
-    # takes dependencies after the target
-    function(t3_mirrored_target_link_libraries TARGET SCOPE)
-        if (${ARGC} LESS 3)
-            message(FATAL_ERROR "expected a target, scope and at least one dependency")
-        endif()
-        if (NOT TARGET ${TARGET}_headers)
-            message(FATAL_ERROR "${TARGET} does not have headers")
-        endif()
-        # library should depend on its own header
-        target_link_libraries(${TARGET} ${SCOPE} ${TARGET}_headers)
-        foreach(DEPENDENCY IN LISTS ARGN)
-            if (DEPENDENCY MATCHES ".*_headers")
-                message(FATAL_ERROR "should not use headers with t3_mirrored_target_link_libraries")
-            endif()
-            # note, it would be nice to only add the dependency if it exists, but we do
-            # not necessarily add libraries in reverse dependency order, so we do this
-            # unconditionally, so this function should only be passed dependencies that
-            # have headers, or link will fail with a missing library -lfoo_headers
-            target_link_libraries(${TARGET}_headers ${SCOPE} ${DEPENDENCY}_headers)
-            target_link_libraries(${TARGET} ${SCOPE} ${DEPENDENCY})
-        endforeach()
-    endfunction()
-
-
-    function(t3_add_headers_library target)
-        if (NOT TARGET ${target}_headers)
-            log("adding headers lib: ${target}_headers")
-            add_library(${target}_headers INTERFACE)
-            
-            if (ARGV1)
-                set(h_list ${ARGV1})
-                log("  adding additional header files: ${h_list}")
-            else()
-                set(h_list "")
-            endif()
-            unpack(h_list)
-            # list(PREPEND h_list $ENV{T3_SRC_DIR}/core.h)
-            # set(src_list $ENV{T3_SRC_DIR}/core.h)
-            # if(${ARGC} GREATER 1)
-            #     list(APPEND src_list ${ARGV1})
-            # endif()
-            
-            foreach (src IN LISTS h_list)
-                log("  adding source file: ${src}")
-            endforeach()
-
-            target_sources(${target}_headers INTERFACE ${h_list})
-            log("adding include dir: ${CMAKE_CURRENT_LIST_DIR}/include")
-            target_include_directories(${target}_headers INTERFACE ${CMAKE_CURRENT_LIST_DIR}/include)
-        endif()
-    endfunction()
-
-
-    # create an INTERFACE library named target, and define LIB_TARGET=1 (upper case) as a compile option
-    # and make it dependent on a pre-existing corresponding _headers library
-    # optional arg NOFLAG will skip the LIB_TARGET definition
-    function(t3_add_impl_library target src_list)
-        if (NOT TARGET ${target})
-            log("adding impl lib: ${target}")
-            add_library(${target} INTERFACE)
-            string(TOUPPER ${target} TARGET_UPPER)
-
-            # log("ARGC: ${ARGC}")
-            # log("ARGV: ${ARGV}")
-            # log("ARGV0: ${ARGV0}")
-            # log("ARGV1: ${ARGV1}")
-            # log("ARGV2: ${ARGV2}")
-
-            unpack(src_list)
-            # list(PREPEND src_list $ENV{T3_SRC_DIR}/core.c)
-            foreach (src IN LISTS src_list)
-                log("  adding source file: ${src}")
-            endforeach()
-            target_sources(${target} INTERFACE ${src_list})
-            target_compile_definitions(${target} INTERFACE LIB_${TARGET_UPPER}=1)
-
-            if (ARGV2)
-                set(lib_list ${ARGV2})
-                log("adding additional link libs: ${lib_list}")
-            else()
-                set(src_list "")
-            endif()
-
-            unpack(lib_list ${lib_list})
-            list(PREPEND lib_list pico_stdlib)
-            list(PREPEND lib_list t3_core)
-            list(PREPEND lib_list ${target}_headers)
-            foreach (lib IN LISTS lib_list)
-            log("  adding link lib: ${lib}")
-            endforeach()
-            target_link_libraries(${target} INTERFACE ${lib_list})
-        endif()
-    endfunction()
-
-    # create an INTERFACE library named target along with associated header, and define LIB_TARGET=1 (upper case) as a compile option
-    # optional arg NOFLAG will skip the LIB_TARGET definition
-    function(t3_add_library target)
-        add_library(${target}_headers INTERFACE)
-        t3_add_impl_library(${target} ${ARGN})
-    endfunction()
-
-
-    macro(t3_promote_common_scope_vars)
-        set(T3_PROMOTE_COMMON_SCOPE_VARS ${T3_PROMOTE_COMMON_SCOPE_VARS} PARENT_SCOPE)
-        foreach(VAR IN LISTS T3_PROMOTE_COMMON_SCOPE_VARS)
-            SET(${VAR} ${${VAR}} PARENT_SCOPE)
-        endforeach()
     endmacro()
 
-    macro(t3_register_common_scope_var NAME)
-        if (NOT ${NAME} IN_LIST T3_PROMOTE_COMMON_SCOPE_VARS)
-            list(APPEND T3_PROMOTE_COMMON_SCOPE_VARS ${NAME})
-        endif()
-    endmacro()
 
 
     function(pack var_name)
@@ -225,15 +261,17 @@ if (NOT TARGET _t3_utils_marker)
         # message("UNPACKED ${${var_name}}")
         return(PROPAGATE ${var_name})
     endfunction()
+
     
+    function(invoke func_name)
+        cmake_language(CALL ${func_name} ${ARGN})
+    endfunction()
 
-    set(T3_PROMOTE_COMMON_SCOPE_VARS
-            T3_SRC_DIR
-            T3_INCLUDE_DIRS
-            T3_SDK_POST_LIST_DIRS
-            T3_SDK_POST_LIST_FILES
-            T3_CONFIG_HEADER_FILES
-            T3_RP2040_CONFIG_HEADER_FILES
-    )
+
+    macro(t3_init_platform)
+        include(${T3_CMAKE_DIR}/${HAL_TARGET}/${HAL_TARGET}_init.cmake)
+    endmacro()
+
+
+    endsection()
 endif()
-

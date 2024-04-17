@@ -3,6 +3,9 @@ lib/stftbx
 lib/stk
 .venv
 __pycache__
+sdk
+svd
+example
 
 # Prerequisites
 *.d

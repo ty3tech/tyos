@@ -1,0 +1,7 @@
+#pragma once
+
+#include "t3/core.h"
+#include "t3/hal/uart.h"
+
+
+uart_t *uart_init(uart_t *self, uint8_t port, stream_caps_t caps);

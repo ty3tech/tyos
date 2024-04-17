@@ -1,0 +1,105 @@
+#include "hardware/adc.h"
+#include "t3/pico/io.h"
+#include "t3/log.h"
+
+bool __io_dir_convert(io_dir_t io_dir) {
+    return io_dir == IO_DIR_OUT;
+}
+
+io_dir_t __pico_dir_convert(bool pico_dir) {
+    return pico_dir ? IO_DIR_OUT : IO_DIR_IN;
+}
+
+bool __dir_matches(int8_t pico_dir, io_dir_t io_dir) {
+    if (pico_dir == GPIO_OUT) {
+        return io_dir == IO_DIR_OUT;
+    } else if (pico_dir == GPIO_IN) {
+        return io_dir == IO_DIR_IN;
+    } else {
+        // unknown state, raise here?
+        return false;
+    }
+}
+
+void hal_io_pin_init(pin_number_t pin_num) {
+    gpio_init(pin_num);
+}
+
+void hal_io_pin_write(pin_number_t pin_num, bool value) {
+    if (!__dir_matches(gpio_get_dir(pin_num), IO_DIR_OUT)) {
+        // TODO: make this optional? adds overhead and can be the users responsibility
+        gpio_set_dir(pin_num, true);
+    }
+    gpio_put(pin_num, value);
+}
+
+bool hal_io_pin_read(pin_number_t pin_num) {
+    if (!__dir_matches(gpio_get_dir(pin_num), IO_DIR_IN)) {
+        // TODO: make this optional? adds overhead and can be the users responsibility
+        gpio_set_dir(pin_num, false);
+    }
+    return gpio_get(pin_num);
+}
+
+
+void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir) {
+    bool pico_dir = __io_dir_convert(dir);
+
+    if (!gpio_get_dir(pin_num) != pico_dir) {
+        // TODO: make this optional? adds overhead and can be the users responsibility
+        gpio_set_dir(pin_num, pico_dir);
+    }
+}
+
+void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull) {
+    if (pull == IO_PULL_UP && !gpio_is_pulled_up(pin_num)) {
+        gpio_pull_up(pin_num);
+    } else if (pull == IO_PULL_DOWN && !gpio_is_pulled_down(pin_num)) {
+        gpio_pull_down(pin_num);
+    } else if (pull == IO_PULL_FLOAT) {
+        gpio_disable_pulls(pin_num);
+    }
+}
+
+void hal_io_pin_deinit(pin_number_t pin_num) {
+    gpio_deinit(pin_num);
+}
+
+//**** ADC ****//
+void hal_adc_init(adc_channel_t channel) {
+    adc_gpio_init(ADC_BASE_PIN + channel);
+
+    if (!(adc_hw->cs & ADC_CS_READY_BITS)) {
+        adc_init();
+    } else {
+        info("adc pin %i already initialized", channel);
+    }
+
+    adc_select_input(channel);
+}
+
+float hal_adc_readf(adc_channel_t channel) {
+    if (adc_get_selected_input() != channel) { // necessary?
+        adc_select_input(channel);
+    }
+    uint16_t val = adc_read();
+    return (float)val * ADC_CONVERT;
+}
+
+uint32_t hal_adc_calc_clock_div(uint32_t sample_rate) {
+    return ADC_BASE_CLOCK / sample_rate;
+}
+
+void hal_adc_deinit(adc_channel_t channel) {
+    gpio_deinit(ADC_BASE_PIN + channel);
+}
+
+
+//**** IRQ EVENTS ****//
+void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
+    gpio_set_irq_enabled_with_callback(pin_num, event_mask, enabled, (gpio_irq_callback_t)handler);
+}
+
+void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
+    gpio_set_irq_enabled(pin_num, event_mask, enabled);
+}

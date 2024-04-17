@@ -1,0 +1,19 @@
+{
+    "AVR.reporter.arguments": [
+        "-C"
+    ],
+    "AVR.source.compiler": "/usr/bin/avr-gcc",
+    "AVR.programmer.tool": "/usr/bin/avrdude",
+    "AVR.programmer.definitions": "/etc/avrdude.conf",
+    "AVR.source.libraries": [
+        "/home/tye/src/avr-libc/include"
+    ],
+    "AVR.programmer.arguments": ["-v"],
+    "AVR.device.type": "atmega324p",
+    "files.associations": {
+    },
+    "AVR.programmer.type": "avrispmkII",
+    // "AVR.programmer.port": "usb",
+    // "AVR.programmer.rate": 115200,
+    // "AVR.programmer.rate": 25000
+}

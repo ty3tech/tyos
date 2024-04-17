@@ -1,0 +1,78 @@
+#ifdef T3_MOD_IO_LCD
+
+#pragma once
+
+// https://github.com/stirback/LCDDriver/tree/master
+
+#include "t3/core.h"
+#include "t3/io/pins.h"
+
+#define LCD_DATA_PIN_COUNT 8
+#define LCD_DDRAM_ADDR_MIN 0x00
+#define LCD_DDRAM_ADDR_MAX 0x4F
+
+#define LCD_CGRAM_ADDR_MIN 0x00
+#define LCD_CGRAM_ADDR_MAX 0x0F
+
+#define LCD_LINE1_1_START 0x00
+#define LCD_LINE1_1_END 0x47
+#define LCD_LINE1_2_START 0x00
+#define LCD_LINE1_2_END 0x27
+#define LCD_LINE2_2_START 0x40
+#define LCD_LINE2_2_END 0x67
+#define LCD_STORE_LEN 80
+#define LCD_DISPLAY_LEN 16
+#define LCD_2LINE_ROW_LEN 40
+
+typedef enum {
+    LCD_BITMODE_4 = 4,
+    LCD_BITMODE_8 = 8,
+} lcd_bitmodes_t;
+
+typedef struct {
+    bool display_on;
+    bool shift_display;
+    bool shift_right;
+    bool font_5x11;
+    uint8_t cursor;
+    char text[LCD_STORE_LEN];
+    uint8_t lines;
+    bool cursor_on;
+    bool cursor_blink;
+} lcd_state_t;
+
+typedef struct __lcd {
+    lcd_state_t state;
+    io_pin_t *en;
+    io_pin_t *rs;
+    io_pin_t *rw;
+    io_pin_t *d4;
+    io_pin_t *d5;
+    io_pin_t *d6;
+    io_pin_t *d7;
+    bool write_only;
+    prop(char*, __lcd, text);
+    lcd_bitmodes_t bitmode;
+    io_pin_t *data_pins[LCD_DATA_PIN_COUNT];
+} lcd_t;
+
+#ifdef HAL_CAPS_GPIO
+lcd_t *lcd_init_8pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d0, io_pin_t *d1, io_pin_t *d2, io_pin_t *d3, 
+    io_pin_t *d4, io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only);
+lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d4, 
+    io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only);
+void lcd_setup(lcd_t *self, bool bitmode_8, bool lines_2, bool font_5x11);
+void lcd_set_display(lcd_t *self, bool display_on, bool cursor_on, bool cursor_blink);
+void lcd_set_entry_mode(lcd_t *self, bool shift_display, bool shift_right);
+void lcd_home(lcd_t *self);
+void lcd_scroll_display(lcd_t *self, int8_t scroll_amt);
+void lcd_shift_cursor(lcd_t *self, int8_t shift_amt);
+void lcd_set_cursor(lcd_t *self, uint8_t index);
+void lcd_clear(lcd_t *self);
+void lcd_write(lcd_t *self, char *str);
+void lcd_write_line(lcd_t *self, char *str, uint8_t line);
+void lcd_append(lcd_t *self, char *str);
+void lcd_append_char(lcd_t *self, char c);
+#endif
+
+#endif
