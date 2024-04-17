@@ -1,6 +1,6 @@
 beginsection("STM32F1xx_TOOLCHAIN")
 
-set(TARGET_FLAGS "-mthumb -mcpu=cortex-m3 ")
+set(TARGET_FLAGS "-mcpu=cortex-m3 ")
 
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${TARGET_FLAGS}")
 # set(CMAKE_C_FLAGS "${TARGET_FLAGS}")

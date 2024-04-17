@@ -100,11 +100,12 @@ void assert_failed(uint8_t *file, uint32_t line)
 // //     // HAL_PWR_PVD_IRQHandler();
 // // }
 
-// // void FLASH_IRQHandler(void)
-// // {
-// //     // unknown_irq(6);
-// //     // HAL_FLASH_IRQHandler();
-// // }
+void FLASH_IRQHandler(void)
+{
+    __HAL_FLASH_SET_LATENCY(FLASH_ACR_LATENCY_2);
+    // unknown_irq(6);
+    // HAL_FLASH_IRQHandler();
+}
 
 fault_t parse_fault(
     volatile unsigned long _CFSR,

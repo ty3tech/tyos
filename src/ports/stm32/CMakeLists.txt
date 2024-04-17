@@ -101,6 +101,10 @@ t3_add_defs(STM32 ${BOARD_DEF})
 
 t3_init_toolchain()
 
+t3_create_headers_lib(${HAL_LIB_NAME})
+t3_create_impl_lib(${HAL_LIB_NAME})
+
+
 t3_add_subdirectory(sdk)
 t3_add_subdirectory(src)
 

@@ -79,18 +79,16 @@ stm_pin_mask_t stm_gpio_get_pin_mask(uint8_t port_start, pin_number_t pin_num) {
 }
 
 void hal_io_pin_init(io_pin_t *self) {
-    stm_gpio_result_t result = stm_gpio_get_pin(self->pin_num); 
+    // stm_gpio_result_t result = stm_gpio_get_pin(self->pin_num); 
 
-    // is reset necessary? maybe only if it's already active?
-    // HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, GPIO_PIN_RESET);
-    // HAL_GPIO_WritePin(result.port, result.pin_mask, GPIO_PIN_RESET);
+    // // is reset necessary? maybe only if it's already active?
+    // // HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, GPIO_PIN_RESET);
+    // // HAL_GPIO_WritePin(result.port, result.pin_mask, GPIO_PIN_RESET);
 
-    GPIO_InitTypeDef GPIO_InitStruct = { 0 };
-    // GPIO_InitStruct.Pin = GPIO_PIN_12;
-    GPIO_InitStruct.Pin = result.pin_mask;
-    GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
-    HAL_GPIO_Init(result.port, &GPIO_InitStruct);
-    // HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+    // GPIO_InitTypeDef GPIO_InitStruct = { 0 };
+    // GPIO_InitStruct.Pin = result.pin_mask;
+    // GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
+    // HAL_GPIO_Init(result.port, &GPIO_InitStruct);
 }
 
 // TODO: need to make pin config and changes more verbose, able to set all config at once

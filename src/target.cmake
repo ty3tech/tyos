@@ -189,12 +189,7 @@ if (NOT TARGET _t3_targets_marker)
         set(headers_lib ${lib_name}_headers)
         log("creating headers lib: ${headers_lib}")
         t3_add_library(${headers_lib} INTERFACE)
-        var(ARGC)
-        var(ARGN)
-        if (${ARGC} GREATER 1)
-            log("including dirs: ${ARGN}")
-            target_include_directories(${headers_lib} INTERFACE ${ARGN})
-        endif()
+        t3_target_include_directories(${headers_lib} INTERFACE ${ARGN})
     endfunction()
 
 
@@ -325,6 +320,13 @@ if (NOT TARGET _t3_targets_marker)
         log("    targeting src: ${target} ${scope} (${ARGN})")
         target_sources(${target} ${scope} ${ARGN})
     endfunction()
+
+    macro(t3_target_include_directories target scope)
+        if (${ARGC} GREATER 2)
+            log("${target} including dirs [${scope}]: ${ARGN}")
+            target_include_directories(${target} ${scope} ${ARGN})
+        endif()
+    endmacro()
 
     
     function(t3_is_defined def out_var)
