@@ -1,0 +1,16 @@
+beginsection("T3_PLUGINS")
+
+if (DEFINED PLUGINS_ENABLED)
+    foreach(plugin ${PLUGINS_ENABLED})
+        if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${plugin})
+            log("loading plugin: ${plugin}")
+            add_subdirectory(${plugin})
+        else()
+            error("plugin dir does not exist: ${plugin}")
+        endif()
+    endforeach()
+else()
+    log("no plugins defined")
+endif()
+
+endsection()

@@ -3,6 +3,10 @@
 
 beginsection("T3_SRC")
 
+if (NOT DEFINED PYTHON_EXECUTABLE)
+    set(PYTHON_EXECUTABLE "/usr/bin/python3")
+endif()
+
 include(target.cmake)
 include(configure.cmake)
 include(execute.cmake)
@@ -12,6 +16,7 @@ t3_add_board_specs("HAL_SYS_INCLUDE=\"t3/${HAL_TARGET}/sys.h\"")
 
 t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
+t3_add_subdirectory(plugins)
 
 if (COMMAND t3_init_toolchain)
     t3_init_toolchain()
@@ -33,6 +38,15 @@ t3_target_link_libraries(gtrpal PRIVATE
     t3_audio
     t3_sys
     ${HAL_LIB_NAME}
+)
+
+
+global_read(plugins T3_PLUGINS)
+add_custom_command(TARGET gtrpal PRE_BUILD
+    COMMAND ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/gen_plugins.py out_dir="${CMAKE_CURRENT_LIST_DIR}" plugins="${plugins}"
+    ARGS 
+    BYPRODUCTS plugins.c
+    COMMENT "generating plugins bootstrap file"
 )
 
 t3_configure_all()

@@ -1,3 +1,5 @@
+from io import TextIOWrapper
+from __init__ import *
 from genericpath import exists
 import os
 import pathlib
@@ -88,6 +90,18 @@ class PathNode:
     def print(self, incl_path = True, verbose = True) -> str:
         return f"{self.path.absolute() if incl_path else self.name}\t{self.size if verbose else ''}"
 
+    def open_file(self, file_name, mode = "a") -> TextIOWrapper:
+        if (self.is_dir):
+            return open(path(self, file_name).absolute, mode)
+        else:
+            error(f"path {self.absolute} is a dir")
+        
+    def create_file(self, file_name, mode = "w") -> TextIOWrapper:
+        if (self.is_dir):
+            return open(path(self, file_name).absolute, mode)
+        else:
+            error(f"path {self.absolute} is a dir")
+            
     def read_all(self) -> str:
         with open(self.path, "r") as file:
             return file.read()

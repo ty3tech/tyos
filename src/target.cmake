@@ -207,22 +207,71 @@ if (NOT TARGET _t3_targets_marker)
     endfunction()
 
 
+    macro(extract_name_path out_name out_path)
+        log("${ARGC}")
+        log("${ARGV}")
+        log("${ARGV0}")
+        log("${ARGV1}")
+        log("${ARGV2}")
+        log("${ARGV3}")
+        if (${ARGC} LESS 4)
+            set(${out_path} ${CMAKE_CURRENT_LIST_DIR})
+        else()
+            set(${out_path} ${ARGV3})
+        endif()
+
+        if (${ARGC} LESS 3)
+            get_filename_component(${out_name} ${out_path} NAME)
+        else()
+            set(${out_name} ${ARGV2})
+        endif()
+    endmacro()
+
+
+
+    macro(t3_create_plugin)
+        # extract_name_path(lib_name lib_path ${ARGN})
+        # var(lib_name)
+        # var(lib_path)
+
+        # t3_create_headers_lib(plug_${lib_name})
+        # t3_create_impl_lib(plug_${lib_name})
+
+        t3_create_lib("plugin" ${ARGV})
+        var(lib_name)
+        global_add(T3_PLUGINS ${lib_name})
+    endmacro()
+
+
     ### ARG0: lib_name, ARG1: lib_src_path
     macro(t3_create_std_lib)
-        if (${ARGC} LESS 2)
+        log("creating std_lib")
+        t3_create_lib("t3" ${ARGV})
+    endmacro()
+
+
+    macro(t3_create_lib prefix)
+        # extract_name_path(lib_name lib_src_path ${ARGV})
+        
+        if (${ARGC} LESS 3)
             set(lib_src_path ${CMAKE_CURRENT_LIST_DIR})
         else()
-            set(lib_src_path ${ARGV1})
+            set(lib_src_path ${ARGV2})
         endif()
 
-        if (${ARGC} LESS 1)
+        if (${ARGC} LESS 2)
             get_filename_component(lib_name ${lib_src_path} NAME)
         else()
-            set(lib_name ${ARGV0})
+            set(lib_name ${ARGV1})
         endif()
 
+        set(lib_full_name "${prefix}_${lib_name}")
 
-        header("CREATING LIB: t3_${lib_name}")
+        var(lib_name)
+        var(lib_src_path)
+        var(lib_full_name)
+
+        header("CREATING LIB: ${lib_full_name}")
 
         # if (EXISTS ${lib_src_path}/config.cmake)
         #     log("including ${lib_src_path}/config.cmake")
@@ -235,13 +284,13 @@ if (NOT TARGET _t3_targets_marker)
         #     unset(pre_configure_target)
         # endif()
 
-        set(headers_lib t3_${lib_name}_headers)
-        t3_create_headers_lib(t3_${lib_name} ${lib_src_path}/inc)
+        set(headers_lib ${lib_full_name}_headers)
+        t3_create_headers_lib(${lib_full_name} ${lib_src_path}/inc)
         # log("creating headers lib: ${headers_lib}")
         # t3_add_library(${headers_lib} INTERFACE)
         # target_include_directories(${headers_lib} ${lib_src_path}/inc)
 
-        set(impl_lib t3_${lib_name})
+        set(impl_lib ${lib_full_name})
         # log("creating impl lib: ${impl_lib}")
         # t3_add_library(${impl_lib} INTERFACE)
 
@@ -282,11 +331,13 @@ if (NOT TARGET _t3_targets_marker)
         #     post_configure_target(t3_${lib_name})
         # endif()
         
-        unset(lib_name)
-        unset(lib_src_path)
-        unset(headers_lib)
-        unset(impl_lib)
-        unset(impl_sources)
+        # unset(lib_name)
+        # unset(lib_src_path)
+        # unset(headers_lib)
+        # unset(impl_lib)
+        # unset(impl_sources)
+
+        # set(${out_name} ${lib_name})
 
         t3_promote_common_scope_vars()
     endmacro()

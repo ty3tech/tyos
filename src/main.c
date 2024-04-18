@@ -3,11 +3,16 @@
 #include "t3/time.h"
 #include "t3/io/pins.h"
 #include "t3/log.h"
+#include "t3/sys/modules.h"
+
+// #include PLUGINS_ENABLED
 
 
 // static io_pin_t pb12;
 // static stm_board_t board;
 static board_t *board;
+static module_t *module;
+static stopwatch_t sysclk;
 
 int main(void) {
 // #ifdef SEMIHOSTING
@@ -16,23 +21,33 @@ int main(void) {
     debug("initializing system");
     hal_sys_init();
 
+    log_init(true, &sysclk, NULL);
+
     debug("initializing board");
     board = board_create();
-    io_pin_t *p12 = board_get_pin(board, 12);
 
-    bool is_on = false;
+    debug("loading module");
+    module = module_load(board);
 
-    debug("entering main loop");
+    debug("starting module");
+    module->start(module);
+    // io_pin_t *p12 = board_get_pin(board, 12);
 
-    while (1)
-    {
-        sleep(100, TIME_PREC_MS);
+    // bool is_on = false;
 
-        io_pin_set_value(p12, is_on);
+    // debug("entering main loop");
 
-        is_on = !is_on;
+    // while (1)
+    // {
+    //     sleep(100, TIME_PREC_MS);
 
-        debug("is_on=%i", is_on);
-    }
+    //     io_pin_set_value(p12, is_on);
+
+    //     is_on = !is_on;
+
+    //     debug("is_on=%i", is_on);
+    // }
+
+    return 0;
 }
 

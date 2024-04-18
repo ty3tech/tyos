@@ -1,29 +1,30 @@
 
 
+set_property(GLOBAL PROPERTY T3_HAL_CAPS
+    HAL_CAPS_ADC
+    HAL_CAPS_AES
+    HAL_CAPS_DIVIDER
+    HAL_CAPS_DAC
+    HAL_CAPS_DMA
+    HAL_CAPS_DMA_EX
+    HAL_CAPS_GPIO
+    HAL_CAPS_I2C
+    HAL_CAPS_I2C_EX
+    HAL_CAPS_IRQ
+    HAL_CAPS_MATH
+    HAL_CAPS_PIO
+    HAL_CAPS_PWM
+    HAL_CAPS_PWR
+    HAL_CAPS_PWR_EX
+    HAL_CAPS_RAND
+    HAL_CAPS_SPI
+    HAL_CAPS_TIME
+    HAL_CAPS_UART
+)
 
-
-# t3_add_hal_caps(
-#     HAL_CAPS_ADC
-#     HAL_CAPS_AES
-#     HAL_CAPS_DIVIDER
-#     HAL_CAPS_DAC
-#     HAL_CAPS_DMA
-#     HAL_CAPS_DMA_EX
-#     HAL_CAPS_GPIO
-#     HAL_CAPS_I2C
-#     HAL_CAPS_I2C_EX
-#     HAL_CAPS_IRQ
-#     HAL_CAPS_MATH
-#     HAL_CAPS_PIO
-#     HAL_CAPS_PWR
-#     HAL_CAPS_PWR_EX
-#     HAL_CAPS_RAND
-#     HAL_CAPS_SPI
-#     HAL_CAPS_TIME
-#     HAL_CAPS_UART
-# )
-
-t3_add_mods(
+# TODO: what to call these?
+# set_property(GLOBAL PROPERTY T3_OS_CAPS
+set_property(GLOBAL PROPERTY T3_MODS
     # //** T3 CORE MODULES **/
     T3_MOD_CORE_EVENTS
     T3_MOD_CORE_LOG
@@ -51,3 +52,5 @@ t3_add_mods(
     T3_MOD_AUDIO_SOUND
     T3_MOD_AUDIO_SPECTRUM
 )
+
+

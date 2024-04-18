@@ -13,6 +13,7 @@ if (NOT TARGET _t3_marker)
     endif()
 
     set(T3_PATH "${CMAKE_CURRENT_LIST_DIR}")
+    set(T3_TOOLS_PATH "${CMAKE_CURRENT_LIST_DIR}/tools")
     set(T3_CMAKE_PATH "${T3_PATH}/cmake")
     set(T3_SRC_PATH "${T3_PATH}/src")
     set(T3_PORTS_PATH "${T3_SRC_PATH}/ports")

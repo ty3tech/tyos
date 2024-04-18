@@ -214,6 +214,23 @@ if (NOT TARGET _t3_utils_marker)
     endmacro()
 
 
+    function(global_add list_name value)
+        get_property(tmp_list GLOBAL PROPERTY ${list_name})
+        list(APPEND tmp_list ${value})
+        set_property(GLOBAL PROPERTY ${list_name} ${tmp_list})
+    endfunction()
+
+
+    function(global_remove list_name value)
+        get_property(tmp_list GLOBAL PROPERTY ${list_name})
+        list(REMOVE_ITEM tmp_list ${value})
+        set_property(GLOBAL PROPERTY ${list_name} ${tmp_list})
+    endfunction()
+
+    function(global_read out_var list_name)
+        get_property(${out_var} GLOBAL PROPERTY ${list_name})
+    endfunction()
+
 
     function(pack var_name)
         set(nargs ${ARGC})

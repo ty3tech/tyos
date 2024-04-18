@@ -45,8 +45,6 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
     }
 #endif
 
-
-
     return log;
 }
 
@@ -82,12 +80,12 @@ void log_write(log_writer_t *log, log_severity_t severity, int code, const char 
 
     // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
-// #ifdef HAL_CAPS_TIME
-//     if (log->clock != NULL) {
-//         printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
-//     } else
-// #endif
-//         printf("[%s] %s\r\n", tag, log->write_buffer);
+#ifdef HAL_CAPS_TIME
+    if (log->clock != NULL) {
+        printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
+    } else
+#endif
+        printf("[%s] %s\r\n", tag, log->write_buffer);
     va_end(valist);
 }
 

@@ -13,47 +13,49 @@ if (NOT TARGET _t3_configure_marker)
     define_property(GLOBAL PROPERTY T3_INCLUDE_PATHS)
     define_property(GLOBAL PROPERTY T3_COMP_DEFS)
     define_property(GLOBAL PROPERTY T3_LIBS)
+    define_property(GLOBAL PROPERTY T3_PLUGINS)
 
-    set_property(GLOBAL PROPERTY T3_HAL_CAPS
-        HAL_CAPS_TIME
-        HAL_CAPS_DIVIDER
-        HAL_CAPS_RAND
-        HAL_CAPS_GPIO
-        HAL_CAPS_IRQ
-        HAL_CAPS_SPI
-        HAL_CAPS_ADC
-        HAL_CAPS_MATH
-        HAL_CAPS_PIO
-        HAL_CAPS_UART
-        HAL_CAPS_I2C
-    )
+    
+    # set_property(GLOBAL PROPERTY T3_HAL_CAPS
+    #     HAL_CAPS_TIME
+    #     HAL_CAPS_DIVIDER
+    #     HAL_CAPS_RAND
+    #     HAL_CAPS_GPIO
+    #     HAL_CAPS_IRQ
+    #     HAL_CAPS_SPI
+    #     HAL_CAPS_ADC
+    #     HAL_CAPS_MATH
+    #     HAL_CAPS_PIO
+    #     HAL_CAPS_UART
+    #     HAL_CAPS_I2C
+    # )
 
-    set_property(GLOBAL PROPERTY T3_MODS
-        #CORE
-        T3_MOD_CORE_LOG
-        T3_MOD_CORE_EVENTS
-        T3_MOD_CORE_MATH
-        T3_MOD_CORE_PLOT
-        T3_MOD_CORE_RAND
-        T3_MOD_CORE_TIME
-        #IO
-        T3_MOD_IO_SPI
-        T3_MOD_IO_CONTROLS
-        T3_MOD_IO_LCD
-        T3_MOD_IO_MCP3200
-        T3_MOD_IO_PEAK_DETECT
-        T3_MOD_IO_PWM
-        T3_MOD_IO_SN74595
-        #AUDIO
-        T3_MOD_AUDIO_EFFECTS
-        T3_MOD_AUDIO_FREQ_MON
-        T3_MOD_AUDIO_MUSIC
-        T3_MOD_AUDIO_PLAYBACK
-        T3_MOD_AUDIO_SN74689
-        T3_MOD_AUDIO_SONG
-        T3_MOD_AUDIO_SOUND
-        T3_MOD_AUDIO_SPECTRUM
-    )
+    # set_property(GLOBAL PROPERTY T3_MODS
+    #     #CORE
+    #     T3_MOD_CORE_LOG
+    #     T3_MOD_CORE_EVENTS
+    #     T3_MOD_CORE_MATH
+    #     T3_MOD_CORE_PLOT
+    #     T3_MOD_CORE_RAND
+    #     T3_MOD_CORE_TIME
+    #     #IO
+    #     T3_MOD_IO_SPI
+    #     T3_MOD_IO_CONTROLS
+    #     T3_MOD_IO_LCD
+    #     T3_MOD_IO_MCP3200
+    #     T3_MOD_IO_PEAK_DETECT
+    #     T3_MOD_IO_PWM
+    #     T3_MOD_IO_SN74595
+    #     #AUDIO
+    #     T3_MOD_AUDIO_EFFECTS
+    #     T3_MOD_AUDIO_FREQ_MON
+    #     T3_MOD_AUDIO_MUSIC
+    #     T3_MOD_AUDIO_PLAYBACK
+    #     T3_MOD_AUDIO_SN74689
+    #     T3_MOD_AUDIO_SONG
+    #     T3_MOD_AUDIO_SOUND
+    #     T3_MOD_AUDIO_SPECTRUM
+    # )
 
 
     macro(print_configs name)
@@ -98,8 +100,10 @@ if (NOT TARGET _t3_configure_marker)
         get_property(caps_list GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
         get_property(inc_paths GLOBAL PROPERTY T3_INCLUDE_PATHS)
         get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
+        get_property(plugins GLOBAL PROPERTY T3_PLUGINS)
 
         if (${target} STREQUAL ${CMAKE_PROJECT_NAME})
+            log("configuring exe")
             set(is_exe 1)
         else()
             set(is_exe 0)
@@ -147,5 +151,23 @@ if (NOT TARGET _t3_configure_marker)
                 # target_compile_definitions(${target} ${CAP}=0)
             endif()
         endforeach()
+
+        if (plugins)
+            log("enabling plugins: ${plugins}")
+
+            string(APPEND init_func
+            "plugins_${plugin}_init();"
+            )
+            target_compile_definitions(${target} INTERFACE "PLUGINS_ENABLED=\"t3/plugins/${plugins}/module.h\"")
+
+            if (${is_exe})
+                foreach(plugin ${plugins})
+                    t3_target_link_libraries(${target} PRIVATE plugin_${plugin})
+                endforeach()
+            endif()
+        else()
+            log("no plugins enabled: ${plugins}")
+        endif()
+        
     endfunction(t3_configure_target)
  endif()
