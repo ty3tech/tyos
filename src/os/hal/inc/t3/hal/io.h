@@ -32,6 +32,7 @@ typedef enum {
 } io_event_t;
 
 // TODO: differentiate between optional and required pins in functions?
+// TODO: rename to pin_num_t 
 #ifdef STM32
 typedef unsigned char pin_number_t;
 #else
@@ -39,6 +40,7 @@ typedef int32_t pin_number_t;
 #endif
 typedef int32_t pin_opt_t;
 typedef uint32_t pin_req_t;
+typedef unsigned char inst_num_t;
 
 typedef uint32_t adc_channel_t;
 

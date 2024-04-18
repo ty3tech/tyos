@@ -224,7 +224,7 @@ void t3_hal_uart_init(uart_t *self, inst_num_t inst_num, stream_caps_t caps) {
     }
     
     self->impl = &huart1;
-    self->port = inst_num;
+    self->inst_num = inst_num;
     self->caps = caps;
     self->stream.impl = &huart1;
     

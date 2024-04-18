@@ -21,8 +21,8 @@ bool __dir_matches(int8_t pico_dir, io_dir_t io_dir) {
     }
 }
 
-void hal_io_pin_init(pin_number_t pin_num) {
-    gpio_init(pin_num);
+void hal_io_pin_init(io_pin_t *pin) {
+    gpio_init(pin->pin_num);
 }
 
 void hal_io_pin_write(pin_number_t pin_num, bool value) {

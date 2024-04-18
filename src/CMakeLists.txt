@@ -12,7 +12,9 @@ set(HAL_LIB_NAME "t3_${HAL_TARGET}")
 t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
 
-t3_init_toolchain()
+if (COMMAND t3_init_toolchain)
+    t3_init_toolchain()
+endif()
 
 # create main executable
 t3_add_os_executable(gtrpal
@@ -28,7 +30,7 @@ t3_target_link_libraries(gtrpal PRIVATE
     t3_core
     t3_io
     t3_audio
-    # t3_sys
+    t3_sys
     ${HAL_LIB_NAME}
 )
 

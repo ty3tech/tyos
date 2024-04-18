@@ -2,9 +2,6 @@
 if (NOT TARGET _t3_utils_marker)
     add_library(_t3_utils_marker INTERFACE)
 
-    set(CMAKE_VERSION 3.22)
-    cmake_minimum_required(VERSION ${CMAKE_VERSION})
-
     set(SECTION_STACK_DEPTH 0)
     set(SPACER_SIZE "    ")
 

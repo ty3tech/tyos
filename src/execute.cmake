@@ -77,17 +77,17 @@ if (NOT TARGET _t3_execute_marker)
             DEPENDS ${target_name}
         )
 
-        add_custom_target(
-            output
-            ALL
-            DEPENDS ${hex_file} ${lst_file} ${eeprom_image}
-        )
+        # add_custom_target(
+        #     output
+        #     ALL
+        #     DEPENDS ${hex_file} ${lst_file} ${eeprom_image}
+        # )
 
-        set_target_properties(
-            output
-            PROPERTIES
-                OUTPUT_NAME "${elf_file}"
-        )
+        # set_target_properties(
+        #     output
+        #     PROPERTIES
+        #         OUTPUT_NAME "${elf_file}"
+        # )
 
         # disassemble
         add_custom_target(

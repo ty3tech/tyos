@@ -3,35 +3,6 @@ beginsection("PORTS_STM32")
 # https://community.st.com/t5/stm32-mcus-products/h755zi-selected-processor-does-not-support-isb-0xf-in-arm-mode/td-p/276906
 
 
-# overrides for targeting functions
-# macro(t3_target_link_libraries target_name)
-#     log("LINKING TARGET: ${target_name}")
-#     set(ELF_NAME ${target_name}.elf)
-#     if (TARGET ${ELF_NAME})
-#         foreach(lib ${ARGN})
-#             target_link_libraries(
-#                 ${ELF_NAME}
-#                 ${DEF_SCOPE}
-#                 ${lib})
-#         endforeach(lib ${ARGN})
-#     elseif (TARGET ${target_name})
-#         foreach(lib ${ARGN})
-#             target_link_libraries(
-#                 ${target_name}
-#                 ${DEF_SCOPE}
-#                 ${lib})
-#         endforeach(lib ${ARGN})
-#     else()
-#         warn("unable to find link target: ${target_name}")
-#     endif()
-# endmacro()
-
-
-# macro(t3_add_library target_name)
-#     add_library(${target_name} STATIC ${ARGN})
-# endmacro(t3_add_library)
-
-
 macro(t3_add_executable target_name)
     header("BUILDING EXECUTABLE: ${target_name}")
     log("creating STM32 executable: ${target_name}")

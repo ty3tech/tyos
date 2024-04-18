@@ -1,6 +1,5 @@
 #include "t3/io/board.h"
 #include "t3/io/pins.h"
-#include "t3/hal/io.h"
 #include "t3/log.h"
 
 
@@ -21,9 +20,20 @@ void board_init(board_t *self) {
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     self->uart_cnt = BOARD_UART_COUNT;
 
+    for (int i = 0; i < BOARD_PIN_COUNT; i++) {
+        io_pin_init(&self->gpio[i], self, i, true);
+    }
 #else
 #error "Board specifications must be defined"
 #endif
+}
+
+io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
+    return &self->gpio[pin_num];
+}
+
+uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {
+    return &self->uart[inst_num];
 }
 
 // overridable hal implementation

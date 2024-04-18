@@ -1,35 +1,35 @@
-# t3_add_library(t3_pico
-#     ${CMAKE_CURRENT_LIST_DIR}/time.c
-#     ${CMAKE_CURRENT_LIST_DIR}/rand.c
-#     ${CMAKE_CURRENT_LIST_DIR}/math.c
-#     ${CMAKE_CURRENT_LIST_DIR}/io.c
-#     ${CMAKE_CURRENT_LIST_DIR}/board.c
-#     ${CMAKE_CURRENT_LIST_DIR}/bus.c
-#     ${CMAKE_CURRENT_LIST_DIR}/pwm.c
-# )
+beginsection("T3_RP2")
 
-# t3_target_link_libraries(t3_pico INTERFACE 
-#     pico_stdlib
-#     pico_runtime
-#     pico_rand
-#     hardware_pwm
-#     hardware_spi
-#     hardware_adc
-#     hardware_pio
-#     t3_hal
-#     t3_core 
-# )
+list(APPEND impl_sources
+    ${CMAKE_CURRENT_LIST_DIR}/io.c
+    ${CMAKE_CURRENT_LIST_DIR}/board.c
+    ${CMAKE_CURRENT_LIST_DIR}/bus.c
+    ${CMAKE_CURRENT_LIST_DIR}/math.c
+    ${CMAKE_CURRENT_LIST_DIR}/pwm.c
+    ${CMAKE_CURRENT_LIST_DIR}/rand.c
+    ${CMAKE_CURRENT_LIST_DIR}/time.c
+    ${CMAKE_CURRENT_LIST_DIR}/uart.c
+    ${CMAKE_CURRENT_LIST_DIR}/sys.c
+)
 
+t3_create_std_lib(${HAL_TARGET})
 
-# pack(src_list
-#     ${CMAKE_CURRENT_LIST_DIR}/time.c
-#     ${CMAKE_CURRENT_LIST_DIR}/rand.c
-#     ${CMAKE_CURRENT_LIST_DIR}/math.c
-#     ${CMAKE_CURRENT_LIST_DIR}/io.c
-#     ${CMAKE_CURRENT_LIST_DIR}/board.c
-#     ${CMAKE_CURRENT_LIST_DIR}/bus.c
-#     ${CMAKE_CURRENT_LIST_DIR}/pwm.c
-# )
+# t3_target_include_directories(${HAL_LIB_NAME}_headers INTERFACE ${CMAKE_CURRENT_LIST_DIR}/inc)
+# t3_target_sources(${HAL_LIB_NAME} INTERFACE ${impl_sources})
+# t3_create_std_lib(${HAL_TARGET})
 
-# t3_add_impl_library(t3_pico ${src_list})
+t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE 
+    pico_stdlib
+    pico_runtime
+    pico_rand
+    hardware_pwm
+    hardware_spi
+    hardware_adc
+    hardware_pio
+    hardware_uart
+    t3_hal
+    t3_core 
+    t3_sys
+)
 
+endsection()

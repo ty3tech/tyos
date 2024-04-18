@@ -76,7 +76,7 @@ void hal_uart_init(uart_t *self, uint8_t inst, stream_caps_t caps) {
     self->stream.write = &__stream_write_byte;
     self->stream.output = &uart_output;
     self->caps = caps;
-    self->port = inst;
+    self->inst_num = inst;
     self->stream.impl = self;
 }
 

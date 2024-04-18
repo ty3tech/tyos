@@ -42,7 +42,6 @@
 
 
 // TODO: could check first if usart is enabled, but not sure it does any harm to simply do it again
-typedef unsigned char inst_num_t;
 
 typedef struct {
     inst_num_t inst_num;

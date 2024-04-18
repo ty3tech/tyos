@@ -3,7 +3,7 @@
 #define IO_SPI_NO_INSTANCE 0xff
 #define IO_SPI_DEF_BAUDRATE 250000
 
-void *hal_spi_init(pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, uint baud) {
+void *hal_spi_init(pin_number_t sck, pin_number_t mosi, pin_number_t miso, pin_number_t cs, unsigned int baud) {
     size_t instance_index = IO_SPI_NO_INSTANCE;
 
     if (sck % 4 == 2) {
@@ -73,7 +73,7 @@ int hal_spi_read_write(void *impl, uint8_t *read_buf, uint8_t *write_buf, size_t
     return spi_write_read_blocking(impl, read_buf, write_buf, len);
 }
 
-void hal_spi_configure(void *impl, uint data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order) {
+void hal_spi_configure(void *impl, unsigned int data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order) {
     spi_set_format((spi_inst_t*)impl, data_bits, cpol, cpha, order);
 }
 

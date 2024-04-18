@@ -26,6 +26,46 @@
             "searchDir": [
                 "/home/tye/src/openocd/tcl"
             ],
+        },
+        {
+            "name": "Py: Gen Headers",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            // "args": "${command:pickArgs}"
+            "args": "gen lib=stk src=${fileDirname}/../../lib/stk/src h=${fileDirname}/../../lib/stk/src/include/lib/t3/stk"
+        },
+        {
+            "name": "Py: Gen Source",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            // "args": "${command:pickArgs}"
+            "args": "lib=stk src=${fileDirname}/../../lib/stk/src"
+        },
+        {
+            "name": "Pico Debug",
+            "cwd": "${workspaceRoot}",
+            "executable": "${command:cmake.launchTargetPath}",
+            "request": "launch",
+            "type": "cortex-debug",
+            "servertype": "openocd",
+            // This may need to be "arm-none-eabi-gdb" for some previous builds
+            "gdbPath": "gdb-multiarch",
+            "device": "RP2040",
+            "configFiles": [
+                "interface/raspberrypi-swd.cfg",
+                "target/rp2040.cfg"
+            ],
+            "svdFile": "${env:PICO_SDK_PATH}/src/rp2040/hardware_regs/rp2040.svd",
+            "runToEntryPoint": "main",
+            // Work around for stopping at main on restart
+            "postRestartCommands": [
+                "break main",
+                "continue"
+            ]
         }
     ]
 }

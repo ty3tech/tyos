@@ -5,10 +5,18 @@
             "name": "default",
             "hidden": true,
             "binaryDir": "${sourceDir}/build/${presetName}",
-            "toolchainFile": "${sourceDir}/cmake/init.cmake",
-            "generator": "Ninja",
+            // "toolchainFile": "${sourceDir}/cmake/init.cmake",
+            // "generator": "Ninja",
             "cacheVariables": {
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            }
+        },
+        {
+            "name": "pico",
+            "inherits": "default",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "HAL_BOARD": "rp2pico"
             }
         },
         {
