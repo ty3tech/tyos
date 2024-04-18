@@ -2,7 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
-#include "t3/pico/core.h"
+#include "t3/rp2/core.h"
 #include "t3/hal/pwm.h"
 #include "hardware/pwm.h"
 

@@ -1,5 +1,5 @@
 #include "hardware/adc.h"
-#include "t3/pico/io.h"
+#include "t3/rp2/io.h"
 #include "t3/log.h"
 
 bool __io_dir_convert(io_dir_t io_dir) {

@@ -20,8 +20,13 @@ void board_init(board_t *self) {
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     self->uart_cnt = BOARD_UART_COUNT;
 
+#ifdef BOARD_START_PIN
+    self->start_pin = BOARD_START_PIN;
+#else
+    self->start_pin = 0;
+#endif
     for (int i = 0; i < BOARD_PIN_COUNT; i++) {
-        io_pin_init(&self->gpio[i], self, i, true);
+        io_pin_init(&self->gpio[i], self, i + self->start_pin, true);
     }
 #else
 #error "Board specifications must be defined"
@@ -29,7 +34,10 @@ void board_init(board_t *self) {
 }
 
 io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
-    return &self->gpio[pin_num];
+    if (pin_num - self->start_pin < 0) {
+        raise_error_msgf("invalid pin: %i with start_pin: %i", pin_num, self->start_pin);
+    }
+    return &self->gpio[pin_num - self->start_pin];
 }
 
 uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {

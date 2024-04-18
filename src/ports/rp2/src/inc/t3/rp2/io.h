@@ -1,6 +1,6 @@
 #pragma once
 
-#include "t3/pico/core.h"
+#include "t3/rp2/core.h"
 #include "t3/hal/io.h"
 
 #define ADC_BASE_CLOCK 48000000

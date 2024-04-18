@@ -34,7 +34,8 @@
 			"io.h": "c",
 			"board.h": "c",
 			"uart.h": "c",
-			"stm32f1xx_hal_uart.h": "c"
+			"stm32f1xx_hal_uart.h": "c",
+			"sstream": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

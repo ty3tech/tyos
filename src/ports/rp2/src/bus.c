@@ -1,4 +1,4 @@
-#include "t3/pico/bus.h"
+#include "t3/rp2/bus.h"
 
 #define IO_SPI_NO_INSTANCE 0xff
 #define IO_SPI_DEF_BAUDRATE 250000

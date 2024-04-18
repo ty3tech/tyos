@@ -2,6 +2,7 @@
 #include "t3/io/board.h"
 #include "t3/time.h"
 #include "t3/io/pins.h"
+#include "t3/log.h"
 
 
 // static io_pin_t pb12;
@@ -12,30 +13,26 @@ int main(void) {
 // #ifdef SEMIHOSTING
 //   	initialise_monitor_handles();
 // #endif
-    
+    debug("initializing system");
     hal_sys_init();
 
+    debug("initializing board");
     board = board_create();
     io_pin_t *p12 = board_get_pin(board, 12);
-    // io_pin_t *pb12 = board_get_pin(board, 28);
 
-    // uart_t *uart = board_get_uart(board, 0);
-    
-    // printf("uart initialized!");
-    // io_pin_init(&pb12, NULL, 27, true);
     bool is_on = false;
+
+    debug("entering main loop");
 
     while (1)
     {
         sleep(100, TIME_PREC_MS);
 
-        // io_pin_set_value(pb12, is_on);
-        // io_pin_set_value(pb12, is_on);
         io_pin_set_value(p12, is_on);
 
         is_on = !is_on;
 
-        printf("is_on=%i", is_on);
+        debug("is_on=%i", is_on);
     }
 }
 

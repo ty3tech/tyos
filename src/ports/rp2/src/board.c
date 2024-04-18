@@ -1,5 +1,5 @@
 #include "t3/io/board.h"
-#include "t3/pico/board.h"
+#include "t3/rp2/board.h"
 #include "t3/log.h"
 
 

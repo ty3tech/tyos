@@ -12,7 +12,7 @@
 #include "t3/song.h"
 #include "t3/mcp3200.h"
 #include "t3/lcd.h"
-#include "t3/pico/board.h"
+#include "t3/rp2/board.h"
 
 #define RETVAL_NORMAL 0
 #define CORE_SYNC_FLAG 951

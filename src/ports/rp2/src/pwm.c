@@ -1,4 +1,4 @@
-#include "t3/pico/pwm.h"
+#include "t3/rp2/pwm.h"
 #include "hardware/clocks.h"
 #include "hardware/platform_defs.h"
 

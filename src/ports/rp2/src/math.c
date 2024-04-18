@@ -1,4 +1,4 @@
-#include "t3/pico/core.h"
+#include "t3/rp2/core.h"
 #include "t3/hal/math.h"
 #include "pico/float.h"
 

@@ -1,4 +1,5 @@
-t3_add_board_specs(BOARD_PIN_COUNT 28)
+t3_add_board_specs(BOARD_START_PIN 2)
+t3_add_board_specs(BOARD_PIN_COUNT 26)
 t3_add_board_specs(BOARD_ADC_COUNT 3)
 t3_add_board_specs(BOARD_DAC_COUNT 0)
 t3_add_board_specs(BOARD_UART_COUNT 2)
@@ -24,6 +25,7 @@ t3_add_hal_caps(
     HAL_CAPS_IRQ
     HAL_CAPS_MATH
     HAL_CAPS_PIO
+    HAL_CAPS_PWM
     HAL_CAPS_PWR
     HAL_CAPS_PWR_EX
     HAL_CAPS_RAND

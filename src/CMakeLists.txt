@@ -8,6 +8,7 @@ include(configure.cmake)
 include(execute.cmake)
 
 set(HAL_LIB_NAME "t3_${HAL_TARGET}")
+t3_add_board_specs("HAL_SYS_INCLUDE=\"t3/${HAL_TARGET}/sys.h\"")
 
 t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
