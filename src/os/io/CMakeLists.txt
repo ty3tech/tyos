@@ -22,7 +22,8 @@ t3_mirrored_link_libraries(t3_io INTERFACE
 # include(deps.cmake)
 
 
-if (HAL_TARGET EQUAL "pico")
+if ("${HAL_TARGET}" STREQUAL "rp2")
+    log("generating PIO header for sn74595")
     pico_generate_pio_header(t3_io ${CMAKE_CURRENT_LIST_DIR}/sn74595.pio)
 endif()
 

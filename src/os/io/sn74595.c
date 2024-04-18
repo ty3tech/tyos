@@ -1,7 +1,7 @@
 // https://github.com/abc123me/driver-74hc595
 // https://github.com/admantium-sg/rp2040-pico-shift-register-74HC595/blob/main/src/rp2040_shift_register.c
 
-#ifdef T3_MOD_SN74595
+#ifdef T3_MOD_IO_SN74595
 
 #include "t3/io/sn74595.h"
 #include "t3/log.h"
@@ -10,7 +10,6 @@
 #ifdef HAL_CAPS_PIO
 /**** PIO FUNCTIONS */
 // https://github.com/Gerhard-Vienna/PICO-PIO-74HC595/blob/main/CMakeLists.txt
-#include "sn74595.pio.h"
 #include "sn74595.pio.h"
 #endif
 
@@ -45,10 +44,10 @@ static void sn74595_clock(sn74595_t *self){
 #endif
 }
 
-static void sn74595_latch(sn74595_t *self){
+static void sn74595_latch(sn74595_t *self) {
     if (false) {
 #ifdef HAL_CAPS_SPI
-    else if (self->spi != NULL) {
+    } else if (self->spi != NULL) {
         self->spi->cs->value.set(self->spi->cs, true);
         self->spi->cs->value.set(self->spi->cs, false);
 #endif
@@ -85,10 +84,10 @@ sn74595_t *sn74595_create_pio_default(pin_number_t pin_base, size_t chain_length
     return sn74595_create_pio(pio0, 1, pin_base, chain_length);
 }
 
-sn74595_t *sn74595_create_pio(PIO pio, uint sm, pin_number_t pin_base, size_t chain_length) {
+sn74595_t *sn74595_create_pio(PIO pio, inst_num_t sm_inst, pin_number_t pin_base, size_t chain_length) {
     sn74595_pio_config_t *cfg = (sn74595_pio_config_t*)talloc(sizeof(sn74595_pio_config_t));
     cfg->pio = pio;
-    cfg->sm = sm;
+    cfg->sm_inst = sm_inst;
     cfg->pin_base = pin_base;
 
     sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
@@ -99,7 +98,7 @@ sn74595_t *sn74595_create_pio(PIO pio, uint sm, pin_number_t pin_base, size_t ch
     self->chain_length = chain_length;
     self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_length);
     
-    sn74595_pio_init(pio, sm, pin_base);
+    sn74595_pio_init(pio, sm_inst, pin_base);
 
     return self;
 }
@@ -166,7 +165,7 @@ void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
 #endif
 #ifdef HAL_CAPS_PIO
     } else if (self->pio_config != NULL) {
-        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, (uint32_t)data);
+        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm_inst, (uint32_t)data);
 #endif
 #ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {
@@ -204,7 +203,7 @@ void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
             // should this be MSB or LSB?
             pdata |= (data[i] << (i * 8));
         }
-        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm, pdata);
+        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm_inst, pdata);
 #endif
 #ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {

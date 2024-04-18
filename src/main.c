@@ -4,12 +4,9 @@
 #include "t3/io/pins.h"
 #include "t3/log.h"
 #include "t3/sys/modules.h"
+#include "t3/sys/os.h"
 
-// #include PLUGINS_ENABLED
-
-
-// static io_pin_t pb12;
-// static stm_board_t board;
+sys_t sys;
 static board_t *board;
 static module_t *module;
 static stopwatch_t sysclk;
@@ -23,30 +20,27 @@ int main(void) {
 
     log_init(true, &sysclk, NULL);
 
+    stopwatch_init(&sys.clk, TIME_PREC_US, true);
+
     debug("initializing board");
-    board = board_create();
+    sys.board = board_create();
 
     debug("loading module");
-    module = module_load(board);
+    module = module_load();
+    module_init(module, &sys);
 
-    debug("starting module");
-    module->start(module);
-    // io_pin_t *p12 = board_get_pin(board, 12);
+    debug("entering main loop");
 
-    // bool is_on = false;
+    module_start(module);
 
-    // debug("entering main loop");
+    while (sys.state == OS_STATE_RUNNING)
+    {
+        module_update(module);
+    }
 
-    // while (1)
-    // {
-    //     sleep(100, TIME_PREC_MS);
+    sys.state = OS_STATE_STOPPING;
 
-    //     io_pin_set_value(p12, is_on);
-
-    //     is_on = !is_on;
-
-    //     debug("is_on=%i", is_on);
-    // }
+    sys.state = OS_STATE_STOPPED;
 
     return 0;
 }

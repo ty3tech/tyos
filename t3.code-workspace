@@ -37,7 +37,9 @@
 			"stm32f1xx_hal_uart.h": "c",
 			"sstream": "c",
 			"modules.h": "c",
-			"module.h": "c"
+			"module.h": "c",
+			"lcd.h": "c",
+			"controls.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

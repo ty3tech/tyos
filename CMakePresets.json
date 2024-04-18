@@ -17,7 +17,7 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "rp2pico",
-                "PLUGINS_ENABLED": "blink"
+                "PLUGINS_ENABLED": "menu"
             }
         },
         {

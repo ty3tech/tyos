@@ -8,6 +8,8 @@
 
 #define CTRL_IRQ_ALL_EVENTS GPIO_LEVEL_HIGH | GPIO_LEVEL_LOW | GPIO_EDGE_RISE | GPIO_EDGE_FALL
 
+ctrl_mgr_t ctrl_mgr;
+
 void ctrl_mgr_init(board_t *board, bool enable_irq) {
     ctrl_mgr.ctrls = NULL;
     ctrl_mgr.nctrls = 0;

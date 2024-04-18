@@ -136,9 +136,10 @@ void rot_dispose(rot_ctrl_t *self);
 
 //**** CONTROL MANAGER ****//
 void ctrl_mgr_init(board_t *board, bool enable_irq);
-void ctrl_mgr_update();
+void ctrl_mgr_update(stopwatch_t *clock);
 
 extern ctrl_mgr_t ctrl_mgr;
+
 #endif
 
 #endif

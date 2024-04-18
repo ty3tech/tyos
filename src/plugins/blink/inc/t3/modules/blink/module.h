@@ -6,7 +6,6 @@
 
 typedef struct {
     module_t base;
-    board_t *board;
     io_pin_t *blink_pin;
 } blinky_t;
 

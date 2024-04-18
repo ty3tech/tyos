@@ -13,7 +13,7 @@
 typedef enum {
     SN74595_MODE_PINS,
     SN74595_MODE_SPI,
-#ifdef HAL_PICO
+#ifdef HAL_CAPS_PIO
     SN74595_MODE_PIO,
 #endif
     SN74595_MODE_UNKNOWN,
@@ -32,7 +32,7 @@ typedef struct {
 
 typedef struct {
     PIO pio;
-    uint32_t sm;
+    inst_num_t sm_inst;
     uint32_t pin_base;
 } sn74595_pio_config_t;
 #endif
@@ -53,7 +53,7 @@ typedef struct {
 
 #ifdef HAL_CAPS_PIO
 sn74595_t *sn74595_create_pio_default(pin_number_t pin_base, size_t chain_length);
-sn74595_t *sn74595_create_pio(PIO pio, uint32_t sm, pin_number_t pin_base, size_t chain_length);
+sn74595_t *sn74595_create_pio(PIO pio, inst_num_t sm_inst, pin_number_t pin_base, size_t chain_length);
 #endif
 #ifdef HAL_CAPS_SPI
 sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length);
