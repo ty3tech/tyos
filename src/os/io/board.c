@@ -27,6 +27,7 @@ void board_init(board_t *self) {
 #endif
     for (int i = 0; i < BOARD_PIN_COUNT; i++) {
         io_pin_init(&self->gpio[i], self, i + self->start_pin, true);
+        hal_io_pin_init(&self->gpio[i]);
     }
 #else
 #error "Board specifications must be defined"

@@ -61,6 +61,8 @@ sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length);
 #ifdef HAL_CAPS_GPIO
 sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, 
     io_pin_t *oe, size_t chain_length);
+sn74595_t *sn74595_init(sn74595_t *self, io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, 
+    io_pin_t *oe, size_t chain_length);
 void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data);
 void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len);
 sn74595_modes_t sn74595_get_mode(sn74595_t *self);

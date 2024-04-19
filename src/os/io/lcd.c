@@ -2,12 +2,20 @@
 
 #include "t3/io/lcd.h"
 #include "t3/log.h"
+#include "t3/time.h"
 
 // https://github.com/stirback/LCDDriver/tree/master
 
 #ifdef HAL_CAPS_GPIO
 
+void __delay() {
+    volatile int i;
+    for(i = 0; i < 1500; i++);
+    // sleep(1, TIME_PREC_US);
+}
+
 void __lcd_enable(lcd_t *self) {
+    __delay();
     self->en->value.set(self->en, true);
 }
 
@@ -15,52 +23,78 @@ void __lcd_disable(lcd_t *self) {
     self->en->value.set(self->en, false);
 }
 
-void __delay() {
-    volatile int i;
-    for(i = 0; i < 2500; i++);
-}
-
 void __toggle_enable(lcd_t *self) {
-    // __delay();
-    // debug("start writing data, en=%i", self->en->value.get(self->en));
-    // __delay();
-    __lcd_enable(self);
-    __delay();
     __lcd_disable(self);
-    // __delay();
-    // debug("end writing data, en=%i", self->en->value.get(self->en));
+    sleep(1, TIME_PREC_US);
+    __lcd_enable(self);
+    sleep(1, TIME_PREC_US);
+    __lcd_disable(self);
+    sleep(1, TIME_PREC_US);
 }
 
 void __set_pin(io_pin_t *pin, bool value) {
     pin->value.set(pin, value);
 }
 
-void __lcd_send_char(lcd_t *self, char c) {
+void __write_4bits(lcd_t *self, char c) {
     bool bit;
     uint8_t bit_pos;
-    __lcd_disable(self);
-    __delay();
-    if (self->bitmode == LCD_BITMODE_4) {
-        for (int8_t i = 7; i >= 0; i--) {
-            bit_pos = 1 << i;
-            bit = (c & bit_pos) != 0;
-            // debug("char[%c(%i)]: bit[%i]=%i", &c, c, i, bit);
-            __set_pin(self->data_pins[i], bit);
-
-            if (i == 4) {
-                __toggle_enable(self);
-            }
-        }
-    } else {
-        for (uint8_t i = 0; i < LCD_DATA_PIN_COUNT; i++) {
-            bit_pos = 1 << i;
-            bit = (c & bit_pos) != 0;
-            debug("char[%c(%i)]: bit[%i]=%i", &c, c, i, bit);
-            __set_pin(self->data_pins[i], bit);
-        }
+    // debug("writing 4bits %s", bin(c, 4));
+    for (int8_t i = 0; i < 4; i++) {
+        bit_pos = 1 << i;
+        bit = (c & bit_pos) != 0;
+        // debug("char[%c(%i)]: bit[%i]=%i", &c, c, i, bit);
+        __set_pin(self->data_pins[i], bit);
     }
     __toggle_enable(self);
-    __delay();
+}
+
+void __write_8bits(lcd_t *self, char c) {
+    // debug("writing 8bits %s", bin8(c));
+    __write_4bits(self, c >> 4);
+    __write_4bits(self, c);
+}
+
+void __lcd_send_char(lcd_t *self, char c) {
+    sleep(1, TIME_PREC_MS);
+    __write_8bits(self, c);
+
+    // bool bit;
+    // uint8_t bit_pos;
+    // __lcd_enable(self);
+    // if (self->bitmode == LCD_BITMODE_4) {
+    //     // for (int8_t i = 7; i >= 0; i--) {
+    //     for (int8_t i = 0; i < 7; i++) {
+    //         bit_pos = 1 << i;
+    //         bit = (c & bit_pos) != 0;
+    //         // debug("char[%c(%i)]: bit[%i]=%i", &c, c, i, bit);
+    //         __set_pin(self->data_pins[i], bit);
+
+    //         if (i == 4) {
+    //             __lcd_enable(self);
+    //             sleep(1, TIME_PREC_US);
+    //             __delay();
+    //             __lcd_disable(self);
+    //             sleep(1, TIME_PREC_US);
+    //         }
+    //     }
+    // } else {
+    //     for (uint8_t i = 0; i < LCD_DATA_PIN_COUNT; i++) {
+    //         bit_pos = 1 << i;
+    //         bit = (c & bit_pos) != 0;
+    //         debug("char[%c(%i)]: bit[%i]=%i", &c, c, i, bit);
+    //         __set_pin(self->data_pins[i], bit);
+    //     }
+    // }
+    // __lcd_enable(self);
+    // sleep(1, TIME_PREC_US);
+    // __delay();
+    // __lcd_disable(self);
+    // sleep(1, TIME_PREC_US);
+}
+
+bool is_busy(lcd_t *self) {
+    __lcd_read_mode(self);
 }
 
 void __lcd_cmd_mode(lcd_t *self) {
@@ -74,14 +108,29 @@ void __lcd_data_mode(lcd_t *self) {
 void __lcd_write_mode(lcd_t *self) {
     if (self->rw != NULL) {
         self->rw->value.set(self->rw, false);
+
+        for (int i = 0; i < 7; i++) {
+            self->data_pins[i]->output_mode(self->data_pins[i], true, false);
+        }
+    }
+}
+
+void __lcd_read_mode(lcd_t *self) {
+    if (self->rw != NULL) {
+        self->rw->value.set(self->rw, true);
+
+        for (int i = 0; i < 7; i++) {
+            self->data_pins[i]->input_mode(self->data_pins[i], true, IO_PULL_FLOAT);
+        }
     }
 }
 
 void __lcd_send_cmd(lcd_t *self, char cmd) {
-    debug("cmd: %x", cmd);
+    // debug("cmd: %s", bin8(cmd));
     __lcd_cmd_mode(self);
     __lcd_write_mode(self);
-    __lcd_disable(self);
+    // __lcd_disable(self);
+    // __delay();
     __lcd_send_char(self, cmd);
 }
 
@@ -122,9 +171,9 @@ void __lcd_move_cursor(lcd_t *self) {
 void lcd_append_char(lcd_t *self, char c) {
     __lcd_data_mode(self);
     __lcd_write_mode(self);
-    __lcd_disable(self);
+    // __lcd_disable(self);
     __lcd_send_char(self, c);
-    self->state.cursor++;
+    // self->state.cursor++;
 }
 
 void lcd_insert(lcd_t *self, char *text, uint8_t index, bool overwrite) {
@@ -141,20 +190,20 @@ void lcd_append(lcd_t *self, char *str) {
 
 void lcd_write(lcd_t *self, char *str) {
     strcpy(self->state.text, str);
-    lcd_clear(self);
+    // lcd_clear(self);
     lcd_append(self, str);
 }
 
-void lcd_write_line(lcd_t *self, char *str, uint8_t line) {
+// void lcd_write_line(lcd_t *self, char *str, uint8_t line) {
     
-}
+// }
 
-void lcd_write_char(lcd_t *self, char c) {
+// void lcd_write_char(lcd_t *self, char c) {
 
-}
+// }
 
 void lcd_clear(lcd_t *self) {
-    debug("clearing lcd");
+    // debug("clearing lcd");
 	__lcd_send_cmd(self, 0b00000001); 
     // __lcd_ddram_addr(self, 0x00);
     self->state.cursor = 0;
@@ -243,6 +292,7 @@ lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     // self->state.cursor_on = false;
     // self->state.lines = 2;
 
+
     self->write_only = write_only;
     self->en = en->output_mode(en, true, false);
     self->rs = rs->output_mode(rs, false, false);
@@ -264,11 +314,59 @@ lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     self->data_pins[6] = self->d6;
     self->data_pins[7] = self->d7;
 
-    debug("sending lcd init commands");
+    // sleep(500, TIME_PREC_MS);
+
+    // __write_4bits(self, 0x28); //Function Set
+    // sleep(500, TIME_PREC_MS);
+
+    // __write_4bits(self, 0x03); //Function Set
+    // sleep(4500, TIME_PREC_US);
+    // __write_4bits(self, 0x03); //Function Set
+    // sleep(4500, TIME_PREC_US);
+    // __write_4bits(self, 0x03); //Function Set
+    // sleep(150, TIME_PREC_US);
+    // __write_4bits(self, 0x02); //Function Set
+
+    // init display
+    // requires special sequence after power-on, best documented here:
+    // https://web.alfredstate.edu/faculty/weimandn/lcd/lcd_initialization/lcd_initialization_index.html
+    sleep(100, TIME_PREC_MS);
+    __lcd_cmd_mode(self);
+    __lcd_write_mode(self);
+    sleep(10, TIME_PREC_US);
+    __write_4bits(self, 0x03);
+    sleep(5, TIME_PREC_MS);
+    __write_4bits(self, 0x03);
+    sleep(100, TIME_PREC_US);
+    __write_4bits(self, 0x03);
+    sleep(100, TIME_PREC_US);
+    __write_4bits(self, 0x02);
+    sleep(100, TIME_PREC_US);
+    // lcd should now be in 4-bit mode
     lcd_setup(self, false, true, false);
-    lcd_set_display(self, true, true, true);
-    lcd_set_entry_mode(self, true, true);
+    sleep(60, TIME_PREC_US);
+    lcd_set_display(self, false, false, false);
+    sleep(60, TIME_PREC_US);
     lcd_clear(self);
+    sleep(3, TIME_PREC_MS);
+    lcd_set_entry_mode(self, true, true);
+    sleep(60, TIME_PREC_US);
+    lcd_set_display(self, true, true, true);
+    sleep(60, TIME_PREC_US);
+
+
+    // debug("sending lcd init commands");
+    // __lcd_send_cmd(self, 0b00101000); //Function Set
+    // __lcd_send_cmd(self, 0b00000110); //Turn on display
+    // __lcd_send_cmd(self, 0b00001110); //Increment and shift cursor
+    // __lcd_send_cmd(self, 0b00000001); //Increment and shift cursor
+
+    // setup display
+    // lcd_setup(self, false, true, false);
+    // lcd_set_display(self, true, true, true);
+    // lcd_set_entry_mode(self, true, true);
+    // lcd_clear(self);
+
     // __lcd_ddram_addr(self, 0x00);
     // __lcd_send_cmd(self, 0b00101000); //Function Set
     // __lcd_send_cmd(self, 0b00000110); //Increment and shift cursor

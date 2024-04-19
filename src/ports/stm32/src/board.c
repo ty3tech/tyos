@@ -95,6 +95,7 @@ void stm_board_init(stm_board_t *self) {
     for (int iport = 0; iport < GPIO_PORT_COUNT; iport++) {
         for (int ipin = 0; ipin < self->gpio[iport]->pin_count; ipin++) {
             io_pin_init(&self->gpio[iport]->pins[ipin], self, pin_num, true);
+            hal_io_pin_init(&self->gpio[iport]->pins[ipin]);
             self->gpio[iport]->pin_mask |= stm_gpio_get_pin_mask(self->gpio[iport]->pin_start, pin_num++);
         }
     }

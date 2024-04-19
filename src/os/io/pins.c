@@ -89,7 +89,7 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
     self->value.set = &io_pin_set_value;
     self->input_mode = &io_pin_input;
     self->output_mode = &io_pin_output;
-    hal_io_pin_init(self);
+    // hal_io_pin_init(self);
     return self;
 }
 

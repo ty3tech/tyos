@@ -6,6 +6,7 @@
 
 #define DEF_WRITE_BUFFER_SIZE 256
 log_writer_t def_log = { .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
+char bin_buf[256];
 
 static const char *LOG_TAG_DEBUG = "DEBUG";
 static const char *LOG_TAG_INFO = "INFO";
@@ -147,6 +148,21 @@ void fatal(int code, const char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(&def_log, LOG_FATAL, code, msg, valist);
+}
+
+char *bin(int b, unsigned char bits) {
+    char end = bits - 1;
+    for (int i = end; i >= 0; i--) {
+        bin_buf[end - i] = (b & (1 << i)) > 0 ? '1' : '0';
+    }
+
+    bin_buf[bits] = 0;
+
+    return bin_buf;
+}
+
+char *bin8(char b) {
+    return bin(b, 8);
 }
 
 #endif

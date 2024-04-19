@@ -37,6 +37,7 @@ int main(void)
   hal_sys_init();
 
   io_pin_init(&b12, NULL, 27, true);
+  hal_io_pin_init(&b12);
   GPIO_PinState state = GPIO_PIN_RESET;
 
   while (1)

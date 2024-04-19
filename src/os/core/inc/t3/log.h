@@ -43,4 +43,7 @@ void error(int code, const char *msg, ...);
 void log_fatal(log_writer_t *log, int code, char *msg, ...);
 void fatal(int code, const char *msg, ...);
 
+char *bin(int b, unsigned char bits);
+char *bin8(char b);
+
 #endif

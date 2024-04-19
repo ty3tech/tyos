@@ -127,6 +127,12 @@ sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length) {
 
 #ifdef HAL_CAPS_GPIO
 sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, io_pin_t *oe, size_t chain_length) {
+    sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
+    sn74595_init(self, ser, srclk, rclk, srclr, oe, chain_length);
+    return self;
+}
+
+sn74595_t *sn74595_init(sn74595_t *self, io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, io_pin_t *oe, size_t chain_length) {
     if (chain_length < 1) {
         raise_error_msg("chain_length must be at least 1");
     }
@@ -140,7 +146,6 @@ sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin
     cfg->oe = oe != NULL ? oe->output_mode(oe, false, false) : NULL;
     cfg->srclr = srclr != NULL ? srclr->output_mode(srclr, false, false) : NULL;
 
-    sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
     self->pin_config = cfg;
     self->pin_auto_update = true;
     self->bit_order = BIT_ORDER_LSB;

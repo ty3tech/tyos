@@ -32,10 +32,12 @@ int main(void) {
     debug("entering main loop");
 
     module_start(module);
+    sys.state = OS_STATE_RUNNING;
 
     while (sys.state == OS_STATE_RUNNING)
     {
         module_update(module);
+        sleep(100, TIME_PREC_MS);
     }
 
     sys.state = OS_STATE_STOPPING;
