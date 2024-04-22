@@ -93,10 +93,6 @@ void __lcd_send_char(lcd_t *self, char c) {
     // sleep(1, TIME_PREC_US);
 }
 
-bool is_busy(lcd_t *self) {
-    __lcd_read_mode(self);
-}
-
 void __lcd_cmd_mode(lcd_t *self) {
     self->rs->value.set(self->rs, false);
 }
@@ -142,8 +138,8 @@ void __lcd_ddram_addr(lcd_t *self, uint8_t addr) {
     if (addr > LCD_DDRAM_ADDR_MAX) {
         raise_error_msgf("addr %x is outside the ddram address range of %x", addr, LCD_DDRAM_ADDR_MAX);
     } else {
+        debug("setting lcd ddram addr to %x", addr);
         __lcd_send_cmd(self, 0b10000000 | addr);
-        debug("lcd ddram addr set to %x", addr);
     }
 }
 
@@ -155,7 +151,13 @@ void __lcd_cgram_addr(lcd_t *self, uint8_t addr) {
     }
 }
 
-void __lcd_move_cursor(lcd_t *self) {
+void __move_cursor(lcd_t *self) {
+    if (self->state.cursor < 0) {
+        self->state.cursor = 0;
+    }
+    if (self->state.cursor >= LCD_STORE_LEN) {
+        self->state.cursor = LCD_STORE_LEN - 1;
+    }
     if (self->state.cursor > 39) {
         if (self->state.lines > 1) {
             __lcd_ddram_addr(self, LCD_LINE2_2_START + (self->state.cursor - LCD_2LINE_ROW_LEN));
@@ -167,31 +169,56 @@ void __lcd_move_cursor(lcd_t *self) {
     }
 }
 
+bool is_busy(lcd_t *self) {
+    if (self->rw != NULL) {
+        __lcd_read_mode(self);
+        // TODO: implement
+        return false;
+    } else {
+        return false;
+    }
+}
 
-void lcd_append_char(lcd_t *self, char c) {
+void lcd_move_cursor_to(lcd_t *self, unsigned char pos) {
+    self->state.cursor = pos;
+    __move_cursor(self);
+}
+
+void lcd_move_cursor_by(lcd_t *self, unsigned char amt) {
+    lcd_move_cursor_to(self, self->state.cursor + amt);
+}
+
+void __lcd_append_char(lcd_t *self, char c) {
     __lcd_data_mode(self);
     __lcd_write_mode(self);
-    // __lcd_disable(self);
     __lcd_send_char(self, c);
     // self->state.cursor++;
 }
 
-void lcd_insert(lcd_t *self, char *text, uint8_t index, bool overwrite) {
-
+void __write_str(lcd_t *self, char *str) {
+    char *tmp = str;
+    while (tmp != 0 && *tmp != 0) {
+        __lcd_append_char(self, *tmp++);
+        self->state.cursor++;
+    }
 }
 
 void lcd_append(lcd_t *self, char *str) {
     strcpy(self->state.text + self->state.cursor, str);
     char *tmp = str;
     while (tmp != 0 && *tmp != 0) {
-        lcd_append_char(self, *tmp++);
+        __lcd_append_char(self, *tmp++);
     }
 }
 
 void lcd_write(lcd_t *self, char *str) {
+    lcd_clear(self);
     strcpy(self->state.text, str);
-    // lcd_clear(self);
-    lcd_append(self, str);
+    __write_str(self, str);
+}
+
+void lcd_insert(lcd_t *self, char *text, uint8_t index, bool overwrite) {
+
 }
 
 // void lcd_write_line(lcd_t *self, char *str, uint8_t line) {
@@ -204,36 +231,38 @@ void lcd_write(lcd_t *self, char *str) {
 
 void lcd_clear(lcd_t *self) {
     // debug("clearing lcd");
+    memset(self->state.text, 0, LCD_STORE_LEN);
 	__lcd_send_cmd(self, 0b00000001); 
     // __lcd_ddram_addr(self, 0x00);
     self->state.cursor = 0;
 }
 
 void lcd_set_index(lcd_t *self, uint8_t index) {
+
 }
 
-void lcd_set_cursor(lcd_t *self, uint8_t index) {
-    if (index > LCD_STORE_LEN) {
-        raise_error_msgf("cursor index %i out of range", index);
-    } else {
-        self->state.cursor = index;
-        __lcd_move_cursor(self);
-    }
-}
+// void lcd_set_cursor(lcd_t *self, uint8_t index) {
+//     if (index > LCD_STORE_LEN) {
+//         raise_error_msgf("cursor index %i out of range", index);
+//     } else {
+//         self->state.cursor = index;
+//         __lcd_move_cursor_to(self);
+//     }
+// }
 
-void lcd_shift_cursor(lcd_t *self, int8_t shift_amt) {
-    if (shift_amt > 0) {
-        for (int8_t i = 0; i < shift_amt; i++) {
-            __lcd_send_cmd(self, 0b00010100);
-            self->state.cursor++;
-        }
-    } else {
-        for (int8_t i = 0; i > shift_amt; i--) {
-            __lcd_send_cmd(self, 0b00010000);
-            self->state.cursor--;
-        }
-    }
-}
+// void lcd_shift_cursor(lcd_t *self, int8_t shift_amt) {
+//     if (shift_amt > 0) {
+//         for (int8_t i = 0; i < shift_amt; i++) {
+//             __lcd_send_cmd(self, 0b00010100);
+//             self->state.cursor++;
+//         }
+//     } else {
+//         for (int8_t i = 0; i > shift_amt; i--) {
+//             __lcd_send_cmd(self, 0b00010000);
+//             self->state.cursor--;
+//         }
+//     }
+// }
 
 void lcd_scroll_display(lcd_t *self, int8_t scroll_amt) {
     if (scroll_amt > 0) {
@@ -286,13 +315,6 @@ lcd_t *lcd_init_8pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
 
 lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d4, 
     io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only) {
-    // self->state.display_on = true;
-    // self->state.cursor = 0;
-    // self->state.cursor_blink = false;
-    // self->state.cursor_on = false;
-    // self->state.lines = 2;
-
-
     self->write_only = write_only;
     self->en = en->output_mode(en, true, false);
     self->rs = rs->output_mode(rs, false, false);
@@ -313,19 +335,6 @@ lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     self->data_pins[5] = self->d5;
     self->data_pins[6] = self->d6;
     self->data_pins[7] = self->d7;
-
-    // sleep(500, TIME_PREC_MS);
-
-    // __write_4bits(self, 0x28); //Function Set
-    // sleep(500, TIME_PREC_MS);
-
-    // __write_4bits(self, 0x03); //Function Set
-    // sleep(4500, TIME_PREC_US);
-    // __write_4bits(self, 0x03); //Function Set
-    // sleep(4500, TIME_PREC_US);
-    // __write_4bits(self, 0x03); //Function Set
-    // sleep(150, TIME_PREC_US);
-    // __write_4bits(self, 0x02); //Function Set
 
     // init display
     // requires special sequence after power-on, best documented here:
@@ -354,23 +363,6 @@ lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     lcd_set_display(self, true, true, true);
     sleep(60, TIME_PREC_US);
 
-
-    // debug("sending lcd init commands");
-    // __lcd_send_cmd(self, 0b00101000); //Function Set
-    // __lcd_send_cmd(self, 0b00000110); //Turn on display
-    // __lcd_send_cmd(self, 0b00001110); //Increment and shift cursor
-    // __lcd_send_cmd(self, 0b00000001); //Increment and shift cursor
-
-    // setup display
-    // lcd_setup(self, false, true, false);
-    // lcd_set_display(self, true, true, true);
-    // lcd_set_entry_mode(self, true, true);
-    // lcd_clear(self);
-
-    // __lcd_ddram_addr(self, 0x00);
-    // __lcd_send_cmd(self, 0b00101000); //Function Set
-    // __lcd_send_cmd(self, 0b00000110); //Increment and shift cursor
-    // __lcd_send_cmd(self, 0b00001110); //Turn on display
     return self;
 }
 

@@ -250,14 +250,15 @@ void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
 void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
     rot_ctrl_t *self = ctrl->impl;
     time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
-
     if (elapsed > ROT_DEBOUNCE_RATE_MS) {
         if (!self->a->value.get(self->a)) {
             self->dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
+            self->last_change = stopwatch_now(clock);
             event_emit(&self->on_rotate, self, NULL);
         }
     } else {
         self->dir = 0;
+        debug("%li elapsed", elapsed);
     }
 }
 
