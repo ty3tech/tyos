@@ -256,9 +256,6 @@ void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
             self->last_change = stopwatch_now(clock);
             event_emit(&self->on_rotate, self, NULL);
         }
-    } else {
-        self->dir = 0;
-        debug("%li elapsed", elapsed);
     }
 }
 

@@ -86,6 +86,8 @@ time_base_t ms_to_s(time_base_t ms);
 time_base_t s_to_ns(time_base_t s);
 time_base_t s_to_us(time_base_t s);
 time_base_t s_to_ms(time_base_t s);
+ticks_t to_ticks(time_base_t time, time_prec_t prec);
+time_base_t from_ticks(ticks_t ticks, time_prec_t prec);
 
 //**** SLEEP DELAY FUNCTIONS ****//
 void sleep(time_base_t time, time_prec_t prec);

@@ -40,7 +40,8 @@
 			"module.h": "c",
 			"lcd.h": "c",
 			"controls.h": "c",
-			"sn74595.h": "c"
+			"sn74595.h": "c",
+			"runtime.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

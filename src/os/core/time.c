@@ -43,6 +43,14 @@ time_base_t s_to_ms(time_base_t s) {
     return s * TIME_PREC_MS;
 }
 
+ticks_t to_ticks(time_base_t time, time_prec_t prec) {
+    return (ticks_t)time_convert(time, prec, TIME_PREC_TICKS);
+}
+
+time_base_t from_ticks(ticks_t ticks, time_prec_t prec) {
+    return (ticks_t)time_convert(ticks, TIME_PREC_TICKS, prec);
+}
+
 ticks_t get_ticks() {
     return hal_get_ticks();
     // return get_absolute_time()._private_us_since_boot;
@@ -87,7 +95,7 @@ void ptime_convert(ptime_t *from, ptime_t *to) {
 
 //**** SLEEP DELAY FUNCTIONS ****//
 void sleep_ticks(ticks_t ticks) {
-    sleep(ticks, TIME_PREC_TICKS);
+    hal_sleep(ticks);
 }
 
 void sleep(time_base_t time, time_prec_t prec) {
@@ -208,6 +216,7 @@ void stopwatch_start(stopwatch_t *self) {
 
 void stopwatch_stop(stopwatch_t *self) {
     self->is_running = false;
+    self->stop = get_ticks();
     self->stop = get_ticks();
 }
 

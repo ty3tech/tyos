@@ -22,11 +22,15 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     pico_stdlib
     pico_runtime
     pico_rand
+    pico_sync
     hardware_pwm
     hardware_spi
     hardware_adc
     hardware_pio
     hardware_uart
+    hardware_clocks
+    hardware_timer
+    hardware_watchdog
     t3_hal
     t3_core 
     t3_sys

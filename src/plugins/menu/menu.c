@@ -80,7 +80,6 @@ void menu_init(module_t *mod, sys_t *sys) {
         board_get_pin(board, 15), //d7
         true); 
     
-    sleep(5, TIME_PREC_S);
 
     lcd = &mod_inst.lcd;
     // lcd_set_display(lcd, true, true, true);

@@ -6,13 +6,24 @@
 #include "t3/sys/modules.h"
 #include "t3/sys/os.h"
 
+#include <pico/stdio.h>
+#include <pico/stdlib.h>
+
 static module_t *module;
+
+int64_t initialize(alarm_id_t id, void *state) {
+    debug("alarm did the thing!");
+
+    return 1000000;
+}
 
 int main(void) {
 // #ifdef SEMIHOSTING
 //   	initialise_monitor_handles();
 // #endif
     sys_init();
+
+    // alarm_id_t timer_id = add_alarm_in_us(1000, &initialize, NULL, false);
 
     // log_init(true, &sysclk, NULL);
 
@@ -26,15 +37,15 @@ int main(void) {
 
     debug("entering main loop");
 
+    debug("code changes applied");
+
     module_start(module);
     sys.state = OS_STATE_RUNNING;
 
-    while (sys.state == OS_STATE_RUNNING)
+    while (1)
     {
         os_update();
-        // stopwatch_update(&sys.clk);
         module_update(module);
-        // sleep(100, TIME_PREC_MS);
     }
 
     sys.state = OS_STATE_STOPPING;
