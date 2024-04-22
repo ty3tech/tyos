@@ -198,6 +198,10 @@ stopwatch_t *stopwatch_init(stopwatch_t *self, time_prec_t prec, bool auto_start
 void stopwatch_start(stopwatch_t *self) {
     self->stop = 0;
     self->start = get_ticks();
+    if (self->start < 1) {
+        // to ensure update works
+        self->start = 1; 
+    }
     self->ticks = self->start;
     self->is_running = true;
 }

@@ -25,5 +25,5 @@ typedef struct {
 
 extern sys_t sys;
 
-
+void sys_init();
 void os_update();

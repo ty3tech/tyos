@@ -34,7 +34,7 @@ typedef struct {
     bool shift_display;
     bool shift_right;
     bool font_5x11;
-    uint8_t cursor;
+    unsigned char cursor;
     char text[LCD_STORE_LEN];
     uint8_t lines;
     bool cursor_on;
@@ -66,13 +66,14 @@ void lcd_set_display(lcd_t *self, bool display_on, bool cursor_on, bool cursor_b
 void lcd_set_entry_mode(lcd_t *self, bool shift_display, bool shift_right);
 void lcd_home(lcd_t *self);
 void lcd_scroll_display(lcd_t *self, int8_t scroll_amt);
-void lcd_shift_cursor(lcd_t *self, int8_t shift_amt);
-void lcd_set_cursor(lcd_t *self, uint8_t index);
+// void lcd_shift_cursor(lcd_t *self, int8_t shift_amt);
+// void lcd_set_cursor(lcd_t *self, uint8_t index);
 void lcd_clear(lcd_t *self);
 void lcd_write(lcd_t *self, char *str);
 void lcd_write_line(lcd_t *self, char *str, uint8_t line);
 void lcd_append(lcd_t *self, char *str);
-void lcd_append_char(lcd_t *self, char c);
+void lcd_move_cursor_to(lcd_t *self, unsigned char pos);
+void lcd_move_cursor_by(lcd_t *self, unsigned char amt);
 #endif
 
 #endif

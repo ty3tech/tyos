@@ -17,7 +17,8 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "rp2pico",
-                "PLUGINS_ENABLED": "menu"
+                "PLUGINS_ENABLED": "menu",
+                "PICO_DEOPTIMIZED_DEBUG": "1"
             }
         },
         {
@@ -25,7 +26,7 @@
             "inherits": "default",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
-                "HAL_BOARD": "stm32f103c8t6",
+                "HAL_BOARD": "stm32f103c8t6"
             }
         },
         {

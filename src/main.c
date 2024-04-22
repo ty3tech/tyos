@@ -6,24 +6,19 @@
 #include "t3/sys/modules.h"
 #include "t3/sys/os.h"
 
-sys_t sys;
-static board_t *board;
 static module_t *module;
-static stopwatch_t sysclk;
 
 int main(void) {
 // #ifdef SEMIHOSTING
 //   	initialise_monitor_handles();
 // #endif
-    debug("initializing system");
-    hal_sys_init();
+    sys_init();
 
-    log_init(true, &sysclk, NULL);
+    // log_init(true, &sysclk, NULL);
 
-    stopwatch_init(&sys.clk, TIME_PREC_US, true);
+    // stopwatch_init(&sys.clk, TIME_PREC_US, true);
 
-    debug("initializing board");
-    sys.board = board_create();
+    // sys.board = board_create();
 
     debug("loading module");
     module = module_load();
@@ -36,8 +31,10 @@ int main(void) {
 
     while (sys.state == OS_STATE_RUNNING)
     {
+        os_update();
+        // stopwatch_update(&sys.clk);
         module_update(module);
-        sleep(100, TIME_PREC_MS);
+        // sleep(100, TIME_PREC_MS);
     }
 
     sys.state = OS_STATE_STOPPING;
