@@ -5,8 +5,6 @@
             "name": "default",
             "hidden": true,
             "binaryDir": "${sourceDir}/build/${presetName}",
-            // "toolchainFile": "${sourceDir}/cmake/init.cmake",
-            // "generator": "Ninja",
             "cacheVariables": {
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
             }
@@ -18,7 +16,8 @@
                 "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "rp2pico",
                 "PLUGINS_ENABLED": "menu",
-                "PICO_DEOPTIMIZED_DEBUG": "1"
+                "PICO_DEOPTIMIZED_DEBUG": "1",
+                "DEBUG": "1"
             }
         },
         {

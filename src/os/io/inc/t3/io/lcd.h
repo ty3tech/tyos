@@ -10,6 +10,11 @@
 #define LCD_DATA_PIN_COUNT 8
 #define LCD_DDRAM_ADDR_MIN 0x00
 #define LCD_DDRAM_ADDR_MAX 0x4F
+#define LCD_DDRAM_ADDR_LINE1_START 0x00
+#define LCD_DDRAM_ADDR_SINGLE_LINE1_END 0x4f
+#define LCD_DDRAM_ADDR_MULTI_LINE1_END 0x27
+#define LCD_DDRAM_ADDR_LINE2_START 0x40
+#define LCD_DDRAM_ADDR_LINE2_END 0x67
 
 #define LCD_CGRAM_ADDR_MIN 0x00
 #define LCD_CGRAM_ADDR_MAX 0x0F
@@ -34,7 +39,8 @@ typedef struct {
     bool shift_display;
     bool shift_right;
     bool font_5x11;
-    unsigned char cursor;
+    unsigned char cursor_pos;
+    signed char display_pos;
     char text[LCD_STORE_LEN];
     uint8_t lines;
     bool cursor_on;
@@ -61,12 +67,12 @@ lcd_t *lcd_init_8pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     io_pin_t *d4, io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only);
 lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d4, 
     io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only);
-void lcd_setup(lcd_t *self, bool bitmode_8, bool lines_2, bool font_5x11);
+void lcd_set_function(lcd_t *self, bool bitmode_8, bool lines_2, bool font_5x11);
 void lcd_set_display(lcd_t *self, bool display_on, bool cursor_on, bool cursor_blink);
 void lcd_set_entry_mode(lcd_t *self, bool shift_display, bool shift_right);
 void lcd_home(lcd_t *self);
-void lcd_scroll_display(lcd_t *self, int8_t scroll_amt);
-// void lcd_shift_cursor(lcd_t *self, int8_t shift_amt);
+void lcd_shift_display(lcd_t *self, int8_t shift_amt);
+void lcd_shift_cursor(lcd_t *self, int8_t shift_amt);
 // void lcd_set_cursor(lcd_t *self, uint8_t index);
 void lcd_clear(lcd_t *self);
 void lcd_write(lcd_t *self, char *str);

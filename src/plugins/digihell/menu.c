@@ -30,7 +30,7 @@ void menu_init(binary_hell_t *app) {
     lcd = &app->board.lcd;
     // lcd_set_display(lcd, true, true, true);
     // lcd_set_entry_mode(lcd, false, false);
-    // lcd_setup(lcd, false, true, false);
+    // lcd_set_function(lcd, false, true, false);
     lcd->text.set(lcd, "loading...");
 
     event_subscribe(&app->board.rot1.on_rotate, &__menu_rotate);

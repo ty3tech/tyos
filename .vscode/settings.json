@@ -16,6 +16,8 @@
             "visibility": "hidden"
         }
     },
+    "cmake.useCMakePresets": "always",
+    "cmake.allowCommentsInPresetsFile": true,
     "cmake.buildBeforeRun": true,
     "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools"
 }

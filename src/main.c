@@ -11,25 +11,22 @@
 
 static module_t *module;
 
-int64_t initialize(alarm_id_t id, void *state) {
-    debug("alarm did the thing!");
+void __set_pins(bool value) {
+    for (int i = 12; i < 18; i++) {
+        sys.board->gpio[i].value.set(&sys.board->gpio[i], value);
+    }
 
-    return 1000000;
+    sleep(1, TIME_PREC_S);
 }
 
 int main(void) {
-// #ifdef SEMIHOSTING
-//   	initialise_monitor_handles();
-// #endif
     sys_init();
 
-    // alarm_id_t timer_id = add_alarm_in_us(1000, &initialize, NULL, false);
+    debug("resetting pins");
+    __set_pins(false);
+    __set_pins(true);
+    __set_pins(false);
 
-    // log_init(true, &sysclk, NULL);
-
-    // stopwatch_init(&sys.clk, TIME_PREC_US, true);
-
-    // sys.board = board_create();
 
     debug("loading module");
     module = module_load();
@@ -37,12 +34,10 @@ int main(void) {
 
     debug("entering main loop");
 
-    debug("code changes applied");
-
     module_start(module);
     sys.state = OS_STATE_RUNNING;
 
-    while (1)
+    while (sys.state == OS_STATE_RUNNING)
     {
         os_update();
         module_update(module);

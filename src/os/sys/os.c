@@ -5,7 +5,7 @@ sys_t sys;
 
 
 void sys_init() {
-    debug("initializing system");
+    // debug("initializing system");
 
     sys.state = OS_STATE_STARTING;
     hal_sys_init();
@@ -14,7 +14,7 @@ void sys_init() {
     stopwatch_init(&sys.clk, TIME_PREC_US, true);
 
 #ifdef T3_MOD_CORE_LOG
-    debug("initializing log");
+    // debug("initializing log");
     log_init(true, &sys.clk, NULL);
 #endif
 
