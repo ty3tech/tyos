@@ -24,7 +24,7 @@ board_t *hal_board_create() {
 // }
 
 void pico_board_init(pico_board_t *self) {
-    board_init(&self->base);
+    board_init(&self->base, true);
     // self->base.io_pin_cnt = 28;
     // self->base.adc_pin_cnt = 4;
     // self->base.spi_bus_cnt = 2;

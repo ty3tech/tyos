@@ -11,7 +11,7 @@ board_t *board_create() {
     return hal_board_create();
 }
 
-void board_init(board_t *self) {
+void board_init(board_t *self, bool init_pgpio) {
 #ifdef BOARD_PIN_COUNT
     self->io_pin_cnt = BOARD_PIN_COUNT;
     self->adc_pin_cnt = BOARD_ADC_COUNT;
@@ -21,13 +21,16 @@ void board_init(board_t *self) {
     self->uart_cnt = BOARD_UART_COUNT;
 
 #ifdef BOARD_START_PIN
-    self->start_pin = BOARD_START_PIN;
+        self->start_pin = BOARD_START_PIN;
 #else
-    self->start_pin = 0;
+        self->start_pin = 0;
 #endif
     for (int i = 0; i < BOARD_PIN_COUNT; i++) {
         io_pin_init(&self->gpio[i], self, i + self->start_pin, true);
-        hal_io_pin_init(&self->gpio[i]);
+        
+        if (init_pgpio) {
+            hal_io_pin_init(&self->gpio[i]);
+        }
     }
 #else
 #error "Board specifications must be defined"

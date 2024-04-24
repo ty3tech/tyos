@@ -4,51 +4,206 @@
 
 #define MENU_ITEM_COUNT 3
 
+typedef struct __menu_item {
+    char *title;
+    struct __menu_item *parent;
+    struct __menu_item *children;
+    char child_count;
+    void (*action)(void);
+} menu_item_t;
+
+typedef struct {
+    bool menu_active;
+    menu_item_t *active_menu;
+    int selected_index;
+    int menu_scroll;
+} menu_state_t;
+
+
+
+void __menu_item_reverb();
+void __menu_item_close();
+void __menu_item_back(); 
+
+
+menu_item_t menu = (menu_item_t){
+    .title = "Main Menu",
+    .action = NULL,
+    .child_count = 3,
+    .children = (menu_item_t[]){
+        {
+            .title = "reverb",
+            .action = &__menu_item_reverb,
+        },
+        {
+            .title = "controls",
+            .action = NULL,
+            .child_count = 2,
+            .children = (menu_item_t[]){
+                {
+                    .title = "pot1",
+                    .action = NULL,
+                },
+                {
+                    .title = "back",
+                    .action = &__menu_item_back,
+                },
+            }
+        },
+        {
+            .title = "exit",
+            .action = &__menu_item_close,
+        },
+    }
+};
+
+menu_state_t menu_state = {
+    .menu_active = false,
+    .active_menu = NULL,
+    .selected_index = 0,
+    .menu_scroll = 0,
+};
+
+
 uint32_t i = 0;
 lcd_t *lcd;
 board_t *board;
-char buf[100];
-bool clear = false;
-int press_count = 0;
-int menu_index = 0;
-char *menu_items[] = {
-    "menu_number_1",
-    "another_menu",
-    "hey_more_menus"
-};
+rot_ctrl_t *rot;
+
 
 void __clear_menu() {
     lcd_clear(lcd);
 }
 
-void __cycle_menu() {
-    debug("menu pressed");
-    rot_ctrl_t *rot = &mod_inst.rot;
-    debug("menu rotated %i", rot->dir);
-    menu_index += rot->dir;
-    if (menu_index < 0) {
-        menu_index = MENU_ITEM_COUNT;
-    } else if (menu_index >= MENU_ITEM_COUNT) {
-        menu_index = 0;
+void __scroll_menu(int dir) {
+    if (dir == 0) {
+        return;
     }
 
-    lcd->text.set(lcd, menu_items[menu_index]);
+    __clear_menu();
+    
+    menu_state.menu_scroll += dir;
+
+    for (int i = 0; i < lcd->state.lines; i++) {
+        if ((menu_state.menu_scroll + i) < menu_state.active_menu->child_count) {
+            lcd_insert(lcd, i, 1, menu_state.active_menu->children[menu_state.menu_scroll + i].title, true);
+        }
+    }
+}
+
+
+void __select_menu_item(int index) {
+    int offset = menu_state.selected_index - menu_state.menu_scroll;
+    lcd_insert(lcd, offset, 0, " ", true);
+
+    menu_state.selected_index = index;
+    offset = menu_state.selected_index - menu_state.menu_scroll;
+    if (offset < 0) {
+        __scroll_menu(offset);
+        // menu_state.menu_scroll += offset;
+        lcd_insert(lcd, 0, 0, ">", true);
+    } else if (offset >= lcd->state.lines) {
+        __scroll_menu(offset - (lcd->state.lines - 1));
+        // menu_state.menu_scroll += (offset - lcd->state.lines);
+        lcd_insert(lcd, lcd->state.lines - 1, 0, ">", true);
+    } else {
+        lcd_insert(lcd, offset, 0, ">", true);
+    }
+}
+
+void __load_menu(menu_item_t *menu) {
+    menu_state.active_menu = menu;
+    menu_state.selected_index = 0;
+    menu_state.menu_scroll = 0;
+    lcd_clear(lcd);
+
+    char line = 0;
+    for (int i = 0; i < menu->child_count; i++) {
+        if (line < lcd->state.lines) {
+            // lcd_move_cursor_row_col(lcd, line, 1);
+            // lcd_append(lcd, item->title);
+            lcd_insert(lcd, line, 1, menu->children[i].title, true);
+        }
+        
+        line++;
+    }
+    
+    // lcd_append(lcd, menu->title);
+    __select_menu_item(menu_state.selected_index);
+}
+
+void __menu_item_reverb() {
+    debug("REVERRRRB");
+}
+
+void __menu_item_close() {
+    menu_state.menu_active = false;
+    lcd_set_display(lcd, false, false, false);
+}
+
+void __menu_item_back() {
+    debug("back pressed");
+    if (menu_state.active_menu->parent != NULL) {
+        __load_menu(menu_state.active_menu->parent);
+    } else {
+        __load_menu(&menu);
+    }
 }
 
 
 void __menu_rotate(void *sender, void *args) {
-    rot_ctrl_t *rot = (rot_ctrl_t*)sender;
-    // lcd_shift_cursor(lcd, rot->dir);
-    lcd_shift_display(lcd, rot->dir);
-    // lcd_move_cursor_by(lcd, rot->dir);
+    if (menu_state.menu_active) {
+        // lcd_shift_cursor(lcd, rot->dir);
+        // lcd_shift_display(lcd, rot->dir);
+        // lcd_move_cursor_by(lcd, rot->dir);
+        int new_index = menu_state.selected_index;
+
+        new_index += rot->dir;
+        if (new_index < 0) {
+            new_index = 0;
+        } else if (new_index >= menu_state.active_menu->child_count) {
+            new_index = menu_state.active_menu->child_count - 1;
+        }
+
+        if (new_index != menu_state.selected_index) {
+            __select_menu_item(new_index);
+        }
+    } else {
+        menu_show();
+    }
 }
 
 void __menu_press(void *sender, void *args) {
-    __cycle_menu();
+    if (menu_state.menu_active) {
+        if (menu_state.active_menu->children[menu_state.selected_index].action != NULL) {
+            menu_state.active_menu->children[menu_state.selected_index].action();
+        } else if (menu_state.active_menu->children[menu_state.selected_index].children != NULL) {
+            menu_state.active_menu->children[menu_state.selected_index].parent = menu_state.active_menu;
+            __load_menu(&menu_state.active_menu->children[menu_state.selected_index]);
+        } else {
+            raise_error_msgf("Menu item '%s' has no action or children", menu_state.active_menu->title);
+        }
+    } else {
+        menu_show();
+    }
+    // __cycle_menu();
 }
 
 void __menu_release(void *sender, void *args) {
     debug("menu released");
+}
+
+void menu_hide() {
+    lcd_set_display(lcd, false, false, false);
+    menu_state.menu_active = false;
+    menu_state.active_menu = NULL;
+    menu_state.selected_index = 0;
+}
+
+void menu_show() {
+    lcd_set_display(lcd, true, false, false);
+    menu_state.menu_active = true;
+    __load_menu(&menu);
 }
 
 void menu_init(module_t *mod, sys_t *sys) {
@@ -56,6 +211,7 @@ void menu_init(module_t *mod, sys_t *sys) {
     debug("initializing lcd");
     
     board = sys->board;
+    rot = &mod_inst.rot;
 
 
     // debug("creating shift_reg");
@@ -93,7 +249,8 @@ void menu_init(module_t *mod, sys_t *sys) {
     // lcd_set_display(lcd, true, true, true);
     // lcd_set_entry_mode(lcd, false, false);
     // lcd_set_function(lcd, false, true, false);
-    lcd->text.set(lcd, "loading...");
+    lcd_write(lcd, "loading...");
+    // lcd->text.set(lcd, "loading...");
 
     debug("initializing controls");
     rot_init(&mod_inst.rot, board_get_pin(board, 9), board_get_pin(board, 10), board_get_pin(board, 11), false);
@@ -101,6 +258,8 @@ void menu_init(module_t *mod, sys_t *sys) {
     event_subscribe(&mod_inst.rot.on_rotate, &__menu_rotate);
     event_subscribe(&mod_inst.rot.sw.on_pressed, &__menu_press);
     event_subscribe(&mod_inst.rot.sw.on_released, &__menu_release);
+
+    menu_hide();
 }
 
 void menu_update(module_t *mod) {

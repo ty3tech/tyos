@@ -7,7 +7,7 @@
 
 
 board_t *board_create();
-void board_init(board_t *board);
+void board_init(board_t *board, bool init_gpio);
 io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num);
 uart_t *board_get_uart(board_t *self, inst_num_t inst_num);
 // io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);

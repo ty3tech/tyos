@@ -22,10 +22,11 @@ void __set_pins(bool value) {
 int main(void) {
     sys_init();
 
-    debug("resetting pins");
-    __set_pins(false);
-    __set_pins(true);
-    __set_pins(false);
+
+    // debug("resetting pins");
+    // __set_pins(false);
+    // __set_pins(true);
+    // __set_pins(false);
 
 
     debug("loading module");

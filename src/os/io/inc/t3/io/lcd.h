@@ -29,6 +29,7 @@
 #define LCD_DISPLAY_LEN 16
 #define LCD_2LINE_ROW_LEN 40
 
+typedef unsigned char lcd_pos_t;
 typedef enum {
     LCD_BITMODE_4 = 4,
     LCD_BITMODE_8 = 8,
@@ -39,7 +40,7 @@ typedef struct {
     bool shift_display;
     bool shift_right;
     bool font_5x11;
-    unsigned char cursor_pos;
+    signed char cursor_pos;
     signed char display_pos;
     char text[LCD_STORE_LEN];
     uint8_t lines;
@@ -60,6 +61,7 @@ typedef struct __lcd {
     prop(char*, __lcd, text);
     lcd_bitmodes_t bitmode;
     io_pin_t *data_pins[LCD_DATA_PIN_COUNT];
+    bool auto_scroll;
 } lcd_t;
 
 #ifdef HAL_CAPS_GPIO
@@ -72,14 +74,15 @@ void lcd_set_display(lcd_t *self, bool display_on, bool cursor_on, bool cursor_b
 void lcd_set_entry_mode(lcd_t *self, bool shift_display, bool shift_right);
 void lcd_home(lcd_t *self);
 void lcd_shift_display(lcd_t *self, int8_t shift_amt);
-void lcd_shift_cursor(lcd_t *self, int8_t shift_amt);
-// void lcd_set_cursor(lcd_t *self, uint8_t index);
+void lcd_clear_line(lcd_t *self, char line);
 void lcd_clear(lcd_t *self);
 void lcd_write(lcd_t *self, char *str);
-void lcd_write_line(lcd_t *self, char *str, uint8_t line);
+void lcd_writeline(lcd_t *self, char line, char *str);
 void lcd_append(lcd_t *self, char *str);
+void lcd_insert(lcd_t *self, unsigned char row, unsigned char col, char *str, bool overwrite);
 void lcd_move_cursor_to(lcd_t *self, unsigned char pos);
 void lcd_move_cursor_by(lcd_t *self, unsigned char amt);
+void lcd_move_cursor_row_col(lcd_t *self, unsigned char row, unsigned char col);
 #endif
 
 #endif
