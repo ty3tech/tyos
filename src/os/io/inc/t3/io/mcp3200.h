@@ -4,7 +4,7 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
-#include "t3/io/bus.h"
+#include "t3/io/spi.h"
 
 #define MCP3200_MAX_VCC 5.5
 #define MCP3200_MIN_VCC 2.7

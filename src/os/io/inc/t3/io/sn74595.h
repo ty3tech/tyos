@@ -4,7 +4,7 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
-#include "t3/io/bus.h"
+#include "t3/io/spi.h"
 
 #define sn74595_PIN_COUNT         8
 #define sn74595_DEF_BAUD_RATE     100000

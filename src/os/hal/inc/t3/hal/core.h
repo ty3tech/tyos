@@ -3,6 +3,9 @@
 #include "t3/hal/sys.h"
 
 
+typedef unsigned char byte_t;
+
+
 // PROPERTIES
 #define prop(Tval, Tobj, name) \
 struct { \

@@ -3,13 +3,13 @@
 #include "t3/hal/core.h"
 
 typedef enum {
+    BIT_ORDER_LSB = 0,
     BIT_ORDER_MSB = 1,
-    BIT_ORDER_LSB = 2,
 } bit_order_t;
 
 typedef enum {
+    BYTE_ORDER_LSB = 0,
     BYTE_ORDER_MSB = 1,
-    BYTE_ORDER_LSB = 2,
 } byte_order_t;
 
 typedef enum {

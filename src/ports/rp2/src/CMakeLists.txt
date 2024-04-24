@@ -3,7 +3,7 @@ beginsection("T3_RP2")
 list(APPEND impl_sources
     ${CMAKE_CURRENT_LIST_DIR}/io.c
     ${CMAKE_CURRENT_LIST_DIR}/board.c
-    ${CMAKE_CURRENT_LIST_DIR}/bus.c
+    ${CMAKE_CURRENT_LIST_DIR}/spi.c
     ${CMAKE_CURRENT_LIST_DIR}/math.c
     ${CMAKE_CURRENT_LIST_DIR}/pwm.c
     ${CMAKE_CURRENT_LIST_DIR}/rand.c

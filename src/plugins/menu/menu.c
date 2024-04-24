@@ -26,6 +26,16 @@ void __menu_item_close();
 void __menu_item_back(); 
 
 
+menu_item_t __action_item(char *title, void (*action)(void)) {
+    return (menu_item_t) {
+        .title = title,
+        .action = action,
+        .child_count = 0,
+        .children = NULL
+    };
+}
+
+
 menu_item_t menu = (menu_item_t){
     .title = "Main Menu",
     .action = NULL,
@@ -48,6 +58,23 @@ menu_item_t menu = (menu_item_t){
                     .title = "back",
                     .action = &__menu_item_back,
                 },
+            }
+        },
+        {
+            .title = "settings",
+            .child_count = 2,
+            .action = NULL,
+            .children = (menu_item_t[]){
+                {
+                    .title = "screen",
+                    .action = NULL,
+                },
+                {
+                    .title = "back",
+                    .action = &__menu_item_back,
+                    .child_count = 0,
+                    .children = NULL,
+                }
             }
         },
         {
