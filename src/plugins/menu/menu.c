@@ -233,11 +233,11 @@ void menu_show() {
     __load_menu(&menu);
 }
 
-void menu_init(module_t *mod, sys_t *sys) {
+void menu_init() {
     debug("initializing menu");
     debug("initializing lcd");
     
-    board = sys->board;
+    board = mod_inst.base.sys->board;
     rot = &mod_inst.rot;
 
 
@@ -289,9 +289,9 @@ void menu_init(module_t *mod, sys_t *sys) {
     menu_hide();
 }
 
-void menu_update(module_t *mod) {
+void menu_update() {
     // debug("updating menu");
     // lcd->text.set(lcd, "frame");
-    ctrl_mgr_update(&mod->sys->clk);
+    ctrl_mgr_update(&mod_inst.base.sys->clk);
     // sleep(1000, TIME_PREC_MS);
 }

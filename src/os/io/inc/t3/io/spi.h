@@ -10,11 +10,13 @@
 
 #ifdef HAL_CAPS_SPI
 //**** SPI FUNCTIONS ****//
-spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *config);
-void spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *config);
+void spi_default_config(spi_config_t *config);
+void spi_validate_config(spi_config_t *config);
+spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs);
+void spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs);
 int spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
 int spi_write(spi_t *self, uint8_t *buf, size_t len);
-void spi_configure(spi_t *self, serial_databits_t data_bits, spi_polarity_t cpol, spi_phase_t cpha, bit_order_t order);
+void spi_configure(spi_t *self);
 void spi_dispose(spi_t *self);
 #endif
 

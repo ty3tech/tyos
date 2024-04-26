@@ -2,6 +2,8 @@
 
 #include "t3/io/board.h"
 #include "t3/time.h"
+#include "t3/sys/core.h"
+#include "t3/sys/comm.h"
 
 
 typedef enum {
@@ -15,15 +17,18 @@ typedef enum {
 } os_state_t;
 
 
-typedef struct {
+typedef struct __sys {
     // mcu_t *mcu;
+    system_id_t id;
     board_t *board;
     stopwatch_t clk;
     os_state_t state;
+    syscomm_t comm;
+    struct __module *modules;
 } sys_t;
 
 
 extern sys_t sys;
 
-void sys_init();
+code_t sys_init();
 void os_update();

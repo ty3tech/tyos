@@ -1,9 +1,10 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/sys/os.h"
+#include "t3/sys/core.h"
+#include "t3/io/stream.h"
 
-typedef uint32_t mod_id_t;
+typedef unsigned int mod_id_t;
 
 typedef enum {
     MOD_STATE_UNLOADED,
@@ -16,17 +17,19 @@ typedef enum {
 typedef struct __module {
     mod_id_t id;
     void *impl;
-    sys_t *sys;
+    struct __sys *sys;
     module_state_t state;
-    void(*init)(struct __module *mod, sys_t *sys);
-    void(*start)(struct __module *mod);
-    void(*update)(struct __module *mod);
-    void(*stop)(struct __module *mod);
+    void(*init)();
+    void(*start)();
+    void(*update)();
+    void(*stop)();
+    code_t(*get_comm_streams)(stream_t **send, stream_t **recv);
 } module_t;
 
 extern module_t *module_load();
 
-void module_init(module_t *self, sys_t *sys);
+void module_init(module_t *self, struct __sys *sys);
 void module_start(module_t *self);
 void module_update(module_t *self);
 void module_stop(module_t *self);
+code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv);

@@ -20,7 +20,7 @@ void __set_pins(bool value) {
 }
 
 int main(void) {
-    sys_init();
+    code_t code = sys_init();
 
 
     // debug("resetting pins");
@@ -29,14 +29,12 @@ int main(void) {
     // __set_pins(false);
 
 
-    debug("loading module");
-    module = module_load();
-    module_init(module, &sys);
-
-    debug("entering main loop");
+    
 
     module_start(module);
     sys.state = OS_STATE_RUNNING;
+
+    debug("entering main loop");
 
     while (sys.state == OS_STATE_RUNNING)
     {

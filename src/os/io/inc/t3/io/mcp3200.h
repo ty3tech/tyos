@@ -42,8 +42,8 @@ typedef struct {
 #ifdef HAL_CAPS_SPI
 mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi);
 mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_t *spi);
-mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint32_t baudrate);
-mcp3200_t *mcp3200_init(mcp3200_t *self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, uint32_t baudrate);
+mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, baudrate_t baudrate);
+mcp3200_t *mcp3200_init(mcp3200_t *self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, baudrate_t baudrate);
 float mcp3200_read_singlef(mcp3200_t *self, uint8_t channel);
 uint16_t mcp3200_read_single(mcp3200_t *self, uint8_t channel);
 int32_t mcp3200_readf(mcp3200_t *self, uint8_t channel, float *buf, uint32_t len, uint32_t start);

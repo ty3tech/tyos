@@ -1,5 +1,6 @@
 #include "t3/io/board.h"
 #include "t3/io/pins.h"
+#include "t3/io/spi.h"
 #include "t3/log.h"
 
 
@@ -20,32 +21,39 @@ void board_init(board_t *self, bool init_pgpio) {
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     self->uart_cnt = BOARD_UART_COUNT;
 
+    int i = 0;
+
 #ifdef BOARD_START_PIN
         self->start_pin = BOARD_START_PIN;
 #else
         self->start_pin = 0;
 #endif
-    for (int i = 0; i < BOARD_PIN_COUNT; i++) {
+    for (i = 0; i < BOARD_PIN_COUNT; i++) {
         io_pin_init(&self->gpio[i], self, i + self->start_pin, true);
         
         if (init_pgpio) {
             hal_io_pin_init(&self->gpio[i]);
         }
     }
+
 #else
 #error "Board specifications must be defined"
 #endif
 }
 
-io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
+__attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
     if (pin_num - self->start_pin < 0) {
         raise_error_msgf("invalid pin: %i with start_pin: %i", pin_num, self->start_pin);
     }
     return &self->gpio[pin_num - self->start_pin];
 }
 
-uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {
+__attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {
     return &self->uart[inst_num];
+}
+
+__attribute__((weak)) spi_t *board_get_spi(board_t *self, inst_num_t inst_num) {
+    return &self->spi[inst_num];
 }
 
 // overridable hal implementation

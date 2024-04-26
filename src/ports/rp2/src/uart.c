@@ -1,11 +1,39 @@
 #include "t3/rp2/core.h"
 #include "t3/hal/uart.h"
+#include "t3/io/irq.h"
 #include "hardware/uart.h"
+#include "t3/io/stream.h"
 
 
-#define UART_INST(n) \
+void __uart0_irq_handler();
+void __uart1_irq_handler();
+
+
+#define UART_STREAM_BUF_SIZE 32
+
+
+#define UART_IMPL(n) \
 (n == 0 ? uart0 : \
 (n == 1 ? uart1 : NULL))
+
+#define UART_IRQ(n) \
+(n == 0 ? UART0_IRQ : \
+(n == 1 ? UART1_IRQ : 0))
+
+#define UART_IRQ_HANDLER(n) \
+(n == 0 ? &__uart0_irq_handler : \
+(n == 1 ? &__uart1_irq_handler : NULL))
+
+#define UART_SET_INST(n, inst) \
+if (n == 0) uart0_inst = inst; \
+else if (n == 1) uart1_inst = inst
+
+#define UART_GET_INST(n) \
+(n == 0 ? uart0_inst : \
+(n == 1 ? uart1_inst : NULL))
+
+uart_t *uart0_inst = NULL;
+uart_t *uart1_inst = NULL;
 
 int __uart_stream_read_byte(stream_t *stream) {
     uart_t *uart = stream->impl;
@@ -28,32 +56,149 @@ int __uart_stream_write_byte(stream_t *stream, byte_t value) {
     return 1;
 }
 
+
+int __uart_stream_read(stream_t *stream, byte_t *buf, unsigned int len) {
+    uart_t *uart = stream->impl;
+    uart_inst_t *inst = uart->impl;
+
+    if (buf == NULL) {
+        if (len > UART_STREAM_BUF_SIZE) {
+            raise_error_msgf("stream read buffer size %i exceeds max size %i", len, UART_STREAM_BUF_SIZE);
+            return -1;
+        } else {
+            buf = (byte_t *)stream->input;
+        }
+    }
+
+    uart_read_blocking(inst, buf, len);
+
+    return buf[0];
+}
+
+int __uart_stream_write(stream_t *stream, byte_t *buf, unsigned int len) {
+    uart_t *uart = stream->impl;
+    uart_inst_t *inst = uart->impl;
+
+    if (buf == NULL) {
+        if (len > UART_STREAM_BUF_SIZE) {
+            raise_error_msgf("stream write buffer size %i exceeds max size %i", len, UART_STREAM_BUF_SIZE);
+            return -1;
+        } else {
+            buf = (byte_t *)stream->output;
+        }
+    }
+
+    uart_write_blocking(inst, buf, len);
+
+    return len;
+}
+
+
+byte_t *__uart_read_to_end(uart_t *self, unsigned int *len) {
+    uart_inst_t *inst = self->impl;
+    unsigned int i = 0;
+    unsigned int total = 0;
+
+    byte_t *result = NULL;
+    byte_t *buf = (byte_t*)self->stream.input;
+
+    while (uart_is_readable(inst)) {
+        buf[i] = uart_getc(inst);
+        i++;
+
+        if (i >= UART_STREAM_BUF_SIZE) {
+            result = trealloc(result, total);
+            memcpy(result + total, buf, i);
+            total += i;
+            i = 0;
+        }
+    }
+
+    if (i > 0) {
+        result = trealloc(result, total);
+        memcpy(result + total, buf, i);
+        total += i;
+    }
+
+    *len = total;
+    return result;
+}
+
+void __uart_irq_handler(uart_t *self) {
+    int len = 0;
+    byte_t *data = __uart_read_to_end(self, &len);
+    bytes_t rxdata = { data, len };
+    event_emit(&self->irq_rx.on_trigger, &self->irq_rx, &rxdata);
+    tfree(data, sizeof(byte_t) * len);
+}
+
+void __uart0_irq_handler() {
+    __uart_irq_handler(UART_GET_INST(0));
+}
+
+void __uart1_irq_handler() {
+    __uart_irq_handler(UART_GET_INST(1));
+}
+
+void __uart_irq_init(uart_t *self) {
+    uart_inst_t *inst = self->impl;
+    self->irq_rx.type = IRQ_TYPE_UART_RX;
+    self->irq_rx.id = UART_IRQ(self->inst_num);
+    self->irq_rx.impl = self;
+    self->irq_rx.priority = 0;
+    self->irq_rx.enabled = false;
+    self->irq_rx.handler = UART_IRQ_HANDLER(self->inst_num);
+
+    event_init(&self->irq_rx.on_trigger);
+}
+
 int hal_uart_init(uart_t *self, inst_num_t inst_num, uart_config_t *config) {
-    uart_inst_t *inst = UART_INST(inst_num);
+    uart_inst_t *inst = UART_IMPL(inst_num);
 
     if (!uart_is_enabled(inst)) {
         raise_error_msgf("uart%i is not enabled", inst_num);
         return -1;
     } else {
+        stream_init(&self->stream);
         self->stream.impl = self;
-        self->stream.input = talloc(sizeof(byte_t) * 32);
-        self->stream.output = talloc(sizeof(byte_t) * 32);
-        self->stream.read = &__uart_stream_read_byte;
-        self->stream.write = &__uart_stream_write_byte;
+        self->stream.input = talloc(sizeof(byte_t) * UART_STREAM_BUF_SIZE);
+        self->stream.output = talloc(sizeof(byte_t) * UART_STREAM_BUF_SIZE);
+        self->stream.read_byte = &__uart_stream_read_byte;
+        self->stream.write_byte = &__uart_stream_write_byte;
+        self->stream.read = &__uart_stream_read;
+        self->stream.write = &__uart_stream_write;
         self->stream.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
 
         self->impl = inst;
         self->config = config;
         self->baud_actual = uart_init(inst, config->baud);
         self->inst_num = inst_num;
+
+        UART_SET_INST(inst_num, self);
         
-        // TODO: 
+        uart_set_hw_flow(inst, false, false);
+        uart_set_fifo_enabled(inst, false);
+
+        // these are the rp2 defaults, if config is different then update
         if (config->bit_size != SERIAL_DATABITS_8 || 
             config->parity != SERIAL_PARITY_NONE || 
             config->stop_bits != SERIAL_STOP_BITS_1) {
             uart_set_format(inst, config->bit_size, config->stop_bits, (uart_parity_t)config->parity);
         }
 
+        __uart_irq_init(self);
+
         return 0;
     }
+}
+
+code_t uart_irq_rx_enable(irq_t *irq) {
+    uart_t *self = irq->impl;
+    uart_inst_t *inst = self->impl;
+    self->irq_rx.enabled = true;
+    irq_set_exclusive_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
+    irq_set_priority(UART_IRQ(self->inst_num), self->irq_rx.priority);
+    irq_set_enabled(UART_IRQ(self->inst_num), true);
+    uart_set_irq_enables(inst, true, false);
+    return CODE_SUCCESS;
 }

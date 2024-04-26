@@ -1,0 +1,33 @@
+#pragma once
+
+#include "t3/hal/core.h"
+// TODO: hal shouldn't be allowed to reference core directly
+#include "t3/events.h"
+
+
+typedef enum {
+    IRQ_TYPE_UART_RX,
+    IRQ_TYPE_SPI_RX,
+    IRQ_TYPE_I2C_RX,
+    IRQ_TYPE_GPIO,
+    IRQ_TYPE_DMA,
+} irq_type_t;
+
+typedef void(*irq_handler_t)(void);
+typedef unsigned int irq_id_t;
+typedef unsigned char irq_priority_t;
+
+typedef struct __irq {
+    irq_id_t id;
+    irq_type_t type;
+    bool enabled;
+    irq_priority_t priority;
+    irq_handler_t handler;
+    impl_t impl;
+    // TODO: hal shouldn't be allowed to reference core directly
+    event_t on_trigger;
+} irq_t;
+
+
+extern void hal_irq_init(struct __irq *self);
+extern code_t hal_irq_enable(struct __irq *self);

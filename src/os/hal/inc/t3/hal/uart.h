@@ -4,6 +4,7 @@
 #include "t3/hal/io.h"
 #include "t3/hal/serial.h"
 #include "t3/hal/stream.h"
+#include "t3/hal/irq.h"
 
 
 
@@ -15,11 +16,12 @@ typedef struct {
 } uart_config_t;
 
 typedef struct __uart {
-    void *impl;
+    impl_t impl;
     stream_t stream;
     inst_num_t inst_num;
     uart_config_t *config;
     baudrate_t baud_actual;
+    struct __irq irq_rx;
 } uart_t;
 
 

@@ -15,9 +15,8 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "rp2pico",
-                "PLUGINS_ENABLED": "menu",
+                "PLUGINS_ENABLED": "comm_test",
                 "PICO_DEOPTIMIZED_DEBUG": "1",
-                "DEBUG": "1"
             }
         },
         {

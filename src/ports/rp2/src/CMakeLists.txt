@@ -1,16 +1,17 @@
 beginsection("T3_RP2")
 
-list(APPEND impl_sources
-    ${CMAKE_CURRENT_LIST_DIR}/io.c
-    ${CMAKE_CURRENT_LIST_DIR}/board.c
-    ${CMAKE_CURRENT_LIST_DIR}/spi.c
-    ${CMAKE_CURRENT_LIST_DIR}/math.c
-    ${CMAKE_CURRENT_LIST_DIR}/pwm.c
-    ${CMAKE_CURRENT_LIST_DIR}/rand.c
-    ${CMAKE_CURRENT_LIST_DIR}/time.c
-    ${CMAKE_CURRENT_LIST_DIR}/uart.c
-    ${CMAKE_CURRENT_LIST_DIR}/sys.c
-)
+# list(APPEND impl_sources
+#     ${CMAKE_CURRENT_LIST_DIR}/io.c
+#     ${CMAKE_CURRENT_LIST_DIR}/irq.c
+#     ${CMAKE_CURRENT_LIST_DIR}/board.c
+#     ${CMAKE_CURRENT_LIST_DIR}/spi.c
+#     ${CMAKE_CURRENT_LIST_DIR}/math.c
+#     ${CMAKE_CURRENT_LIST_DIR}/pwm.c
+#     ${CMAKE_CURRENT_LIST_DIR}/rand.c
+#     ${CMAKE_CURRENT_LIST_DIR}/time.c
+#     ${CMAKE_CURRENT_LIST_DIR}/sys.c
+#     ${CMAKE_CURRENT_LIST_DIR}/uart.c
+# )
 
 t3_create_std_lib(${HAL_TARGET})
 

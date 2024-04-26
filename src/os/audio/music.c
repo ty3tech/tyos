@@ -294,7 +294,7 @@ music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_
         // } while (!valid_up && !valid_down);
 
         // if (valid_up && valid_down) {
-        //     off_dir = rand_int(-1, 1);
+        //     off_dir = rand_int32(-1, 1);
         // } else if (valid_up) {
         //     off_dir = 1;
         // } else {

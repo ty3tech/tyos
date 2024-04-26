@@ -45,7 +45,13 @@
 			"stream.h": "c",
 			"bus.h": "c",
 			"serial.h": "c",
-			"spi.h": "c"
+			"spi.h": "c",
+			"cstddef": "c",
+			"mcp3200.h": "c",
+			"irq.h": "c",
+			"events.h": "c",
+			"comm.h": "c",
+			"os.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

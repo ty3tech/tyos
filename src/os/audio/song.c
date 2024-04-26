@@ -69,7 +69,7 @@ static void __song_generator_change_scale(music_generator_t *self) {
     self->scale = scale_random(self->meta, NULL, true, true, 5);
     
     for (int i = 0; i < self->channel_count; i++) {
-        self->channels[i].octave = 1 + rand_int(1 + (i * 2), 2 + (i * 2));
+        self->channels[i].octave = 1 + rand_int32(1 + (i * 2), 2 + (i * 2));
     }
     // debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
 }
@@ -148,7 +148,7 @@ static void __scale_generator_change_scale(music_generator_t *self) {
         scale_channel_state_t *channel_state = (scale_channel_state_t*)channel->state;
         channel_state->dir = 1;
         channel_state->interval = 0;
-        channel_state->octave = 1 + rand_int(1 + (i * 2), 2 + (i * 2));
+        channel_state->octave = 1 + rand_int32(1 + (i * 2), 2 + (i * 2));
     }
     
     // debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);

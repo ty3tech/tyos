@@ -62,18 +62,18 @@ void hal_uart_init(uart_t *self, uint8_t inst, stream_caps_t caps) {
 
     // if (caps & STREAM_CAPS_READ == STREAM_CAPS_READ) {
     //     UCSR0B |= _BV(RXEN0); // enable TX and RX
-    //     self->stream.read = &__avr_uart_read_byte;
+    //     self->stream.read_byte = &__avr_uart_read_byte;
     // }
     // if (caps & STREAM_CAPS_WRITE == STREAM_CAPS_WRITE) {
     //     UCSR0B |= _BV(TXEN0); // enable TX and RX
-    //     self->stream.write = &__avr_uart_write_byte;
+    //     self->stream.write_byte = &__avr_uart_write_byte;
     // }
 
     UCSR0B = _BV(TXEN0) | _BV(RXEN0); // enable TX and RX
 
-    self->stream.read = &__stream_read_byte;
+    self->stream.read_byte = &__stream_read_byte;
     self->stream.input = &uart_input;
-    self->stream.write = &__stream_write_byte;
+    self->stream.write_byte = &__stream_write_byte;
     self->stream.output = &uart_output;
     self->caps = caps;
     self->inst_num = inst;

@@ -72,7 +72,11 @@ void *talloc(size_t size) {
 }
 
 void *trealloc(void *obj, size_t size) {
-    return realloc(obj, size);
+    if (obj == NULL) {
+        return talloc(size);
+    } else {
+        return realloc(obj, size);
+    }
 }
 
 void tfree(void *obj, size_t size) {

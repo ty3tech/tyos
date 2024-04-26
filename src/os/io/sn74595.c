@@ -119,7 +119,11 @@ sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length) {
 #endif
     self->chain_length = chain_length;
     self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_length);
-    spi_configure(self->spi, 8, 0, 0, BIT_ORDER_MSB);
+    spi->config.bitorder = BIT_ORDER_MSB;
+    spi->config.data_bits = SERIAL_DATABITS_8;
+    spi->config.phase = SPI_PHASE_0;
+    spi->config.polarity = SPI_POLARITY_0;
+    spi_configure(spi);
 
     return self;
 }

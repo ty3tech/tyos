@@ -4,6 +4,18 @@
 
 
 typedef unsigned char byte_t;
+typedef void* impl_t;
+
+typedef struct {
+    byte_t *buf;
+    size_t len;
+} bytes_t;
+
+typedef enum {
+    CODE_SUCCESS = 0,
+    CODE_ERROR = -1,
+    CODE_INVALID_TYPE = -2,
+} code_t;
 
 
 // PROPERTIES
@@ -56,6 +68,7 @@ typedef struct {
 
 // extern int set_error_handler(jmp_buf *buf);
 // void raise_error_msg(char *msg, ...);
+extern void handle_code(code_t code);
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 extern void *talloc(size_t size);
