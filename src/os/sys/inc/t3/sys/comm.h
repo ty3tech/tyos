@@ -35,5 +35,7 @@ typedef struct {
 
 
 void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv);
-void sys_comm_msg_init(syscomm_msg_t *msg, void *impl, syscomm_msg_id_t id, syscomm_msg_type_t type, bytes_t (*serialize)(syscomm_msg_t *msg));
+void sys_comm_msg_init(syscomm_msg_t *msg, void *impl, syscomm_msg_id_t id, syscomm_msg_type_t type, size_t size, bytes_t (*serialize)(syscomm_msg_t *msg));
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg);
+code_t sys_comm_receive(syscomm_t *comm);
+code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);

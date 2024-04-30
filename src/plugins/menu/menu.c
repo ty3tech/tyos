@@ -259,16 +259,26 @@ void menu_init() {
     //     sn74595_get_pin(&mod_inst.sr, 5, true), //d7
     //     true); 
     
+    // lcd_init_4pin(&mod_inst.lcd, 
+    //     board_get_pin(board, 16), //en
+    //     NULL,
+    //     // board_get_pin(board, 18), //rw
+    //     board_get_pin(board, 17), //rs
+    //     board_get_pin(board, 12), //d4
+    //     board_get_pin(board, 13), //d5
+    //     board_get_pin(board, 14), //d6
+    //     board_get_pin(board, 15), //d7
+    //     true); 
     
     lcd_init_4pin(&mod_inst.lcd, 
-        board_get_pin(board, 16), //en
+        board_get_pin(board, 20), //en
         NULL,
         // board_get_pin(board, 18), //rw
-        board_get_pin(board, 17), //rs
-        board_get_pin(board, 12), //d4
-        board_get_pin(board, 13), //d5
-        board_get_pin(board, 14), //d6
-        board_get_pin(board, 15), //d7
+        board_get_pin(board, 21), //rs
+        board_get_pin(board, 16), //d4
+        board_get_pin(board, 17), //d5
+        board_get_pin(board, 18), //d6
+        board_get_pin(board, 19), //d7
         true); 
     
 
@@ -280,7 +290,8 @@ void menu_init() {
     // lcd->text.set(lcd, "loading...");
 
     debug("initializing controls");
-    rot_init(&mod_inst.rot, board_get_pin(board, 9), board_get_pin(board, 10), board_get_pin(board, 11), false);
+    rot_init(&mod_inst.rot, board_get_pin(board, 6), board_get_pin(board, 7), board_get_pin(board, 8), false);
+    // rot_init(&mod_inst.rot, board_get_pin(board, 9), board_get_pin(board, 10), board_get_pin(board, 11), false);
 
     event_subscribe(&mod_inst.rot.on_rotate, &__menu_rotate);
     event_subscribe(&mod_inst.rot.sw.on_pressed, &__menu_press);

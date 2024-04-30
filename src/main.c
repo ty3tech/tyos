@@ -21,15 +21,7 @@ void __set_pins(bool value) {
 
 int main(void) {
     code_t code = sys_init();
-
-
-    // debug("resetting pins");
-    // __set_pins(false);
-    // __set_pins(true);
-    // __set_pins(false);
-
-
-    
+    module = sys.modules;
 
     module_start(module);
     sys.state = OS_STATE_RUNNING;

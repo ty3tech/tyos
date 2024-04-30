@@ -11,6 +11,11 @@
 #define SPI_DEF_BAUDRATE 115200
 #define SPI_MIN_BAUDRATE 3000
 
+typedef enum {
+    SPI_MODE_MASTER,
+    SPI_MODE_SLAVE
+} spi_mode_t;
+
 /** \brief Enumeration of SPI CPHA (clock phase) values.
  *  \ingroup hardware_spi
  */
@@ -29,6 +34,7 @@ typedef enum {
 
 
 typedef struct {
+    spi_mode_t mode;
     baudrate_t baudrate;
     serial_databits_t data_bits;
     spi_phase_t phase;
@@ -56,8 +62,9 @@ typedef struct {
 extern void hal_spi_default_config(spi_config_t *config);
 extern void hal_spi_init(spi_t *self);
 extern void hal_spi_init_inst(spi_t *self, inst_num_t inst_num_t);
-extern int hal_spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
-extern int hal_spi_write(spi_t *self, uint8_t *buf, size_t len);
+// TODO: update these (and UART/I2C/etc) to use byte_t instead of buf/len, or eliminate and only use stream? maybe move these to non-hal io layer?
+extern int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t len);
+extern int hal_spi_write(spi_t *self, byte_t *buf, size_t len);
 extern void hal_spi_configure(spi_t *self); // necessary?
 extern void hal_spi_deinit(spi_t *self);
 

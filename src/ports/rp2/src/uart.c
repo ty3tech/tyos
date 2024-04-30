@@ -57,40 +57,30 @@ int __uart_stream_write_byte(stream_t *stream, byte_t value) {
 }
 
 
-int __uart_stream_read(stream_t *stream, byte_t *buf, unsigned int len) {
+int __uart_stream_read(stream_t *stream, bytes_t *data) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
-    if (buf == NULL) {
-        if (len > UART_STREAM_BUF_SIZE) {
-            raise_error_msgf("stream read buffer size %i exceeds max size %i", len, UART_STREAM_BUF_SIZE);
-            return -1;
-        } else {
-            buf = (byte_t *)stream->input;
-        }
+    if (data->buf == NULL) {
+        data->buf = (byte_t *)stream->input;
     }
 
-    uart_read_blocking(inst, buf, len);
+    uart_read_blocking(inst, data->buf, data->len);
 
-    return buf[0];
+    return data->len;
 }
 
-int __uart_stream_write(stream_t *stream, byte_t *buf, unsigned int len) {
+int __uart_stream_write(stream_t *stream, bytes_t *data) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
-    if (buf == NULL) {
-        if (len > UART_STREAM_BUF_SIZE) {
-            raise_error_msgf("stream write buffer size %i exceeds max size %i", len, UART_STREAM_BUF_SIZE);
-            return -1;
-        } else {
-            buf = (byte_t *)stream->output;
-        }
+    if (data == NULL) {
+        data = (bytes_t *)stream->output;
     }
 
-    uart_write_blocking(inst, buf, len);
+    uart_write_blocking(inst, data->buf, data->len);
 
-    return len;
+    return data->len;
 }
 
 
@@ -161,8 +151,8 @@ int hal_uart_init(uart_t *self, inst_num_t inst_num, uart_config_t *config) {
     } else {
         stream_init(&self->stream);
         self->stream.impl = self;
-        self->stream.input = talloc(sizeof(byte_t) * UART_STREAM_BUF_SIZE);
-        self->stream.output = talloc(sizeof(byte_t) * UART_STREAM_BUF_SIZE);
+        self->stream.input = bytes_alloc(UART_STREAM_BUF_SIZE);
+        self->stream.output = bytes_alloc(UART_STREAM_BUF_SIZE);
         self->stream.read_byte = &__uart_stream_read_byte;
         self->stream.write_byte = &__uart_stream_write_byte;
         self->stream.read = &__uart_stream_read;

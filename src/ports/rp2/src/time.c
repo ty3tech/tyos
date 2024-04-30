@@ -6,6 +6,8 @@
 #include "hardware/clocks.h"
 #include "hardware/structs/pll.h"
 #include "hardware/structs/clocks.h"
+#include "pico/multicore.h"
+
 
 void measure_freqs(void) {
     uint f_pll_sys = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_PLL_SYS_CLKSRC_PRIMARY);
@@ -30,10 +32,11 @@ void measure_freqs(void) {
 }
 
 void hal_time_init() {
-    // TODO: any clock setup?
     clocks_init();
     // measure_freqs();
 
+    // this needs to happen after clocks_init so that we can sleep between cpu resets
+    async_reset();
 }
 
 ticks_t hal_get_ticks() {

@@ -13,7 +13,8 @@
 void spi_default_config(spi_config_t *config);
 void spi_validate_config(spi_config_t *config);
 spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs);
-void spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs);
+void spi_init_inst_num(spi_t *self, inst_num_t inst_num_t);
+void spi_init_inst(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs);
 int spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
 int spi_write(spi_t *self, uint8_t *buf, size_t len);
 void spi_configure(spi_t *self);

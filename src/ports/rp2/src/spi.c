@@ -1,5 +1,6 @@
 #include "t3/rp2/spi.h"
 #include "t3/io/spi.h"
+#include "t3/io/board.h"
 #include "t3/hal/serial.h"
 #include "t3/hal/stream.h"
 #include "t3/io/stream.h"
@@ -13,8 +14,8 @@
 void __spi0_irq_rx_handler();
 void __spi1_irq_rx_handler();
 
-spi_t *spi0_inst;
-spi_t *spi1_inst;
+spi_t *spi0_inst = NULL;
+spi_t *spi1_inst = NULL;
 
 #define SPI_GET_IMPL(n) \
 (n == 0 ? spi0 : \
@@ -36,70 +37,117 @@ else if (n == 1) spi1_inst = inst
 (n == 0 ? spi0_inst : \
 (n == 1 ? spi1_inst : NULL))
 
+#define SPI_GET_DEF_SCK(n) \
+(n == 0 ? 2 : \
+(n == 1 ? 10 : -1))
+
+#define SPI_GET_DEF_TX(n) \
+(n == 0 ? 3 : \
+(n == 1 ? 11 : -1))
+
+#define SPI_GET_DEF_RX(n) \
+(n == 0 ? 4 : \
+(n == 1 ? 12 : -1))
+
+#define SPI_GET_DEF_CS(n) \
+(n == 0 ? 5 : \
+(n == 1 ? 13 : -1))
+
 
 int __spi_stream_read_byte(stream_t *stream) {
     spi_t *self = (spi_t*)stream->impl;
-    uint8_t byte = 0;
+    byte_t byte = 0;
     hal_spi_read_write(self, &byte, stream->output, 1);
     return byte;
 }
 
-int __spi_stream_write_byte(stream_t *stream, uint8_t byte) {
+int __spi_stream_write_byte(stream_t *stream, byte_t byte) {
     spi_t *self = (spi_t*)stream->impl;
     hal_spi_read_write(self, stream->input, &byte, 1);
     return 1;
 }
 
-int __spi_stream_read(stream_t *stream, byte_t *buf, unsigned int len) {
-    spi_t *self = (spi_t*)stream->impl;
-    if (buf == NULL) {
-        if (len > SPI_STREAM_BUF_SIZE) {
-            raise_error_msgf("stream read buffer size %i exceeds max size %i", len, SPI_STREAM_BUF_SIZE);
-            return -1;
-        } else {
-            buf = (byte_t*)stream->input;
-        }
-    }
-    return hal_spi_read_write(self, buf, stream->output, len);
-}
-
-int __spi_stream_write(stream_t *stream, byte_t *buf, unsigned int len) {
-    spi_t *self = (spi_t*)stream->impl;
-    if (buf == NULL) {
-        if (len > SPI_STREAM_BUF_SIZE) {
-            raise_error_msgf("stream write buffer size %i exceeds max size %i", len, SPI_STREAM_BUF_SIZE);
-            return -1;
-        } else {
-            buf = (byte_t*)stream->output;
-        }
-    }
-    return hal_spi_read_write(self, stream->input, buf, len);
-}
-
-byte_t *__spi_read_to_end(spi_t *self, unsigned int *len) {
+byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsigned int *read_len, bool auto_resize) {
     spi_inst_t *inst = self->impl;
     unsigned int total = 0;
 
-    byte_t *result = NULL;
-    byte_t *buf = (byte_t*)self->stream.input;
+    if (buf == NULL) {
+        buf = talloc(sizeof(byte_t) * SPI_STREAM_BUF_SIZE);
+    }
+
+    bytes_t *data_out = (bytes_t*)self->stream.output;
+    if (data_out->len != buf_len) {
+        bytes_realloc(data_out, buf_len);
+    }
 
     while (spi_is_readable(inst)) {
-        int read = hal_spi_read_write(self, buf, self->stream.output, SPI_STREAM_BUF_SIZE);
+        int read = hal_spi_read_write(self, buf + total, data_out->buf, 1);
         if (read > 0) {
-            result = trealloc(result, total);
-            memcpy(result + total, buf, read);
+            if (total >= buf_len) {
+                if (auto_resize) {
+                    buf_len += SPI_STREAM_BUF_SIZE;
+                    buf = trealloc(buf, buf_len + SPI_STREAM_BUF_SIZE);
+                } else {
+                    break;
+                }
+            }
+            
             total += read;
         }
     }
 
-    *len = total;
-    return result;
+    *read_len = total;
+    return buf;
+}
+
+int __spi_stream_read(stream_t *stream, bytes_t *data) {
+    spi_t *self = (spi_t*)stream->impl;
+    spi_inst_t *inst = self->impl;
+    size_t out_len = 0;
+    if (spi_is_readable(inst)) {
+        if (data == NULL) {
+            data = (bytes_t*)stream->input;
+            // if (len > SPI_STREAM_BUF_SIZE) {
+            //     raise_error_msgf("stream read buffer size %i exceeds max size %i", len, SPI_STREAM_BUF_SIZE);
+            //     return CODE_INAVLID_SIZE;
+            // } else {
+            // }
+        }
+
+        __spi_read_to_end(self, data->buf, data->len, &out_len, false);
+    }
+    
+    return out_len;
+
+    // return hal_spi_read_write(self, buf, buf, len, &out_len, false);
+}
+
+int __spi_stream_write(stream_t *stream, bytes_t *data) {
+    spi_t *self = (spi_t*)stream->impl;
+    spi_inst_t *inst = self->impl;
+    size_t out_len = 0;
+    if (spi_is_writable(inst)) {
+        if (data == NULL) {
+            data = (bytes_t*)stream->output;
+            // if (len > SPI_STREAM_BUF_SIZE) {
+            //     raise_error_msgf("stream write buffer size %i exceeds max size %i", len, SPI_STREAM_BUF_SIZE);
+            //     return CODE_INAVLID_SIZE;
+            // } else {
+            // }
+        }
+        bytes_t *data_in = (bytes_t*)stream->input;
+        if (data_in->len != data->len) {
+            bytes_realloc(data_in, data->len);
+        }
+        out_len = hal_spi_read_write(self, data_in->buf, data->buf, data->len);
+    }
+    return out_len;
 }
 
 void __spi_irq_rx_handler(spi_t *self) {
     if (self != NULL) {
         int len = 0;
-        byte_t *data = __spi_read_to_end(self, &len);
+        byte_t *data = __spi_read_to_end(self, NULL, 0, &len, true);
         bytes_t rxdata = { data, len };
         event_emit(&self->irq_rx.on_trigger, &self->irq_rx, &rxdata);
         tfree(data, sizeof(byte_t) * len);
@@ -112,6 +160,18 @@ void __spi0_irq_rx_handler() {
 
 void __spi1_irq_rx_handler() {
     __spi_irq_rx_handler(SPI_GET_INST(1));
+}
+
+void __spi_irq_init(spi_t *self) {
+    spi_inst_t *inst = self->impl;
+    self->irq_rx.type = IRQ_TYPE_SPI_RX;
+    self->irq_rx.id = SPI_GET_IRQ(self->inst_num);
+    self->irq_rx.impl = self;
+    self->irq_rx.priority = 0;
+    self->irq_rx.enabled = false;
+    self->irq_rx.handler = SPI_GET_IRQ_HANDLER(self->inst_num);
+
+    event_init(&self->irq_rx.on_trigger);
 }
 
 void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
@@ -134,33 +194,43 @@ void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
 
         if (self->sck != NULL) {
             gpio_set_function(self->sck->pin_num, GPIO_FUNC_SPI);
+        } else if (gpio_get_function(SPI_GET_DEF_SCK(inst_num)) != GPIO_FUNC_SPI) {
+            gpio_set_function(SPI_GET_DEF_SCK(inst_num), GPIO_FUNC_SPI);
         }
+        // TODO: need a system to record what pins are in use and for what purpose so we don't accidentally overwrite them.
         if (self->mosi != NULL) {
             gpio_set_function(self->mosi->pin_num, GPIO_FUNC_SPI);
+        } else if (gpio_get_function(SPI_GET_DEF_TX(inst_num)) != GPIO_FUNC_SPI) {
+            gpio_set_function(SPI_GET_DEF_TX(inst_num), GPIO_FUNC_SPI);
         }
         if (self->miso != NULL) {
             gpio_set_function(self->miso->pin_num, GPIO_FUNC_SPI);
+        } else if (gpio_get_function(SPI_GET_DEF_RX(inst_num)) != GPIO_FUNC_SPI) {
+            gpio_set_function(SPI_GET_DEF_RX(inst_num), GPIO_FUNC_SPI);
         }
         if (self->cs != NULL) {
             gpio_set_function(self->cs->pin_num, GPIO_FUNC_SPI);
+        } else if (gpio_get_function(SPI_GET_DEF_CS(inst_num)) != GPIO_FUNC_SPI) {
+            gpio_set_function(SPI_GET_DEF_CS(inst_num), GPIO_FUNC_SPI);
         }
 
         stream_init(&self->stream);
         self->stream.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
         self->stream.impl = self;
-        self->stream.input = talloc(sizeof(byte_t) * SPI_STREAM_BUF_SIZE);
-        self->stream.output = talloc(sizeof(byte_t) * SPI_STREAM_BUF_SIZE);
+        self->stream.input = bytes_alloc(SPI_STREAM_BUF_SIZE);
+        self->stream.output = bytes_alloc(SPI_STREAM_BUF_SIZE);
         self->stream.read_byte = &__spi_stream_read_byte;
         self->stream.write_byte = &__spi_stream_write_byte;
         self->stream.read = &__spi_stream_read;
         self->stream.write = &__spi_stream_write;
 
         SPI_SET_INST(inst_num, self);
+
+        __spi_irq_init(self);
     }
 }
 
 void hal_spi_init_inst(spi_t *self, inst_num_t inst_num_t) {
-    // TODO: Implement this function
     __spi_init(self, SPI_GET_IMPL(inst_num_t), inst_num_t);
 }
 
@@ -205,13 +275,15 @@ void hal_spi_default_config(spi_config_t *config) {
     config->polarity = SPI_POLARITY_0;
 }
 
-int hal_spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len) {
+int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t len) {
     spi_inst_t *inst = self->impl;
-    return spi_write_read_blocking(inst, read_buf, write_buf, len);
+    return spi_write_read_blocking(inst, write_buf, read_buf, len);
 }
 
 void hal_spi_configure(spi_t *self) {
     spi_validate_config(&self->config);
+
+    spi_set_slave(self->impl, self->config.mode == SPI_MODE_SLAVE);
     
     if (self->config.baudrate != self->actual_baudrate) {
         self->actual_baudrate = spi_set_baudrate((spi_inst_t*)self->impl, self->config.baudrate);
@@ -225,7 +297,7 @@ void hal_spi_deinit(spi_t *self) {
     spi_deinit((spi_inst_t*)self->impl);
 }
 
-int hal_spi_write(spi_t *self, uint8_t *buf, size_t len) {
+int hal_spi_write(spi_t *self, byte_t *buf, size_t len) {
     return spi_write_blocking((spi_inst_t*)self->impl, buf, len);
 }
 
@@ -238,5 +310,12 @@ code_t spi_irq_rx_enable(irq_t *irq) {
     irq_set_exclusive_handler(self->irq_rx.id, self->irq_rx.handler);
     irq_set_priority(self->irq_rx.id, self->irq_rx.priority);
     irq_set_enabled(self->irq_rx.id, true);
+
+    //     // Enable SPI0_IRQ
+    // pio_set_irqn_source_enabled(SPI0_IRQ, true);
+
+    // // Configure SPI0_IRQ to trigger on data reception
+    // pio_set_irq_handler(SPI0_IRQ, my_spi0_irq_handler);
+
     return CODE_SUCCESS;
 }

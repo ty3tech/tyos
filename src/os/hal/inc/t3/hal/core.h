@@ -12,9 +12,16 @@ typedef struct {
 } bytes_t;
 
 typedef enum {
+    // success codes
     CODE_SUCCESS = 0,
+    // non-failure codes
+    CODE_NO_DATA = 1,
+    // failure codes
     CODE_ERROR = -1,
-    CODE_INVALID_TYPE = -2,
+    CODE_NULL_REF = -2,
+    CODE_INVALID_TYPE = -3,
+    CODE_INAVLID_SIZE = -4,
+    CODE_INAVLID_STATE = -5,
 } code_t;
 
 
@@ -75,3 +82,10 @@ extern void *talloc(size_t size);
 extern void *trealloc(void *obj, size_t size);
 extern void tfree(void *obj, size_t size);
 extern void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len);
+
+extern bytes_t *bytes_alloc(size_t len);
+void bytes_init(bytes_t *bytes, byte_t *buf, size_t len);
+extern code_t bytes_realloc(bytes_t *self, size_t new_len);
+extern code_t bytes_grow(bytes_t *self, size_t add_len);
+extern code_t bytes_shrink(bytes_t *self, size_t sub_len);
+extern int bytes_free(bytes_t *self);

@@ -13,7 +13,8 @@ void spi_default_config(spi_config_t *config) {
 }
 
 void spi_validate_config(spi_config_t *config) {
-    if (config->baudrate < SPI_MIN_BAUDRATE || 
+    if (config->mode > SPI_MODE_SLAVE || 
+        config->baudrate < SPI_MIN_BAUDRATE || 
         config->bitorder > BIT_ORDER_MSB || 
         config->data_bits < 5 || config->data_bits > 9 ||
         config->polarity > SPI_POLARITY_1 || 
@@ -26,15 +27,15 @@ void spi_validate_config(spi_config_t *config) {
 spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
     spi_t *self = talloc(sizeof(spi_t)); 
     spi_default_config(&self->config);
-    spi_bus_init(self, sck, mosi, miso, cs);
+    spi_init_inst(self, sck, mosi, miso, cs);
     return self;
 }
 
-void spi_init_inst(spi_t *self, inst_num_t inst_num_t) {
+void spi_init_inst_num(spi_t *self, inst_num_t inst_num_t) {
     hal_spi_init_inst(self, inst_num_t);
 }
 
-void spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
+void spi_init_inst(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
     self->sck = sck;
     self->mosi = mosi;
     self->miso = miso;
@@ -46,6 +47,8 @@ void spi_bus_init(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io
 }
 
 void spi_configure(spi_t *self) {
+    // TODO: maybe this should take in parameters so that the spi_t.config can always represent current,
+    // and be compared agains the changes to skip unnecessary reconfigurations. maybe add an "UNKNOWN" value to the config enums?
     hal_spi_configure(self);
 }
 

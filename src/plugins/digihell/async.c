@@ -7,7 +7,7 @@ void timeout(char *type) {
     raise_error_msgf("CORE0: timeout %s", type);
 }
 
-void async_init() {
+void async_reset() {
     multicore_fifo_clear_irq(); 
     multicore_fifo_drain();
     sleep_ms(100);
@@ -15,7 +15,7 @@ void async_init() {
     sleep_ms(100);
 }
 
-bool wait_async() {
+bool __wait_async() {
     debug("core%i awaiting ready flag...", get_core_num());
     uint32_t sync = multicore_fifo_pop_blocking();
 
@@ -28,7 +28,7 @@ bool wait_async() {
     }
 }
 
-void ready_async() {
+void __ready_async() {
     debug("core%i sending ready flag...", get_core_num());
     multicore_fifo_push_blocking(CORE_SYNC_FLAG);
     debug("core%i ready flag sent", get_core_num());
@@ -42,14 +42,14 @@ void run_async(char *proc_name, void (*proc)(void)) {
     } else {
         current_async_proc = proc_name;
 
-        async_init();
+        async_reset();
 
         debug("launching proc %s on core1...", proc_name);
         multicore_launch_core1(proc);
         sleep_ms(100);
 
-        if (wait_async()) {
-            ready_async();
+        if (__wait_async()) {
+            __ready_async();
         }
     }
 }

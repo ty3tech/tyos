@@ -14,7 +14,7 @@ unsigned long rand64();
 int rand_int32(int32_t min_inc, int32_t max_inc);
 unsigned int rand_uint32(uint32_t min_inc, uint32_t max_inc);
 long rand_int64(int64_t min_inc, int64_t max_inc);
-unsigned long rand_uint64(int64_t min_inc, uint64_t max_inc);
+unsigned long rand_uint64(uint64_t min_inc, uint64_t max_inc);
 byte_t rand_byte(byte_t min_inc, byte_t max_inc);
 unsigned int rand_range(unsigned int min_inc, unsigned int max_exc);
 bool rand_chance(float chance);

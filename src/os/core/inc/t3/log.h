@@ -31,17 +31,17 @@ log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buff
 #else
 log_writer_t *log_init(bool assert_on_crit, char *write_buffer);
 #endif
-void log_write(log_writer_t *log, log_severity_t severity, int code, const char *msg, va_list valist);
+void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist);
 void log_debug(log_writer_t *log, char *msg, ...);
-void debug(const char *msg, ...);
+void debug(char *msg, ...);
 void log_info(log_writer_t *log, char *msg, ...);
-void info(const char *msg, ...);
+void info(char *msg, ...);
 void log_warn(log_writer_t *log, char *msg, ...);
-void warn(const char *msg, ...);
-void log_error(log_writer_t *log, int code, char *msg, ...);
-void error(int code, const char *msg, ...);
-void log_fatal(log_writer_t *log, int code, char *msg, ...);
-void fatal(int code, const char *msg, ...);
+void warn(char *msg, ...);
+void log_error(log_writer_t *log, code_t code, char *msg, ...);
+void error(code_t code, char *msg, ...);
+void log_fatal(log_writer_t *log, code_t code, char *msg, ...);
+void fatal(code_t code, char *msg, ...);
 
 char *bin(int b, unsigned char bits);
 char *bin8(char b);

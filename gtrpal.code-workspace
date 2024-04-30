@@ -51,7 +51,10 @@
 			"irq.h": "c",
 			"events.h": "c",
 			"comm.h": "c",
-			"os.h": "c"
+			"os.h": "c",
+			"proc.h": "c",
+			"multicore.h": "c",
+			"pll.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

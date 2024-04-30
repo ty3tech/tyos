@@ -46,7 +46,7 @@ void gtr_pal_board_init(gtr_pal_board_t *self) {
 int main() {
     stdio_init_all();
 
-    async_init();
+    async_reset();
 
     stopwatch_init(&app.clock, TIME_PREC_US, true);
 

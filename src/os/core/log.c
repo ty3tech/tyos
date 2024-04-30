@@ -8,12 +8,12 @@
 log_writer_t def_log = { .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
 char bin_buf[256];
 
-static const char *LOG_TAG_DEBUG = "DEBUG";
-static const char *LOG_TAG_INFO = "INFO";
-static const char *LOG_TAG_WARN = "WARN";
-static const char *LOG_TAG_ERROR = "ERROR";
-static const char *LOG_TAG_FATAL = "FATAL";
-static const char *LOG_TAG_UNKNOWN = "UNKNOWN";
+static char *LOG_TAG_DEBUG = "DEBUG";
+static char *LOG_TAG_INFO = "INFO";
+static char *LOG_TAG_WARN = "WARN";
+static char *LOG_TAG_ERROR = "ERROR";
+static char *LOG_TAG_FATAL = "FATAL";
+static char *LOG_TAG_UNKNOWN = "UNKNOWN";
 
 void __validate_def_log() {
     if (def_log.write_buffer == NULL) {
@@ -49,9 +49,9 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
     return log;
 }
 
-void log_write(log_writer_t *log, log_severity_t severity, int code, const char *msg, va_list valist) {
+void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
     static int len;
-    static const char *tag;
+    static char *tag;
     // static time_base_t time;
 
     if (log == NULL) {
@@ -72,9 +72,19 @@ void log_write(log_writer_t *log, log_severity_t severity, int code, const char 
     } else if (severity == LOG_WARN) {
         tag = LOG_TAG_WARN;
     } else if (severity == LOG_ERROR) {
-        tag = LOG_TAG_ERROR;
+        if (code != 0) {
+            tag = (char[16]){0};
+            sprintf(tag, "%s{%i}", LOG_TAG_ERROR, code);
+        } else {
+            tag = LOG_TAG_ERROR;
+        }
     } else if (severity == LOG_FATAL) {
-        tag = LOG_TAG_FATAL;
+        if (code != 0) {
+            tag = (char[16]){0};
+            sprintf(tag, "%s{%i}", LOG_TAG_FATAL, code);
+        } else {
+            tag = LOG_TAG_FATAL;
+        }
     } else {
         tag = LOG_TAG_UNKNOWN;
     }
@@ -96,7 +106,7 @@ void log_debug(log_writer_t *log, char *msg, ...) {
     log_write(log, LOG_DEBUG, 0, msg, valist);
 }
 
-void debug(const char *msg, ...) {
+void debug(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(&def_log, LOG_DEBUG, 0, msg, valist);
@@ -108,7 +118,7 @@ void log_info(log_writer_t *log, char *msg, ...) {
     log_write(log, LOG_INFO, 0, msg, valist);
 }
 
-void info(const char *msg, ...) {
+void info(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(&def_log, LOG_INFO, 0, msg, valist);
@@ -120,31 +130,31 @@ void log_warn(log_writer_t *log, char *msg, ...) {
     log_write(log, LOG_WARN, 0, msg, valist);
 }
 
-void warn(const char *msg, ...) {
+void warn(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(&def_log, LOG_WARN, 0, msg, valist);
 }
 
-void log_error(log_writer_t *log, int code, char *msg, ...) {
+void log_error(log_writer_t *log, code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_ERROR, code, msg, valist);
 }
 
-void error(int code, const char *msg, ...) {
+void error(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(&def_log, LOG_ERROR, code, msg, valist);
 }
 
-void log_fatal(log_writer_t *log, int code, char *msg, ...) {
+void log_fatal(log_writer_t *log, code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_FATAL, code, msg, valist);
 }
 
-void fatal(int code, const char *msg, ...) {
+void fatal(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(&def_log, LOG_FATAL, code, msg, valist);

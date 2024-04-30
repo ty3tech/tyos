@@ -56,12 +56,12 @@ unsigned int rand_uint32(uint32_t min_inc, uint32_t max_inc) {
 }
 
 long rand_int64(int64_t min_inc, int64_t max_inc) {
-    int64_t n = (int64_t)(randd((double)(max_inc - min_inc) * randd()));
+    int64_t n = (int64_t)(round((double)(max_inc - min_inc) * randd()));
     return min_inc + n;
 }
 
-unsigned long rand_uint64(int64_t min_inc, uint64_t max_inc) {
-    uint64_t n = (uint64_t)(randd((double)(max_inc - min_inc) * randd()));
+unsigned long rand_uint64(uint64_t min_inc, uint64_t max_inc) {
+    uint64_t n = (uint64_t)(round((double)(max_inc - min_inc) * randd()));
     return min_inc + n;
 }
 

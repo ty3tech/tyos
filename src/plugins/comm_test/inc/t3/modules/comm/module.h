@@ -6,6 +6,7 @@
 #include "t3/sys/modules.h"
 #include "t3/hal/spi.h"
 #include "t3/io/spi.h"
+#include "t3/sys/proc.h"
 
 
 typedef struct {
@@ -13,6 +14,8 @@ typedef struct {
     uart_t *uart;
     spi_t *spi_tx;
     spi_t *spi_rx;
+    io_pin_t *cs;
+    proc_t proc_rx;
 } comm_module_t;
 
 

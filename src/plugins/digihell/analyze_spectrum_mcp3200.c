@@ -22,8 +22,8 @@ static void take_sample() {
 }
 
 static void run_spectrum_analyzer() {
-    ready_async();
-    wait_async();
+    __ready_async();
+    __wait_async();
 
     spectrum = spectrum_create(SAMPLE_RATE, 1.0f, .1f, false);
     adc = mcp3200_create(MCP3202, 2, 3, 4, 5, mcp3200_get_max_baud_rate(3.3));

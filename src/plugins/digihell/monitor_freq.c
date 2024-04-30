@@ -5,8 +5,8 @@ freq_mon_t *freq_mon = NULL;
 void run_freq_mon() {
     freq_mon = freq_mon_begin_digital(16);
 
-    ready_async();
-    wait_async();
+    __ready_async();
+    __wait_async();
     
     while (is_running) {
         tight_loop_contents();

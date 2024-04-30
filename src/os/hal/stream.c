@@ -3,11 +3,11 @@
 
 /// @brief Overridable function to write_byte a sequence of bytes to a stream
 /// @return Number of bytes written, or negative error code
-__attribute__((weak)) int stream_write(stream_t *stream, byte_t *buf, unsigned int len) {
+__attribute__((weak)) int stream_write(stream_t *stream, bytes_t *data) {
     int ret = 0;
     int written = 0;
-    for (unsigned int i = 0; i < len; i++) {
-        ret = stream->write_byte(stream, buf[i]);
+    for (unsigned int i = 0; i < data->len; i++) {
+        ret = stream->write_byte(stream, data->buf[i]);
         if (ret < 0) {
             return ret;
         } else if (ret == 0) {
@@ -23,10 +23,10 @@ __attribute__((weak)) int stream_write(stream_t *stream, byte_t *buf, unsigned i
 
 /// @brief Overridable function to read_byte a single byte from a stream
 /// @return Number of bytes read, or negative error code
-__attribute__((weak)) int stream_read(stream_t *stream, byte_t *buf, unsigned int len) {
+__attribute__((weak)) int stream_read(stream_t *stream, bytes_t *data) {
     int ret = 0;
     int read = 0;
-    for (unsigned int i = 0; i < len; i++) {
+    for (unsigned int i = 0; i < data->len; i++) {
         ret = stream->read_byte(stream);
         if (ret < 0) {
             return ret;
@@ -34,7 +34,7 @@ __attribute__((weak)) int stream_read(stream_t *stream, byte_t *buf, unsigned in
             // assume stream can read no more?
             return read;
         } else {
-            buf[i] = ret;
+            data->buf[i] = ret;
             read += ret;
         }
     }

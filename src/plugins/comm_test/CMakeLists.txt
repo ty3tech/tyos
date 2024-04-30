@@ -1,8 +1,8 @@
 beginsection("MOD_COMM_TEST")
 
 set(impl_sources
-    module.c
     comm.c
+    module.c
 )
 
 t3_create_plugin()

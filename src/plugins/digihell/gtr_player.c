@@ -44,8 +44,8 @@ static void run_spectrum_analyzer() {
     // spectrum = spectrum_create(SAMPLE_RATE, 100000.0f, 1.0f, false);
     spectrum = spectrum_create(SAMPLE_RATE, 1.0f, .1f, false);
 
-    ready_async();
-    wait_async();
+    __ready_async();
+    __wait_async();
 
     adc_gpio_init(26 + CAPTURE_CHANNEL);
 

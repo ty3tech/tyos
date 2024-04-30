@@ -90,3 +90,45 @@ void tfree(void *obj, size_t size) {
 // void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len) {
 //     return memcpy(dest + dest_start, src + src_start, len);
 // }
+
+
+bytes_t *bytes_alloc(size_t len) {
+    bytes_t *bytes = talloc(sizeof(bytes_t));
+    bytes_init(bytes, talloc(sizeof(bytes_t)), len);
+    return bytes;
+}
+
+void bytes_init(bytes_t *bytes, byte_t *buf, size_t len) {
+    bytes->buf = buf;
+    bytes->len = len;
+}
+
+code_t bytes_realloc(bytes_t *self, size_t new_len) {
+    byte_t *new_buf = trealloc(self->buf, new_len);
+    if (new_buf != NULL) {
+        self->buf = new_buf;
+        self->len = new_len;
+        return CODE_SUCCESS;
+    } else {
+        return CODE_ERROR;
+    }
+}
+
+code_t bytes_grow(bytes_t *self, size_t add_len) {
+    return bytes_realloc(self, self->len + add_len);
+}
+
+code_t bytes_shrink(bytes_t *self, size_t sub_len) {
+    return bytes_realloc(self, self->len - sub_len);
+}
+
+int bytes_free(bytes_t *self) {
+    if (self != NULL) {
+        int freed = self->len + sizeof(bytes_t);
+        tfree(self->buf, self->len);
+        tfree(self, sizeof(bytes_t));
+        return freed;
+    } else {
+        return CODE_NULL_REF;
+    }
+}

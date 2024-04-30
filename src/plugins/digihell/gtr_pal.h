@@ -58,9 +58,9 @@ extern bool is_running;
 extern int core1_retval;
 extern int core0_retval;
 
-void async_init();
-bool wait_async();
-void ready_async();
+void async_reset();
+bool __wait_async();
+void __ready_async();
 void run_async(char *proc_name, void (*entry)(void));
 void exit_async(int retval);
 
