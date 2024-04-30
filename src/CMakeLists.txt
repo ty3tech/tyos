@@ -37,6 +37,7 @@ t3_target_link_libraries(gtrpal PRIVATE
     t3_io
     t3_audio
     t3_sys
+    t3_gui
     ${HAL_LIB_NAME}
 )
 

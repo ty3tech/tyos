@@ -5,7 +5,8 @@
 #include "t3/io/lcd.h"
 #include "t3/io/controls.h"
 #include "t3/log.h"
-#include <t3/io/sn74595.h>
+#include "t3/io/sn74595.h"
+#include "t3/ui/displays/ssd1309.h"
 
 typedef struct {
     module_t base;

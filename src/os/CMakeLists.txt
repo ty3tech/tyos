@@ -33,6 +33,7 @@ add_subdirectory(core)
 add_subdirectory(io)
 add_subdirectory(audio)
 add_subdirectory(sys)
+add_subdirectory(gui)
 
 
 endsection()

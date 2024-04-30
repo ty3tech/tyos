@@ -380,6 +380,12 @@ if (NOT TARGET _t3_targets_marker)
     endmacro()
 
     
+    function(t3_target_source_dir target src_dir scope)
+        file(GLOB impl_sources ${src_dir}/*.c)
+        t3_target_sources(${target} ${scope} ${impl_sources})
+    endfunction()
+
+    
     function(t3_is_defined def out_var)
         get_property(hal_caps GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
 

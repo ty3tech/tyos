@@ -1,6 +1,6 @@
 #pragma once
 
-#include "t3/math.h"
+#include "t3/math2d.h"
 
 
 #ifdef T3_MOD_CORE_PLOT

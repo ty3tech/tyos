@@ -54,7 +54,8 @@
 			"os.h": "c",
 			"proc.h": "c",
 			"multicore.h": "c",
-			"pll.h": "c"
+			"pll.h": "c",
+			"ssd1309.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

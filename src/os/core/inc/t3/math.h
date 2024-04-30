@@ -27,10 +27,7 @@ typedef struct {
     float value;
 } avg_t;
 
-typedef struct {
-    float x;
-    float y;
-} vector2_t;
+
 
 typedef struct {
     funcf func;
