@@ -22,6 +22,7 @@ typedef enum {
     CODE_INVALID_TYPE = -3,
     CODE_INAVLID_SIZE = -4,
     CODE_INAVLID_STATE = -5,
+    CODE_INAVLID_ACTION = -6,
 } code_t;
 
 

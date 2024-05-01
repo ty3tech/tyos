@@ -1,41 +1,53 @@
 #pragma once
 
 #include "t3/events.h"
+#include "t3/time.h"
+#include "t3/serialization.h"
 #include "t3/io/stream.h"
 #include "t3/sys/core.h"
 
+#define SYSCOMM_MSG_CTOR_PRI 2000
 
 typedef enum {
+    SYSCOMM_MSG_NONE,
     SYSCOMM_MSG_PING,
+    SYSCOMM_MSG_UNKNOWN,
 } syscomm_msg_type_t;
 
+struct __syscomm_msg;
 
 typedef unsigned int syscomm_msg_id_t;
+typedef code_t (*syscomm_msg_serializer_t)(struct __syscomm_msg *msg, serializer_t *serializer);
 
 typedef struct {
     stream_t *send;
     stream_t *recv;
     event_t on_msg_receive;
+    serializer_t msg_serializer;
 } syscomm_t;
 
 typedef struct __syscomm_msg {
+    syscomm_msg_type_t type;
     system_id_t sys_id;
     syscomm_msg_id_t id;
-    syscomm_msg_type_t type;
-    time_base_t timestamp;
-    size_t size;
-    bytes_t (*serialize)(struct __syscomm_msg *msg);
+    ticks_t timestamp;
     void *impl;
 } syscomm_msg_t;
 
 typedef struct {
-    syscomm_msg_t base;
-    unsigned int ping_cnt;
-} syscomm_msg_ping_t;
+    syscomm_msg_type_t msg_type;
+    size_t size;
+    bool size_variable;
+    syscomm_msg_serializer_t serialize;
+    syscomm_msg_serializer_t deserialize;
+} syscomm_msg_def_t;
 
 
 void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv);
-void sys_comm_msg_init(syscomm_msg_t *msg, void *impl, syscomm_msg_id_t id, syscomm_msg_type_t type, size_t size, bytes_t (*serialize)(syscomm_msg_t *msg));
+void sys_comm_msg_init(syscomm_msg_t *msg, void *impl, syscomm_msg_type_t type);
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg);
 code_t sys_comm_receive(syscomm_t *comm);
 code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
+bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer);
+code_t sys_comm_msg_register(syscomm_msg_def_t *def);
+syscomm_msg_def_t *sys_comm_msg_get_def(syscomm_msg_type_t type);

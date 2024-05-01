@@ -54,6 +54,7 @@ typedef struct {
     ticks_t stop;
     frame_t last_frame;
     frame_t total_frames;
+    ticks_t elapsed_ticks;
     time_base_t elapsed;
     time_base_t total_elapsed;
     bool is_running;

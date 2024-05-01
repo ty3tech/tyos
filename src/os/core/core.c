@@ -58,6 +58,7 @@ size_t __allocated = 0;
 //     // handle_error(err_type);
 // }
 
+__attribute__((malloc, malloc(tfree, 1)))
 void *talloc(size_t size) {
     void *result = malloc(size);
 
@@ -71,14 +72,6 @@ void *talloc(size_t size) {
     return result;
 }
 
-void *trealloc(void *obj, size_t size) {
-    if (obj == NULL) {
-        return talloc(size);
-    } else {
-        return realloc(obj, size);
-    }
-}
-
 void tfree(void *obj, size_t size) {
     if (obj != NULL) {
         free(obj);
@@ -87,11 +80,23 @@ void tfree(void *obj, size_t size) {
     }
 }
 
+
+void *trealloc(void *obj, size_t size) {
+    if (obj == NULL) {
+        return talloc(size);
+    } else {
+        return realloc(obj, size);
+    }
+}
+
+
+
 // void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len) {
 //     return memcpy(dest + dest_start, src + src_start, len);
 // }
 
 
+__attribute__((malloc, malloc(bytes_free, 1)))
 bytes_t *bytes_alloc(size_t len) {
     bytes_t *bytes = talloc(sizeof(bytes_t));
     bytes_init(bytes, talloc(sizeof(bytes_t)), len);
@@ -120,6 +125,28 @@ code_t bytes_grow(bytes_t *self, size_t add_len) {
 
 code_t bytes_shrink(bytes_t *self, size_t sub_len) {
     return bytes_realloc(self, self->len - sub_len);
+}
+
+bytes_t *bytes_view(bytes_t *self, size_t start, size_t end) {
+    if (self != NULL) {
+        if (end > self->len) {
+            end = self->len;
+        }
+
+        if (start > end) {
+            start = end;
+        }
+
+        size_t len = end - start;
+        if (len > 0) {
+            bytes_t *slice = talloc(sizeof(bytes_t));
+            slice->len = len;
+            slice->buf = self->buf + start;
+            return slice;
+        }
+    }
+    
+    return NULL;
 }
 
 int bytes_free(bytes_t *self) {

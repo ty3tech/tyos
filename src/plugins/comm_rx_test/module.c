@@ -2,7 +2,7 @@
 
 comm_module_t mod = { 
     .base = { 
-        .id = 0xc01d, 
+        .id = 0xc01e, 
         .stop = NULL,
     } 
 };

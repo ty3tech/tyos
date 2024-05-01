@@ -55,7 +55,14 @@
 			"proc.h": "c",
 			"multicore.h": "c",
 			"pll.h": "c",
-			"ssd1309.h": "c"
+			"ssd1309.h": "c",
+			"binn_json.h": "c",
+			"hashit.h": "c",
+			"compare": "c",
+			"type_traits": "c",
+			"ping.h": "c",
+			"binn.h": "c",
+			"serialization.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true
