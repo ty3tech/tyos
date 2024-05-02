@@ -9,7 +9,6 @@ time_base_t __rx_elapsed;
 unsigned int __send_count = 0;
 unsigned int __rx_count = 0;
 byte_t msg_buf[32];
-syscomm_msg_ping_t ping;
 
 void __on_syscomm_rx(void *sender, void *args) {
     debug("__on_uart_rx");
@@ -19,15 +18,15 @@ void __on_syscomm_rx(void *sender, void *args) {
 
     debug("received syscomm message: %s", data->buf);
 
-    syscomm_msg_t *msg = (syscomm_msg_t *)data->buf;
+    // syscomm_msg_t *msg = (syscomm_msg_t *)data->buf;
 
-    debug("msg type=%i, id=%i, timestamp=%i, size=%i", msg->type, msg->id, msg->timestamp, msg->size);
+    // debug("msg type=%i, id=%i, timestamp=%i, size=%i", msg->type, msg->id, msg->timestamp, msg->size);
 
-    if (msg->type == SYSCOMM_MSG_PING) {
-        syscomm_msg_ping_t *ping = (syscomm_msg_ping_t *)msg->impl;
+    // if (msg->type == SYSCOMM_MSG_PING) {
+    //     syscomm_msg_ping_t *ping = (syscomm_msg_ping_t *)msg->impl;
 
-        debug("ping message, cnt=%i", ping->ping_cnt);
-    }
+    //     debug("ping message, cnt=%i", ping->ping_cnt);
+    // }
 }
 
 

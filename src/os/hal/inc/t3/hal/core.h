@@ -11,6 +11,7 @@ typedef struct {
     size_t len;
 } bytes_t;
 
+
 typedef enum {
     // success codes
     CODE_SUCCESS = 0,
@@ -24,6 +25,7 @@ typedef enum {
     CODE_INAVLID_STATE = -5,
     CODE_INAVLID_ACTION = -6,
     CODE_INAVLID_PARAMETER = -7,
+    CODE_INAVLID_DATA = -8,
     CODE_LOCKED = -8,
 } code_t;
 
@@ -89,7 +91,9 @@ extern void *memt3copy(const void *src, size_t src_start, void *dest, size_t des
 
 extern bytes_t *bytes_alloc(size_t len);
 void bytes_init(bytes_t *bytes, byte_t *buf, size_t len);
+void bytes_write(bytes_t *bytes, size_t insert_at, size_t len, byte_t *buf);
 extern code_t bytes_realloc(bytes_t *self, size_t new_len);
 extern code_t bytes_grow(bytes_t *self, size_t add_len);
 extern code_t bytes_shrink(bytes_t *self, size_t sub_len);
+bytes_t *bytes_view(bytes_t *self, size_t start, size_t end);
 extern int bytes_free(bytes_t *self);

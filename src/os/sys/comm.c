@@ -1,4 +1,5 @@
 #include "t3/log.h"
+#include "t3/serialization.h"
 #include "t3/sys/comm.h"
 #include "t3/sys/os.h"
 #include <assert.h>
@@ -26,7 +27,11 @@ hash_t __syscomm_msg_reg = NULL;
 
 #define REG(type) \
     syscomm_msg_def_t *reg = sys_comm_msg_get_def(type); \
-    assert(reg != NULL)
+    if (reg == NULL) { \
+        error(CODE_INAVLID_DATA, "msg has unknown type code: %i", type); \
+        return NULL; \
+    } \
+    // assert(reg != NULL)
 
 
 int __syscomm_msg_id_cmp(void *a, void *b) {
@@ -156,22 +161,26 @@ code_t sys_comm_receive(syscomm_t *comm) {
     int total = 0;
     int read = 0;
     bytes_t *data = comm->recv->input;
+    // bin_reader_t reader = { .data = data, .pos = 0 };
+    bytes_t *reader = bytes_view(data, 0, data->len);
 
     while(1) {
-        read = comm->recv->read(comm->recv, data);
+        read = comm->recv->read(comm->recv, reader);
         // read = comm->recv->read(comm->recv, &__rx_data);
         // read = comm->recv->read(comm->recv, __rx_buf + read, __rx_buf_len - read);
 
         if (read > 0) {
             total += read;
+            reader = bytes_view(data, total, data->len);
             debug("received syscomm message chunk, len=%i", read);
 
-            if (read >= __rx_data.len) {
-                // keep reading
-                bytes_realloc(data, data->len + MSG_BUF_SIZE);
-            } else {
-                break;
-            }
+            // if (read >= __rx_data.len) {
+            // if (total >= __rx_data.len) {
+            //     // keep reading
+            //     bytes_realloc(data, data->len + MSG_BUF_SIZE);
+            // } else {
+            //     break;
+            // }
         } else {
             break;
         }
