@@ -31,6 +31,37 @@ typedef enum {
     GPIO_EDGE_RISE = 0x8u,
 } io_event_t;
 
+
+// RP2040 specific
+// enum gpio_function {
+//     GPIO_FUNC_XIP = 0,
+//     GPIO_FUNC_SPI = 1,
+//     GPIO_FUNC_UART = 2,
+//     GPIO_FUNC_I2C = 3,
+//     GPIO_FUNC_PWM = 4,
+//     GPIO_FUNC_SIO = 5,
+//     GPIO_FUNC_PIO0 = 6,
+//     GPIO_FUNC_PIO1 = 7,
+//     GPIO_FUNC_GPCK = 8,
+//     GPIO_FUNC_USB = 9,
+//     GPIO_FUNC_NULL = 0x1f,
+// };
+
+typedef enum {
+    IO_PIN_FUNC_DEFAULT,
+    IO_PIN_FUNC_UART,
+    IO_PIN_FUNC_SPI,
+    IO_PIN_FUNC_I2C,
+    IO_PIN_FUNC_PWM,
+    IO_PIN_FUNC_GPIO,
+    IO_PIN_FUNC_PIO,
+    IO_PIN_FUNC_CLK,
+    IO_PIN_FUNC_USB,
+    IO_PIN_FUNC_ADC,
+    IO_PIN_FUNC_DAC,
+    IO_PIN_FUNC_UNKNOWN,
+} io_pin_function_t;
+
 // TODO: differentiate between optional and required pins in functions?
 // TODO: rename to pin_num_t 
 #ifdef STM32
@@ -76,6 +107,8 @@ extern bool hal_io_pin_read(pin_number_t pin_num);
 // extern void hal_io_pin_config(pin_number_t pin_num, io_dir_t dir, io_pull_t pull, bool value);
 extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
 extern void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
+extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num);
+extern code_t hal_io_pin_set_function(pin_number_t pin_num, io_pin_function_t current_fx, io_pin_function_t new_fx);
 extern void hal_io_pin_deinit(pin_number_t pin_num);
 
 #ifdef HAL_CAPS_IRQ

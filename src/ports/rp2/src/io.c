@@ -21,6 +21,55 @@ bool __dir_matches(int8_t pico_dir, io_dir_t io_dir) {
     }
 }
 
+enum gpio_function __convert_io_pin_function(io_pin_function_t pin_fx) {
+    switch (pin_fx) {
+        case IO_PIN_FUNC_UART:
+            return GPIO_FUNC_UART;
+        case IO_PIN_FUNC_SPI:
+            return GPIO_FUNC_SPI;
+        case IO_PIN_FUNC_I2C:
+            return GPIO_FUNC_I2C;
+        case IO_PIN_FUNC_PWM:
+            return GPIO_FUNC_PWM;
+        case IO_PIN_FUNC_GPIO:
+        case IO_PIN_FUNC_ADC:
+            return GPIO_FUNC_SIO;
+        case IO_PIN_FUNC_PIO:
+            return GPIO_FUNC_PIO0;
+        case IO_PIN_FUNC_CLK:
+            return GPIO_FUNC_GPCK;
+        case IO_PIN_FUNC_USB:
+            return GPIO_FUNC_USB;
+        default:
+            error(CODE_INAVLID_PARAMETER, "io_pin_function %i not supported on RP2040", pin_fx);
+            return GPIO_FUNC_NULL;
+    }
+}
+
+io_pin_function_t __convert_gpio_function(enum gpio_function gpio_fx) {
+    switch (gpio_fx) {
+        case GPIO_FUNC_UART:
+            return IO_PIN_FUNC_UART;
+        case GPIO_FUNC_SPI:
+            return IO_PIN_FUNC_SPI;
+        case GPIO_FUNC_I2C:
+            return IO_PIN_FUNC_I2C;
+        case GPIO_FUNC_PWM:
+            return IO_PIN_FUNC_PWM;
+        case GPIO_FUNC_SIO:
+            return IO_PIN_FUNC_GPIO;
+        case GPIO_FUNC_PIO0:
+            return IO_PIN_FUNC_PIO;
+        case GPIO_FUNC_GPCK:
+            return IO_PIN_FUNC_CLK;
+        case GPIO_FUNC_USB:
+            return IO_PIN_FUNC_USB;
+        default:
+            error(CODE_INAVLID_PARAMETER, "gpio_function %i not supported on RP2040", gpio_fx);
+            return IO_PIN_FUNC_UNKNOWN;
+    }
+}
+
 void hal_io_pin_init(io_pin_t *pin) {
 #ifndef INIT_UART
     // don't init 0/1 as they are used for UART debugging
@@ -62,6 +111,26 @@ void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull) {
         gpio_pull_down(pin_num);
     } else if (pull == IO_PULL_FLOAT) {
         gpio_disable_pulls(pin_num);
+    }
+}
+
+extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num) {
+    enum gpio_function gpio_fx = gpio_get_function(pin_num);
+    return __convert_gpio_function(gpio_fx);
+}
+
+code_t hal_io_pin_set_function(pin_number_t pin_num, io_pin_function_t current_fx, io_pin_function_t new_fx) {
+    enum gpio_function gpio_fx = __convert_io_pin_function(new_fx);
+
+    if (gpio_fx == GPIO_FUNC_NULL) {
+        return CODE_INAVLID_PARAMETER;
+    } else {
+        if (current_fx != IO_PIN_FUNC_DEFAULT) {
+            hal_io_pin_deinit(pin_num);
+        }
+        gpio_set_function(pin_num, gpio_fx);
+
+        return CODE_SUCCESS;
     }
 }
 

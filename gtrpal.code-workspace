@@ -62,7 +62,8 @@
 			"type_traits": "c",
 			"ping.h": "c",
 			"binn.h": "c",
-			"serialization.h": "c"
+			"serialization.h": "c",
+			"adc.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

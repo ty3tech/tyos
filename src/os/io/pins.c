@@ -1,9 +1,14 @@
 #include "t3/io/pins.h"
-// #include "t3/log.h"
+#include "t3/log.h"
 
 
 //**** GENERAL PIN FUNCTIONS ****//
-static uint32_t never_reset_pins;
+static uint32_t __never_reset_pins;
+// TODO: this will break down on any mcu with more than 64 pins
+static uint64_t __pin_locks = 0;
+static io_pin_function_t __pin_functions[BOARD_PIN_COUNT] = {0};
+static bool __auto_lock_pins = true;
+static bool __allow_override_locks = false;
 
 static bool pin_is_disposed(pin_number_t pin) {
     return pin == IO_PIN_NULL;
@@ -14,7 +19,7 @@ void never_reset_pin_number(uint8_t pin_number) {
     //     return;
     // }
 
-    never_reset_pins |= 1 << pin_number;
+    __never_reset_pins |= 1 << pin_number;
 }
 
 #ifdef HAL_CAPS_GPIO
@@ -71,6 +76,61 @@ void io_pin_set_active(io_pin_t *self, bool value) {
     self->value.set(self, value == self->active_high);
 }
 
+bool io_pin_lock(pin_number_t pin_num) {
+    if (__pin_locks & (1 << pin_num)) {
+        if (__allow_override_locks) {
+            warn("pin %i is already locked", pin_num);
+            return true;
+        } else {
+            error(CODE_LOCKED, "pin %i is already locked", pin_num);
+            return false;
+        }
+    } else {
+        __pin_locks |= 1 << pin_num;
+        return true;
+    }
+}
+
+void io_pin_unlock(pin_number_t pin_num) {
+    __pin_locks &= ~(1 << pin_num);
+}
+
+bool io_pin_is_locked(pin_number_t pin_num) {
+    return __pin_locks & (1 << pin_num);
+}
+
+io_pin_function_t io_pin_get_function(pin_number_t pin_num) {
+    return __pin_functions[pin_num];
+}
+
+bool io_pin_set_function(pin_number_t pin_num, io_pin_function_t function) {
+    if (__auto_lock_pins) {
+        if (!io_pin_lock(pin_num)) {
+            return false;
+        }
+    }
+    io_pin_function_t current = __pin_functions[pin_num];
+
+    if (current == function) {
+        info("pin %i already has function %i, ignoring", pin_num, function);
+        return false;
+    }
+    
+    if (current != IO_PIN_FUNC_DEFAULT) {
+        warn("pin %i already has different function assigned: %i", pin_num, current);
+    }
+
+    code_t result = hal_io_pin_set_function(pin_num, current, function);
+
+    if (result == CODE_SUCCESS) {
+        __pin_functions[pin_num] = function;
+        return true;
+    } else {
+        error(result, "failed to set function %i for pin %i", function, pin_num);
+        return false;
+    }
+}
+
 io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
     io_pin_t *self = talloc(sizeof(io_pin_t));
     return io_pin_init(self, parent, pin, active_high);
@@ -82,6 +142,7 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
     self->last_value = false;
     self->pull = IO_PULL_FLOAT;
     self->dir = IO_DIR_NONE;
+    __pin_functions[pin] = IO_PIN_FUNC_DEFAULT;
     self->parent = parent;
     self->is_active.get = &io_pin_get_active;
     self->is_active.set = &io_pin_set_active;

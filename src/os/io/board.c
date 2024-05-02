@@ -39,6 +39,10 @@ void board_init(board_t *self, bool init_pgpio) {
 #else
 #error "Board specifications must be defined"
 #endif
+
+    for (i = 0; i < BOARD_SPI_COUNT; i++) {
+        self->spi[i].board = self;
+    }
 }
 
 __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {

@@ -41,11 +41,11 @@ else if (n == 1) spi1_inst = inst
 (n == 0 ? 2 : \
 (n == 1 ? 10 : -1))
 
-#define SPI_GET_DEF_TX(n) \
+#define SPI_GET_DEF_MOSI(n) \
 (n == 0 ? 3 : \
 (n == 1 ? 11 : -1))
 
-#define SPI_GET_DEF_RX(n) \
+#define SPI_GET_DEF_MISO(n) \
 (n == 0 ? 4 : \
 (n == 1 ? 12 : -1))
 
@@ -192,26 +192,42 @@ void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
         self->config.phase = SPI_PHASE_0;
         self->config.bitorder = BIT_ORDER_MSB;
 
-        if (self->sck != NULL) {
-            gpio_set_function(self->sck->pin_num, GPIO_FUNC_SPI);
-        } else if (gpio_get_function(SPI_GET_DEF_SCK(inst_num)) != GPIO_FUNC_SPI) {
-            gpio_set_function(SPI_GET_DEF_SCK(inst_num), GPIO_FUNC_SPI);
+       
+        if (self->board != NULL) {
+            if (self->mosi == NULL) {
+                self->mosi = board_get_pin(self->board, SPI_GET_DEF_MOSI(inst_num));
+            }
+            if (self->miso == NULL) {
+                self->miso = board_get_pin(self->board, SPI_GET_DEF_MISO(inst_num));
+            }
+            if (self->cs == NULL) {
+                self->cs = board_get_pin(self->board, SPI_GET_DEF_CS(inst_num));
+            }
+            if (self->sck == NULL) {
+                self->sck = board_get_pin(self->board, SPI_GET_DEF_SCK(inst_num));
+            }
         }
+        
         // TODO: need a system to record what pins are in use and for what purpose so we don't accidentally overwrite them.
+        if (self->sck != NULL) {
+            io_pin_set_function(self->sck->pin_num, IO_PIN_FUNC_SPI);
+        } else if (!io_pin_is_locked(SPI_GET_DEF_SCK(inst_num))) {
+            io_pin_set_function(SPI_GET_DEF_SCK(inst_num), IO_PIN_FUNC_SPI);
+        }
         if (self->mosi != NULL) {
-            gpio_set_function(self->mosi->pin_num, GPIO_FUNC_SPI);
-        } else if (gpio_get_function(SPI_GET_DEF_TX(inst_num)) != GPIO_FUNC_SPI) {
-            gpio_set_function(SPI_GET_DEF_TX(inst_num), GPIO_FUNC_SPI);
+            io_pin_set_function(self->mosi->pin_num, IO_PIN_FUNC_SPI);
+        } else if (!io_pin_is_locked(SPI_GET_DEF_MOSI(inst_num))) {
+            io_pin_set_function(SPI_GET_DEF_MOSI(inst_num), IO_PIN_FUNC_SPI);
         }
         if (self->miso != NULL) {
-            gpio_set_function(self->miso->pin_num, GPIO_FUNC_SPI);
-        } else if (gpio_get_function(SPI_GET_DEF_RX(inst_num)) != GPIO_FUNC_SPI) {
-            gpio_set_function(SPI_GET_DEF_RX(inst_num), GPIO_FUNC_SPI);
+            io_pin_set_function(self->miso->pin_num, IO_PIN_FUNC_SPI);
+        } else if (!io_pin_is_locked(SPI_GET_DEF_MISO(inst_num))) {
+            io_pin_set_function(SPI_GET_DEF_MISO(inst_num), IO_PIN_FUNC_SPI);
         }
         if (self->cs != NULL) {
-            gpio_set_function(self->cs->pin_num, GPIO_FUNC_SPI);
-        } else if (gpio_get_function(SPI_GET_DEF_CS(inst_num)) != GPIO_FUNC_SPI) {
-            gpio_set_function(SPI_GET_DEF_CS(inst_num), GPIO_FUNC_SPI);
+            io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_SPI);
+        } else if (!io_pin_is_locked(SPI_GET_DEF_CS(inst_num))) {
+            io_pin_set_function(SPI_GET_DEF_CS(inst_num), IO_PIN_FUNC_SPI);
         }
 
         stream_init(&self->stream);

@@ -23,8 +23,11 @@ typedef enum {
     CODE_INAVLID_SIZE = -4,
     CODE_INAVLID_STATE = -5,
     CODE_INAVLID_ACTION = -6,
+    CODE_INAVLID_PARAMETER = -7,
+    CODE_LOCKED = -8,
 } code_t;
 
+struct __board;
 
 // PROPERTIES
 #define prop(Tval, Tobj, name) \

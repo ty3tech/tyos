@@ -52,6 +52,7 @@ typedef struct {
     io_pin_t *cs;
     stream_t stream;
     baudrate_t actual_baudrate;
+    struct __board *board;
     void *impl;
     struct __irq irq_rx;
 } spi_t;

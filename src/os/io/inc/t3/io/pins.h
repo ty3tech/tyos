@@ -10,6 +10,9 @@ typedef struct __led {
 } led_t;
 
 
+// TODO: idea: remote/proxy pins, able to remote control pin on separate board/mcu as if it were local
+
+
 //**** PIN FUNCTIONS ****//
 void never_reset_pin_number(uint8_t pin_number);
 
@@ -24,6 +27,11 @@ bool io_pin_get_value(io_pin_t *self);
 bool io_pin_get_active(io_pin_t *self);
 void io_pin_set_active(io_pin_t *self, bool value);
 void io_pin_toggle(io_pin_t *self);
+bool io_pin_lock(pin_number_t pin_num);
+void io_pin_unlock(pin_number_t pin_num);
+bool io_pin_is_locked(pin_number_t pin_num);
+io_pin_function_t io_pin_get_function(pin_number_t pin_num);
+bool io_pin_set_function(pin_number_t pin_num, io_pin_function_t function);
 io_pin_t * io_pin_output(io_pin_t *self, bool active_high, bool init_value);
 io_pin_t * io_pin_input(io_pin_t *self, bool active_high, io_pull_t pull);
 void io_pin_dispose(io_pin_t *pin);
