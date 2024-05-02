@@ -97,33 +97,39 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     return serializer_end_write(serializer);
 }
 
-syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
-    bytes_t *data = serializer->data;
-    binn_load_ex(data->buf, data->len, &serializer->bin);
-    binn *obj = &serializer->bin;
-    syscomm_msg_t *msg = (syscomm_msg_t*)malloc(sizeof(syscomm_msg_t));
+syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) {
+    if (data == NULL) {
+        data = serializer->data;
+    }
+    binn_load_ex(data->buf, data->len, &serializer->binn);
+    binn *obj = &serializer->binn;
+    syscomm_msg_t *msg = (syscomm_msg_t*)malloc(data->len);
     REG(msg->type);
 
-    int read = 0;
+    serializer_read(serializer, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id);
+    serializer_read(serializer, "id", BINN_UNSIGNED_INT, &msg->id);
+    serializer_read(serializer, "type", BINN_UNSIGNED_INT, &msg->type);
+    serializer_read(serializer, "timestamp", BINN_UNSIGNED_INT, &msg->timestamp);
+    serializer_read(serializer, "size", BINN_UNSIGNED_INT, &reg->size);
 
-    binn_object_get(obj, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id, &read);
-    binn_object_get(obj, "id", BINN_UNSIGNED_INT, &msg->id, &read);
-    binn_object_get(obj, "type", BINN_UNSIGNED_INT, &msg->type, &read);
-    binn_object_get(obj, "timestamp", BINN_UNSIGNED_INT, &msg->timestamp, &read);
-    binn_object_get(obj, "size", BINN_UNSIGNED_INT, &reg->size, &read);
-
-    switch (msg->type) {
-        case SYSCOMM_MSG_PING:
-            syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)malloc(sizeof(syscomm_msg_ping_t));
-            binn_object_get(obj, "ping_cnt", BINN_UNSIGNED_INT, &ping->ping_cnt, NULL);
-            msg->impl = ping;
-            break;
-        default:
-            warn("unknown syscomm message type %i", msg->type);
-            break;
+    if (reg->deserialize != NULL) {
+        reg->deserialize(msg, serializer);
+    } else {
+        warn("no deserialization function provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     }
 
-    binn_free(obj);
+    // switch (msg->type) {
+    //     case SYSCOMM_MSG_PING:
+    //         syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)malloc(sizeof(syscomm_msg_ping_t));
+    //         binn_object_get(obj, "ping_cnt", BINN_UNSIGNED_INT, &ping->ping_cnt, NULL);
+    //         msg->impl = ping;
+    //         break;
+    //     default:
+    //         warn("unknown syscomm message type %i", msg->type);
+    //         break;
+    // }
+
+    // binn_free(obj);
 
     return msg;
 }
@@ -131,20 +137,7 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     bytes_t *data = syscomm_msg_serialize(msg, &comm->msg_serializer);
 
-    // if (msg->serialize != NULL) {
-    //     data = comm->send->output = msg->serialize(msg, comm->send->output);
-    // } else if (msg->size > 0) {
-    //     data = bytes_alloc(msg->size);
-    //     data->len = msg->size;
-    //     data->buf = (byte_t*)msg->impl;
-    // } else {
-    //     raise_error_msgf("failed to serialize syscomm message id=%i, type=%i. no serialization function or size provided", msg->id, msg->type);
-    //     return CODE_ERROR;
-    // }
-
-    // byte_t *tmp = msg->impl;
-
-    debug("sending syscomm message, len %i: %s", comm->msg_serializer.bin.used_size, data->buf);
+    debug("sending syscomm message, len %i: %s", comm->msg_serializer.binn.used_size, data->buf);
     int written = comm->send->write(comm->send, data);
 
     code_t result;
@@ -156,19 +149,17 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
         result = CODE_SUCCESS;
     }
 
-    // if (data != comm->send->output) {
-    //     bytes_free(data);
-    // }
-
     return result;
 }
 
 code_t sys_comm_receive(syscomm_t *comm) {
     int total = 0;
     int read = 0;
+    bytes_t *data = comm->recv->input;
 
     while(1) {
-        read = comm->recv->read(comm->recv, &__rx_data);
+        read = comm->recv->read(comm->recv, data);
+        // read = comm->recv->read(comm->recv, &__rx_data);
         // read = comm->recv->read(comm->recv, __rx_buf + read, __rx_buf_len - read);
 
         if (read > 0) {
@@ -177,7 +168,7 @@ code_t sys_comm_receive(syscomm_t *comm) {
 
             if (read >= __rx_data.len) {
                 // keep reading
-                bytes_realloc(&__rx_data, __rx_data.len + MSG_BUF_SIZE);
+                bytes_realloc(data, data->len + MSG_BUF_SIZE);
             } else {
                 break;
             }
@@ -187,8 +178,9 @@ code_t sys_comm_receive(syscomm_t *comm) {
     }
     
     if (total > 0) {
-        debug("received syscomm message, len %i: %s", read, __rx_buf);
+        debug("received syscomm message, len %i: %s", read, data->buf);
 
+        syscomm_msg_deserialize(&comm->msg_serializer, data);
         return sys_comm_msg_received(comm, (syscomm_msg_t*)__rx_buf);
     } else {
         return CODE_NO_DATA;

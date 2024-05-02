@@ -16,9 +16,9 @@ typedef enum {
 
 typedef struct {
     bytes_t *data; // the backend storage buffer for the serializer
-    bytes_t obj; // the current object being serialized/deserialized
+    bytes_t *obj; // the current object being serialized/deserialized
     unsigned int pos;
-    binn bin;
+    binn binn;
     serializer_state_t state;
 } serializer_t;
 
@@ -27,4 +27,5 @@ void serializer_init(serializer_t *self, bytes_t *data);
 void serializer_begin_write(serializer_t *self, unsigned int size);
 bytes_t *serializer_end_write(serializer_t *self);
 void serializer_write(serializer_t *self, const char *name, int data_type, void *pvalue, unsigned int size);
-void serializer_begin_read(serializer_t *self, unsigned int size);
+void serializer_begin_read(serializer_t *self, bytes_t *data);
+void serializer_read(serializer_t *self, const char *key, int type, void *pvalue);

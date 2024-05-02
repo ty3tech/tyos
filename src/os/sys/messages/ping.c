@@ -3,7 +3,7 @@
 #include "t3/lib/binn/binn.h"
 
 code_t __serialize(syscomm_msg_t *msg, serializer_t *serializer);
-code_t __deserialize(syscomm_msg_t *base, serializer_t *serializer);
+code_t __deserialize(syscomm_msg_t *msg, serializer_t *serializer);
 
 
 syscomm_msg_def_t __msg_reg = {
@@ -23,11 +23,11 @@ code_t __serialize(syscomm_msg_t *msg, serializer_t *serializer) {
 }
 
 
-code_t __deserialize(syscomm_msg_t *base, serializer_t *serializer) {
-    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)base;
-    binn *obj = &serializer->bin;
-    binn_object_get_uint32(obj, "ping_cnt", &self->ping_cnt);
-    base->impl = self;
+code_t __deserialize(syscomm_msg_t *msg, serializer_t *serializer) {
+    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)msg;
+    binn *obj = &serializer->binn;
+    serializer_read(serializer, "ping_cnt", BINN_UNSIGNED_INT, &self->ping_cnt);
+    msg->impl = self;
     return CODE_SUCCESS;
 }
 
