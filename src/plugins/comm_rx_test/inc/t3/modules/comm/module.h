@@ -11,7 +11,7 @@
 
 typedef struct {
     module_t base;
-    uart_t *uart;
+    uart_t *uart_rx;
     spi_t *spi_rx;
     io_pin_t *cs;
     proc_t proc_rx;

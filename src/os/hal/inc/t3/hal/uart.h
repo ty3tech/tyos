@@ -7,7 +7,6 @@
 #include "t3/hal/irq.h"
 
 
-
 typedef struct {
     baudrate_t baud;
     serial_databits_t bit_size;
@@ -21,6 +20,9 @@ typedef struct __uart {
     inst_num_t inst_num;
     uart_config_t *config;
     baudrate_t baud_actual;
+    io_pin_t *tx;
+    io_pin_t *rx;
+    struct __board *board;
     struct __irq irq_rx;
 } uart_t;
 

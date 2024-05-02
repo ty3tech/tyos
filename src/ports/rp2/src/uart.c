@@ -1,6 +1,7 @@
 #include "t3/rp2/core.h"
 #include "t3/hal/uart.h"
 #include "t3/io/irq.h"
+#include "t3/io/board.h"
 #include "hardware/uart.h"
 #include "t3/io/stream.h"
 
@@ -32,6 +33,14 @@ else if (n == 1) uart1_inst = inst
 (n == 0 ? uart0_inst : \
 (n == 1 ? uart1_inst : NULL))
 
+#define UART_GET_DEF_TX(n) \
+(n == 0 ? 0 : \
+(n == 1 ? 4 : -1))
+
+#define UART_GET_DEF_RX(n) \
+(n == 0 ? 1 : \
+(n == 1 ? 5 : -1))
+
 uart_t *uart0_inst = NULL;
 uart_t *uart1_inst = NULL;
 
@@ -61,13 +70,18 @@ int __uart_stream_read(stream_t *stream, bytes_t *data) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
-    if (data->buf == NULL) {
-        data->buf = (byte_t *)stream->input;
+    if (data == NULL) {
+        data = (bytes_t *)stream->input;
     }
 
-    uart_read_blocking(inst, data->buf, data->len);
+    int read = 0;
 
-    return data->len;
+    while (uart_is_readable(inst)) {
+        byte_t b = uart_getc(inst);
+        data->buf[read++] = b;
+    }
+
+    return read;
 }
 
 int __uart_stream_write(stream_t *stream, bytes_t *data) {
@@ -185,6 +199,26 @@ int hal_uart_init(uart_t *self, inst_num_t inst_num, uart_config_t *config) {
     }
 
     self->inst_num = inst_num;
+
+    if (self->board != NULL) {
+        if (self->tx == NULL) {
+            self->tx = board_get_pin(self->board, UART_GET_DEF_TX(inst_num));
+        }
+        if (self->rx == NULL) {
+            self->rx = board_get_pin(self->board, UART_GET_DEF_RX(inst_num));
+        }
+    }
+
+    if (self->tx != NULL) {
+        io_pin_set_function(self->tx->pin_num, IO_PIN_FUNC_UART);
+    } else if (!io_pin_is_locked(UART_GET_DEF_TX(inst_num))) {
+        io_pin_set_function(UART_GET_DEF_TX(inst_num), IO_PIN_FUNC_UART);
+    }
+    if (self->rx != NULL) {
+        io_pin_set_function(self->rx->pin_num, IO_PIN_FUNC_UART);
+    } else if (!io_pin_is_locked(UART_GET_DEF_RX(inst_num))) {
+        io_pin_set_function(UART_GET_DEF_RX(inst_num), IO_PIN_FUNC_UART);
+    }
 
     uart_set_translate_crlf(inst, false);
 

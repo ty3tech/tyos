@@ -22,6 +22,8 @@
     "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
     "files.associations": {
         "comm.h": "c",
-        "serialization.h": "c"
+        "serialization.h": "c",
+        "irq.h": "c",
+        "uart.h": "c"
     }
 }

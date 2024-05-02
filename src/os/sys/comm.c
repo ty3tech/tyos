@@ -163,16 +163,16 @@ code_t sys_comm_receive(syscomm_t *comm) {
     int read = 0;
     bytes_t *data = comm->recv->input;
     // bin_reader_t reader = { .data = data, .pos = 0 };
-    bytes_t *reader = bytes_view(data, 0, data->len);
+    // bytes_t *reader = bytes_view(data, 0, data->len);
 
-    while(1) {
-        read = comm->recv->read(comm->recv, reader);
+    // while(1) {
+        read = comm->recv->read(comm->recv, data);
         // read = comm->recv->read(comm->recv, &__rx_data);
         // read = comm->recv->read(comm->recv, __rx_buf + read, __rx_buf_len - read);
 
         if (read > 0) {
             total += read;
-            reader = bytes_view(data, total, data->len);
+            // reader = bytes_view(data, total, data->len);
             debug("received syscomm message chunk, len=%i", read);
 
             // if (read >= __rx_data.len) {
@@ -182,10 +182,10 @@ code_t sys_comm_receive(syscomm_t *comm) {
             // } else {
             //     break;
             // }
-        } else {
-            break;
-        }
-    }
+        } //else {
+        //     break;
+        // }
+    // }
     
     if (total > 0) {
         debug("received syscomm message, len %i: %s", read, data->buf);

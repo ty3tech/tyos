@@ -1,6 +1,7 @@
 #include "t3/modules/comm/module.h"
 #include "t3/io/board.h"
 #include "t3/io/irq.h"
+#include "t3/io/uart.h"
 #include "t3/rand.h"
 
 time_prec_t __prec = TIME_PREC_MS;
@@ -64,23 +65,28 @@ code_t __receive_messages() {
 void comm_init() {
     debug("comm_init");
 
-    mod.spi_rx = board_get_spi(mod.base.sys->board, 1);
+    mod.uart_rx = board_get_uart(mod.base.sys->board, 1);
+    uart_initialize(mod.uart_rx, 1, NULL);
 
-    spi_init_inst_num(mod.spi_rx, 1);
+    irq_enable(&mod.uart_rx->irq_rx);
+    event_subscribe(&mod.uart_rx->irq_rx.on_trigger, __on_syscomm_rx);
+    // mod.spi_rx = board_get_spi(mod.base.sys->board, 1);
+
+    // spi_init_inst_num(mod.spi_rx, 1);
     
-    mod.spi_rx->config.mode = SPI_MODE_SLAVE;
-    spi_configure(mod.spi_rx);
+    // mod.spi_rx->config.mode = SPI_MODE_SLAVE;
+    // spi_configure(mod.spi_rx);
 
 
-    irq_enable(&mod.spi_rx->irq_rx);
+    // irq_enable(&mod.spi_rx->irq_rx);
 
-    event_subscribe(&mod.spi_rx->irq_rx.on_trigger, &__on_syscomm_rx);
+    // event_subscribe(&mod.spi_rx->irq_rx.on_trigger, &__on_syscomm_rx);
 }
 
 code_t comm_get_streams(stream_t **send, stream_t **recv) {
     // *send = &mod.spi_tx->stream;
-    *recv = &mod.spi_rx->stream;
-
+    // *recv = &mod.spi_rx->stream;
+    *recv = &mod.uart_rx->stream;
     return CODE_SUCCESS;
 }
 
@@ -100,7 +106,10 @@ void comm_update() {
         __rx_elapsed = 0;
     }
 
-    while (mod.spi_rx->cs->value.get(mod.spi_rx->cs) == false) {
-            sys_comm_receive(&mod.base.sys->comm);
-        }
+    sys_comm_receive(&mod.base.sys->comm);
+
+
+    // while (mod.spi_rx->cs->value.get(mod.spi_rx->cs) == false) {
+    //     sys_comm_receive(&mod.base.sys->comm);
+    // }
 }
