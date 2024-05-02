@@ -9,7 +9,7 @@ void __uart0_irq_handler();
 void __uart1_irq_handler();
 
 
-#define UART_STREAM_BUF_SIZE 32
+#define UART_STREAM_BUF_SIZE 256
 
 
 #define UART_IMPL(n) \
@@ -142,44 +142,67 @@ void __uart_irq_init(uart_t *self) {
     event_init(&self->irq_rx.on_trigger);
 }
 
+uart_config_t *__uart_config_default() {
+    uart_config_t *config = talloc(sizeof(uart_config_t));
+    config->baud = 115200;
+    config->bit_size = SERIAL_DATABITS_8;
+    config->parity = SERIAL_PARITY_NONE;
+    config->stop_bits = SERIAL_STOP_BITS_1;
+    return config;
+
+}
+
 int hal_uart_init(uart_t *self, inst_num_t inst_num, uart_config_t *config) {
     uart_inst_t *inst = UART_IMPL(inst_num);
-
-    if (!uart_is_enabled(inst)) {
-        raise_error_msgf("uart%i is not enabled", inst_num);
-        return -1;
-    } else {
-        stream_init(&self->stream);
-        self->stream.impl = self;
-        self->stream.input = bytes_alloc(UART_STREAM_BUF_SIZE);
-        self->stream.output = bytes_alloc(UART_STREAM_BUF_SIZE);
-        self->stream.read_byte = &__uart_stream_read_byte;
-        self->stream.write_byte = &__uart_stream_write_byte;
-        self->stream.read = &__uart_stream_read;
-        self->stream.write = &__uart_stream_write;
-        self->stream.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
-
-        self->impl = inst;
-        self->config = config;
-        self->baud_actual = uart_init(inst, config->baud);
-        self->inst_num = inst_num;
-
-        UART_SET_INST(inst_num, self);
-        
-        uart_set_hw_flow(inst, false, false);
-        uart_set_fifo_enabled(inst, false);
-
-        // these are the rp2 defaults, if config is different then update
-        if (config->bit_size != SERIAL_DATABITS_8 || 
-            config->parity != SERIAL_PARITY_NONE || 
-            config->stop_bits != SERIAL_STOP_BITS_1) {
-            uart_set_format(inst, config->bit_size, config->stop_bits, (uart_parity_t)config->parity);
-        }
-
-        __uart_irq_init(self);
-
-        return 0;
+    
+    if (uart_is_enabled(inst)) {
+        warn("uart%i is already enabled", inst_num);
     }
+
+    if (config == NULL) {
+        config = __uart_config_default();
+    }
+    
+    stream_init(&self->stream);
+    self->stream.impl = self;
+    self->stream.input = bytes_alloc(UART_STREAM_BUF_SIZE);
+    self->stream.output = bytes_alloc(UART_STREAM_BUF_SIZE);
+    self->stream.read_byte = &__uart_stream_read_byte;
+    self->stream.write_byte = &__uart_stream_write_byte;
+    self->stream.read = &__uart_stream_read;
+    self->stream.write = &__uart_stream_write;
+    self->stream.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+
+    self->impl = inst;
+    self->config = config;
+    self->baud_actual = uart_init(inst, config->baud);
+
+    if (self->baud_actual == 0) {
+        error(CODE_ERROR, "uart%i failed to initialize", inst_num);
+        return CODE_ERROR;
+    } else if (self->baud_actual != config->baud) {
+        warn("uart%i baud rate set to %i, requested %i", inst_num, self->baud_actual, config->baud);
+    }
+
+    self->inst_num = inst_num;
+
+    uart_set_translate_crlf(inst, false);
+
+    UART_SET_INST(inst_num, self);
+    
+    uart_set_hw_flow(inst, false, false);
+    uart_set_fifo_enabled(inst, false);
+
+    // these are the rp2 defaults, if config is different then update
+    if (config->bit_size != SERIAL_DATABITS_8 || 
+        config->parity != SERIAL_PARITY_NONE || 
+        config->stop_bits != SERIAL_STOP_BITS_1) {
+        uart_set_format(inst, config->bit_size, config->stop_bits, (uart_parity_t)config->parity);
+    }
+
+    __uart_irq_init(self);
+
+    return 0;
 }
 
 code_t uart_irq_rx_enable(irq_t *irq) {

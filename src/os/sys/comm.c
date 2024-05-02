@@ -63,6 +63,7 @@ void sys_comm_msg_init(syscomm_msg_t *msg, void *impl, syscomm_msg_type_t type) 
     msg->timestamp = sys.clk.ticks;
     msg->impl = impl;
 
+    // TODO: abstract hashit implementation
     syscomm_msg_def_t *reg = hashit_lookup(__syscomm_msg_reg, &type);
 }
 
@@ -86,6 +87,7 @@ syscomm_msg_def_t *sys_comm_msg_get_def(syscomm_msg_type_t type) {
 bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     REG(msg->type);
 
+    serializer_init(serializer, sys.comm.send->output);
     serializer_begin_write(serializer, reg->size);
     serializer_write(serializer, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id, sizeof(msg->sys_id));
     serializer_write(serializer, "id", BINN_UNSIGNED_INT, &msg->id, sizeof(msg->id));
@@ -104,10 +106,9 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
 
 syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) {
     if (data == NULL) {
-        data = serializer->data;
+        data = sys.comm.send->input;
     }
-    binn_load_ex(data->buf, data->len, &serializer->binn);
-    binn *obj = &serializer->binn;
+    serializer_init(serializer, data);
     syscomm_msg_t *msg = (syscomm_msg_t*)malloc(data->len);
     REG(msg->type);
 

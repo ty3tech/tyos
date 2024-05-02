@@ -38,4 +38,7 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     t3_sys
 )
 
+pico_enable_stdio_usb(${HAL_LIB_NAME} 0)
+pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
+
 endsection()

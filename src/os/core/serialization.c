@@ -26,7 +26,8 @@ void serializer_init(serializer_t *self, bytes_t *data) {
         self->data = data;
     }
 
-    self->obj = NULL;
+    bytes_init(&self->obj, NULL, 0);
+    binn_load_ex(data->buf, data->len, &self->binn);
 }
 
 void serializer_begin_write(serializer_t *self, unsigned int size) {
@@ -39,14 +40,14 @@ void serializer_begin_write(serializer_t *self, unsigned int size) {
 
 bytes_t *serializer_end_write(serializer_t *self) {
     self->state = SERIALIZER_STATE_IDLE;
-    bytes_init(self->obj, binn_ptr(&self->binn), binn_size(&self->binn));
-    return self->obj;
+    bytes_init(&self->obj, binn_ptr(&self->binn), binn_size(&self->binn));
+    return &self->obj;
 }
 
 void serializer_begin_read(serializer_t *self, bytes_t *data) {
     if (__validate(self, binn_load_ex(data->buf, data->len, &self->binn))) {
         self->state = SERIALIZER_STATE_BEGIN_READ;
-        self->obj = data;
+        bytes_init(&self->obj, binn_ptr(&self->binn), binn_size(&self->binn));
         self->pos = 0;
     }
 }

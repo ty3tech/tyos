@@ -21,7 +21,7 @@ typedef struct {
 
 typedef struct {
     bytes_t *data; // the backend storage buffer for the serializer
-    bytes_t *obj; // the current object being serialized/deserialized
+    bytes_t obj; // the current object being serialized/deserialized
     unsigned int pos;
     binn binn;
     serializer_state_t state;

@@ -1,5 +1,6 @@
 #include "t3/modules/comm/module.h"
 #include "t3/io/board.h"
+#include "t3/io/uart.h"
 #include "t3/io/irq.h"
 #include "t3/rand.h"
 #include "t3/sys/messages/ping.h"
@@ -14,7 +15,7 @@ syscomm_msg_ping_t ping;
 
 void __generate_send() {
     __send_elapsed = 0;
-    __send_delay = rand_time(2000, 4000);
+    __send_delay = 2000; // rand_time(5000, 5000);
 
     debug("__generate_send, delay=%lf", __send_delay);
 }
@@ -22,14 +23,17 @@ void __generate_send() {
 void comm_init() {
     debug("comm_init");
 
-    mod.spi_tx = board_get_spi(mod.base.sys->board, 0);
-
-    spi_init_inst_num(mod.spi_tx, 0);
+    mod.uart_tx = board_get_uart(mod.base.sys->board, 1);
+    uart_initialize(mod.uart_tx, 1, NULL);
     
-    mod.spi_tx->config.mode = SPI_MODE_MASTER;
-    spi_configure(mod.spi_tx);
+    
+    // mod.spi_tx = board_get_spi(mod.base.sys->board, 0);
 
-    mod.cs = board_get_pin(mod.base.sys->board, 2);
+    // spi_init_inst_num(mod.spi_tx, 0);
+    
+    // mod.spi_tx->config.mode = SPI_MODE_MASTER;
+    // spi_configure(mod.spi_tx);
+
 
     // mod.uart = board_get_uart(mod.base.sys->board, 1);
     // irq_enable(&mod.uart->irq_rx);
@@ -37,7 +41,8 @@ void comm_init() {
 }
 
 code_t comm_get_streams(stream_t **send, stream_t **recv) {
-    *send = &mod.spi_tx->stream;
+    *send = &mod.uart_tx->stream;
+    // *send = &mod.spi_tx->stream;
 
     return CODE_SUCCESS;
 }
@@ -65,11 +70,11 @@ void comm_update() {
         ping.base.id = __send_count;
         ping.base.timestamp = mod.base.sys->clk.elapsed;
 
-        mod.spi_tx->cs->value.set(mod.spi_tx->cs, false);
+        // mod.spi_tx->cs->value.set(mod.spi_tx->cs, false);
         
         sys_comm_send(&mod.base.sys->comm, &ping.base);
 
-        mod.spi_tx->cs->value.set(mod.spi_tx->cs, true);
+        // mod.spi_tx->cs->value.set(mod.spi_tx->cs, true);
 
         __send_count++;
 
