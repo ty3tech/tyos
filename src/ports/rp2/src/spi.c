@@ -192,7 +192,6 @@ void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
         self->config.phase = SPI_PHASE_0;
         self->config.bitorder = BIT_ORDER_MSB;
 
-       
         if (self->board != NULL) {
             if (self->mosi == NULL) {
                 self->mosi = board_get_pin(self->board, SPI_GET_DEF_MOSI(inst_num));

@@ -65,28 +65,17 @@ code_t __receive_messages() {
 void comm_init() {
     debug("comm_init");
 
-    // mod.spi_tx = board_get_spi(mod.base.sys->board, 0);
     mod.spi_rx = board_get_spi(mod.base.sys->board, 1);
 
-    // spi_init_inst_num(mod.spi_tx, 0);
     spi_init_inst_num(mod.spi_rx, 1);
     
     mod.spi_rx->config.mode = SPI_MODE_SLAVE;
     spi_configure(mod.spi_rx);
 
-    // mod.spi_tx->config.mode = SPI_MODE_MASTER;
-    // spi_configure(mod.spi_tx);
 
     irq_enable(&mod.spi_rx->irq_rx);
 
-    mod.cs = board_get_pin(mod.base.sys->board, 13);
-
-    // mod.uart = board_get_uart(mod.base.sys->board, 1);
-    // irq_enable(&mod.uart->irq_rx);
-
     event_subscribe(&mod.spi_rx->irq_rx.on_trigger, &__on_syscomm_rx);
-
-    // proc_init(&mod.proc_rx, 0, 1, &__receive_messages);
 }
 
 code_t comm_get_streams(stream_t **send, stream_t **recv) {
@@ -105,41 +94,14 @@ void comm_start() {
 }
 
 void comm_update() {
-    // debug("comm_update");
-
     __rx_elapsed += time_convert(mod.base.sys->clk.elapsed, mod.base.sys->clk.prec, __prec);
 
     if (__rx_elapsed >= __rx_msg_delay) {
         debug("recieved %i total messages", __rx_count);
-
-        // sprintf(msg_buf, "syscomm message %d", __send_count);
-        // ping.ping_cnt = __send_count;
-        // ping.base.id = __send_count;
-        // ping.base.timestamp = mod.base.sys->clk.elapsed;
-
-        // syscomm_msg_ping_t ping = {
-        //     .base = {
-        //         .sys_id = mod.base.sys->id,
-        //         .id = __send_count,
-        //         .type = SYSCOMM_MSG_PING,
-        //         .timestamp = mod.base.sys->clk.elapsed,
-        //         .size = sizeof(syscomm_msg_ping_t),
-        //         .serialize = NULL,
-        //         .impl = msg_buf
-        //     },
-        //     .ping_cnt = __send_count
-        // };
-        // ping.base.impl = &ping;
-        
-        // sys_comm_send(&mod.base.sys->comm, &ping.base);
-
-        // bytes_t *data_in = (bytes_t*)mod.base.sys->comm.recv->input;
-
-        // sys_comm_msg_received(&mod.base.sys->comm, (syscomm_msg_t*)data_in->buf);
-        sys_comm_receive(&mod.base.sys->comm);
-
         __rx_elapsed = 0;
-
-        // __generate_send();
     }
+
+    while (mod.spi_rx->cs->value.get(mod.spi_rx->cs) == false) {
+            sys_comm_receive(&mod.base.sys->comm);
+        }
 }

@@ -26,11 +26,8 @@ void comm_init() {
 
     spi_init_inst_num(mod.spi_tx, 0);
     
-    // mod.spi_rx->config.mode = SPI_MODE_SLAVE;
-    // spi_configure(mod.spi_rx);
-
-    // mod.spi_tx->config.mode = SPI_MODE_MASTER;
-    // spi_configure(mod.spi_tx);
+    mod.spi_tx->config.mode = SPI_MODE_MASTER;
+    spi_configure(mod.spi_tx);
 
     mod.cs = board_get_pin(mod.base.sys->board, 2);
 
@@ -68,11 +65,11 @@ void comm_update() {
         ping.base.id = __send_count;
         ping.base.timestamp = mod.base.sys->clk.elapsed;
 
-        mod.cs->value.set(mod.cs, false);
+        mod.spi_tx->cs->value.set(mod.spi_tx->cs, false);
         
         sys_comm_send(&mod.base.sys->comm, &ping.base);
 
-        mod.cs->value.set(mod.cs, true);
+        mod.spi_tx->cs->value.set(mod.spi_tx->cs, true);
 
         __send_count++;
 
