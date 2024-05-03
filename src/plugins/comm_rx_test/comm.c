@@ -66,7 +66,9 @@ void comm_init() {
     debug("comm_init");
 
     mod.uart_rx = board_get_uart(mod.base.sys->board, 1);
-    uart_initialize(mod.uart_rx, 1, NULL);
+    mod.uart_rx->tx = board_get_pin(mod.base.sys->board, 8);
+    mod.uart_rx->rx = board_get_pin(mod.base.sys->board, 9);
+    uart_init_inst(mod.uart_rx, 1, NULL);
 
     irq_enable(&mod.uart_rx->irq_rx);
     event_subscribe(&mod.uart_rx->irq_rx.on_trigger, __on_syscomm_rx);

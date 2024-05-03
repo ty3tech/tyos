@@ -1,6 +1,7 @@
 #include "t3/io/board.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
+#include "t3/io/uart.h"
 #include "t3/log.h"
 
 
@@ -42,6 +43,13 @@ void board_init(board_t *self, bool init_pgpio) {
 
     for (i = 0; i < BOARD_SPI_COUNT; i++) {
         self->spi[i].board = self;
+    }
+
+    for (i = 0; i < BOARD_UART_COUNT; i++) {
+        uart_t *uart = &self->uart[i];
+        uart_reset(uart);
+        uart->board = self;
+        uart->inst_num = i;
     }
 }
 

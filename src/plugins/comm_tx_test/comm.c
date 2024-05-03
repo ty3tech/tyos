@@ -24,7 +24,9 @@ void comm_init() {
     debug("comm_init");
 
     mod.uart_tx = board_get_uart(mod.base.sys->board, 1);
-    uart_initialize(mod.uart_tx, 1, NULL);
+    mod.uart_tx->tx = board_get_pin(mod.base.sys->board, 4);
+    mod.uart_tx->rx = board_get_pin(mod.base.sys->board, 5);
+    uart_init_inst(mod.uart_tx, 1, NULL);
     
     
     // mod.spi_tx = board_get_spi(mod.base.sys->board, 0);

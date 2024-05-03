@@ -73,6 +73,8 @@ typedef int32_t pin_opt_t;
 typedef uint32_t pin_req_t;
 typedef unsigned char inst_num_t;
 
+#define INVALID_INST_NUM 0xff
+
 typedef uint32_t adc_channel_t;
 
 static const pin_number_t IO_PIN_NULL = -1;
