@@ -13,15 +13,18 @@ byte_t msg_buf[32];
 
 void __on_syscomm_rx(void *sender, void *args) {
     debug("__on_uart_rx");
-    __rx_count++;
-    irq_t *irq = (irq_t *)sender;
-    bytes_t *data = (bytes_t *)args;
 
-    debug("received syscomm message len=%i: %s", data->len, data->buf);
+    sys_comm_receive(&sys.comm);
 
-    syscomm_msg_t *msg = (syscomm_msg_t *)data->buf;
+    // __rx_count++;
+    // irq_t *irq = (irq_t *)sender;
+    // bytes_t *data = (bytes_t *)args;
 
-    debug("msg type=%i, id=%i, timestamp=%i", msg->type, msg->id, msg->timestamp);
+    // debug("received syscomm message len=%i: %s", data->len, data->buf);
+
+    // syscomm_msg_t *msg = (syscomm_msg_t *)data->buf;
+
+    // debug("msg type=%i, id=%i, timestamp=%i", msg->type, msg->id, msg->timestamp);
 
     // if (msg->type == SYSCOMM_MSG_PING) {
     //     syscomm_msg_ping_t *ping = (syscomm_msg_ping_t *)msg->impl;

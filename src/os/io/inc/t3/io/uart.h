@@ -8,3 +8,5 @@ void uart_reset(uart_t *self);
 code_t uart_init_inst(uart_t *self, inst_num_t inst_num);
 void uart_def_config(uart_config_t *config);
 void uart_configure(uart_t *self);
+bool uart_can_read(uart_t *self);
+bool uart_can_write(uart_t *self);

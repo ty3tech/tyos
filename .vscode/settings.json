@@ -33,6 +33,8 @@
         "utility": "c",
         "binn.h": "c",
         "string_view": "c",
-        "initializer_list": "c"
+        "initializer_list": "c",
+        "stream.h": "c",
+        "limits": "c"
     }
 }

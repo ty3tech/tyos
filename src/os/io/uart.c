@@ -28,3 +28,11 @@ void uart_def_config(uart_config_t *config) {
 void uart_configure(uart_t *self) {
     hal_uart_configure(self);
 }
+
+bool uart_can_read(uart_t *self) {
+    return hal_uart_can_read(self);
+}
+
+bool uart_can_write(uart_t *self) {
+    return hal_uart_can_write(self);
+}

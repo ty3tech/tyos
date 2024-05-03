@@ -11,8 +11,8 @@ typedef enum {
 struct __stream;
 
 // TODO: should return byte? or allow for error code?
-typedef int(*stream_read_byte_t)(struct __stream *stream);
-typedef int(*stream_write_byte_t)(struct __stream *stream, byte_t b);
+typedef code_t(*stream_read_byte_t)(struct __stream *stream, byte_t *b);
+typedef code_t(*stream_write_byte_t)(struct __stream *stream, byte_t b);
 typedef int(*stream_read_t)(struct __stream *stream, bytes_t *data);
 typedef int(*stream_write_t)(struct __stream *stream, bytes_t *data);
 

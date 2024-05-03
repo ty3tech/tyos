@@ -44,27 +44,29 @@ else if (n == 1) uart1_inst = inst
 uart_t *uart0_inst = NULL;
 uart_t *uart1_inst = NULL;
 
-int __uart_stream_read_byte(stream_t *stream) {
+code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
-    byte_t *buf = stream->input;
 
-    uart_read_blocking(inst, buf, 1);
-
-    return buf[0];
+    if (uart_is_readable(inst)) {
+        *out = uart_getc(inst);
+        return CODE_SUCCESS;
+    } else {
+        return CODE_NO_DATA;
+    }
 }
 
-int __uart_stream_write_byte(stream_t *stream, byte_t value) {
+code_t __uart_stream_write_byte(stream_t *stream, byte_t value) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
-    byte_t *buf = stream->output;
 
-    buf[0] = value;
-    uart_write_blocking(inst, buf, 1);
-
-    return 1;
+    if (uart_is_writable(inst)) {
+        uart_putc(inst, value);
+        return CODE_SUCCESS;
+    } else {
+        return CODE_INAVLID_ACTION;
+    }
 }
-
 
 int __uart_stream_read(stream_t *stream, bytes_t *data) {
     uart_t *uart = stream->impl;
