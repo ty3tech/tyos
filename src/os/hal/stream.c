@@ -6,7 +6,7 @@
 __attribute__((weak)) int stream_write(stream_t *stream, bytes_t *data) {
     int ret = 0;
     int written = 0;
-    for (unsigned int i = 0; i < data->len; i++) {
+    for (unsigned int i = 0; i < data->size; i++) {
         ret = stream->write_byte(stream, data->buf[i]);
         if (ret < 0) {
             return ret;
@@ -27,7 +27,7 @@ __attribute__((weak)) int stream_read(stream_t *stream, bytes_t *data) {
     code_t ret = 0;
     int read = 0;
     byte_t b = 0;
-    for (unsigned int i = 0; i < data->len; i++) {
+    for (unsigned int i = 0; i < data->size; i++) {
         ret = stream->read_byte(stream, &b);
         if (ret != CODE_SUCCESS) {
             return ret;

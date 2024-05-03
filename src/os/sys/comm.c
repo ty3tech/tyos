@@ -15,13 +15,13 @@ static unsigned int __msg_footer = 0x3b94d5a7;
 byte_t __rx_buf[MSG_BUF_SIZE];
 bytes_t __rx_data = {
     .buf = __rx_buf,
-    .len = MSG_BUF_SIZE,
+    .size = MSG_BUF_SIZE,
 };
 
 byte_t __serializer_buf[MSG_BUF_SIZE];
 bytes_t __serializer_data = {
     .buf = __serializer_buf,
-    .len = MSG_BUF_SIZE,
+    .size = MSG_BUF_SIZE,
 };
 
 syscomm_msg_id_t __syscomm_msg_id = 0;
@@ -63,8 +63,8 @@ void __calc_msg_size(syscomm_msg_def_t *def, void *impl) {
     serializer_begin_write(&sys.comm.msg_serializer, def->size * 2);
     def->serialize(impl, &sys.comm.msg_serializer);
     bytes_t *data = serializer_end_write(&sys.comm.msg_serializer);
-    def->size = data->len;
-    debug("calculated msg type=%i, len=%i", def->msg_type, def->size);
+    def->size = data->size;
+    debug("calculated msg type=%i, size=%i", def->msg_type, def->size);
 }
 
 void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv) {
@@ -138,8 +138,8 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
 
     bytes_t *result = serializer_end_write(serializer);
 
-    if (result->len != MSG_HEAD_SIZE + sizeof(reg->size)) {
-        warn("serialized syscomm message size mismatch, expected %i, got %i", MSG_HEAD_SIZE + sizeof(reg->size), result->len);
+    if (result->size != MSG_HEAD_SIZE + sizeof(reg->size)) {
+        warn("serialized syscomm message size mismatch, expected %i, got %i", MSG_HEAD_SIZE + sizeof(reg->size), result->size);
     }
 
     return result;
@@ -149,7 +149,7 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) 
     if (data == NULL) {
         data = sys.comm.send->input;
     }
-    syscomm_msg_t *msg = &__receive_head; //(syscomm_msg_t*)malloc(data->len);
+    syscomm_msg_t *msg = &__receive_head; //(syscomm_msg_t*)malloc(data->size);
 
     if (!__validate(serializer_begin_read(serializer, data)) ||
         !__validate(serializer_read(serializer, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id)) ||
@@ -166,13 +166,13 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) 
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     bytes_t *data = syscomm_msg_serialize(msg, &comm->msg_serializer);
 
-    debug("sending syscomm message, len %i: %s", data->len, data->buf);
+    debug("sending syscomm message, size %i: %s", data->size, data->buf);
     int written = comm->send->write(comm->send, data);
 
     code_t result;
 
-    if (written != data->len) {
-        raise_error_msgf("failed to send complete syscomm message, %i / %i bytes written", written, data->len);
+    if (written != data->size) {
+        raise_error_msgf("failed to send complete syscomm message, %i / %i bytes written", written, data->size);
         result = CODE_ERROR;
     } else {
         result = CODE_SUCCESS;
@@ -186,7 +186,7 @@ code_t sys_comm_receive(syscomm_t *comm) {
     int read = 0;
     bytes_t *data = comm->recv->input;
     // bin_reader_t reader = { .data = data, .pos = 0 };
-    // bytes_t *reader = bytes_view(data, 0, data->len);
+    // bytes_t *reader = bytes_view(data, 0, data->size);
     byte_t b = 0;
     code_t code;
     stopwatch_timer_t timer = {0};
@@ -204,7 +204,7 @@ code_t sys_comm_receive(syscomm_t *comm) {
         }
     }
 
-    debug("received syscomm message, len %i: %s", read, data->buf);
+    debug("received syscomm message, size %i: %s", read, data->buf);
 
     syscomm_msg_t *msg = syscomm_msg_deserialize(&comm->msg_serializer, data);
 

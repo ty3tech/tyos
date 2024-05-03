@@ -20,7 +20,7 @@ void __on_syscomm_rx(void *sender, void *args) {
     // irq_t *irq = (irq_t *)sender;
     // bytes_t *data = (bytes_t *)args;
 
-    // debug("received syscomm message len=%i: %s", data->len, data->buf);
+    // debug("received syscomm message size=%i: %s", data->size, data->buf);
 
     // syscomm_msg_t *msg = (syscomm_msg_t *)data->buf;
 

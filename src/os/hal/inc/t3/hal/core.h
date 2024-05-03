@@ -8,7 +8,7 @@ typedef void* impl_t;
 
 typedef struct {
     byte_t *buf;
-    size_t len;
+    size_t size;
 } bytes_t;
 
 

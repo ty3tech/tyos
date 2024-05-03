@@ -105,14 +105,14 @@ bytes_t *bytes_alloc(size_t len) {
 
 void bytes_init(bytes_t *bytes, byte_t *buf, size_t len) {
     bytes->buf = buf;
-    bytes->len = len;
+    bytes->size = len;
 }
 
 code_t bytes_realloc(bytes_t *self, size_t new_len) {
     byte_t *new_buf = trealloc(self->buf, new_len);
     if (new_buf != NULL) {
         self->buf = new_buf;
-        self->len = new_len;
+        self->size = new_len;
         return CODE_SUCCESS;
     } else {
         return CODE_ERROR;
@@ -120,17 +120,17 @@ code_t bytes_realloc(bytes_t *self, size_t new_len) {
 }
 
 code_t bytes_grow(bytes_t *self, size_t add_len) {
-    return bytes_realloc(self, self->len + add_len);
+    return bytes_realloc(self, self->size + add_len);
 }
 
 code_t bytes_shrink(bytes_t *self, size_t sub_len) {
-    return bytes_realloc(self, self->len - sub_len);
+    return bytes_realloc(self, self->size - sub_len);
 }
 
 bytes_t *bytes_view(bytes_t *self, size_t start, size_t end) {
     if (self != NULL) {
-        if (end > self->len) {
-            end = self->len;
+        if (end > self->size) {
+            end = self->size;
         }
 
         if (start > end) {
@@ -140,7 +140,7 @@ bytes_t *bytes_view(bytes_t *self, size_t start, size_t end) {
         size_t len = end - start;
         if (len > 0) {
             bytes_t *slice = talloc(sizeof(bytes_t));
-            slice->len = len;
+            slice->size = len;
             slice->buf = self->buf + start;
             return slice;
         }
@@ -151,8 +151,8 @@ bytes_t *bytes_view(bytes_t *self, size_t start, size_t end) {
 
 int bytes_free(bytes_t *self) {
     if (self != NULL) {
-        int freed = self->len + sizeof(bytes_t);
-        tfree(self->buf, self->len);
+        int freed = self->size + sizeof(bytes_t);
+        tfree(self->buf, self->size);
         tfree(self, sizeof(bytes_t));
         return freed;
     } else {

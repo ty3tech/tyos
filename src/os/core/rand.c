@@ -81,7 +81,7 @@ bytes_t rand_bytes(size_t min, size_t max) {
     bytes_t bytes = {0};
     size_t len = rand_range(min, max);
     bytes.buf = (byte_t*)talloc(len);
-    bytes.len = len;
+    bytes.size = len;
 
     for (size_t i = 0; i < len; i++) {
         bytes.buf[i] = rand_byte(0, UINT8_MAX);

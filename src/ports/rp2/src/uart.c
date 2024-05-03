@@ -94,9 +94,9 @@ int __uart_stream_write(stream_t *stream, bytes_t *data) {
         data = (bytes_t *)stream->output;
     }
 
-    uart_write_blocking(inst, data->buf, data->len);
+    uart_write_blocking(inst, data->buf, data->size);
 
-    return data->len;
+    return data->size;
 }
 
 

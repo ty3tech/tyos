@@ -76,7 +76,7 @@ byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsign
     }
 
     bytes_t *data_out = (bytes_t*)self->stream.output;
-    if (data_out->len != buf_len) {
+    if (data_out->size != buf_len) {
         bytes_realloc(data_out, buf_len);
     }
 
@@ -107,19 +107,19 @@ int __spi_stream_read(stream_t *stream, bytes_t *data) {
     if (spi_is_readable(inst)) {
         if (data == NULL) {
             data = (bytes_t*)stream->input;
-            // if (len > SPI_STREAM_BUF_SIZE) {
-            //     raise_error_msgf("stream read buffer size %i exceeds max size %i", len, SPI_STREAM_BUF_SIZE);
+            // if (size > SPI_STREAM_BUF_SIZE) {
+            //     raise_error_msgf("stream read buffer size %i exceeds max size %i", size, SPI_STREAM_BUF_SIZE);
             //     return CODE_INAVLID_SIZE;
             // } else {
             // }
         }
 
-        __spi_read_to_end(self, data->buf, data->len, &out_len, false);
+        __spi_read_to_end(self, data->buf, data->size, &out_len, false);
     }
     
     return out_len;
 
-    // return hal_spi_read_write(self, buf, buf, len, &out_len, false);
+    // return hal_spi_read_write(self, buf, buf, size, &out_len, false);
 }
 
 int __spi_stream_write(stream_t *stream, bytes_t *data) {
@@ -129,28 +129,28 @@ int __spi_stream_write(stream_t *stream, bytes_t *data) {
     if (spi_is_writable(inst)) {
         if (data == NULL) {
             data = (bytes_t*)stream->output;
-            // if (len > SPI_STREAM_BUF_SIZE) {
-            //     raise_error_msgf("stream write buffer size %i exceeds max size %i", len, SPI_STREAM_BUF_SIZE);
+            // if (size > SPI_STREAM_BUF_SIZE) {
+            //     raise_error_msgf("stream write buffer size %i exceeds max size %i", size, SPI_STREAM_BUF_SIZE);
             //     return CODE_INAVLID_SIZE;
             // } else {
             // }
         }
         bytes_t *data_in = (bytes_t*)stream->input;
-        if (data_in->len != data->len) {
-            bytes_realloc(data_in, data->len);
+        if (data_in->size != data->size) {
+            bytes_realloc(data_in, data->size);
         }
-        out_len = hal_spi_read_write(self, data_in->buf, data->buf, data->len);
+        out_len = hal_spi_read_write(self, data_in->buf, data->buf, data->size);
     }
     return out_len;
 }
 
 void __spi_irq_rx_handler(spi_t *self) {
     if (self != NULL) {
-        int len = 0;
-        byte_t *data = __spi_read_to_end(self, NULL, 0, &len, true);
-        bytes_t rxdata = { data, len };
+        int size = 0;
+        byte_t *data = __spi_read_to_end(self, NULL, 0, &size, true);
+        bytes_t rxdata = { data, size };
         event_emit(&self->irq_rx.on_trigger, &self->irq_rx, &rxdata);
-        tfree(data, sizeof(byte_t) * len);
+        tfree(data, sizeof(byte_t) * size);
     }
 }
 
@@ -290,9 +290,9 @@ void hal_spi_default_config(spi_config_t *config) {
     config->polarity = SPI_POLARITY_0;
 }
 
-int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t len) {
+int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t size) {
     spi_inst_t *inst = self->impl;
-    return spi_write_read_blocking(inst, write_buf, read_buf, len);
+    return spi_write_read_blocking(inst, write_buf, read_buf, size);
 }
 
 void hal_spi_configure(spi_t *self) {
@@ -312,8 +312,8 @@ void hal_spi_deinit(spi_t *self) {
     spi_deinit((spi_inst_t*)self->impl);
 }
 
-int hal_spi_write(spi_t *self, byte_t *buf, size_t len) {
-    return spi_write_blocking((spi_inst_t*)self->impl, buf, len);
+int hal_spi_write(spi_t *self, byte_t *buf, size_t size) {
+    return spi_write_blocking((spi_inst_t*)self->impl, buf, size);
 }
 
 code_t spi_irq_rx_enable(irq_t *irq) {
