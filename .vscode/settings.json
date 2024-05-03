@@ -24,6 +24,15 @@
         "comm.h": "c",
         "serialization.h": "c",
         "irq.h": "c",
-        "uart.h": "c"
+        "uart.h": "c",
+        "array": "c",
+        "compare": "c",
+        "functional": "c",
+        "tuple": "c",
+        "type_traits": "c",
+        "utility": "c",
+        "binn.h": "c",
+        "string_view": "c",
+        "initializer_list": "c"
     }
 }

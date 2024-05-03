@@ -17,7 +17,8 @@ typedef enum {
 struct __syscomm_msg;
 
 typedef unsigned int syscomm_msg_id_t;
-typedef code_t (*syscomm_msg_serializer_t)(struct __syscomm_msg *msg, serializer_t *serializer);
+typedef code_t (*syscomm_msg_serializer_t)(void *impl, serializer_t *serializer);
+typedef code_t (*syscomm_msg_deserializer_t)(struct __syscomm_msg *msg, serializer_t *serializer);
 
 typedef struct {
     stream_t *send;
@@ -39,7 +40,7 @@ typedef struct {
     size_t size;
     bool size_variable;
     syscomm_msg_serializer_t serialize;
-    syscomm_msg_serializer_t deserialize;
+    syscomm_msg_deserializer_t deserialize;
 } syscomm_msg_def_t;
 
 
@@ -50,5 +51,5 @@ code_t sys_comm_receive(syscomm_t *comm);
 code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
 bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer);
 syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data);
-code_t sys_comm_msg_register(syscomm_msg_def_t *def);
+code_t sys_comm_msg_register(syscomm_msg_def_t *def, void *impl);
 syscomm_msg_def_t *sys_comm_msg_get_def(syscomm_msg_type_t type);

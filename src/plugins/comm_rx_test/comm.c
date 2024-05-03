@@ -17,11 +17,11 @@ void __on_syscomm_rx(void *sender, void *args) {
     irq_t *irq = (irq_t *)sender;
     bytes_t *data = (bytes_t *)args;
 
-    debug("received syscomm message: %s", data->buf);
+    debug("received syscomm message len=%i: %s", data->len, data->buf);
 
-    // syscomm_msg_t *msg = (syscomm_msg_t *)data->buf;
+    syscomm_msg_t *msg = (syscomm_msg_t *)data->buf;
 
-    // debug("msg type=%i, id=%i, timestamp=%i, size=%i", msg->type, msg->id, msg->timestamp, msg->size);
+    debug("msg type=%i, id=%i, timestamp=%i", msg->type, msg->id, msg->timestamp);
 
     // if (msg->type == SYSCOMM_MSG_PING) {
     //     syscomm_msg_ping_t *ping = (syscomm_msg_ping_t *)msg->impl;
@@ -68,7 +68,7 @@ void comm_init() {
     mod.uart_rx = board_get_uart(mod.base.sys->board, 1);
     mod.uart_rx->tx = board_get_pin(mod.base.sys->board, 8);
     mod.uart_rx->rx = board_get_pin(mod.base.sys->board, 9);
-    uart_init_inst(mod.uart_rx, 1, NULL);
+    uart_init_inst(mod.uart_rx, 1);
 
     irq_enable(&mod.uart_rx->irq_rx);
     event_subscribe(&mod.uart_rx->irq_rx.on_trigger, __on_syscomm_rx);
@@ -108,7 +108,7 @@ void comm_update() {
         __rx_elapsed = 0;
     }
 
-    sys_comm_receive(&mod.base.sys->comm);
+    // sys_comm_receive(&mod.base.sys->comm);
 
 
     // while (mod.spi_rx->cs->value.get(mod.spi_rx->cs) == false) {
