@@ -7,14 +7,24 @@ void uart_reset(uart_t *self) {
     self->tx = NULL;
     self->rx = NULL;
     self->impl = NULL;
+    uart_def_config(&self->config);
 }
 
-uart_t *uart_init_inst(uart_t *self, inst_num_t inst_num, uart_config_t *config) {
-    int code = hal_uart_init(self, inst_num, config);
-    if (code == 0) {
-        return self;
-    } else {
-        raise_error_msgf("uart%i failed to initialize with error code: %i", inst_num, code);
-        return NULL;
-    }
+code_t uart_init_inst(uart_t *self, inst_num_t inst_num) {
+    return hal_uart_init(self, inst_num);
+}
+
+__attribute__((weak)) void hal_uart_def_config(uart_config_t *config) {
+    config->baud = 9600;
+    config->bit_size = SERIAL_DATABITS_8;
+    config->parity = SERIAL_PARITY_NONE;
+    config->stop_bits = SERIAL_STOP_BITS_1;
+}
+
+void uart_def_config(uart_config_t *config) {
+    hal_uart_def_config(config);    
+}
+
+void uart_configure(uart_t *self) {
+    hal_uart_configure(self);
 }

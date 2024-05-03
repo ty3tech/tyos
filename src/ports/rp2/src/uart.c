@@ -156,27 +156,20 @@ void __uart_irq_init(uart_t *self) {
     event_init(&self->irq_rx.on_trigger);
 }
 
-uart_config_t *__uart_config_default() {
-    uart_config_t *config = talloc(sizeof(uart_config_t));
+void hal_uart_def_config(uart_config_t *config) {
     config->baud = 115200;
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;
-    return config;
-
 }
 
-int hal_uart_init(uart_t *self, inst_num_t inst_num, uart_config_t *config) {
+code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     uart_inst_t *inst = UART_IMPL(inst_num);
     
     if (uart_is_enabled(inst)) {
         warn("uart%i is already enabled", inst_num);
     }
 
-    if (config == NULL) {
-        config = __uart_config_default();
-    }
-    
     stream_init(&self->stream);
     self->stream.impl = self;
     self->stream.input = bytes_alloc(UART_STREAM_BUF_SIZE);
@@ -188,14 +181,13 @@ int hal_uart_init(uart_t *self, inst_num_t inst_num, uart_config_t *config) {
     self->stream.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
 
     self->impl = inst;
-    self->config = config;
-    self->baud_actual = uart_init(inst, config->baud);
+    self->baud_actual = uart_init(inst, self->config.baud);
 
     if (self->baud_actual == 0) {
         error(CODE_ERROR, "uart%i failed to initialize", inst_num);
         return CODE_ERROR;
-    } else if (self->baud_actual != config->baud) {
-        warn("uart%i baud rate set to %i, requested %i", inst_num, self->baud_actual, config->baud);
+    } else if (self->baud_actual != self->config.baud) {
+        warn("uart%i baud rate set to %i, requested %i", inst_num, self->baud_actual, self->config.baud);
     }
 
     self->inst_num = inst_num;
@@ -228,15 +220,21 @@ int hal_uart_init(uart_t *self, inst_num_t inst_num, uart_config_t *config) {
     uart_set_fifo_enabled(inst, false);
 
     // these are the rp2 defaults, if config is different then update
-    if (config->bit_size != SERIAL_DATABITS_8 || 
-        config->parity != SERIAL_PARITY_NONE || 
-        config->stop_bits != SERIAL_STOP_BITS_1) {
-        uart_set_format(inst, config->bit_size, config->stop_bits, (uart_parity_t)config->parity);
+    if (self->config.bit_size != SERIAL_DATABITS_8 || 
+        self->config.parity != SERIAL_PARITY_NONE || 
+        self->config.stop_bits != SERIAL_STOP_BITS_1) {
+        uart_set_format(inst, self->config.bit_size, self->config.stop_bits, (uart_parity_t)self->config.parity);
     }
 
     __uart_irq_init(self);
 
-    return 0;
+    return CODE_SUCCESS;
+}
+
+void hal_uart_configure(uart_t *self) {
+    uart_inst_t *inst = self->impl;
+    self->baud_actual = uart_set_baudrate(inst, self->config.baud);
+    uart_set_format(inst, self->config.bit_size, self->config.stop_bits, (uart_parity_t)self->config.parity);
 }
 
 code_t uart_irq_rx_enable(irq_t *irq) {

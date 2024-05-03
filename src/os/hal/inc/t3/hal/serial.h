@@ -12,8 +12,8 @@ typedef enum {
 
 typedef enum {
     SERIAL_PARITY_NONE = 0,
-    SERIAL_PARITY_ODD = 1,
-    SERIAL_PARITY_EVEN = 2,
+    SERIAL_PARITY_EVEN = 1,
+    SERIAL_PARITY_ODD = 2,
 } serial_parity_t;
 
 typedef enum {

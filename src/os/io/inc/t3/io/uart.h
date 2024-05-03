@@ -5,4 +5,6 @@
 
 
 void uart_reset(uart_t *self);
-uart_t *uart_init_inst(uart_t *self, inst_num_t inst_num, uart_config_t *config);
+code_t uart_init_inst(uart_t *self, inst_num_t inst_num);
+void uart_def_config(uart_config_t *config);
+void uart_configure(uart_t *self);
