@@ -8,7 +8,8 @@
 
 
 #define MSG_BUF_SIZE 256
-#define MSG_HEAD_SIZE 55
+#define MSG_HEAD_SIZE 38
+static unsigned int __msg_footer = 0x3b94d5a7;
 
 
 byte_t __rx_buf[MSG_BUF_SIZE];
@@ -116,7 +117,7 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     serializer_write(serializer, "id", BINN_UNSIGNED_INT, &msg->id, sizeof(msg->id));
     serializer_write(serializer, "type", BINN_UNSIGNED_INT, &msg->type, sizeof(msg->type));
     serializer_write(serializer, "timestamp", BINN_UNSIGNED_INT, &msg->timestamp, sizeof(msg->timestamp));
-    serializer_write(serializer, "size", BINN_UNSIGNED_INT, &reg->size, sizeof(reg->size));
+    serializer_write(serializer, "size", BINN_UNSIGNED_INT, &reg->size, MSG_HEAD_SIZE + sizeof(reg->size));
     
     if (reg->serialize != NULL) {
         reg->serialize(msg->impl, serializer);
@@ -124,7 +125,15 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
         warn("no serialization function provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     }
 
-    return serializer_end_write(serializer);
+    serializer_write(serializer, "footer", BINN_UNSIGNED_INT, &__msg_footer, sizeof(__msg_footer));
+
+    bytes_t *result = serializer_end_write(serializer);
+
+    if (result->len != MSG_HEAD_SIZE + sizeof(reg->size)) {
+        warn("serialized syscomm message size mismatch, expected %i, got %i", MSG_HEAD_SIZE + sizeof(reg->size), result->len);
+    }
+
+    return result;
 }
 
 syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) {
@@ -145,7 +154,7 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) 
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     bytes_t *data = syscomm_msg_serialize(msg, &comm->msg_serializer);
 
-    debug("sending syscomm message, len %i: %s", comm->msg_serializer.binn.used_size, data->buf);
+    debug("sending syscomm message, len %i: %s", data->len, data->buf);
     int written = comm->send->write(comm->send, data);
 
     code_t result;
@@ -185,8 +194,8 @@ code_t sys_comm_receive(syscomm_t *comm) {
         // dynamically read until end, "magic footer?"
     }
 
-    int remain = reg->size - MSG_HEAD_SIZE;
-    while (read < reg->size) {
+    int end = MSG_HEAD_SIZE + reg->size;
+    while (read < end) {
         data->buf[read++] = comm->recv->read_byte(comm->recv);
     }
     
