@@ -3,13 +3,24 @@
 #include "t3/hal/sys.h"
 
 
+#ifndef NULL
+#ifdef __cplusplus
+#define NULL    0
+#else
+#define NULL    ((void *)0)
+#endif
+#endif
+
+typedef unsigned int len_t;
 typedef unsigned char byte_t;
 typedef void* impl_t;
 
 typedef struct {
     byte_t *buf;
-    size_t size;
+    len_t size;
 } bytes_t;
+
+
 
 
 typedef enum {
@@ -17,6 +28,7 @@ typedef enum {
     CODE_SUCCESS = 0,
     // non-failure codes
     CODE_NO_DATA = 1,
+    CODE_TRUNCATED = 2,
     // failure codes
     CODE_ERROR = -1,
     CODE_NULL_REF = -2,
@@ -26,7 +38,9 @@ typedef enum {
     CODE_INAVLID_ACTION = -6,
     CODE_INAVLID_PARAMETER = -7,
     CODE_INAVLID_DATA = -8,
-    CODE_LOCKED = -8,
+    CODE_OVERFLOW = -9,
+    CODE_LOCKED = -20,
+    CODE_UNIMPLEMENTED = -100,
 } code_t;
 
 struct __board;

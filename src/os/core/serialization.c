@@ -7,7 +7,8 @@
 #define SERIALIZER_DEF_BUF_SIZE 256
 
 
-static bool __validate(serializer_t *self, BOOL result) {
+
+static bool __validate_binn(serializer_t *self, BOOL result) {
     if (!result) {
         error(CODE_ERROR, "serializer error: state=%i, pos=%i, buf=%s", self->state, self->pos, self->data->buf);
         self->state = SERIALIZER_STATE_ERROR;
@@ -17,6 +18,55 @@ static bool __validate(serializer_t *self, BOOL result) {
     }
 }
 
+static code_t __validate_code(serializer_t *self, code_t code) {
+    if (code != CODE_SUCCESS) {
+        self->state = SERIALIZER_STATE_ERROR;
+        return error(code, "serializer error: state=%i, pos=%i, buf=%s", self->state, self->pos, self->data->buf);
+    } else {
+        return code;
+    }
+}
+
+code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
+    if (self->state != SERIALIZER_STATE_WRITE && self->state != SERIALIZER_STATE_BEGIN_WRITE) {
+        return error(CODE_INAVLID_STATE, "serializer error: invalid state=%i", self->state);
+    }
+    
+    self->state = SERIALIZER_STATE_WRITE;
+    code_t result = __validate_code(self, bin_write(&self->writer, pvalue, size));
+    if (result == CODE_SUCCESS) {
+        self->pos += size;
+    }
+    return result;
+}
+
+code_t __serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
+    if (self->state != SERIALIZER_STATE_READ && self->state != SERIALIZER_STATE_BEGIN_READ) {
+        return error(CODE_INAVLID_STATE, "serializer error: invalid state=%i", self->state);
+    }
+
+    self->state = SERIALIZER_STATE_READ;
+    code_t result = __validate_code(self, bin_read_into(&self->reader, pvalue, size));
+    if (result == CODE_SUCCESS) {
+        self->pos += size;
+    }
+    return result;
+}
+
+len_t serialized_fields_size(serialized_fields_t *fields) {
+    len_t size = 0;
+    for (int i = 0; i < fields->count; i++) {
+        if (fields->fields[i].len > 0) {
+            size += sizeof(len_t); // array length
+            size += fields->fields[i].size * fields->fields[i].len; //array data
+        } else {
+            size += fields->fields[i].size;
+        }
+    }
+    return size;
+}
+
+// TODO: options for separating read/write buffers to allow concurrent read/write operations?
 void serializer_init(serializer_t *self, bytes_t *data) {
     self->pos = 0;
     
@@ -26,47 +76,103 @@ void serializer_init(serializer_t *self, bytes_t *data) {
         self->data = data;
     }
 
-    bytes_init(&self->obj, NULL, 0);
-    binn_load_ex(data->buf, data->size, &self->binn);
+    bin_reader_init(&self->reader, NULL, 0, true);
+    bin_writer_init(&self->writer, self->data, 0, true);
+
+    // bytes_init(&self->obj, NULL, 0);
+    // binn_load_ex(data->buf, data->size, &self->binn);
 }
 
 code_t serializer_begin_write(serializer_t *self, unsigned int size) {
-    // __validate(self, binn_create(&self->binn, BINN_OBJECT, size + BINN_HEADER_SIZE, self->data->buf));
-    if (__validate(self, binn_create(&self->binn, BINN_OBJECT, size + BINN_HEADER_SIZE, NULL))) {
-        self->state = SERIALIZER_STATE_BEGIN_WRITE;
-        self->pos = 0;
-    }
+    bin_writer_reset(&self->writer, size);
+    self->state = SERIALIZER_STATE_BEGIN_WRITE;
+    self->pos = 0;
+    self->writer.pos = 0;
+    self->writer.len = size;
+    return CODE_SUCCESS;
+    // if (__validate_binn(self, binn_create(&self->binn, BINN_OBJECT, size + BINN_HEADER_SIZE, NULL))) {
+    //     self->state = SERIALIZER_STATE_BEGIN_WRITE;
+    //     self->pos = 0;
+    // }
 }
 
 bytes_t *serializer_end_write(serializer_t *self) {
     self->state = SERIALIZER_STATE_IDLE;
-    bytes_init(&self->obj, binn_ptr(&self->binn), binn_size(&self->binn));
-    return &self->obj;
+    return bytes_view(self->writer.data, 0, self->writer.len);
+    // bytes_init(&self->obj, binn_ptr(&self->binn), binn_size(&self->binn));
+    // return &self->obj;
 }
 
 code_t serializer_begin_read(serializer_t *self, bytes_t *data) {
-    if (__validate(self, binn_load_ex(data->buf, data->size, &self->binn))) {
-        self->state = SERIALIZER_STATE_BEGIN_READ;
-        bytes_init(&self->obj, binn_ptr(&self->binn), binn_size(&self->binn));
-        self->pos = 0;
-        return CODE_SUCCESS;
-    }
+    self->state = SERIALIZER_STATE_BEGIN_READ;
+    bin_reader_init(&self->reader, data, 0, true);
+    // bin_reader_reset(&self->reader, data->size);
+
+    return CODE_SUCCESS;
+
+    // if (__validate_binn(self, binn_load_ex(data->buf, data->size, &self->binn))) {
+    //     self->state = SERIALIZER_STATE_BEGIN_READ;
+    //     bytes_init(&self->obj, binn_ptr(&self->binn), binn_size(&self->binn));
+    //     self->pos = 0;
+    //     return CODE_SUCCESS;
+    // }
 }
 
-code_t serializer_write(serializer_t *self, const char *field_name, int data_type, void *pvalue, unsigned int size) {
+code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, unsigned int size) {
     self->state = SERIALIZER_STATE_WRITE;
-    if (__validate(self, binn_object_set(&self->binn, field_name, data_type, pvalue, size))) {
-        self->pos += size;
-        return CODE_SUCCESS;
+    len_t dt_size = get_datatype_size(datatype);
+    if (dt_size > 0) {
+        if (dt_size != size) {
+            error(CODE_ERROR, "serializer error: datatype size mismatch: %i != %i", dt_size, size);
+            return CODE_ERROR;
+        }
+        return __serializer_write(self, field_name, datatype, pvalue, size);
+    } else {
+        // TODO: non-primitive types
+        return CODE_UNIMPLEMENTED;
+    }
+    // return __serializer_write(self, field_name, datatype, pvalue, size);
+    // if (__validate_binn(self, binn_object_set(&self->binn, field_name, datatype, pvalue, size))) {
+    //     self->pos += size;
+    //     return CODE_SUCCESS;
+    // }
+}
+
+code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
+    serializer_write(self, field->name, field->type, field->pvalue, field->size);
+}
+
+code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields) {
+    for (int i = 0; i < fields->count; i++) {
+        serializer_write_field(self, &fields->fields[i]);
     }
 }
 
-code_t serializer_read(serializer_t *self, const char *key, int type, void *pvalue) {
+code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype, void *pvalue) {
     self->state = SERIALIZER_STATE_READ;
-    int read = 0;
-    if (__validate(self, binn_object_get(&self->binn, key, type, pvalue, &read))) {
-        self->pos += read;
-        return CODE_SUCCESS;
+    len_t size = get_datatype_size(datatype);
+
+    if (size > 0) {
+        return __serializer_read(self, key, datatype, pvalue, size);
+    } else {
+        // TODO: non-primitive types
+        return CODE_UNIMPLEMENTED;
+    }
+
+    // int read = 0;
+    // if (__validate_binn(self, binn_object_get(&self->binn, key, datatype, pvalue, &read))) {
+    //     self->pos += read;
+    //     return CODE_SUCCESS;
+    // }
+}
+
+code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
+    return serializer_read(self, field->name, field->type, field->pvalue);
+}
+
+code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
+    for (int i = 0; i < fields->count; i++) {
+        serializer_read_field(self, &fields->fields[i]);
     }
 }
 

@@ -3,6 +3,7 @@
 // https://github.com/liteserver/binn
 
 #include "t3/core.h"
+#include "t3/bin.h"
 #include "t3/lib/binn/binn.h"
 
 typedef enum {
@@ -14,24 +15,43 @@ typedef enum {
     SERIALIZER_STATE_ERROR,
 } serializer_state_t;
 
+
+
+
 typedef struct {
-    bytes_t *data;
-    int pos;
-} bin_reader_t;
+    const char *name;
+    datatype_t type;
+    len_t size;
+    len_t len;
+    void *pvalue;
+} serialized_field_t;
+
+typedef struct {
+    serialized_field_t *fields;
+    len_t count;
+} serialized_fields_t;
 
 typedef struct {
     bytes_t *data; // the backend storage buffer for the serializer
     bytes_t obj; // the current object being serialized/deserialized
+    bin_reader_t reader;
+    bin_writer_t writer;
     unsigned int pos;
     binn binn;
     serializer_state_t state;
 } serializer_t;
 
 
+len_t serialized_fields_size(serialized_fields_t *fields);
+
 void serializer_init(serializer_t *self, bytes_t *data);
 code_t serializer_begin_write(serializer_t *self, unsigned int size);
+code_t serializer_write(serializer_t *self, const char *name, datatype_t datatype, void *pvalue, unsigned int size);
+code_t serializer_write_field(serializer_t *self, serialized_field_t *field);
+code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields);
 bytes_t *serializer_end_write(serializer_t *self);
-code_t serializer_write(serializer_t *self, const char *name, int data_type, void *pvalue, unsigned int size);
 code_t serializer_begin_read(serializer_t *self, bytes_t *data);
-code_t serializer_read(serializer_t *self, const char *key, int type, void *pvalue);
+code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype, void *pvalue);
+code_t serializer_read_field(serializer_t *self, serialized_field_t *field);
+code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields);
 code_t serializer_end_read(serializer_t *self);

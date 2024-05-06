@@ -54,17 +54,22 @@ else if (n == 1) spi1_inst = inst
 (n == 1 ? 13 : -1))
 
 
-int __spi_stream_read_byte(stream_t *stream) {
+code_t __spi_stream_read_byte(stream_t *stream, byte_t *out) {
     spi_t *self = (spi_t*)stream->impl;
-    byte_t byte = 0;
-    hal_spi_read_write(self, &byte, stream->output, 1);
-    return byte;
+    if (hal_spi_read_write(self, out, stream->output, 1) > 0) {
+        return CODE_SUCCESS;
+    } else {
+        return CODE_NO_DATA;
+    }
 }
 
-int __spi_stream_write_byte(stream_t *stream, byte_t byte) {
+code_t __spi_stream_write_byte(stream_t *stream, byte_t byte) {
     spi_t *self = (spi_t*)stream->impl;
-    hal_spi_read_write(self, stream->input, &byte, 1);
-    return 1;
+    if (hal_spi_read_write(self, stream->input, &byte, 1) > 0) {
+        return CODE_SUCCESS;
+    } else {
+        return CODE_ERROR;
+    }
 }
 
 byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsigned int *read_len, bool auto_resize) {

@@ -63,7 +63,8 @@
 			"ping.h": "c",
 			"binn.h": "c",
 			"serialization.h": "c",
-			"adc.h": "c"
+			"adc.h": "c",
+			"bin.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

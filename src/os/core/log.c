@@ -136,28 +136,32 @@ void warn(char *msg, ...) {
     log_write(&def_log, LOG_WARN, 0, msg, valist);
 }
 
-void log_error(log_writer_t *log, code_t code, char *msg, ...) {
+code_t log_error(log_writer_t *log, code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_ERROR, code, msg, valist);
+    return code;
 }
 
-void error(code_t code, char *msg, ...) {
+code_t error(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(&def_log, LOG_ERROR, code, msg, valist);
+    return code;
 }
 
-void log_fatal(log_writer_t *log, code_t code, char *msg, ...) {
+code_t log_fatal(log_writer_t *log, code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_FATAL, code, msg, valist);
+    return code;
 }
 
-void fatal(code_t code, char *msg, ...) {
+code_t fatal(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(&def_log, LOG_FATAL, code, msg, valist);
+    return code;
 }
 
 char *bin(int b, unsigned char bits) {

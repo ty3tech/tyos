@@ -4,6 +4,7 @@
 
 code_t __serialize(void *impl, serializer_t *serializer);
 code_t __deserialize(syscomm_msg_t *msg, serializer_t *serializer);
+serialized_fields_t *__get_fields(syscomm_msg_t *msg);
 
 
 syscomm_msg_def_t __msg_reg = {
@@ -11,8 +12,16 @@ syscomm_msg_def_t __msg_reg = {
     .size = sizeof(syscomm_msg_ping_t),
     .serialize = &__serialize,
     .deserialize = &__deserialize,
+    .get_fields = &__get_fields,
+    .dispose = NULL,
 };
 
+serialized_fields_t __msg_fields = {
+    .fields = (serialized_field_t[]) {
+        { .name = "sys_id", .type = DATATYPE_UINT32, .size = sizeof(unsigned int), .len = 0, .pvalue = NULL },
+    },
+    .count = 1,
+};
 
 code_t __serialize(void *impl, serializer_t *serializer) {
     syscomm_msg_ping_t *ping = (syscomm_msg_ping_t *)impl;
@@ -30,12 +39,18 @@ code_t __deserialize(syscomm_msg_t *msg, serializer_t *serializer) {
     return CODE_SUCCESS;
 }
 
+serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
+    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)msg->impl;
+    __msg_fields.fields[0].pvalue = &self->ping_cnt;
+    return &__msg_fields;
+}
+
 __attribute__((constructor)) void __syscomm_msg_ping_init() {
     syscomm_msg_ping_t ping = {0};
     sys_comm_msg_register(&__msg_reg, &ping);
 }
 
 void sys_comm_msg_ping_init(syscomm_msg_ping_t *self, unsigned int ping_cnt) {
-    sys_comm_msg_init((syscomm_msg_t *)self, self, SYSCOMM_MSG_PING);
+    sys_comm_msg_init((syscomm_msg_t *)self, SYSCOMM_MSG_PING, self);
     self->ping_cnt = ping_cnt;
 }

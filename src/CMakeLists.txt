@@ -33,12 +33,12 @@ t3_add_subdirectory(ports)
 
 t3_target_link_libraries(gtrpal PRIVATE
     t3_hal
+    ${HAL_LIB_NAME}
     t3_core
     t3_io
     t3_audio
     t3_sys
     t3_gui
-    ${HAL_LIB_NAME}
 )
 
 

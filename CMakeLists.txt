@@ -55,6 +55,7 @@ if (NOT TARGET _t3_marker)
     # include(${HAL_INIT_PATH} OPTIONAL)
     
     t3_add_subdirectory(src)
+    t3_add_subdirectory(test)
 
     # TODO: verify that these should always be included...
     # add_compile_options(-Wall

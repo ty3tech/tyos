@@ -19,6 +19,8 @@ struct __syscomm_msg;
 typedef unsigned int syscomm_msg_id_t;
 typedef code_t (*syscomm_msg_serializer_t)(void *impl, serializer_t *serializer);
 typedef code_t (*syscomm_msg_deserializer_t)(struct __syscomm_msg *msg, serializer_t *serializer);
+typedef serialized_fields_t *(*syscomm_msg_get_fields_t)(struct __syscomm_msg *msg);
+typedef code_t (*syscomm_msg_dispose_t)(struct __syscomm_msg *msg);
 
 typedef struct {
     stream_t *send;
@@ -41,11 +43,13 @@ typedef struct {
     bool size_variable;
     syscomm_msg_serializer_t serialize;
     syscomm_msg_deserializer_t deserialize;
+    syscomm_msg_get_fields_t get_fields;
+    syscomm_msg_dispose_t dispose;
 } syscomm_msg_def_t;
 
 
 void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv);
-void sys_comm_msg_init(syscomm_msg_t *msg, void *impl, syscomm_msg_type_t type);
+void sys_comm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type, void *impl);
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg);
 code_t sys_comm_receive(syscomm_t *comm);
 code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);

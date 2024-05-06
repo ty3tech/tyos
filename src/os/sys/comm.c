@@ -24,6 +24,16 @@ bytes_t __serializer_data = {
     .size = MSG_BUF_SIZE,
 };
 
+serialized_fields_t __syscomm_msg_fields = {
+    .fields = (serialized_field_t[]) {
+        { .name = "sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 0, .pvalue = NULL },
+        { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_id_t), .len = 0, .pvalue = NULL },
+        { .name = "type", .type = DATATYPE_UINT8, .size = sizeof(syscomm_msg_type_t), .len = 0, .pvalue = NULL },
+        { .name = "timestamp", .type = DATATYPE_UINT64, .size = sizeof(ticks_t), .len = 0, .pvalue = NULL },
+    },
+    .count = 4,
+};
+
 syscomm_msg_id_t __syscomm_msg_id = 0;
 hash_t __syscomm_msg_reg = NULL;
 syscomm_msg_t __receive_head;
@@ -59,12 +69,44 @@ __attribute__((constructor)) void __syscomm_msg_reg_init() {
     }
 }
 
-void __calc_msg_size(syscomm_msg_def_t *def, void *impl) {
-    serializer_begin_write(&sys.comm.msg_serializer, def->size * 2);
-    def->serialize(impl, &sys.comm.msg_serializer);
-    bytes_t *data = serializer_end_write(&sys.comm.msg_serializer);
-    def->size = data->size;
-    debug("calculated msg type=%i, size=%i", def->msg_type, def->size);
+serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) {
+    __syscomm_msg_fields.fields[0].pvalue = &msg->sys_id;
+    __syscomm_msg_fields.fields[1].pvalue = &msg->id;
+    __syscomm_msg_fields.fields[2].pvalue = &msg->type;
+    __syscomm_msg_fields.fields[3].pvalue = &msg->timestamp;
+    return &__syscomm_msg_fields;
+}
+
+len_t __calc_msg_size(syscomm_msg_def_t *def, void *impl) {
+    // TODO: no longer necessary?
+    // serializer_begin_write(&sys.comm.msg_serializer, def->size * 2);
+    // def->serialize(impl, &sys.comm.msg_serializer);
+    // bytes_t *data = serializer_end_write(&sys.comm.msg_serializer);
+    // def->size = data->size;
+
+    len_t size = serialized_fields_size(&__syscomm_msg_fields);
+
+    if (def->get_fields != NULL) {
+        size += serialized_fields_size(def->get_fields(impl));
+    }
+
+    debug("calculated msg type=%i, size=%i", def->msg_type, size);
+    return size;
+}
+
+void __dispose_msg(syscomm_msg_t *msg) {
+    if (msg->impl != NULL) {
+        syscomm_msg_def_t *reg = sys_comm_msg_get_def(msg->type);
+        if (reg == NULL) {
+            warn("msg has unregistered type code: %i", msg->type); \
+            free(msg->impl);
+        } else {
+            if (reg->dispose != NULL) {
+                reg->dispose(msg);
+            }
+            tfree(msg->impl, reg->size);
+        }
+    }
 }
 
 void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv) {
@@ -75,7 +117,7 @@ void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv) {
     event_init(&comm->on_msg_receive);
 }
 
-void sys_comm_msg_init(syscomm_msg_t *msg, void *impl, syscomm_msg_type_t type) {
+void sys_comm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type, void *impl) {
     debug("sys_comm_msg_init");
 
     msg->sys_id = sys.id;
@@ -85,7 +127,7 @@ void sys_comm_msg_init(syscomm_msg_t *msg, void *impl, syscomm_msg_type_t type) 
     msg->impl = impl;
 
     // TODO: abstract hashit implementation
-    syscomm_msg_def_t *reg = hashit_lookup(__syscomm_msg_reg, &type);
+    // syscomm_msg_def_t *reg = hashit_lookup(__syscomm_msg_reg, &type);
 }
 
 code_t sys_comm_msg_register(syscomm_msg_def_t *def, void *impl) {
@@ -120,27 +162,36 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
         return NULL;
     }
 
-    serializer_init(serializer, sys.comm.send->output);
-    serializer_begin_write(serializer, reg->size);
-    serializer_write(serializer, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id, sizeof(msg->sys_id));
-    serializer_write(serializer, "id", BINN_UNSIGNED_INT, &msg->id, sizeof(msg->id));
-    serializer_write(serializer, "type", BINN_UNSIGNED_INT, &msg->type, sizeof(msg->type));
-    serializer_write(serializer, "timestamp", BINN_UNSIGNED_INT, &msg->timestamp, sizeof(msg->timestamp));
-    serializer_write(serializer, "size", BINN_UNSIGNED_INT, &reg->size, MSG_HEAD_SIZE + sizeof(reg->size));
+    // serializer_init(serializer, sys.comm.send->output);
+    serializer_begin_write(serializer, __calc_msg_size(reg, msg->impl));
+    serializer_write_fields(serializer, __syscomm_msg_get_fields(msg));
+    // serializer_write(serializer, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id, sizeof(msg->sys_id));
+    // serializer_write(serializer, "id", BINN_UNSIGNED_INT, &msg->id, sizeof(msg->id));
+    // serializer_write(serializer, "type", BINN_UNSIGNED_INT, &msg->type, sizeof(msg->type));
+    // serializer_write(serializer, "timestamp", BINN_UNSIGNED_INT, &msg->timestamp, sizeof(msg->timestamp));
+    // serializer_write(serializer, "size", BINN_UNSIGNED_INT, &reg->size, MSG_HEAD_SIZE + sizeof(reg->size));
     
-    if (reg->serialize != NULL) {
-        reg->serialize(msg->impl, serializer);
+    if (reg->get_fields != NULL) {
+        serialized_fields_t *fields = reg->get_fields(msg);
+        serializer_write_fields(serializer, fields);
     } else {
-        warn("no serialization function provided for syscomm message id=%i, type=%i", msg->id, msg->type);
+        warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     }
+    
+    // if (reg->serialize != NULL) {
+    //     reg->serialize(msg->impl, serializer);
+    // } else {
+    //     warn("no serialization function provided for syscomm message id=%i, type=%i", msg->id, msg->type);
+    // }
 
-    serializer_write(serializer, "footer", BINN_UNSIGNED_INT, &__msg_footer, sizeof(__msg_footer));
+    // serializer_write(serializer, "footer", BINN_UNSIGNED_INT, &__msg_footer, sizeof(__msg_footer));
 
     bytes_t *result = serializer_end_write(serializer);
 
-    if (result->size != MSG_HEAD_SIZE + sizeof(reg->size)) {
-        warn("serialized syscomm message size mismatch, expected %i, got %i", MSG_HEAD_SIZE + sizeof(reg->size), result->size);
-    }
+    debug("serialized syscomm message, size %i: %s", result->size, result->buf);
+    // if (result->size != MSG_HEAD_SIZE + sizeof(reg->size)) {
+    //     warn("serialized syscomm message size mismatch, expected %i, got %i", MSG_HEAD_SIZE + sizeof(reg->size), result->size);
+    // }
 
     return result;
 }
@@ -152,13 +203,43 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) 
     syscomm_msg_t *msg = &__receive_head; //(syscomm_msg_t*)malloc(data->size);
 
     if (!__validate(serializer_begin_read(serializer, data)) ||
-        !__validate(serializer_read(serializer, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id)) ||
-        !__validate(serializer_read(serializer, "id", BINN_UNSIGNED_INT, &msg->id)) ||
-        !__validate(serializer_read(serializer, "type", BINN_UNSIGNED_INT, &msg->type)) ||
-        !__validate(serializer_read(serializer, "timestamp", BINN_UNSIGNED_INT, &msg->timestamp)) ||
-        !__validate(serializer_end_read(serializer))) {
+        !__validate(serializer_read_fields(serializer, __syscomm_msg_get_fields(msg)))) {
+            return NULL;
+    }
+
+    syscomm_msg_def_t *reg = sys_comm_msg_get_def(msg->type);
+    if (reg == NULL) {
+        error(CODE_INAVLID_DATA, "msg has unregistered type code: %i", msg->type); \
+        return NULL;
+    }
+
+    msg->impl = talloc(reg->size);
+    if (reg->size_variable) {
+        // TODO: is this necessary?
+    }
+    
+    serialized_fields_t *impl_fields = NULL;
+    if (reg->get_fields != NULL) {
+        impl_fields = reg->get_fields(msg);
+        if (!__validate(serializer_read_fields(serializer, impl_fields))) {
             return NULL;
         }
+    } else {
+        warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
+    }
+
+    if (!__validate(serializer_end_read(serializer))) {
+        return NULL;
+    }
+
+    // if (!__validate(serializer_begin_read(serializer, data)) ||
+    //     !__validate(serializer_read(serializer, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id)) ||
+    //     !__validate(serializer_read(serializer, "id", BINN_UNSIGNED_INT, &msg->id)) ||
+    //     !__validate(serializer_read(serializer, "type", BINN_UNSIGNED_INT, &msg->type)) ||
+    //     !__validate(serializer_read(serializer, "timestamp", BINN_UNSIGNED_INT, &msg->timestamp)) ||
+    //     !__validate(serializer_end_read(serializer))) {
+    //         return NULL;
+    //     }
 
     return msg;
 }
@@ -241,7 +322,9 @@ code_t sys_comm_receive(syscomm_t *comm) {
         warn("no deserialization function provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     }
 
-    return sys_comm_msg_received(comm, msg);
+    code_t result = sys_comm_msg_received(comm, msg);
+    __dispose_msg(msg);
+    return result;
 }
 
 __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
@@ -251,10 +334,10 @@ __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_
     if (msg->type == SYSCOMM_MSG_PING) {
         syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)msg->impl;
         debug("received ping message, cnt=%i", ping->ping_cnt);
-    } else {
-        // emit event for unknown message
-        event_emit(&comm->on_msg_receive, comm, msg);
     }
+
+    // TODO: only emit event for unhandled msg types?
+    event_emit(&comm->on_msg_receive, comm, msg);
 
     return CODE_SUCCESS;
 }

@@ -4,6 +4,7 @@
 #include "t3/io/board.h"
 #include "hardware/uart.h"
 #include "t3/io/stream.h"
+#include "t3/bin.h"
 
 
 void __uart0_irq_handler();
@@ -49,6 +50,7 @@ code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     uart_inst_t *inst = uart->impl;
 
     if (uart_is_readable(inst)) {
+        bin_reader_t *reader = (bin_reader_t *)stream->input;
         *out = uart_getc(inst);
         return CODE_SUCCESS;
     } else {

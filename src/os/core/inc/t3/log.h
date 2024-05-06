@@ -38,10 +38,10 @@ void log_info(log_writer_t *log, char *msg, ...);
 void info(char *msg, ...);
 void log_warn(log_writer_t *log, char *msg, ...);
 void warn(char *msg, ...);
-void log_error(log_writer_t *log, code_t code, char *msg, ...);
-void error(code_t code, char *msg, ...);
-void log_fatal(log_writer_t *log, code_t code, char *msg, ...);
-void fatal(code_t code, char *msg, ...);
+code_t log_error(log_writer_t *log, code_t code, char *msg, ...);
+code_t error(code_t code, char *msg, ...);
+code_t log_fatal(log_writer_t *log, code_t code, char *msg, ...);
+code_t fatal(code_t code, char *msg, ...);
 
 char *bin(int b, unsigned char bits);
 char *bin8(char b);
