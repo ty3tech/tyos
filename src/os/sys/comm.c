@@ -84,7 +84,7 @@ len_t __calc_msg_size(syscomm_msg_def_t *def, void *impl) {
     // bytes_t *data = serializer_end_write(&sys.comm.msg_serializer);
     // def->size = data->size;
 
-    len_t size = serialized_fields_size(&__syscomm_msg_fields);
+    len_t size = SERIALIZER_HEADER_SIZE + serialized_fields_size(&__syscomm_msg_fields);
 
     if (def->get_fields != NULL) {
         size += serialized_fields_size(def->get_fields(impl));

@@ -54,6 +54,7 @@ void bin_reader_init(bin_reader_t *self, bytes_t *data, len_t len, bool auto_exp
     } else {
         self->data = data;
     }
+    self->auto_expand = auto_expand;
     self->len = len;
     self->pos = 0;
 

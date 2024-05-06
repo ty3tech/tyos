@@ -3,7 +3,6 @@
 #include "t3/log.h"
 
 
-#define BINN_HEADER_SIZE 9
 #define SERIALIZER_DEF_BUF_SIZE 256
 
 
@@ -83,13 +82,13 @@ void serializer_init(serializer_t *self, bytes_t *data) {
     // binn_load_ex(data->buf, data->size, &self->binn);
 }
 
-code_t serializer_begin_write(serializer_t *self, unsigned int size) {
+code_t serializer_begin_write(serializer_t *self, len_t size) {
     bin_writer_reset(&self->writer, size);
     self->state = SERIALIZER_STATE_BEGIN_WRITE;
     self->pos = 0;
     self->writer.pos = 0;
     self->writer.len = size;
-    return CODE_SUCCESS;
+    return __serializer_write(self, "__size__", DATATYPE_UINT32, &size, 4);
     // if (__validate_binn(self, binn_create(&self->binn, BINN_OBJECT, size + BINN_HEADER_SIZE, NULL))) {
     //     self->state = SERIALIZER_STATE_BEGIN_WRITE;
     //     self->pos = 0;
@@ -106,7 +105,9 @@ bytes_t *serializer_end_write(serializer_t *self) {
 code_t serializer_begin_read(serializer_t *self, bytes_t *data) {
     self->state = SERIALIZER_STATE_BEGIN_READ;
     bin_reader_init(&self->reader, data, 0, true);
-    // bin_reader_reset(&self->reader, data->size);
+    len_t size;
+    __serializer_read(self, "__size__", DATATYPE_UINT16, &size, 4);
+    bin_reader_reset(&self->reader, size);
 
     return CODE_SUCCESS;
 
@@ -139,13 +140,19 @@ code_t serializer_write(serializer_t *self, const char *field_name, datatype_t d
 }
 
 code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
-    serializer_write(self, field->name, field->type, field->pvalue, field->size);
+    return serializer_write(self, field->name, field->type, field->pvalue, field->size);
 }
 
 code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields) {
+    code_t result;
     for (int i = 0; i < fields->count; i++) {
-        serializer_write_field(self, &fields->fields[i]);
+        result = serializer_write_field(self, &fields->fields[i]);
+        
+        if (result != CODE_SUCCESS) {
+            break;
+        }
     }
+    return result;
 }
 
 code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype, void *pvalue) {
@@ -171,9 +178,15 @@ code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
 }
 
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
+    code_t result;
     for (int i = 0; i < fields->count; i++) {
-        serializer_read_field(self, &fields->fields[i]);
+        result = serializer_read_field(self, &fields->fields[i]);
+
+        if (result != CODE_SUCCESS) {
+            break;
+        }
     }
+    return result;
 }
 
 code_t serializer_end_read(serializer_t *self) {

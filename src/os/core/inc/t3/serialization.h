@@ -6,6 +6,9 @@
 #include "t3/bin.h"
 #include "t3/lib/binn/binn.h"
 
+
+#define SERIALIZER_HEADER_SIZE 4
+
 typedef enum {
     SERIALIZER_STATE_IDLE,
     SERIALIZER_STATE_BEGIN_READ,
@@ -14,9 +17,6 @@ typedef enum {
     SERIALIZER_STATE_READ,
     SERIALIZER_STATE_ERROR,
 } serializer_state_t;
-
-
-
 
 typedef struct {
     const char *name;
