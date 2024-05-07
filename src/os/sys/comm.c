@@ -248,7 +248,7 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     bytes_t *data = syscomm_msg_serialize(msg, &comm->msg_serializer);
 
     debug("sending syscomm message, size %i: %s", data->size, data->buf);
-    int written = comm->send->write(comm->send, data);
+    int written = comm->send->write(comm->send, data->buf, data->size);
 
     code_t result;
 

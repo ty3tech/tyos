@@ -1,44 +1,48 @@
-#include "t3/hal/stream.h"
+// #include "t3/hal/stream.h"
 
 
-/// @brief Overridable function to write_byte a sequence of bytes to a stream
-/// @return Number of bytes written, or negative error code
-__attribute__((weak)) int stream_write(stream_t *stream, bytes_t *data) {
-    int ret = 0;
-    int written = 0;
-    for (unsigned int i = 0; i < data->size; i++) {
-        ret = stream->write_byte(stream, data->buf[i]);
-        if (ret < 0) {
-            return ret;
-        } else if (ret == 0) {
-            // assume stream can write no more?
-            return written;
-        } else {
-            written += ret;
-        }
-    }
-    return written;
-}
+// __attribute__((weak)) void stream_init(stream_t *self) {
+//     self->cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+//     self->cfg.timeout = 0;
+//     self->cfg.resizeable = false;
+//     self->input = NULL;
+//     self->output = NULL;
+//     self->read_byte = NULL;
+//     self->write_byte = NULL;
+//     self->read = NULL;
+//     self->write = NULL;
+//     self->impl = NULL;
+//     self->state = STREAM_STATE_UNINITIALIZED;
+// }
 
 
-/// @brief Overridable function to read_byte a single byte from a stream
-/// @return Number of bytes read, or negative error code
-__attribute__((weak)) int stream_read(stream_t *stream, bytes_t *data) {
-    code_t ret = 0;
-    int read = 0;
-    byte_t b = 0;
-    for (unsigned int i = 0; i < data->size; i++) {
-        ret = stream->read_byte(stream, &b);
-        if (ret != CODE_SUCCESS) {
-            return ret;
-        // } else if (ret == 0) {
-        //     // assume stream can read no more?
-        //     return read;
-        } else {
-            data->buf[i] = ret;
-            read += ret;
-        }
-    }
-    return read;
-}
+// /// @brief Overridable function to write_byte a sequence of bytes to a stream
+// /// @return Number of bytes written, or negative error code
+// __attribute__((weak)) code_t stream_write(stream_t *stream, void *pdata, len_t size) {
+//     code_t ret = 0;
+//     int written = 0;
+//     for (unsigned int i = 0; i < size; i++) {
+//         ret = stream->write_byte(stream, pdata + i);
+//         if (ret != CODE_SUCCESS) {
+//             return ret;
+//         } else {
+//             written += ret;
+//         }
+//     }
+//     return ret;
+// }
+
+
+// /// @brief Overridable function to read_byte a single byte from a stream
+// /// @return Number of bytes read, or negative error code
+// __attribute__((weak)) code_t stream_read(stream_t *stream, void *pdata, len_t size) {
+//     code_t ret = 0;
+//     for (unsigned int i = 0; i < size; i++) {
+//         ret = stream->read_byte(stream, pdata + i);
+//         if (ret != CODE_SUCCESS) {
+//             return ret;
+//         }
+//     }
+//     return ret;
+// }
 

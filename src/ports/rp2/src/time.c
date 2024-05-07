@@ -1,4 +1,4 @@
-#include "t3/rp2/core.h"
+#include "t3/rp2/time.h"
 // #include "hardware/clocks.h"
 
 #include "pico/stdlib.h"
@@ -47,4 +47,21 @@ void hal_sleep(ticks_t ticks) {
     // busy_wait_us(ticks);
     // sleep_ms(ticks / 1000);
     sleep_us(ticks);
+}
+
+bool wait_for_stream_op(stream_t *stream, char *op_name, void *inst, bool (*op)(void *inst)) {
+    if (stream->cfg.timeout == 0) {
+        return true;
+    }
+    stopwatch_timer_t timer = {0};
+    stopwatch_timer_init(&timer, &sys.clk, op_name, stream->cfg.timeout, TIME_PREC_TICKS, true);
+
+    while (!op(inst)) {
+        if (stopwatch_timer_has_elapsed(&timer)) {
+            return false;
+        }
+        tight_loop_contents();
+    }
+
+    return true;
 }

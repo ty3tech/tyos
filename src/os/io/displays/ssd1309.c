@@ -45,11 +45,11 @@ static void __write_byte(ssd1309_t *self, bool is_data, byte_t data) {
     if (self->stream_type == STREAM_TYPE_SPI) {
         __dc(self, is_data);
         __cs(self, 0);
-        self->stream->write_byte(self->stream, data);
+        self->stream->write_byte(self->stream, &data);
         __cs(self, 1);
     }
     else if (self->stream_type == STREAM_TYPE_I2C) {
-        self->stream->write_byte(self->stream, data);
+        self->stream->write_byte(self->stream, &data);
         // TODO: I2C addressing
         // I2C_Write_Byte(IIC_RAM,data);
     }

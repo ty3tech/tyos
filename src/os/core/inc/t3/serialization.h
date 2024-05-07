@@ -33,6 +33,7 @@ typedef struct {
 
 typedef struct {
     bytes_t *data; // the backend storage buffer for the serializer
+    stream_t *stream; // the stream to read/write data from/to
     bytes_t obj; // the current object being serialized/deserialized
     bin_reader_t reader;
     bin_writer_t writer;

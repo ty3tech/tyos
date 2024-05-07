@@ -1,4 +1,5 @@
 #include "t3/rp2/spi.h"
+#include "t3/rp2/time.h"
 #include "t3/io/spi.h"
 #include "t3/io/board.h"
 #include "t3/hal/serial.h"
@@ -10,6 +11,8 @@
 #define SPI_STREAM_BUF_SIZE 32
 #ifndef SPI_DEF_BAUDRATE
 #endif
+
+#define SPI_DEF_TIMEOUT 2000
 
 void __spi0_irq_rx_handler();
 void __spi1_irq_rx_handler();
@@ -54,6 +57,43 @@ else if (n == 1) spi1_inst = inst
 (n == 1 ? 13 : -1))
 
 
+static bool __wait_for_tx(spi_t *self, stream_t *stream) {
+    if (stream->cfg.timeout == 0) {
+        return true;
+    }
+    spi_inst_t *inst = self->impl;
+    stopwatch_timer_t timer = {0};
+    stopwatch_timer_init(&timer, &sys.clk, "spi_tx", stream->cfg.timeout, TIME_PREC_TICKS, true);
+
+    while (!spi_is_writable(inst)) {
+        if (stopwatch_timer_has_elapsed(&timer)) {
+            return false;
+        }
+        tight_loop_contents();
+    }
+
+    return true;
+}
+
+static bool __wait_for_rx(spi_t *self, stream_t *stream) {
+    if (stream->cfg.timeout == 0) {
+        return true;
+    }
+    spi_inst_t *inst = self->impl;
+    stopwatch_timer_t timer = {0};
+    stopwatch_timer_init(&timer, &sys.clk, "spi_rx", stream->cfg.timeout, TIME_PREC_TICKS, true);
+
+    while (!spi_is_readable(inst)) {
+        if (stopwatch_timer_has_elapsed(&timer)) {
+            return false;
+        }
+        tight_loop_contents();
+    }
+
+    return true;
+}
+
+
 code_t __spi_stream_read_byte(stream_t *stream, byte_t *out) {
     spi_t *self = (spi_t*)stream->impl;
     if (hal_spi_read_write(self, out, stream->output, 1) > 0) {
@@ -63,9 +103,9 @@ code_t __spi_stream_read_byte(stream_t *stream, byte_t *out) {
     }
 }
 
-code_t __spi_stream_write_byte(stream_t *stream, byte_t byte) {
+code_t __spi_stream_write_byte(stream_t *stream, byte_t *byte) {
     spi_t *self = (spi_t*)stream->impl;
-    if (hal_spi_read_write(self, stream->input, &byte, 1) > 0) {
+    if (hal_spi_read_write(self, stream->input, byte, 1) > 0) {
         return CODE_SUCCESS;
     } else {
         return CODE_ERROR;
@@ -105,48 +145,54 @@ byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsign
     return buf;
 }
 
-int __spi_stream_read(stream_t *stream, bytes_t *data) {
+code_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
     spi_t *self = (spi_t*)stream->impl;
     spi_inst_t *inst = self->impl;
-    size_t out_len = 0;
-    if (spi_is_readable(inst)) {
-        if (data == NULL) {
-            data = (bytes_t*)stream->input;
-            // if (size > SPI_STREAM_BUF_SIZE) {
-            //     raise_error_msgf("stream read buffer size %i exceeds max size %i", size, SPI_STREAM_BUF_SIZE);
-            //     return CODE_INAVLID_SIZE;
-            // } else {
-            // }
-        }
+    len_t max_size = 0;
 
-        __spi_read_to_end(self, data->buf, data->size, &out_len, false);
+    if (pdata == NULL) {
+        pdata = ((bytes_t*)stream->input)->buf;
+        max_size = ((bytes_t*)stream->input)->size;
     }
-    
-    return out_len;
 
-    // return hal_spi_read_write(self, buf, buf, size, &out_len, false);
+    len_t read = 0;
+
+    while (read < size && (spi_is_readable(inst) || __wait_for_rx(self, stream))) {
+        if (max_size > 0 && read >= max_size) {
+            return CODE_OVERFLOW;
+        }
+        read += spi_read_blocking(inst, 0, pdata + read, 1);
+    }
+    if (read < size) {
+        return CODE_TIMEOUT;
+    }
+
+    return CODE_SUCCESS;
 }
 
-int __spi_stream_write(stream_t *stream, bytes_t *data) {
+code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
     spi_t *self = (spi_t*)stream->impl;
     spi_inst_t *inst = self->impl;
-    size_t out_len = 0;
-    if (spi_is_writable(inst)) {
-        if (data == NULL) {
-            data = (bytes_t*)stream->output;
-            // if (size > SPI_STREAM_BUF_SIZE) {
-            //     raise_error_msgf("stream write buffer size %i exceeds max size %i", size, SPI_STREAM_BUF_SIZE);
-            //     return CODE_INAVLID_SIZE;
-            // } else {
-            // }
-        }
-        bytes_t *data_in = (bytes_t*)stream->input;
-        if (data_in->size != data->size) {
-            bytes_realloc(data_in, data->size);
-        }
-        out_len = hal_spi_read_write(self, data_in->buf, data->buf, data->size);
+    len_t max_size = 0;
+
+    if (pdata == NULL) {
+        pdata = ((bytes_t*)stream->input)->buf;
+        max_size = ((bytes_t*)stream->input)->size;
     }
-    return out_len;
+
+    len_t written = 0;
+
+    while (written < size && (spi_is_writable(inst) || __wait_for_tx(self, stream))) {
+        if (max_size > 0 && written >= max_size) {
+            return CODE_OVERFLOW;
+        }
+        written += spi_write_blocking(inst, pdata + written, 1);
+    }
+
+    if (written < size) {
+        return CODE_TIMEOUT;
+    }
+    return CODE_SUCCESS;
 }
 
 void __spi_irq_rx_handler(spi_t *self) {
@@ -235,7 +281,8 @@ void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
         }
 
         stream_init(&self->stream);
-        self->stream.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+        self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+        self->stream.cfg.timeout = SPI_DEF_TIMEOUT;
         self->stream.impl = self;
         self->stream.input = bytes_alloc(SPI_STREAM_BUF_SIZE);
         self->stream.output = bytes_alloc(SPI_STREAM_BUF_SIZE);

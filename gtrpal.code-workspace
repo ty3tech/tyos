@@ -64,7 +64,8 @@
 			"binn.h": "c",
 			"serialization.h": "c",
 			"adc.h": "c",
-			"bin.h": "c"
+			"bin.h": "c",
+			"clocks.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

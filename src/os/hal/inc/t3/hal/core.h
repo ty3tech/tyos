@@ -39,6 +39,7 @@ typedef enum {
     CODE_INAVLID_PARAMETER = -7,
     CODE_INAVLID_DATA = -8,
     CODE_OVERFLOW = -9,
+    CODE_TIMEOUT = -10,
     CODE_LOCKED = -20,
     CODE_UNIMPLEMENTED = -100,
 } code_t;

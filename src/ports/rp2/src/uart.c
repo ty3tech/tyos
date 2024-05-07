@@ -2,9 +2,11 @@
 #include "t3/hal/uart.h"
 #include "t3/io/irq.h"
 #include "t3/io/board.h"
+#include "t3/sys/os.h"
 #include "hardware/uart.h"
 #include "t3/stream.h"
 #include "t3/bin.h"
+#include "t3/time.h"
 
 
 void __uart0_irq_handler();
@@ -12,6 +14,7 @@ void __uart1_irq_handler();
 
 
 #define UART_STREAM_BUF_SIZE 256
+#define UART_DEF_TIMEOUT 2000
 
 
 #define UART_IMPL(n) \
@@ -44,12 +47,52 @@ else if (n == 1) uart1_inst = inst
 
 uart_t *uart0_inst = NULL;
 uart_t *uart1_inst = NULL;
+stopwatch_timer_t tx_timer = {0};
+stopwatch_timer_t rx_timer = {0};
+
+
+static bool __wait_for_tx(uart_t *self, stream_t *stream) {
+    if (stream->cfg.timeout == 0) {
+        return true;
+    }
+    uart_inst_t *inst = self->impl;
+    stopwatch_timer_t timer = {0};
+    stopwatch_timer_init(&timer, &sys.clk, "uart_tx", stream->cfg.timeout, TIME_PREC_TICKS, true);
+
+    while (!uart_is_writable(inst)) {
+        if (stopwatch_timer_has_elapsed(&timer)) {
+            return false;
+        }
+        tight_loop_contents();
+    }
+
+    return true;
+}
+
+static bool __wait_for_rx(uart_t *self, stream_t *stream) {
+    if (stream->cfg.timeout == 0) {
+        return true;
+    }
+    uart_inst_t *inst = self->impl;
+    stopwatch_timer_t timer = {0};
+    stopwatch_timer_init(&timer, &sys.clk, "uart_rx", stream->cfg.timeout, TIME_PREC_TICKS, true);
+
+    while (!uart_is_readable(inst)) {
+        if (stopwatch_timer_has_elapsed(&timer)) {
+            return false;
+        }
+        tight_loop_contents();
+    }
+
+    return true;
+}
+
 
 code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
-    if (uart_is_readable(inst)) {
+    if (uart_is_readable(inst) || __wait_for_rx(uart, stream)) {
         bin_reader_t *reader = (bin_reader_t *)stream->input;
         *out = uart_getc(inst);
         return CODE_SUCCESS;
@@ -58,47 +101,67 @@ code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     }
 }
 
-code_t __uart_stream_write_byte(stream_t *stream, byte_t value) {
+code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
-    if (uart_is_writable(inst)) {
-        uart_putc(inst, value);
+    if (uart_is_writable(inst) || __wait_for_tx(uart, stream)) {
+        uart_putc(inst, *value);
         return CODE_SUCCESS;
     } else {
         return CODE_INAVLID_ACTION;
     }
 }
 
-int __uart_stream_read(stream_t *stream, bytes_t *data) {
+code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
+    len_t max_size = 0;
 
-    if (data == NULL) {
-        data = (bytes_t *)stream->input;
+    if (pdata == NULL) {
+        pdata = ((bytes_t *)stream->input)->buf;
+        max_size = ((bytes_t *)stream->input)->size;
     }
 
     int read = 0;
 
-    while (uart_is_readable(inst)) {
+    while (read < size && (uart_is_readable(inst) || __wait_for_rx(uart, stream))) {
+        if (max_size > 0 && read >= max_size) {
+            return CODE_OVERFLOW;
+        }
         byte_t b = uart_getc(inst);
-        data->buf[read++] = b;
+        memcpy(pdata + read++, &b, 1);
+    }
+    if (read < size) {
+        return CODE_TIMEOUT;
     }
 
-    return read;
+    return CODE_SUCCESS;
 }
 
-int __uart_stream_write(stream_t *stream, bytes_t *data) {
+code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
+    len_t max_size = 0;
 
-    if (data == NULL) {
-        data = (bytes_t *)stream->output;
+    if (pdata == NULL) {
+        pdata = ((bytes_t *)stream->output)->buf;
+        max_size = ((bytes_t *)stream->input)->size;
     }
 
-    uart_write_blocking(inst, data->buf, data->size);
+    len_t written = 0;
 
-    return data->size;
+    while (written < size && (uart_is_writable(inst) || __wait_for_tx(uart, stream))) {
+        if (max_size > 0 && written >= max_size) {
+            return CODE_OVERFLOW;
+        }
+        uart_putc(inst, *((byte_t *)pdata + written++));
+    }
+    if (written < size) {
+        return CODE_TIMEOUT;
+    }
+
+    return CODE_SUCCESS;
 }
 
 
@@ -182,7 +245,8 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     self->stream.write_byte = &__uart_stream_write_byte;
     self->stream.read = &__uart_stream_read;
     self->stream.write = &__uart_stream_write;
-    self->stream.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+    self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+    self->stream.cfg.timeout = UART_DEF_TIMEOUT;
 
     self->impl = inst;
     self->baud_actual = uart_init(inst, self->config.baud);

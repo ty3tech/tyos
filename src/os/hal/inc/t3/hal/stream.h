@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3/hal/core.h"
+#include "t3/hal/time.h"
 
 
 typedef enum {
@@ -8,18 +9,35 @@ typedef enum {
     STREAM_CAPS_WRITE = 2,
 } stream_caps_t;
 
+typedef enum {
+    STREAM_STATE_UNINITIALIZED,
+    STREAM_STATE_INITIALIZED,
+    STREAM_STATE_IDLE,
+    STREAM_STATE_READING,
+    STREAM_STATE_WRITING,
+    STREAM_STATE_ERROR,
+    STREAM_STATE_DISPOSED,
+} stream_state_t;
+
 struct __stream;
 
 // TODO: should return byte? or allow for error code?
 typedef code_t(*stream_read_byte_t)(struct __stream *stream, byte_t *b);
-typedef code_t(*stream_write_byte_t)(struct __stream *stream, byte_t b);
-typedef int(*stream_read_t)(struct __stream *stream, bytes_t *data);
-typedef int(*stream_write_t)(struct __stream *stream, bytes_t *data);
+typedef code_t(*stream_write_byte_t)(struct __stream *stream, byte_t *b);
+typedef code_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
+typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
+
+typedef struct {
+    stream_caps_t caps;
+    ticks_t timeout; // TODO: separate rx/tx timeouts?
+    bool resizeable;
+} stream_config_t;
 
 typedef struct __stream {
     void *input;
     void *output;
-    stream_caps_t caps;
+    stream_config_t cfg;
+    stream_state_t state;
     stream_read_byte_t read_byte;
     stream_write_byte_t write_byte;
     stream_read_t read;
@@ -29,5 +47,6 @@ typedef struct __stream {
 
 
 
-int stream_write(stream_t *stream, bytes_t *data);
-int stream_read(stream_t *stream, bytes_t *data);
+extern void stream_init(stream_t *stream);
+extern code_t stream_write(stream_t *stream, void *pdata, len_t size);
+extern code_t stream_read(stream_t *stream, void *pdata, len_t size);
