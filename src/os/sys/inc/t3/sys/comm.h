@@ -3,7 +3,7 @@
 #include "t3/events.h"
 #include "t3/time.h"
 #include "t3/serialization.h"
-#include "t3/io/stream.h"
+#include "t3/stream.h"
 #include "t3/sys/core.h"
 
 #define SYSCOMM_MSG_CTOR_PRI 2000

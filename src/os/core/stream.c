@@ -1,4 +1,4 @@
-#include "t3/io/stream.h"
+#include "t3/stream.h"
 
 
 void stream_init(stream_t *stream) {

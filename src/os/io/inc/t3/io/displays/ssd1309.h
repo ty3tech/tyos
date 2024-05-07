@@ -4,7 +4,7 @@
 #define __OLED_0IN49_H		
 
 #include "t3/math2d.h"
-#include "t3/io/stream.h"
+#include "t3/stream.h"
 #include "t3/io/pins.h"
 
 

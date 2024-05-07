@@ -35,6 +35,9 @@
         "string_view": "c",
         "initializer_list": "c",
         "stream.h": "c",
-        "limits": "c"
+        "limits": "c",
+        "bin.h": "c",
+        "core.h": "c",
+        "ssd1309.h": "c"
     }
 }

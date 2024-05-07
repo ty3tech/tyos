@@ -3,7 +3,7 @@
 #include "t3/io/board.h"
 #include "t3/hal/serial.h"
 #include "t3/hal/stream.h"
-#include "t3/io/stream.h"
+#include "t3/stream.h"
 #include "t3/io/irq.h"
 
 #define IO_SPI_NO_INSTANCE 0xff

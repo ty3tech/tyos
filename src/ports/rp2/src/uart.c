@@ -3,7 +3,7 @@
 #include "t3/io/irq.h"
 #include "t3/io/board.h"
 #include "hardware/uart.h"
-#include "t3/io/stream.h"
+#include "t3/stream.h"
 #include "t3/bin.h"
 
 

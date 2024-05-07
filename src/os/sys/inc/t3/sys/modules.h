@@ -2,7 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/sys/core.h"
-#include "t3/io/stream.h"
+#include "t3/stream.h"
 
 typedef unsigned int mod_id_t;
 

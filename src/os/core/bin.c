@@ -132,17 +132,6 @@ bytes_t *bin_read(bin_reader_t *self, len_t size) {
     }
 }
 
-// code_t bin_read(bin_reader_t *self, void *pvalue, len_t size) {
-//     if (self->pos + size <= self->len) {
-//         memcpy(pvalue, self->data->buf + self->pos, size);
-//         self->pos += size;
-//         return CODE_SUCCESS;
-//     } else {
-//         memcpy(pvalue, self->data->buf + self->pos, self->len - self->pos);
-//         return CODE_TRUNCATED;
-//     }
-// }
-
 code_t bin_read_into(bin_reader_t *self, void *buf, len_t size) {
     if ((self->pos + size) > self->len && self->auto_expand) {
         self->len = self->pos + size;

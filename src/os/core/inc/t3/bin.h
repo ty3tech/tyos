@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/stream.h"
 
 typedef enum {
     DATATYPE_LIST = 0xE0,
@@ -49,6 +50,7 @@ typedef enum {
 
 typedef struct {
     bytes_t *data;
+    stream_t *stream;
     len_t len;
     len_t pos; // TODO: should pos be signed so it can be negative? i.e. before reading/writing starts, after reset, etc.
     bool auto_expand;
@@ -56,6 +58,7 @@ typedef struct {
 
 typedef struct {
     bytes_t *data;
+    stream_t *stream;
     len_t len;
     len_t pos;
     bool auto_expand;
