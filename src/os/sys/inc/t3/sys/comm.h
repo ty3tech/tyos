@@ -54,6 +54,6 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg);
 code_t sys_comm_receive(syscomm_t *comm);
 code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
 bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer);
-syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data);
+syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer);
 code_t sys_comm_msg_register(syscomm_msg_def_t *def, void *impl);
 syscomm_msg_def_t *sys_comm_msg_get_def(syscomm_msg_type_t type);

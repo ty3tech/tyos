@@ -9,6 +9,7 @@
 
 #define MSG_BUF_SIZE 256
 #define MSG_HEAD_SIZE 38
+static unsigned int __msg_header = 0x97b3e6f2;
 static unsigned int __msg_footer = 0x3b94d5a7;
 
 
@@ -63,7 +64,7 @@ static bool __validate(code_t code) {
 __attribute__((constructor)) void __syscomm_msg_reg_init() {
     if (__syscomm_msg_reg == NULL) {
         // we will need the serializer initialized to calculate msg sizes
-        serializer_init(&sys.comm.msg_serializer, &__serializer_data);
+        serializer_init(&sys.comm.msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
         __syscomm_msg_reg = hashit_create(sizeof(syscomm_msg_def_t) * SYSCOMM_MSG_UNKNOWN, sizeof(syscomm_msg_id_t), NULL, &__syscomm_msg_id_cmp, CHAIN_H);
         debug("syscomm msg registry initialized");
     }
@@ -164,6 +165,7 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
 
     // serializer_init(serializer, sys.comm.send->output);
     serializer_begin_write(serializer, __calc_msg_size(reg, msg->impl));
+    serializer_write(serializer, "__head__", DATATYPE_UINT32, &__msg_header, sizeof(__msg_header));
     serializer_write_fields(serializer, __syscomm_msg_get_fields(msg));
     // serializer_write(serializer, "sys_id", BINN_UNSIGNED_INT, &msg->sys_id, sizeof(msg->sys_id));
     // serializer_write(serializer, "id", BINN_UNSIGNED_INT, &msg->id, sizeof(msg->id));
@@ -184,7 +186,7 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     //     warn("no serialization function provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     // }
 
-    // serializer_write(serializer, "footer", BINN_UNSIGNED_INT, &__msg_footer, sizeof(__msg_footer));
+    serializer_write(serializer, "__end__", DATATYPE_UINT32, &__msg_footer, sizeof(__msg_footer));
 
     bytes_t *result = serializer_end_write(serializer);
 
@@ -196,15 +198,19 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     return result;
 }
 
-syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) {
-    if (data == NULL) {
-        data = sys.comm.send->input;
-    }
+syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
     syscomm_msg_t *msg = &__receive_head; //(syscomm_msg_t*)malloc(data->size);
+    unsigned int header;
 
-    if (!__validate(serializer_begin_read(serializer, data)) ||
+    if (!__validate(serializer_begin_read(serializer)) ||
+        !__validate(serializer_read(serializer, "__head__", DATATYPE_UINT32, &header)) ||
         !__validate(serializer_read_fields(serializer, __syscomm_msg_get_fields(msg)))) {
             return NULL;
+    }
+
+    if (header != __msg_header) {
+        error(CODE_INAVLID_DATA, "syscomm message missing magic header: %i", header);
+        return NULL;
     }
 
     syscomm_msg_def_t *reg = sys_comm_msg_get_def(msg->type);
@@ -228,7 +234,15 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) 
         warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     }
 
-    if (!__validate(serializer_end_read(serializer))) {
+    unsigned int footer;
+
+    if (!__validate(serializer_read(serializer, "__end__", DATATYPE_UINT32, &footer)) || 
+        !__validate(serializer_end_read(serializer))) {
+        return NULL;
+    }
+
+    if (footer != __msg_footer) {
+        error(CODE_INAVLID_DATA, "syscomm message missing magic footer: %i", footer);
         return NULL;
     }
 
@@ -247,50 +261,60 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer, bytes_t *data) 
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     bytes_t *data = syscomm_msg_serialize(msg, &comm->msg_serializer);
 
-    debug("sending syscomm message, size %i: %s", data->size, data->buf);
-    int written = comm->send->write(comm->send, data->buf, data->size);
-
-    code_t result;
-
-    if (written != data->size) {
-        raise_error_msgf("failed to send complete syscomm message, %i / %i bytes written", written, data->size);
-        result = CODE_ERROR;
+    if (data != NULL && data->buf != NULL && data->size > 0) {
+        debug("sent syscomm message, type=%i, size=%i, data=%s", msg->type, data->size, data->buf);
+        // int written = comm->send->write(comm->send, data->buf, data->size);
+        return CODE_SUCCESS;
     } else {
-        result = CODE_SUCCESS;
+        error(CODE_ERROR, "failed to serialize syscomm message");
+        return CODE_ERROR;
     }
 
-    return result;
+    // code_t result;
+
+    // if (written != data->size) {
+    //     raise_error_msgf("failed to send complete syscomm message, %i / %i bytes written", written, data->size);
+    //     result = CODE_ERROR;
+    // } else {
+    //     result = CODE_SUCCESS;
+    // }
+
+    // return result;
 }
 
 code_t sys_comm_receive(syscomm_t *comm) {
-    int total = 0;
-    int read = 0;
-    bytes_t *data = comm->recv->input;
-    // bin_reader_t reader = { .data = data, .pos = 0 };
-    // bytes_t *reader = bytes_view(data, 0, data->size);
-    byte_t b = 0;
-    code_t code;
-    stopwatch_timer_t timer = {0};
-    stopwatch_timer_init(&timer, &sys.clk, "syscomm_rx", 2, TIME_PREC_S, true);
+    debug("receiving syscomm_msg...");
+    syscomm_msg_t *msg = syscomm_msg_deserialize(&comm->msg_serializer);
 
-    while (read < MSG_HEAD_SIZE) {
-        code = comm->recv->read_byte(comm->recv, &b);
-        if (code == CODE_SUCCESS) {
-            data->buf[read++] = b;
-        } else {
-            if (stopwatch_timer_has_elapsed(&timer)) {
-                error(code, "error receiving byte %i from stream", read);
-                return code;
-            }
-        }
-    }
 
-    debug("received syscomm message, size %i: %s", read, data->buf);
+    // int total = 0;
+    // int read = 0;
+    // bytes_t *data = comm->recv->input;
+    // // bin_reader_t reader = { .data = data, .pos = 0 };
+    // // bytes_t *reader = bytes_view(data, 0, data->size);
+    // byte_t b = 0;
+    // code_t code;
+    // stopwatch_timer_t timer = {0};
+    // stopwatch_timer_init(&timer, &sys.clk, "syscomm_rx", 2, TIME_PREC_S, true);
 
-    syscomm_msg_t *msg = syscomm_msg_deserialize(&comm->msg_serializer, data);
+    // while (read < MSG_HEAD_SIZE) {
+    //     code = comm->recv->read_byte(comm->recv, &b);
+    //     if (code == CODE_SUCCESS) {
+    //         data->buf[read++] = b;
+    //     } else {
+    //         if (stopwatch_timer_has_elapsed(&timer)) {
+    //             error(code, "error receiving byte %i from stream", read);
+    //             return code;
+    //         }
+    //     }
+    // }
+
+    // debug("received syscomm message, size %i: %s", read, data->buf);
+
+    // syscomm_msg_t *msg = syscomm_msg_deserialize(&comm->msg_serializer, data);
 
     if (msg == NULL) {
-        error(CODE_ERROR, "failed to deserialize syscomm msg: %s", data->buf);
+        error(CODE_ERROR, "failed to deserialize syscomm msg");
         return CODE_ERROR;
     }
 
@@ -300,27 +324,27 @@ code_t sys_comm_receive(syscomm_t *comm) {
         return CODE_INAVLID_DATA;
     }
 
-    if (reg->size_variable) {
-        // dynamically read until end, "magic footer?"
-    }
+    // if (reg->size_variable) {
+    //     // dynamically read until end, "magic footer?"
+    // }
 
-    int end = MSG_HEAD_SIZE + reg->size;
-    while (read < end) {
-        code = data->buf[read++] = comm->recv->read_byte(comm->recv, &b);
+    // int end = MSG_HEAD_SIZE + reg->size;
+    // while (read < end) {
+    //     code = data->buf[read++] = comm->recv->read_byte(comm->recv, &b);
         
-        if (code == CODE_SUCCESS) {
-            data->buf[read++] = b;
-        } else {
-            error(code, "error receiving byte %i from stream", read);
-            return code;
-        }
-    }
+    //     if (code == CODE_SUCCESS) {
+    //         data->buf[read++] = b;
+    //     } else {
+    //         error(code, "error receiving byte %i from stream", read);
+    //         return code;
+    //     }
+    // }
     
-    if (reg->deserialize != NULL) {
-        reg->deserialize(msg, &comm->msg_serializer);
-    } else {
-        warn("no deserialization function provided for syscomm message id=%i, type=%i", msg->id, msg->type);
-    }
+    // if (reg->deserialize != NULL) {
+    //     reg->deserialize(msg, &comm->msg_serializer);
+    // } else {
+    //     warn("no deserialization function provided for syscomm message id=%i, type=%i", msg->id, msg->type);
+    // }
 
     code_t result = sys_comm_msg_received(comm, msg);
     __dispose_msg(msg);

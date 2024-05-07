@@ -32,7 +32,7 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
     }
     
     self->state = SERIALIZER_STATE_WRITE;
-    code_t result = __validate_code(self, bin_write(&self->writer, pvalue, size));
+    code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
     if (result == CODE_SUCCESS) {
         self->pos += size;
     }
@@ -45,7 +45,7 @@ code_t __serializer_read(serializer_t *self, const char *field_name, datatype_t 
     }
 
     self->state = SERIALIZER_STATE_READ;
-    code_t result = __validate_code(self, bin_read_into(&self->reader, pvalue, size));
+    code_t result = __validate_code(self, self->reader->read(self->reader, pvalue, size));
     if (result == CODE_SUCCESS) {
         self->pos += size;
     }
@@ -66,8 +66,11 @@ len_t serialized_fields_size(serialized_fields_t *fields) {
 }
 
 // TODO: options for separating read/write buffers to allow concurrent read/write operations?
-void serializer_init(serializer_t *self, bytes_t *data) {
+void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer) {
     self->pos = 0;
+    self->reader = reader;
+    self->writer = writer;
+    self->state = SERIALIZER_STATE_INITIALIZED;
     
     if (data == NULL) {
         self->data = bytes_alloc(SERIALIZER_DEF_BUF_SIZE);
@@ -75,20 +78,21 @@ void serializer_init(serializer_t *self, bytes_t *data) {
         self->data = data;
     }
 
-    bin_reader_init(&self->reader, NULL, 0, true);
-    bin_writer_init(&self->writer, self->data, 0, true);
+    // bin_reader_init(&self->reader, NULL, 0, true);
+    // bin_writer_init(&self->writer, self->data, 0, true);
 
     // bytes_init(&self->obj, NULL, 0);
     // binn_load_ex(data->buf, data->size, &self->binn);
 }
 
 code_t serializer_begin_write(serializer_t *self, len_t size) {
-    bin_writer_reset(&self->writer, size);
+    // bin_writer_reset(&self->writer, size);
     self->state = SERIALIZER_STATE_BEGIN_WRITE;
     self->pos = 0;
-    self->writer.pos = 0;
-    self->writer.len = size;
-    return __serializer_write(self, "__size__", DATATYPE_UINT32, &size, 4);
+    self->size = size;
+    // self->writer.pos = 0;
+    // self->writer.len = size;
+    return __serializer_write(self, "__size__", DATATYPE_UINT32, &self->size, 4);
     // if (__validate_binn(self, binn_create(&self->binn, BINN_OBJECT, size + BINN_HEADER_SIZE, NULL))) {
     //     self->state = SERIALIZER_STATE_BEGIN_WRITE;
     //     self->pos = 0;
@@ -97,17 +101,16 @@ code_t serializer_begin_write(serializer_t *self, len_t size) {
 
 bytes_t *serializer_end_write(serializer_t *self) {
     self->state = SERIALIZER_STATE_IDLE;
-    return bytes_view(self->writer.data, 0, self->writer.len);
+    return bytes_view(self->data, 0, self->pos);
     // bytes_init(&self->obj, binn_ptr(&self->binn), binn_size(&self->binn));
     // return &self->obj;
 }
 
-code_t serializer_begin_read(serializer_t *self, bytes_t *data) {
+code_t serializer_begin_read(serializer_t *self) {
     self->state = SERIALIZER_STATE_BEGIN_READ;
-    bin_reader_init(&self->reader, data, 0, true);
-    len_t size;
-    __serializer_read(self, "__size__", DATATYPE_UINT16, &size, 4);
-    bin_reader_reset(&self->reader, size);
+    // bin_reader_init(&self->reader, data, 0, true);
+    __serializer_read(self, "__size__", DATATYPE_UINT16, &self->size, 4);
+    // bin_reader_reset(&self->reader, size);
 
     return CODE_SUCCESS;
 

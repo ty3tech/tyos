@@ -10,12 +10,15 @@
 #define SERIALIZER_HEADER_SIZE 4
 
 typedef enum {
+    SERIALIZER_STATE_UNINITIALIZED,
+    SERIALIZER_STATE_INITIALIZED,
     SERIALIZER_STATE_IDLE,
     SERIALIZER_STATE_BEGIN_READ,
     SERIALIZER_STATE_BEGIN_WRITE,
     SERIALIZER_STATE_WRITE,
     SERIALIZER_STATE_READ,
     SERIALIZER_STATE_ERROR,
+    SERIALIZER_STATE_DISPOSED,
 } serializer_state_t;
 
 typedef struct {
@@ -33,11 +36,13 @@ typedef struct {
 
 typedef struct {
     bytes_t *data; // the backend storage buffer for the serializer
-    stream_t *stream; // the stream to read/write data from/to
+    stream_t *reader; // the stream to read/write data from/to
+    stream_t *writer; // the stream to read/write data from/to
     bytes_t obj; // the current object being serialized/deserialized
-    bin_reader_t reader;
-    bin_writer_t writer;
-    unsigned int pos;
+    // bin_reader_t reader;
+    // bin_writer_t writer;
+    len_t pos;
+    len_t size;
     binn binn;
     serializer_state_t state;
 } serializer_t;
@@ -45,13 +50,13 @@ typedef struct {
 
 len_t serialized_fields_size(serialized_fields_t *fields);
 
-void serializer_init(serializer_t *self, bytes_t *data);
+void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer);
 code_t serializer_begin_write(serializer_t *self, unsigned int size);
 code_t serializer_write(serializer_t *self, const char *name, datatype_t datatype, void *pvalue, unsigned int size);
 code_t serializer_write_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields);
 bytes_t *serializer_end_write(serializer_t *self);
-code_t serializer_begin_read(serializer_t *self, bytes_t *data);
+code_t serializer_begin_read(serializer_t *self);
 code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype, void *pvalue);
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields);
