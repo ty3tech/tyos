@@ -6,7 +6,7 @@
 #include "t3/io/controls.h"
 #include "t3/log.h"
 #include "t3/io/sn74595.h"
-#include "t3/ui/displays/ssd1309.h"
+#include "t3/io/displays/ssd1309.h"
 
 typedef struct {
     module_t base;
@@ -22,4 +22,4 @@ extern menu_module_t mod_inst;
 void menu_hide();
 void menu_show();
 void menu_init();
-void menu_update(module_t *mod);
+void menu_update();

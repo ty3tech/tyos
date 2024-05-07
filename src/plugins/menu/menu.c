@@ -233,8 +233,17 @@ void menu_show() {
     __load_menu(&menu);
 }
 
+void __on_syscomm_msg_receive(void *sender, void *args) {
+    syscomm_msg_t *msg = (syscomm_msg_t *)args;
+
+    debug("syscomm message received, type=%d", msg->type);
+}
+
 void menu_init() {
     debug("initializing menu");
+
+
+    
     debug("initializing lcd");
     
     board = mod_inst.base.sys->board;
@@ -299,6 +308,18 @@ void menu_init() {
 
     menu_hide();
 }
+
+code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
+    uart_t *uart = board_get_uart(mod_inst.base.sys->board, 1);
+
+    *send = &uart->stream;
+    *recv = &uart->stream;
+
+    event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_receive);
+    
+    return CODE_SUCCESS;
+}
+
 
 void menu_update() {
     // debug("updating menu");

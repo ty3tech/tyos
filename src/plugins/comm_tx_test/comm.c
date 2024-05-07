@@ -63,14 +63,14 @@ void comm_update() {
     // debug("comm_update");
 
     __send_elapsed += time_convert(mod.base.sys->clk.elapsed, mod.base.sys->clk.prec, __prec);
-
+ 
     if (__send_elapsed >= __send_delay) {
         debug("sending syscomm message");
 
         sprintf(msg_buf, "syscomm message %d", __send_count);
         ping.ping_cnt = __send_count;
         ping.base.id = __send_count;
-        ping.base.timestamp = mod.base.sys->clk.elapsed;
+        ping.base.timestamp = mod.base.sys->clk.ticks;
 
         // mod.spi_tx->cs->value.set(mod.spi_tx->cs, false);
         

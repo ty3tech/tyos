@@ -65,7 +65,11 @@
 			"serialization.h": "c",
 			"adc.h": "c",
 			"bin.h": "c",
-			"clocks.h": "c"
+			"clocks.h": "c",
+			"sn76489.h": "c",
+			"song.h": "c",
+			"music.h": "c",
+			"playback.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

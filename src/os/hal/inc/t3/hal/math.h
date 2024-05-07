@@ -8,8 +8,8 @@ typedef struct {
 } divmodf_result_t;
 
 typedef struct {
-    uint32_t quotient;
-    uint32_t remainder;
+    unsigned int quotient;
+    unsigned int remainder;
 } divmodu32_result_t;
 
 #ifdef HAL_CAPS_MATH
@@ -17,6 +17,6 @@ typedef struct {
 // uint32_t hal_div_u32u32(uint32_t a, uint32_t b);
 
 extern divmodf_result_t hal_divmodf(float a, float b);
-extern divmodu32_result_t hal_divmodu32(float a, float b);
+extern divmodu32_result_t hal_divmodu32(unsigned int a, unsigned int b);
 
 #endif

@@ -1,6 +1,7 @@
 #include "t3/rp2/core.h"
 #include "t3/hal/math.h"
 #include "pico/float.h"
+#include "hardware/divider.h"
 
 divmodf_result_t hal_divmodf(float a, float b) {
     divmodf_result_t result;
@@ -8,3 +9,12 @@ divmodf_result_t hal_divmodf(float a, float b) {
     return result;
 }
 
+extern divmodf_result_t hal_divmodf(float a, float b);
+
+extern divmodu32_result_t hal_divmodu32(unsigned int a, unsigned int b) {
+    divmod_result_t result = hw_divider_divmod_u32(a, b);
+    return (divmodu32_result_t) {
+        .quotient = result >> 32,
+        .remainder = result & 0xFFFFFFFF
+    };
+}

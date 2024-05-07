@@ -7,6 +7,13 @@
 
 #define PLUGINS_PER_CHANNEL 6
 
+typedef enum {
+    AUDIO_PLAYER_STATE_UNINITIALIZED,
+    AUDIO_PLAYER_STATE_STOPPED,
+    AUDIO_PLAYER_STATE_PLAYING,
+    AUDIO_PLAYER_STATE_PAUSED,
+} audio_player_state_t;
+
 struct __audio_player;
 typedef struct __audio_player audio_player_t;
 
@@ -60,11 +67,13 @@ typedef struct {
 struct __audio_player {
     stopwatch_t *clock;
     stopwatch_t *ext_clock;
+    audio_player_state_t state;
     stopwatch_timer_t timer;
     playback_mixer_t mixer;
     rhythm_t rhythm;
     playback_source_t *source;
     playback_timeline_t timeline;
+    void *impl;
 };
 
 typedef struct {

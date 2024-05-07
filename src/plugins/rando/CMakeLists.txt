@@ -2,7 +2,7 @@ beginsection("MOD_RANDO")
 
 set(impl_sources
     module.c
-    audio_player.c
+    rando.c
 )
 
 t3_create_plugin()

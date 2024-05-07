@@ -116,6 +116,26 @@ void plugin_dispose(plugin_t *self) {
 
 
 //**** AUDIO PLAYER ****//
+void audio_player_init(audio_player_t *self, playback_source_t *source, stopwatch_t *clock, void *impl) {
+    self->impl = impl;
+    self->ext_clock = clock;
+    self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
+    self->source = source;
+
+    self->timeline.bar = 0;
+    self->timeline.note = 0;
+    self->timeline.elapsed = 0;
+    self->timeline.note_changed = event_create();
+    self->timeline.bar_changed = event_create();
+
+    self->mixer.channel_count = 0;
+    self->mixer.channels = NULL;
+
+    rhythm_init(&self->rhythm, self->clock, 120, 4, 4);
+
+    self->state = AUDIO_PLAYER_STATE_UNINITIALIZED;
+}
+
 bool audio_player_update(audio_player_t *self) {
     if (self->ext_clock == NULL) {
         stopwatch_update(self->clock);
@@ -147,19 +167,11 @@ sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source
 sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
     int i;
     self->hw = hw;
-    self->base.ext_clock = clock;
-    self->base.clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
-    self->base.source = source;
+    audio_player_init(&self->base, source, clock, self);
+
     // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
     stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
-    rhythm_init(&self->base.rhythm, self->base.clock, 120, 4, 4);
 
-    self->base.timeline.bar = 0;
-    self->base.timeline.note = 0;
-    self->base.timeline.elapsed = 0;
-    self->base.timeline.note_changed = event_create();
-    self->base.timeline.bar_changed = event_create();
-    
     self->base.mixer.channel_count = 4;
     self->base.mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
     __channel_init(&self->base.mixer.master);
