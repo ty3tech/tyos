@@ -21,7 +21,7 @@ void __init_audio_player(playback_source_t *source) {
     if (mod.player.base.source == NULL) {
         debug("creating sn76489_player...");
         sn76489_player_init(&mod.player, &mod.synth, source, &sys.clk);
-        rhythm_change(&mod.player.base.rhythm, 120, 4, 4);
+        rhythm_change(&mod.player.base.rhythm, 180, 6, 4);
     } else {
         debug("changing sn76489_player source...");
         audio_player_change_source(&mod.player.base, source);

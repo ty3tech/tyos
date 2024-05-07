@@ -95,7 +95,7 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
     channel->rhythm.note_type = (note_type_t)rand_byte(1, NOTE_TYPE_COUNT);
     channel->rhythm.dotted = rand_chance(.05);
     channel->rhythm.triplet = rand_chance(.05);
-    channel->duration = rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+    channel->note_end = player->clock->ticks + rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
 }
 
 static void __song_generator_update(playback_source_t *src, audio_player_t *player) {
@@ -103,8 +103,9 @@ static void __song_generator_update(playback_source_t *src, audio_player_t *play
 
     for (uint8_t i = 0; i < self->channel_count; i++) {
         music_generator_channel_t *channel = &self->channels[i];
-        channel->elapsed += player->clock->elapsed;
-        if (channel->elapsed > channel->duration) {
+        // channel->elapsed += player->clock->elapsed_ticks;
+        if (player->clock->ticks > channel->note_end) {
+        // if (channel->elapsed > channel->duration) {
             if (channel->duration > 0) {
                 channel->elapsed -= channel->duration;
             } else {

@@ -12,8 +12,9 @@ typedef struct {
     sound_t *sound;
     uint8_t octave;
     note_rhythm_t rhythm;
-    time_base_t duration;
-    time_base_t elapsed;
+    ticks_t note_end;
+    ticks_t duration;
+    ticks_t elapsed;
     void *state;
 } music_generator_channel_t;
 

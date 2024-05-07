@@ -416,7 +416,7 @@ void scale_dispose(music_scale_t **scale) {
 
 //**** RHYTHM ****//
 static void __rhythm_calc_durations(rhythm_t *self) {
-    self->note_duration = time_convert(60.0, TIME_PREC_S, self->clock->prec) / self->tempo / (self->meter.bottom / 4);
+    self->note_duration = (ticks_t)(time_convert(60.0 / ((time_base_t)self->tempo / ((time_base_t)self->meter.bottom / 4.0)), TIME_PREC_S, TIME_PREC_TICKS));
     self->bar_duration = self->note_duration * self->meter.top;
 }
 
@@ -431,10 +431,10 @@ rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_
     return self;
 }
 
-time_base_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted) {
-    time_base_t len = ((time_base_t)self->meter.bottom / (uint8_t)note_len) * self->note_duration;
+ticks_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted) {
+    ticks_t len = (ticks_t)(((double)self->meter.bottom / (double)note_len) * (double)self->note_duration);
     if (triplet) {
-        len *= (2 / 3);
+        len *= (2.0 / 3.0);
     }
     if (dotted) {
         len *= 1.5;

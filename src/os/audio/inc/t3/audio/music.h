@@ -89,8 +89,8 @@ typedef struct {
     stopwatch_t *clock;
     uint16_t tempo;
     rhythm_meter_t meter;
-    time_base_t note_duration;
-    time_base_t bar_duration;
+    ticks_t note_duration;
+    ticks_t bar_duration;
 } rhythm_t;
 
 typedef struct {
@@ -130,7 +130,7 @@ void scale_dispose(music_scale_t **scale);
 //**** RHYTHM ****//
 rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
 rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
-time_base_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted);
+ticks_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted);
 void rhythm_change_tempo(rhythm_t *self, uint16_t tempo);
 void rhythm_change_meter(rhythm_t *self, uint8_t meter_top, uint8_t meter_bottom);
 void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
