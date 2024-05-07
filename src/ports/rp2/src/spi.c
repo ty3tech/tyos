@@ -12,7 +12,7 @@
 #ifndef SPI_DEF_BAUDRATE
 #endif
 
-#define SPI_DEF_TIMEOUT 2000
+#define SPI_DEF_TIMEOUT_MS 2000
 
 void __spi0_irq_rx_handler();
 void __spi1_irq_rx_handler();
@@ -282,7 +282,7 @@ void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
 
         stream_init(&self->stream);
         self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
-        self->stream.cfg.timeout = SPI_DEF_TIMEOUT;
+        self->stream.cfg.timeout = time_convert(SPI_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
         self->stream.impl = self;
         self->stream.input = bytes_alloc(SPI_STREAM_BUF_SIZE);
         self->stream.output = bytes_alloc(SPI_STREAM_BUF_SIZE);

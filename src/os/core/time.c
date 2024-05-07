@@ -275,7 +275,7 @@ stopwatch_timer_t *stopwatch_timer_init(stopwatch_timer_t *self, stopwatch_t *cl
     self->name = name;
     self->clock = clock;
     self->duration.start = 0;
-    self->duration.length = duration; // TODO: this should be converted to ticks, wtf
+    self->duration.length = time_convert(duration, prec, TIME_PREC_TICKS); // TODO: this should be converted to ticks, wtf
     // self->duration.length = time_convert(duration, prec, TIME_PREC_TICKS);
     self->is_running = false;
     
@@ -304,6 +304,7 @@ void stopwatch_timer_reset(stopwatch_timer_t *self) {
 }
 
 bool stopwatch_timer_has_elapsed(stopwatch_timer_t *self) {
+    stopwatch_update(self->clock); // TODO: should this happen here to guarantee we don't get stuck in a while loop outside of main?
     return stopwatch_ticks_elapsed(self->clock, self->duration.start) > self->duration.length;
 }
 

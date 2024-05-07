@@ -14,7 +14,7 @@ void __uart1_irq_handler();
 
 
 #define UART_STREAM_BUF_SIZE 256
-#define UART_DEF_TIMEOUT 2000
+#define UART_DEF_TIMEOUT_MS 2000
 
 
 #define UART_IMPL(n) \
@@ -60,6 +60,7 @@ static bool __wait_for_tx(uart_t *self, stream_t *stream) {
     stopwatch_timer_init(&timer, &sys.clk, "uart_tx", stream->cfg.timeout, TIME_PREC_TICKS, true);
 
     while (!uart_is_writable(inst)) {
+        // TODO: add system callbacks and timers that don't block
         if (stopwatch_timer_has_elapsed(&timer)) {
             return false;
         }
@@ -246,7 +247,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     self->stream.read = &__uart_stream_read;
     self->stream.write = &__uart_stream_write;
     self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
-    self->stream.cfg.timeout = UART_DEF_TIMEOUT;
+    self->stream.cfg.timeout = time_convert(UART_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
 
     self->impl = inst;
     self->baud_actual = uart_init(inst, self->config.baud);

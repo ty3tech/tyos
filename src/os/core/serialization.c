@@ -19,11 +19,10 @@ static bool __validate_binn(serializer_t *self, BOOL result) {
 
 static code_t __validate_code(serializer_t *self, code_t code) {
     if (code != CODE_SUCCESS) {
+        error(code, "serializer error: code=%i, state=%i, pos=%i, buf=%s", code, self->state, self->pos, self->data->buf);
         self->state = SERIALIZER_STATE_ERROR;
-        return error(code, "serializer error: state=%i, pos=%i, buf=%s", self->state, self->pos, self->data->buf);
-    } else {
-        return code;
     }
+    return code;
 }
 
 code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
