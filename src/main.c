@@ -20,7 +20,7 @@ void __set_pins(bool value) {
 }
 
 int main(void) {
-    code_t code = sys_init();
+     code_t code = sys_init();
     module = sys.modules;
 
     module_start(module);

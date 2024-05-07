@@ -160,6 +160,13 @@ sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, io_
     return self;
 }
 
+void sn76489_mute(sn76489_t *self) {
+    sn76489_set_atten(self, 0, SN76489_ATTEN_MUTE);
+    sn76489_set_atten(self, 1, SN76489_ATTEN_MUTE);
+    sn76489_set_atten(self, 2, SN76489_ATTEN_MUTE);
+    sn76489_set_atten(self, 3, SN76489_ATTEN_MUTE);
+}
+
 void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten) {
     if (!validate_channel(channel) || !validate_atten(atten)) {
         return;

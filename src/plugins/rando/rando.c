@@ -33,8 +33,11 @@ void rando_init() {
     music_init(&mod.meta.music);
 
     debug("creating sn74595...");
-    sn74595_init(&shift_reg, board_get_pin(sys.board, 6), 
-        board_get_pin(sys.board, 7), board_get_pin(sys.board, 8), NULL, NULL, 1);
+    sn74595_init(&shift_reg, 
+        board_get_pin(sys.board, 6), 
+        board_get_pin(sys.board, 7), 
+        board_get_pin(sys.board, 14), 
+        NULL, NULL, 1);
     
     debug("creating sn76489...");
     sn76489_init(&mod.synth, 
@@ -46,6 +49,8 @@ void rando_init() {
         &shift_reg, 
         NULL);
     debug("created synth with tone range: %i - %i", mod.synth.min_tone, mod.synth.max_tone);
+
+    sn76489_mute(&mod.synth);
 
     // scale_generator_init(&song_gen, &app->meta.music, 1);
     song_generator_init(&song_gen, &mod.meta.music, 3);
