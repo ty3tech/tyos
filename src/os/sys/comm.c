@@ -8,9 +8,9 @@
 
 
 #define MSG_BUF_SIZE 256
-#define MSG_HEAD_SIZE 38
 static unsigned int __msg_header = 0x97b3e6f2;
 static unsigned int __msg_footer = 0x3b94d5a7;
+#define MSG_WRAPPER_SIZE (sizeof(__msg_header) + sizeof(__msg_footer))
 
 
 byte_t __rx_buf[MSG_BUF_SIZE];
@@ -64,7 +64,6 @@ static bool __validate(code_t code) {
 __attribute__((constructor)) void __syscomm_msg_reg_init() {
     if (__syscomm_msg_reg == NULL) {
         // we will need the serializer initialized to calculate msg sizes
-        serializer_init(&sys.comm.msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
         __syscomm_msg_reg = hashit_create(sizeof(syscomm_msg_def_t) * SYSCOMM_MSG_UNKNOWN, sizeof(syscomm_msg_id_t), NULL, &__syscomm_msg_id_cmp, CHAIN_H);
         debug("syscomm msg registry initialized");
     }
@@ -85,7 +84,7 @@ len_t __calc_msg_size(syscomm_msg_def_t *def, void *impl) {
     // bytes_t *data = serializer_end_write(&sys.comm.msg_serializer);
     // def->size = data->size;
 
-    len_t size = SERIALIZER_HEADER_SIZE + serialized_fields_size(&__syscomm_msg_fields);
+    len_t size = MSG_WRAPPER_SIZE + SERIALIZER_HEADER_SIZE + serialized_fields_size(&__syscomm_msg_fields);
 
     if (def->get_fields != NULL) {
         size += serialized_fields_size(def->get_fields(impl));
@@ -115,6 +114,7 @@ void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv) {
 
     comm->send = send;
     comm->recv = recv;
+    serializer_init(&sys.comm.msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
     event_init(&comm->on_msg_receive);
 }
 

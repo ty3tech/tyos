@@ -39,11 +39,8 @@ typedef struct {
     stream_t *reader; // the stream to read/write data from/to
     stream_t *writer; // the stream to read/write data from/to
     bytes_t obj; // the current object being serialized/deserialized
-    // bin_reader_t reader;
-    // bin_writer_t writer;
     len_t pos;
     len_t size;
-    binn binn;
     serializer_state_t state;
 } serializer_t;
 

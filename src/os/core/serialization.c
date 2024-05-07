@@ -68,15 +68,17 @@ len_t serialized_fields_size(serialized_fields_t *fields) {
 // TODO: options for separating read/write buffers to allow concurrent read/write operations?
 void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer) {
     self->pos = 0;
+    self->size = 0;
     self->reader = reader;
     self->writer = writer;
-    self->state = SERIALIZER_STATE_INITIALIZED;
     
     if (data == NULL) {
         self->data = bytes_alloc(SERIALIZER_DEF_BUF_SIZE);
     } else {
         self->data = data;
     }
+
+    self->state = SERIALIZER_STATE_INITIALIZED;
 
     // bin_reader_init(&self->reader, NULL, 0, true);
     // bin_writer_init(&self->writer, self->data, 0, true);
