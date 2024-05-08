@@ -159,3 +159,11 @@ int bytes_free(bytes_t *self) {
         return CODE_NULL_REF;
     }
 }
+
+__attribute__((weak)) void hal_nop(void) {
+    asm volatile("nop");
+}
+
+void nop(void) {
+    hal_nop();
+}

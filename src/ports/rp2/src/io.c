@@ -1,4 +1,3 @@
-#include "hardware/adc.h"
 #include "t3/rp2/io.h"
 #include "t3/log.h"
 
@@ -138,41 +137,4 @@ void hal_io_pin_deinit(pin_number_t pin_num) {
     gpio_deinit(pin_num);
 }
 
-//**** ADC ****//
-void hal_adc_init(adc_channel_t channel) {
-    adc_gpio_init(ADC_BASE_PIN + channel);
 
-    if (!(adc_hw->cs & ADC_CS_READY_BITS)) {
-        adc_init();
-    } else {
-        info("adc pin %i already initialized", channel);
-    }
-
-    adc_select_input(channel);
-}
-
-float hal_adc_readf(adc_channel_t channel) {
-    if (adc_get_selected_input() != channel) { // necessary?
-        adc_select_input(channel);
-    }
-    uint16_t val = adc_read();
-    return (float)val * ADC_CONVERT;
-}
-
-uint32_t hal_adc_calc_clock_div(uint32_t sample_rate) {
-    return ADC_BASE_CLOCK / sample_rate;
-}
-
-void hal_adc_deinit(adc_channel_t channel) {
-    gpio_deinit(ADC_BASE_PIN + channel);
-}
-
-
-//**** IRQ EVENTS ****//
-void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
-    gpio_set_irq_enabled_with_callback(pin_num, event_mask, enabled, (gpio_irq_callback_t)handler);
-}
-
-void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
-    gpio_set_irq_enabled(pin_num, event_mask, enabled);
-}

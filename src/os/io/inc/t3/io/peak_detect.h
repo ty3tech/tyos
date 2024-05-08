@@ -4,6 +4,7 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
+#include "t3/io/adc.h"
 #include "t3/math.h"
 #include "t3/time.h"
 

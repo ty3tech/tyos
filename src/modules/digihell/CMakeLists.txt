@@ -1,27 +1,21 @@
-add_executable(gtr_pal
-        async.c
-        main.c
-        menu.c
-        # analyze_spectrum.c
-        # peak_detect.c
-        # monitor_freq.c
-        # audio_player.c
-        gtr_player.c
-        )
+beginsection("MOD_DIGIHELL")
 
-target_include_directories(gtr_pal INTERFACE ${CMAKE_CURRENT_LIST_DIR})
+set(impl_sources
+    module.c
+    digihell.c
+)
 
-# pull in common dependencies
+t3_create_plugin()
 
-target_link_libraries(gtr_pal t3_audio)
-target_link_libraries(gtr_pal t3_pico)
-    
-target_link_libraries(gtr_pal pico_multicore)
-target_link_libraries(gtr_pal pico_sync_sem)
-target_link_libraries(gtr_pal hardware_dma)
+var(lib_name)
 
-# create map/bin/hex/uf2 file etc.
-pico_add_extra_outputs(gtr_pal)
+t3_mirrored_link_libraries(${lib_full_name} INTERFACE
+    t3_hal
+    t3_core
+    t3_sys
+    t3_io
+    t3_audio
+)
 
-# add url via pico_set_program_url
-# example_auto_set_url(gtr_pal)
+
+endsection()

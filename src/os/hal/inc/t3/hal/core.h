@@ -94,6 +94,8 @@ typedef struct {
     printf("[ERROR] " #msg "\n", __VA_ARGS__)
 
 
+void nop(void);
+extern void hal_nop(void);
 // extern int set_error_handler(jmp_buf *buf);
 // void raise_error_msg(char *msg, ...);
 extern void handle_code(code_t code);

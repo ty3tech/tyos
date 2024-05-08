@@ -20,10 +20,12 @@ typedef unsigned int proc_id_t;
 typedef unsigned char cpu_id_t;
 typedef code_t(*proc_entry_t)(void);
 
-typedef struct {
+typedef struct __proc {
     proc_id_t id;
     cpu_id_t cpu;
     proc_entry_t entry;
+    code_t (*proc_init)(struct __proc *self);
+    code_t (*proc_update)(struct __proc *self);
     code_t retval;
     proc_state_t state;
     void *impl;

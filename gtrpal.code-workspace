@@ -69,7 +69,9 @@
 			"sn76489.h": "c",
 			"song.h": "c",
 			"music.h": "c",
-			"playback.h": "c"
+			"playback.h": "c",
+			"effects.h": "c",
+			"peak_detect.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

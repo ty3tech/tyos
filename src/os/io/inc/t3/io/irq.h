@@ -2,10 +2,17 @@
 
 #include "t3/core.h"
 #include "t3/events.h"
+#include "t3/io/pins.h"
 #include "t3/hal/irq.h"
 
 
+#ifdef HAL_CAPS_IRQ
 
 irq_t *irq_create(int id, irq_type_t type, irq_handler_t handler);
 void irq_init(irq_t *self, int id, irq_type_t type, irq_handler_t handler);
 code_t irq_enable(irq_t *self);
+
+void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
+void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
+
+#endif

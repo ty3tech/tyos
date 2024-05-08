@@ -75,7 +75,6 @@ typedef unsigned char inst_num_t;
 
 #define INVALID_INST_NUM 0xff
 
-typedef uint32_t adc_channel_t;
 
 static const pin_number_t IO_PIN_NULL = -1;
 
@@ -92,13 +91,6 @@ typedef struct __io_pin {
     prop(bool, __io_pin, value);
 } io_pin_t;
 
-typedef struct __input_adc {
-    void *parent;
-    adc_channel_t channel;
-    float (*get_value)(void*);
-    float last_value;
-} input_adc_t;
-
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
 #ifdef HAL_CAPS_GPIO
@@ -113,18 +105,7 @@ extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num);
 extern code_t hal_io_pin_set_function(pin_number_t pin_num, io_pin_function_t current_fx, io_pin_function_t new_fx);
 extern void hal_io_pin_deinit(pin_number_t pin_num);
 
-#ifdef HAL_CAPS_IRQ
-extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
-extern void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
-#endif
+
 
 #endif
 
-#ifdef HAL_CAPS_ADC
-
-extern void hal_adc_init(adc_channel_t channel);
-extern float hal_adc_readf(adc_channel_t channel);
-extern uint32_t hal_adc_calc_clock_div(uint32_t sample_rate);
-extern void hal_adc_deinit(adc_channel_t channel);
-
-#endif

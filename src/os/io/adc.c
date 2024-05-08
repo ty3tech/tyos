@@ -1,0 +1,44 @@
+#include "t3/io/adc.h"
+
+
+
+#ifdef HAL_CAPS_ADC
+
+/**** ADC FUNCTIONS ****/
+static float _adc_pin_get_value(void *parent) {
+    input_adc_t *self = (input_adc_t*)parent;
+    self->last_value = hal_adc_readf(self->channel);
+    return self->last_value;
+}
+
+input_adc_t *input_adc_create(adc_channel_t ch) {
+    input_adc_t *self = (input_adc_t*)talloc(sizeof(input_adc_t));
+    return input_adc_init(self, ch);
+}
+
+input_adc_t *input_adc_init(input_adc_t *self, adc_channel_t ch) {
+    self->parent = NULL;
+    self->channel = ch;
+    self->get_value = &_adc_pin_get_value;
+    hal_adc_init(ch);
+
+    return self;
+}
+
+float input_adc_get_value(input_adc_t *self) {
+    return self->get_value(self);
+}
+
+void input_adc_dispose(input_adc_t **self) {
+    if (self && *self) {
+        hal_adc_deinit((*self)->channel);
+        free(*self);
+        self = NULL;
+    }
+}
+
+uint32_t adc_calc_clock_div(uint32_t sample_rate) {
+    return hal_adc_calc_clock_div(sample_rate);
+}
+
+#endif

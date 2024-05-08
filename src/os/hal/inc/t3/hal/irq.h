@@ -5,6 +5,7 @@
 #include "t3/events.h"
 
 
+
 typedef enum {
     IRQ_TYPE_UART_RX,
     IRQ_TYPE_SPI_RX,
@@ -29,5 +30,12 @@ typedef struct __irq {
 } irq_t;
 
 
+#ifdef HAL_CAPS_IRQ
+
 extern void hal_irq_init(struct __irq *self);
 extern code_t hal_irq_enable(struct __irq *self);
+
+extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
+extern void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
+
+#endif

@@ -1,3 +1,4 @@
+#include "t3/io/pins.h"
 #include "t3/io/irq.h"
 #include "t3/hal/irq.h"
 
@@ -20,3 +21,15 @@ void irq_init(irq_t *self, int id, irq_type_t type, irq_handler_t handler) {
 code_t irq_enable(irq_t *self) {
     return hal_irq_enable(self);
 }
+
+
+//** IRQ **//
+#ifdef HAL_CAPS_IRQ
+void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
+    hal_io_irq_configure(pin_num, event_mask, enabled, handler);
+}
+
+void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
+    io_irq_set_enabled(pin_num, event_mask, enabled);
+}
+#endif

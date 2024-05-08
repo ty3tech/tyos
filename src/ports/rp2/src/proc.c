@@ -54,10 +54,11 @@ static void __run_async_proc() {
         __ready_async();
         __wait_async();
         
-        code_t result = proc->entry();
-        proc->retval = result;
-        proc_exit(proc);
-        debug("async proc %x on core%i finished", proc->id, get_core_num());
+        proc_monitor(proc);
+        // code_t result = proc->entry();
+        // proc->retval = result;
+        // proc_exit(proc);
+        // debug("async proc %x on core%i finished", proc->id, get_core_num());
     } else {
         raise_error_msgf("no async proc to run on core%i", get_core_num());
     }
@@ -71,9 +72,6 @@ void async_reset() {
     multicore_reset_core1();
     sleep_ms(100);
 }
-
-
-
 
 void hal_proc_run_async(proc_t *self) {
     if (get_core_num() > 0) {
