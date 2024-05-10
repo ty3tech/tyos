@@ -73,7 +73,7 @@ static code_t __init_dma() {
 
     float div = adc_calc_clock_div(SAMPLE_RATE);
     debug("setting adc clock div to %f", div);
-    hal_adc_set_clock_div(div);
+    hal_adc_set_clock_div(0);
     sleep(1000, TIME_PREC_MS);
 
 
@@ -85,14 +85,8 @@ static code_t __init_dma() {
             return CODE_INIT_FAIL;
     }
 
-
     debug("sprectrum analyzer init complete");
-    try_catch(__exception, __take_sample());
 
-    debug("waiting for first sample...");
-    dma_ch_await(dma, 0);
-
-    debug("first sample aquired");
 
     return CODE_SUCCESS;
 }
@@ -106,12 +100,16 @@ static code_t __spectrum_analyzer_init(proc_t *proc) {
 
     code_t result = __init_dma();
 
-    if (result == CODE_SUCCESS) {
-        debug("waiting for first sample...");
-        hal_dma_ch_await(dma, 0);
-    }
+    // if (result == CODE_SUCCESS) {
+    //     debug("waiting for first sample...");
+    //     hal_dma_ch_await(dma, 0);
+    // }
 
-    debug("first sample aquired");
+    try_catch(__exception, __take_sample());
+    // debug("waiting for first sample...");
+    // dma_ch_await(dma, 0);
+
+    // debug("first sample aquired");
 
     return result;
     
@@ -154,12 +152,12 @@ static code_t __spectrum_analyzer_init(proc_t *proc) {
 }
 
 static code_t __spectrum_analyzer_update(proc_t *proc) {
-    // if (dma_ch_busy(dma)) {
-    //     proc->state = PROC_STATE_IDLE;
-    //     return CODE_SUCCESS;
-    //     // if next sample is not ready yet, wait for it
-    //     // dma_channel_wait_for_finish_blocking(dma_ch);
-    // }
+    if (dma_ch_busy(dma)) {
+        proc->state = PROC_STATE_IDLE;
+        return CODE_SUCCESS;
+        // if next sample is not ready yet, wait for it
+        // dma_channel_wait_for_finish_blocking(dma_ch);
+    }
 
     debug("processing sample %i...", sample_num);
 
@@ -181,7 +179,7 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
         sum += cap_buf[i];
     }
 
-    avg = sum / FFT_SAMPLE_SIZE;
+    avg = sum > 0 ? sum / FFT_SAMPLE_SIZE : 0;
     // printf("sample sum/avg/min/max: %0.2f / %0.2f / %i / %i\n", sum, avg, min, max);
 
     for (int i = 0; i < FFT_SAMPLE_SIZE; i++) {
@@ -193,19 +191,19 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
 
     // debug("computing sample %i...", sample_num);
     sample_num++;
+
     // begin capturing next sample while we process this one
+    try_catch(__exception, __take_sample());
 
-    if (try_catch(__exception, __take_sample())) {
-        spectrum_compute(&spectrum);
-    }
+    spectrum_compute(&spectrum);
 
-    if (dma_ch_busy(dma)) {
-        // if next sample is not ready yet, wait for it
-        proc->state = PROC_STATE_IDLE;
-        dma_ch_await(dma, 0);
-    }
+    // if (dma_ch_busy(dma)) {
+    //     // if next sample is not ready yet, wait for it
+    //     proc->state = PROC_STATE_IDLE;
+    //     dma_ch_await(dma, 0);
+    // }
 
-    proc->state = PROC_STATE_RUNNING;
+    // proc->state = PROC_STATE_RUNNING;
 
     return CODE_SUCCESS;
 }
@@ -300,10 +298,14 @@ code_t digihell_init() {
     // led_init(&app.board.led_red, &app.board.base.gp22, true);
     led_init(&mod.led_yellow, board_get_pin(sys.board, 21), false);
 
-    // __init_dma();
+    // __spectrum_analyzer_init(NULL);
+
+    // input_adc_t *adc0 = board_get_adc(sys.board, 0);
+    // input_adc_select(adc0);
 
     // while (1) {
-    //     __spectrum_analyzer_update(NULL);
+    //     debug("adc0: %0.2f", adc0->get_value(adc0));
+    //     // __spectrum_analyzer_update(NULL);
     // }
 
     debug("creating gtr source");

@@ -72,7 +72,9 @@
 			"playback.h": "c",
 			"effects.h": "c",
 			"peak_detect.h": "c",
-			"dma.h": "c"
+			"dma.h": "c",
+			"spectrum.h": "c",
+			"fft.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

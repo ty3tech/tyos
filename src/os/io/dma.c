@@ -81,6 +81,10 @@ code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id
     self->cfg = cfg;
     self->impl = NULL;
 
+    if (src_type != DMA_PERIPH_RAM && dst_type != DMA_PERIPH_RAM) {
+        return error(CODE_INVALID_PARAM, "at least src or dst must be RAM");
+    }
+
     debug("finding src periph, type=%i, id=%i", self->src.type, *(unsigned int*)src_id);
     code_t result = __get_dma_periph(self->ctrl->board, &self->src, src_id);
     if (result != CODE_SUCCESS) {

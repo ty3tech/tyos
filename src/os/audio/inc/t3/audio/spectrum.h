@@ -2,6 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/math.h"
+#include "t3/time.h"
 #include "t3/shared/fft.h"
 #include "t3/lib/spectrum/trans.h"
 #ifdef FFT_IMPL_KISSFFT
@@ -44,7 +45,7 @@ typedef struct {
 #endif
     fft_input_t samples[FFT_SAMPLE_SIZE];
     fft_output_t output[FFT_SAMPLE_SIZE];
-    double start;
+    ticks_t start;
     float amplitude;
     bool auto_compute;
     uint32_t N;

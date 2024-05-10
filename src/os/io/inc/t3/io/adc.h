@@ -6,8 +6,9 @@
 
 #ifdef HAL_CAPS_ADC
 /**** ADC FUNCTIONS ****/
-input_adc_t *input_adc_create(adc_channel_t ch);
-input_adc_t *input_adc_init(input_adc_t *self, adc_channel_t ch);
+input_adc_t *input_adc_create(inst_num_t ch);
+input_adc_t *input_adc_init(input_adc_t *self, inst_num_t ch);
+code_t input_adc_select(input_adc_t *self);
 float input_adc_get_value(input_adc_t *self);
 void input_adc_dispose(input_adc_t **self);
 float adc_calc_clock_div(uint32_t sample_rate);

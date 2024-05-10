@@ -11,18 +11,23 @@ static float _adc_pin_get_value(void *parent) {
     return self->last_value;
 }
 
-input_adc_t *input_adc_create(adc_channel_t ch) {
+input_adc_t *input_adc_create(inst_num_t ch) {
     input_adc_t *self = (input_adc_t*)talloc(sizeof(input_adc_t));
     return input_adc_init(self, ch);
 }
 
-input_adc_t *input_adc_init(input_adc_t *self, adc_channel_t ch) {
+input_adc_t *input_adc_init(input_adc_t *self, inst_num_t ch) {
     self->parent = NULL;
     self->channel = ch;
     self->get_value = &_adc_pin_get_value;
     hal_adc_init(ch);
 
     return self;
+}
+
+code_t input_adc_select(input_adc_t *self) {
+    return hal_adc_select(self->channel);
+
 }
 
 float input_adc_get_value(input_adc_t *self) {

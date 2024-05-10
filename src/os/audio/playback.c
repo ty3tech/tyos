@@ -200,6 +200,8 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
         prev = channel;
     }
 
+    self->base.state = AUDIO_PLAYER_STATE_PLAYING;
+
     return self;
 }
 

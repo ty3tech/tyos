@@ -23,7 +23,7 @@ static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
     }
 }
 
-static code_t __dma_periph_convert(dma_periph_t *periph, int *dreq_out) {
+static code_t __dma_periph_config(dma_periph_t *periph, int *dreq_out) {
     if (periph->type == DMA_PERIPH_RAM) {
         *dreq_out = -1;
     } else if (periph->type == DMA_PERIPH_ADC) {
@@ -33,8 +33,10 @@ static code_t __dma_periph_convert(dma_periph_t *periph, int *dreq_out) {
         input_adc_t *adc = (input_adc_t*)periph->impl;
         // adc_run(false);
         hal_adc_init(adc->channel);
-        debug("enabling adc fifo");
+        // debug("enabling adc fifo");
         rp2_adc_fifo_dma_enable();
+        adc_run(false);
+        adc_fifo_drain();
     } else if (periph->type == DMA_PERIPH_UART) {
         uart_t *uart = (uart_t*)periph->impl;
         *dreq_out = uart_get_dreq(uart->impl, periph->dir == DMA_DIR_TX);
@@ -55,14 +57,15 @@ static code_t __dma_periph_convert(dma_periph_t *periph, int *dreq_out) {
 
 static code_t __dma_periph_start(dma_periph_t *periph) {
     if (periph->type == DMA_PERIPH_RAM) {
-        debug("dma periph RAM at addr %x is ready", periph->dir == DMA_DIR_RX ? periph->write_addr : periph->read_addr);
+        // debug("dma periph RAM at addr %x is ready", periph->dir == DMA_DIR_RX ? periph->write_addr : periph->read_addr);
         // TODO: anything? alloc mem or assume that is already done?
     } else if (periph->type == DMA_PERIPH_ADC) {
         input_adc_t *adc = (input_adc_t*)periph->impl;
-        debug("draining adc fifo queue");
-        adc_fifo_drain();
+        // debug("draining adc fifo queue");
+        // adc_run(false);
+        // adc_fifo_drain();
         // is this setup necessary each time? in case something else changes it?
-        debug("setting adc to free-running mode");
+        // debug("setting adc to free-running mode");
         adc_run(true);
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
@@ -72,7 +75,7 @@ static code_t __dma_periph_start(dma_periph_t *periph) {
 }
 
 extern code_t hal_dma_ch_init(dma_channel_t *dma) {
-    debug("rp2 initializing dma channel %i", dma->channel);
+    // debug("rp2 initializing dma channel %i", dma->channel);
 
     if (dma->channel == INVALID_INST_NUM) {
         int result = dma_claim_unused_channel(false);
@@ -92,9 +95,9 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
     dma->src.dir = DMA_DIR_TX;
     dma->dst.dir = DMA_DIR_RX;
 
-    debug("rp2 configuring dma channel %i", dma->channel);
+    // debug("rp2 configuring dma channel %i", dma->channel);
     dma_channel_config dma_cfg = dma_channel_get_default_config(dma->channel);
-    debug("default dma channel config: %x", dma_cfg.ctrl);
+    // debug("default dma channel config: %x", dma_cfg.ctrl);
     channel_config_set_transfer_data_size(&dma_cfg, __convert_dma_size(dma->size));
     channel_config_set_read_increment(&dma_cfg, dma->src.auto_increment);
     channel_config_set_write_increment(&dma_cfg, dma->dst.auto_increment);
@@ -102,19 +105,19 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
     int src_dreq;
     int dst_dreq;
     
-    try(__dma_periph_convert(&dma->src, &src_dreq));
+    try(__dma_periph_config(&dma->src, &src_dreq));
     if (src_dreq >= 0) {
-        debug("setting dreq %i for src", src_dreq);
+        // debug("setting dreq %i for src", src_dreq);
         channel_config_set_dreq(&dma_cfg, (uint)src_dreq);
     }
 
-    try(__dma_periph_convert(&dma->dst, &dst_dreq));
+    try(__dma_periph_config(&dma->dst, &dst_dreq));
     if (dst_dreq >= 0) {
         if (src_dreq >= 0) {
             warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
                 dma->src.type, src_dreq, dma->dst.type, dst_dreq);
         }
-        debug("setting dreq %i for dst", dst_dreq);
+        // debug("setting dreq %i for dst", dst_dreq);
         channel_config_set_dreq(&dma_cfg, (uint)dst_dreq);
     }
 
@@ -125,9 +128,9 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
     }
 
     // if (dma->src.type == DMA_PERIPH_RAM) {
-    //     result = __dma_periph_convert(&dma->src, &dreq);
+    //     result = __dma_periph_config(&dma->src, &dreq);
     // } else if (dma->dst.type == DMA_PERIPH_RAM) {
-    //     result = __dma_periph_convert(&dma->dst, &dreq);
+    //     result = __dma_periph_config(&dma->dst, &dreq);
     // } else {
     //     return error(CODE_INAVLID_ACTION, "dma transfer must be between RAM and peripheral");
     // }
@@ -138,9 +141,9 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
 
     // channel_config_set_dreq(&dma_cfg, dreq);
 
-    debug("starting dma channel %i", dma->channel);
-    debug("configured dma channel config: %x", dma_cfg.ctrl);
-    dma_channel_configure(dma->channel, &dma_cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
+    // debug("starting dma channel %i", dma->channel);
+    // debug("configured dma channel config: %x", dma_cfg.ctrl);
+    dma_channel_configure(dma->channel, &dma_cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, false);
 
     dma->cfg = talloc(sizeof(dma_channel_config));
     ((dma_channel_config*)dma->cfg)->ctrl = dma_cfg.ctrl;
@@ -151,18 +154,19 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
 code_t hal_dma_ch_start(dma_channel_t *dma) {
     code_t result;
 
-    debug("starting DMA dst periph, type=%i", dma->dst.type);
+    dma_channel_configure(dma->channel, dma->cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
+    // dma_channel_start(dma->channel);
+    // dma_channel_set_config(dma->channel, (dma_channel_config*)dma->cfg, true);
+
+    // debug("starting DMA dst periph, type=%i", dma->dst.type);
     result = __dma_periph_start(&dma->dst);
     if (result != CODE_SUCCESS) return result;
     
-    debug("starting DMA src periph, type=%i", dma->src.type);
+    // debug("starting DMA src periph, type=%i", dma->src.type);
     result = __dma_periph_start(&dma->src);
     if (result != CODE_SUCCESS) return result;
 
     
-    // dma_channel_start(dma->channel);
-    // dma_channel_set_config(dma->channel, (dma_channel_config*)dma->cfg, true);
-
     return CODE_SUCCESS;
 }
 

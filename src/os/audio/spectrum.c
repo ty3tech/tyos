@@ -1,6 +1,7 @@
 #include "t3/audio/spectrum.h"
 #include "t3/math.h"
 #include "t3/log.h"
+#include "t3/sys/os.h"
 // TODO: HAL
 
 
@@ -10,7 +11,7 @@
 
 static void __spectrum_sample_reset(spectrum_analyzer_t *self) {
     self->N = 0;
-    self->start = (double)get_ticks();
+    self->start = sys.clk.ticks; // get_ticks();
 }
 
 static void __spectrum_result_reset(spectral_freq_t *result) {
@@ -163,6 +164,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
         freq = self->fft_freqs[i];
 
         if (freq < MIN_VALID_FREQ || freq > MAX_VALID_FREQ) {
+            // debug("sample %i: invalid freq: %0.2f", i, freq);
             continue;
         }
 #ifdef FFT_IMPL_KISSFFT
@@ -213,10 +215,12 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 
     if (self->compute_cnt > 0 && (total_pwr < self->idle_threshold || max1 <= 0)) {
         if (self->compute_cnt > 0) {
+            debug("spectrum_analyzer reset");
             __spectrum_reset(self);
         }
     } else if (total_pwr > self->active_threshold) {
         // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
+        debug("spectrum_analyzer processing results with total_pwr=%0.2f", total_pwr);
         
         self->is_idle = false;
 
@@ -331,6 +335,8 @@ static void __compute_frame(spectrum_analyzer_t *self) {
         printf("\n");
 #endif
         self->compute_cnt++;
+    } else {
+        // debug("spectrum_analyzer is idle");
     }
     
     __spectrum_sample_reset(self);

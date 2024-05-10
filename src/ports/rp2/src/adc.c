@@ -5,19 +5,26 @@
 
 
 //**** ADC ****//
-void hal_adc_init(adc_channel_t channel) {
+void hal_adc_init(inst_num_t channel) {
     adc_gpio_init(ADC_BASE_PIN + channel);
 
+    adc_init();
+    
     // if (!(adc_hw->cs & ADC_CS_READY_BITS)) {
     //     adc_init();
     // } else {
     //     info("adc already initialized");
     // }
 
-    adc_select_input(channel);
+    hal_adc_select(channel);
 }
 
-float hal_adc_readf(adc_channel_t channel) {
+code_t hal_adc_select(inst_num_t channel) {
+    adc_select_input(channel);
+    debug("adc input %i selected", channel);
+}
+
+float hal_adc_readf(inst_num_t channel) {
     if (adc_get_selected_input() != channel) { // necessary?
         adc_select_input(channel);
     }
@@ -25,7 +32,7 @@ float hal_adc_readf(adc_channel_t channel) {
     return (float)val * ADC_CONVERT;
 }
 
-float hal_adc_calc_clock_div(uint32_t sample_rate) {
+float hal_adc_calc_clock_div(unsigned int sample_rate) {
     return (float)ADC_BASE_CLOCK / sample_rate;
 }
 
@@ -33,7 +40,7 @@ void hal_adc_set_clock_div(float div) {
     adc_set_clkdiv(div);
 }
 
-void hal_adc_deinit(adc_channel_t channel) {
+void hal_adc_deinit(inst_num_t channel) {
     gpio_deinit(ADC_BASE_PIN + channel);
 }
 
