@@ -4,7 +4,9 @@
 #include "t3/math.h"
 #include "t3/time.h"
 #include "t3/shared/fft.h"
+#if STFT_ENABLED
 #include "t3/lib/spectrum/trans.h"
+#endif
 #ifdef FFT_IMPL_KISSFFT
 #include "t3/lib/kiss_fft.h"
 #include "t3/lib/kiss_fftr.h"

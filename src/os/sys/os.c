@@ -46,15 +46,16 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
     main_proc.retval = CODE_SUCCESS;
 
     sys.state = OS_STATE_STARTING;
-    hal_time_init();
-    hal_sys_init();
-
-    stopwatch_init(&sys.clk, TIME_PREC_US, true);
 
 #ifdef T3_MOD_CORE_LOG
     // debug("initializing log");
     log_init(true, &sys.clk, NULL);
 #endif
+    
+    hal_time_init();
+    hal_sys_init();
+
+    stopwatch_init(&sys.clk, TIME_PREC_US, true);
 
     debug("initializing board");
     sys.board = board_create();

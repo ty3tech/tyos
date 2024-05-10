@@ -169,7 +169,6 @@ static void __compute_frame(spectrum_analyzer_t *self) {
         }
 #ifdef FFT_IMPL_KISSFFT
         power = self->output[i].r * self->output[i].r + self->output[i].i * self->output[i].i;
-        power = self->output[i].r * self->output[i].r + self->output[i].i * self->output[i].i;
 #else
         power = self->output[i] * self->output[i];
 #endif
@@ -211,17 +210,21 @@ static void __compute_frame(spectrum_analyzer_t *self) {
     float total_pwr = max1 + max2 + max3 + max4;
     self->total_power = total_pwr;
     self->avg_freq = (self->fft_freqs[imax1] + self->fft_freqs[imax2] + self->fft_freqs[imax3]) / 3;
-    // debug("PWR: %f / %f", total_pwr, self->dynamic_range);
+    // debug("PWR: %f / %f < %0.2f", total_pwr, self->dynamic_range, self->idle_threshold);
 
-    if (self->compute_cnt > 0 && (total_pwr < self->idle_threshold || max1 <= 0)) {
+    if ((self->compute_cnt > 0) && (total_pwr < self->idle_threshold)) {
         if (self->compute_cnt > 0) {
-            debug("spectrum_analyzer reset");
+            // debug("PWR: %f / %f < %0.2f", total_pwr, self->dynamic_range, self->idle_threshold);
+            __spectrum_reset(self);
+        }
+    } else if ((self->compute_cnt > 0) && (max1 <= 0)) {
+        if (self->compute_cnt > 0) {
+            // debug("MAX1: %f <= 0, total_pwr=%0.2f / %0.2f", max1, total_pwr, self->idle_threshold);
             __spectrum_reset(self);
         }
     } else if (total_pwr > self->active_threshold) {
-        // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
-        debug("spectrum_analyzer processing results with total_pwr=%0.2f", total_pwr);
         
+        // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
         self->is_idle = false;
 
         float maxes[MAIN_FREQ_COUNT] = { max1, max2, max3, max4 };
@@ -229,6 +232,19 @@ static void __compute_frame(spectrum_analyzer_t *self) {
         float adj_freq = 0, adj_abs_pwr = 0;
         bool merged = false;
 
+#if LOG_DEBUG
+        if (self->compute_cnt <= 0) {
+            debug("PWR: %f / %f > %0.2f", total_pwr, self->dynamic_range, self->idle_threshold);
+            
+            for (i = 0; i < 4; i++) {
+                debug(" * freq%i: f=%0.2f,i=%i", i, maxes[i], imaxes[i]);
+            }
+
+            for (i = 0; i < FFT_SAMPLE_SIZE; i++) {
+                debug("   [%0.2fhz]=%0.2f pwr", self->fft_freqs[i], self->samples[i]);
+            }
+        }
+#endif
         // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
 
         if (self->adjust_analysis && self->compute_cnt > 0) {
@@ -318,25 +334,23 @@ static void __compute_frame(spectrum_analyzer_t *self) {
             self->main_freqs[i].rel_pwr = self->main_freqs[i].abs_pwr / total_pwr;
 
 #if LOG_DEBUG
-            __spectrum_result_validate(self, i);
+            // __spectrum_result_validate(self, i);
 #endif
         }
 
 #if LOG_DEBUG
-        // for (i = 0; i < MAIN_FREQ_COUNT; i++) {
-        //     printf("FREQ[%i] I/F/AP/RP:     %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index, self->main_freqs[i].freq, 
-        //         self->main_freqs[i].abs_pwr, self->main_freqs[i].rel_pwr);
-        //     printf("  FREQ[%i-1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, self->fft_freqs[self->main_freqs[i].index - 1], 
-        //         self->samples[self->main_freqs[i].index - 1], self->samples[self->main_freqs[i].index - 1] / total_pwr);
-        //     printf("  FREQ[%i+1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index + 1, self->fft_freqs[self->main_freqs[i].index + 1], 
-        //         self->samples[self->main_freqs[i].index + 1], self->samples[self->main_freqs[i].index + 1] / total_pwr);
-        // }
+        for (i = 0; i < MAIN_FREQ_COUNT; i++) {
+            printf("FREQ[%i] I/F/AP/RP:     %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index, self->main_freqs[i].freq, 
+                self->main_freqs[i].abs_pwr, self->main_freqs[i].rel_pwr);
+            printf("  FREQ[%i-1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, self->fft_freqs[self->main_freqs[i].index - 1], 
+                self->samples[self->main_freqs[i].index - 1], self->samples[self->main_freqs[i].index - 1] / total_pwr);
+            printf("  FREQ[%i+1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index + 1, self->fft_freqs[self->main_freqs[i].index + 1], 
+                self->samples[self->main_freqs[i].index + 1], self->samples[self->main_freqs[i].index + 1] / total_pwr);
+        }
 
         printf("\n");
 #endif
         self->compute_cnt++;
-    } else {
-        // debug("spectrum_analyzer is idle");
     }
     
     __spectrum_sample_reset(self);

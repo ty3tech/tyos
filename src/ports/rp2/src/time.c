@@ -1,3 +1,4 @@
+#include "t3/log.h"
 #include "t3/rp2/time.h"
 // #include "hardware/clocks.h"
 
@@ -19,14 +20,14 @@ void measure_freqs(void) {
     uint f_clk_adc = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_ADC);
     uint f_clk_rtc = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_RTC);
 
-    printf("pll_sys  = %dkHz\n", f_pll_sys);
-    printf("pll_usb  = %dkHz\n", f_pll_usb);
-    printf("rosc     = %dkHz\n", f_rosc);
-    printf("clk_sys  = %dkHz\n", f_clk_sys);
-    printf("clk_peri = %dkHz\n", f_clk_peri);
-    printf("clk_usb  = %dkHz\n", f_clk_usb);
-    printf("clk_adc  = %dkHz\n", f_clk_adc);
-    printf("clk_rtc  = %dkHz\n", f_clk_rtc);
+    debug("pll_sys  = %dkHz\n", f_pll_sys);
+    debug("pll_usb  = %dkHz\n", f_pll_usb);
+    debug("rosc     = %dkHz\n", f_rosc);
+    debug("clk_sys  = %dkHz\n", f_clk_sys);
+    debug("clk_peri = %dkHz\n", f_clk_peri);
+    debug("clk_usb  = %dkHz\n", f_clk_usb);
+    debug("clk_adc  = %dkHz\n", f_clk_adc);
+    debug("clk_rtc  = %dkHz\n", f_clk_rtc);
 
     // Can't measure clk_ref / xosc as it is the ref
 }
@@ -34,7 +35,7 @@ void measure_freqs(void) {
 void hal_time_init() {
     timer_hw->dbgpause = 0;
     clocks_init();
-    // measure_freqs();
+    measure_freqs();
 }
 
 ticks_t hal_get_ticks() {

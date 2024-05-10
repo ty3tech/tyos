@@ -1,3 +1,25 @@
 #!/bin/bash
+error() {
+    if [[ -z "$1" ]]; then
+        echo "ERROR: unexpected error occured with no information"
+        exit 2
+    else
+        echo "$1"
+        exit 1
+    fi
+}
+
+if [[ -z "$GTRPAL_PRESET" ]]; then
+    error "ERROR: env var GTRPAL_PRESET is not set\n"
+elif [[ "$GTRPAL_PRESET" == "pico1" ]]; then
+    COMM_PORT=ttyACM0
+elif [[ "$GTRPAL_PRESET" == "pico2" ]]; then
+    COMM_PORT=serial0
+else
+    error "ERROR: unknown GTRPAL_PRESET: $GTRPAL_PRESET"
+fi
+
+echo "connecting to serial port: /def/$COMM_PORT..."
+minicom -b 115200 -w -o -D /dev/$COMM_PORT
 # minicom -b 115200 -w -o -D /dev/serial0
-minicom -b 115200 -w -o -D /dev/ttyACM0
+# minicom -b 115200 -w -o -D /dev/ttyACM0

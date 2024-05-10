@@ -50,7 +50,7 @@ static void run_spectrum_analyzer() {
     adc_gpio_init(26 + CAPTURE_CHANNEL);
 
     adc_init();
-    adc_select_input(CAPTURE_CHANNEL);
+    adc_select_input(CAPTURE_CHANNEL);``
 
     adc_fifo_setup(true, true, 1, false, true);
     adc_set_clkdiv(adc_calc_clock_div(SAMPLE_RATE));

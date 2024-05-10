@@ -24,12 +24,15 @@ code_t hal_adc_select(inst_num_t channel) {
     debug("adc input %i selected", channel);
 }
 
-float hal_adc_readf(inst_num_t channel) {
+unsigned int hal_adc_read(inst_num_t channel) {
     if (adc_get_selected_input() != channel) { // necessary?
         adc_select_input(channel);
     }
-    uint16_t val = adc_read();
-    return (float)val * ADC_CONVERT;
+    return adc_read();
+}
+
+float hal_adc_readf(inst_num_t channel) {
+    return (float)hal_adc_read(channel) * ADC_CONVERT;
 }
 
 float hal_adc_calc_clock_div(unsigned int sample_rate) {

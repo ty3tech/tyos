@@ -39,6 +39,8 @@
         "bin.h": "c",
         "core.h": "c",
         "ssd1309.h": "c",
-        "song.h": "c"
+        "song.h": "c",
+        "spectrum.h": "c",
+        "clocks.h": "c"
     }
 }

@@ -1,4 +1,5 @@
 #include "t3/io/adc.h"
+#include "hardware/clocks.h"
 
 
 
@@ -27,7 +28,10 @@ input_adc_t *input_adc_init(input_adc_t *self, inst_num_t ch) {
 
 code_t input_adc_select(input_adc_t *self) {
     return hal_adc_select(self->channel);
+}
 
+unsigned int input_adc_read(input_adc_t *self) {
+    return hal_adc_read(self->channel);
 }
 
 float input_adc_get_value(input_adc_t *self) {
@@ -43,7 +47,9 @@ void input_adc_dispose(input_adc_t **self) {
 }
 
 float adc_calc_clock_div(uint32_t sample_rate) {
-    return hal_adc_calc_clock_div(sample_rate);
+    uint f_clk_adc = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_ADC) * 10000;
+    return (float)f_clk_adc / sample_rate;
+    // return hal_adc_calc_clock_div(sample_rate);
 }
 
 #endif

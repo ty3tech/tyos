@@ -9,7 +9,6 @@ t3_mirrored_link_libraries(t3_audio INTERFACE
     t3_core
     t3_io
     t3_shared_fft
-    t3_lib_spectrum
 )
 
 # t3_add_os_module(music)

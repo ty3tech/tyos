@@ -55,17 +55,23 @@ static code_t __dma_periph_config(dma_periph_t *periph, int *dreq_out) {
 }
 
 
-static code_t __dma_periph_start(dma_periph_t *periph) {
+static code_t __dma_periph_pre_start(dma_periph_t *periph) {
     if (periph->type == DMA_PERIPH_RAM) {
         // debug("dma periph RAM at addr %x is ready", periph->dir == DMA_DIR_RX ? periph->write_addr : periph->read_addr);
         // TODO: anything? alloc mem or assume that is already done?
     } else if (periph->type == DMA_PERIPH_ADC) {
-        input_adc_t *adc = (input_adc_t*)periph->impl;
-        // debug("draining adc fifo queue");
-        // adc_run(false);
-        // adc_fifo_drain();
-        // is this setup necessary each time? in case something else changes it?
-        // debug("setting adc to free-running mode");
+        adc_run(false);
+        adc_fifo_drain();
+    } else {
+        return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __dma_periph_post_start(dma_periph_t *periph) {
+    if (periph->type == DMA_PERIPH_RAM) {
+    } else if (periph->type == DMA_PERIPH_ADC) {
         adc_run(true);
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
@@ -154,17 +160,23 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
 code_t hal_dma_ch_start(dma_channel_t *dma) {
     code_t result;
 
+    result = __dma_periph_pre_start(&dma->dst);
+    result = __dma_periph_pre_start(&dma->src);
+
     dma_channel_configure(dma->channel, dma->cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
     // dma_channel_start(dma->channel);
     // dma_channel_set_config(dma->channel, (dma_channel_config*)dma->cfg, true);
 
+    result = __dma_periph_post_start(&dma->dst);
+    result = __dma_periph_post_start(&dma->src);
+
     // debug("starting DMA dst periph, type=%i", dma->dst.type);
-    result = __dma_periph_start(&dma->dst);
-    if (result != CODE_SUCCESS) return result;
+    // result = __dma_periph_start(&dma->dst);
+    // if (result != CODE_SUCCESS) return result;
     
-    // debug("starting DMA src periph, type=%i", dma->src.type);
-    result = __dma_periph_start(&dma->src);
-    if (result != CODE_SUCCESS) return result;
+    // // debug("starting DMA src periph, type=%i", dma->src.type);
+    // result = __dma_periph_start(&dma->src);
+    // if (result != CODE_SUCCESS) return result;
 
     
     return CODE_SUCCESS;

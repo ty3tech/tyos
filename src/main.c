@@ -47,10 +47,6 @@ code_t main_exit(proc_t *proc) {
 }
 
 int main(void *args) {
-    for (int i = 0; i < 1000000; i++) {
-        // waiting for debugger to attach to core1
-        nop();
-    }
     return sys_init(&main_init, &main_update);
     // module = sys.modules;
 
