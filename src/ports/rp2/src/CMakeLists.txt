@@ -32,6 +32,7 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     hardware_clocks
     hardware_timer
     hardware_watchdog
+    hardware_dma
     pico_multicore
     t3_hal
     t3_core 

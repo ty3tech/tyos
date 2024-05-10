@@ -1,6 +1,6 @@
-#ifdef T3_MOD_IO_CONTROLS
-
 #pragma once
+
+#ifdef T3_MOD_IO_CONTROLS
 
 #include "t3/core.h"
 #include "t3/time.h"

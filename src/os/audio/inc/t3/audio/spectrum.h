@@ -64,7 +64,7 @@ typedef struct {
 } spectrum_analyzer_t;
 
 spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
-spectrum_analyzer_t *spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
+code_t spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
 float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr);
 void spectrum_compute(spectrum_analyzer_t *self);
 void spectrum_capture_sample(spectrum_analyzer_t *self, float v);

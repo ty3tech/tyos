@@ -2,18 +2,28 @@
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
 #include "t3/io/uart.h"
+#include "t3/io/adc.h"
+#include "t3/io/dma.h"
 #include "t3/log.h"
 
 
 //**** BOARD FUNCTIONS ****//
 // __attribute__((weak)) void hal_board_init(struct __board *self) { }
 
+bool __try_claim(inst_num_t inst_num, claims_mask_t *claims, bool claim) {
+    if (*claims & (claim << inst_num)) {
+        return false;
+    } else {
+        *claims |= (claim << inst_num);
+        return true;
+    }
+}
 
 board_t *board_create() {
     return hal_board_create();
 }
 
-void board_init(board_t *self, bool init_pgpio) {
+code_t board_init(board_t *self, bool init_pgpio) {
 #ifdef BOARD_PIN_COUNT
     self->io_pin_cnt = BOARD_PIN_COUNT;
     self->adc_pin_cnt = BOARD_ADC_COUNT;
@@ -21,6 +31,7 @@ void board_init(board_t *self, bool init_pgpio) {
     self->spi_bus_cnt = BOARD_SPI_COUNT;
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     self->uart_cnt = BOARD_UART_COUNT;
+    self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
 
     int i = 0;
 
@@ -41,6 +52,12 @@ void board_init(board_t *self, bool init_pgpio) {
 #error "Board specifications must be defined"
 #endif
 
+    for (i = 0; i < BOARD_ADC_COUNT; i++) {
+        input_adc_t *adc = &self->adc[i];
+        input_adc_init(adc, i);
+        adc->parent = self;
+    }
+    
     for (i = 0; i < BOARD_SPI_COUNT; i++) {
         self->spi[i].board = self;
     }
@@ -51,6 +68,31 @@ void board_init(board_t *self, bool init_pgpio) {
         uart->board = self;
         uart->inst_num = i;
     }
+
+    self->dma.channel_count = BOARD_DMA_CH_COUNT;
+    self->dma.board = self;
+    self->dma.claims = 0;
+
+    for (i = 0; i < BOARD_DMA_CH_COUNT; i++) {
+        dma_channel_t *dma = &self->dma.channels[i];
+        dma_ch_reset(dma);
+        dma->channel = i;
+        dma->ctrl = &self->dma;
+    }
+
+    for (i = 0; i < BOARD_CPU_COUNT; i++) {
+        cpu_t *cpu = &self->cpu[i];
+        cpu->id = i;
+        cpu->error = CODE_SUCCESS;
+
+        if (i == 0) {
+            cpu->proc = &main_proc;
+        } else {
+            cpu->proc = NULL;
+        }
+    }
+  
+    return CODE_SUCCESS;
 }
 
 __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
@@ -66,6 +108,49 @@ __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num)
 
 __attribute__((weak)) spi_t *board_get_spi(board_t *self, inst_num_t inst_num) {
     return &self->spi[inst_num];
+}
+
+__attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num) {
+    return &self->adc[inst_num];
+}
+
+__attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out) {
+    if (__try_claim(inst_num, &self->dma.claims, true)) {
+        *dma_out = &self->dma.channels[inst_num];
+        debug("dma channel %i claimed", inst_num);
+    } else {
+        return error(CODE_CLAIM_FAIL, "dma channel %i is already claimed", inst_num);
+    }
+    return CODE_SUCCESS;
+}
+
+__attribute__((weak)) code_t hal_board_claim_available_dma_ch(board_t *board, inst_num_t *ch_out) {
+    // return first inst from board that isn't in used
+    for (int i = 0; i < board->dma.channel_count; i++) {
+        if ((board->dma.claims & (1 << i)) == 0) {
+            return i;
+        }
+    }
+    return CODE_RESOURCE_UNAVAILABLE;
+}
+
+code_t board_claim_available_dma_ch(board_t *board, dma_channel_t **dma_out) {
+    inst_num_t ch_out;
+    code_t result = hal_board_claim_available_dma_ch(board, &ch_out);
+
+    if (result == CODE_SUCCESS) {
+        return board_claim_dma_ch(board, ch_out, dma_out);
+    } else {
+        return error(result, "failed to find available dma channel");
+    }
+}
+
+__attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst_num) {
+    if (__try_claim(inst_num, &self->dma.claims, false)) {
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_CLAIM_FAIL, "dma channel %i is not claimed", inst_num);
+    }
 }
 
 // overridable hal implementation

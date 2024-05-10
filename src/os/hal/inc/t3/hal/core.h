@@ -20,7 +20,8 @@ typedef struct {
     len_t size;
 } bytes_t;
 
-
+typedef unsigned char inst_num_t;
+typedef unsigned int claims_mask_t;
 
 
 typedef enum {
@@ -36,11 +37,15 @@ typedef enum {
     CODE_INAVLID_SIZE = -4,
     CODE_INAVLID_STATE = -5,
     CODE_INAVLID_ACTION = -6,
-    CODE_INAVLID_PARAMETER = -7,
+    CODE_INVALID_PARAM = -7,
     CODE_INAVLID_DATA = -8,
     CODE_OVERFLOW = -9,
     CODE_TIMEOUT = -10,
     CODE_LOCKED = -20,
+    CODE_ALLOC_FAIL = -30,
+    CODE_CLAIM_FAIL = -31,
+    CODE_INIT_FAIL = -50,
+    CODE_RESOURCE_UNAVAILABLE = -51,
     CODE_UNIMPLEMENTED = -100,
 } code_t;
 
@@ -94,11 +99,22 @@ typedef struct {
     printf("[ERROR] " #msg "\n", __VA_ARGS__)
 
 
+// UTILITIES
+#ifndef count_of
+#define count_of(a) (sizeof(a)/sizeof((a)[0]))
+#endif
+
+typedef jmp_buf jmp_t;
+typedef int(*ex_handler_t)(jmp_t jmp);
+
 void nop(void);
 extern void hal_nop(void);
 // extern int set_error_handler(jmp_buf *buf);
 // void raise_error_msg(char *msg, ...);
-extern void handle_code(code_t code);
+extern code_t handle_code(code_t code);
+extern bool try(code_t code);
+extern bool try_catch(ex_handler_t catch, code_t code);
+
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 extern void *talloc(size_t size);

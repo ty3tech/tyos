@@ -40,7 +40,7 @@ enum gpio_function __convert_io_pin_function(io_pin_function_t pin_fx) {
         case IO_PIN_FUNC_USB:
             return GPIO_FUNC_USB;
         default:
-            error(CODE_INAVLID_PARAMETER, "io_pin_function %i not supported on RP2040", pin_fx);
+            error(CODE_INVALID_PARAM, "io_pin_function %i not supported on RP2040", pin_fx);
             return GPIO_FUNC_NULL;
     }
 }
@@ -64,7 +64,7 @@ io_pin_function_t __convert_gpio_function(enum gpio_function gpio_fx) {
         case GPIO_FUNC_USB:
             return IO_PIN_FUNC_USB;
         default:
-            error(CODE_INAVLID_PARAMETER, "gpio_function %i not supported on RP2040", gpio_fx);
+            error(CODE_INVALID_PARAM, "gpio_function %i not supported on RP2040", gpio_fx);
             return IO_PIN_FUNC_UNKNOWN;
     }
 }
@@ -122,7 +122,7 @@ code_t hal_io_pin_set_function(pin_number_t pin_num, io_pin_function_t current_f
     enum gpio_function gpio_fx = __convert_io_pin_function(new_fx);
 
     if (gpio_fx == GPIO_FUNC_NULL) {
-        return CODE_INAVLID_PARAMETER;
+        return CODE_INVALID_PARAM;
     } else {
         if (current_fx != IO_PIN_FUNC_DEFAULT) {
             hal_io_pin_deinit(pin_num);

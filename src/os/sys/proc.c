@@ -13,23 +13,26 @@ static bool __handle_code(proc_t *proc, code_t code) {
 }
 
 
-void proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, proc_entry_t entry) {
+code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, proc_handler_t init, proc_handler_t update) {
     self->id = id;
     self->cpu = cpu;
-    self->entry = entry;
+    self->proc_init = init;
+    self->proc_update = update;
     self->retval = CODE_SUCCESS;
     self->state = PROC_STATE_INIT;
     self->impl = NULL;
     
-    hal_proc_init(self);
+    return hal_proc_init(self);
 }
 
-void proc_run_async(proc_t *self) {
+code_t proc_run_async(proc_t *self) {
     if (self->state != PROC_STATE_READY) {
-        error(CODE_INAVLID_STATE, "proc %x is not ready to run", self->id);
+        return error(CODE_INAVLID_STATE, "proc %x is not ready to run with state: %i", self->id, self->state);
     } else {
         hal_proc_run_async(self);
     }
+
+    return CODE_SUCCESS;
 }
 
 void proc_monitor(proc_t *self) {
@@ -57,28 +60,33 @@ void proc_monitor(proc_t *self) {
     debug("async proc %x on core%i finished", self->id, self->cpu);
 }
 
-void proc_exit(proc_t *self, code_t exit_code) {
+code_t proc_exit(proc_t *self, code_t exit_code) {
     if (self->state >= PROC_STATE_STOPPING) {
-        error(CODE_INAVLID_STATE, "proc %x is already stopping", self->id);
-        return;
+        return error(CODE_INAVLID_STATE, "proc %x is already stopping", self->id);
     }
+    debug("exiting proc %x with code: %i", self->id, exit_code);
     self->state = PROC_STATE_STOPPING;
     self->retval = exit_code;
-    debug("exiting proc %x with code: %i", self->id, exit_code);
-    hal_proc_exit(self);
+    code_t retval = hal_proc_exit(self);
+
+    if (retval != CODE_SUCCESS) {
+        error(retval, "proc %x exited with failure code %i", self->id, retval);
+    }
 
     if (self->state != PROC_STATE_STOPPED) {
-        error(CODE_INAVLID_STATE, "proc %x failed to stop", self->id);
+        retval = error(CODE_INAVLID_STATE, "proc %x failed to stop", self->id);
         self->state = PROC_STATE_STOPPED;
     }
+
+    return retval;
 }
 
-__attribute__((weak)) void hal_proc_exit(proc_t *self) {
+__attribute__((weak)) code_t hal_proc_exit(proc_t *self) {
     self->state = PROC_STATE_STOPPED;
 
     debug("proc %x exited with code: %i", self->id, self->retval);
 }
 
-__attribute__((weak)) void hal_proc_init(proc_t *self) {
+__attribute__((weak)) code_t hal_proc_init(proc_t *self) {
     self->state = PROC_STATE_READY;
 }

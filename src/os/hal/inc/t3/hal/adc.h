@@ -17,7 +17,8 @@ typedef struct __input_adc {
 
 extern void hal_adc_init(adc_channel_t channel);
 extern float hal_adc_readf(adc_channel_t channel);
-extern uint32_t hal_adc_calc_clock_div(uint32_t sample_rate);
+extern float hal_adc_calc_clock_div(uint32_t sample_rate);
 extern void hal_adc_deinit(adc_channel_t channel);
+extern void hal_adc_set_clock_div(float div);
 
 #endif

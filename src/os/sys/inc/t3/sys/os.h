@@ -1,10 +1,15 @@
 #pragma once
 
+#include "t3/hal/proc.h"
 #include "t3/io/board.h"
 #include "t3/time.h"
 #include "t3/sys/core.h"
 #include "t3/sys/comm.h"
 
+
+#define ALLOW_EXCEPTIONS 0
+
+#define MAIN_PROC_ID 0xffffffff
 
 typedef enum {
     OS_STATE_STARTING,

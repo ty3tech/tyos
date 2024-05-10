@@ -138,7 +138,7 @@ code_t sys_comm_msg_register(syscomm_msg_def_t *def, void *impl) {
 
     if (def->serialize == NULL || def->deserialize == NULL) {
         raise_error_msgf("syscomm_msg type=%i did not provide serialization functions", def->msg_type);
-        return CODE_INAVLID_PARAMETER;
+        return CODE_INVALID_PARAM;
     }
     
     __calc_msg_size(def, impl);

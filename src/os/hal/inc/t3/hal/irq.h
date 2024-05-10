@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3/hal/core.h"
+#include "t3/hal/io.h"
 // TODO: hal shouldn't be allowed to reference core directly
 #include "t3/events.h"
 
@@ -11,6 +12,8 @@ typedef enum {
     IRQ_TYPE_SPI_RX,
     IRQ_TYPE_I2C_RX,
     IRQ_TYPE_GPIO,
+    IRQ_TYPE_ADC,
+    IRQ_TYPE_DAC,
     IRQ_TYPE_DMA,
 } irq_type_t;
 
@@ -35,6 +38,7 @@ typedef struct __irq {
 extern void hal_irq_init(struct __irq *self);
 extern code_t hal_irq_enable(struct __irq *self);
 
+// TODO: these should just be GPIO events using the same type system as other irq
 extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
 extern void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
 

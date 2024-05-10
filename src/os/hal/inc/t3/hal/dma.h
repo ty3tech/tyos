@@ -5,34 +5,71 @@
 #include "t3/hal/irq.h"
 #include "t3/hal/stream.h"
 
+
+struct __dma_ctrl;
+
 typedef enum {
+    DMA_DIR_TX,
+    DMA_DIR_RX,
+} dma_dir_t;
+
+typedef enum {
+    DMA_PERIPH_NONE,
     DMA_PERIPH_RAM,
     DMA_PERIPH_ADC,
     DMA_PERIPH_DAC,
     DMA_PERIPH_SPI,
     DMA_PERIPH_UART,
     DMA_PERIPH_I2C,
+    DMA_PERIPH_STREAM,
+    DMA_PERIPH_UNKNOWN,
 } dma_periph_type_t;
 
 typedef enum {
-    DMA_SIZE_8,
-    DMA_SIZE_16,
-    DMA_SIZE_32,
+    DMA_WORD_SIZE_8,
+    DMA_WORD_SIZE_16,
+    DMA_WORD_SIZE_32,
 } dma_size_t;
 
 typedef struct {
     dma_periph_type_t type;
+    dma_dir_t dir;
     void *impl;
-    stream_t *stream;
+    volatile void *write_addr;
+    const volatile void *read_addr;
+    stream_t *stream; // TODO: no longer necessary?
     bool auto_increment;
 } dma_periph_t;
 
 typedef struct {
     inst_num_t channel;
     dma_periph_t src;
+    // const volatile void *src_addr;
     dma_periph_t dst;
+    // volatile void *dst_addr;
     dma_size_t size;
     len_t len;
     void *cfg;
     void *impl;
+    struct __dma_ctrl *ctrl;
 } dma_channel_t;
+
+// TODO: should we break out controller from channel?
+typedef struct __dma_ctrl {
+    inst_num_t channel_count;
+    dma_channel_t channels[BOARD_DMA_CH_COUNT];
+    struct __board *board;
+    claims_mask_t claims;
+} dma_ctrl_t;
+
+typedef struct {
+    dma_size_t size;
+    len_t len;
+} dma_transfer_t;
+
+
+extern code_t hal_dma_ch_init(dma_channel_t *dma);
+extern code_t hal_dma_ch_start(dma_channel_t *dma);
+extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_out);
+extern bool hal_dma_ch_busy(dma_channel_t *self);
+extern void hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);

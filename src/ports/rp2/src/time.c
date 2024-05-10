@@ -32,11 +32,9 @@ void measure_freqs(void) {
 }
 
 void hal_time_init() {
+    timer_hw->dbgpause = 0;
     clocks_init();
     // measure_freqs();
-
-    // this needs to happen after clocks_init so that we can sleep between cpu resets
-    async_reset();
 }
 
 ticks_t hal_get_ticks() {

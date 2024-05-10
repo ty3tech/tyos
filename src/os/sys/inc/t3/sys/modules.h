@@ -19,10 +19,10 @@ typedef struct __module {
     void *impl;
     struct __sys *sys;
     module_state_t state;
-    void(*init)();
-    void(*start)();
-    void(*update)();
-    void(*stop)();
+    code_t(*init)();
+    code_t(*start)();
+    code_t(*update)();
+    code_t(*stop)();
     code_t(*get_comm_streams)(stream_t **send, stream_t **recv);
 } module_t;
 

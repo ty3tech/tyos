@@ -1,6 +1,4 @@
-#include "t3/rp2/core.h"
-#include "t3/sys/proc.h"
-#include "pico/multicore.h"
+#include "t3/rp2/proc.h"
 
 
 
@@ -65,7 +63,7 @@ static void __run_async_proc() {
 }
 
 
-void async_reset() {
+void rp2_async_proc_reset() {
     multicore_fifo_clear_irq(); 
     multicore_fifo_drain();
     sleep_ms(100);
@@ -73,7 +71,7 @@ void async_reset() {
     sleep_ms(100);
 }
 
-void hal_proc_run_async(proc_t *self) {
+code_t hal_proc_run_async(proc_t *self) {
     if (get_core_num() > 0) {
         raise_error_msgf("run_async should only be called from core 0, not %i", get_core_num());
     } else if (self->cpu != 1) {

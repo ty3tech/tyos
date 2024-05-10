@@ -7,6 +7,7 @@
 #define DEF_WRITE_BUFFER_SIZE 256
 log_writer_t def_log = { .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
 char bin_buf[256];
+bool __locked = false;
 
 static char *LOG_TAG_DEBUG = "DEBUG";
 static char *LOG_TAG_INFO = "INFO";
@@ -89,6 +90,10 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
         tag = LOG_TAG_UNKNOWN;
     }
 
+    while (__locked) {
+        nop();
+    }
+    __locked = true;
     // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
 #ifdef HAL_CAPS_TIME
@@ -98,6 +103,7 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
 #endif
         printf("[%s] %s\r\n", tag, log->write_buffer);
     va_end(valist);
+    __locked = false;
 }
 
 void log_debug(log_writer_t *log, char *msg, ...) {

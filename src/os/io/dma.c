@@ -1,0 +1,125 @@
+#include "t3/io/dma.h"
+#include "t3/io/board.h"
+#include "t3/log.h"
+
+
+static void __dma_periph_reset(dma_periph_t *self) {
+    self->type = DMA_PERIPH_NONE;
+    self->impl = NULL;
+    self->write_addr = NULL;
+    self->read_addr = NULL;
+    self->auto_increment = false;
+}
+
+static bool __validate_inst_num(inst_num_t inst, inst_num_t max) {
+    debug("validating inst_num %i < %i", inst, max);
+    return inst < max;
+}
+
+static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
+    if (periph->type == DMA_PERIPH_RAM) {
+        periph->impl = id;
+        periph->write_addr = id;
+        periph->read_addr = id;
+    } else if (periph->type == DMA_PERIPH_UART) {
+        inst_num_t inst = *(inst_num_t*)id;
+        if (!__validate_inst_num(inst, board->uart_cnt)) {
+            return error(CODE_INVALID_PARAM, "invalid uart inst_num: %i", inst);
+        }
+        uart_t *uart = board_get_uart(board, inst);
+        periph->impl = uart;
+        periph->stream = &uart->stream;
+    } else if (periph->type == DMA_PERIPH_SPI) {
+        inst_num_t inst = *(inst_num_t*)id;
+        if (!__validate_inst_num(inst, board->spi_bus_cnt)) {
+            return error(CODE_INVALID_PARAM, "invalid spi inst_num: %i", inst);
+        }
+        spi_t *spi = board_get_spi(board, inst);
+        periph->impl = spi;
+        periph->stream = &spi->stream;
+    } else if (periph->type == DMA_PERIPH_ADC) {
+        inst_num_t inst = *(inst_num_t*)id;
+        if (!__validate_inst_num(inst, board->adc_pin_cnt)) {
+            return error(CODE_INVALID_PARAM, "invalid adc inst_num: %i", inst);
+        }
+        debug("fetching adc[%i] from board inst %x", inst, board);
+        input_adc_t *adc = board_get_adc(board, inst);
+        debug("got adc inst %x", adc);
+        periph->impl = adc;
+        periph->stream = NULL;
+    } else if (periph->type == DMA_PERIPH_DAC) {
+        return error(CODE_UNIMPLEMENTED, "dac not implemented");
+        periph->impl = NULL;
+    } else {
+        return error(CODE_UNIMPLEMENTED, "dma periph_type %i not implemented", periph->type);
+        periph->impl = NULL;
+    }
+
+    return CODE_SUCCESS;
+}
+
+void dma_ch_reset(dma_channel_t *self) {
+    self->channel = INVALID_INST_NUM;
+
+    __dma_periph_reset(&self->src);
+    __dma_periph_reset(&self->dst);
+    self->src.dir = DMA_DIR_TX;
+    self->dst.dir = DMA_DIR_RX;
+
+    self->size = DMA_WORD_SIZE_8;
+    self->len = 0;
+    self->cfg = NULL;
+    self->impl = NULL;
+}
+
+code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
+    dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len, void *cfg) {
+    self->src.type = src_type;
+    self->dst.type = dst_type;
+    self->size = size;
+    self->len = len;
+    self->cfg = cfg;
+    self->impl = NULL;
+
+    debug("finding src periph, type=%i, id=%i", self->src.type, *(unsigned int*)src_id);
+    code_t result = __get_dma_periph(self->ctrl->board, &self->src, src_id);
+    if (result != CODE_SUCCESS) {
+        return result;
+    } else {
+        debug("got src peripheral type=%i", self->src.type);
+    }
+
+    debug("finding dst periph, type=%i, id=%i", self->dst.type, *(unsigned int*)dst_id);
+    result = __get_dma_periph(self->ctrl->board, &self->dst, dst_id);
+    if (result != CODE_SUCCESS) {
+        return result;
+    } else {
+        debug("got dst peripheral type=%i", self->dst.type);
+    }
+    
+    return hal_dma_ch_init(self);
+}
+
+code_t dma_ch_start(dma_channel_t *self) {
+    return hal_dma_ch_start(self);
+}
+
+bool dma_ch_busy(dma_channel_t *self) {
+    return hal_dma_ch_busy(self);
+}
+
+__attribute__((weak)) void hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
+    ticks_t start = get_ticks();
+
+    while (dma_ch_busy(self)) {
+        nop();
+
+        if (timeout > 0 && get_ticks() - start > timeout) {
+            break;
+        }
+    }
+}
+
+void dma_ch_await(dma_channel_t *self, ticks_t timeout) {
+    hal_dma_ch_await(self, timeout);
+}

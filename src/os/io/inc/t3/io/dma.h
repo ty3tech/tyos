@@ -1,0 +1,13 @@
+#pragma once
+
+
+#include "t3/io/board.h"
+#include "t3/hal/dma.h"
+
+
+void dma_ch_reset(dma_channel_t *self);
+code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
+    dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len, void *cfg);
+code_t dma_ch_start(dma_channel_t *self);
+bool dma_ch_busy(dma_channel_t *self);
+void dma_ch_await(dma_channel_t *self, ticks_t timeout);
