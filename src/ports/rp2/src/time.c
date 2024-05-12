@@ -35,7 +35,7 @@ void measure_freqs(void) {
 void hal_time_init() {
     timer_hw->dbgpause = 0;
     clocks_init();
-    measure_freqs();
+    // measure_freqs();
 }
 
 ticks_t hal_get_ticks() {

@@ -31,6 +31,14 @@ typedef struct {
     float rel_pwr;
 } spectral_freq_t;
 
+typedef enum {
+    SPECTRUM_STATE_UNINITIALIZED,
+    SPECTRUM_STATE_IDLE,
+    SPECTRUM_STATE_CAPTURING,
+    SPECTRUM_STATE_ANALYZING,
+    SPECTRUM_STATE_DISPOSED
+} spectrum_state_t;
+
 
 typedef struct {
 #ifdef FFT_IMPL_KISSFFT
@@ -48,6 +56,7 @@ typedef struct {
     fft_input_t samples[FFT_SAMPLE_SIZE];
     fft_output_t output[FFT_SAMPLE_SIZE];
     ticks_t start;
+    spectrum_state_t state;
     float amplitude;
     bool auto_compute;
     uint32_t N;
@@ -70,4 +79,5 @@ spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, floa
 code_t spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
 float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr);
 void spectrum_compute(spectrum_analyzer_t *self);
+code_t spectrum_begin_capture(spectrum_analyzer_t *self);
 void spectrum_capture_sample(spectrum_analyzer_t *self, float v);

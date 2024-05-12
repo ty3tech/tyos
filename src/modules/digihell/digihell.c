@@ -223,7 +223,7 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
-sound_t *__gtr_get_channel(playback_source_t *src, uint8_t channel) {
+static sound_t *__gtr_get_channel(playback_source_t *src, uint8_t channel) {
     if (channel < GTR_CHANNELS)
     {
         return gtr.sounds[channel];
@@ -232,7 +232,7 @@ sound_t *__gtr_get_channel(playback_source_t *src, uint8_t channel) {
     return NULL;
 }
 
-void __gtr_update(playback_source_t *source, audio_player_t *player) {
+static void __gtr_update(playback_source_t *source, audio_player_t *player) {
     uint8_t i;
 
     gtr.is_idle = spectrum.is_idle;
@@ -291,7 +291,7 @@ void __gtr_update(playback_source_t *source, audio_player_t *player) {
     gtr.was_idle = gtr.is_idle;
 }
 
-void __init_audio_player(playback_source_t *source)
+static void __init_audio_player(playback_source_t *source)
 {
     if (mod.player.base.source == NULL)
     {

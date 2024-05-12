@@ -6,6 +6,7 @@
 #include "t3/audio/sn76489.h"
 #include "t3/audio/playback.h"
 #include "t3/audio/music.h"
+#include "t3/modules/digihell/gtr_pal.h"
 
 #define ANALYZER_PROC_ID 0xdeadbeef
 

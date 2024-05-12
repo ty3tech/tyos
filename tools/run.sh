@@ -1,10 +1,5 @@
 #!/bin/bash
-
-echo "PWD = $PWD"
-
 source "$GTRPAL_DIR/tools/util.sh"
-
-echo "PWD = $PWD"
 
 tcd "$GTRPAL_DIR/build"
 
@@ -17,7 +12,9 @@ tcd "$GTRPAL_PRESET/src/"
 echo "running make at $PWD"
 make
 echo "flashing pico"
-result=$(openocd -f interface/raspberrypi-swd.cfg -f target/rp2040.cfg -c "program gtrpal.elf verify reset exit")
+
+
+result=$(openocd -f $GTRPAL_OPENOCD_INTERFACE -f target/rp2040.cfg -c "program gtrpal.elf verify reset exit")
 
 if [[ $result -ne 0 ]]; then
     error "openocd failed with code $result"

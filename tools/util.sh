@@ -26,4 +26,14 @@ fi
 
 if [[ -z "$GTRPAL_PRESET" ]]; then
     error "ERROR: env var GTRPAL_PRESET is not set\n"
+else
+    echo "using preset $GTRPAL_PRESET"
+
+    if [[ "$GTRPAL_PRESET" == "pico1" ]]; then
+        export GTRPAL_OPENOCD_INTERFACE="interface/cmsis-dap.cfg"
+    elif [[ "$GTRPAL_PRESET" == "pico2" ]]; then
+        export GTRPAL_OPENOCD_INTERFACE="interface/raspberrypi-swd.cfg"
+    else
+        error "ERROR: unknown preset $GTRPAL_PRESET"
+    fi
 fi

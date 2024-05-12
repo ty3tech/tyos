@@ -11,7 +11,7 @@
 
 static void __spectrum_sample_reset(spectrum_analyzer_t *self) {
     self->N = 0;
-    self->start = sys.clk.ticks; // get_ticks();
+    self->state = SPECTRUM_STATE_IDLE;
 }
 
 static void __spectrum_result_reset(spectral_freq_t *result) {
@@ -32,6 +32,7 @@ static void __spectrum_reset(spectrum_analyzer_t *self) {
     self->compute_cnt = 0;
     self->avg_freq = 0;
     self->total_power = 0;
+    self->state = SPECTRUM_STATE_IDLE;
 }
 
 static void __print_result(spectrum_analyzer_t *self, int i, bool print_neighbors) {
@@ -144,6 +145,7 @@ static void __promote_result(spectrum_analyzer_t *self, int index) {
 }
 
 static void __compute_frame(spectrum_analyzer_t *self) {
+    self->state = SPECTRUM_STATE_ANALYZING;
 #if STFT_ENABLED
     self->stft->slide(self->stft, self->frame, STFT_HOP_LENGTH);
     self->stft->get(self->stft, self->output);
@@ -165,6 +167,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 
         if (freq < MIN_VALID_FREQ || freq > MAX_VALID_FREQ) {
             // debug("sample %i: invalid freq: %0.2f", i, freq);
+            self->samples[i] = 0;
             continue;
         }
 #ifdef FFT_IMPL_KISSFFT
@@ -188,7 +191,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
             imax2 = imax1;
             max1 = power;
             imax1 = i;
-            // printf("new max1[%i]: %0.2f, r=%0.2f, i=%0.2f\n", i, power, self->output[i].r, self->output[i].i);
+            // printf("new max1[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
         } else if (power > max2) {
             max4 = max3;
             imax4 = imax3;
@@ -196,14 +199,17 @@ static void __compute_frame(spectrum_analyzer_t *self) {
             imax3 = imax2;
             max2 = power;
             imax2 = i;
+            // printf("new max2[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
         } else if (power > max3) {
             max4 = max3;
             imax4 = imax3;
             max3 = power;
             imax3 = i;
+            // printf("new max3[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
         } else if (power > max4) {
             max4 = power;
             imax4 = i;
+            // printf("new max4[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
         }
     }
 
@@ -233,17 +239,17 @@ static void __compute_frame(spectrum_analyzer_t *self) {
         bool merged = false;
 
 #if LOG_DEBUG
-        if (self->compute_cnt <= 0) {
-            debug("PWR: %f / %f > %0.2f", total_pwr, self->dynamic_range, self->idle_threshold);
+        // if (self->compute_cnt <= 0) {
+        //     debug("PWR: %f / %f > %0.2f", total_pwr, self->dynamic_range, self->idle_threshold);
             
-            for (i = 0; i < 4; i++) {
-                debug(" * freq%i: f=%0.2f,i=%i", i, maxes[i], imaxes[i]);
-            }
+        //     for (i = 0; i < 4; i++) {
+        //         debug(" * freq%i: f=%0.2f,i=%i", i, maxes[i], imaxes[i]);
+        //     }
 
-            for (i = 0; i < FFT_SAMPLE_SIZE; i++) {
-                debug("   [%0.2fhz]=%0.2f pwr", self->fft_freqs[i], self->samples[i]);
-            }
-        }
+        //     for (i = 0; i < FFT_SAMPLE_SIZE; i++) {
+        //         debug("   [%0.2fhz]=%0.2f pwr", self->fft_freqs[i], self->samples[i]);
+        //     }
+        // }
 #endif
         // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
 
@@ -340,7 +346,8 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 
 #if LOG_DEBUG
         for (i = 0; i < MAIN_FREQ_COUNT; i++) {
-            printf("FREQ[%i] I/F/AP/RP:     %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index, self->main_freqs[i].freq, 
+            printf("FREQ[%i] I/F/AP/RP:     %i / %0.2f / %0.2f / %0.2f\n", 
+                i, self->main_freqs[i].index, self->main_freqs[i].freq, 
                 self->main_freqs[i].abs_pwr, self->main_freqs[i].rel_pwr);
             printf("  FREQ[%i-1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, self->fft_freqs[self->main_freqs[i].index - 1], 
                 self->samples[self->main_freqs[i].index - 1], self->samples[self->main_freqs[i].index - 1] / total_pwr);
@@ -367,12 +374,13 @@ spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, floa
 }
 
 code_t spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute) {
+    self->state = SPECTRUM_STATE_UNINITIALIZED;
     self->sample_rate = sample_rate;
     self->amplitude = amplitude;
     self->auto_compute = auto_compute;
     self->compute_cnt = 0;
     self->is_idle = true;
-    self->adjust_analysis = false;
+    self->adjust_analysis = true;
 
     self->idle_threshold = (self->amplitude * IDLE_THRESHOLD_FACTOR) * POWER_MODIFIER;
     self->active_threshold = (self->amplitude * ACTIVE_THRESHOLD_FACTOR) * POWER_MODIFIER;
@@ -417,6 +425,11 @@ float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr)
 }
 
 void spectrum_compute(spectrum_analyzer_t *self) {
+    if (self->state != SPECTRUM_STATE_CAPTURING) {
+        error(CODE_INAVLID_STATE, "spectrum not in capturing state");
+        return;
+    }
+
     // TODO: use dma
 #if STFT_ENABLED
     for (int i = 0; i < STFT_WINDOW_COUNT; i++) {
@@ -428,7 +441,24 @@ void spectrum_compute(spectrum_analyzer_t *self) {
 #endif
 }
 
+code_t spectrum_begin_capture(spectrum_analyzer_t *self) {
+    if (self->state != SPECTRUM_STATE_IDLE) {
+        return error(CODE_INAVLID_STATE, "spectrum not in idle state, state=%i", self->state);
+    }
+
+    __spectrum_sample_reset(self);
+    self->start = sys.clk.ticks; // get_ticks();
+    self->state = SPECTRUM_STATE_CAPTURING;
+
+    return CODE_SUCCESS;
+}
+
 void spectrum_capture_sample(spectrum_analyzer_t *self, float v) {
+    if (self->state != SPECTRUM_STATE_CAPTURING) {
+        error(CODE_INAVLID_STATE, "spectrum not in capturing state");
+        return;
+    }
+
     self->samples[self->N] = v;
     // self->samples[self->N].re = v;
     // self->samples[self->N].im = v;
@@ -438,7 +468,7 @@ void spectrum_capture_sample(spectrum_analyzer_t *self, float v) {
     //     printf("captured %i samples\n", self->N);
     // }
 
-    if (self->auto_compute && self->N == FFT_SAMPLE_SIZE) {
+    if (self->auto_compute && self->N >= FFT_SAMPLE_SIZE) {
         spectrum_compute(self);
     }
 }

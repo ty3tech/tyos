@@ -86,20 +86,20 @@ int main() {
     sn74595_t *shift_reg = sn74595_create(&app.board.base.gp6, 
         &app.board.base.gp7, &app.board.base.gp8, NULL, NULL, 1);
     
-    debug("creating shift_reg2");
-    sn74595_t *shift_reg2 = sn74595_create(&app.board.base.gp14, 
-        &app.board.base.gp15, &app.board.base.gp12, NULL, NULL, 1);
-    shift_reg2->bit_order = BIT_ORDER_MSB;
-    debug("initializing lcd");
-     lcd_init_4pin(&app.board.lcd, 
-        &app.board.base.gp9, //en
-        NULL, //rw
-        &app.board.base.gp12, //rs
-        &app.board.base.gp14, //d4
-        &app.board.base.gp15, //d5
-        &app.board.base.gp27, //d6
-        &app.board.base.gp28, //d7
-        true); 
+    // debug("creating shift_reg2");
+    // sn74595_t *shift_reg2 = sn74595_create(&app.board.base.gp14, 
+    //     &app.board.base.gp15, &app.board.base.gp12, NULL, NULL, 1);
+    // shift_reg2->bit_order = BIT_ORDER_MSB;
+    // debug("initializing lcd");
+    // lcd_init_4pin(&app.board.lcd, 
+    //     &app.board.base.gp9, //en
+    //     NULL, //rw
+    //     &app.board.base.gp12, //rs
+    //     &app.board.base.gp14, //d4
+    //     &app.board.base.gp15, //d5
+    //     &app.board.base.gp27, //d6
+    //     &app.board.base.gp28, //d7
+    //     true); 
     // lcd_init_4pin(&app.board.lcd, 
     //     &app.board.base.gp9,
     //     // sn74595_get_pin(shift_reg2, 0, true), //en

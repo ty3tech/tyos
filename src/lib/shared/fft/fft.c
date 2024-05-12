@@ -1,8 +1,8 @@
 /* Factored discrete Fourier transform, or FFT, and its inverse iFFT */
 #include "t3/shared/fft.h"
 
-#define q	3		/* for 2^3 points */
-#define N	(1<<q)		/* N-point FFT, iFFT */
+// #define q	3		/* for 2^3 points */
+// #define N	(1<<q)		/* N-point FFT, iFFT */
 
 
 

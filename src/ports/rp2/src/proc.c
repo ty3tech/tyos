@@ -25,7 +25,7 @@ proc_t *core1_async_proc = NULL;
 #define ASYNC_PROC ASYNC_PROC_GET(get_core_num())
 
 
-bool __wait_async() {
+static bool __wait_async() {
     debug("core%i awaiting ready flag...", get_core_num());
     uint32_t sync = multicore_fifo_pop_blocking();
 
@@ -38,7 +38,7 @@ bool __wait_async() {
     }
 }
 
-void __ready_async() {
+static void __ready_async() {
     debug("core%i sending ready flag...", get_core_num());
     multicore_fifo_push_blocking(CORE_SYNC_FLAG);
     debug("core%i ready flag sent", get_core_num());

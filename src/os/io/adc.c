@@ -47,9 +47,9 @@ void input_adc_dispose(input_adc_t **self) {
 }
 
 float adc_calc_clock_div(uint32_t sample_rate) {
-    uint f_clk_adc = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_ADC) * 10000;
-    return (float)f_clk_adc / sample_rate;
-    // return hal_adc_calc_clock_div(sample_rate);
+    // uint f_clk_adc = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_ADC) * 10000;
+    // return (float)f_clk_adc / sample_rate;
+    return hal_adc_calc_clock_div(sample_rate);
 }
 
 #endif

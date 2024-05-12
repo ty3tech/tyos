@@ -1,0 +1,282 @@
+#include "t3/modules/digihell/module.h"
+#include "hardware/dma.h"
+#include "hardware/adc.h"
+#include "t3/io/pins.h"
+#include "t3/math.h"
+#include "t3/audio/effects.h"
+#include "t3/audio/music.h"
+
+#define SAMPLE_RATE 10000
+#define CAPTURE_CHANNEL 0
+#define GTR_CHANNELS 3
+
+typedef struct {
+    playback_source_t base;
+    sound_t sound1;
+    sound_t sound2;
+    sound_t sound3;
+    sound_t *sounds[GTR_CHANNELS];
+    freq_base_t last_freq;
+    freq_base_t main_freq;
+    freq_base_t freqs[GTR_CHANNELS];
+    bool was_idle;
+    bool is_idle;
+} gtr_source_t;
+
+uint dma_ch;
+dma_channel_config dma_cfg;
+uint8_t cap_buf[FFT_SAMPLE_SIZE];
+spectrum_analyzer_t spectrum;
+uint32_t sample_num = 0;
+gtr_source_t gtr;
+
+static void take_sample() {
+    // debug("spectrum_analyzer taking sample %i", sample_num);
+    
+    adc_fifo_drain();
+    adc_run(false);
+
+    dma_channel_configure(dma_ch, &dma_cfg, cap_buf, &adc_hw->fifo, FFT_SAMPLE_SIZE, true);
+    adc_run(true);
+}
+
+static void run_spectrum_analyzer() {
+    // spectrum = spectrum_create(SAMPLE_RATE, 100000.0f, 1.0f, false);
+    spectrum_init(&spectrum, SAMPLE_RATE, 1.0f, .1f, false);
+
+    __ready_async();
+    __wait_async();
+
+    adc_gpio_init(26 + CAPTURE_CHANNEL);
+
+    adc_init();
+    adc_select_input(CAPTURE_CHANNEL);
+
+    adc_fifo_setup(true, true, 1, false, true);
+    adc_set_clkdiv(adc_calc_clock_div(SAMPLE_RATE));
+    sleep_ms(1000);
+
+    dma_ch = dma_claim_unused_channel(true);
+    dma_cfg = dma_channel_get_default_config(dma_ch);
+    channel_config_set_transfer_data_size(&dma_cfg, DMA_SIZE_8);
+    channel_config_set_read_increment(&dma_cfg, false);
+    channel_config_set_write_increment(&dma_cfg, true);
+    channel_config_set_dreq(&dma_cfg, DREQ_ADC);
+
+    float sum = 0;
+    uint8_t max = 0;
+    uint8_t min = 0;
+    float avg = 0;
+
+    take_sample();
+    dma_channel_wait_for_finish_blocking(dma_ch);
+
+    while (1) {
+        if (dma_channel_is_busy(dma_ch)) {
+            // if next sample is not ready yet, wait for it
+            dma_channel_wait_for_finish_blocking(dma_ch);
+        }
+
+        sum = 0;
+        max = 0;
+        min = UINT8_MAX;
+        // printf("taking sample %i...\n");
+        
+        for (int i = 0; i < FFT_SAMPLE_SIZE; i++) {
+            if (cap_buf[i] > max) {
+                max = cap_buf[i];
+            }
+            if (cap_buf[i] < min) {
+                min = cap_buf[i];
+            }
+            // sum += ((float)cap_buf[i]) / UINT8_MAX;
+            sum += cap_buf[i];
+        }
+
+        avg = sum / FFT_SAMPLE_SIZE;
+        // printf("sample%i sum/avg/min/max: %0.2f / %0.2f / %i / %i\n", sample_num, sum, avg, min, max);
+
+        while (spectrum_begin_capture(&spectrum) != CODE_SUCCESS) {
+            sleep_ms(10);
+        }
+
+        for (int i = 0; i < FFT_SAMPLE_SIZE; i++) {
+            // float v =(float)cap_buf[i] - avg;
+            // printf("converted adc sample: %i from %i to %f, avg=%f\n", i, cap_buf[i], v, avg);
+            // spectrum_capture_sample(spectrum, fabsf(((float)cap_buf[i] - avg)));
+            float fv = fabsf(((float)cap_buf[i] - avg) / UINT8_MAX) * 2;
+
+            // debug("  [%i][%0.2fhz]: %i / %0.2f", i, spectrum->fft_freqs[i], cap_buf[i], fv);
+            
+            spectrum_capture_sample(&spectrum, fv);
+        }
+
+        // debug("computing sample %i...", sample_num);
+        sample_num++;
+        // begin capturing next sample while we process this one
+
+        take_sample();
+
+        spectrum_compute(&spectrum);
+    }
+
+    exit_async(RETVAL_NORMAL);
+}
+
+static sound_t *__gtr_get_channel(playback_source_t *src, uint8_t channel) {
+    if (channel < GTR_CHANNELS) {
+        return gtr.sounds[channel];
+    }
+
+    return NULL;
+}
+
+static void __gtr_update(playback_source_t *source, audio_player_t *player) {
+    uint8_t i;
+
+    gtr.is_idle = spectrum.is_idle;
+    gtr.main_freq = spectrum.main_freqs[0].freq;
+
+    if (gtr.is_idle && !gtr.was_idle) {
+        ticks_t now = get_ticks();
+        for (i = 0; i < GTR_CHANNELS; i++) {
+            gtr.sounds[i]->volume.level = 0;
+            gtr.sounds[i]->volume.target = 0;
+            gtr.sounds[i]->end = now;
+            gtr.sounds[i]->tone.volume = 0;
+            gtr.sounds[i]->tone.freq = 0;
+            gtr.sounds[i]->note.music_note = NULL;
+            gtr.sounds[i]->note.volume = 0;
+        }
+        // mod.led_yellow.is_active.set(&mod.led_yellow, false);
+        printf("tone changed to idle\n");
+    } else if (!gtr.is_idle) {
+        
+        if (gtr.main_freq != gtr.last_freq) {
+            debug("tone changed to %0.2f", gtr.main_freq);
+        }
+
+        float df = clampf(spectrum_get_dynamic(&spectrum, spectrum.avg_freq, spectrum.total_power), 0.1, 1.0);
+        float comp = 1.0 / (spectrum.main_freqs[0].rel_pwr);
+
+        for (i = 0; i < GTR_CHANNELS; i++) {
+            float target_volume = spectrum.main_freqs[i].rel_pwr * df * comp;
+            // debug("[%i]: tv=%.3f, df=%0.3f, rp=%.3f, tp=%0.3f, comp=%0.3f", 
+            //     i, target_volume, df, spectrum->main_freqs[i].rel_pwr, spectrum->total_power, comp);
+
+            if (gtr.was_idle) {
+                // mod.led_yellow.is_active.set(&mod.led_yellow, true);
+                ticks_t now = get_ticks();
+                gtr.sounds[i]->volume.level = target_volume;
+                gtr.sounds[i]->volume.target = target_volume;
+                gtr.sounds[i]->tone.volume = 1.0;
+                gtr.sounds[i]->end = 0;
+                gtr.sounds[i]->start = now;
+                gtr.sounds[i]->note.start = now;
+                gtr.sounds[i]->tone.start = now;
+            } else {
+                volume_set(&gtr.sounds[i]->volume, target_volume);
+            }
+
+            gtr.sounds[i]->tone.freq = spectrum.main_freqs[i].freq;
+        }
+    }
+
+    gtr.last_freq = gtr.main_freq;
+    gtr.was_idle = gtr.is_idle;
+}
+
+// float __pot1_ctrl(void *parent, float current, sound_t *sound) {
+//     return input_adc_get_value(app_ref->board.pot1);
+// }
+
+// float __pot2_ctrl(void *parent, float current, sound_t *sound) {
+//     return input_adc_get_value(app_ref->pot2);
+// }
+
+// float __pot3_ctrl(void *parent, float current, sound_t *sound) {
+//     return input_adc_get_value(app_ref->pot3);
+// }
+
+static void __init_audio_player(playback_source_t *source)
+{
+    if (mod.player.base.source == NULL)
+    {
+        debug("creating sn76489_player...");
+        sn76489_player_init(&mod.player, &mod.synth, source, &sys.clk);
+        rhythm_change(&mod.player.base.rhythm, 120, 4, 4);
+    }
+    else
+    {
+        debug("changing sn76489_player source...");
+        audio_player_change_source(&mod.player.base, source);
+    }
+}
+
+code_t digihell_init() {
+    // run_spectrum_analyzer();
+    debug("creating gtr source");
+    gtr.base.impl = &gtr;
+    gtr.base.get_channel = &__gtr_get_channel;
+    gtr.base.update = &__gtr_update;
+    gtr.main_freq = 0;
+    gtr.last_freq = 0;
+    gtr.is_idle = true;
+    gtr.was_idle = true;
+    gtr.freqs[0] = 0;
+    gtr.freqs[1] = 0;
+    gtr.freqs[2] = 0;
+    gtr.sounds[0] = sound_init(&gtr.sound1);
+    gtr.sounds[1] = sound_init(&gtr.sound2);
+    gtr.sounds[2] = sound_init(&gtr.sound3);
+
+    run_async("analyze_spectrum", run_spectrum_analyzer);
+
+    debug("initializing audio_player");    
+    __init_audio_player(&gtr.base);
+
+    // debug("creating chorus plugin...");
+    // chorus_plugin_t *chorus = chorus_create(.15, .3, 1);
+    // chorus->speed_ctrl = &__pot2_ctrl;
+    // chorus->depth_ctrl = &__pot3_ctrl;
+    // channel_insert_plugin(&app->player.base.mixer.channels[0], &chorus->base, 0, false);
+
+    // autotune_plugin_t *autotune = autotune_create(&app->meta.music);
+    // channel_insert_plugin(&app->player.base.mixer.master, &autotune->base, 0, false);
+    // autotune->base.is_enabled = false;
+    // autotune->scale = scale_std(music_key(&app->meta.music, "C"), STD_SCALE_PENTATONIC_MIN);
+    
+    // debug("starting main loop...");
+    // while (1) {
+    //     stopwatch_update(&sys.clk);
+    //     __gtr_update(&gtr.base, &mod.player);
+    //     // sn76489_player_update(&mod.player);
+    //     // sleep(10, TIME_PREC_MS);
+    //     tight_loop_contents();
+    // }
+
+    return CODE_SUCCESS;
+    // analyze_spectrum_loop();
+}
+
+
+code_t digihell_start()
+{
+    return proc_run_async(&mod.analyzer_proc);
+}
+
+code_t digihell_update()
+{
+    stopwatch_update(&sys.clk);
+    __gtr_update(&gtr.base, &mod.player.base);
+    // sn76489_player_update(&mod.player);
+    // sleep(10, TIME_PREC_MS);
+    tight_loop_contents();
+    return CODE_SUCCESS;
+}
+
+code_t digihell_stop()
+{
+    // TODO: STOP!!
+    return CODE_SUCCESS;
+}

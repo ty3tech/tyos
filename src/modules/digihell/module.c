@@ -18,7 +18,7 @@ module_t *module_load() {
     mod.base.start = &digihell_start;
     mod.base.stop = &digihell_stop;
     mod.base.update = &digihell_update;
-    
+
     return &mod.base;
 }
 

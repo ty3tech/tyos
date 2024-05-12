@@ -1,7 +1,7 @@
 #pragma once
 
 
-#define FFT_IMPL_KISSFFT
+#define FFT_IMPL_KISSFFT 1
 #define STFT_ENABLED 0
 
 #ifdef FFT_IMPL_KISSFFT
