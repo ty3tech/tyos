@@ -4,6 +4,8 @@
 #include "t3/sys/comm.h"
 
 
+#define SYSCOMM_MSG_PING 0
+
 typedef struct {
     syscomm_msg_t base;
     unsigned int ping_cnt;

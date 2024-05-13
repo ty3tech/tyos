@@ -4,17 +4,17 @@
 #include "t3/io/controls.h"
 #include "t3/log.h"
 
-#define ROT_DEBOUNCE_RATE_MS 50.0
-#define BTN_DEBOUNCE_RATE_MS 50.0
+#define ROT_DEBOUNCE_RATE_MS 100.0
+#define BTN_DEBOUNCE_RATE_MS 100.0
 
 #define CTRL_IRQ_ALL_EVENTS GPIO_LEVEL_HIGH | GPIO_LEVEL_LOW | GPIO_EDGE_RISE | GPIO_EDGE_FALL
 
 ctrl_mgr_t ctrl_mgr;
+ctrl_id_t __next_id = 0;
 
 void ctrl_mgr_init(board_t *board, bool enable_irq) {
     ctrl_mgr.ctrls = NULL;
     ctrl_mgr.nctrls = 0;
-    ctrl_mgr.__nid = 0;
     ctrl_mgr.nirq_reg = 0;
     ctrl_mgr.irq_enabled = enable_irq;
     if (enable_irq) {
@@ -33,7 +33,7 @@ void ctrl_mgr_update(stopwatch_t *clock) {
 }
 
 void __ctrl_reg(ctrl_t *ctrl) {
-    ctrl->id = ctrl_mgr.__nid++; // TODO: could we use __nid as the count of controls too? what if ctrls get disposed?
+    ctrl->id = __next_id++; // TODO: could we use __next_id as the count of controls too? what if ctrls get disposed?
     if (ctrl_mgr.ctrls == NULL) {
         ctrl_mgr.ctrls = talloc(sizeof(ctrl_t));
     } else {

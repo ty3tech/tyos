@@ -74,7 +74,12 @@
 			"peak_detect.h": "c",
 			"dma.h": "c",
 			"spectrum.h": "c",
-			"fft.h": "c"
+			"fft.h": "c",
+			"__msg_template.h": "c",
+			"hash.h": "c",
+			"messages.h": "c",
+			"enum_ctrls.h": "c",
+			"__template.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

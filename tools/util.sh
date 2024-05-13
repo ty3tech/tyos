@@ -31,8 +31,10 @@ else
 
     if [[ "$GTRPAL_PRESET" == "pico1" ]]; then
         export GTRPAL_OPENOCD_INTERFACE="interface/cmsis-dap.cfg"
+        export GTRPAL_OPENOCD_POST_ARGS="-c adapter speed 5000"
     elif [[ "$GTRPAL_PRESET" == "pico2" ]]; then
         export GTRPAL_OPENOCD_INTERFACE="interface/raspberrypi-swd.cfg"
+        export GTRPAL_OPENOCD_POST_ARGS=""
     else
         error "ERROR: unknown preset $GTRPAL_PRESET"
     fi

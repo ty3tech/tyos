@@ -88,6 +88,17 @@ static bool __wait_for_rx(uart_t *self, stream_t *stream) {
     return true;
 }
 
+bool __uart_stream_can_read(stream_t *stream) {
+    uart_t *uart = stream->impl;
+    uart_inst_t *inst = uart->impl;
+    return uart_is_readable(inst);
+}
+
+bool __uart_stream_can_write(stream_t *stream) {
+    uart_t *uart = stream->impl;
+    uart_inst_t *inst = uart->impl;
+    return uart_is_writable(inst);
+}
 
 code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     uart_t *uart = stream->impl;
@@ -242,6 +253,8 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     self->stream.impl = self;
     self->stream.input = bytes_alloc(UART_STREAM_BUF_SIZE);
     self->stream.output = bytes_alloc(UART_STREAM_BUF_SIZE);
+    self->stream.can_read = &__uart_stream_can_read;
+    self->stream.can_write = &__uart_stream_can_write;
     self->stream.read_byte = &__uart_stream_read_byte;
     self->stream.write_byte = &__uart_stream_write_byte;
     self->stream.read = &__uart_stream_read;

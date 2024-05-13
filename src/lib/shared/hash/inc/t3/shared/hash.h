@@ -1,0 +1,26 @@
+#pragma once
+
+
+#include "t3/core.h"
+#include "t3/lib/hashit/hashit.h"
+
+
+typedef struct {
+    hash_t impl;
+    unsigned int count;
+} hashtable_t;
+
+
+
+hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);
+code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);
+int hashtable_insert(hashtable_t *self, void *key, void *data);
+int hashtable_remove(hashtable_t *self, void *key);
+int hashtable_replace(hashtable_t *self, void *key, void *newvalue);
+void *hashtable_get(hashtable_t *self, void *key);
+int hashtable_dispose(hashtable_t *self);
+/* Accesors */
+void **hashtable_keys(hashtable_t *self);
+void **hashtable_values(hashtable_t *self);
+size_t hashtable_size(hashtable_t *self);
+size_t hashtable_len(hashtable_t *self);

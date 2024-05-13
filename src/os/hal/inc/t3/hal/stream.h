@@ -42,6 +42,8 @@ typedef struct __stream {
     stream_write_byte_t write_byte;
     stream_read_t read;
     stream_write_t write;
+    bool(*can_read)(struct __stream *stream);
+    bool(*can_write)(struct __stream *stream);
     void *impl;
 } stream_t;
 

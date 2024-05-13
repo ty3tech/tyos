@@ -15,7 +15,7 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "rp2pico",
-                "MODULES_ENABLED": "digihell",
+                "MODULES_ENABLED": "menu",
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             }
         },

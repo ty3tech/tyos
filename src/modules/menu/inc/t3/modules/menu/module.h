@@ -21,5 +21,5 @@ extern menu_module_t mod_inst;
 
 void menu_hide();
 void menu_show();
-void menu_init();
-void menu_update();
+code_t menu_init();
+code_t menu_update();

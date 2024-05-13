@@ -46,6 +46,8 @@ typedef enum {
     CODE_CLAIM_FAIL = -31,
     CODE_INIT_FAIL = -50,
     CODE_RESOURCE_UNAVAILABLE = -51,
+    CODE_KEY_NOT_FOUND = -52,
+    CODE_KEY_EXISTS = -53,
     CODE_UNIMPLEMENTED = -100,
 } code_t;
 

@@ -155,7 +155,120 @@ hash_t
 hashit_create(uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char *, unsigned long),
 				int(*cfunc)(void *,void *), unsigned int flags)
 {
-	hash_t htable;
+	// hash_t htable;
+	// uint32_t size=0; /* Table size */
+	// int i=1;
+
+	/* Take the size hint and round it to the next higher power of two */
+	// while (size < sizehint ) {
+	// 	size= 1<<i++;
+	// 	if (size==0) { size= 1<< (i-2); break; }
+	// }
+
+	if (cfunc==NULL) {
+		errno=EINVAL;
+		return NULL;
+	}
+
+	/* Create hash table */
+	hash_t htable = malloc(sizeof(struct shash_t));
+
+	if (!htable) 
+		{ errno=ENOMEM; return NULL; }
+
+	int result = hashit_init(htable, sizehint, keysize, hfunc, cfunc, flags);
+
+	if (result != 0) {
+		free(htable);
+		errno = result;
+		return NULL;
+	}
+
+	return htable;
+
+	/* And create structs for each hash table type */
+		
+	// switch(flags) {
+	// 	case CHAIN_H:
+	// 		htable->h_ops=&ch_ops;
+	// 		htable->cm.chtable=malloc(size*sizeof(struct elem *));
+	// 		if (!htable->cm.chtable) {
+	// 			free(htable); errno=ENOMEM; return NULL;
+	// 		}
+
+	// 		memset(htable->cm.chtable, '\0', size*sizeof(struct elem *));
+	// 		break;
+
+	// 	case OADDRESS_H:
+	// 		htable->h_ops=&oa_ops;
+	// 		htable->cm.oatable=malloc(size*sizeof(struct oaelem));
+	// 		if (!htable->cm.oatable) {
+	// 			free(htable); errno=ENOMEM; return NULL;
+	// 		}
+
+	// 		memset(htable->cm.oatable, '\0', size*sizeof(struct oaelem));
+	// 		break;
+
+	// 	case OVERFLOW_H:
+	// 		htable->h_ops=&ov_ops;
+	// 		htable->cm.ov=malloc(sizeof(struct ov));
+	// 		if (!htable->cm.ov) {
+	// 			free(htable);
+	// 			errno=ENOMEM;
+	// 			return NULL;
+	// 		}
+	// 		htable->cm.ov->ovtable=malloc(size*sizeof(struct elem));
+	// 		if (!htable->cm.ov->ovtable) {
+	// 			free(htable->cm.ov);
+	// 			free(htable);
+	// 			errno=ENOMEM;
+	// 			return NULL;
+	// 		}
+	// 		htable->cm.ov->osize=size/4;
+	// 		htable->cm.ov->ovarea=malloc( (htable->cm.ov->osize) * sizeof(struct elem));
+	// 		if (!htable->cm.ov->ovarea) {
+	// 			free(htable->cm.ov->ovtable);
+	// 			free(htable->cm.ov);
+	// 			free(htable);
+	// 			errno=ENOMEM;
+	// 			return NULL;
+	// 		}
+
+	// 		htable->cm.ov->cachedidx=0;
+
+	// 		memset(htable->cm.ov->ovtable, '\0', size*sizeof(struct elem));
+	// 		memset(htable->cm.ov->ovarea, '\0', (size/4)*sizeof(struct elem));
+	// 		break;    
+
+	// 	default:
+	// 		//	SAY("Unknown type");
+	// 			free(htable);
+	// 			errno=EINVAL;
+	// 			return NULL;
+	// }
+
+
+	// /* Initialize hash table common fields */
+	// htable->tsize=size;
+	// htable->ksize=keysize;
+	// htable->nelems=0;
+
+	// if (hfunc==NULL) 
+	// 	htable->hash_fn=BOB_HASH;
+	// else 
+	// 	htable->hash_fn=hfunc;
+
+	// htable->compare_fn=cfunc;
+
+	// return htable;
+}
+
+
+
+int
+hashit_init(hash_t htable, uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char *, unsigned long),
+				int(*cfunc)(void *,void *), unsigned int flags)
+{
 	uint32_t size=0; /* Table size */
 	int i=1;
 
@@ -167,13 +280,13 @@ hashit_create(uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char
 
 	if (cfunc==NULL) {
 		errno=EINVAL;
-		return NULL;
+		return errno;
 	}
 
 	/* Create hash table */
-	htable=malloc(sizeof(struct shash_t));
-	if (!htable) 
-		{ errno=ENOMEM; return NULL; }
+	// htable=malloc(sizeof(struct shash_t));
+	// if (!htable) 
+	// 	{ errno=ENOMEM; return NULL; }
 
 	/* And create structs for each hash table type */
 		
@@ -182,7 +295,7 @@ hashit_create(uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char
 			htable->h_ops=&ch_ops;
 			htable->cm.chtable=malloc(size*sizeof(struct elem *));
 			if (!htable->cm.chtable) {
-				free(htable); errno=ENOMEM; return NULL;
+				free(htable); errno=ENOMEM; return errno;
 			}
 
 			memset(htable->cm.chtable, '\0', size*sizeof(struct elem *));
@@ -192,7 +305,7 @@ hashit_create(uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char
 			htable->h_ops=&oa_ops;
 			htable->cm.oatable=malloc(size*sizeof(struct oaelem));
 			if (!htable->cm.oatable) {
-				free(htable); errno=ENOMEM; return NULL;
+				free(htable); errno=ENOMEM; return errno;
 			}
 
 			memset(htable->cm.oatable, '\0', size*sizeof(struct oaelem));
@@ -204,14 +317,14 @@ hashit_create(uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char
 			if (!htable->cm.ov) {
 				free(htable);
 				errno=ENOMEM;
-				return NULL;
+				return errno;
 			}
 			htable->cm.ov->ovtable=malloc(size*sizeof(struct elem));
 			if (!htable->cm.ov->ovtable) {
 				free(htable->cm.ov);
 				free(htable);
 				errno=ENOMEM;
-				return NULL;
+				return errno;
 			}
 			htable->cm.ov->osize=size/4;
 			htable->cm.ov->ovarea=malloc( (htable->cm.ov->osize) * sizeof(struct elem));
@@ -220,7 +333,7 @@ hashit_create(uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char
 				free(htable->cm.ov);
 				free(htable);
 				errno=ENOMEM;
-				return NULL;
+				return errno;
 			}
 
 			htable->cm.ov->cachedidx=0;
@@ -233,7 +346,7 @@ hashit_create(uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char
 			//	SAY("Unknown type");
 				free(htable);
 				errno=EINVAL;
-				return NULL;
+				return errno;
 	}
 
 
@@ -249,8 +362,10 @@ hashit_create(uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(unsigned char
 
 	htable->compare_fn=cfunc;
 
-	return htable;
+	return 0;
 }
+
+
 
 
 

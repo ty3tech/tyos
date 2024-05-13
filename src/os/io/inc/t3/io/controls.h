@@ -20,6 +20,8 @@ typedef enum {
     CTRL_TYPE_SW3 = 4
 } ctrl_type_t;
 
+typedef unsigned short ctrl_id_t;
+
 #define ROT_DIR_NONE 0
 #define ROT_DIR_CW 1
 #define ROT_DIR_CCW -1
@@ -61,13 +63,14 @@ struct __ctrl;
 typedef void(*ctrl_update_handler_d)(struct __ctrl *ctrl, stopwatch_t *clock);
 
 typedef struct __ctrl {
-    uint16_t id;
+    ctrl_id_t id;
     ctrl_type_t type;
     void *impl;
     ctrl_update_handler_d update;
 } ctrl_t;
 
 typedef struct __pot_ctrl {
+    ctrl_t base;
     input_adc_t *input;
     vector2_t range;
     algf_t *alg;
@@ -75,6 +78,7 @@ typedef struct __pot_ctrl {
 } pot_ctrl_t;
 
 typedef struct __sw2_ctrl {
+    ctrl_t base;
     io_pin_t *input;
     ctrl_func(sw2, get_value);
 } sw2_ctrl_t;
@@ -110,7 +114,6 @@ typedef struct {
 } ctrl_irq_reg_t;
 
 typedef struct {
-    uint16_t __nid;
     ctrl_t **ctrls;
     uint8_t nctrls;
     bool irq_enabled;

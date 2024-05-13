@@ -1,11 +1,14 @@
 #include "t3/modules/menu/module.h"
 #include "t3/sys/os.h"
-#include <t3/io/sn74595.h>
+#include "t3/io/sn74595.h"
+#include "t3/sys/messages.h"
+
 
 #define MENU_ITEM_COUNT 3
 
 typedef struct __menu_item {
     char *title;
+    int index;
     struct __menu_item *parent;
     struct __menu_item *children;
     char child_count;
@@ -96,10 +99,16 @@ uint32_t i = 0;
 lcd_t *lcd;
 board_t *board;
 rot_ctrl_t *rot;
+char __titlef[24];
 
 
 void __clear_menu() {
     lcd_clear(lcd);
+}
+
+void __print_menu_item(menu_item_t *item, int row) {
+    sprintf(__titlef, "%i.%s\0", item->index, item->title);
+    lcd_insert(lcd, row, 1, __titlef, true);
 }
 
 void __scroll_menu(int dir) {
@@ -113,7 +122,8 @@ void __scroll_menu(int dir) {
 
     for (int i = 0; i < lcd->state.lines; i++) {
         if ((menu_state.menu_scroll + i) < menu_state.active_menu->child_count) {
-            lcd_insert(lcd, i, 1, menu_state.active_menu->children[menu_state.menu_scroll + i].title, true);
+            __print_menu_item(&menu_state.active_menu->children[menu_state.menu_scroll + i], i);
+            // lcd_insert(lcd, i, 1, menu_state.active_menu->children[menu_state.menu_scroll + i].title, true);
         }
     }
 }
@@ -145,11 +155,15 @@ void __load_menu(menu_item_t *menu) {
     lcd_clear(lcd);
 
     char line = 0;
+    // char title[24];
     for (int i = 0; i < menu->child_count; i++) {
+        menu->children[i].index = i;
         if (line < lcd->state.lines) {
+            // snprintf(title, 24, "%i.%s\0", i, menu->title);
             // lcd_move_cursor_row_col(lcd, line, 1);
             // lcd_append(lcd, item->title);
-            lcd_insert(lcd, line, 1, menu->children[i].title, true);
+            __print_menu_item(&menu->children[i], line);
+            // lcd_insert(lcd, line, 1, title, true);
         }
         
         line++;
@@ -239,7 +253,7 @@ void __on_syscomm_msg_receive(void *sender, void *args) {
     debug("syscomm message received, type=%d", msg->type);
 }
 
-void menu_init() {
+code_t menu_init() {
     debug("initializing menu");
 
 
@@ -258,27 +272,6 @@ void menu_init() {
     //     board_get_pin(board, 14), NULL, NULL, 1);
     // sr->bit_order = BIT_ORDER_MSB;
 
-    // lcd_init_4pin(&mod_inst.lcd, 
-    //     sn74595_get_pin(&mod_inst.sr, 0, true), //en 
-    //     NULL, //rw
-    //     sn74595_get_pin(&mod_inst.sr, 1, true), //rs
-    //     sn74595_get_pin(&mod_inst.sr, 2, true), //d4
-    //     sn74595_get_pin(&mod_inst.sr, 3, true), //d5
-    //     sn74595_get_pin(&mod_inst.sr, 4, true), //d6
-    //     sn74595_get_pin(&mod_inst.sr, 5, true), //d7
-    //     true); 
-    
-    // lcd_init_4pin(&mod_inst.lcd, 
-    //     board_get_pin(board, 16), //en
-    //     NULL,
-    //     // board_get_pin(board, 18), //rw
-    //     board_get_pin(board, 17), //rs
-    //     board_get_pin(board, 12), //d4
-    //     board_get_pin(board, 13), //d5
-    //     board_get_pin(board, 14), //d6
-    //     board_get_pin(board, 15), //d7
-    //     true); 
-    
     lcd_init_4pin(&mod_inst.lcd, 
         board_get_pin(board, 20), //en
         NULL,
@@ -307,6 +300,8 @@ void menu_init() {
     event_subscribe(&mod_inst.rot.sw.on_released, &__menu_release);
 
     menu_hide();
+
+    return CODE_SUCCESS;
 }
 
 code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
@@ -321,9 +316,31 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 }
 
 
-void menu_update() {
+void __enum_ctrls_response(void *sender, void *args) {
+    syscomm_msg_enum_ctrls_t *msg = (syscomm_msg_enum_ctrls_t *)args;
+    if (msg->base.is_response) {
+        debug("enum ctrls response received, count=%i", msg->ctrl_info_cnt);
+
+    }
+}
+
+code_t menu_start() {
+    sys_comm_handle_msg(SYSCOMM_MSG_ENUM_CTRLS, &__enum_ctrls_response);
+    
+    syscomm_msg_enum_ctrls_t msg = {0};
+    sys_comm_msg_enum_ctrls_init(&msg, 0, NULL);
+    sys_comm_send(&sys.comm, &msg.base);
+
+    menu_show();
+    return CODE_SUCCESS;
+}
+
+
+code_t menu_update() {
     // debug("updating menu");
     // lcd->text.set(lcd, "frame");
     ctrl_mgr_update(&mod_inst.base.sys->clk);
     // sleep(1000, TIME_PREC_MS);
+
+    return CODE_SUCCESS;
 }

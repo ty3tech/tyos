@@ -7,6 +7,8 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->cfg.resizeable = false;
     self->input = NULL;
     self->output = NULL;
+    self->can_read = NULL;
+    self->can_write = NULL;
     self->read_byte = NULL;
     self->write_byte = NULL;
     self->read = &stream_read;

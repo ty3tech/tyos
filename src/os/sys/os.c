@@ -88,8 +88,10 @@ void os_update() {
     stopwatch_update(&sys.clk);
 
     if (sys.clk.total_elapsed == before) {
-        raise_error_msgf("sysclk did not update from %lf ticks!", before);
+        warn("sysclk did not update from %lf ticks!", before);
     }
+
+    sys_comm_update(&sys.comm);
 }
 
 __attribute__((weak)) code_t handle_code(code_t code) {
