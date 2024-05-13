@@ -41,8 +41,7 @@ uint8_t min = 0;
 float avg = 0;
 jmp_buf ex_jmp;
 
-static int __exception(jmp_t jmp)
-{
+static int __exception(jmp_t jmp) {
     int r = setjmp(jmp);
 
     if (r != 0)
@@ -53,121 +52,50 @@ static int __exception(jmp_t jmp)
     return r;
 }
 
-static code_t __take_sample()
-{
-    // debug("spectrum_analyzer taking sample %i", sample_num);
-    // debug("taking sample %i...", sample_num);
+static code_t __take_sample() {
     return dma_ch_start(dma);
-
-    // adc_fifo_drain();
-    // adc_run(false);
-    // dma_channel_configure(dma_ch, &dma_cfg, cap_buf, &adc_hw->fifo, FFT_SAMPLE_SIZE, true);
-    // adc_run(true);
 }
 
-static code_t __init_dma()
-{
-    memset(&cap_buf, 0, FFT_SAMPLE_SIZE);
+static code_t __spectrum_analyzer_init(proc_t *proc) {
+    debug("initializing spectrum");
+    if (!try_catch(__exception, spectrum_init(&spectrum, SAMPLE_RATE, 1.0f, .1f, false))) {
+        return CODE_INIT_FAIL;
+    }
 
     debug("claiming dma channel");
-    if (!try_catch(__exception, board_claim_available_dma_ch(sys.board, &dma)))
-    {
+    if (!try_catch(__exception, board_claim_available_dma_ch(sys.board, &dma))) {
         return CODE_INIT_FAIL;
     }
     
     debug("dma channel claimed: %i", dma->channel);
-    // if (!try_catch(__exception, board_claim_dma_ch(sys.board, dma_ch, &dma))) {
-    //     return CODE_INIT_FAIL;
-    // }
-
-    float div = adc_calc_clock_div(SAMPLE_RATE);
-    debug("setting adc clock div to %f", div);
-    hal_adc_set_clock_div(div);
-    sleep(1000, TIME_PREC_MS);
 
     debug("initializing dma channel");
     dma->src.auto_increment = false;
     dma->dst.auto_increment = true;
     if (!try_catch(__exception, dma_ch_init(dma, DMA_PERIPH_ADC, &sys.board->adc[0].channel,
-                                            DMA_PERIPH_RAM, &cap_buf, DMA_WORD_SIZE_8, FFT_SAMPLE_SIZE, NULL)))
+        DMA_PERIPH_RAM, &cap_buf, DMA_WORD_SIZE_8, FFT_SAMPLE_SIZE, NULL)))
     {
         return CODE_INIT_FAIL;
     }
 
+    // it appears the clock div must happen AFTER adc input init/select... otherwise it isn't applied?
+    float div = adc_calc_clock_div(SAMPLE_RATE);
+    debug("setting adc clock div to %f", div);
+    hal_adc_set_clock_div(div);
+    sleep(1000, TIME_PREC_MS);
+
     debug("sprectrum analyzer init complete");
+
+    try_catch(__exception, __take_sample());
 
     return CODE_SUCCESS;
 }
 
-static code_t __spectrum_analyzer_init(proc_t *proc)
-{
-    // spectrum = spectrum_create(SAMPLE_RATE, 100000.0f, 1.0f, false);
-    debug("initializing spectrum");
-    if (!try_catch(__exception, spectrum_init(&spectrum, SAMPLE_RATE, 1.0f, .1f, false)))
-    {
-        return CODE_INIT_FAIL;
-    }
-
-    code_t result = __init_dma();
-
-    // if (result == CODE_SUCCESS) {
-    //     debug("waiting for first sample...");
-    //     hal_dma_ch_await(dma, 0);
-    // }
-
-    try_catch(__exception, __take_sample());
-    // debug("waiting for first sample...");
-    // dma_ch_await(dma, 0);
-
-    // debug("first sample aquired");
-
-    return result;
-
-    // debug("claiming dma channel");
-    // if (!try_catch(__exception, board_claim_dma(sys.board, 0, &dma))) {
-    //     return CODE_INIT_FAIL;
-    // }
-
-    // debug("initializing dma channel");
-    // if (!try_catch(__exception, dma_ch_init(dma, DMA_PERIPH_ADC, &sys.board->adc[0].channel,
-    //     DMA_PERIPH_RAM, &cap_buf, DMA_WORD_SIZE_8, FFT_SAMPLE_SIZE, NULL))) {
-    //         return CODE_INIT_FAIL;
-    // }
-
-    // float div = adc_calc_clock_div(SAMPLE_RATE);
-    // debug("setting adc clock div to %f", div);
-    // hal_adc_set_clock_div(div);
-    // sleep(1000, TIME_PREC_MS);
-
-    // debug("sprectrum analyzer init complete");
-    // adc_gpio_init(26 + CAPTURE_CHANNEL);
-
-    // adc_init();
-    // adc_select_input(CAPTURE_CHANNEL);
-
-    // adc_fifo_setup(true, true, 1, false, true);
-    // adc_set_clkdiv(adc_calc_clock_div(SAMPLE_RATE));
-    // sleep(1000, TIME_PREC_MS);
-
-    // dma_ch = dma_claim_unused_channel(true);
-    // dma_cfg = dma_channel_get_default_config(dma_ch);
-    // channel_config_set_transfer_data_size(&dma_cfg, DMA_SIZE_8);
-    // channel_config_set_read_increment(&dma_cfg, false);
-    // channel_config_set_write_increment(&dma_cfg, true);
-    // channel_config_set_dreq(&dma_cfg, DREQ_ADC);
-
-    // return __take_sample();
-    // dma_channel_wait_for_finish_blocking(dma_ch);
-}
-
 static code_t __spectrum_analyzer_update(proc_t *proc) {
-    if (dma_ch_busy(dma))
-    {
-        // proc->state = PROC_STATE_IDLE;
-        // return CODE_SUCCESS;
-        // if next sample is not ready yet, wait for it
-        // dma_channel_wait_for_finish_blocking(dma_ch);
-        dma_ch_await(dma, 0);
+    if (dma_ch_busy(dma)) {
+        proc->state = PROC_STATE_IDLE;
+        return CODE_SUCCESS;
+        // dma_ch_await(dma, 0);
     }
 
     // debug("processing sample %i...", sample_num);
@@ -177,7 +105,6 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
     sum = 0;
     max = 0;
     min = UINT8_MAX;
-    // printf("taking sample %i...\n");
 
     for (int i = 0; i < FFT_SAMPLE_SIZE; i++)
     {
@@ -195,6 +122,11 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
 
     avg = sum > 0 ? sum / FFT_SAMPLE_SIZE : 0;
     // printf("sample sum/avg/min/max: %0.2f / %0.2f / %i / %i\n", sum, avg, min, max);
+
+    while (spectrum_begin_capture(&spectrum) != CODE_SUCCESS) {
+        // should never reach...
+        sleep_ms(10);
+    }
 
     for (int i = 0; i < FFT_SAMPLE_SIZE; i++)
     {
@@ -250,19 +182,20 @@ static void __gtr_update(playback_source_t *source, audio_player_t *player) {
             gtr.sounds[i]->note.volume = 0;
         }
         mod.led_yellow.is_active.set(&mod.led_yellow, false);
-        printf("tone changed to idle\n");
+        // printf("tone changed to idle\n");
     } else if (!gtr.is_idle) {
         if (gtr.main_freq != gtr.last_freq) {
-            debug("tone changed to %0.2f", gtr.main_freq);
+            // debug("tone changed to %0.2f", gtr.main_freq);
         }
 
+        // TODO: options for dynamic volume settings
         float df = clampf(spectrum_get_dynamic(&spectrum, spectrum.avg_freq, spectrum.total_power), 0.1, 1.0);
         float comp = 1.0 / (spectrum.main_freqs[0].rel_pwr);
-        df = .75f;
+        // df = .75f;
 
         for (i = 0; i < GTR_CHANNELS; i++)
         {
-            float target_volume = spectrum.main_freqs[i].rel_pwr * df; // * comp;
+            float target_volume = spectrum.main_freqs[i].rel_pwr * df * comp;
             // debug("[%i]: tv=%.3f, df=%0.3f, rp=%.3f, tp=%0.3f, comp=%0.3f",
             //     i, target_volume, df, spectrum->main_freqs[i].rel_pwr, spectrum->total_power, comp);
 

@@ -24,6 +24,7 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     pico_runtime
     pico_rand
     pico_sync
+    pico_sync_sem
     hardware_pwm
     hardware_spi
     hardware_adc

@@ -380,7 +380,7 @@ code_t spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float ampl
     self->auto_compute = auto_compute;
     self->compute_cnt = 0;
     self->is_idle = true;
-    self->adjust_analysis = true;
+    self->adjust_analysis = false;
 
     self->idle_threshold = (self->amplitude * IDLE_THRESHOLD_FACTOR) * POWER_MODIFIER;
     self->active_threshold = (self->amplitude * ACTIVE_THRESHOLD_FACTOR) * POWER_MODIFIER;

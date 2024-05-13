@@ -41,6 +41,7 @@
         "ssd1309.h": "c",
         "song.h": "c",
         "spectrum.h": "c",
-        "clocks.h": "c"
+        "clocks.h": "c",
+        "dma.h": "c"
     }
 }

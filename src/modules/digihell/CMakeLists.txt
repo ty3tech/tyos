@@ -2,9 +2,9 @@ beginsection("MOD_DIGIHELL")
 
 set(impl_sources
     module.c
-    # digihell.c
+    digihell.c
     async.c
-    gtr_player.c
+    # gtr_player.c
 )
 
 t3_create_plugin()
@@ -18,9 +18,9 @@ t3_mirrored_link_libraries(${lib_full_name} INTERFACE
     t3_io
     t3_audio
 
-    pico_multicore
-    pico_sync_sem
-    hardware_dma
+    # pico_multicore
+    # pico_sync_sem
+    # hardware_dma
 )
 
 

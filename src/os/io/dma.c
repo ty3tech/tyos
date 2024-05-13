@@ -112,18 +112,19 @@ bool dma_ch_busy(dma_channel_t *self) {
     return hal_dma_ch_busy(self);
 }
 
-__attribute__((weak)) void hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
+__attribute__((weak)) code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
     ticks_t start = get_ticks();
 
     while (dma_ch_busy(self)) {
         nop();
 
         if (timeout > 0 && get_ticks() - start > timeout) {
-            break;
+            return CODE_TIMEOUT;
         }
     }
+    return CODE_SUCCESS;
 }
 
-void dma_ch_await(dma_channel_t *self, ticks_t timeout) {
-    hal_dma_ch_await(self, timeout);
+code_t dma_ch_await(dma_channel_t *self, ticks_t timeout) {
+    return hal_dma_ch_await(self, timeout);
 }

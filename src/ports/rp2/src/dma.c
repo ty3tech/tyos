@@ -197,17 +197,21 @@ bool hal_dma_ch_busy(dma_channel_t *self) {
     return dma_channel_is_busy(self->channel);
 }
 
-void hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
+code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
     if (timeout == 0) {
         dma_channel_wait_for_finish_blocking(self->channel);
+        return CODE_SUCCESS;
     } else {
         ticks_t start = get_ticks();
+        code_t result = CODE_SUCCESS;
         while (dma_channel_is_busy(self->channel)) {
             tight_loop_contents();
             if (timeout > 0 && get_ticks() - start > timeout) {
+                result = CODE_TIMEOUT;
                 break;
             }
         }
         __compiler_memory_barrier();
+        return result;
     }
 }
