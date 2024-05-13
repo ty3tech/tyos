@@ -4,9 +4,10 @@
 #include <assert.h>
 #include <stdarg.h>
 
-#define DEF_WRITE_BUFFER_SIZE 256
+#define LOG_DEF_BUFFER_SIZE 256
+
 log_writer_t def_log = { .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
-char bin_buf[256];
+char bin_buf[LOG_DEF_BUFFER_SIZE];
 bool __locked = false;
 
 static char *LOG_TAG_DEBUG = "DEBUG";
@@ -16,11 +17,12 @@ static char *LOG_TAG_ERROR = "ERROR";
 static char *LOG_TAG_FATAL = "FATAL";
 static char *LOG_TAG_UNKNOWN = "UNKNOWN";
 
-void __validate_def_log() {
+log_writer_t *__validate_def_log() {
     if (def_log.write_buffer == NULL) {
-        def_log.write_buffer = talloc(sizeof(char) * DEF_WRITE_BUFFER_SIZE);
+        log_init(true, NULL, NULL);
         // raise_error_msg("no def_log, must call log_init before using logging calls");
     }
+    return &def_log;
 }
 
 #ifdef HAL_CAPS_TIME
@@ -37,7 +39,7 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
     log->assert_on_crit = assert_on_crit;
     log->write_buffer = write_buffer;
     if (log->write_buffer == NULL) {
-        log->write_buffer = (char*)talloc(sizeof(char) * DEF_WRITE_BUFFER_SIZE);
+        log->write_buffer = (char*)talloc(sizeof(char) * LOG_DEF_BUFFER_SIZE);
     }
 
 #ifdef HAL_CAPS_TIME
@@ -56,11 +58,11 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     // static time_base_t time;
 
     if (log == NULL) {
-        log = &def_log;
+        log = __validate_def_log();
+    }
 
-        if (log->write_buffer == NULL) {
-            log->write_buffer = (char*)talloc(sizeof(char) * DEF_WRITE_BUFFER_SIZE);
-        }
+    if (msg == NULL) {
+        msg = "(empty msg)";
     }
 
     len = vsprintf(log->write_buffer, msg, valist);

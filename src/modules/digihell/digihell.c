@@ -251,11 +251,30 @@ static void __init_audio_player(playback_source_t *source)
 //     return input_adc_get_value(app_ref->pot3);
 // }
 
+void __on_syscomm_msg_received(void *sender, void *args) {
+    syscomm_msg_t *msg = (syscomm_msg_t*)args;
+    debug("received syscomm msg type=%i", msg->type);
+}
+
+code_t digihell_get_streams(stream_t **send, stream_t **recv) {
+    debug("initializing uart_comm");
+    mod.uart_comm = board_get_uart(sys.board, 1);
+    mod.uart_comm->tx = board_get_pin(mod.base.sys->board, 8);
+    mod.uart_comm->rx = board_get_pin(mod.base.sys->board, 9);
+    uart_init_inst(mod.uart_comm, mod.uart_comm->inst_num);
+
+    *send = &mod.uart_comm->stream;
+    *recv = &mod.uart_comm->stream;
+
+    return CODE_SUCCESS;
+}
+
 code_t digihell_init()
 {
     // led_init(&app.board.led_red, &app.board.base.gp22, true);
     led_init(&mod.led_yellow, board_get_pin(sys.board, 21), false);
 
+    
     // __spectrum_analyzer_init(NULL);
 
     // input_adc_t *adc0 = board_get_adc(sys.board, 0);
@@ -326,6 +345,9 @@ code_t digihell_init()
     // }
 
     // analyze_spectrum_loop();
+
+    event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_received);
+    
     return CODE_SUCCESS;
 }
 

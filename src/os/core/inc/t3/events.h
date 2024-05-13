@@ -29,7 +29,7 @@ typedef struct __event_t {
 
 event_t *event_create();
 event_t *event_init(event_t *self);
-void event_subscribe(event_t *event, event_callback_d callback);
+code_t event_subscribe(event_t *event, event_callback_d callback);
 bool event_unsubscribe(event_t *event, event_callback_d callback);
 void event_emit(event_t *event, void *sender, void *args);
 void event_dispose(event_t **event);

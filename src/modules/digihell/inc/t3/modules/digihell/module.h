@@ -3,6 +3,7 @@
 #include "t3/sys/os.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/proc.h"
+#include "t3/io/uart.h"
 #include "t3/audio/sn76489.h"
 #include "t3/audio/playback.h"
 #include "t3/audio/music.h"
@@ -17,6 +18,7 @@ typedef struct {
     sn76489_t synth;
     led_t led_red;
     led_t led_yellow;
+    uart_t *uart_comm;
 } digihell_module_t;
 
 

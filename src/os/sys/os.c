@@ -28,7 +28,7 @@ code_t __load_modules() {
         // this should fail eventually when all modules have comm
         warn("failed to get comm streams from module with code: %i", code);
     } else {
-        sys_comm_init(&sys.comm, comm_send, comm_receive);
+        sys_comm_add_module(&sys.comm, module, comm_send, comm_receive);
     }
 
     return CODE_SUCCESS;
@@ -48,7 +48,6 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
     sys.state = OS_STATE_STARTING;
 
 #ifdef T3_MOD_CORE_LOG
-    // debug("initializing log");
     log_init(true, &sys.clk, NULL);
 #endif
     
@@ -59,6 +58,8 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
 
     debug("initializing board");
     sys.board = board_create();
+
+    sys_comm_init(&sys.comm);
 
     if (try(__load_modules()) &&
         try(main_proc.proc_init(&main_proc))) {

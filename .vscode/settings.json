@@ -42,6 +42,9 @@
         "song.h": "c",
         "spectrum.h": "c",
         "clocks.h": "c",
-        "dma.h": "c"
+        "dma.h": "c",
+        "sn76489.h": "c",
+        "proc.h": "c",
+        "events.h": "c"
     }
 }

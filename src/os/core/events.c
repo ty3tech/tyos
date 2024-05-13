@@ -1,6 +1,7 @@
 #ifdef T3_MOD_CORE_EVENTS
 
 #include "t3/events.h"
+#include "t3/log.h"
 
 
 event_t *event_create() {
@@ -14,7 +15,10 @@ event_t *event_init(event_t *self) {
     return self;
 }
 
-void event_subscribe(event_t *event, event_callback_d callback) {
+code_t event_subscribe(event_t *event, event_callback_d callback) {
+    if (event == NULL) {
+        return error(CODE_NULL_REF, "event_subscribe called with NULL ref");
+    }
     if (event->callbacks == NULL) {
         event->callbacks = talloc(sizeof(event_callback_d));
     } else {
@@ -22,6 +26,8 @@ void event_subscribe(event_t *event, event_callback_d callback) {
     }
     event->callbacks[event->subscribers] = callback;
     event->subscribers++;
+
+    return CODE_SUCCESS;
 }
 
 bool event_unsubscribe(event_t *event, event_callback_d callback) {

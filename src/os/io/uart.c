@@ -11,6 +11,7 @@ void uart_reset(uart_t *self) {
 }
 
 code_t uart_init_inst(uart_t *self, inst_num_t inst_num) {
+    // TODO: is inst_num necessary here?
     return hal_uart_init(self, inst_num);
 }
 

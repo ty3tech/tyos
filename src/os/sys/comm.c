@@ -109,13 +109,22 @@ void __dispose_msg(syscomm_msg_t *msg) {
     }
 }
 
-void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv) {
+void sys_comm_init(syscomm_t *comm) {
     debug("sys_comm_init");
+    event_init(&comm->on_msg_receive);
+}
+
+code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {
+    debug("syscomm adding module id=%x with stream tx=%x, rx=%x", module->id, send, recv);
+    // TODO: verify streams
+    // TODO: multi-module support?
 
     comm->send = send;
     comm->recv = recv;
+    
     serializer_init(&sys.comm.msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
-    event_init(&comm->on_msg_receive);
+
+    return CODE_SUCCESS;
 }
 
 void sys_comm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type, void *impl) {

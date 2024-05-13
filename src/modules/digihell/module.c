@@ -16,6 +16,7 @@ module_t *module_load() {
     mod.base.impl = &mod;
     mod.base.init = &digihell_init;
     mod.base.start = &digihell_start;
+    mod.base.get_comm_streams = &digihell_get_streams;
     mod.base.stop = &digihell_stop;
     mod.base.update = &digihell_update;
 

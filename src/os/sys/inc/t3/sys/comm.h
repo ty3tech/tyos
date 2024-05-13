@@ -5,6 +5,7 @@
 #include "t3/serialization.h"
 #include "t3/stream.h"
 #include "t3/sys/core.h"
+#include "t3/sys/modules.h"
 
 #define SYSCOMM_MSG_CTOR_PRI 2000
 
@@ -48,7 +49,8 @@ typedef struct {
 } syscomm_msg_def_t;
 
 
-void sys_comm_init(syscomm_t *comm, stream_t *send, stream_t *recv);
+void sys_comm_init(syscomm_t *comm);
+code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv);
 void sys_comm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type, void *impl);
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg);
 code_t sys_comm_receive(syscomm_t *comm);
