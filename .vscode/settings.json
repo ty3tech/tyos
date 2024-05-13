@@ -45,6 +45,9 @@
         "dma.h": "c",
         "sn76489.h": "c",
         "proc.h": "c",
-        "events.h": "c"
+        "events.h": "c",
+        "controls.h": "c",
+        "math.h": "c",
+        "log.h": "c"
     }
 }

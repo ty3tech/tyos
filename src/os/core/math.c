@@ -1,6 +1,7 @@
 #ifdef T3_MOD_CORE_MATH
 
 #include "t3/math.h"
+#include "t3/log.h"
 #include <stdarg.h>
 
 float avgf(int num, ...) {
@@ -71,30 +72,79 @@ float __log7f(float in) {
     return logf(in * LOG7_RATIO_IN) / LOG7_RATIO_OUT;
 }
 
-funcf log7f = &__log7f;
-
-float algf_calc(algf_t *self, float input) {
-    return self->func(input);
-}
-
-algf_t *algf_create(funcf func, uint8_t nargs, ...) {
-    algf_t *self = talloc(sizeof(algf_t));
-    self->func = func;
-    self->nargs = nargs;
-
-    if (nargs > 0) {
-        self->args = talloc(sizeof(float) * nargs);
-        va_list valist;
-        va_start(valist, nargs);
-        for (uint8_t i = 0; i < nargs; i++) {
-            self->args[i] = (float)va_arg(valist, double);
-        }
+float __lin(float in, unsigned char nargs, float *args) {
+    float min, max;
+    if (nargs > 1) {
+        min = args[0];
+        max = args[1];
+    } else if (nargs > 0) {
+        min = 0;
+        max = args[0];
     } else {
-        self->args = NULL;
+        min = 0;
+        max = 1.0f;
     }
 
+    float r = (in - min);
+    r = r / (max - min);
+    return r;
+}
+
+funcf log7f = &__log7f;
+
+algf_t algf_log7f = {
+    .args = NULL,
+    .func = &__log7f,
+    .nargs = 0,
+    .vfunc = NULL
+};
+algf_t algf_lin = {
+    .nargs = 2,
+    .args = (float[]){ 0, 1.0f },
+    .func = NULL,
+    .vfunc = &__lin
+};
+
+
+
+algf_t *algf_create(funcf func) {
+    algf_t *self = talloc(sizeof(algf_t));
+    algf_init(self, func);
     return self;
 }
+
+algf_t *algf_vcreate(vfuncf vfunc, uint8_t nargs, void *args) {
+    algf_t *self = talloc(sizeof(algf_t));
+    algf_vinit(self, vfunc, nargs, args);
+    return self;
+}
+
+void algf_init(algf_t *self, funcf func) {
+    self->func = func;
+    self->vfunc = NULL;
+    self->nargs = 0;
+    self->args = NULL;
+}
+
+void algf_vinit(algf_t *self, vfuncf vfunc, uint8_t nargs, void *args) {
+    self->func = NULL;
+    self->vfunc = vfunc;
+    self->nargs = nargs;
+    self->args = args;
+}
+
+
+float algf_calc(algf_t *self, float input) {
+    if (self->func != NULL) {
+        return self->func(input);
+    } else if (self->vfunc != NULL) {
+        return self->vfunc(input, self->nargs, self->args);
+    } else {
+        error(CODE_INAVLID_STATE, "algf is not initialized");
+        return nanf("NaN");
+    }
+}
+
 
 #if !HAL_CAPS_DIVIDER
 uint32_t div_u32u32(uint32_t a, uint32_t b) {

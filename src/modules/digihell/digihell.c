@@ -125,7 +125,7 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
 
     while (spectrum_begin_capture(&spectrum) != CODE_SUCCESS) {
         // should never reach...
-        sleep_ms(10);
+        sleep(10, TIME_PREC_MS);
     }
 
     for (int i = 0; i < FFT_SAMPLE_SIZE; i++)
@@ -326,6 +326,8 @@ code_t digihell_init()
     debug("initializing audio_player");
     __init_audio_player(&gtr.base);
 
+    pot_init(&mod.pot1, board_get_adc(sys.board, 0), 0, 1.0, NULL);
+
     // debug("creating chorus plugin...");
     // chorus_plugin_t *chorus = chorus_create(.15, .3, 1);
     // chorus->speed_ctrl = &__pot2_ctrl;
@@ -351,8 +353,11 @@ code_t digihell_init()
     return CODE_SUCCESS;
 }
 
+
 code_t digihell_start()
 {
+    initialize_comm();
+    
     return proc_run_async(&mod.analyzer_proc);
 }
 

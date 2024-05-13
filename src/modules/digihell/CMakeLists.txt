@@ -3,7 +3,8 @@ beginsection("MOD_DIGIHELL")
 set(impl_sources
     module.c
     digihell.c
-    async.c
+    comm.c
+    # async.c
     # gtr_player.c
 )
 

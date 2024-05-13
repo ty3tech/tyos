@@ -14,6 +14,7 @@
 
 
 typedef float(*funcf)(float input);
+typedef float(*vfuncf)(float input, unsigned char nargs, float *args);
 
 
 typedef struct {
@@ -31,6 +32,7 @@ typedef struct {
 
 typedef struct {
     funcf func;
+    vfuncf vfunc;
     uint8_t nargs;
     float *args;
 } algf_t;
@@ -54,9 +56,11 @@ bool in_rangef_rel(float a, float b, float range_down, float range_up);
 float clampf(float n, float min, float max);
 // float log7f(float in);
 
-algf_t *algf_create(funcf func, uint8_t nargs, ...);
-float algf_calc(algf_t *self, float input);
 
+algf_t *algf_create(funcf func);
+algf_t *algf_vcreate(vfuncf vfunc, uint8_t nargs, void *args);
+void algf_init(algf_t *self, funcf func);
+void algf_vinit(algf_t *self, vfuncf vfunc, uint8_t nargs, void *args);
 
 
 extern uint32_t div_u32u32(uint32_t a, uint32_t b);
@@ -65,5 +69,7 @@ divmodf_result_t divmodf(float a, float b);
 divmodu32_result_t divmodu32(uint32_t a, uint32_t b);
 
 extern funcf log7f;
+extern algf_t algf_log7f;
+extern algf_t algf_lin;
 
 #endif
