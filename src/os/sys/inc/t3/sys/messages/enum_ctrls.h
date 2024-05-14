@@ -4,7 +4,6 @@
 #include "t3/sys/comm.h"
 #include "t3/io/controls.h"
 
-#define SYSCOMM_MSG_ENUM_CTRLS 100
 
 typedef struct {
     ctrl_id_t ctrl_id;

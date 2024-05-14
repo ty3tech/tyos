@@ -3,6 +3,26 @@
     // Hover to view descriptions of existing attributes.
     // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
     "version": "0.2.0",
+    "inputs": [{
+        "id": "pick_args",
+        "description": "Enter arguments to pass to the program",
+        "type": "promptString",
+        "default": ""
+    }, {
+        "id": "id_name",
+        "type": "promptString",
+        "description": "id_name: enter an identifier name for the id. must be a valid C identifier."
+    }, {
+        "id": "id_len",
+        "type": "promptString",
+        "default": "32",
+        "description": "id_len: enter the length of the id, in bytes. must be a power of 2.",
+    }, {
+        "id": "overwrite",
+        "type": "promptString",
+        "default": "0",
+        "description": "overwrite: enter 1 to overwrite the existing id, or 0 to keep it."
+    }],
     "configurations": [
         {
             "type": "cmake",
@@ -13,36 +33,13 @@
             "configureAll": false
         },
         {
-            "name": "Cortex Debug",
-            "cwd": "${workspaceFolder}",
-            "executable": "./build/stm32/src/gtrpal.elf",
-            // "executable": "./build/example/src/example/gtrpal.elf",
-            "request": "launch",
-            "type": "cortex-debug",
-            "runToEntryPoint": "main",
-            "servertype": "openocd",
-            "showDevDebugOutput": "vscode",
-            // "svdPath": "${workspaceFolder}/config/arm/svd",
-            "svdFile": "$ARMCM1.svd",
-            "liveWatch": {
-                "enabled": true,
-                "samplesPerSecond": 4
-            },
-            "configFiles": [
-                "${workspaceFolder}/config/stm32/stm32f103c8_debug.cfg"
-            ],
-            "searchDir": [
-                "/home/tye/src/openocd/tcl"
-            ],
-        },
-        {
-            "name": "Py: Gen Headers",
+            "name": "py: gen_id",
             "type": "debugpy",
             "request": "launch",
             "program": "${file}",
             "console": "integratedTerminal",
+            "args": "id_name=${input:id_name} id_len=${input:id_len} overwrite=${input:overwrite}"
             // "args": "${command:pickArgs}"
-            "args": "gen lib=stk src=${fileDirname}/../../lib/stk/src h=${fileDirname}/../../lib/stk/src/include/lib/t3/stk"
         },
         {
             "name": "Py: Gen Source",

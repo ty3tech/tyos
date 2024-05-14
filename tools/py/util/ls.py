@@ -1,9 +1,9 @@
 from io import TextIOWrapper
-from __init__ import *
 from genericpath import exists
 import os
 import pathlib
 import traceback
+from util.log import *
 
 
 spacer = "    "
@@ -85,38 +85,89 @@ class PathNode:
             return self.__parent
 
     def sub(self, *paths):
-        return PathNode(pathlib.Path(self.path, *paths))
+        return PathNode(pathlib.Path(self.dir.path, *paths))
             
     def print(self, incl_path = True, verbose = True) -> str:
         return f"{self.path.absolute() if incl_path else self.name}\t{self.size if verbose else ''}"
 
     def open_file(self, file_name, mode = "a") -> TextIOWrapper:
-        if (self.is_dir):
-            return open(path(self, file_name).absolute, mode)
+        if not self.__file_op():
+            return False
         else:
-            error(f"path {self.absolute} is a dir")
+            return open(path(self, file_name).absolute, mode)
         
     def create_file(self, file_name, mode = "w") -> TextIOWrapper:
-        if (self.is_dir):
-            return open(path(self, file_name).absolute, mode)
+        if not self.__file_op():
+            return False
         else:
-            error(f"path {self.absolute} is a dir")
+            return open(path(self, file_name).absolute, mode)
             
     def read_all(self) -> str:
+        if not self.__file_op():
+            return False
         with open(self.path, "r") as file:
             return file.read()
     
     def read_lines(self) -> list[str]:
+        if not self.__file_op():
+            return False
         with open(self.path, "r") as file:
             return file.readlines()
         
+    def replace_line(self, line_num: int, new_line: str):
+        if not self.__file_op():
+            return False
+        if not new_line.endswith("\n"):
+            new_line += "\n"
+        lines = self.read_lines()
+        lines[line_num] = new_line
+        with open(self.path, "w") as file:
+            file.writelines(lines)
+        return True
+        
     def write(self, content) -> int:
+        if not self.__file_op():
+            return False
         with open(self.path, "w") as file:
             return file.write(content)
         
     def append(self, content) -> int:
+        if not self.__file_op():
+            return False
         with open(self.path, "a") as file:
             return file.write(content)
+        
+    def __file_op(self):
+        if self.is_file:
+            return True
+        else:
+            error(f"path {self.absolute} is a dir")
+            return False
+    
+    def __dir_op(self):
+        if self.is_dir:
+            return True
+        else:
+            error(f"path {self.absolute} is a file")
+            return False
+    
+    def __delitem__(self, key):
+        # TODO: allow deleting files/subdirs through this interface?
+        pass
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return path(self, key)
+        elif isinstance(key, int):
+            children = os.listdir(self.path)
+            if children is not None and len(children) > key:
+                return path(self, children[key])
+            
+        return None
+
+    def __setitem__(self, key, value):
+        # TODO: allow writing to files/subdirs through this interface?
+        pass
 
     def __str__(self) -> str:
         return self.print()

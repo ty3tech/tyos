@@ -295,6 +295,10 @@ code_t menu_init() {
     rot_init(&mod_inst.rot, board_get_pin(board, 6), board_get_pin(board, 7), board_get_pin(board, 8), false);
     // rot_init(&mod_inst.rot, board_get_pin(board, 9), board_get_pin(board, 10), board_get_pin(board, 11), false);
 
+    pot_init(&mod_inst.pot1, board_get_adc(sys.board, 0), 0, 1.0, NULL);
+    pot_init(&mod_inst.pot2, board_get_adc(sys.board, 1), 0, 1.0, NULL);
+    pot_init(&mod_inst.pot3, board_get_adc(sys.board, 2), 0, 1.0, NULL);
+
     event_subscribe(&mod_inst.rot.on_rotate, &__menu_rotate);
     event_subscribe(&mod_inst.rot.sw.on_pressed, &__menu_press);
     event_subscribe(&mod_inst.rot.sw.on_released, &__menu_release);

@@ -3,7 +3,6 @@
 
 #include "t3/sys/comm.h"
 
-#define SYSCOMM_MSG_TEMPLATE 99999
 
 typedef struct {
     syscomm_msg_t base;

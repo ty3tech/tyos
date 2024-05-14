@@ -1,3 +1,4 @@
+#include "ids.h"
 #include "t3/hal/core.h"
 #include "t3/io/board.h"
 #include "t3/time.h"
@@ -5,9 +6,6 @@
 #include "t3/log.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/os.h"
-
-#include <pico/stdio.h>
-#include <pico/stdlib.h>
 
 
 static module_t *module;

@@ -14,6 +14,9 @@ typedef struct {
     rot_ctrl_t rot;
     lcd_t lcd;
     char buf[100];
+    pot_ctrl_t pot1;
+    pot_ctrl_t pot2;
+    pot_ctrl_t pot3;
 } menu_module_t;
 
 
