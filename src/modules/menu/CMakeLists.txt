@@ -3,6 +3,7 @@ beginsection("MOD_MENU")
 set(impl_sources
     module.c
     menu.c
+    comm.c
 )
 
 t3_create_plugin()

@@ -320,20 +320,9 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 }
 
 
-void __enum_ctrls_response(void *sender, void *args) {
-    syscomm_msg_enum_ctrls_t *msg = (syscomm_msg_enum_ctrls_t *)args;
-    if (msg->base.is_response) {
-        debug("enum ctrls response received, count=%i", msg->ctrl_info_cnt);
-
-    }
-}
 
 code_t menu_start() {
-    sys_comm_handle_msg(SYSCOMM_MSG_ENUM_CTRLS, &__enum_ctrls_response);
-    
-    syscomm_msg_enum_ctrls_t msg = {0};
-    sys_comm_msg_enum_ctrls_init(&msg, 0, NULL);
-    sys_comm_send(&sys.comm, &msg.base);
+    module_comms_init();
 
     menu_show();
     return CODE_SUCCESS;

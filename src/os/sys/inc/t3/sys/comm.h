@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ids.h"
 #include "t3/events.h"
 #include "t3/time.h"
 #include "t3/serialization.h"

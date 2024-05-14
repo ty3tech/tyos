@@ -7,6 +7,8 @@
 #include "t3/log.h"
 #include "t3/io/sn74595.h"
 #include "t3/io/displays/ssd1309.h"
+#include "t3/sys/os.h"
+#include "t3/sys/messages.h"
 
 typedef struct {
     module_t base;
@@ -26,3 +28,4 @@ void menu_hide();
 void menu_show();
 code_t menu_init();
 code_t menu_update();
+void module_comms_init();

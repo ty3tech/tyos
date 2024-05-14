@@ -22,9 +22,18 @@ if (NOT TARGET _t3_marker)
 
     set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
-
     
     include(${T3_CMAKE_PATH}/init.cmake)
+
+
+    if (NOT DEFINED ENV{GTRPAL_DIR})
+        error("GTRPAL_DIR not defined")
+    endif()
+
+    if (NOT DEFINED ENV{GTRPAL_PRESET})
+        error("GTRPAL_PRESET not defined")
+    endif()
+
 
     # dump_env_variables()
     # dump_scope_variables()

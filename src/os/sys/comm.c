@@ -246,6 +246,7 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
 }
 
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
+    msg->sys_id = sys.id;
     bytes_t *data = syscomm_msg_serialize(msg, &comm->msg_serializer);
 
     if (data != NULL && data->buf != NULL && data->size > 0) {

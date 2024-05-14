@@ -38,6 +38,8 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
     // debug("initializing system");
     code_t result = CODE_SUCCESS;
 
+    sys.id = SYSENV;
+
     main_proc.id = MAIN_PROC_ID;
     main_proc.impl = NULL;
     main_proc.proc_init = main_init;

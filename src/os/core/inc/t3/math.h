@@ -61,6 +61,7 @@ algf_t *algf_create(funcf func);
 algf_t *algf_vcreate(vfuncf vfunc, uint8_t nargs, void *args);
 void algf_init(algf_t *self, funcf func);
 void algf_vinit(algf_t *self, vfuncf vfunc, uint8_t nargs, void *args);
+float algf_calc(algf_t *self, float input);
 
 
 extern uint32_t div_u32u32(uint32_t a, uint32_t b);

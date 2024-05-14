@@ -79,7 +79,9 @@
 			"hash.h": "c",
 			"messages.h": "c",
 			"enum_ctrls.h": "c",
-			"__template.h": "c"
+			"__template.h": "c",
+			"get_props.h": "c",
+			"ids.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

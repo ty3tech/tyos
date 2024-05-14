@@ -4,3 +4,4 @@
 #include "t3/sys/messages/__template.h"
 #include "t3/sys/messages/ping.h"
 #include "t3/sys/messages/enum_ctrls.h"
+#include "t3/sys/messages/get_props.h"
