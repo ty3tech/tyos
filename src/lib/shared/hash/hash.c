@@ -62,13 +62,14 @@ bool hashtable_contains(hashtable_t *self, void *key) {
         return false;
     }
     bool result = false;
+    void **cur = keys;
 
-    while (*keys != NULL) {
-        if (!result && *keys == key) {
+    while (*cur != NULL) {
+        if (!result && *cur == key) {
             result = true;
             break;
         }
-        keys++;
+        cur++;
     }
 
     free(keys);
