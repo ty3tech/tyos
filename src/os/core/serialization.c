@@ -35,6 +35,9 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
     if (result == CODE_SUCCESS) {
         self->pos += size;
     }
+    
+    debug("serializer write: %s=%i", field_name, *(int *)pvalue);
+    
     return result;
 }
 
@@ -48,6 +51,9 @@ code_t __serializer_read(serializer_t *self, const char *field_name, datatype_t 
     if (result == CODE_SUCCESS) {
         self->pos += size;
     }
+
+    debug("serializer read: %s=%i", field_name, *(int *)pvalue);
+    
     return result;
 }
 
