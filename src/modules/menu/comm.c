@@ -19,7 +19,7 @@ static void __get_props_response(void *sender, void *args) {
 
 void module_comms_init() {
     // sys_comm_handle_msg(SYSCOMM_MSG_ENUM_CTRLS, &__enum_ctrls_response);
-    sys_comm_handle_msg(SYSCOMM_MSG_GET_PROPS, &__get_props_response);
+    sys_comm_handle_msg(&SYSCOMM_MSG_GET_PROPS, &__get_props_response);
     
     syscomm_msg_get_props_t msg = {0};
     sys_comm_msg_get_props_req(&msg);

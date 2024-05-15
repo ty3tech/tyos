@@ -1,14 +1,14 @@
 #include "t3/bin.h"
 #include "t3/log.h"
 
-len_t get_datatype_size(datatype_t datatype) {
+len_t get_datatype_size(datatype_t datatype, len_t size_hint) {
     switch (datatype) {
         case DATATYPE_STRING:
         case DATATYPE_BLOB:
         case DATATYPE_MAP:
         case DATATYPE_LIST:
         case DATATYPE_OBJECT:
-            return 0;
+            return size_hint;
         case DATATYPE_BOOL:
             return 1;
         case DATATYPE_INT8:
@@ -16,6 +16,8 @@ len_t get_datatype_size(datatype_t datatype) {
         case DATATYPE_INT16:
             return 2;
         case DATATYPE_INT32:
+            return size_hint > 0 ? size_hint : 4;
+        case DATATYPE_INT:
             return 4;
         case DATATYPE_INT64:
             return 8;
@@ -24,6 +26,8 @@ len_t get_datatype_size(datatype_t datatype) {
         case DATATYPE_UINT16:
             return 2;
         case DATATYPE_UINT32:
+            return size_hint > 0 ? size_hint : 4;
+        case DATATYPE_UINT:
             return 4;
         case DATATYPE_UINT64:
             return 8;
@@ -32,7 +36,7 @@ len_t get_datatype_size(datatype_t datatype) {
         case DATATYPE_DOUBLE:
             return 8;
         default:
-            return 0;
+            return size_hint;
     }
 }
 
@@ -89,7 +93,7 @@ void bin_writer_reset(bin_writer_t *self, len_t len) {
 }
 
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue) {
-    len_t size = get_datatype_size(datatype);
+    len_t size = get_datatype_size(datatype, 0);
     if (size > 0) {
         return bin_read_into(self, pvalue, size);
     } else {
@@ -99,7 +103,7 @@ code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pva
 }
 
 bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype) {
-    len_t size = get_datatype_size(datatype);
+    len_t size = get_datatype_size(datatype, 0);
     if (size > 0) {
         return bin_read(self, size);
     } else {

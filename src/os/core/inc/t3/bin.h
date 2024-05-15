@@ -65,7 +65,7 @@ typedef struct {
 } bin_writer_t;
 
 
-len_t get_datatype_size(datatype_t datatype);
+len_t get_datatype_size(datatype_t datatype, len_t size_hint);
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue);
 bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype);
 

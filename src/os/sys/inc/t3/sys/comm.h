@@ -36,7 +36,6 @@ typedef struct {
     stream_t *send;
     stream_t *recv;
     event_t on_msg_receive;
-    serializer_t msg_serializer;
     event_manager_t rx_events;
     bool use_irq_receive;
 } syscomm_t;

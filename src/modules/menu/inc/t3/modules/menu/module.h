@@ -2,6 +2,7 @@
 
 
 #include "t3/sys/modules.h"
+#include "t3/io/uart.h"
 #include "t3/io/lcd.h"
 #include "t3/io/controls.h"
 #include "t3/log.h"
@@ -12,6 +13,7 @@
 
 typedef struct {
     module_t base;
+    uart_t *comm_uart;
     sn74595_t sr;
     rot_ctrl_t rot;
     lcd_t lcd;
@@ -22,11 +24,12 @@ typedef struct {
 } menu_module_t;
 
 
-extern menu_module_t mod_inst;
+extern menu_module_t mod;
 
 void menu_hide();
 void menu_show();
 code_t menu_init();
+code_t menu_get_comm_streams(stream_t **send, stream_t **recv);
 code_t menu_start();
 code_t menu_update();
 code_t menu_exit();

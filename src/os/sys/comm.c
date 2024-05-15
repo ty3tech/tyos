@@ -39,6 +39,8 @@ syscomm_msg_id_t __syscomm_msg_id = 0;
 hashtable_t __syscomm_msg_reg = {0};
 hashtable_t __syscomm_msg_handlers = {0};
 syscomm_msg_t __receive_head = {0};
+serializer_t __msg_serializer = {0};
+
 
 #define REG(type) \
     syscomm_msg_def_t *reg = sys_comm_msg_get_def(type); \
@@ -123,7 +125,7 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
     comm->send = send;
     comm->recv = recv;
     
-    serializer_init(&sys.comm.msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
+    serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
 
     return CODE_SUCCESS;
 }
@@ -249,7 +251,7 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
 
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     msg->sys_id = sys.id;
-    bytes_t *data = syscomm_msg_serialize(msg, &comm->msg_serializer);
+    bytes_t *data = syscomm_msg_serialize(msg, &__msg_serializer);
 
     if (data != NULL && data->buf != NULL && data->size > 0) {
         debug("sent syscomm message, type=%i, size=%i, data=%s", msg->type, data->size, data->buf);
@@ -273,7 +275,7 @@ code_t sys_comm_update(syscomm_t *comm) {
 
 code_t sys_comm_receive(syscomm_t *comm) {
     debug("receiving syscomm_msg...");
-    syscomm_msg_t *msg = syscomm_msg_deserialize(&comm->msg_serializer);
+    syscomm_msg_t *msg = syscomm_msg_deserialize(&__msg_serializer);
 
     if (msg == NULL) {
         error(CODE_ERROR, "failed to deserialize syscomm msg");

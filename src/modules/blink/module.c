@@ -4,7 +4,7 @@
 #include "t3/io/board.h"
 
 
-blinky_t mod_inst;
+blinky_t mod;
 
 void module_run(module_t *mod) {
     blinky_t *blink = mod->impl;
@@ -37,12 +37,12 @@ void module_init(module_t *mod) {
 }
 
 module_t *module_load(board_t *board) {
-    mod_inst.base.impl = &mod_inst;
-    mod_inst.base.board = board;
-    mod_inst.blink_pin = board_get_pin(board, 12);
-    mod_inst.base.init = &module_init;
-    mod_inst.base.start = &module_run;
-    mod_inst.base.stop = &module_halt;
+    mod.base.impl = &mod;
+    mod.base.board = board;
+    mod.blink_pin = board_get_pin(board, 12);
+    mod.base.init = &module_init;
+    mod.base.start = &module_run;
+    mod.base.stop = &module_halt;
 
-    return &mod_inst.base;
+    return &mod.base;
 }

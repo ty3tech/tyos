@@ -254,25 +254,26 @@ void __on_syscomm_msg_receive(void *sender, void *args) {
 }
 
 code_t menu_init() {
-    debug("initializing menu");
+    debug("initializing uart");
 
-
+    mod.comm_uart = board_get_uart(mod.base.sys->board, 1);
+    uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
     
     debug("initializing lcd");
     
-    board = mod_inst.base.sys->board;
-    rot = &mod_inst.rot;
+    board = mod.base.sys->board;
+    rot = &mod.rot;
 
 
     // debug("creating shift_reg");
     // sn74595_t *sr = sn74595_init(
-    //     &mod_inst.sr, 
+    //     &mod.sr, 
     //     board_get_pin(board, 13), 
     //     board_get_pin(board, 15), 
     //     board_get_pin(board, 14), NULL, NULL, 1);
     // sr->bit_order = BIT_ORDER_MSB;
 
-    lcd_init_4pin(&mod_inst.lcd, 
+    lcd_init_4pin(&mod.lcd, 
         board_get_pin(board, 20), //en
         NULL,
         // board_get_pin(board, 18), //rw
@@ -284,7 +285,7 @@ code_t menu_init() {
         true); 
     
 
-    lcd = &mod_inst.lcd;
+    lcd = &mod.lcd;
     // lcd_set_display(lcd, true, true, true);
     // lcd_set_entry_mode(lcd, false, false);
     // lcd_set_function(lcd, false, true, false);
@@ -292,16 +293,16 @@ code_t menu_init() {
     // lcd->text.set(lcd, "loading...");
 
     debug("initializing controls");
-    rot_init(&mod_inst.rot, board_get_pin(board, 6), board_get_pin(board, 7), board_get_pin(board, 8), false);
-    // rot_init(&mod_inst.rot, board_get_pin(board, 9), board_get_pin(board, 10), board_get_pin(board, 11), false);
+    rot_init(&mod.rot, board_get_pin(board, 6), board_get_pin(board, 7), board_get_pin(board, 8), false);
+    // rot_init(&mod.rot, board_get_pin(board, 9), board_get_pin(board, 10), board_get_pin(board, 11), false);
 
-    pot_init(&mod_inst.pot1, board_get_adc(sys.board, 0), 0, 1.0, NULL);
-    pot_init(&mod_inst.pot2, board_get_adc(sys.board, 1), 0, 1.0, NULL);
-    pot_init(&mod_inst.pot3, board_get_adc(sys.board, 2), 0, 1.0, NULL);
+    pot_init(&mod.pot1, board_get_adc(sys.board, 0), 0, 1.0, NULL);
+    pot_init(&mod.pot2, board_get_adc(sys.board, 1), 0, 1.0, NULL);
+    pot_init(&mod.pot3, board_get_adc(sys.board, 2), 0, 1.0, NULL);
 
-    event_subscribe(&mod_inst.rot.on_rotate, &__menu_rotate);
-    event_subscribe(&mod_inst.rot.sw.on_pressed, &__menu_press);
-    event_subscribe(&mod_inst.rot.sw.on_released, &__menu_release);
+    event_subscribe(&mod.rot.on_rotate, &__menu_rotate);
+    event_subscribe(&mod.rot.sw.on_pressed, &__menu_press);
+    event_subscribe(&mod.rot.sw.on_released, &__menu_release);
 
     menu_hide();
 
@@ -309,16 +310,15 @@ code_t menu_init() {
 }
 
 code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
-    uart_t *uart = board_get_uart(mod_inst.base.sys->board, 1);
+    
 
-    *send = &uart->stream;
-    *recv = &uart->stream;
+    *send = &mod.comm_uart->stream;
+    *recv = &mod.comm_uart->stream;
 
     event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_receive);
     
     return CODE_SUCCESS;
 }
-
 
 
 code_t menu_start() {
@@ -332,7 +332,7 @@ code_t menu_start() {
 code_t menu_update() {
     // debug("updating menu");
     // lcd->text.set(lcd, "frame");
-    ctrl_mgr_update(&mod_inst.base.sys->clk);
+    ctrl_mgr_update(&mod.base.sys->clk);
     // sleep(1000, TIME_PREC_MS);
 
     return CODE_SUCCESS;

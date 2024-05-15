@@ -9,4 +9,4 @@ typedef struct {
     io_pin_t *blink_pin;
 } blinky_t;
 
-extern blinky_t mod_inst;
+extern blinky_t mod;
