@@ -10,8 +10,6 @@ static code_t __dispose(syscomm_msg_t *msg);
 static syscomm_msg_def_t __msg_reg = {
     .msg_type = &SYSCOMM_MSG_GET_PROPS,
     .size = sizeof(syscomm_msg_get_props_t),
-    .serialize = &__serialize,
-    .deserialize = &__deserialize,
     .get_fields = &__get_fields,
     .dispose = __dispose,
 };
@@ -25,28 +23,6 @@ static serialized_fields_t __msg_fields = {
     },
     .count = 4,
 };
-
-static code_t __serialize(void *impl, serializer_t *serializer) {
-    syscomm_msg_get_props_t *self = impl;
-    
-    serializer_write(serializer, "group_count", DATATYPE_UINT, &self->group_count, sizeof(self->group_count));
-    serializer_write(serializer, "groups", DATATYPE_OBJECT, &self->props, sizeof(self->groups) * self->group_count);
-    serializer_write(serializer, "prop_count", DATATYPE_UINT, &self->prop_count, sizeof(self->prop_count));
-    serializer_write(serializer, "props", DATATYPE_OBJECT, &self->props, sizeof(self->props) * self->prop_count);
-
-    return CODE_SUCCESS;
-}
-
-
-static code_t __deserialize(syscomm_msg_t *msg, serializer_t *serializer) {
-    syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t*)msg;
-    serializer_read(serializer, "group_count", DATATYPE_UINT, &self->group_count);
-    serializer_read(serializer, "groups", DATATYPE_OBJECT, &self->groups);
-    serializer_read(serializer, "prop_count", DATATYPE_UINT, &self->prop_count);
-    serializer_read(serializer, "props", DATATYPE_OBJECT, &self->props);
-    msg->impl = self;
-    return CODE_SUCCESS;
-}
 
 static serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
     syscomm_msg_get_props_t *self = msg->impl;

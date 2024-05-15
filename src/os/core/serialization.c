@@ -88,7 +88,7 @@ code_t serializer_begin_write(serializer_t *self, len_t size) {
     self->size = size;
     self->job_id++;
     debug("serializer[%i].begin_write: size=%i", self->job_id, size);
-    return __serializer_write(self, "__size__", DATATYPE_UINT32, &self->size, 4);
+    return __serializer_write(self, "__size__", DATATYPE_UINT16, &self->size, 2);
 }
 
 bytes_t *serializer_end_write(serializer_t *self) {
@@ -97,7 +97,7 @@ bytes_t *serializer_end_write(serializer_t *self) {
     return bytes_view(self->data, 0, self->pos);
 }
 
-code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, unsigned int size) {
+code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
     self->state = SERIALIZER_STATE_WRITE;
     len_t dt_size = get_datatype_size(datatype, size);
     if (dt_size > 0) {
@@ -139,18 +139,23 @@ code_t serializer_begin_read(serializer_t *self) {
     self->state = SERIALIZER_STATE_BEGIN_READ;
     self->job_id++;
     debug("serializer[%i].begin_read: reading size...", self->job_id);
-    __serializer_read(self, "__size__", DATATYPE_UINT16, &self->size, 4);
+    __serializer_read(self, "__size__", DATATYPE_UINT16, &self->size, 2);
     debug("serializer[%i].begin_read: size=%i", self->job_id, self->size);
 
     return CODE_SUCCESS;
 }
 
-code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype, void *pvalue) {
+code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype, void *pvalue, len_t size) {
     self->state = SERIALIZER_STATE_READ;
-    len_t size = get_datatype_size(datatype, 0);
+    len_t dt_size = get_datatype_size(datatype, 0);
 
     if (size > 0) {
-        return __serializer_read(self, key, datatype, pvalue, size);
+        if (dt_size != size) {
+            error(CODE_ERROR, "serializer[%i].write: ERROR: datatype size mismatch: %i != %i", self->job_id, dt_size, size);
+            return CODE_ERROR;
+        } else {
+            return __serializer_read(self, key, datatype, pvalue, size);
+        }
     } else {
         // TODO: non-primitive types
         return CODE_UNIMPLEMENTED;
@@ -158,7 +163,7 @@ code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype,
 }
 
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
-    return serializer_read(self, field->name, field->type, field->pvalue);
+    return serializer_read(self, field->name, field->type, field->pvalue, field->size);
 }
 
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {

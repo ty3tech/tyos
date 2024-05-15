@@ -144,7 +144,7 @@ code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
             return CODE_OVERFLOW;
         }
         byte_t b = uart_getc(inst);
-        debug("read byte %i/%i: 0x%x", read, size, b);
+        debug("  uart: read byte %i/%i: 0x%x", read, size, b);
         memcpy(pdata + read++, &b, 1);
     }
     if (read < size) {
@@ -172,7 +172,7 @@ code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
         }
         char b = *((byte_t *)pdata + written++);
         uart_putc(inst, b);
-        debug("wrote byte %i/%i: 0x%x", written - 1, size, b);
+        debug("  uart: wrote byte %i/%i: 0x%x", written - 1, size, b);
 
     }
     if (written < size) {

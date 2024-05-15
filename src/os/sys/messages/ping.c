@@ -11,8 +11,6 @@ static serialized_fields_t *__get_fields(syscomm_msg_t *msg);
 static syscomm_msg_def_t __msg_reg = {
     .msg_type = &SYSCOMM_MSG_PING,
     .size = sizeof(syscomm_msg_ping_t),
-    .serialize = &__serialize,
-    .deserialize = &__deserialize,
     .get_fields = &__get_fields,
     .dispose = NULL,
 };
@@ -23,22 +21,6 @@ static serialized_fields_t __msg_fields = {
     },
     .count = 1,
 };
-
-static code_t __serialize(void *impl, serializer_t *serializer) {
-    syscomm_msg_ping_t *ping = (syscomm_msg_ping_t *)impl;
-    
-    serializer_write(serializer, "ping_cnt", BINN_UINT32, &ping->ping_cnt, sizeof(ping->ping_cnt));
-
-    return CODE_SUCCESS;
-}
-
-
-static code_t __deserialize(syscomm_msg_t *msg, serializer_t *serializer) {
-    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)msg;
-    serializer_read(serializer, "ping_cnt", BINN_UNSIGNED_INT, &self->ping_cnt);
-    msg->impl = self;
-    return CODE_SUCCESS;
-}
 
 static serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
     syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)msg->impl;

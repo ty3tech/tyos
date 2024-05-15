@@ -8,8 +8,9 @@
 
 
 #define MSG_BUF_SIZE 256
-static unsigned int __msg_header = 0x97b3e6f2;
-static unsigned int __msg_footer = 0x3b94d5a7;
+#define MSG_WRAPPER_DATATYPE DATATYPE_UINT32
+static id32_t __msg_header = 0x97b3e6f2;
+static id32_t __msg_footer = 0x3b94d5a7;
 #define MSG_WRAPPER_SIZE (sizeof(__msg_header) + sizeof(__msg_footer))
 
 
@@ -152,9 +153,8 @@ code_t sys_comm_msg_register(syscomm_msg_def_t *def, void *impl) {
         return error(CODE_INVALID_PARAM, "invalid syscomm_msg type=%i", def->msg_type);
     }
 
-    if (def->serialize == NULL || def->deserialize == NULL) {
-        raise_error_msgf("syscomm_msg type=%i did not provide serialization functions", def->msg_type);
-        return CODE_INVALID_PARAM;
+    if (def->get_fields == NULL) {
+        return error(CODE_INVALID_PARAM, "syscomm_msg type=%i did not provide serialization functions", def->msg_type);
     }
     
     __calc_msg_size(def, impl);
@@ -202,10 +202,10 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
 
 syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
     syscomm_msg_t *msg = &__receive_head; //(syscomm_msg_t*)malloc(data->size);
-    unsigned int header;
+    id32_t header;
 
     if (!__validate(serializer_begin_read(serializer)) ||
-        !__validate(serializer_read(serializer, "__head__", DATATYPE_UINT32, &header)) ||
+        !__validate(serializer_read(serializer, "__head__", MSG_WRAPPER_DATATYPE, &header, sizeof(__msg_header))) ||
         !__validate(serializer_read_fields(serializer, __syscomm_msg_get_fields(msg)))) {
             return NULL;
     }
@@ -236,9 +236,9 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
         warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     }
 
-    unsigned int footer;
+    id32_t footer;
 
-    if (!__validate(serializer_read(serializer, "__end__", DATATYPE_UINT32, &footer)) || 
+    if (!__validate(serializer_read(serializer, "__end__", MSG_WRAPPER_DATATYPE, &footer, sizeof(__msg_footer))) || 
         !__validate(serializer_end_read(serializer))) {
         return NULL;
     }

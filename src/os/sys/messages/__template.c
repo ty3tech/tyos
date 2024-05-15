@@ -10,8 +10,6 @@ static code_t __dispose(syscomm_msg_t *msg);
 static syscomm_msg_def_t __msg_reg = {
     .msg_type = &SYSCOMM_MSG_TEMPLATE,
     .size = sizeof(syscomm_msg_TEMPLATE_t),
-    .serialize = &__serialize,
-    .deserialize = &__deserialize,
     .get_fields = &__get_fields,
     .dispose = __dispose,
 };
@@ -22,22 +20,6 @@ static serialized_fields_t __msg_fields = {
     },
     .count = 1,
 };
-
-static code_t __serialize(void *impl, serializer_t *serializer) {
-    syscomm_msg_TEMPLATE_t *self = impl;
-    
-    serializer_write(serializer, "TEMPLATE_FIELD", DATATYPE_INT, &self->TEMPLATE_FIELD, sizeof(self->TEMPLATE_FIELD));
-
-    return CODE_SUCCESS;
-}
-
-
-static code_t __deserialize(syscomm_msg_t *msg, serializer_t *serializer) {
-    syscomm_msg_TEMPLATE_t *self = (syscomm_msg_TEMPLATE_t*)msg;
-    serializer_read(serializer, "TEMPLATE_FIELD", DATATYPE_INT, &self->TEMPLATE_FIELD);
-    msg->impl = self;
-    return CODE_SUCCESS;
-}
 
 static serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
     syscomm_msg_TEMPLATE_t *self = msg->impl;

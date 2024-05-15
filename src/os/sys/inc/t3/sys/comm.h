@@ -54,8 +54,6 @@ typedef struct {
     syscomm_msg_type_t msg_type;
     size_t size;
     bool size_variable;
-    syscomm_msg_serializer_t serialize;
-    syscomm_msg_deserializer_t deserialize;
     syscomm_msg_get_fields_t get_fields;
     syscomm_msg_dispose_t dispose;
 } syscomm_msg_def_t;
