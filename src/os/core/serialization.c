@@ -33,10 +33,10 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
     self->state = SERIALIZER_STATE_WRITE;
     code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
     if (result == CODE_SUCCESS) {
+        debug("serializer write (%ibytes): pos=%i, %s=%i", size, self->pos, field_name, *(int *)pvalue);
         self->pos += size;
     }
     
-    debug("serializer write: %s=%i", field_name, *(int *)pvalue);
     
     return result;
 }
@@ -49,11 +49,10 @@ code_t __serializer_read(serializer_t *self, const char *field_name, datatype_t 
     self->state = SERIALIZER_STATE_READ;
     code_t result = __validate_code(self, self->reader->read(self->reader, pvalue, size));
     if (result == CODE_SUCCESS) {
+        debug("serializer read (%ibytes): pos=%i, %s=%i", size, self->pos, field_name, *(int *)pvalue);
         self->pos += size;
     }
 
-    debug("serializer read: %s=%i", field_name, *(int *)pvalue);
-    
     return result;
 }
 

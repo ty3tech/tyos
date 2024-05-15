@@ -52,40 +52,42 @@ stopwatch_timer_t rx_timer = {0};
 
 
 static bool __wait_for_tx(uart_t *self, stream_t *stream) {
-    if (stream->cfg.timeout == 0) {
-        return true;
-    }
     uart_inst_t *inst = self->impl;
+
+    if (stream->cfg.timeout == 0) {
+        return uart_is_writable(inst);
+    }
     stopwatch_timer_t timer = {0};
     stopwatch_timer_init(&timer, &sys.clk, "uart_tx", stream->cfg.timeout, TIME_PREC_TICKS, true);
 
     while (!uart_is_writable(inst)) {
         // TODO: add system callbacks and timers that don't block
         if (stopwatch_timer_has_elapsed(&timer)) {
-            return false;
+            return uart_is_writable(inst);
         }
         tight_loop_contents();
     }
 
-    return true;
+    return uart_is_writable(inst);
 }
 
 static bool __wait_for_rx(uart_t *self, stream_t *stream) {
-    if (stream->cfg.timeout == 0) {
-        return true;
-    }
     uart_inst_t *inst = self->impl;
+    
+    if (stream->cfg.timeout == 0) {
+        return uart_is_readable(inst);
+    }
     stopwatch_timer_t timer = {0};
     stopwatch_timer_init(&timer, &sys.clk, "uart_rx", stream->cfg.timeout, TIME_PREC_TICKS, true);
 
     while (!uart_is_readable(inst)) {
         if (stopwatch_timer_has_elapsed(&timer)) {
-            return false;
+            return uart_is_readable(inst);
         }
         tight_loop_contents();
     }
 
-    return true;
+    return uart_is_readable(inst);
 }
 
 bool __uart_stream_can_read(stream_t *stream) {
@@ -142,6 +144,7 @@ code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
             return CODE_OVERFLOW;
         }
         byte_t b = uart_getc(inst);
+        debug("read byte %i/%i: 0x%x", read, size, b);
         memcpy(pdata + read++, &b, 1);
     }
     if (read < size) {
@@ -167,7 +170,10 @@ code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
         if (max_size > 0 && written >= max_size) {
             return CODE_OVERFLOW;
         }
-        uart_putc(inst, *((byte_t *)pdata + written++));
+        char b = *((byte_t *)pdata + written++);
+        uart_putc(inst, b);
+        debug("wrote byte %i/%i: 0x%x", written - 1, size, b);
+
     }
     if (written < size) {
         return CODE_TIMEOUT;
