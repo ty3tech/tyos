@@ -5,6 +5,7 @@
 #include "t3/core.h"
 #include "t3/bin.h"
 #include "t3/lib/binn/binn.h"
+#include "ids.h"
 
 
 #define SERIALIZER_HEADER_SIZE 4
@@ -35,6 +36,7 @@ typedef struct {
 } serialized_fields_t;
 
 typedef struct {
+    id32_t job_id;
     bytes_t *data; // the backend storage buffer for the serializer
     stream_t *reader; // the stream to read/write data from/to
     stream_t *writer; // the stream to read/write data from/to
