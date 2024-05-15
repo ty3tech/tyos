@@ -171,9 +171,8 @@ code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
             return CODE_OVERFLOW;
         }
         char b = *((byte_t *)pdata + written++);
-        uart_putc(inst, b);
+        uart_tx_wait_blocking(inst);
         debug("  uart: wrote byte %i/%i: 0x%x", written - 1, size, b);
-
     }
     if (written < size) {
         return CODE_TIMEOUT;
@@ -242,7 +241,8 @@ void __uart_irq_init(uart_t *self) {
 }
 
 void hal_uart_def_config(uart_config_t *config) {
-    config->baud = 115200;
+    config->baud = 56000;
+    // config->baud = 115200;
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;

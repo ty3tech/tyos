@@ -14,7 +14,7 @@ make
 echo "flashing pico"
 
 
-result=$(openocd -f $GTRPAL_OPENOCD_INTERFACE -f target/rp2040.cfg -c "program gtrpal.elf verify reset exit" "$GTRPAL_OPENOCD_POST_ARGS")
+result=$(openocd -f $GTRPAL_OPENOCD_INTERFACE -f target/rp2040.cfg -c "program gtrpal.elf verify reset exit $GTRPAL_OPENOCD_POST_ARGS")
 
 if [[ $result -ne 0 ]]; then
     error "openocd failed with code $result"
