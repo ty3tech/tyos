@@ -325,14 +325,15 @@ code_t digihell_init()
 
     debug("initializing audio_player");
     __init_audio_player(&gtr.base);
+    
 
     pot_init(&mod.pot1, board_get_adc(sys.board, 0), 0, 1.0, NULL);
 
-    // debug("creating chorus plugin...");
-    // chorus_plugin_t *chorus = chorus_create(.15, .3, 1);
+    debug("creating chorus plugin...");
+    chorus_plugin_t *chorus = chorus_create(.15, .3, 1);
     // chorus->speed_ctrl = &__pot2_ctrl;
     // chorus->depth_ctrl = &__pot3_ctrl;
-    // channel_insert_plugin(&app->player.base.mixer.channels[0], &chorus->base, 0, false);
+    channel_insert_plugin(&mod.player.base.mixer.channels[0], &chorus->base, 0, false);
 
     // autotune_plugin_t *autotune = autotune_create(&app->meta.music);
     // channel_insert_plugin(&app->player.base.mixer.master, &autotune->base, 0, false);

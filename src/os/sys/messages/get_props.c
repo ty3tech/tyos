@@ -62,8 +62,11 @@ void sys_comm_msg_get_props_req(syscomm_msg_get_props_t *self) {
     self->props = NULL;
 }
 
-void sys_comm_msg_get_props_rsp(syscomm_msg_get_props_t *self, int prop_cnt, prop_t *props) {
+void sys_comm_msg_get_props_rsp(syscomm_msg_get_props_t *self, int group_cnt, 
+    prop_group_t *groups, int prop_cnt, prop_t *props) {
     sys_comm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS, self);
+    self->group_count = group_cnt;
+    self->groups = groups;
     self->prop_count = prop_cnt;
     self->props = props;
 }

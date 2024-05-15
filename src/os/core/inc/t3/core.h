@@ -3,6 +3,14 @@
 #include "t3/hal/core.h"
 
 
+// TODO: 
+typedef struct __enumerator {
+    void *current;
+    bool (*move_next)(struct __enumerator *self);
+    void *impl;
+} enumerator_t;
+
+
 /*
 // PROPERTIES
 #define prop(Tval, Tobj, name) \

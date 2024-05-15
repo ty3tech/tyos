@@ -147,6 +147,16 @@ struct hash_ops ov_ops={
 
 
 
+bool hashit_is_initialized(hash_t self) {
+    if (self->ksize == 0 || self->h_ops == NULL || 
+        self->hash_fn == NULL || self->compare_fn == NULL) {
+        return false;
+    } else {
+        return true;
+    }
+}
+
+
 /* Set of wrapper functions that call the right function for every
  * hash table type, except hashit_create that must create and allocate
  * memory for each hash table type */

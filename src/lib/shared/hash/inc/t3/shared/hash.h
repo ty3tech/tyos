@@ -14,6 +14,7 @@ typedef struct {
 
 hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);
 code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);
+bool hashtable_is_initialized(hashtable_t *self);
 int hashtable_insert(hashtable_t *self, void *key, void *data);
 int hashtable_remove(hashtable_t *self, void *key);
 int hashtable_replace(hashtable_t *self, void *key, void *newvalue);

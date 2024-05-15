@@ -37,8 +37,32 @@ static void __enum_controls(void *sender, void *args) {
     }
 }
 
+static void __get_props_req(void *sender, void *args) {
+    syscomm_msg_get_props_t *msg = args;
+    for (int i = 0; i < mod.player.base.mixer.channel_count; i++) {
+        for (int ip = 0; ip < PLUGINS_PER_CHANNEL; ip++) {
+            if (mod.player.base.mixer.channels[i].plugins[ip] != NULL && 
+                mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count > 0) {
+                trealloc(msg->props, sizeof(prop_group_t) * msg->prop_count + mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count);
+            }
+        }
+    }
+    if (!msg->base.is_response) {
+        debug("received get_props req");
+
+        msg->prop_count = 3;
+        msg->props = (prop_t[]){
+            {
+                .name = "chorus_speed",
+                .datatype = DATATYPE_FLOAT32,
+                .actions = PROP_ACTION_READ | PROP_ACTION_WRITE | PROP_ACTION_BIND
+            }
+        };
+    }
+}
+
 
 void initialize_comm() {
     sys_comm_handle_msg(SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
-    
+    sys_comm_handle_msg(SYSCOMM_MSG_GET_PROPS, __get_props_req);
 }

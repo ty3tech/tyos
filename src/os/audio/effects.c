@@ -156,7 +156,7 @@ envelope_plugin_t *envelope_init(envelope_plugin_t *self, float attack, float de
     self->state.was_on = false;
     plot_init(&self->state.on_plot, 3, NULL, NULL, NULL);
     plot_init(&self->state.off_plot, 2, NULL, NULL, NULL);
-    plugin_init(&self->base, self);
+    plugin_init(&self->base, "envelope", self);
     self->base.update = &__envelope_update;
     self->base.dispose = &__envelope_dispose;
     __envelope_plot_on(self);
@@ -213,7 +213,7 @@ chorus_plugin_t *chorus_create(float speed, float depth, float level) {
 }
 
 chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, float level) {
-    plugin_init(&self->base, (void*)self);
+    plugin_init(&self->base, "chorus", (void*)self);
     self->base.update = &__chorus_update;
     self->base.dispose = &__chorus_dispose;
     self->speed = speed;
@@ -223,6 +223,9 @@ chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, fl
     self->speed_ctrl = NULL;
     self->depth_ctrl = NULL;
     self->level_ctrl = NULL;
+    prop_group_add(&self->base.props, "speed", DATATYPE_FLOAT32, &self->speed, def_prop_getter, def_prop_setter);
+    prop_group_add(&self->base.props, "depth", DATATYPE_FLOAT32, &self->depth, def_prop_getter, def_prop_setter);
+    prop_group_add(&self->base.props, "level", DATATYPE_FLOAT32, &self->level, def_prop_getter, def_prop_setter);
     plot_init(&self->state.plot, 5, (plot_pt_t[5]){
         { .x = 0, .y = .5 },
         { .x = .25, .y = 1 },
@@ -292,7 +295,7 @@ autotune_plugin_t *autotune_create(music_meta_t *meta) {
 autotune_plugin_t *autotune_init(autotune_plugin_t *self, music_meta_t *meta) {
     self->meta = meta;
     self->scale = NULL;
-    plugin_init(&self->base, self);
+    plugin_init(&self->base, "autotune", self);
     self->base.update = &__autotune_update;
     self->base.dispose = &__autotune_dispose;
     return self;

@@ -97,12 +97,13 @@ static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
 
 
 //**** PLUGIN ****//
-void plugin_init(plugin_t *self, void *impl) {
+void plugin_init(plugin_t *self, char *name, void *impl) {
     self->impl = impl;
     self->is_enabled = true;
     self->next = NULL;
     self->prev = NULL;
     self->update = NULL;
+    prop_group_init(&self->props, name, impl);
 }
 
 void plugin_dispose(plugin_t *self) {

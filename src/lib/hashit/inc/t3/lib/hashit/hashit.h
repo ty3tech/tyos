@@ -17,6 +17,7 @@ struct shash_t;
 typedef struct shash_t *hash_t;
 
 hash_t hashit_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);
+bool hashit_is_initialized(hash_t self);
 int hashit_init(hash_t htable, uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);
 int hashit_insert(hash_t, void *key, void *data);
 int hashit_delete(hash_t, void *key);

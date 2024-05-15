@@ -48,6 +48,11 @@
         "events.h": "c",
         "controls.h": "c",
         "math.h": "c",
-        "log.h": "c"
+        "log.h": "c",
+        "modules.h": "c",
+        "os.h": "c",
+        "messages.h": "c",
+        "hashit.h": "c",
+        "props.h": "c"
     }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/props.h"
 #include "t3/events.h"
 #include "t3/audio/sound.h"
 
@@ -25,6 +26,7 @@ struct __plugin {
     void (*update)(struct __plugin *plugin, audio_player_t *player, sound_t *sound);
     void (*dispose)(void *impl);
     void *impl;
+    prop_group_t props;
     struct __plugin *next;
     struct __plugin *prev;
 };
@@ -85,7 +87,7 @@ typedef struct {
 bool channel_insert_plugin(playback_channel_t *self, plugin_t *plugin, uint8_t slot, bool overwrite);
 
 //**** PLUGIN ****//
-void plugin_init(plugin_t *self, void *impl);
+void plugin_init(plugin_t *self, char *name, void *impl);
 void plugin_dispose(plugin_t *self);
 
 //**** AUDIO PLAYER ****//
