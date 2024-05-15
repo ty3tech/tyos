@@ -38,27 +38,52 @@ static void __enum_controls(void *sender, void *args) {
 }
 
 static void __get_props_req(void *sender, void *args) {
+    int i;
     syscomm_msg_get_props_t *msg = args;
-    for (int i = 0; i < mod.player.base.mixer.channel_count; i++) {
-        for (int ip = 0; ip < PLUGINS_PER_CHANNEL; ip++) {
-            if (mod.player.base.mixer.channels[i].plugins[ip] != NULL && 
-                mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count > 0) {
-                trealloc(msg->props, sizeof(prop_group_t) * msg->prop_count + mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count);
-            }
-        }
-    }
-    if (!msg->base.is_response) {
-        debug("received get_props req");
 
-        msg->prop_count = 3;
-        msg->props = (prop_t[]){
-            {
-                .name = "chorus_speed",
-                .datatype = DATATYPE_FLOAT32,
-                .actions = PROP_ACTION_READ | PROP_ACTION_WRITE | PROP_ACTION_BIND
-            }
-        };
+    if (!msg->base.is_response) {
+        error(CODE_INAVLID_ACTION, "received get_props req but not a response");
+        return;
     }
+    
+    prop_t** props = prop_all(&msg->prop_count);
+    msg->props = talloc(sizeof(prop_t*) * msg->prop_count);
+    for (i = 0; i < msg->prop_count; i++) {
+        msg->props[i] = *props[i];
+    }
+
+    prop_group_t **groups = prop_group_all(&msg->group_count);
+    msg->groups = talloc(sizeof(prop_group_t*) * msg->group_count);
+    for (i = 0; i < msg->group_count; i++) {
+        msg->groups[i] = *groups[i];
+    }
+
+    sys_comm_rsp(&sys.comm, &msg->base);
+    
+    // for (int i = 0; i < mod.player.base.mixer.channel_count; i++) {
+    //     for (int ip = 0; ip < PLUGINS_PER_CHANNEL; ip++) {
+    //         if (mod.player.base.mixer.channels[i].plugins[ip] != NULL && 
+    //             mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count > 0) {
+    //             msg->prop_count++;
+    //             trealloc(msg->props, sizeof(prop_group_t) * msg->prop_count + mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count);
+    //         }
+    //     }
+    // }
+
+    // msg->base.is_response = true;
+
+    // if (!msg->base.is_response) {
+    //     debug("received get_props req");
+
+    //     msg->prop_count = 3;
+    //     msg->props = (prop_t[]){
+    //         {
+    //             .name = "chorus_speed",
+    //             .datatype = DATATYPE_FLOAT32,
+    //             .actions = PROP_ACTION_READ | PROP_ACTION_WRITE | PROP_ACTION_BIND
+    //         }
+    //     };
+    // }
 }
 
 

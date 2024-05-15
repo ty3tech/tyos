@@ -27,12 +27,13 @@ bytes_t __serializer_data = {
 
 serialized_fields_t __syscomm_msg_fields = {
     .fields = (serialized_field_t[]) {
-        { .name = "sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 0, .pvalue = NULL },
+        { .name = "src_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 0, .pvalue = NULL },
+        { .name = "dst_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 0, .pvalue = NULL },
         { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_id_t), .len = 0, .pvalue = NULL },
         { .name = "type", .type = DATATYPE_UINT8, .size = sizeof(syscomm_msg_type_t), .len = 0, .pvalue = NULL },
         { .name = "timestamp", .type = DATATYPE_UINT64, .size = sizeof(ticks_t), .len = 0, .pvalue = NULL },
     },
-    .count = 4,
+    .count = 5,
 };
 
 syscomm_msg_id_t __syscomm_msg_id = 0;
@@ -77,10 +78,11 @@ __attribute__((constructor)) void __syscomm_msg_reg_init() {
 }
 
 serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) {
-    __syscomm_msg_fields.fields[0].pvalue = &msg->sys_id;
-    __syscomm_msg_fields.fields[1].pvalue = &msg->id;
-    __syscomm_msg_fields.fields[2].pvalue = &msg->type;
-    __syscomm_msg_fields.fields[3].pvalue = &msg->timestamp;
+    __syscomm_msg_fields.fields[0].pvalue = &msg->src_sys_id;
+    __syscomm_msg_fields.fields[1].pvalue = &msg->dst_sys_id;
+    __syscomm_msg_fields.fields[2].pvalue = &msg->id;
+    __syscomm_msg_fields.fields[3].pvalue = &msg->type;
+    __syscomm_msg_fields.fields[4].pvalue = &msg->timestamp;
     return &__syscomm_msg_fields;
 }
 
@@ -133,7 +135,7 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
 void sys_comm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type, void *impl) {
     debug("sys_comm_msg_init");
 
-    msg->sys_id = sys.id;
+    msg->src_sys_id = sys.id;
     msg->id = __syscomm_msg_id++;
     msg->type = type;
     msg->timestamp = sys.clk.ticks;
@@ -249,8 +251,21 @@ syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
     return msg;
 }
 
+code_t sys_comm_req(syscomm_t *comm, syscomm_msg_t *msg) {
+    msg->is_response = false;
+    return sys_comm_send(comm, msg);
+}
+
+code_t sys_comm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
+    msg->is_response = true;
+    msg->dst_sys_id = msg->src_sys_id;
+    return sys_comm_send(comm, msg);
+}
+
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
-    msg->sys_id = sys.id;
+    debug("sending syscomm_msg type=%i, is_rsp=%i", msg->type, msg->is_response);
+
+    msg->src_sys_id = sys.id;
     bytes_t *data = syscomm_msg_serialize(msg, &__msg_serializer);
 
     if (data != NULL && data->buf != NULL && data->size > 0) {

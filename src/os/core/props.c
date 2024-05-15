@@ -100,6 +100,11 @@ prop_t *prop_find(prop_id_t id, char *name, prop_id_t group) {
     return result;
 }
 
+prop_group_t **prop_group_all(len_t *count) {
+    void **values = hashtable_values(&__groups);
+    *count = hashtable_len(&__groups);
+    return (prop_group_t**)values;
+}
 
 prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
     void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value)) {
@@ -145,4 +150,10 @@ void prop_set_value(prop_t *self, void *value) {
     } else {
         error(CODE_INAVLID_ACTION, "prop does not have a set_value function");
     }
+}
+
+prop_t **prop_all(len_t *count) {
+    void **values = hashtable_values(&__props);
+    *count = hashtable_len(&__props);
+    return (prop_t**)values;
 }
