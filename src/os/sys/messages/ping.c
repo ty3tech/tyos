@@ -19,7 +19,7 @@ static syscomm_msg_def_t __msg_reg = {
 
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
-        { .name = "sys_id", .type = DATATYPE_UINT32, .size = sizeof(unsigned int), .len = 0, .pvalue = NULL },
+        { .name = "ping_cnt", .type = DATATYPE_UINT32, .size = sizeof(unsigned int), .len = 0, .pvalue = NULL },
     },
     .count = 1,
 };

@@ -43,7 +43,8 @@ typedef struct {
 
 typedef struct __syscomm_msg {
     syscomm_msg_type_t type;
-    system_id_t sys_id;
+    system_id_t src_sys_id;
+    system_id_t dst_sys_id;
     syscomm_msg_id_t id;
     ticks_t timestamp;
     bool is_response;
@@ -65,6 +66,8 @@ void sys_comm_init(syscomm_t *comm);
 code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv);
 void sys_comm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type, void *impl);
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg);
+code_t sys_comm_req(syscomm_t *comm, syscomm_msg_t *msg);
+code_t sys_comm_rsp(syscomm_t *comm, syscomm_msg_t *msg);
 code_t sys_comm_receive(syscomm_t *comm);
 code_t sys_comm_update(syscomm_t *comm);
 code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
