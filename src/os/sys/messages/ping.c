@@ -9,7 +9,7 @@ static serialized_fields_t *__get_fields(syscomm_msg_t *msg);
 
 
 static syscomm_msg_def_t __msg_reg = {
-    .msg_type = SYSCOMM_MSG_PING,
+    .msg_type = &SYSCOMM_MSG_PING,
     .size = sizeof(syscomm_msg_ping_t),
     .serialize = &__serialize,
     .deserialize = &__deserialize,
@@ -52,6 +52,6 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 }
 
 void sys_comm_msg_ping_init(syscomm_msg_ping_t *self, unsigned int ping_cnt) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_PING, self);
+    sys_comm_msg_init(&self->base, &SYSCOMM_MSG_PING, self);
     self->ping_cnt = ping_cnt;
 }

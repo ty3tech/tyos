@@ -14,6 +14,7 @@ extern "C" {
 #endif
 
 struct shash_t;
+
 typedef struct shash_t *hash_t;
 
 hash_t hashit_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);

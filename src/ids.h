@@ -2,9 +2,14 @@
 
 #pragma once
 
-#define SYSCOMM_MSG_GET_PROPS 0xB4F736C8
-#define SYSCOMM_MSG_PING 0x0CB8AE09
-#define SYSCOMM_MSG_ENUM_CTRLS 0xCA63C97F
-#define SYSCOMM_MSG_TEMPLATE 0x3D03476B
-#define SYSENV_PICO1 0x2B889225
-#define SYSENV_PICO2 0xA6E3FDC4
+typedef unsigned char id8_t;
+typedef unsigned short id16_t;
+typedef unsigned int id32_t;
+typedef unsigned long id64_t;
+
+extern id32_t SYSCOMM_MSG_GET_PROPS;
+extern id32_t SYSCOMM_MSG_PING;
+extern id32_t SYSCOMM_MSG_ENUM_CTRLS;
+extern id32_t SYSCOMM_MSG_TEMPLATE;
+extern id32_t SYSENV_PICO1;
+extern id32_t SYSENV_PICO2;

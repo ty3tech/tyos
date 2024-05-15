@@ -80,29 +80,33 @@ int __key_compare_def(void *a, void *b) {
 
 void __event_manager_init_hash(event_manager_t *self, datatype_t key_type, 
     int(*key_compare)(void *, void *)) {
-    len_t key_size = get_datatype_size(key_type);
-    hashtable_init(self->events, key_size * 2, key_size, NULL, 
-        key_compare == NULL ? &__key_compare_def : key_compare, 0);
+    if (!hashtable_is_initialized(&self->events)) {
+        len_t key_size = get_datatype_size(key_type);
+        hashtable_init(&self->events, key_size * 2, key_size, NULL, 
+            key_compare == NULL ? &__key_compare_def : key_compare, 0);
+    }
 }
 
+bool __event_manager_is_initialized(event_manager_t *self) {
+    return hashtable_is_initialized(&self->events);
+}
 
 void event_manager_init(event_manager_t *self, datatype_t key_type, 
     int(*key_compare)(void *, void *)) {
     len_t key_size = get_datatype_size(key_type);
-    hashtable_init(self->events, key_size * 2, key_size, NULL, 
-        key_compare == NULL ? &__key_compare_def : key_compare, 0);
+    __event_manager_init_hash(self, key_type, key_compare);
     self->count = 0;
     self->auto_create = true;
     self->impl = NULL;
 }
 
 event_t *event_manager_add_event(event_manager_t *self, void *id) {
-    if (self->events == NULL) {
+    if (!__event_manager_is_initialized(self)) {
         error(CODE_NULL_REF, "event_manager uninitialized");
         return NULL;
     }
     event_t *event = event_create();
-    if (hashtable_insert(self->events, id, event) == CODE_SUCCESS) {
+    if (hashtable_insert(&self->events, id, event) == CODE_SUCCESS) {
         self->count++;
         return event;
     } else {
@@ -113,10 +117,10 @@ event_t *event_manager_add_event(event_manager_t *self, void *id) {
 }
 
 code_t event_manager_remove_event(event_manager_t *self, void *id) {
-    if (self->events == NULL) {
+    if (!__event_manager_is_initialized(self)) {
         return error(CODE_NULL_REF, "event_manager uninitialized");
     }
-    if (hashtable_remove(self->events, id) == CODE_SUCCESS) {
+    if (hashtable_remove(&self->events, id) == CODE_SUCCESS) {
         self->count--;
     } else {
         return error(CODE_KEY_NOT_FOUND, "event_manager_remove_event failed to find event for id %p", id);
@@ -124,9 +128,11 @@ code_t event_manager_remove_event(event_manager_t *self, void *id) {
 }
 
 code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_d callback) {
-    event_t *event = hashtable_get(self->events, id);
-    if (event == NULL && self->auto_create) {
-        event = event_manager_add_event(self, id);
+    event_t *event = NULL;
+    if (!hashtable_try_get(&self->events, id, (void**)&event)) {
+        if (self->auto_create) {
+            event = event_manager_add_event(self, id);
+        }
     }
     if (event != NULL) {
         return event_subscribe(event, callback);
@@ -136,7 +142,7 @@ code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_d
 }
 
 bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_d callback) {
-    event_t *event = hashtable_get(self->events, id);
+    event_t *event = hashtable_get(&self->events, id);
     if (event != NULL) {
         return event_unsubscribe(event, callback);
     } else {
@@ -145,15 +151,15 @@ bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_d
 }
 
 void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args) {
-    event_t *event = hashtable_get(self->events, id);
+    event_t *event = hashtable_get(&self->events, id);
     if (event != NULL) {
         event_emit(event, sender, args);
     }
 }
 
 void event_manager_dispose(event_manager_t *self) {
-    if (self->events != NULL) {
-        hashtable_dispose(self->events);
+    if (__event_manager_is_initialized(self)) {
+        hashtable_dispose(&self->events);
     }
     self->count = 0;
     self->impl = NULL;

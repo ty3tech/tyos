@@ -8,7 +8,7 @@ static code_t __dispose(syscomm_msg_t *msg);
 
 
 static syscomm_msg_def_t __msg_reg = {
-    .msg_type = SYSCOMM_MSG_TEMPLATE,
+    .msg_type = &SYSCOMM_MSG_TEMPLATE,
     .size = sizeof(syscomm_msg_TEMPLATE_t),
     .serialize = &__serialize,
     .deserialize = &__deserialize,
@@ -54,6 +54,6 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 }
 
 void sys_comm_msg_TEMPLATE_init(syscomm_msg_TEMPLATE_t *self, int TEMPLATE_FIELD) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_TEMPLATE, self);
+    sys_comm_msg_init(&self->base, &SYSCOMM_MSG_TEMPLATE, self);
     self->TEMPLATE_FIELD = TEMPLATE_FIELD;
 }

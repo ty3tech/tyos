@@ -1,12 +1,13 @@
 #pragma once
 
+// https://git.launchpad.net/hashit
 
 #include "t3/core.h"
 #include "t3/lib/hashit/hashit.h"
 
 
 typedef struct {
-    hash_t impl;
+    void *impl;
     unsigned int count;
 } hashtable_t;
 
@@ -19,6 +20,8 @@ int hashtable_insert(hashtable_t *self, void *key, void *data);
 int hashtable_remove(hashtable_t *self, void *key);
 int hashtable_replace(hashtable_t *self, void *key, void *newvalue);
 void *hashtable_get(hashtable_t *self, void *key);
+bool hashtable_contains(hashtable_t *self, void *key);
+bool hashtable_try_get(hashtable_t *self, void *key, void **value);
 int hashtable_dispose(hashtable_t *self);
 /* Accesors */
 void **hashtable_keys(hashtable_t *self);

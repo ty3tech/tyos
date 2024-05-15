@@ -29,7 +29,7 @@ typedef struct __event_t {
 } event_t;
 
 typedef struct {
-    hashtable_t *events;
+    hashtable_t events;
     unsigned int count;
     bool auto_create;
     void *impl;

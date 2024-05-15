@@ -337,3 +337,8 @@ code_t menu_update() {
 
     return CODE_SUCCESS;
 }
+
+code_t menu_exit() {
+    debug("exiting menu");
+    return CODE_SUCCESS;
+}

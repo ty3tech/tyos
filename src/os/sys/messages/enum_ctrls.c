@@ -8,7 +8,7 @@ static serialized_fields_t *__get_fields(syscomm_msg_t *msg);
 static code_t __dispose(syscomm_msg_t *msg);
 
 static syscomm_msg_def_t __msg_reg = {
-    .msg_type = SYSCOMM_MSG_ENUM_CTRLS,
+    .msg_type = &SYSCOMM_MSG_ENUM_CTRLS,
     .size = sizeof(syscomm_msg_enum_ctrls_t),
     .serialize = &__serialize,
     .deserialize = &__deserialize,
@@ -60,7 +60,7 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 
 void sys_comm_msg_enum_ctrls_init(syscomm_msg_enum_ctrls_t *self, 
     ctrl_id_t ctrl_info_cnt, ctrl_info_t *fields) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_ENUM_CTRLS, self);
+    sys_comm_msg_init(&self->base, &SYSCOMM_MSG_ENUM_CTRLS, self);
     self->ctrl_info_cnt = ctrl_info_cnt;
     self->ctrl_info = fields;
 }

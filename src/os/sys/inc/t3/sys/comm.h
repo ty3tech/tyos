@@ -11,10 +11,6 @@
 
 #define SYSCOMM_MSG_CTOR_PRI 2000
 
-typedef int syscomm_msg_type_t;
-
-#define SYSCOMM_MSG_NONE -1
-#define SYSCOMM_MSG_UNKNOWN -2
 
 // typedef enum {
 //     SYSCOMM_MSG_NONE,
@@ -25,7 +21,11 @@ typedef int syscomm_msg_type_t;
 
 struct __syscomm_msg;
 
-typedef unsigned int syscomm_msg_id_t;
+typedef id32_t *syscomm_msg_type_t;
+typedef id32_t syscomm_msg_id_t;
+
+#define SYSCOMM_MSG_NONE 0
+
 typedef code_t (*syscomm_msg_serializer_t)(void *impl, serializer_t *serializer);
 typedef code_t (*syscomm_msg_deserializer_t)(struct __syscomm_msg *msg, serializer_t *serializer);
 typedef serialized_fields_t *(*syscomm_msg_get_fields_t)(struct __syscomm_msg *msg);

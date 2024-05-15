@@ -30,6 +30,7 @@ endif()
 # create main executable
 t3_add_os_executable(gtrpal
     main.c
+    ids.c
 )
 
 # target_include_directories(gtrpal PRIVATE ${CMAKE_CURRENT_LIST_DIR})
