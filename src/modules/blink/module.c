@@ -39,7 +39,7 @@ void module_init(module_t *mod) {
 module_t *module_load(board_t *board) {
     mod.base.impl = &mod;
     mod.base.board = board;
-    mod.blink_pin = board_get_pin(board, 12);
+    mod.blink_pin = board_claim_pin(board, 12);
     mod.base.init = &module_init;
     mod.base.start = &module_run;
     mod.base.stop = &module_halt;

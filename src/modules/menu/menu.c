@@ -257,44 +257,36 @@ code_t menu_init() {
     debug("initializing uart");
 
     mod.comm_uart = board_get_uart(mod.base.sys->board, 1);
+    mod.comm_uart->tx = board_claim_pin(mod.base.sys->board, 4);
+    mod.comm_uart->rx = board_claim_pin(mod.base.sys->board, 5);
+    mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
+    mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
     uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
-    
+
     debug("initializing lcd");
     
     board = mod.base.sys->board;
     rot = &mod.rot;
 
-
-    // debug("creating shift_reg");
-    // sn74595_t *sr = sn74595_init(
-    //     &mod.sr, 
-    //     board_get_pin(board, 13), 
-    //     board_get_pin(board, 15), 
-    //     board_get_pin(board, 14), NULL, NULL, 1);
-    // sr->bit_order = BIT_ORDER_MSB;
-
     lcd_init_4pin(&mod.lcd, 
-        board_get_pin(board, 20), //en
+        board_claim_pin(board, 20), //en
         NULL,
         // board_get_pin(board, 18), //rw
-        board_get_pin(board, 21), //rs
-        board_get_pin(board, 16), //d4
-        board_get_pin(board, 17), //d5
-        board_get_pin(board, 18), //d6
-        board_get_pin(board, 19), //d7
+        board_claim_pin(board, 21), //rs
+        board_claim_pin(board, 16), //d4
+        board_claim_pin(board, 17), //d5
+        board_claim_pin(board, 18), //d6
+        board_claim_pin(board, 19), //d7
         true); 
     
-
     lcd = &mod.lcd;
-    // lcd_set_display(lcd, true, true, true);
-    // lcd_set_entry_mode(lcd, false, false);
-    // lcd_set_function(lcd, false, true, false);
     lcd_write(lcd, "loading...");
-    // lcd->text.set(lcd, "loading...");
 
     debug("initializing controls");
-    rot_init(&mod.rot, board_get_pin(board, 6), board_get_pin(board, 7), board_get_pin(board, 8), false);
-    // rot_init(&mod.rot, board_get_pin(board, 9), board_get_pin(board, 10), board_get_pin(board, 11), false);
+    rot_init(&mod.rot, 
+        board_claim_pin(board, 6), 
+        board_claim_pin(board, 7), 
+        board_claim_pin(board, 8), false);
 
     pot_init(&mod.pot1, board_get_adc(sys.board, 0), 0, 1.0, NULL);
     pot_init(&mod.pot2, board_get_adc(sys.board, 1), 0, 1.0, NULL);
@@ -306,12 +298,13 @@ code_t menu_init() {
 
     menu_hide();
 
+    debug("GPIO claims available:");
+    hw_claim_print(&sys.board->gpio_claims, false, true);
+
     return CODE_SUCCESS;
 }
 
 code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
-    
-
     *send = &mod.comm_uart->stream;
     *recv = &mod.comm_uart->stream;
 

@@ -20,6 +20,9 @@ __attribute__((weak)) void hal_uart_def_config(uart_config_t *config) {
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;
+    config->use_fifo = false;
+    config->cts = NULL;
+    config->rts = NULL;
 }
 
 void uart_def_config(uart_config_t *config) {

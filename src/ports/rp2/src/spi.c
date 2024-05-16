@@ -245,16 +245,16 @@ void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
 
         if (self->board != NULL) {
             if (self->mosi == NULL) {
-                self->mosi = board_get_pin(self->board, SPI_GET_DEF_MOSI(inst_num));
+                self->mosi = board_claim_pin(self->board, SPI_GET_DEF_MOSI(inst_num));
             }
             if (self->miso == NULL) {
-                self->miso = board_get_pin(self->board, SPI_GET_DEF_MISO(inst_num));
+                self->miso = board_claim_pin(self->board, SPI_GET_DEF_MISO(inst_num));
             }
             if (self->cs == NULL) {
-                self->cs = board_get_pin(self->board, SPI_GET_DEF_CS(inst_num));
+                self->cs = board_claim_pin(self->board, SPI_GET_DEF_CS(inst_num));
             }
             if (self->sck == NULL) {
-                self->sck = board_get_pin(self->board, SPI_GET_DEF_SCK(inst_num));
+                self->sck = board_claim_pin(self->board, SPI_GET_DEF_SCK(inst_num));
             }
         }
         

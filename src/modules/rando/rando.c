@@ -34,18 +34,18 @@ void rando_init() {
 
     debug("creating sn74595...");
     sn74595_init(&shift_reg, 
-        board_get_pin(sys.board, 6), 
-        board_get_pin(sys.board, 7), 
-        board_get_pin(sys.board, 14), 
+        board_claim_pin(sys.board, 6), 
+        board_claim_pin(sys.board, 7), 
+        board_claim_pin(sys.board, 14), 
         NULL, NULL, 1);
     
     debug("creating sn76489...");
     sn76489_init(&mod.synth, 
-        board_get_pin(sys.board, 17), 
+        board_claim_pin(sys.board, 17), 
         1600000, 
-        board_get_pin(sys.board, 16), 
-        board_get_pin(sys.board, 18), 
-        board_get_pin(sys.board, 19), 
+        board_claim_pin(sys.board, 16), 
+        board_claim_pin(sys.board, 18), 
+        board_claim_pin(sys.board, 19), 
         &shift_reg, 
         NULL);
     debug("created synth with tone range: %i - %i", mod.synth.min_tone, mod.synth.max_tone);

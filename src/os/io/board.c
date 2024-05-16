@@ -9,15 +9,83 @@
 
 //**** BOARD FUNCTIONS ****//
 // __attribute__((weak)) void hal_board_init(struct __board *self) { }
+static bool __is_claimed(inst_num_t inst_num, claims_mask_t *claims) {
+    return *claims & (1 << inst_num);
+}
 
-bool __try_claim(inst_num_t inst_num, claims_mask_t *claims, bool claim) {
-    if (*claims & (claim << inst_num)) {
+static bool __try_claim(inst_num_t inst_num, claims_mask_t *claims, bool claim) {
+    if (__is_claimed(inst_num, claims)) {
         return false;
     } else {
         *claims |= (claim << inst_num);
         return true;
     }
 }
+
+code_t hw_claim_request_any(hw_claim_t *self, inst_num_t *claim_out) {
+    for (inst_num_t i = self->min_allowed; i < self->max_allowed; i++) {
+        if (__try_claim(i, &self->mask, true)) {
+            claim_out = &i;
+            return CODE_SUCCESS;
+        }
+    }
+    return error(CODE_CLAIM_FAIL, "no resources available");
+}
+
+code_t hw_claim_request(hw_claim_t *self, inst_num_t inst_num) {
+    if (inst_num < self->min_allowed || inst_num > self->max_allowed) {
+        return error(CODE_CLAIM_FAIL, "resource %i is out of range", inst_num);
+    }
+
+    if (__try_claim(inst_num, &self->mask, true)) {
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_CLAIM_FAIL, "resource %i is already claimed", inst_num);
+    }
+}
+
+code_t hw_claim_release(hw_claim_t *claims, inst_num_t inst_num) {
+    if (__try_claim(inst_num, &claims->mask, false)) {
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_CLAIM_FAIL, "resource %i is not claimed", inst_num);
+    }
+}
+
+len_t hw_claim_available(hw_claim_t *claims) {
+    len_t count = 0;
+    for (inst_num_t i = claims->min_allowed; i < claims->max_allowed; i++) {
+        if (__is_claimed(i, &claims->mask) == false) {
+            count++;
+        }
+    }
+    return count;
+}
+
+len_t hw_claim_consumed(hw_claim_t *claims) {
+    len_t count = 0;
+    for (inst_num_t i = claims->min_allowed; i < claims->max_allowed; i++) {
+        if (__is_claimed(i, &claims->mask) != 0) {
+            count++;
+        }
+    }
+    return count;
+}
+
+void hw_claim_print(hw_claim_t *claims, bool claimed, bool available) {
+    for (inst_num_t i = claims->min_allowed; i < claims->max_allowed; i++) {
+        if (__is_claimed(i, &claims->mask)) {
+            if (claimed) {
+                debug("  -[%i] claimed", i);
+            }
+        } else {
+            if (available) {
+                debug("  +[%i] available", i);
+            }
+        }
+    }
+}
+
 
 board_t *board_create() {
     return hal_board_create();
@@ -32,6 +100,10 @@ code_t board_init(board_t *self, bool init_pgpio) {
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     self->uart_cnt = BOARD_UART_COUNT;
     self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
+
+    self->gpio_claims.mask = 0;
+    self->gpio_claims.min_allowed = 0;
+    self->gpio_claims.max_allowed = BOARD_PIN_COUNT;
 
     int i = 0;
 
@@ -95,10 +167,18 @@ code_t board_init(board_t *self, bool init_pgpio) {
     return CODE_SUCCESS;
 }
 
-__attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
+__attribute__((weak)) io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
     if (pin_num - self->start_pin < 0) {
-        raise_error_msgf("invalid pin: %i with start_pin: %i", pin_num, self->start_pin);
+        error(CODE_INVALID_PARAM, "invalid pin: %i with start_pin: %i", pin_num, self->start_pin);
+        return NULL;
     }
+    
+    code_t result = hw_claim_request(&self->gpio_claims, pin_num);
+    if (result != CODE_SUCCESS) {
+        error(result, "failed to claim io_pin %i", pin_num);
+        return NULL;
+    }
+
     return &self->gpio[pin_num - self->start_pin];
 }
 

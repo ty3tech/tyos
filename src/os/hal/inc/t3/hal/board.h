@@ -23,6 +23,7 @@ typedef struct __board {
     inst_num_t cpu_cnt;
     pin_number_t start_pin;
     io_pin_t gpio[BOARD_PIN_COUNT];
+    hw_claim_t gpio_claims;
     input_adc_t adc[BOARD_ADC_COUNT];
     uart_t uart[BOARD_UART_COUNT];
     spi_t spi[BOARD_SPI_COUNT];

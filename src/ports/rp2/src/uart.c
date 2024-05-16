@@ -138,11 +138,15 @@ code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     }
 
     int read = 0;
-
+    
     // while (read < size && (uart_is_readable(inst) || __wait_for_rx(uart, stream))) {
     while (read < size && uart_is_readable_within_us(inst, stream->cfg.timeout)) {
         if (max_size > 0 && read >= max_size) {
             return CODE_OVERFLOW;
+        }
+        if (uart_get_hw(inst)->dr & 0xf00) {
+            // overrun bit error
+            return error(CODE_OVERFLOW, "uart%i overrun error: dr=0x%x", uart->inst_num, uart_get_hw(inst)->dr);
         }
         byte_t b = uart_getc(inst);
         debug("  uart: read byte %i/%i: 0x%x", read, size, b);
@@ -253,6 +257,9 @@ void hal_uart_def_config(uart_config_t *config) {
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;
+    config->use_fifo = false;
+    config->cts = NULL;
+    config->rts = NULL;
 }
 
 code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
@@ -289,10 +296,10 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
 
     if (self->board != NULL) {
         if (self->tx == NULL) {
-            self->tx = board_get_pin(self->board, UART_GET_DEF_TX(inst_num));
+            self->tx = board_claim_pin(self->board, UART_GET_DEF_TX(inst_num));
         }
         if (self->rx == NULL) {
-            self->rx = board_get_pin(self->board, UART_GET_DEF_RX(inst_num));
+            self->rx = board_claim_pin(self->board, UART_GET_DEF_RX(inst_num));
         }
     }
 
@@ -310,9 +317,26 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     uart_set_translate_crlf(inst, false);
 
     UART_SET_INST(inst_num, self);
-    
-    uart_set_hw_flow(inst, false, false);
-    uart_set_fifo_enabled(inst, false);
+    bool use_cts = false;
+    bool use_rts = false;
+    if (self->config.cts != NULL) {
+        if (io_pin_set_function(self->config.cts->pin_num, IO_PIN_FUNC_UART)) {
+            debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
+            use_cts = true;
+        } else {
+            error(CODE_ERROR, "failed to set CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
+        }
+    }
+    if (self->config.rts != NULL) {
+        if (io_pin_set_function(self->config.rts->pin_num, IO_PIN_FUNC_UART)) {
+            debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
+            use_rts = true;
+        } else {
+            error(CODE_ERROR, "failed to set RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
+        }
+    }
+    uart_set_hw_flow(inst, use_cts, use_rts);
+    uart_set_fifo_enabled(inst, self->config.use_fifo);
 
     // these are the rp2 defaults, if config is different then update
     if (self->config.bit_size != SERIAL_DATABITS_8 || 

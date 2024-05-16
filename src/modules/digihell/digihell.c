@@ -257,12 +257,6 @@ void __on_syscomm_msg_received(void *sender, void *args) {
 }
 
 code_t digihell_get_streams(stream_t **send, stream_t **recv) {
-    debug("initializing uart_comm");
-    mod.uart_comm = board_get_uart(sys.board, 1);
-    mod.uart_comm->tx = board_get_pin(mod.base.sys->board, 8);
-    mod.uart_comm->rx = board_get_pin(mod.base.sys->board, 9);
-    uart_init_inst(mod.uart_comm, mod.uart_comm->inst_num);
-
     *send = &mod.uart_comm->stream;
     *recv = &mod.uart_comm->stream;
 
@@ -272,19 +266,13 @@ code_t digihell_get_streams(stream_t **send, stream_t **recv) {
 code_t digihell_init()
 {
     // led_init(&app.board.led_red, &app.board.base.gp22, true);
-    led_init(&mod.led_yellow, board_get_pin(sys.board, 21), false);
+    led_init(&mod.led_yellow, board_claim_pin(sys.board, 21), false);
 
-    
-    // __spectrum_analyzer_init(NULL);
-
-    // input_adc_t *adc0 = board_get_adc(sys.board, 0);
-    // input_adc_select(adc0);
-
-    // while (1) {
-    //     debug("adc0: %i", input_adc_read(adc0));
-    //     // __spectrum_analyzer_update(NULL);
-    //     sleep(100, TIME_PREC_MS);
-    // }
+    debug("initializing uart_comm");
+    mod.uart_comm = board_get_uart(sys.board, 1);
+    mod.uart_comm->tx = board_claim_pin(mod.base.sys->board, 8);
+    mod.uart_comm->rx = board_claim_pin(mod.base.sys->board, 9);
+    uart_init_inst(mod.uart_comm, mod.uart_comm->inst_num);
 
     debug("creating gtr source");
     gtr.base.impl = &gtr;
@@ -303,18 +291,18 @@ code_t digihell_init()
 
     debug("creating sn74595...");
     sn74595_init(&shift_reg,
-                 board_get_pin(sys.board, 6),
-                 board_get_pin(sys.board, 7),
-                 board_get_pin(sys.board, 14),
+                 board_claim_pin(sys.board, 6),
+                 board_claim_pin(sys.board, 7),
+                 board_claim_pin(sys.board, 14),
                  NULL, NULL, 1);
 
     debug("creating sn76489...");
     sn76489_init(&mod.synth,
-                 board_get_pin(sys.board, 17),
+                 board_claim_pin(sys.board, 17),
                  1600000,
-                 board_get_pin(sys.board, 16),
-                 board_get_pin(sys.board, 18),
-                 board_get_pin(sys.board, 19),
+                 board_claim_pin(sys.board, 16),
+                 board_claim_pin(sys.board, 18),
+                 board_claim_pin(sys.board, 19),
                  &shift_reg,
                  NULL);
     debug("created synth with tone range: %i - %i", mod.synth.min_tone, mod.synth.max_tone);
@@ -351,6 +339,9 @@ code_t digihell_init()
 
     event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_received);
     
+    debug("GPIO claims available:");
+    hw_claim_print(&sys.board->gpio_claims, false, true);
+
     return CODE_SUCCESS;
 }
 

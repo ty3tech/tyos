@@ -12,6 +12,9 @@ typedef struct {
     serial_databits_t bit_size;
     serial_parity_t parity;
     serial_stop_bits_t stop_bits;
+    bool use_fifo;
+    io_pin_t *cts;
+    io_pin_t *rts;
 } uart_config_t;
 
 typedef struct __uart {

@@ -24,6 +24,12 @@ typedef unsigned char inst_num_t;
 typedef unsigned int claims_mask_t;
 
 
+typedef struct {
+    claims_mask_t mask;
+    inst_num_t min_allowed;
+    inst_num_t max_allowed;
+} hw_claim_t;
+
 typedef enum {
     // success codes
     CODE_SUCCESS = 0,
