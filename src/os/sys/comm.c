@@ -1,6 +1,7 @@
 #include "t3/log.h"
 #include "t3/serialization.h"
 #include "t3/sys/comm.h"
+#include "t3/io/irq.h"
 #include "t3/sys/os.h"
 #include <assert.h>
 #include "t3/shared/hash.h"
@@ -25,6 +26,7 @@ bytes_t __serializer_data = {
     .buf = __serializer_buf,
     .size = MSG_BUF_SIZE,
 };
+stream_t __serializer_stream = {0};
 
 serialized_fields_t __syscomm_msg_fields = {
     .fields = (serialized_field_t[]) {
@@ -114,9 +116,9 @@ void __dispose_msg(syscomm_msg_t *msg) {
 }
 
 void __on_syscomm_irq_rx(void *sender, void *args) {
-    debug("__on_uart_rx");
-
+    irq_disable(sys.comm.recv->irq_rx);
     sys_comm_receive(&sys.comm);
+    irq_enable(sys.comm.recv->irq_rx);
 }
 
 void sys_comm_init(syscomm_t *comm) {
@@ -133,18 +135,20 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
 
     comm->send = send;
     comm->recv = recv;
-    
-    serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
 
-    if (comm->recv->irq_rx != NULL) {
-        comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
+    bin_stream_init(&__serializer_stream, &__serializer_data, NULL, true);
+    
+    serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, &__serializer_stream);
+
+    // if (comm->recv->irq_rx != NULL) {
+    //     comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
         
-        if (comm->use_irq_receive && try(event_subscribe(&comm->recv->irq_rx->on_trigger, __on_syscomm_irq_rx))) {
-            debug("syscomm irq enabled");
-        } else {
-            debug("syscomm irq disabled");
-        }
-    }
+    //     if (comm->use_irq_receive && try(event_subscribe(&comm->recv->irq_rx->on_trigger, __on_syscomm_irq_rx))) {
+    //         debug("syscomm irq enabled");
+    //     } else {
+    //         debug("syscomm irq disabled");
+    //     }
+    // }
 
     return CODE_SUCCESS;
 }
@@ -282,16 +286,24 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     debug("sending syscomm_msg type=%i, is_rsp=%i", msg->type, msg->is_response);
 
     msg->src_sys_id = sys.id;
-    bytes_t *data = syscomm_msg_serialize(msg, &__msg_serializer);
+    // bytes_t *data = syscomm_msg_serialize(msg, &__msg_serializer);
+    syscomm_msg_serialize(msg, &__msg_serializer);
 
-    if (data != NULL && data->buf != NULL && data->size > 0) {
-        debug("sent syscomm message, type=%i, size=%i, data=%s", msg->type, data->size, data->buf);
-        // int written = comm->send->write(comm->send, data->buf, data->size);
-        return CODE_SUCCESS;
+    if (__msg_serializer.pos > 0) {
+        debug("writing syscomm_msg, size=%ibytes", __msg_serializer.pos);
+        return comm->send->write(comm->send, __serializer_buf, __msg_serializer.pos);
     } else {
-        error(CODE_ERROR, "failed to serialize syscomm message");
-        return CODE_ERROR;
+        return error(CODE_ERROR, "failed to serialize syscomm message");
     }
+    
+    // if (data != NULL && data->buf != NULL && data->size > 0) {
+    //     debug("sent syscomm message, type=%i, size=%i, data=%s", msg->type, data->size, data->buf);
+    //     // int written = comm->send->write(comm->send, data->buf, data->size);
+    //     return CODE_SUCCESS;
+    // } else {
+    //     error(CODE_ERROR, "failed to serialize syscomm message");
+    //     return CODE_ERROR;
+    // }
 }
 
 code_t sys_comm_update(syscomm_t *comm) {

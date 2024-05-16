@@ -176,18 +176,20 @@ code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
 
     len_t written = 0;
 
-    while (written < size && (uart_is_writable(inst) || __wait_for_tx(uart, stream))) {
-        if (max_size > 0 && written >= max_size) {
-            return CODE_OVERFLOW;
-        }
-        char b = *((byte_t *)pdata + written++);
-        uart_putc(inst, b);
-        uart_tx_wait_blocking(inst);
-        debug("  uart: wrote byte %i/%i: 0x%x", written - 1, size, b);
-    }
-    if (written < size) {
-        return CODE_TIMEOUT;
-    }
+    uart_write_blocking(inst, pdata, size);
+
+    // while (written < size && (uart_is_writable(inst) || __wait_for_tx(uart, stream))) {
+    //     if (max_size > 0 && written >= max_size) {
+    //         return CODE_OVERFLOW;
+    //     }
+    //     char b = *((byte_t *)pdata + written++);
+    //     uart_putc(inst, b);
+    //     uart_tx_wait_blocking(inst);
+    //     debug("  uart: wrote byte %i/%i: 0x%x", written - 1, size, b);
+    // }
+    // if (written < size) {
+    //     return CODE_TIMEOUT;
+    // }
 
     return CODE_SUCCESS;
 }
@@ -358,13 +360,23 @@ void hal_uart_configure(uart_t *self) {
     uart_set_format(inst, self->config.bit_size, self->config.stop_bits, (uart_parity_t)self->config.parity);
 }
 
-code_t uart_irq_rx_enable(irq_t *irq) {
+code_t uart_irq_rx_enable(irq_t *irq, bool enable) {
     uart_t *self = irq->impl;
     uart_inst_t *inst = self->impl;
     self->irq_rx.enabled = true;
     irq_set_exclusive_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
     irq_set_priority(UART_IRQ(self->inst_num), self->irq_rx.priority);
     irq_set_enabled(UART_IRQ(self->inst_num), true);
-    uart_set_irq_enables(inst, true, false);
+    uart_set_irq_enables(inst, enable, false);
+    return CODE_SUCCESS;
+}
+
+code_t uart_irq_rx_disable(irq_t *irq) {
+    uart_t *self = irq->impl;
+    uart_inst_t *inst = self->impl;
+    self->irq_rx.enabled = false;
+    irq_set_enabled(UART_IRQ(self->inst_num), false);
+    irq_remove_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
+    uart_set_irq_enables(inst, false, false);
     return CODE_SUCCESS;
 }

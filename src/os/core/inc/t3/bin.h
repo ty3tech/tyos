@@ -110,4 +110,7 @@ code_t bin_read_int32(bin_reader_t *self, int *out);
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size);
 code_t bin_write_byte(bin_writer_t *self, byte_t value);
 
+stream_t *bin_stream_create(len_t size, bool auto_expand, bool async);
+void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, bool auto_expand);
+
 

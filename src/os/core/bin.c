@@ -225,3 +225,90 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
 code_t bin_write_byte(bin_writer_t *self, byte_t value) {
     return bin_write(self, &value, 1);
 }
+
+
+
+// BIN_STREAM
+static code_t __bin_stream_read_byte(stream_t *stream, byte_t *b) {
+    bin_reader_t *reader = stream->input;
+    return bin_read_byte_into(reader, b);
+}
+
+static code_t __bin_stream_write_byte(stream_t *stream, byte_t *b) {
+    bin_writer_t *writer = stream->input;
+    return bin_write_byte(writer, *b);
+}
+
+static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
+    bin_reader_t *reader = stream->input;
+    return bin_read_into(reader, pdata, size);
+}
+
+static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
+    bin_writer_t *writer = stream->input;
+    return bin_write(writer, pdata, size);
+}
+
+static bool __bin_stream_can_read(stream_t *stream) {
+    bin_reader_t *reader = stream->input;
+    return reader->pos < reader->len || reader->auto_expand;
+}
+
+static bool __bin_stream_can_write(stream_t *stream) {
+    bin_writer_t *writer = stream->input;
+    return writer->pos < writer->len || writer->auto_expand;
+}
+
+static bool __bin_stream_can_seek(stream_t *stream) {
+    return true;
+}
+
+stream_t *bin_stream_create(len_t size, bool auto_expand, bool async) {
+    stream_t *stream = talloc(sizeof(stream_t));
+    bytes_t *read_or_shared_buf = NULL;
+    bytes_t *write_or_null_buf = NULL;
+
+
+    
+    stream_init(stream);
+
+    if (async) {
+        // async means stream can have read and write operations going at 
+        // the same time because they have independent buffers
+        read_or_shared_buf = bytes_alloc(size);
+        write_or_null_buf = bytes_alloc(size);
+    } else {
+        // synchronous stream means it can't read and write at the same time
+        // because it shares a buffer
+        bytes_t *buf = bytes_alloc(size);
+        read_or_shared_buf = buf;
+        write_or_null_buf = buf;
+    }
+
+    bin_stream_init(stream, read_or_shared_buf, write_or_null_buf, auto_expand);
+
+    return stream;
+}
+
+void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, bool auto_expand) {
+    stream_init(stream);
+
+    if (write_or_null_buf != NULL) {
+        // async means stream can have read and write operations going at 
+        // the same time because they have independent buffers
+        stream->input = bin_reader_create(read_or_shared_buf, 0, auto_expand);
+        stream->output = bin_writer_create(write_or_null_buf, 0, auto_expand);
+    } else {
+        // synchronous stream means it can't read and write at the same time
+        // because it shares a buffer
+        stream->input = bin_reader_create(read_or_shared_buf, 0, auto_expand);
+        stream->output = bin_writer_create(read_or_shared_buf, 0, auto_expand);
+    }
+    
+    stream->read_byte = &__bin_stream_read_byte;
+    stream->write_byte = &__bin_stream_write_byte;
+    stream->read = &__bin_stream_read;
+    stream->write = &__bin_stream_write;
+    stream->can_read = &__bin_stream_can_read;
+    stream->can_write = &__bin_stream_can_write;
+}

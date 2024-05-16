@@ -11,7 +11,10 @@
 irq_t *irq_create(int id, irq_type_t type, irq_handler_t handler);
 void irq_init(irq_t *self, int id, irq_type_t type, irq_handler_t handler);
 code_t irq_enable(irq_t *self);
+code_t irq_disable(irq_t *self);
 
+
+// TODO: get rid of these (from controls.c)
 void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
 void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
 

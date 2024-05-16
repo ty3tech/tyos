@@ -26,7 +26,23 @@ code_t hal_irq_enable(irq_t *self) {
         // DMA IRQ enable
     }
 
-    return CODE_INVALID_TYPE;
+    return CODE_UNIMPLEMENTED;
+}
+
+code_t hal_irq_disable(irq_t *self) {
+    if (self->type == IRQ_TYPE_UART_RX) {
+        return uart_irq_rx_disable(self);
+    } else if (self->type == IRQ_TYPE_SPI_RX) {
+        // return spi_irq_rx_disable(self);
+    } else if (self->type == IRQ_TYPE_I2C_RX) {
+
+    } else if (self->type == IRQ_TYPE_GPIO) {
+        // GPIO IRQ disable
+    } else if (self->type == IRQ_TYPE_DMA) {
+        // DMA IRQ disable
+    }
+
+    return CODE_UNIMPLEMENTED;
 }
 
 //**** IRQ EVENTS ****//

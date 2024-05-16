@@ -36,6 +36,7 @@ typedef struct __irq {
 
 extern void hal_irq_init(struct __irq *self);
 extern code_t hal_irq_enable(struct __irq *self);
+extern code_t hal_irq_disable(irq_t *self);
 
 // TODO: these should just be GPIO events using the same type system as other irq
 extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);

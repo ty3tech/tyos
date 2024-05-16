@@ -22,8 +22,14 @@ code_t irq_enable(irq_t *self) {
     return hal_irq_enable(self);
 }
 
+code_t irq_disable(irq_t *self) {
+    return hal_irq_disable(self);
+}
+
+
 
 //** IRQ **//
+// TODO: get rid of these (from controls.c)
 #ifdef HAL_CAPS_IRQ
 void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
     hal_io_irq_configure(pin_num, event_mask, enabled, handler);
