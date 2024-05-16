@@ -113,6 +113,12 @@ void __dispose_msg(syscomm_msg_t *msg) {
     }
 }
 
+void __on_syscomm_irq_rx(void *sender, void *args) {
+    debug("__on_uart_rx");
+
+    sys_comm_receive(&sys.comm);
+}
+
 void sys_comm_init(syscomm_t *comm) {
     debug("sys_comm_init");
     comm->use_irq_receive = false;
@@ -129,6 +135,16 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
     comm->recv = recv;
     
     serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
+
+    if (comm->recv->irq_rx != NULL) {
+        comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
+        
+        if (comm->use_irq_receive && try(event_subscribe(&comm->recv->irq_rx->on_trigger, __on_syscomm_irq_rx))) {
+            debug("syscomm irq enabled");
+        } else {
+            debug("syscomm irq disabled");
+        }
+    }
 
     return CODE_SUCCESS;
 }
