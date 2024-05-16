@@ -171,6 +171,7 @@ code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
             return CODE_OVERFLOW;
         }
         char b = *((byte_t *)pdata + written++);
+        uart_putc(inst, b);
         uart_tx_wait_blocking(inst);
         debug("  uart: wrote byte %i/%i: 0x%x", written - 1, size, b);
     }

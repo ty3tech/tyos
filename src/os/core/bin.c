@@ -1,7 +1,7 @@
 #include "t3/bin.h"
 #include "t3/log.h"
 
-len_t get_datatype_size(datatype_t datatype, len_t size_hint) {
+len_t datatype_get_size(datatype_t datatype, len_t size_hint) {
     switch (datatype) {
         case DATATYPE_STRING:
         case DATATYPE_BLOB:
@@ -36,7 +36,37 @@ len_t get_datatype_size(datatype_t datatype, len_t size_hint) {
         case DATATYPE_DOUBLE:
             return 8;
         default:
+            if (datatype_is_len(datatype)) {
+                return (datatype - DATATYPE_LEN) / 8;
+            }
             return size_hint;
+    }
+}
+
+bool datatype_is_len(datatype_t datatype) {
+    return datatype >= DATATYPE_LEN && datatype <= DATATYPE_LEN64;
+}
+
+len_t datatype_get_len(datatype_t len_datatype, void *plen_value) {
+    if (len_datatype == DATATYPE_LEN8) {
+        return *(unsigned char *)plen_value;
+    } else if (len_datatype == DATATYPE_LEN16) {
+        return *(unsigned short *)plen_value;
+    } else if (len_datatype == DATATYPE_LEN32) {
+        return *(unsigned int *)plen_value;
+    } else {
+        error(CODE_INAVLID_DATATYPE, "datatype_get_len: invalid datatype=%i", len_datatype);
+        return 0;
+    }
+}
+
+len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size) {
+    len_t len = datatype_get_len(len_datatype, plen_value);
+
+    if (len == 0) {
+        return 0;
+    } else {
+        return len * member_size;
     }
 }
 
@@ -93,7 +123,7 @@ void bin_writer_reset(bin_writer_t *self, len_t len) {
 }
 
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue) {
-    len_t size = get_datatype_size(datatype, 0);
+    len_t size = datatype_get_size(datatype, 0);
     if (size > 0) {
         return bin_read_into(self, pvalue, size);
     } else {
@@ -103,7 +133,7 @@ code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pva
 }
 
 bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype) {
-    len_t size = get_datatype_size(datatype, 0);
+    len_t size = datatype_get_size(datatype, 0);
     if (size > 0) {
         return bin_read(self, size);
     } else {

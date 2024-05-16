@@ -14,20 +14,35 @@ static code_t __validate_code(serializer_t *self, code_t code) {
     return code;
 }
 
+void __capture_next_len(serializer_t *self, datatype_t datatype, void *pvalue, const char *field_name, const char *action) {
+    self->__next_len.len_type = datatype;
+    self->__next_len.len_data = pvalue;
+    len_t dt_len = datatype_get_len(self->__next_len.len_type, self->__next_len.len_data);
+    debug("serializer[%i].%s: field %s captured next_len=%i", self->job_id, action, field_name, dt_len);
+}
+
+void __reset_next_len(serializer_t *self) {
+    self->__next_len.len_type = DATATYPE_NULL;
+    self->__next_len.len_data = NULL; // TODO: free?
+}
+
 code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
     if (self->state != SERIALIZER_STATE_WRITE && self->state != SERIALIZER_STATE_BEGIN_WRITE) {
         return error(CODE_INAVLID_STATE, "serializer[%i].error: invalid state=%i", self->job_id, self->state);
     }
     
-    self->state = SERIALIZER_STATE_WRITE;
-    code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
-    if (result == CODE_SUCCESS) {
-        debug("serializer[%i].write (%ibytes): pos=%i, %s=0x%x", self->job_id, size, self->pos, field_name, *(int *)pvalue);
-        self->pos += size;
+    if (size > 0) {
+        self->state = SERIALIZER_STATE_WRITE;
+        code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
+        if (result == CODE_SUCCESS) {
+            debug("serializer[%i].write (%ibytes): pos=%i, %s=0x%x", self->job_id, size, self->pos, field_name, *(int *)pvalue);
+            self->pos += size;
+        }
+        return result;
+    } else {
+        info("serializer[%i].write: skipping empty field=%s", self->job_id, field_name);
+        return CODE_SUCCESS;
     }
-    
-    
-    return result;
 }
 
 code_t __serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
@@ -65,6 +80,8 @@ void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream
     self->size = 0;
     self->reader = reader;
     self->writer = writer;
+    self->__next_len.len_type = DATATYPE_NULL;
+    self->__next_len.len_data = NULL;
     
     if (data == NULL) {
         self->data = bytes_alloc(SERIALIZER_DEF_BUF_SIZE);
@@ -97,15 +114,37 @@ bytes_t *serializer_end_write(serializer_t *self) {
     return bytes_view(self->data, 0, self->pos);
 }
 
-code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
+code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size, len_t len) {
     self->state = SERIALIZER_STATE_WRITE;
-    len_t dt_size = get_datatype_size(datatype, size);
+    len_t dt_size = datatype_get_size(datatype, size);
     if (dt_size > 0) {
         if (dt_size != size) {
-            error(CODE_ERROR, "serializer[%i].write: ERROR: datatype size mismatch: %i != %i", self->job_id, dt_size, size);
+            error(CODE_ERROR, "serializer[%i].write: ERROR: datatype size mismatch: %i != %i, field=%s, pvalue=0x%x", self->job_id, dt_size, size, field_name, pvalue);
             return CODE_ERROR;
         }
-        return __serializer_write(self, field_name, datatype, pvalue, size);
+
+        if (self->__next_len.len_type != DATATYPE_NULL) {
+            // read the length of the following data, ensure it agrees with provided len
+            len_t dt_len = datatype_get_len(self->__next_len.len_type, self->__next_len.len_data);
+            if (len != dt_len) {
+                error(CODE_ERROR, "serializer[%i].write: ERROR: len mismatch: len=%i != dt_len=%i, field=%s, pvalue=0x%x", self->job_id, len, dt_len, field_name, pvalue);
+            } else {
+                debug("serializer[%i].write: field %s dt_len=%i matches len=%i", self->job_id, field_name, dt_len, len);
+            }
+            __reset_next_len(self);
+        } else if (len > 1) {
+            // write the length of the following data
+            error(CODE_INAVLID_STATE, "serializer[%i].write: ERROR: len=%i > 0 but __next_len is not set by previous field. field=%s, pvalue=0x%x", self->job_id, len, field_name, pvalue);
+        }
+
+        code_t result = __serializer_write(self, field_name, datatype, pvalue, size * len);
+
+        if (datatype_is_len(datatype)) {
+            // write the length of the following data
+            __capture_next_len(self, datatype, pvalue, field_name, "write");
+        }
+
+        return result;
     } else {
         // TODO: non-primitive types
         return CODE_UNIMPLEMENTED;
@@ -113,7 +152,7 @@ code_t serializer_write(serializer_t *self, const char *field_name, datatype_t d
 }
 
 code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
-    return serializer_write(self, field->name, field->type, field->pvalue, field->size);
+    return serializer_write(self, field->name, field->type, field->pvalue, field->size, field->len);
 }
 
 code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields) {
@@ -145,16 +184,30 @@ code_t serializer_begin_read(serializer_t *self) {
     return CODE_SUCCESS;
 }
 
-code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype, void *pvalue, len_t size) {
+code_t serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
     self->state = SERIALIZER_STATE_READ;
-    len_t dt_size = get_datatype_size(datatype, 0);
+    len_t dt_size = datatype_get_size(datatype, 0);
 
     if (size > 0) {
         if (dt_size != size) {
-            error(CODE_ERROR, "serializer[%i].write: ERROR: datatype size mismatch: %i != %i", self->job_id, dt_size, size);
+            error(CODE_ERROR, "serializer[%i].read: ERROR: datatype size mismatch: %i != %i, field=%s, pvalue=0x%x", self->job_id, dt_size, size, field_name, pvalue);
             return CODE_ERROR;
-        } else {
-            return __serializer_read(self, key, datatype, pvalue, size);
+        }
+
+        if (self->__next_len.len_type != DATATYPE_NULL) {
+            // read the length of the following data
+            len_t dt_len = datatype_get_len(self->__next_len.len_type, self->__next_len.len_data);
+            len_t member_size = size;
+            size = datatype_calc_size(self->__next_len.len_type, self->__next_len.len_data, size);
+            __reset_next_len(self);
+            debug("calculated size %i for field %s based on len=%i, member_size=%i", size, field_name, dt_len, member_size);
+        }
+        
+        code_t result = __serializer_read(self, field_name, datatype, pvalue, size);
+
+        if (datatype_is_len(datatype)) {
+            // write the length of the following data
+            __capture_next_len(self, datatype, pvalue, field_name, "read");
         }
     } else {
         // TODO: non-primitive types

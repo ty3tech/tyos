@@ -28,11 +28,11 @@ bytes_t __serializer_data = {
 
 serialized_fields_t __syscomm_msg_fields = {
     .fields = (serialized_field_t[]) {
-        { .name = "src_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 0, .pvalue = NULL },
-        { .name = "dst_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 0, .pvalue = NULL },
-        { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_id_t), .len = 0, .pvalue = NULL },
-        { .name = "type", .type = DATATYPE_UINT8, .size = sizeof(syscomm_msg_type_t), .len = 0, .pvalue = NULL },
-        { .name = "timestamp", .type = DATATYPE_UINT64, .size = sizeof(ticks_t), .len = 0, .pvalue = NULL },
+        { .name = "src_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 1, .pvalue = NULL },
+        { .name = "dst_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 1, .pvalue = NULL },
+        { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_id_t), .len = 1, .pvalue = NULL },
+        { .name = "type", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_type_t), .len = 1, .pvalue = NULL },
+        { .name = "timestamp", .type = DATATYPE_UINT64, .size = sizeof(ticks_t), .len = 1, .pvalue = NULL },
     },
     .count = 5,
 };
@@ -180,7 +180,7 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     }
 
     serializer_begin_write(serializer, __calc_msg_size(reg, msg->impl));
-    serializer_write(serializer, "__head__", DATATYPE_UINT32, &__msg_header, sizeof(__msg_header));
+    serializer_write(serializer, "__head__", DATATYPE_UINT32, &__msg_header, sizeof(__msg_header), 1);
     serializer_write_fields(serializer, __syscomm_msg_get_fields(msg));
 
     if (reg->get_fields != NULL) {
@@ -190,7 +190,7 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
         warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     }
     
-    serializer_write(serializer, "__end__", DATATYPE_UINT32, &__msg_footer, sizeof(__msg_footer));
+    serializer_write(serializer, "__end__", DATATYPE_UINT32, &__msg_footer, sizeof(__msg_footer), 1);
 
     bytes_t *result = serializer_end_write(serializer);
 

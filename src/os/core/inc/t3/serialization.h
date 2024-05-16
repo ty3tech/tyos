@@ -44,6 +44,7 @@ typedef struct {
     len_t pos;
     len_t size;
     serializer_state_t state;
+    datatype_len_t __next_len;
 } serializer_t;
 
 
@@ -51,12 +52,12 @@ len_t serialized_fields_size(serialized_fields_t *fields);
 
 void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer);
 code_t serializer_begin_write(serializer_t *self, len_t size);
-code_t serializer_write(serializer_t *self, const char *name, datatype_t datatype, void *pvalue, unsigned int size);
+code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size, len_t len);
 code_t serializer_write_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields);
 bytes_t *serializer_end_write(serializer_t *self);
 code_t serializer_begin_read(serializer_t *self);
-code_t serializer_read(serializer_t *self, const char *key, datatype_t datatype, void *pvalue, len_t size);
+code_t serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size);
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields);
 code_t serializer_end_read(serializer_t *self);

@@ -27,4 +27,6 @@ void pico_board_init(pico_board_t *self) {
     board_init(&self->base, true);
 
     uart_set_fifo_enabled(uart1, true);
+
+    sleep_ms(100);
 }

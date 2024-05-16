@@ -116,8 +116,8 @@ void __lcd_ddram_addr(lcd_t *self, unsigned char addr) {
             return;
         }
 
-    debug("setting lcd ddram addr to %x", addr);
-        __lcd_send_cmd(self, 0b10000000 | addr);
+    // debug("setting lcd ddram addr to %x", addr);
+    __lcd_send_cmd(self, 0b10000000 | addr);
 }
 
 void __lcd_cgram_addr(lcd_t *self, uint8_t addr) {
