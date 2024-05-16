@@ -1,5 +1,7 @@
 beginsection("T3_OS")
 
+t3_add_include_paths(${CMAKE_CURRENT_LIST_DIR})
+
 include(${CMAKE_CURRENT_LIST_DIR}/os_caps.cmake)
 
 macro(t3_add_os_module mod_name)

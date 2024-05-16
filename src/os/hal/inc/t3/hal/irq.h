@@ -3,7 +3,6 @@
 #include "t3/hal/core.h"
 #include "t3/hal/io.h"
 // TODO: hal shouldn't be allowed to reference core directly
-#include "t3/events.h"
 
 
 
@@ -29,7 +28,7 @@ typedef struct __irq {
     irq_handler_t handler;
     impl_t impl;
     // TODO: hal shouldn't be allowed to reference core directly
-    event_t on_trigger;
+    struct __event_t on_trigger;
 } irq_t;
 
 

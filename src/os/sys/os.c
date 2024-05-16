@@ -2,6 +2,7 @@
 #include "t3/log.h"
 #include "t3/sys/os.h"
 #include "t3/sys/modules.h"
+#include "t3/io/irq.h"
 
 sys_t sys;
 proc_t main_proc;
@@ -65,6 +66,16 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
 
     if (try(__load_modules()) &&
         try(main_proc.proc_init(&main_proc))) {
+        
+        if (sys.comm.recv->irq_rx != NULL) {
+            sys.comm.use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
+
+            if (sys.comm.use_irq_receive) {
+                debug("syscomm irq enabled");
+            } else {
+                debug("syscomm irq disabled");
+            }
+        }
         
         code_t result;
 

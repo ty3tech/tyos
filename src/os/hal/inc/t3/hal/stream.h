@@ -2,6 +2,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/time.h"
+#include "t3/hal/irq.h"
 
 
 typedef enum {
@@ -36,6 +37,8 @@ typedef struct {
 typedef struct __stream {
     void *input;
     void *output;
+    irq_t *irq_rx;
+    irq_t *irq_tx;
     stream_config_t cfg;
     stream_state_t state;
     stream_read_byte_t read_byte;

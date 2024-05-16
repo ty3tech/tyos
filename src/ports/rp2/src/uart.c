@@ -347,6 +347,8 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
 
     __uart_irq_init(self);
 
+    self->stream.irq_rx = &self->irq_rx;
+
     return CODE_SUCCESS;
 }
 

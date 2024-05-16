@@ -46,20 +46,4 @@ code_t main_exit(proc_t *proc) {
 
 int main(void *args) {
     return sys_init(&main_init, &main_update);
-    // module = sys.modules;
-
-    // module_start(module);
-    // sys.state = OS_STATE_RUNNING;
-
-    // debug("entering main loop");
-
-    // while (sys.state == OS_STATE_RUNNING) {
-    //     main_update();
-    // }
-
-    // sys.state = OS_STATE_STOPPING;
-
-    // sys.state = OS_STATE_STOPPED;
-
-    // return main_proc.retval;
 }

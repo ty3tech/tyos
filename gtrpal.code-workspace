@@ -81,7 +81,8 @@
 			"enum_ctrls.h": "c",
 			"__template.h": "c",
 			"get_props.h": "c",
-			"ids.h": "c"
+			"ids.h": "c",
+			"typeinfo": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

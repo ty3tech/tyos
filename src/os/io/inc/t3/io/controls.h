@@ -57,7 +57,7 @@ make_event(Tret, Tctrl##_##name, struct __##Tctrl##_##ctrl sender)
 #define ctrl_event(Tctrl, name) \
     Tctrl##_##name##_e name
 
-make_ctrl_event(void, btn, pressed);
+// make_ctrl_event(void, btn, pressed);
 
 struct __ctrl;
 typedef void(*ctrl_update_handler_d)(struct __ctrl *ctrl, stopwatch_t *clock);

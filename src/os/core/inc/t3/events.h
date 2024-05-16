@@ -8,25 +8,16 @@
 
 
 // TODO: macro based event creation with typed handlers
-#define make_event(Tret, name, Targs...) \
-typedef struct __##name##_event { \
-    uint8_t subscribers; \
-    Tret(**callbacks)(Targs); \
-} name##_e
+// #define make_event(Tret, name, Targs...) \
+// typedef struct __##name##_event { \
+//     uint8_t subscribers; \
+//     Tret(**callbacks)(Targs); \
+// } name##_e
 
-#define event(name) \
-    name##_e name
+// #define event(name) \
+//     name##_e name
 
 
-
-typedef void (*event_callback_d)(void *sender, void *args);
-
-typedef struct __event_t {
-    uint32_t subscribers;
-    event_callback_d *callbacks;
-    // void(**callbacks)(void *sender, void *args);
-    // event_callback_t *callbacks;
-} event_t;
 
 typedef struct {
     hashtable_t events;

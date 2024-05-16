@@ -2,6 +2,7 @@
 #include "t3/sys/os.h"
 #include "t3/io/sn74595.h"
 #include "t3/sys/messages.h"
+#include "t3/io/irq.h"
 
 
 #define MENU_ITEM_COUNT 3
@@ -261,6 +262,7 @@ code_t menu_init() {
     mod.comm_uart->rx = board_claim_pin(mod.base.sys->board, 5);
     mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
     mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
+    mod.comm_uart->config.use_fifo = true;
     uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
 
     debug("initializing lcd");
