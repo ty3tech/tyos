@@ -33,9 +33,12 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
     
     if (size > 0) {
         self->state = SERIALIZER_STATE_WRITE;
+        byte_t value[size];
+        memcpy(value, pvalue, size);
+
+        debug("serializer[%i].write (%ibytes): pos=%i, field=%s, value=0x%x", self->job_id, size, self->pos, field_name, value);
         code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
         if (result == CODE_SUCCESS) {
-            debug("serializer[%i].write (%ibytes): pos=%i, %s=0x%x", self->job_id, size, self->pos, field_name, *(int *)pvalue);
             self->pos += size;
         }
         return result;
@@ -50,14 +53,22 @@ code_t __serializer_read(serializer_t *self, const char *field_name, datatype_t 
         return error(CODE_INAVLID_STATE, "serializer[%i].error: invalid state=%i", self->job_id, self->state);
     }
 
-    self->state = SERIALIZER_STATE_READ;
-    code_t result = __validate_code(self, self->reader->read(self->reader, pvalue, size));
-    if (result == CODE_SUCCESS) {
-        debug("serializer[%i].read (%ibytes): pos=%i, %s=%i", self->job_id, size, self->pos, field_name, *(int *)pvalue);
-        self->pos += size;
-    }
+    if (size > 0) {
+        self->state = SERIALIZER_STATE_READ;
+        byte_t value[size];
+        memcpy(value, pvalue, size);
 
-    return result;
+        debug("serializer[%i].read (%ibytes): pos=%i, field=%s, value=0x%x", self->job_id, size, self->pos, field_name, value);
+        code_t result = __validate_code(self, self->reader->read(self->reader, pvalue, size));
+        if (result == CODE_SUCCESS) {
+            self->pos += size;
+        }
+
+        return result;
+    } else {
+        info("serializer[%i].read: skipping empty field=%s", self->job_id, field_name);
+        return CODE_SUCCESS;
+    }
 }
 
 len_t serialized_fields_size(serialized_fields_t *fields) {

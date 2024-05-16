@@ -139,7 +139,8 @@ code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
 
     int read = 0;
 
-    while (read < size && (uart_is_readable(inst) || __wait_for_rx(uart, stream))) {
+    // while (read < size && (uart_is_readable(inst) || __wait_for_rx(uart, stream))) {
+    while (read < size && uart_is_readable_within_us(inst, stream->cfg.timeout)) {
         if (max_size > 0 && read >= max_size) {
             return CODE_OVERFLOW;
         }
@@ -147,8 +148,13 @@ code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
         debug("  uart: read byte %i/%i: 0x%x", read, size, b);
         memcpy(pdata + read++, &b, 1);
     }
+
     if (read < size) {
-        return CODE_TIMEOUT;
+        if (stream->cfg.timeout > 0) {
+            return CODE_TIMEOUT;
+        } else {
+            return CODE_NO_DATA;
+        }
     }
 
     return CODE_SUCCESS;
