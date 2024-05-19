@@ -1,8 +1,9 @@
-import pathlib
-import os
-import sys
-from ls import PathNode, walk, cwd
-from linq import *
+from  __init__ import *
+# import pathlib
+# import os
+# import sys
+# from ls import PathNode, walk, cwd
+# from linq import *
 
 def parse_arg(name: str):
     arg = first(sys.argv, lambda v: v.startswith(name))
