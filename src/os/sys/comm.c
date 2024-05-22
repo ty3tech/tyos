@@ -222,6 +222,8 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
         __msg_serializer.is_async = false;
     }
 
+    __msg_serializer.is_async = true;
+
     return CODE_SUCCESS;
 }
 
@@ -382,12 +384,8 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
 }
 
 code_t sys_comm_update(syscomm_t *comm) {
-    if (!comm->use_irq_receive && comm->recv != NULL) {
-        if (comm->recv->can_read(comm->recv)) {
-            return sys_comm_receive(comm);
-        }
-    } else if (__msg_serializer.is_async) {
-        if (!comm->use_irq_receive) {
+    if (__msg_serializer.is_async) {
+        if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
             __syscomm_msg_deserialize_async(&__msg_serializer);
         }
         
@@ -395,6 +393,10 @@ code_t sys_comm_update(syscomm_t *comm) {
             syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, sizeof(__magic_header));
             debug("finished reading syscomm_msg async, type=%i", msg->type);
             return sys_comm_msg_received(comm, msg);
+        }
+    } else if (!comm->use_irq_receive && comm->recv != NULL) {
+        if (comm->recv->can_read(comm->recv)) {
+            return sys_comm_receive(comm);
         }
     }
 

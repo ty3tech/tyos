@@ -390,12 +390,12 @@ void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
     stream->can_seek = &__bin_stream_can_seek;
 }
 
-void ring_buffer_init(ring_buffer_t *self, len_t len, bytes_t *buf) {
+void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf) {
     if (buf == NULL) {
-        buf = bytes_alloc(len);
+        buf = bytes_alloc(size);
     }
-    bin_reader_init(&self->reader, buf, len, false);
-    bin_writer_init(&self->writer, buf, len, false);
+    bin_reader_init(&self->reader, buf, 0, false);
+    bin_writer_init(&self->writer, buf, 0, false);
 }
 
 bool ring_buffer_can_read(ring_buffer_t *self) {
@@ -412,6 +412,9 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
     if (self->reader.len < self->reader.data->size) {
         self->reader.len++;
     } else {
+        if (self->reader.pos >= self->reader.data->size) {
+            self->writer.pos = 0;
+        }
         self->reader.pos++;
         error(CODE_OVERFLOW, "ring_buffer_write_byte: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
     }
@@ -424,5 +427,5 @@ code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
     code_t result = bin_read_byte_into(&self->reader, pvalue);
     if (result != CODE_SUCCESS) return result;
 
-    self->reader.len++;
+    self->reader.len--;
 }

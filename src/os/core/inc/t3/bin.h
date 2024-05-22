@@ -131,5 +131,5 @@ void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *wr
 void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
 
 
-void ring_buffer_init(ring_buffer_t *self, len_t len, bytes_t *buf);
+void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf);
 bool ring_buffer_can_read(ring_buffer_t *self);

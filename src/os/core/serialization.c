@@ -237,6 +237,7 @@ static code_t __serializer_read_available(serializer_t *self) {
             return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
         }
 
+        debug("  << byte %i/%i, value=0x%x", self->job.pos, self->job.size, self->data->buf[self->job.pos]);
         self->job.pos++;
 
         if (self->job.pos > sizeof(self->job.size)) {
@@ -260,37 +261,7 @@ static code_t __serializer_read_available(serializer_t *self) {
             }
             
             // we've already read the overall job size, now we're reading the data
-            debug("serializer[%i].read_available: read byte %i/%i, value=0x%x", self->job.id, self->job.pos, self->job.size, self->data->buf[self->job.pos - 1]);
             self->job.cur_field_pos++;
-
-            // len_t size = self->job.cur_field_size;
-
-            // if (size > 0) {
-            //     len_t dt_size = datatype_get_size(cur_field->type, 0);
-            //     if (dt_size != size) {
-            //         error(CODE_ERROR, "serializer[%i].read: ERROR: datatype size mismatch: %i != %i, field=%s, pvalue=0x%x", self->job.id, dt_size, size, field_name, pvalue);
-            //         return CODE_ERROR;
-            //     }
-
-            //     if (self->job.__next_len.len_type != DATATYPE_NULL) {
-            //         // read the length of the following data
-            //         len_t dt_len = datatype_get_len(self->job.__next_len.len_type, self->job.__next_len.len_data);
-            //         len_t member_size = size;
-            //         size = datatype_calc_size(self->job.__next_len.len_type, self->job.__next_len.len_data, size);
-            //         __reset_next_len(self);
-            //         debug("calculated size %i for field %s based on len=%i, member_size=%i", size, cur_field->name, dt_len, member_size);
-            //     }
-                
-            //     code_t resut = __serializer_read(self, field_name, datatype, pvalue, size);
-
-            //     if (datatype_is_len(datatype)) {
-            //         // write the length of the following data
-            //         __capture_next_len(self, datatype, pvalue, field_name, "read");
-            //     }
-            // } else {
-            //     // TODO: non-primitive types
-            //     return CODE_UNIMPLEMENTED;
-            // }
 
             if (self->job.cur_field_pos >= self->job.cur_field_size) {
                 memcpy(cur_field->pvalue, self->data->buf + (self->job.cur_field_pos - self->job.cur_field_size), self->job.cur_field_size);
@@ -307,12 +278,6 @@ static code_t __serializer_read_available(serializer_t *self) {
                 self->job.cur_field_pos = 0;
                 self->job.cur_field_size = 0;
                 cur_field = NULL;
-                // if (self->job.cur_field_index < self->job.fields->count) {
-                //     cur_field = &self->job.fields->fields[self->job.cur_field_index];
-                // } else {
-                //     cur_field = NULL;
-                //     break;
-                // }
             }
         }
     } while (self->job.pos < self->job.size &&
@@ -324,31 +289,6 @@ static code_t __serializer_read_available(serializer_t *self) {
         self->job.is_finished = true;
         return serializer_end_read(self);
     }
-    
-        //  {
-        // result = self->reader->read_byte(self->reader, &self->data->buf[self->job.pos]);
-        // if (result != CODE_SUCCESS) {
-        //     return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
-        // }
-
-        // debug("serializer[%i].read_byte: pos=%i, value=0x%x", self->job.id, self->job.pos, self->data->buf[self->job.pos - 1]);
-        // self->job.pos++;
-        // self->job.cur_field_pos++;
-
-        // if (self->job.cur_field_pos >= cur_field->size) {
-        //     memcpy(cur_field->pvalue, self->data->buf + (self->job.cur_field_pos - cur_field->size), cur_field->size);
-        //     debug("serializer[%i].read_field: %s, value=0x%x", self->job.id, cur_field->name, *(int*)cur_field->pvalue);
-
-        //     self->job.cur_field_index++;
-        //     self->job.cur_field_pos = 0;
-        //     if (self->job.cur_field_index < self->job.fields->count) {
-        //         cur_field = &self->job.fields->fields[self->job.cur_field_index];
-        //     } else {
-        //         cur_field = NULL;
-        //         break;
-        //     }
-        // }
-    // }
     
     return result;
 }
