@@ -139,7 +139,7 @@ void *prop_get_value(prop_t *self) {
     if (self->get_value != NULL && self->actions & PROP_ACTION_READ) {
         return self->get_value(self);
     } else {
-        error(CODE_INAVLID_ACTION, "prop does not have a get_value function");
+        error(CODE_INVALID_ACTION, "prop does not have a get_value function");
         return NULL;
     }
 }
@@ -148,7 +148,7 @@ void prop_set_value(prop_t *self, void *value) {
     if (self->set_value != NULL && self->actions & PROP_ACTION_WRITE) {
         self->set_value(self, value);
     } else {
-        error(CODE_INAVLID_ACTION, "prop does not have a set_value function");
+        error(CODE_INVALID_ACTION, "prop does not have a set_value function");
     }
 }
 

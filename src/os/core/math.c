@@ -140,7 +140,7 @@ float algf_calc(algf_t *self, float input) {
     } else if (self->vfunc != NULL) {
         return self->vfunc(input, self->nargs, self->args);
     } else {
-        error(CODE_INAVLID_STATE, "algf is not initialized");
+        error(CODE_INVALID_STATE, "algf is not initialized");
         return nanf("NaN");
     }
 }

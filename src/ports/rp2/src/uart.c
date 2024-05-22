@@ -9,8 +9,8 @@
 #include "t3/time.h"
 
 
-void __uart0_irq_handler();
-void __uart1_irq_handler();
+static void __uart0_irq_handler();
+static void __uart1_irq_handler();
 
 
 #define UART_STREAM_BUF_SIZE 256
@@ -90,19 +90,19 @@ static bool __wait_for_rx(uart_t *self, stream_t *stream) {
     return uart_is_readable(inst);
 }
 
-bool __uart_stream_can_read(stream_t *stream) {
+static bool __uart_stream_can_read(stream_t *stream) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
     return uart_is_readable(inst);
 }
 
-bool __uart_stream_can_write(stream_t *stream) {
+static bool __uart_stream_can_write(stream_t *stream) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
     return uart_is_writable(inst);
 }
 
-code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
+static code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
@@ -115,7 +115,7 @@ code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     }
 }
 
-code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
+static code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
@@ -123,11 +123,11 @@ code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
         uart_putc(inst, *value);
         return CODE_SUCCESS;
     } else {
-        return CODE_INAVLID_ACTION;
+        return CODE_INVALID_ACTION;
     }
 }
 
-code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
+static code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
     len_t max_size = 0;
@@ -164,7 +164,7 @@ code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     return CODE_SUCCESS;
 }
 
-code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
+static code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
     len_t max_size = 0;
@@ -177,6 +177,8 @@ code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
     len_t written = 0;
 
     uart_write_blocking(inst, pdata, size);
+
+    uart_tx_wait_blocking(inst);
 
     // while (written < size && (uart_is_writable(inst) || __wait_for_tx(uart, stream))) {
     //     if (max_size > 0 && written >= max_size) {
@@ -195,7 +197,7 @@ code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
 }
 
 
-byte_t *__uart_read_to_end(uart_t *self, unsigned int *len) {
+static byte_t *__uart_read_to_end(uart_t *self, unsigned int *len) {
     uart_inst_t *inst = self->impl;
     unsigned int i = 0;
     unsigned int total = 0;
@@ -225,7 +227,7 @@ byte_t *__uart_read_to_end(uart_t *self, unsigned int *len) {
     return result;
 }
 
-void __uart_irq_handler(uart_t *self) {
+static void __uart_irq_handler(uart_t *self) {
     int len = 0;
     byte_t *data = __uart_read_to_end(self, &len);
     bytes_t rxdata = { data, len };
@@ -233,11 +235,11 @@ void __uart_irq_handler(uart_t *self) {
     tfree(data, sizeof(byte_t) * len);
 }
 
-void __uart0_irq_handler() {
+__attribute__((interrupt("IRQ"))) static void __uart0_irq_handler() {
     __uart_irq_handler(UART_GET_INST(0));
 }
 
-void __uart1_irq_handler() {
+__attribute__((interrupt("IRQ"))) static void __uart1_irq_handler() {
     __uart_irq_handler(UART_GET_INST(1));
 }
 

@@ -426,7 +426,7 @@ float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr)
 
 void spectrum_compute(spectrum_analyzer_t *self) {
     if (self->state != SPECTRUM_STATE_CAPTURING) {
-        error(CODE_INAVLID_STATE, "spectrum not in capturing state");
+        error(CODE_INVALID_STATE, "spectrum not in capturing state");
         return;
     }
 
@@ -443,7 +443,7 @@ void spectrum_compute(spectrum_analyzer_t *self) {
 
 code_t spectrum_begin_capture(spectrum_analyzer_t *self) {
     if (self->state != SPECTRUM_STATE_IDLE) {
-        return error(CODE_INAVLID_STATE, "spectrum not in idle state, state=%i", self->state);
+        return error(CODE_INVALID_STATE, "spectrum not in idle state, state=%i", self->state);
     }
 
     __spectrum_sample_reset(self);
@@ -455,7 +455,7 @@ code_t spectrum_begin_capture(spectrum_analyzer_t *self) {
 
 void spectrum_capture_sample(spectrum_analyzer_t *self, float v) {
     if (self->state != SPECTRUM_STATE_CAPTURING) {
-        error(CODE_INAVLID_STATE, "spectrum not in capturing state");
+        error(CODE_INVALID_STATE, "spectrum not in capturing state");
         return;
     }
 

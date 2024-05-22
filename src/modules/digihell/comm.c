@@ -42,7 +42,7 @@ static void __get_props_req(void *sender, void *args) {
     syscomm_msg_get_props_t *msg = args;
 
     if (!msg->base.is_response) {
-        error(CODE_INAVLID_ACTION, "received get_props req but not a response");
+        error(CODE_INVALID_ACTION, "received get_props req but not a response");
         return;
     }
     

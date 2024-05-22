@@ -107,9 +107,9 @@ __attribute__((weak)) code_t handle_code(code_t code) {
 }
 
 static int __catch(jmp_buf jmp) {
-    int r = setjmp(jmp);
+    code_t r = setjmp(jmp);
 
-    if (r != 0) {
+    if (r != CODE_SUCCESS) {
 #if ALLOW_EXCEPTIONS
         fatal(r, "fatal exception caught: code=%i, process allowed to continue", r);
         return r;

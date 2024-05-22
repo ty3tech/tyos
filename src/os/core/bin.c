@@ -55,7 +55,7 @@ len_t datatype_get_len(datatype_t len_datatype, void *plen_value) {
     } else if (len_datatype == DATATYPE_LEN32) {
         return *(unsigned int *)plen_value;
     } else {
-        error(CODE_INAVLID_DATATYPE, "datatype_get_len: invalid datatype=%i", len_datatype);
+        error(CODE_INVALID_DATATYPE, "datatype_get_len: invalid datatype=%i", len_datatype);
         return 0;
     }
 }

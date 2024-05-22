@@ -27,7 +27,7 @@ code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, proc_handler_t init, 
 
 code_t proc_run_async(proc_t *self) {
     if (self->state != PROC_STATE_READY) {
-        return error(CODE_INAVLID_STATE, "proc %x is not ready to run with state: %i", self->id, self->state);
+        return error(CODE_INVALID_STATE, "proc %x is not ready to run with state: %i", self->id, self->state);
     } else {
         hal_proc_run_async(self);
     }
@@ -62,7 +62,7 @@ void proc_monitor(proc_t *self) {
 
 code_t proc_exit(proc_t *self, code_t exit_code) {
     if (self->state >= PROC_STATE_STOPPING) {
-        return error(CODE_INAVLID_STATE, "proc %x is already stopping", self->id);
+        return error(CODE_INVALID_STATE, "proc %x is already stopping", self->id);
     }
     debug("exiting proc %x with code: %i", self->id, exit_code);
     self->state = PROC_STATE_STOPPING;
@@ -74,7 +74,7 @@ code_t proc_exit(proc_t *self, code_t exit_code) {
     }
 
     if (self->state != PROC_STATE_STOPPED) {
-        retval = error(CODE_INAVLID_STATE, "proc %x failed to stop", self->id);
+        retval = error(CODE_INVALID_STATE, "proc %x failed to stop", self->id);
         self->state = PROC_STATE_STOPPED;
     }
 

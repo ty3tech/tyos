@@ -128,9 +128,9 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
     }
 
     if (dma->src.read_addr == NULL) {
-        return error(CODE_INAVLID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
+        return error(CODE_INVALID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
     } else if (dma->dst.write_addr == NULL) {
-        return error(CODE_INAVLID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
+        return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
     }
 
     // if (dma->src.type == DMA_PERIPH_RAM) {
@@ -138,7 +138,7 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
     // } else if (dma->dst.type == DMA_PERIPH_RAM) {
     //     result = __dma_periph_config(&dma->dst, &dreq);
     // } else {
-    //     return error(CODE_INAVLID_ACTION, "dma transfer must be between RAM and peripheral");
+    //     return error(CODE_INVALID_ACTION, "dma transfer must be between RAM and peripheral");
     // }
 
     // if (result != CODE_SUCCESS) {
