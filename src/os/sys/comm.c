@@ -189,7 +189,7 @@ static void __on_syscomm_irq_rx(void *sender, void *args) {
 
 void sys_comm_init(syscomm_t *comm) {
     debug("sys_comm_init");
-    comm->use_irq_receive = true;
+    comm->use_irq_receive = false;
     event_init(&comm->on_msg_receive);
     event_manager_init(&comm->rx_events, DATATYPE_UINT32, &__syscomm_msg_id_cmp);
 }
@@ -382,13 +382,19 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
 }
 
 code_t sys_comm_update(syscomm_t *comm) {
-    if (comm->use_irq_receive && __msg_serializer.is_async && __msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.job.is_finished) {
-        syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, sizeof(__magic_header));
-        debug("finished reading syscomm_msg async, type=%i", msg->type);
-        return sys_comm_msg_received(comm, msg);
-    } else if (!comm->use_irq_receive && comm->recv != NULL) {
+    if (!comm->use_irq_receive && comm->recv != NULL) {
         if (comm->recv->can_read(comm->recv)) {
             return sys_comm_receive(comm);
+        }
+    } else if (__msg_serializer.is_async) {
+        if (!comm->use_irq_receive) {
+            __syscomm_msg_deserialize_async(&__msg_serializer);
+        }
+        
+        if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.job.is_finished) {
+            syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, sizeof(__magic_header));
+            debug("finished reading syscomm_msg async, type=%i", msg->type);
+            return sys_comm_msg_received(comm, msg);
         }
     }
 

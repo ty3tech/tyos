@@ -54,6 +54,11 @@ typedef struct {
     len_t size;
 } bytes_t;
 
+typedef struct __bytes_queue {
+    bytes_t *data;
+    struct __bytes_queue *next;
+} bytes_queue_t;
+
 typedef struct {
     claims_mask_t mask;
     inst_num_t min_allowed;

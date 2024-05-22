@@ -77,6 +77,7 @@ extern void tfree(void *obj, size_t size);
 extern void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len);
 
 extern bytes_t *bytes_alloc(size_t len);
+bytes_t *bytes_wrap(byte_t *buf, size_t len);
 void bytes_init(bytes_t *bytes, byte_t *buf, size_t len);
 void bytes_write(bytes_t *bytes, size_t insert_at, size_t len, byte_t *buf);
 extern code_t bytes_realloc(bytes_t *self, size_t new_len);

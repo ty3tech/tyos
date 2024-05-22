@@ -103,6 +103,12 @@ bytes_t *bytes_alloc(size_t len) {
     return bytes;
 }
 
+bytes_t *bytes_wrap(byte_t *buf, size_t len) {
+    bytes_t *bytes = talloc(sizeof(bytes_t));
+    bytes_init(bytes, buf, len);
+    return bytes;
+}
+
 void bytes_init(bytes_t *bytes, byte_t *buf, size_t len) {
     bytes->buf = buf;
     bytes->size = len;

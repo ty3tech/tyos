@@ -260,10 +260,11 @@ code_t menu_init() {
     mod.comm_uart = board_get_uart(mod.base.sys->board, 1);
     mod.comm_uart->tx = board_claim_pin(mod.base.sys->board, 4);
     mod.comm_uart->rx = board_claim_pin(mod.base.sys->board, 5);
-    // mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
-    // mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
-    // mod.comm_uart->config.use_fifo = true;
+    mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
+    mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
+    mod.comm_uart->config.use_rx_rbuf = true;
     uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
+    irq_enable(&mod.comm_uart->irq_rx);
 
     debug("initializing lcd");
     

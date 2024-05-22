@@ -61,6 +61,17 @@ typedef enum {
 
 } datatype_t;
 
+
+typedef enum {
+    // the default behavior is to throw an error if the data bounds are exceeded
+    DATABOUNDS_ERROR,
+    // the data bounds are automatically wrapped around to the beginning of the data
+    DATABOUNDS_WRAP,
+    // the data bounds are automatically expanded to fit the new data
+    DATABOUNDS_EXPAND,
+} databounds_behavior_t;
+
+
 typedef struct {
     datatype_t len_type;
     void *len_data;
@@ -69,19 +80,22 @@ typedef struct {
 
 typedef struct {
     bytes_t *data;
-    stream_t *stream;
     len_t len;
     len_t pos; // TODO: should pos be signed so it can be negative? i.e. before reading/writing starts, after reset, etc.
-    bool auto_expand;
+    databounds_behavior_t bounds_behavior;
 } bin_reader_t;
 
 typedef struct {
     bytes_t *data;
-    stream_t *stream;
     len_t len;
     len_t pos;
-    bool auto_expand;
+    databounds_behavior_t bounds_behavior;
 } bin_writer_t;
+
+typedef struct {
+    bin_writer_t writer;
+    bin_reader_t reader;
+} ring_buffer_t;
 
 
 len_t datatype_get_size(datatype_t datatype, len_t size_hint);
@@ -92,11 +106,13 @@ len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue);
 bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype);
 
-bin_reader_t *bin_reader_create(bytes_t *data, len_t len, bool auto_expand);
-bin_writer_t *bin_writer_create(bytes_t *data, len_t len, bool auto_expand);
+bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
+bin_reader_t *bin_reader_from(bin_writer_t *writer);
+bin_writer_t *bin_writer_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
+bin_writer_t *bin_writer_from(bin_reader_t *reader);
 
-void bin_reader_init(bin_reader_t *self, bytes_t *data, len_t len, bool auto_expand);
-void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, bool auto_expand);
+void bin_reader_init(bin_reader_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
+void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
 
 void bin_reader_reset(bin_reader_t *self, len_t len);
 void bin_writer_reset(bin_writer_t *self, len_t len);
@@ -110,7 +126,10 @@ code_t bin_read_int32(bin_reader_t *self, int *out);
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size);
 code_t bin_write_byte(bin_writer_t *self, byte_t value);
 
-stream_t *bin_stream_create(len_t size, bool auto_expand, bool async);
-void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, bool auto_expand);
+stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool async);
+void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
+void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
 
 
+void ring_buffer_init(ring_buffer_t *self, len_t len, bytes_t *buf);
+bool ring_buffer_can_read(ring_buffer_t *self);
