@@ -355,15 +355,18 @@ code_t sys_comm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
 }
 
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
-    debug("sending syscomm_msg type=%i, is_rsp=%i", msg->type, msg->is_response);
+    debug("serializing syscomm_msg type=%i, is_rsp=%i, ", msg->type, msg->is_response);
 
     msg->src_sys_id = sys.id;
     // bytes_t *data = syscomm_msg_serialize(msg, &__msg_serializer);
     syscomm_msg_serialize(msg, &__msg_serializer);
 
     if (__msg_serializer.job.pos > 0) {
-        debug("writing syscomm_msg, size=%ibytes", __msg_serializer.job.pos);
-        return comm->send->write(comm->send, __serializer_buf, __msg_serializer.job.pos);
+        debug("writing syscomm_msg, size=%i bytes", __msg_serializer.job.size);
+        for (int i = 0; i < __msg_serializer.job.pos; i++) {
+            debug("  >> byte %i/%i: 0x%x", i, __msg_serializer.job.size, __msg_serializer.data->buf[i]);
+        }
+        return comm->send->write(comm->send, __msg_serializer.data->buf, __msg_serializer.job.size);
     } else {
         return error(CODE_ERROR, "failed to serialize syscomm message");
     }

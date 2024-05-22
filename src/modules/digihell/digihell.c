@@ -341,8 +341,8 @@ code_t digihell_init()
 
     event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_received);
     
-    debug("GPIO claims available:");
-    hw_claim_print(&sys.board->gpio_claims, false, true);
+    // debug("GPIO claims available:");
+    // hw_claim_print(&sys.board->gpio_claims, false, true);
 
     return CODE_SUCCESS;
 }
