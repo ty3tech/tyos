@@ -44,7 +44,7 @@ typedef struct {
     id32_t id;
     len_t pos;
     len_t size;
-    serialized_fields_t *fields;
+    // serialized_fields_t *fields;
     serializer_job_fields_t job_fields;
     // len_t job_fields_count;
     // int job_field_index;

@@ -23,7 +23,7 @@ static void __new_job(serializer_t *self) {
     self->job.is_finished = false;
     self->job.cur_field_index = -1;
     self->job.cur_field_pos = 0;
-    self->job.fields = NULL;
+    // self->job.fields = NULL;
     self->job.__next_len.len_type = DATATYPE_NULL;
     self->job.__next_len.len_data = NULL;
 
@@ -70,12 +70,7 @@ static code_t __add_job_field(serializer_t *self, serialized_field_t *field, boo
 len_t serialized_fields_size(serialized_fields_t *fields) {
     len_t size = 0;
     for (int i = 0; i < fields->count; i++) {
-        if (fields->fields[i].len > 0) {
-            size += sizeof(len_t); // array length
-            size += fields->fields[i].size * fields->fields[i].len; //array data
-        } else {
-            size += fields->fields[i].size;
-        }
+        size += fields->fields[i].size * fields->fields[i].len; //array data
     }
     return size;
 }
@@ -281,7 +276,7 @@ static code_t __serializer_read_available(serializer_t *self) {
             }
         }
     } while (self->job.pos < self->job.size &&
-        self->job.cur_field_index < self->job.fields->count &&
+        self->job.cur_field_index < self->job.job_fields.count &&
         self->reader->can_read(self->reader));
 
     if (self->job.size > 0 && self->job.pos == self->job.size) {
@@ -410,7 +405,6 @@ code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
         return __add_job_fields(self, fields, 1);
     } else {
         code_t result;
-        self->job.fields = fields;
         for (int i = 0; i < fields->count; i++) {
             result = serializer_read_field(self, &fields->fields[i]);
 

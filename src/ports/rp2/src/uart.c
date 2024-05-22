@@ -232,9 +232,18 @@ static void __uart_irq_handler(uart_t *self) {
     // int len = 0;
     uart_inst_t *inst = self->impl;
     bin_writer_t *writer = self->stream.input;
+    ring_buffer_t *rbuf = UART_GET_RBUF(self->inst_num);
+    len_t cnt = 0;
+    byte_t b = 0;
+
     while (uart_is_readable(inst)) {
-        bin_write_byte(writer, uart_getc(inst));
+        b = uart_getc(inst);
+        ring_buffer_write_byte(rbuf, b);
+        debug("  << byte: 0x%x", b);
+        cnt++;
     }
+
+    debug("uart received %i bytes", cnt);
     // byte_t *data = __uart_read_to_end(self, &len);
     // bytes_t rxdata = { data, len };
     event_emit(&self->irq_rx.on_trigger, self, &self->irq_rx);
