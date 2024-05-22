@@ -117,27 +117,6 @@ static void __dispose_msg(syscomm_msg_t *msg) {
     }
 }
 
-static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
-    if (serializer->state == SERIALIZER_STATE_IDLE) {
-        syscomm_msg_t *msg = &__receive_head;
-        id32_t header;
-        syscomm_msg_def_t *reg = sys_comm_msg_get_def(msg->type);
-        if (reg == NULL) {
-            return error(CODE_INVALID_DATA, "msg has unregistered type code: %i", msg->type); \
-        }
-
-        try(serializer_begin_read(serializer));
-
-        if (!__validate(serializer_begin_read(serializer)) ||
-        !__validate(serializer_read_field(serializer, &__msg_header_field)) ||
-        !__validate(serializer_read_fields(serializer, __syscomm_msg_get_fields(msg)))) {
-            return CODE_ERROR;
-        }
-    } 
-    
-    return serializer_continue_read(serializer);
-}
-
 static code_t __async_read_field(serializer_t *serializer, serialized_field_t *field) {
     if (field->name == __msg_header_field.name) {
         id32_t header = (id32_t)*(unsigned int*)field->pvalue;
@@ -183,6 +162,22 @@ static void __on_async_read_field(void *sender, void *args) {
     if (result != CODE_SUCCESS) {
         // cancel serializer job?
     }
+}
+
+static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
+    if (serializer->state == SERIALIZER_STATE_IDLE) {
+        debug("beginning async syscomm msg read");
+        
+        syscomm_msg_t *msg = &__receive_head;
+ 
+        if (!__validate(serializer_begin_read(serializer)) ||
+            !__validate(serializer_read_field(serializer, &__msg_header_field)) ||
+            !__validate(serializer_read_fields(serializer, __syscomm_msg_get_fields(msg)))) {
+            return CODE_ERROR;
+        }
+    } 
+    
+    return serializer_continue_read(serializer);
 }
 
 static void __on_syscomm_irq_rx(void *sender, void *args) {

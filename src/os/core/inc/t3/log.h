@@ -18,6 +18,7 @@ typedef enum {
 
 typedef struct {
     bool assert_on_crit;
+    bool log_timestamp;
 #ifdef HAL_CAPS_TIME
     stopwatch_t *clock;
 #endif

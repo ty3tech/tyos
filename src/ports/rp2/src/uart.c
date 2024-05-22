@@ -105,8 +105,8 @@ static bool __uart_stream_can_write(stream_t *stream) {
 static code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
-
-    if (uart_is_readable(inst) || __wait_for_rx(uart, stream)) {
+    
+    if (uart_is_readable_within_us(inst, stream->cfg.timeout)) {
         bin_reader_t *reader = (bin_reader_t *)stream->input;
         *out = uart_getc(inst);
         return CODE_SUCCESS;

@@ -38,6 +38,7 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
 
     log->assert_on_crit = assert_on_crit;
     log->write_buffer = write_buffer;
+    log->log_timestamp = false;
     if (log->write_buffer == NULL) {
         log->write_buffer = (char*)talloc(sizeof(char) * LOG_DEF_BUFFER_SIZE);
     }
@@ -77,14 +78,14 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     } else if (severity == LOG_ERROR) {
         if (code != 0) {
             tag = (char[16]){0};
-            sprintf(tag, "%s{%i}", LOG_TAG_ERROR, code);
+            sprintf(tag, "%s(%i)", LOG_TAG_ERROR, code);
         } else {
             tag = LOG_TAG_ERROR;
         }
     } else if (severity == LOG_FATAL) {
         if (code != 0) {
             tag = (char[16]){0};
-            sprintf(tag, "%s{%i}", LOG_TAG_FATAL, code);
+            sprintf(tag, "%s(%i)", LOG_TAG_FATAL, code);
         } else {
             tag = LOG_TAG_FATAL;
         }
@@ -99,7 +100,7 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
 #ifdef HAL_CAPS_TIME
-    if (log->clock != NULL) {
+    if (log->log_timestamp && log->clock != NULL) {
         printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
     } else
 #endif
