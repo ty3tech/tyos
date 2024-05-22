@@ -186,16 +186,16 @@ bytes_t *bin_read(bin_reader_t *self, len_t size) {
         }
     }
     
-    if (self->pos + size <= self->len) {
+    // if (self->pos + size <= self->len) {
         bytes_t *slice = bytes_view(self->data, self->pos, self->pos + size);
         self->pos += size;
         return slice;
-    } else {
-        // TODO: return null here or return a slice of the remaining data?
-        bytes_t *slice = bytes_view(self->data, self->pos, self->len);
-        return slice;
-        // return NULL;
-    }
+    // } else {
+    //     // TODO: return null here or return a slice of the remaining data?
+    //     bytes_t *slice = bytes_view(self->data, self->pos, self->len);
+    //     return slice;
+    //     // return NULL;
+    // }
 }
 
 code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
@@ -228,15 +228,15 @@ code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
     //     }
     // }
 
-    if (self->pos + size <= self->len) {
+    // if (self->pos + size <= self->len) {
         memcpy(pvalue, self->data->buf + self->pos, size);
         self->pos += size;
         return CODE_SUCCESS;
-    } else {
-        memcpy(pvalue, self->data->buf + self->pos, self->len - self->pos);
-        // TODO: return null here or return a slice of the remaining data?
-        return CODE_TRUNCATED;
-    }
+    // } else {
+    //     memcpy(pvalue, self->data->buf + self->pos, self->len - self->pos);
+    //     // TODO: return null here or return a slice of the remaining data?
+    //     return CODE_TRUNCATED;
+    // }
 }
 
 code_t bin_read_byte_into(bin_reader_t *self, byte_t *out) {
@@ -276,14 +276,14 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
     //     }
     // }
 
-    if (self->pos + size <= self->len) {
+    // if (self->pos + size <= self->len) {
         memcpy(self->data->buf + self->pos, pvalue, size);
         self->pos += size;
         return CODE_SUCCESS;
-    } else {
-        memcpy(self->data->buf + self->pos, pvalue, self->data->size - self->pos);
-        return CODE_OVERFLOW;
-    }
+    // } else {
+    //     memcpy(self->data->buf + self->pos, pvalue, self->data->size - self->pos);
+    //     return CODE_OVERFLOW;
+    // }
 }
 
 code_t bin_write_byte(bin_writer_t *self, byte_t value) {

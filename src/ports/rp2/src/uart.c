@@ -206,7 +206,7 @@ static byte_t *__uart_read_to_end(uart_t *self, unsigned int *len) {
     // byte_t *buf = (byte_t*)self->stream.input;
 
     while (__uart_stream_can_read(&self->stream)) {
-        bin_write_byte(&rbuf->writer, uart_getc(inst));
+        ring_buffer_write_byte(rbuf, uart_getc(inst));
         // buf[i] = uart_getc(inst);
         // i++;
 

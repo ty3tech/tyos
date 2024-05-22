@@ -133,3 +133,5 @@ void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
 
 void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf);
 bool ring_buffer_can_read(ring_buffer_t *self);
+code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value);
+code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue);

@@ -10,8 +10,8 @@
 
 #define MSG_BUF_SIZE 256
 #define MSG_WRAPPER_DATATYPE DATATYPE_UINT32
-static id32_t __magic_header = 0x97b3e6f2;
-static id32_t __magic_footer = 0x3b94d5a7;
+const static id32_t __magic_header = 0x97b3e6f2;
+const static id32_t __magic_footer = 0x3b94d5a7;
 #define MSG_WRAPPER_SIZE (sizeof(__magic_header) + sizeof(__magic_footer))
 
 
@@ -28,8 +28,8 @@ bytes_t __serializer_data = {
 };
 stream_t __serializer_stream = {0};
 
-serialized_field_t __msg_header_field = { .name = "__head__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_header), .len = 1, .pvalue = NULL };
-serialized_field_t __msg_footer_field = { .name = "__foot__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_footer), .len = 1, .pvalue = NULL };
+serialized_field_t __msg_header_field = { .name = "__head__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_header), .len = 1, .pvalue = (void*)&__magic_header };
+serialized_field_t __msg_footer_field = { .name = "__foot__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_footer), .len = 1, .pvalue = (void*)&__magic_footer };
 serialized_fields_t __syscomm_msg_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "src_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 1, .pvalue = NULL },
@@ -37,8 +37,9 @@ serialized_fields_t __syscomm_msg_fields = {
         { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_id_t), .len = 1, .pvalue = NULL },
         { .name = "type", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_type_t), .len = 1, .pvalue = NULL },
         { .name = "timestamp", .type = DATATYPE_UINT64, .size = sizeof(ticks_t), .len = 1, .pvalue = NULL },
+        { .name = "is_response", .type = DATATYPE_BOOL, .size = sizeof(bool), .len = 1, .pvalue = NULL },
     },
-    .count = 5,
+    .count = 6,
 };
 
 syscomm_msg_id_t __syscomm_msg_id = 0;
@@ -82,12 +83,13 @@ __attribute__((constructor)) static void __syscomm_msg_reg_init() {
     debug("syscomm msg registry initialized");
 }
 
-static serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) {
+static inline serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) {
     __syscomm_msg_fields.fields[0].pvalue = &msg->src_sys_id;
     __syscomm_msg_fields.fields[1].pvalue = &msg->dst_sys_id;
     __syscomm_msg_fields.fields[2].pvalue = &msg->id;
     __syscomm_msg_fields.fields[3].pvalue = &msg->type;
     __syscomm_msg_fields.fields[4].pvalue = &msg->timestamp;
+    __syscomm_msg_fields.fields[5].pvalue = &msg->is_response;
     return &__syscomm_msg_fields;
 }
 
@@ -274,7 +276,8 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     }
 
     serializer_begin_write(serializer, __calc_msg_size(reg, msg->impl));
-    serializer_write(serializer, "__head__", DATATYPE_UINT32, &__magic_header, sizeof(__magic_header), 1);
+    // serializer_write(serializer, "__head__", DATATYPE_UINT32, &__magic_header, sizeof(__magic_header), 1);
+    serializer_write_field(serializer, &__msg_header_field);
     serializer_write_fields(serializer, __syscomm_msg_get_fields(msg));
 
     if (reg->get_fields != NULL) {
@@ -284,7 +287,8 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
         warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
     }
     
-    serializer_write(serializer, "__end__", DATATYPE_UINT32, &__magic_footer, sizeof(__magic_footer), 1);
+    serializer_write_field(serializer, &__msg_footer_field);
+    // serializer_write(serializer, "__end__", DATATYPE_UINT32, &__magic_footer, sizeof(__magic_footer), 1);
 
     bytes_t *result = serializer_end_write(serializer);
 

@@ -41,10 +41,10 @@ typedef struct {
 } syscomm_t;
 
 typedef struct __syscomm_msg {
-    syscomm_msg_type_t type;
     system_id_t src_sys_id;
     system_id_t dst_sys_id;
     syscomm_msg_id_t id;
+    syscomm_msg_type_t type;
     ticks_t timestamp;
     bool is_response;
     void *impl;
