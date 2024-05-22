@@ -7,6 +7,7 @@
 
 #define MENU_ITEM_COUNT 3
 
+
 typedef struct __menu_item {
     char *title;
     int index;
@@ -260,8 +261,8 @@ code_t menu_init() {
     mod.comm_uart = board_get_uart(mod.base.sys->board, 1);
     mod.comm_uart->tx = board_claim_pin(mod.base.sys->board, 4);
     mod.comm_uart->rx = board_claim_pin(mod.base.sys->board, 5);
-    mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
-    mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
+    // mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
+    // mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
     mod.comm_uart->config.use_rx_rbuf = true;
     uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
     irq_enable(&mod.comm_uart->irq_rx);
@@ -317,19 +318,28 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 }
 
 
+syscomm_msg_ping_t __ping = {0};
+ticks_t __last_syscomm_msg = 0;
+
 code_t menu_start() {
-    module_comms_init();
+    sys_comm_msg_ping_init(&__ping, 0);
+    // module_comms_init();
 
     menu_show();
     return CODE_SUCCESS;
 }
-
 
 code_t menu_update() {
     // debug("updating menu");
     // lcd->text.set(lcd, "frame");
     ctrl_mgr_update(&mod.base.sys->clk);
     // sleep(1000, TIME_PREC_MS);
+
+    if (time_convert(sys.clk.ticks - __last_syscomm_msg, TIME_PREC_TICKS, TIME_PREC_S) > 5) {
+        sys_comm_send(&sys.comm, &__ping.base);
+        __last_syscomm_msg = sys.clk.ticks;
+        __ping.ping_cnt++;
+    }
 
     return CODE_SUCCESS;
 }

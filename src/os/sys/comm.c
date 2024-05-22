@@ -370,7 +370,7 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     if (__msg_serializer.job.pos > 0) {
         debug("writing syscomm_msg, size=%i bytes", __msg_serializer.job.size);
         for (int i = 0; i < __msg_serializer.job.pos; i++) {
-            debug("  >> byte %i/%i: 0x%x", i, __msg_serializer.job.size, __msg_serializer.data->buf[i]);
+            debug("  >> byte %i/%i: 0x%x", i + 1, __msg_serializer.job.size, __msg_serializer.data->buf[i]);
         }
         return comm->send->write(comm->send, __msg_serializer.data->buf, __msg_serializer.job.size);
     } else {

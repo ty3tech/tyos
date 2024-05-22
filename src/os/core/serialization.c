@@ -127,9 +127,9 @@ code_t serializer_begin_write(serializer_t *self, len_t size) {
 
     self->state = SERIALIZER_STATE_BEGIN_WRITE;
     self->job.pos = 0;
-    self->job.size = size;
+    self->job.size = size + sizeof(self->job.size);
     self->job.id++;
-    debug("serializer[%i].begin_write: size=%i", self->job.id, size);
+    debug("serializer[%i].begin_write: size=%i(+%i)", self->job.id, size, sizeof(self->job.size));
     return __serializer_write(self, "__size__", __SERIALIZER_SIZE_DATATYPE, &self->job.size, sizeof(self->job.size));
 }
 
@@ -221,6 +221,7 @@ static code_t __serializer_read_available(serializer_t *self) {
         if (self->job.pos == sizeof(self->job.size)) {
             // read the size of the data
             memcpy(&self->job.size, self->data->buf, sizeof(self->job.size));
+            debug("serializer[%i].read_available: msg_size=%i(+%i)", self->job.id, self->job.size, sizeof(self->job.size));
             self->job.size += sizeof(self->job.size);
             if (self->job.size > self->data->size) {
                 bytes_grow(self->data, self->job.size - self->data->size);
@@ -232,7 +233,7 @@ static code_t __serializer_read_available(serializer_t *self) {
             return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
         }
 
-        debug("  << byte %i/%i, value=0x%x", self->job.pos, self->job.size, self->data->buf[self->job.pos]);
+        debug("  << byte %i/%i, value=0x%x", self->job.pos + 1, self->job.size, self->data->buf[self->job.pos]);
         self->job.pos++;
 
         if (self->job.pos > sizeof(self->job.size)) {

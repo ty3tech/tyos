@@ -411,6 +411,7 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
 
     if (self->reader.len < self->reader.data->size) {
         self->reader.len++;
+        self->writer.len++;
     } else {
         if (self->reader.pos >= self->reader.data->size) {
             self->writer.pos = 0;
@@ -421,11 +422,15 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
 }
 
 code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
-    if (self->reader.pos >= self->reader.data->size) {
-        self->writer.pos = 0;
+    if (self->reader.len > 0) {
+        if (self->reader.pos >= self->reader.data->size) {
+            self->writer.pos = 0;
+        }
+        code_t result = bin_read_byte_into(&self->reader, pvalue);
+        self->reader.len--;
+        self->writer.len--;
+        if (result != CODE_SUCCESS) return result;
+    } else {
+        return CODE_NO_DATA;
     }
-    code_t result = bin_read_byte_into(&self->reader, pvalue);
-    if (result != CODE_SUCCESS) return result;
-
-    self->reader.len--;
 }
