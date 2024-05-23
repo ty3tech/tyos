@@ -109,6 +109,12 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
     if (size > 0) {
         self->state = SERIALIZER_STATE_WRITE;
 
+        // if (datatype == DATATYPE_PTR) {
+        //     ptr_t ptr = *((ptr_t*)pvalue);
+        //     debug("extracted ptr=0x%p from pvalue=0x%p", ptr, pvalue);
+        //     pvalue = ptr;
+        // }
+
         debug("serializer[%i].write_field: %s | pos=%i, size=%i, value=%s", self->job.id, field_name, self->job.pos, size, datatype_to_string(datatype, pvalue, size));
         for (int i = 0; i < size; i++) {
             debug("  >> byte %i/%i, value=0x%x", 1 + self->job.pos + i, self->job.size, *(byte_t*)(pvalue + i));
@@ -147,7 +153,7 @@ bytes_t *serializer_end_write(serializer_t *self) {
 
 code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size, len_t len) {
     self->state = SERIALIZER_STATE_WRITE;
-    len_t dt_size = datatype_get_size(datatype, size);
+    len_t dt_size = datatype_get_size(datatype, size, pvalue);
     if (dt_size > 0) {
         if (dt_size != size) {
             error(CODE_ERROR, "serializer[%i].write: ERROR: datatype size mismatch: %i != %i, field=%s, pvalue=0x%x", self->job.id, dt_size, size, field_name, pvalue);
@@ -386,7 +392,7 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
     }
 
     self->state = SERIALIZER_STATE_READ;
-    len_t dt_size = datatype_get_size(datatype, 0);
+    len_t dt_size = datatype_get_size(datatype, 0, pvalue);
 
     if (size > 0) {
         if (dt_size != size) {

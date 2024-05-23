@@ -99,7 +99,7 @@ typedef struct {
 } ring_buffer_t;
 
 
-len_t datatype_get_size(datatype_t datatype, len_t size_hint);
+len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
 bool datatype_is_len(datatype_t datatype);
 len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
 len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);

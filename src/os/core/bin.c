@@ -1,7 +1,8 @@
 #include "t3/bin.h"
 #include "t3/log.h"
 
-len_t datatype_get_size(datatype_t datatype, len_t size_hint) {
+len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
+    // TODO: pvalue sizes (string, etc.)
     switch (datatype) {
         case DATATYPE_STRING:
         case DATATYPE_BLOB:
@@ -9,32 +10,32 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint) {
         case DATATYPE_LIST:
         case DATATYPE_OBJECT:
             return size_hint;
+        case DATATYPE_PTR:
+            return sizeof(void *);
         case DATATYPE_BOOL:
-            return 1;
+            return sizeof(bool);
         case DATATYPE_INT8:
-            return 1;
+            return sizeof(signed char);
         case DATATYPE_INT16:
-            return 2;
+            return sizeof(signed short);
         case DATATYPE_INT32:
-            return size_hint > 0 ? size_hint : 4;
         case DATATYPE_INT:
-            return 4;
+            return size_hint > 0 ? size_hint : sizeof(signed int);
         case DATATYPE_INT64:
-            return 8;
+            return sizeof(signed long);
         case DATATYPE_UINT8:
-            return 1;
+            return sizeof(unsigned char);
         case DATATYPE_UINT16:
-            return 2;
+            return sizeof(unsigned short);
         case DATATYPE_UINT32:
-            return size_hint > 0 ? size_hint : 4;
         case DATATYPE_UINT:
-            return 4;
+            return size_hint > 0 ? size_hint : sizeof(unsigned int);
         case DATATYPE_UINT64:
-            return 8;
+            return sizeof(unsigned long);
         case DATATYPE_FLOAT:
-            return 4;
+            return sizeof(float);
         case DATATYPE_DOUBLE:
-            return 8;
+            return sizeof(double);
         default:
             if (datatype_is_len(datatype)) {
                 return (datatype - DATATYPE_LEN) / 8;
@@ -115,7 +116,7 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
             sprintf(__strbuf, "%lf", *(float *)pvalue);
             return __strbuf;
         case DATATYPE_PTR:
-            sprintf(__strbuf, "%p", pvalue);
+            sprintf(__strbuf, "*0x%p", (ptr_t)*(ptr_t)pvalue);
             return __strbuf;
         default:
             // case DATATYPE_BLOB:
@@ -193,7 +194,7 @@ void bin_writer_reset(bin_writer_t *self, len_t len) {
 }
 
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue) {
-    len_t size = datatype_get_size(datatype, 0);
+    len_t size = datatype_get_size(datatype, 0, NULL);
     if (size > 0) {
         return bin_read_into(self, pvalue, size);
     } else {
@@ -203,7 +204,7 @@ code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pva
 }
 
 bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype) {
-    len_t size = datatype_get_size(datatype, 0);
+    len_t size = datatype_get_size(datatype, 0, NULL);
     if (size > 0) {
         return bin_read(self, size);
     } else {

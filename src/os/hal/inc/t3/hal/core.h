@@ -58,6 +58,7 @@ typedef struct {
 #define count_of(a) (sizeof(a)/sizeof((a)[0]))
 #endif
 
+typedef unsigned int *ptr_t;
 typedef jmp_buf jmp_t;
 typedef int(*ex_handler_t)(jmp_t jmp);
 
