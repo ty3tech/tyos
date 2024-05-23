@@ -9,7 +9,6 @@
 #include "ids.h"
 
 
-#define SERIALIZER_HEADER_SIZE 4
 
 typedef enum {
     SERIALIZER_STATE_UNINITIALIZED,

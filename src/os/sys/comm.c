@@ -103,7 +103,7 @@ static inline serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) 
 }
 
 static len_t __calc_msg_size(syscomm_msg_def_t *def, void *impl) {
-    len_t size = MSG_WRAPPER_SIZE + SERIALIZER_HEADER_SIZE + serialized_fields_size(&__syscomm_msg_fields);
+    len_t size = MSG_WRAPPER_SIZE + serialized_fields_size(&__syscomm_msg_fields);
 
     if (def->get_fields != NULL) {
         size += serialized_fields_size(def->get_fields(impl));

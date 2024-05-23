@@ -6,6 +6,7 @@
 #define MAX_JOB_SIZE_BYTES (1024 * 4)
 #define SERIALIZER_DEF_BUF_SIZE 256
 #define __SERIALIZER_SIZE_DATATYPE DATATYPE_UINT32
+#define SERIALIZER_HEADER_SIZE 4
 
 
 
@@ -262,7 +263,7 @@ static code_t __serializer_read_available(serializer_t *self) {
                 debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
             }
             
-            debug("  << byte %i/%i, value=0x%x", self->job.pos - 1, self->job.size, self->data->buf[self->job.pos - 1]);
+            debug("  << byte %i/%i, value=0x%x", self->job.pos, self->job.size, self->data->buf[self->job.pos - 1]);
             self->job.cur_field_pos++;
 
             if (self->job.cur_field_pos >= self->job.cur_field_size) {
