@@ -22,7 +22,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         case DATATYPE_INT:
             return size_hint > 0 ? size_hint : sizeof(signed int);
         case DATATYPE_INT64:
-            return sizeof(signed long);
+            return sizeof(signed long long);
         case DATATYPE_UINT8:
             return sizeof(unsigned char);
         case DATATYPE_UINT16:
@@ -31,7 +31,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         case DATATYPE_UINT:
             return size_hint > 0 ? size_hint : sizeof(unsigned int);
         case DATATYPE_UINT64:
-            return sizeof(unsigned long);
+            return sizeof(unsigned long long);
         case DATATYPE_FLOAT:
             return sizeof(float);
         case DATATYPE_DOUBLE:
@@ -91,7 +91,7 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
             sprintf(__strbuf, "%i", *(signed int *)pvalue);
             return __strbuf;
         case DATATYPE_INT64:
-            sprintf(__strbuf, "%li", *(signed long *)pvalue);
+            sprintf(__strbuf, "%li", *(signed long long *)pvalue);
             return __strbuf;
         case DATATYPE_UINT8:
         case DATATYPE_LEN8:
@@ -107,7 +107,7 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
             return __strbuf;
         case DATATYPE_UINT64:
         case DATATYPE_LEN64:
-            sprintf(__strbuf, "%li", *(unsigned long *)pvalue);
+            sprintf(__strbuf, "%li", *(unsigned long long *)pvalue);
             return __strbuf;
         case DATATYPE_FLOAT:
             sprintf(__strbuf, "%f", *(float *)pvalue);
