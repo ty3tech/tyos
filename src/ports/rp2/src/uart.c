@@ -239,11 +239,11 @@ static void __uart_irq_handler(uart_t *self) {
     while (uart_is_readable(inst)) {
         b = uart_getc(inst);
         ring_buffer_write_byte(rbuf, b);
-        debug("  << byte: 0x%x", b);
+        // debug("  << byte: 0x%x", b);
         cnt++;
     }
 
-    debug("uart received %i bytes", cnt);
+    // debug("uart received %i bytes", cnt);
     // byte_t *data = __uart_read_to_end(self, &len);
     // bytes_t rxdata = { data, len };
     event_emit(&self->irq_rx.on_trigger, self, &self->irq_rx);

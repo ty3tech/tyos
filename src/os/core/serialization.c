@@ -3,6 +3,7 @@
 #include "t3/log.h"
 
 
+#define MAX_JOB_SIZE_BYTES (1024 * 4)
 #define SERIALIZER_DEF_BUF_SIZE 256
 #define __SERIALIZER_SIZE_DATATYPE DATATYPE_UINT32
 
@@ -16,8 +17,7 @@ static code_t __validate_code(serializer_t *self, code_t code) {
     return code;
 }
 
-static void __new_job(serializer_t *self) {
-    self->job.id = self->job.id++;
+static void __reset_job(serializer_t *self) {
     self->job.pos = 0;
     self->job.size = 0;
     self->job.is_finished = false;
@@ -29,6 +29,11 @@ static void __new_job(serializer_t *self) {
 
     self->job.job_fields.fields = NULL;
     self->job.job_fields.count = 0;
+}
+
+static void __new_job(serializer_t *self) {
+    __reset_job(self);
+    self->job.id = self->job.id++;
 }
 
 void __capture_next_len(serializer_t *self, datatype_t datatype, void *pvalue, const char *field_name, const char *action) {
@@ -221,10 +226,17 @@ static code_t __serializer_read_available(serializer_t *self) {
         if (self->job.pos == sizeof(self->job.size)) {
             // read the size of the data
             memcpy(&self->job.size, self->data->buf, sizeof(self->job.size));
-            debug("serializer[%i].read_available: msg_size=%i(+%i)", self->job.id, self->job.size, sizeof(self->job.size));
-            self->job.size += sizeof(self->job.size);
+            debug("serializer[%i].read_available: msg_size=%i(+%i)", self->job.id, self->job.size - sizeof(self->job.size), sizeof(self->job.size));
+            // size is being sent with the sizeof(size) included in it
+            // self->job.size += sizeof(self->job.size);
             if (self->job.size > self->data->size) {
-                bytes_grow(self->data, self->job.size - self->data->size);
+                if (self->job.size > MAX_JOB_SIZE_BYTES) {
+                    serializer_cancel_job(self);
+                    return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: receieved data too large, size=%i", self->job.id, self->job.size);
+                } else {
+                    warn("serializer[%i].read_available: WARNING: data buffer too small, resizing to %i", self->job.id, self->job.size);
+                    bytes_grow(self->data, self->job.size - self->data->size);
+                }
             }
         }
 
@@ -429,4 +441,10 @@ code_t serializer_end_read(serializer_t *self) {
 
 void *serializer_get_obj(serializer_t *self, len_t start_offset) {
     return self->data->buf + (sizeof(self->job.size) + start_offset);
+}
+
+void serializer_cancel_job(serializer_t *self) {
+    self->state = SERIALIZER_STATE_IDLE;
+    __reset_job(self);
+    info("serializer[%i].cancel_job: job cancelled", self->job.id);
 }

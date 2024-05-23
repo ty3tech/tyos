@@ -207,24 +207,25 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
     bin_stream_init(&__serializer_stream, &__serializer_data, NULL, true);
     serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, &__serializer_stream);
 
-    if (comm->use_irq_receive && comm->recv->irq_rx != NULL) {
-        comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
+    // if (comm->use_irq_receive && comm->recv->irq_rx != NULL) {
+    //     comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
         
-        if (comm->use_irq_receive && try(event_subscribe(&comm->recv->irq_rx->on_trigger, __on_syscomm_irq_rx))) {
-            debug("syscomm irq enabled");
-            __msg_serializer.is_async = true;
-            event_subscribe(&__msg_serializer.on_async_read_field, __on_async_read_field);
-        } else {
-            comm->use_irq_receive = false;
-            __msg_serializer.is_async = false;
-            debug("syscomm irq disabled");
-        }
-    } else {
-        comm->use_irq_receive = false;
-        __msg_serializer.is_async = false;
-    }
+    //     if (comm->use_irq_receive && try(event_subscribe(&comm->recv->irq_rx->on_trigger, __on_syscomm_irq_rx))) {
+    //         debug("syscomm irq enabled");
+    //         __msg_serializer.is_async = true;
+    //         event_subscribe(&__msg_serializer.on_async_read_field, __on_async_read_field);
+    //     } else {
+    //         comm->use_irq_receive = false;
+    //         __msg_serializer.is_async = false;
+    //         debug("syscomm irq disabled");
+    //     }
+    // } else {
+    //     comm->use_irq_receive = false;
+    //     __msg_serializer.is_async = false;
+    // }
 
     __msg_serializer.is_async = true;
+    event_subscribe(&__msg_serializer.on_async_read_field, __on_async_read_field);
 
     return CODE_SUCCESS;
 }

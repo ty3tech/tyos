@@ -82,3 +82,4 @@ code_t serializer_read_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields);
 code_t serializer_end_read(serializer_t *self);
 void *serializer_get_obj(serializer_t *self, len_t start_offset);
+void serializer_cancel_job(serializer_t *self);
