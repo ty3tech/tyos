@@ -1,8 +1,6 @@
 #include "t3/sys/messages/__template.h"
 
 
-static code_t __serialize(void *impl, serializer_t *serializer);
-static code_t __deserialize(syscomm_msg_t *msg, serializer_t *serializer);
 static serialized_fields_t *__get_fields(syscomm_msg_t *msg);
 static code_t __dispose(syscomm_msg_t *msg);
 

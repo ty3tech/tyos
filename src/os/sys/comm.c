@@ -13,6 +13,7 @@
 const static id32_t __magic_header = 0x97b3e6f2;
 const static id32_t __magic_footer = 0x3b94d5a7;
 #define MSG_WRAPPER_SIZE (sizeof(__magic_header) + sizeof(__magic_footer))
+#define MSG_START_OFFSET (sizeof(__magic_header))
 
 static int __syscomm_msg_id_cmp(void *a, void *b);
 int (*syscomm_msg_type_comparer)(void *a, void *b) = &__syscomm_msg_id_cmp;
@@ -141,7 +142,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
             return error(CODE_INVALID_DATA, "msg has unregistered type code: %i", type);
         }
 
-        syscomm_msg_t *msg = serializer_get_obj(serializer, sizeof(__magic_header));
+        syscomm_msg_t *msg = serializer_get_obj(serializer, MSG_START_OFFSET);
         serialized_fields_t *impl_fields = NULL;
         if (reg->get_fields != NULL) {
             impl_fields = reg->get_fields(msg);
@@ -179,7 +180,8 @@ static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
     if (serializer->state == SERIALIZER_STATE_IDLE) {
         debug("beginning async syscomm msg read");
         
-        syscomm_msg_t *msg = &__receive_head;
+        // syscomm_msg_t *msg = &__receive_head;
+        syscomm_msg_t *msg = serializer_get_obj(serializer, MSG_START_OFFSET);
  
         if (!__validate(serializer_begin_read(serializer)) ||
             !__validate(serializer_read_field(serializer, &__msg_header_field)) ||
@@ -368,7 +370,7 @@ code_t sys_comm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
 
 code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     debug("serializing syscomm_msg type=%i, is_rsp=%i, ", msg->type, msg->is_response);
-
+    
     msg->src_sys_id = sys.id;
     // bytes_t *data = syscomm_msg_serialize(msg, &__msg_serializer);
     syscomm_msg_serialize(msg, &__msg_serializer);
@@ -400,7 +402,7 @@ code_t sys_comm_update(syscomm_t *comm) {
         }
         
         if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.job.is_finished) {
-            syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, sizeof(__magic_header));
+            syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
             debug("finished reading syscomm_msg async, type=%i", msg->type);
             return sys_comm_msg_received(comm, msg);
         }

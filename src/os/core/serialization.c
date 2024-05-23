@@ -30,6 +30,7 @@ static void __reset_job(serializer_t *self) {
 
     self->job.job_fields.fields = NULL;
     self->job.job_fields.count = 0;
+    memset(self->data->buf, 0, self->data->size);
 }
 
 static void __new_job(serializer_t *self) {
