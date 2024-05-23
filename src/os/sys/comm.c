@@ -87,7 +87,7 @@ static inline serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) 
     __syscomm_msg_fields.fields[0].pvalue = &msg->src_sys_id;
     __syscomm_msg_fields.fields[1].pvalue = &msg->dst_sys_id;
     __syscomm_msg_fields.fields[2].pvalue = &msg->id;
-    __syscomm_msg_fields.fields[3].pvalue = &msg->type;
+    __syscomm_msg_fields.fields[3].pvalue = msg->type;
     __syscomm_msg_fields.fields[4].pvalue = &msg->timestamp;
     __syscomm_msg_fields.fields[5].pvalue = &msg->is_response;
     return &__syscomm_msg_fields;
@@ -120,6 +120,8 @@ static void __dispose_msg(syscomm_msg_t *msg) {
 }
 
 static code_t __async_read_field(serializer_t *serializer, serialized_field_t *field) {
+    debug("__async_read_field: type=%i, name=%s", field->type, field->name);
+
     if (field->name == __msg_header_field.name) {
         id32_t header = (id32_t)*(unsigned int*)field->pvalue;
         if (header != __magic_header) {
