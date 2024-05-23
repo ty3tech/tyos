@@ -21,7 +21,7 @@
 
 struct __syscomm_msg;
 
-typedef id32_t *syscomm_msg_type_t;
+typedef id32_t syscomm_msg_type_t;
 typedef id32_t syscomm_msg_id_t;
 
 #define SYSCOMM_MSG_NONE 0
@@ -31,6 +31,7 @@ typedef code_t (*syscomm_msg_deserializer_t)(struct __syscomm_msg *msg, serializ
 typedef serialized_fields_t *(*syscomm_msg_get_fields_t)(struct __syscomm_msg *msg);
 typedef code_t (*syscomm_msg_dispose_t)(struct __syscomm_msg *msg);
 
+extern int (*syscomm_msg_type_comparer)(void *a, void *b);
 
 typedef struct {
     stream_t *send;
@@ -51,7 +52,7 @@ typedef struct __syscomm_msg {
 } syscomm_msg_t;
 
 typedef struct {
-    syscomm_msg_type_t msg_type;
+    syscomm_msg_type_t *msg_type;
     size_t size;
     bool size_variable;
     syscomm_msg_get_fields_t get_fields;

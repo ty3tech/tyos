@@ -11,10 +11,11 @@ typedef struct {
     unsigned int count;
 } hashtable_t;
 
+typedef int(*hash_key_comparer_t)(void *a, void *b);
 
 
-hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);
-code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), int(*cfunc)(void *, void *), unsigned int flags);
+hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), hash_key_comparer_t cfunc, unsigned int flags);
+code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), hash_key_comparer_t cfunc, unsigned int flags);
 bool hashtable_is_initialized(hashtable_t *self);
 int hashtable_insert(hashtable_t *self, void *key, void *data);
 int hashtable_remove(hashtable_t *self, void *key);

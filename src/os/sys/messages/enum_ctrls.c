@@ -40,7 +40,7 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 
 void sys_comm_msg_enum_ctrls_init(syscomm_msg_enum_ctrls_t *self, 
     ctrl_id_t ctrl_info_cnt, ctrl_info_t *fields) {
-    sys_comm_msg_init(&self->base, &SYSCOMM_MSG_ENUM_CTRLS, self);
+    sys_comm_msg_init(&self->base, SYSCOMM_MSG_ENUM_CTRLS, self);
     self->ctrl_info_cnt = ctrl_info_cnt;
     self->ctrl_info = fields;
 }

@@ -1,6 +1,6 @@
 #include "t3/shared/hash.h"
 
-static int __default_compare(void *a, void *b) {
+static int __default_key_comparer(void *a, void *b) {
     return (int*)a - (int*)b;
 }
 
@@ -13,7 +13,7 @@ bool hashtable_is_initialized(hashtable_t *self) {
 }
 
 hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), 
-    int(*cfunc)(void *, void *), unsigned int flags) {
+    hash_key_comparer_t cfunc, unsigned int flags) {
     hashtable_t *self = talloc(sizeof(hashtable_t));
     self->impl = NULL;
     hashtable_init(self, sizehint, keysize, hfunc, cfunc, flags);
@@ -26,7 +26,7 @@ code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize,
         flags = CHAIN_H;
     }
     if (cfunc == NULL) {
-        cfunc = &__default_compare;
+        cfunc = &__default_key_comparer;
     }
         
     if (self->impl == NULL) {

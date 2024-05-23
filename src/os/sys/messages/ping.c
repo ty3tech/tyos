@@ -32,6 +32,6 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 }
 
 void sys_comm_msg_ping_init(syscomm_msg_ping_t *self, unsigned int ping_cnt) {
-    sys_comm_msg_init(&self->base, &SYSCOMM_MSG_PING, self);
+    sys_comm_msg_init(&self->base, SYSCOMM_MSG_PING, self);
     self->ping_cnt = ping_cnt;
 }

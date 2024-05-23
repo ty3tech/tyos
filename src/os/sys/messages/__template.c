@@ -36,6 +36,6 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 }
 
 void sys_comm_msg_TEMPLATE_init(syscomm_msg_TEMPLATE_t *self, int TEMPLATE_FIELD) {
-    sys_comm_msg_init(&self->base, &SYSCOMM_MSG_TEMPLATE, self);
+    sys_comm_msg_init(&self->base, SYSCOMM_MSG_TEMPLATE, self);
     self->TEMPLATE_FIELD = TEMPLATE_FIELD;
 }

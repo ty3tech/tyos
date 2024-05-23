@@ -14,6 +14,9 @@ const static id32_t __magic_header = 0x97b3e6f2;
 const static id32_t __magic_footer = 0x3b94d5a7;
 #define MSG_WRAPPER_SIZE (sizeof(__magic_header) + sizeof(__magic_footer))
 
+static int __syscomm_msg_id_cmp(void *a, void *b);
+int (*syscomm_msg_type_comparer)(void *a, void *b) = &__syscomm_msg_id_cmp;
+
 
 byte_t __rx_buf[MSG_BUF_SIZE];
 bytes_t __rx_data = {
@@ -58,9 +61,10 @@ serializer_t __msg_serializer = {0};
     // assert(reg != NULL)
 
 
+
 static int __syscomm_msg_id_cmp(void *a, void *b) {
-    id32_t typeval_a = (id32_t)*(syscomm_msg_type_t)a;
-    id32_t typeval_b = (id32_t)*(syscomm_msg_type_t)b;
+    id32_t typeval_a = (id32_t)*(syscomm_msg_type_t*)a;
+    id32_t typeval_b = (id32_t)*(syscomm_msg_type_t*)b;
 
     return typeval_a - typeval_b;
 
@@ -84,7 +88,7 @@ __attribute__((constructor)) static void __syscomm_msg_reg_init() {
     // we will need the serializer initialized to calculate msg sizes
     // TODO: define total msg type count somewhere
     hashtable_init(&__syscomm_msg_reg, sizeof(id32_t) * 5, 
-        sizeof(id32_t), NULL, &__syscomm_msg_id_cmp, 0);
+        sizeof(id32_t), NULL, syscomm_msg_type_comparer, 0);
     debug("syscomm msg registry initialized");
 }
 
@@ -92,7 +96,7 @@ static inline serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) 
     __syscomm_msg_fields.fields[0].pvalue = &msg->src_sys_id;
     __syscomm_msg_fields.fields[1].pvalue = &msg->dst_sys_id;
     __syscomm_msg_fields.fields[2].pvalue = &msg->id;
-    __syscomm_msg_fields.fields[3].pvalue = msg->type;
+    __syscomm_msg_fields.fields[3].pvalue = &msg->type;
     __syscomm_msg_fields.fields[4].pvalue = &msg->timestamp;
     __syscomm_msg_fields.fields[5].pvalue = &msg->is_response;
     return &__syscomm_msg_fields;
@@ -133,10 +137,10 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
             return error(CODE_INVALID_DATA, "syscomm message missing or invalid magic header: %x != %x", header, __magic_header);
         }
     } else if (field->name == "type") {
-        id32_t typeval = (id32_t)*(ptr_t)field->pvalue;
-        syscomm_msg_def_t *reg = sys_comm_msg_get_def(&typeval);
+        syscomm_msg_type_t type = (syscomm_msg_type_t)*(ptr_t)field->pvalue;
+        syscomm_msg_def_t *reg = sys_comm_msg_get_def(type);
         if (reg == NULL) {
-            return error(CODE_INVALID_DATA, "msg has unregistered type code: %i", typeval); \
+            return error(CODE_INVALID_DATA, "msg has unregistered type code: %i", type);
         }
 
         syscomm_msg_t *msg = serializer_get_obj(serializer, sizeof(__magic_header));
@@ -200,7 +204,7 @@ void sys_comm_init(syscomm_t *comm) {
     debug("sys_comm_init");
     comm->use_irq_receive = false;
     event_init(&comm->on_msg_receive);
-    event_manager_init(&comm->rx_events, DATATYPE_UINT32, &__syscomm_msg_id_cmp);
+    event_manager_init(&comm->rx_events, DATATYPE_UINT32, syscomm_msg_type_comparer);
 }
 
 code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {
@@ -275,8 +279,7 @@ code_t sys_comm_msg_register(syscomm_msg_def_t *def, void *impl) {
 }
 
 syscomm_msg_def_t *sys_comm_msg_get_def(syscomm_msg_type_t type) {
-    id32_t typeval = *type;
-    return hashtable_get(&__syscomm_msg_reg, &typeval);
+    return hashtable_get(&__syscomm_msg_reg, &type);
 }
 
 bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
@@ -429,7 +432,7 @@ code_t sys_comm_receive(syscomm_t *comm) {
 
     syscomm_msg_def_t *reg = sys_comm_msg_get_def(msg->type);
     if (reg == NULL) {
-        error(CODE_INVALID_DATA, "msg has unregistered type code: %i", *msg->type); \
+        error(CODE_INVALID_DATA, "msg has unregistered type code: %i", msg->type); \
         return CODE_INVALID_DATA;
     }
 
@@ -440,24 +443,24 @@ code_t sys_comm_receive(syscomm_t *comm) {
 
 void __emit_msg(void *sender, void *args) {
     syscomm_msg_t *msg = (syscomm_msg_t*)args;
-    event_manager_emit(&sys.comm.rx_events, msg->type, sender, msg);
-    void(*handler)(syscomm_msg_t *msg) = hashtable_get(&__syscomm_msg_handlers, msg->type);
+    event_manager_emit(&sys.comm.rx_events, &msg->type, sender, msg);
+    void(*handler)(syscomm_msg_t *msg) = hashtable_get(&__syscomm_msg_handlers, &msg->type);
     if (handler != NULL) {
         handler(msg);
     }
 }
 
 void sys_comm_handle_msg(syscomm_msg_type_t type, event_callback_d handler) {
-    event_manager_subscribe(&sys.comm.rx_events, type, handler);
+    event_manager_subscribe(&sys.comm.rx_events, &type, handler);
 }
 
 __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
     debug("sys_comm_msg_received");
 
-    event_manager_emit(&comm->rx_events, (int*)&msg->type, comm, msg);
+    event_manager_emit(&comm->rx_events, &msg->type, comm, msg);
 
     // handle any known system messages
-    if (msg->type == &SYSCOMM_MSG_PING) {
+    if (msg->type == SYSCOMM_MSG_PING) {
         syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)msg->impl;
         debug("received ping message, cnt=%i", ping->ping_cnt);
     }
