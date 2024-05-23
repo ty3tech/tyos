@@ -7,6 +7,7 @@ typedef enum {
     DATATYPE_LIST,
     DATATYPE_MAP,
     DATATYPE_OBJECT,
+    DATATYPE_PTR,
 
     DATATYPE_NULL,
     DATATYPE_BOOL,
@@ -102,6 +103,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint);
 bool datatype_is_len(datatype_t datatype);
 len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
 len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);
+char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
 
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue);
 bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype);

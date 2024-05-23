@@ -70,6 +70,63 @@ len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member
     }
 }
 
+char __strbuf[32] = {0};
+// WARNING: this function uses a static buffer to store the string representation of the value
+// so it is not thread-safe, and the buffer will be overwritten on the next call
+char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
+    switch (datatype) {
+        case DATATYPE_STRING:
+            return (char *)pvalue;
+        case DATATYPE_BOOL:
+            // TODO: or just return 0/1?
+            return *(bool *)pvalue ? "true" : "false";
+        case DATATYPE_INT8:
+            return (char[]) { *(signed char *)pvalue, '\0' };
+        case DATATYPE_INT16:
+            sprintf(__strbuf, "%i", *(signed short *)pvalue);
+            return __strbuf;
+        case DATATYPE_INT32:
+        case DATATYPE_INT:
+            sprintf(__strbuf, "%i", *(signed int *)pvalue);
+            return __strbuf;
+        case DATATYPE_INT64:
+            sprintf(__strbuf, "%li", *(signed long *)pvalue);
+            return __strbuf;
+        case DATATYPE_UINT8:
+        case DATATYPE_LEN8:
+            return (char[]) { *(unsigned char *)pvalue, '\0' };
+        case DATATYPE_UINT16:
+        case DATATYPE_LEN16:
+            sprintf(__strbuf, "%i", *(unsigned short *)pvalue);
+            return __strbuf;
+        case DATATYPE_UINT32:
+        case DATATYPE_LEN32:
+        case DATATYPE_UINT:
+            sprintf(__strbuf, "%i", *(unsigned int *)pvalue);
+            return __strbuf;
+        case DATATYPE_UINT64:
+        case DATATYPE_LEN64:
+            sprintf(__strbuf, "%li", *(unsigned long *)pvalue);
+            return __strbuf;
+        case DATATYPE_FLOAT:
+            sprintf(__strbuf, "%f", *(float *)pvalue);
+            return __strbuf;
+        case DATATYPE_DOUBLE:
+            sprintf(__strbuf, "%lf", *(float *)pvalue);
+            return __strbuf;
+        case DATATYPE_PTR:
+            sprintf(__strbuf, "%p", pvalue);
+            return __strbuf;
+        default:
+            // case DATATYPE_BLOB:
+            // case DATATYPE_MAP:
+            // case DATATYPE_LIST:
+            // case DATATYPE_OBJECT:
+            sprintf(__strbuf, "%.*s", size, (char *)pvalue);
+            return __strbuf;
+    }
+}
+
 bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     bin_reader_t *self = talloc(sizeof(bin_reader_t));
     bin_reader_init(self, data, len, bounds_behavior);

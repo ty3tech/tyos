@@ -108,10 +108,8 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
     
     if (size > 0) {
         self->state = SERIALIZER_STATE_WRITE;
-        byte_t value[size];
-        memcpy(value, pvalue, size);
 
-        debug("serializer[%i].write (%ibytes): pos=%i, field=%s, value=0x%x", self->job.id, size, self->job.pos, field_name, value);
+        debug("serializer[%i].write (%ibytes): pos=%i, field=%s, value=%s", self->job.id, size, self->job.pos, field_name, datatype_to_string(datatype, pvalue, size));
         code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
         if (result == CODE_SUCCESS) {
             self->job.pos += size;
@@ -273,7 +271,7 @@ static code_t __serializer_read_available(serializer_t *self) {
 
             if (self->job.cur_field_pos >= self->job.cur_field_size) {
                 memcpy(cur_field->pvalue, self->data->buf + (self->job.cur_field_pos - self->job.cur_field_size), self->job.cur_field_size);
-                debug("serializer[%i].read_available: read field '%s', value=0x%x", self->job.id, cur_field->name, *(int*)cur_field->pvalue);
+                debug("serializer[%i].read_available: read field '%s', value=%s", self->job.id, cur_field->name, datatype_to_string(cur_field->type, cur_field->pvalue, cur_field->size));
 
                 if (datatype_is_len(cur_field->type)) {
                     // write the length of the following data
