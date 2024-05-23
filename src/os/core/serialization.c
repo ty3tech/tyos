@@ -110,6 +110,9 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
         self->state = SERIALIZER_STATE_WRITE;
 
         debug("serializer[%i].write (%ibytes): pos=%i, field=%s, value=%s", self->job.id, size, self->job.pos, field_name, datatype_to_string(datatype, pvalue, size));
+        for (int i = 0; i < size; i++) {
+            debug("  >> byte %i/%i, value=%s", self->job.pos + i, self->job.size, datatype_to_string(datatype, pvalue, size));
+        }
         code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
         if (result == CODE_SUCCESS) {
             self->job.pos += size;
@@ -221,32 +224,17 @@ static code_t __serializer_read_available(serializer_t *self) {
     self->state = SERIALIZER_STATE_READ;
 
     do {
-        if (self->job.pos == sizeof(self->job.size)) {
-            // read the size of the data
-            memcpy(&self->job.size, self->data->buf, sizeof(self->job.size));
-            debug("serializer[%i].read_available: msg_size=%i(+%i)", self->job.id, self->job.size - sizeof(self->job.size), sizeof(self->job.size));
-            // size is being sent with the sizeof(size) included in it
-            // self->job.size += sizeof(self->job.size);
-            if (self->job.size > self->data->size) {
-                if (self->job.size > MAX_JOB_SIZE_BYTES) {
-                    serializer_cancel_job(self);
-                    return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: receieved data too large, size=%i", self->job.id, self->job.size);
-                } else {
-                    warn("serializer[%i].read_available: WARNING: data buffer too small, resizing to %i", self->job.id, self->job.size);
-                    bytes_grow(self->data, self->job.size - self->data->size);
-                }
-            }
+        if (self->job.pos == 0) {
+            debug("serializer[%i].begin_field: __size__", self->job.id);
         }
-
+        
         result = self->reader->read_byte(self->reader, &self->data->buf[self->job.pos]);
         if (result != CODE_SUCCESS) {
             return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
         }
 
-        debug("  << byte %i/%i, value=0x%x", self->job.pos + 1, self->job.size, self->data->buf[self->job.pos]);
-        self->job.pos++;
-
-        if (self->job.pos > sizeof(self->job.size)) {
+        if (self->job.pos >= sizeof(self->job.size)) {
+            // we've already read the overall job size, now we're reading the data
             if (cur_field == NULL) {
                 cur_field = self->job.job_fields.fields[self->job.cur_field_index];
                 if (cur_field == NULL) {
@@ -263,15 +251,15 @@ static code_t __serializer_read_available(serializer_t *self) {
                     debug("calculated size %i for field %s based on len=%i, member_size=%i", self->job.cur_field_size, cur_field->name, dt_len, member_size);
                 }
 
-                debug("serializer[%i].read_available: begin reading field: %s", self->job.id, cur_field->name);
+                debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
             }
             
-            // we've already read the overall job size, now we're reading the data
+            debug("  << byte %i/%i, value=0x%x", self->job.pos + 1, self->job.size, self->data->buf[self->job.pos]);
             self->job.cur_field_pos++;
 
             if (self->job.cur_field_pos >= self->job.cur_field_size) {
                 memcpy(cur_field->pvalue, self->data->buf + (self->job.cur_field_pos - self->job.cur_field_size), self->job.cur_field_size);
-                debug("serializer[%i].read_available: read field '%s', value=%s", self->job.id, cur_field->name, datatype_to_string(cur_field->type, cur_field->pvalue, cur_field->size));
+                debug("serializer[%i].end_field: %s=%s", self->job.id, cur_field->name, datatype_to_string(cur_field->type, cur_field->pvalue, cur_field->size));
 
                 if (datatype_is_len(cur_field->type)) {
                     // write the length of the following data
@@ -285,7 +273,29 @@ static code_t __serializer_read_available(serializer_t *self) {
                 self->job.cur_field_size = 0;
                 cur_field = NULL;
             }
+        } else {
+            // still reading initial size data
+            debug("  << byte %i/?, value=0x%x", self->job.pos + 1, self->job.size, self->data->buf[self->job.pos]);
+
+            if (self->job.pos == sizeof(self->job.size) - 1) {
+                // read the size of the data
+                memcpy(&self->job.size, self->data->buf, sizeof(self->job.size));
+                debug("serializer[%i].end_field: __size__=%i(+%i)", self->job.id, self->job.size - sizeof(self->job.size), sizeof(self->job.size));
+                // size is being sent with the sizeof(size) included in it
+                // self->job.size += sizeof(self->job.size);
+                if (self->job.size > self->data->size) {
+                    if (self->job.size > MAX_JOB_SIZE_BYTES) {
+                        serializer_cancel_job(self);
+                        return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: receieved data too large, size=%i", self->job.id, self->job.size);
+                    } else {
+                        warn("serializer[%i].read_available: WARNING: data buffer too small, resizing to %i", self->job.id, self->job.size);
+                        bytes_grow(self->data, self->job.size - self->data->size);
+                    }
+                }
+            }
         }
+
+        self->job.pos++;
     } while (self->job.pos < self->job.size &&
         self->job.cur_field_index < self->job.job_fields.count &&
         self->reader->can_read(self->reader));
