@@ -286,6 +286,11 @@ if (NOT TARGET _t3_utils_marker)
         include(${T3_CMAKE_DIR}/${HAL_TARGET}/${HAL_TARGET}_init.cmake)
     endmacro()
 
+    macro(try_exec func_name)
+        if (COMMAND ${func_name})
+            func_name(${ARGN})
+        endif()
+    endmacro()
 
     endsection()
 endif()

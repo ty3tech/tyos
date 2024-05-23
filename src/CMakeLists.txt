@@ -37,6 +37,12 @@ t3_add_os_executable(gtrpal
 
 t3_add_subdirectory(ports)
 
+if (COMMAND ${HAL_TARGET}_config_exe)
+    log("calling platform specific config_exe")
+    invoke(${HAL_TARGET}_config_exe gtrpal)
+endif()
+# try_exec("port_config_exe" gtrpal)
+
 t3_target_link_libraries(gtrpal PRIVATE
     t3_hal
     ${HAL_LIB_NAME}

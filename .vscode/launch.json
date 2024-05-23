@@ -30,7 +30,7 @@
             "name": "CMake: Configure project",
             "cmakeDebugType": "configure",
             "clean": false,
-            "configureAll": false
+            "configureAll": false,
         },
         {
             "name": "py: gen_id",

@@ -59,7 +59,12 @@ serializer_t __msg_serializer = {0};
 
 
 static int __syscomm_msg_id_cmp(void *a, void *b) {
-    return *(syscomm_msg_id_t*)a - *(syscomm_msg_id_t*)b;
+    id32_t typeval_a = (id32_t)*(syscomm_msg_type_t)a;
+    id32_t typeval_b = (id32_t)*(syscomm_msg_type_t)b;
+
+    return typeval_a - typeval_b;
+
+    // return *(syscomm_msg_id_t*)a - *(syscomm_msg_id_t*)b;
 }
 
 static bool __validate(code_t code) {
@@ -78,8 +83,8 @@ __attribute__((constructor)) static void __syscomm_msg_reg_init() {
 
     // we will need the serializer initialized to calculate msg sizes
     // TODO: define total msg type count somewhere
-    hashtable_init(&__syscomm_msg_reg, sizeof(syscomm_msg_def_t) * 5, 
-        sizeof(syscomm_msg_id_t), NULL, &__syscomm_msg_id_cmp, 0);
+    hashtable_init(&__syscomm_msg_reg, sizeof(id32_t) * 5, 
+        sizeof(id32_t), NULL, &__syscomm_msg_id_cmp, 0);
     debug("syscomm msg registry initialized");
 }
 
@@ -260,7 +265,7 @@ code_t sys_comm_msg_register(syscomm_msg_def_t *def, void *impl) {
 
     id32_t typeval = *def->msg_type;
 
-    if (hashtable_insert(&__syscomm_msg_reg, &typeval, def) == 0) {
+    if (hashtable_insert(&__syscomm_msg_reg, def->msg_type, def) == 0) {
         debug("syscomm_msg registered, type=%i, size=%i", def->msg_type, def->size);
         return CODE_SUCCESS;
     } else {

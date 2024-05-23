@@ -251,7 +251,7 @@ void menu_show() {
 
 void __on_syscomm_msg_receive(void *sender, void *args) {
     syscomm_msg_t *msg = (syscomm_msg_t *)args;
-
+    
     debug("syscomm message received, type=%d", msg->type);
 }
 
