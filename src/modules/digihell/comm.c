@@ -88,8 +88,8 @@ static void __get_props_req(void *sender, void *args) {
 
 
 void initialize_comm() {
-    sys_comm_handle_msg(&SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
-    sys_comm_handle_msg(&SYSCOMM_MSG_GET_PROPS, &__get_props_req);
+    sys_comm_handle_msg(SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
+    sys_comm_handle_msg(SYSCOMM_MSG_GET_PROPS, &__get_props_req);
 
     debug("message handlers registered");
 }
