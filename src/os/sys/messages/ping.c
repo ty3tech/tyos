@@ -21,7 +21,7 @@ static serialized_fields_t __msg_fields = {
 };
 
 static serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
-    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)msg->impl;
+    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)msg;
     __msg_fields.fields[0].pvalue = &self->ping_cnt;
     return &__msg_fields;
 }
@@ -32,6 +32,6 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 }
 
 void sys_comm_msg_ping_init(syscomm_msg_ping_t *self, unsigned int ping_cnt) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_PING, self);
+    sys_comm_msg_init(&self->base, SYSCOMM_MSG_PING);
     self->ping_cnt = ping_cnt;
 }

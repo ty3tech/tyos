@@ -22,7 +22,7 @@ static serialized_fields_t __msg_fields = {
 };
 
 static serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
-    syscomm_msg_TEMPLATE_t *self = msg->impl;
+    syscomm_msg_TEMPLATE_t *self = (syscomm_msg_TEMPLATE_t *)msg;
     __msg_fields.fields[0].pvalue = &self->TEMPLATE_FIELD;
     return &__msg_fields;
 }
@@ -36,6 +36,6 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 }
 
 void sys_comm_msg_TEMPLATE_init(syscomm_msg_TEMPLATE_t *self, int TEMPLATE_FIELD) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_TEMPLATE, self);
+    sys_comm_msg_init(&self->base, SYSCOMM_MSG_TEMPLATE);
     self->TEMPLATE_FIELD = TEMPLATE_FIELD;
 }

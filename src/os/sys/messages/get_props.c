@@ -25,7 +25,7 @@ static serialized_fields_t __msg_fields = {
 };
 
 static serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
-    syscomm_msg_get_props_t *self = msg->impl;
+    syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)msg;
     __msg_fields.fields[0].pvalue = &self->group_count;
     __msg_fields.fields[1].pvalue = &self->groups;
     __msg_fields.fields[1].len = self->group_count;
@@ -44,7 +44,7 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 }
 
 void sys_comm_msg_get_props_req(syscomm_msg_get_props_t *self) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS, self);
+    sys_comm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
     self->group_count = 0;
     self->groups = NULL;
     self->prop_count = 0;
@@ -53,7 +53,7 @@ void sys_comm_msg_get_props_req(syscomm_msg_get_props_t *self) {
 
 void sys_comm_msg_get_props_rsp(syscomm_msg_get_props_t *self, int group_cnt, 
     prop_group_t *groups, int prop_cnt, prop_t *props) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS, self);
+    sys_comm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
     self->group_count = group_cnt;
     self->groups = groups;
     self->prop_count = prop_cnt;
