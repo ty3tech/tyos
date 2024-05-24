@@ -273,6 +273,8 @@ code_t menu_init() {
     board = mod.base.sys->board;
     rot = &mod.rot;
 
+    ctrl_mgr_init(sys.board, false);
+
     lcd_init_4pin(&mod.lcd, 
         board_claim_pin(board, 20), //en
         NULL,

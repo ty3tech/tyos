@@ -1,5 +1,6 @@
 #include "t3/serialization.h"
 #include "t3/log.h"
+#include "t3/time.h"
 
 
 #define MAX_JOB_SIZE_BYTES (1024 * 4)
@@ -28,6 +29,7 @@ static void __reset_job(serializer_t *self) {
     self->job.is_finished = false;
     self->job.cur_field_index = -1;
     self->job.cur_field_pos = 0;
+    self->job.start_ticks = 0;
     self->job.__next_len.len_type = DATATYPE_NULL;
     self->job.__next_len.len_data = NULL;
 
@@ -42,6 +44,7 @@ static void __reset_job(serializer_t *self) {
 static void __new_job(serializer_t *self) {
     __reset_job(self);
     self->job.id = self->job.id++;
+    self->job.start_ticks = get_ticks();
 }
 
 void __capture_next_len(serializer_t *self, datatype_t datatype, void *pvalue, const char *field_name, const char *action) {

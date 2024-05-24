@@ -82,7 +82,9 @@
 			"__template.h": "c",
 			"get_props.h": "c",
 			"ids.h": "c",
-			"typeinfo": "c"
+			"typeinfo": "c",
+			"mpu.h": "c",
+			"address_mapped.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

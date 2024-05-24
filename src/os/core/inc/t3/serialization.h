@@ -48,6 +48,7 @@ typedef struct {
     len_t cur_field_pos;
     len_t cur_field_size;
     bool is_finished;
+    ticks_t start_ticks;
     datatype_len_t __next_len;
 } serializer_job_t;
 

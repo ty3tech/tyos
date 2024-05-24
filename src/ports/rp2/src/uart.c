@@ -276,15 +276,15 @@ static void __uart_irq_handler(uart_t *self) {
     if (hw->ris & UART_UARTRIS_TXRIS_BITS) {
         // tx irq triggered   
         __uart_irq_tx_handler(self);
-        hw->icr = UART_UARTICR_TXIC_BITS;
-        // hw_clear_bits(&hw->icr, UART_UARTICR_TXIC_BITS);
+        // hw->icr = UART_UARTICR_TXIC_BITS;
+        hw_set_bits(&hw->icr, UART_UARTICR_TXIC_BITS);
     }
 
     if (hw->ris & UART_UARTRIS_RXRIS_BITS) {
         // rx irq triggered   
         __uart_irq_rx_handler(self);
-        hw->icr = UART_UARTICR_RXIC_BITS;
-        // hw_clear_bits(&hw->icr, UART_UARTICR_RXIC_BITS);
+        // hw->icr = UART_UARTICR_RXIC_BITS;
+        hw_set_bits(&hw->icr, UART_UARTICR_RXIC_BITS);
     }
 }
 
