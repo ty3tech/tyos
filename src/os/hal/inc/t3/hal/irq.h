@@ -8,6 +8,7 @@
 
 typedef enum {
     IRQ_TYPE_UART_RX,
+    IRQ_TYPE_UART_TX,
     IRQ_TYPE_SPI_RX,
     IRQ_TYPE_I2C_RX,
     IRQ_TYPE_GPIO,

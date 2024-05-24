@@ -17,7 +17,9 @@ void hal_irq_init(irq_t *self) {
 
 code_t hal_irq_enable(irq_t *self) {
     if (self->type == IRQ_TYPE_UART_RX) {
-        return uart_irq_rx_enable(self);
+        return uart_irq_rx_enable(self, true);
+    } else if (self->type == IRQ_TYPE_UART_TX) {
+        return uart_irq_tx_enable(self, true);
     } else if (self->type == IRQ_TYPE_SPI_RX) {
         return spi_irq_rx_enable(self);
     } else if (self->type == IRQ_TYPE_I2C_RX) {
@@ -33,7 +35,9 @@ code_t hal_irq_enable(irq_t *self) {
 
 code_t hal_irq_disable(irq_t *self) {
     if (self->type == IRQ_TYPE_UART_RX) {
-        return uart_irq_rx_disable(self);
+        return uart_irq_rx_enable(self, false);
+    } else if (self->type == IRQ_TYPE_UART_TX) {
+        return uart_irq_tx_enable(self, false);
     } else if (self->type == IRQ_TYPE_SPI_RX) {
         // return spi_irq_rx_disable(self);
     } else if (self->type == IRQ_TYPE_I2C_RX) {

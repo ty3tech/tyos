@@ -9,18 +9,20 @@
 #include "t3/time.h"
 
 
-static void __uart0_irq_handler();
-static void __uart1_irq_handler();
+static void __uart0_irq_rx_handler();
+static void __uart1_irq_rx_handler();
 
 
 #define UART_STREAM_BUF_SIZE 256
 #define UART_DEF_TIMEOUT_MS 2000
 
 // TODO: pre-alloc these? or use a ring buffer?
-byte_t __uart0_read_buf[UART_STREAM_BUF_SIZE] = {0};
-byte_t __uart1_read_buf[UART_STREAM_BUF_SIZE] = {0};
-ring_buffer_t __uart0_rbuf = {0};
-ring_buffer_t __uart1_rbuf = {0};
+// byte_t __uart0_read_buf[UART_STREAM_BUF_SIZE] = {0};
+// byte_t __uart1_read_buf[UART_STREAM_BUF_SIZE] = {0};
+ring_buffer_t __uart0_rx_rbuf = {0};
+ring_buffer_t __uart0_tx_rbuf = {0};
+ring_buffer_t __uart1_rx_rbuf = {0};
+ring_buffer_t __uart1_tx_rbuf = {0};
 
 #define UART_IMPL(n) \
 (n == 0 ? uart0 : \
@@ -42,9 +44,13 @@ else if (n == 1) uart1_inst = inst
 (n == 0 ? uart0_inst : \
 (n == 1 ? uart1_inst : NULL))
 
-#define UART_GET_RBUF(n) \
-(n == 0 ? &__uart0_rbuf : \
-(n == 1 ? &__uart1_rbuf : NULL))
+#define UART_GET_RX_RBUF(n) \
+(n == 0 ? &__uart0_rx_rbuf : \
+(n == 1 ? &__uart1_rx_rbuf : NULL))
+
+#define UART_GET_TX_RBUF(n) \
+(n == 0 ? &__uart0_tx_rbuf : \
+(n == 1 ? &__uart1_tx_rbuf : NULL))
 
 #define UART_GET_DEF_TX(n) \
 (n == 0 ? 0 : \
@@ -60,6 +66,7 @@ stopwatch_timer_t tx_timer = {0};
 stopwatch_timer_t rx_timer = {0};
 
 
+/*** WRITE/TX FUNCTIONS ****/
 static bool __wait_for_tx(uart_t *self, stream_t *stream) {
     uart_inst_t *inst = self->impl;
 
@@ -80,14 +87,90 @@ static bool __wait_for_tx(uart_t *self, stream_t *stream) {
     return uart_is_writable(inst);
 }
 
-static bool __uart_stream_can_read(stream_t *stream) {
+static code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
-    if (uart->config.use_rx_rbuf) {
-        ring_buffer_t *rbuf = UART_GET_RBUF(uart->inst_num);
+    if (uart_is_writable(inst)) {
+        uart_putc(inst, *value);
+        return CODE_SUCCESS;
+    } else if (uart->config.use_rbufs) {
+        ring_buffer_t *rbuf = uart->stream.output;
+        if (!ring_buffer_can_read(rbuf) && uart_is_writable(inst)) {
+            // only write to the hw if the ring buffer is empty, otherwise the irq will handle it
+            uart_putc(inst, *value);
+            debug("    uart_stream_write_byte: put byte 0x%x", *value);
+        } else {
+            if (ring_buffer_write_byte(rbuf, *value) == CODE_SUCCESS) {
+                debug("    uart_stream_write_byte: rbuf byte 0x%x", *value);
+                return CODE_SUCCESS;
+            }
+        }
+    } else if (stream->cfg.timeout > 0) {
+        if (uart_is_writable(inst) || __wait_for_tx(uart, stream)) {
+            uart_putc(inst, *value);
+            return CODE_SUCCESS;
+        }
+    }
+    return CODE_RESOURCE_UNAVAILABLE;
+}
+
+static code_t __uart_stream_write(stream_t *stream, void *pvalue, len_t size) {
+    uart_t *uart = stream->impl;
+    uart_inst_t *inst = uart->impl;
+    
+    if (uart->config.use_rbufs) {
+        ring_buffer_t *rbuf = uart->stream.output;
+        code_t result = CODE_SUCCESS;
+        int i = 0;
+
+        if (!ring_buffer_can_read(rbuf)) {
+            // only write to the hw if the ring buffer is empty, otherwise the irq will handle it
+            while (i < size && uart_is_writable(inst)) {
+                uart_putc(inst, *(byte_t*)(pvalue + i));
+                debug("    uart_stream_write: put byte 0x%x", *(byte_t*)(pvalue + i));
+                i++;
+            }
+        }
+
+        // once uart is no longer writable, write the rest to the ring buffer
+        for (i;i < size; i++) {
+            result = ring_buffer_write_byte(rbuf, *(byte_t*)(pvalue + i));
+                debug("    uart_stream_write: rbuf byte 0x%x", *(byte_t*)(pvalue + i));
+            if (result != CODE_SUCCESS) {
+                break;
+            }
+        }
+    } else {
+        uart_write_blocking(inst, pvalue, size);
+        // uart_tx_wait_blocking(inst);
+    }
+
+    return CODE_SUCCESS;
+}
+
+static void __uart_irq_tx_handler(uart_t *uart) {
+    uart_inst_t *inst = uart->impl;
+    ring_buffer_t *rbuf = uart->stream.output;
+    byte_t b = 0;
+    while (uart_is_writable(inst) && ring_buffer_can_read(rbuf)) {
+        if (ring_buffer_read_byte(rbuf, &b) == CODE_SUCCESS) {
+            uart_putc(inst, b);
+            debug("    uart_irq_tx_handler: put byte 0x%x", b);
+        }
+    }
+}
+
+
+/*** READ/RX FUNCTIONS ****/
+static bool __uart_stream_can_read(stream_t *stream) {
+    uart_t *uart = stream->impl;
+
+    if (uart->config.use_rbufs) {
+        ring_buffer_t *rbuf = uart->stream.input;
         return ring_buffer_can_read(rbuf);
     } else {    
+        uart_inst_t *inst = uart->impl;
         return uart_is_readable(inst);
     }
 }
@@ -100,35 +183,27 @@ static bool __uart_stream_can_write(stream_t *stream) {
 
 static code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     uart_t *uart = stream->impl;
-    uart_inst_t *inst = uart->impl;
 
-    if (uart->config.use_rx_rbuf) {
-        ring_buffer_t *rbuf = UART_GET_RBUF(uart->inst_num);
+    if (uart->config.use_rbufs) {
+        // read from ring buffer fed by irq
+        ring_buffer_t *rbuf = UART_GET_RX_RBUF(uart->inst_num);
         return ring_buffer_read_byte(rbuf, out);
-    }
-    
-    if (uart_is_readable_within_us(inst, stream->cfg.timeout)) {
-        bin_reader_t *reader = (bin_reader_t *)stream->input;
-        *out = uart_getc(inst);
-        return CODE_SUCCESS;
     } else {
-        return CODE_NO_DATA;
-    }
-}
+        // read directly from uart hw
+        uart_inst_t *inst = uart->impl;
 
-static code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
-    uart_t *uart = stream->impl;
-    uart_inst_t *inst = uart->impl;
-
-    if (uart_is_writable(inst) || __wait_for_tx(uart, stream)) {
-        uart_putc(inst, *value);
-        return CODE_SUCCESS;
-    } else {
-        return CODE_INVALID_ACTION;
+        if (uart_is_readable_within_us(inst, stream->cfg.timeout)) {
+            bin_reader_t *reader = (bin_reader_t *)stream->input;
+            *out = uart_getc(inst);
+            return CODE_SUCCESS;
+        } else {
+            return CODE_NO_DATA;
+        }
     }
 }
 
 static code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
+    // TODO: ring_buffer_read_bytes
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
     len_t max_size = 0;
@@ -165,92 +240,52 @@ static code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     return CODE_SUCCESS;
 }
 
-static code_t __uart_stream_write(stream_t *stream, void *pdata, len_t size) {
-    uart_t *uart = stream->impl;
-    uart_inst_t *inst = uart->impl;
-    len_t max_size = 0;
-
-    if (pdata == NULL) {
-        pdata = ((bytes_t *)stream->output)->buf;
-        max_size = ((bytes_t *)stream->input)->size;
-    }
-
-    len_t written = 0;
-
-    uart_write_blocking(inst, pdata, size);
-
-    uart_tx_wait_blocking(inst);
-
-    // while (written < size && (uart_is_writable(inst) || __wait_for_tx(uart, stream))) {
-    //     if (max_size > 0 && written >= max_size) {
-    //         return CODE_OVERFLOW;
-    //     }
-    //     char b = *((byte_t *)pdata + written++);
-    //     uart_putc(inst, b);
-    //     uart_tx_wait_blocking(inst);
-    //     debug("  uart: wrote byte %i/%i: 0x%x", written - 1, size, b);
-    // }
-    // if (written < size) {
-    //     return CODE_TIMEOUT;
-    // }
-
-    return CODE_SUCCESS;
-}
-
-
 static byte_t *__uart_read_to_end(uart_t *self, unsigned int *len) {
     uart_inst_t *inst = self->impl;
     unsigned int i = 0;
     unsigned int total = 0;
 
     byte_t *result = NULL;
-    bin_writer_t *writer = self->stream.input;
-    ring_buffer_t *rbuf = UART_GET_RBUF(self->inst_num);
-    // byte_t *buf = (byte_t*)self->stream.input;
+    ring_buffer_t *rbuf = self->stream.input;
 
     while (__uart_stream_can_read(&self->stream)) {
         ring_buffer_write_byte(rbuf, uart_getc(inst));
-        // buf[i] = uart_getc(inst);
-        // i++;
-
-        // if (i >= UART_STREAM_BUF_SIZE) {
-        //     result = trealloc(result, total);
-        //     memcpy(result + total, buf, i);
-        //     total += i;
-        //     i = 0;
-        // }
     }
 
-    // if (i > 0) {
-    //     result = trealloc(result, total);
-    //     memcpy(result + total, buf, i);
-    //     total += i;
-    // }
-
-    // *len = total;
     return result;
 }
 
-static void __uart_irq_handler(uart_t *self) {
-    // int len = 0;
+static void __uart_irq_rx_handler(uart_t *self) {
     uart_inst_t *inst = self->impl;
-    bin_writer_t *writer = self->stream.input;
-    ring_buffer_t *rbuf = UART_GET_RBUF(self->inst_num);
-    len_t cnt = 0;
-    byte_t b = 0;
+    ring_buffer_t *rbuf = self->stream.input;
 
     while (uart_is_readable(inst)) {
-        b = uart_getc(inst);
-        ring_buffer_write_byte(rbuf, b);
-        // debug("  << byte: 0x%x", b);
-        cnt++;
+        ring_buffer_write_byte(rbuf, uart_getc(inst));
     }
 
-    // debug("uart received %i bytes", cnt);
-    // byte_t *data = __uart_read_to_end(self, &len);
-    // bytes_t rxdata = { data, len };
+    // WARNING: using this event is much more dangerous than allowing the main loop to poll
     event_emit(&self->irq_rx.on_trigger, self, &self->irq_rx);
-    // tfree(data, sizeof(byte_t) * len);
+}
+
+
+/**** IRQ FUNCTIONS ****/
+static void __uart_irq_handler(uart_t *self) {
+    uart_inst_t *inst = self->impl;
+    uart_hw_t *hw = uart_get_hw(inst);
+
+    if (hw->ris & UART_UARTRIS_TXRIS_BITS) {
+        // tx irq triggered   
+        __uart_irq_tx_handler(self);
+        hw->icr = UART_UARTICR_TXIC_BITS;
+        // hw_clear_bits(&hw->icr, UART_UARTICR_TXIC_BITS);
+    }
+
+    if (hw->ris & UART_UARTRIS_RXRIS_BITS) {
+        // rx irq triggered   
+        __uart_irq_rx_handler(self);
+        hw->icr = UART_UARTICR_RXIC_BITS;
+        // hw_clear_bits(&hw->icr, UART_UARTICR_RXIC_BITS);
+    }
 }
 
 __attribute__((interrupt("IRQ"))) static void __uart0_irq_handler() {
@@ -261,10 +296,13 @@ __attribute__((interrupt("IRQ"))) static void __uart1_irq_handler() {
     __uart_irq_handler(UART_GET_INST(1));
 }
 
+
 void __uart_irq_init(uart_t *self) {
     uart_inst_t *inst = self->impl;
     irq_init(&self->irq_rx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_RX, UART_IRQ_HANDLER(self->inst_num));
     self->irq_rx.impl = self;
+    irq_init(&self->irq_tx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_TX, UART_IRQ_HANDLER(self->inst_num));
+    self->irq_tx.impl = self;
 }
 
 void hal_uart_def_config(uart_config_t *config) {
@@ -276,7 +314,7 @@ void hal_uart_def_config(uart_config_t *config) {
     config->use_fifo = false;
     config->cts = NULL;
     config->rts = NULL;
-    config->use_rx_rbuf = true;
+    config->use_rbufs = true;
 }
 
 code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
@@ -286,18 +324,18 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         warn("uart%i is already enabled", inst_num);
     }
 
-    if (self->config.use_rx_rbuf) {
-        ring_buffer_init(UART_GET_RBUF(inst_num), UART_STREAM_BUF_SIZE, bytes_wrap(__uart0_read_buf, UART_STREAM_BUF_SIZE));
-    }
-
-    self->stream.impl = self;
-
-    // bin_stream_init_from_rbuf(&self->stream, UART_GET_RBUF(inst_num));
-
     stream_init(&self->stream);
     self->stream.impl = self;
-    self->stream.input = bin_writer_create(bytes_alloc(UART_STREAM_BUF_SIZE), 0, true);
-    self->stream.output = bytes_alloc(UART_STREAM_BUF_SIZE);
+
+    if (self->config.use_rbufs) {
+        ring_buffer_init(UART_GET_RX_RBUF(inst_num), UART_STREAM_BUF_SIZE, NULL);
+        ring_buffer_init(UART_GET_TX_RBUF(inst_num), UART_STREAM_BUF_SIZE, NULL);
+        self->stream.input = UART_GET_RX_RBUF(inst_num);
+        self->stream.output = UART_GET_TX_RBUF(inst_num);
+    } else {
+        self->stream.input = bin_writer_create(bytes_alloc(UART_STREAM_BUF_SIZE), 0, true);
+        self->stream.output = bytes_alloc(UART_STREAM_BUF_SIZE);
+    }
     self->stream.can_read = &__uart_stream_can_read;
     self->stream.can_write = &__uart_stream_can_write;
     self->stream.read_byte = &__uart_stream_read_byte;
@@ -384,24 +422,24 @@ void hal_uart_configure(uart_t *self) {
     uart_set_format(inst, self->config.bit_size, self->config.stop_bits, (uart_parity_t)self->config.parity);
 }
 
-code_t uart_irq_rx_enable(irq_t *irq, bool enable) {
-    uart_t *self = irq->impl;
+static code_t __setup_irq(uart_t *self) {
     uart_inst_t *inst = self->impl;
-    self->irq_rx.enabled = true;
     irq_set_exclusive_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
     irq_set_priority(UART_IRQ(self->inst_num), self->irq_rx.priority);
-    irq_set_enabled(UART_IRQ(self->inst_num), true);
-    uart_set_irq_enables(inst, enable, false);
+    irq_set_enabled(UART_IRQ(self->inst_num), self->irq_rx.enabled || self->irq_tx.enabled);
+    uart_set_irq_enables(inst, self->irq_rx.enabled, self->irq_tx.enabled);
     return CODE_SUCCESS;
 }
 
-
-code_t uart_irq_rx_disable(irq_t *irq) {
+code_t uart_irq_rx_enable(irq_t *irq, bool enabled) {
     uart_t *self = irq->impl;
-    uart_inst_t *inst = self->impl;
-    self->irq_rx.enabled = false;
-    irq_set_enabled(UART_IRQ(self->inst_num), false);
-    irq_remove_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
-    uart_set_irq_enables(inst, false, false);
-    return CODE_SUCCESS;
+    self->irq_rx.enabled = enabled;
+    return __setup_irq(self);
+}
+
+code_t uart_irq_tx_enable(irq_t *irq, bool enabled) {
+    // TODO: do we need to set all of these again?
+    uart_t *self = irq->impl;
+    self->irq_tx.enabled = enabled;
+    return __setup_irq(self);
 }

@@ -477,6 +477,7 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
         self->reader.pos++;
         error(CODE_OVERFLOW, "ring_buffer_write_byte: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
     }
+    return result;
 }
 
 code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
@@ -485,9 +486,13 @@ code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
             self->writer.pos = 0;
         }
         code_t result = bin_read_byte_into(&self->reader, pvalue);
-        self->reader.len--;
-        self->writer.len--;
-        if (result != CODE_SUCCESS) return result;
+        if (result != CODE_SUCCESS) {
+            return result;
+        } else {
+            self->reader.len--;
+            self->writer.len--;
+            return CODE_SUCCESS;
+        }
     } else {
         return CODE_NO_DATA;
     }

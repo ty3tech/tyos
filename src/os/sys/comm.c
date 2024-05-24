@@ -225,8 +225,8 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
     comm->send = send;
     comm->recv = recv;
 
-    bin_stream_init(&__serializer_stream, &__serializer_data, NULL, true);
-    serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, &__serializer_stream);
+    // bin_stream_init(&__serializer_stream, &__serializer_data, NULL, true);
+    serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, send);
 
     // if (comm->use_irq_receive && comm->recv->irq_rx != NULL) {
     //     comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
@@ -292,11 +292,10 @@ syscomm_msg_def_t *sys_comm_msg_get_def(syscomm_msg_type_t type) {
     return hashtable_get(&__syscomm_msg_reg, &type);
 }
 
-bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
+static code_t __syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     syscomm_msg_def_t *reg = sys_comm_msg_get_def(msg->type);
     if (reg == NULL) {
-        error(CODE_INVALID_DATA, "msg has unregistered type code: %i", msg->type); \
-        return NULL;
+        return error(CODE_INVALID_DATA, "msg has unregistered type code: %i", msg->type); \
     }
 
     serializer_begin_write(serializer, __calc_msg_size(reg, msg));
@@ -314,15 +313,15 @@ bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer) {
     serializer_write_field(serializer, &__msg_footer_field);
     // serializer_write(serializer, "__end__", DATATYPE_UINT32, &__magic_footer, sizeof(__magic_footer), 1);
 
-    bytes_t *result = serializer_end_write(serializer);
+    return serializer_end_write(serializer);
 
-    debug("serialized syscomm message, size %i: %s", result->size, result->buf);
+    // debug("serialized syscomm message, size %i: %s", result->size, result->buf);
 
 
-    return result;
+    // return result;
 }
 
-syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer) {
+static syscomm_msg_t *__syscomm_msg_deserialize(serializer_t *serializer) {
     syscomm_msg_t *msg = &__receive_head; //(syscomm_msg_t*)malloc(data->size);
     id32_t header;
 
@@ -384,17 +383,25 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     
     msg->src_sys_id = sys.id;
     // bytes_t *data = syscomm_msg_serialize(msg, &__msg_serializer);
-    syscomm_msg_serialize(msg, &__msg_serializer);
+    code_t result = __syscomm_msg_serialize(msg, &__msg_serializer);
 
-    if (__msg_serializer.job.pos > 0) {
-        debug("writing syscomm_msg, size=%i bytes", __msg_serializer.job.size);
-        // for (int i = 0; i < __msg_serializer.job.pos; i++) {
-        //     debug("  >> byte %i/%i: 0x%x", i + 1, __msg_serializer.job.size, __msg_serializer.data->buf[i]);
-        // }
-        return comm->send->write(comm->send, __msg_serializer.data->buf, __msg_serializer.job.size);
+    if (result == CODE_SUCCESS) {
+        debug("serialized syscomm message, id=%x, type=%i", msg->id, msg->type);
+
+        return result;
     } else {
         return error(CODE_ERROR, "failed to serialize syscomm message");
     }
+
+    // if (__msg_serializer.job.pos > 0) {
+    //     debug("writing syscomm_msg, size=%i bytes", __msg_serializer.job.size);
+    //     // for (int i = 0; i < __msg_serializer.job.pos; i++) {
+    //     //     debug("  >> byte %i/%i: 0x%x", i + 1, __msg_serializer.job.size, __msg_serializer.data->buf[i]);
+    //     // }
+    //     return comm->send->write(comm->send, __msg_serializer.data->buf, __msg_serializer.job.size);
+    // } else {
+    //     return error(CODE_ERROR, "failed to serialize syscomm message");
+    // }
     
     // if (data != NULL && data->buf != NULL && data->size > 0) {
     //     debug("sent syscomm message, type=%i, size=%i, data=%s", msg->type, data->size, data->buf);
@@ -429,7 +436,7 @@ code_t sys_comm_update(syscomm_t *comm) {
 
 code_t sys_comm_receive(syscomm_t *comm) {
     debug("receiving syscomm_msg...");
-    syscomm_msg_t *msg = syscomm_msg_deserialize(&__msg_serializer);
+    syscomm_msg_t *msg = __syscomm_msg_deserialize(&__msg_serializer);
 
     if (msg == NULL) {
         error(CODE_ERROR, "failed to deserialize syscomm msg");

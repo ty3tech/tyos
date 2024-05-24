@@ -12,7 +12,7 @@ typedef struct {
     serial_databits_t bit_size;
     serial_parity_t parity;
     serial_stop_bits_t stop_bits;
-    bool use_rx_rbuf;
+    bool use_rbufs;
     bool use_fifo;
     io_pin_t *cts;
     io_pin_t *rts;
@@ -28,6 +28,7 @@ typedef struct __uart {
     io_pin_t *rx;
     struct __board *board;
     struct __irq irq_rx;
+    struct __irq irq_tx;
 } uart_t;
 
 

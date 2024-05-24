@@ -155,10 +155,11 @@ code_t serializer_begin_write(serializer_t *self, len_t size) {
     return __serializer_write(self, "__size__", __SERIALIZER_SIZE_DATATYPE, &self->job.size, sizeof(self->job.size));
 }
 
-bytes_t *serializer_end_write(serializer_t *self) {
+code_t serializer_end_write(serializer_t *self) {
     self->state = SERIALIZER_STATE_IDLE;
-    debug("serializer[%i].end_write: pos=%i", self->job.id, self->job.pos);
-    return bytes_view(self->data, 0, self->job.pos);
+    debug("serializer[%i].end_write: pos=%i, size=%i", self->job.id, self->job.pos, self->job.size);
+    // return bytes_view(self->data, 0, self->job.pos);
+    return CODE_SUCCESS;
 }
 
 code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size, len_t len) {
