@@ -93,9 +93,10 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
         tag = LOG_TAG_UNKNOWN;
     }
 
-    // while (__locked) {
-    //     nop();
-    // }
+    // TODO: thread safety
+    while (__locked) {
+        nop();
+    }
     __locked = true;
     // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);

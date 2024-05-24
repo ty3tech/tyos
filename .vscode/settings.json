@@ -53,6 +53,7 @@
         "os.h": "c",
         "messages.h": "c",
         "hashit.h": "c",
-        "props.h": "c"
+        "props.h": "c",
+        "ping.h": "c"
     }
 }

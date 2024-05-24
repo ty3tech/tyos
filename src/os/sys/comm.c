@@ -13,7 +13,7 @@
 const static id32_t __magic_header = 0x97b3e6f2;
 const static id32_t __magic_footer = 0x3b94d5a7;
 #define MSG_WRAPPER_SIZE (sizeof(__magic_header) + sizeof(__magic_footer))
-#define MSG_START_OFFSET (sizeof(__magic_header))
+#define MSG_START_OFFSET 0
 
 static int __syscomm_msg_id_cmp(void *a, void *b);
 int (*syscomm_msg_type_comparer)(void *a, void *b) = &__syscomm_msg_id_cmp;
@@ -173,6 +173,7 @@ static void __on_async_read_field(void *sender, void *args) {
 
     if (result != CODE_SUCCESS) {
         // cancel serializer job?
+        serializer_cancel_job(serializer);
     }
 }
 
