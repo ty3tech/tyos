@@ -66,10 +66,10 @@ typedef enum {
 typedef enum {
     // the default behavior is to throw an error if the data bounds are exceeded
     DATABOUNDS_ERROR,
-    // the data bounds are automatically wrapped around to the beginning of the data
-    DATABOUNDS_WRAP,
     // the data bounds are automatically expanded to fit the new data
     DATABOUNDS_EXPAND,
+    // the data bounds are automatically wrapped around to the beginning of the data
+    DATABOUNDS_WRAP,
 } databounds_behavior_t;
 
 

@@ -214,7 +214,7 @@ bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype) {
 }
 
 bytes_t *bin_read(bin_reader_t *self, len_t size) {
-    if (((self->pos + size) > self->len)) {
+    if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
             code_t result = bytes_grow(self->data, self->data->size);
             // code_t result = bytes_grow(self->data, self->len - self->data->size);
@@ -233,16 +233,16 @@ bytes_t *bin_read(bin_reader_t *self, len_t size) {
         }
     }
 
-    if ((self->pos + size) > self->len) {
-        self->len = self->pos + size;
-        if (self->len > self->data->size) {
-            // TODO: should we only grow by the amount needed or by a fixed amount?
-            code_t result = bytes_grow(self->data, self->len - self->data->size);
-            if (result != CODE_SUCCESS) {
-                return NULL;
-            }
-        }
-    }
+    // if ((self->pos + size) > self->len) {
+    //     self->len = self->pos + size;
+    //     if (self->len > self->data->size) {
+    //         // TODO: should we only grow by the amount needed or by a fixed amount?
+    //         code_t result = bytes_grow(self->data, self->len - self->data->size);
+    //         if (result != CODE_SUCCESS) {
+    //             return NULL;
+    //         }
+    //     }
+    // }
     
     // if (self->pos + size <= self->len) {
         bytes_t *slice = bytes_view(self->data, self->pos, self->pos + size);
@@ -257,7 +257,7 @@ bytes_t *bin_read(bin_reader_t *self, len_t size) {
 }
 
 code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
-    if (((self->pos + size) > self->len)) {
+    if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
             code_t result = bytes_grow(self->data, self->data->size);
             // code_t result = bytes_grow(self->data, self->len - self->data->size);
@@ -452,8 +452,8 @@ void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf) {
     if (buf == NULL) {
         buf = bytes_alloc(size);
     }
-    bin_reader_init(&self->reader, buf, 0, false);
-    bin_writer_init(&self->writer, buf, 0, false);
+    bin_reader_init(&self->reader, buf, 0, DATABOUNDS_WRAP);
+    bin_writer_init(&self->writer, buf, 0, DATABOUNDS_WRAP);
 }
 
 bool ring_buffer_can_read(ring_buffer_t *self) {

@@ -17,6 +17,11 @@ static code_t __validate_code(serializer_t *self, code_t code) {
     return code;
 }
 
+static bool __can_begin_operation(serializer_t *self) {
+    return self->state == SERIALIZER_STATE_IDLE || self->state == SERIALIZER_STATE_ERROR ||
+        self->state == SERIALIZER_STATE_CANCELED;
+}
+
 static void __reset_job(serializer_t *self) {
     self->job.pos = 0;
     self->job.size = 0;
@@ -136,6 +141,8 @@ code_t serializer_begin_write(serializer_t *self, len_t size) {
         return error(CODE_NULL_REF, "serializer[%i].begin_write: ERROR: writer is NULL", self->job.id);
     } else if (self->reader->cfg.caps & STREAM_CAPS_WRITE == 0) {
         return error(CODE_INVALID_ACTION, "serializer[%i].begin_write: ERROR: write operations not supported", self->job.id);
+    } else if (!__can_begin_operation(self)) {
+        return error(CODE_INVALID_STATE, "serializer[%i].begin_write: invalid state=%i", self->job.id, self->state);
     }
 
     self->state = SERIALIZER_STATE_BEGIN_WRITE;
@@ -231,18 +238,7 @@ static code_t __serializer_read_available(serializer_t *self) {
     self->state = SERIALIZER_STATE_READ;
 
     do {
-        if (self->job.pos == 0) {
-            debug("serializer[%i].begin_field: __size__", self->job.id);
-        }
-        
-        result = self->reader->read_byte(self->reader, &self->data->buf[self->job.pos]);
-        if (result != CODE_SUCCESS) {
-            return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
-        }
-
-        self->job.pos++;
-
-        if (self->job.pos > sizeof(self->job.size)) {
+        if (self->job.pos >= sizeof(self->job.size)) {
             // we've already read the overall job size, now we're reading the data
             if (cur_field == NULL) {
                 cur_field = self->job.job_fields.fields[self->job.cur_field_index];
@@ -262,12 +258,18 @@ static code_t __serializer_read_available(serializer_t *self) {
 
                 debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
             }
-            
-            debug("  << byte %i/%i, value=0x%x", self->job.pos, self->job.size, self->data->buf[self->job.pos - 1]);
+
+            result = self->reader->read_byte(self->reader, cur_field->pvalue + self->job.cur_field_pos);
+            if (result != CODE_SUCCESS) {
+                return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
+            }
+
+            debug("  << byte %i/%i, value=0x%x", self->job.pos, self->job.size, *(byte_t*)(cur_field->pvalue + self->job.cur_field_pos));
+            self->job.pos++;
             self->job.cur_field_pos++;
 
             if (self->job.cur_field_pos >= self->job.cur_field_size) {
-                cur_field->pvalue = memcpy(cur_field->pvalue, self->data->buf + (self->job.pos - self->job.cur_field_size), self->job.cur_field_size);
+                // cur_field->pvalue = memcpy(cur_field->pvalue, self->data->buf + (self->job.pos - self->job.cur_field_size), self->job.cur_field_size);
                 debug("serializer[%i].end_field: %s=%s, bytes %i-%i", self->job.id, cur_field->name, 
                     datatype_to_string(cur_field->type, cur_field->pvalue, cur_field->size),
                     self->job.pos - self->job.cur_field_size, (self->job.pos - self->job.cur_field_size) + (self->job.cur_field_size - 1));
@@ -279,6 +281,11 @@ static code_t __serializer_read_available(serializer_t *self) {
 
                 event_emit(&self->on_async_read_field, self, cur_field);
 
+                if (self->state == SERIALIZER_STATE_CANCELED) {
+                    // job was canceled, bail
+                    return CODE_ERROR;
+                }
+
                 self->job.cur_field_index++;
                 self->job.cur_field_pos = 0;
                 self->job.cur_field_size = 0;
@@ -286,11 +293,20 @@ static code_t __serializer_read_available(serializer_t *self) {
             }
         } else {
             // still reading initial size data
-            debug("  << byte %i/?, value=0x%x", self->job.pos, self->data->buf[self->job.pos - 1]);
+            if (self->job.pos == 0) {
+                debug("serializer[%i].begin_field: __size__", self->job.id);
+            }
+            
+            result = self->reader->read_byte(self->reader, ((byte_t*)&self->job.size + self->job.pos));
+            if (result != CODE_SUCCESS) {
+                return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
+            }
+
+            debug("  << byte %i/?, value=0x%x", self->job.pos, *((byte_t*)&self->job.size + self->job.pos));
+            self->job.pos++;
 
             if (self->job.pos == sizeof(self->job.size)) {
                 // read the size of the data
-                memcpy(&self->job.size, self->data->buf, sizeof(self->job.size));
                 debug("serializer[%i].end_field: __size__=%i(+%i)", self->job.id, self->job.size - sizeof(self->job.size), sizeof(self->job.size));
                 // size is being sent with the sizeof(size) included in it
                 // self->job.size += sizeof(self->job.size);
@@ -352,6 +368,8 @@ code_t serializer_begin_read(serializer_t *self) {
         return error(CODE_NULL_REF, "serializer[%i].begin_read: ERROR: reader is NULL", self->job.id);
     } else if (self->reader->cfg.caps & STREAM_CAPS_READ == 0) {
         return error(CODE_INVALID_ACTION, "serializer[%i].begin_read: ERROR: read operations not supported", self->job.id);
+    } else if (!__can_begin_operation(self)) {
+        return error(CODE_INVALID_STATE, "serializer[%i].begin_read: invalid state=%i", self->job.id, self->state);
     }
 
     self->state = SERIALIZER_STATE_BEGIN_READ;
@@ -458,11 +476,11 @@ code_t serializer_end_read(serializer_t *self) {
 }
 
 void *serializer_get_obj(serializer_t *self, len_t start_offset) {
-    return self->data->buf + (sizeof(self->job.size) + start_offset);
+    return self->data->buf + start_offset;
 }
 
 void serializer_cancel_job(serializer_t *self) {
-    self->state = SERIALIZER_STATE_IDLE;
+    self->state = SERIALIZER_STATE_CANCELED;
     __reset_job(self);
-    info("serializer[%i].cancel_job: job cancelled", self->job.id);
+    warn("serializer[%i].cancel_job: job cancelled", self->job.id);
 }
