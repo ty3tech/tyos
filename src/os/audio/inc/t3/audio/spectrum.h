@@ -62,7 +62,7 @@ typedef struct {
     uint32_t N;
     float sample_rate;
     float freq_res;
-    uint compute_cnt;
+    len_t compute_cnt;
     spectral_freq_t main_freqs[MAIN_FREQ_COUNT];
     spectral_freq_t avg_freqs[MAIN_FREQ_COUNT];
     spectral_freq_t totals[MAIN_FREQ_COUNT];

@@ -1,6 +1,5 @@
 #include "t3/sys/comm.h"
 #include "t3/sys/messages/ping.h"
-#include "t3/lib/binn/binn.h"
 
 
 static serialized_fields_t *__get_fields(syscomm_msg_t *msg);
