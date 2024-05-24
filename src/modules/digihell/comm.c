@@ -11,6 +11,19 @@
 //     bool can_subscribe;
 // } ctrl_info_t;
 
+static void __ping(void *sender, void *args) {
+    syscomm_msg_ping_t *msg = args;
+
+    if (!msg->base.is_response) {
+        debug("DIGIHELL received ping msg %i", msg->ping_cnt);
+        // msg->base.is_response = true;
+        // sys_comm_send(&sys.comm, &msg->base);
+    } else {
+        debug("ping response received");
+    }
+}
+
+
 static void __enum_controls(void *sender, void *args) {
     syscomm_msg_enum_ctrls_t *msg = args;
     
@@ -88,6 +101,7 @@ static void __get_props_req(void *sender, void *args) {
 
 
 void initialize_comm() {
+    sys_comm_handle_msg(SYSCOMM_MSG_PING, &__ping);
     sys_comm_handle_msg(SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
     sys_comm_handle_msg(SYSCOMM_MSG_GET_PROPS, &__get_props_req);
 

@@ -13,11 +13,13 @@ static bool __handle_code(proc_t *proc, code_t code) {
 }
 
 
-code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, proc_handler_t init, proc_handler_t update) {
+code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, proc_handler_t init, proc_handler_t update, proc_handler_t dispose, proc_error_handler_t error_handler) {
     self->id = id;
     self->cpu = cpu;
     self->proc_init = init;
     self->proc_update = update;
+    self->proc_dispose = dispose;
+    self->proc_error = error_handler;
     self->retval = CODE_SUCCESS;
     self->state = PROC_STATE_INIT;
     self->impl = NULL;
@@ -44,41 +46,94 @@ void proc_monitor(proc_t *self) {
         return;
     }
 
+    code_t code;
     while (self->state < PROC_STATE_STOPPING) {
-        if (self->state == PROC_STATE_PAUSED) {
+        if (self->state == PROC_STATE_STOPPED) {
+            error(CODE_INVALID_STATE, "proc %x is stopped but still executing main loop", self->id);
+            break;
+        } else if (self->state == PROC_STATE_STOPPING) {
+            proc_exit(self, self->retval);
+            break;
+        } else if (self->state == PROC_STATE_STOP_REQUESTED) {
+            self->state = PROC_STATE_STOPPING;
+
+            if (self->proc_dispose != NULL) {
+                try(self->proc_dispose(self));
+            } else {
+                info("proc 0x%x has no dispose handler", self->id);
+            }
+
+            if (self->state != PROC_STATE_STOPPING) {
+                warn("proc 0x%x state changed during dispose", self->id);
+                self->state = PROC_STATE_STOPPING;
+            }
+        } else if (self->state == PROC_STATE_PAUSED) {
             nop();
             // debug("proc %x paused", self->id);
             continue;
-        }
-        code_t code = self->proc_update(self);
-        if (!__handle_code(self, code)) {
-            proc_exit(self, code);
-            return;
+        } else {
+            // normal main loop path
+            code = self->proc_update(self);
+            if (!__handle_code(self, code)) {
+                code_t handle_code = code;
+                if (self->proc_error != NULL) {
+                    handle_code = self->proc_error(self, code);
+                }
+
+                if (handle_code != CODE_SUCCESS) {
+                    proc_stop(self);
+                }
+                proc_exit(self, code);
+                return;
+            }
         }
     }
+
+    // ensure state is accurate
+    self->state = PROC_STATE_STOPPED;
  
     debug("async proc %x on core%i finished", self->id, self->cpu);
 }
 
+// called to immediately stop the proc without waiting for the next update or proc_dispose. can be safely called by the proc
+// if it has already disposed itself, otherwise use proc_stop
 code_t proc_exit(proc_t *self, code_t exit_code) {
-    if (self->state >= PROC_STATE_STOPPING) {
-        return error(CODE_INVALID_STATE, "proc %x is already stopping", self->id);
+    if (self->state > PROC_STATE_STOPPING) {
+        return error(CODE_INVALID_STATE, "proc %x is already stopped", self->id);
     }
     debug("exiting proc %x with code: %i", self->id, exit_code);
     self->state = PROC_STATE_STOPPING;
     self->retval = exit_code;
-    code_t retval = hal_proc_exit(self);
+    if (self->retval != CODE_SUCCESS) {
+        error(self->retval, "proc %x exited with failure code %i", self->id, self->retval);
+    }
 
-    if (retval != CODE_SUCCESS) {
-        error(retval, "proc %x exited with failure code %i", self->id, retval);
+    code_t hal_code = hal_proc_exit(self);
+
+    if (hal_code != CODE_SUCCESS) {
+        error(hal_code, "error inside hal_proc_exit", self->id);
     }
 
     if (self->state != PROC_STATE_STOPPED) {
-        retval = error(CODE_INVALID_STATE, "proc %x failed to stop", self->id);
+        error(hal_code, "proc %x failed to stop inside hal_proc_exit", self->id);
         self->state = PROC_STATE_STOPPED;
     }
 
-    return retval;
+    return hal_code;
+}
+
+// requests the proc to gracefully stop on the next frame. proc_dispose will be called before the proc is stopped.
+code_t proc_stop(proc_t *self) {
+    if (!proc_is_running(self)) {
+        return error(CODE_INVALID_STATE, "proc %x is not running", self->id);
+    }
+
+    self->state = PROC_STATE_STOP_REQUESTED;
+    return CODE_SUCCESS;
+}
+
+bool proc_is_running(proc_t *self) {
+    return self->state > PROC_STATE_READY && self->state < PROC_STATE_STOPPED;
 }
 
 __attribute__((weak)) code_t hal_proc_exit(proc_t *self) {

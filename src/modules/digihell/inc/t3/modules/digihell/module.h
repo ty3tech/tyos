@@ -38,4 +38,5 @@ code_t digihell_get_streams(stream_t **send, stream_t **recv);
 code_t digihell_start();
 code_t digihell_update();
 code_t digihell_stop();
+code_t digihell_enable(bool enabled);
 void initialize_comm();

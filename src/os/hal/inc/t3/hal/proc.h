@@ -14,6 +14,7 @@ typedef enum {
     PROC_STATE_PAUSED,
     PROC_STATE_SLEEPING,
     PROC_STATE_IDLE,
+    PROC_STATE_STOP_REQUESTED,
     PROC_STATE_STOPPING,
     PROC_STATE_STOPPED,
 } proc_state_t;
@@ -22,6 +23,7 @@ typedef enum {
 typedef unsigned int proc_id_t;
 typedef unsigned char cpu_id_t;
 typedef code_t(*proc_handler_t)(struct __proc *proc);
+typedef code_t(*proc_error_handler_t)(struct __proc *self, code_t error);
 
 // TODO: hal compatible async lock
 typedef struct {
@@ -34,6 +36,8 @@ typedef struct __proc {
     cpu_id_t cpu;
     proc_handler_t proc_init;
     proc_handler_t proc_update;
+    proc_handler_t proc_dispose;
+    proc_error_handler_t proc_error;
     code_t retval;
     proc_state_t state;
     void *impl;

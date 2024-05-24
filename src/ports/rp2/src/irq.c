@@ -4,6 +4,8 @@
 
 // TODO: necessary?
 void hal_irq_init(irq_t *self) {
+    self->priority = PICO_DEFAULT_IRQ_PRIORITY;
+    
     if (self->type == IRQ_TYPE_UART_RX) {
         // UART IRQ initialization
     } else if (self->type == IRQ_TYPE_GPIO) {

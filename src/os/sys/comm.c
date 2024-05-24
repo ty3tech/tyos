@@ -30,6 +30,7 @@ bytes_t __serializer_data = {
     .buf = __serializer_buf,
     .size = MSG_BUF_SIZE,
 };
+// TODO: cleanup of all these fields, what's not needed?
 stream_t __serializer_stream = {0};
 
 serialized_field_t __msg_header_field = { .name = "__head__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_header), .len = 1, .pvalue = (void*)&__magic_header };
@@ -201,6 +202,14 @@ static void __on_syscomm_irq_rx(void *sender, void *args) {
     // irq_enable(sys.comm.recv->irq_rx);
 }
 
+static void __on_serializer_job_finished(void *sender, void *args) {
+    serializer_t *serializer = (serializer_t*)sender;
+    syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
+    debug("serializer job finished, job_id=%i, size=%i, fields=%i", serializer->job.id, serializer->job.size, serializer->job.job_fields.count);
+    try(sys_comm_msg_received(&sys.comm, msg));
+    serializer_reset(&__msg_serializer);
+}
+
 void sys_comm_init(syscomm_t *comm) {
     debug("sys_comm_init");
     comm->use_irq_receive = false;
@@ -237,7 +246,8 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
     // }
 
     __msg_serializer.is_async = true;
-    event_subscribe(&__msg_serializer.on_async_read_field, __on_async_read_field);
+    event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field);
+    event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished);
 
     return CODE_SUCCESS;
 }
@@ -396,6 +406,8 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     // }
 }
 
+
+
 code_t sys_comm_update(syscomm_t *comm) {
     if (__msg_serializer.is_async) {
         if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
@@ -403,9 +415,8 @@ code_t sys_comm_update(syscomm_t *comm) {
         }
         
         if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.job.is_finished) {
-            syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
-            debug("finished reading syscomm_msg async, type=%i", msg->type);
-            return sys_comm_msg_received(comm, msg);
+            warn("serializer job finished, but it's job was not cleared.");
+            serializer_reset(&__msg_serializer);
         }
     } else if (!comm->use_irq_receive && comm->recv != NULL) {
         if (comm->recv->can_read(comm->recv)) {

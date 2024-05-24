@@ -28,13 +28,15 @@ static void __reset_job(serializer_t *self) {
     self->job.is_finished = false;
     self->job.cur_field_index = -1;
     self->job.cur_field_pos = 0;
-    // self->job.fields = NULL;
     self->job.__next_len.len_type = DATATYPE_NULL;
     self->job.__next_len.len_data = NULL;
 
-    self->job.job_fields.fields = NULL;
+    if (self->job.job_fields.fields != NULL) {
+        tfree(self->job.job_fields.fields, sizeof(sizeof(serialized_field_t*)) * self->job.job_fields.count);
+        self->job.job_fields.fields = NULL;
+    }
     self->job.job_fields.count = 0;
-    memset(self->data->buf, 0, self->data->size);
+    self->data->buf = memset(self->data->buf, 0, self->data->size);
 }
 
 static void __new_job(serializer_t *self) {
@@ -88,14 +90,14 @@ len_t serialized_fields_size(serialized_fields_t *fields) {
 
 // TODO: options for separating read/write buffers to allow concurrent read/write operations?
 void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer) {
-    self->job.id = 0;
-    self->job.pos = 0;
-    self->job.size = 0;
     self->reader = reader;
     self->writer = writer;
     self->job.__next_len.len_type = DATATYPE_NULL;
     self->job.__next_len.len_data = NULL;
+    self->job.job_fields.count = 0;
+    self->job.job_fields.fields = NULL;
     event_init(&self->on_async_read_field);
+    event_init(&self->on_job_finished);
     
     if (data == NULL) {
         self->data = bytes_alloc(SERIALIZER_DEF_BUF_SIZE);
@@ -103,7 +105,7 @@ void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream
         self->data = data;
     }
 
-    self->state = SERIALIZER_STATE_IDLE;
+    serializer_reset(self);
 }
 
 //==== WRITE ====
@@ -224,6 +226,11 @@ static code_t __serializer_read_available(serializer_t *self) {
     } else if (self->job.cur_field_index >= self->job.job_fields.count) {
         return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: job_field_index=%i >= job_fields_count=%i", 
             self->job.id, self->job.cur_field_index, self->job.job_fields.count);
+    } else if (self->job.pos >= self->data->size) {
+        error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: pos=%i >= data_size=%i, forced to expand data buffer", self->job.id, self->job.pos, self->data->size);
+        if (!try(bytes_grow(self->data, SERIALIZER_DEF_BUF_SIZE))) {
+            return error(CODE_ALLOC_FAIL, "serializer[%i].read_available: ERROR: failed to expand data buffer", self->job.id);
+        }
     }
 
     code_t result;
@@ -329,7 +336,8 @@ static code_t __serializer_read_available(serializer_t *self) {
     if (self->job.size > 0 && self->job.pos == self->job.size) {
             debug("serializer[%i].read_available: reached end of data, pos=%i, size=%i", self->job.id, self->job.pos, self->job.size);
         self->job.is_finished = true;
-        return serializer_end_read(self);
+        result = serializer_end_read(self);
+        event_emit(&self->on_job_finished, self, self->data->buf);
     }
     
     return result;
@@ -483,4 +491,9 @@ void serializer_cancel_job(serializer_t *self) {
     self->state = SERIALIZER_STATE_CANCELED;
     __reset_job(self);
     warn("serializer[%i].cancel_job: job cancelled", self->job.id);
+}
+
+void serializer_reset(serializer_t *self) {
+    __reset_job(self);
+    self->state = SERIALIZER_STATE_IDLE;
 }

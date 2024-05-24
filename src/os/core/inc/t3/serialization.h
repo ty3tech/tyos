@@ -43,10 +43,7 @@ typedef struct {
     id32_t id;
     len_t pos;
     len_t size;
-    // serialized_fields_t *fields;
     serializer_job_fields_t job_fields;
-    // len_t job_fields_count;
-    // int job_field_index;
     int cur_field_index;
     len_t cur_field_pos;
     len_t cur_field_size;
@@ -62,6 +59,7 @@ typedef struct {
     bytes_t obj; // the current object being serialized/deserialized
     serializer_state_t state;
     event_t on_async_read_field;
+    event_t on_job_finished;
     bool is_async;
 } serializer_t;
 
@@ -82,3 +80,4 @@ code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields);
 code_t serializer_end_read(serializer_t *self);
 void *serializer_get_obj(serializer_t *self, len_t start_offset);
 void serializer_cancel_job(serializer_t *self);
+void serializer_reset(serializer_t *self);

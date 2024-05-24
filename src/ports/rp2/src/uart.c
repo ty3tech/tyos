@@ -101,8 +101,11 @@ static bool __uart_stream_can_write(stream_t *stream) {
 static code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
-    ring_buffer_t *rbuf = UART_GET_RBUF(uart->inst_num);
-    return bin_read_byte_into(&rbuf->reader, out);
+
+    if (uart->config.use_rx_rbuf) {
+        ring_buffer_t *rbuf = UART_GET_RBUF(uart->inst_num);
+        return ring_buffer_read_byte(rbuf, out);
+    }
     
     if (uart_is_readable_within_us(inst, stream->cfg.timeout)) {
         bin_reader_t *reader = (bin_reader_t *)stream->input;
@@ -260,14 +263,8 @@ __attribute__((interrupt("IRQ"))) static void __uart1_irq_handler() {
 
 void __uart_irq_init(uart_t *self) {
     uart_inst_t *inst = self->impl;
-    self->irq_rx.type = IRQ_TYPE_UART_RX;
-    self->irq_rx.id = UART_IRQ(self->inst_num);
+    irq_init(&self->irq_rx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_RX, UART_IRQ_HANDLER(self->inst_num));
     self->irq_rx.impl = self;
-    self->irq_rx.priority = 0;
-    self->irq_rx.enabled = false;
-    self->irq_rx.handler = UART_IRQ_HANDLER(self->inst_num);
-
-    event_init(&self->irq_rx.on_trigger);
 }
 
 void hal_uart_def_config(uart_config_t *config) {

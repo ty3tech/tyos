@@ -11,10 +11,13 @@ irq_t *irq_create(int id, irq_type_t type, irq_handler_t handler) {
 }
     
 void irq_init(irq_t *self, int id, irq_type_t type, irq_handler_t handler) {
+    self->enabled = false;
     self->id = id;
     self->type = type;
     self->handler = handler;
     self->impl = NULL;
+    self->priority = 0;
+    event_init(&self->on_trigger);
     hal_irq_init(self);
 }
 

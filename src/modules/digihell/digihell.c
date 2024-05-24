@@ -157,6 +157,14 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
+static code_t __spectrum_analyzer_dispose(proc_t *proc) {
+    // TODO: free resources
+}
+
+static code_t __spectrum_analyzer_error(proc_t *proc, code_t code) {
+    error(code, "unhandled error in spectrum analyzer proc");
+}
+
 static sound_t *__gtr_get_channel(playback_source_t *src, uint8_t channel) {
     if (channel < GTR_CHANNELS)
     {
@@ -315,7 +323,8 @@ code_t digihell_init()
 
     debug("creating analyzer proc...");
     proc_init(&mod.analyzer_proc, ANALYZER_PROC_ID, 1,
-              &__spectrum_analyzer_init, &__spectrum_analyzer_update);
+              &__spectrum_analyzer_init, &__spectrum_analyzer_update,
+              &__spectrum_analyzer_dispose, &__spectrum_analyzer_error);
 
     debug("initializing audio_player");
     __init_audio_player(&gtr.base);
@@ -351,12 +360,25 @@ code_t digihell_init()
     return CODE_SUCCESS;
 }
 
+code_t digihell_enable(bool enabled) {
+    if (enabled) {
+        if (proc_is_running(&mod.analyzer_proc)) {
+            return error(CODE_INVALID_ACTION, "analyzer proc is already running");
+        } else {
+            return proc_run_async(&mod.analyzer_proc);
+        }
+    } else {
+        if (proc_is_running(&mod.analyzer_proc)) {
+            return proc_stop(&mod.analyzer_proc);
+        } else {
+            return error(CODE_INVALID_ACTION, "analyzer proc is not running");
+        }
+    }
+}
 
 code_t digihell_start()
 {
     initialize_comm();
-    
-    return proc_run_async(&mod.analyzer_proc);
 }
 
 code_t digihell_update()
