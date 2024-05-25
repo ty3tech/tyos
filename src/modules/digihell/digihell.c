@@ -282,11 +282,14 @@ code_t digihell_init()
     mod.uart_comm = board_get_uart(sys.board, 1);
     mod.uart_comm->tx = board_claim_pin(mod.base.sys->board, 8);
     mod.uart_comm->rx = board_claim_pin(mod.base.sys->board, 9);
-    // mod.uart_comm->config.cts = board_claim_pin(mod.base.sys->board, 10);
-    // mod.uart_comm->config.rts = board_claim_pin(mod.base.sys->board, 11);
+    mod.uart_comm->config.cts = board_claim_pin(mod.base.sys->board, 10);
+    mod.uart_comm->config.rts = board_claim_pin(mod.base.sys->board, 11);
     mod.uart_comm->config.use_rbufs = true;
     uart_init_inst(mod.uart_comm, mod.uart_comm->inst_num);
-    irq_enable(&mod.uart_comm->irq_rx);
+    // irq_enable(&mod.uart_comm->irq_rx);
+    // irq_enable(&mod.uart_comm->irq_tx);
+
+    ctrl_mgr_init(sys.board, false);
 
     debug("creating gtr source");
     gtr.base.impl = &gtr;

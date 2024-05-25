@@ -42,6 +42,7 @@ if (NOT TARGET _t3_execute_marker)
 
         # target_compile_options(${exe_file} PRIVATE ${CMAKE_C_FLAGS})
         # target_link_options(${exe_file} PRIVATE ${CMAKE_C_LINK_FLAGS})
+        set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -Wl,--print-memory-usage")
         add_link_options(${CMAKE_C_LINK_FLAGS})
         
         # set_target_properties(

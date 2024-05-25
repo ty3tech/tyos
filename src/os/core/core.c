@@ -99,7 +99,7 @@ void *trealloc(void *obj, size_t size) {
 __attribute__((malloc, malloc(bytes_free, 1)))
 bytes_t *bytes_alloc(size_t len) {
     bytes_t *bytes = talloc(sizeof(bytes_t));
-    bytes_init(bytes, talloc(sizeof(bytes_t)), len);
+    bytes_init(bytes, talloc(sizeof(byte_t) * len), len);
     return bytes;
 }
 

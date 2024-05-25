@@ -1,4 +1,4 @@
-#include "t3/rp2/core.h"
+#include "t3/rp2/uart.h"
 #include "t3/hal/uart.h"
 #include "t3/io/irq.h"
 #include "t3/io/board.h"
@@ -303,6 +303,10 @@ void __uart_irq_init(uart_t *self) {
     self->irq_rx.impl = self;
     irq_init(&self->irq_tx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_TX, UART_IRQ_HANDLER(self->inst_num));
     self->irq_tx.impl = self;
+
+    if (self->config.use_rbufs) {
+        uart_irq_enable_all(self, true);
+    }
 }
 
 void hal_uart_def_config(uart_config_t *config) {
@@ -440,6 +444,13 @@ code_t uart_irq_rx_enable(irq_t *irq, bool enabled) {
 code_t uart_irq_tx_enable(irq_t *irq, bool enabled) {
     // TODO: do we need to set all of these again?
     uart_t *self = irq->impl;
+    self->irq_tx.enabled = enabled;
+    return __setup_irq(self);
+}
+
+code_t uart_irq_enable_all(uart_t *self, bool enabled) {
+    // TODO: do we need to set all of these again?
+    self->irq_rx.enabled = enabled;
     self->irq_tx.enabled = enabled;
     return __setup_irq(self);
 }

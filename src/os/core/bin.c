@@ -475,7 +475,7 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
             self->writer.pos = 0;
         }
         self->reader.pos++;
-        error(CODE_OVERFLOW, "ring_buffer_write_byte: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
+        error(CODE_OVERFLOW, "ring_buffer_write_byte: unread data is being overwritten: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
     }
     return result;
 }

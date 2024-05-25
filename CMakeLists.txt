@@ -46,6 +46,8 @@ if (NOT TARGET _t3_marker)
 
     set(T3_HAL_PATH "${T3_PORTS_PATH}/${HAL_TARGET}")
 
+    SET(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,-gc-sections,--print-memory-usage -T ${LINKER_SCRIPT}")
+
     log("setting up T3 project")
     project(gtrpal LANGUAGES C CXX ASM)
     set(CMAKE_C_STANDARD 11)

@@ -18,20 +18,11 @@ const static id32_t __magic_footer = 0x3b94d5a7;
 static int __syscomm_msg_id_cmp(void *a, void *b);
 int (*syscomm_msg_type_comparer)(void *a, void *b) = &__syscomm_msg_id_cmp;
 
-
-byte_t __rx_buf[MSG_BUF_SIZE];
-bytes_t __rx_data = {
-    .buf = __rx_buf,
-    .size = MSG_BUF_SIZE,
-};
-
-byte_t __serializer_buf[MSG_BUF_SIZE];
-bytes_t __serializer_data = {
-    .buf = __serializer_buf,
-    .size = MSG_BUF_SIZE,
-};
-// TODO: cleanup of all these fields, what's not needed?
-stream_t __serializer_stream = {0};
+// byte_t __serializer_buf[MSG_BUF_SIZE];
+// bytes_t __serializer_data = {
+//     .buf = __serializer_buf,
+//     .size = MSG_BUF_SIZE,
+// };
 
 serialized_field_t __msg_header_field = { .name = "__head__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_header), .len = 1, .pvalue = (void*)&__magic_header };
 serialized_field_t __msg_footer_field = { .name = "__foot__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_footer), .len = 1, .pvalue = (void*)&__magic_footer };
@@ -133,6 +124,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
 
     if (field->name == __msg_header_field.name) {
         id32_t header = (id32_t)*(unsigned int*)field->pvalue;
+        debug("verifying magic header %x == %x", header, __magic_header);
         if (header != __magic_header) {
             return error(CODE_INVALID_DATA, "syscomm message missing or invalid magic header: %x != %x", header, __magic_header);
         }
@@ -190,7 +182,7 @@ static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
             !__validate(serializer_read_fields(serializer, __syscomm_msg_get_fields(msg)))) {
             return CODE_ERROR;
         }
-    } 
+    }
     
     return serializer_continue_read(serializer);
 }
@@ -206,7 +198,7 @@ static void __on_serializer_job_finished(void *sender, void *args) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
     debug("serializer job finished, job_id=%i, size=%i, fields=%i", serializer->job.id, serializer->job.size, serializer->job.job_fields.count);
-    try(sys_comm_msg_received(&sys.comm, msg));
+    sys_comm_msg_received(&sys.comm, msg);
     serializer_reset(&__msg_serializer);
 }
 
@@ -226,7 +218,7 @@ code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, st
     comm->recv = recv;
 
     // bin_stream_init(&__serializer_stream, &__serializer_data, NULL, true);
-    serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, send);
+    serializer_init(&__msg_serializer, NULL, sys.comm.recv, sys.comm.send);
 
     // if (comm->use_irq_receive && comm->recv->irq_rx != NULL) {
     //     comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
@@ -417,6 +409,12 @@ code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg) {
 
 code_t sys_comm_update(syscomm_t *comm) {
     if (__msg_serializer.is_async) {
+        if (__msg_serializer.state == SERIALIZER_STATE_CANCELED) {
+            // anything to do? should have already been reset
+            info("resetting serializer after canceled job");
+            serializer_reset(&__msg_serializer);
+        }
+
         if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
             __syscomm_msg_deserialize_async(&__msg_serializer);
         }

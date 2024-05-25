@@ -34,7 +34,7 @@ static void __reset_job(serializer_t *self) {
     self->job.__next_len.len_data = NULL;
 
     if (self->job.job_fields.fields != NULL) {
-        tfree(self->job.job_fields.fields, sizeof(sizeof(serialized_field_t*)) * self->job.job_fields.count);
+        tfree(self->job.job_fields.fields, sizeof(serialized_field_t*) * self->job.job_fields.count);
         self->job.job_fields.fields = NULL;
     }
     self->job.job_fields.count = 0;
@@ -239,10 +239,9 @@ static code_t __serializer_read_available(serializer_t *self) {
 
     code_t result;
 
-    if (self->job.size > 0 && self->job.pos == self->job.size) {
+    if (self->job.size > 0 && self->job.pos >= self->job.size) {
         warn("serializer[%i].read_available: already at end of data, pos=%i, size=%i", self->job.id, self->job.pos, self->job.size);
-        self->job.is_finished = true;
-        return serializer_end_read(self);
+        goto finish;
     }
 
     serialized_field_t *cur_field = NULL;
@@ -267,7 +266,9 @@ static code_t __serializer_read_available(serializer_t *self) {
                     debug("calculated size %i for field %s based on len=%i, member_size=%i", self->job.cur_field_size, cur_field->name, dt_len, member_size);
                 }
 
-                debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
+                if (self->job.cur_field_pos == 0) {
+                    debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
+                }
             }
 
             result = self->reader->read_byte(self->reader, cur_field->pvalue + self->job.cur_field_pos);
@@ -294,6 +295,7 @@ static code_t __serializer_read_available(serializer_t *self) {
 
                 if (self->state == SERIALIZER_STATE_CANCELED) {
                     // job was canceled, bail
+                    warn("job canceled, bailing...");
                     return CODE_ERROR;
                 }
 
@@ -321,7 +323,10 @@ static code_t __serializer_read_available(serializer_t *self) {
                 debug("serializer[%i].end_field: __size__=%i(+%i)", self->job.id, self->job.size - sizeof(self->job.size), sizeof(self->job.size));
                 // size is being sent with the sizeof(size) included in it
                 // self->job.size += sizeof(self->job.size);
-                if (self->job.size > self->data->size) {
+                if (self->job.size == 0) {
+                    serializer_cancel_job(self);
+                    return error(CODE_INVALID_DATA, "serializer[%i].read_available: ERROR: received data size is 0", self->job.id);
+                } else if (self->job.size > self->data->size) {
                     if (self->job.size > MAX_JOB_SIZE_BYTES) {
                         serializer_cancel_job(self);
                         return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: receieved data too large, size=%i", self->job.id, self->job.size);
@@ -337,8 +342,9 @@ static code_t __serializer_read_available(serializer_t *self) {
         self->job.cur_field_index < self->job.job_fields.count &&
         self->reader->can_read(self->reader));
 
-    if (self->job.size > 0 && self->job.pos == self->job.size) {
-            debug("serializer[%i].read_available: reached end of data, pos=%i, size=%i", self->job.id, self->job.pos, self->job.size);
+    if (self->job.size > 0 && self->job.pos >= self->job.size) {
+finish:
+        debug("serializer[%i].read_available: reached end of data, pos=%i, size=%i", self->job.id, self->job.pos, self->job.size);
         self->job.is_finished = true;
         result = serializer_end_read(self);
         event_emit(&self->on_job_finished, self, self->data->buf);
@@ -493,7 +499,7 @@ void *serializer_get_obj(serializer_t *self, len_t start_offset) {
 
 void serializer_cancel_job(serializer_t *self) {
     self->state = SERIALIZER_STATE_CANCELED;
-    __reset_job(self);
+    // __reset_job(self);
     warn("serializer[%i].cancel_job: job cancelled", self->job.id);
 }
 
