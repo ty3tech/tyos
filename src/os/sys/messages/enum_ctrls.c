@@ -35,12 +35,12 @@ static code_t __dispose(syscomm_msg_t *msg) {
 
 static __attribute__((constructor)) void __syscomm_msg_reg() {
     syscomm_msg_enum_ctrls_t self = {0};
-    sys_comm_msg_register(&__msg_reg, &self);
+    syscomm_msg_register_def(&__msg_reg, &self);
 }
 
 void sys_comm_msg_enum_ctrls_init(syscomm_msg_enum_ctrls_t *self, 
     ctrl_id_t ctrl_info_cnt, ctrl_info_t *fields) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_ENUM_CTRLS);
+    syscomm_msg_init(&self->base, SYSCOMM_MSG_ENUM_CTRLS);
     self->ctrl_info_cnt = ctrl_info_cnt;
     self->ctrl_info = fields;
 }

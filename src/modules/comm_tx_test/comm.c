@@ -74,7 +74,7 @@ void comm_update() {
 
         // mod.spi_tx->cs->value.set(mod.spi_tx->cs, false);
         
-        sys_comm_send(&mod.base.sys->comm, &ping.base);
+        syscomm_send(&mod.base.sys->comm, &ping.base);
 
         // mod.spi_tx->cs->value.set(mod.spi_tx->cs, true);
 

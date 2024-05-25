@@ -261,8 +261,8 @@ code_t menu_init() {
     mod.comm_uart = board_get_uart(mod.base.sys->board, 1);
     mod.comm_uart->tx = board_claim_pin(mod.base.sys->board, 4);
     mod.comm_uart->rx = board_claim_pin(mod.base.sys->board, 5);
-    // mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
-    // mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
+    mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
+    mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
     mod.comm_uart->config.use_rbufs = true;
     uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
     irq_enable(&mod.comm_uart->irq_rx);
@@ -339,7 +339,7 @@ code_t menu_update() {
     // sleep(1000, TIME_PREC_MS);
 
     if (time_convert(sys.clk.ticks - __last_syscomm_msg, TIME_PREC_TICKS, TIME_PREC_S) > 5) {
-        sys_comm_send(&sys.comm, &__ping.base);
+        syscomm_send(&sys.comm, &__ping.base);
         __last_syscomm_msg = sys.clk.ticks;
         __ping.ping_cnt++;
     }

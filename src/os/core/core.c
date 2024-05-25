@@ -10,53 +10,7 @@
 #define __TOTAL_FREE (__TOTAL_RAM - __SYS_ALLOC)
 
 
-
-
-// jmp_buf *_core_err_handler = NULL;
-// char _core_err_buffer[255];
 size_t __allocated = 0;
-
-// // static void handle_error(int retval) {
-// //     if (_core_err_handler != NULL) {
-// //         longjmp(*_core_err_handler, retval);
-// //     }
-// // }
-
-// int set_error_handler(jmp_buf *buf) {
-//     _core_err_handler = buf;
-//     return setjmp(*_core_err_handler);
-// }
-
-
-
-// void raise_error_msg(char *msg, ...) {
-//     va_list vl;
-//     va_start(vl, msg);
-//     void *a = va_arg(vl, void*);
-
-//     if (a == NULL) {
-//         printf("[ERROR] %s\n", msg);
-//     } else {
-//         int len = vsprintf(_core_err_buffer, msg, vl);
-//         printf("[ERROR] %.*s\n", len, _core_err_buffer);
-//     }
-
-//     va_end(vl);
-//     handle_error(-1);
-// }
-
-// void raise_error_type(int err_type) {
-//     // print_error_msg("ERROR[%i]", NULL);
-//     // handle_error(err_type);
-// }
-
-// void raise_error_type_msg(int err_type, char *msg, ...) {
-//     // va_list valist;
-//     // // va_start(valist, args);
-
-//     // print_error_msg("ERROR[%i]: %s");
-//     // handle_error(err_type);
-// }
 
 __attribute__((malloc, malloc(tfree, 1)))
 void *talloc(size_t size) {
@@ -88,12 +42,6 @@ void *trealloc(void *obj, size_t size) {
         return realloc(obj, size);
     }
 }
-
-
-
-// void *memt3copy(const void *src, size_t src_start, void *dest, size_t dest_start, size_t len) {
-//     return memcpy(dest + dest_start, src + src_start, len);
-// }
 
 
 __attribute__((malloc, malloc(bytes_free, 1)))
@@ -172,4 +120,14 @@ __attribute__((weak)) void hal_nop(void) {
 
 void nop(void) {
     hal_nop();
+}
+
+
+void idgen_init(idgen_t *self) {
+    self->__next_id = 0;
+}
+
+id32_t idgen_next(idgen_t *self) {
+    // TODO: thread safety, atomic increment
+    return self->__next_id++;
 }

@@ -59,20 +59,20 @@ typedef struct {
 } syscomm_msg_def_t;
 
 
-void sys_comm_init(syscomm_t *comm);
-code_t sys_comm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv);
-void sys_comm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type);
-code_t sys_comm_send(syscomm_t *comm, syscomm_msg_t *msg);
-code_t sys_comm_req(syscomm_t *comm, syscomm_msg_t *msg);
-code_t sys_comm_rsp(syscomm_t *comm, syscomm_msg_t *msg);
-code_t sys_comm_receive(syscomm_t *comm);
-code_t sys_comm_update(syscomm_t *comm);
+void syscomm_init(syscomm_t *comm);
+code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv);
+void syscomm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type);
+code_t syscomm_send(syscomm_t *comm, syscomm_msg_t *msg);
+code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg);
+code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg);
+// code_t __syscomm_receive(syscomm_t *comm);
+code_t syscomm_update(syscomm_t *comm);
 code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
 // bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer);
 // syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer);
-void sys_comm_handle_msg(syscomm_msg_type_t type, event_callback_d handler);
-code_t sys_comm_msg_register(syscomm_msg_def_t *def, void *impl);
-syscomm_msg_def_t *sys_comm_msg_get_def(syscomm_msg_type_t type);
+void syscomm_msg_handler(syscomm_msg_type_t type, event_callback_d handler);
+code_t syscomm_msg_register_def(syscomm_msg_def_t *def, void *impl);
+syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);
 
 
 #include "t3/sys/messages.h"

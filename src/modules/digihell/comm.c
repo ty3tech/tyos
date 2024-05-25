@@ -17,7 +17,7 @@ static void __ping(void *sender, void *args) {
     if (!msg->base.is_response) {
         debug("DIGIHELL received ping msg %i", msg->ping_cnt);
         // msg->base.is_response = true;
-        // sys_comm_send(&sys.comm, &msg->base);
+        // syscomm_send(&sys.comm, &msg->base);
     } else {
         debug("ping response received");
     }
@@ -46,7 +46,7 @@ static void __enum_controls(void *sender, void *args) {
             }
         };
         msg->ctrl_info = info;
-        sys_comm_send(&sys.comm, &msg->base);
+        syscomm_send(&sys.comm, &msg->base);
     }
 }
 
@@ -71,7 +71,7 @@ static void __get_props_req(void *sender, void *args) {
         msg->groups[i] = *groups[i];
     }
 
-    sys_comm_rsp(&sys.comm, &msg->base);
+    syscomm_rsp(&sys.comm, &msg->base);
     
     // for (int i = 0; i < mod.player.base.mixer.channel_count; i++) {
     //     for (int ip = 0; ip < PLUGINS_PER_CHANNEL; ip++) {
@@ -101,9 +101,9 @@ static void __get_props_req(void *sender, void *args) {
 
 
 void initialize_comm() {
-    sys_comm_handle_msg(SYSCOMM_MSG_PING, &__ping);
-    sys_comm_handle_msg(SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
-    sys_comm_handle_msg(SYSCOMM_MSG_GET_PROPS, &__get_props_req);
+    syscomm_msg_handler(SYSCOMM_MSG_PING, &__ping);
+    syscomm_msg_handler(SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
+    syscomm_msg_handler(SYSCOMM_MSG_GET_PROPS, &__get_props_req);
 
     debug("message handlers registered");
 }

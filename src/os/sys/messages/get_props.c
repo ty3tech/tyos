@@ -40,11 +40,11 @@ static code_t __dispose(syscomm_msg_t *msg) {
 
 static __attribute__((constructor)) void __syscomm_msg_reg() {
     syscomm_msg_get_props_t self = {0};
-    sys_comm_msg_register(&__msg_reg, &self);
+    syscomm_msg_register_def(&__msg_reg, &self);
 }
 
 void sys_comm_msg_get_props_req(syscomm_msg_get_props_t *self) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
+    syscomm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
     self->group_count = 0;
     self->groups = NULL;
     self->prop_count = 0;
@@ -53,7 +53,7 @@ void sys_comm_msg_get_props_req(syscomm_msg_get_props_t *self) {
 
 void sys_comm_msg_get_props_rsp(syscomm_msg_get_props_t *self, int group_cnt, 
     prop_group_t *groups, int prop_cnt, prop_t *props) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
+    syscomm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
     self->group_count = group_cnt;
     self->groups = groups;
     self->prop_count = prop_cnt;

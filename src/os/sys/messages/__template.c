@@ -30,10 +30,10 @@ static code_t __dispose(syscomm_msg_t *msg) {
 
 static __attribute__((constructor)) void __syscomm_msg_reg() {
     syscomm_msg_TEMPLATE_t self = {0};
-    sys_comm_msg_register(&__msg_reg, &self);
+    syscomm_msg_register_def(&__msg_reg, &self);
 }
 
 void sys_comm_msg_TEMPLATE_init(syscomm_msg_TEMPLATE_t *self, int TEMPLATE_FIELD) {
-    sys_comm_msg_init(&self->base, SYSCOMM_MSG_TEMPLATE);
+    syscomm_msg_init(&self->base, SYSCOMM_MSG_TEMPLATE);
     self->TEMPLATE_FIELD = TEMPLATE_FIELD;
 }

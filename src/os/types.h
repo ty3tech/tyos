@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ids.h"
+
 
 #ifndef NULL
 #ifdef __cplusplus

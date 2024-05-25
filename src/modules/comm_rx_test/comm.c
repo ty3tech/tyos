@@ -14,7 +14,7 @@ byte_t msg_buf[32];
 void __on_syscomm_rx(void *sender, void *args) {
     debug("__on_uart_rx");
 
-    sys_comm_receive(&sys.comm);
+    __syscomm_receive(&sys.comm);
 
     // __rx_count++;
     // irq_t *irq = (irq_t *)sender;
@@ -42,7 +42,7 @@ code_t __receive_messages() {
 
     while (sys.state != OS_STATE_STOPPED) {
         if (sys.state == OS_STATE_RUNNING) {
-            if (sys_comm_receive(&mod.base.sys->comm) == CODE_SUCCESS) {
+            if (__syscomm_receive(&mod.base.sys->comm) == CODE_SUCCESS) {
 
             } else {
 
@@ -98,7 +98,7 @@ code_t comm_get_streams(stream_t **send, stream_t **recv) {
 void comm_start() {
     debug("comm_start");
 
-    // sys_comm_msg_init(&ping.base, &ping, 0, SYSCOMM_MSG_PING, sizeof(syscomm_msg_ping_t), NULL);
+    // syscomm_msg_init(&ping.base, &ping, 0, SYSCOMM_MSG_PING, sizeof(syscomm_msg_ping_t), NULL);
 
     // proc_run_async(&mod.proc_rx);
 }
@@ -111,10 +111,10 @@ void comm_update() {
         __rx_elapsed = 0;
     }
 
-    // sys_comm_receive(&mod.base.sys->comm);
+    // __syscomm_receive(&mod.base.sys->comm);
 
 
     // while (mod.spi_rx->cs->value.get(mod.spi_rx->cs) == false) {
-    //     sys_comm_receive(&mod.base.sys->comm);
+    //     __syscomm_receive(&mod.base.sys->comm);
     // }
 }

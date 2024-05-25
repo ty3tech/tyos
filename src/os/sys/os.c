@@ -29,7 +29,7 @@ code_t __load_modules() {
         // this should fail eventually when all modules have comm
         warn("failed to get comm streams from module with code: %i", code);
     } else {
-        sys_comm_add_module(&sys.comm, module, comm_send, comm_receive);
+        syscomm_add_module(&sys.comm, module, comm_send, comm_receive);
     }
 
     return CODE_SUCCESS;
@@ -62,7 +62,7 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
     debug("initializing board");
     sys.board = board_create();
 
-    sys_comm_init(&sys.comm);
+    syscomm_init(&sys.comm);
 
     if (try(__load_modules()) &&
         try(main_proc.proc_init(&main_proc))) {
@@ -94,7 +94,7 @@ void os_update() {
         warn("sysclk did not update from %lf ticks!", before);
     }
 
-    sys_comm_update(&sys.comm);
+    syscomm_update(&sys.comm);
 }
 
 __attribute__((weak)) code_t handle_code(code_t code) {
