@@ -171,7 +171,8 @@ static void __dispose_msg(syscomm_msg_t *msg) {
         if (reg->dispose != NULL) {
             reg->dispose(msg);
         }
-        tfree(msg, reg->size);
+        // TODO: in async mode, msg is stored in serializer buffer so we cant free it...
+        // tfree(msg, reg->size);
     }
 }
 
@@ -420,18 +421,20 @@ static syscomm_msg_t *__syscomm_msg_deserialize(serializer_t *serializer) {
 code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg) {
     msg->id = idgen_next(&__idgen);
     msg->is_response = false;
-    return syscomm_send(comm, msg);
+    __enqueue_tx(msg);
+    return CODE_SUCCESS;
 }
 
 code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
     msg->is_response = true;
     msg->dst_sys_id = msg->src_sys_id;
-    return syscomm_send(comm, msg);
+    __enqueue_tx(msg);
+    return CODE_SUCCESS;
 }
 
-code_t syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
-    __enqueue_tx(msg);
-}    
+// code_t syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
+//     __enqueue_tx(msg);
+// }    
 
 static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     debug("serializing syscomm_msg type=%i, is_rsp=%i, ", msg->type, msg->is_response);
@@ -541,20 +544,30 @@ __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_
         syscomm_msg_ack_t *ack = (syscomm_msg_ack_t*)msg;
         debug("received ack message, ack_msg_id=%i", ack->ack_msg_id);
         if (__tx_queue != NULL) {
-            if (__tx_queue->msg->id == ack->ack_msg_id) {
-                __tx_queue->is_sent = false;
+            syscomm_msg_t *dq_msg = __dequeue_tx(ack->ack_msg_id);
+            if (dq_msg == NULL) {
+                return error(CODE_KEY_NOT_FOUND, "failed to find message id=%i in tx queue", ack->ack_msg_id);
             } else {
-                warn("received ack for unknown message id=%i", ack->ack_msg_id);
-                syscomm_msg_queue_t *current = __tx_queue;
-                while (current != NULL) {
-                    if (current->msg->id == ack->ack_msg_id) {
-                        warn("found ack for message id=%i, was not front of queue", ack->ack_msg_id);
-
-                        break;
-                    }
-                    current = current->next;
-                }
+                debug("successfully dequeued sent message id=%i", ack->ack_msg_id);
+                __dispose_msg(dq_msg);
             }
+
+            // if (__tx_queue->msg->id == ack->ack_msg_id) {
+            //     __tx_queue->is_sent = false;
+            // } else {
+            //     warn("received ack %i does not match head of queue id=%i", ack->ack_msg_id, __tx_queue->msg->id);
+            //     syscomm_msg_queue_t *current = __tx_queue;
+            //     while (current != NULL) {
+            //         if (current->msg->id == ack->ack_msg_id) {
+            //             warn("found ack for message id=%i, was not front of queue", ack->ack_msg_id);
+
+            //             break;
+            //         }
+            //         current = current->next;
+            //     }
+            // }
+        } else {
+            error(CODE_INVALID_STATE, "received ack for message id=%i byt __tx_queue is empty", ack->ack_msg_id);
         }
     } else {
         // TODO: only ack certain messages? add a flag to the message type?
@@ -576,6 +589,7 @@ __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_
 }
 
 code_t syscomm_ack(syscomm_t *comm, syscomm_msg_t *msg) {
+    debug("acknowledging message id=%i", msg->id);
     __ack.ack_msg_id = msg->id;
     return __syscomm_send(comm, &__ack.base);
 }

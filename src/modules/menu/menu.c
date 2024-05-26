@@ -339,7 +339,7 @@ code_t menu_update() {
     // sleep(1000, TIME_PREC_MS);
 
     if (time_convert(sys.clk.ticks - __last_syscomm_msg, TIME_PREC_TICKS, TIME_PREC_S) > 5) {
-        syscomm_send(&sys.comm, &__ping.base);
+        syscomm_req(&sys.comm, &__ping.base);
         __last_syscomm_msg = sys.clk.ticks;
         __ping.ping_cnt++;
     }
