@@ -10,7 +10,7 @@
             }
         },
         {
-            "name": "pico1",
+            "name": "t3",
             "inherits": "default",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
@@ -20,7 +20,7 @@
             }
         },
         {
-            "name": "pico2",
+            "name": "argon",
             "inherits": "default",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
@@ -29,7 +29,7 @@
             }
         },
         {
-            "name": "pico3",
+            "name": "cinco",
             "inherits": "default",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",

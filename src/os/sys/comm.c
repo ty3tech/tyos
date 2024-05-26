@@ -81,6 +81,7 @@ static syscomm_msg_t *__dequeue_tx(syscomm_msg_id_t msg_id) {
         syscomm_msg_queue_t *prev = NULL;
         while (current != NULL) {
             if (current->msg->id == msg_id) {
+                syscomm_msg_t *msg = current->msg;
                 if (prev != NULL) {
                     // if the msg is further in the queue for some reason, remove and repair the queue
                     prev->next = current->next;
@@ -88,7 +89,8 @@ static syscomm_msg_t *__dequeue_tx(syscomm_msg_id_t msg_id) {
                     // the removed msg should normally be the head of the queue
                     __tx_queue = current->next;
                 }
-                syscomm_msg_t *msg = current->msg;
+                current->msg = NULL;
+                current->next = NULL;
                 tfree(current, sizeof(syscomm_msg_queue_t));
                 return msg;
             } else {
@@ -486,8 +488,9 @@ static void __update_send_async(syscomm_t *comm) {
                 debug("TX: waited %0.2lfms for ack of msg %i", elapsed, __tx_queue->msg->id);
             }
         } else {
-            if (__syscomm_send(comm, __tx_queue->msg) == CODE_SUCCESS) {
-                __tx_queue->is_sent = true;
+            __tx_queue->is_sent = true;
+            if (__syscomm_send(comm, __tx_queue->msg) != CODE_SUCCESS) {
+                __tx_queue->is_sent = false;
             }
         }
     }

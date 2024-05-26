@@ -11,10 +11,12 @@ error() {
 
 if [[ -z "$GTRPAL_PRESET" ]]; then
     error "ERROR: env var GTRPAL_PRESET is not set\n"
-elif [[ "$GTRPAL_PRESET" == "pico1" ]]; then
+elif [[ "$GTRPAL_PRESET" == "t3" ]]; then
     COMM_PORT=ttyACM0
-elif [[ "$GTRPAL_PRESET" == "pico2" ]]; then
+elif [[ "$GTRPAL_PRESET" == "argon" ]]; then
     COMM_PORT=serial0
+elif [[ "$GTRPAL_PRESET" == "cinco" ]]; then
+    COMM_PORT=ttyACM0
 else
     error "ERROR: unknown GTRPAL_PRESET: $GTRPAL_PRESET"
 fi
