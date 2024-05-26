@@ -34,8 +34,7 @@ static code_t __dispose(syscomm_msg_t *msg) {
 }
 
 static __attribute__((constructor)) void __syscomm_msg_reg() {
-    syscomm_msg_enum_ctrls_t self = {0};
-    syscomm_msg_register_def(&__msg_reg, &self);
+    syscomm_msg_register_def(&__msg_reg);
 }
 
 void sys_comm_msg_enum_ctrls_init(syscomm_msg_enum_ctrls_t *self, 

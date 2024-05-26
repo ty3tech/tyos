@@ -6,6 +6,7 @@
 #include <assert.h>
 #include "t3/shared/hash.h"
 #include "t3/sys/messages.h"
+#include "t3/time.h"
 
 
 #define MSG_BUF_SIZE 256
@@ -312,7 +313,7 @@ void syscomm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type) {
     msg->is_response = false;
 }
 
-code_t syscomm_msg_register_def(syscomm_msg_def_t *def, void *impl) {
+code_t syscomm_msg_register_def(syscomm_msg_def_t *def) {
     __syscomm_msg_reg_init();
 
     if (def->msg_type == &SYSCOMM_MSG_TEMPLATE) {
@@ -326,8 +327,6 @@ code_t syscomm_msg_register_def(syscomm_msg_def_t *def, void *impl) {
         return error(CODE_INVALID_PARAM, "syscomm_msg type=%i did not provide serialization functions", def->msg_type);
     }
     
-    __calc_msg_size(def, impl);
-
     id32_t typeval = *def->msg_type;
 
     if (hashtable_insert(&__syscomm_msg_reg, def->msg_type, def) == 0) {
@@ -476,7 +475,13 @@ static void __update_send_async(syscomm_t *comm) {
     if (__tx_queue != NULL) {
         if (__tx_queue->is_sent) {
             // waiting for ack of previous message
-            debug("TX: waiting for ack of msg %i", __tx_queue->msg->id);
+            time_base_t elapsed = time_elapsed(__tx_queue->msg->timestamp, sys.clk.ticks, TIME_PREC_TICKS, TIME_PREC_MS);
+            if (elapsed > 1000) {
+                warn("TX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
+                __tx_queue->is_sent = false;
+            } else {
+                debug("TX: waited %0.2lfms for ack of msg %i", elapsed, __tx_queue->msg->id);
+            }
         } else {
             if (__syscomm_send(comm, __tx_queue->msg) == CODE_SUCCESS) {
                 __tx_queue->is_sent = true;
