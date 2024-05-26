@@ -71,7 +71,7 @@ code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
 // bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer);
 // syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer);
 void syscomm_msg_handler(syscomm_msg_type_t type, event_callback_d handler);
-code_t syscomm_msg_register_def(syscomm_msg_def_t *def, void *impl);
+code_t syscomm_msg_register_def(syscomm_msg_def_t *def);
 syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);
 code_t syscomm_ack(syscomm_t *comm, syscomm_msg_t *msg);
 
