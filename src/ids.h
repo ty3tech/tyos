@@ -13,3 +13,4 @@ extern id32_t SYSCOMM_MSG_ENUM_CTRLS;
 extern id32_t SYSCOMM_MSG_TEMPLATE;
 extern id32_t SYSENV_PICO1;
 extern id32_t SYSENV_PICO2;
+extern id32_t SYSCOMM_MSG_ACK;

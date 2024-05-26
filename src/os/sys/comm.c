@@ -5,7 +5,7 @@
 #include "t3/sys/os.h"
 #include <assert.h>
 #include "t3/shared/hash.h"
-#include "t3/sys/messages/ping.h"
+#include "t3/sys/messages.h"
 
 
 #define MSG_BUF_SIZE 256
@@ -18,11 +18,11 @@ const static id32_t __magic_footer = 0x3b94d5a7;
 static int __syscomm_msg_id_cmp(void *a, void *b);
 int (*syscomm_msg_type_comparer)(void *a, void *b) = &__syscomm_msg_id_cmp;
 
-// byte_t __serializer_buf[MSG_BUF_SIZE];
-// bytes_t __serializer_data = {
-//     .buf = __serializer_buf,
-//     .size = MSG_BUF_SIZE,
-// };
+typedef struct __syscomm_msg_queue {
+    syscomm_msg_t *msg;
+    bool is_sent;
+    struct __syscomm_msg_queue *next;
+} syscomm_msg_queue_t;
 
 serialized_field_t __msg_header_field = { .name = "__head__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_header), .len = 1, .pvalue = (void*)&__magic_header };
 serialized_field_t __msg_footer_field = { .name = "__foot__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_footer), .len = 1, .pvalue = (void*)&__magic_footer };
@@ -38,13 +38,67 @@ serialized_fields_t __syscomm_msg_fields = {
     .count = 6,
 };
 
-syscomm_msg_id_t __syscomm_msg_id = 0;
 hashtable_t __syscomm_msg_reg = {0};
 hashtable_t __syscomm_msg_handlers = {0};
+hashtable_t __sent_msgs = {0};
 syscomm_msg_t __receive_head = {0};
+syscomm_msg_ack_t __ack = {0};
 serializer_t __msg_serializer = {0};
 idgen_t __idgen = {0};
+syscomm_msg_id_t __last_rx_id = 0;
+syscomm_msg_id_t __last_ack_id = 0;
+syscomm_msg_queue_t *__tx_queue = NULL;
 
+static void __enqueue_tx(syscomm_msg_t *msg) {
+    if (__tx_queue == NULL) {
+        __tx_queue = (syscomm_msg_queue_t*)talloc(sizeof(syscomm_msg_queue_t));
+        __tx_queue->msg = msg;
+        __tx_queue->is_sent = false;
+        __tx_queue->next = NULL;
+    } else {
+        syscomm_msg_queue_t *current = __tx_queue;
+        while (current->next != NULL) {
+            current = current->next;
+        }
+        if (current->msg == NULL) {
+            current->msg = msg;
+            current->is_sent = false;
+        } else {
+            current->next = (syscomm_msg_queue_t*)talloc(sizeof(syscomm_msg_queue_t));
+            current->next->msg = msg;
+            current->next->next = NULL;
+            current->next->is_sent = false;
+        }
+    }
+}
+
+static syscomm_msg_t *__dequeue_tx(syscomm_msg_id_t msg_id) {
+    if (__tx_queue == NULL) {
+        return NULL;
+    } else {
+        syscomm_msg_queue_t *current = __tx_queue;
+        syscomm_msg_queue_t *prev = NULL;
+        while (current != NULL) {
+            if (current->msg->id == msg_id) {
+                if (prev != NULL) {
+                    // if the msg is further in the queue for some reason, remove and repair the queue
+                    prev->next = current->next;
+                } else {
+                    // the removed msg should normally be the head of the queue
+                    __tx_queue = current->next;
+                }
+                syscomm_msg_t *msg = current->msg;
+                tfree(current, sizeof(syscomm_msg_queue_t));
+                return msg;
+            } else {
+                prev = current;
+                current = current->next;
+            }
+        }
+        error(CODE_KEY_NOT_FOUND, "failed to find msg id=%i in tx queue", msg_id);
+        return NULL;
+    }
+}
 
 #define REG(type) \
     syscomm_msg_def_t *reg = syscomm_msg_get_def(type); \
@@ -206,6 +260,8 @@ static void __on_serializer_job_finished(void *sender, void *args) {
 void syscomm_init(syscomm_t *comm) {
     debug("syscomm_init");
     comm->use_irq_receive = false;
+    syscomm_msg_init(&__ack.base, SYSCOMM_MSG_ACK);
+    __ack.ack_msg_id = 0;
     event_init(&comm->on_msg_receive);
     event_manager_init(&comm->rx_events, DATATYPE_UINT32, syscomm_msg_type_comparer);
 }
@@ -249,9 +305,11 @@ void syscomm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type) {
     debug("syscomm_msg_init");
 
     msg->src_sys_id = sys.id;
-    msg->id = __syscomm_msg_id++;
+    msg->dst_sys_id = 0;
+    msg->id = 0;
     msg->type = type;
     msg->timestamp = sys.clk.ticks;
+    msg->is_response = false;
 }
 
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def, void *impl) {
@@ -373,9 +431,15 @@ code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
 }
 
 code_t syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
+    __enqueue_tx(msg);
+}    
+
+static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     debug("serializing syscomm_msg type=%i, is_rsp=%i, ", msg->type, msg->is_response);
     
     msg->src_sys_id = sys.id;
+    msg->timestamp = sys.clk.ticks;
+
     code_t result = __syscomm_msg_serialize(msg, &__msg_serializer);
 
     if (result == CODE_SUCCESS) {
@@ -407,22 +471,41 @@ static code_t __syscomm_receive(syscomm_t *comm) {
     return result;
 }
 
+static void __update_send_async(syscomm_t *comm) {
+    // TODO: send a max of 1 msg per frame?
+    if (__tx_queue != NULL) {
+        if (__tx_queue->is_sent) {
+            // waiting for ack of previous message
+            debug("TX: waiting for ack of msg %i", __tx_queue->msg->id);
+        } else {
+            if (__syscomm_send(comm, __tx_queue->msg) == CODE_SUCCESS) {
+                __tx_queue->is_sent = true;
+            }
+        }
+    }
+}
+
+static void __update_receive_async(syscomm_t *comm) {
+    if (__msg_serializer.state == SERIALIZER_STATE_CANCELED) {
+        // anything to do? should have already been reset
+        info("RX: resetting serializer after canceled job");
+        serializer_reset(&__msg_serializer);
+    }
+
+    if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
+        __syscomm_msg_deserialize_async(&__msg_serializer);
+    }
+    
+    if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.job.is_finished) {
+        warn("RX: serializer job finished, but it's job was not cleared.");
+        serializer_reset(&__msg_serializer);
+    }
+}
+
 code_t syscomm_update(syscomm_t *comm) {
     if (__msg_serializer.is_async) {
-        if (__msg_serializer.state == SERIALIZER_STATE_CANCELED) {
-            // anything to do? should have already been reset
-            info("resetting serializer after canceled job");
-            serializer_reset(&__msg_serializer);
-        }
-
-        if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
-            __syscomm_msg_deserialize_async(&__msg_serializer);
-        }
-        
-        if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.job.is_finished) {
-            warn("serializer job finished, but it's job was not cleared.");
-            serializer_reset(&__msg_serializer);
-        }
+        __update_receive_async(comm);
+        __update_send_async(comm);
     } else if (!comm->use_irq_receive && comm->recv != NULL) {
         if (comm->recv->can_read(comm->recv)) {
             return __syscomm_receive(comm);
@@ -433,6 +516,7 @@ code_t syscomm_update(syscomm_t *comm) {
 }
 
 void __emit_msg(void *sender, void *args) {
+    // TODO: still in use?
     syscomm_msg_t *msg = (syscomm_msg_t*)args;
     event_manager_emit(&sys.comm.rx_events, &msg->type, sender, msg);
     void(*handler)(syscomm_msg_t *msg) = hashtable_get(&__syscomm_msg_handlers, &msg->type);
@@ -446,18 +530,47 @@ void syscomm_msg_handler(syscomm_msg_type_t type, event_callback_d handler) {
 }
 
 __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
-    debug("sys_comm_msg_received");
+    debug("sys_comm_msg[%i] received", msg->id);
 
-    event_manager_emit(&comm->rx_events, &msg->type, comm, msg);
+    if (msg->type == SYSCOMM_MSG_ACK) {
+        syscomm_msg_ack_t *ack = (syscomm_msg_ack_t*)msg;
+        debug("received ack message, ack_msg_id=%i", ack->ack_msg_id);
+        if (__tx_queue != NULL) {
+            if (__tx_queue->msg->id == ack->ack_msg_id) {
+                __tx_queue->is_sent = false;
+            } else {
+                warn("received ack for unknown message id=%i", ack->ack_msg_id);
+                syscomm_msg_queue_t *current = __tx_queue;
+                while (current != NULL) {
+                    if (current->msg->id == ack->ack_msg_id) {
+                        warn("found ack for message id=%i, was not front of queue", ack->ack_msg_id);
 
-    // handle any known system messages?
-    if (msg->type == SYSCOMM_MSG_PING) {
-        syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)msg;
-        debug("received ping message, cnt=%i", ping->ping_cnt);
+                        break;
+                    }
+                    current = current->next;
+                }
+            }
+        }
+    } else {
+        // TODO: only ack certain messages? add a flag to the message type?
+        syscomm_ack(comm, msg);
+
+        // specific msg type handlers
+        event_manager_emit(&comm->rx_events, &msg->type, comm, msg);
+
+        // handle any known system messages?
+        // if (msg->type == SYSCOMM_MSG_PING) {
+        //     syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)msg;
+        //     debug("received ping message, cnt=%i", ping->ping_cnt);
+        // }
+
+        // global msg handler
+        event_emit(&comm->on_msg_receive, comm, msg);
     }
-
-    // TODO: only emit event for unhandled msg types?
-    event_emit(&comm->on_msg_receive, comm, msg);
-
     return CODE_SUCCESS;
+}
+
+code_t syscomm_ack(syscomm_t *comm, syscomm_msg_t *msg) {
+    __ack.ack_msg_id = msg->id;
+    return __syscomm_send(comm, &__ack.base);
 }

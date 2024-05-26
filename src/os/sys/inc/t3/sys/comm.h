@@ -73,6 +73,7 @@ code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
 void syscomm_msg_handler(syscomm_msg_type_t type, event_callback_d handler);
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def, void *impl);
 syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);
+code_t syscomm_ack(syscomm_t *comm, syscomm_msg_t *msg);
 
 
 #include "t3/sys/messages.h"
