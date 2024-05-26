@@ -38,6 +38,7 @@ struct shash_t {
 	size_t tsize;                  /* Table size */
 	size_t ksize;                  /* Key size is fixed at creation time */
 	size_t nelems;                 /* Number of elements in the hash table */
+	bool err_on_miss;			  /* Return error if key is not found */
 	struct hash_ops *h_ops;
 	uint32_t (*hash_fn)(unsigned char *, unsigned long);
 	int (*compare_fn)(void *, void *);
@@ -364,6 +365,7 @@ hashit_init(hash_t htable, uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(
 	htable->tsize=size;
 	htable->ksize=keysize;
 	htable->nelems=0;
+	htable->err_on_miss = false;
 
 	if (hfunc==NULL) 
 		htable->hash_fn=BOB_HASH;
@@ -451,6 +453,24 @@ void **hashit_getvalues(hash_t htable)
 }
  
 
+bool hashit_contains_key(hash_t htable, void *key) {
+	uint32_t idx;
+	struct elem *cursor;
+
+	idx=gethash(htable, key);   
+
+	cursor=htable->cm.chtable[idx];
+
+	/* Search thru the chain for the asked key */
+	while ( cursor!=NULL ) {
+		if ( htable->compare_fn(cursor->key, key)==0 ) 
+			return true;	
+		cursor=cursor->next;
+	}
+	return false;
+}
+
+
 /*****************************************************************************/
 
 /* Key and data memory MUST be previously reserved by the application,
@@ -467,7 +487,9 @@ ch_insert(hash_t htable, void *key, void *data)
 
 	oneelem=malloc(sizeof(struct elem));
 	if (!oneelem) {
-		errno=ENOMEM;
+		if (htable->err_on_miss) {
+			errno=ENOMEM;
+		}
 		return -1;
 	}
 
@@ -484,7 +506,9 @@ ch_insert(hash_t htable, void *key, void *data)
 		while (1) {
 			if ( htable->compare_fn(cursor->key,oneelem->key) == 0 ) {
 				/* Oops, key is already inserted in the table, insert fails */
-				errno=EINVAL;
+				if (htable->err_on_miss) {
+					errno=EINVAL;
+				}
 				free(oneelem);
 				return -1;
 			}
@@ -518,7 +542,9 @@ ch_lookup(hash_t htable, void *key)
 		cursor=cursor->next;
 	}
 
-	errno=EFAULT;
+	if (htable->err_on_miss) {
+		errno=EFAULT;
+	}
 	return NULL;
 }
 
@@ -534,7 +560,9 @@ ch_delete(hash_t htable, void *key)
 	idx=gethash(htable, key);   
 
 	if (!htable->cm.chtable[idx]) {
-		errno=EFAULT;
+		if (htable->err_on_miss) {
+			errno=EFAULT;
+		}
 		return -1;
 	}
 
@@ -562,7 +590,9 @@ ch_delete(hash_t htable, void *key)
 		}
 	}
 
-	errno=EFAULT;
+	if (htable->err_on_miss) {
+		errno=EFAULT;
+	}
 	return -1;
 }
 
@@ -588,7 +618,9 @@ ch_replace(hash_t htable, void *key, void *newdata)
 		cursor=cursor->next;
 	}
 
-	errno=EFAULT;
+	if (htable->err_on_miss) {
+		errno=EFAULT;
+	}
 	return -1;
 }
 
@@ -624,7 +656,9 @@ ch_getkeys(hash_t htable)
 
 	keys=malloc((htable->nelems+1) *sizeof(void *));
 	if (!keys) {
-		errno=ENOMEM;
+		if (htable->err_on_miss) {
+			errno=ENOMEM;
+		}
 		return NULL;
 	}
 	keys[htable->nelems] = NULL;
@@ -655,8 +689,10 @@ static void **ch_getvalues(hash_t htable)
 
     values=malloc((htable->nelems+1) *sizeof(void *));
     if (!values) {
-	errno=ENOMEM;
-	return NULL;
+		if (htable->err_on_miss) {
+			errno=ENOMEM;
+		}
+		return NULL;
     }
     values[htable->nelems] = NULL;
     vidx=0;
@@ -690,13 +726,17 @@ oa_insert(hash_t htable, void *key, void *data)
 	/* Use linear probing by now. TODO: Add more probing types */
 	while ( htable->cm.oatable[idx].key!=NULL ) { /* This slot is occupied */
 		if ( htable->compare_fn(htable->cm.oatable[idx].key, key)==0 ) {
-			errno=EINVAL;
+			if (htable->err_on_miss) {
+				errno=EINVAL;
+			}
 			return -1;
 		}
 		idx++;
 		if ( idx == htable->tsize ) idx=0;
 		if ( idx==pos ) {
-			errno=ENOSPC;
+			if (htable->err_on_miss) {
+				errno=ENOSPC;
+			}
 			return -1;
 		}
 	}
@@ -748,7 +788,9 @@ oa_delete(hash_t htable, void *key)
 		if (idx==pos) break;   /* Been there, seen that ;) */
 	}
 
-	errno=EFAULT;
+	if (htable->err_on_miss) {
+		errno=EFAULT;
+	}
 	return -1;
 }
 

@@ -21,7 +21,7 @@ int hashtable_insert(hashtable_t *self, void *key, void *data);
 int hashtable_remove(hashtable_t *self, void *key);
 int hashtable_replace(hashtable_t *self, void *key, void *newvalue);
 void *hashtable_get(hashtable_t *self, void *key);
-bool hashtable_contains(hashtable_t *self, void *key);
+bool hashtable_contains_key(hashtable_t *self, void *key);
 bool hashtable_try_get(hashtable_t *self, void *key, void **value);
 int hashtable_dispose(hashtable_t *self);
 /* Accesors */

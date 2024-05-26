@@ -30,6 +30,7 @@ void **hashit_getkeys(hash_t);
 void **hashit_getvalues(hash_t);
 size_t hashit_tablesize(hash_t);
 size_t hashit_size(hash_t);
+bool hashit_contains_key(hash_t htable, void *key);
 
 #ifdef __cplusplus
 }

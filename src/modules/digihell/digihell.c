@@ -278,6 +278,8 @@ code_t digihell_init()
     // led_init(&app.board.led_red, &app.board.base.gp22, true);
     led_init(&mod.led_yellow, board_claim_pin(sys.board, 21), false);
 
+    initialize_comm();
+
     debug("initializing uart_comm");
     mod.uart_comm = board_get_uart(sys.board, 1);
     mod.uart_comm->tx = board_claim_pin(mod.base.sys->board, 8);
@@ -381,7 +383,6 @@ code_t digihell_enable(bool enabled) {
 
 code_t digihell_start()
 {
-    initialize_comm();
 }
 
 code_t digihell_update()

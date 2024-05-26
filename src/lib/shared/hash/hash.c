@@ -56,34 +56,14 @@ void *hashtable_get(hashtable_t *self, void *key) {
     return hashit_lookup(self->impl, key);
 }
 
-bool hashtable_contains(hashtable_t *self, void *key) {
-    void **keys = hashit_getkeys(self->impl);
-    if (keys == NULL) {
-        return false;
-    }
-    bool result = false;
-    void **cur = keys;
-
-    while (*cur != NULL) {
-        if (!result && *cur == key) {
-            result = true;
-            break;
-        }
-        cur++;
-    }
-
-    free(keys);
-
-    return result;
+bool hashtable_contains_key(hashtable_t *self, void *key) {
+    return hashit_contains_key(self->impl, key);
 }
 
 bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
-    if (hashtable_contains(self, key)) {
-        *value = hashtable_get(self, key);
-        return true;
-    } else {
-        return false;
-    }
+    // TODO: based on err_on_miss config?
+    *value = hashit_lookup(self->impl, key);
+    return *value != NULL;
 }
 
 int hashtable_dispose(hashtable_t *self) {
