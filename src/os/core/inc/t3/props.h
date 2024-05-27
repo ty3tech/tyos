@@ -2,13 +2,14 @@
 
 #include "t3/core.h"
 #include "t3/bin.h"
+#include "t3/serialization.h"
 
 
 #define PROP_GROUP_DEF_ID 0
 
 struct __prop;
 
-typedef int prop_id_t;
+typedef id32_t prop_id_t;
 typedef void*(*prop_getter_t)(struct __prop *self);
 typedef void(*prop_setter_t)(struct __prop *self, void *value);
 
@@ -24,6 +25,7 @@ typedef enum {
 } prop_action_t;
 
 typedef struct __prop {
+    serializable_t *serializable;
     prop_id_t id;
     prop_id_t group_id;
     char *name;
@@ -36,6 +38,7 @@ typedef struct __prop {
 } prop_t;
 
 typedef struct {
+    serializable_t *serializable;
     prop_id_t id;
     char *name;
     void *impl;

@@ -1,8 +1,19 @@
 #include "t3/shared/hash.h"
 
-static int __default_key_comparer(void *a, void *b) {
-    return (int*)a - (int*)b;
+static int __key_compare_by_ref(void *a, void *b) {
+    return (unsigned int*)a - (unsigned int*)b;
 }
+
+static int __key_compare_by_val(void *a, void *b) {
+    return *(unsigned int*)a - *(unsigned int*)b;
+}
+
+
+hash_key_comparer_t key_compare_by_ref = &__key_compare_by_ref;
+hash_key_comparer_t key_compare_by_val = &__key_compare_by_val;
+hash_key_comparer_t default_key_compare = &__key_compare_by_ref;
+
+
 
 bool hashtable_is_initialized(hashtable_t *self) {
     if (self == NULL || self->impl == NULL || !hashit_is_initialized(self->impl)) {
@@ -26,7 +37,7 @@ code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize,
         flags = CHAIN_H;
     }
     if (cfunc == NULL) {
-        cfunc = &__default_key_comparer;
+        cfunc = default_key_compare;
     }
         
     if (self->impl == NULL) {

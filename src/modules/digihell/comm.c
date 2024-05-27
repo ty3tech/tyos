@@ -54,8 +54,8 @@ static void __get_props_req(void *sender, void *args) {
     int i;
     syscomm_msg_get_props_t *msg = args;
 
-    if (!msg->base.is_response) {
-        error(CODE_INVALID_ACTION, "received get_props req but not a response");
+    if (msg->base.is_response) {
+        error(CODE_INVALID_ACTION, "received get_props but not a request");
         return;
     }
     
@@ -101,9 +101,9 @@ static void __get_props_req(void *sender, void *args) {
 
 
 void initialize_comm() {
-    syscomm_msg_handler(SYSCOMM_MSG_PING, &__ping);
-    syscomm_msg_handler(SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
-    syscomm_msg_handler(SYSCOMM_MSG_GET_PROPS, &__get_props_req);
+    syscomm_msg_handler(&SYSCOMM_MSG_PING, &__ping);
+    syscomm_msg_handler(&SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
+    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_req);
 
     debug("message handlers registered");
 }

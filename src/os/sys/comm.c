@@ -45,7 +45,7 @@ hashtable_t __sent_msgs = {0};
 syscomm_msg_t __receive_head = {0};
 syscomm_msg_ack_t __ack = {0};
 serializer_t __msg_serializer = {0};
-idgen_t __idgen = {0};
+static idgen_t __idgen = {0};
 syscomm_msg_id_t __last_rx_id = 0;
 syscomm_msg_id_t __last_ack_id = 0;
 syscomm_msg_queue_t *__tx_queue = NULL;
@@ -546,8 +546,8 @@ void __emit_msg(void *sender, void *args) {
     }
 }
 
-void syscomm_msg_handler(syscomm_msg_type_t type, event_callback_d handler) {
-    event_manager_subscribe(&sys.comm.rx_events, &type, handler);
+void syscomm_msg_handler(syscomm_msg_type_t *type, event_callback_d handler) {
+    event_manager_subscribe(&sys.comm.rx_events, type, handler);
 }
 
 __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {

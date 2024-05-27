@@ -207,6 +207,22 @@ code_t serializer_write(serializer_t *self, const char *field_name, datatype_t d
 }
 
 code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
+    if (field->type == DATATYPE_OBJECT) {
+        if (field->serializable != NULL) {
+            serialized_fields_t *fields = field->serializable->get_fields(field->serializable->impl);
+            if (fields != NULL) {
+                debug("begin writing object field %s", field->name);
+                
+                code_t result = serializer_write_fields(self, fields);
+                field->serializable->dispose(field->serializable->impl);
+                return result;
+            } else {
+                error(CODE_NULL_REF, "serializer[%i].write_field: ERROR: field %s is OBJECT type but fields is NULL", self->job.id, field->name);
+            }
+        } else {
+            error(CODE_NULL_REF, "serializer[%i].write_field: ERROR: field %s is OBJECT type but serializable is NULL", self->job.id, field->name);
+        }
+    }
     return serializer_write(self, field->name, field->type, field->pvalue, field->size, field->len);
 }
 
@@ -271,6 +287,9 @@ static code_t __serializer_read_available(serializer_t *self) {
                 }
 
                 if (self->job.cur_field_pos == 0) {
+                    if (cur_field->type == DATATYPE_OBJECT) {
+                        debug("begin reading object field %s", cur_field->name);
+                    }
                     // debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
                 }
             }
@@ -467,10 +486,26 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
 }
 
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
-    if (self->is_async) {
-        return __add_job_field(self, field, 1);
+    if (field->type == DATATYPE_OBJECT) {
+        if (field->serializable != NULL) {
+            serialized_fields_t *fields = field->serializable->get_fields(field->serializable->impl);
+            if (fields != NULL) {
+                debug("begin reading object field %s", field->name);
+                code_t result = serializer_read_fields(self, fields);
+                field->serializable->dispose(field->serializable->impl);
+                return result;
+            } else {
+                error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but fields is NULL", self->job.id, field->name);
+            }
+        } else {
+            error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but serializable is NULL", self->job.id, field->name);
+        }
     } else {
-        return serializer_read(self, field->name, field->type, field->pvalue, field->size);
+        if (self->is_async) {
+            return __add_job_field(self, field, 1);
+        } else {
+            return serializer_read(self, field->name, field->type, field->pvalue, field->size);
+        }
     }
 }
 
@@ -513,4 +548,11 @@ void serializer_cancel_job(serializer_t *self) {
 void serializer_reset(serializer_t *self) {
     __reset_job(self);
     self->state = SERIALIZER_STATE_IDLE;
+}
+
+void serializable_init(serializable_t *self, void *impl, serialized_fields_t *(*get_fields)(void *impl), void (*dispose)(void *impl),  bool was_allocated) {
+    self->impl = impl;
+    self->get_fields = get_fields;
+    self->dispose = dispose;
+    self->was_allocated = was_allocated;
 }

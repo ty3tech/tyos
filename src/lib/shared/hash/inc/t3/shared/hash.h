@@ -13,6 +13,10 @@ typedef struct {
 
 typedef int(*hash_key_comparer_t)(void *a, void *b);
 
+extern hash_key_comparer_t key_compare_by_ref;
+extern hash_key_comparer_t key_compare_by_val;
+extern hash_key_comparer_t default_key_compare;
+
 
 hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), hash_key_comparer_t cfunc, unsigned int flags);
 code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), hash_key_comparer_t cfunc, unsigned int flags);

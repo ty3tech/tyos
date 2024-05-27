@@ -22,15 +22,98 @@ prop_getter_t def_prop_getter = &__def_prop_getter;
 prop_setter_t def_prop_setter = &__def_prop_setter;
 
 // TODO: create a struct "id_gen" to handle id creation, thread safety, etc. to use here and in controls, etc.
-static prop_id_t __next_id = 1;
+static idgen_t __idgen = {0};
 // TODO: does it make sense to have a hashtable of prop groups? or just use an array?
-hashtable_t __groups;
-hashtable_t __props;
+hashtable_t __groups = {0};
+hashtable_t __props = {0};
 
 static prop_id_t __get_id() {
-    // TODO: async lock
-    return __next_id++;
+    return idgen_next(&__idgen);
 }
+
+#define SFIELD(_name, _type, _size, _len) \
+    { .name = _name, .type = _type, .size = _size, .len = _len, .pvalue = NULL, .serializable = NULL }
+
+
+
+static serialized_fields_t __prop_fields = {
+    .fields = (serialized_field_t[]) {
+        { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(prop_id_t), .len = 1, .pvalue = NULL },
+        { .name = "group_id", .type = DATATYPE_UINT32, .size = sizeof(prop_id_t), .len = 1, .pvalue = NULL },
+        { .name = "name", .type = DATATYPE_STRING, .size = sizeof(char), .len = 0, .pvalue = NULL },
+        { .name = "description", .type = DATATYPE_STRING, .size = sizeof(char), .len = 0, .pvalue = NULL },
+        { .name = "datatype", .type = DATATYPE_UINT8, .size = sizeof(datatype_t), .len = 1, .pvalue = NULL },
+        { .name = "actions", .type = DATATYPE_UINT8, .size = sizeof(prop_action_t), .len = 1, .pvalue = NULL },
+    },
+    .count = 6,
+};
+
+static serialized_fields_t *__prop_get_fields(void *impl) {
+    prop_t *self = (prop_t *)impl;
+    __prop_fields.fields[0].pvalue = &self->id;
+    __prop_fields.fields[1].pvalue = &self->group_id;
+    __prop_fields.fields[2].pvalue = &self->name;
+    __prop_fields.fields[2].len = strlen(self->name);
+    __prop_fields.fields[3].pvalue = &self->description;
+    __prop_fields.fields[3].len = strlen(self->description);
+    __prop_fields.fields[4].pvalue = &self->datatype;
+    __prop_fields.fields[5].pvalue = &self->actions;
+    return &__prop_fields;
+}
+
+static void __prop_dispose(void *impl) {
+    prop_t *self = (prop_t *)impl;
+    if (self->serializable != NULL && self->serializable->was_allocated) {
+        tfree(self, sizeof(prop_t));
+    }
+}
+
+serializable_t __prop_serializable = {
+    .get_fields = &__prop_get_fields,
+    .dispose = &__prop_dispose,
+    .impl = NULL,
+    .was_allocated = false
+};
+
+
+
+static serialized_fields_t __prop_group_fields = {
+    .fields = (serialized_field_t[]) {
+        SFIELD("id", DATATYPE_UINT32, sizeof(prop_id_t), 1),
+        SFIELD("name", DATATYPE_STRING, sizeof(prop_id_t), 0),
+        SFIELD("prop_count", DATATYPE_LEN32, sizeof(prop_id_t), 1),
+        SFIELD("props", DATATYPE_OBJECT, sizeof(prop_id_t), 0),
+    },
+    .count = 4,
+};
+
+static serialized_fields_t *__prop_group_get_fields(void *impl) {
+    prop_group_t *self = (prop_group_t *)impl;
+    __prop_group_fields.fields[0].pvalue = &self->id;
+    __prop_group_fields.fields[1].pvalue = &self->name;
+    __prop_group_fields.fields[1].len = strlen(self->name);
+    __prop_group_fields.fields[2].pvalue = &self->prop_count;
+    __prop_group_fields.fields[3].pvalue = &self->props;
+    __prop_group_fields.fields[3].len = self->prop_count;
+    __prop_group_fields.fields[3].serializable = &__prop_serializable;
+    return &__prop_group_fields;
+}
+
+static void __prop_group_dispose(void *impl) {
+    prop_group_t *self = (prop_group_t *)impl;
+    if (self->serializable != NULL && self->serializable->was_allocated) {
+        // TODO: free props array?
+        tfree(self, sizeof(prop_group_t));
+    }
+}
+
+serializable_t __prop_group_serializable = {
+    .get_fields = &__prop_group_get_fields,
+    .dispose = &__prop_group_dispose,
+    .impl = NULL,
+    .was_allocated = false
+};
+
 
 void prop_group_init(prop_group_t *self, char *name, void *impl) {
     self->name = name;
@@ -38,9 +121,10 @@ void prop_group_init(prop_group_t *self, char *name, void *impl) {
     self->impl = impl;
     self->prop_count = 0;
     self->props = NULL;
+    self->serializable = &__prop_group_serializable;
 
     if (!hashtable_is_initialized(&__groups)) {
-        hashtable_init(&__groups, sizeof(prop_group_t) * 5, sizeof(prop_id_t), NULL, NULL, 0);
+        hashtable_init(&__groups, sizeof(prop_group_t) * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
     }
 
     hashtable_insert(&__groups, &self->id, self);
@@ -124,6 +208,8 @@ void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     prop->actions = PROP_ACTION_NONE;
     prop->group_id = PROP_GROUP_DEF_ID;
 
+    prop->serializable = &__prop_serializable;
+
     if (prop->get_value != NULL) {
         prop->actions |= PROP_ACTION_READ;
     }
@@ -133,6 +219,12 @@ void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     if (prop->set_value != NULL || prop->get_value != NULL) {
         prop->actions |= PROP_ACTION_BIND;
     }
+
+    if (!hashtable_is_initialized(&__props)) {
+        hashtable_init(&__props, sizeof(prop_t) * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
+    }
+
+    hashtable_insert(&__props, &prop->id, prop);
 }
 
 void *prop_get_value(prop_t *self) {

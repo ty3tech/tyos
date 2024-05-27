@@ -54,6 +54,9 @@
         "messages.h": "c",
         "hashit.h": "c",
         "props.h": "c",
-        "ping.h": "c"
+        "ping.h": "c",
+        "hash.h": "c",
+        "cstdlib": "c",
+        "typeinfo": "c"
     }
 }

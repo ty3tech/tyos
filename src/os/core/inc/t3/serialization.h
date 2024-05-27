@@ -8,6 +8,9 @@
 #include "ids.h"
 
 
+struct __serialized_field;
+struct __serialized_fields;
+
 
 typedef enum {
     SERIALIZER_STATE_UNINITIALIZED,
@@ -22,14 +25,29 @@ typedef enum {
 } serializer_state_t;
 
 typedef struct {
+    struct __serialized_fields *(*get_fields)(void *impl);
+    void (*dispose)(void *impl);
+    void *impl;
+    bool was_allocated;
+} serializable_t;
+
+// TODO: reflection-like api?
+typedef struct {
+    void *impl;
+    serializable_t serializable;
+    disposable_t disposable;
+} runtime_info_t;
+
+typedef struct __serialized_field {
     const char *name;
     datatype_t type;
     len_t size;
     len_t len;
     void *pvalue;
+    serializable_t *serializable;
 } serialized_field_t;
 
-typedef struct {
+typedef struct __serialized_fields {
     serialized_field_t *fields;
     len_t count;
 } serialized_fields_t;
@@ -65,6 +83,7 @@ typedef struct {
 } serializer_t;
 
 
+
 len_t serialized_fields_size(serialized_fields_t *fields);
 
 void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer);
@@ -84,3 +103,5 @@ code_t serializer_end_read(serializer_t *self);
 void *serializer_get_obj(serializer_t *self, len_t start_offset);
 void serializer_cancel_job(serializer_t *self);
 void serializer_reset(serializer_t *self);
+
+void serializable_init(serializable_t *self, void *impl, serialized_fields_t *(*get_fields)(void *impl), void (*dispose)(void *impl), bool was_allocated);

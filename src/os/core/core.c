@@ -1,4 +1,5 @@
 #include "t3/core.h"
+#include "t3/log.h"
 #include <stdarg.h>
 
 #define __KILOBYTE 1024
@@ -123,11 +124,20 @@ void nop(void) {
 }
 
 
-void idgen_init(idgen_t *self) {
-    self->__next_id = 0;
+void idgen_init(idgen_t *self, id32_t start_id) {
+    // reserve id 0 for null
+    if (start_id == 0) {
+        warn("id 0 is reserved, starting from 1");
+        start_id = 1;
+    }
+    self->__next_id = start_id;
 }
 
 id32_t idgen_next(idgen_t *self) {
+    if (self->__next_id == 0) {
+        // warn("idgen not initialized, initializing...");
+        idgen_init(self, 1);
+    }
     // TODO: thread safety, atomic increment
     return self->__next_id++;
 }
