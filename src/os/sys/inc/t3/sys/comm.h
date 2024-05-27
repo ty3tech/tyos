@@ -53,10 +53,6 @@ typedef struct __syscomm_msg {
 typedef struct {
     runtime_info_t runtime;
     syscomm_msg_type_t *msg_type;
-    len_t size;
-    bool size_variable;
-    syscomm_msg_get_fields_t get_fields;
-    syscomm_msg_dispose_t dispose;
 } syscomm_msg_def_t;
 
 

@@ -34,6 +34,7 @@ typedef struct {
 // TODO: reflection-like api?
 typedef struct {
     void *impl;
+    len_t size;
     serializable_t serializable;
     disposable_t disposable;
 } runtime_info_t;
@@ -55,19 +56,25 @@ typedef struct __serialized_fields {
 typedef struct __serializer_job_fields {
     serialized_field_t **fields;
     len_t count;
+    len_t cur_array_remain;
+    int cur_field_index;
+    struct __serializer_job_fields *parent;
+    datatype_len_t next_len;
+    void *cur_obj;
+    len_t cur_field_pos;
+    len_t cur_field_size;
 } serializer_job_fields_t;
 
 typedef struct {
     id32_t id;
     len_t pos;
     len_t size;
-    serializer_job_fields_t job_fields;
-    int cur_field_index;
-    len_t cur_field_pos;
-    len_t cur_field_size;
+    serializer_job_fields_t *job_fields;
+    // void *cur_obj;
+    // len_t cur_field_pos;
+    // len_t cur_field_size;
     bool is_finished;
     ticks_t start_ticks;
-    datatype_len_t __next_len;
 } serializer_job_t;
 
 typedef struct {

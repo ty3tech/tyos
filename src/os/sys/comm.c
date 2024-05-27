@@ -156,9 +156,7 @@ static inline serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) 
 static len_t __calc_msg_size(syscomm_msg_def_t *def, syscomm_msg_t *msg) {
     len_t size = MSG_WRAPPER_SIZE + serialized_fields_size(&__syscomm_msg_fields);
 
-    if (def->get_fields != NULL) {
-        size += serialized_fields_size(def->get_fields(msg));
-    }
+    size += serialized_fields_size(def->runtime.serializable.get_fields(msg));
 
     debug("calculated msg type=%i, size=%i", def->msg_type, size);
     return size;
@@ -170,9 +168,7 @@ static void __dispose_msg(syscomm_msg_t *msg) {
         warn("msg has unregistered type code: %i", msg->type); \
         free(msg);
     } else {
-        if (reg->dispose != NULL) {
-            reg->dispose(msg);
-        }
+        reg->runtime.disposable.dispose(msg);
         // TODO: in async mode, msg is stored in serializer buffer so we cant free it...
         // tfree(msg, reg->size);
     }
@@ -195,14 +191,9 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
         }
 
         syscomm_msg_t *msg = serializer_get_obj(serializer, MSG_START_OFFSET);
-        serialized_fields_t *impl_fields = NULL;
-        if (reg->get_fields != NULL) {
-            impl_fields = reg->get_fields(msg);
-            if (!__validate(serializer_read_fields(serializer, impl_fields))) {
-                return CODE_ERROR;
-            }
-        } else {
-            warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
+        serialized_fields_t *impl_fields = reg->runtime.serializable.get_fields(msg);
+        if (!__validate(serializer_read_fields(serializer, impl_fields))) {
+            return CODE_ERROR;
         }
 
         if (!__validate(serializer_read_field(serializer, &__msg_footer_field))) {
@@ -256,7 +247,7 @@ static void __on_syscomm_irq_rx(void *sender, void *args) {
 static void __on_serializer_job_finished(void *sender, void *args) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
-    debug("serializer job finished, job_id=%i, size=%i, fields=%i", serializer->job.id, serializer->job.size, serializer->job.job_fields.count);
+    debug("serializer job finished, job_id=%i, size=%i", serializer->job.id, serializer->job.size);
     sys_comm_msg_received(&sys.comm, msg);
     serializer_reset(&__msg_serializer);
 }
@@ -326,14 +317,14 @@ code_t syscomm_msg_register_def(syscomm_msg_def_t *def) {
         return error(CODE_INVALID_PARAM, "invalid syscomm_msg type=%i", def->msg_type);
     }
 
-    if (def->get_fields == NULL) {
+    if (def->runtime.serializable.get_fields == NULL) {
         return error(CODE_INVALID_PARAM, "syscomm_msg type=%i did not provide serialization functions", def->msg_type);
     }
     
     id32_t typeval = *def->msg_type;
 
     if (hashtable_insert(&__syscomm_msg_reg, def->msg_type, def) == 0) {
-        debug("syscomm_msg registered, type=%i, size=%i", def->msg_type, def->size);
+        debug("syscomm_msg registered, type=%i, size=%i", def->msg_type, def->runtime.size);
         return CODE_SUCCESS;
     } else {
         warn("failed to register syscomm message type %i", def->msg_type);
@@ -356,12 +347,8 @@ static code_t __syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializ
     serializer_write_field(serializer, &__msg_header_field);
     serializer_write_fields(serializer, __syscomm_msg_get_fields(msg));
 
-    if (reg->get_fields != NULL) {
-        serialized_fields_t *fields = reg->get_fields(msg);
-        serializer_write_fields(serializer, fields);
-    } else {
-        warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
-    }
+    serialized_fields_t *fields = reg->runtime.serializable.get_fields(msg);
+    serializer_write_fields(serializer, fields);
     
     serializer_write_field(serializer, &__msg_footer_field);
     // serializer_write(serializer, "__end__", DATATYPE_UINT32, &__magic_footer, sizeof(__magic_footer), 1);
@@ -396,13 +383,9 @@ static syscomm_msg_t *__syscomm_msg_deserialize(serializer_t *serializer) {
     }
     
     serialized_fields_t *impl_fields = NULL;
-    if (reg->get_fields != NULL) {
-        impl_fields = reg->get_fields(msg);
-        if (!__validate(serializer_read_fields(serializer, impl_fields))) {
-            return NULL;
-        }
-    } else {
-        warn("no fields provided for syscomm message id=%i, type=%i", msg->id, msg->type);
+    impl_fields = reg->runtime.serializable.get_fields(msg);
+    if (!__validate(serializer_read_fields(serializer, impl_fields))) {
+        return NULL;
     }
 
     id32_t footer;

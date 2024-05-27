@@ -1,15 +1,23 @@
 #include "t3/sys/messages/__template.h"
 
 
-static serialized_fields_t *__get_fields(syscomm_msg_t *msg);
-static code_t __dispose(syscomm_msg_t *msg);
+static serialized_fields_t *__get_fields(void *msg);
+static void __dispose(void *msg);
 
 
 static syscomm_msg_def_t __msg_reg = {
     .msg_type = &SYSCOMM_MSG_TEMPLATE,
-    .size = sizeof(syscomm_msg_TEMPLATE_t),
-    .get_fields = &__get_fields,
-    .dispose = __dispose,
+    .runtime = {
+        .impl = NULL,
+        .size = sizeof(syscomm_msg_TEMPLATE_t),
+        .disposable = {
+            .dispose = &__dispose,
+            .was_allocated = false,
+        },
+        .serializable = {
+            .get_fields = &__get_fields,
+        }
+    }
 };
 
 static serialized_fields_t __msg_fields = {
@@ -19,13 +27,13 @@ static serialized_fields_t __msg_fields = {
     .count = 1,
 };
 
-static serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
+static serialized_fields_t *__get_fields(void *msg) {
     syscomm_msg_TEMPLATE_t *self = (syscomm_msg_TEMPLATE_t *)msg;
     __msg_fields.fields[0].pvalue = &self->TEMPLATE_FIELD;
     return &__msg_fields;
 }
 
-static code_t __dispose(syscomm_msg_t *msg) {
+static void __dispose(void *msg) {
 }
 
 static __attribute__((constructor)) void __syscomm_msg_reg() {
