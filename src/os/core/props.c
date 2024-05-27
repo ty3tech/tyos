@@ -107,7 +107,7 @@ static void __prop_group_dispose(void *impl) {
     }
 }
 
-serializable_t __prop_group_serializable = {
+serializable_t prop_group_serializable = {
     .get_fields = &__prop_group_get_fields,
     .dispose = &__prop_group_dispose,
     .impl = NULL,
@@ -121,7 +121,7 @@ void prop_group_init(prop_group_t *self, char *name, void *impl) {
     self->impl = impl;
     self->prop_count = 0;
     self->props = NULL;
-    self->serializable = &__prop_group_serializable;
+    self->serializable = &prop_group_serializable;
 
     if (!hashtable_is_initialized(&__groups)) {
         hashtable_init(&__groups, sizeof(prop_group_t) * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);

@@ -25,7 +25,7 @@ static syscomm_msg_def_t __msg_reg = {
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "group_count", .type = DATATYPE_LEN32, .size = sizeof(len_t), .len = 1, .pvalue = NULL },
-        { .name = "groups", .type = DATATYPE_OBJECT, .size = sizeof(prop_group_t), .len = 0, .pvalue = NULL },
+        { .name = "groups", .type = DATATYPE_OBJECT, .size = sizeof(prop_group_t), .len = 0, .pvalue = NULL, },
         // { .name = "prop_count", .type = DATATYPE_LEN32, .size = sizeof(len_t), .len = 1, .pvalue = NULL },
         // { .name = "props", .type = DATATYPE_OBJECT, .size = sizeof(prop_t), .len = 0, .pvalue = NULL },
     },
@@ -37,6 +37,7 @@ static serialized_fields_t *__get_fields(void *impl) {
     __msg_fields.fields[0].pvalue = &self->group_count;
     __msg_fields.fields[1].pvalue = &self->groups;
     __msg_fields.fields[1].len = self->group_count;
+    __msg_fields.fields[1].serializable = &prop_group_serializable;
     // __msg_fields.fields[2].pvalue = &self->prop_count;
     // __msg_fields.fields[3].pvalue = &self->props;
     // __msg_fields.fields[3].len = self->prop_count;

@@ -46,6 +46,7 @@ typedef struct {
     prop_t **props;
 } prop_group_t;
 
+extern serializable_t prop_group_serializable;
 
 extern prop_group_t def_prop_grp;
 extern prop_getter_t def_prop_getter;
