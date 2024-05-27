@@ -497,6 +497,16 @@ static void __update_send_async(syscomm_t *comm) {
 }
 
 static void __update_receive_async(syscomm_t *comm) {
+    if (serializer_is_reading(&__msg_serializer)) {
+        time_base_t elapsed = time_elapsed(__msg_serializer.job.start_ticks, sys.clk.ticks, TIME_PREC_TICKS, TIME_PREC_MS);
+        if (elapsed > 1000) {
+            error(CODE_TIMEOUT, "RX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
+            serializer_cancel_job(&__msg_serializer);
+        } else {
+            debug("RX: waited %0.2lfms for msg %i", elapsed, __tx_queue->msg->id);
+        }
+    }
+
     if (__msg_serializer.state == SERIALIZER_STATE_CANCELED) {
         // anything to do? should have already been reset
         info("RX: resetting serializer after canceled job");

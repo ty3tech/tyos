@@ -99,10 +99,10 @@ static code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
         if (!ring_buffer_can_read(rbuf) && uart_is_writable(inst)) {
             // only write to the hw if the ring buffer is empty, otherwise the irq will handle it
             uart_putc(inst, *value);
-            debug("    uart_stream_write_byte: put byte 0x%x", *value);
+            // debug("    uart_stream_write_byte: put byte 0x%x", *value);
         } else {
             if (ring_buffer_write_byte(rbuf, *value) == CODE_SUCCESS) {
-                debug("    uart_stream_write_byte: rbuf byte 0x%x", *value);
+                // debug("    uart_stream_write_byte: rbuf byte 0x%x", *value);
                 return CODE_SUCCESS;
             }
         }
@@ -128,7 +128,7 @@ static code_t __uart_stream_write(stream_t *stream, void *pvalue, len_t size) {
             // only write to the hw if the ring buffer is empty, otherwise the irq will handle it
             while (i < size && uart_is_writable(inst)) {
                 uart_putc(inst, *(byte_t*)(pvalue + i));
-                debug("    uart_stream_write: put byte 0x%x", *(byte_t*)(pvalue + i));
+                // debug("    uart_stream_write: put byte 0x%x", *(byte_t*)(pvalue + i));
                 i++;
             }
         }
@@ -136,7 +136,7 @@ static code_t __uart_stream_write(stream_t *stream, void *pvalue, len_t size) {
         // once uart is no longer writable, write the rest to the ring buffer
         for (i;i < size; i++) {
             result = ring_buffer_write_byte(rbuf, *(byte_t*)(pvalue + i));
-                debug("    uart_stream_write: rbuf byte 0x%x", *(byte_t*)(pvalue + i));
+                // debug("    uart_stream_write: rbuf byte 0x%x", *(byte_t*)(pvalue + i));
             if (result != CODE_SUCCESS) {
                 break;
             }
@@ -156,7 +156,7 @@ static void __uart_irq_tx_handler(uart_t *uart) {
     while (uart_is_writable(inst) && ring_buffer_can_read(rbuf)) {
         if (ring_buffer_read_byte(rbuf, &b) == CODE_SUCCESS) {
             uart_putc(inst, b);
-            debug("    uart_irq_tx_handler: put byte 0x%x", b);
+            // debug("    uart_irq_tx_handler: put byte 0x%x", b);
         }
     }
 }
@@ -225,7 +225,7 @@ static code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
             return error(CODE_OVERFLOW, "uart%i overrun error: dr=0x%x", uart->inst_num, uart_get_hw(inst)->dr);
         }
         byte_t b = uart_getc(inst);
-        debug("  uart: read byte %i/%i: 0x%x", read, size, b);
+        // debug("  uart: read byte %i/%i: 0x%x", read, size, b);
         memcpy(pdata + read++, &b, 1);
     }
 

@@ -158,6 +158,10 @@ code_t serializer_begin_write(serializer_t *self, len_t size) {
     return __serializer_write(self, "__size__", __SERIALIZER_SIZE_DATATYPE, &self->job.size, sizeof(self->job.size));
 }
 
+bool serializer_is_writing(serializer_t *self) {
+    return self->state == SERIALIZER_STATE_WRITE || self->state == SERIALIZER_STATE_BEGIN_WRITE;
+}
+
 code_t serializer_end_write(serializer_t *self) {
     self->state = SERIALIZER_STATE_IDLE;
     debug("serializer[%i].end_write: pos=%i, size=%i", self->job.id, self->job.pos, self->job.size);
@@ -263,11 +267,11 @@ static code_t __serializer_read_available(serializer_t *self) {
                     len_t member_size = cur_field->size;
                     self->job.cur_field_size = datatype_calc_size(self->job.__next_len.len_type, self->job.__next_len.len_data, member_size);
                     __reset_next_len(self);
-                    debug("calculated size %i for field %s based on len=%i, member_size=%i", self->job.cur_field_size, cur_field->name, dt_len, member_size);
+                    // debug("calculated size %i for field %s based on len=%i, member_size=%i", self->job.cur_field_size, cur_field->name, dt_len, member_size);
                 }
 
                 if (self->job.cur_field_pos == 0) {
-                    debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
+                    // debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
                 }
             }
 
@@ -276,15 +280,14 @@ static code_t __serializer_read_available(serializer_t *self) {
                 return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
             }
 
-            debug("  << byte %i/%i, value=0x%x", self->job.pos, self->job.size, *(byte_t*)(cur_field->pvalue + self->job.cur_field_pos));
+            // debug("  << byte %i/%i, value=0x%x", self->job.pos, self->job.size, *(byte_t*)(cur_field->pvalue + self->job.cur_field_pos));
             self->job.pos++;
             self->job.cur_field_pos++;
 
             if (self->job.cur_field_pos >= self->job.cur_field_size) {
-                // cur_field->pvalue = memcpy(cur_field->pvalue, self->data->buf + (self->job.pos - self->job.cur_field_size), self->job.cur_field_size);
-                debug("serializer[%i].end_field: %s=%s, bytes %i-%i", self->job.id, cur_field->name, 
-                    datatype_to_string(cur_field->type, cur_field->pvalue, cur_field->size),
-                    self->job.pos - self->job.cur_field_size, (self->job.pos - self->job.cur_field_size) + (self->job.cur_field_size - 1));
+                // debug("serializer[%i].end_field: %s=%s, bytes %i-%i", self->job.id, cur_field->name, 
+                //     datatype_to_string(cur_field->type, cur_field->pvalue, cur_field->size),
+                //     self->job.pos - self->job.cur_field_size, (self->job.pos - self->job.cur_field_size) + (self->job.cur_field_size - 1));
 
                 if (datatype_is_len(cur_field->type)) {
                     // write the length of the following data
@@ -307,7 +310,7 @@ static code_t __serializer_read_available(serializer_t *self) {
         } else {
             // still reading initial size data
             if (self->job.pos == 0) {
-                debug("serializer[%i].begin_field: __size__", self->job.id);
+                // debug("serializer[%i].begin_field: __size__", self->job.id);
             }
             
             result = self->reader->read_byte(self->reader, ((byte_t*)&self->job.size + self->job.pos));
@@ -315,12 +318,12 @@ static code_t __serializer_read_available(serializer_t *self) {
                 return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
             }
 
-            debug("  << byte %i/?, value=0x%x", self->job.pos, *((byte_t*)&self->job.size + self->job.pos));
+            // debug("  << byte %i/?, value=0x%x", self->job.pos, *((byte_t*)&self->job.size + self->job.pos));
             self->job.pos++;
 
             if (self->job.pos == sizeof(self->job.size)) {
                 // read the size of the data
-                debug("serializer[%i].end_field: __size__=%i(+%i)", self->job.id, self->job.size - sizeof(self->job.size), sizeof(self->job.size));
+                // debug("serializer[%i].end_field: __size__=%i(+%i)", self->job.id, self->job.size - sizeof(self->job.size), sizeof(self->job.size));
                 // size is being sent with the sizeof(size) included in it
                 // self->job.size += sizeof(self->job.size);
                 if (self->job.size == 0) {
@@ -405,6 +408,10 @@ code_t serializer_begin_read(serializer_t *self) {
         debug("serializer[%i].begin_read: size=%i", self->job.id, self->job.size);
     }
     return CODE_SUCCESS;
+}
+
+bool serializer_is_reading(serializer_t *self) {
+    return self->state == SERIALIZER_STATE_READ || self->state == SERIALIZER_STATE_BEGIN_READ;
 }
 
 code_t serializer_continue_read(serializer_t *self) {

@@ -325,8 +325,8 @@ syscomm_msg_ping_t __ping = {0};
 ticks_t __last_syscomm_msg = 0;
 
 code_t menu_start() {
-    sys_comm_msg_ping_init(&__ping, 0);
-    // module_comms_init();
+    // sys_comm_msg_ping_init(&__ping, 0);
+    module_comms_init();
 
     menu_show();
     return CODE_SUCCESS;
@@ -338,11 +338,11 @@ code_t menu_update() {
     ctrl_mgr_update(&mod.base.sys->clk);
     // sleep(1000, TIME_PREC_MS);
 
-    if (time_convert(sys.clk.ticks - __last_syscomm_msg, TIME_PREC_TICKS, TIME_PREC_S) > 5) {
-        syscomm_req(&sys.comm, &__ping.base);
-        __last_syscomm_msg = sys.clk.ticks;
-        __ping.ping_cnt++;
-    }
+    // if (time_convert(sys.clk.ticks - __last_syscomm_msg, TIME_PREC_TICKS, TIME_PREC_S) > 5) {
+    //     syscomm_req(&sys.comm, &__ping.base);
+    //     __last_syscomm_msg = sys.clk.ticks;
+    //     __ping.ping_cnt++;
+    // }
 
     return CODE_SUCCESS;
 }
