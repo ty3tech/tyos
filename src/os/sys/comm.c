@@ -485,7 +485,7 @@ static void __update_send_async(syscomm_t *comm) {
                 warn("TX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
                 __tx_queue->is_sent = false;
             } else {
-                debug("TX: waited %0.2lfms for ack of msg %i", elapsed, __tx_queue->msg->id);
+                // debug("TX: waited %0.2lfms for ack of msg %i", elapsed, __tx_queue->msg->id);
             }
         } else {
             __tx_queue->is_sent = true;
@@ -503,7 +503,7 @@ static void __update_receive_async(syscomm_t *comm) {
             error(CODE_TIMEOUT, "RX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
             serializer_cancel_job(&__msg_serializer);
         } else {
-            debug("RX: waited %0.2lfms for msg %i", elapsed, __tx_queue->msg->id);
+            // debug("RX: waited %0.2lfms for msg %i", elapsed, __tx_queue->msg->id);
         }
     }
 

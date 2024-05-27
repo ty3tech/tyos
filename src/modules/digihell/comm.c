@@ -46,7 +46,7 @@ static void __enum_controls(void *sender, void *args) {
             }
         };
         msg->ctrl_info = info;
-        syscomm_send(&sys.comm, &msg->base);
+        syscomm_rsp(&sys.comm, &msg->base);
     }
 }
 

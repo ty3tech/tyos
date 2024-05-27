@@ -126,17 +126,17 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
         //     pvalue = ptr;
         // }
 
-        debug("serializer[%i].write_field: %s | pos=%i, size=%i, value=%s", self->job.id, field_name, self->job.pos, size, datatype_to_string(datatype, pvalue, size));
-        for (int i = 0; i < size; i++) {
-            debug("  >> byte %i/%i, value=0x%x", 1 + self->job.pos + i, self->job.size, *(byte_t*)(pvalue + i));
-        }
+        // debug("serializer[%i].write_field: %s | pos=%i, size=%i, value=%s", self->job.id, field_name, self->job.pos, size, datatype_to_string(datatype, pvalue, size));
+        // for (int i = 0; i < size; i++) {
+        //     debug("  >> byte %i/%i, value=0x%x", 1 + self->job.pos + i, self->job.size, *(byte_t*)(pvalue + i));
+        // }
         code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
         if (result == CODE_SUCCESS) {
             self->job.pos += size;
         }
         return result;
     } else {
-        info("serializer[%i].write: skipping empty field=%s", self->job.id, field_name);
+        // info("serializer[%i].write: skipping empty field=%s", self->job.id, field_name);
         return CODE_SUCCESS;
     }
 }
