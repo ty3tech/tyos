@@ -342,6 +342,12 @@ static code_t __serializer_read_available(serializer_t *self) {
                     self->job.job_fields->cur_array_remain = dt_len;
                     __reset_next_len(self);
                     // debug("calculated size %i for field %s based on len=%i, member_size=%i", self->job.cur_field_size, cur_field->name, dt_len, member_size);
+                } else {
+                    self->job.job_fields->cur_array_remain = 1;
+                }
+
+                if (self->job.job_fields->cur_array_remain == 0) {
+                    goto next_field;
                 }
 
                 if (self->job.job_fields->cur_field_pos == 0) {
@@ -349,15 +355,16 @@ static code_t __serializer_read_available(serializer_t *self) {
                         debug("begin reading object field %s", cur_field->name);
                         // create new job_fields level for the object
                         self->job.job_fields->cur_obj = self->data->buf + self->job.pos;
-                        serialized_fields_t *obj_fields = cur_field->serializable->get_fields(self->data->buf + self->job.pos);
+                        serialized_fields_t *obj_fields = cur_field->serializable->get_fields(self->job.job_fields->cur_obj);
                         serializer_job_fields_t *job_fields = __new_job_fields(self);
                         __add_job_fields(self, job_fields, obj_fields, true);
 
                         self->job.job_fields->cur_field_index++;
                         self->job.job_fields->cur_field_pos = 0;
                         self->job.job_fields->cur_field_size = 0;
+                    } else {
+                        debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
                     }
-                    // debug("serializer[%i].begin_field: %s", self->job.id, cur_field->name);
                 }
             }
 
@@ -388,19 +395,21 @@ static code_t __serializer_read_available(serializer_t *self) {
                     return CODE_ERROR;
                 }
 
-                if (self->job.job_fields->cur_obj != NULL && self->job.job_fields->cur_field_index >= self->job.job_fields->count) {
+next_field:
+                if (self->job.job_fields->cur_array_remain > 0) {
+                    self->job.job_fields->cur_array_remain--;
+                }
+
+                if (self->job.job_fields->cur_obj != NULL && self->job.job_fields->cur_field_index >= self->job.job_fields->count &&
+                    self->job.job_fields->cur_array_remain == 0) {
                     if (self->job.job_fields->parent == NULL) {
-                        error(CODE_INVALID_STATE, "serializer[%i].read_available: ERROR: finished obj but job_fields->parent is NULL", self->job.id);
+                        return error(CODE_INVALID_STATE, "serializer[%i].read_available: ERROR: finished obj but job_fields->parent is NULL", self->job.id);
                     } else {
                         serializer_job_fields_t *obj_fields = self->job.job_fields;
                         self->job.job_fields = self->job.job_fields->parent;
                         tfree(obj_fields->fields, sizeof(serialized_field_t*) * obj_fields->count);
                         tfree(obj_fields, sizeof(serializer_job_fields_t));
                     }
-                }
-
-                if (self->job.job_fields->cur_array_remain > 0) {
-                    self->job.job_fields->cur_array_remain--;
                 }
 
                 self->job.job_fields->cur_field_index++;

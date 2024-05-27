@@ -29,7 +29,7 @@ static serialized_fields_t __msg_fields = {
         // { .name = "prop_count", .type = DATATYPE_LEN32, .size = sizeof(len_t), .len = 1, .pvalue = NULL },
         // { .name = "props", .type = DATATYPE_OBJECT, .size = sizeof(prop_t), .len = 0, .pvalue = NULL },
     },
-    .count = 4,
+    .count = 2,
 };
 
 static serialized_fields_t *__get_fields(void *impl) {
