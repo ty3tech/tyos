@@ -27,11 +27,19 @@ if (NOT TARGET _t3_marker)
 
 
     if (NOT DEFINED ENV{GTRPAL_DIR})
-        error("GTRPAL_DIR not defined")
+        if (DEFINED GTRPAL_DIR)
+            set(ENV{GTRPAL_DIR} ${GTRPAL_DIR})
+        else()
+            error("GTRPAL_DIR not defined")
+        endif()
     endif()
 
     if (NOT DEFINED ENV{GTRPAL_PRESET})
-        error("GTRPAL_PRESET not defined")
+        if (DEFINED GTRPAL_PRESET)
+            set(ENV{GTRPAL_PRESET} ${GTRPAL_PRESET})
+        else()
+            error("GTRPAL_PRESET not defined")
+        endif()
     endif()
 
 
