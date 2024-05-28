@@ -50,9 +50,9 @@ static serialized_fields_t *__prop_get_fields(void *impl) {
     prop_t *self = (prop_t *)impl;
     __prop_fields.fields[0].pvalue = &self->id;
     __prop_fields.fields[1].pvalue = &self->group_id;
-    __prop_fields.fields[2].pvalue = &self->name;
+    __prop_fields.fields[2].pvalue = self->name;
     __prop_fields.fields[2].len = strlen(self->name);
-    __prop_fields.fields[3].pvalue = &self->description;
+    __prop_fields.fields[3].pvalue = self->description;
     __prop_fields.fields[3].len = strlen(self->description);
     __prop_fields.fields[4].pvalue = &self->datatype;
     __prop_fields.fields[5].pvalue = &self->actions;
@@ -80,22 +80,23 @@ runtime_info_t prop_runtime = {
 static serialized_fields_t __prop_group_fields = {
     .fields = (serialized_field_t[]) {
         SFIELD("id", DATATYPE_UINT32, sizeof(prop_id_t), 1),
-        SFIELD("name", DATATYPE_STRING, sizeof(prop_id_t), 0),
-        SFIELD("prop_count", DATATYPE_LEN32, sizeof(prop_id_t), 1),
-        SFIELD("props", DATATYPE_OBJECT, sizeof(prop_id_t), 0),
+        SFIELD("name", DATATYPE_STRING, sizeof(char), 0),
+        SFIELD("prop_count", DATATYPE_UINT32, sizeof(len_t), 1),
+        // SFIELD("prop_count", DATATYPE_LEN32, sizeof(len_t), 1),
+        // SFIELD("props", DATATYPE_OBJECT, sizeof(prop_id_t), 0),
     },
-    .count = 4,
+    .count = 3,
 };
 
 static serialized_fields_t *__prop_group_get_fields(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     __prop_group_fields.fields[0].pvalue = &self->id;
-    __prop_group_fields.fields[1].pvalue = &self->name;
+    __prop_group_fields.fields[1].pvalue = self->name;
     __prop_group_fields.fields[1].len = strlen(self->name);
     __prop_group_fields.fields[2].pvalue = &self->prop_count;
-    __prop_group_fields.fields[3].pvalue = &self->props;
-    __prop_group_fields.fields[3].len = self->prop_count;
-    __prop_group_fields.fields[3].runtime_obj = runtime_obj_create(&prop_group_runtime, impl, false);
+    // __prop_group_fields.fields[3].pvalue = &self->props;
+    // __prop_group_fields.fields[3].len = self->prop_count;
+    // __prop_group_fields.fields[3].runtime_obj = runtime_obj_create(&prop_group_runtime, impl, false);
     return &__prop_group_fields;
 }
 
