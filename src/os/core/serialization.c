@@ -218,15 +218,15 @@ code_t serializer_write(serializer_t *self, const char *field_name, datatype_t d
         if (self->job.job_fields->next_len.len_type != DATATYPE_NULL) {
             // read the length of the following data, ensure it agrees with provided len
             len_t dt_len = datatype_get_len(self->job.job_fields->next_len.len_type, self->job.job_fields->next_len.len_data);
+            __reset_next_len(self);
             if (len != dt_len) {
-                error(CODE_ERROR, "serializer[%i].write: ERROR: len mismatch: len=%i != dt_len=%i, field=%s, pvalue=0x%x", self->job.id, len, dt_len, field_name, pvalue);
+                return error(CODE_ERROR, "serializer[%i].write: ERROR: len mismatch: len=%i != dt_len=%i, field=%s, pvalue=0x%x", self->job.id, len, dt_len, field_name, pvalue);
             } else {
                 debug("serializer[%i].write: field %s dt_len=%i matches len=%i", self->job.id, field_name, dt_len, len);
             }
-            __reset_next_len(self);
         } else if (len > 1) {
             // write the length of the following data
-            error(CODE_INVALID_STATE, "serializer[%i].write: ERROR: len=%i > 0 but job.__next_len is not set by previous field. field=%s, pvalue=0x%x", self->job.id, len, field_name, pvalue);
+            return error(CODE_INVALID_STATE, "serializer[%i].write: ERROR: len=%i > 0 but job.__next_len is not set by previous field. field=%s, pvalue=0x%x", self->job.id, len, field_name, pvalue);
         }
 
         code_t result = __serializer_write(self, field_name, datatype, pvalue, size * len);
@@ -252,6 +252,7 @@ code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
             if (self->job.job_fields->next_len.len_type != DATATYPE_NULL) {
                 // if it is an array of objects, ensure it is non-zero
                 len = datatype_get_len(self->job.job_fields->next_len.len_type, self->job.job_fields->next_len.len_data);
+                __reset_next_len(self);
             }
             
             if (len > 0) {
