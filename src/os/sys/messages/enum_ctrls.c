@@ -9,10 +9,8 @@ static syscomm_msg_def_t __msg_reg = {
     .msg_type = &SYSCOMM_MSG_ENUM_CTRLS,
     .runtime = {
         .size = sizeof(syscomm_msg_enum_ctrls_t),
-        .impl = NULL,
         .disposable = {
             .dispose = &__dispose,
-            .was_allocated = false,
         },
         .serializable = {
             .get_fields = &__get_fields,

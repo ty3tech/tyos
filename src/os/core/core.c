@@ -141,3 +141,7 @@ id32_t idgen_next(idgen_t *self) {
     // TODO: thread safety, atomic increment
     return self->__next_id++;
 }
+
+len_t strsize(const char *str) {
+    return strlen(str) * sizeof(char);
+}

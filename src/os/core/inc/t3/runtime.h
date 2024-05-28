@@ -1,0 +1,38 @@
+#pragma once
+
+
+#include "t3/core.h"
+
+
+typedef struct {
+    // void *impl;
+    void(*dispose)(void *impl);
+    // bool was_allocated;
+} disposable_t;
+
+typedef struct {
+    struct __serialized_fields *(*get_fields)(void *impl);
+    // void *impl;
+} serializable_t;
+
+// TODO: reflection-like api?
+// TODO: static runtime info for basic types?
+typedef struct {
+    // void *impl;
+    // char *name;
+    // datatype_t type;
+    len_t size;
+    serializable_t serializable;
+    disposable_t disposable;
+} runtime_info_t;
+
+typedef struct {
+    void *impl;
+    bool was_allocated;
+    runtime_info_t *runtime;
+} runtime_obj_t;
+
+
+runtime_obj_t *runtime_obj_create(runtime_info_t *runtime, void *impl, bool was_allocated);
+void runtime_obj_init(runtime_obj_t *self, runtime_info_t *runtime, void *impl, bool was_allocated);
+bool runtime_obj_dispose(runtime_obj_t *self);

@@ -5,12 +5,19 @@
 #include "t3/core.h"
 #include "t3/bin.h"
 #include "t3/events.h"
+#include "t3/runtime.h"
 #include "ids.h"
+
+
+// TODO: rename to runtime.h? move all runtime-related stuff here?
+
+
+#define SFIELD(_name, _type, _size, _len) \
+    { .name = _name, .type = _type, .size = _size, .len = _len, .pvalue = NULL, .runtime_obj = NULL }
 
 
 struct __serialized_field;
 struct __serialized_fields;
-
 
 typedef enum {
     SERIALIZER_STATE_UNINITIALIZED,
@@ -24,20 +31,7 @@ typedef enum {
     SERIALIZER_STATE_DISPOSED,
 } serializer_state_t;
 
-typedef struct {
-    struct __serialized_fields *(*get_fields)(void *impl);
-    void (*dispose)(void *impl);
-    void *impl;
-    bool was_allocated;
-} serializable_t;
 
-// TODO: reflection-like api?
-typedef struct {
-    void *impl;
-    len_t size;
-    serializable_t serializable;
-    disposable_t disposable;
-} runtime_info_t;
 
 typedef struct __serialized_field {
     const char *name;
@@ -45,7 +39,7 @@ typedef struct __serialized_field {
     len_t size;
     len_t len;
     void *pvalue;
-    serializable_t *serializable;
+    runtime_obj_t *runtime_obj;
 } serialized_field_t;
 
 typedef struct __serialized_fields {
@@ -67,6 +61,7 @@ typedef struct __serializer_job_fields {
 
 typedef struct {
     id32_t id;
+    len_t alloc_pos;
     len_t pos;
     len_t size;
     serializer_job_fields_t *job_fields;
@@ -91,6 +86,8 @@ typedef struct {
 
 
 
+
+
 len_t serialized_fields_size(serialized_fields_t *fields);
 
 void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer);
@@ -110,5 +107,3 @@ code_t serializer_end_read(serializer_t *self);
 void *serializer_get_obj(serializer_t *self, len_t start_offset);
 void serializer_cancel_job(serializer_t *self);
 void serializer_reset(serializer_t *self);
-
-void serializable_init(serializable_t *self, void *impl, serialized_fields_t *(*get_fields)(void *impl), void (*dispose)(void *impl), bool was_allocated);

@@ -3,6 +3,7 @@
 #include "t3/core.h"
 #include "t3/bin.h"
 #include "t3/serialization.h"
+#include "t3/runtime.h"
 
 
 #define PROP_GROUP_DEF_ID 0
@@ -46,7 +47,8 @@ typedef struct {
     prop_t **props;
 } prop_group_t;
 
-extern serializable_t prop_group_serializable;
+extern runtime_info_t prop_group_runtime;
+extern runtime_info_t prop_runtime;
 
 extern prop_group_t def_prop_grp;
 extern prop_getter_t def_prop_getter;

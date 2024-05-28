@@ -9,11 +9,9 @@ static void __dispose(void *msg);
 static syscomm_msg_def_t __msg_reg = {
     .msg_type = &SYSCOMM_MSG_PING,
     .runtime = {
-        .impl = NULL,
         .size = sizeof(syscomm_msg_ping_t),
         .disposable = {
             .dispose = &__dispose,
-            .was_allocated = false,
         },
         .serializable = {
             .get_fields = &__get_fields,
