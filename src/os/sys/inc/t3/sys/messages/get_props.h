@@ -16,5 +16,4 @@ typedef struct {
 
 
 void sys_comm_msg_get_props_req(syscomm_msg_get_props_t *self);
-void sys_comm_msg_get_props_rsp(syscomm_msg_get_props_t *self, int grp_cnt, 
-    prop_group_t *groups, int prop_cnt, prop_t *props);
+void sys_comm_msg_get_props_rsp(syscomm_msg_get_props_t *self);

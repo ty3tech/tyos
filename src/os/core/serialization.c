@@ -28,6 +28,7 @@ static void __reset_job_fields(serializer_job_fields_t *job_fields) {
     job_fields->cur_array_remain = 0;
     job_fields->fields = NULL;
     job_fields->parent = NULL;
+    job_fields->cur_obj = NULL;
     job_fields->cur_field_index = 0;
     job_fields->cur_field_pos = 0;
     job_fields->cur_field_size = 0;
@@ -162,17 +163,17 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
         //     pvalue = ptr;
         // }
 
-        // debug("serializer[%i].write_field: %s | pos=%i, size=%i, value=%s", self->job.id, field_name, self->job.pos, size, datatype_to_string(datatype, pvalue, size));
-        // for (int i = 0; i < size; i++) {
-        //     debug("  >> byte %i/%i, value=0x%x", 1 + self->job.pos + i, self->job.size, *(byte_t*)(pvalue + i));
-        // }
+        debug("serializer[%i].write_field: %s | pos=%i, size=%i, value=%s", self->job.id, field_name, self->job.pos, size, datatype_to_string(datatype, pvalue, size));
+        for (int i = 0; i < size; i++) {
+            debug("  >> byte %i/%i, value=0x%x", 1 + self->job.pos + i, self->job.size, *(byte_t*)(pvalue + i));
+        }
         code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
         if (result == CODE_SUCCESS) {
             self->job.pos += size;
         }
         return result;
     } else {
-        // info("serializer[%i].write: skipping empty field=%s", self->job.id, field_name);
+        info("serializer[%i].write: skipping empty field=%s", self->job.id, field_name);
         return CODE_SUCCESS;
     }
 }
@@ -338,7 +339,6 @@ static code_t __serializer_read_available(serializer_t *self) {
                     self->job.job_fields->cur_field_size = cur_field->size;
                     // len_t member_size = cur_field->size;
                     // self->job.job_fields->cur_field_size = datatype_calc_size(self->job.job_fields->next_len.len_type, self->job.job_fields->next_len.len_data, member_size);
-                    self->job.job_fields->count = 0;
                     self->job.job_fields->cur_array_remain = dt_len;
                     __reset_next_len(self);
                     // debug("calculated size %i for field %s based on len=%i, member_size=%i", self->job.cur_field_size, cur_field->name, dt_len, member_size);
@@ -347,6 +347,7 @@ static code_t __serializer_read_available(serializer_t *self) {
                 }
 
                 if (self->job.job_fields->cur_array_remain == 0) {
+                    // skip any empty fields
                     goto next_field;
                 }
 
@@ -354,9 +355,12 @@ static code_t __serializer_read_available(serializer_t *self) {
                     if (cur_field->type == DATATYPE_OBJECT) {
                         debug("begin reading object field %s", cur_field->name);
                         // create new job_fields level for the object
-                        self->job.job_fields->cur_obj = self->data->buf + self->job.pos;
-                        serialized_fields_t *obj_fields = cur_field->serializable->get_fields(self->job.job_fields->cur_obj);
                         serializer_job_fields_t *job_fields = __new_job_fields(self);
+                        job_fields->parent = self->job.job_fields;
+                        self->job.job_fields = job_fields;
+                        self->job.job_fields->cur_obj = self->data->buf + self->job.pos;
+
+                        serialized_fields_t *obj_fields = cur_field->serializable->get_fields(self->job.job_fields->cur_obj);
                         __add_job_fields(self, job_fields, obj_fields, true);
 
                         self->job.job_fields->cur_field_index++;
