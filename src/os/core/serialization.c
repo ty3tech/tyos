@@ -170,6 +170,21 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
         for (int i = 0; i < size; i++) {
             debug("  >> byte %i/%i, value=0x%x", 1 + self->job.pos + i, self->job.size, *(byte_t*)(pvalue + i));
         }
+
+        if (datatype == DATATYPE_STRING) {
+            // force string length to max 255
+            if (size > 255) {
+                return error(CODE_OVERFLOW, "serializer[%i].write: ERROR: string length=%i > 255", self->job.id, size);
+            }
+            byte_t len = (byte_t)size;
+            self->writer->write_byte(self->writer, &len);
+            self->job.pos++;
+            debug("  >> byte %i/%i, strlen=%i", 1 + self->job.pos, self->job.size, len);
+
+            char *str = *(char**)pvalue;
+            pvalue = str;
+        }
+
         code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
         
         if (result == CODE_SUCCESS) {
@@ -178,11 +193,7 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
             return error(result, "serializer[%i].write: ERROR: write failed", self->job.id);
         }
 
-        if (datatype == DATATYPE_STRING) {
-            self->writer->write_byte(self->writer, (byte_t*)&NULL_TERM);
-            self->job.pos++;
-            debug("  >> byte %i/%i, NULL_TERM", 1 + self->job.pos, self->job.size);
-        }
+        
         
         return result;
     } else {
@@ -238,6 +249,9 @@ code_t serializer_write(serializer_t *self, const char *field_name, datatype_t d
                 debug("serializer[%i].write: field %s dt_len=%i matches len=%i", self->job.id, field_name, dt_len, len);
             }
         } else if (datatype == DATATYPE_STRING) {
+            // char *str = *(char**)pvalue;
+            // pvalue = str;
+
             // if it is a string, ensure it is null-terminated?
             // if (len > 0 && ((char*)pvalue)[len - 1] != '\0') {
             //     // char *str = char[len + 1] = {0};
@@ -380,7 +394,18 @@ begin_field:
                 }
 
                 if (self->job.job_fields->cur_field_pos == 0) {
-                    if (cur_field->type == DATATYPE_OBJECT) {
+                    if (cur_field->type == DATATYPE_STRING) {
+                        // read the length of the string
+                        byte_t len;
+                        result = self->reader->read_byte(self->reader, &len);
+                        if (result != CODE_SUCCESS) {
+                            return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->job.id);
+                        }
+                        cur_field->len = len;
+                        self->job.job_fields->cur_array_remain = len;
+                        self->job.pos++;
+                        debug("  << byte %i/%i, strlen=%i", self->job.pos, self->job.size, len);
+                    } else if (cur_field->type == DATATYPE_OBJECT) {
 begin_obj:
                         debug("begin reading object field %s", cur_field->name);
                         // create new job_fields level for the object

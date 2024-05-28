@@ -50,9 +50,9 @@ static serialized_fields_t *__prop_get_fields(void *impl) {
     prop_t *self = (prop_t *)impl;
     __prop_fields.fields[0].pvalue = &self->id;
     __prop_fields.fields[1].pvalue = &self->group_id;
-    __prop_fields.fields[2].pvalue = self->name;
+    __prop_fields.fields[2].pvalue = &self->name;
     __prop_fields.fields[2].len = strlen(self->name);
-    __prop_fields.fields[3].pvalue = self->description;
+    __prop_fields.fields[3].pvalue = &self->description;
     __prop_fields.fields[3].len = strlen(self->description);
     __prop_fields.fields[4].pvalue = &self->datatype;
     __prop_fields.fields[5].pvalue = &self->actions;
@@ -91,7 +91,7 @@ static serialized_fields_t __prop_group_fields = {
 static serialized_fields_t *__prop_group_get_fields(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     __prop_group_fields.fields[0].pvalue = &self->id;
-    __prop_group_fields.fields[1].pvalue = self->name;
+    __prop_group_fields.fields[1].pvalue = &self->name;
     __prop_group_fields.fields[1].len = strlen(self->name);
     __prop_group_fields.fields[2].pvalue = &self->prop_count;
     // __prop_group_fields.fields[3].pvalue = &self->props;
