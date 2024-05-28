@@ -17,6 +17,14 @@ void runtime_obj_init(runtime_obj_t *self, runtime_info_t *runtime, void *impl, 
     }
 }
 
+void runtime_obj_reinit(runtime_obj_t **self, runtime_info_t *runtime, void *impl, bool was_allocated) {
+    if (*self == NULL) {
+        *self = runtime_obj_create(runtime, impl, was_allocated);
+    } else {
+        runtime_obj_init(*self, runtime, impl, was_allocated);
+    }
+}
+
 bool runtime_obj_dispose(runtime_obj_t *self) {
     if (self->was_allocated) {
         if (self->runtime->disposable.dispose != NULL) {
