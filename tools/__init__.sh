@@ -1,5 +1,7 @@
 #!/bin/bash
 
+if [[ -z "$GTRPAL_INITIALIZED" ]]; then
+
 echo "initializing GTRPAL environment..."
 CWD="$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck source=/dev/null
@@ -34,3 +36,10 @@ else
 fi
 
 chmod +x "$GTRPAL_TOOLS"/*.sh
+
+eval $(ssh-agent -s)
+ssh-add
+
+export GTRPAL_INITIALIZED=1
+
+fi
