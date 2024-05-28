@@ -239,23 +239,25 @@ code_t serializer_write(serializer_t *self, const char *field_name, datatype_t d
         return result;
     } else {
         // TODO: non-primitive types
-        return CODE_UNIMPLEMENTED;
+        return error(CODE_UNIMPLEMENTED, "serializer[%i].write: got 0 size datatype: %i which is not implemented", self->job.id, datatype);
     }
 }
 
 code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
     if (field->type == DATATYPE_OBJECT) {
-        if (field->pvalue == NULL) {
-            info("serializer[%i].write_field: skipping NULL object field=%s", self->job.id, field->name);
-        } else if (field->serializable != NULL) {
-            len_t len = 1;
-            if (self->job.job_fields->next_len.len_type != DATATYPE_NULL) {
-                // if it is an array of objects, ensure it is non-zero
-                len = datatype_get_len(self->job.job_fields->next_len.len_type, self->job.job_fields->next_len.len_data);
-                __reset_next_len(self);
-            }
-            
-            if (len > 0) {
+        len_t len = 1;
+        if (self->job.job_fields->next_len.len_type != DATATYPE_NULL) {
+            // if it is an array of objects, ensure it is non-zero
+            len = datatype_get_len(self->job.job_fields->next_len.len_type, self->job.job_fields->next_len.len_data);
+            __reset_next_len(self);
+        }
+        
+        if (len > 0) { 
+            // make sure and check len first even if value is null,
+            // because we need to ensure next_len gets reset properly
+            if ((*(ptr_t*)field->pvalue == NULL)) {
+                info("serializer[%i].write_field: skipping NULL object field=%s", self->job.id, field->name);
+            } else if (field->serializable != NULL) {
                 serialized_fields_t *fields = field->serializable->get_fields(field->serializable->impl);
                 if (fields != NULL) {
                     debug("begin writing object field %s", field->name);
@@ -274,9 +276,9 @@ code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
                 } else {
                     error(CODE_NULL_REF, "serializer[%i].write_field: ERROR: field %s is OBJECT type but fields is NULL", self->job.id, field->name);
                 }
+            } else {
+                error(CODE_NULL_REF, "serializer[%i].write_field: ERROR: field %s is OBJECT type but serializable is NULL", self->job.id, field->name);
             }
-        } else {
-            error(CODE_NULL_REF, "serializer[%i].write_field: ERROR: field %s is OBJECT type but serializable is NULL", self->job.id, field->name);
         }
     } else {
         return serializer_write(self, field->name, field->type, field->pvalue, field->size, field->len);

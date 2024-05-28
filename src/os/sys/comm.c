@@ -168,6 +168,7 @@ static void __dispose_msg(syscomm_msg_t *msg) {
         warn("msg has unregistered type code: %i", msg->type); \
         free(msg);
     } else {
+        debug("disposing syscomm message, id=%i, type=%i", msg->id, msg->type);
         reg->runtime.disposable.dispose(msg);
         // TODO: in async mode, msg is stored in serializer buffer so we cant free it...
         // tfree(msg, reg->size);
@@ -403,20 +404,6 @@ static syscomm_msg_t *__syscomm_msg_deserialize(serializer_t *serializer) {
     return msg;
 }
 
-code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg) {
-    msg->id = idgen_next(&__idgen);
-    msg->is_response = false;
-    __enqueue_tx(msg);
-    return CODE_SUCCESS;
-}
-
-code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
-    msg->is_response = true;
-    msg->dst_sys_id = msg->src_sys_id;
-    __enqueue_tx(msg);
-    return CODE_SUCCESS;
-}
-
 // code_t syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
 //     __enqueue_tx(msg);
 // }    
@@ -430,12 +417,15 @@ static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     code_t result = __syscomm_msg_serialize(msg, &__msg_serializer);
 
     if (result == CODE_SUCCESS) {
-        debug("serialized syscomm message, id=%x, type=%i", msg->id, msg->type);
-
-        return result;
+        debug("successfully sent syscomm message, id=%x, type=%i", msg->id, msg->type);
     } else {
-        return error(CODE_ERROR, "failed to serialize syscomm message");
+        result = error(CODE_ERROR, "failed to serialize syscomm message");
     }
+
+    // TODO: keep message in queue until ack received?
+    __dispose_msg(msg);
+
+    return result;
 }
 
 static code_t __syscomm_receive(syscomm_t *comm) {
@@ -506,10 +496,26 @@ static void __update_receive_async(syscomm_t *comm) {
     }
 }
 
+code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg) {
+    msg->id = idgen_next(&__idgen);
+    msg->is_response = false;
+    // __enqueue_tx(msg);
+    __syscomm_send(comm, msg);
+    return CODE_SUCCESS;
+}
+
+code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
+    msg->is_response = true;
+    msg->dst_sys_id = msg->src_sys_id;
+    // __enqueue_tx(msg);
+    __syscomm_send(comm, msg);
+    return CODE_SUCCESS;
+}
+
 code_t syscomm_update(syscomm_t *comm) {
     if (__msg_serializer.is_async) {
         __update_receive_async(comm);
-        __update_send_async(comm);
+        // __update_send_async(comm);
     } else if (!comm->use_irq_receive && comm->recv != NULL) {
         if (comm->recv->can_read(comm->recv)) {
             return __syscomm_receive(comm);
@@ -567,7 +573,7 @@ __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_
         }
     } else {
         // TODO: only ack certain messages? add a flag to the message type?
-        syscomm_ack(comm, msg);
+        // syscomm_ack(comm, msg);
 
         // specific msg type handlers
         event_manager_emit(&comm->rx_events, &msg->type, comm, msg);
