@@ -22,6 +22,7 @@ typedef struct {
     // char *name;
     // datatype_t type;
     len_t size;
+    void(*reset)(void *impl);
     serializable_t serializable;
     disposable_t disposable;
 } runtime_info_t;

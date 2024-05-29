@@ -156,44 +156,41 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
     if (self->state != SERIALIZER_STATE_WRITE && self->state != SERIALIZER_STATE_BEGIN_WRITE) {
         return error(CODE_INVALID_STATE, "serializer[%i].error: invalid state=%i", self->job.id, self->state);
     }
+
+    self->state = SERIALIZER_STATE_WRITE;
+
+    if (datatype == DATATYPE_STRING) {
+        // force string length to max 255
+        if (size > 255) {
+            return error(CODE_OVERFLOW, "serializer[%i].write: ERROR: string length=%i > 255", self->job.id, size);
+        }
+        byte_t len = (byte_t)size;
+        self->writer->write_byte(self->writer, &len);
+        self->job.pos++;
+        debug("  >> byte %i/%i, strlen=%i", 1 + self->job.pos, self->job.size, len);
+
+        char *str = *(char**)pvalue;
+        pvalue = str;
+    }
     
     if (size > 0) {
-        self->state = SERIALIZER_STATE_WRITE;
-
         // if (datatype == DATATYPE_PTR) {
         //     ptr_t ptr = *((ptr_t*)pvalue);
         //     debug("extracted ptr=0x%p from pvalue=0x%p", ptr, pvalue);
         //     pvalue = ptr;
         // }
-
-        debug("serializer[%i].write_field: %s | pos=%i, size=%i, value=%s", self->job.id, field_name, self->job.pos, size, datatype_to_string(datatype, pvalue, size));
-        for (int i = 0; i < size; i++) {
-            debug("  >> byte %i/%i, value=0x%x", 1 + self->job.pos + i, self->job.size, *(byte_t*)(pvalue + i));
-        }
-
-        if (datatype == DATATYPE_STRING) {
-            // force string length to max 255
-            if (size > 255) {
-                return error(CODE_OVERFLOW, "serializer[%i].write: ERROR: string length=%i > 255", self->job.id, size);
-            }
-            byte_t len = (byte_t)size;
-            self->writer->write_byte(self->writer, &len);
-            self->job.pos++;
-            debug("  >> byte %i/%i, strlen=%i", 1 + self->job.pos, self->job.size, len);
-
-            char *str = *(char**)pvalue;
-            pvalue = str;
-        }
-
         code_t result = __validate_code(self, self->writer->write(self->writer, pvalue, size));
         
         if (result == CODE_SUCCESS) {
+            debug("serializer[%i].write_field: %s | pos=%i, size=%i, value=%s", self->job.id, field_name, self->job.pos, size, datatype_to_string(datatype, pvalue, size));
+            for (int i = 0; i < size; i++) {
+                debug("  >> byte %i/%i, value=0x%x", 1 + self->job.pos + i, self->job.size, *(byte_t*)(pvalue + i));
+            }
+            
             self->job.pos += size;
         } else {
             return error(result, "serializer[%i].write: ERROR: write failed", self->job.id);
         }
-
-        
         
         return result;
     } else {
@@ -405,6 +402,11 @@ begin_field:
                         self->job.job_fields->cur_array_remain = len;
                         self->job.pos++;
                         debug("  << byte %i/%i, strlen=%i", self->job.pos, self->job.size, len);
+
+                        if (len < 1) {
+                            // skip any empty strings
+                            goto next_field;
+                        }
                     } else if (cur_field->type == DATATYPE_OBJECT) {
 begin_obj:
                         debug("begin reading object field %s", cur_field->name);
@@ -416,12 +418,16 @@ begin_obj:
                         self->job.job_fields = job_fields;
                         if (self->job.job_fields->cur_obj == NULL) {
                             // set the current object pointer to the beginning of the object (first field)
-                            self->job.job_fields->cur_obj = self->data->buf + self->job.pos;
+                            self->job.job_fields->cur_obj = cur_field->runtime_obj->impl;
+                            // self->job.job_fields->cur_obj = self->data->buf + self->job.pos;
                         } else {
                             // else we're in an array of objects, move the pointer forward  
                             self->job.job_fields->cur_obj += self->job.job_fields->cur_field_size;
                         } 
 
+                        if (cur_field->runtime_obj->runtime->reset != NULL) {
+                            cur_field->runtime_obj->runtime->reset(self->job.job_fields->cur_obj);
+                        }
                         serialized_fields_t *obj_fields = cur_field->runtime_obj->runtime->serializable.
                             get_fields(self->job.job_fields->cur_obj);
                         __add_job_fields(self, job_fields, obj_fields, true);

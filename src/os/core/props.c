@@ -51,11 +51,16 @@ static serialized_fields_t *__prop_get_fields(void *impl) {
     __prop_fields.fields[0].pvalue = &self->id;
     __prop_fields.fields[1].pvalue = &self->group_id;
     __prop_fields.fields[2].pvalue = &self->name;
-    __prop_fields.fields[2].len = strlen(self->name);
     __prop_fields.fields[3].pvalue = &self->description;
-    __prop_fields.fields[3].len = strlen(self->description);
     __prop_fields.fields[4].pvalue = &self->datatype;
     __prop_fields.fields[5].pvalue = &self->actions;
+    if (self->id == 0) {
+        __prop_fields.fields[2].len = 0;
+        __prop_fields.fields[3].len = 0;
+    } else {
+        __prop_fields.fields[2].len = strlen(self->name);
+        __prop_fields.fields[3].len = strlen(self->description);
+    }
     return &__prop_fields;
 }
 
@@ -65,8 +70,20 @@ static void __prop_dispose(void *impl) {
     tfree(self->description, strsize(self->description));
 }
 
+static void __prop_reset(void *impl) {
+    prop_t *self = (prop_t *)impl;
+    self->id = 0;
+    self->group_id = 0;
+    self->name = NULL;
+    self->description = NULL;
+    self->datatype = DATATYPE_NULL;
+    self->actions = PROP_ACTION_NONE;
+    self->impl = NULL;
+}
+
 runtime_info_t prop_runtime = {
     .size = sizeof(prop_t),
+    .reset = &__prop_reset,
     .serializable = {
         .get_fields = &__prop_get_fields,
     },
@@ -74,7 +91,6 @@ runtime_info_t prop_runtime = {
         .dispose = &__prop_dispose,
     }
 };
-
 
 
 static serialized_fields_t __prop_group_fields = {
@@ -92,8 +108,12 @@ static serialized_fields_t *__prop_group_get_fields(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     __prop_group_fields.fields[0].pvalue = &self->id;
     __prop_group_fields.fields[1].pvalue = &self->name;
-    __prop_group_fields.fields[1].len = strlen(self->name);
     __prop_group_fields.fields[2].pvalue = &self->prop_count;
+    if (self->id == 0) {
+        __prop_group_fields.fields[1].len = 0;
+    } else {
+        __prop_group_fields.fields[1].len = strlen(self->name);
+    }
     // __prop_group_fields.fields[3].pvalue = &self->props;
     // __prop_group_fields.fields[3].len = self->prop_count;
     // __prop_group_fields.fields[3].runtime_obj = runtime_obj_create(&prop_group_runtime, impl, false);
@@ -107,8 +127,18 @@ static void __prop_group_dispose(void *impl) {
     tfree(self->name, strsize(self->name));
 }
 
+static void __prop_group_reset(void *impl) {
+    prop_group_t *self = (prop_group_t *)impl;
+    self->id = 0;
+    self->name = NULL;
+    self->prop_count = 0;
+    self->props = NULL;
+    self->impl = NULL;
+}
+
 runtime_info_t prop_group_runtime = {
     .size = sizeof(prop_group_t),
+    .reset = &__prop_group_reset,
     .serializable = {
         .get_fields = &__prop_group_get_fields,
     },
@@ -117,13 +147,11 @@ runtime_info_t prop_group_runtime = {
     }
 };
 
-
 void prop_group_init(prop_group_t *self, char *name, void *impl) {
+    __prop_group_reset(self);
     self->name = name;
     self->id = __get_id();
     self->impl = impl;
-    self->prop_count = 0;
-    self->props = NULL;
     self->serializable = &prop_group_runtime.serializable;
 
     if (!hashtable_is_initialized(&__groups)) {
@@ -202,14 +230,13 @@ prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
 
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value)) {
+    __prop_reset(prop);
     prop->name = prop_name;
     prop->datatype = datatype;
     prop->id = __get_id();
     prop->impl = impl;
     prop->get_value = get;
     prop->set_value = set;
-    prop->actions = PROP_ACTION_NONE;
-    prop->group_id = PROP_GROUP_DEF_ID;
 
     prop->serializable = &prop_runtime.serializable;
 
