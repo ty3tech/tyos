@@ -31,13 +31,13 @@ static serialized_fields_t __msg_fields = {
 static serialized_fields_t *__get_fields(void *impl) {
     syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
     __msg_fields.fields[0].pvalue = &self->group_count;
-    __msg_fields.fields[1].pvalue = &self->groups;
+    __msg_fields.fields[1].pvalue = self->groups;
     __msg_fields.fields[1].len = self->group_count;
-    runtime_obj_reinit(&__msg_fields.fields[1].runtime_obj, &prop_group_runtime, &self->groups, true);
+    runtime_obj_reinit(&__msg_fields.fields[1].runtime_obj, &prop_group_runtime, self->groups, true);
     __msg_fields.fields[2].pvalue = &self->prop_count;
-    __msg_fields.fields[3].pvalue = &self->props;
+    __msg_fields.fields[3].pvalue = self->props;
     __msg_fields.fields[3].len = self->prop_count;
-    runtime_obj_reinit(&__msg_fields.fields[3].runtime_obj, &prop_runtime, &self->props, true);
+    runtime_obj_reinit(&__msg_fields.fields[3].runtime_obj, &prop_runtime, self->props, true);
 
     return &__msg_fields;
 }
