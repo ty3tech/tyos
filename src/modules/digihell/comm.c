@@ -65,7 +65,7 @@ static void __get_props_req(void *sender, void *args) {
     //     msg->props[i] = *props[i];
     // }
 
-    sys_comm_msg_get_props_rsp(msg);
+    syscomm_msg_get_props_rsp(msg);
 
     // prop_group_t **groups = prop_group_all(&msg->group_count);
     // msg->groups = talloc(sizeof(prop_group_t*) * msg->group_count);

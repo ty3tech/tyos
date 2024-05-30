@@ -3,6 +3,7 @@
 
 #include "t3/sys/comm.h"
 
+extern runtime_info_t syscomm_msg_ack_runtime;
 
 typedef struct {
     syscomm_msg_t base;

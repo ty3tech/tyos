@@ -25,9 +25,20 @@ typedef struct __syscomm_msg_queue {
     struct __syscomm_msg_queue *next;
 } syscomm_msg_queue_t;
 
-serialized_field_t __msg_header_field = { .name = "__head__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_header), .len = 1, .pvalue = (void*)&__magic_header };
-serialized_field_t __msg_footer_field = { .name = "__foot__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_footer), .len = 1, .pvalue = (void*)&__magic_footer };
-serialized_fields_t __syscomm_msg_fields = {
+static hashtable_t __syscomm_msg_reg = {0};
+static hashtable_t __syscomm_msg_handlers = {0};
+static hashtable_t __sent_msgs = {0};
+static syscomm_msg_t __receive_head = {0};
+static syscomm_msg_ack_t __ack = {0};
+static serializer_t __msg_serializer = {0};
+static idgen_t __idgen = {0};
+static syscomm_msg_id_t __last_rx_id = 0;
+static syscomm_msg_id_t __last_ack_id = 0;
+static syscomm_msg_queue_t *__tx_queue = NULL;
+
+static serialized_field_t __msg_header_field = { .name = "__head__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_header), .len = 1, .pvalue = (void*)&__magic_header };
+static serialized_field_t __msg_footer_field = { .name = "__foot__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_footer), .len = 1, .pvalue = (void*)&__magic_footer };
+static serialized_fields_t __syscomm_msg_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "src_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 1, .pvalue = NULL },
         { .name = "dst_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 1, .pvalue = NULL },
@@ -39,16 +50,37 @@ serialized_fields_t __syscomm_msg_fields = {
     .count = 6,
 };
 
-hashtable_t __syscomm_msg_reg = {0};
-hashtable_t __syscomm_msg_handlers = {0};
-hashtable_t __sent_msgs = {0};
-syscomm_msg_t __receive_head = {0};
-syscomm_msg_ack_t __ack = {0};
-serializer_t __msg_serializer = {0};
-static idgen_t __idgen = {0};
-syscomm_msg_id_t __last_rx_id = 0;
-syscomm_msg_id_t __last_ack_id = 0;
-syscomm_msg_queue_t *__tx_queue = NULL;
+static inline serialized_fields_t *__syscomm_msg_get_fields(void *impl) {
+    syscomm_msg_t *msg = impl;
+    __syscomm_msg_fields.fields[0].pvalue = &msg->src_sys_id;
+    __syscomm_msg_fields.fields[1].pvalue = &msg->dst_sys_id;
+    __syscomm_msg_fields.fields[2].pvalue = &msg->id;
+    __syscomm_msg_fields.fields[3].pvalue = &msg->type;
+    __syscomm_msg_fields.fields[4].pvalue = &msg->timestamp;
+    __syscomm_msg_fields.fields[5].pvalue = &msg->is_response;
+    return &__syscomm_msg_fields;
+}
+
+static void __syscomm_msg_reset(void *impl) {
+    syscomm_msg_t *msg = (syscomm_msg_t*)impl;
+    msg->src_sys_id = 0;
+    msg->dst_sys_id = 0;
+    msg->id = 0;
+    msg->type = SYSCOMM_MSG_NONE;
+    msg->timestamp = 0;
+    msg->is_response = false;
+}
+
+runtime_info_t syscomm_msg_runtime = {
+    .size = sizeof(syscomm_msg_t),
+    .reset = &__syscomm_msg_reset,
+    .disposable = {
+        .dispose = NULL,
+    },
+    .serializable = {
+        .get_fields = &__syscomm_msg_get_fields,
+    }
+};
 
 static void __enqueue_tx(syscomm_msg_t *msg) {
     if (__tx_queue == NULL) {
@@ -143,20 +175,10 @@ __attribute__((constructor)) static void __syscomm_msg_reg_init() {
     debug("syscomm msg registry initialized");
 }
 
-static inline serialized_fields_t *__syscomm_msg_get_fields(syscomm_msg_t *msg) {
-    __syscomm_msg_fields.fields[0].pvalue = &msg->src_sys_id;
-    __syscomm_msg_fields.fields[1].pvalue = &msg->dst_sys_id;
-    __syscomm_msg_fields.fields[2].pvalue = &msg->id;
-    __syscomm_msg_fields.fields[3].pvalue = &msg->type;
-    __syscomm_msg_fields.fields[4].pvalue = &msg->timestamp;
-    __syscomm_msg_fields.fields[5].pvalue = &msg->is_response;
-    return &__syscomm_msg_fields;
-}
-
 static len_t __calc_msg_size(syscomm_msg_def_t *def, syscomm_msg_t *msg) {
     len_t size = MSG_WRAPPER_SIZE + serialized_fields_size(&__syscomm_msg_fields);
 
-    size += serialized_fields_size(def->runtime.serializable.get_fields(msg));
+    size += serialized_fields_size(def->runtime->serializable.get_fields(msg));
 
     debug("calculated msg type=%i, size=%i", def->msg_type, size);
     return size;
@@ -169,7 +191,7 @@ static void __dispose_msg(syscomm_msg_t *msg) {
         free(msg);
     } else {
         debug("disposing syscomm message, id=%i, type=%i", msg->id, msg->type);
-        reg->runtime.disposable.dispose(msg);
+        reg->runtime->disposable.dispose(msg);
         // TODO: in async mode, msg is stored in serializer buffer so we cant free it...
         // tfree(msg, reg->size);
     }
@@ -192,7 +214,10 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
         }
 
         syscomm_msg_t *msg = serializer_get_obj(serializer, MSG_START_OFFSET);
-        serialized_fields_t *impl_fields = reg->runtime.serializable.get_fields(msg);
+        if (reg->runtime->reset != NULL) {
+            reg->runtime->reset(msg);
+        }
+        serialized_fields_t *impl_fields = reg->runtime->serializable.get_fields(msg);
         if (!__validate(serializer_read_fields(serializer, impl_fields))) {
             return CODE_ERROR;
         }
@@ -204,7 +229,10 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
         id32_t footer = (id32_t)*(unsigned int*)field->pvalue;
         if (footer != __magic_footer) {
             return error(CODE_INVALID_DATA, "syscomm message missing or invalid magic footer: %x != %x", footer, __magic_footer);
-        } 
+        } else {
+            // TODO: trigger end of msg read
+            serializer_finish_job(serializer, &serializer->rx_job);
+        }
     }
     return CODE_SUCCESS;
 }
@@ -216,8 +244,8 @@ static void __on_async_read_field(void *sender, void *args) {
     code_t result = __async_read_field(serializer, field);
 
     if (result != CODE_SUCCESS) {
-        // cancel serializer job?
-        serializer_cancel_job(serializer);
+        // cancel serializer rx_job?
+        serializer_cancel_job(serializer, &__msg_serializer.rx_job);
     }
 }
 
@@ -248,9 +276,9 @@ static void __on_syscomm_irq_rx(void *sender, void *args) {
 static void __on_serializer_job_finished(void *sender, void *args) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
-    debug("serializer job finished, job_id=%i, size=%i", serializer->job.id, serializer->job.size);
+    debug("serializer rx_job finished, job_id=%i, size=%i", serializer->rx_job.id, serializer->rx_job.size);
     sys_comm_msg_received(&sys.comm, msg);
-    serializer_reset(&__msg_serializer);
+    serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
 }
 
 void syscomm_init(syscomm_t *comm) {
@@ -299,13 +327,10 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
 
 void syscomm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type) {
     debug("syscomm_msg_init");
-
+    __syscomm_msg_reset(msg);
     msg->src_sys_id = sys.id;
-    msg->dst_sys_id = 0;
-    msg->id = 0;
     msg->type = type;
     msg->timestamp = sys.clk.ticks;
-    msg->is_response = false;
 }
 
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def) {
@@ -318,14 +343,14 @@ code_t syscomm_msg_register_def(syscomm_msg_def_t *def) {
         return error(CODE_INVALID_PARAM, "invalid syscomm_msg type=%i", def->msg_type);
     }
 
-    if (def->runtime.serializable.get_fields == NULL) {
+    if (def->runtime->serializable.get_fields == NULL) {
         return error(CODE_INVALID_PARAM, "syscomm_msg type=%i did not provide serialization functions", def->msg_type);
     }
     
     id32_t typeval = *def->msg_type;
 
     if (hashtable_insert(&__syscomm_msg_reg, def->msg_type, def) == 0) {
-        debug("syscomm_msg registered, type=%i, size=%i", def->msg_type, def->runtime.size);
+        debug("syscomm_msg registered, type=%i, size=%i", def->msg_type, def->runtime->size);
         return CODE_SUCCESS;
     } else {
         warn("failed to register syscomm message type %i", def->msg_type);
@@ -348,7 +373,7 @@ static code_t __syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializ
     serializer_write_field(serializer, &__msg_header_field);
     serializer_write_fields(serializer, __syscomm_msg_get_fields(msg));
 
-    serialized_fields_t *fields = reg->runtime.serializable.get_fields(msg);
+    serialized_fields_t *fields = reg->runtime->serializable.get_fields(msg);
     serializer_write_fields(serializer, fields);
     
     serializer_write_field(serializer, &__msg_footer_field);
@@ -384,7 +409,7 @@ static syscomm_msg_t *__syscomm_msg_deserialize(serializer_t *serializer) {
     }
     
     serialized_fields_t *impl_fields = NULL;
-    impl_fields = reg->runtime.serializable.get_fields(msg);
+    impl_fields = reg->runtime->serializable.get_fields(msg);
     if (!__validate(serializer_read_fields(serializer, impl_fields))) {
         return NULL;
     }
@@ -471,10 +496,10 @@ static void __update_send_async(syscomm_t *comm) {
 
 static void __update_receive_async(syscomm_t *comm) {
     if (serializer_is_reading(&__msg_serializer)) {
-        time_base_t elapsed = time_elapsed(__msg_serializer.job.start_ticks, sys.clk.ticks, TIME_PREC_TICKS, TIME_PREC_MS);
+        time_base_t elapsed = time_elapsed(__msg_serializer.rx_job.start_ticks, sys.clk.ticks, TIME_PREC_TICKS, TIME_PREC_MS);
         if (elapsed > 1000) {
             error(CODE_TIMEOUT, "RX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
-            serializer_cancel_job(&__msg_serializer);
+            serializer_cancel_job(&__msg_serializer, &__msg_serializer.rx_job);
         } else {
             // debug("RX: waited %0.2lfms for msg %i", elapsed, __tx_queue->msg->id);
         }
@@ -482,17 +507,17 @@ static void __update_receive_async(syscomm_t *comm) {
 
     if (__msg_serializer.state == SERIALIZER_STATE_CANCELED) {
         // anything to do? should have already been reset
-        info("RX: resetting serializer after canceled job");
-        serializer_reset(&__msg_serializer);
+        info("RX: resetting serializer after canceled rx_job");
+        serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
     }
 
     if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
         __syscomm_msg_deserialize_async(&__msg_serializer);
     }
     
-    if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.job.is_finished) {
-        warn("RX: serializer job finished, but it's job was not cleared.");
-        serializer_reset(&__msg_serializer);
+    if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.rx_job.is_finished) {
+        warn("RX: serializer rx_job finished, but it's rx_job was not cleared.");
+        serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
     }
 }
 

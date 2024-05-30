@@ -4,6 +4,7 @@ set(impl_sources
     module.c
     menu.c
     comm.c
+    serializer_test.c
 )
 
 t3_create_plugin()

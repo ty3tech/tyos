@@ -6,7 +6,7 @@
 #include "t3/runtime.h"
 
 
-#define PROP_GROUP_DEF_ID 0
+#define PROP_GROUP_DEF_ID 1
 
 struct __prop;
 
@@ -26,7 +26,6 @@ typedef enum {
 } prop_action_t;
 
 typedef struct __prop {
-    serializable_t *serializable;
     prop_id_t id;
     prop_id_t group_id;
     char *name;
@@ -39,7 +38,6 @@ typedef struct __prop {
 } prop_t;
 
 typedef struct {
-    serializable_t *serializable;
     prop_id_t id;
     char *name;
     void *impl;

@@ -52,9 +52,11 @@ typedef struct __syscomm_msg {
 } syscomm_msg_t;
 
 typedef struct {
-    runtime_info_t runtime;
+    runtime_info_t *runtime;
     syscomm_msg_type_t *msg_type;
 } syscomm_msg_def_t;
+
+extern runtime_info_t syscomm_msg_runtime;
 
 
 void syscomm_init(syscomm_t *comm);

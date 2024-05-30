@@ -34,3 +34,5 @@ code_t menu_start();
 code_t menu_update();
 code_t menu_exit();
 void module_comms_init();
+
+void test_serializer();

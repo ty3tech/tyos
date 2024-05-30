@@ -20,6 +20,7 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->write_byte = NULL;
     self->read = &stream_read;
     self->write = &stream_write;
+    self->seek = NULL;
     self->impl = NULL;
     self->state = STREAM_STATE_UNINITIALIZED;
 }

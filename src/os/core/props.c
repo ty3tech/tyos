@@ -9,7 +9,6 @@ prop_group_t def_prop_grp = {
     .props = NULL
 };
 
-
 static void *__def_prop_getter(prop_t *self) {
     return self->impl;
 }
@@ -28,10 +27,12 @@ hashtable_t __groups = {0};
 hashtable_t __props = {0};
 
 static prop_id_t __get_id() {
+    if (__idgen.__next_id < 2) {
+        // 1 is reserved for default group
+        idgen_init(&__idgen, 2);
+    }
     return idgen_next(&__idgen);
 }
-
-
 
 
 static serialized_fields_t __prop_fields = {
@@ -152,7 +153,6 @@ void prop_group_init(prop_group_t *self, char *name, void *impl) {
     self->name = name;
     self->id = __get_id();
     self->impl = impl;
-    self->serializable = &prop_group_runtime.serializable;
 
     if (!hashtable_is_initialized(&__groups)) {
         hashtable_init(&__groups, sizeof(prop_group_t) * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
@@ -216,9 +216,14 @@ prop_t *prop_find(prop_id_t id, char *name, prop_id_t group) {
 }
 
 prop_group_t **prop_group_all(len_t *count) {
-    void **values = hashtable_values(&__groups);
-    *count = hashtable_len(&__groups);
-    return (prop_group_t**)values;
+    if (!hashtable_is_initialized(&__groups)) {
+        *count = 0;
+        return NULL;
+    } else {
+        void **values = hashtable_values(&__groups);
+        *count = hashtable_len(&__groups);
+        return (prop_group_t**)values;
+    }
 }
 
 prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
@@ -237,8 +242,6 @@ void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     prop->impl = impl;
     prop->get_value = get;
     prop->set_value = set;
-
-    prop->serializable = &prop_runtime.serializable;
 
     if (prop->get_value != NULL) {
         prop->actions |= PROP_ACTION_READ;
@@ -275,7 +278,12 @@ void prop_set_value(prop_t *self, void *value) {
 }
 
 prop_t **prop_all(len_t *count) {
-    void **values = hashtable_values(&__props);
-    *count = hashtable_len(&__props);
-    return (prop_t**)values;
+    if (!hashtable_is_initialized(&__props)) {
+        *count = 0;
+        return NULL;
+    } else {
+        void **values = hashtable_values(&__props);
+        *count = hashtable_len(&__props);
+        return (prop_t**)values;
+    }
 }

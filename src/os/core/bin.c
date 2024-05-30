@@ -227,33 +227,16 @@ bytes_t *bin_read(bin_reader_t *self, len_t size) {
             memcpy(slice->buf, self->data->buf + self->pos, rem);
             memcpy(slice->buf + rem, self->data->buf, size - rem);
             self->pos = rem;
+            // TODO: allow len to be managed externally? assume its a ringbuf or something?
             return slice;
         } else {
             return NULL;
         }
     }
-
-    // if ((self->pos + size) > self->len) {
-    //     self->len = self->pos + size;
-    //     if (self->len > self->data->size) {
-    //         // TODO: should we only grow by the amount needed or by a fixed amount?
-    //         code_t result = bytes_grow(self->data, self->len - self->data->size);
-    //         if (result != CODE_SUCCESS) {
-    //             return NULL;
-    //         }
-    //     }
-    // }
     
-    // if (self->pos + size <= self->len) {
-        bytes_t *slice = bytes_view(self->data, self->pos, self->pos + size);
-        self->pos += size;
-        return slice;
-    // } else {
-    //     // TODO: return null here or return a slice of the remaining data?
-    //     bytes_t *slice = bytes_view(self->data, self->pos, self->len);
-    //     return slice;
-    //     // return NULL;
-    // }
+    bytes_t *slice = bytes_view(self->data, self->pos, self->pos + size);
+    self->pos += size;
+    return slice;
 }
 
 code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
@@ -269,39 +252,21 @@ code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
             memcpy(pvalue, self->data->buf + self->pos, rem);
             memcpy(pvalue + rem, self->data->buf, size - rem);
             self->pos = rem;
+            // TODO: allow len to be managed externally? assume its a ringbuf or something?
             return CODE_SUCCESS;
         } else {
             return CODE_OVERFLOW;
         }
     }
 
-    // if (((self->pos + size) > self->len) && self->auto_expand) {
-    //     self->len = self->pos + size;
-    //     if (self->len > self->data->size) {
-    //         // TODO: should we only grow by the amount needed or by a fixed amount?
-    //         code_t result = bytes_grow(self->data, self->len - self->data->size);
-    //         if (result != CODE_SUCCESS) {
-    //             return result;
-    //         }
-    //     }
-    // }
-
-    // if (self->pos + size <= self->len) {
-        memcpy(pvalue, self->data->buf + self->pos, size);
-        self->pos += size;
-        return CODE_SUCCESS;
-    // } else {
-    //     memcpy(pvalue, self->data->buf + self->pos, self->len - self->pos);
-    //     // TODO: return null here or return a slice of the remaining data?
-    //     return CODE_TRUNCATED;
-    // }
+    memcpy(pvalue, self->data->buf + self->pos, size);
+    self->pos += size;
+    return CODE_SUCCESS;
 }
 
 code_t bin_read_byte_into(bin_reader_t *self, byte_t *out) {
     return bin_read_into(self, out, 1);
 }
-
-
 
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
     if (((self->pos + size) > self->data->size)) {
@@ -316,32 +281,19 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
             memcpy(self->data->buf + self->pos, pvalue, rem);
             memcpy(self->data->buf, pvalue + rem, size - rem);
             self->pos = rem;
+            // TODO: allow len to be managed externally? assume its a ringbuf or something?
             return CODE_SUCCESS;
         } else {
             return CODE_OVERFLOW;
         }
     }
 
-    // if (((self->pos + size) > self->len) && self->auto_expand) {
-    //     self->len = self->pos + size;
-    //     if (self->len > self->data->size) {
-    //         // TODO: should we only grow by the amount needed or by a fixed amount?
-    //         code_t result = bytes_grow(self->data, self->data->size);
-    //         // code_t result = bytes_grow(self->data, self->len - self->data->size);
-    //         if (result != CODE_SUCCESS) {
-    //             return result;
-    //         }
-    //     }
-    // }
-
-    // if (self->pos + size <= self->len) {
-        memcpy(self->data->buf + self->pos, pvalue, size);
-        self->pos += size;
-        return CODE_SUCCESS;
-    // } else {
-    //     memcpy(self->data->buf + self->pos, pvalue, self->data->size - self->pos);
-    //     return CODE_OVERFLOW;
-    // }
+    memcpy(self->data->buf + self->pos, pvalue, size);
+    self->pos += size;
+    if (self->pos > self->len) {
+        self->len = self->pos;
+    }
+    return CODE_SUCCESS;
 }
 
 code_t bin_write_byte(bin_writer_t *self, byte_t value) {
@@ -351,24 +303,50 @@ code_t bin_write_byte(bin_writer_t *self, byte_t value) {
 
 
 // BIN_STREAM
-static code_t __bin_stream_read_byte(stream_t *stream, byte_t *b) {
-    bin_reader_t *reader = stream->input;
-    return bin_read_byte_into(reader, b);
-}
-
-static code_t __bin_stream_write_byte(stream_t *stream, byte_t *b) {
-    bin_writer_t *writer = stream->input;
-    return bin_write_byte(writer, *b);
-}
-
 static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
     bin_reader_t *reader = stream->input;
-    return bin_read_into(reader, pdata, size);
+    if (reader != NULL) {
+        stream->state = STREAM_STATE_READING;
+        code_t result = bin_read_into(reader, pdata, size);
+        stream->state = STREAM_STATE_IDLE;
+
+        bin_writer_t *writer = stream->output;
+        if (writer != NULL && writer->data == reader->data) {
+            writer->len = reader->len;
+            writer->pos = reader->pos;
+        }
+        
+        return result;
+    } else {
+        return CODE_INVALID_ACTION;
+    }
 }
 
 static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
     bin_writer_t *writer = stream->input;
-    return bin_write(writer, pdata, size);
+    if (writer != NULL) {
+        stream->state = STREAM_STATE_WRITING;
+        code_t result = bin_write(writer, pdata, size);
+        stream->state = STREAM_STATE_IDLE;
+
+        bin_reader_t *reader = stream->output;
+        if (reader != NULL && reader->data == writer->data) {
+            reader->len = writer->len;
+            reader->pos = writer->pos;
+        }
+        
+        return result;
+    } else {
+        return CODE_INVALID_ACTION;
+    }
+}
+
+static code_t __bin_stream_read_byte(stream_t *stream, byte_t *b) {
+    return __bin_stream_read(stream, b, 1);
+}
+
+static code_t __bin_stream_write_byte(stream_t *stream, byte_t *b) {
+    return __bin_stream_write(stream, b, 1);
 }
 
 static bool __bin_stream_can_read(stream_t *stream) {
@@ -382,18 +360,28 @@ static bool __bin_stream_can_write(stream_t *stream) {
 }
 
 static bool __bin_stream_can_seek(stream_t *stream) {
-    return true;
+    return stream->input != NULL;
+}
+
+static code_t __bin_stream_seek(stream_t *stream, len_t pos, void *pout) {
+    bin_reader_t *reader = stream->input;
+    if (reader != NULL) {
+        if (reader->len <= pos) {
+            return CODE_OVERFLOW;
+        }
+        reader->pos = pos;
+        pout = reader->data->buf + pos;
+        return CODE_SUCCESS;
+    } else {
+        return CODE_INVALID_ACTION;
+    }
 }
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool async) {
     stream_t *stream = talloc(sizeof(stream_t));
     bytes_t *read_or_shared_buf = NULL;
     bytes_t *write_or_null_buf = NULL;
-
-
     
-    stream_init(stream);
-
     if (async) {
         // async means stream can have read and write operations going at 
         // the same time because they have independent buffers
@@ -413,32 +401,28 @@ stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, b
 }
 
 void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
-    stream_init(stream);
+    bin_reader_t *reader;
+    bin_writer_t *writer;
 
     if (write_or_null_buf != NULL) {
         // async means stream can have read and write operations going at 
         // the same time because they have independent buffers
-        stream->input = bin_reader_create(read_or_shared_buf, 0, bounds_behavior);
-        stream->output = bin_writer_create(write_or_null_buf, 0, bounds_behavior);
+        reader = bin_reader_create(read_or_shared_buf, 0, bounds_behavior);
+        writer = bin_writer_create(write_or_null_buf, 0, bounds_behavior);
     } else {
         // synchronous stream means it can't read and write at the same time
         // because it shares a buffer
-        stream->input = bin_reader_create(read_or_shared_buf, 0, bounds_behavior);
-        stream->output = bin_writer_create(read_or_shared_buf, 0, bounds_behavior);
+        reader = bin_reader_create(read_or_shared_buf, 0, bounds_behavior);
+        writer = bin_writer_create(read_or_shared_buf, 0, bounds_behavior);
     }
-    
-    stream->read_byte = &__bin_stream_read_byte;
-    stream->write_byte = &__bin_stream_write_byte;
-    stream->read = &__bin_stream_read;
-    stream->write = &__bin_stream_write;
-    stream->can_read = &__bin_stream_can_read;
-    stream->can_write = &__bin_stream_can_write;
+
+    bin_stream_init_from_readers(stream, reader, writer, bounds_behavior);
 }
 
-void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
+void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
     stream_init(stream);
-    stream->input = &rbuf->reader;
-    stream->output = &rbuf->writer;
+    stream->input = reader;
+    stream->output = writer;
     stream->read_byte = &__bin_stream_read_byte;
     stream->write_byte = &__bin_stream_write_byte;
     stream->read = &__bin_stream_read;
@@ -446,6 +430,15 @@ void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
     stream->can_read = &__bin_stream_can_read;
     stream->can_write = &__bin_stream_can_write;
     stream->can_seek = &__bin_stream_can_seek;
+    stream->seek = &__bin_stream_seek;
+    stream->state = STREAM_STATE_INITIALIZED;
+}
+
+void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
+    if (rbuf->reader.bounds_behavior != rbuf->writer.bounds_behavior) {
+        error(CODE_INVALID_PARAM, "bin_stream_init_from_rbuf: reader bounds_behavior=%i != writer bounds_behavior=%i", rbuf->reader.bounds_behavior, rbuf->writer.bounds_behavior);
+    }
+    bin_stream_init_from_readers(stream, &rbuf->reader, &rbuf->writer, rbuf->reader.bounds_behavior);
 }
 
 void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf) {

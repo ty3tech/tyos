@@ -61,19 +61,16 @@ typedef struct __serializer_job_fields {
 
 typedef struct {
     id32_t id;
-    len_t alloc_pos;
     len_t pos;
     len_t size;
     serializer_job_fields_t *job_fields;
-    // void *cur_obj;
-    // len_t cur_field_pos;
-    // len_t cur_field_size;
     bool is_finished;
     ticks_t start_ticks;
 } serializer_job_t;
 
 typedef struct {
-    serializer_job_t job;
+    serializer_job_t rx_job;
+    serializer_job_t tx_job;
     bytes_t *data; // the backend storage buffer for the serializer
     stream_t *reader; // the stream to read/write data from/to
     stream_t *writer; // the stream to read/write data from/to
@@ -86,24 +83,25 @@ typedef struct {
 
 
 
-
-
 len_t serialized_fields_size(serialized_fields_t *fields);
 
 void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer);
+void *serializer_get_obj(serializer_t *self, len_t start_offset);
+void serializer_cancel_job(serializer_t *self, serializer_job_t *job);
+void serializer_reset_job(serializer_t *self, serializer_job_t *job);
+void serializer_finish_job(serializer_t *self, serializer_job_t *job);
+
 bool serializer_is_writing(serializer_t *self);
 code_t serializer_begin_write(serializer_t *self, len_t size);
 code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size, len_t len);
 code_t serializer_write_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields);
 code_t serializer_end_write(serializer_t *self);
+
+bool serializer_is_reading(serializer_t *self);
 code_t serializer_begin_read(serializer_t *self);
 code_t serializer_continue_read(serializer_t *self);
-bool serializer_is_reading(serializer_t *self);
 code_t serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size);
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields);
 code_t serializer_end_read(serializer_t *self);
-void *serializer_get_obj(serializer_t *self, len_t start_offset);
-void serializer_cancel_job(serializer_t *self);
-void serializer_reset(serializer_t *self);

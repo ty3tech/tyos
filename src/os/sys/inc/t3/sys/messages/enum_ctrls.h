@@ -4,6 +4,7 @@
 #include "t3/sys/comm.h"
 #include "t3/io/controls.h"
 
+extern runtime_info_t syscomm_msg_enum_ctrls_runtime;
 
 typedef struct {
     ctrl_id_t ctrl_id;
