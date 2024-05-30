@@ -79,7 +79,7 @@ static void __reset_job(serializer_t *self, serializer_job_t *job) {
     __reset_job_fields(job->job_fields);
 
     // TODO: memset necessary? what's the overhead?
-    self->data->buf = memset(self->data->buf, 0, self->data->size);
+    // self->data->buf = memset(self->data->buf, 0, self->data->size);
 }
 
 static void __new_job(serializer_t *self, serializer_job_t *job) {
@@ -127,7 +127,13 @@ static code_t __add_job_field(serializer_t *self, serializer_job_t *job, seriali
 len_t serialized_fields_size(serialized_fields_t *fields) {
     len_t size = 0;
     for (int i = 0; i < fields->count; i++) {
-        size += fields->fields[i].size * fields->fields[i].len; //array data
+        if (fields->fields[i].type == DATATYPE_OBJECT 
+            &&fields->fields[i].runtime_obj != NULL 
+            && fields->fields[i].runtime_obj->runtime->serializable.get_fields != NULL) {
+            size += serialized_fields_size(fields->fields[i].runtime_obj->runtime->serializable.get_fields(fields->fields[i].pvalue));
+        } else {
+            size += fields->fields[i].size * fields->fields[i].len; //array data
+        }
         if (fields->fields[i].type == DATATYPE_STRING) {
             size++; // null-terminator
         }
@@ -285,9 +291,11 @@ code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
     if (field->type == DATATYPE_OBJECT) {
         code_t result = CODE_SUCCESS;
         len_t len = 1;
+        bool is_array = false;
         if (self->tx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
             // if it is an array of objects, ensure it is non-zero
             len = datatype_get_len(self->tx_job.job_fields->next_len.len_type, self->tx_job.job_fields->next_len.len_data);
+            is_array = true;
             __reset_next_len(self, &self->tx_job);
         }
         
@@ -295,6 +303,12 @@ code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
             // make sure and check len first even if value is null,
             // because we need to ensure next_len gets reset properly
             self->tx_job.job_fields->cur_obj = field->pvalue;
+
+            if (is_array) {
+                self->tx_job.job_fields->cur_obj = *(ptr_t*)field->pvalue;
+            } else {
+                self->tx_job.job_fields->cur_obj = field->pvalue;
+            }
 
             if (field->runtime_obj != NULL) {
                 for (int i = 0; i < len; i++) {
@@ -576,7 +590,7 @@ end_loop:
         self->rx_job.job_fields->cur_field_index < self->rx_job.job_fields->count &&
         self->reader->can_read(self->reader));
 
-    if (self->rx_job.is_finished || self->rx_job.job_fields->cur_field_index >= self->rx_job.job_fields->count - 1) {
+    if (self->rx_job.is_finished || self->rx_job.pos >= (self->rx_job.size - 1)) {
 finish:
         debug("serializer[%i].read_available: reached end of data, pos=%i, size=%i", self->rx_job.id, self->rx_job.pos, self->rx_job.size);
         self->rx_job.is_finished = true;
@@ -765,6 +779,7 @@ void *serializer_get_obj(serializer_t *self, len_t start_offset) {
 }
 
 void serializer_cancel_job(serializer_t *self, serializer_job_t *job) {
+    __reset_job(self, job);
     self->state = SERIALIZER_STATE_CANCELED;
     // __reset_job(self);
     warn("serializer[%i].cancel_job: rx_job cancelled", job->id);
