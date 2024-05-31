@@ -126,16 +126,44 @@ static code_t __add_job_field(serializer_t *self, serializer_job_t *job, seriali
 
 len_t serialized_fields_size(serialized_fields_t *fields) {
     len_t size = 0;
+    datatype_len_t next_len = { .len_type = DATATYPE_NULL, .len_data = NULL };
+
     for (int i = 0; i < fields->count; i++) {
+        len_t len = fields->fields[i].len;
+        bool is_array = false;
+        
+        if (next_len.len_type != DATATYPE_NULL) {
+            len = datatype_get_len(next_len.len_type, next_len.len_data);
+            next_len.len_type = DATATYPE_NULL;
+            next_len.len_data = NULL;
+            is_array = true;
+        }
+        
         if (fields->fields[i].type == DATATYPE_OBJECT 
             &&fields->fields[i].runtime_obj != NULL 
             && fields->fields[i].runtime_obj->runtime->serializable.get_fields != NULL) {
-            size += serialized_fields_size(fields->fields[i].runtime_obj->runtime->serializable.get_fields(fields->fields[i].pvalue));
+            void *cur_obj;
+            if (is_array) {
+                cur_obj = *(ptr_t*)fields->fields[i].pvalue;
+            } else {
+                cur_obj = fields->fields[i].pvalue;
+            }
+            for (int iobj = 0; iobj < fields->fields[i].len; iobj++) {
+                size += serialized_fields_size(fields->fields[i].runtime_obj->runtime->serializable.get_fields(cur_obj));
+                cur_obj += fields->fields[i].size;
+            }
         } else {
             size += fields->fields[i].size * fields->fields[i].len; //array data
-        }
-        if (fields->fields[i].type == DATATYPE_STRING) {
-            size++; // null-terminator
+
+            if (datatype_is_len(fields->fields[i].type)) {
+                // write the length of the following data
+                next_len.len_type = fields->fields[i].type;
+                next_len.len_data = fields->fields[i].pvalue;
+            }
+
+            if (fields->fields[i].type == DATATYPE_STRING) {
+                size++; // null-terminator
+            }
         }
     }
     return size;
@@ -436,6 +464,7 @@ begin_string:
 
                         if (len < 1) {
                             // skip any empty strings
+                            debug("skipping empty string field %s", cur_field->name);
                             goto next_field;
                         } else {
                             debug("serializer[%i].begin_field: %s", self->rx_job.id, cur_field->name);
@@ -485,7 +514,7 @@ begin_obj:
                 return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->rx_job.id);
             }
 
-            debug("  << byte %i/%i, value=0x%x", self->rx_job.pos, self->rx_job.size, *(byte_t*)(cur_field->pvalue + self->rx_job.job_fields->cur_field_pos));
+            debug("  << byte %i/%i, value=0x%x", self->rx_job.pos + 1, self->rx_job.size, *(byte_t*)(cur_field->pvalue + self->rx_job.job_fields->cur_field_pos));
             self->rx_job.pos++;
             self->rx_job.job_fields->cur_field_pos++;
 
@@ -563,7 +592,7 @@ next_field:
                 return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->rx_job.id);
             }
 
-            debug("  << byte %i/?, value=0x%x", self->rx_job.pos, *((byte_t*)&self->rx_job.size + self->rx_job.pos));
+            debug("  << byte %i/?, value=0x%x", self->rx_job.pos + 1, *((byte_t*)&self->rx_job.size + self->rx_job.pos));
             self->rx_job.pos++;
 
             if (self->rx_job.pos == sizeof(self->rx_job.size)) {
