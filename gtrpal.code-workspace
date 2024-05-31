@@ -85,7 +85,9 @@
 			"typeinfo": "c",
 			"mpu.h": "c",
 			"address_mapped.h": "c",
-			"gtrpal.h": "c"
+			"gtrpal.h": "c",
+			"string.h": "c",
+			"menu.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

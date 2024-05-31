@@ -72,7 +72,8 @@ static void __syscomm_msg_reset(void *impl) {
     msg->is_response = false;
 }
 
-static void __syscomm_msg_dispose(syscomm_msg_t *msg) {
+static void __syscomm_msg_dispose(void *impl) {
+    syscomm_msg_t *msg = impl;
     if (!msg->was_allocated) {
         warn("attempted to dispose non-allocated syscomm message id=%i");
         return;

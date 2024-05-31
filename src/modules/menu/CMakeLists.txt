@@ -4,7 +4,7 @@ set(impl_sources
     module.c
     menu.c
     comm.c
-    serializer_test.c
+    # serializer_test.c
 )
 
 t3_create_plugin()
@@ -17,6 +17,7 @@ t3_mirrored_link_libraries(${lib_full_name} INTERFACE
     t3_sys
     t3_io
     t3_audio
+    t3_gui
 )
 
 

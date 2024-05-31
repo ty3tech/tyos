@@ -7,87 +7,75 @@
 
 #define MENU_ITEM_COUNT 3
 
-
-typedef struct __menu_item {
-    char *title;
-    int index;
-    struct __menu_item *parent;
-    struct __menu_item *children;
-    char child_count;
-    void (*action)(void);
-} menu_item_t;
-
 typedef struct {
-    bool menu_active;
-    menu_item_t *active_menu;
-    int selected_index;
-    int menu_scroll;
-} menu_state_t;
+    char *name;
+    prop_id_t id;
+    char *description;
+    datatype_t datatype;
+} prop_info_t;
 
-
+static prop_info_t *__create_prop_info(prop_t *prop) {
+    prop_info_t *inf = talloc(sizeof(prop_info_t));
+    inf->name = prop->name;
+    inf->id = prop->id;
+    inf->description = prop->description;
+    inf->datatype = prop->datatype;
+    return inf;
+}
 
 void __menu_item_reverb();
 void __menu_item_close();
 void __menu_item_back(); 
 
 
-menu_item_t __action_item(char *title, void (*action)(void)) {
-    return (menu_item_t) {
-        .title = title,
-        .action = action,
-        .child_count = 0,
-        .children = NULL
-    };
-}
+menu_item_t main_menu = {0};
+static menu_item_t __menu_controls = {0};
+static menu_item_t __menu_settings = {0};
+static menu_item_t __menu_exit = {0};
 
-
-menu_item_t menu = (menu_item_t){
-    .title = "Main Menu",
-    .action = NULL,
-    .child_count = 3,
-    .children = (menu_item_t[]){
-        {
-            .title = "reverb",
-            .action = &__menu_item_reverb,
-        },
-        {
-            .title = "controls",
-            .action = NULL,
-            .child_count = 2,
-            .children = (menu_item_t[]){
-                {
-                    .title = "pot1",
-                    .action = NULL,
-                },
-                {
-                    .title = "back",
-                    .action = &__menu_item_back,
-                },
-            }
-        },
-        {
-            .title = "settings",
-            .child_count = 2,
-            .action = NULL,
-            .children = (menu_item_t[]){
-                {
-                    .title = "screen",
-                    .action = NULL,
-                },
-                {
-                    .title = "back",
-                    .action = &__menu_item_back,
-                    .child_count = 0,
-                    .children = NULL,
-                }
-            }
-        },
-        {
-            .title = "exit",
-            .action = &__menu_item_close,
-        },
-    }
-};
+// menu_item_t main_menu = (menu_item_t) {
+//     .title = "Main Menu",
+//     .action = NULL,
+//     .child_count = 3,
+//     .children = (menu_item_t[]){
+//         {
+//             .title = "controls",
+//             .action = NULL,
+//             .child_count = 2,
+//             .children = (menu_item_t[]){
+//                 {
+//                     .title = "pot1",
+//                     .action = NULL,
+//                 },
+//                 {
+//                     .title = "back",
+//                     .action = &__menu_item_back,
+//                 },
+//             }
+//         },
+//         {
+//             .title = "settings",
+//             .child_count = 2,
+//             .action = NULL,
+//             .children = (menu_item_t[]){
+//                 {
+//                     .title = "screen",
+//                     .action = NULL,
+//                 },
+//                 {
+//                     .title = "back",
+//                     .action = &__menu_item_back,
+//                     .child_count = 0,
+//                     .children = NULL,
+//                 }
+//             }
+//         },
+//         {
+//             .title = "exit",
+//             .action = &__menu_item_close,
+//         },
+//     }
+// };
 
 menu_state_t menu_state = {
     .menu_active = false,
@@ -124,7 +112,7 @@ void __scroll_menu(int dir) {
 
     for (int i = 0; i < lcd->state.lines; i++) {
         if ((menu_state.menu_scroll + i) < menu_state.active_menu->child_count) {
-            __print_menu_item(&menu_state.active_menu->children[menu_state.menu_scroll + i], i);
+            __print_menu_item(menu_state.active_menu->children[menu_state.menu_scroll + i], i);
             // lcd_insert(lcd, i, 1, menu_state.active_menu->children[menu_state.menu_scroll + i].title, true);
         }
     }
@@ -151,20 +139,21 @@ void __select_menu_item(int index) {
 }
 
 void __load_menu(menu_item_t *menu) {
+    lcd_clear(lcd);
+
     menu_state.active_menu = menu;
     menu_state.selected_index = 0;
     menu_state.menu_scroll = 0;
-    lcd_clear(lcd);
 
     char line = 0;
     // char title[24];
     for (int i = 0; i < menu->child_count; i++) {
-        menu->children[i].index = i;
+        menu->children[i]->index = i;
         if (line < lcd->state.lines) {
             // snprintf(title, 24, "%i.%s\0", i, menu->title);
             // lcd_move_cursor_row_col(lcd, line, 1);
             // lcd_append(lcd, item->title);
-            __print_menu_item(&menu->children[i], line);
+            __print_menu_item(menu->children[i], line);
             // lcd_insert(lcd, line, 1, title, true);
         }
         
@@ -179,7 +168,7 @@ void __menu_item_reverb() {
     debug("REVERRRRB");
 }
 
-void __menu_item_close() {
+void __menu_item_close(menu_item_t *self) {
     menu_state.menu_active = false;
     lcd_set_display(lcd, false, false, false);
 }
@@ -189,7 +178,7 @@ void __menu_item_back() {
     if (menu_state.active_menu->parent != NULL) {
         __load_menu(menu_state.active_menu->parent);
     } else {
-        __load_menu(&menu);
+        __load_menu(&main_menu);
     }
 }
 
@@ -218,14 +207,15 @@ void __menu_rotate(void *sender, void *args) {
 
 void __menu_press(void *sender, void *args) {
     if (menu_state.menu_active) {
-        if (menu_state.active_menu->children[menu_state.selected_index].action != NULL) {
-            menu_state.active_menu->children[menu_state.selected_index].action();
-        } else if (menu_state.active_menu->children[menu_state.selected_index].children != NULL) {
-            menu_state.active_menu->children[menu_state.selected_index].parent = menu_state.active_menu;
-            __load_menu(&menu_state.active_menu->children[menu_state.selected_index]);
-        } else {
-            raise_error_msgf("Menu item '%s' has no action or children", menu_state.active_menu->title);
-        }
+        menu_item_invoke(menu_state.active_menu->children[menu_state.selected_index], &menu_state);
+        // if (menu_state.active_menu->children[menu_state.selected_index].action != NULL) {
+        //     menu_state.active_menu->children[menu_state.selected_index].action();
+        // } else if (menu_state.active_menu->children[menu_state.selected_index].children != NULL) {
+        //     menu_state.active_menu->children[menu_state.selected_index].parent = menu_state.active_menu;
+        //     __load_menu(&menu_state.active_menu->children[menu_state.selected_index]);
+        // } else {
+        //     raise_error_msgf("Menu item '%s' has no action or children", menu_state.active_menu->title);
+        // }
     } else {
         menu_show();
     }
@@ -246,7 +236,7 @@ void menu_hide() {
 void menu_show() {
     lcd_set_display(lcd, true, false, false);
     menu_state.menu_active = true;
-    __load_menu(&menu);
+    __load_menu(&main_menu);
 }
 
 void __on_syscomm_msg_receive(void *sender, void *args) {
@@ -254,6 +244,58 @@ void __on_syscomm_msg_receive(void *sender, void *args) {
     
     debug("syscomm message received, type=%d", msg->type);
 }
+
+static void __select_control(menu_item_t *self) {
+    prop_info_t *inf = (prop_info_t *)self->impl;
+    debug("selected control: %s", inf->name);
+
+    lcd_clear(lcd);
+    char str[24];
+    sprintf(str, "%s: %i", inf->name, 50);
+    lcd_writeline(lcd, 0, str);
+    if (inf->description != NULL) {
+        lcd_writeline(lcd, 1, inf->description);
+    }
+}
+
+static void __init_main_menu() {
+    menu_hide();
+    menu_state.load_menu = &__load_menu;
+
+    menu_item_init(&main_menu, "main menu", NULL);
+    menu_item_init(&__menu_controls, "controls", NULL);
+    menu_item_init(&__menu_settings, "settings", NULL);
+    menu_item_init(&__menu_exit, "exit", &__menu_item_close);
+
+    menu_item_add_child(&main_menu, &__menu_controls);
+    menu_item_add_child(&main_menu, &__menu_settings);
+    menu_item_add_child(&main_menu, &__menu_exit);
+}
+
+static void __get_props_response(void *sender, void *args) {
+    syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
+    if (msg->base.is_response) {
+        debug("get props response received, initializing controls menu: groups=%i, props=", msg->prop_count, msg->prop_count);
+
+        __init_main_menu();
+
+        // init controls menu
+        for (int g = 0; g < msg->group_count; g++) {
+            menu_item_t *group = menu_item_create_child(&__menu_controls, msg->groups[g].name, NULL);
+
+            for (int p = 0; p < msg->groups[i].prop_count; p++) {
+                menu_item_t *prop = menu_item_create_child(group, 
+                    msg->groups[i].props[p]->name, &__select_control);
+                prop->impl = __create_prop_info(msg->groups[i].props[p]);
+            }
+
+            menu_item_create_child(group, "back", &__menu_item_back);
+        }
+    } else {
+        error(CODE_INVALID_DATA, "received get_props request instead of response");
+    }
+}
+
 
 code_t menu_init() {
     debug("initializing uart");
@@ -303,7 +345,6 @@ code_t menu_init() {
     event_subscribe(&mod.rot.sw.on_pressed, &__menu_press);
     event_subscribe(&mod.rot.sw.on_released, &__menu_release);
 
-    menu_hide();
 
     // debug("GPIO claims available:");
     // hw_claim_print(&sys.board->gpio_claims, false, true);
@@ -324,13 +365,6 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 syscomm_msg_ping_t __ping = {0};
 ticks_t __last_syscomm_msg = 0;
 
-static void __get_props_response(void *sender, void *args) {
-    syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
-    if (msg->base.is_response) {
-        debug("get props response received, count=%i", msg->prop_count);
-    }
-
-}
 
 code_t menu_start() {
     // sys_comm_msg_ping_init(&__ping, 0);

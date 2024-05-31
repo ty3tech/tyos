@@ -73,7 +73,7 @@ runtime_info_t syscomm_msg_get_props_runtime = {
     },
     .serializable = {
         .get_fields = &__get_fields,
-        .on_deserialized = NULL,
+        .on_deserialized = &__on_deserialized,
     }
 };
 

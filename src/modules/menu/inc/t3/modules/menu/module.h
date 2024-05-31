@@ -10,6 +10,7 @@
 #include "t3/io/displays/ssd1309.h"
 #include "t3/sys/os.h"
 #include "t3/sys/messages.h"
+#include "t3/gui/menu.h"
 
 typedef struct {
     module_t base;
@@ -25,6 +26,7 @@ typedef struct {
 
 
 extern menu_module_t mod;
+extern menu_item_t main_menu;
 
 void menu_hide();
 void menu_show();

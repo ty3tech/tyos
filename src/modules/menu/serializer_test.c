@@ -192,7 +192,7 @@ void test_serializer() {
 
     syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_response);
 
-    syscomm_msg_get_props_req(&__msg);
+    syscomm_msg_get_props_req_init(&__msg);
     syscomm_msg_get_props_rsp(&__msg);
 
     __serialize_msg(&__msg.base);
