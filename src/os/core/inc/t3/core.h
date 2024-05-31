@@ -3,6 +3,13 @@
 #include "t3/hal/core.h"
 
 
+typedef enum {
+    SEARCH_COMBINE_DEFAULT = 0,
+    SEARCH_COMBINE_AND = 1,
+    SEARCH_COMBINE_OR = 2,
+} search_combine_t;
+
+#define DEF_SEARCH_COMBINE SEARCH_COMBINE_AND
 
 // TODO: 
 typedef struct __enumerator {

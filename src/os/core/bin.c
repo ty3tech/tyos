@@ -19,8 +19,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         case DATATYPE_INT16:
             return sizeof(signed short);
         case DATATYPE_INT32:
-        case DATATYPE_INT:
-            return size_hint > 0 ? size_hint : sizeof(signed int);
+            return sizeof(signed int);
         case DATATYPE_INT64:
             return sizeof(signed long long);
         case DATATYPE_UINT8:
@@ -28,24 +27,33 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         case DATATYPE_UINT16:
             return sizeof(unsigned short);
         case DATATYPE_UINT32:
-        case DATATYPE_UINT:
-            return size_hint > 0 ? size_hint : sizeof(unsigned int);
+            return sizeof(unsigned int);
         case DATATYPE_UINT64:
             return sizeof(unsigned long long);
-        case DATATYPE_FLOAT:
+        case DATATYPE_FLOAT32:
             return sizeof(float);
-        case DATATYPE_DOUBLE:
+        case DATATYPE_FLOAT64:
             return sizeof(double);
         default:
             if (datatype_is_len(datatype)) {
                 return (datatype - DATATYPE_LEN) / 8;
+            } else {
+                warn("unknown or unimplemented datatype=%i", datatype);
+                return size_hint;
             }
-            return size_hint;
     }
 }
 
 bool datatype_is_len(datatype_t datatype) {
     return datatype >= DATATYPE_LEN && datatype <= DATATYPE_LEN64;
+}
+
+bool datatype_is_int(datatype_t datatype) {
+    return datatype >= DATATYPE_INT8 && datatype <= DATATYPE_INT64;
+}
+
+bool datatype_is_float(datatype_t datatype) {
+    return datatype == DATATYPE_FLOAT32 || datatype == DATATYPE_FLOAT64;
 }
 
 len_t datatype_get_len(datatype_t len_datatype, void *plen_value) {
@@ -109,10 +117,10 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
         case DATATYPE_LEN64:
             sprintf(__strbuf, "%li", *(unsigned long long *)pvalue);
             return __strbuf;
-        case DATATYPE_FLOAT:
+        case DATATYPE_FLOAT32:
             sprintf(__strbuf, "%f", *(float *)pvalue);
             return __strbuf;
-        case DATATYPE_DOUBLE:
+        case DATATYPE_FLOAT64:
             sprintf(__strbuf, "%lf", *(float *)pvalue);
             return __strbuf;
         case DATATYPE_PTR:

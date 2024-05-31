@@ -12,8 +12,10 @@
 // TODO: rename to runtime.h? move all runtime-related stuff here?
 
 
-#define SFIELD(_name, _type, _size, _len) \
-    { .name = _name, .type = _type, .size = _size, .len = _len, .pvalue = NULL, .runtime_obj = NULL }
+#define SFIELD(_name, _type, _size) \
+    { .name = _name, .type = _type, .size = _size, .len = 1, .pvalue = NULL, .runtime_obj = NULL }
+#define SARRAY(_name, _type, _size) \
+    { .name = _name, .type = _type, .size = _size, .len = 0, .pvalue = NULL, .runtime_obj = NULL }
 
 
 struct __serialized_field;

@@ -23,5 +23,5 @@ typedef struct {
 } syscomm_msg_enum_ctrls_t;
 
 
-void sys_comm_msg_enum_ctrls_init(syscomm_msg_enum_ctrls_t *self, 
+void syscomm_msg_enum_ctrls_init(syscomm_msg_enum_ctrls_t *self, 
     ctrl_id_t ctrl_info_cnt, ctrl_info_t *fields);

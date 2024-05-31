@@ -88,22 +88,46 @@ code_t menu_item_remove_child(menu_item_t *self, menu_item_t *child) {
     return CODE_SUCCESS;
 }
 
+static code_t __load_menu(menu_item_t *menu, menu_state_t *menu_state) {
+    menu->parent = menu_state->active_menu;
+
+    if (menu_state->load_menu != NULL) {
+        menu_state->active_menu = menu;
+        menu_state->selected_index = 0;
+        menu_state->menu_scroll = 0;
+        
+        menu_state->load_menu(menu);
+    } else {
+        return error(CODE_INVALID_STATE, "menu_state.load_menu is NULL");
+    }
+
+    return CODE_SUCCESS;
+}
+
 code_t menu_item_invoke(menu_item_t *self, menu_state_t *menu_state) {
     if (self->action != NULL) {
         self->action(self);
     } else if (self->children != NULL) {
-        self->parent = menu_state->active_menu;
-
-        if (menu_state->load_menu != NULL) {
-            menu_state->active_menu = self;
-            menu_state->selected_index = 0;
-            menu_state->menu_scroll = 0;
-            
-            menu_state->load_menu(self);
-        } else {
-            return error(CODE_INVALID_STATE, "menu_state.load_menu is NULL");
-        }
+        __load_menu(self, menu_state);
     } else {
         return error(CODE_INVALID_ACTION, "Menu item '%s' has no action or children", self->title);
     }
+}
+
+void menu_state_init(menu_state_t *self, menu_item_t *root, menu_action_t load_menu) {
+    self->root = root;
+    self->active_menu = root;
+    self->selected_index = 0;
+    self->menu_scroll = 0;
+    self->load_menu = load_menu;
+}
+
+menu_item_t *menu_nav_back(menu_state_t *state) {
+    state->on_rotate = NULL;
+    if (state->active_menu->parent != NULL) {
+        __load_menu(state->active_menu->parent, state);
+    } else {
+        __load_menu(state->root, state);
+    }
+    return state->active_menu;
 }

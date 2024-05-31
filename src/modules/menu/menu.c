@@ -7,11 +7,14 @@
 
 #define MENU_ITEM_COUNT 3
 
+static syscomm_msg_prop_value_t __msg_prop_value = {0};
+
 typedef struct {
     char *name;
     prop_id_t id;
     char *description;
     datatype_t datatype;
+    void *pvalue;
 } prop_info_t;
 
 static prop_info_t *__create_prop_info(prop_t *prop) {
@@ -20,12 +23,9 @@ static prop_info_t *__create_prop_info(prop_t *prop) {
     inf->id = prop->id;
     inf->description = prop->description;
     inf->datatype = prop->datatype;
+    inf->pvalue = NULL;
     return inf;
 }
-
-void __menu_item_reverb();
-void __menu_item_close();
-void __menu_item_back(); 
 
 
 menu_item_t main_menu = {0};
@@ -144,6 +144,7 @@ void __load_menu(menu_item_t *menu) {
     menu_state.active_menu = menu;
     menu_state.selected_index = 0;
     menu_state.menu_scroll = 0;
+    menu_state.on_rotate = NULL;
 
     char line = 0;
     // char title[24];
@@ -164,9 +165,6 @@ void __load_menu(menu_item_t *menu) {
     __select_menu_item(menu_state.selected_index);
 }
 
-void __menu_item_reverb() {
-    debug("REVERRRRB");
-}
 
 void __menu_item_close(menu_item_t *self) {
     menu_state.menu_active = false;
@@ -174,17 +172,23 @@ void __menu_item_close(menu_item_t *self) {
 }
 
 void __menu_item_back() {
-    debug("back pressed");
-    if (menu_state.active_menu->parent != NULL) {
-        __load_menu(menu_state.active_menu->parent);
-    } else {
-        __load_menu(&main_menu);
-    }
+    menu_nav_back(&menu_state);
+    // debug("back pressed");
+    // menu_state.on_rotate = NULL;
+    // if (menu_state.active_menu->parent != NULL) {
+    //     __load_menu(menu_state.active_menu->parent);
+    // } else {
+    //     __load_menu(&main_menu);
+    // }
 }
 
 
 void __menu_rotate(void *sender, void *args) {
     if (menu_state.menu_active) {
+        if (menu_state.on_rotate != NULL && menu_state.on_rotate(rot->dir)) {
+            return;
+        }
+        
         // lcd_shift_cursor(lcd, rot->dir);
         // lcd_shift_display(lcd, rot->dir);
         // lcd_move_cursor_by(lcd, rot->dir);
@@ -245,13 +249,38 @@ void __on_syscomm_msg_receive(void *sender, void *args) {
     debug("syscomm message received, type=%d", msg->type);
 }
 
+static bool __change_control_value(int delta) {
+    prop_info_t *inf = (prop_info_t *)menu_state.active_menu->impl;
+
+    if (datatype_is_float(inf->datatype)) {
+        float value = *(float *)inf->pvalue;
+        value += delta * 0.1;
+        *(float *)inf->pvalue = value;
+    } else if (datatype_is_int(inf->datatype)) {
+        int value = *(int *)inf->pvalue;
+        value += delta;
+        *(int *)inf->pvalue = value;
+    } else if (inf->datatype == DATATYPE_BOOL) {
+        bool value = *(bool *)inf->pvalue;
+        value = !value;
+        *(bool *)inf->pvalue = value;
+    } else {
+        return false;
+    }
+    syscomm_msg_prop_value_set_req_init(&__msg_prop_value, inf->id, inf->pvalue);
+    syscomm_req(&sys.comm, &__msg_prop_value.base);
+    return true;
+}
+
 static void __select_control(menu_item_t *self) {
     prop_info_t *inf = (prop_info_t *)self->impl;
     debug("selected control: %s", inf->name);
 
+    menu_state.on_rotate = &__change_control_value;
+
     lcd_clear(lcd);
     char str[24];
-    sprintf(str, "%s: %i", inf->name, 50);
+    sprintf(str, "%s: %s", inf->name, datatype_to_string(inf->datatype, inf->pvalue, 1));
     lcd_writeline(lcd, 0, str);
     if (inf->description != NULL) {
         lcd_writeline(lcd, 1, inf->description);
@@ -272,11 +301,34 @@ static void __init_main_menu() {
     menu_item_add_child(&main_menu, &__menu_exit);
 }
 
-static void __get_props_response(void *sender, void *args) {
+static void __prop_value_msg_handler(void *sender, void *args) {
+    syscomm_msg_prop_value_t *msg = (syscomm_msg_prop_value_t *)args;
+    if (msg->base.is_response) {
+        debug("prop value response received, prop_id=%i, value=%i", msg->prop_id, msg->pvalue);
+        for (int i = 0; i < __menu_controls.child_count; i++) {
+            menu_item_t *ctrl_menu = __menu_controls.children[i];
+            prop_info_t *inf = (prop_info_t *)ctrl_menu->impl;
+            if (inf->id == msg->prop_id) {
+                debug("updated control: %s, value=%s", inf->name, datatype_to_string(inf->datatype, msg->pvalue, 1));
+                inf->pvalue = msg->pvalue;
+                if (menu_state.active_menu == &__menu_controls) {
+                    __select_control(ctrl_menu);
+                }
+                break;
+            }
+        }
+    } else {
+        warn("received prop value request instead of response");
+        syscomm_msg_prop_value_get_rsp_init(&__msg_prop_value);
+        syscomm_rsp(&sys.comm, &__msg_prop_value.base);
+    }
+}
+
+static void __get_props_msg_handler(void *sender, void *args) {
     syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
     if (msg->base.is_response) {
         debug("get props response received, initializing controls menu: groups=%i, props=", msg->prop_count, msg->prop_count);
-
+        int p = 0;
         __init_main_menu();
 
         // init controls menu
@@ -291,6 +343,11 @@ static void __get_props_response(void *sender, void *args) {
 
             menu_item_create_child(group, "back", &__menu_item_back);
         }
+
+         for (p = 0; p < msg->prop_count; p++) {
+            syscomm_msg_prop_value_get_req_init(&__msg_prop_value, msg->props[p].id);
+            syscomm_req(&sys.comm, &__msg_prop_value.base);
+         }
     } else {
         error(CODE_INVALID_DATA, "received get_props request instead of response");
     }
@@ -367,8 +424,9 @@ ticks_t __last_syscomm_msg = 0;
 
 
 code_t menu_start() {
-    // sys_comm_msg_ping_init(&__ping, 0);
-    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_response);
+    // syscomm_msg_ping_init(&__ping, 0);
+    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
+    syscomm_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
     module_comms_init();
 
     menu_show();

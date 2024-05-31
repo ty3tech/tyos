@@ -63,7 +63,7 @@ void syscomm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type);
 code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg);
 code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg);
 code_t syscomm_update(syscomm_t *comm);
-code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
+code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
 void syscomm_msg_handler(syscomm_msg_type_t *type, event_callback_d handler);
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def);
 syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);

@@ -18,12 +18,18 @@ typedef struct __menu_item {
 } menu_item_t;
 
 typedef struct {
+    menu_item_t *root;
     bool menu_active;
     menu_item_t *active_menu;
     int selected_index;
     int menu_scroll;
     void(*load_menu)(menu_item_t *menu);
+    bool(*on_rotate)(int delta);
 } menu_state_t;
+
+
+void menu_state_init(menu_state_t *self, menu_item_t *root, menu_action_t load_menu);
+menu_item_t *menu_nav_back(menu_state_t *menu_state);
 
 
 menu_item_t *menu_item_create(char *title, menu_action_t action);

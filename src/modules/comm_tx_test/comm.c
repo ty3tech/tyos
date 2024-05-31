@@ -52,7 +52,7 @@ code_t comm_get_streams(stream_t **send, stream_t **recv) {
 void comm_start() {
     debug("comm_start");
 
-    sys_comm_msg_ping_init(&ping, 0);
+    syscomm_msg_ping_init(&ping, 0);
 
     // proc_run_async(&mod.proc_rx);
     

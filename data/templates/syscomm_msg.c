@@ -32,10 +32,10 @@ static code_t __dispose(syscomm_msg_t *msg) {
 
 static __attribute__((constructor)) void __syscomm_msg_reg() {
     syscomm_msg_~[name]~_t self = {0};
-    sys_comm_msg_register(&__msg_reg, &self);
+    syscomm_msg_register(&__msg_reg, &self);
 }
 
-void sys_comm_msg_~[name]~_init(syscomm_msg_~[name]~_t *self~[init_args]~) {
-    sys_comm_msg_init(&self->base, &SYSCOMM_MSG_~[^name]~, self);
+void syscomm_msg_~[name]~_init(syscomm_msg_~[name]~_t *self~[init_args]~) {
+    syscomm_msg_init(&self->base, &SYSCOMM_MSG_~[^name]~, self);
     ~[init_assign]~
 }

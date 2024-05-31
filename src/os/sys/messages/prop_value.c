@@ -1,0 +1,86 @@
+#include "t3/sys/messages/prop_value.h"
+#include "t3/log.h"
+
+
+static serialized_fields_t __msg_fields = {
+    .fields = (serialized_field_t[]) {
+        SFIELD("prop_id", DATATYPE_UINT32, sizeof(prop_id_t)),
+        SARRAY("pvalue", DATATYPE_UINT8, sizeof(char)),
+    },
+    .count = 1,
+};
+
+static serialized_fields_t *__get_fields(void *impl) {
+    syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
+    __msg_fields.fields[0].pvalue = &self->prop_id;
+    __msg_fields.fields[1].pvalue = &self->pvalue;
+    if (self->pvalue != NULL && self->prop_id > 0) {
+        prop_t *prop = prop_find(self->prop_id);
+        __msg_fields.fields[1].type = prop->datatype;
+        __msg_fields.fields[1].len = datatype_get_size(prop->datatype, 0, self->pvalue);
+    }
+    return &__msg_fields;
+}
+
+static void __reset(void *impl) {
+    syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
+    self->prop_id = 0;
+}
+
+static void __dispose(void *impl) {
+}
+
+static void __on_deserialized(void *impl) {
+}
+
+runtime_info_t syscomm_msg_prop_value_runtime = {
+    .size = sizeof(syscomm_msg_prop_value_t),
+    .reset = &__reset,
+    .disposable = {
+        .dispose = &__dispose,
+    },
+    .serializable = {
+        .get_fields = &__get_fields,
+        .on_deserialized = &__on_deserialized,
+    }
+};
+
+static syscomm_msg_def_t __msg_def = {
+    .msg_type = &SYSCOMM_MSG_PROP_VALUE,
+    .runtime = &syscomm_msg_prop_value_runtime
+};
+
+static __attribute__((constructor)) void __syscomm_msg_reg() {
+    syscomm_msg_register_def(&__msg_def);
+}
+
+syscomm_msg_prop_value_t *syscomm_msg_prop_value_req_create(prop_id_t prop_id) {
+    syscomm_msg_prop_value_t *self = talloc(sizeof(syscomm_msg_prop_value_t));
+    syscomm_msg_prop_value_req_init(self, prop_id);
+    return self;
+}
+
+void syscomm_msg_prop_value_get_req_init(syscomm_msg_prop_value_t *self, prop_id_t prop_id) {
+    syscomm_msg_init(&self->base, SYSCOMM_MSG_PROP_VALUE);
+    __reset(self);
+    self->prop_id = prop_id;
+}
+
+void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id_t prop_id, void *pvalue) {
+    syscomm_msg_init(&self->base, SYSCOMM_MSG_PROP_VALUE);
+    __reset(self);
+    self->prop_id = prop_id;
+    self->pvalue = pvalue;
+}
+
+void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self) {
+    // TODO: is it necessary to set this here? we end up setting it inside __get_fields...
+    prop_t *prop = prop_find(self->prop_id);
+    if (prop == NULL) {
+        error(CODE_INVALID_PARAM, "prop_id %d not found", self->prop_id);
+        self->pvalue = NULL;
+    } else {
+        self->pvalue = prop->get_value(prop);
+        datatype_get_size(prop->datatype, 0, self->pvalue);
+    }
+}

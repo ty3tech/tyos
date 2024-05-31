@@ -12,6 +12,7 @@
 #include "t3/sys/messages.h"
 #include "t3/gui/menu.h"
 
+
 typedef struct {
     module_t base;
     uart_t *comm_uart;

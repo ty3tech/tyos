@@ -15,3 +15,4 @@ extern id32_t SYSCOMM_MSG_ACK;
 extern id32_t SYSENV_T3;
 extern id32_t SYSENV_ARGON;
 extern id32_t SYSENV_CINCO;
+extern id32_t SYSCOMM_MSG_PROP_VALUE;

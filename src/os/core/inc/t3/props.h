@@ -63,7 +63,8 @@ prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
     void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value));
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value));
-prop_t *prop_find(prop_id_t id, char *name, prop_id_t group);
+prop_t *prop_find(prop_id_t id);
+prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, search_combine_t search_combine);
 void *prop_get_value(prop_t *self);
 void prop_set_value(prop_t *self, void *value);
 prop_t **prop_all(len_t *count);

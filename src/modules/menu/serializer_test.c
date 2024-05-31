@@ -161,11 +161,11 @@ static void __on_serializer_job_finished(void *sender, void *args) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *msg = serializer_get_obj(&__serializer, MSG_START_OFFSET);
     debug("serializer rx_job finished, job_id=%i, size=%i", serializer->rx_job.id, serializer->rx_job.size);
-    sys_comm_msg_received(&sys.comm, msg);
+    syscomm_msg_received(&sys.comm, msg);
     serializer_reset_job(&__serializer, &__serializer.rx_job);
 }
 
-static void __get_props_response(void *sender, void *args) {
+static void __get_props_msg_handler(void *sender, void *args) {
     syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
     if (msg->base.is_response) {
         debug("get props response received, count=%i", msg->prop_count);
@@ -190,7 +190,7 @@ void test_serializer() {
     event_subscribe(&__serializer.on_async_read_field, &__on_async_read_field);
     event_subscribe(&__serializer.on_job_finished, &__on_serializer_job_finished);
 
-    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_response);
+    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
 
     syscomm_msg_get_props_req_init(&__msg);
     syscomm_msg_get_props_rsp(&__msg);

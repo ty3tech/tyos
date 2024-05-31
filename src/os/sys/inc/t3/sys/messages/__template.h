@@ -11,6 +11,6 @@ typedef struct {
 } syscomm_msg_TEMPLATE_t;
 
 
-syscomm_msg_TEMPLATE_t *sys_comm_msg_TEMPLATE_req_create(int TEMPLATE_FIELD);
-void sys_comm_msg_TEMPLATE_req_init(syscomm_msg_TEMPLATE_t *self, int TEMPLATE_FIELD);
-void sys_comm_msg_TEMPLATE_rsp_init(syscomm_msg_TEMPLATE_t *self, int TEMPLATE_FIELD);
+syscomm_msg_TEMPLATE_t *syscomm_msg_TEMPLATE_req_create(int TEMPLATE_FIELD);
+void syscomm_msg_TEMPLATE_req_init(syscomm_msg_TEMPLATE_t *self, int TEMPLATE_FIELD);
+void syscomm_msg_TEMPLATE_rsp_init(syscomm_msg_TEMPLATE_t *self, int TEMPLATE_FIELD);

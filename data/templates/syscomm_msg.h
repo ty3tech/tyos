@@ -10,4 +10,4 @@ typedef struct {
 } syscomm_msg_~[name]~_t;
 
 
-void sys_comm_msg_~[name]~_init(syscomm_msg_~[name]~_t *self~[init_args]~);
+void syscomm_msg_~[name]~_init(syscomm_msg_~[name]~_t *self~[init_args]~);

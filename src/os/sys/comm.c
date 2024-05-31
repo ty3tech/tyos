@@ -288,7 +288,7 @@ static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
 static void __on_syscomm_irq_rx(void *sender, void *args) {
     // irq_disable(sys.comm.recv->irq_rx);
     __syscomm_msg_deserialize_async(&__msg_serializer);
-    // sys_comm_receive(&sys.comm);
+    // syscomm_receive(&sys.comm);
     // irq_enable(sys.comm.recv->irq_rx);
 }
 
@@ -296,7 +296,7 @@ static void __on_serializer_job_finished(void *sender, void *args) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
     debug("serializer rx_job finished, job_id=%i, size=%i", serializer->rx_job.id, serializer->rx_job.size);
-    sys_comm_msg_received(&sys.comm, msg);
+    syscomm_msg_received(&sys.comm, msg);
     serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
 }
 
@@ -486,7 +486,7 @@ static code_t __syscomm_receive(syscomm_t *comm) {
         return CODE_INVALID_DATA;
     }
 
-    code_t result = sys_comm_msg_received(comm, msg);
+    code_t result = syscomm_msg_received(comm, msg);
 
     if (msg->was_allocated) {
         __syscomm_msg_dispose(msg);
@@ -586,8 +586,8 @@ void syscomm_msg_handler(syscomm_msg_type_t *type, event_callback_d handler) {
     event_manager_subscribe(&sys.comm.rx_events, type, handler);
 }
 
-__attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
-    debug("sys_comm_msg[%i] received", msg->id);
+__attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
+    debug("syscomm_msg[%i] received", msg->id);
 
 #ifdef REQUIRE_ACKS
     if (msg->type == SYSCOMM_MSG_ACK) {

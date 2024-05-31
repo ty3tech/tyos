@@ -97,9 +97,9 @@ runtime_info_t prop_runtime = {
 
 static serialized_fields_t __prop_group_fields = {
     .fields = (serialized_field_t[]) {
-        SFIELD("id", DATATYPE_UINT32, sizeof(prop_id_t), 1),
-        SFIELD("name", DATATYPE_STRING, sizeof(char), 0),
-        SFIELD("prop_count", DATATYPE_UINT32, sizeof(len_t), 1),
+        SFIELD("id", DATATYPE_UINT32, sizeof(prop_id_t)),
+        SARRAY("name", DATATYPE_STRING, sizeof(char)),
+        SFIELD("prop_count", DATATYPE_UINT32, sizeof(len_t)),
         // SFIELD("prop_count", DATATYPE_LEN32, sizeof(len_t), 1),
         // SFIELD("props", DATATYPE_OBJECT, sizeof(prop_id_t), 0),
     },
@@ -193,23 +193,74 @@ prop_t *prop_group_find(prop_group_t *self, prop_id_t id, char *name) {
     return NULL;
 }
 
-prop_t *prop_find(prop_id_t id, char *name, prop_id_t group) {
+prop_t *__prop_find_in_group(prop_group_t *self, prop_id_t id, char *name) {
+    for (int i = 0; i < self->prop_count; i++) {
+        if (self->props[i]->id == id || strcmp(self->props[i]->name, name) == 0) {
+            return self->props[i];
+        }
+    }
+
+    return NULL;
+}
+
+prop_t *prop_find(prop_id_t prop_id) {
+    if (!hashtable_is_initialized(&__props)) {
+        return NULL;
+    } else {
+        return hashtable_get(&__props, &prop_id);
+    }
+}
+
+prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, search_combine_t search_combine) {
+    if (!hashtable_is_initialized(&__props)) {
+        return NULL;
+    }
+    
     prop_t *result = NULL;
 
-    if (group > 0) {
-        prop_group_t *grp = hashtable_get(&__groups, &group);
-        if (grp != NULL) {
-            result = prop_group_find(grp, id, name);
-        }
-    } else {
-        void **values = hashtable_values(&__groups);
-        len_t count = hashtable_len(&__groups);
+    if (result == NULL && prop_id > 0) {
+        result = hashtable_get(&__props, &prop_id);
 
-        for (int i = 0; i < count; i++) {
-            prop_group_t *grp = values[i];
-            result = prop_group_find(grp, id, name);
-            if (result != NULL) {
-                break;
+        if (search_combine == SEARCH_COMBINE_AND && result == NULL) {
+            return NULL;
+        }
+    }
+
+    if (prop_name != NULL) {
+        if (search_combine == SEARCH_COMBINE_AND || 
+            (search_combine == SEARCH_COMBINE_OR && result == NULL)) {
+            // find by name (case sensitive)
+            void **values = hashtable_values(&__props);
+            len_t count = hashtable_len(&__props);
+
+            for (int i = 0; i < count; i++) {
+                prop_t *prop = values[i];
+                if (strcmp(prop->name, prop_name) == 0) {
+                    result = prop;
+                    break;
+                }
+            }
+
+            if (search_combine == SEARCH_COMBINE_AND && result == NULL) {
+                return NULL;
+            }
+        }
+    }
+
+    if (group_id > 0) {
+        if (search_combine == SEARCH_COMBINE_AND || 
+            (search_combine == SEARCH_COMBINE_OR && result == NULL)) {
+            if (result == NULL) {
+                // find in group
+                prop_group_t *grp = hashtable_get(&__groups, &group_id);
+                if (grp != NULL) {
+                    result = __prop_find_in_group(grp, prop_id, prop_name);
+                }
+            } else if (search_combine == SEARCH_COMBINE_AND) {
+                // check if found prop is in group
+                if (result->group_id != group_id) {
+                    result = NULL;
+                }
             }
         }
     }

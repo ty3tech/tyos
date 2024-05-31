@@ -39,9 +39,6 @@ typedef enum {
 
     DATATYPE_FLOAT32,
     DATATYPE_FLOAT64,
-    DATATYPE_FLOAT = DATATYPE_FLOAT32,
-    DATATYPE_SINGLE = DATATYPE_FLOAT32,
-    DATATYPE_DOUBLE = DATATYPE_FLOAT64,
 
     DATATYPE_CURRENCY,
 
@@ -101,6 +98,8 @@ typedef struct {
 
 len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
 bool datatype_is_len(datatype_t datatype);
+bool datatype_is_int(datatype_t datatype);
+bool datatype_is_float(datatype_t datatype);
 len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
 len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);
 char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
