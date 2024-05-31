@@ -326,11 +326,11 @@ ticks_t __last_syscomm_msg = 0;
 
 code_t menu_start() {
     // sys_comm_msg_ping_init(&__ping, 0);
-    // module_comms_init();
+    module_comms_init();
 
-    // menu_show();
+    menu_show();
 
-    test_serializer();
+    // test_serializer();
     
     return CODE_SUCCESS;
 }

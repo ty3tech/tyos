@@ -12,6 +12,7 @@ typedef struct {
 
 typedef struct {
     struct __serialized_fields *(*get_fields)(void *impl);
+    void(*on_deserialized)(void *impl);
     // void *impl;
 } serializable_t;
 

@@ -17,13 +17,14 @@ static void __get_props_response(void *sender, void *args) {
 
 }
 
-syscomm_msg_get_props_t __get_props = {0};
+// syscomm_msg_get_props_t __get_props = {0};
 
 
 void module_comms_init() {
     // syscomm_msg_handler(SYSCOMM_MSG_ENUM_CTRLS, &__enum_ctrls_response);
     syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_response);
     
-    syscomm_msg_get_props_req(&__get_props);
-    syscomm_req(&sys.comm, &__get_props.base);
+    syscomm_msg_get_props_t *__get_props = syscomm_msg_get_props_req_create();
+    // syscomm_msg_get_props_req_init(__get_props);
+    syscomm_req(&sys.comm, &__get_props->base);
 }

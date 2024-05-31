@@ -33,6 +33,10 @@ static serialized_fields_t *__get_fields(void *impl) {
 static void __dispose(void *impl) {
     syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
     
+    for (int i = 0; i < self->group_count; i++) {
+        tfree(self->groups[i].props, sizeof(prop_t*) * self->groups[i].prop_count);
+    }
+    
     tfree(self->groups, sizeof(prop_group_t) * self->group_count);
     tfree(self->props, sizeof(prop_t) * self->prop_count);
 }
@@ -45,6 +49,22 @@ static void __reset(void *impl) {
     self->props = NULL;
 }
 
+static void __on_deserialized(void *impl) {
+    // TODO: necessary?
+    syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
+    int i, f;
+
+    for (i = 0; i < self->group_count; i++) {
+        self->groups[i].props = talloc(sizeof(prop_t*) * self->groups[i].prop_count);
+        int ig = 0;
+        for (f = 0; f < self->prop_count; f++) {
+            if (self->props[f].group_id == self->groups[i].id) {
+                self->groups[i].props[ig++] = &self->props[f];
+            }
+        }
+    }
+}
+
 runtime_info_t syscomm_msg_get_props_runtime = {
     .size = sizeof(syscomm_msg_get_props_t),
     .reset = &__reset,
@@ -53,6 +73,7 @@ runtime_info_t syscomm_msg_get_props_runtime = {
     },
     .serializable = {
         .get_fields = &__get_fields,
+        .on_deserialized = NULL,
     }
 };
 
@@ -60,7 +81,14 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
     syscomm_msg_register_def(&__msg_def);
 }
 
-void syscomm_msg_get_props_req(syscomm_msg_get_props_t *self) {
+syscomm_msg_get_props_t *syscomm_msg_get_props_req_create() {
+    syscomm_msg_get_props_t *self = talloc(sizeof(syscomm_msg_get_props_t));
+    syscomm_msg_get_props_req_init(self);
+    self->base.was_allocated = true;
+    return self;
+}
+
+void syscomm_msg_get_props_req_init(syscomm_msg_get_props_t *self) {
     syscomm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
     self->group_count = 0;
     self->groups = NULL;

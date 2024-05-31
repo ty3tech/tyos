@@ -37,8 +37,8 @@ fi
 
 chmod +x "$GTRPAL_TOOLS"/*.sh
 
-eval $(ssh-agent -s)
-ssh-add
+eval "$(ssh-agent -s)"
+# ssh-add
 
 export GTRPAL_INITIALIZED=1
 

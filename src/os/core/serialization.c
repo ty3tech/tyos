@@ -30,6 +30,7 @@ static void __reset_job_fields(serializer_job_fields_t *job_fields) {
     job_fields->fields = NULL;
     job_fields->parent = NULL;
     job_fields->cur_obj = NULL;
+    job_fields->cur_field_is_array = false;
     job_fields->cur_field_index = 0;
     job_fields->cur_field_pos = 0;
     job_fields->cur_field_size = 0;
@@ -69,6 +70,7 @@ static void __reset_job(serializer_t *self, serializer_job_t *job) {
     job->size = 0;
     job->is_finished = false;
     job->start_ticks = 0;
+    job->runtime_obj = NULL;
 
     // reset any hierarchical fields left over from previous rx_job (should already be cleaned up)
     while (job->job_fields->parent != NULL) {
@@ -122,6 +124,10 @@ static code_t __add_job_field(serializer_t *self, serializer_job_t *job, seriali
     job_fields->fields[job_fields->count++] = field;
     // TODO: keep track of allocated fields and free when done?
     return CODE_SUCCESS;
+}
+
+len_t runtime_obj_size(runtime_obj_t *runtime_obj) {
+    return serialized_fields_size(runtime_obj->runtime->serializable.get_fields(runtime_obj->impl));
 }
 
 len_t serialized_fields_size(serialized_fields_t *fields) {
@@ -232,6 +238,21 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
         info("serializer[%i].write: skipping empty field=%s", self->tx_job.id, field_name);
         return CODE_SUCCESS;
     }
+}
+
+code_t serializer_begin_write_obj(serializer_t *self, runtime_obj_t *runtime_obj) {
+    serialized_fields_t *fields = runtime_obj->runtime->serializable.get_fields(runtime_obj->impl);
+    if (fields == NULL) {
+        return error(CODE_NULL_REF, "serializer[%i].begin_write_obj: ERROR: fields is NULL", self->tx_job.id);
+    } else if (fields->count < 1) {
+        return error(CODE_INVALID_DATA, "serializer[%i].begin_write_obj: ERROR: fields count=%i < 1", self->tx_job.id, fields->count);
+    } else if (serializer_begin_write(self, serialized_fields_size(fields)) != CODE_SUCCESS) {
+        return error(CODE_INVALID_STATE, "serializer[%i].begin_write_obj: ERROR: failed to begin write", self->tx_job.id);
+    }
+
+    self->tx_job.runtime_obj = runtime_obj;
+
+    return serializer_write_fields(self, fields);
 }
 
 code_t serializer_begin_write(serializer_t *self, len_t size) {
@@ -386,6 +407,10 @@ code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields) 
     return result;
 }
 
+code_t serializer_write_obj(serializer_t *self, runtime_obj_t *runtime_obj) {
+    return serializer_write_fields(self, runtime_obj->runtime->serializable.get_fields(runtime_obj->impl));
+}
+
 
 
 //======== READ ==================================================
@@ -437,9 +462,11 @@ begin_field:
                     // self->rx_job.job_fields->cur_field_size = datatype_calc_size(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data, member_size);
                     self->rx_job.job_fields->cur_array_remain = dt_len;
                     __reset_next_len(self, &self->rx_job);
+                    self->rx_job.job_fields->cur_field_is_array = true;
                     // debug("calculated size %i for field %s based on len=%i, member_size=%i", self->rx_job.cur_field_size, cur_field->name, dt_len, member_size);
                 } else {
                     self->rx_job.job_fields->cur_array_remain = 1;
+                    self->rx_job.job_fields->cur_field_is_array = false;
                 }
 
                 if (self->rx_job.job_fields->cur_array_remain == 0) {
@@ -468,6 +495,10 @@ begin_string:
                             goto next_field;
                         } else {
                             debug("serializer[%i].begin_field: %s", self->rx_job.id, cur_field->name);
+                            // allocate memory for the string
+                            *(char**)cur_field->pvalue = talloc(len + 1);
+                            cur_field->pvalue = *(char**)cur_field->pvalue;
+                            memset(cur_field->pvalue, 0, len + 1);
                             // go to end of loop to ensure we check for available data before reading again
                             goto end_loop;
                         }
@@ -477,8 +508,14 @@ begin_obj:
                         // determine if we're at the beginning of an object or an array of objects
                         if (self->rx_job.job_fields->cur_obj == NULL) {
                             // set the current object pointer to the beginning of the object (first field)
-                            self->rx_job.job_fields->cur_obj = cur_field->pvalue;
-                            // self->rx_job.job_fields->cur_obj = self->data->buf + self->rx_job.pos;
+                            if (self->rx_job.job_fields->cur_field_is_array) {
+                                void *mem = talloc(cur_field->size * self->rx_job.job_fields->cur_array_remain);
+                                *(ptr_t*)cur_field->pvalue = mem;
+                                self->rx_job.job_fields->cur_obj = *(ptr_t*)cur_field->pvalue;
+                                // self->rx_job.job_fields->cur_obj = cur_field->pvalue;// *(ptr_t*)cur_field->pvalue;
+                            } else {
+                                self->rx_job.job_fields->cur_obj = cur_field->pvalue;
+                            }
                         } else {
                             // else we're in an array of objects, move the pointer forward  
                             self->rx_job.job_fields->cur_obj += self->rx_job.job_fields->cur_field_size;
@@ -564,6 +601,9 @@ next_field:
                             if (self->rx_job.job_fields->cur_array_remain > 0) {
                                 // we're iterating over an array of objects, move the pointer forward
                                 cur_field = self->rx_job.job_fields->fields[self->rx_job.job_fields->cur_field_index];
+                                if (cur_field->runtime_obj->runtime->serializable.on_deserialized != NULL) {
+                                    cur_field->runtime_obj->runtime->serializable.on_deserialized(self->rx_job.job_fields->cur_obj);
+                                }
                                 goto begin_obj;
                             } else {
                                 self->rx_job.job_fields->cur_obj = NULL;
@@ -658,6 +698,20 @@ static code_t __serializer_read(serializer_t *self, const char *field_name, data
     }
 }
 
+code_t serializer_begin_read_obj(serializer_t *self, runtime_obj_t *runtime_obj) {
+    serialized_fields_t *fields = runtime_obj->runtime->serializable.get_fields(runtime_obj->impl);
+    if (fields == NULL) {
+        return error(CODE_NULL_REF, "serializer[%i].begin_read_obj: ERROR: fields is NULL", self->tx_job.id);
+    } else if (fields->count < 1) {
+        return error(CODE_INVALID_DATA, "serializer[%i].begin_read_obj: ERROR: fields count=%i < 1", self->tx_job.id, fields->count);
+    } else if (serializer_begin_read(self) != CODE_SUCCESS) {
+        return error(CODE_INVALID_STATE, "serializer[%i].begin_read_obj: ERROR: failed to begin read", self->tx_job.id);
+    }
+
+    self->rx_job.runtime_obj = runtime_obj;
+    return serializer_read_fields(self, fields);
+}
+
 code_t serializer_begin_read(serializer_t *self) {
     if (self->reader == NULL) {
         return error(CODE_NULL_REF, "serializer[%i].begin_read: ERROR: reader is NULL", self->rx_job.id);
@@ -741,44 +795,46 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
 }
 
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
-    // if (field->type == DATATYPE_OBJECT) {
-    //         len_t len = 1;
-    //         if (self->rx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
-    //             // if it is an array of objects, ensure it is non-zero
-    //             len = datatype_get_len(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data);
-    //             __reset_next_len(self);
-    //         }
+    
+    if (self->is_async) {
+        return __add_job_field(self, &self->rx_job, self->rx_job.job_fields, field, 1);
+    } else {
+        // TODO: verify this object logic is correct in non-async mode...
+        if (field->type == DATATYPE_OBJECT) {
+            len_t len = 1;
+            if (self->rx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
+                // if it is an array of objects, ensure it is non-zero
+                len = datatype_get_len(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data);
+                __reset_next_len(self, &self->rx_job);
+            }
 
-    //         if (len > 0 && (ptr_t)field->pvalue != NULL) {
-    //             if (field->runtime_obj != NULL) {
-    //                 serialized_fields_t *fields = field->runtime_obj->runtime->serializable.get_fields(field->runtime_obj->impl);
-    //                 if (fields != NULL) {
-    //                     debug("begin reading object field %s", field->name);
-    //                     code_t result = 0;
+            if (len > 0 && (ptr_t)field->pvalue != NULL) {
+                if (field->runtime_obj != NULL) {
+                    serialized_fields_t *fields = field->runtime_obj->runtime->serializable.get_fields(field->runtime_obj->impl);
+                    if (fields != NULL) {
+                        debug("begin reading object field %s", field->name);
+                        code_t result = 0;
 
-    //                     result = serializer_read_fields(self, fields);
+                        result = serializer_read_fields(self, fields);
 
-    //                     if (result != CODE_SUCCESS) {
-    //                         return error(result, "serializer[%i].read_field: ERROR: failed to read object field %s", self->rx_job.id, field->name);
-    //                     }
+                        if (result != CODE_SUCCESS) {
+                            return error(result, "serializer[%i].read_field: ERROR: failed to read object field %s", self->rx_job.id, field->name);
+                        }
 
-    //                     return result;
-    //                 } else {
-    //                     error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but fields is NULL", self->rx_job.id, field->name);
-    //                 }
-    //             } else {
-    //                 error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but serializable is NULL", self->rx_job.id, field->name);
-    //             }
-    //         } else {
-    //             info("serializer[%i].read_field: skipping NULL object field=%s", self->rx_job.id, field->name);
-    //         }
-    // } else {
-        if (self->is_async) {
-            return __add_job_field(self, &self->rx_job, self->rx_job.job_fields, field, 1);
+                        return result;
+                    } else {
+                        error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but fields is NULL", self->rx_job.id, field->name);
+                    }
+                } else {
+                    error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but serializable is NULL", self->rx_job.id, field->name);
+                }
+            } else {
+                info("serializer[%i].read_field: skipping NULL object field=%s", self->rx_job.id, field->name);
+            }
         } else {
             return serializer_read(self, field->name, field->type, field->pvalue, field->size);
         }
-    // }
+    }
 }
 
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
@@ -793,9 +849,17 @@ code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
     return result;
 }
 
+code_t serializer_read_obj(serializer_t *self, runtime_obj_t *runtime_obj) {
+    return serializer_read_fields(self, runtime_obj->runtime->serializable.get_fields(runtime_obj->impl));
+}
+
 code_t serializer_end_read(serializer_t *self) {
     if (self->state != SERIALIZER_STATE_READ && self->state != SERIALIZER_STATE_BEGIN_READ) {
         return error(CODE_INVALID_STATE, "serializer[%i].error: invalid state=%i", self->rx_job.id, self->state);
+    }
+
+    if (self->rx_job.runtime_obj != NULL && self->rx_job.runtime_obj->runtime->serializable.on_deserialized != NULL) {
+        self->rx_job.runtime_obj->runtime->serializable.on_deserialized(self->rx_job.runtime_obj->impl);
     }
 
     self->state = SERIALIZER_STATE_IDLE;

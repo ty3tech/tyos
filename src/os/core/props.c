@@ -87,6 +87,7 @@ runtime_info_t prop_runtime = {
     .reset = &__prop_reset,
     .serializable = {
         .get_fields = &__prop_get_fields,
+        .on_deserialized = NULL,
     },
     .disposable = {
         .dispose = &__prop_dispose,
@@ -142,6 +143,7 @@ runtime_info_t prop_group_runtime = {
     .reset = &__prop_group_reset,
     .serializable = {
         .get_fields = &__prop_group_get_fields,
+        .on_deserialized = NULL,
     },
     .disposable = {
         .dispose = &__prop_group_dispose,

@@ -13,12 +13,6 @@
 #define SYSCOMM_MSG_CTOR_PRI 2000
 
 
-// typedef enum {
-//     SYSCOMM_MSG_NONE,
-//     SYSCOMM_MSG_PING,
-//     #include "t3/sys/messages/__generated.h",
-//     SYSCOMM_MSG_UNKNOWN,
-// } syscomm_msg_type_t;
 
 struct __syscomm_msg;
 
@@ -49,6 +43,7 @@ typedef struct __syscomm_msg {
     syscomm_msg_type_t type;
     ticks_t timestamp;
     bool is_response;
+    bool was_allocated;
 } syscomm_msg_t;
 
 typedef struct {

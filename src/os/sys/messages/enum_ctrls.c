@@ -12,6 +12,7 @@ runtime_info_t syscomm_msg_enum_ctrls_runtime = {
     },
     .serializable = {
         .get_fields = &__get_fields,
+        .on_deserialized = NULL,
     }
 };
 

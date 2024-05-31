@@ -11,6 +11,7 @@ static runtime_info_t __syscomm_msg_ack_runtime = {
     },
     .serializable = {
         .get_fields = &__get_fields,
+        .on_deserialized = NULL,
     }
 };
 

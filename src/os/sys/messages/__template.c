@@ -11,6 +11,7 @@ runtime_info_t syscomm_msg_TEMPLATE_runtime = {
     },
     .serializable = {
         .get_fields = &__get_fields,
+        .on_deserialized = NULL,
     }
 };
 

@@ -50,6 +50,7 @@ typedef struct __serialized_fields {
 typedef struct __serializer_job_fields {
     serialized_field_t **fields;
     len_t count;
+    bool cur_field_is_array;
     len_t cur_array_remain;
     int cur_field_index;
     struct __serializer_job_fields *parent;
@@ -64,6 +65,7 @@ typedef struct {
     len_t pos;
     len_t size;
     serializer_job_fields_t *job_fields;
+    runtime_obj_t *runtime_obj;
     bool is_finished;
     ticks_t start_ticks;
 } serializer_job_t;
@@ -84,6 +86,7 @@ typedef struct {
 
 
 len_t serialized_fields_size(serialized_fields_t *fields);
+len_t runtime_obj_size(runtime_obj_t *runtime_obj);
 
 void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer);
 void *serializer_get_obj(serializer_t *self, len_t start_offset);
@@ -93,6 +96,7 @@ void serializer_finish_job(serializer_t *self, serializer_job_t *job);
 
 bool serializer_is_writing(serializer_t *self);
 code_t serializer_begin_write(serializer_t *self, len_t size);
+code_t serializer_begin_write_obj(serializer_t *self, runtime_obj_t *runtime_obj);
 code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size, len_t len);
 code_t serializer_write_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields);
@@ -100,8 +104,10 @@ code_t serializer_end_write(serializer_t *self);
 
 bool serializer_is_reading(serializer_t *self);
 code_t serializer_begin_read(serializer_t *self);
+code_t serializer_begin_read_obj(serializer_t *self, runtime_obj_t *runtime_obj);
 code_t serializer_continue_read(serializer_t *self);
 code_t serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size);
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields);
+code_t serializer_read_obj(serializer_t *self, runtime_obj_t *runtime_obj);
 code_t serializer_end_read(serializer_t *self);
