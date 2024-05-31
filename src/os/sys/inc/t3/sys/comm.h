@@ -11,8 +11,7 @@
 
 
 #define SYSCOMM_MSG_CTOR_PRI 2000
-
-
+// #define REQUIRE_ACKS
 
 struct __syscomm_msg;
 
@@ -49,7 +48,11 @@ typedef struct __syscomm_msg {
 typedef struct {
     runtime_info_t *runtime;
     syscomm_msg_type_t *msg_type;
+#ifdef REQUIRE_ACKS
+    bool requires_ack;
+#endif
 } syscomm_msg_def_t;
+
 
 extern runtime_info_t syscomm_msg_runtime;
 
@@ -57,14 +60,10 @@ extern runtime_info_t syscomm_msg_runtime;
 void syscomm_init(syscomm_t *comm);
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv);
 void syscomm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type);
-// code_t syscomm_send(syscomm_t *comm, syscomm_msg_t *msg);
 code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg);
 code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg);
-// code_t __syscomm_receive(syscomm_t *comm);
 code_t syscomm_update(syscomm_t *comm);
 code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
-// bytes_t *syscomm_msg_serialize(syscomm_msg_t *msg, serializer_t *serializer);
-// syscomm_msg_t *syscomm_msg_deserialize(serializer_t *serializer);
 void syscomm_msg_handler(syscomm_msg_type_t *type, event_callback_d handler);
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def);
 syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);

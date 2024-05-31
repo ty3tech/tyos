@@ -213,8 +213,6 @@ static len_t __calc_msg_size(syscomm_msg_def_t *def, syscomm_msg_t *msg) {
 }
 
 static code_t __async_read_field(serializer_t *serializer, serialized_field_t *field) {
-    // debug("__async_read_field: type=%i, name=%s", field->type, field->name);
-
     if (field->name == __msg_header_field.name) {
         id32_t header = (id32_t)*(unsigned int*)field->pvalue;
         debug("verifying magic header %x == %x", header, __magic_header);
@@ -272,7 +270,6 @@ static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
     if (serializer->state == SERIALIZER_STATE_IDLE) {
         debug("beginning async syscomm msg read");
         
-        // syscomm_msg_t *msg = &__receive_head;
         syscomm_msg_t *msg = serializer_get_obj(serializer, MSG_START_OFFSET);
 
         __syscomm_msg_reset(msg);
@@ -319,9 +316,9 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
     comm->send = send;
     comm->recv = recv;
 
-    // bin_stream_init(&__serializer_stream, &__serializer_data, NULL, true);
     serializer_init(&__msg_serializer, NULL, sys.comm.recv, sys.comm.send);
 
+    // TODO: sort out these options (non-async, IRQ, etc.)
     // if (comm->use_irq_receive && comm->recv->irq_rx != NULL) {
     //     comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
         
@@ -591,6 +588,7 @@ void syscomm_msg_handler(syscomm_msg_type_t *type, event_callback_d handler) {
 __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
     debug("sys_comm_msg[%i] received", msg->id);
 
+#ifdef REQUIRE_ACKS
     if (msg->type == SYSCOMM_MSG_ACK) {
         syscomm_msg_ack_t *ack = (syscomm_msg_ack_t*)msg;
         debug("received ack message, ack_msg_id=%i", ack->ack_msg_id);
@@ -618,24 +616,26 @@ __attribute__((weak)) code_t sys_comm_msg_received(syscomm_t *comm, syscomm_msg_
             //     }
             // }
         } else {
-            error(CODE_INVALID_STATE, "received ack for message id=%i byt __tx_queue is empty", ack->ack_msg_id);
+            return error(CODE_INVALID_STATE, "received ack for message id=%i byt __tx_queue is empty", ack->ack_msg_id);
         }
-    } else {
-        // TODO: only ack certain messages? add a flag to the message type?
-        // syscomm_ack(comm, msg);
+        return CODE_SUCCESS;
+    } 
 
-        // specific msg type handlers
-        event_manager_emit(&comm->rx_events, &msg->type, comm, msg);
+    // TODO: only ack certain messages? add a flag to the message type?
+    syscomm_ack(comm, msg);
+#endif
 
-        // handle any known system messages?
-        // if (msg->type == SYSCOMM_MSG_PING) {
-        //     syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)msg;
-        //     debug("received ping message, cnt=%i", ping->ping_cnt);
-        // }
+    // specific msg type handlers
+    event_manager_emit(&comm->rx_events, &msg->type, comm, msg);
 
-        // global msg handler
-        event_emit(&comm->on_msg_receive, comm, msg);
-    }
+    // handle any known system messages?
+    // if (msg->type == SYSCOMM_MSG_PING) {
+    //     syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)msg;
+    //     debug("received ping message, cnt=%i", ping->ping_cnt);
+    // }
+
+    // global msg handler
+    event_emit(&comm->on_msg_receive, comm, msg);
     
     return CODE_SUCCESS;
 }

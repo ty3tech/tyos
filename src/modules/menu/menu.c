@@ -324,8 +324,17 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 syscomm_msg_ping_t __ping = {0};
 ticks_t __last_syscomm_msg = 0;
 
+static void __get_props_response(void *sender, void *args) {
+    syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
+    if (msg->base.is_response) {
+        debug("get props response received, count=%i", msg->prop_count);
+    }
+
+}
+
 code_t menu_start() {
     // sys_comm_msg_ping_init(&__ping, 0);
+    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_response);
     module_comms_init();
 
     menu_show();

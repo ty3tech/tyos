@@ -661,7 +661,12 @@ end_loop:
 
     if (self->rx_job.is_finished || self->rx_job.pos >= (self->rx_job.size - 1)) {
 finish:
-        debug("serializer[%i].read_available: reached end of data, pos=%i, size=%i", self->rx_job.id, self->rx_job.pos, self->rx_job.size);
+        if ((self->rx_job.pos + 1) < self->rx_job.size) {
+            warn("serializer[%i].read_available: WARNING: job finished before reaching end of data, pos=%i, size=%i", self->rx_job.id, self->rx_job.pos, self->rx_job.size);
+        } else {
+            debug("serializer[%i].read_available: job finished successfully at end of data, pos=%i, size=%i", self->rx_job.id, self->rx_job.pos, self->rx_job.size);
+        }
+
         self->rx_job.is_finished = true;
         result = serializer_end_read(self);
         event_emit(&self->on_job_finished, self, self->data->buf);
@@ -858,11 +863,11 @@ code_t serializer_end_read(serializer_t *self) {
         return error(CODE_INVALID_STATE, "serializer[%i].error: invalid state=%i", self->rx_job.id, self->state);
     }
 
+    self->state = SERIALIZER_STATE_IDLE;
+
     if (self->rx_job.runtime_obj != NULL && self->rx_job.runtime_obj->runtime->serializable.on_deserialized != NULL) {
         self->rx_job.runtime_obj->runtime->serializable.on_deserialized(self->rx_job.runtime_obj->impl);
     }
-
-    self->state = SERIALIZER_STATE_IDLE;
 
     return CODE_SUCCESS;
 }
