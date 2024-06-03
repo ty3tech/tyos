@@ -50,6 +50,7 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 syscomm_msg_TEMPLATE_t *syscomm_msg_TEMPLATE_req_create(int TEMPLATE_FIELD) {
     syscomm_msg_TEMPLATE_t *self = talloc(sizeof(syscomm_msg_TEMPLATE_t));
     syscomm_msg_TEMPLATE_req_init(self, SYSCOMM_MSG_TEMPLATE);
+    self->base.was_allocated = true;
     return self;
 }
 

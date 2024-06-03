@@ -55,6 +55,7 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 syscomm_msg_error_t *syscomm_msg_error_req_create(syscomm_msg_id_t req_msg_id, code_t error_code, char *error_msg) {
     syscomm_msg_error_t *self = talloc(sizeof(syscomm_msg_error_t));
     syscomm_msg_error_req_init(self, req_msg_id, error_code, error_msg);
+    self->base.was_allocated = true;
     return self;
 }
 

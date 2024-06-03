@@ -13,7 +13,7 @@ static serialized_fields_t __msg_fields = {
 static serialized_fields_t *__get_fields(void *impl) {
     syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
     __msg_fields.fields[0].pvalue = &self->prop_id;
-    __msg_fields.fields[1].pvalue = &self->pvalue;
+    __msg_fields.fields[1].pvalue = self->pvalue;
     if (self->pvalue != NULL && self->prop_id > 0) {
         prop_t *prop = prop_find(self->prop_id);
         __msg_fields.fields[1].type = prop->datatype;
@@ -57,6 +57,7 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
 syscomm_msg_prop_value_t *syscomm_msg_prop_value_get_req_create(prop_id_t prop_id) {
     syscomm_msg_prop_value_t *self = talloc(sizeof(syscomm_msg_prop_value_t));
     syscomm_msg_prop_value_get_req_init(self, prop_id);
+    self->base.was_allocated = true;
     return self;
 }
 
