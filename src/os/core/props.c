@@ -3,8 +3,6 @@
 #include "t3/shared/hash.h"
 
 
-#define EXT_PROP_START_ID 1000000
-
 prop_group_t def_prop_grp = {
     .id = PROP_GROUP_DEF_ID,
     .name = "default",
@@ -355,10 +353,15 @@ ext_prop_group_t *prop_group_register_ext(prop_group_t *group) {
     __verify_hashtable(__ext_groups, sizeof(ext_prop_group_t));
 
     prop_group_t *new_group = (prop_group_t*)talloc(sizeof(prop_group_t));
-    memcpy(new_group, group, sizeof(prop_group_t));
-    new_group->id = EXT_PROP_START_ID + group->id;
+    new_group->id = group->id;
+    new_group->name = group->name;
+    new_group->prop_count = group->prop_count;
+    new_group->props = NULL;
+    new_group->impl = NULL;
 
     ext_prop_group_t *ext_group = talloc(sizeof(ext_prop_group_t));
+    ext_group->group = new_group;
+    ext_group->ext_props = NULL;
 
     hashtable_insert(__ext_groups, &new_group->id, ext_group);
 

@@ -37,6 +37,15 @@
 
 static syscomm_msg_prop_value_t __msg_prop_value = {0};
 
+menu_state_t menu_state = {
+    .root = NULL,
+    .menu_active = false,
+    .active_menu = NULL,
+    .selected_index = 0,
+    .menu_scroll = 0,
+    .on_rotate = NULL,
+    .load_menu = NULL,
+};
 menu_item_t main_menu = {0};
 static menu_item_t __menu_controls = {0};
 static menu_item_t __menu_settings = {0};
@@ -248,6 +257,7 @@ static void __select_control(menu_item_t *self) {
 
 static void __init_main_menu() {
     menu_hide();
+    menu_state.root = &main_menu;
     menu_state.load_menu = &__load_menu;
 
     menu_item_init(&main_menu, "main menu", NULL);
@@ -312,7 +322,7 @@ static void __get_props_msg_handler(void *sender, void *args) {
             for (int p = 0; p < ext_group->group->prop_count; p++) {
                 menu_item_t *prop = menu_item_create_child(group, 
                     ext_group->group->props[p]->name, &__select_control);
-                prop->impl = ext_group->props[p];
+                prop->impl = ext_group->ext_props[p];
             }
 
             menu_item_create_child(group, "back", &__menu_item_back);
@@ -408,9 +418,11 @@ code_t menu_start() {
     syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
     syscomm_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
     syscomm_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
-    module_comms_init();
+    // module_comms_init();
 
     menu_show();
+
+    syscomm_req(&sys.comm, &syscomm_msg_get_props_req_create()->base);
 
     // test_serializer();
     

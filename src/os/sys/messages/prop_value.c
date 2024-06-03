@@ -5,9 +5,9 @@
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         SFIELD("prop_id", DATATYPE_UINT32, sizeof(prop_id_t)),
-        SARRAY("pvalue", DATATYPE_UINT8, sizeof(char)),
+        SARRAY("pvalue", DATATYPE_UINT8, sizeof(byte_t)),
     },
-    .count = 1,
+    .count = 2,
 };
 
 static serialized_fields_t *__get_fields(void *impl) {

@@ -70,6 +70,7 @@ static void __syscomm_msg_reset(void *impl) {
     msg->type = SYSCOMM_MSG_NONE;
     msg->timestamp = 0;
     msg->is_response = false;
+    msg->was_allocated = false;
 }
 
 static void __syscomm_msg_dispose(void *impl) {
@@ -345,12 +346,10 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
 }
 
 void syscomm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type) {
-    debug("syscomm_msg_init");
     __syscomm_msg_reset(msg);
     msg->src_sys_id = sys.id;
     msg->type = type;
     msg->timestamp = sys.clk.ticks;
-    msg->was_allocated = false;
 }
 
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def) {
