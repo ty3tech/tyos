@@ -50,6 +50,19 @@ static void __enum_controls(void *sender, void *args) {
     }
 }
 
+static void __prop_value_msg_handler(void *sender, void *args) {
+    syscomm_msg_prop_value_t *msg = args;
+    debug("receieved prop_value_get msg, prop_id=%i", msg->prop_id);
+    syscomm_msg_prop_value_get_rsp_init(msg);
+    syscomm_rsp(&sys.comm, &msg->base);
+}
+
+static void __error_msg_handler(void *sender, void *args) {
+    syscomm_msg_error_t *msg = args;
+    info("received error msg response to msg_i=%i", msg->req_msg_id);
+    error(msg->error_code, msg->error_msg);
+}
+
 static void __get_props_req(void *sender, void *args) {
     int i;
     syscomm_msg_get_props_t *msg = args;
@@ -104,8 +117,11 @@ static void __get_props_req(void *sender, void *args) {
 
 void initialize_comm() {
     syscomm_msg_handler(&SYSCOMM_MSG_PING, &__ping);
+    syscomm_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
     syscomm_msg_handler(&SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
     syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_req);
+    syscomm_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
+
 
     debug("message handlers registered");
 }

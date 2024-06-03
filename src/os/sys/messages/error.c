@@ -1,0 +1,66 @@
+#include "t3/sys/messages/error.h"
+
+
+static serialized_fields_t __msg_fields = {
+    .fields = (serialized_field_t[]) {
+        SFIELD("req_msg_id", DATATYPE_UINT32, sizeof(syscomm_msg_id_t)),
+        SFIELD("error_code", DATATYPE_INT32, sizeof(code_t)),
+        SARRAY("error_msg", DATATYPE_STRING, sizeof(char)),
+    },
+    .count = 3,
+};
+
+static serialized_fields_t *__get_fields(void *impl) {
+    syscomm_msg_error_t *self = (syscomm_msg_error_t *)impl;
+    __msg_fields.fields[0].pvalue = &self->req_msg_id;
+    __msg_fields.fields[1].pvalue = &self->error_code;
+    __msg_fields.fields[2].pvalue = &self->error_msg;
+    __msg_fields.fields[2].len = self->error_msg == NULL ? 0 : strlen(self->error_msg);
+    return &__msg_fields;
+}
+
+static void __reset(void *impl) {
+    syscomm_msg_error_t *self = (syscomm_msg_error_t *)impl;
+}
+
+static void __dispose(void *impl) {
+    syscomm_msg_error_t *self = (syscomm_msg_error_t *)impl;
+}
+
+static void __on_deserialized(void *impl) {
+    syscomm_msg_error_t *self = (syscomm_msg_error_t *)impl;
+}
+
+runtime_info_t syscomm_msg_error_runtime = {
+    .size = sizeof(syscomm_msg_error_t),
+    .reset = &__reset,
+    .disposable = {
+        .dispose = &__dispose,
+    },
+    .serializable = {
+        .get_fields = &__get_fields,
+        .on_deserialized = &__on_deserialized,
+    }
+};
+
+static syscomm_msg_def_t __msg_def = {
+    .msg_type = &SYSCOMM_MSG_ERROR,
+    .runtime = &syscomm_msg_error_runtime
+};
+
+static __attribute__((constructor)) void __syscomm_msg_reg() {
+    syscomm_msg_register_def(&__msg_def);
+}
+
+syscomm_msg_error_t *syscomm_msg_error_req_create(syscomm_msg_id_t req_msg_id, code_t error_code, char *error_msg) {
+    syscomm_msg_error_t *self = talloc(sizeof(syscomm_msg_error_t));
+    syscomm_msg_error_req_init(self, req_msg_id, error_code, error_msg);
+    return self;
+}
+
+void syscomm_msg_error_req_init(syscomm_msg_error_t *self, syscomm_msg_id_t req_msg_id, code_t error_code, char *error_msg) {
+    syscomm_msg_init(&self->base, SYSCOMM_MSG_ERROR);
+    self->req_msg_id = req_msg_id;
+    self->error_code = error_code;
+    self->error_msg = error_msg;
+}

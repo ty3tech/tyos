@@ -3,7 +3,7 @@
 
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
-        { .name = "TEMPLATE_FIELD", .type = DATATYPE_INT, .size = sizeof(int), .len = 1, .pvalue = NULL },
+        SFIELD("TEMPLATE_FIELD", DATATYPE_INT, sizeof(int)),
     },
     .count = 1,
 };

@@ -547,16 +547,20 @@ code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg) {
     msg->id = idgen_next(&__idgen);
     msg->is_response = false;
     // __enqueue_tx(msg);
-    __syscomm_send(comm, msg);
-    return CODE_SUCCESS;
+    return __syscomm_send(comm, msg);
 }
 
 code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
     msg->is_response = true;
     msg->dst_sys_id = msg->src_sys_id;
     // __enqueue_tx(msg);
-    __syscomm_send(comm, msg);
-    return CODE_SUCCESS;
+    return __syscomm_send(comm, msg);
+}
+
+code_t syscomm_rsp_error(syscomm_msg_t *req_msg, code_t error_code, char *error_msg) {
+    error(error_code, error_msg);
+    syscomm_msg_error_t *msg = syscomm_msg_error_req_create(req_msg->id, error_code, error_msg);
+    return __syscomm_send(&sys.comm, &msg->base);
 }
 
 code_t syscomm_update(syscomm_t *comm) {

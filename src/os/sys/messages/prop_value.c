@@ -54,9 +54,9 @@ static __attribute__((constructor)) void __syscomm_msg_reg() {
     syscomm_msg_register_def(&__msg_def);
 }
 
-syscomm_msg_prop_value_t *syscomm_msg_prop_value_req_create(prop_id_t prop_id) {
+syscomm_msg_prop_value_t *syscomm_msg_prop_value_get_req_create(prop_id_t prop_id) {
     syscomm_msg_prop_value_t *self = talloc(sizeof(syscomm_msg_prop_value_t));
-    syscomm_msg_prop_value_req_init(self, prop_id);
+    syscomm_msg_prop_value_get_req_init(self, prop_id);
     return self;
 }
 
@@ -66,21 +66,25 @@ void syscomm_msg_prop_value_get_req_init(syscomm_msg_prop_value_t *self, prop_id
     self->prop_id = prop_id;
 }
 
-void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id_t prop_id, void *pvalue) {
+void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id_t prop_id, void *pvalue, len_t len) {
     syscomm_msg_init(&self->base, SYSCOMM_MSG_PROP_VALUE);
     __reset(self);
     self->prop_id = prop_id;
     self->pvalue = pvalue;
+    self->len = len;
 }
 
 void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self) {
     // TODO: is it necessary to set this here? we end up setting it inside __get_fields...
     prop_t *prop = prop_find(self->prop_id);
     if (prop == NULL) {
-        error(CODE_INVALID_PARAM, "prop_id %d not found", self->prop_id);
+        char error_msg[32];
+        snprintf(error_msg, sizeof(error_msg), "prop_id %d not found", self->prop_id);
+        syscomm_rsp_error(&self->base, CODE_INVALID_PARAM, error_msg);
         self->pvalue = NULL;
+        self->len = 0;
     } else {
         self->pvalue = prop->get_value(prop);
-        datatype_get_size(prop->datatype, 0, self->pvalue);
+        self->len = datatype_get_size(prop->datatype, 0, self->pvalue);
     }
 }

@@ -89,7 +89,8 @@
 			"string.h": "c",
 			"menu.h": "c",
 			"ack.h": "c",
-			"prop_value.h": "c"
+			"prop_value.h": "c",
+			"error.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true
