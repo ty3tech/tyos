@@ -430,3 +430,14 @@ ext_prop_t *prop_find_ext(prop_id_t prop_id) {
         return hashtable_get(__ext_props, &prop_id);
     }
 }
+
+ext_prop_t **prop_ext_all(len_t *count) {
+    if (!hashtable_is_initialized(&__ext_props)) {
+        *count = 0;
+        return NULL;
+    } else {
+        void **values = hashtable_values(&__ext_props);
+        *count = hashtable_len(&__ext_props);
+        return (ext_prop_t**)values;
+    }
+}

@@ -190,7 +190,7 @@ void test_serializer() {
     event_subscribe(&__serializer.on_async_read_field, &__on_async_read_field);
     event_subscribe(&__serializer.on_job_finished, &__on_serializer_job_finished);
 
-    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
 
     syscomm_msg_get_props_req_init(&__msg);
     syscomm_msg_get_props_rsp(&__msg);

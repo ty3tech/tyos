@@ -3,6 +3,7 @@
 #include "t3/io/sn74595.h"
 #include "t3/sys/messages.h"
 #include "t3/io/irq.h"
+#include "t3/props.h"
 
 
 
@@ -282,7 +283,7 @@ static void __prop_value_msg_handler(void *sender, void *args) {
 
             ext_prop_t* active_menu_prop = menu_state.active_menu->impl;
             if (active_menu_prop != NULL && active_menu_prop->prop->id == ext_prop->prop->id) {
-                __select_control(ext_prop->prop);
+                __select_control(menu_state.active_menu);
             }
         }
         
@@ -304,6 +305,20 @@ static void __prop_value_msg_handler(void *sender, void *args) {
         syscomm_msg_prop_value_get_rsp_init(&__msg_prop_value);
         syscomm_rsp(&sys.comm, &__msg_prop_value.base);
     }
+}
+
+static void __init_prop_values(void *state) {
+    prop_id_t prop_id = *(prop_id_t *)state;
+    syscomm_msg_prop_value_get_req_init(&__msg_prop_value, prop_id);
+    syscomm_req(&sys.comm, &__msg_prop_value.base);
+
+    // len_t prop_count;
+    // ext_prop_t **props = prop_ext_all(&prop_count);
+
+    // for (int p = 0; p < prop_count; p++) {
+    //     syscomm_msg_prop_value_get_req_init(&__msg_prop_value, props[p]->prop->id);
+    //     syscomm_req(&sys.comm, &__msg_prop_value.base);
+    // }
 }
 
 static void __get_props_msg_handler(void *sender, void *args) {
@@ -328,10 +343,11 @@ static void __get_props_msg_handler(void *sender, void *args) {
             menu_item_create_child(group, "back", &__menu_item_back);
         }
 
-         for (p = 0; p < msg->prop_count; p++) {
-            syscomm_msg_prop_value_get_req_init(&__msg_prop_value, msg->props[p].id);
-            syscomm_req(&sys.comm, &__msg_prop_value.base);
-         }
+        for (p = 0; p < msg->prop_count; p++) {
+            os_reg_frame_func(&__init_prop_values, sys.cur_frame + p + 1, &msg->props[p].id);
+            // syscomm_msg_prop_value_get_req_init(&__msg_prop_value, msg->props[p].id);
+            // syscomm_req(&sys.comm, &__msg_prop_value.base);
+        }
     } else {
         error(CODE_INVALID_DATA, "received get_props request instead of response");
     }
@@ -415,9 +431,9 @@ static void __error_msg_handler(void *sender, void *args) {
 
 code_t menu_start() {
     // syscomm_msg_ping_init(&__ping, 0);
-    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
-    syscomm_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
-    syscomm_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
     // module_comms_init();
 
     menu_show();

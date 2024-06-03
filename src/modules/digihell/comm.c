@@ -116,11 +116,11 @@ static void __get_props_req(void *sender, void *args) {
 
 
 void initialize_comm() {
-    syscomm_msg_handler(&SYSCOMM_MSG_PING, &__ping);
-    syscomm_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
-    syscomm_msg_handler(&SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
-    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_req);
-    syscomm_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_PING, &__ping);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_req);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
 
 
     debug("message handlers registered");

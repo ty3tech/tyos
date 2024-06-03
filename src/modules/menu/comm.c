@@ -21,8 +21,8 @@ static void __get_props_msg_handler(void *sender, void *args) {
 
 
 void module_comms_init() {
-    // syscomm_msg_handler(SYSCOMM_MSG_ENUM_CTRLS, &__enum_ctrls_response);
-    syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
+    // syscomm_reg_msg_handler(SYSCOMM_MSG_ENUM_CTRLS, &__enum_ctrls_response);
+    syscomm_reg_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
     
     syscomm_msg_get_props_t *__get_props = syscomm_msg_get_props_req_create();
     // syscomm_msg_get_props_req_init(__get_props);

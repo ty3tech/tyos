@@ -84,3 +84,4 @@ prop_t **prop_all(len_t *count);
 ext_prop_group_t *prop_group_register_ext(prop_group_t *group);
 ext_prop_t *prop_register_ext(prop_t *prop);
 ext_prop_t *prop_find_ext(prop_id_t prop_id);
+ext_prop_t **prop_ext_all(len_t *count);

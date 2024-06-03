@@ -86,13 +86,48 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
     return result;
 }
 
+typedef struct __frame_func {
+    void (*func)(void *state);
+    os_frame_t target_frame;
+    void *state;
+    struct __frame_func *next;
+} frame_func_t;
+
+static frame_func_t *frame_funcs = NULL;
+
+static void __exec_frame_funcs(os_frame_t frame) {
+    frame_func_t *ff = frame_funcs;
+    frame_func_t *prev = NULL;
+
+    while (ff != NULL) {
+        if (ff->target_frame <= frame) {
+            ff->func(ff->state);
+
+            if (prev == NULL) {
+                frame_funcs = ff->next;
+            } else {
+                prev->next = ff->next;
+            }
+
+            tfree(ff, sizeof(frame_func_t));
+            ff = prev == NULL ? frame_funcs : prev->next;
+        } else {
+            prev = ff;
+            ff = ff->next;
+        }
+    }
+}
+
 void os_update() {
+    sys.cur_frame++;
     time_base_t before = sys.clk.total_elapsed;
     stopwatch_update(&sys.clk);
 
     if (sys.clk.total_elapsed == before) {
         warn("sysclk did not update from %lf ticks!", before);
     }
+
+    __exec_frame_funcs(sys.cur_frame);
 
     syscomm_update(&sys.comm);
 }
@@ -105,6 +140,48 @@ __attribute__((weak)) code_t handle_code(code_t code) {
     }
     return code;
 }
+
+code_t os_reg_frame_func(void (*func)(void *state), os_frame_t target_frame, void *state) {
+    if (target_frame < sys.cur_frame) {
+        return error(CODE_INVALID_PARAM, "frame function registration failed: target frame %llu is in the past", target_frame);
+    } else if (target_frame == sys.cur_frame) {
+        func(state);
+        return CODE_SUCCESS;
+    } else {
+        frame_func_t *new_ff = malloc(sizeof(frame_func_t));
+        new_ff->func = func;
+        new_ff->target_frame = target_frame;
+        new_ff->state = state;
+        new_ff->next = NULL;
+
+        // ff is the func we should insert directly after. if null, we set the top level func
+        frame_func_t *ff = frame_funcs;
+        while (ff != NULL) {
+            if (ff->target_frame == target_frame) {
+                frame_func_t *cur_frame_func = ff;
+                while (cur_frame_func->next != NULL && cur_frame_func->next->target_frame == target_frame) {
+                    cur_frame_func = cur_frame_func->next;
+                }
+                ff = cur_frame_func;
+                break;
+            } else if (ff->next == NULL || ff->next->target_frame > target_frame) {
+                break;
+            } else {
+                ff = ff->next;
+            }
+        }
+        
+        if (ff == NULL) {
+            frame_funcs = new_ff;
+        } else {
+            new_ff->next = ff->next;
+            ff->next = new_ff;
+        }
+
+        return CODE_SUCCESS;
+    }
+}
+
 
 static int __catch(jmp_buf jmp) {
     code_t r = setjmp(jmp);

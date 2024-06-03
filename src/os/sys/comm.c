@@ -575,17 +575,7 @@ code_t syscomm_update(syscomm_t *comm) {
     return CODE_SUCCESS;
 }
 
-void __emit_msg(void *sender, void *args) {
-    // TODO: still in use?
-    syscomm_msg_t *msg = (syscomm_msg_t*)args;
-    event_manager_emit(&sys.comm.rx_events, &msg->type, sender, msg);
-    void(*handler)(syscomm_msg_t *msg) = hashtable_get(&__syscomm_msg_handlers, &msg->type);
-    if (handler != NULL) {
-        handler(msg);
-    }
-}
-
-void syscomm_msg_handler(syscomm_msg_type_t *type, event_callback_d handler) {
+void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_d handler) {
     event_manager_subscribe(&sys.comm.rx_events, type, handler);
 }
 
@@ -640,6 +630,10 @@ __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t
 
     // global msg handler
     event_emit(&comm->on_msg_receive, comm, msg);
+
+    if (msg->was_allocated) {
+        __syscomm_msg_dispose(msg);
+    }
     
     return CODE_SUCCESS;
 }

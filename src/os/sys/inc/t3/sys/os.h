@@ -11,6 +11,8 @@
 
 #define MAIN_PROC_ID 0xffffffff
 
+typedef unsigned long long os_frame_t;
+
 typedef enum {
     OS_STATE_STARTING,
     OS_STATE_RUNNING,
@@ -29,6 +31,7 @@ typedef struct __sys {
     stopwatch_t clk;
     os_state_t state;
     syscomm_t comm;
+    os_frame_t cur_frame;
     struct __module *modules;
 } sys_t;
 
@@ -37,3 +40,4 @@ extern sys_t sys;
 
 code_t sys_init();
 void os_update();
+code_t os_reg_frame_func(void (*func)(void *state), os_frame_t target_frame, void *state);
