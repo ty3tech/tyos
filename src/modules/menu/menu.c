@@ -5,87 +5,45 @@
 #include "t3/io/irq.h"
 
 
-#define MENU_ITEM_COUNT 3
+
+
+// typedef struct {
+//     char *name;
+//     prop_id_t id;
+//     char *description;
+//     datatype_t datatype;
+//     void *pvalue;
+//     len_t len;
+// } prop_info_t;
+
+// static prop_info_t *__create_prop_info(prop_t *prop) {
+//     prop_info_t *inf = talloc(sizeof(prop_info_t));
+//     inf->name = prop->name;
+//     inf->id = prop->id;
+//     inf->description = prop->description;
+//     inf->datatype = prop->datatype;
+//     inf->pvalue = NULL;
+//     inf->len = 0;
+//     return inf;
+// }
+
+// menu_state_t menu_state = {
+//     .menu_active = false,
+//     .active_menu = NULL,
+//     .selected_index = 0,
+//     .menu_scroll = 0,
+// };
+
 
 static syscomm_msg_prop_value_t __msg_prop_value = {0};
-
-typedef struct {
-    char *name;
-    prop_id_t id;
-    char *description;
-    datatype_t datatype;
-    void *pvalue;
-} prop_info_t;
-
-static prop_info_t *__create_prop_info(prop_t *prop) {
-    prop_info_t *inf = talloc(sizeof(prop_info_t));
-    inf->name = prop->name;
-    inf->id = prop->id;
-    inf->description = prop->description;
-    inf->datatype = prop->datatype;
-    inf->pvalue = NULL;
-    return inf;
-}
-
 
 menu_item_t main_menu = {0};
 static menu_item_t __menu_controls = {0};
 static menu_item_t __menu_settings = {0};
 static menu_item_t __menu_exit = {0};
 
-// menu_item_t main_menu = (menu_item_t) {
-//     .title = "Main Menu",
-//     .action = NULL,
-//     .child_count = 3,
-//     .children = (menu_item_t[]){
-//         {
-//             .title = "controls",
-//             .action = NULL,
-//             .child_count = 2,
-//             .children = (menu_item_t[]){
-//                 {
-//                     .title = "pot1",
-//                     .action = NULL,
-//                 },
-//                 {
-//                     .title = "back",
-//                     .action = &__menu_item_back,
-//                 },
-//             }
-//         },
-//         {
-//             .title = "settings",
-//             .child_count = 2,
-//             .action = NULL,
-//             .children = (menu_item_t[]){
-//                 {
-//                     .title = "screen",
-//                     .action = NULL,
-//                 },
-//                 {
-//                     .title = "back",
-//                     .action = &__menu_item_back,
-//                     .child_count = 0,
-//                     .children = NULL,
-//                 }
-//             }
-//         },
-//         {
-//             .title = "exit",
-//             .action = &__menu_item_close,
-//         },
-//     }
-// };
 
-menu_state_t menu_state = {
-    .menu_active = false,
-    .active_menu = NULL,
-    .selected_index = 0,
-    .menu_scroll = 0,
-};
-
-
-uint32_t i = 0;
+// uint32_t i = 0;
 lcd_t *lcd;
 board_t *board;
 rot_ctrl_t *rot;
@@ -250,40 +208,41 @@ void __on_syscomm_msg_receive(void *sender, void *args) {
 }
 
 static bool __change_control_value(int delta) {
-    prop_info_t *inf = (prop_info_t *)menu_state.active_menu->impl;
+    ext_prop_t *ext_prop = (ext_prop_t *)menu_state.active_menu->impl;
 
-    if (datatype_is_float(inf->datatype)) {
-        float value = *(float *)inf->pvalue;
+    if (datatype_is_float(ext_prop->prop->datatype)) {
+        float value = *(float *)ext_prop->pvalue;
         value += delta * 0.1;
-        *(float *)inf->pvalue = value;
-    } else if (datatype_is_int(inf->datatype)) {
-        int value = *(int *)inf->pvalue;
+        ext_prop->prop->set_value(ext_prop->prop, &value, 1);
+    } else if (datatype_is_int(ext_prop->prop->datatype)) {
+        int value = *(int *)ext_prop->pvalue;
         value += delta;
-        *(int *)inf->pvalue = value;
-    } else if (inf->datatype == DATATYPE_BOOL) {
-        bool value = *(bool *)inf->pvalue;
+        ext_prop->prop->set_value(ext_prop->prop, &value, 1);
+    } else if (ext_prop->prop->datatype == DATATYPE_BOOL) {
+        bool value = *(bool *)ext_prop->pvalue;
         value = !value;
-        *(bool *)inf->pvalue = value;
+        ext_prop->prop->set_value(ext_prop->prop, &value, 1);
     } else {
         return false;
     }
-    syscomm_msg_prop_value_set_req_init(&__msg_prop_value, inf->id, inf->pvalue);
+
+    syscomm_msg_prop_value_set_req_init(&__msg_prop_value, ext_prop->prop->id, ext_prop->pvalue, ext_prop->len);
     syscomm_req(&sys.comm, &__msg_prop_value.base);
     return true;
 }
 
 static void __select_control(menu_item_t *self) {
-    prop_info_t *inf = (prop_info_t *)self->impl;
-    debug("selected control: %s", inf->name);
+    ext_prop_t *ext_prop = (ext_prop_t *)self->impl;
+    debug("selected control: %s", ext_prop->prop->name);
 
     menu_state.on_rotate = &__change_control_value;
 
     lcd_clear(lcd);
     char str[24];
-    sprintf(str, "%s: %s", inf->name, datatype_to_string(inf->datatype, inf->pvalue, 1));
+    sprintf(str, "%s: %s", ext_prop->prop->name, datatype_to_string(ext_prop->prop->datatype, ext_prop->pvalue, ext_prop->len));
     lcd_writeline(lcd, 0, str);
-    if (inf->description != NULL) {
-        lcd_writeline(lcd, 1, inf->description);
+    if (ext_prop->prop->description != NULL) {
+        lcd_writeline(lcd, 1, ext_prop->prop->description);
     }
 }
 
@@ -305,18 +264,31 @@ static void __prop_value_msg_handler(void *sender, void *args) {
     syscomm_msg_prop_value_t *msg = (syscomm_msg_prop_value_t *)args;
     if (msg->base.is_response) {
         debug("prop value response received, prop_id=%i, value=%i", msg->prop_id, msg->pvalue);
-        for (int i = 0; i < __menu_controls.child_count; i++) {
-            menu_item_t *ctrl_menu = __menu_controls.children[i];
-            prop_info_t *inf = (prop_info_t *)ctrl_menu->impl;
-            if (inf->id == msg->prop_id) {
-                debug("updated control: %s, value=%s", inf->name, datatype_to_string(inf->datatype, msg->pvalue, 1));
-                inf->pvalue = msg->pvalue;
-                if (menu_state.active_menu == &__menu_controls) {
-                    __select_control(ctrl_menu);
-                }
-                break;
+
+        ext_prop_t *ext_prop = prop_find_ext(msg->prop_id);
+
+        if (ext_prop != NULL) {
+            ext_prop->pvalue = msg->pvalue;
+
+            ext_prop_t* active_menu_prop = menu_state.active_menu->impl;
+            if (active_menu_prop != NULL && active_menu_prop->prop->id == ext_prop->prop->id) {
+                __select_control(ext_prop->prop);
             }
         }
+        
+        // for (int i = 0; i < __menu_controls.child_count; i++) {
+        //     menu_item_t *ctrl_menu = __menu_controls.children[i];
+        //     prop_info_t *inf = (prop_info_t *)ctrl_menu->impl;
+        //     if (inf->id == msg->prop_id) {
+        //         debug("updated control: %s, value=%s", inf->name, datatype_to_string(inf->datatype, msg->pvalue, 1));
+        //         inf->pvalue = msg->pvalue;
+        //         inf->len = msg->len;
+        //         if (menu_state.active_menu == &__menu_controls) {
+        //             __select_control(ctrl_menu);
+        //         }
+        //         break;
+        //     }
+        // }
     } else {
         warn("received prop value request instead of response");
         syscomm_msg_prop_value_get_rsp_init(&__msg_prop_value);
@@ -333,12 +305,14 @@ static void __get_props_msg_handler(void *sender, void *args) {
 
         // init controls menu
         for (int g = 0; g < msg->group_count; g++) {
-            menu_item_t *group = menu_item_create_child(&__menu_controls, msg->groups[g].name, NULL);
+            ext_prop_group_t *ext_group = prop_group_register_ext(&msg->groups[g]);
+            menu_item_t *group = menu_item_create_child(&__menu_controls, ext_group->group->name, NULL);
+            group->impl = ext_group;
 
-            for (int p = 0; p < msg->groups[i].prop_count; p++) {
+            for (int p = 0; p < ext_group->group->prop_count; p++) {
                 menu_item_t *prop = menu_item_create_child(group, 
-                    msg->groups[i].props[p]->name, &__select_control);
-                prop->impl = __create_prop_info(msg->groups[i].props[p]);
+                    ext_group->group->props[p]->name, &__select_control);
+                prop->impl = ext_group->props[p];
             }
 
             menu_item_create_child(group, "back", &__menu_item_back);
@@ -422,11 +396,18 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 syscomm_msg_ping_t __ping = {0};
 ticks_t __last_syscomm_msg = 0;
 
+static void __error_msg_handler(void *sender, void *args) {
+    syscomm_msg_error_t *msg = args;
+    info("received error msg response to msg_i=%i", msg->req_msg_id);
+    error(msg->error_code, msg->error_msg);
+}
+
 
 code_t menu_start() {
     // syscomm_msg_ping_init(&__ping, 0);
     syscomm_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
     syscomm_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
+    syscomm_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
     module_comms_init();
 
     menu_show();

@@ -2,6 +2,9 @@
 #include "t3/log.h"
 #include "t3/shared/hash.h"
 
+
+#define EXT_PROP_START_ID 1000000
+
 prop_group_t def_prop_grp = {
     .id = PROP_GROUP_DEF_ID,
     .name = "default",
@@ -13,7 +16,7 @@ static void *__def_prop_getter(prop_t *self) {
     return self->impl;
 }
 
-static void __def_prop_setter(prop_t *self, void *value) {
+static void __def_prop_setter(prop_t *self, void *value, len_t len) {
     self->impl = value;
 }
 
@@ -25,6 +28,8 @@ static idgen_t __idgen = {0};
 // TODO: does it make sense to have a hashtable of prop groups? or just use an array?
 hashtable_t __groups = {0};
 hashtable_t __props = {0};
+hashtable_t *__ext_props = NULL;
+hashtable_t *__ext_groups = NULL;
 
 static prop_id_t __get_id() {
     if (__idgen.__next_id < 2) {
@@ -34,6 +39,12 @@ static prop_id_t __get_id() {
     return idgen_next(&__idgen);
 }
 
+
+static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
+    if (!hashtable_is_initialized(hash)) {
+        hashtable_init(hash, obj_size * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
+    }
+}
 
 static serialized_fields_t __prop_fields = {
     .fields = (serialized_field_t[]) {
@@ -156,21 +167,19 @@ void prop_group_init(prop_group_t *self, char *name, void *impl) {
     self->id = __get_id();
     self->impl = impl;
 
-    if (!hashtable_is_initialized(&__groups)) {
-        hashtable_init(&__groups, sizeof(prop_group_t) * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
-    }
+    __verify_hashtable(&__groups, sizeof(prop_group_t));
 
     hashtable_insert(&__groups, &self->id, self);
 }
 
 prop_t *prop_group_add(prop_group_t *self, char *prop_name, datatype_t datatype, void *impl,
-    void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value)) {
+    prop_getter_t getter, prop_setter_t setter) {
     void *result = trealloc(self->props, sizeof(prop_t*) * self->prop_count + 1);
 
     if (result != NULL) {
         self->props = result;
 
-        prop_t *prop = prop_create(prop_name, datatype, impl == NULL ? self->impl : impl, get, set);
+        prop_t *prop = prop_create(prop_name, datatype, impl == NULL ? self->impl : impl, getter, setter);
         self->props[self->prop_count] = prop;
         self->prop_count++;
         prop->group_id = self->id;
@@ -280,21 +289,21 @@ prop_group_t **prop_group_all(len_t *count) {
 }
 
 prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
-    void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value)) {
+    prop_getter_t getter, prop_setter_t setter) {
     prop_t *self = talloc(sizeof(prop_t));
-    prop_init(self, prop_name, datatype, impl, get, set);
+    prop_init(self, prop_name, datatype, impl, getter, setter);
     return self;
 }
 
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
-    void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value)) {
+    prop_getter_t getter, prop_setter_t setter) {
     __prop_reset(prop);
     prop->name = prop_name;
     prop->datatype = datatype;
     prop->id = __get_id();
     prop->impl = impl;
-    prop->get_value = get;
-    prop->set_value = set;
+    prop->get_value = getter;
+    prop->set_value = setter;
 
     if (prop->get_value != NULL) {
         prop->actions |= PROP_ACTION_READ;
@@ -306,12 +315,11 @@ void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
         prop->actions |= PROP_ACTION_BIND;
     }
 
-    if (!hashtable_is_initialized(&__props)) {
-        hashtable_init(&__props, sizeof(prop_t) * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
-    }
+    __verify_hashtable(&__props, sizeof(prop_t));
 
     hashtable_insert(&__props, &prop->id, prop);
 }
+
 
 void *prop_get_value(prop_t *self) {
     if (self->get_value != NULL && self->actions & PROP_ACTION_READ) {
@@ -322,9 +330,9 @@ void *prop_get_value(prop_t *self) {
     }
 }
 
-void prop_set_value(prop_t *self, void *value) {
+void prop_set_value(prop_t *self, void *value, len_t len) {
     if (self->set_value != NULL && self->actions & PROP_ACTION_WRITE) {
-        self->set_value(self, value);
+        self->set_value(self, value, len);
     } else {
         error(CODE_INVALID_ACTION, "prop does not have a set_value function");
     }
@@ -338,5 +346,84 @@ prop_t **prop_all(len_t *count) {
         void **values = hashtable_values(&__props);
         *count = hashtable_len(&__props);
         return (prop_t**)values;
+    }
+}
+
+
+//======== EXT_PROPS ========//
+ext_prop_group_t *prop_group_register_ext(prop_group_t *group) {
+    __verify_hashtable(__ext_groups, sizeof(ext_prop_group_t));
+
+    prop_group_t *new_group = (prop_group_t*)talloc(sizeof(prop_group_t));
+    memcpy(new_group, group, sizeof(prop_group_t));
+    new_group->id = EXT_PROP_START_ID + group->id;
+
+    ext_prop_group_t *ext_group = talloc(sizeof(ext_prop_group_t));
+
+    hashtable_insert(__ext_groups, &new_group->id, ext_group);
+
+    if (group->prop_count > 0 && group->props != NULL) {
+        new_group->props = talloc(sizeof(prop_t*) * group->prop_count);
+        ext_group->ext_props = talloc(sizeof(ext_prop_t*) * group->prop_count); 
+        
+        for (int i = 0; i < group->prop_count; i++) {
+            ext_prop_t *ext_prop = prop_register_ext(group->props[i]);
+            new_group->props[i] = ext_prop->prop;
+            ext_group->ext_props[i] = ext_prop;
+        }
+    } else {
+        ext_group->ext_props = NULL;
+    }
+
+    return ext_group;
+}
+
+static void *__ext_prop_get_value(prop_t *self) {
+    ext_prop_t *ext_prop = hashtable_get(__ext_props, &self->id);
+    if (ext_prop != NULL) {
+        return ext_prop->pvalue;
+    } else {
+        error(CODE_INVALID_ACTION, "ext_prop does not have a get_value function");
+        return NULL;
+    }
+}
+
+static void __ext_prop_set_value(prop_t *self, void *value, len_t len) {
+    ext_prop_t *ext_prop = hashtable_get(__ext_props, &self->id);
+
+    if (ext_prop == NULL) {
+        error(CODE_KEY_NOT_FOUND, "ext_prop not found for prop %d", self->id);
+        return;
+    }
+
+    ext_prop->pvalue = value;
+    ext_prop->len = len;
+    // TODO: sync with server? set is_dirty flag?
+}
+
+ext_prop_t *prop_register_ext(prop_t *prop) {
+    __verify_hashtable(__ext_props, sizeof(ext_prop_t));
+
+    prop_t *new_prop = talloc(sizeof(prop_t));
+    memcpy(new_prop, prop, sizeof(prop_t));
+    // new_prop->id = EXT_PROP_START_ID + prop->id;
+
+    ext_prop_t *ext_prop = talloc(sizeof(ext_prop_t));
+    ext_prop->prop = new_prop;
+    ext_prop->pvalue = NULL;
+    ext_prop->len = 0;
+    ext_prop->prop->get_value = &__ext_prop_get_value;
+    ext_prop->prop->set_value = &__ext_prop_set_value;
+
+    hashtable_insert(__ext_props, &new_prop->id, ext_prop);
+
+    return ext_prop;
+}
+
+ext_prop_t *prop_find_ext(prop_id_t prop_id) {
+    if (!hashtable_is_initialized(__ext_props)) {
+        return NULL;
+    } else {
+        return hashtable_get(__ext_props, &prop_id);
     }
 }

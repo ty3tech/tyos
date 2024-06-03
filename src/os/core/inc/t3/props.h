@@ -12,7 +12,7 @@ struct __prop;
 
 typedef id32_t prop_id_t;
 typedef void*(*prop_getter_t)(struct __prop *self);
-typedef void(*prop_setter_t)(struct __prop *self, void *value);
+typedef void(*prop_setter_t)(struct __prop *self, void *value, len_t len);
 
 
 
@@ -34,7 +34,7 @@ typedef struct __prop {
     void *impl;
     prop_action_t actions;
     void *(*get_value)(struct __prop *self);
-    void (*set_value)(struct __prop *self, void *value);
+    void (*set_value)(struct __prop *self, void *value, len_t len);
 } prop_t;
 
 typedef struct {
@@ -44,6 +44,18 @@ typedef struct {
     len_t prop_count;
     prop_t **props;
 } prop_group_t;
+
+typedef struct {
+    prop_t *prop;
+    void *pvalue;
+    len_t len;
+} ext_prop_t;
+
+typedef struct {
+    prop_group_t *group;
+    ext_prop_t **ext_props;
+} ext_prop_group_t;
+
 
 extern runtime_info_t prop_group_runtime;
 extern runtime_info_t prop_runtime;
@@ -55,16 +67,20 @@ extern prop_setter_t def_prop_setter;
 
 void prop_group_init(prop_group_t *self, char *name, void *impl);
 prop_t *prop_group_add(prop_group_t *self, char *prop_name, datatype_t datatype, void *impl,
-    void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value));
+    prop_getter_t getter, prop_setter_t setter);
 prop_t *prop_group_find(prop_group_t *self, prop_id_t id, char *name);
 prop_group_t **prop_group_all(len_t *count);
 
 prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
-    void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value));
+    prop_getter_t getter, prop_setter_t setter);
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
-    void *(*get)(prop_t *self), void (*set)(prop_t *self, void *value));
-prop_t *prop_find(prop_id_t id);
+    prop_getter_t getter, prop_setter_t setter);
+prop_t *prop_find(prop_id_t prop_id);
 prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, search_combine_t search_combine);
 void *prop_get_value(prop_t *self);
-void prop_set_value(prop_t *self, void *value);
+void prop_set_value(prop_t *self, void *value, len_t len);
 prop_t **prop_all(len_t *count);
+
+ext_prop_group_t *prop_group_register_ext(prop_group_t *group);
+ext_prop_t *prop_register_ext(prop_t *prop);
+ext_prop_t *prop_find_ext(prop_id_t prop_id);
