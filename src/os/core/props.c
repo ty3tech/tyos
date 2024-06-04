@@ -44,6 +44,14 @@ static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
     }
 }
 
+static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
+    if (hash != NULL) {
+        if (!hashtable_is_initialized(*hash)) {
+            *hash = hashtable_create(obj_size * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
+        }
+    }
+}
+
 static serialized_fields_t __prop_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(prop_id_t), .len = 1, .pvalue = NULL },
@@ -55,6 +63,17 @@ static serialized_fields_t __prop_fields = {
     },
     .count = 6,
 };
+
+static len_t __prop_calc_size(void *impl) {
+    prop_t *self = (prop_t *)impl;
+    len_t size = sizeof(prop_t);
+    int i;
+
+    size += strsize(self->name);
+    size += strsize(self->description);
+
+    return size;
+}
 
 static serialized_fields_t *__prop_get_fields(void *impl) {
     prop_t *self = (prop_t *)impl;
@@ -92,7 +111,8 @@ static void __prop_reset(void *impl) {
 }
 
 runtime_info_t prop_runtime = {
-    .size = sizeof(prop_t),
+    .type_size = sizeof(prop_t),
+    .calc_size = &__prop_calc_size,
     .reset = &__prop_reset,
     .serializable = {
         .get_fields = &__prop_get_fields,
@@ -114,6 +134,16 @@ static serialized_fields_t __prop_group_fields = {
     },
     .count = 3,
 };
+
+static len_t __prop_group_calc_size(void *impl) {
+    prop_group_t *self = (prop_group_t *)impl;
+    len_t size = sizeof(prop_group_t);
+    int i;
+
+    size += strsize(self->name);
+
+    return size;
+}
 
 static serialized_fields_t *__prop_group_get_fields(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
@@ -148,7 +178,8 @@ static void __prop_group_reset(void *impl) {
 }
 
 runtime_info_t prop_group_runtime = {
-    .size = sizeof(prop_group_t),
+    .type_size = sizeof(prop_group_t),
+    .calc_size = &__prop_group_calc_size,
     .reset = &__prop_group_reset,
     .serializable = {
         .get_fields = &__prop_group_get_fields,
@@ -158,6 +189,12 @@ runtime_info_t prop_group_runtime = {
         .dispose = &__prop_group_dispose,
     }
 };
+
+prop_group_t *prop_group_create(char *name, void *impl) {
+    prop_group_t *self = talloc(sizeof(prop_group_t));
+    prop_group_init(self, name, impl);
+    return self;
+}
 
 void prop_group_init(prop_group_t *self, char *name, void *impl) {
     __prop_group_reset(self);
@@ -350,9 +387,9 @@ prop_t **prop_all(len_t *count) {
 
 //======== EXT_PROPS ========//
 ext_prop_group_t *prop_group_register_ext(prop_group_t *group) {
-    __verify_hashtable(__ext_groups, sizeof(ext_prop_group_t));
+    __verify_ext_hashtable(&__ext_groups, sizeof(ext_prop_group_t));
 
-    prop_group_t *new_group = (prop_group_t*)talloc(sizeof(prop_group_t));
+    prop_group_t *new_group = talloc(sizeof(prop_group_t));
     new_group->id = group->id;
     new_group->name = group->name;
     new_group->prop_count = group->prop_count;
@@ -405,18 +442,26 @@ static void __ext_prop_set_value(prop_t *self, void *value, len_t len) {
 }
 
 ext_prop_t *prop_register_ext(prop_t *prop) {
-    __verify_hashtable(__ext_props, sizeof(ext_prop_t));
+    __verify_ext_hashtable(&__ext_props, sizeof(ext_prop_t));
 
     prop_t *new_prop = talloc(sizeof(prop_t));
-    memcpy(new_prop, prop, sizeof(prop_t));
+    new_prop->id = prop->id;
+    new_prop->group_id = prop->group_id;
+    new_prop->datatype = prop->datatype;
+    new_prop->actions = prop->actions;
+    new_prop->name = prop->name;
+    new_prop->description = prop->description;
+    new_prop->impl = NULL;
+    new_prop->get_value = &__ext_prop_get_value;
+    new_prop->set_value = &__ext_prop_set_value;
+
+    // memcpy(new_prop, prop, sizeof(prop_t));
     // new_prop->id = EXT_PROP_START_ID + prop->id;
 
     ext_prop_t *ext_prop = talloc(sizeof(ext_prop_t));
     ext_prop->prop = new_prop;
     ext_prop->pvalue = NULL;
     ext_prop->len = 0;
-    ext_prop->prop->get_value = &__ext_prop_get_value;
-    ext_prop->prop->set_value = &__ext_prop_set_value;
 
     hashtable_insert(__ext_props, &new_prop->id, ext_prop);
 
@@ -432,12 +477,12 @@ ext_prop_t *prop_find_ext(prop_id_t prop_id) {
 }
 
 ext_prop_t **prop_ext_all(len_t *count) {
-    if (!hashtable_is_initialized(&__ext_props)) {
+    if (!hashtable_is_initialized(__ext_props)) {
         *count = 0;
         return NULL;
     } else {
-        void **values = hashtable_values(&__ext_props);
-        *count = hashtable_len(&__ext_props);
+        void **values = hashtable_values(__ext_props);
+        *count = hashtable_len(__ext_props);
         return (ext_prop_t**)values;
     }
 }

@@ -309,6 +309,7 @@ static void __prop_value_msg_handler(void *sender, void *args) {
 
 static void __init_prop_values(void *state) {
     prop_id_t prop_id = *(prop_id_t *)state;
+    debug("init prop values: prop_id=%i", prop_id);
     syscomm_msg_prop_value_get_req_init(&__msg_prop_value, prop_id);
     syscomm_req(&sys.comm, &__msg_prop_value.base);
 
@@ -328,26 +329,30 @@ static void __get_props_msg_handler(void *sender, void *args) {
         int p = 0;
         __init_main_menu();
 
+        char frame_inc = 1;
         // init controls menu
         for (int g = 0; g < msg->group_count; g++) {
-            ext_prop_group_t *ext_group = prop_group_register_ext(&msg->groups[g]);
-            menu_item_t *group = menu_item_create_child(&__menu_controls, ext_group->group->name, NULL);
+            prop_group_t *group = &msg->groups[g];
+            ext_prop_group_t *ext_group = prop_group_register_ext(group);
+            menu_item_t *group_menu = menu_item_create_child(&__menu_controls, ext_group->group->name, NULL);
             group->impl = ext_group;
 
             for (int p = 0; p < ext_group->group->prop_count; p++) {
-                menu_item_t *prop = menu_item_create_child(group, 
+                menu_item_t *prop = menu_item_create_child(group_menu, 
                     ext_group->group->props[p]->name, &__select_control);
                 prop->impl = ext_group->ext_props[p];
             }
 
-            menu_item_create_child(group, "back", &__menu_item_back);
+            menu_item_create_child(group_menu, "back", &__menu_item_back);
+
+            for (p = 0; p < msg->prop_count; p++) {
+                os_reg_frame_func(&__init_prop_values, sys.cur_frame + (frame_inc++), &ext_group->ext_props[p]->prop->id);
+                // syscomm_msg_prop_value_get_req_init(&__msg_prop_value, msg->props[p].id);
+                // syscomm_req(&sys.comm, &__msg_prop_value.base);
+            }
         }
 
-        for (p = 0; p < msg->prop_count; p++) {
-            os_reg_frame_func(&__init_prop_values, sys.cur_frame + p + 1, &msg->props[p].id);
-            // syscomm_msg_prop_value_get_req_init(&__msg_prop_value, msg->props[p].id);
-            // syscomm_req(&sys.comm, &__msg_prop_value.base);
-        }
+        
     } else {
         error(CODE_INVALID_DATA, "received get_props request instead of response");
     }

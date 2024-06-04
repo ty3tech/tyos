@@ -6,9 +6,11 @@
 #include "t3/log.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/os.h"
+#include "t3/sys/comm.h"
 
 
-static module_t *module;
+static module_t *__module;
+static proc_t *__main_proc;
 
 void __set_pins(bool value) {
     for (int i = 12; i < 18; i++) {
@@ -19,21 +21,20 @@ void __set_pins(bool value) {
 }
 
 code_t main_init(proc_t *proc) {
-    module = sys.modules;
+    __main_proc = proc;
+    __module = sys.modules;
 
-    module_start(module);
+    module_start(__module);
     sys.state = OS_STATE_RUNNING;
-
-    debug("entering main loop");
 
     return CODE_SUCCESS;
 }
 
 code_t main_update(proc_t *proc) {
-    os_update();
-    module_update(module);
+    // os_update();
+    // module_update(module);
 
-    return CODE_SUCCESS;
+    // return CODE_SUCCESS;
 }
 
 code_t main_exit(proc_t *proc) {
@@ -45,5 +46,31 @@ code_t main_exit(proc_t *proc) {
 }
 
 int main(void *args) {
-    return sys_init(&main_init, &main_update);
+    code_t result = sys_init(&main_init, &main_update);
+
+    if (result != CODE_SUCCESS) {
+        error(result, "failed to initialize system");
+        return result;
+    }
+
+    // module = sys.modules;
+
+    // module_start(module);
+    // sys.state = OS_STATE_RUNNING;
+
+    debug("entering main loop");
+
+    // moving more code to main to try and flatten stack depth
+    while (sys.state < OS_STATE_STOPPING) {
+        if (sys.state == OS_STATE_PAUSED) {
+            nop();
+        } else if (sys.state == OS_STATE_SLEEPING) {
+            sleep_ticks(100);
+        } else {
+            // result = main_update(&main_proc);
+            os_update();
+            syscomm_update(&sys.comm);
+            module_update(__module);
+        }
+    }
 }

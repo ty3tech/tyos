@@ -64,26 +64,32 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
 
     syscomm_init(&sys.comm);
 
-    if (try(__load_modules()) &&
-        try(main_proc.proc_init(&main_proc))) {
-        
-        code_t result;
+    main_proc.retval = __load_modules();
 
-        while (sys.state < OS_STATE_STOPPING) {
-            if (sys.state == OS_STATE_PAUSED) {
-                nop();
-            } else if (sys.state == OS_STATE_SLEEPING) {
-                sleep_ticks(100);
-            } else {
-                result = main_update(&main_proc);
-                // TODO: os update cycle...
-            }
-        }
+    if (main_proc.retval == CODE_SUCCESS) {
+        main_proc.retval = main_proc.proc_init(&main_proc);
     }
 
-    main_proc.retval = result;
+    // if (try(__load_modules()) &&
+    //     try(main_proc.proc_init(&main_proc))) {
+        
+    //     // code_t result;
+
+    //     // while (sys.state < OS_STATE_STOPPING) {
+    //     //     if (sys.state == OS_STATE_PAUSED) {
+    //     //         nop();
+    //     //     } else if (sys.state == OS_STATE_SLEEPING) {
+    //     //         sleep_ticks(100);
+    //     //     } else {
+    //     //         result = main_update(&main_proc);
+    //     //         // TODO: os update cycle...
+    //     //     }
+    //     // }
+    // }
+
+    // main_proc.retval = result;
     
-    return result;
+    return main_proc.retval;
 }
 
 typedef struct __frame_func {
@@ -101,6 +107,7 @@ static void __exec_frame_funcs(os_frame_t frame) {
 
     while (ff != NULL) {
         if (ff->target_frame <= frame) {
+            debug("executing frame_func on frame=%llu, target=%llu", frame, ff->target_frame);
             ff->func(ff->state);
 
             if (prev == NULL) {
@@ -129,7 +136,7 @@ void os_update() {
 
     __exec_frame_funcs(sys.cur_frame);
 
-    syscomm_update(&sys.comm);
+    // syscomm_update(&sys.comm);
 }
 
 __attribute__((weak)) code_t handle_code(code_t code) {
@@ -170,6 +177,8 @@ code_t os_reg_frame_func(void (*func)(void *state), os_frame_t target_frame, voi
                 ff = ff->next;
             }
         }
+
+        debug("registered new frame func for target frame %llu", target_frame);
         
         if (ff == NULL) {
             frame_funcs = new_ff;

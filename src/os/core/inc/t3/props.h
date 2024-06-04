@@ -65,6 +65,7 @@ extern prop_getter_t def_prop_getter;
 extern prop_setter_t def_prop_setter;
 
 
+prop_group_t *prop_group_create(char *name, void *impl);
 void prop_group_init(prop_group_t *self, char *name, void *impl);
 prop_t *prop_group_add(prop_group_t *self, char *prop_name, datatype_t datatype, void *impl,
     prop_getter_t getter, prop_setter_t setter);

@@ -10,6 +10,22 @@ static serialized_fields_t __msg_fields = {
     .count = 2,
 };
 
+static len_t __calc_size(void *impl) {
+    syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
+    len_t size = sizeof(syscomm_msg_prop_value_t);
+
+    if (self->pvalue != NULL) {
+        prop_t *prop = prop_find(self->prop_id);
+        if (prop != NULL) {
+            size += datatype_get_size(prop->datatype, self->len, self->pvalue);
+        } else {
+            error(CODE_INVALID_ID, "invalid prop_id=%i", self->prop_id);
+        }
+    }
+
+    return size;
+}
+
 static serialized_fields_t *__get_fields(void *impl) {
     syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
     __msg_fields.fields[0].pvalue = &self->prop_id;
@@ -34,7 +50,8 @@ static void __on_deserialized(void *impl) {
 }
 
 runtime_info_t syscomm_msg_prop_value_runtime = {
-    .size = sizeof(syscomm_msg_prop_value_t),
+    .type_size = sizeof(syscomm_msg_prop_value_t),
+    .calc_size = &__calc_size,
     .reset = &__reset,
     .disposable = {
         .dispose = &__dispose,

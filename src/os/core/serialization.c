@@ -457,6 +457,12 @@ begin_field:
                 if (self->rx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
                     // read the length of the following data
                     len_t dt_len = datatype_get_len(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data);
+
+                    if (cur_field->size * dt_len > MAX_JOB_SIZE_BYTES) {
+                        return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: field %s size=%i * len=%i > MAX_JOB_SIZE_BYTES=%i", 
+                            self->rx_job.id, cur_field->size, dt_len, MAX_JOB_SIZE_BYTES);
+                    }
+
                     self->rx_job.job_fields->cur_field_size = cur_field->size;
                     // len_t member_size = cur_field->size;
                     // self->rx_job.job_fields->cur_field_size = datatype_calc_size(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data, member_size);
@@ -496,6 +502,10 @@ begin_string:
                         } else {
                             debug("serializer[%i].begin_field: %s", self->rx_job.id, cur_field->name);
                             // allocate memory for the string
+                            if (len = 0xff) {
+                                warn("received max string length 0xff, truncating to 0xfe");
+                                len = 0xfe;
+                            }
                             *(char**)cur_field->pvalue = talloc(len + 1);
                             cur_field->pvalue = *(char**)cur_field->pvalue;
                             memset(cur_field->pvalue, 0, len + 1);

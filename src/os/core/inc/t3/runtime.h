@@ -22,7 +22,8 @@ typedef struct {
     // void *impl;
     // char *name;
     // datatype_t type;
-    len_t size;
+    len_t type_size;
+    len_t(*calc_size)(void *impl);
     void(*reset)(void *impl);
     serializable_t serializable;
     disposable_t disposable;

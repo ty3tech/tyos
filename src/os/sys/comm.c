@@ -35,6 +35,7 @@ static idgen_t __idgen = {0};
 static syscomm_msg_id_t __last_rx_id = 0;
 static syscomm_msg_id_t __last_ack_id = 0;
 static syscomm_msg_queue_t *__tx_queue = NULL;
+static syscomm_msg_queue_t *__rx_queue = NULL;
 static runtime_obj_t __rx_runtime_obj = {0};
 
 static serialized_field_t __msg_header_field = { .name = "__head__", .type = MSG_WRAPPER_DATATYPE, .size = sizeof(__magic_header), .len = 1, .pvalue = (void*)&__magic_header };
@@ -89,19 +90,19 @@ static void __syscomm_msg_dispose(void *impl) {
     } else {
         debug("disposing syscomm message, id=%i, type=%i", msg->id, msg->type);
         def->runtime->disposable.dispose(msg);
-        // tfree(msg, def->size);
+        tfree(msg, def->runtime->type_size);
 
-        if (!__msg_serializer.is_async) {
+        // if (!__msg_serializer.is_async) {
             // in async mode, base msg is stored in serializer buffer so we cant free it...
-            runtime_obj_t obj;
-            runtime_obj_init(&obj, def->runtime, msg, false);
-            tfree(msg, runtime_obj_size(&obj));
-        }
+            // runtime_obj_t obj;
+            // runtime_obj_init(&obj, def->runtime, msg, false);
+            // tfree(msg, runtime_obj_size(&obj));
+        // }
     }
 }
 
 runtime_info_t syscomm_msg_runtime = {
-    .size = sizeof(syscomm_msg_t),
+    .type_size = sizeof(syscomm_msg_t),
     .reset = &__syscomm_msg_reset,
     .disposable = {
         .dispose = &__syscomm_msg_dispose,
@@ -112,14 +113,15 @@ runtime_info_t syscomm_msg_runtime = {
     }
 };
 
-static void __enqueue_tx(syscomm_msg_t *msg) {
-    if (__tx_queue == NULL) {
-        __tx_queue = (syscomm_msg_queue_t*)talloc(sizeof(syscomm_msg_queue_t));
-        __tx_queue->msg = msg;
-        __tx_queue->is_sent = false;
-        __tx_queue->next = NULL;
+static void __enqueue_msg(syscomm_msg_queue_t **queue, syscomm_msg_t *msg) {
+    if (queue == NULL || *queue == NULL) {
+        syscomm_msg_queue_t *current = (syscomm_msg_queue_t*)talloc(sizeof(syscomm_msg_queue_t));
+        *queue = current;
+        current->msg = msg;
+        current->is_sent = false;
+        current->next = NULL;
     } else {
-        syscomm_msg_queue_t *current = __tx_queue;
+        syscomm_msg_queue_t *current = *queue;
         while (current->next != NULL) {
             current = current->next;
         }
@@ -135,11 +137,26 @@ static void __enqueue_tx(syscomm_msg_t *msg) {
     }
 }
 
-static syscomm_msg_t *__dequeue_tx(syscomm_msg_id_t msg_id) {
-    if (__tx_queue == NULL) {
+static syscomm_msg_t *__dequeue_msg(syscomm_msg_queue_t **queue) {
+    if (queue == NULL || *queue == NULL) {
         return NULL;
     } else {
-        syscomm_msg_queue_t *current = __tx_queue;
+        syscomm_msg_queue_t *current = *queue;
+        syscomm_msg_t *msg = current->msg;
+        *queue = current->next;
+        current->msg = NULL;
+        current->next = NULL;
+        tfree(current, sizeof(syscomm_msg_queue_t));
+
+        return msg;
+    }
+}
+
+static syscomm_msg_t *__dequeue_msg_by_id(syscomm_msg_queue_t *queue, syscomm_msg_id_t msg_id) {
+    if (queue == NULL) {
+        return NULL;
+    } else {
+        syscomm_msg_queue_t *current = queue;
         syscomm_msg_queue_t *prev = NULL;
         while (current != NULL) {
             if (current->msg->id == msg_id) {
@@ -210,7 +227,7 @@ static len_t __calc_msg_size(syscomm_msg_def_t *def, syscomm_msg_t *msg) {
 
     size += serialized_fields_size(def->runtime->serializable.get_fields(msg));
 
-    debug("calculated msg type=%i, size=%i", def->msg_type, size);
+    debug("calculated msg type=%i, size=%i", *def->msg_type, size);
     return size;
 }
 
@@ -295,9 +312,22 @@ static void __on_syscomm_irq_rx(void *sender, void *args) {
 
 static void __on_serializer_job_finished(void *sender, void *args) {
     serializer_t *serializer = (serializer_t*)sender;
-    syscomm_msg_t *msg = serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
+    syscomm_msg_t *rcv_msg = args; //serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
+    syscomm_msg_def_t *reg = syscomm_msg_get_def(rcv_msg->type);
+    if (reg == NULL) {
+        error(CODE_INVALID_DATA, "msg has unregistered type code: %i", rcv_msg->type); \
+        return;
+    }
+    len_t size = reg->runtime->calc_size(rcv_msg);
+    syscomm_msg_t *msg = talloc(size);
+    memcpy(msg, args, size);
+    msg->was_allocated = true;
+
+    __enqueue_msg(&__rx_queue, msg);
+    
+    // TODO: handle non-async serializer mode differently?
     debug("serializer rx_job finished, job_id=%i, size=%i", serializer->rx_job.id, serializer->rx_job.size);
-    syscomm_msg_received(&sys.comm, msg);
+    // syscomm_msg_received(&sys.comm, msg);
     serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
 }
 
@@ -369,7 +399,7 @@ code_t syscomm_msg_register_def(syscomm_msg_def_t *def) {
     id32_t typeval = *def->msg_type;
 
     if (hashtable_insert(&__syscomm_msg_reg, def->msg_type, def) == 0) {
-        debug("syscomm_msg registered, type=%i, size=%i", def->msg_type, def->runtime->size);
+        debug("syscomm_msg registered, type=%i, size=%i", def->msg_type, def->runtime->type_size);
         return CODE_SUCCESS;
     } else {
         warn("failed to register syscomm message type %i", def->msg_type);
@@ -545,14 +575,14 @@ static void __update_receive_async(syscomm_t *comm) {
 code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg) {
     msg->id = idgen_next(&__idgen);
     msg->is_response = false;
-    // __enqueue_tx(msg);
+    // __enqueue_msg(msg);
     return __syscomm_send(comm, msg);
 }
 
 code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg) {
     msg->is_response = true;
     msg->dst_sys_id = msg->src_sys_id;
-    // __enqueue_tx(msg);
+    // __enqueue_msg(msg);
     return __syscomm_send(comm, msg);
 }
 
@@ -572,6 +602,16 @@ code_t syscomm_update(syscomm_t *comm) {
         }
     }
 
+    // dequeue and process up to 1 message per frame
+    syscomm_msg_t *rx_msg = __dequeue_msg(&__rx_queue);
+    if (rx_msg != NULL) {
+        syscomm_msg_received(comm, rx_msg);
+
+        if (rx_msg->was_allocated) {
+            __syscomm_msg_dispose(rx_msg);
+        }
+    }
+
     return CODE_SUCCESS;
 }
 
@@ -587,7 +627,7 @@ __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t
         syscomm_msg_ack_t *ack = (syscomm_msg_ack_t*)msg;
         debug("received ack message, ack_msg_id=%i", ack->ack_msg_id);
         if (__tx_queue != NULL) {
-            syscomm_msg_t *dq_msg = __dequeue_tx(ack->ack_msg_id);
+            syscomm_msg_t *dq_msg = __dequeue_msg(ack->ack_msg_id);
             if (dq_msg == NULL) {
                 return error(CODE_KEY_NOT_FOUND, "failed to find message id=%i in tx queue", ack->ack_msg_id);
             } else {
@@ -630,10 +670,6 @@ __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t
 
     // global msg handler
     event_emit(&comm->on_msg_receive, comm, msg);
-
-    if (msg->was_allocated) {
-        __syscomm_msg_dispose(msg);
-    }
     
     return CODE_SUCCESS;
 }

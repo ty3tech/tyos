@@ -10,6 +10,15 @@ static serialized_fields_t __msg_fields = {
     .count = 3,
 };
 
+static len_t __calc_size(void *impl) {
+    syscomm_msg_error_t *self = (syscomm_msg_error_t *)impl;
+    len_t size = sizeof(syscomm_msg_error_t);
+
+    size += strsize(self->error_msg);
+
+    return size;
+}
+
 static serialized_fields_t *__get_fields(void *impl) {
     syscomm_msg_error_t *self = (syscomm_msg_error_t *)impl;
     __msg_fields.fields[0].pvalue = &self->req_msg_id;
@@ -32,7 +41,8 @@ static void __on_deserialized(void *impl) {
 }
 
 runtime_info_t syscomm_msg_error_runtime = {
-    .size = sizeof(syscomm_msg_error_t),
+    .type_size = sizeof(syscomm_msg_error_t),
+    .calc_size = &__calc_size,
     .reset = &__reset,
     .disposable = {
         .dispose = &__dispose,

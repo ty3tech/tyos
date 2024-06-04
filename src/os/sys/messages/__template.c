@@ -3,10 +3,23 @@
 
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
-        SFIELD("TEMPLATE_FIELD", DATATYPE_INT, sizeof(int)),
+        SFIELD("TEMPLATE_FIELD", DATATYPE_UINT32, sizeof(int)),
+        SARRAY("ARRAY_FIELD", DATATYPE_FLOAT64, sizeof(int)),
     },
-    .count = 1,
+    .count = 2,
 };
+
+static len_t __calc_size(void *impl) {
+    syscomm_msg_TEMPLATE_t *self = (syscomm_msg_TEMPLATE_t *)impl;
+    len_t size = sizeof(syscomm_msg_TEMPLATE_t);
+    int i;
+
+    for (i = 0; i < self->TEMPLATE_FIELD; i++) {
+        size += sizeof(double);
+    }
+
+    return size;
+}
 
 static serialized_fields_t *__get_fields(void *impl) {
     syscomm_msg_TEMPLATE_t *self = (syscomm_msg_TEMPLATE_t *)impl;
@@ -27,7 +40,8 @@ static void __on_deserialized(void *impl) {
 }
 
 runtime_info_t syscomm_msg_TEMPLATE_runtime = {
-    .size = sizeof(syscomm_msg_TEMPLATE_t),
+    .type_size = sizeof(syscomm_msg_TEMPLATE_t),
+    .calc_size = &__calc_size,
     .reset = &__reset,
     .disposable = {
         .dispose = &__dispose,

@@ -143,5 +143,6 @@ id32_t idgen_next(idgen_t *self) {
 }
 
 len_t strsize(const char *str) {
-    return strlen(str) * sizeof(char);
+    // strings are serialized with a size byte before them to ensure null termination is not necessary
+    return (strlen(str) * sizeof(char)) + 1;
 }

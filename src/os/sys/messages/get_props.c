@@ -16,6 +16,21 @@ static serialized_fields_t __msg_fields = {
     .count = 4,
 };
 
+static len_t __calc_size(void *impl) {
+    syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
+    len_t size = sizeof(syscomm_msg_get_props_t);
+    int i;
+
+    for (i = 0; i < self->group_count; i++) {
+        size += prop_group_runtime.calc_size(&self->groups[i]);
+    }
+    for (i = 0; i < self->prop_count; i++) {
+        size += prop_runtime.calc_size(&self->props[i]);
+    }
+
+    return size;
+}
+
 static serialized_fields_t *__get_fields(void *impl) {
     syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
     __msg_fields.fields[0].pvalue = &self->group_count;
@@ -66,7 +81,8 @@ static void __on_deserialized(void *impl) {
 }
 
 runtime_info_t syscomm_msg_get_props_runtime = {
-    .size = sizeof(syscomm_msg_get_props_t),
+    .type_size = sizeof(syscomm_msg_get_props_t),
+    .calc_size = &__calc_size,
     .reset = &__reset,
     .disposable = {
         .dispose = &__dispose,
