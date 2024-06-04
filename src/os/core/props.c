@@ -196,9 +196,11 @@ prop_group_t *prop_group_create(char *name, void *impl) {
     return self;
 }
 
+
 void prop_group_init(prop_group_t *self, char *name, void *impl) {
     __prop_group_reset(self);
-    self->name = name;
+    
+    self->name = strclone(name);
     self->id = __get_id();
     self->impl = impl;
 
@@ -208,13 +210,13 @@ void prop_group_init(prop_group_t *self, char *name, void *impl) {
 }
 
 prop_t *prop_group_add(prop_group_t *self, char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter) {
+    prop_getter_t getter, prop_setter_t setter, char *description) {
     void *result = trealloc(self->props, sizeof(prop_t*) * self->prop_count + 1);
 
     if (result != NULL) {
         self->props = result;
 
-        prop_t *prop = prop_create(prop_name, datatype, impl == NULL ? self->impl : impl, getter, setter);
+        prop_t *prop = prop_create(prop_name, datatype, impl == NULL ? self->impl : impl, getter, setter, description);
         self->props[self->prop_count] = prop;
         self->prop_count++;
         prop->group_id = self->id;
@@ -324,16 +326,17 @@ prop_group_t **prop_group_all(len_t *count) {
 }
 
 prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter) {
+    prop_getter_t getter, prop_setter_t setter, char *description) {
     prop_t *self = talloc(sizeof(prop_t));
-    prop_init(self, prop_name, datatype, impl, getter, setter);
+    prop_init(self, prop_name, datatype, impl, getter, setter, description);
     return self;
 }
 
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter) {
+    prop_getter_t getter, prop_setter_t setter, char *description) {
     __prop_reset(prop);
-    prop->name = prop_name;
+    prop->name = strclone(prop_name);
+    prop->description = strclone(description);
     prop->datatype = datatype;
     prop->id = __get_id();
     prop->impl = impl;

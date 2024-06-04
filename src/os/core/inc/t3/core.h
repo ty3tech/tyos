@@ -29,3 +29,5 @@ void idgen_init(idgen_t *self, id32_t start_id);
 id32_t idgen_next(idgen_t *self);
 
 len_t strsize(const char *str);
+char *strclone(char *src);
+bool strempty(char *str);

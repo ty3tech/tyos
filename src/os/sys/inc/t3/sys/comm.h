@@ -42,7 +42,7 @@ typedef struct __syscomm_msg {
     syscomm_msg_type_t type;
     ticks_t timestamp;
     bool is_response;
-    bool was_allocated;
+    bool was_allocated; // TODO: rename to is_allocated
 } syscomm_msg_t;
 
 typedef struct {

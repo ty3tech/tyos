@@ -5,8 +5,9 @@
 #include <stdarg.h>
 
 #define LOG_DEF_BUFFER_SIZE 256
+#define DEF_LOG_SEVERITY LOG_DEBUG
 
-log_writer_t def_log = { .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
+log_writer_t def_log = { .sev_thresh = DEF_LOG_SEVERITY, .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
 char bin_buf[LOG_DEF_BUFFER_SIZE];
 bool __locked = false;
 
@@ -36,6 +37,7 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
     //     def_log = log;
     // }
 
+    log->sev_thresh = DEF_LOG_SEVERITY;
     log->assert_on_crit = assert_on_crit;
     log->write_buffer = write_buffer;
     log->log_timestamp = false;
@@ -60,6 +62,10 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
 
     if (log == NULL) {
         log = __validate_def_log();
+    }
+
+    if (severity < log->sev_thresh) {
+        return;
     }
 
     if (msg == NULL) {

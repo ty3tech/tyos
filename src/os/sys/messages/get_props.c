@@ -47,11 +47,20 @@ static serialized_fields_t *__get_fields(void *impl) {
 
 static void __dispose(void *impl) {
     syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
+    int i;
     
-    for (int i = 0; i < self->group_count; i++) {
-        tfree(self->groups[i].props, sizeof(prop_t*) * self->groups[i].prop_count);
+    for (i = 0; i < self->group_count; i++) {
+        prop_group_runtime.disposable.dispose(&self->groups[i]);
+        // if (self->groups[i].prop_count > 0 && self->groups[i].props != NULL && *self->groups[i].props != NULL) {
+        //     tfree(self->groups[i].props, sizeof(prop_t*) * self->groups[i].prop_count);
+        // }
+    }
+
+    for (i = 0; i < self->prop_count; i++) {
+        prop_runtime.disposable.dispose(&self->props[i]);
     }
     
+
     tfree(self->groups, sizeof(prop_group_t) * self->group_count);
     tfree(self->props, sizeof(prop_t) * self->prop_count);
 }
@@ -120,6 +129,7 @@ void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self) {
     self->groups = talloc(sizeof(prop_group_t) * self->group_count);
     for (i = 0; i < self->group_count; i++) {
         memcpy(&self->groups[i], groups[i], sizeof(prop_group_t));
+        self->groups[i].props = NULL;
         // self->groups[i].serializable->impl = &self->groups[i];
         // self->groups[i].serializable->was_allocated = true;
 
@@ -135,7 +145,7 @@ void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self) {
     self->props = talloc(sizeof(prop_t) * self->prop_count);
     for (i = 0; i < self->prop_count; i++) {
         memcpy(&self->props[i], props[i], sizeof(prop_t));
-        // self->props[i].serializable->impl = &self->props[i];
+        self->props[i].impl = NULL;
         // self->props[i].serializable->was_allocated = true;
     }
 }

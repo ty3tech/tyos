@@ -1,6 +1,7 @@
 #include "t3/core.h"
 #include "t3/log.h"
 #include <stdarg.h>
+#include <string.h>
 
 #define __KILOBYTE 1024
 #define __MEGABYTE (__KILOBYTE * 1000)
@@ -87,7 +88,35 @@ id32_t idgen_next(idgen_t *self) {
     return self->__next_id++;
 }
 
+bool strempty(char *str) {
+    return str == NULL || str[0] == '\0';
+}
+
 len_t strsize(const char *str) {
+    if (str == NULL) {
+        // null string is serialized as a single \0 byte
+        return sizeof(char);
+    }
+
     // strings are serialized with a size byte before them to ensure null termination is not necessary
-    return (strlen(str) * sizeof(char)) + 1;
+    len_t len = strnlen(str, 0xff) * sizeof(char);
+    if (str[len - 1] == '\0') {
+        len++;
+    }
+
+    return sizeof(char) * len;
+}
+
+char *strclone(char *src) {
+    if (src == NULL) {
+        return NULL;
+    }
+
+    len_t len = strnlen(src, 0xff);
+    char *dest = talloc(len);
+    strcpy(dest, src);
+    if (dest[len - 1] != '\0') {
+        dest[len - 1] = '\0';
+    }
+    return dest;   
 }

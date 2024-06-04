@@ -31,7 +31,7 @@ typedef struct {
 
 typedef struct {
     void *impl;
-    bool was_allocated;
+    bool was_allocated; // TODO: rename to is_allocated
     runtime_info_t *runtime;
 } runtime_obj_t;
 

@@ -540,8 +540,8 @@ begin_obj:
                         if (cur_field->runtime_obj->runtime->reset != NULL) {
                             cur_field->runtime_obj->runtime->reset(self->rx_job.job_fields->cur_obj);
                         }
-                        serialized_fields_t *obj_fields = cur_field->runtime_obj->runtime->serializable.
-                            get_fields(self->rx_job.job_fields->cur_obj);
+                        serialized_fields_t *obj_fields = cur_field->runtime_obj->runtime->serializable
+                            .get_fields(self->rx_job.job_fields->cur_obj);
                         __add_job_fields(self, &self->rx_job, job_fields, obj_fields, true);
 
                         self->rx_job.job_fields->cur_field_index = 0;

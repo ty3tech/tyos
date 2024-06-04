@@ -223,9 +223,9 @@ chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, fl
     self->speed_ctrl = NULL;
     self->depth_ctrl = NULL;
     self->level_ctrl = NULL;
-    prop_group_add(&self->base.props, "speed", DATATYPE_FLOAT32, &self->speed, def_prop_getter, def_prop_setter);
-    prop_group_add(&self->base.props, "depth", DATATYPE_FLOAT32, &self->depth, def_prop_getter, def_prop_setter);
-    prop_group_add(&self->base.props, "level", DATATYPE_FLOAT32, &self->level, def_prop_getter, def_prop_setter);
+    prop_group_add(&self->base.props, "speed", DATATYPE_FLOAT32, &self->speed, def_prop_getter, def_prop_setter, "speed of phase");
+    prop_group_add(&self->base.props, "depth", DATATYPE_FLOAT32, &self->depth, def_prop_getter, def_prop_setter, "depth of effect");
+    prop_group_add(&self->base.props, "level", DATATYPE_FLOAT32, &self->level, def_prop_getter, def_prop_setter, "blend with instrument");
     plot_init(&self->state.plot, 5, (plot_pt_t[5]){
         { .x = 0, .y = .5 },
         { .x = .25, .y = 1 },

@@ -68,14 +68,14 @@ extern prop_setter_t def_prop_setter;
 prop_group_t *prop_group_create(char *name, void *impl);
 void prop_group_init(prop_group_t *self, char *name, void *impl);
 prop_t *prop_group_add(prop_group_t *self, char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter);
+    prop_getter_t getter, prop_setter_t setter, char *description);
 prop_t *prop_group_find(prop_group_t *self, prop_id_t id, char *name);
 prop_group_t **prop_group_all(len_t *count);
 
 prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter);
+    prop_getter_t getter, prop_setter_t setter, char *description);
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter);
+    prop_getter_t getter, prop_setter_t setter, char *description);
 prop_t *prop_find(prop_id_t prop_id);
 prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, search_combine_t search_combine);
 void *prop_get_value(prop_t *self);

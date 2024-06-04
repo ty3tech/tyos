@@ -17,6 +17,7 @@ typedef enum {
 } log_severity_t;
 
 typedef struct {
+    log_severity_t sev_thresh;
     bool assert_on_crit;
     bool log_timestamp;
 #ifdef HAL_CAPS_TIME

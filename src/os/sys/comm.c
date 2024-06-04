@@ -99,6 +99,7 @@ static void __syscomm_msg_dispose(void *impl) {
             // tfree(msg, runtime_obj_size(&obj));
         // }
     }
+    msg->was_allocated = false;
 }
 
 runtime_info_t syscomm_msg_runtime = {
@@ -252,6 +253,10 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
 
         runtime_obj_init(&__rx_runtime_obj, reg->runtime, msg, false);
         __msg_serializer.rx_job.runtime_obj = &__rx_runtime_obj;
+
+        if (reg->runtime->reset != NULL) {
+            reg->runtime->reset(msg);
+        }
 
         serialized_fields_t *impl_fields = reg->runtime->serializable.get_fields(msg);
         if (!__validate(serializer_read_fields(serializer, impl_fields))) {
