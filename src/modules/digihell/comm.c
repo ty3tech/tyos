@@ -24,31 +24,31 @@ static void __ping(void *sender, void *args) {
 }
 
 
-static void __enum_controls(void *sender, void *args) {
-    syscomm_msg_enum_ctrls_t *msg = args;
+// static void __enum_controls(void *sender, void *args) {
+//     syscomm_msg_enum_ctrls_t *msg = args;
     
-    if (!msg->base.is_response) {
-        msg->base.is_response = true;
-        msg->ctrl_info_cnt = CONTROL_COUNT;
-        ctrl_info_t info[] = {
-            {
-                .ctrl_id = mod.rot1.base.id,
-                .ctrl_type = CTRL_TYPE_ROT
-            }, {
-                .ctrl_id = mod.pot1.base.id,
-                .ctrl_type = CTRL_TYPE_POT
-            }, {
-                .ctrl_id = mod.pot2.base.id,
-                .ctrl_type = CTRL_TYPE_POT
-            }, {
-                .ctrl_id = mod.pot3.base.id,
-                .ctrl_type = CTRL_TYPE_POT
-            }
-        };
-        msg->ctrl_info = info;
-        syscomm_rsp(&sys.comm, &msg->base);
-    }
-}
+//     if (!msg->base.is_response) {
+//         msg->base.is_response = true;
+//         msg->ctrl_info_cnt = CONTROL_COUNT;
+//         ctrl_info_t info[] = {
+//             {
+//                 .ctrl_id = mod.rot1.base.id,
+//                 .ctrl_type = CTRL_TYPE_ROT
+//             }, {
+//                 .ctrl_id = mod.pot1.base.id,
+//                 .ctrl_type = CTRL_TYPE_POT
+//             }, {
+//                 .ctrl_id = mod.pot2.base.id,
+//                 .ctrl_type = CTRL_TYPE_POT
+//             }, {
+//                 .ctrl_id = mod.pot3.base.id,
+//                 .ctrl_type = CTRL_TYPE_POT
+//             }
+//         };
+//         msg->ctrl_info = info;
+//         syscomm_rsp(&sys.comm, &msg->base);
+//     }
+// }
 
 static void __prop_value_msg_handler(void *sender, void *args) {
     syscomm_msg_prop_value_t *msg = args;
@@ -118,7 +118,7 @@ static void __get_props_req(void *sender, void *args) {
 void initialize_comm() {
     syscomm_reg_msg_handler(&SYSCOMM_MSG_PING, &__ping);
     syscomm_reg_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
-    syscomm_reg_msg_handler(&SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
+    // syscomm_reg_msg_handler(&SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
     syscomm_reg_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_req);
     syscomm_reg_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
 

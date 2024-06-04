@@ -22,12 +22,27 @@ static serialized_fields_t *__get_fields(void *msg) {
     return &__msg_fields;
 }
 
+static void *__clone(void *obj, bool deep) {
+    syscomm_msg_ack_t *self = (syscomm_msg_ack_t *)obj;
+    syscomm_msg_ack_t *clone = talloc(sizeof(syscomm_msg_ack_t));
+    *clone = *self;
+
+    return clone;
+}
+
+static void __reset(void *impl) {
+    syscomm_msg_ack_t *self = (syscomm_msg_ack_t *)impl;
+    self->ack_msg_id = 0;
+}
+
 static void __dispose(void *msg) {
 }
 
 static runtime_info_t __syscomm_msg_ack_runtime = {
     .type_size = sizeof(syscomm_msg_ack_t),
     .calc_size = &__calc_size,
+    .reset = &__reset,
+    .clone = &__clone,
     .disposable = {
         .dispose = &__dispose,
     },

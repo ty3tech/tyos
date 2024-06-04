@@ -28,6 +28,19 @@ static serialized_fields_t *__get_fields(void *impl) {
     return &__msg_fields;
 }
 
+static void *__clone(void *obj, bool deep) {
+    syscomm_msg_error_t *self = (syscomm_msg_error_t *)obj;
+    syscomm_msg_error_t *clone = talloc(sizeof(syscomm_msg_error_t));
+    *clone = *self;
+    clone->error_msg = strclone(self->error_msg);
+
+    if (deep) {
+        // deep copy
+    }
+    
+    return clone;
+}
+
 static void __reset(void *impl) {
     syscomm_msg_error_t *self = (syscomm_msg_error_t *)impl;
 }
@@ -44,6 +57,7 @@ runtime_info_t syscomm_msg_error_runtime = {
     .type_size = sizeof(syscomm_msg_error_t),
     .calc_size = &__calc_size,
     .reset = &__reset,
+    .clone = &__clone,
     .disposable = {
         .dispose = &__dispose,
     },

@@ -65,6 +65,27 @@ static void __dispose(void *impl) {
     tfree(self->props, sizeof(prop_t) * self->prop_count);
 }
 
+static void *__clone(void *obj, bool deep) {
+    syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)obj;
+    syscomm_msg_get_props_t *clone = talloc(sizeof(syscomm_msg_get_props_t));
+    *clone = *self;
+    
+    // if (deep) {
+    //     int i;
+    //     clone->groups = talloc(sizeof(prop_group_t) * clone->group_count);
+    //     for (i = 0; i < clone->group_count; i++) {
+    //         clone->groups[i] = prop_group_runtime.clone(&self->groups[i], deep);
+    //     }
+
+    //     clone->props = talloc(sizeof(prop_t) * clone->prop_count);
+    //     for (i = 0; i < clone->prop_count; i++) {
+    //         clone->props[i] = *self->props[i].serializable->clone(&self->props[i], deep);
+    //     }
+    // }
+
+    return clone;
+}
+
 static void __reset(void *impl) {
     syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
     self->group_count = 0;
@@ -93,6 +114,7 @@ runtime_info_t syscomm_msg_get_props_runtime = {
     .type_size = sizeof(syscomm_msg_get_props_t),
     .calc_size = &__calc_size,
     .reset = &__reset,
+    .clone = &__clone,
     .disposable = {
         .dispose = &__dispose,
     },
@@ -128,8 +150,10 @@ void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self) {
     prop_group_t **groups = prop_group_all(&self->group_count);
     self->groups = talloc(sizeof(prop_group_t) * self->group_count);
     for (i = 0; i < self->group_count; i++) {
-        memcpy(&self->groups[i], groups[i], sizeof(prop_group_t));
-        self->groups[i].props = NULL;
+        prop_group_runtime.copy(&self->groups[i], groups[i], true);
+        // memcpy(&self->groups[i], groups[i], sizeof(prop_group_t));
+        // self->groups[i].name = strclone(groups[i]->name);
+        // self->groups[i].props = NULL;
         // self->groups[i].serializable->impl = &self->groups[i];
         // self->groups[i].serializable->was_allocated = true;
 
@@ -144,8 +168,11 @@ void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self) {
     prop_t **props = prop_all(&self->prop_count);
     self->props = talloc(sizeof(prop_t) * self->prop_count);
     for (i = 0; i < self->prop_count; i++) {
-        memcpy(&self->props[i], props[i], sizeof(prop_t));
-        self->props[i].impl = NULL;
+        prop_runtime.copy(&self->props[i], props[i], true);
+        // memcpy(&self->props[i], props[i], sizeof(prop_t));
+        // self->props[i].name = strclone(props[i]->name);
+        // self->props[i].description = strclone(props[i]->description);
+        // self->props[i].impl = NULL;
         // self->props[i].serializable->was_allocated = true;
     }
 }

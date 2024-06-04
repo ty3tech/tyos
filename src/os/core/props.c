@@ -93,6 +93,20 @@ static serialized_fields_t *__prop_get_fields(void *impl) {
     return &__prop_fields;
 }
 
+static void __prop_copy(void *dest, void *src, bool deep) {
+    prop_t *self = (prop_t *)src;
+    prop_t *clone = dest;
+    *clone = *self;
+    clone->name = strclone(self->name);
+    clone->description = strclone(self->description);
+}
+
+static void *__prop_clone(void *obj, bool deep) {
+    prop_t *clone = talloc(sizeof(prop_t));
+    __prop_copy(clone, obj, deep);
+    return clone;
+}
+
 static void __prop_dispose(void *impl) {
     prop_t *self = (prop_t *)impl;
     tfree(self->name, strsize(self->name));
@@ -114,6 +128,8 @@ runtime_info_t prop_runtime = {
     .type_size = sizeof(prop_t),
     .calc_size = &__prop_calc_size,
     .reset = &__prop_reset,
+    .copy = &__prop_copy,
+    .clone = &__prop_clone,
     .serializable = {
         .get_fields = &__prop_get_fields,
         .on_deserialized = NULL,
@@ -168,6 +184,22 @@ static void __prop_group_dispose(void *impl) {
     tfree(self->name, strsize(self->name));
 }
 
+static void __prop_group_copy(void *dest, void *src, bool deep) {
+    prop_group_t *self = (prop_group_t *)src;
+    prop_group_t *clone = dest;
+    *clone = *self;
+    // memcpy(clone, self, sizeof(prop_t));
+    clone->name = strclone(self->name);
+
+    return clone;
+}
+
+static void *__prop_group_clone(void *obj, bool deep) {
+    prop_group_t *clone = talloc(sizeof(prop_group_t));
+    __prop_group_copy(clone, obj, deep);
+    return clone;
+}
+
 static void __prop_group_reset(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     self->id = 0;
@@ -181,6 +213,8 @@ runtime_info_t prop_group_runtime = {
     .type_size = sizeof(prop_group_t),
     .calc_size = &__prop_group_calc_size,
     .reset = &__prop_group_reset,
+    .copy = &__prop_group_copy,
+    .clone = &__prop_group_clone,
     .serializable = {
         .get_fields = &__prop_group_get_fields,
         .on_deserialized = NULL,

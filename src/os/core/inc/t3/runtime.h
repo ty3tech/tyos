@@ -25,6 +25,8 @@ typedef struct {
     len_t type_size;
     len_t(*calc_size)(void *impl);
     void(*reset)(void *impl);
+    void*(*clone)(void *obj, bool deep);
+    void*(*copy)(void *dest, void *src, bool deep);
     serializable_t serializable;
     disposable_t disposable;
 } runtime_info_t;

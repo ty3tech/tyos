@@ -114,7 +114,7 @@ char *strclone(char *src) {
 
     len_t len = strnlen(src, 0xff);
     char *dest = talloc(len);
-    strcpy(dest, src);
+    strncpy(dest, src, len);
     if (dest[len - 1] != '\0') {
         dest[len - 1] = '\0';
     }

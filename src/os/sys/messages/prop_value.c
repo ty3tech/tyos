@@ -26,21 +26,59 @@ static len_t __calc_size(void *impl) {
     return size;
 }
 
+static void __populate_prop_value(syscomm_msg_prop_value_t *self) {
+    if (self->prop_id > 0) {
+        prop_t *prop = prop_find(self->prop_id);
+
+        if (prop == NULL) {
+            char error_msg[32];
+            snprintf(error_msg, sizeof(error_msg), "prop_id %d not found", self->prop_id);
+            syscomm_rsp_error(&self->base, CODE_INVALID_PARAM, error_msg);
+            self->pvalue = NULL;
+            self->len = 0;
+        } else {
+            self->pvalue = prop->get_value(prop);
+            __msg_fields.fields[1].type = prop->datatype;
+            __msg_fields.fields[1].size = datatype_get_size(prop->datatype, 0, self->pvalue);
+            if (datatype_is_float(prop->datatype) || datatype_is_int(prop->datatype)) {
+                self->len = 1;
+                __msg_fields.fields[1].len = 1;
+            } else {
+                // TODO: what other property types to implement?
+                error(CODE_UNIMPLEMENTED, "syscomm_msg_prop_value: unimplemented datatype %i", prop->datatype);
+                self->len = 1;
+                __msg_fields.fields[1].len = 1;
+            }
+        }
+    }
+}
+
 static serialized_fields_t *__get_fields(void *impl) {
     syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
     __msg_fields.fields[0].pvalue = &self->prop_id;
     __msg_fields.fields[1].pvalue = self->pvalue;
-    if (self->pvalue != NULL && self->prop_id > 0) {
-        prop_t *prop = prop_find(self->prop_id);
-        __msg_fields.fields[1].type = prop->datatype;
-        __msg_fields.fields[1].size = datatype_get_size(prop->datatype, 0, self->pvalue);
-    }
+    __populate_prop_value(self);
+    
+    // if (self->pvalue != NULL && self->prop_id > 0) {
+    //     prop_t *prop = prop_find(self->prop_id);
+    //     __msg_fields.fields[1].type = prop->datatype;
+    //     __msg_fields.fields[1].size = datatype_get_size(prop->datatype, 0, self->pvalue);
+    //     if (datatype_is_float(prop->datatype) || datatype_is_int(prop->datatype)) {
+    //         self->len = 1;
+    //     } else {
+    //         // TODO: what other property types to implement?
+    //         error(CODE_UNIMPLEMENTED, "syscomm_msg_prop_value: unimplemented datatype %i", prop->datatype);
+    //         self->len = 1;
+    //     }
+    // }
     return &__msg_fields;
 }
 
 static void __reset(void *impl) {
     syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
     self->prop_id = 0;
+    self->len = 0;
+    self->pvalue = NULL;
 }
 
 static void __dispose(void *impl) {
@@ -94,21 +132,23 @@ void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id
 
 void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self) {
     // TODO: is it necessary to set this here? we end up setting it inside __get_fields...
-    prop_t *prop = prop_find(self->prop_id);
-    if (prop == NULL) {
-        char error_msg[32];
-        snprintf(error_msg, sizeof(error_msg), "prop_id %d not found", self->prop_id);
-        syscomm_rsp_error(&self->base, CODE_INVALID_PARAM, error_msg);
-        self->pvalue = NULL;
-        self->len = 0;
-    } else {
-        self->pvalue = prop->get_value(prop);
-        if (datatype_is_float(prop->datatype) || datatype_is_int(prop->datatype)) {
-            self->len = 1;
-        } else {
-            // TODO: what other property types to implement?
-            error(CODE_UNIMPLEMENTED, "syscomm_msg_prop_value: unimplemented datatype %i", prop->datatype);
-            self->len = 1;
-        }
-    }
+    __populate_prop_value(self);
+
+    // prop_t *prop = prop_find(self->prop_id);
+    // if (prop == NULL) {
+    //     char error_msg[32];
+    //     snprintf(error_msg, sizeof(error_msg), "prop_id %d not found", self->prop_id);
+    //     syscomm_rsp_error(&self->base, CODE_INVALID_PARAM, error_msg);
+    //     self->pvalue = NULL;
+    //     self->len = 0;
+    // } else {
+    //     self->pvalue = prop->get_value(prop);
+    //     if (datatype_is_float(prop->datatype) || datatype_is_int(prop->datatype)) {
+    //         self->len = 1;
+    //     } else {
+    //         // TODO: what other property types to implement?
+    //         error(CODE_UNIMPLEMENTED, "syscomm_msg_prop_value: unimplemented datatype %i", prop->datatype);
+    //         self->len = 1;
+    //     }
+    // }
 }

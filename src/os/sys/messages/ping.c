@@ -28,12 +28,27 @@ static serialized_fields_t *__get_fields(void *msg) {
     return &__msg_fields;
 }
 
+static void *__clone(void *obj, bool deep) {
+    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)obj;
+    syscomm_msg_ping_t *clone = talloc(sizeof(syscomm_msg_ping_t));
+    *clone = *self;
+
+    return clone;
+}
+
+static void __reset(void *impl) {
+    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)impl;
+    self->ping_cnt = 0;
+}
+
 static void __dispose(void *msg) {
 }
 
 runtime_info_t syscomm_msg_ping_runtime = {
     .type_size = sizeof(syscomm_msg_ping_t),
     .calc_size = &__calc_size,
+    .reset = &__reset,
+    .clone = &__clone,
     .disposable = {
         .dispose = &__dispose,
     },

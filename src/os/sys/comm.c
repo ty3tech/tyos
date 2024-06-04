@@ -63,6 +63,15 @@ static inline serialized_fields_t *__syscomm_msg_get_fields(void *impl) {
     return &__syscomm_msg_fields;
 }
 
+static void *__syscomm_msg_clone(void *obj, bool deep) {
+    syscomm_msg_t *msg = obj;
+    syscomm_msg_t *clone = (syscomm_msg_t*)talloc(sizeof(syscomm_msg_t));
+    *clone = *msg;
+    clone->was_allocated = true;
+
+    return clone;
+}
+
 static void __syscomm_msg_reset(void *impl) {
     syscomm_msg_t *msg = (syscomm_msg_t*)impl;
     msg->src_sys_id = 0;
@@ -105,6 +114,7 @@ static void __syscomm_msg_dispose(void *impl) {
 runtime_info_t syscomm_msg_runtime = {
     .type_size = sizeof(syscomm_msg_t),
     .reset = &__syscomm_msg_reset,
+    .clone = &__syscomm_msg_clone,
     .disposable = {
         .dispose = &__syscomm_msg_dispose,
     },
@@ -318,14 +328,22 @@ static void __on_syscomm_irq_rx(void *sender, void *args) {
 static void __on_serializer_job_finished(void *sender, void *args) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *rcv_msg = args; //serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
-    syscomm_msg_def_t *reg = syscomm_msg_get_def(rcv_msg->type);
-    if (reg == NULL) {
+    syscomm_msg_def_t *def = syscomm_msg_get_def(rcv_msg->type);
+    if (def == NULL) {
         error(CODE_INVALID_DATA, "msg has unregistered type code: %i", rcv_msg->type); \
         return;
     }
-    len_t size = reg->runtime->calc_size(rcv_msg);
-    syscomm_msg_t *msg = talloc(size);
-    memcpy(msg, args, size);
+
+    syscomm_msg_t *msg;
+    if (def->runtime->clone != NULL) {
+        msg = def->runtime->clone(rcv_msg, true);
+    } else {
+        error(CODE_UNIMPLEMENTED, "syscomm_msg type=%i did not provide clone function", rcv_msg->type);
+        return;
+        // len_t size = def->runtime->calc_size(rcv_msg);
+        // syscomm_msg_t *msg = talloc(size);
+        // memcpy(msg, args, size);
+    }
     msg->was_allocated = true;
 
     __enqueue_msg(&__rx_queue, msg);
