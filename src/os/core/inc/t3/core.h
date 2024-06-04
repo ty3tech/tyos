@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gtrpal.h"
 #include "t3/hal/core.h"
 
 

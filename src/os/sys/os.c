@@ -155,7 +155,7 @@ code_t os_reg_frame_func(void (*func)(void *state), os_frame_t target_frame, voi
         func(state);
         return CODE_SUCCESS;
     } else {
-        frame_func_t *new_ff = malloc(sizeof(frame_func_t));
+        frame_func_t *new_ff = talloc(sizeof(frame_func_t));
         new_ff->func = func;
         new_ff->target_frame = target_frame;
         new_ff->state = state;

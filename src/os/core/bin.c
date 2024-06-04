@@ -136,28 +136,91 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
     }
 }
 
+
+//////////////////////// BYTES_T ////////////////////////
+__attribute__((malloc, malloc(bytes_free, 1)))
+bytes_t *bytes_alloc(size_t len) {
+    bytes_t *bytes = talloc(sizeof(bytes_t));
+    bytes_init(bytes, talloc(sizeof(byte_t) * len), len);
+    return bytes;
+}
+
+bytes_t *bytes_wrap(byte_t *buf, len_t len) {
+    bytes_t *bytes = talloc(sizeof(bytes_t));
+    bytes_init(bytes, buf, len);
+    return bytes;
+}
+
+void bytes_init(bytes_t *bytes, byte_t *buf, len_t len) {
+    bytes->buf = buf;
+    bytes->size = len;
+}
+
+code_t bytes_realloc(bytes_t *self, len_t new_len) {
+    byte_t *new_buf = trealloc(self->buf, new_len);
+    if (new_buf != NULL) {
+        self->buf = new_buf;
+        self->size = new_len;
+        return CODE_SUCCESS;
+    } else {
+        return CODE_ERROR;
+    }
+}
+
+code_t bytes_grow(bytes_t *self, len_t add_len) {
+    return bytes_realloc(self, self->size + add_len);
+}
+
+code_t bytes_shrink(bytes_t *self, len_t sub_len) {
+    return bytes_realloc(self, self->size - sub_len);
+}
+
+bytes_t *bytes_view(bytes_t *self, len_t start, len_t end) {
+    if (self != NULL) {
+        if (end > self->size) {
+            end = self->size;
+        }
+
+        if (start > end) {
+            start = end;
+        }
+
+        len_t len = end - start;
+        if (len > 0) {
+            bytes_t *slice = talloc(sizeof(bytes_t));
+            slice->size = len;
+            slice->buf = self->buf + start;
+            return slice;
+        }
+    }
+    
+    return NULL;
+}
+
+int bytes_free(bytes_t *self) {
+    if (self != NULL) {
+        int freed = self->size + sizeof(bytes_t);
+        tfree(self->buf, self->size);
+        tfree(self, sizeof(bytes_t));
+        return freed;
+    } else {
+        return CODE_NULL_REF;
+    }
+}
+
+
+
+
+//////////////////////// BIN_READER ////////////////////////
 bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     bin_reader_t *self = talloc(sizeof(bin_reader_t));
     bin_reader_init(self, data, len, bounds_behavior);
     return self;
 }
 
-
 bin_reader_t *bin_reader_from(bin_writer_t *writer) {
     bin_reader_t *self = talloc(sizeof(bin_reader_t));
     bin_reader_init(self, writer->data, writer->len, writer->bounds_behavior);
-    return self;
-}
-
-bin_writer_t *bin_writer_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    bin_writer_t *self = talloc(sizeof(bin_writer_t));
-    bin_writer_init(self, data, len, bounds_behavior);
-    return self;
-}
-
-bin_writer_t *bin_writer_from(bin_reader_t *reader) {
-    bin_writer_t *self = talloc(sizeof(bin_writer_t));
-    bin_writer_init(self, reader->data, reader->len, reader->bounds_behavior);
     return self;
 }
 
@@ -176,27 +239,7 @@ void bin_reader_init(bin_reader_t *self, bytes_t *data, len_t len, databounds_be
     }
 }
 
-void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    if (data == NULL) {
-        self->data = bytes_alloc(len);
-    } else {
-        self->data = data;
-    }
-    self->bounds_behavior = bounds_behavior;
-    self->len = len;
-    self->pos = 0;
-
-    if (len > data->size) {
-        error(CODE_OVERFLOW, "bin_writer_init: len=%i > data->size=%i", len, data->size);
-    }
-}
-
 void bin_reader_reset(bin_reader_t *self, len_t len) {
-    self->pos = 0;
-    self->len = len;
-}
-
-void bin_writer_reset(bin_writer_t *self, len_t len) {
     self->pos = 0;
     self->len = len;
 }
@@ -276,6 +319,41 @@ code_t bin_read_byte_into(bin_reader_t *self, byte_t *out) {
     return bin_read_into(self, out, 1);
 }
 
+
+
+//////////////////////// BIN_WRITER ////////////////////////
+bin_writer_t *bin_writer_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+    bin_writer_t *self = talloc(sizeof(bin_writer_t));
+    bin_writer_init(self, data, len, bounds_behavior);
+    return self;
+}
+
+bin_writer_t *bin_writer_from(bin_reader_t *reader) {
+    bin_writer_t *self = talloc(sizeof(bin_writer_t));
+    bin_writer_init(self, reader->data, reader->len, reader->bounds_behavior);
+    return self;
+}
+
+void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+    if (data == NULL) {
+        self->data = bytes_alloc(len);
+    } else {
+        self->data = data;
+    }
+    self->bounds_behavior = bounds_behavior;
+    self->len = len;
+    self->pos = 0;
+
+    if (len > data->size) {
+        error(CODE_OVERFLOW, "bin_writer_init: len=%i > data->size=%i", len, data->size);
+    }
+}
+
+void bin_writer_reset(bin_writer_t *self, len_t len) {
+    self->pos = 0;
+    self->len = len;
+}
+
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
     if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
@@ -310,7 +388,7 @@ code_t bin_write_byte(bin_writer_t *self, byte_t value) {
 
 
 
-// BIN_STREAM
+//////////////////////// BIN_STREAM ////////////////////////
 static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
     bin_reader_t *reader = stream->input;
     if (reader != NULL) {
@@ -449,6 +527,10 @@ void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
     bin_stream_init_from_readers(stream, &rbuf->reader, &rbuf->writer, rbuf->reader.bounds_behavior);
 }
 
+
+
+
+//////////////////////// RING_BUFFER ////////////////////////
 void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf) {
     if (buf == NULL) {
         buf = bytes_alloc(size);

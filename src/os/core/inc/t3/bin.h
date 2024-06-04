@@ -56,7 +56,6 @@ typedef enum {
     // datatype aliases need to come last because they reset the enum auto-increment
     DATATYPE_SCHAR = DATATYPE_INT8,
     DATATYPE_UCHAR = DATATYPE_UINT8,
-
 } datatype_t;
 
 
@@ -94,6 +93,18 @@ typedef struct {
     bin_writer_t writer;
     bin_reader_t reader;
 } ring_buffer_t;
+
+
+extern bytes_t *bytes_alloc(len_t len);
+bytes_t *bytes_wrap(byte_t *buf, len_t len);
+void bytes_init(bytes_t *bytes, byte_t *buf, len_t len);
+void bytes_write(bytes_t *bytes, len_t insert_at, len_t len, len_t *buf);
+extern code_t bytes_realloc(bytes_t *self, len_t new_len);
+extern code_t bytes_grow(bytes_t *self, len_t add_len);
+extern code_t bytes_shrink(bytes_t *self, len_t sub_len);
+bytes_t *bytes_view(bytes_t *self, len_t start, len_t end);
+extern int bytes_free(bytes_t *self);
+
 
 
 len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);

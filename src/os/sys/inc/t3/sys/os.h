@@ -1,5 +1,6 @@
 #pragma once
 
+#include "t3/core.h"
 #include "t3/hal/proc.h"
 #include "t3/io/board.h"
 #include "t3/time.h"
@@ -11,7 +12,6 @@
 
 #define MAIN_PROC_ID 0xffffffff
 
-typedef unsigned long long os_frame_t;
 
 typedef enum {
     OS_STATE_STARTING,

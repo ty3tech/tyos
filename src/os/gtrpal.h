@@ -1,3 +1,26 @@
 #pragma once
 
 #include "types.h"
+
+
+// TODO: move more global shared logic here
+
+
+void nop(void);
+extern void hal_nop(void);
+// extern int set_error_handler(jmp_buf *buf);
+// void raise_error_msg(char *msg, ...);
+extern code_t handle_code(code_t code);
+extern bool try(code_t code);
+extern bool try_catch(ex_handler_t catch, code_t code);
+
+
+extern void raise_error_type(int err_type);
+extern void raise_error_type_msg(int err_type, char *msg, ...);
+extern void *talloc(len_t size);
+extern void *trealloc(void *obj, len_t size);
+extern void tfree(void *obj, len_t size);
+extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
+void report_frame_allocs(os_frame_t frame);
+
+

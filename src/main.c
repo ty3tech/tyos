@@ -9,6 +9,9 @@
 #include "t3/sys/comm.h"
 
 
+#define REPORT_FRAME_ALLOCS 1
+
+
 static module_t *__module;
 static proc_t *__main_proc;
 
@@ -72,5 +75,8 @@ int main(void *args) {
             syscomm_update(&sys.comm);
             module_update(__module);
         }
+#ifdef REPORT_FRAME_ALLOCS
+        report_frame_allocs(sys.cur_frame);
+#endif
     }
 }

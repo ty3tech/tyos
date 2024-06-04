@@ -11,15 +11,17 @@
 #define __TOTAL_FREE (__TOTAL_RAM - __SYS_ALLOC)
 
 
-size_t __allocated = 0;
+int __allocated_total = 0;
+int __allocated_frame = 0;
 
 __attribute__((malloc, malloc(tfree, 1)))
-void *talloc(size_t size) {
+void *talloc(len_t size) {
     void *result = malloc(size);
 
     if (result != NULL) {
-        __allocated += size;
-        // printf("CORE%i: allocated %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
+        __allocated_total += size;
+        __allocated_frame += size;
+        // printf("CORE%i: allocated %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated_total, __TOTAL_FREE - __allocated_total);
     } else {
         raise_error_msgf("failed to allocate %i bytes!\n", size);
     }
@@ -27,16 +29,17 @@ void *talloc(size_t size) {
     return result;
 }
 
-void tfree(void *obj, size_t size) {
+void tfree(void *obj, len_t size) {
     if (obj != NULL) {
         free(obj);
-        __allocated -= size;
-        // printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated, __TOTAL_FREE - __allocated);
+        __allocated_total -= size;
+        __allocated_frame -= size;
+        // printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated_total, __TOTAL_FREE - __allocated_total);
     }
 }
 
 
-void *trealloc(void *obj, size_t size) {
+void *trealloc(void *obj, len_t size) {
     if (obj == NULL) {
         return talloc(size);
     } else {
@@ -44,76 +47,18 @@ void *trealloc(void *obj, size_t size) {
     }
 }
 
-
-__attribute__((malloc, malloc(bytes_free, 1)))
-bytes_t *bytes_alloc(size_t len) {
-    bytes_t *bytes = talloc(sizeof(bytes_t));
-    bytes_init(bytes, talloc(sizeof(byte_t) * len), len);
-    return bytes;
-}
-
-bytes_t *bytes_wrap(byte_t *buf, size_t len) {
-    bytes_t *bytes = talloc(sizeof(bytes_t));
-    bytes_init(bytes, buf, len);
-    return bytes;
-}
-
-void bytes_init(bytes_t *bytes, byte_t *buf, size_t len) {
-    bytes->buf = buf;
-    bytes->size = len;
-}
-
-code_t bytes_realloc(bytes_t *self, size_t new_len) {
-    byte_t *new_buf = trealloc(self->buf, new_len);
-    if (new_buf != NULL) {
-        self->buf = new_buf;
-        self->size = new_len;
-        return CODE_SUCCESS;
-    } else {
-        return CODE_ERROR;
+void report_frame_allocs(os_frame_t frame) {
+    if (__allocated_frame > 0) {
+        info("<FRAME_ALLOC> frame %i: %i bytes allocated", frame, __allocated_frame);
+        __allocated_frame = 0;
+    } else if (__allocated_frame < 0) {
+        info("<FRAME_ALLOC> %i: %i bytes freed", frame, __allocated_frame);
+        __allocated_frame = 0;
     }
 }
 
-code_t bytes_grow(bytes_t *self, size_t add_len) {
-    return bytes_realloc(self, self->size + add_len);
-}
 
-code_t bytes_shrink(bytes_t *self, size_t sub_len) {
-    return bytes_realloc(self, self->size - sub_len);
-}
 
-bytes_t *bytes_view(bytes_t *self, size_t start, size_t end) {
-    if (self != NULL) {
-        if (end > self->size) {
-            end = self->size;
-        }
-
-        if (start > end) {
-            start = end;
-        }
-
-        size_t len = end - start;
-        if (len > 0) {
-            bytes_t *slice = talloc(sizeof(bytes_t));
-            slice->size = len;
-            slice->buf = self->buf + start;
-            return slice;
-        }
-    }
-    
-    return NULL;
-}
-
-int bytes_free(bytes_t *self) {
-    if (self != NULL) {
-        int freed = self->size + sizeof(bytes_t);
-        tfree(self->buf, self->size);
-        tfree(self, sizeof(bytes_t));
-        return freed;
-    } else {
-        return CODE_NULL_REF;
-    }
-}
 
 __attribute__((weak)) void hal_nop(void) {
     asm volatile("nop");

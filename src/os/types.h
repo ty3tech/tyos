@@ -1,8 +1,13 @@
 #pragma once
 
+#include <setjmp.h>
 #include "ids.h"
 
+// TODO: move more global shared types here
 
+
+
+// NULL
 #ifndef NULL
 #ifdef __cplusplus
 #define NULL    0
@@ -11,12 +16,41 @@
 #endif
 #endif
 
+
+
+// BOOL
+#ifndef _STDBOOL_H
+#define _STDBOOL_H
+#ifndef __cplusplus
+#define bool	_Bool
+#if defined __STDC_VERSION__ && __STDC_VERSION__ > 201710L
+#define true	((_Bool)+1u)
+#define false	((_Bool)+0u)
+#else
+#define true	1
+#define false	0
+#endif
+#else /* __cplusplus */
+/* Supporting _Bool in C++ is a GCC extension.  */
+#define _Bool	bool
+#endif /* __cplusplus */
+/* Signal that all the definitions are present.  */
+#define __bool_true_false_are_defined	1
+#endif	/* stdbool.h */
+
+
+typedef unsigned int *ptr_t;
+typedef jmp_buf jmp_t;
+typedef int(*ex_handler_t)(jmp_t jmp);
+
 // ******** PRIMITIVES ********
 typedef unsigned int len_t;
 typedef unsigned char byte_t;
 typedef void* impl_t;
 typedef unsigned char inst_num_t;
 typedef unsigned int claims_mask_t;
+
+typedef unsigned long long os_frame_t;
 
 
 // ******** ENUMS ********
