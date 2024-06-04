@@ -25,6 +25,7 @@ if (NOT TARGET _t3_marker)
     
     include(${T3_CMAKE_PATH}/init.cmake)
 
+    # dump_env_vars()
 
     if (NOT DEFINED ENV{GTRPAL_DIR})
         if (DEFINED GTRPAL_DIR)
@@ -43,7 +44,7 @@ if (NOT TARGET _t3_marker)
     endif()
 
 
-    # dump_env_variables()
+    dump_env_vars()
     # dump_scope_variables()
     
     beginsection("T3")
