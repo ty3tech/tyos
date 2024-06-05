@@ -73,9 +73,9 @@ static void __reset_job(serializer_t *self, serializer_job_t *job) {
     job->runtime_obj = NULL;
 
     // reset any hierarchical fields left over from previous rx_job (should already be cleaned up)
-    while (job->job_fields->parent != NULL) {
+    do {
         job->job_fields = __dispose_job_fields(job->job_fields);
-    }
+    } while (job->job_fields->parent != NULL);
 
     // // finally reset the top level fields
     __reset_job_fields(job->job_fields);
