@@ -16,7 +16,7 @@ elif [[ "$GTRPAL_PRESET" == "t3" ]]; then
 elif [[ "$GTRPAL_PRESET" == "argon" ]]; then
     COMM_PORT=serial0
 elif [[ "$GTRPAL_PRESET" == "cinco" ]]; then
-    COMM_PORT=ttyACM0
+    COMM_PORT=ttyAMA0
 else
     error "ERROR: unknown GTRPAL_PRESET: $GTRPAL_PRESET"
 fi

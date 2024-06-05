@@ -78,6 +78,32 @@
             ]
         },
         {
+            "name": "cinco (rp5 debug)",
+            "cwd": "${workspaceRoot}",
+            "executable": "${command:cmake.launchTargetPath}",
+            "openOCDLaunchCommands": [
+                "adapter speed 5000"
+            ],
+            "request": "launch",
+            "type": "cortex-debug",
+            "servertype": "openocd",
+            // This may need to be "arm-none-eabi-gdb" for some previous builds
+            "gdbPath" : "gdb-multiarch",
+            "device": "RP2040",
+            "configFiles": [
+                // https://github.com/raspberrypi/openocd/issues/93
+                "interface/raspberrypi5-swd.cfg",
+                "target/rp2040.cfg"
+            ],
+            "svdFile": "${env:PICO_SDK_PATH}/src/rp2040/hardware_regs/rp2040.svd",
+            "runToEntryPoint": "main",
+            // Work around for stopping at main on restart
+            "postRestartCommands": [
+                "break main",
+                "continue"
+            ]
+        },
+        {
             "name": "py: gen_id",
             "type": "debugpy",
             "request": "launch",

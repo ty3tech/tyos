@@ -371,6 +371,8 @@ static void __on_serializer_job_finished(void *sender, void *args) {
 void syscomm_init(syscomm_t *comm) {
     debug("syscomm_init");
     comm->use_irq_receive = false;
+    comm->send = NULL;
+    comm->recv = NULL;
     syscomm_msg_init(&__ack.base, SYSCOMM_MSG_ACK);
     __ack.ack_msg_id = 0;
     event_init(&comm->on_msg_receive);
@@ -516,6 +518,12 @@ static syscomm_msg_t *__syscomm_msg_deserialize(serializer_t *serializer) {
 }
 
 static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
+    if (comm->send == NULL) {
+        // skip if module does not support syscomm
+        warn("syscomm_send called but send stream was never provided.");
+        return CODE_SUCCESS;
+    }
+
     indent(1);
     debug("serializing syscomm_msg type=%s, is_rsp=%i, ", syscomm_msg_name(msg->type), msg->is_response);
     
@@ -639,6 +647,11 @@ code_t syscomm_rsp_error(syscomm_msg_t *req_msg, code_t error_code, char *error_
 }
 
 code_t syscomm_update(syscomm_t *comm) {
+    if (comm->recv == NULL) {
+        // skip if module does not support syscomm
+        return CODE_SUCCESS;
+    }
+
     if (__msg_serializer.is_async) {
         __update_receive_async(comm);
         // __update_send_async(comm);

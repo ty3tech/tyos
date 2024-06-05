@@ -1,13 +1,15 @@
 #include "t3/modules/sensortive/module.h"
+#include "t3/log.h"
 
 
 static void __motion_sensor_activated(void *sender, void *args) {
     sensor_t *sensor = args;
-
+    debug("sensor activated!");
 }
 
 static void __motion_sensor_deactivated(void *sender, void *args) {
     sensor_t *sensor = args;
+    debug("sensor deactivated!");
 }
 
 static void __init_comm() {
@@ -16,7 +18,8 @@ static void __init_comm() {
 
 
 code_t sensortive_init() {
-    // TODO: initialize any components, allocate any memory etc. that the module will need to run
+    debug("initializing sensors");
+
     sensor_config_t config = {
         .trigger_pin = board_claim_pin(sys.board, 15),
         .deactivate_delay = to_ticks(1, TIME_PREC_S)
@@ -31,6 +34,9 @@ code_t sensortive_init() {
 
 code_t sensortive_get_streams(stream_t **send, stream_t **recv) {
     // TODO: assign comm components to the provided stream refs
+    *send = NULL;
+    *recv = NULL;
+    
     return CODE_SUCCESS;
 }
 
