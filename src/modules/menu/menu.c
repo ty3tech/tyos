@@ -350,7 +350,7 @@ static void __get_props_msg_handler(void *sender, void *args) {
             menu_item_create_child(group_menu, "back", &__menu_item_back);
 
             for (p = 0; p < msg->prop_count; p++) {
-                os_reg_frame_func(&__init_prop_values, sys.cur_frame + (frame_inc++), &ext_group->ext_props[p]->prop->id);
+                os_reg_frame_func(&__init_prop_values, sys.clk.cur_frame + (frame_inc++), &ext_group->ext_props[p]->prop->id);
                 // syscomm_msg_prop_value_get_req_init(&__msg_prop_value, msg->props[p].id);
                 // syscomm_req(&sys.comm, &__msg_prop_value.base);
             }

@@ -616,10 +616,7 @@ next_field:
                         return error(CODE_INVALID_STATE, "serializer[%i].read_available: ERROR: finished obj but job_fields->parent is NULL", self->rx_job.id);
                     } else {
                         // move back up to parent object and continue where we left off
-                        serializer_job_fields_t *obj_fields = self->rx_job.job_fields;
-                        self->rx_job.job_fields = self->rx_job.job_fields->parent;
-                        tfree(obj_fields->fields, sizeof(serialized_field_t*) * obj_fields->count);
-                        tfree(obj_fields, sizeof(serializer_job_fields_t));
+                        self->rx_job.job_fields = __dispose_job_fields(self->rx_job.job_fields);
 
                         if (self->rx_job.job_fields->cur_array_remain > 0) {
                             self->rx_job.job_fields->cur_array_remain--;
