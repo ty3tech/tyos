@@ -53,6 +53,7 @@ static runtime_info_t __syscomm_msg_ack_runtime = {
 };
 
 static syscomm_msg_def_t __msg_def = {
+    .name = "syscomm_msg_ack",
     .msg_type = &SYSCOMM_MSG_ACK,
     .runtime = &__syscomm_msg_ack_runtime
 };

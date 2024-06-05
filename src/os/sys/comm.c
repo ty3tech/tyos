@@ -242,6 +242,16 @@ static len_t __calc_msg_size(syscomm_msg_def_t *def, syscomm_msg_t *msg) {
     return size;
 }
 
+const char *syscomm_msg_name(syscomm_msg_type_t type) {
+    syscomm_msg_def_t *def = syscomm_msg_get_def(type);
+    if (def == NULL) {
+        return "(unknown)";
+    } else {
+        return def->name;
+    }
+}
+
+
 static code_t __async_read_field(serializer_t *serializer, serialized_field_t *field) {
     if (field->name == __msg_header_field.name) {
         id32_t header = (id32_t)*(unsigned int*)field->pvalue;
@@ -346,10 +356,14 @@ static void __on_serializer_job_finished(void *sender, void *args) {
     }
     msg->was_allocated = true;
 
+    if (def->runtime->serializable.on_deserialized != NULL) {
+        def->runtime->serializable.on_deserialized(msg);
+    }
+
     __enqueue_msg(&__rx_queue, msg);
     
     // TODO: handle non-async serializer mode differently?
-    debug("serializer rx_job finished, job_id=%i, size=%i", serializer->rx_job.id, serializer->rx_job.size);
+    debug("serializer rx_job finished, job_id=%i, msg_id=%i, msg_type=%s", serializer->rx_job.id, msg->id, syscomm_msg_name(msg->type));
     // syscomm_msg_received(&sys.comm, msg);
     serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
 }
@@ -502,7 +516,7 @@ static syscomm_msg_t *__syscomm_msg_deserialize(serializer_t *serializer) {
 }
 
 static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
-    debug("serializing syscomm_msg type=%i, is_rsp=%i, ", msg->type, msg->is_response);
+    debug("serializing syscomm_msg type=%s, is_rsp=%i, ", syscomm_msg_name(msg->type), msg->is_response);
     
     msg->src_sys_id = sys.id;
     msg->timestamp = sys.clk.ticks;
@@ -510,7 +524,7 @@ static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     code_t result = __syscomm_msg_serialize(msg, &__msg_serializer);
 
     if (result == CODE_SUCCESS) {
-        debug("successfully sent syscomm message, id=%x, type=%i", msg->id, msg->type);
+        debug("successfully sent syscomm message, id=%x, type=%s", msg->id, syscomm_msg_name(msg->type));
     } else {
         result = error(CODE_ERROR, "failed to serialize syscomm message");
     }
@@ -519,6 +533,8 @@ static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
     if (msg->was_allocated) {
         __syscomm_msg_dispose(msg);
     }
+
+    // serializer_reset_job(&__msg_serializer, &__msg_serializer.tx_job);
 
     return result;
 }
@@ -643,7 +659,7 @@ void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_d handler)
 }
 
 __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
-    debug("syscomm_msg[%i] received", msg->id);
+    debug("syscomm_msg[%i], type=%s received", msg->id, syscomm_msg_name(msg->type));
 
 #ifdef REQUIRE_ACKS
     if (msg->type == SYSCOMM_MSG_ACK) {

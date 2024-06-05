@@ -2,12 +2,6 @@
 #include "t3/sys/messages/ping.h"
 
 
-
-static syscomm_msg_def_t __msg_def = {
-    .msg_type = &SYSCOMM_MSG_PING,
-    .runtime = &syscomm_msg_ping_runtime
-};
-
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "ping_cnt", .type = DATATYPE_UINT32, .size = sizeof(unsigned int), .len = 1, .pvalue = NULL },
@@ -57,6 +51,13 @@ runtime_info_t syscomm_msg_ping_runtime = {
         .on_deserialized = NULL,
     }
 };
+
+static syscomm_msg_def_t __msg_def = {
+    .name = "syscomm_msg_ping",
+    .msg_type = &SYSCOMM_MSG_PING,
+    .runtime = &syscomm_msg_ping_runtime
+};
+
 
 static __attribute__((constructor)) void __syscomm_msg_reg() {
     syscomm_msg_register_def(&__msg_def);

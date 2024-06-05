@@ -73,9 +73,9 @@ static void __reset_job(serializer_t *self, serializer_job_t *job) {
     job->runtime_obj = NULL;
 
     // reset any hierarchical fields left over from previous rx_job (should already be cleaned up)
-    while (job->job_fields->parent != NULL) {
+    do {
         job->job_fields = __dispose_job_fields(job->job_fields);
-    }
+    } while (job->job_fields->parent != NULL);
 
     // // finally reset the top level fields
     __reset_job_fields(job->job_fields);
@@ -102,7 +102,8 @@ void __reset_next_len(serializer_t *self, serializer_job_t *job) {
     job->job_fields->next_len.len_data = NULL; // TODO: free?
 }
 
-static code_t __add_job_fields(serializer_t *self, serializer_job_t *job, serializer_job_fields_t *job_fields, serialized_fields_t *fields, bool was_allocated) {
+static code_t __add_job_fields(serializer_t *self, serializer_job_t *job, serialized_fields_t *fields) {
+    serializer_job_fields_t *job_fields = job->job_fields;
     void *result = trealloc(job_fields->fields, (job_fields->count + fields->count) * sizeof(serialized_field_t*));
     if (result == NULL) {
         return error(CODE_ALLOC_FAIL, "serializer[%i].read: ERROR: failed to allocate memory for fields, count=%i", job->id, fields->count);
@@ -115,7 +116,8 @@ static code_t __add_job_fields(serializer_t *self, serializer_job_t *job, serial
     return CODE_SUCCESS;
 }
 
-static code_t __add_job_field(serializer_t *self, serializer_job_t *job, serializer_job_fields_t *job_fields, serialized_field_t *field, bool was_allocated) {
+static code_t __add_job_field(serializer_t *self, serializer_job_t *job, serialized_field_t *field) {
+    serializer_job_fields_t *job_fields = job->job_fields;
     void *result = trealloc(job_fields->fields, (job_fields->count + 1) * sizeof(serialized_field_t*));
     if (result == NULL) {
         return error(CODE_ALLOC_FAIL, "serializer[%i].read: ERROR: failed to allocate memory for fields: %s", job->id, field->name);
@@ -177,6 +179,7 @@ len_t serialized_fields_size(serialized_fields_t *fields) {
 
 // TODO: options for separating read/write buffers to allow concurrent read/write operations?
 void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream_t *writer) {
+    self->post_process_jobs = false;
     self->reader = reader;
     self->writer = writer;
     self->rx_job.job_fields = __new_job_fields(self);
@@ -275,14 +278,6 @@ code_t serializer_begin_write(serializer_t *self, len_t size) {
 
 bool serializer_is_writing(serializer_t *self) {
     return self->state == SERIALIZER_STATE_WRITE || self->state == SERIALIZER_STATE_BEGIN_WRITE;
-}
-
-code_t serializer_end_write(serializer_t *self) {
-    self->state = SERIALIZER_STATE_IDLE;
-    serializer_reset_job(self, &self->tx_job);
-    debug("serializer[%i].end_write: pos=%i, size=%i", self->tx_job.id, self->tx_job.pos, self->tx_job.size);
-    // return bytes_view(self->data, 0, self->tx_job.pos);
-    return CODE_SUCCESS;
 }
 
 code_t serializer_write(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size, len_t len) {
@@ -411,6 +406,22 @@ code_t serializer_write_obj(serializer_t *self, runtime_obj_t *runtime_obj) {
     return serializer_write_fields(self, runtime_obj->runtime->serializable.get_fields(runtime_obj->impl));
 }
 
+code_t serializer_end_write(serializer_t *self) {
+    self->state = SERIALIZER_STATE_IDLE;
+
+    if (self->post_process_jobs) {
+        // TODO: runtime->on_serialized() ?
+    }
+    
+    debug("serializer[%i].end_write: pos=%i, size=%i", self->tx_job.id, self->tx_job.pos, self->tx_job.size);
+
+    if (self->auto_reset_jobs) {
+        serializer_reset_job(self, &self->tx_job);
+    }
+
+    return CODE_SUCCESS;
+}
+
 
 
 //======== READ ==================================================
@@ -452,35 +463,37 @@ begin_field:
                 if (cur_field == NULL) {
                     return error(CODE_NULL_REF, "serializer[%i].read_available: ERROR: cur_field is NULL", self->rx_job.id);
                 }
-                self->rx_job.job_fields->cur_field_size = cur_field->size;
 
-                if (self->rx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
-                    // read the length of the following data
-                    len_t dt_len = datatype_get_len(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data);
+                // check if we are continuing a field or starting a new one
+                if (self->rx_job.job_fields->cur_field_pos == 0) {
+                    self->rx_job.job_fields->cur_field_size = cur_field->size;
 
-                    if (cur_field->size * dt_len > MAX_JOB_SIZE_BYTES) {
-                        return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: field %s size=%i * len=%i > MAX_JOB_SIZE_BYTES=%i", 
-                            self->rx_job.id, cur_field->size, dt_len, MAX_JOB_SIZE_BYTES);
+                    if (self->rx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
+                        // read the length of the following data
+                        len_t dt_len = datatype_get_len(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data);
+
+                        if (cur_field->size * dt_len > MAX_JOB_SIZE_BYTES) {
+                            return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: field %s size=%i * len=%i > MAX_JOB_SIZE_BYTES=%i", 
+                                self->rx_job.id, cur_field->size, dt_len, MAX_JOB_SIZE_BYTES);
+                        }
+
+                        self->rx_job.job_fields->cur_field_size = cur_field->size;
+                        // len_t member_size = cur_field->size;
+                        // self->rx_job.job_fields->cur_field_size = datatype_calc_size(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data, member_size);
+                        self->rx_job.job_fields->cur_array_remain = dt_len;
+                        __reset_next_len(self, &self->rx_job);
+                        self->rx_job.job_fields->cur_field_is_array = true;
+                        // debug("calculated size %i for field %s based on len=%i, member_size=%i", self->rx_job.cur_field_size, cur_field->name, dt_len, member_size);
+                    } else {
+                        self->rx_job.job_fields->cur_array_remain = 1;
+                        self->rx_job.job_fields->cur_field_is_array = false;
                     }
 
-                    self->rx_job.job_fields->cur_field_size = cur_field->size;
-                    // len_t member_size = cur_field->size;
-                    // self->rx_job.job_fields->cur_field_size = datatype_calc_size(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data, member_size);
-                    self->rx_job.job_fields->cur_array_remain = dt_len;
-                    __reset_next_len(self, &self->rx_job);
-                    self->rx_job.job_fields->cur_field_is_array = true;
-                    // debug("calculated size %i for field %s based on len=%i, member_size=%i", self->rx_job.cur_field_size, cur_field->name, dt_len, member_size);
-                } else {
-                    self->rx_job.job_fields->cur_array_remain = 1;
-                    self->rx_job.job_fields->cur_field_is_array = false;
-                }
+                    if (self->rx_job.job_fields->cur_array_remain == 0) {
+                        // skip any empty fields
+                        goto next_field;
+                    }
 
-                if (self->rx_job.job_fields->cur_array_remain == 0) {
-                    // skip any empty fields
-                    goto next_field;
-                }
-
-                if (self->rx_job.job_fields->cur_field_pos == 0) {
                     if (cur_field->type == DATATYPE_STRING) {
 begin_string:
                         // read the length of the string
@@ -490,7 +503,7 @@ begin_string:
                             return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->rx_job.id);
                         }
                         cur_field->len = len;
-                        self->rx_job.job_fields->cur_field_size = len;
+                        self->rx_job.job_fields->cur_field_size = len + 1; // +1 for size byte or null terminator
                         // self->rx_job.job_fields->cur_array_remain = len;
                         self->rx_job.pos++;
                         debug("  << byte %i/%i, strlen=%i", self->rx_job.pos, self->rx_job.size, len);
@@ -500,6 +513,7 @@ begin_string:
                             debug("skipping empty string field %s", cur_field->name);
                             goto next_field;
                         } else {
+                            self->rx_job.job_fields->cur_field_pos++;
                             debug("serializer[%i].begin_field: %s", self->rx_job.id, cur_field->name);
                             // allocate memory for the string
                             if (len = 0xff) {
@@ -542,7 +556,7 @@ begin_obj:
                         }
                         serialized_fields_t *obj_fields = cur_field->runtime_obj->runtime->serializable
                             .get_fields(self->rx_job.job_fields->cur_obj);
-                        __add_job_fields(self, &self->rx_job, job_fields, obj_fields, true);
+                        __add_job_fields(self, &self->rx_job, obj_fields);
 
                         self->rx_job.job_fields->cur_field_index = 0;
                         self->rx_job.job_fields->cur_field_pos = 0;
@@ -776,7 +790,7 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
             .len = 0,
             .pvalue = pvalue
         };
-        return __add_job_field(self, &self->rx_job, self->rx_job.job_fields, field, true);
+        return __add_job_field(self, &self->rx_job, field);
     }
 
     self->state = SERIALIZER_STATE_READ;
@@ -810,9 +824,8 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
 }
 
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
-    
     if (self->is_async) {
-        return __add_job_field(self, &self->rx_job, self->rx_job.job_fields, field, 1);
+        return __add_job_field(self, &self->rx_job, field);
     } else {
         // TODO: verify this object logic is correct in non-async mode...
         if (field->type == DATATYPE_OBJECT) {
@@ -875,8 +888,16 @@ code_t serializer_end_read(serializer_t *self) {
 
     self->state = SERIALIZER_STATE_IDLE;
 
-    if (self->rx_job.runtime_obj != NULL && self->rx_job.runtime_obj->runtime->serializable.on_deserialized != NULL) {
-        self->rx_job.runtime_obj->runtime->serializable.on_deserialized(self->rx_job.runtime_obj->impl);
+    if (self->post_process_jobs) {
+        if (self->rx_job.runtime_obj != NULL && self->rx_job.runtime_obj->runtime->serializable.on_deserialized != NULL) {
+            self->rx_job.runtime_obj->runtime->serializable.on_deserialized(self->rx_job.runtime_obj->impl);
+        }
+    }
+
+    debug("serializer[%i].end_read: pos=%i, size=%i", self->tx_job.id, self->tx_job.pos, self->tx_job.size);
+
+    if (self->auto_reset_jobs) {
+        __reset_job(self, &self->rx_job);
     }
 
     return CODE_SUCCESS;

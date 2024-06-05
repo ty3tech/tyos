@@ -48,6 +48,7 @@ typedef struct __syscomm_msg {
 typedef struct {
     runtime_info_t *runtime;
     syscomm_msg_type_t *msg_type;
+    const char *name; // for debugging
 #ifdef REQUIRE_ACKS
     bool requires_ack;
 #endif
@@ -60,6 +61,7 @@ extern runtime_info_t syscomm_msg_runtime;
 void syscomm_init(syscomm_t *comm);
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv);
 void syscomm_msg_init(syscomm_msg_t *msg, syscomm_msg_type_t type);
+const char *syscomm_msg_name(syscomm_msg_type_t type);
 code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg);
 code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg);
 code_t syscomm_rsp_error(syscomm_msg_t *req_msg, code_t error_code, char *error_msg);

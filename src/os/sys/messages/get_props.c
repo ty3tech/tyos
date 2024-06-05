@@ -1,10 +1,6 @@
 #include "t3/sys/messages/get_props.h"
 
 
-static syscomm_msg_def_t __msg_def = {
-    .msg_type = &SYSCOMM_MSG_GET_PROPS,
-    .runtime = &syscomm_msg_get_props_runtime
-};
 
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
@@ -123,6 +119,13 @@ runtime_info_t syscomm_msg_get_props_runtime = {
         .on_deserialized = &__on_deserialized,
     }
 };
+
+static syscomm_msg_def_t __msg_def = {
+    .name = "syscomm_msg_get_props",
+    .msg_type = &SYSCOMM_MSG_GET_PROPS,
+    .runtime = &syscomm_msg_get_props_runtime
+};
+
 
 static __attribute__((constructor)) void __syscomm_msg_reg() {
     syscomm_msg_register_def(&__msg_def);

@@ -36,6 +36,7 @@
 // };
 
 
+static bool __props_loaded = false;
 static syscomm_msg_prop_value_t __msg_prop_value = {0};
 
 menu_state_t menu_state = {
@@ -281,9 +282,12 @@ static void __prop_value_msg_handler(void *sender, void *args) {
         if (ext_prop != NULL) {
             ext_prop->pvalue = msg->pvalue;
 
-            ext_prop_t* active_menu_prop = menu_state.active_menu->impl;
-            if (active_menu_prop != NULL && active_menu_prop->prop->id == ext_prop->prop->id) {
-                __select_control(menu_state.active_menu);
+            if (menu_state.menu_active && menu_state.active_menu != NULL && menu_state.active_menu->impl != NULL) {
+                ext_prop_t* active_menu_prop = menu_state.active_menu->impl;
+                if (active_menu_prop != NULL && active_menu_prop->prop != NULL
+                    && active_menu_prop->prop->id == ext_prop->prop->id) {
+                    __select_control(menu_state.active_menu);
+                }
             }
         }
         
@@ -352,7 +356,7 @@ static void __get_props_msg_handler(void *sender, void *args) {
             }
         }
 
-        
+        __props_loaded = true;        
     } else {
         error(CODE_INVALID_DATA, "received get_props request instead of response");
     }
@@ -445,6 +449,8 @@ code_t menu_start() {
 
     syscomm_req(&sys.comm, &syscomm_msg_get_props_req_create()->base);
 
+    __last_syscomm_msg = sys.clk.ticks;
+
     // test_serializer();
     
     return CODE_SUCCESS;
@@ -456,11 +462,12 @@ code_t menu_update() {
     ctrl_mgr_update(&mod.base.sys->clk);
     // sleep(1000, TIME_PREC_MS);
 
-    // if (time_convert(sys.clk.ticks - __last_syscomm_msg, TIME_PREC_TICKS, TIME_PREC_S) > 5) {
-    //     syscomm_req(&sys.comm, &__ping.base);
-    //     __last_syscomm_msg = sys.clk.ticks;
-    //     __ping.ping_cnt++;
-    // }
+    if (!__props_loaded && time_convert(sys.clk.ticks - __last_syscomm_msg, TIME_PREC_TICKS, TIME_PREC_S) > 5) {
+        __last_syscomm_msg = sys.clk.ticks;
+        syscomm_req(&sys.comm, &syscomm_msg_get_props_req_create()->base);
+        // syscomm_req(&sys.comm, &__ping.base);
+        // __ping.ping_cnt++;
+    }
 
     return CODE_SUCCESS;
 }

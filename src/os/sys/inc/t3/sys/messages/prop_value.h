@@ -17,4 +17,5 @@ typedef struct {
 syscomm_msg_prop_value_t *syscomm_msg_prop_value_req_create(prop_id_t prop_id);
 void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id_t prop_id, void *pvalue, len_t len);
 void syscomm_msg_prop_value_get_req_init(syscomm_msg_prop_value_t *self, prop_id_t prop_id);
+syscomm_msg_prop_value_t *syscomm_msg_prop_value_get_rsp_create(syscomm_msg_prop_value_t *req);
 void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self);

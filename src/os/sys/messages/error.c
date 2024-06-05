@@ -68,6 +68,7 @@ runtime_info_t syscomm_msg_error_runtime = {
 };
 
 static syscomm_msg_def_t __msg_def = {
+    .name = "syscomm_msg_error",
     .msg_type = &SYSCOMM_MSG_ERROR,
     .runtime = &syscomm_msg_error_runtime
 };

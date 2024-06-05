@@ -26,7 +26,22 @@ static len_t __calc_size(void *impl) {
     return size;
 }
 
-static void __populate_prop_value(syscomm_msg_prop_value_t *self) {
+static void *__clone_value(prop_t *prop, void *src_value, len_t len) {
+    if (prop == NULL || src_value == NULL || len == 0) {
+        return NULL;
+    }
+    len_t size = datatype_get_size(prop->datatype, 0, src_value) * len;
+    if (size > 0) {
+        void *value = talloc(size);
+        memcpy(value, src_value, size);
+        return value;
+    } else {
+        error(CODE_INVALID_SIZE, "prop_id=%i, calculated size=0", prop->id);
+        return NULL;
+    }
+}
+
+static void __populate_prop_value(syscomm_msg_prop_value_t *self, bool alloc) {
     if (self->prop_id > 0) {
         prop_t *prop = prop_find(self->prop_id);
 
@@ -37,7 +52,11 @@ static void __populate_prop_value(syscomm_msg_prop_value_t *self) {
             self->pvalue = NULL;
             self->len = 0;
         } else {
-            self->pvalue = prop->get_value(prop);
+            if (alloc) {
+                self->pvalue = __clone_value(prop, prop->get_value(prop), self->len);
+            } else {
+                self->pvalue = prop->get_value(prop);
+            }
             __msg_fields.fields[1].type = prop->datatype;
             __msg_fields.fields[1].size = datatype_get_size(prop->datatype, 0, self->pvalue);
             if (datatype_is_float(prop->datatype) || datatype_is_int(prop->datatype)) {
@@ -56,8 +75,8 @@ static void __populate_prop_value(syscomm_msg_prop_value_t *self) {
 static serialized_fields_t *__get_fields(void *impl) {
     syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
     __msg_fields.fields[0].pvalue = &self->prop_id;
+    __populate_prop_value(self, self->base.was_allocated);
     __msg_fields.fields[1].pvalue = self->pvalue;
-    __populate_prop_value(self);
     
     // if (self->pvalue != NULL && self->prop_id > 0) {
     //     prop_t *prop = prop_find(self->prop_id);
@@ -74,6 +93,27 @@ static serialized_fields_t *__get_fields(void *impl) {
     return &__msg_fields;
 }
 
+static void __copy(void *dest, void *obj, bool deep) {
+    syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)obj;
+    syscomm_msg_prop_value_t *clone = dest;
+    *clone = *self;
+
+    if (self->pvalue != NULL) {
+        prop_t *prop = prop_find(self->prop_id);
+
+        if (prop != NULL) {
+            clone->pvalue = __clone_value(prop, self->pvalue, self->len);
+        }
+    }
+}
+
+static void *__clone(void *obj, bool deep) {
+    syscomm_msg_prop_value_t *clone = talloc(sizeof(syscomm_msg_prop_value_t));
+    __copy(clone, obj, deep);
+    clone->base.was_allocated = true;
+    return clone;
+}
+
 static void __reset(void *impl) {
     syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
     self->prop_id = 0;
@@ -82,6 +122,18 @@ static void __reset(void *impl) {
 }
 
 static void __dispose(void *impl) {
+    syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
+    if (self->pvalue != NULL) {
+        prop_t *prop = prop_find(self->prop_id);
+
+        if (prop != NULL) {
+            len_t size = datatype_get_size(prop->datatype, self->len, self->pvalue) * self->len;
+            tfree(self->pvalue, size);
+        } else {
+            // best guess at size?
+            tfree(self->pvalue, sizeof(int) * self->len);
+        }
+    }
 }
 
 static void __on_deserialized(void *impl) {
@@ -91,6 +143,8 @@ runtime_info_t syscomm_msg_prop_value_runtime = {
     .type_size = sizeof(syscomm_msg_prop_value_t),
     .calc_size = &__calc_size,
     .reset = &__reset,
+    .copy = &__copy,
+    .clone = &__clone,
     .disposable = {
         .dispose = &__dispose,
     },
@@ -101,6 +155,7 @@ runtime_info_t syscomm_msg_prop_value_runtime = {
 };
 
 static syscomm_msg_def_t __msg_def = {
+    .name = "syscomm_msg_prop_value",
     .msg_type = &SYSCOMM_MSG_PROP_VALUE,
     .runtime = &syscomm_msg_prop_value_runtime
 };
@@ -130,9 +185,16 @@ void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id
     self->len = len;
 }
 
+syscomm_msg_prop_value_t *syscomm_msg_prop_value_get_rsp_create(syscomm_msg_prop_value_t *req) {
+    syscomm_msg_prop_value_t *self = __clone(req, false);
+    syscomm_msg_prop_value_get_rsp_init(self);
+    self->base.was_allocated = true;
+    return self;
+}
+
 void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self) {
     // TODO: is it necessary to set this here? we end up setting it inside __get_fields...
-    __populate_prop_value(self);
+    __populate_prop_value(self, true);
 
     // prop_t *prop = prop_find(self->prop_id);
     // if (prop == NULL) {
