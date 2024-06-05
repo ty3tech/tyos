@@ -463,35 +463,37 @@ begin_field:
                 if (cur_field == NULL) {
                     return error(CODE_NULL_REF, "serializer[%i].read_available: ERROR: cur_field is NULL", self->rx_job.id);
                 }
-                self->rx_job.job_fields->cur_field_size = cur_field->size;
 
-                if (self->rx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
-                    // read the length of the following data
-                    len_t dt_len = datatype_get_len(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data);
+                // check if we are continuing a field or starting a new one
+                if (self->rx_job.job_fields->cur_field_pos == 0) {
+                    self->rx_job.job_fields->cur_field_size = cur_field->size;
 
-                    if (cur_field->size * dt_len > MAX_JOB_SIZE_BYTES) {
-                        return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: field %s size=%i * len=%i > MAX_JOB_SIZE_BYTES=%i", 
-                            self->rx_job.id, cur_field->size, dt_len, MAX_JOB_SIZE_BYTES);
+                    if (self->rx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
+                        // read the length of the following data
+                        len_t dt_len = datatype_get_len(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data);
+
+                        if (cur_field->size * dt_len > MAX_JOB_SIZE_BYTES) {
+                            return error(CODE_OVERFLOW, "serializer[%i].read_available: ERROR: field %s size=%i * len=%i > MAX_JOB_SIZE_BYTES=%i", 
+                                self->rx_job.id, cur_field->size, dt_len, MAX_JOB_SIZE_BYTES);
+                        }
+
+                        self->rx_job.job_fields->cur_field_size = cur_field->size;
+                        // len_t member_size = cur_field->size;
+                        // self->rx_job.job_fields->cur_field_size = datatype_calc_size(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data, member_size);
+                        self->rx_job.job_fields->cur_array_remain = dt_len;
+                        __reset_next_len(self, &self->rx_job);
+                        self->rx_job.job_fields->cur_field_is_array = true;
+                        // debug("calculated size %i for field %s based on len=%i, member_size=%i", self->rx_job.cur_field_size, cur_field->name, dt_len, member_size);
+                    } else {
+                        self->rx_job.job_fields->cur_array_remain = 1;
+                        self->rx_job.job_fields->cur_field_is_array = false;
                     }
 
-                    self->rx_job.job_fields->cur_field_size = cur_field->size;
-                    // len_t member_size = cur_field->size;
-                    // self->rx_job.job_fields->cur_field_size = datatype_calc_size(self->rx_job.job_fields->next_len.len_type, self->rx_job.job_fields->next_len.len_data, member_size);
-                    self->rx_job.job_fields->cur_array_remain = dt_len;
-                    __reset_next_len(self, &self->rx_job);
-                    self->rx_job.job_fields->cur_field_is_array = true;
-                    // debug("calculated size %i for field %s based on len=%i, member_size=%i", self->rx_job.cur_field_size, cur_field->name, dt_len, member_size);
-                } else {
-                    self->rx_job.job_fields->cur_array_remain = 1;
-                    self->rx_job.job_fields->cur_field_is_array = false;
-                }
+                    if (self->rx_job.job_fields->cur_array_remain == 0) {
+                        // skip any empty fields
+                        goto next_field;
+                    }
 
-                if (self->rx_job.job_fields->cur_array_remain == 0) {
-                    // skip any empty fields
-                    goto next_field;
-                }
-
-                if (self->rx_job.job_fields->cur_field_pos == 0) {
                     if (cur_field->type == DATATYPE_STRING) {
 begin_string:
                         // read the length of the string
