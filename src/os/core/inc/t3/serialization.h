@@ -82,6 +82,7 @@ typedef struct {
     serializer_state_t state;
     event_t on_async_read_field;
     event_t on_job_finished;
+    event_t on_job_canceled;
     bool is_async;
     bool post_process_jobs;
     bool auto_reset_jobs;

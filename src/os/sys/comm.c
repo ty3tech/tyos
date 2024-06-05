@@ -584,7 +584,9 @@ static void __update_send_async(syscomm_t *comm) {
     }
 }
 
-static void __update_receive_async(syscomm_t *comm) {
+static code_t __update_receive_async(syscomm_t *comm) {
+    code_t result = CODE_SUCCESS;
+
     if (serializer_is_reading(&__msg_serializer)) {
         time_base_t elapsed = time_elapsed(__msg_serializer.rx_job.start_ticks, sys.clk.ticks, TIME_PREC_TICKS, TIME_PREC_MS);
         if (elapsed > 1000) {
@@ -597,18 +599,21 @@ static void __update_receive_async(syscomm_t *comm) {
 
     if (__msg_serializer.state == SERIALIZER_STATE_CANCELED) {
         // anything to do? should have already been reset
-        info("RX: resetting serializer after canceled rx_job");
+        error(CODE_INVALID_STATE, "serializer_state left canceled");
         serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
     }
 
     if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
-        __syscomm_msg_deserialize_async(&__msg_serializer);
+        // begin or continue deserializing any data that is available
+        result = __syscomm_msg_deserialize_async(&__msg_serializer);
     }
     
     if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.rx_job.is_finished) {
         warn("RX: serializer rx_job finished, but it's rx_job was not cleared.");
         serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
     }
+
+    return result;
 }
 
 code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg) {

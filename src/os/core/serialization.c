@@ -186,6 +186,7 @@ void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream
     self->tx_job.job_fields = __new_job_fields(self);
     event_init(&self->on_async_read_field);
     event_init(&self->on_job_finished);
+    event_init(&self->on_job_canceled);
     
     if (data == NULL) {
         self->data = bytes_alloc(SERIALIZER_DEF_BUF_SIZE);
@@ -661,9 +662,9 @@ next_field:
 
             if (self->rx_job.pos == sizeof(self->rx_job.size)) {
                 // read the size of the data
-                // debug("serializer[%i].end_field: __size__=%i(+%i)", self->rx_job.id, self->rx_job.size - sizeof(self->rx_job.size), sizeof(self->rx_job.size));
-                // size is being sent with the sizeof(size) included in it
-                // self->rx_job.size += sizeof(self->rx_job.size);
+                // size is being sent with the sizeof(size) already included in it
+                debug("serializer[%i].end_field: __size__=%i(+%i)", self->rx_job.id, self->rx_job.size - sizeof(self->rx_job.size), sizeof(self->rx_job.size));
+
                 if (self->rx_job.size == 0) {
                     serializer_cancel_job(self, &self->rx_job);
                     return error(CODE_INVALID_DATA, "serializer[%i].read_available: ERROR: received data size is 0", self->rx_job.id);
@@ -908,10 +909,10 @@ void *serializer_get_obj(serializer_t *self, len_t start_offset) {
 }
 
 void serializer_cancel_job(serializer_t *self, serializer_job_t *job) {
-    __reset_job(self, job);
-    self->state = SERIALIZER_STATE_CANCELED;
-    // __reset_job(self);
     warn("serializer[%i].cancel_job: rx_job cancelled", job->id);
+    self->state = SERIALIZER_STATE_CANCELED;
+    event_emit(&self->on_job_canceled, self, job);
+    serializer_reset_job(self, job);
 }
 
 void serializer_reset_job(serializer_t *self, serializer_job_t *job) {
