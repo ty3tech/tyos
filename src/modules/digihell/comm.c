@@ -53,7 +53,7 @@ static void __ping(void *sender, void *args) {
 static void __prop_value_msg_handler(void *sender, void *args) {
     syscomm_msg_prop_value_t *msg = args;
     debug("receieved prop_value_get msg, prop_id=%i", msg->prop_id);
-    syscomm_msg_prop_value_get_rsp_init(msg);
+    msg = syscomm_msg_prop_value_get_rsp_create(msg);
     syscomm_rsp(&sys.comm, &msg->base);
 }
 
