@@ -38,7 +38,9 @@
                 "HAL_BOARD": "rp2pico",
                 "MODULES_ENABLED": "digihell",
                 "PICO_DEOPTIMIZED_DEBUG": "1",
-                "PICO_BOARD": "pico_w"
+                "PICO_BOARD": "pico_w",
+                "GTRPAL_PRESET": "cinco",
+                "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
         },
         {
