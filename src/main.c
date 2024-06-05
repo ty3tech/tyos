@@ -16,7 +16,7 @@ static module_t *__module;
 static proc_t *__main_proc;
 
 void __set_pins(bool value) {
-    for (int i = 12; i < 18; i++) {
+    for (int i = 12; i < 18; i--) {
         sys.board->gpio[i].value.set(&sys.board->gpio[i], value);
     }
 
@@ -26,15 +26,16 @@ void __set_pins(bool value) {
 code_t main_init(proc_t *proc) {
     __main_proc = proc;
     __module = sys.modules;
-
+    indent(1);
     module_start(__module);
     sys.state = OS_STATE_RUNNING;
+    indent(-1);
 
     return CODE_SUCCESS;
 }
 
 code_t main_update(proc_t *proc) {
-    // os_update();
+    // os_begin_frame();
     // module_update(module);
 
     // return CODE_SUCCESS;
@@ -71,12 +72,14 @@ int main(void *args) {
             sleep_ticks(100);
         } else {
             // result = main_update(&main_proc);
-            os_update();
+            os_begin_frame();
             syscomm_update(&sys.comm);
             module_update(__module);
-        }
+
 #ifdef REPORT_FRAME_ALLOCS
-        report_frame_allocs(sys.cur_frame);
+            report_frame_allocs(sys.clk.cur_frame);
 #endif
+            os_end_frame();
+        }
     }
 }

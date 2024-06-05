@@ -31,7 +31,6 @@ typedef struct __sys {
     stopwatch_t clk;
     os_state_t state;
     syscomm_t comm;
-    os_frame_t cur_frame;
     struct __module *modules;
 } sys_t;
 
@@ -39,5 +38,6 @@ typedef struct __sys {
 extern sys_t sys;
 
 code_t sys_init();
-void os_update();
-code_t os_reg_frame_func(void (*func)(void *state), os_frame_t target_frame, void *state);
+void os_begin_frame();
+void os_end_frame();
+code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *state);

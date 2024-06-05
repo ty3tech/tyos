@@ -190,8 +190,6 @@ static void __prop_group_copy(void *dest, void *src, bool deep) {
     *clone = *self;
     // memcpy(clone, self, sizeof(prop_t));
     clone->name = strclone(self->name);
-
-    return clone;
 }
 
 static void *__prop_group_clone(void *obj, bool deep) {

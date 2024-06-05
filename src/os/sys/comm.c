@@ -516,6 +516,7 @@ static syscomm_msg_t *__syscomm_msg_deserialize(serializer_t *serializer) {
 }
 
 static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
+    indent(1);
     debug("serializing syscomm_msg type=%s, is_rsp=%i, ", syscomm_msg_name(msg->type), msg->is_response);
     
     msg->src_sys_id = sys.id;
@@ -536,6 +537,7 @@ static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
 
     // serializer_reset_job(&__msg_serializer, &__msg_serializer.tx_job);
 
+    indent(-1);
     return result;
 }
 

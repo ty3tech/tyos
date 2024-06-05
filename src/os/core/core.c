@@ -1,4 +1,5 @@
 #include "t3/core.h"
+#include "t3/time.h"
 #include "t3/log.h"
 #include <stdarg.h>
 #include <string.h>
@@ -48,12 +49,12 @@ void *trealloc(void *obj, len_t size) {
     }
 }
 
-void report_frame_allocs(os_frame_t frame) {
+void report_frame_allocs(frame_t frame) {
     if (__allocated_frame > 0) {
-        info("<FRAME_ALLOC> frame %i: %i bytes allocated", frame, __allocated_frame);
+        info("<FRAME_ALLOC> frame %u: %i bytes allocated", frame, __allocated_frame);
         __allocated_frame = 0;
     } else if (__allocated_frame < 0) {
-        info("<FRAME_ALLOC> %i: %i bytes freed", frame, __allocated_frame);
+        info("<FRAME_ALLOC> frame %u: %i bytes freed", frame, __allocated_frame);
         __allocated_frame = 0;
     }
 }

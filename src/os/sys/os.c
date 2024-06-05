@@ -8,6 +8,14 @@ sys_t sys;
 proc_t main_proc;
 jmp_t ex_main;
 
+static void __on_log_write(void *sender, void *args) {
+    log_writer_t *log = (log_writer_t *)args;
+    if (log->log_counter == 0) {
+        debug("[++++++++++++++++++ BEGIN FRAME %u ++++++++++++++++++]", sys.clk.cur_frame);
+        indent(1);
+    }
+}
+
 code_t __load_modules() {
     debug("loading core module");
     module_t *module = module_load();
@@ -52,8 +60,8 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
 
 #ifdef T3_MOD_CORE_LOG
     log_init(true, &sys.clk, NULL);
+    event_subscribe(&def_log.on_before_write, &__on_log_write);
 #endif
-    
     hal_time_init();
     hal_sys_init();
 
@@ -89,19 +97,20 @@ code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handl
 
     // main_proc.retval = result;
     
+    
     return main_proc.retval;
 }
 
 typedef struct __frame_func {
     void (*func)(void *state);
-    os_frame_t target_frame;
+    frame_t target_frame;
     void *state;
     struct __frame_func *next;
 } frame_func_t;
 
 static frame_func_t *frame_funcs = NULL;
 
-static void __exec_frame_funcs(os_frame_t frame) {
+static void __exec_frame_funcs(frame_t frame) {
     frame_func_t *ff = frame_funcs;
     frame_func_t *prev = NULL;
 
@@ -125,18 +134,31 @@ static void __exec_frame_funcs(os_frame_t frame) {
     }
 }
 
-void os_update() {
-    sys.cur_frame++;
-    time_base_t before = sys.clk.total_elapsed;
+#define OS_LONG_FRAME_TICKS 100000
+
+void os_begin_frame() {
+    indent_to(0);
     stopwatch_update(&sys.clk);
 
-    if (sys.clk.total_elapsed == before) {
-        warn("sysclk did not update from %lf ticks!", before);
+    // debug("[++++++++++++++++++ BEGIN FRAME %u ++++++++++++++++++]", sys.clk.cur_frame);
+    // indent(1);
+
+    if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
+        warn("frame %llu took %llu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
     }
 
-    __exec_frame_funcs(sys.cur_frame);
+    __exec_frame_funcs(sys.clk.cur_frame);
 
     // syscomm_update(&sys.comm);
+}
+
+void os_end_frame() {
+    if (def_log.log_counter > 0) {
+        indent(-1);
+        debug("[------------------ END FRAME %u ------------------]\r\n", sys.clk.cur_frame);
+
+        def_log.log_counter = 0;
+    }
 }
 
 __attribute__((weak)) code_t handle_code(code_t code) {
@@ -148,10 +170,10 @@ __attribute__((weak)) code_t handle_code(code_t code) {
     return code;
 }
 
-code_t os_reg_frame_func(void (*func)(void *state), os_frame_t target_frame, void *state) {
-    if (target_frame < sys.cur_frame) {
+code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *state) {
+    if (target_frame < sys.clk.cur_frame) {
         return error(CODE_INVALID_PARAM, "frame function registration failed: target frame %llu is in the past", target_frame);
-    } else if (target_frame == sys.cur_frame) {
+    } else if (target_frame == sys.clk.cur_frame) {
         func(state);
         return CODE_SUCCESS;
     } else {

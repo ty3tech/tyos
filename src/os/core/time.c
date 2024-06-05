@@ -183,7 +183,7 @@ void stopwatch_reset(stopwatch_t *self) {
     self->elapsed_ticks = 0;
     self->elapsed = 0;
     self->total_elapsed = 0;
-    self->total_frames = 0;
+    self->cur_frame = 0;
     self->is_running = false;
 }
 
@@ -253,7 +253,7 @@ void stopwatch_update(stopwatch_t *self) {
             self->elapsed_ticks = stopwatch_ticks_elapsed(self, self->last_frame);
             self->elapsed = stopwatch_convert_from(self, self->elapsed_ticks, TIME_PREC_TICKS);
             self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
-            self->total_frames++;
+            self->cur_frame++;
         }
     }
 }

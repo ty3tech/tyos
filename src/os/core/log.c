@@ -6,6 +6,11 @@
 
 #define LOG_DEF_BUFFER_SIZE 256
 #define DEF_LOG_SEVERITY LOG_DEBUG
+#define LOG_INDENT_CHARS "    "
+#define LOG_MAX_INDENT 24
+
+const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
+
 
 log_writer_t def_log = { .sev_thresh = DEF_LOG_SEVERITY, .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
 char bin_buf[LOG_DEF_BUFFER_SIZE];
@@ -41,6 +46,11 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
     log->assert_on_crit = assert_on_crit;
     log->write_buffer = write_buffer;
     log->log_timestamp = false;
+    log->prefix = NULL;
+    log->indent = 0;
+    log->log_counter = 0;
+    event_init(&log->on_write);
+    event_init(&log->on_before_write);
     if (log->write_buffer == NULL) {
         log->write_buffer = (char*)talloc(sizeof(char) * LOG_DEF_BUFFER_SIZE);
     }
@@ -56,8 +66,16 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
 }
 
 void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
+    // TODO: proper thread locking?
+    // while (__locked) {
+    //     nop();
+    // }
+    // TODO: error codes, assertion/raise, timestamp?, etc...
+    //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
+    __locked = true;
+    
     static int len;
-    static char *tag;
+    char *tag = log->prefix;
     // static time_base_t time;
 
     if (log == NULL) {
@@ -72,48 +90,87 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
         msg = "(empty msg)";
     }
 
-    len = vsprintf(log->write_buffer, msg, valist);
-    log->write_buffer[len] = 0;
+    int pbuf = 0;
 
-    if (severity == LOG_DEBUG) {
-        tag = LOG_TAG_DEBUG;
-    } else if (severity == LOG_INFO) {
-        tag = LOG_TAG_INFO;
-    } else if (severity == LOG_WARN) {
-        tag = LOG_TAG_WARN;
-    } else if (severity == LOG_ERROR) {
-        if (code != 0) {
-            tag = (char[16]){0};
-            sprintf(tag, "%s(%i)", LOG_TAG_ERROR, code);
-        } else {
-            tag = LOG_TAG_ERROR;
-        }
-    } else if (severity == LOG_FATAL) {
-        if (code != 0) {
-            tag = (char[16]){0};
-            sprintf(tag, "%s(%i)", LOG_TAG_FATAL, code);
-        } else {
-            tag = LOG_TAG_FATAL;
-        }
-    } else {
-        tag = LOG_TAG_UNKNOWN;
+    for (int i = 0; i < log->indent; i++) {
+        sprintf(log->write_buffer + pbuf, LOG_INDENT_CHARS);
+        pbuf += INDENT_SIZE;
     }
 
-    // TODO: thread safety
-    // while (__locked) {
-    //     nop();
-    // }
-    __locked = true;
-    // TODO: error codes, assertion/raise, timestamp?, etc...
-    //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
+    if (tag == NULL) {
+        if (severity == LOG_DEBUG) {
+            tag = LOG_TAG_DEBUG;
+        } else if (severity == LOG_INFO) {
+            tag = LOG_TAG_INFO;
+        } else if (severity == LOG_WARN) {
+            tag = LOG_TAG_WARN;
+        } else if (severity == LOG_ERROR) {
+            if (code != 0) {
+                tag = (char[16]){0};
+                sprintf(tag, "%s(%i)", LOG_TAG_ERROR, code);
+            } else {
+                tag = LOG_TAG_ERROR;
+            }
+        } else if (severity == LOG_FATAL) {
+            if (code != 0) {
+                tag = (char[16]){0};
+                sprintf(tag, "%s(%i)", LOG_TAG_FATAL, code);
+            } else {
+                tag = LOG_TAG_FATAL;
+            }
+        } else {
+            tag = LOG_TAG_UNKNOWN;
+        }
+    }
+
+    len_t tag_len = strnlen(tag, 16);
+    sprintf(log->write_buffer + pbuf, "[%s] ", tag);
+    pbuf += tag_len + 3;
+    // printf("[%s] %s\r\n", tag, log->write_buffer);
+    
 #ifdef HAL_CAPS_TIME
-    if (log->log_timestamp && log->clock != NULL) {
-        printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
-    } else
+    // if (log->log_timestamp && log->clock != NULL) {
+    //     printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
+    // }
 #endif
-        printf("[%s] %s\r\n", tag, log->write_buffer);
+
+    len = vsprintf(log->write_buffer + pbuf, msg, valist);
+    pbuf += len;
+    log->write_buffer[pbuf] = 0;
+
+    event_emit(&log->on_before_write, log, log->write_buffer);
+    
+    printf("%s\r\n", log->write_buffer);
+        
+    event_emit(&log->on_write, log, log->write_buffer);
+
+    log->log_counter++;
+
     va_end(valist);
+
     __locked = false;
+}
+
+void log_indent_to(log_writer_t *log, short indent_to) {
+    if (indent_to < 0) {
+        log->indent = 0;
+    } else if (indent_to > LOG_MAX_INDENT) {
+        log->indent = LOG_MAX_INDENT;
+    } else {
+        log->indent = indent_to;
+    }
+}
+
+void log_indent(log_writer_t *log, short indent_by) {
+    log_indent_to(log, log->indent + indent_by);
+}
+
+void indent(short indent_by) {
+    log_indent(&def_log, indent_by);
+}
+
+void indent_to(short indent_to) {
+    log_indent_to(&def_log, indent_to);
 }
 
 void log_debug(log_writer_t *log, char *msg, ...) {

@@ -50,7 +50,10 @@ typedef void* impl_t;
 typedef unsigned char inst_num_t;
 typedef unsigned int claims_mask_t;
 
-typedef unsigned long long os_frame_t;
+// time
+typedef double time_base_t;
+typedef unsigned long long ticks_t;
+typedef unsigned int frame_t;
 
 
 // ******** ENUMS ********
