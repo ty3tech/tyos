@@ -1,0 +1,28 @@
+{
+    "recommendations": [
+        "ms-vscode.cpptools",
+        "ms-vscode.cpptools-extension-pack",
+        "marus25.cortex-debug",
+        "mcu-debug.debug-tracker-vscode",
+        "github.copilot",
+        "eamodio.gitlens",
+        "visualstudioexptteam.vscodeintellicode",
+        "donjayamanne.python-extension-pack",
+        "tushortz.python-extended-snippets",
+        "almenon.arepl",
+        "donjayamanne.githistory",
+        "ms-vscode.hexeditor",
+        "ms-vscode.makefile-tools",
+        "christian-kohler.path-intellisense",
+        "ms-python.pylint",
+        "ms-python.debugpy",
+        "ms-vscode-remote.remote-ssh",
+        "timonwong.shellcheck",
+        "llvm-vs-code-extensions.vscode-clangd",
+        "charliermarsh.ruff",
+        "ms-vscode-remote.remote-ssh-edit",
+        "mads-hartmann.bash-ide-vscode",
+        "rogalmic.bash-debug",
+        "trond-snekvik.gnu-mapfiles"
+    ]
+}

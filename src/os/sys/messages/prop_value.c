@@ -101,6 +101,7 @@ runtime_info_t syscomm_msg_prop_value_runtime = {
 };
 
 static syscomm_msg_def_t __msg_def = {
+    .name = "syscomm_msg_prop_value",
     .msg_type = &SYSCOMM_MSG_PROP_VALUE,
     .runtime = &syscomm_msg_prop_value_runtime
 };

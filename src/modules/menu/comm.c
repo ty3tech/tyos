@@ -1,13 +1,13 @@
 #include "t3/modules/menu/module.h"
 
 
-static void __enum_ctrls_response(void *sender, void *args) {
-    syscomm_msg_enum_ctrls_t *msg = (syscomm_msg_enum_ctrls_t *)args;
-    if (msg->base.is_response) {
-        debug("enum ctrls response received, count=%i", msg->ctrl_info_cnt);
+// static void __enum_ctrls_response(void *sender, void *args) {
+//     syscomm_msg_enum_ctrls_t *msg = (syscomm_msg_enum_ctrls_t *)args;
+//     if (msg->base.is_response) {
+//         debug("enum ctrls response received, count=%i", msg->ctrl_info_cnt);
 
-    }
-}
+//     }
+// }
 
 static void __get_props_msg_handler(void *sender, void *args) {
     syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
