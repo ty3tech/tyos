@@ -516,12 +516,12 @@ begin_string:
                             self->rx_job.job_fields->cur_field_pos++;
                             debug("serializer[%i].begin_field: %s", self->rx_job.id, cur_field->name);
                             // allocate memory for the string
-                            if (len = 0xff) {
+                            if (len == 0xff) {
                                 warn("received max string length 0xff, truncating to 0xfe");
                                 len = 0xfe;
                             }
                             *(char**)cur_field->pvalue = talloc(len + 1);
-                            cur_field->pvalue = *(char**)cur_field->pvalue;
+                            // zero-out field and add null terminator
                             memset(cur_field->pvalue, 0, len + 1);
                             // go to end of loop to ensure we check for available data before reading again
                             goto end_loop;
