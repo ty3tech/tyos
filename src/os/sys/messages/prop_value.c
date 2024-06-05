@@ -74,6 +74,29 @@ static serialized_fields_t *__get_fields(void *impl) {
     return &__msg_fields;
 }
 
+static void __copy(void *dest, void *obj, bool deep) {
+    syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)obj;
+    syscomm_msg_prop_value_t *clone = dest;
+    *clone = *self;
+
+    if (self->pvalue != NULL) {
+        prop_t *prop = prop_find(self->prop_id);
+
+        if (prop != NULL) {
+            len_t size = datatype_get_size(prop->datatype, self->len, self->pvalue) * self->len;
+            clone->pvalue = talloc(datatype_get_size(prop->datatype, self->len, self->pvalue));
+            memcpy(clone->pvalue, self->pvalue, size);
+        }
+    }
+}
+
+static void *__clone(void *obj, bool deep) {
+    syscomm_msg_prop_value_t *clone = talloc(sizeof(syscomm_msg_prop_value_t));
+    __copy(clone, obj, deep);
+    clone->base.was_allocated = true;
+    return clone;
+}
+
 static void __reset(void *impl) {
     syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
     self->prop_id = 0;
@@ -82,6 +105,18 @@ static void __reset(void *impl) {
 }
 
 static void __dispose(void *impl) {
+    syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
+    if (self->pvalue != NULL) {
+        prop_t *prop = prop_find(self->prop_id);
+
+        if (prop != NULL) {
+            len_t size = datatype_get_size(prop->datatype, self->len, self->pvalue) * self->len;
+            tfree(self->pvalue, size);
+        } else {
+            // best guess at size?
+            tfree(self->pvalue, sizeof(int) * self->len);
+        }
+    }
 }
 
 static void __on_deserialized(void *impl) {
@@ -91,6 +126,8 @@ runtime_info_t syscomm_msg_prop_value_runtime = {
     .type_size = sizeof(syscomm_msg_prop_value_t),
     .calc_size = &__calc_size,
     .reset = &__reset,
+    .copy = &__copy,
+    .clone = &__clone,
     .disposable = {
         .dispose = &__dispose,
     },
