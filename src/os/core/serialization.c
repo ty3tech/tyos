@@ -490,7 +490,7 @@ begin_string:
                             return error(result, "serializer[%i].read_available: ERROR: read_byte failed", self->rx_job.id);
                         }
                         cur_field->len = len;
-                        self->rx_job.job_fields->cur_field_size = len;
+                        self->rx_job.job_fields->cur_field_size = len + 1; // +1 for size byte or null terminator
                         // self->rx_job.job_fields->cur_array_remain = len;
                         self->rx_job.pos++;
                         debug("  << byte %i/%i, strlen=%i", self->rx_job.pos, self->rx_job.size, len);
@@ -500,6 +500,7 @@ begin_string:
                             debug("skipping empty string field %s", cur_field->name);
                             goto next_field;
                         } else {
+                            self->rx_job.job_fields->cur_field_pos++;
                             debug("serializer[%i].begin_field: %s", self->rx_job.id, cur_field->name);
                             // allocate memory for the string
                             if (len = 0xff) {

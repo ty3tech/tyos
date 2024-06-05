@@ -99,10 +99,7 @@ len_t strsize(const char *str) {
     }
 
     // strings are serialized with a size byte before them to ensure null termination is not necessary
-    len_t len = strnlen(str, 0xff) * sizeof(char);
-    if (str[len - 1] == '\0') {
-        len++;
-    }
+    len_t len = strnlen(str, 0xfe) + 1;
 
     return sizeof(char) * len;
 }
@@ -112,11 +109,10 @@ char *strclone(char *src) {
         return NULL;
     }
 
-    len_t len = strnlen(src, 0xff);
+    len_t len = strnlen(src, 0xfe) + 1;
+
     char *dest = talloc(len);
-    strncpy(dest, src, len);
-    if (dest[len - 1] != '\0') {
-        dest[len - 1] = '\0';
-    }
+    strncpy(dest, src, len - 1);
+    dest[len - 1] = '\0';
     return dest;   
 }
