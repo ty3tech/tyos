@@ -37,7 +37,7 @@ typedef struct __sys {
 
 extern sys_t sys;
 
-code_t sys_init();
+code_t os_init();
 void os_begin_frame();
 void os_end_frame();
 code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *state);

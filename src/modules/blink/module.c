@@ -16,7 +16,7 @@ void module_run(module_t *mod) {
 
     while (mod->state == MOD_STATE_RUNNING)
     {
-        sleep(500, TIME_PREC_MS);
+        sleep_time(500, TIME_PREC_MS);
 
         io_pin_set_value(blink->blink_pin, is_on);
 

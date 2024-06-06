@@ -251,7 +251,7 @@ code_t digihell_init() {
     //     stopwatch_update(&sys.clk);
     //     __gtr_update(&gtr.base, &mod.player);
     //     // sn76489_player_update(&mod.player);
-    //     // sleep(10, TIME_PREC_MS);
+    //     // sleep_time(10, TIME_PREC_MS);
     //     tight_loop_contents();
     // }
 
@@ -270,7 +270,7 @@ code_t digihell_update()
     stopwatch_update(&sys.clk);
     __gtr_update(&gtr.base, &mod.player.base);
     // sn76489_player_update(&mod.player);
-    // sleep(10, TIME_PREC_MS);
+    // sleep_time(10, TIME_PREC_MS);
     tight_loop_contents();
     return CODE_SUCCESS;
 }

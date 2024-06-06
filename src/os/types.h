@@ -74,6 +74,7 @@ typedef enum {
     CODE_INVALID_DATA = -8,
     CODE_INVALID_DATATYPE = -9,
     CODE_INVALID_ID = -10,
+    CODE_REQUIRED = -11,
     CODE_TIMEOUT = -20,
     CODE_OVERFLOW = -21,
     CODE_LOCKED = -22,

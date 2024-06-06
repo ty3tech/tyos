@@ -84,7 +84,7 @@ static code_t __spectrum_analyzer_init(proc_t *proc) {
     float div = adc_calc_clock_div(SAMPLE_RATE);
     debug("setting adc clock div to %f", div);
     hal_adc_set_clock_div(div);
-    sleep(1000, TIME_PREC_MS);
+    sleep_time(1000, TIME_PREC_MS);
 
     debug("sprectrum analyzer init complete");
 
@@ -127,7 +127,7 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
 
     while (spectrum_begin_capture(&spectrum) != CODE_SUCCESS) {
         // should never reach...
-        sleep(10, TIME_PREC_MS);
+        sleep_time(10, TIME_PREC_MS);
     }
 
     for (int i = 0; i < FFT_SAMPLE_SIZE; i++)

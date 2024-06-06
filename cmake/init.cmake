@@ -24,6 +24,9 @@ if (NOT TARGET __t3_init_marker)
 
     beginsection("TOOLCHAIN_INIT")
 
+    t3_find_var(HAL_BOARD)
+    t3_find_var(HAL_TARGET)
+
     if (NOT DEFINED HAL_BOARD)
         error("HAL_BOARD not specified!")
     endif()

@@ -1,5 +1,7 @@
 beginsection("T3_MODULES")
 
+t3_find_var(MODULES_ENABLED)
+
 if (DEFINED MODULES_ENABLED)
     foreach(module ${MODULES_ENABLED})
         if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${module})
@@ -10,7 +12,7 @@ if (DEFINED MODULES_ENABLED)
         endif()
     endforeach()
 else()
-    log("no modules defined")
+    error("no modules defined")
 endif()
 
 endsection()

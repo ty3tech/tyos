@@ -92,7 +92,15 @@
 			"prop_value.h": "c",
 			"error.h": "c",
 			"props.h": "c",
-			"sensors.h": "c"
+			"sensors.h": "c",
+			"scan.h": "c",
+			"net.h": "c",
+			"functional": "c",
+			"cyw43_arch.h": "c",
+			"async_context.h": "c",
+			"cyw43.h": "c",
+			"netif.h": "c",
+			"pico.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

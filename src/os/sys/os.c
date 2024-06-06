@@ -43,7 +43,7 @@ code_t __load_modules() {
     return CODE_SUCCESS;
 }
 
-code_t sys_init(proc_handler_t main_init, proc_handler_t main_update, proc_handler_t main_exit) {
+code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handler_t main_exit) {
     // debug("initializing system");
     code_t result = CODE_SUCCESS;
 

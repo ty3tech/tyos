@@ -34,11 +34,11 @@ static void __rst(ssd1309_t *self, bool value) {
 
 static void __reset(ssd1309_t *self) {
     __rst(self, 1);
-    sleep(100, TIME_PREC_MS);
+    sleep_time(100, TIME_PREC_MS);
     __rst(self, 0);
-    sleep(100, TIME_PREC_MS);
+    sleep_time(100, TIME_PREC_MS);
     __rst(self, 1);
-    sleep(100, TIME_PREC_MS);
+    sleep_time(100, TIME_PREC_MS);
 }
 
 static void __write_byte(ssd1309_t *self, bool is_data, byte_t data) {

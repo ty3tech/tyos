@@ -13,7 +13,7 @@
 void __delay() {
     volatile int i;
     for(i = 0; i < 1500; i++);
-    // sleep(1, TIME_PREC_US);
+    // sleep_time(1, TIME_PREC_US);
 }
 
 void __lcd_enable(lcd_t *self) {
@@ -26,13 +26,13 @@ void __lcd_disable(lcd_t *self) {
 
 void __toggle_enable(lcd_t *self) {
     __lcd_enable(self);
-    sleep(2, TIME_PREC_US);
+    sleep_time(2, TIME_PREC_US);
     __lcd_disable(self);
-    sleep(2, TIME_PREC_US);
+    sleep_time(2, TIME_PREC_US);
     // __lcd_enable(self);
-    // sleep(1, TIME_PREC_US);
+    // sleep_time(1, TIME_PREC_US);
     // __lcd_disable(self);
-    // sleep(1, TIME_PREC_US);
+    // sleep_time(1, TIME_PREC_US);
 }
 
 void __set_pin(io_pin_t *pin, bool value) {
@@ -60,7 +60,7 @@ void __write_8bits(lcd_t *self, char c) {
 
 void __lcd_send_char(lcd_t *self, char c) {
     __lcd_disable(self);
-    sleep(3, TIME_PREC_MS);
+    sleep_time(3, TIME_PREC_MS);
     __write_8bits(self, c);
 }
 
@@ -292,7 +292,7 @@ void lcd_clear(lcd_t *self) {
     // __lcd_ddram_addr(self, 0x00);
     self->state.cursor_pos = 0;
     self->state.display_pos = 0;
-    sleep(3, TIME_PREC_MS);
+    sleep_time(3, TIME_PREC_MS);
 }
 
 void lcd_shift_display(lcd_t *self, int8_t shift_amt) {
@@ -318,12 +318,12 @@ void lcd_shift_display(lcd_t *self, int8_t shift_amt) {
 void lcd_home(lcd_t *self) {
     __lcd_send_cmd(self, 0b00000010);
     self->state.cursor_pos = 0;
-    sleep(3, TIME_PREC_MS);
+    sleep_time(3, TIME_PREC_MS);
 }
 
 void lcd_set_entry_mode(lcd_t *self, bool increment_address, bool shift_display) {
     __lcd_send_cmd(self, 0b00000100 | (increment_address << 1) | shift_display);
-    sleep(50, TIME_PREC_US);
+    sleep_time(50, TIME_PREC_US);
 }
 
 void lcd_set_display(lcd_t *self, bool display_on, bool cursor_on, bool cursor_blink) {
@@ -331,14 +331,14 @@ void lcd_set_display(lcd_t *self, bool display_on, bool cursor_on, bool cursor_b
     self->state.cursor_blink = cursor_blink;
     self->state.cursor_on = cursor_on;
     __lcd_send_cmd(self, 0b00001000 | (display_on << 2) | (cursor_on << 1) | cursor_blink);
-    sleep(50, TIME_PREC_US);
+    sleep_time(50, TIME_PREC_US);
 }
 
 void lcd_set_function(lcd_t *self, bool bitmode_8, bool lines_2, bool font_5x11) {
     self->state.lines = lines_2 ? 2 : 1;
     self->state.font_5x11 = font_5x11;
     __lcd_send_cmd(self, 0b00100000 | (bitmode_8 << 4) | (lines_2 << 3) | (font_5x11 << 2));
-    sleep(50, TIME_PREC_US);
+    sleep_time(50, TIME_PREC_US);
 }
 
 // TODO: implement read functions/commands
@@ -385,32 +385,32 @@ lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
     // init display
     // requires special sequence after power-on, best documented here:
     // https://web.alfredstate.edu/faculty/weimandn/lcd/lcd_initialization/lcd_initialization_index.html
-    sleep(100, TIME_PREC_MS);
+    sleep_time(100, TIME_PREC_MS);
     __lcd_cmd_mode(self);
     __lcd_write_mode(self);
-    sleep(100, TIME_PREC_US);
+    sleep_time(100, TIME_PREC_US);
     __write_4bits(self, 0x30);
-    sleep(5, TIME_PREC_MS);
+    sleep_time(5, TIME_PREC_MS);
     __write_4bits(self, 0x30);
-    sleep(100, TIME_PREC_US);
+    sleep_time(100, TIME_PREC_US);
     __write_4bits(self, 0x30);
-    sleep(100, TIME_PREC_US);
+    sleep_time(100, TIME_PREC_US);
     __write_4bits(self, 0x20);
-    sleep(100, TIME_PREC_US);
+    sleep_time(100, TIME_PREC_US);
 
     // lcd should now be in 4-bit mode
     lcd_set_function(self, false, true, false);
-    // sleep(50, TIME_PREC_US);
+    // sleep_time(50, TIME_PREC_US);
     lcd_set_display(self, false, false, false);
-    // sleep(50, TIME_PREC_US);
+    // sleep_time(50, TIME_PREC_US);
     lcd_set_entry_mode(self, true, false);
-    // sleep(50, TIME_PREC_US);
+    // sleep_time(50, TIME_PREC_US);
     lcd_set_display(self, true, true, true);
-    // sleep(50, TIME_PREC_US);
+    // sleep_time(50, TIME_PREC_US);
     lcd_clear(self);
-    // sleep(3, TIME_PREC_MS);
+    // sleep_time(3, TIME_PREC_MS);
     lcd_home(self);
-    // sleep(3, TIME_PREC_MS);
+    // sleep_time(3, TIME_PREC_MS);
 
     return self;
 }

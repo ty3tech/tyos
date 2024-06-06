@@ -27,21 +27,24 @@ if (NOT TARGET _t3_marker)
 
     # dump_env_vars()
 
-    if (NOT DEFINED ENV{GTRPAL_DIR})
-        if (DEFINED GTRPAL_DIR)
-            set(ENV{GTRPAL_DIR} ${GTRPAL_DIR})
-        else()
-            error("GTRPAL_DIR not defined")
-        endif()
-    endif()
+    t3_find_var(GTRPAL_DIR)
+    t3_find_var(GTRPAL_PRESET)
 
-    if (NOT DEFINED ENV{GTRPAL_PRESET})
-        if (DEFINED GTRPAL_PRESET)
-            set(ENV{GTRPAL_PRESET} ${GTRPAL_PRESET})
-        else()
-            error("GTRPAL_PRESET not defined")
-        endif()
-    endif()
+    # if (NOT DEFINED ENV{GTRPAL_DIR})
+    #     if (DEFINED GTRPAL_DIR)
+    #         set(ENV{GTRPAL_DIR} ${GTRPAL_DIR})
+    #     else()
+    #         error("GTRPAL_DIR not defined")
+    #     endif()
+    # endif()
+
+    # if (NOT DEFINED ENV{GTRPAL_PRESET})
+    #     if (DEFINED GTRPAL_PRESET)
+    #         set(ENV{GTRPAL_PRESET} ${GTRPAL_PRESET})
+    #     else()
+    #         error("GTRPAL_PRESET not defined")
+    #     endif()
+    # endif()
 
 
     dump_env_vars()
@@ -49,9 +52,9 @@ if (NOT TARGET _t3_marker)
     
     beginsection("T3")
 
-    if (NOT DEFINED HAL_TARGET)
-        error("HAL_TARGET not specified!")
-    endif()
+    # if (NOT DEFINED HAL_TARGET)
+    #     error("HAL_TARGET not specified!")
+    # endif()
 
     set(T3_HAL_PATH "${T3_PORTS_PATH}/${HAL_TARGET}")
 

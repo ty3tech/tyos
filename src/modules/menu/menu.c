@@ -460,7 +460,7 @@ code_t menu_update() {
     // debug("updating menu");
     // lcd->text.set(lcd, "frame");
     ctrl_mgr_update(&mod.base.sys->clk);
-    // sleep(1000, TIME_PREC_MS);
+    // sleep_time(1000, TIME_PREC_MS);
 
     if (!__props_loaded && time_convert(sys.clk.ticks - __last_syscomm_msg, TIME_PREC_TICKS, TIME_PREC_S) > 5) {
         __last_syscomm_msg = sys.clk.ticks;

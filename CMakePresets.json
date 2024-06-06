@@ -6,7 +6,9 @@
             "hidden": true,
             "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "HAL_TARGET": "rp2"
             }
         },
         {
@@ -34,12 +36,14 @@
             "name": "cinco",
             "inherits": "default",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
-                "HAL_BOARD": "rp2pico",
-                "MODULES_ENABLED": "sensortive",
-                "PICO_DEOPTIMIZED_DEBUG": "1",
+                "PICO_DEOPTIMIZED_DEBUG": "1"
+            },
+            "environment": {
                 "PICO_BOARD": "pico_w",
                 "GTRPAL_PRESET": "cinco",
+                "HAL_BOARD": "rp2pico",
+                "MODULES_ENABLED": "sensortive",
+                "CMAKE_BUILD_TYPE": "Debug",
                 "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
         },
@@ -47,7 +51,6 @@
             "name": "stm32",
             "inherits": "default",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "stm32f103c8t6"
             }
         },

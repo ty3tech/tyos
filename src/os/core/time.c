@@ -98,7 +98,7 @@ void sleep_ticks(ticks_t ticks) {
     hal_sleep(ticks);
 }
 
-void sleep(time_base_t time, time_prec_t prec) {
+void sleep_time(time_base_t time, time_prec_t prec) {
     hal_sleep(time_convert(time, prec, TIME_PREC_TICKS));
 }
 

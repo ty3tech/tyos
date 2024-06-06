@@ -15,13 +15,6 @@
 static module_t *__module;
 static proc_t *__main_proc;
 
-void __set_pins(bool value) {
-    for (int i = 12; i < 18; i--) {
-        sys.board->gpio[i].value.set(&sys.board->gpio[i], value);
-    }
-
-    sleep(1, TIME_PREC_S);
-}
 
 code_t main_init(proc_t *proc) {
     __main_proc = proc;
@@ -50,7 +43,7 @@ code_t main_exit(proc_t *proc) {
 }
 
 int main(void *args) {
-    code_t result = sys_init(&main_init, &main_update);
+    code_t result = os_init(&main_init, &main_update);
 
     if (result != CODE_SUCCESS) {
         error(result, "failed to initialize system");

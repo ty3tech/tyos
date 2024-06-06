@@ -1,6 +1,6 @@
+#include "t3/rp2/core.h"
 #include "t3/rp2/io.h"
 #include "t3/hal/sys.h"
-#include "t3/rp2/sys.h"
 #include "t3/rp2/proc.h"
 #include "t3/hal/proc.h"
 #include "pico/runtime.h"
