@@ -3,9 +3,12 @@
 #include "t3/time.h"
 #include "t3/net/scan.h"
 
+static void __start_wifi_scan(void *state);
+
 
 static wifi_scanner_t __wifi_scanner;
 wifi_scan_result_t *__last_result;
+id32_t __restart_func_id = 0;
 
 static void __print_scan_result(wifi_scan_result_t *result) {
     debug("[scan result] ssid: %s rssi: %4d chan: %3d mac: %02x:%02x:%02x:%02x:%02x:%02x sec: %u",
@@ -31,7 +34,15 @@ static void __on_wifi_scan_result(wifi_scanner_t *scanner, wifi_scan_result_t *r
 }
 
 static void __on_wifi_scan_finished(wifi_scanner_t *scanner) {
-    debug("scan finished");
+    debug("scan finished, restarting in 5 seconds");
+
+    __restart_func_id = os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+}
+
+
+static void __start_wifi_scan(void *state) {
+    info("starting wifi scan");
+    wifi_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
 }
 
 static void __motion_sensor_deactivated(void *sender, void *args) {
@@ -61,8 +72,10 @@ code_t sensortive_init() {
     wifi_scanner_init(&__wifi_scanner);
     __wifi_scanner.config.scan_type = SCAN_TYPE_ACTIVE;
     __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
-    wifi_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
-    
+    strcpy(__wifi_scanner.config.ssid, "whatamesh");
+    __wifi_scanner.config.ssid_len = strlen("whatamesh");
+    __start_wifi_scan(&__wifi_scanner);
+
     return CODE_SUCCESS;
 }
 
@@ -80,11 +93,6 @@ code_t sensortive_start() {
 }
 
 code_t sensortive_update() {
-    if (!__wifi_scanner.scan_in_progress) {
-        info("starting wifi scan");
-        wifi_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
-    }
-    
     // TODO: called every frame while the module is still running
     if (__last_result != NULL) {
         __print_scan_result(__last_result);
@@ -93,7 +101,9 @@ code_t sensortive_update() {
 
     // sensor_update(&mod.motion_sensor);
 
-    wifi_scanner_update(&__wifi_scanner);
+    if (__wifi_scanner.scan_in_progress) {
+        wifi_scanner_update(&__wifi_scanner);
+    }
 
     return CODE_SUCCESS;
 }

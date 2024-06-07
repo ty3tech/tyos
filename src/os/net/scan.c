@@ -25,7 +25,14 @@ code_t wifi_scanner_start(wifi_scanner_t *scanner,
         return error(CODE_REQUIRED, "scanner and on_scan_result are required");
     }
 
-    return hal_wifi_scanner_start(scanner, on_scan_result, on_scan_finished);
+    code_t result = hal_wifi_scanner_start(scanner, on_scan_result, on_scan_finished);
+
+    if (result == CODE_SUCCESS) {
+        // make sure this gets set in case the hal layer doesn't do it
+        scanner->scan_in_progress = true;
+    }
+
+    return result;
 }
 
 code_t wifi_scanner_stop(wifi_scanner_t *scanner) {
@@ -33,7 +40,14 @@ code_t wifi_scanner_stop(wifi_scanner_t *scanner) {
         return error(CODE_REQUIRED, "scanner is required");
     }
 
-    return hal_wifi_scanner_stop(scanner);
+    code_t result = hal_wifi_scanner_stop(scanner);
+
+    if (result == CODE_SUCCESS) {
+        // make sure this gets set in case the hal layer doesn't do it
+        scanner->scan_in_progress = false;
+    }
+    
+    return result;
 }
 
 code_t wifi_scanner_update(wifi_scanner_t *scanner) {

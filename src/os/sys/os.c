@@ -210,6 +210,7 @@ typedef struct __timed_func {
 } timed_func_t;
 
 static timed_func_t *__timed_funcs = NULL;
+static timed_func_t *__exec_func = NULL;
 
 static void __place_timed_func(timed_func_t *func) {
     timed_func_t *tf = __timed_funcs;
@@ -225,18 +226,39 @@ static void __place_timed_func(timed_func_t *func) {
     }
 
     if (prev == NULL) {
-        __timed_funcs = tf;
+        __timed_funcs = func;
     } else {
-        tf->next = tf;
-        prev->next = tf;
+        func->next = tf;
+        prev->next = func;
     }
+}
+
+static bool __remove_timed_func(timed_func_t *func) {
+    timed_func_t *tf = __timed_funcs;
+    timed_func_t *prev = NULL;
+
+    while (tf != NULL) {
+        if (tf->id == func->id) {
+            if (prev == NULL) {
+                __timed_funcs = tf->next;
+            } else {
+                prev->next = tf->next;
+            }
+            return true;
+        } else {
+            prev = tf;
+            tf = tf->next;
+        }
+    }
+
+    return false;
 }
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {
     timed_func_t *tf = talloc(sizeof(timed_func_t));
     tf->id = idgen_next(&__timed_func_idgen);
     tf->func = func;
-    tf->target_ticks = target_ticks;
+    tf->target_ticks = sys.clk.ticks + target_ticks;
     tf->repeat = repeat;
     tf->state = state;
     tf->next = NULL;
@@ -247,15 +269,21 @@ id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void
 }
 
 code_t os_stop_timed_func(id32_t func_id) {
+    if (__exec_func != NULL && __exec_func->id == func_id) {
+        // TODO: maybe we want to allow this? add a flagged_for_removal field or something?
+        // especially for recurring funcs, seems like the place you would generally want to stop them
+        // is from within the callback itself
+        warn("cannot stop timed function %u while it is executing", func_id);
+        return CODE_INVALID_STATE;
+    }
+    
     timed_func_t *tf = __timed_funcs;
     timed_func_t *prev = NULL;
 
     while (tf != NULL) {
         if (tf->id == func_id) {
-            if (prev == NULL) {
-                __timed_funcs = tf->next;
-            } else {
-                prev->next = tf->next;
+            if (!__remove_timed_func(tf)) {
+                warn("timed function with id %u not removed", tf->id);
             }
 
             tfree(tf, sizeof(timed_func_t));
@@ -276,24 +304,22 @@ static void __exec_timed_funcs(frame_t frame) {
     while (tf != NULL) {
         if (tf->target_ticks <= sys.clk.ticks) {
             debug("executing timed_func %u", tf->id);
-            tf->func(tf->state);
+            __exec_func = tf;
+            tf = __exec_func->next;
+            __exec_func->func(__exec_func->state);
 
-            if (tf->repeat > 0) {
-                tf->target_ticks += tf->repeat;
-                timed_func_t *repeat = tf;
-                
-                tf = repeat->next;
+            if (__exec_func->repeat > 0) {
+                __exec_func->target_ticks += __exec_func->repeat;
 
-                __place_timed_func(repeat);
+                __remove_timed_func(__exec_func);
+                __place_timed_func(__exec_func);
             } else {
-                if (prev == NULL) {
-                    __timed_funcs = tf->next;
-                } else {
-                    prev->next = tf->next;
-                }
+                __remove_timed_func(__exec_func);
 
-                tfree(tf, sizeof(timed_func_t));
+                tfree(__exec_func, sizeof(timed_func_t));
             }
+
+            __exec_func = NULL;
         } else {
             prev = tf;
             tf = tf->next;
