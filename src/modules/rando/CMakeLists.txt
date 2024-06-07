@@ -5,7 +5,7 @@ set(impl_sources
     rando.c
 )
 
-t3_create_plugin()
+t3_create_module()
 
 var(lib_name)
 

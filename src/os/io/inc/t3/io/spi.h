@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_SPI
+#if OS_CAPS_IO_SPI
 
 #pragma once
 

@@ -8,6 +8,11 @@ sys_t sys;
 proc_t main_proc;
 jmp_t ex_main;
 
+static void __exec_timed_funcs(frame_t frame);
+static void __exec_frame_funcs(frame_t frame);
+
+
+#if OS_LOG_FRAMES
 static void __on_log_write(void *sender, void *args) {
     log_writer_t *log = (log_writer_t *)args;
     if (log->log_counter == 0) {
@@ -15,6 +20,7 @@ static void __on_log_write(void *sender, void *args) {
         indent(1);
     }
 }
+#endif
 
 code_t __load_modules() {
     debug("loading core module");
@@ -58,9 +64,11 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
 
     sys.state = OS_STATE_STARTING;
 
-#ifdef T3_MOD_CORE_LOG
+#if OS_CAPS_CORE_LOG
     log_init(true, &sys.clk, NULL);
+#if OS_LOG_FRAMES
     event_subscribe(&def_log.on_before_write, &__on_log_write);
+#endif
 #endif
     hal_time_init();
     hal_sys_init();
@@ -101,6 +109,201 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
     return main_proc.retval;
 }
 
+#define OS_LONG_FRAME_TICKS 100000
+
+void os_begin_frame() {
+    indent_to(0);
+    stopwatch_update(&sys.clk);
+
+    if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
+        warn("frame %llu took %llu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
+    }
+
+    __exec_frame_funcs(sys.clk.cur_frame);
+    __exec_timed_funcs(sys.clk.cur_frame);
+}
+
+void os_end_frame() {
+#if OS_LOG_FRAMES
+    if (def_log.log_counter > 0) {
+        indent(-1);
+        debug("[------------------ END FRAME %u ------------------]\r\n", sys.clk.cur_frame);
+
+        def_log.log_counter = 0;
+    }
+#endif
+}
+
+
+
+
+//======== ERROR HANDLING ========//
+__attribute__((weak)) code_t handle_code(code_t code) {
+    if (code != CODE_SUCCESS) {
+        // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
+        error(code, "received non-success code: %i", code);
+        raise_error_msgf("receive non-success code: %i", code);
+    }
+    return code;
+}
+
+static int __catch(jmp_buf jmp) {
+    code_t r = setjmp(jmp);
+
+    if (r != CODE_SUCCESS) {
+#if ALLOW_EXCEPTIONS
+        fatal(r, "fatal exception caught: code=%i, process allowed to continue", r);
+        return r;
+#else
+        ticks_t start = get_ticks();
+        ticks_t now = start + 1001;
+        while (1) {
+            if (now - start > 1000) {
+                fatal(r, "fatal exception caught: code=%i, process will not continue", r);
+                start = now;
+            }
+            nop();
+            now = get_ticks();
+        }
+#endif
+    } else {
+        return r;
+    }
+}
+
+__attribute__((weak)) bool try(code_t code) {
+    return try_catch(&__catch, code);
+}
+
+__attribute__((weak)) bool try_catch(ex_handler_t catch, code_t code) {
+    if (catch(ex_main) == 0) {
+        if (code < CODE_SUCCESS) {
+            // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
+            // error(code, "received non-success code: %i", code);
+            longjmp(ex_main, code);
+            return false;
+        } else if (code > CODE_SUCCESS) {
+            info("received non-failure code: %i", code);
+        }
+        return true;
+    } else {
+        return false;
+    }
+}
+
+
+
+//======== TIMED_FUNCS ========//
+static idgen_t __timed_func_idgen = IDGEN_INIT;
+
+typedef struct __timed_func {
+    id32_t id;
+    void (*func)(void *state);
+    union {
+        // TODO: can we merge frame_func and timed_func? the answer is yes.
+        ticks_t target_ticks;
+        frame_t target_frame;
+    };
+    ticks_t repeat;
+    void *state;
+    struct __timed_func *next;
+} timed_func_t;
+
+static timed_func_t *__timed_funcs = NULL;
+
+static void __place_timed_func(timed_func_t *func) {
+    timed_func_t *tf = __timed_funcs;
+    timed_func_t *prev = NULL;
+
+    while (tf != NULL) {
+        if (tf->target_ticks > func->target_ticks) {
+            break;
+        } else {
+            prev = tf;
+            tf = tf->next;
+        }
+    }
+
+    if (prev == NULL) {
+        __timed_funcs = tf;
+    } else {
+        tf->next = tf;
+        prev->next = tf;
+    }
+}
+
+id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {
+    timed_func_t *tf = talloc(sizeof(timed_func_t));
+    tf->id = idgen_next(&__timed_func_idgen);
+    tf->func = func;
+    tf->target_ticks = target_ticks;
+    tf->repeat = repeat;
+    tf->state = state;
+    tf->next = NULL;
+
+    __place_timed_func(tf);
+
+    return tf->id;
+}
+
+code_t os_stop_timed_func(id32_t func_id) {
+    timed_func_t *tf = __timed_funcs;
+    timed_func_t *prev = NULL;
+
+    while (tf != NULL) {
+        if (tf->id == func_id) {
+            if (prev == NULL) {
+                __timed_funcs = tf->next;
+            } else {
+                prev->next = tf->next;
+            }
+
+            tfree(tf, sizeof(timed_func_t));
+            return CODE_SUCCESS;
+        } else {
+            prev = tf;
+            tf = tf->next;
+        }
+    }
+
+    return error(CODE_INVALID_ID, "timed function with id %u not found", func_id);
+}
+
+static void __exec_timed_funcs(frame_t frame) {
+    timed_func_t *tf = __timed_funcs;
+    timed_func_t *prev = NULL;
+
+    while (tf != NULL) {
+        if (tf->target_ticks <= sys.clk.ticks) {
+            debug("executing timed_func %u", tf->id);
+            tf->func(tf->state);
+
+            if (tf->repeat > 0) {
+                tf->target_ticks += tf->repeat;
+                timed_func_t *repeat = tf;
+                
+                tf = repeat->next;
+
+                __place_timed_func(repeat);
+            } else {
+                if (prev == NULL) {
+                    __timed_funcs = tf->next;
+                } else {
+                    prev->next = tf->next;
+                }
+
+                tfree(tf, sizeof(timed_func_t));
+            }
+        } else {
+            prev = tf;
+            tf = tf->next;
+        }
+    }
+}
+
+
+
+//======== FRAME_FUNCS ========//
 typedef struct __frame_func {
     void (*func)(void *state);
     frame_t target_frame;
@@ -132,42 +335,6 @@ static void __exec_frame_funcs(frame_t frame) {
             ff = ff->next;
         }
     }
-}
-
-#define OS_LONG_FRAME_TICKS 100000
-
-void os_begin_frame() {
-    indent_to(0);
-    stopwatch_update(&sys.clk);
-
-    // debug("[++++++++++++++++++ BEGIN FRAME %u ++++++++++++++++++]", sys.clk.cur_frame);
-    // indent(1);
-
-    if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
-        warn("frame %llu took %llu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
-    }
-
-    __exec_frame_funcs(sys.clk.cur_frame);
-
-    // syscomm_update(&sys.comm);
-}
-
-void os_end_frame() {
-    if (def_log.log_counter > 0) {
-        indent(-1);
-        debug("[------------------ END FRAME %u ------------------]\r\n", sys.clk.cur_frame);
-
-        def_log.log_counter = 0;
-    }
-}
-
-__attribute__((weak)) code_t handle_code(code_t code) {
-    if (code != CODE_SUCCESS) {
-        // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
-        error(code, "received non-success code: %i", code);
-        raise_error_msgf("receive non-success code: %i", code);
-    }
-    return code;
 }
 
 code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *state) {
@@ -213,47 +380,3 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
     }
 }
 
-
-static int __catch(jmp_buf jmp) {
-    code_t r = setjmp(jmp);
-
-    if (r != CODE_SUCCESS) {
-#if ALLOW_EXCEPTIONS
-        fatal(r, "fatal exception caught: code=%i, process allowed to continue", r);
-        return r;
-#else
-        ticks_t start = get_ticks();
-        ticks_t now = start + 1001;
-        while (1) {
-            if (now - start > 1000) {
-                fatal(r, "fatal exception caught: code=%i, process will not continue", r);
-                start = now;
-            }
-            nop();
-            now = get_ticks();
-        }
-#endif
-    } else {
-        return r;
-    }
-}
-
-__attribute__((weak)) bool try(code_t code) {
-    return try_catch(&__catch, code);
-}
-
-__attribute__((weak)) bool try_catch(ex_handler_t catch, code_t code) {
-    if (catch(ex_main) == 0) {
-        if (code < CODE_SUCCESS) {
-            // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
-            // error(code, "received non-success code: %i", code);
-            longjmp(ex_main, code);
-            return false;
-        } else if (code > CODE_SUCCESS) {
-            info("received non-failure code: %i", code);
-        }
-        return true;
-    } else {
-        return false;
-    }
-}

@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_LCD
+#if OS_CAPS_IO_LCD
 
 #include "t3/io/lcd.h"
 #include "t3/log.h"

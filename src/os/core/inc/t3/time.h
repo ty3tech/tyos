@@ -1,4 +1,4 @@
-#ifdef T3_MOD_CORE_TIME
+#if OS_CAPS_CORE_TIME
 
 #pragma once
 
@@ -11,7 +11,7 @@
 #endif
 
 typedef float freq_base_t;
-#ifdef T3_MOD_CORE_PLOT
+#if OS_CAPS_CORE_PLOT
 #include "t3/plot.h"
 extern plot_t freq_curve;
 #endif

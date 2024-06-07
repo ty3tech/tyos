@@ -7,8 +7,7 @@
 #include "t3/log.h"
 
 
-//**** BOARD FUNCTIONS ****//
-// __attribute__((weak)) void hal_board_init(struct __board *self) { }
+//**** HW_CLAIM FUNCTIONS ****//
 static bool __is_claimed(inst_num_t inst_num, claims_mask_t *claims) {
     return *claims & (1 << inst_num);
 }
@@ -87,11 +86,12 @@ void hw_claim_print(hw_claim_t *claims, bool claimed, bool available) {
 }
 
 
+//**** BOARD FUNCTIONS ****//
 board_t *board_create() {
     return hal_board_create();
 }
 
-code_t board_init(board_t *self, bool init_pgpio) {
+code_t board_init(board_t *self, bool init_gpio) {
 #ifdef BOARD_PIN_COUNT
     self->io_pin_cnt = BOARD_PIN_COUNT;
     self->adc_pin_cnt = BOARD_ADC_COUNT;
@@ -107,15 +107,11 @@ code_t board_init(board_t *self, bool init_pgpio) {
 
     int i = 0;
 
-#ifdef BOARD_START_PIN
-        self->start_pin = BOARD_START_PIN;
-#else
-        self->start_pin = 0;
-#endif
+
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
-        io_pin_init(&self->gpio[i], self, i + self->start_pin, true);
+        io_pin_init(&self->gpio[i], self, i, true);
         
-        if (init_pgpio) {
+        if (init_gpio) {
             hal_io_pin_init(&self->gpio[i]);
         }
     }
@@ -167,9 +163,19 @@ code_t board_init(board_t *self, bool init_pgpio) {
     return CODE_SUCCESS;
 }
 
+__attribute__((weak)) bool hal_board_can_claim_pin(board_t *self, pin_number_t pin_num) {
+    return true;
+}
+
+__attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_num) {
+    return !__is_claimed(pin_num, &self->gpio_claims.mask) 
+        && (pin_num >= 0 && pin_num < self->io_pin_cnt)
+        && !hal_io_pin_reserved(pin_num);
+}
+
 __attribute__((weak)) io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
-    if (pin_num - self->start_pin < 0) {
-        error(CODE_INVALID_PARAM, "invalid pin: %i with start_pin: %i", pin_num, self->start_pin);
+    if (!board_can_claim_pin(self, pin_num)) {
+        error(CODE_INVALID_PARAM, "invalid pin: %i", pin_num);
         return NULL;
     }
     
@@ -179,7 +185,7 @@ __attribute__((weak)) io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_
         return NULL;
     }
 
-    return &self->gpio[pin_num - self->start_pin];
+    return &self->gpio[pin_num];
 }
 
 __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {

@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_SN74595
+#if OS_CAPS_IO_SN74595
 
 #pragma once
 

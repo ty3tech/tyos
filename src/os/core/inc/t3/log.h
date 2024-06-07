@@ -1,4 +1,4 @@
-#ifdef T3_MOD_CORE_LOG
+#if OS_CAPS_CORE_LOG
 
 #pragma once
 

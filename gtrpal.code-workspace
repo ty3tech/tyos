@@ -100,7 +100,8 @@
 			"async_context.h": "c",
 			"cyw43.h": "c",
 			"netif.h": "c",
-			"pico.h": "c"
+			"pico.h": "c",
+			"hal_caps.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true
@@ -130,7 +131,9 @@
 			"ms-vscode-remote.remote-ssh-edit",
 			"mads-hartmann.bash-ide-vscode",
 			"rogalmic.bash-debug",
-			"trond-snekvik.gnu-mapfiles"
+			"trond-snekvik.gnu-mapfiles",
+			"josetr.cmake-language-support-vscode",
+			"cheshirekow.cmake-format"
 		]
 	}
 }

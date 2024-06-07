@@ -1,40 +1,48 @@
 //** T3 CORE MODULES **/
-#define T3_MOD_CORE_EVENTS
-#define T3_MOD_CORE_LOG
-#define T3_MOD_CORE_MATH
-#define T3_MOD_CORE_PLOT
-#define T3_MOD_CORE_RAND
-#define T3_MOD_CORE_TIME
+#define OS_CAPS_CORE_EVENTS 1
+#define OS_CAPS_CORE_LOG 1
+#define OS_CAPS_CORE_MATH 1
+#define OS_CAPS_CORE_PLOT 1
+#define OS_CAPS_CORE_RAND 1
+#define OS_CAPS_CORE_TIME 1
 
 //** T3 IO MODULES **/
-#define T3_MOD_IO_SPI
-#define T3_MOD_IO_CONTROLS
-#define T3_MOD_IO_LCD
-#define T3_MOD_IO_MCP3200
-#define T3_MOD_IO_PEAK_DETECT
-#define T3_MOD_IO_PWM
-#define T3_MOD_IO_SN74595
+#define OS_CAPS_IO_SPI 1
+#define OS_CAPS_IO_CONTROLS 1
+#define OS_CAPS_IO_LCD 1
+#define OS_CAPS_IO_MCP3200 1
+#define OS_CAPS_IO_PEAK_DETECT 1
+#define OS_CAPS_IO_PWM 1
+#define OS_CAPS_IO_SN74595 1
 
 //** T3 AUDIO MODULES **/
-#define T3_MOD_AUDIO_EFFECTS
-#define T3_MOD_AUDIO_FREQ_MON
-#define T3_MOD_AUDIO_MUSIC
-#define T3_MOD_AUDIO_PLAYBACK
-#define T3_MOD_AUDIO_SN74689
-#define T3_MOD_AUDIO_SONG
-#define T3_MOD_AUDIO_SOUND
-#define T3_MOD_AUDIO_SPECTRUM
+#define OS_CAPS_AUDIO_EFFECTS 1
+#define OS_CAPS_AUDIO_FREQ_MON 1
+#define OS_CAPS_AUDIO_MUSIC 1
+#define OS_CAPS_AUDIO_PLAYBACK 1
+#define OS_CAPS_AUDIO_SN74689 1
+#define OS_CAPS_AUDIO_SONG 1
+#define OS_CAPS_AUDIO_SOUND 1
+#define OS_CAPS_AUDIO_SPECTRUM 1
+
+
+//** T3 NET MODULES **/
+#define OS_CAPS_NET_WIFI 0
+#define OS_CAPS_NET_BLE 0
+
+
 
 //** HAL CAPS **/
-#define HAL_CAPS_TIME
-#define HAL_CAPS_DIVIDER
-#define HAL_CAPS_RAND
-#define HAL_CAPS_GPIO
-#define HAL_CAPS_IRQ
-#define HAL_CAPS_SPI
-#define HAL_CAPS_ADC
-#define HAL_CAPS_MATH
-#define HAL_CAPS_PIO
-#define HAL_CAPS_UART
-#define HAL_CAPS_I2C // not implemented yet
-
+#define HAL_CAPS_TIME 1
+#define HAL_CAPS_DIVIDER 1
+#define HAL_CAPS_RAND 1
+#define HAL_CAPS_GPIO 1
+#define HAL_CAPS_IRQ 1
+#define HAL_CAPS_SPI 1
+#define HAL_CAPS_ADC 1
+#define HAL_CAPS_MATH 1
+#define HAL_CAPS_PIO 1
+#define HAL_CAPS_UART 1
+#define HAL_CAPS_I2C  1// not implemented yet
+#define HAL_CAPS_WIFI 0
+#define HAL_CAPS_BLE 0

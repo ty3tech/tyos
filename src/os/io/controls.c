@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_CONTROLS
+#if OS_CAPS_IO_CONTROLS
 
 #include "t3/io/irq.h"
 #include "t3/io/controls.h"

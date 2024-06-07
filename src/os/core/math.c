@@ -1,4 +1,4 @@
-#ifdef T3_MOD_CORE_MATH
+#if OS_CAPS_CORE_MATH
 
 #include "t3/math.h"
 #include "t3/log.h"

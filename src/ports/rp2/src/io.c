@@ -69,12 +69,35 @@ io_pin_function_t __convert_gpio_function(enum gpio_function gpio_fx) {
     }
 }
 
-void hal_io_pin_init(io_pin_t *pin) {
+
+bool hal_io_pin_reserved(pin_number_t pin_num) {
+    if (pin_num >= 23 && pin_num <= 26) {
+        // these pins are reserved for internal board functions
+        return true;
+    }
+
 #ifndef INIT_UART
     // don't init 0/1 as they are used for UART debugging
-    if (pin->pin_num > 1)
+    if (pin_num < 2) {
+        return true;
+    }
 #endif
+
+#if RP2PICO
+
+#endif
+
+#if RP2PICOW
+
+#endif
+    
+    return false;
+}
+
+void hal_io_pin_init(io_pin_t *pin) {
+    if (!hal_io_pin_reserved(pin->pin_num)) {
         gpio_init(pin->pin_num);
+    }
 }
 
 void hal_io_pin_write(pin_number_t pin_num, bool value) {

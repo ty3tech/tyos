@@ -95,6 +95,7 @@ typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 #ifdef HAL_CAPS_GPIO
 
 extern void hal_io_pin_init(struct __io_pin *pin);
+extern bool hal_io_pin_reserved(pin_number_t pin_num);
 extern void hal_io_pin_write(pin_number_t pin_num, bool value);
 extern bool hal_io_pin_read(pin_number_t pin_num);
 // extern void hal_io_pin_config(pin_number_t pin_num, io_dir_t dir, io_pull_t pull, bool value);

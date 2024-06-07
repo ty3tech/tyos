@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_PWM
+#if OS_CAPS_IO_PWM
 
 #include "t3/io/pwm.h"
 

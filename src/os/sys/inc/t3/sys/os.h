@@ -40,4 +40,6 @@ extern sys_t sys;
 code_t os_init();
 void os_begin_frame();
 void os_end_frame();
+id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state);
+code_t os_stop_timed_func(id32_t func_id);
 code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *state);

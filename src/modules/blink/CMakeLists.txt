@@ -4,7 +4,7 @@ set(impl_sources
     module.c
 )
 
-t3_create_plugin()
+t3_create_module()
 
 var(lib_name)
 

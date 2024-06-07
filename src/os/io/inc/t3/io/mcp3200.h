@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_MCP3200
+#if OS_CAPS_IO_MCP3200
 
 #pragma once
 

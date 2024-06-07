@@ -18,6 +18,9 @@ t3_add_include_paths(${CMAKE_CURRENT_LIST_DIR})
 
 set(HAL_LIB_NAME "t3_${HAL_TARGET}")
 t3_add_board_specs("HAL_SYS_INCLUDE=\"t3/${HAL_TARGET}/sys.h\"")
+t3_add_board_specs("HAL_BOARD=\"${HAL_BOARD}\"")
+string(TOUPPER ${HAL_BOARD} hal_board_upper)
+t3_add_defs(${hal_board_upper})
 
 t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
@@ -48,19 +51,17 @@ t3_target_link_libraries(gtrpal PRIVATE
     ${HAL_LIB_NAME}
     t3_core
     t3_io
-    t3_audio
     t3_sys
-    t3_gui
 )
 
 
-global_read(plugins T3_PLUGINS)
-add_custom_command(TARGET gtrpal PRE_BUILD
-    COMMAND ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/gen_plugins.py out_dir="${CMAKE_CURRENT_LIST_DIR}" plugins="${plugins}"
-    ARGS 
-    BYPRODUCTS plugins.c
-    COMMENT "generating plugins bootstrap file"
-)
+# global_read(plugins T3_MODULES)
+# add_custom_command(TARGET gtrpal PRE_BUILD
+#     COMMAND ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/gen_plugins.py out_dir="${CMAKE_CURRENT_LIST_DIR}" plugins="${plugins}"
+#     ARGS 
+#     BYPRODUCTS plugins.c
+#     COMMENT "generating plugins bootstrap file"
+# )
 
 t3_configure_all()
 

@@ -15,7 +15,6 @@
             "name": "t3",
             "inherits": "default",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "rp2pico",
                 "MODULES_ENABLED": "menu",
                 "PICO_DEOPTIMIZED_DEBUG": "1"
@@ -25,7 +24,6 @@
             "name": "argon",
             "inherits": "default",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
                 "HAL_BOARD": "rp2pico",
                 "MODULES_ENABLED": "digihell",
                 "PICO_DEOPTIMIZED_DEBUG": "1",
@@ -39,11 +37,10 @@
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             },
             "environment": {
-                "PICO_BOARD": "pico_w",
                 "GTRPAL_PRESET": "cinco",
-                "HAL_BOARD": "rp2pico",
+                "PICO_BOARD": "pico_w",
+                "HAL_BOARD": "rp2picow",
                 "MODULES_ENABLED": "sensortive",
-                "CMAKE_BUILD_TYPE": "Debug",
                 "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
         },

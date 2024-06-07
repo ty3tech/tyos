@@ -1,4 +1,4 @@
-#ifdef T3_MOD_CORE_TIME
+#if OS_CAPS_CORE_TIME
 
 #include "t3/time.h"
 #include "t3/math.h"
@@ -6,7 +6,7 @@
 
 #ifdef HAL_CAPS_TIME
 
-#ifdef T3_MOD_CORE_PLOT
+#if OS_CAPS_CORE_PLOT
 plot_t freq_curve = {
     .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
     .size = 2,
@@ -153,7 +153,7 @@ prec_freq_t ptime_to_freq(ptime_t time) {
     };
 }
 
-#ifdef T3_MOD_CORE_PLOT
+#if OS_CAPS_CORE_PLOT
 float freq_get_curve(float freq) {
     return plot_get_value(&freq_curve, freq);
 }

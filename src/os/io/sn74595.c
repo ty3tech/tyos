@@ -1,7 +1,7 @@
 // https://github.com/abc123me/driver-74hc595
 // https://github.com/admantium-sg/rp2040-pico-shift-register-74HC595/blob/main/src/rp2040_shift_register.c
 
-#ifdef T3_MOD_IO_SN74595
+#if OS_CAPS_IO_SN74595
 
 #include "t3/io/sn74595.h"
 #include "t3/log.h"

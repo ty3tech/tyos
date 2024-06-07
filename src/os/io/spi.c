@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_SPI
+#if OS_CAPS_IO_SPI
 
 #include "t3/io/spi.h"
 #include "t3/hal/spi.h"

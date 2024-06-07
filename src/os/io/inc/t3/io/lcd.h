@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_LCD
+#if OS_CAPS_IO_LCD
 
 #pragma once
 

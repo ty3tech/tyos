@@ -1,4 +1,4 @@
-#ifdef T3_MOD_CORE_RAND
+#if OS_CAPS_CORE_RAND
 
 #include "t3/hal/rand.h"
 #include "t3/rand.h"

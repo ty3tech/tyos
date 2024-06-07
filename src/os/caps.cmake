@@ -1,7 +1,18 @@
 
+macro(oscap cap_name)
+    # ARGN is an optional list of CAPS requirements for this OS_CAP
+    # the requirements can be HAL_CAPS or other OS_CAPS, which may in turn contain other requirements
+    # if no requirements are specified, the OS_CAP can always be enabled
+    # if any requirements are specified, the HAL_CAPS must be set for the OS_CAP to be enabled
+    set(OS_CAPS_${cap_name} ${ARGN})
+endmacro()
 
-set_property(GLOBAL PROPERTY T3_HAL_CAPS
+# HAL_CAPS are hardware capabilities that exist on the target board or hardware
+# defining a HAL_CAP only specifies the capability, not the implementation
+# some OS_CAPS may require certain HAL_CAPS to be enabled
+set_property(GLOBAL PROPERTY HAL_CAPS
     HAL_CAPS_ADC
+    HAL_CAPS_DAC
     HAL_CAPS_AES
     HAL_CAPS_DIVIDER
     HAL_CAPS_DAC
@@ -20,37 +31,55 @@ set_property(GLOBAL PROPERTY T3_HAL_CAPS
     HAL_CAPS_SPI
     HAL_CAPS_TIME
     HAL_CAPS_UART
+    HAL_CAPS_WIFI
+    HAL_CAPS_BLE
 )
+
+
+# OS_CAPS are software capabilities that are implemented in the T3 framework
+# they may or may not depend on HAL_CAPS or other OS_CAPS, libs, etc.
+
+# oscap(CORE_EVENTS)
+
+# oscap(IO_ADC HAL_CAPS_ADC)
+# oscap(IO_PWM HAL_CAPS_PWM)
+
+# oscap(IO_ALL OS_CAPS_PINS OS_CAPS_ADC OS_CAPS_PWM OS_CAPS_SPI OS_CAPS_I2C OS_CAPS_UART OS_CAPS_CAN OS_CAPS_DMA)
 
 # TODO: what to call these?
 # set_property(GLOBAL PROPERTY T3_OS_CAPS
-set_property(GLOBAL PROPERTY T3_MODS
+set_property(GLOBAL PROPERTY OS_CAPS
     # //** T3 CORE MODULES **/
-    T3_MOD_CORE_EVENTS
-    T3_MOD_CORE_LOG
-    T3_MOD_CORE_MATH
-    T3_MOD_CORE_PLOT
-    T3_MOD_CORE_RAND
-    T3_MOD_CORE_TIME
+    OS_CAPS_CORE_EVENTS
+    OS_CAPS_CORE_LOG
+    OS_CAPS_CORE_MATH
+    OS_CAPS_CORE_PLOT
+    OS_CAPS_CORE_RAND
+    OS_CAPS_CORE_TIME
 
     # //** T3 IO MODULES **/
-    T3_MOD_IO_SPI
-    T3_MOD_IO_CONTROLS
-    T3_MOD_IO_LCD
-    T3_MOD_IO_MCP3200
-    T3_MOD_IO_PEAK_DETECT
-    T3_MOD_IO_PWM
-    T3_MOD_IO_SN74595
+    OS_CAPS_IO_PINS
+    OS_CAPS_IO_ADC
+    OS_CAPS_IO_SPI
+    OS_CAPS_IO_CONTROLS
+    OS_CAPS_IO_LCD
+    OS_CAPS_IO_MCP3200
+    OS_CAPS_IO_PEAK_DETECT
+    OS_CAPS_IO_PWM
+    OS_CAPS_IO_SN74595
 
     # //** T3 AUDIO MODULES **/
-    T3_MOD_AUDIO_EFFECTS
-    T3_MOD_AUDIO_FREQ_MON
-    T3_MOD_AUDIO_MUSIC
-    T3_MOD_AUDIO_PLAYBACK
-    T3_MOD_AUDIO_SN74689
-    T3_MOD_AUDIO_SONG
-    T3_MOD_AUDIO_SOUND
-    T3_MOD_AUDIO_SPECTRUM
+    OS_CAPS_AUDIO_EFFECTS
+    OS_CAPS_AUDIO_FREQ_MON
+    OS_CAPS_AUDIO_MUSIC
+    OS_CAPS_AUDIO_PLAYBACK
+    OS_CAPS_AUDIO_SN74689
+    OS_CAPS_AUDIO_SONG
+    OS_CAPS_AUDIO_SOUND
+    OS_CAPS_AUDIO_SPECTRUM
+
+    OS_CAPS_NET_WIFI
+    OS_CAPS_NET_BLE
 )
 
 

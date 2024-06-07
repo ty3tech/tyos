@@ -3,7 +3,7 @@
 #include "t3/math2d.h"
 
 
-#ifdef T3_MOD_CORE_PLOT
+#if OS_CAPS_CORE_PLOT
 
 typedef struct {
     float x;

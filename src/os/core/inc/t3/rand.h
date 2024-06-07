@@ -1,4 +1,4 @@
-#ifdef T3_MOD_CORE_RAND
+#if OS_CAPS_CORE_RAND
 
 #pragma once
 

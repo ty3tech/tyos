@@ -12,6 +12,11 @@ typedef enum {
 
 #define DEF_SEARCH_COMBINE SEARCH_COMBINE_AND
 
+#define IDGEN_INIT { \
+    .__next_id = 1 \
+}
+
+
 // TODO: 
 typedef struct __enumerator {
     void *current;

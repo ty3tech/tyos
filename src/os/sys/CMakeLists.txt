@@ -10,12 +10,4 @@ t3_mirrored_link_libraries(t3_sys INTERFACE
 )
 
 
-
-# t3_add_os_module(modules)
-# t3_add_os_library(sys)
-
-
-
-# include(deps.cmake)
-
 endsection()

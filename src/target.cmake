@@ -13,19 +13,19 @@ if (NOT TARGET _t3_targets_marker)
             message(FATAL_ERROR "No modules provided.")
         endif()
 
-        get_property(mods_list GLOBAL PROPERTY T3_MODS_ENABLED)
+        get_property(mods_list GLOBAL PROPERTY OS_CAPS_ENABLED)
 
         # log("adding t3_mods: ${ARGN}")
         # if(NOT mods_list)
         #     message(FATAL_ERROR "no mods list!")
         # endif()
         list(APPEND mods_list ${ARGN})
-        set_property(GLOBAL PROPERTY T3_MODS_ENABLED ${mods_list})
+        set_property(GLOBAL PROPERTY OS_CAPS_ENABLED ${mods_list})
         foreach (def ${ARGN})
             set(${def} 1)
             log("#define ${def}")
         endforeach ()
-        # log("T3_MODS_ENABLED set to ${mods_list}")
+        # log("OS_CAPS_ENABLED set to ${mods_list}")
     endfunction(t3_add_mods)
 
 
@@ -34,7 +34,7 @@ if (NOT TARGET _t3_targets_marker)
             message(FATAL_ERROR "No hal_caps provided.")
         endif()
 
-        get_property(caps_list GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
+        get_property(caps_list GLOBAL PROPERTY HAL_CAPS_ENABLED)
 
         # log("adding hal_caps: ${ARGN}")
         # if(NOT caps_list)
@@ -42,13 +42,13 @@ if (NOT TARGET _t3_targets_marker)
         # endif()
         log("appending HAL_CAPS: ${ARGN}")
         list(APPEND caps_list ${ARGN})
-        set_property(GLOBAL PROPERTY T3_HAL_CAPS_ENABLED ${caps_list})
+        set_property(GLOBAL PROPERTY HAL_CAPS_ENABLED ${caps_list})
         foreach (cap ${ARGN})
             set(${cap} 1)
             log("#define ${cap}")
         endforeach ()
         
-        # log("T3_HAL_CAPS_ENABLED set to ${caps_list}")
+        # log("HAL_CAPS_ENABLED set to ${caps_list}")
     endfunction(t3_add_hal_caps)
     
 
@@ -229,18 +229,19 @@ if (NOT TARGET _t3_targets_marker)
 
 
 
-    macro(t3_create_plugin)
-        # extract_name_path(lib_name lib_path ${ARGN})
-        # var(lib_name)
-        # var(lib_path)
+    # macro(t3_create_module)
+    #     # extract_name_path(lib_name lib_path ${ARGN})
+    #     # var(lib_name)
+    #     # var(lib_path)
 
-        # t3_create_headers_lib(plug_${lib_name})
-        # t3_create_impl_lib(plug_${lib_name})
+    #     # t3_create_headers_lib(plug_${lib_name})
+    #     # t3_create_impl_lib(plug_${lib_name})
 
-        t3_create_lib("plugin" ${ARGV})
-        var(lib_name)
-        global_add(T3_PLUGINS ${lib_name})
-    endmacro()
+    #     t3_create_lib("plugin" ${ARGV})
+    #     var(lib_name)
+    #     global_add(T3_MODULES ${lib_name})
+    #     t3_add_include_paths()
+    # endmacro()
 
 
     ### ARG0: lib_name, ARG1: lib_src_path
@@ -390,7 +391,7 @@ if (NOT TARGET _t3_targets_marker)
 
     
     function(t3_is_defined def out_var)
-        get_property(hal_caps GLOBAL PROPERTY T3_HAL_CAPS_ENABLED)
+        get_property(hal_caps GLOBAL PROPERTY HAL_CAPS_ENABLED)
 
         foreach (hal_cap ${hal_caps})
             if ("${def}" STREQUAL "${hal_cap}")

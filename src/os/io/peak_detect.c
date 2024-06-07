@@ -1,4 +1,4 @@
-#ifdef T3_MOD_IO_PEAK_DETECT
+#if OS_CAPS_IO_PEAK_DETECT
 
 #include "t3/io/peak_detect.h"
 

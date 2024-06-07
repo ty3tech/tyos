@@ -46,6 +46,8 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     t3_sys
 )
 
+t3_add_board_specs(CYW43_LWIP 1)
+
 pico_enable_stdio_usb(${HAL_LIB_NAME} 0)
 pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
 

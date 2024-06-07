@@ -3,4 +3,5 @@
 
 #include HAL_SYS_INCLUDE
 
-extern void hal_sys_init();
+extern code_t hal_sys_init();
+extern code_t hal_sys_deinit();

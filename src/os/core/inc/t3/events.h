@@ -1,4 +1,4 @@
-#ifdef T3_MOD_CORE_EVENTS
+#if OS_CAPS_CORE_EVENTS
 
 #pragma once
 

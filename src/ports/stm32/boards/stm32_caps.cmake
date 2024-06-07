@@ -12,6 +12,6 @@ t3_add_hal_caps(
 )
 
 t3_add_mods(
-    T3_MOD_CORE_TIME
-    T3_MOD_CORE_LOG
+    OS_CAPS_CORE_TIME
+    OS_CAPS_CORE_LOG
 )

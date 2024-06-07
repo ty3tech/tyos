@@ -2,6 +2,26 @@
 #include "t3/log.h"
 #include "pico/cyw43_arch.h"
 
+code_t rp2_net_init() {
+    int err = cyw43_arch_init();
+
+    if (err) {
+        return error(CODE_ERROR, "cyw43 failed to initialise with err: %i", err);
+    }
+
+    cyw43_arch_enable_sta_mode();
+
+    debug("cyw43_arch initialized");
+    
+    return CODE_SUCCESS;
+}
+
+code_t rp2_net_deinit() {
+    cyw43_arch_deinit();
+    return CODE_SUCCESS;
+}
+
+
 static void(*__on_scan_result_callback)(wifi_scanner_t *scanner, wifi_scan_result_t *result) = NULL;
 static void(*__on_scan_finished_callback)(wifi_scanner_t *scanner) = NULL;
 
@@ -50,11 +70,10 @@ code_t hal_wifi_scanner_start(wifi_scanner_t *scanner,
         __on_scan_result_callback = on_scan_result;
         __on_scan_finished_callback = on_scan_finished;
 
-        cyw43_wifi_scan_options_t scan_options = {
-            .scan_type = scanner->config.scan_type,
-            .ssid_len = scanner->config.ssid_len,
-        };
-        memcpy(scan_options.ssid, scanner->config.ssid, 6);
+        cyw43_wifi_scan_options_t scan_options = {0};
+        scan_options.scan_type = scanner->config.scan_type;
+        scan_options.ssid_len = scanner->config.ssid_len;
+        memcpy(scan_options.ssid, scanner->config.ssid, scanner->config.ssid_len);
 
         int err = cyw43_wifi_scan(&cyw43_state, &scan_options, scanner, &__on_wifi_scan_result);
         if (err == 0) {

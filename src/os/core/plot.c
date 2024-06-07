@@ -1,4 +1,4 @@
-#ifdef T3_MOD_CORE_PLOT
+#if OS_CAPS_CORE_PLOT
 
 #include "t3/plot.h"
 #include "t3/log.h"

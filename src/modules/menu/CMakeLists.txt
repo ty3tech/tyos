@@ -7,7 +7,7 @@ set(impl_sources
     # serializer_test.c
 )
 
-t3_create_plugin()
+t3_create_module()
 
 var(lib_name)
 
