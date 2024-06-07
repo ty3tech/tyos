@@ -3,9 +3,8 @@
 
 
 static void __default_config(wifi_scan_config_t *config) {
-    config->scan_type = SCAN_TYPE_ACTIVE;
-    config->ssid_len = 0;
-    config->ssid[0] = '\0';
+    config->scan_type = WIFI_SCAN_TYPE_ACTIVE;
+    config->ssid = EMPTY_STR;
     config->update_mode = WIFI_UPDATE_MODE_IRQ;
 }
 
@@ -13,26 +12,25 @@ static void __default_config(wifi_scan_config_t *config) {
 code_t wifi_scanner_init(wifi_scanner_t *scanner) {
     __default_config(&scanner->config);
     scanner->impl = NULL;
-    scanner->scan_in_progress = false;
+    scanner->state = WIFI_SCAN_STATE_IDLE;
 
     hal_wifi_scanner_init(scanner);
 }
 
 code_t wifi_scanner_start(wifi_scanner_t *scanner, 
-    void(*on_scan_result)(wifi_scanner_t *scaner, wifi_scan_result_t *result), 
+    void(*on_scan_result)(wifi_scanner_t *scaner, wifi_access_point_t result), 
     void(*on_scan_finished)(wifi_scanner_t *scanner)) {
     if (scanner == NULL || on_scan_result == NULL) {
         return error(CODE_REQUIRED, "scanner and on_scan_result are required");
     }
 
-    code_t result = hal_wifi_scanner_start(scanner, on_scan_result, on_scan_finished);
-
-    if (result == CODE_SUCCESS) {
-        // make sure this gets set in case the hal layer doesn't do it
-        scanner->scan_in_progress = true;
+    if (scanner->state != WIFI_SCAN_STATE_IDLE) {
+        return error(CODE_INVALID_STATE, "scanner must be in idle state to start, state=%i", scanner->state);
     }
 
-    return result;
+    scanner->state = WIFI_SCAN_STATE_START_REQUESTED;
+
+    return hal_wifi_scanner_start(scanner, on_scan_result, on_scan_finished);
 }
 
 code_t wifi_scanner_stop(wifi_scanner_t *scanner) {
@@ -40,14 +38,16 @@ code_t wifi_scanner_stop(wifi_scanner_t *scanner) {
         return error(CODE_REQUIRED, "scanner is required");
     }
 
-    code_t result = hal_wifi_scanner_stop(scanner);
-
-    if (result == CODE_SUCCESS) {
-        // make sure this gets set in case the hal layer doesn't do it
-        scanner->scan_in_progress = false;
+    if (scanner->state == WIFI_SCAN_STATE_START_REQUESTED) {
+        // simply cancel the start request
+        scanner->state = WIFI_SCAN_STATE_IDLE;
+    } else if (scanner->state != WIFI_SCAN_STATE_SCANNING) {
+        return error(CODE_INVALID_STATE, "scanner must be in scanning state to stop");
     }
-    
-    return result;
+
+    scanner->state = WIFI_SCAN_STATE_STOP_REQUESTED;
+
+    return hal_wifi_scanner_stop(scanner);
 }
 
 code_t wifi_scanner_update(wifi_scanner_t *scanner) {

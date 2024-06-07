@@ -80,12 +80,33 @@ typedef enum {
     CODE_LOCKED = -22,
     CODE_ALLOC_FAIL = -30,
     CODE_CLAIM_FAIL = -31,
+    CODE_PARSE_FAIL = -32,
     CODE_INIT_FAIL = -50,
     CODE_RESOURCE_UNAVAILABLE = -51,
     CODE_KEY_NOT_FOUND = -52,
     CODE_KEY_EXISTS = -53,
     CODE_UNIMPLEMENTED = -100,
 } code_t;
+
+
+//======== STRINGS ========//
+// TODO: these types all assume we won't be using wide chars or unicode
+// or text blobs larger than 256 bytes. they are for storing and 
+// transmitting short strings, not for large text data.
+#define TEXT_LEN 256
+
+typedef unsigned char str_len_t;
+typedef char text_t[TEXT_LEN];
+
+typedef struct {
+    char *text;
+    union {
+        str_len_t len;
+        bool null_term; // only needs one or the other ??
+    };
+} str_t;
+
+#define EMPTY_STR (str_t){0}
 
 
 

@@ -89,6 +89,51 @@ id32_t idgen_next(idgen_t *self) {
     return self->__next_id++;
 }
 
+str_t strl(const char *text, str_len_t len) {
+    if (text == NULL) {
+        return (str_t){0};
+    }
+
+    char *null_term = memchr(text, '\0', TEXT_LEN);
+
+    if (null_term != NULL) {
+        if ((null_term - text) != len) {
+            warn("string length %i does not match null terminator pos %i", len, null_term - text);
+        }
+    }
+
+    return (str_t){
+        .text = text,
+        .null_term = null_term != NULL,
+        .len = len,
+    };
+}
+
+str_t str(const char *text) {
+    if (text == NULL) {
+        return (str_t){0};
+    }
+
+    char *null_term = memchr(text, '\0', TEXT_LEN);
+
+    if (null_term == NULL) {
+        return (str_t){0};
+    }
+
+    return (str_t){
+        .text = text,
+        .null_term = true,
+        .len = null_term - text,
+    };
+}
+
+char *chars(str_t str) {
+    if (str.null_term) {
+
+    }
+    return str.text;
+}
+
 bool strempty(char *str) {
     return str == NULL || str[0] == '\0';
 }
@@ -105,7 +150,7 @@ len_t strsize(const char *str) {
     return sizeof(char) * len;
 }
 
-char *strclone(char *src) {
+char *strclone(const char *src) {
     if (src == NULL) {
         return NULL;
     }

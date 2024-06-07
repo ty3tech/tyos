@@ -62,6 +62,7 @@ if (NOT TARGET _t3_targets_marker)
         # log("adding board specs: ${name}=${value}")
         if(${ARGN})
             log("added board_spec: ${name}=${ARGN}")
+            
             list(APPEND specs "${name}=${ARGN}")
         else()
             list(APPEND specs "${name}")

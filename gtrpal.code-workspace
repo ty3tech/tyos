@@ -101,7 +101,10 @@
 			"cyw43.h": "c",
 			"netif.h": "c",
 			"pico.h": "c",
-			"hal_caps.h": "c"
+			"hal_caps.h": "c",
+			"wifi_client.h": "c",
+			"tcp.h": "c",
+			"tcpbase.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

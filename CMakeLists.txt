@@ -47,7 +47,7 @@ if (NOT TARGET _t3_marker)
     # endif()
 
 
-    dump_env_vars()
+    # dump_env_vars()
     # dump_scope_variables()
     
     beginsection("T3")
