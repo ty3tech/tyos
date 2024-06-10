@@ -99,14 +99,17 @@ typedef unsigned char str_len_t;
 typedef char text_t[TEXT_LEN];
 
 typedef struct {
-    char *text;
+    const char *text;
     union {
         str_len_t len;
         bool null_term; // only needs one or the other ??
     };
+    bool was_allocated;
 } str_t;
 
-#define EMPTY_STR (str_t){0}
+// TODO: change all refs to STR_EMPTY
+#define EMPTY_STR (str_t){0} 
+#define STR_EMPTY (str_t){0}
 
 
 

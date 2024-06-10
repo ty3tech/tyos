@@ -49,6 +49,13 @@ code_t __load_modules() {
     return CODE_SUCCESS;
 }
 
+ticks_t get_ticks() {
+    // override base get_ticks, which returns hal_get_ticks, with the ticks from the system clock
+    // this ensures nothing gets ticks that are ahead of the current system clock which is updated
+    // every frame
+    return sys.clk.ticks;
+}
+
 code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handler_t main_exit) {
     // debug("initializing system");
     code_t result = CODE_SUCCESS;
@@ -124,6 +131,10 @@ void os_begin_frame() {
 }
 
 void os_end_frame() {
+#ifdef REPORT_FRAME_ALLOCS
+    report_frame_allocs(sys.clk.cur_frame);
+#endif
+
 #if OS_LOG_FRAMES
     if (def_log.log_counter > 0) {
         indent(-1);
@@ -252,6 +263,20 @@ static bool __remove_timed_func(timed_func_t *func) {
     }
 
     return false;
+}
+
+len_t os_clear_timed_funcs() {
+    timed_func_t *func = __timed_funcs;
+    timed_func_t *next = NULL;
+    len_t count = 0;
+
+    while(func != NULL) {
+        next = func->next;
+        tfree(func, sizeof(timed_func_t));
+        func = next;
+        count++;
+    }
+    return count;
 }
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {

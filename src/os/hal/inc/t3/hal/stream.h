@@ -28,6 +28,11 @@ typedef code_t(*stream_write_byte_t)(struct __stream *stream, byte_t *b);
 typedef code_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
 typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
 
+typedef bool(*stream_caps_handler_t)(struct __stream *stream);
+
+extern stream_caps_handler_t stream_caps_true;
+extern stream_caps_handler_t stream_caps_false;
+
 typedef struct {
     stream_caps_t caps;
     ticks_t timeout; // TODO: separate rx/tx timeouts?
@@ -35,13 +40,13 @@ typedef struct {
 } stream_config_t;
 
 typedef struct __stream {
-    void *input;
+    void *input; // TODO: rename these to rx/tx for clarity?
     void *output;
     irq_t *irq_rx;
     irq_t *irq_tx;
     stream_config_t cfg;
     stream_state_t state;
-    stream_read_byte_t read_byte;
+    stream_read_byte_t read_byte; // TODO: should these be read/write, or send/receive?
     stream_write_byte_t write_byte;
     stream_read_t read;
     stream_write_t write;

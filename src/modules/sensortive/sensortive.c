@@ -1,11 +1,12 @@
 #include "t3/modules/sensortive/module.h"
 #include "t3/log.h"
 #include "t3/time.h"
-#include "t3/net/scan.h"
+#include "t3/net/wifi_scan.h"
 #include "t3/net/wifi_client.h"
+#include "t3/net/http.h"
 
 #define WIFI_SSID "whatamesh"
-#define SCAN_RETRY_DELAY_S 5
+#define TIMED_FUNC_DELAY_SEC 3
 
 
 static void __start_wifi_scan(void *state);
@@ -13,19 +14,32 @@ static void __start_wifi_scan(void *state);
 
 static wifi_scanner_t __wifi_scanner;
 static wifi_client_t __wifi_client;
+static tcp_conn_t __conn;
+static http_client_t __http_client;
 wifi_access_point_t __last_result;
 static bool __new_result = false;
 id32_t __restart_func_id = 0;
 
-static void __join_ap(wifi_access_point_t *ap) {
+
+
+
+
+
+
+//======== WIFI_SCANNER/CLIENT ========//
+static void __join_wifi_ap(wifi_access_point_t *ap) {
+    os_clear_timed_funcs();
+
+    if (__wifi_scanner.state == WIFI_SCAN_STATE_SCANNING) {
+        wifi_scanner_stop(&__wifi_scanner);
+    }
+
     code_t result = wifi_client_join_ap(&__wifi_client, ap, str(WIFI_PWD));
 
-    if (result == CODE_SUCCESS) {
-        debug("successfully connected to whatamesh!");
-    } else {
-        error(CODE_ERROR, "failed to connect to whatamesh network");
+    if (result != CODE_SUCCESS) {
+        error(CODE_ERROR, "failed to connect to wifi_access_point %s, retrying in %i sec", ap->ssid.text, TIMED_FUNC_DELAY_SEC);
 
-        __restart_func_id = os_reg_timed_func(to_ticks(SCAN_RETRY_DELAY_S, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+        __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
     }
 }
 
@@ -38,18 +52,9 @@ static void __print_scan_result(wifi_access_point_t *ap) {
 
     if (!strcmp(ap->ssid.text, WIFI_SSID)) {
         debug("found whatamesh network, connecting...");
-        if (__wifi_scanner.state == WIFI_SCAN_STATE_SCANNING) {
-            wifi_scanner_stop(&__wifi_scanner);
-            os_stop_timed_func(__restart_func_id);
-        }
 
-        __join_ap(ap);
+        __join_wifi_ap(ap);
     }
-}
-
-static void __motion_sensor_activated(void *sender, void *args) {
-    sensor_t *sensor = args;
-    debug("sensor activated!");
 }
 
 static void __on_wifi_scan_result(wifi_scanner_t *scanner, wifi_access_point_t result) {
@@ -63,26 +68,89 @@ static void __on_wifi_scan_result(wifi_scanner_t *scanner, wifi_access_point_t r
 }
 
 static void __on_wifi_scan_finished(wifi_scanner_t *scanner) {
-    debug("scan finished, restarting in 5 seconds");
-
-    __restart_func_id = os_reg_timed_func(to_ticks(SCAN_RETRY_DELAY_S, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+    if (__wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTED ||
+        __wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTING) {
+        debug("scan finished, restarting in 5 seconds");
+        os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+    }
+}
+static void __start_wifi_scan(void *state) {
+    info("starting wifi scan");
+    code_t result = wifi_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
+    if (result != CODE_SUCCESS) {
+        error(result, "failed to start wifi scan");
+        os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+    }
 }
 
 
-static void __start_wifi_scan(void *state) {
-    info("starting wifi scan");
-    wifi_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
+
+
+
+//======== TCP_CONNECTION ========//
+static void __start_tcp_connection(void *state) {
+    tcp_conn_t *conn = state;
+    code_t result = tcp_conn_connect(&__conn);
+
+    if (result != CODE_SUCCESS) {
+        error(result, "failed to connect to remote host");
+        __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_tcp_connection, conn);
+    }
+}
+
+static void __tcp_conn_state_changed(void *sender, void *args) {
+    tcp_conn_t *conn = sender;
+    tcp_conn_state_t prev_state = *(tcp_conn_state_t*)args;
+    debug("tcp connection state changed from %i to %i", prev_state, conn->state);
+
+    if (conn->state == TCP_CONN_STATE_DISCONNECTED) {
+        __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_tcp_connection, conn);
+    }
+}
+
+static void __tcp_conn_connected(void *sender, void *args) {
+    tcp_conn_t *conn = sender;
+    debug("tcp connection established!");
+
+    tcp_conn_disconnect(conn);
+}
+
+
+
+
+
+//======== HTTP_CLIENT ========//
+static void __make_http_req(void *state) {
+    http_client_get(&__http_client, "http://192.168.1.51:5000");
+}
+
+static void __wifi_client_connected(void *sender, void *args) {
+    wifi_client_t *client = sender;
+    debug("wifi client connected!");
+
+    os_clear_timed_funcs();
+
+    __make_http_req(&__http_client);
+}
+
+
+
+
+
+//======== MODULE ========//
+static void __init_syscomm() {
+    // TODO: init comm components, messages, etc.
+}
+
+static void __motion_sensor_activated(void *sender, void *args) {
+    sensor_t *sensor = args;
+    debug("sensor activated!");
 }
 
 static void __motion_sensor_deactivated(void *sender, void *args) {
     sensor_t *sensor = args;
     debug("sensor deactivated!");
 }
-
-static void __init_comm() {
-    // TODO: init comm components, messages, etc.
-}
-
 
 code_t sensortive_init() {
     debug("initializing sensors");
@@ -91,20 +159,26 @@ code_t sensortive_init() {
         .trigger_pin = board_claim_pin(sys.board, 15),
         .deactivate_delay = to_ticks(1, TIME_PREC_S)
     };
-    // sensor_init(&mod.motion_sensor, config);
-    // event_subscribe(&mod.motion_sensor.on_activated, &__motion_sensor_activated);
-    // event_subscribe(&mod.motion_sensor.on_deactivated, &__motion_sensor_deactivated);
+    sensor_init(&mod.motion_sensor, config);
+    event_subscribe(&mod.motion_sensor.on_activated, &__motion_sensor_activated);
+    event_subscribe(&mod.motion_sensor.on_deactivated, &__motion_sensor_deactivated);
 
-    __init_comm();
+    __init_syscomm();
 
     debug("initializing wifi scanner");
     wifi_client_init(&__wifi_client);
+    event_subscribe(&__conn.on_state_changed, __tcp_conn_state_changed);
+    event_subscribe(&__wifi_client.on_connected, __wifi_client_connected);
+
+    tcp_conn_init(&__conn);
+    event_subscribe(&__conn.on_connected, __tcp_conn_connected);
+
+    http_client_init(&__http_client);
+
     
     wifi_scanner_init(&__wifi_scanner);
     __wifi_scanner.config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
     __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
-    // strcpy(__wifi_scanner.config.ssid, "whatamesh");
-    // __wifi_scanner.config.ssid_len = strlen("whatamesh");
     __start_wifi_scan(&__wifi_scanner);
 
     return CODE_SUCCESS;
@@ -130,9 +204,19 @@ code_t sensortive_update() {
         __print_scan_result(&__last_result);
     }
 
-    // sensor_update(&mod.motion_sensor);
+    sensor_update(&mod.motion_sensor);
 
-    wifi_scanner_update(&__wifi_scanner);
+    if (__wifi_scanner.state > WIFI_SCAN_STATE_IDLE) {
+        wifi_scanner_update(&__wifi_scanner);
+    }
+
+    if (__wifi_client.state > WIFI_CLIENT_STATE_DISCONNECTED) {
+        wifi_client_update(&__wifi_client);
+    }
+
+    if (__conn.state > TCP_CONN_STATE_DISCONNECTED) {
+        tcp_conn_update(&__conn);
+    }
 
     return CODE_SUCCESS;
 }

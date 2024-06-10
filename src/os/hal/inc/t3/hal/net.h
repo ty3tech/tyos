@@ -1,9 +1,9 @@
 #pragma once
 
 #include "t3/hal/core.h"
+#include "t3/hal/stream.h"
 
 
-#if HAL_CAPS_WIFI
 
 
 #ifndef TCP_BUF_SIZE
@@ -16,6 +16,17 @@
 
 
 //======== WIFI_GENERAL =========//
+typedef unsigned short net_port_t;
+typedef unsigned int ipv4_addr_t;
+
+#define IP_ADDR_EMPTY 0
+
+
+
+#if HAL_CAPS_WIFI
+
+//======== WIFI_SCANNER =========//
+
 typedef enum {
     WIFI_UPDATE_MODE_IRQ = 0,
     WIFI_UPDATE_MODE_POLL = 1,
@@ -33,13 +44,6 @@ typedef char wifi_ssid_t[32];
 // TODO: make this more sophisticated to support encryption/secrets/etc.?
 typedef char wifi_password_t[64];
 
-#ifndef IP_ADDR_T
-typedef unsigned int ip_addr_t;
-#endif
-
-
-
-//======== WIFI_SCANNER =========//
 typedef enum {
     WIFI_SCAN_STATE_IDLE = 0,
     WIFI_SCAN_STATE_START_REQUESTED = 1,
@@ -84,6 +88,13 @@ extern code_t hal_wifi_scanner_update(wifi_scanner_t *scanner);
 
 
 //======== WIFI_CLIENT =========//
+typedef enum {
+    WIFI_CLIENT_STATE_DISCONNECTED = 0,
+    WIFI_CLIENT_STATE_CONNECTING = 1,
+    WIFI_CLIENT_STATE_CONNECTED = 2,
+    WIFI_CLIENT_STATE_DISCONNECTING = 3,
+} wifi_client_state_t;
+
 typedef struct {
     ticks_t connect_timeout;
 } wifi_client_config_t;
@@ -94,27 +105,108 @@ typedef struct {
     wifi_access_point_t *ap;
     event_t on_connected;
     event_t on_disconnected;
-    event_t on_sent;
-    event_t on_received;
-    event_t on_polled;
-    unsigned remote_addr;
-    unsigned remote_port;
-    uint8_t buffer[TCP_BUF_SIZE];
-    int buffer_len;
-    int sent_len;
-    bool complete;
-    int run_count;
-    bool connected;
+    ipv4_addr_t local_addr;
+    wifi_client_state_t state;
     void *impl;
 } wifi_client_t;
 
 
 extern void hal_wifi_client_init(wifi_client_t *client);
+extern code_t hal_wifi_client_update(wifi_client_t *client);
 extern code_t hal_wifi_client_join(wifi_client_t *client, wifi_access_point_t *ap, str_t pwd);
-extern code_t hal_wifi_client_connect(wifi_client_t *client, str_t ip_or_hostname, unsigned port);
-
-
-
-
 
 #endif
+
+
+
+//======== TCP =========//
+typedef enum {
+    TCP_CONN_STATE_DISCONNECTED = 0,
+    TCP_CONN_STATE_CONNECTING = 1,
+    TCP_CONN_STATE_CONNECTED = 2,
+    TCP_CONN_STATE_DISCONNECTING = 3,
+} tcp_conn_state_t;
+
+typedef struct {
+    time_base_t connect_timeout_ms;
+} tcp_conn_config_t;
+
+typedef struct {
+    tcp_conn_config_t config;
+    ipv4_addr_t local_addr;
+    net_port_t local_port;
+    str_t ip_or_hostname;
+    ipv4_addr_t remote_addr;
+    net_port_t remote_port;
+    tcp_conn_state_t state;
+    ticks_t state_time;
+    bytes_t buf;
+    event_t on_connected;
+    event_t on_disconnected;
+    event_t on_state_changed;
+    event_t on_sent;
+    event_t on_received;
+    event_t on_polled;
+    event_t on_error;
+    stream_t stream;
+    void *impl;
+} tcp_conn_t;
+
+
+extern code_t hal_tcp_conn_init(tcp_conn_t *self);
+extern code_t hal_tcp_conn_connect(tcp_conn_t *conn);
+extern code_t hal_tcp_conn_send(tcp_conn_t *conn, void *buf, len_t len);
+extern code_t hal_tcp_conn_disconnect(tcp_conn_t *conn);
+extern code_t hal_tcp_conn_update(tcp_conn_t *conn);
+
+
+
+
+//======== HTTP =========//
+typedef enum {
+    NET_SCHEME_HTTP = 0,
+    NET_SCHEME_HTTPS = 1,
+} net_scheme_t;
+
+typedef enum {
+    HTTP_METHOD_GET = 0,
+    HTTP_METHOD_POST = 1,
+    HTTP_METHOD_PUT = 2,
+    HTTP_METHOD_DELETE = 3,
+} http_method_t;
+
+typedef struct {
+    net_scheme_t scheme;
+    str_t host;
+    ipv4_addr_t ip4_addr;
+    net_port_t port;
+    str_t path;
+    str_t query;
+    str_t fragment;
+} url_t;
+
+typedef enum {
+    HTTP_REQ_UNSENT = 0,
+    HTTP_REQ_SENT = 1,
+    HTTP_REQ_HEADERS_RECEIVED = 2,
+    HTTP_REQ_CONTENT_RECEIVED = 3,
+    HTTP_REQ_COMPLETED = 4,
+    HTTP_REQ_ERROR = 5,
+} http_req_state_t;
+
+typedef struct {
+    http_method_t method;
+    url_t url;
+    str_t headers;
+    str_t content;
+    http_req_state_t state;
+} http_req_t;
+
+typedef struct {
+    http_req_t req;
+    void *impl;
+} http_client_t;
+
+
+extern void hal_http_client_init(http_client_t *self);
+extern code_t hal_http_client_get(http_client_t *self, const char *uri);

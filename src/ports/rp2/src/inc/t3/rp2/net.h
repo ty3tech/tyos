@@ -4,8 +4,28 @@
 #include "t3/rp2/core.h"
 #include "t3/hal/net.h"
 #include "lwipopts.h"
+#include "lwip/apps/http_client.h"
+
 
 #define IP_ADDR_T 1
+
+
+typedef struct {
+    http_client_t *base;
+    httpc_connection_t settings;
+    httpc_state_t *connection;
+} rp2_http_client_t;
+
+typedef enum {
+    DNS_CALLBACK_TCP_CONN = 0,
+    DNS_CALLBACK_HTTP_GET = 1,
+} dns_callback_types_t;
+
+typedef struct {
+    dns_callback_types_t type;
+    void *args;
+} rp2_dns_callback_t;
+
 
 code_t rp2_net_init();
 code_t rp2_net_deinit();

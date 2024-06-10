@@ -144,7 +144,10 @@ void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_w
 void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
 
 
+ring_buffer_t *ring_buffer_create(len_t size, bytes_t *buf);
 void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf);
 bool ring_buffer_can_read(ring_buffer_t *self);
+code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len);
 code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value);
+code_t ring_buffer_read(ring_buffer_t *self, byte_t *pvalue, len_t len);
 code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue);

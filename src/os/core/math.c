@@ -30,6 +30,16 @@ void avg_add(avg_t *avg, uint32_t count, float total) {
     }
 }
 
+unsigned int clampu32(unsigned int n, unsigned int min, unsigned int max) {
+    if (n < min) {
+        return min;
+    } else if (n > max) {
+        return max;
+    } else {
+        return n;
+    }
+}
+
 char *avg_print(avg_t *avg) {
     static char str[30];
     if (sprintf(str, "[V=%0.3f, C=%li, T=%0.3f]", avg->value, avg->count, avg->total) > 30) {

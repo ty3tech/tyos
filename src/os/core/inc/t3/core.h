@@ -33,8 +33,11 @@ typedef struct {
 void idgen_init(idgen_t *self, id32_t start_id);
 id32_t idgen_next(idgen_t *self);
 
+code_t strla(str_t *self, const char *text, str_len_t len);
 str_t strl(const char *text, str_len_t len);
+code_t stra(str_t *self, const char *text);
 str_t str(const char *text);
 len_t strsize(const char *str);
 char *strclone(const char *src);
 bool strempty(char *str);
+void str_dispose(str_t *str);

@@ -43,7 +43,7 @@ __attribute((weak)) code_t ip_addr_parse(str_t ip_str, unsigned *addr) {
   unsigned int parts[4];
   unsigned int *pp = parts;
 
-    char *cp = ip_str.text;
+    const char *cp = ip_str.text;
   c = *cp;
   for (;;) {
     /*

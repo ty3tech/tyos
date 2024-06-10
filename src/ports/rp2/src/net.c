@@ -1,12 +1,24 @@
 #include "t3/rp2/net.h"
 #include "t3/log.h"
 #include "t3/time.h"
+#include "t3/net/tcp.h"
+#include "t3/net/http.h"
 #include "pico/cyw43_arch.h"
 #include "lwip/pbuf.h"
+#include "lwip/netif.h"
+#include "lwip/ip.h"
 #include "lwip/tcp.h"
+#include "lwip/dns.h"
+#include "lwip/apps/http_client.h"
 
 
 
+void __dns_found_callback(const char *hostname, const ip_addr_t *ipaddr, void *callback_arg);
+rp2_dns_callback_t callback = {0};
+
+
+
+//======== INIT ========//
 code_t rp2_net_init() {
     // TODO: make country configurable
     int err = cyw43_arch_init();
@@ -29,6 +41,10 @@ code_t rp2_net_deinit() {
 }
 
 
+
+
+
+//======== WIFI_SCANNER ========//
 static void(*__on_scan_result_callback)(wifi_scanner_t *scanner, wifi_access_point_t result) = NULL;
 static void(*__on_scan_finished_callback)(wifi_scanner_t *scanner) = NULL;
 
@@ -37,12 +53,13 @@ static int __on_wifi_scan_result(void *env, const cyw43_ev_scan_result_t *result
 
     if (scanner->state != WIFI_SCAN_STATE_SCANNING) {
         // likely in stop_requested state
-        return -1;
+        return ERR_ABRT;
     }
 
     if (__on_scan_result_callback == NULL) {
         error(CODE_INVALID_STATE, "no scan result callback set");
         hal_wifi_scanner_stop(scanner);
+        return ERR_ABRT;
     }
     
     // TODO: is it safe not to put the result on the heap? it's expected to be used immediately?
@@ -55,6 +72,8 @@ static int __on_wifi_scan_result(void *env, const cyw43_ev_scan_result_t *result
     memcpy(scan_result.bssid, result->bssid, 6);
 
     __on_scan_result_callback(scanner, scan_result);
+
+    return ERR_OK;
 }
 
 static void __on_scan_finished(wifi_scanner_t *scanner) {
@@ -66,6 +85,7 @@ static void __on_scan_finished(wifi_scanner_t *scanner) {
         __on_scan_finished_callback = NULL;
     }
 }
+
 /*
  * Auth mode                 | Meaning
  * --------------------------|--------
@@ -75,7 +95,6 @@ static void __on_scan_finished(wifi_scanner_t *scanner) {
  * CYW43_AUTH_WPA2_MIXED_PSK | Use WPA2/WPA mixed (currently treated the same as \ref CYW43_AUTH_WPA2_AES_PSK)
  *
 */
-
 static unsigned __get_auth_mode(wifi_auth_caps_t auth_caps) {
     if (auth_caps |= WIFI_AUTH_CAPS_WPA2) {
         return CYW43_AUTH_WPA2_AES_PSK;
@@ -186,6 +205,7 @@ code_t hal_wifi_scanner_stop(wifi_scanner_t *scanner) {
 
 
 
+//======== WIFI_CLIENT ========//
 void hal_wifi_client_init(wifi_client_t *client) {
     // TODO: any hw init do we need here?
 }
@@ -196,15 +216,23 @@ code_t hal_wifi_client_update(wifi_client_t *client) {
 }
 
 code_t hal_wifi_client_join(wifi_client_t *client, wifi_access_point_t *ap, str_t pwd) {
+    client->state = WIFI_CLIENT_STATE_CONNECTING;
+
     int err = cyw43_arch_wifi_connect_timeout_ms(ap->ssid.text, pwd.text, 
         __get_auth_mode(ap->auth_caps), from_ticks(client->config.connect_timeout, TIME_PREC_MS));
     
     if (err) {
+        client->state = WIFI_CLIENT_STATE_DISCONNECTED;
         printf("failed to connect to ssid=%s with err=%i", ap->ssid.text, err);
         return CODE_ERROR;
     } else {
         client->ap = talloc(sizeof(wifi_access_point_t));
         *client->ap = *ap;
+
+        client->state = WIFI_CLIENT_STATE_CONNECTED;
+        dns_init();
+
+        event_emit(&client->on_connected, client, NULL);
         
         return CODE_SUCCESS;
     }
@@ -212,170 +240,335 @@ code_t hal_wifi_client_join(wifi_client_t *client, wifi_access_point_t *ap, str_
 
 
 
-static err_t __tcp_client_close(void *arg) {
-    wifi_client_t *client = (wifi_client_t*)arg;
+//======== TCP_CONN ========//
+static err_t __tcp_conn_close(tcp_conn_t *conn) {
+    conn->state = TCP_CONN_STATE_DISCONNECTING;
     err_t err = ERR_OK;
-    if (client->impl != NULL) {
-        tcp_arg(client->impl, NULL);
-        tcp_poll(client->impl, NULL, 0);
-        tcp_sent(client->impl, NULL);
-        tcp_recv(client->impl, NULL);
-        tcp_err(client->impl, NULL);
-        err = tcp_close(client->impl);
+    if (conn->impl != NULL) {
+        tcp_arg(conn->impl, NULL);
+        tcp_poll(conn->impl, NULL, 0);
+        tcp_sent(conn->impl, NULL);
+        tcp_recv(conn->impl, NULL);
+        tcp_err(conn->impl, NULL);
+        err = tcp_close(conn->impl);
         if (err != ERR_OK) {
             error(CODE_ERROR, "failed to close tcp connection with err: %d, calling abort", err);
-            tcp_abort(client->impl);
+            tcp_abort(conn->impl);
             err = ERR_ABRT;
         }
-        client->impl = NULL;
+        conn->impl = NULL;
+    } else {
+        error(CODE_INVALID_STATE, "tcp connection impl is NULL");
     }
+    conn->state = TCP_CONN_STATE_DISCONNECTED;
     return err;
 }
 
-static err_t __tcp_result(void *arg, int status) {
-    wifi_client_t *client = (wifi_client_t*)arg;
-    if (status == 0) {
-        debug("test success");
-    } else {
-        return error(CODE_ERROR, "test failed, status=%d", status);
-    }
-    client->complete = true;
-    return __tcp_client_close(arg);
+static void __tcp_conn_err(void *arg, err_t err) {
+    tcp_conn_t *conn = (tcp_conn_t*)arg;
+    event_emit(&conn->on_error, conn, &err);
 }
 
-static void __tcp_client_err(void *arg, err_t err) {
-    if (err != ERR_ABRT) {
-        error(CODE_ERROR, "tcp_client_err %d", err);
-        __tcp_result(arg, err);
-    }
-}
-
-static err_t __tcp_client_poll(void *arg, struct tcp_pcb *tpcb) {
-    debug("tcp_client_poll");
-    return __tcp_result(arg, -1); // no response is an error?
+static err_t __tcp_conn_poll(void *arg, struct tcp_pcb *tpcb) {
+    tcp_conn_t *conn = (tcp_conn_t*)arg;
+    event_emit(&conn->on_polled, conn, NULL);
+    return ERR_OK; // TODO: anything we need to do here? is this a keep-alive ping or something?
 }
 
 
-#define TEST_ITERATIONS 10
+static err_t __tcp_conn_sent(void *arg, struct tcp_pcb *tpcb, u16_t len) {
+    tcp_conn_t *conn = (tcp_conn_t*)arg;
+    debug("tcp_conn_sent %u", len);
 
-static err_t __tcp_client_sent(void *arg, struct tcp_pcb *tpcb, u16_t len) {
-    wifi_client_t *client = (wifi_client_t*)arg;
-    debug("tcp_client_sent %u", len);
-    client->sent_len += len;
-
-    if (client->sent_len >= TCP_BUF_SIZE) {
-        client->run_count++;
-        if (client->run_count >= TEST_ITERATIONS) {
-            __tcp_result(arg, 0);
-            return ERR_OK;
-        }
-
-        // We should receive a new buffer from the server
-        client->buffer_len = 0;
-        client->sent_len = 0;
-        debug("waiting for buffer from server");
-    }
+    event_emit(&conn->on_sent, conn, &len);
 
     return ERR_OK;
 }
 
-#if 1
-static void dump_bytes(const uint8_t *bptr, uint32_t len) {
-    unsigned int i = 0;
+static err_t __tcp_conn_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
+    tcp_conn_t *conn = (tcp_conn_t*)arg;
 
-    printf("dump_bytes %d", len);
-    for (i = 0; i < len;) {
-        if ((i & 0x0f) == 0) {
-            printf("\n");
-        } else if ((i & 0x07) == 0) {
-            printf(" ");
-        }
-        printf("%02x ", bptr[i++]);
-    }
-    printf("\n");
-}
-#define DUMP_BYTES dump_bytes
-#else
-#define DUMP_BYTES(A,B)
-#endif
-
-err_t __tcp_client_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
-    wifi_client_t *client = (wifi_client_t*)arg;
     if (!p) {
-        return __tcp_result(arg, -1);
+        warn("received null buffer with err: %d", err);
+        return err;
     }
-    // this method is callback from lwIP, so cyw43_arch_lwip_begin is not required, however you
-    // can use this method to cause an assertion in debug mode, if this method is called when
-    // cyw43_arch_lwip_begin IS needed
+
     cyw43_arch_lwip_check();
     if (p->tot_len > 0) {
         debug("recv %d err %d\n", p->tot_len, err);
+        
+        ring_buffer_t *rbuf = conn->stream.input;
+
+        // TODO: should we receive this in chunks or all together?
+        
         for (struct pbuf *q = p; q != NULL; q = q->next) {
-            DUMP_BYTES(q->payload, q->len);
+            ring_buffer_write(rbuf, q->payload, q->len);
+            // event_emit(&conn->on_received, conn, &conn->stream);
+            // tcp_recved(tpcb, q->len);
         }
+        
         // Receive the buffer
-        const uint16_t buffer_left = TCP_BUF_SIZE - client->buffer_len;
-        client->buffer_len += pbuf_copy_partial(p, client->buffer + client->buffer_len,
-                                               p->tot_len > buffer_left ? buffer_left : p->tot_len, 0);
+        // const uint16_t buffer_left = TCP_BUF_SIZE - conn->buffer_len;
+        // conn->buffer_len += pbuf_copy_partial(p, conn->buffer + conn->buffer_len,
+        //                                        p->tot_len > buffer_left ? buffer_left : p->tot_len, 0);
+
+        event_emit(&conn->on_received, conn, &conn->stream);
+
         tcp_recved(tpcb, p->tot_len);
+    } else {
+        warn("received empty buffer with err: %d", err);
     }
     pbuf_free(p);
 
-    // If we have received the whole buffer, send it back to the server
-    if (client->buffer_len == TCP_BUF_SIZE) {
-        debug("Writing %d bytes to server\n", client->buffer_len);
-        err_t err = tcp_write(tpcb, client->buffer, client->buffer_len, TCP_WRITE_FLAG_COPY);
-        if (err != ERR_OK) {
-            debug("Failed to write data %d\n", err);
-            return __tcp_result(arg, -1);
-        }
-    }
+
     return ERR_OK;
 }
 
-static err_t __tcp_client_connected(void *arg, struct tcp_pcb *tpcb, err_t err) {
-    wifi_client_t *client = (wifi_client_t*)arg;
+static err_t __tcp_conn_connected(void *arg, struct tcp_pcb *tpcb, err_t err) {
+    tcp_conn_t *conn = (tcp_conn_t*)arg;
     if (err != ERR_OK) {
-        printf("connect failed %d", err);
-        return __tcp_result(arg, err);
+        printf("connect to %s:%u failed with err: %d", conn->ip_or_hostname, conn->remote_port, err);
+        err = __tcp_conn_close(arg);
+        return err;
+    } else {
+        debug("connected to %s:%u!", conn->ip_or_hostname.text, conn->remote_port);
+        conn->state = TCP_CONN_STATE_CONNECTED;
+
+        event_emit(&conn->on_connected, conn, NULL);
+
+        return ERR_OK;
     }
-    client->connected = true;
-    debug("waiting for buffer from server");
-    return ERR_OK;
 }
 
-code_t hal_wifi_client_connect(wifi_client_t *client, str_t ip_or_hostname, unsigned port) {
+code_t hal_tcp_conn_send(tcp_conn_t *conn, void *buf, len_t len) {
+    if (conn->impl == NULL) {
+        return error(CODE_INVALID_STATE, "tcp connection impl is NULL");
+    }
+
+    err_t err = tcp_write(conn->impl, buf, len, TCP_WRITE_FLAG_COPY);
+    if (err != ERR_OK) {
+        return error(CODE_ERROR, "failed to write data %d", err);
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t hal_tcp_conn_connect(tcp_conn_t *conn) {
     ip_addr_t ip_addr;
+    err_t err;
+    
 
-    if (ip4addr_aton(ip_or_hostname.text, &ip_addr)) {
-        return error(CODE_PARSE_FAIL, "failed to parse ip address: %s", ip_or_hostname.text);
-    } else {
-        client->remote_addr = ip_addr.addr;
-        client->remote_port = port;
-        debug("connecting to ip %s port %u\n", ip4addr_ntoa(&ip_addr), client->remote_port);
-        struct tcp_pcb *ctrl = tcp_new_ip_type(IP_GET_TYPE(&ip_addr));
-        if (!ctrl) {
-            return error(CODE_ERROR, "failed to create tcp_pcb");
+    if (conn->remote_addr == IP_ADDR_EMPTY) {
+        if (ip4addr_aton(conn->ip_or_hostname.text, &ip_addr)) {
+            conn->remote_addr = ip_addr.addr;
+        } else {
+            err = dns_gethostbyname(conn->ip_or_hostname.text, &ip_addr, __dns_found_callback, conn);
+            if (err != ERR_OK) {
+                return error(CODE_ERROR, "failed to parse ip address or resolve hostname: %s", conn->ip_or_hostname.text);
+            } else {
+                return CODE_SUCCESS;
+            }
         }
+    } else {
+        ip_addr.addr = conn->remote_addr;
+    }
 
-        client->impl = ctrl;
+    struct tcp_pcb *ctrl = tcp_new_ip_type(IP_GET_TYPE(&ip_addr));
+    if (!ctrl) {
+        return error(CODE_ERROR, "failed to create tcp_pcb");
+    }
 
-        tcp_arg(ctrl, client);
-        tcp_poll(ctrl, __tcp_client_poll, TCP_POLL_TIME_S * 2);
-        tcp_sent(ctrl, __tcp_client_sent);
-        tcp_recv(ctrl, __tcp_client_recv);
-        tcp_err(ctrl, __tcp_client_err);
+    tcp_conn_set_state(conn, TCP_CONN_STATE_CONNECTING);
 
-        client->buffer_len = 0;
+    conn->impl = ctrl;
 
-        // cyw43_arch_lwip_begin/end should be used around calls into lwIP to ensure correct locking.
-        // You can omit them if you are in a callback from lwIP. Note that when using pico_cyw_arch_poll
-        // these calls are a no-op and can be omitted, but it is a good practice to use them in
-        // case you switch the cyw43_arch type later.
-        cyw43_arch_lwip_begin();
-        err_t err = tcp_connect(ctrl, &ip_addr, client->remote_port, __tcp_client_connected);
-        cyw43_arch_lwip_end();
+    tcp_arg(ctrl, conn);
+    tcp_poll(ctrl, __tcp_conn_poll, TCP_POLL_TIME_S * 2);
+    tcp_sent(ctrl, __tcp_conn_sent);
+    tcp_recv(ctrl, __tcp_conn_recv);
+    tcp_err(ctrl, __tcp_conn_err);
 
-        return err == ERR_OK;
+    // cyw43_arch_lwip_begin/end should be used around calls into lwIP to ensure correct locking.
+    // You can omit them if you are in a callback from lwIP. Note that when using pico_cyw_arch_poll
+    // these calls are a no-op and can be omitted, but it is a good practice to use them in
+    // case you switch the cyw43_arch type later.
+    cyw43_arch_lwip_begin();
+    err = tcp_connect(ctrl, &ip_addr, conn->remote_port, __tcp_conn_connected);
+    cyw43_arch_lwip_end();
+
+    if (err == ERR_OK) {
+        conn->local_addr = ctrl->local_ip.addr;
+        conn->local_port = ctrl->local_port;
+        debug("tcp_conn connecting to %s:%u, tcp_state=%i", ip4addr_ntoa(&ip_addr), conn->remote_port, ctrl->state);
+        return CODE_SUCCESS;
+    } else {
+        tcp_conn_set_state(conn, TCP_CONN_STATE_DISCONNECTED);
+        return error(CODE_ERROR, "tcp_conn failed to connect to %s:%u with err: %d", conn->ip_or_hostname.text, conn->remote_port, err);
+    }
+}
+
+code_t hal_tcp_conn_disconnect(tcp_conn_t *conn) {
+    if (conn->impl == NULL) {
+        return error(CODE_INVALID_STATE, "tcp connection impl is NULL");
+    }
+    
+    return __tcp_conn_close(conn);
+}
+
+// enum tcp_state {
+//   CLOSED      = 0,
+//   LISTEN      = 1,
+//   SYN_SENT    = 2,
+//   SYN_RCVD    = 3,
+//   ESTABLISHED = 4,
+//   FIN_WAIT_1  = 5,
+//   FIN_WAIT_2  = 6,
+//   CLOSE_WAIT  = 7,
+//   CLOSING     = 8,
+//   LAST_ACK    = 9,
+//   TIME_WAIT   = 10
+// };
+
+code_t hal_tcp_conn_update(tcp_conn_t *conn) {
+    if (conn == NULL || conn->impl == NULL) {
+        return error(CODE_INVALID_STATE, "tcp connection impl is NULL");
+    }
+
+    struct tcp_pcb *ctrl = conn->impl;
+
+    if (ctrl->state == CLOSED) {
+        if (conn->state == TCP_CONN_STATE_CONNECTED || TCP_CONN_STATE_CONNECTING) {
+            tcp_conn_set_state(conn, TCP_CONN_STATE_DISCONNECTED);
+            return error(CODE_ERROR, "tcp connection closed unexpectedly");
+        } else if (conn->state == TCP_CONN_STATE_DISCONNECTING) {
+            debug("tcp_conn disconnected");
+            tcp_conn_set_state(conn, TCP_CONN_STATE_DISCONNECTED);
+        }
+    } else if (ctrl->state == ESTABLISHED) {
+        if (conn->state == TCP_CONN_STATE_CONNECTING) {
+            tcp_conn_set_state(conn, TCP_CONN_STATE_CONNECTED);
+            debug("tcp_conn connected");
+            event_emit(&conn->on_connected, conn, NULL);
+        }
+    } else if (ctrl->state > CLOSED && conn->state == TCP_CONN_STATE_DISCONNECTED) {
+        tcp_conn_set_state(conn, TCP_CONN_STATE_CONNECTING);
+    } else if (conn->state == TCP_CONN_STATE_CONNECTING) {
+        time_base_t elapsed_ms = from_ticks(stopwatch_ticks_elapsed(&sys.clk, conn->state_time), TIME_PREC_MS);
+        if (elapsed_ms > conn->config.connect_timeout_ms) {
+            tcp_abort(ctrl);
+            tcp_conn_set_state(conn, TCP_CONN_STATE_DISCONNECTED);
+            return error(CODE_TIMEOUT, "tcp connection connect timeout");
+        }
+    } else {
+        // any way to manually push tcp state along??
+    }
+
+    return CODE_SUCCESS;
+}
+
+
+
+
+
+
+
+//======== HTTP_CLIENT ========//
+static err_t __on_http_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
+    debug("http_recv len=%d, err=%d", p->tot_len, err);
+}
+
+static void __http_result(void *arg, httpc_result_t httpc_result, u32_t rx_content_len, u32_t srv_res, err_t err) {
+    debug("http_result %d %d %d %d", httpc_result, rx_content_len, srv_res, err);
+}
+
+static err_t __http_headers_done(httpc_state_t *connection, void *arg, struct pbuf *hdr, u16_t hdr_len, u32_t content_len) {
+    debug("http_headers_done %d %d", hdr_len, content_len);
+}
+
+
+void hal_http_client_init(http_client_t *client) {
+    rp2_http_client_t *rp2_client = talloc(sizeof(rp2_http_client_t));
+    rp2_client->settings.use_proxy = false;
+    rp2_client->settings.proxy_port = 0;
+    rp2_client->settings.result_fn = __http_result;
+    rp2_client->settings.headers_done_fn = __http_headers_done;
+#if LWIP_ALTCP
+    rp2_client->settings.altcp_allocator = NULL;
+#endif
+
+    rp2_client->connection = NULL;
+
+    client->impl = rp2_client;
+}
+
+static code_t __http_client_get(http_client_t *client) {
+    ip_addr_t ip_addr = { .addr = client->req.url.ip4_addr };
+    rp2_http_client_t *impl = client->impl;
+
+    cyw43_arch_lwip_begin();
+    err_t err = httpc_get_file(&ip_addr, client->req.url.port, client->req.url.path.text, 
+        &impl->settings, __on_http_recv, client, &impl->connection);
+    cyw43_arch_lwip_end();
+
+    if (err == ERR_OK) {
+        debug("http_client GET %s", url_print(client->req.url).text);
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_ERROR, "http_client failed to connect to %s with err: %d", url_print(client->req.url).text, err);
+    }
+}
+
+code_t hal_http_client_get(http_client_t *client, const char *url_str) {
+    code_t result = url_parse(url_str, &client->req.url);
+    if (result != CODE_SUCCESS) {
+        return error(result, "failed to parse url: %s", url_str);
+    }
+
+    ip_addr_t ip_addr;
+    err_t err;
+    rp2_http_client_t *impl = client->impl;
+    
+    if (client->req.url.ip4_addr == IP_ADDR_EMPTY) {
+        if (ip4addr_aton(client->req.url.host.text, &ip_addr)) {
+            client->req.url.ip4_addr = ip_addr.addr;
+        } else {
+            callback.type = DNS_CALLBACK_HTTP_GET;
+            callback.args = client;
+            err = dns_gethostbyname(client->req.url.host.text, &ip_addr, __dns_found_callback, &callback);
+            if (err != ERR_OK) {
+                return error(CODE_ERROR, "http_client failed to parse ip address or resolve hostname: %s", client->req.url.host.text);
+            } else {
+                return CODE_SUCCESS;
+            }
+        }
+    } else {
+        ip_addr.addr = client->req.url.ip4_addr;
+    }
+
+    return __http_client_get(client);
+}
+
+
+
+
+
+//======== DNS ========//
+
+// TODO: create light dns client struct to hold current request etc.
+void __dns_found_callback(const char *hostname, const ip_addr_t *ipaddr, void *callback_arg) {
+    debug("dns found callback name=%s, ip_addr=%d", hostname, ipaddr->addr);
+
+    rp2_dns_callback_t *callback = callback_arg;
+
+    if (callback->type == DNS_CALLBACK_TCP_CONN) {
+        tcp_conn_t *conn = callback->args;
+        conn->remote_addr = ipaddr->addr;
+        callback->args = NULL;
+        hal_tcp_conn_connect(conn);
+    } else if (callback->type == DNS_CALLBACK_HTTP_GET) {
+        http_client_t *client = callback->args;
+        client->req.url.ip4_addr = ipaddr->addr;
+        callback->args = NULL;
+        __http_client_get(client);
     }
 }

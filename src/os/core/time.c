@@ -51,7 +51,7 @@ time_base_t from_ticks(ticks_t ticks, time_prec_t prec) {
     return (ticks_t)time_convert(ticks, TIME_PREC_TICKS, prec);
 }
 
-ticks_t get_ticks() {
+__attribute((weak)) ticks_t get_ticks() {
     return hal_get_ticks();
     // return get_absolute_time()._private_us_since_boot;
 }
@@ -249,7 +249,7 @@ void stopwatch_update(stopwatch_t *self) {
     if (self->start > 0) {
         self->last_frame = self->ticks;
         if (self->is_running) {
-            self->ticks = get_ticks();
+            self->ticks = hal_get_ticks();
             self->elapsed_ticks = stopwatch_ticks_elapsed(self, self->last_frame);
             self->elapsed = stopwatch_convert_from(self, self->elapsed_ticks, TIME_PREC_TICKS);
             self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);

@@ -531,6 +531,12 @@ void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
 
 
 //////////////////////// RING_BUFFER ////////////////////////
+ring_buffer_t *ring_buffer_create(len_t size, bytes_t *buf) {
+    ring_buffer_t *self = talloc(sizeof(ring_buffer_t));
+    ring_buffer_init(self, size, buf);
+    return self;
+}
+
 void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf) {
     if (buf == NULL) {
         buf = bytes_alloc(size);
@@ -541,6 +547,51 @@ void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf) {
 
 bool ring_buffer_can_read(ring_buffer_t *self) {
     return self->reader.len > 0;
+}
+
+code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len) {
+    code_t result = CODE_SUCCESS;
+
+    if (len > self->reader.data->size) {
+        error(CODE_OVERFLOW, "ring_buffer_write: len=%i > reader.data->size=%i", len, self->reader.data->size);
+        return CODE_OVERFLOW;
+    }
+
+    if (self->writer.pos >= self->writer.data->size) {
+        self->writer.pos = 0;
+    }
+
+    if (self->writer.pos + len > self->writer.data->size) {
+        // data will wrap around, break it into 2 parts
+        len_t rem = self->writer.data->size - self->writer.pos;
+        result = ring_buffer_write(self, pvalue, rem);
+        if (result != CODE_SUCCESS) return result;
+
+        pvalue += rem;
+        rem = len - rem;
+        result = ring_buffer_write(self, pvalue, rem);
+        return result;
+    } else {
+        result = bin_write(&self->writer, pvalue, len);
+        if (result != CODE_SUCCESS) return result;
+
+        self->writer.pos += len;
+
+        len_t rem = self->writer.data->size - self->reader.len;
+
+        if ((self->reader.len + len) > self->reader.data->size) {
+            warn("ring_buffer_write: unread data is being overwritten: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
+        }
+        
+        self->reader.len = clampu32(self->reader.len + len, 0, self->reader.data->size);
+        self->writer.len = clampu32(self->writer.len + len, 0, self->writer.data->size);
+
+        if (self->reader.pos >= self->reader.data->size) {
+            self->writer.pos = 0;
+        }
+
+        return CODE_SUCCESS;
+    }
 }
 
 code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
@@ -561,6 +612,17 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
         error(CODE_OVERFLOW, "ring_buffer_write_byte: unread data is being overwritten: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
     }
     return result;
+}
+
+code_t ring_buffer_read(ring_buffer_t *self, byte_t *pvalue, len_t len) {
+    // TODO: implement using bin_read_into
+    for (len_t i = 0; i < len; i++) {
+        code_t result = ring_buffer_read_byte(self, pvalue + i);
+        if (result != CODE_SUCCESS) {
+            return result;
+        }
+    }
+    return CODE_SUCCESS;
 }
 
 code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {

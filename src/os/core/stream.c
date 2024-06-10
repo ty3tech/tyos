@@ -1,8 +1,15 @@
 #include "t3/stream.h"
 
-static bool __stream_def_false(stream_t *self) {
+static bool __stream_caps_false(stream_t *self) {
     return false;
 }
+
+static bool __stream_caps_true(stream_t *self) {
+    return true;
+}
+
+stream_caps_handler_t stream_caps_true = __stream_caps_true;
+stream_caps_handler_t stream_caps_false = __stream_caps_false;
 
 
 __attribute__((weak)) void stream_init(stream_t *self) {
@@ -13,9 +20,9 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->output = NULL;
     self->irq_rx = NULL;
     self->irq_tx = NULL;
-    self->can_read = &__stream_def_false;
-    self->can_write = &__stream_def_false;
-    self->can_seek = &__stream_def_false;
+    self->can_read = stream_caps_false;
+    self->can_write = stream_caps_false;
+    self->can_seek = stream_caps_false;
     self->read_byte = NULL;
     self->write_byte = NULL;
     self->read = &stream_read;

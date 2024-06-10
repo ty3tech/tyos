@@ -1,4 +1,4 @@
-#include "t3/net/scan.h"
+#include "t3/net/wifi_scan.h"
 #include "t3/log.h"
 
 

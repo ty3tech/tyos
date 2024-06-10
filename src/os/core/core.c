@@ -16,6 +16,8 @@
 int __allocated_total = 0;
 int __allocated_frame = 0;
 
+// TODO: create mem_alloc struct to track memory usage in debug
+
 __attribute__((malloc, malloc(tfree, 1)))
 void *talloc(len_t size) {
     void *result = malloc(size);
@@ -89,24 +91,102 @@ id32_t idgen_next(idgen_t *self) {
     return self->__next_id++;
 }
 
+// string length already-allocated
+code_t strla(str_t *self, const char *text, str_len_t len) {
+    if (self->was_allocated) {
+        str_dispose(self);
+    }
+    
+    if (strempty(text) || len == 0) {
+        self->text = NULL;
+        self->len = 0;
+        self->null_term = false;
+        self->was_allocated = false;
+        return CODE_SUCCESS;
+    }
+
+    char *null_term = memchr(text, '\0', TEXT_LEN);
+
+    self->text = text;
+    self->null_term = (null_term != NULL);
+    self->len = len;
+
+    if (null_term != NULL) {
+        if ((null_term - text) != len) {
+            // string is not null terminated, or is a substring. copy into new buffer
+            char *buf = talloc(len + 1);
+            strncpy(buf, text, len);
+            buf[len] = '\0';
+            self->text = buf;
+            self->was_allocated = true;
+            // warn("string length %i does not match null terminator pos %i", len, null_term - text);
+        }
+    }
+
+    return CODE_SUCCESS;
+}
+
 str_t strl(const char *text, str_len_t len) {
     if (text == NULL) {
         return (str_t){0};
     }
 
-    char *null_term = memchr(text, '\0', TEXT_LEN);
-
-    if (null_term != NULL) {
-        if ((null_term - text) != len) {
-            warn("string length %i does not match null terminator pos %i", len, null_term - text);
-        }
+    str_t result = {0};
+    code_t code = strla(&result, text, len);
+    if (code != CODE_SUCCESS) {
+        return (str_t){0};
+    } else {
+        return result;
     }
 
-    return (str_t){
-        .text = text,
-        .null_term = null_term != NULL,
-        .len = len,
-    };
+    // char *null_term = memchr(text, '\0', TEXT_LEN);
+
+    // str_t result = {
+    //     .text = text,
+    //     .null_term = (null_term != NULL),
+    //     .len = len,
+    //     .was_allocated = false
+    // };
+
+    // if (null_term != NULL) {
+    //     if ((null_term - text) != len) {
+    //         // string is not null terminated, or is a substring. copy into new buffer
+    //         char *buf = talloc(len + 1);
+    //         strncpy(buf, text, len);
+    //         buf[len] = '\0';
+    //         result.text = buf;
+    //         result.was_allocated = true;
+    //         // warn("string length %i does not match null terminator pos %i", len, null_term - text);
+    //     }
+    // }
+
+    // return result;
+}
+
+code_t stra(str_t *self, const char *text) {
+    if (self->was_allocated) {
+        str_dispose(self);
+    }
+
+    if (strempty(text)) {
+        self->text = NULL;
+        self->len = 0;
+        self->null_term = false;
+        self->was_allocated = false;
+        return CODE_SUCCESS;
+    }
+
+    char *null_term = memchr(text, '\0', TEXT_LEN);
+
+    if (null_term == NULL) {
+        return error(CODE_PARSE_FAIL, "string not null terminated: %s", str);
+    }
+
+    self->text = text;
+    self->null_term = true;
+    self->len = null_term - text;
+
+    return CODE_SUCCESS;
 }
 
 str_t str(const char *text) {
@@ -114,24 +194,28 @@ str_t str(const char *text) {
         return (str_t){0};
     }
 
-    char *null_term = memchr(text, '\0', TEXT_LEN);
-
-    if (null_term == NULL) {
+    str_t result = {0};
+    code_t code = stra(&result, text);
+    if (code != CODE_SUCCESS) {
         return (str_t){0};
+    } else {
+        return result;
     }
 
-    return (str_t){
-        .text = text,
-        .null_term = true,
-        .len = null_term - text,
-    };
-}
+    // char *null_term = memchr(text, '\0', TEXT_LEN);
 
-char *chars(str_t str) {
-    if (str.null_term) {
+    // if (null_term == NULL) {
+    //     // text_t str;
+    //     // memccpy(str, text, '\0', TEXT_LEN);
+    //     error(CODE_PARSE_FAIL, "string not null terminated: %s", str);
+    //     return (str_t){0};
+    // }
 
-    }
-    return str.text;
+    // return (str_t){
+    //     .text = text,
+    //     .null_term = true,
+    //     .len = null_term - text,
+    // };
 }
 
 bool strempty(char *str) {
@@ -161,4 +245,11 @@ char *strclone(const char *src) {
     strncpy(dest, src, len - 1);
     dest[len - 1] = '\0';
     return dest;   
+}
+
+void str_dispose(str_t *str) {
+    if (str->was_allocated) {
+        tfree((void *)str->text, str->len);
+    }
+    stra(str, NULL);
 }
