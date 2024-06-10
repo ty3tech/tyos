@@ -42,7 +42,7 @@ static void __validate_allocs() {
     }
 
     if ((__allocated_frame - __freed_frame) != __frame_cur) {
-        warn("memory tracking error: frame_alloc=%i, frame_freed=%i, frame_cur=%i", __allocated_total, __freed_total, __allocated_cur);
+        warn("memory tracking error: frame_alloc=%i, frame_freed=%i, frame_cur=%i", __allocated_frame, __freed_frame, __frame_cur);
     }
 }
 
@@ -70,7 +70,7 @@ static void __track_alloc(void *ptr, len_t size) {
     alloc->size = size;
     alloc->time = get_ticks();
 
-    hashtable_insert(&__allocs, &ptr, &alloc);
+    hashtable_insert(&__allocs, ptr, alloc);
 }
 
 static mem_alloc_t *__free_alloc(void *ptr, len_t size) {
@@ -78,16 +78,26 @@ static mem_alloc_t *__free_alloc(void *ptr, len_t size) {
 
     // TODO: should we bother checking hashtable_is_init or assume it is, 
     // meaning talloc has been called at least once by now?
-    if (!hashtable_is_initialized(&__allocs)) {
-        hashtable_init(&__allocs, sizeof(ptr_t) * 50, sizeof(ptr_t), HASHTABLE_DEF_HASH_FN, hash_key_compare_by_ref, HASHTABLE_DEF_FLAGS);
-    }
-    
+    // if (!hashtable_is_initialized(&__allocs)) {
+    //     hashtable_init(&__allocs, sizeof(ptr_t) * 50, sizeof(ptr_t), HASHTABLE_DEF_HASH_FN, hash_key_compare_by_val, HASHTABLE_DEF_FLAGS);
+    // }
+
+#if TRACK_ALLOC_BEFORE
+    // alloc data is stored before the ptr
+    if (hashtable_try_get(&__allocs, ptr - sizeof(mem_alloc_t), (void**)&alloc) && alloc != NULL) {
+#else
+    // alloc data is stored after the ptr
     if (hashtable_try_get(&__allocs, ptr, (void**)&alloc) && alloc != NULL) {
+#endif
         if (alloc->size != size) {
             warn("freed size %i does not match allocated size %i for obj %p", size, alloc->size, ptr);
         }
         
+#if TRACK_ALLOC_BEFORE
+        free(ptr - sizeof(mem_alloc_t));
+#else
         free(ptr);
+#endif
         __free_count++;
 
         __freed_total += alloc->size;
@@ -98,9 +108,34 @@ static mem_alloc_t *__free_alloc(void *ptr, len_t size) {
 
         __validate_allocs();
 
-        hashtable_remove(&__allocs, &ptr);
+        hashtable_remove(&__allocs, ptr);
     } else {
         print_allocs_summary();
+        len_t key_count = hashtable_len(&__allocs);
+
+        if (key_count > 0) {
+            void **keys = hashtable_keys(&__allocs);
+            info("::ALLOCATIONS::");
+            indent(1);
+
+            for (int i = 0; i < key_count; i++) {
+                void *key = keys[i];
+                if (key == NULL) {
+                    continue;
+                }
+                if (hashtable_try_get(&__allocs, key, (void**)&alloc) && alloc != NULL) {
+                    if (alloc->ptr == ptr) {
+                        error(CODE_NULL_REF, "!! alloc %p, size=%i, time=%lu does not contain a ptr", key, alloc->size, alloc->time);
+                    } else {
+                        info(">> alloc %p, size=%i, time=%lu", key, alloc->size, alloc->time);
+                    }
+                } else {
+                    error(CODE_KEY_NOT_FOUND, "!! failed to find allocation for key %p", key);
+                }
+            }
+
+            indent(-1);
+        }
         panic("failed to find allocation for %p", ptr);
     }
 }
@@ -162,11 +197,12 @@ void report_frame_allocs(frame_t frame) {
 #if TRACK_ALLOCS
     if (__allocated_frame > 0) {
         info("<FRAME_ALLOC> frame %u: %i bytes allocated", frame, __allocated_frame);
-        __allocated_frame = 0;
     } else if (__allocated_frame < 0) {
         info("<FRAME_ALLOC> frame %u: %i bytes freed", frame, __allocated_frame);
-        __allocated_frame = 0;
     }
+    __allocated_frame = 0;
+    __freed_frame = 0;
+    __frame_cur = 0;
 #endif
 }
 
@@ -355,7 +391,7 @@ char *strclone(const char *src) {
 
 void str_dispose(str_t *str) {
     if (str->was_allocated) {
-        tfree((void *)str->text, str->len);
+        tfree((void *)str->text, str->len + 1);
         str->was_allocated = false;
     }
     stra(str, NULL);

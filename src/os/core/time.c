@@ -2,6 +2,7 @@
 
 #include "t3/time.h"
 #include "t3/math.h"
+#include "t3/log.h"
 #include "t3/hal/time.h"
 
 #ifdef HAL_CAPS_TIME
@@ -226,6 +227,10 @@ void stopwatch_pause(stopwatch_t *self, bool is_paused) {
 }
 
 ticks_t stopwatch_ticks_elapsed(stopwatch_t *self, ticks_t since) {
+    if (since > self->ticks) {
+        error(CODE_INVALID_PARAM, "stopwatch_ticks_elapsed: since is greater than current ticks");
+        return 0;
+    }
     return self->ticks - since;
 }
 

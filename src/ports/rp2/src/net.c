@@ -248,34 +248,6 @@ code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi
     memset(ap->bssid, 0, 6);
 
     return hal_wifi_client_join_ap(client, ap, pwd);
-    
-    // client->state = WIFI_CLIENT_STATE_CONNECTING;
-
-    // int err = cyw43_arch_wifi_connect_timeout_ms(ssid->text, pwd->text, 
-    //     __get_auth_mode(auth_caps), from_ticks(client->config.connect_timeout, TIME_PREC_MS));
-    
-    // if (err) {
-    //     client->state = WIFI_CLIENT_STATE_DISCONNECTED;
-    //     printf("failed to connect to ssid=%s with err=%i", ssid->text, err);
-    //     return CODE_ERROR;
-    // } else {
-    //     client->ap = talloc(sizeof(wifi_access_point_t));
-    //     client->ap->auth_caps = auth_caps;
-    //     client->ap->ssid = *ssid;
-    //     client->ap->rssi = 0; // TODO: how to get this?
-    //     client->ap->channel = 0; // TODO: how to get this?
-    //     client->ap->bssid;
-    //     memset(client->ap->bssid, 0, 6);
-
-    //     // *client->ap = *ap;
-
-    //     client->state = WIFI_CLIENT_STATE_CONNECTED;
-    //     dns_init();
-
-    //     event_emit(&client->on_connected, client, NULL);
-        
-    //     return CODE_SUCCESS;
-    // }
 }
 
 
@@ -455,20 +427,6 @@ code_t hal_tcp_conn_disconnect(tcp_conn_t *conn) {
     return __tcp_conn_close(conn);
 }
 
-// enum tcp_state {
-//   CLOSED      = 0,
-//   LISTEN      = 1,
-//   SYN_SENT    = 2,
-//   SYN_RCVD    = 3,
-//   ESTABLISHED = 4,
-//   FIN_WAIT_1  = 5,
-//   FIN_WAIT_2  = 6,
-//   CLOSE_WAIT  = 7,
-//   CLOSING     = 8,
-//   LAST_ACK    = 9,
-//   TIME_WAIT   = 10
-// };
-
 code_t hal_tcp_conn_update(tcp_conn_t *conn) {
     if (conn == NULL || conn->impl == NULL) {
         return error(CODE_INVALID_STATE, "tcp connection impl is NULL");
@@ -542,21 +500,20 @@ static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_co
 }
 
 static err_t __on_http_content(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
-
     http_client_t *client = arg;
     client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVED;
 
-    // if (client->req.content_len > 0) {
-    //     strla(&client->req.content, NULL, client->req.content_len);
-    //     len_t len = 0;
+    if (client->req.content_len > 0) {
+        strla(&client->req.content, NULL, client->req.content_len);
+        len_t len = 0;
 
-    //     for (struct pbuf *q = p; q != NULL; q = q->next) {
-    //         memcpy(((void*)client->req.content.text) + len, q->payload, q->len);
-    //         len += q->len;
-    //     }
-    // }
+        for (struct pbuf *q = p; q != NULL; q = q->next) {
+            memcpy(((void*)client->req.content.text) + len, q->payload, q->len);
+            len += q->len;
+        }
+    }
 
-    // event_emit(&client->on_content_received, client, &client->req.content);
+    event_emit(&client->on_content_received, client, &client->req.content);
 
     return ERR_OK;
 }
@@ -568,22 +525,22 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
     client->req.state = HTTP_REQ_STATE_HEADERS_RECEIVED;
     client->req.content_len = content_len;
 
-    // char hdr_str[hdr_len];
+    char hdr_str[hdr_len];
 
-    // len_t len = 0;
+    len_t len = 0;
 
-    // for (struct pbuf *q = hdr; q != NULL; q = q->next) {
-    //     memcpy(((void*)hdr_str) + len, q->payload, q->len);
-    //     len += q->len;
-    // }
+    for (struct pbuf *q = hdr; q != NULL; q = q->next) {
+        memcpy(((void*)hdr_str) + len, q->payload, q->len);
+        len += q->len;
+    }
 
-    // if (len < hdr_len) {
-    //     warn("did not receive full headers, hdr_len=%d, copied=%d", hdr_len, len);
-    // }
+    if (len < hdr_len) {
+        warn("did not receive full headers, hdr_len=%d, copied=%d", hdr_len, len);
+    }
 
-    // http_headers_parse(&client->req.headers, hdr_str);
+    http_headers_parse(&client->req.headers, hdr_str);
 
-    // event_emit(&client->on_headers_received, client, &client->req.headers);
+    event_emit(&client->on_headers_received, client, &client->req.headers);
 
     return ERR_OK;
 }

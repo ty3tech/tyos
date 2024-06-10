@@ -8,13 +8,25 @@ void http_req_init(http_req_t *self) {
     self->method = HTTP_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
     url_init(&self->url);
-    http_headers_init(&self->headers);
+    // http_headers_init(&self->headers);
     // don't bother init headers, they are initialized in http_headers_parse
     // http_headers_init(&self->headers);
     // stra(&self->headers, NULL);
     stra(&self->content, NULL);
     self->content_len = 0;
     self->response_code = 0;
+}
+
+void http_req_dispose(http_req_t *self) {
+    url_dispose(&self->url);
+    if (hashtable_is_initialized(&self->headers.table)) {
+        hashtable_dispose(&self->headers.table);
+    }
+    self->headers.count = 0;
+    str_dispose(&self->content);
+    self->content_len = 0;
+    self->response_code = 0;
+    self->state = HTTP_REQ_STATE_UNSENT;
 }
 
 void http_client_init(http_client_t *self) {
@@ -199,7 +211,7 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
         strncpy(name_str, name, name_end - name + 1);
         strncpy(value_str, value, value_end - value + 1);
 
-        debug("parsed header [%s: %s]", name_str, value_str);
+        // debug("parsed header [%s: %s]", name_str, value_str);
 
         hashtable_insert(&self->table, (void*)name_str, (void*)value_str);
 
