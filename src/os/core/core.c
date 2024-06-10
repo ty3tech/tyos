@@ -1,6 +1,7 @@
 #include "t3/core.h"
 #include "t3/time.h"
 #include "t3/log.h"
+#include "t3/shared/hash.h"
 #include <stdarg.h>
 #include <string.h>
 
@@ -13,35 +14,137 @@
 #define __TOTAL_FREE (__TOTAL_RAM - __SYS_ALLOC)
 
 
+#if TRACK_ALLOCS
+#define TRACK_ALLOC_BEFORE 1
+
+typedef struct {
+    // TODO: do we need to track ptr? it should be calculable from the ptr to the mem_alloc?
+    ticks_t time;
+    len_t size;
+    void *ptr;
+} mem_alloc_t;
+
+hashtable_t __allocs = {0};
+len_t __alloc_count = 0;
+len_t __free_count = 0;
+
 int __allocated_total = 0;
+int __freed_total = 0;
+int __allocated_cur = 0;
+
 int __allocated_frame = 0;
+int __freed_frame = 0;
+int __frame_cur = 0;
+
+static void __validate_allocs() {
+    if ((__allocated_total - __freed_total) != __allocated_cur) {
+        warn("memory tracking error: total_alloc=%i, total_freed=%i, total_cur=%i", __allocated_total, __freed_total, __allocated_cur);
+    }
+
+    if ((__allocated_frame - __freed_frame) != __frame_cur) {
+        warn("memory tracking error: frame_alloc=%i, frame_freed=%i, frame_cur=%i", __allocated_total, __freed_total, __allocated_cur);
+    }
+}
 
 // TODO: create mem_alloc struct to track memory usage in debug
+static void __track_alloc(void *ptr, len_t size) {
+    __alloc_count++;
+    __allocated_total += size;
+    __allocated_cur += size;
+    
+    __allocated_frame += size;
+    __frame_cur += size;
+
+    __validate_allocs();
+
+    if (!hashtable_is_initialized(&__allocs)) {
+        hashtable_init(&__allocs, sizeof(ptr_t) * 50, sizeof(ptr_t), HASHTABLE_DEF_HASH_FN, hash_key_compare_by_ref, HASHTABLE_DEF_FLAGS);
+    }
+
+    #if TRACK_ALLOC_BEFORE
+    mem_alloc_t *alloc = ptr;
+    #else
+    mem_alloc_t *alloc = ptr + size;
+    #endif
+    alloc->ptr = ptr;
+    alloc->size = size;
+    alloc->time = get_ticks();
+
+    hashtable_insert(&__allocs, &ptr, &alloc);
+}
+
+static mem_alloc_t *__free_alloc(void *ptr, len_t size) {
+    mem_alloc_t *alloc;
+
+    // TODO: should we bother checking hashtable_is_init or assume it is, 
+    // meaning talloc has been called at least once by now?
+    if (!hashtable_is_initialized(&__allocs)) {
+        hashtable_init(&__allocs, sizeof(ptr_t) * 50, sizeof(ptr_t), HASHTABLE_DEF_HASH_FN, hash_key_compare_by_ref, HASHTABLE_DEF_FLAGS);
+    }
+    
+    if (hashtable_try_get(&__allocs, ptr, (void**)&alloc) && alloc != NULL) {
+        if (alloc->size != size) {
+            warn("freed size %i does not match allocated size %i for obj %p", size, alloc->size, ptr);
+        }
+        
+        free(ptr);
+        __free_count++;
+
+        __freed_total += alloc->size;
+        __allocated_cur -= alloc->size;
+
+        __freed_frame += alloc->size;
+        __frame_cur -= alloc->size;
+
+        __validate_allocs();
+
+        hashtable_remove(&__allocs, &ptr);
+    } else {
+        warn("failed to find allocation for %p", ptr);
+    }
+}
+#endif
 
 __attribute__((malloc, malloc(tfree, 1)))
 void *talloc(len_t size) {
+#if TRACK_ALLOCS
+    void *result = malloc(size + sizeof(mem_alloc_t));
+#else
     void *result = malloc(size);
+#endif
 
     if (result != NULL) {
-        __allocated_total += size;
-        __allocated_frame += size;
+#if TRACK_ALLOCS
+        __track_alloc(result, size);
+#endif
         // printf("CORE%i: allocated %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated_total, __TOTAL_FREE - __allocated_total);
     } else {
         raise_error_msgf("failed to allocate %i bytes!\n", size);
     }
 
+#if TRACK_ALLOCS
+    #if TRACK_ALLOC_BEFORE
+    return result + sizeof(mem_alloc_t);
+    #else
     return result;
+    #endif
+#else
+    return result;
+#endif
 }
 
+// TODO: get rid of size here?
 void tfree(void *obj, len_t size) {
     if (obj != NULL) {
+#if TRACK_ALLOCS
+        __free_alloc(obj, size);
+#else
         free(obj);
-        __allocated_total -= size;
-        __allocated_frame -= size;
-        // printf("CORE%i: freed %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated_total, __TOTAL_FREE - __allocated_total);
+#endif
+    } else {
+        warn("attempted to free null pointer");
     }
 }
-
 
 void *trealloc(void *obj, len_t size) {
     if (obj == NULL) {
@@ -52,6 +155,7 @@ void *trealloc(void *obj, len_t size) {
 }
 
 void report_frame_allocs(frame_t frame) {
+#if TRACK_ALLOCS
     if (__allocated_frame > 0) {
         info("<FRAME_ALLOC> frame %u: %i bytes allocated", frame, __allocated_frame);
         __allocated_frame = 0;
@@ -59,8 +163,16 @@ void report_frame_allocs(frame_t frame) {
         info("<FRAME_ALLOC> frame %u: %i bytes freed", frame, __allocated_frame);
         __allocated_frame = 0;
     }
+#endif
 }
 
+void print_allocs_summary() {
+#if TRACK_ALLOCS
+    info("alloc count: %i, free count: %i, active count: %i", __alloc_count, __free_count, __alloc_count - __free_count);
+    info("total alloc: %i, total freed: %i, total cur: %i", __allocated_total, __freed_total, __allocated_cur);
+    info("frame alloc: %i, frame freed: %i, frame cur: %i", __allocated_frame, __freed_frame, __frame_cur);
+#endif
+}
 
 
 
@@ -218,7 +330,7 @@ str_t str(const char *text) {
     // };
 }
 
-bool strempty(char *str) {
+bool strempty(const char *str) {
     return str == NULL || str[0] == '\0';
 }
 

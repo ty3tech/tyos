@@ -40,14 +40,14 @@ static prop_id_t __get_id() {
 
 static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
     if (!hashtable_is_initialized(hash)) {
-        hashtable_init(hash, obj_size * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
+        hashtable_init(hash, obj_size * 5, sizeof(prop_id_t), NULL, hash_key_compare_by_val, 0);
     }
 }
 
 static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
     if (hash != NULL) {
         if (!hashtable_is_initialized(*hash)) {
-            *hash = hashtable_create(obj_size * 5, sizeof(prop_id_t), NULL, key_compare_by_val, 0);
+            *hash = hashtable_create(obj_size * 5, sizeof(prop_id_t), NULL, hash_key_compare_by_val, 0);
         }
     }
 }

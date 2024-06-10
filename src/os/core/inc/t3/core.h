@@ -10,6 +10,7 @@ typedef enum {
     SEARCH_COMBINE_OR = 2,
 } search_combine_t;
 
+#define TRACK_ALLOCS 1
 #define DEF_SEARCH_COMBINE SEARCH_COMBINE_AND
 
 #define IDGEN_INIT { \
@@ -39,5 +40,5 @@ code_t stra(str_t *self, const char *text);
 str_t str(const char *text);
 len_t strsize(const char *str);
 char *strclone(const char *src);
-bool strempty(char *str);
+bool strempty(const char *str);
 void str_dispose(str_t *str);

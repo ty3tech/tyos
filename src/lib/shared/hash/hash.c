@@ -9,9 +9,9 @@ static int __key_compare_by_val(void *a, void *b) {
 }
 
 
-hash_key_comparer_t key_compare_by_ref = &__key_compare_by_ref;
-hash_key_comparer_t key_compare_by_val = &__key_compare_by_val;
-hash_key_comparer_t default_key_compare = &__key_compare_by_ref;
+hash_key_comparer_t hash_key_compare_by_ref = &__key_compare_by_ref;
+hash_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
+hash_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
 
 
@@ -37,7 +37,7 @@ code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize,
         flags = CHAIN_H;
     }
     if (cfunc == NULL) {
-        cfunc = default_key_compare;
+        cfunc = hash_key_default_compare;
     }
         
     if (self->impl == NULL) {

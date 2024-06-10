@@ -88,6 +88,10 @@ extern code_t hal_wifi_scanner_update(wifi_scanner_t *scanner);
 
 
 //======== WIFI_CLIENT =========//
+#if !defined HTTP_CLIENT_CUSTOM_DATA
+#define HTTP_CLIENT_CUSTOM_DATA
+#endif
+
 typedef enum {
     WIFI_CLIENT_STATE_DISCONNECTED = 0,
     WIFI_CLIENT_STATE_CONNECTING = 1,
@@ -108,6 +112,8 @@ typedef struct {
     ipv4_addr_t local_addr;
     wifi_client_state_t state;
     void *impl;
+    // TODO: example of injecting custom data/fields into a base class from an implementation lib
+    HTTP_CLIENT_CUSTOM_DATA
 } wifi_client_t;
 
 

@@ -6,6 +6,10 @@
 #include "t3/lib/hashit/hashit.h"
 
 
+#define HASHTABLE_DEF_FLAGS 0
+#define HASHTABLE_DEF_HASH_FN NULL
+
+
 typedef struct {
     void *impl;
     unsigned int count;
@@ -13,9 +17,9 @@ typedef struct {
 
 typedef int(*hash_key_comparer_t)(void *a, void *b);
 
-extern hash_key_comparer_t key_compare_by_ref;
-extern hash_key_comparer_t key_compare_by_val;
-extern hash_key_comparer_t default_key_compare;
+extern hash_key_comparer_t hash_key_compare_by_ref;
+extern hash_key_comparer_t hash_key_compare_by_val;
+extern hash_key_comparer_t hash_key_default_compare;
 
 
 hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), hash_key_comparer_t cfunc, unsigned int flags);
