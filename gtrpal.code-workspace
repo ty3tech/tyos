@@ -108,7 +108,12 @@
 			"*.tcc": "c",
 			"dns.h": "c",
 			"sockets.h": "c",
-			"http_client.h": "c"
+			"http_client.h": "c",
+			"optional": "c",
+			"system_error": "c",
+			"array": "c",
+			"tuple": "c",
+			"utility": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

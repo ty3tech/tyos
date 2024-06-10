@@ -71,7 +71,7 @@ io_pin_function_t __convert_gpio_function(enum gpio_function gpio_fx) {
 
 
 bool hal_io_pin_reserved(pin_number_t pin_num) {
-    if (pin_num >= 23 && pin_num <= 26) {
+    if (pin_num >= 23 && pin_num < 26) {
         // these pins are reserved for internal board functions
         return true;
     }

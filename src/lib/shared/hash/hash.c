@@ -23,6 +23,11 @@ bool hashtable_is_initialized(hashtable_t *self) {
     }
 }
 
+void hashtable_reset(hashtable_t *self) {
+    self->impl = NULL;
+    self->count = 0;
+}
+
 hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), 
     hash_key_comparer_t cfunc, unsigned int flags) {
     hashtable_t *self = talloc(sizeof(hashtable_t));
@@ -78,7 +83,9 @@ bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
 }
 
 int hashtable_dispose(hashtable_t *self) {
-    return hashit_destroy(self->impl);
+    int result = hashit_destroy(self->impl);
+    hashtable_reset(self);
+    return result;
 }
 
 void **hashtable_keys(hashtable_t *self) {

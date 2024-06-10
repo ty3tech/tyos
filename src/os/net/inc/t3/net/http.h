@@ -10,6 +10,10 @@
 void http_client_init(http_client_t *self);
 code_t http_client_get(http_client_t *self, const char *uri);
 
+void http_headers_init(http_headers_t *self);
+http_header_t *http_headers_parse(http_headers_t *self, const char *raw);
+http_header_t *http_header_read(http_headers_t *self, const char *name);
+
 void url_init(url_t *url);
 code_t url_parse(const char *url, url_t *result);
 str_t url_print(url_t url);

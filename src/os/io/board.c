@@ -197,6 +197,7 @@ __attribute__((weak)) spi_t *board_get_spi(board_t *self, inst_num_t inst_num) {
 }
 
 __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num) {
+    hal_adc_select(inst_num);
     return &self->adc[inst_num];
 }
 

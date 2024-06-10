@@ -215,10 +215,10 @@ code_t hal_wifi_client_update(wifi_client_t *client) {
     return CODE_SUCCESS;
 }
 
-code_t hal_wifi_client_join(wifi_client_t *client, wifi_access_point_t *ap, str_t pwd) {
+code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd) {
     client->state = WIFI_CLIENT_STATE_CONNECTING;
 
-    int err = cyw43_arch_wifi_connect_timeout_ms(ap->ssid.text, pwd.text, 
+    int err = cyw43_arch_wifi_connect_timeout_ms(ap->ssid.text, pwd->text, 
         __get_auth_mode(ap->auth_caps), from_ticks(client->config.connect_timeout, TIME_PREC_MS));
     
     if (err) {
@@ -236,6 +236,46 @@ code_t hal_wifi_client_join(wifi_client_t *client, wifi_access_point_t *ap, str_
         
         return CODE_SUCCESS;
     }
+}
+
+code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps) {
+    wifi_access_point_t *ap = talloc(sizeof(wifi_access_point_t));
+    ap->auth_caps = auth_caps;
+    ap->ssid = *ssid;
+    ap->rssi = 0; // TODO: how to get this?
+    ap->channel = 0; // TODO: how to get this?
+    ap->bssid;
+    memset(ap->bssid, 0, 6);
+
+    return hal_wifi_client_join_ap(client, ap, pwd);
+    
+    // client->state = WIFI_CLIENT_STATE_CONNECTING;
+
+    // int err = cyw43_arch_wifi_connect_timeout_ms(ssid->text, pwd->text, 
+    //     __get_auth_mode(auth_caps), from_ticks(client->config.connect_timeout, TIME_PREC_MS));
+    
+    // if (err) {
+    //     client->state = WIFI_CLIENT_STATE_DISCONNECTED;
+    //     printf("failed to connect to ssid=%s with err=%i", ssid->text, err);
+    //     return CODE_ERROR;
+    // } else {
+    //     client->ap = talloc(sizeof(wifi_access_point_t));
+    //     client->ap->auth_caps = auth_caps;
+    //     client->ap->ssid = *ssid;
+    //     client->ap->rssi = 0; // TODO: how to get this?
+    //     client->ap->channel = 0; // TODO: how to get this?
+    //     client->ap->bssid;
+    //     memset(client->ap->bssid, 0, 6);
+
+    //     // *client->ap = *ap;
+
+    //     client->state = WIFI_CLIENT_STATE_CONNECTED;
+    //     dns_init();
+
+    //     event_emit(&client->on_connected, client, NULL);
+        
+    //     return CODE_SUCCESS;
+    // }
 }
 
 
@@ -473,16 +513,79 @@ code_t hal_tcp_conn_update(tcp_conn_t *conn) {
 
 
 //======== HTTP_CLIENT ========//
-static err_t __on_http_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
-    debug("http_recv len=%d, err=%d", p->tot_len, err);
+static http_req_err_t __get_http_error(httpc_result_t httpc_result) {
+    // TODO: translate this into os specific enum (currently it matches 1:1)
+    return (http_req_err_t)httpc_result;
 }
 
-static void __http_result(void *arg, httpc_result_t httpc_result, u32_t rx_content_len, u32_t srv_res, err_t err) {
+static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_content_len, u32_t srv_res, err_t err) {
     debug("http_result %d %d %d %d", httpc_result, rx_content_len, srv_res, err);
+    
+    http_client_t *client = arg;
+    client->req.response_code = srv_res;
+    client->req.error = __get_http_error(httpc_result);
+    client->req.state = HTTP_REQ_STATE_COMPLETED;
+
+    if (rx_content_len != client->req.content_len) {
+        warn("rx content-len %d does not match header content-len %d", rx_content_len, client->req.content_len);
+    }
+
+    if (err != ERR_OK) {
+        error(CODE_ERROR, "http_client_result non-success err: %d", err);
+    }
+
+    if (client->req.error != HTTP_REQ_ERR_NONE) {
+        error(CODE_ERROR, "http_client_result non-success httpc_result: %d", client->req.error);
+    }
+
+    event_emit(&client->on_req_completed, client, &client->req);
 }
 
-static err_t __http_headers_done(httpc_state_t *connection, void *arg, struct pbuf *hdr, u16_t hdr_len, u32_t content_len) {
-    debug("http_headers_done %d %d", hdr_len, content_len);
+static err_t __on_http_content(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
+
+    http_client_t *client = arg;
+    client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVED;
+
+    // if (client->req.content_len > 0) {
+    //     strla(&client->req.content, NULL, client->req.content_len);
+    //     len_t len = 0;
+
+    //     for (struct pbuf *q = p; q != NULL; q = q->next) {
+    //         memcpy(((void*)client->req.content.text) + len, q->payload, q->len);
+    //         len += q->len;
+    //     }
+    // }
+
+    // event_emit(&client->on_content_received, client, &client->req.content);
+
+    return ERR_OK;
+}
+
+static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf *hdr, u16_t hdr_len, u32_t content_len) {
+    // debug("http_headers_done %d %d", hdr_len, content_len);
+
+    http_client_t *client = arg;
+    client->req.state = HTTP_REQ_STATE_HEADERS_RECEIVED;
+    client->req.content_len = content_len;
+
+    // char hdr_str[hdr_len];
+
+    // len_t len = 0;
+
+    // for (struct pbuf *q = hdr; q != NULL; q = q->next) {
+    //     memcpy(((void*)hdr_str) + len, q->payload, q->len);
+    //     len += q->len;
+    // }
+
+    // if (len < hdr_len) {
+    //     warn("did not receive full headers, hdr_len=%d, copied=%d", hdr_len, len);
+    // }
+
+    // http_headers_parse(&client->req.headers, hdr_str);
+
+    // event_emit(&client->on_headers_received, client, &client->req.headers);
+
+    return ERR_OK;
 }
 
 
@@ -490,8 +593,8 @@ void hal_http_client_init(http_client_t *client) {
     rp2_http_client_t *rp2_client = talloc(sizeof(rp2_http_client_t));
     rp2_client->settings.use_proxy = false;
     rp2_client->settings.proxy_port = 0;
-    rp2_client->settings.result_fn = __http_result;
-    rp2_client->settings.headers_done_fn = __http_headers_done;
+    rp2_client->settings.result_fn = __on_http_result;
+    rp2_client->settings.headers_done_fn = __on_http_headers;
 #if LWIP_ALTCP
     rp2_client->settings.altcp_allocator = NULL;
 #endif
@@ -507,13 +610,16 @@ static code_t __http_client_get(http_client_t *client) {
 
     cyw43_arch_lwip_begin();
     err_t err = httpc_get_file(&ip_addr, client->req.url.port, client->req.url.path.text, 
-        &impl->settings, __on_http_recv, client, &impl->connection);
+        &impl->settings, __on_http_content, client, &impl->connection);
     cyw43_arch_lwip_end();
 
+
     if (err == ERR_OK) {
+        client->req.state = HTTP_REQ_STATE_SENT;
         debug("http_client GET %s", url_print(client->req.url).text);
         return CODE_SUCCESS;
     } else {
+        client->req.state = HTTP_REQ_STATE_UNSENT;
         return error(CODE_ERROR, "http_client failed to connect to %s with err: %d", url_print(client->req.url).text, err);
     }
 }
@@ -534,7 +640,10 @@ code_t hal_http_client_get(http_client_t *client, const char *url_str) {
         } else {
             callback.type = DNS_CALLBACK_HTTP_GET;
             callback.args = client;
+            client->req.state = HTTP_REQ_STATE_RESOLVING;
+            cyw43_arch_lwip_begin();
             err = dns_gethostbyname(client->req.url.host.text, &ip_addr, __dns_found_callback, &callback);
+            cyw43_arch_lwip_end();
             if (err != ERR_OK) {
                 return error(CODE_ERROR, "http_client failed to parse ip address or resolve hostname: %s", client->req.url.host.text);
             } else {

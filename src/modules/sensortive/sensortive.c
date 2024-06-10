@@ -26,6 +26,33 @@ id32_t __restart_func_id = 0;
 
 
 
+//======== HTTP_CLIENT ========//
+static void __make_http_req(void *state) {
+    http_client_get(&__http_client, "http://192.168.1.51:5000");
+}
+
+
+static void __on_http_headers_received(void *sender, void *args) {
+    http_client_t *client = sender;
+    debug("__on_http_headers_received count=%d", client->req.headers.count);
+}
+
+static void __on_http_content_received(void *sender, void *args) {
+    http_client_t *client = sender;
+    debug("__on_http_content_received len=%d", client->req.content_len);
+}
+
+static void __on_http_req_completed(void *sender, void *args) {
+    http_client_t *client = sender;
+    debug("__on_http_req_completed response_code=%d, err=%d", client->req.response_code, client->req.error);
+}
+
+
+
+
+
+
+
 //======== WIFI_SCANNER/CLIENT ========//
 static void __join_wifi_ap(wifi_access_point_t *ap) {
     os_clear_timed_funcs();
@@ -34,7 +61,8 @@ static void __join_wifi_ap(wifi_access_point_t *ap) {
         wifi_scanner_stop(&__wifi_scanner);
     }
 
-    code_t result = wifi_client_join_ap(&__wifi_client, ap, str(WIFI_PWD));
+    str_t pwd = str(WIFI_PWD);
+    code_t result = wifi_client_join_ap(&__wifi_client, ap, &pwd);
 
     if (result != CODE_SUCCESS) {
         error(CODE_ERROR, "failed to connect to wifi_access_point %s, retrying in %i sec", ap->ssid.text, TIMED_FUNC_DELAY_SEC);
@@ -74,6 +102,7 @@ static void __on_wifi_scan_finished(wifi_scanner_t *scanner) {
         os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
     }
 }
+
 static void __start_wifi_scan(void *state) {
     info("starting wifi scan");
     code_t result = wifi_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
@@ -83,6 +112,14 @@ static void __start_wifi_scan(void *state) {
     }
 }
 
+static void __wifi_client_connected(void *sender, void *args) {
+    wifi_client_t *client = sender;
+    debug("wifi client connected!");
+
+    os_clear_timed_funcs();
+
+    __make_http_req(&__http_client);
+}
 
 
 
@@ -119,22 +156,6 @@ static void __tcp_conn_connected(void *sender, void *args) {
 
 
 
-//======== HTTP_CLIENT ========//
-static void __make_http_req(void *state) {
-    http_client_get(&__http_client, "http://192.168.1.51:5000");
-}
-
-static void __wifi_client_connected(void *sender, void *args) {
-    wifi_client_t *client = sender;
-    debug("wifi client connected!");
-
-    os_clear_timed_funcs();
-
-    __make_http_req(&__http_client);
-}
-
-
-
 
 
 //======== MODULE ========//
@@ -165,21 +186,27 @@ code_t sensortive_init() {
 
     __init_syscomm();
 
-    debug("initializing wifi scanner");
+
+    debug("initializing network components");
     wifi_client_init(&__wifi_client);
-    event_subscribe(&__conn.on_state_changed, __tcp_conn_state_changed);
     event_subscribe(&__wifi_client.on_connected, __wifi_client_connected);
 
+
     tcp_conn_init(&__conn);
+    event_subscribe(&__conn.on_state_changed, __tcp_conn_state_changed);
     event_subscribe(&__conn.on_connected, __tcp_conn_connected);
 
-    http_client_init(&__http_client);
 
-    
-    wifi_scanner_init(&__wifi_scanner);
-    __wifi_scanner.config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
-    __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
-    __start_wifi_scan(&__wifi_scanner);
+    http_client_init(&__http_client);
+    event_subscribe(&__http_client.on_headers_received, __on_http_headers_received);
+    event_subscribe(&__http_client.on_content_received, __on_http_content_received);
+    event_subscribe(&__http_client.on_req_completed, __on_http_req_completed);
+
+
+    // wifi_scanner_init(&__wifi_scanner);
+    // __wifi_scanner.config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+    // __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
+    // __start_wifi_scan(&__wifi_scanner);
 
     return CODE_SUCCESS;
 }
@@ -194,6 +221,10 @@ code_t sensortive_get_streams(stream_t **send, stream_t **recv) {
 
 code_t sensortive_start() {
     // TODO: called on first frame when the module should start functioning
+    str_t ssid = str(WIFI_SSID);
+    str_t pwd = str(WIFI_PWD);
+    wifi_client_join(&__wifi_client, &ssid, &pwd, WIFI_AUTH_CAPS_WPA2);
+
     return CODE_SUCCESS;
 }
 
@@ -216,6 +247,12 @@ code_t sensortive_update() {
 
     if (__conn.state > TCP_CONN_STATE_DISCONNECTED) {
         tcp_conn_update(&__conn);
+    }
+
+    if (__http_client.req.state == HTTP_REQ_STATE_COMPLETED) {
+        debug("http request completed with content:\n%s", __http_client.req.content.text);
+        
+        os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     }
 
     return CODE_SUCCESS;

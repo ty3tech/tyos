@@ -1,4 +1,4 @@
-t3_add_board_specs(BOARD_PIN_COUNT 26)
+t3_add_board_specs(BOARD_PIN_COUNT 28)
 t3_add_board_specs(BOARD_ADC_COUNT 3)
 t3_add_board_specs(BOARD_DAC_COUNT 0)
 t3_add_board_specs(BOARD_UART_COUNT 2)

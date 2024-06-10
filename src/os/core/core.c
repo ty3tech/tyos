@@ -24,17 +24,17 @@ typedef struct {
     void *ptr;
 } mem_alloc_t;
 
-hashtable_t __allocs = {0};
-len_t __alloc_count = 0;
-len_t __free_count = 0;
+static hashtable_t __allocs = {0};
+static len_t __alloc_count = 0;
+static len_t __free_count = 0;
 
-int __allocated_total = 0;
-int __freed_total = 0;
-int __allocated_cur = 0;
+static int __allocated_total = 0;
+static int __freed_total = 0;
+static int __allocated_cur = 0;
 
-int __allocated_frame = 0;
-int __freed_frame = 0;
-int __frame_cur = 0;
+static int __allocated_frame = 0;
+static int __freed_frame = 0;
+static int __frame_cur = 0;
 
 static void __validate_allocs() {
     if ((__allocated_total - __freed_total) != __allocated_cur) {
@@ -100,7 +100,8 @@ static mem_alloc_t *__free_alloc(void *ptr, len_t size) {
 
         hashtable_remove(&__allocs, &ptr);
     } else {
-        warn("failed to find allocation for %p", ptr);
+        print_allocs_summary();
+        panic("failed to find allocation for %p", ptr);
     }
 }
 #endif
@@ -119,7 +120,8 @@ void *talloc(len_t size) {
 #endif
         // printf("CORE%i: allocated %i bytes. total=%ib, free=%i\n", get_core_num(), size, __allocated_total, __TOTAL_FREE - __allocated_total);
     } else {
-        raise_error_msgf("failed to allocate %i bytes!\n", size);
+        print_allocs_summary();
+        panic("failed to allocate %i bytes");
     }
 
 #if TRACK_ALLOCS
@@ -142,7 +144,9 @@ void tfree(void *obj, len_t size) {
         free(obj);
 #endif
     } else {
-        warn("attempted to free null pointer");
+        print_allocs_summary();
+        panic("attempted to free null pointer");
+        // warn("attempted to free null pointer");
     }
 }
 
@@ -209,12 +213,23 @@ code_t strla(str_t *self, const char *text, str_len_t len) {
         str_dispose(self);
     }
     
-    if (strempty(text) || len == 0) {
-        self->text = NULL;
-        self->len = 0;
-        self->null_term = false;
-        self->was_allocated = false;
-        return CODE_SUCCESS;
+    if (strempty(text)) {
+        if (len > 0) {
+            // create empty but allocated string of length len
+            self->text = talloc(sizeof(char) * (len + 1));
+            memset((void *)self->text, 0, len + 1);
+            self->len = len;
+            self->null_term = true;
+            self->was_allocated = true;
+            return CODE_SUCCESS;
+        } else {
+            // create empty string
+            self->text = NULL;
+            self->len = len;
+            self->null_term = false;
+            self->was_allocated = false;
+            return CODE_SUCCESS;
+        }
     }
 
     char *null_term = memchr(text, '\0', TEXT_LEN);
@@ -222,6 +237,7 @@ code_t strla(str_t *self, const char *text, str_len_t len) {
     self->text = text;
     self->null_term = (null_term != NULL);
     self->len = len;
+    self->was_allocated = false;
 
     if (null_term != NULL) {
         if ((null_term - text) != len) {
@@ -250,29 +266,6 @@ str_t strl(const char *text, str_len_t len) {
     } else {
         return result;
     }
-
-    // char *null_term = memchr(text, '\0', TEXT_LEN);
-
-    // str_t result = {
-    //     .text = text,
-    //     .null_term = (null_term != NULL),
-    //     .len = len,
-    //     .was_allocated = false
-    // };
-
-    // if (null_term != NULL) {
-    //     if ((null_term - text) != len) {
-    //         // string is not null terminated, or is a substring. copy into new buffer
-    //         char *buf = talloc(len + 1);
-    //         strncpy(buf, text, len);
-    //         buf[len] = '\0';
-    //         result.text = buf;
-    //         result.was_allocated = true;
-    //         // warn("string length %i does not match null terminator pos %i", len, null_term - text);
-    //     }
-    // }
-
-    // return result;
 }
 
 code_t stra(str_t *self, const char *text) {
@@ -297,6 +290,7 @@ code_t stra(str_t *self, const char *text) {
     self->text = text;
     self->null_term = true;
     self->len = null_term - text;
+    self->was_allocated = false;
 
     return CODE_SUCCESS;
 }
@@ -362,6 +356,7 @@ char *strclone(const char *src) {
 void str_dispose(str_t *str) {
     if (str->was_allocated) {
         tfree((void *)str->text, str->len);
+        str->was_allocated = false;
     }
     stra(str, NULL);
 }

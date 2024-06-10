@@ -1,17 +1,28 @@
 #include "t3/net/http.h"
+#include "t3/events.h"
+#include "t3/log.h"
+#include "t3/shared/hash.h"
 
 
 void http_req_init(http_req_t *self) {
     self->method = HTTP_METHOD_GET;
-    self->state = HTTP_REQ_UNSENT;
+    self->state = HTTP_REQ_STATE_UNSENT;
     url_init(&self->url);
-    stra(&self->headers, NULL);
+    http_headers_init(&self->headers);
+    // don't bother init headers, they are initialized in http_headers_parse
+    // http_headers_init(&self->headers);
+    // stra(&self->headers, NULL);
     stra(&self->content, NULL);
+    self->content_len = 0;
+    self->response_code = 0;
 }
 
 void http_client_init(http_client_t *self) {
     http_req_init(&self->req);
     self->impl = NULL;
+    event_init(&self->on_headers_received);
+    event_init(&self->on_content_received);
+    event_init(&self->on_req_completed);
 
     hal_http_client_init(self);
 }
@@ -120,4 +131,84 @@ code_t url_parse(const char *url, url_t *result) {
     }
 
     return CODE_SUCCESS;
+}
+
+
+
+void http_headers_init(http_headers_t *self) {
+    hashtable_reset(&self->table);
+    self->count = 0;
+}
+
+http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
+    if (hashtable_is_initialized(&self->table)) {
+        hashtable_dispose(&self->table);
+    }
+
+    len_t len = strlen(raw);
+
+    hashtable_init(&self->table, len, sizeof(char*), HASHTABLE_DEF_HASH_FN, hash_key_compare_by_ref, HASHTABLE_DEF_FLAGS);
+    self->count = 0;
+
+    char *start = strchr(raw, '\n') + 1; //skip past initial HTTP/1.1 200 OK
+    char *end = NULL;
+    char *name_str = NULL;
+    char *value_str = NULL;
+    
+    while (start != NULL) {
+        end = strchr(start, '\n');
+
+        if (end == NULL) {
+            warn("failed to properly find end of headers");
+            break;
+        }
+        if (end - start <= 1) {
+            // last header
+            break;
+        }
+
+        char *colon = strchr(start, ':');
+        if (colon == NULL) {
+            return NULL;
+        }
+
+        char *name = start;
+        char *value = colon + 1;
+
+        while (*name == ' ') {
+            name++;
+        }
+
+        while (*value == ' ') {
+            value++;
+        }
+
+        char *name_end = colon - 1;
+        char *value_end = end - 2; // rewind past \r\n
+
+        while (*name_end == ' ') {
+            name_end--;
+        }
+
+        while (*value_end == ' ') {
+            value_end--;
+        }
+
+        name_str = talloc(name_end - name + 1);
+        value_str = talloc(value_end - value + 1);
+        strncpy(name_str, name, name_end - name + 1);
+        strncpy(value_str, value, value_end - value + 1);
+
+        debug("parsed header [%s: %s]", name_str, value_str);
+
+        hashtable_insert(&self->table, (void*)name_str, (void*)value_str);
+
+        start = end + 1;
+        
+        self->count++;
+    }
+}
+
+http_header_t *http_header_read(http_headers_t *self, const char *name) {
+
 }

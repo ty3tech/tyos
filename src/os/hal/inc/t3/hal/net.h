@@ -2,7 +2,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/stream.h"
-
+#include "t3/shared/hash.h"
 
 
 
@@ -119,7 +119,8 @@ typedef struct {
 
 extern void hal_wifi_client_init(wifi_client_t *client);
 extern code_t hal_wifi_client_update(wifi_client_t *client);
-extern code_t hal_wifi_client_join(wifi_client_t *client, wifi_access_point_t *ap, str_t pwd);
+extern code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd);
+extern code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps);
 
 #endif
 
@@ -191,26 +192,70 @@ typedef struct {
     str_t fragment;
 } url_t;
 
+typedef unsigned int http_response_code_t;
+
+
+// TODO: decouple this from lwip and translate codes in hal?
 typedef enum {
-    HTTP_REQ_UNSENT = 0,
-    HTTP_REQ_SENT = 1,
-    HTTP_REQ_HEADERS_RECEIVED = 2,
-    HTTP_REQ_CONTENT_RECEIVED = 3,
-    HTTP_REQ_COMPLETED = 4,
-    HTTP_REQ_ERROR = 5,
+    /** File successfully received */
+    HTTP_REQ_ERR_NONE      = 0,
+    /** Unknown error */
+    HTTP_REQ_ERR_UNKNOWN   = 1,
+    /** Connection to server failed */
+    HTTP_REQ_ERR_CONNECT   = 2,
+    /** Failed to resolve server hostname */
+    HTTP_REQ_ERR_HOSTNAME  = 3,
+    /** Connection unexpectedly closed by remote server */
+    HTTP_REQ_ERR_CLOSED    = 4,
+    /** Connection timed out (server didn't respond in time) */
+    HTTP_REQ_ERR_TIMEOUT   = 5,
+    /** Server responded with an error code */
+    HTTP_REQ_ERR_SVR_RESP  = 6,
+    /** Local memory error */
+    HTTP_REQ_ERR_MEM       = 7,
+    /** Local abort */
+    HTTP_REQ_ERR_LOCAL_ABORT   = 8,
+    /** Content length mismatch */
+    HTTP_REQ_ERR_CONTENT_LEN = 9
+} http_req_err_t;
+
+typedef enum {
+    HTTP_REQ_STATE_UNSENT,
+    HTTP_REQ_STATE_RESOLVING,
+    HTTP_REQ_STATE_SENT,
+    HTTP_REQ_STATE_HEADERS_RECEIVED,
+    HTTP_REQ_STATE_CONTENT_RECEIVED,
+    HTTP_REQ_STATE_COMPLETED,
 } http_req_state_t;
+
+typedef struct {
+    str_t name;
+    str_t value;
+} http_header_t;
+
+typedef struct {
+    hashtable_t table;
+    len_t count;
+} http_headers_t;
 
 typedef struct {
     http_method_t method;
     url_t url;
-    str_t headers;
+    http_headers_t headers;
+    // str_t headers;
     str_t content;
+    len_t content_len;
+    http_response_code_t response_code;
     http_req_state_t state;
+    http_req_err_t error;
 } http_req_t;
 
 typedef struct {
     http_req_t req;
     void *impl;
+    event_t on_headers_received;
+    event_t on_content_received;
+    event_t on_req_completed;
 } http_client_t;
 
 

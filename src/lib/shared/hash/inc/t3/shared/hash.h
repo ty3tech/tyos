@@ -22,6 +22,7 @@ extern hash_key_comparer_t hash_key_compare_by_val;
 extern hash_key_comparer_t hash_key_default_compare;
 
 
+void hashtable_reset(hashtable_t *self);
 hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), hash_key_comparer_t cfunc, unsigned int flags);
 code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), hash_key_comparer_t cfunc, unsigned int flags);
 bool hashtable_is_initialized(hashtable_t *self);

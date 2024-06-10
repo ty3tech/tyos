@@ -6,20 +6,19 @@
 
 //**** ADC ****//
 void hal_adc_init(inst_num_t channel) {
-    adc_gpio_init(ADC_BASE_PIN + channel);
+    // TODO: should we be enabling all ADC by default? or leave them GPIO until specifically asked for as ADC?
+    // adc_gpio_init(ADC_BASE_PIN + channel);
 
-    adc_init();
+    // this happens in sys_init
+    // adc_init();
     
-    // if (!(adc_hw->cs & ADC_CS_READY_BITS)) {
-    //     adc_init();
-    // } else {
-    //     info("adc already initialized");
-    // }
-
-    hal_adc_select(channel);
+    // hal_adc_select(channel);
 }
 
 code_t hal_adc_select(inst_num_t channel) {
+    if (gpio_get_function(ADC_BASE_PIN + channel) != GPIO_FUNC_NULL) {
+        adc_gpio_init(ADC_BASE_PIN + channel);
+    }
     adc_select_input(channel);
     debug("adc input %i selected", channel);
 }

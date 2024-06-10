@@ -100,10 +100,10 @@ typedef char text_t[TEXT_LEN];
 
 typedef struct {
     const char *text;
-    union {
+    // union {
         str_len_t len;
         bool null_term; // only needs one or the other ??
-    };
+    // };
     bool was_allocated;
 } str_t;
 
