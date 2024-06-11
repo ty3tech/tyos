@@ -6,7 +6,7 @@
 
 
 
-#define LOG_DEF_BUFFER_SIZE 256
+#define LOG_DEF_BUFFER_SIZE 512
 #define DEF_LOG_SEVERITY LOG_DEBUG
 #define LOG_INDENT_CHARS "    "
 #define LOG_MAX_INDENT 24

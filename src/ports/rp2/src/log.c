@@ -101,9 +101,10 @@ code_t hal_log_write(log_writer_t *log) {
 
     log_write_worker_data_t *worker_data = talloc(sizeof(log_write_worker_data_t));
     worker_data->log = log;
-    size_t len = strlen(log->write_buffer) + 1; //include null terminator
-    worker_data->msg = talloc(sizeof(char) * len);
+    size_t len = strlen(log->write_buffer); 
+    worker_data->msg = talloc(sizeof(char) * (len + 1)); //include null terminator
     strncpy(worker_data->msg, log->write_buffer, len);
+    worker_data->msg[len] = '\0';
 
     worker->user_data = worker_data;
     

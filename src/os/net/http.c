@@ -29,6 +29,13 @@ void http_req_dispose(http_req_t *self) {
     self->state = HTTP_REQ_STATE_UNSENT;
 }
 
+void http_req_make(http_req_t *self, http_method_t method, const char *uri, const char *content) {
+    http_req_dispose(self);
+    self->method = method;
+    url_parse(uri, &self->url);
+}
+
+
 //======== HTTP_CLIENT ========//
 void http_client_init(http_client_t *self) {
     http_req_init(&self->req);
