@@ -201,7 +201,7 @@ void __spi_irq_rx_handler(spi_t *self) {
         byte_t *data = __spi_read_to_end(self, NULL, 0, &size, true);
         bytes_t rxdata = { data, size };
         event_emit(&self->irq_rx.on_trigger, &self->irq_rx, &rxdata);
-        tfree(data, sizeof(byte_t) * size);
+        tfree(data);
     }
 }
 

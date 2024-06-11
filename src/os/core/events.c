@@ -67,8 +67,8 @@ void event_dispose(event_t **event) {
 
         if (self != NULL) {
             // TODO: verify function pointer size should be size_t
-            tfree((*event)->callbacks, sizeof(event_callback_d) * self->subscribers);
-            tfree(self, sizeof(event_t));
+            tfree((*event)->callbacks);
+            tfree(self);
         }
         event = NULL;
     }
@@ -110,7 +110,7 @@ event_t *event_manager_add_event(event_manager_t *self, void *id) {
         self->count++;
         return event;
     } else {
-        tfree(event, sizeof(event_t));
+        tfree(event);
         error(CODE_KEY_EXISTS, "event_manager_add_event failed to add event for id %p", id);
         return NULL;
     }

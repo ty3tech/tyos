@@ -368,7 +368,7 @@ spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, floa
     if (try(spectrum_init(self, sample_rate, amplitude, idle_threshold, auto_compute))) {
         return self;
     } else {
-        tfree(self, sizeof(spectrum_analyzer_t));
+        tfree(self);
         return NULL;
     }
 }

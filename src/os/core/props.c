@@ -109,8 +109,8 @@ static void *__prop_clone(void *obj, bool deep) {
 
 static void __prop_dispose(void *impl) {
     prop_t *self = (prop_t *)impl;
-    tfree(self->name, strsize(self->name));
-    tfree(self->description, strsize(self->description));
+    tfree(self->name);
+    tfree(self->description);
 }
 
 static void __prop_reset(void *impl) {
@@ -180,8 +180,8 @@ static serialized_fields_t *__prop_group_get_fields(void *impl) {
 static void __prop_group_dispose(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     // TODO: free props array?
-    tfree(self->props, sizeof(prop_t *) * self->prop_count);
-    tfree(self->name, strsize(self->name));
+    tfree(self->props);
+    tfree(self->name);
 }
 
 static void __prop_group_copy(void *dest, void *src, bool deep) {

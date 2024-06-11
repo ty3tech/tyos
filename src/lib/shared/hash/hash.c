@@ -115,10 +115,10 @@ int hashtable_dispose_content(hashtable_t *self, bool free_keys, bool free_value
                     hashit_delete(self->impl, key);
 
                     if (free_keys) {
-                        tfree(key, 0);
+                        tfree(key);
                     } 
                     if (free_values && value != NULL) {
-                        tfree(value, 0);
+                        tfree(value);
                     }
                 }
             }

@@ -19,8 +19,8 @@ async_when_pending_worker_t *log_write_worker = NULL;
 static void __dispose_worker_data(async_when_pending_worker_t *worker) {
     if (worker->user_data != NULL) {
         log_write_worker_data_t *worker_data = worker->user_data;
-        tfree(worker_data->msg, strlen(worker_data->msg) + 1);
-        tfree(worker_data, sizeof(log_write_worker_data_t));
+        tfree(worker_data->msg);
+        tfree(worker_data);
         worker->user_data = NULL;
     }
     worker->work_pending = false;

@@ -223,5 +223,5 @@ void hal_pwm_deinit(pwmout_t *self) {
     }
     self->is_disposed = true;
     // TODO: free?
-    tfree(self, sizeof(pwmout_t));
+    tfree(self);
 }

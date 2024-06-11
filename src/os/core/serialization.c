@@ -47,13 +47,13 @@ static serializer_job_fields_t *__new_job_fields(serializer_t *self) {
 static serializer_job_fields_t * __dispose_job_fields(serializer_job_fields_t *job_fields) {
     if (job_fields != NULL) {
         if (job_fields->fields != NULL) {
-            tfree(job_fields->fields, sizeof(serialized_field_t*) * job_fields->count);
+            tfree(job_fields->fields);
             job_fields->fields = NULL; 
         }
 
         if (job_fields->parent != NULL) {
             serializer_job_fields_t *parent = job_fields->parent;
-            tfree(job_fields, sizeof(serializer_job_fields_t));
+            tfree(job_fields);
             return parent; 
         } else {
             // if parent was already null then we've reached the top of the hierarchy

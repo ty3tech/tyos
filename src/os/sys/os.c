@@ -272,7 +272,7 @@ len_t os_clear_timed_funcs() {
 
     while(func != NULL) {
         next = func->next;
-        tfree(func, sizeof(timed_func_t));
+        tfree(func);
         func = next;
         count++;
     }
@@ -311,7 +311,7 @@ code_t os_stop_timed_func(id32_t func_id) {
                 warn("timed function with id %u not removed", tf->id);
             }
 
-            tfree(tf, sizeof(timed_func_t));
+            tfree(tf);
             return CODE_SUCCESS;
         } else {
             prev = tf;
@@ -341,7 +341,7 @@ static void __exec_timed_funcs(frame_t frame) {
             } else {
                 __remove_timed_func(__exec_func);
 
-                tfree(__exec_func, sizeof(timed_func_t));
+                tfree(__exec_func);
             }
 
             __exec_func = NULL;
@@ -379,7 +379,7 @@ static void __exec_frame_funcs(frame_t frame) {
                 prev->next = ff->next;
             }
 
-            tfree(ff, sizeof(frame_func_t));
+            tfree(ff);
             ff = prev == NULL ? frame_funcs : prev->next;
         } else {
             prev = ff;

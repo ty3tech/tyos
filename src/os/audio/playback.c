@@ -111,7 +111,7 @@ void plugin_dispose(plugin_t *self) {
         self->dispose(self->impl);
     }
 
-    tfree(self, sizeof(plugin_t));
+    tfree(self);
 }
 
 

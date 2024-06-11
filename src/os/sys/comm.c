@@ -94,12 +94,12 @@ static void __syscomm_msg_dispose(void *impl) {
         warn("msg has unregistered type code: %i", msg->type); \
         if (!__msg_serializer.is_async) {
             // in async mode, base msg is stored in serializer buffer so we cant free it...
-            tfree(msg, sizeof(syscomm_msg_t));
+            tfree(msg);
         }
     } else {
         debug("disposing syscomm message, id=%i, type=%i", msg->id, msg->type);
         def->runtime->disposable.dispose(msg);
-        tfree(msg, def->runtime->type_size);
+        tfree(msg);
 
         // if (!__msg_serializer.is_async) {
             // in async mode, base msg is stored in serializer buffer so we cant free it...
@@ -157,7 +157,7 @@ static syscomm_msg_t *__dequeue_msg(syscomm_msg_queue_t **queue) {
         *queue = current->next;
         current->msg = NULL;
         current->next = NULL;
-        tfree(current, sizeof(syscomm_msg_queue_t));
+        tfree(current);
 
         return msg;
     }
@@ -181,7 +181,7 @@ static syscomm_msg_t *__dequeue_msg_by_id(syscomm_msg_queue_t *queue, syscomm_ms
                 }
                 current->msg = NULL;
                 current->next = NULL;
-                tfree(current, sizeof(syscomm_msg_queue_t));
+                tfree(current);
                 return msg;
             } else {
                 prev = current;

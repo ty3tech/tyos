@@ -396,7 +396,7 @@ void intervals_dispose(scale_intervals_t **intervals) {
     if (intervals) {
         scale_intervals_t *self = *intervals;
         if (self) {
-            tfree(self, sizeof(scale_intervals_t));
+            tfree(self);
         }
         intervals = NULL;
     }
@@ -407,7 +407,7 @@ void scale_dispose(music_scale_t **scale) {
         music_scale_t *self = *scale;
         if (self) {
             intervals_dispose(&self->intervals);
-            tfree(self, sizeof(music_scale_t));
+            tfree(self);
         }
         scale = NULL;
     }

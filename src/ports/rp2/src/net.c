@@ -498,7 +498,7 @@ static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_co
 
     rp2_http_client_t *impl = client->impl;
     impl->pending_events |= HTTP_EVENT_REQ_COMPLETED;
-    // event_emit(&client->on_req_completed, client, &client->req);
+    event_emit(&client->on_req_completed, client, &client->req);
 }
 
 static err_t __on_http_content(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
@@ -519,7 +519,7 @@ static err_t __on_http_content(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, 
 
     rp2_http_client_t *impl = client->impl;
     impl->pending_events |= HTTP_EVENT_CONTENT_RECEIVED;
-    // event_emit(&client->on_content_received, client, &client->req.content);
+    event_emit(&client->on_content_received, client, &client->req.content);
 
     return ERR_OK;
 }
@@ -550,7 +550,7 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
 
     rp2_http_client_t *impl = client->impl;
     impl->pending_events |= HTTP_EVENT_HEADERS_RECEIVED;
-    // event_emit(&client->on_headers_received, client, &client->req.headers);
+    event_emit(&client->on_headers_received, client, &client->req.headers);
 
     return ERR_OK;
 }
@@ -632,21 +632,21 @@ code_t hal_http_client_get(http_client_t *client, const char *url_str) {
 }
 
 void hal_http_client_update(http_client_t *client) {
-    rp2_http_client_t *impl = client->impl;
-    if (impl->pending_events & HTTP_EVENT_REQ_COMPLETED) {
-        event_emit(&client->on_req_completed, client, &client->req);
-        impl->pending_events &= ~HTTP_EVENT_REQ_COMPLETED;
-    }
+    // rp2_http_client_t *impl = client->impl;
+    // if (impl->pending_events & HTTP_EVENT_REQ_COMPLETED) {
+    //     event_emit(&client->on_req_completed, client, &client->req);
+    //     impl->pending_events &= ~HTTP_EVENT_REQ_COMPLETED;
+    // }
 
-    if (impl->pending_events & HTTP_EVENT_HEADERS_RECEIVED) {
-        event_emit(&client->on_headers_received, client, &client->req.headers);
-        impl->pending_events &= ~HTTP_EVENT_HEADERS_RECEIVED;
-    }
+    // if (impl->pending_events & HTTP_EVENT_HEADERS_RECEIVED) {
+    //     event_emit(&client->on_headers_received, client, &client->req.headers);
+    //     impl->pending_events &= ~HTTP_EVENT_HEADERS_RECEIVED;
+    // }
 
-    if (impl->pending_events & HTTP_EVENT_CONTENT_RECEIVED) {
-        event_emit(&client->on_content_received, client, &client->req.content);
-        impl->pending_events &= ~HTTP_EVENT_CONTENT_RECEIVED;
-    }
+    // if (impl->pending_events & HTTP_EVENT_CONTENT_RECEIVED) {
+    //     event_emit(&client->on_content_received, client, &client->req.content);
+    //     impl->pending_events &= ~HTTP_EVENT_CONTENT_RECEIVED;
+    // }
 }
 
 

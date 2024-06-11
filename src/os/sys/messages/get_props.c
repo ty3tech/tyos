@@ -57,8 +57,8 @@ static void __dispose(void *impl) {
     }
     
 
-    tfree(self->groups, sizeof(prop_group_t) * self->group_count);
-    tfree(self->props, sizeof(prop_t) * self->prop_count);
+    tfree(self->groups);
+    tfree(self->props);
 }
 
 static void *__clone(void *obj, bool deep) {

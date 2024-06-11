@@ -73,7 +73,7 @@ static void __track_alloc(void *ptr, len_t size) {
     hashtable_insert(&__allocs, ptr, alloc);
 }
 
-static mem_alloc_t *__free_alloc(void *ptr, len_t size) {
+static mem_alloc_t *__free_alloc(void *ptr) {
     mem_alloc_t *alloc;
 
     // TODO: should we bother checking hashtable_is_init or assume it is, 
@@ -85,17 +85,10 @@ static mem_alloc_t *__free_alloc(void *ptr, len_t size) {
 #if TRACK_ALLOC_BEFORE
     // alloc data is stored before the ptr
     if (hashtable_try_get(&__allocs, ptr - sizeof(mem_alloc_t), (void**)&alloc) && alloc != NULL) {
+        free(ptr - sizeof(mem_alloc_t));
 #else
     // alloc data is stored after the ptr
     if (hashtable_try_get(&__allocs, ptr, (void**)&alloc) && alloc != NULL) {
-#endif
-        if (alloc->size != size) {
-            warn("freed size %i does not match allocated size %i for obj %p", size, alloc->size, ptr);
-        }
-        
-#if TRACK_ALLOC_BEFORE
-        free(ptr - sizeof(mem_alloc_t));
-#else
         free(ptr);
 #endif
         __free_count++;
@@ -171,10 +164,10 @@ void *talloc(len_t size) {
 }
 
 // TODO: get rid of size here?
-void tfree(void *obj, len_t size) {
+void tfree(void *obj) {
     if (obj != NULL) {
 #if TRACK_ALLOCS
-        __free_alloc(obj, size);
+        __free_alloc(obj);
 #else
         free(obj);
 #endif
@@ -391,7 +384,7 @@ char *strclone(const char *src) {
 
 void str_dispose(str_t *str) {
     if (str->was_allocated) {
-        tfree((void *)str->text, str->len + 1);
+        tfree((void *)str->text);
         str->was_allocated = false;
     }
     stra(str, NULL);

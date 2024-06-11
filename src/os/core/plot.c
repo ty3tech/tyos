@@ -128,7 +128,7 @@ void plot_add_pts(plot_t *self, uint8_t len, plot_pt_t pts[]) {
 }
 
 void plot_clear(plot_t *self) {
-    tfree(self->pts, sizeof(plot_pt_t) * self->size);
+    tfree(self->pts);
     self->pts = NULL;
     self->size = 0;
     plot_calc_range(self);
@@ -177,7 +177,7 @@ void plot_dispose(plot_t **plot) {
         plot_t *self = *plot;
         if (self) {
             plot_clear(self);
-            tfree(self, sizeof(plot_t));
+            tfree(self);
         }
         plot = NULL;
     }

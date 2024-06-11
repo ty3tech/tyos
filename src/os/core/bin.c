@@ -200,8 +200,8 @@ bytes_t *bytes_view(bytes_t *self, len_t start, len_t end) {
 int bytes_free(bytes_t *self) {
     if (self != NULL) {
         int freed = self->size + sizeof(bytes_t);
-        tfree(self->buf, self->size);
-        tfree(self, sizeof(bytes_t));
+        tfree(self->buf);
+        tfree(self);
         return freed;
     } else {
         return CODE_NULL_REF;

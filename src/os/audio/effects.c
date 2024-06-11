@@ -133,7 +133,7 @@ void __envelope_update(plugin_t *plugin, audio_player_t *player, sound_t *sound)
 void __envelope_dispose(void *impl) {
     if (impl) {
         envelope_plugin_t *self = (envelope_plugin_t*)impl;
-        tfree(self, sizeof(envelope_plugin_t));
+        tfree(self);
     }
 }
 
@@ -199,7 +199,7 @@ void __chorus_update(plugin_t *plugin, audio_player_t *player, sound_t *sound) {
 void __chorus_dispose(void *impl) {
     if (impl) {
         chorus_plugin_t *self = (chorus_plugin_t*)impl;
-        tfree(self, sizeof(chorus_plugin_t));
+        tfree(self);
     }
 }
 
@@ -243,7 +243,7 @@ chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, fl
 void __autotune_dispose(void *impl) {
     if (impl) {
         autotune_plugin_t *self = (autotune_plugin_t*)impl;
-        tfree(self, sizeof(autotune_plugin_t));
+        tfree(self);
     }
 }
 

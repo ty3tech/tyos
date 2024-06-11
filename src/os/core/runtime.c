@@ -30,7 +30,7 @@ bool runtime_obj_dispose(runtime_obj_t *self) {
         if (self->runtime->disposable.dispose != NULL) {
             self->runtime->disposable.dispose(self->impl);
         }
-        tfree(self, sizeof(runtime_obj_t));
+        tfree(self);
         return true;
     } else {
         return false;
