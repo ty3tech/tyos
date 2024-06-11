@@ -113,7 +113,9 @@
 			"system_error": "c",
 			"array": "c",
 			"tuple": "c",
-			"utility": "c"
+			"utility": "c",
+			"async_context_threadsafe_background.h": "c",
+			"cmath": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

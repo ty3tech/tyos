@@ -242,13 +242,20 @@ typedef struct {
     http_method_t method;
     url_t url;
     http_headers_t headers;
-    // str_t headers;
+    // TODO: move some fields over to http_response?
     str_t content;
     len_t content_len;
     http_response_code_t response_code;
     http_req_state_t state;
     http_req_err_t error;
 } http_req_t;
+
+typedef struct {
+    http_headers_t headers;
+    str_t content;
+    len_t content_len;
+    http_response_code_t status_code;
+} http_respose_t;
 
 typedef struct {
     http_req_t req;
@@ -261,3 +268,4 @@ typedef struct {
 
 extern void hal_http_client_init(http_client_t *self);
 extern code_t hal_http_client_get(http_client_t *self, const char *uri);
+extern void hal_http_client_update(http_client_t *self);

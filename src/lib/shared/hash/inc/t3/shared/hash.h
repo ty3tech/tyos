@@ -33,6 +33,7 @@ void *hashtable_get(hashtable_t *self, void *key);
 bool hashtable_contains_key(hashtable_t *self, void *key);
 bool hashtable_try_get(hashtable_t *self, void *key, void **value);
 int hashtable_dispose(hashtable_t *self);
+int hashtable_dispose_content(hashtable_t *self, bool free_keys, bool free_values, bool free_hashtable);
 /* Accesors */
 void **hashtable_keys(hashtable_t *self);
 void **hashtable_values(hashtable_t *self);

@@ -6,9 +6,7 @@
 #include "t3/hal/time.h"
 
 #define HZ_PER_S 60
-#ifndef HAL_TICKS_PER_SEC
-#define HAL_TICKS_PER_SEC 1000000
-#endif
+
 
 typedef float freq_base_t;
 #if OS_CAPS_CORE_PLOT
@@ -29,13 +27,6 @@ typedef struct {
 } prec_freq_t;
 
 
-typedef enum {
-    TIME_PREC_S = 1,
-    TIME_PREC_MS = 1000,
-    TIME_PREC_US = 1000000, 
-    TIME_PREC_TICKS = HAL_TICKS_PER_SEC,
-    TIME_PREC_NS = 1000000000,
-} time_prec_t;
 
 typedef struct {
     time_base_t base;
@@ -47,18 +38,7 @@ typedef struct {
     ticks_t length;
 } timespan_t;
 
-typedef struct {
-    time_prec_t prec;
-    ticks_t start;
-    ticks_t ticks;
-    ticks_t stop;
-    frame_t last_frame;
-    frame_t cur_frame;
-    ticks_t elapsed_ticks;
-    time_base_t elapsed;
-    time_base_t total_elapsed;
-    bool is_running;
-} stopwatch_t;
+
 
 typedef struct {
     char *name;

@@ -4,6 +4,8 @@
 #include <assert.h>
 #include <stdarg.h>
 
+
+
 #define LOG_DEF_BUFFER_SIZE 256
 #define DEF_LOG_SEVERITY LOG_DEBUG
 #define LOG_INDENT_CHARS "    "
@@ -13,8 +15,7 @@ const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
 
 
 log_writer_t def_log = { .sev_thresh = DEF_LOG_SEVERITY, .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
-char bin_buf[LOG_DEF_BUFFER_SIZE];
-bool __locked = false;
+// bool __locked = false;
 
 static char *LOG_TAG_DEBUG = "DEBUG";
 static char *LOG_TAG_INFO = "INFO";
@@ -62,6 +63,8 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
     }
 #endif
 
+    hal_log_init(log);
+
     return log;
 }
 
@@ -72,19 +75,19 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     // }
     // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
-    __locked = true;
-    
-    static int len;
-    char *tag = log->prefix;
-    // static time_base_t time;
+    // __locked = true;
 
     if (log == NULL) {
         log = __validate_def_log();
     }
-
+    
     if (severity < log->sev_thresh) {
         return;
     }
+
+    static int len;
+    char *tag = log->prefix;
+    // static time_base_t time;
 
     if (msg == NULL) {
         msg = "(empty msg)";
@@ -138,17 +141,19 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     pbuf += len;
     log->write_buffer[pbuf] = 0;
 
-    event_emit(&log->on_before_write, log, log->write_buffer);
-    
-    printf("%s\r\n", log->write_buffer);
-        
-    event_emit(&log->on_write, log, log->write_buffer);
+    hal_log_write(log);
 
-    log->log_counter++;
+    // event_emit(&log->on_before_write, log, log->write_buffer);
+    
+    // printf("%s\r\n", log->write_buffer);
+        
+    // event_emit(&log->on_write, log, log->write_buffer);
+
+    // log->log_counter++;
 
     va_end(valist);
 
-    __locked = false;
+    // __locked = false;
 }
 
 void log_indent_to(log_writer_t *log, short indent_to) {
@@ -182,7 +187,7 @@ void log_debug(log_writer_t *log, char *msg, ...) {
 void debug(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_write(&def_log, LOG_DEBUG, 0, msg, valist);
+    log_write(NULL, LOG_DEBUG, 0, msg, valist);
 }
 
 void log_info(log_writer_t *log, char *msg, ...) {
@@ -194,7 +199,7 @@ void log_info(log_writer_t *log, char *msg, ...) {
 void info(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_write(&def_log, LOG_INFO, 0, msg, valist);
+    log_write(NULL, LOG_INFO, 0, msg, valist);
 }
 
 void log_warn(log_writer_t *log, char *msg, ...) {
@@ -206,7 +211,7 @@ void log_warn(log_writer_t *log, char *msg, ...) {
 void warn(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_write(&def_log, LOG_WARN, 0, msg, valist);
+    log_write(NULL, LOG_WARN, 0, msg, valist);
 }
 
 code_t log_error(log_writer_t *log, code_t code, char *msg, ...) {
@@ -219,7 +224,7 @@ code_t log_error(log_writer_t *log, code_t code, char *msg, ...) {
 code_t error(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_write(&def_log, LOG_ERROR, code, msg, valist);
+    log_write(NULL, LOG_ERROR, code, msg, valist);
     return code;
 }
 
@@ -233,10 +238,11 @@ code_t log_fatal(log_writer_t *log, code_t code, char *msg, ...) {
 code_t fatal(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_write(&def_log, LOG_FATAL, code, msg, valist);
+    log_write(NULL, LOG_FATAL, code, msg, valist);
     return code;
 }
 
+char bin_buf[LOG_DEF_BUFFER_SIZE];
 char *bin(int b, unsigned char bits) {
     char end = bits - 1;
     for (int i = end; i >= 0; i--) {

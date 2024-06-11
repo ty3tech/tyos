@@ -1,5 +1,6 @@
 #include "t3/shared/hash.h"
 
+
 static int __key_compare_by_ref(void *a, void *b) {
     return (unsigned int*)a - (unsigned int*)b;
 }
@@ -57,11 +58,19 @@ code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize,
 }
     
 int hashtable_insert(hashtable_t *self, void *key, void *data) {
-    return hashit_insert(self->impl, key, data);
+    int result = hashit_insert(self->impl, key, data);
+    if (result == 0) {
+        self->count++;
+    }
+    return result;
 }
 
 int hashtable_remove(hashtable_t *self, void *key) {
-    return hashit_delete(self->impl, key);
+    int result = hashit_delete(self->impl, key);
+    if (result == 0) {
+        self->count--;
+    }
+    return result;
 }
 
 int hashtable_replace(hashtable_t *self, void *key, void *newvalue) {
@@ -82,10 +91,46 @@ bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
     return *value != NULL;
 }
 
+// TODO: change these int returns to code_t and translate
 int hashtable_dispose(hashtable_t *self) {
     int result = hashit_destroy(self->impl);
     hashtable_reset(self);
     return result;
+}
+
+int hashtable_dispose_content(hashtable_t *self, bool free_keys, bool free_values, bool free_hashtable) {
+    if (self == NULL) {
+        return CODE_NULL_REF;
+    }
+
+    if (self->count > 0) {
+        void **keys = hashit_getkeys(self->impl);
+
+        if (keys != NULL) {
+            for (len_t i = 0; i < self->count; i++) {
+                void *key = keys[i];
+                if (key != NULL) {
+                    void *value = hashtable_get(self, key);
+
+                    hashit_delete(self->impl, key);
+
+                    if (free_keys) {
+                        tfree(key, 0);
+                    } 
+                    if (free_values && value != NULL) {
+                        tfree(value, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    if (free_hashtable) {
+        return hashtable_dispose(self);
+    } else {
+        self->count = 0;
+        return CODE_SUCCESS;
+    }
 }
 
 void **hashtable_keys(hashtable_t *self) {

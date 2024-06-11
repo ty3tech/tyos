@@ -496,7 +496,9 @@ static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_co
         error(CODE_ERROR, "http_client_result non-success httpc_result: %d", client->req.error);
     }
 
-    event_emit(&client->on_req_completed, client, &client->req);
+    rp2_http_client_t *impl = client->impl;
+    impl->pending_events |= HTTP_EVENT_REQ_COMPLETED;
+    // event_emit(&client->on_req_completed, client, &client->req);
 }
 
 static err_t __on_http_content(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
@@ -513,7 +515,11 @@ static err_t __on_http_content(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, 
         }
     }
 
-    event_emit(&client->on_content_received, client, &client->req.content);
+    // pbuf_free(p);
+
+    rp2_http_client_t *impl = client->impl;
+    impl->pending_events |= HTTP_EVENT_CONTENT_RECEIVED;
+    // event_emit(&client->on_content_received, client, &client->req.content);
 
     return ERR_OK;
 }
@@ -540,7 +546,11 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
 
     http_headers_parse(&client->req.headers, hdr_str);
 
-    event_emit(&client->on_headers_received, client, &client->req.headers);
+    // pbuf_free(hdr);
+
+    rp2_http_client_t *impl = client->impl;
+    impl->pending_events |= HTTP_EVENT_HEADERS_RECEIVED;
+    // event_emit(&client->on_headers_received, client, &client->req.headers);
 
     return ERR_OK;
 }
@@ -557,6 +567,7 @@ void hal_http_client_init(http_client_t *client) {
 #endif
 
     rp2_client->connection = NULL;
+    rp2_client->pending_events = 0;
 
     client->impl = rp2_client;
 }
@@ -564,6 +575,8 @@ void hal_http_client_init(http_client_t *client) {
 static code_t __http_client_get(http_client_t *client) {
     ip_addr_t ip_addr = { .addr = client->req.url.ip4_addr };
     rp2_http_client_t *impl = client->impl;
+    impl->pending_events = 0;
+
 
     cyw43_arch_lwip_begin();
     err_t err = httpc_get_file(&ip_addr, client->req.url.port, client->req.url.path.text, 
@@ -582,6 +595,10 @@ static code_t __http_client_get(http_client_t *client) {
 }
 
 code_t hal_http_client_get(http_client_t *client, const char *url_str) {
+    if (client->req.state != HTTP_REQ_STATE_UNSENT) {
+        http_req_dispose(&client->req);
+    }
+    
     code_t result = url_parse(url_str, &client->req.url);
     if (result != CODE_SUCCESS) {
         return error(result, "failed to parse url: %s", url_str);
@@ -614,6 +631,23 @@ code_t hal_http_client_get(http_client_t *client, const char *url_str) {
     return __http_client_get(client);
 }
 
+void hal_http_client_update(http_client_t *client) {
+    rp2_http_client_t *impl = client->impl;
+    if (impl->pending_events & HTTP_EVENT_REQ_COMPLETED) {
+        event_emit(&client->on_req_completed, client, &client->req);
+        impl->pending_events &= ~HTTP_EVENT_REQ_COMPLETED;
+    }
+
+    if (impl->pending_events & HTTP_EVENT_HEADERS_RECEIVED) {
+        event_emit(&client->on_headers_received, client, &client->req.headers);
+        impl->pending_events &= ~HTTP_EVENT_HEADERS_RECEIVED;
+    }
+
+    if (impl->pending_events & HTTP_EVENT_CONTENT_RECEIVED) {
+        event_emit(&client->on_content_received, client, &client->req.content);
+        impl->pending_events &= ~HTTP_EVENT_CONTENT_RECEIVED;
+    }
+}
 
 
 

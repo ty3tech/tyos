@@ -29,7 +29,7 @@ typedef struct __irq {
     irq_handler_t handler;
     impl_t impl;
     // TODO: hal shouldn't be allowed to reference core directly
-    struct __event_t on_trigger;
+    event_t on_trigger;
 } irq_t;
 
 

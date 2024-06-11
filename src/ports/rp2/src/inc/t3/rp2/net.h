@@ -9,11 +9,18 @@
 
 #define IP_ADDR_T 1
 
+typedef enum {
+    HTTP_EVENT_NONE = 0,
+    HTTP_EVENT_HEADERS_RECEIVED = 1,
+    HTTP_EVENT_CONTENT_RECEIVED = 2,
+    HTTP_EVENT_REQ_COMPLETED = 4,
+} rp2_http_pending_events_t;
 
 typedef struct {
     http_client_t *base;
     httpc_connection_t settings;
     httpc_state_t *connection;
+    rp2_http_pending_events_t pending_events;
 } rp2_http_client_t;
 
 typedef enum {

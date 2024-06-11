@@ -28,7 +28,7 @@ id32_t __restart_func_id = 0;
 
 //======== HTTP_CLIENT ========//
 static void __make_http_req(void *state) {
-    http_client_get(&__http_client, "http://192.168.1.51:5000");
+    http_client_get(&__http_client, "http://192.168.1.52:5000");
 }
 
 
@@ -247,6 +247,10 @@ code_t sensortive_update() {
 
     if (__conn.state > TCP_CONN_STATE_DISCONNECTED) {
         tcp_conn_update(&__conn);
+    }
+
+    if (__http_client.req.state > HTTP_REQ_STATE_UNSENT) {
+        http_client_update(&__http_client);
     }
 
     if (__http_client.req.state == HTTP_REQ_STATE_COMPLETED) {

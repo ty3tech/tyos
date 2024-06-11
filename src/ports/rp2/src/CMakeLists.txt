@@ -31,16 +31,12 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     hardware_watchdog
     hardware_dma
     hardware_divider
+    hardware_exception
     pico_multicore
 
-    # pico_lwip
-    # pico_cyw43_arch
-    # cyw43_driver_picow
+    pico_async_context_threadsafe_background
     pico_cyw43_arch_lwip_threadsafe_background
     pico_lwip_http
-    # pico_cyw43_arch_lwip_poll
-    # pico_lwip_mbedtls
-    # pico_mbedtls
 
     t3_hal
     t3_core 

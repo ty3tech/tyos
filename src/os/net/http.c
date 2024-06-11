@@ -4,10 +4,12 @@
 #include "t3/shared/hash.h"
 
 
+//======== HTTP_REQ ========//
 void http_req_init(http_req_t *self) {
     self->method = HTTP_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
     url_init(&self->url);
+    http_headers_init(&self->headers);
     // http_headers_init(&self->headers);
     // don't bother init headers, they are initialized in http_headers_parse
     // http_headers_init(&self->headers);
@@ -19,9 +21,7 @@ void http_req_init(http_req_t *self) {
 
 void http_req_dispose(http_req_t *self) {
     url_dispose(&self->url);
-    if (hashtable_is_initialized(&self->headers.table)) {
-        hashtable_dispose(&self->headers.table);
-    }
+    http_headers_dispose(&self->headers);
     self->headers.count = 0;
     str_dispose(&self->content);
     self->content_len = 0;
@@ -29,6 +29,7 @@ void http_req_dispose(http_req_t *self) {
     self->state = HTTP_REQ_STATE_UNSENT;
 }
 
+//======== HTTP_CLIENT ========//
 void http_client_init(http_client_t *self) {
     http_req_init(&self->req);
     self->impl = NULL;
@@ -43,10 +44,15 @@ code_t http_client_get(http_client_t *self, const char *uri) {
     hal_http_client_get(self, uri);
 }
 
+void http_client_update(http_client_t *self) {
+    hal_http_client_update(self);
+}
 
 
 
 
+
+//======== URL ========//
 void url_init(url_t *url) {
     url->scheme = NET_SCHEME_HTTP;
     url->host = STR_EMPTY;
@@ -147,15 +153,23 @@ code_t url_parse(const char *url, url_t *result) {
 
 
 
+
+
+//======== HTTP_HEADERS ========//
 void http_headers_init(http_headers_t *self) {
-    hashtable_reset(&self->table);
+    hashtable_init(&self->table, 192, sizeof(char*), HASHTABLE_DEF_HASH_FN, hash_key_compare_by_ref, HASHTABLE_DEF_FLAGS);
+    self->count = 0;
+}
+
+void http_headers_dispose(http_headers_t *self) {
+    if (hashtable_is_initialized(&self->table)) {
+        hashtable_dispose_content(&self->table, true, true, false);
+    }
     self->count = 0;
 }
 
 http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
-    if (hashtable_is_initialized(&self->table)) {
-        hashtable_dispose(&self->table);
-    }
+    http_headers_dispose(self);
 
     len_t len = strlen(raw);
 

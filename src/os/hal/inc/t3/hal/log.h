@@ -1,0 +1,33 @@
+#pragma once
+
+
+#include "t3/hal/core.h"
+#include "t3/hal/time.h"
+
+
+typedef enum {
+    LOG_DEBUG = 0,
+    LOG_INFO = 1,
+    LOG_WARN = 2,
+    LOG_ERROR = 3,
+    LOG_FATAL = 4
+} log_severity_t;
+
+typedef struct {
+    log_severity_t sev_thresh;
+    bool assert_on_crit;
+    bool log_timestamp;
+#ifdef HAL_CAPS_TIME
+    stopwatch_t *clock;
+#endif
+    char *write_buffer;
+    char *prefix;
+    short indent;
+    unsigned int log_counter;
+    event_t on_before_write;
+    event_t on_write;
+} log_writer_t;
+
+
+void hal_log_init(log_writer_t *log);
+code_t hal_log_write(log_writer_t *log);
