@@ -19,6 +19,15 @@ bool http_is_complete(stream_t *content) {
 
 
 //======== HTTP_REQUEST ========//
+static void __http_req_dispose(void *impl) {
+    http_req_t *self = impl;
+    url_dispose(&self->url);
+    http_headers_dispose(&self->headers);
+    self->headers.count = 0;
+    bin_stream_dispose(&self->content, true);
+    self->state = HTTP_REQ_STATE_UNSENT;
+}
+
 void http_req_init(http_req_t *self) {
     self->method = HTTP_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
@@ -32,11 +41,7 @@ void http_req_init(http_req_t *self) {
 }
 
 void http_req_dispose(http_req_t *self) {
-    url_dispose(&self->url);
-    http_headers_dispose(&self->headers);
-    self->headers.count = 0;
-    bin_stream_dispose(&self->content, true);
-    self->state = HTTP_REQ_STATE_UNSENT;
+    __http_req_dispose(self);
 }
 
 void http_req_make(http_req_t *self, http_method_t method, const char *uri, const char *content) {
@@ -68,14 +73,15 @@ void http_rsp_init_content(http_rsp_t *self, len_t content_len) {
 
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {
     bin_writer_t *writer = self->content.output;
-    if (writer->pos + chunk_size > writer->len) {
-        self->content.write(&self->content, pdata, writer->len - writer->pos);
+    if (writer->pos + chunk_size > writer->data->size) {
+        self->content.write(&self->content, pdata, writer->data->size - writer->pos);
         return error(CODE_OVERFLOW, "received more content than specified in content_len");
     } else {
         self->content.write(&self->content, pdata, chunk_size);
         return CODE_SUCCESS;
     }
 }
+
 
 
 
@@ -98,6 +104,11 @@ code_t http_client_get(http_client_t *self, const char *uri) {
 
 void http_client_update(http_client_t *self) {
     hal_http_client_update(self);
+}
+
+void http_client_dispose_req(http_client_t *self) {
+    http_req_dispose(&self->req);
+    http_rsp_dispose(&self->rsp);
 }
 
 

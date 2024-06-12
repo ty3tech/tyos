@@ -25,9 +25,9 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->can_seek = stream_caps_false;
     self->read_byte = NULL;
     self->write_byte = NULL;
-    self->read = &stream_read;
+    self->read = stream_read;
     self->read_to_end = stream_read_to_end;
-    self->write = &stream_write;
+    self->write = stream_write;
     self->seek = NULL;
     self->impl = NULL;
     self->state = STREAM_STATE_UNINITIALIZED;
@@ -64,12 +64,12 @@ __attribute__((weak)) code_t stream_read(stream_t *stream, void *pdata, len_t si
     return ret;
 }
 
-byte_t *stream_read_to_end(stream_t *stream) {
+__attribute__((weak)) byte_t *stream_read_to_end(stream_t *stream) {
     byte_t *data = NULL;
     len_t size = 0;
     code_t ret = CODE_SUCCESS;
     while (stream->can_read(stream)) {
-        byte_t *new_data = realloc(data, size + 1);
+        byte_t *new_data = trealloc(data, size + 1);
         if (new_data == NULL) {
             free(data);
             return NULL;
@@ -82,7 +82,7 @@ byte_t *stream_read_to_end(stream_t *stream) {
         }
         size++;
     }
-    byte_t *new_data = realloc(data, size + 1);
+    byte_t *new_data = trealloc(data, size + 1);
     if (new_data == NULL) {
         free(data);
         return NULL;

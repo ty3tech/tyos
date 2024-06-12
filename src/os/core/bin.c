@@ -138,10 +138,10 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
 
 
 //////////////////////// BYTES_T ////////////////////////
-const bytes_t BYTES_EMPTY = { .buf = NULL, .size = 0 };
+static bytes_t BYTES_EMPTY = { .buf = NULL, .size = 0 };
 
 
-__attribute__((malloc, malloc(bytes_free, 1)))
+// __attribute__((malloc, malloc(bytes_dispose, 1)))
 bytes_t *bytes_alloc(size_t len) {
     if (len == 0) {
         // return null?
@@ -164,7 +164,11 @@ void bytes_init(bytes_t *bytes, byte_t *buf, len_t len) {
 }
 
 code_t bytes_realloc(bytes_t *self, len_t new_len) {
-    byte_t *new_buf = trealloc(self->buf == &BYTES_EMPTY ? NULL : self->buf, new_len);
+    if (self == NULL || self == &BYTES_EMPTY) {
+        return CODE_NULL_REF;
+    }
+
+    byte_t *new_buf = trealloc(self->buf, new_len);
     if (new_buf != NULL) {
         self->buf = new_buf;
         self->size = new_len;
@@ -204,18 +208,16 @@ bytes_t *bytes_view(bytes_t *self, len_t start, len_t end) {
     return NULL;
 }
 
-int bytes_free(bytes_t *self) {
-    if (self != NULL) {
-        if (self == &BYTES_EMPTY) {
-            return 0;
-        }
-        int freed = self->size + sizeof(bytes_t);
-        tfree(self->buf);
-        tfree(self);
-        return freed;
-    } else {
-        return CODE_NULL_REF;
+void bytes_dispose(void *impl) {
+    if (impl == NULL) return;
+
+    bytes_t *self = impl;
+    if (self == &BYTES_EMPTY) {
+        return;
     }
+
+    tfree(self->buf);
+    tfree(self);
 }
 
 
@@ -333,7 +335,8 @@ void bin_reader_dispose(void *impl) {
     if (impl == NULL) return;
 
     bin_reader_t *self = impl;
-    tfree(self->data);
+    bytes_dispose(self->data);
+    self->data = NULL;
     tfree(self);
 }
 
@@ -422,11 +425,11 @@ static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
         code_t result = bin_read_into(reader, pdata, size);
         stream->state = STREAM_STATE_IDLE;
 
-        bin_writer_t *writer = stream->output;
-        if (writer != NULL && writer->data == reader->data) {
-            writer->len = reader->len;
-            writer->pos = reader->pos;
-        }
+        // bin_writer_t *writer = stream->output;
+        // if (writer != NULL && writer->data == reader->data) {
+        //     writer->len = reader->len;
+        //     writer->pos = reader->pos;
+        // }
         
         return result;
     } else {
@@ -434,8 +437,29 @@ static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
     }
 }
 
+static byte_t *__bin_stream_read_to_end(stream_t *stream) {
+    if (!stream->can_read(stream)) {
+        return NULL;
+    }
+    bin_reader_t *reader = stream->input;
+    if (reader != NULL) {
+        // TODO: assume we want to read the entire stream? or always go from current pos?
+        if (stream->can_seek(stream)) {
+            stream->seek(stream, 0, NULL);
+        }
+        stream->state = STREAM_STATE_READING;
+        // TODO: return a copy of the data?
+        // byte_t *data = bytes_view(reader->data, reader->pos, reader->len)->buf;
+        byte_t *data = reader->data->buf;
+        stream->state = STREAM_STATE_IDLE;
+        return data;
+    } else {
+        return NULL;
+    }
+}
+
 static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
-    bin_writer_t *writer = stream->input;
+    bin_writer_t *writer = stream->output;
     if (writer != NULL) {
         stream->state = STREAM_STATE_WRITING;
         code_t result = bin_write(writer, pdata, size);
@@ -444,7 +468,7 @@ static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
         bin_reader_t *reader = stream->output;
         if (reader != NULL && reader->data == writer->data) {
             reader->len = writer->len;
-            reader->pos = writer->pos;
+            // reader->pos = writer->pos;
         }
         
         return result;
@@ -551,19 +575,17 @@ void bin_stream_dispose(stream_t *stream, bool keep_stream) {
 
         if (reader != NULL && writer != NULL && reader->data == writer->data) {
             // shared buffer
-            if (reader->data != NULL) {
-                tfree(reader->data);
-            }
+            bytes_dispose(reader->data);
             reader->data = NULL;
             writer->data = NULL;
         } else {
             // individual buffers
             if (reader != NULL) {
-                tfree(reader->data);
+                bytes_dispose(reader->data);
                 reader->data = NULL;
             }
             if (writer != NULL) {
-                tfree(writer->data);
+                bytes_dispose(writer->data);
                 writer->data = NULL;
             }
         }
@@ -589,14 +611,15 @@ void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_w
     stream_init(stream);
     stream->input = reader;
     stream->output = writer;
-    stream->read_byte = &__bin_stream_read_byte;
-    stream->write_byte = &__bin_stream_write_byte;
-    stream->read = &__bin_stream_read;
-    stream->write = &__bin_stream_write;
-    stream->can_read = &__bin_stream_can_read;
-    stream->can_write = &__bin_stream_can_write;
-    stream->can_seek = &__bin_stream_can_seek;
-    stream->seek = &__bin_stream_seek;
+    stream->read_byte = __bin_stream_read_byte;
+    stream->write_byte = __bin_stream_write_byte;
+    stream->read = __bin_stream_read;
+    stream->read_to_end = __bin_stream_read_to_end;
+    stream->write = __bin_stream_write;
+    stream->can_read = __bin_stream_can_read;
+    stream->can_write = __bin_stream_can_write;
+    stream->can_seek = __bin_stream_can_seek;
+    stream->seek = __bin_stream_seek;
     stream->state = STREAM_STATE_INITIALIZED;
 }
 

@@ -255,8 +255,8 @@ code_t sensortive_update() {
 
     if (__http_client.req.state == HTTP_REQ_STATE_COMPLETED) {
         
-        debug("http request completed with content:\n%s", __http_client.req.content.read_to_end(&__http_client.req.content));
-        http_req_dispose(&__http_client.req);
+        debug("http request completed with content:\n%s", __http_client.rsp.content.read_to_end(&__http_client.rsp.content));
+        http_client_dispose_req(&__http_client);
         os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     }
 

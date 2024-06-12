@@ -103,7 +103,7 @@ extern code_t bytes_realloc(bytes_t *self, len_t new_len);
 extern code_t bytes_grow(bytes_t *self, len_t add_len);
 extern code_t bytes_shrink(bytes_t *self, len_t sub_len);
 bytes_t *bytes_view(bytes_t *self, len_t start, len_t end);
-extern int bytes_free(bytes_t *self);
+void bytes_dispose(void *impl);
 
 
 
