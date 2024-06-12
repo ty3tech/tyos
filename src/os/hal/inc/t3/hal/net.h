@@ -224,6 +224,7 @@ typedef enum {
     HTTP_REQ_STATE_RESOLVING,
     HTTP_REQ_STATE_SENT,
     HTTP_REQ_STATE_HEADERS_RECEIVED,
+    HTTP_REQ_STATE_CONTENT_RECEIVING,
     HTTP_REQ_STATE_CONTENT_RECEIVED,
     HTTP_REQ_STATE_COMPLETED,
 } http_req_state_t;
@@ -239,26 +240,30 @@ typedef struct {
 } http_headers_t;
 
 typedef struct {
+    http_headers_t headers;
     http_method_t method;
     url_t url;
-    http_headers_t headers;
     // TODO: move some fields over to http_response?
-    str_t content;
-    len_t content_len;
-    http_response_code_t response_code;
+    stream_t content;
     http_req_state_t state;
     http_req_err_t error;
 } http_req_t;
 
+// TODO: base class for http request/response? unnecessary?
 typedef struct {
     http_headers_t headers;
-    str_t content;
-    len_t content_len;
+    stream_t content;
+} http_msg_t;
+
+typedef struct {
+    http_headers_t headers;
+    stream_t content;
     http_response_code_t status_code;
-} http_respose_t;
+} http_rsp_t;
 
 typedef struct {
     http_req_t req;
+    http_rsp_t rsp;
     void *impl;
     event_t on_headers_received;
     event_t on_content_received;

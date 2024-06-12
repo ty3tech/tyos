@@ -4,7 +4,7 @@
 #include "t3/events.h"
 
 
-__attribute((weak)) code_t hal_tcp_conn_init(tcp_conn_t *self) {
+__attribute__((weak)) code_t hal_tcp_conn_init(tcp_conn_t *self) {
     return CODE_SUCCESS;
 }
 

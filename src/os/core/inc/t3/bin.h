@@ -115,34 +115,33 @@ len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
 len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);
 char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
 
-code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue);
-bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype);
-
 bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_reader_t *bin_reader_from(bin_writer_t *writer);
-bin_writer_t *bin_writer_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
-bin_writer_t *bin_writer_from(bin_reader_t *reader);
-
 void bin_reader_init(bin_reader_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
-void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
-
 void bin_reader_reset(bin_reader_t *self, len_t len);
-void bin_writer_reset(bin_writer_t *self, len_t len);
-
 bytes_t *bin_read(bin_reader_t *self, len_t size);
 code_t bin_read_into(bin_reader_t *self, void *buf, len_t size);
 code_t bin_read_byte_into(bin_reader_t *self, byte_t *out);
 code_t bin_read_uint32(bin_reader_t *self, int *out);
 code_t bin_read_int32(bin_reader_t *self, int *out);
+void bin_reader_dispose(void *impl);
+code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue);
+bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype);
 
+bin_writer_t *bin_writer_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
+bin_writer_t *bin_writer_from(bin_reader_t *reader);
+void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
+void bin_writer_reset(bin_writer_t *self, len_t len);
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size);
 code_t bin_write_byte(bin_writer_t *self, byte_t value);
+void bin_writer_dispose(void *impl);
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool async);
 void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
 void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior);
 void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
-
+void bin_stream_change_buffers(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
+void bin_stream_dispose(stream_t *stream, bool keep_stream);
 
 ring_buffer_t *ring_buffer_create(len_t size, bytes_t *buf);
 void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf);

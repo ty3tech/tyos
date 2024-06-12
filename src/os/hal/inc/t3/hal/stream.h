@@ -49,6 +49,7 @@ typedef struct __stream {
     stream_read_byte_t read_byte; // TODO: should these be read/write, or send/receive?
     stream_write_byte_t write_byte;
     stream_read_t read;
+    byte_t *(*read_to_end)(struct __stream *stream);
     stream_write_t write;
     code_t(*seek)(struct __stream *stream, len_t pos, void *pout);
     // TODO: seek

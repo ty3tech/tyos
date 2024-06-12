@@ -36,7 +36,7 @@ unsigned ip_htonl(unsigned n)
 #endif /* lwip_htonl */
 
 
-__attribute((weak)) code_t ip_addr_parse(str_t ip_str, unsigned *addr) {
+__attribute__((weak)) code_t ip_addr_parse(str_t ip_str, unsigned *addr) {
   unsigned int val;
   unsigned char base;
   char c;

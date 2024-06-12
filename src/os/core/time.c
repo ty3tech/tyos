@@ -52,7 +52,7 @@ time_base_t from_ticks(ticks_t ticks, time_prec_t prec) {
     return (ticks_t)time_convert(ticks, TIME_PREC_TICKS, prec);
 }
 
-__attribute((weak)) ticks_t get_ticks() {
+__attribute__((weak)) ticks_t get_ticks() {
     return hal_get_ticks();
     // return get_absolute_time()._private_us_since_boot;
 }

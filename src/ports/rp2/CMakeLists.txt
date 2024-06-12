@@ -2,6 +2,7 @@ beginsection("PORTS_RP2")
 
 t3_find_var(PICO_BOARD)
 
+t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/lib)
 t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/src)
 
 function(rp2_config_exe exe_target)

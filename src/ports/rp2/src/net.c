@@ -480,12 +480,12 @@ static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_co
     debug("http_result %d %d %d %d", httpc_result, rx_content_len, srv_res, err);
     
     http_client_t *client = arg;
-    client->req.response_code = srv_res;
+    client->rsp.status_code = srv_res;
     client->req.error = __get_http_error(httpc_result);
     client->req.state = HTTP_REQ_STATE_COMPLETED;
 
-    if (rx_content_len != client->req.content_len) {
-        warn("rx content-len %d does not match header content-len %d", rx_content_len, client->req.content_len);
+    if (!http_is_complete(&client->rsp.content)) {
+        warn("rx content-len %d does not match header content-len %d", rx_content_len, http_get_content_len(&client->rsp.content));
     }
 
     if (err != ERR_OK) {
@@ -503,23 +503,22 @@ static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_co
 
 static err_t __on_http_content(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
     http_client_t *client = arg;
-    client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVED;
+    client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVING;
 
-    if (client->req.content_len > 0) {
-        strla(&client->req.content, NULL, client->req.content_len);
-        len_t len = 0;
+    for (struct pbuf *q = p; q != NULL; q = q->next) {
+        http_rsp_receive_content(&client->rsp, q->payload, q->len);
+    }
 
-        for (struct pbuf *q = p; q != NULL; q = q->next) {
-            memcpy(((void*)client->req.content.text) + len, q->payload, q->len);
-            len += q->len;
-        }
+    if (http_is_complete(&client->rsp.content)) {
+        rp2_http_client_t *impl = client->impl;
+        impl->pending_events |= HTTP_EVENT_CONTENT_RECEIVED;
+        debug("http_content_done %d");
+        event_emit(&client->on_content_received, client, &client->req.content);
+    } else {
+        warn("http_content_partial");
     }
 
     // pbuf_free(p);
-
-    rp2_http_client_t *impl = client->impl;
-    impl->pending_events |= HTTP_EVENT_CONTENT_RECEIVED;
-    event_emit(&client->on_content_received, client, &client->req.content);
 
     return ERR_OK;
 }
@@ -529,7 +528,7 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
 
     http_client_t *client = arg;
     client->req.state = HTTP_REQ_STATE_HEADERS_RECEIVED;
-    client->req.content_len = content_len;
+    http_rsp_init_content(&client->rsp, content_len);
 
     char hdr_str[hdr_len];
 
@@ -544,13 +543,13 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
         warn("did not receive full headers, hdr_len=%d, copied=%d", hdr_len, len);
     }
 
-    http_headers_parse(&client->req.headers, hdr_str);
+    http_headers_parse(&client->rsp.headers, hdr_str);
 
     // pbuf_free(hdr);
 
     rp2_http_client_t *impl = client->impl;
     impl->pending_events |= HTTP_EVENT_HEADERS_RECEIVED;
-    event_emit(&client->on_headers_received, client, &client->req.headers);
+    event_emit(&client->on_headers_received, client, &client->rsp.headers);
 
     return ERR_OK;
 }

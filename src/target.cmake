@@ -252,9 +252,20 @@ if (NOT TARGET _t3_targets_marker)
     endmacro()
 
 
+    # creates a headers lib and impl lib, optionally with custom sources and lib name
+    # ARG0: prefix - prefix for the lib name, i.e. t3, shared, etc. 
+    # ARG1 (optional): lib_name - name of the lib. [default: CMAKE_CURRENT_LIST_DIR]
+    # ARG2 (optional): lib_src_path - the root src path of the lib. [default: CMAKE_CURRENT_LIST_DIR]
+    # ARG3 (optional): impl_sources - list of src files. can also be defined in outer scope. [default: all source files in lib_src_path]
     macro(t3_create_lib prefix)
         # extract_name_path(lib_name lib_src_path ${ARGV})
         
+        if (${ARGC} GREATER 3)
+            foreach (i IN RANGE 3 ${ARGC})
+                list(APPEND impl_sources ${ARGV${i}})
+            endforeach()
+        endif()
+
         if (${ARGC} LESS 3)
             set(lib_src_path ${CMAKE_CURRENT_LIST_DIR})
         else()

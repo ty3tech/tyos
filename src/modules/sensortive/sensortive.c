@@ -39,12 +39,12 @@ static void __on_http_headers_received(void *sender, void *args) {
 
 static void __on_http_content_received(void *sender, void *args) {
     http_client_t *client = sender;
-    debug("__on_http_content_received len=%d", client->req.content_len);
+    debug("__on_http_content_received len=%d", http_get_content_len(&client->rsp.content));
 }
 
 static void __on_http_req_completed(void *sender, void *args) {
     http_client_t *client = sender;
-    debug("__on_http_req_completed response_code=%d, err=%d", client->req.response_code, client->req.error);
+    debug("__on_http_req_completed response_code=%d, err=%d", client->rsp.status_code, client->req.error);
 }
 
 
@@ -254,7 +254,8 @@ code_t sensortive_update() {
     }
 
     if (__http_client.req.state == HTTP_REQ_STATE_COMPLETED) {
-        debug("http request completed with content:\n%s", __http_client.req.content.text);
+        
+        debug("http request completed with content:\n%s", __http_client.req.content.read_to_end(&__http_client.req.content));
         http_req_dispose(&__http_client.req);
         os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     }

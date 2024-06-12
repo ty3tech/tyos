@@ -36,7 +36,8 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
 
     pico_async_context_threadsafe_background
     pico_cyw43_arch_lwip_threadsafe_background
-    pico_lwip_http
+    rp2_lwip_http_client
+    # pico_lwip_http
 
     t3_hal
     t3_core 

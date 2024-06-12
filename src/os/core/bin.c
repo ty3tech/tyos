@@ -138,8 +138,15 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
 
 
 //////////////////////// BYTES_T ////////////////////////
+const bytes_t BYTES_EMPTY = { .buf = NULL, .size = 0 };
+
+
 __attribute__((malloc, malloc(bytes_free, 1)))
 bytes_t *bytes_alloc(size_t len) {
+    if (len == 0) {
+        // return null?
+        return &BYTES_EMPTY;
+    }
     bytes_t *bytes = talloc(sizeof(bytes_t));
     bytes_init(bytes, talloc(sizeof(byte_t) * len), len);
     return bytes;
@@ -157,7 +164,7 @@ void bytes_init(bytes_t *bytes, byte_t *buf, len_t len) {
 }
 
 code_t bytes_realloc(bytes_t *self, len_t new_len) {
-    byte_t *new_buf = trealloc(self->buf, new_len);
+    byte_t *new_buf = trealloc(self->buf == &BYTES_EMPTY ? NULL : self->buf, new_len);
     if (new_buf != NULL) {
         self->buf = new_buf;
         self->size = new_len;
@@ -199,6 +206,9 @@ bytes_t *bytes_view(bytes_t *self, len_t start, len_t end) {
 
 int bytes_free(bytes_t *self) {
     if (self != NULL) {
+        if (self == &BYTES_EMPTY) {
+            return 0;
+        }
         int freed = self->size + sizeof(bytes_t);
         tfree(self->buf);
         tfree(self);
@@ -319,6 +329,14 @@ code_t bin_read_byte_into(bin_reader_t *self, byte_t *out) {
     return bin_read_into(self, out, 1);
 }
 
+void bin_reader_dispose(void *impl) {
+    if (impl == NULL) return;
+
+    bin_reader_t *self = impl;
+    tfree(self->data);
+    tfree(self);
+}
+
 
 
 //////////////////////// BIN_WRITER ////////////////////////
@@ -386,6 +404,14 @@ code_t bin_write_byte(bin_writer_t *self, byte_t value) {
     return bin_write(self, &value, 1);
 }
 
+void bin_writer_dispose(void *impl) {
+    if (impl == NULL) return;
+
+    bin_writer_t *self = impl;
+    tfree(self->data);
+    tfree(self);
+}
+
 
 
 //////////////////////// BIN_STREAM ////////////////////////
@@ -449,6 +475,19 @@ static bool __bin_stream_can_seek(stream_t *stream) {
     return stream->input != NULL;
 }
 
+static void __bin_stream_dispose(void *impl) {
+    if (impl == NULL) return;
+
+    stream_t *stream = impl;
+
+    bin_reader_dispose(stream->input);
+    bin_writer_dispose(stream->output);
+
+    stream->input = NULL;
+    stream->output = NULL;
+    tfree(stream);
+}
+
 static code_t __bin_stream_seek(stream_t *stream, len_t pos, void *pout) {
     bin_reader_t *reader = stream->input;
     if (reader != NULL) {
@@ -503,6 +542,47 @@ void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *wr
     }
 
     bin_stream_init_from_readers(stream, reader, writer, bounds_behavior);
+}
+
+void bin_stream_dispose(stream_t *stream, bool keep_stream) {
+    if (keep_stream) {
+        bin_reader_t *reader = stream->input;
+        bin_writer_t *writer = stream->output;
+
+        if (reader != NULL && writer != NULL && reader->data == writer->data) {
+            // shared buffer
+            if (reader->data != NULL) {
+                tfree(reader->data);
+            }
+            reader->data = NULL;
+            writer->data = NULL;
+        } else {
+            // individual buffers
+            if (reader != NULL) {
+                tfree(reader->data);
+                reader->data = NULL;
+            }
+            if (writer != NULL) {
+                tfree(writer->data);
+                writer->data = NULL;
+            }
+        }
+    } else {
+        __bin_stream_dispose(stream);
+    }
+}
+
+void bin_stream_change_buffers(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+    bin_reader_t *reader = stream->input;
+    bin_writer_t *writer = stream->output;
+    if (reader->data != NULL || writer->data != NULL) {
+        bin_stream_dispose(stream, true);
+    }
+    if (write_or_null_buf == NULL) {
+        write_or_null_buf = read_or_shared_buf;
+    }
+    bin_reader_init(reader, read_or_shared_buf, 0, bounds_behavior);
+    bin_writer_init(writer, write_or_null_buf, 0, bounds_behavior);
 }
 
 void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {

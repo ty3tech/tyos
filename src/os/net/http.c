@@ -4,7 +4,21 @@
 #include "t3/shared/hash.h"
 
 
-//======== HTTP_REQ ========//
+//======== HTTP_REQUEST/RESPONSE SHARED ========//
+len_t http_get_content_len(stream_t *content) {
+    bin_writer_t *writer = content->output;
+    return writer->len;
+}
+
+bool http_is_complete(stream_t *content) {
+    bin_writer_t *writer = content->output;
+    return writer->pos == writer->len;
+}
+
+
+
+
+//======== HTTP_REQUEST ========//
 void http_req_init(http_req_t *self) {
     self->method = HTTP_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
@@ -14,18 +28,14 @@ void http_req_init(http_req_t *self) {
     // don't bother init headers, they are initialized in http_headers_parse
     // http_headers_init(&self->headers);
     // stra(&self->headers, NULL);
-    stra(&self->content, NULL);
-    self->content_len = 0;
-    self->response_code = 0;
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
 void http_req_dispose(http_req_t *self) {
     url_dispose(&self->url);
     http_headers_dispose(&self->headers);
     self->headers.count = 0;
-    str_dispose(&self->content);
-    self->content_len = 0;
-    self->response_code = 0;
+    bin_stream_dispose(&self->content, true);
     self->state = HTTP_REQ_STATE_UNSENT;
 }
 
@@ -36,9 +46,44 @@ void http_req_make(http_req_t *self, http_method_t method, const char *uri, cons
 }
 
 
+
+//======== HTTP_RESPONSE ========//
+void http_rsp_init(http_rsp_t *self) {
+    self->status_code = 0;
+    http_headers_init(&self->headers);
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
+}
+
+void http_rsp_dispose(http_rsp_t *self) {
+    http_headers_dispose(&self->headers);
+    self->headers.count = 0;
+    bin_stream_dispose(&self->content, true);
+    self->status_code = 0;
+}
+
+void http_rsp_init_content(http_rsp_t *self, len_t content_len) {
+    bin_stream_dispose(&self->content, true);
+    bin_stream_change_buffers(&self->content, bytes_alloc(content_len), NULL, DATABOUNDS_EXPAND);
+}
+
+code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {
+    bin_writer_t *writer = self->content.output;
+    if (writer->pos + chunk_size > writer->len) {
+        self->content.write(&self->content, pdata, writer->len - writer->pos);
+        return error(CODE_OVERFLOW, "received more content than specified in content_len");
+    } else {
+        self->content.write(&self->content, pdata, chunk_size);
+        return CODE_SUCCESS;
+    }
+}
+
+
+
+
 //======== HTTP_CLIENT ========//
 void http_client_init(http_client_t *self) {
     http_req_init(&self->req);
+    http_rsp_init(&self->rsp);
     self->impl = NULL;
     event_init(&self->on_headers_received);
     event_init(&self->on_content_received);

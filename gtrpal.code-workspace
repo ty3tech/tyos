@@ -115,7 +115,10 @@
 			"tuple": "c",
 			"utility": "c",
 			"async_context_threadsafe_background.h": "c",
-			"cmath": "c"
+			"cmath": "c",
+			"string": "c",
+			"string_view": "c",
+			"http.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true
