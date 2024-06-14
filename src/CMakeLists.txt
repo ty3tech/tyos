@@ -11,6 +11,8 @@ include(target.cmake)
 include(configure.cmake)
 include(execute.cmake)
 
+t3_add_defs("DEBUG=1")
+
 string(TOUPPER $ENV{GTRPAL_PRESET} SYSENV_NAME)
 t3_add_defs(SYSENV=SYSENV_${SYSENV_NAME})
 

@@ -184,12 +184,12 @@ typedef enum {
 
 typedef struct {
     net_scheme_t scheme;
-    str_t host;
+    char *host;
     ipv4_addr_t ip4_addr;
     net_port_t port;
-    str_t path;
-    str_t query;
-    str_t fragment;
+    char *path;
+    char *query;
+    char *fragment;
 } url_t;
 
 typedef unsigned int http_response_code_t;
@@ -237,6 +237,7 @@ typedef struct {
 typedef struct {
     hashtable_t table;
     len_t count;
+    len_t size;
 } http_headers_t;
 
 typedef struct {
@@ -272,5 +273,5 @@ typedef struct {
 
 
 extern void hal_http_client_init(http_client_t *self);
-extern code_t hal_http_client_get(http_client_t *self, const char *uri);
+extern code_t hal_http_client_send(http_client_t *self);
 extern void hal_http_client_update(http_client_t *self);

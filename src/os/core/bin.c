@@ -141,7 +141,7 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
 static bytes_t BYTES_EMPTY = { .buf = NULL, .size = 0 };
 
 
-// __attribute__((malloc, malloc(bytes_dispose, 1)))
+__attribute__((malloc, malloc(bytes_dispose, 1)))
 bytes_t *bytes_alloc(size_t len) {
     if (len == 0) {
         // return null?
@@ -161,6 +161,8 @@ bytes_t *bytes_wrap(byte_t *buf, len_t len) {
 void bytes_init(bytes_t *bytes, byte_t *buf, len_t len) {
     bytes->buf = buf;
     bytes->size = len;
+    // TODO: assume we want to 0 out the buffer?
+    memset(buf, 0, len);
 }
 
 code_t bytes_realloc(bytes_t *self, len_t new_len) {
@@ -628,6 +630,7 @@ void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
         error(CODE_INVALID_PARAM, "bin_stream_init_from_rbuf: reader bounds_behavior=%i != writer bounds_behavior=%i", rbuf->reader.bounds_behavior, rbuf->writer.bounds_behavior);
     }
     bin_stream_init_from_readers(stream, &rbuf->reader, &rbuf->writer, rbuf->reader.bounds_behavior);
+    stream->impl = rbuf;
 }
 
 

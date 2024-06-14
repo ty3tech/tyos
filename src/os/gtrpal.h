@@ -19,9 +19,10 @@ extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 extern void *talloc(len_t size);
 extern void *trealloc(void *obj, len_t size);
-extern void tfree(void *obj);
+extern void *tfree(void *obj);
+extern void *tryfree(void *obj);
 extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
-void print_allocs_summary();
+void __print_allocs_summary();
 void report_frame_allocs(frame_t frame);
 
 

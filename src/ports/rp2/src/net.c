@@ -30,6 +30,8 @@ code_t rp2_net_init() {
 
     cyw43_arch_enable_sta_mode();
 
+    dns_init();
+
     debug("cyw43_arch initialized");
     
     return CODE_SUCCESS;
@@ -230,7 +232,6 @@ code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, s
         *client->ap = *ap;
 
         client->state = WIFI_CLIENT_STATE_CONNECTED;
-        dns_init();
 
         event_emit(&client->on_connected, client, NULL);
         
@@ -497,6 +498,10 @@ static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_co
     }
 
     rp2_http_client_t *impl = client->impl;
+    if (impl->settings.headers != NULL) {
+        tryfree(impl->settings.headers);
+        impl->settings.headers = NULL;
+    }
     impl->pending_events |= HTTP_EVENT_REQ_COMPLETED;
     event_emit(&client->on_req_completed, client, &client->req);
 }
@@ -559,6 +564,7 @@ void hal_http_client_init(http_client_t *client) {
     rp2_http_client_t *rp2_client = talloc(sizeof(rp2_http_client_t));
     rp2_client->settings.use_proxy = false;
     rp2_client->settings.proxy_port = 0;
+    rp2_client->settings.headers = NULL;
     rp2_client->settings.result_fn = __on_http_result;
     rp2_client->settings.headers_done_fn = __on_http_headers;
 #if LWIP_ALTCP
@@ -576,49 +582,49 @@ static code_t __http_client_get(http_client_t *client) {
     rp2_http_client_t *impl = client->impl;
     impl->pending_events = 0;
 
+    impl->settings.headers = http_headers_print(&client->req.headers);
 
     cyw43_arch_lwip_begin();
-    err_t err = httpc_get_file(&ip_addr, client->req.url.port, client->req.url.path.text, 
+    err_t err = httpc_get_file(&ip_addr, client->req.url.port, client->req.url.path, 
         &impl->settings, __on_http_content, client, &impl->connection);
     cyw43_arch_lwip_end();
 
+    static char url[256];
+    url_print(client->req.url, url);
 
     if (err == ERR_OK) {
         client->req.state = HTTP_REQ_STATE_SENT;
-        debug("http_client GET %s", url_print(client->req.url).text);
+        
+        debug("http_client GET %s", url);
         return CODE_SUCCESS;
     } else {
         client->req.state = HTTP_REQ_STATE_UNSENT;
-        return error(CODE_ERROR, "http_client failed to connect to %s with err: %d", url_print(client->req.url).text, err);
+        return error(CODE_ERROR, "http_client failed to connect to %s with err: %d", url, err);
     }
 }
 
-code_t hal_http_client_get(http_client_t *client, const char *url_str) {
-    if (client->req.state != HTTP_REQ_STATE_UNSENT) {
-        http_req_dispose(&client->req);
-    }
-    
-    code_t result = url_parse(url_str, &client->req.url);
-    if (result != CODE_SUCCESS) {
-        return error(result, "failed to parse url: %s", url_str);
-    }
-
+code_t hal_http_client_send(http_client_t *client) {
     ip_addr_t ip_addr;
     err_t err;
     rp2_http_client_t *impl = client->impl;
+
+    if (client->req.method == HTTP_METHOD_GET) {
+        // get, post, etc.
+    }
     
+    // TODO: move dns code to t3/net lib
     if (client->req.url.ip4_addr == IP_ADDR_EMPTY) {
-        if (ip4addr_aton(client->req.url.host.text, &ip_addr)) {
+        if (ip4addr_aton(client->req.url.host, &ip_addr)) {
             client->req.url.ip4_addr = ip_addr.addr;
         } else {
             callback.type = DNS_CALLBACK_HTTP_GET;
             callback.args = client;
             client->req.state = HTTP_REQ_STATE_RESOLVING;
             cyw43_arch_lwip_begin();
-            err = dns_gethostbyname(client->req.url.host.text, &ip_addr, __dns_found_callback, &callback);
+            err = dns_gethostbyname(client->req.url.host, &ip_addr, __dns_found_callback, &callback);
             cyw43_arch_lwip_end();
             if (err != ERR_OK) {
-                return error(CODE_ERROR, "http_client failed to parse ip address or resolve hostname: %s", client->req.url.host.text);
+                return error(CODE_ERROR, "http_client failed to parse ip address or resolve hostname: %s", client->req.url.host);
             } else {
                 return CODE_SUCCESS;
             }

@@ -19,18 +19,25 @@ bool http_is_complete(stream_t *content) {
 
 
 //======== HTTP_REQUEST ========//
-static void __http_req_dispose(void *impl) {
-    http_req_t *self = impl;
+static void __http_req_reset(http_req_t *self) {
+    bin_stream_dispose(&self->content, true);
+    self->state = HTTP_REQ_STATE_UNSENT;
+    self->error = HTTP_REQ_ERR_NONE;
+}
+
+static void __http_req_clear(http_req_t *self) {
+    __http_req_reset(self);
     url_dispose(&self->url);
     http_headers_dispose(&self->headers);
     self->headers.count = 0;
-    bin_stream_dispose(&self->content, true);
-    self->state = HTTP_REQ_STATE_UNSENT;
+    self->method = HTTP_METHOD_GET;
 }
 
 void http_req_init(http_req_t *self) {
     self->method = HTTP_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
+    self->error = HTTP_REQ_ERR_NONE;
+    self->method = HTTP_METHOD_GET;
     url_init(&self->url);
     http_headers_init(&self->headers);
     // http_headers_init(&self->headers);
@@ -40,12 +47,8 @@ void http_req_init(http_req_t *self) {
     bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
-void http_req_dispose(http_req_t *self) {
-    __http_req_dispose(self);
-}
-
 void http_req_make(http_req_t *self, http_method_t method, const char *uri, const char *content) {
-    http_req_dispose(self);
+    __http_req_clear(self);
     self->method = method;
     url_parse(uri, &self->url);
 }
@@ -53,18 +56,19 @@ void http_req_make(http_req_t *self, http_method_t method, const char *uri, cons
 
 
 //======== HTTP_RESPONSE ========//
+static void __http_rsp_reset(http_rsp_t *self) {
+    http_headers_dispose(&self->headers);
+    self->headers.count = 0;
+    bin_stream_dispose(&self->content, true);
+    self->status_code = 0;
+}
+
 void http_rsp_init(http_rsp_t *self) {
     self->status_code = 0;
     http_headers_init(&self->headers);
     bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
-void http_rsp_dispose(http_rsp_t *self) {
-    http_headers_dispose(&self->headers);
-    self->headers.count = 0;
-    bin_stream_dispose(&self->content, true);
-    self->status_code = 0;
-}
 
 void http_rsp_init_content(http_rsp_t *self, len_t content_len) {
     bin_stream_dispose(&self->content, true);
@@ -98,17 +102,34 @@ void http_client_init(http_client_t *self) {
     hal_http_client_init(self);
 }
 
-code_t http_client_get(http_client_t *self, const char *uri) {
-    hal_http_client_get(self, uri);
+code_t http_client_send(http_client_t *self) {
+    hal_http_client_send(self);
+}
+
+code_t http_client_get(http_client_t *self, const char *url) {
+    if (self->req.state != HTTP_REQ_STATE_UNSENT) {
+        http_client_reset(self, true);
+    }
+
+    code_t result = url_parse(url, &self->req.url);
+    if (result != CODE_SUCCESS) {
+        return error(result, "failed to parse url: %s", url);
+    }
+
+    return http_client_send(self);
 }
 
 void http_client_update(http_client_t *self) {
     hal_http_client_update(self);
 }
 
-void http_client_dispose_req(http_client_t *self) {
-    http_req_dispose(&self->req);
-    http_rsp_dispose(&self->rsp);
+void http_client_reset(http_client_t *self, bool clear_req) {
+    __http_rsp_reset(&self->rsp);
+    if (clear_req) {
+        __http_req_clear(&self->req);
+    } else {
+        __http_req_reset(&self->req);
+    }
 }
 
 
@@ -118,11 +139,11 @@ void http_client_dispose_req(http_client_t *self) {
 //======== URL ========//
 void url_init(url_t *url) {
     url->scheme = NET_SCHEME_HTTP;
-    url->host = STR_EMPTY;
+    url->host = NULL;
     url->port = 0;
-    url->path = STR_EMPTY;
-    url->query = STR_EMPTY;
-    url->fragment = STR_EMPTY;
+    url->path = NULL;
+    url->query = NULL;
+    url->fragment = NULL;
 }
 
 void url_dispose(void *impl) {
@@ -130,22 +151,21 @@ void url_dispose(void *impl) {
         return;
     }
     url_t *url = (url_t *)impl;
-    str_dispose(&url->host);
-    str_dispose(&url->path);
-    str_dispose(&url->query);
-    str_dispose(&url->fragment);
+    url->host = tryfree(url->host);
+    url->path = tryfree(url->path);
+    url->query = tryfree(url->query);
+    url->fragment = tryfree(url->fragment);
     url->scheme = NET_SCHEME_HTTP;
     url->port = 0;
 }
 
-str_t url_print(url_t url) {
+int url_print(url_t url, char *buf) {
+    // TODO: should we just store this on the url when it's parsed?
     char *scheme = url.scheme == NET_SCHEME_HTTP ? "http" : "https";
-    char *query = url.query.len > 0 ? "?" : "";
-    char *fragment = url.fragment.len > 0 ? "#" : "";
+    char *query = strlen(url.query) > 0 ? "?" : "";
+    char *fragment = strlen(url.fragment) > 0 ? "#" : "";
 
-    text_t buf = {0};
-    int len = sprintf(buf, "%s://%s:%u%s%s%s%s", scheme, url.host.text, url.port, url.path.text, query, url.query.text, fragment, url.fragment.text);
-    return strl(buf, len);
+    return sprintf(buf, "%s://%s:%u%s%s%s%s", scheme, url.host, url.port, url.path, query, url.query, fragment, url.fragment);
 }
 
 code_t url_parse(const char *url, url_t *result) {
@@ -173,19 +193,16 @@ code_t url_parse(const char *url, url_t *result) {
             return error(CODE_PARSE_FAIL, "failed to parse url host");
         }
     } else {
-        strla(&result->host, host_start, host_end - host_start);
-        // result->host = strl(host_start, host_end - host_start);
+        result->host = strndup(host_start, host_end - host_start);
     }
 
     const char *port_start = strchr(host_start, ':');
     if (port_start != NULL && port_start < host_end) {
         result->port = atoi(port_start + 1);
-        strla(&result->host, host_start, port_start - host_start);
-        // result->host = strl(host_start, port_start - host_start);
+        result->host = strndup(host_start, port_start - host_start);
     } else {
         result->port = result->scheme == NET_SCHEME_HTTP ? 80 : 443;
-        strla(&result->host, host_start, host_end - host_start);
-        // result->host = strl(host_start, host_end - host_start);
+        result->host = strndup(host_start, host_end - host_start);
     }
 
     const char *path_start = host_end;
@@ -193,22 +210,17 @@ code_t url_parse(const char *url, url_t *result) {
     const char *fragment_start = strchr(path_start, '#');
 
     if (query_start != NULL) {
-        strla(&result->path, path_start, query_start - path_start);
-        strla(&result->query, query_start + 1, fragment_start - query_start);
-        // result->query = strl(query_start + 1, fragment_start - query_start);
+        result->path = strndup(path_start, query_start - path_start);
+        result->query = strndup(query_start + 1, fragment_start - query_start);
     } else if (fragment_start != NULL) {
-        strla(&result->path, path_start, fragment_start - path_start);
-        // result->path = strl(path_start, fragment_start - path_start);
-        strla(&result->fragment, fragment_start + 1, strlen(fragment_start + 1));
-        // result->fragment = strl(fragment_start + 1, strlen(fragment_start + 1));
+        result->path = strndup(path_start, fragment_start - path_start);
+        result->fragment = strndup(fragment_start + 1, strlen(fragment_start + 1));
     } else {
-        strla(&result->path, path_start, strlen(path_start));
-        // result->path = strl(path_start, strlen(path_start));
+        result->path = strndup(path_start, strlen(path_start));
     }
 
-    if (result->path.len == 0) {
-        strla(&result->path, "/", 1);
-        // result->path = strl("/", 1);
+    if (strempty(result->path)) {
+        result->path = strdup("/");
     }
 
     return CODE_SUCCESS;
@@ -219,8 +231,19 @@ code_t url_parse(const char *url, url_t *result) {
 
 
 //======== HTTP_HEADERS ========//
+static len_t __total_header_size = 48;
+static len_t __total_header_keys = 1;
+static len_t __total_header_count = 1;
+
+static len_t __avg_header_size() {
+    return __total_header_size / __total_header_count;
+}
+
 void http_headers_init(http_headers_t *self) {
-    hashtable_init(&self->table, 192, sizeof(char*), HASHTABLE_DEF_HASH_FN, hash_key_compare_by_ref, HASHTABLE_DEF_FLAGS);
+    hashtable_config_t config = hashtable_config_default();
+    config.key_type = HASHTABLE_KEY_STRING;
+    config.size_hint = 10; // TODO: avg header count
+    hashtable_init(&self->table, &config);
     self->count = 0;
 }
 
@@ -233,10 +256,9 @@ void http_headers_dispose(http_headers_t *self) {
 
 http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
     http_headers_dispose(self);
+    http_headers_init(self);
 
     len_t len = strlen(raw);
-
-    hashtable_init(&self->table, len, sizeof(char*), HASHTABLE_DEF_HASH_FN, hash_key_compare_by_ref, HASHTABLE_DEF_FLAGS);
     self->count = 0;
 
     char *start = strchr(raw, '\n') + 1; //skip past initial HTTP/1.1 200 OK
@@ -294,10 +316,64 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
 
         start = end + 1;
         
+        __total_header_size += end - start;
+        __total_header_count++;
         self->count++;
     }
 }
 
-http_header_t *http_header_read(http_headers_t *self, const char *name) {
+char *http_header_get(http_headers_t *self, char *key) {
+    if (hashtable_contains_key(&self->table, key)) {
+        return (char*)hashtable_get(&self->table, key);
+    } else {
+        return NULL;
+    }
+}
 
+void http_header_set(http_headers_t *self, char *key, char *value) {
+    if (hashtable_contains_key(&self->table, key)) {
+        hashtable_replace(&self->table, key, strdup(value));
+    } else {
+        hashtable_insert(&self->table, strdup(key), strdup(value));
+        self->count++;
+    }
+
+    __total_header_size += (strlen(key) + strlen(value));
+    __total_header_count++;
+}
+
+char *http_headers_print(http_headers_t *self) {
+    if (self->count < 1) {
+        return NULL;
+    }
+
+    len_t buf_size = self->count * __avg_header_size();
+    buf_size = 500;
+    len_t len = 0;
+    char *buf = talloc(buf_size);
+
+    
+    len_t key_count;
+    void **keys = hashtable_keys(&self->table, &key_count);
+
+    for (int i = 0; i < key_count; i++) {
+        char *key = keys[i];
+        char *value = (char*)hashtable_get(&self->table, key);
+        len_t hlen = (strlen(key) + strlen(value)) + 4; // +4 for ": " and "\r\n"
+        if (len + hlen > buf_size) {
+            len_t expand = len + hlen;
+            if (i < self->count - 1) {
+                // try to predict how much more we will need
+                expand += (self->count - (i + 1)) * __avg_header_size();
+            }
+            buf = trealloc(buf, expand);
+            buf_size += expand;
+        }
+        sprintf(buf + len, "%s: %s\r\n", key, value);
+        len += hlen;
+    }
+    // free(keys);
+    self->size = len;
+
+    return buf;
 }

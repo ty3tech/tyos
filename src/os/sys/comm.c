@@ -228,8 +228,11 @@ __attribute__((constructor)) static void __syscomm_msg_reg_init() {
 
     // we will need the serializer initialized to calculate msg sizes
     // TODO: define total msg type count somewhere
-    hashtable_init(&__syscomm_msg_reg, sizeof(id32_t) * 5, 
-        sizeof(id32_t), NULL, syscomm_msg_type_comparer, 0);
+    hashtable_config_t config = hashtable_config_default();
+    config.key_type = HASHTABLE_KEY_INTEGER;
+    config.key_size = sizeof(id32_t);
+    config.size_hint = 16;
+    hashtable_init(&__syscomm_msg_reg, &config);
     debug("syscomm msg registry initialized");
 }
 

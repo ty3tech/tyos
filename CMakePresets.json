@@ -13,6 +13,12 @@
             "environment": {
                 "DEBUG": "1",
                 "HA_API_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjZTliZWVlNzE2N2Y0NDYwYjFlOTBkMDEwM2FjMzk5NCIsImlhdCI6MTcxODEyOTMxNCwiZXhwIjoyMDMzNDg5MzE0fQ.-GdbWji2HhQrtf2VkF-02SNG33x9NwqcBY_VkVZfJso",
+            },
+            "vendor": {
+                "microsoft.com/VisualStudioSettings/CMake/1.0": {
+                    "intelliSenseMode": "linux-gcc-arm",
+                    "hostOS": "Linux"
+                }
             }
         },
         {

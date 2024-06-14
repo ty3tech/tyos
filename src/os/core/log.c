@@ -141,7 +141,11 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     pbuf += len;
     log->write_buffer[pbuf] = 0;
 
-    hal_log_write(log);
+    if (severity == LOG_FATAL) {
+        // TODO: critical section
+    } else {
+        hal_log_write(log);
+    }
 
     // event_emit(&log->on_before_write, log, log->write_buffer);
     

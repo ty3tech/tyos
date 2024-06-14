@@ -82,8 +82,10 @@ void __event_manager_init_hash(event_manager_t *self, datatype_t key_type,
     int(*key_compare)(void *, void *)) {
     if (!hashtable_is_initialized(&self->events)) {
         len_t key_size = datatype_get_size(key_type, 0, NULL);
-        hashtable_init(&self->events, key_size * 2, key_size, NULL, 
-            key_compare == NULL ? &__key_compare_def : key_compare, 0);
+        hashtable_config_t config = hashtable_config_default();
+        config.key_type = HASHTABLE_KEY_INTEGER;
+        config.key_size = key_size;
+        hashtable_init(&self->events, &config);
     }
 }
 

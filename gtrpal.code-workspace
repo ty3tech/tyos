@@ -118,7 +118,18 @@
 			"cmath": "c",
 			"string": "c",
 			"string_view": "c",
-			"http.h": "c"
+			"http.h": "c",
+			"algorithm": "c",
+			"initializer_list": "c",
+			"atomic": "c",
+			"concepts": "c",
+			"fstream": "c",
+			"istream": "c",
+			"new": "c",
+			"numeric": "c",
+			"ostream": "c",
+			"ht.h": "c",
+			"vector": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

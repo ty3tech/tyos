@@ -37,6 +37,7 @@ struct shash_t {
 	/* Common fields for all hash tables types */
 	size_t tsize;                  /* Table size */
 	size_t ksize;                  /* Key size is fixed at creation time */
+	int asize;					/* allocated data size */
 	size_t nelems;                 /* Number of elements in the hash table */
 	bool err_on_miss;			  /* Return error if key is not found */
 	struct hash_ops *h_ops;
@@ -365,7 +366,8 @@ hashit_init(hash_t htable, uint32_t sizehint, size_t keysize, uint32_t (*hfunc)(
 	htable->tsize=size;
 	htable->ksize=keysize;
 	htable->nelems=0;
-	htable->err_on_miss = false;
+	htable->asize = 0;
+	htable->err_on_miss = true;
 
 	if (hfunc==NULL) 
 		htable->hash_fn=BOB_HASH;
@@ -496,21 +498,26 @@ ch_insert(hash_t htable, void *key, void *data)
 	oneelem->key=key;
 	oneelem->data=data;
 	oneelem->next=NULL;
+	cursor=htable->cm.chtable[idx];
 
 	/* No collision ;), first element in this bucket */
-	if (htable->cm.chtable[idx]==NULL) 
+	if (cursor == NULL) 
 		htable->cm.chtable[idx]=oneelem;
 	/* Collision, insert at the end of the chain */
 	else { 
-		cursor=htable->cm.chtable[idx];
+		int i = 0;
 		while (1) {
-			if ( htable->compare_fn(cursor->key,oneelem->key) == 0 ) {
-				/* Oops, key is already inserted in the table, insert fails */
-				if (htable->err_on_miss) {
-					errno=EINVAL;
+			if (cursor->key == NULL) {
+				// how to print error here?
+			} else {
+				if ( htable->compare_fn(cursor->key,oneelem->key) == 0 ) {
+					/* Oops, key is already inserted in the table, insert fails */
+					if (htable->err_on_miss) {
+						errno=EINVAL;
+					}
+					free(oneelem);
+					return -1;
 				}
-				free(oneelem);
-				return -1;
 			}
 			if (cursor->next==NULL) break;
 				cursor=cursor->next;
@@ -518,8 +525,10 @@ ch_insert(hash_t htable, void *key, void *data)
 
 		/* Insert element at the end of the chain */
 		cursor->next=oneelem;
+		i++;
 	}
 
+	htable->asize += sizeof(struct elem);
 	htable->nelems++;
 	return 0;	
 }
@@ -554,7 +563,7 @@ static int
 ch_delete(hash_t htable, void *key) 
 {
 	uint32_t idx;
-	struct elem *cursor;   /* Cursor for the linked list */
+	;   /* Cursor for the linked list */
 	struct elem *tmp;      /* Pointer to the element to be deleted*/
 
 	idx=gethash(htable, key);   
@@ -566,24 +575,32 @@ ch_delete(hash_t htable, void *key)
 		return -1;
 	}
 
+	struct elem *cursor = htable->cm.chtable[idx];
+
+	if (cursor == NULL) {
+		if (htable->err_on_miss) {
+			errno=EFAULT;
+		}
+		return -1;
+	}
+
 	/* Delete asked element */
 	/* Element to delete is the first in the chain */
-	if ( htable->compare_fn(htable->cm.chtable[idx]->key,key)==0 ) {
-		tmp=htable->cm.chtable[idx];
+	if ( htable->compare_fn(cursor->key , key)==0 ) {
 		htable->cm.chtable[idx]=tmp->next;
-		free(tmp);
+		free(cursor);
 		htable->nelems--;
 		return 0;
 	}
 	/* Search thru the chain for the element */
 	else {
-		cursor=htable->cm.chtable[idx];
 		while ( cursor->next!=NULL ) {
 			if ( htable->compare_fn(cursor->next->key, key)==0 ) {
 				tmp=cursor->next;
 				cursor->next=tmp->next;
 				free(tmp);
 				htable->nelems--;
+				htable->asize -= sizeof(struct elem);
 				return 0;
 			}
 			cursor=cursor->next;

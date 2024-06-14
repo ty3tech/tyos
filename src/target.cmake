@@ -186,12 +186,12 @@ if (NOT TARGET _t3_targets_marker)
     endmacro()
     
 
-    function(t3_create_headers_lib lib_name)
+    macro(t3_create_headers_lib lib_name)
         set(headers_lib ${lib_name}_headers)
         log("creating headers lib: ${headers_lib}")
         t3_add_library(${headers_lib} INTERFACE)
         t3_target_include_directories(${headers_lib} INTERFACE ${ARGN})
-    endfunction()
+    endmacro()
 
 
     function(t3_create_impl_lib lib_name)
@@ -302,6 +302,10 @@ if (NOT TARGET _t3_targets_marker)
         # log("creating headers lib: ${headers_lib}")
         # t3_add_library(${headers_lib} INTERFACE)
         # target_include_directories(${headers_lib} ${lib_src_path}/inc)
+        if (DEFINED inc_sources)
+            log("using custom include sources for lib ${lib_name}: ${inc_sources}")
+            t3_target_include_directories(${headers_lib} INTERFACE ${inc_sources})
+        endif()
 
         set(impl_lib ${lib_full_name})
         # log("creating impl lib: ${impl_lib}")

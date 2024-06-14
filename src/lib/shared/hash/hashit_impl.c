@@ -1,18 +1,27 @@
 #include "t3/shared/hash.h"
+#include "t3/lib/hashit/hashit.h"
 
 
-static int __key_compare_by_ref(void *a, void *b) {
-    return (unsigned int*)a - (unsigned int*)b;
-}
+// static int __key_compare_by_ref(void *a, void *b) {
+//     if (a == b) {
+//         return 0;
+//     } else if (a == NULL) {
+//         return -1;
+//     } else if (b == NULL) {
+//         return 1;
+//     } else {
+//         return (unsigned int*)a - (unsigned int*)b;
+//     }
+// }
 
-static int __key_compare_by_val(void *a, void *b) {
-    return *(unsigned int*)a - *(unsigned int*)b;
-}
+// static int __key_compare_by_val(void *a, void *b) {
+//     return *(unsigned int*)a - *(unsigned int*)b;
+// }
 
 
-hash_key_comparer_t hash_key_compare_by_ref = &__key_compare_by_ref;
-hash_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
-hash_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
+// hashtable_key_comparer_t hash_key_compare_by_ref = &__key_compare_by_ref;
+// hashtable_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
+// hashtable_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
 
 
@@ -30,7 +39,7 @@ void hashtable_reset(hashtable_t *self) {
 }
 
 hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), 
-    hash_key_comparer_t cfunc, unsigned int flags) {
+    hashtable_key_comparer_t cfunc, unsigned int flags) {
     hashtable_t *self = talloc(sizeof(hashtable_t));
     self->impl = NULL;
     hashtable_init(self, sizehint, keysize, hfunc, cfunc, flags);
@@ -58,6 +67,9 @@ code_t hashtable_init(hashtable_t *self, uint32_t sizehint, size_t keysize,
 }
     
 int hashtable_insert(hashtable_t *self, void *key, void *data) {
+    if (key == NULL) {
+        return CODE_NULL_REF;
+    }
     int result = hashit_insert(self->impl, key, data);
     if (result == 0) {
         self->count++;
@@ -133,11 +145,13 @@ int hashtable_dispose_content(hashtable_t *self, bool free_keys, bool free_value
     }
 }
 
-void **hashtable_keys(hashtable_t *self) {
+void **hashtable_keys(hashtable_t *self, len_t *out_count) {
+    *out_count = hashtable_len(self);
     return hashit_getkeys(self->impl);
 }
 
-void **hashtable_values(hashtable_t *self) {
+void **hashtable_values(hashtable_t *self, len_t *out_count) {
+    *out_count = hashtable_len(self);
     return hashit_getvalues(self->impl);
 }
 

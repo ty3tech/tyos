@@ -7,6 +7,7 @@
 
 #define WIFI_SSID "whatamesh"
 #define TIMED_FUNC_DELAY_SEC 3
+#define HA_API_TOKEN "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjZTliZWVlNzE2N2Y0NDYwYjFlOTBkMDEwM2FjMzk5NCIsImlhdCI6MTcxODEyOTMxNCwiZXhwIjoyMDMzNDg5MzE0fQ.-GdbWji2HhQrtf2VkF-02SNG33x9NwqcBY_VkVZfJso"
 
 
 static void __start_wifi_scan(void *state);
@@ -28,7 +29,12 @@ id32_t __restart_func_id = 0;
 
 //======== HTTP_CLIENT ========//
 static void __make_http_req(void *state) {
-    http_client_get(&__http_client, "http://192.168.1.52:5000");
+    if (__http_client.req.url.host == NULL) { // TODO: url_is_empty()
+        http_client_get(&__http_client, "http://192.168.1.50:5000");
+    } else {
+        http_client_reset(&__http_client, false);
+        http_client_send(&__http_client);
+    }
 }
 
 
@@ -198,6 +204,8 @@ code_t sensortive_init() {
 
 
     http_client_init(&__http_client);
+    http_header_set(&__http_client.req.headers, "Authorization", "Bearer "HA_API_TOKEN);
+    http_header_set(&__http_client.req.headers, "Content-Type", "application/json");
     event_subscribe(&__http_client.on_headers_received, __on_http_headers_received);
     event_subscribe(&__http_client.on_content_received, __on_http_content_received);
     event_subscribe(&__http_client.on_req_completed, __on_http_req_completed);
@@ -256,7 +264,7 @@ code_t sensortive_update() {
     if (__http_client.req.state == HTTP_REQ_STATE_COMPLETED) {
         
         debug("http request completed with content:\n%s", __http_client.rsp.content.read_to_end(&__http_client.rsp.content));
-        http_client_dispose_req(&__http_client);
+        http_client_reset(&__http_client, false);
         os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     }
 

@@ -40,14 +40,21 @@ static prop_id_t __get_id() {
 
 static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
     if (!hashtable_is_initialized(hash)) {
-        hashtable_init(hash, obj_size * 5, sizeof(prop_id_t), NULL, hash_key_compare_by_val, 0);
+        hashtable_config_t config = hashtable_config_default();
+        config.key_type = HASHTABLE_KEY_INTEGER;
+        config.key_size = sizeof(prop_id_t);
+        config.size_hint = 10;
+        hashtable_init(hash, &config);
     }
 }
 
 static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
     if (hash != NULL) {
         if (!hashtable_is_initialized(*hash)) {
-            *hash = hashtable_create(obj_size * 5, sizeof(prop_id_t), NULL, hash_key_compare_by_val, 0);
+            hashtable_config_t config = hashtable_config_default();
+            config.key_size = sizeof(prop_id_t);
+            config.size_hint = 10;
+            *hash = hashtable_create(&config);
         }
     }
 }
@@ -308,8 +315,8 @@ prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, sear
         if (search_combine == SEARCH_COMBINE_AND || 
             (search_combine == SEARCH_COMBINE_OR && result == NULL)) {
             // find by name (case sensitive)
-            void **values = hashtable_values(&__props);
-            len_t count = hashtable_len(&__props);
+            len_t count;
+            void **values = hashtable_values(&__props, &count);
 
             for (int i = 0; i < count; i++) {
                 prop_t *prop = values[i];
@@ -351,8 +358,8 @@ prop_group_t **prop_group_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        void **values = hashtable_values(&__groups);
-        *count = hashtable_len(&__groups);
+        len_t count;
+        void **values = hashtable_values(&__groups, &count);
         return (prop_group_t**)values;
     }
 }
@@ -413,8 +420,8 @@ prop_t **prop_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        void **values = hashtable_values(&__props);
-        *count = hashtable_len(&__props);
+        len_t count;
+        void **values = hashtable_values(&__props, &count);
         return (prop_t**)values;
     }
 }
@@ -516,8 +523,8 @@ ext_prop_t **prop_ext_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        void **values = hashtable_values(__ext_props);
-        *count = hashtable_len(__ext_props);
+        len_t count;
+        void **values = hashtable_values(__ext_props, &count);
         return (ext_prop_t**)values;
     }
 }
