@@ -64,30 +64,30 @@ __attribute__((weak)) code_t stream_read(stream_t *stream, void *pdata, len_t si
     return ret;
 }
 
-__attribute__((weak)) byte_t *stream_read_to_end(stream_t *stream) {
-    byte_t *data = NULL;
+__attribute__((weak)) len_t stream_read_to_end(stream_t *stream, bytes_t *dest) {
+    byte_t *data = dest->buf;
     len_t size = 0;
     code_t ret = CODE_SUCCESS;
     while (stream->can_read(stream)) {
         byte_t *new_data = trealloc(data, size + 1);
         if (new_data == NULL) {
             free(data);
-            return NULL;
+            return 0;
         }
         data = new_data;
         ret = stream->read_byte(stream, data + size);
         if (ret != CODE_SUCCESS) {
             free(data);
-            return NULL;
+            return 0;
         }
         size++;
     }
     byte_t *new_data = trealloc(data, size + 1);
     if (new_data == NULL) {
         free(data);
-        return NULL;
+        return 0;
     }
     data = new_data;
     data[size] = '\0';
-    return data;
+    return size;
 }

@@ -21,4 +21,4 @@ typedef struct __stream_provider {
 
 
 void stream_init(stream_t *stream);
-byte_t *stream_read_to_end(stream_t *stream);
+len_t stream_read_to_end(stream_t *stream, bytes_t *dest);

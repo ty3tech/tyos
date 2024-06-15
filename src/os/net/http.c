@@ -72,7 +72,7 @@ void http_rsp_init(http_rsp_t *self) {
 
 void http_rsp_init_content(http_rsp_t *self, len_t content_len) {
     bin_stream_dispose(&self->content, true);
-    bin_stream_change_buffers(&self->content, bytes_alloc(content_len), NULL, DATABOUNDS_EXPAND);
+    bin_stream_change_buffers(&self->content, bytes_alloc(content_len + 1), NULL, DATABOUNDS_EXPAND);
 }
 
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {
@@ -255,8 +255,8 @@ void http_headers_dispose(http_headers_t *self) {
 }
 
 http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
-    http_headers_dispose(self);
-    http_headers_init(self);
+    // http_headers_dispose(self);
+    // http_headers_init(self);
 
     len_t len = strlen(raw);
     self->count = 0;

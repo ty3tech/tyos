@@ -96,13 +96,14 @@ typedef struct {
 
 
 extern bytes_t *bytes_alloc(len_t len);
-bytes_t *bytes_wrap(byte_t *buf, len_t len);
-void bytes_init(bytes_t *bytes, byte_t *buf, len_t len);
+bytes_t *bytes_wrap(byte_t *buf, len_t len, bool allocd);
+void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd);
 void bytes_write(bytes_t *bytes, len_t insert_at, len_t len, len_t *buf);
 extern code_t bytes_realloc(bytes_t *self, len_t new_len);
 extern code_t bytes_grow(bytes_t *self, len_t add_len);
 extern code_t bytes_shrink(bytes_t *self, len_t sub_len);
-bytes_t *bytes_view(bytes_t *self, len_t start, len_t end);
+len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end);
+len_t bytes_view(bytes_t *dest, bytes_t *src, len_t start, len_t end);
 void bytes_dispose(void *impl);
 
 
@@ -119,14 +120,14 @@ bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t 
 bin_reader_t *bin_reader_from(bin_writer_t *writer);
 void bin_reader_init(bin_reader_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_reader_reset(bin_reader_t *self, len_t len);
-bytes_t *bin_read(bin_reader_t *self, len_t size);
+len_t bin_read(bin_reader_t *self, len_t size, bytes_t *dest);
 code_t bin_read_into(bin_reader_t *self, void *buf, len_t size);
 code_t bin_read_byte_into(bin_reader_t *self, byte_t *out);
 code_t bin_read_uint32(bin_reader_t *self, int *out);
 code_t bin_read_int32(bin_reader_t *self, int *out);
 void bin_reader_dispose(void *impl);
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue);
-bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype);
+len_t bin_read_datatype(bin_reader_t *self, datatype_t datatype, bytes_t *dest);
 
 bin_writer_t *bin_writer_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_writer_t *bin_writer_from(bin_reader_t *reader);

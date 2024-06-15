@@ -148,19 +148,20 @@ bytes_t *bytes_alloc(size_t len) {
         return &BYTES_EMPTY;
     }
     bytes_t *bytes = talloc(sizeof(bytes_t));
-    bytes_init(bytes, talloc(sizeof(byte_t) * len), len);
+    bytes_init(bytes, talloc(sizeof(byte_t) * len), len, true);
     return bytes;
 }
 
-bytes_t *bytes_wrap(byte_t *buf, len_t len) {
+bytes_t *bytes_wrap(byte_t *buf, len_t len, bool allocd) {
     bytes_t *bytes = talloc(sizeof(bytes_t));
-    bytes_init(bytes, buf, len);
+    bytes_init(bytes, buf, len, allocd);
     return bytes;
 }
 
-void bytes_init(bytes_t *bytes, byte_t *buf, len_t len) {
+void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd) {
     bytes->buf = buf;
     bytes->size = len;
+    bytes->allocd = allocd;
     // TODO: assume we want to 0 out the buffer?
     memset(buf, 0, len);
 }
@@ -174,6 +175,7 @@ code_t bytes_realloc(bytes_t *self, len_t new_len) {
     if (new_buf != NULL) {
         self->buf = new_buf;
         self->size = new_len;
+        self->allocd = true;
         return CODE_SUCCESS;
     } else {
         return CODE_ERROR;
@@ -188,26 +190,61 @@ code_t bytes_shrink(bytes_t *self, len_t sub_len) {
     return bytes_realloc(self, self->size - sub_len);
 }
 
-bytes_t *bytes_view(bytes_t *self, len_t start, len_t end) {
-    if (self != NULL) {
-        if (end > self->size) {
-            end = self->size;
-        }
+// WARNING: ALLOCS
+len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end) {
+    if (src == NULL || dest == NULL){
+        return 0;
+    }
 
-        if (start > end) {
-            start = end;
-        }
+    if (end > src->size) {
+        end = src->size;
+    }
 
-        len_t len = end - start;
-        if (len > 0) {
-            bytes_t *slice = talloc(sizeof(bytes_t));
-            slice->size = len;
-            slice->buf = self->buf + start;
-            return slice;
-        }
+    if (start > end) {
+        start = end;
+    }
+
+    len_t len = end - start;
+    if (len > 0) {
+        // bytes_t *slice = talloc(sizeof(bytes_t));
+        dest->size = len;
+        dest->buf = talloc(len);
+        dest->allocd = true;
+        memcpy(dest->buf, src->buf + start, len);
+        return len;
     }
     
-    return NULL;
+    return 0;
+}
+
+len_t bytes_view(bytes_t *dest, bytes_t *src, len_t start, len_t end) {
+    if (src == NULL || dest == NULL){
+        return 0;
+    }
+
+    if (end > src->size) {
+        end = src->size;
+    }
+
+    if (start > end) {
+        start = end;
+    }
+
+    len_t len = end - start;
+    if (len > 0) {
+        // TODO: make caller do this?
+        // if (dest->allocd) {
+        //     tfree(dest->buf);
+        // }
+        
+        // bytes_t *slice = talloc(sizeof(bytes_t));
+        dest->size = len;
+        dest->buf = src->buf + start;
+        dest->allocd = false;
+        return len;
+    }
+    
+    return 0;
 }
 
 void bytes_dispose(void *impl) {
@@ -218,7 +255,13 @@ void bytes_dispose(void *impl) {
         return;
     }
 
-    tfree(self->buf);
+    if (self->allocd) {
+        self->allocd = false;
+        tfree(self->buf);
+    } else {
+        error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
+    }
+    self->buf = NULL;
     tfree(self);
 }
 
@@ -268,40 +311,44 @@ code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pva
     }
 }
 
-bytes_t *bin_read_datatype(bin_reader_t *self, datatype_t datatype) {
+// WARNING: ALLOCS
+len_t bin_read_datatype(bin_reader_t *self, datatype_t datatype, bytes_t *dest) {
     len_t size = datatype_get_size(datatype, 0, NULL);
     if (size > 0) {
-        return bin_read(self, size);
+        return bin_read(self, size, dest);
     } else {
         // TODO: complex types
-        return NULL;
+        return 0;
     }
 }
 
-bytes_t *bin_read(bin_reader_t *self, len_t size) {
+// WARNING: ALLOCS
+len_t bin_read(bin_reader_t *self, len_t size, bytes_t *dest) {
     if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
             code_t result = bytes_grow(self->data, self->data->size);
             // code_t result = bytes_grow(self->data, self->len - self->data->size);
             if (result != CODE_SUCCESS) {
-                return NULL;
+                return 0;
             }
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
-            bytes_t *slice = bytes_alloc(size);
+            // bytes_t *slice = bytes_alloc(size);
             len_t rem = self->data->size - self->pos;
-            memcpy(slice->buf, self->data->buf + self->pos, rem);
-            memcpy(slice->buf + rem, self->data->buf, size - rem);
+            dest->buf = talloc(size);
+            dest->size = size;
+            memcpy(dest->buf, self->data->buf + self->pos, rem);
+            memcpy(dest->buf + rem, self->data->buf, size - rem);
             self->pos = rem;
             // TODO: allow len to be managed externally? assume its a ringbuf or something?
-            return slice;
+            return size;
         } else {
-            return NULL;
+            return 0;
         }
     }
     
-    bytes_t *slice = bytes_view(self->data, self->pos, self->pos + size);
-    self->pos += size;
-    return slice;
+    len_t len = bytes_copy(dest, self->data, self->pos, self->pos + size);
+    self->pos += len;
+    return len;
 }
 
 code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
@@ -417,11 +464,17 @@ void bin_writer_dispose(void *impl) {
     tfree(self);
 }
 
-
-
 //////////////////////// BIN_STREAM ////////////////////////
+static bin_reader_t *__bin_stream_reader(stream_t *stream) {
+    return stream->input;
+}
+
+static bin_writer_t *__bin_stream_writer(stream_t *stream) {
+    return stream->output;
+}
+
 static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
-    bin_reader_t *reader = stream->input;
+    bin_reader_t *reader = __bin_stream_reader(stream);
     if (reader != NULL) {
         stream->state = STREAM_STATE_READING;
         code_t result = bin_read_into(reader, pdata, size);
@@ -439,11 +492,12 @@ static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
     }
 }
 
-static byte_t *__bin_stream_read_to_end(stream_t *stream) {
+// WARNING: ALLOCS
+len_t __bin_stream_read_to_end(stream_t *stream, bytes_t *dest) {
     if (!stream->can_read(stream)) {
-        return NULL;
+        return 0;
     }
-    bin_reader_t *reader = stream->input;
+    bin_reader_t *reader = __bin_stream_reader(stream);
     if (reader != NULL) {
         // TODO: assume we want to read the entire stream? or always go from current pos?
         if (stream->can_seek(stream)) {
@@ -453,21 +507,22 @@ static byte_t *__bin_stream_read_to_end(stream_t *stream) {
         // TODO: return a copy of the data?
         // byte_t *data = bytes_view(reader->data, reader->pos, reader->len)->buf;
         byte_t *data = reader->data->buf;
+        len_t len = bytes_copy(dest, reader->data, 0, reader->len);
         stream->state = STREAM_STATE_IDLE;
-        return data;
+        return len;
     } else {
-        return NULL;
+        return 0;
     }
 }
 
 static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
-    bin_writer_t *writer = stream->output;
+    bin_writer_t *writer = __bin_stream_writer(stream);
     if (writer != NULL) {
         stream->state = STREAM_STATE_WRITING;
         code_t result = bin_write(writer, pdata, size);
         stream->state = STREAM_STATE_IDLE;
 
-        bin_reader_t *reader = stream->output;
+        bin_reader_t *reader = __bin_stream_reader(stream);
         if (reader != NULL && reader->data == writer->data) {
             reader->len = writer->len;
             // reader->pos = writer->pos;
@@ -488,12 +543,12 @@ static code_t __bin_stream_write_byte(stream_t *stream, byte_t *b) {
 }
 
 static bool __bin_stream_can_read(stream_t *stream) {
-    bin_reader_t *reader = stream->input;
+    bin_reader_t *reader = __bin_stream_reader(stream);
     return reader->pos < reader->len || reader->bounds_behavior != DATABOUNDS_ERROR;
 }
 
 static bool __bin_stream_can_write(stream_t *stream) {
-    bin_writer_t *writer = stream->input;
+    bin_writer_t *writer = __bin_stream_writer(stream);
     return writer->pos < writer->len || writer->bounds_behavior != DATABOUNDS_ERROR;
 }
 

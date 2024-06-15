@@ -118,6 +118,7 @@ typedef struct {
 typedef struct {
     byte_t *buf;
     len_t size;
+    bool allocd;
 } bytes_t;
 
 typedef struct __bytes_queue {
