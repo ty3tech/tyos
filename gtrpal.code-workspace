@@ -129,7 +129,12 @@
 			"numeric": "c",
 			"ostream": "c",
 			"ht.h": "c",
-			"vector": "c"
+			"vector": "c",
+			"cpu.h": "c",
+			"systick.h": "c",
+			"atomic.h": "c",
+			"assert.h": "c",
+			"thread.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true
@@ -161,7 +166,8 @@
 			"rogalmic.bash-debug",
 			"trond-snekvik.gnu-mapfiles",
 			"josetr.cmake-language-support-vscode",
-			"cheshirekow.cmake-format"
+			"cheshirekow.cmake-format",
+			"dan-c-underwood.arm"
 		]
 	}
 }

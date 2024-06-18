@@ -1,6 +1,7 @@
 #if OS_CAPS_CORE_LOG
 
 #include "t3/log.h"
+#include "t3/atomic.h"
 #include <assert.h>
 #include <stdarg.h>
 
@@ -13,6 +14,7 @@
 
 const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
 
+// TODO: log_stream implementation to read/write log from streams
 
 log_writer_t def_log = { .sev_thresh = DEF_LOG_SEVERITY, .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
 // bool __locked = false;
@@ -143,21 +145,16 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
 
     if (severity == LOG_FATAL) {
         // TODO: critical section
+        panic(log->write_buffer);
     } else {
-        hal_log_write(log);
+        atomic_op_t *op = atomic_transient_begin();
+        printf(log->write_buffer);
+        printf("\r\n");
+        atomic_transient_end(op);
+        // hal_log_write(log);
     }
 
-    // event_emit(&log->on_before_write, log, log->write_buffer);
-    
-    // printf("%s\r\n", log->write_buffer);
-        
-    // event_emit(&log->on_write, log, log->write_buffer);
-
-    // log->log_counter++;
-
     va_end(valist);
-
-    // __locked = false;
 }
 
 void log_indent_to(log_writer_t *log, short indent_to) {

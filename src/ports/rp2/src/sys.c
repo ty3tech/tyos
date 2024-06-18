@@ -8,6 +8,8 @@
 #include "hardware/watchdog.h"
 #include "hardware/adc.h"
 #include "hardware/exception.h"
+#include "hardware/structs/systick.h"
+#include "hardware/regs/m0plus.h"
 
 // #define PARAM_ASSERTIONS_ENABLED_IRQ 1
 // #define ASYNC_CONTEXT_THREADSAFE_BACKGROUND_DEFAULT_LOW_PRIORITY_IRQ_HANDLER_PRIORITY 0x70
@@ -44,15 +46,27 @@ static void __systick_exception_handler_t(void) {
     __unhandled_exception(SYSTICK_EXCEPTION, "System Tick Exception");
 }
 
+static enum exception_number __translate_exception_type(sys_exception_t exception) {
+    switch (exception) {
+        case SYS_EXCEPTION_SVCALL:
+            return SVCALL_EXCEPTION;
+        case SYS_EXCEPTION_PENDSV:
+            return PENDSV_EXCEPTION;
+        case SYS_EXCEPTION_SYSTICK:
+            return SYSTICK_EXCEPTION;
+        case SYS_EXCEPTION_HARDFAULT:
+            return HARDFAULT_EXCEPTION;
+        case SYS_EXCEPTION_NMI:
+            return NMI_EXCEPTION;
+        default:
+            fatal(CODE_INVALID_OPTION, "invalid sys_exception_t type: %i", exception);
+            return 0;
+    }
+}
+
 
 code_t hal_sys_init() {
     code_t result = CODE_SUCCESS;
-
-    exception_set_exclusive_handler(NMI_EXCEPTION, __nmi_exception_handler_t);
-    exception_set_exclusive_handler(HARDFAULT_EXCEPTION, __hard_fault_exception_handler_t);
-    exception_set_exclusive_handler(SVCALL_EXCEPTION, __svc_call_exception_handler_t);
-    exception_set_exclusive_handler(PENDSV_EXCEPTION, __pendsv_exception_handler_t);
-    exception_set_exclusive_handler(SYSTICK_EXCEPTION, __systick_exception_handler_t);
 
     stdio_init_all();
     adc_init();
@@ -62,9 +76,9 @@ code_t hal_sys_init() {
     rp2_async_proc_reset();
 
     if (watchdog_caused_reboot()) {
-        printf("Rebooted by Watchdog!\n");
+        debug("rebooted by watchdog!");
     } else {
-        printf("Clean boot\n");
+        debug("clean boot");
     }
 
     uart_set_translate_crlf(uart0, false);
@@ -77,7 +91,29 @@ code_t hal_sys_init() {
     return result;
 }
 
+code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handler) {
+    if (handler == NULL) {
+        return CODE_NULL_REF;
+    }
+    exception_handler_t ex_handler = (exception_handler_t)handler;
+    enum exception_number ex_num = __translate_exception_type(exception);
+    exception_set_exclusive_handler(ex_num, ex_handler);
+    return CODE_SUCCESS;
+}
+
+code_t hal_systick_enable(sys_handler_t systick_handler, sys_handler_t svc_call_handler, sys_handler_t pendsv_handler) {
+    hal_set_exception_handler(SYS_EXCEPTION_SYSTICK, systick_handler);
+    hal_set_exception_handler(SYS_EXCEPTION_SVCALL, svc_call_handler);
+    hal_set_exception_handler(SYS_EXCEPTION_PENDSV, pendsv_handler);
+
+    hw_set_bits(&systick_hw->csr, M0PLUS_SYST_CSR_CLKSOURCE_BITS | M0PLUS_SYST_CSR_ENABLE_BITS | M0PLUS_SYST_CSR_TICKINT_BITS);
+    hw_set_bits(&systick_hw->rvr, M0PLUS_SYST_CALIB_TENMS_BITS);
+
+    return CODE_SUCCESS;
+}
+
 code_t hal_sys_deinit() {
+    // TODO: lots more
     code_t result = CODE_SUCCESS;
 
 #if OS_CAPS_NET_WIFI || OS_CAPS_NET_BLE

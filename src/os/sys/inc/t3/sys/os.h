@@ -6,6 +6,7 @@
 #include "t3/time.h"
 #include "t3/sys/core.h"
 #include "t3/sys/comm.h"
+#include "t3/sys/thread.h"
 
 
 #define ALLOW_EXCEPTIONS 0
@@ -32,6 +33,7 @@ typedef struct __sys {
     stopwatch_t clk;
     os_state_t state;
     syscomm_t comm;
+    thread_t *main_thread;
     struct __module *modules;
 } sys_t;
 

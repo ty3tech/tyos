@@ -135,16 +135,6 @@ static void __mem_error(code_t code, char *msg, ...) {
 #endif
 }
 
-// static void *__alloc_key(void *ptr) {
-// #if TRACK_ALLOC_BEFORE
-//     // alloc data is stored before the ptr
-//     return ptr - sizeof(mem_alloc_t);
-// #else
-//     // alloc data is stored after the ptr
-//     return ptr;
-// #endif
-// }
-
 static mem_alloc_t *__find_largest_alloc() {
     if (__largest_alloc == NULL) {
         len_t key_count;
@@ -167,7 +157,13 @@ static mem_alloc_t *__find_largest_alloc() {
         // free(keys);
     }
     return __largest_alloc;
+}
 
+__attribute__((constructor))
+static void __init_alloc_tracking() {
+    hashtable_config_t config = hashtable_config_default();
+    config.key_type = HASHTABLE_KEY_POINTER;
+    hashtable_init(&__allocs, &config);
 }
 
 static void __track_alloc(void *ptr, len_t size) {
@@ -175,12 +171,6 @@ static void __track_alloc(void *ptr, len_t size) {
     __alloc_count_frame++;
     __alloc_total += size;
     __alloc_frame += size;
-
-    if (!hashtable_is_initialized(&__allocs)) {
-        hashtable_config_t config = hashtable_config_default();
-        config.key_type = HASHTABLE_KEY_POINTER;
-        hashtable_init(&__allocs, &config);
-    }
 
     #if TRACK_ALLOC_BEFORE
     mem_alloc_t *alloc = ptr;
@@ -253,7 +243,7 @@ static void __replace_alloc(void *ptr, void *new_alloc, len_t new_size) {
     
 }
 
-static void __free_alloc(void *ptr) {
+static void __free_alloc(void *ptr, bool force) {
     mem_alloc_t *alloc;
 
     // TODO: should we bother checking hashtable_is_init or assume it is, 
@@ -283,8 +273,10 @@ static void __free_alloc(void *ptr) {
                 __find_largest_alloc();
             }
         } else {
-            __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", ptr);
-            panic("failed to remove allocation %p from hashtable", ptr);
+            if (force) {
+                __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", ptr);
+                panic("failed to remove allocation %p from hashtable", ptr);
+            }
         }
 
 #if TRACK_ALLOC_BEFORE
@@ -295,12 +287,10 @@ static void __free_alloc(void *ptr) {
         free(ptr);
 #endif
     } else {
-        if (hashtable_try_get(&__allocs, key, (void**)&alloc) && alloc != NULL) {
-            panic("nevermind!");
+        if (force) {
+            __mem_error(CODE_FREE_FAIL, "failed to find allocation for %p", ptr);
+            panic("failed to find allocation for %p", ptr);
         }
-
-        __mem_error(CODE_FREE_FAIL, "failed to find allocation for %p", ptr);
-        panic("failed to find allocation for %p", ptr);
     }
 }
 #endif
@@ -335,7 +325,11 @@ void *talloc(len_t size) {
 
 void *tryfree(void *obj) {
     if (obj != NULL) {
-        tfree(obj);
+#if TRACK_ALLOCS
+        __free_alloc(obj, false);
+#else
+        free(obj);
+#endif
     }
     return NULL;
 }
@@ -344,7 +338,7 @@ void *tryfree(void *obj) {
 void *tfree(void *obj) {
     if (obj != NULL) {
 #if TRACK_ALLOCS
-        __free_alloc(obj);
+        __free_alloc(obj, true);
 #else
         free(obj);
 #endif

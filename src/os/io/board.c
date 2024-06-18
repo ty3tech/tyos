@@ -100,6 +100,7 @@ code_t board_init(board_t *self, bool init_gpio) {
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     self->uart_cnt = BOARD_UART_COUNT;
     self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
+    self->cpu_cnt = BOARD_CPU_COUNT;
 
     self->gpio_claims.mask = 0;
     self->gpio_claims.min_allowed = 0;
@@ -107,6 +108,11 @@ code_t board_init(board_t *self, bool init_gpio) {
 
     int i = 0;
 
+
+    for (i = 0; i < BOARD_CPU_COUNT; i++) {
+        self->cpu_cores[i].core_num = i;
+        cpu_core_init(&self->cpu_cores[i], i);
+    }
 
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
         io_pin_init(&self->gpio[i], self, i, true);
@@ -238,6 +244,14 @@ __attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst
     } else {
         return error(CODE_CLAIM_FAIL, "dma channel %i is not claimed", inst_num);
     }
+}
+
+cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num) {
+    return &self->cpu_cores[core_num];
+}
+
+cpu_core_t *board_get_current_cpu_core(board_t *self) {
+    return board_get_cpu_core(self, cpu_get_core_num());
 }
 
 // overridable hal implementation

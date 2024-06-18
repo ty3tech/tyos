@@ -58,7 +58,7 @@ bool in_rangef_rel(float a, float b, float range_down, float range_up);
 
 float clampf(float n, float min, float max);
 // float log7f(float in);
-
+int wrapi(int n, int min, int max);
 
 algf_t *algf_create(funcf func);
 algf_t *algf_vcreate(vfuncf vfunc, uint8_t nargs, void *args);

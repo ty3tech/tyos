@@ -2,6 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
+#include "t3/io/cpu.h"
 // #include "t3/io/uart.h"
 #include "t3/hal/board.h"
 
@@ -19,6 +20,8 @@ void hw_claim_print(hw_claim_t *claims, bool claimed, bool available);
 
 board_t *board_create();
 code_t board_init(board_t *board, bool init_gpio);
+cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num);
+cpu_core_t *board_get_current_cpu_core(board_t *self);
 uart_t *board_get_uart(board_t *self, inst_num_t inst_num);
 spi_t *board_get_spi(board_t *self, inst_num_t inst_num);
 input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num);
