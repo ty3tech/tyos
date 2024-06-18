@@ -1,11 +1,14 @@
 #include "t3/core.h"
 #include "t3/log.h"
 #include "t3/sys/os.h"
+#include "t3/io/cpu.h"
 #include "t3/sys/modules.h"
+#include "t3/sys/thread.h"
 #include "t3/io/irq.h"
 
 sys_t sys;
 proc_t main_proc;
+thread_t *main_thread;
 jmp_t ex_main;
 
 static void __exec_timed_funcs(frame_t frame);
@@ -22,7 +25,7 @@ static void __on_log_write(void *sender, void *args) {
 }
 #endif
 
-code_t __load_modules() {
+static code_t __load_modules() {
     debug("loading core module");
     module_t *module = module_load();
 
@@ -49,6 +52,19 @@ code_t __load_modules() {
     return CODE_SUCCESS;
 }
 
+static void __on_systick() {
+    sys.frame++;
+#if CFG_THREADING_ENABLED
+    if (thread_scheduler_update(thread_scheduler_current())) {
+        port_switch_context();
+    }
+#endif
+}
+
+void os_switch_context(inst_num_t core_num) {
+
+}
+
 ticks_t get_ticks() {
     // override base get_ticks, which returns hal_get_ticks, with the ticks from the system clock
     // this ensures nothing gets ticks that are ahead of the current system clock which is updated
@@ -59,7 +75,7 @@ ticks_t get_ticks() {
 code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handler_t main_exit) {
     // debug("initializing system");
     code_t result = CODE_SUCCESS;
-
+    sys.state = OS_STATE_STARTING;
     sys.id = SYSENV;
 
     main_proc.id = MAIN_PROC_ID;
@@ -69,7 +85,13 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
     main_proc.state = PROC_STATE_INIT;
     main_proc.retval = CODE_SUCCESS;
 
-    sys.state = OS_STATE_STARTING;
+#if CFG_THREADING_ENABLED
+    thread_schedulers_init();
+    main_thread = thread_create(THREAD_PRIORITY_MIN, &main_proc, NULL);
+
+    hal_systick_enable(__on_systick, to_ticks(10, TIME_PREC_MS));
+    port_start_first_task();
+#endif
 
 #if OS_CAPS_CORE_LOG
     log_init(true, &sys.clk, NULL);
@@ -93,26 +115,6 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
         main_proc.retval = main_proc.proc_init(&main_proc);
     }
 
-    // if (try(__load_modules()) &&
-    //     try(main_proc.proc_init(&main_proc))) {
-        
-    //     // code_t result;
-
-    //     // while (sys.state < OS_STATE_STOPPING) {
-    //     //     if (sys.state == OS_STATE_PAUSED) {
-    //     //         nop();
-    //     //     } else if (sys.state == OS_STATE_SLEEPING) {
-    //     //         sleep_ticks(100);
-    //     //     } else {
-    //     //         result = main_update(&main_proc);
-    //     //         // TODO: os update cycle...
-    //     //     }
-    //     // }
-    // }
-
-    // main_proc.retval = result;
-    
-    
     return main_proc.retval;
 }
 
@@ -144,8 +146,6 @@ void os_end_frame() {
     }
 #endif
 }
-
-
 
 
 //======== ERROR HANDLING ========//

@@ -32,6 +32,8 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     hardware_dma
     hardware_divider
     hardware_exception
+    hardware_structs
+    hardware_regs
     pico_multicore
 
     pico_async_context_threadsafe_background

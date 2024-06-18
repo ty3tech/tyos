@@ -78,6 +78,16 @@ float clampf(float n, float min, float max) {
     }
 }
 
+int wrapi(int n, int min, int max) {
+    if (n < min) {
+        return max;
+    } else if (n >= max) {
+        return min;
+    } else {
+        return n;
+    }
+}
+
 float __log7f(float in) {
     return logf(in * LOG7_RATIO_IN) / LOG7_RATIO_OUT;
 }

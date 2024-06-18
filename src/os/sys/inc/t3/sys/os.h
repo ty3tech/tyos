@@ -6,6 +6,7 @@
 #include "t3/time.h"
 #include "t3/sys/core.h"
 #include "t3/sys/comm.h"
+#include "t3/sys/thread.h"
 
 
 #define ALLOW_EXCEPTIONS 0
@@ -13,6 +14,7 @@
 
 #define MAIN_PROC_ID 0xffffffff
 
+typedef unsigned int os_frame_t;
 
 typedef enum {
     OS_STATE_STARTING,
@@ -31,14 +33,19 @@ typedef struct __sys {
     board_t *board;
     stopwatch_t clk;
     os_state_t state;
+    os_frame_t frame;
     syscomm_t comm;
+    thread_t *main_thread;
     struct __module *modules;
+
 } sys_t;
 
 
 extern sys_t sys;
 
 code_t os_init();
+
+void os_switch_context(inst_num_t core_num);
 void os_begin_frame();
 void os_end_frame();
 
@@ -47,3 +54,7 @@ code_t os_stop_timed_func(id32_t func_id);
 len_t os_clear_timed_funcs();
 
 code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *state);
+
+
+extern void port_switch_context();
+extern void port_start_first_task();
