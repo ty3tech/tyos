@@ -1,6 +1,7 @@
 #include "t3/core.h"
 #include "t3/log.h"
 #include "t3/sys/os.h"
+#include "t3/io/cpu.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/thread.h"
 #include "t3/io/irq.h"
@@ -52,15 +53,16 @@ static code_t __load_modules() {
 }
 
 static void __on_systick() {
-    thread_scheduler_update(thread_scheduler_current());
+    sys.frame++;
+#if CFG_THREADING_ENABLED
+    if (thread_scheduler_update(thread_scheduler_current())) {
+        port_switch_context();
+    }
+#endif
 }
 
-static void __on_sv_call() {
-    thread_scheduler_update(thread_scheduler_current());
-}
+void os_switch_context(inst_num_t core_num) {
 
-static void __on_pendsv() {
-    thread_scheduler_update(thread_scheduler_current());
 }
 
 ticks_t get_ticks() {
@@ -83,10 +85,13 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
     main_proc.state = PROC_STATE_INIT;
     main_proc.retval = CODE_SUCCESS;
 
+#if CFG_THREADING_ENABLED
     thread_schedulers_init();
     main_thread = thread_create(THREAD_PRIORITY_MIN, &main_proc, NULL);
 
-    hal_systick_enable(__on_systick, __on_sv_call, __on_pendsv);
+    hal_systick_enable(__on_systick, to_ticks(10, TIME_PREC_MS));
+    port_start_first_task();
+#endif
 
 #if OS_CAPS_CORE_LOG
     log_init(true, &sys.clk, NULL);
@@ -141,8 +146,6 @@ void os_end_frame() {
     }
 #endif
 }
-
-
 
 
 //======== ERROR HANDLING ========//

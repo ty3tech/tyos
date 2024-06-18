@@ -80,7 +80,7 @@ code_t hal_sys_init() {
     } else {
         debug("clean boot");
     }
-
+    
     uart_set_translate_crlf(uart0, false);
     uart_set_translate_crlf(uart1, false);
 
@@ -101,12 +101,13 @@ code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handle
     return CODE_SUCCESS;
 }
 
-code_t hal_systick_enable(sys_handler_t systick_handler, sys_handler_t svc_call_handler, sys_handler_t pendsv_handler) {
+code_t hal_systick_enable(sys_handler_t systick_handler, ticks_t interval) {
     hal_set_exception_handler(SYS_EXCEPTION_SYSTICK, systick_handler);
-    hal_set_exception_handler(SYS_EXCEPTION_SVCALL, svc_call_handler);
-    hal_set_exception_handler(SYS_EXCEPTION_PENDSV, pendsv_handler);
+    // hal_set_exception_handler(SYS_EXCEPTION_SVCALL, svc_call_handler);
+    // hal_set_exception_handler(SYS_EXCEPTION_PENDSV, isr_pendsv);
 
     hw_set_bits(&systick_hw->csr, M0PLUS_SYST_CSR_CLKSOURCE_BITS | M0PLUS_SYST_CSR_ENABLE_BITS | M0PLUS_SYST_CSR_TICKINT_BITS);
+    // TODO: calculate interval value
     hw_set_bits(&systick_hw->rvr, M0PLUS_SYST_CALIB_TENMS_BITS);
 
     return CODE_SUCCESS;

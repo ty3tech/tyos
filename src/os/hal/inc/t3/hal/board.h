@@ -13,6 +13,9 @@
 #error "Board specifications must be defined"
 #endif
 
+#define BOARD_MULTICORE (BOARD_CPU_COUNT > 1)
+#define BOARD_SINGLECORE (BOARD_CPU_COUNT == 1)
+
 typedef struct {
     // TODO: this assumes no board will have more than 64 gpio...
     unsigned long reserved_gpio;

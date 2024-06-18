@@ -31,6 +31,8 @@ static void __init_transient_ops() {
     }
 }
 
+
+
 atomic_op_t *atomic_transient_begin() {
     atomic_op_t *op = NULL;
     int selected;

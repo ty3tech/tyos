@@ -134,7 +134,12 @@
 			"systick.h": "c",
 			"atomic.h": "c",
 			"assert.h": "c",
-			"thread.h": "c"
+			"thread.h": "c",
+			"syscfg.h": "c",
+			"exception.h": "c",
+			"m0plus.h": "c",
+			"nvic.h": "c",
+			"sio.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true
