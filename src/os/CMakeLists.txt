@@ -29,5 +29,19 @@ add_subdirectory(sys)
 add_subdirectory(net)
 add_subdirectory(gui)
 
+# create main executable
+t3_add_os_executable(gtrpal
+    main.c
+)
+
+t3_target_link_libraries(gtrpal PRIVATE
+    t3_common
+    t3_hal
+    ${HAL_LIB_NAME}
+    t3_core
+    t3_io
+    t3_sys
+)
+
 
 endsection()

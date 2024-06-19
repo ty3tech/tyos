@@ -10,7 +10,6 @@
 
 
 
-
 static module_t *__module;
 static proc_t *__main_proc;
 
@@ -27,10 +26,6 @@ code_t main_init(proc_t *proc) {
 }
 
 code_t main_update(proc_t *proc) {
-    // os_begin_frame();
-    // module_update(module);
-
-    // return CODE_SUCCESS;
 }
 
 code_t main_exit(proc_t *proc) {
@@ -49,11 +44,6 @@ int main(void *args) {
         return result;
     }
 
-    // module = sys.modules;
-
-    // module_start(module);
-    // sys.state = OS_STATE_RUNNING;
-
     debug("entering main loop");
 
     // moving more code to main to try and flatten stack depth
@@ -63,7 +53,6 @@ int main(void *args) {
         } else if (sys.state == OS_STATE_SLEEPING) {
             sleep_ticks(100);
         } else {
-            // result = main_update(&main_proc);
             os_begin_frame();
             syscomm_update(&sys.comm);
             module_update(__module);

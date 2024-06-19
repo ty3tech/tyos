@@ -25,6 +25,7 @@ t3_add_board_specs("HAL_BOARD=\"${HAL_BOARD}\"")
 string(TOUPPER ${HAL_BOARD} hal_board_upper)
 t3_add_defs(${hal_board_upper})
 
+t3_add_subdirectory(common)
 t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
 t3_add_subdirectory(modules)
@@ -33,11 +34,7 @@ if (COMMAND t3_init_toolchain)
     t3_init_toolchain()
 endif()
 
-# create main executable
-t3_add_os_executable(gtrpal
-    main.c
-    ids.c
-)
+
 
 # target_include_directories(gtrpal PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
@@ -49,13 +46,6 @@ if (COMMAND ${HAL_TARGET}_config_exe)
 endif()
 # try_exec("port_config_exe" gtrpal)
 
-t3_target_link_libraries(gtrpal PRIVATE
-    t3_hal
-    ${HAL_LIB_NAME}
-    t3_core
-    t3_io
-    t3_sys
-)
 
 
 # global_read(plugins T3_MODULES)
