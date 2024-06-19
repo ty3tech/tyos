@@ -139,7 +139,8 @@
 			"exception.h": "c",
 			"m0plus.h": "c",
 			"nvic.h": "c",
-			"sio.h": "c"
+			"sio.h": "c",
+			"config.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

@@ -18,9 +18,8 @@
 //     name##_e name
 
 
-
-typedef struct {
-    hashtable_t events;
+typedef struct __event_manager {
+    struct __hashtable events;
     unsigned int count;
     bool auto_create;
     void *impl;

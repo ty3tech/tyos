@@ -49,6 +49,7 @@ typedef unsigned char byte_t;
 typedef void* impl_t;
 typedef unsigned char inst_num_t;
 typedef unsigned int claims_mask_t;
+typedef unsigned char priority_t;
 
 // time
 typedef double time_base_t;
@@ -56,13 +57,14 @@ typedef unsigned long long ticks_t;
 typedef unsigned int frame_t;
 
 
+#define PRIORITY_MAX ((1 << (sizeof(priority_t))) - 1)
+#define PRIORITY_MIN 0
+
+#define INST_NUM_INVALID ((1 << (sizeof(inst_num_t))) - 1)
+#define INST_NUM_MAX (INST_NUM_INVALID - 1)
+
 // ******** ENUMS ********
 typedef enum {
-    // success codes
-    CODE_SUCCESS = 0,
-    // non-failure codes
-    CODE_NO_DATA = 1,
-    CODE_TRUNCATED = 2,
     // failure codes
     CODE_ERROR = -1,
     CODE_NULL_REF = -2,
@@ -88,6 +90,13 @@ typedef enum {
     CODE_KEY_NOT_FOUND = -52,
     CODE_KEY_EXISTS = -53,
     CODE_UNIMPLEMENTED = -100,
+    // success codes
+    CODE_SUCCESS = 0,
+    // non-failure codes
+    CODE_UNHANDLED,
+    CODE_HANDLED,
+    CODE_NO_DATA,
+    CODE_TRUNCATED,
 } code_t;
 
 
@@ -136,10 +145,13 @@ typedef struct {
 
 struct __board;
 
+struct __hashtable;
+
 typedef void (*event_callback_d)(void *sender, void *args);
 
 typedef struct __event_t {
     len_t subscribers;
     event_callback_d *callbacks;
 } event_t;
+
 

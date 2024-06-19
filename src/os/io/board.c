@@ -4,6 +4,7 @@
 #include "t3/io/uart.h"
 #include "t3/io/adc.h"
 #include "t3/io/dma.h"
+#include "t3/io/irq.h"
 #include "t3/log.h"
 
 
@@ -92,7 +93,9 @@ board_t *board_create() {
 }
 
 code_t board_init(board_t *self, bool init_gpio) {
-#ifdef BOARD_PIN_COUNT
+#ifndef BOARD_PIN_COUNT
+#error "Board specifications must be defined"
+#endif
     self->io_pin_cnt = BOARD_PIN_COUNT;
     self->adc_pin_cnt = BOARD_ADC_COUNT;
     self->dac_pin_cnt = BOARD_DAC_COUNT;
@@ -101,6 +104,7 @@ code_t board_init(board_t *self, bool init_gpio) {
     self->uart_cnt = BOARD_UART_COUNT;
     self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
     self->cpu_cnt = BOARD_CPU_COUNT;
+    self->irq_cnt = BOARD_IRQ_COUNT;
 
     self->gpio_claims.mask = 0;
     self->gpio_claims.min_allowed = 0;
@@ -114,6 +118,11 @@ code_t board_init(board_t *self, bool init_gpio) {
         cpu_core_init(&self->cpu_cores[i], i);
     }
 
+    for (i = 0; i < BOARD_IRQ_COUNT; i++) {
+        irq_t *irq = &self->irq[i];
+        irq_init(irq, i);
+    }
+
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
         io_pin_init(&self->gpio[i], self, i, true);
         
@@ -121,10 +130,6 @@ code_t board_init(board_t *self, bool init_gpio) {
             hal_io_pin_init(&self->gpio[i]);
         }
     }
-
-#else
-#error "Board specifications must be defined"
-#endif
 
     for (i = 0; i < BOARD_ADC_COUNT; i++) {
         input_adc_t *adc = &self->adc[i];
@@ -253,6 +258,24 @@ cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num) {
 cpu_core_t *board_get_current_cpu_core(board_t *self) {
     return board_get_cpu_core(self, cpu_get_core_num());
 }
+
+irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
+    if (inst_num >= self->irq_cnt) {
+        error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
+        return NULL;
+    }
+
+    return &self->irq[inst_num];
+}
+
+// irq_t *board_get_irq_by_type(board_t *self, irq_type_t type) {
+//     if (inst_num >= self->irq_cnt) {
+//         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
+//         return NULL;
+//     }
+
+//     return &self->irq[inst_num];
+// }
 
 // overridable hal implementation
 // __attribute__((weak)) void hal_io_pin_init(pin_number_t pin_num) { }

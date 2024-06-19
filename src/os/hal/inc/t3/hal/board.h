@@ -32,6 +32,7 @@ typedef struct __board {
     inst_num_t uart_cnt;
     inst_num_t dma_ch_cnt;
     inst_num_t cpu_cnt;
+    inst_num_t irq_cnt;
     cpu_core_t cpu_cores[BOARD_CPU_COUNT];
     io_pin_t gpio[BOARD_PIN_COUNT];
     hw_claim_t gpio_claims;
@@ -39,6 +40,7 @@ typedef struct __board {
     uart_t uart[BOARD_UART_COUNT];
     spi_t spi[BOARD_SPI_COUNT];
     cpu_t cpu[BOARD_CPU_COUNT];
+    irq_t irq[BOARD_IRQ_COUNT];
     struct __dma_ctrl dma;
 } board_t;
 

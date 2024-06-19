@@ -20,6 +20,7 @@ t3_add_include_paths(${CMAKE_CURRENT_LIST_DIR})
 
 set(HAL_LIB_NAME "t3_${HAL_TARGET}")
 t3_add_board_specs("HAL_SYS_INCLUDE=\"t3/${HAL_TARGET}/sys.h\"")
+t3_add_board_specs("PORT_CONFIG_INCLUDE=\"t3/${HAL_TARGET}/config.h\"")
 t3_add_board_specs("HAL_BOARD=\"${HAL_BOARD}\"")
 string(TOUPPER ${HAL_BOARD} hal_board_upper)
 t3_add_defs(${hal_board_upper})

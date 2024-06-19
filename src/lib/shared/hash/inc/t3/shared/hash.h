@@ -15,7 +15,7 @@
 
 
 
-typedef struct {
+typedef struct __hashtable {
     hashtable_config_t config;
     void *impl;
     unsigned int count;

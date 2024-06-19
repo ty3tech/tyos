@@ -11,7 +11,6 @@
 #define THREAD_PRIORITY_MIN 255
 
 typedef id32_t thread_id_t;
-typedef unsigned short priority_t;
 typedef void(*thread_task_handler_t)(void *args);
 
 

@@ -8,9 +8,9 @@
 
 #ifdef HAL_CAPS_IRQ
 
-irq_t *irq_create(int id, irq_type_t type, irq_handler_t handler);
-void irq_init(irq_t *self, int id, irq_type_t type, irq_handler_t handler);
-code_t irq_enable(irq_t *self);
+irq_t *irq_create(inst_num_t inst_num, irq_type_t type, irq_handler_tr handler);
+void irq_init(irq_t *self, inst_num_t inst_num);
+code_t irq_enable(irq_t *self, irq_handler_tr handler);
 code_t irq_disable(irq_t *self);
 
 
