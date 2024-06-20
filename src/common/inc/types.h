@@ -152,16 +152,5 @@ struct __board;
 
 struct __hashtable;
 
-// typedef void (*event_callback_d)(void *sender, void *args);
+typedef int(*equality_comparer_t)(void *a, void *b);
 
-// typedef struct __event_t {
-//     len_t subscribers;
-//     event_callback_d *callbacks;
-// } event_t;
-
-// typedef struct __event_manager {
-//     struct __hashtable events;
-//     unsigned int count;
-//     bool auto_create;
-//     void *impl;
-// } event_manager_t;

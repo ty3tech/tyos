@@ -298,6 +298,9 @@ static void __free_alloc(void *ptr, bool force) {
 
 __attribute__((malloc, malloc(tfree, 1)))
 void *talloc(len_t size) {
+    if (size == 0) {
+        return NULL;
+    }
 #if TRACK_ALLOCS
     void *result = malloc(size + sizeof(mem_alloc_t));
 #else
@@ -607,3 +610,4 @@ unsigned char flag_count(unsigned long flags) {
     }
     return count;
 }
+

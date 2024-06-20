@@ -51,11 +51,11 @@ void avg_reset(avg_t *avg);
 void avg_add(avg_t *avg, uint32_t count, float total);
 char *avg_print(avg_t *avg);
 
-unsigned int clampu32(unsigned int n, unsigned int min, unsigned int max);
 
 bool in_rangef_abs(float a, float b, float range_down, float range_up);
 bool in_rangef_rel(float a, float b, float range_down, float range_up);
 
+unsigned int clampu32(unsigned int n, unsigned int min, unsigned int max);
 float clampf(float n, float min, float max);
 // float log7f(float in);
 int wrapi(int n, int min, int max);

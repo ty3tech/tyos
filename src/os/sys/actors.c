@@ -9,8 +9,7 @@ static slen_t __actor_count = 0;
 static actor_t *__actors = NULL;
 
 static void __queue_init(actor_queue_t *queue, irq_t *irq, priority_t priority) {
-    queue->current = NULL;
-    queue->next = NULL;
+    linked_list_init(&queue->list, 8, true);
     queue->flags = ACTOR_QUEUE_FLAG_ACTIVE;
     queue->irq = irq;
     queue->priority = priority;
@@ -45,8 +44,8 @@ void init_actors() {
 }
 
 code_t actor_queue_add(irq_t *irq, priority_t priority, slen_t actors) {
-    if (!try_realloc((void **)&__queues, sizeof(actor_queue_t) * (++__queue_count))) return CODE_ALLOC_FAIL;
-    if (!try_realloc((void **)&__actors, sizeof(actor_t) * (++__actor_count))) return CODE_ALLOC_FAIL;
+    if (!try_realloc((ptr_list_t)&__queues, sizeof(actor_queue_t) * (++__queue_count))) return CODE_ALLOC_FAIL;
+    if (!try_realloc((ptr_list_t)&__actors, sizeof(actor_t) * (++__actor_count))) return CODE_ALLOC_FAIL;
 
     actor_queue_t *queue = &__queues[__queue_count - 1];
     actor_t *actor = &__actors[__actor_count - 1];
@@ -55,4 +54,8 @@ code_t actor_queue_add(irq_t *irq, priority_t priority, slen_t actors) {
     __actor_init(actor, queue);
 
     return CODE_SUCCESS;
+}
+
+void actor_queue_push(actor_queue_t *queue, actor_msg_t *msg) {
+    linked_list_enqueue(&queue->list, msg);
 }

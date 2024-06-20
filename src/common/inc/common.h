@@ -5,7 +5,8 @@
 #include "types.h"
 
 
-// TODO: move more global shared logic here
+extern equality_comparer_t compare_by_ref;
+extern equality_comparer_t compare_by_val;
 
 
 void nop(void);
@@ -30,3 +31,7 @@ extern bool has_flag(unsigned long flags, unsigned long flag);
 extern void set_flag(void *flags, unsigned long flag, bool on);
 extern void toggle_flag(void *flags, unsigned long flag);
 extern unsigned char flag_count(unsigned long flags);
+
+inline unsigned long max_value(unsigned int type_size_bytes) {
+    return (1 << type_size_bytes) - 1;
+}
