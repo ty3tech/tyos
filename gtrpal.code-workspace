@@ -140,7 +140,9 @@
 			"m0plus.h": "c",
 			"nvic.h": "c",
 			"sio.h": "c",
-			"config.h": "c"
+			"config.h": "c",
+			"common.h": "c",
+			"hash_common.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

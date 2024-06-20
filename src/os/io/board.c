@@ -138,6 +138,8 @@ code_t board_init(board_t *self, bool init_gpio) {
     }
     
     for (i = 0; i < BOARD_SPI_COUNT; i++) {
+        // TODO: pre-init spi?
+        // spi_init_inst_num(&self->spi[i], i);
         self->spi[i].board = self;
     }
 

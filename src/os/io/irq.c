@@ -3,9 +3,11 @@
 #include "t3/hal/irq.h"
 
 
-const ptr_t IRQ_EVENT_TRIGGERED;
-const ptr_t IRQ_EVENT_RX;
-const ptr_t IRQ_EVENT_TX;
+irq_event_t IRQ_EVENT_TRIGGERED = 1;
+irq_event_t IRQ_EVENT_RX = 2;
+irq_event_t IRQ_EVENT_TX = 3;
+irq_event_t IRQ_EVENT_EDGE_RISING = 4;
+irq_event_t IRQ_EVENT_EDGE_FALLING = 5;
 
 
 irq_t *irq_create(irq_inst_num_tr inst_num, irq_type_t type, irq_handler_tr handler) {
@@ -23,7 +25,8 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
     self->handler = NULL;
     self->impl = NULL;
     self->priority = PRIORITY_MIN;
-    // event_manager_init(&self->events, DATATYPE_UINT8);
+    self->flags = IRQ_FLAGS_NONE;
+    event_manager_init(&self->events, HASHTABLE_KEY_INTEGER);
     hal_irq_init(self);
 }
 

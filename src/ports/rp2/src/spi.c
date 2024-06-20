@@ -1,5 +1,6 @@
 #include "t3/rp2/spi.h"
 #include "t3/rp2/time.h"
+#include "t3/rp2/irq.h"
 #include "t3/io/spi.h"
 #include "t3/io/board.h"
 #include "t3/hal/serial.h"
@@ -201,7 +202,8 @@ void __spi_irq_rx_handler(spi_t *self) {
         int size = 0;
         byte_t *data = __spi_read_to_end(self, NULL, 0, &size, true);
         bytes_t rxdata = { data, size };
-        event_emit(&self->irq_rx.on_trigger, &self->irq_rx, &rxdata);
+        event_manager_emit(&self->irq->events, &IRQ_EVENT_RX, self, &rxdata);
+        // event_emit(&self->irq_rx.on_trigger, &self->irq_rx, &rxdata);
         tfree(data);
     }
 }
@@ -216,14 +218,17 @@ void __spi1_irq_rx_handler() {
 
 void __spi_irq_init(spi_t *self) {
     spi_inst_t *inst = self->impl;
-    self->irq_rx.type = IRQ_TYPE_SPI;
-    self->irq_rx.inst_num = SPI_GET_IRQ(self->inst_num);
-    self->irq_rx.impl = self;
-    self->irq_rx.priority = 0;
-    self->irq_rx.enabled = false;
-    self->irq_rx.handler = SPI_GET_IRQ_HANDLER(self->inst_num);
-
-    event_init(&self->irq_rx.on_trigger);
+    self->irq = board_get_irq(sys.board, SPI_GET_IRQ(self->inst_num));
+    self->irq->impl = self;
+    self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
+    
+    // self->irq_rx.type = IRQ_TYPE_SPI;
+    // self->irq_rx.inst_num = SPI_GET_IRQ(self->inst_num);
+    // self->irq_rx.impl = self;
+    // self->irq_rx.priority = 0;
+    // self->irq_rx.enabled = false;
+    // self->irq_rx.handler = SPI_GET_IRQ_HANDLER(self->inst_num);
+    // event_init(&self->irq_rx.on_trigger);
 }
 
 void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
@@ -372,18 +377,18 @@ int hal_spi_write(spi_t *self, byte_t *buf, size_t size) {
 code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
     spi_t *self = irq->impl;
     spi_inst_t *inst = self->impl;
-    self->irq_rx.enabled = enable;
+    self->irq->enabled = enable;
 
     if (enable) {
 
     } else {
 
     }
-    self->irq_rx.inst_num = SPI_GET_IRQ(self->inst_num);
-    self->irq_rx.handler = SPI_GET_IRQ_HANDLER(self->inst_num);
-    irq_set_exclusive_handler(self->irq_rx.inst_num, self->irq_rx.handler);
-    irq_set_priority(self->irq_rx.inst_num, self->irq_rx.priority);
-    irq_set_enabled(self->irq_rx.inst_num, enable);
+    self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
+    self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
+    irq_set_exclusive_handler(self->irq->inst_num, self->irq->handler);
+    irq_set_priority(self->irq->inst_num, self->irq->priority);
+    irq_set_enabled(self->irq->inst_num, enable);
 
     //     // Enable SPI0_IRQ
     // pio_set_irqn_source_enabled(SPI0_IRQ, true);
@@ -397,12 +402,12 @@ code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
 code_t spi_irq_rx_enable(irq_t *irq) {
     spi_t *self = irq->impl;
     spi_inst_t *inst = self->impl;
-    self->irq_rx.enabled = true;
-    self->irq_rx.inst_num = SPI_GET_IRQ(self->inst_num);
-    self->irq_rx.handler = SPI_GET_IRQ_HANDLER(self->inst_num);
-    irq_set_exclusive_handler(self->irq_rx.inst_num, self->irq_rx.handler);
-    irq_set_priority(self->irq_rx.inst_num, self->irq_rx.priority);
-    irq_set_enabled(self->irq_rx.inst_num, true);
+    self->irq->enabled = true;
+    self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
+    self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
+    irq_set_exclusive_handler(self->irq->inst_num, self->irq->handler);
+    irq_set_priority(self->irq->inst_num, self->irq->priority);
+    irq_set_enabled(self->irq->inst_num, true);
 
     //     // Enable SPI0_IRQ
     // pio_set_irqn_source_enabled(SPI0_IRQ, true);

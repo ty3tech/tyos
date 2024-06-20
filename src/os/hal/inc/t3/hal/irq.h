@@ -2,6 +2,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/io.h"
+#include "t3/events.h"
 // TODO: hal shouldn't be allowed to reference core directly
 
 
@@ -29,12 +30,21 @@ typedef enum {
     IRQ_TYPE_USER,
 } irq_type_t;
 
-typedef ptr_t irq_event_t;
+typedef unsigned char irq_event_t;
 
 
-extern const irq_event_t IRQ_EVENT_TRIGGERED;
-extern const irq_event_t IRQ_EVENT_RX;
-extern const irq_event_t IRQ_EVENT_TX;
+extern irq_event_t IRQ_EVENT_TRIGGERED;
+extern irq_event_t IRQ_EVENT_RX;
+extern irq_event_t IRQ_EVENT_TX;
+extern irq_event_t IRQ_EVENT_EDGE_RISING;
+extern irq_event_t IRQ_EVENT_EDGE_FALLING;
+
+#define IRQ_FLAGS_NONE 0
+#define IRQ_FLAGS_ENABLED 1
+#define IRQ_FLAGS_RX 2
+#define IRQ_FLAGS_TX 4
+#define IRQ_FLAGS_EDGE_RISING 8
+#define IRQ_FLAGS_EDGE_FALLING 16
 
 #ifndef irq_inst_num_tr
 #define irq_inst_num_tr inst_num_t
@@ -45,14 +55,16 @@ typedef void(*irq_handler_t)(void);
 #define irq_handler_tr irq_handler_t
 #endif
 
+#ifndef irq_flags_tr
+typedef unsigned short irq_flags_t;
+#define irq_flags_tr irq_flags_t;
+#endif
+
 
 typedef struct __irq {
-    // TODO: hal shouldn't be allowed to reference core directly
-#ifdef irq_flags_tr
     irq_flags_tr flags;
-#endif
-    event_t on_trigger;
-    void *events;
+    // event_t on_trigger;
+    event_manager_t events;
     irq_inst_num_tr inst_num;
     irq_type_t type;
     bool enabled; // status? 

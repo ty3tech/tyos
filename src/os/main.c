@@ -1,4 +1,5 @@
 #include "ids.h"
+#include "common.h"
 #include "t3/hal/core.h"
 #include "t3/io/board.h"
 #include "t3/time.h"

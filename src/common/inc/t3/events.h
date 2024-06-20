@@ -2,21 +2,17 @@
 
 #pragma once
 
-#include "t3/core.h"
-#include "t3/bin.h"
+#include "common.h"
 #include "t3/shared/hash.h"
 
 
-// TODO: macro based event creation with typed handlers
-// #define make_event(Tret, name, Targs...) \
-// typedef struct __##name##_event { \
-//     uint8_t subscribers; \
-//     Tret(**callbacks)(Targs); \
-// } name##_e
 
-// #define event(name) \
-//     name##_e name
+typedef void (*event_callback_d)(void *sender, void *args);
 
+typedef struct __event_t {
+    len_t subscribers;
+    event_callback_d *callbacks;
+} event_t;
 
 typedef struct __event_manager {
     struct __hashtable events;
@@ -34,8 +30,7 @@ void event_emit(event_t *event, void *sender, void *args);
 void event_dispose(event_t **event);
 
 
-void event_manager_init(event_manager_t *self, datatype_t key_type, 
-    int(*key_compare)(void *, void *));
+void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type);
 event_t *event_manager_add_event(event_manager_t *self, void *id);
 code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_d callback);
 bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_d callback);

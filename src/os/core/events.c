@@ -78,13 +78,10 @@ int __key_compare_def(void *a, void *b) {
     return (int)a - (int)b;
 }
 
-void __event_manager_init_hash(event_manager_t *self, datatype_t key_type, 
-    int(*key_compare)(void *, void *)) {
+void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_type) {
     if (!hashtable_is_initialized(&self->events)) {
-        len_t key_size = datatype_get_size(key_type, 0, NULL);
         hashtable_config_t config = hashtable_config_default();
-        config.key_type = HASHTABLE_KEY_INTEGER;
-        config.key_size = key_size;
+        config.key_type = key_type;
         hashtable_init(&self->events, &config);
     }
 }
@@ -93,10 +90,8 @@ bool __event_manager_is_initialized(event_manager_t *self) {
     return hashtable_is_initialized(&self->events);
 }
 
-void event_manager_init(event_manager_t *self, datatype_t key_type, 
-    int(*key_compare)(void *, void *)) {
-    len_t key_size = datatype_get_size(key_type, 0, NULL);
-    __event_manager_init_hash(self, key_type, key_compare);
+void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type) {
+    __event_manager_init_hash(self, key_type);
     self->count = 0;
     self->auto_create = true;
     self->impl = NULL;

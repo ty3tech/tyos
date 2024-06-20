@@ -1,5 +1,6 @@
 #pragma once
 
+
 #include "config.h"
 #include "types.h"
 
@@ -23,8 +24,19 @@ extern void *trealloc(void *obj, len_t size);
 extern void *tfree(void *obj);
 extern void *tryfree(void *obj);
 extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
-void __print_allocs_summary();
-void report_frame_allocs(frame_t frame);
 
+inline bool has_flag(unsigned long flags, unsigned long flag) {
+    return (flags & flag) == flag;
+}
 
+inline void set_flag(void *flags, unsigned long flag, bool on) {
+    if (on) {
+        *(unsigned long*)flags |= flag;
+    } else {
+        *(unsigned long*)flags &= ~flag;
+    }
+}
 
+inline void toggle_flag(void *flags, unsigned long flag) {
+    *(unsigned long*)flags ^= flag;
+}

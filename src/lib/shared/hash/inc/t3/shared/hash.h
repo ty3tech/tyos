@@ -2,7 +2,7 @@
 
 // https://git.launchpad.net/hashit
 
-#include "t3/core.h"
+#include "common.h"
 #include "t3/lib/common/hash_common.h"
 
 #ifndef HASHTABLE_DEF_FLAGS
@@ -39,8 +39,8 @@ int hashtable_dispose_content(hashtable_t *self, bool free_keys, bool free_value
 /* Accesors */
 void **hashtable_keys(hashtable_t *self, len_t *out_count);
 void **hashtable_values(hashtable_t *self, len_t *out_count);
-size_t hashtable_size(hashtable_t *self);
-size_t hashtable_len(hashtable_t *self);
+len_t hashtable_size(hashtable_t *self);
+len_t hashtable_len(hashtable_t *self);
 
 void hashtable_config_init(hashtable_config_t *self);
 hashtable_config_t hashtable_config_default();

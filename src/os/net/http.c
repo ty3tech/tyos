@@ -1,6 +1,7 @@
 #include "t3/net/http.h"
 #include "t3/events.h"
 #include "t3/log.h"
+#include "t3/bin.h"
 #include "t3/shared/hash.h"
 
 

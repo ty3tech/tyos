@@ -155,25 +155,25 @@ void **hashtable_values(hashtable_t *self, len_t *out_count) {
     return hashit_getvalues(self->impl);
 }
 
-void *__enm_next_value(enumerator_t *self) {
-    // TODO: Implement this
-    if (self->current == NULL) {
+// void *__enm_next_value(enumerator_t *self) {
+//     // TODO: Implement this
+//     if (self->current == NULL) {
 
-    }
-    return NULL;
-}
+//     }
+//     return NULL;
+// }
 
-enumerator_t *hashtable_enumerate(hashtable_t *self) {
-    // TODO: Implement this
-    enumerator_t *enm = talloc(sizeof(enumerator_t));
-    enm->current = NULL;
-    return enm;
-}
+// enumerator_t *hashtable_enumerate(hashtable_t *self) {
+//     // TODO: Implement this
+//     enumerator_t *enm = talloc(sizeof(enumerator_t));
+//     enm->current = NULL;
+//     return enm;
+// }
 
-size_t hashtable_size(hashtable_t *self) {
+len_t hashtable_size(hashtable_t *self) {
     return hashit_tablesize(self->impl);
 }
 
-size_t hashtable_len(hashtable_t *self) {
+len_t hashtable_len(hashtable_t *self) {
     return hashit_size(self->impl);
 }

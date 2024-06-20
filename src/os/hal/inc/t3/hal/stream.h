@@ -52,11 +52,10 @@ typedef struct __stream {
     len_t (*read_to_end)(struct __stream *stream, bytes_t *dest);
     stream_write_t write;
     code_t(*seek)(struct __stream *stream, len_t pos, void *pout);
-    // TODO: seek
     bool(*can_read)(struct __stream *stream);
     bool(*can_write)(struct __stream *stream);
     bool(*can_seek)(struct __stream *stream);
-    void *impl;
+    impl_t impl;
 } stream_t;
 
 

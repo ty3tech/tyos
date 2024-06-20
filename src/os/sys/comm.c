@@ -379,7 +379,7 @@ void syscomm_init(syscomm_t *comm) {
     syscomm_msg_init(&__ack.base, SYSCOMM_MSG_ACK);
     __ack.ack_msg_id = 0;
     event_init(&comm->on_msg_receive);
-    event_manager_init(&comm->rx_events, DATATYPE_UINT32, syscomm_msg_type_comparer);
+    event_manager_init(&comm->rx_events, HASHTABLE_KEY_INTEGER);
 }
 
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {

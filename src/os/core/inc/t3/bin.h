@@ -3,6 +3,8 @@
 #include "t3/core.h"
 #include "t3/stream.h"
 
+
+// TODO: this could move back to t3/core if event_manager didn't require it...
 typedef enum {
     DATATYPE_LIST,
     DATATYPE_MAP,
@@ -57,7 +59,6 @@ typedef enum {
     DATATYPE_SCHAR = DATATYPE_INT8,
     DATATYPE_UCHAR = DATATYPE_UINT8,
 } datatype_t;
-
 
 typedef enum {
     // the default behavior is to throw an error if the data bounds are exceeded

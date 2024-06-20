@@ -145,11 +145,11 @@ void **hashtable_values(hashtable_t *self, len_t *out_count) {
     return (void **)ht_get_values(self->impl);
 }
 
-size_t hashtable_size(hashtable_t *self) {
+len_t hashtable_size(hashtable_t *self) {
     return ht_get_size(self->impl);
 }
 
-size_t hashtable_len(hashtable_t *self) {
+len_t hashtable_len(hashtable_t *self) {
     return ht_get_len(self->impl);
 }
 

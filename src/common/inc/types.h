@@ -100,6 +100,7 @@ typedef enum {
 } code_t;
 
 
+
 //======== STRINGS ========//
 // TODO: these types all assume we won't be using wide chars or unicode
 // or text blobs larger than 256 bytes. they are for storing and 
@@ -147,11 +148,16 @@ struct __board;
 
 struct __hashtable;
 
-typedef void (*event_callback_d)(void *sender, void *args);
+// typedef void (*event_callback_d)(void *sender, void *args);
 
-typedef struct __event_t {
-    len_t subscribers;
-    event_callback_d *callbacks;
-} event_t;
+// typedef struct __event_t {
+//     len_t subscribers;
+//     event_callback_d *callbacks;
+// } event_t;
 
-
+// typedef struct __event_manager {
+//     struct __hashtable events;
+//     unsigned int count;
+//     bool auto_create;
+//     void *impl;
+// } event_manager_t;
