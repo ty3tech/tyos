@@ -41,6 +41,7 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     rp2_lwip_http_client
     # pico_lwip_http
 
+    t3_common
     t3_hal
     t3_core 
     t3_sys

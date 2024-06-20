@@ -270,6 +270,28 @@ irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
     return &self->irq[inst_num];
 }
 
+irq_mask_tr board_get_irq_user_mask(board_t *self) {
+    irq_mask_tr mask = 0;
+    for (int i = 0; i < self->irq_cnt; i++) {
+        irq_t *irq = &self->irq[i];
+        if (has_flag(irq->flags, IRQ_FLAGS_USER)) {
+            set_flag(&mask, i, true);
+        }
+    }
+    return mask;
+}
+
+irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
+    irq_mask_tr mask = 0;
+    for (int i = 0; i < self->irq_cnt; i++) {
+        irq_t *irq = &self->irq[i];
+        if (has_flag(irq->flags, IRQ_FLAGS_HARDWARE)) {
+            set_flag(&mask, i, true);
+        }
+    }
+    return mask;
+}
+
 // irq_t *board_get_irq_by_type(board_t *self, irq_type_t type) {
 //     if (inst_num >= self->irq_cnt) {
 //         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);

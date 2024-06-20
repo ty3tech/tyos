@@ -39,12 +39,16 @@
 #endif	/* stdbool.h */
 
 
-typedef unsigned int *ptr_t;
+typedef void *ptr_t;
+typedef void **ptr_list_t;
 typedef jmp_buf jmp_t;
 typedef int(*ex_handler_t)(jmp_t jmp);
 
 // ******** PRIMITIVES ********
+typedef unsigned long llen_t;
 typedef unsigned int len_t;
+typedef unsigned short mlen_t;
+typedef unsigned char slen_t;
 typedef unsigned char byte_t;
 typedef void* impl_t;
 typedef unsigned char inst_num_t;
@@ -60,7 +64,7 @@ typedef unsigned int frame_t;
 #define PRIORITY_MAX ((1 << (sizeof(priority_t))) - 1)
 #define PRIORITY_MIN 0
 
-#define INST_NUM_INVALID ((1 << (sizeof(inst_num_t))) - 1)
+#define INST_NUM_INVALID ((1 << (sizeof(inst_num_t) * 8)) - 1)
 #define INST_NUM_MAX (INST_NUM_INVALID - 1)
 
 // ******** ENUMS ********

@@ -38,6 +38,9 @@ code_t irq_disable(irq_t *self) {
     return hal_irq_disable(self);
 }
 
+code_t irq_priority(irq_t *irq, priority_t new_priority) {
+    return hal_irq_set_priority(irq, new_priority);
+}
 
 
 //** IRQ **//

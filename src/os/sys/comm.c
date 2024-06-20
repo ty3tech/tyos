@@ -263,7 +263,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
             return error(CODE_INVALID_DATA, "syscomm message missing or invalid magic header: %x != %x", header, __magic_header);
         }
     } else if (field->name == "type") {
-        syscomm_msg_type_t type = (syscomm_msg_type_t)*(ptr_t)field->pvalue;
+        syscomm_msg_type_t type = *(syscomm_msg_type_t*)field->pvalue;
         syscomm_msg_def_t *reg = syscomm_msg_get_def(type);
         if (reg == NULL) {
             return error(CODE_INVALID_DATA, "msg has unregistered type code: %i", type);

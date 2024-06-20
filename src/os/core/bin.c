@@ -124,7 +124,7 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
             sprintf(__strbuf, "%lf", *(float *)pvalue);
             return __strbuf;
         case DATATYPE_PTR:
-            sprintf(__strbuf, "*0x%p", (ptr_t)*(ptr_t)pvalue);
+            sprintf(__strbuf, "*0x%p", pvalue);
             return __strbuf;
         default:
             // case DATATYPE_BLOB:

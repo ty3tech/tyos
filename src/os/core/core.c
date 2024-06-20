@@ -1,3 +1,4 @@
+#include "common.h"
 #include "t3/core.h"
 #include "t3/time.h"
 #include "t3/log.h"
@@ -323,7 +324,7 @@ void *talloc(len_t size) {
 #endif
 }
 
-void *tryfree(void *obj) {
+void *try_free(void *obj) {
     if (obj != NULL) {
 #if TRACK_ALLOCS
         __free_alloc(obj, false);
@@ -347,6 +348,15 @@ void *tfree(void *obj) {
         error(CODE_NULL_REF, "attempted to free null pointer");
     }
     return NULL;
+}
+
+bool *try_realloc(void **obj, len_t size) {
+    void *result = trealloc(*obj, size);
+    if (result != NULL) {
+        *obj = result;
+        return true;
+    }
+    return false;
 }
 
 void *trealloc(void *obj, len_t size) {
@@ -572,4 +582,28 @@ void str_dispose(str_t *str) {
         str->was_allocated = false;
     }
     stra(str, NULL);
+}
+
+bool has_flag(unsigned long flags, unsigned long flag) {
+    return (flags & flag) == flag;
+}
+
+void set_flag(void *flags, unsigned long flag, bool on) {
+    if (on) {
+        *(unsigned long*)flags |= flag;
+    } else {
+        *(unsigned long*)flags &= ~flag;
+    }
+}
+
+void toggle_flag(void *flags, unsigned long flag) {
+    *(unsigned long*)flags ^= flag;
+}
+
+unsigned char flag_count(unsigned long flags) {
+    unsigned char count = 0;
+    for (unsigned char i = 0; i < sizeof(flags * 8); i++) {
+        count += (flags & (1 << i));
+    }
+    return count;
 }

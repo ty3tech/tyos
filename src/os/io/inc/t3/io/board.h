@@ -3,6 +3,7 @@
 #include "t3/core.h"
 #include "t3/io/pins.h"
 #include "t3/io/cpu.h"
+#include "t3/io/irq.h"
 // #include "t3/io/uart.h"
 #include "t3/hal/board.h"
 
@@ -31,5 +32,8 @@ code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dm
 code_t board_claim_available_dma_ch(board_t *board, dma_channel_t **dma_out);
 code_t board_release_dma_ch(board_t *self, inst_num_t inst_num);
 irq_t *board_get_irq(board_t *self, inst_num_t inst_num);
+irq_mask_tr board_get_irq_user_mask(board_t *self);
+irq_mask_tr board_get_irq_hardware_mask(board_t *self);
+
 // io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
 void board_print_size();

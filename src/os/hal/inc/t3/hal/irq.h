@@ -45,6 +45,9 @@ extern irq_event_t IRQ_EVENT_EDGE_FALLING;
 #define IRQ_FLAGS_TX 4
 #define IRQ_FLAGS_EDGE_RISING 8
 #define IRQ_FLAGS_EDGE_FALLING 16
+#define IRQ_FLAGS_HARDWARE 32
+#define IRQ_FLAGS_USER 64
+#define IRQ_FLAGS_PORT 128
 
 #ifndef irq_inst_num_tr
 #define irq_inst_num_tr inst_num_t
@@ -79,6 +82,7 @@ typedef struct __irq {
 extern code_t hal_irq_init(struct __irq *self);
 extern code_t hal_irq_enable(struct __irq *self, irq_handler_tr handler);
 extern code_t hal_irq_disable(irq_t *self);
+extern code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority);
 
 // TODO: these should just be GPIO events using the same type system as other irq
 extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);

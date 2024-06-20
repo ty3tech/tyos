@@ -152,10 +152,10 @@ void url_dispose(void *impl) {
         return;
     }
     url_t *url = (url_t *)impl;
-    url->host = tryfree(url->host);
-    url->path = tryfree(url->path);
-    url->query = tryfree(url->query);
-    url->fragment = tryfree(url->fragment);
+    url->host = try_free(url->host);
+    url->path = try_free(url->path);
+    url->query = try_free(url->query);
+    url->fragment = try_free(url->fragment);
     url->scheme = NET_SCHEME_HTTP;
     url->port = 0;
 }

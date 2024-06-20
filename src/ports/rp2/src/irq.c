@@ -1,3 +1,4 @@
+#include "common.h"
 #include "t3/rp2/irq.h"
 #include "hardware/structs/nvic.h"
 #include "hardware/regs/m0plus.h"
@@ -131,11 +132,33 @@ void hal_irq_disable_all() {
     irq_set_mask_enabled(BOARD_IRQ_COUNT, false);
 }
 
-code_t hal_irq_init(irq_t *self) {
-    self->type = rp2_irq_num_to_type(self->inst_num);
-    self->priority = __translate_priority(PICO_DEFAULT_IRQ_PRIORITY);
+static code_t __validate_irq(irq_t *irq) {
+    if (irq->inst_num > RP2_IRQ_MAX) {
+        return error(CODE_INVALID_PARAM, "IRQ number %i is out of range", irq->inst_num);
+    } else if (irq->type == IRQ_TYPE_USER && irq->inst_num < RP2_USER_IRQ_MIN) {
+        return error(CODE_INVALID_PARAM, "User IRQ number %i is out of range", irq->inst_num);
+    }
 
-    code_t result = CODE_SUCCESS;
+    int priority = __translate_priority(irq->priority);
+    if (priority < PICO_LOWEST_IRQ_PRIORITY || priority > PICO_HIGHEST_IRQ_PRIORITY) {
+        return error(CODE_INVALID_PARAM, "Priority %i is out of range", priority);
+    }
+
+    return CODE_UNHANDLED; // it's what the outer scope expects
+}
+
+code_t hal_irq_init(irq_t *self) {
+    code_t result = __validate_irq(self);
+    if (result != CODE_UNHANDLED) {
+        return result;
+    }
+
+    // TODO: set irq's to user mode until they are claimed for hardware use?
+    self->type = rp2_irq_num_to_type(self->inst_num);
+    set_flag(&self->flags, IRQ_FLAGS_HARDWARE, self->inst_num < RP2_USER_IRQ_MIN);
+    set_flag(&self->flags, IRQ_FLAGS_USER, self->inst_num >= RP2_USER_IRQ_MIN);
+    self->priority = __translate_priority(has_flag(self->flags, IRQ_FLAGS_HARDWARE) ? IRQ_HW_DEF_PRIORITY : IRQ_USER_DEF_PRIORITY);
+
     
     if (self->type == IRQ_TYPE_UART) {
         // UART IRQ initialization
@@ -145,16 +168,16 @@ code_t hal_irq_init(irq_t *self) {
         // DMA IRQ initialization
     }
 
-    if (self->inst_num > RP2_IRQ_MAX) {
-        return error(CODE_INVALID_PARAM, "IRQ number %i is out of range", self->inst_num);
-    }
+    
 
     if (result == CODE_UNHANDLED) {
         irq_set_enabled(self->inst_num, false);
     }
 }
 
-#define RP2_IRQ_FLAGS_HANDLER_SET 0x01
+#define RP2_IRQ_FLAGS_HANDLER_SET IRQ_FLAGS_PORT << 0
+// #define __RP2_NEXT_FLAGS1 IRQ_FLAGS_PORT << 1
+// #define __RP2_NEXT_FLAGS2 IRQ_FLAGS_PORT << 2 // etc..
 
 
 __attribute__((weak)) code_t rp2_uart_irq_enable(irq_t *irq, bool enable) {
@@ -166,7 +189,10 @@ __attribute__((weak)) code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
 }
 
 code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
-    code_t result = CODE_UNHANDLED;
+    code_t result = __validate_irq(self);
+    if (result != CODE_UNHANDLED) {
+        return result;
+    }
 
     if (self->inst_num > RP2_IRQ_MAX) {
         return error(CODE_INVALID_PARAM, "IRQ number %i is out of range", self->inst_num);
@@ -187,12 +213,17 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
         return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);
     }
 
-    if (result == CODE_UNHANDLED) {
+    if (result != CODE_HANDLED) {
         if (self->handler != NULL) {
-            irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
             irq_set_exclusive_handler(self->inst_num, self->handler);
+            set_flag(&self->flags, RP2_IRQ_FLAGS_HANDLER_SET, true); 
+        } else if (has_flag(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
+            // TODO: should we assume we're clearing here? or should we just leave whatever is set alone?
+            irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
+            irq_remove_handler(self->inst_num, handler);
+            set_flag(&self->flags, RP2_IRQ_FLAGS_HANDLER_SET, false); 
         }
-        self->flags |= RP2_IRQ_FLAGS_HANDLER_SET;
+        set_flag(&self->flags, IRQ_FLAGS_ENABLED, true);
         irq_set_enabled(self->inst_num, true);
         result = CODE_SUCCESS;
     }
@@ -201,7 +232,10 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
 }
 
 code_t hal_irq_disable(irq_t *self) {
-    code_t result = CODE_UNHANDLED;
+    code_t result = __validate_irq(self);
+    if (result != CODE_UNHANDLED) {
+        return result;
+    }
 
     if (self->type == IRQ_TYPE_UART) {
         result = rp2_uart_irq_enable(self, false);
@@ -213,15 +247,32 @@ code_t hal_irq_disable(irq_t *self) {
         return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);
     }
 
-    if (result == CODE_UNHANDLED) {
+    if (result != CODE_HANDLED) {
         if (self->handler != NULL) {
             irq_remove_handler(self->inst_num, self->handler);
+        } else if (has_flag(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
+            // TODO: should we assume we're clearing here? or should we just leave whatever is set alone?
+            irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
+            irq_remove_handler(self->inst_num, handler);
         }
+        set_flag(&self->flags, IRQ_FLAGS_ENABLED | RP2_IRQ_FLAGS_HANDLER_SET, false); 
         irq_set_enabled(self->inst_num, false);
         result = CODE_SUCCESS;
     }
 
     return result;
+}
+
+code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority) {
+    irq->priority = new_priority;
+    code_t result = __validate_irq(irq);
+    if (result != CODE_UNHANDLED) {
+        return result;
+    }
+
+    irq_set_priority(irq->inst_num, __translate_priority(irq->priority));
+
+    return CODE_SUCCESS;
 }
 
 //**** IRQ EVENTS ****//

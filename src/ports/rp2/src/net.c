@@ -500,7 +500,7 @@ static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_co
     rp2_http_client_t *impl = client->impl;
     if (impl->settings.headers != NULL) {
         info("freeing headers %p", impl->settings.headers);
-        tryfree(impl->settings.headers);
+        try_free(impl->settings.headers);
         impl->settings.headers = NULL;
     }
     impl->pending_events |= HTTP_EVENT_REQ_COMPLETED;
