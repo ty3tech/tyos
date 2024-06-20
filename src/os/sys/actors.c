@@ -2,11 +2,15 @@
 #include "t3/sys/actors.h"
 #include "t3/io/board.h"
 #include "t3/io/irq.h"
+#include "t3/containers/pool.h"
+
 
 static slen_t __queue_count = 0;
 static actor_queue_t *__queues = NULL;
 static slen_t __actor_count = 0;
 static actor_t *__actors = NULL;
+static pool_t __msg_pool;
+
 
 static void __queue_init(actor_queue_t *queue, irq_t *irq, priority_t priority) {
     linked_list_init(&queue->list, 8, true);
@@ -41,6 +45,8 @@ void init_actors() {
             actor++;
         }
     }
+
+    pool_init(&__msg_pool, ACTOR_MSG_SIZE);
 }
 
 code_t actor_queue_add(irq_t *irq, priority_t priority, slen_t actors) {

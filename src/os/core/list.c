@@ -107,13 +107,24 @@ static void __linked_list_insert_item_before(linked_list_t *list, linked_item_t 
 }
 
 static void __linked_list_expand(linked_list_t *self, container_size_tr add_size) {
-    linked_item_t **items = talloc(LINKED_ITEM_SIZE * add_size);
-    for (slen_t i = 0; i < add_size; i++) {
-        linked_item_t *item = items[i];
+    container_size_tr prev_size = self->base.count;
 
-        __linked_item_init(item, self, NULL);
-        __linked_list_append_empty(self, item);
+    if (container_expand(&self->base, self->base.count + add_size)) {
+        for (slen_t i = prev_size; i < self->base.count; i++) {
+            linked_item_t *item = &((linked_item_t *)self->base.items)[i];
+
+            __linked_item_init(item, self, NULL);
+            __linked_list_append_empty(self, item);
+        }
     }
+
+    // linked_item_t **items = talloc(LINKED_ITEM_SIZE * add_size);
+    // for (slen_t i = 0; i < add_size; i++) {
+    //     linked_item_t *item = items[i];
+
+    //     __linked_item_init(item, self, NULL);
+    //     __linked_list_append_empty(self, item);
+    // }
 }
 
 static linked_item_t *__find_empty_item(linked_list_t *self) {

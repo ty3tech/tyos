@@ -39,7 +39,7 @@ void *pool_take(pool_t *self) {
                 container_item_init(item, self, NULL);
             }
 
-            return self->base.items[prev_size]->value;
+            return self->base.items[prev_size].value;
         }
     }
 

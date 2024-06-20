@@ -26,10 +26,10 @@ bool container_expand(container_t *self, container_size_tr new_size) {
             new_size = prev_size * 2;
         }
         container_size_tr new_size = clampu32(new_size, 0, MAX_INT_VALUE(self->item_size));
-        if (try_realloc((void **)self->items, self->item_size * new_size)) {
+        if (try_realloc((void **)&self->items, self->item_size * new_size)) {
             self->count = new_size;
             for (container_size_tr i = prev_size; i < new_size; i++) {
-                container_item_init(self->items[i], self, NULL);
+                container_item_init(self->items + (i * self->item_size), self, NULL);
             }
             return true;
         }

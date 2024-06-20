@@ -28,7 +28,7 @@ typedef slen_t container_size_t;
 typedef struct __container {
     container_flags_tr flags;
     container_size_tr count;
-    struct __container_item **items;
+    struct __container_item *items;
     mlen_t item_size;
 } container_t;
 

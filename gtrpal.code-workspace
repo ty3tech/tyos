@@ -145,7 +145,8 @@
 			"hash_common.h": "c",
 			"list": "c",
 			"list.h": "c",
-			"pool.h": "c"
+			"pool.h": "c",
+			"actors.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true

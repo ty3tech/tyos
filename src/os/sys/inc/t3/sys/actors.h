@@ -4,7 +4,6 @@
 #include "t3/sys/core.h"
 #include "t3/io/irq.h"
 #include "t3/containers/list.h"
-#include "t3/containers/pool.h"
 
 
 #define ACTOR_MSG_SIZE 16
