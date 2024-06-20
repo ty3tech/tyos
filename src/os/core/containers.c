@@ -1,5 +1,12 @@
 #include "t3/containers/core.h"
+#include "t3/math.h"
 
+void container_init(container_t *self, mlen_t item_size) {
+    self->item_size = item_size;
+    self->count = 0;
+    self->flags = 0;
+    self->items = NULL;
+}
 
 void container_item_reset(container_item_t *item) {
     item->value = NULL;
@@ -10,4 +17,22 @@ void container_item_init(container_item_t *item, void *container, void *value) {
     container_item_reset(item);
     item->container = container;
     item->value = value;
+}
+
+bool container_expand(container_t *self, container_size_tr new_size) {
+    if (has_flag(self->flags, CONTAINER_FLAG_AUTO_EXPAND)) {
+        container_size_tr prev_size = self->count;
+        if (new_size == 0) {
+            new_size = prev_size * 2;
+        }
+        container_size_tr new_size = clampu32(new_size, 0, MAX_INT_VALUE(self->item_size));
+        if (try_realloc((void **)self->items, self->item_size * new_size)) {
+            self->count = new_size;
+            for (container_size_tr i = prev_size; i < new_size; i++) {
+                container_item_init(self->items[i], self, NULL);
+            }
+            return true;
+        }
+    }
+    return false;
 }

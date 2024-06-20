@@ -3,6 +3,9 @@
 #include "common.h"
 
 
+struct __container;
+struct __container_item;
+
 #ifndef item_flags_tr
 typedef slen_t item_flags_t;
 #define item_flags_tr item_flags_t
@@ -18,19 +21,26 @@ typedef slen_t container_size_t;
 #define container_size_tr container_size_t
 #endif
 
+#define CONTAINER_FLAG_AUTO_EXPAND 0x01
 
-// TODO: lowest level list item that can be reused and expanded in other list types?
-typedef struct __list_item {
-    void *value;
-    item_flags_t flags;
-    void *container; // TODO: necessary?
-} container_item_t;
 
 // TODO: lowest level container that can be reused and expanded in other container types?
-typedef struct {
+typedef struct __container {
     container_flags_tr flags;
     container_size_tr count;
+    struct __container_item **items;
+    mlen_t item_size;
 } container_t;
+
+// TODO: lowest level list item that can be reused and expanded in other list types?
+typedef struct __container_item {
+    void *value;
+    item_flags_tr flags;
+    struct __container *container; // TODO: necessary?
+} container_item_t;
+
+void container_init(container_t *self, mlen_t item_size);
 
 void container_item_init(container_item_t *item, void *container, void *value);
 void container_item_reset(container_item_t *item);
+bool container_expand(container_t *self, container_size_tr new_size);

@@ -56,6 +56,13 @@ code_t actor_queue_add(irq_t *irq, priority_t priority, slen_t actors) {
     return CODE_SUCCESS;
 }
 
-void actor_queue_push(actor_queue_t *queue, actor_msg_t *msg) {
-    linked_list_enqueue(&queue->list, msg);
+void actor_queue_deliver_msg(actor_queue_t *queue, actor_msg_t *msg) {   
+    linked_list_enqueue(&queue->list, msg, 0);
+}
+
+void actor_queue_retrieve_msg(actor_queue_t *queue) {
+    if (queue->list.base.count > 0) {
+        item_flags_tr flags;
+        void *item = linked_list_dequeue(&queue->list, &flags);
+    }
 }

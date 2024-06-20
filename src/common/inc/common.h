@@ -32,6 +32,5 @@ extern void set_flag(void *flags, unsigned long flag, bool on);
 extern void toggle_flag(void *flags, unsigned long flag);
 extern unsigned char flag_count(unsigned long flags);
 
-inline unsigned long max_value(unsigned int type_size_bytes) {
-    return (1 << type_size_bytes) - 1;
-}
+#define MAX_INT_VALUE(int_value) ((1 << (int_value * 8)) - 1)
+#define MAX_TYPE_VALUE(type) MAX_INT_VALUE(sizeof(type))

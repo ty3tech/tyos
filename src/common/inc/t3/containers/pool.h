@@ -8,8 +8,7 @@
 #define POOL_ITEM_FLAG_AUTO_EXPAND 0x02
 
 
-
 typedef struct {
     container_t base;
-    container_item_t *items;
+    // container_item_t *items;
 } pool_t;

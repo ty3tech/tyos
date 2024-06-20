@@ -1,20 +1,19 @@
-#include "t3/list.h"
+#include "t3/containers/list.h"
 
+
+#define LINKED_ITEM_SIZE sizeof(linked_item_t)
 
 static void __linked_item_reset(linked_item_t *item) {
-    item->value = NULL;
+    container_item_reset(&item->base);
     item->next = NULL;
     item->prev = NULL;
-    item->flags = 0;
 }
 
 static void __linked_item_init(linked_item_t *item, void *container, void *value) {
-    __linked_item_reset(item);
-    item->container = container;
-    item->value = value;
+    container_item_init(&item->base, container, value);
+    item->next = NULL;
+    item->prev = NULL;
 }
-
-
 
 static linked_item_t *__linked_list_remove_item(linked_list_t *list, linked_item_t *item) {
     if (item->prev != NULL) {
@@ -30,7 +29,7 @@ static linked_item_t *__linked_list_remove_item(linked_list_t *list, linked_item
         list->tail = item->prev;
         list->tail->next = item->next; // preserve empty values
     }
-    list->count--;
+    list->base.count--;
     return item;
 }
 
@@ -87,7 +86,7 @@ static void __linked_list_insert_item_after(linked_list_t *list, linked_item_t *
             list->tail = new_item;
         }
     }
-    list->count++;
+    list->base.count++;
 }
 
 static void __linked_list_insert_item_before(linked_list_t *list, linked_item_t *before_item, linked_item_t *new_item) {
@@ -104,63 +103,55 @@ static void __linked_list_insert_item_before(linked_list_t *list, linked_item_t 
             list->head = new_item;
         }
     }
-    list->count++;
+    list->base.count++;
 }
 
-static linked_item_t *__find_empty_item(linked_list_t *list) {
+static void __linked_list_expand(linked_list_t *self, container_size_tr add_size) {
+    linked_item_t **items = talloc(LINKED_ITEM_SIZE * add_size);
+    for (slen_t i = 0; i < add_size; i++) {
+        linked_item_t *item = items[i];
+
+        __linked_item_init(item, self, NULL);
+        __linked_list_append_empty(self, item);
+    }
+}
+
+static linked_item_t *__find_empty_item(linked_list_t *self) {
     // the tail is the last "user visible" item, so everything after it is considered empty
-    linked_item_t *item = list->tail->next;
+    linked_item_t *item = self->tail->next;
 
     if (item != NULL) {
-        list->tail->next = item->next;
+        self->tail->next = item->next;
         item->next = NULL;
     } else {
-        // if we don't have empty items, we need to create a new one
-        item = talloc(sizeof(linked_item_t));
-        if (item == NULL) {
-            return NULL;
+        if (has_flag(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
+            __linked_list_expand(self, self->base.count);
+            item = self->tail->next;
+        //     item = talloc(sizeof(linked_item_t));
+        //     if (item == NULL) {
+        //         return NULL;
+        //     }
+        //     linked_item_init(item, list, NULL);
         }
-        linked_item_init(item, list, NULL);
     }
     
     return item;
-
-    // we probably shouldn't treat list items with null value as "empty" since
-    // the user may legitimately want a NULL in their list
-    // if (item == NULL) {
-    //     item = talloc(sizeof(linked_item_t));
-    //     linked_item_init(item, list, value);
-    // } else {
-    //     item->value = value;
-    // }
-    // linked_item_t *item = list->head;
-    // while (item != NULL) {
-    //     if (item->value == NULL) {
-    //         return item;
-    //     }
-    //     item = item->next;
-    // }
-    // return NULL;
 }
 
-void linked_list_init(linked_list_t *list, list_len_tr init_item_count, bool auto_expand) {
+void linked_list_init(linked_list_t *list, container_size_tr init_item_count, bool auto_expand) {
+    container_init(&list->base, LINKED_ITEM_SIZE);
     list->head = NULL;
     list->tail = NULL;
-    list->count = 0;
 
-    linked_item_t **items = talloc(sizeof(linked_item_t) * init_item_count);
-    for (slen_t i = 0; i < init_item_count; i++) {
-        linked_item_t *item = items[i];
-
-        __linked_item_init(item, list, NULL);
-        __linked_list_append_empty(list, item);
+    if (init_item_count > 0) {
+        __linked_list_expand(list, init_item_count);
     }
 }
 
 bool linked_list_remove_contains(linked_list_t *list, void *value) {
     linked_item_t *item = list->head;
     while (item != NULL) {
-        if (item->value == value) {
+        if (item->base.value == value) {
             return true;
         }
         item = item->next;
@@ -168,11 +159,11 @@ bool linked_list_remove_contains(linked_list_t *list, void *value) {
     return false;
 }
 
-list_len_tr linked_list_remove_all(linked_list_t *list, void *value) {
+container_size_tr linked_list_remove_all(linked_list_t *list, void *value) {
     slen_t count = 0;
     linked_item_t *item = list->head;
     while (item != NULL) {
-        if (item->value == value) {
+        if (item->base.value == value) {
             linked_item_t *next = item->next;
             __linked_list_remove_item(list, item);
             __linked_list_append_empty(list, item);
@@ -185,72 +176,64 @@ list_len_tr linked_list_remove_all(linked_list_t *list, void *value) {
     return count;
 }
 
+static void __linked_item_set_user_flags(linked_item_t *item, item_flags_tr flags) {
+    // TODO: validate flags are valid?
+    item->base.flags |= (flags & LIST_ITEM_FLAG_MASK);
+}
+
 // enqueues an item to the end of the list ensuring that the order is preserved chronologically
-code_t linked_list_enqueue(linked_list_t *list, void *value) {
+code_t linked_list_enqueue(linked_list_t *list, void *value, item_flags_tr flags) {
     linked_item_t *item = __find_empty_item(list);
 
     if (item == NULL) {
         return CODE_ALLOC_FAIL;
     }
 
-    item->value = value;
+    item->base.value = value;
+    __linked_item_set_user_flags(item, flags);
 
     __linked_list_insert_item_after(list, list->tail, item);
-
-    // if (list->head == NULL) {
-    //     // first user item
-    //     list->head = item;
-    //     if (list->tail != NULL) {
-    //         // we have empties at the end, preserve them
-    //         list->head->next = list->tail;
-    //     }
-    //     list->tail = list->head;
-    // } else {
-    //     item->next = list->tail->next; // empty's
-    //     list->tail->next = item;
-    //     item->prev = list->tail;
-    //     list->tail = item;
-    // }
-
-    // list->count++;
 
     return CODE_SUCCESS;
 }
 
-void *linked_list_dequeue(linked_list_t *list) {
+void *linked_list_dequeue(linked_list_t *list, item_flags_tr *out_flags) {
     if (list->head == NULL) {
         return NULL;
     }
 
     linked_item_t *item = __linked_list_remove_head(list);
-    void *value = item->value;
+    void *value = item->base.value;
+    *out_flags = item->base.flags;
     __linked_list_append_empty(list, item);
 
     return value;
 }
 
 // pushes an item to the front of the stack ensuring that the last item pushed is the next item popped
-code_t linked_list_push(linked_list_t *list, void *value) {
+code_t linked_list_push(linked_list_t *list, void *value, item_flags_tr flags) {
     linked_item_t *item = __find_empty_item(list);
 
     if (item == NULL) {
         return CODE_ALLOC_FAIL;
     }
 
-    item->value = value;
+    item->base.value = value;
+    __linked_item_set_user_flags(item, flags);
 
     __linked_list_insert_item_before(list, list->head, item);
 
     return CODE_SUCCESS;
 }
 
-void *linked_list_pop(linked_list_t *list) {
+void *linked_list_pop(linked_list_t *list, item_flags_tr *out_flags) {
     if (list->head == NULL) {
         return NULL;
     }
 
     linked_item_t *item = __linked_list_remove_head(list);
-    void *value = item->value;
+    void *value = item->base.value;
+    *out_flags = item->base.flags;
     __linked_list_append_empty(list, item);
 
     return value;
