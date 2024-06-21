@@ -3,6 +3,7 @@
 
 beginsection("T3_SRC")
 
+
 if (NOT DEFINED PYTHON_EXECUTABLE)
     set(PYTHON_EXECUTABLE "/usr/bin/python3")
 endif()
@@ -38,6 +39,8 @@ endif()
 
 # target_include_directories(gtrpal PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
+
+
 t3_add_subdirectory(ports)
 
 if (COMMAND ${HAL_TARGET}_config_exe)
@@ -55,6 +58,7 @@ endif()
 #     BYPRODUCTS plugins.c
 #     COMMENT "generating plugins bootstrap file"
 # )
+
 
 t3_configure_all()
 

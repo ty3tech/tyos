@@ -12,17 +12,18 @@ event_t *event_create() {
 event_t *event_init(event_t *self) {
     self->callbacks = NULL;
     self->subscribers = 0;
+    self->on_emit_result = NULL;
     return self;
 }
 
-code_t event_subscribe(event_t *event, event_callback_d callback) {
+code_t event_subscribe(event_t *event, event_callback_t callback) {
     if (event == NULL) {
         return error(CODE_NULL_REF, "event_subscribe called with NULL ref");
     }
     if (event->callbacks == NULL) {
-        event->callbacks = talloc(sizeof(event_callback_d));
+        event->callbacks = talloc(sizeof(event_callback_t));
     } else {
-        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_d) * (event->subscribers + 1));
+        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_t) * (event->subscribers + 1));
     }
     event->callbacks[event->subscribers] = callback;
     event->subscribers++;
@@ -30,7 +31,7 @@ code_t event_subscribe(event_t *event, event_callback_d callback) {
     return CODE_SUCCESS;
 }
 
-bool event_unsubscribe(event_t *event, event_callback_d callback) {
+bool event_unsubscribe(event_t *event, event_callback_t callback) {
     int ci = -1;
 
     for (int i = 0; i < event->subscribers; i++) {
@@ -44,7 +45,7 @@ bool event_unsubscribe(event_t *event, event_callback_d callback) {
     }
 
     if (ci > -1) {
-        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_d) * event->subscribers);
+        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_t) * event->subscribers);
         return true;
     } else {
         return false;
@@ -52,9 +53,14 @@ bool event_unsubscribe(event_t *event, event_callback_d callback) {
 }
 
 void event_emit(event_t *event, void *sender, void *args) {
+    void *result = NULL;
     for (int i = 0; i < event->subscribers; i++) {
         if (event->callbacks[i] != NULL) {
-            event->callbacks[i](sender, args);
+            result = event->callbacks[i](event, sender, args);
+
+            if (result != NULL && event->on_emit_result != NULL) {
+                event->on_emit_result(result);
+            }
         } else {
             raise_error_msgf("found NULL in event callbacks[%i]", i);
         }
@@ -124,7 +130,7 @@ code_t event_manager_remove_event(event_manager_t *self, void *id) {
     }
 }
 
-code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_d callback) {
+code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t callback) {
     event_t *event = NULL;
     if (!hashtable_try_get(&self->events, id, (void**)&event)) {
         if (self->auto_create) {
@@ -138,7 +144,7 @@ code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_d
     }
 }
 
-bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_d callback) {
+bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback) {
     event_t *event = hashtable_get(&self->events, id);
     if (event != NULL) {
         return event_unsubscribe(event, callback);

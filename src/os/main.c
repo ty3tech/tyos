@@ -27,6 +27,17 @@ code_t main_init(proc_t *proc) {
 }
 
 code_t main_update(proc_t *proc) {
+    if (sys.state == OS_STATE_PAUSED) {
+        nop();
+    } else if (sys.state == OS_STATE_SLEEPING) {
+        sleep_ticks(100);
+    } else {
+        os_begin_frame();
+        syscomm_update(&sys.comm);
+        module_update(__module);
+
+        os_end_frame();
+    }
 }
 
 code_t main_exit(proc_t *proc) {
@@ -49,16 +60,10 @@ int main(void *args) {
 
     // moving more code to main to try and flatten stack depth
     while (sys.state < OS_STATE_STOPPING) {
-        if (sys.state == OS_STATE_PAUSED) {
-            nop();
-        } else if (sys.state == OS_STATE_SLEEPING) {
-            sleep_ticks(100);
-        } else {
-            os_begin_frame();
-            syscomm_update(&sys.comm);
-            module_update(__module);
-
-            os_end_frame();
-        }
+#if CFG_USR_USE_SYSTICK
+        sleep_ms(10000);
+#else
+    main_update();
+#endif
     }
 }

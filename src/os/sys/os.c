@@ -4,6 +4,7 @@
 #include "t3/io/cpu.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/thread.h"
+#include "t3/sys/actors.h"
 #include "t3/io/irq.h"
 
 sys_t sys;
@@ -16,7 +17,7 @@ static void __exec_frame_funcs(frame_t frame);
 
 
 #if OS_LOG_FRAMES
-static void __on_log_write(void *sender, void *args) {
+static void *__on_log_write(event_t *event, void *sender, void *args) {
     log_writer_t *log = (log_writer_t *)args;
     if (log->log_counter == 0) {
         debug("[++++++++++++++++++ BEGIN FRAME %u ++++++++++++++++++]", sys.clk.cur_frame);
@@ -53,12 +54,18 @@ static code_t __load_modules() {
 }
 
 static void __on_systick() {
-    sys.frame++;
-#if CFG_THREADING_ENABLED
+#if CFG_USR_THREADING_ENABLED
     if (thread_scheduler_update(thread_scheduler_current())) {
         port_switch_context();
     }
 #endif
+    mem_update_frame(sys.frame++);
+
+    os_begin_frame();
+
+    main_proc.proc_update(&main_proc);
+    
+    os_end_frame();
 }
 
 void os_switch_context(inst_num_t core_num) {
@@ -85,12 +92,15 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
     main_proc.state = PROC_STATE_INIT;
     main_proc.retval = CODE_SUCCESS;
 
-#if CFG_THREADING_ENABLED
+#if CFG_USR_THREADING_ENABLED
     thread_schedulers_init();
     main_thread = thread_create(THREAD_PRIORITY_MIN, &main_proc, NULL);
 
-    hal_systick_enable(__on_systick, to_ticks(10, TIME_PREC_MS));
     port_start_first_task();
+#endif
+
+#if CFG_USR_USE_SYSTICK
+    hal_systick_enable(__on_systick, to_ticks(10, TIME_PREC_MS));
 #endif
 
 #if OS_CAPS_CORE_LOG
@@ -106,6 +116,11 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
 
     debug("initializing board");
     sys.board = board_create();
+
+#if CFG_USR_ACTORS_ENABLED
+    debug("initializing actors");
+    init_actors(sys.board);
+#endif
 
     syscomm_init(&sys.comm);
 
@@ -134,7 +149,7 @@ void os_begin_frame() {
 
 void os_end_frame() {
 #ifdef REPORT_FRAME_ALLOCS
-    report_frame_allocs(sys.clk.cur_frame);
+    mem_update_frame(sys.clk.cur_frame);
 #endif
 
 #if OS_LOG_FRAMES

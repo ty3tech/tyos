@@ -2,6 +2,7 @@
 #include "t3/io/board.h"
 #include "t3/io/irq.h"
 #include "t3/io/uart.h"
+#include "t3/events.h"
 #include "t3/rand.h"
 
 time_prec_t __prec = TIME_PREC_MS;
@@ -11,7 +12,7 @@ unsigned int __send_count = 0;
 unsigned int __rx_count = 0;
 byte_t msg_buf[32];
 
-void __on_syscomm_rx(void *sender, void *args) {
+void *__on_syscomm_rx(event_t *event, void *sender, void *args) {
     debug("__on_uart_rx");
 
     __syscomm_receive(&sys.comm);

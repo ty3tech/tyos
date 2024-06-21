@@ -3,6 +3,7 @@
 // #include "hardware/adc.h"
 #include "t3/io/pins.h"
 #include "t3/math.h"
+#include "t3/events.h"
 #include "t3/audio/spectrum.h"
 #include "t3/audio/effects.h"
 #include "t3/audio/music.h"
@@ -261,7 +262,7 @@ static void __init_audio_player(playback_source_t *source)
 //     return input_adc_get_value(app_ref->pot3);
 // }
 
-void __on_syscomm_msg_received(void *sender, void *args) {
+void *__on_syscomm_msg_received(event_t *event, void *sender, void *args) {
     syscomm_msg_t *msg = (syscomm_msg_t*)args;
     debug("received syscomm msg type=%i", msg->type);
 }

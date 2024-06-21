@@ -25,8 +25,8 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
     self->handler = NULL;
     self->impl = NULL;
     self->priority = PRIORITY_MIN;
-    self->flags = IRQ_FLAGS_NONE;
-    event_manager_init(&self->events, HASHTABLE_KEY_INTEGER);
+    self->flags = IRQ_FLAG_NONE;
+    event_manager_init(&self->events, HASHTABLE_KEY_INT);
     hal_irq_init(self);
 }
 

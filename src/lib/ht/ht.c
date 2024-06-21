@@ -39,11 +39,11 @@ ht* ht_init(ht* table, hashtable_config_t *config) {
     table->capacity = INITIAL_CAPACITY;
     table->config = config;
 
-    if (config->key_type == HASHTABLE_KEY_INTEGER) {
+    if (config->key_type == HASHTABLE_KEY_INT) {
         if (config->key_size == 0) {
             config->key_size = sizeof(int);
         }
-    } else if (config->key_type == HASHTABLE_KEY_POINTER) {
+    } else if (config->key_type == HASHTABLE_KEY_PTR) {
         config->key_size = sizeof(__ptr_t);
     }
 
@@ -79,18 +79,18 @@ void ht_destroy(ht* table) {
 static uint64_t hash_key(ht *table, void *key) {
     if (table->config->key_hasher == NULL) {
         uint64_t hash = FNV_OFFSET;
-        if (table->config->key_type == HASHTABLE_KEY_STRING) {
+        if (table->config->key_type == HASHTABLE_KEY_STR) {
             for (char *p = (char*)key; *p; p++) {
                 hash ^= (uint64_t)(unsigned char)(*p);
                 hash *= FNV_PRIME;
             }
-        } else if (table->config->key_type == HASHTABLE_KEY_INTEGER) {
+        } else if (table->config->key_type == HASHTABLE_KEY_INT) {
             void *p = key;
             for (int i = 0; i < table->config->key_size; i++, p++) {
                 hash ^= (uint64_t)(unsigned char)(*(char *)p);
                 hash *= FNV_PRIME;
             }
-        } else if (table->config->key_type == HASHTABLE_KEY_POINTER) {
+        } else if (table->config->key_type == HASHTABLE_KEY_PTR) {
             void* p = &key;
             for (int i = 0; i < table->config->key_size; i++, p++) {
                 hash ^= (uint64_t)(unsigned char)(*(char*)p);
@@ -111,9 +111,9 @@ static int __key_compare(ht* table, void *a, void *b) {
     if (table->config->key_comparer != NULL) {
         return table->config->key_comparer((void *)a, (void *)b);
     } else {
-        if (table->config->key_type == HASHTABLE_KEY_INTEGER) {
+        if (table->config->key_type == HASHTABLE_KEY_INT) {
             return memcmp(a, b, table->config->key_size);
-        } else if (table->config->key_type == HASHTABLE_KEY_POINTER) {
+        } else if (table->config->key_type == HASHTABLE_KEY_PTR) {
             return a - b;
             // unsigned int ptr_val = (unsigned int)b;
             // return memcmp(a, &ptr_val, sizeof(__ptr_t));
@@ -157,7 +157,7 @@ bool ht_remove(ht* table, void *key) {
             found_entry = true;    
             ht_entry *entry = &entries[index];
             if (entry->key != NULL) {
-                if (table->config->key_type != HASHTABLE_KEY_POINTER) {
+                if (table->config->key_type != HASHTABLE_KEY_PTR) {
                     free((void*)entry->key);
                 }
             }
@@ -224,14 +224,14 @@ static void *ht_set_entry(ht *table, void *key, void* value,
     }
 
     // Didn't find key, allocate+copy if needed, then insert it.
-    if (table->config->key_type == HASHTABLE_KEY_STRING) {
+    if (table->config->key_type == HASHTABLE_KEY_STR) {
         if (plen != NULL) { // indicates we are expanding the table
             key = strdup(key);
             if (key == NULL) {
                 return NULL;
             }
         }
-    } else if (table->config->key_type == HASHTABLE_KEY_INTEGER){
+    } else if (table->config->key_type == HASHTABLE_KEY_INT){
         if (table->config->key_size == 0) {
             table->config->key_size = sizeof(int);
         }
@@ -239,7 +239,7 @@ static void *ht_set_entry(ht *table, void *key, void* value,
         // use the pointer value as the key
         memcpy(new_key, key, table->config->key_size);
         key = new_key;
-    } else if (table->config->key_type == HASHTABLE_KEY_POINTER){
+    } else if (table->config->key_type == HASHTABLE_KEY_PTR){
         // unsigned int ptr_val = (unsigned int)key;
         // unsigned int *new_key = malloc(sizeof(unsigned int));
         // new_key = NULL;

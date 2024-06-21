@@ -437,7 +437,7 @@ static code_t __setup_irq(uart_t *self) {
     irq_set_priority(UART_IRQ(self->inst_num), self->irq->priority);
     irq_set_enabled(UART_IRQ(self->inst_num), self->irq->enabled);
 
-    uart_set_irq_enables(inst, has_flag(self->irq->flags, IRQ_FLAGS_RX), has_flag(self->irq->flags, IRQ_FLAGS_TX));
+    uart_set_irq_enables(inst, has_flags(self->irq->flags, IRQ_FLAG_RX), has_flags(self->irq->flags, IRQ_FLAG_TX));
     return CODE_SUCCESS;
 }
 
@@ -447,20 +447,20 @@ code_t rp2_uart_irq_enable(irq_t *irq, bool enable) {
 
 code_t uart_irq_rx_enable(irq_t *irq, bool enabled) {
     uart_t *self = irq->impl;
-    set_flag(&self->irq->flags, IRQ_FLAGS_RX, enabled);
+    set_flags(self->irq->flags, IRQ_FLAG_RX, enabled);
     return __setup_irq(self);
 }
 
 code_t uart_irq_tx_enable(irq_t *irq, bool enabled) {
     // TODO: do we need to set all of these again?
     uart_t *self = irq->impl;
-    set_flag(&self->irq->flags, IRQ_FLAGS_TX, enabled);
+    set_flags(self->irq->flags, IRQ_FLAG_TX, enabled);
     return __setup_irq(self);
 }
 
 code_t uart_irq_enable_all(uart_t *self, bool enabled) {
     // TODO: do we need to set all of these again?
-    set_flag(&self->irq->flags, IRQ_FLAGS_RX, enabled);
-    set_flag(&self->irq->flags, IRQ_FLAGS_TX, enabled);
+    set_flags(self->irq->flags, IRQ_FLAG_RX, enabled);
+    set_flags(self->irq->flags, IRQ_FLAG_TX, enabled);
     return __setup_irq(self);
 }

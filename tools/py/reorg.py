@@ -1,8 +1,7 @@
+from __init__ import *
 import pathlib
 import os
 import sys
-from ls import PathNode, walk, cwd, path
-from linq import *
 
 
 

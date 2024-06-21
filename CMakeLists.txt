@@ -58,8 +58,12 @@ if (NOT TARGET _t3_marker)
 
     set(T3_HAL_PATH "${T3_PORTS_PATH}/${HAL_TARGET}")
 
-    SET(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,-gc-sections,--print-memory-usage -T ${LINKER_SCRIPT}")
+    # SET(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,-gc-sections,--print-memory-usage -T ${LINKER_SCRIPT}")
 
+
+    #  -T ${LINKER_SCRIPT}" CACHE INTERNAL "" FORCE)
+
+    
     log("setting up T3 project")
     project(gtrpal LANGUAGES C CXX ASM)
     set(CMAKE_C_STANDARD 11)
@@ -76,6 +80,7 @@ if (NOT TARGET _t3_marker)
 
     # set(HAL_INIT_PATH ${T3_CMAKE_PATH}/${HAL_TARGET}/${HAL_TARGET}_init.cmake)
     # include(${HAL_INIT_PATH} OPTIONAL)
+
     
     t3_add_subdirectory(src)
     t3_add_subdirectory(test)
@@ -90,11 +95,6 @@ if (NOT TARGET _t3_marker)
         add_compile_options(-Wno-maybe-uninitialized)
     endif()
 
-    log("BEFORE CONFIGURE:")
-    log("TARGET_FLAGS: ${TARGET_FLAGS}")
-    log("CMAKE_C_FLAGS: ${CMAKE_C_FLAGS}")
-    log("CMAKE_C_LINK_FLAGS: ${CMAKE_C_LINK_FLAGS}")
-    log("CMAKE_CXX_LINK_FLAGS: ${CMAKE_CXX_LINK_FLAGS}")
 
 
     endsection()

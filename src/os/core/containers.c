@@ -20,7 +20,7 @@ void container_item_init(container_item_t *item, void *container, void *value) {
 }
 
 bool container_expand(container_t *self, container_size_tr new_size) {
-    if (has_flag(self->flags, CONTAINER_FLAG_AUTO_EXPAND)) {
+    if (has_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND)) {
         container_size_tr prev_size = self->count;
         if (new_size == 0) {
             new_size = prev_size * 2;

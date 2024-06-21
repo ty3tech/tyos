@@ -135,7 +135,7 @@ static linked_item_t *__find_empty_item(linked_list_t *self) {
         self->tail->next = item->next;
         item->next = NULL;
     } else {
-        if (has_flag(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
+        if (has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
             __linked_list_expand(self, self->base.count);
             item = self->tail->next;
         //     item = talloc(sizeof(linked_item_t));

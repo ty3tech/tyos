@@ -3,6 +3,7 @@
 
 #include "t3/sys/core.h"
 #include "t3/io/irq.h"
+#include "t3/io/board.h"
 #include "t3/containers/list.h"
 
 
@@ -27,12 +28,16 @@ typedef struct {
     actor_msg_flags_t flags;
 } actor_msg_t;
 
+typedef union {
+    irq_t *irq;
+    event_t *event;
+} actor_queue_source_t;
 
 typedef struct {
     linked_list_t list;
     struct __actor **subscribers;
     actor_queue_flags_t flags;
-    irq_t *irq;
+    actor_queue_source_t src;
     priority_t priority;
 } actor_queue_t;
 
@@ -40,3 +45,10 @@ typedef struct __actor {
     actor_queue_t *queue;
 } actor_t;
 
+
+void init_actors(board_t *board);
+code_t actor_queue_add(actor_queue_source_t trigger_src, priority_t priority, slen_t actors);
+void actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg);
+actor_msg_t *actor_msg_retrieve(actor_queue_t *queue);
+void actor_msg_return(actor_msg_t *msg);
+actor_msg_t *actor_msg_compose();

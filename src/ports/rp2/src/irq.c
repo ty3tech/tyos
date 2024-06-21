@@ -134,14 +134,14 @@ void hal_irq_disable_all() {
 
 static code_t __validate_irq(irq_t *irq) {
     if (irq->inst_num > RP2_IRQ_MAX) {
-        return error(CODE_INVALID_PARAM, "IRQ number %i is out of range", irq->inst_num);
+        return error(CODE_INVALID_PARAM, "irq number %i is out of range", irq->inst_num);
     } else if (irq->type == IRQ_TYPE_USER && irq->inst_num < RP2_USER_IRQ_MIN) {
-        return error(CODE_INVALID_PARAM, "User IRQ number %i is out of range", irq->inst_num);
+        return error(CODE_INVALID_PARAM, "user irq number %i is out of range", irq->inst_num);
     }
 
     int priority = __translate_priority(irq->priority);
-    if (priority < PICO_LOWEST_IRQ_PRIORITY || priority > PICO_HIGHEST_IRQ_PRIORITY) {
-        return error(CODE_INVALID_PARAM, "Priority %i is out of range", priority);
+    if (priority > PICO_LOWEST_IRQ_PRIORITY || priority < PICO_HIGHEST_IRQ_PRIORITY) {
+        return error(CODE_INVALID_PARAM, "priority %i is out of range", priority);
     }
 
     return CODE_UNHANDLED; // it's what the outer scope expects
@@ -155,9 +155,9 @@ code_t hal_irq_init(irq_t *self) {
 
     // TODO: set irq's to user mode until they are claimed for hardware use?
     self->type = rp2_irq_num_to_type(self->inst_num);
-    set_flag(&self->flags, IRQ_FLAGS_HARDWARE, self->inst_num < RP2_USER_IRQ_MIN);
-    set_flag(&self->flags, IRQ_FLAGS_USER, self->inst_num >= RP2_USER_IRQ_MIN);
-    self->priority = __translate_priority(has_flag(self->flags, IRQ_FLAGS_HARDWARE) ? IRQ_HW_DEF_PRIORITY : IRQ_USER_DEF_PRIORITY);
+    set_flags(self->flags, IRQ_FLAG_HARDWARE, self->inst_num < RP2_USER_IRQ_MIN);
+    set_flags(self->flags, IRQ_FLAG_USER, self->inst_num >= RP2_USER_IRQ_MIN);
+    self->priority = __translate_priority(has_flags(self->flags, IRQ_FLAG_HARDWARE) ? IRQ_PRIORITY_HW_DEF : IRQ_PRIORITY_USER_DEF);
 
     
     if (self->type == IRQ_TYPE_UART) {
@@ -175,7 +175,7 @@ code_t hal_irq_init(irq_t *self) {
     }
 }
 
-#define RP2_IRQ_FLAGS_HANDLER_SET IRQ_FLAGS_PORT << 0
+#define RP2_IRQ_FLAGS_HANDLER_SET IRQ_FLAG_PORT << 0
 // #define __RP2_NEXT_FLAGS1 IRQ_FLAGS_PORT << 1
 // #define __RP2_NEXT_FLAGS2 IRQ_FLAGS_PORT << 2 // etc..
 
@@ -216,14 +216,14 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
     if (result != CODE_HANDLED) {
         if (self->handler != NULL) {
             irq_set_exclusive_handler(self->inst_num, self->handler);
-            set_flag(&self->flags, RP2_IRQ_FLAGS_HANDLER_SET, true); 
-        } else if (has_flag(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
+            set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, true); 
+        } else if (has_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
             // TODO: should we assume we're clearing here? or should we just leave whatever is set alone?
             irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
             irq_remove_handler(self->inst_num, handler);
-            set_flag(&self->flags, RP2_IRQ_FLAGS_HANDLER_SET, false); 
+            set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, false); 
         }
-        set_flag(&self->flags, IRQ_FLAGS_ENABLED, true);
+        set_flags(self->flags, IRQ_FLAG_ENABLED, true);
         irq_set_enabled(self->inst_num, true);
         result = CODE_SUCCESS;
     }
@@ -250,12 +250,12 @@ code_t hal_irq_disable(irq_t *self) {
     if (result != CODE_HANDLED) {
         if (self->handler != NULL) {
             irq_remove_handler(self->inst_num, self->handler);
-        } else if (has_flag(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
+        } else if (has_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
             // TODO: should we assume we're clearing here? or should we just leave whatever is set alone?
             irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
             irq_remove_handler(self->inst_num, handler);
         }
-        set_flag(&self->flags, IRQ_FLAGS_ENABLED | RP2_IRQ_FLAGS_HANDLER_SET, false); 
+        set_flags(self->flags, IRQ_FLAG_ENABLED | RP2_IRQ_FLAGS_HANDLER_SET, false); 
         irq_set_enabled(self->inst_num, false);
         result = CODE_SUCCESS;
     }

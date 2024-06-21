@@ -23,13 +23,13 @@ void pool_reset(pool_t *self) {
 void *pool_take(pool_t *self) {
     for (container_size_tr i = 0; i < self->base.count; i++) {
         container_item_t *item = &self->base.items[i];
-        if (!(item->flags & POOL_ITEM_FLAG_ALLOCD)) {
-            item->flags |= POOL_ITEM_FLAG_ALLOCD;
+        if (!has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
+            set_flags(self->base.flags, POOL_ITEM_FLAG_ALLOCD, true);
             return item->value;
         }
     }
 
-    if (has_flag(self->base.flags, POOL_ITEM_FLAG_AUTO_EXPAND)) {
+    if (has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
         container_size_tr prev_size = self->base.count;
         container_size_tr new_size = clampu32(prev_size * 2, 0, MAX_TYPE_VALUE(container_size_tr));
         if (try_realloc((void**)&self->base.items, sizeof(container_item_t) * new_size)) {

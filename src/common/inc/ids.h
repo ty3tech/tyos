@@ -2,7 +2,6 @@
 
 #pragma once
 
-
 typedef unsigned char id8_t;
 typedef unsigned short id16_t;
 typedef unsigned int id32_t;
@@ -18,4 +17,4 @@ extern id32_t SYSENV_ARGON;
 extern id32_t SYSENV_CINCO;
 extern id32_t SYSCOMM_MSG_PROP_VALUE;
 extern id32_t SYSCOMM_MSG_ERROR;
-extern const id32_t MODULE_SENSORTIVE;
+extern id32_t MODULE_SENSORTIVE;

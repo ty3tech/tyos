@@ -65,8 +65,8 @@ log("re-generating ids.h and ids.c")
 
 template_h = gtrpal_dir["data"]["templates"]["ids.h"]
 template_c = gtrpal_dir["data"]["templates"]["ids.c"]
-ids_h = gtrpal_dir["src"]["ids.h"]
-ids_c = gtrpal_dir["src"]["ids.c"]
+ids_h = gtrpal_dir["src"]["common"]["inc"]["ids.h"]
+ids_c = gtrpal_dir["src"]["common"]["ids.c"]
 
 text_h = template_h.read_all()
 text_c = template_c.read_all()

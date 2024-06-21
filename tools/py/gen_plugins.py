@@ -1,3 +1,5 @@
+from __init__ import *
+
 print("entered gen_plugins")
 
 from __init__ import *

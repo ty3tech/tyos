@@ -73,6 +73,9 @@ time_base_t from_ticks(ticks_t ticks, time_prec_t prec);
 //**** SLEEP DELAY FUNCTIONS ****//
 void sleep_time(time_base_t time, time_prec_t prec);
 void sleep_ticks(ticks_t ticks);
+#if !CFG_PORT_SLEEP_MS
+void sleep_ms(len_t ms);
+#endif
 
 //**** PREC TIME ****//
 void ptime_convert(ptime_t *from, ptime_t *to);

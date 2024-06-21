@@ -1,0 +1,3 @@
+[submodule "tools/py/utils"]
+	path = tools/py/utils
+	url = git@github.com:tye-begotten/utils-py.git

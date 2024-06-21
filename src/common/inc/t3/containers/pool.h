@@ -4,8 +4,8 @@
 #include "t3/containers/core.h"
 
 
-#define POOL_ITEM_FLAG_ALLOCD 0x01
-#define POOL_ITEM_FLAG_AUTO_EXPAND 0x02
+#define POOL_ITEM_FLAG_ALLOCD (CONTAINER_FLAG_CUSTOM << 0)
+#define POOL_ITEM_FLAG_MASK (CONTAINER_FLAG_MASK | (~(POOL_ITEM_FLAG_ALLOCD)))
 
 
 typedef struct {

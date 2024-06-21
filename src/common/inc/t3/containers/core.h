@@ -22,6 +22,8 @@ typedef slen_t container_size_t;
 #endif
 
 #define CONTAINER_FLAG_AUTO_EXPAND 0x01
+#define CONTAINER_FLAG_CUSTOM 0x02
+#define CONTAINER_FLAG_MASK (~(CONTAINER_FLAG_AUTO_EXPAND))
 
 
 // TODO: lowest level container that can be reused and expanded in other container types?

@@ -274,8 +274,8 @@ irq_mask_tr board_get_irq_user_mask(board_t *self) {
     irq_mask_tr mask = 0;
     for (int i = 0; i < self->irq_cnt; i++) {
         irq_t *irq = &self->irq[i];
-        if (has_flag(irq->flags, IRQ_FLAGS_USER)) {
-            set_flag(&mask, i, true);
+        if (has_flags(irq->flags, IRQ_FLAG_USER)) {
+            set_flags(mask, i, true);
         }
     }
     return mask;
@@ -285,8 +285,8 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
     irq_mask_tr mask = 0;
     for (int i = 0; i < self->irq_cnt; i++) {
         irq_t *irq = &self->irq[i];
-        if (has_flag(irq->flags, IRQ_FLAGS_HARDWARE)) {
-            set_flag(&mask, i, true);
+        if (has_flags(irq->flags, IRQ_FLAG_HARDWARE)) {
+            set_flags(mask, i, true);
         }
     }
     return mask;
@@ -320,15 +320,15 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
 // }
 
 void board_print_size() {
-    // printf("calculating sizes");
-    // size_t base = sizeof(board_t);
-    // size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);
-    // size_t adc = (sizeof(input_adc_t) * BOARD_ADC_COUNT) + (sizeof(input_adc_t*) * BOARD_ADC_COUNT);
-    // // size_t uart = (sizeof(uart_t) * BOARD_UART_COUNT) + (sizeof(uart_t*) * BOARD_UART_COUNT);
+    printf("calculating sizes");
+    size_t base = sizeof(board_t);
+    size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);
+    size_t adc = (sizeof(input_adc_t) * BOARD_ADC_COUNT) + (sizeof(input_adc_t*) * BOARD_ADC_COUNT);
+    size_t uart = (sizeof(uart_t) * BOARD_UART_COUNT) + (sizeof(uart_t*) * BOARD_UART_COUNT);
     
-    // printf("base: %i bytes", base);
-    // printf("pins: %i bytes", pins);
-    // printf("adc: %i bytes", adc);
-    // // printf("uart: %i bytes", uart);
-    // printf("total: %i bytes", base + pins + adc + uart);
+    printf("base: %i bytes", base);
+    printf("pins: %i bytes", pins);
+    printf("adc: %i bytes", adc);
+    // printf("uart: %i bytes", uart);
+    printf("total: %i bytes", base + pins + adc + uart);
 }

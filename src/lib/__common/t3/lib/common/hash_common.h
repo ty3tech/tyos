@@ -6,9 +6,9 @@
 #endif
 
 typedef enum {
-    HASHTABLE_KEY_INTEGER,
-    HASHTABLE_KEY_STRING,
-    HASHTABLE_KEY_POINTER,
+    HASHTABLE_KEY_INT,
+    HASHTABLE_KEY_STR,
+    HASHTABLE_KEY_PTR,
     HASHTABLE_KEY_CUSTOM // TODO: custom delegates to get key bytes?
 } hashtable_key_type_t;
 

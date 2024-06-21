@@ -42,8 +42,9 @@ if (NOT TARGET _t3_execute_marker)
 
         # target_compile_options(${exe_file} PRIVATE ${CMAKE_C_FLAGS})
         # target_link_options(${exe_file} PRIVATE ${CMAKE_C_LINK_FLAGS})
-        set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -Wl,--print-memory-usage")
+        set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS}")
         add_link_options(${CMAKE_C_LINK_FLAGS})
+        
         
         # set_target_properties(
         #     ${exe_file}
@@ -96,6 +97,15 @@ if (NOT TARGET _t3_execute_marker)
             ${CMAKE_OBJDUMP} -h -S ${elf_file} > ${target_name}.lst
             DEPENDS ${target_name}
         )
+
+        add_custom_command(TARGET gtrpal POST_BUILD
+            COMMAND arm-none-eabi-size ${elf_file}
+        )
+
+        add_custom_command(TARGET gtrpal POST_BUILD
+            COMMAND arm-none-eabi-size ${elf_file} > size.txt
+        )
+
 
         # clean
         # get_directory_property(clean_files ADDITIONAL_MAKE_CLEAN_FILES)

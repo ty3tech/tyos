@@ -39,15 +39,15 @@ extern irq_event_t IRQ_EVENT_TX;
 extern irq_event_t IRQ_EVENT_EDGE_RISING;
 extern irq_event_t IRQ_EVENT_EDGE_FALLING;
 
-#define IRQ_FLAGS_NONE 0
-#define IRQ_FLAGS_ENABLED 1
-#define IRQ_FLAGS_RX 2
-#define IRQ_FLAGS_TX 4
-#define IRQ_FLAGS_EDGE_RISING 8
-#define IRQ_FLAGS_EDGE_FALLING 16
-#define IRQ_FLAGS_HARDWARE 32
-#define IRQ_FLAGS_USER 64
-#define IRQ_FLAGS_PORT 128
+#define IRQ_FLAG_NONE 0
+#define IRQ_FLAG_ENABLED 1
+#define IRQ_FLAG_RX 2
+#define IRQ_FLAG_TX 4
+#define IRQ_FLAG_EDGE_RISING 8
+#define IRQ_FLAG_EDGE_FALLING 16
+#define IRQ_FLAG_HARDWARE 32
+#define IRQ_FLAG_USER 64
+#define IRQ_FLAG_PORT 128
 
 #ifndef irq_inst_num_tr
 #define irq_inst_num_tr inst_num_t

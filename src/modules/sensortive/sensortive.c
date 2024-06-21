@@ -38,12 +38,12 @@ static void __make_http_req(void *state) {
 }
 
 
-static void __on_http_headers_received(void *sender, void *args) {
+static void *__on_http_headers_received(event_t *event, void *sender, void *args) {
     http_client_t *client = sender;
     debug("__on_http_headers_received count=%d", client->req.headers.count);
 }
 
-static void __on_http_content_received(void *sender, void *args) {
+static void *__on_http_content_received(event_t *event, void *sender, void *args) {
     http_client_t *client = sender;
     bytes_t content = {0};
     len_t len = __http_client.rsp.content.read_to_end(&__http_client.rsp.content, &content);
@@ -51,7 +51,7 @@ static void __on_http_content_received(void *sender, void *args) {
     debug("__on_http_content_received len=%d", http_get_content_len(&client->rsp.content));
 }
 
-static void __on_http_req_completed(void *sender, void *args) {
+static void *__on_http_req_completed(event_t *event, void *sender, void *args) {
     http_client_t *client = sender;
     debug("__on_http_req_completed response_code=%d, err=%d", client->rsp.status_code, client->req.error);
     os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
@@ -122,7 +122,7 @@ static void __start_wifi_scan(void *state) {
     }
 }
 
-static void __wifi_client_connected(void *sender, void *args) {
+static void *__wifi_client_connected(event_t *event, void *sender, void *args) {
     wifi_client_t *client = sender;
     debug("wifi client connected!");
 
@@ -145,7 +145,7 @@ static void __start_tcp_connection(void *state) {
     }
 }
 
-static void __tcp_conn_state_changed(void *sender, void *args) {
+static void *__tcp_conn_state_changed(event_t *event, void *sender, void *args) {
     tcp_conn_t *conn = sender;
     tcp_conn_state_t prev_state = *(tcp_conn_state_t*)args;
     debug("tcp connection state changed from %i to %i", prev_state, conn->state);
@@ -155,7 +155,7 @@ static void __tcp_conn_state_changed(void *sender, void *args) {
     }
 }
 
-static void __tcp_conn_connected(void *sender, void *args) {
+static void *__tcp_conn_connected(event_t *event, void *sender, void *args) {
     tcp_conn_t *conn = sender;
     debug("tcp connection established!");
 
@@ -169,16 +169,16 @@ static void __tcp_conn_connected(void *sender, void *args) {
 
 
 //======== MODULE ========//
-static void __init_syscomm() {
+static void *__init_syscomm() {
     // TODO: init comm components, messages, etc.
 }
 
-static void __motion_sensor_activated(void *sender, void *args) {
+static void *__motion_sensor_activated(event_t *event, void *sender, void *args) {
     sensor_t *sensor = args;
     debug("sensor activated!");
 }
 
-static void __motion_sensor_deactivated(void *sender, void *args) {
+static void *__motion_sensor_deactivated(event_t *event, void *sender, void *args) {
     sensor_t *sensor = args;
     debug("sensor deactivated!");
 }

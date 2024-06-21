@@ -67,7 +67,7 @@ code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg);
 code_t syscomm_rsp_error(syscomm_msg_t *req_msg, code_t error_code, char *error_msg);
 code_t syscomm_update(syscomm_t *comm);
 code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
-void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_d handler);
+void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_t handler);
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def);
 syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);
 code_t syscomm_ack(syscomm_t *comm, syscomm_msg_t *msg);

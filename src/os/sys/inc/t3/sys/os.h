@@ -37,7 +37,6 @@ typedef struct __sys {
     syscomm_t comm;
     thread_t *main_thread;
     struct __module *modules;
-
 } sys_t;
 
 

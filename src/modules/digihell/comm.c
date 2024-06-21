@@ -1,4 +1,5 @@
 #include "t3/modules/digihell/module.h"
+#include "t3/events.h"
 
 #define CONTROL_COUNT 4
 
@@ -11,7 +12,7 @@
 //     bool can_subscribe;
 // } ctrl_info_t;
 
-static void __ping(void *sender, void *args) {
+static void *__ping(event_t *event, void *sender, void *args) {
     syscomm_msg_ping_t *msg = args;
 
     if (!msg->base.is_response) {
@@ -50,20 +51,20 @@ static void __ping(void *sender, void *args) {
 //     }
 // }
 
-static void __prop_value_msg_handler(void *sender, void *args) {
+static void *__prop_value_msg_handler(event_t *event, void *sender, void *args) {
     syscomm_msg_prop_value_t *msg = args;
     debug("receieved prop_value_get msg, prop_id=%i", msg->prop_id);
     msg = syscomm_msg_prop_value_get_rsp_create(msg);
     syscomm_rsp(&sys.comm, &msg->base);
 }
 
-static void __error_msg_handler(void *sender, void *args) {
+static void *__error_msg_handler(event_t *event, void *sender, void *args) {
     syscomm_msg_error_t *msg = args;
     info("received error msg response to msg_i=%i", msg->req_msg_id);
     error(msg->error_code, msg->error_msg);
 }
 
-static void __get_props_req(void *sender, void *args) {
+static void *__get_props_req(event_t *event, void *sender, void *args) {
     int i;
     syscomm_msg_get_props_t *msg = args;
 

@@ -5,6 +5,17 @@
 #include "types.h"
 
 
+#define BYTE_SIZE_STEP 1024
+
+#define KB_SIZE BYTE_SIZE_STEP
+#define MB_SIZE (KB * BYTE_SIZE_STEP)
+#define GB_SIZE (MB * BYTE_SIZE_STEP)
+
+#define MB(x) (x * MB_SIZE)
+#define KB(x) (x * KB_SIZE)
+#define GB(x) (x * GB_SIZE)
+
+
 extern equality_comparer_t compare_by_ref;
 extern equality_comparer_t compare_by_val;
 
@@ -27,10 +38,28 @@ extern void *tfree(void *obj);
 extern void *try_free(void *obj);
 extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
 
-extern bool has_flag(unsigned long flags, unsigned long flag);
-extern void set_flag(void *flags, unsigned long flag, bool on);
-extern void toggle_flag(void *flags, unsigned long flag);
-extern unsigned char flag_count(unsigned long flags);
+
+#define has_flags(flags, mask) ((flags & mask) > 0)
+#define set_flags(flags, mask, on) flags = (on) ? (flags | mask) : (flags & ~mask)
+#define toggle_flags(flags, mask) flags ^= mask
+#define count_flags(flags) __builtin_popcount(flags)
+
 
 #define MAX_INT_VALUE(int_value) ((1 << (int_value * 8)) - 1)
 #define MAX_TYPE_VALUE(type) MAX_INT_VALUE(sizeof(type))
+
+
+#ifdef DEBUG
+#define DEBUG_NAME_LEN 32
+typedef char debug_name_t[DEBUG_NAME_LEN];
+#define debug_name(_name) debug_name_t _name
+#define debug_set_namef(_obj, _name, ...) \
+sprintf(_obj->name, _name, __VA_ARGS__)
+#define debug_set_name(_event, _name) \
+strncpy(_obj->name, _name, DEBUG_NAME_LEN)
+
+#else // RELEASE
+#define debug_name(_name) 
+#define debug_set_namef(_obj, _name, ...) 
+#define debug_set_name(_obj, _name) 
+#endif

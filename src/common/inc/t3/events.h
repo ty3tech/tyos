@@ -6,12 +6,15 @@
 #include "t3/shared/hash.h"
 
 
+struct __event_t;
 
-typedef void (*event_callback_d)(void *sender, void *args);
+typedef void *(*event_callback_t)(struct __event_t *event, void *sender, void *args);
 
 typedef struct __event_t {
+    debug_name(name);
     len_t subscribers;
-    event_callback_d *callbacks;
+    event_callback_t *callbacks;
+    void(*on_emit_result)(void *result);
 } event_t;
 
 typedef struct __event_manager {
@@ -22,18 +25,21 @@ typedef struct __event_manager {
 } event_manager_t;
 
 
+
+
+
 event_t *event_create();
 event_t *event_init(event_t *self);
-code_t event_subscribe(event_t *event, event_callback_d callback);
-bool event_unsubscribe(event_t *event, event_callback_d callback);
+code_t event_subscribe(event_t *event, event_callback_t callback);
+bool event_unsubscribe(event_t *event, event_callback_t callback);
 void event_emit(event_t *event, void *sender, void *args);
 void event_dispose(event_t **event);
 
 
 void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type);
 event_t *event_manager_add_event(event_manager_t *self, void *id);
-code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_d callback);
-bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_d callback);
+code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t callback);
+bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback);
 void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
 void event_manager_dispose(event_manager_t *self);
 

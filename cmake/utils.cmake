@@ -172,6 +172,8 @@ if (NOT TARGET _t3_utils_marker)
     var(T3_CMAKE_DIR ${CURRENT_SECTION_DIR})
 
 
+
+
     function(dump_scope_vars)
         header("\n\nSCOPE VARIABLES\n\n")
         get_cmake_property(_variableNames VARIABLES)
@@ -310,6 +312,30 @@ if (NOT TARGET _t3_utils_marker)
 
         # log("ENV[${var_name}]: $ENV{${var_name}}")
         # log("VAR[${var_name}]: ${${var_name}}")
+    endmacro()
+
+    macro(print_build_vars tag)
+        log("BUILD_VARS: ${tag}")
+
+        log("TARGET_FLAGS: ${TARGET_FLAGS}")
+        log("CMAKE_C_FLAGS: ${CMAKE_C_FLAGS}")
+        log("CMAKE_C_LINK_FLAGS: ${CMAKE_C_LINK_FLAGS}")
+        log("CMAKE_CXX_LINK_FLAGS: ${CMAKE_CXX_LINK_FLAGS}")
+        log("CMAKE_ASM_COMPILER_ID: ${CMAKE_ASM_COMPILER_ID}")
+        log("CMAKE_C_COMPILER_ID: ${CMAKE_C_COMPILER_ID}")
+        log("CMAKE_C_LINKER_ID: ${CMAKE_C_COMPILER_ID}")
+        log("CMAKE_CXX_COMPILER_ID: ${CMAKE_CXX_COMPILER_ID}")
+
+        # SET(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} --info sizes --info totals \
+        # --info unused --info veneers -g \
+        # --lto -gc-sections,--print-memory-usage"
+        # CACHE INTERNAL "" FORCE)
+
+        # var(TARGET_FLAGS)
+        # var(CMAKE_C_FLAGS)
+        # var(CMAKE_C_LINK_FLAGS)
+        # var(CMAKE_CXX_LINK_FLAGS)
+        # var(CMAKE_ASM_COMPILER_ID)
     endmacro()
 
     endsection()

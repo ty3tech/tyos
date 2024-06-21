@@ -242,7 +242,7 @@ static len_t __avg_header_size() {
 
 void http_headers_init(http_headers_t *self) {
     hashtable_config_t config = hashtable_config_default();
-    config.key_type = HASHTABLE_KEY_STRING;
+    config.key_type = HASHTABLE_KEY_STR;
     config.size_hint = 10; // TODO: avg header count
     hashtable_init(&self->table, &config);
     self->count = 0;
