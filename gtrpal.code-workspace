@@ -179,7 +179,8 @@
 			"trond-snekvik.gnu-mapfiles",
 			"josetr.cmake-language-support-vscode",
 			"cheshirekow.cmake-format",
-			"dan-c-underwood.arm"
+			"dan-c-underwood.arm",
+			"mgesbert.python-path"
 		]
 	}
 }

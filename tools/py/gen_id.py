@@ -1,7 +1,6 @@
 import random
 from __init__ import *
 
-gtrpal_dir = path(os.environ["GTRPAL_DIR"])
 
 if (gtrpal_dir is None):
     error("GTRPAL_DIR env var not set")

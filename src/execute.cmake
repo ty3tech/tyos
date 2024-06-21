@@ -106,6 +106,10 @@ if (NOT TARGET _t3_execute_marker)
             COMMAND arm-none-eabi-size ${elf_file} > size.txt
         )
 
+        add_custom_command(TARGET TARGET gtrpal POST_BUILD
+            COMMAND python3 ${T3_TOOLS_PATH}/py/post_build.py
+            COMMENT "RUNNING POST BUILD SCRIPT"
+        )
 
         # clean
         # get_directory_property(clean_files ADDITIONAL_MAKE_CLEAN_FILES)
