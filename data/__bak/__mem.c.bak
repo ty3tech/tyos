@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 59584
+#define __STATIC_MEM_ALLOCD 59384
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 
@@ -345,7 +345,7 @@ void *tfree(void *obj) {
     return NULL;
 }
 
-bool *try_realloc(void **obj, len_t size) {
+bool try_realloc(void **obj, len_t size) {
     void *result = trealloc(*obj, size);
     if (result != NULL) {
         *obj = result;

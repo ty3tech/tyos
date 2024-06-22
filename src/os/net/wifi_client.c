@@ -11,6 +11,7 @@ void wifi_client_init(wifi_client_t *client) {
     client->impl = NULL;
     event_init(&client->on_connected);
     event_init(&client->on_disconnected);
+    event_init(&client->on_failure);
     client->local_addr = 0;
     client->state = WIFI_CLIENT_STATE_DISCONNECTED;
 }

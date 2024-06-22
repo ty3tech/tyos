@@ -7,7 +7,7 @@
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
 
-sys_t sys;
+volatile sys_t sys = {0};
 proc_t main_proc;
 thread_t *main_thread;
 jmp_t ex_main;
@@ -53,21 +53,6 @@ static code_t __load_modules() {
     return CODE_SUCCESS;
 }
 
-static void __on_systick() {
-#if CFG_USR_THREADING_ENABLED
-    if (thread_scheduler_update(thread_scheduler_current())) {
-        port_switch_context();
-    }
-#endif
-    mem_update_frame(sys.frame++);
-
-    os_begin_frame();
-
-    main_proc.proc_update(&main_proc);
-    
-    os_end_frame();
-}
-
 void os_switch_context(inst_num_t core_num) {
 
 }
@@ -79,7 +64,77 @@ ticks_t get_ticks() {
     return sys.clk.ticks;
 }
 
-code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handler_t main_exit) {
+#if CFG_SYS_SYSTICK_ENABLED
+#define OS_LONG_FRAME_TICKS (CFG_SYS_UPDATE_INTERVAL_MS * 1000 * 1000 * 2)
+#else
+#define OS_LONG_FRAME_TICKS 100000
+#endif
+
+static void __os_begin_frame() {
+    indent_to(0);
+    stopwatch_update(&sys.clk);
+
+    if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
+        warn("frame %lu took %lu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
+    }
+
+    __exec_frame_funcs(sys.clk.cur_frame);
+    __exec_timed_funcs(sys.clk.cur_frame);
+}
+
+static void __os_end_frame() {
+#ifdef REPORT_FRAME_ALLOCS
+    mem_update_frame(sys.clk.cur_frame);
+#endif
+
+#if OS_LOG_FRAMES
+    if (def_log.log_counter > 0) {
+        indent(-1);
+        debug("[------------------ END FRAME %u ------------------]\r\n", sys.clk.cur_frame);
+
+        def_log.log_counter = 0;
+    }
+#endif
+}
+
+
+
+static void __os_update() {
+    if (sys.state == OS_STATE_PAUSED) {
+        nop();
+    } else if (sys.state == OS_STATE_SLEEPING) {
+        sleep_ticks(100);
+    } else {
+        sys.frame++;
+#if CFG_USR_THREADING_ENABLED
+        if (thread_scheduler_update(thread_scheduler_current())) {
+            port_switch_context();
+        }
+#endif
+        mem_update_frame(sys.frame);
+
+        __os_begin_frame();
+        syscomm_update(&sys.comm);
+        module_update(sys.modules);
+
+        __os_end_frame();
+    }
+}
+
+static code_t __sys_proc_exit(proc_t *proc) {
+    // TODO: graceful shutdown/restart? do what?
+    if (main_proc.proc_dispose != NULL) {
+        return main_proc.proc_dispose(&main_proc);
+    }
+    return CODE_SUCCESS;
+}
+
+static code_t __sys_proc_update(proc_t *proc) {
+    __os_update();
+    return CODE_SUCCESS;
+}
+
+code_t os_init(proc_handler_t main_exit) {
     // debug("initializing system");
     code_t result = CODE_SUCCESS;
     sys.state = OS_STATE_STARTING;
@@ -87,8 +142,9 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
 
     main_proc.id = MAIN_PROC_ID;
     main_proc.impl = NULL;
-    main_proc.proc_init = main_init;
-    main_proc.proc_update = main_update;
+    main_proc.proc_init = NULL;
+    main_proc.proc_update = __sys_proc_update;
+    main_proc.proc_dispose = __sys_proc_exit;
     main_proc.state = PROC_STATE_INIT;
     main_proc.retval = CODE_SUCCESS;
 
@@ -99,9 +155,6 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
     port_start_first_task();
 #endif
 
-#if CFG_USR_USE_SYSTICK
-    hal_systick_enable(__on_systick, to_ticks(10, TIME_PREC_MS));
-#endif
 
 #if OS_CAPS_CORE_LOG
     log_init(true, &sys.clk, NULL);
@@ -113,6 +166,11 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
     hal_sys_init();
 
     stopwatch_init(&sys.clk, TIME_PREC_US, true);
+
+#if CFG_SYS_SYSTICK_ENABLED
+    debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
+    hal_systick_enable(__os_update, to_ticks(CFG_SYS_UPDATE_INTERVAL_MS, TIME_PREC_MS));
+#endif
 
     debug("initializing board");
     sys.board = board_create();
@@ -127,40 +185,27 @@ code_t os_init(proc_handler_t main_init, proc_handler_t main_update, proc_handle
     main_proc.retval = __load_modules();
 
     if (main_proc.retval == CODE_SUCCESS) {
-        main_proc.retval = main_proc.proc_init(&main_proc);
+
+        indent(1);
+        module_start(sys.modules);
+        indent(-1);
     }
+
+    sys.state = OS_STATE_RUNNING;
+
+#if !CFG_SYS_SYSTICK_ENABLED
+    while (sys.state < OS_STATE_STOPPING) {
+        __os_update();
+
+#ifdef CFG_SYS_UPDATE_INTERVAL_MS && CFG_SYS_UPDATE_INTERVAL_MS > 0
+        sleep_ms(CFG_SYS_UPDATE_INTERVAL_MS);
+#endif
+    }
+#endif
 
     return main_proc.retval;
 }
 
-#define OS_LONG_FRAME_TICKS 100000
-
-void os_begin_frame() {
-    indent_to(0);
-    stopwatch_update(&sys.clk);
-
-    if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
-        warn("frame %llu took %llu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
-    }
-
-    __exec_frame_funcs(sys.clk.cur_frame);
-    __exec_timed_funcs(sys.clk.cur_frame);
-}
-
-void os_end_frame() {
-#ifdef REPORT_FRAME_ALLOCS
-    mem_update_frame(sys.clk.cur_frame);
-#endif
-
-#if OS_LOG_FRAMES
-    if (def_log.log_counter > 0) {
-        indent(-1);
-        debug("[------------------ END FRAME %u ------------------]\r\n", sys.clk.cur_frame);
-
-        def_log.log_counter = 0;
-    }
-#endif
-}
 
 
 //======== ERROR HANDLING ========//

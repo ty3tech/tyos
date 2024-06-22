@@ -57,14 +57,14 @@ typedef unsigned char priority_t;
 
 // time
 typedef double time_base_t;
-typedef unsigned long long ticks_t;
+typedef unsigned long ticks_t;
 typedef unsigned int frame_t;
 
 
-#define PRIORITY_MAX ((1 << (sizeof(priority_t))) - 1)
+#define PRIORITY_MAX MAX_TYPE_VALUE(priority_t)
 #define PRIORITY_MIN 0
 
-#define INST_NUM_INVALID ((1 << (sizeof(inst_num_t) * 8)) - 1)
+#define INST_NUM_INVALID (MAX_TYPE_VALUE(inst_num_t) - 1)
 #define INST_NUM_MAX (INST_NUM_INVALID - 1)
 
 // ******** ENUMS ********
@@ -81,6 +81,7 @@ typedef enum {
     CODE_INVALID_DATATYPE = -9,
     CODE_INVALID_ID = -10,
     CODE_INVALID_OPTION = -11,
+    CODE_INVALID_ARGS = -12,
     CODE_TIMEOUT = -20,
     CODE_OVERFLOW = -21,
     CODE_LOCKED = -22,
@@ -94,6 +95,7 @@ typedef enum {
     CODE_KEY_NOT_FOUND = -52,
     CODE_KEY_EXISTS = -53,
     CODE_UNIMPLEMENTED = -100,
+    CODE_VALIDATION_FAILURE,
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes

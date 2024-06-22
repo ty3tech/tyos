@@ -220,12 +220,15 @@ code_t hal_wifi_client_update(wifi_client_t *client) {
 code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd) {
     client->state = WIFI_CLIENT_STATE_CONNECTING;
 
+    cyw43_arch_lwip_begin();
     int err = cyw43_arch_wifi_connect_timeout_ms(ap->ssid.text, pwd->text, 
         __get_auth_mode(ap->auth_caps), from_ticks(client->config.connect_timeout, TIME_PREC_MS));
+    cyw43_arch_lwip_end();
     
     if (err) {
         client->state = WIFI_CLIENT_STATE_DISCONNECTED;
         printf("failed to connect to ssid=%s with err=%i", ap->ssid.text, err);
+        event_emit(&client->on_failure, client, &err);
         return CODE_ERROR;
     } else {
         client->ap = talloc(sizeof(wifi_access_point_t));

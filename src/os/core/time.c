@@ -262,9 +262,15 @@ void stopwatch_update(stopwatch_t *self) {
         self->last_frame = self->ticks;
         if (self->is_running) {
             self->ticks = hal_get_ticks();
-            self->elapsed_ticks = stopwatch_ticks_elapsed(self, self->last_frame);
-            self->elapsed = stopwatch_convert_from(self, self->elapsed_ticks, TIME_PREC_TICKS);
-            self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
+            if (self->ticks < self->last_frame) {
+                error(CODE_INVALID_STATE, "stopwatch_update: ticks went backwards");
+                self->elapsed_ticks = 0;
+                self->elapsed = 0;
+            } else {
+                self->elapsed_ticks = stopwatch_ticks_elapsed(self, self->last_frame);
+                self->elapsed = stopwatch_convert_from(self, self->elapsed_ticks, TIME_PREC_TICKS);
+                self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
+            }
             self->cur_frame++;
         }
     }

@@ -40,13 +40,13 @@ typedef struct __sys {
 } sys_t;
 
 
-extern sys_t sys;
+extern volatile sys_t sys;
 
-code_t os_init();
-
+code_t os_init(proc_handler_t main_exit);
+// void os_update();
 void os_switch_context(inst_num_t core_num);
-void os_begin_frame();
-void os_end_frame();
+// void os_begin_frame();
+// void os_end_frame();
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state);
 code_t os_stop_timed_func(id32_t func_id);

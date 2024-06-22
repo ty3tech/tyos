@@ -131,6 +131,19 @@ static void *__wifi_client_connected(event_t *event, void *sender, void *args) {
     __make_http_req(&__http_client);
 }
 
+static void __wifi_client_connect() {
+    str_t ssid = str(WIFI_SSID);
+    str_t pwd = str(WIFI_PWD);
+    wifi_client_join(&__wifi_client, &ssid, &pwd, WIFI_AUTH_CAPS_WPA2);
+}
+
+static void *__wifi_client_reconnect(event_t *event, void *sender, void *args) {
+    error(CODE_ERROR, "failed to connect to wifi, retrying");
+
+    __wifi_client_connect();
+}
+
+
 
 
 
@@ -200,6 +213,8 @@ code_t sensortive_init() {
     debug("initializing network components");
     wifi_client_init(&__wifi_client);
     event_subscribe(&__wifi_client.on_connected, __wifi_client_connected);
+    event_subscribe(&__wifi_client.on_disconnected, __wifi_client_reconnect);
+    event_subscribe(&__wifi_client.on_failure, __wifi_client_reconnect);
 
 
     tcp_conn_init(&__conn);
@@ -215,10 +230,9 @@ code_t sensortive_init() {
     event_subscribe(&__http_client.on_req_completed, __on_http_req_completed);
 
 
-    // wifi_scanner_init(&__wifi_scanner);
-    // __wifi_scanner.config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
-    // __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
-    // __start_wifi_scan(&__wifi_scanner);
+    wifi_scanner_init(&__wifi_scanner);
+    __wifi_scanner.config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+    __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
 
     return CODE_SUCCESS;
 }
@@ -232,10 +246,12 @@ code_t sensortive_get_streams(stream_t **send, stream_t **recv) {
 }
 
 code_t sensortive_start() {
+    
+
+    // __start_wifi_scan(&__wifi_scanner);
+    __wifi_client_connect();
     // TODO: called on first frame when the module should start functioning
-    str_t ssid = str(WIFI_SSID);
-    str_t pwd = str(WIFI_PWD);
-    wifi_client_join(&__wifi_client, &ssid, &pwd, WIFI_AUTH_CAPS_WPA2);
+
 
     return CODE_SUCCESS;
 }

@@ -32,11 +32,18 @@ extern bool try_catch(ex_handler_t catch, code_t code);
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 extern void *talloc(len_t size);
-extern bool *try_realloc(void **obj, len_t size);
+extern bool try_realloc(void **obj, len_t size);
 extern void *trealloc(void *obj, len_t size);
 extern void *tfree(void *obj);
 extern void *try_free(void *obj);
 extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
+
+
+#define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
+#define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE
+#define validate(_cond) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
+#define validates(_cond, _msg) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg)
+#define validatef(_cond, _msg, ...) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__)
 
 
 #define has_flags(flags, mask) ((flags & mask) > 0)
