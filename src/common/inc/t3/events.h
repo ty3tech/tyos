@@ -18,7 +18,7 @@ typedef struct __event_t {
 } event_t;
 
 typedef struct __event_manager {
-    struct __hashtable events;
+    hashtable_t events;
     unsigned int count;
     bool auto_create;
     void *impl;

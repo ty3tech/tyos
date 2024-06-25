@@ -1,6 +1,8 @@
 #include "t3/rp2/net.h"
 #include "t3/log.h"
+#include "t3/bin.h"
 #include "t3/time.h"
+#include "t3/sys/os.h"
 #include "t3/net/tcp.h"
 #include "t3/net/http.h"
 #include "pico/cyw43_arch.h"
@@ -41,7 +43,6 @@ code_t rp2_net_deinit() {
     cyw43_arch_deinit();
     return CODE_SUCCESS;
 }
-
 
 
 
@@ -183,7 +184,6 @@ code_t hal_wifi_scanner_update(wifi_scanner_t *scanner) {
     return CODE_SUCCESS;
 }
 
-
 code_t hal_wifi_scanner_stop(wifi_scanner_t *scanner) {
     // not sure if explicit cancelation is possible?
 
@@ -220,10 +220,10 @@ code_t hal_wifi_client_update(wifi_client_t *client) {
 code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd) {
     client->state = WIFI_CLIENT_STATE_CONNECTING;
 
-    cyw43_arch_lwip_begin();
+    // cyw43_arch_lwip_begin();
     int err = cyw43_arch_wifi_connect_timeout_ms(ap->ssid.text, pwd->text, 
         __get_auth_mode(ap->auth_caps), from_ticks(client->config.connect_timeout, TIME_PREC_MS));
-    cyw43_arch_lwip_end();
+    // cyw43_arch_lwip_end();
     
     if (err) {
         client->state = WIFI_CLIENT_STATE_DISCONNECTED;
@@ -253,6 +253,7 @@ code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi
 
     return hal_wifi_client_join_ap(client, ap, pwd);
 }
+
 
 
 
@@ -290,7 +291,6 @@ static err_t __tcp_conn_poll(void *arg, struct tcp_pcb *tpcb) {
     event_emit(&conn->on_polled, conn, NULL);
     return ERR_OK; // TODO: anything we need to do here? is this a keep-alive ping or something?
 }
-
 
 static err_t __tcp_conn_sent(void *arg, struct tcp_pcb *tpcb, u16_t len) {
     tcp_conn_t *conn = (tcp_conn_t*)arg;
@@ -471,9 +471,6 @@ code_t hal_tcp_conn_update(tcp_conn_t *conn) {
 
 
 
-
-
-
 //======== HTTP_CLIENT ========//
 static http_req_err_t __get_http_error(httpc_result_t httpc_result) {
     // TODO: translate this into os specific enum (currently it matches 1:1)
@@ -562,7 +559,6 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
 
     return ERR_OK;
 }
-
 
 void hal_http_client_init(http_client_t *client) {
     rp2_http_client_t *rp2_client = talloc(sizeof(rp2_http_client_t));
@@ -662,7 +658,6 @@ void hal_http_client_update(http_client_t *client) {
 
 
 //======== DNS ========//
-
 // TODO: create light dns client struct to hold current request etc.
 void __dns_found_callback(const char *hostname, const ip_addr_t *ipaddr, void *callback_arg) {
     debug("dns found callback name=%s, ip_addr=%d", hostname, ipaddr->addr);

@@ -1,0 +1,33 @@
+beginsection("CMAKE_CONFIG")
+
+
+#! PORT !#
+set(OPT_TYPE PORT)
+t3_option(IMPL_SLEEP_MS bool OFF "does port implement sleep_ms")
+
+
+#! SYS !#
+set(OPT_TYPE SYS)
+t3_option(MEM_TOTAL int "(1024 * 256)")
+t3_option(FLASH_TOTAL int "(1024 * 256)")
+t3_option(UPDATE_INTERVAL_MS int 10)
+t3_option(SYSTICK_ENABLED bool OFF)
+t3_option(SYSCOMM_ENABLED bool OFF)
+
+
+#! USR !#
+set(OPT_TYPE USR)
+t3_option(IMPL_HASHTABLE def ht "hashtable implementation")
+t3_option(IMPL_HASHTABLE_INC str "t3/lib/${CFG_USR_IMPL_HASHTABLE}/${CFG_USR_IMPL_HASHTABLE}.h" "hashtable implementation header")
+t3_option(IMPL_HASHTABLE_KEY_STRATEGY def HASHTABLE_KEY_STRATEGY_CHAINING) 
+
+
+t3_option(THREADING_ENABLED bool OFF)
+t3_option(ACTORS_ENABLED bool ON)
+t3_option(PRINT_FRAME_ALLOCS bool ON)
+
+
+
+
+
+endsection("CMAKE_CONFIG")

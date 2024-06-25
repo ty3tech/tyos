@@ -110,7 +110,7 @@ int hashtable_dispose(hashtable_t *self) {
     return result;
 }
 
-int hashtable_dispose_content(hashtable_t *self, bool free_keys, bool free_values, bool free_hashtable) {
+int hashtable_clear(hashtable_t *self, bool free_keys, bool free_values, bool free_hashtable) {
     if (self == NULL) {
         return CODE_NULL_REF;
     }
@@ -146,12 +146,12 @@ int hashtable_dispose_content(hashtable_t *self, bool free_keys, bool free_value
 }
 
 void **hashtable_keys(hashtable_t *self, len_t *out_count) {
-    *out_count = hashtable_len(self);
+    *out_count = hashtable_count(self);
     return hashit_getkeys(self->impl);
 }
 
 void **hashtable_values(hashtable_t *self, len_t *out_count) {
-    *out_count = hashtable_len(self);
+    *out_count = hashtable_count(self);
     return hashit_getvalues(self->impl);
 }
 
@@ -174,6 +174,6 @@ len_t hashtable_size(hashtable_t *self) {
     return hashit_tablesize(self->impl);
 }
 
-len_t hashtable_len(hashtable_t *self) {
+len_t hashtable_count(hashtable_t *self) {
     return hashit_size(self->impl);
 }

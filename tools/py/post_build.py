@@ -2,9 +2,9 @@ from __init__ import *
 from utils.linq import *
 
 
-size_file = gtrpal_dir[f"build/{GTRPAL_PRESET}/src/os/size.txt"]
+size_file = GTRPAL_DIR[f"build/{GTRPAL_PRESET}/src/os/size.txt"]
 
-h1("POST BUILD SCRIPT STARTING")
+h1("POST_BUILD.py STARTING")
 columns = ["text", "data", "bss", "dec", "hex", "name"]
 i = 0
 totals = list(where(size_file.read_lines()[-1].replace("\n", "").split("\t"), lambda s: s != ""))
@@ -14,7 +14,7 @@ for total in totals:
     
 new_mem = int(totals[2])
 
-mem_c = gtrpal_dir["src/os/core/mem.c"]
+mem_c = GTRPAL_DIR["src/os/core/mem.c"]
 
 text = mem_c.read_all()
 
@@ -38,7 +38,7 @@ else:
 
     new_text = text[:start] + str(new_mem) + text[end:]
 
-    __bak = gtrpal_dir["data/__bak/__mem.c.bak"]
+    __bak = GTRPAL_DIR["data/__bak/__mem.c.bak"]
     info(f"backing up mem.c to {__bak.absolute}")
     __bak.write(text)
     info(f"updating mem.c at {mem_c.absolute}")
@@ -48,4 +48,4 @@ else:
     h1("mem.c UPDATED")
     # log(new_text)
 
-h1("POST BUILD SCRIPT FINISHED")
+h1("POST_BUILD.py FINISHED")

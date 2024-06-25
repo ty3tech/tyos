@@ -124,6 +124,10 @@ inst_num_t rp2_irq_type_to_num(irq_type_t irq_type, inst_num_t sub_inst_num) {
     }
 }
 
+inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num) {
+    return rp2_irq_type_to_num(irq_type, sub_inst_num);
+}
+
 static void __gpio_irq_handler(uint gpio, uint32_t events) {
 }
 
@@ -170,9 +174,11 @@ code_t hal_irq_init(irq_t *self) {
 
     
 
-    if (result == CODE_UNHANDLED) {
-        irq_set_enabled(self->inst_num, false);
-    }
+    // if (result == CODE_UNHANDLED) {
+    //     irq_set_enabled(self->inst_num, false);
+    // }
+
+    return CODE_SUCCESS;
 }
 
 #define RP2_IRQ_FLAGS_HANDLER_SET IRQ_FLAG_PORT << 0

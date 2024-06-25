@@ -10,4 +10,4 @@ import sys
 
 
 GTRPAL_PRESET = os.environ["GTRPAL_PRESET"]
-gtrpal_dir = path(os.environ["GTRPAL_DIR"])
+GTRPAL_DIR = path(os.environ["GTRPAL_DIR"])

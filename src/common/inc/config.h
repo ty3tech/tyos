@@ -1,6 +1,7 @@
 #pragma once
 
 #include PORT_CONFIG_INCLUDE
+#include "config_build.h"
 
 #ifndef CFG_PORT_SLEEP_MS
 #define CFG_PORT_SLEEP_MS 0

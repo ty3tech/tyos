@@ -61,6 +61,12 @@ typedef unsigned long ticks_t;
 typedef unsigned int frame_t;
 
 
+typedef unsigned char flags8_t;
+typedef unsigned short flags16_t;
+typedef unsigned int flags32_t;
+typedef unsigned long flags64_t;
+
+
 #define PRIORITY_MAX MAX_TYPE_VALUE(priority_t)
 #define PRIORITY_MIN 0
 
@@ -132,6 +138,14 @@ typedef struct {
 
 
 // ******** STRUCTS ********
+typedef struct {
+    void *(*alloc)(len_t size);
+    void (*free)(void *ptr);
+    void *(*realloc)(void *ptr, len_t size);
+    void *(*calloc)(len_t count, len_t size);
+    char *(*strdup)(const char *str);
+} allocator_t;
+
 typedef struct {
     byte_t *buf;
     len_t size;

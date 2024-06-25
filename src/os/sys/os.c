@@ -7,7 +7,7 @@
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
 
-volatile sys_t sys = {0};
+struct __sys sys;
 proc_t main_proc;
 thread_t *main_thread;
 jmp_t ex_main;
@@ -135,7 +135,9 @@ static code_t __sys_proc_update(proc_t *proc) {
 }
 
 code_t os_init(proc_handler_t main_exit) {
-    // debug("initializing system");
+    // init memory tracking
+    mem_update_frame(0);
+
     code_t result = CODE_SUCCESS;
     sys.state = OS_STATE_STARTING;
     sys.id = SYSENV;
@@ -175,17 +177,14 @@ code_t os_init(proc_handler_t main_exit) {
     debug("initializing board");
     sys.board = board_create();
 
-#if CFG_USR_ACTORS_ENABLED
-    debug("initializing actors");
-    init_actors(sys.board);
-#endif
-
     syscomm_init(&sys.comm);
 
     main_proc.retval = __load_modules();
 
     if (main_proc.retval == CODE_SUCCESS) {
+        if (sys.modules->start != NULL) {
 
+        }
         indent(1);
         module_start(sys.modules);
         indent(-1);
@@ -197,7 +196,7 @@ code_t os_init(proc_handler_t main_exit) {
     while (sys.state < OS_STATE_STOPPING) {
         __os_update();
 
-#ifdef CFG_SYS_UPDATE_INTERVAL_MS && CFG_SYS_UPDATE_INTERVAL_MS > 0
+#if CFG_SYS_UPDATE_INTERVAL_MS
         sleep_ms(CFG_SYS_UPDATE_INTERVAL_MS);
 #endif
     }

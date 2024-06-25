@@ -4,9 +4,6 @@
 beginsection("T3_SRC")
 
 
-if (NOT DEFINED PYTHON_EXECUTABLE)
-    set(PYTHON_EXECUTABLE "/usr/bin/python3")
-endif()
 
 include(target.cmake)
 include(configure.cmake)
@@ -14,8 +11,10 @@ include(execute.cmake)
 
 t3_add_defs("DEBUG=1")
 
+
 string(TOUPPER $ENV{GTRPAL_PRESET} SYSENV_NAME)
-t3_add_defs(SYSENV=SYSENV_${SYSENV_NAME})
+t3_add_defs("SYSENV=SYSENV_${SYSENV_NAME}")
+var(SYSENV_NAME)
 
 t3_add_include_paths(${CMAKE_CURRENT_LIST_DIR})
 
@@ -61,5 +60,10 @@ endif()
 
 
 t3_configure_all()
+
+log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_build.h")
+var(CFG_USR_IMPL_HASHTABLE)
+configure_file(${T3_CMAKE_PATH}/config_build.h.in ${T3_SRC_PATH}/common/inc/config_build.h)
+
 
 endsection()

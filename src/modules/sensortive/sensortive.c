@@ -4,6 +4,7 @@
 #include "t3/net/wifi_scan.h"
 #include "t3/net/wifi_client.h"
 #include "t3/net/http.h"
+#include "t3/sys/actors.h"
 
 #define WIFI_SSID "whatamesh"
 #define TIMED_FUNC_DELAY_SEC 3
@@ -25,8 +26,6 @@ id32_t __restart_func_id = 0;
 
 
 
-
-
 //======== HTTP_CLIENT ========//
 static void __make_http_req(void *state) {
     if (__http_client.req.url.host == NULL) { // TODO: url_is_empty()
@@ -36,7 +35,6 @@ static void __make_http_req(void *state) {
         http_client_send(&__http_client);
     }
 }
-
 
 static void *__on_http_headers_received(event_t *event, void *sender, void *args) {
     http_client_t *client = sender;
@@ -56,8 +54,6 @@ static void *__on_http_req_completed(event_t *event, void *sender, void *args) {
     debug("__on_http_req_completed response_code=%d, err=%d", client->rsp.status_code, client->req.error);
     os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
 }
-
-
 
 
 
@@ -179,8 +175,6 @@ static void *__tcp_conn_connected(event_t *event, void *sender, void *args) {
 
 
 
-
-
 //======== MODULE ========//
 static void *__init_syscomm() {
     // TODO: init comm components, messages, etc.
@@ -233,6 +227,11 @@ code_t sensortive_init() {
     wifi_scanner_init(&__wifi_scanner);
     __wifi_scanner.config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
     __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
+
+    irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, 15);
+    actor_queue_t *queue;
+    actor_queue_add_irq(irq, IRQ_PRIORITY_USER_DEF, queue);
+
 
     return CODE_SUCCESS;
 }

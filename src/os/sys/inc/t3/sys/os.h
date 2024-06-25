@@ -40,7 +40,7 @@ typedef struct __sys {
 } sys_t;
 
 
-extern volatile sys_t sys;
+extern struct __sys sys;
 
 code_t os_init(proc_handler_t main_exit);
 // void os_update();

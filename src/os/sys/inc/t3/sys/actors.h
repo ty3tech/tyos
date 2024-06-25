@@ -2,6 +2,7 @@
 
 
 #include "t3/sys/core.h"
+#include "t3/sys/os.h"
 #include "t3/io/irq.h"
 #include "t3/io/board.h"
 #include "t3/containers/list.h"
@@ -46,15 +47,24 @@ typedef struct {
     priority_t priority;
 } actor_queue_t;
 
+typedef code_t(*actor_msg_handler_t)(struct __actor *actor, actor_queue_t *queue, actor_msg_t *msg);
+
 typedef struct __actor {
     actor_queue_t *queue;
-    code_t(*msg_handler)(struct __actor *actor, actor_queue_t *queue, actor_msg_t *msg);
+    actor_msg_handler_t msg_handler;
 } actor_t;
 
 
-void init_actors(board_t *board);
-code_t actor_queue_add(actor_queue_source_t trigger_src, priority_t priority, slen_t actors);
-void actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg);
+// void init_actors(board_t *board); // TODO: rename
+
+code_t actor_queue_add(actor_queue_source_t trigger_src, priority_t priority, actor_queue_t *out_queue);
+code_t actor_queue_add_event(event_t *event_trigger, priority_t priority, actor_queue_t *out_queue);
+code_t actor_queue_add_irq(irq_t *irq_trigger, priority_t priority, actor_queue_t *out_queue);
+
+
+void actor_init(actor_t *actor, actor_msg_handler_t msg_handler);
 code_t actor_subscribe(actor_t *actor, actor_queue_t *queue);
+
+void actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg);
 void actor_msg_return(actor_msg_t *msg);
 actor_msg_t *actor_msg_compose();

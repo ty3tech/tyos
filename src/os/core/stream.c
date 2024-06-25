@@ -65,26 +65,35 @@ __attribute__((weak)) code_t stream_read(stream_t *stream, void *pdata, len_t si
 }
 
 __attribute__((weak)) len_t stream_read_to_end(stream_t *stream, bytes_t *dest) {
+    // TODO: pretty inefficient, read one byte at a time and constantly alloc...
+    // shoudl be improved if used
     byte_t *data = dest->buf;
     len_t size = 0;
+    bool reallocd = false;
     code_t ret = CODE_SUCCESS;
     while (stream->can_read(stream)) {
         byte_t *new_data = trealloc(data, size + 1);
         if (new_data == NULL) {
-            free(data);
+            if (reallocd) {
+                tfree(data);
+            }
             return 0;
         }
         data = new_data;
         ret = stream->read_byte(stream, data + size);
         if (ret != CODE_SUCCESS) {
-            free(data);
+            if (reallocd) {
+                tfree(data);
+            }
             return 0;
         }
         size++;
     }
     byte_t *new_data = trealloc(data, size + 1);
     if (new_data == NULL) {
-        free(data);
+        if (reallocd) {
+            tfree(data);
+        }
         return 0;
     }
     data = new_data;

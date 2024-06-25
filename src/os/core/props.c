@@ -326,6 +326,8 @@ prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, sear
                 }
             }
 
+            tfree(values);
+
             if (search_combine == SEARCH_COMBINE_AND && result == NULL) {
                 return NULL;
             }

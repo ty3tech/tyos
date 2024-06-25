@@ -6,8 +6,11 @@
 #include "t3/log.h"
 
 
+#define CFG_INIT_ACTOR_QUEUE_COUNT 8
+
+
 static slen_t __queue_count = 0;
-static actor_queue_t __queues[BOARD_IRQ_COUNT];
+static actor_queue_t __queues[CFG_INIT_ACTOR_QUEUE_COUNT];
 static slen_t __actor_count = 0;
 static actor_t *__actors = NULL;
 static pool_t __msg_pool;
@@ -27,6 +30,11 @@ typedef struct {
 static code_t __actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg);
 
 
+
+
+
+
+//======== ACTOR_QUEUE ==========
 static void __on_delivery_failure(actor_msg_t *msg, actor_queue_t *queue, code_t result) {
     failed_msg_delivery_t *delivery = talloc(sizeof(failed_msg_delivery_t));
     delivery->msg = msg;
@@ -43,14 +51,14 @@ static void __retry_failed_deliveries() {
         code_t result = __actor_msg_deliver(delivery->queue, delivery->msg);
         if (result == CODE_SUCCESS) {
             linked_item_t *next = item->next;
-            linked_list_remove(&__failed_deliveries, item);
+            linked_list_remove_all(&__failed_deliveries, item);
             item = next;
         } else {
             delivery->attempts++;
             if (delivery->attempts > 3) {
                 error(delivery->result, "failed to deliver message after %i attempts", delivery->attempts);
                 linked_item_t *next = item->next;
-                linked_list_remove(&__failed_deliveries, item);
+                linked_list_remove_all(&__failed_deliveries, item);
                 item = next;
             } else {
                 item = item->next;
@@ -120,67 +128,48 @@ static void __queue_init(actor_queue_t *queue, actor_queue_source_t trigger_src,
     }
 }
 
-static void __actor_init(actor_t *actor, actor_queue_t *queue) {
-    actor->queue = queue;
-}
-
-static void __actor_msg_init(actor_msg_t *msg) {
-    msg->flags = 0;
-}
-
-
-void init_actors(board_t *board) {
-    hashtable_config_t hash_config = {
-        .key_type = HASHTABLE_KEY_PTR,
-    };
-    hashtable_init(&__queue_src_map, &hash_config);
-    linked_list_init(&__failed_deliveries, 2, true);
+code_t actor_queue_add_event(event_t *trigger_src, priority_t priority, actor_queue_t *out_queue) {
+    validate(trigger_src != NULL);
+    validate(__queue_count < CFG_INIT_ACTOR_QUEUE_COUNT);
     
-    irq_mask_tr user_irq_mask = board_get_irq_user_mask(board);
-    __queue_count = __actor_count = count_flags(user_irq_mask);
-    // __queues = talloc(sizeof(actor_queue_t) * board->irq_cnt);
-    // __actors = talloc(sizeof(actor_t) * board->irq_cnt);
+    actor_queue_t *queue = &__queues[__queue_count++];
+    set_flags(queue->flags, ACTOR_QUEUE_FLAG_HARDWARE, false);
 
-    actor_queue_t *queue = &__queues[0];
-    // actor_t *actor = __actors;
-    container_size_tr i;
+    board_get_irq_user_mask(sys.board);
     
-    for (i = 0; i < board->irq_cnt; i++) {
-        // get all non-hw irq's to use as actor delivery queues
-        irq_t *irq = board_get_irq(board, i);
-        __queue_init(queue, (actor_queue_source_t)irq, irq->priority);
-        set_flags(queue->flags, ACTOR_QUEUE_FLAG_HARDWARE, !has_flags(user_irq_mask, i));
-
-        // __actor_init(actor, queue);
-        queue++;
-        // actor++;
-    }
-
-    // TODO: can we make collections smart enough to allocate/init item implementations
-    // along-side the base item struct? this would allow us to avoid the need for a separate
-    // list of objects to use as values for the list items.
-    // maybe dynamically using runtime_info?
-    __messages = talloc(ACTOR_MSG_SIZE * INIT_MSG_COUNT);
-    pool_init(&__msg_pool, INIT_MSG_COUNT);
-    for (i = 0; i < __msg_pool.base.count; i++) {
-        actor_msg_t *msg = &__messages[i];
-        __actor_msg_init(msg);
-        __msg_pool.base.items[i].value = msg;
-        msg->flags = 0;
-    }
 }
 
-code_t actor_queue_add(actor_queue_source_t trigger_src, priority_t priority, slen_t actors) {
-    if (!try_realloc((ptr_list_t)&__queues, sizeof(actor_queue_t) * (++__queue_count))) return CODE_ALLOC_FAIL;
-    if (!try_realloc((ptr_list_t)&__actors, sizeof(actor_t) * (++__actor_count))) return CODE_ALLOC_FAIL;
+code_t actor_queue_add_irq(irq_t *trigger_src, priority_t priority, actor_queue_t *out_queue) {
+    validate(trigger_src != NULL);
+    validate(__queue_count < CFG_INIT_ACTOR_QUEUE_COUNT);
 
-    actor_queue_t *queue = &__queues[__queue_count - 1];
-    actor_t *actor = &__actors[__actor_count - 1];
+    actor_queue_t *queue = &__queues[__queue_count++];
+    set_flags(queue->flags, ACTOR_QUEUE_FLAG_HARDWARE, true);
+    trigger_src->priority = priority;
+    __queue_init(queue, (actor_queue_source_t)trigger_src, priority);
+    out_queue = queue;
 
-    __queue_init(queue, trigger_src, priority);
-    __actor_init(actor, queue);
+   
+        // if (!try_realloc((ptr_list_t)&__queues, sizeof(actor_queue_t) * (++__queue_count))) return CODE_ALLOC_FAIL;
+        // if (!try_realloc((ptr_list_t)&__actors, sizeof(actor_t) * (++__actor_count))) return CODE_ALLOC_FAIL;
+
+        // actor_queue_t *queue = &__queues[__queue_count - 1];
+        // // actor_t *actor = &__actors[__actor_count - 1];
+
+        // __queue_init(queue, trigger_src, priority);
+        // // __actor_init(actor, queue);
+        // out_queue = queue;
 
     return CODE_SUCCESS;
+}
+
+
+
+
+//======== ACTOR ================
+void actor_init(actor_t *actor, actor_msg_handler_t msg_handler) {
+    actor->queue = NULL;
+    actor->msg_handler = msg_handler;
 }
 
 static code_t __actor_handle_message(actor_t *actor, actor_queue_t *queue, actor_msg_t *msg) {
@@ -191,18 +180,9 @@ static code_t __actor_handle_message(actor_t *actor, actor_queue_t *queue, actor
     }
 }
 
-static code_t __actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg) {   
-    if (queue->list.head != NULL && has_flags(queue->list.head->base.flags, LIST_ITEM_FLAG_ACTOR)) {
-        // there is a subscriber waiting in the queue for a message, deliver immediately
-        actor_t *actor = (actor_t *)linked_list_dequeue(&queue->list, NULL);
-        return __actor_handle_message(actor, queue, msg);
-    } else {
-        return linked_list_enqueue(&queue->list, msg, 0);
-    }
-}
-
 code_t actor_subscribe(actor_t *actor, actor_queue_t *queue) {
     if (queue->list.head == NULL || has_flags(queue->list.head->base.flags, LIST_ITEM_FLAG_ACTOR)) {
+        actor->queue = queue;
         return linked_list_enqueue(&queue->list, actor, LIST_ITEM_FLAG_ACTOR);
     } else {
         if (actor->msg_handler != NULL) {
@@ -222,7 +202,6 @@ code_t actor_subscribe(actor_t *actor, actor_queue_t *queue) {
     }
 }
 
-
 code_t actor_send_msg(actor_t *actor, actor_queue_t *queue, actor_msg_t *msg) {
     validate(actor != NULL);
     validate(msg != NULL);
@@ -238,10 +217,80 @@ code_t actor_send_msg(actor_t *actor, actor_queue_t *queue, actor_msg_t *msg) {
     // return __actor_msg_deliver(actor->queue, msg);
 }
 
+
+
+
+
+//======== ACTOR_MESSAGE ========
+static void __actor_msg_init(actor_msg_t *msg) {
+    msg->flags = 0;
+}
+
+static code_t __actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg) {   
+    if (queue->list.head != NULL && has_flags(queue->list.head->base.flags, LIST_ITEM_FLAG_ACTOR)) {
+        // there is a subscriber waiting in the queue for a message, deliver immediately
+        actor_t *actor = (actor_t *)linked_list_dequeue(&queue->list, NULL);
+        return __actor_handle_message(actor, queue, msg);
+    } else {
+        return linked_list_enqueue(&queue->list, msg, 0);
+    }
+}
+
 void actor_msg_return(actor_msg_t *msg) {
     pool_return(&__msg_pool, msg);
 }
 
 actor_msg_t *actor_msg_compose() {
     return pool_take(&__msg_pool);
+}
+
+
+
+
+
+//======== INITIALIZATION ==================
+__attribute__((constructor))
+static void __init_actors() {
+#if CFG_USR_ACTORS_ENABLED
+    debug("initializing actors");
+    
+    hashtable_config_t hash_config = {
+        .key_type = HASHTABLE_KEY_PTR,
+    };
+    hashtable_init(&__queue_src_map, &hash_config);
+    linked_list_init(&__failed_deliveries, 2, true);
+    
+    // irq_mask_tr user_irq_mask = board_get_irq_user_mask(board);
+    // __queue_count = __actor_count = count_flags(user_irq_mask);
+    // // __queues = talloc(sizeof(actor_queue_t) * board->irq_cnt);
+    // // __actors = talloc(sizeof(actor_t) * board->irq_cnt);
+
+    // actor_queue_t *queue = &__queues[0];
+    // // actor_t *actor = __actors;
+    container_size_tr i;
+    
+    // for (i = 0; i < board->irq_cnt; i++) {
+    //     // get all non-hw irq's to use as actor delivery queues
+    //     irq_t *irq = board_get_irq(board, i);
+    //     __queue_init(queue, (actor_queue_source_t)irq, irq->priority);
+    //     set_flags(queue->flags, ACTOR_QUEUE_FLAG_HARDWARE, !has_flags(user_irq_mask, i));
+
+    //     // __actor_init(actor, queue);
+    //     queue++;
+    //     // actor++;
+    // }
+
+    // TODO: can we make collections smart enough to allocate/init item implementations
+    // along-side the base item struct? this would allow us to avoid the need for a separate
+    // list of objects to use as values for the list items.
+    // maybe dynamically using runtime_info?
+    __messages = talloc(ACTOR_MSG_SIZE * INIT_MSG_COUNT);
+    pool_init(&__msg_pool, INIT_MSG_COUNT);
+    for (i = 0; i < __msg_pool.base.count; i++) {
+        actor_msg_t *msg = &__messages[i];
+        __actor_msg_init(msg);
+        __msg_pool.base.items[i].value = msg;
+        msg->flags = 0;
+    }
+#endif
 }

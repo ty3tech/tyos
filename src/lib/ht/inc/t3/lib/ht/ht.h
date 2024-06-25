@@ -8,7 +8,21 @@
 #include "t3/lib/common/hash_common.h"
 
 // Hash table structure: create with ht_create, free with ht_destroy.
-typedef struct ht ht;
+typedef struct __ht_entry {
+    void *key;  // key is NULL if this slot is empty
+    void* value;
+    struct __ht_entry *next;
+} ht_entry;
+
+
+typedef struct ht {
+    ht_entry* entries;  // hash slots
+    size_t capacity;    // size of _entries array
+    size_t length;      // number of items in hash table
+    hashtable_config_t *config;
+} ht;
+
+void ht_reset(ht *table);
 
 // Create hash table and return pointer to it, or NULL if out of memory.
 ht* ht_create(hashtable_config_t *config);
@@ -28,6 +42,8 @@ void *ht_get(ht* table, void* key);
 // be NULL). If not already present in table, key is copied to newly
 // allocated memory (keys are freed automatically when ht_destroy is
 // called). Return address of copied key, or NULL if out of memory.
+void *ht_insert(ht* table, void* key, void* value);
+void *ht_replace(ht* table, void* key, void* value);
 void *ht_set(ht* table, void* key, void* value);
 
 bool ht_remove(ht* table, void* key);

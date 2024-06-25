@@ -8,6 +8,12 @@ if (NOT TARGET __t3_init_marker)
         set(T3_CMAKE_PATH ${CMAKE_CURRENT_LIST_DIR})
     endif()
 
+    include(${T3_CMAKE_PATH}/utils.cmake)
+
+    include(${CMAKE_CURRENT_LIST_DIR}/config.cmake)
+
+    beginsection("TOOLCHAIN_INIT")
+
     if (NOT DEFINED CMAKE_MAKE_PROGRAM)
         if (CMAKE_GENERATOR MATCHES "Ninja")
             # Force update the program to allow updating the ninja version
@@ -19,10 +25,6 @@ if (NOT TARGET __t3_init_marker)
             set(CMAKE_MAKE_PROGRAM "ninja" CACHE FILEPATH "" FORCE)
         endif()
     endif()
-
-    include(${T3_CMAKE_PATH}/utils.cmake)
-
-    beginsection("TOOLCHAIN_INIT")
 
     t3_find_var(HAL_BOARD)
     t3_find_var(HAL_TARGET)

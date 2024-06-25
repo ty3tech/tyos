@@ -16,6 +16,10 @@
 #define GB(x) (x * GB_SIZE)
 
 
+extern allocator_t mem;
+extern allocator_t mem_std;
+extern allocator_t *def_allocator;
+
 extern equality_comparer_t compare_by_ref;
 extern equality_comparer_t compare_by_val;
 
@@ -32,12 +36,20 @@ extern bool try_catch(ex_handler_t catch, code_t code);
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 extern void *talloc(len_t size);
+extern void *tcalloc(len_t count, len_t size);
 extern bool try_realloc(void **obj, len_t size);
 extern void *trealloc(void *obj, len_t size);
-extern void *tfree(void *obj);
+extern void tfree(void *obj);
 extern void *try_free(void *obj);
 extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
+extern char *tstrdup(const char *str);
 
+// TODO: should these be macros that can be turned off in release?
+extern void debug(char *msg, ...);
+extern void info(char *msg, ...);
+extern void warn(char *msg, ...);
+extern code_t error(code_t code, char *msg, ...);
+extern code_t fatal(code_t code, char *msg, ...);
 
 #define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
 #define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE

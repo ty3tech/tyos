@@ -1,24 +1,11 @@
 #include "t3/shared/hash.h"
 #include "t3/lib/ht/ht.h"
 
-static hashtable_config_t __def_config = {0};
 
-void hashtable_config_init(hashtable_config_t *self) {
-    self->key_type = HASHTABLE_KEY_PTR;
-    self->key_comparer = NULL;
-    self->key_hasher = HASHTABLE_DEF_HASH_FN;
-    self->impl_flags = HASHTABLE_DEF_FLAGS;
-}
 
-hashtable_config_t hashtable_config_default() {
-    // we should be able to just return the same instance every time
-    // since we copy the values in hashtable_init
-    hashtable_config_init(&__def_config);
-    return __def_config;
-}
 
 bool hashtable_is_initialized(hashtable_t *self) {
-    if (self == NULL || self->impl == NULL || !ht_is_initialized(self->impl)) {
+    if (self == NULL || !ht_is_initialized(&self->impl)) {
         return false;
     } else {
         return true;
@@ -26,13 +13,11 @@ bool hashtable_is_initialized(hashtable_t *self) {
 }
 
 void hashtable_reset(hashtable_t *self) {
-    self->impl = NULL;
-    self->count = 0;
+    ht_init(&self->impl, &self->config);
 }
 
 hashtable_t *hashtable_create(hashtable_config_t *config) {
     hashtable_t *self = talloc(sizeof(hashtable_t));
-    self->impl = NULL;
     hashtable_init(self, config);
     return self;
 }
@@ -40,53 +25,59 @@ hashtable_t *hashtable_create(hashtable_config_t *config) {
 code_t hashtable_init(hashtable_t *self, hashtable_config_t *config) {
     // copy config settings
     self->config = *config;
-    
-    if (self->impl == NULL) {
-        self->impl = ht_create(&self->config);
-    } else if (!hashtable_is_initialized(self)) {
-        ht_init(self->impl, &self->config);
+    if (self->config.mem == NULL) {
+        self->config.mem = def_allocator;
     }
-
-    self->count = 0;
-
+    ht_init(&self->impl, &self->config);
+    
     return CODE_SUCCESS;
 }
+
+code_t hashtable_set(hashtable_t *self, void *key, void *value) {
+    validate(key != NULL);
+
+    len_t prev_count = hashtable_count(self);
+    void *result = ht_set(&self->impl, key, value);
+
+    if (result != NULL) {
+        if (has_flags(self->config.flags, HASHTABLE_FLAG_CACHE_KEYS)) {
+            if (prev_count != hashtable_count(self)) {
+                // TODO: expand key cache
+            }
+            // TODO: cache new key
+        }
+    }
+    return CODE_ERROR;
+}
     
-int hashtable_insert(hashtable_t *self, void *key, void *data) {
+code_t hashtable_insert(hashtable_t *self, void *key, void *data) {
+    validate(key != NULL);
     // TODO: this should throw if key already exists
-    return hashtable_replace(self, key, data);    
+    return ht_insert(&self->impl, key, data) == NULL ? CODE_ERROR : CODE_SUCCESS;
 }
 
-int hashtable_replace(hashtable_t *self, void *key, void *value) {
-    if (key == NULL) {
-        return CODE_NULL_REF;
-    }
-    const char *result = ht_set(self->impl, key, value);
-    if (result != NULL) {
-        self->count++;
-        return CODE_SUCCESS;
-    } else {
-        return CODE_ERROR;
-    }
+code_t hashtable_replace(hashtable_t *self, void *key, void *value) {
+    validate(key != NULL);
+    
+    return ht_replace(&self->impl, key, value) == NULL ? CODE_ERROR : CODE_SUCCESS;
 }
 
 bool hashtable_contains_key(hashtable_t *self, void *key) {
-    return ht_contains(self->impl, key);
+    return ht_contains(&self->impl, key);
 }
 
 void *hashtable_get(hashtable_t *self, void *key) {
-    return ht_get(self->impl, key);
+    return ht_get(&self->impl, key);
 }
 
 bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
     // TODO: based on err_on_miss config?
-    *value = ht_get(self->impl, key);
+    *value = ht_get(&self->impl, key);
     return *value != NULL;
 }
 
 int hashtable_remove(hashtable_t *self, void *key) {
-    if (ht_remove(self->impl, key)) {
-        self->count--;
+    if (ht_remove(&self->impl, key)) {
         return CODE_SUCCESS;
     } else {
         return CODE_ERROR;
@@ -95,62 +86,63 @@ int hashtable_remove(hashtable_t *self, void *key) {
 
 // TODO: change these int returns to code_t and translate
 int hashtable_dispose(hashtable_t *self) {
-    ht_destroy(self->impl);
+    ht_destroy(&self->impl);
     hashtable_reset(self);
     return CODE_SUCCESS;
 }
 
-int hashtable_dispose_content(hashtable_t *self, bool free_keys, bool free_values, bool free_hashtable) {
+int hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable) {
     if (self == NULL) {
         return CODE_NULL_REF;
     }
 
-    if (self->count > 0) {
-        void **keys = hashtable_keys(self, NULL);
+    len_t count;
+    if (count > 0) {
+        void **keys = hashtable_keys(self, &count);
 
         if (keys != NULL) {
-            for (len_t i = 0; i < self->count; i++) {
+            for (len_t i = 0; i < count; i++) {
                 void *key = keys[i];
                 if (key != NULL) {
                     void *value = hashtable_get(self, key);
 
                     hashtable_remove(self, key);
 
-                    // if (free_keys) {
-                    //     tfree(key);
-                    // } 
                     if (free_values && value != NULL) {
                         tfree(value);
                     }
                 }
             }
         }
+
+        tfree(keys);
     }
 
     if (free_hashtable) {
         return hashtable_dispose(self);
     } else {
-        self->count = 0;
         return CODE_SUCCESS;
     }
 }
 
+// TODO: keey a cache of keys and values to avoid reallocating every time
 void **hashtable_keys(hashtable_t *self, len_t *out_count) {
-    *out_count = hashtable_len(self);
-    return (void **)ht_get_keys(self->impl);
+    *out_count = hashtable_count(self);
+    return (void **)ht_get_keys(&self->impl);
 }
 
+// TODO: keey a cache of keys and values to avoid reallocating every time
 void **hashtable_values(hashtable_t *self, len_t *out_count) {
-    *out_count = hashtable_len(self);
-    return (void **)ht_get_values(self->impl);
+    *out_count = hashtable_count(self);
+    return (void **)ht_get_values(&self->impl);
 }
 
 len_t hashtable_size(hashtable_t *self) {
-    return ht_get_size(self->impl);
+    return ht_get_size(&self->impl);
 }
 
-len_t hashtable_len(hashtable_t *self) {
-    return ht_get_len(self->impl);
+len_t hashtable_count(hashtable_t *self) {
+    return ht_get_len(&self->impl);
 }
 
 // void *__enm_next_value(enumerator_t *self) {

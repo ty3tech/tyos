@@ -146,10 +146,19 @@
 			"list": "c",
 			"list.h": "c",
 			"pool.h": "c",
-			"actors.h": "c"
+			"actors.h": "c",
+			"opt.h": "c",
+			"debug.h": "c"
 		},
 		"search.useIgnoreFiles": false,
-		"cortex-debug.variableUseNaturalFormat": true
+		"cortex-debug.variableUseNaturalFormat": true,
+		"cSpell.language": "en,en-US",
+		"cSpell.words": [
+			"digihell",
+			"GTRPAL",
+			"t3"
+		],
+		"cSpell.enabled": false
 	},
 	"extensions": {
 		"recommendations": [

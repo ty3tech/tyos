@@ -52,6 +52,6 @@ t3_add_board_specs(CYW43_LWIP 1)
 pico_enable_stdio_usb(${HAL_LIB_NAME} 0)
 pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
 
-target_include_directories(pico_cyw43_arch INTERFACE ${CMAKE_CURRENT_LIST_DIR}/inc/t3/rp2)
+target_include_directories(pico_cyw43_arch_lwip_threadsafe_background INTERFACE ${CMAKE_CURRENT_LIST_DIR}/../lib/lwip/inc)
 
 endsection()

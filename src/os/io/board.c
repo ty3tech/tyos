@@ -270,6 +270,11 @@ irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
     return &self->irq[inst_num];
 }
 
+irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_num) {
+    inst_num_t irq_inst = hal_irq_get_type_inst(type, sub_inst_num);
+    return board_get_irq(self, irq_inst);
+}
+
 irq_mask_tr board_get_irq_user_mask(board_t *self) {
     irq_mask_tr mask = 0;
     for (int i = 0; i < self->irq_cnt; i++) {
