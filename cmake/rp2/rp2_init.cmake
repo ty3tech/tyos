@@ -1,7 +1,9 @@
 beginsection("RP2_INIT")
 
-string(REPLACE "rp2" "" rp2_board "${HAL_BOARD}")
-var(PICO_BOARD "${rp2_board}")
+if (NOT DEFINED PICO_BOARD)
+    string(REPLACE "rp2" "" rp2_board "${HAL_BOARD}")
+    var(PICO_BOARD "${rp2_board}")
+endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/rp2_toolchain.cmake)
 

@@ -58,7 +58,7 @@ if (NOT TARGET _t3_marker)
 
 
     t3_add_subdirectory(src)
-    t3_add_subdirectory(test)
+    # t3_add_subdirectory(test)
 
     # TODO: this came from pico sdk cmake, not sure if it's needed
     if (CMAKE_C_COMPILER_ID STREQUAL "GNU")

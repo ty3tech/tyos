@@ -165,6 +165,14 @@ float algf_calc(algf_t *self, float input) {
     }
 }
 
+int diff32(int a, int b) {
+    return a - b;
+}
+
+int absdiff32(int a, int b) {
+    return a > b ? a - b : b - a;
+}
+
 
 #if !HAL_CAPS_DIVIDER
 uint32_t div_u32u32(uint32_t a, uint32_t b) {

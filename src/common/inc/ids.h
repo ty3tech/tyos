@@ -18,3 +18,8 @@ extern id32_t SYSENV_CINCO;
 extern id32_t SYSCOMM_MSG_PROP_VALUE;
 extern id32_t SYSCOMM_MSG_ERROR;
 extern id32_t MODULE_SENSORTIVE;
+extern id32_t TEST_ID;
+extern id32_t TESST_IT;
+extern id32_t TESST_ID;
+extern id32_t MOD_RF_TEST_ID;
+extern id32_t SYSENV_XPS;

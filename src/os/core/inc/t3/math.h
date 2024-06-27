@@ -50,7 +50,8 @@ float avgf(int num, ...);
 void avg_reset(avg_t *avg);
 void avg_add(avg_t *avg, uint32_t count, float total);
 char *avg_print(avg_t *avg);
-
+int diff32(int a, int b);
+int absdiff32(int a, int b);
 
 bool in_rangef_abs(float a, float b, float range_down, float range_up);
 bool in_rangef_rel(float a, float b, float range_down, float range_up);

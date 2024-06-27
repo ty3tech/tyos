@@ -31,6 +31,17 @@
             }
         },
         {
+            "name": "xps",
+            "inherits": "default",
+            "cacheVariables": {
+                "PICO_BOARD": "pico_w",
+                "HAL_BOARD": "rp2picow",
+                "MODULES_ENABLED": "rf_test",
+                "PICO_DEOPTIMIZED_DEBUG": "1",
+                "SYSENV": "SYSENV_XPS"
+            }
+        },
+        {
             "name": "argon",
             "inherits": "default",
             "cacheVariables": {
