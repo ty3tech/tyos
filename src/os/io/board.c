@@ -125,6 +125,7 @@ code_t board_init(board_t *self, bool init_gpio) {
 
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
         io_pin_init(&self->gpio[i], self, i, true);
+        self->gpio[i].board = self;
         
         if (init_gpio) {
             hal_io_pin_init(&self->gpio[i]);
@@ -273,6 +274,12 @@ irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
 irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_num) {
     inst_num_t irq_inst = hal_irq_get_type_inst(type, sub_inst_num);
     return board_get_irq(self, irq_inst);
+}
+
+irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num) {
+    irq_t *irq = board_get_irq_type(self, IRQ_TYPE_GPIO, pin_num);
+    irq->sub_inst_num = pin_num;
+    return irq;
 }
 
 irq_mask_tr board_get_irq_user_mask(board_t *self) {

@@ -2,6 +2,7 @@
 // https://github.com/milaq/rpi-rf/blob/master/rpi_rf/rpi_rf.py
 
 #include "t3/io/rf.h"
+#include "t3/io/board.h"
 #include "t3/time.h"
 #include "t3/math.h"
 
@@ -110,6 +111,21 @@ void rf_rx_init(rf_rx_t *self, io_pin_t *pin, rf_wav_size_t tolerance, const rf_
     self->code = 0;
     self->delay = 0;
     memset(self->timings, 0, sizeof(self->timings));
+}
+
+static void __rf_rx_on_edge_rise(event_t *event, void *sender, void *args) {
+
+}
+
+void rf_rx_begin(rf_rx_t *self) {
+    irq_t *irq = board_get_gpio_irq(self->pin->board, self->pin->pin_num);
+    irq->flags = IRQ_FLAG_EDGE_FALLING | IRQ_EVENT_EDGE_RISING;
+    // event_manager_subscribe(irq->events, &IRQ_EVENT_EDGE_FALLING, __rf_rx_on_edge_rise);
+
+    // self->pin->value.set(self->pin, true);
+    // self->pin->irq->handler = (irq_handler_t)__rf_rx_on_interrupt;
+    // self->pin->irq->flags = IRQ_FLAG_RX;
+    // self->pin->irq->enabled = true;
 }
 
 static bool __rf_rx_try_proto(rf_rx_t *self, const rf_proto_t *proto, unsigned int change_count) {

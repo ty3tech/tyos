@@ -148,7 +148,8 @@
 			"pool.h": "c",
 			"actors.h": "c",
 			"opt.h": "c",
-			"debug.h": "c"
+			"debug.h": "c",
+			"rf.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

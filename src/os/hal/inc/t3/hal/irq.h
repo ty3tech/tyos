@@ -36,18 +36,23 @@ typedef unsigned char irq_event_t;
 extern irq_event_t IRQ_EVENT_TRIGGERED;
 extern irq_event_t IRQ_EVENT_RX;
 extern irq_event_t IRQ_EVENT_TX;
+extern irq_event_t IRQ_EVENT_LOW;
+extern irq_event_t IRQ_EVENT_HIGH;
 extern irq_event_t IRQ_EVENT_EDGE_RISING;
 extern irq_event_t IRQ_EVENT_EDGE_FALLING;
 
+
 #define IRQ_FLAG_NONE 0
 #define IRQ_FLAG_ENABLED 1
-#define IRQ_FLAG_RX 2
-#define IRQ_FLAG_TX 4
-#define IRQ_FLAG_EDGE_RISING 8
-#define IRQ_FLAG_EDGE_FALLING 16
-#define IRQ_FLAG_HARDWARE 32
-#define IRQ_FLAG_USER 64
-#define IRQ_FLAG_PORT 128
+#define IRQ_FLAG_HARDWARE 2
+#define IRQ_FLAG_USER 4
+#define IRQ_FLAG_RX 8
+#define IRQ_FLAG_TX 16
+#define IRQ_FLAG_LOW 32
+#define IRQ_FLAG_HIGH 64
+#define IRQ_FLAG_EDGE_RISING 128
+#define IRQ_FLAG_EDGE_FALLING 256
+#define IRQ_FLAG_PORT 512
 
 #ifndef irq_inst_num_tr
 #define irq_inst_num_tr inst_num_t
@@ -69,6 +74,7 @@ typedef struct __irq {
     // event_t on_trigger;
     event_manager_t events;
     irq_inst_num_tr inst_num;
+    irq_inst_num_tr sub_inst_num;
     irq_type_t type;
     bool enabled; // status? 
     priority_t priority;

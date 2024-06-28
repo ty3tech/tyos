@@ -10,6 +10,12 @@ struct __event_t;
 
 typedef void *(*event_callback_t)(struct __event_t *event, void *sender, void *args);
 
+// TODO: add event subscription state
+typedef struct {
+    event_callback_t callback;
+    void *state;
+} event_subscription_t;
+
 typedef struct __event_t {
     debug_name(name);
     len_t subscribers;

@@ -33,6 +33,7 @@ code_t board_claim_available_dma_ch(board_t *board, dma_channel_t **dma_out);
 code_t board_release_dma_ch(board_t *self, inst_num_t inst_num);
 irq_t *board_get_irq(board_t *self, inst_num_t inst_num);
 irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_num);
+irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num);
 irq_mask_tr board_get_irq_user_mask(board_t *self);
 irq_mask_tr board_get_irq_hardware_mask(board_t *self);
 

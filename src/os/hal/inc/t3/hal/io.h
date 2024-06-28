@@ -78,6 +78,7 @@ typedef uint32_t pin_req_t;
 static const pin_number_t IO_PIN_NULL = -1;
 
 typedef struct __io_pin {
+    struct __board *board;
     void *parent;
     pin_number_t pin_num;
     bool active_high;

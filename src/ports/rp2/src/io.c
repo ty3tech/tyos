@@ -1,4 +1,6 @@
 #include "t3/rp2/io.h"
+#include "t3/io/irq.h"
+#include "t3/sys/os.h"
 #include "t3/log.h"
 
 bool __io_dir_convert(io_dir_t io_dir) {
@@ -68,6 +70,7 @@ io_pin_function_t __convert_gpio_function(enum gpio_function gpio_fx) {
             return IO_PIN_FUNC_UNKNOWN;
     }
 }
+
 
 
 bool hal_io_pin_reserved(pin_number_t pin_num) {
@@ -160,4 +163,41 @@ void hal_io_pin_deinit(pin_number_t pin_num) {
     gpio_deinit(pin_num);
 }
 
+static uint32_t __translate_irq_flags(irq_flags_tr irq_flags) {
+    uint32_t flags = 0;
 
+    if (irq_flags & IRQ_FLAG_EDGE_RISING) {
+        flags |= GPIO_IRQ_EDGE_RISE;
+    }
+    if (irq_flags & IRQ_FLAG_EDGE_FALLING) {
+        flags |= GPIO_IRQ_EDGE_FALL;
+    }
+    if (irq_flags & IRQ_FLAG_HIGH) {
+        flags |= GPIO_IRQ_LEVEL_HIGH;
+    }
+    if (irq_flags & IRQ_FLAG_LOW) {
+        flags |= GPIO_IRQ_LEVEL_LOW;
+    }
+
+    return flags;
+}
+
+static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
+    irq_t *irq = &sys.board->irq[SIO_IRQ_PROC1];
+
+    if (has_flags(event_mask, IRQ_FLAG_EDGE_RISING)) {
+        event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_RISING, irq, &gpio);
+    } else if (has_flags(event_mask, IRQ_FLAG_EDGE_FALLING)) {
+        event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_RISING, irq, &gpio);
+    }
+
+    if (has_flags(event_mask, IRQ_FLAG_HIGH)) {
+        event_manager_emit(&irq->events, &IRQ_EVENT_HIGH, irq, &gpio);
+    } else if (has_flags(event_mask, IRQ_FLAG_LOW)) {
+        event_manager_emit(&irq->events, &IRQ_EVENT_LOW, irq, &gpio);
+    }
+}
+
+void rp2_gpio_irq_enable(pin_number_t pin_num, irq_flags_tr irq_flags, bool enabled) {
+    gpio_set_irq_enabled_with_callback(pin_num, __translate_irq_flags(irq_flags), enabled, enabled ? __gpio_irq_handler : NULL);
+}

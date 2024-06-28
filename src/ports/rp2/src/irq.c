@@ -1,5 +1,6 @@
 #include "common.h"
 #include "t3/rp2/irq.h"
+#include "t3/rp2/io.h"
 #include "hardware/structs/nvic.h"
 #include "hardware/regs/m0plus.h"
 
@@ -210,6 +211,7 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
         result = rp2_spi_irq_enable(self, true);
     } else if (self->type == IRQ_TYPE_I2C) {
     } else if (self->type == IRQ_TYPE_GPIO) {
+        rp2_gpio_irq_enable(self->sub_inst_num, self->flags, true);
     } else if (self->type == IRQ_TYPE_DMA) {
     } else if (self->type == IRQ_TYPE_USER) {
         if (self->inst_num < RP2_USER_IRQ_MIN) {
@@ -248,6 +250,7 @@ code_t hal_irq_disable(irq_t *self) {
     } else if (self->type == IRQ_TYPE_SPI) {
     } else if (self->type == IRQ_TYPE_I2C) {
     } else if (self->type == IRQ_TYPE_GPIO) {
+        rp2_gpio_irq_enable(self->sub_inst_num, self->flags, false);
     } else if (self->type == IRQ_TYPE_DMA) {
     } else {
         return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);
