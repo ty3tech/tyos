@@ -301,7 +301,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
     return CODE_SUCCESS;
 }
 
-static void *__on_async_read_field(event_t *event, void *sender, void *args) {
+static void *__on_async_read_field(event_t *event, void *sender, void *args, void *state) {
     serializer_t *serializer = (serializer_t*)sender;
     serialized_field_t *field = (serialized_field_t*)args;
 

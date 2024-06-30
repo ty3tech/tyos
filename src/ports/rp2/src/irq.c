@@ -204,7 +204,7 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
     if (self->inst_num > RP2_IRQ_MAX) {
         return error(CODE_INVALID_PARAM, "IRQ number %i is out of range", self->inst_num);
     }
-
+    
     if (self->type == IRQ_TYPE_UART) {
         result = rp2_uart_irq_enable(self, true);
     } else if (self->type == IRQ_TYPE_SPI) {

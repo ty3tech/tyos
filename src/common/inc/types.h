@@ -102,12 +102,15 @@ typedef enum {
     CODE_KEY_EXISTS = -53,
     CODE_UNIMPLEMENTED = -100,
     CODE_VALIDATION_FAILURE,
+    CODE_PORT_ERROR,
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes
     CODE_UNHANDLED,
     CODE_HANDLED,
     CODE_NO_DATA,
+    CODE_INSUFFICIENT_DATA,
+    CODE_INSUFFICIENT_SPACE,
     CODE_TRUNCATED,
 } code_t;
 

@@ -149,7 +149,8 @@
 			"actors.h": "c",
 			"opt.h": "c",
 			"debug.h": "c",
-			"rf.h": "c"
+			"rf.h": "c",
+			"i2c.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

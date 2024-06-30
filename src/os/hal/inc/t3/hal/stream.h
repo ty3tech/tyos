@@ -20,6 +20,13 @@ typedef enum {
     STREAM_STATE_DISPOSED,
 } stream_state_t;
 
+typedef enum {
+    STREAM_BEHAVIOR_BLOCK_WAIT,
+    STREAM_BEHAVIOR_BLOCK_TIMEOUT,
+    STREAM_BEHAVIOR_AVAILABLE,
+    STREAM_BEHAVIOR_ALL_OR_NOTHING,
+} stream_behavior_t;
+
 struct __stream;
 
 // TODO: should return byte? or allow for error code?
@@ -34,8 +41,11 @@ extern stream_caps_handler_t stream_caps_true;
 extern stream_caps_handler_t stream_caps_false;
 
 typedef struct {
-    stream_caps_t caps;
     ticks_t timeout; // TODO: separate rx/tx timeouts?
+    stream_caps_t caps;
+    flags8_t flags;
+    stream_behavior_t read_behavior;
+    stream_behavior_t write_behavior;
     bool resizeable;
 } stream_config_t;
 
