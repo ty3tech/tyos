@@ -4,4 +4,4 @@
 #include "t3/hal/io.h"
 
 
-void rp2_gpio_irq_enable(pin_number_t pin_num, irq_flags_tr irq_flags, bool enabled);
+code_t rp2_gpio_irq_enable(pin_number_t pin_num, irq_flags_tr irq_flags, bool enabled);

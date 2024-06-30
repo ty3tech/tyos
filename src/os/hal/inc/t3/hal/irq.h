@@ -38,8 +38,10 @@ extern irq_event_t IRQ_EVENT_RX;
 extern irq_event_t IRQ_EVENT_TX;
 extern irq_event_t IRQ_EVENT_LOW;
 extern irq_event_t IRQ_EVENT_HIGH;
-extern irq_event_t IRQ_EVENT_EDGE_RISING;
-extern irq_event_t IRQ_EVENT_EDGE_FALLING;
+extern irq_event_t IRQ_EVENT_EDGE_RISE;
+extern irq_event_t IRQ_EVENT_EDGE_FALL;
+extern irq_event_t IRQ_EVENT_EDGE_CHANGE;
+
 
 
 #define IRQ_FLAG_NONE 0
@@ -50,8 +52,8 @@ extern irq_event_t IRQ_EVENT_EDGE_FALLING;
 #define IRQ_FLAG_TX 16
 #define IRQ_FLAG_LOW 32
 #define IRQ_FLAG_HIGH 64
-#define IRQ_FLAG_EDGE_RISING 128
-#define IRQ_FLAG_EDGE_FALLING 256
+#define IRQ_FLAG_EDGE_RISE 128
+#define IRQ_FLAG_EDGE_FALL 256
 #define IRQ_FLAG_PORT 512
 
 #ifndef irq_inst_num_tr

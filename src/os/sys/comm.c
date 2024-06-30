@@ -338,7 +338,7 @@ static void *__on_syscomm_irq_rx(event_t *event, void *sender, void *args) {
     // irq_enable(sys.comm.recv->irq_rx);
 }
 
-static void *__on_serializer_job_finished(event_t *event, void *sender, void *args) {
+static void *__on_serializer_job_finished(event_t *event, void *sender, void *args, void *state) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *rcv_msg = args; //serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
     syscomm_msg_def_t *def = syscomm_msg_get_def(rcv_msg->type);
@@ -411,8 +411,8 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
     // }
 
     __msg_serializer.is_async = true;
-    event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field);
-    event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished);
+    event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field, NULL);
+    event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished, NULL);
 
     return CODE_SUCCESS;
 }
@@ -678,7 +678,7 @@ code_t syscomm_update(syscomm_t *comm) {
 }
 
 void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_t handler) {
-    event_manager_subscribe(&sys.comm.rx_events, type, handler);
+    event_manager_subscribe(&sys.comm.rx_events, type, handler, NULL);
 }
 
 __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {

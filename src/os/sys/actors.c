@@ -67,7 +67,7 @@ static void __retry_failed_deliveries() {
     }
 }
 
-static void *__hw_queue_src_handler(event_t *event, void *sender, void *args) {
+static void *__hw_queue_src_handler(event_t *event, void *sender, void *args, void *state) {
     actor_queue_t *queue = hashtable_get(&__queue_src_map, event);
     if (queue == NULL) {
         error(CODE_NULL_REF, "queue not found for event %p", event);
@@ -85,7 +85,7 @@ static void *__hw_queue_src_handler(event_t *event, void *sender, void *args) {
     return NULL;
 }
 
-static void *__usr_queue_src_handler(event_t *event, void *sender, void *args) {
+static void *__usr_queue_src_handler(event_t *event, void *sender, void *args, void *state) {
     actor_queue_t *queue = hashtable_get(&__queue_src_map, event);
     if (queue == NULL) {
         error(CODE_NULL_REF, "queue not found for event %p", event);
@@ -96,11 +96,11 @@ static void *__usr_queue_src_handler(event_t *event, void *sender, void *args) {
 }
 
 static void __hw_queue_add_irq_src(actor_queue_t *queue, irq_t *irq, irq_flags_tr flag, irq_event_t *irq_event) {
-    if (has_flags(irq->flags, flag)) {
+    if (flag == IRQ_FLAG_NONE || has_flags(irq->flags, flag)) {
         event_t *event = event_manager_add_event(&irq->events, irq_event);
         debug_set_namef(event, "irq[%i]event[%i]", irq->inst_num, *irq_event);
         hashtable_insert(&__queue_src_map, event, queue);
-        event_manager_subscribe(&irq->events, irq_event, __hw_queue_src_handler);
+        event_manager_subscribe(&irq->events, irq_event, __hw_queue_src_handler, queue);
     }
 }
 
@@ -112,18 +112,17 @@ static void __queue_init(actor_queue_t *queue, actor_queue_source_t trigger_src,
     
     if (has_flags(queue->flags, ACTOR_QUEUE_FLAG_HARDWARE)) {
         // hw and user both have triggered event
-        __hw_queue_add_irq_src(queue, queue->src.irq, IRQ_FLAG_RX, &IRQ_EVENT_TRIGGERED);
+        __hw_queue_add_irq_src(queue, queue->src.irq, IRQ_FLAG_NONE, &IRQ_EVENT_TRIGGERED);
         if (has_flags(queue->src.irq->flags, IRQ_FLAG_HARDWARE)) {
             // hw-only events
             __hw_queue_add_irq_src(queue, queue->src.irq, IRQ_FLAG_RX, &IRQ_EVENT_RX);
             __hw_queue_add_irq_src(queue, queue->src.irq, IRQ_FLAG_TX, &IRQ_EVENT_TX);
-            __hw_queue_add_irq_src(queue, queue->src.irq, IRQ_FLAG_EDGE_FALLING, &IRQ_EVENT_EDGE_FALLING);
-            __hw_queue_add_irq_src(queue, queue->src.irq, IRQ_FLAG_EDGE_RISING, &IRQ_EVENT_EDGE_RISING);
+            __hw_queue_add_irq_src(queue, queue->src.irq, IRQ_FLAG_EDGE_RISE | IRQ_FLAG_EDGE_FALL, &IRQ_EVENT_EDGE_CHANGE);
         }
     } else {
         if (queue->src.event) {
             hashtable_insert(&__queue_src_map, queue->src.event, queue);
-            event_subscribe(queue->src.event, __usr_queue_src_handler);
+            event_subscribe(queue->src.event, __usr_queue_src_handler, queue);
         }
     }
 }

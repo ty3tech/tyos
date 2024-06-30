@@ -45,6 +45,10 @@ static const rf_proto_t RF_PROTOS[] = {
 
 #define RF_NUM_PROTOS (sizeof(RF_PROTOS) / sizeof(RF_PROTOS[0]))
 
+const rf_proto_t *rf_proto(inst_num_t proto_num) {
+    return (proto_num < RF_NUM_PROTOS) ? &RF_PROTOS[proto_num] : NULL;
+}
+
 
 //======== RF_TX ========//
 static void __tx_wav(rf_tx_t *tx, const rf_wav_t *wav) {
@@ -110,22 +114,8 @@ void rf_rx_init(rf_rx_t *self, io_pin_t *pin, rf_wav_size_t tolerance, const rf_
     self->bit_len = 0;
     self->code = 0;
     self->delay = 0;
+    event_init(&self->on_receive);
     memset(self->timings, 0, sizeof(self->timings));
-}
-
-static void __rf_rx_on_edge_rise(event_t *event, void *sender, void *args) {
-
-}
-
-void rf_rx_begin(rf_rx_t *self) {
-    irq_t *irq = board_get_gpio_irq(self->pin->board, self->pin->pin_num);
-    irq->flags = IRQ_FLAG_EDGE_FALLING | IRQ_EVENT_EDGE_RISING;
-    // event_manager_subscribe(irq->events, &IRQ_EVENT_EDGE_FALLING, __rf_rx_on_edge_rise);
-
-    // self->pin->value.set(self->pin, true);
-    // self->pin->irq->handler = (irq_handler_t)__rf_rx_on_interrupt;
-    // self->pin->irq->flags = IRQ_FLAG_RX;
-    // self->pin->irq->enabled = true;
 }
 
 static bool __rf_rx_try_proto(rf_rx_t *self, const rf_proto_t *proto, unsigned int change_count) {
@@ -202,6 +192,7 @@ static void __rf_rx_on_interrupt(rf_rx_t *self) {
         for(slen_t i = 1; i <= RF_NUM_PROTOS; i++) {
           if (__rf_rx_try_proto(self, &RF_PROTOS[i], change_count)) {
             // receive succeeded for protocol i
+            event_emit(&self->on_receive, self, &self->code);
             break;
           }
         }
@@ -219,4 +210,26 @@ static void __rf_rx_on_interrupt(rf_rx_t *self) {
 
   self->timings[change_count++] = duration;
   last_time = time;  
+}
+
+static void *__rf_rx_on_edge_change(event_t *event, void *sender, void *args, void *state) {
+    rf_rx_t *self = state;
+    __rf_rx_on_interrupt(self);
+}
+
+void rf_rx_begin(rf_rx_t *self) {
+    irq_t *irq = board_get_gpio_irq(self->pin->board, self->pin->pin_num);
+    irq->flags = IRQ_FLAG_EDGE_RISE | IRQ_FLAG_EDGE_FALL;
+    event_manager_subscribe(&irq->events, &IRQ_EVENT_EDGE_CHANGE, __rf_rx_on_edge_change, self);
+    irq_enable(irq, NULL);
+
+    // self->pin->value.set(self->pin, true);
+    // self->pin->irq->handler = (irq_handler_t)__rf_rx_on_interrupt;
+    // self->pin->irq->flags = IRQ_FLAG_RX;
+    // self->pin->irq->enabled = true;
+}
+
+void rf_rx_end(rf_rx_t *self) {
+    irq_t *irq = board_get_gpio_irq(self->pin->board, self->pin->pin_num);
+    
 }

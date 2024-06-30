@@ -211,7 +211,7 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
         result = rp2_spi_irq_enable(self, true);
     } else if (self->type == IRQ_TYPE_I2C) {
     } else if (self->type == IRQ_TYPE_GPIO) {
-        rp2_gpio_irq_enable(self->sub_inst_num, self->flags, true);
+        result = rp2_gpio_irq_enable(self->sub_inst_num, self->flags, true);
     } else if (self->type == IRQ_TYPE_DMA) {
     } else if (self->type == IRQ_TYPE_USER) {
         if (self->inst_num < RP2_USER_IRQ_MIN) {
@@ -222,7 +222,9 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
     }
 
     if (result != CODE_HANDLED) {
-        if (self->handler != NULL) {
+        if (handler != NULL) {
+
+        } else if (self->handler != NULL) {
             irq_set_exclusive_handler(self->inst_num, self->handler);
             set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, true); 
         } else if (has_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
@@ -230,6 +232,8 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
             irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
             irq_remove_handler(self->inst_num, handler);
             set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, false); 
+        } else {
+            // no handler specified by port or user... generic unhandled_irq event?
         }
         set_flags(self->flags, IRQ_FLAG_ENABLED, true);
         irq_set_enabled(self->inst_num, true);
@@ -250,7 +254,7 @@ code_t hal_irq_disable(irq_t *self) {
     } else if (self->type == IRQ_TYPE_SPI) {
     } else if (self->type == IRQ_TYPE_I2C) {
     } else if (self->type == IRQ_TYPE_GPIO) {
-        rp2_gpio_irq_enable(self->sub_inst_num, self->flags, false);
+        result = rp2_gpio_irq_enable(self->sub_inst_num, self->flags, false);
     } else if (self->type == IRQ_TYPE_DMA) {
     } else {
         return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);

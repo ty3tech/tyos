@@ -6,10 +6,11 @@
 irq_event_t IRQ_EVENT_TRIGGERED = 1;
 irq_event_t IRQ_EVENT_RX = 2;
 irq_event_t IRQ_EVENT_TX = 3;
-irq_event_t IRQ_EVENT_EDGE_RISING = 4;
-irq_event_t IRQ_EVENT_EDGE_FALLING = 5;
+irq_event_t IRQ_EVENT_EDGE_RISE = 4;
+irq_event_t IRQ_EVENT_EDGE_FALL = 5;
 irq_event_t IRQ_EVENT_HIGH = 6;
 irq_event_t IRQ_EVENT_LOW = 7;
+irq_event_t IRQ_EVENT_EDGE_CHANGE = 8;
 
 
 irq_t *irq_create(irq_inst_num_tr inst_num, irq_type_t type, irq_handler_tr handler) {

@@ -69,6 +69,7 @@ typedef struct {
     slen_t bit_len;
     slen_t delay;
     const rf_proto_t *proto;
+    event_t on_receive;
 } rf_rx_t;
 
 
@@ -78,12 +79,16 @@ typedef struct {
 } rf_t;
 
 
+const rf_proto_t *rf_proto(inst_num_t proto_num);
+
 void rf_tx_init(rf_tx_t *rf_tx, io_pin_t *pin, const rf_proto_t *proto, slen_t repeat);
 void rf_tx_setup(rf_tx_t *rf_tx, const rf_proto_t *proto, slen_t repeat);
 code_t rf_tx_send_bytes(rf_tx_t *self, bytes_t *bytes);
 code_t rf_tx_send_code(rf_tx_t *self, unsigned long code, slen_t len);
 
-
+void rf_rx_init(rf_rx_t *self, io_pin_t *pin, rf_wav_size_t tolerance, const rf_proto_t *force_proto);
+void rf_rx_begin(rf_rx_t *self);
+void rf_rx_end(rf_rx_t *self);
 
 
 void rf_stream_init(stream_t *stream, rf_t *rf, rf_tx_t *tx, rf_rx_t *rx);
