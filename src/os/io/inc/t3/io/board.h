@@ -26,6 +26,7 @@ cpu_core_t *board_get_current_cpu_core(board_t *self);
 uart_t *board_get_uart(board_t *self, inst_num_t inst_num);
 spi_t *board_get_spi(board_t *self, inst_num_t inst_num);
 input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num);
+io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num);
 io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num);
 bool board_can_claim_pin(board_t *self, pin_number_t pin_num);
 code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out);

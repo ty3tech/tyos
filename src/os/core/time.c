@@ -283,6 +283,53 @@ time_base_t stopwatch_now(stopwatch_t *self) {
 }
 
 
+
+
+
+static ticks_t __async_alarm_callback(id32_t id, void *state) {
+    async_alarm_t *self = state;
+
+    if (self->callback != NULL) {
+        ticks_t repeat = self->callback(self);
+
+        if (repeat != 0) {
+            return repeat;
+        }
+    } else {
+        error(CODE_NULL_REF, "async_alarm[%u]: callback is NULL", self->id);
+    }
+
+    self->id = 0;
+    return 0;
+}
+
+//======== ASYNC_ALARM ========//
+void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state) {
+    self->callback = callback;
+    self->state = state;
+    self->id = INST_NUM_INVALID;
+    self->impl = NULL;
+    hal_async_alarm_init(self);
+}
+
+code_t async_alarm_set(async_alarm_t *self, ticks_t abs_time) {
+    // if (self->id != INST_NUM_INVALID) {
+    //     async_alarm_cancel(self);
+    // }
+    return hal_async_alarm_set(self, abs_time);
+}
+
+void async_alarm_cancel(async_alarm_t *self) {
+    hal_async_alarm_cancel(self);
+}
+
+void async_alarm_dispose(async_alarm_t *self) {
+    hal_async_alarm_dispose(self);
+}
+
+
+
+
 /**** TIMER FUNCTIONS */
 stopwatch_timer_t *stopwatch_timer_create(stopwatch_t *clock, char *name, time_base_t duration, time_prec_t prec, bool auto_start) {
     stopwatch_timer_t *self = (stopwatch_timer_t*)talloc(sizeof(stopwatch_timer_t));

@@ -169,9 +169,10 @@ int diff32(int a, int b) {
     return a - b;
 }
 
-int absdiff32(int a, int b) {
-    return a > b ? a - b : b - a;
-}
+// int absdiff32(int a, int b) {
+//     return abs(a - b);
+//     // return a > b ? a - b : b - a;
+// }
 
 
 #if !HAL_CAPS_DIVIDER

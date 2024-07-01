@@ -61,7 +61,7 @@
                 "GTRPAL_PRESET": "cinco",
                 "PICO_BOARD": "pico_w",
                 "HAL_BOARD": "rp2picow",
-                "MODULES_ENABLED": "sensortive",
+                "MODULES_ENABLED": "rf_test",
                 "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
         },

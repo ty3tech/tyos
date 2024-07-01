@@ -41,7 +41,7 @@ void proc_monitor(proc_t *self) {
     debug("monitoring proc %x...", self->id);
     self->state = PROC_STATE_RUNNING;
 
-    if (!__handle_code(self, self->proc_init(self))) {
+    if (self->proc_init != NULL && !__handle_code(self, self->proc_init(self))) {
         proc_exit(self, self->retval);
         return;
     }
@@ -73,18 +73,23 @@ void proc_monitor(proc_t *self) {
             continue;
         } else {
             // normal main loop path
-            code = self->proc_update(self);
-            if (!__handle_code(self, code)) {
-                code_t handle_code = code;
-                if (self->proc_error != NULL) {
-                    handle_code = self->proc_error(self, code);
-                }
+            if (self->proc_update != NULL) {
+                code = self->proc_update(self);
+                if (!__handle_code(self, code)) {
+                    code_t handle_code = code;
+                    if (self->proc_error != NULL) {
+                        handle_code = self->proc_error(self, code);
+                    }
 
-                if (handle_code != CODE_SUCCESS) {
-                    proc_stop(self);
+                    if (handle_code != CODE_SUCCESS) {
+                        proc_stop(self);
+                    }
+                    proc_exit(self, code);
+                    return;
                 }
-                proc_exit(self, code);
-                return;
+            } else {
+                warn("proc 0x%x has no update handler, killing it", self->id);
+                proc_stop(self);
             }
         }
     }
@@ -132,6 +137,12 @@ code_t proc_stop(proc_t *self) {
     return CODE_SUCCESS;
 }
 
+void proc_sleep(proc_t *self, ticks_t ticks) {
+    self->state = PROC_STATE_SLEEPING;
+    hal_proc_sleep(self, ticks);
+    self->state = PROC_STATE_RUNNING;
+}
+
 bool proc_is_running(proc_t *self) {
     return self->state > PROC_STATE_READY && self->state < PROC_STATE_STOPPED;
 }
@@ -144,4 +155,8 @@ __attribute__((weak)) code_t hal_proc_exit(proc_t *self) {
 
 __attribute__((weak)) code_t hal_proc_init(proc_t *self) {
     self->state = PROC_STATE_READY;
+}
+
+__attribute__((weak)) void hal_proc_sleep(proc_t *self, ticks_t ticks) {
+    sleep_ticks(ticks);
 }

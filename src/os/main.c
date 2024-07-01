@@ -54,6 +54,7 @@ volatile void wait_for_os_exit() {
 
 int main(void *args) {
     code_t result = os_init(main_exit);
+    
 
     if (result != CODE_SUCCESS) {
         error(result, "failed to initialize system");

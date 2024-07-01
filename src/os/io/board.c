@@ -177,6 +177,15 @@ code_t board_init(board_t *self, bool init_gpio) {
     return CODE_SUCCESS;
 }
 
+/* does not check or guarantee a claim on the returned pin */
+__attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
+    if (pin_num < 0 || pin_num >= self->io_pin_cnt) {
+        error(CODE_INVALID_PARAM, "invalid pin number: %i", pin_num);
+        return NULL;
+    }
+    return &self->gpio[pin_num];
+}
+
 __attribute__((weak)) bool hal_board_can_claim_pin(board_t *self, pin_number_t pin_num) {
     return true;
 }

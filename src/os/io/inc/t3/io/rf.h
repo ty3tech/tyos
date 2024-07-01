@@ -4,6 +4,7 @@
 #include "t3/core.h"
 #include "t3/io/pins.h"
 #include "t3/stream.h"
+#include "t3/time.h"
 
 
 
@@ -58,6 +59,12 @@ typedef struct {
     io_pin_t *pin;
     const rf_proto_t *proto;
     slen_t repeat;
+    async_alarm_t alarm;
+    slen_t __repeat_remain;
+    slen_t __bit;
+    slen_t __bit_len;
+    bytes_t *__bytes;
+    event_t on_send;
 } rf_tx_t;
 
 typedef struct {
@@ -83,8 +90,8 @@ const rf_proto_t *rf_proto(inst_num_t proto_num);
 
 void rf_tx_init(rf_tx_t *rf_tx, io_pin_t *pin, const rf_proto_t *proto, slen_t repeat);
 void rf_tx_setup(rf_tx_t *rf_tx, const rf_proto_t *proto, slen_t repeat);
-code_t rf_tx_send_bytes(rf_tx_t *self, bytes_t *bytes);
-code_t rf_tx_send_code(rf_tx_t *self, unsigned long code, slen_t len);
+code_t rf_tx_send_bytes(rf_tx_t *self, bytes_t *bytes, slen_t bit_len);
+code_t rf_tx_send_code(rf_tx_t *self, unsigned long code, slen_t bit_len);
 
 void rf_rx_init(rf_rx_t *self, io_pin_t *pin, rf_wav_size_t tolerance, const rf_proto_t *force_proto);
 void rf_rx_begin(rf_rx_t *self);

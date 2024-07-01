@@ -27,7 +27,6 @@ typedef struct {
 } prec_freq_t;
 
 
-
 typedef struct {
     time_base_t base;
     time_prec_t prec;
@@ -38,7 +37,17 @@ typedef struct {
     ticks_t length;
 } timespan_t;
 
+#define ASYNC_ALARM_ALLOW_PAST_TIME 1
+#define ASYNC_ALARM_SLIDING_DELAY 2
+#define ASYNC_ALARM_AUTO_REPEAT 4
 
+typedef struct __async_alarm {
+    inst_num_t id;
+    async_alarm_callback_t callback;
+    void *state;
+    void *impl;
+    flags8_t flags;
+} async_alarm_t;
 
 typedef struct {
     char *name;
@@ -109,6 +118,16 @@ time_base_t stopwatch_convert_now(stopwatch_t *self, time_prec_t to);
 ticks_t stopwatch_ticks_elapsed(stopwatch_t *self, ticks_t since);
 void stopwatch_update(stopwatch_t *self);
 ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self);
+
+
+
+
+//======== ASYNC_ALARM ========//
+void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state);
+code_t async_alarm_set(async_alarm_t *self, ticks_t abs_time);
+void async_alarm_cancel(async_alarm_t *self);
+void async_alarm_dispose(async_alarm_t *self);
+
 
 //**** TIMER ****//
 stopwatch_timer_t *stopwatch_timer_create(stopwatch_t *self, char *name, time_base_t duration, time_prec_t prec, bool auto_start);

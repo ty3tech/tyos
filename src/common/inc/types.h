@@ -101,6 +101,7 @@ typedef enum {
     CODE_KEY_NOT_FOUND = -52,
     CODE_KEY_EXISTS = -53,
     CODE_UNIMPLEMENTED = -100,
+    CODE_TIMING_ERROR,
     CODE_VALIDATION_FAILURE,
     CODE_PORT_ERROR,
     // success codes

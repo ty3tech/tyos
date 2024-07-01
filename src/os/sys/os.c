@@ -114,7 +114,9 @@ static void __os_update() {
         mem_update_frame(sys.frame);
 
         __os_begin_frame();
+#if CFG_USR_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
+#endif
         module_update(sys.modules);
 
         __os_end_frame();
@@ -177,7 +179,9 @@ code_t os_init(proc_handler_t main_exit) {
     debug("initializing board");
     sys.board = board_create();
 
+#if CFG_USR_SYSCOMM_ENABLED
     syscomm_init(&sys.comm);
+#endif
 
     main_proc.retval = __load_modules();
 

@@ -26,6 +26,7 @@ void io_pin_set_value(io_pin_t *self, bool value);
 bool io_pin_get_value(io_pin_t *self);
 bool io_pin_get_active(io_pin_t *self);
 void io_pin_set_active(io_pin_t *self, bool value);
+void io_pin_set_pull(io_pin_t *self, io_pull_t pull);
 void io_pin_toggle(io_pin_t *self);
 bool io_pin_lock(pin_number_t pin_num);
 void io_pin_unlock(pin_number_t pin_num);
