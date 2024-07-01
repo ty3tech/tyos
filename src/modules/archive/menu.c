@@ -6,13 +6,13 @@ lcd_t *lcd;
 char buf[100];
 bool clear = false;;
 
-void __menu_rotate(void *sender, void *args) {
+void *__menu_rotate(event_t *event, void *sender, void *args) {
     rot_ctrl_t *rot = (rot_ctrl_t*)sender;
     debug("menu rotated %i", rot->dir);
     lcd_shift_cursor(lcd, rot->dir);
 }
 
-void __menu_press(void *sender, void *args) {
+void *__menu_press(event_t *event, void *sender, void *args) {
     debug("menu pressed");
     if (clear) {
         lcd_clear(lcd);
@@ -21,7 +21,7 @@ void __menu_press(void *sender, void *args) {
     }
 }
 
-void __menu_release(void *sender, void *args) {
+void *__menu_release(event_t *event, void *sender, void *args) {
     debug("menu released");
 }
 

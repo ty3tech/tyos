@@ -27,8 +27,7 @@ typedef struct __uart {
     io_pin_t *tx;
     io_pin_t *rx;
     struct __board *board;
-    struct __irq irq_rx;
-    struct __irq irq_tx;
+    irq_t *irq;
 } uart_t;
 
 

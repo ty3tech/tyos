@@ -16,6 +16,7 @@ typedef enum {
     IO_PULL_UP = 1,
     IO_PULL_DOWN = -1,
     IO_PULL_FLOAT = 0,
+    IO_PULL_NONE = -10,
 } io_pull_t;
 
 typedef enum {
@@ -78,6 +79,7 @@ typedef uint32_t pin_req_t;
 static const pin_number_t IO_PIN_NULL = -1;
 
 typedef struct __io_pin {
+    struct __board *board;
     void *parent;
     pin_number_t pin_num;
     bool active_high;

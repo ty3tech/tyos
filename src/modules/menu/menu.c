@@ -152,7 +152,7 @@ void __menu_item_back() {
 }
 
 
-void __menu_rotate(void *sender, void *args) {
+void *__menu_rotate(event_t *event, void *sender, void *args) {
     if (menu_state.menu_active) {
         if (menu_state.on_rotate != NULL && menu_state.on_rotate(rot->dir)) {
             return;
@@ -178,7 +178,7 @@ void __menu_rotate(void *sender, void *args) {
     }
 }
 
-void __menu_press(void *sender, void *args) {
+void *__menu_press(event_t *event, void *sender, void *args) {
     if (menu_state.menu_active) {
         menu_item_invoke(menu_state.active_menu->children[menu_state.selected_index], &menu_state);
         // if (menu_state.active_menu->children[menu_state.selected_index].action != NULL) {
@@ -195,7 +195,7 @@ void __menu_press(void *sender, void *args) {
     // __cycle_menu();
 }
 
-void __menu_release(void *sender, void *args) {
+void *__menu_release(event_t *event, void *sender, void *args) {
     debug("menu released");
 }
 
@@ -212,7 +212,7 @@ void menu_show() {
     __load_menu(&main_menu);
 }
 
-void __on_syscomm_msg_receive(void *sender, void *args) {
+void *__on_syscomm_msg_receive(event_t *event, void *sender, void *args) {
     syscomm_msg_t *msg = (syscomm_msg_t *)args;
     
     debug("syscomm message received, type=%d", msg->type);
@@ -272,7 +272,7 @@ static void __init_main_menu() {
     menu_item_add_child(&main_menu, &__menu_exit);
 }
 
-static void __prop_value_msg_handler(void *sender, void *args) {
+static void *__prop_value_msg_handler(event_t *event, void *sender, void *args) {
     syscomm_msg_prop_value_t *msg = (syscomm_msg_prop_value_t *)args;
     if (msg->base.is_response) {
         debug("prop value response received, prop_id=%i, value=%i", msg->prop_id, msg->pvalue);
@@ -326,7 +326,7 @@ static void __init_prop_values(void *state) {
     // }
 }
 
-static void __get_props_msg_handler(void *sender, void *args) {
+static void *__get_props_msg_handler(event_t *event, void *sender, void *args) {
     syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
     if (msg->base.is_response) {
         debug("get props response received, initializing controls menu: groups=%i, props=", msg->prop_count, msg->prop_count);
@@ -373,8 +373,8 @@ code_t menu_init() {
     mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
     mod.comm_uart->config.use_rbufs = true;
     uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
-    irq_enable(&mod.comm_uart->irq_rx);
-    irq_enable(&mod.comm_uart->irq_tx);
+    irq_enable(&mod.comm_uart->irq);
+    
 
     debug("initializing lcd");
     
@@ -431,7 +431,7 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 syscomm_msg_ping_t __ping = {0};
 ticks_t __last_syscomm_msg = 0;
 
-static void __error_msg_handler(void *sender, void *args) {
+static void *__error_msg_handler(event_t *event, void *sender, void *args) {
     syscomm_msg_error_t *msg = args;
     info("received error msg response to msg_i=%i", msg->req_msg_id);
     error(msg->error_code, msg->error_msg);

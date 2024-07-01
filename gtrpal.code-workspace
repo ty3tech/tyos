@@ -139,10 +139,28 @@
 			"exception.h": "c",
 			"m0plus.h": "c",
 			"nvic.h": "c",
-			"sio.h": "c"
+			"sio.h": "c",
+			"config.h": "c",
+			"common.h": "c",
+			"hash_common.h": "c",
+			"list": "c",
+			"list.h": "c",
+			"pool.h": "c",
+			"actors.h": "c",
+			"opt.h": "c",
+			"debug.h": "c",
+			"rf.h": "c",
+			"i2c.h": "c"
 		},
 		"search.useIgnoreFiles": false,
-		"cortex-debug.variableUseNaturalFormat": true
+		"cortex-debug.variableUseNaturalFormat": true,
+		"cSpell.language": "en,en-US",
+		"cSpell.words": [
+			"digihell",
+			"GTRPAL",
+			"t3"
+		],
+		"cSpell.enabled": false
 	},
 	"extensions": {
 		"recommendations": [
@@ -172,7 +190,8 @@
 			"trond-snekvik.gnu-mapfiles",
 			"josetr.cmake-language-support-vscode",
 			"cheshirekow.cmake-format",
-			"dan-c-underwood.arm"
+			"dan-c-underwood.arm",
+			"mgesbert.python-path"
 		]
 	}
 }

@@ -12,3 +12,4 @@ code_t proc_stop(proc_t *self);
 code_t proc_exit(proc_t *self, code_t exit_code);
 bool proc_is_running(proc_t *self);
 void proc_monitor(proc_t *self);
+void proc_sleep(proc_t *self, ticks_t ticks);

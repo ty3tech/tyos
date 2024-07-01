@@ -16,8 +16,19 @@ const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
 
 // TODO: log_stream implementation to read/write log from streams
 
-log_writer_t def_log = { .sev_thresh = DEF_LOG_SEVERITY, .assert_on_crit = true, .clock = NULL, .write_buffer = NULL };
-// bool __locked = false;
+static byte_t __def_log_buffer[LOG_DEF_BUFFER_SIZE];
+log_writer_t def_log = { 
+    .sev_thresh = DEF_LOG_SEVERITY, 
+    .assert_on_crit = true, 
+    .clock = NULL, 
+    .write_buffer = __def_log_buffer,
+    .log_timestamp = false,
+    .indent = 0,
+    .log_counter = 0,
+    .on_before_write = {0},
+    .on_write = {0},
+    .prefix = NULL
+};
 
 static char *LOG_TAG_DEBUG = "DEBUG";
 static char *LOG_TAG_INFO = "INFO";
@@ -80,7 +91,7 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     // __locked = true;
 
     if (log == NULL) {
-        log = __validate_def_log();
+        log = &def_log;
     }
     
     if (severity < log->sev_thresh) {
@@ -96,9 +107,10 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     }
 
     int pbuf = 0;
+    byte_t buf[LOG_DEF_BUFFER_SIZE];
 
     for (int i = 0; i < log->indent; i++) {
-        sprintf(log->write_buffer + pbuf, LOG_INDENT_CHARS);
+        sprintf(buf + pbuf, LOG_INDENT_CHARS);
         pbuf += INDENT_SIZE;
     }
 
@@ -129,7 +141,7 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     }
 
     len_t tag_len = strnlen(tag, 16);
-    sprintf(log->write_buffer + pbuf, "[%s] ", tag);
+    sprintf(buf + pbuf, "[%s] ", tag);
     pbuf += tag_len + 3;
     // printf("[%s] %s\r\n", tag, log->write_buffer);
     
@@ -139,16 +151,16 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     // }
 #endif
 
-    len = vsprintf(log->write_buffer + pbuf, msg, valist);
+    len = vsprintf(buf + pbuf, msg, valist);
     pbuf += len;
-    log->write_buffer[pbuf] = 0;
+    buf[pbuf] = 0;
 
     if (severity == LOG_FATAL) {
         // TODO: critical section
-        panic(log->write_buffer);
+        panic(buf);
     } else {
         atomic_op_t *op = atomic_transient_begin();
-        printf(log->write_buffer);
+        printf(buf);
         printf("\r\n");
         atomic_transient_end(op);
         // hal_log_write(log);

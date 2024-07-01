@@ -54,7 +54,7 @@ typedef struct {
     baudrate_t actual_baudrate;
     struct __board *board;
     void *impl;
-    struct __irq irq_rx;
+    irq_t *irq;
 } spi_t;
 
 

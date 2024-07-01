@@ -1,9 +1,8 @@
 import random
 from __init__ import *
 
-gtrpal_dir = path(os.environ["GTRPAL_DIR"])
 
-if (gtrpal_dir is None):
+if (GTRPAL_DIR is None):
     error("GTRPAL_DIR env var not set")
     exit(1)
 
@@ -13,7 +12,7 @@ overwrite = bool(parse_arg("overwrite", False))
 log("reading ids.txt")
 names = []
 ids = []
-ids_file = gtrpal_dir["data"]["ids.txt"]
+ids_file = GTRPAL_DIR["data"]["ids.txt"]
 for exid in ids_file.read_lines():
     kvp = exid.split("=")
     names.append(kvp[0])
@@ -63,10 +62,10 @@ else:
 # re-generate ids.h
 log("re-generating ids.h and ids.c")
 
-template_h = gtrpal_dir["data"]["templates"]["ids.h"]
-template_c = gtrpal_dir["data"]["templates"]["ids.c"]
-ids_h = gtrpal_dir["src"]["ids.h"]
-ids_c = gtrpal_dir["src"]["ids.c"]
+template_h = GTRPAL_DIR["data"]["templates"]["ids.h"]
+template_c = GTRPAL_DIR["data"]["templates"]["ids.c"]
+ids_h = GTRPAL_DIR["src"]["common"]["inc"]["ids.h"]
+ids_c = GTRPAL_DIR["src"]["common"]["ids.c"]
 
 text_h = template_h.read_all()
 text_c = template_c.read_all()

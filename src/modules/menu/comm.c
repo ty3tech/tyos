@@ -1,4 +1,5 @@
 #include "t3/modules/menu/module.h"
+#include "t3/events.h"
 
 
 // static void __enum_ctrls_response(void *sender, void *args) {
@@ -9,7 +10,7 @@
 //     }
 // }
 
-static void __get_props_msg_handler(void *sender, void *args) {
+static void *__get_props_msg_handler(event_t *event, void *sender, void *args) {
     syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
     if (msg->base.is_response) {
         debug("get props response received, count=%i", msg->prop_count);

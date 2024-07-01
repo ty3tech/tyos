@@ -1,6 +1,6 @@
 #include <stdio.h>
-#include "t3/core.h"
-#include "t3/lib/binn.h"
+// #include "common.h"
+// #include "t3/lib/binn.h"
 
 
 int main() {

@@ -8,10 +8,25 @@
 
 #ifdef HAL_CAPS_IRQ
 
-irq_t *irq_create(int id, irq_type_t type, irq_handler_t handler);
-void irq_init(irq_t *self, int id, irq_type_t type, irq_handler_t handler);
-code_t irq_enable(irq_t *self);
+#ifndef irq_mask_tr
+typedef unsigned int irq_mask_t;
+#define irq_mask_tr irq_mask_t
+#endif
+
+
+#define IRQ_PRIORITY_USER_MAX (PRIORITY_MAX / 2)
+#define IRQ_PRIORITY_USER_MIN PRIORITY_MIN
+#define IRQ_PRIORITY_USER_DEF (IRQ_PRIORITY_USER_MAX / 2)
+#define IRQ_PRIORITY_HW_MAX PRIORITY_MAX
+#define IRQ_PRIORITY_HW_MIN (IRQ_PRIORITY_USER_MAX + 1)
+#define IRQ_PRIORITY_HW_DEF (IRQ_PRIORITY_HW_MIN + (IRQ_PRIORITY_HW_MAX - IRQ_PRIORITY_HW_MIN) / 2)
+
+
+irq_t *irq_create(inst_num_t inst_num, irq_type_t type, irq_handler_tr handler);
+void irq_init(irq_t *self, inst_num_t inst_num);
+code_t irq_enable(irq_t *self, irq_handler_tr handler);
 code_t irq_disable(irq_t *self);
+code_t irq_priority(irq_t *irq, priority_t new_priority);
 
 
 // TODO: get rid of these (from controls.c)

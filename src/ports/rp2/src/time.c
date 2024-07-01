@@ -5,9 +5,13 @@
 #include "pico/stdlib.h"
 #include "hardware/pll.h"
 #include "hardware/clocks.h"
+#include "hardware/timer.h"
 #include "hardware/structs/pll.h"
 #include "hardware/structs/clocks.h"
 #include "pico/multicore.h"
+
+
+static hashtable_t __alarms = {0};
 
 
 void measure_freqs(void) {
@@ -35,7 +39,12 @@ void measure_freqs(void) {
 void hal_time_init() {
     timer_hw->dbgpause = 0;
     clocks_init();
+    // alarm_pool_init_default();
     // measure_freqs();
+    hashtable_config_t config = hashtable_config_default();
+    config.key_type = HASHTABLE_KEY_INT;
+
+    hashtable_init(&__alarms, &config);
 }
 
 ticks_t hal_get_ticks() {
@@ -63,4 +72,123 @@ bool wait_for_stream_op(stream_t *stream, char *op_name, void *inst, bool (*op)(
     }
 
     return true;
+}
+
+
+typedef int64_t (*rp2_alarm_callback_t)(alarm_id_t id, void *user_data);
+
+static void __hw_alarm_callback(uint alarm_id) {
+    // debug("alarm_id: %d", alarm_id);
+    async_alarm_t *alarm = hashtable_get(&__alarms, &alarm_id);
+    if (alarm == NULL) {
+        error(CODE_KEY_NOT_FOUND, "alarm not found: %d", alarm_id);
+        return;
+    }
+
+    ticks_t repeat = alarm->callback(alarm);
+
+    if (repeat > 0) {
+        try(hal_async_alarm_set(alarm, repeat));
+        // absolute_time_t abs = make_timeout_time_us(repeat);
+        // hardware_alarm_set_target(alarm_id, abs);
+    } else {
+        // hardware_alarm_cancel(alarm_id);
+    }
+}
+
+void hal_async_alarm_init(struct __async_alarm *alarm) {
+    int id = hardware_alarm_claim_unused(false);
+
+    if (id < 0) {
+        error(CODE_RESOURCE_UNAVAILABLE, "no hw alarms available");
+    } else {
+        alarm->id = id;
+        hashtable_set(&__alarms, &alarm->id, alarm);
+        debug("hw alarm %i claimed", alarm->id);
+    }
+}
+
+code_t hal_async_alarm_set(async_alarm_t *alarm, ticks_t delay) {
+    absolute_time_t abs = make_timeout_time_us(delay);
+    
+    if (time_reached(abs)) {
+        if (has_flags(alarm->flags, ASYNC_ALARM_ALLOW_PAST_TIME)) {
+            ticks_t repeat = alarm->callback(alarm);
+            if (repeat > 0) {
+                return hal_async_alarm_set(alarm, repeat);
+            } else {
+                // TODO: remove from hashtable?
+            }
+            return CODE_SUCCESS;
+        } else if (has_flags(alarm->flags, ASYNC_ALARM_SLIDING_DELAY)) {
+            code_t result;
+            int delay = delay > 100 ? delay : 100;
+            
+            do {
+                result = hal_async_alarm_set(alarm, delay);
+                delay *= 2;
+            } while (result == CODE_TIMING_ERROR && delay < 10000);
+            
+            return result;
+        } else {
+            return CODE_TIMING_ERROR;
+        }
+    }
+
+    if (alarm->id == INST_NUM_INVALID) {
+        int id = hardware_alarm_claim_unused(false);
+
+        if (id < 0) {
+            return CODE_RESOURCE_UNAVAILABLE;
+        }
+
+        alarm->id = id;
+        hashtable_set(&__alarms, &alarm->id, alarm);
+    }
+    
+
+    hardware_alarm_set_callback(alarm->id, __hw_alarm_callback);
+    if (hardware_alarm_set_target(alarm->id, abs)) {
+        // true indicates that the alarm is in the past or failed to set
+        return CODE_TIMING_ERROR;
+    }
+    
+    // return alarm_pool_add_alarm_in_us(alarm_pool_get_default(), 
+    //     abs_time, callback, state, true);
+    return CODE_SUCCESS;
+}
+
+void hal_async_alarm_cancel(async_alarm_t *alarm) {
+    if (alarm->id != INST_NUM_INVALID) {
+        // uint alarm_id = alarm->id;
+        // alarm->id = INST_NUM_INVALID;
+        
+        hardware_alarm_cancel(alarm->id);
+        // if (hardware_alarm_is_claimed(alarm_id)) {
+        //     hardware_alarm_unclaim(alarm_id);
+        //     hashtable_remove(&__alarms, &alarm_id);
+        //     return true;
+        // } else {
+        //     return false;
+        // }
+        // return alarm_pool_cancel_alarm(alarm_pool_get_default(), id);
+    }
+}
+
+void hal_async_alarm_dispose(async_alarm_t *alarm) {
+    if (alarm->id != INST_NUM_INVALID) {
+        hal_async_alarm_cancel(alarm);
+
+        if (hardware_alarm_is_claimed(alarm->id)) {
+            hardware_alarm_unclaim(alarm->id);
+        }
+
+        hashtable_remove(&__alarms, &alarm->id);
+
+        alarm->id = INST_NUM_INVALID;
+    }
+}
+
+void hal_wait_ticks(ticks_t ticks) {
+    busy_wait_us(ticks);
 }

@@ -1,11 +1,13 @@
-print("running __init__")
-
+from utils.linq import *
+from utils.ls import *
+from utils.log import *
+from utils.args import *
+from utils.gen import *
 import pathlib
 import os
 import sys
-from util.linq import *
-from util.ls import *
-from util.log import *
-from util.args import *
-from util.gen import *
 
+
+
+GTRPAL_PRESET = os.environ["GTRPAL_PRESET"]
+GTRPAL_DIR = path(os.environ["GTRPAL_DIR"])

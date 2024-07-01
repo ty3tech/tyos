@@ -39,30 +39,42 @@
 #endif	/* stdbool.h */
 
 
-typedef unsigned int *ptr_t;
+typedef void *ptr_t;
+typedef void **ptr_list_t;
 typedef jmp_buf jmp_t;
 typedef int(*ex_handler_t)(jmp_t jmp);
 
 // ******** PRIMITIVES ********
+typedef unsigned long llen_t;
 typedef unsigned int len_t;
+typedef unsigned short mlen_t;
+typedef unsigned char slen_t;
 typedef unsigned char byte_t;
 typedef void* impl_t;
 typedef unsigned char inst_num_t;
 typedef unsigned int claims_mask_t;
+typedef unsigned char priority_t;
 
 // time
 typedef double time_base_t;
-typedef unsigned long long ticks_t;
+typedef unsigned long ticks_t;
 typedef unsigned int frame_t;
 
 
+typedef unsigned char flags8_t;
+typedef unsigned short flags16_t;
+typedef unsigned int flags32_t;
+typedef unsigned long flags64_t;
+
+
+#define PRIORITY_MAX MAX_TYPE_VALUE(priority_t)
+#define PRIORITY_MIN 0
+
+#define INST_NUM_INVALID (MAX_TYPE_VALUE(inst_num_t) - 1)
+#define INST_NUM_MAX (INST_NUM_INVALID - 1)
+
 // ******** ENUMS ********
 typedef enum {
-    // success codes
-    CODE_SUCCESS = 0,
-    // non-failure codes
-    CODE_NO_DATA = 1,
-    CODE_TRUNCATED = 2,
     // failure codes
     CODE_ERROR = -1,
     CODE_NULL_REF = -2,
@@ -75,6 +87,7 @@ typedef enum {
     CODE_INVALID_DATATYPE = -9,
     CODE_INVALID_ID = -10,
     CODE_INVALID_OPTION = -11,
+    CODE_INVALID_ARGS = -12,
     CODE_TIMEOUT = -20,
     CODE_OVERFLOW = -21,
     CODE_LOCKED = -22,
@@ -88,7 +101,20 @@ typedef enum {
     CODE_KEY_NOT_FOUND = -52,
     CODE_KEY_EXISTS = -53,
     CODE_UNIMPLEMENTED = -100,
+    CODE_TIMING_ERROR,
+    CODE_VALIDATION_FAILURE,
+    CODE_PORT_ERROR,
+    // success codes
+    CODE_SUCCESS = 0,
+    // non-failure codes
+    CODE_UNHANDLED,
+    CODE_HANDLED,
+    CODE_NO_DATA,
+    CODE_INSUFFICIENT_DATA,
+    CODE_INSUFFICIENT_SPACE,
+    CODE_TRUNCATED,
 } code_t;
+
 
 
 //======== STRINGS ========//
@@ -117,6 +143,14 @@ typedef struct {
 
 // ******** STRUCTS ********
 typedef struct {
+    void *(*alloc)(len_t size);
+    void (*free)(void *ptr);
+    void *(*realloc)(void *ptr, len_t size);
+    void *(*calloc)(len_t count, len_t size);
+    char *(*strdup)(const char *str);
+} allocator_t;
+
+typedef struct {
     byte_t *buf;
     len_t size;
     bool allocd;
@@ -136,10 +170,7 @@ typedef struct {
 
 struct __board;
 
-typedef void (*event_callback_d)(void *sender, void *args);
+struct __hashtable;
 
-typedef struct __event_t {
-    len_t subscribers;
-    event_callback_d *callbacks;
-} event_t;
+typedef int(*equality_comparer_t)(void *a, void *b);
 

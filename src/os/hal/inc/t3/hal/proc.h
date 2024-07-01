@@ -55,4 +55,5 @@ extern proc_t main_proc;
 
 extern code_t hal_proc_init(proc_t *self);
 extern code_t hal_proc_run_async(proc_t *self);
+extern void hal_proc_sleep(proc_t *self, ticks_t ticks);
 extern code_t hal_proc_exit(proc_t *self);

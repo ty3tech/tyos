@@ -131,6 +131,10 @@ bool io_pin_set_function(pin_number_t pin_num, io_pin_function_t function) {
     }
 }
 
+void io_pin_set_pull(io_pin_t *self, io_pull_t pull) {
+    hal_io_pin_set_pull(self->pin_num, pull);
+}
+
 io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
     io_pin_t *self = talloc(sizeof(io_pin_t));
     return io_pin_init(self, parent, pin, active_high);

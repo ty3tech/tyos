@@ -229,7 +229,7 @@ __attribute__((constructor)) static void __syscomm_msg_reg_init() {
     // we will need the serializer initialized to calculate msg sizes
     // TODO: define total msg type count somewhere
     hashtable_config_t config = hashtable_config_default();
-    config.key_type = HASHTABLE_KEY_INTEGER;
+    config.key_type = HASHTABLE_KEY_INT;
     config.key_size = sizeof(id32_t);
     config.size_hint = 16;
     hashtable_init(&__syscomm_msg_reg, &config);
@@ -263,7 +263,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
             return error(CODE_INVALID_DATA, "syscomm message missing or invalid magic header: %x != %x", header, __magic_header);
         }
     } else if (field->name == "type") {
-        syscomm_msg_type_t type = (syscomm_msg_type_t)*(ptr_t)field->pvalue;
+        syscomm_msg_type_t type = *(syscomm_msg_type_t*)field->pvalue;
         syscomm_msg_def_t *reg = syscomm_msg_get_def(type);
         if (reg == NULL) {
             return error(CODE_INVALID_DATA, "msg has unregistered type code: %i", type);
@@ -301,7 +301,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
     return CODE_SUCCESS;
 }
 
-static void __on_async_read_field(void *sender, void *args) {
+static void *__on_async_read_field(event_t *event, void *sender, void *args, void *state) {
     serializer_t *serializer = (serializer_t*)sender;
     serialized_field_t *field = (serialized_field_t*)args;
 
@@ -331,20 +331,20 @@ static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
     return serializer_continue_read(serializer);
 }
 
-static void __on_syscomm_irq_rx(void *sender, void *args) {
+static void *__on_syscomm_irq_rx(event_t *event, void *sender, void *args) {
     // irq_disable(sys.comm.recv->irq_rx);
     __syscomm_msg_deserialize_async(&__msg_serializer);
     // syscomm_receive(&sys.comm);
     // irq_enable(sys.comm.recv->irq_rx);
 }
 
-static void __on_serializer_job_finished(void *sender, void *args) {
+static void *__on_serializer_job_finished(event_t *event, void *sender, void *args, void *state) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *rcv_msg = args; //serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
     syscomm_msg_def_t *def = syscomm_msg_get_def(rcv_msg->type);
     if (def == NULL) {
         error(CODE_INVALID_DATA, "msg has unregistered type code: %i", rcv_msg->type); \
-        return;
+        return NULL;
     }
 
     syscomm_msg_t *msg;
@@ -352,7 +352,7 @@ static void __on_serializer_job_finished(void *sender, void *args) {
         msg = def->runtime->clone(rcv_msg, true);
     } else {
         error(CODE_UNIMPLEMENTED, "syscomm_msg type=%i did not provide clone function", rcv_msg->type);
-        return;
+        return NULL;
         // len_t size = def->runtime->calc_size(rcv_msg);
         // syscomm_msg_t *msg = talloc(size);
         // memcpy(msg, args, size);
@@ -379,7 +379,7 @@ void syscomm_init(syscomm_t *comm) {
     syscomm_msg_init(&__ack.base, SYSCOMM_MSG_ACK);
     __ack.ack_msg_id = 0;
     event_init(&comm->on_msg_receive);
-    event_manager_init(&comm->rx_events, DATATYPE_UINT32, syscomm_msg_type_comparer);
+    event_manager_init(&comm->rx_events, HASHTABLE_KEY_INT);
 }
 
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {
@@ -411,8 +411,8 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
     // }
 
     __msg_serializer.is_async = true;
-    event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field);
-    event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished);
+    event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field, NULL);
+    event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished, NULL);
 
     return CODE_SUCCESS;
 }
@@ -677,8 +677,8 @@ code_t syscomm_update(syscomm_t *comm) {
     return CODE_SUCCESS;
 }
 
-void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_d handler) {
-    event_manager_subscribe(&sys.comm.rx_events, type, handler);
+void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_t handler) {
+    event_manager_subscribe(&sys.comm.rx_events, type, handler, NULL);
 }
 
 __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {

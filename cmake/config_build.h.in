@@ -1,0 +1,78 @@
+
+
+/*======== PORT CONFIGS ========*/
+
+#ifndef CFG_PORT_IMPL_SLEEP_MS
+/* [CFG_PORT_IMPL_SLEEP_MS] */
+/* does port implement sleep_ms */
+/* default: OFF */
+# cmakedefine01 CFG_PORT_IMPL_SLEEP_MS
+#endif
+
+
+
+/*======== SYS CONFIGS ========*/
+
+#ifndef CFG_SYS_MEM_TOTAL
+/* [CFG_SYS_MEM_TOTAL] */
+# cmakedefine CFG_SYS_MEM_TOTAL @CFG_SYS_MEM_TOTAL@
+#endif
+
+#ifndef CFG_SYS_FLASH_TOTAL
+/* [CFG_SYS_FLASH_TOTAL] */
+# cmakedefine CFG_SYS_FLASH_TOTAL @CFG_SYS_FLASH_TOTAL@
+#endif
+
+#ifndef CFG_SYS_UPDATE_INTERVAL_MS
+/* [CFG_SYS_UPDATE_INTERVAL_MS] */
+# cmakedefine CFG_SYS_UPDATE_INTERVAL_MS @CFG_SYS_UPDATE_INTERVAL_MS@
+#endif
+
+#ifndef CFG_SYS_SYSTICK_ENABLED
+/* [CFG_SYS_SYSTICK_ENABLED] */
+# cmakedefine01 CFG_SYS_SYSTICK_ENABLED
+#endif
+
+#ifndef CFG_SYS_SYSCOMM_ENABLED
+/* [CFG_SYS_SYSCOMM_ENABLED] */
+# cmakedefine01 CFG_SYS_SYSCOMM_ENABLED
+#endif
+
+
+
+/*======== USR CONFIGS ========*/
+
+#ifndef CFG_USR_IMPL_HASHTABLE
+/* [CFG_USR_IMPL_HASHTABLE] */
+/* hashtable implementation */
+/* default: ht */
+# cmakedefine CFG_USR_IMPL_HASHTABLE @CFG_USR_IMPL_HASHTABLE@
+#endif
+
+#ifndef CFG_USR_IMPL_HASHTABLE_INC
+/* [CFG_USR_IMPL_HASHTABLE_INC] */
+/* hashtable implementation header */
+/* default: t3/lib/${CFG_USR_IMPL_HASHTABLE}/${CFG_USR_IMPL_HASHTABLE}.h */
+# cmakedefine CFG_USR_IMPL_HASHTABLE_INC "@CFG_USR_IMPL_HASHTABLE_INC@"
+#endif
+
+#ifndef CFG_USR_IMPL_HASHTABLE_KEY_STRATEGY
+/* [CFG_USR_IMPL_HASHTABLE_KEY_STRATEGY] */
+# cmakedefine CFG_USR_IMPL_HASHTABLE_KEY_STRATEGY
+#endif
+
+#ifndef CFG_USR_THREADING_ENABLED
+/* [CFG_USR_THREADING_ENABLED] */
+# cmakedefine01 CFG_USR_THREADING_ENABLED
+#endif
+
+#ifndef CFG_USR_ACTORS_ENABLED
+/* [CFG_USR_ACTORS_ENABLED] */
+# cmakedefine01 CFG_USR_ACTORS_ENABLED
+#endif
+
+#ifndef CFG_USR_PRINT_FRAME_ALLOCS
+/* [CFG_USR_PRINT_FRAME_ALLOCS] */
+# cmakedefine01 CFG_USR_PRINT_FRAME_ALLOCS
+#endif
+

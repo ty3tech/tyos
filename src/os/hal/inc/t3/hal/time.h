@@ -27,6 +27,15 @@ typedef struct __stopwatch {
     bool is_running;
 } stopwatch_t;
 
+struct __async_alarm;
+/**
+ * \param alarm the alarm that has elapsed
+ * \return <0 to reschedule the same alarm this many us from the time the alarm was previously scheduled to fire
+ * \return >0 to reschedule the same alarm this many us from the time this method returns
+ * \return 0 to not reschedule the alarm
+ */
+typedef ticks_t (*async_alarm_callback_t)(struct __async_alarm *alarm);
+
 
 #ifdef HAL_CAPS_TIME
 
@@ -35,5 +44,10 @@ extern void hal_time_init();
 extern ticks_t hal_get_ticks();
 extern void hal_sleep(ticks_t ticks);
 
+extern void hal_async_alarm_init(struct __async_alarm *alarm);
+extern void hal_wait_ticks(ticks_t us);
+extern code_t hal_async_alarm_set(struct __async_alarm *alarm, ticks_t delay);
+extern void hal_async_alarm_cancel(struct __async_alarm *alarm);
+extern void hal_async_alarm_dispose(struct __async_alarm *alarm);
 
 #endif

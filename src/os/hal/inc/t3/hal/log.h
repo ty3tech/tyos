@@ -3,6 +3,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/time.h"
+#include "t3/events.h"
 
 
 typedef enum {

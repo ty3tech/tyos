@@ -109,6 +109,7 @@ typedef struct {
     wifi_access_point_t *ap;
     event_t on_connected;
     event_t on_disconnected;
+    event_t on_failure;
     ipv4_addr_t local_addr;
     wifi_client_state_t state;
     void *impl;

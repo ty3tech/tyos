@@ -41,7 +41,7 @@ static prop_id_t __get_id() {
 static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
     if (!hashtable_is_initialized(hash)) {
         hashtable_config_t config = hashtable_config_default();
-        config.key_type = HASHTABLE_KEY_INTEGER;
+        config.key_type = HASHTABLE_KEY_INT;
         config.key_size = sizeof(prop_id_t);
         config.size_hint = 10;
         hashtable_init(hash, &config);
@@ -325,6 +325,8 @@ prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, sear
                     break;
                 }
             }
+
+            tfree(values);
 
             if (search_combine == SEARCH_COMBINE_AND && result == NULL) {
                 return NULL;

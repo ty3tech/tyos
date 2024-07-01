@@ -1,5 +1,6 @@
 #if OS_CAPS_CORE_TIME
 
+#include "common.h"
 #include "t3/time.h"
 #include "t3/math.h"
 #include "t3/log.h"
@@ -102,6 +103,12 @@ void sleep_ticks(ticks_t ticks) {
 void sleep_time(time_base_t time, time_prec_t prec) {
     hal_sleep(time_convert(time, prec, TIME_PREC_TICKS));
 }
+
+#if !CFG_PORT_SLEEP_MS
+void sleep_ms(len_t ms) {
+    hal_sleep(ms * TIME_PREC_MS);
+}
+#endif
 
 
 
@@ -255,9 +262,15 @@ void stopwatch_update(stopwatch_t *self) {
         self->last_frame = self->ticks;
         if (self->is_running) {
             self->ticks = hal_get_ticks();
-            self->elapsed_ticks = stopwatch_ticks_elapsed(self, self->last_frame);
-            self->elapsed = stopwatch_convert_from(self, self->elapsed_ticks, TIME_PREC_TICKS);
-            self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
+            if (self->ticks < self->last_frame) {
+                error(CODE_INVALID_STATE, "stopwatch_update: ticks went backwards");
+                self->elapsed_ticks = 0;
+                self->elapsed = 0;
+            } else {
+                self->elapsed_ticks = stopwatch_ticks_elapsed(self, self->last_frame);
+                self->elapsed = stopwatch_convert_from(self, self->elapsed_ticks, TIME_PREC_TICKS);
+                self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
+            }
             self->cur_frame++;
         }
     }
@@ -268,6 +281,53 @@ time_base_t stopwatch_now(stopwatch_t *self) {
     return self->total_elapsed;
     // return time_convert(self->ticks, TIME_PREC_TICKS, self->prec);
 }
+
+
+
+
+
+static ticks_t __async_alarm_callback(id32_t id, void *state) {
+    async_alarm_t *self = state;
+
+    if (self->callback != NULL) {
+        ticks_t repeat = self->callback(self);
+
+        if (repeat != 0) {
+            return repeat;
+        }
+    } else {
+        error(CODE_NULL_REF, "async_alarm[%u]: callback is NULL", self->id);
+    }
+
+    self->id = 0;
+    return 0;
+}
+
+//======== ASYNC_ALARM ========//
+void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state) {
+    self->callback = callback;
+    self->state = state;
+    self->id = INST_NUM_INVALID;
+    self->impl = NULL;
+    hal_async_alarm_init(self);
+}
+
+code_t async_alarm_set(async_alarm_t *self, ticks_t abs_time) {
+    // if (self->id != INST_NUM_INVALID) {
+    //     async_alarm_cancel(self);
+    // }
+    return hal_async_alarm_set(self, abs_time);
+}
+
+void async_alarm_cancel(async_alarm_t *self) {
+    hal_async_alarm_cancel(self);
+}
+
+void async_alarm_dispose(async_alarm_t *self) {
+    hal_async_alarm_dispose(self);
+}
+
+
 
 
 /**** TIMER FUNCTIONS */

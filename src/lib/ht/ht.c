@@ -9,24 +9,28 @@
 #include <errno.h>
 
 // Hash table entry (slot may be filled or empty).
-typedef struct {
-    void *key;  // key is NULL if this slot is empty
-    void* value;
-} ht_entry;
+
 
 // Hash table structure: create with ht_create, free with ht_destroy.
-struct ht {
-    ht_entry* entries;  // hash slots
-    size_t capacity;    // size of _entries array
-    size_t length;      // number of items in hash table
-    hashtable_config_t *config;
-};
+
 
 #define INITIAL_CAPACITY 16  // must not be zero
 
+static bool __ht_expand(ht* table);
+
+
+
+void ht_reset(ht *table) {
+    table->config = NULL;
+    table->entries = NULL;
+    table->length = 0;
+    table->capacity = 0;
+
+}
+
 ht* ht_create(hashtable_config_t *config) {
     // Allocate space for hash table struct.
-    ht* table = malloc(sizeof(ht));
+    ht* table = config->mem->alloc(sizeof(ht));
     ht_init(table, config);
     return table;
 }
@@ -39,20 +43,22 @@ ht* ht_init(ht* table, hashtable_config_t *config) {
     table->capacity = INITIAL_CAPACITY;
     table->config = config;
 
-    if (config->key_type == HASHTABLE_KEY_INTEGER) {
+    if (config->key_type == HASHTABLE_KEY_INT) {
         if (config->key_size == 0) {
             config->key_size = sizeof(int);
         }
-    } else if (config->key_type == HASHTABLE_KEY_POINTER) {
+    } else if (config->key_type == HASHTABLE_KEY_PTR) {
         config->key_size = sizeof(__ptr_t);
     }
 
     // Allocate (zero'd) space for entry buckets.
-    table->entries = calloc(table->capacity, sizeof(ht_entry));
+    table->entries = table->config->mem->alloc(sizeof(ht_entry) * table->capacity);
     if (table->entries == NULL) {
-        free(table); // error, free table before we return!
+        table->config->mem->free(table); // error, free table before we return!
         return NULL;
     }
+
+    memset(table->entries, 0, sizeof(ht_entry) * table->capacity);
 }
 
 bool ht_is_initialized(ht* table) {
@@ -62,12 +68,12 @@ bool ht_is_initialized(ht* table) {
 void ht_destroy(ht* table) {
     // First free allocated keys.
     for (size_t i = 0; i < table->capacity; i++) {
-        free((void*)table->entries[i].key);
+        table->config->mem->free((void*)table->entries[i].key);
     }
 
     // Then free entries array and table itself.
-    free(table->entries);
-    free(table);
+    table->config->mem->free(table->entries);
+    table->config->mem->free(table);
 }
 
 #define FNV_OFFSET 14695981039346656037UL
@@ -79,18 +85,18 @@ void ht_destroy(ht* table) {
 static uint64_t hash_key(ht *table, void *key) {
     if (table->config->key_hasher == NULL) {
         uint64_t hash = FNV_OFFSET;
-        if (table->config->key_type == HASHTABLE_KEY_STRING) {
+        if (table->config->key_type == HASHTABLE_KEY_STR) {
             for (char *p = (char*)key; *p; p++) {
                 hash ^= (uint64_t)(unsigned char)(*p);
                 hash *= FNV_PRIME;
             }
-        } else if (table->config->key_type == HASHTABLE_KEY_INTEGER) {
+        } else if (table->config->key_type == HASHTABLE_KEY_INT) {
             void *p = key;
             for (int i = 0; i < table->config->key_size; i++, p++) {
                 hash ^= (uint64_t)(unsigned char)(*(char *)p);
                 hash *= FNV_PRIME;
             }
-        } else if (table->config->key_type == HASHTABLE_KEY_POINTER) {
+        } else if (table->config->key_type == HASHTABLE_KEY_PTR) {
             void* p = &key;
             for (int i = 0; i < table->config->key_size; i++, p++) {
                 hash ^= (uint64_t)(unsigned char)(*(char*)p);
@@ -111,9 +117,9 @@ static int __key_compare(ht* table, void *a, void *b) {
     if (table->config->key_comparer != NULL) {
         return table->config->key_comparer((void *)a, (void *)b);
     } else {
-        if (table->config->key_type == HASHTABLE_KEY_INTEGER) {
+        if (table->config->key_type == HASHTABLE_KEY_INT) {
             return memcmp(a, b, table->config->key_size);
-        } else if (table->config->key_type == HASHTABLE_KEY_POINTER) {
+        } else if (table->config->key_type == HASHTABLE_KEY_PTR) {
             return a - b;
             // unsigned int ptr_val = (unsigned int)b;
             // return memcmp(a, &ptr_val, sizeof(__ptr_t));
@@ -124,124 +130,187 @@ static int __key_compare(ht* table, void *a, void *b) {
     }
 }
 
-void* ht_get(ht* table, void *key) {
-    // AND hash with capacity-1 to ensure it's within entries array.
-    uint64_t hash = hash_key(table, key);
-    size_t index = (size_t)(hash & (uint64_t)(table->capacity - 1));
+static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_entry **out_prev) {
+    if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+        ht_entry *entry = &table->entries[index];
+        out_prev = NULL;
+        *out_index = index;
+        while (entry != NULL) {
+            if (entry->key == NULL) {
+                return entry;
+            }
+            *out_prev = entry;
+            entry = entry->next;
+        }
+    } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
+        *out_index = index;
+        while (table->entries[*out_index].key != NULL) {
+            *out_index++;
 
-    // Loop till we find an empty entry.
-    while (table->entries[index].key != NULL) {
-        if (__key_compare(table, key, table->entries[index].key) == 0) {
-            // Found key, return value.
-            return table->entries[index].value;
+            if (*out_index == index) {
+                // we've looped around and found no empty slots
+                // table needs to be expanded
+                *out_prev = NULL;
+                return NULL;
+            }
+            if (*out_index >= table->capacity) {
+                *out_index = 0;
+            }
         }
-        // Key wasn't in this slot, move to next (linear probing).
-        index++;
-        if (index >= table->capacity) {
-            // At end of entries array, wrap around.
-            index = 0;
-        }
+        *out_prev = index > 0 ? &table->entries[index - 1] : &table->entries[table->capacity - 1];
+        return &table->entries[index];
+    } else {
+        // TODO: ERROR
     }
+
     return NULL;
 }
 
-bool ht_remove(ht* table, void *key) {
-    ht_entry* entries = table->entries;
+static ht_entry* __ht_find(ht* table, void *key, size_t *out_index) {
+    // AND hash with capacity-1 to ensure it's within entries array.
     uint64_t hash = hash_key(table, key);
-    volatile size_t index = (size_t)(hash & (uint64_t)(table->capacity - 1));
+    size_t index = (size_t)(hash & (uint64_t)(table->capacity - 1));
+    *out_index = index;
 
-    // Loop till we find an empty entry.
-    bool found_entry = false;
-    while (entries[index].key != NULL && index < table->capacity) {
-        if (__key_compare(table, key, entries[index].key) == 0) {
-            found_entry = true;    
-            ht_entry *entry = &entries[index];
-            if (entry->key != NULL) {
-                if (table->config->key_type != HASHTABLE_KEY_POINTER) {
-                    free((void*)entry->key);
-                }
+    if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+        ht_entry *entry = &table->entries[index];
+        while (entry != NULL && entry->key != NULL) {
+            if (__key_compare(table, key, entry->key) == 0) {
+                return entry;
             }
-            entry->key = NULL;
-            entry->value = NULL;
-            // free(entry);
-            table->length--;
+            entry = entry->next;
         }
+    } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
+        // Loop till we find an empty entry.
+        size_t start = index;
+        while (table->entries[index].key != NULL) {
+            if (__key_compare(table, key, table->entries[index].key) == 0) {
+                // Found key, return value.
+                *out_index = index;
+                return &table->entries[index];
+            }
+            // Key wasn't in this slot, move to next (linear probing).
+            index++;
+            if (index >= table->capacity) {
+                // At end of entries array, wrap around.
+                index = 0;
+            }
 
-        if (found_entry) {
+            if (index == start) {
+                // we've looped around and found no empty slots
+                // table needs to be expanded
+                
+                return NULL;
+            }
+        }
+    } else {
+        // TODO: ERROR
+    }
+
+    return NULL;
+}
+
+void* ht_get(ht* table, void *key) {
+    ht_entry *entry = __ht_find(table, key, NULL);
+
+    if (entry != NULL) {
+        return entry->value;
+    } else {
+        return NULL;
+    }
+}
+
+bool ht_remove(ht* table, void *key) {
+    size_t index;
+    ht_entry *entry = __ht_find(table, key, &index);
+    if (entry != NULL) {
+        if (entry->key != NULL) {
+            if (table->config->key_type != HASHTABLE_KEY_PTR) {
+                table->config->mem->free(entry->key);
+            }
+        }
+        entry->key = NULL;
+        entry->value = NULL;
+        // table->config->mem->free(entry);
+        table->length--;
+
+        if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+            // shift the rest of the entries to the left
+            ht_entry *prev = entry;
+            ht_entry *next = entry->next;
+            while (next != NULL && next->key != NULL) {
+                prev->key = next->key;
+                prev->value = next->value;
+                prev->next = next->next;
+                prev = next;
+                next = next->next;
+            }
+            if (next != NULL) {
+                // last entry in the chain, clear it
+                next->key = NULL;
+                next->value = NULL;
+                next->next = NULL;
+            }
+        } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
             // shift the rest of the entries to the left
             // will leave us with an extra null entry at the end but that's ok
             // it will be used or cleaned up eventually
-            entries[index].key = entries[index + 1].key;
-            entries[index].value = entries[index + 1].value;
+            ht_entry* entries = table->entries;
+
+            while (entries[index].key != NULL && index < table->capacity) {
+                entries[index].key = entries[index + 1].key;
+                entries[index].value = entries[index + 1].value;
+                index += 1;
+            }
         }
-
-        index += 1;
-    }
-
-    return found_entry;
-}
-
-bool ht_contains(ht* table, void *key) {
-    ht_entry* entries = table->entries;
-    uint64_t hash = hash_key(table, key);
-    size_t index = (size_t)(hash & (uint64_t)(table->capacity - 1));
-
-    while (entries[index].key != NULL) {
-        if (__key_compare(table, key, entries[index].key) == 0) {
-            return true;
-        }
+        
+        return true;
     }
 
     return false;
 }
 
+bool ht_contains(ht* table, void *key) {
+    return __ht_find(table, key, NULL) != NULL;
+}
+
 // Internal function to set an entry (without expanding table).
 static void *ht_set_entry(ht *table, void *key, void* value, 
-    ht_entry* entries, size_t capacity, bool allow_overwrite, size_t *plen) {
-    
+    ht_entry* entries, size_t capacity, bool allow_overwrite, bool allow_insert, size_t *plen) {
+    size_t index;
+    ht_entry *entry = __ht_find(table, key, &index);
 
-        
-    // AND hash with capacity-1 to ensure it's within entries array.
-    uint64_t hash = hash_key(table, key);
-    size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
-
-    // Loop till we find an empty entry.
-    while (entries[index].key != NULL) {
-        if (__key_compare(table, key, entries[index].key) == 0) {
-            // Found key (it already exists), update value.
-            if (!allow_overwrite) {
-                return NULL;
-            }
-            entries[index].value = value;
-            return entries[index].key;
+    if (entry != NULL) {
+        if (!allow_overwrite) {
+            return NULL;
         }
-        // Key wasn't in this slot, move to next (linear probing).
-        index++;
-        if (index >= capacity) {
-            // At end of entries array, wrap around.
-            index = 0;
+        entry->value = value;
+        return entry->key;
+    } else {
+        if (!allow_insert) {
+            return NULL;
         }
     }
 
     // Didn't find key, allocate+copy if needed, then insert it.
-    if (table->config->key_type == HASHTABLE_KEY_STRING) {
+    if (table->config->key_type == HASHTABLE_KEY_STR) {
         if (plen != NULL) { // indicates we are expanding the table
-            key = strdup(key);
+            key = table->config->mem->strdup(key);
             if (key == NULL) {
                 return NULL;
             }
         }
-    } else if (table->config->key_type == HASHTABLE_KEY_INTEGER){
+    } else if (table->config->key_type == HASHTABLE_KEY_INT){
         if (table->config->key_size == 0) {
             table->config->key_size = sizeof(int);
         }
-        void *new_key = malloc(table->config->key_size);
+        void *new_key = table->config->mem->alloc(table->config->key_size);
         // use the pointer value as the key
         memcpy(new_key, key, table->config->key_size);
         key = new_key;
-    } else if (table->config->key_type == HASHTABLE_KEY_POINTER){
+    } else if (table->config->key_type == HASHTABLE_KEY_PTR){
         // unsigned int ptr_val = (unsigned int)key;
-        // unsigned int *new_key = malloc(sizeof(unsigned int));
+        // unsigned int *new_key = talloc(sizeof(unsigned int));
         // new_key = NULL;
         // while (new_key != NULL);
         
@@ -257,116 +326,220 @@ static void *ht_set_entry(ht *table, void *key, void* value,
         errno = ENOTSUP;
         return NULL;
     }
-    
-    entries[index].key = key;
-    entries[index].value = value;
 
+    if (index > table->capacity) {
+        // we've got a bad index, or no index... re-hash key and try again
+        uint64_t hash = hash_key(table, key);
+        index = (size_t)(hash & (uint64_t)(table->capacity - 1));
+    }
+
+    size_t new_index;
+    ht_entry *prev = NULL;
+    ht_entry *empty = __ht_find_empty(table, index, &new_index, &prev);
+
+    if (empty == NULL) {
+        // table needs to be expanded
+        if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+            // alloc new entry at end of chain
+            empty = table->config->mem->alloc(sizeof(ht_entry));
+            if (empty == NULL) {
+                return NULL;
+            }
+            empty->key = key;
+            empty->value = value;
+            empty->next = NULL;
+            if (prev != NULL) {
+                prev->next = empty;
+            } else {
+                // TODO: ERROR we should never reach this state...
+                entries[index] = *empty;
+            }
+        } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+            if (__ht_expand(table)) {
+                // expand table and retry
+                return ht_set_entry(table, key, value, table->entries, table->capacity, allow_overwrite, allow_insert, plen);
+            } else {
+                // OOM
+                return NULL;
+            }
+        } else {
+            // TODO: ERROR
+            return NULL;
+        }
+    } else {
+        empty->key = key;
+        empty->value = value;
+        empty->next = NULL;
+        if (prev != NULL) {
+            prev->next = empty;
+        }
+    }
+    
     if (plen != NULL) { // indicates we are expanding the table
         (*plen)++;
     }
+
     return key;
 }
+
+// // Internal function to set an entry (without expanding table).
+// static void *ht_set_entry(ht *table, void *key, void* value, 
+//     ht_entry* entries, size_t capacity, bool allow_overwrite, size_t *plen) {
+    
+
+        
+//     // AND hash with capacity-1 to ensure it's within entries array.
+//     uint64_t hash = hash_key(table, key);
+//     size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
+
+//     ht_entry *ex_entry = &entries[index];
+
+//     // Loop till we find an empty entry.
+//     while (entries[index].key != NULL) {
+//         if (__key_compare(table, key, entries[index].key) == 0) {
+//             // Found key (it already exists), update value.
+//             if (!allow_overwrite) {
+//                 return NULL;
+//             }
+//             entries[index].value = value;
+//             return entries[index].key;
+//         }
+//         // Key wasn't in this slot, move to next (linear probing).
+//         index++;
+//         if (index >= capacity) {
+//             // At end of entries array, wrap around.
+//             index = 0;
+//         }
+//     }
+
+//     // Didn't find key, allocate+copy if needed, then insert it.
+//     if (table->config->key_type == HASHTABLE_KEY_STR) {
+//         if (plen != NULL) { // indicates we are expanding the table
+//             key = strdup(key);
+//             if (key == NULL) {
+//                 return NULL;
+//             }
+//         }
+//     } else if (table->config->key_type == HASHTABLE_KEY_INT){
+//         if (table->config->key_size == 0) {
+//             table->config->key_size = sizeof(int);
+//         }
+//         void *new_key = table->config->mem->alloc(table->config->key_size);
+//         // use the pointer value as the key
+//         memcpy(new_key, key, table->config->key_size);
+//         key = new_key;
+//     } else if (table->config->key_type == HASHTABLE_KEY_PTR){
+//         // unsigned int ptr_val = (unsigned int)key;
+//         // unsigned int *new_key = talloc(sizeof(unsigned int));
+//         // new_key = NULL;
+//         // while (new_key != NULL);
+        
+//         // *new_key = ptr_val;
+
+//         // while (*new_key != ptr_val);
+
+//         // // use the pointer addr as the key
+//         // // memcpy(new_key, key, sizeof(unsigned int));
+//         // key = new_key;
+//     } else {
+//         // TODO: custom key type?
+//         errno = ENOTSUP;
+//         return NULL;
+//     }
+    
+//     entries[index].key = key;
+//     entries[index].value = value;
+
+//     if (plen != NULL) { // indicates we are expanding the table
+//         (*plen)++;
+//     }
+//     return key;
+// }
 
 
 // Expand hash table to twice its current size. Return true on success,
 // false if out of memory.
-static bool ht_expand(ht* table) {
+static bool __ht_expand(ht* table) {
     // Allocate new entries array.
     size_t new_capacity = table->capacity * 2;
     if (new_capacity < table->capacity) {
         return false;  // overflow (capacity would be too big)
     }
-    ht_entry* new_entries = calloc(new_capacity, sizeof(ht_entry));
+    ht_entry* new_entries = table->config->mem->calloc(new_capacity, sizeof(ht_entry));
     if (new_entries == NULL) {
         return false;
     }
 
+    memset(new_entries, 0, new_capacity * sizeof(ht_entry));
+    
     // Iterate entries, move all non-empty ones to new table's entries.
     for (size_t i = 0; i < table->capacity; i++) {
         ht_entry entry = table->entries[i];
         if (entry.key != NULL) {
-            ht_set_entry(table, entry.key, entry.value, 
-                new_entries, new_capacity, true, NULL);
+            if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+                // TODO: not sure if this is necessary?
+                // simply moving the root entry should move the chain
+                // unless the hash index is different after the expand
+                ht_entry *next = entry.next;
+
+                entry.next = NULL;
+                ht_set_entry(table, entry.key, entry.value, 
+                    new_entries, new_capacity, true, true, NULL);
+                
+                while (next != NULL && next->key != NULL) {
+                    ht_set_entry(table, next->key, next->value, 
+                        new_entries, new_capacity, true, true, NULL);
+                    
+                    next = next->next;
+                    next->next = NULL;
+                }
+            } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
+                ht_set_entry(table, entry.key, entry.value, 
+                    new_entries, new_capacity, true, true, NULL);
+            }
         }
     }
+    
 
     // Free old entries array and update this table's details.
-    free(table->entries);
+    table->config->mem->free(table->entries);
     table->entries = new_entries;
     table->capacity = new_capacity;
     return true;
 }
 
-
-
-// // Expand hash table to twice its current size. Return true on success,
-// // false if out of memory.
-// static bool ht_expand(ht* table) {
-//     // Allocate new entries array.
-//     size_t old_capacity = table->capacity;
-//     size_t new_capacity = old_capacity * 2;
-//     if (new_capacity < table->capacity) {
-//         return false;  // overflow (capacity would be too big)
-//     }
-//     // ht_entry* new_entries = calloc(new_capacity, sizeof(ht_entry));
-//     ht_entry* new_entries = realloc(table->entries, sizeof(ht_entry) * new_capacity);
-//     if (new_entries == NULL) {
-//         return false;
-//     }
-
-//     table->entries = new_entries;
-//     table->entries = new_entries;
-//     table->capacity = new_capacity;
-
-//     memset(table->entries + old_capacity, 0, (new_capacity - old_capacity) * sizeof(ht_entry));
-
-//     // // Iterate entries, move all non-empty ones to new table's entries.
-//     // for (size_t i = 0; i < table->capacity; i++) {
-//     //     ht_entry entry = table->entries[i];
-//     //     if (entry.key != NULL) {
-//     //         ht_set_entry(new_entries, new_capacity, entry.key,
-//     //                      entry.value, NULL);
-//     //     }
-//     // }
-
-//     // Free old entries array and update this table's details.
-//     // free(table->entries);
-    
-//     return true;
-// }
-
-void *ht_set(ht* table, void *key, void* value) {
-    // assert(value != NULL);
-    // if (value == NULL) {
-    //     return NULL;
-    // }
-
+static bool __ht_check_table_size(ht* table) {
     // If length will exceed half of current capacity, expand it.
     if (table->length >= table->capacity / 2) {
-        if (!ht_expand(table)) {
-            return NULL;
-        }
+        return __ht_expand(table);
     }
-    
-    // Set entry and update length.
-    return ht_set_entry(table, key, value, table->entries, table->capacity, true, &table->length);
+    return true;
 }
 
 void *ht_insert(ht* table, void *key, void* value) {
-    // If length will exceed half of current capacity, expand it.
-    if (table->length >= table->capacity / 2) {
-        if (!ht_expand(table)) {
-            return NULL;
-        }
+    if (__ht_check_table_size(table)) {
+        // Set entry and update length.
+        return ht_set_entry(table, key, value, table->entries, table->capacity, false, true, &table->length);
     }
-
-    char *result = ht_set_entry(table, key, value, table->entries, table->capacity, false, &table->length);
-
-    if (result != NULL) {
-        table->length++;
-        return value;
-    }
+    return NULL;
 }
+
+void *ht_replace(ht* table, void *key, void* value) {
+    if (__ht_check_table_size(table)) {
+        // Set entry and update length.
+        return ht_set_entry(table, key, value, table->entries, table->capacity, true, false, &table->length);
+    }
+    return NULL;
+}
+
+void *ht_set(ht* table, void *key, void* value) {
+    if (__ht_check_table_size(table)) {
+        // Set entry and update length.
+        return ht_set_entry(table, key, value, table->entries, table->capacity, true, true, &table->length);
+    }
+    return NULL;
+}
+
 
 size_t ht_length(ht* table) {
     return table->length;
@@ -398,57 +571,85 @@ bool ht_next(hti* it) {
 
 
 void **ht_get_keys(ht *table) {
-    void **keys = malloc(sizeof(void *) * table->length);
+    if (table->length == 0) {
+        return NULL;
+    }
+    
+    void **keys = table->config->mem->alloc(sizeof(void *) * table->length);
     ht_entry* entries = table->entries;
+    size_t table_len = table->length;
     size_t entry_count = 0;
     size_t i = 0;
 
     while (i < table->capacity) {
         if (entries[i].key != NULL) {
-            keys[entry_count++] = entries[i].key;
-            if (entry_count >= table->length) {
+            if (entry_count == table_len - 1) {
                 // mismatch between length and actual number of entries
-                break;
+                keys = table->config->mem->realloc(keys, sizeof(void *) * (table_len + 4));
+                table_len += 4;
+            }
+            keys[entry_count++] = entries[i].key;
+
+            if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+                ht_entry *next = entries[i].next;
+                while (next != NULL && next->key != NULL) {
+                    if (entry_count == table_len - 1) {
+                        // mismatch between length and actual number of entries
+                        keys = table->config->mem->realloc(keys, sizeof(void *) * (table_len + 4));
+                        table_len += 4;
+                    }
+                    keys[entry_count++] = next->key;
+                    next = next->next;
+                }
             }
         }
         i++;
     }
 
-    if (entry_count < table->length) {
-        // mismatch between length and actual number of entries
-        // resize the keys array to the actual number of entries
-        keys = realloc(keys, sizeof(void *) * entry_count);
-        table->length = entry_count;
+    if (entry_count != table_len) {
+        fatal(CODE_ERROR, "hashtable has become out of sync");
     }
 
     return keys;
 }
 
 void **ht_get_values(ht *table) {
-    void **values = malloc(sizeof(void *) * table->length);
+    if (table->length == 0) {
+        return NULL;
+    }
+
+    void **values = table->config->mem->alloc(sizeof(void *) * table->length);
     ht_entry* entries = table->entries;
+    size_t table_len = table->length;
     size_t entry_count = 0;
     size_t i = 0;
 
     while (i < table->capacity) {
         if (entries[i].key != NULL) {
-            if (entry_count >= table->length) {
+            if (entry_count >= table_len) {
                 // mismatch between length and actual number of entries
-                values = realloc(values, sizeof(void *) * (table->length + 4));
-                table->length += 4;
+                values = table->config->mem->realloc(values, sizeof(void *) * (table_len + 4));
+                table_len += 4;
                 break;
             }
 
             values[entry_count++] = entries[i].value;
+
+            if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+                ht_entry *next = entries[i].next;
+                while (next != NULL && next->key != NULL) {
+                    if (entry_count >= table_len) {
+                        // mismatch between length and actual number of entries
+                        values = table->config->mem->realloc(values, sizeof(void *) * (table_len + 4));
+                        table_len += 4;
+                        break;
+                    }
+                    values[entry_count++] = next->value;
+                    next = next->next;
+                }
+            }
         }
         i++;
-    }
-
-    if (entry_count < table->length) {
-        // mismatch between length and actual number of entries
-        // resize the keys array to the actual number of entries
-        values = realloc(values, sizeof(void *) * entry_count);
-        table->length = entry_count;
     }
 
     return values;

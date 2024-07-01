@@ -1,0 +1,84 @@
+#pragma once
+
+
+#include "config.h"
+#include "types.h"
+
+
+#define BYTE_SIZE_STEP 1024
+
+#define KB_SIZE BYTE_SIZE_STEP
+#define MB_SIZE (KB * BYTE_SIZE_STEP)
+#define GB_SIZE (MB * BYTE_SIZE_STEP)
+
+#define MB(x) (x * MB_SIZE)
+#define KB(x) (x * KB_SIZE)
+#define GB(x) (x * GB_SIZE)
+
+
+extern allocator_t mem;
+extern allocator_t mem_std;
+extern allocator_t *def_allocator;
+
+extern equality_comparer_t compare_by_ref;
+extern equality_comparer_t compare_by_val;
+
+
+void nop(void);
+extern void hal_nop(void);
+// extern int set_error_handler(jmp_buf *buf);
+// void raise_error_msg(char *msg, ...);
+extern code_t handle_code(code_t code);
+extern bool try(code_t code);
+extern bool try_catch(ex_handler_t catch, code_t code);
+
+
+extern void raise_error_type(int err_type);
+extern void raise_error_type_msg(int err_type, char *msg, ...);
+extern void *talloc(len_t size);
+extern void *tcalloc(len_t count, len_t size);
+extern bool try_realloc(void **obj, len_t size);
+extern void *trealloc(void *obj, len_t size);
+extern void tfree(void *obj);
+extern void *try_free(void *obj);
+extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
+extern char *tstrdup(const char *str);
+
+// TODO: should these be macros that can be turned off in release?
+extern void debug(char *msg, ...);
+extern void info(char *msg, ...);
+extern void warn(char *msg, ...);
+extern code_t error(code_t code, char *msg, ...);
+extern code_t fatal(code_t code, char *msg, ...);
+
+#define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
+#define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE
+#define validate(_cond) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
+#define validates(_cond, _msg) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg)
+#define validatef(_cond, _msg, ...) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__)
+
+
+#define has_flags(flags, mask) ((flags & mask) > 0)
+#define set_flags(flags, mask, on) flags = (on) ? (flags | mask) : (flags & ~mask)
+#define toggle_flags(flags, mask) flags ^= mask
+#define count_flags(flags) __builtin_popcount(flags)
+
+
+#define MAX_INT_VALUE(int_value) ((1 << (int_value * 8)) - 1)
+#define MAX_TYPE_VALUE(type) MAX_INT_VALUE(sizeof(type))
+
+
+#ifdef DEBUG
+#define DEBUG_NAME_LEN 32
+typedef char debug_name_t[DEBUG_NAME_LEN];
+#define debug_name(_name) debug_name_t _name
+#define debug_set_namef(_obj, _name, ...) \
+sprintf(_obj->name, _name, __VA_ARGS__)
+#define debug_set_name(_event, _name) \
+strncpy(_obj->name, _name, DEBUG_NAME_LEN)
+
+#else // RELEASE
+#define debug_name(_name) 
+#define debug_set_namef(_obj, _name, ...) 
+#define debug_set_name(_obj, _name) 
+#endif

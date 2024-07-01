@@ -1,6 +1,6 @@
 #include "t3/rp2/uart.h"
 #include "t3/hal/uart.h"
-#include "t3/io/irq.h"
+#include "t3/rp2/irq.h"
 #include "t3/io/board.h"
 #include "t3/sys/os.h"
 #include "hardware/uart.h"
@@ -264,7 +264,7 @@ static void __uart_irq_rx_handler(uart_t *self) {
     }
 
     // WARNING: using this event is much more dangerous than allowing the main loop to poll
-    event_emit(&self->irq_rx.on_trigger, self, &self->irq_rx);
+    // event_emit(&self->irq_rx.on_trigger, self, &self->irq_rx);
 }
 
 
@@ -278,6 +278,8 @@ static void __uart_irq_handler(uart_t *self) {
         __uart_irq_tx_handler(self);
         // hw->icr = UART_UARTICR_TXIC_BITS;
         hw_set_bits(&hw->icr, UART_UARTICR_TXIC_BITS);
+        irq_t *irq = board_get_irq(sys.board, rp2_irq_type_to_num(IRQ_TYPE_UART, self->inst_num));
+        event_manager_emit(&irq->events, &IRQ_EVENT_TX, self, NULL);
     }
 
     if (hw->ris & UART_UARTRIS_RXRIS_BITS) {
@@ -285,6 +287,8 @@ static void __uart_irq_handler(uart_t *self) {
         __uart_irq_rx_handler(self);
         // hw->icr = UART_UARTICR_RXIC_BITS;
         hw_set_bits(&hw->icr, UART_UARTICR_RXIC_BITS);
+        irq_t *irq = board_get_irq(sys.board, rp2_irq_type_to_num(IRQ_TYPE_UART, self->inst_num));
+        event_manager_emit(&irq->events, &IRQ_EVENT_RX, self, NULL);
     }
 }
 
@@ -298,15 +302,15 @@ __attribute__((interrupt("IRQ"))) static void __uart1_irq_handler() {
 
 
 void __uart_irq_init(uart_t *self) {
-    uart_inst_t *inst = self->impl;
-    irq_init(&self->irq_rx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_RX, UART_IRQ_HANDLER(self->inst_num));
-    self->irq_rx.impl = self;
-    irq_init(&self->irq_tx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_TX, UART_IRQ_HANDLER(self->inst_num));
-    self->irq_tx.impl = self;
+    // uart_inst_t *inst = self->impl;
+    // irq_init(&self->irq_rx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_RX, UART_IRQ_HANDLER(self->inst_num));
+    // self->irq_rx.impl = self;
+    // irq_init(&self->irq_tx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_TX, UART_IRQ_HANDLER(self->inst_num));
+    // self->irq_tx.impl = self;
 
-    if (self->config.use_rbufs) {
-        uart_irq_enable_all(self, true);
-    }
+    // if (self->config.use_rbufs) {
+    //     uart_irq_enable_all(self, true);
+    // }
 }
 
 void hal_uart_def_config(uart_config_t *config) {
@@ -415,7 +419,8 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
 
     __uart_irq_init(self);
 
-    self->stream.irq_rx = &self->irq_rx;
+    self->stream.irq_rx = self->irq;
+    self->stream.irq_tx = self->irq;
 
     return CODE_SUCCESS;
 }
@@ -429,28 +434,33 @@ void hal_uart_configure(uart_t *self) {
 static code_t __setup_irq(uart_t *self) {
     uart_inst_t *inst = self->impl;
     irq_set_exclusive_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
-    irq_set_priority(UART_IRQ(self->inst_num), self->irq_rx.priority);
-    irq_set_enabled(UART_IRQ(self->inst_num), self->irq_rx.enabled || self->irq_tx.enabled);
-    uart_set_irq_enables(inst, self->irq_rx.enabled, self->irq_tx.enabled);
+    irq_set_priority(UART_IRQ(self->inst_num), self->irq->priority);
+    irq_set_enabled(UART_IRQ(self->inst_num), self->irq->enabled);
+
+    uart_set_irq_enables(inst, has_flags(self->irq->flags, IRQ_FLAG_RX), has_flags(self->irq->flags, IRQ_FLAG_TX));
     return CODE_SUCCESS;
+}
+
+code_t rp2_uart_irq_enable(irq_t *irq, bool enable) {
+    
 }
 
 code_t uart_irq_rx_enable(irq_t *irq, bool enabled) {
     uart_t *self = irq->impl;
-    self->irq_rx.enabled = enabled;
+    set_flags(self->irq->flags, IRQ_FLAG_RX, enabled);
     return __setup_irq(self);
 }
 
 code_t uart_irq_tx_enable(irq_t *irq, bool enabled) {
     // TODO: do we need to set all of these again?
     uart_t *self = irq->impl;
-    self->irq_tx.enabled = enabled;
+    set_flags(self->irq->flags, IRQ_FLAG_TX, enabled);
     return __setup_irq(self);
 }
 
 code_t uart_irq_enable_all(uart_t *self, bool enabled) {
     // TODO: do we need to set all of these again?
-    self->irq_rx.enabled = enabled;
-    self->irq_tx.enabled = enabled;
+    set_flags(self->irq->flags, IRQ_FLAG_RX, enabled);
+    set_flags(self->irq->flags, IRQ_FLAG_TX, enabled);
     return __setup_irq(self);
 }

@@ -7,6 +7,7 @@ t3_add_board_specs(BOARD_I2C_COUNT 2)
 t3_add_board_specs(BOARD_CAN_COUNT 0)
 t3_add_board_specs(BOARD_DMA_CTRL_COUNT 1)
 t3_add_board_specs(BOARD_DMA_CH_COUNT 12)
+t3_add_board_specs(BOARD_IRQ_COUNT 32)
 t3_add_board_specs(BOARD_CPU_COUNT 2)
 
 

@@ -124,7 +124,7 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
             sprintf(__strbuf, "%lf", *(float *)pvalue);
             return __strbuf;
         case DATATYPE_PTR:
-            sprintf(__strbuf, "*0x%p", (ptr_t)*(ptr_t)pvalue);
+            sprintf(__strbuf, "*0x%p", pvalue);
             return __strbuf;
         default:
             // case DATATYPE_BLOB:
@@ -141,11 +141,11 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
 static bytes_t BYTES_EMPTY = { .buf = NULL, .size = 0 };
 
 
-__attribute__((malloc, malloc(bytes_dispose, 1)))
+// __attribute__((malloc, malloc(bytes_dispose, 1)))
 bytes_t *bytes_alloc(size_t len) {
     if (len == 0) {
         // return null?
-        return &BYTES_EMPTY;
+        return NULL;
     }
     bytes_t *bytes = talloc(sizeof(bytes_t));
     bytes_init(bytes, talloc(sizeof(byte_t) * len), len, true);
@@ -171,15 +171,25 @@ code_t bytes_realloc(bytes_t *self, len_t new_len) {
         return CODE_NULL_REF;
     }
 
-    byte_t *new_buf = trealloc(self->buf, new_len);
-    if (new_buf != NULL) {
-        self->buf = new_buf;
-        self->size = new_len;
-        self->allocd = true;
-        return CODE_SUCCESS;
+    if (self->allocd) {
+        byte_t *new_buf = trealloc(self->buf, new_len);
+        if (new_buf != NULL) {
+            self->buf = new_buf;
+            self->size = new_len;
+            return CODE_SUCCESS;
+        }
     } else {
-        return CODE_ERROR;
+        // TODO: need to alloc a new buffer and copy the data over
+        byte_t *new_buf = talloc(new_len);
+        if (new_buf != NULL) {
+            memcpy(new_buf, self->buf, self->size);
+            self->buf = new_buf;
+            self->size = new_len;
+            self->allocd = true;
+            return CODE_SUCCESS;
+        }
     }
+    return CODE_ERROR;
 }
 
 code_t bytes_grow(bytes_t *self, len_t add_len) {
@@ -251,7 +261,7 @@ void bytes_dispose(void *impl) {
     if (impl == NULL) return;
 
     bytes_t *self = impl;
-    if (self == &BYTES_EMPTY) {
+    if (self == NULL || self == &BYTES_EMPTY || self->buf == NULL) {
         return;
     }
 
@@ -291,7 +301,7 @@ void bin_reader_init(bin_reader_t *self, bytes_t *data, len_t len, databounds_be
     self->len = len;
     self->pos = 0;
 
-    if (len > data->size) {
+    if (self->data != NULL && len > self->data->size) {
         error(CODE_OVERFLOW, "bin_reader_init: len=%i > data->size=%i", len, data->size);
     }
 }
@@ -414,7 +424,7 @@ void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_be
     self->len = len;
     self->pos = 0;
 
-    if (len > data->size) {
+    if (self->data != NULL && len > self->data->size) {
         error(CODE_OVERFLOW, "bin_writer_init: len=%i > data->size=%i", len, data->size);
     }
 }

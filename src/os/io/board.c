@@ -4,6 +4,7 @@
 #include "t3/io/uart.h"
 #include "t3/io/adc.h"
 #include "t3/io/dma.h"
+#include "t3/io/irq.h"
 #include "t3/log.h"
 
 
@@ -92,7 +93,9 @@ board_t *board_create() {
 }
 
 code_t board_init(board_t *self, bool init_gpio) {
-#ifdef BOARD_PIN_COUNT
+#ifndef BOARD_PIN_COUNT
+#error "Board specifications must be defined"
+#endif
     self->io_pin_cnt = BOARD_PIN_COUNT;
     self->adc_pin_cnt = BOARD_ADC_COUNT;
     self->dac_pin_cnt = BOARD_DAC_COUNT;
@@ -101,6 +104,7 @@ code_t board_init(board_t *self, bool init_gpio) {
     self->uart_cnt = BOARD_UART_COUNT;
     self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
     self->cpu_cnt = BOARD_CPU_COUNT;
+    self->irq_cnt = BOARD_IRQ_COUNT;
 
     self->gpio_claims.mask = 0;
     self->gpio_claims.min_allowed = 0;
@@ -114,17 +118,19 @@ code_t board_init(board_t *self, bool init_gpio) {
         cpu_core_init(&self->cpu_cores[i], i);
     }
 
+    for (i = 0; i < BOARD_IRQ_COUNT; i++) {
+        irq_t *irq = &self->irq[i];
+        irq_init(irq, i);
+    }
+
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
         io_pin_init(&self->gpio[i], self, i, true);
+        self->gpio[i].board = self;
         
         if (init_gpio) {
             hal_io_pin_init(&self->gpio[i]);
         }
     }
-
-#else
-#error "Board specifications must be defined"
-#endif
 
     for (i = 0; i < BOARD_ADC_COUNT; i++) {
         input_adc_t *adc = &self->adc[i];
@@ -133,6 +139,8 @@ code_t board_init(board_t *self, bool init_gpio) {
     }
     
     for (i = 0; i < BOARD_SPI_COUNT; i++) {
+        // TODO: pre-init spi?
+        // spi_init_inst_num(&self->spi[i], i);
         self->spi[i].board = self;
     }
 
@@ -167,6 +175,15 @@ code_t board_init(board_t *self, bool init_gpio) {
     }
   
     return CODE_SUCCESS;
+}
+
+/* does not check or guarantee a claim on the returned pin */
+__attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
+    if (pin_num < 0 || pin_num >= self->io_pin_cnt) {
+        error(CODE_INVALID_PARAM, "invalid pin number: %i", pin_num);
+        return NULL;
+    }
+    return &self->gpio[pin_num];
 }
 
 __attribute__((weak)) bool hal_board_can_claim_pin(board_t *self, pin_number_t pin_num) {
@@ -254,6 +271,57 @@ cpu_core_t *board_get_current_cpu_core(board_t *self) {
     return board_get_cpu_core(self, cpu_get_core_num());
 }
 
+irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
+    if (inst_num >= self->irq_cnt) {
+        error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
+        return NULL;
+    }
+
+    return &self->irq[inst_num];
+}
+
+irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_num) {
+    inst_num_t irq_inst = hal_irq_get_type_inst(type, sub_inst_num);
+    return board_get_irq(self, irq_inst);
+}
+
+irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num) {
+    irq_t *irq = board_get_irq_type(self, IRQ_TYPE_GPIO, pin_num);
+    irq->sub_inst_num = pin_num;
+    return irq;
+}
+
+irq_mask_tr board_get_irq_user_mask(board_t *self) {
+    irq_mask_tr mask = 0;
+    for (int i = 0; i < self->irq_cnt; i++) {
+        irq_t *irq = &self->irq[i];
+        if (has_flags(irq->flags, IRQ_FLAG_USER)) {
+            set_flags(mask, i, true);
+        }
+    }
+    return mask;
+}
+
+irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
+    irq_mask_tr mask = 0;
+    for (int i = 0; i < self->irq_cnt; i++) {
+        irq_t *irq = &self->irq[i];
+        if (has_flags(irq->flags, IRQ_FLAG_HARDWARE)) {
+            set_flags(mask, i, true);
+        }
+    }
+    return mask;
+}
+
+// irq_t *board_get_irq_by_type(board_t *self, irq_type_t type) {
+//     if (inst_num >= self->irq_cnt) {
+//         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
+//         return NULL;
+//     }
+
+//     return &self->irq[inst_num];
+// }
+
 // overridable hal implementation
 // __attribute__((weak)) void hal_io_pin_init(pin_number_t pin_num) { }
 
@@ -273,15 +341,15 @@ cpu_core_t *board_get_current_cpu_core(board_t *self) {
 // }
 
 void board_print_size() {
-    // printf("calculating sizes");
-    // size_t base = sizeof(board_t);
-    // size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);
-    // size_t adc = (sizeof(input_adc_t) * BOARD_ADC_COUNT) + (sizeof(input_adc_t*) * BOARD_ADC_COUNT);
-    // // size_t uart = (sizeof(uart_t) * BOARD_UART_COUNT) + (sizeof(uart_t*) * BOARD_UART_COUNT);
+    printf("calculating sizes");
+    size_t base = sizeof(board_t);
+    size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);
+    size_t adc = (sizeof(input_adc_t) * BOARD_ADC_COUNT) + (sizeof(input_adc_t*) * BOARD_ADC_COUNT);
+    size_t uart = (sizeof(uart_t) * BOARD_UART_COUNT) + (sizeof(uart_t*) * BOARD_UART_COUNT);
     
-    // printf("base: %i bytes", base);
-    // printf("pins: %i bytes", pins);
-    // printf("adc: %i bytes", adc);
-    // // printf("uart: %i bytes", uart);
-    // printf("total: %i bytes", base + pins + adc + uart);
+    printf("base: %i bytes", base);
+    printf("pins: %i bytes", pins);
+    printf("adc: %i bytes", adc);
+    // printf("uart: %i bytes", uart);
+    printf("total: %i bytes", base + pins + adc + uart);
 }

@@ -31,6 +31,17 @@
             }
         },
         {
+            "name": "xps",
+            "inherits": "default",
+            "cacheVariables": {
+                "PICO_BOARD": "pico_w",
+                "HAL_BOARD": "rp2picow",
+                "MODULES_ENABLED": "rf_test",
+                "PICO_DEOPTIMIZED_DEBUG": "1",
+                "SYSENV": "SYSENV_XPS"
+            }
+        },
+        {
             "name": "argon",
             "inherits": "default",
             "cacheVariables": {
@@ -50,7 +61,7 @@
                 "GTRPAL_PRESET": "cinco",
                 "PICO_BOARD": "pico_w",
                 "HAL_BOARD": "rp2picow",
-                "MODULES_ENABLED": "sensortive",
+                "MODULES_ENABLED": "rf_test",
                 "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
         },
@@ -59,45 +70,6 @@
             "inherits": "default",
             "cacheVariables": {
                 "HAL_BOARD": "stm32f103c8t6"
-            }
-        },
-        {
-            "name": "example",
-            "binaryDir": "${sourceDir}/build/${presetName}",
-            "generator": "Ninja",
-            "toolchainFile": "${sourceDir}/src/example/cmake/gcc-arm-none-eabi.cmake",
-            "cacheVariables": {
-                "CMAKE_PROJECT_NAME": "gtrpal",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "CMAKE_BUILD_TYPE": "Debug"
-            }
-        },
-        {
-            "name": "Debug",
-            "inherits": "default",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
-            }
-        },
-        {
-            "name": "RelWithDebInfo",
-            "inherits": "default",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
-            }
-        },
-        {
-            "name": "Release",
-            "inherits": "default",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release"
-            }
-        },
-        {
-            "name": "MinSizeRel",
-            "inherits": "default",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "MinSizeRel"
             }
         }
     ],

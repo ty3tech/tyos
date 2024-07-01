@@ -1,6 +1,6 @@
 #pragma once
 
-#include "gtrpal.h"
+#include "common.h"
 #include "t3/hal/core.h"
 
 
@@ -42,3 +42,7 @@ len_t strsize(const char *str);
 char *strclone(const char *src);
 bool strempty(const char *str);
 void str_dispose(str_t *str);
+
+void __print_allocs_summary();
+void mem_update_frame(frame_t frame);
+len_t mem_available();

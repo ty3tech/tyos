@@ -1,6 +1,8 @@
+#include "t3/net/core.h"
 #include "t3/net/http.h"
 #include "t3/events.h"
 #include "t3/log.h"
+#include "t3/bin.h"
 #include "t3/shared/hash.h"
 
 
@@ -44,7 +46,7 @@ void http_req_init(http_req_t *self) {
     // don't bother init headers, they are initialized in http_headers_parse
     // http_headers_init(&self->headers);
     // stra(&self->headers, NULL);
-    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_ERROR);
 }
 
 void http_req_make(http_req_t *self, http_method_t method, const char *uri, const char *content) {
@@ -66,13 +68,13 @@ static void __http_rsp_reset(http_rsp_t *self) {
 void http_rsp_init(http_rsp_t *self) {
     self->status_code = 0;
     http_headers_init(&self->headers);
-    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_ERROR);
 }
 
 
 void http_rsp_init_content(http_rsp_t *self, len_t content_len) {
-    bin_stream_dispose(&self->content, true);
-    bin_stream_change_buffers(&self->content, bytes_alloc(content_len + 1), NULL, DATABOUNDS_EXPAND);
+    // bin_stream_dispose(&self->content, true);
+    bin_stream_change_buffers(&self->content, bytes_alloc(content_len + 1), NULL, DATABOUNDS_ERROR);
 }
 
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {
@@ -151,10 +153,10 @@ void url_dispose(void *impl) {
         return;
     }
     url_t *url = (url_t *)impl;
-    url->host = tryfree(url->host);
-    url->path = tryfree(url->path);
-    url->query = tryfree(url->query);
-    url->fragment = tryfree(url->fragment);
+    url->host = try_free(url->host);
+    url->path = try_free(url->path);
+    url->query = try_free(url->query);
+    url->fragment = try_free(url->fragment);
     url->scheme = NET_SCHEME_HTTP;
     url->port = 0;
 }
@@ -220,7 +222,7 @@ code_t url_parse(const char *url, url_t *result) {
     }
 
     if (strempty(result->path)) {
-        result->path = strdup("/");
+        result->path = "/"; // strdup("/");
     }
 
     return CODE_SUCCESS;
@@ -241,7 +243,7 @@ static len_t __avg_header_size() {
 
 void http_headers_init(http_headers_t *self) {
     hashtable_config_t config = hashtable_config_default();
-    config.key_type = HASHTABLE_KEY_STRING;
+    config.key_type = HASHTABLE_KEY_STR;
     config.size_hint = 10; // TODO: avg header count
     hashtable_init(&self->table, &config);
     self->count = 0;
@@ -249,10 +251,13 @@ void http_headers_init(http_headers_t *self) {
 
 void http_headers_dispose(http_headers_t *self) {
     if (hashtable_is_initialized(&self->table)) {
-        hashtable_dispose_content(&self->table, true, true, false);
+        hashtable_clear(&self->table, true, false);
     }
     self->count = 0;
 }
+
+#define __HEADER_KEY_SIZE 128
+#define __HEADER_VALUE_SIZE 1024
 
 http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
     // http_headers_dispose(self);
@@ -263,8 +268,10 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
 
     char *start = strchr(raw, '\n') + 1; //skip past initial HTTP/1.1 200 OK
     char *end = NULL;
-    char *name_str = NULL;
-    char *value_str = NULL;
+    char name_str[__HEADER_KEY_SIZE];
+    // char *name_str = NULL;
+    // char *value_str = NULL;
+    char value_str[__HEADER_VALUE_SIZE];
     
     while (start != NULL) {
         end = strchr(start, '\n');
@@ -304,15 +311,20 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
         while (*value_end == ' ') {
             value_end--;
         }
+        
+        // name_str = talloc(name_end - name + 1);
+        // value_str = talloc(value_end - value + 1);
+        len = name_end - name + 1;
+        strncpy(name_str, name, len);
+        name_str[len] = '\0';
 
-        name_str = talloc(name_end - name + 1);
-        value_str = talloc(value_end - value + 1);
-        strncpy(name_str, name, name_end - name + 1);
-        strncpy(value_str, value, value_end - value + 1);
+        len = value_end - value + 1;
+        strncpy(value_str, value, len);
+        value_str[len] = '\0';
 
         // debug("parsed header [%s: %s]", name_str, value_str);
 
-        hashtable_insert(&self->table, (void*)name_str, (void*)value_str);
+        hashtable_insert(&self->table, name_str, mem.strdup(value_str));
 
         start = end + 1;
         
@@ -332,10 +344,11 @@ char *http_header_get(http_headers_t *self, char *key) {
 
 void http_header_set(http_headers_t *self, char *key, char *value) {
     if (hashtable_contains_key(&self->table, key)) {
-        hashtable_replace(&self->table, key, strdup(value));
+        hashtable_replace(&self->table, key, mem.strdup(value));
     } else {
-        hashtable_insert(&self->table, strdup(key), strdup(value));
-        self->count++;
+        if (try(hashtable_insert(&self->table, key, mem.strdup(value)))) {
+            self->count++;
+        }
     }
 
     __total_header_size += (strlen(key) + strlen(value));
@@ -372,7 +385,7 @@ char *http_headers_print(http_headers_t *self) {
         sprintf(buf + len, "%s: %s\r\n", key, value);
         len += hlen;
     }
-    // free(keys);
+    tfree(keys);
     self->size = len;
 
     return buf;

@@ -10,41 +10,41 @@ event_t *event_create() {
 }
 
 event_t *event_init(event_t *self) {
-    self->callbacks = NULL;
-    self->subscribers = 0;
+    self->subscriptions = NULL;
+    self->subscriber_count = 0;
+    self->on_emit_result = NULL;
     return self;
 }
 
-code_t event_subscribe(event_t *event, event_callback_d callback) {
+code_t event_subscribe(event_t *event, event_callback_t callback, void *state) {
     if (event == NULL) {
         return error(CODE_NULL_REF, "event_subscribe called with NULL ref");
     }
-    if (event->callbacks == NULL) {
-        event->callbacks = talloc(sizeof(event_callback_d));
-    } else {
-        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_d) * (event->subscribers + 1));
-    }
-    event->callbacks[event->subscribers] = callback;
-    event->subscribers++;
+
+    event->subscriptions = trealloc(event->subscriptions, sizeof(event_subscription_t) * (event->subscriber_count + 1));
+
+    event->subscriptions[event->subscriber_count].callback = callback;
+    event->subscriptions[event->subscriber_count].state = state;
+    event->subscriber_count++;
 
     return CODE_SUCCESS;
 }
 
-bool event_unsubscribe(event_t *event, event_callback_d callback) {
+bool event_unsubscribe(event_t *event, event_callback_t callback) {
     int ci = -1;
 
-    for (int i = 0; i < event->subscribers; i++) {
+    for (int i = 0; i < event->subscriber_count; i++) {
         if (ci > -1) {
             // shift remaining callbacks back one element
-            event->callbacks[i - 1] = event->callbacks[i];
-        } else if ((void*)event->callbacks[i] == callback) {
+            event->subscriptions[i - 1] = event->subscriptions[i];
+        } else if ((void*)event->subscriptions[i].callback == callback) {
             ci = i;
-            event->subscribers--;
+            event->subscriber_count--;
         }
     }
 
     if (ci > -1) {
-        event->callbacks = trealloc(event->callbacks, sizeof(event_callback_d) * event->subscribers);
+        event->subscriptions = trealloc(event->subscriptions, sizeof(event_subscription_t) * event->subscriber_count);
         return true;
     } else {
         return false;
@@ -52,11 +52,16 @@ bool event_unsubscribe(event_t *event, event_callback_d callback) {
 }
 
 void event_emit(event_t *event, void *sender, void *args) {
-    for (int i = 0; i < event->subscribers; i++) {
-        if (event->callbacks[i] != NULL) {
-            event->callbacks[i](sender, args);
+    void *result = NULL;
+    for (int i = 0; i < event->subscriber_count; i++) {
+        if (event->subscriptions[i].callback != NULL) {
+            result = event->subscriptions[i].callback(event, sender, args, event->subscriptions[i].state);
+
+            if (result != NULL && event->on_emit_result != NULL) {
+                event->on_emit_result(result);
+            }
         } else {
-            raise_error_msgf("found NULL in event callbacks[%i]", i);
+            error(CODE_NULL_REF, "found NULL in event callbacks[%i]", i);
         }
     }
 }
@@ -66,8 +71,7 @@ void event_dispose(event_t **event) {
         event_t *self = *event;
 
         if (self != NULL) {
-            // TODO: verify function pointer size should be size_t
-            tfree((*event)->callbacks);
+            tfree((*event)->subscriptions);
             tfree(self);
         }
         event = NULL;
@@ -78,13 +82,10 @@ int __key_compare_def(void *a, void *b) {
     return (int)a - (int)b;
 }
 
-void __event_manager_init_hash(event_manager_t *self, datatype_t key_type, 
-    int(*key_compare)(void *, void *)) {
+void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_type) {
     if (!hashtable_is_initialized(&self->events)) {
-        len_t key_size = datatype_get_size(key_type, 0, NULL);
         hashtable_config_t config = hashtable_config_default();
-        config.key_type = HASHTABLE_KEY_INTEGER;
-        config.key_size = key_size;
+        config.key_type = key_type;
         hashtable_init(&self->events, &config);
     }
 }
@@ -93,10 +94,8 @@ bool __event_manager_is_initialized(event_manager_t *self) {
     return hashtable_is_initialized(&self->events);
 }
 
-void event_manager_init(event_manager_t *self, datatype_t key_type, 
-    int(*key_compare)(void *, void *)) {
-    len_t key_size = datatype_get_size(key_type, 0, NULL);
-    __event_manager_init_hash(self, key_type, key_compare);
+void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type) {
+    __event_manager_init_hash(self, key_type);
     self->count = 0;
     self->auto_create = true;
     self->impl = NULL;
@@ -129,7 +128,7 @@ code_t event_manager_remove_event(event_manager_t *self, void *id) {
     }
 }
 
-code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_d callback) {
+code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t callback, void *state) {
     event_t *event = NULL;
     if (!hashtable_try_get(&self->events, id, (void**)&event)) {
         if (self->auto_create) {
@@ -137,13 +136,13 @@ code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_d
         }
     }
     if (event != NULL) {
-        return event_subscribe(event, callback);
+        return event_subscribe(event, callback, state);
     } else {
         return error(CODE_KEY_NOT_FOUND, "event_manager_subscribe failed to find event for id %p", id);
     }
 }
 
-bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_d callback) {
+bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback) {
     event_t *event = hashtable_get(&self->events, id);
     if (event != NULL) {
         return event_unsubscribe(event, callback);

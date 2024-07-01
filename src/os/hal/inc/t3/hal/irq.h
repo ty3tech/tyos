@@ -2,42 +2,96 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/io.h"
+#include "t3/events.h"
 // TODO: hal shouldn't be allowed to reference core directly
 
 
 
 typedef enum {
-    IRQ_TYPE_UART_RX,
-    IRQ_TYPE_UART_TX,
-    IRQ_TYPE_SPI_RX,
-    IRQ_TYPE_I2C_RX,
+    IRQ_TYPE_UNKNOWN,
+    IRQ_TYPE_UART,
+    IRQ_TYPE_SPI,
+    IRQ_TYPE_QSPI,
+    IRQ_TYPE_I2C,
     IRQ_TYPE_GPIO,
     IRQ_TYPE_ADC,
     IRQ_TYPE_DAC,
     IRQ_TYPE_DMA,
+    IRQ_TYPE_TIMER,
+    IRQ_TYPE_RTC,
+    IRQ_TYPE_CLOCK,
+    IRQ_TYPE_WATCHDOG,
+    IRQ_TYPE_PWM,
+    IRQ_TYPE_USB,
+    IRQ_TYPE_CAN,
+    IRQ_TYPE_ETH,
+    IRQ_TYPE_XIP, // execute-in-place hardware
+    IRQ_TYPE_PIO, // rp2040 specific
+    IRQ_TYPE_USER,
 } irq_type_t;
 
+typedef unsigned char irq_event_t;
+
+
+extern irq_event_t IRQ_EVENT_TRIGGERED;
+extern irq_event_t IRQ_EVENT_RX;
+extern irq_event_t IRQ_EVENT_TX;
+extern irq_event_t IRQ_EVENT_LOW;
+extern irq_event_t IRQ_EVENT_HIGH;
+extern irq_event_t IRQ_EVENT_EDGE_RISE;
+extern irq_event_t IRQ_EVENT_EDGE_FALL;
+extern irq_event_t IRQ_EVENT_EDGE_CHANGE;
+
+
+
+#define IRQ_FLAG_NONE 0
+#define IRQ_FLAG_ENABLED 1
+#define IRQ_FLAG_HARDWARE 2
+#define IRQ_FLAG_USER 4
+#define IRQ_FLAG_RX 8
+#define IRQ_FLAG_TX 16
+#define IRQ_FLAG_LOW 32
+#define IRQ_FLAG_HIGH 64
+#define IRQ_FLAG_EDGE_RISE 128
+#define IRQ_FLAG_EDGE_FALL 256
+#define IRQ_FLAG_PORT 512
+
+#ifndef irq_inst_num_tr
+#define irq_inst_num_tr inst_num_t
+#endif
+
+#ifndef irq_handler_tr
 typedef void(*irq_handler_t)(void);
-typedef unsigned int irq_id_t;
-typedef unsigned char irq_priority_t;
+#define irq_handler_tr irq_handler_t
+#endif
+
+#ifndef irq_flags_tr
+typedef unsigned short irq_flags_t;
+#define irq_flags_tr irq_flags_t;
+#endif
+
 
 typedef struct __irq {
-    irq_id_t id;
+    irq_flags_tr flags;
+    // event_t on_trigger;
+    event_manager_t events;
+    irq_inst_num_tr inst_num;
+    irq_inst_num_tr sub_inst_num;
     irq_type_t type;
-    bool enabled;
-    irq_priority_t priority;
-    irq_handler_t handler;
+    bool enabled; // status? 
+    priority_t priority;
+    irq_handler_tr handler;
     impl_t impl;
-    // TODO: hal shouldn't be allowed to reference core directly
-    event_t on_trigger;
 } irq_t;
 
 
 #ifdef HAL_CAPS_IRQ
 
-extern void hal_irq_init(struct __irq *self);
-extern code_t hal_irq_enable(struct __irq *self);
+extern code_t hal_irq_init(struct __irq *self);
+extern code_t hal_irq_enable(struct __irq *self, irq_handler_tr handler);
 extern code_t hal_irq_disable(irq_t *self);
+extern code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority);
+extern inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num);
 
 // TODO: these should just be GPIO events using the same type system as other irq
 extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
