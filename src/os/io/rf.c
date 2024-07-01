@@ -210,7 +210,7 @@ void rf_rx_init(rf_rx_t *self, io_pin_t *pin, rf_wav_size_t tolerance, const rf_
     self->delay = 0;
     event_init(&self->on_receive);
     memset(self->timings, 0, sizeof(self->timings));
-    io_pin_input(pin, true, IO_PULL_UP);
+    io_pin_input(pin, true, IO_PULL_DOWN);
 }
 
 static bool __rf_rx_try_proto(rf_rx_t *self, const rf_proto_t *proto, unsigned int change_count) {
