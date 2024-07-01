@@ -3,6 +3,8 @@
 #include "t3/bin.h"
 #include "t3/time.h"
 #include "t3/sys/os.h"
+#include "t3/net/wifi_scan.h"
+#include "t3/net/wifi_client.h"
 #include "t3/net/tcp.h"
 #include "t3/net/http.h"
 #include "pico/cyw43_arch.h"

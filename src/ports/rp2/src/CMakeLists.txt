@@ -45,6 +45,7 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     t3_hal
     t3_core 
     t3_sys
+    t3_net
 )
 
 t3_add_board_specs(CYW43_LWIP 1)
