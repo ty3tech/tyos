@@ -1,10 +1,19 @@
 #pragma once
 
+#ifdef MODULE_CONFIG_INCLUDE
+#include MODULE_CONFIG_INCLUDE
+#endif
+#ifdef PORT_CONFIG_INCLUDE
 #include PORT_CONFIG_INCLUDE
+#endif
 #include "config_build.h"
 
-#ifndef CFG_PORT_SLEEP_MS
-#define CFG_PORT_SLEEP_MS 0
+
+
+// TODO: don't really need these configs, base/default config should come from config_build...
+
+#ifndef CFG_PORT_IMPL_SLEEP_MS
+#define CFG_PORT_IMPL_SLEEP_MS 0
 #endif
 
 

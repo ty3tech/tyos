@@ -152,7 +152,7 @@ code_t os_init(proc_handler_t main_exit) {
     main_proc.state = PROC_STATE_INIT;
     main_proc.retval = CODE_SUCCESS;
 
-#if CFG_USR_THREADING_ENABLED
+#if CFG(THREADING_ENABLED)
     thread_schedulers_init();
     main_thread = thread_create(THREAD_PRIORITY_MIN, &main_proc, NULL);
 
@@ -171,7 +171,7 @@ code_t os_init(proc_handler_t main_exit) {
 
     stopwatch_init(&sys.clk, TIME_PREC_US, true);
 
-#if CFG_SYS_SYSTICK_ENABLED
+#if CFG(SYSTICK_ENABLED)
     debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
     hal_systick_enable(__os_update, to_ticks(CFG_SYS_UPDATE_INTERVAL_MS, TIME_PREC_MS));
 #endif
@@ -179,7 +179,7 @@ code_t os_init(proc_handler_t main_exit) {
     debug("initializing board");
     sys.board = board_create();
 
-#if CFG_USR_SYSCOMM_ENABLED
+#if CFG(SYSCOMM_ENABLED)
     syscomm_init(&sys.comm);
 #endif
 
@@ -196,7 +196,7 @@ code_t os_init(proc_handler_t main_exit) {
 
     sys.state = OS_STATE_RUNNING;
 
-#if !CFG_SYS_SYSTICK_ENABLED
+#if !CFG(SYSTICK_ENABLED)
     while (sys.state < OS_STATE_STOPPING) {
         __os_update();
 

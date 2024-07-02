@@ -87,3 +87,9 @@ strncpy(_obj->name, _name, DEBUG_NAME_LEN)
 #define CAPS(_name) (HAL_CAPS_##_name && OS_CAPS_##_name)
 
 
+#define SYS_CFG(_name) CFG_SYS_##_name
+#define PORT_CFG(_name) CFG_PORT_##_name
+#define USR_CFG(_name) CFG_USR_##_name
+#define MOD_CFG(_name) CFG_MOD_##_name
+
+#define CFG(_name) (MOD_CFG(_name) || USR_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))

@@ -7,7 +7,7 @@
 #define CFG_SYS_FLASH_MAX MB(16)
 
 
-#define CFG_PORT_SLEEP_MS 1
+#define CFG_PORT_IMPL_SLEEP_MS 1
 
 
 #define irq_flags_tr unsigned short

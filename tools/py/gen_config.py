@@ -7,7 +7,7 @@ config_out_file = GTRPAL_DIR["cmake/config_build.h.in"]
 def gen_cmake_config_in():
     out_text = ""
 
-    # t3_option(CFG_PORT_SLEEP_MS "does port implement sleep_ms" "0")
+    # t3_option(CFG_PORT_IMPL_SLEEP_MS "does port implement sleep_ms" "0")
     cfg_sect = ""
 
     log(f"reading cmake config file: {cmake_config_file.absolute}")

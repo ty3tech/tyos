@@ -151,7 +151,8 @@
 			"debug.h": "c",
 			"rf.h": "c",
 			"i2c.h": "c",
-			"cstdlib": "c"
+			"cstdlib": "c",
+			"config_build.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

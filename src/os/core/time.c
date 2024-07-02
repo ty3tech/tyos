@@ -104,7 +104,7 @@ void sleep_time(time_base_t time, time_prec_t prec) {
     hal_sleep(time_convert(time, prec, TIME_PREC_TICKS));
 }
 
-#if !CFG_PORT_SLEEP_MS
+#if !CFG_PORT_IMPL_SLEEP_MS
 void sleep_ms(len_t ms) {
     hal_sleep(ms * TIME_PREC_MS);
 }

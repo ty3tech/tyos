@@ -48,4 +48,10 @@ else:
     h1("mem.c UPDATED")
     # log(new_text)
 
+
+log("creating config.h template from config_build.h")
+template_file = GTRPAL_DIR["data/templates/config.h"]
+build_cfg_file = GTRPAL_DIR["src/common/inc/config_build.h"]
+template_file.write(build_cfg_file.read_all())
+
 h1("POST_BUILD.py FINISHED")
