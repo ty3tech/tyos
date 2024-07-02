@@ -35,6 +35,8 @@ t3_add_hal_caps(
     HAL_CAPS_SPI
     HAL_CAPS_TIME
     HAL_CAPS_UART
+    HAL_CAPS_NET_WIFI
+    HAL_CAPS_NET_BLE
 )
 
 t3_add_mods(
@@ -64,5 +66,8 @@ t3_add_mods(
     OS_CAPS_AUDIO_SONG
     OS_CAPS_AUDIO_SOUND
     OS_CAPS_AUDIO_SPECTRUM
+
+    OS_CAPS_NET_WIFI
+    OS_CAPS_NET_BLE
 )
 

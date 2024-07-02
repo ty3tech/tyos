@@ -1,3 +1,7 @@
+#include "t3/rp2/core.h"
+
+#if CAPS(NET_WIFI)
+
 #include "t3/rp2/net.h"
 #include "t3/log.h"
 #include "t3/bin.h"
@@ -678,3 +682,5 @@ void __dns_found_callback(const char *hostname, const ip_addr_t *ipaddr, void *c
         __http_client_get(client);
     }
 }
+
+#endif // NET_WIFI

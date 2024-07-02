@@ -10,7 +10,7 @@ error() {
 }
 
 if [[ -z "$GTRPAL_PRESET" ]]; then
-    error "ERROR: env var GTRPAL_PRESET is not set\n"
+    error "ERROR: env var GTRPAL_PRESET is not set"
 elif [[ "$GTRPAL_PRESET" == "t3" ]]; then
     COMM_PORT=ttyACM0
 elif [[ "$GTRPAL_PRESET" == "argon" ]]; then

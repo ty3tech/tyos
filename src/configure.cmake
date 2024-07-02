@@ -22,6 +22,20 @@ if (NOT TARGET _t3_configure_marker)
     endmacro()
 
 
+    macro (has_caps caps_name out_enabled)
+        string(CONCAT hal_caps_name "HAL_CAPS_" ${caps_name})
+        string(CONCAT os_caps_name "OS_CAPS_" ${caps_name})
+
+        propg(HAL_CAPS_ENABLED hal_caps)
+        propg(OS_CAPS_ENABLED os_caps)
+
+        list(FIND hal_caps ${hal_caps_name} hal_enabled)
+        list(FIND os_caps ${os_caps_name} os_enabled)
+
+        set(out_enabled (${hal_enabled} AND ${os_enabled}))
+    endmacro()
+
+
     function(t3_configure_all)
         beginsection("CONFIGURE_TARGETS")
 

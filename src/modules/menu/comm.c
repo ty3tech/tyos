@@ -10,12 +10,12 @@
 //     }
 // }
 
-static void *__get_props_msg_handler(event_t *event, void *sender, void *args) {
+static void *__get_props_msg_handler(event_t *event, void *sender, void *args, void *state) {
     syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
     if (msg->base.is_response) {
         debug("get props response received, count=%i", msg->prop_count);
     }
-
+    return NULL;
 }
 
 // syscomm_msg_get_props_t __get_props = {0};

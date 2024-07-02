@@ -23,8 +23,6 @@ typedef unsigned int ipv4_addr_t;
 
 
 
-#if HAL_CAPS_WIFI
-
 //======== WIFI_SCANNER =========//
 
 typedef enum {
@@ -123,7 +121,6 @@ extern code_t hal_wifi_client_update(wifi_client_t *client);
 extern code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd);
 extern code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps);
 
-#endif
 
 
 

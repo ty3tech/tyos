@@ -82,3 +82,8 @@ strncpy(_obj->name, _name, DEBUG_NAME_LEN)
 #define debug_set_namef(_obj, _name, ...) 
 #define debug_set_name(_obj, _name) 
 #endif
+
+
+#define CAPS(_name) (HAL_CAPS_##_name && OS_CAPS_##_name)
+
+

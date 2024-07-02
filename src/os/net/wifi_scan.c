@@ -2,6 +2,9 @@
 #include "t3/log.h"
 
 
+#if CAPS(NET_WIFI)
+
+
 static void __default_config(wifi_scan_config_t *config) {
     config->scan_type = WIFI_SCAN_TYPE_ACTIVE;
     config->ssid = EMPTY_STR;
@@ -57,3 +60,5 @@ code_t wifi_scanner_update(wifi_scanner_t *scanner) {
 
     return hal_wifi_scanner_update(scanner);
 }
+
+#endif // NET_WIFI

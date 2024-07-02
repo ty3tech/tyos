@@ -84,7 +84,7 @@ code_t hal_sys_init() {
     uart_set_translate_crlf(uart0, false);
     uart_set_translate_crlf(uart1, false);
 
-#if OS_CAPS_NET_WIFI || OS_CAPS_NET_BLE
+#if CAPS(NET_WIFI)
     result = rp2_net_init();
 #endif
     

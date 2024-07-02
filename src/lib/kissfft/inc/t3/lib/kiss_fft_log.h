@@ -9,10 +9,10 @@
 #ifndef kiss_fft_log_h
 #define kiss_fft_log_h
 
-#define ERROR 1
-#define WARNING 2
-#define INFO 3
-#define DEBUG 4
+#define ERROR_LOG 1
+#define WARNING_LOG 2
+#define INFO_LOG 3
+#define DEBUG_LOG 4
 
 #define STRINGIFY(x) #x
 #define TOSTRING(x) STRINGIFY(x)
@@ -26,10 +26,10 @@
     fprintf(stderr, "\n")
 #endif
 
-#define KISS_FFT_ERROR(...) KISS_FFT_LOG_MSG(ERROR, __VA_ARGS__)
-#define KISS_FFT_WARNING(...) KISS_FFT_LOG_MSG(WARNING, __VA_ARGS__)
-#define KISS_FFT_INFO(...) KISS_FFT_LOG_MSG(INFO, __VA_ARGS__)
-#define KISS_FFT_DEBUG(...) KISS_FFT_LOG_MSG(DEBUG, __VA_ARGS__)
+#define KISS_FFT_ERROR(...) KISS_FFT_LOG_MSG(ERROR_LOG, __VA_ARGS__)
+#define KISS_FFT_WARNING(...) KISS_FFT_LOG_MSG(WARNING_LOG, __VA_ARGS__)
+#define KISS_FFT_INFO(...) KISS_FFT_LOG_MSG(INFO_LOG, __VA_ARGS__)
+#define KISS_FFT_DEBUG(...) KISS_FFT_LOG_MSG(DEBUG_LOG, __VA_ARGS__)
 
 
 

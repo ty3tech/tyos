@@ -152,10 +152,10 @@ void __menu_item_back() {
 }
 
 
-void *__menu_rotate(event_t *event, void *sender, void *args) {
+void *__menu_rotate(event_t *event, void *sender, void *args, void *state) {
     if (menu_state.menu_active) {
         if (menu_state.on_rotate != NULL && menu_state.on_rotate(rot->dir)) {
-            return;
+            return NULL;
         }
         
         // lcd_shift_cursor(lcd, rot->dir);
@@ -176,9 +176,11 @@ void *__menu_rotate(event_t *event, void *sender, void *args) {
     } else {
         menu_show();
     }
+
+    return NULL;
 }
 
-void *__menu_press(event_t *event, void *sender, void *args) {
+void *__menu_press(event_t *event, void *sender, void *args, void *state) {
     if (menu_state.menu_active) {
         menu_item_invoke(menu_state.active_menu->children[menu_state.selected_index], &menu_state);
         // if (menu_state.active_menu->children[menu_state.selected_index].action != NULL) {
@@ -193,10 +195,12 @@ void *__menu_press(event_t *event, void *sender, void *args) {
         menu_show();
     }
     // __cycle_menu();
+    return NULL;
 }
 
-void *__menu_release(event_t *event, void *sender, void *args) {
+void *__menu_release(event_t *event, void *sender, void *args, void *state) {
     debug("menu released");
+    return NULL;
 }
 
 void menu_hide() {
@@ -212,10 +216,11 @@ void menu_show() {
     __load_menu(&main_menu);
 }
 
-void *__on_syscomm_msg_receive(event_t *event, void *sender, void *args) {
+void *__on_syscomm_msg_receive(event_t *event, void *sender, void *args, void *state) {
     syscomm_msg_t *msg = (syscomm_msg_t *)args;
     
     debug("syscomm message received, type=%d", msg->type);
+    return NULL;
 }
 
 static bool __change_control_value(int delta) {
@@ -272,7 +277,7 @@ static void __init_main_menu() {
     menu_item_add_child(&main_menu, &__menu_exit);
 }
 
-static void *__prop_value_msg_handler(event_t *event, void *sender, void *args) {
+static void *__prop_value_msg_handler(event_t *event, void *sender, void *args, void *state) {
     syscomm_msg_prop_value_t *msg = (syscomm_msg_prop_value_t *)args;
     if (msg->base.is_response) {
         debug("prop value response received, prop_id=%i, value=%i", msg->prop_id, msg->pvalue);
@@ -309,6 +314,7 @@ static void *__prop_value_msg_handler(event_t *event, void *sender, void *args) 
         syscomm_msg_prop_value_get_rsp_init(&__msg_prop_value);
         syscomm_rsp(&sys.comm, &__msg_prop_value.base);
     }
+    return NULL;
 }
 
 static void __init_prop_values(void *state) {
@@ -326,7 +332,7 @@ static void __init_prop_values(void *state) {
     // }
 }
 
-static void *__get_props_msg_handler(event_t *event, void *sender, void *args) {
+static void *__get_props_msg_handler(event_t *event, void *sender, void *args, void *state) {
     syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
     if (msg->base.is_response) {
         debug("get props response received, initializing controls menu: groups=%i, props=", msg->prop_count, msg->prop_count);
@@ -360,6 +366,8 @@ static void *__get_props_msg_handler(event_t *event, void *sender, void *args) {
     } else {
         error(CODE_INVALID_DATA, "received get_props request instead of response");
     }
+
+    return NULL;
 }
 
 
@@ -373,7 +381,7 @@ code_t menu_init() {
     mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
     mod.comm_uart->config.use_rbufs = true;
     uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
-    irq_enable(&mod.comm_uart->irq);
+    irq_enable(mod.comm_uart->irq, NULL);
     
 
     debug("initializing lcd");
@@ -407,9 +415,9 @@ code_t menu_init() {
     pot_init(&mod.pot2, board_get_adc(sys.board, 1), 0, 1.0, NULL);
     pot_init(&mod.pot3, board_get_adc(sys.board, 2), 0, 1.0, NULL);
 
-    event_subscribe(&mod.rot.on_rotate, &__menu_rotate);
-    event_subscribe(&mod.rot.sw.on_pressed, &__menu_press);
-    event_subscribe(&mod.rot.sw.on_released, &__menu_release);
+    event_subscribe(&mod.rot.on_rotate, &__menu_rotate, NULL);
+    event_subscribe(&mod.rot.sw.on_pressed, &__menu_press, NULL);
+    event_subscribe(&mod.rot.sw.on_released, &__menu_release, NULL);
 
 
     // debug("GPIO claims available:");
@@ -422,7 +430,7 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
     *send = &mod.comm_uart->stream;
     *recv = &mod.comm_uart->stream;
 
-    event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_receive);
+    event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_receive, NULL);
     
     return CODE_SUCCESS;
 }
@@ -431,10 +439,11 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 syscomm_msg_ping_t __ping = {0};
 ticks_t __last_syscomm_msg = 0;
 
-static void *__error_msg_handler(event_t *event, void *sender, void *args) {
+static void *__error_msg_handler(event_t *event, void *sender, void *args, void *state) {
     syscomm_msg_error_t *msg = args;
     info("received error msg response to msg_i=%i", msg->req_msg_id);
     error(msg->error_code, msg->error_msg);
+    return NULL;
 }
 
 

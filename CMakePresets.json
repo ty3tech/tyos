@@ -25,9 +25,10 @@
             "name": "t3",
             "inherits": "default",
             "cacheVariables": {
-                "PICO_BOARD": "pico_w",
-                "HAL_BOARD": "rp2picow",
-                "MODULES_ENABLED": "rf_test",
+                "GTRPAL_PRESET": "t3",
+                "PICO_BOARD": "pico",
+                "HAL_BOARD": "rp2pico",
+                "MODULES_ENABLED": "menu",
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             }
         },

@@ -150,7 +150,8 @@
 			"opt.h": "c",
 			"debug.h": "c",
 			"rf.h": "c",
-			"i2c.h": "c"
+			"i2c.h": "c",
+			"cstdlib": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -183,7 +184,6 @@
 			"ms-vscode-remote.remote-ssh",
 			"timonwong.shellcheck",
 			"llvm-vs-code-extensions.vscode-clangd",
-			"charliermarsh.ruff",
 			"ms-vscode-remote.remote-ssh-edit",
 			"mads-hartmann.bash-ide-vscode",
 			"rogalmic.bash-debug",

@@ -1,7 +1,7 @@
 
 t3_add_hal_caps(
-    HAL_CAPS_WIFI
-    HAL_CAPS_BLE
+    HAL_CAPS_NET_WIFI
+    HAL_CAPS_NET_BLE
 )
 
 t3_add_mods(
