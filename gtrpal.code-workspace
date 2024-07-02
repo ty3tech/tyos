@@ -192,7 +192,8 @@
 			"josetr.cmake-language-support-vscode",
 			"cheshirekow.cmake-format",
 			"dan-c-underwood.arm",
-			"mgesbert.python-path"
+			"mgesbert.python-path",
+			"mikhail-arkhipov.armassemblyeditor"
 		]
 	}
 }
