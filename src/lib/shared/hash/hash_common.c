@@ -28,7 +28,7 @@ static hashtable_config_t __def_config = {0};
 
 void hashtable_config_init(hashtable_config_t *self) {
     self->key_type = HASHTABLE_KEY_PTR;
-    self->key_strategy = HASHTABLE_KEY_STRATEGY_CHAINING;
+    self->key_strategy = HASHTABLE_KEY_STRATEGY_LINEAR_PROBE;
     self->key_comparer = NULL;
     self->key_hasher = HASHTABLE_DEF_HASH_FN;
     self->impl_flags = HASHTABLE_DEF_FLAGS;

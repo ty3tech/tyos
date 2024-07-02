@@ -268,7 +268,9 @@ static void __replace_alloc(void *ptr, void *new_alloc, len_t new_size) {
             }
         }
     } else {
-        error(CODE_KEY_NOT_FOUND, "!! failed to find allocation for key %p", ptr);
+        if (!hashtable_try_get(&__allocs, key, (void**)&alloc) && alloc != NULL) {
+            fatal(CODE_KEY_NOT_FOUND, "!! failed to find allocation for key %p", ptr);            
+        }
     }
     
 }

@@ -133,7 +133,7 @@ static int __key_compare(ht* table, void *a, void *b) {
 static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_entry **out_prev) {
     if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
         ht_entry *entry = &table->entries[index];
-        out_prev = NULL;
+        *out_prev = NULL;
         *out_index = index;
         while (entry != NULL) {
             if (entry->key == NULL) {
@@ -145,7 +145,7 @@ static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_
     } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
         *out_index = index;
         while (table->entries[*out_index].key != NULL) {
-            *out_index++;
+            (*out_index)++;
 
             if (*out_index == index) {
                 // we've looped around and found no empty slots
@@ -166,14 +166,14 @@ static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_
     return NULL;
 }
 
-static ht_entry* __ht_find(ht* table, void *key, size_t *out_index) {
+static ht_entry* __ht_find(ht* table, ht_entry* entries, size_t capacity, void *key, size_t *out_index) {
     // AND hash with capacity-1 to ensure it's within entries array.
     uint64_t hash = hash_key(table, key);
-    size_t index = (size_t)(hash & (uint64_t)(table->capacity - 1));
+    size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
     *out_index = index;
 
     if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-        ht_entry *entry = &table->entries[index];
+        ht_entry *entry = &entries[index];
         while (entry != NULL && entry->key != NULL) {
             if (__key_compare(table, key, entry->key) == 0) {
                 return entry;
@@ -183,15 +183,15 @@ static ht_entry* __ht_find(ht* table, void *key, size_t *out_index) {
     } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
         // Loop till we find an empty entry.
         size_t start = index;
-        while (table->entries[index].key != NULL) {
-            if (__key_compare(table, key, table->entries[index].key) == 0) {
+        while (1) { //(entries[index].key != NULL) {
+            if (__key_compare(table, key, entries[index].key) == 0) {
                 // Found key, return value.
                 *out_index = index;
-                return &table->entries[index];
+                return &entries[index];
             }
             // Key wasn't in this slot, move to next (linear probing).
             index++;
-            if (index >= table->capacity) {
+            if (index >= capacity) {
                 // At end of entries array, wrap around.
                 index = 0;
             }
@@ -211,7 +211,7 @@ static ht_entry* __ht_find(ht* table, void *key, size_t *out_index) {
 }
 
 void* ht_get(ht* table, void *key) {
-    ht_entry *entry = __ht_find(table, key, NULL);
+    ht_entry *entry = __ht_find(table, table->entries, table->capacity, key, NULL);
 
     if (entry != NULL) {
         return entry->value;
@@ -222,7 +222,7 @@ void* ht_get(ht* table, void *key) {
 
 bool ht_remove(ht* table, void *key) {
     size_t index;
-    ht_entry *entry = __ht_find(table, key, &index);
+    ht_entry *entry = __ht_find(table, table->entries, table->capacity, key, &index);
     if (entry != NULL) {
         if (entry->key != NULL) {
             if (table->config->key_type != HASHTABLE_KEY_PTR) {
@@ -271,14 +271,15 @@ bool ht_remove(ht* table, void *key) {
 }
 
 bool ht_contains(ht* table, void *key) {
-    return __ht_find(table, key, NULL) != NULL;
+    return __ht_find(table, table->entries, table->capacity, key, NULL) != NULL;
 }
 
 // Internal function to set an entry (without expanding table).
 static void *ht_set_entry(ht *table, void *key, void* value, 
     ht_entry* entries, size_t capacity, bool allow_overwrite, bool allow_insert, size_t *plen) {
     size_t index;
-    ht_entry *entry = __ht_find(table, key, &index);
+    // TODO::
+    ht_entry *entry = __ht_find(table, entries, capacity, key, &index);
 
     if (entry != NULL) {
         if (!allow_overwrite) {
@@ -327,10 +328,10 @@ static void *ht_set_entry(ht *table, void *key, void* value,
         return NULL;
     }
 
-    if (index > table->capacity) {
+    if (index > capacity) {
         // we've got a bad index, or no index... re-hash key and try again
         uint64_t hash = hash_key(table, key);
-        index = (size_t)(hash & (uint64_t)(table->capacity - 1));
+        index = (size_t)(hash & (uint64_t)(capacity - 1));
     }
 
     size_t new_index;
@@ -340,6 +341,9 @@ static void *ht_set_entry(ht *table, void *key, void* value,
     if (empty == NULL) {
         // table needs to be expanded
         if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+            if (prev == NULL) {
+                fatal(CODE_ERROR, "creating orphaned entry");
+            }
             // alloc new entry at end of chain
             empty = table->config->mem->alloc(sizeof(ht_entry));
             if (empty == NULL) {
@@ -354,7 +358,7 @@ static void *ht_set_entry(ht *table, void *key, void* value,
                 // TODO: ERROR we should never reach this state...
                 entries[index] = *empty;
             }
-        } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+        } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
             if (__ht_expand(table)) {
                 // expand table and retry
                 return ht_set_entry(table, key, value, table->entries, table->capacity, allow_overwrite, allow_insert, plen);
