@@ -262,9 +262,10 @@ static void __init_audio_player(playback_source_t *source)
 //     return input_adc_get_value(app_ref->pot3);
 // }
 
-void *__on_syscomm_msg_received(event_t *event, void *sender, void *args) {
+void *__on_syscomm_msg_received(event_t *event, void *sender, void *args, void *state) {
     syscomm_msg_t *msg = (syscomm_msg_t*)args;
     debug("received syscomm msg type=%i", msg->type);
+    return NULL;
 }
 
 code_t digihell_get_streams(stream_t **send, stream_t **recv) {
@@ -358,7 +359,7 @@ code_t digihell_init()
 
     // analyze_spectrum_loop();
 
-    event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_received);
+    event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_received, NULL);
     
     // debug("GPIO claims available:");
     // hw_claim_print(&sys.board->gpio_claims, false, true);
