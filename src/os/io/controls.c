@@ -34,7 +34,7 @@ void ctrl_mgr_update(stopwatch_t *clock) {
 
 void __ctrl_reg(ctrl_t *ctrl) {
     ctrl->id = __next_id++; // TODO: could we use __next_id as the count of controls too? what if ctrls get disposed?
-    ctrl_mgr.ctrls = trealloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * ctrl_mgr.nctrls + 1);
+    ctrl_mgr.ctrls = mem.realloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * (ctrl_mgr.nctrls + 1));
 
     // if (ctrl_mgr.ctrls == NULL) {
     //     ctrl_mgr.ctrls = talloc(sizeof(ctrl_t*));

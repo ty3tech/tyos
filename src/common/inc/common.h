@@ -72,17 +72,17 @@ extern void add_startup_task(void(*task)(void), priority_t priority, char *name)
 
 #ifdef DEBUG
 #define DEBUG_NAME_LEN 32
-typedef char debug_name_t[DEBUG_NAME_LEN];
+typedef char debug_name_t[32];
 #define debug_name(_name) debug_name_t _name
-#define debug_set_namef(_obj, _name, ...) \
-sprintf(_obj->name, _name, __VA_ARGS__)
-#define debug_set_name(_event, _name) \
-strncpy(_obj->name, _name, DEBUG_NAME_LEN)
+#define debug_name_setf(_obj, _name, ...) \
+sprintf(_obj, _name, __VA_ARGS__)
+#define debug_name_set(_obj, _name) \
+strncpy(_obj, _name, DEBUG_NAME_LEN)
 
 #else // RELEASE
 #define debug_name(_name) 
-#define debug_set_namef(_obj, _name, ...) 
-#define debug_set_name(_obj, _name) 
+#define debug_name_setf(_obj, _name, ...) 
+#define debug_name_set(_obj, _name) 
 #endif
 
 

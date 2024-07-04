@@ -4,13 +4,14 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 12000
+#define __STATIC_MEM_ALLOCD 13320
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 
 
 #if TRACK_ALLOCS
 #define TRACK_ALLOC_BEFORE 1
+#define TRACK_LARGEST_ALLOC 0
 
 static void *__std_realloc(void *ptr, len_t size) {
     if (ptr == NULL) {
@@ -37,11 +38,11 @@ allocator_t alloc_os = {
 };
 
 allocator_t mem = {
-    .alloc = malloc,
-    .free = free,
-    .realloc = realloc,
-    .calloc = calloc,
-    .strdup = strdup,
+    .alloc = talloc,
+    .free = tfree,
+    .realloc = trealloc,
+    .calloc = tcalloc,
+    .strdup = tstrdup,
 };
 
 
@@ -64,7 +65,9 @@ static len_t __free_count_frame = 0;
 static int __alloc_frame = 0;
 static int __free_frame = 0;
 
+#if TRACK_LARGEST_ALLOC
 mem_alloc_t *__largest_alloc = NULL;
+#endif
 static int __last_frame_available;
 
 void mem_set_def_allocator(allocator_t *allocator) {
@@ -91,34 +94,11 @@ void __print_allocs_summary() {
         __alloc_count_frame - __free_count_frame, __alloc_frame - __free_frame,
         __alloc_count_total, __alloc_total, 
         __free_count_total, __free_total,
-        __alloc_count_total - __free_count_total, __alloc_total - __free_total, 
-        __largest_alloc->ptr, __largest_alloc->size, __largest_alloc->time);
-
-
-    // info("\r\n::FRAME ALLOCATIONS::");
-    // indent(1);
-    // // info("frame alloc count: %i, free count: %i, active count: %i", __alloc_count_frame, __free_count_frame, __alloc_count_frame - __free_count_frame);
-    // // info("frame alloc: %i, frame freed: %i, frame cur: %i", __alloc_frame, __free_frame, __alloc_frame - __free_frame);
-    //     info("frame count: %i allocs", __alloc_count_frame - __free_count_frame);
-    //     info("frame alloc[%i]: %i bytes", __alloc_count_frame, __alloc_frame);
-    //     info("frame freed[%i]: %i bytes", __free_count_frame, __free_frame);
-    // indent(-1);
-    // info("::TOTAL ALLOCATIONS::");
-    // indent(1);
-    // // info("total alloc count: %i, free count: %i, active count: %i", __alloc_count_total, __free_count_total, __alloc_count_total - __free_count_total);
-    // // info("total alloc: %i, total freed: %i, total cur: %i", __alloc_total, __free_total, __alloc_total - __free_total);
-    //     info("total count: %i allocs", __alloc_count_total - __free_count_total);
-    //     info("total alloc[%i]: %i bytes", __alloc_count_total, __alloc_total);
-    //     info("total freed[%i]: %i bytes", __free_count_total, __free_total);
-    // indent(-1);
-    // if (__largest_alloc != NULL) {
-    //     info("::LARGEST ALLOCATION::");
-    //     indent(1);
-    //     info("ptr: %p, size: %i, time: %lu", __largest_alloc->ptr, __largest_alloc->size, __largest_alloc->time);
-    //     indent(-1);
-    //     info("\r\n");
-    // }
-    // indent(-1);
+        __alloc_count_total - __free_count_total, __alloc_total - __free_total
+#if TRACK_LARGEST_ALLOC
+        , __largest_alloc->ptr, __largest_alloc->size, __largest_alloc->time
+#endif
+    );
 }
 
 static void __print_allocs() {
@@ -166,6 +146,7 @@ static void __mem_error(code_t code, char *msg, ...) {
 #endif
 }
 
+#if TRACK_LARGEST_ALLOC
 static mem_alloc_t *__find_largest_alloc() {
     if (__largest_alloc == NULL) {
         len_t key_count;
@@ -189,15 +170,19 @@ static mem_alloc_t *__find_largest_alloc() {
     }
     return __largest_alloc;
 }
+#endif
 
 static void __init_alloc_tracking() {
+    if (hashtable_is_initialized(&__allocs)) {
+        return;
+    }
     hashtable_config_t config = hashtable_config_default();
-    config.name = "mem_allocs";
+    debug_name_set(config.name, "mem_allocs");
     config.key_type = HASHTABLE_KEY_PTR;
     config.mem = &alloc_std;
     hashtable_init(&__allocs, &config);
+    mem_set_def_allocator(&alloc_os);
 }
-
 STARTUP_TASK(__init_alloc_tracking, 1);
 
 static void __track_alloc(void *ptr, len_t size) {
@@ -220,9 +205,11 @@ static void __track_alloc(void *ptr, len_t size) {
     alloc->time = get_ticks();
 
     if (hashtable_insert(&__allocs, key, alloc) == CODE_SUCCESS) {
+#if TRACK_LARGEST_ALLOC
         if (__largest_alloc == NULL || alloc->size > __largest_alloc->size) {
             __largest_alloc = alloc;
         }
+#endif
     } else {
         if (hashtable_insert(&__allocs, key, alloc) == CODE_SUCCESS) {
             panic("oops!");
@@ -272,9 +259,11 @@ static void __replace_alloc(void *ptr, void *new_alloc, len_t new_size) {
             alloc->time = get_ticks();
 
             if (hashtable_insert(&__allocs, new_key, alloc) == CODE_SUCCESS) {
+#if TRACK_LARGEST_ALLOC
                 if (__largest_alloc == NULL || alloc->size > __largest_alloc->size) {
                     __largest_alloc = alloc;
                 }
+#endif
             } else {
                 if (hashtable_insert(&__allocs, new_key, alloc) == CODE_SUCCESS) {
                     panic("my bad!");
@@ -306,12 +295,14 @@ static void __free_alloc(void *ptr, bool force) {
         __free_frame += alloc->size;
 
         if (hashtable_remove(&__allocs, ptr) == CODE_SUCCESS) {
+#if TRACK_LARGEST_ALLOC
             if (__largest_alloc != NULL && __largest_alloc->ptr == ptr) {
                 __largest_alloc = NULL;
 
                 // find next largest alloc?
                 __find_largest_alloc();
             }
+#endif
         } else {
             if (force) {
                 __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", ptr);
@@ -336,9 +327,9 @@ static void __free_alloc(void *ptr, bool force) {
 #endif
 
 // __attribute__((malloc, malloc(tfree, 1)))
-__malloc_like __result_use_check __alloc_size(1) _NOTHROW
+// __malloc_like __result_use_check __alloc_size(1) _NOTHROW
 void *talloc(len_t size) {
-    if (size == 0) {
+    if (size == 0) { 
         return NULL;
     }
 #if TRACK_ALLOCS
@@ -354,10 +345,6 @@ void *talloc(len_t size) {
     } else {
         __mem_error(CODE_ALLOC_FAIL, "failed to allocate %i bytes", size);
         panic("failed to allocate %i bytes", size);
-    }
-
-    if (result == (void*)0x20012084) {
-        debug("allocd 0x20012084");
     }
 
 #if TRACK_ALLOCS
@@ -388,9 +375,6 @@ void *try_free(void *obj) {
 
 void tfree(void *obj) {
     if (obj != NULL) {
-        if (obj == (void*)0x20012084) {
-            debug("freeing 0x20012084");
-        }
 #if TRACK_ALLOCS
         __free_alloc(obj, true);
 #else

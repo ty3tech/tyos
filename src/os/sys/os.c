@@ -165,15 +165,16 @@ static int __startup_task_count = 0;
 
 void add_startup_task(void(*task)(void), priority_t priority, char *name) {
     if (__startup_tasks == NULL) {
-        mem_set_def_allocator(&alloc_std);
-        __startup_tasks = linked_list_create(16, true);
+        __startup_tasks = alloc_std.alloc(sizeof(linked_list_t));
+        __startup_tasks->base.mem = &alloc_std;
         if (__startup_tasks == NULL) {
             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
             return;
         }
+        linked_list_init(__startup_tasks, 16, true);
     }
 
-    startup_task_t *task_entry = malloc(sizeof(startup_task_t));
+    startup_task_t *task_entry = alloc_std.alloc(sizeof(startup_task_t));
     if (task_entry == NULL) {
         raise_error_msg("failed to allocate memory for startup task");
         return;
@@ -216,13 +217,12 @@ static void __run_startup_tasks() {
         debug("executing startup task %i '%s' with priority %d", i, task->name, task->priority);
         task->task();
         item = item->next;
-        free(task);
+        alloc_std.free(task);
         i++;
     }
 
     linked_list_dispose(__startup_tasks);
     __startup_tasks = NULL;
-    mem_set_def_allocator(&alloc_os);
 
     debug("startup tasks completed, executed %i", i);
 }

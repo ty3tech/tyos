@@ -32,6 +32,7 @@ typedef struct __container {
     container_size_tr count;
     struct __container_item *items;
     mlen_t item_size;
+    allocator_t *mem;
 } container_t;
 
 // TODO: lowest level list item that can be reused and expanded in other list types?

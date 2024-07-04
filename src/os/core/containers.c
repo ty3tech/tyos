@@ -6,6 +6,9 @@ void container_init(container_t *self, mlen_t item_size) {
     self->count = 0;
     self->flags = 0;
     self->items = NULL;
+    if (self->mem == NULL) {
+        self->mem = &mem;
+    }
 }
 
 void container_item_reset(container_item_t *item) {
@@ -27,7 +30,7 @@ bool container_expand(container_t *self, volatile container_size_tr new_size) {
         }
 
         new_size = clampu32(new_size, 0, MAX_INT_VALUE(self->item_size));
-        void *new_items = mem.realloc(self->items, self->item_size *  new_size);
+        void *new_items = self->mem->realloc(self->items, self->item_size *  new_size);
 
         if (new_items != NULL) {
             self->items = new_items;

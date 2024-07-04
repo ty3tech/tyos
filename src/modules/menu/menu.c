@@ -61,16 +61,16 @@ rot_ctrl_t *rot;
 char __titlef[24];
 
 
-void __clear_menu() {
+static void __clear_menu() {
     lcd_clear(lcd);
 }
 
-void __print_menu_item(menu_item_t *item, int row) {
+static void __print_menu_item(menu_item_t *item, int row) {
     sprintf(__titlef, "%i.%s\0", item->index, item->title);
     lcd_insert(lcd, row, 1, __titlef, true);
 }
 
-void __scroll_menu(int dir) {
+static void __scroll_menu(int dir) {
     if (dir == 0) {
         return;
     }
@@ -88,7 +88,7 @@ void __scroll_menu(int dir) {
 }
 
 
-void __select_menu_item(int index) {
+static void __select_menu_item(int index) {
     int offset = menu_state.selected_index - menu_state.menu_scroll;
     lcd_insert(lcd, offset, 0, " ", true);
 
@@ -107,7 +107,7 @@ void __select_menu_item(int index) {
     }
 }
 
-void __load_menu(menu_item_t *menu) {
+static void __load_menu(menu_item_t *menu) {
     lcd_clear(lcd);
 
     menu_state.active_menu = menu;
@@ -135,12 +135,12 @@ void __load_menu(menu_item_t *menu) {
 }
 
 
-void __menu_item_close(menu_item_t *self) {
+static void __menu_item_close(menu_item_t *self) {
     menu_state.menu_active = false;
     lcd_set_display(lcd, false, false, false);
 }
 
-void __menu_item_back() {
+static void __menu_item_back() {
     menu_nav_back(&menu_state);
     // debug("back pressed");
     // menu_state.on_rotate = NULL;
@@ -152,7 +152,7 @@ void __menu_item_back() {
 }
 
 
-void *__menu_rotate(event_t *event, void *sender, void *args, void *state) {
+static void *__menu_rotate(event_t *event, void *sender, void *args, void *state) {
     if (menu_state.menu_active) {
         if (menu_state.on_rotate != NULL && menu_state.on_rotate(rot->dir)) {
             return NULL;
@@ -180,7 +180,7 @@ void *__menu_rotate(event_t *event, void *sender, void *args, void *state) {
     return NULL;
 }
 
-void *__menu_press(event_t *event, void *sender, void *args, void *state) {
+static void *__menu_press(event_t *event, void *sender, void *args, void *state) {
     if (menu_state.menu_active) {
         menu_item_invoke(menu_state.active_menu->children[menu_state.selected_index], &menu_state);
         // if (menu_state.active_menu->children[menu_state.selected_index].action != NULL) {
@@ -198,7 +198,7 @@ void *__menu_press(event_t *event, void *sender, void *args, void *state) {
     return NULL;
 }
 
-void *__menu_release(event_t *event, void *sender, void *args, void *state) {
+static void *__menu_release(event_t *event, void *sender, void *args, void *state) {
     debug("menu released");
     return NULL;
 }
@@ -216,7 +216,7 @@ void menu_show() {
     __load_menu(&main_menu);
 }
 
-void *__on_syscomm_msg_receive(event_t *event, void *sender, void *args, void *state) {
+static void *__on_syscomm_msg_receive(event_t *event, void *sender, void *args, void *state) {
     syscomm_msg_t *msg = (syscomm_msg_t *)args;
     
     debug("syscomm message received, type=%d", msg->type);

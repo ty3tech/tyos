@@ -10,6 +10,12 @@
 
 
 #define MSG_BUF_SIZE 256
+static byte_t __serializer_buf[MSG_BUF_SIZE];
+static bytes_t __serializer_data = {
+    .allocd = false,
+    .size = MSG_BUF_SIZE,
+    .buf = __serializer_buf
+};
 #define MSG_WRAPPER_DATATYPE DATATYPE_UINT32
 const static id32_t __magic_header = 0x97b3e6f2;
 const static id32_t __magic_footer = 0x3b94d5a7;
@@ -229,7 +235,7 @@ static void __syscomm_msg_reg_init() {
     // we will need the serializer initialized to calculate msg sizes
     // TODO: define total msg type count somewhere
     hashtable_config_t config = hashtable_config_default();
-    config.name = "syscomm_reg";
+    debug_name_set(config.name, "syscomm_reg");
     config.key_type = HASHTABLE_KEY_INT;
     config.key_size = sizeof(id32_t);
     config.size_hint = 16;
@@ -400,7 +406,7 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
     comm->send = send;
     comm->recv = recv;
 
-    serializer_init(&__msg_serializer, NULL, sys.comm.recv, sys.comm.send);
+    serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
 
     // TODO: sort out these options (non-async, IRQ, etc.)
     // if (comm->use_irq_receive && comm->recv->irq_rx != NULL) {

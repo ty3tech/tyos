@@ -89,6 +89,7 @@ void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_t
     if (!hashtable_is_initialized(&self->events)) {
         hashtable_config_t config = hashtable_config_default();
         config.key_type = key_type;
+        debug_name_set(config.name, "event_manager");
         hashtable_init(&self->events, &config);
     }
 }

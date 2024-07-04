@@ -186,10 +186,10 @@ static void __validate_table(ht *table, ht_entry* entries, size_t capacity) {
     table->config->mem->free(keys);
 }
 
-static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_entry **out_prev) {
+static ht_entry *__ht_find_empty(ht *table, ht_entry* entries, size_t index, size_t *out_index, ht_entry **out_prev) {
     size_t start_index = index;
     if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-        ht_entry *entry = &table->entries[index];
+        ht_entry *entry = &entries[index];
         *out_prev = NULL;
         *out_index = index;
         while (entry != NULL) {
@@ -201,7 +201,7 @@ static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_
         }
     } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
         *out_index = index;
-        while (table->entries[*out_index].key != NULL) {
+        while (entries[*out_index].key != NULL) {
             (*out_index)++;
 
             if (*out_index == index) {
@@ -214,8 +214,8 @@ static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_
                 *out_index = 0;
             }
         }
-        *out_prev = (*out_index) > 0 ? &table->entries[(*out_index) - 1] : &table->entries[table->capacity - 1];
-        return &table->entries[*out_index];
+        *out_prev = (*out_index) > 0 ? &entries[(*out_index) - 1] : &entries[table->capacity - 1];
+        return &entries[*out_index];
     } else {
         // TODO: ERROR
     }
@@ -326,7 +326,7 @@ bool ht_remove(ht* table, void *key) {
             }
         }
 
-        __validate_table(table, table->entries, table->capacity);
+        // __validate_table(table, table->entries, table->capacity);
         
         return true;
     }
@@ -344,7 +344,7 @@ static void *ht_set_entry(ht *table, void *key, void* value,
     size_t index;
     ht_entry *entry = __ht_find(table, entries, capacity, key, &index);
 
-    debug("ht[%s] set_entry: key=%x, index=%i, table_len=%i", table->config->name, key, index, table->length);
+    // debug("ht[%s] set_entry: key=%x, index=%i, table_len=%i", table->config->name, key, index, table->length);
 
     if (entry != NULL) {
         if (!allow_overwrite) {
@@ -392,7 +392,7 @@ static void *ht_set_entry(ht *table, void *key, void* value,
 
     size_t new_index;
     ht_entry *prev = NULL;
-    ht_entry *empty = __ht_find_empty(table, index, &new_index, &prev);
+    ht_entry *empty = __ht_find_empty(table, entries, index, &new_index, &prev);
 
     if (empty == NULL) {
         // table needs to be expanded
@@ -437,9 +437,8 @@ static void *ht_set_entry(ht *table, void *key, void* value,
     
     if (plen != NULL) { // indicates we are expanding the table
         (*plen)++;
+        // __validate_table(table, entries, capacity);
     }
-
-    __validate_table(table, entries, capacity);
 
     return key;
 }

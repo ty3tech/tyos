@@ -361,7 +361,7 @@ void *linked_list_pop(linked_list_t *list, item_flags_tr *out_flags) {
 
 void container_dispose(container_t *container) {
     if (container->items != NULL) {
-        mem.free(container->items);
+        container->mem->free(container->items);
         container->items = NULL;
     }
 }
@@ -376,6 +376,6 @@ void linked_list_dispose(linked_list_t *list) {
     //     mem.free(item);
     //     item = next;
     // }
-    mem.free(list);
+    list->base.mem->free(list);
 }
 
