@@ -26,7 +26,7 @@ code_t hashtable_init(hashtable_t *self, hashtable_config_t *config) {
     // copy config settings
     self->config = *config;
     if (self->config.mem == NULL) {
-        self->config.mem = def_allocator;
+        self->config.mem = &mem;
     }
     ht_init(&self->impl, &self->config);
     
@@ -46,6 +46,7 @@ code_t hashtable_set(hashtable_t *self, void *key, void *value) {
             }
             // TODO: cache new key
         }
+        return CODE_SUCCESS;
     }
     return CODE_ERROR;
 }
@@ -125,13 +126,13 @@ int hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable) {
     }
 }
 
-// TODO: keey a cache of keys and values to avoid reallocating every time
+// TODO: keep a cache of keys and values to avoid reallocating every time
 void **hashtable_keys(hashtable_t *self, len_t *out_count) {
     *out_count = hashtable_count(self);
     return (void **)ht_get_keys(&self->impl);
 }
 
-// TODO: keey a cache of keys and values to avoid reallocating every time
+// TODO: keep a cache of keys and values to avoid reallocating every time
 void **hashtable_values(hashtable_t *self, len_t *out_count) {
     *out_count = hashtable_count(self);
     return (void **)ht_get_values(&self->impl);

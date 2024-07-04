@@ -30,10 +30,11 @@ static serialized_fields_t *__get_fields(syscomm_msg_t *msg) {
 static code_t __dispose(syscomm_msg_t *msg) {
 }
 
-static __attribute__((constructor)) void __syscomm_msg_reg() {
+static void __syscomm_msg_reg() {
     syscomm_msg_~[name]~_t self = {0};
     syscomm_msg_register(&__msg_reg, &self);
 }
+STARTUP_TASK(__syscomm_msg_reg, 250)
 
 void syscomm_msg_~[name]~_init(syscomm_msg_~[name]~_t *self~[init_args]~) {
     syscomm_msg_init(&self->base, &SYSCOMM_MSG_~[^name]~, self);

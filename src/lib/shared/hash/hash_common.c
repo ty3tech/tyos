@@ -32,7 +32,7 @@ void hashtable_config_init(hashtable_config_t *self) {
     self->key_comparer = NULL;
     self->key_hasher = HASHTABLE_DEF_HASH_FN;
     self->impl_flags = HASHTABLE_DEF_FLAGS;
-    self->mem = def_allocator;
+    self->mem = &mem;
     self->flags = HASHTABLE_FLAG_NONE;
     self->size_hint = 0;
 }

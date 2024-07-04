@@ -302,6 +302,11 @@ __attribute__((interrupt("IRQ"))) static void __uart1_irq_handler() {
 
 
 void __uart_irq_init(uart_t *self) {
+    self->irq = board_get_irq_type(sys.board, IRQ_TYPE_UART, self->inst_num);
+
+    self->stream.irq_rx = self->irq;
+    self->stream.irq_tx = self->irq;
+
     // uart_inst_t *inst = self->impl;
     // irq_init(&self->irq_rx, UART_IRQ(self->inst_num), IRQ_TYPE_UART_RX, UART_IRQ_HANDLER(self->inst_num));
     // self->irq_rx.impl = self;
@@ -418,9 +423,6 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     }
 
     __uart_irq_init(self);
-
-    self->stream.irq_rx = self->irq;
-    self->stream.irq_tx = self->irq;
 
     return CODE_SUCCESS;
 }

@@ -127,9 +127,10 @@ static syscomm_msg_def_t __msg_def = {
 };
 
 
-static __attribute__((constructor)) void __syscomm_msg_reg() {
+static void __syscomm_msg_reg() {
     syscomm_msg_register_def(&__msg_def);
 }
+STARTUP_TASK(__syscomm_msg_reg, 250)
 
 syscomm_msg_get_props_t *syscomm_msg_get_props_req_create() {
     syscomm_msg_get_props_t *self = talloc(sizeof(syscomm_msg_get_props_t));

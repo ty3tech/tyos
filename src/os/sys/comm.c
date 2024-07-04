@@ -221,7 +221,7 @@ static bool __validate(code_t code) {
     }
 }
 
-__attribute__((constructor)) static void __syscomm_msg_reg_init() {
+static void __syscomm_msg_reg_init() {
     if (hashtable_is_initialized(&__syscomm_msg_reg)) {
         return;
     }
@@ -229,12 +229,15 @@ __attribute__((constructor)) static void __syscomm_msg_reg_init() {
     // we will need the serializer initialized to calculate msg sizes
     // TODO: define total msg type count somewhere
     hashtable_config_t config = hashtable_config_default();
+    config.name = "syscomm_reg";
     config.key_type = HASHTABLE_KEY_INT;
     config.key_size = sizeof(id32_t);
     config.size_hint = 16;
     hashtable_init(&__syscomm_msg_reg, &config);
     debug("syscomm msg registry initialized");
 }
+STARTUP_TASK(__syscomm_msg_reg_init, 10)
+
 
 static len_t __calc_msg_size(syscomm_msg_def_t *def, syscomm_msg_t *msg) {
     len_t size = MSG_WRAPPER_SIZE + serialized_fields_size(&__syscomm_msg_fields);
@@ -380,6 +383,13 @@ void syscomm_init(syscomm_t *comm) {
     __ack.ack_msg_id = 0;
     event_init(&comm->on_msg_receive);
     event_manager_init(&comm->rx_events, HASHTABLE_KEY_INT);
+
+    len_t len;
+    void **keys = hashtable_keys(&__syscomm_msg_reg, &len);
+    for (len_t i = 0; i < len; i++) {
+        syscomm_msg_def_t *def = hashtable_get(&__syscomm_msg_reg, keys[i]);
+        debug("syscomm msg def: type=%i, name=%s", *def->msg_type, def->name);
+    }
 }
 
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {

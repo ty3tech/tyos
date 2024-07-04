@@ -17,8 +17,8 @@
 
 
 extern allocator_t mem;
-extern allocator_t mem_std;
-extern allocator_t *def_allocator;
+extern allocator_t alloc_std;
+extern allocator_t alloc_os;
 
 extern equality_comparer_t compare_by_ref;
 extern equality_comparer_t compare_by_val;
@@ -50,6 +50,8 @@ extern void info(char *msg, ...);
 extern void warn(char *msg, ...);
 extern code_t error(code_t code, char *msg, ...);
 extern code_t fatal(code_t code, char *msg, ...);
+
+extern void add_startup_task(void(*task)(void), priority_t priority, char *name);
 
 #define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
 #define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE
@@ -93,3 +95,9 @@ strncpy(_obj->name, _name, DEBUG_NAME_LEN)
 #define MOD_CFG(_name) CFG_MOD_##_name
 
 #define CFG(_name) (MOD_CFG(_name) || USR_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
+
+#define STARTUP_TASK(_task, _pri) \
+__attribute__((constructor)) \
+static void __add_startup_task_##_task() { \
+    add_startup_task(_task, _pri, #_task); \
+}

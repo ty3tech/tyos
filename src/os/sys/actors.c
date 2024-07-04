@@ -248,9 +248,8 @@ actor_msg_t *actor_msg_compose() {
 
 
 //======== INITIALIZATION ==================
-__attribute__((constructor))
-static void __init_actors() {
 #if CFG_USR_ACTORS_ENABLED
+static void __init_actors() {
     debug("initializing actors");
     
     hashtable_config_t hash_config = {
@@ -283,7 +282,7 @@ static void __init_actors() {
     // along-side the base item struct? this would allow us to avoid the need for a separate
     // list of objects to use as values for the list items.
     // maybe dynamically using runtime_info?
-    __messages = talloc(ACTOR_MSG_SIZE * INIT_MSG_COUNT);
+    __messages = mem.alloc(ACTOR_MSG_SIZE * INIT_MSG_COUNT);
     pool_init(&__msg_pool, INIT_MSG_COUNT);
     for (i = 0; i < __msg_pool.base.count; i++) {
         actor_msg_t *msg = &__messages[i];
@@ -291,5 +290,6 @@ static void __init_actors() {
         __msg_pool.base.items[i].value = msg;
         msg->flags = 0;
     }
-#endif
 }
+STARTUP_TASK(__init_actors, 100)
+#endif

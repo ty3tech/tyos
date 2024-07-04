@@ -21,8 +21,11 @@ code_t event_subscribe(event_t *event, event_callback_t callback, void *state) {
         return error(CODE_NULL_REF, "event_subscribe called with NULL ref");
     }
 
-    event->subscriptions = trealloc(event->subscriptions, sizeof(event_subscription_t) * (event->subscriber_count + 1));
-
+    if (event->subscriptions == NULL) {
+        event->subscriptions = mem.alloc(sizeof(event_subscription_t));
+    } else {
+        event->subscriptions = mem.realloc(event->subscriptions, sizeof(event_subscription_t) * (event->subscriber_count + 1));
+    }
     event->subscriptions[event->subscriber_count].callback = callback;
     event->subscriptions[event->subscriber_count].state = state;
     event->subscriber_count++;

@@ -19,20 +19,31 @@ void container_item_init(container_item_t *item, void *container, void *value) {
     item->value = value;
 }
 
-bool container_expand(container_t *self, container_size_tr new_size) {
-    if (has_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND)) {
+bool container_expand(container_t *self, volatile container_size_tr new_size) {
+    if (self->count == 0 || has_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND)) {
         container_size_tr prev_size = self->count;
         if (new_size == 0) {
             new_size = prev_size * 2;
         }
-        container_size_tr new_size = clampu32(new_size, 0, MAX_INT_VALUE(self->item_size));
-        if (try_realloc((void **)&self->items, self->item_size * new_size)) {
+
+        new_size = clampu32(new_size, 0, MAX_INT_VALUE(self->item_size));
+        void *new_items = mem.realloc(self->items, self->item_size *  new_size);
+
+        if (new_items != NULL) {
+            self->items = new_items;
             self->count = new_size;
             for (container_size_tr i = prev_size; i < new_size; i++) {
                 container_item_init(self->items + (i * self->item_size), self, NULL);
             }
             return true;
         }
+        // if (try_realloc((void **)&self->items, self->item_size * new_size)) {
+        //     self->count = new_size;
+        //     for (container_size_tr i = prev_size; i < new_size; i++) {
+        //         container_item_init(self->items + (i * self->item_size), self, NULL);
+        //     }
+        //     return true;
+        // }
     }
     return false;
 }

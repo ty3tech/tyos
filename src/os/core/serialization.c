@@ -68,7 +68,7 @@ static serializer_job_fields_t * __dispose_job_fields(serializer_job_fields_t *j
 static void __reset_job(serializer_t *self, serializer_job_t *job) {
     job->pos = 0;
     job->size = 0;
-    job->is_finished = false;
+    job->is_finished = false; 
     job->start_ticks = 0;
     job->runtime_obj = NULL;
 

@@ -130,7 +130,64 @@ static int __key_compare(ht* table, void *a, void *b) {
     }
 }
 
+static void **__ht_get_keys(ht *table, ht_entry* entries, size_t capacity) {
+    if (table->length == 0) {
+        return NULL;
+    }
+    
+    void **keys = table->config->mem->alloc(sizeof(void *) * table->length);
+    size_t table_len = table->length;
+    size_t entry_count = 0;
+    size_t i = 0;
+
+    while (i < capacity) {
+        if (entries[i].key != NULL) {
+            if (entry_count == table_len) {
+                warn("mismatch between length and actual number of entries");
+                table_len++;
+                keys = table->config->mem->realloc(keys, sizeof(void *) * table_len);
+            }
+            keys[entry_count++] = entries[i].key;
+
+            if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+                ht_entry *next = entries[i].next;
+                while (next != NULL && next->key != NULL) {
+                    if (entry_count == table_len) {
+                        warn("mismatch between length and actual number of entries");
+                        table_len++;
+                        keys = table->config->mem->realloc(keys, sizeof(void *) * table_len);
+                    }
+                    keys[entry_count++] = next->key;
+                    next = next->next;
+                }
+            }
+        }
+        i++;
+    }
+
+    if (entry_count != table_len) {
+        __ht_get_keys(table, entries, capacity);
+        error(CODE_ERROR, "ht[%s] entry_count=%i, table_len=%i", table->config->name, entry_count, table_len);
+        for (i = 0; i < entry_count; i++) {
+            debug("    key[%d]: %x", i, keys[i]);
+        }
+        fatal(CODE_ERROR, "hashtable has become out of sync. entry_count=%i, table_len=%i", entry_count, table_len);
+    }
+
+    return keys;
+}
+
+static void __validate_table(ht *table, ht_entry* entries, size_t capacity) {
+    debug("ht[%s] table len: %d", table->config->name, table->length);
+    void **keys = __ht_get_keys(table, entries, capacity);
+    for (int i = 0; i < table->length; i++) {
+        debug("    key[%d]: %x", i, keys[i]);
+    }
+    table->config->mem->free(keys);
+}
+
 static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_entry **out_prev) {
+    size_t start_index = index;
     if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
         ht_entry *entry = &table->entries[index];
         *out_prev = NULL;
@@ -157,8 +214,8 @@ static ht_entry *__ht_find_empty(ht *table, size_t index, size_t *out_index, ht_
                 *out_index = 0;
             }
         }
-        *out_prev = index > 0 ? &table->entries[index - 1] : &table->entries[table->capacity - 1];
-        return &table->entries[index];
+        *out_prev = (*out_index) > 0 ? &table->entries[(*out_index) - 1] : &table->entries[table->capacity - 1];
+        return &table->entries[*out_index];
     } else {
         // TODO: ERROR
     }
@@ -174,6 +231,7 @@ static ht_entry* __ht_find(ht* table, ht_entry* entries, size_t capacity, void *
 
     if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
         ht_entry *entry = &entries[index];
+        size_t start = index;
         while (entry != NULL && entry->key != NULL) {
             if (__key_compare(table, key, entry->key) == 0) {
                 return entry;
@@ -183,7 +241,7 @@ static ht_entry* __ht_find(ht* table, ht_entry* entries, size_t capacity, void *
     } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
         // Loop till we find an empty entry.
         size_t start = index;
-        while (1) { //(entries[index].key != NULL) {
+        while (entries[index].key != NULL) {
             if (__key_compare(table, key, entries[index].key) == 0) {
                 // Found key, return value.
                 *out_index = index;
@@ -228,6 +286,8 @@ bool ht_remove(ht* table, void *key) {
             if (table->config->key_type != HASHTABLE_KEY_PTR) {
                 table->config->mem->free(entry->key);
             }
+        } else {
+            warn("found entry with null key");
         }
         entry->key = NULL;
         entry->value = NULL;
@@ -255,6 +315,8 @@ bool ht_remove(ht* table, void *key) {
             // shift the rest of the entries to the left
             // will leave us with an extra null entry at the end but that's ok
             // it will be used or cleaned up eventually
+
+            // TODO: is this shift safe/necessary? won't it put entries out of their hashed index?
             ht_entry* entries = table->entries;
 
             while (entries[index].key != NULL && index < table->capacity) {
@@ -263,6 +325,8 @@ bool ht_remove(ht* table, void *key) {
                 index += 1;
             }
         }
+
+        __validate_table(table, table->entries, table->capacity);
         
         return true;
     }
@@ -278,8 +342,9 @@ bool ht_contains(ht* table, void *key) {
 static void *ht_set_entry(ht *table, void *key, void* value, 
     ht_entry* entries, size_t capacity, bool allow_overwrite, bool allow_insert, size_t *plen) {
     size_t index;
-    // TODO::
     ht_entry *entry = __ht_find(table, entries, capacity, key, &index);
+
+    debug("ht[%s] set_entry: key=%x, index=%i, table_len=%i", table->config->name, key, index, table->length);
 
     if (entry != NULL) {
         if (!allow_overwrite) {
@@ -310,16 +375,7 @@ static void *ht_set_entry(ht *table, void *key, void* value,
         memcpy(new_key, key, table->config->key_size);
         key = new_key;
     } else if (table->config->key_type == HASHTABLE_KEY_PTR){
-        // unsigned int ptr_val = (unsigned int)key;
-        // unsigned int *new_key = talloc(sizeof(unsigned int));
-        // new_key = NULL;
-        // while (new_key != NULL);
-        
-        // *new_key = ptr_val;
-
-        // while (*new_key != ptr_val);
-
-        // // use the pointer addr as the key
+        // // use the pointer addr as the key?
         // // memcpy(new_key, key, sizeof(unsigned int));
         // key = new_key;
     } else {
@@ -383,83 +439,10 @@ static void *ht_set_entry(ht *table, void *key, void* value,
         (*plen)++;
     }
 
+    __validate_table(table, entries, capacity);
+
     return key;
 }
-
-// // Internal function to set an entry (without expanding table).
-// static void *ht_set_entry(ht *table, void *key, void* value, 
-//     ht_entry* entries, size_t capacity, bool allow_overwrite, size_t *plen) {
-    
-
-        
-//     // AND hash with capacity-1 to ensure it's within entries array.
-//     uint64_t hash = hash_key(table, key);
-//     size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
-
-//     ht_entry *ex_entry = &entries[index];
-
-//     // Loop till we find an empty entry.
-//     while (entries[index].key != NULL) {
-//         if (__key_compare(table, key, entries[index].key) == 0) {
-//             // Found key (it already exists), update value.
-//             if (!allow_overwrite) {
-//                 return NULL;
-//             }
-//             entries[index].value = value;
-//             return entries[index].key;
-//         }
-//         // Key wasn't in this slot, move to next (linear probing).
-//         index++;
-//         if (index >= capacity) {
-//             // At end of entries array, wrap around.
-//             index = 0;
-//         }
-//     }
-
-//     // Didn't find key, allocate+copy if needed, then insert it.
-//     if (table->config->key_type == HASHTABLE_KEY_STR) {
-//         if (plen != NULL) { // indicates we are expanding the table
-//             key = strdup(key);
-//             if (key == NULL) {
-//                 return NULL;
-//             }
-//         }
-//     } else if (table->config->key_type == HASHTABLE_KEY_INT){
-//         if (table->config->key_size == 0) {
-//             table->config->key_size = sizeof(int);
-//         }
-//         void *new_key = table->config->mem->alloc(table->config->key_size);
-//         // use the pointer value as the key
-//         memcpy(new_key, key, table->config->key_size);
-//         key = new_key;
-//     } else if (table->config->key_type == HASHTABLE_KEY_PTR){
-//         // unsigned int ptr_val = (unsigned int)key;
-//         // unsigned int *new_key = talloc(sizeof(unsigned int));
-//         // new_key = NULL;
-//         // while (new_key != NULL);
-        
-//         // *new_key = ptr_val;
-
-//         // while (*new_key != ptr_val);
-
-//         // // use the pointer addr as the key
-//         // // memcpy(new_key, key, sizeof(unsigned int));
-//         // key = new_key;
-//     } else {
-//         // TODO: custom key type?
-//         errno = ENOTSUP;
-//         return NULL;
-//     }
-    
-//     entries[index].key = key;
-//     entries[index].value = value;
-
-//     if (plen != NULL) { // indicates we are expanding the table
-//         (*plen)++;
-//     }
-//     return key;
-// }
-
 
 // Expand hash table to twice its current size. Return true on success,
 // false if out of memory.
@@ -575,47 +558,9 @@ bool ht_next(hti* it) {
 
 
 void **ht_get_keys(ht *table) {
-    if (table->length == 0) {
-        return NULL;
-    }
-    
-    void **keys = table->config->mem->alloc(sizeof(void *) * table->length);
-    ht_entry* entries = table->entries;
-    size_t table_len = table->length;
-    size_t entry_count = 0;
-    size_t i = 0;
-
-    while (i < table->capacity) {
-        if (entries[i].key != NULL) {
-            if (entry_count == table_len - 1) {
-                // mismatch between length and actual number of entries
-                keys = table->config->mem->realloc(keys, sizeof(void *) * (table_len + 4));
-                table_len += 4;
-            }
-            keys[entry_count++] = entries[i].key;
-
-            if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-                ht_entry *next = entries[i].next;
-                while (next != NULL && next->key != NULL) {
-                    if (entry_count == table_len - 1) {
-                        // mismatch between length and actual number of entries
-                        keys = table->config->mem->realloc(keys, sizeof(void *) * (table_len + 4));
-                        table_len += 4;
-                    }
-                    keys[entry_count++] = next->key;
-                    next = next->next;
-                }
-            }
-        }
-        i++;
-    }
-
-    if (entry_count != table_len) {
-        fatal(CODE_ERROR, "hashtable has become out of sync");
-    }
-
-    return keys;
+    return __ht_get_keys(table, table->entries, table->capacity);
 }
+
 
 void **ht_get_values(ht *table) {
     if (table->length == 0) {

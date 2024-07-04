@@ -41,7 +41,7 @@ if (NOT TARGET _t3_marker)
 
     set(T3_HAL_PATH "${T3_PORTS_PATH}/${HAL_TARGET}")
 
-
+    # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fplugin=./python.so -fplugin-arg-python-script=${T3_TOOLS_PATH}/py/utils/gcc_attrs.py")
     
     log("setting up T3 project")
     project(gtrpal LANGUAGES C CXX ASM)

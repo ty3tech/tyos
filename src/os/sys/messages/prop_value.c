@@ -160,9 +160,10 @@ static syscomm_msg_def_t __msg_def = {
     .runtime = &syscomm_msg_prop_value_runtime
 };
 
-static __attribute__((constructor)) void __syscomm_msg_reg() {
+static void __syscomm_msg_reg() {
     syscomm_msg_register_def(&__msg_def);
 }
+STARTUP_TASK(__syscomm_msg_reg, 250)
 
 syscomm_msg_prop_value_t *syscomm_msg_prop_value_get_req_create(prop_id_t prop_id) {
     syscomm_msg_prop_value_t *self = talloc(sizeof(syscomm_msg_prop_value_t));

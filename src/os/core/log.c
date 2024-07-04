@@ -16,6 +16,7 @@ const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
 
 // TODO: log_stream implementation to read/write log from streams
 
+static bool __logging_initialized = false;
 static byte_t __def_log_buffer[LOG_DEF_BUFFER_SIZE];
 log_writer_t def_log = { 
     .sev_thresh = DEF_LOG_SEVERITY, 
@@ -78,6 +79,8 @@ log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
 
     hal_log_init(log);
 
+    __logging_initialized = true;
+
     return log;
 }
 
@@ -89,6 +92,10 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     // TODO: error codes, assertion/raise, timestamp?, etc...
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
     // __locked = true;
+
+    if (!__logging_initialized) {
+        return;
+    }
 
     if (log == NULL) {
         log = &def_log;
@@ -162,7 +169,9 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
         atomic_op_t *op = atomic_transient_begin();
         printf(buf);
         printf("\r\n");
-        atomic_transient_end(op);
+        if (op != NULL) {
+            atomic_transient_end(op);
+        }
         // hal_log_write(log);
     }
 

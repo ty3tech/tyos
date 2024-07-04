@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 11936
+#define __STATIC_MEM_ALLOCD 12000
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 
@@ -12,15 +12,23 @@
 #if TRACK_ALLOCS
 #define TRACK_ALLOC_BEFORE 1
 
-allocator_t mem_std = {
+static void *__std_realloc(void *ptr, len_t size) {
+    if (ptr == NULL) {
+        return malloc(size);
+    } else {
+        return realloc(ptr, size);
+    }
+}
+
+allocator_t alloc_std = {
     .alloc = malloc,
     .free = free,
-    .realloc = realloc,
+    .realloc = __std_realloc,
     .calloc = calloc,
     .strdup = strdup,
 };
 
-allocator_t mem = {
+allocator_t alloc_os = {
     .alloc = talloc,
     .free = tfree,
     .realloc = trealloc,
@@ -28,15 +36,14 @@ allocator_t mem = {
     .strdup = tstrdup,
 };
 
-// static allocator_t __alloc_os = {
-//     .alloc = talloc,
-//     .free = tfree,
-//     .realloc = trealloc,
-//     .calloc = tcalloc,
-//     .strdup = tstrdup,
-// };
+allocator_t mem = {
+    .alloc = malloc,
+    .free = free,
+    .realloc = realloc,
+    .calloc = calloc,
+    .strdup = strdup,
+};
 
-allocator_t *def_allocator = &mem;
 
 typedef struct {
     // TODO: do we need to track ptr? it should be calculable from the ptr to the mem_alloc?
@@ -59,6 +66,10 @@ static int __free_frame = 0;
 
 mem_alloc_t *__largest_alloc = NULL;
 static int __last_frame_available;
+
+void mem_set_def_allocator(allocator_t *allocator) {
+    mem = *allocator;
+}
 
 static const char *__alloc_summary_template = 
 "\r\n\t::FRAME ALLOCATIONS::\r\n \
@@ -179,15 +190,19 @@ static mem_alloc_t *__find_largest_alloc() {
     return __largest_alloc;
 }
 
-__attribute__((constructor))
 static void __init_alloc_tracking() {
     hashtable_config_t config = hashtable_config_default();
+    config.name = "mem_allocs";
     config.key_type = HASHTABLE_KEY_PTR;
-    config.mem = &mem_std;
+    config.mem = &alloc_std;
     hashtable_init(&__allocs, &config);
 }
 
+STARTUP_TASK(__init_alloc_tracking, 1);
+
 static void __track_alloc(void *ptr, len_t size) {
+    __init_alloc_tracking();
+    
     __alloc_count_total++;
     __alloc_count_frame++;
     __alloc_total += size;
@@ -320,7 +335,8 @@ static void __free_alloc(void *ptr, bool force) {
 }
 #endif
 
-__attribute__((malloc, malloc(tfree, 1)))
+// __attribute__((malloc, malloc(tfree, 1)))
+__malloc_like __result_use_check __alloc_size(1) _NOTHROW
 void *talloc(len_t size) {
     if (size == 0) {
         return NULL;

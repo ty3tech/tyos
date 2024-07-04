@@ -24,13 +24,12 @@ static void __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
     }
 }
 
-__attribute__((constructor))
 static void __init_transient_ops() {
     for (int i = 0; i < 4; i++) {
         __atomic_op_init(&__transient_ops[i], ATOMIC_OP_FLAG_TRANSIENT);
     }
 }
-
+STARTUP_TASK(__init_transient_ops, 0)
 
 
 atomic_op_t *atomic_transient_begin() {
@@ -49,13 +48,15 @@ atomic_op_t *atomic_transient_begin() {
         }
     }
 
-    error(CODE_RESOURCE_UNAVAILABLE, "all transient ops are already active", __transient_op_index);
+    return NULL;
 
-    // TODO: if this state is reachable, we need to track these so we can free them
-    // or there will be a memory leak
-    op = atomic_op_create();
-    atomic_op_begin(op);
-    return op;
+    // error(CODE_RESOURCE_UNAVAILABLE, "all transient ops are already active", __transient_op_index);
+
+    // // TODO: if this state is reachable, we need to track these so we can free them
+    // // or there will be a memory leak
+    // op = atomic_op_create();
+    // atomic_op_begin(op);
+    // return op;
 }
 
 static code_t __atomic_op_end(atomic_op_t *self) {

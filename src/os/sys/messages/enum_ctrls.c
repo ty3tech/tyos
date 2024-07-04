@@ -54,6 +54,7 @@
 // static __attribute__((constructor)) void __syscomm_msg_reg() {
 //     syscomm_msg_register_def(&__msg_def);
 // }
+// STARTUP_TASK(__syscomm_msg_reg, 250)
 
 // void syscomm_msg_enum_ctrls_init(syscomm_msg_enum_ctrls_t *self, 
 //     ctrl_id_t ctrl_info_cnt, ctrl_info_t *fields) {

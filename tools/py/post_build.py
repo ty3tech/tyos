@@ -1,5 +1,4 @@
 from __init__ import *
-from utils.linq import *
 
 
 size_file = GTRPAL_DIR[f"build/{GTRPAL_PRESET}/src/os/size.txt"]

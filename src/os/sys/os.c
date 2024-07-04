@@ -6,6 +6,7 @@
 #include "t3/sys/thread.h"
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
+#include "t3/containers/list.h"
 
 struct __sys sys;
 proc_t main_proc;
@@ -136,7 +137,99 @@ static code_t __sys_proc_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
+// __attribute__((constructor))
+static void __init_logging() {
+#if OS_CAPS_CORE_LOG
+    log_init(true, &sys.clk, NULL);
+#if OS_LOG_FRAMES
+    event_subscribe(&def_log.on_before_write, &__on_log_write);
+#endif
+#endif
+
+    hal_time_init();
+    hal_sys_init();
+
+    debug("logging initialized");
+}
+STARTUP_TASK(__init_logging, 1);
+
+
+typedef struct {
+    void (*task)(void);
+    priority_t priority;
+    char *name;
+} startup_task_t;
+
+static linked_list_t *__startup_tasks = NULL;
+static int __startup_task_count = 0;
+
+void add_startup_task(void(*task)(void), priority_t priority, char *name) {
+    if (__startup_tasks == NULL) {
+        mem_set_def_allocator(&alloc_std);
+        __startup_tasks = linked_list_create(16, true);
+        if (__startup_tasks == NULL) {
+            fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
+            return;
+        }
+    }
+
+    startup_task_t *task_entry = malloc(sizeof(startup_task_t));
+    if (task_entry == NULL) {
+        raise_error_msg("failed to allocate memory for startup task");
+        return;
+    }
+
+    task_entry->task = task;
+    task_entry->priority = priority;
+    task_entry->name = name;
+
+    linked_item_t *item = __startup_tasks->head;
+    linked_item_t *prev = NULL;
+
+    while (item != NULL && item->base.value != NULL) {
+        if (task_entry->priority < ((startup_task_t *)item->base.value)->priority) {
+            break;
+        }
+        prev = item;
+        item = item->next;
+    }
+
+    if (prev == NULL) {
+        linked_list_insert_before(__startup_tasks, __startup_tasks->head, task_entry);
+    } else {
+        linked_list_insert_after(__startup_tasks, prev, task_entry);
+    }
+
+    __startup_task_count++; 
+
+    debug("added startup task %i '%s' with priority %d", __startup_task_count, task_entry->name, task_entry->priority);
+}
+
+static void __run_startup_tasks() {
+    int i = 0;
+    linked_item_t *item = __startup_tasks->head;
+    while (item != NULL) {
+        startup_task_t *task = (startup_task_t *)item->base.value;
+        if (task == NULL) {
+            break;
+        }
+        debug("executing startup task %i '%s' with priority %d", i, task->name, task->priority);
+        task->task();
+        item = item->next;
+        free(task);
+        i++;
+    }
+
+    linked_list_dispose(__startup_tasks);
+    __startup_tasks = NULL;
+    mem_set_def_allocator(&alloc_os);
+
+    debug("startup tasks completed, executed %i", i);
+}
+
 code_t os_init(proc_handler_t main_exit) {
+    __run_startup_tasks();
+    
     // init memory tracking
     mem_update_frame(0);
 
@@ -158,16 +251,6 @@ code_t os_init(proc_handler_t main_exit) {
 
     port_start_first_task();
 #endif
-
-
-#if OS_CAPS_CORE_LOG
-    log_init(true, &sys.clk, NULL);
-#if OS_LOG_FRAMES
-    event_subscribe(&def_log.on_before_write, &__on_log_write);
-#endif
-#endif
-    hal_time_init();
-    hal_sys_init();
 
     stopwatch_init(&sys.clk, TIME_PREC_US, true);
 

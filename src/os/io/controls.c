@@ -18,7 +18,7 @@ void ctrl_mgr_init(board_t *board, bool enable_irq) {
     ctrl_mgr.nirq_reg = 0;
     ctrl_mgr.irq_enabled = enable_irq;
     if (enable_irq) {
-        ctrl_mgr.irq_reg = talloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
+        ctrl_mgr.irq_reg = mem.alloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
     } else {
         ctrl_mgr.irq_reg = NULL;
     }
