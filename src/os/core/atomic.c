@@ -32,13 +32,6 @@ __initializer__(atomic_ops,
     }
 )
 
-// __attribute__((constructor))
-// void init_transient_ops() {
-//     for (int i = 0; i < 4; i++) {
-//         __atomic_op_init(&__transient_ops[i], ATOMIC_OP_FLAG_TRANSIENT);
-//     }
-// }
-// STARTUP_TASK(__init_transient_ops, 0)
 
 
 atomic_op_t *atomic_transient_begin() {

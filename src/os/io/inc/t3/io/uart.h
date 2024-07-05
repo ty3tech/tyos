@@ -10,3 +10,4 @@ void uart_def_config(uart_config_t *config);
 void uart_configure(uart_t *self);
 bool uart_can_read(uart_t *self);
 bool uart_can_write(uart_t *self);
+bool uart_irq_enable(uart_t *self, bool enable_tx, bool enable_rx);

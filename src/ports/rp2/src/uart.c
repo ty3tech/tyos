@@ -303,7 +303,7 @@ __attribute__((interrupt("IRQ"))) static void __uart1_irq_handler() {
 
 void __uart_irq_init(uart_t *self) {
     self->irq = board_get_irq_type(sys.board, IRQ_TYPE_UART, self->inst_num);
-
+    self->irq->impl = self;
     self->stream.irq_rx = self->irq;
     self->stream.irq_tx = self->irq;
 
@@ -444,25 +444,35 @@ static code_t __setup_irq(uart_t *self) {
 }
 
 code_t rp2_uart_irq_enable(irq_t *irq, bool enable) {
-    
+    if (enable) {
+        if (!has_flags(irq->flags, IRQ_FLAG_RX) && !has_flags(irq->flags, IRQ_FLAG_TX)) {
+            return error(CODE_ERROR, "uart irq must have RX and/or TX flags set to enable");
+        }
+    } else {
+        if (has_flags(irq->flags, IRQ_FLAG_RX) || has_flags(irq->flags, IRQ_FLAG_TX)) {
+            return error(CODE_ERROR, "uart irq must not have RX and/or TX flags set to disable");
+        }
+    }
+
+    return __setup_irq(irq->impl);
 }
 
-code_t uart_irq_rx_enable(irq_t *irq, bool enabled) {
-    uart_t *self = irq->impl;
-    set_flags(self->irq->flags, IRQ_FLAG_RX, enabled);
-    return __setup_irq(self);
-}
+// code_t uart_irq_rx_enable(irq_t *irq, bool enabled) {
+//     uart_t *self = irq->impl;
+//     set_flags(self->irq->flags, IRQ_FLAG_RX, enabled);
+//     return __setup_irq(self);
+// }
 
-code_t uart_irq_tx_enable(irq_t *irq, bool enabled) {
-    // TODO: do we need to set all of these again?
-    uart_t *self = irq->impl;
-    set_flags(self->irq->flags, IRQ_FLAG_TX, enabled);
-    return __setup_irq(self);
-}
+// code_t uart_irq_tx_enable(irq_t *irq, bool enabled) {
+//     // TODO: do we need to set all of these again?
+//     uart_t *self = irq->impl;
+//     set_flags(self->irq->flags, IRQ_FLAG_TX, enabled);
+//     return __setup_irq(self);
+// }
 
-code_t uart_irq_enable_all(uart_t *self, bool enabled) {
-    // TODO: do we need to set all of these again?
-    set_flags(self->irq->flags, IRQ_FLAG_RX, enabled);
-    set_flags(self->irq->flags, IRQ_FLAG_TX, enabled);
-    return __setup_irq(self);
-}
+// code_t uart_irq_enable_all(uart_t *self, bool enabled) {
+//     // TODO: do we need to set all of these again?
+//     set_flags(self->irq->flags, IRQ_FLAG_RX, enabled);
+//     set_flags(self->irq->flags, IRQ_FLAG_TX, enabled);
+//     return __setup_irq(self);
+// }

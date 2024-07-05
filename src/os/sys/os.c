@@ -141,7 +141,6 @@ __initializer__(logging,
     __initialize__(atomic_ops);
     __initialize__(hal_logging);
     log_init(&def_log, true, &sys.clk, NULL);
-    debug("logging initialized");
 )
 
 // __attribute__((constructor))

@@ -1,4 +1,5 @@
 #include "t3/io/uart.h"
+#include "t3/io/irq.h"
 
 
 void uart_reset(uart_t *self) {
@@ -39,4 +40,15 @@ bool uart_can_read(uart_t *self) {
 
 bool uart_can_write(uart_t *self) {
     return hal_uart_can_write(self);
+}
+
+bool uart_irq_enable(uart_t *self, bool enable_tx, bool enable_rx) {
+    set_flags(self->irq->flags, IRQ_FLAG_TX, enable_tx);
+    set_flags(self->irq->flags, IRQ_FLAG_RX, enable_rx);
+
+    if (enable_tx || enable_rx) {
+        return irq_enable(self->irq, NULL);
+    } else {
+        return irq_disable(self->irq);
+    }
 }

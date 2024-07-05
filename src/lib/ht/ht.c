@@ -211,12 +211,6 @@ static ht_entry *__ht_find_empty(ht *table, ht_entry* entries, size_t index, siz
             
             index++;
 
-            if (*out_index == index) {
-                // we've looped around and found no empty slots
-                // table needs to be expanded
-                *out_prev = NULL;
-                return NULL;
-            }
             if (index >= table->capacity) {
                 index = 0;
             }
@@ -422,7 +416,9 @@ static void *ht_set_entry(ht *table, void *key, void* value,
             }
         } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
             if (__ht_expand(table)) {
+                // TODO: shouldn't reach here, all public methods validate table size and expand before setting...
                 // expand table and retry
+                warn("ht[%s] expanded within set_entry", table->config->name);
                 return ht_set_entry(table, key, value, table->entries, table->capacity, allow_overwrite, allow_insert, plen);
             } else {
                 // OOM
@@ -480,14 +476,14 @@ static bool __ht_expand(ht* table) {
                 
                 while (next != NULL && next->key != NULL) {
                     ht_set_entry(table, next->key, next->value, 
-                        new_entries, new_capacity, true, true, NULL);
+                        new_entries, new_capacity, false, true, NULL);
                     
                     next = next->next;
                     next->next = NULL;
                 }
             } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
                 ht_set_entry(table, entry.key, entry.value, 
-                    new_entries, new_capacity, true, true, NULL);
+                    new_entries, new_capacity, false, true, NULL);
             }
         }
     }

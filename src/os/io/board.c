@@ -121,6 +121,8 @@ code_t board_init(board_t *self, bool init_gpio) {
     for (i = 0; i < BOARD_IRQ_COUNT; i++) {
         irq_t *irq = &self->irq[i];
         irq_init(irq, i);
+
+        debug("irq[%i] type=%i initialized ", i, irq->type);
     }
 
     for (i = 0; i < BOARD_PIN_COUNT; i++) {

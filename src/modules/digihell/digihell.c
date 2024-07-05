@@ -290,6 +290,7 @@ code_t digihell_init()
     mod.uart_comm->config.rts = board_claim_pin(mod.base.sys->board, 11);
     mod.uart_comm->config.use_rbufs = true;
     uart_init_inst(mod.uart_comm, mod.uart_comm->inst_num);
+    uart_irq_enable(mod.uart_comm, true, true);
     // irq_enable(&mod.uart_comm->irq_rx);
     // irq_enable(&mod.uart_comm->irq_tx);
 
@@ -312,26 +313,26 @@ code_t digihell_init()
 
     debug("creating sn74595...");
     sn74595_init(&shift_reg,
-                 board_claim_pin(sys.board, 6),
-                 board_claim_pin(sys.board, 7),
-                 board_claim_pin(sys.board, 14),
-                 NULL, NULL, 1);
+        board_claim_pin(sys.board, 6),
+        board_claim_pin(sys.board, 7),
+        board_claim_pin(sys.board, 14),
+        NULL, NULL, 1);
 
     debug("creating sn76489...");
     sn76489_init(&mod.synth,
-                 board_claim_pin(sys.board, 17),
-                 1600000,
-                 board_claim_pin(sys.board, 16),
-                 board_claim_pin(sys.board, 18),
-                 board_claim_pin(sys.board, 19),
-                 &shift_reg,
-                 NULL);
+        board_claim_pin(sys.board, 17),
+        1600000,
+        board_claim_pin(sys.board, 16),
+        board_claim_pin(sys.board, 18),
+        board_claim_pin(sys.board, 19),
+        &shift_reg,
+        NULL);
     debug("created synth with tone range: %i - %i", mod.synth.min_tone, mod.synth.max_tone);
 
     debug("creating analyzer proc...");
     proc_init(&mod.analyzer_proc, ANALYZER_PROC_ID, 1,
-              &__spectrum_analyzer_init, &__spectrum_analyzer_update,
-              &__spectrum_analyzer_dispose, &__spectrum_analyzer_error);
+        &__spectrum_analyzer_init, &__spectrum_analyzer_update,
+        &__spectrum_analyzer_dispose, &__spectrum_analyzer_error);
 
     debug("initializing audio_player");
     __init_audio_player(&gtr.base);

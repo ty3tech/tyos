@@ -60,9 +60,9 @@ extern void add_startup_task(void(*task)(void), priority_t priority, char *name)
 #define validatef(_cond, _msg, ...) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__)
 
 
-#define has_flags(flags, mask) ((flags & mask) > 0)
-#define set_flags(flags, mask, on) flags = (on) ? (flags | mask) : (flags & ~mask)
-#define toggle_flags(flags, mask) flags ^= mask
+#define has_flags(flags, mask) ((flags & (mask)) > 0)
+#define set_flags(flags, mask, on) flags = (on) ? (flags | (mask)) : (flags & ~(mask))
+#define toggle_flags(flags, mask) flags ^= (mask)
 #define count_flags(flags) __builtin_popcount(flags)
 
 
@@ -109,6 +109,7 @@ void initialize_##_name() { \
     if (__is_initialized) return; \
     __is_initialized = true; \
     _action \
+    info(#_name" initialized"); \
 }
 
 #define __decl_initializer__(_name) \
