@@ -56,9 +56,12 @@ static void __dispose(void *impl) {
         prop_runtime.disposable.dispose(&self->props[i]);
     }
     
-
-    tfree(self->groups);
-    tfree(self->props);
+    if (self->groups != NULL) {
+        tfree(self->groups);
+    }
+    if (self-> props != NULL) {
+        tfree(self->props);
+    }
 }
 
 static void *__clone(void *obj, bool deep) {

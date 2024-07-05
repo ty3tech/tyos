@@ -40,6 +40,7 @@ void hashtable_config_init(hashtable_config_t *self) {
 hashtable_config_t hashtable_config_default() {
     // we should be able to just return the same instance every time
     // since we copy the values in hashtable_init
-    hashtable_config_init(&__def_config);
-    return __def_config;
+    hashtable_config_t config = {0};
+    hashtable_config_init(&config);
+    return config;
 }

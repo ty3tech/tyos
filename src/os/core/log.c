@@ -40,18 +40,19 @@ static char *LOG_TAG_UNKNOWN = "UNKNOWN";
 
 log_writer_t *__validate_def_log() {
     if (def_log.write_buffer == NULL) {
-        log_init(true, NULL, NULL);
-        // raise_error_msg("no def_log, must call log_init before using logging calls");
+        log_init(&def_log, true, NULL, NULL);
     }
     return &def_log;
 }
 
+
+
 #ifdef HAL_CAPS_TIME
-log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buffer) {
+log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, stopwatch_t *clock, char *write_buffer) {
 #else
-log_writer_t *log_init(bool assert_on_crit, char *write_buffer) {
+log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffer) {
 #endif
-    log_writer_t *log = &def_log; // (log_writer_t*)talloc(sizeof(log_writer_t));
+    // log_writer_t *log = &def_log; // (log_writer_t*)talloc(sizeof(log_writer_t));
 
     // if (def_log == NULL) {
     //     def_log = log;
@@ -93,9 +94,7 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
     // __locked = true;
 
-    if (!__logging_initialized) {
-        return;
-    }
+    __initialize__(logging);
 
     if (log == NULL) {
         log = &def_log;

@@ -39,6 +39,51 @@
 #endif	/* stdbool.h */
 
 
+#ifndef i8_t
+typedef signed char i8_t;
+#endif
+
+#ifndef u8_t
+typedef unsigned char u8_t;
+#endif
+
+#ifndef i16_t
+typedef signed short i16_t;
+#endif
+
+#ifndef u16_t
+typedef unsigned short u16_t;
+#endif
+
+#ifndef i32_t
+typedef signed int i32_t;
+#endif
+
+#ifndef u32_t
+typedef unsigned int u32_t;
+#endif
+
+#ifndef i64_t
+typedef signed long long i64_t;
+#endif
+
+#ifndef u64_t
+typedef unsigned long long u64_t;
+#endif
+
+#ifndef SIZE_MAX
+#define SIZE_MAX ((len_t)-1)
+#endif
+
+#ifndef f32_t
+typedef float f32_t;
+#endif
+
+#ifndef f64_t
+typedef double f64_t;
+#endif
+
+
 typedef void *ptr_t;
 typedef void **ptr_list_t;
 typedef jmp_buf jmp_t;
@@ -144,9 +189,12 @@ typedef struct {
 // ******** STRUCTS ********
 typedef struct {
     void *(*alloc)(len_t size);
+    void *(*alloc0)(len_t size);
     void (*free)(void *ptr);
     void *(*realloc)(void *ptr, len_t size);
+    void *(*realloc0)(void *ptr, len_t size);
     void *(*calloc)(len_t count, len_t size);
+    void *(*copy)(void *dest, const void *src, len_t len);
     char *(*strdup)(const char *str);
 } allocator_t;
 

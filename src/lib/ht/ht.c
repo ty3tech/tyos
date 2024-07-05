@@ -188,6 +188,7 @@ static void __validate_table(ht *table, ht_entry* entries, size_t capacity) {
 
 static ht_entry *__ht_find_empty(ht *table, ht_entry* entries, size_t index, size_t *out_index, ht_entry **out_prev) {
     size_t start_index = index;
+
     if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
         ht_entry *entry = &entries[index];
         *out_prev = NULL;
@@ -200,9 +201,15 @@ static ht_entry *__ht_find_empty(ht *table, ht_entry* entries, size_t index, siz
             entry = entry->next;
         }
     } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
-        *out_index = index;
-        while (entries[*out_index].key != NULL) {
-            (*out_index)++;
+        out_prev = NULL; // not used in linear probe
+
+        do {
+            if (entries[index].key == NULL) {
+                *out_index = index;
+                return &entries[index];
+            }
+            
+            index++;
 
             if (*out_index == index) {
                 // we've looped around and found no empty slots
@@ -210,12 +217,10 @@ static ht_entry *__ht_find_empty(ht *table, ht_entry* entries, size_t index, siz
                 *out_prev = NULL;
                 return NULL;
             }
-            if (*out_index >= table->capacity) {
-                *out_index = 0;
+            if (index >= table->capacity) {
+                index = 0;
             }
-        }
-        *out_prev = (*out_index) > 0 ? &entries[(*out_index) - 1] : &entries[table->capacity - 1];
-        return &entries[*out_index];
+        } while (index != start_index);
     } else {
         // TODO: ERROR
     }
@@ -241,7 +246,8 @@ static ht_entry* __ht_find(ht* table, ht_entry* entries, size_t capacity, void *
     } else if (table->config->key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
         // Loop till we find an empty entry.
         size_t start = index;
-        while (entries[index].key != NULL) {
+        // while (entries[index].key != NULL) {
+        do {
             if (__key_compare(table, key, entries[index].key) == 0) {
                 // Found key, return value.
                 *out_index = index;
@@ -254,13 +260,13 @@ static ht_entry* __ht_find(ht* table, ht_entry* entries, size_t capacity, void *
                 index = 0;
             }
 
-            if (index == start) {
-                // we've looped around and found no empty slots
-                // table needs to be expanded
+            // if (index == start) {
+            //     // we've looped around and found no empty slots
+            //     // table needs to be expanded
                 
-                return NULL;
-            }
-        }
+            //     return NULL;
+            // }
+        } while (index != start);
     } else {
         // TODO: ERROR
     }
@@ -317,13 +323,13 @@ bool ht_remove(ht* table, void *key) {
             // it will be used or cleaned up eventually
 
             // TODO: is this shift safe/necessary? won't it put entries out of their hashed index?
-            ht_entry* entries = table->entries;
+            // ht_entry* entries = table->entries;
 
-            while (entries[index].key != NULL && index < table->capacity) {
-                entries[index].key = entries[index + 1].key;
-                entries[index].value = entries[index + 1].value;
-                index += 1;
-            }
+            // while (entries[index].key != NULL && index < table->capacity) {
+            //     entries[index].key = entries[index + 1].key;
+            //     entries[index].value = entries[index + 1].value;
+            //     index += 1;
+            // }
         }
 
         // __validate_table(table, table->entries, table->capacity);
@@ -539,7 +545,7 @@ hti ht_iterator(ht* table) {
 }
 
 bool ht_next(hti* it) {
-    // Loop till we've hit end of entries array.
+    // Loop til we've hit end of entries array.
     ht* table = it->_table;
     while (it->_index < table->capacity) {
         size_t i = it->_index;

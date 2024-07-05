@@ -15,10 +15,12 @@
 
 extern log_writer_t def_log;
 
+
+
 #ifdef HAL_CAPS_TIME
-log_writer_t *log_init(bool assert_on_crit, stopwatch_t *clock, char *write_buffer);
+log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, stopwatch_t *clock, char *write_buffer);
 #else
-log_writer_t *log_init(bool assert_on_crit, char *write_buffer);
+log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffer);
 #endif
 void log_indent(log_writer_t *log, short indent_by);
 void log_indent_to(log_writer_t *log, short indent_to);

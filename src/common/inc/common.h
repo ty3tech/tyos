@@ -101,3 +101,20 @@ __attribute__((constructor)) \
 static void __add_startup_task_##_task() { \
     add_startup_task(_task, _pri, #_task); \
 }
+
+#define __initializer__(_name, _action) \
+static bool __is_initialized = false; \
+__attribute__((constructor)) \
+void initialize_##_name() { \
+    if (__is_initialized) return; \
+    __is_initialized = true; \
+    _action \
+}
+
+#define __decl_initializer__(_name) \
+void initialize_##_name()
+
+#define __initialize__(_name) \
+    initialize_##_name()
+
+

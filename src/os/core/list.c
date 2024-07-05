@@ -250,7 +250,7 @@ linked_item_t *linked_list_insert_after(linked_list_t *list, linked_item_t *afte
 }
 
 linked_list_t *linked_list_create(container_size_tr init_item_count, bool auto_expand) {
-    linked_list_t *list = mem.alloc(sizeof(linked_list_t));
+    linked_list_t *list = mem.alloc0(sizeof(linked_list_t));
     if (list != NULL) {
         linked_list_init(list, init_item_count, auto_expand);
     }

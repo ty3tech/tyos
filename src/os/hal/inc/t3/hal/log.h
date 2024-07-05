@@ -30,5 +30,7 @@ typedef struct {
 } log_writer_t;
 
 
+
+
 void hal_log_init(log_writer_t *log);
 code_t hal_log_write(log_writer_t *log);

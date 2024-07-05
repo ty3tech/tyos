@@ -137,21 +137,25 @@ static code_t __sys_proc_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
-// __attribute__((constructor))
-static void __init_logging() {
-#if OS_CAPS_CORE_LOG
-    log_init(true, &sys.clk, NULL);
-#if OS_LOG_FRAMES
-    event_subscribe(&def_log.on_before_write, &__on_log_write);
-#endif
-#endif
-
-    hal_time_init();
-    hal_sys_init();
-
+__initializer__(logging,
+    __initialize__(atomic_ops);
+    __initialize__(hal_logging);
+    log_init(&def_log, true, &sys.clk, NULL);
     debug("logging initialized");
-}
-STARTUP_TASK(__init_logging, 1);
+)
+
+// __attribute__((constructor))
+// void init_logging() {
+// #if OS_CAPS_CORE_LOG
+//     hal_init_logging();
+//     log_init(true, &sys.clk, NULL);
+// #if OS_LOG_FRAMES
+//     event_subscribe(&def_log.on_before_write, &__on_log_write);
+// #endif
+// #endif
+//     debug("logging initialized");
+// }
+// STARTUP_TASK(__init_logging, 1);
 
 
 typedef struct {
@@ -165,16 +169,14 @@ static int __startup_task_count = 0;
 
 void add_startup_task(void(*task)(void), priority_t priority, char *name) {
     if (__startup_tasks == NULL) {
-        __startup_tasks = alloc_std.alloc(sizeof(linked_list_t));
-        __startup_tasks->base.mem = &alloc_std;
+        __startup_tasks = linked_list_create(16, true);
         if (__startup_tasks == NULL) {
             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
             return;
         }
-        linked_list_init(__startup_tasks, 16, true);
     }
 
-    startup_task_t *task_entry = alloc_std.alloc(sizeof(startup_task_t));
+    startup_task_t *task_entry = mem.alloc(sizeof(startup_task_t));
     if (task_entry == NULL) {
         raise_error_msg("failed to allocate memory for startup task");
         return;
@@ -201,9 +203,10 @@ void add_startup_task(void(*task)(void), priority_t priority, char *name) {
         linked_list_insert_after(__startup_tasks, prev, task_entry);
     }
 
-    __startup_task_count++; 
+    debug("added startup task %i '%s' addr %p with priority %d", 
+        __startup_task_count, task_entry->name, task, task_entry->priority);
 
-    debug("added startup task %i '%s' with priority %d", __startup_task_count, task_entry->name, task_entry->priority);
+    __startup_task_count++; 
 }
 
 static void __run_startup_tasks() {
@@ -214,10 +217,11 @@ static void __run_startup_tasks() {
         if (task == NULL) {
             break;
         }
-        debug("executing startup task %i '%s' with priority %d", i, task->name, task->priority);
+        debug("executing startup task %i '%s' addr %p with priority %d", 
+            i, task->name, task->task, task->priority);
         task->task();
         item = item->next;
-        alloc_std.free(task);
+        mem.free(task);
         i++;
     }
 
@@ -244,6 +248,9 @@ code_t os_init(proc_handler_t main_exit) {
     main_proc.proc_dispose = __sys_proc_exit;
     main_proc.state = PROC_STATE_INIT;
     main_proc.retval = CODE_SUCCESS;
+
+    hal_time_init();
+    hal_sys_init();
 
 #if CFG(THREADING_ENABLED)
     thread_schedulers_init();

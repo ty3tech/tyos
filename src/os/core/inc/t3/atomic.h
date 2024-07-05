@@ -4,6 +4,8 @@
 #include "t3/hal/atomic.h"
 
 
+
+
 atomic_op_t *atomic_transient_begin();
 code_t atomic_transient_end(atomic_op_t *op);
 

@@ -24,12 +24,21 @@ static void __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
     }
 }
 
-static void __init_transient_ops() {
+
+
+__initializer__(atomic_ops,
     for (int i = 0; i < 4; i++) {
         __atomic_op_init(&__transient_ops[i], ATOMIC_OP_FLAG_TRANSIENT);
     }
-}
-STARTUP_TASK(__init_transient_ops, 0)
+)
+
+// __attribute__((constructor))
+// void init_transient_ops() {
+//     for (int i = 0; i < 4; i++) {
+//         __atomic_op_init(&__transient_ops[i], ATOMIC_OP_FLAG_TRANSIENT);
+//     }
+// }
+// STARTUP_TASK(__init_transient_ops, 0)
 
 
 atomic_op_t *atomic_transient_begin() {

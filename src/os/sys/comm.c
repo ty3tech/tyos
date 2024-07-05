@@ -52,7 +52,7 @@ static serialized_fields_t __syscomm_msg_fields = {
         { .name = "dst_sys_id", .type = DATATYPE_UINT32, .size = sizeof(system_id_t), .len = 1, .pvalue = NULL },
         { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_id_t), .len = 1, .pvalue = NULL },
         { .name = "type", .type = DATATYPE_UINT32, .size = sizeof(syscomm_msg_type_t), .len = 1, .pvalue = NULL },
-        { .name = "timestamp", .type = DATATYPE_UINT64, .size = sizeof(ticks_t), .len = 1, .pvalue = NULL },
+        { .name = "timestamp", .type = DATATYPE_UINT32, .size = sizeof(ticks_t), .len = 1, .pvalue = NULL },
         { .name = "is_response", .type = DATATYPE_BOOL, .size = sizeof(bool), .len = 1, .pvalue = NULL },
     },
     .count = 6,
@@ -396,6 +396,7 @@ void syscomm_init(syscomm_t *comm) {
         syscomm_msg_def_t *def = hashtable_get(&__syscomm_msg_reg, keys[i]);
         debug("syscomm msg def: type=%i, name=%s", *def->msg_type, def->name);
     }
+    mem.free(keys);
 }
 
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {
