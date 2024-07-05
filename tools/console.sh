@@ -21,7 +21,7 @@ else
     error "ERROR: unknown GTRPAL_PRESET: $GTRPAL_PRESET"
 fi
 
-echo "connecting to serial port: /def/$COMM_PORT..."
+echo "connecting to serial port: /dev/$COMM_PORT..."
 minicom -b 115200 -w -o -D /dev/$COMM_PORT
 # minicom -b 115200 -w -o -D /dev/serial0
 # minicom -b 115200 -w -o -D /dev/ttyACM0

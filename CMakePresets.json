@@ -61,9 +61,9 @@
             },
             "environment": {
                 "GTRPAL_PRESET": "cinco",
-                "PICO_BOARD": "pico_w",
-                "HAL_BOARD": "rp2picow",
-                "MODULES_ENABLED": "rf_test",
+                "PICO_BOARD": "pico",
+                "HAL_BOARD": "rp2pico",
+                "MODULES_ENABLED": "digihell",
                 "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
         },
