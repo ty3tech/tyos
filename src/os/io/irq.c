@@ -34,11 +34,31 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
 }
 
 code_t irq_enable(irq_t *self, irq_handler_tr handler) {
-    return hal_irq_enable(self, handler);
+    if (self->enabled) {
+        return error(CODE_INVALID_STATE, "irq[%i] already enabled", self->inst_num);
+    }
+    self->enabled = true;
+    set_flags(self->flags, IRQ_FLAG_ENABLED, true);
+    code_t result = hal_irq_enable(self, handler);
+    if (result != CODE_SUCCESS) {
+        self->enabled = false;
+        set_flags(self->flags, IRQ_FLAG_ENABLED, false);
+    }
+    return result;
 }
 
 code_t irq_disable(irq_t *self) {
-    return hal_irq_disable(self);
+    if (!self->enabled) {
+        return error(CODE_INVALID_STATE, "irq[%i] already disabled", self->inst_num);
+    }
+    self->enabled = false;
+    set_flags(self->flags, IRQ_FLAG_ENABLED, false);
+    code_t result = hal_irq_disable(self);
+    if (result != CODE_SUCCESS) {
+        set_flags(self->flags, IRQ_FLAG_ENABLED, true);
+        self->enabled = true;
+    }
+    return result;
 }
 
 code_t irq_priority(irq_t *irq, priority_t new_priority) {

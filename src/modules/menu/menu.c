@@ -374,14 +374,7 @@ static void *__get_props_msg_handler(event_t *event, void *sender, void *args, v
 code_t menu_init() {
     debug("initializing uart");
 
-    mod.comm_uart = board_get_uart(mod.base.sys->board, 1);
-    mod.comm_uart->tx = board_claim_pin(mod.base.sys->board, 4);
-    mod.comm_uart->rx = board_claim_pin(mod.base.sys->board, 5);
-    mod.comm_uart->config.cts = board_claim_pin(sys.board, 10);
-    mod.comm_uart->config.rts = board_claim_pin(sys.board, 11);
-    mod.comm_uart->config.use_rbufs = true;
-    uart_init_inst(mod.comm_uart, mod.comm_uart->inst_num);
-    irq_enable(mod.comm_uart->irq, NULL);
+    
     
 
     debug("initializing lcd");
@@ -427,8 +420,17 @@ code_t menu_init() {
 }
 
 code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
-    *send = &mod.comm_uart->stream;
-    *recv = &mod.comm_uart->stream;
+    uart_t *comm_uart = board_get_uart(sys.board, 1);
+    comm_uart->tx = board_claim_pin(sys.board, 4);
+    comm_uart->rx = board_claim_pin(sys.board, 5);
+    comm_uart->config.cts = board_claim_pin(sys.board, 10);
+    comm_uart->config.rts = board_claim_pin(sys.board, 11);
+    comm_uart->config.use_rbufs = true;
+    uart_init_inst(comm_uart, comm_uart->inst_num);
+    uart_irq_enable(comm_uart, true, true);
+    
+    *send = &comm_uart->stream;
+    *recv = &comm_uart->stream;
 
     event_subscribe(&sys.comm.on_msg_receive, &__on_syscomm_msg_receive, NULL);
     
