@@ -286,6 +286,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
         runtime_obj_init(&__rx_runtime_obj, reg->runtime, msg, false);
         __msg_serializer.rx_job.runtime_obj = &__rx_runtime_obj;
 
+        // TODO: do we need to reset the msg here? we just did it above...
         if (reg->runtime->reset != NULL) {
             reg->runtime->reset(msg);
         }
@@ -399,6 +400,20 @@ void syscomm_init(syscomm_t *comm) {
     mem.free(keys);
 }
 
+static void *__on_syscomm_stream_rx(event_t *event, void *sender, void *args, void *state) {
+    stream_t *stream = sender;
+    syscomm_t *comm = stream->impl;
+    // TODO: event based message handling
+    return NULL;
+}
+
+static void *__on_syscomm_stream_tx(event_t *event, void *sender, void *args, void *state) {
+    stream_t *stream = sender;
+    syscomm_t *comm = stream->impl;
+    // TODO: event based message handling
+    return NULL;
+}
+
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {
     debug("syscomm adding module id=%x with stream tx=%x, rx=%x", module->id, send, recv);
     // TODO: verify streams
@@ -428,8 +443,14 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
     // }
 
     __msg_serializer.is_async = true;
-    event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field, NULL);
-    event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished, NULL);
+
+    if (comm->use_irq_receive) {
+        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_WRITE, __on_syscomm_stream_rx, comm);
+        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_READ, __on_syscomm_stream_tx, comm);
+    } else {
+        event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field, NULL);
+        event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished, NULL);
+    }
 
     return CODE_SUCCESS;
 }
@@ -614,38 +635,6 @@ static void __update_send_async(syscomm_t *comm) {
     }
 }
 
-static code_t __update_receive_async(syscomm_t *comm) {
-    code_t result = CODE_SUCCESS;
-
-    if (serializer_is_reading(&__msg_serializer)) {
-        time_base_t elapsed = time_elapsed(__msg_serializer.rx_job.start_ticks, sys.clk.ticks, TIME_PREC_TICKS, TIME_PREC_MS);
-        if (elapsed > 1000) {
-            error(CODE_TIMEOUT, "RX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
-            serializer_cancel_job(&__msg_serializer, &__msg_serializer.rx_job);
-        } else {
-            // debug("RX: waited %0.2lfms for msg %i", elapsed, __tx_queue->msg->id);
-        }
-    }
-
-    if (__msg_serializer.state == SERIALIZER_STATE_CANCELED) {
-        // anything to do? should have already been reset
-        error(CODE_INVALID_STATE, "serializer_state left canceled");
-        serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
-    }
-
-    if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
-        // begin or continue deserializing any data that is available
-        result = __syscomm_msg_deserialize_async(&__msg_serializer);
-    }
-    
-    if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.rx_job.is_finished) {
-        warn("RX: serializer rx_job finished, but it's rx_job was not cleared.");
-        serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
-    }
-
-    return result;
-}
-
 code_t syscomm_req(syscomm_t *comm, syscomm_msg_t *msg) {
     msg->id = idgen_next(&__idgen);
     msg->is_response = false;
@@ -664,6 +653,34 @@ code_t syscomm_rsp_error(syscomm_msg_t *req_msg, code_t error_code, char *error_
     error(error_code, error_msg);
     syscomm_msg_error_t *msg = syscomm_msg_error_req_create(req_msg->id, error_code, error_msg);
     return __syscomm_send(&sys.comm, &msg->base);
+}
+
+static code_t __update_receive_async(syscomm_t *comm) {
+    code_t result = CODE_SUCCESS;
+
+    if (serializer_is_reading(&__msg_serializer)) {
+        // check for timeout of current job, if no data has been received or job has not finished in the allotted time
+        time_base_t elapsed = time_elapsed(__msg_serializer.rx_job.start_ticks, hal_get_ticks(), TIME_PREC_TICKS, TIME_PREC_MS);
+        if (elapsed > 2000) {
+            error(CODE_TIMEOUT, "RX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
+            serializer_cancel_job(&__msg_serializer, &__msg_serializer.rx_job);
+        } else if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
+            // data is available, continue reading data and deserializing current job
+            result = __syscomm_msg_deserialize_async(&__msg_serializer);
+        }
+    } else if (__msg_serializer.state == SERIALIZER_STATE_CANCELED) {
+        // anything to do? should have already been reset
+        error(CODE_INVALID_STATE, "serializer_state left canceled");
+        serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
+    } else if (!comm->use_irq_receive && comm->recv->can_read(comm->recv)) {
+        // begin a new async read when data is available
+        result = __syscomm_msg_deserialize_async(&__msg_serializer);
+    } else if (__msg_serializer.state == SERIALIZER_STATE_IDLE && __msg_serializer.rx_job.is_finished) {
+        warn("RX: serializer rx_job finished, but it's rx_job was not cleared.");
+        serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
+    }
+
+    return result;
 }
 
 code_t syscomm_update(syscomm_t *comm) {

@@ -27,6 +27,11 @@ typedef enum {
     STREAM_BEHAVIOR_ALL_OR_NOTHING,
 } stream_behavior_t;
 
+extern id32_t STREAM_EVENT_READ;
+extern id32_t STREAM_EVENT_WRITE;
+extern id32_t STREAM_EVENT_SEEK;
+extern id32_t STREAM_EVENT_END_OF_STREAM;
+
 struct __stream;
 
 // TODO: should return byte? or allow for error code?
@@ -54,6 +59,7 @@ typedef struct __stream {
     void *output;
     irq_t *irq_rx;
     irq_t *irq_tx;
+    event_manager_t events; // TODO: implement read/write events here instead of through irq?
     stream_config_t cfg;
     stream_state_t state;
     stream_read_byte_t read_byte; // TODO: should these be read/write, or send/receive?
@@ -68,7 +74,15 @@ typedef struct __stream {
     impl_t impl;
 } stream_t;
 
-
+typedef struct {
+    stream_t *stream;
+    id32_t event_id;
+    code_t code;
+    len_t len;
+    void *src;
+    void *result;
+    bool is_irq;
+} stream_event_args_t;
 
 extern void stream_init(stream_t *stream);
 extern code_t stream_write(stream_t *stream, void *pdata, len_t size);

@@ -1,5 +1,12 @@
 #include "t3/stream.h"
 
+
+id32_t STREAM_EVENT_READ = 0x0501;
+id32_t STREAM_EVENT_WRITE = 0x0502;
+id32_t STREAM_EVENT_SEEK = 0x0503;
+id32_t STREAM_EVENT_END_OF_STREAM = 0x0504;
+
+
 static bool __stream_caps_false(stream_t *self) {
     return false;
 }
@@ -31,6 +38,7 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->seek = NULL;
     self->impl = NULL;
     self->state = STREAM_STATE_UNINITIALIZED;
+    event_manager_init(&self->events, HASHTABLE_KEY_INT);
 }
 
 

@@ -115,7 +115,7 @@ static void __os_update() {
         mem_update_frame(sys.frame);
 
         __os_begin_frame();
-#if CFG_USR_SYSCOMM_ENABLED
+#if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
 #endif
         module_update(sys.modules);

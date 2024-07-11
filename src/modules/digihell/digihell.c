@@ -290,7 +290,7 @@ code_t digihell_init()
     mod.uart_comm->config.rts = board_claim_pin(mod.base.sys->board, 11);
     mod.uart_comm->config.use_rbufs = true;
     uart_init_inst(mod.uart_comm, mod.uart_comm->inst_num);
-    uart_irq_enable(mod.uart_comm, true, true);
+    uart_irq_enable(mod.uart_comm, false, true);
     // irq_enable(&mod.uart_comm->irq_rx);
     // irq_enable(&mod.uart_comm->irq_tx);
 
@@ -386,6 +386,7 @@ code_t digihell_enable(bool enabled) {
 
 code_t digihell_start()
 {
+    return CODE_SUCCESS;
 }
 
 code_t digihell_update()

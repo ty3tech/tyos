@@ -865,13 +865,30 @@ code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
 
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
     code_t result;
-    for (int i = 0; i < fields->count; i++) {
-        result = serializer_read_field(self, &fields->fields[i]);
+    len_t start = self->rx_job.job_fields->count;
+    
+    if (self->is_async) {
+        result = __add_job_fields(self, &self->rx_job, fields);
+    } else {
+        for (int i = 0; i < fields->count; i++) {
+            result = serializer_read_field(self, &fields->fields[i]);
 
-        if (result != CODE_SUCCESS) {
-            break;
+            if (result != CODE_SUCCESS) {
+                break;
+            }
         }
     }
+
+    if (result < CODE_SUCCESS) {
+        return error(result, "serializer[%i].read_fields: ERROR: failed to read fields", self->rx_job.id);
+    }
+
+    for (int i = 0; i < fields->count; i++) {
+        if (self->rx_job.job_fields->fields[i + start] != &fields->fields[i]) {
+            return error(CODE_INVALID_DATA, "serializer[%i].read_fields: ERROR: field[%i] %s does not match expected field", self->rx_job.id, i, fields->fields[i].name);
+        }
+    }
+    
     return result;
 }
 

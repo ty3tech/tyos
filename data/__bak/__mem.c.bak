@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 13260
+#define __STATIC_MEM_ALLOCD 22080
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 #define TRACK_LARGEST_ALLOC 0
@@ -78,7 +78,8 @@ static void __print_allocs() {
     mem_alloc_t *alloc;
     len_t key_count;
     void **keys = hashtable_keys(&__allocs, &key_count);
-    
+    void *usr_ptr;
+
     if (key_count > 0) {
         info("::ALLOCATIONS::");
         indent(1);
@@ -86,12 +87,14 @@ static void __print_allocs() {
         for (int i = 0; i < key_count; i++) {
             void *key = keys[i];
             if (key == NULL) {
+                warn("found null key in allocs hash at index %i", i);
                 continue;
             }
+            usr_ptr = key + sizeof(mem_alloc_t);
             if (hashtable_try_get(&__allocs, key, (void**)&alloc) && alloc != NULL) {
                 if (alloc->ptr == NULL) {
                     error(CODE_NULL_REF, "!! alloc %p, size=%i, time=%lu does not contain a ptr", key, alloc->size, alloc->time);
-                } else if (alloc->ptr != key) {
+                } else if (alloc->ptr != usr_ptr) {
                     error(CODE_INVALID_DATA, "!! alloc %p, size=%i, time=%lu: ptr does not match key: %p", alloc->ptr, alloc->size, alloc->time, key);
                 } else {
                     info(">> alloc %p, size=%i, time=%lu", alloc->ptr, alloc->size, alloc->time);
@@ -333,8 +336,10 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
     
     mem_alloc_t *hash_alloc;
 
+    // TODO: should first check if alloc_ptr == new_alloc, it true then do hash_try_get and update,
+    // if false, skip ahead to hash_remove/insert to save a redundant lookup
     if (hashtable_try_get(&__allocs, alloc_ptr, (void**)&hash_alloc) && hash_alloc != NULL) {
-        if (hash_alloc != alloc) {
+        if (hash_alloc != alloc_ptr) {
             __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match key: %p", 
                 hash_alloc->ptr, hash_alloc->size, hash_alloc->time, alloc_ptr);
         }
@@ -401,7 +406,7 @@ void *__os_realloc(void *usr_ptr, len_t size, bool zero_new_mem) {
 #if TRACK_ALLOCS
         // alloc data is stored before the ptr
         void *alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
-        void *new_alloc = realloc(alloc_ptr, size);
+        void *new_alloc = realloc(alloc_ptr, size + sizeof(mem_alloc_t));
 
         if (new_alloc != NULL) {
             __replace_alloc(alloc_ptr, new_alloc, size, zero_new_mem);
