@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 13688
+#define __STATIC_MEM_ALLOCD 22080
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 #define TRACK_LARGEST_ALLOC 0
@@ -446,8 +446,10 @@ char *tstrdup(const char *src) {
     if (src == NULL) {
         return NULL;
     }
-    char *result = strdup(src);
-    __track_alloc(result, strlen(result) + 1);
+    len_t len = strlen(src);
+    char *result = talloc(len + 1);
+    memcpy(result, src, len);
+    result[len] = '\0';
     return result;
 }
 

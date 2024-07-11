@@ -104,8 +104,8 @@ static void __prop_copy(void *dest, void *src, bool deep) {
     prop_t *self = (prop_t *)src;
     prop_t *clone = dest;
     *clone = *self;
-    clone->name = strclone(self->name);
-    clone->description = strclone(self->description);
+    clone->name = mem.strdup(self->name);
+    clone->description = mem.strdup(self->description);
 }
 
 static void *__prop_clone(void *obj, bool deep) {
@@ -196,7 +196,7 @@ static void __prop_group_copy(void *dest, void *src, bool deep) {
     prop_group_t *clone = dest;
     *clone = *self;
     // memcpy(clone, self, sizeof(prop_t));
-    clone->name = strclone(self->name);
+    clone->name = mem.strdup(self->name);
 }
 
 static void *__prop_group_clone(void *obj, bool deep) {
@@ -239,7 +239,7 @@ prop_group_t *prop_group_create(char *name, void *impl) {
 void prop_group_init(prop_group_t *self, char *name, void *impl) {
     __prop_group_reset(self);
     
-    self->name = strclone(name);
+    self->name = mem.strdup(name);
     self->id = __get_id();
     self->impl = impl;
 
@@ -360,8 +360,7 @@ prop_group_t **prop_group_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        len_t count;
-        void **values = hashtable_values(&__groups, &count);
+        void **values = hashtable_values(&__groups, count);
         return (prop_group_t**)values;
     }
 }
@@ -376,8 +375,8 @@ prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     prop_getter_t getter, prop_setter_t setter, char *description) {
     __prop_reset(prop);
-    prop->name = strclone(prop_name);
-    prop->description = strclone(description);
+    prop->name = mem.strdup(prop_name);
+    prop->description = mem.strdup(description);
     prop->datatype = datatype;
     prop->id = __get_id();
     prop->impl = impl;
@@ -422,11 +421,11 @@ prop_t **prop_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        len_t count;
-        void **values = hashtable_values(&__props, &count);
+        void **values = hashtable_values(&__props, count);
         return (prop_t**)values;
     }
 }
+
 
 
 //======== EXT_PROPS ========//

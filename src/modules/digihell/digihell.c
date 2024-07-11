@@ -269,8 +269,21 @@ void *__on_syscomm_msg_received(event_t *event, void *sender, void *args, void *
 }
 
 code_t digihell_get_streams(stream_t **send, stream_t **recv) {
-    *send = &mod.uart_comm->stream;
-    *recv = &mod.uart_comm->stream;
+    debug("initializing syscomm uart");
+    uart_t *comm_uart = board_get_uart(sys.board, 1);
+    comm_uart->tx = board_claim_pin(mod.base.sys->board, 8);
+    comm_uart->rx = board_claim_pin(mod.base.sys->board, 9);
+    comm_uart->config.cts = board_claim_pin(mod.base.sys->board, 10);
+    comm_uart->config.rts = board_claim_pin(mod.base.sys->board, 11);
+    comm_uart->config.use_rbufs = true;
+    comm_uart->config.use_fifo = false;
+    uart_init_inst(comm_uart, comm_uart->inst_num);
+    uart_irq_enable(comm_uart, true, true);
+    // irq_enable(&mod.uart_comm->irq_rx);
+    // irq_enable(&mod.uart_comm->irq_tx);
+
+    *send = &comm_uart->stream;
+    *recv = &comm_uart->stream;
 
     return CODE_SUCCESS;
 }
@@ -282,17 +295,7 @@ code_t digihell_init()
 
     initialize_comm();
 
-    debug("initializing uart_comm");
-    mod.uart_comm = board_get_uart(sys.board, 1);
-    mod.uart_comm->tx = board_claim_pin(mod.base.sys->board, 8);
-    mod.uart_comm->rx = board_claim_pin(mod.base.sys->board, 9);
-    mod.uart_comm->config.cts = board_claim_pin(mod.base.sys->board, 10);
-    mod.uart_comm->config.rts = board_claim_pin(mod.base.sys->board, 11);
-    mod.uart_comm->config.use_rbufs = true;
-    uart_init_inst(mod.uart_comm, mod.uart_comm->inst_num);
-    uart_irq_enable(mod.uart_comm, false, true);
-    // irq_enable(&mod.uart_comm->irq_rx);
-    // irq_enable(&mod.uart_comm->irq_tx);
+    
 
     ctrl_mgr_init(sys.board, false);
 

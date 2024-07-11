@@ -155,31 +155,18 @@ void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self) {
     int i, f;
 
     prop_group_t **groups = prop_group_all(&self->group_count);
-    self->groups = talloc(sizeof(prop_group_t) * self->group_count);
+    self->groups = mem.alloc(sizeof(prop_group_t) * self->group_count);
     for (i = 0; i < self->group_count; i++) {
         prop_group_runtime.copy(&self->groups[i], groups[i], true);
-        // memcpy(&self->groups[i], groups[i], sizeof(prop_group_t));
-        // self->groups[i].name = strclone(groups[i]->name);
-        // self->groups[i].props = NULL;
-        // self->groups[i].serializable->impl = &self->groups[i];
-        // self->groups[i].serializable->was_allocated = true;
-
-        // for (f = 0; f < self->groups[i].prop_count; f++) {
-        //     memcpy(self->groups, groups, sizeof(prop_group_t) * self->group_count);
-        //     self->groups[i].props[f]->serializable->impl = &self->groups[i].props[f];
-        //     self->groups[i].props[f]->serializable->was_allocated = true;
-
-        // }
     }
+
+    mem.free(groups);
 
     prop_t **props = prop_all(&self->prop_count);
-    self->props = talloc(sizeof(prop_t) * self->prop_count);
+    self->props = mem.alloc(sizeof(prop_t) * self->prop_count);
     for (i = 0; i < self->prop_count; i++) {
         prop_runtime.copy(&self->props[i], props[i], true);
-        // memcpy(&self->props[i], props[i], sizeof(prop_t));
-        // self->props[i].name = strclone(props[i]->name);
-        // self->props[i].description = strclone(props[i]->description);
-        // self->props[i].impl = NULL;
-        // self->props[i].serializable->was_allocated = true;
     }
+
+    mem.free(props);
 }
