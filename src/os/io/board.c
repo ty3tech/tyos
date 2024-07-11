@@ -148,7 +148,7 @@ code_t board_init(board_t *self, bool init_gpio) {
 
     for (i = 0; i < BOARD_UART_COUNT; i++) {
         uart_t *uart = &self->uart[i];
-        uart_reset(uart);
+        uart_reset(uart, i);
         uart->board = self;
         uart->inst_num = i;
     }

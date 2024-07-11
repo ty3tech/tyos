@@ -134,7 +134,7 @@ static code_t __uart_stream_write(stream_t *stream, void *pvalue, len_t size) {
         }
 
         // once uart is no longer writable, write the rest to the ring buffer
-        for (i;i < size; i++) {
+        for (i; i < size; i++) {
             result = ring_buffer_write_byte(rbuf, *(byte_t*)(pvalue + i));
                 // debug("    uart_stream_write: rbuf byte 0x%x", *(byte_t*)(pvalue + i));
             if (result != CODE_SUCCESS) {
@@ -397,16 +397,19 @@ static void __uart_stream_init(uart_t *self) {
     self->stream.cfg.timeout = time_convert(UART_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
 }
 
-void hal_uart_def_config(uart_config_t *config) {
+void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {
     config->baud = 56000;
     // config->baud = 115200;
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;
     config->use_fifo = false;
+    config->use_rbufs = true;
+    // default uart0 to translate clrf (usually used for debug console) 
+    // and default uart1 to not translate
+    config->translate_crlf = inst_num == 0; 
     config->cts = NULL;
     config->rts = NULL;
-    config->use_rbufs = true;
 }
 
 
@@ -453,7 +456,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         io_pin_set_function(UART_GET_DEF_RX(inst_num), IO_PIN_FUNC_UART);
     }
 
-    uart_set_translate_crlf(inst, false);
+    uart_set_translate_crlf(inst, self->config.translate_crlf);
 
     UART_SET_INST(inst_num, self);
     bool use_cts = false;

@@ -65,10 +65,12 @@ ticks_t get_ticks() {
     return sys.clk.ticks;
 }
 
+#ifndef OS_LONG_FRAME_TICKS
 #if CFG_SYS_SYSTICK_ENABLED
 #define OS_LONG_FRAME_TICKS (CFG_SYS_UPDATE_INTERVAL_MS * 1000 * 1000 * 2)
 #else
-#define OS_LONG_FRAME_TICKS 100000
+#define OS_LONG_FRAME_TICKS 200000
+#endif
 #endif
 
 static void __os_begin_frame() {

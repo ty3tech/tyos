@@ -2,13 +2,13 @@
 #include "t3/io/irq.h"
 
 
-void uart_reset(uart_t *self) {
+void uart_reset(uart_t *self, inst_num_t inst_num) {
     self->board = NULL;
-    self->inst_num = INVALID_INST_NUM;
+    self->inst_num = inst_num;
     self->tx = NULL;
     self->rx = NULL;
     self->impl = NULL;
-    uart_def_config(&self->config);
+    uart_def_config(&self->config, self->inst_num);
 }
 
 code_t uart_init_inst(uart_t *self, inst_num_t inst_num) {
@@ -16,18 +16,20 @@ code_t uart_init_inst(uart_t *self, inst_num_t inst_num) {
     return hal_uart_init(self, inst_num);
 }
 
-__attribute__((weak)) void hal_uart_def_config(uart_config_t *config) {
+// usually overridden by hal layer
+__attribute__((weak)) void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {
     config->baud = 9600;
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;
-    config->use_fifo = false;
+    config->use_fifo = true;
+    config->use_rbufs = true;
     config->cts = NULL;
     config->rts = NULL;
 }
 
-void uart_def_config(uart_config_t *config) {
-    hal_uart_def_config(config);    
+void uart_def_config(uart_config_t *config, inst_num_t inst_num) {
+    hal_uart_def_config(config, inst_num);
 }
 
 void uart_configure(uart_t *self) {
