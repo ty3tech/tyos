@@ -435,7 +435,6 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         warn("uart%i baud rate set to %i, requested %i", inst_num, self->baud_actual, self->config.baud);
     }
 
-
     if (self->board != NULL) {
         if (self->tx == NULL) {
             self->tx = board_claim_pin(self->board, UART_GET_DEF_TX(inst_num));
@@ -449,11 +448,15 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         io_pin_set_function(self->tx->pin_num, IO_PIN_FUNC_UART);
     } else if (!io_pin_is_locked(UART_GET_DEF_TX(inst_num))) {
         io_pin_set_function(UART_GET_DEF_TX(inst_num), IO_PIN_FUNC_UART);
+    } else {
+        return error(CODE_ERROR, "failed to set uart%i tx pin", inst_num);
     }
     if (self->rx != NULL) {
         io_pin_set_function(self->rx->pin_num, IO_PIN_FUNC_UART);
     } else if (!io_pin_is_locked(UART_GET_DEF_RX(inst_num))) {
         io_pin_set_function(UART_GET_DEF_RX(inst_num), IO_PIN_FUNC_UART);
+    } else {
+        return error(CODE_ERROR, "failed to set uart%i rx pin", inst_num);
     }
 
     uart_set_translate_crlf(inst, self->config.translate_crlf);
@@ -492,7 +495,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     return CODE_SUCCESS;
 }
 
-void hal_uart_configure(uart_t *self) {
+void hal_uart_reconfigure(uart_t *self) {
     uart_inst_t *inst = self->impl;
     self->baud_actual = uart_set_baudrate(inst, self->config.baud);
     uart_set_format(inst, self->config.bit_size, self->config.stop_bits, (uart_parity_t)self->config.parity);

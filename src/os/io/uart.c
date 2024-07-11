@@ -33,7 +33,7 @@ void uart_def_config(uart_config_t *config, inst_num_t inst_num) {
 }
 
 void uart_configure(uart_t *self) {
-    hal_uart_configure(self);
+    hal_uart_reconfigure(self);
 }
 
 bool uart_can_read(uart_t *self) {

@@ -372,11 +372,6 @@ static void *__get_props_msg_handler(event_t *event, void *sender, void *args, v
 
 
 code_t menu_init() {
-    debug("initializing uart");
-
-    
-    
-
     debug("initializing lcd");
     
     board = mod.base.sys->board;
@@ -420,6 +415,7 @@ code_t menu_init() {
 }
 
 code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
+    debug("initializing syscomm uart");
     uart_t *comm_uart = board_get_uart(sys.board, 1);
     comm_uart->tx = board_claim_pin(sys.board, 4);
     comm_uart->rx = board_claim_pin(sys.board, 5);
