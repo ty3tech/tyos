@@ -11,6 +11,10 @@
 typedef unsigned char i2c_addr_t;
 
 typedef struct {
+    i2c_addr_t addr;
+} i2c_dev_t;
+
+typedef struct {
     io_pin_t *sda;
     io_pin_t *scl;
     inst_num_t inst_num;
@@ -19,7 +23,3 @@ typedef struct {
     stream_t stream;
     i2c_dev_t *dev;
 } i2c_t;
-
-typedef struct {
-    i2c_addr_t addr;
-} i2c_dev_t;
