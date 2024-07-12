@@ -187,7 +187,7 @@ static serialized_fields_t *__prop_group_get_fields(void *impl) {
 static void __prop_group_dispose(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     // TODO: free props array?
-    tfree(self->props);
+    // tfree(self->props);
     tfree(self->name);
 }
 

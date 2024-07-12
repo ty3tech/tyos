@@ -45,6 +45,7 @@ static void __dispose(void *impl) {
     syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
     int i;
     
+    
     for (i = 0; i < self->group_count; i++) {
         prop_group_runtime.disposable.dispose(&self->groups[i]);
         // if (self->groups[i].prop_count > 0 && self->groups[i].props != NULL && *self->groups[i].props != NULL) {

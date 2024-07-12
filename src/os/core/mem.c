@@ -447,6 +447,9 @@ char *tstrdup(const char *src) {
         return NULL;
     }
     len_t len = strlen(src);
+    if (len == 0 || src[0] == '\0') {
+        return NULL;
+    }
     char *result = talloc(len + 1);
     memcpy(result, src, len);
     result[len] = '\0';
