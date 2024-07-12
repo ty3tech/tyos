@@ -70,6 +70,7 @@ static void __reset_job(serializer_t *self, serializer_job_t *job) {
     job->size = 0;
     job->is_finished = false; 
     job->start_ticks = 0;
+    job->updated_ticks = 0;
     job->runtime_obj = NULL;
 
     // reset any hierarchical fields left over from previous rx_job (should already be cleaned up)
@@ -87,7 +88,8 @@ static void __reset_job(serializer_t *self, serializer_job_t *job) {
 static void __new_job(serializer_t *self, serializer_job_t *job) {
     __reset_job(self, job);
     job->id = idgen_next(&__idgen);
-    job->start_ticks = get_ticks();
+    job->start_ticks = hal_get_ticks();
+    job->updated_ticks = job->start_ticks;
 }
 
 void __capture_next_len(serializer_t *self, serializer_job_t *job, datatype_t datatype, void *pvalue, const char *field_name, const char *action) {
@@ -696,6 +698,8 @@ finish:
         result = serializer_end_read(self);
         event_emit(&self->on_job_finished, self, self->data->buf);
     }
+
+    self->rx_job.updated_ticks = hal_get_ticks();
     
     return result;
 }

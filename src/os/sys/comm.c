@@ -660,7 +660,7 @@ static code_t __update_receive_async(syscomm_t *comm) {
 
     if (serializer_is_reading(&__msg_serializer)) {
         // check for timeout of current job, if no data has been received or job has not finished in the allotted time
-        time_base_t elapsed = time_elapsed(__msg_serializer.rx_job.start_ticks, hal_get_ticks(), TIME_PREC_TICKS, TIME_PREC_MS);
+        time_base_t elapsed = time_elapsed(__msg_serializer.rx_job.updated_ticks, hal_get_ticks(), TIME_PREC_TICKS, TIME_PREC_MS);
         if (elapsed > 2000) {
             error(CODE_TIMEOUT, "RX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
             serializer_cancel_job(&__msg_serializer, &__msg_serializer.rx_job);

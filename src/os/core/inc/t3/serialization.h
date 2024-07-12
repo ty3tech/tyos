@@ -70,6 +70,7 @@ typedef struct {
     runtime_obj_t *runtime_obj;
     bool is_finished;
     ticks_t start_ticks;
+    ticks_t updated_ticks;
 } serializer_job_t;
 
 typedef struct {
