@@ -524,8 +524,7 @@ ext_prop_t **prop_ext_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        len_t count;
-        void **values = hashtable_values(__ext_props, &count);
+        void **values = hashtable_values(__ext_props, count);
         return (ext_prop_t**)values;
     }
 }

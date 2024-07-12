@@ -32,6 +32,7 @@ static void *__clone(void *obj, bool deep) {
 
 static void __reset(void *impl) {
     syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)impl;
+    syscomm_msg_runtime.reset(&self->base);
     self->ping_cnt = 0;
 }
 

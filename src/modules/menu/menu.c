@@ -309,6 +309,8 @@ static void *__prop_value_msg_handler(event_t *event, void *sender, void *args, 
         //         break;
         //     }
         // }
+
+        syscomm_msg_prop_value_runtime.reset(&__msg_prop_value);
     } else {
         warn("received prop value request instead of response");
         syscomm_msg_prop_value_get_rsp_init(&__msg_prop_value);
@@ -317,10 +319,9 @@ static void *__prop_value_msg_handler(event_t *event, void *sender, void *args, 
     return NULL;
 }
 
-static void __init_prop_values(void *state) {
-    prop_id_t prop_id = *(prop_id_t *)state;
-    debug("init prop values: prop_id=%i", prop_id);
-    syscomm_msg_prop_value_get_req_init(&__msg_prop_value, prop_id);
+static void __init_prop_values(ext_prop_t *prop) {
+    debug("requesting init prop values: prop_id=%i (%s)", prop->prop->id, prop->prop->name);
+    syscomm_msg_prop_value_get_req_init(&__msg_prop_value, prop->prop->id);
     syscomm_req(&sys.comm, &__msg_prop_value.base);
 
     // len_t prop_count;
@@ -330,6 +331,31 @@ static void __init_prop_values(void *state) {
     //     syscomm_msg_prop_value_get_req_init(&__msg_prop_value, props[p]->prop->id);
     //     syscomm_req(&sys.comm, &__msg_prop_value.base);
     // }
+}
+
+static len_t *__iprop = NULL;
+static ext_prop_t **__ext_props = NULL;
+
+static void __request_prop_values() {
+    if (__msg_prop_value.prop_id != 0) {
+        // request already in progress, wait for it to finish
+        return;
+    }
+    if (__iprop != NULL && *__iprop > 0 && __ext_props != NULL) {
+        __init_prop_values(__ext_props[--(*__iprop)]);
+    }
+    
+    if (__iprop == NULL || *__iprop == 0 || __ext_props == NULL) {
+        if (__iprop != NULL) {
+            mem.free(__iprop);
+            __iprop = NULL;
+        }
+
+        if (__ext_props != NULL) {
+            mem.free(__ext_props);
+            __ext_props = NULL;
+        }
+    }
 }
 
 static void *__get_props_msg_handler(event_t *event, void *sender, void *args, void *state) {
@@ -355,12 +381,15 @@ static void *__get_props_msg_handler(event_t *event, void *sender, void *args, v
 
             menu_item_create_child(group_menu, "back", &__menu_item_back);
 
-            for (p = 0; p < msg->prop_count; p++) {
-                os_reg_frame_func(&__init_prop_values, sys.clk.cur_frame + (frame_inc++), &ext_group->ext_props[p]->prop->id);
-                // syscomm_msg_prop_value_get_req_init(&__msg_prop_value, msg->props[p].id);
-                // syscomm_req(&sys.comm, &__msg_prop_value.base);
-            }
+            // for (p = 0; p < msg->prop_count; p++) {
+            //     os_reg_frame_func(&__init_prop_values, sys.clk.cur_frame + (frame_inc++), &ext_group->ext_props[p]->prop->id);
+            //     // syscomm_msg_prop_value_get_req_init(&__msg_prop_value, msg->props[p].id);
+            //     // syscomm_req(&sys.comm, &__msg_prop_value.base);
+            // }
         }
+
+        __iprop = mem.alloc0(sizeof(len_t));
+        __ext_props = prop_ext_all(__iprop);
 
         __props_loaded = true;        
     } else {
@@ -456,6 +485,10 @@ code_t menu_start() {
 }
 
 code_t menu_update() {
+    if (__ext_props != NULL || __iprop != NULL) {
+        __request_prop_values();
+    }
+    
     // debug("updating menu");
     // lcd->text.set(lcd, "frame");
     ctrl_mgr_update(&mod.base.sys->clk);

@@ -276,6 +276,8 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
         syscomm_msg_def_t *reg = syscomm_msg_get_def(type);
         if (reg == NULL) {
             return error(CODE_INVALID_DATA, "msg has unregistered type code: %i", type);
+        } else {
+            debug("rx msg_type[%i]: (%s)", type, reg->name);
         }
 
         syscomm_msg_t *msg = serializer_get_obj(serializer, MSG_START_OFFSET);
@@ -584,7 +586,10 @@ static code_t __syscomm_send(syscomm_t *comm, syscomm_msg_t *msg) {
         __syscomm_msg_dispose(msg);
     }
 
-    // serializer_reset_job(&__msg_serializer, &__msg_serializer.tx_job);
+    // TODO: msg_sent event for async sends
+    if (!__msg_serializer.auto_reset_jobs) {
+        serializer_reset_job(&__msg_serializer, &__msg_serializer.tx_job);
+    }
 
     indent(-1);
     return result;
@@ -621,6 +626,8 @@ static void __update_send_async(syscomm_t *comm) {
             // waiting for ack of previous message
             time_base_t elapsed = time_elapsed(__tx_queue->msg->timestamp, sys.clk.ticks, TIME_PREC_TICKS, TIME_PREC_MS);
             if (elapsed > 1000) {
+                // TODO: clear out any pending data from uart/rbuf?
+                // TODO: send a rx_failure msg requesting a re-send?
                 warn("TX: message %i timed out after %i ms", __tx_queue->msg->id, elapsed);
                 __tx_queue->is_sent = false;
             } else {

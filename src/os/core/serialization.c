@@ -593,7 +593,10 @@ begin_obj:
                 if (datatype_is_len(cur_field->type)) {
                     // write the length of the following data
                     __capture_next_len(self, &self->rx_job, cur_field->type, cur_field->pvalue, cur_field->name, "read");
+                } else if (cur_field->type == DATATYPE_STRING) {
+                    debug("  << finished str field(%s): '%s'", cur_field->name, cur_field->pvalue);
                 }
+
 
                 event_emit(&self->on_async_read_field, self, cur_field);
 
