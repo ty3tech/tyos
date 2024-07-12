@@ -715,6 +715,14 @@ void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_t handler)
     event_manager_subscribe(&sys.comm.rx_events, type, handler, NULL);
 }
 
+__attribute__((weak)) void *syscomm_error_msg_handler(syscomm_msg_t *msg, code_t error_code, char *error_msg, syscomm_msg_id_t req_msg_id) {
+    info("received error msg response to req_msg_id=%i", req_msg_id);
+    indent(1);
+    error(error_code, strempty(error_msg) ? "(no error message provided)" : error_msg);
+    indent(-1);
+    return NULL;
+}
+
 __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
     debug("syscomm_msg[%i], type=%s received", msg->id, syscomm_msg_name(msg->type));
 
@@ -755,17 +763,20 @@ __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t
     syscomm_ack(comm, msg);
 #endif
 
-    // specific msg type handlers
-    event_manager_emit(&comm->rx_events, &msg->type, comm, msg);
-
-    // handle any known system messages?
-    // if (msg->type == SYSCOMM_MSG_PING) {
+    // handle any known system messages specifically
+    if (msg->type == SYSCOMM_MSG_ERROR) {
+        syscomm_msg_error_t *err_msg = (syscomm_msg_error_t *)msg;
+        syscomm_error_msg_handler(msg, err_msg->error_code, err_msg->error_msg, err_msg->req_msg_id);
+    // } else if (msg->type == SYSCOMM_MSG_PING) {
     //     syscomm_msg_ping_t *ping = (syscomm_msg_ping_t*)msg;
     //     debug("received ping message, cnt=%i", ping->ping_cnt);
-    // }
+    } else {
+        // global msg handler
+        event_emit(&comm->on_msg_receive, comm, msg);
 
-    // global msg handler
-    event_emit(&comm->on_msg_receive, comm, msg);
+        // msg type specific handlers
+        event_manager_emit(&comm->rx_events, &msg->type, comm, msg);
+    }
     
     return CODE_SUCCESS;
 }

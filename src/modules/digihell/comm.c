@@ -59,13 +59,6 @@ static void *__prop_value_msg_handler(event_t *event, void *sender, void *args, 
     return NULL;
 }
 
-static void *__error_msg_handler(event_t *event, void *sender, void *args, void *state) {
-    syscomm_msg_error_t *msg = args;
-    info("received error msg response to msg_i=%i", msg->req_msg_id);
-    error(msg->error_code, msg->error_msg);
-    return NULL;
-}
-
 static void *__get_props_req(event_t *event, void *sender, void *args, void *state) {
     int i;
     syscomm_msg_get_props_t *msg = args;
@@ -121,7 +114,6 @@ static void *__get_props_req(event_t *event, void *sender, void *args, void *sta
 
 void initialize_comm() {
     syscomm_reg_msg_handler(&SYSCOMM_MSG_PING, &__ping);
-    syscomm_reg_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
     // syscomm_reg_msg_handler(&SYSCOMM_MSG_ENUM_CTRLS, &__enum_controls);
     syscomm_reg_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_req);
     syscomm_reg_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);

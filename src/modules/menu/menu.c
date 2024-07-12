@@ -437,19 +437,11 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
 syscomm_msg_ping_t __ping = {0};
 ticks_t __last_syscomm_msg = 0;
 
-static void *__error_msg_handler(event_t *event, void *sender, void *args, void *state) {
-    syscomm_msg_error_t *msg = args;
-    info("received error msg response to msg_i=%i", msg->req_msg_id);
-    error(msg->error_code, msg->error_msg);
-    return NULL;
-}
-
 
 code_t menu_start() {
     // syscomm_msg_ping_init(&__ping, 0);
     syscomm_reg_msg_handler(&SYSCOMM_MSG_GET_PROPS, &__get_props_msg_handler);
     syscomm_reg_msg_handler(&SYSCOMM_MSG_PROP_VALUE, &__prop_value_msg_handler);
-    syscomm_reg_msg_handler(&SYSCOMM_MSG_ERROR, &__error_msg_handler);
     // module_comms_init();
 
     menu_show();

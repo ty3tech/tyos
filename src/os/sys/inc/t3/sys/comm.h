@@ -71,6 +71,7 @@ void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_t handler)
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def);
 syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);
 code_t syscomm_ack(syscomm_t *comm, syscomm_msg_t *msg);
+void *syscomm_error_msg_handler(syscomm_msg_t *msg, code_t error_code, char *error_msg, syscomm_msg_id_t req_msg_id);
 
 
 #include "t3/sys/messages.h"
