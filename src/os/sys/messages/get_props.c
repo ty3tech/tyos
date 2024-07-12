@@ -88,7 +88,6 @@ static void *__clone(void *obj, bool deep) {
 
 static void __reset(void *impl) {
     syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)impl;
-    syscomm_msg_runtime.reset(&self->base);
     self->group_count = 0;
     self->groups = NULL;
     self->prop_count = 0;

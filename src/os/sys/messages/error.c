@@ -43,7 +43,6 @@ static void *__clone(void *obj, bool deep) {
 
 static void __reset(void *impl) {
     syscomm_msg_error_t *self = (syscomm_msg_error_t *)impl;
-    syscomm_msg_runtime.reset(&self->base);
 }
 
 static void __dispose(void *impl) {

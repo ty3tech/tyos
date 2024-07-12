@@ -116,7 +116,6 @@ static void *__clone(void *obj, bool deep) {
 
 static void __reset(void *impl) {
     syscomm_msg_prop_value_t *self = (syscomm_msg_prop_value_t *)impl;
-    syscomm_msg_runtime.reset(&self->base);
     self->prop_id = 0;
     self->len = 0;
     self->pvalue = NULL;
