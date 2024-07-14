@@ -28,7 +28,7 @@
                 "GTRPAL_PRESET": "t3",
                 "PICO_BOARD": "pico",
                 "HAL_BOARD": "rp2pico",
-                "MODULES_ENABLED": "menu",
+                "MODULES_ENABLED": "ina219_test",
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             }
         },
