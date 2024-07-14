@@ -1,6 +1,7 @@
 #include "t3/io/board.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
+#include "t3/io/i2c.h"
 #include "t3/io/uart.h"
 #include "t3/io/adc.h"
 #include "t3/io/dma.h"
@@ -144,6 +145,12 @@ code_t board_init(board_t *self, bool init_gpio) {
         // TODO: pre-init spi?
         // spi_init_inst_num(&self->spi[i], i);
         self->spi[i].board = self;
+    }
+
+    for (i = 0; i < BOARD_I2C_COUNT; i++) {
+        i2c_t *i2c = &self->i2c[i];
+        i2c_reset(i2c, i);
+        i2c->board = self;
     }
 
     for (i = 0; i < BOARD_UART_COUNT; i++) {
@@ -315,6 +322,14 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
     return mask;
 }
 
+i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
+    if (inst >= BOARD_I2C_COUNT) {
+        error(CODE_INVALID_PARAM, "invalid i2c number: %i", inst);
+        return NULL;
+    }
+    return &self->i2c[inst];
+}
+
 // irq_t *board_get_irq_by_type(board_t *self, irq_type_t type) {
 //     if (inst_num >= self->irq_cnt) {
 //         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
@@ -343,6 +358,7 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
 // }
 
 void board_print_size() {
+    // TODO: update or get rid of?
     printf("calculating sizes");
     size_t base = sizeof(board_t);
     size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);

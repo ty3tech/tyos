@@ -4,12 +4,13 @@
 #include "t3/time.h"
 #include "t3/bin.h"
 
-#define I2C_RW_BUF_SIZE 64
+#define I2C_RW_BUF_SIZE 128
 
 static byte_t __buf0[I2C_RW_BUF_SIZE];
 static byte_t __buf1[I2C_RW_BUF_SIZE];
 static ring_buffer_t __rbuf0;
 static ring_buffer_t __rbuf1;
+
 #define I2C_GET_INST(num) (num == 0 ? i2c0 : i2c1)
 #define I2C_GET_RBUF(num) (num == 0 ? __rbuf0 : __rbuf1)
 
@@ -34,9 +35,9 @@ static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
     }
 
     if (stream->cfg.write_behavior == STREAM_BEHAVIOR_BLOCK_TIMEOUT && stream->cfg.timeout > 0) {
-        read = i2c_write_timeout_us(impl, self->dev->addr, pdata, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
+        read = i2c_write_timeout_us(impl, self->config.addr, pdata, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
     } else {
-        read = i2c_write_blocking(impl, self->dev->addr, pdata, size, false);
+        read = i2c_write_blocking(impl, self->config.addr, pdata, size, false);
     }
 
     if (read == PICO_ERROR_GENERIC) {
@@ -92,9 +93,9 @@ static code_t __i2c_stream_read(stream_t *stream, void *out_buf, len_t size) {
     }
 
     if (stream->cfg.read_behavior == STREAM_BEHAVIOR_BLOCK_TIMEOUT && stream->cfg.timeout > 0) {
-        read = i2c_read_timeout_us(impl, self->dev->addr, out_buf, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
+        read = i2c_read_timeout_us(impl, self->config.addr, out_buf, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
     } else {
-        read = i2c_read_blocking(impl, self->dev->addr, out_buf, size, false);
+        read = i2c_read_blocking(impl, self->config.addr, out_buf, size, false);
     }
 
     if (read == PICO_ERROR_GENERIC) {
@@ -141,15 +142,27 @@ static bool __i2c_stream_can_write(stream_t *stream) {
     return i2c_get_write_available(impl) > 0;
 }
 
+static code_t __i2c_stream_seek(struct __stream *stream, len_t pos, void *pout) {
+    return error(CODE_UNSUPPORTED, "i2c stream does not support seeking");
+}
 
-void i2c_init_inst(i2c_t *self, inst_num_t inst_num, baudrate_t baudrate) {
-    i2c_inst_t *impl = I2C_GET_INST(inst_num);
-    i2c_init(impl, baudrate);
+
+i2c_config_t hal_i2c_default_config(inst_num_t inst_num) {
+    i2c_config_t config = {
+        .baudrate = 100000,
+        .mode = I2C_MODE_MASTER,
+        .addr = 0x7f,
+        .flags = 0
+    };
+    return config;
+}
+
+void hal_i2c_init(i2c_t *self) {
+    i2c_inst_t *impl = I2C_GET_INST(self->inst_num);
+    i2c_init(impl, self->config.baudrate);
     self->impl = impl;
-    self->baudrate = baudrate;
-    self->inst_num = inst_num;
-
-    stream_init(&self->stream);
+    
+    // stream_init(&self->stream); // should already be initialized
     self->stream.impl = self;
     self->stream.read = __i2c_stream_read;
     self->stream.read_byte = __i2c_stream_read_byte;
@@ -159,5 +172,14 @@ void i2c_init_inst(i2c_t *self, inst_num_t inst_num, baudrate_t baudrate) {
     self->stream.can_read = __i2c_stream_can_read;
     self->stream.can_write = __i2c_stream_can_write;
     self->stream.can_seek = stream_caps_false;
+    self->stream.seek = __i2c_stream_seek;
     self->stream.state = STREAM_STATE_INITIALIZED;
+
+    i2c_set_slave_mode(impl, self->config.mode == I2C_MODE_SLAVE, self->config.addr);
+}
+
+void hal_i2c_reconfigure(i2c_t *self) {
+    i2c_inst_t *impl = self->impl;
+    i2c_set_baudrate(impl, self->config.baudrate);
+    i2c_set_slave_mode(impl, self->config.mode == I2C_MODE_SLAVE, self->config.addr);
 }

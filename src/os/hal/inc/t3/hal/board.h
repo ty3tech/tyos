@@ -5,6 +5,7 @@
 #include "t3/hal/adc.h"
 #include "t3/hal/uart.h"
 #include "t3/hal/spi.h"
+#include "t3/hal/i2c.h"
 #include "t3/hal/dma.h"
 #include "t3/hal/proc.h"
 #include "t3/hal/cpu.h"
@@ -39,6 +40,7 @@ typedef struct __board {
     input_adc_t adc[BOARD_ADC_COUNT];
     uart_t uart[BOARD_UART_COUNT];
     spi_t spi[BOARD_SPI_COUNT];
+    i2c_t i2c[BOARD_I2C_COUNT];
     cpu_t cpu[BOARD_CPU_COUNT];
     irq_t irq[BOARD_IRQ_COUNT];
     struct __dma_ctrl dma;
