@@ -44,36 +44,32 @@ typedef enum {
     // averaging results for the Shunt Voltage Register (01h).
     // BADC (Bus) and SADC (Shunt) ADC resolution/averaging and conversion time settings are shown in Table 5.
     //
-    // ADC4 ADC3 ADC2 ADC1 Mode/Samples Conversion Time
-    // 0 X
-    // (2) 0 0 9 bit 84 μs
-    // 0 X
-    // (2) 0 1 10 bit 148 μs
-    // 0 X
-    // (2) 1 0 11 bit 276 μs
-    // 0 X
-    // (2) 1 1 12 bit 532 μs
-    // 1 0 0 0 12 bit 532 μs
-    // 1 0 0 1 2 1.06 ms
-    // 1 0 1 0 4 2.13 ms
-    // 1 0 1 1 8 4.26 ms
-    // 1 1 0 0 16 8.51 ms
-    // 1 1 0 1 32 17.02 ms
-    // 1 1 1 0 64 34.05 ms
-    // 1 1 1 1 128 68.10 ms
+    // ADC4 ADC3 ADC2 ADC1 Mode        Conversion Time
+    // 0    X    0    0    9 bit       84 μs
+    // 0    X    0    1    10 bit      148 μs
+    // 0    X    1    0    11 bit      276 μs
+    // 0    X    1    1    12 bit      532 μs
+    // 1    0    0    0    12 bit      532 μs
+    // 1    0    0    1    2 samples   1.06 ms
+    // 1    0    1    0    4 samples   2.13 ms
+    // 1    0    1    1    8 samples   4.26 ms
+    // 1    1    0    0    16 samples  8.51 ms
+    // 1    1    0    1    32 samples  17.02 ms
+    // 1    1    1    0    64 samples  34.05 ms
+    // 1    1    1    1    128 samples 68.10 ms
     //
     // MODE: Operating Mode
     // Bits 0–2 Selects continuous, triggered, or power-down mode of operation. These bits default to continuous shunt and bus
     // measurement mode. The mode settings are shown in Table 6.
-    // MODE3 MODE2 MODE1 MODE
-    // 0 0 0 Power-down
-    // 0 0 1 Shunt voltage, triggered
-    // 0 1 0 Bus voltage, triggered
-    // 0 1 1 Shunt and bus, triggered
-    // 1 0 0 ADC off (disabled)
-    // 1 0 1 Shunt voltage, continuous
-    // 1 1 0 Bus voltage, continuous
-    // 1 1 1 Shunt and bus, continuous
+    // MODE3    MODE2   MODE1   MODE
+    // 0        0       0       Power-down
+    // 0        0       1       Shunt voltage, triggered
+    // 0        1       0       Bus voltage, triggered
+    // 0        1       1       Shunt and bus, triggered
+    // 1        0       0       ADC off (disabled)
+    // 1        0       1       Shunt voltage, continuous
+    // 1        1       0       Bus voltage, continuous
+    // 1        1       1       Shunt and bus, continuous
     INA219_REG_CONFIG = 0x00,
     // Shunt voltage measurement data
     // Default: ------
@@ -95,10 +91,75 @@ typedef enum {
 // mask for writeable registers. all registers are readable. 
 #define INA219_REG_WRITE_MASK (INA219_REG_CONFIG | INA219_REG_CALIBRATION)
 
+typedef enum {
+    INA219_PGA_40MV = 0x00, // 40mV range, gain = 1, 15-bit resolution
+    INA219_PGA_80MV = 0x0f, // 80mV range, gain /= 2, 15-bit resolution
+    INA219_PGA_160MV = 0xf0, // 160mV range, gain /= 4, 15-bit resolution
+    INA219_PGA_320MV = 0xff, // 320mV range, gain /= 8, 15-bit resolution (default)
+} ina219_pga_t;
+
+typedef enum {
+    INA219_BRNG_16V_FSR = 0x00, //
+    INA219_BRNG_32V_FSR = 0x01, // (default)
+} ina219_brng_t;
+
+// These bits adjust the Bus ADC resolution (9-, 10-, 11-, or 12-bit) 
+// or set the number of samples used when averaging results for the Bus Voltage Register (02h).
+//
+// ADC4 ADC3 ADC2 ADC1 Mode        Conversion Time
+// 0    X    0    0    9 bit       84 μs
+// 0    X    0    1    10 bit      148 μs
+// 0    X    1    0    11 bit      276 μs
+// 0    X    1    1    12 bit      532 μs
+// 1    0    0    0    12 bit      532 μs
+// 1    0    0    1    2 samples   1.06 ms
+// 1    0    1    0    4 samples   2.13 ms
+// 1    0    1    1    8 samples   4.26 ms
+// 1    1    0    0    16 samples  8.51 ms
+// 1    1    0    1    32 samples  17.02 ms
+// 1    1    1    0    64 samples  34.05 ms
+// 1    1    1    1    128 samples 68.10 ms
+typedef enum {
+    INA219_ADC_RES_9BIT =    0b0000,
+    INA219_ADC_RES_10BIT =   0b0001,
+    INA219_ADC_RES_11BIT =   0b0010,
+    INA219_ADC_RES_12BIT =   0b0011,
+    INA219_ADC_RES_2SAMP =   0b1001,
+    INA219_ADC_RES_4SAMP =   0b1010,
+    INA219_ADC_RES_8SAMP =   0b1011,
+    INA219_ADC_RES_16SAMP =  0b1100,
+    INA219_ADC_RES_32SAMP =  0b1101,
+    INA219_ADC_RES_64SAMP =  0b1110,
+    INA219_ADC_RES_128SAMP = 0b1111,
+} ina219_adc_res_t;
+
+// MODE: Operating Mode
+// Bits 0–2 Selects continuous, triggered, or power-down mode of operation. These bits default to continuous shunt and bus
+// measurement mode. The mode settings are shown in Table 6.
+// MODE3    MODE2   MODE1   MODE
+// 0        0       0       Power-down
+// 0        0       1       Shunt voltage, triggered
+// 0        1       0       Bus voltage, triggered
+// 0        1       1       Shunt and bus, triggered
+// 1        0       0       ADC off (disabled)
+// 1        0       1       Shunt voltage, continuous
+// 1        1       0       Bus voltage, continuous
+// 1        1       1       Shunt and bus, continuous
+typedef enum {
+    INA219_MODE_POWER_DOWN = 0b000,
+    INA219_MODE_SHUNT_TRIGGERED = 0b001,
+    INA219_MODE_BUS_TRIGGERED = 0b010,
+    INA219_MODE_SHUNT_BUS_TRIGGERED = 0b011,
+    INA219_MODE_ADC_OFF = 0b100,
+    INA219_MODE_SHUNT_CONTINUOUS = 0b101,
+    INA219_MODE_BUS_CONTINUOUS = 0b110,
+    INA219_MODE_SHUNT_BUS_CONTINUOUS = 0b111,
+} ina219_mode_t;
 
 typedef struct {
     i2c_dev_t dev;
     float max_current;
+    ina219_reg_t last_reg;
 } ina219_t;
 
 

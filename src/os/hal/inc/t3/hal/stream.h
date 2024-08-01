@@ -62,11 +62,12 @@ typedef struct __stream {
     event_manager_t events; // TODO: implement read/write events here instead of through irq?
     stream_config_t cfg;
     stream_state_t state;
-    stream_read_byte_t read_byte; // TODO: should these be read/write, or send/receive?
-    stream_write_byte_t write_byte;
-    stream_read_t read;
+    // making these function pointers non-typedef so their signatures can be viewed in the IDE
+    code_t(*read_byte)(struct __stream *stream, byte_t *b); // TODO: should these be read/write, or send/receive?
+    code_t(*write_byte)(struct __stream *stream, byte_t *b);
+    code_t(*read)(struct __stream *stream, void *pdata, len_t size);
     len_t (*read_to_end)(struct __stream *stream, bytes_t *dest);
-    stream_write_t write;
+    code_t(*write)(struct __stream *stream, void *pdata, len_t size);
     code_t(*seek)(struct __stream *stream, len_t pos, void *pout);
     bool(*can_read)(struct __stream *stream);
     bool(*can_write)(struct __stream *stream);
