@@ -35,9 +35,9 @@ static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
     }
 
     if (stream->cfg.write_behavior == STREAM_BEHAVIOR_BLOCK_TIMEOUT && stream->cfg.timeout > 0) {
-        read = i2c_write_timeout_us(impl, self->config.addr, pdata, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
+        read = i2c_write_timeout_us(impl, self->dev.addr, pdata, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
     } else {
-        read = i2c_write_blocking(impl, self->config.addr, pdata, size, false);
+        read = i2c_write_blocking(impl, self->dev.addr, pdata, size, false);
     }
 
     if (read == PICO_ERROR_GENERIC) {
@@ -93,9 +93,9 @@ static code_t __i2c_stream_read(stream_t *stream, void *out_buf, len_t size) {
     }
 
     if (stream->cfg.read_behavior == STREAM_BEHAVIOR_BLOCK_TIMEOUT && stream->cfg.timeout > 0) {
-        read = i2c_read_timeout_us(impl, self->config.addr, out_buf, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
+        read = i2c_read_timeout_us(impl, self->dev.addr, out_buf, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
     } else {
-        read = i2c_read_blocking(impl, self->config.addr, out_buf, size, false);
+        read = i2c_read_blocking(impl, self->dev.addr, out_buf, size, false);
     }
 
     if (read == PICO_ERROR_GENERIC) {
@@ -150,8 +150,6 @@ static code_t __i2c_stream_seek(struct __stream *stream, len_t pos, void *pout) 
 i2c_config_t hal_i2c_default_config(inst_num_t inst_num) {
     i2c_config_t config = {
         .baudrate = 100000,
-        .mode = I2C_MODE_MASTER,
-        .addr = 0x7f,
         .flags = 0
     };
     return config;
@@ -175,11 +173,30 @@ void hal_i2c_init(i2c_t *self) {
     self->stream.seek = __i2c_stream_seek;
     self->stream.state = STREAM_STATE_INITIALIZED;
 
-    i2c_set_slave_mode(impl, self->config.mode == I2C_MODE_SLAVE, self->config.addr);
+    i2c_set_slave_mode(impl, self->dev.mode == I2C_MODE_SLAVE, self->dev.addr);
 }
 
 void hal_i2c_reconfigure(i2c_t *self) {
     i2c_inst_t *impl = self->impl;
     i2c_set_baudrate(impl, self->config.baudrate);
-    i2c_set_slave_mode(impl, self->config.mode == I2C_MODE_SLAVE, self->config.addr);
+    i2c_set_slave_mode(impl, self->dev.mode == I2C_MODE_SLAVE, self->dev.addr);
+}
+
+
+
+
+void hal_i2c_dev_init(i2c_dev_t *self) {
+    self->stream.impl = self;
+    self->stream.read = __i2c_stream_read;
+    self->stream.read_byte = __i2c_stream_read_byte;
+    self->stream.read_to_end = __i2c_stream_read_to_end;
+    self->stream.write = __i2c_stream_write;
+    self->stream.write_byte = __i2c_stream_write_byte;
+    self->stream.can_read = __i2c_stream_can_read;
+    self->stream.can_write = __i2c_stream_can_write;
+    self->stream.can_seek = stream_caps_false;
+    self->stream.seek = __i2c_stream_seek;
+    self->stream.state = STREAM_STATE_INITIALIZED;
+
+    i2c_set_slave_mode(self->i2c->impl, self->mode == I2C_MODE_SLAVE, self->addr);
 }

@@ -24,7 +24,11 @@
         {
             "name": "t3",
             "inherits": "default",
+            "environment": {
+                "DEBUG": "1",
+            },
             "cacheVariables": {
+                "DEBUG": "1",
                 "GTRPAL_PRESET": "t3",
                 "PICO_BOARD": "pico",
                 "HAL_BOARD": "rp2pico",
