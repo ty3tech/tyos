@@ -4,14 +4,41 @@
 #include "t3/math.h"
 
 
-typedef float point_t;
+typedef int16_t pt1_t;
+typedef int16_t dim_t; // TODO: dim1_t?
 
 typedef struct {
-    point_t x;
-    point_t y;
-} vector2_t;
+    pt1_t x;
+    pt1_t y;
+} pt2_t;
 
 typedef struct {
-    vector2_t pos;
-    vector2_t size;
+    dim_t width;
+    dim_t height;
+} size2_t; // TODO: dim2_t?
+
+typedef struct {
+    pt2_t pos;
+    pt2_t size;
 } bounds_t;
+
+typedef struct {
+    pt2_t tl;
+    pt2_t br;
+} rect_t;
+
+
+pt2_t pt2_add(pt2_t a, pt2_t b);
+pt2_t pt2_sub(pt2_t a, pt2_t b);
+pt2_t pt2_div(pt2_t a, pt1_t b);
+
+bounds_t rect_to_bounds(rect_t *rect);
+bool rect_contains_pt(rect_t *rect, pt2_t pt);
+void rect_constrict_pt(rect_t *rect, pt2_t *pt);
+dim_t rect_width(rect_t *self);
+dim_t rect_height(rect_t *self);
+
+rect_t bounds_to_rect(bounds_t *bounds);
+bool bounds_contains_pt(bounds_t *bounds, pt2_t pt);
+bool bounds_collide(bounds_t *bounds, bounds_t *other);
+void bounds_constrict_pt(bounds_t *bounds, pt2_t *pt);

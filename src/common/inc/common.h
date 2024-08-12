@@ -64,6 +64,7 @@ extern void add_startup_task(void(*task)(void), priority_t priority, char *name)
 #define set_flags(flags, mask, on) flags = (on) ? (flags | (mask)) : (flags & ~(mask))
 #define toggle_flags(flags, mask) flags ^= (mask)
 #define count_flags(flags) __builtin_popcount(flags)
+#define clear_flags(flags, mask) set_flags(flags, mask, 0)
 
 
 #define MAX_INT_VALUE(int_value) ((1 << (int_value * 8)) - 1)

@@ -5,6 +5,23 @@
 #include "t3/io/i2c.h"
 
 
+typedef uint16_t ina219_config_t;
+
+#define INA219_CONFIG_DEFAULT     0b0011100110011111
+
+#define INA219_CONFIG_RST_MASK    0b1000000000000000
+#define INA219_CONFIG_BRNG_MASK   0b0010000000000000
+#define INA219_CONFIG_PGA_MASK    0b0001100000000000
+#define INA219_CONFIG_BADC_MASK   0b0000011110000000
+#define INA219_CONFIG_SADC_MASK   0b0000000001111000
+#define INA219_CONFIG_MODE_MASK   0b0000000000000111
+
+#define INA219_CONFIG_RST_OFFSET    15
+#define INA219_CONFIG_BRNG_OFFSET   13
+#define INA219_CONFIG_PGA_OFFSET    12
+#define INA219_CONFIG_BADC_OFFSET   10
+#define INA219_CONFIG_SADC_OFFSET   6
+#define INA219_CONFIG_MODE_OFFSET   2
 
 // Register contents are updated 4 μs after completion of the write command. Therefore, a 4-μs delay is required
 // between completion of a write to a given register and a subsequent read of that register (without changing the
@@ -156,9 +173,11 @@ typedef enum {
     INA219_MODE_SHUNT_BUS_CONTINUOUS = 0b111,
 } ina219_mode_t;
 
+
 typedef struct {
     i2c_dev_t dev;
     float max_current;
+    ina219_config_t config_reg;
     ina219_reg_t last_reg;
 } ina219_t;
 

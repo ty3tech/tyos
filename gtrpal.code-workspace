@@ -154,7 +154,9 @@
 			"cstdlib": "c",
 			"config_build.h": "c",
 			"limits": "c",
-			"ina219.h": "c"
+			"ina219.h": "c",
+			"st7735.h": "c",
+			"display.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

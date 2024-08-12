@@ -40,9 +40,9 @@
             "name": "xps",
             "inherits": "default",
             "cacheVariables": {
-                "PICO_BOARD": "pico_w",
-                "HAL_BOARD": "rp2picow",
-                "MODULES_ENABLED": "rf_test",
+                "PICO_BOARD": "pico",
+                "HAL_BOARD": "rp2pico",
+                "MODULES_ENABLED": "ina219_test",
                 "PICO_DEOPTIMIZED_DEBUG": "1",
                 "SYSENV": "SYSENV_XPS"
             }

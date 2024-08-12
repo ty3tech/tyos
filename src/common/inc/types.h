@@ -152,6 +152,8 @@ typedef enum {
     CODE_TIMING_ERROR,
     CODE_VALIDATION_FAILURE,
     CODE_PORT_ERROR,
+    // GUI errors
+    CODE_OUT_OF_BOUNDS,
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes
