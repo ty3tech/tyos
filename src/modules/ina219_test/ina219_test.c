@@ -1,6 +1,6 @@
 #include "t3/modules/ina219_test/module.h"
 #include "t3/io/i2c.h"
-#include "t3/dev/ina219.h"
+#include "t3/ic/voltage/ina219.h"
 
 
 i2c_t *i2c;
