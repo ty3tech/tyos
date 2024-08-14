@@ -249,18 +249,20 @@ void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
         self->config.phase = SPI_PHASE_0;
         self->config.bitorder = BIT_ORDER_MSB;
 
+        code_t result = CODE_SUCCESS;
+
         if (self->board != NULL) {
             if (self->mosi == NULL) {
-                self->mosi = board_claim_pin(self->board, SPI_GET_DEF_MOSI(inst_num));
+                result = board_claim_pin(self->board, SPI_GET_DEF_MOSI(inst_num), self->mosi);
             }
             if (self->miso == NULL) {
-                self->miso = board_claim_pin(self->board, SPI_GET_DEF_MISO(inst_num));
+                result = board_claim_pin(self->board, SPI_GET_DEF_MISO(inst_num), self->miso);
             }
             if (self->cs == NULL) {
-                self->cs = board_claim_pin(self->board, SPI_GET_DEF_CS(inst_num));
+                result = board_claim_pin(self->board, SPI_GET_DEF_CS(inst_num), self->cs);
             }
             if (self->sck == NULL) {
-                self->sck = board_claim_pin(self->board, SPI_GET_DEF_SCK(inst_num));
+                result = board_claim_pin(self->board, SPI_GET_DEF_SCK(inst_num), self->sck);
             }
         }
         

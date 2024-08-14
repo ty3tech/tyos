@@ -36,7 +36,10 @@ bounds_t rect_to_bounds(rect_t *rect) {
             .x = rect->tl.x + (size.x / 2),
             .y = rect->tl.y + (size.y / 2)
         },
-        .size = size
+        .size = {
+            .width = size.x,
+            .height = size.y
+        }
     };
 }
 
@@ -88,7 +91,7 @@ rect_t bounds_to_rect(bounds_t *bounds) {
 }
 
 bool bounds_contains_pt(bounds_t *bounds, pt2_t pt) {
-    rect_t rect = bounds_to_rect(&bounds);
+    rect_t rect = bounds_to_rect(bounds);
     return rect_contains_pt(&rect, pt);
 }
 

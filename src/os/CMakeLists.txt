@@ -42,6 +42,7 @@ t3_target_link_libraries(gtrpal PRIVATE
     t3_core
     t3_io
     t3_sys
+    t3_ic
 )
 
 

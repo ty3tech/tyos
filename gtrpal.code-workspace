@@ -156,7 +156,8 @@
 			"limits": "c",
 			"ina219.h": "c",
 			"st7735.h": "c",
-			"display.h": "c"
+			"display.h": "c",
+			"convert.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

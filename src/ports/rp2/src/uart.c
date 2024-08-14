@@ -435,12 +435,13 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         warn("uart%i baud rate set to %i, requested %i", inst_num, self->baud_actual, self->config.baud);
     }
 
+    code_t result = CODE_SUCCESS;
     if (self->board != NULL) {
         if (self->tx == NULL) {
-            self->tx = board_claim_pin(self->board, UART_GET_DEF_TX(inst_num));
+            result = board_claim_pin(self->board, UART_GET_DEF_TX(inst_num), self->tx);
         }
         if (self->rx == NULL) {
-            self->rx = board_claim_pin(self->board, UART_GET_DEF_RX(inst_num));
+            result = board_claim_pin(self->board, UART_GET_DEF_RX(inst_num), self->rx);
         }
     }
 

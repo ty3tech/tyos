@@ -15,6 +15,13 @@
 struct __i2c;
 
 typedef enum {
+    I2C_STATUS_UNINITIALIZED,
+    I2C_STATUS_INITIALIZED,
+    I2C_STATUS_DEACTIVATED,
+    I2C_STATUS_ACTIVATED,
+} i2c_status_t;
+
+typedef enum {
     I2C_MODE_MASTER,
     I2C_MODE_SLAVE,
 } i2c_mode_t;
@@ -37,20 +44,22 @@ typedef struct {
 
 typedef struct __i2c {
     struct __board *board;
+    i2c_status_t status;
     i2c_config_t config;
     i2c_dev_t dev;
     io_pin_t *sda;
     io_pin_t *scl;
     inst_num_t inst_num;
     void *impl;
-    stream_t stream;
+    // stream_t stream;
 } i2c_t; // TODO: i2c_master?
 
 
 
-extern void hal_i2c_init(i2c_t *self);
+extern code_t hal_i2c_init(i2c_t *self);
+code_t hal_i2c_activate(i2c_t *self);
 extern i2c_config_t hal_i2c_default_config(inst_num_t inst_num);
 extern void hal_i2c_reconfigure(i2c_t *self);
 
 
-extern void hal_i2c_dev_init(i2c_dev_t *self);
+extern code_t hal_i2c_dev_init(i2c_dev_t *self);

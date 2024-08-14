@@ -23,7 +23,7 @@
 #include "t3/gui/canvas.h"
 
 #if defined(TFT_ENABLE_TEXT) && ! defined(TFT_ENABLE_FONTS)
-#include "fonts.h"
+#include "t3/gui/fonts.h"
 #endif
 
 // internal state (TODO: put into structure and pass as arg to allow
@@ -38,7 +38,7 @@
 // #define _width         tft_width
 // #define _height        tft_height
 
-
+#define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
 
 
 void canvas_init(canvas_t *canvas) {

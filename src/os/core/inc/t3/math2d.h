@@ -19,7 +19,7 @@ typedef struct {
 
 typedef struct {
     pt2_t pos;
-    pt2_t size;
+    size2_t size;
 } bounds_t;
 
 typedef struct {

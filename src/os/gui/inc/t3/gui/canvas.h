@@ -7,8 +7,8 @@
 #include "t3/gui/color.h"
 
 #define TFT_ENABLE_SHAPES
-#define TFT_ENABLE_TEXT
-#define TFT_ENABLE_TEXT
+// #define TFT_ENABLE_TEXT
+// #define TFT_ENABLE_TEXT
 
 typedef struct canvas {
     signed char x_pos;
@@ -17,8 +17,8 @@ typedef struct canvas {
 
 typedef struct __drawing_surface {
     rect_t rect;
-    void (*draw_px)(struct __drawing_surface *self, pt1_t x, pt1_t y, color_t color);
-    void (*fill_rect)(struct __drawing_surface *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+    code_t (*draw_px)(struct __drawing_surface *self, pt1_t x, pt1_t y, color_t color);
+    code_t (*fill_rect)(struct __drawing_surface *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
     impl_t impl;
 } drawing_surface_t;
 
