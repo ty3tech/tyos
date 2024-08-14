@@ -22,10 +22,10 @@
 // 15-bit, powu16(2, 15)
 #define INA219_MAX_BIT_PREC 32767 
 
-ina219_config_t ina219_default_config(float rshunt, float max_expected_current) {
+ina219_config_t ina219_default_config(float rshunt_ohms, float max_expected_current_amps) {
     return (ina219_config_t) {
-        .rshunt = rshunt,
-        .max_expected_current = max_expected_current,
+        .rshunt = rshunt_ohms,
+        .max_expected_current = max_expected_current_amps,
         .brng = INA219_BRNG_32V_FSR,
         .pga = INA219_PGA_DIV8_320MV,
         .badc = INA219_ADC_RES_12BIT,
@@ -46,7 +46,7 @@ void ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t co
 }
 
 code_t ina219_calibrate(ina219_t *self) {
-    
+    // TODO: clean this calibration up and document better, it's pretty messy
     float vbus_max = self->config.brng == INA219_BRNG_16V_FSR ? 16.0 : 32.0;
     float vshunt_max = 
         self->config.pga == INA219_PGA_DIV1_40MV ? 0.04 : 
@@ -61,16 +61,19 @@ code_t ina219_calibrate(ina219_t *self) {
     float min_lsb = self->config.max_expected_current / INA219_MAX_BIT_PREC; // 15-bit current LSB
     float max_lsb = self->config.max_expected_current / INA219_MIN_BIT_PREC; // 12-bit current LSB
 
+    debug("current min_lsb: %f, max_lsb: %f", min_lsb, max_lsb);
+
     self->config.current_lsb = min_lsb;
     uint16_t pdec = 0;
     while (self->config.current_lsb < 1) {
         self->config.current_lsb *= 10;
         pdec++;
-        debug("current_lsb: %f, pdec: %u", self->config.current_lsb, pdec);
     }
-    float rounded = roundf(self->config.current_lsb);
+    // float rounded = roundf(self->config.current_lsb);
+    float rounded = self->config.current_lsb + 1;
     rounded = trunc(rounded);
-    rounded /= pow(10, pdec - 1);
+    rounded /= pow(10, pdec);
+    if (rounded > max_lsb) rounded = max_lsb;
     self->config.current_lsb = rounded;
     debug("ina219 current_lsb set to %f", self->config.current_lsb);
     // self->config.current_lsb = (float)trunc(roundf(self->config.current_lsb)) / pdec;

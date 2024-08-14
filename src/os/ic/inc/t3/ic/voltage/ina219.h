@@ -212,7 +212,7 @@ typedef struct {
 } ina219_t;
 
 
-ina219_config_t ina219_default_config(float rshunt, float max_expected_current);
+ina219_config_t ina219_default_config(float rshunt_ohms, float max_expected_current_amps);
 void ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t config);
 code_t ina219_reset(ina219_t *self);
 

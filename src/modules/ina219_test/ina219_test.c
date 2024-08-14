@@ -25,7 +25,7 @@ code_t ina219_test_init() {
 
     i2c_activate(i2c);
     // ina219_config_t cfg = ina219_default_config(0.1, 0.1);
-    ina219_init(&ina219, i2c, 0b1000000, ina219_default_config(0.1, 0.1));
+    ina219_init(&ina219, i2c, 0b1000000, ina219_default_config(0.1, 1.1));
     ina219_set_pga(&ina219, INA219_PGA_DIV1_40MV);
     ina219_set_brng(&ina219, INA219_BRNG_16V_FSR);
     
