@@ -74,8 +74,9 @@ for i in range(len(names)):
     id = ids[i]
     id_len = len(id) * 4
     
-    text_h += f"extern id{id_len}_t {names[i]};\n"
-    text_c += f"id{id_len}_t {names[i]} = 0x{ids[i]};\n"
+    text_h += f"extern const id{id_len}_t {names[i]};\n"
+    text_h += f"#define {names[i]}_VAL 0x{ids[i]}\n"
+    text_c += f"const id{id_len}_t {names[i]} = {names[i]}_VAL;\n" # 0x{ids[i]};\n"
     # text_h += f"#define {names[i]} 0x{ids[i]}\n"
     
 ids_h.write(text_h)
