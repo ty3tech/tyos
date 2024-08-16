@@ -4,6 +4,12 @@ static bool __display_caps_false(display_t *self) {
     return false;
 }
 
+static bool __display_caps_true(display_t *self) {
+    return true;
+}
+
+const display_caps_t display_caps_false = __display_caps_false;
+const display_caps_t display_caps_true = __display_caps_true;
 
 
 void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim_t height, 
@@ -14,12 +20,23 @@ void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim
     self->supported_color_modes = supported_color_modes;
     self->color_mode = default_color_mode;
     self->bitdepth = color_mode_get_bitdepth(default_color_mode);
-    self->can_rotate = __display_caps_false;
-    self->can_scroll = __display_caps_false;
     self->impl = impl;
     self->io = NULL;
     self->set_rotation = NULL;
     self->buf = NULL;
+
+    // interface functions
+    self->can_rotate = __display_caps_false;
+    self->can_scroll = __display_caps_false;
+    self->can_set_backlight = __display_caps_false;
+    self->set_backlight = NULL;
+    self->set_rotation = NULL;
+
+    self->win.colstart = 0;
+    self->win.rowstart = 0;
+    self->win.rotation = 0;
+    self->win.xstart = 0;
+    self->win.ystart = 0;
 
     drawing_surface_init(&self->surface, (rect2_t) { 
         .tl = { 

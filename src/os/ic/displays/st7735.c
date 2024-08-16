@@ -22,6 +22,7 @@ static code_t __st7735_display_write_data(display_t *display, void *data, len_t 
 static code_t __st7735_display_write_data(display_t *display, void *data, len_t len);
 static code_t __st7735_write_data(st7735_t *self, void *data, len_t len);
 static code_t __st7735_write_byte(st7735_t *self, byte_t data);
+static code_t __st7355_display_set_backlight(display_t *display, float value);
 
 
 
@@ -189,24 +190,6 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
         self->backlight_pwm = NULL;
     }
 
-    if (self->madctl.row_col_exchange) {
-        self->win_offset = (pt2_t){
-            .x = (ST7735_DRIVER_HEIGHT - width) / 2,
-            .y = (ST7735_DRIVER_WIDTH - height) / 2
-        };
-    } else {
-        self->win_offset = (pt2_t){
-            .x = (ST7735_DRIVER_WIDTH - width) / 2,
-            .y = (ST7735_DRIVER_HEIGHT - height) / 2
-        };
-    }
-
-    self->_colstart = 0;
-    self->_rowstart = 0;
-    self->_rotation = 0;
-    self->_xstart = self->win_offset.x;
-    self->_ystart = self->win_offset.y;
-
     color_modes_t supported_color_modes = {
         .modes = (color_mode_t[]){
             COLOR_MODE_RGB111,
@@ -217,12 +200,25 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
         .len = 4
     };
 
-
-
     display_init(&self->base, self, width, height, supported_color_modes, COLOR_MODE_RGB565, __st7735_draw_px, __st7735_fill_rect);
     self->base.io = io;
+
+    // set interface functions
     self->base.write_cmd = __st7735_display_write_cmd;
     self->base.write_data = __st7735_display_write_data;
+    self->base.can_set_backlight = display_caps_true;
+    self->base.can_rotate = display_caps_true;
+    self->base.can_scroll = display_caps_true;
+    self->base.set_backlight = __st7355_display_set_backlight;
+
+    // TODO: if row_col_exchange is set, should user pass in the dimensions flipped? or native and we flip them here?
+    if (self->madctl.row_col_exchange) {
+        self->base.win.xstart = (ST7735_DRIVER_HEIGHT - width) / 2;
+        self->base.win.ystart = (ST7735_DRIVER_WIDTH - height) / 2;
+    } else {
+        self->base.win.xstart = (ST7735_DRIVER_WIDTH - width) / 2;
+        self->base.win.ystart = (ST7735_DRIVER_HEIGHT - height) / 2;
+    }
 
     __st7735_init_hw(self);
 
@@ -251,49 +247,26 @@ code_t st7735_spi_init(spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin) {
   Parameter4:  y1 Lower right corner y coordinate
  https://en.wikipedia.org/wiki/Bit_blit
 */
-void ___st7735_set_addr_win(st7735_t *self, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
+void __st7735_set_addr_win(st7735_t *self, uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
     // this driver natively supports resolutions up to 132x162
     // not all displays are this size, so offset indicates the difference
     // between the display size and driver size so that the screen
     // is always centered.
 
-    
-    uint16_t xs = x0 + self->win_offset.x;
-    uint16_t xe = x1 + self->win_offset.x;
-    uint16_t ys = y0 + self->win_offset.y;
-    uint16_t ye = y1 + self->win_offset.y;
+    // also, for some reason these commands take 16bit values even though the 
+    // driver doesn't support dimensions over 8bit... so we could shift the
+    // first byte >> 8 for good measure but, is should effectively always be 0.
 
-    // for some reason these commands take 16bit values even though the 
-    // driver doesn't support dimensions over 8bit... so we shift the
-    // first byte for good measure but is should effectively always be 0.
-
-    // set col/x/horizontal range
-    __st7735_write_cmd(self, ST7735_CASET);
-    __st7735_write_byte(self, xs >> 8);
-    __st7735_write_byte(self, xs & 0xff);
-    __st7735_write_byte(self, xe >> 8);
-    __st7735_write_byte(self, xe & 0xff);
-
-    // set row/y/vertical range
-    __st7735_write_cmd(self, ST7735_RASET);
-    __st7735_write_byte(self, ys >> 8);
-    __st7735_write_byte(self, ys & 0xff);
-    __st7735_write_byte(self, ye >> 8);
-    __st7735_write_byte(self, ye & 0xff);
-    __st7735_write_cmd(self, ST7735_RAMWR); // Write to RAM
-}
-
-void __st7735_set_addr_win(st7735_t *self, uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
     __st7735_write_cmd(self, ST7735_CASET);
     __st7735_write_byte(self, 0);
-    __st7735_write_byte(self, x0 + self->_xstart);
+    __st7735_write_byte(self, x0 + self->base.win.xstart);
     __st7735_write_byte(self, 0);
-    __st7735_write_byte(self, x1 + self->_xstart);
+    __st7735_write_byte(self, x1 + self->base.win.xstart);
     __st7735_write_cmd(self, ST7735_RASET);
     __st7735_write_byte(self, 0);
-    __st7735_write_byte(self, y0 + self->_ystart);
+    __st7735_write_byte(self, y0 + self->base.win.ystart);
     __st7735_write_byte(self, 0);
-    __st7735_write_byte(self, y1 + self->_ystart);
+    __st7735_write_byte(self, y1 + self->base.win.ystart);
     __st7735_write_cmd(self, ST7735_RAMWR); // Write to RAM
 }
 
@@ -489,14 +462,20 @@ function:
 parameter	:
 	  value : Range 0~1000   Duty cycle is value/1000	
 *******************************************************************************/
-void st7735_set_backlight(st7735_t *self, float value) {
+code_t st7735_set_backlight(st7735_t *self, float value) {
     // TODO: pwm controlled
 	// DEV_Set_PWM(Value);
     if (self->backlight_pwm != NULL) {
         value = clampf(value, 0.0f, 1.0f);
 
-        pwmout_set_duty_cycle(self->backlight_pwm, UINT16_MAX * value);
+        return pwmout_set_duty_cycle(self->backlight_pwm, UINT16_MAX * value);
     }
+
+    return error(CODE_RESOURCE_UNAVAILABLE, "backlight_pwm was never set for st7735");
+}
+
+static code_t __st7355_display_set_backlight(display_t *display, float value) {
+    return st7735_set_backlight(display->impl, value);
 }
 
 void __st7735_invert_display(st7735_t *self, bool invert) {
@@ -558,28 +537,28 @@ static void __st7735_set_rotation(display_t *display, display_rotation_t m) {
     // m can be 0-3
     uint8_t madctl = 0;
 
-    self->_rotation = m % 4;
+    self->base.win.rotation = m % 4;
 
-    switch (self->_rotation) {
+    switch (self->base.win.rotation) {
     case 0:
         madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MY | ST7735_MADCTL_RGB;
-        self->_xstart = self->_colstart;
-        self->_ystart = self->_rowstart;
+        self->base.win.xstart = self->base.win.colstart;
+        self->base.win.ystart = self->base.win.rowstart;
         break;
     case 1:
         madctl = ST7735_MADCTL_MY | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
-        self->_ystart = self->_colstart;
-        self->_xstart = self->_rowstart;
+        self->base.win.ystart = self->base.win.colstart;
+        self->base.win.xstart = self->base.win.rowstart;
         break;
     case 2:
         madctl = ST7735_MADCTL_RGB;
-        self->_xstart = self->_colstart;
-        self->_ystart = self->_rowstart;
+        self->base.win.xstart = self->base.win.colstart;
+        self->base.win.ystart = self->base.win.rowstart;
         break;
     case 3:
         madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
-        self->_ystart = self->_colstart;
-        self->_xstart = self->_rowstart;
+        self->base.win.ystart = self->base.win.colstart;
+        self->base.win.xstart = self->base.win.rowstart;
         break;
     }
     __st7735_write_cmd(self, ST7735_MADCTL);

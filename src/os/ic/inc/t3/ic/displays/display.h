@@ -7,9 +7,14 @@
 #include "t3/stream.h"
 #include "t3/gui/canvas.h"
 
+struct __display;
 
 typedef uint16_t display_dim_t;
 
+typedef bool (*display_caps_t)(struct __display *display);
+
+extern const display_caps_t display_caps_true;
+extern const display_caps_t display_caps_false;
 
 typedef struct {
     display_dim_t x;
@@ -17,10 +22,11 @@ typedef struct {
 } px_t;
 
 typedef enum {
-    DISPLAY_ROTATION_0,
-    DISPLAY_ROTATION_90,
-    DISPLAY_ROTATION_180,
-    DISPLAY_ROTATION_270,
+    DISPLAY_ROTATION_0 = 0,
+    DISPLAY_ROTATION_90 = 90,
+    DISPLAY_ROTATION_180 = 180,
+    DISPLAY_ROTATION_270 = 270,
+    DISPLAY_ROTATION_360 = 0,
 } display_rotation_t;
 
 typedef struct {
@@ -29,6 +35,15 @@ typedef struct {
     display_dim_t height;
     bytes_t buf;
 } frame_buffer_t;
+
+typedef struct {
+    pt1_t colstart;
+    pt1_t rowstart;
+    display_rotation_t rotation;
+    pt1_t xstart;
+    pt1_t ystart;
+} display_window_t;
+
 
 typedef struct __display {
     drawing_surface_t surface;
@@ -39,11 +54,16 @@ typedef struct __display {
     bitdepth_t bitdepth;
     color_modes_t supported_color_modes;
     color_mode_t color_mode;
+    display_window_t win;
+    // TODO: should write_cmd/data be interface functions? how will base display class ever know how to use them?
+    // same with io probably since that's tied to these
     code_t (*write_cmd)(struct __display *display, void *cmd, len_t len);
     code_t (*write_data)(struct __display *display, void *data, len_t len);
-    bool (*can_scroll)(struct __display *display);
-    bool (*can_rotate)(struct __display *display);
+    display_caps_t can_scroll;
+    display_caps_t can_rotate;
+    display_caps_t can_set_backlight;
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
+    code_t (*set_backlight)(struct __display *display, float brightness);
     impl_t impl;
 } display_t;
 
