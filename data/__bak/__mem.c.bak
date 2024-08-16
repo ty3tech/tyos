@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 13892
+#define __STATIC_MEM_ALLOCD 13980
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 #define TRACK_LARGEST_ALLOC 0

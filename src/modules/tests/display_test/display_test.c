@@ -24,11 +24,12 @@ code_t display_test_init() {
     io_pin_t *cs = board_get_pin(sys.board, 13);
     io_pin_t *dcx = board_get_pin(sys.board, 12);
     io_pin_t *rst = board_get_pin(sys.board, 27);
+    io_pin_t *blk = board_get_pin(sys.board, 28);
 
     st7735_spi_init(spi, 14, 15);
     // spi_activate(spi, sck, sda, sda, NULL);
     st7735_init(&st7735, ST7735_PCB_BLACK, 160, 80, 
-        st7735_madctl_from_reg(0xa8), &spi->stream, dcx, cs, rst);
+        st7735_madctl_from_reg(0xa8), &spi->stream, dcx, cs, rst, blk);
     canvas_init(&canvas, &st7735.base.surface);
     
     return CODE_SUCCESS;
@@ -49,6 +50,8 @@ code_t display_test_start() {
     return CODE_SUCCESS;
 }
 
+float backlight = 1.0;
+float backlight_dir = -0.1;
 ticks_t last_update = 0;
 bool last_color = false;
 
@@ -62,6 +65,18 @@ code_t display_test_update() {
         last_color = !last_color;
         last_update = sys.clk.ticks;
     }
+
+    backlight += backlight_dir;
+
+    if (backlight <= 0) {
+        backlight = 0;
+        backlight_dir *= -1;
+    } else if (backlight >= 1) {
+        backlight = 1;
+        backlight_dir *= -1;
+    }
+
+    st7735_set_backlight(&st7735, backlight);
     
     return CODE_SUCCESS;
 }

@@ -14,50 +14,18 @@
 #endif
 
 
-// for compatabilitiy with display interface
-static code_t __st7735_display_write_cmd(display_t *display, void *cmd, len_t len) {
-    st7735_t *self = (st7735_t *)display->impl;
-    self->dc->value.set(self->dc, 0);
-    self->cs->value.set(self->cs, 0);
-    sleep_us(1);
-    code_t result = display->io->write(display->io, cmd, len);
-    sleep_us(1);
-    self->cs->value.set(self->cs, 1);  
-    return result;
-}
+static code_t __st7735_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
+static code_t __st7735_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+static code_t __st7735_display_write_cmd(display_t *display, void *cmd, len_t len);
+static code_t __st7735_write_cmd(st7735_t *self, byte_t cmd);
+static code_t __st7735_display_write_data(display_t *display, void *data, len_t len);
+static code_t __st7735_display_write_data(display_t *display, void *data, len_t len);
+static code_t __st7735_write_data(st7735_t *self, void *data, len_t len);
+static code_t __st7735_write_byte(st7735_t *self, byte_t data);
 
-static code_t __st7735_write_cmd(st7735_t *self, byte_t cmd) {
-    return __st7735_display_write_cmd(&self->base, &cmd, 1);
-    // self->dc->value.set(self->dc, 0);
-    // self->cs->value.set(self->cs, 0);
-    // sleep_us(1);
-    // self->base.io->write_byte(self->base.io, &cmd);
-    // sleep_us(1);
-    // self->cs->value.set(self->cs, 1);  
-}
 
-// for compatabilitiy with display interface
-static code_t __st7735_display_write_data(display_t *display, void *data, len_t len) {
-    st7735_t *self = (st7735_t *)display->impl;
-    self->dc->value.set(self->dc, 1);
-    self->cs->value.set(self->cs, 0);
-    sleep_us(1);
-    code_t result = display->io->write(display->io, data, len); 
-    sleep_us(1);
-    self->cs->value.set(self->cs, 1);
-    return result;
-}
 
-// Write SPI data
-static code_t __st7735_write_data(st7735_t *self, void *data, len_t len) {
-    return __st7735_display_write_data(&self->base, data, len);
-}
-
-static code_t __st7735_write_byte(st7735_t *self, byte_t data) {
-    return __st7735_write_data(self, &data, 1);
-}
-
-void __st7735_init_az(st7735_t *self) {
+static void __st7735_init_hw(st7735_t *self) {
     st7735_reset(self);
 
 	//************* Start Initial Sequence **********// 
@@ -183,155 +151,97 @@ void __st7735_init_az(st7735_t *self) {
 	__st7735_write_cmd(self, 0x29);
 }
 
-static void __st7735_init_cmd_generic(st7735_t *self) {
-    st7735_reset(self);
+code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
+    display_dim_t height, st7735_madctl_t madctl, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
+    io_pin_t *rst, io_pin_t *blk) {
+    validate(dc != NULL);
+    validate(cs != NULL);
 
-    __st7735_write_cmd(self, ST7735_SWRESET);
-    sleep_ms(50);
-    __st7735_write_cmd(self, ST7735_SLPOUT);
-    sleep_ms(250);
-    sleep_ms(250);
-    __st7735_write_cmd(self, ST7735_COLMOD);
-    __st7735_write_byte(self, 0x05);
-    sleep_ms(10);
-    __st7735_write_cmd(self, ST7735_FRMCTR1);
-    __st7735_write_byte(self, 0x00);
-    __st7735_write_byte(self, 0x06);
-    __st7735_write_byte(self, 0x03);
-    sleep_ms(10);
-    __st7735_write_cmd(self, ST7735_MADCTL);
-    __st7735_write_byte(self, 0x08);
-    __st7735_write_cmd(self, ST7735_DISSET5);
-    __st7735_write_byte(self, 0x15);
-    __st7735_write_byte(self, 0x02);
-    __st7735_write_cmd(self, ST7735_INVCTR);
-    __st7735_write_byte(self, 0x00);
-    __st7735_write_cmd(self, ST7735_PWCTR1);
-    __st7735_write_byte(self, 0x02);
-    __st7735_write_byte(self, 0x70);
-    sleep_ms(10);
-    __st7735_write_cmd(self, ST7735_PWCTR2);
-    __st7735_write_byte(self, 0x05);
-    __st7735_write_cmd(self, ST7735_PWCTR3);
-    __st7735_write_byte(self, 0x01);
-    __st7735_write_byte(self, 0x02);
-    __st7735_write_cmd(self, ST7735_VMCTR1);
-    __st7735_write_byte(self, 0x3C);
-    __st7735_write_byte(self, 0x38);
-    sleep_ms(10);
-    __st7735_write_cmd(self, ST7735_PWCTR6);
-    __st7735_write_byte(self, 0x11);
-    __st7735_write_byte(self, 0x15);
-    __st7735_write_cmd(self, ST7735_GMCTRP1);
-    __st7735_write_byte(self, 0x09); __st7735_write_byte(self, 0x16); __st7735_write_byte(self, 0x09); __st7735_write_byte(self, 0x20);
-    __st7735_write_byte(self, 0x21); __st7735_write_byte(self, 0x1B); __st7735_write_byte(self, 0x13); __st7735_write_byte(self, 0x19);
-    __st7735_write_byte(self, 0x17); __st7735_write_byte(self, 0x15); __st7735_write_byte(self, 0x1E); __st7735_write_byte(self, 0x2B);
-    __st7735_write_byte(self, 0x04); __st7735_write_byte(self, 0x05); __st7735_write_byte(self, 0x02); __st7735_write_byte(self, 0x0E);
-    __st7735_write_cmd(self, ST7735_GMCTRN1);
-    __st7735_write_byte(self, 0x0B); __st7735_write_byte(self, 0x14); __st7735_write_byte(self, 0x08); __st7735_write_byte(self, 0x1E);
-    __st7735_write_byte(self, 0x22); __st7735_write_byte(self, 0x1D); __st7735_write_byte(self, 0x18); __st7735_write_byte(self, 0x1E);
-    __st7735_write_byte(self, 0x1B); __st7735_write_byte(self, 0x1A); __st7735_write_byte(self, 0x24); __st7735_write_byte(self, 0x2B);
-    __st7735_write_byte(self, 0x06); __st7735_write_byte(self, 0x06); __st7735_write_byte(self, 0x02); __st7735_write_byte(self, 0x0F);
-    sleep_ms(10);
-    __st7735_write_cmd(self, ST7735_CASET);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x02); __st7735_write_byte(self, 0x08); __st7735_write_byte(self, 0x81);
-    __st7735_write_cmd(self, ST7735_RASET);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x01); __st7735_write_byte(self, 0x08); __st7735_write_byte(self, 0xA0);
-    __st7735_write_cmd(self, ST7735_NORON);
-    sleep_ms(10);
-    __st7735_write_cmd(self, ST7735_DISPON);
-    sleep_ms(250);
-    sleep_ms(250);
+    self->base.impl = self;
+    self->pcb_type = pcb_type;
+    self->dc = dc;
+    self->cs = cs;
+    self->rst = rst;
+    self->madctl = madctl;
+
+
+    io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
+    io_pin_set_pull(self->cs, IO_PULL_UP);
+    cs->value.set(self->cs, 1);
+    io_pin_set_function(self->dc->pin_num, IO_PIN_FUNC_GPIO);
+    dc->value.set(self->dc, 0);
+    if (rst != NULL) {
+        io_pin_set_function(self->rst->pin_num, IO_PIN_FUNC_GPIO);
+        io_pin_set_pull(self->rst, IO_PULL_UP);
+        self->rst->value.set(self->rst, 0);
+    }
+
+    if (blk != NULL) {
+        pwmout_result_t result;
+        pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
+        if (result == PWMOUT_OK) {
+            self->backlight_pwm = pwm;
+        } else {
+            self->backlight_pwm = NULL;
+            error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
+        }
+    } else {
+        self->backlight_pwm = NULL;
+    }
+
+    if (self->madctl.row_col_exchange) {
+        self->win_offset = (pt2_t){
+            .x = (ST7735_DRIVER_HEIGHT - width) / 2,
+            .y = (ST7735_DRIVER_WIDTH - height) / 2
+        };
+    } else {
+        self->win_offset = (pt2_t){
+            .x = (ST7735_DRIVER_WIDTH - width) / 2,
+            .y = (ST7735_DRIVER_HEIGHT - height) / 2
+        };
+    }
+
+    self->_colstart = 0;
+    self->_rowstart = 0;
+    self->_rotation = 0;
+    self->_xstart = self->win_offset.x;
+    self->_ystart = self->win_offset.y;
+
+    color_modes_t supported_color_modes = {
+        .modes = (color_mode_t[]){
+            COLOR_MODE_RGB111,
+            COLOR_MODE_RGB444,
+            COLOR_MODE_RGB565,
+            COLOR_MODE_RGB666,
+        },
+        .len = 4
+    };
+
+
+
+    display_init(&self->base, self, width, height, supported_color_modes, COLOR_MODE_RGB565, __st7735_draw_px, __st7735_fill_rect);
+    self->base.io = io;
+    self->base.write_cmd = __st7735_display_write_cmd;
+    self->base.write_data = __st7735_display_write_data;
+
+    __st7735_init_hw(self);
+
+    return CODE_SUCCESS;
 }
 
-static void __st7735_init_cmd1(st7735_t *self) {
-    __st7735_write_cmd(self, ST7735_SWRESET);
-    sleep_ms(150);
-    __st7735_write_cmd(self, ST7735_SLPOUT);
-    sleep_ms(250);
-    sleep_ms(250);
-    __st7735_write_cmd(self, ST7735_FRMCTR1);
-    __st7735_write_byte(self, 0x01);
-    __st7735_write_byte(self, 0x2C);
-    __st7735_write_byte(self, 0x2D);
-    __st7735_write_cmd(self, ST7735_FRMCTR2);
-    __st7735_write_byte(self, 0x01);
-    __st7735_write_byte(self, 0x2C);
-    __st7735_write_byte(self, 0x2D);
-    __st7735_write_cmd(self, ST7735_FRMCTR3);
-    __st7735_write_byte(self, 0x01); __st7735_write_byte(self, 0x2C); __st7735_write_byte(self, 0x2D);
-    __st7735_write_byte(self, 0x01); __st7735_write_byte(self, 0x2C); __st7735_write_byte(self, 0x2D);
-    __st7735_write_cmd(self, ST7735_INVCTR);
-    __st7735_write_byte(self, 0x07);
-    __st7735_write_cmd(self, ST7735_PWCTR1);
-    __st7735_write_byte(self, 0xA2);
-    __st7735_write_byte(self, 0x02);
-    __st7735_write_byte(self, 0x84);
-    __st7735_write_cmd(self, ST7735_PWCTR2);
-    __st7735_write_byte(self, 0xC5);
-    __st7735_write_cmd(self, ST7735_PWCTR3);
-    __st7735_write_byte(self, 0x0A);
-    __st7735_write_byte(self, 0x00);
-    __st7735_write_cmd(self, ST7735_PWCTR4);
-    __st7735_write_byte(self, 0x8A);
-    __st7735_write_byte(self, 0x2A);
-    __st7735_write_cmd(self, ST7735_PWCTR5);
-    __st7735_write_byte(self, 0x8A);
-    __st7735_write_byte(self, 0xEE);
-    __st7735_write_cmd(self, ST7735_VMCTR1);
-    __st7735_write_byte(self, 0x0E);
-    __st7735_write_cmd(self, ST7735_INVOFF);
-    __st7735_write_cmd(self, ST7735_MADCTL);
-    __st7735_write_byte(self, 0xC8);
-    __st7735_write_cmd(self, ST7735_COLMOD);
-    __st7735_write_byte(self, 0x05); 
+code_t st7735_spi_init(spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin) {
+    assert(spi->board != NULL);
+
+    io_pin_t *sck = board_get_pin(spi->board, sck_pin);
+    io_pin_t *sda = board_get_pin(spi->board, sda_pin);
+
+    spi->config.baudrate = 1000000; // 1Mhz
+    spi->config.phase = SPI_PHASE_0;
+    spi->config.polarity = SPI_POLARITY_0;
+    return spi_activate(spi, sck, sda, sda, NULL);
 }
 
-static void __st7735_init_cmd2_green(st7735_t *self) {
-    __st7735_write_cmd(self, ST7735_CASET);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x02);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x7F + 0x02);
-    __st7735_write_cmd(self, ST7735_RASET);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x01);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x9F + 0x01);
-}
 
-static void __st7735_init_cmd2_red(st7735_t *self) {
-    __st7735_write_cmd(self, ST7735_CASET);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x00);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x7F);
-    __st7735_write_cmd(self, ST7735_RASET);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x00);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x9F);
-}
-
-static void __st7735_init_cmd3(st7735_t *self) {
-    __st7735_write_cmd(self, ST7735_GMCTRP1);
-    __st7735_write_byte(self, 0x02); __st7735_write_byte(self, 0x1C); __st7735_write_byte(self, 0x07); __st7735_write_byte(self, 0x12);
-    __st7735_write_byte(self, 0x37); __st7735_write_byte(self, 0x32); __st7735_write_byte(self, 0x29); __st7735_write_byte(self, 0x2D);
-    __st7735_write_byte(self, 0x29); __st7735_write_byte(self, 0x25); __st7735_write_byte(self, 0x2B); __st7735_write_byte(self, 0x39);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x01); __st7735_write_byte(self, 0x03); __st7735_write_byte(self, 0x10);
-    __st7735_write_cmd(self, ST7735_GMCTRN1);
-    __st7735_write_byte(self, 0x03); __st7735_write_byte(self, 0x1D); __st7735_write_byte(self, 0x07); __st7735_write_byte(self, 0x06);
-    __st7735_write_byte(self, 0x2E); __st7735_write_byte(self, 0x2C); __st7735_write_byte(self, 0x29); __st7735_write_byte(self, 0x2D);
-    __st7735_write_byte(self, 0x2E); __st7735_write_byte(self, 0x2E); __st7735_write_byte(self, 0x37); __st7735_write_byte(self, 0x3F);
-    __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x00); __st7735_write_byte(self, 0x02); __st7735_write_byte(self, 0x10);
-    __st7735_write_cmd(self, ST7735_NORON);
-    sleep_ms(10);
-    __st7735_write_cmd(self, ST7735_DISPON);
-    sleep_ms(100);
-}
-
-/*******************************************************************************
-function:
-	Setting backlight
-parameter	:
-	  value : Range 0~1000   Duty cycle is value/1000	
-*******************************************************************************/
-void st7735_set_backlight(st7735_t *self, uint16_t value) {
-    // TODO: pwm controlled
-	// DEV_Set_PWM(Value);
-}
 
 /*
   SPI displays set an address window rectangle for blitting pixels
@@ -397,53 +307,6 @@ void st7735_reset(st7735_t *self) {
     sleep_ms(200);
     self->rst->value.set(self->rst, 1);
     sleep_ms(200);
-}
-
-
-// Init Green PCB version 
-static void __st7735_green_init(st7735_t *self){
-#if defined TFT_ENABLE_RESET
-    st7735_reset(self);
-#endif
-    self->dc->value.set(self->dc, 0);
-    __st7735_init_cmd1(self);
-    __st7735_init_cmd2_green(self);
-    __st7735_init_cmd3(self);
-    self->_colstart = 2;
-    self->_rowstart = 1;
-}
-
-// Init Red PCB version 
-static void __st7735_red_init(st7735_t *self) {
-#if defined TFT_ENABLE_RESET
-    st7735_reset(self);
-#endif
-    self->dc->value.set(self->dc, 0);
-    __st7735_init_cmd1(self);
-    __st7735_init_cmd2_red(self);
-    __st7735_init_cmd3(self);
-}
-
-// Init Black PCB version
-static void __st7735_black_init(st7735_t *self) {
-#if defined TFT_ENABLE_RESET
-    st7735_reset(self);
-#endif
-    self->dc->value.set(self->dc, 0);
-    __st7735_init_cmd1(self);
-    __st7735_init_cmd2_red(self);
-    __st7735_init_cmd3(self);
-    __st7735_write_cmd(self, ST7735_MADCTL);
-    __st7735_write_byte(self, 0xC0);
-}
-
-// Generic PCB init function
-static void __st7735_generic_init(st7735_t *self) {
-    #if defined TFT_ENABLE_RESET
-    st7735_reset(self);
-    #endif
-    self->dc->value.set(self->dc, 0);
-    __st7735_init_cmd_generic(self);
 }
 
 static void __st7735_data_mode(st7735_t *self) {
@@ -576,97 +439,65 @@ st7735_madctl_t st7735_madctl(st7735_mem_dir_t row_addr_order, st7735_mem_dir_t 
 }
 
 
-code_t st7735_spi_init(spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin) {
-    assert(spi->board != NULL);
-
-    io_pin_t *sck = board_get_pin(spi->board, sck_pin);
-    io_pin_t *sda = board_get_pin(spi->board, sda_pin);
-
-    spi->config.baudrate = 1000000; // 1Mhz
-    spi->config.phase = SPI_PHASE_0;
-    spi->config.polarity = SPI_POLARITY_0;
-    return spi_activate(spi, sck, sda, sda, NULL);
+// for compatabilitiy with display interface
+static code_t __st7735_display_write_cmd(display_t *display, void *cmd, len_t len) {
+    st7735_t *self = (st7735_t *)display->impl;
+    self->dc->value.set(self->dc, 0);
+    self->cs->value.set(self->cs, 0);
+    sleep_us(1);
+    code_t result = display->io->write(display->io, cmd, len);
+    sleep_us(1);
+    self->cs->value.set(self->cs, 1);  
+    return result;
 }
 
-code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
-    display_dim_t height, st7735_madctl_t madctl, stream_t *io, io_pin_t *dc, io_pin_t *cs, io_pin_t *rst) {
-    validate(dc != NULL);
-    validate(cs != NULL);
+static code_t __st7735_write_cmd(st7735_t *self, byte_t cmd) {
+    return __st7735_display_write_cmd(&self->base, &cmd, 1);
+    // self->dc->value.set(self->dc, 0);
+    // self->cs->value.set(self->cs, 0);
+    // sleep_us(1);
+    // self->base.io->write_byte(self->base.io, &cmd);
+    // sleep_us(1);
+    // self->cs->value.set(self->cs, 1);  
+}
 
-    self->base.impl = self;
-    self->pcb_type = pcb_type;
-    self->dc = dc;
-    self->cs = cs;
-    self->rst = rst;
-    self->madctl = madctl;
+// for compatabilitiy with display interface
+static code_t __st7735_display_write_data(display_t *display, void *data, len_t len) {
+    st7735_t *self = (st7735_t *)display->impl;
+    self->dc->value.set(self->dc, 1);
+    self->cs->value.set(self->cs, 0);
+    sleep_us(1);
+    code_t result = display->io->write(display->io, data, len); 
+    sleep_us(1);
+    self->cs->value.set(self->cs, 1);
+    return result;
+}
 
+// Write SPI data
+static code_t __st7735_write_data(st7735_t *self, void *data, len_t len) {
+    return __st7735_display_write_data(&self->base, data, len);
+}
 
-    io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
-    io_pin_set_pull(self->cs, IO_PULL_UP);
-    cs->value.set(self->cs, 1);
-    io_pin_set_function(self->dc->pin_num, IO_PIN_FUNC_GPIO);
-    dc->value.set(self->dc, 0);
-    if (rst != NULL) {
-        io_pin_set_function(self->rst->pin_num, IO_PIN_FUNC_GPIO);
-        io_pin_set_pull(self->rst, IO_PULL_UP);
-        self->rst->value.set(self->rst, 0);
-    }
-
-    if (self->madctl.row_col_exchange) {
-        self->win_offset = (pt2_t){
-            .x = (ST7735_DRIVER_HEIGHT - width) / 2,
-            .y = (ST7735_DRIVER_WIDTH - height) / 2
-        };
-    } else {
-        self->win_offset = (pt2_t){
-            .x = (ST7735_DRIVER_WIDTH - width) / 2,
-            .y = (ST7735_DRIVER_HEIGHT - height) / 2
-        };
-    }
-
-    self->_colstart = 0;
-    self->_rowstart = 0;
-    self->_rotation = 0;
-    self->_xstart = self->win_offset.x;
-    self->_ystart = self->win_offset.y;
-
-    color_modes_t supported_color_modes = {
-        .modes = (color_mode_t[]){
-            COLOR_MODE_RGB111,
-            COLOR_MODE_RGB444,
-            COLOR_MODE_RGB565,
-            COLOR_MODE_RGB666,
-        },
-        .len = 4
-    };
-
-
-
-    display_init(&self->base, self, width, height, supported_color_modes, COLOR_MODE_RGB565, __st7735_draw_px, __st7735_fill_rect);
-    self->base.io = io;
-    self->base.write_cmd = __st7735_display_write_cmd;
-    self->base.write_data = __st7735_display_write_data;
-
-    __st7735_init_az(self);
-
-    // if (self->pcb_type == ST7735_PCB_GREEN) {
-    //     __st7735_green_init(self);
-    // } else if (self->pcb_type == ST7735_PCB_RED) {
-    //     __st7735_red_init(self);
-    // } else if (self->pcb_type == ST7735_PCB_BLACK) {
-    //     __st7735_black_init(self);
-    // } else if (self->pcb_type == ST7735_PCB_GENERIC) {
-    //     __st7735_generic_init(self);
-    // } else {
-    //     return CODE_ERROR;
-    // }
-
-    
-    return CODE_SUCCESS;
+static code_t __st7735_write_byte(st7735_t *self, byte_t data) {
+    return __st7735_write_data(self, &data, 1);
 }
 
 
+/*******************************************************************************
+function:
+	Setting backlight
+parameter	:
+	  value : Range 0~1000   Duty cycle is value/1000	
+*******************************************************************************/
+void st7735_set_backlight(st7735_t *self, float value) {
+    // TODO: pwm controlled
+	// DEV_Set_PWM(Value);
+    if (self->backlight_pwm != NULL) {
+        value = clampf(value, 0.0f, 1.0f);
 
+        pwmout_set_duty_cycle(self->backlight_pwm, UINT16_MAX * value);
+    }
+}
 
 void __st7735_invert_display(st7735_t *self, bool invert) {
     if (invert) {
