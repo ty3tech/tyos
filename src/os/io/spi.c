@@ -27,23 +27,41 @@ void spi_validate_config(spi_config_t *config) {
 spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
     spi_t *self = talloc(sizeof(spi_t)); 
     spi_default_config(&self->config);
-    spi_init_inst(self, sck, mosi, miso, cs);
+    spi_activate(self, sck, mosi, miso, cs);
     return self;
 }
 
-void spi_init_inst_num(spi_t *self, inst_num_t inst_num_t) {
-    hal_spi_init_inst(self, inst_num_t);
+static void __spi_reset(spi_t *self) {
+    self->sck = NULL;
+    self->mosi = NULL;
+    self->miso = NULL;
+    self->cs = NULL;
+    self->impl = NULL;
+    self->irq = NULL;
+    self->inst_num = IO_SPI_NO_INSTANCE;
+    self->actual_baudrate = 0;
+    spi_default_config(&self->config);
+    stream_init(&self->stream);
 }
 
-void spi_init_inst(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
+void spi_init_inst(spi_t *self, inst_num_t inst_num) {
+    __spi_reset(self);
+    self->inst_num = inst_num;
+    hal_spi_init(self);
+}
+
+void spi_activate_default(spi_t *self) {
+    hal_spi_default_pins(self);
+    hal_spi_activate(self);
+}
+
+code_t spi_activate(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
     self->sck = sck;
     self->mosi = mosi;
     self->miso = miso;
     self->cs = cs;
 
-    hal_spi_init(self);
-    
-    spi_configure(self);
+    return hal_spi_activate(self);
 }
 
 void spi_configure(spi_t *self) {

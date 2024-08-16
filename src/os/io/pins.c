@@ -5,6 +5,7 @@
 //**** GENERAL PIN FUNCTIONS ****//
 static uint32_t __never_reset_pins;
 // TODO: this will break down on any mcu with more than 64 pins
+// TODO: this should be replaced by board claims
 static uint64_t __pin_locks = 0;
 static io_pin_function_t __pin_functions[BOARD_PIN_COUNT] = {0};
 static bool __auto_lock_pins = true;

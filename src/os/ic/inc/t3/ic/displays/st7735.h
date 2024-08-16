@@ -6,8 +6,12 @@
 #include "t3/core.h"
 #include "t3/ic/displays/display.h"
 #include "t3/gui/canvas.h"
+#include "t3/io/spi.h"
+
 
 #define TFT_ENABLE_ALL 1
+#define ST7735_DRIVER_WIDTH 132
+#define ST7735_DRIVER_HEIGHT 162
 
 
 typedef enum {
@@ -17,12 +21,38 @@ typedef enum {
     ST7735_PCB_GENERIC,
 } st7735_pcb_type_t;
 
+typedef enum {
+    ST7735_MEM_DIR_INCREMENT = 0,
+    ST7735_MEM_DIR_DECREMENT = 1
+} st7735_mem_dir_t;
+
+typedef enum {
+    ST7735_SCAN_DIR_DECREMENT = 0,
+    ST7735_SCAN_DIR_INCREMENT = 1
+} st7735_scan_dir_t;
+
+typedef enum {
+    ST7735_COLOR_ORDER_RGB = 0,
+    ST7735_COLOR_ORDER_BGR = 1,
+} st7735_color_order_t;
+
+typedef struct {
+    st7735_mem_dir_t row_addr_order;
+    st7735_mem_dir_t col_addr_order;
+    bool row_col_exchange;
+    st7735_scan_dir_t vscan_dir;
+    st7735_scan_dir_t hscan_dir;
+    st7735_color_order_t color_order;
+} st7735_madctl_t;
+
 typedef struct {
     display_t base;
     st7735_pcb_type_t pcb_type;
     io_pin_t *dc;
     io_pin_t *cs;
     io_pin_t *rst;
+    pt2_t win_offset;
+    st7735_madctl_t madctl;
     bool _wrap;
     uint8_t _colstart;
     uint8_t _rowstart;
@@ -108,19 +138,17 @@ typedef struct {
 #define ST7735_GMCTRP1 0xE0
 #define ST7735_GMCTRN1 0xE1
 
-// Color definitions
-#define   ST7735_BLACK   0x0000
-#define   ST7735_BLUE    0x001F
-#define   ST7735_RED     0xF800
-#define   ST7735_GREEN   0x07E0
-#define   ST7735_CYAN    0x07FF
-#define   ST7735_MAGENTA 0xF81F
-#define   ST7735_YELLOW  0xFFE0
-#define   ST7735_WHITE   0xFFFF
+
 
 #define LCD_ASCII_OFFSET 0x20 //0x20, ASCII character for Space, The font table starts with this character
 
 
 
-code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width, 
-    display_dim_t height, stream_t *io, io_pin_t *dc, io_pin_t *cs, io_pin_t *rst);
+code_t st7735_spi_init(spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin);
+st7735_madctl_t st7735_madctl(st7735_mem_dir_t row_addr_order, st7735_mem_dir_t col_addr_order,  bool row_col_exchange,
+    st7735_scan_dir_t vscan_dir, st7735_scan_dir_t hscan_dir, st7735_color_order_t color_order);
+st7735_madctl_t st7735_madctl_from_reg(uint8_t reg);
+static uint8_t st7735_madctl_to_reg(st7735_madctl_t madctl);
+code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
+    display_dim_t height, st7735_madctl_t madctl, stream_t *io, io_pin_t *dc, io_pin_t *cs, io_pin_t *rst);
+void st7735_reset(st7735_t *self);

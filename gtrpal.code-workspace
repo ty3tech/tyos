@@ -157,7 +157,10 @@
 			"ina219.h": "c",
 			"st7735.h": "c",
 			"display.h": "c",
-			"convert.h": "c"
+			"convert.h": "c",
+			"color.h": "c",
+			"math2d.h": "c",
+			"shapes.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

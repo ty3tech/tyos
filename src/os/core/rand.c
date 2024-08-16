@@ -16,7 +16,11 @@ static void __refill_buff() {
     __rpnt = 0;
 }
 
-unsigned int rand32() {
+uint16_t rand16() {
+    return rand32() & 0xffff;
+}
+
+uint32_t rand32() {
     return hal_rand32();
     // __rpnt++;
 

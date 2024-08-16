@@ -122,8 +122,6 @@ code_t board_init(board_t *self, bool init_gpio) {
     for (i = 0; i < BOARD_IRQ_COUNT; i++) {
         irq_t *irq = &self->irq[i];
         irq_init(irq, i);
-
-        debug("irq[%i] type=%i initialized ", i, irq->type);
     }
 
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
@@ -145,6 +143,7 @@ code_t board_init(board_t *self, bool init_gpio) {
         // TODO: pre-init spi?
         // spi_init_inst_num(&self->spi[i], i);
         self->spi[i].board = self;
+        spi_init_inst(&self->spi[i], i);
     }
 
     for (i = 0; i < BOARD_I2C_COUNT; i++) {
@@ -208,13 +207,15 @@ __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_n
 // TODO: claim owner to be passed in. can verify if is already owned. allow for multiple claimants?
 __attribute__((weak)) code_t board_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {
     if (!board_can_claim_pin(self, pin_num)) {
-        return error(CODE_ALREADY_CLAIMED, "invalid pin: %i", pin_num);
+        return error(CODE_ALREADY_CLAIMED, "pin: %i is already claimed", pin_num);
     }
     
     code_t result = hw_claim_request(&self->gpio_claims, pin_num);
     if (result != CODE_SUCCESS) {
         return error(result, "failed to claim io_pin %i", pin_num);
     }
+
+    debug("pin %u claimed", pin_num);
 
     out_pin = &self->gpio[pin_num];
     return CODE_SUCCESS;

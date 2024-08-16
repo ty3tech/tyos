@@ -9,7 +9,8 @@
 #ifdef HAL_CAPS_RAND
 
 float randf();
-unsigned int rand32();
+uint16_t rand16();
+uint32_t rand32();
 unsigned long rand64();
 int rand_int32(int32_t min_inc, int32_t max_inc);
 unsigned int rand_uint32(uint32_t min_inc, uint32_t max_inc);

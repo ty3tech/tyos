@@ -41,7 +41,23 @@
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
 
 
-void canvas_init(canvas_t *canvas) {
+// DRAWING_SURFACE
+void drawing_surface_init(drawing_surface_t *self, rect2_t rect, color_mode_t color_mode,
+    code_t (*draw_px)(drawing_surface_t *self, pt1_t x, pt1_t y, color_t color),
+    code_t (*fill_rect)(drawing_surface_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color)) {
+    self->rect = rect;
+    self->color_mode = color_mode;
+    self->impl = NULL;
+    self->draw_px = draw_px;
+    self->fill_rect = fill_rect;
+}
+
+
+
+
+// CANVAS
+void canvas_init(canvas_t *self, drawing_surface_t *surface) {
+    canvas_set_surface(self, surface);
 }
 
 // void canvas_set_pixel(canvas_t *canvas, px_t position, color_t color) {
@@ -82,9 +98,8 @@ void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color)
 }
 
 void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color){
-    if (self->surface == NULL) {
-        return;
-    }
+    if (self->surface == NULL) return;
+    
 
     // dim_t height = rect_height(&self->surface->rect);
 
@@ -119,6 +134,8 @@ void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color)
 
 #if defined TFT_ENABLE_SHAPES
 void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color) {
+    if (self->surface == NULL) return;
+
     pt1_t f, ddF_x, ddF_y, x, y;
     f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
     canvas_draw_px(self, x0  , y0 + r, color);
@@ -146,6 +163,8 @@ void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t col
 }
 
 static void __canvas_draw_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, uint8_t cornername, color_t color) {
+    if (self->surface == NULL) return;
+
     pt1_t f, ddF_x, ddF_y, x, y;
     f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
     while (x<y) {
@@ -177,77 +196,87 @@ static void __canvas_draw_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, ui
 }
 
 static void __canvas_fill_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, uint8_t cornername, int16_t delta, color_t color) {
-  pt1_t f, ddF_x, ddF_y, x, y;
-  f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
-  while (x<y) {
-    if (f >= 0) {
-      y--;
-      ddF_y += 2;
-      f     += ddF_y;
-    }
-    x++;
-    ddF_x += 2;
-    f     += ddF_x;
+    if (self->surface == NULL) return;
+        
+    pt1_t f, ddF_x, ddF_y, x, y;
+    f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
+    while (x<y) {
+        if (f >= 0) {
+            y--;
+            ddF_y += 2;
+            f     += ddF_y;
+        }
+        x++;
+        ddF_x += 2;
+        f     += ddF_x;
 
-    if (cornername & 0x1) {
-      canvas_draw_vline(self, x0+x, y0-y, 2*y+1+delta, color);
-      canvas_draw_vline(self, x0+y, y0-x, 2*x+1+delta, color);
+        if (cornername & 0x1) {
+            canvas_draw_vline(self, x0+x, y0-y, 2*y+1+delta, color);
+            canvas_draw_vline(self, x0+y, y0-x, 2*x+1+delta, color);
+        }
+        if (cornername & 0x2) {
+            canvas_draw_vline(self, x0-x, y0-y, 2*y+1+delta, color);
+            canvas_draw_vline(self, x0-y, y0-x, 2*x+1+delta, color);
+        }
     }
-    if (cornername & 0x2) {
-      canvas_draw_vline(self, x0-x, y0-y, 2*y+1+delta, color);
-      canvas_draw_vline(self, x0-y, y0-x, 2*x+1+delta, color);
-    }
-  }
 }
 
 void canvas_fill_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color) {
-  canvas_draw_vline(self, x0, y0 - r, 2 * r + 1, color);
-  __canvas_fill_corner(self, x0, y0, r, 3, 0, color);
+    if (self->surface == NULL) return;
+    
+    canvas_draw_vline(self, x0, y0 - r, 2 * r + 1, color);
+    __canvas_fill_corner(self, x0, y0, r, 3, 0, color);
 }
 
 void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
-  canvas_draw_hline(self, x, y, w, color);
-  canvas_draw_hline(self, x, y + h - 1, w, color);
-  canvas_draw_vline(self, x, y, h, color);
-  canvas_draw_vline(self, x + w - 1, y, h, color);
+    if (self->surface == NULL) return;
+
+    canvas_draw_hline(self, x, y, w, color);
+    canvas_draw_hline(self, x, y + h - 1, w, color);
+    canvas_draw_vline(self, x, y, h, color);
+    canvas_draw_vline(self, x + w - 1, y, h, color);
 }
 
 void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, color_t color) {
-  int16_t steep, dx, dy, err, ystep;
-  steep = abs(y1 - y0) > abs(x1 - x0);
-  if (steep) {
-    _swap(x0,y0);
-    _swap(x1,y1);
-  }
-  if (x0 > x1) {
-    _swap(x0,x1);
-    _swap(y0,y1);
-  }
-  dx = x1 - x0;
-  dy = abs(y1-y0);
+    if (self->surface == NULL) return;
 
-  err = dx / 2;
-  if (y0 < y1) {
-    ystep = 1;
-  } else {
-    ystep = -1;
-  }
-
-  for (; x0<=x1; x0++) {
+    int16_t steep, dx, dy, err, ystep;
+    steep = abs(y1 - y0) > abs(x1 - x0);
     if (steep) {
-      canvas_draw_px(self, y0, x0, color);
+        _swap(x0,y0);
+        _swap(x1,y1);
+    }
+    if (x0 > x1) {
+        _swap(x0,x1);
+        _swap(y0,y1);
+    }
+    dx = x1 - x0;
+    dy = abs(y1-y0);
+
+    err = dx / 2;
+    if (y0 < y1) {
+        ystep = 1;
     } else {
-      canvas_draw_px(self, x0, y0, color);
+        ystep = -1;
     }
-    err -= dy;
-    if (err < 0) {
-      y0 += ystep;
-      err += dx;
+
+    for (; x0<=x1; x0++) {
+        if (steep) {
+            canvas_draw_px(self, y0, x0, color);
+        } else {
+            canvas_draw_px(self, x0, y0, color);
+        }
+        err -= dy;
+        if (err < 0) {
+            y0 += ystep;
+            err += dx;
+        }
     }
-  }
 }
 
 void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color) {
+    if (self->surface == NULL) return;
+
     canvas_draw_hline(self, x+r  , y    , w-2*r, color);
     canvas_draw_hline(self, x+r  , y+h-1, w-2*r, color);
     canvas_draw_vline(self, x    , y+r  , h-2*r, color);
@@ -259,74 +288,80 @@ void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, 
 }
 
 void canvas_fill_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color) {
+    if (self->surface == NULL) return;
+
     canvas_fill_rect(self, x+r, y, w-2*r, h, color);
     __canvas_fill_corner(self, x+w-r-1, y+r, r, 1, h-2*r-1, color);
     __canvas_fill_corner(self, x+r    , y+r, r, 2, h-2*r-1, color);
 }
 
 void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color) {
+    if (self->surface == NULL) return;
+
     canvas_draw_line(self, x0, y0, x1, y1, color);
     canvas_draw_line(self, x1, y1, x2, y2, color);
     canvas_draw_line(self, x2, y2, x0, y0, color);
 }
 
 void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color) {
-  int16_t a, b, y, last, dx01, dy01, dx02, dy02, dx12, dy12, sa, sb;
-  // Sort coordinates by Y order (y2 >= y1 >= y0)
-  if (y0 > y1) {
-    _swap(y0, y1); _swap(x0, x1);
-  }
-  if (y1 > y2) {
-    _swap(y2, y1); _swap(x2, x1);
-  }
-  if (y0 > y1) {
-    _swap(y0, y1); _swap(x0, x1);
-  }
-  if(y0 == y2) { 
-    a = b = x0;
-    if(x1 < a)      a = x1;
-    else if(x1 > b) b = x1;
-    if(x2 < a)      a = x2;
-    else if(x2 > b) b = x2;
-    canvas_draw_hline(self, a, y0, b-a+1, color);
-    return;
-  }
-    dx01 = x1 - x0;
-    dy01 = y1 - y0;
-    dx02 = x2 - x0;
-    dy02 = y2 - y0;
-    dx12 = x2 - x1;
-    dy12 = y2 - y1;
-    sa   = 0;
-    sb   = 0;
-  if(y1 == y2) last = y1;   
-  else         last = y1-1; 
-  for(y=y0; y<=last; y++) {
-    a   = x0 + sa / dy01;
-    b   = x0 + sb / dy02;
-    sa += dx01;
-    sb += dx02;
-    if(a > b) _swap(a,b);
-    canvas_draw_hline(self, a, y, b - a + 1, color);
-  }
+    if (self->surface == NULL) return;
 
-  sa = dx12 * (y - y1);
-  sb = dx02 * (y - y0);
-  for(; y<=y2; y++) {
-    a   = x1 + sa / dy12;
-    b   = x0 + sb / dy02;
-    sa += dx12;
-    sb += dx02;
-    if(a > b) _swap(a,b);
-    canvas_draw_hline(self, a, y, b-a+1, color);
-  }
+    int16_t a, b, y, last, dx01, dy01, dx02, dy02, dx12, dy12, sa, sb;
+    // Sort coordinates by Y order (y2 >= y1 >= y0)
+    if (y0 > y1) {
+        _swap(y0, y1); _swap(x0, x1);
+    }
+    if (y1 > y2) {
+        _swap(y2, y1); _swap(x2, x1);
+    }
+    if (y0 > y1) {
+        _swap(y0, y1); _swap(x0, x1);
+    }
+    if (y0 == y2) { 
+        a = b = x0;
+        if(x1 < a)      a = x1;
+        else if(x1 > b) b = x1;
+        if(x2 < a)      a = x2;
+        else if(x2 > b) b = x2;
+        canvas_draw_hline(self, a, y0, b-a+1, color);
+        return;
+    }
+        dx01 = x1 - x0;
+        dy01 = y1 - y0;
+        dx02 = x2 - x0;
+        dy02 = y2 - y0;
+        dx12 = x2 - x1;
+        dy12 = y2 - y1;
+        sa   = 0;
+        sb   = 0;
+    if (y1 == y2) last = y1;   
+    else         last = y1-1; 
+    for (y=y0; y<=last; y++) {
+        a   = x0 + sa / dy01;
+        b   = x0 + sb / dy02;
+        sa += dx01;
+        sb += dx02;
+        if(a > b) _swap(a,b);
+        canvas_draw_hline(self, a, y, b - a + 1, color);
+    }
+
+    sa = dx12 * (y - y1);
+    sb = dx02 * (y - y0);
+    for (; y<=y2; y++) {
+        a   = x1 + sa / dy12;
+        b   = x0 + sb / dy02;
+        sa += dx12;
+        sb += dx02;
+        if(a > b) _swap(a,b);
+        canvas_draw_hline(self, a, y, b-a+1, color);
+    }
 }
 #endif
 
 #if defined(TFT_ENABLE_TEXT)
 
 void setTextWrap(bool w){
-  _wrap = w;
+    _wrap = w;
 }
 
 #if !defined TFT_ENABLE_FONTS

@@ -57,6 +57,15 @@ else if (n == 1) spi1_inst = inst
 (n == 0 ? 5 : \
 (n == 1 ? 13 : -1))
 
+spi_config_t __spi_default_config = {
+    .baudrate = SPI_DEF_BAUDRATE,
+    .bitorder = BIT_ORDER_MSB,
+    .data_bits = SERIAL_DATABITS_8,
+    .phase = SPI_PHASE_0,
+    .polarity = SPI_POLARITY_0,
+    .mode = SPI_MODE_MASTER
+};
+
 
 static bool __wait_for_tx(spi_t *self, stream_t *stream) {
     if (stream->cfg.timeout == 0) {
@@ -231,124 +240,230 @@ void __spi_irq_init(spi_t *self) {
     // event_init(&self->irq_rx.on_trigger);
 }
 
-void __spi_init(spi_t *self, spi_inst_t *inst, inst_num_t inst_num) {
-    if (inst == NULL) {
+void hal_spi_default_config(spi_config_t *config) {
+    *config = __spi_default_config;
+
+    // config->baudrate = SPI_DEF_BAUDRATE;
+    // config->bitorder = BIT_ORDER_MSB;
+    // config->data_bits = SERIAL_DATABITS_8;
+    // config->phase = SPI_PHASE_0;
+    // config->polarity = SPI_POLARITY_0;
+}
+
+code_t hal_spi_activate(spi_t *self) {
+    if (self->impl == NULL || self->inst_num == IO_SPI_NO_INSTANCE) {
+        // try to determine spi inst from selected pins
+        inst_num_t instance_index = IO_SPI_NO_INSTANCE;
+
+        if (self->sck != NULL && self->sck->pin_num % 4 == 2) {
+            instance_index = (self->sck->pin_num / 8) % 2;
+        }
+        if (self->mosi != NULL) {
+            // Make sure the set MOSI matches the clock settings.
+            if (self->mosi->pin_num % 4 != 3 ||
+                (self->mosi->pin_num / 8) % 2 != instance_index) {
+                instance_index = IO_SPI_NO_INSTANCE;
+            }
+        }
+        if (self->miso != NULL) {
+            // Make sure the set MOSI matches the clock settings.
+            if (self->miso->pin_num % 4 != 0 ||
+                (self->miso->pin_num / 8) % 2 != instance_index) {
+                instance_index = IO_SPI_NO_INSTANCE;
+            }
+        }
+
+        // TODO: Check to see if we're sharing the SPI with a native APA102.
+
+        if (instance_index == IO_SPI_NO_INSTANCE) {
+            raise_error_msg("invalid spi pins specified");
+            return;
+        }
+
+        self->impl = SPI_GET_IMPL(instance_index);
+        self->inst_num = instance_index;
+    }
+    
+    if (self->impl == NULL || (self->inst_num != 0 && self->inst_num != 1)) {
         raise_error_msg("invalid SPI instance");
-    } else if ((spi_get_hw(inst)->cr1 & SPI_SSPCR1_SSE_BITS) != 0) {
+    } else if ((spi_get_hw(self->impl)->cr1 & SPI_SSPCR1_SSE_BITS) != 0) {
         raise_error_msg("SPI instance in use");
     } else {
         spi_validate_config(&self->config);
 
-        self->impl = inst;
-        self->inst_num = inst_num;
-        self->actual_baudrate = spi_init(inst, self->config.baudrate);
-
-        self->config.baudrate = self->actual_baudrate;
-        self->config.data_bits = SERIAL_DATABITS_8;
-        self->config.polarity = SPI_POLARITY_0;
-        self->config.phase = SPI_PHASE_0;
-        self->config.bitorder = BIT_ORDER_MSB;
+        // self->config.baudrate = self->actual_baudrate;
+        // self->config.data_bits = SERIAL_DATABITS_8;
+        // self->config.polarity = SPI_POLARITY_0;
+        // self->config.phase = SPI_PHASE_0;
+        // self->config.bitorder = BIT_ORDER_MSB;
 
         code_t result = CODE_SUCCESS;
 
-        if (self->board != NULL) {
-            if (self->mosi == NULL) {
-                result = board_claim_pin(self->board, SPI_GET_DEF_MOSI(inst_num), self->mosi);
-            }
-            if (self->miso == NULL) {
-                result = board_claim_pin(self->board, SPI_GET_DEF_MISO(inst_num), self->miso);
-            }
-            if (self->cs == NULL) {
-                result = board_claim_pin(self->board, SPI_GET_DEF_CS(inst_num), self->cs);
-            }
-            if (self->sck == NULL) {
-                result = board_claim_pin(self->board, SPI_GET_DEF_SCK(inst_num), self->sck);
+        if (self->mosi == NULL && self->miso == NULL && self->sck == NULL) {
+            debug("spi%u activating with default pins", self->inst_num);
+            hal_spi_default_pins(self);
+        }
+
+        // if (self->board != NULL) {
+        //     if (self->mosi == NULL) {
+        //         self->mosi = board_get_pin(self->board, SPI_GET_DEF_MOSI(self->inst_num));
+        //     }
+        //     if (self->miso == NULL) {
+        //         self->miso = board_get_pin(self->board, SPI_GET_DEF_MISO(self->inst_num));
+        //     }
+        //     if (self->cs == NULL) {
+        //         self->cs = board_get_pin(self->board, SPI_GET_DEF_CS(self->inst_num));
+        //     }
+        //     if (self->sck == NULL) {
+        //         self->sck = board_get_pin(self->board, SPI_GET_DEF_SCK(self->inst_num));
+        //     }
+
+        //     io_pin_t *pins[4] = { self->mosi, self->miso, self->cs, self->sck };
+        //     for (int i = 0; i < 4; i++) {
+        //         if (pins[i] == NULL) {
+        //             warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
+        //         } else {
+        //             result = board_claim_pin(self->board, pins[i]->pin_num, NULL);
+
+        //             if (result != CODE_SUCCESS) {
+        //                 error(result, "spi%u failed to claim pin%u (index %u)", self->inst_num, pins[i]->pin_num, i);
+        //             }
+        //         }
+        //     }
+        // }
+        
+        io_pin_t *pins[4] = { self->mosi, self->miso, self->cs, self->sck };
+        for (int i = 0; i < 4; i++) {
+            if (pins[i] == NULL) {
+                warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
+            } else {
+                code_t claim_result = board_claim_pin(self->board, pins[i]->pin_num, NULL);
+                
+                if (claim_result != CODE_SUCCESS) {
+                    // TODO: should this fail the activation?
+                    error(claim_result, "spi%u failed to claim pin%u (index %u)", self->inst_num, pins[i]->pin_num, i);
+                }
             }
         }
         
         // TODO: need a system to record what pins are in use and for what purpose so we don't accidentally overwrite them.
         if (self->sck != NULL) {
             io_pin_set_function(self->sck->pin_num, IO_PIN_FUNC_SPI);
-        } else if (!io_pin_is_locked(SPI_GET_DEF_SCK(inst_num))) {
-            io_pin_set_function(SPI_GET_DEF_SCK(inst_num), IO_PIN_FUNC_SPI);
-        }
+        } 
+        // else if (!io_pin_is_locked(SPI_GET_DEF_SCK(self->inst_num))) {
+        //     io_pin_set_function(SPI_GET_DEF_SCK(self->inst_num), IO_PIN_FUNC_SPI);
+        // }
         if (self->mosi != NULL) {
             io_pin_set_function(self->mosi->pin_num, IO_PIN_FUNC_SPI);
-        } else if (!io_pin_is_locked(SPI_GET_DEF_MOSI(inst_num))) {
-            io_pin_set_function(SPI_GET_DEF_MOSI(inst_num), IO_PIN_FUNC_SPI);
-        }
+        } 
+        // else if (!io_pin_is_locked(SPI_GET_DEF_MOSI(self->inst_num))) {
+        //     io_pin_set_function(SPI_GET_DEF_MOSI(self->inst_num), IO_PIN_FUNC_SPI);
+        // }
         if (self->miso != NULL) {
             io_pin_set_function(self->miso->pin_num, IO_PIN_FUNC_SPI);
-        } else if (!io_pin_is_locked(SPI_GET_DEF_MISO(inst_num))) {
-            io_pin_set_function(SPI_GET_DEF_MISO(inst_num), IO_PIN_FUNC_SPI);
-        }
+        } 
+        // else if (!io_pin_is_locked(SPI_GET_DEF_MISO(self->inst_num))) {
+        //     io_pin_set_function(SPI_GET_DEF_MISO(self->inst_num), IO_PIN_FUNC_SPI);
+        // }
         if (self->cs != NULL) {
             io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_SPI);
-        } else if (!io_pin_is_locked(SPI_GET_DEF_CS(inst_num))) {
-            io_pin_set_function(SPI_GET_DEF_CS(inst_num), IO_PIN_FUNC_SPI);
+        } 
+        // else if (!io_pin_is_locked(SPI_GET_DEF_CS(self->inst_num))) {
+        //     io_pin_set_function(SPI_GET_DEF_CS(self->inst_num), IO_PIN_FUNC_SPI);
+        // }
+
+
+        self->actual_baudrate = spi_init(self->impl, self->config.baudrate);
+
+        if (self->actual_baudrate != self->config.baudrate) {
+            warn("spi%u requested baudrate=%u, actual baudrate=%u", self->inst_num, self->actual_baudrate, self->config.baudrate);
+        }
+        
+
+        // if any config values are not set to the rp2040 spi defaule, re-configure the spi instance now
+        if (self->config.bitorder != __spi_default_config.bitorder || 
+            self->config.data_bits != __spi_default_config.data_bits || 
+            self->config.phase != __spi_default_config.phase || 
+            self->config.polarity != __spi_default_config.polarity ||
+            self->config.mode != __spi_default_config.mode) {
+            spi_configure(self);
         }
 
-        stream_init(&self->stream);
-        self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
-        self->stream.cfg.timeout = time_convert(SPI_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
-        self->stream.impl = self;
-        self->stream.input = bytes_alloc(SPI_STREAM_BUF_SIZE);
-        self->stream.output = bytes_alloc(SPI_STREAM_BUF_SIZE);
-        self->stream.read_byte = &__spi_stream_read_byte;
-        self->stream.write_byte = &__spi_stream_write_byte;
-        self->stream.read = &__spi_stream_read;
-        self->stream.write = &__spi_stream_write;
+        // stream_init(&self->stream);
+        // self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+        // self->stream.cfg.timeout = time_convert(SPI_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
+        // self->stream.impl = self;
+        // self->stream.input = bytes_alloc(SPI_STREAM_BUF_SIZE);
+        // self->stream.output = bytes_alloc(SPI_STREAM_BUF_SIZE);
+        // self->stream.read_byte = &__spi_stream_read_byte;
+        // self->stream.write_byte = &__spi_stream_write_byte;
+        // self->stream.read = &__spi_stream_read;
+        // self->stream.write = &__spi_stream_write;
 
-        SPI_SET_INST(inst_num, self);
+        // SPI_SET_INST(inst_num, self);
 
-        __spi_irq_init(self);
+        // __spi_irq_init(self);
+
+        return result;
     }
 }
 
-void hal_spi_init_inst(spi_t *self, inst_num_t inst_num_t) {
-    __spi_init(self, SPI_GET_IMPL(inst_num_t), inst_num_t);
+code_t hal_spi_default_pins(spi_t *self) {
+    if (self->board != NULL) {
+        code_t result = CODE_SUCCESS;
+
+        if (self->mosi == NULL) {
+            self->mosi = board_get_pin(self->board, SPI_GET_DEF_MOSI(self->inst_num));
+        }
+        if (self->miso == NULL) {
+            self->miso = board_get_pin(self->board, SPI_GET_DEF_MISO(self->inst_num));
+        }
+        if (self->cs == NULL) {
+            self->cs = board_get_pin(self->board, SPI_GET_DEF_CS(self->inst_num));
+        }
+        if (self->sck == NULL) {
+            self->sck = board_get_pin(self->board, SPI_GET_DEF_SCK(self->inst_num));
+        }
+
+        io_pin_t *pins[4] = { self->mosi, self->miso, self->cs, self->sck };
+        for (int i = 0; i < 4; i++) {
+            if (pins[i] == NULL) {
+                warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
+            } else {
+                code_t claim_result = board_claim_pin(self->board, pins[i]->pin_num, NULL);
+
+                if (claim_result != CODE_SUCCESS) {
+                    result = error(claim_result, "spi%u failed to claim pin%u (index %u)", self->inst_num, pins[i]->pin_num, i);
+                }
+            }
+        }
+
+        return result;
+    } else {
+        return error(CODE_NULL_REF, "spi%u has no valid board assigned", self->inst_num);
+    }
 }
 
 void hal_spi_init(spi_t *self) {
-    inst_num_t instance_index = IO_SPI_NO_INSTANCE;
+    self->impl = SPI_GET_IMPL(self->inst_num);
+    
+    self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+    self->stream.cfg.timeout = time_convert(SPI_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
+    self->stream.impl = self;
+    self->stream.input = bytes_alloc(SPI_STREAM_BUF_SIZE);
+    self->stream.output = bytes_alloc(SPI_STREAM_BUF_SIZE);
+    self->stream.read_byte = &__spi_stream_read_byte;
+    self->stream.write_byte = &__spi_stream_write_byte;
+    self->stream.read = &__spi_stream_read;
+    self->stream.write = &__spi_stream_write;
 
-    if (self->sck != NULL && self->sck->pin_num % 4 == 2) {
-        instance_index = (self->sck->pin_num / 8) % 2;
-    }
-    if (self->mosi != NULL) {
-        // Make sure the set MOSI matches the clock settings.
-        if (self->mosi->pin_num % 4 != 3 ||
-            (self->mosi->pin_num / 8) % 2 != instance_index) {
-            instance_index = IO_SPI_NO_INSTANCE;
-        }
-    }
-    if (self->miso != NULL) {
-        // Make sure the set MOSI matches the clock settings.
-        if (self->miso->pin_num % 4 != 0 ||
-            (self->miso->pin_num / 8) % 2 != instance_index) {
-            instance_index = IO_SPI_NO_INSTANCE;
-        }
-    }
+    SPI_SET_INST(self->inst_num, self);
 
-    // TODO: Check to see if we're sharing the SPI with a native APA102.
-
-    if (instance_index == IO_SPI_NO_INSTANCE) {
-        raise_error_msg("invalid spi pins specified");
-        return;
-    }
-
-    spi_inst_t *inst = SPI_GET_IMPL(instance_index);
-
-    __spi_init(self, inst, instance_index);
+    __spi_irq_init(self);
 }
 
-void hal_spi_default_config(spi_config_t *config) {
-    config->baudrate = SPI_DEF_BAUDRATE;
-    config->bitorder = BIT_ORDER_MSB;
-    config->data_bits = SERIAL_DATABITS_8;
-    config->phase = SPI_PHASE_0;
-    config->polarity = SPI_POLARITY_0;
-}
+
+
 
 int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t size) {
     spi_inst_t *inst = self->impl;
@@ -364,10 +479,10 @@ void hal_spi_configure(spi_t *self) {
         self->actual_baudrate = spi_set_baudrate((spi_inst_t*)self->impl, self->config.baudrate);
         self->config.baudrate = self->actual_baudrate;
     }
-     
+
     spi_set_format((spi_inst_t*)self->impl, self->config.data_bits, self->config.polarity, self->config.phase, self->config.bitorder);
 }
- 
+
 void hal_spi_deinit(spi_t *self) {
     spi_deinit((spi_inst_t*)self->impl);
 }

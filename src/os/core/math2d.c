@@ -26,12 +26,21 @@ pt2_t pt2_div(pt2_t a, pt1_t b) {
 
 
 
+// SIZE2D
+size2_t size2_div(size2_t size, pt1_t div) {
+    return (size2_t) {
+        .width = size.width / div,
+        .height = size.height / div
+    };
+}
+
+
 
 // RECT
-bounds_t rect_to_bounds(rect_t *rect) {
+bounds2_t rect_to_bounds(rect2_t *rect) {
     pt2_t size = pt2_add(rect->tl, rect->br);
 
-    return (bounds_t){
+    return (bounds2_t){
         .pos = {
             .x = rect->tl.x + (size.x / 2),
             .y = rect->tl.y + (size.y / 2)
@@ -43,7 +52,7 @@ bounds_t rect_to_bounds(rect_t *rect) {
     };
 }
 
-bool rect_contains_pt(rect_t *rect, pt2_t pt) {
+bool rect_contains_pt(rect2_t *rect, pt2_t pt) {
     return 
         pt.x > rect->tl.x &&
         pt.x < rect->br.x &&
@@ -51,7 +60,7 @@ bool rect_contains_pt(rect_t *rect, pt2_t pt) {
         pt.y < rect->br.y;
 }
 
-void rect_constrict_pt(rect_t *rect, pt2_t *pt) {
+void rect_constrict_pt(rect2_t *rect, pt2_t *pt) {
     if (pt->x < rect->tl.x) {
         pt->x = rect->tl.x;
     } else if (pt->x > rect->br.x) {
@@ -64,45 +73,45 @@ void rect_constrict_pt(rect_t *rect, pt2_t *pt) {
     }
 }
 
-dim_t rect_width(rect_t *self) {
+dim_t rect_width(rect2_t *self) {
     return self->br.x - self->tl.x;
 }
 
-dim_t rect_height(rect_t *self) {
+dim_t rect_height(rect2_t *self) {
     return self->br.y - self->tl.y;
 }
 
 
 
 // BOUNDS
-rect_t bounds_to_rect(bounds_t *bounds) {
-    pt2_t size = pt2_div(bounds->pos, 2);
+rect2_t bounds_to_rect(bounds2_t *bounds) {
+    size2_t size = size2_div(bounds->size, 2);
 
-    return (rect_t){
+    return (rect2_t){
         .tl = {
-            .x = bounds->pos.x - size.x,
-            .y = bounds->pos.y - size.y
+            .x = bounds->pos.x - size.width,
+            .y = bounds->pos.y - size.height
         },
         .br = {
-            .x = bounds->pos.x + size.x,
-            .y = bounds->pos.y + size.y
+            .x = bounds->pos.x + size.width,
+            .y = bounds->pos.y + size.height
         }
     };
 }
 
-bool bounds_contains_pt(bounds_t *bounds, pt2_t pt) {
-    rect_t rect = bounds_to_rect(bounds);
+bool bounds_contains_pt(bounds2_t *bounds, pt2_t pt) {
+    rect2_t rect = bounds_to_rect(bounds);
     return rect_contains_pt(&rect, pt);
 }
 
-bool bounds_collide(bounds_t *bounds, bounds_t *other) {
-    rect_t rect = bounds_to_rect(other);
+bool bounds_collide(bounds2_t *bounds, bounds2_t *other) {
+    rect2_t rect = bounds_to_rect(other);
 
     return bounds_contains_pt(bounds, rect.tl) ||
         bounds_contains_pt(bounds, rect.br);
 }
 
-void bounds_constrict_pt(bounds_t *bounds, pt2_t *pt) {
-    rect_t rect = bounds_to_rect(bounds);
+void bounds_constrict_pt(bounds2_t *bounds, pt2_t *pt) {
+    rect2_t rect = bounds_to_rect(bounds);
     rect_constrict_pt(&rect, pt);
 }
