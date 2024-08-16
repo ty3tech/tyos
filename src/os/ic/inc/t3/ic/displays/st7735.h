@@ -156,3 +156,4 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     io_pin_t *rst, io_pin_t *blk);
 void st7735_set_backlight(st7735_t *self, float value);
 void st7735_reset(st7735_t *self);
+void st7735_dispose(st7735_t *self);

@@ -585,3 +585,12 @@ static void __st7735_set_rotation(display_t *display, display_rotation_t m) {
     __st7735_write_cmd(self, ST7735_MADCTL);
     __st7735_write_byte(self, madctl);
 }
+
+
+void st7735_dispose(st7735_t *self) {
+    if (self->backlight_pwm != NULL) {
+        pwmout_dispose(self->backlight_pwm);
+        mem.free(self->backlight_pwm);
+        self->backlight_pwm = NULL;
+    }
+}
