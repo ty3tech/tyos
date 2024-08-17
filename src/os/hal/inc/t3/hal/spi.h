@@ -62,7 +62,8 @@ typedef struct {
 
 extern void hal_spi_default_config(spi_config_t *config);
 extern void hal_spi_init(spi_t *self);
-extern void hal_spi_init_inst(spi_t *self, inst_num_t inst_num_t);
+extern code_t hal_spi_default_pins(spi_t *self);
+extern code_t hal_spi_activate(spi_t *self);
 // TODO: update these (and UART/I2C/etc) to use byte_t instead of buf/len, or eliminate and only use stream? maybe move these to non-hal io layer?
 extern int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t len);
 extern int hal_spi_write(spi_t *self, byte_t *buf, size_t len);

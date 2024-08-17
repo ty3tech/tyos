@@ -141,16 +141,20 @@ typedef enum {
     CODE_REQUIRED = -23,
     CODE_ALLOC_FAIL = -30,
     CODE_FREE_FAIL = -31,
-    CODE_CLAIM_FAIL = -32,
-    CODE_PARSE_FAIL = -33,
-    CODE_INIT_FAIL = -50,
-    CODE_RESOURCE_UNAVAILABLE = -51,
-    CODE_KEY_NOT_FOUND = -52,
-    CODE_KEY_EXISTS = -53,
-    CODE_UNIMPLEMENTED = -100,
+    CODE_CLAIM_FAIL,
+    CODE_ALREADY_CLAIMED,
+    CODE_PARSE_FAIL,
+    CODE_INIT_FAIL,
+    CODE_RESOURCE_UNAVAILABLE,
+    CODE_KEY_NOT_FOUND,
+    CODE_KEY_EXISTS,
+    CODE_UNIMPLEMENTED,
+    CODE_UNSUPPORTED,
     CODE_TIMING_ERROR,
     CODE_VALIDATION_FAILURE,
     CODE_PORT_ERROR,
+    // GUI errors
+    CODE_OUT_OF_BOUNDS,
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes
@@ -213,6 +217,7 @@ typedef struct __bytes_queue {
 
 typedef struct {
     claims_mask_t mask;
+    // TODO: void *claimants;
     inst_num_t min_allowed;
     inst_num_t max_allowed;
 } hw_claim_t;

@@ -1,0 +1,21 @@
+#pragma once
+
+
+#include "t3/gui/fonts.h"
+
+
+#define LCD_ASCII_OFFSET 0x20 //0x20, ASCII character for Space, The font table starts with this character
+
+
+typedef struct {
+    const char *font_data;
+    const char offset;
+} ascii_font_t;
+
+
+
+
+code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c, 
+    color_t color, color_t bg, uint8_t size);
+code_t ascii_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char *text, 
+    color_t color, color_t bg, uint8_t size);

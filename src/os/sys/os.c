@@ -204,8 +204,8 @@ void add_startup_task(void(*task)(void), priority_t priority, char *name) {
         linked_list_insert_after(__startup_tasks, prev, task_entry);
     }
 
-    debug("added startup task %i '%s' addr %p with priority %d", 
-        __startup_task_count, task_entry->name, task, task_entry->priority);
+    // debug("added startup task %i '%s' addr %p with priority %d", 
+    //     __startup_task_count, task_entry->name, task, task_entry->priority);
 
     __startup_task_count++; 
 }
@@ -218,8 +218,8 @@ static void __run_startup_tasks() {
         if (task == NULL) {
             break;
         }
-        debug("executing startup task %i '%s' addr %p with priority %d", 
-            i, task->name, task->task, task->priority);
+        // debug("executing startup task %i '%s' addr %p with priority %d", 
+        //     i, task->name, task->task, task->priority);
         task->task();
         item = item->next;
         mem.free(task);
@@ -229,7 +229,7 @@ static void __run_startup_tasks() {
     linked_list_dispose(__startup_tasks);
     __startup_tasks = NULL;
 
-    debug("startup tasks completed, executed %i", i);
+    // debug("startup tasks completed, executed %i", i);
 }
 
 code_t os_init(proc_handler_t main_exit) {

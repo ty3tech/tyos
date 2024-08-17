@@ -1,0 +1,27 @@
+#pragma once
+
+#include "t3/core.h"
+#include "t3/math2d.h"
+#include "t3/gui/color.h"
+
+
+struct __drawing_surface;
+
+typedef code_t (*surface_draw_px_t)(struct __drawing_surface *self, pt1_t x, pt1_t y, color_t color);
+typedef code_t (*surface_fill_rect_t)(struct __drawing_surface *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+
+
+typedef struct __drawing_surface {
+    rect2_t rect;
+    color_mode_t color_mode;
+    surface_draw_px_t draw_px;
+    surface_fill_rect_t fill_rect;
+    bool wrap_text;
+    impl_t impl;
+} drawing_surface_t;
+
+
+void drawing_surface_init(drawing_surface_t *self, rect2_t rect, color_mode_t color_mode,
+    code_t (*draw_px)(drawing_surface_t *self, pt1_t x, pt1_t y, color_t color),
+    code_t (*fill_rect)(drawing_surface_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color));
+void drawing_surface_set_wrap(drawing_surface_t *self, bool wrap_text);

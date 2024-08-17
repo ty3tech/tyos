@@ -123,7 +123,7 @@ static void __init_reg(ssd1309_t *self) {
 function:
             initialization
 ********************************************************************************/
-void ssd1309_init(ssd1309_t *self, stream_provider_t *wire, io_pin_t *cs, io_pin_t *dc, io_pin_t *rst, bounds_t bounds) {
+void ssd1309_init(ssd1309_t *self, stream_provider_t *wire, io_pin_t *cs, io_pin_t *dc, io_pin_t *rst, bounds2_t bounds) {
     self->stream = wire->get_stream(wire);
     self->stream_type = wire->stream_type;
     self->cs = cs;

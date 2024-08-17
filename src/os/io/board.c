@@ -1,6 +1,7 @@
 #include "t3/io/board.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
+#include "t3/io/i2c.h"
 #include "t3/io/uart.h"
 #include "t3/io/adc.h"
 #include "t3/io/dma.h"
@@ -121,8 +122,6 @@ code_t board_init(board_t *self, bool init_gpio) {
     for (i = 0; i < BOARD_IRQ_COUNT; i++) {
         irq_t *irq = &self->irq[i];
         irq_init(irq, i);
-
-        debug("irq[%i] type=%i initialized ", i, irq->type);
     }
 
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
@@ -144,6 +143,13 @@ code_t board_init(board_t *self, bool init_gpio) {
         // TODO: pre-init spi?
         // spi_init_inst_num(&self->spi[i], i);
         self->spi[i].board = self;
+        spi_init_inst(&self->spi[i], i);
+    }
+
+    for (i = 0; i < BOARD_I2C_COUNT; i++) {
+        i2c_t *i2c = &self->i2c[i];
+        i2c->board = self;
+        i2c_init_inst(i2c, i);
     }
 
     for (i = 0; i < BOARD_UART_COUNT; i++) {
@@ -198,30 +204,35 @@ __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_n
         && !hal_io_pin_reserved(pin_num);
 }
 
-__attribute__((weak)) io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
+// TODO: claim owner to be passed in. can verify if is already owned. allow for multiple claimants?
+__attribute__((weak)) code_t board_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {
     if (!board_can_claim_pin(self, pin_num)) {
-        error(CODE_INVALID_PARAM, "invalid pin: %i", pin_num);
-        return NULL;
+        return error(CODE_ALREADY_CLAIMED, "pin: %i is already claimed", pin_num);
     }
     
     code_t result = hw_claim_request(&self->gpio_claims, pin_num);
     if (result != CODE_SUCCESS) {
-        error(result, "failed to claim io_pin %i", pin_num);
-        return NULL;
+        return error(result, "failed to claim io_pin %i", pin_num);
     }
 
-    return &self->gpio[pin_num];
+    debug("pin %u claimed", pin_num);
+
+    out_pin = &self->gpio[pin_num];
+    return CODE_SUCCESS;
 }
 
 __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {
+    // TODO: validation, return code_t
     return &self->uart[inst_num];
 }
 
 __attribute__((weak)) spi_t *board_get_spi(board_t *self, inst_num_t inst_num) {
+    // TODO: validation, return code_t
     return &self->spi[inst_num];
 }
 
 __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num) {
+    // TODO: validation, return code_t
     hal_adc_select(inst_num);
     return &self->adc[inst_num];
 }
@@ -315,6 +326,14 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
     return mask;
 }
 
+i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
+    if (inst >= BOARD_I2C_COUNT) {
+        error(CODE_INVALID_PARAM, "invalid i2c number: %i", inst);
+        return NULL;
+    }
+    return &self->i2c[inst];
+}
+
 // irq_t *board_get_irq_by_type(board_t *self, irq_type_t type) {
 //     if (inst_num >= self->irq_cnt) {
 //         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
@@ -343,6 +362,7 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
 // }
 
 void board_print_size() {
+    // TODO: update or get rid of?
     printf("calculating sizes");
     size_t base = sizeof(board_t);
     size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);

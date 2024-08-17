@@ -11,7 +11,8 @@
     }, {
         "id": "id_name",
         "type": "promptString",
-        "description": "id_name: enter an identifier name for the id. must be a valid C identifier."
+        "description": "id_name: enter an identifier name for the id. must be a valid C identifier.\nLeave blank to re-generate existing id's.",
+        "default": ""
     }, {
         "id": "id_len",
         "type": "promptString",

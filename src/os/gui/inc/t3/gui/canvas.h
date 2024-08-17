@@ -3,27 +3,41 @@
 
 #include "t3/core.h"
 #include "t3/math2d.h"
-
-
-typedef unsigned char bitdepth_t;
-typedef unsigned short pt1d_t;
-typedef unsigned int color_t;
-
-typedef struct {
-    pt1d_t x;
-    pt1d_t y;
-} pt2d_t;
-
-typedef pt2d_t px_t;
-
-
-typedef struct canvas {
-    signed char x_pos;
-    signed char y_pos;
-} coordinate_system_t;
+#include "t3/gui/shapes.h"
+#include "t3/gui/color.h"
+#include "t3/gui/drawing.h"
+#include "t3/gui/fonts.h"
 
 
 typedef struct {
-    bounds_t bounds;
-    bitdepth_t bitdepth;
+    drawing_surface_t *surface;
+    font_t *font;
 } canvas_t;
+
+
+void canvas_init(canvas_t *self, drawing_surface_t *surface);
+void canvas_set_surface(canvas_t *self, drawing_surface_t *surface);
+void canvas_set_text_wrap(canvas_t *self, bool wrap);
+
+void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color);
+void canvas_fill(canvas_t *self, color_t color);
+void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color);
+void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color);
+void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+
+
+// Shapes
+void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color);
+void canvas_fill_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color);
+void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, color_t color);
+void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color);
+void canvas_fill_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color);
+void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color);
+void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color);
+
+
+// Text
+void canvas_set_font(canvas_t *self, font_t *font);
+void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t bg,  uint8_t font_size);
+void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *_text, color_t color, color_t bg, uint8_t font_size);

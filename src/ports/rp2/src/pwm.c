@@ -133,12 +133,12 @@ pwmout_result_t hal_pwm_create(pwmout_t *self, io_pin_t *pin, uint16_t duty, uin
     if (target_slice_frequencies[slice] != frequency) {
         // Reset the counter and compare values.
         pwm_hw->slice[slice].ctr = PWM_CH0_CTR_RESET;
-        hal_pwmout_set_duty_cycle(self, duty);
+        hal_pwm_set_duty_cycle(self, duty);
         hal_pwmout_set_frequency(self, frequency);
         pwm_set_enabled(slice, true);
     } else {
         hal_pwmout_set_frequency(self, frequency);
-        hal_pwmout_set_duty_cycle(self, duty);
+        hal_pwm_set_duty_cycle(self, duty);
     }
 
     // Connect to the pad last to avoid any glitches from changing settings.
@@ -147,7 +147,7 @@ pwmout_result_t hal_pwm_create(pwmout_t *self, io_pin_t *pin, uint16_t duty, uin
     return result;
 }
 
-void hal_pwmout_set_duty_cycle(pwmout_t *self, uint16_t duty) {
+code_t hal_pwm_set_duty_cycle(pwmout_t *self, uint16_t duty) {
     self->duty_cycle = duty;
     // Do arithmetic in 32 bits to prevent overflow.
     uint16_t compare_count;
@@ -160,6 +160,8 @@ void hal_pwmout_set_duty_cycle(pwmout_t *self, uint16_t duty) {
     }
     // compare_count is the CC register value, which should be TOP+1 for 100% duty cycle.
     pwm_set_chan_level(self->slice, self->ab_channel, compare_count);
+
+    return CODE_SUCCESS;
 }
 
 
@@ -205,7 +207,7 @@ void hal_pwmout_set_frequency(pwmout_t *self, uint32_t frequency) {
         // Set TOP register. For 100% duty cycle, CC must be set to TOP+1.
         pwm_set_wrap(self->slice, self->top);
     }
-    hal_pwmout_set_duty_cycle(self, self->duty_cycle);
+    hal_pwm_set_duty_cycle(self, self->duty_cycle);
 }
 
 void hal_pwm_deinit(pwmout_t *self) {

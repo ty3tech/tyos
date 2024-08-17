@@ -14,7 +14,7 @@
 
 
 typedef struct {
-    bounds_t bounds;
+    bounds2_t bounds;
     void *impl;
 } display_t;
 
@@ -27,7 +27,7 @@ typedef struct {
     io_pin_t *rst;
 } ssd1309_t;
 
-void ssd1309_init(ssd1309_t *self, stream_provider_t *wire, io_pin_t *cs, io_pin_t *dc, io_pin_t *rst, bounds_t bounds);
+void ssd1309_init(ssd1309_t *self, stream_provider_t *wire, io_pin_t *cs, io_pin_t *dc, io_pin_t *rst, bounds2_t bounds);
 void ssd1309_clear(ssd1309_t *self);
 void ssd1309_draw_buffer(ssd1309_t *self, const byte_t *screen_buf);
 

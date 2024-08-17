@@ -10,7 +10,6 @@
 
 typedef struct {
     module_t base;
-    uart_t *uart_comm;
 } template_module_t;
 
 
