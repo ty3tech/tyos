@@ -67,8 +67,9 @@ typedef struct {
 ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
 
 
-color_t color16(uint16_t color);
 color_t rgb16(uint8_t r, uint8_t g, uint8_t b);
+color_t color16(uint16_t color);
+bool color_equals(color_t c1, color_t c2);
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf);
 

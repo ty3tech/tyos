@@ -160,7 +160,14 @@
 			"convert.h": "c",
 			"color.h": "c",
 			"math2d.h": "c",
-			"shapes.h": "c"
+			"shapes.h": "c",
+			"canvas.h": "c",
+			"drawing.h": "c",
+			"gfx_font.h": "c",
+			"ascii_font.h": "c",
+			"mono_oblique_12pt_7b.h": "c",
+			"ascii.h": "c",
+			"fonts.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

@@ -1,28 +1,35 @@
 #pragma once
 
 
+#include "t3/core.h"
+#include "t3/math2d.h"
+#include "t3/gui/color.h"
+#include "t3/gui/drawing.h"
 
-#if defined TFT_ENABLE_FONTS
-/// Font data stored PER GLYPH
-typedef struct {
-  uint16_t bitmapOffset; ///< Pointer into GFXfont->bitmap
-  uint8_t width;         ///< Bitmap dimensions in pixels
-  uint8_t height;        ///< Bitmap dimensions in pixels
-  uint8_t xAdvance;      ///< Distance to advance cursor (x axis)
-  int8_t xOffset;        ///< X dist from cursor pos to UL corner
-  int8_t yOffset;        ///< Y dist from cursor pos to UL corner
-} GFXglyph;
+struct __font;
 
-/// Data stored for FONT AS A WHOLE
-typedef struct {
-  uint8_t *bitmap;     ///< Glyph bitmaps, concatenated
-  GFXglyph *glyph;     ///< Glyph array
-  uint16_t first;      ///< ASCII extents (first char)
-  uint16_t last;       ///< ASCII extents (last char)
-  uint8_t yAdvance;    ///< Newline distance (y axis)
-  const char *subset;  ///< subset of chars in the font
-} GFXfont;
+typedef bool (*font_caps_t)(struct __font *font);
 
-extern GFXfont *_gfxFont;
-void setFont(const GFXfont *f);
-#endif
+// extern const font_caps_t font_caps_true;
+// extern const font_caps_t font_caps_false;
+
+
+
+typedef enum {
+    FONT_TYPE_GFX_GLYPH,
+    FONT_TYPE_ASCII,
+    FONT_TYPE_BMP,
+    FONT_TYPE_TTF,
+} font_type_t;
+
+typedef struct __font {
+    font_type_t font_type;
+    impl_t impl;
+    font_caps_t can_scale;
+    code_t (*draw_char)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c, color_t color, color_t bg,  uint8_t size);
+    code_t (*draw_text)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char *text, color_t color, color_t bg,  uint8_t size);
+} font_t;
+
+
+bool font_caps_true(font_t *font);
+bool font_caps_false(font_t *font);

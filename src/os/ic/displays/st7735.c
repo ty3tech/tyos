@@ -22,7 +22,9 @@ static code_t __st7735_display_write_data(display_t *display, void *data, len_t 
 static code_t __st7735_display_write_data(display_t *display, void *data, len_t len);
 static code_t __st7735_write_data(st7735_t *self, void *data, len_t len);
 static code_t __st7735_write_byte(st7735_t *self, byte_t data);
-static code_t __st7355_display_set_backlight(display_t *display, float value);
+static code_t __st7735_display_set_backlight(display_t *display, float value);
+static code_t __st7735_display_set_rotation(display_t *self, display_rotation_t r);
+static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool send_cmd);
 
 
 
@@ -153,7 +155,7 @@ static void __st7735_init_hw(st7735_t *self) {
 }
 
 code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
-    display_dim_t height, st7735_madctl_t madctl, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
+    display_dim_t height, display_rotation_t, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
     io_pin_t *rst, io_pin_t *blk) {
     validate(dc != NULL);
     validate(cs != NULL);
@@ -163,7 +165,9 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     self->dc = dc;
     self->cs = cs;
     self->rst = rst;
-    self->madctl = madctl;
+    self->madctl.rgb = true; // RGB format
+    self->madctl.ml = false; // vsync top to bottom
+    self->madctl.mh = false; // hsync left to right
 
 
     io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
@@ -182,6 +186,8 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
         pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
         if (result == PWMOUT_OK) {
             self->backlight_pwm = pwm;
+
+            st7735_set_backlight(self, 1.0);
         } else {
             self->backlight_pwm = NULL;
             error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
@@ -209,17 +215,10 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     self->base.can_set_backlight = display_caps_true;
     self->base.can_rotate = display_caps_true;
     self->base.can_scroll = display_caps_true;
-    self->base.set_backlight = __st7355_display_set_backlight;
+    self->base.set_backlight = __st7735_display_set_backlight;
+    self->base.set_rotation = __st7735_display_set_rotation;
 
-    // TODO: if row_col_exchange is set, should user pass in the dimensions flipped? or native and we flip them here?
-    if (self->madctl.row_col_exchange) {
-        self->base.win.xstart = (ST7735_DRIVER_HEIGHT - width) / 2;
-        self->base.win.ystart = (ST7735_DRIVER_WIDTH - height) / 2;
-    } else {
-        self->base.win.xstart = (ST7735_DRIVER_WIDTH - width) / 2;
-        self->base.win.ystart = (ST7735_DRIVER_HEIGHT - height) / 2;
-    }
-
+    __st7735_set_rotation(self, DISPLAY_ROTATION_0, false);
     __st7735_init_hw(self);
 
     return CODE_SUCCESS;
@@ -271,7 +270,7 @@ void __st7735_set_addr_win(st7735_t *self, uint8_t x0, uint8_t y0, uint8_t x1, u
 }
 
 // Function for Hardware Reset pin 
-void st7735_reset(st7735_t *self) {
+code_t st7735_reset(st7735_t *self) {
     validate(self->rst != NULL);
 
     self->rst->value.set(self->rst, 1);
@@ -280,6 +279,8 @@ void st7735_reset(st7735_t *self) {
     sleep_ms(200);
     self->rst->value.set(self->rst, 1);
     sleep_ms(200);
+
+    return CODE_SUCCESS;
 }
 
 static void __st7735_data_mode(st7735_t *self) {
@@ -311,15 +312,24 @@ void __st7355_push_color(display_t *display, uint16_t color) {
     self->cs->value.set(self->cs, 1);
 }
 
+static byte_t px_buf[4] = {0,0,0,0};
+static len_t buf_len;
+static len_t px_cnt;
+static len_t bits_per_px;
+
 static code_t __st7735_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
     st7735_t *self = surface->impl;
-    if ((x >= self->base.width) || (y >= self->base.height)) {
+    if (x >= rect_width(&self->base.surface.rect) || y >= rect_height(&self->base.surface.rect)) {
         return CODE_OUT_OF_BOUNDS;
     }
+
+
+    buf_len = color_get_bytes(&color, surface->color_mode, &px_cnt, &bits_per_px, px_buf);
         
     __st7735_set_addr_win(self, x, y, x + 1, y + 1);
-    __st7735_write_data(self, (&color) + 1, 1);
-    __st7735_write_data(self, &color, 1);
+    __st7735_write_data(self, px_buf, buf_len);
+    // __st7735_write_data(self, (&color) + 1, 1);
+    // __st7735_write_data(self, &color, 1);
 
     return CODE_SUCCESS;
 }
@@ -327,25 +337,22 @@ static code_t __st7735_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, col
 static code_t __st7735_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
     st7735_t *self = surface->impl;
     uint8_t hi, lo, i;
-    static byte_t px_buf[4] = {0,0,0,0};
     
     // TODO: account for scrolling here? if drawing off-canvas?
     if (w < 1 || h < 1) {
         return CODE_INVALID_SIZE;
     }
 
-    if ((x >= self->base.width) || (y >= self->base.height))
+    if ((x >= rect_width(&surface->rect)) || (y >= rect_height(&surface->rect)))
         return CODE_OUT_OF_BOUNDS;
-    if ((x + (w - 1)) >= self->base.width)  
-        w = self->base.width  - x;
-    if ((y + (h - 1)) >= self->base.height) 
-        h = self->base.height - y;
+    if ((x + (w - 1)) >= rect_width(&surface->rect))  
+        w = rect_width(&surface->rect) - x;
+    if ((y + (h - 1)) >= rect_height(&surface->rect)) 
+        h = rect_height(&surface->rect) - y;
 
     __st7735_set_addr_win(self, x, y, w - 1, h - 1);
     
-        len_t px_cnt;
-    len_t bits_per_px;
-    len_t buf_len = color_get_bytes(&color, surface->color_mode, &px_cnt, &bits_per_px, px_buf);
+    buf_len = color_get_bytes(&color, surface->color_mode, &px_cnt, &bits_per_px, px_buf);
 
     // hi = color.color16 >> 8; 
     // lo = color.color16;
@@ -379,35 +386,34 @@ static code_t __st7735_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, d
 
 static uint8_t st7735_madctl_to_reg(st7735_madctl_t madctl) {
     uint8_t reg = 0;
-    reg |= madctl.row_addr_order << 7;
-    reg |= madctl.col_addr_order << 6;
-    reg |= madctl.row_col_exchange << 5;
-    reg |= madctl.vscan_dir << 4;
-    reg |= madctl.hscan_dir << 3;
-    reg |= madctl.color_order << 2;
+    reg |= madctl.my << 7;
+    reg |= madctl.mx << 6;
+    reg |= madctl.mv << 5;
+    reg |= madctl.ml << 4;
+    reg |= madctl.rgb << 3;
+    reg |= madctl.mh << 2;
     return reg;
 }
 
 st7735_madctl_t st7735_madctl_from_reg(uint8_t reg) {
     return (st7735_madctl_t){
-        .row_addr_order = (reg >> 7) & 0x1,
-        .col_addr_order = (reg >> 6) & 0x1,
-        .row_col_exchange = (reg >> 5) & 0x1,
-        .vscan_dir = (reg >> 4) & 0x1,
-        .hscan_dir = (reg >> 3) & 0x1,
-        .color_order = (reg >> 2) & 0x1
+        .my = (reg >> 7) & 0x1,
+        .mx = (reg >> 6) & 0x1,
+        .mv = (reg >> 5) & 0x1,
+        .ml = (reg >> 4) & 0x1,
+        .rgb = (reg >> 3) & 0x1,
+        .mh = (reg >> 2) & 0x1,
     };
 }
 
-st7735_madctl_t st7735_madctl(st7735_mem_dir_t row_addr_order, st7735_mem_dir_t col_addr_order,  bool row_col_exchange,
-    st7735_scan_dir_t vscan_dir, st7735_scan_dir_t hscan_dir, st7735_color_order_t color_order) {
+st7735_madctl_t st7735_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh) {
     return (st7735_madctl_t){
-        .row_addr_order = row_addr_order,
-        .col_addr_order = col_addr_order,
-        .row_col_exchange = row_col_exchange,
-        .vscan_dir = vscan_dir,
-        .hscan_dir = hscan_dir,
-        .color_order = color_order
+        .my = my,
+        .mx = mx,
+        .mv = mv,
+        .ml = ml,
+        .rgb = rgb,
+        .mh = mh,
     };
 }
 
@@ -474,7 +480,7 @@ code_t st7735_set_backlight(st7735_t *self, float value) {
     return error(CODE_RESOURCE_UNAVAILABLE, "backlight_pwm was never set for st7735");
 }
 
-static code_t __st7355_display_set_backlight(display_t *display, float value) {
+static code_t __st7735_display_set_backlight(display_t *display, float value) {
     return st7735_set_backlight(display->impl, value);
 }
 
@@ -532,39 +538,75 @@ void __st7355_normal_display(st7735_t *self) {
     __st7735_write_cmd(self, ST7735_NORON);
 }
 
-static void __st7735_set_rotation(display_t *display, display_rotation_t m) {
-    st7735_t *self = display->impl;
-    // m can be 0-3
-    uint8_t madctl = 0;
-
-    self->base.win.rotation = m % 4;
+static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool send_cmd) {
+    self->base.win.rotation = r % 4;
 
     switch (self->base.win.rotation) {
-    case 0:
-        madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MY | ST7735_MADCTL_RGB;
-        self->base.win.xstart = self->base.win.colstart;
-        self->base.win.ystart = self->base.win.rowstart;
-        break;
-    case 1:
-        madctl = ST7735_MADCTL_MY | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
-        self->base.win.ystart = self->base.win.colstart;
-        self->base.win.xstart = self->base.win.rowstart;
-        break;
-    case 2:
-        madctl = ST7735_MADCTL_RGB;
-        self->base.win.xstart = self->base.win.colstart;
-        self->base.win.ystart = self->base.win.rowstart;
-        break;
-    case 3:
-        madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
-        self->base.win.ystart = self->base.win.colstart;
-        self->base.win.xstart = self->base.win.rowstart;
-        break;
+        case DISPLAY_ROTATION_0:
+            self->madctl.mx = true;
+            self->madctl.my = true;
+            self->madctl.mv = false;
+            // madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MY | ST7735_MADCTL_RGB;
+            self->base.surface.rect.br = (pt2_t){ .x = self->base.width, .y = self->base.height };
+            self->base.win.xstart = self->base.win.colstart;
+            self->base.win.ystart = self->base.win.rowstart;
+            break;
+        case DISPLAY_ROTATION_90:
+            self->madctl.mx = false;
+            self->madctl.my = true;
+            self->madctl.mv = true;
+            self->base.surface.rect.br = (pt2_t){ .x = self->base.height, .y = self->base.width };
+            // madctl = ST7735_MADCTL_MY | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
+            self->base.win.ystart = self->base.win.colstart;
+            self->base.win.xstart = self->base.win.rowstart;
+            break;
+        case DISPLAY_ROTATION_180:
+            self->madctl.mx = false;
+            self->madctl.my = false;
+            self->madctl.mv = false;
+            // madctl = ST7735_MADCTL_RGB;
+            self->base.surface.rect.br = (pt2_t){ .x = self->base.width, .y = self->base.height };
+            self->base.win.xstart = self->base.win.colstart;
+            self->base.win.ystart = self->base.win.rowstart;
+            break;
+        case DISPLAY_ROTATION_270:
+            self->madctl.mx = true;
+            self->madctl.my = false;
+            self->madctl.mv = true;
+            // madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
+            self->base.surface.rect.br = (pt2_t){ .x = self->base.height, .y = self->base.width };
+            self->base.win.ystart = self->base.win.colstart;
+            self->base.win.xstart = self->base.win.rowstart;
+            break;
     }
-    __st7735_write_cmd(self, ST7735_MADCTL);
-    __st7735_write_byte(self, madctl);
+
+    // self->base.win.xstart = (ST7735_DRIVER_WIDTH - rect_width(&self->base.surface.rect)) / 2;
+    // self->base.win.ystart = (ST7735_DRIVER_HEIGHT - rect_height(&self->base.surface.rect)) / 2;
+
+    if (self->madctl.mv) {
+        // flip horizontal/vertical orientation
+        self->base.win.xstart = (ST7735_DRIVER_HEIGHT - self->base.height) / 2;
+        self->base.win.ystart = (ST7735_DRIVER_WIDTH - self->base.width) / 2;
+    } else {
+        self->base.win.xstart = (ST7735_DRIVER_WIDTH - self->base.width) / 2;
+        self->base.win.ystart = (ST7735_DRIVER_HEIGHT - self->base.height) / 2;
+    }
+
+    if (send_cmd) {
+        __st7735_write_cmd(self, ST7735_MADCTL);
+        __st7735_write_byte(self, st7735_madctl_to_reg(self->madctl));
+    }
 }
 
+void st7735_set_rotation(st7735_t *self, display_rotation_t r) {
+    __st7735_set_rotation(self, r, true);
+}
+
+
+static code_t __st7735_display_set_rotation(display_t *self, display_rotation_t r) {
+    st7735_set_rotation((st7735_t*)self->impl, r);
+    return CODE_SUCCESS;
+}
 
 void st7735_dispose(st7735_t *self) {
     if (self->backlight_pwm != NULL) {

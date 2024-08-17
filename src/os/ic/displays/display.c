@@ -1,4 +1,6 @@
 #include "t3/ic/displays/display.h"
+#include "t3/gui/drawing.h"
+
 
 static bool __display_caps_false(display_t *self) {
     return false;

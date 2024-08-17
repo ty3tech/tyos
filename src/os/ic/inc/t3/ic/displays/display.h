@@ -23,10 +23,9 @@ typedef struct {
 
 typedef enum {
     DISPLAY_ROTATION_0 = 0,
-    DISPLAY_ROTATION_90 = 90,
-    DISPLAY_ROTATION_180 = 180,
-    DISPLAY_ROTATION_270 = 270,
-    DISPLAY_ROTATION_360 = 0,
+    DISPLAY_ROTATION_90 = 1,
+    DISPLAY_ROTATION_180 = 2,
+    DISPLAY_ROTATION_270 = 3,
 } display_rotation_t;
 
 typedef struct {

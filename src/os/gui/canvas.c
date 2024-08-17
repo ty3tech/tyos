@@ -22,9 +22,6 @@
 #include <stdlib.h>
 #include "t3/gui/canvas.h"
 
-#if defined(TFT_ENABLE_TEXT) && ! defined(TFT_ENABLE_FONTS)
-#include "t3/gui/fonts.h"
-#endif
 
 // internal state (TODO: put into structure and pass as arg to allow
 // more than a single display)
@@ -40,17 +37,6 @@
 
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
 
-
-// DRAWING_SURFACE
-void drawing_surface_init(drawing_surface_t *self, rect2_t rect, color_mode_t color_mode,
-    code_t (*draw_px)(drawing_surface_t *self, pt1_t x, pt1_t y, color_t color),
-    code_t (*fill_rect)(drawing_surface_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color)) {
-    self->rect = rect;
-    self->color_mode = color_mode;
-    self->impl = NULL;
-    self->draw_px = draw_px;
-    self->fill_rect = fill_rect;
-}
 
 
 
@@ -132,7 +118,6 @@ void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color)
 // }
 
 
-#if defined TFT_ENABLE_SHAPES
 void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color) {
     if (self->surface == NULL) return;
 
@@ -356,136 +341,30 @@ void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1
         canvas_draw_hline(self, a, y, b-a+1, color);
     }
 }
-#endif
 
-#if defined(TFT_ENABLE_TEXT)
 
-void setTextWrap(bool w){
-    _wrap = w;
+void canvas_set_text_wrap(canvas_t *self, bool wrap){
+    assert(self->surface != NULL);
+    self->surface->wrap_text = wrap;
 }
 
-#if !defined TFT_ENABLE_FONTS
-// Draw a single text character to screen
-void drawChar(canvas_t *self, pt1_t x, pt1_t y, uint8_t c, color_t color, color_t bg,  uint8_t size) {
-    if (self->surface == NULL) return;
-        
-    int8_t i, j;
-    if((x >= self->surface->rect.br.x) || (y >= self->surface->rect.br.y)) {
-        return;
-    }
-    if(size < 1) size = 1;
-    if((c < ' ') || (c > '~'))
-        c = '?';
-    for(i=0; i<5; i++ ) {
-        uint8_t line;
-        line = Font[(c - LCD_ASCII_OFFSET)*5 + i];
-        for(j=0; j<7; j++, line >>= 1) {
-        if(line & 0x01) {
-            if(size == 1) canvas_draw_px(self, x+i, y+j, color);
-            else          canvas_fill_rect(self, x+(i*size), y+(j*size), size, size, color);
-        }
-        else if(bg != color) {
-            if(size == 1) canvas_draw_px(self, x+i, y+j, bg);
-            else          canvas_fill_rect(self, x+i*size, y+j*size, size, size, bg);
-            }
-        }
-    }
+void canvas_set_font(canvas_t* self, font_t *font) {
+    self->font = (font_t *)font;
 }
 
-// Draw text character array to screen
-void drawText(uint8_t x, uint8_t y, const char *_text, uint16_t color, uint16_t bg, uint8_t size) {
-  uint8_t cursor_x, cursor_y;
-  uint16_t textsize, i;
-  cursor_x = x, cursor_y = y;
-  textsize = strlen(_text);
-  for(i = 0; i < textsize; i++){
-    if(_wrap && ((cursor_x + size * 5) > _width)) {
-      cursor_x = 0;
-      cursor_y = cursor_y + size * 7 + 3 ;
-      if(cursor_y > _height) cursor_y = _height;
-      if(_text[i] == LCD_ASCII_OFFSET) {
-        continue;
-      }
-    }
-    drawChar(cursor_x, cursor_y, _text[i], color, bg, size);
-    cursor_x = cursor_x + size * 6;
-    if(cursor_x > _width) {
-      cursor_x = _width;
-    }
-  }
-}
-#endif
-#endif
+void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t bg,  uint8_t font_size) {
+    assert(self->surface != NULL);
+    assert(self->font != NULL);
 
-
-
-#ifdef TFT_EMABLE_FONTS
-// Draw text character array to screen
-void drawText(uint8_t x, uint8_t y, const char *_text,
-                         uint16_t color, uint16_t bg, uint8_t size) {
-  uint8_t cursor_x, cursor_y, first_char, last_char;
-  uint16_t textlen, i;
-
-  cursor_x = x, cursor_y = y;
-  first_char = _gfxFont->first;
-  last_char  = _gfxFont->last;
-  textlen    = strlen(_text);
-
-  for(i = 0; i < textlen; i++){
-    uint8_t c = _text[i];
-    if (c<first_char || c>last_char) {
-      continue;
-    }
-
-    GFXglyph *glyph = &(_gfxFont->glyph[c-first_char]);
-    uint8_t w = glyph->width, h = glyph->height;
-
-    if((w > 0) && (h > 0)) { // bitmap available
-      int16_t xo = glyph->xOffset;
-      if(_wrap && ((cursor_x + size * (xo + w)) > _width)) {
-        cursor_x = 0;
-        cursor_y += (int16_t)size * _gfxFont->yAdvance;
-      }
-      drawChar(cursor_x,cursor_y,c,color,bg,size);
-    }
-    cursor_x += glyph->xAdvance * (int16_t)size;
-  }
+    self->font->draw_char(self->font, self->surface, x, y, c, color, bg, font_size);
 }
 
-void drawChar(uint8_t x, uint8_t y, uint8_t c, uint16_t color,
-              uint16_t bg,  uint8_t size) {
-  c -= (uint8_t) (_gfxFont->first);
-  GFXglyph *glyph = _gfxFont->glyph + c;
-  uint8_t *bitmap = _gfxFont->bitmap;
+void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, color_t bg,  uint8_t font_size) {
+    assert(self->surface != NULL);
+    assert(self->font != NULL);
 
-  uint16_t bo = glyph->bitmapOffset;
-  uint8_t w   = glyph->width, h = glyph->height;
-  int8_t xo   = glyph->xOffset, yo = glyph->yOffset;
-  uint8_t xx, yy, bits = 0, abit = 0;
-  int16_t xo16 = 0, yo16 = 0;
-
-  if (size > 1) {
-    xo16 = xo;
-    yo16 = yo;
-  }
-
-  for (yy = 0; yy < h; yy++) {
-    for (xx = 0; xx < w; xx++) {
-      if (!(abit++ & 7)) {
-        bits = bitmap[bo++];
-      }
-      if (bits & 0x80) {
-        if (size == 1) {
-          canvas_draw_px(self, x+xo+xx, y+yo+yy,color);
-        } else {
-          canvas_fill_rect(self, x+(xo16+xx)*size,y+(yo16+yy)*size,size,size,color);
-        }
-      }
-      bits <<= 1;
-    } 
-  }
+    self->font->draw_text(self->font, self->surface, x, y, text, color, bg, font_size);
 }
-#endif
 
 // ------ not functional yet ----------------------------------------------
 // needs fat-library

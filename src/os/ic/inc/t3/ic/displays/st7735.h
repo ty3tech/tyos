@@ -38,12 +38,12 @@ typedef enum {
 } st7735_color_order_t;
 
 typedef struct {
-    st7735_mem_dir_t row_addr_order;
-    st7735_mem_dir_t col_addr_order;
-    bool row_col_exchange;
-    st7735_scan_dir_t vscan_dir;
-    st7735_scan_dir_t hscan_dir;
-    st7735_color_order_t color_order;
+    bool my;
+    bool mx;
+    bool mv;
+    bool ml;
+    bool rgb;
+    bool mh;
 } st7735_madctl_t;
 
 typedef struct {
@@ -140,13 +140,13 @@ typedef struct {
 
 
 code_t st7735_spi_init(spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin);
-st7735_madctl_t st7735_madctl(st7735_mem_dir_t row_addr_order, st7735_mem_dir_t col_addr_order,  bool row_col_exchange,
-    st7735_scan_dir_t vscan_dir, st7735_scan_dir_t hscan_dir, st7735_color_order_t color_order);
+st7735_madctl_t st7735_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh);
 st7735_madctl_t st7735_madctl_from_reg(uint8_t reg);
 static uint8_t st7735_madctl_to_reg(st7735_madctl_t madctl);
 code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
-    display_dim_t height, st7735_madctl_t madctl, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
+    display_dim_t height, display_rotation_t, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
     io_pin_t *rst, io_pin_t *blk);
+void st7735_set_rotation(st7735_t *self, display_rotation_t r);
 code_t st7735_set_backlight(st7735_t *self, float value);
-void st7735_reset(st7735_t *self);
+code_t st7735_reset(st7735_t *self);
 void st7735_dispose(st7735_t *self);

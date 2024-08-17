@@ -12,7 +12,6 @@ color_t rgb16(uint8_t r, uint8_t g, uint8_t b) {
     return color16(color565(r, g, b));
 }
 
-
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf) {
     if (color_mode == COLOR_MODE_RGB888) {
         buf[0] = (color->color24 >> 16) & 0xFF;
@@ -67,4 +66,9 @@ bitdepth_t color_mode_get_bitdepth(color_mode_t color_mode) {
             error(CODE_INVALID_OPTION, "invalid or unimplemented color_mode: %u", color_mode);
             return 0;
     }
+}
+
+
+bool color_equals(color_t c1, color_t c2) {
+    return c1.color32 == c2.color32;
 }
