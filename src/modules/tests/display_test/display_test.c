@@ -101,25 +101,16 @@ static void __test_shapes() {
     dim_t h = rand_range(2, 30);
     color_t c = color16(rand16());
 
-    x = 30;
-    y = 30;
-    w = 40;
-    h = 30;
-    c = rgb16(255, 0, 0);
-
-    debug("drawing rect x=%d y=%d w=%d h=%d c=%d", x, y, w, h, c);
     
-    canvas_fill_rect(&canvas, x, y, w, h, c);
+    canvas_fill_rect(&canvas, 30, 10, 20, 12, rgb16(255, 0, 0));
+    canvas_fill_rect(&canvas, 0, 40, 10, 30, rgb16(0, 0, 255));
 
-    x = 20;
-    y = 90;
-    w = 30;
-    h = 20;
-    c = rgb16(0, 255, 0);
-    canvas_fill_rect(&canvas, x, y, w, h, c);
-
-    // canvas_fill_circle(&canvas, 80, 40, 20, rgb16(0, 0, 255));
+    canvas_fill_circle(&canvas, 60, 40, 10, rgb16(0, 255, 0));
     
+    canvas_fill_triangle(&canvas, 50, 0, 40, 60, 70, 20, rgb16(255, 0, 255));
+    canvas_draw_triangle(&canvas, 50, 0, 40, 60, 70, 20, rgb16(80, 0, 80));
+
+    canvas_fill_round_rect(&canvas, 100, 10, 50, 50, 8, rgb16(0, 255, 255));
 }
 
 static void __test_rotation() {
@@ -152,7 +143,8 @@ code_t display_test_update() {
     // TODO: called every frame while the module is still running
     if (last_update == 0 || sys.clk.ticks - last_update > time_convert(5, TIME_PREC_S, TIME_PREC_TICKS)) {
         // __test_fill_color();
-        __text_text();
+        // __text_text();
+        __test_shapes();
         // __test_rotation();
         
         last_update = sys.clk.ticks;

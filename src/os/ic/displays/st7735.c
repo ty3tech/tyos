@@ -155,7 +155,7 @@ static void __st7735_init_hw(st7735_t *self) {
 }
 
 code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
-    display_dim_t height, display_rotation_t, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
+    display_dim_t height, display_rotation_t r, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
     io_pin_t *rst, io_pin_t *blk) {
     validate(dc != NULL);
     validate(cs != NULL);
@@ -218,7 +218,7 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     self->base.set_backlight = __st7735_display_set_backlight;
     self->base.set_rotation = __st7735_display_set_rotation;
 
-    __st7735_set_rotation(self, DISPLAY_ROTATION_0, false);
+    __st7735_set_rotation(self, r, false);
     __st7735_init_hw(self);
 
     return CODE_SUCCESS;
@@ -350,7 +350,7 @@ static code_t __st7735_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, d
     if ((y + (h - 1)) >= rect_height(&surface->rect)) 
         h = rect_height(&surface->rect) - y;
 
-    __st7735_set_addr_win(self, x, y, w - 1, h - 1);
+    __st7735_set_addr_win(self, x, y, x + w - 1, y + h - 1);
     
     buf_len = color_get_bytes(&color, surface->color_mode, &px_cnt, &bits_per_px, px_buf);
 
