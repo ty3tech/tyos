@@ -1,4 +1,4 @@
-#if OS_CAPS_CORE_MATH
+#ifdef OS_CAPS_CORE_MATH
 
 #pragma once
 

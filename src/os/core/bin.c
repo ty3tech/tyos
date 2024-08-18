@@ -278,6 +278,8 @@ void bytes_dispose(void *impl) {
 
 
 
+
+
 //////////////////////// BIN_READER ////////////////////////
 bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     bin_reader_t *self = talloc(sizeof(bin_reader_t));
@@ -420,9 +422,11 @@ void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_be
     } else {
         self->data = data;
     }
+    
     self->bounds_behavior = bounds_behavior;
     self->len = len;
     self->pos = 0;
+    bin_writer_deselect(self);
 
     if (self->data != NULL && len > self->data->size) {
         error(CODE_OVERFLOW, "bin_writer_init: len=%i > data->size=%i", len, data->size);
@@ -434,32 +438,211 @@ void bin_writer_reset(bin_writer_t *self, len_t len) {
     self->len = len;
 }
 
-code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
-    if (((self->pos + size) > self->data->size)) {
-        if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-            code_t result = bytes_grow(self->data, self->data->size);
-            // code_t result = bytes_grow(self->data, self->len - self->data->size);
-            if (result != CODE_SUCCESS) {
-                return result;
-            }
-        } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
-            len_t rem = self->data->size - self->pos;
-            memcpy(self->data->buf + self->pos, pvalue, rem);
-            memcpy(self->data->buf, pvalue + rem, size - rem);
-            self->pos = rem;
-            // TODO: allow len to be managed externally? assume its a ringbuf or something?
-            return CODE_SUCCESS;
-        } else {
-            return CODE_OVERFLOW;
-        }
+
+
+//////////////////////// DATABOUNDS ////////////////////////
+databounds_t databounds(len_t xoffset, len_t yoffset, len_t width, len_t height, databounds_behavior_t bounds_behavior) {
+    return (databounds_t) { .xoffset = xoffset, .yoffset = yoffset, .width = width, .height = height };
+}
+
+void bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
+    writer->selection.bounds = bounds;
+    writer->selection.width = row_width;
+    writer->selection.bytes_per_unit = bytes_per_unit;
+    divmodu32_result_t divmod = divmodu32(writer->data->size / bytes_per_unit, row_width);
+    writer->selection.height = (divmod.quotient + (divmod.remainder ? 1 : 0));
+
+    if (divmod.remainder > 0) {
+        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", writer->data->size, row_width);
     }
 
-    memcpy(self->data->buf + self->pos, pvalue, size);
-    self->pos += size;
-    if (self->pos > self->len) {
-        self->len = self->pos;
+    // TODO: automatically move pos within bounds?
+    writer->pos = 0;
+}
+
+void bin_writer_deselect(bin_writer_t *writer) {
+    writer->selection.height = 0;
+    writer->selection.width = 0;
+    writer->selection.bounds = (databounds_t) {0};
+}
+
+len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill) {
+    // set initial pattern
+    len_t pos = start;
+
+    if (buf_size > 0 && pos + total_size_to_fill > buf_size) {
+        // truncate or error?
+        total_size_to_fill = buf_size - pos;
+    }
+    
+    memcpy(buf + pos, pattern, pattern_size);
+    pos += pattern_size;
+
+    while ((pos - start) < total_size_to_fill) {
+        // take the existing pattern in the buffer and double it each time
+        // until we reach the target size to fill
+        if (pos + pattern_size > total_size_to_fill) {
+            pattern_size = total_size_to_fill - pattern_size;
+        }
+        
+        memcpy(buf + pos, buf + start, pattern_size);
+
+        pos += pattern_size;
+
+        // double the pattern in the buffer each iteration
+        pattern_size *= 2;
+    }
+
+    return pos;
+}
+
+code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_size) {
+    if (pattern_size != self->selection.bytes_per_unit) {
+        warn("bin_fill_selection: pattern size=%u is different than bytes_per_unit=%u", pattern_size, self->selection.bytes_per_unit);
+    }
+    
+    len_t row_len = self->selection.bounds.width;
+    len_t row_bytes = row_len * self->selection.bytes_per_unit;
+    byte_t pattern_row[row_bytes];
+    // fill a temp buf representing one full row of data
+    bytes_fill(pattern_row, row_bytes, 0, pattern, pattern_size, row_bytes);
+
+    divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
+    len_t ypos = divmod.quotient;
+    len_t xpos = divmod.remainder;
+    len_t buf_pos;
+
+    while (ypos < self->selection.bounds.height) {
+        buf_pos = (((self->selection.bounds.yoffset + ypos) * self->selection.width) + (self->selection.bounds.xoffset + xpos)) * self->selection.bytes_per_unit;
+
+        buf_pos = bytes_fill(self->data->buf, self->data->size, buf_pos, pattern_row, row_bytes, (row_len - xpos) * self->selection.bytes_per_unit);
+
+        xpos = 0;
+        ypos++;
     }
     return CODE_SUCCESS;
+}
+
+code_t bin_fill(bin_writer_t *self, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill) {
+    if (self->selection.height > 0 && self->selection.width > 0) {
+        // create a full row of the pattern to repeat
+        len_t row_len = self->selection.width * self->selection.bytes_per_unit;
+        byte_t pattern_row[row_len];
+        bytes_fill(pattern_row, row_len, self->pos, pattern, pattern_size, row_len);
+
+        
+        divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
+        len_t ypos = divmod.quotient;
+        len_t xpos = divmod.remainder;
+        len_t buf_pos = (ypos * self->selection.width) + self->selection.bounds.xoffset + xpos;
+
+
+        
+        len_t val_pos = 0;
+        len_t xremain = self->selection.bounds.width - xpos;
+        len_t bytes_to_write = xremain * self->selection.bytes_per_unit;
+
+
+
+    } else {
+        self->pos = bytes_fill(self->data->buf, self->data->size, self->pos, pattern, pattern_size, total_size_to_fill);
+
+        // len_t start = self->pos;
+
+        // // set initial pattern
+        // memset(self->data->buf + self->pos, pattern, pattern_size);
+        // self->pos += pattern_size;
+
+        // while ((self->pos - start) < total_size_to_fill) {
+        //     // take the existing pattern in the buffer and double it each time
+        //     // until we reach the target size to fill
+        //     if (self->pos + pattern_size > total_size_to_fill) {
+        //         pattern_size = total_size_to_fill - pattern_size;
+        //     }
+            
+        //     memcpy(self->data->buf + self->pos, self->data->buf + start, pattern_size);
+
+        //     self->pos += pattern_size;
+
+        //     // double the pattern in the buffer each iteration
+        //     pattern_size *= 2;
+        // }
+
+        return CODE_SUCCESS;
+    }
+}
+
+code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
+    if (self->selection.height > 0 && self->selection.width > 0) {
+        divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
+        len_t ypos = divmod.quotient;
+        len_t xpos = divmod.remainder;
+        len_t remain = size;
+        len_t buf_pos = (ypos * self->selection.width) + self->selection.bounds.xoffset + xpos;
+        len_t val_pos = 0;
+        len_t xremain = self->selection.bounds.width - xpos;
+        len_t bytes_to_write = xremain * self->selection.bytes_per_unit;
+
+        while (xremain > 0) {
+            if (val_pos + bytes_to_write > size) {
+                bytes_to_write = size - val_pos;
+                xremain = bytes_to_write / self->selection.bytes_per_unit;
+            }
+            
+            memcpy(self->data->buf + buf_pos, pvalue + val_pos, bytes_to_write);
+            val_pos += bytes_to_write;
+            self->pos += xremain;
+
+            if (val_pos >= size) {
+                return CODE_SUCCESS;
+            }
+
+            ypos++;
+
+            if (ypos >= self->selection.bounds.height) {
+                return error(CODE_OVERFLOW, "bin_write reached end of selection bounds: ypos=%i >= height=%i", ypos, self->selection.bounds.height);
+            } else if (self->pos >= self->len) {
+                return error(CODE_OVERFLOW, "bin_write reached end of data: pos=%i >= len=%i", self->pos, self->len);
+            }
+
+            xpos = 0;
+            xremain = self->selection.bounds.width;
+
+            if (val_pos + xremain > size) {
+                xremain = size - val_pos;
+            }
+
+            buf_pos = (ypos * self->selection.width) + self->selection.bounds.xoffset + xpos;
+        }
+
+        return CODE_SUCCESS;
+    } else {
+        if (((self->pos + size) > self->data->size)) {
+            if (self->bounds_behavior == DATABOUNDS_EXPAND) {
+                code_t result = bytes_grow(self->data, self->data->size);
+                // code_t result = bytes_grow(self->data, self->len - self->data->size);
+                if (result != CODE_SUCCESS) {
+                    return result;
+                }
+            } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
+                len_t rem = self->data->size - self->pos;
+                memcpy(self->data->buf + self->pos, pvalue, rem);
+                memcpy(self->data->buf, pvalue + rem, size - rem);
+                self->pos = rem;
+                // TODO: allow len to be managed externally? assume its a ringbuf or something?
+                return CODE_SUCCESS;
+            } else {
+                return CODE_OVERFLOW;
+            }
+        }
+
+        memcpy(self->data->buf + self->pos, pvalue, size);
+        self->pos += size;
+        if (self->pos > self->len) {
+            self->len = self->pos;
+        }
+        return CODE_SUCCESS;
+    }
 }
 
 code_t bin_write_byte(bin_writer_t *self, byte_t value) {

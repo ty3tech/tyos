@@ -11,6 +11,7 @@ typedef code_t (*surface_draw_px_t)(struct __drawing_surface *self, pt1_t x, pt1
 typedef code_t (*surface_fill_rect_t)(struct __drawing_surface *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
 
 
+
 typedef struct __drawing_surface {
     rect2_t rect;
     color_mode_t color_mode;

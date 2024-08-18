@@ -36,6 +36,7 @@ pt2_t pt2_div(pt2_t a, pt1_t b);
 size2_t size2_div(size2_t size, pt1_t div);
 
 
+rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1);
 bounds2_t rect_to_bounds(rect2_t *rect);
 bool rect_contains_pt(rect2_t *rect, pt2_t pt);
 void rect_constrict_pt(rect2_t *rect, pt2_t *pt);

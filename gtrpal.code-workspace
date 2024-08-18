@@ -167,7 +167,8 @@
 			"ascii_font.h": "c",
 			"mono_oblique_12pt_7b.h": "c",
 			"ascii.h": "c",
-			"fonts.h": "c"
+			"fonts.h": "c",
+			"frame_buf.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

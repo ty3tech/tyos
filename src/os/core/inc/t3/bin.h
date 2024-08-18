@@ -77,6 +77,21 @@ typedef struct {
 
 
 typedef struct {
+    len_t xoffset;
+    len_t yoffset;
+    len_t width;
+    len_t height;
+    databounds_behavior_t bounds_behavior;
+} databounds_t;
+
+typedef struct {
+    len_t width;
+    len_t height;
+    uint8_t bytes_per_unit;
+    databounds_t bounds;
+} data_selection_t;
+
+typedef struct {
     bytes_t *data;
     len_t len;
     len_t pos; // TODO: should pos be signed so it can be negative? i.e. before reading/writing starts, after reset, etc.
@@ -87,6 +102,7 @@ typedef struct {
     bytes_t *data;
     len_t len;
     len_t pos;
+    data_selection_t selection;
     databounds_behavior_t bounds_behavior;
 } bin_writer_t;
 
@@ -136,7 +152,10 @@ void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_be
 void bin_writer_reset(bin_writer_t *self, len_t len);
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size);
 code_t bin_write_byte(bin_writer_t *self, byte_t value);
+void bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+void bin_writer_deselect(bin_writer_t *writer);
 void bin_writer_dispose(void *impl);
+code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_size);
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool async);
 void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior);

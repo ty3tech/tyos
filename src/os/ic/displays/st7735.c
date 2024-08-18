@@ -23,9 +23,9 @@ static code_t __st7735_display_write_data(display_t *display, void *data, len_t 
 static code_t __st7735_write_data(st7735_t *self, void *data, len_t len);
 static code_t __st7735_write_byte(st7735_t *self, byte_t data);
 static code_t __st7735_display_set_backlight(display_t *display, float value);
-static code_t __st7735_display_set_rotation(display_t *self, display_rotation_t r);
+static code_t __st7735_display_set_rotation(display_t *display, display_rotation_t r);
 static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool send_cmd);
-
+static void __st7735_display_draw_frame(display_t *display, frame_buf_t *frame);
 
 
 static void __st7735_init_hw(st7735_t *self) {
@@ -143,7 +143,7 @@ static void __st7735_init_hw(st7735_t *self) {
     // ML: vertical refresh order | 0=top to bottom | 1=bottom to top
     // RGB: color order | 0=RGB | 1=BGR
     // MH: horizontal refresh order | 0=left to right | 1=right to left
-    __st7735_write_byte(self, st7735_madctl_to_reg(self->madctl));
+    __st7735_write_byte(self, st7735_madctl_to_reg(self->base.madctl));
 	// __st7735_write_byte(self, 0xA8);
 
     // display function control
@@ -165,9 +165,6 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     self->dc = dc;
     self->cs = cs;
     self->rst = rst;
-    self->madctl.rgb = true; // RGB format
-    self->madctl.ml = false; // vsync top to bottom
-    self->madctl.mh = false; // hsync left to right
 
 
     io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
@@ -209,6 +206,10 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     display_init(&self->base, self, width, height, supported_color_modes, COLOR_MODE_RGB565, __st7735_draw_px, __st7735_fill_rect);
     self->base.io = io;
 
+    self->base.madctl.rgb = true; // RGB format
+    self->base.madctl.ml = false; // vsync top to bottom
+    self->base.madctl.mh = false; // hsync left to right
+
     // set interface functions
     self->base.write_cmd = __st7735_display_write_cmd;
     self->base.write_data = __st7735_display_write_data;
@@ -217,6 +218,7 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     self->base.can_scroll = display_caps_true;
     self->base.set_backlight = __st7735_display_set_backlight;
     self->base.set_rotation = __st7735_display_set_rotation;
+    self->base.draw_frame = __st7735_display_draw_frame;
 
     __st7735_set_rotation(self, r, false);
     __st7735_init_hw(self);
@@ -312,22 +314,22 @@ void __st7355_push_color(display_t *display, uint16_t color) {
     self->cs->value.set(self->cs, 1);
 }
 
-static byte_t px_buf[4] = {0,0,0,0};
-static len_t buf_len;
-static len_t px_cnt;
-static len_t bits_per_px;
+static byte_t __px_buf[4] = {0,0,0,0};
+static len_t __buf_len;
+static len_t __px_cnt;
+static len_t __bits_per_px;
 
 static code_t __st7735_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
     st7735_t *self = surface->impl;
-    if (x >= rect_width(&self->base.surface.rect) || y >= rect_height(&self->base.surface.rect)) {
+    if (x >= rect_width(&surface->rect) || y >= rect_height(&surface->rect)) {
         return CODE_OUT_OF_BOUNDS;
     }
 
 
-    buf_len = color_get_bytes(&color, surface->color_mode, &px_cnt, &bits_per_px, px_buf);
+    __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
         
     __st7735_set_addr_win(self, x, y, x + 1, y + 1);
-    __st7735_write_data(self, px_buf, buf_len);
+    __st7735_write_data(self, __px_buf, __buf_len);
     // __st7735_write_data(self, (&color) + 1, 1);
     // __st7735_write_data(self, &color, 1);
 
@@ -352,26 +354,26 @@ static code_t __st7735_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, d
 
     __st7735_set_addr_win(self, x, y, x + w - 1, y + h - 1);
     
-    buf_len = color_get_bytes(&color, surface->color_mode, &px_cnt, &bits_per_px, px_buf);
+    __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
 
     // hi = color.color16 >> 8; 
     // lo = color.color16;
     self->dc->value.set(self->dc, 1);
     self->cs->value.set(self->cs, 0);
 
-    if (px_cnt > 1) {
+    if (__px_cnt > 1) {
         // some color modes (RGB444) split pixels across bytes, so half of the px is in one bytes,
         // and the other half is in the next meaning we need to make sure we aren't writing too many
         // pxs when writing this type of px data.
         // ex. odd-numbered lengths, fill_rect 23x17 would end up filling 24x18 if we don't stop 
         // writing the px data halfway through it
         // TODO: 
-    } else if (px_cnt == 1) {
+    } else if (__px_cnt == 1) {
         // color modes with 1 px per payload can simply write the number of times requested
         // by the drawing shape/area
         for (y = h; y > 0; y--) {
             for (x = w; x > 0; x--) {
-                __st7735_write_data(self, px_buf, buf_len);
+                __st7735_write_data(self, __px_buf, __buf_len);
             }
         }
     } else {
@@ -384,7 +386,19 @@ static code_t __st7735_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, d
     return CODE_SUCCESS;
 }
 
-static uint8_t st7735_madctl_to_reg(st7735_madctl_t madctl) {
+static void __st7735_display_draw_frame(display_t *display, frame_buf_t *frame) {
+    st7735_t *self = display->impl;
+    __st7735_set_addr_win(self, 0, 0, rect_width(&display->surface.rect) - 1, 
+        rect_height(&display->surface.rect) - 1);
+
+    self->dc->value.set(self->dc, 1);
+    self->cs->value.set(self->cs, 0);
+        
+    __st7735_write_data(self, frame->writer.data->buf, frame->writer.data->size);
+}
+
+
+static uint8_t st7735_madctl_to_reg(display_madctl_t madctl) {
     uint8_t reg = 0;
     reg |= madctl.my << 7;
     reg |= madctl.mx << 6;
@@ -395,25 +409,14 @@ static uint8_t st7735_madctl_to_reg(st7735_madctl_t madctl) {
     return reg;
 }
 
-st7735_madctl_t st7735_madctl_from_reg(uint8_t reg) {
-    return (st7735_madctl_t){
+display_madctl_t st7735_madctl_from_reg(uint8_t reg) {
+    return (display_madctl_t){
         .my = (reg >> 7) & 0x1,
         .mx = (reg >> 6) & 0x1,
         .mv = (reg >> 5) & 0x1,
         .ml = (reg >> 4) & 0x1,
         .rgb = (reg >> 3) & 0x1,
         .mh = (reg >> 2) & 0x1,
-    };
-}
-
-st7735_madctl_t st7735_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh) {
-    return (st7735_madctl_t){
-        .my = my,
-        .mx = mx,
-        .mv = mv,
-        .ml = ml,
-        .rgb = rgb,
-        .mh = mh,
     };
 }
 
@@ -539,40 +542,40 @@ void __st7355_normal_display(st7735_t *self) {
 }
 
 static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool send_cmd) {
-    self->base.win.rotation = r % 4;
+    self->base.rotation = r % 4;
 
-    switch (self->base.win.rotation) {
+    switch (self->base.rotation) {
         case DISPLAY_ROTATION_0:
-            self->madctl.mx = true;
-            self->madctl.my = true;
-            self->madctl.mv = false;
+            self->base.madctl.mx = true;
+            self->base.madctl.my = true;
+            self->base.madctl.mv = false;
             // madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MY | ST7735_MADCTL_RGB;
             self->base.surface.rect.br = (pt2_t){ .x = self->base.width, .y = self->base.height };
             self->base.win.xstart = self->base.win.colstart;
             self->base.win.ystart = self->base.win.rowstart;
             break;
         case DISPLAY_ROTATION_90:
-            self->madctl.mx = false;
-            self->madctl.my = true;
-            self->madctl.mv = true;
+            self->base.madctl.mx = false;
+            self->base.madctl.my = true;
+            self->base.madctl.mv = true;
             self->base.surface.rect.br = (pt2_t){ .x = self->base.height, .y = self->base.width };
             // madctl = ST7735_MADCTL_MY | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
             self->base.win.ystart = self->base.win.colstart;
             self->base.win.xstart = self->base.win.rowstart;
             break;
         case DISPLAY_ROTATION_180:
-            self->madctl.mx = false;
-            self->madctl.my = false;
-            self->madctl.mv = false;
+            self->base.madctl.mx = false;
+            self->base.madctl.my = false;
+            self->base.madctl.mv = false;
             // madctl = ST7735_MADCTL_RGB;
             self->base.surface.rect.br = (pt2_t){ .x = self->base.width, .y = self->base.height };
             self->base.win.xstart = self->base.win.colstart;
             self->base.win.ystart = self->base.win.rowstart;
             break;
         case DISPLAY_ROTATION_270:
-            self->madctl.mx = true;
-            self->madctl.my = false;
-            self->madctl.mv = true;
+            self->base.madctl.mx = true;
+            self->base.madctl.my = false;
+            self->base.madctl.mv = true;
             // madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
             self->base.surface.rect.br = (pt2_t){ .x = self->base.height, .y = self->base.width };
             self->base.win.ystart = self->base.win.colstart;
@@ -583,7 +586,7 @@ static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool sen
     // self->base.win.xstart = (ST7735_DRIVER_WIDTH - rect_width(&self->base.surface.rect)) / 2;
     // self->base.win.ystart = (ST7735_DRIVER_HEIGHT - rect_height(&self->base.surface.rect)) / 2;
 
-    if (self->madctl.mv) {
+    if (self->base.madctl.mv) {
         // flip horizontal/vertical orientation
         self->base.win.xstart = (ST7735_DRIVER_HEIGHT - self->base.height) / 2;
         self->base.win.ystart = (ST7735_DRIVER_WIDTH - self->base.width) / 2;
@@ -594,7 +597,7 @@ static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool sen
 
     if (send_cmd) {
         __st7735_write_cmd(self, ST7735_MADCTL);
-        __st7735_write_byte(self, st7735_madctl_to_reg(self->madctl));
+        __st7735_write_byte(self, st7735_madctl_to_reg(self->base.madctl));
     }
 }
 

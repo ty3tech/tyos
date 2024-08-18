@@ -26,6 +26,7 @@ void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim
     self->io = NULL;
     self->set_rotation = NULL;
     self->buf = NULL;
+    self->rotation = DISPLAY_ROTATION_0;
 
     // interface functions
     self->can_rotate = __display_caps_false;
@@ -33,10 +34,12 @@ void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim
     self->can_set_backlight = __display_caps_false;
     self->set_backlight = NULL;
     self->set_rotation = NULL;
+    self->draw_frame = NULL;
+
+    self->madctl = (display_madctl_t){0};
 
     self->win.colstart = 0;
     self->win.rowstart = 0;
-    self->win.rotation = 0;
     self->win.xstart = 0;
     self->win.ystart = 0;
 
@@ -56,3 +59,14 @@ drawing_surface_t *display_get_surface(display_t *self) {
 
 drawing_surface_t *display_create_buf(display_t *self);
 
+
+display_madctl_t display_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh) {
+    return (display_madctl_t){
+        .my = my,
+        .mx = mx,
+        .mv = mv,
+        .ml = ml,
+        .rgb = rgb,
+        .mh = mh,
+    };
+}

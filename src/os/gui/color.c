@@ -72,3 +72,24 @@ bitdepth_t color_mode_get_bitdepth(color_mode_t color_mode) {
 bool color_equals(color_t c1, color_t c2) {
     return c1.color32 == c2.color32;
 }
+
+
+bitdepth_t color_mode_bit_depth(color_mode_t color_mode) {
+    switch (color_mode) {
+        case COLOR_MODE_RGB444:
+            return BITDEPTH_12;
+        case COLOR_MODE_RGB565:
+            return BITDEPTH_16;
+        case COLOR_MODE_RGB666:
+            return BITDEPTH_18;
+        case COLOR_MODE_RGB888:
+            return BITDEPTH_24;
+        case COLOR_MODE_RGBA8888:
+        case COLOR_MODE_ARGB8888:
+            return BITDEPTH_32;
+        default:
+            error(CODE_INVALID_OPTION, "invalid or unimplemented color_mode: %u", color_mode);
+            return 0;
+    }
+}
+

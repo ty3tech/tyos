@@ -47,7 +47,7 @@ typedef struct __syscomm_msg {
 
 typedef struct {
     runtime_info_t *runtime;
-    syscomm_msg_type_t *msg_type;
+    const syscomm_msg_type_t *msg_type;
     const char *name; // for debugging
 #ifdef REQUIRE_ACKS
     bool requires_ack;

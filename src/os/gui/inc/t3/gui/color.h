@@ -73,5 +73,6 @@ bool color_equals(color_t c1, color_t c2);
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf);
 
+bitdepth_t color_mode_bit_depth(color_mode_t color_mode);
 
 bitdepth_t color_mode_get_bitdepth(color_mode_t color_mode);

@@ -4,12 +4,14 @@
 #include "t3/gui/color.h"
 #include "t3/rand.h"
 #include "t3/gui/fonts/ascii.h"
+#include "t3/ic/displays/frame_buf.h"
 #include "t3/gui/fonts/mono_oblique_12pt_7b.h"
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
 
 
 st7735_t st7735;
 canvas_t canvas;
+frame_buf_t frame_buf;
 
 
 static void __init_comm() {
@@ -38,6 +40,9 @@ code_t display_test_init() {
         &spi->stream, dcx, cs, rst, blk);
     st7735.base.surface.wrap_text = true;
     canvas_init(&canvas, &st7735.base.surface);
+    frame_buf_init(&frame_buf, st7735.base.width, st7735.base.height, st7735.base.surface.color_mode, st7735.base.rotation);
+    
+
     
     return CODE_SUCCESS;
 }
@@ -59,9 +64,11 @@ code_t display_test_start() {
     return CODE_SUCCESS;
 }
 
+ms_update = 0;
 float backlight = 1.0;
 float backlight_dir = -0.1;
 ticks_t last_update = 0;
+uint16_t iupdate = 0;
 uint8_t iword = 0;
 char *words[4] = {
     "hello word",
@@ -92,6 +99,7 @@ static void __text_text() {
     // canvas_draw_text(&canvas, 10, 80, word, color16(0x0000), color16(0xffff), 1);
 }
 
+
 static void __test_shapes() {
     canvas_fill(&canvas, color16(0xffff));
 
@@ -102,15 +110,21 @@ static void __test_shapes() {
     color_t c = color16(rand16());
 
     
-    canvas_fill_rect(&canvas, 30, 10, 20, 12, rgb16(255, 0, 0));
-    canvas_fill_rect(&canvas, 0, 40, 10, 30, rgb16(0, 0, 255));
+    canvas_fill_rect(&canvas, 30, 10 + iupdate, 20, 12, rgb16(255, 0, 0));
+    canvas_fill_rect(&canvas, 0, 40 + iupdate, 10, 30, rgb16(0, 0, 255));
 
-    canvas_fill_circle(&canvas, 60, 40, 10, rgb16(0, 255, 0));
+    canvas_fill_circle(&canvas, rect_height(&canvas.surface->rect) - iupdate, 40, 10, rgb16(0, 255, 0));
     
     canvas_fill_triangle(&canvas, 50, 0, 40, 60, 70, 20, rgb16(255, 0, 255));
     canvas_draw_triangle(&canvas, 50, 0, 40, 60, 70, 20, rgb16(80, 0, 80));
 
     canvas_fill_round_rect(&canvas, 100, 10, 50, 50, 8, rgb16(0, 255, 255));
+
+    st7735.base.draw_frame(&st7735.base, &frame_buf);
+
+    if (iupdate > rect_height(&canvas.surface->rect)) {
+        iupdate = 0;
+    }
 }
 
 static void __test_rotation() {
@@ -139,15 +153,21 @@ static void __test_rotation() {
     }
 }
 
+static void __test_frame_buf() {
+    canvas_set_surface(&canvas, &frame_buf.surface);
+}
+
 code_t display_test_update() {
     // TODO: called every frame while the module is still running
-    if (last_update == 0 || sys.clk.ticks - last_update > time_convert(5, TIME_PREC_S, TIME_PREC_TICKS)) {
+    if (last_update == 0 || sys.clk.ticks - last_update > time_convert(ms_update, TIME_PREC_MS, TIME_PREC_TICKS)) {
+        __test_frame_buf();
         // __test_fill_color();
         // __text_text();
         __test_shapes();
         // __test_rotation();
         
         last_update = sys.clk.ticks;
+        iupdate++;
     }
 
     // backlight += backlight_dir;

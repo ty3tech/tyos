@@ -37,6 +37,13 @@ size2_t size2_div(size2_t size, pt1_t div) {
 
 
 // RECT
+rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1) {
+    return (rect2_t){
+        .tl = { x0, y0 },
+        .br = {x1, y1}
+    };
+}
+
 bounds2_t rect_to_bounds(rect2_t *rect) {
     pt2_t size = pt2_add(rect->tl, rect->br);
 

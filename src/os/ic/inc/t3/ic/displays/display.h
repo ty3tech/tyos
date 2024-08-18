@@ -3,42 +3,39 @@
 #pragma once
 
 
-#include "t3/core.h"
+#include "t3/ic/displays/core.h"
 #include "t3/stream.h"
-#include "t3/gui/canvas.h"
+#include "t3/ic/displays/frame_buf.h"
 
 struct __display;
 
-typedef uint16_t display_dim_t;
 
 typedef bool (*display_caps_t)(struct __display *display);
 
 extern const display_caps_t display_caps_true;
 extern const display_caps_t display_caps_false;
 
-typedef struct {
-    display_dim_t x;
-    display_dim_t y;
-} px_t;
 
-typedef enum {
-    DISPLAY_ROTATION_0 = 0,
-    DISPLAY_ROTATION_90 = 1,
-    DISPLAY_ROTATION_180 = 2,
-    DISPLAY_ROTATION_270 = 3,
-} display_rotation_t;
 
 typedef struct {
-    drawing_surface_t surface;
-    display_dim_t width;
-    display_dim_t height;
-    bytes_t buf;
-} frame_buffer_t;
+    // mirror y-axis memory. 0=NORMAL | 1=MIRROR
+    bool my;
+    // mirror x-axis memory. 0=NORMAL | 1=MIRROR
+    bool mx;
+    // exchange x/y axis memory, orientation flip. 0=NORMAL | 1=FLIP
+    bool mv;
+    // line/x-axis scan order. 0=top to bottom | 1=bottom to top
+    bool ml;
+    // rgb/bgr bit order. 0=RGB | 1=BGR
+    bool rgb;
+    // col/y-axis scan order. 0=left to right | 1=right to left
+    bool mh;
+} display_madctl_t;
+
 
 typedef struct {
     pt1_t colstart;
     pt1_t rowstart;
-    display_rotation_t rotation;
     pt1_t xstart;
     pt1_t ystart;
 } display_window_t;
@@ -50,10 +47,12 @@ typedef struct __display {
     stream_t *io;
     display_dim_t width;
     display_dim_t height;
+    display_rotation_t rotation;
     bitdepth_t bitdepth;
     color_modes_t supported_color_modes;
     color_mode_t color_mode;
     display_window_t win;
+    display_madctl_t madctl;
     // TODO: should write_cmd/data be interface functions? how will base display class ever know how to use them?
     // same with io probably since that's tied to these
     code_t (*write_cmd)(struct __display *display, void *cmd, len_t len);
@@ -63,6 +62,7 @@ typedef struct __display {
     display_caps_t can_set_backlight;
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
+    void (*draw_frame)(struct __display *display, frame_buf_t *frame);
     impl_t impl;
 } display_t;
 
@@ -74,3 +74,4 @@ void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim
 drawing_surface_t *display_get_surface(display_t *self);
 drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);
+display_madctl_t display_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh);
