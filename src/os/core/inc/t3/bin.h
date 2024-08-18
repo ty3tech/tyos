@@ -120,10 +120,11 @@ extern code_t bytes_realloc(bytes_t *self, len_t new_len);
 extern code_t bytes_grow(bytes_t *self, len_t add_len);
 extern code_t bytes_shrink(bytes_t *self, len_t sub_len);
 len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end);
-len_t bytes_view(bytes_t *dest, bytes_t *src, len_t start, len_t end);
+len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill);
+code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
 void bytes_dispose(void *impl);
 
-
+bool data_selection_is_valid(data_selection_t *selection);
 
 len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
 bool datatype_is_len(datatype_t datatype);
@@ -152,9 +153,10 @@ void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_be
 void bin_writer_reset(bin_writer_t *self, len_t len);
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size);
 code_t bin_write_byte(bin_writer_t *self, byte_t value);
-void bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
 void bin_writer_deselect(bin_writer_t *writer);
 void bin_writer_dispose(void *impl);
+code_t bin_fill(bin_writer_t *self, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill);
 code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_size);
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool async);

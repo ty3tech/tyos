@@ -137,6 +137,37 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
 }
 
 
+
+
+//////////////////////// DATABOUNDS ////////////////////////
+databounds_t databounds(len_t xoffset, len_t yoffset, len_t width, len_t height, databounds_behavior_t bounds_behavior) {
+    return (databounds_t) { .xoffset = xoffset, .yoffset = yoffset, .width = width, .height = height };
+}
+
+
+
+//////////////////////// DATA_SELECTION ////////////////////////
+code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
+    selection->bounds = bounds;
+    selection->width = row_width;
+    selection->bytes_per_unit = bytes_per_unit;
+    divmodu32_result_t divmod = divmodu32(bytes->size / bytes_per_unit, row_width);
+    selection->height = (divmod.quotient + (divmod.remainder ? 1 : 0));
+
+    if (divmod.remainder > 0) {
+        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", bytes->size, row_width);
+    }
+
+    // TODO: automatically move pos within bounds?
+    return CODE_SUCCESS;
+}
+
+bool data_selection_is_valid(data_selection_t *selection) {
+    return selection != NULL && selection->height > 0 && selection->width > 0;
+}
+
+
+
 //////////////////////// BYTES_T ////////////////////////
 static bytes_t BYTES_EMPTY = { .buf = NULL, .size = 0 };
 
@@ -227,34 +258,34 @@ len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end) {
     return 0;
 }
 
-len_t bytes_view(bytes_t *dest, bytes_t *src, len_t start, len_t end) {
-    if (src == NULL || dest == NULL){
-        return 0;
-    }
+len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill) {
+    // set initial pattern
+    len_t pos = start;
 
-    if (end > src->size) {
-        end = src->size;
-    }
-
-    if (start > end) {
-        start = end;
-    }
-
-    len_t len = end - start;
-    if (len > 0) {
-        // TODO: make caller do this?
-        // if (dest->allocd) {
-        //     tfree(dest->buf);
-        // }
-        
-        // bytes_t *slice = talloc(sizeof(bytes_t));
-        dest->size = len;
-        dest->buf = src->buf + start;
-        dest->allocd = false;
-        return len;
+    if (buf_size > 0 && pos + total_size_to_fill > buf_size) {
+        // truncate or error?
+        total_size_to_fill = buf_size - pos;
     }
     
-    return 0;
+    memcpy(buf + pos, pattern, pattern_size);
+    pos += pattern_size;
+
+    while ((pos - start) < total_size_to_fill) {
+        // take the existing pattern in the buffer and double it each time
+        // until we reach the target size to fill
+        if (pos + pattern_size > total_size_to_fill) {
+            pattern_size = total_size_to_fill - pattern_size;
+        }
+        
+        memcpy(buf + pos, buf + start, pattern_size);
+
+        pos += pattern_size;
+
+        // double the pattern in the buffer each iteration
+        pattern_size *= 2;
+    }
+
+    return pos;
 }
 
 void bytes_dispose(void *impl) {
@@ -403,6 +434,8 @@ void bin_reader_dispose(void *impl) {
 
 
 
+
+
 //////////////////////// BIN_WRITER ////////////////////////
 bin_writer_t *bin_writer_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     bin_writer_t *self = talloc(sizeof(bin_writer_t));
@@ -436,28 +469,14 @@ void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_be
 void bin_writer_reset(bin_writer_t *self, len_t len) {
     self->pos = 0;
     self->len = len;
+    bin_writer_deselect(self);
 }
 
-
-
-//////////////////////// DATABOUNDS ////////////////////////
-databounds_t databounds(len_t xoffset, len_t yoffset, len_t width, len_t height, databounds_behavior_t bounds_behavior) {
-    return (databounds_t) { .xoffset = xoffset, .yoffset = yoffset, .width = width, .height = height };
-}
-
-void bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
-    writer->selection.bounds = bounds;
-    writer->selection.width = row_width;
-    writer->selection.bytes_per_unit = bytes_per_unit;
-    divmodu32_result_t divmod = divmodu32(writer->data->size / bytes_per_unit, row_width);
-    writer->selection.height = (divmod.quotient + (divmod.remainder ? 1 : 0));
-
-    if (divmod.remainder > 0) {
-        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", writer->data->size, row_width);
-    }
-
-    // TODO: automatically move pos within bounds?
+code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
+    code_t result = bytes_select(writer->data, &writer->selection, row_width, bytes_per_unit, bounds);
     writer->pos = 0;
+
+    return result;
 }
 
 void bin_writer_deselect(bin_writer_t *writer) {
@@ -466,37 +485,11 @@ void bin_writer_deselect(bin_writer_t *writer) {
     writer->selection.bounds = (databounds_t) {0};
 }
 
-len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill) {
-    // set initial pattern
-    len_t pos = start;
-
-    if (buf_size > 0 && pos + total_size_to_fill > buf_size) {
-        // truncate or error?
-        total_size_to_fill = buf_size - pos;
+code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_size) {
+    if (!data_selection_is_valid(&self->selection)) {
+        return CODE_INVALID_SELECTION;
     }
     
-    memcpy(buf + pos, pattern, pattern_size);
-    pos += pattern_size;
-
-    while ((pos - start) < total_size_to_fill) {
-        // take the existing pattern in the buffer and double it each time
-        // until we reach the target size to fill
-        if (pos + pattern_size > total_size_to_fill) {
-            pattern_size = total_size_to_fill - pattern_size;
-        }
-        
-        memcpy(buf + pos, buf + start, pattern_size);
-
-        pos += pattern_size;
-
-        // double the pattern in the buffer each iteration
-        pattern_size *= 2;
-    }
-
-    return pos;
-}
-
-code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_size) {
     if (pattern_size != self->selection.bytes_per_unit) {
         warn("bin_fill_selection: pattern size=%u is different than bytes_per_unit=%u", pattern_size, self->selection.bytes_per_unit);
     }
@@ -524,49 +517,11 @@ code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_siz
 }
 
 code_t bin_fill(bin_writer_t *self, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill) {
-    if (self->selection.height > 0 && self->selection.width > 0) {
-        // create a full row of the pattern to repeat
-        len_t row_len = self->selection.width * self->selection.bytes_per_unit;
-        byte_t pattern_row[row_len];
-        bytes_fill(pattern_row, row_len, self->pos, pattern, pattern_size, row_len);
-
-        
-        divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
-        len_t ypos = divmod.quotient;
-        len_t xpos = divmod.remainder;
-        len_t buf_pos = (ypos * self->selection.width) + self->selection.bounds.xoffset + xpos;
-
-
-        
-        len_t val_pos = 0;
-        len_t xremain = self->selection.bounds.width - xpos;
-        len_t bytes_to_write = xremain * self->selection.bytes_per_unit;
-
-
-
+    if (data_selection_is_valid(&self->selection)) {
+        return bin_fill_selection(self, pattern, pattern_size);
     } else {
-        self->pos = bytes_fill(self->data->buf, self->data->size, self->pos, pattern, pattern_size, total_size_to_fill);
-
-        // len_t start = self->pos;
-
-        // // set initial pattern
-        // memset(self->data->buf + self->pos, pattern, pattern_size);
-        // self->pos += pattern_size;
-
-        // while ((self->pos - start) < total_size_to_fill) {
-        //     // take the existing pattern in the buffer and double it each time
-        //     // until we reach the target size to fill
-        //     if (self->pos + pattern_size > total_size_to_fill) {
-        //         pattern_size = total_size_to_fill - pattern_size;
-        //     }
-            
-        //     memcpy(self->data->buf + self->pos, self->data->buf + start, pattern_size);
-
-        //     self->pos += pattern_size;
-
-        //     // double the pattern in the buffer each iteration
-        //     pattern_size *= 2;
-        // }
+        // TODO: should this start from self->pos or from 0 and fill regardless?
+        self->pos = bytes_fill(self->data->buf, self->data->size, 0, pattern, pattern_size, total_size_to_fill);
 
         return CODE_SUCCESS;
     }

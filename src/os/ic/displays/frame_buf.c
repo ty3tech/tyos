@@ -13,15 +13,6 @@ static void __frame_buf_write_px(frame_buf_t *self, pt1_t x, pt1_t y, color_t co
 }
 
 void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width, pt1_t height) {
-    // this driver natively supports resolutions up to 132x162
-    // not all displays are this size, so offset indicates the difference
-    // between the display size and driver size so that the screen
-    // is always centered.
-
-    // also, for some reason these commands take 16bit values even though the 
-    // driver doesn't support dimensions over 8bit... so we could shift the
-    // first byte >> 8 for good measure but, is should effectively always be 0.
-
     bin_writer_select(&self->writer, rect_width(&self->surface.rect), self->bytes_per_px, (databounds_t) {
         .xoffset = x0,
         .yoffset = y0,
@@ -29,26 +20,6 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
         .height = height,
         .bounds_behavior = DATABOUNDS_ERROR
     });
-
-    // if (self->display_madctl.my) {
-    //     // bottom to top
-    //     if (self->display_madctl.mx) {
-    //         // right to left
-    //         __frame_buf_write_px(self, x0 + (x1 - x0), y0 + (y1 - y0), color);
-    //     } else {
-    //         // left to right
-
-    //     }
-    // } else {
-    //     // top to bottom
-    //     if (self->display_madctl.mx) {
-    //         // right to left
-    //         __frame_buf_write_px(self, x0 + (x1 - x0), y0 + (y1 - y0), color);
-    //     } else {
-    //         // left to right
-            
-    //     }
-    // }
 }
 
 static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
@@ -84,25 +55,6 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     __frame_buf_set_addr_win(self, x, y, w, h);
 
     bin_fill_selection(&self->writer, __px_buf, __buf_len);
-
-    // if (__px_cnt > 1) {
-    //     // some color modes (RGB444) split pixels across bytes, so half of the px is in one bytes,
-    //     // and the other half is in the next meaning we need to make sure we aren't writing too many
-    //     // pxs when writing this type of px data.
-    //     // ex. odd-numbered lengths, fill_rect 23x17 would end up filling 24x18 if we don't stop 
-    //     // writing the px data halfway through it
-    //     // TODO: 
-    // } else if (__px_cnt == 1) {
-    //     // color modes with 1 px per payload can simply write the number of times requested
-    //     // by the drawing shape/area
-    //     for (y = h; y > 0; y--) {
-    //         for (x = w; x > 0; x--) {
-    //             bin_write(&self->writer, __px_buf, __buf_len);
-    //         }
-    //     }
-    // } else {
-    //     return error(CODE_ERROR, "failed to get color bytes for color %u in color_mode %u", color.color32, surface->color_mode);
-    // }
 
     return CODE_SUCCESS;
 }
