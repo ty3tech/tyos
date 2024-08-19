@@ -13,7 +13,7 @@ void drawing_surface_init(drawing_surface_t *self, rect2_t rect, color_mode_t co
 }
 
 
-void drawing_surface_set_wrap(drawing_surface_t *self, bool wrap_text) {
+void drawing_surface_set_wrap(drawing_surface_t *self, text_wrap_t wrap_text) {
     self->wrap_text = wrap_text;
     // Update the texture wrapping mode in the drawing surface implementation
     // Example: self->texture_wrapping_mode = text_wrap? GL_REPEAT : GL_CLAMP_TO_EDGE;

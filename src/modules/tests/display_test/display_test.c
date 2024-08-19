@@ -5,6 +5,7 @@
 #include "t3/rand.h"
 #include "t3/gui/fonts/ascii.h"
 #include "t3/ic/displays/frame_buf.h"
+#include "t3/gui/fonts.h"
 #include "t3/gui/fonts/mono_oblique_12pt_7b.h"
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
 
@@ -12,6 +13,7 @@
 st7735_t st7735;
 canvas_t canvas;
 frame_buf_t frame_buf;
+// font_t *oblique_12pt_font = NULL;
 
 
 static void __init_comm() {
@@ -38,10 +40,11 @@ code_t display_test_init() {
         // st7735_madctl_from_reg(0xa8), 
         DISPLAY_ROTATION_90,
         &spi->stream, dcx, cs, rst, blk);
-    st7735.base.surface.wrap_text = true;
     canvas_init(&canvas, &st7735.base.surface);
+    canvas_set_text_wrap(&canvas, TEXT_WRAP_CHAR);
+
     frame_buf_init(&frame_buf, st7735.base.width, st7735.base.height, st7735.base.surface.color_mode, st7735.base.rotation);
-    
+    // oblique_12pt_font = gfx_font_mono_oblique_12pt_7b();
 
     
     return CODE_SUCCESS;
@@ -64,7 +67,7 @@ code_t display_test_start() {
     return CODE_SUCCESS;
 }
 
-ms_update = 0;
+uint16_t ms_update = 0;
 float backlight = 1.0;
 float backlight_dir = -0.1;
 ticks_t last_update = 0;
@@ -89,14 +92,16 @@ static void __text_text() {
     
     canvas_fill(&canvas, color16(0xffff));
 
-    canvas_set_font(&canvas, &ascii_font);
-    canvas_draw_text(&canvas, 10, 10, word, color16(0x0000), color16(0xffff), 1);
+    // canvas_set_font(&canvas, &ascii_font);
+    // canvas_draw_text(&canvas, 10, 10, word, color16(0x0000), color16(0xffff), 1);
 
     // canvas_set_font(&canvas, &mono_oblique_12pt_7b_font);
-    // canvas_draw_text(&canvas, 10, 50, word, color16(0x0000), color16(0xffff), 1);
+    // canvas_draw_text(&canvas, 10, 30, word, color16(0x0000), color16(0xffff), 1);
 
-    // canvas_set_font(&canvas, &mono_oblique_12pt_sub_font);
-    // canvas_draw_text(&canvas, 10, 80, word, color16(0x0000), color16(0xffff), 1);
+    canvas_set_font(&canvas, &mono_oblique_12pt_sub_font);
+    canvas_draw_text(&canvas, 10, 30, "01234.56789", color16(0x0000), color16(0xffff), 1);
+
+    st7735.base.draw_frame(&st7735.base, &frame_buf);
 }
 
 
@@ -162,8 +167,8 @@ code_t display_test_update() {
     if (last_update == 0 || sys.clk.ticks - last_update > time_convert(ms_update, TIME_PREC_MS, TIME_PREC_TICKS)) {
         __test_frame_buf();
         // __test_fill_color();
-        // __text_text();
-        __test_shapes();
+        __text_text();
+        // __test_shapes();
         // __test_rotation();
         
         last_update = sys.clk.ticks;

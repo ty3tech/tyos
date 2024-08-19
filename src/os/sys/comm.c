@@ -480,7 +480,7 @@ code_t syscomm_msg_register_def(syscomm_msg_def_t *def) {
     
     id32_t typeval = *def->msg_type;
 
-    if (hashtable_insert(&__syscomm_msg_reg, def->msg_type, def) == 0) {
+    if (hashtable_insert(&__syscomm_msg_reg, (void *)def->msg_type, def) == 0) {
         debug("syscomm_msg registered, type=%i, size=%i", def->msg_type, def->runtime->type_size);
         return CODE_SUCCESS;
     } else {

@@ -43,6 +43,7 @@
 
 // CANVAS
 void canvas_init(canvas_t *self, drawing_surface_t *surface) {
+    self->wrap_text = TEXT_WRAP_NONE;
     canvas_set_surface(self, surface);
 }
 
@@ -51,6 +52,7 @@ void canvas_init(canvas_t *self, drawing_surface_t *surface) {
 
 void canvas_set_surface(canvas_t *self, drawing_surface_t *surface) {
     self->surface = surface;
+    self->surface->wrap_text = self->wrap_text;
 }
 
 void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
@@ -343,8 +345,9 @@ void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1
 }
 
 
-void canvas_set_text_wrap(canvas_t *self, bool wrap){
+void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap){
     assert(self->surface != NULL);
+    self->wrap_text = wrap;
     self->surface->wrap_text = wrap;
 }
 

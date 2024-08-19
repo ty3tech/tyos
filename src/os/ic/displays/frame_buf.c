@@ -24,13 +24,14 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
 
 static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
     frame_buf_t *self = surface->impl;
-    if (x >= rect_width(&surface->rect) || y >= rect_height(&surface->rect)) {
+    if (x >= rect_width(&surface->rect) || y >= rect_height(&surface->rect) ||
+        x < 0 || y < 0) {
         return CODE_OUT_OF_BOUNDS;
     }
 
     __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
-    __frame_buf_set_addr_win(self, x, y, x + 1, y + 1);
-    bin_write(&self->writer, __px_buf, __buf_len);
+    __frame_buf_set_addr_win(self, x, y, 1, 1);
+    bin_fill_selection(&self->writer, __px_buf, __buf_len);
     
     return CODE_SUCCESS;
 }
@@ -39,16 +40,30 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     frame_buf_t *self = surface->impl;
     
     // TODO: account for scrolling here? if drawing off-canvas?
+
+    if ((x >= rect_width(&surface->rect)) || (y >= rect_height(&surface->rect))) {
+        // if rect starts off canvas, then the entire thing will be off screen
+        return CODE_OUT_OF_BOUNDS;
+    }
+
+    // if rect is partially visible, crop it to only the visible rectangle
+    if ((x + (w - 1)) >= rect_width(&surface->rect)) {
+        w = rect_width(&surface->rect) - x;
+    } else if (x < 0) {
+        w += x;
+        x = 0;
+    }
+    if ((y + (h - 1)) >= rect_height(&surface->rect)) {
+        h = rect_height(&surface->rect) - y;
+    } else if (y < 0) {
+        h += y;
+        y = 0;
+    }
+
+    // if  rect has no dimension after adjustments, then ignore it
     if (w < 1 || h < 1) {
         return CODE_INVALID_SIZE;
     }
-
-    if ((x >= rect_width(&surface->rect)) || (y >= rect_height(&surface->rect)))
-        return CODE_OUT_OF_BOUNDS;
-    if ((x + (w - 1)) >= rect_width(&surface->rect))  
-        w = rect_width(&surface->rect) - x;
-    if ((y + (h - 1)) >= rect_height(&surface->rect)) 
-        h = rect_height(&surface->rect) - y;
 
     __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
 

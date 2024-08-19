@@ -11,13 +11,14 @@
 
 typedef struct {
     drawing_surface_t *surface;
+    text_wrap_t wrap_text;
     font_t *font;
 } canvas_t;
 
 
 void canvas_init(canvas_t *self, drawing_surface_t *surface);
 void canvas_set_surface(canvas_t *self, drawing_surface_t *surface);
-void canvas_set_text_wrap(canvas_t *self, bool wrap);
+void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap);
 
 void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color);
 void canvas_fill(canvas_t *self, color_t color);

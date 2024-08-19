@@ -39,12 +39,17 @@ code_t ascii_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, p
     cursor_x = x, cursor_y = y;
     textsize = strlen(text);
     for (i = 0; i < textsize; i++) {
-        if(surface->wrap_text && ((cursor_x + size * 5) > surface->rect.br.x)) {
-            cursor_x = x;
-            cursor_y = cursor_y + size * 7 + 3 ;
-            if(cursor_y > surface->rect.br.y) cursor_y = surface->rect.br.y;
-            if(text[i] == LCD_ASCII_OFFSET) {
-                continue;
+        if(((cursor_x + size * 5) > rect_width(&surface->rect))) {
+            if (surface->wrap_text == TEXT_WRAP_CHAR) {
+                cursor_x = x;
+                cursor_y = cursor_y + size * 7 + 3 ;
+                if(cursor_y > surface->rect.br.y) cursor_y = surface->rect.br.y;
+                if(text[i] == LCD_ASCII_OFFSET) {
+                    continue;
+                }
+            // TODO: TEXT_WRAP_WORD
+            } else {
+                return CODE_TRUNCATED;
             }
         }
         ascii_font_draw_char(font, surface, cursor_x, cursor_y, text[i], color, bg, size);
