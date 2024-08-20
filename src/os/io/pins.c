@@ -54,7 +54,9 @@ io_pin_t *io_pin_output(io_pin_t *self, bool active_high, bool init_value) {
     if (self->dir != IO_DIR_OUT) {
         hal_io_pin_set_dir(self->pin_num, IO_DIR_OUT);
         self->dir = IO_DIR_OUT;
-        self->pull = IO_PULL_FLOAT;
+        // leave pull as it is? or set to float?
+        // when changing back to input does it remember it's last float value?
+        // self->pull = IO_PULL_FLOAT;
     }
     
     self->active_high = active_high;
@@ -133,7 +135,9 @@ bool io_pin_set_function(pin_number_t pin_num, io_pin_function_t function) {
 }
 
 void io_pin_set_pull(io_pin_t *self, io_pull_t pull) {
-    hal_io_pin_set_pull(self->pin_num, pull);
+    if (hal_io_pin_set_pull(self->pin_num, pull) == CODE_SUCCESS) {
+        self->pull = pull;
+    }
 }
 
 io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {

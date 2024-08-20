@@ -102,7 +102,7 @@ extern void hal_io_pin_write(pin_number_t pin_num, bool value);
 extern bool hal_io_pin_read(pin_number_t pin_num);
 // extern void hal_io_pin_config(pin_number_t pin_num, io_dir_t dir, io_pull_t pull, bool value);
 extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
-extern void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
+extern code_t hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
 extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num);
 extern code_t hal_io_pin_set_function(pin_number_t pin_num, io_pin_function_t current_fx, io_pin_function_t new_fx);
 extern void hal_io_pin_deinit(pin_number_t pin_num);

@@ -121,12 +121,12 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     
     if (SUCCESS) {
         // enable data mode
-        display->write_data(display, NULL, 0);
+        display_bus_write_data(&display->bus, NULL, 0);
         
         if (self->dma != NULL) {
             result = dma_ch_start(self->dma);
         } else {
-            result = display->write_data(display, self->writer.data->buf, self->writer.data->size);
+            result = display_bus_write_data(&display->bus, self->writer.data->buf, self->writer.data->size);
         }
     }
 

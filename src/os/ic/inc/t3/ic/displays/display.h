@@ -5,7 +5,7 @@
 
 #include "t3/ic/displays/core.h"
 #include "t3/stream.h"
-// #include "t3/ic/displays/frame_buf.h"
+#include "t3/ic/displays/display_bus.h"
 
 struct __display;
 
@@ -14,6 +14,8 @@ typedef bool (*display_caps_t)(struct __display *display);
 
 extern const display_caps_t display_caps_true;
 extern const display_caps_t display_caps_false;
+
+
 
 
 
@@ -44,7 +46,7 @@ typedef struct {
 typedef struct __display {
     drawing_surface_t surface;
     drawing_surface_t *buf;
-    stream_t *io;
+    display_bus_t bus;
     display_dim_t width;
     display_dim_t height;
     display_rotation_t rotation;
@@ -55,8 +57,8 @@ typedef struct __display {
     display_madctl_t madctl;
     // TODO: should write_cmd/data be interface functions? how will base display class ever know how to use them?
     // same with io probably since that's tied to these
-    code_t (*write_cmd)(struct __display *display, void *cmd, len_t len);
-    code_t (*write_data)(struct __display *display, void *data, len_t len);
+    // code_t (*write_cmd)(struct __display *display, void *cmd, len_t len);
+    // code_t (*write_data)(struct __display *display, void *data, len_t len);
     code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
     display_caps_t can_scroll;
     display_caps_t can_rotate;
@@ -71,8 +73,11 @@ typedef struct __display {
 
 void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim_t height, 
     color_modes_t supported_color_modes, color_mode_t default_color_mode,
-    surface_draw_px_t draw_px, surface_fill_rect_t fill_rect);
+    display_bus_interface_t bus_interface, void *bus_impl, io_pin_t *dc, io_pin_t *rst);
 drawing_surface_t *display_get_surface(display_t *self);
 drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);
 display_madctl_t display_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh);
+code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
+code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+code_t display_reset(display_t *self);

@@ -169,7 +169,8 @@
 			"ascii.h": "c",
 			"fonts.h": "c",
 			"frame_buf.h": "c",
-			"claims.h": "c"
+			"claims.h": "c",
+			"display_bus.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

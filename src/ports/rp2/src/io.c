@@ -129,7 +129,7 @@ void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir) {
     }
 }
 
-void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull) {
+code_t hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull) {
     if (pull == IO_PULL_UP) { // && !gpio_is_pulled_up(pin_num)) {
         gpio_pull_up(pin_num);
     } else if (pull == IO_PULL_DOWN) { // && !gpio_is_pulled_down(pin_num)) {
@@ -138,7 +138,11 @@ void hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull) {
         gpio_set_pulls(pin_num, true, true);
     } else if (pull == IO_PULL_NONE) {
         gpio_disable_pulls(pin_num);
+    } else {
+        return error(CODE_UNIMPLEMENTED, "pull %i not supported on RP2040", pull);
     }
+
+    return CODE_SUCCESS;
 }
 
 extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num) {

@@ -215,21 +215,23 @@ static void __test_frame_buf_dma() {
 }
 
 code_t display_test_update() {
-    if (__frame_buf_ready) {
-        if (__frames_drawn > 0 && __frames_drawn % 10 == 0) {
-            debug("%u frames drawn! wooooo!!", __frames_drawn);
-        }
+    if (frame_buf.dma != NULL) {
+        if (__frame_buf_ready) {
+            if (__frames_drawn > 0 && __frames_drawn % 10 == 0) {
+                debug("%u frames drawn! wooooo!!", __frames_drawn);
+            }
 
-        __test_shapes();
-    }
-    
-    if (last_update == 0 || sys.clk.ticks - last_update > time_convert(ms_update, TIME_PREC_MS, TIME_PREC_TICKS)) {
-        // __test_fill_color();
-        // __test_shapes();
-        // __test_rotation();
-        
-        last_update = sys.clk.ticks;
-        // iupdate++;
+            __test_shapes();
+        }
+    } else {
+        if (last_update == 0 || sys.clk.ticks - last_update > time_convert(ms_update, TIME_PREC_MS, TIME_PREC_TICKS)) {
+            // __test_fill_color();
+            __test_shapes();
+            // __test_rotation();
+            
+            last_update = sys.clk.ticks;
+            iupdate++;
+        }
     }
 
     // backlight += backlight_dir;
