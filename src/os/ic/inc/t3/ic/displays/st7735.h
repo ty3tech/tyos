@@ -49,8 +49,9 @@ typedef struct {
 typedef struct {
     display_t base;
     st7735_pcb_type_t pcb_type;
+    spi_t *spi;
     io_pin_t *dc;
-    io_pin_t *cs;
+    // io_pin_t *cs;
     io_pin_t *rst;
     pwmout_t *backlight_pwm;
 } st7735_t;
@@ -138,11 +139,11 @@ typedef struct {
 
 
 
-code_t st7735_spi_init(spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin);
+code_t st7735_spi_init(st7735_t *self, spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin, pin_number_t cs_pin);
 display_madctl_t st7735_madctl_from_reg(uint8_t reg);
 static uint8_t st7735_madctl_to_reg(display_madctl_t madctl);
 code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
-    display_dim_t height, display_rotation_t, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
+    display_dim_t height, display_rotation_t r, spi_t *spi,io_pin_t *dc, 
     io_pin_t *rst, io_pin_t *blk);
 void st7735_set_rotation(st7735_t *self, display_rotation_t r);
 code_t st7735_set_backlight(st7735_t *self, float value);

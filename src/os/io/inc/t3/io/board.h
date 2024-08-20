@@ -6,17 +6,18 @@
 #include "t3/io/irq.h"
 // #include "t3/io/uart.h"
 #include "t3/hal/board.h"
+#include "t3/hal/claims.h"
 
 
 
 
 
-code_t hw_claim_request_any(hw_claim_t *self, inst_num_t *claim_out);
-code_t hw_claim_request(hw_claim_t *self, inst_num_t inst_num);
-code_t hw_claim_release(hw_claim_t *claims, inst_num_t inst_num);
-len_t hw_claim_available(hw_claim_t *claims);
-len_t hw_claim_consumed(hw_claim_t *claims);
-void hw_claim_print(hw_claim_t *claims, bool claimed, bool available);
+code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out);
+code_t hw_claims_request(hw_claims_t *self, inst_num_t inst_num);
+code_t hw_claims_release(hw_claims_t *claims, inst_num_t inst_num);
+len_t hw_claims_available_count(hw_claims_t *claims);
+len_t hw_claims_consumed_count(hw_claims_t *claims);
+void hw_claims_print(hw_claims_t *claims, bool claimed, bool available);
 
 
 board_t *board_create();

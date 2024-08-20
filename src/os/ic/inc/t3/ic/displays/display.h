@@ -5,7 +5,7 @@
 
 #include "t3/ic/displays/core.h"
 #include "t3/stream.h"
-#include "t3/ic/displays/frame_buf.h"
+// #include "t3/ic/displays/frame_buf.h"
 
 struct __display;
 
@@ -57,12 +57,13 @@ typedef struct __display {
     // same with io probably since that's tied to these
     code_t (*write_cmd)(struct __display *display, void *cmd, len_t len);
     code_t (*write_data)(struct __display *display, void *data, len_t len);
+    code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
     display_caps_t can_scroll;
     display_caps_t can_rotate;
     display_caps_t can_set_backlight;
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
-    void (*draw_frame)(struct __display *display, frame_buf_t *frame);
+    // void (*draw_frame)(struct __display *display, frame_buf_t *frame);
     impl_t impl;
 } display_t;
 

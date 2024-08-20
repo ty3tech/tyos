@@ -21,6 +21,12 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->impl = id;
         periph->write_addr = id;
         periph->read_addr = id;
+        // TODO: are streams necessary?
+        // if so this could be a bin_stream
+        // they only seem necessary for a bitbang version of DMA since it will be handling the data
+        periph->stream = NULL; 
+        // TODO: auto inc RAM by default?
+        periph->auto_increment = true;
     } else if (periph->type == DMA_PERIPH_UART) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->uart_cnt)) {
@@ -29,6 +35,7 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         uart_t *uart = board_get_uart(board, inst);
         periph->impl = uart;
         periph->stream = &uart->stream;
+        periph->auto_increment = false;
     } else if (periph->type == DMA_PERIPH_SPI) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->spi_bus_cnt)) {
@@ -37,6 +44,7 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         spi_t *spi = board_get_spi(board, inst);
         periph->impl = spi;
         periph->stream = &spi->stream;
+        periph->auto_increment = false;
     } else if (periph->type == DMA_PERIPH_ADC) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->adc_pin_cnt)) {
@@ -47,6 +55,7 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         debug("got adc inst %x", adc);
         periph->impl = adc;
         periph->stream = NULL;
+        periph->auto_increment = false;
     } else if (periph->type == DMA_PERIPH_DAC) {
         return error(CODE_UNIMPLEMENTED, "dac not implemented");
         periph->impl = NULL;
@@ -70,6 +79,7 @@ void dma_ch_reset(dma_channel_t *self) {
     self->len = 0;
     self->cfg = NULL;
     self->impl = NULL;
+    self->irq = NULL;
 }
 
 code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
@@ -110,6 +120,25 @@ code_t dma_ch_start(dma_channel_t *self) {
 
 bool dma_ch_busy(dma_channel_t *self) {
     return hal_dma_ch_busy(self);
+}
+
+code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
+    if (self->irq != NULL) {
+        // irq is already set. verify if it's still viable and use it instead
+    }
+
+    inst_num_t irq_inst;
+    code_t result = hal_dma_ch_irq_set_enabled(self, enabled, &irq_inst);
+
+    if (result == CODE_SUCCESS) {
+        self->irq = board_get_irq(self->ctrl->board, irq_inst);
+    }
+
+    return result;
+}
+
+code_t dma_ch_release_claim(dma_channel_t *self) {
+    return hw_claims_release(&self->ctrl->claims, self->channel);
 }
 
 __attribute__((weak)) code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {

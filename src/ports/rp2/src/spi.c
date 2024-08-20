@@ -277,7 +277,7 @@ code_t hal_spi_activate(spi_t *self) {
 
         if (instance_index == IO_SPI_NO_INSTANCE) {
             raise_error_msg("invalid spi pins specified");
-            return;
+            return CODE_INVALID_PARAM;
         }
 
         self->impl = SPI_GET_IMPL(instance_index);
@@ -366,6 +366,9 @@ code_t hal_spi_activate(spi_t *self) {
         //     io_pin_set_function(SPI_GET_DEF_MISO(self->inst_num), IO_PIN_FUNC_SPI);
         // }
         if (self->cs != NULL) {
+            io_pin_set_pull(self->cs, IO_PULL_UP);
+            self->cs->active_high = false;
+            io_pin_set_active(self->cs, false);
             io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_SPI);
         } 
         // else if (!io_pin_is_locked(SPI_GET_DEF_CS(self->inst_num))) {

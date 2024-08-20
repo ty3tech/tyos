@@ -11,3 +11,5 @@ code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id
 code_t dma_ch_start(dma_channel_t *self);
 bool dma_ch_busy(dma_channel_t *self);
 code_t dma_ch_await(dma_channel_t *self, ticks_t timeout);
+code_t dma_ch_release_claim(dma_channel_t *self);
+code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled);

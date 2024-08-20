@@ -99,7 +99,6 @@ typedef unsigned char slen_t;
 typedef unsigned char byte_t;
 typedef void* impl_t;
 typedef unsigned char inst_num_t;
-typedef unsigned int claims_mask_t;
 typedef unsigned char priority_t;
 
 // time
@@ -167,7 +166,8 @@ typedef enum {
     CODE_TRUNCATED,
 } code_t;
 
-
+#define SUCCESS (result == CODE_SUCCESS)
+#define FAILURE (result < CODE_SUCCESS)
 
 //======== STRINGS ========//
 // TODO: these types all assume we won't be using wide chars or unicode
@@ -216,12 +216,6 @@ typedef struct __bytes_queue {
     struct __bytes_queue *next;
 } bytes_queue_t;
 
-typedef struct {
-    claims_mask_t mask;
-    // TODO: void *claimants;
-    inst_num_t min_allowed;
-    inst_num_t max_allowed;
-} hw_claim_t;
 
 
 struct __board;

@@ -438,7 +438,7 @@ code_t menu_init() {
 
 
     // debug("GPIO claims available:");
-    // hw_claim_print(&sys.board->gpio_claims, false, true);
+    // hw_claims_print(&sys.board->gpio_claims, false, true);
 
     return CODE_SUCCESS;
 }

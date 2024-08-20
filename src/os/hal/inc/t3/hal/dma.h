@@ -4,6 +4,7 @@
 #include "t3/hal/core.h"
 #include "t3/hal/irq.h"
 #include "t3/hal/stream.h"
+#include "t3/hal/claims.h"
 
 
 struct __dma_ctrl;
@@ -26,9 +27,9 @@ typedef enum {
 } dma_periph_type_t;
 
 typedef enum {
-    DMA_WORD_SIZE_8,
-    DMA_WORD_SIZE_16,
-    DMA_WORD_SIZE_32,
+    DMA_WORD_SIZE_8 = 8,
+    DMA_WORD_SIZE_16 = 16,
+    DMA_WORD_SIZE_32 = 32,
 } dma_size_t;
 
 typedef struct {
@@ -49,17 +50,18 @@ typedef struct {
     // volatile void *dst_addr;
     dma_size_t size;
     len_t len;
+    irq_t *irq;
     void *cfg;
     void *impl;
     struct __dma_ctrl *ctrl;
-} dma_channel_t;
+} dma_channel_t; // TODO: rename to dma_ch_t?
 
 // TODO: should we break out controller from channel?
 typedef struct __dma_ctrl {
     inst_num_t channel_count;
     dma_channel_t channels[BOARD_DMA_CH_COUNT];
     struct __board *board;
-    claims_mask_t claims;
+    hw_claims_t claims;
 } dma_ctrl_t;
 
 typedef struct {
@@ -73,3 +75,4 @@ extern code_t hal_dma_ch_start(dma_channel_t *dma);
 extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_out);
 extern bool hal_dma_ch_busy(dma_channel_t *self);
 extern code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);
+extern code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst);

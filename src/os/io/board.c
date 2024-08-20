@@ -9,84 +9,6 @@
 #include "t3/log.h"
 
 
-//**** HW_CLAIM FUNCTIONS ****//
-static bool __is_claimed(inst_num_t inst_num, claims_mask_t *claims) {
-    return *claims & (1 << inst_num);
-}
-
-static bool __try_claim(inst_num_t inst_num, claims_mask_t *claims, bool claim) {
-    if (__is_claimed(inst_num, claims)) {
-        return false;
-    } else {
-        *claims |= (claim << inst_num);
-        return true;
-    }
-}
-
-code_t hw_claim_request_any(hw_claim_t *self, inst_num_t *claim_out) {
-    for (inst_num_t i = self->min_allowed; i < self->max_allowed; i++) {
-        if (__try_claim(i, &self->mask, true)) {
-            claim_out = &i;
-            return CODE_SUCCESS;
-        }
-    }
-    return error(CODE_CLAIM_FAIL, "no resources available");
-}
-
-code_t hw_claim_request(hw_claim_t *self, inst_num_t inst_num) {
-    if (inst_num < self->min_allowed || inst_num > self->max_allowed) {
-        return error(CODE_CLAIM_FAIL, "resource %i is out of range", inst_num);
-    }
-
-    if (__try_claim(inst_num, &self->mask, true)) {
-        return CODE_SUCCESS;
-    } else {
-        return error(CODE_CLAIM_FAIL, "resource %i is already claimed", inst_num);
-    }
-}
-
-code_t hw_claim_release(hw_claim_t *claims, inst_num_t inst_num) {
-    if (__try_claim(inst_num, &claims->mask, false)) {
-        return CODE_SUCCESS;
-    } else {
-        return error(CODE_CLAIM_FAIL, "resource %i is not claimed", inst_num);
-    }
-}
-
-len_t hw_claim_available(hw_claim_t *claims) {
-    len_t count = 0;
-    for (inst_num_t i = claims->min_allowed; i < claims->max_allowed; i++) {
-        if (__is_claimed(i, &claims->mask) == false) {
-            count++;
-        }
-    }
-    return count;
-}
-
-len_t hw_claim_consumed(hw_claim_t *claims) {
-    len_t count = 0;
-    for (inst_num_t i = claims->min_allowed; i < claims->max_allowed; i++) {
-        if (__is_claimed(i, &claims->mask) != 0) {
-            count++;
-        }
-    }
-    return count;
-}
-
-void hw_claim_print(hw_claim_t *claims, bool claimed, bool available) {
-    for (inst_num_t i = claims->min_allowed; i < claims->max_allowed; i++) {
-        if (__is_claimed(i, &claims->mask)) {
-            if (claimed) {
-                debug("  -[%i] claimed", i);
-            }
-        } else {
-            if (available) {
-                debug("  +[%i] available", i);
-            }
-        }
-    }
-}
-
 
 //**** BOARD FUNCTIONS ****//
 board_t *board_create() {
@@ -107,8 +29,8 @@ code_t board_init(board_t *self, bool init_gpio) {
     self->cpu_cnt = BOARD_CPU_COUNT;
     self->irq_cnt = BOARD_IRQ_COUNT;
 
-    self->gpio_claims.mask = 0;
-    self->gpio_claims.min_allowed = 0;
+    // TODO: create gpio_controller struct to hold higher level state
+    hw_claims_reset(&self->gpio_claims);
     self->gpio_claims.max_allowed = BOARD_PIN_COUNT;
 
     int i = 0;
@@ -161,7 +83,7 @@ code_t board_init(board_t *self, bool init_gpio) {
 
     self->dma.channel_count = BOARD_DMA_CH_COUNT;
     self->dma.board = self;
-    self->dma.claims = 0;
+    hw_claims_reset(&self->dma.claims);
 
     for (i = 0; i < BOARD_DMA_CH_COUNT; i++) {
         dma_channel_t *dma = &self->dma.channels[i];
@@ -181,7 +103,7 @@ code_t board_init(board_t *self, bool init_gpio) {
             cpu->proc = NULL;
         }
     }
-  
+
     return CODE_SUCCESS;
 }
 
@@ -199,7 +121,7 @@ __attribute__((weak)) bool hal_board_can_claim_pin(board_t *self, pin_number_t p
 }
 
 __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_num) {
-    return !__is_claimed(pin_num, &self->gpio_claims.mask) 
+    return !hw_claims_is_claimed(&self->dma.claims, pin_num) 
         && (pin_num >= 0 && pin_num < self->io_pin_cnt)
         && !hal_io_pin_reserved(pin_num);
 }
@@ -210,7 +132,7 @@ __attribute__((weak)) code_t board_claim_pin(board_t *self, pin_number_t pin_num
         return error(CODE_ALREADY_CLAIMED, "pin: %i is already claimed", pin_num);
     }
     
-    code_t result = hw_claim_request(&self->gpio_claims, pin_num);
+    code_t result = hw_claims_request(&self->gpio_claims, pin_num);
     if (result != CODE_SUCCESS) {
         return error(result, "failed to claim io_pin %i", pin_num);
     }
@@ -238,7 +160,7 @@ __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_
 }
 
 __attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out) {
-    if (__try_claim(inst_num, &self->dma.claims, true)) {
+    if (hw_claims_try(&self->dma.claims, inst_num, true)) {
         *dma_out = &self->dma.channels[inst_num];
         debug("dma channel %i claimed", inst_num);
     } else {
@@ -250,7 +172,7 @@ __attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_n
 __attribute__((weak)) code_t hal_board_claim_available_dma_ch(board_t *board, inst_num_t *ch_out) {
     // return first inst from board that isn't in used
     for (int i = 0; i < board->dma.channel_count; i++) {
-        if ((board->dma.claims & (1 << i)) == 0) {
+        if ((board->dma.claims.mask & (1 << i)) == 0) {
             return i;
         }
     }
@@ -269,7 +191,7 @@ code_t board_claim_available_dma_ch(board_t *board, dma_channel_t **dma_out) {
 }
 
 __attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst_num) {
-    if (__try_claim(inst_num, &self->dma.claims, false)) {
+    if (hw_claims_try(&self->dma.claims, inst_num, false)) {
         return CODE_SUCCESS;
     } else {
         return error(CODE_CLAIM_FAIL, "dma channel %i is not claimed", inst_num);

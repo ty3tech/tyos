@@ -25,7 +25,6 @@ static code_t __st7735_write_byte(st7735_t *self, byte_t data);
 static code_t __st7735_display_set_backlight(display_t *display, float value);
 static code_t __st7735_display_set_rotation(display_t *display, display_rotation_t r);
 static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool send_cmd);
-static void __st7735_display_draw_frame(display_t *display, frame_buf_t *frame);
 
 
 static void __st7735_init_hw(st7735_t *self) {
@@ -154,22 +153,60 @@ static void __st7735_init_hw(st7735_t *self) {
 	__st7735_write_cmd(self, 0x29);
 }
 
+/*
+  SPI displays set an address window rectangle for blitting pixels
+  Parameter1:  x0 Top left corner x coordinate
+  Parameter2:  y0 Top left corner y coordinate
+  Parameter3:  x1 Lower right corner x coordinate
+  Parameter4:  y1 Lower right corner y coordinate
+ https://en.wikipedia.org/wiki/Bit_blit
+*/
+static code_t __st7735_display_set_addr_win(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
+// void __st7735_set_addr_win(st7735_t *self, uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
+    // this driver natively supports resolutions up to 132x162
+    // not all displays are this size, so offset indicates the difference
+    // between the display size and driver size so that the screen
+    // is always centered.
+
+    // also, for some reason these commands take 16bit values even though the 
+    // driver doesn't support dimensions over 8bit... so we could shift the
+    // first byte >> 8 for good measure but, is should effectively always be 0.
+
+    st7735_t *self = display->impl;
+
+    __st7735_write_cmd(self, ST7735_CASET);
+    __st7735_write_byte(self, 0);
+    __st7735_write_byte(self, x0 + self->base.win.xstart);
+    __st7735_write_byte(self, 0);
+    __st7735_write_byte(self, (x0 + (w - 1)) + self->base.win.xstart);
+    __st7735_write_cmd(self, ST7735_RASET);
+    __st7735_write_byte(self, 0);
+    __st7735_write_byte(self, y0 + self->base.win.ystart);
+    __st7735_write_byte(self, 0);
+    __st7735_write_byte(self, (y0 + (h - 1)) + self->base.win.ystart);
+    __st7735_write_cmd(self, ST7735_RAMWR); // Write to RAM
+}
+
 code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
-    display_dim_t height, display_rotation_t r, stream_t *io, io_pin_t *dc, io_pin_t *cs, 
+    display_dim_t height, display_rotation_t r, spi_t *spi, io_pin_t *dc, 
     io_pin_t *rst, io_pin_t *blk) {
+    validate(spi != NULL);
     validate(dc != NULL);
-    validate(cs != NULL);
 
     self->base.impl = self;
     self->pcb_type = pcb_type;
     self->dc = dc;
-    self->cs = cs;
+    self->spi = spi;
     self->rst = rst;
 
-
-    io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
-    io_pin_set_pull(self->cs, IO_PULL_UP);
-    cs->value.set(self->cs, 1);
+    spi->config.baudrate = 1000000; // 1Mhz
+    spi->config.phase = SPI_PHASE_0;
+    spi->config.polarity = SPI_POLARITY_0;
+    spi_configure(spi);
+    
+    // io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
+    // io_pin_set_pull(self->cs, IO_PULL_UP);
+    // cs->value.set(self->cs, 1);
     io_pin_set_function(self->dc->pin_num, IO_PIN_FUNC_GPIO);
     dc->value.set(self->dc, 0);
     if (rst != NULL) {
@@ -204,7 +241,7 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     };
 
     display_init(&self->base, self, width, height, supported_color_modes, COLOR_MODE_RGB565, __st7735_draw_px, __st7735_fill_rect);
-    self->base.io = io;
+    self->base.io = &spi->stream;
 
     self->base.madctl.rgb = true; // RGB format
     self->base.madctl.ml = false; // vsync top to bottom
@@ -213,12 +250,12 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     // set interface functions
     self->base.write_cmd = __st7735_display_write_cmd;
     self->base.write_data = __st7735_display_write_data;
+    self->base.set_addr_win = __st7735_display_set_addr_win;
     self->base.can_set_backlight = display_caps_true;
     self->base.can_rotate = display_caps_true;
     self->base.can_scroll = display_caps_true;
     self->base.set_backlight = __st7735_display_set_backlight;
     self->base.set_rotation = __st7735_display_set_rotation;
-    self->base.draw_frame = __st7735_display_draw_frame;
 
     __st7735_set_rotation(self, r, false);
     __st7735_init_hw(self);
@@ -226,50 +263,21 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     return CODE_SUCCESS;
 }
 
-code_t st7735_spi_init(spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin) {
+code_t st7735_spi_init(st7735_t *self, spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin, pin_number_t cs_pin) {
     assert(spi->board != NULL);
 
     io_pin_t *sck = board_get_pin(spi->board, sck_pin);
     io_pin_t *sda = board_get_pin(spi->board, sda_pin);
+    io_pin_t *cs = board_get_pin(spi->board, cs_pin);
+
 
     spi->config.baudrate = 1000000; // 1Mhz
     spi->config.phase = SPI_PHASE_0;
     spi->config.polarity = SPI_POLARITY_0;
-    return spi_activate(spi, sck, sda, sda, NULL);
+    return spi_activate(spi, sck, sda, NULL, cs);
 }
 
 
-
-/*
-  SPI displays set an address window rectangle for blitting pixels
-  Parameter1:  x0 Top left corner x coordinate
-  Parameter2:  y0 Top left corner y coordinate
-  Parameter3:  x1 Lower right corner x coordinate
-  Parameter4:  y1 Lower right corner y coordinate
- https://en.wikipedia.org/wiki/Bit_blit
-*/
-void __st7735_set_addr_win(st7735_t *self, uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
-    // this driver natively supports resolutions up to 132x162
-    // not all displays are this size, so offset indicates the difference
-    // between the display size and driver size so that the screen
-    // is always centered.
-
-    // also, for some reason these commands take 16bit values even though the 
-    // driver doesn't support dimensions over 8bit... so we could shift the
-    // first byte >> 8 for good measure but, is should effectively always be 0.
-
-    __st7735_write_cmd(self, ST7735_CASET);
-    __st7735_write_byte(self, 0);
-    __st7735_write_byte(self, x0 + self->base.win.xstart);
-    __st7735_write_byte(self, 0);
-    __st7735_write_byte(self, x1 + self->base.win.xstart);
-    __st7735_write_cmd(self, ST7735_RASET);
-    __st7735_write_byte(self, 0);
-    __st7735_write_byte(self, y0 + self->base.win.ystart);
-    __st7735_write_byte(self, 0);
-    __st7735_write_byte(self, y1 + self->base.win.ystart);
-    __st7735_write_cmd(self, ST7735_RAMWR); // Write to RAM
-}
 
 // Function for Hardware Reset pin 
 code_t st7735_reset(st7735_t *self) {
@@ -294,11 +302,11 @@ static void __st7735_cmd_mode(st7735_t *self) {
 }
 
 static void __st7735_select(st7735_t *self) {
-    self->cs->value.set(self->cs, 0);
+    io_pin_set_active(self->spi->cs, true);
 }
 
 static void __st7735_deselect(st7735_t *self) {
-    self->cs->value.set(self->cs, 1);
+    io_pin_set_active(self->spi->cs, false);
 }
 
 void __st7355_push_color(display_t *display, uint16_t color) {
@@ -308,10 +316,10 @@ void __st7355_push_color(display_t *display, uint16_t color) {
         color
     };
 
-    self->dc->value.set(self->dc, 1);
-    self->cs->value.set(self->cs, 0);
+    __st7735_data_mode(self);
+    __st7735_select(self);
     self->base.io->write(self->base.io, hi_lo, 2);
-    self->cs->value.set(self->cs, 1);
+    __st7735_deselect(self);
 }
 
 static byte_t __px_buf[4] = {0,0,0,0};
@@ -328,7 +336,7 @@ static code_t __st7735_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, col
 
     __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
         
-    __st7735_set_addr_win(self, x, y, x + 1, y + 1);
+    __st7735_display_set_addr_win(&self->base, x, y, 1, 1);
     __st7735_write_data(self, __px_buf, __buf_len);
     // __st7735_write_data(self, (&color) + 1, 1);
     // __st7735_write_data(self, &color, 1);
@@ -352,14 +360,14 @@ static code_t __st7735_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, d
     if ((y + (h - 1)) >= rect_height(&surface->rect)) 
         h = rect_height(&surface->rect) - y;
 
-    __st7735_set_addr_win(self, x, y, x + w - 1, y + h - 1);
+    __st7735_display_set_addr_win(&self->base, x, y, w, h);
     
     __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
 
     // hi = color.color16 >> 8; 
     // lo = color.color16;
-    self->dc->value.set(self->dc, 1);
-    self->cs->value.set(self->cs, 0);
+    __st7735_data_mode(self);
+    __st7735_select(self);
 
     if (__px_cnt > 1) {
         // some color modes (RGB444) split pixels across bytes, so half of the px is in one bytes,
@@ -381,21 +389,21 @@ static code_t __st7735_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, d
     }
 
     
-    self->cs->value.set(self->cs, 1);
+    __st7735_deselect(self);
 
     return CODE_SUCCESS;
 }
 
-static void __st7735_display_draw_frame(display_t *display, frame_buf_t *frame) {
-    st7735_t *self = display->impl;
-    __st7735_set_addr_win(self, 0, 0, rect_width(&display->surface.rect) - 1, 
-        rect_height(&display->surface.rect) - 1);
+// static void __st7735_display_draw_frame(display_t *display, frame_buf_t *frame) {
+//     st7735_t *self = display->impl;
+//     __st7735_set_addr_win(self, 0, 0, rect_width(&display->surface.rect) - 1, 
+//         rect_height(&display->surface.rect) - 1);
 
-    self->dc->value.set(self->dc, 1);
-    self->cs->value.set(self->cs, 0);
+//     __st7735_data_mode(self);
+//     __st7735_select(self);
         
-    __st7735_write_data(self, frame->writer.data->buf, frame->writer.data->size);
-}
+//     __st7735_write_data(self, frame->writer.data->buf, frame->writer.data->size);
+// }
 
 
 static uint8_t st7735_madctl_to_reg(display_madctl_t madctl) {
@@ -424,34 +432,36 @@ display_madctl_t st7735_madctl_from_reg(uint8_t reg) {
 // for compatabilitiy with display interface
 static code_t __st7735_display_write_cmd(display_t *display, void *cmd, len_t len) {
     st7735_t *self = (st7735_t *)display->impl;
-    self->dc->value.set(self->dc, 0);
-    self->cs->value.set(self->cs, 0);
-    sleep_us(1);
-    code_t result = display->io->write(display->io, cmd, len);
-    sleep_us(1);
-    self->cs->value.set(self->cs, 1);  
+    __st7735_cmd_mode(self);
+    code_t result = CODE_SUCCESS;
+
+    if (cmd != NULL && len > 0) {
+        __st7735_select(self);
+        // sleep_us(1);
+        result = display->io->write(display->io, cmd, len);
+        // sleep_us(1);
+        __st7735_deselect(self);  
+    }
     return result;
 }
 
 static code_t __st7735_write_cmd(st7735_t *self, byte_t cmd) {
     return __st7735_display_write_cmd(&self->base, &cmd, 1);
-    // self->dc->value.set(self->dc, 0);
-    // self->cs->value.set(self->cs, 0);
-    // sleep_us(1);
-    // self->base.io->write_byte(self->base.io, &cmd);
-    // sleep_us(1);
-    // self->cs->value.set(self->cs, 1);  
 }
 
 // for compatabilitiy with display interface
 static code_t __st7735_display_write_data(display_t *display, void *data, len_t len) {
     st7735_t *self = (st7735_t *)display->impl;
-    self->dc->value.set(self->dc, 1);
-    self->cs->value.set(self->cs, 0);
-    sleep_us(1);
-    code_t result = display->io->write(display->io, data, len); 
-    sleep_us(1);
-    self->cs->value.set(self->cs, 1);
+    __st7735_data_mode(self);
+    code_t result = CODE_SUCCESS;
+
+    if (data != NULL && len > 0) {
+        __st7735_select(self);
+        // sleep_us(1);
+        result = display->io->write(display->io, data, len); 
+        // sleep_us(1);
+        __st7735_deselect(self);
+    }
     return result;
 }
 

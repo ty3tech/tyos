@@ -78,6 +78,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
 void frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height, color_mode_t color_mode, display_rotation_t rotation) {
     self->width = width;
     self->height = height;
+    self->dma = NULL;
 
     bitdepth_t depth = color_mode_bit_depth(color_mode);
     divmodu32_result_t divmod = divmodu32(depth, 8);
@@ -102,4 +103,32 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
     } else {
         self->surface.rect = rect2(0, 0, self->width, self->height);
     }
+}
+
+void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma) {
+    if (self->dma != NULL) {
+        // TODO: release previous dma channel
+    }
+    self->dma = dma;
+}
+
+code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
+    code_t result = display->set_addr_win(display, 
+        self->surface.rect.tl.x, 
+        self->surface.rect.tl.y, 
+        rect_width(&self->surface.rect), 
+        rect_height(&self->surface.rect));
+    
+    if (SUCCESS) {
+        // enable data mode
+        display->write_data(display, NULL, 0);
+        
+        if (self->dma != NULL) {
+            result = dma_ch_start(self->dma);
+        } else {
+            result = display->write_data(display, self->writer.data->buf, self->writer.data->size);
+        }
+    }
+
+    return result;
 }

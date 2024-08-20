@@ -7,7 +7,21 @@
 #include "hardware/uart.h"
 #include "hardware/spi.h"
 #include "t3/log.h"
+#include "t3/sys/os.h"
 
+
+
+volatile static void __dma_irq0_handler();
+volatile static void __dma_irq1_handler();
+
+#define DMA_CH_IRQN(channel) \
+(channel % 2)
+
+#define DMA_CH_IRQ_INST(channel) \
+(channel % 2 == 0 ? DMA_IRQ_0 : DMA_IRQ_1)
+
+#define DMA_IRQN_HANDLER(irqn) \
+(irqn == 0 ? __dma_irq0_handler : __dma_irq1_handler)
 
 static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
     switch (size) {
@@ -23,9 +37,10 @@ static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
     }
 }
 
-static code_t __dma_periph_config(dma_periph_t *periph, int *dreq_out) {
+static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int *dreq_out) {
     if (periph->type == DMA_PERIPH_RAM) {
         *dreq_out = -1;
+        // read/write address should already be set by the os code (dma_ch_init)
     } else if (periph->type == DMA_PERIPH_ADC) {
         *dreq_out = DREQ_ADC;
         periph->write_addr = NULL;
@@ -39,14 +54,18 @@ static code_t __dma_periph_config(dma_periph_t *periph, int *dreq_out) {
         adc_fifo_drain();
     } else if (periph->type == DMA_PERIPH_UART) {
         uart_t *uart = (uart_t*)periph->impl;
-        *dreq_out = uart_get_dreq(uart->impl, periph->dir == DMA_DIR_TX);
+        *dreq_out = uart_get_dreq(uart->impl, periph->dir == DMA_DIR_RX);
         periph->write_addr = &uart_get_hw(uart->impl)->dr;
         periph->read_addr = periph->write_addr;
     } else if (periph->type == DMA_PERIPH_SPI) {
         spi_t *spi = (spi_t*)periph->impl;
-        *dreq_out = spi_get_dreq(spi->impl, periph->dir == DMA_DIR_TX);
+        spi->config.data_bits = (uint8_t)dma->size;
+        spi->config.phase = SPI_PHASE_0;
+        spi->config.polarity = SPI_POLARITY_0;
+        spi_configure(spi);
+        *dreq_out = spi_get_dreq(spi->impl, periph->dir == DMA_DIR_RX);
         periph->write_addr = &spi_get_hw(spi->impl)->dr;
-        periph->read_addr = &periph->write_addr;
+        periph->read_addr = periph->write_addr;
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid dma_periph_t: %i", periph->type);
     }
@@ -62,6 +81,12 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
     } else if (periph->type == DMA_PERIPH_ADC) {
         adc_run(false);
         adc_fifo_drain();
+    } else if (periph->type == DMA_PERIPH_SPI) {
+        // TODO: anything?
+        spi_t *spi = (spi_t *)periph->impl;
+        if (spi->cs != NULL) {
+            io_pin_set_active(spi->cs, true);
+        }
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
     }
@@ -71,8 +96,11 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
 
 static code_t __dma_periph_post_start(dma_periph_t *periph) {
     if (periph->type == DMA_PERIPH_RAM) {
+        // TODO: anything
     } else if (periph->type == DMA_PERIPH_ADC) {
         adc_run(true);
+    } else if (periph->type == DMA_PERIPH_SPI) {
+        // TODO: anything
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
     }
@@ -101,23 +129,17 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
     dma->src.dir = DMA_DIR_TX;
     dma->dst.dir = DMA_DIR_RX;
 
-    // debug("rp2 configuring dma channel %i", dma->channel);
     dma_channel_config dma_cfg = dma_channel_get_default_config(dma->channel);
-    // debug("default dma channel config: %x", dma_cfg.ctrl);
-    channel_config_set_transfer_data_size(&dma_cfg, __convert_dma_size(dma->size));
-    channel_config_set_read_increment(&dma_cfg, dma->src.auto_increment);
-    channel_config_set_write_increment(&dma_cfg, dma->dst.auto_increment);
-
     int src_dreq;
     int dst_dreq;
     
-    try(__dma_periph_config(&dma->src, &src_dreq));
+    try(__dma_periph_config(dma, &dma->src, &src_dreq));
     if (src_dreq >= 0) {
         // debug("setting dreq %i for src", src_dreq);
         channel_config_set_dreq(&dma_cfg, (uint)src_dreq);
     }
 
-    try(__dma_periph_config(&dma->dst, &dst_dreq));
+    try(__dma_periph_config(dma, &dma->dst, &dst_dreq));
     if (dst_dreq >= 0) {
         if (src_dreq >= 0) {
             warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
@@ -127,32 +149,26 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
         channel_config_set_dreq(&dma_cfg, (uint)dst_dreq);
     }
 
+    // debug("rp2 configuring dma channel %i", dma->channel);
+    // debug("default dma channel config: %x", dma_cfg.ctrl);
+    channel_config_set_transfer_data_size(&dma_cfg, __convert_dma_size(dma->size));
+    channel_config_set_read_increment(&dma_cfg, dma->src.auto_increment);
+    channel_config_set_write_increment(&dma_cfg, dma->dst.auto_increment);
+
+    
     if (dma->src.read_addr == NULL) {
         return error(CODE_INVALID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
     } else if (dma->dst.write_addr == NULL) {
         return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
     }
 
-    // if (dma->src.type == DMA_PERIPH_RAM) {
-    //     result = __dma_periph_config(&dma->src, &dreq);
-    // } else if (dma->dst.type == DMA_PERIPH_RAM) {
-    //     result = __dma_periph_config(&dma->dst, &dreq);
-    // } else {
-    //     return error(CODE_INVALID_ACTION, "dma transfer must be between RAM and peripheral");
-    // }
-
-    // if (result != CODE_SUCCESS) {
-    //     return result;
-    // }
-
-    // channel_config_set_dreq(&dma_cfg, dreq);
+    dma->cfg = talloc(sizeof(dma_channel_config));
+    ((dma_channel_config*)dma->cfg)->ctrl = dma_cfg.ctrl;
 
     // debug("starting dma channel %i", dma->channel);
     // debug("configured dma channel config: %x", dma_cfg.ctrl);
-    dma_channel_configure(dma->channel, &dma_cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, false);
+    // dma_channel_configure(dma->channel, dma->cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, false);
 
-    dma->cfg = talloc(sizeof(dma_channel_config));
-    ((dma_channel_config*)dma->cfg)->ctrl = dma_cfg.ctrl;
 
     return CODE_SUCCESS;
 }
@@ -163,9 +179,11 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     result = __dma_periph_pre_start(&dma->dst);
     result = __dma_periph_pre_start(&dma->src);
 
+    // configure here instead of init to reset read/write addresses each time start is called
     dma_channel_configure(dma->channel, dma->cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
+
     // dma_channel_start(dma->channel);
-    // dma_channel_set_config(dma->channel, (dma_channel_config*)dma->cfg, true);
+
 
     result = __dma_periph_post_start(&dma->dst);
     result = __dma_periph_post_start(&dma->src);
@@ -181,6 +199,59 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     
     return CODE_SUCCESS;
 }
+
+static void __dma_periph_finished(dma_periph_t *self) {
+    if (self->type == DMA_PERIPH_SPI) {
+        spi_t *spi = (spi_t*)self->impl;
+        if (spi->cs != NULL) {
+            io_pin_set_active(spi->cs, false);
+        }
+    }
+}
+
+volatile static void __dma_irq_handler(uint8_t irqn) {
+    for (int ch = 0; ch < sys.board->dma.channel_count; ch++) {
+        if (dma_irqn_get_channel_status(irqn, ch)) {
+            dma_irqn_acknowledge_channel(irqn, ch);
+
+            dma_channel_t *dma = &sys.board->dma.channels[ch];
+            __dma_periph_finished(&dma->src);
+            __dma_periph_finished(&dma->dst);
+
+            if (sys.board->dma.channels[ch].irq != NULL) {
+                event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_TRIGGERED, 
+                    &sys.board->dma.channels[ch].irq, &sys.board->dma.channels[ch]);
+            } else {
+                error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);
+            }
+            return; // assumes there is only 1 event per channel per irqn
+        }
+    }
+
+    // if we reach here we didn't find a channel resonsible for the irq event...
+    error(CODE_NULL_REF, "unable to ack dma_irqn%u, no dma channel claimed status", irqn);
+}
+
+volatile static void __dma_irq0_handler() {
+    __dma_irq_handler(0);
+}
+
+volatile static void __dma_irq1_handler() {
+    __dma_irq_handler(1);
+}
+
+
+
+code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
+    uint irqn = DMA_CH_IRQN(self->channel);
+    *out_irq_inst = DMA_CH_IRQ_INST(self->channel);
+    dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
+    irq_set_exclusive_handler(*out_irq_inst, enabled ? DMA_IRQN_HANDLER(irqn) : NULL);
+    irq_set_enabled(*out_irq_inst, enabled);
+
+    return CODE_SUCCESS;
+}
+
 
 code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
     int result = dma_claim_unused_channel(false);

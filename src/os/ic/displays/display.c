@@ -29,12 +29,15 @@ void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim
     self->rotation = DISPLAY_ROTATION_0;
 
     // interface functions
+    self->write_cmd = NULL;
+    self->write_data = NULL;
+    self->set_addr_win = NULL;
+    
     self->can_rotate = __display_caps_false;
     self->can_scroll = __display_caps_false;
     self->can_set_backlight = __display_caps_false;
     self->set_backlight = NULL;
     self->set_rotation = NULL;
-    self->draw_frame = NULL;
 
     self->madctl = (display_madctl_t){0};
 
