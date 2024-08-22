@@ -92,73 +92,155 @@ static pt1_t __px_offset;
 
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
     display_t *self = surface->impl;
-    
-    __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
-        
-    self->set_addr_win(self, x, y, 1, 1);
-    display_bus_write_data(&self->bus, __px_buf, __buf_len);
+
+    bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+
+    // TODO: test bitdepth == 1
+    if (bitdepth == 1) {
+        // TODO: this makes big assumptions about the ram format of the display
+        // currently this assumes "Vertical Addressimg Mode" in the way that it works
+        // for the ssd1309. This may not be the case for all displays, and this will
+        // need to be adjusted and a parameter will need to be set to indicate
+        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
+        divmodu32_result_t divmod = divmodu32(y, 8);
+        pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
+
+        // TODO: SPI ssd1309 driver doesn't support read, so we have no way
+        // to know the color data here...
+        // start with the current data in the frame buffer to blend in the new color
+        // px_data = self->writer.data->buf[buf_index];
+        // byte_t px_data = self->writer.data->buf[buf_index];
+        byte_t px_data = 0;
+
+        if (color_meets_mono_threshold(color)) {
+            px_data |= (0x01 << divmod.remainder);
+        } else {
+            px_data &= ~(0x01 << divmod.remainder);
+        }
+
+        display_bus_write_data(&self->bus, &px_data, 1);
+    } else if (bitdepth < 8) {
+        // TODO: COLOR_MODE_GRAY111
+    } else {
+        __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+            
+        self->set_addr_win(self, x, y, 1, 1);
+        display_bus_write_data(&self->bus, __px_buf, __buf_len);
+    }
     
     return CODE_SUCCESS;
 }
 
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
     display_t *self = surface->impl;
+    bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+
     self->set_addr_win(self, x, y, w, h);
-    
-    // __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
 
     display_bus_data_mode(&self->bus);
     display_bus_select(&self->bus, true);
 
-    // bitdepth_t bitdepth = color_mode_bit_depth(&surface->color_mode);
-    
-    // if (bitdepth == 0) {
-    //     return; // CODE_INVALID_COLOR_MODE;
-    // } else if (bitdepth < 8) {
-    //     // more than one px per byte
+    // TODO: test bitdepth == 1
+    if (bitdepth == 1) {
+        // TODO: this makes big assumptions about the ram format of the display
+        // currently this assumes "Vertical Addressimg Mode" in the way that it works
+        // for the ssd1309. This may not be the case for all displays, and this will
+        // need to be adjusted and a parameter will need to be set to indicate
+        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
+        divmodu32_result_t divmod = divmodu32(y, 8);
+        pt1_t ybyte_start = divmod.quotient;
+        pt1_t ybit_start = divmod.remainder;
+        divmod = divmodu32(y + (h - 1), 8);
+        pt1_t ybyte_end = divmod.quotient;
+        pt1_t ybit_end = divmod.remainder;
 
-    // } else {
-    //     if (bitdepth % 8) {
-    //         // pixels do not fit evenly into bytes. they must be packed across multiple,
-    //         // or the last byte must be padded with zeros
-    //     } else {
-    //         // pixels fit evenly into bytes
-    //     }
-    // }
+        byte_t px_data = 0;
+        pt1_t bit = 0, bit_start = 0, bit_end = 0;
+        bool is_color = color_meets_mono_threshold(color);
 
-    __total_px = w * h;
-    __px_offset = 0;
-    memset(__px_buf, 0, 4);
+        pt1_t buf_index, y_start_index, x_start_index, bx, by;
 
-    // TODO: start/end offset?
-    
-    while (__px_offset < __total_px) {
-        __buf_len = color_pack_bytes(&color, surface->color_mode, __total_px, 0, 
-            &__px_offset, __px_buf);
-        display_bus_write_data(&self->bus, __px_buf, __buf_len);
+        for (bx = x; bx < (x + w); bx++) {
+            for (by = ybyte_start; by <= ybyte_end; by++) {
+                buf_index = (bx * (self->height / 8)) + by;
+
+                bit_start = by == ybyte_start ? ybit_start : 0;
+                bit_end = by == ybyte_end ? ybit_end : 8;
+
+                // TODO: SPI ssd1309 driver doesn't support read, so we have no way
+                // to know the color data here...
+                // start with the current data in the frame buffer to blend in the new color
+                // px_data = self->writer.data->buf[buf_index];
+
+                px_data = 0;
+
+                for (bit = bit_start; bit < bit_end; bit++) {
+                    if (is_color) {
+                        px_data |= (0x01 << bit);
+                    } else {
+                        px_data &= ~(0x01 << bit);
+                    }
+                }
+                
+                // write the new color data back to the frame buffer
+                display_bus_write_data(&self->bus, &px_data, 1);
+            }
+        }
+    } else {
+        __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+
+
+
+        // bitdepth_t bitdepth = color_mode_bit_depth(&surface->color_mode);
+        
+        // if (bitdepth == 0) {
+        //     return; // CODE_INVALID_COLOR_MODE;
+        // } else if (bitdepth < 8) {
+        //     // more than one px per byte
+
+        // } else {
+        //     if (bitdepth % 8) {
+        //         // pixels do not fit evenly into bytes. they must be packed across multiple,
+        //         // or the last byte must be padded with zeros
+        //     } else {
+        //         // pixels fit evenly into bytes
+        //     }
+        // }
+
+        // __total_px = w * h;
+        // __px_offset = 0;
+        // memset(__px_buf, 0, 4);
+
+        // // TODO: start/end offset?
+        
+        // while (__px_offset < __total_px) {
+        //     __buf_len = color_pack_bytes(&color, surface->color_mode, __total_px, 0, 
+        //         &__px_offset, __px_buf);
+        //     display_bus_write_data(&self->bus, __px_buf, __buf_len);
+        // }
+
+
+
+
+        if (__px_cnt > 1) {
+            // some color modes (RGB444) split pixels across bytes, so half of the px is in one bytes,
+            // and the other half is in the next meaning we need to make sure we aren't writing too many
+            // pxs when writing this type of px data.
+            // ex. odd-numbered lengths, fill_rect 23x17 would end up filling 24x18 if we don't stop 
+            // writing the px data halfway through it
+            // TODO: 
+        } else if (__px_cnt == 1) {
+            // color modes with 1 px per payload can simply write the number of times requested
+            // by the drawing shape/area
+            for (y = h; y > 0; y--) {
+                for (x = w; x > 0; x--) {
+                    display_bus_write_data(&self->bus, __px_buf, __buf_len);
+                }
+            }
+        } else {
+            return error(CODE_ERROR, "failed to get color bytes for color %u in color_mode %u", color.color32, surface->color_mode);
+        }
     }
-
-
-
-
-    // if (__px_cnt > 1) {
-    //     // some color modes (RGB444) split pixels across bytes, so half of the px is in one bytes,
-    //     // and the other half is in the next meaning we need to make sure we aren't writing too many
-    //     // pxs when writing this type of px data.
-    //     // ex. odd-numbered lengths, fill_rect 23x17 would end up filling 24x18 if we don't stop 
-    //     // writing the px data halfway through it
-    //     // TODO: 
-    // } else if (__px_cnt == 1) {
-    //     // color modes with 1 px per payload can simply write the number of times requested
-    //     // by the drawing shape/area
-    //     for (y = h; y > 0; y--) {
-    //         for (x = w; x > 0; x--) {
-    //             display_bus_write_data(&self->bus, __px_buf, __buf_len);
-    //         }
-    //     }
-    // } else {
-    //     return error(CODE_ERROR, "failed to get color bytes for color %u in color_mode %u", color.color32, surface->color_mode);
-    // }
 
     display_bus_select(&self->bus, false);
 

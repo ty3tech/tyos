@@ -19,7 +19,7 @@ spi_t *spi = NULL;
 canvas_t canvas;
 frame_buf_t frame_buf;
 // font_t *oblique_12pt_font = NULL;
-static bool __use_frame_buf = true;
+static bool __use_frame_buf = false;
 static bool __use_dma = true;
 static bool __dma_auto_update = false;
 
@@ -47,6 +47,8 @@ static void __init_st7735() {
     // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
     st7735_init(&st7735, 80, 160, 
         DISPLAY_ROTATION_90, spi, dc, rst, blk);
+
+    st7735_set_backlight(&st7735, 1.0);
     
     display = &st7735.base;
 }
@@ -72,8 +74,8 @@ code_t display_test_init() {
     
     __init_comm();
 
-    // __init_st7735();
-    __init_ssd1309();
+    __init_st7735();
+    // __init_ssd1309();
 
     canvas_init(&canvas, &display->surface);
     canvas_set_text_wrap(&canvas, TEXT_WRAP_CHAR);
@@ -179,7 +181,7 @@ static void __test_text() {
 
 
 static void __test_shapes() {
-    canvas_fill(&canvas, color16(0x0000));
+    canvas_fill(&canvas, color16(0xffff));
 
     // pt1_t x = rand_range(0, 100);
     // pt1_t y = rand_range(0, 100);
@@ -188,15 +190,15 @@ static void __test_shapes() {
     // color_t c = color16(rand16());
 
     
-    // canvas_fill_rect(&canvas, 30, 10 + iupdate, 20, 12, rgb16(255, 0, 0));
-    // canvas_fill_rect(&canvas, 0, 40 + iupdate, 10, 30, rgb16(0, 0, 255));
+    canvas_fill_rect(&canvas, 30, 10 + iupdate, 20, 12, rgb16(255, 0, 0));
+    canvas_fill_rect(&canvas, 0, 40 + iupdate, 10, 30, rgb16(0, 0, 255));
 
     canvas_fill_circle(&canvas, rect_height(&canvas.surface->rect) - iupdate, 40, 10, rgb16(0, 255, 0));
     
-    // canvas_fill_triangle(&canvas, 50 - iupdate, 0, 40 - iupdate, 60, 70 - iupdate, 20, rgb16(255, 0, 255));
-    // canvas_draw_triangle(&canvas, 50, 0, 40, 60, 70, 20, rgb16(80, 0, 80));
+    canvas_fill_triangle(&canvas, 50 - iupdate, 0, 40 - iupdate, 60, 70 - iupdate, 20, rgb16(255, 0, 255));
+    canvas_draw_triangle(&canvas, 50, 0, 40, 60, 70, 20, rgb16(80, 0, 80));
 
-    // canvas_fill_round_rect(&canvas, 100 - iupdate, 10 + iupdate, 50, 50, 8, rgb16(0, 255, 255));
+    canvas_fill_round_rect(&canvas, 100 - iupdate, 10 + iupdate, 50, 50, 8, rgb16(0, 255, 255));
 
     if (iupdate > rect_height(&canvas.surface->rect)) {
         iupdate = 0;
@@ -260,6 +262,7 @@ code_t display_test_update() {
                 debug("%u frames drawn! wooooo!!", __frames_drawn);
             }
 
+
             __test_shapes();
         }
     } else {
@@ -273,15 +276,15 @@ code_t display_test_update() {
         }
     }
 
-    // backlight += backlight_dir;
+    backlight += backlight_dir;
 
-    // if (backlight <= 0) {
-    //     backlight = 0;
-    //     backlight_dir *= -1;
-    // } else if (backlight >= 1) {
-    //     backlight = 1;
-    //     backlight_dir *= -1;
-    // }
+    if (backlight <= 0) {
+        backlight = 0;
+        backlight_dir *= -1;
+    } else if (backlight >= 1) {
+        backlight = 1;
+        backlight_dir *= -1;
+    }
 
     // st7735_set_backlight(&st7735, backlight);
 

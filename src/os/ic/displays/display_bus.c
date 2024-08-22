@@ -6,7 +6,9 @@
 void __display_bus_init_spi4(display_bus_t *self) {
     spi_t *spi = (spi_t *)self->impl;
     
-    spi->config.baudrate = 4000000; // 1Mhz
+    // TODO: probably should be defined per display? 
+    // find a reasonable upper limit
+    spi->config.baudrate = 40000000; // 1Mhz
     spi->config.phase = SPI_PHASE_0;
     spi->config.polarity = SPI_POLARITY_0;
     spi_configure(spi);

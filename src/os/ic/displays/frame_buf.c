@@ -186,7 +186,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     } else {
         __frame_buf_set_addr_win(self, x, y, w, h);
 
-        if (__bits_per_px % 8 > 0) {
+        if (bitdepth % 8 > 0) {
             // pixels do not fit evenly into bytes. they must be packed across multiple,
             // or the last byte must be padded with zeros
             // TODO: COLOR_MODE_RGB444
