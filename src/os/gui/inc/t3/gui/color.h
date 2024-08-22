@@ -2,6 +2,7 @@
 
 
 #include "t3/core.h"
+#include "t3/math2d.h"
 
 
 
@@ -35,7 +36,8 @@ typedef enum {
 } bitdepth_t;
 
 typedef enum {
-    COLOR_MODE_RGB111, // 3-bit
+    COLOR_MODE_MONO, // 1-bit
+    COLOR_MODE_GS111, // 3-bit grayscale
     COLOR_MODE_RGB444, // 12-bit
     COLOR_MODE_RGB565, // 16-bit
     COLOR_MODE_RGB666, // 18-bit
@@ -49,17 +51,8 @@ typedef struct {
     len_t len;
 } color_modes_t;
 
-// typedef unsigned int color_t;
 
-// Color definitions
-#define   COLOR16_BLACK   0x0000
-#define   COLOR16_BLUE    0x001F
-#define   COLOR16_RED     0xF800
-#define   COLOR16_GREEN   0x07E0
-#define   COLOR16_CYAN    0x07FF
-#define   COLOR16_MAGENTA 0xF81F
-#define   COLOR16_YELLOW  0xFFE0
-#define   COLOR16_WHITE   0xFFFF
+extern color_t MONO_THRESHOLD;
 
 
 // Convert 24-bit color to 16-bit color
@@ -67,12 +60,17 @@ typedef struct {
 ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
 
 
+#define color_meets_mono_threshold(color) \
+(color.color32 >= MONO_THRESHOLD.color32)
+
+
+
 color_t rgb16(uint8_t r, uint8_t g, uint8_t b);
 color_t color16(uint16_t color);
 bool color_equals(color_t c1, color_t c2);
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf);
-
-bitdepth_t color_mode_bit_depth(color_mode_t color_mode);
-
-bitdepth_t color_mode_get_bitdepth(color_mode_t color_mode);
+len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 
+    pt1_t px_start, pt1_t *px_offset, uint8_t *px_buf);
+bitdepth_t color_mode_bitdepth(color_mode_t color_mode);
+void color_set_mono_threshold(color_t threshold);

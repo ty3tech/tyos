@@ -486,7 +486,7 @@ void bin_writer_deselect(bin_writer_t *writer) {
 }
 
 code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_size) {
-    if (!data_selection_is_valid(&self->selection)) {
+    if (!data_selection_is_valid(&self->selection) || pattern_size == 0) {
         return CODE_INVALID_SELECTION;
     }
     

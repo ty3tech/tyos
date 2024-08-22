@@ -6,6 +6,10 @@
 void __display_bus_init_spi4(display_bus_t *self) {
     spi_t *spi = (spi_t *)self->impl;
     
+    spi->config.baudrate = 4000000; // 1Mhz
+    spi->config.phase = SPI_PHASE_0;
+    spi->config.polarity = SPI_POLARITY_0;
+    spi_configure(spi);
 }
 
 void display_bus_init(display_bus_t *self, display_bus_interface_t interface, void *impl, io_pin_t *dc, io_pin_t *rst) {

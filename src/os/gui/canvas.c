@@ -23,21 +23,8 @@
 #include "t3/gui/canvas.h"
 
 
-// internal state (TODO: put into structure and pass as arg to allow
-// more than a single display)
-// bool _wrap = true;
-// uint8_t _colstart = 0, _rowstart = 0, _tft_type, _rotation = 0, _xstart = 0, _ystart = 0;
-
-// // we keept this public
-// uint8_t tft_width = 128, tft_height = 160;
-
-// // because of code compatibilty
-// #define _width         tft_width
-// #define _height        tft_height
 
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
-
-
 
 
 
@@ -47,9 +34,6 @@ void canvas_init(canvas_t *self, drawing_surface_t *surface) {
     canvas_set_surface(self, surface);
 }
 
-// void canvas_set_pixel(canvas_t *canvas, px_t position, color_t color) {
-// }
-
 void canvas_set_surface(canvas_t *self, drawing_surface_t *surface) {
     self->surface = surface;
     self->surface->wrap_text = self->wrap_text;
@@ -57,12 +41,42 @@ void canvas_set_surface(canvas_t *self, drawing_surface_t *surface) {
 
 void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
     if (self->surface != NULL) {
+        if (x >= rect_width(&self->surface->rect) || y >= rect_height(&self->surface->rect) ||
+            x < 0 || y < 0) {
+            return; // CODE_OUT_OF_BOUNDS;
+        }
+
         self->surface->draw_px(self->surface, x, y, color);
     }
 }
 
 void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
     if (self->surface == NULL) return;
+
+    // TODO: account for scrolling here? if drawing off-canvas?
+    if ((x >= rect_width(&self->surface->rect)) || (y >= rect_height(&self->surface->rect))) {
+        // if rect starts off canvas, then the entire thing will be off screen
+        return; // CODE_OUT_OF_BOUNDS;
+    }
+
+    // if rect is partially visible, crop it to only the visible rectangle
+    if ((x + (w - 1)) >= rect_width(&self->surface->rect)) {
+        w = rect_width(&self->surface->rect) - x;
+    } else if (x < 0) {
+        w += x;
+        x = 0;
+    }
+    if ((y + (h - 1)) >= rect_height(&self->surface->rect)) {
+        h = rect_height(&self->surface->rect) - y;
+    } else if (y < 0) {
+        h += y;
+        y = 0;
+    }
+
+    // if  rect has no dimension after adjustments, then ignore it
+    if (w < 1 || h < 1) {
+        return; // CODE_INVALID_SIZE;
+    }
 
     self->surface->fill_rect(self->surface, x, y, w, h, color);
 }
@@ -76,49 +90,14 @@ void canvas_fill(canvas_t *self, color_t color) {
 void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color) {
     if (self->surface == NULL) return;
 
-    // dim_t width = rect_width(&self->surface->rect);
-    // if((x >= self->surface->rect.br.x) || (y >= self->surface->rect.tl.y))
-    //     return;
-    // if((x + w - 1) >= width)
-    //     w = width - x;
-
-    self->surface->fill_rect(self->surface, x, y, w, 1, color);
+    canvas_fill_rect(self, x, y, w, 1, color);
 }
 
 void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color){
     if (self->surface == NULL) return;
     
-
-    // dim_t height = rect_height(&self->surface->rect);
-
-    // if((x >= _width) || (y >= _height))
-    //     return;
-    // if((y + h - 1) >= _height)
-    //     h = _height - y;
-
-    self->surface->fill_rect(self->surface, x, y, 1, h, color);
-    // hi = color >> 8; lo = color;
-    // setAddrWindow(x, y, x, y + h - 1);
-    // tft_dc_high();
-    // tft_cs_low();
-    // while (h--) {
-    //     spiwrite(hi);
-    //     spiwrite(lo);
-    // }
-    // tft_cs_high() ; 
+    canvas_fill_rect(self, x, y, 1, h, color);
 }
-
-// void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
-//     if (self->surface == NULL) return;
-    
-//     self->surface->fill_rect(self->surface, x, y, w, h, color);
-    
-// //   int16_t i;
-// //   for (i = x; i < x + w; i++) {
-// //     canvas_draw_vline(self, i, y, h, color);
-// //   }
-// }
-
 
 void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color) {
     if (self->surface == NULL) return;

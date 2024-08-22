@@ -7,6 +7,8 @@
 #include "t3/gui/drawing.h"
 
 
+struct __display;
+struct __frame_buf;
 
 typedef uint16_t display_dim_t;
 
@@ -21,3 +23,7 @@ typedef enum {
     DISPLAY_ROTATION_180 = 2,
     DISPLAY_ROTATION_270 = 3,
 } display_rotation_t;
+
+typedef struct {
+    
+} display_ram_t;

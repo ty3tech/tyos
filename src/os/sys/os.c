@@ -269,6 +269,7 @@ code_t os_init(proc_handler_t main_exit) {
 
     debug("initializing board");
     sys.board = board_create();
+    BOARD_INST = sys.board;
 
 #if CFG(SYSCOMM_ENABLED)
     syscomm_init(&sys.comm);

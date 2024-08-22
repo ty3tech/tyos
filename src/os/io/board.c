@@ -9,8 +9,17 @@
 #include "t3/log.h"
 
 
+board_t *BOARD_INST = NULL;
+
 
 //**** BOARD FUNCTIONS ****//
+board_t *board_get_inst() {
+    if (BOARD_INST == NULL) {
+        error(CODE_NULL_REF, "BOARD_INST has not been set");
+    }
+    return BOARD_INST;
+}
+
 board_t *board_create() {
     return hal_board_create();
 }

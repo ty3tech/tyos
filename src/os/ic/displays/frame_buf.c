@@ -1,91 +1,236 @@
 #include "t3/ic/displays/frame_buf.h"
+#include "t3/ic/displays/display.h"
 
 
 static byte_t __px_buf[4] = {0,0,0,0};
 static len_t __buf_len;
 static len_t __px_cnt;
 static len_t __bits_per_px;
+static dim_t __total_px;
+static pt1_t __px_offset;
 
-static void __frame_buf_write_px(frame_buf_t *self, pt1_t x, pt1_t y, color_t color) {
-    drawing_surface_t *surface = &self->surface;
-    surface->draw_px(surface, x, y, color);
 
-}
 
 void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width, pt1_t height) {
-    bin_writer_select(&self->writer, rect_width(&self->surface.rect), self->bytes_per_px, (databounds_t) {
-        .xoffset = x0,
-        .yoffset = y0,
-        .width = width,
-        .height = height,
-        .bounds_behavior = DATABOUNDS_ERROR
-    });
+    if (self->bytes_per_px < 0) {
+        // TODO: this assumes ram is storead in "COL/PAGE" order, where there is a column per 
+        // horizontal px, and a pager per 8 vertical px. This is the case for most displays
+        // but maybe not all? if not, this will need to be adjusted and a parameter will
+        // need to be set to indicate the order of bits, i.e. COL_PAGE vs ROW_PAGE
+        bin_writer_select(&self->writer, rect_width(&self->surface.rect), 1, (databounds_t) {
+            .xoffset = x0,
+            .yoffset = y0 / (-self->bytes_per_px),
+            .width = width,
+            .height = height / (-self->bytes_per_px),
+            .bounds_behavior = DATABOUNDS_ERROR
+        });
+    } else {
+        bin_writer_select(&self->writer, rect_width(&self->surface.rect), self->bytes_per_px, (databounds_t) {
+            .xoffset = x0,
+            .yoffset = y0,
+            .width = width,
+            .height = height,
+            .bounds_behavior = DATABOUNDS_ERROR
+        });
+    }
 }
 
 static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
     frame_buf_t *self = surface->impl;
-    if (x >= rect_width(&surface->rect) || y >= rect_height(&surface->rect) ||
-        x < 0 || y < 0) {
-        return CODE_OUT_OF_BOUNDS;
-    }
 
-    __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
-    __frame_buf_set_addr_win(self, x, y, 1, 1);
-    bin_fill_selection(&self->writer, __px_buf, __buf_len);
+    bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+
+    if (bitdepth == 1) {
+        // TODO: this makes big assumptions about the ram format of the display
+        // currently this assumes "Vertical Addressimg Mode" in the way that it works
+        // for the ssd1309. This may not be the case for all displays, and this will
+        // need to be adjusted and a parameter will need to be set to indicate
+        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
+        divmodu32_result_t divmod = divmodu32(y, 8);
+        pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
+        byte_t px_data = self->writer.data->buf[buf_index];
+
+        if (color_meets_mono_threshold(color)) {
+            px_data |= (0x01 << divmod.remainder);
+        } else {
+            px_data &= ~(0x01 << divmod.remainder);
+        }
+
+        self->writer.data->buf[buf_index] = px_data;
+    } else if (bitdepth < 8) {
+        // TODO: COLOR_MODE_GRAY111
+    } else {
+        if (__bits_per_px % 8 > 0) {
+            // TODO: COLOR_MODE_RGB444, etc.
+        } else {
+            // good ol fashioned 8-bit-based color
+            __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+            __frame_buf_set_addr_win(self, x, y, 1, 1);
+            bin_fill_selection(&self->writer, __px_buf, __buf_len);
+        }
+    }
     
     return CODE_SUCCESS;
 }
 
 static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
     frame_buf_t *self = surface->impl;
+
+    bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+    __total_px = w * h;
+    __px_offset = 0;
     
-    // TODO: account for scrolling here? if drawing off-canvas?
-
-    if ((x >= rect_width(&surface->rect)) || (y >= rect_height(&surface->rect))) {
-        // if rect starts off canvas, then the entire thing will be off screen
-        return CODE_OUT_OF_BOUNDS;
+    if (bitdepth == 0) {
+        return CODE_INVALID_ARGS;
     }
+    
+    if (bitdepth == 1) {
+        // TODO: this makes big assumptions about the ram format of the display
+        // currently this assumes "Vertical Addressimg Mode" in the way that it works
+        // for the ssd1309. This may not be the case for all displays, and this will
+        // need to be adjusted and a parameter will need to be set to indicate
+        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
+        divmodu32_result_t divmod = divmodu32(y, 8);
+        pt1_t ybyte_start = divmod.quotient;
+        pt1_t ybit_start = divmod.remainder;
+        divmod = divmodu32(y + (h - 1), 8);
+        pt1_t ybyte_end = divmod.quotient;
+        pt1_t ybit_end = divmod.remainder;
 
-    // if rect is partially visible, crop it to only the visible rectangle
-    if ((x + (w - 1)) >= rect_width(&surface->rect)) {
-        w = rect_width(&surface->rect) - x;
-    } else if (x < 0) {
-        w += x;
-        x = 0;
+        byte_t px_data = 0;
+        pt1_t bit = 0, bit_start = 0, bit_end = 0;
+        bool is_color = color_meets_mono_threshold(color);
+
+        pt1_t buf_index, y_start_index, x_start_index, bx, by;
+
+        for (bx = x; bx < (x + w); bx++) {
+            for (by = ybyte_start; by <= ybyte_end; by++) {
+                buf_index = (bx * (self->height / 8)) + by;
+
+                bit_start = by == ybyte_start ? ybit_start : 0;
+                bit_end = by == ybyte_end ? ybit_end : 8;
+
+                // start with the current data in the frame buffer to blend in the new color
+                px_data = self->writer.data->buf[buf_index];
+
+                for (bit = bit_start; bit < bit_end; bit++) {
+                    if (is_color) {
+                        px_data |= (0x01 << bit);
+                    } else {
+                        px_data &= ~(0x01 << bit);
+                    }
+                }
+                
+                // write the new color data back to the frame buffer
+                self->writer.data->buf[buf_index] = px_data;
+            }
+        }
+    } else if (bitdepth < 8) {
+        // TODO: COLOR_MODE_GRAY111
+        // the below code was a first attempt at generic bitmask coloring
+        // it did not work for 1-bit color, and may not work for others
+        // leaving in place for a reference
+
+
+        // memset(__px_buf, 0, 4);
+        // byte_t first_px, last_px;
+        // int16_t buf_start_index = -1, buf_end_index = -1;
+
+        // // see if we're starting offset from the beginning of a byte
+        // pt1_t px_start = y % 8; // 8 px per 'row' (page)
+        // if (px_start > 0) {
+        //     // if we're starting offset from the beginning of a byte, fill the offset bits
+        //     // with their current values from the frame buffer
+        //     buf_start_index = ((y / 8) * self->width) + x;
+        //     for (uint16_t i = 0; i < px_start; i++) {
+        //         __px_buf[0] |= ((self->writer.data->buf[buf_start_index] >> i) & 0x01);
+        //     }
+
+        //     __buf_len = color_pack_bytes(&color, surface->color_mode, 8, px_start, &__px_offset, __px_buf);
+        //     // __total_px -= px_start;
+        //     first_px = __px_buf[0];
+        //     // self->writer.data->buf[buf_start_index] = __px_buf[0];
+        // } else {
+        //     first_px = color.color32 > 0 ? 0xff : 0x00;
+        // }
+        
+        // // __buf_len = color_pack_bytes(&color, surface->color_mode, __total_px, 0, &__px_offset, __px_buf);
+
+        // // see if we're ending offset from the end of a byte
+        // pt1_t px_end = __total_px % 8; // 8 px per 'row' (page)
+        // if (px_end % 8 > 0) {
+        //     __px_offset = __total_px - px_end;
+        //     __buf_len = color_pack_bytes(&color, surface->color_mode, __total_px, 0, &__px_offset, __px_buf);
+
+        //     // last px is not a full byte, pad it and re-write
+        //     buf_end_index = (((y + h) / 8) * self->width) + (x + w);
+        //     for (uint16_t i = px_end; i < 8; i++) {
+        //         __px_buf[__buf_len - 1] |= ((self->writer.data->buf[buf_end_index] >> i) & 0x01);
+        //     }
+        //     last_px = __px_buf[__buf_len - 1];
+        // } else {
+        //     last_px = color.color32 > 0 ? 0xff : 0x00;
+        // }
+        
+        // // fill the entire selection with the color
+        // color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+        // bin_fill_selection(&self->writer, __px_buf, 1);
+
+        // // then re-color the first and last px to blend with the existing color
+        // if (buf_start_index >= 0) {
+        //     self->writer.data->buf[buf_start_index] = first_px;
+        // }
+        // if (buf_end_index >= 0) {
+        //     self->writer.data->buf[buf_end_index] = last_px;
+        // }
+    } else {
+        __frame_buf_set_addr_win(self, x, y, w, h);
+
+        if (__bits_per_px % 8 > 0) {
+            // pixels do not fit evenly into bytes. they must be packed across multiple,
+            // or the last byte must be padded with zeros
+            // TODO: COLOR_MODE_RGB444
+        } else {
+            // pixels fit evenly into bytes
+            // no need to re-write the last byte(s)
+            __buf_len = color_pack_bytes(&color, surface->color_mode, __total_px, 0, &__px_offset, __px_buf);
+            bin_fill_selection(&self->writer, __px_buf, __buf_len);
+        }
     }
-    if ((y + (h - 1)) >= rect_height(&surface->rect)) {
-        h = rect_height(&surface->rect) - y;
-    } else if (y < 0) {
-        h += y;
-        y = 0;
-    }
-
-    // if  rect has no dimension after adjustments, then ignore it
-    if (w < 1 || h < 1) {
-        return CODE_INVALID_SIZE;
-    }
-
-    __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
-
-    __frame_buf_set_addr_win(self, x, y, w, h);
-
-    bin_fill_selection(&self->writer, __px_buf, __buf_len);
 
     return CODE_SUCCESS;
 }
 
+code_t frame_buf_from_display(frame_buf_t *self, struct __display *display) {
+    code_t result = frame_buf_init(self, display->width, display->height, display->surface.color_mode, display->rotation);
+    self->display = display;
+    // TODO: hook to rotation_changed event
+    return result;
+}
 
-void frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height, color_mode_t color_mode, display_rotation_t rotation) {
+code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height, 
+    color_mode_t color_mode, display_rotation_t rotation) {
     self->width = width;
     self->height = height;
     self->dma = NULL;
+    self->display = NULL;
 
-    bitdepth_t depth = color_mode_bit_depth(color_mode);
-    divmodu32_result_t divmod = divmodu32(depth, 8);
-    self->bytes_per_px = divmod.quotient + (divmod.remainder ? 1 : 0);
-    len_t __buf_len = self->bytes_per_px * width * height;
+    bitdepth_t depth = color_mode_bitdepth(color_mode);
+    dim_t total_px = width * height;
+    len_t buf_len;
 
-    bin_writer_init(&self->writer, bytes_alloc(__buf_len), __buf_len, DATABOUNDS_ERROR);
+    if (depth < 8) {
+        divmodu32_result_t divmod = divmodu32(8, depth);
+        // -bytes_per_px means px_per_byte
+        self->bytes_per_px = -divmod.quotient; 
+        buf_len = total_px / -self->bytes_per_px;
+    } else {
+        divmodu32_result_t divmod = divmodu32(depth, 8);
+        self->bytes_per_px = divmod.quotient + (divmod.remainder ? 1 : 0);
+        buf_len = self->bytes_per_px * total_px;
+    }
+    
+    bin_writer_init(&self->writer, bytes_alloc(buf_len), buf_len, DATABOUNDS_ERROR);
     
     drawing_surface_init(&self->surface, rect2(0, 0, width, height), color_mode,
         __frame_buf_draw_px, __frame_buf_fill_rect);
@@ -93,8 +238,9 @@ void frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height
     self->surface.impl = self;
 
     frame_buf_set_rotation(self, rotation);
-}
 
+    return CODE_SUCCESS;
+}
 
 void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
     self->rotation = rotation;
@@ -105,11 +251,55 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
     }
 }
 
-void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma) {
-    if (self->dma != NULL) {
-        // TODO: release previous dma channel
+static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
+    frame_buf_t *self = (frame_buf_t *)state;
+
+    frame_buf_write_to_display(self, self->display);
+}
+
+code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
+    code_t result = board_claim_available_dma_ch(board_get_inst(), &self->dma);
+
+    dma_periph_type_t dma_src_type;
+    void *dma_src;
+
+    if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
+        self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        spi_t *spi = self->display->bus.impl;
+        dma_src_type = DMA_PERIPH_SPI; 
+        dma_src = &spi->inst_num;
+    } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
+        self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
+        i2c_t *i2c = self->display->bus.impl;
+        dma_src_type = DMA_PERIPH_I2C;
+        dma_src = &i2c->inst_num;
+    } else {
+        return CODE_INVALID_ARGS;
     }
+
+    dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
+        dma_src_type, dma_src, DMA_WORD_SIZE_8, self->writer.data->size, NULL);
+    frame_buf_set_dma(self, self->dma, auto_update);
+}
+
+void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) {
+    if (self->dma != NULL && self->dma != dma) {
+        // TODO: release previous dma channel
+        dma_ch_irq_set_enabled(self->dma, false);
+        event_manager_unsubscribe(&dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished);
+    }
+
     self->dma = dma;
+    // TODO: make configurable
+    if (auto_update) {
+        if (self->display == NULL) {
+            error(CODE_NULL_REF, "fram_buf cannot auto-update without display being set");
+        } else {
+            dma_ch_irq_set_enabled(self->dma, true);
+            event_manager_subscribe(&dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, self);
+            frame_buf_write_to_display(self, self->display);
+        }
+    }
 }
 
 code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
@@ -120,10 +310,9 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
         rect_height(&self->surface.rect));
     
     if (SUCCESS) {
-        // enable data mode
-        display_bus_write_data(&display->bus, NULL, 0);
-        
         if (self->dma != NULL) {
+            // enable data mode
+            display_bus_write_data(&display->bus, NULL, 0);
             result = dma_ch_start(self->dma);
         } else {
             result = display_bus_write_data(&display->bus, self->writer.data->buf, self->writer.data->size);

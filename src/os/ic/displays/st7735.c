@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include "t3/ic/displays/st7735.h"
+#include "t3/ic/displays/frame_buf.h"
 #include "t3/time.h"
 #include "t3/io/pins.h"
 #include "t3/io/board.h"
@@ -189,17 +190,17 @@ static code_t __st7735_display_set_addr_win(display_t *display, display_dim_t x0
     return CODE_SUCCESS;
 }
 
-code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t width,
+// static code_t __st7735_create_frame_buf(frame_buf_t *frame_buf, display_t *display, rect2_t rect) {
+//     st7735_t *self = display->impl;
+//     return frame_buf_init(frame_buf, display->width, display->height, display->surface.color_mode, display->rotation);
+// }
+
+code_t st7735_init(st7735_t *self, display_dim_t width,
     display_dim_t height, display_rotation_t r, spi_t *spi, io_pin_t *dc, 
     io_pin_t *rst, io_pin_t *blk) {
     validate(spi != NULL);
     validate(dc != NULL);
 
-    self->base.impl = self;
-    self->pcb_type = pcb_type;
-    self->dc = dc;
-    self->spi = spi;
-    self->rst = rst;
 
     spi->config.baudrate = 1000000; // 1Mhz
     spi->config.phase = SPI_PHASE_0;
@@ -234,7 +235,7 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
 
     color_modes_t supported_color_modes = {
         .modes = (color_mode_t[]){
-            COLOR_MODE_RGB111,
+            COLOR_MODE_GS111,
             COLOR_MODE_RGB444,
             COLOR_MODE_RGB565,
             COLOR_MODE_RGB666,
@@ -243,7 +244,9 @@ code_t st7735_init(st7735_t *self, st7735_pcb_type_t pcb_type, display_dim_t wid
     };
 
     display_init(&self->base, self, width, height, supported_color_modes, COLOR_MODE_RGB565, 
-        DISPLAY_BUS_INTERFACE_SPI4, spi, dc, rst);
+        DISPLAY_BUS_INTERFACE_SPI4, spi, dc, rst,
+        __st7735_display_set_addr_win,
+        NULL);
 
     self->base.madctl.rgb = true; // RGB format
     self->base.madctl.ml = false; // vsync top to bottom
@@ -320,50 +323,51 @@ void __st7735_invert_display(st7735_t *self, bool invert) {
 
 // TODO: display scrolling
 #ifdef TFT_ENABLE_SCROLL
-void __st7735_set_scroll_def(st7735_t *self, uint8_t top_fix_height, uint8_t bottom_fix_height, bool _scroll_direction) {
-    uint8_t scroll_height;
-    scroll_height = self->base.height - top_fix_height - bottom_fix_height;
-    __st7735_write_cmd(self, ST7735_VSCRDEF);
-    __st7735_write_byte(self, 0x00);
-    __st7735_write_byte(self, top_fix_height);
-    __st7735_write_byte(self, 0x00);
-    __st7735_write_byte(self, scroll_height);
-    __st7735_write_byte(self, 0x00);
-    __st7735_write_byte(self, bottom_fix_height);
-    __st7735_write_cmd(self, ST7735_MADCTL);
-    if (_scroll_direction) {
-        if(self->pcb_type == 0){
-            __st7735_write_byte(self, 0xD8);
-        }
-        if(self->pcb_type == 1){
-            __st7735_write_byte(self, 0xD0);
-        }
-        if(self->pcb_type == 2){
-            __st7735_write_byte(self, 0x18);
-        }
-    } else {
-        if (self->pcb_type == 0){
-            __st7735_write_byte(self, 0xC8);
-        }
-        if (self->pcb_type == 1){
-            __st7735_write_byte(self, 0xC0);
-        }
-        if (self->pcb_type == 2){
-            __st7735_write_byte(self, 0x08);
-        }
-    }
-}
+// void __st7735_set_scroll_def(st7735_t *self, uint8_t top_fix_height, uint8_t bottom_fix_height, bool _scroll_direction) {
+//     uint8_t scroll_height;
+//     scroll_height = self->base.height - top_fix_height - bottom_fix_height;
+//     __st7735_write_cmd(self, ST7735_VSCRDEF);
+//     __st7735_write_byte(self, 0x00);
+//     __st7735_write_byte(self, top_fix_height);
+//     __st7735_write_byte(self, 0x00);
+//     __st7735_write_byte(self, scroll_height);
+//     __st7735_write_byte(self, 0x00);
+//     __st7735_write_byte(self, bottom_fix_height);
+//     __st7735_write_cmd(self, ST7735_MADCTL);
+//     if (_scroll_direction) {
+//         if(self->pcb_type == 0){
+//             __st7735_write_byte(self, 0xD8);
+//         }
+//         if(self->pcb_type == 1){
+//             __st7735_write_byte(self, 0xD0);
+//         }
+//         if(self->pcb_type == 2){
+//             __st7735_write_byte(self, 0x18);
+//         }
+//     } else {
+//         if (self->pcb_type == 0){
+//             __st7735_write_byte(self, 0xC8);
+//         }
+//         if (self->pcb_type == 1){
+//             __st7735_write_byte(self, 0xC0);
+//         }
+//         if (self->pcb_type == 2){
+//             __st7735_write_byte(self, 0x08);
+//         }
+//     }
+// }
 
-void __st7735_vertical_scroll(st7735_t *self, uint8_t _vsp) {
-    __st7735_write_cmd(self, ST7735_VSCRSADD);
-    __st7735_write_byte(self, 0x00);
-    __st7735_write_byte(self, _vsp);
-}
+// void __st7735_vertical_scroll(st7735_t *self, uint8_t _vsp) {
+//     __st7735_write_cmd(self, ST7735_VSCRSADD);
+//     __st7735_write_byte(self, 0x00);
+//     __st7735_write_byte(self, _vsp);
+// }
+
+// void __st7355_normal_display(st7735_t *self) {
+//     __st7735_write_cmd(self, ST7735_NORON);
+// }
+
 #endif
-
-void __st7355_normal_display(st7735_t *self) {
-    __st7735_write_cmd(self, ST7735_NORON);
-}
 
 static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool send_cmd) {
     self->base.rotation = r % 4;

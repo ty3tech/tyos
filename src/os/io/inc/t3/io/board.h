@@ -9,7 +9,7 @@
 #include "t3/hal/claims.h"
 
 
-
+extern board_t *BOARD_INST;
 
 
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out);
@@ -19,7 +19,7 @@ len_t hw_claims_available_count(hw_claims_t *claims);
 len_t hw_claims_consumed_count(hw_claims_t *claims);
 void hw_claims_print(hw_claims_t *claims, bool claimed, bool available);
 
-
+board_t *board_get_inst();
 board_t *board_create();
 code_t board_init(board_t *board, bool init_gpio);
 cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num);

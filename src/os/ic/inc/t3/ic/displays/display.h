@@ -7,15 +7,12 @@
 #include "t3/stream.h"
 #include "t3/ic/displays/display_bus.h"
 
-struct __display;
 
 
 typedef bool (*display_caps_t)(struct __display *display);
 
 extern const display_caps_t display_caps_true;
 extern const display_caps_t display_caps_false;
-
-
 
 
 
@@ -45,7 +42,6 @@ typedef struct {
 
 typedef struct __display {
     drawing_surface_t surface;
-    drawing_surface_t *buf;
     display_bus_t bus;
     display_dim_t width;
     display_dim_t height;
@@ -60,6 +56,7 @@ typedef struct __display {
     // code_t (*write_cmd)(struct __display *display, void *cmd, len_t len);
     // code_t (*write_data)(struct __display *display, void *data, len_t len);
     code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
+    code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display);
     display_caps_t can_scroll;
     display_caps_t can_rotate;
     display_caps_t can_set_backlight;
@@ -73,7 +70,9 @@ typedef struct __display {
 
 void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim_t height, 
     color_modes_t supported_color_modes, color_mode_t default_color_mode,
-    display_bus_interface_t bus_interface, void *bus_impl, io_pin_t *dc, io_pin_t *rst);
+    display_bus_interface_t bus_interface, void *bus_impl, io_pin_t *dc, io_pin_t *rst,
+    code_t (*set_addr_win)(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h),
+    code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display));
 drawing_surface_t *display_get_surface(display_t *self);
 drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);

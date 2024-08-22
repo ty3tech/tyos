@@ -30,6 +30,7 @@ typedef enum {
 typedef struct __sys {
     // mcu_t *mcu;
     system_id_t id;
+    // TODO: this shouldn't be a pointer, the impl can be but the sys ref should live here
     board_t *board;
     stopwatch_t clk;
     os_state_t state;

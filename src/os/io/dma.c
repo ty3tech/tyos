@@ -123,8 +123,12 @@ bool dma_ch_busy(dma_channel_t *self) {
 }
 
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
-    if (self->irq != NULL) {
-        // irq is already set. verify if it's still viable and use it instead
+    if (enabled && self->irq != NULL) {
+        // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
+        error(CODE_ALREADY_INITIALIZED, "dma_ch%u irq_inst%u is already initialized", self->channel, self->irq->inst_num);
+    } else if (!enabled && self->irq == NULL) {
+        // no irq is set. can still ensure it's disabled at the hw level but we shouldn't be reaching this
+        error(CODE_NULL_REF, "dma_ch%u irq_inst is already uninitialized", self->channel);
     }
 
     inst_num_t irq_inst;
