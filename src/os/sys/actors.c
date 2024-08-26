@@ -98,7 +98,7 @@ static void *__usr_queue_src_handler(event_t *event, void *sender, void *args, v
 static void __hw_queue_add_irq_src(actor_queue_t *queue, irq_t *irq, irq_flags_tr flag, irq_event_t *irq_event) {
     if (flag == IRQ_FLAG_NONE || has_flags(irq->flags, flag)) {
         event_t *event = event_manager_add_event(&irq->events, irq_event);
-        debug_name_setf(event->name, "irq[%i]event[%i]", irq->inst_num, *irq_event);
+        debug_name_setf(event, "irq[%i]event[%i]", irq->inst_num, *irq_event);
         hashtable_insert(&__queue_src_map, event, queue);
         event_manager_subscribe(&irq->events, irq_event, __hw_queue_src_handler, queue);
     }

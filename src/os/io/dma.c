@@ -45,6 +45,15 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->impl = spi;
         periph->stream = &spi->stream;
         periph->auto_increment = false;
+    } else if (periph->type == DMA_PERIPH_I2C) {
+        i2c_dev_t *i2c_dev = (i2c_dev_t*)id;
+        i2c_t *i2c = i2c_dev->i2c;
+        if (!__validate_inst_num(i2c->inst_num, board->i2c_bus_cnt)) {
+            return error(CODE_INVALID_PARAM, "invalid i2c inst_num: %i", i2c->inst_num);
+        }
+        periph->impl = i2c_dev;
+        periph->stream = &i2c_dev->stream;
+        periph->auto_increment = false;
     } else if (periph->type == DMA_PERIPH_ADC) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->adc_pin_cnt)) {

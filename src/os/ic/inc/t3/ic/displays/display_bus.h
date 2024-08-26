@@ -2,36 +2,157 @@
 
 
 #include "t3/ic/displays/core.h"
+#include "t3/time.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
+#include "t3/io/i2c.h"
 
+
+typedef enum {
+    DBUS_OP_BEGIN_SEQ,
+    DBUS_OP_END_SEQ,
+    DBUS_OP_CMD,
+    DBUS_OP_ARG,
+    DBUS_OP_DATA,
+    DBUS_OP_DLY,
+    DBUS_OP_DATA_ARG,
+    DBUS_OP_PIN_HIGH,
+    DBUS_OP_PIN_LOW,
+    DBUS_OP_ACTIVE,
+    DBUS_OP_INACTIVE,
+} dbus_op_t;
+
+#define DBUS_C(cmd) (DBUS_OP_CMD), (cmd)
+#define DBUS_CA(cmd, a0) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0)
+#define DBUS_CAA(cmd, a0, a1) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1)
+#define DBUS_CAAA(cmd, a0, a1, a2) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2)
+#define DBUS_CAAAA(cmd, a0, a1, a2, a3) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2), (DBUS_OP_ARG), (a3)
+#define DBUS_D1(d0) (DBUS_OP_DATA), (d0)
+#define DBUS_D2(d0, d1) (DBUS_OP_DATA), (d0), (d1)
+#define DBUS_D3(d0, d1, d2) (DBUS_OP_DATA), (d0), (d1), (d2)
+#define DBUS_D(...) (DBUS_OP_DATA), __VA_ARGS__
+
+#define DBUS_BEGIN_SEQ() (DBUS_OP_BEGIN_SEQ)
+#define DBUS_END_SEQ() (DBUS_OP_END_SEQ)
+#define DBUS_DLY(ms) (DBUS_OP_DLY), (ms)
+#define DBUS_PIN_HIGH(pin) (DBUS_OP_PIN_HIGH), (pin)
+#define DBUS_PIN_LOW(pin) (DBUS_OP_PIN_LOW), (pin)
+#define DBUS_PIN_SET(pin, value) (value ? DBUS_OP_PIN_HIGH : DBUS_OP_PIN_LOW), (pin)
+#define DBUS_PIN_ACTIVE(pin) (DBUS_OP_ACTIVE), (pin)
+#define DBUS_PIN_INACTIVE(pin) (DBUS_OP_INACTIVE), (pin)
+
+#define DBUS_PINS_RST 0
+
+#define DBUS_PINS_SPI_CS 1
+
+#define DBUS_PINS_SPI4_RST DBUS_PINS_RST
+#define DBUS_PINS_SPI4_CS DBUS_PINS_SPI_CS
+#define DBUS_PINS_SPI4_DC 2
+#define DBUS_PINS_SPI4_COUNT 3
+
+#define DBUS_PINS_SPI3_RST DBUS_PINS_RST
+#define DBUS_PINS_SPI3_CS DBUS_PINS_SPI_CS
+#define DBUS_PINS_SPI3_COUNT 2
+
+#define DBUS_PINS_I2C_RST DBUS_PINS_RST
+#define DBUS_PINS_I2C_COUNT 1
+
+#define DBUS_PINS_MAX_COUNT 3
+
+#define DBUS_PINS_SPI_CS_ACTIVE 0
+#define DBUS_PINS_SPI_CS_INACTIVE 1
+#define DBUS_PINS_SPI4_DC_CMD_MODE 0
+#define DBUS_PINS_SPI4_DC_DATA_MODE 1
+#define DBUS_PINS_RST_ACTIVE 0
+#define DBUS_PINS_RST_INACTIVE 1
+
+typedef enum {
+    DBUS_PIN_TYPE_RST,
+    DBUS_PIN_TYPE_CS,
+    DBUS_PIN_TYPE_DC
+} dbus_pin_type_t;
 
 typedef enum {
     DISPLAY_BUS_INTERFACE_SPI4,
     DISPLAY_BUS_INTERFACE_SPI3,
     DISPLAY_BUS_INTERFACE_I2C,
     DISPLAY_BUS_INTERFACE_I2C_HS,
+    DISPLAY_BUS_INTERFACE_PARALLEL6800,
+    DISPLAY_BUS_INTERFACE_PARALLEL8080,
     DISPLAY_BUS_INTERFACE_CUSTOM
 } display_bus_interface_t;
 
+typedef const byte_t *display_bus_seq_t;
 
+typedef enum {
+    DBUS_SEQ_NONE,
+    DBUS_SEQ_INIT,
+    DBUS_SEQ_RESET,
+    DBUS_SEQ_SELECT,
+    DBUS_SEQ_DESELECT,
+    DBUS_SEQ_CMD_MODE,
+    DBUS_SEQ_DATA_MODE,
+    DBUS_SEQ_SET_WIN_ADDR,
+    DBUS_SEQ_CUSTOM
+} dbus_seq_type_t;
+
+// TODO: instead of bus_interface, driver should have supported_interfaces
+// and the selected interface lives on the display_bus
+typedef struct {
+    debug_name();
+    display_dim_t width;
+    display_dim_t height;
+    display_bus_seq_t init_seq;
+    display_bus_seq_t set_win_addr_seq;
+    display_bus_seq_t reset_seq;
+    display_bus_seq_t select_seq;
+    display_bus_seq_t deselect_seq;
+    display_bus_seq_t data_mode_seq;
+    display_bus_seq_t cmd_mode_seq;
+    color_modes_t supported_color_modes;
+    color_mode_t default_color_mode;
+    display_bus_interface_t bus_interface;
+    void *bus_impl;
+    uint32_t max_speed_hz;
+    io_pin_t **pins;
+} display_driver_t;
 
 typedef struct {
-    display_bus_interface_t interface;
-    void *impl;
-    io_pin_t *dc;
-    io_pin_t *rst;
-    bool cmd_mode;
-    bool cs_mode;
-    bool rst_mode;
+    io_pin_t *pin;
+    bool active_low;
+} display_bus_pin_t;
+
+// TODO: interface and impl should live here and not in the driver
+typedef struct {
+    display_driver_t *driver;
+    // display_bus_interface_t interface;
+    // void *impl;
+    // io_pin_t *dc;
+    // io_pin_t *rst;
+    // bool cmd_mode;
+    // bool cs_mode;
+    // bool rst_mode;
+    // uint16_t rst_interval_ms;
 } display_bus_t;
 
+typedef struct {
+    bool cmd_mode_high;
+    bool cs_mode_high;
+    bool rst_mode_high;
+} display_bus_init_params_t;
 
-void display_bus_init(display_bus_t *self, display_bus_interface_t interface, void *impl, io_pin_t *dc, io_pin_t *rst);
-code_t display_bus_write_cmd(display_bus_t *self, void *cmd, len_t len);
+
+void display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params);
+// void display_bus_init2(display_bus_t *self, display_bus_interface_t interface, 
+//     void *impl, uint32_t max_speed_hz, io_pin_t *dc, io_pin_t *rst);
+// code_t display_bus_write_seq(display_bus_t *self, byte_t *seq);
+// code_t display_bus_write_cmd(display_bus_t *self, void *cmd, len_t len);
+// code_t display_bus_write_cmd_byte(display_bus_t *self, byte_t cmd);
 code_t display_bus_write_data(display_bus_t *self, void *data, len_t len);
-void display_bus_select(display_bus_t *self, bool selected);
-void display_bus_data_mode(display_bus_t *self);
-void display_bus_cmd_mode(display_bus_t *self);
+// code_t display_bus_write_data_byte(display_bus_t *self, byte_t data);
+// void display_bus_select(display_bus_t *self, bool selected);
+// void display_bus_data_mode(display_bus_t *self);
+// void display_bus_cmd_mode(display_bus_t *self);
 code_t display_bus_reset(display_bus_t *self);
+code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args);
 

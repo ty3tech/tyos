@@ -21,6 +21,11 @@ typedef enum {
     FREQ_PREC_GHZ = 1000000000,
 } freq_prec_t;
 
+#define GHZ(n) (n * FREQ_PREC_GHZ)
+#define MHZ(n) (n * FREQ_PREC_MHZ)
+#define KHZ(n) (n * FREQ_PREC_KHZ)
+#define HZ(n) (n * FREQ_PREC_HZ)
+
 typedef struct {
     freq_base_t base;
     freq_prec_t prec;

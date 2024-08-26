@@ -260,25 +260,26 @@ static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, 
 code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
     code_t result = board_claim_available_dma_ch(board_get_inst(), &self->dma);
 
-    dma_periph_type_t dma_src_type;
-    void *dma_src;
+    dma_periph_type_t dma_dest_type;
+    void *dma_dest;
 
-    if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
-        self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_t *spi = self->display->bus.impl;
-        dma_src_type = DMA_PERIPH_SPI; 
-        dma_src = &spi->inst_num;
-    } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
-        self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
-        i2c_t *i2c = self->display->bus.impl;
-        dma_src_type = DMA_PERIPH_I2C;
-        dma_src = &i2c->inst_num;
+    if (self->display->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI4 || 
+        self->display->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        spi_t *spi = self->display->driver->bus_impl;
+        dma_dest_type = DMA_PERIPH_SPI; 
+        dma_dest = &spi->inst_num;
+    } else if (self->display->driver->bus_interface == DISPLAY_BUS_INTERFACE_I2C ||
+        self->display->driver->bus_interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
+        i2c_dev_t *i2c_dev = self->display->driver->bus_impl;
+        dma_dest_type = DMA_PERIPH_I2C;
+        dma_dest = i2c_dev;
     } else {
         return CODE_INVALID_ARGS;
     }
 
+    // TODO: DMA_WORD_SIZE?
     dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
-        dma_src_type, dma_src, DMA_WORD_SIZE_8, self->writer.data->size, NULL);
+        dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size, NULL);
     frame_buf_set_dma(self, self->dma, auto_update);
 }
 

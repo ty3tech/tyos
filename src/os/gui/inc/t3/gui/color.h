@@ -36,6 +36,7 @@ typedef enum {
 } bitdepth_t;
 
 typedef enum {
+    COLOR_MODE_UNDEFINED,
     COLOR_MODE_MONO, // 1-bit
     COLOR_MODE_GS111, // 3-bit grayscale
     COLOR_MODE_RGB444, // 12-bit

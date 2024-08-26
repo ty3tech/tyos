@@ -170,7 +170,8 @@
 			"fonts.h": "c",
 			"frame_buf.h": "c",
 			"claims.h": "c",
-			"display_bus.h": "c"
+			"display_bus.h": "c",
+			"ssd1351.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

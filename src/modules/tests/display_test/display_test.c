@@ -1,7 +1,10 @@
 #include "t3/modules/display_test/module.h"
 #include "t3/ic/displays/st7735.h"
 #include "t3/ic/displays/ssd1309.h"
+#include "t3/ic/displays/ssd1306.h"
+#include "t3/ic/displays/ssd1351.h"
 #include "t3/io/spi.h"
+#include "t3/io/i2c.h"
 #include "t3/gui/color.h"
 #include "t3/rand.h"
 #include "t3/io/dma.h"
@@ -12,15 +15,19 @@
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
 
 
-st7735_t st7735;
-ssd1309_t ssd1309;
-display_t *display = NULL;
+// st7735_t st7735;
+// ssd1309_t ssd1309;
+// ssd1309_t ssd1306;
+// ssd1351_t ssd1351;
+display_t display;
 spi_t *spi = NULL;
+i2c_t *i2c = NULL;
+i2c_dev_t ssd1306_i2c;
 canvas_t canvas;
 frame_buf_t frame_buf;
 // font_t *oblique_12pt_font = NULL;
-static bool __use_frame_buf = false;
-static bool __use_dma = true;
+static bool __use_frame_buf = true;
+static bool __use_dma = false;
 static bool __dma_auto_update = false;
 
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state);
@@ -31,41 +38,80 @@ static void __init_comm() {
     // TODO: init comm components, messages, etc.
 }
 
-static void __init_st7735() {
+static void __init_spi() {
     spi = board_get_spi(sys.board, 1);
-    io_pin_t *dc = board_get_pin(sys.board, 12);
-    io_pin_t *rst = board_get_pin(sys.board, 27);
-    io_pin_t *blk = board_get_pin(sys.board, 28);
 
     spi_activate(spi, 
         board_get_pin(sys.board, 15),
         board_get_pin(sys.board, 14),
         NULL,
         board_get_pin(sys.board, 13));
-
-    // st7735_spi_init(&st7735, spi, 14, 15, 13);
-    // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
-    st7735_init(&st7735, 80, 160, 
-        DISPLAY_ROTATION_90, spi, dc, rst, blk);
-
-    st7735_set_backlight(&st7735, 1.0);
-    
-    display = &st7735.base;
 }
 
-static void __init_ssd1309() {
-    spi = board_get_spi(sys.board, 1);
+static void __init_i2c() {
+    i2c = board_get_i2c(sys.board, 1);
+    i2c_activate(i2c,
+        board_get_pin(sys.board, 3),
+        board_get_pin(sys.board, 2));
+}
+
+// 0.96" 80x160 RGB SPI4 waveshare oled
+// static void __init_st7735() {
+//     spi = board_get_spi(sys.board, 1);
+//     io_pin_t *dc = board_get_pin(sys.board, 12);
+//     io_pin_t *rst = board_get_pin(sys.board, 27);
+//     io_pin_t *blk = board_get_pin(sys.board, 28);
+
+//     spi_activate(spi, 
+//         board_get_pin(sys.board, 15),
+//         board_get_pin(sys.board, 14),
+//         NULL,
+//         board_get_pin(sys.board, 13));
+
+//     // st7735_spi_init(&st7735, spi, 14, 15, 13);
+//     // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
+//     st7735_init(&st7735, 80, 160, 
+//         DISPLAY_ROTATION_90, spi, dc, rst, blk);
+
+//     st7735_set_backlight(&st7735, 1.0);
+    
+//     display = &st7735.base;
+// }
+
+// 2.42" 128x64 MONO(white) SPI4 waveshare oled
+// static void __init_ssd1309() {
+//     spi = board_get_spi(sys.board, 1);
+//     io_pin_t *dc = board_get_pin(sys.board, 12);
+//     io_pin_t *rst = board_get_pin(sys.board, 27);
+
+//     spi_activate(spi, 
+//         board_get_pin(sys.board, 15),
+//         board_get_pin(sys.board, 14),
+//         NULL,
+//         board_get_pin(sys.board, 13));
+
+//     ssd1309_init(&ssd1309, 128, 64, DISPLAY_BUS_INTERFACE_SPI4, spi, dc, rst);
+//     display = &ssd1309.base;
+// }
+
+// 0.96" 128x64 MONO(yellow/cyan) I2C waveshare oled
+static void __init_ssd1306() {
+    __init_i2c();
+    i2c_dev_init(&ssd1306_i2c, i2c, 0x3CU, I2C_MODE_SLAVE, I2C_FLAG_NONE);
+
+    display_init_i2c(&display, &display_driver_ssd1306, &ssd1306_i2c, NULL, NULL);
+    
+    // ssd1309_init(&ssd1306, 128, 64, DISPLAY_BUS_INTERFACE_I2C, &ssd1306_i2c, NULL, NULL);
+    // display = &ssd1306.base;
+}
+
+// 1.5" 128x128 RGB SPI4 waveshare OLED
+static void __init_ssd1351() {
+    __init_spi();
+
     io_pin_t *dc = board_get_pin(sys.board, 12);
     io_pin_t *rst = board_get_pin(sys.board, 27);
-
-    spi_activate(spi, 
-        board_get_pin(sys.board, 15),
-        board_get_pin(sys.board, 14),
-        NULL,
-        board_get_pin(sys.board, 13));
-
-    ssd1309_init(&ssd1309, 128, 64, DISPLAY_BUS_INTERFACE_SPI4, spi, dc, rst);
-    display = &ssd1309.base;
+    display_init_spi4(&display, &display_driver_ssd1351, spi, dc, rst, NULL);
 }
 
 code_t display_test_init() {
@@ -74,14 +120,18 @@ code_t display_test_init() {
     
     __init_comm();
 
-    __init_st7735();
+    // __init_st7735();
     // __init_ssd1309();
+    __init_ssd1351();
+    // __init_ssd1306();
 
-    canvas_init(&canvas, &display->surface);
+    // display_init(&display, display_dr)
+
+    canvas_init(&canvas, &display.surface);
     canvas_set_text_wrap(&canvas, TEXT_WRAP_CHAR);
 
     if (__use_frame_buf) {
-        display->create_frame_buf(&frame_buf, display);
+        display.create_frame_buf(&frame_buf, &display);
         // frame_buf_init(&frame_buf, display->width, display->height, display->surface.color_mode, display->rotation);
         
         if (__use_dma) {
@@ -143,7 +193,7 @@ char *words[4] = {
 static void __frame_buf_write() {
     if (__use_frame_buf && !__dma_auto_update) {
         __frame_buf_ready = false;
-        code_t result = frame_buf_write_to_display(&frame_buf, display);
+        code_t result = frame_buf_write_to_display(&frame_buf, &display);
         // result = dma_ch_await(frame_buf_dma, time_convert(10, TIME_PREC_S, TIME_PREC_TICKS));
 
         // if (result != CODE_SUCCESS) {
@@ -185,30 +235,71 @@ static void __test_shapes() {
 
     // pt1_t x = rand_range(0, 100);
     // pt1_t y = rand_range(0, 100);
-    // dim_t w = rand_range(2, 30);
-    // dim_t h = rand_range(2, 30);
+    dim_t w = rand_range(2, 30);
+    dim_t h = rand_range(2, 30);
     // color_t c = color16(rand16());
 
+    dim_t sw = rect_width(&canvas.surface->rect);
+    pt1_t mx = sw / 2;
+    dim_t sh = rect_height(&canvas.surface->rect);
+    pt1_t my = sh / 2;
     
-    canvas_fill_rect(&canvas, 30, 10 + iupdate, 20, 12, rgb16(255, 0, 0));
-    canvas_fill_rect(&canvas, 0, 40 + iupdate, 10, 30, rgb16(0, 0, 255));
+    // rect red - top left moving right
+    w = 20;
+    h = 12;
+    canvas_fill_rect(&canvas, 
+        0 + iupdate, 
+        0, 
+        w, h, rgb16(255, 0, 0));
 
-    canvas_fill_circle(&canvas, rect_height(&canvas.surface->rect) - iupdate, 40, 10, rgb16(0, 255, 0));
+    // rect blue - top right moving down/left
+    w = 10;
+    h = 30;
+    canvas_fill_rect(&canvas, 
+        sw - w - iupdate, 
+        0 + iupdate, 
+        w, h, rgb16(0, 0, 255));
+
+    // circle - bottom left moving right
+    dim_t r = 10;
+    canvas_fill_circle(&canvas, 
+        0 + (r / 2) + iupdate, 
+        sh - (r / 2), 
+        r, rgb16(0, 255, 0));
     
-    canvas_fill_triangle(&canvas, 50 - iupdate, 0, 40 - iupdate, 60, 70 - iupdate, 20, rgb16(255, 0, 255));
-    canvas_draw_triangle(&canvas, 50, 0, 40, 60, 70, 20, rgb16(80, 0, 80));
+    // triangle - center moving left
+    w = 20;
+    h = 40;
+    canvas_fill_triangle(&canvas, 
+        mx - iupdate, my - (h / 2), 
+        mx - (w / 2) - iupdate, my + (h / 2), 
+        mx + (w / 2) - iupdate, my + (h / 2), 
+        rgb16(255, 0, 255));
+    canvas_draw_triangle(&canvas, 
+        mx, my - (h / 2), 
+        mx - (w / 2), my + (h / 2), 
+        mx + (w / 2), my + (h / 2), 
+        rgb16(255, 0, 255));
 
-    canvas_fill_round_rect(&canvas, 100 - iupdate, 10 + iupdate, 50, 50, 8, rgb16(0, 255, 255));
+    // round_rect - bottom right moving up/left
+    canvas_fill_round_rect(&canvas, sw - 40 - iupdate,   
+        sh - 40 - iupdate, 
+        40, 40, 8, rgb16(0, 255, 255));
 
     if (iupdate > rect_height(&canvas.surface->rect)) {
         iupdate = 0;
     }
 
-    iupdate++;
+    // iupdate++;
     __frame_buf_write();
 }
 
 static void __test_rotation() {
+    if (!display.can_rotate(&display)) {
+        error(CODE_UNSUPPORTED, "display driver %s does not support rotation", debug_name_get(display.driver));
+        return;
+    }
+
     canvas_fill(&canvas, color16(0xffff));
 
     color_t colors[4] = {
@@ -223,10 +314,11 @@ static void __test_rotation() {
     for (int r = 0; r < 4; r++) {
         debug("rotation %d", r);
         color = colors[r];
-        st7735_set_rotation(&st7735, r);
+        display.set_rotation(&display, r);
+        // st7735_set_rotation(&st7735, r);
         
-        for (int y = 0; y < rect_height(&display->surface.rect); y++) {
-            for (int x = 0; x < rect_width(&display->surface.rect); x++) {
+        for (int y = 0; y < rect_height(&display.surface.rect); y++) {
+            for (int x = 0; x < rect_width(&display.surface.rect); x++) {
                 canvas_draw_px(&canvas, x, y, color);
                 sleep_us(100);
             }

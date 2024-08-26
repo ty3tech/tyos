@@ -252,11 +252,13 @@ code_t hal_i2c_activate(i2c_t *self) {
     return CODE_SUCCESS;
 }
 
-void hal_i2c_reconfigure(i2c_t *self) {
+code_t hal_i2c_reconfigure(i2c_t *self) {
     // TODO: ensure is_active
     i2c_inst_t *impl = self->impl;
-    i2c_set_baudrate(impl, self->config.baudrate);
+    self->config.baudrate = i2c_set_baudrate(impl, self->config.baudrate);
     i2c_set_slave_mode(impl, self->dev.mode == I2C_MODE_SLAVE, self->dev.addr);
+
+    return CODE_SUCCESS;
 }
 
 

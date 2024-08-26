@@ -20,10 +20,9 @@ static void __init_comm() {
 code_t ina219_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     i2c = board_get_i2c(sys.board, 1);
-    i2c->sda = board_get_pin(sys.board, 14);
-    i2c->scl = board_get_pin(sys.board, 15);
-
-    i2c_activate(i2c);
+    i2c_activate(i2c,
+        board_get_pin(sys.board, 14),
+        board_get_pin(sys.board, 15));
     // ina219_config_t cfg = ina219_default_config(0.1, 0.1);
     ina219_init(&ina219, i2c, 0b1000000, ina219_default_config(0.1, 1.1));
     ina219_set_pga(&ina219, INA219_PGA_DIV1_40MV);

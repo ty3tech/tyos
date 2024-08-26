@@ -199,6 +199,7 @@ typedef struct {
     void *(*alloc)(len_t size);
     void *(*alloc0)(len_t size);
     void (*free)(void *ptr);
+    bool (*try_free)(void *ptr);
     void *(*realloc)(void *ptr, len_t size);
     void *(*realloc0)(void *ptr, len_t size);
     void *(*calloc)(len_t count, len_t size);

@@ -167,7 +167,7 @@ static void **__ht_get_keys(ht *table, ht_entry* entries, size_t capacity) {
 
     if (entry_count != table_len) {
         __ht_get_keys(table, entries, capacity);
-        error(CODE_ERROR, "ht[%s] entry_count=%i, table_len=%i", table->config->name, entry_count, table_len);
+        error(CODE_ERROR, "ht[%s] entry_count=%i, table_len=%i", debug_name_get(table->config), entry_count, table_len);
         for (i = 0; i < entry_count; i++) {
             debug("    key[%d]: %x", i, keys[i]);
         }
@@ -178,7 +178,7 @@ static void **__ht_get_keys(ht *table, ht_entry* entries, size_t capacity) {
 }
 
 static void __validate_table(ht *table, ht_entry* entries, size_t capacity) {
-    debug("ht[%s] table len: %d", table->config->name, table->length);
+    debug("ht[%s] table len: %d", debug_name_get(table->config), table->length);
     void **keys = __ht_get_keys(table, entries, capacity);
     for (int i = 0; i < table->length; i++) {
         debug("    key[%d]: %x", i, keys[i]);
@@ -418,7 +418,7 @@ static void *ht_set_entry(ht *table, void *key, void* value,
             if (__ht_expand(table)) {
                 // TODO: shouldn't reach here, all public methods validate table size and expand before setting...
                 // expand table and retry
-                warn("ht[%s] expanded within set_entry", table->config->name);
+                warn("ht[%s] expanded within set_entry", debug_name_get(table->config));
                 return ht_set_entry(table, key, value, table->entries, table->capacity, allow_overwrite, allow_insert, plen);
             } else {
                 // OOM

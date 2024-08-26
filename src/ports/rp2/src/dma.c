@@ -6,6 +6,7 @@
 #include "t3/io/spi.h"
 #include "hardware/uart.h"
 #include "hardware/spi.h"
+#include "hardware/i2c.h"
 #include "t3/log.h"
 #include "t3/sys/os.h"
 
@@ -54,6 +55,8 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int 
         adc_fifo_drain();
     } else if (periph->type == DMA_PERIPH_UART) {
         uart_t *uart = (uart_t*)periph->impl;
+        // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
+        // IF THEY SEEM BACKWARDS, IT'S BECAUSE THEY INTENTIONALLY ARE
         *dreq_out = uart_get_dreq(uart->impl, periph->dir == DMA_DIR_RX);
         periph->write_addr = &uart_get_hw(uart->impl)->dr;
         periph->read_addr = periph->write_addr;
@@ -63,8 +66,18 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int 
         spi->config.phase = SPI_PHASE_0;
         spi->config.polarity = SPI_POLARITY_0;
         spi_configure(spi);
+        // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
+        // IF THEY SEEM BACKWARDS, IT'S BECAUSE THEY INTENTIONALLY ARE
         *dreq_out = spi_get_dreq(spi->impl, periph->dir == DMA_DIR_RX);
         periph->write_addr = &spi_get_hw(spi->impl)->dr;
+        periph->read_addr = periph->write_addr;
+    } else if (periph->type == DMA_PERIPH_I2C) {
+        i2c_dev_t *i2c_dev = (i2c_dev_t*)periph->impl;
+        i2c_t *i2c = i2c_dev->i2c;
+        // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
+        // IF THEY SEEM BACKWARDS, IT'S BECAUSE THEY INTENTIONALLY ARE
+        *dreq_out = i2c_get_dreq(i2c->impl, periph->dir == DMA_DIR_RX);
+        periph->write_addr = &i2c_get_hw(i2c->impl)->data_cmd;
         periph->read_addr = periph->write_addr;
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid dma_periph_t: %i", periph->type);
@@ -82,11 +95,12 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
         adc_run(false);
         adc_fifo_drain();
     } else if (periph->type == DMA_PERIPH_SPI) {
-        // TODO: anything?
         spi_t *spi = (spi_t *)periph->impl;
         if (spi->cs != NULL) {
             io_pin_set_active(spi->cs, true);
         }
+    } else if (periph->type == DMA_PERIPH_I2C) {
+        // TODO: anything?
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
     }
@@ -96,11 +110,13 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
 
 static code_t __dma_periph_post_start(dma_periph_t *periph) {
     if (periph->type == DMA_PERIPH_RAM) {
-        // TODO: anything
+        // TODO: anything?
     } else if (periph->type == DMA_PERIPH_ADC) {
         adc_run(true);
     } else if (periph->type == DMA_PERIPH_SPI) {
-        // TODO: anything
+        // TODO: anything?
+    } else if (periph->type == DMA_PERIPH_I2C) {
+        // TODO: anything?
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
     }

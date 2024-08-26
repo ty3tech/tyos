@@ -17,8 +17,8 @@
 
 
 extern allocator_t mem;
-extern allocator_t alloc_std;
-extern allocator_t alloc_os;
+extern const allocator_t alloc_std;
+extern const allocator_t alloc_os;
 
 extern equality_comparer_t compare_by_ref;
 extern equality_comparer_t compare_by_val;
@@ -40,7 +40,7 @@ extern void *tcalloc(len_t count, len_t size);
 extern bool try_realloc(void **obj, len_t size);
 extern void *trealloc(void *obj, len_t size);
 extern void tfree(void *obj);
-extern void *try_free(void *obj);
+extern bool try_free(void *obj);
 extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
 extern char *tstrdup(const char *str);
 
@@ -73,17 +73,19 @@ extern void add_startup_task(void(*task)(void), priority_t priority, char *name)
 
 #ifdef DEBUG
 #define DEBUG_NAME_LEN 32
-typedef char debug_name_t[32];
-#define debug_name(_name) debug_name_t _name
-#define debug_name_setf(_obj, _name, ...) \
-sprintf(_obj, _name, __VA_ARGS__)
-#define debug_name_set(_obj, _name) \
-strncpy(_obj, _name, DEBUG_NAME_LEN)
+#define DEBUG_NAME_FIELD debug_name
+typedef char debug_name_t[DEBUG_NAME_LEN];
+#define debug_name() debug_name_t DEBUG_NAME_FIELD
+#define debug_name_init(_name) .DEBUG_NAME_FIELD = _name
+#define debug_name_setf(_obj, _name, ...) snprintf((_obj)->DEBUG_NAME_FIELD, DEBUG_NAME_LEN, _name, __VA_ARGS__)
+#define debug_name_set(_obj, _name) strncpy((_obj)->DEBUG_NAME_FIELD, _name, DEBUG_NAME_LEN)
+#define debug_name_get(_obj) (_obj)->DEBUG_NAME_FIELD
 
 #else // RELEASE
 #define debug_name(_name) 
 #define debug_name_setf(_obj, _name, ...) 
 #define debug_name_set(_obj, _name) 
+#define debug_name_get(_obj, _name) "(noname)"
 #endif
 
 
@@ -118,5 +120,6 @@ void initialize_##_name()
 
 #define __initialize__(_name) \
     initialize_##_name()
+
 
 

@@ -51,4 +51,4 @@ void str_dispose(str_t *str);
 void __print_allocs_summary();
 void mem_update_frame(frame_t frame);
 len_t mem_available();
-void mem_set_def_allocator(allocator_t *allocator);
+void mem_set_def_allocator(const allocator_t *allocator);

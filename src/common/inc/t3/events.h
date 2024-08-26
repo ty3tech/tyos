@@ -17,7 +17,7 @@ typedef struct {
 } event_subscription_t;
 
 typedef struct __event_t {
-    debug_name(name);
+    debug_name();
     len_t subscriber_count;
     event_subscription_t *subscriptions;
     void(*on_emit_result)(void *result);

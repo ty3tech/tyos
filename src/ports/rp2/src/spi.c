@@ -192,6 +192,7 @@ code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
 
     len_t written = 0;
 
+    // TODO: write available data in chunks instead of one by one?
     while (written < size && (spi_is_writable(inst) || __wait_for_tx(self, stream))) {
         if (max_size > 0 && written >= max_size) {
             return CODE_OVERFLOW;

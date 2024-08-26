@@ -15,53 +15,155 @@ const display_caps_t display_caps_false = __display_caps_false;
 const display_caps_t display_caps_true = __display_caps_true;
 
 
+static code_t __display_set_addr_win(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
+    return display_bus_run_seq(&display->bus, display->driver->set_win_addr_seq, 
+        (byte_t[4]) { x0, x0 + (w - 1), y0, y0 + (h - 1) });
+}
+
+static code_t __display_reset(display_t *self) {
+    return display_bus_reset(&self->bus);
+}
+
+
 static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *display) {
     return frame_buf_from_display(frame_buf, display);
 }
 
-void display_init(display_t *self, impl_t impl, display_dim_t width, display_dim_t height, 
-    color_modes_t supported_color_modes, color_mode_t default_color_mode,
-    display_bus_interface_t bus_interface, void *bus_impl, io_pin_t *dc, io_pin_t *rst,
-    code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h),
-    code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display)) {
-    self->width = width;
-    self->height = height;
-    self->supported_color_modes = supported_color_modes;
-    self->color_mode = default_color_mode;
-    self->bitdepth = color_mode_bitdepth(default_color_mode);
-    self->impl = impl;
-    self->set_rotation = NULL;
-    self->rotation = DISPLAY_ROTATION_0;
+void display_init_spi4(display_t *self, display_driver_t *driver, 
+    spi_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t *params) {
+    driver->bus_interface = DISPLAY_BUS_INTERFACE_SPI4;
+    driver->bus_impl = spi;
 
-    display_bus_init(&self->bus, bus_interface, bus_impl, dc, rst);
+    if (driver->pins == NULL) {
+        driver->pins = mem.alloc(sizeof(io_pin_t**) * DBUS_PINS_SPI4_COUNT);
+    }
+    driver->pins[DBUS_PINS_SPI4_CS] = spi->cs;
+    driver->pins[DBUS_PINS_SPI4_DC] = dc;
+    driver->pins[DBUS_PINS_SPI4_RST] = rst;
 
-    // interface functions
-    // self->write_cmd = NULL;
-    // self->write_data = NULL;
-    self->set_addr_win = set_addr_win;
-    self->create_frame_buf = create_frame_buf ? create_frame_buf : __display_create_frame_buf;
-    
+    display_init(self, driver, params);
+}
+
+void display_init_i2c(display_t *self, display_driver_t *driver, 
+    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t *params) {
+    driver->bus_interface = DISPLAY_BUS_INTERFACE_I2C;
+    driver->bus_impl = i2c_dev;
+
+    if (rst != NULL) {
+        if (driver->pins == NULL) {
+            driver->pins = mem.alloc(sizeof(io_pin_t**) * DBUS_PINS_I2C_COUNT);
+        }
+        driver->pins[DBUS_PINS_RST] = rst;
+    }
+
+    display_init(self, driver, params);
+}
+
+void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params) {
+    self->driver = driver;
+
     self->can_rotate = __display_caps_false;
     self->can_scroll = __display_caps_false;
     self->can_set_backlight = __display_caps_false;
     self->set_backlight = NULL;
     self->set_rotation = NULL;
 
-    self->madctl = (display_madctl_t){0};
+    self->create_frame_buf = __display_create_frame_buf;
+    self->set_addr_win = __display_set_addr_win;
+    self->reset = __display_reset;
+
+    self->rotation = DISPLAY_ROTATION_0;
+
+    self->width = driver->width;
+    self->height = driver->height;
 
     self->win.colstart = 0;
     self->win.rowstart = 0;
-    self->win.xstart = 0;
-    self->win.ystart = 0;
+    self->win.xstart = (driver->width - self->width) / 2;
+    self->win.ystart = (driver->height - self->height) / 2;
 
+    if (params != NULL) {
+        if (params->create_frame_buf != NULL) {
+            self->create_frame_buf = params->create_frame_buf;
+        }
+        if (params->set_rotation != NULL) {
+            self->can_rotate = __display_caps_true;
+            self->set_rotation = params->set_rotation;
+        }
+        if (params->set_backlight != NULL) {
+            self->can_set_backlight = __display_caps_true;
+            self->set_backlight = params->set_backlight;
+        }
+        if (params->resolution != NULL) {
+            self->width = params->resolution->width;
+            self->height = params->resolution->height;
+        }
+    }
+
+    // TODO: set tl instead of using self->win.xstart/ystart?
     drawing_surface_init(&self->surface, (rect2_t) { 
         .tl = { 
             .x = 0, .y = 0 
         }, .br = { 
-            .x = width, 
-            .y = height 
-        }}, self->color_mode, display_draw_px, display_fill_rect);
+            .x = self->width, 
+            .y = self->height 
+        }}, self->driver->default_color_mode > COLOR_MODE_UNDEFINED ? 
+            self->driver->default_color_mode : self->driver->supported_color_modes.modes[0], 
+            display_draw_px, display_fill_rect);
     self->surface.impl = self;
+
+    display_bus_init(&self->bus, driver, params == NULL ? NULL : params->bus_params);
+    self->reset(self);
+    display_bus_run_seq(&self->bus, driver->init_seq, NULL);
+}
+
+// void display_init2(display_t *self, impl_t impl, display_dim_t width, display_dim_t height, 
+//     color_modes_t supported_color_modes, color_mode_t default_color_mode,
+//     display_bus_interface_t bus_interface, void *bus_impl, uint32_t max_speed_hz, io_pin_t *dc, io_pin_t *rst,
+//     code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h),
+//     code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display)) {
+//     self->width = width;
+//     self->height = height;
+//     self->supported_color_modes = supported_color_modes;
+//     self->color_mode = default_color_mode;
+//     self->bitdepth = color_mode_bitdepth(default_color_mode);
+//     self->impl = impl;
+//     self->set_rotation = NULL;
+//     self->rotation = DISPLAY_ROTATION_0;
+
+//     display_bus_init2(&self->bus, bus_interface, bus_impl, max_speed_hz, dc, rst);
+
+//     // interface functions
+//     // self->write_cmd = NULL;
+//     // self->write_data = NULL;
+//     self->set_addr_win = set_addr_win;
+//     self->create_frame_buf = create_frame_buf ? create_frame_buf : __display_create_frame_buf;
+    
+//     self->can_rotate = __display_caps_false;
+//     self->can_scroll = __display_caps_false;
+//     self->can_set_backlight = __display_caps_false;
+//     self->set_backlight = NULL;
+//     self->set_rotation = NULL;
+
+//     self->madctl = (display_madctl_t){0};
+
+//     self->win.colstart = 0;
+//     self->win.rowstart = 0;
+//     self->win.xstart = 0;
+//     self->win.ystart = 0;
+
+//     drawing_surface_init(&self->surface, (rect2_t) { 
+//         .tl = { 
+//             .x = 0, .y = 0 
+//         }, .br = { 
+//             .x = width, 
+//             .y = height 
+//         }}, self->color_mode, display_draw_px, display_fill_rect);
+//     self->surface.impl = self;
+// }
+
+void display_set_resolution() {
+
 }
 
 drawing_surface_t *display_get_surface(display_t *self) {
@@ -79,7 +181,6 @@ display_madctl_t display_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, b
         .mh = mh,
     };
 }
-
 
 
 
@@ -137,8 +238,8 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
 
     self->set_addr_win(self, x, y, w, h);
 
-    display_bus_data_mode(&self->bus);
-    display_bus_select(&self->bus, true);
+    // display_bus_data_mode(&self->bus);
+    // display_bus_select(&self->bus, true);
 
     // TODO: test bitdepth == 1
     if (bitdepth == 1) {
@@ -242,11 +343,12 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
         }
     }
 
-    display_bus_select(&self->bus, false);
+    // display_bus_select(&self->bus, false);
 
     return CODE_SUCCESS;
 }
 
-code_t display_reset(display_t *self) {
-    return display_bus_reset(&self->bus);
+void display_dispose(display_t *self) {
+    // self->driver->pins can be allocated
+    mem.free(self->driver->pins);
 }

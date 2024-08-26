@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 14148
+#define __STATIC_MEM_ALLOCD 14132
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 #define TRACK_LARGEST_ALLOC 0
@@ -237,12 +237,13 @@ static void *__os_alloc0(len_t size) {
 
 
 //======== FREE ========//
-static void __free_alloc(void *alloc_ptr, bool force) {
+static bool __free_alloc(void *alloc_ptr, bool force) {
     mem_alloc_t *alloc = alloc_ptr;
     void *usr_ptr = alloc_ptr + sizeof(mem_alloc_t);
     if (alloc->ptr != usr_ptr) {
         fatal(CODE_ALLOC_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
             alloc->ptr, alloc->size, alloc->time, usr_ptr);
+        return false;
     }
     
     mem_alloc_t *hash_alloc;
@@ -252,6 +253,7 @@ static void __free_alloc(void *alloc_ptr, bool force) {
             if (force) {
                 __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match key: %p", 
                     hash_alloc->ptr, hash_alloc->size, hash_alloc->time, alloc_ptr);
+                return false;
             }
         }
         __free_count_total++;
@@ -271,29 +273,32 @@ static void __free_alloc(void *alloc_ptr, bool force) {
         } else {
             if (force) {
                 __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
+                return false;
             }
         }
 
         // alloc data is stored before the usr_ptr
         free(alloc_ptr);
-
     } else {
         if (force) {
             __free_alloc(alloc_ptr, false);
             __mem_error(CODE_FREE_FAIL, "failed to find allocation for %p", alloc_ptr);
+                return false;
         }
     }
+    return true;
 }
 
-void *try_free(void *obj) {
+bool try_free(void *obj) {
     if (obj != NULL) {
 #if TRACK_ALLOCS
-        __free_alloc(obj, false);
+        return __free_alloc(obj, false);
 #else
         free(obj);
+        return true;
 #endif
     }
-    return NULL;
+    return false;
 }
 
 void tfree(void *usr_ptr) {
@@ -507,20 +512,22 @@ static void *__os_memcpy(void *dest, const void *src, len_t len) {
 
 
 //======== ALLOCATORS ========//
-allocator_t alloc_std = {
+const allocator_t alloc_std = {
     .alloc = malloc,
     .alloc0 = __std_alloc0,
     .free = free,
+    .try_free = try_free,
     .realloc = __std_realloc,
     .calloc = calloc,
     .copy = memcpy,
     .strdup = strdup,
 };
 
-allocator_t alloc_os = {
+const allocator_t alloc_os = {
     .alloc = talloc,
     .alloc0 = __os_alloc0,
     .free = tfree,
+    .try_free = try_free,
     .realloc = trealloc,
     .calloc = tcalloc,
     .copy = __os_memcpy,
@@ -531,13 +538,14 @@ allocator_t mem = {
     .alloc = talloc,
     .alloc0 = __os_alloc0,
     .free = tfree,
+    .try_free = try_free,
     .realloc = trealloc,
     .calloc = tcalloc,
     .copy = __os_memcpy,
     .strdup = tstrdup,
 };
 
-void mem_set_def_allocator(allocator_t *allocator) {
+void mem_set_def_allocator(const allocator_t *allocator) {
     mem = *allocator;
 }
 
@@ -551,9 +559,9 @@ __initializer__(allocators,
         fatal(CODE_INVALID_STATE, "allocators already initialized");
     }
     hashtable_config_t config = hashtable_config_default();
-    debug_name_set(config.name, "mem_allocs");
+    debug_name_set(&config, "mem_allocs");
     config.key_type = HASHTABLE_KEY_PTR;
-    config.mem = &alloc_std;
+    config.mem = (allocator_t*)&alloc_std;
     hashtable_init(&__allocs, &config);
     mem_set_def_allocator(&alloc_os);
 )
