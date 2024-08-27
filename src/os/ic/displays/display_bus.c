@@ -50,18 +50,18 @@ static const byte_t __default_rst_seq[] = {
 };
 
 static io_pin_t *__get_pin(display_bus_t *self, dbus_pin_type_t type) {
-    if (self->driver->pins != NULL) {
+    if (self->pins != NULL) {
         if (type == DBUS_PIN_TYPE_RST) {
-            if (self->driver->pins[DBUS_PINS_RST] != NULL) {
-                return self->driver->pins[DBUS_PINS_RST];
+            if (self->pins[DBUS_PINS_RST] != NULL) {
+                return self->pins[DBUS_PINS_RST];
             }
         } else if (type == DBUS_PIN_TYPE_CS) {
-            if (self->driver->pins[DBUS_PINS_SPI_CS] != NULL) {
-                return self->driver->pins[DBUS_PINS_SPI_CS];
+            if (self->pins[DBUS_PINS_SPI_CS] != NULL) {
+                return self->pins[DBUS_PINS_SPI_CS];
             }
         } else if (type == DBUS_PIN_TYPE_DC) {
-            if (self->driver->pins[DBUS_PINS_SPI4_DC] != NULL) {
-                return self->driver->pins[DBUS_PINS_SPI4_DC];
+            if (self->pins[DBUS_PINS_SPI4_DC] != NULL) {
+                return self->pins[DBUS_PINS_SPI4_DC];
             }
         }
     }
@@ -72,8 +72,8 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
     switch (seq_type) {
         case DBUS_SEQ_INIT:
             return self->driver->init_seq;
-        case DBUS_SEQ_SET_WIN_ADDR:
-            return self->driver->set_win_addr_seq;
+        case DBUS_SEQ_SET_ADDR_WIN:
+            return self->driver->set_addr_win_seq;
         case DBUS_SEQ_RESET:
             if (self->driver->reset_seq != NULL) {
                 return self->driver->reset_seq;
@@ -86,8 +86,8 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
         case DBUS_SEQ_SELECT:
             if (self->driver->select_seq != NULL) {
                 return self->driver->select_seq;
-            } else if (self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI4 || 
-                self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI3) {
+            } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 || 
+                self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
                 return __default_select_seq;
             } else {
                 return NULL;
@@ -95,8 +95,8 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
         case DBUS_SEQ_DESELECT:
             if (self->driver->deselect_seq != NULL) {
                 return self->driver->deselect_seq;
-            } else if (self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI4 || 
-                self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI3) {
+            } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 || 
+                self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
                 return __default_deselect_seq;
             } else {
                 return NULL;
@@ -104,7 +104,7 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
         case DBUS_SEQ_CMD_MODE:
             if (self->driver->cmd_mode_seq != NULL) {
                 return self->driver->cmd_mode_seq;
-            } else if (self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI4) {
+            } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
                 return __default_cmd_mode_seq;
             } else {
                 return NULL;
@@ -112,7 +112,7 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
         case DBUS_SEQ_DATA_MODE:
             if (self->driver->data_mode_seq != NULL) {
                 return self->driver->data_mode_seq;
-            } else if (self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI4) {
+            } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
                 return __default_data_mode_seq;
             } else {
                 return NULL;
@@ -122,17 +122,15 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
     }
 }
 
+static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params_t *params) {
+    spi_t *spi = (spi_t *)self->impl;
 
-static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params_t *params) {
-    spi_t *spi = (spi_t *)self->driver->bus_impl;
+    self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
+    self->pins[DBUS_PINS_SPI_CS] = params->pins[DBUS_PINS_SPI_CS];
 
-    io_pin_set_function(self->driver->pins[DBUS_PINS_SPI4_DC]->pin_num, IO_PIN_FUNC_GPIO);
-    self->driver->pins[DBUS_PINS_SPI4_DC]->value.set(self->driver->pins[DBUS_PINS_SPI4_DC], 
-        params ? params->cmd_mode_high : DBUS_PINS_SPI4_DC_CMD_MODE);
-
-    io_pin_set_function(self->driver->pins[DBUS_PINS_SPI4_RST]->pin_num, IO_PIN_FUNC_GPIO);
-    io_pin_set_pull(self->driver->pins[DBUS_PINS_SPI4_RST], (params ? params->rst_mode_high : DBUS_PINS_RST_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
-    self->driver->pins[DBUS_PINS_SPI4_RST]->value.set(self->driver->pins[DBUS_PINS_SPI4_RST], params ? params->rst_mode_high : DBUS_PINS_RST_ACTIVE);
+    io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST]->pin_num, IO_PIN_FUNC_GPIO);
+    io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? params->rst_mode_high : DBUS_PINS_RST_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
+    self->pins[DBUS_PINS_SPI4_RST]->value.set(self->pins[DBUS_PINS_SPI4_RST], params ? params->rst_mode_high : DBUS_PINS_RST_ACTIVE);
     
     spi->config.baudrate = self->driver->max_speed_hz;
     spi->config.phase = SPI_PHASE_0;
@@ -140,23 +138,49 @@ static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params
     spi_configure(spi);
 }
 
+static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params_t *params) {
+    spi_t *spi = (spi_t *)self->impl;
+
+    self->pins[DBUS_PINS_SPI4_DC] = params->pins[DBUS_PINS_SPI4_DC];
+
+    io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC]->pin_num, IO_PIN_FUNC_GPIO);
+    self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], 
+        params ? params->cmd_mode_high : DBUS_PINS_SPI4_DC_CMD_MODE);
+
+    __display_bus_init_spi3(self, params);
+}
+
 static void __display_bus_init_i2c(display_bus_t *self, display_bus_init_params_t *params) {
-    i2c_dev_t  *i2c_dev = (i2c_dev_t *)self->driver->bus_impl;
-    
+    i2c_dev_t  *i2c_dev = (i2c_dev_t *)self->impl;
+
+    if (params->pins != NULL) {
+        self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
+    }
+
     // anything else to do here?
     i2c_dev->i2c->config.baudrate = self->driver->max_speed_hz;
     i2c_reconfigure(i2c_dev->i2c);
 }
 
-void display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params) {
+code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params) {
+    validate(params != NULL);
+    validate(params->impl != NULL);
     self->driver = driver;
+    self->interface = params->interface;
+    self->impl = params->impl;
+    
+    for (uint8_t i = 0; i < DBUS_PINS_MAX_COUNT; i++) {
+        self->pins[i] = NULL;
+    }
 
-    if (self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI4) {
+    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
         __display_bus_init_spi4(self, params);
-    } else if (self->driver->bus_interface == DISPLAY_BUS_INTERFACE_I2C) {
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        __display_bus_init_spi3(self, params);
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
         __display_bus_init_i2c(self, params);
     } else {
-        error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->driver->bus_interface);
+        error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);
     }
 }
 
@@ -234,15 +258,15 @@ static void __display_bus_data_mode(display_bus_t *self) {
 }
 
 static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t len) {
-    if (self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI4 ||
-        self->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_t *spi = (spi_t *)self->driver->bus_impl;
+    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        spi_t *spi = (spi_t *)self->impl;
         spi->stream.write(&spi->stream, data, len);
-    } else if (self->driver->bus_interface == DISPLAY_BUS_INTERFACE_I2C) {
-        i2c_dev_t *i2c_dev = (i2c_dev_t *)self->driver->bus_impl;
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
+        i2c_dev_t *i2c_dev = (i2c_dev_t *)self->impl;
         i2c_dev->stream.write(&i2c_dev->stream, data, len);
     } else {
-        return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->driver->bus_interface);
+        return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);
     }
 
     return CODE_SUCCESS;
@@ -341,16 +365,16 @@ code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *d
                 __display_bus_write_cmd_arg(self, data_args[ida++]);
                 break;
             case DBUS_OP_PIN_HIGH:
-                self->driver->pins[seq[++i]]->value.set(self->driver->pins[seq[i]], true);
+                self->pins[seq[++i]]->value.set(self->pins[seq[i]], true);
                 break;
             case DBUS_OP_PIN_LOW:
-                self->driver->pins[seq[++i]]->value.set(self->driver->pins[seq[i]], false);
+                self->pins[seq[++i]]->value.set(self->pins[seq[i]], false);
                 break;
             case DBUS_OP_ACTIVE:
-                io_pin_set_active(self->driver->pins[seq[++i]], true);
+                io_pin_set_active(self->pins[seq[++i]], true);
                 break;
             case DBUS_OP_INACTIVE:
-                io_pin_set_active(self->driver->pins[seq[++i]], false);
+                io_pin_set_active(self->pins[seq[++i]], false);
                 break;
             default:
                 return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_seq_t operation: %u", cmd);

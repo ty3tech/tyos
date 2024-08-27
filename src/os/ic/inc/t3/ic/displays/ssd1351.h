@@ -44,7 +44,7 @@ static const byte_t __ssd1351_std_init_seq[] = {
     DBUS_END_SEQ()
 };
 
-static const byte_t __ssd1351_set_win_addr_seq[] = {
+static const byte_t __ssd1351_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
 
     DBUS_C(0x15),
@@ -59,12 +59,20 @@ static const byte_t __ssd1351_set_win_addr_seq[] = {
 };
 
 display_driver_t display_driver_ssd1351 = {
-    debug_name_init("SSD1351"),
+    debug_name_init("ssd1351_driver"),
     .width = SSD1351_DRIVER_WIDTH,
     .height = SSD1351_DRIVER_HEIGHT,
-    .bus_interface = DISPLAY_BUS_INTERFACE_SPI4,
-    .bus_impl = NULL,
-    .max_speed_hz = MHZ(1),
+    .supported_interfaces = {
+        .interfaces = (display_bus_interface_t[]){
+            DISPLAY_BUS_INTERFACE_PARALLEL6800,
+            DISPLAY_BUS_INTERFACE_PARALLEL8080,
+            DISPLAY_BUS_INTERFACE_SPI4,
+            DISPLAY_BUS_INTERFACE_SPI3,
+            DISPLAY_BUS_INTERFACE_I2C
+        },
+        .len = 5,
+    },
+    .max_speed_hz = FREQ_MHZ(1),
     .supported_color_modes = {
         .len = 1,
         .modes = (color_mode_t[]){
@@ -75,8 +83,7 @@ display_driver_t display_driver_ssd1351 = {
     },
     .default_color_mode = COLOR_MODE_RGB565,
     .init_seq = __ssd1351_std_init_seq,
-    .set_win_addr_seq = __ssd1351_set_win_addr_seq,
-    .pins = (io_pin_t*[DBUS_PINS_MAX_COUNT]){0} // can be SPI4, SPI3, I2C...
+    .set_addr_win_seq = __ssd1351_set_addr_win_seq,
 };
 
 

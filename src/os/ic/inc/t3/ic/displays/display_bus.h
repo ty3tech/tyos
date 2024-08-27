@@ -13,6 +13,7 @@ typedef enum {
     DBUS_OP_END_SEQ,
     DBUS_OP_CMD,
     DBUS_OP_ARG,
+    DBUS_OP_VARGS,
     DBUS_OP_DATA,
     DBUS_OP_DLY,
     DBUS_OP_DATA_ARG,
@@ -27,6 +28,7 @@ typedef enum {
 #define DBUS_CAA(cmd, a0, a1) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1)
 #define DBUS_CAAA(cmd, a0, a1, a2) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2)
 #define DBUS_CAAAA(cmd, a0, a1, a2, a3) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2), (DBUS_OP_ARG), (a3)
+#define DBUS_CVA(cmd, nargs, ...) (DBUS_OP_CMD), (cmd), (DBUS_OP_VARGS), (nargs), __VA_ARGS__
 #define DBUS_D1(d0) (DBUS_OP_DATA), (d0)
 #define DBUS_D2(d0, d1) (DBUS_OP_DATA), (d0), (d1)
 #define DBUS_D3(d0, d1, d2) (DBUS_OP_DATA), (d0), (d1), (d2)
@@ -82,6 +84,11 @@ typedef enum {
     DISPLAY_BUS_INTERFACE_CUSTOM
 } display_bus_interface_t;
 
+typedef struct {
+    display_bus_interface_t *interfaces;
+    len_t len;
+} display_bus_interfaces_t;
+
 typedef const byte_t *display_bus_seq_t;
 
 typedef enum {
@@ -92,7 +99,7 @@ typedef enum {
     DBUS_SEQ_DESELECT,
     DBUS_SEQ_CMD_MODE,
     DBUS_SEQ_DATA_MODE,
-    DBUS_SEQ_SET_WIN_ADDR,
+    DBUS_SEQ_SET_ADDR_WIN,
     DBUS_SEQ_CUSTOM
 } dbus_seq_type_t;
 
@@ -103,7 +110,7 @@ typedef struct {
     display_dim_t width;
     display_dim_t height;
     display_bus_seq_t init_seq;
-    display_bus_seq_t set_win_addr_seq;
+    display_bus_seq_t set_addr_win_seq;
     display_bus_seq_t reset_seq;
     display_bus_seq_t select_seq;
     display_bus_seq_t deselect_seq;
@@ -111,10 +118,12 @@ typedef struct {
     display_bus_seq_t cmd_mode_seq;
     color_modes_t supported_color_modes;
     color_mode_t default_color_mode;
-    display_bus_interface_t bus_interface;
-    void *bus_impl;
+    display_bus_interfaces_t supported_interfaces;
+    // display_bus_interface_t bus_interface;
+    // void *bus_impl;
     uint32_t max_speed_hz;
-    io_pin_t **pins;
+    uint8_t addr_win_bitdepth;
+    // io_pin_t **pins;
 } display_driver_t;
 
 typedef struct {
@@ -125,8 +134,9 @@ typedef struct {
 // TODO: interface and impl should live here and not in the driver
 typedef struct {
     display_driver_t *driver;
-    // display_bus_interface_t interface;
-    // void *impl;
+    display_bus_interface_t interface;
+    void *impl;
+    io_pin_t *pins[DBUS_PINS_MAX_COUNT];
     // io_pin_t *dc;
     // io_pin_t *rst;
     // bool cmd_mode;
@@ -136,13 +146,17 @@ typedef struct {
 } display_bus_t;
 
 typedef struct {
+    uint32_t max_speed_hz;
+    io_pin_t **pins;
+    display_bus_interface_t interface;
+    void *impl;
     bool cmd_mode_high;
     bool cs_mode_high;
     bool rst_mode_high;
 } display_bus_init_params_t;
 
 
-void display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params);
+code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params);
 // void display_bus_init2(display_bus_t *self, display_bus_interface_t interface, 
 //     void *impl, uint32_t max_speed_hz, io_pin_t *dc, io_pin_t *rst);
 // code_t display_bus_write_seq(display_bus_t *self, byte_t *seq);

@@ -15,7 +15,7 @@
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
 
 
-// st7735_t st7735;
+st7735_t st7735;
 // ssd1309_t ssd1309;
 // ssd1309_t ssd1306;
 // ssd1351_t ssd1351;
@@ -39,44 +39,49 @@ static void __init_comm() {
 }
 
 static void __init_spi() {
-    spi = board_get_spi(sys.board, 1);
+    if (spi == NULL) {
+        spi = board_get_spi(sys.board, 1);
 
-    spi_activate(spi, 
-        board_get_pin(sys.board, 15),
-        board_get_pin(sys.board, 14),
-        NULL,
-        board_get_pin(sys.board, 13));
+        spi_activate(spi, 
+            board_get_pin(sys.board, 15),
+            board_get_pin(sys.board, 14),
+            NULL,
+            board_get_pin(sys.board, 13));
+    }
 }
 
 static void __init_i2c() {
-    i2c = board_get_i2c(sys.board, 1);
-    i2c_activate(i2c,
-        board_get_pin(sys.board, 3),
-        board_get_pin(sys.board, 2));
+    if (i2c == NULL) {
+        i2c = board_get_i2c(sys.board, 1);
+        i2c_activate(i2c,
+            board_get_pin(sys.board, 3),
+            board_get_pin(sys.board, 2));
+    }
 }
 
 // 0.96" 80x160 RGB SPI4 waveshare oled
-// static void __init_st7735() {
-//     spi = board_get_spi(sys.board, 1);
-//     io_pin_t *dc = board_get_pin(sys.board, 12);
-//     io_pin_t *rst = board_get_pin(sys.board, 27);
-//     io_pin_t *blk = board_get_pin(sys.board, 28);
+static void __init_st7735() {
+    __init_spi();
 
-//     spi_activate(spi, 
-//         board_get_pin(sys.board, 15),
-//         board_get_pin(sys.board, 14),
-//         NULL,
-//         board_get_pin(sys.board, 13));
+    io_pin_t *dc = board_get_pin(sys.board, 12);
+    io_pin_t *rst = board_get_pin(sys.board, 27);
+    io_pin_t *blk = board_get_pin(sys.board, 28);
 
-//     // st7735_spi_init(&st7735, spi, 14, 15, 13);
-//     // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
-//     st7735_init(&st7735, 80, 160, 
-//         DISPLAY_ROTATION_90, spi, dc, rst, blk);
 
-//     st7735_set_backlight(&st7735, 1.0);
+    // st7735_spi_init(&st7735, spi, 14, 15, 13);
+    // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
+    st7735_spi_init(&display, spi, dc, rst, blk, &((size2_t){.width = 80, .height = 160}));
+
+    // st7735_init(&st7735, 80, 160, 
+    //     DISPLAY_ROTATION_90, spi, dc, rst, blk);
+
+    // st7735_set_backlight(&st7735, 1.0);
+
+    display.set_backlight(&display, 1.0);
+    display.set_rotation(&display, DISPLAY_ROTATION_90);
     
-//     display = &st7735.base;
-// }
+    // display = &st7735.base;
+}
 
 // 2.42" 128x64 MONO(white) SPI4 waveshare oled
 // static void __init_ssd1309() {
@@ -122,8 +127,8 @@ code_t display_test_init() {
 
     // __init_st7735();
     // __init_ssd1309();
-    __init_ssd1351();
-    // __init_ssd1306();
+    // __init_ssd1351();
+    __init_ssd1306();
 
     // display_init(&display, display_dr)
 

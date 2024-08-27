@@ -65,7 +65,7 @@ static const byte_t __ssd1309_128x64_noname_init_seq[] = {
 //     DBUS_END_SEQ()             			/* end of sequence */
 // };
 
-static const byte_t __ssd1309_set_win_addr_seq[] = {
+static const byte_t __ssd1309_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
     
     DBUS_C(0x21), // set column address
@@ -80,11 +80,10 @@ static const byte_t __ssd1309_set_win_addr_seq[] = {
 };
 
 display_driver_t display_driver_ssd1309 = {
+    debug_name_init("ssd1309_driver"),
     .width = SSD1309_DRIVER_WIDTH,
     .height = SSD1309_DRIVER_HEIGHT,
-    .bus_interface = DISPLAY_BUS_INTERFACE_SPI4,
-    .bus_impl = NULL,
-    .max_speed_hz = MHZ(1),
+    .max_speed_hz = FREQ_MHZ(1),
     .supported_color_modes = {
         .len = 1,
         .modes = (color_mode_t[]){
@@ -93,17 +92,16 @@ display_driver_t display_driver_ssd1309 = {
     },
     .init_seq = __ssd1309_128x64_noname_init_seq,
     // .reset_seq = __ssd1309_rst_seq,
-    .set_win_addr_seq = __ssd1309_set_win_addr_seq,
-    .pins = (io_pin_t*[DBUS_PINS_MAX_COUNT]){0}
+    .set_addr_win_seq = __ssd1309_set_addr_win_seq,
 };
 
 
 
 
-typedef struct {
-    display_t base;
-} ssd1309_t;
+// typedef struct {
+//     display_t base;
+// } ssd1309_t;
 
 
-void ssd1309_init(ssd1309_t *self, display_dim_t width, display_dim_t height, display_bus_interface_t bus_interface, void *bus_impl, 
-    io_pin_t *dc, io_pin_t *rst);
+// void ssd1309_init(ssd1309_t *self, display_dim_t width, display_dim_t height, display_bus_interface_t bus_interface, void *bus_impl, 
+//     io_pin_t *dc, io_pin_t *rst);

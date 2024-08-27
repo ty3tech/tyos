@@ -75,7 +75,7 @@
 //     DBUS_END_SEQ()
 // };
 
-// static const byte_t __ssd1351_set_win_addr_seq[] = {
+// static const byte_t __ssd1351_set_addr_win_seq[] = {
 //     DBUS_C(0x15),
 //     DBUS_OP_DATA_ARG,
 //     DBUS_OP_DATA_ARG,
@@ -100,7 +100,7 @@
 //     .default_color_mode = COLOR_MODE_RGB565,
 //     .init_seq = __ssd1351_std_init_seq,
 //     .reset_seq = __ssd1351_rst_seq,
-//     .set_win_addr_seq = __ssd1351_set_win_addr_seq,
+//     .set_addr_win_seq = __ssd1351_set_addr_win_seq,
 // };
 
 

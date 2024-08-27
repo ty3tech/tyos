@@ -14,10 +14,36 @@ static bool __display_caps_true(display_t *self) {
 const display_caps_t display_caps_false = __display_caps_false;
 const display_caps_t display_caps_true = __display_caps_true;
 
+typedef struct __display_state {
+    code_t (*dispose)(display_t *display);
+} display_state_t;
 
-static code_t __display_set_addr_win(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
-    return display_bus_run_seq(&display->bus, display->driver->set_win_addr_seq, 
-        (byte_t[4]) { x0, x0 + (w - 1), y0, y0 + (h - 1) });
+
+static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
+    // most displays have 8-bit address fields (since the resolution is <= 256), 
+    // but for some reason a few (st7735) have 16-bit address fields. so, we need
+    // to determine that here and adjust the address window command accordingly.
+    divmodu32_result_t divmod = divmodu32(self->driver->addr_win_bitdepth, 8);
+
+    uint8_t addr_bytes = divmod.quotient + (divmod.remainder ? 1 : 0);
+    byte_t addr_args[addr_bytes * 4]; // enough space for x0, y0, x1, y1
+
+    for (uint8_t i = 0; i < addr_bytes; i++) {
+        addr_args[i] = (x0 >> (i * 8)) & 0xff;
+        addr_args[i + addr_bytes] = (y0 >> (i * 8)) & 0xff;
+        addr_args[i + (addr_bytes * 2)] = ((x0 + w) >> (i * 8)) & 0xff;
+        addr_args[i + (addr_bytes * 3)] = ((y0 + h) >> (i * 8)) & 0xff;
+    }
+    // addr_args[0] = x0 >> divmod.quotient;
+    // addr_args[1] = (x0 >> divmod.quotient) + (divmod.remainder ? 1 : 0);
+    // addr_args[2] = y0 >> divmod.quotient;
+    // addr_args[3] = (y0 >> divmod.quotient) + (divmod.remainder ? 1 : 0);
+    
+    // return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
+    //     (byte_t[4]) { x0, x0 + self->win.xstart + (w - 1), y0, y0 + (h - 1) });
+
+    return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, addr_args);
+
 }
 
 static code_t __display_reset(display_t *self) {
@@ -31,36 +57,52 @@ static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *disp
 
 void display_init_spi4(display_t *self, display_driver_t *driver, 
     spi_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t *params) {
-    driver->bus_interface = DISPLAY_BUS_INTERFACE_SPI4;
-    driver->bus_impl = spi;
-
-    if (driver->pins == NULL) {
-        driver->pins = mem.alloc(sizeof(io_pin_t**) * DBUS_PINS_SPI4_COUNT);
+    if (params == NULL) {
+        display_init_params_t _params = {0};
+        params = &_params;
     }
-    driver->pins[DBUS_PINS_SPI4_CS] = spi->cs;
-    driver->pins[DBUS_PINS_SPI4_DC] = dc;
-    driver->pins[DBUS_PINS_SPI4_RST] = rst;
+
+    params->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
+    params->bus_params.impl = spi;
+
+    if (params->bus_params.pins == NULL) {
+        params->bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
+        params->bus_params.pins[DBUS_PINS_SPI4_CS] = spi->cs;
+        params->bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
+        params->bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
+    }
 
     display_init(self, driver, params);
 }
 
 void display_init_i2c(display_t *self, display_driver_t *driver, 
     i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t *params) {
-    driver->bus_interface = DISPLAY_BUS_INTERFACE_I2C;
-    driver->bus_impl = i2c_dev;
+    if (params == NULL) {
+        display_init_params_t _params = {0};
+        params = &_params;
+    }
+
+    params->bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
+    params->bus_params.impl = i2c_dev;
 
     if (rst != NULL) {
-        if (driver->pins == NULL) {
-            driver->pins = mem.alloc(sizeof(io_pin_t**) * DBUS_PINS_I2C_COUNT);
+        if (params->bus_params.pins == NULL) {
+            params->bus_params.pins = (io_pin_t*[DBUS_PINS_I2C_COUNT]){0};
+            params->bus_params.pins[DBUS_PINS_RST] = rst;
         }
-        driver->pins[DBUS_PINS_RST] = rst;
     }
 
     display_init(self, driver, params);
 }
 
 void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params) {
+    if (params == NULL) {
+        display_init_params_t _params = {0};
+        params = &_params;
+    }
+    
     self->driver = driver;
+    self->impl = params->display_impl;
 
     self->can_rotate = __display_caps_false;
     self->can_scroll = __display_caps_false;
@@ -76,6 +118,11 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
 
     self->width = driver->width;
     self->height = driver->height;
+
+    if (driver->addr_win_bitdepth == 0) {
+        // if this is not set default to 8-bit, this is the case for most displays 
+        driver->addr_win_bitdepth = 8; 
+    }
 
     self->win.colstart = 0;
     self->win.rowstart = 0;
@@ -112,7 +159,7 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
             display_draw_px, display_fill_rect);
     self->surface.impl = self;
 
-    display_bus_init(&self->bus, driver, params == NULL ? NULL : params->bus_params);
+    display_bus_init(&self->bus, driver, params == NULL ? NULL : &params->bus_params);
     self->reset(self);
     display_bus_run_seq(&self->bus, driver->init_seq, NULL);
 }
@@ -166,21 +213,21 @@ void display_set_resolution() {
 
 }
 
-drawing_surface_t *display_get_surface(display_t *self) {
-    return &self->surface;
-}
+// drawing_surface_t *display_get_surface(display_t *self) {
+//     return &self->surface;
+// }
 
 
-display_madctl_t display_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh) {
-    return (display_madctl_t){
-        .my = my,
-        .mx = mx,
-        .mv = mv,
-        .ml = ml,
-        .rgb = rgb,
-        .mh = mh,
-    };
-}
+// display_madctl_t display_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh) {
+//     return (display_madctl_t){
+//         .my = my,
+//         .mx = mx,
+//         .mv = mv,
+//         .ml = ml,
+//         .rgb = rgb,
+//         .mh = mh,
+//     };
+// }
 
 
 
@@ -349,6 +396,5 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
 }
 
 void display_dispose(display_t *self) {
-    // self->driver->pins can be allocated
-    mem.free(self->driver->pins);
+    
 }

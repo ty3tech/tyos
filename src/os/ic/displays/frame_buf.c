@@ -263,14 +263,14 @@ code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
     dma_periph_type_t dma_dest_type;
     void *dma_dest;
 
-    if (self->display->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI4 || 
-        self->display->driver->bus_interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_t *spi = self->display->driver->bus_impl;
+    if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
+        self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        spi_t *spi = self->display->bus.impl;
         dma_dest_type = DMA_PERIPH_SPI; 
         dma_dest = &spi->inst_num;
-    } else if (self->display->driver->bus_interface == DISPLAY_BUS_INTERFACE_I2C ||
-        self->display->driver->bus_interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
-        i2c_dev_t *i2c_dev = self->display->driver->bus_impl;
+    } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
+        self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
+        i2c_dev_t *i2c_dev = self->display->bus.impl;
         dma_dest_type = DMA_PERIPH_I2C;
         dma_dest = i2c_dev;
     } else {

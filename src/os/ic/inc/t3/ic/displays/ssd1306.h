@@ -51,7 +51,7 @@ static const byte_t __ssd1306_128x64_noname_init_seq[] = {
 };
 
 
-static const byte_t __ssd1306_set_win_addr_seq[] = {
+static const byte_t __ssd1306_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
     
     DBUS_C(0x21), // set column address
@@ -66,11 +66,20 @@ static const byte_t __ssd1306_set_win_addr_seq[] = {
 };
 
 display_driver_t display_driver_ssd1306 = {
+    debug_name_init("ssd1306_driver"),
     .width = SSD1306_DRIVER_WIDTH,
     .height = SSD1306_DRIVER_HEIGHT,
-    .bus_interface = DISPLAY_BUS_INTERFACE_SPI4,
-    .bus_impl = NULL,
-    .max_speed_hz = MHZ(1),
+    .supported_interfaces = {
+        .interfaces = (display_bus_interface_t[]){
+            DISPLAY_BUS_INTERFACE_PARALLEL6800,
+            DISPLAY_BUS_INTERFACE_PARALLEL8080,
+            DISPLAY_BUS_INTERFACE_SPI4,
+            DISPLAY_BUS_INTERFACE_SPI3,
+            DISPLAY_BUS_INTERFACE_I2C
+        },
+        .len = 5,
+    },
+    .max_speed_hz = FREQ_MHZ(1),
     .supported_color_modes = {
         .len = 1,
         .modes = (color_mode_t[]){
@@ -78,5 +87,5 @@ display_driver_t display_driver_ssd1306 = {
         }
     },
     .init_seq = __ssd1306_128x64_noname_init_seq,
-    .set_win_addr_seq = __ssd1306_set_win_addr_seq,
+    .set_addr_win_seq = __ssd1306_set_addr_win_seq,
 };

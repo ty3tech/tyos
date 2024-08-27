@@ -16,6 +16,105 @@
 
 
 
+
+static byte_t __st7735_init_seq[] = {
+    // display_bus_reset(&self->base.bus);
+
+    //************* Start Initial Sequence **********// 
+    DBUS_C(0x11), //Sleep exit 
+
+    DBUS_DLY(120),
+    
+    DBUS_C(0x21), 
+    DBUS_C(0x21),
+
+    DBUS_CAAA(0xB1, 0x05, 0x3A, 0x3A), // frame rate control - normal mode
+    DBUS_CAAA(0xB2, 0x05, 0x3A, 0x3A), // frame rate control - idle mode / 8-colors
+    DBUS_CAAA(0xB3, 0x05, 0x3A, 0x3A), // frame rate control - partial mode + full colors
+
+    DBUS_CA(0xB4, 0x03), // display inversion control
+    DBUS_CAAA(0xC0, 0x62, 0x02, 0x04), // power control 1
+    DBUS_CA(0xC1, 0xC0), // power control 2
+    DBUS_CAA(0xC2, 0x0D, 0x00), // power control 3
+    DBUS_CAA(0xC3, 0x8D, 0x6A), // power control 4
+    DBUS_CAA(0xC4, 0x8D, 0xEE), // power control 5
+    DBUS_CA(0xC5, 0x0E), // VCOM control 1
+      // Gamma (‘+’polarity) Correction Characteristics Setting
+    DBUS_CVA(0xE0, 16, 0x10, 0x0E, 0x02, 0x03, 0x0E, 0x07, 0x02, 0x07, 0x0A, 0x12, 0x27, 0x37, 0x00, 0x0D, 0x0E, 0x10),
+      // Gamma (‘-’polarity) Correction Characteristics Setting
+    DBUS_CVA(0xE1, 16, 0x10, 0x0E, 0x03, 0x03, 0x0F, 0x06, 0x02, 0x08, 0x0A, 0x13, 0x26, 0x36, 0x00, 0x0D, 0x0E, 0x10),
+    DBUS_CA(0x3A, 0x05), // // interface pixel format - rgb565
+    DBUS_C(0x36), // Memory Data Access Control (madctl)
+    DBUS_OP_DATA_ARG,
+    // 7  6  5  4  3   2  1  0
+    // MY MX MV ML RGB MH -- --
+    // MY: row address order
+    // MX: column address order
+    // MV: row/column exchange
+    // ML: vertical refresh order | 0=top to bottom | 1=bottom to top
+    // RGB: color order | 0=RGB | 1=BGR
+    // MH: horizontal refresh order | 0=left to right | 1=right to left
+    // __st7735_write_byte(self, st7735_madctl_to_reg(self->base.madctl)),
+    // __st7735_write_byte(self, 0xA8),
+
+    // display on
+    DBUS_C(0x29),
+};
+
+static byte_t __st7735_set_addr_win_seq[] = {
+    DBUS_BEGIN_SEQ(),
+
+    DBUS_C(0x2A), // set column address
+    DBUS_OP_DATA_ARG, // xstart
+    DBUS_OP_DATA_ARG, // st7735 address is 16-bit
+    DBUS_OP_DATA_ARG, // xend
+    DBUS_OP_DATA_ARG, // st7735 address is 16-bit
+    DBUS_C(0x2B), // set page address
+    DBUS_OP_DATA_ARG, // ystart
+    DBUS_OP_DATA_ARG, // st7735 address is 16-bit
+    DBUS_OP_DATA_ARG, // yend
+    DBUS_OP_DATA_ARG, // st7735 address is 16-bit
+    DBUS_C(0x2C), // write to RAM
+
+    DBUS_END_SEQ()
+};
+
+// static code_t __st7735_display_set_addr_win(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
+// // void __st7735_set_addr_win(st7735_t *self, uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
+//     // this driver natively supports resolutions up to 132x162
+//     // not all displays are this size, so offset indicates the difference
+//     // between the display size and driver size so that the screen
+//     // is always centered.
+
+//     // also, for some reason these commands take 16bit values even though the 
+//     // driver doesn't support dimensions over 8bit... so we could shift the
+//     // first byte >> 8 for good measure but, is should effectively always be 0.
+
+//     // st7735_t *self = display->impl;
+
+//     __st7735_write_cmd(self, ST7735_CASET);
+//     __st7735_write_byte(self, 0);
+//     __st7735_write_byte(self, x0 + self->base.win.xstart);
+//     __st7735_write_byte(self, 0);
+//     __st7735_write_byte(self, (x0 + (w - 1)) + self->base.win.xstart);
+//     __st7735_write_cmd(self, ST7735_RASET);
+//     __st7735_write_byte(self, 0);
+//     __st7735_write_byte(self, y0 + self->base.win.ystart);
+//     __st7735_write_byte(self, 0);
+//     __st7735_write_byte(self, (y0 + (h - 1)) + self->base.win.ystart);
+//     __st7735_write_cmd(self, ST7735_RAMWR); // Write to RAM
+
+//     return CODE_SUCCESS;
+// }
+
+
+
+
+
+extern display_driver_t display_driver_st7735;
+
+
+
 typedef enum {
     ST7735_MEM_DIR_INCREMENT = 0,
     ST7735_MEM_DIR_DECREMENT = 1
@@ -41,8 +140,9 @@ typedef struct {
 } st7735_madctl_t;
 
 typedef struct {
-    display_t base;
+    display_t *display;
     pwmout_t *backlight_pwm;
+    st7735_madctl_t madctl;
 } st7735_t;
 
 
@@ -127,14 +227,17 @@ typedef struct {
 #define LCD_ASCII_OFFSET 0x20 //0x20, ASCII character for Space, The font table starts with this character
 
 
+code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *rst, 
+    io_pin_t *blk, size2_t *resolution);
 
-code_t st7735_spi_init(st7735_t *self, spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin, pin_number_t cs_pin);
-display_madctl_t st7735_madctl_from_reg(uint8_t reg);
-static uint8_t st7735_madctl_to_reg(display_madctl_t madctl);
-code_t st7735_init(st7735_t *self, display_dim_t width,
-    display_dim_t height, display_rotation_t r, spi_t *spi, io_pin_t *dc, 
-    io_pin_t *rst, io_pin_t *blk);
-void st7735_set_rotation(st7735_t *self, display_rotation_t r);
-code_t st7735_set_backlight(st7735_t *self, float value);
-code_t st7735_reset(st7735_t *self);
+
+// code_t st7735_spi_init2(st7735_t *self, spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin, pin_number_t cs_pin);
+// display_madctl_t st7735_madctl_from_reg(uint8_t reg);
+// uint8_t st7735_madctl_to_reg(display_madctl_t madctl);
+// code_t st7735_init(st7735_t *self, display_dim_t width,
+//     display_dim_t height, display_rotation_t r, spi_t *spi, io_pin_t *dc, 
+//     io_pin_t *rst, io_pin_t *blk);
+// void st7735_set_rotation(st7735_t *self, display_rotation_t r);
+// code_t st7735_set_backlight(st7735_t *self, float value);
+// code_t st7735_reset(st7735_t *self);
 void st7735_dispose(st7735_t *self);
