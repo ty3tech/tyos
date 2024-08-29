@@ -1,4 +1,4 @@
-#include "t3/modules/display_test/module.h"
+#include "t3/modules/tests/display_test/module.h"
 #include "t3/ic/displays/st7735.h"
 #include "t3/ic/displays/ssd1309.h"
 #include "t3/ic/displays/ssd1306.h"
@@ -42,8 +42,19 @@ canvas_t canvas;
 frame_buf_t frame_buf;
 // font_t *oblique_12pt_font = NULL;
 static bool __use_frame_buf = true;
-static bool __use_dma = false;
+static bool __use_dma = true;
 static bool __dma_auto_update = false;
+static bool __test_ssd1351 = true;
+static bool __test_ssd1306 = false;
+static bool __test_st7735 = false;
+static bool __test_ssd1309 = false;
+static bool __test_backlight = false;
+
+
+static bool __frame_buf_ready = true;
+static uint32_t __frames_drawn = 0;
+static frame_t __frames = 0;
+time_base_t __elapsed = 0;
 
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state);
 static void __test_frame_buf_dma();
@@ -137,28 +148,25 @@ code_t display_test_init() {
     
     __init_comm();
 
-    // __init_st7735();
-    // __init_ssd1309();
-    __init_ssd1351();
-    // __init_ssd1306();
-
-    // display_init(&display, display_dr)
+    if (__test_ssd1351) {
+        __init_ssd1351();
+    } else if (__test_ssd1306) {
+        __init_ssd1306();
+    } else if (__test_st7735) {
+        __init_st7735();
+    } else if (__test_ssd1309) {
+        __init_ssd1309();
+    }
 
     canvas_init(&canvas, &display.surface);
     canvas_set_text_wrap(&canvas, TEXT_WRAP_CHAR);
 
     if (__use_frame_buf) {
         display.create_frame_buf(&frame_buf, &display);
-        // frame_buf_init(&frame_buf, display->width, display->height, display->surface.color_mode, display->rotation);
         
         if (__use_dma) {
             frame_buf_create_dma(&frame_buf, __dma_auto_update);
             
-            // result = board_claim_available_dma_ch(sys.board, &frame_buf_dma);
-            // dma_ch_init(frame_buf_dma, DMA_PERIPH_RAM, frame_buf.writer.data->buf, 
-            //     DMA_PERIPH_SPI, &spi->inst_num, DMA_WORD_SIZE_16, frame_buf.writer.data->size, NULL);
-            // frame_buf_set_dma(&frame_buf, frame_buf_dma, __dma_auto_update);
-
             if (!__dma_auto_update) {
                 dma_ch_irq_set_enabled(frame_buf.dma, true);
                 event_manager_subscribe(&frame_buf.dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, NULL);
@@ -192,8 +200,7 @@ code_t display_test_start() {
     return CODE_SUCCESS;
 }
 
-static bool __frame_buf_ready = true;
-static uint32_t __frames_drawn = 0;
+
 uint16_t ms_update = 0;
 float backlight = 1.0;
 float backlight_dir = -0.1;
@@ -216,6 +223,10 @@ static void __frame_buf_write() {
         // if (result != CODE_SUCCESS) {
         //     error(result, "frame buf dma await failed");
         // }
+    }
+
+    if (!__use_dma) {
+        __frames_drawn++;
     }
 }
 
@@ -311,7 +322,7 @@ static void __test_shapes() {
         iupdate = 0;
     }
 
-    // iupdate++;
+    iupdate++;
     __frame_buf_write();
 }
 
@@ -368,38 +379,55 @@ static void __test_frame_buf_dma() {
     __test_text();
 }
 
+
+
 code_t display_test_update() {
+    __elapsed += sys.clk.elapsed;
+    __frames++;
+
+    if (__elapsed >= 1) {
+        debug("fps: %f", (float)__frames / __elapsed);
+        debug("dps: %f", (float)__frames_drawn / __elapsed);
+        __elapsed -= 1.0;
+        __frames = 0;
+        __frames_drawn = 0;
+    }
+    
     if (__use_frame_buf && __use_dma) {
         if (__frame_buf_ready || __dma_auto_update) {
-            if (__frames_drawn > 0 && __frames_drawn % 10 == 0) {
-                debug("%u frames drawn! wooooo!!", __frames_drawn);
-            }
-
-
+            // if (__frames_drawn > 0 && __frames_drawn % 10 == 0) {
+            //     debug("%u frames drawn! wooooo!!", __frames_drawn);
+            // }
             __test_shapes();
         }
     } else {
-        if (last_update == 0 || sys.clk.ticks - last_update > time_convert(ms_update, TIME_PREC_MS, TIME_PREC_TICKS)) {
+        // if (last_update == 0 || sys.clk.ticks - last_update > time_convert(ms_update, TIME_PREC_MS, TIME_PREC_TICKS)) {
             // __test_fill_color();
-            __test_shapes();
+            // __test_shapes();
             // __test_rotation();
             
-            last_update = sys.clk.ticks;
-            iupdate++;
+            // last_update = sys.clk.ticks;
+            // iupdate++;
+        // }
+        __test_shapes();
+    }
+
+    // iupdate++;
+
+
+    if (__test_st7735 && __test_backlight) {
+        backlight += backlight_dir;
+
+        if (backlight <= 0) {
+            backlight = 0;
+            backlight_dir *= -1;
+        } else if (backlight >= 1) {
+            backlight = 1;
+            backlight_dir *= -1;
         }
+
+        // st7735_set_backlight(&st7735, backlight);
     }
-
-    backlight += backlight_dir;
-
-    if (backlight <= 0) {
-        backlight = 0;
-        backlight_dir *= -1;
-    } else if (backlight >= 1) {
-        backlight = 1;
-        backlight_dir *= -1;
-    }
-
-    // st7735_set_backlight(&st7735, backlight);
 
 
     

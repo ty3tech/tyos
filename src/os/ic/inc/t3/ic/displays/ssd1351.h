@@ -74,7 +74,7 @@ display_driver_t display_driver_ssd1351 = {
         },
         .len = 5,
     },
-    .max_speed_hz = FREQ_MHZ(4),
+    .max_speed_hz = FREQ_MHZ(10),
     .supported_color_modes = {
         .len = 1,
         .modes = (color_mode_t[]){

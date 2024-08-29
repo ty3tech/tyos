@@ -69,7 +69,7 @@ ticks_t get_ticks() {
 #if CFG_SYS_SYSTICK_ENABLED
 #define OS_LONG_FRAME_TICKS (CFG_SYS_UPDATE_INTERVAL_MS * 1000 * 1000 * 2)
 #else
-#define OS_LONG_FRAME_TICKS 200000
+#define OS_LONG_FRAME_TICKS 500000
 #endif
 #endif
 
@@ -260,7 +260,7 @@ code_t os_init(proc_handler_t main_exit) {
     port_start_first_task();
 #endif
 
-    stopwatch_init(&sys.clk, TIME_PREC_US, true);
+    stopwatch_init(&sys.clk, TIME_PREC_S, true);
 
 #if CFG(SYSTICK_ENABLED)
     debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);

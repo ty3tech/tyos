@@ -1,3 +1,4 @@
+#pragma once
 
 #ifndef CFG_SYS_SYSCOMM_ENABLED
 /* [CFG_SYS_SYSCOMM_ENABLED] */

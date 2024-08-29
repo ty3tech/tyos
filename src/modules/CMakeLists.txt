@@ -28,7 +28,7 @@ if (DEFINED MODULES_ENABLED)
             log("loading module: ${module}")
             add_subdirectory(${module})
 
-            set(MODULE_CONFIG_INCLUDE ${CMAKE_CURRENT_LIST_DIR}/${module}/inc/t3/modules/${module}/config.h)
+            var(MODULE_CONFIG_INCLUDE ${CMAKE_CURRENT_LIST_DIR}/${module}/inc/t3/modules/${module}/config.h)
             if (EXISTS ${MODULE_CONFIG_INCLUDE})
                 # TODO: multi-module support
                 log("adding MODULE_CONFIG_INCLUDE=${MODULE_CONFIG_INCLUDE}")

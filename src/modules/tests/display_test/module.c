@@ -1,4 +1,4 @@
-#include "t3/modules/display_test/module.h"
+#include "t3/modules/tests/display_test/module.h"
 
 display_test_module_t mod = { 
     .base = { 

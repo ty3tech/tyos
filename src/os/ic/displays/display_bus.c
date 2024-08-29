@@ -200,12 +200,12 @@ code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_b
 }
 
 static code_t __display_bus_select(display_bus_t *self, bool selected) {
-    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
-        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_t *spi = (spi_t *)self->impl;
-        spi->cs->value.set(spi->cs, selected ? self->cs_mode : !self->cs_mode);
-        return CODE_SUCCESS;
-    }
+    // if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+    //     self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+    //     spi_t *spi = (spi_t *)self->impl;
+    //     spi->cs->value.set(spi->cs, selected ? self->cs_mode : !self->cs_mode);
+    //     return CODE_SUCCESS;
+    // }
 
     display_bus_seq_t seq = __get_seq(self, selected ? DBUS_SEQ_SELECT : DBUS_SEQ_DESELECT);
     if (seq != NULL) {
@@ -216,10 +216,10 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
 }
 
 static code_t __display_bus_cmd_mode(display_bus_t *self) {
-    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
-        self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->cmd_mode);
-        return CODE_SUCCESS;
-    }
+    // if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
+    //     self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->cmd_mode);
+    //     return CODE_SUCCESS;
+    // }
 
     display_bus_seq_t seq = __get_seq(self, DBUS_SEQ_CMD_MODE);
     if (seq != NULL) {
@@ -230,10 +230,10 @@ static code_t __display_bus_cmd_mode(display_bus_t *self) {
 }
 
 static code_t __display_bus_data_mode(display_bus_t *self) {
-    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
-        self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], !self->cmd_mode);
-        return CODE_SUCCESS;
-    }
+    // if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
+    //     self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], !self->cmd_mode);
+    //     return CODE_SUCCESS;
+    // }
     
     display_bus_seq_t seq = __get_seq(self, DBUS_SEQ_DATA_MODE);
     if (seq != NULL) {
@@ -312,7 +312,9 @@ code_t display_bus_write_data(display_bus_t *self, void *data, len_t len) {
 }
 
 static code_t __display_bus_write_arg(display_bus_t *self, byte_t arg) {
+    // at least on the ssd1351, cmd args appear to be expected as data (dc high)
     return __display_bus_write_data_byte(self, arg);
+    
     // assumes we're in command mode and selected already
     // __display_bus_select(self, true);
     // code_t result = __display_bus_write_bytes(self, &arg, 1);
