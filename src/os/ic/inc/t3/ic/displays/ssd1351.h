@@ -17,12 +17,12 @@ static const byte_t __ssd1351_std_init_seq[] = {
     DBUS_C(0xae), // sleep mode on
     DBUS_C(0xa4), // display off
     DBUS_C(0xae),  // sleep mode on
-    DBUS_CAA(0x15, 0x00, 0x7f),  // set column address
-    DBUS_CAA(0x75, 0x00, 0x7f),  // set row address
+    // DBUS_CAA(0x15, 0x00, 0x7f),  // set column address
+    // DBUS_CAA(0x75, 0x00, 0x7f),  // set row address
     DBUS_CAAA(0xb2, 0xa4, 0x00, 0x00),  // display enhancement
     DBUS_CA(0xb3, 0xF0),  // set dclk
     DBUS_CA(0xca, 0x7f),  // set multiplex ratio
-    DBUS_CA(0xa0, 0x51),  // segment remap
+    DBUS_CA(0xa0, 0x24),  // segment remap
     DBUS_CA(0xa1, 0x40),  // start line
     DBUS_CA(0xa2, 0x40),  // display offset
     // DBUS_CA(0xb5, 0x00);  // set gpio
@@ -47,12 +47,14 @@ static const byte_t __ssd1351_std_init_seq[] = {
 static const byte_t __ssd1351_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
 
-    DBUS_C(0x15),
-    DBUS_OP_DATA_ARG,
-    DBUS_OP_DATA_ARG,
-    DBUS_C(0x75),
-    DBUS_OP_DATA_ARG,
-    DBUS_OP_DATA_ARG,
+    DBUS_CIVA(0x15, 0, 2),
+    // DBUS_IVA(0, 2),
+    // DBUS_OP_DATA_ARG,
+    // DBUS_OP_DATA_ARG,
+    DBUS_CIVA(0x75, 2, 2),
+    // DBUS_IVA(2, 2),
+    // DBUS_OP_DATA_ARG,
+    // DBUS_OP_DATA_ARG,
     DBUS_C(0x5c),
 
     DBUS_END_SEQ()
@@ -72,7 +74,7 @@ display_driver_t display_driver_ssd1351 = {
         },
         .len = 5,
     },
-    .max_speed_hz = FREQ_MHZ(1),
+    .max_speed_hz = FREQ_MHZ(4),
     .supported_color_modes = {
         .len = 1,
         .modes = (color_mode_t[]){

@@ -15,7 +15,22 @@
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
 
 
-st7735_t st7735;
+// BACKLIGHT
+#define DISPLAY_PIN_BLK 28
+// RESET
+#define DISPLAY_PIN_RST 27
+// SPI
+#define DISPLAY_SPI_INST 1
+#define DISPLAY_PIN_CS 13
+#define DISPLAY_PIN_SCK 14
+#define DISPLAY_PIN_MOSI 15
+#define DISPLAY_PIN_DC 22
+// I2C
+#define DISPLAY_I2C_INST 1
+#define DISPLAY_PIN_SCL 3
+#define DISPLAY_PIN_SDA 2
+
+// st7735_t st7735;
 // ssd1309_t ssd1309;
 // ssd1309_t ssd1306;
 // ssd1351_t ssd1351;
@@ -40,22 +55,22 @@ static void __init_comm() {
 
 static void __init_spi() {
     if (spi == NULL) {
-        spi = board_get_spi(sys.board, 1);
+        spi = board_get_spi(sys.board, DISPLAY_SPI_INST);
 
         spi_activate(spi, 
-            board_get_pin(sys.board, 15),
-            board_get_pin(sys.board, 14),
+            board_get_pin(sys.board, DISPLAY_PIN_SCK),
+            board_get_pin(sys.board, DISPLAY_PIN_MOSI),
             NULL,
-            board_get_pin(sys.board, 13));
+            board_get_pin(sys.board, DISPLAY_PIN_CS));
     }
 }
 
 static void __init_i2c() {
     if (i2c == NULL) {
-        i2c = board_get_i2c(sys.board, 1);
+        i2c = board_get_i2c(sys.board, DISPLAY_I2C_INST);
         i2c_activate(i2c,
-            board_get_pin(sys.board, 3),
-            board_get_pin(sys.board, 2));
+            board_get_pin(sys.board, DISPLAY_PIN_SCL),
+            board_get_pin(sys.board, DISPLAY_PIN_SDA));
     }
 }
 
@@ -63,14 +78,14 @@ static void __init_i2c() {
 static void __init_st7735() {
     __init_spi();
 
-    io_pin_t *dc = board_get_pin(sys.board, 12);
-    io_pin_t *rst = board_get_pin(sys.board, 27);
-    io_pin_t *blk = board_get_pin(sys.board, 28);
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC);
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST);
+    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK);
 
 
     // st7735_spi_init(&st7735, spi, 14, 15, 13);
     // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
-    st7735_spi_init(&display, spi, dc, rst, blk, &((size2_t){.width = 80, .height = 160}));
+    st7735_spi_init(&display, spi, dc, rst, blk, DISPLAY_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
 
     // st7735_init(&st7735, 80, 160, 
     //     DISPLAY_ROTATION_90, spi, dc, rst, blk);
@@ -78,26 +93,23 @@ static void __init_st7735() {
     // st7735_set_backlight(&st7735, 1.0);
 
     display.set_backlight(&display, 1.0);
-    display.set_rotation(&display, DISPLAY_ROTATION_90);
+    // display.set_rotation(&display, DISPLAY_ROTATION_90);
     
     // display = &st7735.base;
 }
 
 // 2.42" 128x64 MONO(white) SPI4 waveshare oled
-// static void __init_ssd1309() {
-//     spi = board_get_spi(sys.board, 1);
-//     io_pin_t *dc = board_get_pin(sys.board, 12);
-//     io_pin_t *rst = board_get_pin(sys.board, 27);
+static void __init_ssd1309() {
+    __init_spi();
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC);
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST);
 
-//     spi_activate(spi, 
-//         board_get_pin(sys.board, 15),
-//         board_get_pin(sys.board, 14),
-//         NULL,
-//         board_get_pin(sys.board, 13));
+    display_init_params_t params = {
+        .resolution = &(size2_t){.width = 128, .height = 64},
+    };
 
-//     ssd1309_init(&ssd1309, 128, 64, DISPLAY_BUS_INTERFACE_SPI4, spi, dc, rst);
-//     display = &ssd1309.base;
-// }
+    display_init_spi4(&display, &display_driver_ssd1309, spi, dc, rst, NULL);
+}
 
 // 0.96" 128x64 MONO(yellow/cyan) I2C waveshare oled
 static void __init_ssd1306() {
@@ -114,8 +126,8 @@ static void __init_ssd1306() {
 static void __init_ssd1351() {
     __init_spi();
 
-    io_pin_t *dc = board_get_pin(sys.board, 12);
-    io_pin_t *rst = board_get_pin(sys.board, 27);
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC);
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST);
     display_init_spi4(&display, &display_driver_ssd1351, spi, dc, rst, NULL);
 }
 
@@ -127,8 +139,8 @@ code_t display_test_init() {
 
     // __init_st7735();
     // __init_ssd1309();
-    // __init_ssd1351();
-    __init_ssd1306();
+    __init_ssd1351();
+    // __init_ssd1306();
 
     // display_init(&display, display_dr)
 
@@ -263,7 +275,7 @@ static void __test_shapes() {
     canvas_fill_rect(&canvas, 
         sw - w - iupdate, 
         0 + iupdate, 
-        w, h, rgb16(0, 0, 255));
+        w, h, rgb16(0, 255, 0));
 
     // circle - bottom left moving right
     dim_t r = 10;
@@ -290,6 +302,10 @@ static void __test_shapes() {
     canvas_fill_round_rect(&canvas, sw - 40 - iupdate,   
         sh - 40 - iupdate, 
         40, 40, 8, rgb16(0, 255, 255));
+
+    canvas_draw_rect(&canvas, sw - 40 - iupdate,   
+        sh - 40 - iupdate, 
+        40, 40, rgb16(255, 0, 0));
 
     if (iupdate > rect_height(&canvas.surface->rect)) {
         iupdate = 0;

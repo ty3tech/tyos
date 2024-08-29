@@ -54,12 +54,14 @@ static const byte_t __ssd1306_128x64_noname_init_seq[] = {
 static const byte_t __ssd1306_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
     
-    DBUS_C(0x21), // set column address
-    DBUS_OP_DATA_ARG, // start
-    DBUS_OP_DATA_ARG, // end
-    DBUS_C(0x22), // set page address
-    DBUS_OP_DATA_ARG, // start
-    DBUS_OP_DATA_ARG, // end
+    DBUS_CIVA(0x21, 0, 2), // set column address
+    // DBUS_IVA(0, 2),
+    // DBUS_OP_DATA_ARG, // start
+    // DBUS_OP_DATA_ARG, // end
+    DBUS_CIVA(0x22, 2, 2), // set page address
+    // DBUS_IVA(2, 2),
+    // DBUS_OP_DATA_ARG, // start
+    // DBUS_OP_DATA_ARG, // end
     DBUS_C(0x40), // set display start line to 0
 
     DBUS_END_SEQ()             			

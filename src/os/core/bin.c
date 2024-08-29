@@ -494,6 +494,16 @@ code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_siz
         warn("bin_fill_selection: pattern size=%u is different than bytes_per_unit=%u", pattern_size, self->selection.bytes_per_unit);
     }
     
+    if (self->selection.bounds.height > self->selection.bounds.width) {
+        // TODO: this is pretty inefficient for vertical fills, i.e. a vline with a width of 1 has to 
+        // do a fill call for each row of it's height to fill 1px at a time.
+        // maybe there's a more efficient method for vertical fill and we can choose the best method based on the selection?
+        // since memory is usually laid out horizontally, the trade-off for when this becomes more efficient
+        // would need to be determined, but it probably wouldn't be as simple as height > width.
+        // something like (height - width > VERTICAL_FILL_FACTOR(self->selection))
+        // where VERTICAL_FILL_FACTOR is either a fixed or relative ratio of width to height
+    }
+    
     len_t row_len = self->selection.bounds.width;
     len_t row_bytes = row_len * self->selection.bytes_per_unit;
     byte_t pattern_row[row_bytes];
@@ -505,6 +515,7 @@ code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_siz
     len_t xpos = divmod.remainder;
     len_t buf_pos;
 
+    
     while (ypos < self->selection.bounds.height) {
         buf_pos = (((self->selection.bounds.yoffset + ypos) * self->selection.width) + (self->selection.bounds.xoffset + xpos)) * self->selection.bytes_per_unit;
 

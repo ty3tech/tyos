@@ -446,14 +446,14 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     }
 
     if (self->tx != NULL) {
-        io_pin_set_function(self->tx->pin_num, IO_PIN_FUNC_UART);
+        io_pin_set_function(self->tx, IO_PIN_FUNC_UART);
     } else if (!io_pin_is_locked(UART_GET_DEF_TX(inst_num))) {
         io_pin_set_function(UART_GET_DEF_TX(inst_num), IO_PIN_FUNC_UART);
     } else {
         return error(CODE_ERROR, "failed to set uart%i tx pin", inst_num);
     }
     if (self->rx != NULL) {
-        io_pin_set_function(self->rx->pin_num, IO_PIN_FUNC_UART);
+        io_pin_set_function(self->rx, IO_PIN_FUNC_UART);
     } else if (!io_pin_is_locked(UART_GET_DEF_RX(inst_num))) {
         io_pin_set_function(UART_GET_DEF_RX(inst_num), IO_PIN_FUNC_UART);
     } else {
@@ -466,7 +466,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     bool use_cts = false;
     bool use_rts = false;
     if (self->config.cts != NULL) {
-        if (io_pin_set_function(self->config.cts->pin_num, IO_PIN_FUNC_UART)) {
+        if (io_pin_set_function(self->config.cts, IO_PIN_FUNC_UART)) {
             debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
             use_cts = true;
         } else {
@@ -474,7 +474,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         }
     }
     if (self->config.rts != NULL) {
-        if (io_pin_set_function(self->config.rts->pin_num, IO_PIN_FUNC_UART)) {
+        if (io_pin_set_function(self->config.rts, IO_PIN_FUNC_UART)) {
             debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
             use_rts = true;
         } else {

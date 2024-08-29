@@ -18,34 +18,47 @@
 
 
 static byte_t __st7735_init_seq[] = {
-    // display_bus_reset(&self->base.bus);
-
-    //************* Start Initial Sequence **********// 
+    DBUS_BEGIN_SEQ(),
+    
     DBUS_C(0x11), //Sleep exit 
 
     DBUS_DLY(120),
     
-    DBUS_C(0x21), 
-    DBUS_C(0x21),
+    DBUS_C(0x21), // display inversion on
+    DBUS_C(0x21), // display inversion on
+    // DBUS_C(0x20), // display inversion off
 
     DBUS_CAAA(0xB1, 0x05, 0x3A, 0x3A), // frame rate control - normal mode
     DBUS_CAAA(0xB2, 0x05, 0x3A, 0x3A), // frame rate control - idle mode / 8-colors
     DBUS_CAAA(0xB3, 0x05, 0x3A, 0x3A), // frame rate control - partial mode + full colors
 
     DBUS_CA(0xB4, 0x03), // display inversion control
-    DBUS_CAAA(0xC0, 0x62, 0x02, 0x04), // power control 1
-    DBUS_CA(0xC1, 0xC0), // power control 2
-    DBUS_CAA(0xC2, 0x0D, 0x00), // power control 3
-    DBUS_CAA(0xC3, 0x8D, 0x6A), // power control 4
-    DBUS_CAA(0xC4, 0x8D, 0xEE), // power control 5
+
+    DBUS_CAAA(0x0C0, 0x62, 0x02, 0x04), // power control 1
+    // DBUS_CAAA(0x0C0, 0x1c, 0x1c, 0x04), // power control 1
+    DBUS_CA(0xC1, 0xC0),                // power control 2
+    DBUS_CAA(0xC2, 0x0D, 0x00),         // power control 3 - op-amp current normal mode
+    // DBUS_CAA(0xC2, 0x36, 0x00),         // power control 3 - op-amp current normal mode
+    DBUS_CAA(0xC3, 0x8D, 0x6A),         // power control 4 - op-amp current idle mode, full color
+    // DBUS_CAA(0xC3, 0x89, 0x6A),         // power control 4 - op-amp current idle mode, 8 colors
+    DBUS_CAA(0xC4, 0x8D, 0xEE),         // power control 5 - op-amp current partial mode, full color
+    // DBUS_CAA(0xC4, 0x9b, 0xEE),         // power control 5 - op-amp current partial mode, full color
     DBUS_CA(0xC5, 0x0E), // VCOM control 1
       // Gamma (‘+’polarity) Correction Characteristics Setting
-    DBUS_CVA(0xE0, 16, 0x10, 0x0E, 0x02, 0x03, 0x0E, 0x07, 0x02, 0x07, 0x0A, 0x12, 0x27, 0x37, 0x00, 0x0D, 0x0E, 0x10),
-      // Gamma (‘-’polarity) Correction Characteristics Setting
-    DBUS_CVA(0xE1, 16, 0x10, 0x0E, 0x03, 0x03, 0x0F, 0x06, 0x02, 0x08, 0x0A, 0x13, 0x26, 0x36, 0x00, 0x0D, 0x0E, 0x10),
+    // DBUS_CVA(0xE0, 16, 
+    //     0x10, 0x0E, 0x02, 0x03, 
+    //     0x0E, 0x07, 0x02, 0x07, 
+    //     0x0A, 0x12, 0x27, 0x37, 
+    //     0x00, 0x0D, 0x0E, 0x10),
+    //   // Gamma (‘-’polarity) Correction Characteristics Setting
+    // DBUS_CVA(0xE1, 16, 
+    //     0x10, 0x0E, 0x03, 0x03, 
+    //     0x0F, 0x06, 0x02, 0x08, 
+    //     0x0A, 0x13, 0x26, 0x36, 
+    //     0x00, 0x0D, 0x0E, 0x10),
     DBUS_CA(0x3A, 0x05), // // interface pixel format - rgb565
-    DBUS_C(0x36), // Memory Data Access Control (madctl)
-    DBUS_OP_DATA_ARG,
+    DBUS_CIA(0x36, 0), // Memory Data Access Control (madctl)
+    // DBUS_IA(0),
     // 7  6  5  4  3   2  1  0
     // MY MX MV ML RGB MH -- --
     // MY: row address order
@@ -59,21 +72,25 @@ static byte_t __st7735_init_seq[] = {
 
     // display on
     DBUS_C(0x29),
+
+    DBUS_END_SEQ()
 };
 
 static byte_t __st7735_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
 
-    DBUS_C(0x2A), // set column address
-    DBUS_OP_DATA_ARG, // xstart
-    DBUS_OP_DATA_ARG, // st7735 address is 16-bit
-    DBUS_OP_DATA_ARG, // xend
-    DBUS_OP_DATA_ARG, // st7735 address is 16-bit
-    DBUS_C(0x2B), // set page address
-    DBUS_OP_DATA_ARG, // ystart
-    DBUS_OP_DATA_ARG, // st7735 address is 16-bit
-    DBUS_OP_DATA_ARG, // yend
-    DBUS_OP_DATA_ARG, // st7735 address is 16-bit
+    DBUS_CIVA(0x2A, 0, 4), // set column address
+    // DBUS_IVA(0, 4),
+    // DBUS_OP_DATA_ARG, // xstart
+    // DBUS_OP_DATA_ARG, // st7735 address is 16-bit
+    // DBUS_OP_DATA_ARG, // xend
+    // DBUS_OP_DATA_ARG, // st7735 address is 16-bit
+    DBUS_CIVA(0x2B, 4, 4), // set page address
+    // DBUS_IVA(4, 4),
+    // DBUS_OP_DATA_ARG, // ystart
+    // DBUS_OP_DATA_ARG, // st7735 address is 16-bit
+    // DBUS_OP_DATA_ARG, // yend
+    // DBUS_OP_DATA_ARG, // st7735 address is 16-bit
     DBUS_C(0x2C), // write to RAM
 
     DBUS_END_SEQ()
@@ -131,11 +148,17 @@ typedef enum {
 } st7735_color_order_t;
 
 typedef struct {
+    // mirror y-axis memory. 0=NORMAL | 1=MIRROR
     bool my;
+    // mirror x-axis memory. 0=NORMAL | 1=MIRROR
     bool mx;
+    // exchange x/y axis memory, orientation flip. 0=NORMAL | 1=FLIP
     bool mv;
+    // line/x-axis scan order. 0=top to bottom | 1=bottom to top
     bool ml;
+    // rgb/bgr bit order. 0=RGB | 1=BGR
     bool rgb;
+    // col/y-axis scan order. 0=left to right | 1=right to left
     bool mh;
 } st7735_madctl_t;
 
@@ -228,7 +251,7 @@ typedef struct {
 
 
 code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, size2_t *resolution);
+    io_pin_t *blk, display_rotation_t rot, size2_t *resolution);
 
 
 // code_t st7735_spi_init2(st7735_t *self, spi_t *spi, pin_number_t sck_pin, pin_number_t sda_pin, pin_number_t cs_pin);

@@ -130,7 +130,7 @@ void rf_tx_init(rf_tx_t *self, io_pin_t *pin, const rf_proto_t *proto, slen_t re
     self->__repeat_remain = 0;
     self->__bit = 0;
     self->alarm.flags = 0;
-    io_pin_set_function(pin->pin_num, IO_PIN_FUNC_GPIO);
+    io_pin_set_function(pin, IO_PIN_FUNC_GPIO);
     io_pin_set_pull(pin, IO_PULL_DOWN);
     io_pin_output(pin, true, false);
     rf_tx_setup(self, proto, repeat);

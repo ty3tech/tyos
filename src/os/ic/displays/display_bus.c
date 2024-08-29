@@ -4,6 +4,11 @@
 
 
 
+static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool deselect, display_bus_seq_t seq, byte_t *data_args);
+
+
+
+// TODO: pass the pin active states in as args
 static const byte_t __default_select_seq[] = {
     DBUS_BEGIN_SEQ(),
 
@@ -40,11 +45,15 @@ static const byte_t __default_rst_seq[] = {
     DBUS_BEGIN_SEQ(),
 
     DBUS_PIN_SET(DBUS_PINS_RST, DBUS_PINS_RST_INACTIVE), // rst high
-    DBUS_DLY(200),
+    DBUS_DLY(255),
+    DBUS_DLY(255),
+    // TODO: pass the active states in as args
     DBUS_PIN_SET(DBUS_PINS_RST, DBUS_PINS_RST_ACTIVE), // rst low
-    DBUS_DLY(200),
+    DBUS_DLY(255),
+    DBUS_DLY(255),
     DBUS_PIN_SET(DBUS_PINS_RST, DBUS_PINS_RST_INACTIVE), // rst high
-    DBUS_DLY(200),
+    DBUS_DLY(255),
+    DBUS_DLY(255),
 
     DBUS_END_SEQ()
 };
@@ -126,12 +135,17 @@ static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params
     spi_t *spi = (spi_t *)self->impl;
 
     self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
-    self->pins[DBUS_PINS_SPI_CS] = params->pins[DBUS_PINS_SPI_CS];
-
-    io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST]->pin_num, IO_PIN_FUNC_GPIO);
-    io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? params->rst_mode_high : DBUS_PINS_RST_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
-    self->pins[DBUS_PINS_SPI4_RST]->value.set(self->pins[DBUS_PINS_SPI4_RST], params ? params->rst_mode_high : DBUS_PINS_RST_ACTIVE);
+    io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO);
+    self->pins[DBUS_PINS_RST]->active_high = self->rst_mode;
+    io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? params->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
+    io_pin_set_active(self->pins[DBUS_PINS_SPI4_RST], true);
     
+    self->pins[DBUS_PINS_SPI_CS] = params->pins[DBUS_PINS_SPI_CS];
+    io_pin_set_function(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO);
+    self->pins[DBUS_PINS_SPI_CS]->active_high = self->cs_mode;
+    io_pin_set_pull(self->pins[DBUS_PINS_SPI_CS], (params ? params->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
+    io_pin_set_active(self->pins[DBUS_PINS_SPI_CS], false);
+
     spi->config.baudrate = self->driver->max_speed_hz;
     spi->config.phase = SPI_PHASE_0;
     spi->config.polarity = SPI_POLARITY_0;
@@ -142,10 +156,8 @@ static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params
     spi_t *spi = (spi_t *)self->impl;
 
     self->pins[DBUS_PINS_SPI4_DC] = params->pins[DBUS_PINS_SPI4_DC];
-
-    io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC]->pin_num, IO_PIN_FUNC_GPIO);
-    self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], 
-        params ? params->cmd_mode_high : DBUS_PINS_SPI4_DC_CMD_MODE);
+    io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO);
+    self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->cmd_mode);
 
     __display_bus_init_spi3(self, params);
 }
@@ -168,7 +180,10 @@ code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_b
     self->driver = driver;
     self->interface = params->interface;
     self->impl = params->impl;
-    
+    self->cmd_mode = params->cmd_mode;
+    self->cs_mode = params->cs_mode;
+    self->rst_mode = params->rst_mode;
+
     for (uint8_t i = 0; i < DBUS_PINS_MAX_COUNT; i++) {
         self->pins[i] = NULL;
     }
@@ -184,77 +199,48 @@ code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_b
     }
 }
 
-// TODO: change to support "display_bus_pin_t" to make pin configuration more flexible
-// this will break down as soon as a display doesn't have the same 2 pins or
-// the active state is different
-// void display_bus_init2(display_bus_t *self, display_bus_interface_t interface, 
-//     void *impl, uint32_t max_speed_hz, io_pin_t *dc, io_pin_t *rst) {
-//     self->interface = interface;
-//     self->impl = impl;
-//     self->dc = dc;
-//     self->rst = rst;
-//     self->rst_mode = false;
-//     self->cs_mode = false;
-//     self->cmd_mode = false;
-//     self->rst_interval_ms = 200;
-    
-//     if (dc != NULL) {
-//         io_pin_set_function(self->dc->pin_num, IO_PIN_FUNC_GPIO);
-//         dc->value.set(self->dc, self->cmd_mode);
-//     }
+static code_t __display_bus_select(display_bus_t *self, bool selected) {
+    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        spi_t *spi = (spi_t *)self->impl;
+        spi->cs->value.set(spi->cs, selected ? self->cs_mode : !self->cs_mode);
+        return CODE_SUCCESS;
+    }
 
-//     if (rst != NULL) {
-//         io_pin_set_function(self->rst->pin_num, IO_PIN_FUNC_GPIO);
-//         io_pin_set_pull(self->rst, self->rst_mode ? IO_PULL_DOWN : IO_PULL_UP);
-//         self->rst->value.set(self->rst, self->rst_mode);
-//     }
-
-//     if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
-//         __display_bus_init_spi4(self, max_speed_hz);
-//     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
-//         __display_bus_init_i2c(self, max_speed_hz);
-//     } else {
-//         error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);
-//     }
-// }
-
-static void __display_bus_select(display_bus_t *self, bool selected) {
     display_bus_seq_t seq = __get_seq(self, selected ? DBUS_SEQ_SELECT : DBUS_SEQ_DESELECT);
     if (seq != NULL) {
-        display_bus_run_seq(self, seq, NULL);
+        return __display_bus_run_seq(self, false, false, seq, NULL);
     }
 
-    // TODO: should this be an option, or force the user to provide a sequence?
-    // if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
-    //     self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-    //     spi_t *spi = (spi_t *)self->driver->bus_impl;
-    //     spi->cs->value.set(spi->cs, selected ? self->cs_mode : !self->cs_mode);
-    // }
+    return CODE_UNIMPLEMENTED;
 }
 
-static void __display_bus_cmd_mode(display_bus_t *self) {
+static code_t __display_bus_cmd_mode(display_bus_t *self) {
+    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
+        self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->cmd_mode);
+        return CODE_SUCCESS;
+    }
+
     display_bus_seq_t seq = __get_seq(self, DBUS_SEQ_CMD_MODE);
     if (seq != NULL) {
-        display_bus_run_seq(self, seq, NULL);
+        return __display_bus_run_seq(self, false, false, seq, NULL);
     }
 
-    // TODO: should this be an option, or force the user to provide a sequence?
-    // if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
-    //     self->dc->value.set(self->dc, self->cmd_mode);
-    // }
+    return CODE_UNIMPLEMENTED;
 }
 
-static void __display_bus_data_mode(display_bus_t *self) {
+static code_t __display_bus_data_mode(display_bus_t *self) {
+    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
+        self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], !self->cmd_mode);
+        return CODE_SUCCESS;
+    }
+    
     display_bus_seq_t seq = __get_seq(self, DBUS_SEQ_DATA_MODE);
     if (seq != NULL) {
-        display_bus_run_seq(self, seq, NULL);
+        return __display_bus_run_seq(self, false, false, seq, NULL);
     }
 
-    // TODO: should this be an option, or force the user to provide a sequence?
-    // if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
-    //     self->driver->pins[DBUS_PINS_SPI4_DC]
-    //     self->dc->value.set(self->dc, !self->cmd_mode);
-    // }
+    return CODE_UNIMPLEMENTED;
 }
 
 static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t len) {
@@ -285,13 +271,31 @@ static code_t __display_bus_write_cmd(display_bus_t *self, void *cmd, len_t len)
     return result;
 }
 
-static code_t __display_bus_write_cmd_arg(display_bus_t *self, byte_t arg) {
-    // assumes we're in command mode and selected already
-    return __display_bus_write_bytes(self, &arg, 1);
-}
-
 static code_t __display_bus_write_cmd_byte(display_bus_t *self, byte_t cmd) {
     return __display_bus_write_cmd(self, &cmd, 1);
+}
+
+static code_t __display_bus_write_data(display_bus_t *self, void *data, len_t len) {
+    __display_bus_data_mode(self);
+    code_t result = CODE_NO_DATA;
+    if (data != NULL && len > 0) {
+        result = __display_bus_write_bytes(self, data, len);
+    }
+
+    return result;
+}
+
+static code_t __display_bus_write_data_byte(display_bus_t *self, byte_t data) {
+    return display_bus_write_data(self, &data, 1);
+}
+
+code_t display_bus_reset(display_bus_t *self) {
+    display_bus_seq_t seq = __get_seq(self, DBUS_SEQ_RESET);
+    if (seq != NULL) {
+        return display_bus_run_seq(self, seq, NULL);
+    }
+
+    return CODE_UNIMPLEMENTED;
 }
 
 code_t display_bus_write_data(display_bus_t *self, void *data, len_t len) {
@@ -307,81 +311,140 @@ code_t display_bus_write_data(display_bus_t *self, void *data, len_t len) {
     return result;
 }
 
-static code_t __display_bus_write_data_byte(display_bus_t *self, byte_t data) {
-    return display_bus_write_data(self, &data, 1);
+static code_t __display_bus_write_arg(display_bus_t *self, byte_t arg) {
+    return __display_bus_write_data_byte(self, arg);
+    // assumes we're in command mode and selected already
+    // __display_bus_select(self, true);
+    // code_t result = __display_bus_write_bytes(self, &arg, 1);
+    // __display_bus_select(self, false);
+
+    // return result;
 }
 
-code_t display_bus_reset(display_bus_t *self) {
-    display_bus_seq_t seq = __get_seq(self, DBUS_SEQ_RESET);
-    if (seq != NULL) {
-        display_bus_run_seq(self, seq, NULL);
-    }
-
-    // if (self->rst == NULL) {
-    //     return CODE_UNIMPLEMENTED;
-    // }
-
-    // // TODO: make this more configurable? maybe a reset sequence? 
-    // self->rst->value.set(self->rst, !self->rst_mode);
-    // sleep_ms(self->rst_interval_ms);
-    // self->rst->value.set(self->rst, self->rst_mode);
-    // sleep_ms(self->rst_interval_ms);
-    // self->rst->value.set(self->rst, !self->rst_mode);
-    // sleep_ms(self->rst_interval_ms);
-
-    return CODE_SUCCESS;
-}
-
-
-code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args) {
+static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool deselect, display_bus_seq_t seq, byte_t *data_args) {
     if (seq == NULL) {
         return error(CODE_NULL_REF, "display_bus_seq_t is NULL");
     }
     
+    code_t result = CODE_SUCCESS;
     len_t i = 0;
-    len_t ida = 0;
+    len_t nargs = 0;
+    len_t in;
+    len_t in_start;
+    len_t vargs_len = 0;
+    byte_t *vargs_src = NULL;
+    len_t *vargs_index = NULL;
 
     if (seq[i] != DBUS_OP_BEGIN_SEQ) {
         return error(CODE_UNIMPLEMENTED, "expected DBUS_OP_BEGIN_SEQ operation: %u", seq[i]);
     }
 
+    // if (select) {
+    //     result = __display_bus_select(self, true);
+    //     validate(result == CODE_SUCCESS || result == CODE_UNIMPLEMENTED);
+    // }
+    
     byte_t cmd = seq[++i];
 
-    while (cmd != DBUS_OP_END_SEQ) {
-        switch (cmd) {
-            case DBUS_OP_CMD:
-                __display_bus_write_cmd_byte(self, seq[++i]);
-                break;
-            case DBUS_OP_ARG:
-                __display_bus_write_cmd_arg(self, seq[++i]);
-                break;
-            case DBUS_OP_DATA:
-                __display_bus_write_data_byte(self, seq[++i]);
-                break;
-            case DBUS_OP_DLY:
-                sleep_ms(seq[++i]);
-                break;
-            case DBUS_OP_DATA_ARG:
-                __display_bus_write_cmd_arg(self, data_args[ida++]);
-                break;
-            case DBUS_OP_PIN_HIGH:
-                self->pins[seq[++i]]->value.set(self->pins[seq[i]], true);
-                break;
-            case DBUS_OP_PIN_LOW:
-                self->pins[seq[++i]]->value.set(self->pins[seq[i]], false);
-                break;
-            case DBUS_OP_ACTIVE:
-                io_pin_set_active(self->pins[seq[++i]], true);
-                break;
-            case DBUS_OP_INACTIVE:
-                io_pin_set_active(self->pins[seq[++i]], false);
-                break;
-            default:
-                return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_seq_t operation: %u", cmd);
+    while (cmd != DBUS_OP_END_SEQ || vargs_len > 0) {
+        if (vargs_len > 0) {
+            if (vargs_src == NULL) {
+                error(CODE_NULL_REF, "arg_src is NULL while vargs_len > 0");
+                vargs_src = (byte_t *)seq;
+            }
+            __display_bus_write_arg(self, vargs_src[((*vargs_index)++)]);
+            // __display_bus_write_arg(self, seq[i]);
+            vargs_len--;
+        } else {
+            switch (cmd) {
+                case DBUS_OP_CMD:
+                    __display_bus_write_cmd_byte(self, seq[++i]);
+                    // nargs = seq[++i] + 1;
+                    // __display_bus_write_cmd(self, (void*)(seq + ++i), nargs);
+                    // i += nargs;
+                    // __display_bus_write_cmd_byte(self, seq[++i]);
+                    break;
+                case DBUS_OP_DATA:
+                    __display_bus_write_data_byte(self, seq[++i]);
+                    break;
+                case DBUS_OP_VDATA:
+                    __display_bus_data_mode(self);
+                    vargs_len = seq[++i];
+                    __display_bus_write_data(self, (byte_t *)(seq + ++i), vargs_len);
+                    i += vargs_len;
+                    vargs_len = 0;
+                    break;
+                case DBUS_OP_ARG:
+                    __display_bus_write_data_byte(self, seq[++i]);
+                    // __display_bus_write_arg(self, seq[++i]);
+                    break;
+                case DBUS_OP_VARGS:
+                    vargs_len = seq[++i];
+                    vargs_src = (byte_t *)seq + i;
+                    vargs_index = &i;
+                    break;
+                case DBUS_OP_IN_ARG:
+                    in = seq[++i];
+                    __display_bus_write_arg(self, data_args[in]);
+                    break;
+                case DBUS_OP_IN_VARGS:
+                    // TODO: this assumes we always start from 0, which means there can only
+                    // be on IN_VARGS per seq...
+                    in_start = seq[++i];
+                    vargs_len = seq[++i];
+                    cmd = seq[++i];
+
+                    __display_bus_write_cmd_byte(self, cmd); 
+
+                    in = 0;
+                    vargs_index = &in;
+                    vargs_src = data_args + in_start;
+                    
+                    // byte_t *bytes = mem.alloc(vargs_len + 1);
+                    // bytes[0] = cmd;
+                    // for (in = in_start; in < (in_start + vargs_len); in++) {
+                    //     bytes[in - in_start + 1] = data_args[in];
+                    // }
+                    // __display_bus_write_cmd(self, bytes, vargs_len + 1); 
+                    // mem.free(bytes);
+                    // vargs_len = 0;
+                    // in_start = 0;
+                    // in = 0;
+                    break;
+                case DBUS_OP_DLY:
+                    sleep_ms(seq[++i]);
+                    break;
+                case DBUS_OP_PIN_HIGH:
+                    self->pins[seq[++i]]->value.set(self->pins[seq[i]], true);
+                    break;
+                case DBUS_OP_PIN_LOW:
+                    self->pins[seq[++i]]->value.set(self->pins[seq[i]], false);
+                    break;
+                case DBUS_OP_PIN_ACTIVE:
+                    io_pin_set_active(self->pins[seq[++i]], true);
+                    break;
+                case DBUS_OP_PIN_INACTIVE:
+                    io_pin_set_active(self->pins[seq[++i]], false);
+                    break;
+                case DBUS_OP_RUN_SEQ:
+                    result = __display_bus_run_seq(self, false, false, __get_seq(self, seq[++i]), data_args);
+                    validate(result == CODE_SUCCESS);
+                    break;
+                default:
+                    return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_seq_t operation: %u", cmd);
+            }
+            cmd = seq[++i];
         }
-        
-        cmd = seq[++i];
     }
 
+    // if (deselect) {
+    //     result = __display_bus_select(self, false);
+    //     validate(result == CODE_SUCCESS || result == CODE_UNIMPLEMENTED);
+    // }
+
     return CODE_SUCCESS;
+}
+
+code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args) {
+    return __display_bus_run_seq(self, true, true, seq, data_args);
 }

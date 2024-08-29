@@ -15,6 +15,7 @@ var(PICO_CYW43_SUPPORTED)
 t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE 
     pico_stdlib
     pico_runtime
+    pico_runtime_init
     pico_standard_link
     pico_printf
     pico_rand

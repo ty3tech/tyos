@@ -82,19 +82,19 @@
     "buildPresets": [
         {
             "name": "Debug",
-            "configurePreset": "Debug"
+            "configurePreset": "default"
         },
         {
             "name": "RelWithDebInfo",
-            "configurePreset": "RelWithDebInfo"
+            "configurePreset": "default"
         },
         {
             "name": "Release",
-            "configurePreset": "Release"
+            "configurePreset": "default"
         },
         {
             "name": "MinSizeRel",
-            "configurePreset": "MinSizeRel"
+            "configurePreset": "default"
         }
     ]
 }

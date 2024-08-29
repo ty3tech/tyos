@@ -22,7 +22,7 @@ bool __dir_matches(int8_t pico_dir, io_dir_t io_dir) {
     }
 }
 
-enum gpio_function __convert_io_pin_function(io_pin_function_t pin_fx) {
+gpio_function_t __convert_io_pin_function(io_pin_function_t pin_fx) {
     switch (pin_fx) {
         case IO_PIN_FUNC_UART:
             return GPIO_FUNC_UART;
@@ -47,7 +47,7 @@ enum gpio_function __convert_io_pin_function(io_pin_function_t pin_fx) {
     }
 }
 
-io_pin_function_t __convert_gpio_function(enum gpio_function gpio_fx) {
+io_pin_function_t __convert_gpio_function(gpio_function_t gpio_fx) {
     switch (gpio_fx) {
         case GPIO_FUNC_UART:
             return IO_PIN_FUNC_UART;
@@ -146,20 +146,20 @@ code_t hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull) {
 }
 
 extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num) {
-    enum gpio_function gpio_fx = gpio_get_function(pin_num);
+    gpio_function_t gpio_fx = gpio_get_function(pin_num);
     return __convert_gpio_function(gpio_fx);
 }
 
-code_t hal_io_pin_set_function(pin_number_t pin_num, io_pin_function_t current_fx, io_pin_function_t new_fx) {
-    enum gpio_function gpio_fx = __convert_io_pin_function(new_fx);
+code_t hal_io_pin_set_function(io_pin_t *self, io_pin_function_t current_fx, io_pin_function_t new_fx) {
+    gpio_function_t gpio_fx = __convert_io_pin_function(new_fx);
 
     if (gpio_fx == GPIO_FUNC_NULL) {
         return CODE_INVALID_PARAM;
     } else {
         if (current_fx != IO_PIN_FUNC_DEFAULT) {
-            hal_io_pin_deinit(pin_num);
+            hal_io_pin_deinit(self->pin_num);
         }
-        gpio_set_function(pin_num, gpio_fx);
+        gpio_set_function(self->pin_num, gpio_fx);
 
         return CODE_SUCCESS;
     }

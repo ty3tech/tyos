@@ -106,32 +106,42 @@ io_pin_function_t io_pin_get_function(pin_number_t pin_num) {
     return __pin_functions[pin_num];
 }
 
-bool io_pin_set_function(pin_number_t pin_num, io_pin_function_t function) {
+bool io_pin_set_function(io_pin_t *self, io_pin_function_t function) {
     if (__auto_lock_pins) {
-        if (!io_pin_lock(pin_num)) {
+        if (!io_pin_lock(self->pin_num)) {
             return false;
         }
     }
-    io_pin_function_t current = __pin_functions[pin_num];
+    io_pin_function_t current = __pin_functions[self->pin_num];
+
+    if (current != self->func) {
+        warn("pin %i has function %i, but self->func is %i", self->pin_num, current, self->func);
+        self->func = current;
+    }
 
     if (current == function) {
-        info("pin %i already has function %i, ignoring", pin_num, function);
+        info("pin %i already has function %i, ignoring", self->pin_num, function);
         return false;
     }
     
     if (current != IO_PIN_FUNC_DEFAULT) {
-        warn("pin %i already has different function assigned: %i", pin_num, current);
+        warn("pin %i already has different function assigned: %i", self->pin_num, current);
     }
 
-    code_t result = hal_io_pin_set_function(pin_num, current, function);
+    code_t result = hal_io_pin_set_function(self, current, function);
 
     if (result == CODE_SUCCESS) {
-        __pin_functions[pin_num] = function;
+        __pin_functions[self->pin_num] = function;
+        self->func = function;
         return true;
     } else {
-        error(result, "failed to set function %i for pin %i", function, pin_num);
+        error(result, "failed to set function %i for pin %i", function, self->pin_num);
         return false;
     }
+}
+void io_pin_set_dir(io_pin_t *self, io_dir_t dir) {
+    // TODO: what other state do we need to setup when dir changes?
+    hal_io_pin_set_dir(self->pin_num, dir);
 }
 
 void io_pin_set_pull(io_pin_t *self, io_pull_t pull) {
@@ -151,6 +161,7 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
     self->last_value = false;
     self->pull = IO_PULL_FLOAT;
     self->dir = IO_DIR_NONE;
+    self->func = IO_PIN_FUNC_DEFAULT;
     __pin_functions[pin] = IO_PIN_FUNC_DEFAULT;
     self->parent = parent;
     self->is_active.get = &io_pin_get_active;

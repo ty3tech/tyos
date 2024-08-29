@@ -9,6 +9,7 @@
 #include "hardware/structs/pll.h"
 #include "hardware/structs/clocks.h"
 #include "pico/multicore.h"
+#include "pico/runtime_init.h"
 
 
 static hashtable_t __alarms = {0};

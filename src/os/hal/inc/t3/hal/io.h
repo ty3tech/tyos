@@ -26,6 +26,11 @@ typedef enum {
 } io_dir_t;
 
 typedef enum {
+    IO_PIN_ACTIVE_LOW = 0,
+    IO_PIN_ACTIVE_HIGH = 1,
+} io_pin_active_mode_t;
+
+typedef enum {
     GPIO_LEVEL_LOW = 0x1u,
     GPIO_LEVEL_HIGH = 0x2u,
     GPIO_EDGE_FALL = 0x4u,
@@ -86,6 +91,7 @@ typedef struct __io_pin {
     bool last_value;
     io_dir_t dir;
     io_pull_t pull;
+    io_pin_function_t func;
     struct __io_pin *(*output_mode)(struct __io_pin *self, bool active_high, bool init_value);
     struct __io_pin *(*input_mode)(struct __io_pin *self, bool active_high, io_pull_t pull);
     prop(bool, __io_pin, is_active);
@@ -104,7 +110,7 @@ extern bool hal_io_pin_read(pin_number_t pin_num);
 extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
 extern code_t hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
 extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num);
-extern code_t hal_io_pin_set_function(pin_number_t pin_num, io_pin_function_t current_fx, io_pin_function_t new_fx);
+extern code_t hal_io_pin_set_function(io_pin_t *self, io_pin_function_t current_fx, io_pin_function_t new_fx);
 extern void hal_io_pin_deinit(pin_number_t pin_num);
 
 

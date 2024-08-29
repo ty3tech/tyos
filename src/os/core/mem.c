@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 14356
+#define __STATIC_MEM_ALLOCD 14300
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 #define TRACK_LARGEST_ALLOC 0
@@ -241,8 +241,10 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
     mem_alloc_t *alloc = alloc_ptr;
     void *usr_ptr = alloc_ptr + sizeof(mem_alloc_t);
     if (alloc->ptr != usr_ptr) {
-        fatal(CODE_ALLOC_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
-            alloc->ptr, alloc->size, alloc->time, usr_ptr);
+        if (force) {
+            fatal(CODE_ALLOC_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
+                alloc->ptr, alloc->size, alloc->time, usr_ptr);
+        }
         return false;
     }
     
@@ -253,8 +255,8 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
             if (force) {
                 __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match key: %p", 
                     hash_alloc->ptr, hash_alloc->size, hash_alloc->time, alloc_ptr);
-                return false;
             }
+            return false;
         }
         __free_count_total++;
         __free_count_frame++;
@@ -273,8 +275,8 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
         } else {
             if (force) {
                 __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
-                return false;
             }
+            return false;
         }
 
         // alloc data is stored before the usr_ptr
@@ -283,8 +285,8 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
         if (force) {
             __free_alloc(alloc_ptr, false);
             __mem_error(CODE_FREE_FAIL, "failed to find allocation for %p", alloc_ptr);
-                return false;
         }
+        return false;
     }
     return true;
 }
@@ -292,6 +294,7 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
 bool try_free(void *obj) {
     if (obj != NULL) {
 #if TRACK_ALLOCS
+        // TODO: log warning or something here?
         return __free_alloc(obj, false);
 #else
         free(obj);

@@ -75,16 +75,15 @@ typedef struct __display {
 } display_t;
 
 typedef struct {
-    // display_driver_t *driver;
     void *display_impl;
-    // display_bus_interface_t bus_interface;
-    // void *bus_impl;
-    // io_pin_t **bus_pins;
+    display_rotation_t rotation;
     size2_t *resolution;
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
     code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display);
     code_t (*dispose)(struct __display *display);
+    byte_t *init_args;
+    byte_t *(*get_init_args)(struct __display *display);
     display_bus_init_params_t bus_params;
 } display_init_params_t;
 

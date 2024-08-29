@@ -23,27 +23,50 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     // most displays have 8-bit address fields (since the resolution is <= 256), 
     // but for some reason a few (st7735) have 16-bit address fields. so, we need
     // to determine that here and adjust the address window command accordingly.
-    divmodu32_result_t divmod = divmodu32(self->driver->addr_win_bitdepth, 8);
 
-    uint8_t addr_bytes = divmod.quotient + (divmod.remainder ? 1 : 0);
-    byte_t addr_args[addr_bytes * 4]; // enough space for x0, y0, x1, y1
+    bitdepth_t bitdepth = color_mode_bitdepth(self->surface.color_mode);
+    byte_t col_end = x0 + (w - 1);
+    byte_t page_end;
 
-    for (uint8_t i = 0; i < addr_bytes; i++) {
-        addr_args[i] = (x0 >> (i * 8)) & 0xff;
-        addr_args[i + addr_bytes] = (y0 >> (i * 8)) & 0xff;
-        addr_args[i + (addr_bytes * 2)] = ((x0 + w) >> (i * 8)) & 0xff;
-        addr_args[i + (addr_bytes * 3)] = ((y0 + h) >> (i * 8)) & 0xff;
+    // TODO: this is super flimsy, but if it works need to make this more configurable based on 
+    // ram write direction, etc.
+    if (bitdepth < 8) {
+        y0 /= (8 / bitdepth);
+        page_end = y0 + ((h - 1) / (8 / bitdepth));
+    } else {
+        page_end = y0 + (h - 1);
     }
-    // addr_args[0] = x0 >> divmod.quotient;
-    // addr_args[1] = (x0 >> divmod.quotient) + (divmod.remainder ? 1 : 0);
-    // addr_args[2] = y0 >> divmod.quotient;
-    // addr_args[3] = (y0 >> divmod.quotient) + (divmod.remainder ? 1 : 0);
     
-    // return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
-    //     (byte_t[4]) { x0, x0 + self->win.xstart + (w - 1), y0, y0 + (h - 1) });
+    if (col_end >= self->width || page_end >= self->height) {
+        return CODE_OUT_OF_BOUNDS;
+    }
 
-    return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, addr_args);
+    // TODO: this is a lot of extra work for edge cases... should we just do this when 
+    // addr_win_bitdepth > 8?
+    if (self->driver->addr_win_bitdepth > 8) {
+        return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
+            (byte_t[8]) { 0, x0 + self->win.xstart, 0, x0 + self->win.xstart + (w - 1), 
+            0, y0 + self->win.ystart, 0, y0 + self->win.ystart + (h - 1) });
+    } else {
+        return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
+            (byte_t[4]) { x0 + self->win.xstart, col_end + self->win.xstart, \
+                y0 + self->win.ystart, page_end + self->win.ystart });
+    }
 
+    // divmodu32_result_t divmod = divmodu32(self->driver->addr_win_bitdepth, 8);
+
+    // uint8_t addr_bytes = divmod.quotient + (divmod.remainder ? 1 : 0);
+    // byte_t addr_args[addr_bytes * 4]; // enough space for x0, y0, x1, y1
+    // byte_t shift = addr_bytes - 1;
+
+    // for (uint8_t i = 0; i < addr_bytes; i++) {
+    //     addr_args[i] = ((x0 + self->win.xstart) >> ((shift - i) * 8)) & 0xff;
+    //     addr_args[i + addr_bytes] = ((x0 + self->win.xstart + w) >> ((shift - i) * 8)) & 0xff;
+    //     addr_args[i + (addr_bytes * 2)] = ((y0 + self->win.ystart) >> ((shift - i) * 8)) & 0xff;
+    //     addr_args[i + (addr_bytes * 3)] = ((y0 + self->win.ystart + h) >> ((shift - i) * 8)) & 0xff;
+    // }
+
+    // return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, addr_args);
 }
 
 static code_t __display_reset(display_t *self) {
@@ -96,13 +119,8 @@ void display_init_i2c(display_t *self, display_driver_t *driver,
 }
 
 void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params) {
-    if (params == NULL) {
-        display_init_params_t _params = {0};
-        params = &_params;
-    }
-    
     self->driver = driver;
-    self->impl = params->display_impl;
+    self->impl = NULL;
 
     self->can_rotate = __display_caps_false;
     self->can_scroll = __display_caps_false;
@@ -130,6 +148,9 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
     self->win.ystart = (driver->height - self->height) / 2;
 
     if (params != NULL) {
+        self->impl = params->display_impl;
+        self->rotation = params->rotation;
+
         if (params->create_frame_buf != NULL) {
             self->create_frame_buf = params->create_frame_buf;
         }
@@ -161,75 +182,34 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
 
     display_bus_init(&self->bus, driver, params == NULL ? NULL : &params->bus_params);
     self->reset(self);
-    display_bus_run_seq(&self->bus, driver->init_seq, NULL);
-}
 
-// void display_init2(display_t *self, impl_t impl, display_dim_t width, display_dim_t height, 
-//     color_modes_t supported_color_modes, color_mode_t default_color_mode,
-//     display_bus_interface_t bus_interface, void *bus_impl, uint32_t max_speed_hz, io_pin_t *dc, io_pin_t *rst,
-//     code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h),
-//     code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display)) {
-//     self->width = width;
-//     self->height = height;
-//     self->supported_color_modes = supported_color_modes;
-//     self->color_mode = default_color_mode;
-//     self->bitdepth = color_mode_bitdepth(default_color_mode);
-//     self->impl = impl;
-//     self->set_rotation = NULL;
-//     self->rotation = DISPLAY_ROTATION_0;
+    byte_t *init_args = NULL;
+    bool free_args = false;
 
-//     display_bus_init2(&self->bus, bus_interface, bus_impl, max_speed_hz, dc, rst);
+    if (params != NULL) {
+        // get init args as close to the init call as possible in case
+        // something affects the outcome of them earlier in the function
+        if (params->get_init_args != NULL) {
+            init_args = params->get_init_args(self);
+            free_args = true;
+        }
 
-//     // interface functions
-//     // self->write_cmd = NULL;
-//     // self->write_data = NULL;
-//     self->set_addr_win = set_addr_win;
-//     self->create_frame_buf = create_frame_buf ? create_frame_buf : __display_create_frame_buf;
+        if (init_args == NULL) {
+            init_args = params->init_args;
+        }
+    }
     
-//     self->can_rotate = __display_caps_false;
-//     self->can_scroll = __display_caps_false;
-//     self->can_set_backlight = __display_caps_false;
-//     self->set_backlight = NULL;
-//     self->set_rotation = NULL;
+    display_bus_run_seq(&self->bus, driver->init_seq, init_args);
 
-//     self->madctl = (display_madctl_t){0};
-
-//     self->win.colstart = 0;
-//     self->win.rowstart = 0;
-//     self->win.xstart = 0;
-//     self->win.ystart = 0;
-
-//     drawing_surface_init(&self->surface, (rect2_t) { 
-//         .tl = { 
-//             .x = 0, .y = 0 
-//         }, .br = { 
-//             .x = width, 
-//             .y = height 
-//         }}, self->color_mode, display_draw_px, display_fill_rect);
-//     self->surface.impl = self;
-// }
+    if (init_args != NULL && free_args) {
+        mem.try_free(init_args);
+        init_args = NULL;
+    }
+}
 
 void display_set_resolution() {
 
 }
-
-// drawing_surface_t *display_get_surface(display_t *self) {
-//     return &self->surface;
-// }
-
-
-// display_madctl_t display_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh) {
-//     return (display_madctl_t){
-//         .my = my,
-//         .mx = mx,
-//         .mv = mv,
-//         .ml = ml,
-//         .rgb = rgb,
-//         .mh = mh,
-//     };
-// }
-
-
 
 static byte_t __px_buf[4] = {0,0,0,0};
 static len_t __buf_len;
@@ -242,6 +222,8 @@ code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t col
     display_t *self = surface->impl;
 
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+
+    self->set_addr_win(self, x, y, 1, 1);
 
     // TODO: test bitdepth == 1
     if (bitdepth == 1) {
@@ -272,7 +254,6 @@ code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t col
     } else {
         __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
             
-        self->set_addr_win(self, x, y, 1, 1);
         display_bus_write_data(&self->bus, __px_buf, __buf_len);
     }
     

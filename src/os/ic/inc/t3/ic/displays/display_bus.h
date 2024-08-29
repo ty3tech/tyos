@@ -9,19 +9,39 @@
 
 
 typedef enum {
+    DBUS_OP_UNKNOWN,
     DBUS_OP_BEGIN_SEQ,
     DBUS_OP_END_SEQ,
     DBUS_OP_CMD,
+    DBUS_OP_DATA,
+    DBUS_OP_VDATA,
     DBUS_OP_ARG,
     DBUS_OP_VARGS,
-    DBUS_OP_DATA,
+    DBUS_OP_IN_ARG,
+    DBUS_OP_IN_VARGS,
     DBUS_OP_DLY,
-    DBUS_OP_DATA_ARG,
     DBUS_OP_PIN_HIGH,
     DBUS_OP_PIN_LOW,
-    DBUS_OP_ACTIVE,
-    DBUS_OP_INACTIVE,
+    DBUS_OP_PIN_ACTIVE,
+    DBUS_OP_PIN_INACTIVE,
+    DBUS_OP_RUN_SEQ,
 } dbus_op_t;
+
+// #define DBUS_C(cmd) (DBUS_OP_CMD), (cmd)
+// #define DBUS_CA(cmd, a0) (DBUS_OP_CMD), (cmd), (DBUS_OP_CMD), (a0)
+// #define DBUS_CAA(cmd, a0, a1) (DBUS_OP_CMD), (cmd), (DBUS_OP_CMD), (a0), (DBUS_OP_CMD), (a1)
+// #define DBUS_CAAA(cmd, a0, a1, a2) (DBUS_OP_CMD), (cmd), (DBUS_OP_CMD), (a0), (DBUS_OP_CMD), (a1), (DBUS_OP_CMD), (a2)
+// #define DBUS_CAAAA(cmd, a0, a1, a2, a3) (DBUS_OP_CMD), (cmd), (DBUS_OP_CMD), (a0), (DBUS_OP_CMD), (a1), (DBUS_OP_CMD), (a2), (DBUS_OP_CMD), (a3)
+// #define DBUS_CVA(cmd, nargs, ...) (DBUS_OP_CMD), (cmd), (DBUS_OP_VARGS), (nargs), __VA_ARGS__
+
+
+// #define DBUS_C(cmd) (DBUS_OP_CMD), (0), (cmd)
+// #define DBUS_CA(cmd, a0) (DBUS_OP_CMD), (1), (cmd), (a0)
+// #define DBUS_CAA(cmd, a0, a1) (DBUS_OP_CMD), (2), (cmd), (a0), (a1)
+// #define DBUS_CAAA(cmd, a0, a1, a2) (DBUS_OP_CMD), (3), (cmd), (a0), (a1), (a2)
+// #define DBUS_CAAAA(cmd, a0, a1, a2, a3) (DBUS_OP_CMD), (4), (cmd), (a0), (a1), (a2), (a3)
+// #define DBUS_CVA(cmd, nargs, ...) (DBUS_OP_CMD), (nargs), (cmd), __VA_ARGS__
+
 
 #define DBUS_C(cmd) (DBUS_OP_CMD), (cmd)
 #define DBUS_CA(cmd, a0) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0)
@@ -29,10 +49,31 @@ typedef enum {
 #define DBUS_CAAA(cmd, a0, a1, a2) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2)
 #define DBUS_CAAAA(cmd, a0, a1, a2, a3) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2), (DBUS_OP_ARG), (a3)
 #define DBUS_CVA(cmd, nargs, ...) (DBUS_OP_CMD), (cmd), (DBUS_OP_VARGS), (nargs), __VA_ARGS__
+
+
+
+// single data, written to interface in data_mode
 #define DBUS_D1(d0) (DBUS_OP_DATA), (d0)
-#define DBUS_D2(d0, d1) (DBUS_OP_DATA), (d0), (d1)
-#define DBUS_D3(d0, d1, d2) (DBUS_OP_DATA), (d0), (d1), (d2)
-#define DBUS_D(...) (DBUS_OP_DATA), __VA_ARGS__
+// double data, written to interface in data_mode
+#define DBUS_D2(d0, d1) (DBUS_OP_DATA), (d0), (DBUS_OP_ARG), (d1)
+// triple data, written to interface in data_mode
+#define DBUS_D3(d0, d1, d2) (DBUS_OP_DATA), (d0), (DBUS_OP_ARG), (d1), (DBUS_OP_ARG), (d2)
+// variable data, written to interface in data_mode
+#define DBUS_DV(nargs, ...) (DBUS_OP_VDATA), (nargs), __VA_ARGS__
+
+// single arg, written to interface without changing modes
+#define DBUS_A(a0) (DBUS_OP_ARG), (a0)
+// double arg, written to interface without changing modes
+#define DBUS_AA(a0, a1) (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1)
+// triple arg, written to interface without changing modes
+#define DBUS_AAA(a0, a1, a2) (DBUS_OP_ARG), (a0), (DBUS_OP_ARG), (a1), (DBUS_OP_ARG), (a2)
+// variable args, written to interface without changing modes, processed in sequence
+#define DBUS_VA(nargs) (DBUS_OP_VARGS), (nargs)
+
+// single input argument supplied by the caller of the sequence, processed by index
+#define DBUS_CIA(cmd, i) (DBUS_OP_IN_VARGS), (i), (1), (cmd)
+// variable input arguments supplied by the caller of the sequence, processed in sequence
+#define DBUS_CIVA(cmd, start, nargs) (DBUS_OP_IN_VARGS), (start), (nargs), (cmd)
 
 #define DBUS_BEGIN_SEQ() (DBUS_OP_BEGIN_SEQ)
 #define DBUS_END_SEQ() (DBUS_OP_END_SEQ)
@@ -42,6 +83,7 @@ typedef enum {
 #define DBUS_PIN_SET(pin, value) (value ? DBUS_OP_PIN_HIGH : DBUS_OP_PIN_LOW), (pin)
 #define DBUS_PIN_ACTIVE(pin) (DBUS_OP_ACTIVE), (pin)
 #define DBUS_PIN_INACTIVE(pin) (DBUS_OP_INACTIVE), (pin)
+#define DBUS_SEQ(seq_type) (DBUS_OP_RUN_SEQ), (seq_type)
 
 #define DBUS_PINS_RST 0
 
@@ -139,9 +181,9 @@ typedef struct {
     io_pin_t *pins[DBUS_PINS_MAX_COUNT];
     // io_pin_t *dc;
     // io_pin_t *rst;
-    // bool cmd_mode;
-    // bool cs_mode;
-    // bool rst_mode;
+    io_pin_active_mode_t cmd_mode;
+    io_pin_active_mode_t cs_mode;
+    io_pin_active_mode_t rst_mode;
     // uint16_t rst_interval_ms;
 } display_bus_t;
 
@@ -150,9 +192,9 @@ typedef struct {
     io_pin_t **pins;
     display_bus_interface_t interface;
     void *impl;
-    bool cmd_mode_high;
-    bool cs_mode_high;
-    bool rst_mode_high;
+    io_pin_active_mode_t cmd_mode;
+    io_pin_active_mode_t cs_mode;
+    io_pin_active_mode_t rst_mode;
 } display_bus_init_params_t;
 
 
