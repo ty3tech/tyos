@@ -94,42 +94,48 @@ static const byte_t __ssd1309_128x64_noname_init_seq[] = {
     DBUS_C(0xAE), //--turn off oled panel
     DBUS_C(0xa5),
 
+    DBUS_CA(0xD5, 0xa0), // set clk div / osc freq
+    // DBUS_C(0x80),
+
+    // DBUS_CA(0xA8, 0x3F), // set mux ratio 
+    // DBUS_C(0x3F),
+
     DBUS_C(0x00), //---set low column address
     DBUS_C(0x10), //---set high column address
     
+    DBUS_C(0x40), // set display start line to 0
     DBUS_CA(0x20, 0x01), // vertical addressing mode
     // DBUS_C(0x01), // vertical addressing mode
 
-    DBUS_C(0x40), // set display start line to 0
-    DBUS_C(0xa0), // col 0 == seg 0
-    DBUS_C(0xc0), // Scan from COM0 to COM[N –1] 
-    DBUS_C(0xb0), // set page start address
+    
+    DBUS_C(0xa1), // col 0 == seg 0
+    DBUS_C(0xc8), // Scan from COM0 to COM[N –1] 
+    
+    // DBUS_C(0xb0), // set page start address
         
     // DBUS_C(0xFF), // ???
     
-    DBUS_C(0xA0), // segment remap
-
-    DBUS_C(0xA6), // set normal display
+    // DBUS_C(0xA0), // segment remap
     
-    DBUS_CA(0xA8, 0x3F), // set mux ratio 
-    // DBUS_C(0x3F),
-    
-    DBUS_CA(0xD3, 0x00), // set display offset
+    // DBUS_CA(0xD3, 0x00), // set display offset
     // DBUS_C(0x00),
-    
-    DBUS_CA(0xD5, 0x80), // set clk div / osc freq
-    // DBUS_C(0x80),
-    
-    DBUS_CA(0xD9, 0x22), // set pre-charge period
-    // DBUS_C(0x22),
 
     DBUS_CA(0xDA, 0x12), // SET COM PINS HARDWARE CONFIGURATION
     // DBUS_C(0x12),
+
+    // DBUS_C(0x081, 0x06), 		/* [2] set contrast control */
+
+    DBUS_CA(0xD9, 0xd3), // set pre-charge period
+    // DBUS_C(0x22),
     
-    DBUS_CA(0xDB, 0x40), // SET VCOMH DESELECT LEVEL
+    DBUS_CA(0xDB, 0x20), // SET VCOMH DESELECT LEVEL
     // DBUS_C(0x40),
 
-    DBUS_DLY(200),
+    // DBUS_DLY(200),
+    DBUS_C(0x02e),				/* Deactivate scroll */ 
+    DBUS_C(0x0a4),				/* output ram to display */
+
+    DBUS_C(0xA6), // set normal display
 
     DBUS_C(0xAF), // display on
         

@@ -85,6 +85,16 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     }
     
     if (bitdepth == 1) {
+        if (__total_px == self->writer.data->size) {
+            // fill the entire frame buffer with the color
+            if (color_meets_mono_threshold(color)) {
+                memset(self->writer.data->buf, 0xff, self->writer.data->size);
+            } else {
+                memset(self->writer.data->buf, 0x00, self->writer.data->size);
+            }
+            return CODE_SUCCESS;
+        }
+        
         // TODO: this makes big assumptions about the ram format of the display
         // currently this assumes "Vertical Addressimg Mode" in the way that it works
         // for the ssd1309. This may not be the case for all displays, and this will
@@ -93,7 +103,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
         divmodu32_result_t divmod = divmodu32(y, 8);
         pt1_t ybyte_start = divmod.quotient;
         pt1_t ybit_start = divmod.remainder;
-        divmod = divmodu32(y + (h - 1), 8);
+        divmod = divmodu32(y + h, 8);
         pt1_t ybyte_end = divmod.quotient;
         pt1_t ybit_end = divmod.remainder;
 

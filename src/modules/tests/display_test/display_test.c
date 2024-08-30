@@ -166,6 +166,7 @@ code_t display_test_init() {
 
     if (__use_frame_buf) {
         display.create_frame_buf(&frame_buf, &display);
+        canvas_set_surface(&canvas, &frame_buf.surface);
         
         if (__use_dma) {
             frame_buf_create_dma(&frame_buf, __dma_auto_update);
@@ -235,6 +236,8 @@ static void __frame_buf_write() {
 
 static void __test_fill_color() {
     canvas_fill(&canvas, color16(rand16()));
+
+    __frame_buf_write();
 }
 
 static void __test_text() {
@@ -262,7 +265,7 @@ static void __test_text() {
 
 
 static void __test_shapes() {
-    canvas_fill(&canvas, color16(0xffff));
+    canvas_fill(&canvas, color16(0x0000));
 
     // pt1_t x = rand_range(0, 100);
     // pt1_t y = rand_range(0, 100);
@@ -313,9 +316,9 @@ static void __test_shapes() {
         rgb16(255, 0, 255));
 
     // round_rect - bottom right moving up/left
-    canvas_fill_round_rect(&canvas, sw - 40 - iupdate,   
-        sh - 40 - iupdate, 
-        40, 40, 8, rgb16(0, 255, 255));
+    // canvas_fill_round_rect(&canvas, sw - 40 - iupdate,   
+    //     sh - 40 - iupdate, 
+    //     40, 40, 8, rgb16(0, 255, 255));
 
     canvas_draw_rect(&canvas, sw - 40 - iupdate,   
         sh - 40 - iupdate, 
@@ -359,6 +362,8 @@ static void __test_rotation() {
             }
         }
     }
+    
+    __frame_buf_write();
 }
 
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
@@ -373,15 +378,10 @@ static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, 
     // dma_ch_start(frame_buf_dma);
 }
 
-static void __test_frame_buf() {
-    canvas_set_surface(&canvas, &frame_buf.surface);
+static void __run_tests() {
+    // __test_fill_color();
+    __test_shapes();
 }
-
-static void __test_frame_buf_dma() {
-    __test_frame_buf();
-    __test_text();
-}
-
 
 
 code_t display_test_update() {
@@ -401,7 +401,7 @@ code_t display_test_update() {
             // if (__frames_drawn > 0 && __frames_drawn % 10 == 0) {
             //     debug("%u frames drawn! wooooo!!", __frames_drawn);
             // }
-            __test_shapes();
+            __run_tests();
         }
     } else {
         // if (last_update == 0 || sys.clk.ticks - last_update > time_convert(ms_update, TIME_PREC_MS, TIME_PREC_TICKS)) {
@@ -412,7 +412,7 @@ code_t display_test_update() {
             // last_update = sys.clk.ticks;
             // iupdate++;
         // }
-        __test_shapes();
+        __run_tests();
     }
 
     // iupdate++;
