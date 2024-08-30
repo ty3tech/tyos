@@ -86,6 +86,18 @@ display_driver_t display_driver_ssd1351 = {
     .default_color_mode = COLOR_MODE_RGB565,
     .init_seq = __ssd1351_std_init_seq,
     .set_addr_win_seq = __ssd1351_set_addr_win_seq,
+    // use default sequences for the rest
+    .reset_seq = NULL,
+    .cmd_mode_seq = NULL,
+    .select_seq = NULL,
+    .deselect_seq = NULL,
+    .data_mode_seq = NULL,
+    .cmd_mode = IO_PIN_ACTIVE_LOW,
+    .rst_mode = IO_PIN_ACTIVE_LOW,
+    .cs_mode = IO_PIN_ACTIVE_LOW,
+    .dbus_cad = DBUS_CAD_011,
+    .use_seq_for_pin_ops = false,
+    .rst_interval_ms = 200,
 };
 
 

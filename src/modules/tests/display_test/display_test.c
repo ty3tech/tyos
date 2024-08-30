@@ -44,10 +44,11 @@ frame_buf_t frame_buf;
 static bool __use_frame_buf = true;
 static bool __use_dma = true;
 static bool __dma_auto_update = false;
-static bool __test_ssd1351 = true;
+
+static bool __test_ssd1351 = false;
 static bool __test_ssd1306 = false;
 static bool __test_st7735 = false;
-static bool __test_ssd1309 = false;
+static bool __test_ssd1309 = true;
 static bool __test_backlight = false;
 
 
@@ -117,9 +118,11 @@ static void __init_ssd1309() {
 
     display_init_params_t params = {
         .resolution = &(size2_t){.width = 128, .height = 64},
+        .bus_params = {
+        }
     };
 
-    display_init_spi4(&display, &display_driver_ssd1309, spi, dc, rst, NULL);
+    display_init_spi4(&display, &display_driver_ssd1309, spi, dc, rst, &params);
 }
 
 // 0.96" 128x64 MONO(yellow/cyan) I2C waveshare oled

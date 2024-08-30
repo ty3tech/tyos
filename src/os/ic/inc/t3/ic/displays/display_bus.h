@@ -20,6 +20,7 @@ typedef enum {
     DBUS_OP_IN_ARG,
     DBUS_OP_IN_VARGS,
     DBUS_OP_DLY,
+    DBUS_OP_DLY_IV,
     DBUS_OP_PIN_HIGH,
     DBUS_OP_PIN_LOW,
     DBUS_OP_PIN_ACTIVE,
@@ -78,6 +79,7 @@ typedef enum {
 #define DBUS_BEGIN_SEQ() (DBUS_OP_BEGIN_SEQ)
 #define DBUS_END_SEQ() (DBUS_OP_END_SEQ)
 #define DBUS_DLY(ms) (DBUS_OP_DLY), (ms)
+#define DBUS_DLY_IV(ms) (DBUS_OP_DLY), (i)
 #define DBUS_PIN_HIGH(pin) (DBUS_OP_PIN_HIGH), (pin)
 #define DBUS_PIN_LOW(pin) (DBUS_OP_PIN_LOW), (pin)
 #define DBUS_PIN_SET(pin, value) (value ? DBUS_OP_PIN_HIGH : DBUS_OP_PIN_LOW), (pin)
@@ -145,6 +147,14 @@ typedef enum {
     DBUS_SEQ_CUSTOM
 } dbus_seq_type_t;
 
+// defines the D/C pin state for (C)md (A)rg (D)ata bytes of a sequence
+typedef enum {
+    DBUS_CAD_001 = 0b001,
+    DBUS_CAD_011 = 0b011,
+    DBUS_CAD_100 = 0b100,
+    DBUS_CAD_110 = 0b110,
+} dbus_cad_t;
+
 // TODO: instead of bus_interface, driver should have supported_interfaces
 // and the selected interface lives on the display_bus
 typedef struct {
@@ -158,13 +168,17 @@ typedef struct {
     display_bus_seq_t deselect_seq;
     display_bus_seq_t data_mode_seq;
     display_bus_seq_t cmd_mode_seq;
+    io_pin_active_mode_t cmd_mode;
+    io_pin_active_mode_t cs_mode;
+    io_pin_active_mode_t rst_mode;
     color_modes_t supported_color_modes;
     color_mode_t default_color_mode;
     display_bus_interfaces_t supported_interfaces;
-    // display_bus_interface_t bus_interface;
-    // void *bus_impl;
     uint32_t max_speed_hz;
     uint8_t addr_win_bitdepth;
+    dbus_cad_t dbus_cad;
+    bool use_seq_for_pin_ops;
+    uint16_t rst_interval_ms;
     // io_pin_t **pins;
 } display_driver_t;
 
@@ -181,20 +195,18 @@ typedef struct {
     io_pin_t *pins[DBUS_PINS_MAX_COUNT];
     // io_pin_t *dc;
     // io_pin_t *rst;
-    io_pin_active_mode_t cmd_mode;
-    io_pin_active_mode_t cs_mode;
-    io_pin_active_mode_t rst_mode;
+    // io_pin_active_mode_t cmd_mode;
+    // io_pin_active_mode_t cs_mode;
+    // io_pin_active_mode_t rst_mode;
     // uint16_t rst_interval_ms;
 } display_bus_t;
 
 typedef struct {
-    uint32_t max_speed_hz;
+    // uint32_t max_speed_hz;
     io_pin_t **pins;
     display_bus_interface_t interface;
     void *impl;
-    io_pin_active_mode_t cmd_mode;
-    io_pin_active_mode_t cs_mode;
-    io_pin_active_mode_t rst_mode;
+    uint16_t rst_interval_ms;
 } display_bus_init_params_t;
 
 

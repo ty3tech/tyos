@@ -498,10 +498,6 @@ code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *r
         .bus_params = {
             .interface = DISPLAY_BUS_INTERFACE_SPI4,
             .impl = spi,
-            .max_speed_hz = FREQ_MHZ(1),
-            .cmd_mode = false,
-            .cs_mode = false,
-            .rst_mode = false,
         }
     };
 

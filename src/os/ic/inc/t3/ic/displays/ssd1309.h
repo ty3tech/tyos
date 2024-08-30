@@ -52,19 +52,63 @@
 //     DBUS_END_SEQ()             			/* end of sequence */
 // };
 
+// static const byte_t __ssd1309_128x64_noname_init_seq[] = {
+//     DBUS_C(0xAE), //--turn off oled panel
+
+//     DBUS_CA(0x00, 0x10), //---set low column address
+//     // DBUS_C(0x10), //---set high column address
+    
+//     DBUS_CA(0x20, 0x01),
+//     // DBUS_C(0x01), // vertical addressing mode
+        
+//     // DBUS_C(0xFF), // ???
+    
+//     DBUS_C(0xA6),
+    
+//     DBUS_CA(0xA8, 0x3F), 
+//     // DBUS_C(0x3F),
+    
+//     DBUS_CA(0xD3, 0x00),
+//     // DBUS_C(0x00),
+    
+//     DBUS_CA(0xD5, 0x80),
+//     // DBUS_C(0x80),
+    
+//     DBUS_CA(0xD9, 0x22),
+//     // DBUS_C(0x22),
+
+//     DBUS_CA(0xDA, 0x12),
+//     // DBUS_C(0x12),
+    
+//     DBUS_CA(0xDB, 0x40),
+//     // DBUS_C(0x40),
+
+//     DBUS_DLY(200),
+
+//     DBUS_C(0xAF),
+// };
+
 static const byte_t __ssd1309_128x64_noname_init_seq[] = {
     DBUS_BEGIN_SEQ(),           /* enable chip, delay is part of the transfer start */
     
     DBUS_C(0xAE), //--turn off oled panel
+    DBUS_C(0xa5),
 
-    DBUS_CA(0x00, 0x10), //---set low column address
-    // DBUS_C(0x10), //---set high column address
+    DBUS_C(0x00), //---set low column address
+    DBUS_C(0x10), //---set high column address
     
-    DBUS_CA(0x20, 0x01),
+    DBUS_CA(0x20, 0x01), // vertical addressing mode
     // DBUS_C(0x01), // vertical addressing mode
+
+    DBUS_C(0x40), // set display start line to 0
+    DBUS_C(0xa0), // col 0 == seg 0
+    DBUS_C(0xc0), // Scan from COM0 to COM[N –1] 
+    DBUS_C(0xb0), // set page start address
         
     // DBUS_C(0xFF), // ???
     
+    DBUS_C(0xA0), // segment remap
+
     DBUS_C(0xA6), // set normal display
     
     DBUS_CA(0xA8, 0x3F), // set mux ratio 
@@ -160,8 +204,19 @@ display_driver_t display_driver_ssd1309 = {
         }
     },
     .init_seq = __ssd1309_128x64_noname_init_seq,
-    // .reset_seq = __ssd1309_rst_seq,
     .set_addr_win_seq = __ssd1309_set_addr_win_seq,
+    // use default sequences for the rest
+    .reset_seq = NULL,
+    .cmd_mode_seq = NULL,
+    .select_seq = NULL,
+    .deselect_seq = NULL,
+    .data_mode_seq = NULL,
+    .cmd_mode = IO_PIN_ACTIVE_LOW,
+    .rst_mode = IO_PIN_ACTIVE_LOW,
+    .cs_mode = IO_PIN_ACTIVE_LOW,
+    .dbus_cad = DBUS_CAD_001,
+    .use_seq_for_pin_ops = false,
+    .rst_interval_ms = 100,
 };
 
 
@@ -172,5 +227,7 @@ display_driver_t display_driver_ssd1309 = {
 // } ssd1309_t;
 
 
-// void ssd1309_init(ssd1309_t *self, display_dim_t width, display_dim_t height, display_bus_interface_t bus_interface, void *bus_impl, 
-//     io_pin_t *dc, io_pin_t *rst);
+void ssd1309_init(display_t *self, display_dim_t width, display_dim_t height, display_bus_interface_t bus_interface, void *bus_impl, 
+    io_pin_t *dc, io_pin_t *rst) {
+
+    }
