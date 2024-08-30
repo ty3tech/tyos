@@ -11,82 +11,6 @@
 #define SSD1309_DRIVER_WIDTH 128
 #define SSD1309_DRIVER_HEIGHT 64
 
-// #define SSD1351_CS_ACTIVE 0
-// #define SSD1351_CS_INACTIVE 1
-// #define SSD1351_RST_ACTIVE 0
-// #define SSD1351_RST_INACTIVE 1
-// #define SSD1351_CMD_MODE 0
-// #define SSD1351_DATA_MODE 1
-
-
-
-// /* more or less generic setup of all these small OLEDs */
-// static const byte_t __ssd1309_128x64_noname_init_seq[] = {
-//     DBUS_BEGIN_SEQ(),           /* enable chip, delay is part of the transfer start */
-    
-//     DBUS_C(0x0ae),		                /* display off */
-//     DBUS_CA(0x0d5, 0x0a0),		/* clock divide ratio (0x00=1) and oscillator frequency (0x8) */
-//     //DBUS_CA(0x0a8, 0x03f),		/* multiplex ratio */
-//     DBUS_C(0x040),		        	/* set display start line to 0 */
-//     DBUS_CA(0x020, 0x002),		/* horizontal addressing mode */
-    
-//     DBUS_C(0x0a1),				/* segment remap a0/a1*/
-//     DBUS_C(0x0c8),				/* c0: scan dir normal, c8: reverse */
-//     // Flipmode
-//     // DBUS_C(0x0a0),				/* segment remap a0/a1*/
-//     // DBUS_C(0x0c0),				/* c0: scan dir normal, c8: reverse */
-    
-//     DBUS_CA(0x0da, 0x012),		/* com pin HW config, sequential com pin config (bit 4), disable left/right remap (bit 5) */
-
-//     DBUS_CA(0x081, 0x06f), 		/* [2] set contrast control */
-//     DBUS_CA(0x0d9, 0x0d3), 		/* [2] pre-charge period 0x022/f1*/
-//     DBUS_CA(0x0db, 0x020), 		/* vcomh deselect level */  
-//     // if vcomh is 0, then this will give the biggest range for contrast control issue #98
-//     // restored the old values for the noname constructor, because vcomh=0 will not work for all OLEDs, #116
-    
-//     DBUS_C(0x02e),				/* Deactivate scroll */ 
-//     DBUS_C(0x0a4),				/* output ram to display */
-//     DBUS_C(0x0a6),				/* none inverted normal display mode */
-        
-//     //   DBUS_END_SEQ(),             	/* disable chip */
-//     DBUS_END_SEQ()             			/* end of sequence */
-// };
-
-// static const byte_t __ssd1309_128x64_noname_init_seq[] = {
-//     DBUS_C(0xAE), //--turn off oled panel
-
-//     DBUS_CA(0x00, 0x10), //---set low column address
-//     // DBUS_C(0x10), //---set high column address
-    
-//     DBUS_CA(0x20, 0x01),
-//     // DBUS_C(0x01), // vertical addressing mode
-        
-//     // DBUS_C(0xFF), // ???
-    
-//     DBUS_C(0xA6),
-    
-//     DBUS_CA(0xA8, 0x3F), 
-//     // DBUS_C(0x3F),
-    
-//     DBUS_CA(0xD3, 0x00),
-//     // DBUS_C(0x00),
-    
-//     DBUS_CA(0xD5, 0x80),
-//     // DBUS_C(0x80),
-    
-//     DBUS_CA(0xD9, 0x22),
-//     // DBUS_C(0x22),
-
-//     DBUS_CA(0xDA, 0x12),
-//     // DBUS_C(0x12),
-    
-//     DBUS_CA(0xDB, 0x40),
-//     // DBUS_C(0x40),
-
-//     DBUS_DLY(200),
-
-//     DBUS_C(0xAF),
-// };
 
 static const byte_t __ssd1309_128x64_noname_init_seq[] = {
     DBUS_BEGIN_SEQ(),           /* enable chip, delay is part of the transfer start */
@@ -143,60 +67,15 @@ static const byte_t __ssd1309_128x64_noname_init_seq[] = {
     DBUS_END_SEQ()             			/* end of sequence */
 };
 
-// static const byte_t __ssd1309_rst_seq[] = {
-//     DBUS_BEGIN_SEQ(),
-
-//     DBUS_PIN_SET(DBUS_PINS_RST, DBUS_PINS_RST_INACTIVE), // rst high
-//     DBUS_DLY(200),
-//     DBUS_PIN_SET(DBUS_PINS_RST, DBUS_PINS_RST_ACTIVE), // rst high
-//     DBUS_DLY(200),
-//     DBUS_PIN_SET(DBUS_PINS_RST, DBUS_PINS_RST_INACTIVE), // rst high
-//     DBUS_DLY(200),
-    
-//     DBUS_END_SEQ()             			/* end of sequence */
-// };
 
 static const byte_t __ssd1309_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
     
     DBUS_CIVA(0x21, 0, 2), // set column address
-    // DBUS_IVA(0, 2),
-    // DBUS_OP_DATA_ARG, // start
-    // DBUS_OP_DATA_ARG, // end
     DBUS_CIVA(0x22, 2, 2), // set page address
-    // DBUS_IVA(2, 2),
-    // DBUS_OP_DATA_ARG, // start
-    // DBUS_OP_DATA_ARG, // end
-    // DBUS_C(0x40), // set display start line to 0
 
     DBUS_END_SEQ()             			
 };
-
-// static code_t __ssd1309_set_addr_win(display_t *display, display_dim_t x0, 
-//     display_dim_t y0, display_dim_t w, display_dim_t h) {
-//     byte_t col_end = x0 + (w - 1);
-//     byte_t page_end = y0 + ((h - 1) / 8);
-    
-//     if (col_end >= display->width || page_end >= display->height) {
-//         return CODE_OUT_OF_BOUNDS;
-//     }
-    
-//     ssd1309_t *self = display->impl;
-//     display_window_t *win = &display->win;
-//     win->colstart = x0;
-//     win->rowstart = y0;
-//     win->xstart = x0;
-//     win->ystart = y0;
-
-//     __ssd1309_write_cmd(self, 0x21); // set column address
-//     __ssd1309_write_cmd(self, x0); // start
-//     __ssd1309_write_cmd(self, col_end); // end
-//     __ssd1309_write_cmd(self, 0x22); // set page address
-//     __ssd1309_write_cmd(self, y0); // start
-//     __ssd1309_write_cmd(self, page_end); // end
-//     __ssd1309_write_cmd(self, 0x40); // set display start line to 0
-//     return CODE_SUCCESS;
-// }
 
 display_driver_t display_driver_ssd1309 = {
     debug_name_init("ssd1309_driver"),
@@ -226,14 +105,3 @@ display_driver_t display_driver_ssd1309 = {
 };
 
 
-
-
-// typedef struct {
-//     display_t base;
-// } ssd1309_t;
-
-
-void ssd1309_init(display_t *self, display_dim_t width, display_dim_t height, display_bus_interface_t bus_interface, void *bus_impl, 
-    io_pin_t *dc, io_pin_t *rst) {
-
-    }

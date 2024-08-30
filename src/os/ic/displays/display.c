@@ -263,6 +263,7 @@ code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t col
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
     display_t *self = surface->impl;
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+    __total_px = w * h;
 
     self->set_addr_win(self, x, y, w, h);
 
@@ -271,6 +272,17 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
 
     // TODO: test bitdepth == 1
     if (bitdepth == 1) {
+        bool is_color = color_meets_mono_threshold(color);
+
+        if (w == self->width && h == self->height) {
+            byte_t px_data[__total_px / 8];
+            memset(px_data, is_color ? 0xff : 0x00, sizeof(px_data));
+
+            display_bus_write_data(&self->bus, px_data, sizeof(px_data));
+
+            return CODE_SUCCESS;
+        }
+
         // TODO: this makes big assumptions about the ram format of the display
         // currently this assumes "Vertical Addressimg Mode" in the way that it works
         // for the ssd1309. This may not be the case for all displays, and this will
@@ -279,13 +291,12 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
         divmodu32_result_t divmod = divmodu32(y, 8);
         pt1_t ybyte_start = divmod.quotient;
         pt1_t ybit_start = divmod.remainder;
-        divmod = divmodu32(y + (h - 1), 8);
+        divmod = divmodu32(y + h, 8);
         pt1_t ybyte_end = divmod.quotient;
         pt1_t ybit_end = divmod.remainder;
 
         byte_t px_data = 0;
         pt1_t bit = 0, bit_start = 0, bit_end = 0;
-        bool is_color = color_meets_mono_threshold(color);
 
         pt1_t buf_index, y_start_index, x_start_index, bx, by;
 

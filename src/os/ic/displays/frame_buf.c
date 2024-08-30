@@ -85,7 +85,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     }
     
     if (bitdepth == 1) {
-        if (__total_px == self->writer.data->size) {
+        if ((__total_px / 8) == self->writer.data->size) {
             // fill the entire frame buffer with the color
             if (color_meets_mono_threshold(color)) {
                 memset(self->writer.data->buf, 0xff, self->writer.data->size);
@@ -303,6 +303,8 @@ void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) 
     self->dma = dma;
     // TODO: make configurable
     if (auto_update) {
+        // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
+        // to ensure the frame buffer is in a consistent state when the dma is triggered
         if (self->display == NULL) {
             error(CODE_NULL_REF, "fram_buf cannot auto-update without display being set");
         } else {

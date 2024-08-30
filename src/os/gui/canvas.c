@@ -3,29 +3,12 @@
 #include "t3/gui/canvas.h"
 
 
-// --------------------------------------------------------------------------
-// ST7735-library (implementation)
-//
-// This code should be portable and not PIC-specific.
-// Hardware-specific implementations (e.g. #defines for 
-// functions like spiwrite() or tft_dc_low()) are in hw.h
-//
-// Author: Bernhard Bablok
-//
-// The code is based on work from Gavin Lyons, see
-// https://github.com/gavinlyonsrepo/pic_16F18346_projects
-//
-// https://github.com/bablokb/pic-st7735
-// --------------------------------------------------------------------------
-
 #include <stdint.h>
 #include <stdlib.h>
 #include "t3/gui/canvas.h"
 
 
-
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
-
 
 
 // CANVAS

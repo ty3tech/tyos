@@ -193,34 +193,17 @@ typedef struct {
     display_bus_interface_t interface;
     void *impl;
     io_pin_t *pins[DBUS_PINS_MAX_COUNT];
-    // io_pin_t *dc;
-    // io_pin_t *rst;
-    // io_pin_active_mode_t cmd_mode;
-    // io_pin_active_mode_t cs_mode;
-    // io_pin_active_mode_t rst_mode;
-    // uint16_t rst_interval_ms;
 } display_bus_t;
 
 typedef struct {
-    // uint32_t max_speed_hz;
     io_pin_t **pins;
     display_bus_interface_t interface;
     void *impl;
-    uint16_t rst_interval_ms;
 } display_bus_init_params_t;
 
 
 code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params);
-// void display_bus_init2(display_bus_t *self, display_bus_interface_t interface, 
-//     void *impl, uint32_t max_speed_hz, io_pin_t *dc, io_pin_t *rst);
-// code_t display_bus_write_seq(display_bus_t *self, byte_t *seq);
-// code_t display_bus_write_cmd(display_bus_t *self, void *cmd, len_t len);
-// code_t display_bus_write_cmd_byte(display_bus_t *self, byte_t cmd);
 code_t display_bus_write_data(display_bus_t *self, void *data, len_t len);
-// code_t display_bus_write_data_byte(display_bus_t *self, byte_t data);
-// void display_bus_select(display_bus_t *self, bool selected);
-// void display_bus_data_mode(display_bus_t *self);
-// void display_bus_cmd_mode(display_bus_t *self);
 code_t display_bus_reset(display_bus_t *self);
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args);
 

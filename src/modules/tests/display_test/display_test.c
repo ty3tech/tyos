@@ -44,6 +44,7 @@ frame_buf_t frame_buf;
 static bool __use_frame_buf = true;
 static bool __use_dma = true;
 static bool __dma_auto_update = false;
+color_t __fill_color;
 
 static bool __test_ssd1351 = false;
 static bool __test_ssd1306 = false;
@@ -55,7 +56,8 @@ static bool __test_backlight = false;
 static bool __frame_buf_ready = true;
 static uint32_t __frames_drawn = 0;
 static frame_t __frames = 0;
-time_base_t __elapsed = 0;
+time_base_t __frame_elapsed = 0;
+time_base_t __test_elapsed = 0;
 
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state);
 static void __test_frame_buf_dma();
@@ -108,6 +110,7 @@ static void __init_st7735() {
     // display.set_rotation(&display, DISPLAY_ROTATION_90);
     
     // display = &st7735.base;
+
 }
 
 // 2.42" 128x64 MONO(white) SPI4 waveshare oled
@@ -131,9 +134,6 @@ static void __init_ssd1306() {
     i2c_dev_init(&ssd1306_i2c, i2c, 0x3CU, I2C_MODE_SLAVE, I2C_FLAG_NONE);
 
     display_init_i2c(&display, &display_driver_ssd1306, &ssd1306_i2c, NULL, NULL);
-    
-    // ssd1309_init(&ssd1306, 128, 64, DISPLAY_BUS_INTERFACE_I2C, &ssd1306_i2c, NULL, NULL);
-    // display = &ssd1306.base;
 }
 
 // 1.5" 128x128 RGB SPI4 waveshare OLED
@@ -159,6 +159,12 @@ code_t display_test_init() {
         __init_st7735();
     } else if (__test_ssd1309) {
         __init_ssd1309();
+    }
+
+    if (color_mode_bitdepth(display.surface.color_mode) == 1) {
+        __fill_color = color16(0x0000);
+    } else {
+        __fill_color = color16(0xffff);
     }
 
     canvas_init(&canvas, &display.surface);
@@ -197,18 +203,28 @@ code_t display_test_start() {
         canvas_set_surface(&canvas, &frame_buf.surface);
     }
 
-    // canvas_fill(&canvas, color16(0xffff));
-    
-    // __test_frame_buf_dma();
-    
     return CODE_SUCCESS;
 }
 
+static void __frame_buf_write() {
+    if (__use_frame_buf && !__dma_auto_update) {
+        __frame_buf_ready = false;
+        code_t result = frame_buf_write_to_display(&frame_buf, &display);
+    }
 
-uint16_t ms_update = 0;
+    if (!__use_dma) {
+        __frames_drawn++;
+    }
+}
+
+static void __test_fill() {
+    canvas_fill(&canvas, color16(rand16()));
+
+    __frame_buf_write();
+}
+
 float backlight = 1.0;
 float backlight_dir = -0.1;
-ticks_t last_update = 0;
 uint16_t iupdate = 0;
 uint8_t iword = 0;
 char *words[4] = {
@@ -218,35 +234,18 @@ char *words[4] = {
     "fin"
 };
 
-static void __frame_buf_write() {
-    if (__use_frame_buf && !__dma_auto_update) {
-        __frame_buf_ready = false;
-        code_t result = frame_buf_write_to_display(&frame_buf, &display);
-        // result = dma_ch_await(frame_buf_dma, time_convert(10, TIME_PREC_S, TIME_PREC_TICKS));
-
-        // if (result != CODE_SUCCESS) {
-        //     error(result, "frame buf dma await failed");
-        // }
-    }
-
-    if (!__use_dma) {
-        __frames_drawn++;
-    }
-}
-
-static void __test_fill_color() {
-    canvas_fill(&canvas, color16(rand16()));
-
-    __frame_buf_write();
-}
-
 static void __test_text() {
-    char *word = words[iword++];
-    if (iword >= 4) {
-        iword = 0;
+    if (__test_elapsed > 2.0) {
+        iword++;
+        if (iword >= 4) {
+            iword = 0;
+        }
+        __test_elapsed = 0;
     }
+
+    char *word = words[iword];
     
-    canvas_fill(&canvas, color16(0xffff));
+    canvas_fill(&canvas, __fill_color);
 
     canvas_set_font(&canvas, &ascii_font);
     canvas_draw_text(&canvas, 10, 10, word, color16(0x0000), color16(0xffff), 1);
@@ -254,15 +253,10 @@ static void __test_text() {
     canvas_set_font(&canvas, &mono_oblique_12pt_7b_font);
     canvas_draw_text(&canvas, 10, 40, word, color16(0x0000), color16(0xffff), 1);
 
-    // canvas_set_font(&canvas, &mono_oblique_12pt_sub_font);
-    // canvas_draw_text(&canvas, 10, 30, "01234.56789", color16(0x0000), color16(0xffff), 1);
-
-    // st7735.base.draw_frame(&st7735.base, &frame_buf);
-
-
     __frame_buf_write();
 }
 
+static uint16_t __ishapes;
 
 static void __test_shapes() {
     canvas_fill(&canvas, color16(0x0000));
@@ -282,7 +276,7 @@ static void __test_shapes() {
     w = 20;
     h = 12;
     canvas_fill_rect(&canvas, 
-        0 + iupdate, 
+        0 + __ishapes, 
         0, 
         w, h, rgb16(255, 0, 0));
 
@@ -290,14 +284,14 @@ static void __test_shapes() {
     w = 10;
     h = 30;
     canvas_fill_rect(&canvas, 
-        sw - w - iupdate, 
-        0 + iupdate, 
+        sw - w - __ishapes, 
+        0 + __ishapes, 
         w, h, rgb16(0, 255, 0));
 
     // circle - bottom left moving right
     dim_t r = 10;
     canvas_fill_circle(&canvas, 
-        0 + (r / 2) + iupdate, 
+        0 + (r / 2) + __ishapes, 
         sh - (r / 2), 
         r, rgb16(0, 255, 0));
     
@@ -305,9 +299,9 @@ static void __test_shapes() {
     w = 20;
     h = 40;
     canvas_fill_triangle(&canvas, 
-        mx - iupdate, my - (h / 2), 
-        mx - (w / 2) - iupdate, my + (h / 2), 
-        mx + (w / 2) - iupdate, my + (h / 2), 
+        mx - __ishapes, my - (h / 2), 
+        mx - (w / 2) - __ishapes, my + (h / 2), 
+        mx + (w / 2) - __ishapes, my + (h / 2), 
         rgb16(255, 0, 255));
     canvas_draw_triangle(&canvas, 
         mx, my - (h / 2), 
@@ -316,20 +310,21 @@ static void __test_shapes() {
         rgb16(255, 0, 255));
 
     // round_rect - bottom right moving up/left
-    // canvas_fill_round_rect(&canvas, sw - 40 - iupdate,   
-    //     sh - 40 - iupdate, 
-    //     40, 40, 8, rgb16(0, 255, 255));
+    canvas_fill_round_rect(&canvas, sw - 40 - __ishapes,   
+        sh - 40 - __ishapes, 
+        40, 40, 8, rgb16(0, 255, 255));
 
-    canvas_draw_rect(&canvas, sw - 40 - iupdate,   
-        sh - 40 - iupdate, 
-        40, 40, rgb16(255, 0, 0));
+    // canvas_draw_rect(&canvas, sw - 40 - __ishapes,   
+    //     sh - 40 - __ishapes, 
+    //     40, 40, rgb16(255, 0, 0));
 
-    if (iupdate > rect_height(&canvas.surface->rect)) {
-        iupdate = 0;
+    if (__ishapes > rect_height(&canvas.surface->rect)) {
+        __ishapes = 0;
     }
 
-    iupdate++;
     __frame_buf_write();
+
+    __ishapes++;
 }
 
 static void __test_rotation() {
@@ -338,7 +333,7 @@ static void __test_rotation() {
         return;
     }
 
-    canvas_fill(&canvas, color16(0xffff));
+    canvas_fill(&canvas, __fill_color);
 
     color_t colors[4] = {
         rgb16(255, 0, 0), // red
@@ -368,55 +363,36 @@ static void __test_rotation() {
 
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     __frames_drawn++;
-
-    // if (__frames_drawn % 10 == 0) {
-    //     debug("%u frames drawn! wooooo!!", __frames_drawn);
-    // }
-    
     __frame_buf_ready = true;
-    // __test_text();
-    // dma_ch_start(frame_buf_dma);
 }
 
 static void __run_tests() {
     // __test_fill_color();
     __test_shapes();
+    // __test_text();
 }
 
 
 code_t display_test_update() {
-    __elapsed += sys.clk.elapsed;
+    __frame_elapsed += sys.clk.elapsed;
     __frames++;
+    __test_elapsed += sys.clk.elapsed;
 
-    if (__elapsed >= 1) {
-        debug("fps: %f", (float)__frames / __elapsed);
-        debug("dps: %f", (float)__frames_drawn / __elapsed);
-        __elapsed -= 1.0;
+    if (__frame_elapsed >= 1) {
+        debug("fps: %f", (float)__frames / __frame_elapsed);
+        debug("dps: %f", (float)__frames_drawn / __frame_elapsed);
+        __frame_elapsed -= 1.0;
         __frames = 0;
         __frames_drawn = 0;
     }
     
     if (__use_frame_buf && __use_dma) {
         if (__frame_buf_ready || __dma_auto_update) {
-            // if (__frames_drawn > 0 && __frames_drawn % 10 == 0) {
-            //     debug("%u frames drawn! wooooo!!", __frames_drawn);
-            // }
             __run_tests();
         }
     } else {
-        // if (last_update == 0 || sys.clk.ticks - last_update > time_convert(ms_update, TIME_PREC_MS, TIME_PREC_TICKS)) {
-            // __test_fill_color();
-            // __test_shapes();
-            // __test_rotation();
-            
-            // last_update = sys.clk.ticks;
-            // iupdate++;
-        // }
         __run_tests();
     }
-
-    // iupdate++;
-
 
     if (__test_st7735 && __test_backlight) {
         backlight += backlight_dir;
@@ -429,11 +405,9 @@ code_t display_test_update() {
             backlight_dir *= -1;
         }
 
-        // st7735_set_backlight(&st7735, backlight);
+        display.set_backlight(&display, backlight);
     }
 
-
-    
     return CODE_SUCCESS;
 }
 

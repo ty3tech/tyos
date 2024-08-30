@@ -336,10 +336,6 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
             switch (cmd) {
                 case DBUS_OP_CMD:
                     __display_bus_write_cmd_byte(self, seq[++i]);
-                    // nargs = seq[++i] + 1;
-                    // __display_bus_write_cmd(self, (void*)(seq + ++i), nargs);
-                    // i += nargs;
-                    // __display_bus_write_cmd_byte(self, seq[++i]);
                     break;
                 case DBUS_OP_DATA:
                     __display_bus_write_data_byte(self, seq[++i]);
@@ -352,8 +348,7 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     vargs_len = 0;
                     break;
                 case DBUS_OP_ARG:
-                    __display_bus_write_data_byte(self, seq[++i]);
-                    // __display_bus_write_arg(self, seq[++i]);
+                    __display_bus_write_arg(self, seq[++i]);
                     break;
                 case DBUS_OP_VARGS:
                     vargs_len = seq[++i];
@@ -376,17 +371,6 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
                     in = 0;
                     vargs_index = &in;
                     vargs_src = data_args + in_start;
-                    
-                    // byte_t *bytes = mem.alloc(vargs_len + 1);
-                    // bytes[0] = cmd;
-                    // for (in = in_start; in < (in_start + vargs_len); in++) {
-                    //     bytes[in - in_start + 1] = data_args[in];
-                    // }
-                    // __display_bus_write_cmd(self, bytes, vargs_len + 1); 
-                    // mem.free(bytes);
-                    // vargs_len = 0;
-                    // in_start = 0;
-                    // in = 0;
                     break;
                 case DBUS_OP_DLY:
                     sleep_ms(seq[++i]);

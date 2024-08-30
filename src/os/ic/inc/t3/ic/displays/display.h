@@ -52,15 +52,7 @@ typedef struct __display {
     display_dim_t width;
     display_dim_t height;
     display_rotation_t rotation;
-    bitdepth_t bitdepth;
-    // color_modes_t supported_color_modes;
-    // color_mode_t color_mode;
     display_window_t win;
-    // display_madctl_t madctl;
-    // TODO: should write_cmd/data be interface functions? how will base display class ever know how to use them?
-    // same with io probably since that's tied to these
-    // code_t (*write_cmd)(struct __display *display, void *cmd, len_t len);
-    // code_t (*write_data)(struct __display *display, void *data, len_t len);
     code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
     code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display);
     code_t (*reset)(struct __display *self);
@@ -69,7 +61,6 @@ typedef struct __display {
     display_caps_t can_set_backlight;
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
-    // void (*draw_frame)(struct __display *display, frame_buf_t *frame);
     impl_t impl;
     display_state_t *state;
 } display_t;
@@ -94,16 +85,8 @@ void display_init_spi4(display_t *self, display_driver_t *driver,
     spi_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t *params);
 
 void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params);
-// void display_init2(display_t *self, impl_t impl, display_dim_t width, display_dim_t height, 
-//     color_modes_t supported_color_modes, color_mode_t default_color_mode,
-//     display_bus_interface_t bus_interface, void *bus_impl, uint32_t max_speed_hz, io_pin_t *dc, io_pin_t *rst,
-//     code_t (*set_addr_win)(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h),
-//     code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display));
-// drawing_surface_t *display_get_surface(display_t *self);
+
 drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);
-// display_madctl_t display_madctl(bool my, bool mx,  bool mv, bool ml, bool rgb, bool mh);
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
-// code_t display_set_addr_win(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
-// code_t display_reset(display_t *self);
