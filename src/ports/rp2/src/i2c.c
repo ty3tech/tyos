@@ -51,7 +51,7 @@ static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
     if (stream->cfg.write_behavior == STREAM_BEHAVIOR_BLOCK_TIMEOUT && stream->cfg.timeout > 0) {
         read = i2c_write_timeout_us(impl, dev->addr, pdata, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
     } else {
-        read = i2c_write_blocking(impl, dev->addr, pdata, size, false);
+        read = i2c_write_blocking(impl, dev->addr, pdata, size, true);
     }
 
     if (read == PICO_ERROR_GENERIC) {
@@ -187,7 +187,7 @@ i2c_config_t hal_i2c_default_config(inst_num_t inst_num) {
 // initializes the i2c instance and resources, but does not activate it for use
 code_t hal_i2c_init(i2c_t *self) {
     i2c_inst_t *impl = I2C_GET_INST(self->inst_num);
-    i2c_init(impl, self->config.baudrate);
+    // i2c_init(impl, self->config.baudrate);
     self->impl = impl;
     
     // stream_init(&self->stream); // should already be initialized
@@ -247,6 +247,7 @@ code_t hal_i2c_activate(i2c_t *self) {
     gpio_set_pulls(self->scl->pin_num, true, false);
     gpio_set_pulls(self->sda->pin_num, true, false);
 
+    i2c_init(self->impl, self->config.baudrate);
     i2c_set_slave_mode(self->impl, self->dev.mode == I2C_MODE_SLAVE, self->dev.addr);
 
     return CODE_SUCCESS;

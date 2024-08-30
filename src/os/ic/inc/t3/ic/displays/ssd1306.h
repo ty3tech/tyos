@@ -12,6 +12,7 @@
 #define SSD1306_DRIVER_HEIGHT 64
 
 
+
 // /* more or less generic setup of all these small OLEDs */
 static const byte_t __ssd1306_128x64_noname_init_seq[] = {
     DBUS_BEGIN_SEQ(),           /* enable chip, delay is part of the transfer start */
@@ -24,8 +25,8 @@ static const byte_t __ssd1306_128x64_noname_init_seq[] = {
     DBUS_CA(0x08d, 0x014),		/* [2] charge pump setting (p62): 0x014 enable, 0x010 disable, SSD1306 only, should be removed for SH1106 */
     DBUS_CA(0x020, 0x000),		/* horizontal addressing mode */
     
-    DBUS_C(0x0a1),				/* segment remap a0/a1*/
-    DBUS_C(0x0c8),				/* c0: scan dir normal, c8: reverse */
+    DBUS_C(0x0a0),				/* segment remap a0/a1*/
+    DBUS_C(0x0c0),				/* c0: scan dir normal, c8: reverse */
     // Flipmode
     // DBUS_C(0x0a0),				/* segment remap a0/a1*/
     // DBUS_C(0x0c0),				/* c0: scan dir normal, c8: reverse */
@@ -51,17 +52,12 @@ static const byte_t __ssd1306_128x64_noname_init_seq[] = {
 };
 
 
+
 static const byte_t __ssd1306_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),
     
     DBUS_CIVA(0x21, 0, 2), // set column address
-    // DBUS_IVA(0, 2),
-    // DBUS_OP_DATA_ARG, // start
-    // DBUS_OP_DATA_ARG, // end
     DBUS_CIVA(0x22, 2, 2), // set page address
-    // DBUS_IVA(2, 2),
-    // DBUS_OP_DATA_ARG, // start
-    // DBUS_OP_DATA_ARG, // end
     DBUS_C(0x40), // set display start line to 0
 
     DBUS_END_SEQ()             			
@@ -81,7 +77,7 @@ display_driver_t display_driver_ssd1306 = {
         },
         .len = 5,
     },
-    .max_speed_hz = FREQ_MHZ(1),
+    .max_speed_hz = FREQ_KHZ(400),
     .supported_color_modes = {
         .len = 1,
         .modes = (color_mode_t[]){
@@ -90,4 +86,16 @@ display_driver_t display_driver_ssd1306 = {
     },
     .init_seq = __ssd1306_128x64_noname_init_seq,
     .set_addr_win_seq = __ssd1306_set_addr_win_seq,
+    // use default sequences for the rest
+    .reset_seq = NULL,
+    .cmd_mode_seq = NULL,
+    .select_seq = NULL,
+    .deselect_seq = NULL,
+    .data_mode_seq = NULL,
+    .cmd_mode = IO_PIN_ACTIVE_LOW,
+    .rst_mode = IO_PIN_ACTIVE_LOW,
+    .cs_mode = IO_PIN_ACTIVE_LOW,
+    .dbus_cad = DBUS_CAD_011,
+    .use_seq_for_pin_ops = false,
+    .rst_interval_ms = 200,
 };

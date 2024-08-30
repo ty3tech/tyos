@@ -67,6 +67,21 @@ static const byte_t __ssd1309_128x64_noname_init_seq[] = {
     DBUS_END_SEQ()             			/* end of sequence */
 };
 
+static const byte_t __ssd1309_normal_seq[] = {
+    DBUS_BEGIN_SEQ(),
+    
+    DBUS_C(0xA6), // set inverse display
+
+    DBUS_END_SEQ()
+};
+
+static const byte_t __ssd1309_invert_seq[] = {
+    DBUS_BEGIN_SEQ(),
+    
+    DBUS_C(0xA7), // set inverse display
+
+    DBUS_END_SEQ()
+};
 
 static const byte_t __ssd1309_set_addr_win_seq[] = {
     DBUS_BEGIN_SEQ(),

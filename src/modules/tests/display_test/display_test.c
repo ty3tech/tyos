@@ -16,19 +16,51 @@
 
 
 // BACKLIGHT
-#define DISPLAY_PIN_BLK 28
+#define DISPLAY0_PIN_BLK 6
 // RESET
-#define DISPLAY_PIN_RST 27
+#define DISPLAY0_PIN_RST 7
 // SPI
-#define DISPLAY_SPI_INST 1
-#define DISPLAY_PIN_CS 13
-#define DISPLAY_PIN_SCK 14
-#define DISPLAY_PIN_MOSI 15
-#define DISPLAY_PIN_DC 22
+#define DISPLAY0_SPI_INST 0
+#define DISPLAY0_PIN_CS 9
+#define DISPLAY0_PIN_SCK 6
+#define DISPLAY0_PIN_MOSI 7
+#define DISPLAY0_PIN_DC 10
 // I2C
-#define DISPLAY_I2C_INST 1
-#define DISPLAY_PIN_SCL 3
-#define DISPLAY_PIN_SDA 2
+#define DISPLAY0_I2C_INST 0
+#define DISPLAY0_PIN_SDA 4
+#define DISPLAY0_PIN_SCL 5
+
+
+// BACKLIGHT
+#define DISPLAY1_PIN_BLK 28
+// RESET
+#define DISPLAY1_PIN_RST 27
+// SPI
+#define DISPLAY1_SPI_INST 1
+#define DISPLAY1_PIN_CS 13
+#define DISPLAY1_PIN_SCK 14
+#define DISPLAY1_PIN_MOSI 15
+#define DISPLAY1_PIN_DC 22
+// I2C
+#define DISPLAY1_I2C_INST 1
+#define DISPLAY1_PIN_SDA 2
+#define DISPLAY1_PIN_SCL 3
+
+
+// BACKLIGHT
+#define DISPLAY_PIN_BLK(n) (n ? DISPLAY1_PIN_BLK : DISPLAY0_PIN_BLK)
+// RESET
+#define DISPLAY_PIN_RST(n) (n ? DISPLAY1_PIN_RST : DISPLAY0_PIN_RST)
+// SPI
+#define DISPLAY_SPI_INST(n) (n ? DISPLAY1_SPI_INST : DISPLAY0_SPI_INST)
+#define DISPLAY_PIN_CS(n) (n ? DISPLAY1_PIN_CS : DISPLAY0_PIN_CS)
+#define DISPLAY_PIN_SCK(n) (n ? DISPLAY1_PIN_SCK : DISPLAY0_PIN_SCK)
+#define DISPLAY_PIN_MOSI(n) (n ? DISPLAY1_PIN_MOSI : DISPLAY0_PIN_MOSI)
+#define DISPLAY_PIN_DC(n) (n ? DISPLAY1_PIN_DC : DISPLAY0_PIN_DC)
+// I2C
+#define DISPLAY_I2C_INST(n) (n ? DISPLAY1_I2C_INST : DISPLAY0_I2C_INST)
+#define DISPLAY_PIN_SDA(n) (n ? DISPLAY1_PIN_SDA : DISPLAY0_PIN_SDA)
+#define DISPLAY_PIN_SCL(n) (n ? DISPLAY1_PIN_SCL : DISPLAY0_PIN_SCL)
 
 // st7735_t st7735;
 // ssd1309_t ssd1309;
@@ -67,34 +99,34 @@ static void __init_comm() {
     // TODO: init comm components, messages, etc.
 }
 
-static void __init_spi() {
+static void __init_spi(uint8_t disp_num) {
     if (spi == NULL) {
-        spi = board_get_spi(sys.board, DISPLAY_SPI_INST);
+        spi = board_get_spi(sys.board, DISPLAY_SPI_INST(disp_num));
 
         spi_activate(spi, 
-            board_get_pin(sys.board, DISPLAY_PIN_SCK),
-            board_get_pin(sys.board, DISPLAY_PIN_MOSI),
+            board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num)),
+            board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num)),
             NULL,
-            board_get_pin(sys.board, DISPLAY_PIN_CS));
+            board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num)));
     }
 }
 
-static void __init_i2c() {
+static void __init_i2c(uint8_t disp_num) {
     if (i2c == NULL) {
-        i2c = board_get_i2c(sys.board, DISPLAY_I2C_INST);
+        i2c = board_get_i2c(sys.board, DISPLAY_I2C_INST(disp_num));
         i2c_activate(i2c,
-            board_get_pin(sys.board, DISPLAY_PIN_SCL),
-            board_get_pin(sys.board, DISPLAY_PIN_SDA));
+            board_get_pin(sys.board, DISPLAY_PIN_SCL(disp_num)),
+            board_get_pin(sys.board, DISPLAY_PIN_SDA(disp_num)));
     }
 }
 
 // 0.96" 80x160 RGB SPI4 waveshare oled
-static void __init_st7735() {
-    __init_spi();
+static void __init_st7735(uint8_t disp_num) {
+    __init_spi(disp_num);
 
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC);
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST);
-    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK);
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
+    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num));
 
 
     // st7735_spi_init(&st7735, spi, 14, 15, 13);
@@ -102,22 +134,22 @@ static void __init_st7735() {
     st7735_spi_init(&display, spi, dc, rst, blk, DISPLAY_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
 
     // st7735_init(&st7735, 80, 160, 
-    //     DISPLAY_ROTATION_90, spi, dc, rst, blk);
+    //     DISPLAY1_ROTATION_90, spi, dc, rst, blk);
 
     // st7735_set_backlight(&st7735, 1.0);
 
     display.set_backlight(&display, 1.0);
-    // display.set_rotation(&display, DISPLAY_ROTATION_90);
+    // display.set_rotation(&display, DISPLAY1_ROTATION_90);
     
     // display = &st7735.base;
 
 }
 
 // 2.42" 128x64 MONO(white) SPI4 waveshare oled
-static void __init_ssd1309() {
-    __init_spi();
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC);
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST);
+static void __init_ssd1309(uint8_t disp_num) {
+    __init_spi(disp_num);
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
 
     display_init_params_t params = {
         .resolution = &(size2_t){.width = 128, .height = 64},
@@ -129,19 +161,19 @@ static void __init_ssd1309() {
 }
 
 // 0.96" 128x64 MONO(yellow/cyan) I2C waveshare oled
-static void __init_ssd1306() {
-    __init_i2c();
+static void __init_ssd1306(uint8_t disp_num) {
+    __init_i2c(disp_num);
     i2c_dev_init(&ssd1306_i2c, i2c, 0x3CU, I2C_MODE_SLAVE, I2C_FLAG_NONE);
 
     display_init_i2c(&display, &display_driver_ssd1306, &ssd1306_i2c, NULL, NULL);
 }
 
 // 1.5" 128x128 RGB SPI4 waveshare OLED
-static void __init_ssd1351() {
-    __init_spi();
+static void __init_ssd1351(uint8_t disp_num) {
+    __init_spi(disp_num);
 
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC);
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST);
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
     display_init_spi4(&display, &display_driver_ssd1351, spi, dc, rst, NULL);
 }
 
@@ -152,13 +184,13 @@ code_t display_test_init() {
     __init_comm();
 
     if (__test_ssd1351) {
-        __init_ssd1351();
+        __init_ssd1351(1);
     } else if (__test_ssd1306) {
-        __init_ssd1306();
+        __init_ssd1306(1);
     } else if (__test_st7735) {
-        __init_st7735();
+        __init_st7735(1);
     } else if (__test_ssd1309) {
-        __init_ssd1309();
+        __init_ssd1309(1);
     }
 
     if (color_mode_bitdepth(display.surface.color_mode) == 1) {
