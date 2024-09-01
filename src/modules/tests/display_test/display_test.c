@@ -62,6 +62,19 @@
 #define DISPLAY_PIN_SDA(n) (n ? DISPLAY1_PIN_SDA : DISPLAY0_PIN_SDA)
 #define DISPLAY_PIN_SCL(n) (n ? DISPLAY1_PIN_SCL : DISPLAY0_PIN_SCL)
 
+
+
+float fps;
+float dps;
+frame_t frame_count;
+float elapsed_total;
+
+static frame_t __frame_elapsed = 0;
+static uint32_t __frames_drawn = 0;
+time_base_t elapsed_frame = 0;
+time_base_t __test_elapsed = 0;
+
+
 // st7735_t st7735;
 // ssd1309_t ssd1309;
 // ssd1309_t ssd1306;
@@ -82,14 +95,10 @@ static bool __test_ssd1351 = false;
 static bool __test_ssd1306 = false;
 static bool __test_st7735 = false;
 static bool __test_ssd1309 = true;
-static bool __test_backlight = false;
-
+static bool __test_gui = true;
 
 static bool __frame_buf_ready = true;
-static uint32_t __frames_drawn = 0;
-static frame_t __frames = 0;
-time_base_t __frame_elapsed = 0;
-time_base_t __test_elapsed = 0;
+
 
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state);
 static void __test_frame_buf_dma();
@@ -216,6 +225,10 @@ code_t display_test_init() {
         }
     }
 
+    if (__test_gui) {
+        gui_test_init();
+    }
+
     return result;
 }
 
@@ -251,8 +264,6 @@ static void __frame_buf_write() {
 
 static void __test_fill() {
     canvas_fill(&canvas, color16(rand16()));
-
-    __frame_buf_write();
 }
 
 float backlight = 1.0;
@@ -280,12 +291,10 @@ static void __test_text() {
     canvas_fill(&canvas, __fill_color);
 
     canvas_set_font(&canvas, &ascii_font);
-    canvas_draw_text(&canvas, 10, 10, word, color16(0x0000), color16(0xffff), 1);
+    canvas_draw_text(&canvas, 10, 10, word, color16(0x0000), NULL, NULL, 1);
 
     canvas_set_font(&canvas, &mono_oblique_12pt_7b_font);
-    canvas_draw_text(&canvas, 10, 40, word, color16(0x0000), color16(0xffff), 1);
-
-    __frame_buf_write();
+    canvas_draw_text(&canvas, 10, 40, word, color16(0x0000), NULL, NULL, 1);
 }
 
 static uint16_t __ishapes;
@@ -354,8 +363,6 @@ static void __test_shapes() {
         __ishapes = 0;
     }
 
-    __frame_buf_write();
-
     __ishapes++;
 }
 
@@ -389,44 +396,10 @@ static void __test_rotation() {
             }
         }
     }
-    
-    __frame_buf_write();
 }
 
-static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
-    __frames_drawn++;
-    __frame_buf_ready = true;
-}
-
-static void __run_tests() {
-    // __test_fill_color();
-    __test_shapes();
-    // __test_text();
-}
-
-
-code_t display_test_update() {
-    __frame_elapsed += sys.clk.elapsed;
-    __frames++;
-    __test_elapsed += sys.clk.elapsed;
-
-    if (__frame_elapsed >= 1) {
-        debug("fps: %f", (float)__frames / __frame_elapsed);
-        debug("dps: %f", (float)__frames_drawn / __frame_elapsed);
-        __frame_elapsed -= 1.0;
-        __frames = 0;
-        __frames_drawn = 0;
-    }
-    
-    if (__use_frame_buf && __use_dma) {
-        if (__frame_buf_ready || __dma_auto_update) {
-            __run_tests();
-        }
-    } else {
-        __run_tests();
-    }
-
-    if (__test_st7735 && __test_backlight) {
+static void __test_backlight() {
+    if (__test_backlight && display.can_set_backlight(&display)) {
         backlight += backlight_dir;
 
         if (backlight <= 0) {
@@ -439,6 +412,56 @@ code_t display_test_update() {
 
         display.set_backlight(&display, backlight);
     }
+}
+
+static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
+    __frames_drawn++;
+    __frame_buf_ready = true;
+}
+
+static void __run_tests() {
+    if (__test_gui) {
+        gui_test_update();
+    } else {
+        // __test_fill_color();
+        // __test_shapes();
+        // __test_text();
+        // __test_backlight();
+
+        gui_test_update();
+    }
+
+    __frame_buf_write();
+}
+
+
+code_t display_test_update() {
+    elapsed_frame += sys.clk.elapsed;
+    elapsed_total += sys.clk.elapsed;
+    frame_count++;
+
+    __frame_elapsed++;
+    __test_elapsed += sys.clk.elapsed;
+
+    if (elapsed_frame >= 1) {
+        fps = (float)__frame_elapsed / elapsed_frame;
+        dps = (float)__frames_drawn / elapsed_frame;
+        debug("fps: %f", fps);
+        debug("dps: %f", dps);
+        elapsed_frame -= 1.0;
+        __frame_elapsed = 0;
+        __frames_drawn = 0;
+    }
+    
+    if (__use_frame_buf && __use_dma) {
+        if (__frame_buf_ready || __dma_auto_update) {
+            __run_tests();
+        }
+    } else {
+        __run_tests();
+    }
+
+    
 
     return CODE_SUCCESS;
 }

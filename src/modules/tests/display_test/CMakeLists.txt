@@ -3,6 +3,7 @@ beginsection("MOD_DISPLAY_TEST")
 set(impl_sources
     module.c
     display_test.c
+    gui_test.c
 )
 
 t3_create_module()

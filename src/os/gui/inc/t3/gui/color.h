@@ -52,13 +52,18 @@ typedef struct {
     len_t len;
 } color_modes_t;
 
+typedef struct {
+    color_t *colors;
+    len_t len;
+} color_palette_t;
+
 
 extern color_t MONO_THRESHOLD;
 
+// const color_t COLORS_WHITE = { .color32 = 0xFFFFFFFF };
+// const color_t COLORS_BLACK = { .color32 = 0xFF000000 };
 
-// Convert 24-bit color to 16-bit color
-#define color565(r, g, b) \
-((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+
 
 
 #define color_meets_mono_threshold(color) \
@@ -66,8 +71,11 @@ extern color_t MONO_THRESHOLD;
 
 
 
-color_t rgb16(uint8_t r, uint8_t g, uint8_t b);
+color_t rgb16(color8_t r, color8_t g, color8_t b);
+color_t rgba(color8_t r, color8_t g, color8_t b, color8_t a);
+color_t argb(color8_t a, color8_t r, color8_t g, color8_t b);
 color_t color16(uint16_t color);
+color_t color32(uint32_t color);
 bool color_equals(color_t c1, color_t c2);
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf);

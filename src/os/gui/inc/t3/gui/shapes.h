@@ -6,11 +6,6 @@
 
 
 // typedef struct {
-//     pt1_t width;
-//     pt1_t height;
-// } size2d_t;
-
-// typedef struct {
 //     pt2_t start;
 //     pt2_t end;
 // } line2d_t;
@@ -20,9 +15,8 @@
 //     pt1_t radius;
 // } circle2d_t;
 
-
-
 // typedef struct {
 //     pt2_t center;
 //     pt1_t radius;
 // } ellipse2d_t;
+

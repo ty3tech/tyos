@@ -171,7 +171,9 @@
 			"frame_buf.h": "c",
 			"claims.h": "c",
 			"display_bus.h": "c",
-			"ssd1351.h": "c"
+			"ssd1351.h": "c",
+			"elements.h": "c",
+			"mono_oblique_12pt_sub.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

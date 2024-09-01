@@ -4,7 +4,7 @@
 
 
 code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c, 
-    color_t color, color_t bg,  uint8_t size) {
+    color_t color, color_t *bg_color, uint8_t size) {
     ascii_font_t *self = (ascii_font_t *) font->impl;
     int8_t i, j;
     if ((x >= rect_width(&surface->rect)) || (y >= rect_height(&surface->rect))) {
@@ -21,9 +21,9 @@ code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, p
                 if (size == 1) surface->draw_px(surface, x+i, y+j, color);
                 else          surface->fill_rect(surface, x+(i*size), y+(j*size), size, size, color);
             }
-            else if (!color_equals(bg, color)) {
-                if (size == 1) surface->draw_px(surface, x+i, y+j, bg);
-                else          surface->fill_rect(surface, x+i*size, y+j*size, size, size, bg);
+            else if (bg_color != NULL && !color_equals(*bg_color, color)) {
+                if (size == 1) surface->draw_px(surface, x+i, y+j, *bg_color);
+                else          surface->fill_rect(surface, x+i*size, y+j*size, size, size, *bg_color);
             }
         }
     }
@@ -32,7 +32,7 @@ code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, p
 }
 
 code_t ascii_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char *text, 
-    color_t color, color_t bg,  uint8_t size) {
+    color_t color, color_t *bg_color, uint8_t size) {
     ascii_font_t *self = (ascii_font_t *) font->impl;
     uint8_t cursor_x, cursor_y;
     uint16_t textsize, i;
@@ -52,7 +52,7 @@ code_t ascii_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, p
                 return CODE_TRUNCATED;
             }
         }
-        ascii_font_draw_char(font, surface, cursor_x, cursor_y, text[i], color, bg, size);
+        ascii_font_draw_char(font, surface, cursor_x, cursor_y, text[i], color, bg_color, size);
         cursor_x = cursor_x + size * 6;
         if(cursor_x > surface->rect.br.x) {
             cursor_x = surface->rect.br.x;

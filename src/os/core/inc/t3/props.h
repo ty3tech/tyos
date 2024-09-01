@@ -25,6 +25,11 @@ typedef enum {
     PROP_ACTION_SAVE = 16,
 } prop_action_t;
 
+typedef struct {
+    void *prev_value;
+    void *new_value;
+} value_changed_args_t;
+
 typedef struct __prop {
     prop_id_t id;
     prop_id_t group_id;
@@ -35,6 +40,7 @@ typedef struct __prop {
     prop_action_t actions;
     void *(*get_value)(struct __prop *self);
     void (*set_value)(struct __prop *self, void *value, len_t len);
+    event_t value_changed;
 } prop_t;
 
 typedef struct {

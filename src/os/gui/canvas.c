@@ -14,6 +14,7 @@
 // CANVAS
 void canvas_init(canvas_t *self, drawing_surface_t *surface) {
     self->wrap_text = TEXT_WRAP_NONE;
+    self->clear_color = color32(0);
     canvas_set_surface(self, surface);
 }
 
@@ -68,6 +69,12 @@ void canvas_fill(canvas_t *self, color_t color) {
     if (self->surface == NULL) return;
 
     canvas_fill_rect(self, 0, 0, rect_width(&self->surface->rect), rect_height(&self->surface->rect), color);
+}
+
+void canvas_clear(canvas_t *self) {
+    if (self->surface == NULL) return;
+
+    canvas_fill(self, self->clear_color);
 }
 
 void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color) {
@@ -307,6 +314,156 @@ void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1
 }
 
 
+
+
+//======== SHAPES ========//
+void canvas_fill_bounds(canvas_t *self, bounds2_t *bounds, color_t color) {
+    canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, bounds->size.height, color);
+}
+
+void canvas_draw_bounds(canvas_t *self, bounds2_t *bounds, color_t color) {
+    canvas_draw_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, bounds->size.height, color);
+}
+
+void canvas_fill_circle_shape(canvas_t *self, circle2_t *circle, color_t color) {
+    canvas_fill_circle(self, circle->center.x, circle->center.y, circle->radius, color);
+}
+
+void canvas_draw_circle_shape(canvas_t *self, circle2_t *circle, color_t color) {
+    canvas_draw_circle(self, circle->center.x, circle->center.y, circle->radius, color);
+}
+
+void canvas_draw_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
+    canvas_draw_rect(self, rect->tl.x, rect->tl.y, rect_width(rect), rect_height(rect), color);
+}
+
+void canvas_fill_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
+    canvas_fill_rect(self, rect->tl.x, rect->tl.y, rect_width(rect), rect_height(rect), color);
+}
+
+void canvas_draw_square_shape(canvas_t *self, square2_t *square, color_t color) {
+    canvas_draw_rect(self, square->center.x - (square->size / 2), square->center.y - (square->size / 2), 
+        square->size, square->size, color);
+}
+
+void canvas_fill_square_shape(canvas_t *self, square2_t *square, color_t color) {
+    canvas_draw_rect(self, square->center.x - (square->size / 2), square->center.y - (square->size / 2), 
+        square->size, square->size, color);
+}
+
+void canvas_draw_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
+    canvas_draw_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect_width(&rrect->rect), 
+        rect_height(&rrect->rect), rrect->r, color);
+}
+
+void canvas_fill_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
+    canvas_fill_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect_width(&rrect->rect), 
+        rect_height(&rrect->rect), rrect->r, color);
+}
+
+void canvas_draw_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color) {
+    canvas_draw_triangle(self, triangle->p0.x, triangle->p0.y, triangle->p1.x, 
+        triangle->p1.y, triangle->p2.x, triangle->p2.y, color);
+}
+
+void canvas_fill_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color) {
+    canvas_fill_triangle(self, triangle->p0.x, triangle->p0.y, triangle->p1.x, 
+        triangle->p1.y, triangle->p2.x, triangle->p2.y, color);
+}
+
+void canvas_draw_line_shape(canvas_t *self, line2_t *line, color_t color) {
+    if (line->start.x == line->end.x) {
+        canvas_draw_hline(self, line->start.x, line->start.y, line->end.x - line->start.x + 1, color);
+    } else if (line->start.y == line->end.y) {
+        canvas_draw_vline(self, line->start.x, line->start.y, line->end.y - line->start.y + 1, color);
+    } else {
+        canvas_draw_line(self, line->start.x, line->start.y, line->end.x, line->end.y, color);
+    }
+}
+
+void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t color) {
+    switch (type) {
+        case SHAPE_RECT:
+            canvas_draw_rect_shape(self, (rect2_t *)shape, color);
+            break;
+        case SHAPE_BOUNDS:
+            canvas_draw_bounds(self, (bounds2_t *)shape, color);
+            break;
+        case SHAPE_SQUARE:
+            canvas_draw_rect_shape(self, (rect2_t *)shape, color);
+            break;
+        case SHAPE_ROUND_RECT:
+            canvas_draw_round_rect_shape(self, (round_rect2_t *)shape, color);
+            break;
+        case SHAPE_CIRCLE:
+            canvas_draw_circle_shape(self, (circle2_t *)shape, color);
+            break;
+        case SHAPE_TRIANGLE:
+            canvas_draw_triangle_shape(self, (triangle2_t *)shape, color);
+            break;
+        case SHAPE_LINE:
+            canvas_draw_line_shape(self, (line2_t *)shape, color);
+            break;
+        default:
+            break;
+    }
+}
+
+void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t color) {
+    switch (type) {
+        case SHAPE_RECT:
+            canvas_fill_rect_shape(self, (rect2_t *)shape, color);
+            break;
+        case SHAPE_ROUND_RECT:
+            canvas_fill_round_rect_shape(self, (round_rect2_t *)shape, color);
+            break;
+        case SHAPE_CIRCLE:
+            canvas_fill_circle_shape(self, (circle2_t *)shape, color);
+            break;
+        case SHAPE_TRIANGLE:
+            canvas_fill_triangle_shape(self, (triangle2_t *)shape, color);
+            break;
+        default:
+            break;
+    }
+}
+
+void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, 
+    border_placement_t placement, border_style_t style, color_t color) {
+    // TODO: finish all placements and styles
+    if (border->bottom == 1 && border->left == 1 && border->right == 1 && border->top == 1) {
+        switch(style) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_draw_bounds(self, bounds, color);
+                break;
+            case BORDER_PLACEMENT_INNER:
+                bounds2_t inner = bounds2_expand(bounds, size2(-1, -1));
+                canvas_draw_bounds(self, &inner, color);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+                bounds2_t outer = bounds2_expand(bounds, size2(1, 1));
+                canvas_draw_bounds(self, &outer, color);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
+        }
+    } else {
+        if (border->left > 0) {
+            switch(style) {
+                case BORDER_PLACEMENT_INNER:
+                    canvas_draw_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height, border->left, bounds->size.height, color);
+                    break;
+                default:
+                    error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
+            }
+        }
+    }
+}
+
+
+
+
+//======== TEXT ========//
 void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap){
     assert(self->surface != NULL);
     self->wrap_text = wrap;
@@ -317,18 +474,26 @@ void canvas_set_font(canvas_t* self, font_t *font) {
     self->font = (font_t *)font;
 }
 
-void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t bg,  uint8_t font_size) {
+void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t *bg_color,  
+    font_t *font, uint8_t font_size) {
     assert(self->surface != NULL);
     assert(self->font != NULL);
 
-    self->font->draw_char(self->font, self->surface, x, y, c, color, bg, font_size);
+    if (font == NULL) {
+        font = self->font;
+    }
+    font->draw_char(self->font, self->surface, x, y, c, color, bg_color, font_size);
 }
 
-void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, color_t bg,  uint8_t font_size) {
+void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
+    color_t *bg_color, font_t *font, uint8_t font_size) {
     assert(self->surface != NULL);
     assert(self->font != NULL);
 
-    self->font->draw_text(self->font, self->surface, x, y, text, color, bg, font_size);
+    if (font == NULL) {
+        font = self->font;
+    }
+    font->draw_text(self->font, self->surface, x, y, text, color, bg_color, font_size);
 }
 
 // ------ not functional yet ----------------------------------------------

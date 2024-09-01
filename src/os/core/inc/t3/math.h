@@ -48,6 +48,15 @@ void ifft(complex_t *v, int n, complex_t *tmp);
 //     return v == nanf("");
 // }
 
+int16_t min16(int16_t a, int16_t b);
+uint16_t minu16(uint16_t a, uint16_t b);
+int32_t min32(int32_t a, int32_t b);
+uint32_t minu32(uint32_t a, uint32_t b);
+int16_t max16(int16_t a, int16_t b);
+int32_t max32(int32_t a, int32_t b);
+
+uint16_t abs16(int16_t a);
+
 float avgf(int num, ...);
 void avg_reset(avg_t *avg);
 void avg_add(avg_t *avg, uint32_t count, float total);

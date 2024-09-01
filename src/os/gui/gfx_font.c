@@ -275,7 +275,8 @@ font_t *gfx_font_mono_oblique_12pt_7b() {
     return font;
 }
 
-code_t gfx_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c, color_t color, color_t bg,  uint8_t size) {
+code_t gfx_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    uint8_t c, color_t color, color_t *bg_color, uint8_t size) {
     gfx_font_t *self = (gfx_font_t *) font->impl;
     code_t result = CODE_SUCCESS;
 
@@ -320,7 +321,8 @@ code_t gfx_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
     return CODE_SUCCESS;
 }
 
-code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char *text, color_t color, color_t bg,  uint8_t size) {
+code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    const char *text, color_t color, color_t *bg_color, uint8_t size) {
     gfx_font_t *self = (gfx_font_t *) font->impl;
     
     uint8_t cursor_x, cursor_y, first_char, last_char;
@@ -351,7 +353,7 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
                     return CODE_TRUNCATED;
                 }
             }
-            gfx_font_draw_char(font, surface, cursor_x, cursor_y, c, color, bg, size);
+            gfx_font_draw_char(font, surface, cursor_x, cursor_y, c, color, bg_color, size);
         }
         cursor_x += glyph->xAdvance * (int16_t)size;
     }

@@ -2,6 +2,35 @@
 #include "t3/math.h"
 
 
+// TODO: color calculations need to take into accound various settings of the display
+// to accurately calculate and format color data:
+// - color mode/bitdepth for starters (mono, 8-bit, 16-bit, etc.)
+// - RGB order (RGB/BGR)
+// - RGBA order (RGBA/ARGB)
+// - interface format (spi3/spi4/i2c), e.g. spi3 requires a command bit and color is shifted differently
+
+
+// Convert 24-bit color to 16-bit color
+
+#define rgb565(r, g, b) \
+((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+
+#define bgr565(b, g, r) \
+((b & 0xF8) << 8) | ((g & 0xFC) << 3) | (r >> 3)
+
+#define rgb666(r, g, b) \
+((r & 0xFC) << 10) | ((g & 0xFC) << 4) | (b >> 2)
+
+#define bgr666(b, g, r) \
+((b & 0xFC) << 10) | ((g & 0xFC) << 4) | (r >> 2)
+
+#define rgb888(r, g, b) \
+((r << 16) | (g << 8) | b)
+
+#define bgr888(b, g, r) \
+((b << 16) | (g << 8) | r)
+
+
 color_t MONO_THRESHOLD = {
     .color32 = 1
 };
@@ -19,8 +48,32 @@ color_t color16(uint16_t color) {
     };
 }
 
+color_t color18(uint32_t color) {
+    return (color_t) {
+        .color18 = color
+    };
+}
+
+color_t color32(uint32_t color) {
+    return (color_t) {
+        .color32 = color
+    };
+}
+
 color_t rgb16(uint8_t r, uint8_t g, uint8_t b) {
-    return color16(color565(r, g, b));
+    return color16(rgb565(r, g, b));
+}
+
+color_t rgb18(uint8_t r, uint8_t g, uint8_t b) {
+    return color16(rgb666(r, g, b));
+}
+
+color_t rgba(color8_t r, color8_t g, color8_t b, color8_t a) {
+    return color32((rgb888(r, g, b) << 8) | a);
+}
+
+color_t argb(color8_t a, color8_t r, color8_t g, color8_t b) {
+    return color32(rgb888(r, g, b) | (a << 24));
 }
 
 len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 

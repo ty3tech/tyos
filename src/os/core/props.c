@@ -375,13 +375,14 @@ prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     prop_getter_t getter, prop_setter_t setter, char *description) {
     __prop_reset(prop);
+    event_init(&prop->value_changed);
     prop->name = mem.strdup(prop_name);
     prop->description = mem.strdup(description);
     prop->datatype = datatype;
     prop->id = __get_id();
     prop->impl = impl;
-    prop->get_value = getter;
-    prop->set_value = setter;
+    prop->get_value = getter ? getter : __def_prop_getter;
+    prop->set_value = setter ? setter : __def_prop_setter;
 
     if (prop->get_value != NULL) {
         prop->actions |= PROP_ACTION_READ;
@@ -410,7 +411,13 @@ void *prop_get_value(prop_t *self) {
 
 void prop_set_value(prop_t *self, void *value, len_t len) {
     if (self->set_value != NULL && self->actions & PROP_ACTION_WRITE) {
+        value_changed_args_t args = {
+            .prev_value = self->get_value(self),
+            .new_value = value
+        };
         self->set_value(self, value, len);
+        
+        event_emit(&self->value_changed, self, &args);
     } else {
         error(CODE_INVALID_ACTION, "prop does not have a set_value function");
     }

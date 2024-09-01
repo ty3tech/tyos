@@ -448,14 +448,14 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     if (self->tx != NULL) {
         io_pin_set_function(self->tx, IO_PIN_FUNC_UART);
     } else if (!io_pin_is_locked(UART_GET_DEF_TX(inst_num))) {
-        io_pin_set_function(UART_GET_DEF_TX(inst_num), IO_PIN_FUNC_UART);
+        io_pin_set_function(board_get_pin(sys.board, UART_GET_DEF_TX(inst_num)), IO_PIN_FUNC_UART);
     } else {
         return error(CODE_ERROR, "failed to set uart%i tx pin", inst_num);
     }
     if (self->rx != NULL) {
         io_pin_set_function(self->rx, IO_PIN_FUNC_UART);
     } else if (!io_pin_is_locked(UART_GET_DEF_RX(inst_num))) {
-        io_pin_set_function(UART_GET_DEF_RX(inst_num), IO_PIN_FUNC_UART);
+        io_pin_set_function(board_get_pin(sys.board, UART_GET_DEF_RX(inst_num)), IO_PIN_FUNC_UART);
     } else {
         return error(CODE_ERROR, "failed to set uart%i rx pin", inst_num);
     }

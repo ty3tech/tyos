@@ -7,6 +7,35 @@
 typedef int16_t pt1_t;
 typedef int16_t dim_t; // TODO: dim1_t?
 
+typedef enum {
+    SHAPE_LINE,
+    SHAPE_SQUARE,
+    SHAPE_RECT,
+    SHAPE_ROUND_RECT,
+    SHAPE_CIRCLE,
+    SHAPE_ELLIPSE,
+    SHAPE_TRIANGLE,
+    SHAPE_POLYGON,
+    SHAPE_BOUNDS,
+} shape_type_t;
+
+typedef enum {
+    ANCHOR_TOP_LEFT,
+    ANCHOR_TOP_CENTER,
+    ANCHOR_TOP_RIGHT,
+    ANCHOR_CENTER_LEFT,
+    ANCHOR_CENTER,
+    ANCHOR_CENTER_RIGHT,
+    ANCHOR_BOTTOM_LEFT,
+    ANCHOR_BOTTOM_CENTER,
+    ANCHOR_BOTTOM_RIGHT,
+} anchor_t;
+
+typedef struct {
+    shape_type_t type;
+    void *data;
+} shape_t;
+
 typedef struct {
     pt1_t x;
     pt1_t y;
@@ -20,21 +49,104 @@ typedef struct {
 typedef struct {
     pt2_t pos;
     size2_t size;
+    anchor_t anchor;
 } bounds2_t;
+
+typedef struct {
+    pt2_t center;
+    dim_t size;
+} square2_t;
 
 typedef struct {
     pt2_t tl;
     pt2_t br;
 } rect2_t;
 
+typedef struct {
+    rect2_t rect;
+    dim_t r;
+} round_rect2_t;
 
+typedef struct {
+    pt2_t start;
+    pt2_t end;
+} line2_t;
+
+typedef struct {
+    pt2_t center;
+    pt1_t radius;
+} circle2_t;
+
+typedef struct {
+    pt2_t center;
+    pt1_t radius;
+} ellipse2_t;
+
+typedef struct {
+    pt2_t p0;
+    pt2_t p1;
+    pt2_t p2;
+} triangle2_t;
+
+typedef struct {
+    pt2_t *pts;
+    len_t pt_count;
+} polygon2_t;
+
+typedef struct {
+    dim_t top;
+    dim_t right;
+    dim_t bottom;
+    dim_t left;
+} spacing_t;
+
+
+pt2_t pt2(pt1_t x, pt1_t y);
 pt2_t pt2_add(pt2_t a, pt2_t b);
 pt2_t pt2_sub(pt2_t a, pt2_t b);
 pt2_t pt2_div(pt2_t a, pt1_t b);
+pt2_t pt2_mul(pt2_t a, pt1_t b);
+pt2_t pt2_max(pt2_t a, pt2_t b);
+pt2_t pt2_min(pt2_t a, pt2_t b);
+pt2_t pt2_abs(pt2_t pt);
+dim_t pt2_dist(pt2_t a, pt2_t b);
+dim_t pt2_dist_sq(pt2_t a, pt2_t b);
+dim_t pt2_dot(pt2_t a, pt2_t b);
+dim_t pt2_cross(pt2_t a, pt2_t b);
+dim_t pt2_mag(pt2_t pt);
+dim_t pt2_mag_sq(pt2_t pt);
+pt2_t pt2_norm(pt2_t pt);
+pt2_t pt2_lerp(pt2_t a, pt2_t b, float t);
+bool pt2_is_zero(pt2_t pt);
+pt2_t pt2_rotate(pt2_t pt, float angle);
+pt2_t pt2_rotate_90(pt2_t pt);
+pt2_t pt2_rotate_180(pt2_t pt);
+pt2_t pt2_rotate_270(pt2_t pt);
+size2_t pt2_to_size2(pt2_t pt);
 
 
+
+
+size2_t size2(dim_t width, dim_t height);
+size2_t size2_add(size2_t size1, size2_t size2);
+size2_t size2_sub(size2_t size1, size2_t size2);
 size2_t size2_div(size2_t size, pt1_t div);
+size2_t size2_mul(size2_t size, pt1_t mul);
+size2_t size2_max(size2_t a, size2_t b);
+size2_t size2_min(size2_t a, size2_t b);
+size2_t size2_abs(size2_t size);
+dim_t size2_area(size2_t size);
+dim_t size2_perimeter(size2_t size);
+dim_t size2_max_dim(size2_t size);
+dim_t size2_min_dim(size2_t size);
+dim_t size2_aspect_ratio(size2_t size);
+bool size2_is_square(size2_t size);
+bool size2_is_zero(size2_t size);
+pt2_t size2_to_pt2(size2_t size);
 
+
+spacing_t spacing(dim_t top, dim_t right, dim_t bottom, dim_t left);
+spacing_t spacing_uniform(dim_t size);
 
 rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1);
 bounds2_t rect_to_bounds(rect2_t *rect);
@@ -43,7 +155,16 @@ void rect_constrict_pt(rect2_t *rect, pt2_t *pt);
 dim_t rect_width(rect2_t *self);
 dim_t rect_height(rect2_t *self);
 
+bounds2_t bounds2(pt1_t x, pt1_t y, dim_t width, dim_t height, anchor_t anchor);
 rect2_t bounds_to_rect(bounds2_t *bounds);
 bool bounds_contains_pt(bounds2_t *bounds, pt2_t pt);
 bool bounds_collide(bounds2_t *bounds, bounds2_t *other);
 void bounds_constrict_pt(bounds2_t *bounds, pt2_t *pt);
+bounds2_t bounds2_expand(bounds2_t *bounds, size2_t size);
+
+bounds2_t shape_bounds(shape_t *shape);
+rect2_t shape_rect(shape_t *shape);
+// WARNING: allocates
+shape_t shape_clone(shape_t *shape);
+// WARNING: allocates
+void shape_copy(shape_t *src, shape_t *dst);

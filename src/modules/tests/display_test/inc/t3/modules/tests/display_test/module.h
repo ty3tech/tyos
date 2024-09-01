@@ -7,6 +7,8 @@
 #include "t3/sys/os.h"
 #include "t3/sys/messages.h"
 #include "t3/io/uart.h"
+#include "t3/gui/canvas.h"
+
 
 typedef struct {
     module_t base;
@@ -14,6 +16,12 @@ typedef struct {
 
 
 extern display_test_module_t mod;
+extern canvas_t canvas;
+
+extern float fps;
+extern float dps;
+extern frame_t frame_count;
+extern float elapsed_total;
 
 
 code_t display_test_init();
@@ -21,3 +29,6 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv);
 code_t display_test_start();
 code_t display_test_update();
 code_t display_test_stop();
+
+void gui_test_init();
+void gui_test_update();

@@ -3,6 +3,13 @@
 
 
 // POINT2D
+pt2_t pt2(pt1_t x, pt1_t y) {
+    return (pt2_t){
+        .x = x,
+        .y = y
+    };
+}
+
 pt2_t pt2_add(pt2_t a, pt2_t b) {
     return (pt2_t){
         .x = a.x + b.x,
@@ -24,9 +31,140 @@ pt2_t pt2_div(pt2_t a, pt1_t b) {
     };
 }
 
+pt2_t pt2_mul(pt2_t a, pt1_t b) {
+    return (pt2_t){
+        .x = a.x * b,
+        .y = a.y * b
+    };
+}
+
+pt2_t pt2_max(pt2_t a, pt2_t b) {
+    return (pt2_t){
+        .x = max16(a.x, b.x),
+        .y = max16(a.y, b.y)
+    };
+}
+
+pt2_t pt2_min(pt2_t a, pt2_t b) {
+    return (pt2_t){
+        .x = min16(a.x, b.x),
+        .y = min16(a.y, b.y)
+    };
+}
+
+pt2_t pt2_abs(pt2_t pt) {
+    return (pt2_t){
+        .x = abs16(pt.x),
+        .y = abs16(pt.y)
+    };
+}
+
+dim_t pt2_dist(pt2_t a, pt2_t b) {
+    pt2_t diff = pt2_sub(a, b);
+    return sqrt(diff.x * diff.x + diff.y * diff.y);
+}
+
+dim_t pt2_dist_sq(pt2_t a, pt2_t b) {
+    pt2_t diff = pt2_sub(a, b);
+    return diff.x * diff.x + diff.y * diff.y;
+}
+
+dim_t pt2_dot(pt2_t a, pt2_t b) {
+    return a.x * b.x + a.y * b.y;
+}
+
+dim_t pt2_cross(pt2_t a, pt2_t b) {
+    return a.x * b.y - a.y * b.x;
+}
+
+dim_t pt2_mag(pt2_t pt) {
+    return sqrt(pt.x * pt.x + pt.y * pt.y);
+}
+
+dim_t pt2_mag_sq(pt2_t pt) {
+    return pt.x * pt.x + pt.y * pt.y;
+}
+
+pt2_t pt2_norm(pt2_t pt) {
+    dim_t mag = pt2_mag(pt);
+    return (pt2_t){
+        .x = pt.x / mag,
+        .y = pt.y / mag
+    };
+}
+
+pt2_t pt2_lerp(pt2_t a, pt2_t b, float t) {
+    return (pt2_t){
+        .x = a.x + (b.x - a.x) * t,
+        .y = a.y + (b.y - a.y) * t
+    };
+}
+
+bool pt2_is_zero(pt2_t pt) {
+    return pt.x == 0 && pt.y == 0;
+}
+
+pt2_t pt2_rotate(pt2_t pt, float angle) {
+    float s = sin(angle);
+    float c = cos(angle);
+    return (pt2_t){
+        .x = pt.x * c - pt.y * s,
+        .y = pt.x * s + pt.y * c
+    };
+}
+
+pt2_t pt2_rotate_90(pt2_t pt) {
+    return (pt2_t){
+        .x = -pt.y,
+        .y = pt.x
+    };
+}
+
+pt2_t pt2_rotate_180(pt2_t pt) {
+    return (pt2_t){
+        .x = -pt.x,
+        .y = -pt.y
+    };
+}
+
+pt2_t pt2_rotate_270(pt2_t pt) {
+    return (pt2_t){
+        .x = pt.y,
+        .y = -pt.x
+    };
+}
+
+size2_t pt2_to_size2(pt2_t pt) {
+    return (size2_t){
+        .width = pt.x,
+        .height = pt.y
+    };
+}
+
 
 
 // SIZE2D
+size2_t size2(dim_t width, dim_t height) {
+    return (size2_t){
+        .width = width,
+        .height = height
+    };
+}
+
+size2_t size2_add(size2_t size1, size2_t size2) {
+    return (size2_t){
+        .height = size1.height + size2.height,
+        .width = size1.width + size2.width
+    };
+}
+
+size2_t size2_sub(size2_t size1, size2_t size2) {
+    return (size2_t){
+        .height = size1.height - size2.height,
+        .width = size1.width - size2.width
+    };
+}
+
 size2_t size2_div(size2_t size, pt1_t div) {
     return (size2_t) {
         .width = size.width / div,
@@ -34,6 +172,93 @@ size2_t size2_div(size2_t size, pt1_t div) {
     };
 }
 
+size2_t size2_mul(size2_t size, pt1_t mul) {
+    return (size2_t) {
+        .width = size.width * mul,
+        .height = size.height * mul
+    };
+}
+
+size2_t size2_max(size2_t a, size2_t b) {
+    return (size2_t){
+        .width = max16(a.width, b.width),
+        .height = max16(a.height, b.height)
+    };
+}
+
+size2_t size2_min(size2_t a, size2_t b) {
+    return (size2_t){
+        .width = min16(a.width, b.width),
+        .height = min16(a.height, b.height)
+    };
+}
+
+size2_t size2_abs(size2_t size) {
+    return (size2_t){
+        .width = abs16(size.width),
+        .height = abs16(size.height)
+    };
+}
+
+dim_t size2_area(size2_t size) {
+    return size.width * size.height;
+}
+
+dim_t size2_perimeter(size2_t size) {
+    return (size.width + size.height) * 2;
+}
+
+dim_t size2_max_dim(size2_t size) {
+    return max16(size.width, size.height);
+}
+
+dim_t size2_min_dim(size2_t size) {
+    return min16(size.width, size.height);
+}
+
+dim_t size2_aspect_ratio(size2_t size) {
+    return size.width / size.height;
+}
+
+bool size2_is_square(size2_t size) {
+    return size.width == size.height;
+}
+
+bool size2_is_zero(size2_t size) {
+    return size.width == 0 && size.height == 0;
+}
+
+pt2_t size2_to_pt2(size2_t size) {
+    return (pt2_t){
+        .x = size.width,
+        .y = size.height
+    };
+}
+
+
+
+//======== SPACING ========//
+spacing_t spacing(dim_t top, dim_t right, dim_t bottom, dim_t left) {
+    return (spacing_t){
+        .top = top,
+        .right = right,
+        .bottom = bottom,
+        .left = left
+    };
+}
+
+spacing_t spacing_uniform(dim_t size) {
+    return (spacing_t){
+        .top = size,
+        .right = size,
+        .bottom = size,
+        .left = size
+    }; 
+}
+
+
+
+// TODO: should these methods all contain the dimensional number? i.e. rect2_to_bounds_2?
 
 
 // RECT
@@ -44,17 +269,17 @@ rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1) {
     };
 }
 
+// TODO: what is the anchor point of bounds? top-left? center? needs to be configurable??
 bounds2_t rect_to_bounds(rect2_t *rect) {
-    pt2_t size = pt2_add(rect->tl, rect->br);
-
     return (bounds2_t){
+        .anchor = ANCHOR_TOP_LEFT,
         .pos = {
-            .x = rect->tl.x + (size.x / 2),
-            .y = rect->tl.y + (size.y / 2)
+            .x = rect->tl.x,
+            .y = rect->tl.y,
         },
         .size = {
-            .width = size.x,
-            .height = size.y
+            .width = rect_width(rect),
+            .height = rect_height(rect)
         }
     };
 }
@@ -91,19 +316,109 @@ dim_t rect_height(rect2_t *self) {
 
 
 // BOUNDS
-rect2_t bounds_to_rect(bounds2_t *bounds) {
-    size2_t size = size2_div(bounds->size, 2);
-
-    return (rect2_t){
-        .tl = {
-            .x = bounds->pos.x - size.width,
-            .y = bounds->pos.y - size.height
-        },
-        .br = {
-            .x = bounds->pos.x + size.width,
-            .y = bounds->pos.y + size.height
-        }
+bounds2_t bounds2(pt1_t x, pt1_t y, dim_t width, dim_t height, anchor_t anchor) {
+    return (bounds2_t){
+        .pos = { x, y },
+        .size = { width, height },
+        .anchor = anchor
     };
+}
+
+rect2_t bounds_to_rect(bounds2_t *bounds) {
+    pt2_t size = size2_to_pt2(size2_div(bounds->size, 2));
+
+    switch (bounds->anchor) {
+        case ANCHOR_TOP_LEFT:
+            return (rect2_t){
+                .tl = bounds->pos,
+                .br = pt2_add(bounds->pos, size)
+            };
+        case ANCHOR_TOP_CENTER:
+            return (rect2_t){
+                .tl = {
+                    .x = bounds->pos.x - size.x,
+                    .y = bounds->pos.y
+                },
+                .br = {
+                    .x = bounds->pos.x + size.x,
+                    .y = bounds->pos.y + size.y
+                }
+            };
+        case ANCHOR_TOP_RIGHT:
+            return (rect2_t){
+                .tl = {
+                    .x = bounds->pos.x - size.x * 2,
+                    .y = bounds->pos.y
+                },
+                .br = {
+                    .x = bounds->pos.x,
+                    .y = bounds->pos.y + size.y
+                }
+            };
+        case ANCHOR_CENTER_LEFT:
+            return (rect2_t){
+                .tl = {
+                    .x = bounds->pos.x,
+                    .y = bounds->pos.y - size.y
+                },
+                .br = {
+                    .x = bounds->pos.x + size.x,
+                    .y = bounds->pos.y + size.y
+                }
+            };
+        case ANCHOR_CENTER:
+            return (rect2_t){
+                .tl = pt2_sub(bounds->pos, size),
+                .br = pt2_add(bounds->pos, size)
+            };
+        case ANCHOR_CENTER_RIGHT:
+            return (rect2_t){
+                .tl = {
+                    .x = bounds->pos.x - size.x,
+                    .y = bounds->pos.y - size.y
+                },
+                .br = {
+                    .x = bounds->pos.x + size.x,
+                    .y = bounds->pos.y + size.y
+                }
+            };
+        case ANCHOR_BOTTOM_LEFT:
+            return (rect2_t){
+                .tl = {
+                    .x = bounds->pos.x,
+                    .y = bounds->pos.y - size.y * 2
+                },
+                .br = {
+                    .x = bounds->pos.x + size.x,
+                    .y = bounds->pos.y
+                }
+            };
+        case ANCHOR_BOTTOM_CENTER:
+            return (rect2_t){
+                .tl = {
+                    .x = bounds->pos.x - size.x,
+                    .y = bounds->pos.y - size.y * 2
+                },
+                .br = {
+                    .x = bounds->pos.x + size.x,
+                    .y = bounds->pos.y
+                }
+            };
+        case ANCHOR_BOTTOM_RIGHT:
+            return (rect2_t){
+                .tl = {
+                    .x = bounds->pos.x - size.x * 2,
+                    .y = bounds->pos.y - size.y * 2
+                },
+                .br = {
+                    .x = bounds->pos.x,
+                    .y = bounds->pos.y
+                }
+            };
+        default:
+            error(CODE_UNIMPLEMENTED, "bounds_to_rect: unimplemented anchor_t: %u", bounds->anchor);
+            return (rect2_t){ 0, 0, 0, 0 };
+    }
 }
 
 bool bounds_contains_pt(bounds2_t *bounds, pt2_t pt) {
@@ -121,4 +436,142 @@ bool bounds_collide(bounds2_t *bounds, bounds2_t *other) {
 void bounds_constrict_pt(bounds2_t *bounds, pt2_t *pt) {
     rect2_t rect = bounds_to_rect(bounds);
     rect_constrict_pt(&rect, pt);
+}
+
+bounds2_t bounds2_expand(bounds2_t *bounds, size2_t size) {
+    
+    bounds2_t result = *bounds;
+    size2_add(result.size, size);
+    return result;
+}
+
+
+
+
+//======== SHAPE ========//
+bounds2_t shape_bounds(shape_t *shape) {
+    // TODO: verify all of these are correct
+    if (shape->data == NULL) {
+        return (bounds2_t){
+            .pos = { 0, 0 },
+            .size = { 0, 0 }
+        };
+    }
+    
+    switch (shape->type) {
+        case SHAPE_RECT:
+            return rect_to_bounds((rect2_t *)shape->data);
+        case SHAPE_ROUND_RECT:
+            return rect_to_bounds(&((round_rect2_t *)shape->data)->rect);
+        case SHAPE_CIRCLE:
+            circle2_t *circle = (circle2_t *)shape->data;
+            return (bounds2_t){
+                .pos = circle->center,
+                .size = size2(circle->radius * 2, circle->radius * 2)
+            };
+        case SHAPE_TRIANGLE:
+            triangle2_t *triangle = (triangle2_t *)shape->data;
+            pt2_t ttl = {
+                .x = min16(triangle->p0.x, min16(triangle->p1.x, triangle->p2.x)),
+                .y = min16(triangle->p0.y, min16(triangle->p1.y, triangle->p2.y))
+            };
+            pt2_t tbr = {
+                .x = max16(triangle->p0.x, max16(triangle->p1.x, triangle->p2.x)),
+                .y = max16(triangle->p0.y, max16(triangle->p1.y, triangle->p2.y))
+            };
+            return (bounds2_t){
+                .pos = pt2_div(pt2_add(ttl, tbr), 2),
+                .size = pt2_to_size2(pt2_sub(tbr, ttl))
+            };
+        case SHAPE_LINE:
+            line2_t *line = (line2_t *)shape->data;
+            return (bounds2_t){
+                .pos = pt2_div(pt2_add(line->start, line->end), 2),
+                .size = pt2_to_size2(pt2_sub(line->end, line->start))
+            };
+        case SHAPE_POLYGON:
+            polygon2_t *polygon = (polygon2_t *)shape->data;
+            pt2_t ptl = {
+                .x = polygon->pts[0].x,
+                .y = polygon->pts[0].y
+            };
+            pt2_t pbr = {
+                .x = polygon->pts[0].x,
+                .y = polygon->pts[0].y
+            };
+            for (int i = 1; i < polygon->pt_count; i++) {
+                ptl.x = min16(ptl.x, polygon->pts[i].x);
+                ptl.y = min16(ptl.y, polygon->pts[i].y);
+                pbr.x = max16(pbr.x, polygon->pts[i].x);
+                pbr.y = max16(pbr.y, polygon->pts[i].y);
+            }
+            return (bounds2_t){
+                .pos = pt2_div(pt2_add(ptl, pbr), 2),
+                .size = pt2_to_size2(pt2_sub(pbr, ptl))
+            };
+        case SHAPE_SQUARE:
+            square2_t *square = (square2_t *)shape->data;
+            return (bounds2_t){
+                .pos = square->center,
+                .size = size2(square->size, square->size)
+            };
+        case SHAPE_BOUNDS:
+            return *(bounds2_t *)shape->data;
+        default:
+            error(CODE_UNIMPLEMENTED, "shape_bounds: unimplemented shape_type: %u", shape->type);
+    }
+}
+
+rect2_t shape_rect(shape_t *shape) {
+    bounds2_t bounds = shape_bounds(shape);
+    return bounds_to_rect(&bounds);
+}
+
+shape_t shape_clone(shape_t *shape) {
+    shape_t copy = { .type = shape->type };
+    
+    switch (shape->type){
+        case SHAPE_CIRCLE:
+            copy.data = mem.alloc(sizeof(circle2_t));
+            *(circle2_t *)copy.data = *(circle2_t *)shape->data;
+            break;
+        case SHAPE_BOUNDS:
+            copy.data = mem.alloc(sizeof(bounds2_t));
+            *(bounds2_t *)copy.data = *(bounds2_t *)shape->data;
+            break;
+        case SHAPE_LINE:
+            copy.data = mem.alloc(sizeof(line2_t));
+            *(line2_t *)copy.data = *(line2_t *)shape->data;
+            break;
+        case SHAPE_POLYGON:
+            copy.data = mem.alloc(sizeof(polygon2_t));
+            *(polygon2_t *)copy.data = *(polygon2_t *)shape->data;
+            break;
+        case SHAPE_RECT:
+            copy.data = mem.alloc(sizeof(rect2_t));
+            *(rect2_t *)copy.data = *(rect2_t *)shape->data;
+            break;
+        case SHAPE_ROUND_RECT:
+            copy.data = mem.alloc(sizeof(round_rect2_t));
+            *(round_rect2_t *)copy.data = *(round_rect2_t *)shape->data;
+            break;
+        case SHAPE_SQUARE:
+            copy.data = mem.alloc(sizeof(square2_t));
+            *(square2_t *)copy.data = *(square2_t *)shape->data;
+            break;
+        case SHAPE_TRIANGLE:
+            copy.data = mem.alloc(sizeof(triangle2_t));
+            *(triangle2_t *)copy.data = *(triangle2_t *)shape->data;
+            break;
+        default:
+            error(CODE_UNIMPLEMENTED, "shape_copy: unimplemented shape_type: %u", shape->type);
+    }
+
+    return copy;
+}
+
+void shape_copy(shape_t *src, shape_t *dst) {
+    shape_t clone = shape_clone(src);
+    dst->type = src->type;
+    dst->data = clone.data;
 }

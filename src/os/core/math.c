@@ -4,6 +4,35 @@
 #include "t3/log.h"
 #include <stdarg.h>
 
+
+int16_t max16(int16_t a, int16_t b) {
+    return a > b ? a : b;
+}
+
+int32_t max32(int32_t a, int32_t b) {
+    return a > b ? a : b;
+}
+
+int16_t min16(int16_t a, int16_t b) {
+    return a < b ? a : b;
+}
+
+uint16_t minu16(uint16_t a, uint16_t b) {
+    return a < b ? a : b;
+}
+
+int32_t min32(int32_t a, int32_t b) {
+    return a < b ? a : b;
+}
+
+uint32_t minu32(uint32_t a, uint32_t b) {
+    return a < b ? a : b;
+}
+
+uint16_t abs16(int16_t a) {
+    return a < 0 ? -a : a;
+}
+
 float avgf(int num, ...) {
     va_list valist;
     va_start(valist, num);

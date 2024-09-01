@@ -14,9 +14,22 @@ typedef enum {
     TEXT_WRAP_WORD
 } text_wrap_t;
 
+typedef enum {
+    BORDER_PLACEMENT_INNER,
+    BORDER_PLACEMENT_OUTER,
+    BORDER_PLACEMENT_CENTER,
+} border_placement_t;
+
+typedef enum {
+    BORDER_STYLE_SOLID,
+    BORDER_STYLE_DASHED,
+    BORDER_STYLE_DOTTED,
+    BORDER_STYLE_DASH_DOT,
+} border_style_t;
+
+
 typedef code_t (*surface_draw_px_t)(struct __drawing_surface *self, pt1_t x, pt1_t y, color_t color);
 typedef code_t (*surface_fill_rect_t)(struct __drawing_surface *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
-
 
 
 typedef struct __drawing_surface {
