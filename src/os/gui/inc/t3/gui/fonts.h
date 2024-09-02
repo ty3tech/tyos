@@ -27,9 +27,11 @@ typedef struct __font {
     impl_t impl;
     font_caps_t can_scale;
     code_t (*draw_char)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
-        uint8_t c, color_t color, color_t *bg_color, uint8_t size);
+        uint8_t c, color_t color, color_t *bg_color, font_size_t font_size);
     code_t (*draw_text)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
-        const char *text, color_t color, color_t *bg_color, uint8_t size);
+        const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size);
+    size2_t (*measure_text)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+        const char *text, font_size_t font_size);
 } font_t;
 
 

@@ -76,6 +76,7 @@ font_t mono_oblique_12pt_sub_font = {
     .can_scale = font_caps_false,
     .draw_char = gfx_font_draw_char,
     .draw_text = gfx_font_draw_text,
+    .measure_text = gfx_font_measure_text,
     .impl = (void *)&__mono_oblique_12pt_sub
 };
 // Approx. 527 bytes

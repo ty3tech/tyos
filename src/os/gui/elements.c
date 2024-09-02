@@ -266,8 +266,8 @@ static void __gui_label_update(gui_element_t *elem) {
 
     // TODO: font_measure_text
     // TODO: take into account text_wrap
-    self->text_bounds.size.width = self->base.bounds_abs.size.width * self->font_size;
-    self->text_bounds.size.height = self->base.bounds_abs.size.height * self->font_size;
+    // self->text_bounds.size.width = self->base.bounds_abs.size.width * self->font_size;
+    // self->text_bounds.size.height = self->base.bounds_abs.size.height * self->font_size;
     self->text_bounds.pos.x = self->base.bounds_abs.pos.x + (self->base.bounds_abs.size.width - self->text_bounds.size.width) / 2;
 }
 
@@ -284,7 +284,13 @@ static void __gui_label_draw(gui_element_t *elem) {
     }
 
     canvas_draw_text(canvas, elem->bounds_abs.pos.x, elem->bounds_abs.pos.y, self->text, 
-        self->text_color, elem->bg_color, self->font, self->font_size);
+        self->text_color, elem->bg_color, self->font, self->font_size, &self->text_bounds.size);
+
+    // TODO: auto-size vs. fixed size
+    if (size2_is_zero(elem->bounds_rel.size)) {
+        // if rel_size is not set, auto-calc abs size based on text measurement
+        elem->bounds_abs.size = elem->bounds_rel.size;
+    } // else rel_size is the size we force the text within
 }
 
 void gui_label_init(gui_label_t *self, label_params_t *params) {

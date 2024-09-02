@@ -322,7 +322,7 @@ code_t gfx_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 }
 
 code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
-    const char *text, color_t color, color_t *bg_color, uint8_t size) {
+    const char *text, color_t color, color_t *bg_color, uint8_t size, size2_t *out_size) {
     gfx_font_t *self = (gfx_font_t *) font->impl;
     
     uint8_t cursor_x, cursor_y, first_char, last_char;
@@ -350,6 +350,9 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
                     cursor_y += (int16_t)size * self->yadvance;
                 // TODO: TEXT_WRAP_WORD
                 } else {
+                    if (out_size != NULL) {
+                        *out_size = (size2_t){.width = cursor_x - x, .height = cursor_y - y};
+                    }
                     return CODE_TRUNCATED;
                 }
             }
@@ -358,5 +361,45 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
         cursor_x += glyph->xAdvance * (int16_t)size;
     }
 
+    if (out_size != NULL) {
+        *out_size = (size2_t){.width = cursor_x - x, .height = cursor_y - y};
+    }
     return CODE_SUCCESS;
+}
+
+size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+        const char *text, font_size_t font_size) {
+
+    size2_t size = {0, 0};
+    gfx_font_t *self = (gfx_font_t *) font->impl;
+
+    uint8_t cursor_x, cursor_y, first_char, last_char;
+    uint16_t textlen, i;
+
+    cursor_x = x, cursor_y = y;
+    first_char = self->first;
+    last_char  = self->last;
+    textlen    = strlen(text);
+    font_size_t size_factor = (font_size_t) (font_size / (self->yadvance * 1.0));
+
+    for (i = 0; i < textlen; i++) {
+        uint8_t c = text[i];
+        if (c<first_char || c>last_char) {
+            continue;
+        }
+
+        gfx_glyph_t *glyph = &(self->glyph[c-first_char]);
+        uint8_t w = glyph->width, h = glyph->height;
+
+        if ((w > 0) && (h > 0)) { // bitmap available
+            int16_t xo = glyph->xOffset;
+            size.width += glyph->xAdvance * (int16_t)size_factor;
+            size.height = MAX(size.height, (int16_t)size_factor * self->yadvance);
+        }
+    
+        cursor_x += glyph->xAdvance * (int16_t)font_size;
+    }
+    size.width = cursor_x - x;
+    size.height = cursor_y - y;
+    return size;
 }

@@ -111,5 +111,6 @@ font_t ascii_font = {
     .can_scale = font_caps_false,
     .draw_char = ascii_font_draw_char,
     .draw_text = ascii_font_draw_text,
+    .measure_text = ascii_font_measure_text,
     .impl = (void *)&ascii
 };

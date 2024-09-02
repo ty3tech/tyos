@@ -61,4 +61,4 @@ void canvas_set_font(canvas_t *self, font_t *font);
 void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t *bg_color,  
     font_t *font, uint8_t font_size);
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
-    color_t *bg_color, font_t *font, uint8_t font_size);
+    color_t *bg_color, font_t *font, uint8_t font_size, size2_t *out_size);

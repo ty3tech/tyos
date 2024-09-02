@@ -486,14 +486,14 @@ void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, c
 }
 
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
-    color_t *bg_color, font_t *font, uint8_t font_size) {
+    color_t *bg_color, font_t *font, uint8_t font_size, size2_t *out_size) {
     assert(self->surface != NULL);
     assert(self->font != NULL);
 
     if (font == NULL) {
         font = self->font;
     }
-    font->draw_text(self->font, self->surface, x, y, text, color, bg_color, font_size);
+    font->draw_text(self->font, self->surface, x, y, text, color, bg_color, font_size, out_size);
 }
 
 // ------ not functional yet ----------------------------------------------

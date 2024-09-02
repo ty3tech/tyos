@@ -291,10 +291,10 @@ static void __test_text() {
     canvas_fill(&canvas, __fill_color);
 
     canvas_set_font(&canvas, &ascii_font);
-    canvas_draw_text(&canvas, 10, 10, word, color16(0x0000), NULL, NULL, 1);
+    canvas_draw_text(&canvas, 10, 10, word, color16(0x0000), NULL, NULL, 1, NULL);
 
     canvas_set_font(&canvas, &mono_oblique_12pt_7b_font);
-    canvas_draw_text(&canvas, 10, 40, word, color16(0x0000), NULL, NULL, 1);
+    canvas_draw_text(&canvas, 10, 40, word, color16(0x0000), NULL, NULL, 1, NULL);
 }
 
 static uint16_t __ishapes;
