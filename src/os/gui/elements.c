@@ -83,6 +83,21 @@ gui_border_t gui_border_uniform(dim_t size, color_t color, border_placement_t pl
 
 
 //======== GUI_ELEMENT ========//
+static void __gui_element_invalidate(gui_element_t *self) {
+    self->is_valid = false;
+    self->scene->is_valid = false;
+}
+
+static void *__gui_element_prop_changed(event_t *event, void *sender, void *args, void *state) {
+    __gui_element_invalidate((gui_element_t *)state);
+}
+
+static void __gui_element_add_prop(gui_element_t *self, prop_t *prop) {
+    if (prop != NULL) {
+        event_subscribe(&prop->value_changed, __gui_element_prop_changed, self);
+    }
+}
+
 static void __gui_element_update(gui_element_t *self) {
     // Update the absolute position of the label based on the parent's position
     if (self->parent != NULL) {
@@ -100,6 +115,8 @@ static void __gui_element_draw(gui_element_t *self) {
         canvas_draw_border(self->scene->canvas, &self->bounds_abs, &self->border->size, 
             self->border->placement, self->border->style, self->border->color);
     }
+
+    self->is_valid = true;
 }
 
 void gui_element_init(gui_element_t *self, gui_params_t *params) {
@@ -223,6 +240,8 @@ static void __gui_shape_draw(gui_element_t *elem) {
 
     // don't call base container draw as it will blow away the shape drawing
     __gui_container_draw_children(&self->base);
+
+    elem->is_valid = true;
 }
 
 void gui_shape_init(gui_shape_t *self, shape_params_t *params) {
@@ -309,6 +328,8 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
     self->font = params->font;
     self->font_size = 1;
     self->text_color = params->text_color;
+
+    __gui_element_add_prop(&self->base, self->text_prop);
 }
 
 
@@ -337,4 +358,5 @@ void gui_scene_update(gui_scene_t *self) {
 
 void gui_scene_draw(gui_scene_t *self) {
     self->root.base.draw(&self->root.base);
+    self->is_valid = true;
 }

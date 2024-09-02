@@ -38,7 +38,9 @@ typedef struct __prop {
     char *description;
     void *impl;
     prop_action_t actions;
+    // used internally inside prop_get_value, should not be called by user code...
     void *(*get_value)(struct __prop *self);
+    // used internally inside prop_set_value, should not be called by user code...
     void (*set_value)(struct __prop *self, void *value, len_t len);
     event_t value_changed;
 } prop_t;

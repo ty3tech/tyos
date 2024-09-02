@@ -38,6 +38,7 @@ typedef struct __gui_element {
     bounds2_t bounds_rel;
     bounds2_t bounds_abs;
     bool is_visible;
+    bool is_valid;
     struct __gui_scene *scene;
     struct __gui_element *parent;
     impl_t impl;
@@ -117,6 +118,7 @@ typedef struct __gui_scene {
     gui_container_t root;
     gui_element_t *active_element;
     stopwatch_t *clk;
+    bool is_valid;
 } gui_scene_t;
 
 

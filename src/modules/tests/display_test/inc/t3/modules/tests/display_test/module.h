@@ -22,6 +22,10 @@ extern float fps;
 extern float dps;
 extern frame_t frame_count;
 extern float elapsed_total;
+extern prop_t *fps_prop;
+extern prop_t *dps_prop;
+extern prop_t *frame_count_prop;
+extern prop_t *elapsed_total_prop;
 
 
 code_t display_test_init();

@@ -5,27 +5,22 @@
 
 #define TILE_HEIGHT 15
 
-prop_t fps_prop;
-prop_t dps_prop;
-prop_t frames_prop;
-prop_t elapsed_prop;
+
+frame_t clean_frames = 0;
 prop_t props[4];
 
 static gui_scene_t scene;
-static gui_label_t label1;
-static gui_label_t label2;
-static gui_shape_t tile1;
 static gui_label_t labels[4];
 static gui_shape_t tiles[4];
+prop_t *fps_prop = &props[0];
+prop_t *dps_prop = &props[1];
+prop_t *frame_count_prop = &props[2];
+prop_t *elapsed_total_prop = &props[3];
 
 
 round_rect2_t tile_rect = {
     .r = 3
 };
-// shape_t tile_shape = {
-//     .type = SHAPE_ROUND_RECT,
-//     .data = &tile_rect
-// };
 
 color_t bg = {
     .color32 = 0x00000000
@@ -102,19 +97,13 @@ void gui_test_init() {
     for (int i = 0; i < 4; i++) {
         __add_tile(i, &shape_params, &tile_shape, &bottom);
     }
-
-    
-    // label_params_t label_params = label_params_def;
-    // label_params.text_prop = &fps_prop;
-    // label_params.base.x = 4;
-    // label_params.base.y = 4;
-    // label_params.base.w = 100;
-    // label_params.base.h = 12;
-    // gui_label_init(&label1, &label_params);
-    // gui_container_add_child(&tiles[0].base, &label1.base);
 }
 
 void gui_test_update() {
-    gui_scene_update(&scene);
-    gui_scene_draw(&scene);
+    if (!scene.is_valid) {
+        gui_scene_update(&scene);
+        gui_scene_draw(&scene);
+    } else {
+        clean_frames++;
+    }
 }
