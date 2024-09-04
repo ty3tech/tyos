@@ -24,6 +24,11 @@ typedef union {
     color32_t color32;
 } color_t;
 
+typedef struct {
+    bool has_value;
+    color_t value;
+} nullable_color_t;
+
 typedef enum {
     BITDEPTH_32 = 32,
     BITDEPTH_24 = 24,

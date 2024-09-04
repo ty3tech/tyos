@@ -6,6 +6,7 @@
 #include "t3/math.h"
 #include "t3/math2d.h"
 #include "t3/time.h"
+#include "t3/nullable.h"
 #include "t3/gui/color.h"
 #include "t3/gui/canvas.h"
 #include "t3/gui/fonts.h"
@@ -15,14 +16,32 @@ struct __gui_scene;
 
 
 
+//======== GUI_STYLE========//
 typedef enum {
     ELEMENT_TYPE_BASE,
     ELEMENT_TYPE_CONTAINER,
     ELEMENT_TYPE_SHAPE,
     ELEMENT_TYPE_LABEL,
     ELEMENT_TYPE_COUNT,
-} element_type_t;
+} gui_element_type_t;
 
+typedef enum {
+    GUI_STYLE_DISPLAY_INITIAL,
+    GUI_STYLE_DISPLAY_INLINE,
+    GUI_STYLE_DISPLAY_BLOCK,
+    GUI_STYLE_DISPLAY_NONE,
+} gui_style_display_t;
+
+typedef enum {
+    // The element is positioned according to the Normal Flow of the document. The top, right, bottom, left, and z-index properties have no effect. This is the default value.
+    GUI_STYLE_POSITION_STATIC,
+    // The element is positioned according to the normal flow of the document, and then offset relative to itself based on the values of top, right, bottom, and left. The offset does not affect the position of any other elements; thus, the space given for the element in the page layout is the same as if position were static.
+    GUI_STYLE_POSITION_RELATIVE,
+    // The element is removed from the normal document flow, and no space is created for the element in the page layout. The element is positioned relative to its closest positioned ancestor (if any) or to the initial containing block. Its final position is determined by the values of top, right, bottom, and left.
+    GUI_STYLE_POSITION_ABSOLUTE,
+    // The element is removed from the normal document flow, and no space is created for the element in the page layout. The element is positioned relative to its initial containing block, which is the viewport in the case of visual media. Its final position is determined by the values of top, right, bottom, and left.
+    GUI_STYLE_POSITION_FIXED,
+} gui_style_position_t;
 
 typedef struct {
     spacing_t size;
@@ -31,46 +50,105 @@ typedef struct {
     border_style_t style;
 } gui_border_t;
 
+typedef struct {
+    gui_style_display_t display;
+    gui_style_position_t position;
+    nullable_pt1_t left;
+    nullable_pt1_t top;
+    nullable_dim_t width;
+    nullable_dim_t height;
+    spacing_t padding;
+    spacing_t margin;
+    nullable_color_t bg_color;
+    gui_border_t border;
+} gui_style_t;
+
+
+typedef struct {
+    // the content bounds of the element, absolute or relative to its parent/siblings and without padding/border/margin/etc. added to it .
+    bounds2_t content;
+    // the inner bounds of the element where child content would start. includes padding but not border or margin.
+    bounds2_t inner;
+    // the outer bounds of the element with margin/border included where other layout elements will intersect.
+    bounds2_t outer;
+} gui_bounds_t;
+
+typedef struct {
+    // the content bounds of the element, absolute or relative to its parent/siblings and without padding/border/margin/etc. added to it .
+    size2_t content;
+    // the inner bounds of the element where child content would start. includes padding but not border or margin.
+    size2_t inner;
+    // the outer bounds of the element with margin/border included where other layout elements will intersect.
+    size2_t outer;
+} gui_size_t;
+
+typedef struct {
+    spacing_t inner;
+    spacing_t outer;
+} gui_spacing_t;
+
+typedef enum {
+    GUI_BOUNDS_CONTENT,
+    GUI_BOUNDS_INNER,
+    GUI_BOUNDS_OUTER,
+} gui_bounds_types_t;
+
+
+
+//======== GUI_ELEMENT ========//
 typedef struct __gui_element {
     debug_name();
     id32_t id;
-    element_type_t element_type;
-    bounds2_t bounds_rel;
-    bounds2_t bounds_abs;
+    gui_element_type_t element_type;
+    gui_bounds_t bounds;
+    gui_size_t size;
+    gui_spacing_t spacing;
+    // bounds2_t bounds_rel;
+    // bounds2_t bounds_abs;
+    gui_style_t style;
     bool is_visible;
     bool is_valid;
     struct __gui_scene *scene;
     struct __gui_element *parent;
     impl_t impl;
-    color_t *bg_color;
-    gui_border_t *border;
     void (*update)(struct __gui_element *self);
     void (*draw)(struct __gui_element *self);
+    size2_t (*measure_content)(struct __gui_element *self);
+    void (*calc_dimensions)(struct __gui_element *self);
+    void (*calc_layout_size)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
+    void (*calc_layout_pos)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*dispose)(struct __gui_element *self);
 } gui_element_t;
 
 typedef struct {
     char *name;
-    element_type_t element_type;
-    bounds2_t bounds;
-    color_t *bg_color;
+    gui_element_type_t element_type;
+    gui_style_t style;
+    // color_t *bg_color;
     bool is_visible;
-    gui_border_t *border;
+    // gui_border_t *border;
     gui_element_t *parent;
     struct __gui_scene *scene;
     void *impl;
     void (*draw)(struct __gui_element *self);
     void (*update)(struct __gui_element *self);
+    size2_t (*measure_content)(struct __gui_element *self);
+    void (*calc_dimensions)(struct __gui_element *self);
+    void (*calc_layout_size)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
+    void (*calc_layout_pos)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*dispose)(struct __gui_element *self);
 } gui_params_t;
 
 
 
 
+//======== GUI_CONTAINER ========//
 typedef struct {
+    gui_element_t *elem;
     gui_element_t base;
     gui_element_t **children;
     len_t child_count;
+    rect2_t child_bounds;
     impl_t impl;
 } gui_container_t;
 
@@ -80,9 +158,14 @@ typedef struct {
 } container_params_t;
 
 
+
+
+//======== GUI_SHAPE ========//
 typedef struct {
+    gui_element_t *elem;
     gui_container_t base;
     shape_t shape;
+    bounds2_t shape_bounds;
 } gui_shape_t;
 
 typedef struct {
@@ -91,7 +174,11 @@ typedef struct {
 } shape_params_t;
 
 
+
+
+//======== GUI_LABEL ========//
 typedef struct {
+    gui_element_t *elem;
     gui_element_t base;
     const char *text;
     prop_t *text_prop;
@@ -113,9 +200,21 @@ typedef struct {
 } label_params_t;
 
 
+
+
+//======== GUI_ROOT ========//
+typedef struct {
+    gui_element_t *elem;
+    gui_container_t base;
+} gui_root_t;
+
+
+
+//======== GUI_SCENE========//
 typedef struct __gui_scene {
     canvas_t *canvas;
-    gui_container_t root;
+    bounds2_t bounds;
+    gui_root_t root;
     gui_element_t *active_element;
     stopwatch_t *clk;
     bool is_valid;
@@ -139,11 +238,11 @@ void gui_label_init(gui_label_t *self, label_params_t *params);
 
 void gui_shape_init(gui_shape_t *self, shape_params_t *params);
 
-
 void gui_container_init(gui_container_t *self, container_params_t *params);
 void gui_container_add_child(gui_container_t *self, gui_element_t *child);
 
 void gui_scene_init(gui_scene_t *scene, canvas_t *canvas, stopwatch_t *clk);
+void gui_scene_add_element(gui_scene_t *self, gui_element_t *elem);
 void gui_scene_update(gui_scene_t *self);
 void gui_scene_draw(gui_scene_t *self);
 

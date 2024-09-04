@@ -2,9 +2,10 @@
 
 #include "t3/core.h"
 #include "t3/math.h"
+#include "t3/nullable.h"
 
 
-typedef int16_t pt1_t;
+typedef int16_t pt1_t; // TODO: pt_t?
 typedef int16_t dim_t; // TODO: dim1_t?
 
 typedef enum {
@@ -100,8 +101,27 @@ typedef struct {
     dim_t left;
 } spacing_t;
 
+typedef nullable_int16_t nullable_pt1_t;
+typedef nullable_int16_t nullable_dim_t;
+
+typedef struct {
+    nullable_pt1_t x;
+    nullable_pt1_t y;
+} nullable_pt2_t;
+
+typedef struct {
+    nullable_dim_t x;
+    nullable_dim_t y;
+} nullable_size2_t;
+
+typedef struct {
+    nullable_pt2_t pos;
+    nullable_size2_t size;
+    anchor_t anchor;
+} nullable_bounds2_t;
 
 pt2_t pt2(pt1_t x, pt1_t y);
+bool pt2_eq(pt2_t a, pt2_t b);
 pt2_t pt2_add(pt2_t a, pt2_t b);
 pt2_t pt2_sub(pt2_t a, pt2_t b);
 pt2_t pt2_div(pt2_t a, pt1_t b);
@@ -128,6 +148,7 @@ size2_t pt2_to_size2(pt2_t pt);
 
 
 size2_t size2(dim_t width, dim_t height);
+bool size2_eq(size2_t size1, size2_t size2);
 size2_t size2_add(size2_t size1, size2_t size2);
 size2_t size2_sub(size2_t size1, size2_t size2);
 size2_t size2_div(size2_t size, pt1_t div);
@@ -135,6 +156,8 @@ size2_t size2_mul(size2_t size, pt1_t mul);
 size2_t size2_max(size2_t a, size2_t b);
 size2_t size2_min(size2_t a, size2_t b);
 size2_t size2_abs(size2_t size);
+size2_t size2_neg(size2_t size);
+dim_t size2_mag(size2_t size);
 dim_t size2_area(size2_t size);
 dim_t size2_perimeter(size2_t size);
 dim_t size2_max_dim(size2_t size);
@@ -146,7 +169,13 @@ pt2_t size2_to_pt2(size2_t size);
 
 
 spacing_t spacing(dim_t top, dim_t right, dim_t bottom, dim_t left);
+spacing_t spacing_add(spacing_t a, spacing_t b);
+spacing_t spacing_div(spacing_t a, dim_t div);
 spacing_t spacing_uniform(dim_t size);
+spacing_t spacing_horizontal(dim_t size);
+spacing_t spacing_vertical(dim_t size);
+dim_t spacing_horizontal_size(spacing_t *self);
+dim_t spacing_vertical_size(spacing_t *self);
 
 rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1);
 bounds2_t rect_to_bounds(rect2_t *rect);
@@ -157,13 +186,20 @@ dim_t rect_height(rect2_t *self);
 
 bounds2_t bounds2(pt1_t x, pt1_t y, dim_t width, dim_t height, anchor_t anchor);
 rect2_t bounds_to_rect(bounds2_t *bounds);
+pt1_t bounds2_top(bounds2_t *self);
+pt1_t bounds2_bottom(bounds2_t *self);
+pt1_t bounds2_left(bounds2_t *self);
+pt1_t bounds2_right(bounds2_t *self);
 bool bounds_contains_pt(bounds2_t *bounds, pt2_t pt);
 bool bounds_collide(bounds2_t *bounds, bounds2_t *other);
 void bounds_constrict_pt(bounds2_t *bounds, pt2_t *pt);
+bounds2_t bounds2_offset(bounds2_t *bounds, pt2_t pt);
 bounds2_t bounds2_expand(bounds2_t *bounds, size2_t size);
 
 bounds2_t shape_bounds(shape_t *shape);
 rect2_t shape_rect(shape_t *shape);
+void shape_offset(shape_t *shape, pt2_t offset);
+void shape_resize(shape_t *shape, size2_t new_size);
 // WARNING: allocates
 shape_t shape_clone(shape_t *shape);
 // WARNING: allocates

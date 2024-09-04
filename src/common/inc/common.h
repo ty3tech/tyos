@@ -33,6 +33,15 @@ extern bool try(code_t code);
 extern bool try_catch(ex_handler_t catch, code_t code);
 
 
+extern len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
+extern bool datatype_is_len(datatype_t datatype);
+extern bool datatype_is_int(datatype_t datatype);
+extern bool datatype_is_float(datatype_t datatype);
+extern len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
+extern len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);
+extern char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
+
+
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 extern void *talloc(len_t size);

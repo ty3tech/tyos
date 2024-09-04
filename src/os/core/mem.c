@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 15996
+#define __STATIC_MEM_ALLOCD 17124
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 #define TRACK_LARGEST_ALLOC 0
@@ -503,13 +503,23 @@ len_t mem_available() {
 
 
 //======== COPY ========//
-static void *__os_memcpy(void *dest, const void *src, len_t len) {
+static void *__os_memcpy(void *dst, const void *src, len_t len) {
     // TODO: anything to do here for tracking?
     // what if we are overwriting an existing mem_alloc?
-    return memcpy(dest, src, len);
+    return memcpy(dst, src, len);
 }
 
+static void *__os_memset(void *dst, int value, size_t len) {
+    // TODO: anything to do here for tracking?
+    // what if we are overwriting an existing mem_alloc?
+    return memset(dst, value, len);
+}
 
+static void *__os_memmove(void *dst, const void *src, size_t len) {
+    // TODO: anything to do here for tracking?
+    // what if we are overwriting an existing mem_alloc?
+    return memmove(dst, src, len);
+}
 
 
 
@@ -522,8 +532,10 @@ const allocator_t alloc_std = {
     .try_free = try_free,
     .realloc = __std_realloc,
     .calloc = calloc,
-    .copy = memcpy,
     .strdup = strdup,
+    .cpy = memcpy,
+    .set = memset,
+    .move = memmove,
 };
 
 const allocator_t alloc_os = {
@@ -533,10 +545,13 @@ const allocator_t alloc_os = {
     .try_free = try_free,
     .realloc = trealloc,
     .calloc = tcalloc,
-    .copy = __os_memcpy,
     .strdup = tstrdup,
+    .cpy = __os_memcpy,
+    .set = __os_memset,
+    .move = __os_memmove
 };
 
+// TODO: should just be a copy of alloc_os...
 allocator_t mem = {
     .alloc = talloc,
     .alloc0 = __os_alloc0,
@@ -544,8 +559,10 @@ allocator_t mem = {
     .try_free = try_free,
     .realloc = trealloc,
     .calloc = tcalloc,
-    .copy = __os_memcpy,
     .strdup = tstrdup,
+    .cpy = __os_memcpy,
+    .set = __os_memset,
+    .move = __os_memmove
 };
 
 void mem_set_def_allocator(const allocator_t *allocator) {
@@ -561,6 +578,7 @@ __initializer__(allocators,
     if (hashtable_is_initialized(&__allocs)) {
         fatal(CODE_INVALID_STATE, "allocators already initialized");
     }
+    
     hashtable_config_t config = hashtable_config_default();
     debug_name_set(&config, "mem_allocs");
     config.key_type = HASHTABLE_KEY_PTR;

@@ -1,0 +1,82 @@
+#pragma once
+
+
+#include "t3/core.h"
+
+typedef struct {
+    bool has_value;
+} nullable_t;
+
+typedef struct {
+    bool has_value;
+    uint64_t value;
+} nullable_uint64_t;
+
+typedef struct {
+    bool has_value;
+    uint32_t value;
+} nullable_uint32_t;
+
+typedef struct {
+    bool has_value;
+    uint16_t value;
+} nullable_uint16_t;
+
+typedef struct {
+    bool has_value;
+    uint8_t value;
+} nullable_uint8_t;
+
+typedef struct {
+    bool has_value;
+    int64_t value;
+} nullable_int64_t;
+
+typedef struct {
+    bool has_value;
+    int32_t value;
+} nullable_int32_t;
+
+typedef struct {
+    bool has_value;
+    int16_t value;
+} nullable_int16_t;
+
+typedef struct {
+    bool has_value;
+    int8_t value;
+} nullable_int8_t;
+
+typedef struct {
+    bool has_value;
+    bool value;
+} nullable_bool_t;
+
+typedef struct {
+    bool has_value;
+    float value;
+} nullable_float_t;
+
+typedef struct {
+    bool has_value;
+    double value;
+} nullable_double_t;
+
+// TODO: not sure this one is necessary
+typedef struct {
+    bool has_value;
+    char* value;
+} nullable_string_t;
+
+
+// int64 is arbitrary to ensure it reserves at least 8 bytes (largest nullable) of value
+void nullable1_set(void *nullable, bool value);
+void nullable8_set(void *nullable, int8_t value);
+void nullable16_set(void *nullable, int16_t value);
+void nullable32_set(void *nullable, int32_t value);
+void nullable64_set(void *nullable, int64_t value);
+void nullablef_set(void *nullable, float value);
+void nullabled_set(void *nullable, double value);
+
+void nullable_set(void *nullable, datatype_t, int64_t value);
+void nullable_clear(void *nullable, datatype_t);

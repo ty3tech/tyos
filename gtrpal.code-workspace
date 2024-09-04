@@ -173,7 +173,8 @@
 			"display_bus.h": "c",
 			"ssd1351.h": "c",
 			"elements.h": "c",
-			"mono_oblique_12pt_sub.h": "c"
+			"mono_oblique_12pt_sub.h": "c",
+			"nullable.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

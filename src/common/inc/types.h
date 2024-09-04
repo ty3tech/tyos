@@ -39,6 +39,61 @@
 #endif	/* stdbool.h */
 
 
+typedef enum {
+    DATATYPE_LIST,
+    DATATYPE_MAP,
+    DATATYPE_OBJECT,
+    DATATYPE_PTR,
+
+    DATATYPE_NULL,
+    DATATYPE_BOOL,
+    DATATYPE_TRUE,
+    DATATYPE_FALSE,
+
+    DATATYPE_UINT,
+    DATATYPE_INT,
+    DATATYPE_UINT8,
+    DATATYPE_INT8,
+    DATATYPE_UINT16,
+    DATATYPE_INT16,
+    DATATYPE_UINT32,
+    DATATYPE_INT32,
+    DATATYPE_UINT64,
+    DATATYPE_INT64,
+
+    DATATYPE_STRING,
+    DATATYPE_DATETIME,
+    DATATYPE_DATE,
+    DATATYPE_TICKS,
+    DATATYPE_TIME,
+    DATATYPE_TIME_PREC,
+    DATATYPE_TIMESPAN,
+    DATATYPE_DECIMAL,
+    DATATYPE_CURRENCYSTR,
+    DATATYPE_SINGLE_STR,
+    DATATYPE_DOUBLE_STR,
+
+    DATATYPE_FLOAT32,
+    DATATYPE_FLOAT64,
+
+    DATATYPE_CURRENCY,
+
+    DATATYPE_BLOB,
+
+    // special datatypes where the value is meaningful
+    // DATATYPE_LEN* are used to specify the length of the following data list/blob/etc.
+    // the size can be calculated by subtracting DATATYPE_LEN (i.e. DATATYPE_LEN8(108) - DATATYPE_LEN(100) = 8bits)
+    DATATYPE_LEN = 100,
+    DATATYPE_LEN8 = 108,
+    DATATYPE_LEN16 = 116,
+    DATATYPE_LEN32 = 132,
+    DATATYPE_LEN64 = 164,
+
+    // datatype aliases need to come last because they reset the enum auto-increment
+    DATATYPE_SCHAR = DATATYPE_INT8,
+    DATATYPE_UCHAR = DATATYPE_UINT8,
+} datatype_t;
+
 
 // TODO: in use by LWIP lib...
 // #ifndef i8_t
@@ -204,8 +259,10 @@ typedef struct {
     void *(*realloc)(void *ptr, len_t size);
     void *(*realloc0)(void *ptr, len_t size);
     void *(*calloc)(len_t count, len_t size);
-    void *(*copy)(void *dest, const void *src, len_t len);
+    void *(*cpy)(void *dest, const void *src, len_t len);
     char *(*strdup)(const char *str);
+    void *(*move)(void *, const void *, len_t);
+    void *(*set) (void *, int, len_t);
 } allocator_t;
 
 typedef struct {

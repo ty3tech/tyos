@@ -21,6 +21,7 @@ typedef enum {
 } border_placement_t;
 
 typedef enum {
+    BORDER_STYLE_NONE,
     BORDER_STYLE_SOLID,
     BORDER_STYLE_DASHED,
     BORDER_STYLE_DOTTED,

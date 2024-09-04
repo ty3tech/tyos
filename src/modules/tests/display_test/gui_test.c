@@ -19,7 +19,7 @@ prop_t *elapsed_total_prop = &props[3];
 
 
 round_rect2_t tile_rect = {
-    .r = 3
+    .r = 3,
 };
 
 color_t bg = {
@@ -59,12 +59,20 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
     rrect->rect.tl.y = *bottom + (i > 0 ? 1 : 0);
     rrect->rect.br.y = rrect->rect.tl.y + TILE_HEIGHT;
     gui_shape_init(tile, shape_params);
-    gui_container_add_child(&scene.root, &tile->base.base);
+    gui_scene_add_element(&scene, &tile->base.base);
     *bottom = rrect->rect.br.y;
 
     label_params_t label_params = label_params_def;
     label_params.text_prop = &props[i];
-    label_params.base.bounds = bounds2(4, 4, 100, 12, ANCHOR_TOP_LEFT);
+    // demonstrates two different ways of setting nullables
+    // nullable_set(&label_params.base.style.x, DATATYPE_LEN16, 4);
+    // nullable_set(&label_params.base.style.y, DATATYPE_LEN16, 4);
+    // nullable_set(&label_params.base.style.width, DATATYPE_LEN16, 100);
+    // nullable_set(&label_params.base.style.height, DATATYPE_LEN16, 12);
+    // label_params.base.style.x = (nullable_pt1_t){ .value = 4, .has_value = true };
+    // label_params.base.style.y = (nullable_pt1_t){ .value = 4, .has_value = true };
+    // label_params.base.style.width = (nullable_dim_t){ .value = 100, .has_value = true };
+    // label_params.base.style.height = (nullable_dim_t){ .value = 12, .has_value = true };
     gui_label_init(&labels[i], &label_params);
     gui_container_add_child(&tiles[i].base, &labels[i].base);
 }
@@ -77,11 +85,13 @@ void gui_test_init() {
     
     gui_scene_init(&scene, &canvas, &sys.clk);
 
-    tile_rect.rect.br = (pt2_t){.x = canvas.surface->rect.br.x, .y = 0 };
+    tile_rect.rect.br = (pt2_t){.x = canvas.surface->rect.br.x, .y = TILE_HEIGHT };
 
     shape_params_t shape_params = shape_params_def;
-    shape_params.base.base.bg_color = &bg;
-    shape_params.base.base.border = &(gui_border_t){
+    nullable32_set(&shape_params.base.base.style.bg_color, bg.color32);
+    shape_params.base.base.style.padding = spacing_uniform(1);
+    shape_params.base.base.style.margin = spacing_vertical(1);
+    shape_params.base.base.style.border = (gui_border_t){
         .color = fg,
         .placement = BORDER_PLACEMENT_INNER,
         .style = BORDER_STYLE_SOLID,

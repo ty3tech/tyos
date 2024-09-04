@@ -4,61 +4,7 @@
 #include "t3/stream.h"
 
 
-// TODO: this could move back to t3/core if event_manager didn't require it...
-typedef enum {
-    DATATYPE_LIST,
-    DATATYPE_MAP,
-    DATATYPE_OBJECT,
-    DATATYPE_PTR,
 
-    DATATYPE_NULL,
-    DATATYPE_BOOL,
-    DATATYPE_TRUE,
-    DATATYPE_FALSE,
-
-    DATATYPE_UINT,
-    DATATYPE_INT,
-    DATATYPE_UINT8,
-    DATATYPE_INT8,
-    DATATYPE_UINT16,
-    DATATYPE_INT16,
-    DATATYPE_UINT32,
-    DATATYPE_INT32,
-    DATATYPE_UINT64,
-    DATATYPE_INT64,
-
-    DATATYPE_STRING,
-    DATATYPE_DATETIME,
-    DATATYPE_DATE,
-    DATATYPE_TICKS,
-    DATATYPE_TIME,
-    DATATYPE_TIME_PREC,
-    DATATYPE_TIMESPAN,
-    DATATYPE_DECIMAL,
-    DATATYPE_CURRENCYSTR,
-    DATATYPE_SINGLE_STR,
-    DATATYPE_DOUBLE_STR,
-
-    DATATYPE_FLOAT32,
-    DATATYPE_FLOAT64,
-
-    DATATYPE_CURRENCY,
-
-    DATATYPE_BLOB,
-
-    // special datatypes where the value is meaningful
-    // DATATYPE_LEN* are used to specify the length of the following data list/blob/etc.
-    // the size can be calculated by subtracting DATATYPE_LEN (i.e. DATATYPE_LEN8(108) - DATATYPE_LEN(100) = 8bits)
-    DATATYPE_LEN = 100,
-    DATATYPE_LEN8 = 108,
-    DATATYPE_LEN16 = 116,
-    DATATYPE_LEN32 = 132,
-    DATATYPE_LEN64 = 164,
-
-    // datatype aliases need to come last because they reset the enum auto-increment
-    DATATYPE_SCHAR = DATATYPE_INT8,
-    DATATYPE_UCHAR = DATATYPE_UINT8,
-} datatype_t;
 
 typedef enum {
     // the default behavior is to throw an error if the data bounds are exceeded
@@ -126,13 +72,6 @@ void bytes_dispose(void *impl);
 
 bool data_selection_is_valid(data_selection_t *selection);
 
-len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
-bool datatype_is_len(datatype_t datatype);
-bool datatype_is_int(datatype_t datatype);
-bool datatype_is_float(datatype_t datatype);
-len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
-len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);
-char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
 
 bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_reader_t *bin_reader_from(bin_writer_t *writer);

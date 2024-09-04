@@ -87,11 +87,11 @@ size2_t ascii_font_measure_text(struct __font *font, drawing_surface_t *surface,
                 }
             // TODO: TEXT_WRAP_WORD
                 size.width = cursor_x - x;
-                size.height = cursor_y - y;
+                size.height = (cursor_y + (font_size * 7 + 3)) - y;
                 return size;
             } else {
                 size.width = cursor_x - x;
-                size.height = cursor_y - y;
+                size.height = (cursor_y + (font_size * 7 + 3)) - y;
                 return size;
             }
         }
@@ -101,6 +101,6 @@ size2_t ascii_font_measure_text(struct __font *font, drawing_surface_t *surface,
         }
     }
     size.width = cursor_x - x;
-    size.height = cursor_y - y;
+    size.height = (cursor_y + (font_size * 7 + 3)) - y;
     return size;
 }
