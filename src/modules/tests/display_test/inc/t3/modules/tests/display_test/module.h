@@ -20,10 +20,12 @@ extern canvas_t canvas;
 
 extern float fps;
 extern float dps;
+extern len_t dpf;
 extern frame_t frame_count;
 extern float elapsed_total;
 extern prop_t *fps_prop;
 extern prop_t *dps_prop;
+extern prop_t *dpf_prop;
 extern prop_t *frame_count_prop;
 extern prop_t *elapsed_total_prop;
 

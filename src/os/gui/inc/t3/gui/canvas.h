@@ -14,6 +14,7 @@ typedef struct {
     text_wrap_t wrap_text;
     font_t *font;
     color_t clear_color;
+    len_t draw_count;
 } canvas_t;
 
 

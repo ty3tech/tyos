@@ -645,15 +645,19 @@ void gui_shape_init(gui_shape_t *self, shape_params_t *params) {
 
 
 //======== GUI_LABEL ========//
+static void __gui_label_set_text(gui_label_t *self, const char *text) {
+    strlcpy(self->text_buf, text, GUI_LABEL_TEXT_MAX);
+}
+
 static void *__gui_label_text_changed(event_t *event, void *sender, void *args, void *state) {
     gui_element_t *elem = (gui_element_t *)state;
     prop_t *prop = (prop_t *)sender;
     gui_label_t *self = (gui_label_t *)elem->impl;
 
-    self->text = prop_get_value(prop);
+    __gui_label_set_text(self, prop_get_value(prop));
 
     self->text_bounds.size = self->font->measure_text(self->font, self->elem->scene->canvas->surface, 
-        self->elem->bounds.inner.pos.x, self->elem->bounds.inner.pos.y, self->text, self->font_size);
+        self->elem->bounds.inner.pos.x, self->elem->bounds.inner.pos.y, self->text_buf, self->font_size);
     
     return __gui_element_prop_changed(event, sender, args, state);
 }
@@ -693,11 +697,11 @@ static void __gui_label_draw(gui_element_t *elem) {
 
     // TODO: if we set this in update, any shared buffer between labels will be overwritten
     // the safest way would be to set it here immediately before drawing it
-    if (self->text_prop != NULL) {
-        self->text = self->text_prop->get_value(self->text_prop);
-    }
+    // if (self->text_prop != NULL) {
+    //     self->text = self->text_prop->get_value(self->text_prop);
+    // }
 
-    canvas_draw_text(canvas, elem->bounds.inner.pos.x, elem->bounds.inner.pos.y, self->text, 
+    canvas_draw_text(canvas, elem->bounds.inner.pos.x, elem->bounds.inner.pos.y, self->text_buf, 
         self->text_color, elem->style.bg_color.has_value ? &elem->style.bg_color.value : NULL, 
         self->font, self->font_size, &self->text_bounds.size);
 
@@ -723,13 +727,24 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
     
     gui_element_init(&self->base, &params->base);
     self->text_prop = params->text_prop;
-    self->text = params->text;
+    mem.set(self->text_buf, 0, GUI_LABEL_TEXT_MAX);
+
+    if (params->text_prop) {
+        if (params->text) {
+            warn("label text and text_prop are both set, text_prop will override text");
+        }
+        __gui_label_set_text(self, params->text_prop->get_value(params->text_prop));
+    } else if (params->text) {
+        __gui_label_set_text(self, params->text);
+    }
+
     self->font = params->font;
     self->font_size = 1;
     self->text_color = params->text_color;
 
-    // TODO: how to know the text size before layout has been called for the first time?
-    self->text_bounds.size = self->font->measure_text(self->font, self->elem->scene->canvas->surface, 0, 0, self->text, self->font_size);
+    // // TODO: how to know the text size before layout has been called for the first time?
+    // self->text_bounds.size = self->font->measure_text(self->font, 
+    //     self->elem->scene->canvas->surface, 0, 0, self->text_buf, self->font_size);
 
     __gui_element_add_prop(&self->base, self->text_prop, __gui_label_text_changed);
 }

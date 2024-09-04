@@ -23,20 +23,17 @@ void canvas_set_surface(canvas_t *self, drawing_surface_t *surface) {
     self->surface->wrap_text = self->wrap_text;
 }
 
-void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
-    if (self->surface != NULL) {
-        if (x >= rect_width(&self->surface->rect) || y >= rect_height(&self->surface->rect) ||
-            x < 0 || y < 0) {
-            return; // CODE_OUT_OF_BOUNDS;
-        }
-
-        self->surface->draw_px(self->surface, x, y, color);
+static void __canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
+    if (x >= rect_width(&self->surface->rect) || y >= rect_height(&self->surface->rect) ||
+        x < 0 || y < 0) {
+        return; // CODE_OUT_OF_BOUNDS;
     }
+
+    self->surface->draw_px(self->surface, x, y, color);
+    self->draw_count++;
 }
 
-void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
-    if (self->surface == NULL) return;
-
+static void __canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
     // TODO: account for scrolling here? if drawing off-canvas?
     if ((x >= rect_width(&self->surface->rect)) || (y >= rect_height(&self->surface->rect))) {
         // if rect starts off canvas, then the entire thing will be off screen
@@ -63,6 +60,19 @@ void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_
     }
 
     self->surface->fill_rect(self->surface, x, y, w, h, color);
+    self->draw_count++;
+}
+
+void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
+    if (self->surface != NULL) {
+        __canvas_draw_px(self, x, y, color);
+    }
+}
+
+void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
+    if (self->surface == NULL) return;
+    
+    __canvas_fill_rect(self, x, y, w, h, color);
 }
 
 void canvas_fill(canvas_t *self, color_t color) {

@@ -14,6 +14,7 @@
 
 struct __gui_scene;
 
+#define GUI_LABEL_TEXT_MAX 64
 
 
 //======== GUI_STYLE========//
@@ -180,7 +181,12 @@ typedef struct {
 typedef struct {
     gui_element_t *elem;
     gui_element_t base;
-    const char *text;
+    // const char *text;
+    // TODO: should labels each have their own text buffer?
+    // if they trust whatever text they are given, it could be 
+    // a shared buffer and change by the time it is rendered or measured, etc.
+    // the safest thing would be to copy it into a local buffer...
+    char text_buf[GUI_LABEL_TEXT_MAX];
     prop_t *text_prop;
     font_t *font;
     font_size_t font_size;

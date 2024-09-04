@@ -66,6 +66,7 @@
 
 float fps;
 float dps;
+len_t dpf;
 frame_t frame_count;
 float elapsed_total;
 
@@ -424,11 +425,11 @@ static void __run_tests() {
         gui_test_update();
     } else {
         // __test_fill_color();
-        // __test_shapes();
+        __test_shapes();
         // __test_text();
         // __test_backlight();
 
-        gui_test_update();
+        // gui_test_update();
     }
 
     __frame_buf_write();
@@ -437,32 +438,36 @@ static void __run_tests() {
 
 code_t display_test_update() {
     elapsed_frame += sys.clk.elapsed;
-    
     elapsed_total += sys.clk.elapsed;
-    prop_set_value(elapsed_total_prop, &elapsed_total, 1);
-    
     frame_count++;
-    prop_set_value(frame_count_prop, &frame_count, 1);
-    
+
+    if (__test_gui) {
+        prop_set_value(frame_count_prop, &frame_count, 1);
+        prop_set_value(elapsed_total_prop, &elapsed_total, 1);
+        prop_set_value(dpf_prop, &dpf, 1);
+    }
+
     __frame_elapsed++;
     __test_elapsed += sys.clk.elapsed;
 
     if (elapsed_frame >= 1) {
         fps = (float)__frame_elapsed / elapsed_frame;
-        prop_set_value(fps_prop, &fps, 1);
-
         dps = (float)__frames_drawn / elapsed_frame;
-        prop_set_value(dps_prop, &dps, 1);
 
-        // debug("fps: %f", fps);
-        // debug("dps: %f", dps);
+        if (__test_gui) {
+            prop_set_value(fps_prop, &fps, 1);
+            prop_set_value(dps_prop, &dps, 1);
+        } else {
+            debug("fps: %f", fps);
+            debug("dps: %f", dps);
+        }
 
         elapsed_frame -= 1.0;
         __frame_elapsed = 0;
         __frames_drawn = 0;
-
     }
     
+
     if (__use_frame_buf && __use_dma) {
         if (__frame_buf_ready || __dma_auto_update) {
             __run_tests();
@@ -471,7 +476,8 @@ code_t display_test_update() {
         __run_tests();
     }
 
-    
+    dpf = canvas.draw_count;
+    canvas.draw_count = 0;
 
     return CODE_SUCCESS;
 }

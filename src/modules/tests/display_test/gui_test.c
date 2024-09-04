@@ -7,15 +7,16 @@
 
 
 frame_t clean_frames = 0;
-prop_t props[4];
-
-static gui_scene_t scene;
-static gui_label_t labels[4];
-static gui_shape_t tiles[4];
+prop_t props[5];
 prop_t *fps_prop = &props[0];
 prop_t *dps_prop = &props[1];
 prop_t *frame_count_prop = &props[2];
 prop_t *elapsed_total_prop = &props[3];
+prop_t *dpf_prop = &props[4];
+
+static gui_scene_t scene;
+static gui_label_t labels[4];
+static gui_shape_t tiles[4];
 
 
 round_rect2_t tile_rect = {
@@ -52,6 +53,11 @@ void *__get_elapsed(prop_t *prop) {
     return __label_text_buf;
 }
 
+void *__get_dpf(prop_t *prop) {
+    sprintf(__label_text_buf, "dpf: %u", dpf);
+    return __label_text_buf;
+}
+
 static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shape, dim_t *bottom) {
     gui_shape_t *tile = &tiles[i];
     shape_copy(tile_shape, &shape_params->shape);
@@ -78,10 +84,11 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
 }
 
 void gui_test_init() {
-    prop_init(&props[0], "fps", DATATYPE_FLOAT32, &fps, __get_fps, NULL, "frames per second");
-    prop_init(&props[1], "dps", DATATYPE_FLOAT32, &dps, __get_dps, NULL, "draws per second");
-    prop_init(&props[2], "frames", DATATYPE_FLOAT32, &frame_count, __get_frames, NULL, "total frames elapsed");
-    prop_init(&props[3], "elapsed", DATATYPE_FLOAT32, &elapsed_total, __get_elapsed, NULL, "total seconds elapsed");
+    prop_init(fps_prop, "fps", DATATYPE_FLOAT32, &fps, __get_fps, NULL, "frames per second");
+    prop_init(dps_prop, "dps", DATATYPE_FLOAT32, &dps, __get_dps, NULL, "draws per second");
+    prop_init(frame_count_prop, "frame count", DATATYPE_UINT32, &frame_count, __get_frames, NULL, "total frames elapsed");
+    prop_init(elapsed_total_prop, "elapsed", DATATYPE_FLOAT32, &elapsed_total, __get_elapsed, NULL, "total seconds elapsed");
+    prop_init(dpf_prop, "dpf", DATATYPE_UINT32, &dpf, __get_dpf, NULL, "draws per frame");
     
     gui_scene_init(&scene, &canvas, &sys.clk);
 
