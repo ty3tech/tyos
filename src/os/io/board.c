@@ -136,7 +136,16 @@ __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_n
 }
 
 // TODO: claim owner to be passed in. can verify if is already owned. allow for multiple claimants?
-__attribute__((weak)) code_t board_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {
+__attribute__((weak)) io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
+    io_pin_t *out_pin;
+    if (!board_try_claim_pin(self, pin_num, out_pin)) {
+        error(CODE_CLAIM_FAIL, "failed to claim io_pin %i", pin_num);
+        return NULL;
+    }
+    return out_pin;
+}
+
+code_t board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {
     if (!board_can_claim_pin(self, pin_num)) {
         return error(CODE_ALREADY_CLAIMED, "pin: %i is already claimed", pin_num);
     }

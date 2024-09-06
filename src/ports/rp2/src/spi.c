@@ -338,7 +338,7 @@ code_t hal_spi_activate(spi_t *self) {
             if (pins[i] == NULL) {
                 warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
             } else {
-                code_t claim_result = board_claim_pin(self->board, pins[i]->pin_num, NULL);
+                code_t claim_result = board_try_claim_pin(self->board, pins[i]->pin_num, NULL);
                 
                 if (claim_result != CODE_SUCCESS) {
                     // TODO: should this fail the activation?
@@ -434,7 +434,7 @@ code_t hal_spi_default_pins(spi_t *self) {
             if (pins[i] == NULL) {
                 warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
             } else {
-                code_t claim_result = board_claim_pin(self->board, pins[i]->pin_num, NULL);
+                code_t claim_result = board_try_claim_pin(self->board, pins[i]->pin_num, NULL);
 
                 if (claim_result != CODE_SUCCESS) {
                     result = error(claim_result, "spi%u failed to claim pin%u (index %u)", self->inst_num, pins[i]->pin_num, i);

@@ -237,8 +237,8 @@ code_t hal_i2c_activate(i2c_t *self) {
         }
     }
 
-    result = board_claim_pin(self->board, self->scl->pin_num, self->scl);
-    result = board_claim_pin(self->board, self->sda->pin_num, self->sda);
+    result = board_try_claim_pin(self->board, self->scl->pin_num, self->scl);
+    result = board_try_claim_pin(self->board, self->sda->pin_num, self->sda);
     
     gpio_set_function(self->scl->pin_num, GPIO_FUNC_I2C);
     gpio_set_function(self->sda->pin_num, GPIO_FUNC_I2C);
