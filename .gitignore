@@ -3,9 +3,10 @@ lib/stftbx
 lib/stk
 .venv
 __pycache__
-sdk
+# sdk
 svd
 example
+picotool
 
 # Prerequisites
 *.d
