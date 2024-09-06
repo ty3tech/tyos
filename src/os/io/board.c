@@ -130,19 +130,20 @@ __attribute__((weak)) bool hal_board_can_claim_pin(board_t *self, pin_number_t p
 }
 
 __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_num) {
-    return !hw_claims_is_claimed(&self->dma.claims, pin_num) 
+    return !hw_claims_is_claimed(&self->gpio_claims, pin_num) 
         && (pin_num >= 0 && pin_num < self->io_pin_cnt)
         && !hal_io_pin_reserved(pin_num);
 }
 
 // TODO: claim owner to be passed in. can verify if is already owned. allow for multiple claimants?
-__attribute__((weak)) io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
-    io_pin_t *out_pin;
-    if (!board_try_claim_pin(self, pin_num, out_pin)) {
-        error(CODE_CLAIM_FAIL, "failed to claim io_pin %i", pin_num);
+io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
+    code_t result = board_try_claim_pin(self, pin_num, NULL);
+
+    if (result != CODE_SUCCESS) {
+        error(result, "failed to claim io_pin %i", pin_num);
         return NULL;
     }
-    return out_pin;
+    return &self->gpio[pin_num];
 }
 
 code_t board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {

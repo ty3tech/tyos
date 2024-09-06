@@ -4,7 +4,7 @@
             "name": "CMake",
             "includePath": [
                 "${workspaceFolder}/**",
-                "/home/${USER}/src/pico/pico-sdk/**",
+                "${workspaceFolder}/src/ports/rp2/sdk/**",
                 "/usr/lib/gcc/arm-none-eabi/**"
             ],
             "defines": [],

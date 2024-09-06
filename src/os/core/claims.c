@@ -5,10 +5,12 @@
 //**** HW_CLAIM FUNCTIONS ****//
 
 bool hw_claims_try(hw_claims_t *self, inst_num_t inst_num, bool claim) {
-    if (hw_claims_is_claimed(self, inst_num)) {
+    if (claim && hw_claims_is_claimed(self, inst_num)) {
+        return false;
+    } else if (!claim && hw_claims_is_available(self, inst_num)) {
         return false;
     } else {
-        self->mask |= (claim << inst_num);
+        set_flags(self->mask, 1 << inst_num, claim);
         return true;
     }
 }
