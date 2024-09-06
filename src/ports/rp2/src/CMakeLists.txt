@@ -39,6 +39,7 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     pico_multicore
     pico_async_context_threadsafe_background
 
+    pico_lwip_nosys
 
     t3_common
     t3_hal
