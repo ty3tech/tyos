@@ -7,7 +7,6 @@
 #include "t3/io/controls.h"
 #include "t3/log.h"
 #include "t3/io/sn74595.h"
-#include "t3/io/displays/ssd1309.h"
 #include "t3/sys/os.h"
 #include "t3/sys/messages.h"
 #include "t3/gui/menu.h"

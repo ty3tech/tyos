@@ -718,8 +718,8 @@ code_t syscomm_update(syscomm_t *comm) {
     return CODE_SUCCESS;
 }
 
-void syscomm_reg_msg_handler(syscomm_msg_type_t *type, event_callback_t handler) {
-    event_manager_subscribe(&sys.comm.rx_events, type, handler, NULL);
+void syscomm_reg_msg_handler(const syscomm_msg_type_t *type, event_callback_t handler) {
+    event_manager_subscribe(&sys.comm.rx_events, (void *)type, handler, NULL);
 }
 
 __attribute__((weak)) void *syscomm_error_msg_handler(syscomm_msg_t *msg, code_t error_code, char *error_msg, syscomm_msg_id_t req_msg_id) {

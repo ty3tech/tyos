@@ -409,14 +409,14 @@ code_t menu_init() {
     ctrl_mgr_init(sys.board, false);
 
     lcd_init_4pin(&mod.lcd, 
-        board_claim_pin(board, 20), //en
+        board_get_pin(board, 20), //en
         NULL,
         // board_get_pin(board, 18), //rw
-        board_claim_pin(board, 21), //rs
-        board_claim_pin(board, 16), //d4
-        board_claim_pin(board, 17), //d5
-        board_claim_pin(board, 18), //d6
-        board_claim_pin(board, 19), //d7
+        board_get_pin(board, 21), //rs
+        board_get_pin(board, 16), //d4
+        board_get_pin(board, 17), //d5
+        board_get_pin(board, 18), //d6
+        board_get_pin(board, 19), //d7
         true); 
     
     lcd = &mod.lcd;
@@ -424,9 +424,9 @@ code_t menu_init() {
 
     debug("initializing controls");
     rot_init(&mod.rot, 
-        board_claim_pin(board, 6), 
-        board_claim_pin(board, 7), 
-        board_claim_pin(board, 8), false);
+        board_get_pin(board, 6), 
+        board_get_pin(board, 7), 
+        board_get_pin(board, 8), false);
 
     pot_init(&mod.pot1, board_get_adc(sys.board, 0), 0, 1.0, NULL);
     pot_init(&mod.pot2, board_get_adc(sys.board, 1), 0, 1.0, NULL);
@@ -446,10 +446,10 @@ code_t menu_init() {
 code_t menu_get_comm_streams(stream_t **send, stream_t **recv) {
     debug("initializing syscomm uart");
     uart_t *comm_uart = board_get_uart(sys.board, 1);
-    comm_uart->tx = board_claim_pin(sys.board, 4);
-    comm_uart->rx = board_claim_pin(sys.board, 5);
-    comm_uart->config.cts = board_claim_pin(sys.board, 10);
-    comm_uart->config.rts = board_claim_pin(sys.board, 11);
+    comm_uart->tx = board_get_pin(sys.board, 4);
+    comm_uart->rx = board_get_pin(sys.board, 5);
+    comm_uart->config.cts = board_get_pin(sys.board, 10);
+    comm_uart->config.rts = board_get_pin(sys.board, 11);
     comm_uart->config.use_rbufs = true;
     uart_init_inst(comm_uart, comm_uart->inst_num);
     uart_irq_enable(comm_uart, true, true);
