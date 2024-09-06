@@ -1,3 +1,6 @@
 [submodule "tools/py/utils"]
 	path = tools/py/utils
 	url = git@github.com:tye-begotten/utils-py.git
+[submodule "src/ports/rp2/sdk"]
+	path = src/ports/rp2/sdk
+	url = git@github.com:tye-begotten/pico-sdk.git
