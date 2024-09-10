@@ -37,7 +37,9 @@ void io_pin_set_value(io_pin_t *self, bool value) {
 }
 
 bool io_pin_get_value(io_pin_t *self) {
-    io_pin_input(self, self->active_high, self->pull);
+    if (self->dir != IO_DIR_IN) {
+        io_pin_input(self, self->active_high, self->pull);
+    }
     self->last_value = hal_io_pin_read(self->pin_num);
     return self->last_value;
 }

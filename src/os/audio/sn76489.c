@@ -59,19 +59,22 @@ static bool validate_noise(uint8_t noise_type, uint8_t shift_rate) {
     return true;
 }
 
-static void await_ready(sn76489_t *self, bool value) {
+static code_t await_ready(sn76489_t *self, bool value) {
     if (self->rdy != NULL) {
-        uint32_t start = get_ticks();
+        ticks_t start = hal_get_ticks();
+        ticks_t now = start;
     
-        while (self->rdy->value.get(self->rdy) != value && get_ticks() - start < TIMEOUT_US) {
+        while (self->rdy->value.get(self->rdy) != value && now - start < TIMEOUT_US) {
             sleep_ticks(5);
+            now = hal_get_ticks();
 
-            if (get_ticks() - start > TIMEOUT_US) {
-                raise_error_msg("timeout in await_ready");
-                return;
+            if (now - start > TIMEOUT_US) {
+                return error(CODE_TIMEOUT, "timeout in await_ready");
             }
         }
     }
+
+    return CODE_SUCCESS;
 }
 
 static void write_next_byte(sn76489_t *self, uint8_t b) {
@@ -129,7 +132,7 @@ sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, io_
     
     self->ce = ce->output_mode(ce, false, false);
     self->we = we->output_mode(we, false, false);
-    self->rdy = rdy->input_mode(rdy, true, IO_PULL_FLOAT);
+    self->rdy = rdy->input_mode(rdy, true, IO_PULL_UP);
     self->outputs = outputs;
     self->shift_reg = shift_reg;
 
