@@ -151,6 +151,9 @@ static void __menu_item_back() {
     // }
 }
 
+static void __add_back_menu_item(menu_item_t *menu) {
+    menu_item_create_child(menu, "back", &__menu_item_back);
+}
 
 static void *__menu_rotate(event_t *event, void *sender, void *args, void *state) {
     if (menu_state.menu_active) {
@@ -269,7 +272,9 @@ static void __init_main_menu() {
 
     menu_item_init(&main_menu, "main menu", NULL);
     menu_item_init(&__menu_controls, "controls", NULL);
+    __add_back_menu_item(&__menu_controls);
     menu_item_init(&__menu_settings, "settings", NULL);
+    __add_back_menu_item(&__menu_settings);
     menu_item_init(&__menu_exit, "exit", &__menu_item_close);
 
     menu_item_add_child(&main_menu, &__menu_controls);

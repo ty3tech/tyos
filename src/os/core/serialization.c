@@ -533,8 +533,11 @@ begin_string:
                             }
                             // zero-out field and add null terminator
                             // *(char**)cur_field->pvalue = mem.alloc0(len + 1);
-                            *(char**)cur_field->pvalue = mem.alloc0(len + 1);
-                            cur_field->pvalue = *(char**)cur_field->pvalue;
+                            char *str = mem.alloc0(len + 1);
+                            // pvalue is a char** so we need to dereference it to get the char*
+                            *((char**)cur_field->pvalue) = str;
+                            cur_field->pvalue = str;
+                            // cur_field->pvalue = *(char**)cur_field->pvalue;
                             
                             // go to end of loop to ensure we check for available data before reading again
                             goto end_loop;
