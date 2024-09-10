@@ -398,8 +398,8 @@ static void __uart_stream_init(uart_t *self) {
 }
 
 void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {
-    config->baud = 56000;
-    // config->baud = 115200;
+    // config->baud = 56000;
+    config->baud = 115200;
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;
@@ -466,16 +466,19 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     bool use_cts = false;
     bool use_rts = false;
     if (self->config.cts != NULL) {
-        if (io_pin_set_function(self->config.cts, IO_PIN_FUNC_UART)) {
+        if (io_pin_set_function(self->config.cts, IO_PIN_FUNC_GPIO)) {
             debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
+            self->config.cts->input_mode(self->config.cts, false, IO_PULL_UP);
             use_cts = true;
         } else {
             error(CODE_ERROR, "failed to set CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
         }
     }
     if (self->config.rts != NULL) {
-        if (io_pin_set_function(self->config.rts, IO_PIN_FUNC_UART)) {
+        if (io_pin_set_function(self->config.rts, IO_PIN_FUNC_GPIO)) {
             debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
+            self->config.rts->output_mode(self->config.rts, false, true);
+            io_pin_set_pull(self->config.rts, IO_PULL_UP);
             use_rts = true;
         } else {
             error(CODE_ERROR, "failed to set RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);

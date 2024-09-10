@@ -15,6 +15,14 @@
 
 
 typedef struct {
+    menu_item_t main;
+    menu_item_t controls;
+    menu_item_t settings;
+    menu_item_t exit;
+    menu_state_t state;
+} menu_t;
+
+typedef struct {
     module_t base;
     uart_t *comm_uart;
     sn74595_t sr;
@@ -27,8 +35,11 @@ typedef struct {
 } menu_module_t;
 
 
+extern menu_t menu;
 extern menu_module_t mod;
 extern menu_item_t main_menu;
+extern menu_state_t menu_state;
+extern lcd_t *lcd;
 
 void menu_hide();
 void menu_show();
@@ -37,6 +48,11 @@ code_t menu_get_comm_streams(stream_t **send, stream_t **recv);
 code_t menu_start();
 code_t menu_update();
 code_t menu_exit();
+
+void menu_item_back();
+void add_back_menu_item(menu_item_t *menu);
+
 void module_comms_init();
+void module_comms_update();
 
 void test_serializer();
