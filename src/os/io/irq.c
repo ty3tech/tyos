@@ -11,6 +11,7 @@ irq_event_t IRQ_EVENT_EDGE_FALL = 5;
 irq_event_t IRQ_EVENT_HIGH = 6;
 irq_event_t IRQ_EVENT_LOW = 7;
 irq_event_t IRQ_EVENT_EDGE_CHANGE = 8;
+irq_event_t IRQ_EVENT_ERROR;
 
 
 irq_t *irq_create(irq_inst_num_tr inst_num, irq_type_t type, irq_handler_tr handler) {

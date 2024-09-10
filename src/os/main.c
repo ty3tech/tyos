@@ -11,35 +11,6 @@
 
 
 
-// static module_t *__module;
-// static proc_t *__main_proc;
-
-
-// code_t main_init(proc_t *proc) {
-//     __main_proc = proc;
-//     __module = sys.modules;
-//     indent(1);
-//     module_start(__module);
-//     sys.state = OS_STATE_RUNNING;
-//     indent(-1);
-
-//     return CODE_SUCCESS;
-// }
-
-// code_t main_update(proc_t *proc) {
-//     if (sys.state == OS_STATE_PAUSED) {
-//         nop();
-//     } else if (sys.state == OS_STATE_SLEEPING) {
-//         sleep_ticks(100);
-//     } else {
-//         os_begin_frame();
-//         syscomm_update(&sys.comm);
-//         module_update(__module);
-
-//         os_end_frame();
-//     }
-// }
-
 code_t main_exit(proc_t *proc) {
     sys.state = OS_STATE_STOPPING;
 

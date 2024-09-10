@@ -299,6 +299,7 @@ static void __uart_irq_rx_handler(uart_t *self) {
     unsigned int total = 0;
     code_t result;
 
+    indent(1);
     while (uart_is_readable(inst)) {
         ring_buffer_write_byte(rbuf, uart_getc(inst));
 
@@ -309,6 +310,7 @@ static void __uart_irq_rx_handler(uart_t *self) {
 
         total++;
     }
+    indent(-1);
 
     stream_event_args_t args = {
         .stream = &self->stream,
@@ -326,6 +328,20 @@ static void __uart_irq_rx_handler(uart_t *self) {
 
 /**** IRQ FUNCTIONS ****/
 static void __uart_irq_handler(uart_t *self) {
+// Raw Interrupt Status Register, UARTRIS
+// 0x00000400 [10]    OERIS        (0) Overrun error interrupt status
+// 0x00000200 [9]     BERIS        (0) Break error interrupt status
+// 0x00000100 [8]     PERIS        (0) Parity error interrupt status
+// 0x00000080 [7]     FERIS        (0) Framing error interrupt status
+// 0x00000040 [6]     RTRIS        (0) Receive timeout interrupt status
+// 0x00000020 [5]     TXRIS        (0) Transmit interrupt status
+// 0x00000010 [4]     RXRIS        (0) Receive interrupt status
+// 0x00000008 [3]     DSRRMIS      (-) nUARTDSR modem interrupt status
+// 0x00000004 [2]     DCDRMIS      (-) nUARTDCD modem interrupt status
+// 0x00000002 [1]     CTSRMIS      (-) nUARTCTS modem interrupt status
+// 0x00000001 [0]     RIRMIS       (-) nUARTRI modem interrupt status
+// io_ro_32 ris;
+
     uart_inst_t *inst = self->impl;
     uart_hw_t *hw = uart_get_hw(inst);
 
@@ -343,6 +359,14 @@ static void __uart_irq_handler(uart_t *self) {
         __uart_irq_rx_handler(self);
         // hw->icr = UART_UARTICR_RXIC_BITS;
         event_manager_emit(&self->irq->events, &IRQ_EVENT_RX, self->irq, self);
+    }
+
+    if (hw->ris >= 0x40) {
+        // rx timeout irq triggered
+        hw_set_bits(&hw->icr, UART_UARTICR_RTIC_BITS);
+        uint32_t err_mask = hw->ris & (0x1f << 6);
+        hw_set_bits(&hw->icr, err_mask);
+        event_manager_emit(&self->irq->events, &IRQ_EVENT_ERROR, self->irq, &err_mask);
     }
 }
 
@@ -398,8 +422,9 @@ static void __uart_stream_init(uart_t *self) {
 }
 
 void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {
+    config->baud = 28800;
     // config->baud = 56000;
-    config->baud = 115200;
+    // config->baud = 115200;
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;
@@ -466,7 +491,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     bool use_cts = false;
     bool use_rts = false;
     if (self->config.cts != NULL) {
-        if (io_pin_set_function(self->config.cts, IO_PIN_FUNC_GPIO)) {
+        if (io_pin_set_function(self->config.cts, IO_PIN_FUNC_UART)) {
             debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
             self->config.cts->input_mode(self->config.cts, false, IO_PULL_UP);
             use_cts = true;
@@ -475,7 +500,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         }
     }
     if (self->config.rts != NULL) {
-        if (io_pin_set_function(self->config.rts, IO_PIN_FUNC_GPIO)) {
+        if (io_pin_set_function(self->config.rts, IO_PIN_FUNC_UART)) {
             debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
             self->config.rts->output_mode(self->config.rts, false, true);
             io_pin_set_pull(self->config.rts, IO_PULL_UP);

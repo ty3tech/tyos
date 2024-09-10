@@ -41,6 +41,7 @@ extern irq_event_t IRQ_EVENT_HIGH;
 extern irq_event_t IRQ_EVENT_EDGE_RISE;
 extern irq_event_t IRQ_EVENT_EDGE_FALL;
 extern irq_event_t IRQ_EVENT_EDGE_CHANGE;
+extern irq_event_t IRQ_EVENT_ERROR;
 
 
 

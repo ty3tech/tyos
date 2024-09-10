@@ -87,8 +87,8 @@ static serialized_fields_t *__prop_get_fields(void *impl) {
     prop_t *self = (prop_t *)impl;
     __prop_fields.fields[0].pvalue = &self->id;
     __prop_fields.fields[1].pvalue = &self->group_id;
-    __prop_fields.fields[2].pvalue = &self->name;
-    __prop_fields.fields[3].pvalue = &self->description;
+    __prop_fields.fields[2].pvalue = self->name;
+    __prop_fields.fields[3].pvalue = self->description;
     __prop_fields.fields[4].pvalue = &self->datatype;
     __prop_fields.fields[5].pvalue = &self->actions;
     if (self->id == 0) {
@@ -110,15 +110,15 @@ static void __prop_copy(void *dest, void *src, bool deep) {
 }
 
 static void *__prop_clone(void *obj, bool deep) {
-    prop_t *clone = talloc(sizeof(prop_t));
+    prop_t *clone = mem.alloc(sizeof(prop_t));
     __prop_copy(clone, obj, deep);
     return clone;
 }
 
 static void __prop_dispose(void *impl) {
     prop_t *self = (prop_t *)impl;
-    tfree(self->name);
-    tfree(self->description);
+    mem.free(self->name);
+    mem.free(self->description);
 }
 
 static void __prop_reset(void *impl) {
@@ -173,7 +173,7 @@ static len_t __prop_group_calc_size(void *impl) {
 static serialized_fields_t *__prop_group_get_fields(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     __prop_group_fields.fields[0].pvalue = &self->id;
-    __prop_group_fields.fields[1].pvalue = &self->name;
+    __prop_group_fields.fields[1].pvalue = self->name;
     __prop_group_fields.fields[2].pvalue = &self->prop_count;
     if (self->id == 0) {
         __prop_group_fields.fields[1].len = 0;
@@ -189,8 +189,8 @@ static serialized_fields_t *__prop_group_get_fields(void *impl) {
 static void __prop_group_dispose(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     // TODO: free props array?
-    // tfree(self->props);
-    tfree(self->name);
+    // mem.free(self->props);
+    mem.free(self->name);
 }
 
 static void __prop_group_copy(void *dest, void *src, bool deep) {
@@ -202,7 +202,7 @@ static void __prop_group_copy(void *dest, void *src, bool deep) {
 }
 
 static void *__prop_group_clone(void *obj, bool deep) {
-    prop_group_t *clone = talloc(sizeof(prop_group_t));
+    prop_group_t *clone = mem.alloc(sizeof(prop_group_t));
     __prop_group_copy(clone, obj, deep);
     return clone;
 }
@@ -232,7 +232,7 @@ runtime_info_t prop_group_runtime = {
 };
 
 prop_group_t *prop_group_create(char *name, void *impl) {
-    prop_group_t *self = talloc(sizeof(prop_group_t));
+    prop_group_t *self = mem.alloc(sizeof(prop_group_t));
     prop_group_init(self, name, impl);
     return self;
 }
@@ -328,7 +328,7 @@ prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, sear
                 }
             }
 
-            tfree(values);
+            mem.free(values);
 
             if (search_combine == SEARCH_COMBINE_AND && result == NULL) {
                 return NULL;
@@ -369,7 +369,7 @@ prop_group_t **prop_group_all(len_t *count) {
 
 prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
     prop_getter_t getter, prop_setter_t setter, char *description) {
-    prop_t *self = talloc(sizeof(prop_t));
+    prop_t *self = mem.alloc(sizeof(prop_t));
     prop_init(self, prop_name, datatype, impl, getter, setter, description);
     return self;
 }
@@ -441,22 +441,22 @@ prop_t **prop_all(len_t *count) {
 ext_prop_group_t *prop_group_register_ext(prop_group_t *group) {
     __verify_ext_hashtable(&__ext_groups, sizeof(ext_prop_group_t));
 
-    prop_group_t *new_group = talloc(sizeof(prop_group_t));
+    prop_group_t *new_group = mem.alloc(sizeof(prop_group_t));
     new_group->id = group->id;
     new_group->name = group->name;
     new_group->prop_count = group->prop_count;
     new_group->props = NULL;
     new_group->impl = NULL;
 
-    ext_prop_group_t *ext_group = talloc(sizeof(ext_prop_group_t));
+    ext_prop_group_t *ext_group = mem.alloc(sizeof(ext_prop_group_t));
     ext_group->group = new_group;
     ext_group->ext_props = NULL;
 
     hashtable_insert(__ext_groups, &new_group->id, ext_group);
 
     if (group->prop_count > 0 && group->props != NULL) {
-        new_group->props = talloc(sizeof(prop_t*) * group->prop_count);
-        ext_group->ext_props = talloc(sizeof(ext_prop_t*) * group->prop_count); 
+        new_group->props = mem.alloc(sizeof(prop_t*) * group->prop_count);
+        ext_group->ext_props = mem.alloc(sizeof(ext_prop_t*) * group->prop_count); 
         
         for (int i = 0; i < group->prop_count; i++) {
             ext_prop_t *ext_prop = prop_register_ext(group->props[i]);
@@ -496,7 +496,7 @@ static void __ext_prop_set_value(prop_t *self, void *value, len_t len) {
 ext_prop_t *prop_register_ext(prop_t *prop) {
     __verify_ext_hashtable(&__ext_props, sizeof(ext_prop_t));
 
-    prop_t *new_prop = talloc(sizeof(prop_t));
+    prop_t *new_prop = mem.alloc(sizeof(prop_t));
     new_prop->id = prop->id;
     new_prop->group_id = prop->group_id;
     new_prop->datatype = prop->datatype;
@@ -511,7 +511,7 @@ ext_prop_t *prop_register_ext(prop_t *prop) {
     // memcpy(new_prop, prop, sizeof(prop_t));
     // new_prop->id = EXT_PROP_START_ID + prop->id;
 
-    ext_prop_t *ext_prop = talloc(sizeof(ext_prop_t));
+    ext_prop_t *ext_prop = mem.alloc(sizeof(ext_prop_t));
     ext_prop->prop = new_prop;
     ext_prop->pvalue = NULL;
     ext_prop->len = 0;
