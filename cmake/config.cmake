@@ -4,6 +4,8 @@ beginsection("CMAKE_CONFIG")
 #! PORT !#
 set(OPT_TYPE PORT)
 t3_option(IMPL_SLEEP_MS bool OFF "does port implement sleep_ms")
+t3_option(PICO_DEFAULT_UART_TX_PIN int 0 "default UART0 TX pin")
+t3_option(PICO_DEFAULT_UART_RX_PIN int 1 "default UART0 RX pin")
 
 
 #! SYS !#

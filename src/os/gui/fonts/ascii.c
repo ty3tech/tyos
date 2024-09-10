@@ -1,7 +1,4 @@
 
-#pragma once
-
-
 #include "t3/gui/fonts/ascii.h"
 
 

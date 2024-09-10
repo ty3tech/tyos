@@ -355,6 +355,8 @@ static void __request_prop_values() {
             mem.free(__ext_props);
             __ext_props = NULL;
         }
+
+        info("all prop values initialized, menu has finished loading");
     }
 }
 

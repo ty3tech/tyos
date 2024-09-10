@@ -9,6 +9,7 @@ extern runtime_info_t syscomm_msg_prop_value_runtime;
 typedef struct {
     syscomm_msg_t base;
     prop_id_t prop_id;
+    bool is_ext;
     void *pvalue;
     len_t len;
 } syscomm_msg_prop_value_t;

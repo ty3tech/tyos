@@ -37,6 +37,7 @@ typedef struct __prop {
     datatype_t datatype;
     char *description;
     void *impl;
+    bool is_ext;
     prop_action_t actions;
     // used internally inside prop_get_value, should not be called by user code...
     void *(*get_value)(struct __prop *self);
@@ -94,3 +95,4 @@ ext_prop_group_t *prop_group_register_ext(prop_group_t *group);
 ext_prop_t *prop_register_ext(prop_t *prop);
 ext_prop_t *prop_find_ext(prop_id_t prop_id);
 ext_prop_t **prop_ext_all(len_t *count);
+len_t prop_ext_count();

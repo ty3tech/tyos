@@ -1,5 +1,6 @@
 #pragma once
 
+#include "t3/modules/menu/config.h"
 
 #include "t3/sys/modules.h"
 #include "t3/io/uart.h"
@@ -10,6 +11,7 @@
 #include "t3/sys/os.h"
 #include "t3/sys/messages.h"
 #include "t3/gui/menu.h"
+
 
 
 typedef struct {

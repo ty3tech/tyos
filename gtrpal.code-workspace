@@ -174,7 +174,8 @@
 			"ssd1351.h": "c",
 			"elements.h": "c",
 			"mono_oblique_12pt_sub.h": "c",
-			"nullable.h": "c"
+			"nullable.h": "c",
+			"lwipopts.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

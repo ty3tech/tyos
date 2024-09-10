@@ -5,6 +5,11 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
     // TODO: pvalue sizes (string, etc.)
     switch (datatype) {
         case DATATYPE_STRING:
+            if (size_hint > 0) {
+                return size_hint;
+            } else {
+                return strlen((char *)pvalue);
+            }
         case DATATYPE_BLOB:
         case DATATYPE_MAP:
         case DATATYPE_LIST:

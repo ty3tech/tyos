@@ -1,11 +1,11 @@
 #pragma once
 
+#ifdef HAL_CAPS_NET_WIFI
 
 #include "t3/rp2/core.h"
 #include "t3/hal/net.h"
 #include "lwipopts.h"
 #include "lwip/apps/http_client.h"
-
 
 #define IP_ADDR_T 1
 
@@ -36,3 +36,5 @@ typedef struct {
 
 code_t rp2_net_init();
 code_t rp2_net_deinit();
+
+#endif

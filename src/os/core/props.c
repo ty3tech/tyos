@@ -52,6 +52,7 @@ static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
     if (hash != NULL) {
         if (!hashtable_is_initialized(*hash)) {
             hashtable_config_t config = hashtable_config_default();
+            config.key_type = HASHTABLE_KEY_INT;
             config.key_size = sizeof(prop_id_t);
             config.size_hint = 10;
             *hash = hashtable_create(&config);
@@ -129,6 +130,7 @@ static void __prop_reset(void *impl) {
     self->datatype = DATATYPE_NULL;
     self->actions = PROP_ACTION_NONE;
     self->impl = NULL;
+    self->is_ext = false;
 }
 
 runtime_info_t prop_runtime = {
@@ -502,6 +504,7 @@ ext_prop_t *prop_register_ext(prop_t *prop) {
     new_prop->name = prop->name;
     new_prop->description = prop->description;
     new_prop->impl = NULL;
+    new_prop->is_ext = true;
     new_prop->get_value = &__ext_prop_get_value;
     new_prop->set_value = &__ext_prop_set_value;
 
@@ -534,4 +537,8 @@ ext_prop_t **prop_ext_all(len_t *count) {
         void **values = hashtable_values(__ext_props, count);
         return (ext_prop_t**)values;
     }
+}
+
+len_t prop_ext_count() {
+    return hashtable_count(__ext_props);
 }

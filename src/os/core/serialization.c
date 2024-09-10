@@ -218,10 +218,17 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
         }
         byte_t len = (byte_t)size;
         self->writer->write_byte(self->writer, &len);
-        self->tx_job.pos++;
         debug("  >> byte %i/%i, strlen=%i", 1 + self->tx_job.pos, self->tx_job.size, len);
+        self->tx_job.pos++;
 
         char *str = *(char**)pvalue;
+
+        size_t str_len = strlen(str);
+
+        if (str_len != size) {
+            error(CODE_INVALID_DATA, "serializer[%i].write: ERROR: string length=%i != size=%i", self->tx_job.id, str_len, size);
+        }
+        
         pvalue = str;
     }
     

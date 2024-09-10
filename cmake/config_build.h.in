@@ -9,6 +9,20 @@
 # cmakedefine01 CFG_PORT_IMPL_SLEEP_MS
 #endif
 
+#ifndef CFG_PORT_PICO_DEFAULT_UART_TX_PIN
+/* [CFG_PORT_PICO_DEFAULT_UART_TX_PIN] */
+/* default UART0 TX pin */
+/* default: 0 */
+# cmakedefine CFG_PORT_PICO_DEFAULT_UART_TX_PIN @CFG_PORT_PICO_DEFAULT_UART_TX_PIN@
+#endif
+
+#ifndef CFG_PORT_PICO_DEFAULT_UART_RX_PIN
+/* [CFG_PORT_PICO_DEFAULT_UART_RX_PIN] */
+/* default UART0 RX pin */
+/* default: 1 */
+# cmakedefine CFG_PORT_PICO_DEFAULT_UART_RX_PIN @CFG_PORT_PICO_DEFAULT_UART_RX_PIN@
+#endif
+
 
 
 /*======== SYS CONFIGS ========*/

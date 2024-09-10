@@ -79,6 +79,11 @@ bool hal_io_pin_reserved(pin_number_t pin_num) {
         return true;
     }
 
+    if (pin_num == 12 || pin_num == 13) {
+        // these pins are reserved for UART
+        return true;
+    }
+
 #ifndef INIT_UART
     // don't init 0/1 as they are used for UART debugging
     if (pin_num < 2) {

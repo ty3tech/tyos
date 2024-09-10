@@ -43,7 +43,17 @@ static void *__clone_value(prop_t *prop, void *src_value, len_t len) {
 
 static void __populate_prop_value(syscomm_msg_prop_value_t *self, bool alloc) {
     if (self->prop_id > 0) {
-        prop_t *prop = prop_find(self->prop_id);
+        prop_t *prop = NULL;
+        void *pvalue = NULL;
+        
+        if (self->is_ext) {
+            ext_prop_t *ext = prop_find_ext(self->prop_id);
+            prop = ext->prop;
+            pvalue = ext->pvalue;
+        } else {
+            prop = prop_find(self->prop_id);
+            pvalue = prop->get_value(prop);
+        }
 
         if (prop == NULL) {
             char error_msg[32];
@@ -53,9 +63,9 @@ static void __populate_prop_value(syscomm_msg_prop_value_t *self, bool alloc) {
             self->len = 0;
         } else {
             if (alloc) {
-                self->pvalue = __clone_value(prop, prop->get_value(prop), self->len);
+                self->pvalue = __clone_value(prop, pvalue, self->len);
             } else {
-                self->pvalue = prop->get_value(prop);
+                self->pvalue = pvalue;
             }
             __msg_fields.fields[1].type = prop->datatype;
             __msg_fields.fields[1].size = datatype_get_size(prop->datatype, 0, self->pvalue);
@@ -176,6 +186,7 @@ void syscomm_msg_prop_value_get_req_init(syscomm_msg_prop_value_t *self, prop_id
     syscomm_msg_init(&self->base, SYSCOMM_MSG_PROP_VALUE);
     __reset(self);
     self->prop_id = prop_id;
+    self->is_ext = true;
 }
 
 void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id_t prop_id, void *pvalue, len_t len) {
@@ -184,12 +195,14 @@ void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id
     self->prop_id = prop_id;
     self->pvalue = pvalue;
     self->len = len;
+    self->is_ext = true;
 }
 
 syscomm_msg_prop_value_t *syscomm_msg_prop_value_get_rsp_create(syscomm_msg_prop_value_t *req) {
     syscomm_msg_prop_value_t *self = __clone(req, false);
     syscomm_msg_prop_value_get_rsp_init(self);
     self->base.was_allocated = true;
+    self->is_ext = false;
     return self;
 }
 

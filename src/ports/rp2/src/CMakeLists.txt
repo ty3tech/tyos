@@ -12,6 +12,10 @@ t3_create_std_lib(${HAL_TARGET})
 
 var(PICO_CYW43_SUPPORTED)
 
+set(PICO_DEFAULT_UART_TX_PIN 8)
+set(PICO_DEFAULT_UART_RX_PIN 9)
+
+
 t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE 
     pico_stdlib
     pico_runtime
@@ -39,7 +43,6 @@ t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     pico_multicore
     pico_async_context_threadsafe_background
 
-    pico_lwip_nosys
 
     t3_common
     t3_hal
@@ -51,11 +54,13 @@ pico_enable_stdio_usb(${HAL_LIB_NAME} 0)
 pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
 
 
+
 has_caps(NET_WIFI has_wifi)
 if (${has_wifi})
     t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE 
         t3_net
 
+        pico_lwip_nosys
         pico_cyw43_arch_lwip_threadsafe_background
         rp2_lwip_http_client
         # pico_lwip_http

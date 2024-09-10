@@ -5,3 +5,12 @@
 # define CFG_SYS_SYSCOMM_ENABLED 1
 #endif
 
+
+
+#ifndef PICO_DEFAULT_UART_TX_PIN
+#define PICO_DEFAULT_UART_TX_PIN 8
+#endif
+
+#ifndef PICO_DEFAULT_UART_RX_PIN
+#define PICO_DEFAULT_UART_RX_PIN 9
+#endif

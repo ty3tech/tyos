@@ -29,6 +29,8 @@
             "inherits": "default",
             "environment": {
                 "DEBUG": "1",
+                "PICO_DEFAULT_UART_TX_PIN": "8",
+                "PICO_DEFAULT_UART_RX_PIN": "9"
             },
             "cacheVariables": {
                 "DEBUG": "1",
