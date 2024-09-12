@@ -1,10 +1,16 @@
 from __init__ import *
 
+GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
+
 
 cmake_config_file = GTRPAL_DIR["cmake/config.cmake"]
 config_out_file = GTRPAL_DIR["cmake/config_generated.h.in"]
 
 def gen_cmake_config_in():
+    # ensure any generated files/directories exist so that compilation won't fail
+    ext_out_file = GTRPAL_DIR["src/common/ext/t3/config.h"]
+    ext_out_file.write(GENERATED_HEADER)
+    
     out_text = ""
 
     # t3_option(CFG_PORT_IMPL_SLEEP_MS "does port implement sleep_ms" "0")
