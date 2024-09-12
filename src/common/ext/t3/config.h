@@ -1,3 +1,0 @@
-#pragma once
-
-//!! GENERATED FILE, DO NOT COMMIT TO SOURCE CONTROL !!//

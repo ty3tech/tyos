@@ -8,6 +8,12 @@ svd
 example
 picotool
 
+# generated files
+config_generated.h.in
+src/common/ext/t3/config.h
+src/common/inc/config_generated.h
+
+
 # Prerequisites
 *.d
 
