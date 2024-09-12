@@ -114,7 +114,7 @@ code_t hal_sys_deinit() {
     // TODO: lots more
     code_t result = CODE_SUCCESS;
 
-#if OS_CAPS_NET_WIFI || OS_CAPS_NET_BLE
+#if CAPS(NET_WIFI)
     result = rp2_net_deinit();
 #endif
 

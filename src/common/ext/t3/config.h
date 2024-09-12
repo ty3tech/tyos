@@ -1,24 +1,5 @@
 #pragma once
 
-/*======== [MODULE_MENU_CONFIG.h] ========*/
-
-
-
-#ifndef CFG_SYS_SYSCOMM_ENABLED
-/* [CFG_SYS_SYSCOMM_ENABLED] */
-# define CFG_SYS_SYSCOMM_ENABLED 1
-#endif
-
-
-
-#ifndef CFG_PORT_PICO_DEFAULT_UART_TX_PIN
-#define CFG_PORT_PICO_DEFAULT_UART_TX_PIN 12
-#endif
-
-#ifndef CFG_PORT_PICO_DEFAULT_UART_RX_PIN
-#define CFG_PORT_PICO_DEFAULT_UART_RX_PIN 13
-#endif
-
 /*======== [PORT_RP2_CONFIG.h] ========*/
 
 
@@ -41,13 +22,17 @@
 
 
 #ifndef PICO_DEFAULT_UART_TX_PIN
+#ifdef CFG_PORT_PICO_DEFAULT_UART_TX_PIN
 #define PICO_DEFAULT_UART_TX_PIN CFG_PORT_PICO_DEFAULT_UART_TX_PIN
+#endif
 #else
 #pragma error "PICO_DEFAULT_UART_TX_PIN is already defined"
 #endif
 
 #ifndef PICO_DEFAULT_UART_RX_PIN
+#ifdef CFG_PORT_PICO_DEFAULT_UART_RX_PIN
 #define PICO_DEFAULT_UART_RX_PIN CFG_PORT_PICO_DEFAULT_UART_RX_PIN
+#endif
 #else
 #pragma error "PICO_DEFAULT_UART_RX_PIN is already defined"
 #endif

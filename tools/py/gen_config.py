@@ -91,7 +91,7 @@ def gen_build_config_out(modules: list[str] = None, port: str = None):
             mod_config_file = GTRPAL_DIR[f"src/modules/{mod}/inc/t3/modules/{mod}/config.h"]
             
             if mod_config_file.exists:
-                __add_config_file(f"MODULE_{mod.replace("/", "_").upper()}", ext_out_file, mod_config_file)
+                __add_config_file(f"MODULE_{mod.replace('/', '_').upper()}", ext_out_file, mod_config_file)
             else:
                 warn("module config file does not exist: " + mod_config_file.absolute)
     else:

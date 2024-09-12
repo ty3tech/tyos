@@ -1,7 +1,12 @@
 source "$GTRPAL_DIR/tools/util.sh"
 
-# eval "$(ssh-agent -s)"
-# ssh-add
+eval "$(ssh-agent -s)"
+
+if [[ -z "$SSH_KEY_ADDED" ]]; then
+    echo "adding ssh key to agent"
+    ssh-add
+    export SSH_KEY_ADDED=1
+fi
 
 tcd "$GTRPAL_DIR/build"
 git fetch
