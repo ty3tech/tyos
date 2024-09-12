@@ -2,7 +2,7 @@ from __init__ import *
 
 
 cmake_config_file = GTRPAL_DIR["cmake/config.cmake"]
-config_out_file = GTRPAL_DIR["cmake/config_build.h.in"]
+config_out_file = GTRPAL_DIR["cmake/config_generated.h.in"]
 
 def gen_cmake_config_in():
     out_text = ""
@@ -59,5 +59,55 @@ def gen_cmake_config_in():
     log("finished successfully")
 
 
+def __add_config_file(title, ext_out_file, config_file):
+    if config_file.exists:
+        log(f"adding config.h from: {config_file.absolute}")
+        cfg = f"/*======== [{title}_CONFIG.h] ========*/\n\n"
+        cfg += config_file.read_all().replace("#pragma once", "")
+        cfg += "\n\n"
+        
+        ext_out_file.append(cfg)
+    else:
+        warn("config file does not exist: " + config_file.absolute)
+
+
+def gen_build_config_out(modules: list[str] = None, port: str = None):
+    log("creating config.h template from config_generated.h")
+    template_file = GTRPAL_DIR["data/templates/config.h"]
+    build_cfg_file = GTRPAL_DIR["src/common/inc/config_generated.h"]
+    template_file.write(build_cfg_file.read_all())
+
+    if modules is None or len(modules) == 0:
+        modules = parse_arg("modules", "").split(",")
+
+    port = port if port else parse_arg("port")
+
+    ext_out_file = GTRPAL_DIR["src/common/ext/t3/config.h"]
+    ext_out_file.write("#pragma once\n\n")
+
+    if modules and len(modules) > 0: 
+        for mod in modules:
+            log(f"adding module config.h from: {mod}")
+            mod_config_file = GTRPAL_DIR[f"src/modules/{mod}/inc/t3/modules/{mod}/config.h"]
+            
+            if mod_config_file.exists:
+                __add_config_file(f"MODULE_{mod.replace("/", "_").upper()}", ext_out_file, mod_config_file)
+            else:
+                warn("module config file does not exist: " + mod_config_file.absolute)
+    else:
+        log("creating module agnostic config_ext")
+        
+    port_config_file = GTRPAL_DIR[f"src/ports/{port}/src/inc/t3/{port}/config.h"]
+        
+    if port_config_file.exists:
+        __add_config_file(f"PORT_{port.upper()}", ext_out_file, port_config_file)
+    else:
+        warn("port config file does not exist: " + port_config_file.absolute)
+        
+    __add_config_file("BUILD_DEFAULT", ext_out_file, build_cfg_file)
+    
+    log(f"finished writing config_ext file: {ext_out_file.absolute}")
+
+
 if __name__ == "__main__":
-    gen_cmake_config_in()
+    gen_cmake_config_in() 

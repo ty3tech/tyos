@@ -15,3 +15,16 @@
 
 
 #define PICO_DEBUG_MALLOC 1
+
+
+#ifndef PICO_DEFAULT_UART_TX_PIN
+#define PICO_DEFAULT_UART_TX_PIN CFG_PORT_PICO_DEFAULT_UART_TX_PIN
+#else
+#pragma error "PICO_DEFAULT_UART_TX_PIN is already defined"
+#endif
+
+#ifndef PICO_DEFAULT_UART_RX_PIN
+#define PICO_DEFAULT_UART_RX_PIN CFG_PORT_PICO_DEFAULT_UART_RX_PIN
+#else
+#pragma error "PICO_DEFAULT_UART_RX_PIN is already defined"
+#endif

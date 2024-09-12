@@ -6,7 +6,7 @@
 #ifdef PORT_CONFIG_INCLUDE
 #include PORT_CONFIG_INCLUDE
 #endif
-#include "config_build.h"
+#include "config_generated.h"
 
 
 

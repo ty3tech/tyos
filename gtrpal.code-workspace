@@ -152,7 +152,7 @@
 			"rf.h": "c",
 			"i2c.h": "c",
 			"cstdlib": "c",
-			"config_build.h": "c",
+			"config_generated.h": "c",
 			"limits": "c",
 			"ina219.h": "c",
 			"st7735.h": "c",
@@ -175,7 +175,8 @@
 			"elements.h": "c",
 			"mono_oblique_12pt_sub.h": "c",
 			"nullable.h": "c",
-			"lwipopts.h": "c"
+			"lwipopts.h": "c",
+			"config_autogen.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

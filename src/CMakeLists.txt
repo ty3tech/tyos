@@ -61,9 +61,16 @@ endif()
 
 t3_configure_all()
 
-log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_build.h")
+log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_generated.h")
 var(CFG_USR_IMPL_HASHTABLE)
-configure_file(${T3_CMAKE_PATH}/config_build.h.in ${T3_SRC_PATH}/common/inc/config_build.h)
+configure_file(${T3_CMAKE_PATH}/config_generated.h.in ${T3_SRC_PATH}/common/inc/config_generated.h)
 
+
+execute_process(
+    WORKING_DIRECTORY ${T3_TOOLS_PATH}/py
+    COMMAND ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/post_config.py
+        modules=${MODULES_ENABLED} port=${HAL_TARGET}
+    COMMENT "RUNNING POST_CONFIG SCRIPT"
+)
 
 endsection()

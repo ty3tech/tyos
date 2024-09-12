@@ -15,6 +15,8 @@ if (NOT TARGET _t3_marker)
     set(T3_CMAKE_PATH "${T3_PATH}/cmake")
     set(T3_SRC_PATH "${T3_PATH}/src")
     set(T3_PORTS_PATH "${T3_SRC_PATH}/ports")
+    set(T3_CONFIG_HEADER_PATH "${T3_SRC_PATH}/common/ext/t3/config.h")
+    set(T3_INCLUDE_EXT_PATH "${T3_SRC_PATH}/common/ext")
     set(APP_PATH "${T3_PATH}/..")
     set(STK_PATH "/home/tye/src/stk")
 
@@ -52,7 +54,7 @@ if (NOT TARGET _t3_marker)
 
     execute_process(
         WORKING_DIRECTORY ${T3_TOOLS_PATH}/py
-        COMMAND ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/gen_config.py
+        COMMAND ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/pre_build.py
         COMMENT "RUNNING PRE_BUILD SCRIPT"
     )
 
@@ -64,7 +66,6 @@ if (NOT TARGET _t3_marker)
     if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
         add_compile_options(-Wno-maybe-uninitialized)
     endif()
-
 
 
 
