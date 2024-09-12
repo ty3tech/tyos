@@ -183,8 +183,8 @@ bytes_t *bytes_alloc(size_t len) {
         // return null?
         return NULL;
     }
-    bytes_t *bytes = talloc(sizeof(bytes_t));
-    bytes_init(bytes, talloc(sizeof(byte_t) * len), len, true);
+    bytes_t *bytes = mem.alloc(sizeof(bytes_t));
+    bytes_init(bytes, mem.alloc0(sizeof(byte_t) * len), len, true);
     return bytes;
 }
 
@@ -199,7 +199,7 @@ void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd) {
     bytes->size = len;
     bytes->allocd = allocd;
     // TODO: assume we want to 0 out the buffer?
-    memset(buf, 0, len);
+    // memset(buf, 0, len);
 }
 
 code_t bytes_realloc(bytes_t *self, len_t new_len) {
@@ -987,10 +987,10 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
         result = error(CODE_OVERFLOW, "ring_buffer_write_byte: unread data is being overwritten: reader.pos=%u, reader.len=%u >= reader.data->size=%u", self->reader.pos, self->reader.len, self->reader.data->size);
     }
 
-    indent(1);
-    debug("rbuf_write_byte(0x%x): writer[len=%i, pos=%i], reader[len=%i, pos=%i]", 
-        value, self->writer.len, self->writer.pos, self->reader.len, self->reader.pos);
-    indent(-1);
+    // indent(1);
+    // debug("rbuf_write_byte(0x%x): writer[len=%i, pos=%i], reader[len=%i, pos=%i]", 
+    //     value, self->writer.len, self->writer.pos, self->reader.len, self->reader.pos);
+    // indent(-1);
     return result;
 }
 
@@ -1016,10 +1016,10 @@ code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
         // self->reader.len--;
         self->writer.len--;
 
-        indent(1);
-        debug("rbuf_read_byte(0x%x): reader[len=%i, pos=%i], writer[len=%i, pos=%i]", 
-            *pvalue, self->reader.len, self->reader.pos, self->writer.len, self->writer.pos);
-        indent(-1);
+        // indent(1);
+        // debug("rbuf_read_byte(0x%x): reader[len=%i, pos=%i], writer[len=%i, pos=%i]", 
+        //     *pvalue, self->reader.len, self->reader.pos, self->writer.len, self->writer.pos);
+        // indent(-1);
         
         return result;
     } else {
