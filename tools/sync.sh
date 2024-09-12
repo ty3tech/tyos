@@ -2,7 +2,7 @@ source "$GTRPAL_DIR/tools/util.sh"
 
 eval "$(ssh-agent -s)"
 
-if [[ -z "$SSH_KEY_ADDED" ]]; then
+if [[ $SSH_KEY_ADDED -eq 1 ]]; then
     echo "adding ssh key to agent"
     ssh-add
     export SSH_KEY_ADDED=1

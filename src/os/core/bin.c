@@ -400,20 +400,45 @@ len_t bin_read(bin_reader_t *self, len_t size, bytes_t *dest) {
 }
 
 code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
-    if (((self->pos + size) > self->data->size)) {
+    code_t result = CODE_SUCCESS;
+
+    if (((self->pos + size) >= self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-            code_t result = bytes_grow(self->data, self->data->size);
+            result = bytes_grow(self->data, self->data->size);
             // code_t result = bytes_grow(self->data, self->len - self->data->size);
-            if (result != CODE_SUCCESS) {
-                return result;
-            }
+            RETURN_ON_FAILURE;
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
-            len_t rem = self->data->size - self->pos;
-            memcpy(pvalue, self->data->buf + self->pos, rem);
-            memcpy(pvalue + rem, self->data->buf, size - rem);
-            self->pos = rem;
+            len_t avail = minu32((self->pos + 1) - self->data->size, self->len);
+            len_t ncpy = 0;
+            if (avail > 0) {
+                // there is [ncpy] space available at the end of the buffer
+                // write that first before wrapping around
+                ncpy = minu32(avail, size);
+                memcpy(pvalue, self->data->buf + self->pos, ncpy);
+                pvalue += ncpy;
+                self->pos += ncpy;
+                self->len -= ncpy;
+            } 
+
+            if (self->len < (size - ncpy)) {
+                ncpy = self->len;
+                result = CODE_INSUFFICIENT_DATA;
+            } else {
+                ncpy = minu32(size - ncpy, (self->len - ncpy));
+            }
+
+            if (ncpy > 0) {
+                // data remains after wrapping, write the remainder
+                memcpy(pvalue, self->data->buf, ncpy);
+                self->pos = ncpy - 1;
+                self->len -= ncpy;
+            } else {
+                // shouldn't reach this, means our initial calculation was wrong
+                warn("no data remains after wrapping buffer in bin_write");
+            }
+            
             // TODO: allow len to be managed externally? assume its a ringbuf or something?
-            return CODE_SUCCESS;
+            return result;
         } else {
             return CODE_OVERFLOW;
         }
@@ -421,7 +446,7 @@ code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
 
     memcpy(pvalue, self->data->buf + self->pos, size);
     self->pos += size;
-    return CODE_SUCCESS;
+    return result;
 }
 
 code_t bin_read_byte_into(bin_reader_t *self, byte_t *out) {
@@ -545,6 +570,7 @@ code_t bin_fill(bin_writer_t *self, byte_t *pattern, len_t pattern_size, len_t t
 
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
     if (self->selection.height > 0 && self->selection.width > 0) {
+        // TODO: verify this works correctly as bin_fill_selection does
         divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
         len_t ypos = divmod.quotient;
         len_t xpos = divmod.remainder;
@@ -588,7 +614,7 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
 
         return CODE_SUCCESS;
     } else {
-        if (((self->pos + size) > self->data->size)) {
+        if (((self->pos + size) >= self->data->size)) {
             if (self->bounds_behavior == DATABOUNDS_EXPAND) {
                 code_t result = bytes_grow(self->data, self->data->size);
                 // code_t result = bytes_grow(self->data, self->len - self->data->size);
@@ -596,21 +622,45 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
                     return result;
                 }
             } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
-                len_t rem = self->data->size - self->pos;
-                memcpy(self->data->buf + self->pos, pvalue, rem);
-                memcpy(self->data->buf, pvalue + rem, size - rem);
-                self->pos = rem;
+                len_t avail = (self->pos + 1) - self->data->size;
+                len_t ncpy = 0;
+                if (avail > 0) {
+                    // there is [ncpy] space available at the end of the buffer
+                    // write that first before wrapping around
+                    ncpy = minu32(avail, size);
+                    memcpy(self->data->buf + self->pos, pvalue, ncpy);
+                    pvalue += ncpy;
+                    self->len = minu32(self->len + ncpy, self->data->size);
+                } 
+
+                self->pos = self->data->size - 1;
+                ncpy = minu32(size - ncpy, self->data->size);
+
+                if (ncpy > 0) {
+                    // data remains after wrapping, write the remainder
+                    memcpy(self->data->buf, pvalue, ncpy);
+                    self->pos = ncpy - 1;
+                    self->len = minu32(self->len + ncpy, self->data->size);
+                } else {
+                    // shouldn't reach this, means our initial calculation was wrong
+                    warn("no data remains after wrapping buffer in bin_write");
+                }
+                
                 // TODO: allow len to be managed externally? assume its a ringbuf or something?
-                return CODE_SUCCESS;
+                return CODE_WRAPPED;
             } else {
                 return CODE_OVERFLOW;
             }
         }
 
         memcpy(self->data->buf + self->pos, pvalue, size);
-        self->pos += size;
-        if (self->pos > self->len) {
-            self->len = self->pos;
+        if (self->len > 0) {
+            self->pos += size;
+        } else {
+            self->pos = size - 1;
+        }
+        if (self->pos >= self->len) {
+            self->len = self->pos + 1;
         }
         return CODE_SUCCESS;
     }
@@ -890,7 +940,7 @@ code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len) {
         // data will wrap around, break it into 2 parts
         len_t rem = self->writer.data->size - self->writer.pos;
         result = ring_buffer_write(self, pvalue, rem);
-        if (result != CODE_SUCCESS) return result;
+        RETURN_ON_FAILURE;
 
         pvalue += rem;
         rem = len - rem;
@@ -898,14 +948,14 @@ code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len) {
         return result;
     } else {
         result = bin_write(&self->writer, pvalue, len);
-        if (result != CODE_SUCCESS) return result;
+        RETURN_ON_FAILURE;
 
         self->writer.pos += len;
 
         len_t rem = self->writer.data->size - self->reader.len;
 
         if ((self->reader.len + len) > self->reader.data->size) {
-            warn("ring_buffer_write: unread data is being overwritten: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
+            warn("rbuf_write: unread data is being overwritten: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
         }
         
         self->reader.len = clampu32(self->reader.len + len, 0, self->reader.data->size);
@@ -920,25 +970,25 @@ code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len) {
 }
 
 code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
-    if (self->writer.pos >= self->writer.data->size) {
-        self->writer.pos = 0;
-    }
+    // if (self->writer.pos >= self->writer.data->size) {
+    //     self->writer.pos = 0;
+    // }
     code_t result = bin_write_byte(&self->writer, value);
-    if (result != CODE_SUCCESS) return result;
+    RETURN_ON_FAILURE;
 
     if (self->reader.len < self->reader.data->size) {
         self->reader.len++;
-        self->writer.len++;
+        // self->writer.len++;
     } else {
-        if (self->reader.pos >= self->reader.data->size) {
-            self->writer.pos = 0;
-        }
-        self->reader.pos++;
-        error(CODE_OVERFLOW, "ring_buffer_write_byte: unread data is being overwritten: reader.len=%i >= reader.data->size=%i", self->reader.len, self->reader.data->size);
+        // if (self->reader.pos >= self->reader.data->size) {
+        //     self->writer.pos = 0;
+        // }
+        // self->reader.pos++;
+        result = error(CODE_OVERFLOW, "ring_buffer_write_byte: unread data is being overwritten: reader.pos=%u, reader.len=%u >= reader.data->size=%u", self->reader.pos, self->reader.len, self->reader.data->size);
     }
 
     indent(1);
-    debug("rbuf_write(0x%x): writer[len=%i, pos=%i], reader[len=%i, pos=%i]", 
+    debug("rbuf_write_byte(0x%x): writer[len=%i, pos=%i], reader[len=%i, pos=%i]", 
         value, self->writer.len, self->writer.pos, self->reader.len, self->reader.pos);
     indent(-1);
     return result;
@@ -957,23 +1007,21 @@ code_t ring_buffer_read(ring_buffer_t *self, byte_t *pvalue, len_t len) {
 
 code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
     if (self->reader.len > 0) {
-        if (self->reader.pos >= self->reader.data->size) {
-            self->writer.pos = 0;
-        }
+        // if (self->reader.pos >= self->reader.data->size) {
+        //     self->writer.pos = 0;
+        // }
         code_t result = bin_read_byte_into(&self->reader, pvalue);
-        if (result != CODE_SUCCESS) {
-            return result;
-        } else {
-            self->reader.len--;
-            self->writer.len--;
+        RETURN_ON_FAILURE;
 
-            indent(1);
-            debug("rbuf_read(0x%x): reader[len=%i, pos=%i], writer[len=%i, pos=%i]", 
-                *pvalue, self->reader.len, self->reader.pos, self->writer.len, self->writer.pos);
-            indent(-1);
-            
-            return CODE_SUCCESS;
-        }
+        // self->reader.len--;
+        self->writer.len--;
+
+        indent(1);
+        debug("rbuf_read_byte(0x%x): reader[len=%i, pos=%i], writer[len=%i, pos=%i]", 
+            *pvalue, self->reader.len, self->reader.pos, self->writer.len, self->writer.pos);
+        indent(-1);
+        
+        return result;
     } else {
         return CODE_NO_DATA;
     }

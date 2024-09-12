@@ -88,44 +88,42 @@ static bool __wait_for_tx(uart_t *self, stream_t *stream) {
 }
 
 static code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
+    code_t result = CODE_RESOURCE_UNAVAILABLE;
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
 
-    if (uart_is_writable(inst)) {
-        uart_putc(inst, *value);
-        return CODE_SUCCESS;
-    } else if (uart->config.use_rbufs) {
+    if (uart->config.use_rbufs) {
         ring_buffer_t *rbuf = uart->stream.output;
+        // only write to the hw if the ring buffer is empty, 
+        // otherwise the sequence may get out of order and the irq will handle it automatically
         if (!ring_buffer_can_read(rbuf) && uart_is_writable(inst)) {
-            // only write to the hw if the ring buffer is empty, otherwise the irq will handle it
             uart_putc(inst, *value);
             // debug("    uart_stream_write_byte: put byte 0x%x", *value);
         } else {
-            if (ring_buffer_write_byte(rbuf, *value) == CODE_SUCCESS) {
+            result = ring_buffer_write_byte(rbuf, *value);
                 // debug("    uart_stream_write_byte: rbuf byte 0x%x", *value);
-                return CODE_SUCCESS;
-            }
         }
     } else if (stream->cfg.timeout > 0) {
         if (uart_is_writable(inst) || __wait_for_tx(uart, stream)) {
             uart_putc(inst, *value);
-            return CODE_SUCCESS;
+            result = CODE_SUCCESS;
         }
     }
-    return CODE_RESOURCE_UNAVAILABLE;
+    return result;
 }
 
 static code_t __uart_stream_write(stream_t *stream, void *pvalue, len_t size) {
+    code_t result = CODE_SUCCESS;
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
     
     if (uart->config.use_rbufs) {
         ring_buffer_t *rbuf = uart->stream.output;
-        code_t result = CODE_SUCCESS;
         int i = 0;
 
         if (!ring_buffer_can_read(rbuf)) {
-            // only write to the hw if the ring buffer is empty, otherwise the irq will handle it
+            // only write to the hw if the ring buffer is empty, 
+            // otherwise the sequence may get out of order and the irq will handle it automatically
             while (i < size && uart_is_writable(inst)) {
                 uart_putc(inst, *(byte_t*)(pvalue + i));
                 // debug("    uart_stream_write: put byte 0x%x", *(byte_t*)(pvalue + i));
@@ -137,16 +135,17 @@ static code_t __uart_stream_write(stream_t *stream, void *pvalue, len_t size) {
         for (i; i < size; i++) {
             result = ring_buffer_write_byte(rbuf, *(byte_t*)(pvalue + i));
                 // debug("    uart_stream_write: rbuf byte 0x%x", *(byte_t*)(pvalue + i));
-            if (result != CODE_SUCCESS) {
+            if (FAILURE) {
                 break;
             }
         }
     } else {
+        // write each byte manually and wait for timeout?
         uart_write_blocking(inst, pvalue, size);
         // uart_tx_wait_blocking(inst);
     }
 
-    return CODE_SUCCESS;
+    return result;
 }
 
 static void __uart_irq_tx_handler(uart_t *uart) {
@@ -159,7 +158,7 @@ static void __uart_irq_tx_handler(uart_t *uart) {
     while (uart_is_writable(inst) && ring_buffer_can_read(rbuf)) {
         result = ring_buffer_read_byte(rbuf, &b);
 
-        if (result < CODE_SUCCESS) {
+        if (FAILURE) {
             // debug("    uart_irq_tx_handler: put byte 0x%x", b);
             error(result, "error while writing byte to uart%i", uart->inst_num);
             break;
@@ -407,7 +406,7 @@ static void __uart_stream_init(uart_t *self) {
         self->stream.output = UART_GET_TX_RBUF(self->inst_num);
     } else {
         // TODO: verify non-rbuf actually works or get rid of the option
-        self->stream.input = bin_writer_create(bytes_alloc(UART_STREAM_BUF_SIZE), 0, true);
+        self->stream.input = bin_writer_create(bytes_alloc(UART_STREAM_BUF_SIZE), 0, DATABOUNDS_EXPAND);
         self->stream.output = bin_reader_create(bytes_alloc(UART_STREAM_BUF_SIZE), 0, DATABOUNDS_EXPAND);
     }
     self->stream.can_read = &__uart_stream_can_read;

@@ -221,10 +221,12 @@ typedef enum {
     CODE_INSUFFICIENT_DATA,
     CODE_INSUFFICIENT_SPACE,
     CODE_TRUNCATED,
+    CODE_WRAPPED,
 } code_t;
 
 #define SUCCESS (result == CODE_SUCCESS)
 #define FAILURE (result < CODE_SUCCESS)
+#define RETURN_ON_FAILURE if (result < CODE_SUCCESS) return result
 
 //======== STRINGS ========//
 // TODO: these types all assume we won't be using wide chars or unicode
