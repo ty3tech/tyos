@@ -14,7 +14,7 @@
 #define irq_handler_tr irq_handler_t
 
 
-#define PICO_DEBUG_MALLOC 1
+// #define PICO_DEBUG_MALLOC 1
 
 
 #ifndef PICO_DEFAULT_UART_TX_PIN

@@ -43,6 +43,8 @@ void event_dispose(event_t **event);
 
 
 void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type);
+len_t event_manager_event_count(event_manager_t *self);
+len_t event_manager_subscriber_count(event_manager_t *self, void *event_id);
 event_t *event_manager_add_event(event_manager_t *self, void *id);
 code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t callback, void *state);
 bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback);

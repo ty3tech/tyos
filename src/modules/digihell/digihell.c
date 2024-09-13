@@ -279,8 +279,6 @@ code_t digihell_get_streams(stream_t **send, stream_t **recv) {
     // comm_uart->config.use_fifo = true;
     uart_init_inst(comm_uart, comm_uart->inst_num);
     uart_irq_enable(comm_uart, true, true);
-    // irq_enable(&mod.uart_comm->irq_rx);
-    // irq_enable(&mod.uart_comm->irq_tx);
 
     *send = &comm_uart->stream;
     *recv = &comm_uart->stream;

@@ -54,6 +54,19 @@ bool event_unsubscribe(event_t *event, event_callback_t callback) {
     }
 }
 
+len_t event_manager_event_count(event_manager_t *self) {
+    return hashtable_count(&self->events);
+}
+
+len_t event_manager_subscriber_count(event_manager_t *self, void *event_id) {
+    event_t *event = NULL;
+    if (hashtable_try_get(&self->events, event_id, (void**)&event)) {
+        return event->subscriber_count;
+    } else {
+        return 0;
+    }
+}
+
 void event_emit(event_t *event, void *sender, void *args) {
     void *result = NULL;
     for (int i = 0; i < event->subscriber_count; i++) {

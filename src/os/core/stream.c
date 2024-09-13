@@ -3,8 +3,11 @@
 
 id32_t STREAM_EVENT_READ = 0x0501;
 id32_t STREAM_EVENT_WRITE = 0x0502;
-id32_t STREAM_EVENT_SEEK = 0x0503;
-id32_t STREAM_EVENT_END_OF_STREAM = 0x0504;
+id32_t STREAM_EVENT_TX = 0x0503;
+id32_t STREAM_EVENT_RX = 0x0504;
+id32_t STREAM_EVENT_SEEK = 0x0505;
+id32_t STREAM_EVENT_END_OF_STREAM = 0x0506;
+id32_t STREAM_EVENT_ERROR = 0x0507;
 
 
 static bool __stream_caps_false(stream_t *self) {
@@ -25,8 +28,6 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->cfg.resizeable = false;
     self->input = NULL;
     self->output = NULL;
-    self->irq_rx = NULL;
-    self->irq_tx = NULL;
     self->can_read = stream_caps_false;
     self->can_write = stream_caps_false;
     self->can_seek = stream_caps_false;

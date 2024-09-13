@@ -773,9 +773,8 @@ code_t serializer_begin_read(serializer_t *self) {
 
     __new_job(self, &self->rx_job);
 
-    if (self->is_async && self->reader->irq_rx != NULL) {
         // debug("serializer[%i].begin_read: configuring as irq_async...", self->rx_job.id);
-    } else if (self->is_async) {
+    if (self->is_async) {
         // debug("serializer[%i].begin_read: configuring as manual_async...", self->rx_job.id);
     } else {
         // self->rx_job.id++;

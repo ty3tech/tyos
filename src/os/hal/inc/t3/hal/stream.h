@@ -29,8 +29,11 @@ typedef enum {
 
 extern id32_t STREAM_EVENT_READ;
 extern id32_t STREAM_EVENT_WRITE;
+extern id32_t STREAM_EVENT_TX;
+extern id32_t STREAM_EVENT_RX;
 extern id32_t STREAM_EVENT_SEEK;
 extern id32_t STREAM_EVENT_END_OF_STREAM;
+extern id32_t STREAM_EVENT_ERROR;
 
 struct __stream;
 
@@ -57,8 +60,6 @@ typedef struct {
 typedef struct __stream {
     void *input; // TODO: rename these to rx/tx for clarity?
     void *output;
-    irq_t *irq_rx;
-    irq_t *irq_tx;
     event_manager_t events; // TODO: implement read/write events here instead of through irq?
     stream_config_t cfg;
     stream_state_t state;

@@ -7,6 +7,28 @@
 #include "t3/hal/irq.h"
 
 
+// RP2040 Raw Interrupt Status Register, UARTRIS
+// 0x00000400 [10]    OERIS        (0) Overrun error interrupt status
+// 0x00000200 [9]     BERIS        (0) Break error interrupt status
+// 0x00000100 [8]     PERIS        (0) Parity error interrupt status
+// 0x00000080 [7]     FERIS        (0) Framing error interrupt status
+// 0x00000040 [6]     RTRIS        (0) Receive timeout interrupt status
+// 0x00000020 [5]     TXRIS        (0) Transmit interrupt status
+// 0x00000010 [4]     RXRIS        (0) Receive interrupt status
+// 0x00000008 [3]     DSRRMIS      (-) nUARTDSR modem interrupt status
+// 0x00000004 [2]     DCDRMIS      (-) nUARTDCD modem interrupt status
+// 0x00000002 [1]     CTSRMIS      (-) nUARTCTS modem interrupt status
+// 0x00000001 [0]     RIRMIS       (-) nUARTRI modem interrupt status
+// io_ro_32 ris;
+typedef enum {
+    UART_ERROR_RX_NONE = 0,
+    UART_ERROR_RX_TIMEOUT = 1,
+    UART_ERROR_FRAMING = 2,
+    UART_ERROR_PARITY = 4,
+    UART_ERROR_BREAK = 8,
+    UART_ERROR_OVERRUN = 16,
+} uart_error_mask_t;
+
 typedef struct {
     baudrate_t baud;
     serial_databits_t bit_size;

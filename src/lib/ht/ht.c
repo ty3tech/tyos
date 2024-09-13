@@ -269,6 +269,10 @@ static ht_entry* __ht_find(ht* table, ht_entry* entries, size_t capacity, void *
 }
 
 void* ht_get(ht* table, void *key) {
+    if (table->length == 0) {
+        return NULL;
+    }
+    
     ht_entry *entry = __ht_find(table, table->entries, table->capacity, key, NULL);
 
     if (entry != NULL) {

@@ -416,6 +416,11 @@ static void *__on_syscomm_stream_tx(event_t *event, void *sender, void *args, vo
     return NULL;
 }
 
+static void *__on_syscomm_stream_error(event_t *event, void *sender, void *args, void *state) {
+    stream_t *stream = sender;
+    syscomm_t *comm = stream->impl;
+}
+
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {
     debug("syscomm adding module id=%x with stream tx=%x, rx=%x", module->id, send, recv);
     // TODO: verify streams
@@ -447,12 +452,15 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
     __msg_serializer.is_async = true;
 
     if (comm->use_irq_receive) {
-        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_WRITE, __on_syscomm_stream_rx, comm);
-        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_READ, __on_syscomm_stream_tx, comm);
+        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_RX, __on_syscomm_stream_rx, comm);
+        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_TX, __on_syscomm_stream_tx, comm);
     } else {
         event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field, NULL);
         event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished, NULL);
     }
+
+    event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_ERROR, __on_syscomm_stream_error, comm);
+    event_manager_subscribe(&comm->send->events, &STREAM_EVENT_ERROR, __on_syscomm_stream_error, comm);
 
     return CODE_SUCCESS;
 }
