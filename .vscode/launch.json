@@ -30,6 +30,7 @@
             "cwd": "${workspaceRoot}",
             "executable": "${command:cmake.launchTargetPath}",
             "request": "launch",
+            "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",
             "servertype": "openocd",
             "serverpath": "/usr/bin/openocd",
