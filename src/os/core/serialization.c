@@ -221,7 +221,7 @@ code_t __serializer_write(serializer_t *self, const char *field_name, datatype_t
         debug("  >> byte %i/%i, strlen=%i", 1 + self->tx_job.pos, self->tx_job.size, len);
         self->tx_job.pos++;
 
-        char *str = *(char**)pvalue;
+        char *str = (char*)pvalue;
 
         size_t str_len = strlen(str);
 

@@ -111,6 +111,25 @@ static void *__get_props_req(event_t *event, void *sender, void *args, void *sta
     return NULL;
 }
 
+code_t digihell_get_streams(stream_t **send, stream_t **recv) {
+    debug("initializing syscomm uart");
+    uart_t *comm_uart = board_get_uart(sys.board, 1);
+    comm_uart->tx = board_claim_pin(mod.base.sys->board, 8);
+    comm_uart->rx = board_claim_pin(mod.base.sys->board, 9);
+    comm_uart->config.cts = board_claim_pin(mod.base.sys->board, 10);
+    comm_uart->config.rts = board_claim_pin(mod.base.sys->board, 11);
+    comm_uart->config.use_rbufs = true;
+    comm_uart->config.use_fifo = true;
+    uart_init_inst(comm_uart, comm_uart->inst_num);
+    uart_irq_enable(comm_uart, true, true);
+
+    *send = &comm_uart->stream;
+    *recv = &comm_uart->stream;
+
+    return CODE_SUCCESS;
+}
+
+
 
 void initialize_comm() {
     syscomm_reg_msg_handler(&SYSCOMM_MSG_PING, &__ping);
