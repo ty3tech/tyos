@@ -6,11 +6,16 @@
             "command": "${command:vscode-serial-monitor.monitor0.focus}",
             // "dependsOrder": "sequence",
         },
-        // {
-        //     "label": "start_debug",
-        //     "type": "shell",
-        //     "command": "${command:workbench.action.debug.start}",
-        //     "dependsOn": "serial_monitor",
-        // }
+        {
+            "label": "clean",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/clean.sh",
+        },
+        {
+            "label": "rebuild",
+            "type": "shell",
+            "command": "${defaultBuildTask}",
+            "dependsOn": "clean",
+        },
     ]
 }

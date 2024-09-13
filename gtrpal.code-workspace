@@ -176,7 +176,9 @@
 			"mono_oblique_12pt_sub.h": "c",
 			"nullable.h": "c",
 			"lwipopts.h": "c",
-			"config_autogen.h": "c"
+			"config_autogen.h": "c",
+			"ratio": "c",
+			"regex": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
