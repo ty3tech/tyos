@@ -630,7 +630,7 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
                     ncpy = minu32(avail, size);
                     memcpy(self->data->buf + self->pos, pvalue, ncpy);
                     pvalue += ncpy;
-                    self->len = minu32(self->len + ncpy, self->data->size);
+                    // self->len = minu32(self->len + ncpy, self->data->size);
                 } 
 
                 self->pos = self->data->size - 1;
@@ -640,7 +640,7 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
                     // data remains after wrapping, write the remainder
                     memcpy(self->data->buf, pvalue, ncpy);
                     self->pos = ncpy - 1;
-                    self->len = minu32(self->len + ncpy, self->data->size);
+                    // self->len = minu32(self->len + ncpy, self->data->size);
                 } else {
                     // shouldn't reach this, means our initial calculation was wrong
                     warn("no data remains after wrapping buffer in bin_write");
@@ -978,7 +978,7 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
 
     if (self->reader.len < self->reader.data->size) {
         self->reader.len++;
-        // self->writer.len++;
+        self->writer.len++;
     } else {
         // if (self->reader.pos >= self->reader.data->size) {
         //     self->writer.pos = 0;
@@ -1014,7 +1014,7 @@ code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
         code_t result = bin_read_byte_into(&self->reader, pvalue);
         RETURN_ON_FAILURE;
 
-        // self->reader.len--;
+        self->reader.len--;
         self->writer.len--;
 
         // indent(1);
