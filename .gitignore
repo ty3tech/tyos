@@ -12,7 +12,7 @@ picotool
 config_generated.h.in
 src/common/ext/t3/config.h
 src/common/inc/config_generated.h
-
+__bak
 
 # Prerequisites
 *.d
