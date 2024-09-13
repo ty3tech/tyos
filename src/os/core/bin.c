@@ -402,13 +402,13 @@ len_t bin_read(bin_reader_t *self, len_t size, bytes_t *dest) {
 code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
     code_t result = CODE_SUCCESS;
 
-    if (((self->pos + size) >= self->data->size)) {
+    if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
             result = bytes_grow(self->data, self->data->size);
             // code_t result = bytes_grow(self->data, self->len - self->data->size);
             RETURN_ON_FAILURE;
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
-            len_t avail = minu32((self->pos + 1) - self->data->size, self->len);
+            len_t avail = minu32(self->pos - self->data->size, self->len);
             len_t ncpy = 0;
             if (avail > 0) {
                 // there is [ncpy] space available at the end of the buffer
@@ -430,7 +430,7 @@ code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
             if (ncpy > 0) {
                 // data remains after wrapping, write the remainder
                 memcpy(pvalue, self->data->buf, ncpy);
-                self->pos = ncpy - 1;
+                self->pos = ncpy;
                 self->len -= ncpy;
             } else {
                 // shouldn't reach this, means our initial calculation was wrong
@@ -614,7 +614,7 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
 
         return CODE_SUCCESS;
     } else {
-        if (((self->pos + size) >= self->data->size)) {
+        if (((self->pos + size) > self->data->size)) {
             if (self->bounds_behavior == DATABOUNDS_EXPAND) {
                 code_t result = bytes_grow(self->data, self->data->size);
                 // code_t result = bytes_grow(self->data, self->len - self->data->size);
@@ -622,7 +622,7 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
                     return result;
                 }
             } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
-                len_t avail = (self->pos + 1) - self->data->size;
+                len_t avail = self->pos - self->data->size;
                 len_t ncpy = 0;
                 if (avail > 0) {
                     // there is [ncpy] space available at the end of the buffer
@@ -630,16 +630,15 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
                     ncpy = minu32(avail, size);
                     memcpy(self->data->buf + self->pos, pvalue, ncpy);
                     pvalue += ncpy;
-                    // self->len = minu32(self->len + ncpy, self->data->size);
+                    self->pos += ncpy;
                 } 
 
-                self->pos = self->data->size - 1;
                 ncpy = minu32(size - ncpy, self->data->size);
 
                 if (ncpy > 0) {
                     // data remains after wrapping, write the remainder
                     memcpy(self->data->buf, pvalue, ncpy);
-                    self->pos = ncpy - 1;
+                    self->pos = ncpy;
                     // self->len = minu32(self->len + ncpy, self->data->size);
                 } else {
                     // shouldn't reach this, means our initial calculation was wrong
@@ -654,13 +653,10 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
         }
 
         memcpy(self->data->buf + self->pos, pvalue, size);
-        if (self->len > 0) {
-            self->pos += size;
-        } else {
-            self->pos = size - 1;
-        }
-        if (self->pos >= self->len) {
-            self->len = self->pos + 1;
+        self->pos += size;
+
+        if (self->pos > self->len) {
+            self->len = self->pos;
         }
         return CODE_SUCCESS;
     }

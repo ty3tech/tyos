@@ -178,7 +178,11 @@
 			"lwipopts.h": "c",
 			"config_autogen.h": "c",
 			"ratio": "c",
-			"regex": "c"
+			"regex": "c",
+			"bitset": "c",
+			"ranges": "c",
+			"span": "c",
+			"valarray": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
