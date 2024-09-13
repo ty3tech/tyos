@@ -547,7 +547,21 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         }
     }
     uart_set_hw_flow(inst, use_cts, use_rts);
-    uart_set_fifo_enabled(inst, self->config.use_fifo);
+
+    if (self->config.use_fifo) {
+        /* The UART is paused for around two character periods whilst the settings are
+        * changed. Data received during this time may be dropped by the UART.
+        *
+        * Any characters still in the transmit FIFO will be lost if the FIFO is
+        * disabled. uart_tx_wait_blocking() can be called before this
+        * function to avoid this.
+        *
+        * This function should not be called from an interrupt context, and the UART
+        * interrupt should be disabled when calling this function. */
+        uart_set_fifo_enabled(inst, self->config.use_fifo);
+        // enabling this without any delay is causing a ghost 0 char in the rbuf on first receive?
+        uart_tx_wait_blocking(inst);
+    }
 
     // these are the rp2 defaults, if config is different then update
     if (self->config.bit_size != SERIAL_DATABITS_8 || 

@@ -119,7 +119,7 @@ code_t digihell_get_streams(stream_t **send, stream_t **recv) {
     comm_uart->config.cts = board_claim_pin(mod.base.sys->board, 10);
     comm_uart->config.rts = board_claim_pin(mod.base.sys->board, 11);
     comm_uart->config.use_rbufs = true;
-    comm_uart->config.use_fifo = true;
+    comm_uart->config.use_fifo = false;
     uart_init_inst(comm_uart, comm_uart->inst_num);
     uart_irq_enable(comm_uart, true, true);
 
