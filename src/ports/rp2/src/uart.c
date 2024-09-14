@@ -560,7 +560,6 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         * interrupt should be disabled when calling this function. */
         uart_set_fifo_enabled(inst, self->config.use_fifo);
         // enabling this without any delay is causing a ghost 0 char in the rbuf on first receive?
-        uart_tx_wait_blocking(inst);
     }
 
     // these are the rp2 defaults, if config is different then update
@@ -572,6 +571,13 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
 
     self->irq = board_get_irq_type(sys.board, IRQ_TYPE_UART, self->inst_num);
     self->irq->impl = self;
+
+    uart_tx_wait_blocking(inst);
+
+    while (uart_is_readable(inst)) {
+        // clear the buffer of any existing noise
+        uart_getc(inst);
+    }
 
     return CODE_SUCCESS;
 }
