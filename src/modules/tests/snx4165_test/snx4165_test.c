@@ -9,8 +9,8 @@ len_t chain_len = 2;
 time_base_t elapsed_time = 0;
 time_base_t prev = 0;
 
-io_pin_t *pin1_in;
-io_pin_t *pin2_in;
+io_pin_t pin1_in;
+io_pin_t pin2_in;
 bool pin1_was_active = false;
 bool pin2_was_active = false;
 
@@ -38,8 +38,8 @@ code_t snx4165_test_init() {
         }
     });
 
-    pin1_in = snx4165_create_pin(&snx4165, 1, true);
-    pin2_in = snx4165_create_pin(&snx4165, 10, true);
+    try(snx4165_init_pin(&snx4165, &pin1_in, 1, true));
+    try(snx4165_init_pin(&snx4165, &pin2_in, 10, true));
     
     return CODE_SUCCESS;
 }
@@ -81,7 +81,7 @@ code_t snx4165_test_update() {
         return error(result, "snx4165 read failed");
     }
 
-    if (pin1_in->is_active.get(pin1_in)) {
+    if (pin1_in.is_active.get(&pin1_in)) {
         if (!pin1_was_active) {
             pin1_was_active = true;
             debug("pin1_in is active");
@@ -93,7 +93,7 @@ code_t snx4165_test_update() {
         }
     }
 
-    if (pin2_in->is_active.get(pin2_in)) {
+    if (pin2_in.is_active.get(&pin2_in)) {
         if (!pin2_was_active) {
             pin2_was_active = true;
             debug("pin2_in is active");

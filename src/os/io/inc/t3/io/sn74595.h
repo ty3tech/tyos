@@ -7,6 +7,8 @@
 #include "t3/io/spi.h"
 
 #define sn74595_PIN_COUNT         8
+// TODO: find out what this is
+#define SNx4595_MAX_CHAIN_LEN     4
 #define sn74595_DEF_BAUD_RATE     100000
 
 
@@ -69,7 +71,9 @@ sn74595_modes_t sn74595_get_mode(sn74595_t *self);
 char *sn74595_get_mode_name(sn74595_t *self);
 void sn74595_dispose(sn74595_t *self);
 
-io_pin_t *sn74595_get_pin(sn74595_t *self, pin_number_t pin_num, bool active_high);
+io_pin_t *sn74595_create_pin(sn74595_t *self, pin_number_t pin_num, bool active_high);
+code_t sn74595_init_pin(sn74595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
+
 #endif
 
 #endif

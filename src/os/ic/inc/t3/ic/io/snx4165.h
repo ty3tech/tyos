@@ -41,4 +41,6 @@ typedef struct {
 code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, len_t chain_length, snx4165_config_t config);
 byte_t snx4165_read_byte(snx4165_t *self);
 code_t snx4165_read(snx4165_t *self, void *out_data, len_t len);
+
 io_pin_t *snx4165_create_pin(snx4165_t *self, pin_number_t pin_num, bool active_high);
+code_t snx4165_init_pin(snx4165_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);

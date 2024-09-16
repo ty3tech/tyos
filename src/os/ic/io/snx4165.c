@@ -187,6 +187,14 @@ void __snx4165_pin_set_active(io_pin_t *pin, bool active) {
 
 io_pin_t *snx4165_create_pin(snx4165_t *self, pin_number_t pin_num, bool active_high) {
     io_pin_t *pin = io_pin_create(self, pin_num, active_high);
+    snx4165_init_pin(self, pin, pin_num, active_high);
+    return pin;
+}
+
+code_t snx4165_init_pin(snx4165_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
+    validate(pin != NULL);
+    validate(pin_num < self->chain_length * SNx4165_PIN_COUNT);
+    
     pin->pin_num = pin_num;
     pin->parent = self;
     pin->active_high = active_high;
@@ -204,5 +212,6 @@ io_pin_t *snx4165_create_pin(snx4165_t *self, pin_number_t pin_num, bool active_
     pin->drive.set = __snx4165_pin_set_drive;
     pin->is_active.get = io_pin_get_active;
     pin->is_active.set = __snx4165_pin_set_active;
-    return pin;
+    
+    return CODE_SUCCESS;
 }

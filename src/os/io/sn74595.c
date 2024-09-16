@@ -301,14 +301,12 @@ void sn74595_dispose(sn74595_t *self) {
 
 #ifdef HAL_CAPS_GPIO
 /**** PIN FUNCTIONS */
-bool __sn74595_pin_get_value(io_pin_t *pin) {
-    sn74595_t *self = (sn74595_t*)pin->parent;
-    uint8_t byte_pos = pin->pin_num / sn74595_PIN_COUNT;
-    uint8_t byte_pin = pin->pin_num % sn74595_PIN_COUNT;
-    return (self->data[byte_pos] & (1 << byte_pin)) == (1 << byte_pin);
+bool __snx4595_pin_get_value(io_pin_t *pin) {
+    // pins are write-only, can only return last set value
+    return pin->last_value;
 }
 
-void __sn74595_pin_set_value(io_pin_t *pin, bool value) {
+void __snx4595_pin_set_value(io_pin_t *pin, bool value) {
     sn74595_t *self = (sn74595_t*)pin->parent;
     uint8_t byte_pos = pin->pin_num / sn74595_PIN_COUNT;
     uint8_t byte_pin = pin->pin_num % sn74595_PIN_COUNT;
@@ -321,38 +319,71 @@ void __sn74595_pin_set_value(io_pin_t *pin, bool value) {
     if (self->pin_auto_update) {
         sn74595_write_byte_blocking(self, data);
     }
+    pin->last_value = value;
 }
 
-io_dir_t __sn74595_pin_get_dir(io_pin_t *self) {
+io_dir_t __snx4595_pin_get_dir(io_pin_t *pin) {
     return IO_DIR_OUT;
 }
 
-void __sn74595_pin_set_dir(io_pin_t *self, io_dir_t dir) {
-    error(CODE_INVALID_ACTION, "SN74595 pin[%i] can only be output_mode", self->pin_num);
+void __snx4595_pin_set_dir(io_pin_t *pin, io_dir_t dir) {
+    error(CODE_INVALID_ACTION, "snx4595 pin %i is write-only", pin->pin_num);
 }
 
-
-io_pin_t *__pin_output_mode(io_pin_t *self, bool active_high, bool init_value) {
-    // stub to satisfy interface, can only be output mode
-    self->active_high = active_high;
-    self->value.set(self, init_value);
-    return self;
+io_pin_function_t __snx4595_pin_get_func(io_pin_t *pin) {
+    return IO_PIN_FUNC_GPIO;
 }
 
-io_pin_t *__pin_input_mode(io_pin_t *self, bool active_high, io_pull_t pull) {
-    raise_error_msgf("SN74595 pin[%i] can only be output_mode", self->pin_num);
-    return self;
+void __snx4595_pin_set_func(io_pin_t *pin, io_pin_function_t func) {
+    error(CODE_INVALID_ACTION, "snx4595 pin %i is read only and only usable as GPIO", pin->pin_num);
 }
 
-io_pin_t *sn74595_get_pin(sn74595_t *self, pin_number_t pin_num, bool active_high) {
+io_pull_t __snx4595_pin_get_pull(io_pin_t *pin) {
+    return IO_PULL_NONE;
+}
+
+void __snx4595_pin_set_pull(io_pin_t *pin, io_pull_t pull) {
+    error(CODE_INVALID_ACTION, "snx4595 pin %i has no pull resistors", pin->pin_num);
+}
+
+io_drive_t __snx4595_pin_get_drive(io_pin_t *pin) {
+    return IO_DRIVE_DEFAULT;
+}
+
+void __snx4595_pin_set_drive(io_pin_t *pin, io_drive_t drive) {
+    error(CODE_INVALID_ACTION, "snx4595 pin %i has no variable drive", pin->pin_num);
+}
+
+io_pin_t *sn74595_create_pin(sn74595_t *self, pin_number_t pin_num, bool active_high) {
     io_pin_t *pin = io_pin_create(self, pin_num, active_high);
-    pin->value.get = &__sn74595_pin_get_value;
-    pin->value.set = &__sn74595_pin_set_value;
-    pin->dir.get = __sn74595_pin_get_dir;
-    pin->dir.set = __sn74595_pin_set_dir;
-    // pin->output_mode = &__pin_output_mode;
-    // pin->input_mode = &__pin_input_mode;
+    sn74595_init_pin(self, pin, pin_num, active_high);
     return pin;
+}
+
+code_t sn74595_init_pin(sn74595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
+    pin->pin_num = pin_num;
+    pin->parent = self;
+    pin->active_high = active_high;
+    pin->board = NULL;
+    // PROPS
+    pin->value.get = __snx4595_pin_get_value;
+    pin->value.set = __snx4595_pin_set_value;
+    pin->dir.get = __snx4595_pin_get_dir;
+    pin->dir.set = __snx4595_pin_set_dir;
+    pin->value.get = __snx4595_pin_get_value;
+    pin->value.set = __snx4595_pin_set_value;
+    pin->dir.get = __snx4595_pin_get_dir;
+    pin->dir.set = __snx4595_pin_set_dir;
+    pin->func.get = __snx4595_pin_get_func;
+    pin->func.set = __snx4595_pin_set_func;
+    pin->pull.get = __snx4595_pin_get_pull;
+    pin->pull.set = __snx4595_pin_set_pull;
+    pin->drive.get = __snx4595_pin_get_drive;
+    pin->drive.set = __snx4595_pin_set_drive;
+    pin->is_active.get = io_pin_get_active;
+    pin->is_active.set = io_pin_set_active;
+
+    return CODE_SUCCESS;
 }
 #endif
 
