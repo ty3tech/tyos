@@ -5,16 +5,11 @@
 
 snx4165_t snx4165;
 snx4595_t snx4595;
-// io_pin_t *pin1_out;
-// io_pin_t *pin2_out;
 len_t chain_len = 2;
 time_base_t elapsed_time = 0;
 time_base_t prev = 0;
-
-io_pin_t pin1_in;
-io_pin_t pin2_in;
-bool pin1_was_active = false;
-bool pin2_was_active = false;
+byte_order_t byte_order = BYTE_ORDER_MSB;
+bit_order_t bit_order = BIT_ORDER_LSB;
 
 static void __init_comm() {
     // TODO: init comm components, messages, etc.
@@ -39,19 +34,19 @@ code_t snx4165_test_init() {
             .qh = board_claim_pin(sys.board, 13),
         }
     });
-
-    try(snx4165_init_pin(&snx4165, &pin1_in, 1, true));
-    try(snx4165_init_pin(&snx4165, &pin2_in, 10, true));
-
+    snx4165.byte_order = byte_order;
+    snx4165.bit_order = bit_order;
 
     snx4595_init(&snx4595, SNx4595_MODE_PINS, chain_len, (snx4595_config_t) {
         .spi = NULL,
         .pins = {
             .rclk = board_claim_pin(sys.board, 26),
-            .srclk = board_claim_pin(sys.board, 27),
+            // .srclk = board_claim_pin(sys.board, 27),
             .ser = board_claim_pin(sys.board, 2),
         }
     });
+    snx4595.byte_order = byte_order;
+    snx4595.bit_order = bit_order;
     
     return CODE_SUCCESS;
 }
@@ -120,7 +115,7 @@ code_t snx4165_test_update() {
     // }
 
 
-    debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, bin(b, (chain_len * 8), BYTE_ORDER_MSB, BIT_ORDER_LSB));
+    debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, bin(b, (chain_len * 8), byte_order, bit_order));
 
     sleep_ms(10);
 

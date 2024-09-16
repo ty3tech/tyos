@@ -51,6 +51,12 @@ static void __snx4595_latch(snx4595_t *self) {
             // separate register and serial clocks
             clk = self->config.pins.rclk;
         } else {
+            // TODO: the datasheet claims this is possible:
+            // "If both clocks are tied together, the storage register is always 
+            // one clock pulse ahead of the shift register."
+            // but i can't seem to get the timing working right. it would be great
+            // to be able to use the same pin for both clocks, only 2 required pins for the whole chain
+
             // clks are tied togetner srclk is always one pulse ahead of rclk
             // this means we need an extra clk pulse here 
             clk = self->config.pins.rclk != NULL ? self->config.pins.rclk : self->config.pins.srclk;
@@ -167,13 +173,6 @@ static code_t __snx4595_init_spi(snx4595_t *self) {
 #endif
 
 #ifdef HAL_CAPS_GPIO
-// snx4595_t *snx4595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, 
-//     io_pin_t *oe, size_t chain_length) {
-//     snx4595_t *self = (snx4595_t*)talloc(sizeof(snx4595_t));
-//     snx4595_init(self, ser, srclk, rclk, srclr, oe, chain_length);
-//     return self;
-// }
-
 static code_t __snx4595_init_pins(snx4595_t *self) {
     validate(self->config.pins.ser != NULL);
     validate(self->config.pins.rclk != NULL || self->config.pins.srclk != NULL);
@@ -307,35 +306,6 @@ void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len) {
     __snx4595_end_op(self);
 }
 
-void snx4595_set_clear(snx4595_t *self) {
-    // TODO: hardware clear is specified, else overwrite?
-}
-
-void snx4595_set_enabled(snx4595_t *self, bool input_enabled, bool output_enabled) {
-    // TODO: hardware disable if set, else software lock?
-}
-
-// snx4595_mode_t snx4595_get_mode(snx4595_t *self) {
-//     if (false) {
-//         return 0;
-// #ifdef HAL_CAPS_SPI
-//     } else if (self->spi != NULL) {
-//         return SNx4595_MODE_SPI;
-// #endif
-// #ifdef HAL_CAPS_GPIO
-//     } else if (self->pin_config != NULL) {
-//         return SNx4595_MODE_PINS;
-// #endif
-// #ifdef HAL_CAPS_PIO
-//     } else if (self->pio_config != NULL) {
-//         return SNx4595_MODE_PIO;
-// #endif
-//     } else {
-//         raise_error_msg("unable to determine SNx4595_MODE");
-//         return SNx4595_MODE_UNKNOWN;
-//     }
-// }
-
 void snx4595_dispose(snx4595_t *self) {
 #ifdef HAL_CAPS_SPI
     if (self->mode == SNx4595_MODE_SPI) {
@@ -363,6 +333,10 @@ void snx4595_dispose(snx4595_t *self) {
 
     free(self);
 }
+
+
+
+
 
 #ifdef HAL_CAPS_GPIO
 /**** PIN FUNCTIONS */
