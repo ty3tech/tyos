@@ -6,7 +6,7 @@
 static byte_t __read_cache[SNx4165_MAX_CHAIN_LEN];
 
 
-code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, len_t chain_length, snx4165_config_t config) {
+code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, snx4_chain_len_t chain_length, snx4165_config_t config) {
     self->mode = mode;
     self->bit_order = BIT_ORDER_LSB;
     self->chain_length = chain_length;
@@ -67,7 +67,7 @@ static bool __snx4165_pins_read_bit(snx4165_t *self) {
     return b;
 }
 
-static code_t __snx4165_pins_read(snx4165_t *self, void *out_data, len_t len) {
+static code_t __snx4165_pins_read(snx4165_t *self, void *out_data, snx4_chain_len_t len) {
     validate(len > 0 && len <= self->chain_length);
     
     bool bit;
@@ -121,7 +121,7 @@ byte_t snx4165_read_byte(snx4165_t *self) {
     }
 }
 
-code_t snx4165_read(snx4165_t *self, void *out_data, len_t len) {
+code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len) {
     if (self->mode == SNx4165_MODE_PINS) {
         return __snx4165_pins_read(self, out_data, len);
     } else if (self->mode == SNx4165_MODE_SPI) {

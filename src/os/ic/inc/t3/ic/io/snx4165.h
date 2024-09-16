@@ -2,6 +2,7 @@
 
 
 #include "t3/core.h"
+#include "t3/ic/io/snx4.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
 
@@ -32,15 +33,15 @@ typedef union {
 
 typedef struct {
     snx4165_mode_t mode;
-    len_t chain_length;
+    snx4_chain_len_t chain_length;
     bit_order_t bit_order;
     snx4165_config_t config;
 } snx4165_t;
 
 
-code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, len_t chain_length, snx4165_config_t config);
+code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, snx4_chain_len_t chain_length, snx4165_config_t config);
 byte_t snx4165_read_byte(snx4165_t *self);
-code_t snx4165_read(snx4165_t *self, void *out_data, len_t len);
+code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len);
 
 io_pin_t *snx4165_create_pin(snx4165_t *self, pin_number_t pin_num, bool active_high);
 code_t snx4165_init_pin(snx4165_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);

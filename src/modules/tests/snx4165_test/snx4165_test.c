@@ -1,8 +1,10 @@
 #include "t3/modules/tests/snx4165_test/module.h"
 #include "t3/ic/io/snx4165.h"
+#include "t3/ic/io/snx4595.h"
 
 
 snx4165_t snx4165;
+snx4595_t snx4595;
 io_pin_t *pin1_out;
 io_pin_t *pin2_out;
 len_t chain_len = 2;
@@ -37,6 +39,7 @@ code_t snx4165_test_init() {
             .qh = board_claim_pin(sys.board, 13),
         }
     });
+
 
     try(snx4165_init_pin(&snx4165, &pin1_in, 1, true));
     try(snx4165_init_pin(&snx4165, &pin2_in, 10, true));

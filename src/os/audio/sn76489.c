@@ -85,7 +85,7 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
             self->outputs[i]->value.set(self->outputs[i], ((b & (1 << i)) >> i) > 0);
         }
     } else if (self->shift_reg != NULL) {
-        snx4595_write_byte_blocking(self->shift_reg, b);
+        snx4595_write_byte(self->shift_reg, b);
     } else {
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }

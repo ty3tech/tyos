@@ -6,7 +6,7 @@ void test_595(snx4595_t *shift_reg) {
 
     while (data < 255) {
         printf("writing %i...\n", data);
-        snx4595_write_byte_blocking(shift_reg, data);
+        snx4595_write_byte(shift_reg, data);
         printf("data set to %i\n", data);
         data++;
         // if (data == 255) {
