@@ -3,7 +3,7 @@
 #include "t3/io/controls.h"
 
 music_generator_t song_gen;
-sn74595_t shift_reg;
+snx4595_t shift_reg;
 
 // float __pot1_ctrl(void *parent, float current, sound_t *sound) {
 //     return input_adc_get_value(app_ref->pot1);
@@ -32,8 +32,8 @@ void rando_init() {
     debug("creating song_generator...");
     music_init(&mod.meta.music);
 
-    debug("creating sn74595...");
-    sn74595_init(&shift_reg, 
+    debug("creating snx4595...");
+    snx4595_init(&shift_reg, 
         board_claim_pin(sys.board, 6), 
         board_claim_pin(sys.board, 7), 
         board_claim_pin(sys.board, 14), 

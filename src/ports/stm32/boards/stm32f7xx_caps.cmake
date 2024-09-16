@@ -28,7 +28,7 @@ t3_add_hal_caps(
 #define OS_CAPS_IO_MCP3200
 #define OS_CAPS_IO_PEAK_DETECT
 #define OS_CAPS_IO_PWM
-#define OS_CAPS_IO_SN74595
+#define OS_CAPS_IO_SNx4595
 
 # //** T3 AUDIO MODULES **/
 #define OS_CAPS_AUDIO_EFFECTS

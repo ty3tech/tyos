@@ -13,7 +13,7 @@
 ; ------------------------------------------------------------------------
 
 
-.program sn74595
+.program snx4595
 
 ; count of devices in daisy-chain: 1 ... 4
 .define public NUM_DEVICES 1
@@ -48,7 +48,7 @@ set pins, LATCH_LOW 			; Latch low (data and clock remain low)
 
 const uint32_t SHIFT_CLK  = 100 * 1000;	// 100 kHz
 
-enum SN74595_PIN		// GPIO pins to use
+enum SNx4595_PIN		// GPIO pins to use
 {
 	PIN_DATA,		// connect to SN74xx595 SER (pin 14)
 	PIN_CLK,			// connect to SN74xx595 SERCLK (pin 11)
@@ -66,7 +66,7 @@ enum SN74595_PIN		// GPIO pins to use
 static uint32_t registerState = 0;
 
 
-void sn74595_pio_init(PIO pio, uint sm, uint pin_base) {
+void snx4595_pio_init(PIO pio, uint sm, uint pin_base) {
 	//const uint pin_base = PIN_DATA;
 
 	// Tell PIO to initially drive output-low on the selected pin, then map PIO
@@ -76,8 +76,8 @@ void sn74595_pio_init(PIO pio, uint sm, uint pin_base) {
 	for(uint i=0;i<3;i++)
 		pio_gpio_init(pio, pin_base+i);
 
-	uint offset = pio_add_program(pio, &sn74595_program);
-	pio_sm_config c = sn74595_program_get_default_config(offset);
+	uint offset = pio_add_program(pio, &snx4595_program);
+	pio_sm_config c = snx4595_program_get_default_config(offset);
 
 	// OUT shifts to left, no autopull
 	sm_config_set_out_shift(&c, false, false, 32);
@@ -96,25 +96,25 @@ void sn74595_pio_init(PIO pio, uint sm, uint pin_base) {
 	pio_sm_set_enabled(pio, sm, true);
 }
 
-void sn74595_pio_write(PIO pio, uint sm, uint32_t data) {
+void snx4595_pio_write(PIO pio, uint sm, uint32_t data) {
 	while (pio_sm_is_tx_fifo_full(pio,sm)) {
 		;
 	}
 	pio_sm_put_blocking(pio, sm, data);
 }
 
-void sn74595_pio_set_device_output(PIO pio, uint sm, int device, int dout, bool val){
+void snx4595_pio_set_device_output(PIO pio, uint sm, int device, int dout, bool val){
 	int gout = (device * 8) + dout;
 
 	if(val)
 		registerState |= (1 << gout);
 	else
 		registerState &= ~(1 << gout);
-	sn74595_pio_write(pio, sm, registerState);
+	snx4595_pio_write(pio, sm, registerState);
 }
 
-void sn74595_pio_set_global_output(PIO pio, uint sm, int gout, bool val){
-	sn74595_pio_set_device_output(pio, sm, gout / 8, gout % 8, val);
+void snx4595_pio_set_global_output(PIO pio, uint sm, int gout, bool val){
+	snx4595_pio_set_device_output(pio, sm, gout / 8, gout % 8, val);
 }
 
 %}

@@ -15,8 +15,8 @@ git mv /home/tye/src/gtrpal_menu/t3/src/os/core/core_math/math.c /home/tye/src/g
 git mv /home/tye/src/gtrpal_menu/t3/src/os/core/core_rand/rand.c /home/tye/src/gtrpal_menu/t3/src/os/core/rand.c
 git mv /home/tye/src/gtrpal_menu/t3/src/os/core/core_time/time.c /home/tye/src/gtrpal_menu/t3/src/os/core/time.c
 git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_uart/uart.c /home/tye/src/gtrpal_menu/t3/src/os/io/uart.c
-git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_sn74595/sn74595.c /home/tye/src/gtrpal_menu/t3/src/os/io/sn74595.c
-git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_sn74595/sn74595.pio /home/tye/src/gtrpal_menu/t3/src/os/io/sn74595.pio
+git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_snx4595/snx4595.c /home/tye/src/gtrpal_menu/t3/src/os/io/snx4595.c
+git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_snx4595/snx4595.pio /home/tye/src/gtrpal_menu/t3/src/os/io/snx4595.pio
 git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_pwm/pwm.c /home/tye/src/gtrpal_menu/t3/src/os/io/pwm.c
 git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_mcp3200/mcp3200.c /home/tye/src/gtrpal_menu/t3/src/os/io/mcp3200.c
 git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_board/board.c /home/tye/src/gtrpal_menu/t3/src/os/io/board.c
@@ -51,8 +51,8 @@ git mv /home/tye/src/gtrpal_menu/t3/src/os/core/core_math/inc/t3/math.h /home/ty
 git mv /home/tye/src/gtrpal_menu/t3/src/os/core/core_rand/inc/t3/rand.h /home/tye/src/gtrpal_menu/t3/src/os/core/inc/t3/rand.h
 git mv /home/tye/src/gtrpal_menu/t3/src/os/core/core_time/inc/t3/time.h /home/tye/src/gtrpal_menu/t3/src/os/core/inc/t3/time.h
 git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_uart/inc/t3/io/uart.h /home/tye/src/gtrpal_menu/t3/src/os/io/inc/t3/io/uart.h
-git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_sn74595/inc/t3/io/sn74595.h /home/tye/src/gtrpal_menu/t3/src/os/io/inc/t3/io/sn74595.h
-git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_sn74595/sn74595.pio /home/tye/src/gtrpal_menu/t3/src/os/io/inc/t3/io/sn74595.pio
+git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_snx4595/inc/t3/io/snx4595.h /home/tye/src/gtrpal_menu/t3/src/os/io/inc/t3/io/snx4595.h
+git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_snx4595/snx4595.pio /home/tye/src/gtrpal_menu/t3/src/os/io/inc/t3/io/snx4595.pio
 git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_pwm/inc/t3/io/pwm.h /home/tye/src/gtrpal_menu/t3/src/os/io/inc/t3/io/pwm.h
 git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_mcp3200/inc/t3/io/mcp3200.h /home/tye/src/gtrpal_menu/t3/src/os/io/inc/t3/io/mcp3200.h
 git mv /home/tye/src/gtrpal_menu/t3/src/os/io/io_board/inc/t3/io/board.h /home/tye/src/gtrpal_menu/t3/src/os/io/inc/t3/io/board.h

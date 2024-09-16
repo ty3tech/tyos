@@ -40,7 +40,7 @@
 			"module.h": "c",
 			"lcd.h": "c",
 			"controls.h": "c",
-			"sn74595.h": "c",
+			"snx4595.h": "c",
 			"runtime.h": "c",
 			"stream.h": "c",
 			"bus.h": "c",

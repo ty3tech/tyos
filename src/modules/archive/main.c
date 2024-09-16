@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <setjmp.h>
 #include "pico/sem.h"
-#include "t3/sn74595.h"
+#include "t3/snx4595.h"
 
 // #define PICO_USE_MALLOC_MUTEX 1
 
@@ -83,11 +83,11 @@ int main() {
     pot_init(&app.board.pot2, input_adc_create(1), .0, .25, alg);
     pot_init(&app.board.pot3, input_adc_create(1), .0, 1, NULL);
 
-    sn74595_t *shift_reg = sn74595_create(&app.board.base.gp6, 
+    snx4595_t *shift_reg = snx4595_create(&app.board.base.gp6, 
         &app.board.base.gp7, &app.board.base.gp8, NULL, NULL, 1);
     
     // debug("creating shift_reg2");
-    // sn74595_t *shift_reg2 = sn74595_create(&app.board.base.gp14, 
+    // snx4595_t *shift_reg2 = snx4595_create(&app.board.base.gp14, 
     //     &app.board.base.gp15, &app.board.base.gp12, NULL, NULL, 1);
     // shift_reg2->bit_order = BIT_ORDER_MSB;
     // debug("initializing lcd");
@@ -102,14 +102,14 @@ int main() {
     //     true); 
     // lcd_init_4pin(&app.board.lcd, 
     //     &app.board.base.gp9,
-    //     // sn74595_get_pin(shift_reg2, 0, true), //en
+    //     // snx4595_get_pin(shift_reg2, 0, true), //en
     //     NULL, //rw
     //     // &app.board.base.gp22,
-    //     sn74595_get_pin(shift_reg2, 0, true), //rs
-    //     sn74595_get_pin(shift_reg2, 2, true), //d4
-    //     sn74595_get_pin(shift_reg2, 3, true), //d5
-    //     sn74595_get_pin(shift_reg2, 4, true), //d6
-    //     sn74595_get_pin(shift_reg2, 5, true),
+    //     snx4595_get_pin(shift_reg2, 0, true), //rs
+    //     snx4595_get_pin(shift_reg2, 2, true), //d4
+    //     snx4595_get_pin(shift_reg2, 3, true), //d5
+    //     snx4595_get_pin(shift_reg2, 4, true), //d6
+    //     snx4595_get_pin(shift_reg2, 5, true),
     //     true); //d7
     
     menu_init(&app);

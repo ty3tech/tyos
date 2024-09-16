@@ -85,7 +85,7 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
             self->outputs[i]->value.set(self->outputs[i], ((b & (1 << i)) >> i) > 0);
         }
     } else if (self->shift_reg != NULL) {
-        sn74595_write_byte_blocking(self->shift_reg, b);
+        snx4595_write_byte_blocking(self->shift_reg, b);
     } else {
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }
@@ -119,15 +119,15 @@ static bool is_disposed(sn76489_t *self) {
 }
 
 sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
-    io_pin_t *rdy, sn74595_t *shift_reg, io_pin_t *outputs[8]) {
+    io_pin_t *rdy, snx4595_t *shift_reg, io_pin_t *outputs[8]) {
     sn76489_t *self = (sn76489_t*)talloc(sizeof(sn76489_t));
     return sn76489_init(self, clk, clock_freq, we, ce, rdy, shift_reg, outputs);
 }
 
 sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
-    io_pin_t *rdy, sn74595_t *shift_reg, io_pin_t *outputs[8]) {
+    io_pin_t *rdy, snx4595_t *shift_reg, io_pin_t *outputs[8]) {
     // !!!REMINDER: Pins from the shift_register must be connected in reverse order to the sn76489
-    // (i.e. sn74595.1 -> sn76489.8, sn74595.2 -> sn76489.7, etc.)
+    // (i.e. snx4595.1 -> sn76489.8, snx4595.2 -> sn76489.7, etc.)
     // Maybe the byte creation logic can be reversed to allow the order to match
     
     self->ce = ce->output_mode(ce, false, false);
@@ -231,7 +231,7 @@ void sn76489_dispose(sn76489_t *self) {
         // }
         // TODO: should we be disposing components we didn't create?
         // if (self->shift_reg != NULL) {
-        //     sn74595_dispose(self->shift_reg);
+        //     snx4595_dispose(self->shift_reg);
         //     self->shift_reg = NULL;
         // }
     }

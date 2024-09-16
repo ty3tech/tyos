@@ -10,8 +10,8 @@ t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/src)
 
 # TODO: scan all dirs looking for .pio files and compile them here
 if ("${HAL_TARGET}" STREQUAL "rp2")
-    log("generating PIO header for sn74595")
-    pico_generate_pio_header(t3_io ${T3_SRC_PATH}/os/io/sn74595.pio)
+    log("generating PIO header for snx4595")
+    pico_generate_pio_header(t3_ic ${T3_SRC_PATH}/os/ic/io/snx4595.pio)
 endif()
 
 function(rp2_config_exe exe_target)

@@ -1,21 +1,21 @@
 // https://github.com/abc123me/driver-74hc595
 // https://github.com/admantium-sg/rp2040-pico-shift-register-74HC595/blob/main/src/rp2040_shift_register.c
 
-#if OS_CAPS_IO_SN74595
+#if OS_CAPS_IO_SNx4595
 
-#include "t3/io/sn74595.h"
+#include "t3/ic/io/snx4595.h"
 #include "t3/log.h"
 
 
 #ifdef HAL_CAPS_PIO
 /**** PIO FUNCTIONS */
 // https://github.com/Gerhard-Vienna/PICO-PIO-74HC595/blob/main/CMakeLists.txt
-#include "sn74595.pio.h"
+#include "snx4595.pio.h"
 #endif
 
 
 /**** CHIP FUNCTIONS */
-static void sn74595_begin_op(sn74595_t *self) {
+static void snx4595_begin_op(snx4595_t *self) {
 #ifdef HAL_CAPS_GPIO
     if (self->pin_config != NULL) {
         if (self->pin_config->oe != NULL) {
@@ -25,7 +25,7 @@ static void sn74595_begin_op(sn74595_t *self) {
 #endif
 }
 
-static void sn74595_end_op(sn74595_t *self) {
+static void snx4595_end_op(snx4595_t *self) {
 #ifdef HAL_CAPS_GPIO
     if (self->pin_config != NULL) {
         if (self->pin_config->oe != NULL) {
@@ -35,7 +35,7 @@ static void sn74595_end_op(sn74595_t *self) {
 #endif
 }
 
-static void sn74595_clock(sn74595_t *self){
+static void snx4595_clock(snx4595_t *self){
 #ifdef HAL_CAPS_GPIO
     if (self->pin_config != NULL) {
         self->pin_config->srclk->value.set(self->pin_config->srclk, true);
@@ -44,7 +44,7 @@ static void sn74595_clock(sn74595_t *self){
 #endif
 }
 
-static void sn74595_latch(sn74595_t *self) {
+static void snx4595_latch(snx4595_t *self) {
     if (false) {
 #ifdef HAL_CAPS_SPI
     } else if (self->spi != NULL) {
@@ -60,37 +60,37 @@ static void sn74595_latch(sn74595_t *self) {
 }
 
 #ifdef HAL_CAPS_GPIO
-static void _sn74595_write_byte(sn74595_t *self, uint8_t data) {
+static void _snx4595_write_byte(snx4595_t *self, uint8_t data) {
     bool bit;
     if (self->bit_order == BIT_ORDER_MSB) {
         for (uint8_t i = 0; i < 8; i++) {
             bit = (data & (1 << i)) > 0;
             self->pin_config->ser->value.set(self->pin_config->ser, bit);
-            sn74595_clock(self);
+            snx4595_clock(self);
         }
     } else {
         for (int8_t i = 7; i >= 0; i--) {
             bit = (data & (1 << i)) > 0;
             self->pin_config->ser->value.set(self->pin_config->ser, bit);
-            sn74595_clock(self);
+            snx4595_clock(self);
         }
     }
-    sn74595_latch(self);
+    snx4595_latch(self);
 }
 #endif
 
 #ifdef HAL_CAPS_PIO
-sn74595_t *sn74595_create_pio_default(pin_number_t pin_base, size_t chain_length) {
-    return sn74595_create_pio(pio0, 1, pin_base, chain_length);
+snx4595_t *snx4595_create_pio_default(pin_number_t pin_base, size_t chain_length) {
+    return snx4595_create_pio(pio0, 1, pin_base, chain_length);
 }
 
-sn74595_t *sn74595_create_pio(PIO pio, inst_num_t sm_inst, pin_number_t pin_base, size_t chain_length) {
-    sn74595_pio_config_t *cfg = (sn74595_pio_config_t*)talloc(sizeof(sn74595_pio_config_t));
+snx4595_t *snx4595_create_pio(PIO pio, inst_num_t sm_inst, pin_number_t pin_base, size_t chain_length) {
+    snx4595_pio_config_t *cfg = (snx4595_pio_config_t*)talloc(sizeof(snx4595_pio_config_t));
     cfg->pio = pio;
     cfg->sm_inst = sm_inst;
     cfg->pin_base = pin_base;
 
-    sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
+    snx4595_t *self = (snx4595_t*)talloc(sizeof(snx4595_t));
     self->pio_config = cfg;
     self->pin_auto_update = true;
     self->spi = NULL;
@@ -98,19 +98,19 @@ sn74595_t *sn74595_create_pio(PIO pio, inst_num_t sm_inst, pin_number_t pin_base
     self->chain_length = chain_length;
     self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_length);
     
-    sn74595_pio_init(pio, sm_inst, pin_base);
+    snx4595_pio_init(pio, sm_inst, pin_base);
 
     return self;
 }
 #endif
 
 #ifdef HAL_CAPS_SPI
-sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length) {
+snx4595_t *snx4595_create_spi(spi_t *spi, size_t chain_length) {
     if (chain_length < 1) {
         raise_error_msg("chain_length must be at least 1");
     }
 
-    sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
+    snx4595_t *self = (snx4595_t*)talloc(sizeof(snx4595_t));
     self->spi = spi;
     self->pin_auto_update = true;
     self->pin_config = NULL;
@@ -130,20 +130,20 @@ sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length) {
 #endif
 
 #ifdef HAL_CAPS_GPIO
-sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, 
+snx4595_t *snx4595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, 
     io_pin_t *oe, size_t chain_length) {
-    sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
-    sn74595_init(self, ser, srclk, rclk, srclr, oe, chain_length);
+    snx4595_t *self = (snx4595_t*)talloc(sizeof(snx4595_t));
+    snx4595_init(self, ser, srclk, rclk, srclr, oe, chain_length);
     return self;
 }
 
-code_t sn74595_init(sn74595_t *self, io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, 
+code_t snx4595_init(snx4595_t *self, io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, 
     io_pin_t *srclr, io_pin_t *oe, size_t chain_length) {
     validate(chain_length > 0);
     validate(rclk != NULL);
     validate(ser != NULL);
 
-    sn74595_pin_config_t *cfg = (sn74595_pin_config_t*)mem.alloc0(sizeof(sn74595_pin_config_t));
+    snx4595_pin_config_t *cfg = (snx4595_pin_config_t*)mem.alloc0(sizeof(snx4595_pin_config_t));
     
     cfg->rclk = rclk; // shift reg clock
     cfg->ser = ser; // shift trigger
@@ -182,9 +182,9 @@ code_t sn74595_init(sn74595_t *self, io_pin_t *ser, io_pin_t *srclk, io_pin_t *r
 }
 #endif
 
-void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
+void snx4595_write_byte_blocking(snx4595_t *self, uint8_t data) {
     self->data[0] = data;
-    sn74595_begin_op(self);
+    snx4595_begin_op(self);
     if (false) { // to allow for variable hw options below in an if/else
 #ifdef HAL_CAPS_SPI
     } else if (self->spi != NULL) {
@@ -192,17 +192,17 @@ void sn74595_write_byte_blocking(sn74595_t *self, uint8_t data) {
 #endif
 #ifdef HAL_CAPS_PIO
     } else if (self->pio_config != NULL) {
-        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm_inst, (uint32_t)data);
+        snx4595_pio_write(self->pio_config->pio, self->pio_config->sm_inst, (uint32_t)data);
 #endif
 #ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {
-        _sn74595_write_byte(self, data);
+        _snx4595_write_byte(self, data);
     }
 #endif
-    sn74595_end_op(self);
+    snx4595_end_op(self);
 }
 
-void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
+void snx4595_write_blocking(snx4595_t *self, uint8_t *data, uint8_t len) {
     if (len > self->chain_length) {
         raise_error_msgf("data len %i larger than chain_len %i", len, self->chain_length);
     }
@@ -212,12 +212,12 @@ void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
         self->data[i] = data[i];
     }
     self->data = data;
-    sn74595_begin_op(self);
+    snx4595_begin_op(self);
     if (false) {
 #ifdef HAL_CAPS_SPI
     } else if (self->spi != NULL) {
         spi_write(self->spi, data, len);
-        sn74595_latch(self);
+        snx4595_latch(self);
 #endif
 #ifdef HAL_CAPS_PIO
     } else if (self->pio_config != NULL) {
@@ -230,48 +230,48 @@ void sn74595_write_blocking(sn74595_t *self, uint8_t *data, uint8_t len) {
             // should this be MSB or LSB?
             pdata |= (data[i] << (i * 8));
         }
-        sn74595_pio_write(self->pio_config->pio, self->pio_config->sm_inst, pdata);
+        snx4595_pio_write(self->pio_config->pio, self->pio_config->sm_inst, pdata);
 #endif
 #ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {
         for (i = 0; i < len; i++) {
-            _sn74595_write_byte(self, data[i]);
+            _snx4595_write_byte(self, data[i]);
         } 
     }
 #endif
-    sn74595_end_op(self);
+    snx4595_end_op(self);
 }
 
-void sn74595_set_clear(sn74595_t *self) {
+void snx4595_set_clear(snx4595_t *self) {
     // TODO: hardware clear is specified, else overwrite?
 }
 
-void sn74595_set_enabled(sn74595_t *self, bool input_enabled, bool output_enabled) {
+void snx4595_set_enabled(snx4595_t *self, bool input_enabled, bool output_enabled) {
     // TODO: hardware disable if set, else software lock?
 }
 
-sn74595_modes_t sn74595_get_mode(sn74595_t *self) {
+snx4595_modes_t snx4595_get_mode(snx4595_t *self) {
     if (false) {
         return 0;
 #ifdef HAL_CAPS_SPI
     } else if (self->spi != NULL) {
-        return SN74595_MODE_SPI;
+        return SNx4595_MODE_SPI;
 #endif
 #ifdef HAL_CAPS_GPIO
     } else if (self->pin_config != NULL) {
-        return SN74595_MODE_PINS;
+        return SNx4595_MODE_PINS;
 #endif
 #ifdef HAL_CAPS_PIO
     } else if (self->pio_config != NULL) {
-        return SN74595_MODE_PIO;
+        return SNx4595_MODE_PIO;
 #endif
     } else {
-        raise_error_msg("unable to determine SN74595_MODE");
-        return SN74595_MODE_UNKNOWN;
+        raise_error_msg("unable to determine SNx4595_MODE");
+        return SNx4595_MODE_UNKNOWN;
     }
 }
 
-void sn74595_dispose(sn74595_t *self) {
+void snx4595_dispose(snx4595_t *self) {
 #ifdef HAL_CAPS_SPI
     if (self->spi != NULL) {
         spi_dispose(self->spi);
@@ -307,19 +307,20 @@ bool __snx4595_pin_get_value(io_pin_t *pin) {
 }
 
 void __snx4595_pin_set_value(io_pin_t *pin, bool value) {
-    sn74595_t *self = (sn74595_t*)pin->parent;
-    uint8_t byte_pos = pin->pin_num / sn74595_PIN_COUNT;
-    uint8_t byte_pin = pin->pin_num % sn74595_PIN_COUNT;
-    uint8_t data = self->data[byte_pos];
+    snx4595_t *self = (snx4595_t*)pin->parent;
+    divmodu32_result_t divmod = divmodu32(pin->pin_num, SNx4595_PIN_COUNT);
+    // uint8_t byte_pos = pin->pin_num / SNx4595_PIN_COUNT;
+    // uint8_t byte_pin = pin->pin_num % SNx4595_PIN_COUNT;
+    uint8_t data = self->data[divmod.quotient];
     if (value) {
-        data |= 1 << byte_pin;
+        data |= 1 << divmod.remainder;
     } else {
-        data &= ~(1 << byte_pin);
-    }
-    if (self->pin_auto_update) {
-        sn74595_write_byte_blocking(self, data);
+        data &= ~(1 << divmod.remainder);
     }
     pin->last_value = value;
+    if (self->pin_auto_update) {
+        snx4595_write_byte_blocking(self, data);
+    }
 }
 
 io_dir_t __snx4595_pin_get_dir(io_pin_t *pin) {
@@ -354,13 +355,13 @@ void __snx4595_pin_set_drive(io_pin_t *pin, io_drive_t drive) {
     error(CODE_INVALID_ACTION, "snx4595 pin %i has no variable drive", pin->pin_num);
 }
 
-io_pin_t *sn74595_create_pin(sn74595_t *self, pin_number_t pin_num, bool active_high) {
+io_pin_t *snx4595_create_pin(snx4595_t *self, pin_number_t pin_num, bool active_high) {
     io_pin_t *pin = io_pin_create(self, pin_num, active_high);
-    sn74595_init_pin(self, pin, pin_num, active_high);
+    snx4595_init_pin(self, pin, pin_num, active_high);
     return pin;
 }
 
-code_t sn74595_init_pin(sn74595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
+code_t snx4595_init_pin(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
     pin->pin_num = pin_num;
     pin->parent = self;
     pin->active_high = active_high;

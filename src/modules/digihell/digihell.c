@@ -29,7 +29,7 @@ typedef struct
     bool is_idle;
 } gtr_source_t;
 
-sn74595_t shift_reg;
+snx4595_t shift_reg;
 dma_channel_t *dma;
 inst_num_t dma_ch;
 // dma_channel_config dma_cfg;
@@ -295,8 +295,8 @@ code_t digihell_init()
     gtr.sounds[1] = sound_init(&gtr.sound2);
     gtr.sounds[2] = sound_init(&gtr.sound3);
 
-    debug("creating sn74595...");
-    sn74595_init(&shift_reg,
+    debug("creating snx4595...");
+    snx4595_init(&shift_reg,
         board_claim_pin(sys.board, 6),
         board_claim_pin(sys.board, 7),
         board_claim_pin(sys.board, 14),

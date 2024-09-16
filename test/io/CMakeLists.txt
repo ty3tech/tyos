@@ -1,9 +1,9 @@
 
 
-add_executable(sn74595_test
-    sn74595_test.c
+add_executable(snx4595_test
+    snx4595_test.c
 )
-target_link_libraries(sn74595_test
+target_link_libraries(snx4595_test
     t3_io
     t3_lib_binn
 )

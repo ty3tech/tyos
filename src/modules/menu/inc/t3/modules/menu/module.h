@@ -7,7 +7,7 @@
 #include "t3/io/lcd.h"
 #include "t3/io/controls.h"
 #include "t3/log.h"
-#include "t3/io/sn74595.h"
+#include "t3/io/snx4595.h"
 #include "t3/sys/os.h"
 #include "t3/sys/messages.h"
 #include "t3/gui/menu.h"
@@ -25,7 +25,7 @@ typedef struct {
 typedef struct {
     module_t base;
     uart_t *comm_uart;
-    sn74595_t sr;
+    snx4595_t sr;
     rot_ctrl_t rot;
     lcd_t lcd;
     char buf[100];
