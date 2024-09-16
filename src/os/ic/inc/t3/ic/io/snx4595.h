@@ -23,10 +23,15 @@ typedef enum {
 } snx4595_mode_t;
 
 typedef struct {
+    // serial data input
     io_pin_t *ser;
+    // storage register clock
     io_pin_t *rclk;
+    // shift register clock
     io_pin_t *srclk;
+    // output enable
     io_pin_t *oe;
+    // shift register clear
     io_pin_t *srclr;
 } snx4595_pin_config_t;
 
@@ -58,7 +63,7 @@ typedef struct {
     // uint32_t baud_rate;
     bit_order_t bit_order;
     uint8_t pin_auto_update;
-    uint8_t *data;
+    byte_t *data;
 } snx4595_t;
 
 
