@@ -429,9 +429,19 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
     comm->send = send;
     comm->recv = recv;
 
+    if (comm->send == NULL && comm->recv == NULL) {
+        warn("module does not support syscomm");
+        return CODE_SUCCESS;
+    } else if (comm->send == NULL) {
+        warn("module does not support syscomm send");
+    } else if (comm->recv == NULL) {
+        warn("module does not support syscomm receive");
+    }
+    
     serializer_init(&__msg_serializer, &__serializer_data, sys.comm.recv, sys.comm.send);
 
     // TODO: sort out these options (non-async, IRQ, etc.)
+    
     // if (comm->use_irq_receive && comm->recv->irq_rx != NULL) {
     //     comm->use_irq_receive = try(irq_enable(sys.comm.recv->irq_rx));
         
@@ -451,16 +461,25 @@ code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, str
 
     __msg_serializer.is_async = true;
 
-    if (comm->use_irq_receive) {
-        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_RX, __on_syscomm_stream_rx, comm);
-        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_TX, __on_syscomm_stream_tx, comm);
-    } else {
-        event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field, NULL);
-        event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished, NULL);
-    }
+    if (comm->recv != NULL) {
+        if (comm->use_irq_receive) {
+            event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_RX, __on_syscomm_stream_rx, comm);
+        } else {
+            event_subscribe(&__msg_serializer.on_async_read_field, &__on_async_read_field, NULL);
+            event_subscribe(&__msg_serializer.on_job_finished, &__on_serializer_job_finished, NULL);
+        }
 
-    event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_ERROR, __on_syscomm_stream_error, comm);
-    event_manager_subscribe(&comm->send->events, &STREAM_EVENT_ERROR, __on_syscomm_stream_error, comm);
+        event_manager_subscribe(&comm->recv->events, &STREAM_EVENT_ERROR, __on_syscomm_stream_error, comm);
+    }
+    if (comm->send != NULL) {
+        if (comm->use_irq_receive) {
+            event_manager_subscribe(&comm->send->events, &STREAM_EVENT_TX, __on_syscomm_stream_tx, comm);
+        } else {
+
+        }
+
+        event_manager_subscribe(&comm->send->events, &STREAM_EVENT_ERROR, __on_syscomm_stream_error, comm);
+    }
 
     return CODE_SUCCESS;
 }

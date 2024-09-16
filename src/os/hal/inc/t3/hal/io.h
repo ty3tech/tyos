@@ -20,6 +20,15 @@ typedef enum {
 } io_pull_t;
 
 typedef enum {
+    IO_DRIVE_DEFAULT,
+    IO_DRIVE_MIN,
+    IO_DRIVE_WEAK,
+    IO_DRIVE_MEDIUM,
+    IO_DRIVE_STRONG,
+    IO_DRIVE_MAX,
+} io_drive_t;
+
+typedef enum {
     IO_DIR_IN = -1,
     IO_DIR_OUT = 1,
     IO_DIR_NONE = 0,
@@ -89,11 +98,16 @@ typedef struct __io_pin {
     pin_number_t pin_num;
     bool active_high;
     bool last_value;
-    io_dir_t dir;
-    io_pull_t pull;
-    io_pin_function_t func;
-    struct __io_pin *(*output_mode)(struct __io_pin *self, bool active_high, bool init_value);
-    struct __io_pin *(*input_mode)(struct __io_pin *self, bool active_high, io_pull_t pull);
+    // TODO: make props for other fields (dir, pull, func, etc)
+    prop(io_dir_t, __io_pin, dir);
+    // io_dir_t dir;
+    prop(io_pull_t, __io_pin, pull);
+    // io_pull_t pull;
+    prop(io_drive_t, __io_pin, drive);
+    prop(io_pin_function_t, __io_pin, func);
+    // io_pin_function_t func;
+    // code_t(*output_mode)(struct __io_pin *self, bool active_high, bool init_value);
+    // code_t(*input_mode)(struct __io_pin *self, bool active_high, io_pull_t pull);
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
 } io_pin_t;
@@ -102,16 +116,21 @@ typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
 #ifdef HAL_CAPS_GPIO
 
-extern void hal_io_pin_init(struct __io_pin *pin);
+extern void hal_io_pin_init(io_pin_t *pin);
 extern bool hal_io_pin_reserved(pin_number_t pin_num);
 extern void hal_io_pin_write(pin_number_t pin_num, bool value);
 extern bool hal_io_pin_read(pin_number_t pin_num);
 // extern void hal_io_pin_config(pin_number_t pin_num, io_dir_t dir, io_pull_t pull, bool value);
-extern void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir);
-extern code_t hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull);
-extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num);
-extern code_t hal_io_pin_set_function(io_pin_t *self, io_pin_function_t current_fx, io_pin_function_t new_fx);
-extern void hal_io_pin_deinit(pin_number_t pin_num);
+extern io_dir_t hal_io_pin_get_dir(io_pin_t *pin);
+extern void hal_io_pin_set_dir(io_pin_t *pin, io_dir_t dir);
+extern io_pull_t hal_io_pin_get_pull(io_pin_t *pin);
+extern void hal_io_pin_set_pull(io_pin_t *pin, io_pull_t pull);
+extern io_pin_function_t hal_io_pin_get_func(io_pin_t *pin);
+extern void hal_io_pin_set_func(io_pin_t *self, io_pin_function_t new_func);
+extern io_drive_t hal_io_get_def_drive();
+extern void hal_io_pin_set_drive(io_pin_t *self, io_drive_t drive);
+extern io_drive_t hal_io_pin_get_drive(io_pin_t *self);
+extern void hal_io_pin_deinit(io_pin_t *pin);
 
 
 

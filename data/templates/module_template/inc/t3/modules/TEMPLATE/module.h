@@ -1,5 +1,6 @@
 #pragma once
 
+#include "t3/core.h"
 #include "ids.h"
 #include "t3/log.h"
 #include "t3/sys/os.h"

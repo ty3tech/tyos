@@ -1,0 +1,22 @@
+#include "t3/modules/tests/snx4165_test/module.h"
+
+snx4165_test_module_t mod = { 
+    .base = { 
+        .id = SNx4165_TEST_ID_VAL, 
+        .start = NULL, 
+        .stop = NULL ,
+    } 
+};
+
+
+module_t *module_load() {
+    debug("loading snx4165_test_module %x", mod.base.id);
+    mod.base.impl = &mod;
+    mod.base.init = &snx4165_test_init;
+    mod.base.start = &snx4165_test_start;
+    mod.base.get_comm_streams = &snx4165_test_get_streams;
+    mod.base.stop = &snx4165_test_stop;
+    mod.base.update = &snx4165_test_update;
+    
+    return &mod.base;
+}

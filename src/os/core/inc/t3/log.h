@@ -6,6 +6,7 @@
 #include "t3/hal/log.h"
 #include "t3/core.h"
 #include "t3/events.h"
+#include "t3/hal/io.h"
 
 #ifdef HAL_CAPS_TIME
 #include "t3/time.h"
@@ -38,7 +39,7 @@ code_t error(code_t code, char *msg, ...);
 code_t log_fatal(log_writer_t *log, code_t code, char *msg, ...);
 code_t fatal(code_t code, char *msg, ...);
 
-char *bin(int b, unsigned char bits);
+char *bin(void *b, uint8_t bits, bit_order_t order);
 char *bin8(char b);
 
 #endif

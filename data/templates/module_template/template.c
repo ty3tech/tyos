@@ -14,10 +14,10 @@ code_t template_init() {
 
 code_t template_get_streams(stream_t **send, stream_t **recv) {
     // TODO: assign comm components to the provided stream refs
-    send = NULL;
-    recv = NULL;
-    
-    return CODE_SUCCESS;
+    *send = NULL;
+    *recv = NULL;
+
+    return CODE_UNIMPLEMENTED;
 }
 
 code_t template_start() {

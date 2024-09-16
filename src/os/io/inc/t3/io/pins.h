@@ -26,16 +26,18 @@ void io_pin_set_value(io_pin_t *self, bool value);
 bool io_pin_get_value(io_pin_t *self);
 bool io_pin_get_active(io_pin_t *self);
 void io_pin_set_active(io_pin_t *self, bool value);
+io_pin_t *io_pin_config_in(io_pin_t *self, io_pin_function_t function, io_pull_t pull, bool active_high);
+io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive_t drive, bool active_high, bool init_value);
 void io_pin_set_dir(io_pin_t *self, io_dir_t dir);
 void io_pin_set_pull(io_pin_t *self, io_pull_t pull);
+io_drive_t io_pin_get_drive(io_pin_t *self);
+void io_pin_set_drive(io_pin_t *self, io_drive_t drive);
 void io_pin_toggle(io_pin_t *self);
 bool io_pin_lock(pin_number_t pin_num);
 void io_pin_unlock(pin_number_t pin_num);
 bool io_pin_is_locked(pin_number_t pin_num);
 io_pin_function_t io_pin_get_function(pin_number_t pin_num);
 bool io_pin_set_function(io_pin_t *self, io_pin_function_t function);
-io_pin_t * io_pin_output(io_pin_t *self, bool active_high, bool init_value);
-io_pin_t * io_pin_input(io_pin_t *self, bool active_high, io_pull_t pull);
 void io_pin_dispose(io_pin_t *pin);
 
 //**** LED ****//

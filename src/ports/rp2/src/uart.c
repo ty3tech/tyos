@@ -530,7 +530,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     if (self->config.cts != NULL) {
         if (io_pin_set_function(self->config.cts, IO_PIN_FUNC_UART)) {
             debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
-            self->config.cts->input_mode(self->config.cts, false, IO_PULL_UP);
+            io_pin_config_in(self->config.cts, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
             use_cts = true;
         } else {
             error(CODE_ERROR, "failed to set CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
@@ -539,8 +539,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     if (self->config.rts != NULL) {
         if (io_pin_set_function(self->config.rts, IO_PIN_FUNC_UART)) {
             debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
-            self->config.rts->output_mode(self->config.rts, false, true);
-            io_pin_set_pull(self->config.rts, IO_PULL_UP);
+            io_pin_config_out(self->config.rts, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
             use_rts = true;
         } else {
             error(CODE_ERROR, "failed to set RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);

@@ -77,7 +77,7 @@ void __lcd_write_mode(lcd_t *self) {
         self->rw->value.set(self->rw, false);
 
         for (int i = 0; i < 7; i++) {
-            self->data_pins[i]->output_mode(self->data_pins[i], true, false);
+            io_pin_config_out(self->data_pins[i], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
         }
     }
 }
@@ -87,7 +87,7 @@ void __lcd_read_mode(lcd_t *self) {
         self->rw->value.set(self->rw, true);
 
         for (int i = 0; i < 7; i++) {
-            self->data_pins[i]->input_mode(self->data_pins[i], true, IO_PULL_FLOAT);
+            io_pin_config_in(self->data_pins[i], IO_PIN_FUNC_GPIO, IO_PULL_FLOAT, false);
         }
     }
 }
@@ -359,13 +359,14 @@ lcd_t *lcd_init_8pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_p
 lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d4, 
     io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only) {
     self->write_only = write_only;
-    self->en = en->output_mode(en, true, false);
-    self->rs = rs->output_mode(rs, false, false);
-    self->rw = rw != NULL ? rw->output_mode(rw, false, false) : NULL;
-    self->d4 = d4->output_mode(d4, true, false);
-    self->d5 = d5->output_mode(d5, true, false);
-    self->d6 = d6->output_mode(d6, true, false);
-    self->d7 = d7->output_mode(d7, true, false);
+    self->en = io_pin_config_out(en, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    self->rs = io_pin_config_out(rs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    self->rw = rw != NULL ? io_pin_config_out(rw, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false) : NULL;
+
+    self->d4 = io_pin_config_out(d4, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    self->d5 = io_pin_config_out(d5, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    self->d6 = io_pin_config_out(d6, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    self->d7 = io_pin_config_out(d7, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
     self->text.get = &__lcd_display_get_text;
     self->text.set = &lcd_write;
     self->bitmode = LCD_BITMODE_4;

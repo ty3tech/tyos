@@ -264,19 +264,51 @@ code_t fatal(code_t code, char *msg, ...) {
 }
 
 char bin_buf[LOG_DEF_BUFFER_SIZE];
-char *bin(int b, unsigned char bits) {
-    char end = bits - 1;
-    for (int i = end; i >= 0; i--) {
-        bin_buf[end - i] = (b & (1 << i)) > 0 ? '1' : '0';
+#define __BIN_DEF_SPACE_CHAR '|'
+
+char *bin(void *b, unsigned char bits, bit_order_t order) {
+    // TODO: add byte_order option? 
+    // TODO: add spacing/format option?
+    if (bits > LOG_DEF_BUFFER_SIZE) {
+        error(CODE_TRUNCATED, "bin buffer size %i is less than requested bits %i. result will be truncated.", LOG_DEF_BUFFER_SIZE, bits);
+        bits = LOG_DEF_BUFFER_SIZE;
+    } else if (bits == 0) {
+        error(CODE_INVALID_ARGS, "requested bits is 0, no bits to convert");
+        return NULL;
     }
 
-    bin_buf[bits] = 0;
+    byte_t *bytes = (byte_t*)b;
+        divmodu32_result_t divmod = divmodu32(bits, 8);
+
+    if (order == BIT_ORDER_MSB) {
+        for (int byte = 0; byte < divmod.quotient; byte++) {
+            for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
+                bin_buf[(byte * 9) + bit] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+            }
+            bytes += 1;
+            if (byte < divmod.quotient - 1) {
+                bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+            }
+        }
+    } else if (order == BIT_ORDER_LSB) {
+        for (int byte = 0; byte < divmod.quotient; byte++) {
+            for (int bit = (byte == divmod.quotient ? (7 - divmod.remainder) : 7); bit >= 0; bit--) {
+                bin_buf[(byte * 9) + (7 - bit)] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+            }
+            bytes += 1;
+            if (byte < divmod.quotient - 1) {
+                bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+            }
+        }
+    }
+
+    bin_buf[((bits / 8) * 9) - 1] = 0;
 
     return bin_buf;
 }
 
 char *bin8(char b) {
-    return bin(b, 8);
+    return bin(&b, 8, BIT_ORDER_LSB);
 }
 
 #endif

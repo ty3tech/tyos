@@ -130,25 +130,43 @@ sn74595_t *sn74595_create_spi(spi_t *spi, size_t chain_length) {
 #endif
 
 #ifdef HAL_CAPS_GPIO
-sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, io_pin_t *oe, size_t chain_length) {
+sn74595_t *sn74595_create(io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, 
+    io_pin_t *oe, size_t chain_length) {
     sn74595_t *self = (sn74595_t*)talloc(sizeof(sn74595_t));
     sn74595_init(self, ser, srclk, rclk, srclr, oe, chain_length);
     return self;
 }
 
-sn74595_t *sn74595_init(sn74595_t *self, io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, io_pin_t *srclr, io_pin_t *oe, size_t chain_length) {
-    if (chain_length < 1) {
-        raise_error_msg("chain_length must be at least 1");
+code_t sn74595_init(sn74595_t *self, io_pin_t *ser, io_pin_t *srclk, io_pin_t *rclk, 
+    io_pin_t *srclr, io_pin_t *oe, size_t chain_length) {
+    validate(chain_length > 0);
+    validate(rclk != NULL);
+    validate(ser != NULL);
+
+    sn74595_pin_config_t *cfg = (sn74595_pin_config_t*)mem.alloc0(sizeof(sn74595_pin_config_t));
+    
+    cfg->rclk = rclk; // shift reg clock
+    cfg->ser = ser; // shift trigger
+    cfg->srclk = srclk; // main clock
+    cfg->oe = oe;
+    cfg->srclr = srclr;
+
+    // required pins
+    io_pin_config_out(rclk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    io_pin_config_out(ser, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+
+    if (srclk != NULL) {
+        // clk pins can be tied together
+        io_pin_config_out(srclk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
     }
 
-    sn74595_pin_config_t *cfg = (sn74595_pin_config_t*)talloc(sizeof(sn74595_pin_config_t));
-    cfg->rclk = rclk->output_mode(rclk, true, false);
-    cfg->ser = ser->output_mode(ser, true, false);
-    // clk pins can be tied together
-    cfg->srclk = srclk->output_mode(srclk, true, false);
     // optional pins, can be tied high/low
-    cfg->oe = oe != NULL ? oe->output_mode(oe, false, false) : NULL;
-    cfg->srclr = srclr != NULL ? srclr->output_mode(srclr, false, false) : NULL;
+    if (oe != NULL) {
+        io_pin_config_out(oe, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    }
+    if (srclr != NULL) {
+        io_pin_config_out(srclr, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    }
 
     self->pin_config = cfg;
     self->pin_auto_update = true;
@@ -160,7 +178,7 @@ sn74595_t *sn74595_init(sn74595_t *self, io_pin_t *ser, io_pin_t *srclk, io_pin_
     self->chain_length = chain_length;
     self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_length);
 
-    return self;
+    return CODE_SUCCESS;
 }
 #endif
 
@@ -305,6 +323,15 @@ void __sn74595_pin_set_value(io_pin_t *pin, bool value) {
     }
 }
 
+io_dir_t __sn74595_pin_get_dir(io_pin_t *self) {
+    return IO_DIR_OUT;
+}
+
+void __sn74595_pin_set_dir(io_pin_t *self, io_dir_t dir) {
+    error(CODE_INVALID_ACTION, "SN74595 pin[%i] can only be output_mode", self->pin_num);
+}
+
+
 io_pin_t *__pin_output_mode(io_pin_t *self, bool active_high, bool init_value) {
     // stub to satisfy interface, can only be output mode
     self->active_high = active_high;
@@ -321,8 +348,10 @@ io_pin_t *sn74595_get_pin(sn74595_t *self, pin_number_t pin_num, bool active_hig
     io_pin_t *pin = io_pin_create(self, pin_num, active_high);
     pin->value.get = &__sn74595_pin_get_value;
     pin->value.set = &__sn74595_pin_set_value;
-    pin->output_mode = &__pin_output_mode;
-    pin->input_mode = &__pin_input_mode;
+    pin->dir.get = __sn74595_pin_get_dir;
+    pin->dir.set = __sn74595_pin_set_dir;
+    // pin->output_mode = &__pin_output_mode;
+    // pin->input_mode = &__pin_input_mode;
     return pin;
 }
 #endif

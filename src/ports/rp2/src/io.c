@@ -7,6 +7,18 @@ bool __io_dir_convert(io_dir_t io_dir) {
     return io_dir == IO_DIR_OUT;
 }
 
+// 1 for out, 0 for in
+io_dir_t __gpio_dir_convert(uint dir) {
+    if (dir == 1) {
+        return IO_DIR_OUT;
+    } else if (dir == 0) {
+        return IO_DIR_IN;
+    } else {
+        // unknown state, raise here?
+        return IO_DIR_NONE;
+    }
+}
+
 io_dir_t __pico_dir_convert(bool pico_dir) {
     return pico_dir ? IO_DIR_OUT : IO_DIR_IN;
 }
@@ -47,6 +59,45 @@ gpio_function_t __convert_io_pin_function(io_pin_function_t pin_fx) {
     }
 }
 
+// enum gpio_drive_strength {
+//     GPIO_DRIVE_STRENGTH_2MA = 0, ///< 2 mA nominal drive strength
+//     GPIO_DRIVE_STRENGTH_4MA = 1, ///< 4 mA nominal drive strength
+//     GPIO_DRIVE_STRENGTH_8MA = 2, ///< 8 mA nominal drive strength
+//     GPIO_DRIVE_STRENGTH_12MA = 3 ///< 12 mA nominal drive strength
+// };
+// rp2040 default drive_strength is 4mA
+enum gpio_drive_strength __convert_io_drive(io_drive_t drive) {
+    switch (drive) {
+        case IO_DRIVE_MIN:
+        case IO_DRIVE_WEAK:
+            return GPIO_DRIVE_STRENGTH_2MA;
+        case IO_DRIVE_MEDIUM:
+        case IO_DRIVE_DEFAULT:
+            return GPIO_DRIVE_STRENGTH_4MA;
+        case IO_DRIVE_STRONG:
+            return GPIO_DRIVE_STRENGTH_8MA;
+        case IO_DRIVE_MAX:
+            return GPIO_DRIVE_STRENGTH_12MA;
+        default:
+            return GPIO_DRIVE_STRENGTH_2MA;
+    }
+}
+
+io_drive_t __convert_gpio_drive_strength(enum gpio_drive_strength drive) {
+    switch (drive) {
+        case GPIO_DRIVE_STRENGTH_2MA:
+            return IO_DRIVE_MIN;
+        case GPIO_DRIVE_STRENGTH_4MA:
+            return IO_DRIVE_MEDIUM;
+        case GPIO_DRIVE_STRENGTH_8MA:
+            return IO_DRIVE_STRONG;
+        case GPIO_DRIVE_STRENGTH_12MA:
+            return IO_DRIVE_MAX;
+        default:
+            return IO_DRIVE_DEFAULT;
+    }
+}
+
 io_pin_function_t __convert_gpio_function(gpio_function_t gpio_fx) {
     switch (gpio_fx) {
         case GPIO_FUNC_UART:
@@ -72,17 +123,17 @@ io_pin_function_t __convert_gpio_function(gpio_function_t gpio_fx) {
 }
 
 
-
 bool hal_io_pin_reserved(pin_number_t pin_num) {
     if (pin_num >= 23 && pin_num < 26) {
         // these pins are reserved for internal board functions
         return true;
     }
 
-    if (pin_num == 12 || pin_num == 13) {
-        // these pins are reserved for UART
-        return true;
-    }
+    // TODO: modules need to be able to reserve pins for their own use via config
+    // if (pin_num == 12 || pin_num == 13) {
+    //     // these pins are reserved for UART
+    //     return true;
+    // }
 
 #ifndef INIT_UART
     // don't init 0/1 as they are used for UART debugging
@@ -124,54 +175,74 @@ bool hal_io_pin_read(pin_number_t pin_num) {
     return gpio_get(pin_num);
 }
 
+io_dir_t hal_io_pin_get_dir(io_pin_t *pin) {
+    return __gpio_dir_convert(gpio_get_dir(pin->pin_num));
+}
 
-void hal_io_pin_set_dir(pin_number_t pin_num, io_dir_t dir) {
+void hal_io_pin_set_dir(io_pin_t *pin, io_dir_t dir) {
     bool pico_dir = __io_dir_convert(dir);
+    gpio_set_dir(pin->pin_num, pico_dir);
 
-    if (!gpio_get_dir(pin_num) != pico_dir) {
-        // TODO: make this optional? adds overhead and can be the users responsibility
-        gpio_set_dir(pin_num, pico_dir);
-    }
+    // if (!gpio_get_dir(pin->pin_num) != pico_dir) {
+    //     // TODO: make this optional? adds overhead and can be the users responsibility
+    // }
 }
 
-code_t hal_io_pin_set_pull(pin_number_t pin_num, io_pull_t pull) {
-    if (pull == IO_PULL_UP) { // && !gpio_is_pulled_up(pin_num)) {
-        gpio_pull_up(pin_num);
-    } else if (pull == IO_PULL_DOWN) { // && !gpio_is_pulled_down(pin_num)) {
-        gpio_pull_down(pin_num);
-    } else if (pull == IO_PULL_FLOAT) {
-        gpio_set_pulls(pin_num, true, true);
-    } else if (pull == IO_PULL_NONE) {
-        gpio_disable_pulls(pin_num);
+io_pull_t hal_io_pin_get_pull(io_pin_t *pin) {
+    if (gpio_is_pulled_up(pin->pin_num) && gpio_is_pulled_down(pin->pin_num)) {
+        return IO_PULL_FLOAT;
+    } else if (gpio_is_pulled_up(pin->pin_num)) {
+        return IO_PULL_UP;
+    } else if (gpio_is_pulled_down(pin->pin_num)) {
+        return IO_PULL_DOWN;
     } else {
-        return error(CODE_UNIMPLEMENTED, "pull %i not supported on RP2040", pull);
+        return IO_PULL_NONE;
     }
-
-    return CODE_SUCCESS;
 }
 
-extern io_pin_function_t hal_io_pin_get_function(pin_number_t pin_num) {
-    gpio_function_t gpio_fx = gpio_get_function(pin_num);
+void hal_io_pin_set_pull(io_pin_t *pin, io_pull_t pull) {
+    if (pull == IO_PULL_UP) { // && !gpio_is_pulled_up(pin_num)) {
+        gpio_pull_up(pin->pin_num);
+    } else if (pull == IO_PULL_DOWN) { // && !gpio_is_pulled_down(pin_num)) {
+        gpio_pull_down(pin->pin_num);
+    } else if (pull == IO_PULL_FLOAT) {
+        gpio_set_pulls(pin->pin_num, true, true);
+    } else if (pull == IO_PULL_NONE) {
+        gpio_disable_pulls(pin->pin_num);
+    } else {
+        error(CODE_UNIMPLEMENTED, "pull %i not supported on RP2040", pull);
+    }
+}
+
+void hal_io_pin_set_drive(io_pin_t *pin, io_drive_t drive) {
+    gpio_set_drive_strength(pin->pin_num, __convert_io_drive(drive));
+}
+
+io_drive_t hal_io_get_def_drive() {
+    return IO_DRIVE_MEDIUM;
+}
+
+io_drive_t hal_io_pin_get_drive(io_pin_t *pin) {
+    return __convert_gpio_drive_strength(gpio_get_drive_strength(pin->pin_num));
+}
+
+extern io_pin_function_t hal_io_pin_get_func(io_pin_t *pin) {
+    gpio_function_t gpio_fx = gpio_get_function(pin->pin_num);
     return __convert_gpio_function(gpio_fx);
 }
 
-code_t hal_io_pin_set_function(io_pin_t *self, io_pin_function_t current_fx, io_pin_function_t new_fx) {
-    gpio_function_t gpio_fx = __convert_io_pin_function(new_fx);
+void hal_io_pin_set_func(io_pin_t *pin, io_pin_function_t new_func) {
+    gpio_function_t gpio_fx = __convert_io_pin_function(new_func);
 
     if (gpio_fx == GPIO_FUNC_NULL) {
-        return CODE_INVALID_PARAM;
+        hal_io_pin_deinit(pin);
     } else {
-        if (current_fx != IO_PIN_FUNC_DEFAULT) {
-            hal_io_pin_deinit(self->pin_num);
-        }
-        gpio_set_function(self->pin_num, gpio_fx);
-
-        return CODE_SUCCESS;
+        gpio_set_function(pin->pin_num, gpio_fx);
     }
 }
 
-void hal_io_pin_deinit(pin_number_t pin_num) {
-    gpio_deinit(pin_num);
+void hal_io_pin_deinit(io_pin_t *pin) {
+    gpio_deinit(pin->pin_num);
 }
 
 static uint32_t __translate_irq_flags(irq_flags_tr irq_flags) {

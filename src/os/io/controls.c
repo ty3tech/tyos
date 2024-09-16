@@ -161,7 +161,7 @@ btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use
     self->is_pressed.owner = self;
     self->is_pressed.invoke = &__btn_get_pressed;
 
-    io_pin_input(self->input, active_high, IO_PULL_UP);
+    io_pin_config_in(self->input, IO_PIN_FUNC_GPIO, IO_PULL_UP, active_high);
 
     event_init(&self->on_pressed);
     event_init(&self->on_released);
@@ -269,8 +269,8 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, b
     self->a = a;
     self->b = b;
     
-    io_pin_input(self->a, true, IO_PULL_UP);
-    io_pin_input(self->b, true, IO_PULL_UP);
+    io_pin_config_in(self->a, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
+    io_pin_config_in(self->b, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
     // self->dir = self->a->value.get(self->a);
 
     __ctrl_reg(&self->base);
