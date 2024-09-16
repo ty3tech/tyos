@@ -120,7 +120,7 @@ code_t snx4165_test_update() {
     // }
 
 
-    debug("snx4165 byte: 0b|%s", bin(b, (chain_len * 8), BIT_ORDER_LSB));
+    debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, bin(b, (chain_len * 8), BYTE_ORDER_MSB, BIT_ORDER_LSB));
 
     sleep_ms(10);
 

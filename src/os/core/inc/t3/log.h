@@ -39,7 +39,7 @@ code_t error(code_t code, char *msg, ...);
 code_t log_fatal(log_writer_t *log, code_t code, char *msg, ...);
 code_t fatal(code_t code, char *msg, ...);
 
-char *bin(void *b, uint8_t bits, bit_order_t order);
+char *bin(void *b, uint8_t bits, byte_order_t byte_order, bit_order_t bit_order);
 char *bin8(char b);
 
 #endif

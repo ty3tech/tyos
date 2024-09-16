@@ -266,7 +266,7 @@ code_t fatal(code_t code, char *msg, ...) {
 char bin_buf[LOG_DEF_BUFFER_SIZE];
 #define __BIN_DEF_SPACE_CHAR '|'
 
-char *bin(void *b, unsigned char bits, bit_order_t order) {
+char *bin(void *b, unsigned char bits, byte_order_t byte_order, bit_order_t bit_order) {
     // TODO: add byte_order option? 
     // TODO: add spacing/format option?
     if (bits > LOG_DEF_BUFFER_SIZE) {
@@ -280,26 +280,53 @@ char *bin(void *b, unsigned char bits, bit_order_t order) {
     byte_t *bytes = (byte_t*)b;
         divmodu32_result_t divmod = divmodu32(bits, 8);
 
-    if (order == BIT_ORDER_MSB) {
-        for (int byte = 0; byte < divmod.quotient; byte++) {
-            for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
-                bin_buf[(byte * 9) + bit] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+    if (byte_order == BYTE_ORDER_LSB) {
+        if (bit_order == BIT_ORDER_MSB) {
+            for (int byte = 0; byte < divmod.quotient; byte++) {
+                for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
+                    bin_buf[(byte * 9) + bit] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+                }
+                bytes += 1;
+                if (byte < divmod.quotient - 1) {
+                    bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+                }
             }
-            bytes += 1;
-            if (byte < divmod.quotient - 1) {
-                bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+        } else if (bit_order == BIT_ORDER_LSB) {
+            for (int byte = 0; byte < divmod.quotient; byte++) {
+                for (int bit = (byte == divmod.quotient ? (7 - divmod.remainder) : 7); bit >= 0; bit--) {
+                    bin_buf[(byte * 9) + (7 - bit)] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+                }
+                bytes += 1;
+                if (byte < divmod.quotient - 1) {
+                    bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+                }
             }
         }
-    } else if (order == BIT_ORDER_LSB) {
-        for (int byte = 0; byte < divmod.quotient; byte++) {
-            for (int bit = (byte == divmod.quotient ? (7 - divmod.remainder) : 7); bit >= 0; bit--) {
-                bin_buf[(byte * 9) + (7 - bit)] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+    } else if (byte_order == BYTE_ORDER_MSB) {
+        if (bit_order == BIT_ORDER_MSB) {
+            for (int byte = divmod.quotient - 1; byte >= 0; byte--) {
+                for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
+                    bin_buf[(byte * 9) + bit] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+                }
+                bytes += 1;
+                if (byte < divmod.quotient - 1) {
+                    bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+                }
             }
-            bytes += 1;
-            if (byte < divmod.quotient - 1) {
-                bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+        } else if (bit_order == BIT_ORDER_LSB) {
+            for (int byte = divmod.quotient - 1; byte >= 0; byte--) {
+                for (int bit = (byte == divmod.quotient ? (7 - divmod.remainder) : 7); bit >= 0; bit--) {
+                    bin_buf[(byte * 9) + (7 - bit)] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+                }
+                bytes += 1;
+                if (byte < divmod.quotient - 1) {
+                    bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+                }
             }
         }
+    } else {
+        error(CODE_INVALID_ARGS, "invalid byte order %i", byte_order);
+        return NULL;
     }
 
     bin_buf[((bits / 8) * 9) - 1] = 0;
@@ -308,7 +335,7 @@ char *bin(void *b, unsigned char bits, bit_order_t order) {
 }
 
 char *bin8(char b) {
-    return bin(&b, 8, BIT_ORDER_LSB);
+    return bin(&b, 8, BYTE_ORDER_MSB, BIT_ORDER_LSB);
 }
 
 #endif

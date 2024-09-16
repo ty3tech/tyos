@@ -62,6 +62,7 @@ typedef struct {
     snx4_chain_len_t chain_length;
     // uint32_t baud_rate;
     bit_order_t bit_order;
+    byte_order_t byte_order;
     uint8_t pin_auto_update;
     byte_t *data;
 } snx4595_t;

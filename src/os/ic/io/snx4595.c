@@ -25,10 +25,9 @@ static void __snx4595_clock(snx4595_t *self){
         } else {
             // clks are tied togetner srclk is always one pulse ahead of rclk
             // this means we need an extra clk pulse here 
-            io_pin_t *clk = self->config.pins.srclk != NULL ? self->config.pins.srclk : self->config.pins.rclk;
-            clk->value.set(clk, false);
-            clk->value.set(clk, true);
-            clk->value.set(clk, false);
+            clk = self->config.pins.srclk != NULL ? self->config.pins.srclk : self->config.pins.rclk;
+            // clk->value.set(clk, true);
+            // clk->value.set(clk, false);
         }
         
         // clk->value.set(clk, false);
@@ -55,8 +54,8 @@ static void __snx4595_latch(snx4595_t *self) {
             // clks are tied togetner srclk is always one pulse ahead of rclk
             // this means we need an extra clk pulse here 
             clk = self->config.pins.rclk != NULL ? self->config.pins.rclk : self->config.pins.srclk;
-            clk->value.set(clk, true);
-            clk->value.set(clk, false);
+            // clk->value.set(clk, true);
+            // clk->value.set(clk, false);
         }
         clk->value.set(clk, true);
         clk->value.set(clk, false);
@@ -105,9 +104,11 @@ static void __snx4595_begin_op(snx4595_t *self) {
             self->config.pins.oe->value.set(self->config.pins.oe, false);
         }
 
-        if (self->config.pins.srclk == NULL || self->config.pins.rclk == NULL) {
-            __snx4595_clock(self);
-        }
+        // if (self->config.pins.srclk == NULL || self->config.pins.rclk == NULL) {
+        //     io_pin_t *clk = self->config.pins.rclk != NULL ? self->config.pins.rclk : self->config.pins.srclk;
+        //     clk->value.set(clk, true);
+        //     clk->value.set(clk, false);
+        // }
     }
 #endif
 }
@@ -211,6 +212,7 @@ code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain
     self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_len);
     self->pin_auto_update = true;
     self->bit_order = BIT_ORDER_LSB;
+    self->byte_order = BYTE_ORDER_MSB;
 
     if (mode == SNx4595_MODE_SPI) {
         if (config.spi == NULL) {
@@ -291,9 +293,15 @@ void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len) {
 #endif
 #ifdef HAL_CAPS_GPIO
     } else if (self->mode == SNx4595_MODE_PINS) {
-        for (i = 0; i < len; i++) {
-            __snx4595_write_byte(self, data[i]);
-        } 
+        if (self->byte_order == BYTE_ORDER_MSB) {
+            for (i = 0; i < len; i++) {
+                __snx4595_write_byte(self, data[i]);
+            }
+        } else {
+            for (i = len - 1; i >= 0; i--) {
+                __snx4595_write_byte(self, data[i]);
+            }
+        }
     }
 #endif
     __snx4595_end_op(self);

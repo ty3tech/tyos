@@ -35,6 +35,7 @@ typedef struct {
     snx4165_mode_t mode;
     snx4_chain_len_t chain_length;
     bit_order_t bit_order;
+    byte_order_t byte_order;
     snx4165_config_t config;
 } snx4165_t;
 

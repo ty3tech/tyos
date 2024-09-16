@@ -9,6 +9,7 @@ static byte_t __read_cache[SNx4165_MAX_CHAIN_LEN];
 code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, snx4_chain_len_t chain_length, snx4165_config_t config) {
     self->mode = mode;
     self->bit_order = BIT_ORDER_LSB;
+    self->byte_order = BYTE_ORDER_MSB;
     self->chain_length = chain_length;
     self->config = config;
 
@@ -67,31 +68,46 @@ static bool __snx4165_pins_read_bit(snx4165_t *self) {
     return b;
 }
 
+static void __snx4165_pins_read_bits(snx4165_t *self, byte_t *byte) {
+    static bool bit;
+    (*byte) = 0; // clear all bits so we can or in the new bits
+    for (uint8_t i = 0; i < SNx4165_PIN_COUNT; i++) {
+        bit = __snx4165_pins_read_bit(self);
+        // bit order is read in reverse, from pin H->A. This is the default behavior of the 74165
+        // therefore if the assumption is that pin A represents LSB, and pin H represents MSB,
+        // to produce an LSB byte, we need to shift the bit to the left by 7-i, 
+        // and for an MSB byte, we need to shift the bit to the right by i
+        if (self->bit_order == BIT_ORDER_LSB) {
+            (*byte) |= (bit << (7 - i));
+        } else if (self->bit_order == BIT_ORDER_MSB) {
+            (*byte) |= (bit << (i));
+        } else {
+            error(CODE_INVALID_PARAM, "invalid snx4165 bit order: %i", self->bit_order);
+        }
+    }
+}
+
 static code_t __snx4165_pins_read(snx4165_t *self, void *out_data, snx4_chain_len_t len) {
     validate(len > 0 && len <= self->chain_length);
     
     bool bit;
-    byte_t *byte = out_data;
     __snx4165_pins_load(self);
     __snx4165_pins_shift(self);
 
-    for (len_t l = 0; l < len; l++) {
-        (*byte) = 0; // clear all bits so we can or in the new bits
-
-        for (uint8_t i = 0; i < SNx4165_PIN_COUNT; i++) {
-            bit = __snx4165_pins_read_bit(self);
-            // bit order is read in reverse, from pin H->A. This is the default behavior of the 74165
-            // therefore if the assumption is that pin A represents LSB, and pin H represents MSB,
-            // to produce an LSB byte, we need to shift the bit to the left by 7-i, 
-            // and for an MSB byte, we need to shift the bit to the right by i
-            if (self->bit_order == BIT_ORDER_LSB) {
-                (*byte) |= (bit << (7 - i));
-            } else {
-                (*byte) |= (bit << (i));
-            }
+    if (self->byte_order == BYTE_ORDER_LSB) {
+        byte_t *byte = out_data;
+        for (len_t l = 0; l < len; l++) {
+            __snx4165_pins_read_bits(self, byte);
+            byte++;
         }
-
-        byte += 1;
+    } else if (self->byte_order == BYTE_ORDER_MSB) {
+        byte_t *byte = out_data + (len - 1);
+        for (int l = len; l >= 0; l--) {
+            __snx4165_pins_read_bits(self, byte);
+            byte--;
+        }
+    } else {
+        return error(CODE_INVALID_PARAM, "invalid snx4165 byte order: %i", self->byte_order);
     }
 
     io_pin_set_active(self->config.pins.clk, false);
