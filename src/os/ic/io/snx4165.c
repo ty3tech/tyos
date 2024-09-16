@@ -3,12 +3,14 @@
 #include "t3/log.h"
 
 
+static byte_t __read_cache[SNx4165_MAX_CHAIN_LEN];
+
+
 code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, len_t chain_length, snx4165_config_t config) {
     self->mode = mode;
     self->bit_order = BIT_ORDER_LSB;
     self->chain_length = chain_length;
     self->config = config;
-    self->data = (byte_t*)mem.alloc0(sizeof(byte_t) * chain_length);
 
     if (self->mode == SNx4165_MODE_PINS) {
         // retain active_high setting for clk since it can vary between clk, and clk_inh
@@ -76,7 +78,7 @@ static code_t __snx4165_pins_read(snx4165_t *self, void *out_data, len_t len) {
     for (len_t l = 0; l < len; l++) {
         (*byte) = 0; // clear all bits so we can or in the new bits
 
-        for (uint8_t i = 0; i < 8; i++) {
+        for (uint8_t i = 0; i < SNx4165_PIN_COUNT; i++) {
             bit = __snx4165_pins_read_bit(self);
             // bit order is read in reverse, from pin H->A. This is the default behavior of the 74165
             // therefore if the assumption is that pin A represents LSB, and pin H represents MSB,
@@ -135,45 +137,72 @@ code_t snx4165_read(snx4165_t *self, void *out_data, len_t len) {
 
 
 //======== PIN_FUNCTIONS ========//
-// bool __snx4165_pin_get_value(io_pin_t *pin) {
-//     sn74595_t *self = (sn74595_t*)pin->parent;
-//     uint8_t byte_pos = pin->pin_num / sn74595_PIN_COUNT;
-//     uint8_t byte_pin = pin->pin_num % sn74595_PIN_COUNT;
-//     return (self->data[byte_pos] & (1 << byte_pin)) == (1 << byte_pin);
-// }
+bool __snx4165_pin_get_value(io_pin_t *pin) {
+    snx4165_t *self = (snx4165_t*)pin->parent;
+    divmodu32_result_t divmod = divmodu32(pin->pin_num, SNx4165_PIN_COUNT);
+    snx4165_read(self, __read_cache, divmod.quotient + 1);
+    pin->last_value = (__read_cache[divmod.quotient] & (1 << divmod.remainder)) > 0;
+    return pin->last_value;
+}
 
-// void __snx4165_pin_set_value(io_pin_t *pin, bool value) {
-//     sn74595_t *self = (sn74595_t*)pin->parent;
-//     uint8_t byte_pos = pin->pin_num / sn74595_PIN_COUNT;
-//     uint8_t byte_pin = pin->pin_num % sn74595_PIN_COUNT;
-//     uint8_t data = self->data[byte_pos];
-//     if (value) {
-//         data |= 1 << byte_pin;
-//     } else {
-//         data &= ~(1 << byte_pin);
-//     }
-//     if (self->pin_auto_update) {
-//         sn74595_write_byte_blocking(self, data);
-//     }
-// }
+void __snx4165_pin_set_value(io_pin_t *pin, bool value) {
+    error(CODE_READ_ONLY, "snx4165 pin[%i] is read only", pin->pin_num);
+}
 
-// code_t __pin_output_mode(io_pin_t *self, bool active_high, bool init_value) {
-//     // stub to satisfy interface, can only be output mode
-//     error(CODE_INVALID_ACTION, "snx4165 pin[%i] can only be input", self->pin_num);
-//     self->active_high = active_high;
-//     self->value.set(self, init_value);
-//     return self;
-// }
+io_dir_t __snx4165_pin_get_dir(io_pin_t *pin) {
+    return IO_DIR_IN;
+}
 
-// io_pin_t *__pin_input_mode(io_pin_t *self, bool active_high, io_pull_t pull) {
-//     return self;
-// }
+void __snx4165_pin_set_dir(io_pin_t *pin, io_dir_t dir) {
+    error(CODE_INVALID_ACTION, "snx4165 pin %i is read only", pin->pin_num);
+}
 
-// io_pin_t *sn74595_get_pin(snx4165_t *self, pin_number_t pin_num, bool active_high) {
-//     io_pin_t *pin = io_pin_create(self, pin_num, active_high);
-//     pin->value.get = &__sn74595_pin_get_value;
-//     pin->value.set = &__sn74595_pin_set_value;
-//     pin->output_mode = &__pin_output_mode;
-//     pin->input_mode = &__pin_input_mode;
-//     return pin;
-// }
+io_pin_function_t __snx4165_pin_get_func(io_pin_t *pin) {
+    return IO_PIN_FUNC_GPIO;
+}
+
+void __snx4165_pin_set_func(io_pin_t *pin, io_pin_function_t func) {
+    error(CODE_INVALID_ACTION, "snx4165 pin %i is read only and only usable as GPIO", pin->pin_num);
+}
+
+io_pull_t __snx4165_pin_get_pull(io_pin_t *pin) {
+    return IO_PULL_NONE;
+}
+
+void __snx4165_pin_set_pull(io_pin_t *pin, io_pull_t pull) {
+    error(CODE_INVALID_ACTION, "snx4165 pin %i has no pull resistors", pin->pin_num);
+}
+
+io_drive_t __snx4165_pin_get_drive(io_pin_t *pin) {
+    return IO_DRIVE_DEFAULT;
+}
+
+void __snx4165_pin_set_drive(io_pin_t *pin, io_drive_t drive) {
+    error(CODE_INVALID_ACTION, "snx4165 pin %i is read only", pin->pin_num);
+}
+
+void __snx4165_pin_set_active(io_pin_t *pin, bool active) {
+    error(CODE_INVALID_ACTION, "snx4165 pin %i is read only", pin->pin_num);
+}
+
+io_pin_t *snx4165_create_pin(snx4165_t *self, pin_number_t pin_num, bool active_high) {
+    io_pin_t *pin = io_pin_create(self, pin_num, active_high);
+    pin->pin_num = pin_num;
+    pin->parent = self;
+    pin->active_high = active_high;
+    pin->board = NULL;
+    // PROPS
+    pin->value.get = __snx4165_pin_get_value;
+    pin->value.set = __snx4165_pin_set_value;
+    pin->dir.get = __snx4165_pin_get_dir;
+    pin->dir.set = __snx4165_pin_set_dir;
+    pin->func.get = __snx4165_pin_get_func;
+    pin->func.set = __snx4165_pin_set_func;
+    pin->pull.get = __snx4165_pin_get_pull;
+    pin->pull.set = __snx4165_pin_set_pull;
+    pin->drive.get = __snx4165_pin_get_drive;
+    pin->drive.set = __snx4165_pin_set_drive;
+    pin->is_active.get = io_pin_get_active;
+    pin->is_active.set = __snx4165_pin_set_active;
+    return pin;
+}

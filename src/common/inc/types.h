@@ -212,6 +212,8 @@ typedef enum {
     CODE_PORT_ERROR,
     // GUI errors
     CODE_OUT_OF_BOUNDS,
+    CODE_READ_ONLY,
+    CODE_WRITE_ONLY,
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes

@@ -5,6 +5,10 @@
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
 
+#define SNx4165_PIN_COUNT 8
+// TODO: find out what this is
+#define SNx4165_MAX_CHAIN_LEN 4
+
 typedef enum {
     SNx4165_MODE_UNKNOWN,
     SNx4165_MODE_PINS,
@@ -31,10 +35,10 @@ typedef struct {
     len_t chain_length;
     bit_order_t bit_order;
     snx4165_config_t config;
-    byte_t *data;
 } snx4165_t;
 
 
 code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, len_t chain_length, snx4165_config_t config);
 byte_t snx4165_read_byte(snx4165_t *self);
 code_t snx4165_read(snx4165_t *self, void *out_data, len_t len);
+io_pin_t *snx4165_create_pin(snx4165_t *self, pin_number_t pin_num, bool active_high);

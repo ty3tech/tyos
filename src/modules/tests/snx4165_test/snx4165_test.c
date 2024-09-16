@@ -3,11 +3,16 @@
 
 
 snx4165_t snx4165;
-io_pin_t *test_pin1;
-io_pin_t *test_pin2;
+io_pin_t *pin1_out;
+io_pin_t *pin2_out;
 len_t chain_len = 2;
 time_base_t elapsed_time = 0;
 time_base_t prev = 0;
+
+io_pin_t *pin1_in;
+io_pin_t *pin2_in;
+bool pin1_was_active = false;
+bool pin2_was_active = false;
 
 static void __init_comm() {
     // TODO: init comm components, messages, etc.
@@ -18,10 +23,10 @@ code_t snx4165_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     __init_comm();
 
-    test_pin1 = board_claim_pin(sys.board, 26);
-    test_pin2 = board_claim_pin(sys.board, 27);
-    io_pin_config_out(test_pin1, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
-    io_pin_config_out(test_pin2, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    pin1_out = board_claim_pin(sys.board, 26);
+    pin2_out = board_claim_pin(sys.board, 27);
+    io_pin_config_out(pin1_out, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    io_pin_config_out(pin2_out, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
     
     snx4165_init(&snx4165, SNx4165_MODE_PINS, chain_len, (snx4165_config_t) {
         .spi = NULL,
@@ -32,6 +37,9 @@ code_t snx4165_test_init() {
             .qh = board_claim_pin(sys.board, 13),
         }
     });
+
+    pin1_in = snx4165_create_pin(&snx4165, 1, true);
+    pin2_in = snx4165_create_pin(&snx4165, 10, true);
     
     return CODE_SUCCESS;
 }
@@ -60,11 +68,11 @@ code_t snx4165_test_update() {
 
     
     if (elapsed_time > 2.0) {
-        io_pin_toggle(test_pin1);
-        io_pin_toggle(test_pin2);
+        io_pin_toggle(pin1_out);
+        io_pin_toggle(pin2_out);
         elapsed_time = 0;
     } else if (prev < 1.0 && elapsed_time >= 1.0) {
-        io_pin_toggle(test_pin1);
+        io_pin_toggle(pin1_out);
     }
     
     result = snx4165_read(&snx4165, b, chain_len);
@@ -72,6 +80,31 @@ code_t snx4165_test_update() {
     if (FAILURE) {
         return error(result, "snx4165 read failed");
     }
+
+    if (pin1_in->is_active.get(pin1_in)) {
+        if (!pin1_was_active) {
+            pin1_was_active = true;
+            debug("pin1_in is active");
+        }
+    } else {
+        if (pin1_was_active) {
+            pin1_was_active = false;
+            debug("pin1_in is inactive");
+        }
+    }
+
+    if (pin2_in->is_active.get(pin2_in)) {
+        if (!pin2_was_active) {
+            pin2_was_active = true;
+            debug("pin2_in is active");
+        }
+    } else {
+        if (pin2_was_active) {
+            pin2_was_active = false;
+            debug("pin2_in is inactive");
+        }
+    }
+
 
     debug("snx4165 byte: 0b|%s", bin(b, (chain_len * 8), BIT_ORDER_LSB));
 
