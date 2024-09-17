@@ -3,6 +3,14 @@
 #include "t3/ic/io/snx4595.h"
 
 
+/* 
+    test module for the SNx4165 and SNx4595 shift registers
+    this module will write a counter to the SNx4595 and read it back from the SNx4165
+    the counter will be incremented every frame
+    supports chaining both devices but they must be chained equally
+*/
+
+
 snx4165_t snx4165;
 snx4595_t snx4595;
 len_t chain_len = 2;
@@ -20,11 +28,6 @@ code_t snx4165_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     __init_comm();
 
-    // pin1_out = board_claim_pin(sys.board, 26);
-    // pin2_out = board_claim_pin(sys.board, 27);
-    // io_pin_config_out(pin1_out, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
-    // io_pin_config_out(pin2_out, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
-    
     snx4165_init(&snx4165, SNx4165_MODE_PINS, chain_len, (snx4165_config_t) {
         .spi = NULL,
         .pins = {
@@ -76,44 +79,8 @@ code_t snx4165_test_update() {
 
     snx4595_write(&snx4595, (byte_t *)&counter, chain_len);
     
-    // if (elapsed_time > 2.0) {
-    //     io_pin_toggle(pin1_out);
-    //     io_pin_toggle(pin2_out);
-    //     elapsed_time = 0;
-    // } else if (prev < 1.0 && elapsed_time >= 1.0) {
-    //     io_pin_toggle(pin1_out);
-    // }
-    
+
     result = snx4165_read(&snx4165, b, chain_len);
-
-    // if (FAILURE) {
-    //     return error(result, "snx4165 read failed");
-    // }
-
-    // if (pin1_in.is_active.get(&pin1_in)) {
-    //     if (!pin1_was_active) {
-    //         pin1_was_active = true;
-    //         debug("pin1_in is active");
-    //     }
-    // } else {
-    //     if (pin1_was_active) {
-    //         pin1_was_active = false;
-    //         debug("pin1_in is inactive");
-    //     }
-    // }
-
-    // if (pin2_in.is_active.get(&pin2_in)) {
-    //     if (!pin2_was_active) {
-    //         pin2_was_active = true;
-    //         debug("pin2_in is active");
-    //     }
-    // } else {
-    //     if (pin2_was_active) {
-    //         pin2_was_active = false;
-    //         debug("pin2_in is inactive");
-    //     }
-    // }
-
 
     debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, bin(b, (chain_len * 8), byte_order, bit_order));
 
