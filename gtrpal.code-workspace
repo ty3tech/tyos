@@ -182,7 +182,15 @@
 			"bitset": "c",
 			"ranges": "c",
 			"span": "c",
-			"valarray": "c"
+			"valarray": "c",
+			"snx4.h": "c",
+			"snx4165.h": "c",
+			"cstdio": "c",
+			"cwchar": "c",
+			"deque": "c",
+			"iomanip": "c",
+			"streambuf": "c",
+			"version": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

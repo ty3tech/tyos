@@ -63,7 +63,7 @@ t3_configure_all()
 
 log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_generated.h")
 var(CFG_USR_IMPL_HASHTABLE)
-configure_file(${T3_CMAKE_PATH}/config_generated.h.in ${T3_SRC_PATH}/common/inc/config_generated.h)
+configure_file(${T3_CMAKE_PATH}/config.generated.cmake ${T3_SRC_PATH}/common/inc/config_generated.h)
 
 get_property(modules GLOBAL PROPERTY T3_MODULES)
 

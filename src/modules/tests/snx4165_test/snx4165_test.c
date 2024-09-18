@@ -1,4 +1,6 @@
 #include "t3/modules/tests/snx4165_test/module.h"
+#include "t3/io/gpio.h"
+#include "t3/ic/io/snx4.h"
 #include "t3/ic/io/snx4165.h"
 #include "t3/ic/io/snx4595.h"
 
@@ -11,13 +13,20 @@
 */
 
 
+#define CHAIN_LEN 2
+#define PIN_CNT (CHAIN_LEN * SNx4_PIN_CNT)
+
 snx4165_t snx4165;
 snx4595_t snx4595;
-len_t chain_len = 2;
+snx4_gpio_t snx4;
+io_pin_t snx4_pins[CHAIN_LEN * SNx4_PIN_CNT];
 time_base_t elapsed_time = 0;
 time_base_t prev = 0;
-byte_order_t byte_order = BYTE_ORDER_MSB;
-bit_order_t bit_order = BIT_ORDER_LSB;
+
+io_pin_t *test_pin1;
+io_pin_t *test_pin2;
+io_pin_t *test_pin3;
+io_pin_t *test_pin4;
 
 static void __init_comm() {
     // TODO: init comm components, messages, etc.
@@ -28,7 +37,7 @@ code_t snx4165_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     __init_comm();
 
-    snx4165_init(&snx4165, SNx4165_MODE_PINS, chain_len, (snx4165_config_t) {
+    snx4165_init(&snx4165, SNx4165_MODE_PINS, CHAIN_LEN, (snx4165_config_t) {
         .spi = NULL,
         .pins = {
             .sh_ld = board_claim_pin(sys.board, 14),
@@ -37,19 +46,29 @@ code_t snx4165_test_init() {
             .qh = board_claim_pin(sys.board, 13),
         }
     });
-    snx4165.byte_order = byte_order;
-    snx4165.bit_order = bit_order;
 
-    snx4595_init(&snx4595, SNx4595_MODE_PINS, chain_len, (snx4595_config_t) {
+
+    snx4595_init(&snx4595, SNx4595_MODE_PINS, CHAIN_LEN, (snx4595_config_t) {
         .spi = NULL,
         .pins = {
             .rclk = board_claim_pin(sys.board, 26),
-            // .srclk = board_claim_pin(sys.board, 27),
+            .srclk = board_claim_pin(sys.board, 27),
             .ser = board_claim_pin(sys.board, 2),
         }
     });
-    snx4595.byte_order = byte_order;
-    snx4595.bit_order = bit_order;
+
+
+    debug("snx4_test: starting test with byte_order: "__STRINGIFY(SYS_CFG(BYTE_ORDER))", bit_order: "__STRINGIFY(SYS_CFG(BIT_ORDER)));
+    
+    // snx4.snx4165 = &snx4165;
+    // snx4.snx4595 = &snx4595;
+
+    // snx4_gpio_init(&snx4, snx4_pins);
+
+    // test_pin1 = gpio_ctrl_claim_pin(&snx4.gpio, 1);
+    // test_pin2 = gpio_ctrl_claim_pin(&snx4.gpio, 4);
+    // test_pin3 = gpio_ctrl_claim_pin(&snx4.gpio, 9);
+    // test_pin4 = gpio_ctrl_claim_pin(&snx4.gpio, 13);
     
     return CODE_SUCCESS;
 }
@@ -67,7 +86,7 @@ code_t snx4165_test_start() {
     return CODE_SUCCESS;
 }
 
-static byte_t b[2];
+static byte_t b[2] = {0};
 static uint16_t counter = 0;
 
 code_t snx4165_test_update() {
@@ -77,12 +96,20 @@ code_t snx4165_test_update() {
     prev = elapsed_time;
     elapsed_time += sys.clk.elapsed;
 
-    snx4595_write(&snx4595, (byte_t *)&counter, chain_len);
-    
+    debug("----------------------------");
+    snx4595_write(&snx4595, (byte_t *)&counter, CHAIN_LEN);
+    debug("----------------------------");
+    result = snx4165_read(&snx4165, b, CHAIN_LEN);
+    debug("----------------------------");
 
-    result = snx4165_read(&snx4165, b, chain_len);
+    debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, 
+        bin(b, (PIN_CNT), SYS_CFG(BYTE_ORDER), SYS_CFG(BIT_ORDER)));
 
-    debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, bin(b, (chain_len * 8), byte_order, bit_order));
+    // debug("test_pins: [%i:%i, %i:%i, %i:%i, %i:%i]", 
+    //     test_pin1->pin_num, test_pin1->value.get(test_pin1),
+    //     test_pin2->pin_num, test_pin2->value.get(test_pin2),
+    //     test_pin3->pin_num, test_pin3->value.get(test_pin3),
+    //     test_pin4->pin_num, test_pin4->value.get(test_pin4));
 
     sleep_ms(10);
 

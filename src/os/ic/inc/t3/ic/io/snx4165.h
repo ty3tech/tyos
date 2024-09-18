@@ -23,6 +23,7 @@ typedef struct {
     io_pin_t *clk_inh;
     io_pin_t *sh_ld;
     io_pin_t *qh;
+    bool invert_qh;
 } snx4165_pin_config_t;
 
 
@@ -31,12 +32,13 @@ typedef union {
     spi_t *spi;
 } snx4165_config_t;
 
-typedef struct {
+typedef struct __snx4165 {
     snx4165_mode_t mode;
     snx4_chain_len_t chain_length;
     bit_order_t bit_order;
     byte_order_t byte_order;
     snx4165_config_t config;
+    snx4_gpio_t *snx4;
 } snx4165_t;
 
 
@@ -44,5 +46,5 @@ code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, snx4_chain_len_t chain
 byte_t snx4165_read_byte(snx4165_t *self);
 code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len);
 
-io_pin_t *snx4165_create_pin(snx4165_t *self, pin_number_t pin_num, bool active_high);
-code_t snx4165_init_pin(snx4165_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
+io_pin_t *snx4165_pin_create(snx4165_t *self, pin_number_t pin_num, bool active_high);
+code_t snx4165_pin_init(snx4165_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);

@@ -1,5 +1,6 @@
 #include "t3/io/pins.h"
 #include "t3/log.h"
+#include "t3/hal/claims.h"
 
 // TODO: rename to gpio.h?
 
@@ -9,6 +10,7 @@ static uint32_t __never_reset_pins;
 // TODO: this will break down on any mcu with more than 64 pins
 // TODO: this should be replaced by board claims
 static uint64_t __pin_locks = 0;
+// TODO: get rid of all this
 static io_pin_function_t __pin_functions[BOARD_PIN_COUNT] = {0};
 static bool __auto_lock_pins = true;
 static bool __allow_override_locks = false;
@@ -49,31 +51,6 @@ bool io_pin_get_value(io_pin_t *self) {
 void io_pin_toggle(io_pin_t *self) {
     io_pin_set_value(self, !self->last_value);
 }
-
-// io_pin_t *io_pin_output(io_pin_t *self, bool active_high, bool init_value) {
-//     if (self->dir != IO_DIR_OUT) {
-//         hal_io_pin_set_dir(self->pin_num, IO_DIR_OUT);
-//         self->dir = IO_DIR_OUT;
-//         // leave pull as it is? or set to float?
-//         // when changing back to input does it remember it's last float value?
-//         // self->pull = IO_PULL_FLOAT;
-//     }
-    
-//     self->active_high = active_high;
-//     self->value.set(self, init_value);
-//     return self;
-// }
-
-// io_pin_t *io_pin_input(io_pin_t *self, bool active_high, io_pull_t pull) {
-//     if (self->dir != IO_DIR_IN) {
-//         hal_io_pin_set_dir(self->pin_num, IO_DIR_IN);
-//         self->dir = IO_DIR_IN;
-//         hal_io_pin_set_pull(self->pin_num, pull);
-//         self->pull = pull;
-//     }
-//     self->active_high = active_high;
-//     return self;
-// }
 
 // TODO: rename to io_pin_is_active
 bool io_pin_get_active(io_pin_t *self) {
@@ -127,75 +104,26 @@ io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive
     return self;
 }
 
-// io_pin_function_t io_pin_get_function(pin_number_t pin_num) {
-//     return __pin_functions[pin_num];
+// io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
+//     io_pin_t *self = talloc(sizeof(io_pin_t));
+//     return io_pin_init(self, parent, pin);
 // }
 
-// bool io_pin_set_function(io_pin_t *self, io_pin_function_t function) {
-//     if (__auto_lock_pins) {
-//         if (!io_pin_lock(self->pin_num)) {
-//             return false;
-//         }
-//     }
-//     io_pin_function_t current = __pin_functions[self->pin_num];
-
-//     if (current != self->func) {
-//         warn("pin %i has function %i, but self->func is %i", self->pin_num, current, self->func);
-//         self->func = current;
-//     }
-
-//     if (current == function) {
-//         info("pin %i already has function %i, ignoring", self->pin_num, function);
-//         return false;
-//     }
-    
-//     if (current != IO_PIN_FUNC_DEFAULT) {
-//         warn("pin %i already has different function assigned: %i", self->pin_num, current);
-//     }
-
-//     code_t result = hal_io_pin_set_function(self, current, function);
-
-//     if (result == CODE_SUCCESS) {
-//         __pin_functions[self->pin_num] = function;
-//         self->func = function;
-//         return true;
-//     } else {
-//         error(result, "failed to set function %i for pin %i", function, self->pin_num);
-//         return false;
-//     }
-// }
-
-// void io_pin_set_dir(io_pin_t *self, io_dir_t dir) {
-//     // TODO: what other state do we need to setup when dir changes?
-//     hal_io_pin_set_dir(self->pin_num, dir);
-// }
-
-// void io_pin_set_pull(io_pin_t *self, io_pull_t pull) {
-//     if (hal_io_pin_set_pull(self->pin_num, pull) == CODE_SUCCESS) {
-//         self->pull = pull;
-//     }
-// }
-
-// io_drive_t io_pin_get_drive(io_pin_t *self) {
-//     return hal_io_pin_get_drive(self->pin_num);
-// }
-
-// void io_pin_set_drive(io_pin_t *self, io_drive_t drive) {
-//     // TODO: only for output pins?
-//     hal_io_pin_set_drive(self, drive);
-// }
-
-io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
-    io_pin_t *self = talloc(sizeof(io_pin_t));
-    return io_pin_init(self, parent, pin, active_high);
+static code_t __io_pin_dispose(io_pin_t *self) {
+    if (self != NULL) {
+        hal_io_pin_deinit(self);
+        if (self->gpio != NULL) {
+            hw_claims_try(&self->gpio->claims, self->pin_num, false);
+        }
+    }
 }
 
-io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool active_high) {
+io_pin_t *io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin) {
     self->pin_num = pin;
-    self->active_high = active_high;
+    self->active_high = false;
     self->last_value = false;
     __pin_functions[pin] = IO_PIN_FUNC_DEFAULT;
-    self->parent = parent;
+    self->gpio = gpio;
     // PROPS
     self->pull.get = hal_io_pin_get_pull;
     self->pull.set = hal_io_pin_set_pull;
@@ -207,14 +135,11 @@ io_pin_t *io_pin_init(io_pin_t *self, void *parent, pin_number_t pin, bool activ
     self->is_active.set = &io_pin_set_active;
     self->value.get = &io_pin_get_value;
     self->value.set = &io_pin_set_value;
-    // self->input_mode = &io_pin_input;
-    // self->output_mode = &io_pin_output;
     self->drive.get = hal_io_pin_get_drive;
     self->drive.set = hal_io_pin_set_drive;
-    // hal_io_pin_init(self);
+    // DELEGATES
+    self->dispose = &__io_pin_dispose;
 
-    // self->pull.set(self, IO_PULL_FLOAT);
-    // self->func.set(self, IO_PIN_FUNC_DEFAULT);
     
     return self;
 }

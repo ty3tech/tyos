@@ -230,6 +230,20 @@ typedef enum {
 #define FAILURE (result < CODE_SUCCESS)
 #define RETURN_ON_FAILURE if (result < CODE_SUCCESS) return result
 
+
+typedef enum {
+    BIT_ORDER_LSB = 0,
+    BIT_ORDER_MSB = 1,
+} bit_order_t;
+
+typedef enum {
+    BYTE_ORDER_LSB = 0,
+    BYTE_ORDER_MSB = 1,
+} byte_order_t;
+
+
+
+
 //======== STRINGS ========//
 // TODO: these types all assume we won't be using wide chars or unicode
 // or text blobs larger than 256 bytes. they are for storing and 

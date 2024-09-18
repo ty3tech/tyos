@@ -29,6 +29,7 @@ if (NOT TARGET _t3_marker)
 
     
     include(${T3_CMAKE_PATH}/init.cmake)
+    include(${T3_CMAKE_PATH}/config_defaults.generated.cmake)
 
     # dump_env_vars()
 

@@ -1,5 +1,6 @@
 #include "t3/io/board.h"
 #include "t3/io/pins.h"
+#include "t3/io/gpio.h"
 #include "t3/io/spi.h"
 #include "t3/io/i2c.h"
 #include "t3/io/uart.h"
@@ -10,6 +11,7 @@
 
 
 board_t *BOARD_INST = NULL;
+io_pin_t gpio_pins[BOARD_PIN_COUNT];
 
 
 //**** BOARD FUNCTIONS ****//
@@ -39,8 +41,7 @@ code_t board_init(board_t *self, bool init_gpio) {
     self->irq_cnt = BOARD_IRQ_COUNT;
 
     // TODO: create gpio_controller struct to hold higher level state
-    hw_claims_reset(&self->gpio_claims);
-    self->gpio_claims.max_allowed = BOARD_PIN_COUNT;
+    gpio_ctrl_init(&self->gpio, BOARD_PIN_COUNT, gpio_pins);
 
     int i = 0;
 
@@ -56,11 +57,11 @@ code_t board_init(board_t *self, bool init_gpio) {
     }
 
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
-        io_pin_init(&self->gpio[i], self, i, true);
-        self->gpio[i].board = self;
+        io_pin_init(&self->gpio.pins[i], &self->gpio, i);
+        // self->gpio[i].board = self;
         
         if (init_gpio) {
-            hal_io_pin_init(&self->gpio[i]);
+            hal_io_pin_init(&self->gpio.pins[i]);
         }
     }
 
@@ -118,11 +119,13 @@ code_t board_init(board_t *self, bool init_gpio) {
 
 /* does not check or guarantee a claim on the returned pin */
 __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
-    if (pin_num < 0 || pin_num >= self->io_pin_cnt) {
-        error(CODE_INVALID_PARAM, "invalid pin number: %i", pin_num);
-        return NULL;
-    }
-    return &self->gpio[pin_num];
+    return gpio_ctrl_get_pin(&self->gpio, pin_num);
+    
+    // if (pin_num < 0 || pin_num >= self->io_pin_cnt) {
+    //     error(CODE_INVALID_PARAM, "invalid pin number: %i", pin_num);
+    //     return NULL;
+    // }
+    // return &self->gpio[pin_num];
 }
 
 __attribute__((weak)) bool hal_board_can_claim_pin(board_t *self, pin_number_t pin_num) {
@@ -130,36 +133,39 @@ __attribute__((weak)) bool hal_board_can_claim_pin(board_t *self, pin_number_t p
 }
 
 __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_num) {
-    return !hw_claims_is_claimed(&self->gpio_claims, pin_num) 
+    return !hw_claims_is_claimed(&self->gpio.claims, pin_num) 
         && (pin_num >= 0 && pin_num < self->io_pin_cnt)
         && !hal_io_pin_reserved(pin_num);
 }
 
 // TODO: claim owner to be passed in. can verify if is already owned. allow for multiple claimants?
 io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
-    code_t result = board_try_claim_pin(self, pin_num, NULL);
+    return gpio_ctrl_claim_pin(&self->gpio, pin_num);
+    // code_t result = board_try_claim_pin(self, pin_num, NULL);
 
-    if (result != CODE_SUCCESS) {
-        error(result, "failed to claim io_pin %i", pin_num);
-        return NULL;
-    }
-    return &self->gpio[pin_num];
+    // if (result != CODE_SUCCESS) {
+    //     error(result, "failed to claim io_pin %i", pin_num);
+    //     return NULL;
+    // }
+    // return &self->gpio[pin_num];
 }
 
-code_t board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {
-    if (!board_can_claim_pin(self, pin_num)) {
-        return error(CODE_ALREADY_CLAIMED, "pin: %i is already claimed", pin_num);
-    }
+bool board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {
+    return gpio_ctrl_try_claim_pin(&self->gpio, pin_num, &out_pin);
     
-    code_t result = hw_claims_request(&self->gpio_claims, pin_num);
-    if (result != CODE_SUCCESS) {
-        return error(result, "failed to claim io_pin %i", pin_num);
-    }
+    // if (!board_can_claim_pin(self, pin_num)) {
+    //     return error(CODE_ALREADY_CLAIMED, "pin: %i is already claimed", pin_num);
+    // }
+    
+    // code_t result = hw_claims_request(&self->gpio.claims, pin_num);
+    // if (result != CODE_SUCCESS) {
+    //     return error(result, "failed to claim io_pin %i", pin_num);
+    // }
 
-    debug("pin %u claimed", pin_num);
+    // debug("pin %u claimed", pin_num);
 
-    out_pin = &self->gpio[pin_num];
-    return CODE_SUCCESS;
+    // out_pin = &self->gpio[pin_num];
+    // return CODE_SUCCESS;
 }
 
 __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {

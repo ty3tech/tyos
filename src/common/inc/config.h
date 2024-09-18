@@ -10,6 +10,40 @@
 
 
 
+
+// #define DEFINED(_macro) \
+//     (__builtin_strcmp(""#_macro, STRINGIFY(_macro)))
+
+
+// #define DEFINED(MACRO)    ({ \
+//     _Static_assert(__builtin_constant_p(_builtin_strcmp("" #MACRO, STRINGIFY(MACRO))) == 1, "Not compile-time!"); \
+//     strcmp("" #MACRO, STRINGIFY(MACRO)); \
+//     })
+
+// #define STRINGIFY(x) #x
+
+// #define IS_DEFINED(MACRO) \
+// (sizeof(STRINGIFY(MACRO)) != sizeof(#MACRO))
+
+// #define IS_MACRO(x) (STRINGIFY (x) != #x)
+
+
+// #define SYS_CFG(_name) CFG_SYS_##_name
+// #define PORT_CFG(_name) CFG_PORT_##_name
+// #define USR_CFG(_name) CFG_USR_##_name
+// #define MOD_CFG(_name) CFG_MOD_##_name
+
+// #define CFG(_name) (MOD_CFG(_name) || USR_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
+
+
+
+// #define CFG(_name, _default) \
+// ((IS_MACRO(CFG_USR_##_name) ? USR_CFG(_name)) : (\
+// (IS_MACRO(CFG_MOD_##_name) ? MOD_CFG(_name)) : (\
+// (IS_MACRO(CFG_PORT_##_name) ? CFG_PORT(_name)) : (\
+// (IS_MACRO(CFG_SYS_##_name) ? CFG_SYS(_name)) : _default))))
+
+
 // TODO: don't really need these configs, base/default config should come from config_build...
 
 #ifndef CFG_PORT_IMPL_SLEEP_MS
@@ -29,10 +63,10 @@
 #endif
 
 #ifndef CFG_SYS_MEM_TOTAL
-#define CFG_SYS_MEM_TOTAL 1024 * 256
+#define CFG_SYS_MEM_TOTAL (1024 * 256)
 #endif
 #ifndef CFG_SYS_FLASH_TOTAL
-#define CFG_SYS_FLASH_TOTAL 1024 * 256
+#define CFG_SYS_FLASH_TOTAL (1024 * 256)
 #endif
 
 #ifndef CFG_SYS_UPDATE_INTERVAL_MS

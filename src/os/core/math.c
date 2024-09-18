@@ -9,7 +9,15 @@ int16_t max16(int16_t a, int16_t b) {
     return a > b ? a : b;
 }
 
+int16_t maxu16(uint16_t a, uint16_t b) {
+    return a > b ? a : b;
+}
+
 int32_t max32(int32_t a, int32_t b) {
+    return a > b ? a : b;
+}
+
+int32_t maxu32(uint32_t a, uint32_t b) {
     return a > b ? a : b;
 }
 

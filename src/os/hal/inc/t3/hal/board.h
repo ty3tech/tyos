@@ -38,8 +38,9 @@ typedef struct __board {
     inst_num_t cpu_cnt;
     inst_num_t irq_cnt;
     cpu_core_t cpu_cores[BOARD_CPU_COUNT];
-    io_pin_t gpio[BOARD_PIN_COUNT];
-    hw_claims_t gpio_claims;
+    gpio_ctrl_t gpio;
+    // io_pin_t gpio[BOARD_PIN_COUNT];
+    // hw_claims_t gpio_claims;
     input_adc_t adc[BOARD_ADC_COUNT];
     uart_t uart[BOARD_UART_COUNT];
     spi_t spi[BOARD_SPI_COUNT];

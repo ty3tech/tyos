@@ -53,7 +53,9 @@ uint16_t minu16(uint16_t a, uint16_t b);
 int32_t min32(int32_t a, int32_t b);
 uint32_t minu32(uint32_t a, uint32_t b);
 int16_t max16(int16_t a, int16_t b);
+int16_t maxu16(uint16_t a, uint16_t b);
 int32_t max32(int32_t a, int32_t b);
+int32_t maxu32(uint32_t a, uint32_t b);
 
 uint16_t abs16(int16_t a);
 

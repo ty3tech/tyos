@@ -132,16 +132,20 @@ static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params
     spi_t *spi = (spi_t *)self->impl;
 
     self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
-    io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO);
-    self->pins[DBUS_PINS_RST]->active_high = self->driver->rst_mode;
-    io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
-    io_pin_set_active(self->pins[DBUS_PINS_SPI4_RST], true);
+    // io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO);
+    // self->pins[DBUS_PINS_RST]->active_high = self->driver->rst_mode;
+    // io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
+    // io_pin_set_active(self->pins[DBUS_PINS_SPI4_RST], true);
+    io_pin_config_out(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->rst_mode, self->driver->rst_mode);
+    self->pins[DBUS_PINS_SPI4_RST]->pull.set(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
     
     self->pins[DBUS_PINS_SPI_CS] = params->pins[DBUS_PINS_SPI_CS];
-    io_pin_set_function(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO);
-    self->pins[DBUS_PINS_SPI_CS]->active_high = self->driver->cs_mode;
-    io_pin_set_pull(self->pins[DBUS_PINS_SPI_CS], (params ? self->driver->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
-    io_pin_set_active(self->pins[DBUS_PINS_SPI_CS], false);
+    // io_pin_set_function(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO);
+    // self->pins[DBUS_PINS_SPI_CS]->active_high = self->driver->cs_mode;
+    // io_pin_set_pull(self->pins[DBUS_PINS_SPI_CS], (params ? self->driver->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
+    // io_pin_set_active(self->pins[DBUS_PINS_SPI_CS], false);
+    io_pin_config_out(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->cs_mode, !self->driver->cs_mode);
+    self->pins[DBUS_PINS_SPI_CS]->pull.set(self->pins[DBUS_PINS_SPI_CS], (params ? self->driver->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
 
     spi->config.baudrate = self->driver->max_speed_hz;
     spi->config.phase = SPI_PHASE_0;
@@ -153,8 +157,9 @@ static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params
     spi_t *spi = (spi_t *)self->impl;
 
     self->pins[DBUS_PINS_SPI4_DC] = params->pins[DBUS_PINS_SPI4_DC];
-    io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO);
-    self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->driver->cmd_mode);
+    // io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO);
+    // self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->driver->cmd_mode);
+    io_pin_config_out(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->cmd_mode, self->driver->cmd_mode);
 
     __display_bus_init_spi3(self, params);
 }

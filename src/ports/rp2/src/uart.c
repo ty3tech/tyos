@@ -507,20 +507,20 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         }
     }
 
-    if (self->tx != NULL) {
-        io_pin_set_function(self->tx, IO_PIN_FUNC_UART);
-    } else if (!io_pin_is_locked(UART_GET_DEF_TX(inst_num))) {
-        io_pin_set_function(board_get_pin(sys.board, UART_GET_DEF_TX(inst_num)), IO_PIN_FUNC_UART);
-    } else {
-        return error(CODE_ERROR, "failed to set uart%i tx pin", inst_num);
+    if (self->tx == NULL) {
+        if (!board_try_claim_pin(sys.board, UART_GET_DEF_TX(inst_num), self->tx)) {
+            return error(CODE_ERROR, "failed to set uart%i tx pin", inst_num);
+        }
     }
-    if (self->rx != NULL) {
-        io_pin_set_function(self->rx, IO_PIN_FUNC_UART);
-    } else if (!io_pin_is_locked(UART_GET_DEF_RX(inst_num))) {
-        io_pin_set_function(board_get_pin(sys.board, UART_GET_DEF_RX(inst_num)), IO_PIN_FUNC_UART);
-    } else {
-        return error(CODE_ERROR, "failed to set uart%i rx pin", inst_num);
+    self->tx->func.set(self->tx, IO_PIN_FUNC_UART);
+
+
+    if (self->rx == NULL) {
+        if (!board_try_claim_pin(sys.board, UART_GET_DEF_RX(inst_num), self->rx)) {
+            return error(CODE_ERROR, "failed to set uart%i rx pin", inst_num);
+        }
     }
+    self->rx->func.set(self->rx, IO_PIN_FUNC_UART);
 
     uart_set_translate_crlf(inst, self->config.translate_crlf);
 
@@ -528,22 +528,14 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     bool use_cts = false;
     bool use_rts = false;
     if (self->config.cts != NULL) {
-        if (io_pin_set_function(self->config.cts, IO_PIN_FUNC_UART)) {
-            debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
-            io_pin_config_in(self->config.cts, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
-            use_cts = true;
-        } else {
-            error(CODE_ERROR, "failed to set CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
-        }
+        debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
+        io_pin_config_in(self->config.cts, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
+        use_cts = true;
     }
     if (self->config.rts != NULL) {
-        if (io_pin_set_function(self->config.rts, IO_PIN_FUNC_UART)) {
-            debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
-            io_pin_config_out(self->config.rts, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
-            use_rts = true;
-        } else {
-            error(CODE_ERROR, "failed to set RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
-        }
+        debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
+        io_pin_config_out(self->config.rts, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
+        use_rts = true;
     }
     uart_set_hw_flow(inst, use_cts, use_rts);
 

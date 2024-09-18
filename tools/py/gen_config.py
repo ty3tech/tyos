@@ -3,15 +3,35 @@ from __init__ import *
 GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
 
 
+src_config_file = GTRPAL_DIR["src/common/inc/config.h"]
 cmake_config_file = GTRPAL_DIR["cmake/config.cmake"]
-config_out_file = GTRPAL_DIR["cmake/config_generated.h.in"]
+config_out_file = GTRPAL_DIR["cmake/config.generated.cmake"]
+config_def_file = GTRPAL_DIR["cmake/config_defaults.generated.cmake"]
 
 def gen_cmake_config_in():
-    # ensure any generated files/directories exist so that compilation won't fail
+    def_values = {}
+    
+    if src_config_file.exists:
+        for line in src_config_file.read_lines():
+            if (line.startswith("#define CFG_")):
+                line = line.replace("#define CFG_", "")
+                tokens = line.split(" ")
+                def_val = tokens[1]
+                tokens = tokens[0].split("_")
+                cfg_sect = tokens[0]
+                cfg_name = "_".join(tokens[1:])
+                
+                if not cfg_sect in def_values:
+                    def_values[cfg_sect] = {}
+                
+                def_values[cfg_sect][cfg_name] = def_val
+        
+    
     ext_out_file = GTRPAL_DIR["src/common/ext/t3/config.h"]
     ext_out_file.write(GENERATED_HEADER)
     
     out_text = ""
+    def_text = 'beginsection("CMAKE_CONFIG_DEFAULTS")\n\n\n'
 
     # t3_option(CFG_PORT_IMPL_SLEEP_MS "does port implement sleep_ms" "0")
     cfg_sect = ""
@@ -26,11 +46,23 @@ def gen_cmake_config_in():
         elif line.startswith("t3_option"):
             start = line.find("(") + 1
             end = line.find(")", start)
-            tokens = parse_tokens(line[start:end])
+            
+            while line.find(")", end + 1) >= 0:
+                end = line.find(")", end + 1)
+                
+            tokens = parse_tokens(line[start:end], [" "])
             # tokens = line[start:end].split(" ")
             var_name = tokens[0]
             var_type = tokens[1]
+            
             var_default = tokens[2] if len(tokens) > 2 else ""
+            # if cfg_sect in def_values and var_name in def_values[cfg_sect]:
+            #     if var_default:
+            #         warn(f"found default value for {cfg_sect}.{var_name} but default value is already set in src config.h")
+            #     var_default = def_values[cfg_sect][var_name]
+            #     if var_default:
+            #         log(f"found default value for {cfg_sect}.{var_name}")
+                
             var_desc = tokens[3] if len(tokens) > 3 else ""
             
             cfg_name = f"CFG_{cfg_sect}_{var_name}"
@@ -43,6 +75,12 @@ def gen_cmake_config_in():
             if var_desc:
                 out_text += f"/* {var_desc} */\n"
             
+            if var_type.startswith("enum"):
+                tokens = var_type.split(".")
+                if len(tokens) > 1:
+                    out_text += f"/* enum: {tokens[1]} */\n"
+                    var_type = tokens[0]
+            
             if var_default:
                 out_text += f"/* default: {var_default} */\n"
             
@@ -54,14 +92,27 @@ def gen_cmake_config_in():
                 out_text += f" @{cfg_name}@\n"
             elif var_type == "def" and var_default:
                 out_text += f" @{cfg_name}@\n"
+            elif var_type == "enum" and var_default:
+                out_text += f" @{cfg_name}@\n"
             else:
                 out_text += "\n"
 
             out_text += f"#endif\n\n"
             
+            if var_default:
+                if var_type == "bool":
+                    def_text += f"set({cfg_name} {var_default} CACHE BOOL \"{var_desc if var_desc else '(no description)'}\")\n"
+                elif var_type == "int" and var_default == "0":
+                    def_text += f"set({cfg_name} OFF CACHE BOOL \"{var_desc if var_desc else '(no description)'}\")\n"
+                else: 
+                    def_text += f"set({cfg_name} \"{var_default}\" CACHE STRING \"{var_desc if var_desc else '(no description)'}\")\n"
+            
     log("writing build_config file: " + config_out_file.absolute)
     config_out_file.write(out_text)
-
+    log("writing build_defaults file: " + config_def_file.absolute)
+    def_text += '\n\nendsection("CMAKE_CONFIG_DEFAULTS")\n'
+    config_def_file.write(def_text)
+    
     log("finished successfully")
 
 

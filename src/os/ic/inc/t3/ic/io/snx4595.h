@@ -1,4 +1,3 @@
-#if OS_CAPS_IO_SNx4595
 
 #pragma once
 
@@ -51,7 +50,7 @@ typedef union {
     spi_t *spi;
 } snx4595_config_t;
 
-typedef struct {
+typedef struct __snx4595 {
     snx4595_mode_t mode;
     snx4595_config_t config;
     snx4_chain_len_t chain_length;
@@ -59,6 +58,7 @@ typedef struct {
     byte_order_t byte_order;
     uint8_t pin_auto_update;
     byte_t *data;
+    snx4_gpio_t *snx4;
 } snx4595_t;
 
 
@@ -72,9 +72,8 @@ void snx4595_write_byte(snx4595_t *self, byte_t data);
 void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len);
 void snx4595_dispose(snx4595_t *self);
 
-io_pin_t *snx4595_create_pin(snx4595_t *self, pin_number_t pin_num, bool active_high);
-code_t snx4595_init_pin(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
+io_pin_t *snx4595_pin_create(snx4595_t *self, pin_number_t pin_num, bool active_high);
+code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
 
 #endif
 
-#endif

@@ -97,6 +97,7 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
     } else if (periph->type == DMA_PERIPH_SPI) {
         spi_t *spi = (spi_t *)periph->impl;
         if (spi->cs != NULL) {
+            spi->cs->is_active.set(spi->cs, true);
             io_pin_set_active(spi->cs, true);
         }
     } else if (periph->type == DMA_PERIPH_I2C) {

@@ -106,7 +106,8 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 #define USR_CFG(_name) CFG_USR_##_name
 #define MOD_CFG(_name) CFG_MOD_##_name
 
-#define CFG(_name) (MOD_CFG(_name) || USR_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
+#define CFG(_name) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
+#define CFGD(_name, _default) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
 
 #define STARTUP_TASK(_task, _pri) \
 __attribute__((constructor)) \

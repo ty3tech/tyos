@@ -1,16 +1,13 @@
 #pragma once
 
 #include "t3/hal/core.h"
+#include "t3/hal/claims.h"
 
-typedef enum {
-    BIT_ORDER_LSB = 0,
-    BIT_ORDER_MSB = 1,
-} bit_order_t;
 
-typedef enum {
-    BYTE_ORDER_LSB = 0,
-    BYTE_ORDER_MSB = 1,
-} byte_order_t;
+struct __gpio_ctrl;
+struct __io_pin;
+
+
 
 typedef enum {
     IO_PULL_UP = 1,
@@ -32,6 +29,7 @@ typedef enum {
     IO_DIR_IN = -1,
     IO_DIR_OUT = 1,
     IO_DIR_NONE = 0,
+    IO_DIR_ANY = 2,
 } io_dir_t;
 
 typedef enum {
@@ -92,24 +90,31 @@ typedef uint32_t pin_req_t;
 
 static const pin_number_t IO_PIN_NULL = -1;
 
-typedef struct __io_pin {
-    struct __board *board;
+
+typedef struct __gpio_ctrl {
+    inst_num_t pin_cnt;
+    struct __io_pin *pins;
+    hw_claims_t claims;
     void *parent;
+    struct __board *board;
+} gpio_ctrl_t;
+
+
+typedef struct __io_pin {
+    // struct __board *board;
+    // void *parent;
+    struct __gpio_ctrl *gpio;
+    // TODO: replace with inst_num
     pin_number_t pin_num;
     bool active_high;
     bool last_value;
-    // TODO: make props for other fields (dir, pull, func, etc)
     prop(io_dir_t, __io_pin, dir);
-    // io_dir_t dir;
     prop(io_pull_t, __io_pin, pull);
-    // io_pull_t pull;
     prop(io_drive_t, __io_pin, drive);
     prop(io_pin_function_t, __io_pin, func);
-    // io_pin_function_t func;
-    // code_t(*output_mode)(struct __io_pin *self, bool active_high, bool init_value);
-    // code_t(*input_mode)(struct __io_pin *self, bool active_high, io_pull_t pull);
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
+    code_t(*dispose)(struct __io_pin *self);
 } io_pin_t;
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
