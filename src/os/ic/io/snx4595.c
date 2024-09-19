@@ -21,20 +21,15 @@ static void __snx4595_clock(snx4595_t *self){
         io_pin_t *clk = NULL;
         if (self->config.pins.rclk != NULL && self->config.pins.srclk != NULL) {
             // separate register and storage clocks
-            self->config.pins.srclk->value.set(self->config.pins.srclk, true);
-            self->config.pins.rclk->value.set(self->config.pins.srclk, false);
-            self->config.pins.srclk->value.set(self->config.pins.srclk, false);
-            self->config.pins.rclk->value.set(self->config.pins.srclk, true);
+            clk = self->config.pins.srclk;
         } else {
             // clks are tied togetner srclk is always one pulse ahead of rclk
             // this means we need an extra clk pulse here 
             clk = self->config.pins.srclk != NULL ? self->config.pins.srclk : self->config.pins.rclk;
-            // clk->value.set(clk, true);
-            // clk->value.set(clk, false);
-            // clk->value.set(clk, false);
-            clk->value.set(clk, true);
-            clk->value.set(clk, false);
         }
+
+        clk->value.set(clk, true);
+        clk->value.set(clk, false);
     }
 #endif
 }
@@ -51,11 +46,7 @@ static void __snx4595_latch(snx4595_t *self) {
         io_pin_t *clk = NULL;
         if (self->config.pins.rclk != NULL && self->config.pins.srclk != NULL) {
             // separate register and serial clocks
-            self->config.pins.rclk->value.set(self->config.pins.rclk, false);
-            self->config.pins.srclk->value.set(self->config.pins.srclk, true);
-            self->config.pins.srclk->value.set(self->config.pins.srclk, false);
-            self->config.pins.rclk->value.set(self->config.pins.rclk, true);
-            self->config.pins.rclk->value.set(self->config.pins.rclk, false);
+            clk = self->config.pins.rclk;
         } else {
             // TODO: the datasheet claims this is possible:
             // "If both clocks are tied together, the storage register is always 
@@ -68,9 +59,9 @@ static void __snx4595_latch(snx4595_t *self) {
             clk = self->config.pins.rclk != NULL ? self->config.pins.rclk : self->config.pins.srclk;
             // clk->value.set(clk, true);
             // clk->value.set(clk, false);
-            clk->value.set(clk, true);
-            clk->value.set(clk, false);
         }
+        clk->value.set(clk, true);
+        clk->value.set(clk, false);
     }
 #endif
 }
@@ -79,8 +70,7 @@ static void __snx4595_latch(snx4595_t *self) {
 
 static void __snx4595_write_byte(snx4595_t *self, uint8_t data, len_t l) {
     bool bit;
-    if ((self->bit_order == BIT_ORDER_MSB && SYS_CFG(BIT_ORDER) == BIT_ORDER_MSB) ||
-        (self->bit_order == BIT_ORDER_LSB && SYS_CFG(BIT_ORDER) == BIT_ORDER_LSB)) {
+    if (self->bit_order == BIT_ORDER_MSB) {
         for (uint8_t i = 0; i < 8; i++) {
             bit = (data & (1 << i)) > 0;
             self->config.pins.ser->value.set(self->config.pins.ser, bit);
@@ -276,7 +266,7 @@ void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len) {
         raise_error_msgf("data len %i larger than chain_len %i", len, self->chain_length);
     }
 
-    uint8_t i;
+    int8_t i;
     for (i = 0; i < len; i++) {
         self->data[i] = data[i];
     }
@@ -303,8 +293,7 @@ void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len) {
 #endif
 #ifdef HAL_CAPS_GPIO
     } else if (self->mode == SNx4595_MODE_PINS) {
-        if ((self->byte_order == BYTE_ORDER_MSB && CFG_SYS_BYTE_ORDER == BYTE_ORDER_MSB) ||
-            (self->byte_order == BYTE_ORDER_LSB && CFG_SYS_BYTE_ORDER == BYTE_ORDER_LSB)) {
+        if (self->byte_order == BYTE_ORDER_MSB) {
             for (i = 0; i < len; i++) {
                 __snx4595_write_byte(self, data[i], i);
             }

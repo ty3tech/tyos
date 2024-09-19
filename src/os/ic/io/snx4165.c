@@ -16,7 +16,7 @@ code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, snx4_chain_len_t chain
 
     if (self->mode == SNx4165_MODE_PINS) {
         // retain active_high setting for clk since it can vary between clk, and clk_inh?
-        io_pin_config_out(self->config.pins.clk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+        io_pin_config_out(self->config.pins.clk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
         io_pin_config_out(self->config.pins.sh_ld, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
         
         // qh can be one of two pins, one that inverts the bits or one that doesn't
@@ -42,23 +42,15 @@ code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, snx4_chain_len_t chain
     }
 }
 
-static void __snx4165_pulse_clock(snx4165_t *self) {
-    io_pin_set_active(self->config.pins.clk, true);
-    io_pin_set_active(self->config.pins.clk, false);
-}
-
 static void __snx4165_pins_load(snx4165_t *self) {
     // data is loaded into each input pin on sh_ld falling edge
-    io_pin_set_active(self->config.pins.clk, false);
 
     if (self->config.pins.clk_inh != NULL) {
         io_pin_set_active(self->config.pins.clk_inh, true);
     }
 
-    __snx4165_pulse_clock(self);
-
+    io_pin_set_active(self->config.pins.clk, false);
     io_pin_set_active(self->config.pins.sh_ld, true);
-    __snx4165_pulse_clock(self);
     io_pin_set_active(self->config.pins.sh_ld, false);
 }
 
@@ -69,8 +61,6 @@ static void __snx4165_pins_shift(snx4165_t *self) {
     if (self->config.pins.clk_inh != NULL) {
         io_pin_set_active(self->config.pins.clk_inh, false);
     }
-    
-    __snx4165_pulse_clock(self);
 }
 
 static bool __snx4165_pins_read_bit(snx4165_t *self) {
@@ -90,7 +80,7 @@ static void __snx4165_pins_read_bits(snx4165_t *self, byte_t *byte, len_t l) {
         // therefore if the assumption is that pin A represents LSB, and pin H represents MSB,
         // to produce an LSB byte, we need to shift the bit to the left by 7-i, 
         // and for an MSB byte, we need to shift the bit to the right by i
-        if (self->bit_order == SYS_CFG(BIT_ORDER)) {
+        if (self->bit_order == BIT_ORDER_MSB) {
             (*byte) |= (bit << (i));
         } else {
             (*byte) |= (bit << (7 - i));
@@ -106,7 +96,7 @@ static code_t __snx4165_pins_read(snx4165_t *self, void *out_data, snx4_chain_le
     __snx4165_pins_load(self);
     __snx4165_pins_shift(self);
 
-    if (self->byte_order == SYS_CFG(BYTE_ORDER)) {
+    if (self->byte_order == BYTE_ORDER_LSB) {
         byte_t *byte = (byte_t *)out_data;
         for (len_t l = 0; l < len; l++) {
             __snx4165_pins_read_bits(self, byte, l);

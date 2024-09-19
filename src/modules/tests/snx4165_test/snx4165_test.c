@@ -22,6 +22,8 @@ snx4_gpio_t snx4;
 io_pin_t snx4_pins[CHAIN_LEN * SNx4_PIN_CNT];
 time_base_t elapsed_time = 0;
 time_base_t prev = 0;
+byte_order_t byte_order = BYTE_ORDER_MSB;
+bit_order_t bit_order = BIT_ORDER_LSB;
 
 io_pin_t *test_pin1;
 io_pin_t *test_pin2;
@@ -46,7 +48,8 @@ code_t snx4165_test_init() {
             .qh = board_claim_pin(sys.board, 13),
         }
     });
-
+    snx4165.byte_order = byte_order;
+    snx4165.bit_order = bit_order;
 
     snx4595_init(&snx4595, SNx4595_MODE_PINS, CHAIN_LEN, (snx4595_config_t) {
         .spi = NULL,
@@ -56,7 +59,8 @@ code_t snx4165_test_init() {
             .ser = board_claim_pin(sys.board, 2),
         }
     });
-
+    snx4595.byte_order = byte_order;
+    snx4595.bit_order = bit_order;
 
     debug("snx4_test: starting test with byte_order: "__STRINGIFY(SYS_CFG(BYTE_ORDER))", bit_order: "__STRINGIFY(SYS_CFG(BIT_ORDER)));
     
@@ -103,7 +107,7 @@ code_t snx4165_test_update() {
     debug("----------------------------");
 
     debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, 
-        bin(b, (PIN_CNT), SYS_CFG(BYTE_ORDER), SYS_CFG(BIT_ORDER)));
+        bin(b, (PIN_CNT), byte_order, bit_order));
 
     // debug("test_pins: [%i:%i, %i:%i, %i:%i, %i:%i]", 
     //     test_pin1->pin_num, test_pin1->value.get(test_pin1),

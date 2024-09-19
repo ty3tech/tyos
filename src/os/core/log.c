@@ -310,6 +310,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
             // if (byte < divmod.quotient - 1) {
             //     bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
             // }
+            bytes += 1;
         }
     } else {
         // need to reverse the byte order on the output
@@ -322,6 +323,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
             // if (byte < divmod.quotient - 1) {
             //     bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
             // }
+            bytes += 1;
         }
     } 
 
