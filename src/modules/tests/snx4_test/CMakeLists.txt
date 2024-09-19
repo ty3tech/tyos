@@ -1,8 +1,8 @@
-beginsection("MOD_SNx4165_TEST")
+beginsection("MOD_SNx4_TEST")
 
 set(impl_sources
     module.c
-    snx4165_test.c
+    snx4_test.c
 )
 
 t3_create_module()

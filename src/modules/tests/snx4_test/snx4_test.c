@@ -1,4 +1,4 @@
-#include "t3/modules/tests/snx4165_test/module.h"
+#include "t3/modules/tests/snx4_test/module.h"
 #include "t3/io/gpio.h"
 #include "t3/ic/io/snx4.h"
 #include "t3/ic/io/snx4165.h"
@@ -39,7 +39,7 @@ static void __init_comm() {
 }
 
 
-code_t snx4165_test_init() {
+code_t snx4_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     __init_comm();
 
@@ -81,7 +81,7 @@ code_t snx4165_test_init() {
     return CODE_SUCCESS;
 }
 
-code_t snx4165_test_get_streams(stream_t **send, stream_t **recv) {
+code_t snx4_test_get_streams(stream_t **send, stream_t **recv) {
     // TODO: assign comm components to the provided stream refs
     *send = NULL;
     *recv = NULL;
@@ -89,14 +89,14 @@ code_t snx4165_test_get_streams(stream_t **send, stream_t **recv) {
     return CODE_UNIMPLEMENTED;
 }
 
-code_t snx4165_test_start() {
+code_t snx4_test_start() {
     // TODO: called on first frame when the module should start functioning
     return CODE_SUCCESS;
 }
 
 static uint16_t counter = 0;
 
-code_t snx4165_test_update() {
+code_t snx4_test_update() {
     // TODO: called every frame while the module is still running
     static code_t result;
     static len_t claim_cnt = 0;
@@ -188,7 +188,7 @@ code_t snx4165_test_update() {
     return CODE_SUCCESS;
 }
 
-code_t snx4165_test_stop() {
+code_t snx4_test_stop() {
     // TODO: called before the module is unloaded, used to clean up any used resources
     return CODE_SUCCESS;
 }
