@@ -23,7 +23,7 @@ io_pin_t snx4_pins[CHAIN_LEN * SNx4_PIN_CNT];
 time_base_t elapsed_time = 0;
 time_base_t prev = 0;
 byte_order_t byte_order = BYTE_ORDER_MSB;
-bit_order_t bit_order = BIT_ORDER_LSB;
+bit_order_t bit_order = BIT_ORDER_MSB;
 
 io_pin_t *test_pin1;
 io_pin_t *test_pin2;

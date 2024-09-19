@@ -76,11 +76,13 @@ static void __snx4165_pins_read_bits(snx4165_t *self, byte_t *byte, len_t l) {
     (*byte) = 0; // clear all bits so we can or in the new bits
     for (uint8_t i = 0; i < SNx4165_PIN_COUNT; i++) {
         bit = __snx4165_pins_read_bit(self);
+        /**** READ THIS BEFORE THINKING THE BIT/READ ORDER IS BACKWARDS!! ****/
         // bit order is read in reverse, from pin H->A. This is the default behavior of the 74165
         // therefore if the assumption is that pin A represents LSB, and pin H represents MSB,
         // to produce an LSB byte, we need to shift the bit to the left by 7-i, 
         // and for an MSB byte, we need to shift the bit to the right by i
-        if (self->bit_order == BIT_ORDER_MSB) {
+        /**** READ THIS BEFORE THINKING THE BIT/READ ORDER IS BACKWARDS!! ****/
+        if (self->bit_order == CFG_SYS_BIT_ORDER) {
             (*byte) |= (bit << (i));
         } else {
             (*byte) |= (bit << (7 - i));
@@ -96,7 +98,7 @@ static code_t __snx4165_pins_read(snx4165_t *self, void *out_data, snx4_chain_le
     __snx4165_pins_load(self);
     __snx4165_pins_shift(self);
 
-    if (self->byte_order == BYTE_ORDER_LSB) {
+    if (self->byte_order != CFG_SYS_BYTE_ORDER) {
         byte_t *byte = (byte_t *)out_data;
         for (len_t l = 0; l < len; l++) {
             __snx4165_pins_read_bits(self, byte, l);

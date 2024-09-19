@@ -70,21 +70,33 @@ static void __snx4595_latch(snx4595_t *self) {
 
 static void __snx4595_write_byte(snx4595_t *self, uint8_t data, len_t l) {
     bool bit;
-    if (self->bit_order == BIT_ORDER_MSB) {
-        for (uint8_t i = 0; i < 8; i++) {
+
+    for (uint8_t i = 0; i < SNx4_PIN_CNT; i++) {
+        if (self->bit_order == CFG_SYS_BIT_ORDER) {
             bit = (data & (1 << i)) > 0;
-            self->config.pins.ser->value.set(self->config.pins.ser, bit);
-            __snx4595_clock(self);
-            debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
+        } else {
+            bit = (data & (1 << (7 - i))) > 0;
         }
-    } else {
-        for (int8_t i = 7; i >= 0; i--) {
-            bit = (data & (1 << i)) > 0;
-            self->config.pins.ser->value.set(self->config.pins.ser, bit);
-            __snx4595_clock(self);
-            debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
-        }
+        self->config.pins.ser->value.set(self->config.pins.ser, bit);
+        __snx4595_clock(self);
+        debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
     }
+    
+    // if (self->bit_order == CFG_SYS_BIT_ORDER) {
+    //     for (uint8_t i = 0; i < 8; i++) {
+    //         bit = (data & (1 << i)) > 0;
+    //         self->config.pins.ser->value.set(self->config.pins.ser, bit);
+    //         __snx4595_clock(self);
+    //         debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
+    //     }
+    // } else {
+    //     for (int8_t i = 7; i >= 0; i--) {
+    //         bit = (data & (1 << i)) > 0;
+    //         self->config.pins.ser->value.set(self->config.pins.ser, bit);
+    //         __snx4595_clock(self);
+    //         debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
+    //     }
+    // }
     __snx4595_latch(self);
 }
 #endif
@@ -293,7 +305,7 @@ void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len) {
 #endif
 #ifdef HAL_CAPS_GPIO
     } else if (self->mode == SNx4595_MODE_PINS) {
-        if (self->byte_order == BYTE_ORDER_MSB) {
+        if (self->byte_order == CFG_SYS_BYTE_ORDER) {
             for (i = 0; i < len; i++) {
                 __snx4595_write_byte(self, data[i], i);
             }
