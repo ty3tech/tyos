@@ -254,14 +254,14 @@ void snx4595_write_byte(snx4595_t *self, byte_t data) {
     __snx4595_end_op(self);
 }
 
-void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len) {
+void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len) {
     if (len > self->chain_length) {
         raise_error_msgf("data len %i larger than chain_len %i", len, self->chain_length);
     }
 
     int8_t i;
     for (i = 0; i < len; i++) {
-        self->data[i] = data[i];
+        self->data[i] = ((byte_t *)data)[i];
     }
     // self->data = data;
     __snx4595_begin_op(self);
@@ -280,7 +280,7 @@ void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len) {
         uint32_t pdata;
         for (i = 0; i < len; i++) {
             // should this be MSB or LSB?
-            pdata |= (data[i] << (i * 8));
+            pdata |= (self->data[i] << (i * 8));
         }
         snx4595_pio_write(self->config.pio.pio, self->config.pio.sm_inst, pdata);
 #endif
@@ -288,11 +288,11 @@ void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len) {
     } else if (self->mode == SNx4595_MODE_PINS) {
         if (self->byte_order == CFG_SYS_BYTE_ORDER) {
             for (i = 0; i < len; i++) {
-                __snx4595_write_byte(self, data[i], i);
+                __snx4595_write_byte(self, self->data[i], i);
             }
         } else {
             for (i = len - 1; i >= 0; i--) {
-                __snx4595_write_byte(self, data[i], i);
+                __snx4595_write_byte(self, self->data[i], i);
             }
         }
     }

@@ -69,7 +69,7 @@ snx4595_config_t snx4595_get_pio_defaults(pin_number_t pin_base);
 #ifdef HAL_CAPS_GPIO
 code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t config);
 void snx4595_write_byte(snx4595_t *self, byte_t data);
-void snx4595_write(snx4595_t *self, byte_t *data, snx4_chain_len_t len);
+void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len);
 void snx4595_dispose(snx4595_t *self);
 
 io_pin_t *snx4595_pin_create(snx4595_t *self, pin_number_t pin_num, bool active_high);

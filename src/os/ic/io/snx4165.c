@@ -67,7 +67,7 @@ static bool __snx4165_pins_read_bit(snx4165_t *self) {
     static bool b;
     io_pin_set_active(self->config.pins.clk, true);
     b = io_pin_get_active(self->config.pins.qh);
-    io_pin_set_active(self->config.pins.clk, false);
+    io_pin_set_active(self->config.pins.clk, false); 
     return b;
 }
 

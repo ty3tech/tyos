@@ -196,6 +196,7 @@ typedef enum {
     CODE_ALLOC_FAIL = -30,
     CODE_FREE_FAIL = -31,
     CODE_CLAIM_FAIL,
+    CODE_RELEASE_FAIL,
     CODE_ALREADY_CLAIMED,
     CODE_ALREADY_INITIALIZED,
     CODE_PARSE_FAIL,
@@ -214,6 +215,7 @@ typedef enum {
     CODE_OUT_OF_BOUNDS,
     CODE_READ_ONLY,
     CODE_WRITE_ONLY,
+    CODE_TEST_FAIL,
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes

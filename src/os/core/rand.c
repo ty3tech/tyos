@@ -16,6 +16,10 @@ static void __refill_buff() {
     __rpnt = 0;
 }
 
+uint16_t rand8() {
+    return rand32() & 0xff;
+}
+
 uint16_t rand16() {
     return rand32() & 0xffff;
 }

@@ -13,6 +13,7 @@
 #endif
 
 
+#define BIN_DEF_SPACE_CHAR '|'
 
 extern log_writer_t def_log;
 

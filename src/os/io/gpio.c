@@ -36,7 +36,11 @@ io_pin_t *gpio_ctrl_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num) {
 }
 
 bool gpio_ctrl_try_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num, io_pin_t **pin_out) {
-    return hw_claims_try(&self->claims, pin_num, true);
+    if (hw_claims_try(&self->claims, pin_num, true)) {
+        *pin_out = &self->pins[pin_num];
+        return true;
+    }
+    return false;
 }
 
 bool gpio_ctrl_release_pin(gpio_ctrl_t *self, io_pin_t *pin) {

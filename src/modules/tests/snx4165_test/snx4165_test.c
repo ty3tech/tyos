@@ -3,7 +3,7 @@
 #include "t3/ic/io/snx4.h"
 #include "t3/ic/io/snx4165.h"
 #include "t3/ic/io/snx4595.h"
-
+#include "t3/rand.h"
 
 
 
@@ -25,9 +25,10 @@ snx4_gpio_t snx4;
 io_pin_t snx4_pins[CHAIN_LEN * SNx4_PIN_CNT];
 time_base_t elapsed_time = 0;
 time_base_t prev = 0;
-byte_order_t byte_order = BYTE_ORDER_MSB;
-bit_order_t bit_order = BIT_ORDER_MSB;
+byte_order_t byte_order = CFG_SYS_BYTE_ORDER;
+bit_order_t bit_order = CFG_SYS_BIT_ORDER;
 
+io_pin_t *test_pins[4];
 io_pin_t *test_pin1;
 io_pin_t *test_pin2;
 io_pin_t *test_pin3;
@@ -93,36 +94,92 @@ code_t snx4165_test_start() {
     return CODE_SUCCESS;
 }
 
-static byte_t b[2] = {0};
 static uint16_t counter = 0;
 
 code_t snx4165_test_update() {
     // TODO: called every frame while the module is still running
     static code_t result;
+    static len_t claim_cnt = 0;
+    static int i, p, c;
+    bool write, read;
     
     prev = elapsed_time;
     elapsed_time += sys.clk.elapsed;
 
     debug("==== FRAME %u ================================", counter);
-    snx4595_write(&snx4595, (byte_t *)&counter, CHAIN_LEN);
-#ifdef SNx4_DEBUG_WRITE
-    debug("----------------------------");
-#endif
-    result = snx4165_read(&snx4165, b, CHAIN_LEN);
-#ifdef SNx4_DEBUG_READ
-    debug("----------------------------");
-#endif
 
-    debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, 
-        bin(b, (PIN_CNT), byte_order, bit_order));
 
-    debug("test_pins: [%i:%i, %i:%i, %i:%i, %i:%i]", 
-        test_pin1->pin_num, test_pin1->value.get(test_pin1),
-        test_pin2->pin_num, test_pin2->value.get(test_pin2),
-        test_pin3->pin_num, test_pin3->value.get(test_pin3),
-        test_pin4->pin_num, test_pin4->value.get(test_pin4));
+    //==== IC_TEST ====
+    uint16_t w = 0;
+    uint16_t r = 0;
+    debug("-- IC_TEST --------------------------");
+    for (i = 0; i < 10; i++) {
+        r = 0;
+        w = rand_range(0, 0xFFFF);
+        w = 0xffff;
+        debug("ic_test[%i]: write:%i (0b|%s)", i,
+            w, bin(&w, (PIN_CNT), byte_order, bit_order));
+        snx4595_write(&snx4595, &w, CHAIN_LEN);
+    #ifdef SNx4_DEBUG_WRITE
+        debug("----------------------------");
+    #endif
+        result = snx4165_read(&snx4165, &r, CHAIN_LEN);
+        debug("ic_test[%i]: read:%i (0b|%s)", i,
+            r, bin(&r, (PIN_CNT), byte_order, bit_order));
+    #ifdef SNx4_DEBUG_READ
+        debug("----------------------------");
+    #endif
+        if (w != r) {
+            error(CODE_TEST_FAIL, "ic_test[%i]: write and read do not match");
+        }
+        debug("ic_test[%i]: write:%i (0b|%s) / read:%i (0b|%s) == %s", i,
+            w, bin(&w, (PIN_CNT), byte_order, bit_order),
+            r, bin(&r, (PIN_CNT), byte_order, bit_order),
+            w == r ? "PASS" : "FAIL");
+        
+    }
 
-    debug("\n\n");
+
+    //==== PIN_TEST ====
+    debug("-- PIN_TEST --------------------------");
+    claim_cnt = 0;
+    for (i = 0; i < 4; i++) {
+        int attempts = 0;
+        while (!gpio_ctrl_try_claim_pin(&snx4.gpio, rand_range(0, PIN_CNT), &test_pins[i]) && attempts < 20) {
+            sleep_ms(1);
+            attempts++;
+        }
+
+        if (attempts == 20) {
+            error(CODE_CLAIM_FAIL, "failed to claim pin");
+            break;
+        }
+        debug("pin_test: claimed pin %i", test_pins[i]->pin_num);
+        claim_cnt++;
+    }
+
+    for (i = 0; i < 10; i++) {
+        p = rand_range(0, claim_cnt);
+        io_pin_t *pin = test_pins[p];
+        write = rand_chance(.5);
+        pin->value.set(pin, write);
+        read = pin->value.get(pin);
+        debug("pin_test[%i]: pin[%i] write:%u / read:%u == %s", i, pin->pin_num, write, read, read == write ? "PASS" : "FAIL");
+
+        if (read != write) {
+            error(CODE_TEST_FAIL, "pin_test[%i]: pin[%i] write:%u / read:%u == %s", i, pin->pin_num, write, read, read == write ? "PASS" : "FAIL");
+        }
+    }
+
+    for (int c = 0; c < claim_cnt; c++) {
+        if (gpio_ctrl_release_pin(&snx4.gpio, test_pins[c])) {
+            debug("pin_test: released pin %i", test_pins[c]->pin_num);
+        } else {
+            error(CODE_RELEASE_FAIL, "failed to release pin %i", test_pins[c]->pin_num);
+        }
+    }
+
+    debug("==============================================\n\n");
 
     sleep_ms(10);
 

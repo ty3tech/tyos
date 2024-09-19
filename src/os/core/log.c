@@ -264,7 +264,6 @@ code_t fatal(code_t code, char *msg, ...) {
 }
 
 char bin_buf[LOG_DEF_BUFFER_SIZE];
-#define __BIN_DEF_SPACE_CHAR '|'
 
 
 
@@ -282,7 +281,7 @@ static void __bin_print_byte(bit_order_t bit_order, divmodu32_result_t divmod, b
     }
     bytes += 1;
     if (byte < divmod.quotient - 1) {
-        bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+        bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
     }
 }
 
@@ -308,7 +307,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
             // }
             // bytes += 1;
             // if (byte < divmod.quotient - 1) {
-            //     bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+            //     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
             // }
             bytes += 1;
         }
@@ -321,7 +320,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
             // }
             // bytes += 1;
             // if (byte < divmod.quotient - 1) {
-            //     bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+            //     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
             // }
             bytes += 1;
         }
@@ -357,7 +356,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
 //                 }
 //                 bytes += 1;
 //                 if (byte < divmod.quotient - 1) {
-//                     bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+//                     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
 //                 }
 //             }
 //         } else if (bit_order == BIT_ORDER_LSB) {
@@ -367,7 +366,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
 //                 }
 //                 bytes += 1;
 //                 if (byte < divmod.quotient - 1) {
-//                     bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+//                     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
 //                 }
 //             }
 //         }
@@ -379,7 +378,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
 //                 }
 //                 bytes += 1;
 //                 if (byte < divmod.quotient - 1) {
-//                     bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+//                     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
 //                 }
 //             }
 //         } else if (bit_order == BIT_ORDER_LSB) {
@@ -389,7 +388,7 @@ char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order
 //                 }
 //                 bytes += 1;
 //                 if (byte < divmod.quotient - 1) {
-//                     bin_buf[(byte * 9) + 8] = __BIN_DEF_SPACE_CHAR;
+//                     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
 //                 }
 //             }
 //         }
