@@ -116,17 +116,17 @@ code_t snx4_test_update() {
     for (i = 0; i < 10; i++) {
         r = 0;
         w = rand_range(0, 0xFFFF);
-        w = 0xffff;
-        debug("ic_test[%i]: write:%i (0b|%s)", i,
-            w, bin(&w, (PIN_CNT), byte_order, bit_order));
+        // w = 0xffff;
         snx4595_write(&snx4595, &w, CHAIN_LEN);
     #ifdef SNx4_DEBUG_WRITE
+        debug("ic_test[%i]: write:%i (0b|%s)", i,
+                w, bin(&w, (PIN_CNT), byte_order, bit_order));
         debug("----------------------------");
     #endif
         result = snx4165_read(&snx4165, &r, CHAIN_LEN);
-        debug("ic_test[%i]: read:%i (0b|%s)", i,
-            r, bin(&r, (PIN_CNT), byte_order, bit_order));
     #ifdef SNx4_DEBUG_READ
+        debug("ic_test[%i]: read:%i (0b|%s)", i,
+                r, bin(&r, (PIN_CNT), byte_order, bit_order));
         debug("----------------------------");
     #endif
         if (w != r) {
@@ -181,7 +181,7 @@ code_t snx4_test_update() {
 
     debug("==============================================\n\n");
 
-    sleep_ms(10);
+    sleep_ms(100);
 
     counter++;
     

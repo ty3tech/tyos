@@ -349,32 +349,17 @@ code_t hal_spi_activate(spi_t *self) {
         
         // TODO: need a system to record what pins are in use and for what purpose so we don't accidentally overwrite them.
         if (self->sck != NULL) {
-            io_pin_set_function(self->sck, IO_PIN_FUNC_SPI);
+            self->sck->func.set(self->sck, IO_PIN_FUNC_SPI);
         } 
-        // else if (!io_pin_is_locked(SPI_GET_DEF_SCK(self->inst_num))) {
-        //     io_pin_set_function(SPI_GET_DEF_SCK(self->inst_num), IO_PIN_FUNC_SPI);
-        // }
         if (self->mosi != NULL) {
-            io_pin_set_function(self->mosi, IO_PIN_FUNC_SPI);
+            self->sck->func.set(self->mosi, IO_PIN_FUNC_SPI);
         } 
-        // else if (!io_pin_is_locked(SPI_GET_DEF_MOSI(self->inst_num))) {
-        //     io_pin_set_function(SPI_GET_DEF_MOSI(self->inst_num), IO_PIN_FUNC_SPI);
-        // }
         if (self->miso != NULL) {
-            io_pin_set_function(self->miso, IO_PIN_FUNC_SPI);
+            self->sck->func.set(self->miso, IO_PIN_FUNC_SPI);
         } 
-        // else if (!io_pin_is_locked(SPI_GET_DEF_MISO(self->inst_num))) {
-        //     io_pin_set_function(SPI_GET_DEF_MISO(self->inst_num), IO_PIN_FUNC_SPI);
-        // }
         if (self->cs != NULL) {
-            io_pin_set_function(self->cs, IO_PIN_FUNC_GPIO);
-            // io_pin_set_pull(self->cs, IO_PULL_UP);
-            self->cs->active_high = false;
-            io_pin_set_active(self->cs, false);
+            io_pin_config_out(self->cs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
         } 
-        // else if (!io_pin_is_locked(SPI_GET_DEF_CS(self->inst_num))) {
-        //     io_pin_set_function(SPI_GET_DEF_CS(self->inst_num), IO_PIN_FUNC_SPI);
-        // }
 
 
         self->actual_baudrate = spi_init(self->impl, self->config.baudrate);
@@ -392,21 +377,6 @@ code_t hal_spi_activate(spi_t *self) {
             self->config.mode != __spi_default_config.mode) {
             spi_configure(self);
         }
-
-        // stream_init(&self->stream);
-        // self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
-        // self->stream.cfg.timeout = time_convert(SPI_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
-        // self->stream.impl = self;
-        // self->stream.input = bytes_alloc(SPI_STREAM_BUF_SIZE);
-        // self->stream.output = bytes_alloc(SPI_STREAM_BUF_SIZE);
-        // self->stream.read_byte = &__spi_stream_read_byte;
-        // self->stream.write_byte = &__spi_stream_write_byte;
-        // self->stream.read = &__spi_stream_read;
-        // self->stream.write = &__spi_stream_write;
-
-        // SPI_SET_INST(inst_num, self);
-
-        // __spi_irq_init(self);
 
         return result;
     }
