@@ -5,6 +5,9 @@
 #include "t3/ic/io/snx4595.h"
 
 
+
+
+
 /* 
     test module for the SNx4165 and SNx4595 shift registers
     this module will write a counter to the SNx4595 and read it back from the SNx4165
@@ -64,15 +67,15 @@ code_t snx4165_test_init() {
 
     debug("snx4_test: starting test with byte_order: "__STRINGIFY(SYS_CFG(BYTE_ORDER))", bit_order: "__STRINGIFY(SYS_CFG(BIT_ORDER)));
     
-    // snx4.snx4165 = &snx4165;
-    // snx4.snx4595 = &snx4595;
+    snx4.snx4165 = &snx4165;
+    snx4.snx4595 = &snx4595;
 
-    // snx4_gpio_init(&snx4, snx4_pins);
+    snx4_gpio_init(&snx4, snx4_pins);
 
-    // test_pin1 = gpio_ctrl_claim_pin(&snx4.gpio, 1);
-    // test_pin2 = gpio_ctrl_claim_pin(&snx4.gpio, 4);
-    // test_pin3 = gpio_ctrl_claim_pin(&snx4.gpio, 9);
-    // test_pin4 = gpio_ctrl_claim_pin(&snx4.gpio, 13);
+    test_pin1 = gpio_ctrl_claim_pin(&snx4.gpio, 1);
+    test_pin2 = gpio_ctrl_claim_pin(&snx4.gpio, 4);
+    test_pin3 = gpio_ctrl_claim_pin(&snx4.gpio, 9);
+    test_pin4 = gpio_ctrl_claim_pin(&snx4.gpio, 13);
     
     return CODE_SUCCESS;
 }
@@ -100,20 +103,26 @@ code_t snx4165_test_update() {
     prev = elapsed_time;
     elapsed_time += sys.clk.elapsed;
 
-    debug("----------------------------");
+    debug("==== FRAME %u ================================", counter);
     snx4595_write(&snx4595, (byte_t *)&counter, CHAIN_LEN);
+#ifdef SNx4_DEBUG_WRITE
     debug("----------------------------");
+#endif
     result = snx4165_read(&snx4165, b, CHAIN_LEN);
+#ifdef SNx4_DEBUG_READ
     debug("----------------------------");
+#endif
 
     debug("write[%i] / read[%i]: 0b|%s", counter, *(uint16_t*)b, 
         bin(b, (PIN_CNT), byte_order, bit_order));
 
-    // debug("test_pins: [%i:%i, %i:%i, %i:%i, %i:%i]", 
-    //     test_pin1->pin_num, test_pin1->value.get(test_pin1),
-    //     test_pin2->pin_num, test_pin2->value.get(test_pin2),
-    //     test_pin3->pin_num, test_pin3->value.get(test_pin3),
-    //     test_pin4->pin_num, test_pin4->value.get(test_pin4));
+    debug("test_pins: [%i:%i, %i:%i, %i:%i, %i:%i]", 
+        test_pin1->pin_num, test_pin1->value.get(test_pin1),
+        test_pin2->pin_num, test_pin2->value.get(test_pin2),
+        test_pin3->pin_num, test_pin3->value.get(test_pin3),
+        test_pin4->pin_num, test_pin4->value.get(test_pin4));
+
+    debug("\n\n");
 
     sleep_ms(10);
 

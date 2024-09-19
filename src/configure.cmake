@@ -128,7 +128,8 @@ if (NOT TARGET _t3_configure_marker)
                 "modules_${modules}_init();"
             )
             target_compile_definitions(${target} INTERFACE "MODULES_ENABLED=\"t3/modules/${modules}/module.h\"")
-
+            
+            
             if (${is_exe})
                 foreach(plugin ${modules})
                     log("linking module ${modules} to exe")

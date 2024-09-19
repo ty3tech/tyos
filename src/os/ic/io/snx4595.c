@@ -79,24 +79,11 @@ static void __snx4595_write_byte(snx4595_t *self, uint8_t data, len_t l) {
         }
         self->config.pins.ser->value.set(self->config.pins.ser, bit);
         __snx4595_clock(self);
+#ifdef SNx4_DEBUG_WRITE
         debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
+#endif
     }
-    
-    // if (self->bit_order == CFG_SYS_BIT_ORDER) {
-    //     for (uint8_t i = 0; i < 8; i++) {
-    //         bit = (data & (1 << i)) > 0;
-    //         self->config.pins.ser->value.set(self->config.pins.ser, bit);
-    //         __snx4595_clock(self);
-    //         debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
-    //     }
-    // } else {
-    //     for (int8_t i = 7; i >= 0; i--) {
-    //         bit = (data & (1 << i)) > 0;
-    //         self->config.pins.ser->value.set(self->config.pins.ser, bit);
-    //         __snx4595_clock(self);
-    //         debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
-    //     }
-    // }
+
     __snx4595_latch(self);
 }
 #endif
@@ -121,12 +108,6 @@ static void __snx4595_begin_op(snx4595_t *self) {
             // active low
             self->config.pins.oe->value.set(self->config.pins.oe, false);
         }
-
-        // if (self->config.pins.srclk == NULL || self->config.pins.rclk == NULL) {
-        //     io_pin_t *clk = self->config.pins.rclk != NULL ? self->config.pins.rclk : self->config.pins.srclk;
-        //     clk->value.set(clk, true);
-        //     clk->value.set(clk, false);
-        // }
     }
 #endif
 }

@@ -85,7 +85,6 @@ if (NOT TARGET _t3_targets_marker)
         endforeach()
     endmacro()
 
-
     
     function(t3_gather_includes src_root)
         # log("gathering include dirs from root: ${src_root}")

@@ -28,9 +28,11 @@ if (DEFINED MODULES_ENABLED)
             log("loading module: ${module}")
             add_subdirectory(${module})
 
-            var(MODULE_CONFIG_INCLUDE ${CMAKE_CURRENT_LIST_DIR}/${module}/inc/t3/modules/${module}/config.h)
-            if (EXISTS ${MODULE_CONFIG_INCLUDE})
+            var(MODULE_CONFIG_FILE ${CMAKE_CURRENT_LIST_DIR}/${module}/inc/t3/modules/${module}/config.h)
+            if (EXISTS ${MODULE_CONFIG_FILE})
                 # TODO: multi-module support
+                t3_add_include_paths(${MODULE_CONFIG_FILE})
+                set(MODULE_CONFIG_INCLUDE "t3/modules/${module}/config.h")
                 log("adding MODULE_CONFIG_INCLUDE=${MODULE_CONFIG_INCLUDE}")
                 t3_add_board_specs("MODULE_CONFIG_INCLUDE=\"${MODULE_CONFIG_INCLUDE}\"")
             else()

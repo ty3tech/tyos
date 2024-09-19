@@ -87,7 +87,9 @@ static void __snx4165_pins_read_bits(snx4165_t *self, byte_t *byte, len_t l) {
         } else {
             (*byte) |= (bit << (7 - i));
         }
+#ifdef SNx4_DEBUG_READ
         debug("snx4165: %i:%i", (l * SNx4_PIN_CNT) + i, bit);
+#endif
     }
 }
 
