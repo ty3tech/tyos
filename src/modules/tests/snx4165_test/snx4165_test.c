@@ -44,7 +44,7 @@ code_t snx4165_test_init() {
         .spi = NULL,
         .pins = {
             .rclk = board_claim_pin(sys.board, 26),
-            // .srclk = board_claim_pin(sys.board, 27),
+            .srclk = board_claim_pin(sys.board, 27),
             .ser = board_claim_pin(sys.board, 2),
         }
     });
