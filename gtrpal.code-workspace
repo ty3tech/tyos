@@ -190,7 +190,9 @@
 			"deque": "c",
 			"iomanip": "c",
 			"streambuf": "c",
-			"version": "c"
+			"version": "c",
+			"bit": "c",
+			"unordered_map": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

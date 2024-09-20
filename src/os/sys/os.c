@@ -12,10 +12,26 @@ struct __sys sys;
 proc_t main_proc;
 thread_t *main_thread;
 jmp_t ex_main;
+static hashtable_t __modules;
+static module_reg_t *__modreg = NULL;
 
 static void __exec_timed_funcs(frame_t frame);
 static void __exec_frame_funcs(frame_t frame);
 
+
+void module_register(module_reg_t reg) {
+    // mem.realloc((void **)&__modreg, sizeof(module_reg_t) * (__modreg == NULL ? 1 : __modreg->count + 1));
+    // TODO: implement module registration using arraylist
+    // if (!hashtable_is_initialized(&__modules)) {
+    //     hashtable_init(&__modules, (hashtable_config_t){
+    //         .key_type = HASHTABLE_KEY_INT,
+    //         debug_name_init("modules"),
+    //     });
+    // }
+
+    // hashtable_insert(&__modules, module->id, module);
+    debug("registered module %x", reg.module->id);
+}
 
 #if OS_LOG_FRAMES
 static void *__on_log_write(event_t *event, void *sender, void *args) {
@@ -28,8 +44,11 @@ static void *__on_log_write(event_t *event, void *sender, void *args) {
 #endif
 
 static code_t __load_modules() {
-    debug("loading core module");
+    debug("loading registered modules");
+
+    // TODO: load all registered modules
     module_t *module = module_load();
+    module->sys = &sys;
 
     if (module == NULL) {
         raise_error_msg("failed to load core module");

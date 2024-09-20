@@ -4,6 +4,7 @@
 #include "t3/hal/proc.h"
 #include "t3/io/board.h"
 #include "t3/time.h"
+#include "t3/nullable.h"
 #include "t3/sys/core.h"
 #include "t3/sys/comm.h"
 #include "t3/sys/thread.h"
@@ -40,8 +41,18 @@ typedef struct __sys {
     struct __module *modules;
 } sys_t;
 
+typedef struct {
+    struct __module *module;
+    nullable_int8_t requested_core;
+    nullable_ticks_t init_delay;
+    nullable_ticks_t start_delay;
+} module_reg_t;
+
+
 
 extern struct __sys sys;
+
+void module_register(module_reg_t reg);
 
 code_t os_init(proc_handler_t main_exit);
 // void os_update();

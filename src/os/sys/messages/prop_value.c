@@ -69,7 +69,7 @@ static void __populate_prop_value(syscomm_msg_prop_value_t *self, bool alloc) {
             }
             __msg_fields.fields[1].type = prop->datatype;
             __msg_fields.fields[1].size = datatype_get_size(prop->datatype, 0, self->pvalue);
-            if (datatype_is_float(prop->datatype) || datatype_is_int(prop->datatype)) {
+            if (datatype_is_decimal(prop->datatype) || datatype_is_int(prop->datatype)) {
                 self->len = 1;
                 __msg_fields.fields[1].len = 1;
             } else {
@@ -92,7 +92,7 @@ static serialized_fields_t *__get_fields(void *impl) {
     //     prop_t *prop = prop_find(self->prop_id);
     //     __msg_fields.fields[1].type = prop->datatype;
     //     __msg_fields.fields[1].size = datatype_get_size(prop->datatype, 0, self->pvalue);
-    //     if (datatype_is_float(prop->datatype) || datatype_is_int(prop->datatype)) {
+    //     if (datatype_is_decimal(prop->datatype) || datatype_is_int(prop->datatype)) {
     //         self->len = 1;
     //     } else {
     //         // TODO: what other property types to implement?
@@ -219,7 +219,7 @@ void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self) {
     //     self->len = 0;
     // } else {
     //     self->pvalue = prop->get_value(prop);
-    //     if (datatype_is_float(prop->datatype) || datatype_is_int(prop->datatype)) {
+    //     if (datatype_is_decimal(prop->datatype) || datatype_is_int(prop->datatype)) {
     //         self->len = 1;
     //     } else {
     //         // TODO: what other property types to implement?

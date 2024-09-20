@@ -5,8 +5,6 @@
 
 
 
-
-
 #define LIST_ITEM_FLAG_EMPTY (CONTAINER_FLAG_CUSTOM << 0)
 #define LIST_ITEM_FLAG_HEAD (CONTAINER_FLAG_CUSTOM << 1)
 #define LIST_ITEM_FLAG_TAIL (CONTAINER_FLAG_CUSTOM << 2)
@@ -28,9 +26,8 @@ typedef struct {
     container_t base;
     linked_item_t *head;
     linked_item_t *tail;
-    // container_size_tr count;
+    // TODO: container_size_tr count;
 } linked_list_t;
-
 
 
 linked_list_t *linked_list_create(container_size_tr init_item_count, bool auto_expand);
@@ -44,3 +41,5 @@ void *linked_list_pop(linked_list_t *list, item_flags_tr *out_flags);
 linked_item_t *linked_list_insert_before(linked_list_t *list, linked_item_t *before_item, void *new_item);
 linked_item_t *linked_list_insert_after(linked_list_t *list, linked_item_t *after_item, void *new_item);
 void linked_list_dispose(linked_list_t *list);
+
+

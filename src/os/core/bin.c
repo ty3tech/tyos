@@ -1,64 +1,160 @@
 #include "t3/bin.h"
 #include "t3/log.h"
+#include "t3/containers/core.h"
 
-len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
-    // TODO: pvalue sizes (string, etc.)
-    switch (datatype) {
-        case DATATYPE_STRING:
-            if (size_hint > 0) {
-                return size_hint;
-            } else {
-                return strlen((char *)pvalue);
-            }
-        case DATATYPE_BLOB:
-        case DATATYPE_MAP:
-        case DATATYPE_LIST:
-        case DATATYPE_OBJECT:
-            return size_hint;
-        case DATATYPE_PTR:
-            return sizeof(void *);
-        case DATATYPE_BOOL:
-            return sizeof(bool);
-        case DATATYPE_INT8:
-            return sizeof(signed char);
-        case DATATYPE_INT16:
-            return sizeof(signed short);
-        case DATATYPE_INT32:
-            return sizeof(signed int);
-        case DATATYPE_INT64:
-            return sizeof(signed long long);
-        case DATATYPE_UINT8:
-            return sizeof(unsigned char);
-        case DATATYPE_UINT16:
-            return sizeof(unsigned short);
-        case DATATYPE_UINT32:
-            return sizeof(unsigned int);
-        case DATATYPE_UINT64:
-            return sizeof(unsigned long long);
-        case DATATYPE_FLOAT32:
-            return sizeof(float);
-        case DATATYPE_FLOAT64:
-            return sizeof(double);
-        default:
-            if (datatype_is_len(datatype)) {
-                return (datatype - DATATYPE_LEN) / 8;
-            } else {
-                warn("unknown or unimplemented datatype=%i", datatype);
-                return size_hint;
-            }
-    }
+
+#define MAX_STRING_SIZE 1024
+
+bool datatype_is_null(datatype_t datatype) {
+    return datatype == DATATYPE_NULL;
 }
 
-bool datatype_is_len(datatype_t datatype) {
-    return datatype >= DATATYPE_LEN && datatype <= DATATYPE_LEN64;
+bool datatype_is_bool(datatype_t datatype) {
+    return datatype >= DATATYPE_BOOL && datatype < DATATYPE_INTEGER;
 }
 
 bool datatype_is_int(datatype_t datatype) {
-    return datatype >= DATATYPE_INT8 && datatype <= DATATYPE_INT64;
+    return datatype >= DATATYPE_INTEGER && datatype < DATATYPE_DECIMAL;
 }
 
-bool datatype_is_float(datatype_t datatype) {
-    return datatype == DATATYPE_FLOAT32 || datatype == DATATYPE_FLOAT64;
+bool datatype_is_decimal(datatype_t datatype) {
+    return datatype >= DATATYPE_DECIMAL || datatype < DATATYPE_TIME;
+}
+
+bool datatype_is_time(datatype_t datatype) {
+    return datatype >= DATATYPE_TIME && datatype < DATATYPE_STRING;
+}
+
+bool datatype_is_str(datatype_t datatype) {
+    return datatype >= DATATYPE_STRING && datatype < DATATYPE_PTR;
+}
+
+bool datatype_is_ptr(datatype_t datatype) {
+    return datatype >= DATATYPE_PTR && datatype < DATATYPE_CONTAINER;
+}
+
+bool datatype_is_container(datatype_t datatype) {
+    return datatype >= DATATYPE_CONTAINER && datatype < DATATYPE_LEN;
+}
+
+bool datatype_is_len(datatype_t datatype) {
+    return datatype >= DATATYPE_LEN && datatype < DATATYPE_UNKNOWN;
+}
+
+len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
+    // TODO: pvalue sizes (string, etc.)
+    if (datatype_is_null(datatype)) {
+        return 0;
+    } else if (datatype_is_bool(datatype)) {
+        return sizeof(bool);
+    } else if (datatype_is_int(datatype)) {
+        switch (datatype) {
+            case DATATYPE_INT8:
+            case DATATYPE_UINT8:
+                return sizeof(int8_t);
+            case DATATYPE_INT16:
+            case DATATYPE_UINT16:
+                return sizeof(int16_t);
+            case DATATYPE_INTEGER: // TODO: system word size?
+            case DATATYPE_INT32:
+            case DATATYPE_UINT32:
+                return sizeof(int32_t);
+            case DATATYPE_INT64:
+            case DATATYPE_UINT64:
+                return sizeof(int64_t);
+            case DATATYPE_ENUM:
+                return sizeof(int); // TODO: enum size?
+            default:
+                warn("unknown or unimplemented integer datatype: %i", datatype);
+                return size_hint;
+        }
+    } else if (datatype_is_decimal(datatype)) {
+        switch (datatype) {
+            case DATATYPE_FLOAT32:
+                return sizeof(float);
+            case DATATYPE_DECIMAL:
+            case DATATYPE_FLOAT64:
+            case DATATYPE_CURRENCY: // TODO: define currency type
+                return sizeof(double);
+            default:
+                warn("unknown or unimplemented decimal datatype: %i", datatype);
+                return size_hint;
+        }
+    } else if (datatype_is_time(datatype)) {
+        switch (datatype) {
+            case DATATYPE_TIME:
+                return sizeof(time_base_t);
+            case DATATYPE_TICKS:
+                return sizeof(ticks_t);
+            case DATATYPE_TIME_PREC:
+                return sizeof(time_prec_t);
+            case DATATYPE_DATETIME:
+                return sizeof(datetime_t);
+            case DATATYPE_DATE:
+                return sizeof(date_t);
+            case DATATYPE_TIMESPAN:
+                return sizeof(timespan_t);
+            default:
+                warn("unknown or unimplemented time datatype: %i", datatype);
+                return size_hint;
+        }
+    } else if (datatype_is_str(datatype)) {
+        switch (datatype) {
+            case DATATYPE_STRING:
+            case DATATYPE_SINGLE_STR:
+            case DATATYPE_CURRENCY_STR:
+                if (size_hint > 0) {
+                    return size_hint;
+                } else if (pvalue != NULL) {
+                    return strnlen((char *)pvalue, MAX_STRING_SIZE);
+                } else {
+                    return 0;
+                }
+            case DATATYPE_DOUBLE_STR:
+                if (size_hint > 0) {
+                    return size_hint * 2;
+                } else if (pvalue != NULL) {
+                    // TODO: double the size of the string?
+                    len_t len = 0;
+                    uint16_t *p = (uint16_t *)pvalue;
+                    while (*(p + len) != 0 && len <= MAX_STRING_SIZE) {
+                        len++;
+                    }
+                    if (len > MAX_STRING_SIZE) {
+                        error(CODE_INVALID_DATATYPE, "double_str: unable to find null terminator in string after %u chars", MAX_STRING_SIZE);
+                        return 0;
+                    }
+                    return len * 2;
+                } else {
+                    return 0;
+                }
+        }
+    } else if (datatype_is_ptr(datatype)) {
+        return sizeof(void *);
+    } else if (datatype_is_container(datatype)) {
+        if (pvalue == NULL) {
+            warn("datatype container no pvalue provided");
+            return sizeof(container_t*); // TODO: or just return 0? or sizeof(container_t)?
+        } else {
+            switch (datatype) {
+                case DATATYPE_HASHTABLE:
+                    hashtable_size(pvalue);
+                default:
+                    container_t *container = (container_t *)pvalue;
+                    if (container == NULL) {
+                        error(CODE_NULL_REF, "datatype container is null");
+                        return 0;
+                    }
+                    // TODO: implement get_count() delegate for containers?
+                    return container->item_size * container->capacity;
+            }
+        }
+    } else if (datatype_is_len(datatype)) {
+        return (datatype - DATATYPE_LEN) / 8;
+    } else {
+        warn("unknown or unimplemented datatype: %i", datatype);
+        return size_hint;
+    }
 }
 
 len_t datatype_get_len(datatype_t len_datatype, void *plen_value) {
@@ -84,7 +180,84 @@ len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member
     }
 }
 
-char __strbuf[32] = {0};
+int datatype_compare(datatype_t datatype, void *a, void *b) {
+    if (datatype_is_null(datatype)) {
+        if (a == NULL && b == NULL) {
+            return 0;
+        } else if (a == NULL) {
+            return -1;
+        } else if (b == NULL) {
+            return 1;
+        } else {
+            // shouldn't reach, means neither one is null... return 0? or a - b?
+            error(CODE_INVALID_DATATYPE, "datatype_compare: null datatype but both values are not null");
+            return 0;
+        }
+    } else if (datatype_is_bool(datatype) ||
+        datatype_is_int(datatype) || 
+        datatype_is_decimal(datatype) ||
+        datatype_is_time(datatype)) {
+        // numeric types can all be compared by value
+        len_t size = datatype_get_size(datatype, 0, NULL);
+        return memcmp(a, b, size);
+    } else if (datatype_is_str(datatype)) {
+        if (datatype == DATATYPE_DOUBLE_STR) {
+            // is there a better way to compare double strings?
+            len_t i = 0;
+            len_t a_len = 0, b_len = 0;
+            bool a_term = false, b_term = false;
+
+            str_dbl_t *a_str = (str_dbl_t *)a;
+            str_dbl_t *b_str = (str_dbl_t *)b;
+
+            for (i = 0; i < MAX_STRING_SIZE; i++) {
+                if ((a_str + a_len) != NULL) {
+                    a_len++;
+                }
+                if ((b_str + b_len) != NULL) {
+                    b_len++;
+                }
+
+                if (a_str == NULL && b_str == NULL) {
+                    // we've found the end of both strings
+                    break;
+                }
+            }
+
+            if (i >= MAX_STRING_SIZE) {
+                error(CODE_OVERFLOW, "double_str: string too long, max=%u", MAX_STRING_SIZE);
+            }
+            return a_len - b_len;
+        } else {
+            return strncmp(a, b, MAX_STRING_SIZE);
+        }
+    } else if (datatype_is_container(datatype) || 
+        datatype_is_ptr(datatype)) {
+        // compare by address
+        return a - b;
+    } else if (datatype_is_len(datatype)) {
+        // compare by type and value
+        len_t len_a = datatype_get_len(datatype, a);
+        len_t len_b = datatype_get_len(datatype, b);
+
+        if (len_a == len_b) {
+            // TODO: compare numeric values?
+            // would need to go byte by byte depending on the size of the len datatype?
+            // or just use a big if/else to determine the integer size, only one of a few cases
+            // would be byte_order dependent
+            return 0;
+        } else {
+            return len_a - len_b;
+        }
+    } else {
+        // default to string compare
+        error(CODE_UNIMPLEMENTED, "datatype_compare: unimplemented datatype=%i", datatype);
+        return a - b;
+    }
+}
+
+// TODO: maybe make a global scratchpad buffer for this? we have several places using their own local buffers
+static char __strbuf[32] = {0};
 // WARNING: this function uses a static buffer to store the string representation of the value
 // so it is not thread-safe, and the buffer will be overwritten on the next call
 char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {

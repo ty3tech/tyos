@@ -4,23 +4,30 @@
 
 #ifndef CFG_PORT_IMPL_SLEEP_MS
 /* [CFG_PORT_IMPL_SLEEP_MS] */
-/* does port implement sleep_ms */
+/* does port implement sleep_ms? */
 /* default: OFF */
 # cmakedefine01 CFG_PORT_IMPL_SLEEP_MS
 #endif
 
-#ifndef CFG_PORT_PICO_DEFAULT_UART_TX_PIN
-/* [CFG_PORT_PICO_DEFAULT_UART_TX_PIN] */
-/* default UART0 TX pin */
-/* default: 0 */
-# cmakedefine CFG_PORT_PICO_DEFAULT_UART_TX_PIN @CFG_PORT_PICO_DEFAULT_UART_TX_PIN@
+#ifndef CFG_PORT_IMPL_DATETIME
+/* [CFG_PORT_IMPL_DATETIME] */
+/* does port implement datetime struct? */
+/* default: OFF */
+# cmakedefine01 CFG_PORT_IMPL_DATETIME
 #endif
 
-#ifndef CFG_PORT_PICO_DEFAULT_UART_RX_PIN
-/* [CFG_PORT_PICO_DEFAULT_UART_RX_PIN] */
-/* default UART0 RX pin */
+#ifndef CFG_PORT_DEFAULT_UART_TX_PIN
+/* [CFG_PORT_DEFAULT_UART_TX_PIN] */
+/* default UART0 TX pin, normally to use communicating with debugger */
+/* default: 0 */
+# cmakedefine CFG_PORT_DEFAULT_UART_TX_PIN @CFG_PORT_DEFAULT_UART_TX_PIN@
+#endif
+
+#ifndef CFG_PORT_DEFAULT_UART_RX_PIN
+/* [CFG_PORT_DEFAULT_UART_RX_PIN] */
+/* default UART0 RX pin, normally to use communicating with debugger */
 /* default: 1 */
-# cmakedefine CFG_PORT_PICO_DEFAULT_UART_RX_PIN @CFG_PORT_PICO_DEFAULT_UART_RX_PIN@
+# cmakedefine CFG_PORT_DEFAULT_UART_RX_PIN @CFG_PORT_DEFAULT_UART_RX_PIN@
 #endif
 
 

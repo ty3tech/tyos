@@ -29,7 +29,7 @@ static linked_item_t *__linked_list_remove_item(linked_list_t *list, linked_item
         list->tail = item->prev;
         list->tail->next = item->next; // preserve empty values
     }
-    list->base.count--;
+    list->base.capacity--;
     return item;
 }
 
@@ -62,10 +62,10 @@ static void __linked_list_append_empty(linked_list_t *list, linked_item_t *item)
 
 
 static void __linked_list_expand(linked_list_t *self, container_size_tr add_size) {
-    container_size_tr prev_size = self->base.count;
+    container_size_tr prev_size = self->base.capacity;
 
-    if (container_expand(&self->base, self->base.count + add_size)) {
-        for (slen_t i = prev_size; i < self->base.count; i++) {
+    if (container_expand(&self->base, self->base.capacity + add_size)) {
+        for (slen_t i = prev_size; i < self->base.capacity; i++) {
             linked_item_t *item = &((linked_item_t *)self->base.items)[i];
 
             __linked_item_init(item, self, NULL);
@@ -94,7 +94,7 @@ static linked_item_t *__find_empty_item(linked_list_t *self) {
         item->next = NULL;
     } else {
         if (has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
-            __linked_list_expand(self, self->base.count);
+            __linked_list_expand(self, self->base.capacity);
             item = self->tail->next;
         //     item = talloc(sizeof(linked_item_t));
         //     if (item == NULL) {
@@ -187,7 +187,7 @@ static void __linked_list_insert_item_after(linked_list_t *list, linked_item_t *
             list->tail = new_item;
         }
     }
-    list->base.count++;
+    list->base.capacity++;
 }
 
 static void __linked_list_insert_item_before(linked_list_t *list, linked_item_t *before_item, linked_item_t *new_item) {
@@ -221,7 +221,7 @@ static void __linked_list_insert_item_before(linked_list_t *list, linked_item_t 
             }
         }
     }
-    list->base.count++;
+    list->base.capacity++;
 }
 
 
@@ -259,7 +259,7 @@ linked_list_t *linked_list_create(container_size_tr init_item_count, bool auto_e
 }
 
 void linked_list_init(linked_list_t *list, container_size_tr init_item_count, bool auto_expand) {
-    container_init(&list->base, LINKED_ITEM_SIZE);
+    container_init(&list->base, LINKED_ITEM_SIZE, auto_expand);
     list->head = NULL;
     list->tail = NULL;
 
@@ -357,13 +357,6 @@ void *linked_list_pop(linked_list_t *list, item_flags_tr *out_flags) {
     __linked_list_append_empty(list, item);
 
     return value;
-}
-
-void container_dispose(container_t *container) {
-    if (container->items != NULL) {
-        container->mem->free(container->items);
-        container->items = NULL;
-    }
 }
 
 void linked_list_dispose(linked_list_t *list) {

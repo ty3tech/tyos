@@ -33,14 +33,23 @@ extern bool try(code_t code);
 extern bool try_catch(ex_handler_t catch, code_t code);
 
 
-extern len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
+extern bool datatype_is_null(datatype_t datatype);
 extern bool datatype_is_len(datatype_t datatype);
 extern bool datatype_is_int(datatype_t datatype);
-extern bool datatype_is_float(datatype_t datatype);
+extern bool datatype_is_decimal(datatype_t datatype);
+extern bool datatype_is_bool(datatype_t datatype);
+extern bool datatype_is_str(datatype_t datatype);
+extern bool datatype_is_ptr(datatype_t datatype);
+extern bool datatype_is_time(datatype_t datatype);
+extern bool datatype_is_container(datatype_t datatype);
+// get the size of a single instance, or the provided instance, of the datatype. size_hint is used to calculate the size of variable length datatypes such as strings or arrays.
+extern len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
+// used to measure tje size of special "length" datatypes, such as DATATYPE_LEN8, DATATYPE_LEN16, etc. which are used to serialize variable length data.
 extern len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
 extern len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);
 extern char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
 
+int datatype_compare(datatype_t datatype, void *a, void *b);
 
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);

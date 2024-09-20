@@ -28,8 +28,9 @@ typedef slen_t container_size_t;
 
 // TODO: lowest level container that can be reused and expanded in other container types?
 typedef struct __container {
+    debug_name();
     container_flags_tr flags;
-    container_size_tr count;
+    container_size_tr capacity;
     struct __container_item *items;
     mlen_t item_size;
     allocator_t *mem;
@@ -42,8 +43,9 @@ typedef struct __container_item {
     struct __container *container; // TODO: necessary?
 } container_item_t;
 
-void container_init(container_t *self, mlen_t item_size);
+void container_init(container_t *self, mlen_t item_size, bool auto_expand);
 
 void container_item_init(container_item_t *item, void *container, void *value);
 void container_item_reset(container_item_t *item);
 bool container_expand(container_t *self, container_size_tr new_size);
+void container_dispose(container_t *self);

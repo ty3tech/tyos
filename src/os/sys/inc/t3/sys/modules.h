@@ -14,11 +14,13 @@ typedef enum {
     MOD_STATE_HALTED,
 } module_state_t;
 
+
 typedef struct __module {
     mod_id_t id;
     void *impl;
     struct __sys *sys;
     module_state_t state;
+    code_t(*load)();
     code_t(*init)();
     code_t(*start)();
     code_t(*update)();

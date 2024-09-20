@@ -14,7 +14,7 @@ ticks_t __last_syscomm_msg = 0;
 static bool __change_control_value(int delta) {
     ext_prop_t *ext_prop = (ext_prop_t *)menu.state.active_menu->impl;
 
-    if (datatype_is_float(ext_prop->prop->datatype)) {
+    if (datatype_is_decimal(ext_prop->prop->datatype)) {
         float value = *(float *)ext_prop->pvalue;
         value += delta * 0.1;
         ext_prop->prop->set_value(ext_prop->prop, &value, 1);

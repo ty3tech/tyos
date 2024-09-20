@@ -40,16 +40,13 @@
 
 
 typedef enum {
-    DATATYPE_LIST,
-    DATATYPE_MAP,
-    DATATYPE_OBJECT,
-    DATATYPE_PTR,
-
     DATATYPE_NULL,
+
     DATATYPE_BOOL,
     DATATYPE_TRUE,
     DATATYPE_FALSE,
 
+    DATATYPE_INTEGER,
     DATATYPE_UINT,
     DATATYPE_INT,
     DATATYPE_UINT8,
@@ -60,25 +57,35 @@ typedef enum {
     DATATYPE_INT32,
     DATATYPE_UINT64,
     DATATYPE_INT64,
+    DATATYPE_ENUM,
 
-    DATATYPE_STRING,
+    DATATYPE_DECIMAL,
+    DATATYPE_FLOAT32, // single?
+    DATATYPE_FLOAT64, // double?
+    DATATYPE_CURRENCY,
+    
+    DATATYPE_TIME,
     DATATYPE_DATETIME,
     DATATYPE_DATE,
     DATATYPE_TICKS,
-    DATATYPE_TIME,
     DATATYPE_TIME_PREC,
     DATATYPE_TIMESPAN,
-    DATATYPE_DECIMAL,
-    DATATYPE_CURRENCYSTR,
+
+    DATATYPE_STRING,
     DATATYPE_SINGLE_STR,
     DATATYPE_DOUBLE_STR,
+    DATATYPE_CURRENCY_STR,
 
-    DATATYPE_FLOAT32,
-    DATATYPE_FLOAT64,
-
-    DATATYPE_CURRENCY,
-
+    DATATYPE_PTR,
+    DATATYPE_OBJECT,
     DATATYPE_BLOB,
+
+    DATATYPE_CONTAINER,
+    DATATYPE_ARRAY,
+    DATATYPE_HASHTABLE,
+    DATATYPE_LINKLIST,
+    DATATYPE_ARRAYLIST,
+    DATATYPE_POOL,
 
     // special datatypes where the value is meaningful
     // DATATYPE_LEN* are used to specify the length of the following data list/blob/etc.
@@ -90,8 +97,7 @@ typedef enum {
     DATATYPE_LEN64 = 164,
 
     // datatype aliases need to come last because they reset the enum auto-increment
-    DATATYPE_SCHAR = DATATYPE_INT8,
-    DATATYPE_UCHAR = DATATYPE_UINT8,
+    DATATYPE_UNKNOWN,
 } datatype_t;
 
 
@@ -147,14 +153,21 @@ typedef jmp_buf jmp_t;
 typedef int(*ex_handler_t)(jmp_t jmp);
 
 // ******** PRIMITIVES ********
+typedef int index_t;
 typedef unsigned long llen_t;
 typedef unsigned int len_t;
 typedef unsigned short mlen_t;
 typedef unsigned char slen_t;
+
+#define INDEX_INVALID -1
+#define INDEX_NOT_FOUND -2
+
 typedef unsigned char byte_t;
 typedef void* impl_t;
 typedef unsigned char inst_num_t;
 typedef unsigned char priority_t;
+
+
 
 // time
 typedef double time_base_t;
@@ -166,6 +179,8 @@ typedef unsigned char flags8_t;
 typedef unsigned short flags16_t;
 typedef unsigned int flags32_t;
 typedef unsigned long flags64_t;
+
+typedef unsigned short str_dbl_t;
 
 
 #define PRIORITY_MAX MAX_TYPE_VALUE(priority_t)

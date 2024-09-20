@@ -22,17 +22,24 @@
 
 
 #ifndef PICO_DEFAULT_UART_TX_PIN
-#ifdef CFG_PORT_PICO_DEFAULT_UART_TX_PIN
-#define PICO_DEFAULT_UART_TX_PIN CFG_PORT_PICO_DEFAULT_UART_TX_PIN
+#ifdef CFG_PORT_DEFAULT_UART_TX_PIN
+#define PICO_DEFAULT_UART_TX_PIN CFG_PORT_DEFAULT_UART_TX_PIN
 #endif
 #else
-#pragma error "PICO_DEFAULT_UART_TX_PIN is already defined"
+#pragma error "DEFAULT_UART_TX_PIN is already defined"
 #endif
 
 #ifndef PICO_DEFAULT_UART_RX_PIN
-#ifdef CFG_PORT_PICO_DEFAULT_UART_RX_PIN
-#define PICO_DEFAULT_UART_RX_PIN CFG_PORT_PICO_DEFAULT_UART_RX_PIN
+#ifdef CFG_PORT_DEFAULT_UART_RX_PIN
+#define PICO_DEFAULT_UART_RX_PIN CFG_PORT_DEFAULT_UART_RX_PIN
 #endif
 #else
-#pragma error "PICO_DEFAULT_UART_RX_PIN is already defined"
+#pragma error "DEFAULT_UART_RX_PIN is already defined"
+#endif
+
+
+#ifndef CFG_PORT_IMPL_DATETIME
+#define CFG_PORT_IMPL_DATETIME 1
+#else
+#pragma error "CFG_PORT_IMPL_DATETIME is already defined"
 #endif

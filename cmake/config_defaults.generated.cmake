@@ -1,9 +1,10 @@
 beginsection("CMAKE_CONFIG_DEFAULTS")
 
 
-set(CFG_PORT_IMPL_SLEEP_MS OFF CACHE BOOL "does port implement sleep_ms")
-set(CFG_PORT_PICO_DEFAULT_UART_TX_PIN OFF CACHE BOOL "default UART0 TX pin")
-set(CFG_PORT_PICO_DEFAULT_UART_RX_PIN "1" CACHE STRING "default UART0 RX pin")
+set(CFG_PORT_IMPL_SLEEP_MS OFF CACHE BOOL "does port implement sleep_ms?")
+set(CFG_PORT_IMPL_DATETIME OFF CACHE BOOL "does port implement datetime struct?")
+set(CFG_PORT_DEFAULT_UART_TX_PIN OFF CACHE BOOL "default UART0 TX pin, normally to use communicating with debugger")
+set(CFG_PORT_DEFAULT_UART_RX_PIN "1" CACHE STRING "default UART0 RX pin, normally to use communicating with debugger")
 set(CFG_SYS_MEM_TOTAL "(1024 * 256)" CACHE STRING "(no description)")
 set(CFG_SYS_FLASH_TOTAL "(1024 * 256)" CACHE STRING "(no description)")
 set(CFG_SYS_UPDATE_INTERVAL_MS "10" CACHE STRING "(no description)")

@@ -96,8 +96,8 @@ code_t snx4_pin_init(io_pin_t *pin, pin_number_t pin_num, bool active_high) {
     pin->pull.set = __snx4_pin_set_pull;
     pin->drive.get = __snx4_pin_get_drive;
     pin->drive.set = __snx4_pin_set_drive;
-    pin->is_active.get = io_pin_set_active;
-    pin->is_active.set = io_pin_get_active;
+    pin->is_active.get = io_pin_get_active;
+    pin->is_active.set = io_pin_set_active;
     
     return CODE_SUCCESS;
 }
