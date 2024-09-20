@@ -73,10 +73,10 @@ static syscomm_msg_def_t __msg_def = {
     .runtime = &syscomm_msg_error_runtime
 };
 
-static void __syscomm_msg_reg() {
+static void __syscomm_msg_reg(void*) {
     syscomm_msg_register_def(&__msg_def);
 }
-STARTUP_TASK(__syscomm_msg_reg, 250)
+STARTUP_TASK(__syscomm_msg_reg, 250, NULL)
 
 syscomm_msg_error_t *syscomm_msg_error_req_create(syscomm_msg_id_t req_msg_id, code_t error_code, char *error_msg) {
     syscomm_msg_error_t *self = talloc(sizeof(syscomm_msg_error_t));

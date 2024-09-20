@@ -13,6 +13,11 @@ void container_init(container_t *self, mlen_t item_size, bool auto_expand) {
     set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, auto_expand);
 }
 
+bool container_is_initialized(container_t *self) {
+    // TODO: better check here? maybe an explicit flag?
+    return self->item_size > 0;
+}
+
 void container_item_reset(container_item_t *item) {
     item->value = NULL;
     item->flags = 0;
@@ -55,9 +60,9 @@ bool container_expand(container_t *self, volatile container_size_tr new_size) {
 
 void container_dispose(container_t *self) {
     if (self->items != NULL) {
-        for (container_size_tr i = 0; i < self->capacity; i++) {
-            container_item_reset(self->items + (i * self->item_size));
-        }
+        // for (container_size_tr i = 0; i < self->capacity; i++) {
+        //     container_item_reset(self->items + (i * self->item_size));
+        // }
         self->mem->free(self->items);
         self->items = NULL;
     }

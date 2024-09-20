@@ -17,6 +17,7 @@ typedef enum {
 
 typedef struct __module {
     mod_id_t id;
+    debug_name();
     void *impl;
     struct __sys *sys;
     module_state_t state;

@@ -44,7 +44,7 @@ typedef struct __container_item {
 } container_item_t;
 
 void container_init(container_t *self, mlen_t item_size, bool auto_expand);
-
+bool container_is_initialized(container_t *self);
 void container_item_init(container_item_t *item, void *container, void *value);
 void container_item_reset(container_item_t *item);
 bool container_expand(container_t *self, container_size_tr new_size);

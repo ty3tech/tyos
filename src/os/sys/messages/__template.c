@@ -70,10 +70,10 @@ static syscomm_msg_def_t __msg_def = {
     .runtime = &syscomm_msg_TEMPLATE_runtime
 };
 
-static void __syscomm_msg_reg() {
+static void __syscomm_msg_reg(void*) {
     syscomm_msg_register_def(&__msg_def);
 }
-STARTUP_TASK(__syscomm_msg_reg, 250)
+STARTUP_TASK(__syscomm_msg_reg, 250, NULL)
 
 syscomm_msg_TEMPLATE_t *syscomm_msg_TEMPLATE_req_create(int TEMPLATE_FIELD) {
     syscomm_msg_TEMPLATE_t *self = talloc(sizeof(syscomm_msg_TEMPLATE_t));

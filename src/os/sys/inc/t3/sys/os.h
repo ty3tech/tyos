@@ -12,6 +12,10 @@
 
 #define ALLOW_EXCEPTIONS 0
 #define REPORT_FRAME_ALLOCS 0
+#define REGISTERED_MODULES_MAX 16
+// TODO: generate this in the build script
+#define REGISTERED_MODULES_COUNT 1
+
 
 #define MAIN_PROC_ID 0xffffffff
 
@@ -38,7 +42,7 @@ typedef struct __sys {
     os_frame_t frame;
     syscomm_t comm;
     thread_t *main_thread;
-    struct __module *modules;
+    struct __module **modules;
 } sys_t;
 
 typedef struct {

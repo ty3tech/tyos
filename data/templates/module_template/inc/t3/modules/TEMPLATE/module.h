@@ -5,9 +5,8 @@
 #include "t3/log.h"
 #include "t3/sys/os.h"
 #include "t3/sys/modules.h"
-#include "t3/sys/os.h"
+#include "t3/sys/comm.h"
 #include "t3/sys/messages.h"
-#include "t3/io/uart.h"
 
 typedef struct {
     module_t base;

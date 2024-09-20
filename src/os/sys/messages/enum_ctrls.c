@@ -51,10 +51,10 @@
 // };
 
 
-// static __attribute__((constructor)) void __syscomm_msg_reg() {
+// static __attribute__((constructor)) void __syscomm_msg_reg(void*)) {
 //     syscomm_msg_register_def(&__msg_def);
 // }
-// STARTUP_TASK(__syscomm_msg_reg, 250)
+// STARTUP_TASK(__syscomm_msg_reg, 250, NULL)
 
 // void syscomm_msg_enum_ctrls_init(syscomm_msg_enum_ctrls_t *self, 
 //     ctrl_id_t ctrl_info_cnt, ctrl_info_t *fields) {

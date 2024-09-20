@@ -194,7 +194,8 @@
 			"bit": "c",
 			"unordered_map": "c",
 			"queue.h": "c",
-			"linklist.h": "c"
+			"linklist.h": "c",
+			"arraylist.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

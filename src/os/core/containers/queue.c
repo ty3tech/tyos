@@ -2,12 +2,12 @@
 #include "t3/containers/queue.h"
 
 
-#define MIN_QUEUE_CAPACITY 4
+#define QUEUE_MIN_CAPACITY 4
 
 
 code_t queue_init(queue_t *self, datatype_t datatype, container_size_tr init_capacity, bool auto_expand) {
     linklist_init(&self->base, init_capacity, auto_expand);
-    container_expand(&self->base.base, maxu32(init_capacity, MIN_QUEUE_CAPACITY));
+    container_expand(&self->base.base, maxu32(init_capacity, QUEUE_MIN_CAPACITY));
     return CODE_SUCCESS;
 }
 

@@ -59,10 +59,10 @@ static syscomm_msg_def_t __msg_def = {
 };
 
 
-static volatile void __syscomm_msg_reg() {
+static volatile void __syscomm_msg_reg(void*) {
     syscomm_msg_register_def(&__msg_def);
 }
-STARTUP_TASK(__syscomm_msg_reg, 250)
+STARTUP_TASK(__syscomm_msg_reg, 250, NULL)
 
 void syscomm_msg_ack_init(syscomm_msg_ack_t *self) {
     syscomm_msg_init(&self->base, SYSCOMM_MSG_ACK);

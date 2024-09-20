@@ -242,7 +242,7 @@ static void __syscomm_msg_reg_init() {
     hashtable_init(&__syscomm_msg_reg, &config);
     debug("syscomm msg registry initialized");
 }
-STARTUP_TASK(__syscomm_msg_reg_init, 10)
+STARTUP_TASK(__syscomm_msg_reg_init, 10, NULL)
 
 
 static len_t __calc_msg_size(syscomm_msg_def_t *def, syscomm_msg_t *msg) {

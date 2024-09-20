@@ -25,7 +25,8 @@ typedef struct __hashtable {
 } hashtable_t;
 
 
-
+// TODO: move hashtable into t3/core/containers
+// TODO: implement base container on hashtable?
 
 void hashtable_reset(hashtable_t *self);
 hashtable_t *hashtable_create(hashtable_config_t *config);

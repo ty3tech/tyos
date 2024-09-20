@@ -7,30 +7,41 @@
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
 #include "t3/containers/linklist.h"
+#include "t3/containers/arraylist.h"
+
 
 struct __sys sys;
 proc_t main_proc;
 thread_t *main_thread;
 jmp_t ex_main;
-static hashtable_t __modules;
-static module_reg_t *__modreg = NULL;
+static arraylist_t *__modreg = NULL;
+static len_t __loaded_mod_count = 0;
 
 static void __exec_timed_funcs(frame_t frame);
 static void __exec_frame_funcs(frame_t frame);
 
 
-void module_register(module_reg_t reg) {
-    // mem.realloc((void **)&__modreg, sizeof(module_reg_t) * (__modreg == NULL ? 1 : __modreg->count + 1));
-    // TODO: implement module registration using arraylist
-    // if (!hashtable_is_initialized(&__modules)) {
-    //     hashtable_init(&__modules, (hashtable_config_t){
-    //         .key_type = HASHTABLE_KEY_INT,
-    //         debug_name_init("modules"),
-    //     });
-    // }
+volatile static void __module_register(void *args) {
+    if (__modreg == NULL) {
+        __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
+    }
 
-    // hashtable_insert(&__modules, module->id, module);
-    debug("registered module %x", reg.module->id);
+    // clone a copy of the module registration so it doesn't get overwritten
+    // we will free it when done initializing
+    // TODO: the reason for the allocs here so that the registration data can be freed 
+    // after the module is loaded. if we declare it ahead of time, it will take space in memory forever
+    // so it's a tradeoff between memory and speed
+    module_reg_t *reg = (module_reg_t *)args;
+    
+    arraylist_add(__modreg, reg);
+
+    debug("registered module %x", reg->module->id);
+}
+
+void module_register(module_reg_t reg) {
+    module_reg_t *sreg = mem.alloc(sizeof(module_reg_t));
+    *sreg = reg;
+    add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
 }
 
 #if OS_LOG_FRAMES
@@ -43,21 +54,25 @@ static void *__on_log_write(event_t *event, void *sender, void *args) {
 }
 #endif
 
-static code_t __load_modules() {
-    debug("loading registered modules");
+static void __load_module(void *value, index_t i, void *args) {
+    module_reg_t *reg = (module_reg_t *)value;
+    module_t *module = reg->module;
 
-    // TODO: load all registered modules
-    module_t *module = module_load();
+    debug("loading module %s", module->debug_name);
+    
     module->sys = &sys;
+    code_t result = module->load();
+    if (FAILURE) {
+        error(result, "failed to load module %s", module->debug_name);
+    }
 
-    if (module == NULL) {
-        raise_error_msg("failed to load core module");
-        sys.modules = NULL;
-        return -1;
-    } 
+    if (reg->init_delay.has_value) {
+        // TODO: delayed loading
+    }
 
-    // TODO: support for multiple modules?
-    sys.modules = module;
+    // TODO: arraylist
+    sys.modules[i] = module;
+
     module_init(module, &sys);
 
     stream_t *comm_send, *comm_receive;
@@ -69,6 +84,30 @@ static code_t __load_modules() {
     } else {
         syscomm_add_module(&sys.comm, module, comm_send, comm_receive);
     }
+
+    __loaded_mod_count++;
+
+    __modreg->base.mem->try_free(reg);
+}
+
+static code_t __load_modules() {
+    debug("loading registered modules");
+
+    if (__modreg == NULL || __modreg->count == 0) {
+        return error(CODE_INVALID_STATE, "no modules registered");
+    }
+
+    if (__modreg->count != REGISTERED_MODULES_COUNT) {
+        error(CODE_INVALID_STATE, "%u modules registered, expected %u", __modreg->count, REGISTERED_MODULES_COUNT);
+    }
+    
+    sys.modules = mem.alloc(sizeof(module_t*) * __modreg->count);
+    arraylist_foreach(__modreg, __load_module, NULL);
+
+    debug("successfully loaded %u modules", __loaded_mod_count);
+
+    __modreg->base.mem->try_free(__modreg);
+    __modreg = NULL;
 
     return CODE_SUCCESS;
 }
@@ -122,6 +161,8 @@ static void __os_end_frame() {
 
 
 static void __os_update() {
+    static uint8_t i;
+    
     if (sys.state == OS_STATE_PAUSED) {
         nop();
     } else if (sys.state == OS_STATE_SLEEPING) {
@@ -138,8 +179,10 @@ static void __os_update() {
         __os_begin_frame();
 #if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
-#endif
-        module_update(sys.modules);
+#endif  
+        for (i = 0; i < __loaded_mod_count; i++) {
+            module_update(sys.modules[i]);
+        }
 
         __os_end_frame();
     }
@@ -179,15 +222,16 @@ __initializer__(logging,
 
 
 typedef struct {
-    void (*task)(void);
+    void (*task)(void *args);
     priority_t priority;
     char *name;
+    void *args;
 } startup_task_t;
 
 static linklist_t *__startup_tasks = NULL;
 static int __startup_task_count = 0;
 
-void add_startup_task(void(*task)(void), priority_t priority, char *name) {
+void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
     if (__startup_tasks == NULL) {
         __startup_tasks = linklist_create(16, true);
         if (__startup_tasks == NULL) {
@@ -205,6 +249,7 @@ void add_startup_task(void(*task)(void), priority_t priority, char *name) {
     task_entry->task = task;
     task_entry->priority = priority;
     task_entry->name = name;
+    task_entry->args = args;
 
     linked_item_t *item = __startup_tasks->head;
     linked_item_t *prev = NULL;
@@ -239,7 +284,7 @@ static void __run_startup_tasks() {
         }
         // debug("executing startup task %i '%s' addr %p with priority %d", 
         //     i, task->name, task->task, task->priority);
-        task->task();
+        task->task(task->args);
         item = item->next;
         mem.free(task);
         i++;
@@ -297,12 +342,9 @@ code_t os_init(proc_handler_t main_exit) {
     main_proc.retval = __load_modules();
 
     if (main_proc.retval == CODE_SUCCESS) {
-        if (sys.modules->start != NULL) {
-
+        for (int i = 0; i < __loaded_mod_count; i++) {
+            module_start(sys.modules[i]);
         }
-        indent(1);
-        module_start(sys.modules);
-        indent(-1);
     }
 
     sys.state = OS_STATE_RUNNING;

@@ -69,7 +69,7 @@ extern void warn(char *msg, ...);
 extern code_t error(code_t code, char *msg, ...);
 extern code_t fatal(code_t code, char *msg, ...);
 
-extern void add_startup_task(void(*task)(void), priority_t priority, char *name);
+extern void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args);
 
 #define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
 #define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE
@@ -118,10 +118,10 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 #define CFG(_name) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
 #define CFGD(_name, _default) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
 
-#define STARTUP_TASK(_task, _pri) \
+#define STARTUP_TASK(_task, _pri, _args) \
 __attribute__((constructor)) \
 static void __add_startup_task_##_task() { \
-    add_startup_task(_task, _pri, #_task); \
+    add_startup_task(_task, _pri, #_task, _args); \
 }
 
 #define __initializer__(_name, _action) \

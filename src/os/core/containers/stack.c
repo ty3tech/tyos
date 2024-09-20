@@ -2,11 +2,12 @@
 #include "t3/core.h"
 
 
-#define MIN_STACK_CAPACITY 4
+#define STACK_MIN_CAPACITY 4
+
 
 code_t stack_init(stack_t *self, datatype_t datatype, container_size_tr init_capacity, bool auto_expand) {
     linklist_init(&self->base, init_capacity, auto_expand);
-    container_expand(&self->base.base, maxu32(init_capacity, MIN_STACK_CAPACITY));
+    container_expand(&self->base.base, maxu32(init_capacity, STACK_MIN_CAPACITY));
     return CODE_SUCCESS;
 }
 

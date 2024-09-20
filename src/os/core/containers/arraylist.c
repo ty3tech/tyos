@@ -5,10 +5,11 @@
 
 
 #define MIN_ARRAYLIST_CAPACITY 4
+#define ARRAYLIST_ITEM_SIZE sizeof(container_item_t)
 
 
-arraylist_t *arraylist_create(container_size_tr init_item_count, datatype_t datatype, bool auto_expand) {
-    arraylist_t *list = (arraylist_t*)mem.alloc(sizeof(arraylist_t));
+arraylist_t *arraylist_create(datatype_t datatype, container_size_tr init_item_count, bool auto_expand) {
+    arraylist_t *list = (arraylist_t*)mem.alloc0(sizeof(arraylist_t));
     if (list == NULL) {
         return NULL;
     }
@@ -21,12 +22,10 @@ arraylist_t *arraylist_create(container_size_tr init_item_count, datatype_t data
 }
 
 code_t arraylist_init(arraylist_t *list, datatype_t datatype, container_size_tr init_item_count, bool auto_expand) {
-    container_init(&list->base, datatype_get_size(datatype, 0, NULL), auto_expand);
+    container_init(&list->base, ARRAYLIST_ITEM_SIZE, auto_expand);
     container_expand(&list->base, maxu32(init_item_count, MIN_ARRAYLIST_CAPACITY));
     return CODE_SUCCESS;
 }
-
-
 
 bool arraylist_contains_value(arraylist_t *list, void *value) {
     for (container_size_tr i = 0; i < list->count; i++) {
@@ -99,7 +98,7 @@ index_t arraylist_index_of(arraylist_t *list, void *value) {
     return INDEX_NOT_FOUND;
 }
 
-void arraylist_foreach(arraylist_t *list, void (*callback)(void *value, container_size_tr index, void *args), void *args) {
+void arraylist_foreach(arraylist_t *list, void (*callback)(void *_value, index_t _index, void *_args), void *args) {
     for (container_size_tr i = 0; i < list->count; i++) {
         callback(list->base.items[i].value, i, args);
     }
