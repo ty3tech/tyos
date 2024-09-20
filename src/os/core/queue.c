@@ -23,8 +23,9 @@ void *queue_peek(queue_t *self) {
     return self->base.head == NULL ? NULL : self->base.head->base.value;
 }
 
-container_size_tr queue_clear(queue_t *self) {
-    return linklist_clear(&self->base);
+void queue_clear(queue_t *self) {
+    linklist_clear(&self->base);
+    self->count = 0;
 }
 
 void queue_dispose(queue_t *self) {

@@ -5,7 +5,7 @@
 #include "t3/containers/core.h"
 #include "t3/containers/linklist.h"
 
-// TODO: queue implementation using linklist
+
 typedef struct {
     linklist_t base;
     container_size_tr count;
