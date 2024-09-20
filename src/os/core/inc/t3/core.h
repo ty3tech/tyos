@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.h"
+#include "t3/math.h"
 #include "t3/hal/core.h"
 
 
