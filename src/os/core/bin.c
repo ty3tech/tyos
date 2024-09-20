@@ -108,7 +108,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                 } else if (pvalue != NULL) {
                     return strnlen((char *)pvalue, MAX_STRING_SIZE);
                 } else {
-                    return 0;
+                    return sizeof(char*);
                 }
             case DATATYPE_DOUBLE_STR:
                 if (size_hint > 0) {
@@ -126,7 +126,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                     }
                     return len * 2;
                 } else {
-                    return 0;
+                    return sizeof(str_dbl_t*);
                 }
         }
     } else if (datatype_is_ptr(datatype)) {

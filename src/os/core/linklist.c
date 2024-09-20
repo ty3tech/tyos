@@ -96,16 +96,13 @@ static linked_item_t *__find_empty_item(linklist_t *self) {
         if (has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
             __linklist_expand(self, self->base.capacity);
             item = self->tail->next;
-        //     item = talloc(sizeof(linked_item_t));
-        //     if (item == NULL) {
-        //         return NULL;
-        //     }
-        //     linked_item_init(item, list, NULL);
-        }
-    }
 
-    if (item == NULL) {
-        error(CODE_ALLOC_FAIL, "failed to alloc new empty item");
+            if (item == NULL) {
+                error(CODE_ALLOC_FAIL, "failed to alloc new empty item");
+            }
+        } else {
+            error(CODE_INSUFFICIENT_SPACE, "no empty items available");
+        }
     }
     
     return item;
@@ -358,6 +355,18 @@ void *linklist_pop(linklist_t *list, item_flags_tr *out_flags) {
 
     return value;
 }
+
+container_size_tr linklist_clear(linklist_t *list) {
+    container_size_tr count = 0;
+
+    while (list->head != NULL) {
+        linked_item_t *item = __linklist_remove_head(list);
+        count++;
+    }
+    
+    return count;
+}
+
 
 void linklist_dispose(linklist_t *list) {
     container_dispose(&list->base);

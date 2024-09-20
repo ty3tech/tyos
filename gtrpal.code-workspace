@@ -192,7 +192,9 @@
 			"streambuf": "c",
 			"version": "c",
 			"bit": "c",
-			"unordered_map": "c"
+			"unordered_map": "c",
+			"queue.h": "c",
+			"linklist.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

@@ -40,6 +40,7 @@ code_t linklist_push(linklist_t *list, void *value, item_flags_tr flags);
 void *linklist_pop(linklist_t *list, item_flags_tr *out_flags);
 linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
 linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
+container_size_tr linklist_clear(linklist_t *list);
 void linklist_dispose(linklist_t *list);
 
 

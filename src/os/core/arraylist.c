@@ -1,5 +1,6 @@
 #include "t3/containers/arraylist.h"
 #include "t3/core.h"
+#include "t3/math.h"
 
 
 
@@ -20,8 +21,8 @@ arraylist_t *arraylist_create(container_size_tr init_item_count, datatype_t data
 }
 
 code_t arraylist_init(arraylist_t *list, datatype_t datatype, container_size_tr init_item_count, bool auto_expand) {
-    container_init(&list->base, datatype_get_size(datatype, 1, NULL), auto_expand);
-    container_expand(&list->base, init_item_count);
+    container_init(&list->base, datatype_get_size(datatype, 0, NULL), auto_expand);
+    container_expand(&list->base, maxu32(init_item_count, MIN_ARRAYLIST_CAPACITY));
     return CODE_SUCCESS;
 }
 
