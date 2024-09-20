@@ -6,7 +6,7 @@
 #include "t3/sys/thread.h"
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
-#include "t3/containers/list.h"
+#include "t3/containers/linklist.h"
 
 struct __sys sys;
 proc_t main_proc;
@@ -184,12 +184,12 @@ typedef struct {
     char *name;
 } startup_task_t;
 
-static linked_list_t *__startup_tasks = NULL;
+static linklist_t *__startup_tasks = NULL;
 static int __startup_task_count = 0;
 
 void add_startup_task(void(*task)(void), priority_t priority, char *name) {
     if (__startup_tasks == NULL) {
-        __startup_tasks = linked_list_create(16, true);
+        __startup_tasks = linklist_create(16, true);
         if (__startup_tasks == NULL) {
             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
             return;
@@ -218,9 +218,9 @@ void add_startup_task(void(*task)(void), priority_t priority, char *name) {
     }
 
     if (prev == NULL) {
-        linked_list_insert_before(__startup_tasks, __startup_tasks->head, task_entry);
+        linklist_insert_before(__startup_tasks, __startup_tasks->head, task_entry);
     } else {
-        linked_list_insert_after(__startup_tasks, prev, task_entry);
+        linklist_insert_after(__startup_tasks, prev, task_entry);
     }
 
     // debug("added startup task %i '%s' addr %p with priority %d", 
@@ -245,7 +245,7 @@ static void __run_startup_tasks() {
         i++;
     }
 
-    linked_list_dispose(__startup_tasks);
+    linklist_dispose(__startup_tasks);
     __startup_tasks = NULL;
 
     // debug("startup tasks completed, executed %i", i);

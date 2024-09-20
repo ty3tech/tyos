@@ -5,7 +5,7 @@
 #include "t3/sys/os.h"
 #include "t3/io/irq.h"
 #include "t3/io/board.h"
-#include "t3/containers/list.h"
+#include "t3/containers/linklist.h"
 
 
 #define ACTOR_MSG_SIZE 16
@@ -40,7 +40,7 @@ typedef union {
 } actor_queue_source_t;
 
 typedef struct {
-    linked_list_t list;
+    linklist_t list;
     struct __actor **subscribers;
     actor_queue_flags_t flags;
     actor_queue_source_t src;

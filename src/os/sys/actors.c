@@ -16,7 +16,7 @@ static actor_t *__actors = NULL;
 static pool_t __msg_pool;
 static actor_msg_t *__messages;
 static hashtable_t __queue_src_map;
-static linked_list_t __failed_deliveries;
+static linklist_t __failed_deliveries;
 
 #define INIT_MSG_COUNT 24
 
@@ -41,7 +41,7 @@ static void __on_delivery_failure(actor_msg_t *msg, actor_queue_t *queue, code_t
     delivery->queue = queue;
     delivery->result = result;
     delivery->attempts = 1;
-    linked_list_enqueue(&__failed_deliveries, delivery, 0);
+    linklist_enqueue(&__failed_deliveries, delivery, 0);
 }
 
 static void __retry_failed_deliveries() {
@@ -51,14 +51,14 @@ static void __retry_failed_deliveries() {
         code_t result = __actor_msg_deliver(delivery->queue, delivery->msg);
         if (result == CODE_SUCCESS) {
             linked_item_t *next = item->next;
-            linked_list_remove_all(&__failed_deliveries, item);
+            linklist_remove_all(&__failed_deliveries, item);
             item = next;
         } else {
             delivery->attempts++;
             if (delivery->attempts > 3) {
                 error(delivery->result, "failed to deliver message after %i attempts", delivery->attempts);
                 linked_item_t *next = item->next;
-                linked_list_remove_all(&__failed_deliveries, item);
+                linklist_remove_all(&__failed_deliveries, item);
                 item = next;
             } else {
                 item = item->next;
@@ -105,7 +105,7 @@ static void __hw_queue_add_irq_src(actor_queue_t *queue, irq_t *irq, irq_flags_t
 }
 
 static void __queue_init(actor_queue_t *queue, actor_queue_source_t trigger_src, priority_t priority) {
-    linked_list_init(&queue->list, 8, true);
+    linklist_init(&queue->list, 8, true);
     queue->flags = ACTOR_QUEUE_FLAG_ACTIVE;
     queue->src = trigger_src;
     queue->priority = priority;
@@ -182,11 +182,11 @@ static code_t __actor_handle_message(actor_t *actor, actor_queue_t *queue, actor
 code_t actor_subscribe(actor_t *actor, actor_queue_t *queue) {
     if (queue->list.head == NULL || has_flags(queue->list.head->base.flags, LIST_ITEM_FLAG_ACTOR)) {
         actor->queue = queue;
-        return linked_list_enqueue(&queue->list, actor, LIST_ITEM_FLAG_ACTOR);
+        return linklist_enqueue(&queue->list, actor, LIST_ITEM_FLAG_ACTOR);
     } else {
         if (actor->msg_handler != NULL) {
             item_flags_tr flags;
-            actor_msg_t *msg = linked_list_dequeue(&queue->list, &flags);
+            actor_msg_t *msg = linklist_dequeue(&queue->list, &flags);
             code_t result = __actor_handle_message(actor, queue, msg);
 
             if (result != CODE_SUCCESS) {
@@ -228,10 +228,10 @@ static void __actor_msg_init(actor_msg_t *msg) {
 static code_t __actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg) {   
     if (queue->list.head != NULL && has_flags(queue->list.head->base.flags, LIST_ITEM_FLAG_ACTOR)) {
         // there is a subscriber waiting in the queue for a message, deliver immediately
-        actor_t *actor = (actor_t *)linked_list_dequeue(&queue->list, NULL);
+        actor_t *actor = (actor_t *)linklist_dequeue(&queue->list, NULL);
         return __actor_handle_message(actor, queue, msg);
     } else {
-        return linked_list_enqueue(&queue->list, msg, 0);
+        return linklist_enqueue(&queue->list, msg, 0);
     }
 }
 
@@ -256,7 +256,7 @@ static void __init_actors() {
         .key_type = HASHTABLE_KEY_PTR,
     };
     hashtable_init(&__queue_src_map, &hash_config);
-    linked_list_init(&__failed_deliveries, 2, true);
+    linklist_init(&__failed_deliveries, 2, true);
     
     // irq_mask_tr user_irq_mask = board_get_irq_user_mask(board);
     // __queue_count = __actor_count = count_flags(user_irq_mask);
