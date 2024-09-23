@@ -19,11 +19,21 @@ static code_t __module_load() {
 }
 
 
+
 blink_mod_t blink_mod = { 
     .base = { 
         debug_name_init("blink_module")
         .id = MOD_ID_BLINK_VAL, 
-        .load = __module_load,  
+        .load = __module_load,
+        .requirements = (module_requirement_t[]){
+            {
+                .debug_name = "blink_led",
+                .is_optional = false,
+                .req_count = 1,
+                .req_type = MOD_REQ_GPIO,
+                .req_id = BLINK_REQ_LED
+            }
+        }
     } 
 };
 

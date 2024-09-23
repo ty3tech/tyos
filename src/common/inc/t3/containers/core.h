@@ -47,5 +47,6 @@ void container_init(container_t *self, mlen_t item_size, bool auto_expand);
 bool container_is_initialized(container_t *self);
 void container_item_init(container_item_t *item, void *container, void *value);
 void container_item_reset(container_item_t *item);
-bool container_expand(container_t *self, container_size_tr new_size);
+code_t container_expand(container_t *self, container_size_tr add_capacity);
+code_t container_resize(container_t *self, container_size_tr new_capacity);
 void container_dispose(container_t *self);

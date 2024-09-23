@@ -23,7 +23,7 @@ arraylist_t *arraylist_create(datatype_t datatype, container_size_tr init_item_c
 
 code_t arraylist_init(arraylist_t *list, datatype_t datatype, container_size_tr init_item_count, bool auto_expand) {
     container_init(&list->base, ARRAYLIST_ITEM_SIZE, auto_expand);
-    container_expand(&list->base, maxu32(init_item_count, MIN_ARRAYLIST_CAPACITY));
+    container_resize(&list->base, maxu32(init_item_count, MIN_ARRAYLIST_CAPACITY));
     return CODE_SUCCESS;
 }
 
@@ -56,7 +56,7 @@ code_t arraylist_add(arraylist_t *list, void *value) {
     if (list->count >= list->base.capacity) {
         validate(has_flags(list->base.flags, CONTAINER_FLAG_AUTO_EXPAND));
 
-        container_expand(&list->base, list->base.capacity < MIN_ARRAYLIST_CAPACITY ? 
+        container_resize(&list->base, list->base.capacity < MIN_ARRAYLIST_CAPACITY ? 
             (MIN_ARRAYLIST_CAPACITY - list->base.capacity) : list->base.capacity * 2);
     }
 

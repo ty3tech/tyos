@@ -4,6 +4,12 @@
 #include "t3/io/pins.h"
 
 
+
+typedef enum {
+    BLINK_REQ_LED,
+} blink_requirements_t;
+
+
 typedef struct {
     module_t base;
     io_pin_t *blink_pin;

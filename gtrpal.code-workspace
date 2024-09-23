@@ -196,7 +196,8 @@
 			"queue.h": "c",
 			"linklist.h": "c",
 			"arraylist.h": "c",
-			"env.h": "c"
+			"env.h": "c",
+			"array.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

@@ -63,8 +63,11 @@ static void __linklist_append_empty(linklist_t *list, linked_item_t *item) {
 
 static void __linklist_expand(linklist_t *self, container_size_tr add_size) {
     container_size_tr prev_size = self->base.capacity;
+    code_t result = container_expand(&self->base, self->base.capacity + add_size);
 
-    if (container_expand(&self->base, self->base.capacity + add_size)) {
+    if (FAILURE) {
+        error(result, "failed to expand linklist");
+    } else {
         for (slen_t i = prev_size; i < self->base.capacity; i++) {
             linked_item_t *item = &((linked_item_t *)self->base.items)[i];
 
