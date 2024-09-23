@@ -15,8 +15,11 @@ if (NOT TARGET _t3_marker)
     set(T3_CMAKE_PATH "${T3_PATH}/cmake")
     set(T3_SRC_PATH "${T3_PATH}/src")
     set(T3_PORTS_PATH "${T3_SRC_PATH}/ports")
+    set(T3_MODS_PATH "${T3_SRC_PATH}/modules")
     set(T3_CONFIG_HEADER_PATH "${T3_SRC_PATH}/common/ext/t3/config.h")
     set(T3_INCLUDE_EXT_PATH "${T3_SRC_PATH}/common/ext")
+    set(T3_ENV_PATH "${CMAKE_CURRENT_LIST_DIR}/config/env")
+    set(T3_EXE_LIB_NAME gtrpal)
     set(APP_PATH "${T3_PATH}/..")
     set(STK_PATH "/home/tye/src/stk")
 
@@ -59,7 +62,9 @@ if (NOT TARGET _t3_marker)
         COMMENT "RUNNING PRE_BUILD SCRIPT"
     )
 
-
+    t3_add_subdirectory(${T3_ENV_PATH})
+    var(T3_CONFIGURE_ENV)
+    var(T3_ACTIVE_ENV_PATH)
     t3_add_subdirectory(src)
     # t3_add_subdirectory(test)
 

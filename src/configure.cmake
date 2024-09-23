@@ -124,10 +124,10 @@ if (NOT TARGET _t3_configure_marker)
         if (modules)
             log("enabling modules: ${modules}")
 
-            string(APPEND init_func
-                "modules_${modules}_init();"
-            )
-            target_compile_definitions(${target} INTERFACE "MODULES_ENABLED=\"t3/modules/${modules}/module.h\"")
+            # string(APPEND init_func
+            #     "modules_${modules}_init();"
+            # )
+            # target_compile_definitions(${target} INTERFACE "MODULES_ENABLED=\"t3/modules/${modules}/module.h\"")
             
             
             if (${is_exe})
@@ -141,4 +141,4 @@ if (NOT TARGET _t3_configure_marker)
         endif()
         
     endfunction(t3_configure_target)
- endif()
+endif()

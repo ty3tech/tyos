@@ -71,6 +71,8 @@ if (NOT TARGET _t3_utils_marker)
         T3_CONFIG_HEADER_FILES
         T3_RP2040_CONFIG_HEADER_FILES
         SECTION_STACK_DEPTH
+        T3_CONFIGURE_ENV
+        T3_ACTIVE_ENV_PATH
     )
 
     macro(t3_promote_common_scope_vars)

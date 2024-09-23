@@ -11,6 +11,7 @@ if (NOT TARGET __t3_init_marker)
     include(${T3_CMAKE_PATH}/utils.cmake)
 
     include(${CMAKE_CURRENT_LIST_DIR}/config.cmake)
+    
 
     beginsection("TOOLCHAIN_INIT")
 

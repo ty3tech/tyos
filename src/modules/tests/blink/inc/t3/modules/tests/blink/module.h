@@ -1,0 +1,22 @@
+#pragma once
+
+#include "t3/sys/modules.h"
+#include "t3/io/pins.h"
+
+
+typedef struct {
+    module_t base;
+    io_pin_t *blink_pin;
+} blink_mod_t;
+
+
+extern blink_mod_t blink_mod;
+
+
+
+
+code_t blink_start();
+code_t blink_stop();
+code_t blink_get_streams(stream_t **send, stream_t **recv);
+code_t blink_update();
+code_t blink_init();

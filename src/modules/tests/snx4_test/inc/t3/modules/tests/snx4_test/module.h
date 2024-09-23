@@ -11,7 +11,7 @@ typedef struct {
 } snx4_test_module_t;
 
 
-extern snx4_test_module_t mod;
+extern snx4_test_module_t snx4_test_module;
 
 
 code_t snx4_test_init();

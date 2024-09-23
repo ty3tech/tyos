@@ -31,11 +31,11 @@ add_subdirectory(net)
 add_subdirectory(gui)
 
 # create main executable
-t3_add_os_executable(gtrpal
+t3_add_os_executable(${T3_EXE_LIB_NAME}
     main.c
 )
 
-t3_target_link_libraries(gtrpal PRIVATE
+t3_target_link_libraries(${T3_EXE_LIB_NAME} PRIVATE
     t3_common
     t3_hal
     ${HAL_LIB_NAME}

@@ -22,5 +22,5 @@ typedef struct {
 
 
 
-void blink(uint8_t pin, int count);
-void toggle(uint8_t pin);
+// void blink(uint8_t pin, int count);
+// void toggle(uint8_t pin);

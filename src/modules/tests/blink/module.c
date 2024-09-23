@@ -1,0 +1,39 @@
+#include "t3/modules/tests/blink/module.h"
+#include "t3/time.h"
+#include "t3/log.h"
+#include "t3/io/board.h"
+#include "t3/sys/os.h"
+
+
+
+static code_t __module_load() {
+    // mod.base.sys will be initialized at this point and any additional loading can be done
+    blink_mod.base.impl = &blink_mod;
+    blink_mod.base.init = &blink_init;
+    blink_mod.base.start = &blink_start;
+    blink_mod.base.get_comm_streams = &blink_get_streams;
+    blink_mod.base.stop = &blink_stop;
+    blink_mod.base.update = &blink_update;
+
+    return CODE_SUCCESS;
+}
+
+
+blink_mod_t blink_mod = { 
+    .base = { 
+        debug_name_init("blink_module")
+        .id = MOD_ID_BLINK_VAL, 
+        .load = __module_load,  
+    } 
+};
+
+
+#ifndef T3_CONFIGURE_ENV
+__attribute__((constructor)) static void __register_module() {
+    blink_mod.base.load = &__module_load;
+
+    module_register((module_reg_t){
+        .module = &blink_mod.base,
+    });
+}
+#endif

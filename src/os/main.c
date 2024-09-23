@@ -24,6 +24,11 @@ volatile void wait_for_os_exit() {
 }
 
 int main(void *args) {    
+#ifdef T3_CONFIGURE_ENV
+    #include "env.h"
+    configure_env();
+#endif
+    
     code_t result = os_init(main_exit);
 
     if (result != CODE_SUCCESS) {

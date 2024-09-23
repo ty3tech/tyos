@@ -518,7 +518,7 @@ void st7735_dispose(st7735_t *self) {
 
 
 display_driver_t display_driver_st7735 = {
-    debug_name_init("st7735_driver"),
+    debug_name_init("st7735_driver")
     .width = ST7735_DRIVER_WIDTH,
     .height = ST7735_DRIVER_HEIGHT,
     .supported_interfaces = {

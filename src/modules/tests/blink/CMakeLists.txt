@@ -2,6 +2,7 @@ beginsection("MOD_BLINK")
 
 set(impl_sources
     module.c
+    blink.c
 )
 
 t3_create_module()
@@ -13,7 +14,6 @@ t3_mirrored_link_libraries(${lib_full_name} INTERFACE
     t3_core
     t3_sys
     t3_io
-    t3_audio
 )
 
 
