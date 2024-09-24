@@ -197,7 +197,8 @@
 			"linklist.h": "c",
 			"arraylist.h": "c",
 			"env.h": "c",
-			"array.h": "c"
+			"array.h": "c",
+			"variant": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

@@ -14,103 +14,10 @@ struct __sys sys;
 proc_t main_proc;
 thread_t *main_thread;
 jmp_t ex_main;
-static arraylist_t *__modreg = NULL;
-static len_t __loaded_mod_count = 0;
 
 static void __exec_timed_funcs(frame_t frame);
 static void __exec_frame_funcs(frame_t frame);
 
-
-volatile static void __module_register(void *args) {
-    if (__modreg == NULL) {
-        __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
-    }
-
-    // clone a copy of the module registration so it doesn't get overwritten
-    // we will free it when done initializing
-    // TODO: the reason for the allocs here so that the registration data can be freed 
-    // after the module is loaded. if we declare it ahead of time, it will take space in memory forever
-    // so it's a tradeoff between memory and speed
-    module_reg_t *reg = (module_reg_t *)args;
-    
-    arraylist_add(__modreg, reg);
-
-    debug("registered module %x", reg->module->id);
-}
-
-void module_register(module_reg_t reg) {
-    module_reg_t *sreg = mem.alloc(sizeof(module_reg_t));
-    *sreg = reg;
-    add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
-}
-
-#if OS_LOG_FRAMES
-static void *__on_log_write(event_t *event, void *sender, void *args) {
-    log_writer_t *log = (log_writer_t *)args;
-    if (log->log_counter == 0) {
-        debug("[++++++++++++++++++ BEGIN FRAME %u ++++++++++++++++++]", sys.clk.cur_frame);
-        indent(1);
-    }
-}
-#endif
-
-static void __load_module(void *value, index_t i, void *args) {
-    module_reg_t *reg = (module_reg_t *)value;
-    module_t *module = reg->module;
-
-    debug("loading module %s", module->debug_name);
-    
-    module->sys = &sys;
-    code_t result = module->load();
-    if (FAILURE) {
-        error(result, "failed to load module %s", module->debug_name);
-    }
-
-    if (reg->init_delay.has_value) {
-        // TODO: delayed loading
-    }
-
-    // TODO: arraylist
-    sys.modules[i] = module;
-
-    module_init(module, &sys);
-
-    stream_t *comm_send, *comm_receive;
-    code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
-
-    if (code != CODE_SUCCESS) {
-        // this should fail eventually when all modules have comm
-        warn("failed to get comm streams from module with code: %i", code);
-    } else {
-        syscomm_add_module(&sys.comm, module, comm_send, comm_receive);
-    }
-
-    __loaded_mod_count++;
-
-    __modreg->base.mem->try_free(reg);
-}
-
-static code_t __load_modules() {
-    debug("loading registered modules");
-
-    if (__modreg == NULL || __modreg->count == 0) {
-        return error(CODE_INVALID_STATE, "no modules registered");
-    }
-
-    if (__modreg->count != REGISTERED_MODULES_COUNT) {
-        error(CODE_INVALID_STATE, "%u modules registered, expected %u", __modreg->count, REGISTERED_MODULES_COUNT);
-    }
-    
-    sys.modules = mem.alloc(sizeof(module_t*) * __modreg->count);
-    arraylist_foreach(__modreg, __load_module, NULL);
-
-    debug("successfully loaded %u modules", __loaded_mod_count);
-
-    __modreg->base.mem->try_free(__modreg);
-    __modreg = NULL;
-
-    return CODE_SUCCESS;
-}
 
 void os_switch_context(inst_num_t core_num) {
 
@@ -180,9 +87,7 @@ static void __os_update() {
 #if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
 #endif  
-        for (i = 0; i < __loaded_mod_count; i++) {
-            module_update(sys.modules[i]);
-        }
+        update_loaded_modules();
 
         __os_end_frame();
     }
@@ -339,12 +244,10 @@ code_t os_init(proc_handler_t main_exit) {
     syscomm_init(&sys.comm);
 #endif
 
-    main_proc.retval = __load_modules();
+    main_proc.retval = load_registered_modules(&sys);
 
     if (main_proc.retval == CODE_SUCCESS) {
-        for (int i = 0; i < __loaded_mod_count; i++) {
-            module_start(sys.modules[i]);
-        }
+        start_registered_modules();
     }
 
     sys.state = OS_STATE_RUNNING;

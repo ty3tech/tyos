@@ -5,6 +5,9 @@
 #include "t3/containers/core.h"
 
 
+#define ARRAY_ITEM_SIZE sizeof(container_item_t)
+
+
 typedef struct {
     container_t base;
     datatype_t datatype;
@@ -12,10 +15,83 @@ typedef struct {
 } array_t;
 
 
-code_t array_init(array_t *self, void **init_values, len_t init_count);
+code_t array_init(array_t *self, datatype_t datatype, void **init_values, len_t init_count);
 void *array_get(array_t *self, len_t index);
-bool array_try_get(array_t *self, len_t index, void **out_value);
+bool array_try_get(array_t *self, len_t index, void *out_value);
 code_t array_set(array_t *self, len_t index, void *value);
 code_t array_resize(array_t *self, len_t new_count);
 array_t *array_slice(array_t *self, len_t slices[]);
+index_t array_index_of(array_t *self, void *value);
+void array_foreach(array_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args);
 void array_dispose(array_t *self);
+
+
+#define array_get_type(_type, _array, _index) (_type *)array_get(_array, _index)
+
+
+
+#define typed_array_def(_type) \
+typedef struct __##_type##_array {\
+    array_t base;\
+    len_t(*count)(struct __##_type##_array *self);\
+} _type##_array_t;\
+\
+code_t _type##_array_init(_type##_array_t *self, _type##_t **init_values, len_t init_count);\
+_type##_t *_type##_array_get(_type##_array_t *self, len_t index);\
+bool _type##_array_try_get(_type##_array_t *self, len_t index, _type##_t *out_value);\
+code_t _type##_array_set(_type##_array_t *self, len_t index, _type##_t *value);\
+code_t _type##_array_resize(_type##_array_t *self, len_t new_count);\
+array_t *_type##_array_slice(_type##_array_t *self, len_t slices[]);\
+index_t _type##_array_index_of(_type##_array_t *self, _type##_t *value);\
+void _type##_array_foreach(_type##_array_t *self, void (*callback)(_type##_t *_value, index_t _index, void *_args), void *args);\
+void _type##_array_dispose(_type##_array_t *self);\
+
+
+
+
+#define typed_array_impl(_type) \
+code_t _type##_array_init(_type##_array_t *self, _type##_t **init_values, len_t init_count) {\
+    return array_init(&self->base, DATATYPE_OBJECT, (void **)init_values, init_count);\
+}\
+\
+len_t _type##_array_count(_type##_array_t *self) {\
+    return self->base.count;\
+}\
+\
+_type##_t *_type##_array_get(_type##_array_t *self, len_t index) {\
+    return (_type##_t *)array_get(&self->base, index);\
+}\
+\
+bool _type##_array_try_get(_type##_array_t *self, len_t index, _type##_t *out_value) {\
+    return array_try_get(&self->base, index, out_value);\
+}\
+\
+code_t _type##_array_set(_type##_array_t *self, len_t index, _type##_t *value) {\
+    return array_set(&self->base, index, value);\
+}\
+\
+code_t _type##_array_resize(_type##_array_t *self, len_t new_count) {\
+    return array_resize(&self->base, new_count);\
+}\
+\
+array_t *_type##_array_slice(_type##_array_t *self, len_t slices[]) {\
+    /* TODO: slice into typed array? */ \
+    return array_slice(&self->base, slices);\
+}\
+\
+index_t _type##_array_index_of(_type##_array_t *self, _type##_t *value) {\
+    return array_index_of(&self->base, value);\
+}\
+\
+void _type##_array_foreach(_type##_array_t *self, void (*callback)(_type##_t *_value, index_t _index, void *_args), void *args) {\
+    for (container_size_tr i = 0; i < self->base.count; i++) {\
+        callback((_type##_t *)self->base.base.items[i].value, i, args);\
+    }\
+}\
+\
+void _type##_array_dispose(_type##_array_t *self) {\
+    array_dispose(&self->base);\
+}\
+
+
+

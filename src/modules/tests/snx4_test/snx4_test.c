@@ -46,10 +46,10 @@ code_t snx4_test_init() {
     snx4165_init(&snx4165, SNx4165_MODE_PINS, CHAIN_LEN, (snx4165_config_t) {
         .spi = NULL,
         .pins = {
-            .sh_ld = board_claim_pin(sys.board, 14),
-            .clk = board_claim_pin(sys.board, 15),
-            .clk_inh = board_claim_pin(sys.board, 12),
-            .qh = board_claim_pin(sys.board, 13),
+            .sh_ld = board_claim_pin(sys.board, SNx4_TEST_165_PIN_SH_LD),
+            .clk = board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK),
+            .clk_inh = board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK_INH),
+            .qh = board_claim_pin(sys.board, SNx4_TEST_165_PIN_QH),
         }
     });
     snx4165.byte_order = byte_order;
@@ -58,9 +58,9 @@ code_t snx4_test_init() {
     snx4595_init(&snx4595, SNx4595_MODE_PINS, CHAIN_LEN, (snx4595_config_t) {
         .spi = NULL,
         .pins = {
-            .rclk = board_claim_pin(sys.board, 26),
-            .srclk = board_claim_pin(sys.board, 27),
-            .ser = board_claim_pin(sys.board, 2),
+            .rclk = board_claim_pin(sys.board, SNx4_TEST_595_PIN_RCLK),
+            .srclk = board_claim_pin(sys.board, SNx4_TEST_595_PIN_SRCLK),
+            .ser = board_claim_pin(sys.board, SNx4_TEST_595_PIN_SER),
         }
     });
     snx4595.byte_order = byte_order;

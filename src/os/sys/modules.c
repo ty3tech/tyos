@@ -1,76 +1,210 @@
 #include "t3/sys/modules.h"
 #include "t3/sys/os.h"
 #include "t3/log.h"
+#include "t3/containers/arraylist.h"
+
+
+
+typed_array_impl(module_init_param)
+typed_array_impl(module_requirement)
+
+
 
 // void load_module(mod_id_t mod_id) {
 //     debug("loading module: %i...", mod_id);
 // }
 
+static arraylist_t *__modreg = NULL;
+static len_t __loaded_mod_count = 0;
 
 
-void module_init(module_t *self, sys_t *sys) {
+volatile static void __module_register(void *args) {
+    if (__modreg == NULL) {
+        __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
+    }
+
+    // clone a copy of the module registration so it doesn't get overwritten
+    // we will free it when done initializing
+    // TODO: the reason for the allocs here so that the registration data can be freed 
+    // after the module is loaded. if we declare it ahead of time, it will take space in memory forever
+    // so it's a tradeoff between memory and speed
+    module_reg_t *reg = (module_reg_t *)args;
+    
+    arraylist_add(__modreg, reg);
+
+}
+
+void module_register(module_reg_t reg) {
+    module_reg_t *sreg = alloc_std.alloc(sizeof(module_reg_t));
+    *sreg = reg;
+    add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
+}
+
+static void __load_module(void *value, index_t i, void *args) {
+    sys_t *sys = args;
+    module_reg_t *reg = (module_reg_t *)value;
+    module_t *module = reg->module;
+
+    debug("loading module %s", module->debug_name);
+    
+    module->sys = sys;
+    code_t result = module->load();
+    if (FAILURE) {
+        error(result, "failed to load module %s", module->debug_name);
+    }
+
+    if (reg->init_delay.has_value) {
+        // TODO: delayed loading
+    }
+
+    // TODO: arraylist
+    sys->modules[i] = module;
+
+    module_init(module, sys, reg);
+
+    stream_t *comm_send, *comm_receive;
+    code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
+
+    if (code != CODE_SUCCESS) {
+        // this should fail eventually when all modules have comm
+        warn("failed to get comm streams from module with code: %i", code);
+    } else {
+        syscomm_add_module(&sys->comm, module, comm_send, comm_receive);
+    }
+
+    __loaded_mod_count++;
+
+    alloc_std.try_free(reg);
+}
+
+code_t load_registered_modules(sys_t *sys) {
+    debug("loading registered modules");
+
+    if (__modreg == NULL || __modreg->count == 0) {
+        return error(CODE_INVALID_STATE, "no modules registered");
+    }
+
+    if (__modreg->count != REGISTERED_MODULES_COUNT) {
+        error(CODE_INVALID_STATE, "%u modules registered, expected %u", __modreg->count, REGISTERED_MODULES_COUNT);
+    }
+    
+    sys->modules = mem.alloc(sizeof(module_t*) * __modreg->count);
+    arraylist_foreach(__modreg, __load_module, sys);
+
+    debug("successfully loaded %u modules", __loaded_mod_count);
+
+    alloc_std.try_free(__modreg);
+    __modreg = NULL;
+
+    return CODE_SUCCESS;
+}
+
+void start_registered_modules() {
+    static int i = 0;
+    static code_t result = CODE_UNHANDLED;
+
+    for (int i = 0; i < __loaded_mod_count; i++) {
+        result = module_start(sys.modules[i]);
+
+        if (!SUCCESS) {
+            warn("got non-success result from module_update: %s", sys.modules[i]->debug_name);
+        }
+    }
+}
+
+
+code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
+    code_t result = CODE_UNHANDLED;
     self->sys = sys;
-    self->state = MOD_STATE_INITIALIZED;
 
     if (self->init != NULL) {
         debug("initializing module %x", self->id);
-        self->state = MOD_STATE_RUNNING;
-        self->init();
+        result = self->init(reg);
+
+        if (SUCCESS) {
+            self->state = MOD_STATE_INITIALIZED;
+        }
     } else {
         warn("module %x has no init function", self->id);
     }
+
+    return result;
 }
 
-void module_start(module_t *self) {
-    self->state = MOD_STATE_RUNNING;
+code_t module_start(module_t *self) {
+    code_t result = CODE_UNHANDLED;
     
     if (self->start != NULL) {
         debug("starting module %x", self->id);
-        self->start();
+        result = self->start();
+
+        if (SUCCESS) {
+            self->start = MOD_STATE_RUNNING;
+        }
     } else {
         warn("module %x has no start function", self->id);
     }
+
+    return result;
 }
 
-void module_update(module_t *self) {
+code_t module_update(module_t *self) {
     if (self->update != NULL) {
-        self->update();
+        return self->update();
     } else {
         warn("module %x has no update function", self->id);
     }
 }
 
-void module_stop(module_t *self) {
-    self->state = MOD_STATE_HALTED;
+code_t module_stop(module_t *self) {
+    code_t result = CODE_UNHANDLED;
     
     if ((self->state == MOD_STATE_RUNNING) || (self->state == MOD_STATE_PAUSED)) {
-        self->state = MOD_STATE_HALTED;
 
         if (self->stop != NULL) {
             debug("stopping module %x", self->id);
-            self->stop();
+            result = self->stop();
+
+            if (SUCCESS) {
+                self->state = MOD_STATE_HALTED;
+            }
         } else {
             warn("module %x has no stop function", self->id);
         }
     } else {
         warn("module %x is not running", self->id);
     }
+
+    return result;
 }
 
 code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv) {
     if (self->get_comm_streams != NULL) {
-        code_t code = self->get_comm_streams(send, recv);
+        code_t result = self->get_comm_streams(send, recv);
 
-        if (code != CODE_SUCCESS) {
-            warn("module %x failed to get comm streams with code: %i", self->id, code);
-            return code;
+        if (!SUCCESS) {
+            warn("module %x failed to get comm streams with code: %i", self->id, result);
+            return result;
         } else {
             debug("module %x got comm streams", self->id);
             return CODE_SUCCESS;
         }
     } else {
         warn("module %x has no get_comm_streams function", self->id);
+        return CODE_UNIMPLEMENTED;
     }
+}
 
-    return -1;
+
+void update_loaded_modules() {
+    static int i = 0;
+    static code_t result = CODE_UNHANDLED;
+    
+    for (i = 0; i < __loaded_mod_count; i++) {
+        result = module_update(sys.modules[i]);
+
+        if (!SUCCESS) {
+            warn("got non-success result from module_update: %s", sys.modules[i]->debug_name);
+        }
+    }
 }
