@@ -102,20 +102,56 @@ if (NOT TARGET _t3_utils_marker)
     macro(var var_name)
         if (${ARGC} GREATER 1)
             set(${var_name} ${ARGN})
-
-            if (${ARGC} GREATER 2)
-                set(${var_name} ${ARGV1})
-            endif()
         endif()
 
         if (${PRINT_VARS})
             if (${var_name})
                 log("${var_name}: ${${var_name}}")
             else()
-                warn("VAR [${var_name}] is not defined")
+                # warn("VAR [${var_name}] is not defined")
             endif()
         endif()
     endmacro()
+
+    macro(env var_name)
+        if (${ARGC} GREATER 1)
+            set(ENV{${var_name}} ${ARGN})
+        endif()
+
+        if (${PRINT_VARS})
+            if (DEFINED ENV{${var_name}})
+                log("ENV[${var_name}]: $ENV{${var_name}}")
+            else()
+                # warn("VAR [${var_name}] is not defined")
+            endif()
+        endif()
+    endmacro()
+
+    macro(envar var_name)
+        var(${var_name} ${ARGN})
+        env(${var_name} ${ARGN})
+    endmacro()
+
+    macro(temp var_name)
+        set(${var_name} ${ARGN})
+        list(APPEND __temps ${var_name})
+
+        if (${PRINT_VARS})
+            if (${var_name})
+                log("${var_name}: ${${var_name}}")
+            endif()
+        endif()
+    endmacro()
+
+    macro(clear_temps)
+        if (DEFINED __temps)
+            foreach(temp_var IN LISTS __temps)
+                unset(${temp_var})
+            endforeach()
+            unset(__temps)
+        endif()
+    endmacro()
+    
 
     macro(beginsection section_name)
         if (${SECTION_STACK_DEPTH} GREATER 0)
@@ -218,22 +254,273 @@ if (NOT TARGET _t3_utils_marker)
     endmacro()
 
 
-    function(global_add list_name value)
+    macro(global_add list_name)
         get_property(tmp_list GLOBAL PROPERTY ${list_name})
-        list(APPEND tmp_list ${value})
+        if (NOT tmp_list)
+            define_property(GLOBAL PROPERTY ${list_name})
+        endif()
+        arg_range(args START 1)
+        list(APPEND tmp_list ${ARGN})
         set_property(GLOBAL PROPERTY ${list_name} ${tmp_list})
-    endfunction()
+    endmacro()
 
-
-    function(global_remove list_name value)
+    macro(global_remove list_name value)
         get_property(tmp_list GLOBAL PROPERTY ${list_name})
         list(REMOVE_ITEM tmp_list ${value})
         set_property(GLOBAL PROPERTY ${list_name} ${tmp_list})
+    endmacro()
+
+    macro(global_read out_var list_name)
+        get_property(${out_var} GLOBAL PROPERTY ${list_name})
+    endmacro()
+
+    macro(t3_clear_args)
+        set(_clear_vars _options _single_value _multi_value)
+
+        foreach(clear_var IN LISTS _clear_vars)
+            if(DEFINED ${clear_var})
+                list(APPEND _clear_args ${${clear_var}})
+            endif()
+        endforeach()
+
+        list(APPEND _clear_vars _args _defaults)
+        foreach(clear_var IN LISTS _clear_vars)
+            if(DEFINED ${clear_var})
+                unset(${clear_var})
+            endif()
+        endforeach()
+        
+        if(DEFINED _clear_args)
+            foreach(clear_arg IN LISTS _clear_args)
+                if(DEFINED __${clear_arg})
+                    unset(__${clear_arg})
+                endif()
+            endforeach()
+            unset(_clear_args)
+        endif()
+        unset(_clear_vars)
+    endmacro()
+    
+    macro(t3_parse_args options single_value multi_value args defaults)
+        set(_options "${ARGV0}")
+        set(_single_value "${ARGV1}")
+        set(_multi_value "${ARGV2}")
+        set(_args "${ARGV3}")
+        set(_defaults "${ARGV4}")
+    
+        if (_options)
+            separate_arguments(_options NATIVE_COMMAND ${_options})
+        endif()
+        if(_single_value)
+            separate_arguments(_single_value NATIVE_COMMAND ${_single_value})
+        endif()
+        if (_multi_value)
+            separate_arguments(_multi_value NATIVE_COMMAND ${_multi_value})
+        endif()
+        if (_defaults)
+            separate_arguments(_defaults NATIVE_COMMAND ${_defaults})
+        endif()
+
+        set(_next_def "")
+
+        foreach (def ${_defaults})
+            # keywords trump values so check for them first
+            # and if none are present, then see if we have a value to set
+            if (def IN_LIST _options)
+                if (NOT ${def} IN_LIST ${_args})
+                    list(APPEND _args ${def})
+                endif()
+            elseif(def IN_LIST _single_value)
+                if (NOT def IN_LIST _args)
+                    set(_next_def "single")
+                    list(APPEND _args ${def})
+                endif()
+            elseif(${def} IN_LIST _multi_value)
+                if (NOT ${def} IN_LIST _args)
+                    set(_next_def "multi")
+                    list(APPEND _args ${def})
+                endif()
+            elseif ("${_next_def}" STREQUAL "single")
+                # insert into args directly after the last def
+                # only insert one value then clear the flags
+                list(APPEND _args ${def})
+                set(_next_def "")
+            elseif("${_next_def}" STREQUAL "multi")
+                list(APPEND _args ${def})
+                # don't reset the flags so we can insert multiple values
+                # until we run into the end or another keyword
+            else()
+                set(_next_def "")
+            endif()
+        endforeach()
+        
+        cmake_parse_arguments(_ "${_options}" "${_single_value}" "${_multi_value}" ${_args})
+    endmacro()
+
+    macro(t3_parse_outs options single_value multi_value defaults)
+        set(_options "${ARGV0}")
+        set(_single_value "${ARGV1}")
+        set(_multi_value "${ARGV2}")
+        set(_defaults "${ARGV3}")
+
+        if (_options)
+            separate_arguments(_options NATIVE_COMMAND ${_options})
+
+            # set a default for options as they will always be boolean
+            foreach(opt IN LISTS _options)
+                set(OUT_${opt} FALSE)
+            endforeach()
+        endif()
+        # non-boolean values default to undefined? or NOTFOUND?
+        if(_single_value)
+            separate_arguments(_single_value NATIVE_COMMAND ${_single_value})
+        endif()
+        if (_multi_value)
+            separate_arguments(_multi_value NATIVE_COMMAND ${_multi_value})
+        endif()
+        if (_defaults)
+            separate_arguments(_defaults NATIVE_COMMAND ${_defaults})
+        endif()
+
+        set(_next_def "")
+        set(_cur_var "")
+
+        # use the defaults first to explicitely set the values
+        foreach (def ${_defaults})
+            # keywords trump values so check for them first
+            # and if none are present, then see if we have a value to set
+            if (def IN_LIST _options)
+                set(OUT_${def} TRUE)
+            elseif(def IN_LIST _single_value)
+                set(_next_def "single")
+                set(_cur_var ${def})
+            elseif(${def} IN_LIST _multi_value)
+                set(_next_def "multi")
+                set(_cur_var ${def})
+            elseif ("${_next_def}" STREQUAL "single")
+                # insert into args directly after the last def
+                # only insert one value then clear the flags
+                set(OUT_${_cur_var} ${def})
+                set(_next_def "")
+                set(_cur_var "")
+            elseif("${_next_def}" STREQUAL "multi")
+                list(APPEND OUT_${_cur_var} ${def})
+                # don't reset the flags so we can insert multiple values
+                # until we run into the end or another keyword
+            else()
+                set(_next_def "")
+                set(_cur_var "")
+            endif()
+        endforeach()
+
+        # nested utility function to find a variable
+        # TODO: any better way to handle this? or a way to remove temp funcs?
+        macro(__t3_find_var out_var def)
+            # first look for verbatim variable, or parsed arg
+            if(DEFINED ${def})
+                set(${out_var} ${${def}})
+            elseif(DEFINED __${def})
+                set(${out_var} ${__${def}})
+            else()
+                # next look for it in lower-case
+                string(TOLOWER ${def} def_lower)
+                if(DEFINED ${def})
+                    set(${out_var} ${${def}})
+                elseif(DEFINED __${def})
+                    set(${out_var} ${${def}})
+                else()
+                    # finally look for it in lower-case
+                    string(TOUPPER ${def} def_upper)
+                    if(DEFINED ${def})
+                        set(${out_var} ${${def}})
+                    elseif(DEFINED __${def})
+                        set(${out_var} ${${def}})
+                    endif()
+                endif()
+            endif()
+        endmacro()
+
+        # if values were not explicitely set, look for a local
+        # variable that represents them
+        if (_options)
+            foreach (output IN LISTS _options)
+                if(NOT DEFINED OUT_${output})
+                    __t3_find_var(${opt} ${output})
+
+                    if(${opt})
+                        set(OUT_${output} TRUE)
+                    endif()
+                endif()
+            endforeach()
+        endif()
+
+        if (_single_value)
+            foreach (output IN LISTS _single_value)
+                if(NOT DEFINED OUT_${output})
+                    __t3_find_var(OUT_${output} ${output})
+
+                    if(NOT DEFINED OUT_${output})
+                        set(OUT_${output} NOTFOUND)
+                    endif()
+                endif()
+            endforeach()
+        endif()
+
+        if (_multi_value)
+            foreach (output IN LISTS _multi_value)
+                if(NOT DEFINED OUT_${output})
+                    __t3_find_var(OUT_${output} ${output})
+
+                    if(NOT DEFINED OUT_${output})
+                        set(OUT_${output} NOTFOUND)
+                    endif()
+                endif()
+            endforeach()
+        endif()
+    endmacro()
+
+
+    macro(arg_default value default)
+        if (${__${value}})
+            # or just do nothing...
+            set(__${value} ${__${value}})
+        else()
+            set(__${value} ${default})
+        endif()
+    endmacro()
+    
+    function(range out_var list)
+        set(single_values START END)
+        
+        cmake_parse_arguments(_ "" "${single_values}" "" ${ARGN})
+
+        arg_default(START 1)
+        arg_default(END ${ARGC})
+        
+        foreach(i RANGE ${__START} ${__END})
+            list(GET list ${i} item)
+            list(APPEND ${out_var} ${item})
+        endforeach()
     endfunction()
 
-    function(global_read out_var list_name)
-        get_property(${out_var} GLOBAL PROPERTY ${list_name})
-    endfunction()
+    macro(arg_parse)
+        arg_range()
+    endmacro()
+
+    macro(arg_range out_var)
+        set(single_values START END)
+        
+        cmake_parse_arguments(_ "" "${single_values}" "" ${ARGN})
+
+        arg_default(START 1)
+        arg_default(END ${ARGC})
+        
+        foreach(i RANGE ${__START} ${__END})
+            list(APPEND ${out_var} ${ARGV${i}})
+        endforeach()
+    endmacro()
+
+    
 
 
     function(pack var_name)
@@ -290,9 +577,13 @@ if (NOT TARGET _t3_utils_marker)
         include(${T3_CMAKE_DIR}/${HAL_TARGET}/${HAL_TARGET}_init.cmake)
     endmacro()
 
-    macro(try_exec func_name)
+    macro(try_invoke func_name)
         if (COMMAND ${func_name})
-            func_name(${ARGN})
+            log("executing optional function: ${func_name}")
+            invoke(${ARGV})
+            t3_parse_outs("INVOKE_SUCCESS" "" "" "INVOKE_SUCCESS TRUE")
+        else()
+            t3_parse_outs("INVOKE_SUCCESS" "" "" "")
         endif()
     endmacro()
 
@@ -383,6 +674,104 @@ if (NOT TARGET _t3_utils_marker)
         # var(CMAKE_C_LINK_FLAGS)
         # var(CMAKE_CXX_LINK_FLAGS)
         # var(CMAKE_ASM_COMPILER_ID)
+    endmacro()
+
+    macro(run_sh file_path)
+        set(path ${file_path})
+
+        set(script_dir ${CMAKE_CURRENT_LIST_DIR})
+        cmake_path(GET path PARENT_PATH script_dir)
+
+        log("running shell script: ${file_path}")
+        log("    args: ${ARGV}")
+        log("    cwd: ${script_dir}")
+        execute_process(
+            COMMAND ${file_path}
+                ${ARGV}
+            WORKING_DIRECTORY "${script_dir}"
+            OUTPUT_VARIABLE result
+            RESULT_VARIABLE ret
+            ERROR_VARIABLE err)
+
+        log("shell script finished.")
+
+        if (DEFINED result AND NOT "${result}" STREQUAL "")
+            var(result)
+        endif()
+        if (DEFINED ret AND NOT "${ret}" STREQUAL "")
+            var(ret)
+        endif()
+        if (DEFINED err AND NOT "${err}" STREQUAL "")
+            var(err)
+        endif()
+    endmacro()
+
+    macro(run)
+        set(script_dir ${CMAKE_CURRENT_LIST_DIR})
+
+        log("running shell cmd: ${ARGV}")
+        log("    cwd: ${script_dir}")
+        execute_process(
+            COMMAND /usr/bin/bash "${ARGV}"
+            WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
+            OUTPUT_VARIABLE result
+            RESULT_VARIABLE ret
+            ERROR_VARIABLE err)
+
+        log("shell script finished.")
+
+        if (DEFINED result AND NOT "${result}" STREQUAL "")
+            var(result)
+        endif()
+        if (DEFINED ret AND NOT "${ret}" STREQUAL "")
+            var(ret)
+        endif()
+        if (DEFINED err AND NOT "${err}" STREQUAL "")
+            var(err)
+        endif()
+    endmacro()
+    
+    macro(run_py file_path)
+        # if (NOT DEFINED PYTHON)
+        #     warn("PYTHON not defined, using default: ${T3_PYTHON_PATH}")
+        #     set(PYTHON ${T3_PYTHON_PATH})
+        # endif()
+
+        set(path ${file_path})
+
+        set(script_dir ${CMAKE_CURRENT_LIST_DIR})
+        cmake_path(GET path PARENT_PATH script_dir)
+
+        set(ENV{T3_PY_VENV_PATH} ${T3_PY_VENV_PATH})
+
+        log("running python venv=$ENV{T3_PY_VENV_PATH}, bin=${T3_PY_BIN_PATH}")
+        log("    script: ${file_path}")
+        log("    args:   ${ARGN}")
+        log("    cwd:    ${script_dir}")
+        execute_process(
+            COMMAND ${T3_PY_BIN_PATH}
+                ${file_path}
+                ${ARGN}
+            WORKING_DIRECTORY "${script_dir}"
+            OUTPUT_VARIABLE result
+            RESULT_VARIABLE ret
+            ERROR_VARIABLE err)
+
+        foreach (line ${result})
+            log(${line})
+        endforeach()
+
+        log("python script finished.")
+
+        if (DEFINED result)
+            var(result)
+        endif()
+        if (DEFINED ret)
+            var(ret)
+        endif()
+        if (DEFINED err)
+            var(err)
+        endif()
     endmacro()
 
     endsection()

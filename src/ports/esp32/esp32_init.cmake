@@ -1,0 +1,186 @@
+beginsection("ESP32_INIT")
+
+
+macro(port_include_hal_caps)
+    if (NOT DEFINED T3_HAL_PATH)
+        error("T3_HAL_PATH is not defined!")
+    endif()
+
+    log("ADDING ESP32 HAL_CAPS from: ${T3_HAL_PATH}")
+    
+    t3_include_hal_caps(
+        ${T3_HAL_PATH}/boards/esp32_caps.cmake
+        ${T3_HAL_PATH}/boards/${PORT_BOARD}_caps.cmake
+    )
+endmacro()
+
+macro(port_init_toolchain)
+    include(${T3_PORT_SDK_PATH}/tools/cmake/toolchain-${IDF_TARGET}.cmake)
+endmacro()
+
+function(port_get_part_number output_var token_count sep)
+    set(temp_var "")
+    if (NOT DEFINED sep)
+        set(sep "")
+    endif()
+
+    if (token_count GREATER 0)
+        string(APPEND temp_var "${PORT_BRAND}")
+    endif()
+    if (token_count GREATER 1)
+        string(APPEND temp_var "${sep}${PORT_MCU}")
+    endif()
+    if (token_count GREATER 2)
+        string(APPEND temp_var "${sep}${PORT_BOARD}")
+    endif()
+    if (token_count GREATER 3)
+        string(APPEND temp_var "${sep}${PORT_SERIES}")
+    endif()
+    if (token_count GREATER 4)
+        string(APPEND temp_var "${sep}${PORT_OPTIONS}")
+    endif()
+
+    if (ARGN)
+        string(APPEND temp_var "${sep}${ARGN}")
+    endif()
+
+    set(${output_var} ${temp_var} PARENT_SCOPE)
+endfunction()
+
+macro(port_parse_part_num part_num)
+    log("parsing ESP32 part_num: ${part_num}")
+    # TODO: error checking
+
+    string(REPLACE "_" " " token_str ${part_num})
+    separate_arguments(tokens ${token_str} NATIVE_COMMAND)
+    list(LENGTH tokens token_count)
+    list(GET tokens 0 PORT_BRAND)
+    list(GET tokens 1 PORT_MCU)
+    if (token_count GREATER 2)
+        list(GET tokens 2 PORT_BOARD)
+    else()
+        set(PORT_BOARD ${PORT_MCU})
+    endif()
+    if (token_count GREATER 3)
+        list(GET tokens 3 PORT_SERIES)
+    else()
+        set(PORT_SERIES "0")
+    endif()
+    if (token_count GREATER 4)
+        list(GET tokens 4 PORT_OPTIONS)
+    else()
+        set(PORT_OPTIONS "0")
+    endif()
+
+    var(PORT_BRAND)
+    var(PORT_MCU)
+    var(PORT_BOARD)
+    var(PORT_SERIES)
+    var(PORT_OPTIONS)
+
+    var(HAL_TARGET ${PORT_BRAND})
+
+    port_get_part_number(idf_target 2 "")
+    set(IDF_TARGET ${idf_target})
+    set(ENV{IDF_TARGET} ${idf_target})
+    
+    t3_promote_common_scope_vars()
+endmacro()
+
+# This macro is used to fix the paths of the ESP32 compiler tools
+# it will prepend the IDF_BIN_PATH to the compiler tools making them absolute
+# since it's more difficult to inject these paths into the environment before cmake
+macro(fix_esp32_compiler_paths)
+    log("Fixing ESP32 compiler paths, using root: ${IDF_BIN_PATH}")
+
+    set(CMAKE_C_COMPILER ${IDF_BIN_PATH}/${CMAKE_C_COMPILER})
+    set(CMAKE_CXX_COMPILER ${IDF_BIN_PATH}/${CMAKE_CXX_COMPILER})
+    set(CMAKE_ASM_COMPILER ${IDF_BIN_PATH}/${CMAKE_ASM_COMPILER})
+    set(_CMAKE_TOOLCHAIN_PREFIX ${IDF_BIN_PATH}/${_CMAKE_TOOLCHAIN_PREFIX})
+endmacro()
+
+macro(esp32_find_python)
+    set(env_root "${IDF_TOOLS_PATH}/python_env/")
+    FILE(GLOB env_dirs LIST_DIRECTORIES true ${env_root}*)
+    list(SORT env_dirs)
+    list(REVERSE env_dirs)
+    foreach(dir ${env_dirs})
+        if(EXISTS "${dir}/bin/python")
+            log("Found ESP32 python env: ${dir}/bin/python")
+            set(ENV{IDF_PYTHON_ENV_PATH} ${dir})
+            set(PYTHON "${dir}/bin/python")
+            break()
+        endif()
+    endforeach()
+
+    if (NOT DEFINED PYTHON)
+        error("ESP32 python env not found")
+    endif()
+endmacro()
+
+function(esp32_include_hal_caps)
+    t3_include_hal_caps(${T3_PORT_PATH}/esp32_caps.cmake)
+    port_get_part_number(part_num 2 "_")
+
+    foreach(i RANGE 2 5)
+        port_get_part_number(part_num ${i} "_")
+        log("looking for board caps: ${part_num}")
+        t3_include_hal_caps(${T3_PORT_PATH}/boards/${part_num}.cmake)
+    endforeach()
+    
+endfunction()
+
+function(esp32_config_project)
+    include(${T3_PORT_PATH}/esp32_build_idf.cmake)
+endfunction()
+
+function(esp32_link_exe exe_target)
+    # use the no specification signature for the exe
+    target_link_libraries(${exe_target} ${ARGN})
+endfunction()
+
+function(esp32_config_exe exe_target)
+    # target_link_libraries(${exe_target}.elf idf::newlib)
+endfunction()
+
+function(esp32_build_exe exe_target)
+    global_read(components IDF_COMPONENTS)
+    list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
+    log("linking exe ${exe_target} to idf components:: ${idf_components}")
+    target_link_libraries(${exe_target} ${idf_components})
+
+    # foreach(component IN LISTS components)
+    #     log("linking exe ${exe_target} to idf::${component}")
+    #     target_link_libraries(${exe_target} PRIVATE idf::${component})
+    # endforeach()
+    idf_build_executable(${T3_EXE_LIB_NAME})
+endfunction()
+
+
+
+
+
+
+port_parse_part_num(${HAL_BOARD})
+port_get_part_number(IDF_TARGET 2 "")
+
+var(CMAKE_C_STANDARD_REQUIRED ON)
+var(CMAKE_C_EXTENSIONS ON)
+
+envar(T3_PORT_SDK_PATH ${T3_PORT_PATH}/sdk)
+envar(IDF_PATH ${T3_PORT_PATH}/sdk)
+envar(T3_PORT_SDK_TOOLS_PATH ${T3_PORT_PATH}/sdk_tools)
+envar(IDF_TOOLS_PATH ${T3_PORT_PATH}/sdk_tools)
+envar(IDF_BIN_PATH ${T3_PORT_PATH}/compilers/bin)
+
+# takes all the compiler tools and flattens them into a simple dir structure that can be referenced
+run_py(${T3_TOOLS_PATH}/py/esp32/esp32_prepare_bin.py)
+port_init_toolchain()
+fix_esp32_compiler_paths()
+run_sh(${T3_PORT_PATH}/setup_toolchain.sh)
+
+#locate the python venv for the ESP32
+esp32_find_python()
+
+
+endsection()

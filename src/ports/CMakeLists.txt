@@ -4,10 +4,11 @@ if (NOT DEFINED HAL_TARGET)
     error("HAL_TARGET not specified!")
 endif()
 
-var(PORT_DIR ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET})
+if (NOT DEFINED T3_PORT_PATH)
+    var(T3_PORT_PATH ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET})
+endif()
 
-# set_log_tag("T3")
-# log("importing HAL caps files")
+log("importing HAL caps files")
 
 if (COMMAND ${HAL_TARGET}_include_hal_caps)
     # platform can define it's own routine for including caps files
@@ -23,21 +24,33 @@ else()
 endif()
 
 
-if (EXISTS ${PORT_DIR})
-    if (COMMAND t3_pre_hal_lib)
-        log("executing pre-port function")
-        t3_pre_hal_lib()
+if (EXISTS ${T3_PORT_PATH})
+    try_invoke(${HAL_TARGET}_pre_hal_lib)
+
+    if (EXISTS ${T3_PORT_PATH}/inc)
+        t3_add_include_paths(${T3_PORT_PATH}/inc)
+
+        if (EXISTS ${T3_PORT_PATH}/inc/t3_${HAL_TARGET}.h)
+            t3_add_board_specs("HAL_SYS_INCLUDE=\"t3_${HAL_TARGET}.h\"")
+            log("found HAL_SYS_INCLUDE t3_${HAL_TARGET}.h in port dir")
+        else()
+            warn("no t3_${HAL_TARGET}.h found in port dir")
+        endif()
     endif()
 
-    log("importing PORT dir: ${PORT_DIR}")
-    t3_add_subdirectory(${PORT_DIR})
-
-    if (COMMAND t3_post_hal_lib)
-        log("executing post-port function")
-        t3_post_hal_lib()
+    if (EXISTS ${T3_PORT_PATH}/src/inc/t3/${HAL_TARGET}/config.h)
+        t3_add_board_specs("PORT_CONFIG_INCLUDE=\"t3/${HAL_TARGET}/config.h\"")
+        log("found PORT_CONFIG_INCLUDE t3_${HAL_TARGET}.h in port dir")
+    else()
+        warn("no config.h found in port dir")
     endif()
+
+    log("importing PORT dir: ${T3_PORT_PATH}")
+    t3_add_subdirectory(${T3_PORT_PATH})
+
+    try_invoke(${HAL_TARGET}_post_hal_lib)
 else()
-    error("unable to locate port dir: ${PORT_DIR}")
+    error("unable to locate port dir: ${T3_PORT_PATH}")
 endif()
 
 

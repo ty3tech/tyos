@@ -193,5 +193,17 @@ void str_dispose(str_t *str) {
     stra(str, NULL);
 }
 
+__attribute__((weak)) void hal_panic(const char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
 
+    printf("!!!!!!!!!! [PANIC] !!!!!!!!!!\n");
+    printf(msg, valist);
+    printf("!!!!!!!!!! [PANIC] !!!!!!!!!!\n");
 
+    va_end(valist);
+
+    while (1) {
+        hal_nop();
+    }
+}

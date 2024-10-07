@@ -1,6 +1,8 @@
 #include "t3/atomic.h"
 #include "t3/log.h"
 
+#if CAPS(ATOMIC)
+
 
 #define STATIC_TRANSIENT_OPS 4
 
@@ -113,3 +115,6 @@ void atomic_op_dispose(atomic_op_t *self) {
     }
     tfree(self);
 }
+
+
+#endif

@@ -46,7 +46,9 @@ typedef struct {
 
 typedef union {
     snx4595_pin_config_t pins;
+#ifdef HAL_CAPS_PIO
     snx4595_pio_config_t pio;
+#endif
     spi_t *spi;
 } snx4595_config_t;
 
@@ -64,7 +66,6 @@ typedef struct __snx4595 {
 
 #ifdef HAL_CAPS_PIO
 snx4595_config_t snx4595_get_pio_defaults(pin_number_t pin_base);
-
 #endif
 #ifdef HAL_CAPS_GPIO
 code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t config);

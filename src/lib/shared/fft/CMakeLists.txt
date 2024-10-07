@@ -1,7 +1,7 @@
 beginsection("T3_SHARED_FFT")
 
 
-t3_create_std_lib(shared_fft)
+t3_create_lib(LIB_PREFIX t3_shared)
 
 t3_mirrored_link_libraries(t3_shared_fft INTERFACE
     t3_lib_kissfft 

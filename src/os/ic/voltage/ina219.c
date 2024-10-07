@@ -108,7 +108,7 @@ code_t ina219_calibrate(ina219_t *self) {
 }
 
 code_t select_reg(ina219_t *self, ina219_reg_t reg) {
-    code_t result = self->dev.stream.write_byte(&self->dev.stream, &reg);
+    code_t result = self->dev.stream.write_byte(&self->dev.stream, (byte_t *)&reg);
 
     if (result == CODE_SUCCESS) {
         self->last_reg = reg;

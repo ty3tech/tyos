@@ -7,9 +7,9 @@ set(impl_sources
 
 t3_create_module()
 
-var(lib_name)
 
-t3_mirrored_link_libraries(${lib_full_name} INTERFACE
+
+t3_mirrored_link_libraries(${OUT_IMPL_LIB} INTERFACE
     t3_hal
     t3_core
     t3_sys

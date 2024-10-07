@@ -7,9 +7,12 @@ __pycache__
 svd
 example
 picotool
+src/ports/esp32/data
+src/ports/esp32/sdk_tools
+src/ports/esp32/compilers
 
 # generated files
-config_generated.h.in
+cmake/__generated
 src/common/ext/t3/config.h
 src/common/inc/config_generated.h
 data/templates/config.h

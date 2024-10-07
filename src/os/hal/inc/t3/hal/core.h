@@ -4,7 +4,6 @@
 #include "t3/hal/sys.h"
 
 
-
 // PROPERTIES
 #define prop(Tval, Tobj, name) \
 struct { \
@@ -19,12 +18,12 @@ struct { \
 
 
 // BOUND FUNCTIONS
-typedef struct {
+typedef struct __bound_func {
     void *owner;
     float (*invoke)(void *owner);
 } bound_func_f;
 
-typedef struct {
+typedef struct __bound_func_i {
     void *owner;
     int32_t (*invoke)(void *owner);
 } bound_func_i;

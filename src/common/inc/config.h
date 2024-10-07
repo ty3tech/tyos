@@ -1,10 +1,15 @@
 #pragma once
 
-#ifdef MODULE_CONFIG_INCLUDE
-#include MODULE_CONFIG_INCLUDE
-#endif
-#ifdef PORT_CONFIG_INCLUDE
-#include PORT_CONFIG_INCLUDE
+
+// TODO: multi-module config support
+// #ifdef MODULE_CONFIG_INCLUDE
+// #include MODULE_CONFIG_INCLUDE
+// #endif
+// #ifdef PORT_CONFIG_INCLUDE
+// #include PORT_CONFIG_INCLUDE
+// #endif
+#ifdef HAL_SYS_INCLUDE
+#include HAL_SYS_INCLUDE
 #endif
 #include "config_generated.h"
 

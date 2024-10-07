@@ -217,8 +217,8 @@ code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain
             return error(CODE_INVALID_ARGS, "SER, SRCLK, and RCLK pins are required for SNx4595_MODE_PINS");
         }
         return __snx4595_init_pins(self);
-    } else if (mode == SNx4595_MODE_PIO) {
 #ifdef HAL_CAPS_PIO
+    } else if (mode == SNx4595_MODE_PIO) {
         if (config.pio.pio == NULL) {
             return error(CODE_INVALID_ARGS, "PIO config is required for SNx4595_MODE_PIO");
         }

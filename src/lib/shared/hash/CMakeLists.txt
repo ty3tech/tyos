@@ -9,7 +9,7 @@ set(inc_sources
     ${CMAKE_CURRENT_LIST_DIR}/../../__common
 )
 
-t3_create_std_lib(shared_hash)
+t3_create_lib(LIB_PREFIX t3_shared)
 
 t3_mirrored_link_libraries(t3_shared_hash INTERFACE
     # t3_lib_hashit 

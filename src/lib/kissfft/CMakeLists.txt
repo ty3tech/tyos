@@ -3,7 +3,7 @@ beginsection("LIB_KISSFFT")
 # dump_scope_variables()
 
 
-t3_create_std_lib(lib_kissfft)
+t3_create_lib(LIB_PREFIX t3_lib)
 
 # t3_add_library(t3_lib_kissfft
 #     ${CMAKE_CURRENT_LIST_DIR}/kiss_fft.c

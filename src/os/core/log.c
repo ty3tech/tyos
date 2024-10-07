@@ -85,6 +85,12 @@ log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffe
     return log;
 }
 
+__attribute__((weak)) code_t hal_log_write(log_writer_t *log, char *msg, log_severity_t sev) {
+    printf(msg);
+    return CODE_SUCCESS;
+}
+
+
 void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
     // TODO: proper thread locking?
     // while (__locked) {
@@ -159,15 +165,18 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
 
     len = vsprintf(buf + pbuf, msg, valist);
     pbuf += len;
+    buf[pbuf++] = '\r';
+    buf[pbuf++] = '\n';
     buf[pbuf] = 0;
 
     if (severity == LOG_FATAL) {
         // TODO: critical section
-        panic(buf);
+        hal_panic(buf);
     } else {
         atomic_op_t *op = atomic_transient_begin();
-        printf(buf);
-        printf("\r\n");
+        hal_log_write(log, buf, severity);
+        // printf(buf);
+        // printf("\r\n");
         if (op != NULL) {
             atomic_transient_end(op);
         }

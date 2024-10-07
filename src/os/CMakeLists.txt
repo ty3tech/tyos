@@ -1,5 +1,6 @@
 beginsection("T3_OS")
 
+# TODO: no longer used?
 macro(t3_add_os_library lib_name)
     log("creating OS LIB: ${lib_name}")
     file(GLOB files ${CMAKE_CURRENT_LIST_DIR}/*.c)
@@ -30,20 +31,7 @@ add_subdirectory(sys)
 add_subdirectory(net)
 add_subdirectory(gui)
 
-# create main executable
-t3_add_os_executable(${T3_EXE_LIB_NAME}
-    main.c
-)
 
-t3_target_link_libraries(${T3_EXE_LIB_NAME} PRIVATE
-    t3_common
-    t3_hal
-    ${HAL_LIB_NAME}
-    t3_core
-    t3_io
-    t3_sys
-    t3_ic
-)
 
 
 endsection()

@@ -70,7 +70,8 @@ void hal_log_init(log_writer_t *log) {
     }
 }
 
-code_t hal_log_write(log_writer_t *log) {
+// TODO: this was a previous attempt at safe async logging, but not sure if it ever worked or is needed anymore
+code_t __hal_log_write(log_writer_t *log, char *msg, log_severity_t sev) {
     if (log_async_context == NULL) {
 #if DEBUG
         panic("log_async_context is NULL, must call hal_log_init first");

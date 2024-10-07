@@ -109,7 +109,6 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 
 #define CAPS(_name) (HAL_CAPS_##_name && OS_CAPS_##_name)
 
-
 #define SYS_CFG(_name) CFG_SYS_##_name
 #define PORT_CFG(_name) CFG_PORT_##_name
 #define USR_CFG(_name) CFG_USR_##_name

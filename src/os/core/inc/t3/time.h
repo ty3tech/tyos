@@ -120,6 +120,9 @@ void sleep_ticks(ticks_t ticks);
 #if !CFG_PORT_IMPL_SLEEP_MS
 void sleep_ms(len_t ms);
 #endif
+#if !CFG_PORT_IMPL_SLEEP_US
+void sleep_us(len_t us);
+#endif
 
 //**** PREC TIME ****//
 void ptime_convert(ptime_t *from, ptime_t *to);

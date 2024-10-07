@@ -4,3 +4,7 @@
 [submodule "src/ports/rp2/sdk"]
 	path = src/ports/rp2/sdk
 	url = git@github.com:tye-begotten/pico-sdk.git
+[submodule "src/ports/esp32/sdk"]
+	path = src/ports/esp32/sdk
+	url = git@github.com:tye-begotten/esp-idf.git
+	branch = release/5.3

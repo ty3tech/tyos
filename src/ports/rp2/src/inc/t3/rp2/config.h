@@ -8,6 +8,7 @@
 
 
 #define CFG_PORT_IMPL_SLEEP_MS 1
+#define CFG_PORT_IMPL_SLEEP_US 1
 
 
 #define irq_flags_tr unsigned short
@@ -26,7 +27,7 @@
 #define PICO_DEFAULT_UART_TX_PIN CFG_PORT_DEFAULT_UART_TX_PIN
 #endif
 #else
-#pragma error "DEFAULT_UART_TX_PIN is already defined"
+// #pragma error "DEFAULT_UART_TX_PIN is already defined"
 #endif
 
 #ifndef PICO_DEFAULT_UART_RX_PIN
@@ -34,12 +35,12 @@
 #define PICO_DEFAULT_UART_RX_PIN CFG_PORT_DEFAULT_UART_RX_PIN
 #endif
 #else
-#pragma error "DEFAULT_UART_RX_PIN is already defined"
+// #pragma error "DEFAULT_UART_RX_PIN is already defined"
 #endif
 
 
 #ifndef CFG_PORT_IMPL_DATETIME
 #define CFG_PORT_IMPL_DATETIME 1
 #else
-#pragma error "CFG_PORT_IMPL_DATETIME is already defined"
+// #pragma error "CFG_PORT_IMPL_DATETIME is already defined"
 #endif

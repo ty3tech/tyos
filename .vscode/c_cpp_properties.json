@@ -1,15 +1,35 @@
 {
     "configurations": [
         {
-            "name": "CMake",
+            "name": "CMake RP2",
             "includePath": [
                 "${workspaceFolder}/**",
                 "${workspaceFolder}/src/ports/rp2/sdk/**",
-                "/usr/lib/gcc/arm-none-eabi/**"
+                "/usr/lib/gcc/arm-none-eabi/**",
+                "${workspaceFolder}/src/ports/esp32/sdk/**",
+                "${workspaceFolder}/src/ports/esp32/tools/tools/xtensa-esp-elf-gdb/14.2_20240403/xtensa-esp-elf-gdb/include/gdb/**"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/arm-none-eabi-gcc",
             "cStandard": "c11",
+            "cppStandard": "gnu++17",
+            "intelliSenseMode": "gcc-arm",
+            "compileCommands": "${config:cmake.buildDirectory}/compile_commands.json",
+            "configurationProvider": "ms-vscode.cmake-tools"
+            
+        },
+        {
+            "name": "CMake ESP32",
+            "includePath": [
+                "${workspaceFolder}/src/os/**",
+                "${workspaceFolder}/src/common/**",
+                "${workspaceFolder}/src/modules/**",
+                "${workspaceFolder}/src/ports/esp32/sdk/components/**",
+                "${workspaceFolder}/src/ports/esp32/compilers/include/**",
+            ],
+            "defines": [],
+            "compilerPath": "${workspaceFolder}/src/ports/esp32/compilers/bin/xtensa-esp-elf-gcc",
+            "cStandard": "gnu17",
             "cppStandard": "gnu++17",
             "intelliSenseMode": "gcc-arm",
             "compileCommands": "${config:cmake.buildDirectory}/compile_commands.json",

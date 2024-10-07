@@ -118,7 +118,7 @@ static void __mem_error(code_t code, char *msg, ...) {
     __print_allocs();
     // TODO: LOG_FATAL should result in panic in hal layer
     log_write(&def_log, LOG_FATAL, code, msg, args);
-    panic(msg, args);
+    hal_panic(msg, args);
 #endif
 }
 
@@ -188,9 +188,9 @@ static void __track_alloc(void *alloc_ptr, len_t size) {
 #endif
     } else {
         if (hashtable_insert(&__allocs, alloc_ptr, alloc) == CODE_SUCCESS) {
-            panic("oops!");
+            hal_panic("oops!");
         } 
-        panic("failed to insert allocation %p into hashtable", alloc_ptr);
+        hal_panic("failed to insert allocation %p into hashtable", alloc_ptr);
     }
 }
 
@@ -210,7 +210,7 @@ void *talloc(len_t size) {
 #endif
     } else {
         __mem_error(CODE_ALLOC_FAIL, "failed to allocate %i bytes", size);
-        panic("failed to allocate %i bytes", size);
+        hal_panic("failed to allocate %i bytes", size);
     }
 
 #if TRACK_ALLOCS

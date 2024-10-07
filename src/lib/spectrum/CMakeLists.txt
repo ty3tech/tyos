@@ -16,7 +16,7 @@ list(APPEND impl_sources
     window.c
 )
 
-t3_create_std_lib(lib_spectrum)
+t3_create_lib(LIB_PREFIX t3_lib)
 
 t3_mirrored_link_libraries(t3_lib_spectrum INTERFACE
     t3_shared_fft

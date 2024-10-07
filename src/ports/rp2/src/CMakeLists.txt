@@ -4,11 +4,11 @@ beginsection("T3_RP2")
 #     ${CMAKE_CURRENT_LIST_DIR}/debug_exception.S
 # )
 
-t3_create_std_lib(${HAL_TARGET})
+t3_create_lib(LIB_NAME ${HAL_TARGET})
 
 # t3_target_include_directories(${HAL_LIB_NAME}_headers INTERFACE ${CMAKE_CURRENT_LIST_DIR}/inc)
 # t3_target_sources(${HAL_LIB_NAME} INTERFACE ${impl_sources})
-# t3_create_std_lib(${HAL_TARGET})
+# t3_create_lib(${HAL_TARGET})
 
 var(PICO_CYW43_SUPPORTED)
 

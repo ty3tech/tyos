@@ -5,8 +5,8 @@ GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
 
 src_config_file = GTRPAL_DIR["src/common/inc/config.h"]
 cmake_config_file = GTRPAL_DIR["cmake/config.cmake"]
-config_out_file = GTRPAL_DIR["cmake/config.generated.cmake"]
-config_def_file = GTRPAL_DIR["cmake/config_defaults.generated.cmake"]
+config_out_file = GTRPAL_DIR["cmake/__generated/config.generated.cmake"]
+config_def_file = GTRPAL_DIR["cmake/__generated/config_defaults.generated.cmake"]
 
 def gen_cmake_config_in():
     def_values = {}
@@ -144,13 +144,14 @@ def gen_build_config_out(modules: list[str] = None, port: str = None):
 
     if modules and len(modules) > 0: 
         for mod in modules:
-            log(f"adding module config.h from: {mod}")
-            mod_config_file = GTRPAL_DIR[f"src/modules/{mod}/inc/t3/modules/{mod}/config.h"]
-            
-            if mod_config_file.exists:
-                __add_config_file(f"MODULE_{mod.replace('/', '_').upper()}", ext_out_file, mod_config_file)
-            else:
-                warn("module config file does not exist: " + mod_config_file.absolute)
+            if mod:
+                log(f"adding module config.h from: {mod}")
+                mod_config_file = GTRPAL_DIR[f"src/modules/{mod}/inc/t3/modules/{mod}/config.h"]
+                
+                if mod_config_file.exists:
+                    __add_config_file(f"MODULE_{mod.replace('/', '_').upper()}", ext_out_file, mod_config_file)
+                else:
+                    warn("module config file does not exist: " + mod_config_file.absolute)
     else:
         log("creating module agnostic config_ext")
         
@@ -162,9 +163,15 @@ def gen_build_config_out(modules: list[str] = None, port: str = None):
         warn("port config file does not exist: " + port_config_file.absolute)
         
     __add_config_file("BUILD_DEFAULT", ext_out_file, build_cfg_file)
-    
     log(f"finished writing config_ext file: {ext_out_file.absolute}")
+    
+    log("copying config_ext to config_generated")
+    ext_out_file.save_as(build_cfg_file, overwrite=True, keep_original=True)
+    
+    log("gen_build_config_out finished successfully")
 
 
 if __name__ == "__main__":
-    gen_cmake_config_in() 
+    app_run(gen_cmake_config_in, 
+            log_file = LOG_DUMP_FILE, 
+            err_file = ERR_DUMP_FILE)

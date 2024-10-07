@@ -10,7 +10,7 @@ list(APPEND impl_sources
 
 t3_target_include_directories(${HAL_LIB_NAME}_headers INTERFACE ${CMAKE_CURRENT_LIST_DIR}/inc)
 t3_target_sources(${HAL_LIB_NAME} INTERFACE ${impl_sources})
-# t3_create_std_lib(${HAL_TARGET})
+# t3_create_lib(${HAL_TARGET})
 t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE
     t3_hal
     t3_io

@@ -68,7 +68,7 @@ typedef void(*irq_handler_t)(void);
 
 #ifndef irq_flags_tr
 typedef unsigned short irq_flags_t;
-#define irq_flags_tr irq_flags_t;
+#define irq_flags_tr irq_flags_t
 #endif
 
 

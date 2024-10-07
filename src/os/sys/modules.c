@@ -139,7 +139,7 @@ code_t module_start(module_t *self) {
         result = self->start();
 
         if (SUCCESS) {
-            self->start = MOD_STATE_RUNNING;
+            self->state = MOD_STATE_RUNNING;
         }
     } else {
         warn("module %x has no start function", self->id);

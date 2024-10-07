@@ -14,3 +14,7 @@ tcd() {
     cd "$1" || error "cannot cd to dir: $1, it does not exist"
 }
 
+cwd() {
+    CWD="$(dirname "${BASH_SOURCE[0]}")"
+    export CWD
+}

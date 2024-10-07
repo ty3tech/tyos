@@ -4,9 +4,12 @@ beginsection("CMAKE_CONFIG")
 #! PORT !#
 set(OPT_TYPE PORT)
 t3_option(IMPL_SLEEP_MS bool OFF "does port implement sleep_ms?")
+t3_option(IMPL_SLEEP_US bool OFF "does port implement sleep_us?")
+t3_option(IMPL_PANIC bool OFF "does port implement panic?")
 t3_option(IMPL_DATETIME bool OFF "does port implement datetime struct?")
 t3_option(DEFAULT_UART_TX_PIN int 0 "default UART0 TX pin, normally to use communicating with debugger")
 t3_option(DEFAULT_UART_RX_PIN int 1 "default UART0 RX pin, normally to use communicating with debugger")
+t3_option(ENTRY_POINT_NAME def main "name of the entry point function (i.e. main)")
 
 
 #! SYS !#

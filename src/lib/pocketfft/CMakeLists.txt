@@ -1,7 +1,7 @@
 beginsection("LIB_POCKETFFT")
 
 
-t3_create_std_lib(lib_pocketfft)
+t3_create_lib(LIB_PREFIX t3_lib)
 
 # t3_add_library(t3_lib_pocketfft
 #     ${CMAKE_CURRENT_LIST_DIR}/pocketfft.c
