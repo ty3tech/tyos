@@ -1,6 +1,6 @@
 #include "t3/props.h"
 #include "t3/log.h"
-#include "t3/shared/hash.h"
+#include "t3/containers/hashtable.h"
 
 
 prop_group_t def_prop_grp = {

@@ -1,6 +1,6 @@
 #include "t3/core.h"
 #include "t3/log.h"
-#include "t3/shared/hash.h"
+#include "t3/containers/hashtable.h"
 #include <stdarg.h>
 
 

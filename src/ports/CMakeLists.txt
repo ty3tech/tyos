@@ -25,7 +25,7 @@ endif()
 
 
 if (EXISTS ${T3_PORT_PATH})
-    try_invoke(${HAL_TARGET}_pre_hal_lib)
+    port_invoke(pre_hal_lib)
 
     if (EXISTS ${T3_PORT_PATH}/inc)
         t3_add_include_paths(${T3_PORT_PATH}/inc)
@@ -48,7 +48,7 @@ if (EXISTS ${T3_PORT_PATH})
     log("importing PORT dir: ${T3_PORT_PATH}")
     t3_add_subdirectory(${T3_PORT_PATH})
 
-    try_invoke(${HAL_TARGET}_post_hal_lib)
+    port_invoke(post_hal_lib)
 else()
     error("unable to locate port dir: ${T3_PORT_PATH}")
 endif()

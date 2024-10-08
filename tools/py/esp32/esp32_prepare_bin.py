@@ -1,7 +1,7 @@
 import re
 from py.esp32.__init__ import *
-from ..utils.ls import PathNode, path
-from ..utils.log import error, log
+from py.utils.ls import PathNode, path
+from py.utils.log import error, log
 import os
 
 log("checking for ESP32 binaries...")
@@ -45,7 +45,7 @@ for tool_dir in tools_dir:
         log(f"found version dir: {v_dir}")
         
         for next in v_dir:
-            log(f"copying tool {tool_dir.name} version {v_dir.name} to IDF_BIN_PATH")
+            log(f"copying tool {tool_dir.name} version {v_dir.name} to {IDF_BIN_PATH}")
             indent(1)
             if next.name == tool_dir.name:
                 # this structure goes tools/<tool_name>/<tool_version>/<tool_name>/bin/<...binaries...>

@@ -16,7 +16,7 @@ set(PICO_DEFAULT_UART_TX_PIN 8)
 set(PICO_DEFAULT_UART_RX_PIN 9)
 
 
-t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE 
+t3_mirrored_link_libraries(${HAL_LIB_NAME} 
     pico_stdlib
     pico_runtime
     pico_runtime_init
@@ -57,7 +57,7 @@ pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
 
 has_caps(NET_WIFI has_wifi)
 if (${has_wifi})
-    t3_mirrored_link_libraries(${HAL_LIB_NAME} INTERFACE 
+    t3_mirrored_link_libraries(${HAL_LIB_NAME} 
         t3_net
 
         pico_lwip_nosys

@@ -16,9 +16,11 @@ list(APPEND impl_sources
     window.c
 )
 
-t3_create_lib(LIB_PREFIX t3_lib)
+t3_create_lib(LIB_PREFIX t3_lib
+    IMPL_SOURCES ${impl_sources}
+)
 
-t3_mirrored_link_libraries(t3_lib_spectrum INTERFACE
+t3_mirrored_link_libraries(${OUT_IMPL_LIB}
     t3_shared_fft
     t3_lib_pocketfft 
     t3_lib_kissfft

@@ -134,29 +134,30 @@ function(esp32_config_project)
     include(${T3_PORT_PATH}/esp32_build_idf.cmake)
 endfunction()
 
-function(esp32_link_exe exe_target)
-    # use the no specification signature for the exe
-    target_link_libraries(${exe_target} ${ARGN})
-endfunction()
+# function(esp32_link_exe exe_target)
+#     # use the no specification signature for the exe
+#     log("linking exe ${exe_target} to libs: ${ARGN}")
+#     target_link_libraries(${exe_target} ${DEFAULT_LIB_SCOPE} ${ARGN})
+# endfunction()
 
 function(esp32_config_exe exe_target)
     # target_link_libraries(${exe_target}.elf idf::newlib)
+    
 endfunction()
 
 function(esp32_build_exe exe_target)
     global_read(components IDF_COMPONENTS)
     list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
     log("linking exe ${exe_target} to idf components:: ${idf_components}")
-    target_link_libraries(${exe_target} ${idf_components})
+    
+    t3_target_link_libraries(${exe_target} SCOPE ${DEFAULT_EXE_LINK_SCOPE} LIBS ${idf_components})
 
     # foreach(component IN LISTS components)
     #     log("linking exe ${exe_target} to idf::${component}")
-    #     target_link_libraries(${exe_target} PRIVATE idf::${component})
+    #     target_link_libraries(${exe_target} LIBS idf::${component})
     # endforeach()
-    idf_build_executable(${T3_EXE_LIB_NAME})
+    idf_build_executable(${exe_target})
 endfunction()
-
-
 
 
 
@@ -174,7 +175,10 @@ envar(IDF_TOOLS_PATH ${T3_PORT_PATH}/sdk_tools)
 envar(IDF_BIN_PATH ${T3_PORT_PATH}/compilers/bin)
 
 # takes all the compiler tools and flattens them into a simple dir structure that can be referenced
-run_py(${T3_TOOLS_PATH}/py/esp32/esp32_prepare_bin.py)
+if(NOT EXISTS ${IDF_BIN_PATH})
+    log("creating esp32 compilers structure")
+    run_py(${T3_TOOLS_PATH}/py/esp32/esp32_prepare_bin.py)
+endif()
 port_init_toolchain()
 fix_esp32_compiler_paths()
 run_sh(${T3_PORT_PATH}/setup_toolchain.sh)

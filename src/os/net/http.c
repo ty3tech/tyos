@@ -3,7 +3,7 @@
 #include "t3/events.h"
 #include "t3/log.h"
 #include "t3/bin.h"
-#include "t3/shared/hash.h"
+#include "t3/containers/hashtable.h"
 
 
 //======== HTTP_REQUEST/RESPONSE SHARED ========//

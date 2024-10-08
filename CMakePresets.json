@@ -9,6 +9,7 @@
             "hidden": true,
             "binaryDir": "${sourceDir}/build",
             "cacheVariables": {
+                "DEBUG": "1",
                 "CMAKE_BUILD_TYPE": "Debug",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
                 "CMAKE_PROJECT_NAME": "gtrpal",

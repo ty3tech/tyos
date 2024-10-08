@@ -1,6 +1,7 @@
 #include "t3/gui/gfx_font.h"
 #include "t3/gui/drawing.h"
 #include "t3/gui/color.h"
+#include "t3/time.h"
 
 
 font_t *gfx_font_mono_oblique_12pt_7b() {
@@ -394,7 +395,7 @@ size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, p
         if ((w > 0) && (h > 0)) { // bitmap available
             int16_t xo = glyph->xOffset;
             size.width += glyph->xAdvance * (int16_t)size_factor;
-            size.height = MAX(size.height, (int16_t)size_factor * self->yadvance);
+            size.height = max16(size.height, (int16_t)size_factor * self->yadvance);
         }
     
         cursor_x += glyph->xAdvance * (int16_t)font_size;

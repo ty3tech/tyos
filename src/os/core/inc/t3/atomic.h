@@ -1,10 +1,11 @@
 #pragma once
 
-#if CAPS(ATOMIC)
+
 
 #include "t3/core.h"
 #include "t3/hal/atomic.h"
 
+#if CAPS(ATOMIC)
 
 
 

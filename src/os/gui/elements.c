@@ -1,6 +1,6 @@
 #include "t3/gui/elements.h"
 #include "t3/gui/fonts/ascii.h"
-#include "t3/shared/hash.h"
+#include "t3/containers/hashtable.h"
 
 
 idgen_t __element_idgen;

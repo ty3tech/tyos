@@ -3,9 +3,10 @@ beginsection("ESP32_BUILD_IDF")
 set(targets "esp32" "esp32s2" "esp32s3" "esp32c3" "esp32c2" "esp32c6" "esp32h2" "esp32p4")
 
 global_add(IDF_COMPONENTS
-    # newlib
-    # esptool_py
+    newlib
+    esptool_py
     esp_driver_gpio
+    # t3_esp32
 )
 
 global_read(components IDF_COMPONENTS)
@@ -31,7 +32,7 @@ if("${IDF_TARGET}" IN_LIST targets)
                     # targets and file generation
                     PROJECT_DIR ${CMAKE_CURRENT_LIST_DIR}/src
                     COMPONENTS ${components}
-                    SDKCONFIG ${CMAKE_CURRENT_LIST_DIR}/sdkconfig
+                    SDKCONFIG_DEFAULTS ${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults
                     BUILD_DIR ${CMAKE_BINARY_DIR})
 else()
     message(WARNING "Unknown target ${IDF_TARGET}, creating stubs for esp32 instead")

@@ -2,7 +2,7 @@
 
 
 
-#ifdef HAL_CAPS_ADC
+#if CAPS(ADC)
 
 /**** ADC FUNCTIONS ****/
 static float _adc_pin_get_value(void *parent) {

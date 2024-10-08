@@ -25,8 +25,8 @@ t3_option(BIT_ORDER enum.bit_order_t BIT_ORDER_LSB "the native bit order of the 
 
 #! USR !#
 set(OPT_TYPE USR)
-t3_option(IMPL_HASHTABLE def ht "hashtable implementation")
-t3_option(IMPL_HASHTABLE_INC str "t3/lib/${CFG_USR_IMPL_HASHTABLE}/${CFG_USR_IMPL_HASHTABLE}.h" "hashtable implementation header")
+# t3_option(IMPL_HASHTABLE def ht "hashtable implementation")
+# t3_option(IMPL_HASHTABLE_INC str "t3/lib/${CFG_USR_IMPL_HASHTABLE}/${CFG_USR_IMPL_HASHTABLE}.h" "hashtable implementation header")
 t3_option(IMPL_HASHTABLE_KEY_STRATEGY def HASHTABLE_KEY_STRATEGY_CHAINING) 
 t3_option(THREADING_ENABLED bool OFF)
 t3_option(ACTORS_ENABLED bool OFF)

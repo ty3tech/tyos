@@ -4,7 +4,7 @@
 #include "t3/io/irq.h"
 #include "t3/sys/os.h"
 #include <assert.h>
-#include "t3/shared/hash.h"
+#include "t3/containers/hashtable.h"
 #include "t3/sys/messages.h"
 #include "t3/time.h"
 

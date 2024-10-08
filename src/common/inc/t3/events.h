@@ -3,7 +3,7 @@
 #pragma once
 
 #include "common.h"
-#include "t3/shared/hash.h"
+#include "t3/containers/hashtable.h"
 
 
 struct __event_t;

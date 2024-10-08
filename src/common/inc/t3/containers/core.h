@@ -26,6 +26,15 @@ typedef slen_t container_size_t;
 #define CONTAINER_FLAG_MASK (~(CONTAINER_FLAG_AUTO_EXPAND))
 
 
+
+typedef struct __iterator {
+    void *current;
+    void *container;
+    void *__state;
+    void *(*next)(struct __iterator *self);
+} iterator_t;
+
+
 // TODO: lowest level container that can be reused and expanded in other container types?
 typedef struct __container {
     debug_name();
@@ -50,3 +59,7 @@ void container_item_reset(container_item_t *item);
 code_t container_expand(container_t *self, container_size_tr add_capacity);
 code_t container_resize(container_t *self, container_size_tr new_capacity);
 void container_dispose(container_t *self);
+
+
+bool iterator_next(iterator_t *self);
+void *iterator_end(iterator_t *self);

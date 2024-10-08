@@ -192,24 +192,25 @@ typedef unsigned short str_dbl_t;
 // ******** ENUMS ********
 typedef enum {
     // failure codes
-    CODE_ERROR = -1,
-    CODE_NULL_REF = -2,
-    CODE_INVALID_TYPE = -3,
-    CODE_INVALID_SIZE = -4,
-    CODE_INVALID_STATE = -5,
-    CODE_INVALID_ACTION = -6,
-    CODE_INVALID_PARAM = -7, // TODO: rename to CODE_INVALID_ARG?
-    CODE_INVALID_DATA = -8,
-    CODE_INVALID_DATATYPE = -9,
-    CODE_INVALID_ID = -10,
-    CODE_INVALID_OPTION = -11,
-    CODE_INVALID_ARGS = -12,
-    CODE_TIMEOUT = -20,
-    CODE_OVERFLOW = -21,
-    CODE_LOCKED = -22,
-    CODE_REQUIRED = -23,
-    CODE_ALLOC_FAIL = -30,
-    CODE_FREE_FAIL = -31,
+    __CODE_ERROR_END =  -100,
+    CODE_NULL_REF,
+    CODE_INVALID_TYPE,
+    CODE_INVALID_SIZE,
+    CODE_INVALID_STATE,
+    CODE_INVALID_OPERATION,
+    CODE_INVALID_ACTION, // TODO: remove one of INVALID_OPERATION or INVALID_ACTION?
+    CODE_INVALID_PARAM, // TODO: rename to CODE_INVALID_ARG?
+    CODE_INVALID_DATA,
+    CODE_INVALID_DATATYPE,
+    CODE_INVALID_ID,
+    CODE_INVALID_OPTION,
+    CODE_INVALID_ARGS,
+    CODE_TIMEOUT,
+    CODE_OVERFLOW,
+    CODE_LOCKED,
+    CODE_REQUIRED,
+    CODE_ALLOC_FAIL,
+    CODE_FREE_FAIL,
     CODE_OPERATION_FAIL,
     CODE_CLAIM_FAIL,
     CODE_RELEASE_FAIL,
@@ -233,6 +234,8 @@ typedef enum {
     CODE_READ_ONLY,
     CODE_WRITE_ONLY,
     CODE_TEST_FAIL,
+    CODE_ERROR = -1,
+
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes
@@ -243,6 +246,7 @@ typedef enum {
     CODE_INSUFFICIENT_SPACE,
     CODE_TRUNCATED,
     CODE_WRAPPED,
+    
 } code_t;
 
 // TODO: print_code function, maybe generated code strings for each code_t value only used in debug

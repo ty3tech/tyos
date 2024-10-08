@@ -4,7 +4,7 @@ beginsection("T3_AUDIO")
 
 t3_create_lib()
 
-t3_mirrored_link_libraries(t3_audio INTERFACE
+t3_mirrored_link_libraries(t3_audio
     t3_hal
     t3_core
     t3_io
