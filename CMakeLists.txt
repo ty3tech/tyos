@@ -105,14 +105,14 @@ endif()
 # create main executable
 port_invoke(config_exe ${T3_EXE_LIB_NAME})
 
+port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_OS_PATH}/main.c)
+# t3_add_os_executable(${T3_EXE_LIB_NAME}
+#     ${T3_OS_PATH}/main.c
+# )
 
-t3_add_os_executable(${T3_EXE_LIB_NAME}
-    ${T3_OS_PATH}/main.c
-)
+# log("linking exe to port lib: ${HAL_LIB_NAME}")
 
-log("linking exe to port lib: ${HAL_LIB_NAME}")
-
-t3_target_link_libraries(${T3_EXE_LIB_NAME}
+port_or_t3_invoke(target_link_libraries ${T3_EXE_LIB_NAME}
     SCOPE ${DEFAULT_EXE_LINK_SCOPE}
     LIBS
     t3_common
@@ -149,7 +149,6 @@ global_read(modules MODULES_ENABLED)
 log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET}")
 run_py(${T3_TOOLS_PATH}/py/post_config.py "modules=${modules}" "port=${HAL_TARGET}")
 
-
-
+port_invoke(post_build)
 
 endsection()

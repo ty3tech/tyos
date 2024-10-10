@@ -31,6 +31,15 @@ extern void hal_nop(void);
 extern code_t handle_code(code_t code);
 extern bool try(code_t code);
 extern bool try_catch(ex_handler_t catch, code_t code);
+extern bool try_raise(code_t code);
+#define try_raise(x) do {                                         \
+        code_t _result = hal_sys_translate_result_code(x);                                        \
+        if (unlikely(err_rc_ != ESP_OK)) {                              \
+            hal_check_error(err_rc_, __FILE__, __LINE__,        \
+                                    __ASSERT_FUNC, #x);                 \
+        }                                                               \
+    } while(0)
+char *code_to_string(code_t code);
 
 
 extern bool datatype_is_null(datatype_t datatype);
@@ -139,5 +148,9 @@ void initialize_##_name()
 #define __initialize__(_name) \
     initialize_##_name()
 
+
+#ifndef WEAK
+#define WEAK __attribute__((weak))
+#endif
 
 

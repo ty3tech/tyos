@@ -117,4 +117,10 @@ void atomic_op_dispose(atomic_op_t *self) {
 }
 
 
+#else
+
+__initializer__(atomic_ops,
+    // empty stub
+)
+
 #endif

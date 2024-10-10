@@ -35,7 +35,6 @@
         {
             "type": "cmake",
             "label": "CMake: build",
-
             "command": "build",
             "targets": [
                 "gtrpal"
@@ -48,11 +47,16 @@
             "problemMatcher": [],
             "detail": "CMake template build task"
         },
-        {
-            "label": "esp32_build",
-            "type": "shell",
-            "command": "${workspaceFolder}/src/ports/esp32/esp32_build.sh",
-            "dependsOn": "CMake: build"
-        }
+        // {
+        //     "label": "esp32_build",
+        //     "type": "process",
+        //     "command": "make",
+        //     "options": {
+        //         "cwd": "${workspaceFolder}/build"
+        //     },
+        //     "dependsOn": [
+        //         "CMake: build"
+        //     ]
+        // }
     ]
 }

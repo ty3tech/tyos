@@ -1,44 +1,35 @@
-beginsection("T3_ESP32")
+cmake_minimum_required(VERSION 3.16)
 
-log("creating ESP32 target ${HAL_LIB_NAME}")
 
-global_read(components IDF_COMPONENTS)
-
-# idf_component_register(
-#     SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}
-#     INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc
-#     REQUIRES ${components}
-# )
-set(OUT_IMPL_LIB __t3_esp32)
-
-t3_create_lib(LIB_NAME ${HAL_TARGET})
-
-if (NOT "${OUT_IMPL_LIB}" STREQUAL "${HAL_LIB_NAME}")
-    error("OUT_IMPL_LIB: ${OUT_IMPL_LIB} is not the same as HAL_LIB_NAME: ${HAL_LIB_NAME}")
-endif()
-
-list(TRANSFORM components PREPEND "idf::")
-
-t3_mirrored_link_libraries(${OUT_IMPL_LIB}
-    LIBS
-    t3_common
-    t3_hal
-    t3_core 
-    t3_sys
-    ${components}
-)
-
-# t3_mirrored_link_libraries(${OUT_IMPL_LIB}
-#     SCOPE PUBLIC
-#     LIBS ${components}
+include(${CMAKE_CURRENT_LIST_DIR}/reqs.cmake)
+# list(APPEND COMPONENTS
+#     newlib
+#     esptool_py
+#     esp_driver_gpio
+#     esp_flash
+#     gtrpal_os
+#     t3_esp32
+#     main
 # )
 
+# set(ENV{T3_ESP32_COMPONENTS} ${COMPONENTS})
 
-# foreach(component ${components})
-#     log("linking ${OUT_IMPL_LIB} to idf::${component}")
-#     target_link_libraries(${OUT_IMPL_LIB} idf::${component})
-# endforeach()
-    
+list(APPEND COMPONENT_DIRS $ENV{IDF_PATH}/components ${CMAKE_CURRENT_LIST_DIR}/components)
+# list(APPEND COMPONENTS     
+#     newlib
+#     esptool_py
+#     esp_driver_gpio
+#     t3_esp32
+#     main
+# )
+# list(APPEND COMPONENTS $ENV{T3_ESP32_COMPONENTS})
+# set(ENV{SDKCONFIG_DEFAULTS} ${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults)
+
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+
+message("creating ESP32 project with components: ${COMPONENTS}")
+
+# cmake_language(DEFER CALL project "${PORT_EXE_POST_BUILD}")
+project(gtrpal)
 
 
-endsection()

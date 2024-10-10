@@ -43,9 +43,9 @@ typedef ticks_t (*async_alarm_callback_t)(struct __async_alarm *alarm);
 extern void hal_time_init();
 extern ticks_t hal_get_ticks();
 extern void hal_sleep(ticks_t ticks);
+extern void hal_wait_ticks(ticks_t us);
 
 extern void hal_async_alarm_init(struct __async_alarm *alarm);
-extern void hal_wait_ticks(ticks_t us);
 extern code_t hal_async_alarm_set(struct __async_alarm *alarm, ticks_t delay);
 extern void hal_async_alarm_cancel(struct __async_alarm *alarm);
 extern void hal_async_alarm_dispose(struct __async_alarm *alarm);

@@ -58,3 +58,5 @@ typedef struct {
 #endif
 
 
+
+extern void hal_check_error(code_t code, const char *file, int line, const char *function, const char *expression);

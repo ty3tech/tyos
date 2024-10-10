@@ -550,3 +550,7 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
     }
 }
 
+WEAK code_t hal_sys_translate_result_code(int result) {
+    return (code_t)result;
+}
+

@@ -1,7 +1,10 @@
 #!/bin/bash
 source "$GTRPAL_DIR/tools/util.sh"
 
-tcd "$GTRPAL_DIR/build/src"
+tcd "$GTRPAL_DIR/build"
+
+echo "***************** EXECUTING CMAKE **********************"
+cmake ..
 
 echo "***************** EXECUTING MAKE **********************"
 echo

@@ -3,7 +3,7 @@
 #include "t3/core.h"
 #include "t3/io/pins.h"
 #include "t3/io/pwm.h"
-#include "t3/io/snx4595.h"
+#include "t3/ic/io/snx4595.h"
 
 
 #define SN76489_NUM_CHANNELS        4

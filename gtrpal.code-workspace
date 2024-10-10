@@ -20,7 +20,12 @@
 			"sys.h": "c",
 			"hashtable.h": "c",
 			"ht.h": "c",
-			"esp_log.h": "c"
+			"esp_log.h": "c",
+			"chrono": "cpp",
+			"functional": "cpp",
+			"freertos.h": "c",
+			"projdefs.h": "c",
+			"esp_err.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

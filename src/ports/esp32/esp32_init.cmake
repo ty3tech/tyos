@@ -127,12 +127,23 @@ function(esp32_include_hal_caps)
         log("looking for board caps: ${part_num}")
         t3_include_hal_caps(${T3_PORT_PATH}/boards/${part_num}.cmake)
     endforeach()
-    
 endfunction()
 
-function(esp32_config_project)
-    include(${T3_PORT_PATH}/esp32_build_idf.cmake)
-endfunction()
+# function(esp32_target_sources target)
+#     if ("${target}" STREQUAL "${T3_EXE_LIB_NAME}")
+#         list(APPEND ENV{T3_ESP32_EXE_SOURCES} ${ARGN})
+#     elseif ("${target}" STREQUAL "${HAL_LIB_NAME}")
+#         list(APPEND ENV{T3_ESP32_SOURCES} ${ARGN})
+#     else()
+#         invoke_failure()
+#     endif()
+#     #     t3_target_sources(${T3_EXE_LIB_NAME} PRIVATE ${T3_PORT_PATH}/main.c)
+# endfunction()
+
+macro(esp32_config_project)
+    # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
+    # set(T3_EXE_LIB_NAME ${T3_EXE_LIB_NAME}.elf PARENT_SCOPE)
+endmacro()
 
 # function(esp32_link_exe exe_target)
 #     # use the no specification signature for the exe
@@ -146,20 +157,64 @@ function(esp32_config_exe exe_target)
 endfunction()
 
 function(esp32_build_exe exe_target)
-    global_read(components IDF_COMPONENTS)
-    list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
-    log("linking exe ${exe_target} to idf components:: ${idf_components}")
+    # global_read(components IDF_COMPONENTS)
+    # list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
+    # log("linking exe ${exe_target} to idf components:: ${idf_components}")
     
-    t3_target_link_libraries(${exe_target} SCOPE ${DEFAULT_EXE_LINK_SCOPE} LIBS ${idf_components})
+    # t3_target_link_libraries(${exe_target} SCOPE ${DEFAULT_EXE_LINK_SCOPE} LIBS ${idf_components})
 
-    # foreach(component IN LISTS components)
-    #     log("linking exe ${exe_target} to idf::${component}")
-    #     target_link_libraries(${exe_target} LIBS idf::${component})
-    # endforeach()
-    idf_build_executable(${exe_target})
+    # # foreach(component IN LISTS components)
+    # #     log("linking exe ${exe_target} to idf::${component}")
+    # #     target_link_libraries(${exe_target} LIBS idf::${component})
+    # # endforeach()
+    # idf_build_executable(${exe_target})
 endfunction()
 
+# function(esp32_target_link_libraries target)
+#     if ("${target}" STREQUAL "${T3_EXE_LIB_NAME}")
+#         t3_target_link_libraries(${ARGV})
+#     else()
+#         invoke_failure()
+#     endif()
 
+# endfunction()
+
+function(esp32_add_os_executable target_name)
+    # exe is handled by esp-idf sdk
+    t3_add_library(${target_name} SCOPE STATIC SOURCES ${ARGN})
+    t3_target_link_libraries(${target_name}
+        LINK_SCOPE PUBLIC
+        LIBS
+        t3_common
+        t3_hal
+        # ${HAL_LIB_NAME}
+        t3_core
+        t3_io
+        t3_sys
+        t3_ic
+    )
+
+    # t3_target_link_libraries(${target_name} SCOPE ${DEFAULT_EXE_LINK_SCOPE} LIBS t3_esp32)
+
+    # global_read(components IDF_COMPONENTS)
+    # list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
+    # t3_target_link_libraries(${exe_target} SCOPE ${DEFAULT_EXE_LINK_SCOPE} LIBS ${idf_components})
+endfunction()
+
+function(esp32_post_build)
+    # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
+endfunction()
+
+global_add(IDF_COMPONENTS
+    newlib
+    esptool_py
+    esp_driver_gpio
+)
+list(APPEND ENV{T3_ESP32_COMPONENTS}
+    newlib
+    esptool_py
+    esp_driver_gpio
+)
 
 
 port_parse_part_num(${HAL_BOARD})
@@ -167,6 +222,8 @@ port_get_part_number(IDF_TARGET 2 "")
 
 var(CMAKE_C_STANDARD_REQUIRED ON)
 var(CMAKE_C_EXTENSIONS ON)
+
+set(PORT_CONFIG_PATH ${T3_PORT_PATH}/src/components/t3_esp32/inc/t3/esp32/config.h)
 
 envar(T3_PORT_SDK_PATH ${T3_PORT_PATH}/sdk)
 envar(IDF_PATH ${T3_PORT_PATH}/sdk)

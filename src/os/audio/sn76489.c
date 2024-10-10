@@ -130,9 +130,10 @@ sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, io_
     // (i.e. snx4595.1 -> sn76489.8, snx4595.2 -> sn76489.7, etc.)
     // Maybe the byte creation logic can be reversed to allow the order to match
     
-    self->ce = ce->output_mode(ce, false, false);
-    self->we = we->output_mode(we, false, false);
-    self->rdy = rdy->input_mode(rdy, true, IO_PULL_UP);
+    
+    self->ce = io_pin_config_out(ce, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    self->we = io_pin_config_out(we, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    self->rdy = io_pin_config_in(rdy, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
     self->outputs = outputs;
     self->shift_reg = shift_reg;
 

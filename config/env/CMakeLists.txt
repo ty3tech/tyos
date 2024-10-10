@@ -7,7 +7,7 @@ macro(t3_add_env_files)
 
     if (EXISTS ${T3_ACTIVE_ENV_PATH}/env.c)
         log("including env source: ${T3_ACTIVE_ENV_PATH}/env.c")
-        t3_target_sources(${T3_EXE_LIB_NAME} PRIVATE
+        t3_target_sources(${T3_EXE_LIB_NAME}
             ${T3_ACTIVE_ENV_PATH}/env.c
         )
     endif()

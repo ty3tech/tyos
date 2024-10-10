@@ -3,6 +3,7 @@ beginsection("CMAKE_CONFIG")
 
 #! PORT !#
 set(OPT_TYPE PORT)
+t3_option(TICKS_TYPE def "unsigned long" "the base type used by the port for ticks")
 t3_option(IMPL_SLEEP_MS bool OFF "does port implement sleep_ms?")
 t3_option(IMPL_SLEEP_US bool OFF "does port implement sleep_us?")
 t3_option(IMPL_PANIC bool OFF "does port implement panic?")

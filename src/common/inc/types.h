@@ -171,7 +171,7 @@ typedef unsigned char priority_t;
 
 // time
 typedef double time_base_t;
-typedef unsigned long ticks_t;
+typedef CFG_PORT_TICKS_TYPE ticks_t;
 typedef unsigned int frame_t;
 
 

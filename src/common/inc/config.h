@@ -15,7 +15,7 @@
 
 
 
-
+/*
 // #define DEFINED(_macro) \
 //     (__builtin_strcmp(""#_macro, STRINGIFY(_macro)))
 
@@ -47,6 +47,8 @@
 // (IS_MACRO(CFG_MOD_##_name) ? MOD_CFG(_name)) : (\
 // (IS_MACRO(CFG_PORT_##_name) ? CFG_PORT(_name)) : (\
 // (IS_MACRO(CFG_SYS_##_name) ? CFG_SYS(_name)) : _default))))
+
+*/
 
 
 // TODO: don't really need these configs, base/default config should come from config_build...

@@ -1,9 +1,6 @@
 {
     "version": 3,
     "configurePresets": [
-        /**
-            * Base presets to configure different build environments, boards, MCU's, etc.
-         */
         {
             "name": "default",
             "hidden": true,

@@ -297,6 +297,39 @@ macro(t3_clear_args)
     unset(_clear_vars)
 endmacro()
 
+macro(__t3_find_var out_var def)
+    # if we're searching parent scope, set a prefix
+    if (DEFINED set_parent_scope AND ${set_parent_scope})
+        set(__FIND_PREFIX PARENT_SCOPE_)
+    else()
+        set(__FIND_PREFIX "")
+    endif()
+
+    # first look for verbatim variable, or parsed arg
+    if(DEFINED ${__FIND_PREFIX}${def})
+        set(${out_var} ${${def}})
+    elseif(DEFINED ${__FIND_PREFIX}__${def})
+        set(${out_var} ${__${def}})
+    else()
+        # next look for it in lower-case
+        string(TOLOWER ${def} def_lower)
+        if(DEFINED ${__FIND_PREFIX}${def})
+            set(${out_var} ${${def}})
+        elseif(DEFINED ${__FIND_PREFIX}__${def})
+            set(${out_var} ${${def}})
+        else()
+            # finally look for it in lower-case
+            string(TOUPPER ${def} def_upper)
+            if(DEFINED ${__FIND_PREFIX}${def})
+                set(${out_var} ${${def}})
+            elseif(DEFINED ${__FIND_PREFIX}__${def})
+                set(${out_var} ${${def}})
+            endif()
+        endif()
+    endif()
+    unset(__FIND_PREFIX)
+endmacro()
+
 macro(t3_parse_args options single_value multi_value args defaults)
     # TODO: should be temps?
     set(_options "${ARGV0}")
@@ -329,7 +362,7 @@ macro(t3_parse_args options single_value multi_value args defaults)
                 # anything else is a problem, means we never found a valid value
                 # for the argument. this causes default values to fail since
                 # the keyword exists but not a value
-                warn("found empty arg: ${_prev_arg}")
+                log("found empty arg: ${_prev_arg}")
                 list(APPEND _empty_args ${_prev_arg})
             endif()
         endif()
@@ -433,40 +466,14 @@ macro(t3_parse_args options single_value multi_value args defaults)
     unset(_defaults)
 endmacro()
 
-macro(__t3_find_var out_var def)
-    # first look for verbatim variable, or parsed arg
-    if(DEFINED ${def})
-        set(${out_var} ${${def}})
-    elseif(DEFINED __${def})
-        set(${out_var} ${__${def}})
-    else()
-        # next look for it in lower-case
-        string(TOLOWER ${def} def_lower)
-        if(DEFINED ${def})
-            set(${out_var} ${${def}})
-        elseif(DEFINED __${def})
-            set(${out_var} ${${def}})
-        else()
-            # finally look for it in lower-case
-            string(TOUPPER ${def} def_upper)
-            if(DEFINED ${def})
-                set(${out_var} ${${def}})
-            elseif(DEFINED __${def})
-                set(${out_var} ${${def}})
-            endif()
-        endif()
-    endif()
-endmacro()
-
 macro(__t3_parse_outs outs)
     foreach(out in LISTS outs)
         __t3_find_var(OUT_${out} ${out})
-        # if (DEFINED ${out})
-        #     log("OUT[${out}]: ${${out}}")
-        #     set(OUT_${out} ${${out}})
-        #     set(OUT_${out} ${${out}} PARENT_SCOPE)
-        # else()
-        #     log("OUT[${out}]: NOT FOUND")
+
+        if (NOT DEFINED OUT_${out})
+            # default outs to NOTFOUND? or just leave them undefined?
+            set(OUT_${out} NOTFOUND)
+        endif()
     endforeach(out in LISTS ARGN)
 endmacro()
 
@@ -479,11 +486,6 @@ macro(t3_parse_outs options single_value multi_value defaults)
 
     if (_options)
         separate_arguments(_options NATIVE_COMMAND ${_options})
-
-        # set a default for options as they will always be boolean
-        foreach(opt IN LISTS _options)
-            set(OUT_${opt} FALSE)
-        endforeach()
     endif()
     # non-boolean values default to undefined? or NOTFOUND?
     if(_single_value)
@@ -510,9 +512,16 @@ macro(t3_parse_outs options single_value multi_value defaults)
         # keywords trump values so check for them first
         # and if none are present, then see if we have a value to set
         if (def IN_LIST _options)
-            set(OUT_${def} TRUE)
+            # set options to true if they're in the defaults
+            # UNLESS the variable is already set
             if (${set_parent_scope})
-                set(OUT_${def} TRUE PARENT_SCOPE)
+                if (NOT DEFINED PARENT_SCOPE_${def} NOT DEFINED PARENT_SCOPE_OUT_${def})
+                    set(OUT_${def} TRUE PARENT_SCOPE)
+                endif()
+            else()
+                if (NOT DEFINED ${def} AND NOT DEFINED OUT_${def})
+                    set(OUT_${def} TRUE)
+                endif()
             endif()
         elseif(def IN_LIST _single_value)
             set(_next_def "single")
@@ -551,10 +560,17 @@ macro(t3_parse_outs options single_value multi_value defaults)
     if (_options)
         foreach (output IN LISTS _options)
             if(NOT DEFINED OUT_${output})
-                __t3_find_var(${opt} ${output})
+                __t3_find_var(opt ${output})
 
-                if(${opt})
-                    set(OUT_${output} TRUE)
+                if(DEFINED opt)
+                    if (${opt})
+                        set(OUT_${output} TRUE)
+                    else()
+                        set(OUT_${output} FALSE)
+                    endif()
+                else()
+                    # options should always be set, default to false
+                    set(OUT_${output} NOTFOUND)
                 endif()
             endif()
         endforeach()
@@ -583,6 +599,15 @@ macro(t3_parse_outs options single_value multi_value defaults)
             endif()
         endforeach()
     endif()
+
+    unset(_prev_arg)
+    unset(_next_def)
+    unset(_options)
+    unset(_single_value)
+    unset(_multi_value)
+    unset(_args)
+    unset(_defaults)
+    unset(set_parent_scope)
 endmacro()
 
 
@@ -673,30 +698,57 @@ function(unpack var_name)
     return(PROPAGATE ${var_name})
 endfunction()
 
+macro(invoke_failure)
+    # if we're still in the scope of invoke, set the flag within the current scope
+    # otherwise the invoke was a function and we need to set the PARENT_SCOPE
+    if ("${CMAKE_CURRENT_FUNCTION}" STREQUAL "${__CURRENT_INVOKE}")
+        set(INVOKE_SUCCESS FALSE PARENT_SCOPE)
+    else()
+        set(INVOKE_SUCCESS FALSE)
+    endif()
+endmacro()
 
-function(invoke func_name)
+macro(invoke func_name)
+    set(__CURRENT_INVOKE ${func_name})
+    log("invoking function: ${func_name} with args ${ARGN}")
     cmake_language(CALL ${func_name} ${ARGN})
-endfunction()
-
+    unset(__CURRENT_INVOKE)
+endmacro()
 
 macro(t3_init_platform)
     include(${T3_CMAKE_DIR}/${HAL_TARGET}/${HAL_TARGET}_init.cmake)
 endmacro()
 
+# outputs:
+# INVOKE_SUCCESS
 macro(try_invoke func_name)
+    unset(INVOKE_SUCCESS)
+    unset(OUT_INVOKE_SUCCESS)
     if (COMMAND ${func_name})
-        log("executing optional function: ${func_name}")
-        invoke(${ARGV})
-        t3_parse_outs("INVOKE_SUCCESS" "" "" "INVOKE_SUCCESS TRUE")
+        log("executing optional function: ${func_name} with args ${ARGN}")
+        invoke(${func_name} ${ARGN})
+        t3_parse_outs("INVOKE_SUCCESS" "" "" "INVOKE_SUCCESS")
     else()
-        log("calling platform specific build_exe")
+        log("optional function not found: ${func_name}")
         t3_parse_outs("INVOKE_SUCCESS" "" "" "")
     endif()
 endmacro()
 
+# outputs:
+# INVOKE_SUCCESS
 macro(port_invoke func_name)
-    log("calling platform specific func: ${func_name}")
+    log("trying to invoke platform specific func: ${func_name} with args ${ARGN}")
     try_invoke(${HAL_TARGET}_${func_name} ${ARGN})
+endmacro()
+
+macro(port_or_t3_invoke func_name)
+    port_invoke(${func_name} ${ARGN})
+    if (NOT ${INVOKE_SUCCESS})
+        try_invoke(t3_${func_name} ${ARGN})
+        if (NOT ${INVOKE_SUCCESS})
+            error("failed to invoke port or t3 function: ${func_name}")
+        endif()
+    endif()
 endmacro()
 
 macro(t3_find_var var_name)

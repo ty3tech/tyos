@@ -142,7 +142,10 @@ function(t3_add_include_paths)
     # set_property(GLOBAL PROPERTY T3_INCLUDE_PATHS ${inc_paths})
 endfunction()
 
-
+# ""
+# "SCOPE"
+# "SOURCES"
+# "SCOPE [get_default_scope]"
 function(t3_add_library lib_name)
     get_default_scope(${lib_name})
 
@@ -154,7 +157,6 @@ function(t3_add_library lib_name)
         "SCOPE ${scope}"
     )
 
-    temp(scope ${__SCOPE})
     if ("${__SCOPE}" STREQUAL "")
         error("failed to determine default scope for lib ${lib_name}")
     endif()
@@ -521,9 +523,11 @@ endfunction()
 
 
 function(t3_target_sources target)
-    log("    targeting src: ${target} ${DEFAULT_SRC_SCOPE} (${ARGN})")
-
-    target_sources(${target} ${DEFAULT_SRC_SCOPE} ${ARGN})
+    port_invoke(target_sources ${ARGV})
+    if (NOT ${OUT_INVOKE_SUCCESS})
+        log("    targeting src: ${target} ${DEFAULT_SRC_SCOPE} (${ARGN})")
+        target_sources(${target} ${DEFAULT_SRC_SCOPE} ${ARGN})
+    endif()
 endfunction()
 
 # ""
