@@ -1,167 +1,67 @@
 
-function(t3_add_os_executable target_name)
+function(t3_add_os_executable target)
     if(NOT ARGN)
-        error("No source files given for ${target_name}.")
+        error("No source files given for ${target}.")
     endif(NOT ARGN)
 
     beginsection("OS_EXE")
 
-    
-    # set file names
-    set(elf_file ${target_name}.elf)
-    set(hex_file ${target_name}.hex)
-    set(lst_file ${target_name}.lst)
-    set(map_file ${target_name}.map)
-    set(eeprom_image ${target_name}-eeprom.hex)
-    set(exe_file ${elf_file})
-
-    set (${exe_file}_ELF_TARGET ${elf_file} PARENT_SCOPE)
-    set (${exe_file}_HEX_TARGET ${hex_file} PARENT_SCOPE)
-    set (${exe_file}_LST_TARGET ${lst_file} PARENT_SCOPE)
-    set (${exe_file}_MAP_TARGET ${map_file} PARENT_SCOPE)
-    set (${exe_file}_EEPROM_TARGET ${eeprom_file} PARENT_SCOPE)
-
-    # elf file
-    add_executable(${target_name} ${ARGN})
-    # add_executable(${elf_file} EXCLUDE_FROM_ALL ${ARGN})
+    if (NOT TARGET ${target})
+        if(${T3_STATIC_LIB})
+            t3_add_library(${target} FORCE SCOPE STATIC SOURCES)
+        else()
+            add_executable(${target} ${T3_ENTRY_SRC})
+        endif()
+    endif()
 
     global_read(env_sources T3_ENV_SOURCES)
     if (DEFINED env_sources)
-        target_sources(${target_name} PRIVATE ${env_sources})
+        target_sources(${target} PRIVATE ${env_sources})
     endif()
 
-    SET_TARGET_PROPERTIES(${target_name} PROPERTIES LINKER_LANGUAGE C)
 
-    var(CMAKE_C_FLAGS)
-    var(CMAKE_C_LINK_FLAGS)
-    var(CMAKE_CXX_LINK_FLAGS)
+    if (${T3_SEPARATE_LIBS})
+        t3_target_link_libraries(${T3_EXE_LIB_NAME}
+            SCOPE ${EXE_LINK_SCOPE}
+            LIBS
+            t3_common
+            t3_hal
+            ${HAL_LIB_NAME}
+            t3_core
+            t3_io
+            t3_sys
+            t3_ic
+        )
+    else()
+        # build combined output lib/exe
+        beginsection("GTRPAL_COMBINED_LIB")
+        global_read(sources T3_COMBINED_SOURCES)
+        global_read(inc_dirs T3_INCLUDE_PATHS)
+        global_read(env_sources T3_ENV_SOURCES)
+
+        log("creating combined lib with sources: \n${sources}\nand include dirs: \n${inc_dirs}")
+        t3_target_sources(${target} FORCE SRC_SCOPE PRIVATE SOURCES ${sources})
+        t3_target_sources(${target} FORCE SRC_SCOPE PRIVATE SOURCES ${env_sources})
+
+        if (${CREATE_HEADERS_LIB})
+            t3_create_headers_lib(${target} FORCE INC_SCOPE INTERFACE INC_DIRS ${inc_dirs})
+            # t3_configure_target(${OUT_HEADERS_LIB})
+            # t3_target_include_directories(${OUT_HEADERS_LIB} FORCE INC_SCOPE ${HEADERS_INC_SCOPE} INC_DIRS ${inc_dirs})
+            # t3_target_compile_definitions(${OUT_HEADERS_LIB} FORCE DEF_SCOPE ${HEADERS_DEF_SCOPE} DEFS ${comp_defs})
+            t3_target_link_libraries(${target} FORCE LINK_SCOPE PUBLIC LIBS ${OUT_HEADERS_LIB})
+        else()
+            t3_target_include_directories(${target} FORCE INC_SCOPE PUBLIC INC_DIRS ${inc_dirs})
+        endif()
+
+        endsection()
+        
+    endif()
     
-    # get_target_property(link_flags_prop ${exe_file} LINK_FLAGS)
-    # get_target_property(compile_flags_prop ${exe_file} COMPILE_FLAGS)
-    # target_link_libraries(${exe_file} PRIVATE ${CMAKE_C_LINK_FLAGS})
-    
-    # var(compile_flags_prop)
-    # var(link_flags_prop)
-
-    # target_compile_options(${exe_file} PRIVATE ${CMAKE_C_FLAGS})
-    # target_link_options(${exe_file} PRIVATE ${CMAKE_C_LINK_FLAGS})
-    set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS}")
-    add_link_options(${CMAKE_C_LINK_FLAGS})
-
-    t3_target_link_libraries(${T3_EXE_LIB_NAME}
-        SCOPE ${EXE_LINK_SCOPE}
-        LIBS
-        t3_common
-        t3_hal
-        ${HAL_LIB_NAME}
-        t3_core
-        t3_io
-        t3_sys
-        t3_ic
-    )
-    
-    
-    # set_target_properties(
-    #     ${exe_file}
-    #     PROPERTIES
-    #         COMPILE_FLAGS "${CMAKE_C_FLAGS}"
-    #         LINK_FLAGS "${CMAKE_C_LINK_FLAGS}"
-    # )
-
-    add_custom_command(
-        OUTPUT ${hex_file}
-        COMMAND
-            ${CMAKE_OBJCOPY} -j .text -j .data -O ihex ${elf_file} ${hex_file}
-        COMMAND
-            ${CMAKE_SIZE} -x ${elf_file}
-        DEPENDS ${target_name}
-    )
-
-    add_custom_command(
-        OUTPUT ${lst_file}
-        COMMAND
-            ${CMAKE_OBJDUMP} -d ${elf_file} > ${lst_file}
-        DEPENDS ${target_name}
-    )
-
-    # eeprom
-    add_custom_command(
-        OUTPUT ${eeprom_image}
-        COMMAND
-            ${CMAKE_OBJCOPY} -j .eeprom --set-section-flags=.eeprom=alloc,load
-                --change-section-lma .eeprom=0 --no-change-warnings
-                -O ihex ${elf_file} ${eeprom_image}
-        DEPENDS ${target_name}
-    )
-
-    # add_custom_target(
-    #     output
-    #     ALL
-    #     DEPENDS ${hex_file} ${lst_file} ${eeprom_image}
-    # )
-
-    # set_target_properties(
-    #     output
-    #     PROPERTIES
-    #         OUTPUT_NAME "${elf_file}"
-    # )
-
-    # disassemble
-    add_custom_target(
-        disassemble_${target_name}
-        ${CMAKE_OBJDUMP} -h -S ${elf_file} > ${target_name}.lst
-        DEPENDS ${target_name}
-    )
-
-    add_custom_command(TARGET gtrpal POST_BUILD
-        COMMAND arm-none-eabi-size ${elf_file}
-    )
-
-    add_custom_command(TARGET gtrpal POST_BUILD
-        COMMAND arm-none-eabi-size ${elf_file} > size.txt
-    )
-
-    add_custom_command(TARGET gtrpal POST_BUILD
-        COMMAND python3 ${T3_TOOLS_PATH}/py/post_build.py
-        COMMENT "RUNNING POST_BUILD SCRIPT"
-    )
-
-    # clean
-    # get_directory_property(clean_files ADDITIONAL_MAKE_CLEAN_FILES)
-    # set_directory_properties(
-    #     PROPERTIES
-    #         ADDITIONAL_MAKE_CLEAN_FILES "${map_file}"
-    # )
-
-    # upload - with avrdude
-    # add_custom_target(
-    #     upload_${EXECUTABLE_NAME}
-    #     ${AVR_UPLOADTOOL} ${AVR_UPLOADTOOL_BASE_OPTIONS} ${AVR_UPLOADTOOL_OPTIONS}
-    #         -U flash:w:${hex_file}
-    #         -P ${AVR_UPLOADTOOL_PORT}
-    #     DEPENDS ${hex_file}
-    #     COMMENT "Uploading ${hex_file} to ${AVR_MCU} using ${AVR_PROGRAMMER}"
-    # )
-
-    # upload eeprom only - with avrdude
-    # see also bug http://savannah.nongnu.org/bugs/?40142
-    # add_custom_target(
-    #     upload_${EXECUTABLE_NAME}_eeprom
-    #     ${AVR_UPLOADTOOL} ${AVR_UPLOADTOOL_BASE_OPTIONS} ${AVR_UPLOADTOOL_OPTIONS}
-    #         -U eeprom:w:${eeprom_image}
-    #         -P ${AVR_UPLOADTOOL_PORT}
-    #     DEPENDS ${eeprom_image}
-    #     COMMENT "Uploading ${eeprom_image} to ${AVR_MCU} using ${AVR_PROGRAMMER}"
-    # )
-
-
     # if (COMMAND t3_add_custom_commands)
     #     t3_add_custom_commands(${exe_file})
     # endif()
 
-    t3_add_target(${target_name})
+    t3_add_target(${target})
 
     endsection()
 endfunction(t3_add_os_executable)
-
-endsection()

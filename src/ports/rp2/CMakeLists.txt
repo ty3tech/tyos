@@ -19,4 +19,122 @@ function(rp2_config_exe exe_target)
     pico_set_linker_script(${exe_target} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/memmap_gtrpal.ld)
 endfunction()
 
+function rp2_build_exe(target)
+    # set file names
+    set(elf_file ${target}.elf)
+    set(hex_file ${target}.hex)
+    set(lst_file ${target}.lst)
+    set(map_file ${target}.map)
+    set(eeprom_image ${target}-eeprom.hex)
+    set(exe_file ${elf_file})
+
+    set (${exe_file}_ELF_TARGET ${elf_file} PARENT_SCOPE)
+    set (${exe_file}_HEX_TARGET ${hex_file} PARENT_SCOPE)
+    set (${exe_file}_LST_TARGET ${lst_file} PARENT_SCOPE)
+    set (${exe_file}_MAP_TARGET ${map_file} PARENT_SCOPE)
+    set (${exe_file}_EEPROM_TARGET ${eeprom_file} PARENT_SCOPE)
+
+    
+    SET_TARGET_PROPERTIES(${target} PROPERTIES LINKER_LANGUAGE C)
+
+    # TODO: should these be set here? or in toolchain file?
+    # set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS}")
+    # add_link_options(${CMAKE_C_LINK_FLAGS})
+
+
+    # set_target_properties(
+    #     ${exe_file}
+    #     PROPERTIES
+    #         COMPILE_FLAGS "${CMAKE_C_FLAGS}"
+    #         LINK_FLAGS "${CMAKE_C_LINK_FLAGS}"
+    # )
+
+    add_custom_command(
+        OUTPUT ${hex_file}
+        COMMAND
+            ${CMAKE_OBJCOPY} -j .text -j .data -O ihex ${elf_file} ${hex_file}
+        COMMAND
+            ${CMAKE_SIZE} -x ${elf_file}
+        DEPENDS ${target}
+    )
+
+    add_custom_command(
+        OUTPUT ${lst_file}
+        COMMAND
+            ${CMAKE_OBJDUMP} -d ${elf_file} > ${lst_file}
+        DEPENDS ${target}
+    )
+
+    # eeprom
+    add_custom_command(
+        OUTPUT ${eeprom_image}
+        COMMAND
+            ${CMAKE_OBJCOPY} -j .eeprom --set-section-flags=.eeprom=alloc,load
+                --change-section-lma .eeprom=0 --no-change-warnings
+                -O ihex ${elf_file} ${eeprom_image}
+        DEPENDS ${target}
+    )
+
+    # add_custom_target(
+    #     output
+    #     ALL
+    #     DEPENDS ${hex_file} ${lst_file} ${eeprom_image}
+    # )
+
+    # set_target_properties(
+    #     output
+    #     PROPERTIES
+    #         OUTPUT_NAME "${elf_file}"
+    # )
+
+    # disassemble
+    add_custom_target(
+        disassemble_${target}
+        ${CMAKE_OBJDUMP} -h -S ${elf_file} > ${target}.lst
+        DEPENDS ${target}
+    )
+
+    add_custom_command(TARGET gtrpal POST_BUILD
+        COMMAND arm-none-eabi-size ${elf_file}
+    )
+
+    add_custom_command(TARGET gtrpal POST_BUILD
+        COMMAND arm-none-eabi-size ${elf_file} > size.txt
+    )
+
+    add_custom_command(TARGET gtrpal POST_BUILD
+        COMMAND python3 ${T3_TOOLS_PATH}/py/post_build.py
+        COMMENT "RUNNING POST_BUILD SCRIPT"
+    )
+
+    # clean
+    # get_directory_property(clean_files ADDITIONAL_MAKE_CLEAN_FILES)
+    # set_directory_properties(
+    #     PROPERTIES
+    #         ADDITIONAL_MAKE_CLEAN_FILES "${map_file}"
+    # )
+
+    # upload - with avrdude
+    # add_custom_target(
+    #     upload_${EXECUTABLE_NAME}
+    #     ${AVR_UPLOADTOOL} ${AVR_UPLOADTOOL_BASE_OPTIONS} ${AVR_UPLOADTOOL_OPTIONS}
+    #         -U flash:w:${hex_file}
+    #         -P ${AVR_UPLOADTOOL_PORT}
+    #     DEPENDS ${hex_file}
+    #     COMMENT "Uploading ${hex_file} to ${AVR_MCU} using ${AVR_PROGRAMMER}"
+    # )
+
+    # upload eeprom only - with avrdude
+    # see also bug http://savannah.nongnu.org/bugs/?40142
+    # add_custom_target(
+    #     upload_${EXECUTABLE_NAME}_eeprom
+    #     ${AVR_UPLOADTOOL} ${AVR_UPLOADTOOL_BASE_OPTIONS} ${AVR_UPLOADTOOL_OPTIONS}
+    #         -U eeprom:w:${eeprom_image}
+    #         -P ${AVR_UPLOADTOOL_PORT}
+    #     DEPENDS ${eeprom_image}
+    #     COMMENT "Uploading ${eeprom_image} to ${AVR_MCU} using ${AVR_PROGRAMMER}"
+    # )
+
+endfunction()
+
 endsection()

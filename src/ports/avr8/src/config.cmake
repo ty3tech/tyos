@@ -13,10 +13,7 @@ if(EXISTS ${CMAKE_CURRENT_LIST_DIR}/boards/${AVR_MCU}/${AVR_MCU}.h)
     set(AVR_BOARD_INC ${CMAKE_CURRENT_LIST_DIR}/boards/${AVR_MCU})
     
     t3_add_include_paths(${CMAKE_CURRENT_LIST_DIR}/boards/${AVR_MCU})
-    # target_include_directories(t3_avr PUBLIC ${CMAKE_CURRENT_LIST_DIR}/boards/${AVR_MCU})
-    # t3_target_sources(t3_avr PUBLIC
-    #     ${CMAKE_CURRENT_LIST_DIR}/boards/${AVR_MCU}/${AVR_MCU}.c
-    # )
+
 else()
     message("implementation files do not exist at: boards/${AVR_MCU}")
     message(FATAL_ERROR "Undefined or unsupported AVR board: ${AVR_MCU}")

@@ -11,8 +11,6 @@ include(execute.cmake)
 
 t3_find_var(DEBUG)
 t3_add_defs("DEBUG=${DEBUG}")
-
-
 t3_add_defs("SYSENV=SYSENV_${SYSENV_NAME}")
 
 
@@ -64,9 +62,13 @@ port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_OS_PATH}/main.c)
 # )
 
 
-
-
 t3_configure_all()
+
+# if (${T3_SEPARATE_LIBS})
+#     t3_configure_all()
+# else()
+#     t3_configure_target(${T3_EXE_LIB_NAME})
+# endif()
 
 log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_generated.h")
 var(CFG_USR_IMPL_HASHTABLE)

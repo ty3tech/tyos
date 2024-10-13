@@ -1,3 +1,44 @@
+
+
+macro(__is_target_headers target)
+    string(FIND "${target}" "_headers" is_headers)
+endmacro()
+
+macro(__forward_switch_arg arg_name)
+    if (NOT DEFINED __${arg_name} OR "__${${arg_name}}" STREQUAL "")
+        set(${arg_name} "")
+    else()
+        set(${arg_name} "${arg_name}")
+    endif()
+endmacro()
+
+macro(__check_target target)
+    list(APPEND keywords
+        "STATIC"
+        "FORCE"
+        "SCOPE"
+        "LINK_SCOPE"
+        "LIBS"
+    )
+    if("${target}" STREQUAL "")
+        error("no target provided")
+    elseif("${target}" IN_LIST keywords)
+        error("creating erroneous lib with keyword name: ${target}")
+    endif()
+endmacro()
+
+macro(__check_interface_scope target scope_var)
+    if (TARGET ${target})
+        get_target_property(target_type ${target} TYPE)
+        if ("${target_type}" STREQUAL "INTERFACE_LIBRARY")
+            if (NOT "${${scope_var}}" STREQUAL "INTERFACE")
+                set(${scope_var} INTERFACE)
+                log("overriding ${${scope_var}} scope for INTERFACE_LIBRARY target ${target}")
+            endif()
+        endif()
+    endif()
+endmacro()
+
 macro(is_target_exe _target_name)
     if (${_target_name} STREQUAL ${CMAKE_PROJECT_NAME})
         temp(is_exe TRUE)
@@ -6,15 +47,11 @@ macro(is_target_exe _target_name)
     endif()
 endmacro()
 
-macro(is_target_headers target)
-    string(FIND "${target}" "_headers" is_headers)
-endmacro()
-
 # target: the target (lib or exe) to check
-# scope_type: the type of scope: TARGET, LINK, SRC, INC, or DEF
+# scope_type: the type of scope: LIB, LINK, SRC, INC, or DEF
 macro(get_default_scope target scope_type scope_var)
     is_target_exe(${target})
-    is_target_headers(${target})
+    __is_target_headers(${target})
 
     if (${is_exe})
         temp(${scope_var} ${EXE_${scope_type}_SCOPE})
@@ -25,59 +62,61 @@ macro(get_default_scope target scope_type scope_var)
     endif()
 endmacro()
 
-macro(extract_name_path out_name out_path)
-    log("${ARGC}")
-    log("${ARGV}")
-    log("${ARGV0}")
-    log("${ARGV1}")
-    log("${ARGV2}")
-    log("${ARGV3}")
-    if (${ARGC} LESS 4)
-        set(${out_path} ${CMAKE_CURRENT_LIST_DIR})
-    else()
-        set(${out_path} ${ARGV3})
-    endif()
+# TODO: unused?
+# macro(extract_name_path out_name out_path)
+#     log("${ARGC}")
+#     log("${ARGV}")
+#     log("${ARGV0}")
+#     log("${ARGV1}")
+#     log("${ARGV2}")
+#     log("${ARGV3}")
+#     if (${ARGC} LESS 4)
+#         set(${out_path} ${CMAKE_CURRENT_LIST_DIR})
+#     else()
+#         set(${out_path} ${ARGV3})
+#     endif()
 
-    if (${ARGC} LESS 3)
-        get_filename_component(${out_name} ${out_path} NAME)
-    else()
-        set(${out_name} ${ARGV2})
-    endif()
-endmacro()
+#     if (${ARGC} LESS 3)
+#         get_filename_component(${out_name} ${out_path} NAME)
+#     else()
+#         set(${out_name} ${ARGV2})
+#     endif()
+# endmacro()
 
 function(t3_add_defs)
-    get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
-    list(APPEND comp_defs ${ARGN})
-    set_property(GLOBAL PROPERTY T3_COMP_DEFS ${comp_defs})
+    global_add(T3_COMP_DEFS ${ARGN})
 endfunction()
 
+# TODO: rename, these are now called OS_CAPS
 function(t3_add_mods)
-    if(NOT ARGN)
+    if (NOT ARGN)
         message(FATAL_ERROR "No modules provided.")
     endif()
 
-    get_property(mods_list GLOBAL PROPERTY OS_CAPS_ENABLED)
-
-    # log("adding t3_mods: ${ARGN}")
-    # if(NOT mods_list)
-    #     message(FATAL_ERROR "no mods list!")
-    # endif()
-    list(APPEND mods_list ${ARGN})
-    set_property(GLOBAL PROPERTY OS_CAPS_ENABLED ${mods_list})
+    log("appending OS_CAPS_ENABLED: ${ARGN}")
     foreach (def ${ARGN})
-        set(${def} 1)
+        # define these in the build process in case they are used anywhere
+        set(${def} 1 PARENT_SCOPE)
         log("#define ${def}")
     endforeach ()
-    # log("OS_CAPS_ENABLED set to ${mods_list}")
+
+    global_add(OS_CAPS_ENABLED ${ARGN})
 endfunction(t3_add_mods)
 
-macro(check_target target)
-    if("${target}" STREQUAL "")
-        error("no target provided")
-    elseif("${target}" STREQUAL "STATIC")
-        error("creating STATIC lib")
+function(t3_add_hal_caps)
+    if(NOT ARGN)
+        message(FATAL_ERROR "No hal_caps provided.")
     endif()
-endmacro()
+
+    log("appending HAL_CAPS_ENABLED: ${ARGN}")
+    foreach (cap ${ARGN})
+        # define these in the build process in case they are used anywhere
+        set(${cap} 1)
+        log("#define ${cap}")
+    endforeach ()
+    
+    global_add(HAL_CAPS_ENABLED ${ARGN})
+endfunction(t3_add_hal_caps)
 
 macro(t3_has_caps caps_name out_enabled)
     string(CONCAT hal_caps_name "HAL_CAPS_" ${caps_name})
@@ -92,49 +131,15 @@ macro(t3_has_caps caps_name out_enabled)
     set(${out_enabled} (${hal_enabled} AND ${os_enabled}))
 endmacro()
 
-function(t3_add_hal_caps)
-    if(NOT ARGN)
-        message(FATAL_ERROR "No hal_caps provided.")
-    endif()
-
-    get_property(caps_list GLOBAL PROPERTY HAL_CAPS_ENABLED)
-
-    # log("adding hal_caps: ${ARGN}")
-    # if(NOT caps_list)
-    #     message(FATAL_ERROR "no hal_caps list!")
-    # endif()
-    log("appending HAL_CAPS: ${ARGN}")
-    list(APPEND caps_list ${ARGN})
-    set_property(GLOBAL PROPERTY HAL_CAPS_ENABLED ${caps_list})
-    foreach (cap ${ARGN})
-        set(${cap} 1)
-        log("#define ${cap}")
-    endforeach ()
-    
-    # log("HAL_CAPS_ENABLED set to ${caps_list}")
-endfunction(t3_add_hal_caps)
-
-
 function(t3_add_board_specs name)
-    # if (NOT name OR NOT value)
-    #     message(FATAL_ERROR "No board specs provided.")
-    # endif()
-
-    get_property(specs GLOBAL PROPERTY T3_BOARD_SPECS)
-
-    # log("adding board specs: ${name}=${value}")
     if(${ARGN})
-        log("added board_spec: ${name}=${ARGN}")
-        
-        list(APPEND specs "${name}=${ARGN}")
+        log("adding board_spec: ${name}=${ARGN}")
+        global_add(T3_BOARD_SPECS "${name}=${ARGN}")
     else()
-        list(APPEND specs "${name}")
+        log("added board_spec: ${name}")
+        global_add(T3_BOARD_SPECS "${name}")
     endif()
-
-    set_property(GLOBAL PROPERTY T3_BOARD_SPECS ${specs})
 endfunction(t3_add_board_specs)
-
-
 
 macro(t3_include_hal_caps)
     log("t3_add_hal_caps: ${ARGN}")
@@ -147,6 +152,7 @@ macro(t3_include_hal_caps)
         endif()
     endforeach()
 endmacro()
+
 
 
 function(t3_gather_includes src_root)
@@ -173,123 +179,128 @@ function(t3_gather_includes src_root)
     endif()
 endfunction()
 
-
 function(t3_add_include_paths)
     global_add(T3_INCLUDE_PATHS ${ARGN})
 endfunction()
 
-# ""
-# "SCOPE"
-# "SOURCES"
-# "SCOPE [get_default_scope(TARGET)]"
-function(t3_add_library lib_name)
-    get_default_scope(${lib_name} TARGET def_scope)
+# "FORCE"
+# "SCOPE INC_SCOPE"
+# "SOURCES INC_DIRS"
+# "SCOPE [get_default_scope(TRGT)]"
+function(t3_add_library target)
+    get_default_scope(${target} TRGT trgt_scope)
 
     t3_parse_args(
-        ""
-        "SCOPE"
-        "SOURCES"
+        "FORCE"
+        "SCOPE INC_SCOPE"
+        "SOURCES INC_DIRS"
         "${ARGN}"
-        "SCOPE ${def_scope}"
+        "SCOPE ${trgt_scope}"
     )
 
     if ("${__SCOPE}" STREQUAL "")
-        error("failed to determine default scope for lib ${lib_name}")
+        error("failed to determine default scope for lib ${target}")
     endif()
 
-    check_target(${lib_name})
-    
-    log("creating LIB: ${lib_name} [${__SCOPE}] SOURCES: ${__SOURCES}")
-    if (NOT "${__SOURCES}" STREQUAL "")
-        add_library(${lib_name} ${__SCOPE} ${__SOURCES})
+    __check_target(${target})
+
+    if (${T3_SEPARATE_LIBS} OR ${__FORCE})
+        log("creating LIB: ${target} [${__SCOPE}] SOURCES: ${__SOURCES}")
+        if (NOT "${__SOURCES}" STREQUAL "")
+            add_library(${target} ${__SCOPE} ${__SOURCES})
+        else()
+            add_library(${target} ${__SCOPE})
+        endif()
+        t3_add_target(${target})
     else()
-        add_library(${lib_name} ${__SCOPE})
+        # TODO: forget about scope?
+        global_add(T3_COMBINED_SOURCES ${__SOURCES})
     endif()
-    t3_add_target(${lib_name})
 
+    if (NOT "${__INC_DIRS}" STREQUAL "")
+        t3_target_include_directories(${target} INC_SCOPE ${INC_SCOPE} INC_DIRS ${__INC_DIRS})
+    endif()
+    
     clear_temps()
 endfunction()
 
-macro(t3_add_executable exe_name)
-    log("creating EXE: ${exe_name}")
-    add_executable(${exe_name} ${ARGN})
-    set(T3_EXE_NAME ${exe_name})
-    t3_add_target(${exe_name})
-endmacro()
+# TODO: unused?
+# macro(t3_add_executable exe_name)
+#     log("creating EXE: ${exe_name}")
+#     add_executable(${exe_name} ${ARGN})
+#     set(T3_EXE_NAME ${exe_name})
+#     t3_add_target(${exe_name})
+# endmacro()
 
 macro(t3_add_target target_name)
     log("adding TARGET ${target_name} to T3_LIBS")
     global_add(T3_LIBS ${target_name})
-    # get_property(libs GLOBAL PROPERTY T3_LIBS)
-    # list(APPEND libs ${target_name})
-    # set_property(GLOBAL PROPERTY T3_LIBS ${libs})
 endmacro()
 
-
-# ""
+# "FORCE"
 # "LINK_SCOPE"
 # "LIBS"
-# "LINK_SCOPE ${LIB_LINK_SCOPE}"
+# "LINK_SCOPE get_default_scope(LINK)"
 function(t3_target_link_libraries target)
     get_default_scope(${target} LINK def_link_scope)
-    
+
     t3_parse_args(
-        ""
+        "FORCE"
         "LINK_SCOPE"
         "LIBS"
         "${ARGN}"
         "LINK_SCOPE ${def_link_scope}"
     )
 
-    is_target_exe(${target})
-    check_target(${target})
+    if (NOT ${T3_SEPARATE_LIBS} AND NOT ${__FORCE})
+        warn("t3_target_link_libraries called with T3_SEPARATE_LIBS off")
+        return()
+    else()
+        log("calling t3_target_link_libraries")
+        var(target)
+        var(FORCE)
+        var(LINK_SCOPE)
+        var(LIBS)
+        
+        is_target_exe(${target})
+        __check_target(${target})
 
-    if ("${__LIBS}" STREQUAL "")
-        warn("no LIBS arg passed to t3_target_link_libraries, using ARGN: ${ARGN}")
-        list(APPEND __LIBS ${ARGN})
-    endif()
+        if ("${__LIBS}" STREQUAL "")
+            warn("no LIBS arg passed to t3_target_link_libraries, using ARGN: ${ARGN}")
+            list(APPEND __LIBS ${ARGN})
+        endif()
 
-    __check_interface_scope(${target} __LINK_SCOPE)
+        __check_interface_scope(${target} __LINK_SCOPE)
 
-    if (${is_exe})
-        try_invoke(${HAL_TARGET}_link_exe ${__LIBS})
+        if (${is_exe})
+            try_invoke(${HAL_TARGET}_link_exe ${__LIBS})
 
-        if (${OUT_INVOKE_SUCCESS})
-            log("using port specific linking exe ${target} to: ${__LIBS}")
+            if (${OUT_INVOKE_SUCCESS})
+                log("using port specific linking exe ${target} to: ${__LIBS}")
+            else()
+                log("using default exe linking ${target} to: [${__LINK_SCOPE}] ${__LIBS__LIBS}")
+                target_link_libraries(${target} ${__LINK_SCOPE} ${__LIBS})
+            endif()
         else()
-            log("using default exe linking ${target} to: [${__LINK_SCOPE}] ${__LIBS__LIBS}")
+            # if (${CREATE_HEADERS_LIB})
+            #     string(FIND "${target}" "_headers" is_headers)
+
+            #     if (${is_headers} GREATER -1)
+            #         # TODO: should use __LINK_SCOPE as well?
+            #         log("linking headers lib ${target} to: [${HEADERS_LINK_SCOPE}] ${__LIBS}")
+            #         target_link_libraries(${target} ${HEADERS_LINK_SCOPE} ${__LIBS})
+            #         return()
+            #     endif()
+            # endif()
+
+            log("linking target ${target} to: [${__LINK_SCOPE}] ${__LIBS}")
             target_link_libraries(${target} ${__LINK_SCOPE} ${__LIBS})
         endif()
-    else()
-        # if (${CREATE_HEADERS_LIB})
-        #     string(FIND "${target}" "_headers" is_headers)
 
-        #     if (${is_headers} GREATER -1)
-        #         # TODO: should use __LINK_SCOPE as well?
-        #         log("linking headers lib ${target} to: [${HEADERS_LINK_SCOPE}] ${__LIBS}")
-        #         target_link_libraries(${target} ${HEADERS_LINK_SCOPE} ${__LIBS})
-        #         return()
-        #     endif()
-        # endif()
-
-        log("linking target ${target} to: [${__LINK_SCOPE}] ${__LIBS}")
-        target_link_libraries(${target} ${__LINK_SCOPE} ${__LIBS})
+        clear_temps()
     endif()
-
-    clear_temps()
 endfunction()
 
-macro(__check_interface_scope target scope_var)
-    if (TARGET ${target})
-        get_target_property(target_type ${target} TYPE)
-        if ("${target_type}" STREQUAL "INTERFACE_LIBRARY")
-            if (NOT "${${scope_var}}" STREQUAL "INTERFACE")
-                set(${scope_var} INTERFACE)
-                log("overriding ${${scope_var}} scope for INTERFACE_LIBRARY target ${target}")
-            endif()
-        endif()
-    endif()
-endmacro()
 
 # ""
 # "DEF_SCOPE"
@@ -298,22 +309,25 @@ endmacro()
 function(t3_target_compile_definitions target)
     get_default_scope(${target} DEF def_scope)
     t3_parse_args(
-        ""
+        "FORCE"
         "DEF_SCOPE"
         "DEFS"
         "${ARGN}"
         "DEF_SCOPE ${def_scope}"
     )
 
-
     if ("${__DEFS}" STREQUAL "")
         warn("t3_target_compile_definitions called with no DEFS arg (got ${__DEFS}), using ARGN: ${ARGN}")
         set(__DEFS ${ARGN})
     endif()
 
-    __check_interface_scope(${target} __DEF_SCOPE)
+    if (${T3_SEPARATE_LIBS} OR ${__FORCE})
+        __check_interface_scope(${target} __DEF_SCOPE)
 
-    target_compile_definitions(${target} ${__DEF_SCOPE} ${__DEFS})
+        target_compile_definitions(${target} ${__DEF_SCOPE} ${__DEFS})
+    else()
+        t3_add_defs(${__DEFS})
+    endif()
 endfunction()
 
 
@@ -321,20 +335,36 @@ endfunction()
 #   FLAGS: "(none)"
 #   SINGLE_VALUE: "SCOPE INC_SCOPE"
 #   MULTI_VALUE: "INC_DIRS"
-#   DEFAULTS: "SCOPE ${HEADERS_TARGET_SCOPE} INC_SCOPE ${LIB_INC_SCOPE}"
-function(t3_create_headers_lib lib_name)
-    check_target(${lib_name})
+#   DEFAULTS: "SCOPE get_default_scope(LIB) INC_SCOPE get_default_scope(INC)"
+#   OUTS: HEADERS_LIB
+function(t3_create_headers_lib target)
+    __check_target(${target})
+    string(FIND "${target}" "_headers" is_headers)
+    if (${is_headers} GREATER -1)
+        set(headers_lib ${target})
+    else()
+        set(headers_lib ${target}_headers)
+    endif()
+    
+    get_default_scope(${headers_lib} TRGT target_scope)
+    get_default_scope(${headers_lib} INC inc_scope)
+
     t3_parse_args(
-        ""
+        "FORCE"
         "SCOPE INC_SCOPE"
         "INC_DIRS"
         "${ARGN}"
-        "SCOPE ${HEADERS_TARGET_SCOPE} INC_SCOPE ${HEADERS_INC_SCOPE}")
+        "SCOPE ${target_scope} INC_SCOPE ${inc_scope}")
 
-    set(headers_lib ${lib_name}_headers)
-    log("creating headers lib: ${headers_lib} [${__SCOPE}] INC_DIRS: ${__INC_DIRS}")
-    t3_add_library(${headers_lib} SCOPE ${__SCOPE})
+    if (${T3_SEPARATE_LIBS} OR ${__FORCE})
+        log("creating headers lib: ${headers_lib} [${__SCOPE}] INC_DIRS: ${__INC_DIRS}")
+        __forward_switch_arg(FORCE)
+        t3_add_library(${headers_lib} ${FORCE} SCOPE ${__SCOPE} INC_SCOPE ${__INC_SCOPE} INC_DIRS ${__INC_DIRS})
+    endif()
+
     t3_target_include_directories(${headers_lib} INC_SCOPE ${__INC_SCOPE} INC_DIRS ${__INC_DIRS})
+
+    t3_parse_outs(TRUE "" "HEADERS_LIB" "" "HEADERS_LIB ${headers_lib}")
 endfunction()
 
 # ""
@@ -342,11 +372,11 @@ endfunction()
 # "IMPL_SOURCES INC_DIRS"
 # "${ARGN}"
 # "SCOPE ${LIB_TARGET_SCOPE} INC_SCOPE ${LIB_INC_SCOPE} DEF_SCOPE ${LIB_DEF_SCOPE} LINK_SCOPE ${LIB_LINK_SCOPE}"
-function(t3_create_impl_lib lib_name)
-    get_default_scope(${lib_name} TARGET def_target_scope)
-    get_default_scope(${lib_name} INC def_inc_scope)
-    get_default_scope(${lib_name} DEF def_def_scope)
-    get_default_scope(${lib_name} LINK def_link_scope)
+function(t3_create_impl_lib target)
+    get_default_scope(${target} TRGT def_target_scope)
+    get_default_scope(${target} INC def_inc_scope)
+    get_default_scope(${target} DEF def_def_scope)
+    get_default_scope(${target} LINK def_link_scope)
 
     t3_parse_args(
         ""
@@ -356,24 +386,20 @@ function(t3_create_impl_lib lib_name)
         "SCOPE ${def_target_scope} INC_SCOPE ${def_inc_scope} DEF_SCOPE ${def_def_scope} LINK_SCOPE ${def_link_scope}"
     )
 
-    check_target(${lib_name})
+    __check_target(${target})
 
-    log("creating impl lib: ${lib_name}")
-    t3_add_library(${lib_name} SCOPE ${__SCOPE} SOURCES ${__IMPL_SOURCES})
-
-    # if (NOT "${__IMPL_SOURCES}" STREQUAL "")
-    #     t3_target_sources(${lib_name} ${__IMPL_SOURCES})
-    # endif()
+    log("creating impl lib: ${target}")
+    t3_add_library(${target} SCOPE ${__SCOPE} SOURCES ${__IMPL_SOURCES})
 
     if (NOT "${__INC_DIRS}" STREQUAL "")
-        t3_target_include_directories(${lib_name} INC_SCOPE ${__INC_SCOPE} INC_DIRS ${__INC_DIRS})
+        t3_target_include_directories(${target} INC_SCOPE ${__INC_SCOPE} INC_DIRS ${__INC_DIRS})
     endif()
 
-    string(TOUPPER ${lib_name} target_upper)
-    t3_target_compile_definitions(${lib_name} DEF_SCOPE ${__DEF_SCOPE} DEFS LIB_${target_upper}=1)
+    string(TOUPPER ${target} target_upper)
+    t3_target_compile_definitions(${target} DEF_SCOPE ${__DEF_SCOPE} DEFS LIB_${target_upper}=1)
 
     if (${CREATE_HEADERS_LIB})
-        t3_target_link_libraries(${lib_name} LINK_SCOPE ${__LINK_SCOPE} LIBS ${lib_name}_headers)
+        t3_target_link_libraries(${target} LINK_SCOPE ${__LINK_SCOPE} LIBS ${target}_headers)
     endif()
 endfunction()
 
@@ -489,19 +515,24 @@ function(t3_create_lib)
         t3_mirrored_link_libraries(${impl_lib} LIBS ${__LINK_LIBS})
     endif()
 
-    t3_parse_outs("SET_PARENT_SCOPE" "LIB_PREFIX HEADERS_LIB IMPL_LIB" "" "HEADERS_LIB ${headers_lib} IMPL_LIB ${impl_lib}")
+    t3_parse_outs(TRUE "" "LIB_PREFIX HEADERS_LIB IMPL_LIB" "" "HEADERS_LIB ${headers_lib} IMPL_LIB ${impl_lib}")
 
     t3_promote_common_scope_vars()
     t3_clear_args()
     clear_temps()
 endfunction()
 
-# "" 
+# "FORCE" 
 # "SCOPE" 
 # "LIBS" 
 # ""
 function(t3_mirrored_link_libraries TARGET)
-    t3_parse_args("" "SCOPE" "LIBS" "${ARGN}" "")
+    t3_parse_args("FORCE" "SCOPE" "LIBS" "${ARGN}" "")
+
+    if (NOT ${T3_SEPARATE_LIBS} AND NOT ${__FORCE})
+        warn("t3_mirrored_link_libraries called with T3_SEPARATE_LIBS off")
+        return()
+    endif()
 
     if (${ARGC} LESS 2)
         error("expected a target and at least one dependency")
@@ -544,40 +575,83 @@ function(t3_mirrored_link_libraries TARGET)
     clear_temps()
 endfunction()
 
-
+# "FORCE"
+# "SRC_SCOPE"
+# "SOURCES"
+# "SRC_SCOPE get_default_scope(SRC)"
 function(t3_target_sources target)
+    get_default_scope(${target} SRC src_scope)
+    t3_parse_args("FORCE" "SRC_SCOPE" "SOURCES" "${ARGN}" "SRC_SCOPE ${src_scope}")
+
     port_invoke(target_sources ${ARGV})
+
     if (NOT ${OUT_INVOKE_SUCCESS})
-        log("    targeting src: ${target} ${LIB_SRC_SCOPE} (${ARGN})")
-        target_sources(${target} ${LIB_SRC_SCOPE} ${ARGN})
+        if (${T3_SEPARATE_LIBS} OR ${__FORCE})
+            log("    targeting src: ${target} ${__SRC_SCOPE} (${__SOURCES})")
+            target_sources(${target} ${__SRC_SCOPE} ${__SOURCES})
+        else()
+            global_add(T3_COMBINED_SOURCES ${__SOURCES})
+        endif()
     endif()
 endfunction()
 
-# ""
+# "FORCE"
 # "INC_SCOPE"
 # "INC_DIRS"
-# "INC_SCOPE ${LIB_INC_SCOPE}"
+# "INC_SCOPE get_default_scope(INC)"
 function(t3_target_include_directories target)
+    get_default_scope(${target} INC inc_scope)
+
     t3_parse_args(
-        ""
+        "FORCE"
         "INC_SCOPE"
         "INC_DIRS"
         "${ARGN}"
-        "INC_SCOPE ${LIB_INC_SCOPE}"
+        "INC_SCOPE ${inc_scope}"
     )
 
-    __check_interface_scope(${target} __INC_SCOPE)
-    
-    log("${target} [${__INC_SCOPE}] including dirs: ${__INC_DIRS}")
-    target_include_directories(${target} AFTER ${__INC_SCOPE} ${__INC_DIRS})
+    if ("${__INC_DIRS}" STREQUAL "")
+        warn("no INC_DIRS arg passed to t3_target_include_directories, using ARGN: ${ARGN}")
+        set(__INC_DIRS ${ARGN})
+    endif()
+
+    if ("${__INC_DIRS}" STREQUAL "")
+        error("no INC_DIRS provided")
+    endif()
+
+    if (${T3_SEPARATE_LIBS} OR ${__FORCE})
+        __check_interface_scope(${target} __INC_SCOPE)
+        
+        log("${target} [${__INC_SCOPE}] including dirs: ${__INC_DIRS}")
+        target_include_directories(${target} AFTER ${__INC_SCOPE} ${__INC_DIRS})
+    else()
+        t3_add_include_paths(${__INC_DIRS})
+    endif()
 
     clear_temps()
 endfunction()
 
-
+# "FORCE"
+# "SRC_SCOPE"
+# ""
+# ""
 function(t3_target_source_dir target src_dir)
+    t3_parse_args(
+        "FORCE"
+        "SRC_SCOPE"
+        ""
+        "${ARGN}"
+        ""
+    )
+
     file(GLOB impl_sources ${src_dir}/*.c)
-    t3_target_sources(${target} ${impl_sources})
+
+    if (${T3_SEPARATE_LIBS} OR ${__FORCE})
+        __forward_switch_arg(FORCE)
+        t3_target_sources(${target} FORCE SRC_SCOPE ${__SRC_SCOPE} SOURCES ${impl_sources})
+    else()
+        global_add(T3_COMBINED_SOURCES ${impl_sources})
+    endif()
 endfunction()
 
 
@@ -606,12 +680,29 @@ function(t3_is_defined def out_var)
     set(${out_var} 0 PARENT_SCOPE)
 endfunction()
 
-
+# "FORCE"
+# "SRC_SCOPE"
+# "SOURCES"
+# ""
 macro(t3_target_conditional_source target scope def)
+    t3_parse_args(
+        "FORCE"
+        "SRC_SCOPE"
+        "SOURCES"
+        "${ARGN}"
+        ""
+    )
+
     t3_is_defined(${def} is_def)
+    
     if (${is_def} EQUAL 1)
         log("targetting CONDITIONAL SOURCE: ${ARGN}")
-        t3_target_sources(${target} ${scope} ${ARGN})
+        if (${T3_SEPARATE_LIBS} OR ${__FORCE})
+            __forward_switch_arg(FORCE)
+            t3_target_sources(${target} FORCE SRC_SCOPE ${__SCOPE} SOURCES ${__SOURCES})
+        else()
+            global_add(T3_COMBINED_SOURCES ${ARGN})
+        endif()
     else()
         log("skipping CONDITIONAL SOURCE: ${ARGN}")
     endif()

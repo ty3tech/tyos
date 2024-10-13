@@ -1,5 +1,6 @@
 beginsection("ESP32_S3_CAPS")
 
+
 t3_add_board_specs(BOARD_PIN_COUNT 45)
 t3_add_board_specs(BOARD_ADC_COUNT 20)
 t3_add_board_specs(BOARD_DAC_COUNT 0)
