@@ -20,6 +20,7 @@ bool hw_claims_try(hw_claims_t *self, inst_num_t inst_num, bool claim);
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out);
 code_t hw_claims_request(hw_claims_t *self, inst_num_t inst_num);
 code_t hw_claims_release(hw_claims_t *claims, inst_num_t inst_num);
+inst_num_t hw_claims_find_available(hw_claims_t *self);
 len_t hw_claims_available_count(hw_claims_t *claims);
 len_t hw_claims_consumed_count(hw_claims_t *claims);
 void hw_claims_print(hw_claims_t *claims, bool claimed, bool available);

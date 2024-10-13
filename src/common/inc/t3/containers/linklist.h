@@ -30,17 +30,17 @@ typedef struct {
 } linklist_t;
 
 
-linklist_t *linklist_create(container_size_tr init_item_count, bool auto_expand);
-void linklist_init(linklist_t *list, container_size_tr init_item_count, bool auto_expand);
-bool linklist_contains_value(linklist_t *list, void *value);
-container_size_tr linklist_remove_all(linklist_t *list, void *value);
-code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);
-void *linklist_dequeue(linklist_t *list, item_flags_tr *out_flags);
-code_t linklist_push(linklist_t *list, void *value, item_flags_tr flags);
-void *linklist_pop(linklist_t *list, item_flags_tr *out_flags);
-linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
-linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
-container_size_tr linklist_clear(linklist_t *list);
-void linklist_dispose(linklist_t *list);
+extern linklist_t *linklist_create(container_size_tr init_item_count, bool auto_expand);
+extern void linklist_init(linklist_t *list, container_size_tr init_item_count, bool auto_expand);
+extern bool linklist_contains_value(linklist_t *list, void *value);
+extern container_size_tr linklist_remove_all(linklist_t *list, void *value);
+extern code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);
+extern void *linklist_dequeue(linklist_t *list, item_flags_tr *out_flags);
+extern code_t linklist_push(linklist_t *list, void *value, item_flags_tr flags);
+extern void *linklist_pop(linklist_t *list, item_flags_tr *out_flags);
+extern linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
+extern linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
+extern container_size_tr linklist_clear(linklist_t *list);
+extern void linklist_dispose(linklist_t *list);
 
 

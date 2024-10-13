@@ -34,36 +34,26 @@ t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
 t3_add_subdirectory(modules)
 
-if (COMMAND t3_init_toolchain)
-    t3_init_toolchain()
-endif()
-
-
-
-# target_include_directories(gtrpal PRIVATE ${CMAKE_CURRENT_LIST_DIR})
-
-
+port_invoke(init_toolchain)
 
 t3_add_subdirectory(ports)
 
-# port_invoke(config_exe ${T3_EXE_LIB_NAME})
+if (COMMAND t3_add_env_files)
+    t3_add_env_files()
+endif()
 
-# if (COMMAND ${HAL_TARGET}_config_exe)
-#     log("calling platform specific config_exe")
-#     invoke(${HAL_TARGET}_config_exe ${T3_EXE_LIB_NAME})
-# endif()
-# try_invoke("port_config_exe" gtrpal)
+port_invoke(config_exe ${T3_EXE_LIB_NAME})
 
-
-
-# # create main executable
+port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_OS_PATH}/main.c)
 # t3_add_os_executable(${T3_EXE_LIB_NAME}
-#     ${CMAKE_CURRENT_LIST_DIR}/os/main.c
+#     ${T3_OS_PATH}/main.c
 # )
 
 # log("linking exe to port lib: ${HAL_LIB_NAME}")
 
-# t3_target_link_libraries(${T3_EXE_LIB_NAME}
+# port_or_t3_invoke(target_link_libraries ${T3_EXE_LIB_NAME}
+#     SCOPE ${EXE_LINK_SCOPE}
+#     LIBS
 #     t3_common
 #     t3_hal
 #     ${HAL_LIB_NAME}
@@ -74,16 +64,15 @@ t3_add_subdirectory(ports)
 # )
 
 
-# if (COMMAND t3_add_env_files)
-#     t3_add_env_files()
-# endif()
 
-# t3_configure_all()
 
-# log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_generated.h")
-# var(CFG_USR_IMPL_HASHTABLE)
-# configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/config_generated.h)
+t3_configure_all()
 
+log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_generated.h")
+var(CFG_USR_IMPL_HASHTABLE)
+configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/config_generated.h)
+
+port_invoke(build_exe ${T3_EXE_LIB_NAME})
 
 # if (COMMAND ${HAL_TARGET}_build_exe)
 #     log("calling platform specific build_exe")
@@ -91,11 +80,14 @@ t3_add_subdirectory(ports)
 # endif()
 
 
-# global_read(modules MODULES_ENABLED)
+global_read(modules MODULES_ENABLED)
+global_read(caps CAPS)
+string(JOIN "," caps ${caps})
 
+log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET} caps=${caps}")
+run_py(${T3_TOOLS_PATH}/py/post_config.py "modules=${modules}" "port=${HAL_TARGET}" "caps=${caps}")
 
-# log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET}")
-# run_py(${T3_TOOLS_PATH}/py/post_config.py "modules=${modules}" "port=${HAL_TARGET}")
+port_invoke(post_build)
 
 
 endsection()

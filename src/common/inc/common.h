@@ -24,7 +24,7 @@ extern equality_comparer_t compare_by_ref;
 extern equality_comparer_t compare_by_val;
 
 
-void nop(void);
+extern void nop(void);
 extern void hal_nop(void);
 // extern int set_error_handler(jmp_buf *buf);
 // void raise_error_msg(char *msg, ...);
@@ -32,14 +32,13 @@ extern code_t handle_code(code_t code);
 extern bool try(code_t code);
 extern bool try_catch(ex_handler_t catch, code_t code);
 extern bool try_raise(code_t code);
-#define try_raise(x) do {                                         \
-        code_t _result = hal_sys_translate_result_code(x);                                        \
-        if (unlikely(err_rc_ != ESP_OK)) {                              \
-            hal_check_error(err_rc_, __FILE__, __LINE__,        \
-                                    __ASSERT_FUNC, #x);                 \
-        }                                                               \
+#define try_raise(x) \
+    code_t _result = hal_sys_translate_result_code(x);  \
+    do {                                                \
+        hal_check_error(_result, __FILE__, __LINE__,    \
+                                __ASSERT_FUNC, #x);     \
     } while(0)
-char *code_to_string(code_t code);
+extern char *code_to_string(code_t code);
 
 
 extern bool datatype_is_null(datatype_t datatype);
@@ -58,7 +57,7 @@ extern len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
 extern len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);
 extern char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
 
-int datatype_compare(datatype_t datatype, void *a, void *b);
+extern int datatype_compare(datatype_t datatype, void *a, void *b);
 
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);

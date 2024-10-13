@@ -6,6 +6,10 @@
 #define HAL_TICKS_PER_SEC 1000000
 #endif
 
+
+struct __async_alarm;
+
+
 typedef enum {
     TIME_PREC_S = 1,
     TIME_PREC_MS = 1000,
@@ -27,7 +31,6 @@ typedef struct __stopwatch {
     bool is_running;
 } stopwatch_t;
 
-struct __async_alarm;
 /**
  * \param alarm the alarm that has elapsed
  * \return <0 to reschedule the same alarm this many us from the time the alarm was previously scheduled to fire
@@ -35,6 +38,15 @@ struct __async_alarm;
  * \return 0 to not reschedule the alarm
  */
 typedef ticks_t (*async_alarm_callback_t)(struct __async_alarm *alarm);
+
+typedef struct __async_alarm {
+    inst_num_t id;
+    async_alarm_callback_t callback;
+    void *state;
+    void *impl;
+    flags8_t flags;
+} async_alarm_t;
+
 
 
 #ifdef HAL_CAPS_TIME

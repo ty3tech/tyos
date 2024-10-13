@@ -15,15 +15,15 @@ typedef struct {
 } array_t;
 
 
-code_t array_init(array_t *self, datatype_t datatype, void **init_values, len_t init_count);
-void *array_get(array_t *self, len_t index);
-bool array_try_get(array_t *self, len_t index, void *out_value);
-code_t array_set(array_t *self, len_t index, void *value);
-code_t array_resize(array_t *self, len_t new_count);
-array_t *array_slice(array_t *self, len_t slices[]);
-index_t array_index_of(array_t *self, void *value);
-void array_foreach(array_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args);
-void array_dispose(array_t *self);
+extern code_t array_init(array_t *self, datatype_t datatype, void **init_values, len_t init_count);
+extern void *array_get(array_t *self, len_t index);
+extern bool array_try_get(array_t *self, len_t index, void *out_value);
+extern code_t array_set(array_t *self, len_t index, void *value);
+extern code_t array_resize(array_t *self, len_t new_count);
+extern array_t *array_slice(array_t *self, len_t slices[]);
+extern index_t array_index_of(array_t *self, void *value);
+extern void array_foreach(array_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args);
+extern void array_dispose(array_t *self);
 
 
 #define array_get_type(_type, _array, _index) (_type *)array_get(_array, _index)

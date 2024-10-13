@@ -75,12 +75,13 @@ void __print_allocs_summary() {
 }
 
 static void __print_allocs() {
-    mem_alloc_t *alloc;
-    len_t key_count;
-    void **keys = hashtable_keys(&__allocs, &key_count);
-    void *usr_ptr;
+    len_t key_count = hashtable_get_count(&__allocs);
 
     if (key_count > 0) {
+        mem_alloc_t *alloc;
+        void **keys = hashtable_get_keys(&__allocs);
+        void *usr_ptr;
+
         info("::ALLOCATIONS::");
         indent(1);
 
@@ -104,8 +105,9 @@ static void __print_allocs() {
             }
         }
         indent(-1);
+
+        free(keys);
     }
-    free(keys);
 }
 
 static void __mem_error(code_t code, char *msg, ...) {
@@ -131,8 +133,8 @@ static void __mem_error(code_t code, char *msg, ...) {
 #if TRACK_LARGEST_ALLOC
 static mem_alloc_t *__find_largest_alloc() {
     if (__largest_alloc == NULL) {
-        len_t key_count;
-        void **keys = hashtable_keys(&__allocs, &key_count);
+        len_t key_count = hashtable_get_count(&__allocs);
+        void **keys = hashtable_get_keys(&__allocs);
 
         for (int i = 0; i < key_count; i++) {
             void *key = keys[i];

@@ -212,7 +212,7 @@ int diff32(int a, int b) {
 // }
 
 
-#if !HAL_CAPS_DIVIDER
+#if !HAL_CAPSDIVIDER
 uint32_t div_u32u32(uint32_t a, uint32_t b) {
     return a / b;
 }

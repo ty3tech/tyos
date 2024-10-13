@@ -25,6 +25,8 @@ list(APPEND COMPONENT_DIRS $ENV{IDF_PATH}/components ${CMAKE_CURRENT_LIST_DIR}/c
 # list(APPEND COMPONENTS $ENV{T3_ESP32_COMPONENTS})
 # set(ENV{SDKCONFIG_DEFAULTS} ${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults)
 
+
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
 message("creating ESP32 project with components: ${COMPONENTS}")
@@ -33,3 +35,4 @@ message("creating ESP32 project with components: ${COMPONENTS}")
 project(gtrpal)
 
 
+# global_add(T3_LIBS __idf_t3_esp32 __idf_main)

@@ -317,8 +317,8 @@ prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, sear
         if (search_combine == SEARCH_COMBINE_AND || 
             (search_combine == SEARCH_COMBINE_OR && result == NULL)) {
             // find by name (case sensitive)
-            len_t count;
-            void **values = hashtable_values(&__props, &count);
+            len_t count = hashtable_get_count(&__props);
+            void **values = hashtable_get_values(&__props);
 
             for (int i = 0; i < count; i++) {
                 prop_t *prop = values[i];
@@ -362,7 +362,8 @@ prop_group_t **prop_group_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        void **values = hashtable_values(&__groups, count);
+        *count = hashtable_get_count(&__props);
+        void **values = hashtable_get_values(&__groups);
         return (prop_group_t**)values;
     }
 }
@@ -430,7 +431,8 @@ prop_t **prop_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        void **values = hashtable_values(&__props, count);
+        *count = hashtable_get_count(&__props);
+        void **values = hashtable_get_values(&__props);
         return (prop_t**)values;
     }
 }
@@ -534,11 +536,12 @@ ext_prop_t **prop_ext_all(len_t *count) {
         *count = 0;
         return NULL;
     } else {
-        void **values = hashtable_values(__ext_props, count);
+        *count = hashtable_get_count(&__props);
+        void **values = hashtable_get_values(__ext_props);
         return (ext_prop_t**)values;
     }
 }
 
 len_t prop_ext_count() {
-    return hashtable_count(__ext_props);
+    return hashtable_get_count(__ext_props);
 }

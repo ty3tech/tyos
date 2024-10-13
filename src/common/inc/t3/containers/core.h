@@ -52,14 +52,14 @@ typedef struct __container_item {
     struct __container *container; // TODO: necessary?
 } container_item_t;
 
-void container_init(container_t *self, mlen_t item_size, bool auto_expand);
-bool container_is_initialized(container_t *self);
-void container_item_init(container_item_t *item, void *container, void *value);
-void container_item_reset(container_item_t *item);
-code_t container_expand(container_t *self, container_size_tr add_capacity);
-code_t container_resize(container_t *self, container_size_tr new_capacity);
-void container_dispose(container_t *self);
+extern void container_init(container_t *self, mlen_t item_size, bool auto_expand);
+extern bool container_is_initialized(container_t *self);
+extern void container_item_init(container_item_t *item, void *container, void *value);
+extern void container_item_reset(container_item_t *item);
+extern code_t container_expand(container_t *self, container_size_tr add_capacity);
+extern code_t container_resize(container_t *self, container_size_tr new_capacity);
+extern void container_dispose(container_t *self);
 
 
-bool iterator_next(iterator_t *self);
-void *iterator_end(iterator_t *self);
+extern bool iterator_next(iterator_t *self);
+extern void *iterator_end(iterator_t *self);

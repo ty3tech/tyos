@@ -55,7 +55,7 @@ bool event_unsubscribe(event_t *event, event_callback_t callback) {
 }
 
 len_t event_manager_event_count(event_manager_t *self) {
-    return hashtable_count(&self->events);
+    return hashtable_get_count(&self->events);
 }
 
 len_t event_manager_subscriber_count(event_manager_t *self, void *event_id) {

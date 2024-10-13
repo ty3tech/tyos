@@ -1,4 +1,5 @@
 #!/bin/bash
+clear
 source "$GTRPAL_DIR/tools/util.sh"
 
 tcd "$GTRPAL_DIR/build"

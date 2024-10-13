@@ -76,13 +76,7 @@ typedef struct {
 #define ASYNC_ALARM_SLIDING_DELAY 2
 #define ASYNC_ALARM_AUTO_REPEAT 4
 
-typedef struct __async_alarm {
-    inst_num_t id;
-    async_alarm_callback_t callback;
-    void *state;
-    void *impl;
-    flags8_t flags;
-} async_alarm_t;
+
 
 typedef struct {
     char *name;

@@ -27,29 +27,31 @@ endif()
 if (EXISTS ${T3_PORT_PATH})
     port_invoke(pre_hal_lib)
 
-    if (EXISTS ${T3_PORT_PATH}/inc)
-        t3_add_include_paths(${T3_PORT_PATH}/inc)
+    # configs are now handled in the gen_config tool and combined into a single config.h
+    
+    # if (EXISTS ${T3_PORT_PATH}/inc)
+    #     t3_add_include_paths(${T3_PORT_PATH}/inc)
 
-        if (EXISTS ${T3_PORT_PATH}/inc/t3_${HAL_TARGET}.h)
-            t3_add_board_specs("HAL_SYS_INCLUDE=\"t3_${HAL_TARGET}.h\"")
-            log("found HAL_SYS_INCLUDE t3_${HAL_TARGET}.h in port dir")
-        else()
-            warn("no t3_${HAL_TARGET}.h found in port dir")
-        endif()
-    endif()
+    #     if (EXISTS ${T3_PORT_PATH}/inc/t3_${HAL_TARGET}.h)
+    #         t3_add_board_specs("HAL_SYS_INCLUDE=\"t3_${HAL_TARGET}.h\"")
+    #         log("found HAL_SYS_INCLUDE t3_${HAL_TARGET}.h in port dir")
+    #     else()
+    #         warn("no t3_${HAL_TARGET}.h found in port dir")
+    #     endif()
+    # endif()
 
-    if (DEFINED PORT_CONFIG_PATH AND EXISTS ${PORT_CONFIG_PATH})
-        # first look for an explicitely defined port config path
-        log("importing PORT_CONFIG dir: ${PORT_CONFIG_PATH}")
-        t3_add_board_specs("PORT_CONFIG_INCLUDE=\"t3/${HAL_TARGET}/config.h\"")
-        # t3_add_include_paths(${PORT_CONFIG_PATH})
-    elseif (EXISTS ${T3_PORT_PATH}/src/inc/t3/${HAL_TARGET}/config.h)
-        # else look for a config.h in the typical location
-        t3_add_board_specs("PORT_CONFIG_INCLUDE=\"t3/${HAL_TARGET}/config.h\"")
-        log("found PORT_CONFIG_INCLUDE t3_${HAL_TARGET}.h in port dir")
-    else()
-        warn("no config.h found in port dir")
-    endif()
+    # if (DEFINED PORT_CONFIG_PATH AND EXISTS ${PORT_CONFIG_PATH})
+    #     # first look for an explicitely defined port config path
+    #     log("importing PORT_CONFIG dir: ${PORT_CONFIG_PATH}")
+    #     t3_add_board_specs("PORT_CONFIG_INCLUDE=\"t3/${HAL_TARGET}/config.h\"")
+    #     # t3_add_include_paths(${PORT_CONFIG_PATH})
+    # elseif (EXISTS ${T3_PORT_PATH}/src/inc/t3/${HAL_TARGET}/config.h)
+    #     # else look for a config.h in the typical location
+    #     t3_add_board_specs("PORT_CONFIG_INCLUDE=\"t3/${HAL_TARGET}/config.h\"")
+    #     log("found PORT_CONFIG_INCLUDE t3_${HAL_TARGET}.h in port dir")
+    # else()
+    #     warn("no config.h found in port dir")
+    # endif()
 
     log("importing PORT dir: ${T3_PORT_PATH}")
     t3_add_subdirectory(${T3_PORT_PATH})

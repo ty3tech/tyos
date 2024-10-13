@@ -1,0 +1,1 @@
+#define CFG_PORT_TICKS_TYPE uint32_t

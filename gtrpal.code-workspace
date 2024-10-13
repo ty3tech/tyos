@@ -25,7 +25,11 @@
 			"functional": "cpp",
 			"freertos.h": "c",
 			"projdefs.h": "c",
-			"esp_err.h": "c"
+			"esp_err.h": "c",
+			"config.h": "c",
+			"gdma_hal.h": "c",
+			"claims.h": "c",
+			"events.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

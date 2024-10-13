@@ -194,15 +194,15 @@ void str_dispose(str_t *str) {
 }
 
 char *code_to_string(code_t code) {
-
+    // TODO: maybe generate this?
+    return "unknown";
 }
 
-void hal_check_error(code_t result, const char *file, int line, const char *function, const char *expression)
-{
+void hal_check_error(code_t result, const char *file, int line, const char *function, const char *expression) {
     if (FAILURE) {
         printf("hal_check_error failed, code: 0x%x", result);
     #ifdef CONFIG_ESP_ERR_TO_NAME_LOOKUP
-        printf(" (%s)", code_to_string(rc));
+        printf(" (%s)", code_to_string(result));
     #endif //CONFIG_ESP_ERR_TO_NAME_LOOKUP
         printf(" at %p\n", __builtin_return_address(0));
         printf("file: \"%s\" line %d\nfunc: %s\nexpression: %s\n", file, line, function, expression);

@@ -370,8 +370,8 @@ char *http_headers_print(http_headers_t *self) {
     char *buf = talloc(buf_size);
 
     
-    len_t key_count;
-    void **keys = hashtable_keys(&self->table, &key_count);
+    len_t key_count = hashtable_get_count(&self->table);
+    void **keys = hashtable_get_keys(&self->table);
 
     for (int i = 0; i < key_count; i++) {
         char *key = keys[i];

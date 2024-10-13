@@ -1,7 +1,5 @@
 #pragma once
 
 
-#include <stdio.h>
-#include <inttypes.h>
-
+#include "common.h"
 #include "t3/core.h"

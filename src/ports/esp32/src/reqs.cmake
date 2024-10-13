@@ -1,5 +1,6 @@
 
 list(APPEND COMPONENTS
+    hal
     newlib
     esptool_py
     esp_driver_gpio
@@ -8,6 +9,7 @@ list(APPEND COMPONENTS
     t3_esp32
     main
 )
+list(REMOVE_DUPLICATES COMPONENTS)
 
 list(APPEND T3_LINK_LIBS
     t3_common
@@ -16,3 +18,4 @@ list(APPEND T3_LINK_LIBS
     t3_io
     t3_sys
 )
+list(REMOVE_DUPLICATES T3_LINK_LIBS)

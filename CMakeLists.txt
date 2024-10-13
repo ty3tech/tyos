@@ -30,15 +30,24 @@ set(APP_PATH "${T3_PATH}/..")
 set(STK_PATH "/home/tye/src/stk")
 set(HAL_LIB_NAME "t3_${HAL_TARGET}")
 
-set(CREATE_HEADERS_LIB FALSE)
-set(HEADERS_LIB_SCOPE PUBLIC)
-set(DEFAULT_LINK_SCOPE PUBLIC)
-set(DEFAULT_LIB_SCOPE STATIC)
-set(DEFAULT_EXE_SCOPE PUBLIC)
-set(DEFAULT_EXE_LINK_SCOPE PUBLIC)
-set(DEFAULT_INC_SCOPE PUBLIC)
-set(DEFAULT_SRC_SCOPE PUBLIC)
-set(DEFAULT_DEF_SCOPE PUBLIC)
+set(CREATE_HEADERS_LIB TRUE)
+set(HEADERS_TARGET_SCOPE INTERFACE)
+set(HEADERS_INC_SCOPE INTERFACE)
+set(HEADERS_DEF_SCOPE INTERFACE)
+set(HEADERS_LINK_SCOPE INTERFACE)
+
+set(LIB_TARGET_SCOPE INTERFACE)
+set(LIB_LINK_SCOPE INTERFACE)
+set(LIB_INC_SCOPE INTERFACE)
+set(LIB_SRC_SCOPE INTERFACE)
+set(LIB_DEF_SCOPE INTERFACE)
+
+set(EXE_TARGET_SCOPE EXE)
+set(EXE_LINK_SCOPE PUBLIC)
+set(EXE_INC_SCOPE PUBLIC)
+set(EXE_SRC_SCOPE PRIVATE)
+set(EXE_DEF_SCOPE PUBLIC)
+
 
 set(PRINT_VARS FALSE)
 
@@ -92,63 +101,12 @@ string(TOUPPER $ENV{GTRPAL_PRESET} SYSENV_NAME)
 var(SYSENV_NAME)
 
 t3_add_subdirectory(src)
-# t3_add_subdirectory(test)
 
 # TODO: this came from pico sdk cmake, not sure if it's needed
-if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
-    add_compile_options(-Wno-maybe-uninitialized)
-endif()
-
-
-
-# return from src directory, time to create exe
-# create main executable
-port_invoke(config_exe ${T3_EXE_LIB_NAME})
-
-port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_OS_PATH}/main.c)
-# t3_add_os_executable(${T3_EXE_LIB_NAME}
-#     ${T3_OS_PATH}/main.c
-# )
-
-# log("linking exe to port lib: ${HAL_LIB_NAME}")
-
-port_or_t3_invoke(target_link_libraries ${T3_EXE_LIB_NAME}
-    SCOPE ${DEFAULT_EXE_LINK_SCOPE}
-    LIBS
-    t3_common
-    t3_hal
-    ${HAL_LIB_NAME}
-    t3_core
-    t3_io
-    t3_sys
-    t3_ic
-)
-
-
-if (COMMAND t3_add_env_files)
-    t3_add_env_files()
-endif()
-
-t3_configure_all()
-
-log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_generated.h")
-var(CFG_USR_IMPL_HASHTABLE)
-configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/config_generated.h)
-
-port_invoke(build_exe ${T3_EXE_LIB_NAME})
-
-# if (COMMAND ${HAL_TARGET}_build_exe)
-#     log("calling platform specific build_exe")
-#     invoke(${HAL_TARGET}_build_exe gtrpal)
+# if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
+#     add_compile_options(-Wno-maybe-uninitialized)
 # endif()
 
 
-global_read(modules MODULES_ENABLED)
-
-
-log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET}")
-run_py(${T3_TOOLS_PATH}/py/post_config.py "modules=${modules}" "port=${HAL_TARGET}")
-
-port_invoke(post_build)
 
 endsection()

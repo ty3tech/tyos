@@ -19,7 +19,7 @@ code_t main_exit(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
-volatile void wait_for_os_exit() {
+void wait_for_os_exit() {
     sleep_ms(1000);
 }
 

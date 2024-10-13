@@ -140,6 +140,20 @@ endfunction()
 #     #     t3_target_sources(${T3_EXE_LIB_NAME} PRIVATE ${T3_PORT_PATH}/main.c)
 # endfunction()
 
+macro(esp32_init_toolchain)
+    # t3_add_library(${T3_EXE_LIB_NAME} SCOPE STATIC ${ARGN})
+    # t3_mirrored_link_libraries(${T3_EXE_LIB_NAME}
+    #     LINK_SCOPE PUBLIC
+    #     LIBS
+    #     t3_common
+    #     t3_hal
+    #     t3_core
+    #     t3_io
+    #     t3_sys
+    #     t3_ic
+    # )
+endmacro()
+
 macro(esp32_config_project)
     # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
     # set(T3_EXE_LIB_NAME ${T3_EXE_LIB_NAME}.elf PARENT_SCOPE)
@@ -148,12 +162,56 @@ endmacro()
 # function(esp32_link_exe exe_target)
 #     # use the no specification signature for the exe
 #     log("linking exe ${exe_target} to libs: ${ARGN}")
-#     target_link_libraries(${exe_target} ${DEFAULT_LIB_SCOPE} ${ARGN})
+#     target_link_libraries(${exe_target} ${LIB_TARGET_SCOPE} ${ARGN})
 # endfunction()
 
 function(esp32_config_exe exe_target)
     # target_link_libraries(${exe_target}.elf idf::newlib)
     
+    global_read(env_sources T3_ENV_SOURCES)
+    
+    if (DEFINED env_sources)
+        target_sources(__idf_main PRIVATE ${env_sources})
+    endif()
+endfunction()
+
+function(esp32_add_os_executable target_name)
+    # exe is handled by esp-idf sdk
+    # create a facade exe lib to contain any extra sources or defs that the exe would have
+    # then link the real exe to the facade lib
+    
+    t3_add_library(${T3_EXE_LIB_NAME} SCOPE STATIC SOURCES ${ARGN})
+    global_read(env_sources T3_ENV_SOURCES)
+    target_sources(${T3_EXE_LIB_NAME} PRIVATE ${env_sources})
+    t3_mirrored_link_libraries(${T3_EXE_LIB_NAME}
+        LINK_SCOPE PRIVATE
+        LIBS
+        t3_common
+        t3_hal
+        t3_core
+        t3_io
+        t3_sys
+        t3_ic
+    )
+
+    # global_add(T3_LIBS ${target_name})
+
+    # log("linking all os libs to t3_esp32")
+    # include(${T3_PORT_PATH}/src/reqs.cmake)
+    
+    # foreach(lib IN LISTS T3_LINK_LIBS)
+    #     log("linking ${lib} to t3_esp32")
+    #     t3_target_link_libraries(${lib} 
+    #         LINK_SCOPE PUBLIC 
+    #         LIBS idf::t3_esp32
+    #     )
+    # endforeach()
+
+    # t3_target_link_libraries(${target_name} SCOPE ${EXE_LINK_SCOPE} LIBS t3_esp32)
+
+    # global_read(components IDF_COMPONENTS)
+    # list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
+    # t3_target_link_libraries(${exe_target} SCOPE ${EXE_LINK_SCOPE} LIBS ${idf_components})
 endfunction()
 
 function(esp32_build_exe exe_target)
@@ -161,13 +219,15 @@ function(esp32_build_exe exe_target)
     # list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
     # log("linking exe ${exe_target} to idf components:: ${idf_components}")
     
-    # t3_target_link_libraries(${exe_target} SCOPE ${DEFAULT_EXE_LINK_SCOPE} LIBS ${idf_components})
+    # t3_target_link_libraries(${exe_target} SCOPE ${EXE_LINK_SCOPE} LIBS ${idf_components})
 
     # # foreach(component IN LISTS components)
     # #     log("linking exe ${exe_target} to idf::${component}")
     # #     target_link_libraries(${exe_target} LIBS idf::${component})
     # # endforeach()
     # idf_build_executable(${exe_target})
+
+    
 endfunction()
 
 # function(esp32_target_link_libraries target)
@@ -179,30 +239,11 @@ endfunction()
 
 # endfunction()
 
-function(esp32_add_os_executable target_name)
-    # exe is handled by esp-idf sdk
-    t3_add_library(${target_name} SCOPE STATIC SOURCES ${ARGN})
-    t3_target_link_libraries(${target_name}
-        LINK_SCOPE PUBLIC
-        LIBS
-        t3_common
-        t3_hal
-        # ${HAL_LIB_NAME}
-        t3_core
-        t3_io
-        t3_sys
-        t3_ic
-    )
 
-    # t3_target_link_libraries(${target_name} SCOPE ${DEFAULT_EXE_LINK_SCOPE} LIBS t3_esp32)
-
-    # global_read(components IDF_COMPONENTS)
-    # list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
-    # t3_target_link_libraries(${exe_target} SCOPE ${DEFAULT_EXE_LINK_SCOPE} LIBS ${idf_components})
-endfunction()
 
 function(esp32_post_build)
     # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
+    # target_link_libraries(t3_hal PUBLIC idf::t3_esp)
 endfunction()
 
 global_add(IDF_COMPONENTS

@@ -393,8 +393,8 @@ void syscomm_init(syscomm_t *comm) {
     event_init(&comm->on_msg_receive);
     event_manager_init(&comm->rx_events, HASHTABLE_KEY_INT);
 
-    len_t len;
-    void **keys = hashtable_keys(&__syscomm_msg_reg, &len);
+    len_t len = hashtable_get_count(&__syscomm_msg_reg);
+    void **keys = hashtable_get_keys(&__syscomm_msg_reg);
     for (len_t i = 0; i < len; i++) {
         syscomm_msg_def_t *def = hashtable_get(&__syscomm_msg_reg, keys[i]);
         debug("syscomm msg def: type=%i, name=%s", *def->msg_type, def->name);

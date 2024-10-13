@@ -111,14 +111,7 @@ bool hashtable_is_initialized(hashtable_t *table) {
 }
 
 void hashtable_destroy(hashtable_t *table) {
-    // First free allocated keys.
-    for (size_t i = 0; i < table->capacity; i++) {
-        table->config.mem->free((void*)table->entries[i].key);
-    }
-
-    // Then free entries array and table itself.
-    table->config.mem->free(table->entries);
-    table->config.mem->free(table);
+    
 }
 
 #define FNV_OFFSET 14695981039346656037UL
@@ -386,7 +379,7 @@ code_t hashtable_remove(hashtable_t *table, void *key) {
     return CODE_KEY_NOT_FOUND;
 }
 
-bool hashtable_contains(hashtable_t *table, void *key) {
+bool hashtable_contains_key(hashtable_t *table, void *key) {
     return __hashtable_find(table, table->entries, table->capacity, key, NULL) != NULL;
 }
 
@@ -668,3 +661,79 @@ size_t hashtable_get_len(hashtable_t *ht) {
 size_t hashtable_get_size(hashtable_t *ht) {
     return ht->capacity * sizeof(hashtable_entry);
 }
+
+
+// TODO: change these int returns to code_t and translate
+int hashtable_dispose(hashtable_t *self) {
+    // First free allocated keys.
+    for (size_t i = 0; i < self->capacity; i++) {
+        self->config.mem->free((void*)self->entries[i].key);
+    }
+
+    // Then free entries array and table itself.
+    self->config.mem->free(self->entries);
+    self->config.mem->free(self);
+
+    hashtable_reset(self);
+    return CODE_SUCCESS;
+}
+
+int hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable) {
+    if (self == NULL) {
+        return CODE_NULL_REF;
+    }
+
+    len_t count;
+    if (count > 0) {
+        void **keys = hashtable_get_keys(self);
+
+        if (keys != NULL) {
+            for (len_t i = 0; i < hashtable_get_count(self); i++) {
+                void *key = keys[i];
+                if (key != NULL) {
+                    void *value = hashtable_get(self, key);
+
+                    hashtable_remove(self, key);
+
+                    if (free_values && value != NULL) {
+                        tfree(value);
+                    }
+                }
+            }
+        }
+
+        tfree(keys);
+    }
+
+    if (free_hashtable) {
+        return hashtable_dispose(self);
+    } else {
+        return CODE_SUCCESS;
+    }
+}
+
+bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
+    // TODO: based on err_on_miss config?
+    *value = hashtable_get(self, key);
+    return *value != NULL;
+}
+
+// TODO: keep a cache of keys and values to avoid reallocating every time
+// void **hashtable_keys(hashtable_t *self, len_t *out_count) {
+//     *out_count = hashtable_count(self);
+//     return (void **)hashtable_get_keys(&self->impl);
+// }
+
+// // TODO: keep a cache of keys and values to avoid reallocating every time
+// void **hashtable_values(hashtable_t *self, len_t *out_count) {
+//     *out_count = hashtable_count(self);
+//     return (void **)ht_get_values(&self->impl);
+// }
+
+// len_t hashtable_size(hashtable_t *self) {
+//     return ht_get_size(&self->impl);
+// }
+
+// len_t hashtable_count(hashtable_t *self) {
+//     return ht_get_len(&self->impl);
+// }

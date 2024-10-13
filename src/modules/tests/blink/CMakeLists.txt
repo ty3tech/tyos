@@ -5,11 +5,8 @@ set(impl_sources
     blink.c
 )
 
-t3_create_module()
-
-var(OUT_IMPL_LIB)
-
-t3_mirrored_link_libraries(${OUT_IMPL_LIB}
+t3_create_module(
+    LINK_LIBS
     t3_common
     t3_hal
     t3_core

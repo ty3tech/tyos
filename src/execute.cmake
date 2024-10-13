@@ -25,6 +25,11 @@ function(t3_add_os_executable target_name)
     add_executable(${target_name} ${ARGN})
     # add_executable(${elf_file} EXCLUDE_FROM_ALL ${ARGN})
 
+    global_read(env_sources T3_ENV_SOURCES)
+    if (DEFINED env_sources)
+        target_sources(${target_name} PRIVATE ${env_sources})
+    endif()
+
     SET_TARGET_PROPERTIES(${target_name} PROPERTIES LINKER_LANGUAGE C)
 
     var(CMAKE_C_FLAGS)
@@ -42,6 +47,18 @@ function(t3_add_os_executable target_name)
     # target_link_options(${exe_file} PRIVATE ${CMAKE_C_LINK_FLAGS})
     set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS}")
     add_link_options(${CMAKE_C_LINK_FLAGS})
+
+    t3_target_link_libraries(${T3_EXE_LIB_NAME}
+        SCOPE ${EXE_LINK_SCOPE}
+        LIBS
+        t3_common
+        t3_hal
+        ${HAL_LIB_NAME}
+        t3_core
+        t3_io
+        t3_sys
+        t3_ic
+    )
     
     
     # set_target_properties(

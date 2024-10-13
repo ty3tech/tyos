@@ -34,21 +34,21 @@ typedef struct __event_manager {
 
 
 
-event_t *event_create();
-event_t *event_init(event_t *self);
-code_t event_subscribe(event_t *event, event_callback_t callback, void *state);
-bool event_unsubscribe(event_t *event, event_callback_t callback);
-void event_emit(event_t *event, void *sender, void *args);
-void event_dispose(event_t **event);
+extern event_t *event_create();
+extern event_t *event_init(event_t *self);
+extern code_t event_subscribe(event_t *event, event_callback_t callback, void *state);
+extern bool event_unsubscribe(event_t *event, event_callback_t callback);
+extern void event_emit(event_t *event, void *sender, void *args);
+extern void event_dispose(event_t **event);
 
 
-void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type);
-len_t event_manager_event_count(event_manager_t *self);
-len_t event_manager_subscriber_count(event_manager_t *self, void *event_id);
-event_t *event_manager_add_event(event_manager_t *self, void *id);
-code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t callback, void *state);
-bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback);
-void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
-void event_manager_dispose(event_manager_t *self);
+extern void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type);
+extern len_t event_manager_event_count(event_manager_t *self);
+extern len_t event_manager_subscriber_count(event_manager_t *self, void *event_id);
+extern event_t *event_manager_add_event(event_manager_t *self, void *id);
+extern code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t callback, void *state);
+extern bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback);
+extern void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
+extern void event_manager_dispose(event_manager_t *self);
 
 #endif

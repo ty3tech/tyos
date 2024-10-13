@@ -8,7 +8,6 @@ beginsection("ESP32_CAPS")
 t3_add_hal_caps(
     HAL_CAPS_ADC
     HAL_CAPS_AES
-    HAL_CAPS_DIVIDER
     HAL_CAPS_DAC
     HAL_CAPS_DMA
     HAL_CAPS_DMA_EX

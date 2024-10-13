@@ -1,3 +1,4 @@
+from gettext import find
 from __init__ import *
 
 GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
@@ -7,6 +8,9 @@ src_config_file = GTRPAL_DIR["src/common/inc/config.h"]
 cmake_config_file = GTRPAL_DIR["cmake/config.cmake"]
 config_out_file = GTRPAL_DIR["cmake/__generated/config.generated.cmake"]
 config_def_file = GTRPAL_DIR["cmake/__generated/config_defaults.generated.cmake"]
+
+def __header_section_comment(title: str) -> str:
+    return f"\n\n/******** [{title}] ********/\n\n"
 
 def gen_cmake_config_in():
     def_values = {}
@@ -116,14 +120,20 @@ def gen_cmake_config_in():
     log("finished successfully")
 
 
-def __add_config_file(title, ext_out_file, config_file):
+def __add_config_file(title, ext_out_file, config_file, insert = False):
     if config_file.exists:
-        log(f"adding config.h from: {config_file.absolute}")
-        cfg = f"/*======== [{title}_CONFIG.h] ========*/\n\n"
+        log(f"adding defs from: {config_file.absolute}")
+        
+        cfg = __header_section_comment(f"BEGIN {title}")
         cfg += config_file.read_all().replace("#pragma once", "")
+        cfg += __header_section_comment(f"END {title}")
         cfg += "\n\n"
         
-        ext_out_file.append(cfg)
+        if insert:
+            #insert after pragma once statement
+            ext_out_file.insert(cfg, line_index = 2)
+        else:
+            ext_out_file.append(cfg)
     else:
         warn("config file does not exist: " + config_file.absolute)
 
@@ -138,7 +148,17 @@ def gen_build_config_out(modules: list[str] = None, port: str = None):
         modules = parse_arg("modules", "").split(",")
 
     port = port if port else parse_arg("port")
+    
+    if not port:
+        raise Exception("port not specified")
+    
+    # don't clear the file unless explicit, default values are written by cmake so it will
+    # be cleared when cmake is run, just not when this script is run standalone
+    if bool_arg("clear"):
+        log("clearing build config file")
+        build_cfg_file.clear()
 
+    port_dir = GTRPAL_DIR[f"src/ports/{port}"]
     ext_out_file = GTRPAL_DIR["src/common/ext/t3/config.h"]
     ext_out_file.write("#pragma once\n\n")
 
@@ -155,23 +175,61 @@ def gen_build_config_out(modules: list[str] = None, port: str = None):
     else:
         log("creating module agnostic config_ext")
         
-    port_config_file = GTRPAL_DIR[f"src/ports/{port}/src/inc/t3/{port}/config.h"]
-        
-    if port_config_file.exists:
-        __add_config_file(f"PORT_{port.upper()}", ext_out_file, port_config_file)
+    search_paths = [port_dir["inc"], port_dir["src/inc/t3"]]
+    
+    config_files: list[PathNode] = port_dir.find_file("config.h", search_paths, find_multi=True)
+    std_files: list[PathNode] = port_dir.find_file("std.h", search_paths, find_multi=True)
+    
+    if len(config_files) == 0:
+        warn(f"port config file does not exist at any path:\n{str.join('  \n', [path(f).absolute for f in search_paths])}")
     else:
-        warn("port config file does not exist: " + port_config_file.absolute)
-        
+        for config_file in config_files:
+            if config_file:
+                __add_config_file(f"PORT_{port.upper()}_{config_file.name_without_ext.upper()}", ext_out_file, config_file)
+                
     __add_config_file("BUILD_DEFAULT", ext_out_file, build_cfg_file)
     log(f"finished writing config_ext file: {ext_out_file.absolute}")
     
     log("copying config_ext to config_generated")
-    ext_out_file.save_as(build_cfg_file, overwrite=True, keep_original=True)
+    build_cfg_file = ext_out_file.save_as(build_cfg_file, overwrite=True, keep_original=True)
+    # end of ext config file
+    
+    # begin os config_generated specific stuff
+    # HAL_CAPS and OS_CAPS definitions
+    caps = parse_arg("caps", "")
+    
+    if caps:
+        log(f"adding CAPS to config_generated: {caps}")
+        
+        caps_text = __header_section_comment("BEGIN CAPS DEFINITIONS")
+        for cap in caps.split(","):
+            caps_text += f"\n#define {cap} 1"
+            
+        caps_text += __header_section_comment("END CAPS DEFINITIONS")
+        build_cfg_file.insert(caps_text, line_index = 2)
+    else:
+        warn("no CAPS specified, skipping CAPS generation")
+    
+    # std includes and defs
+    if len(std_files) == 0:
+        warn(f"port std file does not exist at any path:\n{str.join('  \n', [path(f).absolute for f in search_paths])}")
+    else:
+        log(f"adding std def files to config: {str.join('\n  ', [f.name for f in std_files])}")
+        for std_file in std_files:
+            __add_config_file(f"{std_file.name_without_ext.upper()} DEFS PORT_{port.upper()}", build_cfg_file, std_file, insert=True)
     
     log("gen_build_config_out finished successfully")
 
+def gen_config():
+    op = parse_arg("operation", "all")
+
+    if op == "all" or op == "config_in":
+        gen_cmake_config_in()
+    if op == "all" or op == "config_out":
+        gen_build_config_out()
+
 
 if __name__ == "__main__":
-    app_run(gen_cmake_config_in, 
+    app_run(gen_config, 
             log_file = LOG_DUMP_FILE, 
             err_file = ERR_DUMP_FILE)

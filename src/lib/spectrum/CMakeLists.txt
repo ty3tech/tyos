@@ -18,9 +18,7 @@ list(APPEND impl_sources
 
 t3_create_lib(LIB_PREFIX t3_lib
     IMPL_SOURCES ${impl_sources}
-)
-
-t3_mirrored_link_libraries(${OUT_IMPL_LIB}
+    LINK_LIBS
     t3_shared_fft
     t3_lib_pocketfft 
     t3_lib_kissfft

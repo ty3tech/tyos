@@ -139,7 +139,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         } else {
             switch (datatype) {
                 case DATATYPE_HASHTABLE:
-                    hashtable_size(pvalue);
+                    hashtable_get_size(pvalue);
                 default:
                     container_t *container = (container_t *)pvalue;
                     if (container == NULL) {

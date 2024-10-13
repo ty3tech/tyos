@@ -8,7 +8,7 @@ void hal_io_pin_init(io_pin_t *pin) {
     gpio_config_t io_conf = {};
     io_conf.intr_type = GPIO_INTR_DISABLE;
     
-    // gpio_config()
+    try_raise(gpio_config(&io_conf));
 }
 
 bool hal_io_pin_reserved(pin_number_t pin_num) {

@@ -128,9 +128,6 @@ __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_nu
     // return &self->gpio[pin_num];
 }
 
-__attribute__((weak)) bool hal_board_can_claim_pin(board_t *self, pin_number_t pin_num) {
-    return true;
-}
 
 __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_num) {
     return !hw_claims_is_claimed(&self->gpio.claims, pin_num) 
