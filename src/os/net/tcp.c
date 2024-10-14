@@ -99,7 +99,7 @@ code_t tcp_conn_disconnect(tcp_conn_t *conn) {
 }
 
 code_t tcp_conn_update(tcp_conn_t *conn) {
-    hal_tcp_conn_update(conn);
+    return hal_tcp_conn_update(conn);
 }
 
 void tcp_conn_set_state(tcp_conn_t *conn, tcp_conn_state_t state) {

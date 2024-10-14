@@ -105,7 +105,7 @@ void http_client_init(http_client_t *self) {
 }
 
 code_t http_client_send(http_client_t *self) {
-    hal_http_client_send(self);
+    return hal_http_client_send(self);
 }
 
 code_t http_client_get(http_client_t *self, const char *url) {
@@ -171,7 +171,8 @@ int url_print(url_t url, char *buf) {
     char *query = strlen(url.query) > 0 ? "?" : "";
     char *fragment = strlen(url.fragment) > 0 ? "#" : "";
 
-    return sprintf(buf, "%s://%s:%u%s%s%s%s", scheme, url.host, url.port, url.path, query, url.query, fragment, url.fragment);
+    return sprintf(buf, "%s://%s:%u%s%s%s", 
+        scheme, url.host, url.port, url.path, query, fragment);
 }
 
 code_t url_parse(const char *url, url_t *result) {
@@ -263,7 +264,7 @@ void http_headers_dispose(http_headers_t *self) {
 #define __HEADER_KEY_SIZE 128
 #define __HEADER_VALUE_SIZE 1024
 
-http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
+code_t http_headers_parse(http_headers_t *self, const char *raw) {
     // http_headers_dispose(self);
     // http_headers_init(self);
 
@@ -291,7 +292,7 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
 
         char *colon = strchr(start, ':');
         if (colon == NULL) {
-            return NULL;
+            return error(CODE_PARSE_FAIL, "failed to parse header, no colon found after header starting at char %i", start - raw);
         }
 
         char *name = start;
@@ -336,6 +337,8 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
         __total_header_count++;
         self->count++;
     }
+
+    return CODE_SUCCESS;
 }
 
 char *http_header_get(http_headers_t *self, char *key) {

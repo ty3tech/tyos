@@ -154,6 +154,7 @@ code_t module_update(module_t *self) {
     } else {
         warn("module %x has no update function", self->id);
     }
+    return CODE_UNHANDLED;
 }
 
 code_t module_stop(module_t *self) {

@@ -102,12 +102,12 @@ typedef enum {
 } datatype_t;
 
 
-#define INT16_FMT #CFG_PORT_INT16_FORMAT
-#define UINT16_FMT #CFG_PORT_UINT16_FORMAT
-#define INT32_FMT #CFG_PORT_INT32_FORMAT
-#define UINT32_FMT #CFG_PORT_UINT32_FORMAT
-#define INT64_FMT #CFG_PORT_INT64_FORMAT
-#define UINT64_FMT #CFG_PORT_UINT64_FORMAT
+#define INT16_FMT CFG_PORT_INT16_FORMAT
+#define UINT16_FMT CFG_PORT_UINT16_FORMAT
+#define INT32_FMT CFG_PORT_INT32_FORMAT
+#define UINT32_FMT CFG_PORT_UINT32_FORMAT
+#define INT64_FMT CFG_PORT_INT64_FORMAT
+#define UINT64_FMT CFG_PORT_UINT64_FORMAT
 
 
 // TODO: in use by LWIP lib...
@@ -265,7 +265,7 @@ typedef enum {
 #define SUCCESS (result == CODE_SUCCESS)
 #define FAILURE (result < CODE_SUCCESS)
 #define RETURN_ON_FAILURE if (result < CODE_SUCCESS) return result
-
+#define MSG_ON_FAILURE(msg, ...) if (FAILURE) return error(result, msg, __VA_ARGS__)
 
 typedef enum {
     BIT_ORDER_LSB = 0,

@@ -11,12 +11,12 @@ t3_option(IMPL_DATETIME bool OFF "does port implement datetime struct?")
 t3_option(DEFAULT_UART_TX_PIN int 0 "default UART0 TX pin, normally to use communicating with debugger")
 t3_option(DEFAULT_UART_RX_PIN int 1 "default UART0 RX pin, normally to use communicating with debugger")
 t3_option(ENTRY_POINT_NAME def main "name of the entry point function (i.e. main)")
-t3_option(INT16_FORMAT def hi "string format specifier for type int16_t")
-t3_option(UINT16_FORMAT def hu "string format specifier for type uint16_t")
-t3_option(INT32_FORMAT def i "string format specifier for type int32_t")
-t3_option(UINT32_FORMAT def u "string format specifier for type uint32_t")
-t3_option(INT64_FORMAT def li "string format specifier for type int64_t")
-t3_option(UINT64_FORMAT def lu "string format specifier for type uint64_t")
+t3_option(INT16_FORMAT str "hi" "string format specifier for type int16_t")
+t3_option(UINT16_FORMAT str "hu" "string format specifier for type uint16_t")
+t3_option(INT32_FORMAT str "i" "string format specifier for type int32_t")
+t3_option(UINT32_FORMAT str "u" "string format specifier for type uint32_t")
+t3_option(INT64_FORMAT str "li" "string format specifier for type int64_t")
+t3_option(UINT64_FORMAT str "lu" "string format specifier for type uint64_t")
 
 
 #! SYS !#

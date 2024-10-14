@@ -1,5 +1,6 @@
 #include "t3/ic/displays/frame_buf.h"
 #include "t3/ic/displays/display.h"
+#include "t3/log.h"
 
 
 static byte_t __px_buf[4] = {0,0,0,0};
@@ -265,10 +266,14 @@ static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, 
     frame_buf_t *self = (frame_buf_t *)state;
 
     frame_buf_write_to_display(self, self->display);
+    return NULL;
 }
 
 code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
     code_t result = board_claim_available_dma_ch(board_get_inst(), &self->dma);
+
+    if (FAILURE) return error(result, "failed to claim available dma channel");
+    // MSG_ON_FAILURE("failed to claim available dma channel");
 
     dma_periph_type_t dma_dest_type;
     void *dma_dest;
@@ -291,6 +296,8 @@ code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
     dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size, NULL);
     frame_buf_set_dma(self, self->dma, auto_update);
+
+    return result;
 }
 
 void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) {

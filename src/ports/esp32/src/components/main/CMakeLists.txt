@@ -2,6 +2,26 @@
 include(${CMAKE_CURRENT_LIST_DIR}/../../reqs.cmake)
 
 
+# include(ExternalProject)
+
+# ExternalProject_Add(gtrpal
+#     PREFIX gtrpal
+#     SOURCE_DIR $ENV{GTRPAL_DIR}
+#     # CONFIGURE_COMMAND ""
+#     BUILD_ALWAYS TRUE
+#     BUILD_IN_SOURCE FALSE
+#     # BUILD_COMMAND make CC=${CMAKE_C_COMPILER} libquirc.a
+#     # INSTALL_COMMAND ""
+# )
+
+# add_library(gtrpal STATIC IMPORTED GLOBAL)
+# add_dependencies(gtrpal gtrpal_build)
+# set_target_properties(gtrpal PROPERTIES IMPORTED_LOCATION ${COMPONENT_DIR}/gtrpal/libgtrpal.a)
+# set_target_properties(quirc PROPERTIES INTERFACE_INCLUDE_DIRECTORIES ${COMPONENT_DIR}/gtrpal/lib)
+# set_directory_properties( PROPERTIES ADDITIONAL_CLEAN_FILES "${COMPONENT_DIR}/quirc/libquirc.a")
+
+
+
 idf_component_register(
     SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}
     INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc
@@ -9,10 +29,10 @@ idf_component_register(
 )
 
 
-message("creating prebuilt lib gtrpal_os to link to EXE ${COMPONENT_LIB}")
+# message("creating prebuilt lib gtrpal_os to link to EXE ${COMPONENT_LIB}")
 # add_prebuilt_library(gtrpal_os "libgtrpal.a")
-# target_link_libraries(gtrpal_os PUBLIC gtrpal)
-target_link_libraries(${COMPONENT_LIB} PUBLIC gtrpal)
+# target_link_libraries(gtrpal_os INTERFACE gtrpal)
+# target_link_libraries(${COMPONENT_LIB} PUBLIC gtrpal_os)
 
 # foreach (lib IN LISTS T3_LINK_LIBS)
 #     message("linking lib ${lib} file lib${lib}.a with COMPONENT ${COMPONENT_LIB}")

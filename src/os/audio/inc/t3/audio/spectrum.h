@@ -23,12 +23,13 @@
 #define MAX_VALID_FREQ 5000
 #define SPECTRUM_BUF_SIZE STFT_FRAME_SIZE
 
+typedef float spectral_val_t;
 
 typedef struct {
-    int index;
-    float freq;
-    float abs_pwr;
-    float rel_pwr;
+    int32_t index;
+    spectral_val_t freq;
+    spectral_val_t abs_pwr;
+    spectral_val_t rel_pwr;
 } spectral_freq_t;
 
 typedef enum {

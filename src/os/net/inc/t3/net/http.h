@@ -14,7 +14,7 @@ void http_client_update(http_client_t *self);
 void http_client_reset(http_client_t *self, bool clear_req);
 
 void http_headers_init(http_headers_t *self);
-http_header_t *http_headers_parse(http_headers_t *self, const char *raw);
+code_t http_headers_parse(http_headers_t *self, const char *raw);
 char *http_header_get(http_headers_t *self, char *key);
 void http_header_set(http_headers_t *self, char *key, char *value);
 char *http_headers_print(http_headers_t *self);

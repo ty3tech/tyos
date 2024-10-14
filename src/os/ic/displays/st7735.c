@@ -312,6 +312,7 @@ code_t st7735_set_backlight(st7735_t *self, float value) {
 
 static code_t __st7735_display_set_backlight(display_t *display, float value) {
     // return st7735_set_backlight(display->impl, value);
+    return CODE_UNHANDLED;
 }
 
 // void __st7735_invert_display(st7735_t *self, bool invert) {
@@ -501,7 +502,7 @@ code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *r
         }
     };
 
-    display_init_spi4(display, &display_driver_st7735, spi, dc, rst, &params);
+    display_init_spi4(display, &display_driver_st7735, spi, dc, rst, params);
 
     display->set_rotation = __st7735_display_set_rotation;
 

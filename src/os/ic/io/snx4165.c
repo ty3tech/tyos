@@ -40,6 +40,8 @@ code_t snx4165_init(snx4165_t *self, snx4165_mode_t mode, snx4_chain_len_t chain
     } else {
         return CODE_ERROR;
     }
+
+    return CODE_SUCCESS;
 }
 
 static void __snx4165_pins_load(snx4165_t *self) {

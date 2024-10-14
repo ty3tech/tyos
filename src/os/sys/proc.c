@@ -96,7 +96,7 @@ void proc_monitor(proc_t *self) {
 
     // ensure state is accurate
     self->state = PROC_STATE_STOPPED;
- 
+
     debug("async proc %x on core%i finished", self->id, self->cpu);
 }
 
@@ -151,10 +151,12 @@ __attribute__((weak)) code_t hal_proc_exit(proc_t *self) {
     self->state = PROC_STATE_STOPPED;
 
     debug("proc %x exited with code: %i", self->id, self->retval);
+    return CODE_SUCCESS;
 }
 
 __attribute__((weak)) code_t hal_proc_init(proc_t *self) {
     self->state = PROC_STATE_READY;
+    return CODE_SUCCESS;
 }
 
 __attribute__((weak)) void hal_proc_sleep(proc_t *self, ticks_t ticks) {

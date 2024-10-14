@@ -48,7 +48,13 @@
 			"any": "c",
 			"memory": "c",
 			"future": "c",
-			"istream": "c"
+			"istream": "c",
+			"system_error": "c",
+			"rope": "c",
+			"variant": "c",
+			"cstdio": "c",
+			"typeindex": "c",
+			"typeinfo": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

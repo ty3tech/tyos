@@ -7,6 +7,7 @@
 #include "t3/containers/hashtable.h"
 #include "t3/sys/messages.h"
 #include "t3/time.h"
+#include <string.h>
 
 
 #define MSG_BUF_SIZE 256
@@ -273,7 +274,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
         if (header != __magic_header) {
             return error(CODE_INVALID_DATA, "syscomm message missing or invalid magic header: %x != %x", header, __magic_header);
         }
-    } else if (field->name == "type") {
+    } else if (strcmp(field->name, "type") == 0) {
         syscomm_msg_type_t type = *(syscomm_msg_type_t*)field->pvalue;
         syscomm_msg_def_t *reg = syscomm_msg_get_def(type);
         if (reg == NULL) {
@@ -325,6 +326,7 @@ static void *__on_async_read_field(event_t *event, void *sender, void *args, voi
         // cancel serializer rx_job?
         serializer_cancel_job(serializer, &__msg_serializer.rx_job);
     }
+    return NULL;
 }
 
 static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
@@ -350,6 +352,7 @@ static void *__on_syscomm_irq_rx(event_t *event, void *sender, void *args) {
     __syscomm_msg_deserialize_async(&__msg_serializer);
     // syscomm_receive(&sys.comm);
     // irq_enable(sys.comm.recv->irq_rx);
+    return NULL;
 }
 
 static void *__on_serializer_job_finished(event_t *event, void *sender, void *args, void *state) {
@@ -383,6 +386,7 @@ static void *__on_serializer_job_finished(event_t *event, void *sender, void *ar
     debug("serializer rx_job finished, job_id=%i, msg_id=%i, msg_type=%s", serializer->rx_job.id, msg->id, syscomm_msg_name(msg->type));
     // syscomm_msg_received(&sys.comm, msg);
     serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
+    return NULL;
 }
 
 void syscomm_init(syscomm_t *comm) {
@@ -421,6 +425,7 @@ static void *__on_syscomm_stream_tx(event_t *event, void *sender, void *args, vo
 static void *__on_syscomm_stream_error(event_t *event, void *sender, void *args, void *state) {
     stream_t *stream = sender;
     syscomm_t *comm = stream->impl;
+    return NULL;
 }
 
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {

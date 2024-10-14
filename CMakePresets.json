@@ -40,6 +40,7 @@
             "name": "esp32",
             "inherits": "default",
             "hidden": true,
+            "binaryDir": "${sourceDir}/build/gtrpal",
             "cacheVariables": {
                 "HAL_TARGET": "esp32",
             },

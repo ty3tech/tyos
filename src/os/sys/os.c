@@ -207,7 +207,6 @@ code_t os_init(proc_handler_t main_exit) {
     // init memory tracking
     mem_update_frame(0);
 
-    code_t result = CODE_SUCCESS;
     sys.state = OS_STATE_STARTING;
     sys.id = SYSENV;
 

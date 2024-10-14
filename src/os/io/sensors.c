@@ -16,12 +16,12 @@ static void __reset_state(sensor_state_t *state) {
     state->activated_ticks = 0;
 }
 
-static void __reset_config(sensor_config_t *config) {
-    config->trigger_pin = NULL;
-    config->use_irq = false;
-    config->deactivate_delay = 0;
-    config->activate_delay = 0;
-}
+// static void __reset_config(sensor_config_t *config) {
+//     config->trigger_pin = NULL;
+//     config->use_irq = false;
+//     config->deactivate_delay = 0;
+//     config->activate_delay = 0;
+// }
 
 static void __reset_sensor(sensor_t *self) {
     __reset_state(&self->state);

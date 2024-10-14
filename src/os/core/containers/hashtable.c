@@ -653,11 +653,11 @@ void **hashtable_get_values(hashtable_t *table) {
 }
 
 
-size_t hashtable_get_len(hashtable_t *ht) {
+len_t hashtable_get_count(hashtable_t *ht) {
     return ht->length;
 }
 
-size_t hashtable_get_size(hashtable_t *ht) {
+len_t hashtable_get_size(hashtable_t *ht) {
     return ht->capacity * sizeof(hashtable_entry);
 }
 

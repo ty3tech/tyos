@@ -205,7 +205,7 @@ void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
     }
 
     uint8_t lb = (LATCH_BYTE << 7) | (channel << 5) | (MODE_TONE << 4) | (n & 0b00001111);
-    uint8_t db = (n >> 4) & 0b00111111 | (DATA_BYTE << 7); // Unnecessary but demonstrates the data byte placement.
+    uint8_t db = ((n >> 4) & 0b00111111) | (DATA_BYTE << 7); // Unnecessary but demonstrates the data byte placement.
 
     write_next_byte(self, lb);
     write_next_byte(self, db);
