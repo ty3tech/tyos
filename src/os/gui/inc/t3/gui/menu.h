@@ -12,7 +12,7 @@ typedef struct __menu_item {
     int index;
     struct __menu_item *parent;
     struct __menu_item **children;
-    char child_count;
+    slen_t child_count;
     menu_action_t action;
     void *impl;
 } menu_item_t;

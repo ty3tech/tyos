@@ -140,6 +140,7 @@ code_t event_manager_remove_event(event_manager_t *self, void *id) {
     }
     if (hashtable_remove(&self->events, id) == CODE_SUCCESS) {
         self->count--;
+        return CODE_SUCCESS;
     } else {
         return error(CODE_KEY_NOT_FOUND, "event_manager_remove_event failed to find event for id %p", id);
     }

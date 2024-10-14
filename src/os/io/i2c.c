@@ -1,12 +1,15 @@
 #include "t3/io/i2c.h"
 
 
+i2c_config_t i2c_default_config(inst_num_t inst_num);
+
+
 __attribute__((weak)) i2c_config_t hal_i2c_default_config(inst_num_t inst_num) {
     return i2c_default_config(inst_num);
 }
 
 i2c_config_t i2c_default_config(inst_num_t inst_num) {
-    i2c_config_t config = {
+    return (i2c_config_t){
         .baudrate = 100000,
         .flags = I2C_FLAG_NONE
     };
@@ -33,7 +36,6 @@ void i2c_init_inst(i2c_t *self, inst_num_t inst_num) {
 }
 
 void i2c_deinit_inst(i2c_t *self);
-i2c_config_t i2c_default_config(inst_num_t inst_num);
 
 
 code_t i2c_activate(i2c_t *self, io_pin_t *scl, io_pin_t *sda) {
@@ -41,6 +43,7 @@ code_t i2c_activate(i2c_t *self, io_pin_t *scl, io_pin_t *sda) {
     self->sda = sda;
     hal_i2c_activate(self);
     self->status = I2C_STATUS_ACTIVATED;
+    return CODE_SUCCESS;
 }
 
 code_t i2c_reconfigure(i2c_t *self) {

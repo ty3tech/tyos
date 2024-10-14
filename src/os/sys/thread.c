@@ -1,3 +1,6 @@
+#if CFG_SYS_THREADING_ENABLED
+
+
 #include "t3/sys/thread.h"
 #include "t3/sys/os.h"
 
@@ -228,6 +231,8 @@ code_t thread_enqueue_work_item(thread_t *self, void(*work_handler_t)(void *args
     if (self->current_work_item == NULL) {
         self->current_work_item = item;
     }
+
+    return CODE_SUCCESS;
 }
 
 thread_t *thread_current() {
@@ -249,3 +254,5 @@ void thread_dispose(thread_t *self) {
     self->current_work_item = NULL;
 }
 
+
+#endif

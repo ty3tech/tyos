@@ -3,7 +3,7 @@
 // https://git.launchpad.net/hashit
 
 
-#include "common.h"
+#include "t3_common.h"
 #include "t3/containers/core.h"
 // #include "t3/lib/common/hash_common.h"
 // #include CFG_USR_IMPL_HASHTABLE_INC
@@ -90,12 +90,12 @@ extern bool hashtable_is_initialized(hashtable_t *self);
 extern code_t hashtable_insert(hashtable_t *self, void *key, void *value);
 extern code_t hashtable_replace(hashtable_t *self, void *key, void *value);
 extern code_t hashtable_set(hashtable_t *self, void *key, void *value);
-extern int hashtable_remove(hashtable_t *self, void *key);
+extern code_t hashtable_remove(hashtable_t *self, void *key);
 extern void *hashtable_get(hashtable_t *self, void *key);
 extern bool hashtable_contains_key(hashtable_t *self, void *key);
 extern bool hashtable_try_get(hashtable_t *self, void *key, void **value);
-extern int hashtable_dispose(hashtable_t *self);
-extern int hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable);
+extern code_t hashtable_dispose(hashtable_t *self);
+extern code_t hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable);
 /* Accesors */
 extern void **hashtable_get_keys(hashtable_t *self);
 extern void **hashtable_get_values(hashtable_t *self);

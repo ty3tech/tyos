@@ -75,7 +75,8 @@ int spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t le
 }
 
 int spi_write(spi_t *self, uint8_t *buf, size_t len) {
-    hal_spi_write(self, buf, len);
+    return hal_spi_write(self, buf, len);
+
 }
 
 void spi_dispose(spi_t *self) {

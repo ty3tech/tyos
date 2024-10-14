@@ -129,6 +129,9 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                 } else {
                     return sizeof(str_dbl_t*);
                 }
+            default:
+                error(CODE_INVALID_DATATYPE, "datatype_get_size: invalid string datatype=%i", datatype);
+                return 0;
         }
     } else if (datatype_is_ptr(datatype)) {
         return sizeof(void *);
@@ -139,7 +142,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         } else {
             switch (datatype) {
                 case DATATYPE_HASHTABLE:
-                    hashtable_get_size(pvalue);
+                    return hashtable_get_size(pvalue);
                 default:
                     container_t *container = (container_t *)pvalue;
                     if (container == NULL) {
@@ -156,6 +159,9 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         warn("unknown or unimplemented datatype: %i", datatype);
         return size_hint;
     }
+
+    warn("datatype_get_size: unhandled datatype=%i", datatype);
+    return 0;
 }
 
 len_t datatype_get_len(datatype_t len_datatype, void *plen_value) {
@@ -206,16 +212,15 @@ int datatype_compare(datatype_t datatype, void *a, void *b) {
             // is there a better way to compare double strings?
             len_t i = 0;
             len_t a_len = 0, b_len = 0;
-            bool a_term = false, b_term = false;
 
             str_dbl_t *a_str = (str_dbl_t *)a;
             str_dbl_t *b_str = (str_dbl_t *)b;
 
             for (i = 0; i < MAX_STRING_SIZE; i++) {
-                if ((a_str + a_len) != NULL) {
+                if (*(a_str + a_len) != 0) {
                     a_len++;
                 }
-                if ((b_str + b_len) != NULL) {
+                if (*(b_str + b_len) != 0) {
                     b_len++;
                 }
 
@@ -257,6 +262,8 @@ int datatype_compare(datatype_t datatype, void *a, void *b) {
     }
 }
 
+#define INT64_FORMAT "%lli"
+
 // TODO: maybe make a global scratchpad buffer for this? we have several places using their own local buffers
 static char __strbuf[32] = {0};
 // WARNING: this function uses a static buffer to store the string representation of the value
@@ -271,36 +278,36 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
         case DATATYPE_INT8:
             return (char[]) { *(signed char *)pvalue, '\0' };
         case DATATYPE_INT16:
-            sprintf(__strbuf, "%i", *(signed short *)pvalue);
+            sprintf(__strbuf, "%hi", *(short *)pvalue);
             return __strbuf;
         case DATATYPE_INT32:
         case DATATYPE_INT:
-            sprintf(__strbuf, "%i", *(signed int *)pvalue);
+            sprintf(__strbuf, "%i", *(int *)pvalue);
             return __strbuf;
         case DATATYPE_INT64:
-            sprintf(__strbuf, "%li", *(signed long long *)pvalue);
+            sprintf(__strbuf, "%li", *(long *)pvalue);
             return __strbuf;
         case DATATYPE_UINT8:
         case DATATYPE_LEN8:
             return (char[]) { *(unsigned char *)pvalue, '\0' };
         case DATATYPE_UINT16:
         case DATATYPE_LEN16:
-            sprintf(__strbuf, "%i", *(unsigned short *)pvalue);
+            sprintf(__strbuf, "%hu", *(unsigned short *)pvalue);
             return __strbuf;
         case DATATYPE_UINT32:
         case DATATYPE_LEN32:
         case DATATYPE_UINT:
-            sprintf(__strbuf, "%i", *(unsigned int *)pvalue);
+            sprintf(__strbuf, "%u", *(unsigned int *)pvalue);
             return __strbuf;
         case DATATYPE_UINT64:
         case DATATYPE_LEN64:
-            sprintf(__strbuf, "%li", *(unsigned long long *)pvalue);
+            sprintf(__strbuf, "%lu", *(unsigned long *)pvalue);
             return __strbuf;
         case DATATYPE_FLOAT32:
             sprintf(__strbuf, "%f", *(float *)pvalue);
             return __strbuf;
         case DATATYPE_FLOAT64:
-            sprintf(__strbuf, "%lf", *(float *)pvalue);
+            sprintf(__strbuf, "%lf", *(double *)pvalue);
             return __strbuf;
         case DATATYPE_PTR:
             sprintf(__strbuf, "*0x%p", pvalue);
@@ -748,7 +755,6 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
         divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
         len_t ypos = divmod.quotient;
         len_t xpos = divmod.remainder;
-        len_t remain = size;
         len_t buf_pos = (ypos * self->selection.width) + self->selection.bounds.xoffset + xpos;
         len_t val_pos = 0;
         len_t xremain = self->selection.bounds.width - xpos;
@@ -890,7 +896,6 @@ len_t __bin_stream_read_to_end(stream_t *stream, bytes_t *dest) {
         stream->state = STREAM_STATE_READING;
         // TODO: return a copy of the data?
         // byte_t *data = bytes_view(reader->data, reader->pos, reader->len)->buf;
-        byte_t *data = reader->data->buf;
         len_t len = bytes_copy(dest, reader->data, 0, reader->len);
         stream->state = STREAM_STATE_IDLE;
         return len;
@@ -953,14 +958,14 @@ static void __bin_stream_dispose(void *impl) {
     tfree(stream);
 }
 
-static code_t __bin_stream_seek(stream_t *stream, len_t pos, void *pout) {
+static code_t __bin_stream_seek(stream_t *stream, len_t pos, void **pout) {
     bin_reader_t *reader = stream->input;
     if (reader != NULL) {
         if (reader->len <= pos) {
             return CODE_OVERFLOW;
         }
         reader->pos = pos;
-        pout = reader->data->buf + pos;
+        *pout = reader->data->buf + pos;
         return CODE_SUCCESS;
     } else {
         return CODE_INVALID_ACTION;
@@ -990,7 +995,7 @@ stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, b
     return stream;
 }
 
-void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+void bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
     bin_reader_t *reader;
     bin_writer_t *writer;
 
@@ -1048,7 +1053,7 @@ void bin_stream_change_buffers(stream_t *stream, bytes_t *read_or_shared_buf, by
     bin_writer_init(writer, write_or_null_buf, 0, bounds_behavior);
 }
 
-void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
+void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
     stream_init(stream);
     stream->input = reader;
     stream->output = writer;
@@ -1064,7 +1069,7 @@ void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_w
     stream->state = STREAM_STATE_INITIALIZED;
 }
 
-void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
+void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
     if (rbuf->reader.bounds_behavior != rbuf->writer.bounds_behavior) {
         error(CODE_INVALID_PARAM, "bin_stream_init_from_rbuf: reader bounds_behavior=%i != writer bounds_behavior=%i", rbuf->reader.bounds_behavior, rbuf->writer.bounds_behavior);
     }

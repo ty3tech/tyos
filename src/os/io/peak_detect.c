@@ -1,4 +1,4 @@
-#if OS_CAPS_IO_PEAK_DETECT
+#if OS_CAPS_AUDIO_PEAK_DETECT
 
 #include "t3/io/peak_detect.h"
 
@@ -127,7 +127,7 @@ void peak_detect_update(peak_detector_t *self) {
 #endif
                 }
             } else {
-                printf("!![%i] INVALID TRANS: HIGH[%0.2f] -> LOW[%0.2f], ERROR: no high peak!\n", self->count, self->max, self->cur);
+                printf("!![%"UINT32_FMT"] INVALID TRANS: HIGH[%0.2f] -> LOW[%0.2f], ERROR: no high peak!\n", self->count, self->max, self->cur);
             }
         } else if (self->dir == -1 && self->cur > THRESH_HIGH) {
             // transition from low to high, track current low peak
@@ -163,7 +163,7 @@ void peak_detect_update(peak_detector_t *self) {
 #endif
                 }
             } else {
-                printf("!![%i] INVALID TRANS: LOW[%0.2f] -> HIGH[%0.2f], ERROR: no low valley!\n", self->count, self->min, self->max);
+                printf("!!["UINT32_FMT"] INVALID TRANS: LOW[%0.2f] -> HIGH[%0.2f], ERROR: no low valley!\n", self->count, self->min, self->max);
             }
         }
 

@@ -37,9 +37,9 @@ static linked_item_t *__linklist_remove_head(linklist_t *list) {
     return __linklist_remove_item(list, list->head);
 }
 
-static linked_item_t *__linklist_remove_tail(linklist_t *list) {
-    return __linklist_remove_item(list, list->tail);
-}
+// static linked_item_t *__linklist_remove_tail(linklist_t *list) {
+//     return __linklist_remove_item(list, list->tail);
+// }
 
 static void __linklist_append_empty(linklist_t *list, linked_item_t *item) {
     __linked_item_reset(item);
@@ -363,7 +363,7 @@ container_size_tr linklist_clear(linklist_t *list) {
     container_size_tr count = 0;
 
     while (list->head != NULL) {
-        linked_item_t *item = __linklist_remove_head(list);
+        __linklist_remove_head(list);
         count++;
     }
     

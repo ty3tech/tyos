@@ -1,3 +1,6 @@
+#if CFG_USR_ACTORS_ENABLED
+
+
 #include "t3/sys/actors.h"
 #include "t3/io/board.h"
 #include "t3/io/irq.h"
@@ -11,8 +14,8 @@
 
 static slen_t __queue_count = 0;
 static actor_queue_t __queues[CFG_INIT_ACTOR_QUEUE_COUNT];
-static slen_t __actor_count = 0;
-static actor_t *__actors = NULL;
+// static slen_t __actor_count = 0;
+// static actor_t *__actors = NULL;
 static pool_t __msg_pool;
 static actor_msg_t *__messages;
 static hashtable_t __queue_src_map;
@@ -248,7 +251,6 @@ actor_msg_t *actor_msg_compose() {
 
 
 //======== INITIALIZATION ==================
-#if CFG_USR_ACTORS_ENABLED
 static void __init_actors() {
     debug("initializing actors");
     

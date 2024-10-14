@@ -8,7 +8,7 @@
 #define __SERIALIZER_SIZE_DATATYPE DATATYPE_UINT32
 #define SERIALIZER_HEADER_SIZE 4
 
-static const char NULL_TERM = '\0';
+// static const char NULL_TERM = '\0';
 static idgen_t __idgen = {0};
 
 static code_t __validate_code(serializer_t *self, code_t code) {
@@ -139,11 +139,11 @@ len_t serialized_fields_size(serialized_fields_t *fields) {
     datatype_len_t next_len = { .len_type = DATATYPE_NULL, .len_data = NULL };
 
     for (int i = 0; i < fields->count; i++) {
-        len_t len = fields->fields[i].len;
+        // len_t len = fields->fields[i].len;
         bool is_array = false;
         
         if (next_len.len_type != DATATYPE_NULL) {
-            len = datatype_get_len(next_len.len_type, next_len.len_data);
+            datatype_get_len(next_len.len_type, next_len.len_data);
             next_len.len_type = DATATYPE_NULL;
             next_len.len_data = NULL;
             is_array = true;
@@ -271,7 +271,8 @@ code_t serializer_begin_write_obj(serializer_t *self, runtime_obj_t *runtime_obj
 code_t serializer_begin_write(serializer_t *self, len_t size) {
     if (self->writer == NULL) {
         return error(CODE_NULL_REF, "serializer[%i].begin_write: ERROR: writer is NULL", self->tx_job.id);
-    } else if (self->reader->cfg.caps & STREAM_CAPS_WRITE == 0) {
+    // } else if (self->reader->cfg.caps & STREAM_CAPS_WRITE == 0) {
+    } else if (!has_flags(self->reader->cfg.caps, STREAM_CAPS_WRITE)) {
         return error(CODE_INVALID_ACTION, "serializer[%i].begin_write: ERROR: write operations not supported", self->tx_job.id);
     } else if (!__can_begin_operation(self)) {
         return error(CODE_INVALID_STATE, "serializer[%i].begin_write: invalid state=%i", self->tx_job.id, self->state);
@@ -401,7 +402,7 @@ code_t serializer_write_field(serializer_t *self, serialized_field_t *field) {
 }
 
 code_t serializer_write_fields(serializer_t *self, serialized_fields_t *fields) {
-    code_t result;
+    code_t result = CODE_SUCCESS;
     for (int i = 0; i < fields->count; i++) {
         result = serializer_write_field(self, &fields->fields[i]);
         
@@ -454,7 +455,7 @@ static code_t __serializer_read_available(serializer_t *self) {
         }
     }
 
-    code_t result;
+    code_t result = CODE_SUCCESS;
 
     if (self->rx_job.size > 0 && self->rx_job.pos >= self->rx_job.size) {
         warn("serializer[%i].read_available: already at end of data, pos=%i, size=%i", self->rx_job.id, self->rx_job.pos, self->rx_job.size);
@@ -468,7 +469,7 @@ static code_t __serializer_read_available(serializer_t *self) {
         if (self->rx_job.pos >= sizeof(self->rx_job.size)) {
             // we've already read the overall rx_job size, now we're reading the data
             if (cur_field == NULL) {
-begin_field:
+// begin_field:
                 cur_field = self->rx_job.job_fields->fields[self->rx_job.job_fields->cur_field_index];
                 if (cur_field == NULL) {
                     return error(CODE_NULL_REF, "serializer[%i].read_available: ERROR: cur_field is NULL", self->rx_job.id);
@@ -505,7 +506,7 @@ begin_field:
                     }
 
                     if (cur_field->type == DATATYPE_STRING) {
-begin_string:
+// begin_string:
                         // read the length of the string
                         byte_t len;
                         result = self->reader->read_byte(self->reader, &len);
@@ -718,10 +719,10 @@ finish:
     return result;
 }
 
-static void __serializer_rx_irq_handler(void *sender, void *arg) {
-    serializer_t *self = (serializer_t*)arg;
-    __serializer_read_available(self);
-}
+// static void __serializer_rx_irq_handler(void *sender, void *arg) {
+//     serializer_t *self = (serializer_t*)arg;
+//     __serializer_read_available(self);
+// }
 
 static code_t __serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
     if (self->state != SERIALIZER_STATE_READ && self->state != SERIALIZER_STATE_BEGIN_READ) {
@@ -763,7 +764,8 @@ code_t serializer_begin_read_obj(serializer_t *self, runtime_obj_t *runtime_obj)
 code_t serializer_begin_read(serializer_t *self) {
     if (self->reader == NULL) {
         return error(CODE_NULL_REF, "serializer[%i].begin_read: ERROR: reader is NULL", self->rx_job.id);
-    } else if (self->reader->cfg.caps & STREAM_CAPS_READ == 0) {
+    } else if (!has_flags(self->reader->cfg.caps, STREAM_CAPS_READ)) {
+    // } else if (self->reader->cfg.caps & STREAM_CAPS_READ == 0) {
         return error(CODE_INVALID_ACTION, "serializer[%i].begin_read: ERROR: read operations not supported", self->rx_job.id);
     } else if (!__can_begin_operation(self)) {
         return error(CODE_INVALID_STATE, "serializer[%i].begin_read: invalid state=%i", self->rx_job.id, self->state);
@@ -798,6 +800,8 @@ code_t serializer_continue_read(serializer_t *self) {
 }
 
 code_t serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
+    code_t result = CODE_SUCCESS;
+
     if (self->is_async) {
         warn("serializer[%i].read: WARNING: serializer_read async mode not supported, will result in memory leak", self->rx_job.id);
         serialized_field_t *field = talloc(sizeof(serialized_field_t));
@@ -816,8 +820,7 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
 
     if (size > 0) {
         if (dt_size != size) {
-            error(CODE_ERROR, "serializer[%i].read: ERROR: datatype size mismatch: %i != %i, field=%s, pvalue=0x%x", self->rx_job.id, dt_size, size, field_name, pvalue);
-            return CODE_ERROR;
+            return error(CODE_ERROR, "serializer[%i].read: ERROR: datatype size mismatch: %i != %i, field=%s, pvalue=0x%x", self->rx_job.id, dt_size, size, field_name, pvalue);
         }
 
         if (self->rx_job.job_fields->next_len.len_type != DATATYPE_NULL) {
@@ -829,7 +832,7 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
             debug("calculated size %i for field %s based on len=%i, member_size=%i", size, field_name, dt_len, member_size);
         }
         
-        code_t result = __serializer_read(self, field_name, datatype, pvalue, size);
+        result = __serializer_read(self, field_name, datatype, pvalue, size);
 
         if (datatype_is_len(datatype)) {
             // write the length of the following data
@@ -839,6 +842,7 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
         // TODO: non-primitive types
         return CODE_UNIMPLEMENTED;
     }
+    return result;
 }
 
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
@@ -869,10 +873,10 @@ code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
 
                         return result;
                     } else {
-                        error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but fields is NULL", self->rx_job.id, field->name);
+                        return error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but fields is NULL", self->rx_job.id, field->name);
                     }
                 } else {
-                    error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but serializable is NULL", self->rx_job.id, field->name);
+                    return error(CODE_NULL_REF, "serializer[%i].read_field: ERROR: field %s is OBJECT type but serializable is NULL", self->rx_job.id, field->name);
                 }
             } else {
                 info("serializer[%i].read_field: skipping NULL object field=%s", self->rx_job.id, field->name);
@@ -881,10 +885,11 @@ code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
             return serializer_read(self, field->name, field->type, field->pvalue, field->size);
         }
     }
+    return CODE_SUCCESS;
 }
 
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
-    code_t result;
+    code_t result = CODE_SUCCESS;
     len_t start = self->rx_job.job_fields->count;
     
     if (self->is_async) {

@@ -8,13 +8,13 @@
 
 #define E 10
 // TODO: use 128bit calls and cache buffer of unused?
-static uint8_t __rpnt = 2;
-static uint64_t __rbuff;
+// static uint8_t __rpnt = 2;
+// static uint64_t __rbuff;
 
-static void __refill_buff() {
-    __rbuff = hal_rand64();
-    __rpnt = 0;
-}
+// static void __refill_buff() {
+//     __rbuff = hal_rand64();
+//     __rpnt = 0;
+// }
 
 uint16_t rand8() {
     return rand32() & 0xff;

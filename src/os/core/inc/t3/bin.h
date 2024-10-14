@@ -99,9 +99,9 @@ code_t bin_fill(bin_writer_t *self, byte_t *pattern, len_t pattern_size, len_t t
 code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_size);
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool async);
-void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
-void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior);
-void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
+void bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
+void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior);
+void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
 void bin_stream_change_buffers(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
 void bin_stream_dispose(stream_t *stream, bool keep_stream);
 

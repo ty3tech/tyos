@@ -24,7 +24,7 @@ void hw_claims_reset(hw_claims_t *self) {
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out) {
     for (inst_num_t i = self->min_allowed; i < self->max_allowed; i++) {
         if (hw_claims_try(self, i, true)) {
-            claim_out = &i;
+            *claim_out = i;
             return CODE_SUCCESS;
         }
     }

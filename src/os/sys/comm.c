@@ -32,14 +32,16 @@ typedef struct __syscomm_msg_queue {
 } syscomm_msg_queue_t;
 
 static hashtable_t __syscomm_msg_reg = {0};
-static hashtable_t __syscomm_msg_handlers = {0};
-static hashtable_t __sent_msgs = {0};
+// static hashtable_t __syscomm_msg_handlers = {0};
+// static hashtable_t __sent_msgs = {0};
 static syscomm_msg_t __receive_head = {0};
 static syscomm_msg_ack_t __ack = {0};
 static serializer_t __msg_serializer = {0};
 static idgen_t __idgen = {0};
-static syscomm_msg_id_t __last_rx_id = 0;
+// static syscomm_msg_id_t __last_rx_id = 0;
+#if CFG_SYS_SYSCOMM_REQUIRE_ACKS
 static syscomm_msg_id_t __last_ack_id = 0;
+#endif
 static syscomm_msg_queue_t *__tx_queue = NULL;
 static syscomm_msg_queue_t *__rx_queue = NULL;
 static runtime_obj_t __rx_runtime_obj = {0};
@@ -332,7 +334,7 @@ static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
         syscomm_msg_t *msg = serializer_get_obj(serializer, MSG_START_OFFSET);
 
         __syscomm_msg_reset(msg);
- 
+
         if (!__validate(serializer_begin_read(serializer)) ||
             !__validate(serializer_read_field(serializer, &__msg_header_field)) ||
             !__validate(serializer_read_fields(serializer, __syscomm_msg_get_fields(msg)))) {
@@ -760,7 +762,7 @@ __attribute__((weak)) void *syscomm_error_msg_handler(syscomm_msg_t *msg, code_t
 __attribute__((weak)) code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg) {
     debug("syscomm_msg[%i], type=%s received", msg->id, syscomm_msg_name(msg->type));
 
-#ifdef REQUIRE_ACKS
+#if CFG_SYS_SYSCOMM_REQUIRE_ACKS
     if (msg->type == SYSCOMM_MSG_ACK) {
         syscomm_msg_ack_t *ack = (syscomm_msg_ack_t*)msg;
         debug("received ack message, ack_msg_id=%i", ack->ack_msg_id);

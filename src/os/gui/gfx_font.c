@@ -393,7 +393,7 @@ size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, p
         uint8_t w = glyph->width, h = glyph->height;
 
         if ((w > 0) && (h > 0)) { // bitmap available
-            int16_t xo = glyph->xOffset;
+            // int16_t xo = glyph->xOffset;
             size.width += glyph->xAdvance * (int16_t)size_factor;
             size.height = max16(size.height, (int16_t)size_factor * self->yadvance);
         }

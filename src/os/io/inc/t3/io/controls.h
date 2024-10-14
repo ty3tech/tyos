@@ -105,7 +105,7 @@ typedef struct __rot_ctrl {
     event_t on_rotate;
 } rot_ctrl_t;
 
-typedef void(*ctrl_irq_callbak_d)(ctrl_t *ctrl, uint32_t event_mask);
+typedef code_t(*ctrl_irq_callbak_d)(ctrl_t *ctrl, uint32_t event_mask);
 
 typedef struct {
     ctrl_t *ctrl;

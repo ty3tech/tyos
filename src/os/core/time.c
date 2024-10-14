@@ -1,6 +1,6 @@
 #if OS_CAPS_CORE_TIME
 
-#include "common.h"
+#include "t3_common.h"
 #include "t3/time.h"
 #include "t3/math.h"
 #include "t3/log.h"
@@ -292,22 +292,24 @@ time_base_t stopwatch_now(stopwatch_t *self) {
 
 
 
-static ticks_t __async_alarm_callback(id32_t id, void *state) {
-    async_alarm_t *self = state;
+// static ticks_t __async_alarm_callback(id32_t id, void *state) {
+//     async_alarm_t *self = state;
 
-    if (self->callback != NULL) {
-        ticks_t repeat = self->callback(self);
+//     if (self->callback != NULL) {
+//         ticks_t repeat = self->callback(self);
 
-        if (repeat != 0) {
-            return repeat;
-        }
-    } else {
-        error(CODE_NULL_REF, "async_alarm[%u]: callback is NULL", self->id);
-    }
+//         if (repeat != 0) {
+//             return repeat;
+//         }
+//     } else {
+//         error(CODE_NULL_REF, "async_alarm[%u]: callback is NULL", self->id);
+//     }
 
-    self->id = 0;
-    return 0;
-}
+//     self->id = 0;
+//     return 0;
+// }
+
+IDGEN_CREATE(async_alarm);
 
 //======== ASYNC_ALARM ========//
 void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state) {
@@ -316,6 +318,9 @@ void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void
     self->id = INST_NUM_INVALID;
     self->impl = NULL;
     hal_async_alarm_init(self);
+    if (self->id == INST_NUM_INVALID) {
+        self->id = IDGEN_NEXT(async_alarm);
+    }
 }
 
 code_t async_alarm_set(async_alarm_t *self, ticks_t abs_time) {

@@ -11,6 +11,12 @@ t3_option(IMPL_DATETIME bool OFF "does port implement datetime struct?")
 t3_option(DEFAULT_UART_TX_PIN int 0 "default UART0 TX pin, normally to use communicating with debugger")
 t3_option(DEFAULT_UART_RX_PIN int 1 "default UART0 RX pin, normally to use communicating with debugger")
 t3_option(ENTRY_POINT_NAME def main "name of the entry point function (i.e. main)")
+t3_option(INT16_FORMAT def hi "string format specifier for type int16_t")
+t3_option(UINT16_FORMAT def hu "string format specifier for type uint16_t")
+t3_option(INT32_FORMAT def i "string format specifier for type int32_t")
+t3_option(UINT32_FORMAT def u "string format specifier for type uint32_t")
+t3_option(INT64_FORMAT def li "string format specifier for type int64_t")
+t3_option(UINT64_FORMAT def lu "string format specifier for type uint64_t")
 
 
 #! SYS !#
@@ -20,8 +26,10 @@ t3_option(FLASH_TOTAL int "(1024 * 256)")
 t3_option(UPDATE_INTERVAL_MS int 10)
 t3_option(SYSTICK_ENABLED bool OFF)
 t3_option(SYSCOMM_ENABLED bool OFF)
+t3_option(SYSCOMM_REQUIRE_ACKS bool OFF)
 t3_option(BYTE_ORDER enum.byte_order_t BYTE_ORDER_LSB "the native byte order of the system")
 t3_option(BIT_ORDER enum.bit_order_t BIT_ORDER_LSB "the native bit order of the system")
+t3_option(THREADING_ENABLED bool OFF)
 
 
 #! USR !#

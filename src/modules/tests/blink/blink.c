@@ -4,7 +4,6 @@
 
 
 static time_base_t elapsed = 0;
-static bool is_on = false;
 
 
 code_t blink_get_streams(stream_t **send, stream_t **recv) {

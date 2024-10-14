@@ -17,7 +17,7 @@ const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
 // TODO: log_stream implementation to read/write log from streams
 
 static bool __logging_initialized = false;
-static byte_t __def_log_buffer[LOG_DEF_BUFFER_SIZE];
+static char __def_log_buffer[LOG_DEF_BUFFER_SIZE];
 log_writer_t def_log = { 
     .sev_thresh = DEF_LOG_SEVERITY, 
     .assert_on_crit = true, 
@@ -26,8 +26,8 @@ log_writer_t def_log = {
     .log_timestamp = false,
     .indent = 0,
     .log_counter = 0,
-    .on_before_write = {0},
-    .on_write = {0},
+    .on_before_write = {},
+    .on_write = {},
     .prefix = NULL
 };
 
@@ -119,7 +119,7 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     }
 
     int pbuf = 0;
-    byte_t buf[LOG_DEF_BUFFER_SIZE];
+    char buf[LOG_DEF_BUFFER_SIZE];
 
     for (int i = 0; i < log->indent; i++) {
         sprintf(buf + pbuf, LOG_INDENT_CHARS);

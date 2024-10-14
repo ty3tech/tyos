@@ -1,7 +1,7 @@
 #pragma once
 
 
-#include "common.h"
+#include "t3_common.h"
 #include "t3/containers/core.h"
 
 
@@ -17,7 +17,7 @@ typedef struct {
 
 extern code_t array_init(array_t *self, datatype_t datatype, void **init_values, len_t init_count);
 extern void *array_get(array_t *self, len_t index);
-extern bool array_try_get(array_t *self, len_t index, void *out_value);
+extern bool array_try_get(array_t *self, len_t index, void **out_value);
 extern code_t array_set(array_t *self, len_t index, void *value);
 extern code_t array_resize(array_t *self, len_t new_count);
 extern array_t *array_slice(array_t *self, len_t slices[]);

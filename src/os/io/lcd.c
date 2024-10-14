@@ -262,7 +262,6 @@ void lcd_insert(lcd_t *self, unsigned char row, unsigned char col, char *str, bo
     if (overwrite) {
         lcd_append(self, str);
     } else {
-        size_t len = strlen(str);
         int remain = (LCD_STORE_LEN - self->state.cursor_pos) - strlen(str);
         if (remain > 0) {
             // strlcpy(self->state.text[self->state.cursor_pos] + remain, self->state.text[self->state.cursor_pos], remain);

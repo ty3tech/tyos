@@ -20,6 +20,7 @@ void menu_item_init(menu_item_t *self, char *title, menu_action_t action) {
 
 menu_item_t *menu_item_create_child_at(menu_item_t *self, int index, char *title, menu_action_t action) {
     // TODO: implement
+    return NULL;
 }
 
 menu_item_t *menu_item_create_child(menu_item_t *self, char *title, menu_action_t action) {
@@ -66,6 +67,7 @@ code_t menu_item_insert_child(menu_item_t *self, menu_item_t *child, int index) 
 
 menu_item_t *menu_item_remove_child_at(menu_item_t *self, int index) {
     // TODO: implement
+    return NULL;
 }
 
 code_t menu_item_remove_child(menu_item_t *self, menu_item_t *child) {
@@ -112,6 +114,7 @@ code_t menu_item_invoke(menu_item_t *self, menu_state_t *menu_state) {
     } else {
         return error(CODE_INVALID_ACTION, "Menu item '%s' has no action or children", self->title);
     }
+    return CODE_SUCCESS;
 }
 
 void menu_state_init(menu_state_t *self, menu_item_t *root, menu_action_t load_menu) {

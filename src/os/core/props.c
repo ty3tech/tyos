@@ -75,7 +75,6 @@ static serialized_fields_t __prop_fields = {
 static len_t __prop_calc_size(void *impl) {
     prop_t *self = (prop_t *)impl;
     len_t size = sizeof(prop_t);
-    int i;
 
     size += strsize(self->name);
     size += strsize(self->description);
@@ -163,7 +162,6 @@ static serialized_fields_t __prop_group_fields = {
 static len_t __prop_group_calc_size(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
     len_t size = sizeof(prop_group_t);
-    int i;
 
     size += strsize(self->name);
 

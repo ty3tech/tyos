@@ -10,7 +10,6 @@ static serialized_fields_t __msg_fields = {
 };
 
 static len_t __calc_size(void *impl) {
-    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)impl;
     len_t size = sizeof(syscomm_msg_ping_t);
 
     return size;

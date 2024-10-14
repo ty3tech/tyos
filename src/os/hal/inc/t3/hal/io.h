@@ -114,7 +114,7 @@ typedef struct __io_pin {
     prop(io_pin_function_t, __io_pin, func);
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
-    code_t(*dispose)(struct __io_pin *self);
+    void(*dispose)(struct __io_pin *self);
 } io_pin_t;
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);

@@ -100,9 +100,12 @@ void display_init_spi4(display_t *self, display_driver_t *driver,
 
 void display_init_i2c(display_t *self, display_driver_t *driver, 
     i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t *params) {
+    bool allocd = false;
+    // TODO: change params to non-pointer so we don't have to alloc here?
     if (params == NULL) {
-        display_init_params_t _params = {0};
-        params = &_params;
+        warn("display_init_i2c called without params, forced to alloc");
+        params = mem.alloc(sizeof(display_init));
+        allocd = true;
     }
 
     params->bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
@@ -116,6 +119,10 @@ void display_init_i2c(display_t *self, display_driver_t *driver,
     }
 
     display_init(self, driver, params);
+
+    if (allocd) {
+        mem.free(params);
+    }
 }
 
 void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params) {

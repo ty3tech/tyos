@@ -496,7 +496,7 @@ rect2_t bounds_to_rect(bounds2_t *bounds) {
             };
         default:
             error(CODE_UNIMPLEMENTED, "bounds_to_rect: unimplemented anchor_t: %u", bounds->anchor);
-            return (rect2_t){ 0, 0, 0, 0 };
+            return (rect2_t){ {0, 0}, {0, 0} };
     }
 }
 
@@ -606,6 +606,7 @@ bounds2_t shape_bounds(shape_t *shape) {
             return *(bounds2_t *)shape->data;
         default:
             error(CODE_UNIMPLEMENTED, "shape_bounds: unimplemented shape_type: %u", shape->type);
+            return (bounds2_t){ {0, 0}, {0, 0}, ANCHOR_TOP_LEFT };
     }
 }
 
@@ -730,21 +731,21 @@ void shape_resize(shape_t *shape, size2_t new_size) {
             circle->radius = max16(new_size.width, new_size.height) / 2;
             break;
         case SHAPE_TRIANGLE:
-            triangle2_t *triangle = (triangle2_t *)shape->data;
-            pt2_t ttl = {
-                .x = min16(triangle->p0.x, min16(triangle->p1.x, triangle->p2.x)),
-                .y = min16(triangle->p0.y, min16(triangle->p1.y, triangle->p2.y))
-            };
-            pt2_t tbr = {
-                .x = max16(triangle->p0.x, max16(triangle->p1.x, triangle->p2.x)),
-                .y = max16(triangle->p0.y, max16(triangle->p1.y, triangle->p2.y))
-            };
-
             //TODO: resize triangle
+            // triangle2_t *triangle = (triangle2_t *)shape->data;
+            // pt2_t ttl = {
+            //     .x = min16(triangle->p0.x, min16(triangle->p1.x, triangle->p2.x)),
+            //     .y = min16(triangle->p0.y, min16(triangle->p1.y, triangle->p2.y))
+            // };
+            // pt2_t tbr = {
+            //     .x = max16(triangle->p0.x, max16(triangle->p1.x, triangle->p2.x)),
+            //     .y = max16(triangle->p0.y, max16(triangle->p1.y, triangle->p2.y))
+            // };
+
             break;
         case SHAPE_LINE:
             line2_t *line = (line2_t *)shape->data;
-            rect2_t temp_rect = rect2(line->start.x, line->start.y, line->end.x, line->end.y);
+            // rect2_t temp_rect = rect2(line->start.x, line->start.y, line->end.x, line->end.y);
             shape_t rect_shape = {
                 .data = &rect,
                 .type = SHAPE_RECT

@@ -1,6 +1,7 @@
 #pragma once
 
-#include <setjmp.h>
+
+#include "config.h"
 #include "ids.h"
 
 // TODO: move more global shared types here
@@ -101,6 +102,14 @@ typedef enum {
 } datatype_t;
 
 
+#define INT16_FMT #CFG_PORT_INT16_FORMAT
+#define UINT16_FMT #CFG_PORT_UINT16_FORMAT
+#define INT32_FMT #CFG_PORT_INT32_FORMAT
+#define UINT32_FMT #CFG_PORT_UINT32_FORMAT
+#define INT64_FMT #CFG_PORT_INT64_FORMAT
+#define UINT64_FMT #CFG_PORT_UINT64_FORMAT
+
+
 // TODO: in use by LWIP lib...
 // #ifndef i8_t
 // typedef signed char i8_t;
@@ -194,6 +203,7 @@ typedef enum {
     // failure codes
     __CODE_ERROR_END =  -100,
     CODE_NULL_REF,
+    CODE_NOT_FOUND,
     CODE_INVALID_TYPE,
     CODE_INVALID_SIZE,
     CODE_INVALID_STATE,
@@ -218,6 +228,7 @@ typedef enum {
     CODE_ALREADY_INITIALIZED,
     CODE_PARSE_FAIL,
     CODE_INIT_FAIL,
+    CODE_IRQ_ERROR,
     CODE_RESOURCE_UNAVAILABLE,
     CODE_OUT_OF_MEMORY,
     CODE_INDEX_OUT_OF_RANGE,

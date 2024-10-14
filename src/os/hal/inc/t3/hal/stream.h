@@ -69,7 +69,7 @@ typedef struct __stream {
     code_t(*read)(struct __stream *stream, void *pdata, len_t size);
     len_t (*read_to_end)(struct __stream *stream, bytes_t *dest);
     code_t(*write)(struct __stream *stream, void *pdata, len_t size);
-    code_t(*seek)(struct __stream *stream, len_t pos, void *pout);
+    code_t(*seek)(struct __stream *stream, len_t pos, void **pout);
     bool(*can_read)(struct __stream *stream);
     bool(*can_write)(struct __stream *stream);
     bool(*can_seek)(struct __stream *stream);

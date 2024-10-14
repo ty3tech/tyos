@@ -1,6 +1,6 @@
 #pragma once
 
-#include "common.h"
+#include "t3_common.h"
 #include "t3/math.h"
 #include "t3/hal/core.h"
 
@@ -11,20 +11,28 @@ typedef enum {
     SEARCH_COMBINE_OR = 2,
 } search_combine_t;
 
-#define TRACK_ALLOCS 1
-#define DEF_SEARCH_COMBINE SEARCH_COMBINE_AND
-
-#define IDGEN_INIT { \
-    .__next_id = 1 \
-}
-
-
 // TODO: 
 typedef struct __enumerator {
     void *current;
     bool (*move_next)(struct __enumerator *self);
     void *impl;
 } enumerator_t;
+
+
+
+#define TRACK_ALLOCS 1
+#define DEF_SEARCH_COMBINE SEARCH_COMBINE_AND
+
+
+
+#define IDGEN_INIT { \
+    .__next_id = 1 \
+}
+
+#define IDGEN_CREATE(_name) \
+static idgen_t __##_name##_ids = IDGEN_INIT
+
+#define IDGEN_NEXT(_name) idgen_next(&__##_name##_ids)
 
 typedef struct {
     id32_t __next_id;

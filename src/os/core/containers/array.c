@@ -24,9 +24,9 @@ void *array_get(array_t *self, len_t index) {
     return NULL;
 }
 
-bool array_try_get(array_t *self, len_t index, void *out_value) {
+bool array_try_get(array_t *self, len_t index, void **out_value) {
     if (index < self->count) {
-        out_value = self->base.items[index].value;
+        *out_value = self->base.items[index].value;
         return true;
     }
     return CODE_INDEX_OUT_OF_RANGE;

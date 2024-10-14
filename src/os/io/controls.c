@@ -53,15 +53,15 @@ void __ctrl_irq_handler(pin_number_t gpio, io_event_t mask) {
         if (reg->ctrl != NULL && reg->callback != NULL && (mask & reg->event_mask) > 0) {
             ctrl_mgr.irq_reg[gpio].callback(ctrl_mgr.irq_reg[gpio].ctrl, mask);
         } else {
-            raise_error_msgf("ctrl_irq[%i] triggered without proper reg", gpio);
+            error(CODE_IRQ_ERROR, "ctrl_irq[%i] triggered without proper reg", gpio);
         }
     } else {
-        raise_error_msg("ctrl_irq triggered while irq disabled");
+        error(CODE_IRQ_ERROR, "ctrl_irq triggered while irq disabled");
         // TODO: unreg irq? assume it's a leak?
     }
 }
 
-bool __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, io_event_t event_mask) {
+code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, io_event_t event_mask) {
     if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
         // TODO: pass overwrite flag into function?
         if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
@@ -78,15 +78,13 @@ bool __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callb
         }
         ctrl_mgr.nirq_reg++;
 
-        return true;
+        return CODE_SUCCESS;
     } else {
-        raise_error_msgf("attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
+        return error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
     }
-
-    return false;
 }
 
-bool __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
+code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
     if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
         if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL && ctrl_mgr.irq_reg[pin_num].ctrl->id == ctrl->id) {
             ctrl_mgr.irq_reg[pin_num].ctrl = NULL;
@@ -99,11 +97,13 @@ bool __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
                 io_irq_set_enabled(pin_num, CTRL_IRQ_ALL_EVENTS, false);
             }
 
-            return true;
+            return CODE_SUCCESS;
+        } else {
+            return error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered to ctrl[%i]", pin_num, ctrl->id);
         }
+    } else {
+        return error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
     }
-
-    return false;
 }
 
 
@@ -113,7 +113,8 @@ bool __btn_get_pressed(void *owner) {
     return self->input->is_active.get(self->input);
 }
 
-void __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+    code_t result = CODE_SUCCESS;
     if (ctrl != NULL) {
         if (ctrl->type == CTRL_TYPE_BTN) {
             btn_ctrl_t *btn = ctrl->impl;
@@ -124,11 +125,12 @@ void __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
                 event_emit(&btn->on_released, btn, NULL);
             }
         } else {
-            raise_error_msgf("btn_press expected btn_ctrl_t but got %i", ctrl->type);
+            result = error(CODE_INVALID_TYPE, "btn_press expected btn_ctrl_t but got %i", ctrl->type);
         }
     } else {
-        raise_error_msg("btn_press but no ctrl registered");
+        result = error(CODE_NOT_FOUND, "btn_press but no ctrl registered");
     }
+    return result;
 }
 
 void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
@@ -224,7 +226,8 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input) {
 
 
 //**** ROTARY ENCODER ****//
-void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+    code_t result = CODE_SUCCESS;
     if (ctrl != NULL) {
         if (ctrl->type == CTRL_TYPE_ROT) {
             rot_ctrl_t *self = ctrl->impl;
@@ -242,11 +245,12 @@ void __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
                 event_emit(&self->on_rotate, self, NULL);
             }
         } else {
-            raise_error_msgf("rot_changed expected rot_ctrl_t but got %i", ctrl->type);
+            result = error(CODE_INVALID_TYPE, "rot_changed expected rot_ctrl_t but got %i", ctrl->type);
         }
     } else {
-        raise_error_msg("rot_changed but no ctrl registered");
+        result = error(CODE_NOT_FOUND, "rot_changed but no ctrl registered");
     }
+    return result;
 }
 
 void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {

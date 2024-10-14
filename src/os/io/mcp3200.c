@@ -61,7 +61,6 @@ mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi) {
 }
 
 mcp3200_t *mcp3200_init(mcp3200_t* self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, baudrate_t baudrate) {
-    spi_config_t config = { .baudrate = baudrate };
     spi_t *spi = spi_create(sck, mosi, miso, cs);
     spi->config.baudrate = baudrate;
     spi_configure(spi);
@@ -118,7 +117,7 @@ static float _mcp3200_pin_get_value(void *caller) {
 
 input_adc_t *mcp3200_get_pin(mcp3200_t *self, pin_req_t channel) {
     if (channel > self->channels) {
-        printf("invalid channel: %i for mcp3200 model: %i", channel, self->channels);
+        printf("invalid channel: %lu for mcp3200 model: %u", channel, self->channels);
         channel = self->channels - 1;
     }
 

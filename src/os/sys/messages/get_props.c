@@ -1,5 +1,5 @@
 #include "t3/sys/messages/get_props.h"
-#include "common.h"
+#include "t3_common.h"
 
 
 static serialized_fields_t __msg_fields = {
@@ -153,7 +153,7 @@ void syscomm_msg_get_props_req_init(syscomm_msg_get_props_t *self) {
 
 void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self) {
     // syscomm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
-    int i, f;
+    int i;
 
     prop_group_t **groups = prop_group_all(&self->group_count);
     self->groups = mem.alloc(sizeof(prop_group_t) * self->group_count);

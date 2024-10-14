@@ -417,6 +417,7 @@ void *__os_realloc(void *usr_ptr, len_t size, bool zero_new_mem) {
         // alloc data is stored before the ptr
         void *alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
         void *new_alloc = realloc(alloc_ptr, size + sizeof(mem_alloc_t));
+        alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
 
         if (new_alloc != NULL) {
             __replace_alloc(alloc_ptr, new_alloc, size, zero_new_mem);
@@ -424,15 +425,16 @@ void *__os_realloc(void *usr_ptr, len_t size, bool zero_new_mem) {
         } else {
             __mem_error(CODE_ALLOC_FAIL, "failed to reallocate %i bytes", size);
         }
+        return new_alloc;
 #else
         return realloc(usr_ptr, size);
 #endif
     }
 }
 
-static void *__os_realloc0(void *ptr, len_t new_size) {
-    return __os_realloc(ptr, new_size, true);
-}
+// static void *__os_realloc0(void *ptr, len_t new_size) {
+//     return __os_realloc(ptr, new_size, true);
+// }
 
 void *trealloc(void *obj, len_t size) {
     return __os_realloc(obj, size, false);

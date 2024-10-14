@@ -70,11 +70,11 @@ code_t irq_priority(irq_t *irq, priority_t new_priority) {
 //** IRQ **//
 // TODO: get rid of these (from controls.c)
 #ifdef HAL_CAPS_IRQ
-void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
-    hal_io_irq_configure(pin_num, event_mask, enabled, handler);
-}
+// void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
+//     hal_io_irq_configure(pin_num, event_mask, enabled, handler);
+// }
 
-void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
-    io_irq_set_enabled(pin_num, event_mask, enabled);
-}
+// void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
+//     io_irq_set_enabled(pin_num, event_mask, enabled);
+// }
 #endif

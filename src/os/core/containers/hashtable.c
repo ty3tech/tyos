@@ -1,7 +1,7 @@
 // https://github.com/benhoyt/ht
 
 
-#include "common.h"
+#include "t3_common.h"
 #include "t3/core.h"
 #include "t3/containers/hashtable.h"
 
@@ -38,8 +38,6 @@ hashtable_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
 hashtable_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
 
-
-static hashtable_config_t __def_config = {0};
 
 void hashtable_config_init(hashtable_config_t *self) {
     self->key_type = HASHTABLE_KEY_PTR;
@@ -216,6 +214,7 @@ static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry* entries,
     return keys;
 }
 
+#if __HASHTABLE_VALIDATE_TABLE
 static void __validate_table(hashtable_t *table, hashtable_entry* entries, size_t capacity) {
     debug("ht[%s] table len: %d", debug_name_get(&table->config), table->length);
     void **keys = __hashtable_get_keys(table, entries, capacity);
@@ -224,6 +223,7 @@ static void __validate_table(hashtable_t *table, hashtable_entry* entries, size_
     }
     table->config.mem->free(keys);
 }
+#endif
 
 static hashtable_entry *__hashtable_find_empty(hashtable_t *table, hashtable_entry* entries, size_t index, size_t *out_index, hashtable_entry **out_prev) {
     size_t start_index = index;
@@ -269,7 +269,6 @@ static hashtable_entry* __hashtable_find(hashtable_t *table, hashtable_entry* en
 
     if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
         hashtable_entry *entry = &entries[index];
-        size_t start = index;
         while (entry != NULL && entry->key != NULL) {
             if (__key_compare(table, key, entry->key) == 0) {
                 return entry;
@@ -584,7 +583,6 @@ size_t hashtable_length(hashtable_t *table) {
 static void *__hashtable_iterator_next(iterator_t *it) {
     // Loop til we've hit end of entries array.
     hashtable_t *table = it->container;
-    hashtable_entry *cur = it->current;
     index_t i = (index_t)it->__state;
 
     while (i < table->capacity) {
@@ -665,7 +663,7 @@ size_t hashtable_get_size(hashtable_t *ht) {
 
 
 // TODO: change these int returns to code_t and translate
-int hashtable_dispose(hashtable_t *self) {
+code_t hashtable_dispose(hashtable_t *self) {
     // First free allocated keys.
     for (size_t i = 0; i < self->capacity; i++) {
         self->config.mem->free((void*)self->entries[i].key);
@@ -679,17 +677,17 @@ int hashtable_dispose(hashtable_t *self) {
     return CODE_SUCCESS;
 }
 
-int hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable) {
+code_t hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable) {
     if (self == NULL) {
         return CODE_NULL_REF;
     }
 
-    len_t count;
+    len_t count = hashtable_get_count(self);
     if (count > 0) {
         void **keys = hashtable_get_keys(self);
 
         if (keys != NULL) {
-            for (len_t i = 0; i < hashtable_get_count(self); i++) {
+            for (len_t i = 0; i < count; i++) {
                 void *key = keys[i];
                 if (key != NULL) {
                     void *value = hashtable_get(self, key);
