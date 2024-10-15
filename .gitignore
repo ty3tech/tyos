@@ -17,6 +17,7 @@ src/common/ext/t3/config.h
 src/common/inc/config_generated.h
 data/templates/config.h
 __bak
+.logs
 
 # Prerequisites
 *.d
