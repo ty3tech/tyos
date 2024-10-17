@@ -21,7 +21,7 @@ silent = True
 src_dir = "/home/tye/src/gtrpal_menu/t3/src/os"
 
 tools_dir = path(__file__).dir.parent
-print(f"CWD: {cwd()}")
+print(f"CWD: {get_cwd()}")
 print(f"TOOLS DIR: {tools_dir.absolute}")
 
 

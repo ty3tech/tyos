@@ -44,4 +44,8 @@ if [[ -z "$GTRPAL_INITIALIZED" ]]; then
     source "$IDF_PATH/export.sh"
 
     export GTRPAL_INITIALIZED=1
+    # export PATH="$GTRPAL_TOOLS:$IDF_PATH:$IDF_PYTHON_BIN_PATH:$PATH"
+    export PATH="$GTRPAL_TOOLS:$IDF_PATH:$PATH"
+
+    export HAL_BOARD="esp32_s3_wroom_1_N16R8"
 fi

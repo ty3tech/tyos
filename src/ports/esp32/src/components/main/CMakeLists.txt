@@ -26,7 +26,10 @@ idf_component_register(
     SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}
     INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc
     PRIV_INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc
+    REQUIRES ${COMPONENTS}
 )
+
+message("creating ESP32 exe target ${COMPONENT_LIB}")
 
 
 # message("creating prebuilt lib gtrpal_os to link to EXE ${COMPONENT_LIB}")

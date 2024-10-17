@@ -16,7 +16,7 @@ src_dir = parse_arg("src")
 lib_name = parse_arg("lib")
 
 if not src_dir:
-    src_dir = cwd()
+    src_dir = get_cwd()
     
 if not lib_name:
     lib_name = "LIB_NAME"

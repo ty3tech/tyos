@@ -1,5 +1,10 @@
 {
     "version": 3,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 23,
+        "patch": 0
+    },
     "configurePresets": [
         {
             "name": "default",
@@ -33,24 +38,21 @@
             },
             "environment": {
                 "PICO_SDK_PATH": "${sourceDir}/src/ports/rp2/sdk",
-                "PICOTOOL_FETCH_FROM_GIT_PATH": "${sourceDir}/src/ports/rp2/picotool",
+                "PICOTOOL_FETCH_FROM_GIT_PATH": "${sourceDir}/src/ports/rp2/picotool"
             }
         },
         {
             "name": "esp32",
             "inherits": "default",
             "hidden": true,
-            "binaryDir": "${sourceDir}/build/gtrpal",
+            "binaryDir": "${sourceDir}/build",
             "cacheVariables": {
-                "HAL_TARGET": "esp32",
+                "HAL_TARGET": "esp32"
             },
             "environment": {
                 "IDF_PATH": "${sourceDir}/src/ports/esp32/sdk",
                 "IDF_TOOLS_PATH": "${sourceDir}/src/ports/esp32/sdk_tools",
-                "IDF_BIN_PATH": "${sourceDir}/src/ports/esp32/compilers/bin",
-                // "IDF_VER": "v5.3.1"
-                // "CC": "/home/tye/src/gtrpal/src/ports/esp32/tools/tools/xtensa-esp-elf-gdb/14.2_20240403/xtensa-esp-elf-gdb/bin/xtensa-esp32s3-elf-gdb",
-                // "PATH": "/home/tye/src/gtrpal/src/ports/esp32/tools/tools/xtensa-esp-elf/esp-13.2.0_20240530/xtensa-esp-elf/bin"
+                "IDF_BIN_PATH": "${sourceDir}/src/ports/esp32/compilers/bin"
             }
         },
         {
@@ -61,10 +63,6 @@
                 "HAL_BOARD": "stm32f103c8t6"
             }
         },
-
-        /**
-            * Custom selectable presets for workstations, boards, etc.
-        */
         {
             "name": "t3",
             "inherits": "esp32",
@@ -111,13 +109,13 @@
                 "MODULES_ENABLED": "digihell",
                 "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
-        },
-        
+        }
     ],
     "buildPresets": [
         {
-            "name": "Debug",
-            "configurePreset": "default"
+            "name": "t3",
+            "configurePreset": "t3",
+            "inheritConfigureEnvironment": true
         },
         {
             "name": "RelWithDebInfo",

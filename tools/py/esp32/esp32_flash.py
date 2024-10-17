@@ -7,7 +7,7 @@ from subprocess import Popen, PIPE, STDOUT
 
 build_dir = GTRPAL_DIR["build"]
 flash_args = build_dir["flash_args"]
-esptool = IDF_PYTHON_BIN_DIR["esptool.py"]
+esptool = IDF_PYTHON_BIN_PATH["esptool.py"]
 port = os.environ.get("ESP32_PORT")
 
 if not port:
@@ -51,7 +51,7 @@ def flash_esp32():
     
     log("flashing esp32 bootloader...")
 
-    cmd = ["python3", IDF_PYTHON_BIN_DIR["esptool.py"].absolute, 
+    cmd = ["python3", esptool.absolute, 
         f"-p", port, "write_flash"]
     
     # flash_args line 0 is a list of obsolete params that are no longer needed:

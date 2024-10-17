@@ -6,7 +6,6 @@ list(APPEND COMPONENTS
     esp_driver_gpio
     spi_flash
     esp_driver_gptimer
-    t3_esp32
     main
 )
 list(REMOVE_DUPLICATES COMPONENTS)

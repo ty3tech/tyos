@@ -10,6 +10,7 @@ picotool
 src/ports/esp32/data
 src/ports/esp32/sdk_tools
 src/ports/esp32/compilers
+.vscode_idf
 
 # generated files
 cmake/__generated

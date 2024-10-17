@@ -28,10 +28,10 @@ if not src_dir and not h_dir:
     print("must provide src= and/or h= directories")
     exit(-1)
 elif not src_dir:
-    src_dir = cwd()
+    src_dir = get_cwd()
     h_dir = PathNode(h_dir)
 elif not h_dir:
-    h_dir = cwd()
+    h_dir = get_cwd()
     src_dir = PathNode(src_dir)
 else:
     src_dir = PathNode(src_dir)

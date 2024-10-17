@@ -74,19 +74,24 @@
 			"**/Thumbs.db": true,
 			".dist": true,
 			".venv": false,
-			"**/__pycache__": true,
-			"**/*.egg-info": true,
+			"**/__pycache__": false,
+			"**/*.egg-info": false,
 			"build": false,
 			"test": true,
 			"tools/gtrpal_tools.egg-info": true,
-			"data/__bak": true,
+			"data/__bak": false,
 			"README.md": true,
 			"__esp_idf.json": true,
 			"src/modules/archive": true,
 			"docs": true
 		},
 		"explorerExclude.backup": {},
-		"explorerExclude.showPicker": false
+		"explorerExclude.showPicker": false,
+		"idf.customTerminalExecutableArgs": [
+			"--preset=t3",
+			"-P CMakePresets.json"
+		],
+		"idf.customTerminalExecutable": "cmake"
 	},
 	"extensions": {
 		"recommendations": [

@@ -18,7 +18,7 @@ lib_name = parse_arg("lib")
 src_dir = "/home/tye/src/gtrpal_menu/t3/src"
 
 # if not src_dir:
-#     src_dir = cwd()
+#     src_dir = get_cwd()
     
 # if not lib_name:
 #     lib_name = "LIB_NAME"
