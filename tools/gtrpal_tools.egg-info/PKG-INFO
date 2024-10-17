@@ -2,3 +2,5 @@ Metadata-Version: 2.1
 Name: gtrpal_tools
 Version: 0.1.0
 Requires-Dist: capturer
+Requires-Dist: esptool
+Requires-Dist: inspect

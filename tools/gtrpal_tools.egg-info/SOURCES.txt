@@ -19,6 +19,8 @@ py/pre_build.py
 py/pre_config.py
 py/reorg.py
 py/esp32/__init__.py
+py/esp32/esp32_flash.py
+py/esp32/esp32_post_build.py
 py/esp32/esp32_prepare_bin.py
 py/utils/__init__.py
 py/utils/app.py
@@ -28,3 +30,4 @@ py/utils/gen.py
 py/utils/linq.py
 py/utils/log.py
 py/utils/ls.py
+py/utils/proc.py

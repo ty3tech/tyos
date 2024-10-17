@@ -87,11 +87,13 @@ macro(t3_promote_common_scope_vars)
     endif()
 endmacro()
 
-macro(t3_register_common_scope_var NAME)
-    if (NOT ${NAME} IN_LIST T3_PROMOTE_COMMON_SCOPE_VARS)
-        log("registering common scope var: ${NAME}")
-        list(APPEND T3_PROMOTE_COMMON_SCOPE_VARS ${NAME})
-    endif()
+macro(t3_register_common_scope_vars)
+    foreach(var ${ARGN})
+        if (NOT ${var} IN_LIST T3_PROMOTE_COMMON_SCOPE_VARS)
+            log("registering common scope var: ${var}")
+            list(APPEND T3_PROMOTE_COMMON_SCOPE_VARS ${var})
+        endif()
+    endforeach()
 endmacro()
 
 if (NOT DEFINED PRINT_VARS)
@@ -169,7 +171,7 @@ macro(beginsection section_name)
     math(EXPR SECTION_STACK_DEPTH "${SECTION_STACK_DEPTH} + 1")
 
     calc_spacer()
-    t3_promote_common_scope_vars()
+    # t3_promote_common_scope_vars()
     header("BEGIN: [${section_name}]")
     set_log_tag("")
     log(${CURRENT_SECTION_DIR})
@@ -742,6 +744,7 @@ endmacro()
 macro(port_invoke func_name)
     log("trying to invoke platform specific func: ${func_name} with args ${ARGN}")
     try_invoke(${HAL_TARGET}_${func_name} ${ARGN})
+    # TODO: should we get rid of port_or_t3_invoke and always look for a t3_ fallback function?
 endmacro()
 
 macro(port_or_t3_invoke func_name)
@@ -918,12 +921,10 @@ macro(run_py file_path)
 
     log("running python venv=$ENV{T3_PY_VENV_PATH}, bin=${T3_PY_BIN_PATH}")
     log("    script: ${file_path}")
-    log("    args:   ${ARGN}")
     log("    cwd:    ${script_dir}")
+    log("    args:   ${ARGN}")
     execute_process(
-        COMMAND ${T3_PY_BIN_PATH}
-            ${file_path}
-            ${ARGN}
+        COMMAND ${T3_PY_BIN_PATH} ${file_path} ${ARGN}
         WORKING_DIRECTORY "${script_dir}"
         OUTPUT_VARIABLE result
         RESULT_VARIABLE ret
@@ -936,13 +937,13 @@ macro(run_py file_path)
     log("python script finished.")
 
     if (DEFINED result)
-        var(result)
+        log("python result:\n${result}")
     endif()
-    if (DEFINED ret)
-        var(ret)
-    endif()
-    if (DEFINED err)
-        var(err)
+    
+    if ((DEFINED ret AND NOT ${ret} EQUAL 0) OR (DEFINED err AND NOT "${err}" STREQUAL ""))
+        default_value(ret "[?]")
+        default_value(err "(no error msg)")
+        error("python script failed with return code: ${ret}\nerror details:\n${err}")
     endif()
 endmacro()
 

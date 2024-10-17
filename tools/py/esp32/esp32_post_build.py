@@ -14,8 +14,10 @@ def move_binaries():
     if parse_arg("port") == "esp32":
         log("moving esp32 binaries")
         elf_file = GTRPAL_BUILD_DIR["src/ports/esp32/src/gtrpal.elf"]
-        elf_file.copy_to(GTRPAL_BUILD_DIR, overwrite=True)
-        # cmd = Cmd(["mv", elf_file.absolute, GTRPAL_BUILD_DIR["gtrpal.elf"].absolute])
+        if elf_file.exists:
+            elf_file.copy_to(GTRPAL_BUILD_DIR, overwrite=True)
+        else:
+            error(f"elf file not found at {elf_file.absolute}")
         
         
 def esp32_post_build():

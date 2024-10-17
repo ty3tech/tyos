@@ -1,1 +1,3 @@
 capturer
+esptool
+inspect

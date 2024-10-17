@@ -1,6 +1,6 @@
 from __init__ import *
 from subprocess import Popen, PIPE, STDOUT
-from py.utils.proc import run_cmd
+from utils.proc import run_cmd
 
 
 size_file = GTRPAL_DIR[f"build/{GTRPAL_PRESET}/src/os/size.txt"]

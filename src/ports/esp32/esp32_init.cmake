@@ -1,7 +1,7 @@
 beginsection("ESP32_INIT")
 
 
-macro(port_include_hal_caps)
+macro(esp32_include_hal_caps)
     if (NOT DEFINED T3_HAL_PATH)
         error("T3_HAL_PATH is not defined!")
     endif()
@@ -14,8 +14,30 @@ macro(port_include_hal_caps)
     )
 endmacro()
 
-macro(port_init_toolchain)
+macro(esp32_init_toolchain)
     include(${T3_PORT_SDK_PATH}/tools/cmake/toolchain-${IDF_TARGET}.cmake)
+
+    # This is used to fix the paths of the ESP32 compiler tools
+    # it will prepend the IDF_BIN_PATH to the compiler tools making them absolute
+    # since it's more difficult to inject these paths into the environment before cmake
+    set(CMAKE_C_COMPILER ${IDF_BIN_PATH}/${CMAKE_C_COMPILER})
+    set(CMAKE_CXX_COMPILER ${IDF_BIN_PATH}/${CMAKE_CXX_COMPILER})
+    set(CMAKE_ASM_COMPILER ${IDF_BIN_PATH}/${CMAKE_ASM_COMPILER})
+    set(_CMAKE_TOOLCHAIN_PREFIX ${IDF_BIN_PATH}/${_CMAKE_TOOLCHAIN_PREFIX})
+    
+    set(CMAKE_TOOLCHAIN_PREFIX ${_CMAKE_TOOLCHAIN_PREFIX})
+
+    t3_register_common_scope_vars(
+        CMAKE_SYSTEM_NAME
+        CMAKE_C_COMPILER
+        CMAKE_CXX_COMPILER
+        CMAKE_ASM_COMPILER
+        CMAKE_TOOLCHAIN_PREFIX
+        CMAKE_C_FLAGS
+        CMAKE_CXX_FLAGS
+        CMAKE_ASM_FLAGS
+        CMAKE_C_LINK_FLAGS
+    )
 endmacro()
 
 function(port_get_part_number output_var token_count sep)
@@ -87,17 +109,6 @@ macro(port_parse_part_num part_num)
     t3_promote_common_scope_vars()
 endmacro()
 
-# This macro is used to fix the paths of the ESP32 compiler tools
-# it will prepend the IDF_BIN_PATH to the compiler tools making them absolute
-# since it's more difficult to inject these paths into the environment before cmake
-macro(fix_esp32_compiler_paths)
-    log("Fixing ESP32 compiler paths, using root: ${IDF_BIN_PATH}")
-
-    set(CMAKE_C_COMPILER ${IDF_BIN_PATH}/${CMAKE_C_COMPILER})
-    set(CMAKE_CXX_COMPILER ${IDF_BIN_PATH}/${CMAKE_CXX_COMPILER})
-    set(CMAKE_ASM_COMPILER ${IDF_BIN_PATH}/${CMAKE_ASM_COMPILER})
-    set(_CMAKE_TOOLCHAIN_PREFIX ${IDF_BIN_PATH}/${_CMAKE_TOOLCHAIN_PREFIX})
-endmacro()
 
 macro(esp32_find_python)
     set(env_root "${IDF_TOOLS_PATH}/python_env/")
@@ -140,24 +151,24 @@ endfunction()
 #     #     t3_target_sources(${T3_EXE_LIB_NAME} PRIVATE ${T3_PORT_PATH}/main.c)
 # endfunction()
 
-macro(esp32_init_toolchain)
-    # t3_add_library(${T3_EXE_LIB_NAME} SCOPE STATIC ${ARGN})
-    # t3_mirrored_link_libraries(${T3_EXE_LIB_NAME}
-    #     LINK_SCOPE PUBLIC
-    #     LIBS
-    #     t3_common
-    #     t3_hal
-    #     t3_core
-    #     t3_io
-    #     t3_sys
-    #     t3_ic
-    # )
-endmacro()
+# macro(esp32_init_toolchain)
+#     # t3_add_library(${T3_EXE_LIB_NAME} SCOPE STATIC ${ARGN})
+#     # t3_mirrored_link_libraries(${T3_EXE_LIB_NAME}
+#     #     LINK_SCOPE PUBLIC
+#     #     LIBS
+#     #     t3_common
+#     #     t3_hal
+#     #     t3_core
+#     #     t3_io
+#     #     t3_sys
+#     #     t3_ic
+#     # )
+# endmacro()
 
-macro(esp32_config_project)
-    # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
-    # set(T3_EXE_LIB_NAME ${T3_EXE_LIB_NAME}.elf PARENT_SCOPE)
-endmacro()
+# macro(esp32_config_project)
+#     # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
+#     # set(T3_EXE_LIB_NAME ${T3_EXE_LIB_NAME}.elf PARENT_SCOPE)
+# endmacro()
 
 # function(esp32_link_exe exe_target)
 #     # use the no specification signature for the exe
@@ -168,10 +179,12 @@ endmacro()
 function(esp32_config_exe exe_target)
     # target_link_libraries(${exe_target}.elf idf::newlib)
     
-    global_read(env_sources T3_ENV_SOURCES)
-    
-    if (DEFINED env_sources)
-        target_sources(__idf_main PRIVATE ${env_sources})
+    if (TARGET __idf_main)
+        global_read(env_sources T3_ENV_SOURCES)
+
+        if (DEFINED env_sources AND NOT "${env_sources}" STREQUAL "")
+            target_sources(__idf_main PRIVATE ${env_sources})
+        endif()
     endif()
 endfunction()
 
@@ -232,7 +245,7 @@ endfunction()
 #     # t3_target_link_libraries(${exe_target} SCOPE ${EXE_LINK_SCOPE} LIBS ${idf_components})
 # endfunction()
 
-function(esp32_build_exe exe_target)
+# function(esp32_build_exe exe_target)
     # global_read(components IDF_COMPONENTS)
     # list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
     # log("linking exe ${exe_target} to idf components:: ${idf_components}")
@@ -244,9 +257,7 @@ function(esp32_build_exe exe_target)
     # #     target_link_libraries(${exe_target} LIBS idf::${component})
     # # endforeach()
     # idf_build_executable(${exe_target})
-
-    
-endfunction()
+# endfunction()
 
 # function(esp32_target_link_libraries target)
 #     if ("${target}" STREQUAL "${T3_EXE_LIB_NAME}")
@@ -259,10 +270,10 @@ endfunction()
 
 
 
-function(esp32_post_build)
-    # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
-    # target_link_libraries(t3_hal PUBLIC idf::t3_esp)
-endfunction()
+# function(esp32_post_build)
+#     # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
+#     # target_link_libraries(t3_hal PUBLIC idf::t3_esp)
+# endfunction()
 
 global_add(IDF_COMPONENTS
     newlib
@@ -275,7 +286,7 @@ list(APPEND ENV{T3_ESP32_COMPONENTS}
     esp_driver_gpio
 )
 
-set(T3_EXE_LIB_NAME __idf_main)
+# set(T3_EXE_LIB_NAME __idf_main)
 
 port_parse_part_num(${HAL_BOARD})
 port_get_part_number(IDF_TARGET 2 "")
@@ -296,8 +307,7 @@ if(NOT EXISTS ${IDF_BIN_PATH})
     log("creating esp32 compilers structure")
     run_py(${T3_TOOLS_PATH}/py/esp32/esp32_prepare_bin.py)
 endif()
-port_init_toolchain()
-fix_esp32_compiler_paths()
+esp32_init_toolchain()
 run_sh(${T3_PORT_PATH}/setup_toolchain.sh)
 
 #locate the python venv for the ESP32

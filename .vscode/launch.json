@@ -10,6 +10,14 @@
       "type": "espidf",
       "name": "Launch",
       "request": "launch"
-    }
+    },
+    {
+      "type": "cmake",
+      "request": "launch",
+      "name": "CMake: Configure project",
+      "cmakeDebugType": "configure",
+      "clean": false,
+      "configureAll": false,
+  },
   ]
 }

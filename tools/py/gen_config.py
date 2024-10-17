@@ -230,6 +230,6 @@ def gen_config():
 
 
 if __name__ == "__main__":
-    app_run(gen_config, 
+    run_tool(gen_config, 
             log_file = LOG_DUMP_FILE, 
             err_file = ERR_DUMP_FILE)

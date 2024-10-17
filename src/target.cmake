@@ -204,6 +204,8 @@ function(t3_add_library target)
 
     __check_target(${target})
 
+    __forward_switch_arg(FORCE)
+
     if (${T3_SEPARATE_LIBS} OR ${__FORCE})
         log("creating LIB: ${target} [${__SCOPE}] SOURCES: ${__SOURCES}")
         if (NOT "${__SOURCES}" STREQUAL "")
@@ -253,14 +255,10 @@ function(t3_target_link_libraries target)
     )
 
     if (NOT ${T3_SEPARATE_LIBS} AND NOT ${__FORCE})
-        warn("t3_target_link_libraries called with T3_SEPARATE_LIBS off")
+        warn("t3_target_link_libraries called with T3_SEPARATE_LIBS off for TARGET: ${target} and LIBS: ${ARGN}")
         return()
     else()
-        log("calling t3_target_link_libraries")
-        var(target)
-        var(FORCE)
-        var(LINK_SCOPE)
-        var(LIBS)
+        log("calling t3_target_link_libraries, TARGET: ${target} LIBS: ${ARGN}")
         
         is_target_exe(${target})
         __check_target(${target})
@@ -356,9 +354,10 @@ function(t3_create_headers_lib target)
         "${ARGN}"
         "SCOPE ${target_scope} INC_SCOPE ${inc_scope}")
 
+    __forward_switch_arg(FORCE)
+
     if (${T3_SEPARATE_LIBS} OR ${__FORCE})
         log("creating headers lib: ${headers_lib} [${__SCOPE}] INC_DIRS: ${__INC_DIRS}")
-        __forward_switch_arg(FORCE)
         t3_add_library(${headers_lib} ${FORCE} SCOPE ${__SCOPE} INC_SCOPE ${__INC_SCOPE} INC_DIRS ${__INC_DIRS})
     endif()
 
@@ -379,7 +378,7 @@ function(t3_create_impl_lib target)
     get_default_scope(${target} LINK def_link_scope)
 
     t3_parse_args(
-        ""
+        "FORCE"
         "SCOPE INC_SCOPE DEF_SCOPE LINK_SCOPE"
         "IMPL_SOURCES INC_DIRS"
         "${ARGN}"
@@ -387,6 +386,7 @@ function(t3_create_impl_lib target)
     )
 
     __check_target(${target})
+    __forward_switch_arg(FORCE)
 
     log("creating impl lib: ${target}")
     t3_add_library(${target} SCOPE ${__SCOPE} SOURCES ${__IMPL_SOURCES})
@@ -398,7 +398,7 @@ function(t3_create_impl_lib target)
     string(TOUPPER ${target} target_upper)
     t3_target_compile_definitions(${target} DEF_SCOPE ${__DEF_SCOPE} DEFS LIB_${target_upper}=1)
 
-    if (${CREATE_HEADERS_LIB})
+    if (${CREATE_HEADERS_LIB} AND (${T3_SEPARATE_LIBS} OR ${__FORCE}))
         t3_target_link_libraries(${target} LINK_SCOPE ${__LINK_SCOPE} LIBS ${target}_headers)
     endif()
 endfunction()

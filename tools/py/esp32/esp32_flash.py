@@ -82,4 +82,4 @@ def flash_esp32():
 
 
 if __name__ == "__main__":
-    app_run(flash_esp32, LOG_DUMP_FILE, ERR_DUMP_FILE)
+    run_tool(flash_esp32, LOG_DUMP_FILE, ERR_DUMP_FILE)

@@ -7,7 +7,7 @@ h1("POST_CONFIG.py STARTING")
 
 
 if __name__ == "__main__":
-    app_run(gen_build_config_out,
+    run_tool(gen_build_config_out,
             log_file=LOG_DUMP_FILE,
             err_file=ERR_DUMP_FILE)
 

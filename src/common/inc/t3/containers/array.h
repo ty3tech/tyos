@@ -63,7 +63,7 @@ _type##_t *_type##_array_get(_type##_array_t *self, len_t index) {\
 }\
 \
 bool _type##_array_try_get(_type##_array_t *self, len_t index, _type##_t *out_value) {\
-    return array_try_get(&self->base, index, out_value);\
+    return array_try_get(&self->base, index, (void **)out_value);\
 }\
 \
 code_t _type##_array_set(_type##_array_t *self, len_t index, _type##_t *value) {\

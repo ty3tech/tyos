@@ -74,20 +74,15 @@ log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_generated.h")
 var(CFG_USR_IMPL_HASHTABLE)
 configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/config_generated.h)
 
-port_invoke(build_exe ${T3_EXE_LIB_NAME})
-
-# if (COMMAND ${HAL_TARGET}_build_exe)
-#     log("calling platform specific build_exe")
-#     invoke(${HAL_TARGET}_build_exe gtrpal)
-# endif()
-
-
 global_read(modules MODULES_ENABLED)
 global_read(caps CAPS)
 string(JOIN "," caps ${caps})
 
 log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET} caps=${caps}")
 run_py(${T3_TOOLS_PATH}/py/post_config.py "modules=${modules}" "port=${HAL_TARGET}" "caps=${caps}")
+
+
+port_or_t3_invoke(build_exe ${T3_EXE_LIB_NAME})
 
 port_invoke(post_build)
 

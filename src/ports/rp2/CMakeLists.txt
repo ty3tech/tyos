@@ -19,7 +19,7 @@ function(rp2_config_exe exe_target)
     pico_set_linker_script(${exe_target} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/memmap_gtrpal.ld)
 endfunction()
 
-function rp2_build_exe(target)
+function(p2_build_exe target)
     # set file names
     set(elf_file ${target}.elf)
     set(hex_file ${target}.hex)
