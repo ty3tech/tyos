@@ -1,5 +1,9 @@
-from gettext import find
+from urllib import request
 from __init__ import *
+import click
+from gtrpal.cmd import *
+from gtrpal.port import run_port_command
+
 
 GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
 
@@ -138,23 +142,24 @@ def __add_config_file(title, ext_out_file, config_file, insert = False):
         warn("config file does not exist: " + config_file.absolute)
 
 
-def gen_build_config_out(modules: list[str] = None, port: str = None):
+
+def gen_build_config_out(modules: list[str], port: str, caps: list[str], specs: list[str], clear: bool):
     log("creating config.h template from config_generated.h")
     template_file = GTRPAL_DIR["data/templates/config.h"]
     build_cfg_file = GTRPAL_DIR["src/common/inc/config_generated.h"]
     template_file.write(build_cfg_file.read_all())
 
-    if modules is None or len(modules) == 0:
-        modules = parse_arg("modules", "").split(",")
+    # if modules is None or len(modules) == 0:
+    #     modules = parse_arg("modules", "").split(",")
 
-    port = port if port else parse_arg("port")
+    # port = port if port else parse_arg("port")
     
     if not port:
         raise Exception("port not specified")
     
     # don't clear the file unless explicit, default values are written by cmake so it will
     # be cleared when cmake is run, just not when this script is run standalone
-    if bool_arg("clear"):
+    if clear:
         log("clearing build config file")
         build_cfg_file.clear()
 
@@ -196,19 +201,35 @@ def gen_build_config_out(modules: list[str] = None, port: str = None):
     
     # begin os config_generated specific stuff
     # HAL_CAPS and OS_CAPS definitions
-    caps = parse_arg("caps", "")
+    # caps = parse_arg("caps", "")
     
     if caps:
         log(f"adding CAPS to config_generated: {caps}")
         
         caps_text = __header_section_comment("BEGIN CAPS DEFINITIONS")
-        for cap in caps.split(","):
+        for cap in caps:
             caps_text += f"\n#define {cap} 1"
             
         caps_text += __header_section_comment("END CAPS DEFINITIONS")
         build_cfg_file.insert(caps_text, line_index = 2)
     else:
         warn("no CAPS specified, skipping CAPS generation")
+        
+    if specs:
+        verbose(f"adding BOARD_SPECS to config_generated: {specs}")
+        specs_text = __header_section_comment("BEGIN BOARD_SPECS DEFINITIONS")
+        for spec in specs:
+            tokens = spec.split("=")
+            if len(tokens) > 2:
+                error(f"invalid spec format: {spec}")
+            elif len(tokens) == 2:
+                specs_text += f"\n#define {tokens[0]} {tokens[1]}"
+            else:
+                specs_text += f"\n#define {spec} 1"
+        specs_text += __header_section_comment("END BOARD_SPECS DEFINITIONS")
+        build_cfg_file.insert(specs_text, line_index = 2)
+    else:
+        warn("no BOARD_SPECS specified, skipping BOARD_SPECS generation")
     
     # std includes and defs
     if len(std_files) == 0:
@@ -220,16 +241,40 @@ def gen_build_config_out(modules: list[str] = None, port: str = None):
     
     log("gen_build_config_out finished successfully")
 
-def gen_config():
+
+def gen_config_all():
     op = parse_arg("operation", "all")
 
     if op == "all" or op == "config_in":
         gen_cmake_config_in()
     if op == "all" or op == "config_out":
         gen_build_config_out()
+        
+        
+        
+@click.command(cls=GtrpalCommand, help="generates cmake config file from config.cmake inputs and build vars")
+@click.option("--port", required=False, help="port being configured")
+@click.pass_context
+def pre_config(ctx, port: str):
+    gen_cmake_config_in()
+    if port:
+        run_port_command(port, ctx)
+    
+    
+@click.command(cls=GtrpalCommand, help="generates runtime config_generated.h file by merging together default, port, module, and user configs.")
+@click.option("--modules", "-m", required=True, help="comma separated list of modules to include in config_ext")
+@click.option("--port", required=True, help="port to include in config_ext")
+@click.option("--caps", required=True, help="comma separated list of OS/HAL CAPS to include in config_generated")
+@click.option("--specs", required=True, help="comma separated list of BOARD_SPECS to include in config_generated")
+@click.option("--clear", "-c", is_flag=True, default=False, help="clear the build config file before writing")
+@click.pass_context
+def post_config(ctx, modules: str, port: str, caps: str, specs: str, clear: bool):
+    gen_build_config_out(parse_list_arg(modules), port, parse_list_arg(caps), parse_list_arg(specs), clear)
+    run_port_command(port, ctx)
 
 
-if __name__ == "__main__":
-    run_tool(gen_config, 
-            log_file = LOG_DUMP_FILE, 
-            err_file = ERR_DUMP_FILE)
+# if __name__ == "__main__":
+#     run_tool(gen_config_all, 
+#             log_file = LOG_DUMP_FILE, 
+#             err_file = ERR_DUMP_FILE)
+

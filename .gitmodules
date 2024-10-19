@@ -1,5 +1,5 @@
-[submodule "tools/py/utils"]
-	path = tools/py/utils
+[submodule "tools/py/gtrpal/utils"]
+	path = tools/py/gtrpal/utils
 	url = git@github.com:tye-begotten/utils-py.git
 [submodule "src/ports/rp2/sdk"]
 	path = src/ports/rp2/sdk

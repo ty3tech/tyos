@@ -857,12 +857,11 @@ macro(run_sh file_path)
     set(script_dir ${CMAKE_CURRENT_LIST_DIR})
     cmake_path(GET path PARENT_PATH script_dir)
 
-    log("running shell script: ${file_path}")
+    log("running bash script: ${file_path}")
     log("    args: ${ARGV}")
     log("    cwd: ${script_dir}")
     execute_process(
-        COMMAND ${file_path}
-            ${ARGV}
+        COMMAND ${file_path} ${ARGV}
         WORKING_DIRECTORY "${script_dir}"
         OUTPUT_VARIABLE result
         RESULT_VARIABLE ret
@@ -870,14 +869,16 @@ macro(run_sh file_path)
 
     log("shell script finished.")
 
-    if (DEFINED result AND NOT "${result}" STREQUAL "")
-        var(result)
+    if (DEFINED result)
+        foreach (line ${result})
+            log(${line})
+        endforeach()
     endif()
-    if (DEFINED ret AND NOT "${ret}" STREQUAL "")
-        var(ret)
-    endif()
-    if (DEFINED err AND NOT "${err}" STREQUAL "")
-        var(err)
+    
+    if ((DEFINED ret AND NOT ${ret} EQUAL 0) OR (DEFINED err AND NOT "${err}" STREQUAL ""))
+        default_value(ret "[?]")
+        default_value(err "(no error msg)")
+        warn("run bash script failed with return code: ${ret}\nerror details:\n${err}")
     endif()
 endmacro()
 
@@ -887,7 +888,7 @@ macro(run)
     log("running shell cmd: ${ARGV}")
     log("    cwd: ${script_dir}")
     execute_process(
-        COMMAND /usr/bin/bash "${ARGV}"
+        COMMAND ${ARGN}
         WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
         OUTPUT_VARIABLE result
         RESULT_VARIABLE ret
@@ -895,49 +896,78 @@ macro(run)
 
     log("shell script finished.")
 
-    if (DEFINED result AND NOT "${result}" STREQUAL "")
-        var(result)
+    if (DEFINED result)
+        foreach (line ${result})
+            log(${line})
+        endforeach()
     endif()
-    if (DEFINED ret AND NOT "${ret}" STREQUAL "")
-        var(ret)
-    endif()
-    if (DEFINED err AND NOT "${err}" STREQUAL "")
-        var(err)
+    
+    if ((DEFINED ret AND NOT ${ret} EQUAL 0) OR (DEFINED err AND NOT "${err}" STREQUAL ""))
+        default_value(ret "[?]")
+        default_value(err "(no error msg)")
+        warn("run shell cmd failed with return code: ${ret}\nerror details:\n${err}")
     endif()
 endmacro()
 
-macro(run_py file_path)
-    # if (NOT DEFINED PYTHON)
-    #     warn("PYTHON not defined, using default: ${T3_PYTHON_PATH}")
-    #     set(PYTHON ${T3_PYTHON_PATH})
-    # endif()
-
-    set(path ${file_path})
-
-    set(script_dir ${CMAKE_CURRENT_LIST_DIR})
-    cmake_path(GET path PARENT_PATH script_dir)
-
+macro(py_cmd cmd_name)
     set(ENV{T3_PY_VENV_PATH} ${T3_PY_VENV_PATH})
 
-    log("running python venv=$ENV{T3_PY_VENV_PATH}, bin=${T3_PY_BIN_PATH}")
-    log("    script: ${file_path}")
-    log("    cwd:    ${script_dir}")
+    log("running py cmd: ${cmd_name}")
+    log("    cmd: ${cmd_name}")
+    log("    cwd:    ${T3_PY_TOOLS_PATH}")
     log("    args:   ${ARGN}")
+
     execute_process(
-        COMMAND ${T3_PY_BIN_PATH} ${file_path} ${ARGN}
-        WORKING_DIRECTORY "${script_dir}"
+        COMMAND ${T3_PY_BIN_PATH} ${T3_PY_TOOLS_PATH}/cmd.py ${cmd_name} ${ARGN}
+        WORKING_DIRECTORY "${T3_PY_TOOLS_PATH}"
         OUTPUT_VARIABLE result
         RESULT_VARIABLE ret
         ERROR_VARIABLE err)
 
-    foreach (line ${result})
-        log(${line})
-    endforeach()
+    log("python cmd finished.")
+
+    if (DEFINED result)
+        foreach (line ${result})
+            log(${line})
+        endforeach()
+    endif()
+    
+    if ((DEFINED ret AND NOT ${ret} EQUAL 0) OR (DEFINED err AND NOT "${err}" STREQUAL ""))
+        default_value(ret "[?]")
+        default_value(err "(no error msg)")
+        error("python script failed with return code: ${ret}\nerror details:\n${err}")
+    endif()
+endmacro()
+
+macro(run_py)
+    # if (EXISTS ${ARGV0})
+    #     cmake_path(GET path PARENT_PATH ${ARGV0})
+    # else()
+    #     set(path ${T3_PY_TOOLS_PATH})
+    # endif()
+
+    # set(script_dir ${CMAKE_CURRENT_LIST_DIR})
+    # cmake_path(GET path PARENT_PATH script_dir)
+
+    set(ENV{T3_PY_VENV_PATH} ${T3_PY_VENV_PATH})
+
+    log("running python: ${T3_PY_BIN_PATH} ${ARGN}")
+    log("    script/cmd: ${ARGV0}")
+    log("    cwd:    ${T3_PY_TOOLS_PATH}")
+    log("    args:   ${ARGN}")
+    execute_process(
+        COMMAND ${T3_PY_BIN_PATH} ${ARGN}
+        WORKING_DIRECTORY "${T3_PY_TOOLS_PATH}"
+        OUTPUT_VARIABLE result
+        RESULT_VARIABLE ret
+        ERROR_VARIABLE err)
 
     log("python script finished.")
 
     if (DEFINED result)
-        log("python result:\n${result}")
+        foreach (line ${result})
+            log(${line})
+        endforeach()
     endif()
     
     if ((DEFINED ret AND NOT ${ret} EQUAL 0) OR (DEFINED err AND NOT "${err}" STREQUAL ""))

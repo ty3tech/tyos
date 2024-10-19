@@ -1,17 +1,17 @@
-#!/usr/bin/env bash
+#!/bin/bash
 
-set -euo pipefail
-PARAM=""
+source "$GTRPAL_DIR"/tools/__init__.sh
 
-# Retrive the target from the current filename, if no target specified,
-# the variable will be empty
-TARGET=$(echo $0 | cut -s -f2 -d- | cut -s -f1 -d.)
-if [[ -n $TARGET ]]
-then
-    # Target is not null, specify the build parameters
-    PARAM="-DCMAKE_TOOLCHAIN_FILE=$IDF_PATH/tools/cmake/toolchain-${TARGET}.cmake -DTARGET=${TARGET} -GNinja"
-fi
+tcd ./src
 
-rm -rf build && mkdir build && cd build
-cmake .. $PARAM
-cmake --build .
+"$IDF_PATH/install.sh"
+source "$IDF_PATH"/export.sh
+
+# cmake --preset=t3 .
+cmake --preset=t3 -G Ninja -DPYTHON_DEPS_CHECKED=1 -DPYTHON=/home/tye/src/gtrpal/src/ports/esp32/sdk_tools/python_env/idf5.3_py3.12_env/bin/python -DESP_PLATFORM=1 -DCCACHE_ENABLE=0 /home/tye/src/gtrpal/src/ports/esp32/src
+
+echo "GTRPAL_BUILD_DIR=$GTRPAL_BUILD_DIR"
+tcd "$GTRPAL_BUILD_DIR"/gtrpal
+make
+tcd ..
+ninja

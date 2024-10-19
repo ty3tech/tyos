@@ -22,6 +22,12 @@ function(t3_add_os_executable target)
         target_sources(${target} PRIVATE ${env_sources})
     endif()
 
+    set(PRINT_VARS TRUE)
+    log("exe compiler vars:")
+    var(CMAKE_C_COMPILER)
+    var(CMAKE_CXX_COMPILER)
+    var(CMAKE_ASM_COMPILER)
+    var(_CMAKE_TOOLCHAIN_PREFIX)
 
     if (${T3_SEPARATE_LIBS})
         t3_target_link_libraries(${T3_EXE_LIB_NAME}
@@ -155,10 +161,7 @@ function(t3_build_exe target)
     #     COMMAND ${CMAKE_TOOLCHAIN_PREFIX}size ${exe_file} > size.txt
     # )
 
-    add_custom_command(TARGET gtrpal POST_BUILD
-        COMMAND python3 ${T3_TOOLS_PATH}/py/post_build.py
-        COMMENT "RUNNING POST_BUILD SCRIPT"
-    )
+
 
 
     endsection()

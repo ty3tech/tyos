@@ -15,6 +15,7 @@ set(IS_TOP_LEVEL_SCOPE 1)
 
 set(T3_PATH "${CMAKE_CURRENT_LIST_DIR}")
 set(T3_TOOLS_PATH "${CMAKE_CURRENT_LIST_DIR}/tools")
+set(T3_PY_TOOLS_PATH "${CMAKE_CURRENT_LIST_DIR}/tools/py/gtrpal")
 set(T3_CMAKE_PATH "${T3_PATH}/cmake")
 set(T3_SRC_PATH "${T3_PATH}/src")
 set(T3_OS_PATH "${T3_SRC_PATH}/os")
@@ -92,9 +93,9 @@ project(gtrpal LANGUAGES C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 
-log("executing pre-build process: ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/gen_config.py")
-
-run_py(${T3_TOOLS_PATH}/py/pre_build.py)
+log("executing pre-config process: ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/gen_config.py")
+# py_cmd(gtrpal_pre_config "--port=${HAL_TARGET}")
+py_cmd(pre_config "--port=${HAL_TARGET}")
 
 
 t3_add_subdirectory(${T3_ENV_PATH})

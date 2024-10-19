@@ -1,0 +1,24 @@
+from importlib.metadata import entry_points
+from setuptools import setup, find_packages
+
+
+setup(
+    name="gtrpal",
+    version="0.1.0",
+    packages=find_packages(),
+    include_package_data=True,
+    install_requires=[
+        "capturer",
+        "esptool",
+        "click"
+    ],
+    entry_points={
+        "console_scripts": [
+            "pre_config = gtrpal.config:pre_config",
+            "post_config = gtrpal.config:post_config",
+            "pre_build = gtrpal.build:pre_build",
+            "post_build = gtrpal.build:post_build",
+            
+        ]
+    }
+)

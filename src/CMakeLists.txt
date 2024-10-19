@@ -75,14 +75,26 @@ var(CFG_USR_IMPL_HASHTABLE)
 configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/config_generated.h)
 
 global_read(modules MODULES_ENABLED)
+string(JOIN "," modules ${modules})
 global_read(caps CAPS)
 string(JOIN "," caps ${caps})
+global_read(specs T3_BOARD_SPECS)
+string(JOIN "," specs ${specs})
+global_read(inc_dirs T3_INCLUDE_PATHS)
+string(JOIN "," inc_dirs ${inc_dirs})
 
 log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET} caps=${caps}")
-run_py(${T3_TOOLS_PATH}/py/post_config.py "modules=${modules}" "port=${HAL_TARGET}" "caps=${caps}")
+py_cmd(post_config "--modules=${modules}" "--port=${HAL_TARGET}" "--caps=${caps}" "--specs=${specs}")
 
+py_cmd(pre_build --inc_dirs="${inc_dirs}" --port="${HAL_TARGET}")
 
 port_or_t3_invoke(build_exe ${T3_EXE_LIB_NAME})
+
+py_cmd(post_build "--port=${HAL_TARGET}")
+# add_custom_command(TARGET gtrpal POST_BUILD
+#     COMMAND python3 ${T3_TOOLS_PATH}/py/post_build.py
+#     COMMENT "RUNNING POST_BUILD SCRIPT"
+# )
 
 port_invoke(post_build)
 

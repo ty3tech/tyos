@@ -1,7 +1,7 @@
 import re
-from py.esp32.__init__ import *
-from py.utils.ls import PathNode, path
-from py.utils.log import error, log
+from gtrpal.esp32.__init__ import *
+from gtrpal.utils.ls import PathNode, path
+from gtrpal.utils.log import error, log
 import os
 
 log("checking for ESP32 binaries...")

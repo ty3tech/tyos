@@ -1,5 +1,5 @@
 import random
-from __init__ import *
+from gtrpal.__init__ import *
 
 
 if (GTRPAL_DIR is None):

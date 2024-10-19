@@ -1,5 +1,5 @@
-from py.__init__ import *
-import py
+from gtrpal.__init__ import *
+from gtrpal.cmd import *
 
 
 ESP32_PATH = path(GTRPAL_DIR["src/ports/esp32"])

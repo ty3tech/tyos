@@ -1,4 +1,6 @@
 
+set(CMAKE_BINARY_DIR $ENV{GTRPAL_DIR}/build)
+
 list(APPEND COMPONENTS
     hal
     newlib
@@ -6,6 +8,7 @@ list(APPEND COMPONENTS
     esp_driver_gpio
     spi_flash
     esp_driver_gptimer
+    esp_timer
     main
 )
 list(REMOVE_DUPLICATES COMPONENTS)

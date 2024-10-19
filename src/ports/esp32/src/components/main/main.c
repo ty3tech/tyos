@@ -11,7 +11,7 @@
 
 
 
-code_t main_exit(proc_t *proc) {
+code_t app_main_exit(proc_t *proc) {
     sys.state = OS_STATE_STOPPING;
 
     sys.state = OS_STATE_STOPPED;
@@ -19,7 +19,7 @@ code_t main_exit(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
-void wait_for_os_exit() {
+void app_wait_for_os_exit() {
     sleep_ms(1000);
 }
 
@@ -29,7 +29,7 @@ int app_main(void *args) {
     configure_env();
 #endif
     
-    code_t result = os_init(main_exit);
+    code_t result = os_init(app_main_exit);
 
     if (result != CODE_SUCCESS) {
         error(result, "failed to initialize system");
@@ -41,7 +41,7 @@ int app_main(void *args) {
 #if CFG_SYS_SYSTICK_ENABLED
     // TODO: any way to do a sleep that can be interrupted (on exit)?
     while (sys.state < OS_STATE_STOPPING) {
-        wait_for_os_exit();
+        app_wait_for_os_exit();
     }
 #endif
 
