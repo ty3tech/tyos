@@ -16,6 +16,7 @@ src/ports/esp32/compilers
 
 # generated files
 cmake/__generated
+tools/cmake/__generated
 src/common/ext/t3/config.h
 src/common/inc/config_generated.h
 data/templates/config.h

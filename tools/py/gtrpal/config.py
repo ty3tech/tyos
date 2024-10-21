@@ -8,41 +8,46 @@ from gtrpal.port import run_port_command
 GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
 
 
-src_config_file = GTRPAL_DIR["src/common/inc/config.h"]
-cmake_config_file = GTRPAL_DIR["cmake/config.cmake"]
-config_out_file = GTRPAL_DIR["cmake/__generated/config.generated.cmake"]
-config_def_file = GTRPAL_DIR["cmake/__generated/config_defaults.generated.cmake"]
+cmake_config_file = GTRPAL_CMAKE_DIR["config.cmake"]
+config_out_file = GTRPAL_CMAKE_DIR["__generated/config.generated.cmake"]
+config_def_file = GTRPAL_CMAKE_DIR["__generated/config_defaults.generated.cmake"]
 
 def __header_section_comment(title: str) -> str:
     return f"\n\n/******** [{title}] ********/\n\n"
 
 def gen_cmake_config_in():
-    def_values = {}
+    # TODO: no longer taking default values from src config.h, instead using cmake defaults
+    # src_config_file = GTRPAL_DIR["src/common/inc/config.h"]
+    # def_values = {}
     
-    if src_config_file.exists:
-        for line in src_config_file.read_lines():
-            if (line.startswith("#define CFG_")):
-                line = line.replace("#define CFG_", "")
-                tokens = line.split(" ")
-                def_val = tokens[1]
-                tokens = tokens[0].split("_")
-                cfg_sect = tokens[0]
-                cfg_name = "_".join(tokens[1:])
+    # if src_config_file.exists:
+    #     for line in src_config_file.read_lines():
+    #         if (line.startswith("#define CFG_")):
+    #             line = line.replace("#define CFG_", "")
+    #             tokens = line.split(" ")
+    #             def_val = tokens[1]
+    #             tokens = tokens[0].split("_")
+    #             cfg_sect = tokens[0]
+    #             cfg_name = "_".join(tokens[1:])
                 
-                if not cfg_sect in def_values:
-                    def_values[cfg_sect] = {}
+    #             if not cfg_sect in def_values:
+    #                 def_values[cfg_sect] = {}
                 
-                def_values[cfg_sect][cfg_name] = def_val
+    #             def_values[cfg_sect][cfg_name] = def_val
         
     
     ext_out_file = GTRPAL_DIR["src/common/ext/t3/config.h"]
     ext_out_file.write(GENERATED_HEADER)
     
     out_text = ""
-    def_text = 'beginsection("CMAKE_CONFIG_DEFAULTS")\n\n\n'
+    # def_text = 'beginsection("CMAKE_CONFIG_DEFAULTS")\n\n\n'
+    def_text = ""
 
     # t3_option(CFG_PORT_IMPL_SLEEP_MS "does port implement sleep_ms" "0")
     cfg_sect = ""
+
+    if not cmake_config_file.exists:
+        error(f"cmake config file not found: {cmake_config_file.absolute}")
 
     log(f"reading cmake config file: {cmake_config_file.absolute}")
     for line in cmake_config_file.read_lines():
@@ -118,7 +123,7 @@ def gen_cmake_config_in():
     log("writing build_config file: " + config_out_file.absolute)
     config_out_file.write(out_text)
     log("writing build_defaults file: " + config_def_file.absolute)
-    def_text += '\n\nendsection("CMAKE_CONFIG_DEFAULTS")\n'
+    # def_text += '\n\nendsection("CMAKE_CONFIG_DEFAULTS")\n'
     config_def_file.write(def_text)
     
     log("finished successfully")
@@ -273,8 +278,6 @@ def post_config(ctx, modules: str, port: str, caps: str, specs: str, clear: bool
     run_port_command(port, ctx)
 
 
-# if __name__ == "__main__":
-#     run_tool(gen_config_all, 
-#             log_file = LOG_DUMP_FILE, 
-#             err_file = ERR_DUMP_FILE)
+if __name__ == "__main__":
+    run_cmd("pre_config", args=["--port", "esp32"])
 

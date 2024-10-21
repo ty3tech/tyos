@@ -2,11 +2,12 @@ from sys import stdin
 from gtrpal.esp32.__init__ import *
 from gtrpal.utils.ls import PathNode, path
 from gtrpal.utils.log import error, log
+from gtrpal.cmd import *
+from gtrpal.utils.proc import run_proc
 import os
 from subprocess import Popen, PIPE, STDOUT
 
-build_dir = GTRPAL_DIR["build"]
-flash_args = build_dir["flash_args"]
+flash_args = GTRPAL_BUILD_DIR["flash_args"]
 esptool = IDF_PYTHON_BIN_PATH["esptool.py"]
 port = os.environ.get("ESP32_PORT")
 
@@ -21,10 +22,10 @@ if not flash_args.exists:
     
 
 
-def run_cmd(cmd, cwd = None, throw_on_error = True):
+def __run_cmd(cmd, cwd = None, throw_on_error = True):
     log(f"running command: {cmd}")
     
-    with Popen(cmd, cwd=cwd if cwd else build_dir.absolute, 
+    with Popen(cmd, cwd=cwd if cwd else GTRPAL_BUILD_DIR.absolute, 
                 stdout=PIPE, stderr=STDOUT) as proc:
         output = proc.stdout.readlines()
         for line in output:
@@ -41,18 +42,19 @@ def run_cmd(cmd, cwd = None, throw_on_error = True):
         return returncode
         
 
-
+@click.command(cls=GtrpalCommand, help="flashes the esp32 bootloader")
 def flash_esp32():
     log("creating image file")
     
-    cmd = ["python3", esptool.absolute, "make_image", build_dir["gtrpal.bin"].absolute]
-    run_cmd(cmd)
+    cmd = [IDF_PYTHON_BIN_PATH["python"].absolute, esptool.absolute, "make_image", GTRPAL_BUILD_DIR["gtrpal.bin"].absolute]
+    proc = run_proc(cmd, cwd=GTRPAL_BUILD_DIR)
+    
+    # __run_cmd(cmd)
 
     
     log("flashing esp32 bootloader...")
 
-    cmd = ["python3", esptool.absolute, 
-        f"-p", port, "write_flash"]
+    cmd = [IDF_PYTHON_BIN_PATH["python"].absolute, esptool.absolute, f"-p", port, "write_flash"]
     
     # flash_args line 0 is a list of obsolete params that are no longer needed:
     # https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-commands.html#setting-flash-mode-and-size
@@ -64,22 +66,16 @@ def flash_esp32():
 
     log(f"running flash command: {cmd}")
 
-    with Popen(cmd, cwd=build_dir.absolute, 
-                stdout=PIPE, stderr=STDOUT) as proc:
-        output = proc.stdout.readlines()
-        for line in output:
-            log(line.decode("utf-8").strip())
-            
-        returncode = proc.wait()
-        
-        if returncode != 0:
-            throw(f"esptool exited with code: {returncode}")
-        else:
-            log(f"esptool exited normally")
-            log("flash complete")
+    proc = run_proc(cmd, cwd=GTRPAL_BUILD_DIR)
+    if __run_cmd(cmd) == 0:
+        log("flash complete")
+    else:
+        error("flash failed")
+    
+    return 0
             
 
 
 
-if __name__ == "__main__":
-    run_tool(flash_esp32, LOG_DUMP_FILE, ERR_DUMP_FILE)
+# if __name__ == "__main__":
+#     run_tool(flash_esp32, LOG_DUMP_FILE, ERR_DUMP_FILE)

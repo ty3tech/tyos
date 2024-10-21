@@ -26,7 +26,7 @@ def copy_headers(inc_dirs: list[str]):
 
 
 def update_mem_usage():
-    size_file = GTRPAL_DIR[f"build/{GTRPAL_PRESET}/src/os/size.txt"]
+    size_file = GTRPAL_BUILD_DIR[f"{GTRPAL_PRESET}/src/os/size.txt"]
     
     if not size_file.exists:
         error(f"size file not found at {size_file.absolute}")

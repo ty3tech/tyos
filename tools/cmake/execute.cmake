@@ -1,9 +1,5 @@
 
 function(t3_add_os_executable target)
-    if(NOT ARGN)
-        error("No source files given for ${target}.")
-    endif(NOT ARGN)
-
     beginsection("OS_EXE")
 
     if (NOT TARGET ${target})
@@ -13,6 +9,9 @@ function(t3_add_os_executable target)
             set_target_properties(${target} PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/${target}")
         else()
             log("creating exe ${target}")
+            if(NOT ARGN)
+                error("No source files given for ${target}.")
+            endif(NOT ARGN)
             add_executable(${target} ${T3_ENTRY_SRC} SOURCES ${ARGN})
         endif()
     endif()

@@ -2,15 +2,15 @@ beginsection("ESP32_INIT")
 
 
 macro(esp32_include_hal_caps)
-    if (NOT DEFINED T3_HAL_PATH)
-        error("T3_HAL_PATH is not defined!")
+    if (NOT DEFINED T3_PORT_PATH)
+        error("T3_PORT_PATH is not defined!")
     endif()
 
-    log("ADDING ESP32 HAL_CAPS from: ${T3_HAL_PATH}")
+    log("ADDING ESP32 HAL_CAPS from: ${T3_PORT_PATH}")
     
     t3_include_hal_caps(
-        ${T3_HAL_PATH}/boards/esp32_caps.cmake
-        ${T3_HAL_PATH}/boards/${PORT_BOARD}_caps.cmake
+        ${T3_PORT_PATH}/boards/esp32_caps.cmake
+        ${T3_PORT_PATH}/boards/${PORT_BOARD}_caps.cmake
     )
 endmacro()
 
@@ -188,62 +188,10 @@ function(esp32_config_exe exe_target)
     endif()
 endfunction()
 
-# function(esp32_add_os_executable target)
-#     # exe is handled by esp-idf sdk
-#     # create a facade exe lib to contain any extra sources or defs that the exe would have
-#     # then link the real exe to the facade lib
-#     t3_add_library(${target} FORCE SCOPE STATIC SOURCES ${ARGN})
-#     global_read(env_sources T3_ENV_SOURCES)
-#     target_sources(${target} PRIVATE ${env_sources})
-
-#     if (${T3_SEPARATE_LIBS})
-#         t3_mirrored_link_libraries(${target}
-#             LINK_SCOPE PRIVATE
-#             LIBS
-#             t3_common
-#             t3_hal
-#             t3_core
-#             t3_io
-#             t3_sys
-#             t3_ic
-#         )
-#     else()
-#         global_read(sources T3_COMBINED_SOURCES)
-#         global_read(inc_dirs T3_INCLUDE_PATHS)
-#         beginsection("GTRPAL_COMBINED_LIB")
-#         log("adding sources to combined lib: \n${sources}")
-#         target_sources(${target} PRIVATE ${sources})
-
-#         if (${CREATE_HEADERS_LIB})
-#             log("creating exe headers lib ${target}_headers with include dirs: \n${inc_dirs}")
-#             t3_create_headers_lib(${target}_headers FORCE SCOPE INTERFACE INC_DIRS ${inc_dirs})
-#         else()
-#             log("adding inc_dirs to combined lib: \n${inc_dirs}")
-#             target_include_directories(${target} PUBLIC ${inc_dirs})
-#         endif()
-        
-#         endsection()
-#     endif()
-
-#     # global_add(T3_LIBS ${target_name})
-
-#     # log("linking all os libs to t3_esp32")
-#     # include(${T3_PORT_PATH}/src/reqs.cmake)
-    
-#     # foreach(lib IN LISTS T3_LINK_LIBS)
-#     #     log("linking ${lib} to t3_esp32")
-#     #     t3_target_link_libraries(${lib} 
-#     #         LINK_SCOPE PUBLIC 
-#     #         LIBS idf::t3_esp32
-#     #     )
-#     # endforeach()
-
-#     # t3_target_link_libraries(${target_name} SCOPE ${EXE_LINK_SCOPE} LIBS t3_esp32)
-
-#     # global_read(components IDF_COMPONENTS)
-#     # list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
-#     # t3_target_link_libraries(${exe_target} SCOPE ${EXE_LINK_SCOPE} LIBS ${idf_components})
-# endfunction()
+function(esp32_add_os_executable target)
+    # strip out main.c from the sources since we will add it directly to the esp-idf main
+    t3_add_os_executable(${target})
+endfunction()
 
 # function(esp32_build_exe exe_target)
     # global_read(components IDF_COMPONENTS)

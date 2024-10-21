@@ -18,7 +18,7 @@ setup(
             "post_config = gtrpal.config:post_config",
             "pre_build = gtrpal.build:pre_build",
             "post_build = gtrpal.build:post_build",
-            
+            "flash_esp32 = gtrpal.esp32.esp32_flash:flash_esp32",
         ]
     }
 )

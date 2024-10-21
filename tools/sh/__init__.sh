@@ -52,6 +52,13 @@ if [[ -z "$GTRPAL_INITIALIZED" ]]; then
     # eval "$(ssh-agent -s)"
     # ssh-add
 
+    HAL_BOARD=$(< "$GTRPAL_DIR"/CMakePresets.json jq '.configurePresets[] | select(.name=="'"$GTRPAL_PRESET"'") | .cacheVariables.HAL_BOARD')
+    echo "HAL_BOARD=$HAL_BOARD"
+
+    IFS='_' read -r -a HAL_BOARD <<< "$HAL_BOARD"
+    PORT=${HAL_BOARD[0]//\"/}
+    echo "PORT=$PORT"
+
 
     export GTRPAL_INITIALIZED=1
     # export PATH="$GTRPAL_TOOLS:$IDF_PATH:$IDF_PYTHON_BIN_PATH:$PATH"

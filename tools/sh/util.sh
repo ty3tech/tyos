@@ -41,3 +41,19 @@ import() {
     sourcing "$1"
     source "$1"
 }
+
+get_port_file() {
+    echo "$GTRPAL_DIR"/src/ports/"$PORT"/"$PORT"_"$1".sh
+    # echo "$PORT_BUILD_FILE"
+}
+
+run_port_file() {
+    PORT_FILE=$(get_port_file "$1")
+    
+    if [ -f "$PORT_FILE" ]; then
+        echo "executing $PORT $1 file $PORT_FILE"
+        "$PORT_FILE"
+    else
+        echo "ERROR: $PORT $1 file $PORT_FILE not found"
+    fi
+}

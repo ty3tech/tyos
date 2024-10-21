@@ -5,26 +5,14 @@ message("including ${CMAKE_CURRENT_LIST_DIR}/../../reqs.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/../../reqs.cmake)
 message("CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}")
 
+message("importing t3.cmake")
+include($ENV{GTRPAL_DIR}/tools/cmake/t3.cmake)
 
-# include(ExternalProject)
+message("importing config_defaults.generated.cmake")
+include(${T3_CMAKE_PATH}/__generated/config_defaults.generated.cmake)
 
-# ExternalProject_Add(gtrpal
-#     PREFIX gtrpal
-#     SOURCE_DIR $ENV{GTRPAL_DIR}
-#     # CONFIGURE_COMMAND ""
-#     BUILD_ALWAYS TRUE
-#     BUILD_IN_SOURCE FALSE
-#     # BUILD_COMMAND make CC=${CMAKE_C_COMPILER} libquirc.a
-#     # INSTALL_COMMAND ""
-# )
 
-# add_library(gtrpal STATIC IMPORTED GLOBAL)
-# add_dependencies(gtrpal gtrpal_build)
-# set_target_properties(gtrpal PROPERTIES IMPORTED_LOCATION ${COMPONENT_DIR}/gtrpal/libgtrpal.a)
-# set_target_properties(quirc PROPERTIES INTERFACE_INCLUDE_DIRECTORIES ${COMPONENT_DIR}/gtrpal/lib)
-# set_directory_properties( PROPERTIES ADDITIONAL_CLEAN_FILES "${COMPONENT_DIR}/quirc/libquirc.a")
-
-set(GTRPAL_BUILD_DIR ${CMAKE_BINARY_DIR}/gtrpal)
+set(GTRPAL_OUT_DIR ${CMAKE_BINARY_DIR}/gtrpal)
 message("GTRPAL_BUILD_DIR=${GTRPAL_BUILD_DIR}")
 
 set(CMAKE_BINARY_DIR ${CMAKE_BINARY_DIR}/t3_esp32)
@@ -32,17 +20,19 @@ message("CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}")
 
 file(GLOB_RECURSE sources ${CMAKE_CURRENT_LIST_DIR} *.c)
 
-file(READ ${GTRPAL_BUILD_DIR}/gtrpal.src gtrpal_sources)
-file(READ ${GTRPAL_BUILD_DIR}/gtrpal.inc gtrpal_inc_dirs)
-file(READ ${GTRPAL_BUILD_DIR}/gtrpal.specs gtrpal_specs)
-file(READ ${GTRPAL_BUILD_DIR}/gtrpal.caps gtrpal_caps)
-file(READ ${GTRPAL_BUILD_DIR}/gtrpal.defs gtrpal_defs)
+file(READ ${GTRPAL_OUT_DIR}/gtrpal.src gtrpal_sources)
+file(READ ${GTRPAL_OUT_DIR}/gtrpal.inc gtrpal_inc_dirs)
+file(READ ${GTRPAL_OUT_DIR}/gtrpal.specs gtrpal_specs)
+file(READ ${GTRPAL_OUT_DIR}/gtrpal.caps gtrpal_caps)
+file(READ ${GTRPAL_OUT_DIR}/gtrpal.defs gtrpal_defs)
 
 list(APPEND sources ${gtrpal_sources})
+message("appending T3_MAIN_FILE ${T3_MAIN_FILE} to sources")
+list(APPEND sources ${T3_MAIN_FILE})
 message("creating ESP32 target ${COMPONENT_LIB} with SRCS: ${gtrpal_sources}")
 
 idf_component_register(
-    SRCS ${gtrpal_sources}
+    SRCS ${sources}
     # SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}
     # INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc
     PRIV_INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc ${gtrpal_inc_dirs}
