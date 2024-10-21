@@ -7,7 +7,12 @@ macro(t3_add_env_files)
 
     if (EXISTS ${T3_ACTIVE_ENV_PATH}/env.c)
         log("including env source: ${T3_ACTIVE_ENV_PATH}/env.c")
-        global_add(T3_ENV_SOURCES ${T3_ACTIVE_ENV_PATH}/env.c)
+
+        if (${T3_SEPARATE_LIBS})
+            global_add(T3_ENV_SOURCES ${T3_ACTIVE_ENV_PATH}/env.c)
+        else()
+            global_add(T3_COMBINED_SOURCES ${T3_ACTIVE_ENV_PATH}/env.c)
+        endif()
     endif()
 
     if (EXISTS ${T3_ACTIVE_ENV_PATH}/env.cmake)

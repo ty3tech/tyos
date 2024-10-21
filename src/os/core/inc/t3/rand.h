@@ -6,7 +6,6 @@
 #include "t3/time.h"
 
 
-#ifdef HAL_CAPS_RAND
 
 float randf();
 uint16_t rand8();
@@ -24,6 +23,5 @@ unsigned int rand_flag(unsigned int min, unsigned int max);
 bytes_t rand_bytes(size_t min, size_t max);
 time_base_t rand_time(time_base_t min_inc, time_base_t max_inc);
 
-#endif
 
 #endif

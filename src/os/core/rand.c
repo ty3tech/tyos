@@ -4,8 +4,6 @@
 #include "t3/rand.h"
 
 
-#ifdef HAL_CAPS_RAND
-
 #define E 10
 // TODO: use 128bit calls and cache buffer of unused?
 // static uint8_t __rpnt = 2;
@@ -112,7 +110,5 @@ time_base_t rand_time(time_base_t min_inc, time_base_t max_inc) {
 bool rand_chance(float chance) {
     return randf() <= chance;
 }
-
-#endif
 
 #endif

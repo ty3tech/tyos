@@ -84,24 +84,24 @@ static void __create_all_notes(music_meta_t *meta) {
             .midi = i,
             .octave = octave,
             .pitch = pitch,
-         };
+        };
 
-         note->octave_curve = plot_get_value(&freq_curve, note->freq / 20000);
+        note->octave_curve = plot_get_value(&freq_curve, note->freq / 20000);
 
-         if (first == NULL) {
-            first = note;
-         }
-         if (prev != NULL) {
-            prev->next = note;
-            note->prev = prev;
-         }
-         if (i == MIDI_MAX) {
-            // should the note ref loop around? or use NULL to determine first/last note?
-            first->prev = note;
-            note->next = first;
-         }
-         
-         prev = note;
+        if (first == NULL) {
+        first = note;
+        }
+        if (prev != NULL) {
+        prev->next = note;
+        note->prev = prev;
+        }
+        if (i == MIDI_MAX) {
+        // should the note ref loop around? or use NULL to determine first/last note?
+        first->prev = note;
+        note->next = first;
+        }
+        
+        prev = note;
     }
 }
 
@@ -266,7 +266,7 @@ music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_
         r--;
     }
 
-    if (rand_chance(0)) {
+    if (rand_chance(0.0F)) {
         intervals->intervals_desc = (uint8_t*)talloc(sizeof(uint8_t) * nsteps);
         // TODO: maybe unnecessary, but this logic needs testing thought through and tested
         // should the two scales be within a half-step or so? sane nsteps? should they be totally random?

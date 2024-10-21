@@ -45,12 +45,12 @@ static void __load_module(void *value, index_t i, void *args) {
     module_reg_t *reg = (module_reg_t *)value;
     module_t *module = reg->module;
 
-    debug("loading module %s", module->debug_name);
+    debug("loading module %s", debug_name_get(module));
     
     module->sys = sys;
     code_t result = module->load();
     if (FAILURE) {
-        error(result, "failed to load module %s", module->debug_name);
+        error(result, "failed to load module %s", debug_name_get(module));
     }
 
     if (reg->init_delay.has_value) {

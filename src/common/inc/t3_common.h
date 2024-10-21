@@ -108,10 +108,11 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 #define debug_name_get(_obj) (_obj)->DEBUG_NAME_FIELD
 
 #else // RELEASE
+#define debug_name_init(_name) 
 #define debug_name(_name) 
 #define debug_name_setf(_obj, _name, ...) 
 #define debug_name_set(_obj, _name) 
-#define debug_name_get(_obj, _name) "(noname)"
+#define debug_name_get(_obj) "(noname)"
 #endif
 
 

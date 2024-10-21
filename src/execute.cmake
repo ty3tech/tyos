@@ -48,6 +48,12 @@ function(t3_add_os_executable target)
         global_read(inc_dirs T3_INCLUDE_PATHS)
         global_read(env_sources T3_ENV_SOURCES)
 
+        if (${T3_OUTPUT_SRC})
+            log("outputting source file list to ${target}.src")
+            file(WRITE ${CMAKE_BINARY_DIR}/${target}.src "${sources}")
+            file(WRITE ${CMAKE_BINARY_DIR}/${target}.inc "${inc_dirs}")
+        endif()
+
         log("creating combined lib with sources: \n${sources}\nand include dirs: \n${inc_dirs}")
         if(${T3_STATIC_LIB})
             set(src_scope PUBLIC)
@@ -68,8 +74,9 @@ function(t3_add_os_executable target)
         endif()
 
         endsection()
-        
     endif()
+
+
     
     # if (COMMAND t3_add_custom_commands)
     #     t3_add_custom_commands(${exe_file})

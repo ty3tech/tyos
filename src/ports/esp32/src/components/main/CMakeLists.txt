@@ -1,5 +1,4 @@
 
-message("CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}")
 
 
 message("including ${CMAKE_CURRENT_LIST_DIR}/../../reqs.cmake")
@@ -28,23 +27,39 @@ message("CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}")
 set(GTRPAL_BUILD_DIR ${CMAKE_BINARY_DIR}/gtrpal)
 message("GTRPAL_BUILD_DIR=${GTRPAL_BUILD_DIR}")
 
-set(CMAKE_BINARY_DIR ${CMAKE_BINARY_DIR}/esp-idf)
+set(CMAKE_BINARY_DIR ${CMAKE_BINARY_DIR}/t3_esp32)
 message("CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}")
 
+file(GLOB_RECURSE sources ${CMAKE_CURRENT_LIST_DIR} *.c)
+
+file(READ ${GTRPAL_BUILD_DIR}/gtrpal.src gtrpal_sources)
+file(READ ${GTRPAL_BUILD_DIR}/gtrpal.inc gtrpal_inc_dirs)
+file(READ ${GTRPAL_BUILD_DIR}/gtrpal.specs gtrpal_specs)
+file(READ ${GTRPAL_BUILD_DIR}/gtrpal.caps gtrpal_caps)
+file(READ ${GTRPAL_BUILD_DIR}/gtrpal.defs gtrpal_defs)
+
+list(APPEND sources ${gtrpal_sources})
+message("creating ESP32 target ${COMPONENT_LIB} with SRCS: ${gtrpal_sources}")
+
 idf_component_register(
-    SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}
+    SRCS ${gtrpal_sources}
+    # SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}
     # INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc
-    PRIV_INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc ${GTRPAL_BUILD_DIR}/inc
+    PRIV_INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc ${gtrpal_inc_dirs}
     REQUIRES ${COMPONENTS}
 )
+
+target_compile_definitions(${COMPONENT_LIB} PRIVATE ${gtrpal_specs})
+target_compile_definitions(${COMPONENT_LIB} PRIVATE ${gtrpal_caps})
+target_compile_definitions(${COMPONENT_LIB} PRIVATE ${gtrpal_defs})
 
 message("creating ESP32 exe target ${COMPONENT_LIB}")
 
 
-message("creating prebuilt lib gtrpal_os to link to EXE ${COMPONENT_LIB}")
-add_prebuilt_library(gtrpal_os ${GTRPAL_BUILD_DIR}/gtrpal/libgtrpal.a)
-# target_link_libraries(gtrpal_os INTERFACE gtrpal)
-target_link_libraries(${COMPONENT_LIB} PRIVATE gtrpal_os)
+# message("creating prebuilt lib gtrpal_os to link to EXE ${COMPONENT_LIB}")
+# add_prebuilt_library(gtrpal_os ${GTRPAL_BUILD_DIR}/gtrpal/libgtrpal.a)
+# # target_link_libraries(gtrpal_os INTERFACE gtrpal)
+# target_link_libraries(${COMPONENT_LIB} PRIVATE gtrpal_os)
 
 # foreach (lib IN LISTS T3_LINK_LIBS)
 #     message("linking lib ${lib} file lib${lib}.a with COMPONENT ${COMPONENT_LIB}")

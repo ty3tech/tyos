@@ -208,7 +208,11 @@ code_t os_init(proc_handler_t main_exit) {
     mem_update_frame(0);
 
     sys.state = OS_STATE_STARTING;
+#ifdef SYSENV
     sys.id = SYSENV;
+#else
+    sys.id = 0x0;
+#endif
 
     main_proc.id = MAIN_PROC_ID;
     main_proc.impl = NULL;

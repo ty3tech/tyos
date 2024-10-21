@@ -13,6 +13,8 @@ endif()
 
 set(IS_TOP_LEVEL_SCOPE 1)
 
+include(${CMAKE_CURRENT_LIST_DIR}/tools/cmake/t3.cmake)
+
 set(T3_PATH "${CMAKE_CURRENT_LIST_DIR}")
 set(T3_TOOLS_PATH "${CMAKE_CURRENT_LIST_DIR}/tools")
 set(T3_PY_TOOLS_PATH "${CMAKE_CURRENT_LIST_DIR}/tools/py/gtrpal")
@@ -25,6 +27,7 @@ set(T3_CONFIG_HEADER_PATH "${T3_SRC_PATH}/common/ext/t3/config.h")
 set(T3_INCLUDE_EXT_PATH "${T3_SRC_PATH}/common/ext")
 set(T3_ENV_PATH "${CMAKE_CURRENT_LIST_DIR}/config/env")
 set(T3_EXE_LIB_NAME gtrpal)
+set(T3_MAIN_PATH "${T3_OS_PATH}/main.c")
 set(T3_PY_VENV_PATH "${CMAKE_CURRENT_LIST_DIR}/.venv")
 set(T3_PY_BIN_PATH "${T3_PY_VENV_PATH}/bin/python")
 set(APP_PATH "${T3_PATH}/..")
@@ -51,6 +54,7 @@ set(EXE_DEF_SCOPE PUBLIC)
 
 set(T3_SEPARATE_LIBS FALSE)
 set(T3_STATIC_LIB TRUE)
+set(T3_OUTPUT_SRC TRUE)
 set(T3_ENTRY_SRC ${T3_OS_PATH}/main.c)
 
 set(PRINT_VARS FALSE)
@@ -99,10 +103,8 @@ py_cmd(pre_config "--port=${HAL_TARGET}")
 
 
 t3_add_subdirectory(${T3_ENV_PATH})
-var(T3_CONFIGURE_ENV)
-var(T3_ACTIVE_ENV_PATH)
+
 string(TOUPPER $ENV{GTRPAL_PRESET} SYSENV_NAME)
-var(SYSENV_NAME)
 
 t3_add_subdirectory(src)
 

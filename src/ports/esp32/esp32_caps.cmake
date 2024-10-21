@@ -35,7 +35,8 @@ t3_add_mods(
     OS_CAPS_CORE_PLOT
     OS_CAPS_CORE_RAND
     OS_CAPS_CORE_TIME
-
+    OS_CAPS_CORE_RAND
+    
     # //** T3 IO MODULES **/
     OS_CAPS_IO_SPI
     OS_CAPS_IO_CONTROLS

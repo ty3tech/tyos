@@ -6,3 +6,5 @@
 #define CFG_PORT_UINT32_FORMAT "%u"
 #define CFG_PORT_INT64_FORMAT "%lli"
 #define CFG_PORT_UINT64_FORMAT "%lu"
+
+#define CFG_PORT_ENTRY_POINT_NAME app_main

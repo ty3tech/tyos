@@ -8,7 +8,7 @@
 #include "t3/events.h"
 #include "t3/hal/io.h"
 
-#ifdef HAL_CAPS_TIME
+#ifdef OS_CAPS_CORE_TIME
 #include "t3/time.h"
 #endif
 
@@ -19,7 +19,7 @@ extern log_writer_t def_log;
 
 
 
-#ifdef HAL_CAPS_TIME
+#ifdef OS_CAPS_CORE_TIME
 log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, stopwatch_t *clock, char *write_buffer);
 #else
 log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffer);

@@ -62,7 +62,8 @@
 			"tuple": "cpp",
 			"type_traits": "cpp",
 			"utility": "cpp",
-			"config_generated.h": "c"
+			"config_generated.h": "c",
+			"rand.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -82,8 +83,8 @@
 			"**/Thumbs.db": true,
 			".dist": true,
 			".venv": true,
-			"**/__pycache__": false,
-			"**/*.egg-info": false,
+			"**/__pycache__": true,
+			"**/*.egg-info": true,
 			"build": false,
 			"test": true,
 			"tools/gtrpal_tools.egg-info": true,

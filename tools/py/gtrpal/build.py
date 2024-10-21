@@ -80,11 +80,12 @@ def update_mem_usage():
 
 
 @click.command(cls=GtrpalCommand)
-@click.option("--inc_dirs", required=True, help="comma-separated list of include directories")
+@click.option("--inc_dirs", required=False, help="comma-separated list of include directories")
 @click.option("--port", required=True, help="port to include in config_ext")
 @click.pass_context
-def pre_build(ctx: click.Context, inc_dirs: str, port: str):
-    copy_headers(parse_list_arg(inc_dirs))
+def pre_build(ctx: click.Context, inc_dirs: str | None, port: str):
+    if inc_dirs:
+        copy_headers(parse_list_arg(inc_dirs))
     run_port_command(port, ctx)
     # h1("PRE_BUILD.py FINISHED")
 
