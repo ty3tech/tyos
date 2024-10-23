@@ -12,7 +12,7 @@ src/ports/esp32/data
 src/ports/esp32/sdk_tools
 src/ports/esp32/compilers
 .vscode_idf
-
+.vscode/.espidf.peripherals.state.json
 
 # generated files
 cmake/__generated

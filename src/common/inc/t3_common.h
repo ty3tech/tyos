@@ -28,17 +28,25 @@ extern void nop(void);
 extern void hal_nop(void);
 // extern int set_error_handler(jmp_buf *buf);
 // void raise_error_msg(char *msg, ...);
+extern char *code_to_string(code_t code);
 extern code_t handle_code(code_t code);
 extern bool try(code_t code);
 extern bool try_catch(ex_handler_t catch, code_t code);
 extern bool try_raise(code_t code);
-#define try_raise(x) \
-    code_t _result = hal_sys_translate_result_code(x);  \
+#define try_raise(_expr) \
+    code_t _os_code = _expr;  \
+    int _native_code = hal_sys_translate_os_code(_os_code);  \
     do {                                                \
-        hal_check_error(_result, __FILE__, __LINE__,    \
-                                __ASSERT_FUNC, #x);     \
+        hal_check_error(_os_code, _native_code, __FILE__, __LINE__,    \
+                                __ASSERT_FUNC, #_expr);     \
     } while(0)
-extern char *code_to_string(code_t code);
+#define hal_try_raise(_expr) \
+    int _native_code = _expr;  \
+    code_t _os_code = hal_sys_translate_native_code(_native_code);  \
+    do {                                                \
+        hal_check_error(_os_code, _native_code, __FILE__, __LINE__,    \
+                                __ASSERT_FUNC, #_expr);     \
+    } while(0)
 
 
 extern bool datatype_is_null(datatype_t datatype);
@@ -116,7 +124,7 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 #endif
 
 
-#define CAPS(_name) (HAL_CAPS_##_name && OS_CAPS_##_name)
+#define CAPS(_lib, _name) (HAL_CAPS_##_name && OS_CAPS_##_lib##_##_name)
 
 #define SYS_CFG(_name) CFG_SYS_##_name
 #define PORT_CFG(_name) CFG_PORT_##_name

@@ -155,7 +155,13 @@ static int __key_compare(hashtable_t *table, void *a, void *b) {
         return table->config.key_comparer((void *)a, (void *)b);
     } else {
         if (table->config.key_type == HASHTABLE_KEY_INT) {
-            return memcmp(a, b, table->config.key_size);
+            if (a == NULL) {
+                return 1;
+            } else if (b == NULL) {
+                return -1;
+            } else {
+                return memcmp(a, b, table->config.key_size);
+            }
         } else if (table->config.key_type == HASHTABLE_KEY_PTR) {
             return a - b;
             // unsigned int ptr_val = (unsigned int)b;
@@ -265,7 +271,10 @@ static hashtable_entry* __hashtable_find(hashtable_t *table, hashtable_entry* en
     // AND hash with capacity-1 to ensure it's within entries array.
     uint64_t hash = hash_key(table, key);
     size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
-    *out_index = index;
+
+    if (out_index != NULL) {
+        *out_index = index;
+    }
 
     if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
         hashtable_entry *entry = &entries[index];

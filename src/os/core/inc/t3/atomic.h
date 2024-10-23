@@ -5,7 +5,7 @@
 #include "t3/core.h"
 #include "t3/hal/atomic.h"
 
-#if CAPS(ATOMIC)
+#if CAPS(CORE, ATOMIC)
 
 
 

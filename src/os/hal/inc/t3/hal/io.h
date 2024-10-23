@@ -13,7 +13,8 @@ typedef enum {
     IO_PULL_UP = 1,
     IO_PULL_DOWN = -1,
     IO_PULL_FLOAT = 0,
-    IO_PULL_NONE = -10,
+    IO_PULL_BOTH = 2,
+    IO_PULL_NONE = -2,
 } io_pull_t;
 
 typedef enum {
@@ -31,6 +32,8 @@ typedef enum {
     IO_DIR_NONE = 0,
     IO_DIR_ANY = 2,
 } io_dir_t;
+
+// TODO: open-drain mode? part of io_dir? separate option?
 
 typedef enum {
     IO_PIN_ACTIVE_LOW = 0,

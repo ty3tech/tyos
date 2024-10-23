@@ -1,7 +1,7 @@
 #include "t3/atomic.h"
 #include "t3/log.h"
 
-#if CAPS(ATOMIC)
+#if CAPS(CORE, ATOMIC)
 
 
 #define STATIC_TRANSIENT_OPS 4

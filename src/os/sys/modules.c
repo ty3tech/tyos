@@ -20,7 +20,11 @@ static len_t __loaded_mod_count = 0;
 
 volatile static void __module_register(void *args) {
     if (__modreg == NULL) {
-        __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
+        debug("initializing module registry array");
+        // __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
+        __modreg = alloc_std.alloc(sizeof(arraylist_t));
+        __modreg->base.mem = &alloc_std;
+        arraylist_init(__modreg, DATATYPE_OBJECT, 2);
     }
 
     // clone a copy of the module registration so it doesn't get overwritten
@@ -37,6 +41,7 @@ volatile static void __module_register(void *args) {
 void module_register(module_reg_t reg) {
     module_reg_t *sreg = alloc_std.alloc(sizeof(module_reg_t));
     *sreg = reg;
+    debug("registering module %s", debug_name_get(reg.module));
     add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
 }
 

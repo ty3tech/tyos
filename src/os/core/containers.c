@@ -29,7 +29,7 @@ void container_item_init(container_item_t *item, void *container, void *value) {
     item->value = value;
 }
 
-code_t container_expand(container_t *self, volatile container_size_tr add_capacity) {
+code_t container_expand(container_t *self, container_size_tr add_capacity) {
     if (self->capacity == 0 || has_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND)) {
         if (add_capacity == 0) {
             add_capacity = self->capacity * 2;
@@ -44,8 +44,10 @@ code_t container_expand(container_t *self, volatile container_size_tr add_capaci
 }
 
 // returns true if the operation was successful and the size of the items storage changed.
-code_t container_resize(container_t *self, volatile container_size_tr new_capacity) {
+code_t container_resize(container_t *self, container_size_tr new_capacity) {
     container_size_tr prev_capacity = self->capacity;
+
+    debug("resizing container to %u", new_capacity);
 
     if (new_capacity == 0) {
         if (self->items != NULL) {
@@ -56,7 +58,9 @@ code_t container_resize(container_t *self, volatile container_size_tr new_capaci
             return CODE_NO_DATA;
         }
     } else if (new_capacity > prev_capacity) {
-        new_capacity = clampu32(new_capacity, 0, MAX_INT_VALUE(self->item_size));
+        mlen_t max = MAX_TYPE_VALUE(self->item_size);
+        debug("max=%i", max);
+        new_capacity = clampu32(new_capacity, 0, max);
         void *new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
 
         if (new_items != NULL) {

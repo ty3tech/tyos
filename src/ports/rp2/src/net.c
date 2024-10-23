@@ -1,6 +1,6 @@
 #include "t3/rp2/core.h"
 
-#if CAPS(NET_WIFI)
+#if CAPS(NET, WIFI)
 
 #include "t3/rp2/net.h"
 #include "t3/log.h"

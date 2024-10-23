@@ -193,12 +193,20 @@ void str_dispose(str_t *str) {
     stra(str, NULL);
 }
 
-char *code_to_string(code_t code) {
+static char __code_to_string_buf[32];
+
+char *code_to_string(code_t os_code) {
     // TODO: maybe generate this?
-    return "unknown";
+    sprintf(__code_to_string_buf, "0x%x", os_code);
+    return __code_to_string_buf;
 }
 
-void hal_check_error(code_t result, const char *file, int line, const char *function, const char *expression) {
+WEAK char *hal_code_to_string(int native_code) {
+    sprintf(__code_to_string_buf, "0x%x", native_code);
+    return __code_to_string_buf;
+}
+
+WEAK void hal_check_error(code_t result, int native_err, const char *file, int line, const char *function, const char *expression) {
     if (FAILURE) {
         printf("hal_check_error failed, code: 0x%x", result);
     #ifdef CONFIG_ESP_ERR_TO_NAME_LOOKUP
@@ -206,11 +214,12 @@ void hal_check_error(code_t result, const char *file, int line, const char *func
     #endif //CONFIG_ESP_ERR_TO_NAME_LOOKUP
         printf(" at %p\n", __builtin_return_address(0));
         printf("file: \"%s\" line %d\nfunc: %s\nexpression: %s\n", file, line, function, expression);
-        hal_panic("hal_check_error failed, code=0x%x (%s)", result, code_to_string(result));
+        hal_panic("hal_check_error failed, os_code=0x%x (%s), native_code=0x$x (%s)", result, 
+            code_to_string(result), native_err, hal_code_to_string(native_err));
     }
 }
 
-__attribute__((weak)) void hal_panic(const char *msg, ...) {
+WEAK void hal_panic(const char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
 

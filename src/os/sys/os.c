@@ -138,14 +138,17 @@ static int __startup_task_count = 0;
 
 void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
     if (__startup_tasks == NULL) {
-        __startup_tasks = linklist_create(16, true);
+        __startup_tasks = alloc_std.alloc(sizeof(linklist_t));
+        debug_name_set(&__startup_tasks->base, "startup_tasks");
+        __startup_tasks->base.mem = &alloc_std;
+        linklist_init(__startup_tasks, 16, true);
         if (__startup_tasks == NULL) {
             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
             return;
         }
     }
 
-    startup_task_t *task_entry = mem.alloc(sizeof(startup_task_t));
+    startup_task_t *task_entry = __startup_tasks->base.mem->alloc(sizeof(startup_task_t));
     if (task_entry == NULL) {
         raise_error_msg("failed to allocate memory for startup task");
         return;
@@ -191,7 +194,7 @@ static void __run_startup_tasks() {
         //     i, task->name, task->task, task->priority);
         task->task(task->args);
         item = item->next;
-        mem.free(task);
+        __startup_tasks->base.mem->free(task);
         i++;
     }
 
@@ -553,7 +556,11 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
     }
 }
 
-WEAK code_t hal_sys_translate_result_code(int result) {
+WEAK code_t hal_sys_translate_native_code(int result) {
     return (code_t)result;
+}
+
+WEAK int hal_sys_translate_os_code(code_t result) {
+    return (int)result;
 }
 

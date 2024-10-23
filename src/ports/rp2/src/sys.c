@@ -81,7 +81,7 @@ code_t hal_sys_init() {
         debug("clean boot");
     }
     
-#if CAPS(NET_WIFI)
+#if CAPS(NET, WIFI)
     result = rp2_net_init();
 #endif
     
@@ -114,7 +114,7 @@ code_t hal_sys_deinit() {
     // TODO: lots more
     code_t result = CODE_SUCCESS;
 
-#if CAPS(NET_WIFI)
+#if CAPS(NET, WIFI)
     result = rp2_net_deinit();
 #endif
 

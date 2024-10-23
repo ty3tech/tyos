@@ -1,5 +1,6 @@
 #include "t3/esp32/core.h"
 #include "t3/hal/board.h"
+#include "t3/io/board.h"
 #include "hal/gdma_hal.h"
 
 typedef struct {

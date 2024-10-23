@@ -40,7 +40,7 @@ ticks_t hal_get_ticks() {
 }
 
 void hal_sleep(ticks_t ticks) {
-    try_raise(hal_sys_translate_result_code(xTaskDelayUntil(&__last_sleep_wakeup, ticks)));
+    hal_try_raise(xTaskDelayUntil(&__last_sleep_wakeup, ticks));
 }
 
 void hal_wait_ticks(ticks_t us) {
@@ -76,7 +76,7 @@ void hal_async_alarm_init(async_alarm_t *alarm) {
 code_t hal_async_alarm_set(struct __async_alarm *alarm, ticks_t delay) {
     t3_esp32_async_alarm_t *alarm_impl = (t3_esp32_async_alarm_t *)alarm->impl;
     try_raise(esp_timer_start_once(alarm_impl->timer, from_ticks(delay,  TIME_PREC_US)));
-    return _result;
+    return _os_code;
 }
 
 void hal_async_alarm_cancel(struct __async_alarm *alarm) {

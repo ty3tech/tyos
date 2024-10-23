@@ -38,6 +38,7 @@ t3_add_mods(
     OS_CAPS_CORE_RAND
     
     # //** T3 IO MODULES **/
+    OS_CAPS_IO_ADC
     OS_CAPS_IO_SPI
     OS_CAPS_IO_CONTROLS
     OS_CAPS_IO_LCD

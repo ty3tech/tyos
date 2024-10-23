@@ -8,12 +8,12 @@
 #define ARRAYLIST_ITEM_SIZE sizeof(container_item_t)
 
 
-arraylist_t *arraylist_create(datatype_t datatype, container_size_tr init_item_count, bool auto_expand) {
+arraylist_t *arraylist_create(datatype_t datatype, container_size_tr init_item_count) {
     arraylist_t *list = (arraylist_t*)mem.alloc0(sizeof(arraylist_t));
     if (list == NULL) {
         return NULL;
     }
-    code_t result = arraylist_init(list, datatype, init_item_count, auto_expand);
+    code_t result = arraylist_init(list, datatype, init_item_count);
     if (result != CODE_SUCCESS) {
         free(list);
         return NULL;
@@ -21,9 +21,11 @@ arraylist_t *arraylist_create(datatype_t datatype, container_size_tr init_item_c
     return list;
 }
 
-code_t arraylist_init(arraylist_t *list, datatype_t datatype, container_size_tr init_item_count, bool auto_expand) {
-    container_init(&list->base, ARRAYLIST_ITEM_SIZE, auto_expand);
-    container_resize(&list->base, maxu32(init_item_count, MIN_ARRAYLIST_CAPACITY));
+code_t arraylist_init(arraylist_t *self, datatype_t datatype, container_size_tr init_item_count) {
+    container_init(&self->base, ARRAYLIST_ITEM_SIZE, true);
+    container_resize(&self->base, maxu32(init_item_count, MIN_ARRAYLIST_CAPACITY));
+    self->datatype = datatype;
+    self->count = 0;
     return CODE_SUCCESS;
 }
 
@@ -61,6 +63,7 @@ code_t arraylist_add(arraylist_t *list, void *value) {
     }
 
     list->base.items[list->count++].value = value;
+    debug("item inserted at index %u, new count", list->count - 1, list->count);
     return CODE_SUCCESS;
 }
 

@@ -2,7 +2,7 @@
 #include "t3/log.h"
 
 
-#if CAPS(NET_WIFI)
+#if CAPS(NET, WIFI)
 
 
 static void __default_config(wifi_scan_config_t *config) {

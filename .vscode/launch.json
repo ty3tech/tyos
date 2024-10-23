@@ -1,23 +1,60 @@
 {
-  "version": "0.2.0",
-  "configurations": [
-    {
-      "type": "gdbtarget",
-      "request": "attach",
-      "name": "Eclipse CDT GDB Adapter",
-    },
-    {
-      "type": "espidf",
-      "name": "Launch",
-      "request": "launch"
-    },
-    {
-      "type": "cmake",
-      "request": "launch",
-      "name": "CMake: Configure project",
-      "cmakeDebugType": "configure",
-      "clean": false,
-      "configureAll": false,
-  },
-  ]
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "GDB",
+            "type": "cppdbg",
+            "request": "launch",
+            "MIMode": "gdb",
+            "miDebuggerPath": "${command:espIdf.getToolchainGdb}",
+            "program": "${workspaceFolder}/build/${command:espIdf.getProjectName}.elf",
+            "windows": {
+                "program": "${workspaceFolder}\\build\\${command:espIdf.getProjectName}.elf"
+            },
+            "cwd": "${workspaceFolder}",
+            "setupCommands": [
+                {
+                    "text": "set remotetimeout 20"
+                },
+            ],
+            "postRemoteConnectCommands": [
+                {
+                    "text": "mon reset halt"
+                },
+                {
+                    "text": "maintenance flush register-cache"
+                },
+            ],
+            "externalConsole": false,
+            "logging": {
+                "engineLogging": true
+            }
+        },
+        {
+            "type": "gdbtarget",
+            "request": "attach",
+            "name": "Eclipse CDT GDB Adapter",
+            // "preLaunchTask": "run_gtrpal",
+            // "initCommands": [
+            //     "set remote hardware-watchpoint-limit {IDF_TARGET_CPU_WATCHPOINT_NUM}",
+            //     "mon reset halt",
+            //     "maintenance flush register-cache"
+            // ],
+            "program": "${workspaceFolder}/build/gtrpal.elf",
+            // "gdb": "${command:espIdf.getToolchainGdb}",
+        },
+        {
+            "type": "espidf",
+            "name": "Launch",
+            "request": "launch"
+        },
+        {
+            "type": "cmake",
+            "request": "launch",
+            "name": "CMake: Configure project",
+            "cmakeDebugType": "configure",
+            "clean": false,
+            "configureAll": false,
+        },
+    ]
 }

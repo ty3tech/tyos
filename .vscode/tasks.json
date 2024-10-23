@@ -2,10 +2,112 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Init GTRPAL env",
+            "label": "t3_env_init",
             "type": "shell",
-            "command": "${workspaceFolder}/tools/__init__.sh",
-            
+            "command": "${workspaceFolder}/tools/sh/__init__.sh",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+        },
+        {
+            "label": "Build GTRPAL",
+            "type": "shell",
+            "command": "${workspaceFolder}/tools/sh/build.sh",
+            "options": {
+                "env": {
+                    "PATH": "${env:PATH}:${config:idf.customExtraPaths}"
+                }
+            },
+            "problemMatcher": [
+                {
+                    "owner": "cpp",
+                    "fileLocation": [
+                        "autoDetect",
+                        "${workspaceFolder}"
+                    ],
+                    "pattern": {
+                        "regexp": "^(.*?):(\\d+):(\\d*):?\\s+(?:fatal\\s+)?(warning|error):\\s+(.*)$",
+                        "file": 1,
+                        "line": 2,
+                        "column": 3,
+                        "severity": 4,
+                        "message": 5
+                    }
+                }
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+            },
+            "dependsOn": "t3_env_init"
+        },
+        {
+            "label": "flash_gtrpal",
+            "type": "shell",
+            "command": "${workspaceFolder}/tools/sh/flash.sh",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+            "problemMatcher": {
+                "background": {
+                    "beginsPattern": "\bBEGIN_FLASHING_GTRPAL\b",
+                    "endsPattern": "END_FLASHING_GTRPAL",
+                    "activeOnStart": true
+                },
+                "pattern": {
+                    "regexp": "(\\d+)-(\\d+)-(\\d+)\\s(\\d+):(\\d+):(\\d+),(\\d+)\\s-(.+)\\s(ERROR)",
+                    "file": 8,
+                    "line": 2,
+                    "column": 3,
+                    "severity": 4,
+                    "message": 9
+                }
+            },
+        },
+        {
+            "label": "run_gtrpal",
+            "type": "shell",
+            "command": "${workspaceFolder}/tools/sh/run.sh",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+            "problemMatcher": {
+                "background": {
+                    "beginsPattern": "\bDEBUG_ADAPTER_STARTED\b",
+                    "endsPattern": "DEBUG_ADAPTER_READY2CONNECT",
+                    "activeOnStart": true
+                },
+                "pattern": {
+                    "regexp": "(\\d+)-(\\d+)-(\\d+)\\s(\\d+):(\\d+):(\\d+),(\\d+)\\s-(.+)\\s(ERROR)",
+                    "file": 8,
+                    "line": 2,
+                    "column": 3,
+                    "severity": 4,
+                    "message": 9
+                }
+            },
         },
         {
             "label": "Build - Build project",
@@ -41,12 +143,8 @@
                     }
                 }
             ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
             "dependsOn": "Init GTRPAL env",
-            "dependsOrder": "sequence",
+            "dependsOrder": "sequence"
         },
         {
             "label": "Set ESP-IDF Target",

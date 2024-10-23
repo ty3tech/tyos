@@ -43,6 +43,7 @@ typedef struct __proc {
     void *impl;
 } proc_t;
 
+// TODO: consolidate this with cpu_core_t from hal/cpu.h
 typedef struct {
     cpu_id_t id;
     proc_t *proc;

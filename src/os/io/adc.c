@@ -2,7 +2,7 @@
 
 
 
-#if CAPS(ADC)
+#if CAPS(IO, ADC)
 
 /**** ADC FUNCTIONS ****/
 static float _adc_pin_get_value(void *parent) {

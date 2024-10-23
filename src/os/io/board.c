@@ -23,13 +23,30 @@ board_t *board_get_inst() {
 }
 
 board_t *board_create() {
-    return hal_board_create();
+    board_t *board = hal_board_create();
+    try_raise(hal_board_init(board));
+    return board;
+}
+
+WEAK code_t hal_board_init(board_t *board) {
+    return board_init(board, true);
 }
 
 code_t board_init(board_t *self, bool init_gpio) {
 #ifndef BOARD_PIN_COUNT
 #error "Board specifications must be defined"
 #endif
+    debug("initializing board");
+    debug("  BOARD_PIN_COUNT: %i", BOARD_PIN_COUNT);
+    debug("  BOARD_ADC_COUNT: %i", BOARD_ADC_COUNT);
+    debug("  BOARD_DAC_COUNT: %i", BOARD_DAC_COUNT);
+    debug("  BOARD_SPI_COUNT: %i", BOARD_SPI_COUNT);
+    debug("  BOARD_I2C_COUNT: %i", BOARD_I2C_COUNT);
+    debug("  BOARD_UART_COUNT: %i", BOARD_UART_COUNT);
+    debug("  BOARD_DMA_CH_COUNT: %i", BOARD_DMA_CH_COUNT);
+    debug("  BOARD_CPU_COUNT: %i", BOARD_CPU_COUNT);
+    debug("  BOARD_IRQ_COUNT: %i", BOARD_IRQ_COUNT);
+
     self->io_pin_cnt = BOARD_PIN_COUNT;
     self->adc_pin_cnt = BOARD_ADC_COUNT;
     self->dac_pin_cnt = BOARD_DAC_COUNT;

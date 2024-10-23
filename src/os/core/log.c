@@ -173,7 +173,7 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
         // TODO: critical section
         hal_panic(buf);
     } else {
-#if CAPS(ATOMIC)
+#if CAPS(CORE, ATOMIC)
         atomic_op_t *op = atomic_transient_begin();
         hal_log_write(log, buf, severity);
         // printf(buf);
