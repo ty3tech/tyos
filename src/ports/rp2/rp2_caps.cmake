@@ -31,7 +31,7 @@ t3_add_hal_caps(
     HAL_CAPS_IRQ
     HAL_CAPS_MATH
     HAL_CAPS_PIO
-    HAL_CAPS_PWM
+    HAL_CAPS_PWM_OUT
     HAL_CAPS_PWR
     HAL_CAPS_PWR_EX
     HAL_CAPS_RAND

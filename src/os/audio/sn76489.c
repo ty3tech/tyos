@@ -12,7 +12,6 @@
 // #include "pico/divider.h"
 
 
-#ifdef HAL_CAPS_PWM
 
 #define TIMEOUT_US      1000000
 #define MAX_FREQ_N      0b1111111111
@@ -22,6 +21,8 @@
 #define MODE_TONE       0b0
 #define MODE_ATTEN      0b1
 
+
+#if HAL_CAPS(PWM_OUT)
 
 static bool validate_channel(uint8_t channel) {
     if (channel > 3) {

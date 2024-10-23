@@ -1,4 +1,4 @@
-#if OS_CAPS_IO_CONTROLS
+
 
 #include "t3/io/irq.h"
 #include "t3/io/controls.h"
@@ -8,6 +8,10 @@
 #define BTN_DEBOUNCE_RATE_MS 100.0
 
 #define CTRL_IRQ_ALL_EVENTS GPIO_LEVEL_HIGH | GPIO_LEVEL_LOW | GPIO_EDGE_RISE | GPIO_EDGE_FALL
+
+
+#if HAL_CAPS(GPIO, IRQ)
+#if OS_CAPS_IO_CONTROLS
 
 ctrl_mgr_t ctrl_mgr;
 static ctrl_id_t __next_id = 0;
@@ -293,5 +297,7 @@ void rot_dispose(rot_ctrl_t *self) {
         __ctrl_unreg_irq(&self->base, self->a->pin_num);
     }
 }
+
+#endif
 
 #endif

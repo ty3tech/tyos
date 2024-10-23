@@ -14,6 +14,8 @@ irq_event_t IRQ_EVENT_EDGE_CHANGE = 8;
 irq_event_t IRQ_EVENT_ERROR;
 
 
+#if HAL_CAPS(IRQ)
+
 irq_t *irq_create(irq_inst_num_tr inst_num, irq_type_t type, irq_handler_tr handler) {
     irq_t *self = talloc(sizeof(irq_t));
     irq_init(self, inst_num);
@@ -66,15 +68,4 @@ code_t irq_priority(irq_t *irq, priority_t new_priority) {
     return hal_irq_set_priority(irq, new_priority);
 }
 
-
-//** IRQ **//
-// TODO: get rid of these (from controls.c)
-#ifdef HAL_CAPS_IRQ
-// void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
-//     hal_io_irq_configure(pin_num, event_mask, enabled, handler);
-// }
-
-// void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
-//     io_irq_set_enabled(pin_num, event_mask, enabled);
-// }
 #endif

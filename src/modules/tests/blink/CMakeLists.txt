@@ -1,5 +1,11 @@
 beginsection("MOD_BLINK")
 
+macro(caps lib cap)
+
+endmacro()
+
+caps(IO GPIO)
+
 set(impl_sources
     module.c
     blink.c

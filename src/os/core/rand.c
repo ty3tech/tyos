@@ -1,7 +1,7 @@
-#if OS_CAPS_CORE_RAND
 
 #include "t3/hal/rand.h"
 #include "t3/rand.h"
+
 
 
 #define E 10
@@ -13,6 +13,10 @@
 //     __rbuff = hal_rand64();
 //     __rpnt = 0;
 // }
+
+#if HAL_CAPS(RAND)
+#if OS_CAPS_CORE_RAND
+
 
 uint16_t rand8() {
     return rand32() & 0xff;
@@ -111,4 +115,5 @@ bool rand_chance(float chance) {
     return randf() <= chance;
 }
 
+#endif
 #endif

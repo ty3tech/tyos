@@ -11,7 +11,10 @@
 
 
 board_t *BOARD_INST = NULL;
-io_pin_t gpio_pins[BOARD_PIN_COUNT];
+
+#if CAPS(IO, GPIO)
+static io_pin_t gpio_pins[BOARD_PIN_COUNT];
+#endif
 
 
 //**** BOARD FUNCTIONS ****//
@@ -37,86 +40,15 @@ code_t board_init(board_t *self, bool init_gpio) {
 #error "Board specifications must be defined"
 #endif
     debug("initializing board");
-    debug("  BOARD_PIN_COUNT: %i", BOARD_PIN_COUNT);
-    debug("  BOARD_ADC_COUNT: %i", BOARD_ADC_COUNT);
-    debug("  BOARD_DAC_COUNT: %i", BOARD_DAC_COUNT);
-    debug("  BOARD_SPI_COUNT: %i", BOARD_SPI_COUNT);
-    debug("  BOARD_I2C_COUNT: %i", BOARD_I2C_COUNT);
-    debug("  BOARD_UART_COUNT: %i", BOARD_UART_COUNT);
-    debug("  BOARD_DMA_CH_COUNT: %i", BOARD_DMA_CH_COUNT);
+
     debug("  BOARD_CPU_COUNT: %i", BOARD_CPU_COUNT);
-    debug("  BOARD_IRQ_COUNT: %i", BOARD_IRQ_COUNT);
-
-    self->io_pin_cnt = BOARD_PIN_COUNT;
-    self->adc_pin_cnt = BOARD_ADC_COUNT;
-    self->dac_pin_cnt = BOARD_DAC_COUNT;
-    self->spi_bus_cnt = BOARD_SPI_COUNT;
-    self->i2c_bus_cnt = BOARD_I2C_COUNT;
-    self->uart_cnt = BOARD_UART_COUNT;
-    self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
     self->cpu_cnt = BOARD_CPU_COUNT;
-    self->irq_cnt = BOARD_IRQ_COUNT;
-
-    // TODO: create gpio_controller struct to hold higher level state
-    gpio_ctrl_init(&self->gpio, BOARD_PIN_COUNT, gpio_pins);
 
     int i = 0;
-
 
     for (i = 0; i < BOARD_CPU_COUNT; i++) {
         self->cpu_cores[i].core_num = i;
         cpu_core_init(&self->cpu_cores[i], i);
-    }
-
-    for (i = 0; i < BOARD_IRQ_COUNT; i++) {
-        irq_t *irq = &self->irq[i];
-        irq_init(irq, i);
-    }
-
-    for (i = 0; i < BOARD_PIN_COUNT; i++) {
-        io_pin_init(&self->gpio.pins[i], &self->gpio, i);
-        // self->gpio[i].board = self;
-        
-        if (init_gpio) {
-            hal_io_pin_init(&self->gpio.pins[i]);
-        }
-    }
-
-    for (i = 0; i < BOARD_ADC_COUNT; i++) {
-        input_adc_t *adc = &self->adc[i];
-        input_adc_init(adc, i);
-        adc->parent = self;
-    }
-    
-    for (i = 0; i < BOARD_SPI_COUNT; i++) {
-        // TODO: pre-init spi?
-        // spi_init_inst_num(&self->spi[i], i);
-        self->spi[i].board = self;
-        spi_init_inst(&self->spi[i], i);
-    }
-
-    for (i = 0; i < BOARD_I2C_COUNT; i++) {
-        i2c_t *i2c = &self->i2c[i];
-        i2c->board = self;
-        i2c_init_inst(i2c, i);
-    }
-
-    for (i = 0; i < BOARD_UART_COUNT; i++) {
-        uart_t *uart = &self->uart[i];
-        uart_reset(uart, i);
-        uart->board = self;
-        uart->inst_num = i;
-    }
-
-    self->dma.channel_count = BOARD_DMA_CH_COUNT;
-    self->dma.board = self;
-    hw_claims_reset(&self->dma.claims);
-
-    for (i = 0; i < BOARD_DMA_CH_COUNT; i++) {
-        dma_channel_t *dma = &self->dma.channels[i];
-        dma_ch_reset(dma);
-        dma->channel = i;
-        dma->ctrl = &self->dma;
     }
 
     for (i = 0; i < BOARD_CPU_COUNT; i++) {
@@ -131,9 +63,99 @@ code_t board_init(board_t *self, bool init_gpio) {
         }
     }
 
+#if CAPS(IO, GPIO)
+    self->io_pin_cnt = BOARD_PIN_COUNT;
+    // TODO: create gpio_controller struct to hold higher level state
+    debug("  BOARD_PIN_COUNT: %i", BOARD_PIN_COUNT);
+    gpio_ctrl_init(&self->gpio, BOARD_PIN_COUNT, gpio_pins);
+    for (i = 0; i < BOARD_PIN_COUNT; i++) {
+        io_pin_init(&self->gpio.pins[i], &self->gpio, i);
+        // self->gpio[i].board = self;
+        
+        if (init_gpio) {
+            hal_io_pin_init(&self->gpio.pins[i]);
+        }
+    }
+#endif
+#if CAPS(IO, ADC)
+    debug("  BOARD_ADC_COUNT: %i", BOARD_ADC_COUNT);
+    self->adc_pin_cnt = BOARD_ADC_COUNT;
+    for (i = 0; i < BOARD_ADC_COUNT; i++) {
+        input_adc_t *adc = &self->adc[i];
+        input_adc_init(adc, i);
+        adc->parent = self;
+    }
+#endif
+#if CAPS(IO, DAC)
+    debug("  BOARD_DAC_COUNT: %i", BOARD_DAC_COUNT);
+    self->dac_pin_cnt = BOARD_DAC_COUNT;
+#endif
+#if CAPS(IO, SPI)
+    debug("  BOARD_SPI_COUNT: %i", BOARD_SPI_COUNT);
+    self->spi_bus_cnt = BOARD_SPI_COUNT;
+    for (i = 0; i < BOARD_SPI_COUNT; i++) {
+        // TODO: pre-init spi?
+        // spi_init_inst_num(&self->spi[i], i);
+        self->spi[i].board = self;
+        spi_init_inst(&self->spi[i], i);
+    }
+#endif
+#if CAPS(IO, I2C)
+    debug("  BOARD_I2C_COUNT: %i", BOARD_I2C_COUNT);
+    self->i2c_bus_cnt = BOARD_I2C_COUNT;
+    for (i = 0; i < BOARD_I2C_COUNT; i++) {
+        i2c_t *i2c = &self->i2c[i];
+        i2c->board = self;
+        i2c_init_inst(i2c, i);
+    }
+#endif
+#if CAPS(IO, UART)
+    debug("  BOARD_UART_COUNT: %i", BOARD_UART_COUNT);
+    self->uart_cnt = BOARD_UART_COUNT;
+    for (i = 0; i < BOARD_UART_COUNT; i++) {
+        uart_t *uart = &self->uart[i];
+        uart_reset(uart, i);
+        uart->board = self;
+        uart->inst_num = i;
+    }
+#endif
+#if CAPS(IO, DMA)
+    debug("  BOARD_DMA_CH_COUNT: %i", BOARD_DMA_CH_COUNT);
+    self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
+    self->dma.channel_count = BOARD_DMA_CH_COUNT;
+    self->dma.board = self;
+    hw_claims_reset(&self->dma.claims);
+
+    for (i = 0; i < BOARD_DMA_CH_COUNT; i++) {
+        dma_channel_t *dma = &self->dma.channels[i];
+        dma_ch_reset(dma);
+        dma->channel = i;
+        dma->ctrl = &self->dma;
+    }
+#endif
+#if CAPS(IO, IRQ)
+    debug("  BOARD_IRQ_COUNT: %i", BOARD_IRQ_COUNT);
+    self->irq_cnt = BOARD_IRQ_COUNT;
+    for (i = 0; i < BOARD_IRQ_COUNT; i++) {
+        irq_t *irq = &self->irq[i];
+        irq_init(irq, i);
+    }
+#endif
+
     return CODE_SUCCESS;
 }
 
+
+cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num) {
+    return &self->cpu_cores[core_num];
+}
+
+cpu_core_t *board_get_current_cpu_core(board_t *self) {
+    return board_get_cpu_core(self, cpu_get_core_num());
+}
+
+
+#if CAPS(IO, GPIO)
 /* does not check or guarantee a claim on the returned pin */
 __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
     return gpio_ctrl_get_pin(&self->gpio, pin_num);
@@ -181,23 +203,31 @@ bool board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin)
     // out_pin = &self->gpio[pin_num];
     // return CODE_SUCCESS;
 }
+#endif
 
+#if CAPS(IO, UART)
 __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
     return &self->uart[inst_num];
 }
+#endif
 
+#if CAPS(IO, SPI)
 __attribute__((weak)) spi_t *board_get_spi(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
     return &self->spi[inst_num];
 }
+#endif
 
+#if CAPS(IO, ADC)
 __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
     hal_adc_select(inst_num);
     return &self->adc[inst_num];
 }
+#endif
 
+#if CAPS(IO, DMA)
 __attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out) {
     if (hw_claims_try(&self->dma.claims, inst_num, true)) {
         *dma_out = &self->dma.channels[inst_num];
@@ -236,15 +266,9 @@ __attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst
         return error(CODE_CLAIM_FAIL, "dma channel %i is not claimed", inst_num);
     }
 }
+#endif
 
-cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num) {
-    return &self->cpu_cores[core_num];
-}
-
-cpu_core_t *board_get_current_cpu_core(board_t *self) {
-    return board_get_cpu_core(self, cpu_get_core_num());
-}
-
+#if CAPS(IO, IRQ)
 irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
     if (inst_num >= self->irq_cnt) {
         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
@@ -286,7 +310,9 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
     }
     return mask;
 }
+#endif
 
+#if CAPS(IO, I2C)
 i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
     if (inst >= BOARD_I2C_COUNT) {
         error(CODE_INVALID_PARAM, "invalid i2c number: %i", inst);
@@ -294,6 +320,7 @@ i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
     }
     return &self->i2c[inst];
 }
+#endif
 
 // irq_t *board_get_irq_by_type(board_t *self, irq_type_t type) {
 //     if (inst_num >= self->irq_cnt) {

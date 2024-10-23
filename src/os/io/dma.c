@@ -2,6 +2,7 @@
 #include "t3/io/board.h"
 #include "t3/log.h"
 
+#if HAL_CAPS(DMA)
 
 static void __dma_periph_reset(dma_periph_t *self) {
     self->type = DMA_PERIPH_NONE;
@@ -27,6 +28,7 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->stream = NULL; 
         // TODO: auto inc RAM by default?
         periph->auto_increment = true;
+#if HAL_CAPS(UART)
     } else if (periph->type == DMA_PERIPH_UART) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->uart_cnt)) {
@@ -36,6 +38,8 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->impl = uart;
         periph->stream = &uart->stream;
         periph->auto_increment = false;
+#endif
+#if HAL_CAPS(SPI)
     } else if (periph->type == DMA_PERIPH_SPI) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->spi_bus_cnt)) {
@@ -45,6 +49,8 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->impl = spi;
         periph->stream = &spi->stream;
         periph->auto_increment = false;
+#endif
+#if HAL_CAPS(I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
         i2c_dev_t *i2c_dev = (i2c_dev_t*)id;
         i2c_t *i2c = i2c_dev->i2c;
@@ -54,6 +60,8 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->impl = i2c_dev;
         periph->stream = &i2c_dev->stream;
         periph->auto_increment = false;
+#endif
+#if HAL_CAPS(ADC)
     } else if (periph->type == DMA_PERIPH_ADC) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->adc_pin_cnt)) {
@@ -65,9 +73,12 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->impl = adc;
         periph->stream = NULL;
         periph->auto_increment = false;
+#endif
+#if HAL_CAPS(DAC)
     } else if (periph->type == DMA_PERIPH_DAC) {
         return error(CODE_UNIMPLEMENTED, "dac not implemented");
         periph->impl = NULL;
+#endif
     } else {
         return error(CODE_UNIMPLEMENTED, "dma periph_type %i not implemented", periph->type);
         periph->impl = NULL;
@@ -170,3 +181,5 @@ __attribute__((weak)) code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeo
 code_t dma_ch_await(dma_channel_t *self, ticks_t timeout) {
     return hal_dma_ch_await(self, timeout);
 }
+
+#endif

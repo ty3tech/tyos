@@ -128,6 +128,7 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
     }
 }
 
+#if HAL_CAPS(SPI)
 static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params_t *params) {
     spi_t *spi = (spi_t *)self->impl;
 
@@ -163,7 +164,9 @@ static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params
 
     __display_bus_init_spi3(self, params);
 }
+#endif
 
+#if HAL_CAPS(I2C)
 static void __display_bus_init_i2c(display_bus_t *self, display_bus_init_params_t *params) {
     i2c_dev_t  *i2c_dev = (i2c_dev_t *)self->impl;
 
@@ -175,6 +178,7 @@ static void __display_bus_init_i2c(display_bus_t *self, display_bus_init_params_
     i2c_dev->i2c->config.baudrate = self->driver->max_speed_hz;
     i2c_reconfigure(i2c_dev->i2c);
 }
+#endif
 
 code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params) {
     validate(params != NULL);
@@ -191,12 +195,19 @@ code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_b
         self->pins[i] = NULL;
     }
 
-    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
+    if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
+        // TODO: whats this for?
+        return CODE_UNHANDLED;
+#if HAL_CAPS(SPI)
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
         __display_bus_init_spi4(self, params);
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
         __display_bus_init_spi3(self, params);
+#endif
+#if HAL_CAPS(I2C)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
         __display_bus_init_i2c(self, params);
+#endif
     } else {
         return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);
     }
@@ -251,15 +262,21 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
         return CODE_NO_DATA;
     }
 
-    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+    if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
+        return CODE_UNHANDLED;
+#if HAL_CAPS(SPI)
+    } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
         spi_t *spi = (spi_t *)self->impl;
         __display_bus_select(self, true);
         spi->stream.write(&spi->stream, data, len);
         __display_bus_select(self, false);
+#endif
+#if HAL_CAPS(I2C)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
         i2c_dev_t *i2c_dev = (i2c_dev_t *)self->impl;
         i2c_dev->stream.write(&i2c_dev->stream, data, len);
+#endif
     } else {
         return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);
     }

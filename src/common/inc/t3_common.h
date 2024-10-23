@@ -123,8 +123,30 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 #define debug_name_get(_obj) "(noname)"
 #endif
 
+// Accept any number of args >= N, but expand to just the Nth one.
+// Here, N == 6.
+#define _GET_NTH_ARG(_1, _2, _3, _4, _5, _6, N, ...) N
+
+// Define some macros to help us create overrides based on the
+// arity of a for-each-style macro.
+#define _fe_0(_call, ...)
+#define _fe_1(_call, x) _call(x)
+#define _fe_2(_call, x, ...) _call(x) _fe_1(_call, __VA_ARGS__)
+#define _fe_3(_call, x, ...) _call(x) _fe_2(_call, __VA_ARGS__)
+#define _fe_4(_call, x, ...) _call(x) _fe_3(_call, __VA_ARGS__)
+#define _fe_5(_call, x, ...) _call(x) _fe_4(_call, __VA_ARGS__)
+
+#define CALL_MACRO_FOR_EACH(_macro, ...) \
+    _GET_NTH_ARG("ignored", ##__VA_ARGS__, \
+    _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
+
+#define __ADD_HAL_ARG(_cap) && HAL_CAPS_##_cap
+
+
+#define __HAL_ARGS(_1, _2, _3, _4, _5, N, ...) N
 
 #define CAPS(_lib, _name) (HAL_CAPS_##_name && OS_CAPS_##_lib##_##_name)
+#define HAL_CAPS(_cap1, ...) ( HAL_CAPS_##_cap1 CALL_MACRO_FOR_EACH(__ADD_HAL_ARG, ##__VA_ARGS__))
 
 #define SYS_CFG(_name) CFG_SYS_##_name
 #define PORT_CFG(_name) CFG_PORT_##_name

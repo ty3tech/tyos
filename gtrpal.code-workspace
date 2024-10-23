@@ -68,7 +68,9 @@
 			"gpio_periph.h": "c",
 			"rtc_io_periph.h": "c",
 			"module.h": "c",
-			"arraylist.h": "c"
+			"arraylist.h": "c",
+			"board.h": "c",
+			"pins.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

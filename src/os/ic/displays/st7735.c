@@ -299,6 +299,7 @@ st7735_madctl_t __st7735_madctl_from_reg(uint8_t reg) {
 // 	  value : Range 0~1000   Duty cycle is value/1000	
 // *******************************************************************************/
 code_t st7735_set_backlight(st7735_t *self, float value) {
+#if HAL_CAPS(PWM)
     // TODO: pwm controlled
 	// DEV_Set_PWM(Value);
     if (self->backlight_pwm != NULL) {
@@ -308,6 +309,9 @@ code_t st7735_set_backlight(st7735_t *self, float value) {
     }
 
     return error(CODE_RESOURCE_UNAVAILABLE, "backlight_pwm was never set for st7735");
+#else
+    return CODE_HAL_CAPS_UNSUPPORTED;
+#endif
 }
 
 static code_t __st7735_display_set_backlight(display_t *display, float value) {
@@ -473,27 +477,12 @@ code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *r
 
     self->display = display;
 
-    if (blk != NULL) {
-        pwmout_result_t result;
-        pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
-        if (result == PWMOUT_OK) {
-            self->backlight_pwm = pwm;
-
-            st7735_set_backlight(self, 1.0);
-        } else {
-            self->backlight_pwm = NULL;
-            error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
-        }
-    } else {
-        self->backlight_pwm = NULL;
-    }
-
     display_init_params_t params = {
         .display_impl = self,
         .resolution = resolution,
         .rotation = rot,
         .set_rotation = __st7735_display_init_rotation,
-        .set_backlight = __st7735_display_set_backlight,
+        .set_backlight = NULL,
         .init_args = (byte_t[1]){ __st7735_madctl_to_reg(self->madctl)},
         .get_init_args = __st7735_get_init_args,
         .bus_params = {
@@ -502,6 +491,24 @@ code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *r
         }
     };
 
+#if HAL_CAPS(PWM_OUT)
+    if (blk != NULL) {
+        pwmout_result_t result;
+        pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
+        if (result == PWMOUT_OK) {
+            self->backlight_pwm = pwm;
+
+            st7735_set_backlight(self, 1.0);
+            params.set_backlight = __st7735_display_set_backlight;
+        } else {
+            self->backlight_pwm = NULL;
+            error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
+        }
+    } else {
+        self->backlight_pwm = NULL;
+    }
+#endif
+    
     display_init_spi4(display, &display_driver_st7735, spi, dc, rst, params);
 
     display->set_rotation = __st7735_display_set_rotation;
@@ -510,11 +517,13 @@ code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *r
 }
 
 void st7735_dispose(st7735_t *self) {
+#if HAL_CAPS(PWM_OUT)
     if (self->backlight_pwm != NULL) {
         pwmout_dispose(self->backlight_pwm);
         mem.free(self->backlight_pwm);
         self->backlight_pwm = NULL;
     }
+#endif
 }
 
 
