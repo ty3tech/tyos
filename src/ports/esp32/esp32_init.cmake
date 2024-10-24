@@ -256,10 +256,10 @@ if(NOT EXISTS ${IDF_BIN_PATH})
     run_py(${T3_TOOLS_PATH}/py/esp32/esp32_prepare_bin.py)
 endif()
 esp32_init_toolchain()
-run(${T3_PORT_PATH}/setup_toolchain.sh)
+# run(${T3_PORT_PATH}/setup_toolchain.sh)
 
 #locate the python venv for the ESP32
-esp32_find_python()
+# esp32_find_python()
 
 
 endsection()

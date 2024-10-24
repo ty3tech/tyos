@@ -16,6 +16,7 @@ code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {
 }
 
 io_pin_t *gpio_ctrl_get_pin(gpio_ctrl_t *self, inst_num_t pin_num) {
+    pin_num--;
     if (pin_num >= self->pin_cnt) {
         return NULL;
     }
@@ -23,6 +24,8 @@ io_pin_t *gpio_ctrl_get_pin(gpio_ctrl_t *self, inst_num_t pin_num) {
 }
 
 io_pin_t *gpio_ctrl_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num) {
+    // auto-adjust from GPIO number to pin index
+    pin_num--;
     if (hw_claims_is_claimed(&self->claims, pin_num)) {
         return NULL;
     }
@@ -36,6 +39,7 @@ io_pin_t *gpio_ctrl_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num) {
 }
 
 bool gpio_ctrl_try_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num, io_pin_t **pin_out) {
+    pin_num--;
     if (hw_claims_try(&self->claims, pin_num, true)) {
         *pin_out = &self->pins[pin_num];
         return true;

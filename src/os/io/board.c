@@ -35,6 +35,10 @@ WEAK code_t hal_board_init(board_t *board) {
     return board_init(board, true);
 }
 
+WEAK code_t hal_board_after_init(board_t *board) {
+    return CODE_SUCCESS;
+}
+
 code_t board_init(board_t *self, bool init_gpio) {
 #ifndef BOARD_PIN_COUNT
 #error "Board specifications must be defined"
@@ -69,11 +73,14 @@ code_t board_init(board_t *self, bool init_gpio) {
     debug("  BOARD_PIN_COUNT: %i", BOARD_PIN_COUNT);
     gpio_ctrl_init(&self->gpio, BOARD_PIN_COUNT, gpio_pins);
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
-        io_pin_init(&self->gpio.pins[i], &self->gpio, i);
-        // self->gpio[i].board = self;
-        
-        if (init_gpio) {
-            hal_io_pin_init(&self->gpio.pins[i]);
+        if (!hal_io_pin_reserved(i)) {
+            io_pin_init(&gpio_pins[i], &self->gpio, i + 1);
+
+            if (init_gpio) {
+                hal_io_pin_init(&self->gpio.pins[i]);
+            }
+        } else {
+            debug("gpio pin %i is reserved", i);
         }
     }
 #endif
@@ -142,7 +149,7 @@ code_t board_init(board_t *self, bool init_gpio) {
     }
 #endif
 
-    return CODE_SUCCESS;
+    return hal_board_after_init(self);
 }
 
 

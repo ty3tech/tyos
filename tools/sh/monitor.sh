@@ -25,7 +25,7 @@ fi
 echo "connecting to $T3_PORT serial port: /dev/$COMM_PORT..."
 
 if [[ "$T3_PORT" == "esp32" ]]; then
-    import_port_script console
+    import_port_script monitor
 elif [[ "$T3_PORT" == "rp2" ]]; then
     minicom -b 115200 -w -o -D /dev/$COMM_PORT
 else

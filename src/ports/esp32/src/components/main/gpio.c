@@ -125,22 +125,30 @@ static gpio_mode_t __convert_io_dir(io_dir_t dir) {
 
 
 void hal_io_pin_init(io_pin_t *pin) {
-    gpio_config_t io_conf = {};
-    io_conf.intr_type = GPIO_INTR_DISABLE;
+    // gpio_config_t io_conf = {};
+    // io_conf.pin_bit_mask = (1ULL << pin->pin_num);
+    // io_conf.mode = GPIO_MODE_DISABLE;
+    // io_conf.intr_type = GPIO_INTR_DISABLE;
     
-    try_raise(gpio_config(&io_conf));
+    // try_raise(gpio_config(&io_conf));
+
+    // TODO: necessary to reset pins on startup?
+    // gpio_reset_pin(pin->pin_num);
 }
 
 bool hal_io_pin_reserved(pin_number_t pin_num) {
     // TODO: reserved pins per chip/board?
-    return false;
+    return !has_flags(SOC_GPIO_VALID_GPIO_MASK, 1 << pin_num);
 }
 
 void hal_io_pin_write(pin_number_t pin_num, bool value) {
     try_raise(gpio_set_level(pin_num, value));
 }
 
-bool hal_io_pin_read(pin_number_t pin_num);
+bool hal_io_pin_read(pin_number_t pin_num) {
+    return gpio_get_level(pin_num);
+}
+
 // void hal_io_pin_config(pin_number_t pin_num, io_dir_t dir, io_pull_t pull, bool value);
 io_dir_t hal_io_pin_get_dir(io_pin_t *pin) {
     bool ie = GET_PERI_REG_MASK(IO_MUX_GPIO0_REG + (pin->pin_num * 4), FUN_IE);

@@ -16,6 +16,8 @@ else
     error "ERROR: unknown GTRPAL_PRESET: $GTRPAL_PRESET"
 fi
 
+tcd "$GTRPAL_DIR"
+
 if [[ -z "$ESPPORT" ]]; then
     echo "env var ESPPORT is not set, using COMM_PORT $COMM_PORT"
     idf.py -p "$COMM_PORT" monitor

@@ -1,7 +1,7 @@
 #!/bin/bash
 clear
-
 source "$GTRPAL_DIR/tools/sh/__init__.sh"
+begin_cmd
 
 # log "ARGS: $*"
 LAST_ARG="${!#}"
@@ -48,4 +48,6 @@ else
 fi
 
 
-log "END_BUILDING_GTRPAL"
+end_cmd
+
+exit 0

@@ -94,7 +94,9 @@ void plugin_dispose(plugin_t *self);
 bool audio_player_update(audio_player_t *self);
 void audio_player_change_source(audio_player_t *self, playback_source_t *src);
 
+#if OS_CAPS(AUDIO_SN76489)
 //**** SN76489 PLAYER ****//
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
 sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
 void sn76489_player_update(sn76489_player_t *self);
+#endif

@@ -1,12 +1,12 @@
 beginsection("ESP32_CAPS")
 
 
-# t3_add_board_specs(
-#     HAL_TICKS_PER_SEC=1000000
-# )
+t3_add_board_specs(
+    HAL_TICKS_PER_SEC=100
+)
 
 t3_add_hal_caps(
-    HAL_CAPS_ADC
+    # HAL_CAPS_ADC
     # HAL_CAPS_AES
     # HAL_CAPS_DAC
     # HAL_CAPS_DMA

@@ -11,7 +11,7 @@ static bool pin_is_disposed(pin_number_t pin) {
     return pin == IO_PIN_NULL;
 }
 
-#ifdef HAL_CAPS_GPIO
+#if HAL_CAPS(GPIO)
 
 //**** IO PIN ****//
 void io_pin_set_value(io_pin_t *self, bool value) {

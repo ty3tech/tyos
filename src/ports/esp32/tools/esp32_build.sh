@@ -4,7 +4,7 @@ begin_cmd
 import_port_script init
 
 tcd "$ESP32_SRC_DIR"
-idf.py -B $ESP32_BUILD_DIR build
+idf.py -B "$ESP32_BUILD_DIR" build
 
 
 # "$IDF_PATH"/install.sh

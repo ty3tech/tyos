@@ -207,27 +207,33 @@ code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain
     self->byte_order = SYS_CFG(BYTE_ORDER);
     self->snx4 = NULL;
 
-    if (mode == SNx4595_MODE_SPI) {
+    if (mode == SNx4595_MODE_UNKNOWN) {
+        return error(CODE_INVALID_ARGS, "mode is required");
+#if HAL_CAPS(SPI)
+    } else if (mode == SNx4595_MODE_SPI) {
         if (config.spi == NULL) {
             return error(CODE_INVALID_ARGS, "SPI config is required for SNx4595_MODE_SPI");
         }
         __snx4595_init_spi(self);
+#endif
+#if HAL_CAPS(GPIO)
     } else if (mode == SNx4595_MODE_PINS) {
         if (config.pins.ser == NULL || (config.pins.srclk == NULL && config.pins.rclk == NULL)) {
             return error(CODE_INVALID_ARGS, "SER, SRCLK, and RCLK pins are required for SNx4595_MODE_PINS");
         }
         return __snx4595_init_pins(self);
-#ifdef HAL_CAPS_PIO
+#endif
+#if HAL_CAPS(PIO)
     } else if (mode == SNx4595_MODE_PIO) {
         if (config.pio.pio == NULL) {
             return error(CODE_INVALID_ARGS, "PIO config is required for SNx4595_MODE_PIO");
         }
         __snx4595_init_pio(self);
-#else
         return error(CODE_UNSUPPORTED, "SNx4595_MODE_PIO not supported");
+#else
 #endif
     } else {
-        return error(CODE_UNIMPLEMENTED, "unknown SNx4595_MODE: %i", mode);
+        return error(CODE_UNIMPLEMENTED, "unknown or unavailable SNx4595_MODE: %i", mode);
     }
 
     return CODE_SUCCESS;

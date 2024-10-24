@@ -2,7 +2,7 @@
 
 
 /* HW REQS */
-#define BLINK_PIN_LED 8
+#define BLINK_PIN_LED 14
 
 
 /* MOD OPTIONS */

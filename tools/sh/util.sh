@@ -63,7 +63,6 @@ run() {
 }
 
 import() {
-
     SCOPE_FILE="$1"
     SCOPE_DIR=$(dirname "$SCOPE_FILE")
     SCOPE_CMD=$(basename "$SCOPE_FILE")

@@ -5,6 +5,7 @@ list(APPEND COMPONENTS
     hal
     newlib
     esptool_py
+    esp_hw_support
     esp_driver_gpio
     spi_flash
     esp_driver_gptimer

@@ -7,6 +7,7 @@
 
 #include "t3/time.h"
 #include "t3/hal/sys.h"
+#include "rom/ets_sys.h"
 
 
 #ifndef HAL_TICKS_PER_SEC
@@ -33,6 +34,8 @@ static TickType_t __last_sleep_wakeup;
 
 void hal_time_init() {
     // TODO: clock setup?
+    // portTICK_PERIOD_MS
+    // configTICK_RATE_HZ
 }
 
 ticks_t hal_get_ticks() {
@@ -40,13 +43,17 @@ ticks_t hal_get_ticks() {
 }
 
 void hal_sleep(ticks_t ticks) {
-    hal_try_raise(xTaskDelayUntil(&__last_sleep_wakeup, ticks));
+    TickType_t ms = pdMS_TO_TICKS(time_convert(ticks, TIME_PREC_TICKS, TIME_PREC_MS));
+    // portTICK_PERIOD_MS
+    __last_sleep_wakeup = xTaskGetTickCount();
+    hal_try_raise(xTaskDelayUntil(&__last_sleep_wakeup, ms));
 }
 
 void hal_wait_ticks(ticks_t us) {
     // TODO: this should not do the same as sleep, should calculate the time to wait
     // based on frame time and the number of us to wait without going into a sleep state
-    hal_sleep(us);
+    ets_delay_us(us);
+    // hal_sleep(us);
 }
 
 
@@ -83,6 +90,7 @@ void hal_async_alarm_cancel(struct __async_alarm *alarm) {
     t3_esp32_async_alarm_t *alarm_impl = (t3_esp32_async_alarm_t *)alarm->impl;
     try_raise(esp_timer_stop(alarm_impl->timer));
 }
+
 void hal_async_alarm_dispose(struct __async_alarm *alarm) {
     t3_esp32_async_alarm_t *alarm_impl = (t3_esp32_async_alarm_t *)alarm->impl;
     if (esp_timer_is_active(alarm_impl->timer)) {

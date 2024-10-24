@@ -1,7 +1,7 @@
 #include "t3/audio/playback.h"
 #include "t3/math.h"
 #include "t3/log.h"
-#include "t3/audio/sn76489.h"
+
 
 
 //**** PLAYBACK CHANNEL ****//
@@ -158,6 +158,8 @@ void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
     // TODO: probably need to reset some things here...
 }
 
+#if OS_CAPS(AUDIO_SN74689)
+#include "t3/audio/sn76489.h"
 
 //**** SN76489 PLAYER ****//
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
@@ -240,3 +242,4 @@ void sn76489_player_update(sn76489_player_t *self) {
         }
     }
 }
+#endif

@@ -2,6 +2,8 @@
 
 
 // TODO: support for multiple CPU's?? doesn't seem likely but you never know
+
+
 inst_num_t cpu_get_core_num() {
     return hal_cpu_get_core_num();
 }

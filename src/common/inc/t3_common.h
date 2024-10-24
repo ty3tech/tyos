@@ -141,12 +141,14 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
     _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
 
 #define __ADD_HAL_ARG(_cap) && HAL_CAPS_##_cap
+#define __ADD_OS_ARG(_cap) && OS_CAPS_##_cap
 
 
 #define __HAL_ARGS(_1, _2, _3, _4, _5, N, ...) N
 
 #define CAPS(_lib, _name) (HAL_CAPS_##_name && OS_CAPS_##_lib##_##_name)
 #define HAL_CAPS(_cap1, ...) ( HAL_CAPS_##_cap1 CALL_MACRO_FOR_EACH(__ADD_HAL_ARG, ##__VA_ARGS__))
+#define OS_CAPS(_cap1, ...) ( OS_CAPS_##_lib##_##_cap1 CALL_MACRO_FOR_EACH(__ADD_OS_ARG, ##__VA_ARGS__))
 
 #define SYS_CFG(_name) CFG_SYS_##_name
 #define PORT_CFG(_name) CFG_PORT_##_name
