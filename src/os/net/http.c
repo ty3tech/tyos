@@ -6,6 +6,9 @@
 #include "t3/containers/hashtable.h"
 
 
+#if HAL_CAPS(WIFI)
+#if OS_CAPS(NET_HTTP)
+
 //======== HTTP_REQUEST/RESPONSE SHARED ========//
 len_t http_get_content_len(stream_t *content) {
     bin_writer_t *writer = content->output;
@@ -397,3 +400,6 @@ char *http_headers_print(http_headers_t *self) {
 
     return buf;
 }
+
+#endif
+#endif

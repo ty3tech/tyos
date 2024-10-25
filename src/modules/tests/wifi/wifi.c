@@ -1,0 +1,304 @@
+#include "t3/modules/tests/wifi/module.h"
+#include "t3/log.h"
+#include "t3/time.h"
+#include "t3/net/wifi_scan.h"
+#include "t3/net/wifi_client.h"
+#include "t3/net/http.h"
+#include "t3/sys/actors.h"
+
+#define TIMED_FUNC_DELAY_SEC 3
+
+
+static void __start_wifi_scan(void *state);
+
+
+static wifi_scanner_t __wifi_scanner;
+static wifi_client_t __wifi_client;
+static tcp_conn_t __conn;
+static http_client_t __http_client;
+wifi_access_point_t __last_result;
+static bool __new_result = false;
+id32_t __restart_func_id = 0;
+
+
+
+
+
+//======== HTTP_CLIENT ========//
+static void __make_http_req(void *state) {
+    if (__http_client.req.url.host == NULL) { // TODO: url_is_empty()
+        http_client_get(&__http_client, WIFI_TEST_SRV_URL);
+    } else {
+        http_client_reset(&__http_client, false);
+        http_client_send(&__http_client);
+    }
+}
+
+static void *__on_http_headers_received(event_t *event, void *sender, void *args, void *state) {
+    http_client_t *client = sender;
+    debug("__on_http_headers_received count=%d", client->req.headers.count);
+    return NULL;
+}
+
+static void *__on_http_content_received(event_t *event, void *sender, void *args, void *state) {
+    http_client_t *client = sender;
+    bytes_t content = {0};
+    len_t len = __http_client.rsp.content.read_to_end(&__http_client.rsp.content, &content);
+    debug("http request completed with content:\n%s", content.buf);
+    debug("__on_http_content_received len=%d", http_get_content_len(&client->rsp.content));
+    return NULL;
+}
+
+static void *__on_http_req_completed(event_t *event, void *sender, void *args, void *state) {
+    http_client_t *client = sender;
+    debug("__on_http_req_completed response_code=%d, err=%d", client->rsp.status_code, client->req.error);
+    os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
+    return NULL;
+}
+
+
+
+
+
+//======== WIFI_SCANNER/CLIENT ========//
+static void __join_wifi_ap(wifi_access_point_t *ap) {
+    os_clear_timed_funcs();
+
+    if (__wifi_scanner.state == WIFI_SCAN_STATE_SCANNING) {
+        wifi_scanner_stop(&__wifi_scanner);
+    }
+
+    str_t pwd = str(WIFI_PWD);
+    code_t result = wifi_client_join_ap(&__wifi_client, ap, &pwd);
+
+    if (result != CODE_SUCCESS) {
+        error(CODE_ERROR, "failed to connect to wifi_access_point %s, retrying in %i sec", ap->ssid.text, TIMED_FUNC_DELAY_SEC);
+
+        __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+    }
+}
+
+static void __print_scan_result(wifi_access_point_t *ap) {
+    debug("[scan result] ssid: %s rssi: %4d chan: %3d mac: %02x:%02x:%02x:%02x:%02x:%02x sec: %u",
+        ap->ssid.text, ap->rssi, ap->channel,
+        ap->bssid[0], ap->bssid[1], ap->bssid[2], 
+        ap->bssid[3], ap->bssid[4], ap->bssid[5],
+        ap->auth_caps);
+
+    if (!strcmp(ap->ssid.text, WIFI_SSID)) {
+        debug("found whatamesh network, connecting...");
+
+        __join_wifi_ap(ap);
+    }
+}
+
+static void __on_wifi_scan_result(wifi_scanner_t *scanner, wifi_access_point_t result) {
+    __last_result = result;
+    if (scanner->config.update_mode != WIFI_UPDATE_MODE_IRQ) {
+        // safe to log in polling mode as we are on the main thread
+        __print_scan_result(&__last_result);
+    } else {
+        __new_result = true;
+    }
+}
+
+static void __on_wifi_scan_finished(wifi_scanner_t *scanner) {
+    if (__wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTED ||
+        __wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTING) {
+        debug("scan finished, restarting in 5 seconds");
+        os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+    }
+}
+
+static void __start_wifi_scan(void *state) {
+    info("starting wifi scan");
+    code_t result = wifi_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
+    if (result != CODE_SUCCESS) {
+        error(result, "failed to start wifi scan");
+        os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+    }
+}
+
+static void *__wifi_client_connected(event_t *event, void *sender, void *args, void *state) {
+    wifi_client_t *client = sender;
+    debug("wifi client connected!");
+
+    os_clear_timed_funcs();
+
+    __make_http_req(&__http_client);
+    return NULL;
+}
+
+static void __wifi_client_connect() {
+    str_t ssid = str(WIFI_SSID);
+    str_t pwd = str(WIFI_PWD);
+    wifi_client_join(&__wifi_client, &ssid, &pwd, WIFI_AUTH_CAPS_WPA2);
+}
+
+static void *__wifi_client_reconnect(event_t *event, void *sender, void *args, void *state) {
+    error(CODE_ERROR, "failed to connect to wifi, retrying");
+
+    __wifi_client_connect();
+    return NULL;
+}
+
+
+
+
+
+//======== TCP_CONNECTION ========//
+static void __start_tcp_connection(void *state) {
+    tcp_conn_t *conn = state;
+    code_t result = tcp_conn_connect(&__conn);
+
+    if (result != CODE_SUCCESS) {
+        error(result, "failed to connect to remote host");
+        __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_tcp_connection, conn);
+    }
+}
+
+static void *__tcp_conn_state_changed(event_t *event, void *sender, void *args, void *state) {
+    tcp_conn_t *conn = sender;
+    tcp_conn_state_t prev_state = *(tcp_conn_state_t*)args;
+    debug("tcp connection state changed from %i to %i", prev_state, conn->state);
+
+    if (conn->state == TCP_CONN_STATE_DISCONNECTED) {
+        __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_tcp_connection, conn);
+    }
+    return NULL;
+}
+
+static void *__tcp_conn_connected(event_t *event, void *sender, void *args, void *state) {
+    tcp_conn_t *conn = sender;
+    debug("tcp connection established!");
+
+    tcp_conn_disconnect(conn);
+    return NULL;
+}
+
+
+
+
+
+//======== MODULE ========//
+static void *__init_syscomm() {
+    // TODO: init comm components, messages, etc.
+    return NULL;
+}
+
+static void *__motion_sensor_activated(event_t *event, void *sender, void *args, void *state) {
+    sensor_t *sensor = args;
+    debug("sensor activated!");
+    return NULL;
+}
+
+static void *__motion_sensor_deactivated(event_t *event, void *sender, void *args, void *state) {
+    sensor_t *sensor = args;
+    debug("sensor deactivated!");
+    return NULL;
+}
+
+code_t wifi_init() {
+    debug("initializing sensors");
+
+    sensor_config_t config = {
+        .trigger_pin = board_claim_pin(sys.board, 15),
+        .deactivate_delay = to_ticks(1, TIME_PREC_S)
+    };
+    sensor_init(&wifi_module.motion_sensor, config);
+    event_subscribe(&wifi_module.motion_sensor.on_activated, &__motion_sensor_activated, NULL);
+    event_subscribe(&wifi_module.motion_sensor.on_deactivated, &__motion_sensor_deactivated, NULL);
+
+    __init_syscomm();
+
+
+    debug("initializing network components");
+    wifi_client_init(&__wifi_client);
+    event_subscribe(&__wifi_client.on_connected, __wifi_client_connected, NULL);
+    event_subscribe(&__wifi_client.on_disconnected, __wifi_client_reconnect, NULL);
+    event_subscribe(&__wifi_client.on_failure, __wifi_client_reconnect, NULL);
+
+
+    tcp_conn_init(&__conn);
+    event_subscribe(&__conn.on_state_changed, __tcp_conn_state_changed, NULL);
+    event_subscribe(&__conn.on_connected, __tcp_conn_connected, NULL);
+
+
+    http_client_init(&__http_client);
+    http_header_set(&__http_client.req.headers, "Authorization", "Bearer "HA_API_TOKEN);
+    http_header_set(&__http_client.req.headers, "Content-Type", "application/json");
+    event_subscribe(&__http_client.on_headers_received, __on_http_headers_received, NULL);
+    event_subscribe(&__http_client.on_content_received, __on_http_content_received, NULL);
+    event_subscribe(&__http_client.on_req_completed, __on_http_req_completed, NULL);
+
+
+    wifi_scanner_init(&__wifi_scanner);
+    __wifi_scanner.config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+    __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
+
+    irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, 15);
+    // actor_queue_t *queue;
+    // actor_queue_add_irq(irq, IRQ_PRIORITY_USER_DEF, queue);
+
+
+    return CODE_SUCCESS;
+}
+
+code_t wifi_get_streams(stream_t **send, stream_t **recv) {
+    // TODO: assign comm components to the provided stream refs
+    *send = NULL;
+    *recv = NULL;
+    
+    return CODE_SUCCESS;
+}
+
+code_t wifi_start() {
+    
+
+    // __start_wifi_scan(&__wifi_scanner);
+    __wifi_client_connect();
+    // TODO: called on first frame when the module should start functioning
+
+
+    return CODE_SUCCESS;
+}
+
+code_t wifi_update() {
+    // TODO: called every frame while the module is still running
+    if (__new_result) {
+        __new_result = false;
+        __print_scan_result(&__last_result);
+    }
+
+    sensor_update(&wifi_module.motion_sensor);
+
+    if (__wifi_scanner.state > WIFI_SCAN_STATE_IDLE) {
+        wifi_scanner_update(&__wifi_scanner);
+    }
+
+    if (__wifi_client.state > WIFI_CLIENT_STATE_DISCONNECTED) {
+        wifi_client_update(&__wifi_client);
+    }
+
+    if (__conn.state > TCP_CONN_STATE_DISCONNECTED) {
+        tcp_conn_update(&__conn);
+    }
+
+    if (__http_client.req.state > HTTP_REQ_STATE_UNSENT) {
+        http_client_update(&__http_client);
+    }
+
+    // if (__http_client.req.state == HTTP_REQ_STATE_COMPLETED) {
+        
+    //     debug("http request completed with content:\n%s", __http_client.rsp.content.read_to_end(&__http_client.rsp.content));
+    //     http_client_reset(&__http_client, false);
+    //     os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
+    // }
+
+    return CODE_SUCCESS;
+}
+
+code_t wifi_stop() {
+    // TODO: called before the module is unloaded, used to clean up any used resources
+    return CODE_SUCCESS;
+}

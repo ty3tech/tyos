@@ -3,6 +3,7 @@
 #include <ctype.h>
 
 
+#if HAL_CAPS(WIFI)
 // TODO: abstract this to HAL? have a base implementation in core that is overridden by the HAL
 
 
@@ -149,3 +150,6 @@ __attribute__((weak)) code_t ip_addr_parse(str_t ip_str, unsigned *addr) {
   }
   return CODE_SUCCESS;
 }
+
+
+#endif

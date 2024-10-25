@@ -74,7 +74,9 @@
 			"playback.h": "c",
 			"cpu.h": "c",
 			"esp_cpu.h": "c",
-			"ets_sys.h": "c"
+			"ets_sys.h": "c",
+			"wifi_scan.h": "c",
+			"http.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -103,7 +105,8 @@
 			"README.md": true,
 			"__esp_idf.json": true,
 			"src/modules/archive": true,
-			"docs": true
+			"docs": true,
+			"tools/py/build": true
 		},
 		"explorerExclude.backup": {},
 		"explorerExclude.showPicker": false,

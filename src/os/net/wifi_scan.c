@@ -2,7 +2,8 @@
 #include "t3/log.h"
 
 
-#if CAPS(NET, WIFI)
+#if HAL_CAPS(WIFI)
+#if OS_CAPS(NET_WIFI_CLIENT)
 
 
 static void __default_config(wifi_scan_config_t *config) {
@@ -61,4 +62,5 @@ code_t wifi_scanner_update(wifi_scanner_t *scanner) {
     return hal_wifi_scanner_update(scanner);
 }
 
+#endif // NET_WIFI
 #endif // NET_WIFI

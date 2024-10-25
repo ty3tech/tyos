@@ -70,7 +70,7 @@
                 "GTRPAL_PRESET": "t3",
                 "PICO_BOARD": "pico",
                 "HAL_BOARD": "esp32_s3_wroom_1_N16R8",
-                "MODULES_ENABLED": "tests/blink",
+                "MODULES_ENABLED": "tests/blink,tests/wifi",
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             }
         },
