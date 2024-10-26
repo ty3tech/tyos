@@ -7,6 +7,8 @@
 #include "t3/hal/irq.h"
 
 
+#if HAL_CAPS(UART)
+
 // RP2040 Raw Interrupt Status Register, UARTRIS
 // 0x00000400 [10]    OERIS        (0) Overrun error interrupt status
 // 0x00000200 [9]     BERIS        (0) Break error interrupt status
@@ -50,7 +52,9 @@ typedef struct __uart {
     io_pin_t *tx;
     io_pin_t *rx;
     struct __board *board;
+#if HAL_CAPS(IRQ)
     irq_t *irq;
+#endif
 } uart_t;
 
 
@@ -59,3 +63,5 @@ extern void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num);
 extern void hal_uart_reconfigure(uart_t *self);
 extern bool hal_uart_can_read(uart_t *self);
 extern bool hal_uart_can_write(uart_t *self);
+
+#endif

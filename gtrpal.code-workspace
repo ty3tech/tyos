@@ -76,7 +76,10 @@
 			"esp_cpu.h": "c",
 			"ets_sys.h": "c",
 			"wifi_scan.h": "c",
-			"http.h": "c"
+			"http.h": "c",
+			"random": "c",
+			"pwm.h": "c",
+			"os.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

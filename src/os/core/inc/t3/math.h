@@ -1,10 +1,11 @@
-#ifdef OS_CAPS_CORE_MATH
 
 #pragma once
 
 #include "t3/core.h"
 #include "t3/hal/math.h"
 #include <math.h>
+
+#if OS_CAPS(CORE_MATH)
 
 #ifndef PI
 # define PI	3.14159265358979323846264338327950288

@@ -10,7 +10,8 @@ setup(
     install_requires=[
         "capturer",
         "esptool",
-        "click"
+        "click",
+        "pyyaml"
     ],
     entry_points={
         "console_scripts": [

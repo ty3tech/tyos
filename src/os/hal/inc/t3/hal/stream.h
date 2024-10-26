@@ -60,7 +60,9 @@ typedef struct {
 typedef struct __stream {
     void *input; // TODO: rename these to rx/tx for clarity?
     void *output;
+#if OS_CAPS(CORE_EVENTS)
     event_manager_t events; // TODO: implement read/write events here instead of through irq?
+#endif
     stream_config_t cfg;
     stream_state_t state;
     // making these function pointers non-typedef so their signatures can be viewed in the IDE

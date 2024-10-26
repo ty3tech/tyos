@@ -7,6 +7,8 @@
 #include "t3/hal/claims.h"
 
 
+#if HAL_CAPS(DMA)
+
 struct __dma_ctrl;
 
 typedef enum {
@@ -50,7 +52,9 @@ typedef struct {
     // volatile void *dst_addr;
     dma_size_t size;
     len_t len;
+#if HAL_CAPS(IRQ)
     irq_t *irq;
+#endif
     void *cfg;
     void *impl;
     struct __dma_ctrl *ctrl;
@@ -76,3 +80,5 @@ extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_
 extern bool hal_dma_ch_busy(dma_channel_t *self);
 extern code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);
 extern code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst);
+
+#endif

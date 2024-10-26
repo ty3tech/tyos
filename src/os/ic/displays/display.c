@@ -78,6 +78,7 @@ static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *disp
     return frame_buf_from_display(frame_buf, display);
 }
 
+#if CAPS(IO, SPI)
 void display_init_spi4(display_t *self, display_driver_t *driver, 
     spi_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t params) {
     params.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
@@ -92,7 +93,9 @@ void display_init_spi4(display_t *self, display_driver_t *driver,
 
     display_init(self, driver, params);
 }
+#endif
 
+#if CAPS(IO, I2C)
 void display_init_i2c(display_t *self, display_driver_t *driver, 
     i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t params) {
 
@@ -108,6 +111,7 @@ void display_init_i2c(display_t *self, display_driver_t *driver,
 
     display_init(self, driver, params);
 }
+#endif
 
 void display_init(display_t *self, display_driver_t *driver, display_init_params_t params) {
     self->driver = driver;

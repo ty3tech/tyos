@@ -222,12 +222,14 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
             return __display_bus_run_seq(self, false, false, seq, NULL);
         }
     } else {
+#if HAL_CAPS(SPI)
         if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
             self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
             spi_t *spi = (spi_t *)self->impl;
             spi->cs->value.set(spi->cs, selected ? self->driver->cs_mode : !self->driver->cs_mode);
             return CODE_SUCCESS;
         }
+#endif
     }
 
     return CODE_UNIMPLEMENTED;

@@ -106,24 +106,13 @@ static code_t __sys_proc_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
+#if OS_CAPS(CORE_LOG)
 __initializer__(logging,
     __initialize__(atomic_ops);
     __initialize__(hal_logging);
     log_init(&def_log, true, &sys.clk, NULL);
 )
-
-// __attribute__((constructor))
-// void init_logging() {
-// #if OS_CAPS_CORE_LOG
-//     hal_init_logging();
-//     log_init(true, &sys.clk, NULL);
-// #if OS_LOG_FRAMES
-//     event_subscribe(&def_log.on_before_write, &__on_log_write);
-// #endif
-// #endif
-//     debug("logging initialized");
-// }
-// STARTUP_TASK(__init_logging, 1);
+#endif
 
 
 typedef struct {
@@ -204,7 +193,7 @@ static void __run_startup_tasks() {
     // debug("startup tasks completed, executed %i", i);
 }
 
-code_t os_init(proc_handler_t main_exit) {
+code_t os_init() {
     __run_startup_tasks();
     
     // init memory tracking

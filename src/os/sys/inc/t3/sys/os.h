@@ -52,7 +52,7 @@ typedef struct __sys {
 extern struct __sys sys;
 
 
-code_t os_init(proc_handler_t main_exit);
+code_t os_init();
 // void os_update();
 void os_switch_context(inst_num_t core_num);
 // void os_begin_frame();

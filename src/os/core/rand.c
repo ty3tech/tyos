@@ -4,7 +4,6 @@
 
 
 
-#define E 10
 // TODO: use 128bit calls and cache buffer of unused?
 // static uint8_t __rpnt = 2;
 // static uint64_t __rbuff;
@@ -18,6 +17,8 @@
 #if OS_CAPS_CORE_RAND
 
 
+#define E 10
+
 uint16_t rand8() {
     return rand32() & 0xff;
 }
@@ -27,6 +28,7 @@ uint16_t rand16() {
 }
 
 uint32_t rand32() {
+    // TODO: non-hw random number generator?
     return hal_rand32();
     // __rpnt++;
 

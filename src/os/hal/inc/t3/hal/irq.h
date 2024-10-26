@@ -5,6 +5,7 @@
 #include "t3/events.h"
 // TODO: hal shouldn't be allowed to reference core directly
 
+#if HAL_CAPS(IRQ)
 
 
 typedef enum {
@@ -85,8 +86,6 @@ typedef struct __irq {
     impl_t impl;
 } irq_t;
 
-
-#ifdef HAL_CAPS_IRQ
 
 extern code_t hal_irq_init(struct __irq *self);
 extern code_t hal_irq_enable(struct __irq *self, irq_handler_tr handler);

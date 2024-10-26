@@ -8,6 +8,8 @@
 #include "t3/hal/irq.h"
 
 
+#if HAL_CAPS(SPI)
+
 #define SPI_DEF_BAUDRATE 115200
 #define SPI_MIN_BAUDRATE 3000
 
@@ -54,11 +56,12 @@ typedef struct {
     baudrate_t actual_baudrate;
     struct __board *board;
     void *impl;
+#if HAL_CAPS(IRQ)
     irq_t *irq;
+#endif
 } spi_t;
 
 
-#ifdef HAL_CAPS_SPI
 
 extern void hal_spi_default_config(spi_config_t *config);
 extern void hal_spi_init(spi_t *self);

@@ -1,10 +1,10 @@
-#if OS_CAPS_CORE_LOG
 
 #include "t3/log.h"
 #include "t3/atomic.h"
 #include <assert.h>
 #include <stdarg.h>
 
+#if OS_CAPS(CORE_LOG)
 
 
 #define LOG_DEF_BUFFER_SIZE 512

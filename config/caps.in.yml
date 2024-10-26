@@ -1,0 +1,63 @@
+hw:
+    - ADC
+    - DAC
+    - AES
+    - CLOCK
+    - DIVIDER
+    - DAC
+    - DMA
+    - DMA_EX
+    - GPIO
+    - I2C
+    - I2C_EX
+    - I2S
+    - IRQ
+    - MATH
+    - PIO
+    - PWM_OUT
+    - PWM_IN
+    - PWR
+    - PWR_EX
+    - RAND
+    - RTC
+    - SPI
+    - TIME
+    - UART
+    - WIFI
+    - BLE
+sys:
+    core:
+        - EVENTS:
+            - SYS_CORE_TIME
+            - HAL_IRQ
+        - LOG
+        - MATH
+        - PLOT
+        - RAND
+        - TIME
+    io:
+        - GPIO
+        - ADC
+        - SPI
+        - CONTROLS
+        - LCD
+        - MCP3200
+        - PEAK_DETECT
+        - PWM
+        - SNx4595
+    audio:
+        - EFFECTS
+        - FREQ_MON
+        - MUSIC
+        - PLAYBACK
+        - SN74689
+        - SONG
+        - SOUND
+        - SPECTRUM
+    net:
+        - TCP
+        - HTTP
+        - WIFI_CLIENT
+        - WIFI_SERVER
+        - WIFI_AP
+        - BLE

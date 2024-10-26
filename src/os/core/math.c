@@ -1,9 +1,10 @@
-#if OS_CAPS_CORE_MATH
 
 #include "t3/math.h"
 #include "t3/log.h"
 #include <stdarg.h>
 
+
+#if OS_CAPS(CORE_MATH)
 
 int16_t max16(int16_t a, int16_t b) {
     return a > b ? a : b;
