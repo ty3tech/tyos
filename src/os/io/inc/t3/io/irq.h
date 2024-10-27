@@ -6,7 +6,7 @@
 #include "t3/hal/irq.h"
 
 
-// #ifdef HAL_CAPS_IRQ
+#if HAL_CAPS(IRQ)
 
 #ifndef irq_mask_tr
 typedef unsigned int irq_mask_t;
@@ -33,4 +33,4 @@ code_t irq_priority(irq_t *irq, priority_t new_priority);
 void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
 void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
 
-// #endif
+#endif

@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef HAL_CAPS_NET_WIFI
+#if HAL_CAPS(NET_WIFI)
 
 #include "t3/rp2/core.h"
 #include "t3/hal/net.h"

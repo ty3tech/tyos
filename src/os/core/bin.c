@@ -89,12 +89,14 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                 return sizeof(ticks_t);
             case DATATYPE_TIME_PREC:
                 return sizeof(time_prec_t);
+#if CAPS(CORE, TIME)
             case DATATYPE_DATETIME:
                 return sizeof(datetime_t);
             case DATATYPE_DATE:
                 return sizeof(date_t);
             case DATATYPE_TIMESPAN:
                 return sizeof(timespan_t);
+#endif
             default:
                 warn("unknown or unimplemented time datatype: %i", datatype);
                 return size_hint;
@@ -337,12 +339,20 @@ code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width
     selection->bounds = bounds;
     selection->width = row_width;
     selection->bytes_per_unit = bytes_per_unit;
+#if CAPS(CORE, MATH)
     divmodu32_result_t divmod = divmodu32(bytes->size / bytes_per_unit, row_width);
     selection->height = (divmod.quotient + (divmod.remainder ? 1 : 0));
-
     if (divmod.remainder > 0) {
         warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", bytes->size, row_width);
     }
+#else
+    len_t b = bytes->size / bytes_per_unit;
+    len_t r = b % row_width;
+    selection->height = ((b / row_width) + (r ? 1 : 0));
+    if (r > 0) {
+        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", bytes->size, row_width);
+    }
+#endif
 
     // TODO: automatically move pos within bounds?
     return CODE_SUCCESS;
@@ -721,9 +731,14 @@ code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_siz
     // fill a temp buf representing one full row of data
     bytes_fill(pattern_row, row_bytes, 0, pattern, pattern_size, row_bytes);
 
+#if CAPS(CORE, MATH)
     divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
     len_t ypos = divmod.quotient;
     len_t xpos = divmod.remainder;
+#else
+    len_t ypos = self->pos / self->selection.bounds.width;
+    len_t xpos = self->pos % self->selection.bounds.width;
+#endif
     len_t buf_pos;
 
     
@@ -752,9 +767,17 @@ code_t bin_fill(bin_writer_t *self, byte_t *pattern, len_t pattern_size, len_t t
 code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
     if (self->selection.height > 0 && self->selection.width > 0) {
         // TODO: verify this works correctly as bin_fill_selection does
+        // divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
+        // len_t ypos = divmod.quotient;
+        // len_t xpos = divmod.remainder;
+#if CAPS(CORE, MATH)
         divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
         len_t ypos = divmod.quotient;
         len_t xpos = divmod.remainder;
+#else
+        len_t ypos = self->pos / self->selection.bounds.width;
+        len_t xpos = self->pos % self->selection.bounds.width;
+#endif
         len_t buf_pos = (ypos * self->selection.width) + self->selection.bounds.xoffset + xpos;
         len_t val_pos = 0;
         len_t xremain = self->selection.bounds.width - xpos;

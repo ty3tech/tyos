@@ -16,7 +16,7 @@ typedef enum {
     SNx4595_MODE_UNKNOWN,
     SNx4595_MODE_PINS,
     SNx4595_MODE_SPI,
-#ifdef HAL_CAPS_PIO
+#if HAL_CAPS(PIO)
     SNx4595_MODE_PIO,
 #endif
 } snx4595_mode_t;
@@ -34,7 +34,7 @@ typedef struct {
     io_pin_t *srclr;
 } snx4595_pin_config_t;
 
-#ifdef HAL_CAPS_PIO
+#if HAL_CAPS(PIO)
 #include "hardware/pio.h"
 
 typedef struct {
@@ -46,7 +46,7 @@ typedef struct {
 
 typedef union {
     snx4595_pin_config_t pins;
-#ifdef HAL_CAPS_PIO
+#if HAL_CAPS(PIO)
     snx4595_pio_config_t pio;
 #endif
     spi_t *spi;
@@ -64,10 +64,10 @@ typedef struct __snx4595 {
 } snx4595_t;
 
 
-#ifdef HAL_CAPS_PIO
+#if HAL_CAPS(PIO)
 snx4595_config_t snx4595_get_pio_defaults(pin_number_t pin_base);
 #endif
-#ifdef HAL_CAPS_GPIO
+#if HAL_CAPS(GPIO)
 code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t config);
 void snx4595_write_byte(snx4595_t *self, byte_t data);
 void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len);

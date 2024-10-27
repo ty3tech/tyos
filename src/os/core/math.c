@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#if OS_CAPS(CORE_MATH)
+#if SYS_CAPS(CORE_MATH)
 
 int16_t max16(int16_t a, int16_t b) {
     return a > b ? a : b;
@@ -213,14 +213,14 @@ int diff32(int a, int b) {
 // }
 
 
-#if !HAL_CAPSDIVIDER
+#if !HAL_CAPS(DIVIDER)
 uint32_t div_u32u32(uint32_t a, uint32_t b) {
     return a / b;
 }
 #endif
 
 divmodf_result_t divmodf(float a, float b) {
-#ifdef HAL_CAPS_DIVIDER
+#if HAL_CAPS(DIVIDER)
     return hal_divmodf(a, b);
 #else
     divmodf_result_t result;
@@ -231,7 +231,7 @@ divmodf_result_t divmodf(float a, float b) {
 }
 
 divmodu32_result_t divmodu32(uint32_t a, uint32_t b) {
-#ifdef HAL_CAPS_DIVIDER
+#if HAL_CAPS(DIVIDER)
     return hal_divmodu32(a, b);
 #else
     divmodu32_result_t result;

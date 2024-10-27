@@ -1,6 +1,7 @@
-#if OS_CAPS_AUDIO_PEAK_DETECT
 
 #include "t3/io/peak_detect.h"
+
+#if SYS_CAPS(AUDIO_PEAK_DETECT)
 
 #define PEAK_DETECT_DEBUG 0
 
@@ -11,8 +12,8 @@
 #define THRESH_HIGH (CENTER + THRESH_IDLE)
 // #define THRESH_HIGH .55f
 
-#ifdef HAL_CAPS_ADC
-#ifdef HAL_CAPS_TIME
+#if HAL_CAPS(ADC)
+#if HAL_CAPS(TIME)
 
 void peak_detect_reset(peak_detector_t *self) {
     self->first_peak = 0;

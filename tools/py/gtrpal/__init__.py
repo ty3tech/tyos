@@ -13,6 +13,7 @@ import os
 
 GTRPAL_PRESET = os.environ["GTRPAL_PRESET"]
 GTRPAL_DIR = path(os.environ["GTRPAL_DIR"])
+GTRPAL_SRC_DIR = GTRPAL_DIR["src"]
 GTRPAL_BUILD_DIR = GTRPAL_DIR["build"]
 GTRPAL_CONFIG_DIR = GTRPAL_DIR["config"]
 GTRPAL_TOOLS_DIR = GTRPAL_DIR["tools"]

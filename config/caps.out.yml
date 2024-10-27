@@ -1,0 +1,680 @@
+- id: CAPS_HW_ADC
+  refs: []
+  reqs: []
+- id: CAPS_HW_ATOMIC
+  refs: []
+  reqs: []
+- id: CAPS_HW_DAC
+  refs: []
+  reqs: []
+- id: CAPS_HW_AES
+  refs: []
+  reqs: []
+- id: CAPS_HW_CLOCK
+  refs: []
+  reqs: []
+- id: CAPS_HW_DIVIDER
+  refs: []
+  reqs: []
+- id: CAPS_HW_DAC
+  refs: []
+  reqs: []
+- id: CAPS_HW_DMA
+  refs: []
+  reqs: []
+- id: CAPS_HW_DMA_EX
+  refs: []
+  reqs: []
+- id: CAPS_HW_GPIO
+  refs: []
+  reqs: []
+- id: CAPS_HW_I2C
+  refs: []
+  reqs: []
+- id: CAPS_HW_I2C_EX
+  refs: []
+  reqs: []
+- id: CAPS_HW_I2S
+  refs: []
+  reqs: []
+- id: CAPS_HW_IRQ
+  refs: []
+  reqs: []
+- id: CAPS_HW_MATH
+  refs: []
+  reqs: []
+- id: CAPS_HW_PIO
+  refs: []
+  reqs: []
+- id: CAPS_HW_PWM_OUT
+  refs: []
+  reqs: []
+- id: CAPS_HW_PWM_IN
+  refs: []
+  reqs: []
+- id: CAPS_HW_PWR
+  refs: []
+  reqs: []
+- id: CAPS_HW_PWR_EX
+  refs: []
+  reqs: []
+- id: CAPS_HW_RAND
+  refs: []
+  reqs: []
+- id: CAPS_HW_RTC
+  refs: []
+  reqs: []
+- id: CAPS_HW_SPI
+  refs: []
+  reqs: []
+- id: CAPS_HW_TIME
+  refs: []
+  reqs: []
+- id: CAPS_HW_UART
+  refs: []
+  reqs: []
+- id: CAPS_HW_WIFI
+  refs: []
+  reqs: []
+- id: CAPS_HW_BLE
+  refs: []
+  reqs: []
+- id: CAPS_HAL_ADC
+  refs:
+  - src/os/io/dma.c 64:1
+  - src/os/io/dma.c 64:1
+  - src/os/io/adc.c 5:1
+  - src/os/io/adc.c 5:1
+  - src/os/io/peak_detect.c 15:1
+  - src/os/io/peak_detect.c 15:1
+  - src/os/hal/inc/t3/hal/adc.h 14:1
+  - src/os/hal/inc/t3/hal/adc.h 14:1
+  - src/os/io/inc/t3/io/peak_detect.h 43:1
+  - src/os/io/inc/t3/io/peak_detect.h 43:1
+  - src/os/io/inc/t3/io/adc.h 7:1
+  - src/os/io/inc/t3/io/adc.h 7:1
+  reqs:
+  - CAPS_HW_ADC
+- id: CAPS_HAL_ATOMIC
+  refs: []
+  reqs:
+  - CAPS_HW_ATOMIC
+- id: CAPS_HAL_DAC
+  refs:
+  - src/os/io/dma.c 77:1
+  - src/os/io/dma.c 77:1
+  reqs:
+  - CAPS_HW_DAC
+- id: CAPS_HAL_AES
+  refs: []
+  reqs:
+  - CAPS_HW_AES
+- id: CAPS_HAL_CLOCK
+  refs: []
+  reqs:
+  - CAPS_HW_CLOCK
+- id: CAPS_HAL_DIVIDER
+  refs:
+  - src/os/core/math.c 223:1
+  - src/os/core/math.c 223:1
+  - src/os/core/math.c 234:1
+  - src/os/core/math.c 234:1
+  reqs:
+  - CAPS_HW_DIVIDER
+- id: CAPS_HAL_DMA
+  refs:
+  - src/os/io/dma.c 5:1
+  - src/os/io/dma.c 5:1
+  - src/os/hal/inc/t3/hal/dma.h 10:1
+  - src/os/hal/inc/t3/hal/dma.h 10:1
+  - src/ports/esp32/src/components/main/board.c 24:1
+  - src/ports/esp32/src/components/main/board.c 24:1
+  reqs:
+  - CAPS_HW_DMA
+- id: CAPS_HAL_DMA_EX
+  refs: []
+  reqs:
+  - CAPS_HW_DMA_EX
+- id: CAPS_HAL_GPIO
+  refs:
+  - src/os/hal/inc/t3/hal/board.h 66:1
+  - src/os/hal/inc/t3/hal/board.h 66:1
+  - src/os/io/controls.c 7:1
+  - src/os/io/controls.c 7:1
+  - src/os/io/pins.c 14:1
+  - src/os/io/pins.c 14:1
+  - src/os/io/lcd.c 6:1
+  - src/os/io/lcd.c 6:1
+  - src/os/io/inc/t3/io/lcd.h 68:1
+  - src/os/io/inc/t3/io/lcd.h 68:1
+  - src/os/ic/io/snx4595.c 19:1
+  - src/os/ic/io/snx4595.c 19:1
+  - src/os/ic/io/snx4595.c 44:1
+  - src/os/ic/io/snx4595.c 44:1
+  - src/os/ic/io/snx4595.c 69:1
+  - src/os/ic/io/snx4595.c 69:1
+  - src/os/ic/io/snx4595.c 92:1
+  - src/os/ic/io/snx4595.c 92:1
+  - src/os/ic/io/snx4595.c 116:1
+  - src/os/ic/io/snx4595.c 116:1
+  - src/os/ic/io/snx4595.c 168:1
+  - src/os/ic/io/snx4595.c 168:1
+  - src/os/ic/io/snx4595.c 219:1
+  - src/os/ic/io/snx4595.c 219:1
+  - src/os/ic/io/snx4595.c 255:1
+  - src/os/ic/io/snx4595.c 255:1
+  - src/os/ic/io/snx4595.c 293:1
+  - src/os/ic/io/snx4595.c 293:1
+  - src/os/ic/io/snx4595.c 319:1
+  - src/os/ic/io/snx4595.c 319:1
+  - src/os/ic/io/snx4595.c 341:1
+  - src/os/ic/io/snx4595.c 341:1
+  - src/os/hal/inc/t3/hal/io.h 125:1
+  - src/os/hal/inc/t3/hal/io.h 125:1
+  - src/os/io/inc/t3/io/controls.h 124:1
+  - src/os/io/inc/t3/io/controls.h 124:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 70:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 70:1
+  reqs:
+  - CAPS_HW_GPIO
+- id: CAPS_HAL_I2C
+  refs:
+  - src/os/io/dma.c 53:1
+  - src/os/io/dma.c 53:1
+  - src/os/ic/displays/display_bus.c 169:1
+  - src/os/ic/displays/display_bus.c 169:1
+  - src/os/ic/displays/display_bus.c 207:1
+  - src/os/ic/displays/display_bus.c 207:1
+  - src/os/ic/displays/display_bus.c 277:1
+  - src/os/ic/displays/display_bus.c 277:1
+  reqs:
+  - CAPS_HW_I2C
+- id: CAPS_HAL_I2C_EX
+  refs: []
+  reqs:
+  - CAPS_HW_I2C_EX
+- id: CAPS_HAL_I2S
+  refs: []
+  reqs:
+  - CAPS_HW_I2S
+- id: CAPS_HAL_IRQ
+  refs:
+  - src/os/hal/inc/t3/hal/irq.h 8:1
+  - src/os/hal/inc/t3/hal/irq.h 8:1
+  - src/os/io/controls.c 7:1
+  - src/os/io/controls.c 7:1
+  - src/os/io/irq.c 17:1
+  - src/os/io/irq.c 17:1
+  - src/os/hal/inc/t3/hal/dma.h 55:1
+  - src/os/hal/inc/t3/hal/dma.h 55:1
+  - src/os/hal/inc/t3/hal/uart.h 55:1
+  - src/os/hal/inc/t3/hal/uart.h 55:1
+  - src/os/io/inc/t3/io/irq.h 9:1
+  - src/os/io/inc/t3/io/irq.h 9:1
+  - src/os/hal/inc/t3/hal/spi.h 59:1
+  - src/os/hal/inc/t3/hal/spi.h 59:1
+  reqs:
+  - CAPS_HW_IRQ
+- id: CAPS_HAL_MATH
+  refs:
+  - src/os/hal/inc/t3/hal/math.h 15:1
+  - src/os/hal/inc/t3/hal/math.h 15:1
+  reqs:
+  - CAPS_HW_MATH
+- id: CAPS_HAL_PIO
+  refs:
+  - src/os/ic/io/snx4595.c 10:1
+  - src/os/ic/io/snx4595.c 10:1
+  - src/os/ic/io/snx4595.c 134:1
+  - src/os/ic/io/snx4595.c 134:1
+  - src/os/ic/io/snx4595.c 226:1
+  - src/os/ic/io/snx4595.c 226:1
+  - src/os/ic/io/snx4595.c 251:1
+  - src/os/ic/io/snx4595.c 251:1
+  - src/os/ic/io/snx4595.c 280:1
+  - src/os/ic/io/snx4595.c 280:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 19:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 19:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 37:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 37:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 49:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 49:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 67:1
+  - src/os/ic/inc/t3/ic/io/snx4595.h 67:1
+  reqs:
+  - CAPS_HW_PIO
+- id: CAPS_HAL_PWM_OUT
+  refs:
+  - src/os/io/pwm.c 18:1
+  - src/os/io/pwm.c 18:1
+  - src/os/hal/inc/t3/hal/pwm.h 32:1
+  - src/os/hal/inc/t3/hal/pwm.h 32:1
+  - src/os/ic/displays/st7735.c 302:1
+  - src/os/ic/displays/st7735.c 302:1
+  - src/os/ic/displays/st7735.c 494:1
+  - src/os/ic/displays/st7735.c 494:1
+  - src/os/ic/displays/st7735.c 520:1
+  - src/os/ic/displays/st7735.c 520:1
+  - src/os/io/inc/t3/io/pwm.h 8:1
+  - src/os/io/inc/t3/io/pwm.h 8:1
+  - src/os/ic/inc/t3/ic/displays/st7735.h 159:1
+  - src/os/ic/inc/t3/ic/displays/st7735.h 159:1
+  - src/os/audio/inc/t3/audio/sn76489.h 43:1
+  - src/os/audio/inc/t3/audio/sn76489.h 43:1
+  - src/os/audio/sn76489.c 25:1
+  - src/os/audio/sn76489.c 25:1
+  reqs:
+  - CAPS_HW_PWM_OUT
+- id: CAPS_HAL_PWM_IN
+  refs: []
+  reqs:
+  - CAPS_HW_PWM_IN
+- id: CAPS_HAL_PWR
+  refs: []
+  reqs:
+  - CAPS_HW_PWR
+- id: CAPS_HAL_PWR_EX
+  refs: []
+  reqs:
+  - CAPS_HW_PWR_EX
+- id: CAPS_HAL_RAND
+  refs:
+  - src/os/hal/inc/t3/hal/rand.h 5:1
+  - src/os/hal/inc/t3/hal/rand.h 5:1
+  - src/os/core/rand.c 16:1
+  - src/os/core/rand.c 16:1
+  - src/os/audio/song.c 19:1
+  - src/os/audio/song.c 19:1
+  - src/os/audio/inc/t3/audio/song.h 31:1
+  - src/os/audio/inc/t3/audio/song.h 31:1
+  - src/os/audio/music.c 153:1
+  - src/os/audio/music.c 153:1
+  reqs:
+  - CAPS_HW_RAND
+- id: CAPS_HAL_RTC
+  refs: []
+  reqs:
+  - CAPS_HW_RTC
+- id: CAPS_HAL_SPI
+  refs:
+  - src/os/io/spi.c 5:1
+  - src/os/io/spi.c 5:1
+  - src/os/io/dma.c 42:1
+  - src/os/io/dma.c 42:1
+  - src/os/io/mcp3200.c 6:1
+  - src/os/io/mcp3200.c 6:1
+  - src/os/ic/displays/display_bus.c 131:1
+  - src/os/ic/displays/display_bus.c 131:1
+  - src/os/ic/displays/display_bus.c 201:1
+  - src/os/ic/displays/display_bus.c 201:1
+  - src/os/ic/displays/display_bus.c 225:1
+  - src/os/ic/displays/display_bus.c 225:1
+  - src/os/ic/displays/display_bus.c 269:1
+  - src/os/ic/displays/display_bus.c 269:1
+  - src/os/ic/io/snx4595.c 39:1
+  - src/os/ic/io/snx4595.c 39:1
+  - src/os/ic/io/snx4595.c 153:1
+  - src/os/ic/io/snx4595.c 153:1
+  - src/os/ic/io/snx4595.c 212:1
+  - src/os/ic/io/snx4595.c 212:1
+  - src/os/ic/io/snx4595.c 247:1
+  - src/os/ic/io/snx4595.c 247:1
+  - src/os/ic/io/snx4595.c 275:1
+  - src/os/ic/io/snx4595.c 275:1
+  - src/os/ic/io/snx4595.c 310:1
+  - src/os/ic/io/snx4595.c 310:1
+  - src/os/hal/inc/t3/hal/spi.h 11:1
+  - src/os/hal/inc/t3/hal/spi.h 11:1
+  - src/os/io/inc/t3/io/mcp3200.h 44:1
+  - src/os/io/inc/t3/io/mcp3200.h 44:1
+  - src/os/io/inc/t3/io/spi.h 11:1
+  - src/os/io/inc/t3/io/spi.h 11:1
+  reqs:
+  - CAPS_HW_SPI
+- id: CAPS_HAL_TIME
+  refs:
+  - src/os/io/peak_detect.c 16:1
+  - src/os/io/peak_detect.c 16:1
+  - src/os/io/inc/t3/io/peak_detect.h 42:1
+  - src/os/io/inc/t3/io/peak_detect.h 42:1
+  - src/os/hal/inc/t3/hal/log.h 24:1
+  - src/os/hal/inc/t3/hal/log.h 24:1
+  - src/os/hal/inc/t3/hal/time.h 52:1
+  - src/os/hal/inc/t3/hal/time.h 52:1
+  - src/os/core/log.c 50:1
+  - src/os/core/log.c 50:1
+  - src/os/core/log.c 74:1
+  - src/os/core/log.c 74:1
+  - src/os/core/log.c 160:1
+  - src/os/core/log.c 160:1
+  - src/os/core/inc/t3/time.h 98:1
+  - src/os/core/inc/t3/time.h 98:1
+  - src/os/core/time.c 8:1
+  - src/os/core/time.c 8:1
+  reqs:
+  - CAPS_HW_TIME
+- id: CAPS_HAL_UART
+  refs:
+  - src/os/io/dma.c 31:1
+  - src/os/io/dma.c 31:1
+  - src/os/hal/inc/t3/hal/uart.h 10:1
+  - src/os/hal/inc/t3/hal/uart.h 10:1
+  reqs:
+  - CAPS_HW_UART
+- id: CAPS_HAL_WIFI
+  refs:
+  - src/os/net/tcp.c 7:1
+  - src/os/net/tcp.c 7:1
+  - src/os/net/http.c 9:1
+  - src/os/net/http.c 9:1
+  - src/os/net/core.c 6:1
+  - src/os/net/core.c 6:1
+  - src/os/net/wifi_client.c 5:1
+  - src/os/net/wifi_client.c 5:1
+  - src/os/net/wifi_scan.c 5:1
+  - src/os/net/wifi_scan.c 5:1
+  - src/os/net/inc/t3/net/http.h 7:1
+  - src/os/net/inc/t3/net/http.h 7:1
+  reqs:
+  - CAPS_HW_WIFI
+- id: CAPS_HAL_BLE
+  refs: []
+  reqs:
+  - CAPS_HW_BLE
+- id: CAPS_SYS_CORE_ATOMIC
+  refs:
+  - src/os/core/atomic.c 4:1
+  - src/os/core/atomic.c 4:1
+  - src/os/core/log.c 176:1
+  - src/os/core/log.c 176:1
+  - src/os/core/inc/t3/atomic.h 8:1
+  - src/os/core/inc/t3/atomic.h 8:1
+  reqs: []
+- id: CAPS_SYS_CORE_EVENTS
+  refs:
+  - src/common/inc/t3/events.h 1:1
+  - src/common/inc/t3/events.h 1:1
+  - src/os/hal/inc/t3/hal/stream.h 63:1
+  - src/os/hal/inc/t3/hal/stream.h 63:1
+  - src/os/hal/inc/t3/hal/log.h 31:1
+  - src/os/hal/inc/t3/hal/log.h 31:1
+  - src/os/core/events.c 5:1
+  - src/os/core/events.c 5:1
+  reqs:
+  - CAPS_SYS_CORE_TIME
+  - CAPS_HAL_IRQ
+- id: CAPS_SYS_CORE_LOG
+  refs:
+  - src/os/main.c 22:1
+  - src/os/main.c 22:1
+  - src/os/sys/os.c 109:1
+  - src/os/sys/os.c 109:1
+  - src/os/hal/inc/t3/hal/log.h 9:1
+  - src/os/hal/inc/t3/hal/log.h 9:1
+  - src/os/core/mem.c 62:1
+  - src/os/core/mem.c 62:1
+  - src/os/core/mem.c 80:1
+  - src/os/core/mem.c 80:1
+  - src/os/core/mem.c 126:1
+  - src/os/core/mem.c 126:1
+  - src/os/core/log.c 7:1
+  - src/os/core/log.c 7:1
+  - src/os/core/inc/t3/log.h 10:1
+  - src/os/core/inc/t3/log.h 10:1
+  reqs: []
+- id: CAPS_SYS_CORE_MATH
+  refs:
+  - src/os/core/bin.c 342:1
+  - src/os/core/bin.c 342:1
+  - src/os/core/bin.c 734:1
+  - src/os/core/bin.c 734:1
+  - src/os/core/bin.c 773:1
+  - src/os/core/bin.c 773:1
+  - src/os/core/math2d.c 4:1
+  - src/os/core/math2d.c 4:1
+  - src/os/core/math.c 7:1
+  - src/os/core/math.c 7:1
+  - src/os/core/inc/t3/math.h 8:1
+  - src/os/core/inc/t3/math.h 8:1
+  - src/os/core/containers/arraylist.c 26:1
+  - src/os/core/containers/arraylist.c 26:1
+  reqs: []
+- id: CAPS_SYS_CORE_MATH2D
+  refs:
+  - src/os/core/math2d.c 5:1
+  - src/os/core/math2d.c 5:1
+  reqs: []
+- id: CAPS_SYS_CORE_PLOT
+  refs:
+  - src/os/core/plot.c 6:1
+  - src/os/core/plot.c 6:1
+  - src/os/core/inc/t3/plot.h 6:1
+  - src/os/core/inc/t3/plot.h 6:1
+  - src/os/core/inc/t3/time.h 15:1
+  - src/os/core/inc/t3/time.h 15:1
+  - src/os/core/time.c 11:1
+  - src/os/core/time.c 11:1
+  - src/os/core/time.c 170:1
+  - src/os/core/time.c 170:1
+  reqs: []
+- id: CAPS_SYS_CORE_RAND
+  refs:
+  - src/os/core/rand.c 17:1
+  - src/os/core/rand.c 17:1
+  - src/os/audio/song.c 20:1
+  - src/os/audio/song.c 20:1
+  - src/os/core/inc/t3/rand.h 7:1
+  - src/os/core/inc/t3/rand.h 7:1
+  - src/os/audio/inc/t3/audio/song.h 32:1
+  - src/os/audio/inc/t3/audio/song.h 32:1
+  - src/os/audio/music.c 246:1
+  - src/os/audio/music.c 246:1
+  reqs: []
+- id: CAPS_SYS_CORE_TIME
+  refs:
+  - src/os/main.c 7:1
+  - src/os/main.c 7:1
+  - src/os/core/bin.c 92:1
+  - src/os/core/bin.c 92:1
+  - src/os/core/mem.c 189:1
+  - src/os/core/mem.c 189:1
+  - src/os/core/mem.c 377:1
+  - src/os/core/mem.c 377:1
+  - src/os/core/mem.c 401:1
+  - src/os/core/mem.c 401:1
+  - src/os/core/inc/t3/log.h 12:1
+  - src/os/core/inc/t3/log.h 12:1
+  - src/os/core/inc/t3/log.h 23:1
+  - src/os/core/inc/t3/log.h 23:1
+  - src/os/core/inc/t3/time.h 8:1
+  - src/os/core/inc/t3/time.h 8:1
+  - src/os/core/time.c 9:1
+  - src/os/core/time.c 9:1
+  reqs: []
+- id: CAPS_SYS_IC_SNX4595
+  refs:
+  - src/os/ic/io/snx4595.c 9:1
+  - src/os/ic/io/snx4595.c 9:1
+  reqs: []
+- id: CAPS_SYS_IO_ADC
+  refs:
+  - src/os/hal/inc/t3/hal/board.h 37:1
+  - src/os/hal/inc/t3/hal/board.h 37:1
+  - src/os/io/adc.c 6:1
+  - src/os/io/adc.c 6:1
+  - src/os/io/board.c 87:1
+  - src/os/io/board.c 87:1
+  - src/os/io/board.c 229:1
+  - src/os/io/board.c 229:1
+  reqs:
+  - CAPS_HAL_ADC
+- id: CAPS_SYS_IO_DAC
+  refs:
+  - src/os/hal/inc/t3/hal/board.h 41:1
+  - src/os/hal/inc/t3/hal/board.h 41:1
+  - src/os/io/board.c 96:1
+  - src/os/io/board.c 96:1
+  reqs:
+  - CAPS_HAL_DAC
+- id: CAPS_SYS_IO_DMA
+  refs:
+  - src/os/hal/inc/t3/hal/board.h 56:1
+  - src/os/hal/inc/t3/hal/board.h 56:1
+  - src/os/hal/inc/t3/hal/board.h 71:1
+  - src/os/hal/inc/t3/hal/board.h 71:1
+  - src/os/io/board.c 129:1
+  - src/os/io/board.c 129:1
+  - src/os/io/board.c 237:1
+  - src/os/io/board.c 237:1
+  reqs:
+  - CAPS_HAL_DMA
+- id: CAPS_SYS_IO_GPIO
+  refs:
+  - src/os/hal/inc/t3/hal/board.h 33:1
+  - src/os/hal/inc/t3/hal/board.h 33:1
+  - src/os/io/board.c 15:1
+  - src/os/io/board.c 15:1
+  - src/os/io/board.c 70:1
+  - src/os/io/board.c 70:1
+  - src/os/io/board.c 165:1
+  - src/os/io/board.c 165:1
+  reqs:
+  - CAPS_HAL_GPIO
+- id: CAPS_SYS_IO_I2C
+  refs:
+  - src/os/hal/inc/t3/hal/board.h 48:1
+  - src/os/hal/inc/t3/hal/board.h 48:1
+  - src/os/ic/displays/display.c 98:1
+  - src/os/ic/displays/display.c 98:1
+  - src/os/io/board.c 110:1
+  - src/os/io/board.c 110:1
+  - src/os/io/board.c 322:1
+  - src/os/io/board.c 322:1
+  reqs:
+  - CAPS_HAL_I2C
+- id: CAPS_SYS_IO_IRQ
+  refs:
+  - src/os/hal/inc/t3/hal/board.h 60:1
+  - src/os/hal/inc/t3/hal/board.h 60:1
+  - src/os/io/board.c 143:1
+  - src/os/io/board.c 143:1
+  - src/os/io/board.c 278:1
+  - src/os/io/board.c 278:1
+  reqs:
+  - CAPS_HAL_IRQ
+- id: CAPS_SYS_IO_SPI
+  refs:
+  - src/os/io/spi.c 6:1
+  - src/os/io/spi.c 6:1
+  - src/os/hal/inc/t3/hal/board.h 44:1
+  - src/os/hal/inc/t3/hal/board.h 44:1
+  - src/os/ic/displays/display.c 81:1
+  - src/os/ic/displays/display.c 81:1
+  - src/os/io/board.c 100:1
+  - src/os/io/board.c 100:1
+  - src/os/io/board.c 222:1
+  - src/os/io/board.c 222:1
+  - src/os/io/inc/t3/io/spi.h 9:1
+  - src/os/io/inc/t3/io/spi.h 9:1
+  reqs:
+  - CAPS_HAL_SPI
+- id: CAPS_SYS_IO_CONTROLS
+  refs:
+  - src/os/io/controls.c 8:1
+  - src/os/io/controls.c 8:1
+  - src/os/io/inc/t3/io/controls.h 13:1
+  - src/os/io/inc/t3/io/controls.h 13:1
+  reqs: []
+- id: CAPS_SYS_IO_LCD
+  refs:
+  - src/os/io/lcd.c 7:1
+  - src/os/io/lcd.c 7:1
+  - src/os/io/inc/t3/io/lcd.h 9:1
+  - src/os/io/inc/t3/io/lcd.h 9:1
+  reqs: []
+- id: CAPS_SYS_IO_MCP3200
+  refs:
+  - src/os/io/mcp3200.c 4:1
+  - src/os/io/mcp3200.c 4:1
+  - src/os/io/inc/t3/io/mcp3200.h 9:1
+  - src/os/io/inc/t3/io/mcp3200.h 9:1
+  reqs: []
+- id: CAPS_SYS_IO_PEAK_DETECT
+  refs:
+  - src/os/io/inc/t3/io/peak_detect.h 10:1
+  - src/os/io/inc/t3/io/peak_detect.h 10:1
+  reqs: []
+- id: CAPS_SYS_IO_PWM
+  refs: []
+  reqs: []
+- id: CAPS_SYS_IO_UART
+  refs:
+  - src/os/hal/inc/t3/hal/board.h 52:1
+  - src/os/hal/inc/t3/hal/board.h 52:1
+  - src/os/io/board.c 119:1
+  - src/os/io/board.c 119:1
+  - src/os/io/board.c 215:1
+  - src/os/io/board.c 215:1
+  reqs:
+  - CAPS_HAL_UART
+- id: CAPS_SYS_AUDIO_EFFECTS
+  refs: []
+  reqs: []
+- id: CAPS_SYS_AUDIO_FREQ_MON
+  refs: []
+  reqs: []
+- id: CAPS_SYS_AUDIO_MUSIC
+  refs: []
+  reqs: []
+- id: CAPS_SYS_AUDIO_PEAK_DETECT
+  refs:
+  - src/os/io/peak_detect.c 4:1
+  - src/os/io/peak_detect.c 4:1
+  reqs: []
+- id: CAPS_SYS_AUDIO_PLAYBACK
+  refs: []
+  reqs: []
+- id: CAPS_SYS_AUDIO_SN76489
+  refs:
+  - src/os/audio/playback.c 161:1
+  - src/os/audio/playback.c 161:1
+  - src/os/audio/inc/t3/audio/playback.h 97:1
+  - src/os/audio/inc/t3/audio/playback.h 97:1
+  reqs: []
+- id: CAPS_SYS_AUDIO_SONG
+  refs: []
+  reqs: []
+- id: CAPS_SYS_AUDIO_SOUND
+  refs: []
+  reqs: []
+- id: CAPS_SYS_AUDIO_SPECTRUM
+  refs: []
+  reqs: []
+- id: CAPS_SYS_NET_TCP
+  refs:
+  - src/os/net/tcp.c 8:1
+  - src/os/net/tcp.c 8:1
+  reqs: []
+- id: CAPS_SYS_NET_HTTP
+  refs:
+  - src/os/net/http.c 10:1
+  - src/os/net/http.c 10:1
+  - src/os/net/inc/t3/net/http.h 8:1
+  - src/os/net/inc/t3/net/http.h 8:1
+  reqs: []
+- id: CAPS_SYS_NET_WIFI_CLIENT
+  refs:
+  - src/os/net/wifi_client.c 6:1
+  - src/os/net/wifi_client.c 6:1
+  - src/os/net/wifi_scan.c 6:1
+  - src/os/net/wifi_scan.c 6:1
+  reqs: []
+- id: CAPS_SYS_NET_WIFI_SERVER
+  refs: []
+  reqs: []
+- id: CAPS_SYS_NET_WIFI_AP
+  refs: []
+  reqs: []
+- id: CAPS_SYS_NET_BLE
+  refs: []
+  reqs: []

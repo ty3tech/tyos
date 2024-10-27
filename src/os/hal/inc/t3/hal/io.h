@@ -122,7 +122,7 @@ typedef struct __io_pin {
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
-#ifdef HAL_CAPS_GPIO
+#if HAL_CAPS(GPIO)
 
 extern void hal_io_pin_init(io_pin_t *pin);
 extern bool hal_io_pin_reserved(pin_number_t pin_num);

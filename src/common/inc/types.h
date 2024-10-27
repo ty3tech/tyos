@@ -66,11 +66,13 @@ typedef enum {
     DATATYPE_CURRENCY,
     
     DATATYPE_TIME,
-    DATATYPE_DATETIME,
-    DATATYPE_DATE,
     DATATYPE_TICKS,
     DATATYPE_TIME_PREC,
+// #if CAPS(CORE, TIME)
+    DATATYPE_DATETIME,
+    DATATYPE_DATE,
     DATATYPE_TIMESPAN,
+// #endif
 
     DATATYPE_STRING,
     DATATYPE_SINGLE_STR,
@@ -179,6 +181,7 @@ typedef unsigned char priority_t;
 
 
 // time
+// TODO: should these live within core/time.h?
 typedef double time_base_t;
 typedef CFG_PORT_TICKS_TYPE ticks_t;
 typedef unsigned int frame_t;
@@ -241,7 +244,7 @@ typedef enum {
     CODE_VALIDATION_FAILURE,
     CODE_PORT_ERROR,
     CODE_HAL_CAPS_UNSUPPORTED,
-    CODE_OS_CAPS_UNSUPPORTED,
+    CODE_SYS_CAPS_UNSUPPORTED,
     // GUI errors
     CODE_OUT_OF_BOUNDS,
     CODE_READ_ONLY,

@@ -79,7 +79,13 @@
 			"http.h": "c",
 			"random": "c",
 			"pwm.h": "c",
-			"os.h": "c"
+			"os.h": "c",
+			"limits": "c",
+			"valarray": "c",
+			"plot.h": "c",
+			"slist": "c",
+			"initializer_list": "c",
+			"stacktrace": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

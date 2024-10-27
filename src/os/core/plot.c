@@ -1,7 +1,10 @@
-#if OS_CAPS_CORE_PLOT
 
 #include "t3/plot.h"
 #include "t3/log.h"
+
+
+#if SYS_CAPS(CORE_PLOT)
+
 
 bool __plot_validate_pt(plot_t *self, float x, float y) {
     if (self->xconstraint) {

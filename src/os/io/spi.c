@@ -1,12 +1,21 @@
-#if OS_CAPS_IO_SPI
 
 #include "t3/io/spi.h"
 #include "t3/hal/spi.h"
 
-#ifdef HAL_CAPS_SPI
+#if HAL_CAPS(SPI)
+#if SYS_CAPS(IO_SPI)
 
 #define IO_SPI_NO_INSTANCE 0xff
 
+
+WEAK void hal_spi_default_config(spi_config_t *config) {
+    config->mode = SPI_MODE_MASTER;
+    config->baudrate = SPI_DEF_BAUDRATE;
+    config->bitorder = BIT_ORDER_MSB;
+    config->data_bits = SERIAL_DATABITS_8;
+    config->phase = SPI_PHASE_0;
+    config->polarity = SPI_POLARITY_0;
+}
 
 void spi_default_config(spi_config_t *config) {
     hal_spi_default_config(config);
@@ -84,5 +93,4 @@ void spi_dispose(spi_t *self) {
 }
 
 #endif
-
 #endif

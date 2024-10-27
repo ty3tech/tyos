@@ -1,4 +1,3 @@
-#if OS_CAPS_IO_LCD
 
 #pragma once
 
@@ -6,6 +5,8 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
+
+#if SYS_CAPS(IO_LCD)
 
 #define LCD_DATA_PIN_COUNT 8
 #define LCD_DDRAM_ADDR_MIN 0x00
@@ -64,7 +65,7 @@ typedef struct __lcd {
     bool auto_scroll;
 } lcd_t;
 
-#ifdef HAL_CAPS_GPIO
+#if HAL_CAPS(GPIO)
 lcd_t *lcd_init_8pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d0, io_pin_t *d1, io_pin_t *d2, io_pin_t *d3, 
     io_pin_t *d4, io_pin_t *d5, io_pin_t *d6, io_pin_t *d7, bool write_only);
 lcd_t *lcd_init_4pin(lcd_t *self, io_pin_t *en, io_pin_t *rw, io_pin_t *rs, io_pin_t *d4, 

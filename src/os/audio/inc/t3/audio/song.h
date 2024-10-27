@@ -28,8 +28,8 @@ typedef struct {
 } music_generator_t;
 
 
-#ifdef HAL_CAPS_RAND
-#if OS_CAPS_CORE_RAND
+#if HAL_CAPS(RAND)
+#if SYS_CAPS(CORE_RAND)
 
 music_generator_t *song_generator_create(music_meta_t *meta, uint8_t channel_count);
 music_generator_t *song_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count);

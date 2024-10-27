@@ -1,6 +1,5 @@
 #pragma once
 
-#if OS_CAPS_IO_CONTROLS
 
 #include "t3/core.h"
 #include "t3/time.h"
@@ -11,6 +10,7 @@
 #include "t3/io/board.h"
 #include <stdarg.h>
 
+#if SYS_CAPS(IO_CONTROLS)
 
 typedef enum {
     CTRL_TYPE_BTN = 0,
@@ -121,7 +121,7 @@ typedef struct {
     uint8_t nirq_reg;
 } ctrl_mgr_t;
 
-#ifdef HAL_CAPS_GPIO
+#if HAL_CAPS(GPIO)
 //**** BUTTON ****//
 btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq);
 void btn_dispose(btn_ctrl_t *self);

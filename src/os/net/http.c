@@ -7,7 +7,7 @@
 
 
 #if HAL_CAPS(WIFI)
-#if OS_CAPS(NET_HTTP)
+#if SYS_CAPS(NET_HTTP)
 
 //======== HTTP_REQUEST/RESPONSE SHARED ========//
 len_t http_get_content_len(stream_t *content) {

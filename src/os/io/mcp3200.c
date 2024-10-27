@@ -1,8 +1,9 @@
-#if OS_CAPS_IO_MCP3200
 
 #include "t3/io/mcp3200.h"
 
-#ifdef HAL_CAPS_SPI
+#if SYS_CAPS(IO_MCP3200)
+#if HAL_CAPS(SPI)
+
 float mcp3200_read_singlef(mcp3200_t *self, uint8_t channel) {
     return (float)mcp3200_read_single(self, channel) / MCP3200_MAX_SAMPLE_VALUE;
 }

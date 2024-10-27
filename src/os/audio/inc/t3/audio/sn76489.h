@@ -40,7 +40,7 @@ typedef struct {
     uint8_t buf[1];
 } sn76489_t;
 
-#ifdef HAL_CAPS_PWM
+#if HAL_CAPS(PWM_OUT)
 
 sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
     io_pin_t *rdy, snx4595_t *shift_reg, io_pin_t *outputs[8]);

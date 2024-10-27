@@ -4,7 +4,7 @@
 #include <assert.h>
 #include <stdarg.h>
 
-#if OS_CAPS(CORE_LOG)
+#if SYS_CAPS(CORE_LOG)
 
 
 #define LOG_DEF_BUFFER_SIZE 512
@@ -47,7 +47,7 @@ log_writer_t *__validate_def_log() {
 
 
 
-#ifdef HAL_CAPS_TIME
+#if HAL_CAPS(TIME)
 log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, stopwatch_t *clock, char *write_buffer) {
 #else
 log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffer) {
@@ -71,7 +71,7 @@ log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffe
         log->write_buffer = (char*)talloc(sizeof(char) * LOG_DEF_BUFFER_SIZE);
     }
 
-#ifdef HAL_CAPS_TIME
+#if HAL_CAPS(TIME)
     log->clock = clock;
     if (log->clock == NULL) {
         log->clock = stopwatch_create(TIME_PREC_US, true);
@@ -157,7 +157,7 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     pbuf += tag_len + 3;
     // printf("[%s] %s\r\n", tag, log->write_buffer);
     
-#ifdef HAL_CAPS_TIME
+#if HAL_CAPS(TIME)
     // if (log->log_timestamp && log->clock != NULL) {
     //     printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
     // }

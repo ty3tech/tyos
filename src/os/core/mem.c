@@ -59,6 +59,7 @@ static const char *__alloc_summary_template =
 \r\n";
 
 void __print_allocs_summary() {
+#if SYS_CAPS(CORE_LOG)
     info((char*)__alloc_summary_template, 
         __alloc_count_frame, __alloc_frame, 
         __free_count_frame, __free_frame,
@@ -72,9 +73,11 @@ void __print_allocs_summary() {
         , NULL, 0, 0
 #endif
     );
+#endif
 }
 
 static void __print_allocs() {
+#if SYS_CAPS(CORE_LOG)
     len_t key_count = hashtable_get_count(&__allocs);
 
     if (key_count > 0) {
@@ -108,6 +111,7 @@ static void __print_allocs() {
 
         free(keys);
     }
+#endif
 }
 
 static void __mem_error(code_t code, char *msg, ...) {
@@ -119,7 +123,9 @@ static void __mem_error(code_t code, char *msg, ...) {
     __print_allocs_summary();
     __print_allocs();
     // TODO: LOG_FATAL should result in panic in hal layer
+#if SYS_CAPS(CORE_LOG)
     log_write(&def_log, LOG_FATAL, code, msg, args);
+#endif
     hal_panic(msg, args);
 #endif
 }
@@ -180,7 +186,11 @@ static void __track_alloc(void *alloc_ptr, len_t size) {
 
     alloc->ptr = usr_ptr;
     alloc->size = size;
+#if CAPS(CORE, TIME)
     alloc->time = get_ticks();
+#else
+    alloc->time = 0;
+#endif
 
     if (hashtable_insert(&__allocs, alloc_ptr, alloc) == CODE_SUCCESS) {
 #if TRACK_LARGEST_ALLOC
@@ -364,7 +374,11 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
             }
             
             alloc->size = new_size;
+#if CAPS(CORE, TIME)
             alloc->time = get_ticks();
+#else
+            alloc->time = 0;
+#endif
         } else {
             usr_ptr = new_alloc + sizeof(mem_alloc_t);
 
@@ -384,7 +398,11 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
             
             alloc->size = new_size;
             alloc->ptr = usr_ptr;
+#if CAPS(CORE, TIME)
             alloc->time = get_ticks();
+#else
+            alloc->time = 0;
+#endif
 
             // alloc data is stored before the usr_ptr
             if (hashtable_insert(&__allocs, new_alloc, alloc) == CODE_SUCCESS) {

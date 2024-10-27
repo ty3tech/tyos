@@ -63,7 +63,7 @@ typedef struct __board {
 #endif
 } board_t;
 
-#ifdef HAL_CAPS_GPIO
+#if HAL_CAPS(GPIO)
 
 extern board_t *hal_board_create();
 extern code_t hal_board_init(board_t *board);

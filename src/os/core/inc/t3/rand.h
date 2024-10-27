@@ -1,10 +1,10 @@
-#if OS_CAPS_CORE_RAND
 
 #pragma once
 
 #include "t3/core.h"
 #include "t3/time.h"
 
+#if SYS_CAPS(CORE_RAND)
 
 
 float randf();

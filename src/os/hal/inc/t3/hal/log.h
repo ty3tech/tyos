@@ -6,6 +6,9 @@
 #include "t3/events.h"
 
 
+#if SYS_CAPS(CORE_LOG)
+
+
 typedef enum {
     LOG_DEBUG = 0,
     LOG_INFO = 1,
@@ -18,15 +21,17 @@ typedef struct {
     log_severity_t sev_thresh;
     bool assert_on_crit;
     bool log_timestamp;
-#ifdef HAL_CAPS_TIME
+#if HAL_CAPS(TIME)
     stopwatch_t *clock;
 #endif
     char *write_buffer;
     char *prefix;
     short indent;
     unsigned int log_counter;
+#if SYS_CAPS(CORE_EVENTS)
     event_t on_before_write;
     event_t on_write;
+#endif
 } log_writer_t;
 
 
@@ -34,3 +39,6 @@ typedef struct {
 
 extern void hal_log_init(log_writer_t *log);
 extern code_t hal_log_write(log_writer_t *log, char *msg, log_severity_t sev);
+
+
+#endif

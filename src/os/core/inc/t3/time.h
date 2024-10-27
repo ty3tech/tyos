@@ -1,15 +1,18 @@
-#if OS_CAPS_CORE_TIME
 
 #pragma once
 
 #include "t3/core.h"
 #include "t3/hal/time.h"
 
+
+#if SYS_CAPS(CORE_TIME)
+
+
 #define HZ_PER_S 60
 
 
 typedef float freq_base_t;
-#if OS_CAPS_CORE_PLOT
+#if SYS_CAPS(CORE_PLOT)
 #include "t3/plot.h"
 extern plot_t freq_curve;
 #endif
@@ -92,7 +95,7 @@ typedef struct {
     time_base_t end;
 } counter_t;
 
-#ifdef HAL_CAPS_TIME
+#if HAL_CAPS(TIME)
 
 //**** TIME ****//
 void time_init();

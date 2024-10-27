@@ -5,7 +5,7 @@
 
 
 #if HAL_CAPS(WIFI)
-#if OS_CAPS(NET_HTTP)
+#if SYS_CAPS(NET_HTTP)
 
 
 void http_client_init(http_client_t *self);

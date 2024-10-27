@@ -49,7 +49,7 @@ typedef struct __async_alarm {
 
 
 
-#ifdef HAL_CAPS_TIME
+#if HAL_CAPS(TIME)
 
 
 extern void hal_time_init();

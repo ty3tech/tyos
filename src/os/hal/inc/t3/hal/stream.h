@@ -60,7 +60,7 @@ typedef struct {
 typedef struct __stream {
     void *input; // TODO: rename these to rx/tx for clarity?
     void *output;
-#if OS_CAPS(CORE_EVENTS)
+#if SYS_CAPS(CORE_EVENTS)
     event_manager_t events; // TODO: implement read/write events here instead of through irq?
 #endif
     stream_config_t cfg;

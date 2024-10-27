@@ -1,12 +1,13 @@
-#if OS_CAPS_IO_LCD
 
 #include "t3/io/lcd.h"
 #include "t3/log.h"
 #include "t3/time.h"
 
+#if HAL_CAPS(GPIO)
+#if SYS_CAPS(IO_LCD)
+
 // https://github.com/stirback/LCDDriver/tree/master
 
-#ifdef HAL_CAPS_GPIO
 
 
 

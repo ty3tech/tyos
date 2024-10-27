@@ -106,7 +106,7 @@ static code_t __sys_proc_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
-#if OS_CAPS(CORE_LOG)
+#if SYS_CAPS(CORE_LOG)
 __initializer__(logging,
     __initialize__(atomic_ops);
     __initialize__(hal_logging);

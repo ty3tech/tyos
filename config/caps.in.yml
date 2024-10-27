@@ -1,5 +1,6 @@
 hw:
     - ADC
+    - ATOMIC
     - DAC
     - AES
     - CLOCK
@@ -27,30 +28,39 @@ hw:
     - BLE
 sys:
     core:
+        - ATOMIC
         - EVENTS:
             - SYS_CORE_TIME
             - HAL_IRQ
         - LOG
         - MATH
+        - MATH2D
         - PLOT
         - RAND
         - TIME
+    ic:
+        - SNx4595
     io:
-        - GPIO
         - ADC
+        - DAC
+        - DMA
+        - GPIO
+        - I2C
+        - IRQ
         - SPI
         - CONTROLS
         - LCD
         - MCP3200
         - PEAK_DETECT
         - PWM
-        - SNx4595
+        - UART
     audio:
         - EFFECTS
         - FREQ_MON
         - MUSIC
+        - PEAK_DETECT
         - PLAYBACK
-        - SN74689
+        - SN76489
         - SONG
         - SOUND
         - SPECTRUM

@@ -299,7 +299,7 @@ st7735_madctl_t __st7735_madctl_from_reg(uint8_t reg) {
 // 	  value : Range 0~1000   Duty cycle is value/1000	
 // *******************************************************************************/
 code_t st7735_set_backlight(st7735_t *self, float value) {
-#if HAL_CAPS(PWM)
+#if HAL_CAPS(PWM_OUT)
     // TODO: pwm controlled
 	// DEV_Set_PWM(Value);
     if (self->backlight_pwm != NULL) {

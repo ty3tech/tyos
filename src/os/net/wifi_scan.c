@@ -3,7 +3,7 @@
 
 
 #if HAL_CAPS(WIFI)
-#if OS_CAPS(NET_WIFI_CLIENT)
+#if SYS_CAPS(NET_WIFI_CLIENT)
 
 
 static void __default_config(wifi_scan_config_t *config) {
