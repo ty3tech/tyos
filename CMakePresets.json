@@ -62,6 +62,8 @@
                 "HAL_BOARD": "stm32f103c8t6"
             }
         },
+
+
         {
             "name": "t3",
             "inherits": "esp32",
@@ -70,7 +72,7 @@
                 "GTRPAL_PRESET": "t3",
                 "PICO_BOARD": "pico",
                 "HAL_BOARD": "esp32_s3_wroom_1_N16R8",
-                "MODULES_ENABLED": "tests/blink,tests/wifi",
+                "MODULES_ENABLED": "tests/wifi",
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             }
         },

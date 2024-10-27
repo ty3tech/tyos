@@ -2,6 +2,17 @@ beginsection("T3_MODULES")
 
 t3_find_var(MODULES_ENABLED)
 
+# include(FetchContent)
+
+# FetchContent_Declare(
+#     yaml-cpp
+#     GIT_REPOSITORY https://github.com/jbeder/yaml-cpp.git
+#     GIT_TAG 0.8.0 # Can be a tag (yaml-cpp-x.x.x), a commit hash, or a branch name (master)
+# )
+# FetchContent_MakeAvailable(yaml-cpp)
+
+# include($ENV{GTRPA_DIR}/src/lib/yaml-cpp/yaml-cpp-config.h)
+
 macro(t3_create_module)
     # extract_name_path(lib_name lib_path ${ARGN})
     # 
@@ -13,6 +24,10 @@ macro(t3_create_module)
     t3_create_lib(LIB_PREFIX t3_module ${ARGV})
     var(OUT_IMPL_LIB)
     global_add(T3_MODULES ${OUT_IMPL_LIB})
+
+    if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/reqs.yml)
+        
+    endif()
 
     # if (EXISTS ${lib_src_path}/config)
     #     log("adding config path module ${lib_name}")

@@ -12,12 +12,11 @@
 
 typedef struct {
     module_t base;
-    uart_t *uart_comm;
     sensor_t motion_sensor;
 } wifi_module_t;
 
 
-extern wifi_module_t wifi_module;
+wifi_module_t wifi_module;
 
 
 code_t wifi_init();
