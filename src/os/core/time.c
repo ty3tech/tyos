@@ -6,9 +6,9 @@
 #include "t3/hal/time.h"
 
 #if HAL_CAPS(TIME)
-#if SYS_CAPS(CORE_TIME)
+#if OS_CAPS(CORE_TIME)
 
-#if SYS_CAPS(CORE_PLOT)
+#if OS_CAPS(CORE_PLOT)
 plot_t freq_curve = {
     .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
     .size = 2,
@@ -167,7 +167,7 @@ prec_freq_t ptime_to_freq(ptime_t time) {
     };
 }
 
-#if SYS_CAPS(CORE_PLOT)
+#if OS_CAPS(CORE_PLOT)
 float freq_get_curve(float freq) {
     return plot_get_value(&freq_curve, freq);
 }

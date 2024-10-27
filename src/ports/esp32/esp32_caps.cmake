@@ -5,12 +5,12 @@ t3_add_board_specs(
     HAL_TICKS_PER_SEC=100
 )
 
-t3_add_hal_caps(
+t3_add_hw_caps(
     # HAL_CAPS_ADC
     # HAL_CAPS_AES
     # HAL_CAPS_DAC
     # HAL_CAPS_DMA
-    HAL_CAPS_GPIO
+    GPIO
     # HAL_CAPS_I2C
     # HAL_CAPS_IRQ
     # HAL_CAPS_MATH
@@ -20,7 +20,7 @@ t3_add_hal_caps(
     # HAL_CAPS_PWR_EX
     # HAL_CAPS_RAND
     # HAL_CAPS_SPI
-    HAL_CAPS_TIME
+    TIME
     # HAL_CAPS_UART
     # HAL_CAPS_NET_WIFI
     # HAL_CAPS_NET_BLE

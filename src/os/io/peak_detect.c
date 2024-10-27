@@ -1,7 +1,7 @@
 
 #include "t3/io/peak_detect.h"
 
-#if SYS_CAPS(AUDIO_PEAK_DETECT)
+#if OS_CAPS(AUDIO_PEAK_DETECT)
 
 #define PEAK_DETECT_DEBUG 0
 

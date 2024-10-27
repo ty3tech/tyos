@@ -54,7 +54,7 @@ class Cap:
 class Caps:
     HW = "HW"
     HAL = "HAL"
-    SYS = "SYS"
+    OS = "OS"
 
     @staticmethod
     async def load():
@@ -62,23 +62,23 @@ class Caps:
         await find_caps_refs_async(caps)
         return caps
     
-    def __init__(self, hw: list[Cap], hal: list[Cap], sys: list[Cap]):
+    def __init__(self, hw: list[Cap], hal: list[Cap], os: list[Cap]):
         self.hw = hw
         self.hal = hal
-        self.sys = sys
-        self.all = hw + hal + sys
+        self.os = os
+        self.all = hw + hal + os
 
 
 
 def load_caps_in():
-    CAPS_IN_FILE = GTRPAL_CONFIG_DIR["caps.in.yml"]
+    CAPS_IN_FILE = GTRPAL_CONFIG_DIR["caps.in.yaml"]
     
     with CAPS_IN_FILE.open() as file:
         capsIn = yaml.load(file, Loader=yaml.FullLoader)
     
     hw = []
     hal = []
-    sys = []
+    os = []
     
     for cap in capsIn["hw"]:
         hw.append(Cap(cap, Caps.HW))
@@ -99,50 +99,50 @@ def load_caps_in():
             halCap.add_req(hwCap)
             
     
-    for grp in capsIn["sys"]:
-        grpCaps = capsIn["sys"][grp]
+    for grp in capsIn["os"]:
+        grpCaps = capsIn["os"][grp]
         
         for cap in grpCaps:
-            sysCap: Cap = None
+            osCap: Cap = None
             if isinstance(cap, str):
-                sysCap = Cap(cap, Caps.SYS, parent=grp.upper())
-                sys.append(sysCap)
+                osCap = Cap(cap, Caps.OS, parent=grp.upper())
+                os.append(osCap)
             else:
                 for sub in cap:
-                    sysCap = Cap(sub, Caps.SYS, parent=grp.upper())
+                    osCap = Cap(sub, Caps.OS, parent=grp.upper())
                     
                     for req in cap[sub]:
-                        sysCap.add_req(req)
+                        osCap.add_req(req)
                         
-                    sys.append(sysCap)
+                    os.append(osCap)
             
 
-    caps = Caps(hw, hal, sys)
+    caps = Caps(hw, hal, os)
     
-    for sysCap in sys:
-        if sysCap.reqs:
-            sysReqs = sysCap.reqs.copy()
-            sysCap.reqs.clear()
+    for osCap in os:
+        if osCap.reqs:
+            osReqs = osCap.reqs.copy()
+            osCap.reqs.clear()
             
-            for req in sysReqs:
+            for req in osReqs:
                 reqCap = first(caps.all, lambda cap: cap.symbol == F"CAPS_{req}")
                 
                 if reqCap:
-                    log(f"Requirement '{req}' for '{sysCap.name}' found")
-                    sysCap.add_req(reqCap)
+                    log(f"Requirement '{req}' for '{osCap.name}' found")
+                    osCap.add_req(reqCap)
                 else:
-                    error(f"Requirement '{req}' for '{sysCap.name}' not found")
+                    error(f"Requirement '{req}' for '{osCap.name}' not found")
                 
-        if sysCap.parent == "IO":
+        if osCap.parent == "IO":
             # TODO: does this make sense? is it verbose enough? 
-            # the idea is that the hal layer is lower than the sys layer
-            # and the sys layer when it exists should always depend on the hal layer...
+            # the idea is that the hal layer is lower than the os layer
+            # and the os layer when it exists should always depend on the hal layer...
             # but will they always exist within the IO group?
-            halCap = first(hal, lambda halCap: halCap.name == sysCap.name)
+            halCap = first(hal, lambda halCap: halCap.name == osCap.name)
             if halCap:
-                sysCap.add_req(halCap)
+                osCap.add_req(halCap)
             else:
-                warn(f"SYS_IO cap '{sysCap.name}' not found in HAL_CAPS")
+                warn(f"OS_IO cap '{osCap.name}' not found in HAL_CAPS")
     
     return caps
 
@@ -269,36 +269,36 @@ async def find_caps_refs_async(caps: Caps | None=None):
                             else:
                                 error(f"HAL_CAPS '{c}' not found at '{file} {line_num}:1'")
                         capstack.append(parentCaps)
-                    elif line.startswith("#if SYS_CAPS"):
+                    elif line.startswith("#if OS_CAPS"):
                         find = re.findall(regx, line)[0].replace(" ", "").split(",")
                         parentCaps = []
                         for c in find:
-                            cap = first(caps.sys, lambda cap: f"{cap.parent}_{cap.name}" == c)
+                            cap = first(caps.os, lambda cap: f"{cap.parent}_{cap.name}" == c)
                             
                             if cap:
                                 cap.add_ref(file, line, line_num)
                                 __validate_parent_caps(cap, file)
                                 parentCaps.append(cap)
                             else:
-                                error(f"SYS_CAPS '{c}' not found at '{file} {line_num}:1'")
+                                error(f"OS_CAPS '{c}' not found at '{file} {line_num}:1'")
                         capstack.append(parentCaps)
                     elif line.startswith("#if CAPS"):
                         find = re.findall(regx, line)[0].replace(" ", "").split(",")
-                        sys_grp = find[0]
+                        os_grp = find[0]
                         for c in find[1:]:
-                            sysCap = first(caps.sys, lambda cap: cap.parent == sys_grp and cap.name == c)
+                            osCap = first(caps.os, lambda cap: cap.parent == os_grp and cap.name == c)
                             halCap = first(caps.hal, lambda cap: cap.name == c)
                             
                             parentCaps = []
                             
-                            if sysCap or halCap:
-                                sysCap.add_ref(file, line, line_num)
+                            if osCap or halCap:
+                                osCap.add_ref(file, line, line_num)
                             
-                            if sysCap:
-                                __validate_parent_caps(sysCap, file)
-                                parentCaps.append(sysCap)
+                            if osCap:
+                                __validate_parent_caps(osCap, file)
+                                parentCaps.append(osCap)
                             else:
-                                error(f"SYS_CAPS '{sys_grp}', '{c}' not found at '{file} {line_num}:1'")
+                                error(f"OS_CAPS '{os_grp}', '{c}' not found at '{file} {line_num}:1'")
                                 
                             if halCap:
                                 __validate_parent_caps(halCap, file)
@@ -355,7 +355,7 @@ yaml.add_representer(YmlCap, YmlCap.to_yaml)
 
 async def gen_caps_out_yml(caps: Caps | None=None):
     caps = caps if caps else await Caps.load()
-    CAPS_OUT_YAML_FILE = GTRPAL_CONFIG_DIR["caps.out.yml"]
+    CAPS_OUT_YAML_FILE = GTRPAL_CONFIG_DIR["caps.out.yaml"]
     
     info(f"Generating {CAPS_OUT_YAML_FILE.relative}")
     
@@ -382,7 +382,7 @@ async def gen_caps_out_yml(caps: Caps | None=None):
 
 async def gen_caps_out_cmake(caps=None):
     caps = caps if caps else await Caps.load()
-    CAPS_OUT_CMAKE = GTRPAL_CMAKE_DIR["caps.out.cmake"]
+    CAPS_OUT_CMAKE = GTRPAL_CMAKE_DIR["__generated/caps.out.cmake"]
     
     info(f"Generating {CAPS_OUT_CMAKE.relative}")
     
@@ -395,9 +395,9 @@ async def gen_caps_out_cmake(caps=None):
     for halCap in caps.hal:
         caps_out_txt += f"    {halCap}\n"
     caps_out_txt += ")\n"
-    caps_out_txt += "set_property(GLOBAL PROPERTY SYS_CAPS\n"
-    for sysCap in caps.sys:
-        caps_out_txt += f"    {sysCap}\n"
+    caps_out_txt += "set_property(GLOBAL PROPERTY OS_CAPS\n"
+    for osCap in caps.os:
+        caps_out_txt += f"    {osCap}\n"
     caps_out_txt += ")\n"
     CAPS_OUT_CMAKE.write(caps_out_txt)
 

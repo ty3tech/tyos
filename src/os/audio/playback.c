@@ -158,7 +158,7 @@ void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
     // TODO: probably need to reset some things here...
 }
 
-#if SYS_CAPS(AUDIO_SN76489)
+#if OS_CAPS(AUDIO_SN76489)
 #include "t3/audio/sn76489.h"
 
 //**** SN76489 PLAYER ****//

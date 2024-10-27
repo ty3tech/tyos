@@ -243,7 +243,7 @@ music_scale_t *scale_std(music_key_t *key, std_scale_t std_scale) {
     return __scale_std(key, __std_scales[(uint8_t)std_scale]);
 }
 
-#if SYS_CAPS(CORE_RAND)
+#if OS_CAPS(CORE_RAND)
 music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_steps, uint8_t max_steps) {
     uint8_t nsteps = rand_byte(min_steps, max_steps);
     uint8_t i;

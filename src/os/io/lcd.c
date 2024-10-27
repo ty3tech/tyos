@@ -4,7 +4,7 @@
 #include "t3/time.h"
 
 #if HAL_CAPS(GPIO)
-#if SYS_CAPS(IO_LCD)
+#if OS_CAPS(IO_LCD)
 
 // https://github.com/stirback/LCDDriver/tree/master
 

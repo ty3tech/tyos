@@ -4,7 +4,7 @@
 #include <assert.h>
 #include <stdarg.h>
 
-#if SYS_CAPS(CORE_LOG)
+#if OS_CAPS(CORE_LOG)
 
 
 #define LOG_DEF_BUFFER_SIZE 512

@@ -7,9 +7,9 @@
 #include "t3/hal/io.h"
 
 
-#if SYS_CAPS(CORE_LOG)
+#if OS_CAPS(CORE_LOG)
 
-#if SYS_CAPS(CORE_TIME)
+#if OS_CAPS(CORE_TIME)
 #include "t3/time.h"
 #endif
 
@@ -20,7 +20,7 @@ extern log_writer_t def_log;
 
 
 
-#if SYS_CAPS(CORE_TIME)
+#if OS_CAPS(CORE_TIME)
 log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, stopwatch_t *clock, char *write_buffer);
 #else
 log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffer);

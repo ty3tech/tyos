@@ -3,7 +3,7 @@
 
 
 #if HAL_CAPS(WIFI)
-#if SYS_CAPS(NET_WIFI_CLIENT)
+#if OS_CAPS(NET_WIFI_CLIENT)
 
 static void __default_config(wifi_client_config_t *config) {
     config->connect_timeout = to_ticks(DEF_WIFI_JOIN_TIMEOUT_MS, TIME_PREC_MS);

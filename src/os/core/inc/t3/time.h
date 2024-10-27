@@ -5,14 +5,14 @@
 #include "t3/hal/time.h"
 
 
-#if SYS_CAPS(CORE_TIME)
+#if OS_CAPS(CORE_TIME)
 
 
 #define HZ_PER_S 60
 
 
 typedef float freq_base_t;
-#if SYS_CAPS(CORE_PLOT)
+#if OS_CAPS(CORE_PLOT)
 #include "t3/plot.h"
 extern plot_t freq_curve;
 #endif

@@ -10,7 +10,7 @@
 #include "t3/io/board.h"
 #include <stdarg.h>
 
-#if SYS_CAPS(IO_CONTROLS)
+#if OS_CAPS(IO_CONTROLS)
 
 typedef enum {
     CTRL_TYPE_BTN = 0,

@@ -274,6 +274,18 @@ function(global_read out_var list_name)
     set(${out_var} ${tmp_list} PARENT_SCOPE)
 endfunction()
 
+function(global_contains search_var list_name)
+    get_property(tmp_list GLOBAL PROPERTY ${list_name})
+    list(FIND tmp_list ${search_var} index)
+    if (index GREATER -1)
+        set(found TRUE)
+    else()
+        set(found FALSE)
+    endif()
+
+    t3_parse_outs(FALSE "FOUND" "" "" "FOUND ${found}")
+endfunction()
+
 macro(t3_clear_args)
     set(_clear_vars _options _single_value _multi_value)
 

@@ -3,7 +3,7 @@
 #include "t3/log.h"
 
 
-#if SYS_CAPS(CORE_PLOT)
+#if OS_CAPS(CORE_PLOT)
 
 
 bool __plot_validate_pt(plot_t *self, float x, float y) {

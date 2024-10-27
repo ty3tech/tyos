@@ -59,7 +59,7 @@ static const char *__alloc_summary_template =
 \r\n";
 
 void __print_allocs_summary() {
-#if SYS_CAPS(CORE_LOG)
+#if OS_CAPS(CORE_LOG)
     info((char*)__alloc_summary_template, 
         __alloc_count_frame, __alloc_frame, 
         __free_count_frame, __free_frame,
@@ -77,7 +77,7 @@ void __print_allocs_summary() {
 }
 
 static void __print_allocs() {
-#if SYS_CAPS(CORE_LOG)
+#if OS_CAPS(CORE_LOG)
     len_t key_count = hashtable_get_count(&__allocs);
 
     if (key_count > 0) {
@@ -123,7 +123,7 @@ static void __mem_error(code_t code, char *msg, ...) {
     __print_allocs_summary();
     __print_allocs();
     // TODO: LOG_FATAL should result in panic in hal layer
-#if SYS_CAPS(CORE_LOG)
+#if OS_CAPS(CORE_LOG)
     log_write(&def_log, LOG_FATAL, code, msg, args);
 #endif
     hal_panic(msg, args);

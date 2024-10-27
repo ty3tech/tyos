@@ -6,7 +6,7 @@
 #include "t3/io/adc.h"
 #include "t3/io/spi.h"
 
-#if SYS_CAPS(IO_MCP3200)
+#if OS_CAPS(IO_MCP3200)
 
 #define MCP3200_MAX_VCC 5.5
 #define MCP3200_MIN_VCC 2.7

@@ -6,7 +6,7 @@
 #include "t3/core.h"
 #include "t3/io/pins.h"
 
-#if SYS_CAPS(IO_LCD)
+#if OS_CAPS(IO_LCD)
 
 #define LCD_DATA_PIN_COUNT 8
 #define LCD_DDRAM_ADDR_MIN 0x00

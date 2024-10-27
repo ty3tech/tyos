@@ -1,4 +1,4 @@
-#if SYS_CAPS(CORE_EVENTS)
+#if OS_CAPS(CORE_EVENTS)
 
 #pragma once
 

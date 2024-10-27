@@ -2,7 +2,7 @@
 #include "t3/events.h"
 #include "t3/log.h"
 
-#if SYS_CAPS(CORE_EVENTS)
+#if OS_CAPS(CORE_EVENTS)
 
 event_t *event_create() {
     event_t *self = (event_t*)talloc(sizeof(event_t));

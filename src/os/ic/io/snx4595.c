@@ -6,7 +6,7 @@
 #include "t3/log.h"
 
 
-#if SYS_CAPS(IC_SNx4595)
+#if OS_CAPS(IC_SNx4595)
 #if HAL_CAPS(PIO)
 /**** PIO FUNCTIONS */
 // https://github.com/Gerhard-Vienna/PICO-PIO-74HC595/blob/main/CMakeLists.txt

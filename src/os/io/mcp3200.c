@@ -1,7 +1,7 @@
 
 #include "t3/io/mcp3200.h"
 
-#if SYS_CAPS(IO_MCP3200)
+#if OS_CAPS(IO_MCP3200)
 #if HAL_CAPS(SPI)
 
 float mcp3200_read_singlef(mcp3200_t *self, uint8_t channel) {

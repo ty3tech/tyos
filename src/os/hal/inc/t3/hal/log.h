@@ -6,7 +6,7 @@
 #include "t3/events.h"
 
 
-#if SYS_CAPS(CORE_LOG)
+#if OS_CAPS(CORE_LOG)
 
 
 typedef enum {
@@ -28,7 +28,7 @@ typedef struct {
     char *prefix;
     short indent;
     unsigned int log_counter;
-#if SYS_CAPS(CORE_EVENTS)
+#if OS_CAPS(CORE_EVENTS)
     event_t on_before_write;
     event_t on_write;
 #endif

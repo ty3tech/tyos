@@ -4,7 +4,7 @@
 #include "t3/core.h"
 #include "t3/time.h"
 
-#if SYS_CAPS(CORE_RAND)
+#if OS_CAPS(CORE_RAND)
 
 
 float randf();

@@ -4,7 +4,7 @@
 #include <stdarg.h>
 
 
-#if SYS_CAPS(CORE_MATH)
+#if OS_CAPS(CORE_MATH)
 
 int16_t max16(int16_t a, int16_t b) {
     return a > b ? a : b;

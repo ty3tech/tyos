@@ -5,7 +5,7 @@
 
 
 #if HAL_CAPS(WIFI)
-#if SYS_CAPS(NET_TCP)
+#if OS_CAPS(NET_TCP)
 
 __attribute__((weak)) code_t hal_tcp_conn_init(tcp_conn_t *self) {
     return CODE_SUCCESS;

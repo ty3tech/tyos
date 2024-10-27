@@ -7,7 +7,7 @@
 #include "t3/math.h"
 #include "t3/time.h"
 
-#if SYS_CAPS(IO_PEAK_DETECT)
+#if OS_CAPS(IO_PEAK_DETECT)
 
 // typedef float magnitude_t;
 typedef float peak_prec_t;

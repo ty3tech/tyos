@@ -3,7 +3,7 @@
 #include "t3/hal/spi.h"
 
 #if HAL_CAPS(SPI)
-#if SYS_CAPS(IO_SPI)
+#if OS_CAPS(IO_SPI)
 
 #define IO_SPI_NO_INSTANCE 0xff
 

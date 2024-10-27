@@ -6,7 +6,7 @@
 #include "t3/io/pins.h"
 
 
-#if SYS_CAPS(IO_SPI)
+#if OS_CAPS(IO_SPI)
 
 #if HAL_CAPS(SPI)
 //**** SPI FUNCTIONS ****//

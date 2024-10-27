@@ -14,7 +14,7 @@
 // }
 
 #if HAL_CAPS(RAND)
-#if SYS_CAPS(CORE_RAND)
+#if OS_CAPS(CORE_RAND)
 
 
 #define E 10

@@ -3,7 +3,7 @@
 
 
 #if HAL_CAPS(ADC)
-#if SYS_CAPS(IO_ADC)
+#if OS_CAPS(IO_ADC)
 
 /**** ADC FUNCTIONS ****/
 static float _adc_pin_get_value(void *parent) {
