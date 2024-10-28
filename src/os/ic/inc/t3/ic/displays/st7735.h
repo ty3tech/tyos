@@ -8,6 +8,10 @@
 #include "t3/io/spi.h"
 #include "t3/io/pwm.h"
 
+
+#if OS_CAPS(IC_ST7735)
+
+
 #define TFT_ENABLE_ALL 1
 #define ST7735_DRIVER_WIDTH 132
 #define ST7735_DRIVER_HEIGHT 162
@@ -251,3 +255,5 @@ code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *r
 // code_t st7735_set_backlight(st7735_t *self, float value);
 // code_t st7735_reset(st7735_t *self);
 void st7735_dispose(st7735_t *self);
+
+#endif

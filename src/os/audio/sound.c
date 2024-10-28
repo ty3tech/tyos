@@ -2,6 +2,9 @@
 #include "t3/log.h"
 
 
+#if OS_CAPS(AUDIO_SOUND)
+
+
 sound_t *sound_create() {
     sound_t *self = (sound_t*)talloc(sizeof(sound_t));
     return sound_init(self);
@@ -9,8 +12,6 @@ sound_t *sound_create() {
 
 sound_t *sound_init(sound_t *self) {
     volume_init(&self->volume, 1.0);
-    self->noise.type = SN76489_NOISE_NONE;
-    self->noise.rate = SN76489_SHIFT_512;
     self->noise.volume = 1.0;
     self->note.music_note = NULL;
     self->note.freq_adj = 0;
@@ -20,6 +21,8 @@ sound_t *sound_init(sound_t *self) {
     self->tone.freq = 0;
     self->tone.volume = 0;
     self->tone.start = 0;
+    self->is_active = noise_sound_is_active;
+
     return self;
 }
 
@@ -46,8 +49,8 @@ float note_sound_freq(note_sound_t *note_sound) {
     return note_sound->music_note->freq + note_sound->freq_adj;
 }
 
-bool noise_sound_is_active(sn76489_noise_sound_t *noise) {
-    return noise->type != SN76489_NOISE_NONE && noise->volume > 0;
+bool noise_sound_is_active(noise_sound_t *noise) {
+    return noise->volume > 0;
 }
 
 bool sound_has_freq(sound_t *self) {
@@ -98,3 +101,5 @@ volume_t *volume_init(volume_t *self, float level) {
     self->prev = level;
     return self;
 }
+
+#endif

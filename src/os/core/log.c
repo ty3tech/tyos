@@ -26,8 +26,10 @@ log_writer_t def_log = {
     .log_timestamp = false,
     .indent = 0,
     .log_counter = 0,
+#if OS_CAPS(CORE_EVENTS)
     .on_before_write = {},
     .on_write = {},
+#endif
     .prefix = NULL
 };
 
@@ -65,8 +67,10 @@ log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffe
     log->prefix = NULL;
     log->indent = 0;
     log->log_counter = 0;
+#if OS_CAPS(CORE_EVENTS)
     event_init(&log->on_write);
     event_init(&log->on_before_write);
+#endif
     if (log->write_buffer == NULL) {
         log->write_buffer = (char*)talloc(sizeof(char) * LOG_DEF_BUFFER_SIZE);
     }

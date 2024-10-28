@@ -90,7 +90,8 @@
 			"latch": "c",
 			"semaphore": "c",
 			"scoped_allocator": "c",
-			"sound.h": "c"
+			"sound.h": "c",
+			"st7735.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

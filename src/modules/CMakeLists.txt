@@ -21,6 +21,13 @@ macro(t3_create_module)
     # t3_create_headers_lib(plug_${lib_name})
     # t3_create_impl_lib(plug_${lib_name})
 
+    t3_add_os_reqs(
+        SYS_MAIN
+        SYS_MODULES
+        CORE_LOG
+        CORE_TIME
+    )
+
     t3_create_lib(LIB_PREFIX t3_module ${ARGV})
     var(OUT_IMPL_LIB)
     global_add(T3_MODULES ${OUT_IMPL_LIB})

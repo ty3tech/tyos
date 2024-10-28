@@ -2,6 +2,8 @@
 #include "t3/sys/os.h"
 
 
+#if OS_CAPS(SYS_MAIN)
+
 
 WEAK void wait_for_os_exit() {
 #if OS_CAPS(CORE_TIME)
@@ -35,3 +37,5 @@ int CFG_PORT_ENTRY_POINT_NAME(void *args) {
 
     return result;
 }
+
+#endif

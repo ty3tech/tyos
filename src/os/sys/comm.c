@@ -10,6 +10,9 @@
 #include <string.h>
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 #define MSG_BUF_SIZE 256
 static byte_t __serializer_buf[MSG_BUF_SIZE];
 static bytes_t __serializer_data = {
@@ -827,3 +830,5 @@ code_t syscomm_ack(syscomm_t *comm, syscomm_msg_t *msg) {
     __ack.ack_msg_id = msg->id;
     return __syscomm_send(comm, &__ack.base);
 }
+
+#endif

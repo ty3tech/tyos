@@ -6,6 +6,9 @@
 #include "t3/runtime.h"
 
 
+#if OS_CAPS(CORE_PROPS)
+
+
 #define PROP_GROUP_DEF_ID 1
 
 struct __prop;
@@ -98,3 +101,5 @@ ext_prop_t *prop_register_ext(prop_t *prop);
 ext_prop_t *prop_find_ext(prop_id_t prop_id);
 ext_prop_t **prop_ext_all(len_t *count);
 len_t prop_ext_count();
+
+#endif

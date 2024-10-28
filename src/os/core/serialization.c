@@ -3,6 +3,9 @@
 #include "t3/time.h"
 
 
+#if OS_CAPS(CORE_SERIALIZATION)
+
+
 #define MAX_JOB_SIZE_BYTES (1024 * 4)
 #define SERIALIZER_DEF_BUF_SIZE 256
 #define __SERIALIZER_SIZE_DATATYPE DATATYPE_UINT32
@@ -992,3 +995,5 @@ void serializer_reset_job(serializer_t *self, serializer_job_t *job) {
 void serializer_finish_job(serializer_t *self, serializer_job_t *job) {
     job->is_finished = true;
 }
+
+#endif

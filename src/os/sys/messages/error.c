@@ -1,6 +1,9 @@
 #include "t3/sys/messages/error.h"
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         SFIELD("req_msg_id", DATATYPE_UINT32, sizeof(syscomm_msg_id_t)),
@@ -91,3 +94,5 @@ void syscomm_msg_error_req_init(syscomm_msg_error_t *self, syscomm_msg_id_t req_
     self->error_code = error_code;
     self->error_msg = error_msg;
 }
+
+#endif

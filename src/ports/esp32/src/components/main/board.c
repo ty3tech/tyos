@@ -16,7 +16,7 @@ board_t *hal_board_create() {
 }
 
 code_t hal_board_after_init(board_t *board) {
-    gpio_dump_io_configuration(stdout, SOC_GPIO_VALID_GPIO_MASK);
+    // gpio_dump_io_configuration(stdout, SOC_GPIO_VALID_GPIO_MASK);
     
     return CODE_SUCCESS;
 }

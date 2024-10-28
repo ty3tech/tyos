@@ -1,6 +1,9 @@
 #include "t3/sys/messages/ack.h"
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "ack_msg_id", .type = DATATYPE_UINT32, .size = sizeof(unsigned int), .len = 1, .pvalue = NULL },
@@ -68,3 +71,5 @@ void syscomm_msg_ack_init(syscomm_msg_ack_t *self) {
     syscomm_msg_init(&self->base, SYSCOMM_MSG_ACK);
     self->ack_msg_id = 0;
 }
+
+#endif

@@ -14,6 +14,10 @@
 #include "t3/lib/pocketfft.h"
 #endif
 
+
+#if OS_CAPS(AUDIO_SPECTRUM)
+
+
 #define MAIN_FREQ_COUNT 4
 #define DYNAMIC_RANGE 400
 #define ACTIVE_THRESHOLD_FACTOR 3.5
@@ -82,3 +86,5 @@ float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr)
 void spectrum_compute(spectrum_analyzer_t *self);
 code_t spectrum_begin_capture(spectrum_analyzer_t *self);
 void spectrum_capture_sample(spectrum_analyzer_t *self, float v);
+
+#endif

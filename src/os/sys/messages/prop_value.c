@@ -2,6 +2,9 @@
 #include "t3/log.h"
 
 
+#if OS_CAPS(SYS_COMM, CORE_PROPS)
+
+
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         SFIELD("prop_id", DATATYPE_UINT32, sizeof(prop_id_t)),
@@ -228,3 +231,5 @@ void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self) {
     //     }
     // }
 }
+
+#endif

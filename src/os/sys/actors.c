@@ -1,12 +1,12 @@
-#if CFG_USR_ACTORS_ENABLED
-
-
 #include "t3/sys/actors.h"
 #include "t3/io/board.h"
 #include "t3/io/irq.h"
 #include "t3/containers/pool.h"
 #include "t3/containers/hashtable.h"
 #include "t3/log.h"
+
+
+#if OS_CAPS(SYS_ACTORS)
 
 
 #define CFG_INIT_ACTOR_QUEUE_COUNT 8
@@ -151,7 +151,7 @@ code_t actor_queue_add_irq(irq_t *trigger_src, priority_t priority, actor_queue_
     __queue_init(queue, (actor_queue_source_t)trigger_src, priority);
     out_queue = queue;
 
-   
+
         // if (!try_realloc((ptr_list_t)&__queues, sizeof(actor_queue_t) * (++__queue_count))) return CODE_ALLOC_FAIL;
         // if (!try_realloc((ptr_list_t)&__actors, sizeof(actor_t) * (++__actor_count))) return CODE_ALLOC_FAIL;
 
@@ -294,4 +294,6 @@ static void __init_actors() {
     }
 }
 STARTUP_TASK(__init_actors, 100)
+
 #endif
+

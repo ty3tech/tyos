@@ -4,6 +4,8 @@
 #include "t3/containers/arraylist.h"
 
 
+#if OS_CAPS(SYS_MODULES)
+
 
 typed_array_impl(module_init_param)
 typed_array_impl(module_requirement)
@@ -67,6 +69,7 @@ static void __load_module(void *value, index_t i, void *args) {
 
     module_init(module, sys, reg);
 
+#if OS_CAPS(SYS_COMM)
     stream_t *comm_send, *comm_receive;
     code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
 
@@ -76,6 +79,7 @@ static void __load_module(void *value, index_t i, void *args) {
     } else {
         syscomm_add_module(&sys->comm, module, comm_send, comm_receive);
     }
+#endif
 
     __loaded_mod_count++;
 
@@ -214,3 +218,5 @@ void update_loaded_modules() {
         }
     }
 }
+
+#endif

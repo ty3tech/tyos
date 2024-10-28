@@ -8,6 +8,9 @@
 #include "t3/gui/canvas.h"
 
 
+#if OS_CAPS(GUI_CANVAS)
+
+
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
 
 
@@ -472,6 +475,7 @@ void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border,
 
 
 
+#if OS_CAPS(GUI_FONTS)
 
 //======== TEXT ========//
 void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap){
@@ -609,4 +613,8 @@ bool bmpDraw(int8_t x, int8_t y, int8_t *bmpname) {
   // Good BMP
   return true;
 }
+#endif
+
+#endif
+
 #endif

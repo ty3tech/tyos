@@ -105,9 +105,11 @@ typedef struct {
 typedef struct {
     wifi_client_config_t config;
     wifi_access_point_t *ap;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_connected;
     event_t on_disconnected;
     event_t on_failure;
+#endif
     ipv4_addr_t local_addr;
     wifi_client_state_t state;
     void *impl;
@@ -146,6 +148,7 @@ typedef struct {
     tcp_conn_state_t state;
     ticks_t state_time;
     bytes_t buf;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_connected;
     event_t on_disconnected;
     event_t on_state_changed;
@@ -154,6 +157,7 @@ typedef struct {
     event_t on_polled;
     event_t on_error;
     stream_t stream;
+#endif
     void *impl;
 } tcp_conn_t;
 
@@ -264,9 +268,11 @@ typedef struct {
     http_req_t req;
     http_rsp_t rsp;
     void *impl;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_headers_received;
     event_t on_content_received;
     event_t on_req_completed;
+#endif
 } http_client_t;
 
 

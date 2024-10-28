@@ -5,6 +5,10 @@
 #include "t3/audio/music.h"
 #include "t3/log.h"
 
+
+#if OS_CAPS(AUDIO_MUSIC)
+
+
 #define SCALE_PENTATONIC_LEN 5
 #define SCALE_MODAL_LEN 7
 
@@ -477,3 +481,5 @@ music_key_t *music_key(music_meta_t *meta, char *name) {
 
     return NULL;
 }
+
+#endif

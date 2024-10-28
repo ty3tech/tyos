@@ -4,6 +4,9 @@
 #include "t3/time.h"
 
 
+#if OS_CAPS(GUI_GFX_FONTS)
+
+
 font_t *gfx_font_mono_oblique_12pt_7b() {
     
     gfx_glyph_t *glyphs = mem.alloc(sizeof(gfx_glyph_t) * 95);
@@ -404,3 +407,5 @@ size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, p
     size.height = cursor_y - y;
     return size;
 }
+
+#endif

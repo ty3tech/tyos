@@ -12,6 +12,8 @@
 #include "t3/ic/displays/display_bus.h"
 
 
+#if OS_CAPS(IC_DISPLAYS)
+
 
 typedef bool (*display_caps_t)(struct __display *display);
 
@@ -94,3 +96,5 @@ drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+
+#endif

@@ -1,10 +1,14 @@
 // // https://github.com/bablokb/pic-st7735
 // // https://www.waveshare.com/wiki/0.96inch_LCD_Module
 
+#include "t3/ic/displays/st7735.h"
+
+
+#if OS_CAPS(IC_ST7735)
+
 
 // #include <stdint.h>
 // #include <stdlib.h>
-#include "t3/ic/displays/st7735.h"
 // #include "t3/ic/displays/frame_buf.h"
 // #include "t3/time.h"
 // #include "t3/io/pins.h"
@@ -556,3 +560,5 @@ display_driver_t display_driver_st7735 = {
     .set_addr_win_seq = __st7735_set_addr_win_seq,
     .addr_win_bitdepth = 16,
 };
+
+#endif

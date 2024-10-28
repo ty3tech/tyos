@@ -3,6 +3,9 @@
 #include "t3/log.h"
 
 
+#if OS_CAPS(IO_SENSORS)
+
+
 static bool __is_active(sensor_t *self) {
     if (self->config.trigger_pin != NULL) {
         return self->config.trigger_pin->is_active.get(self->config.trigger_pin);
@@ -52,3 +55,5 @@ void sensor_update(sensor_t *self) {
         event_emit(&self->on_activated, self, NULL);
     }
 }
+
+#endif

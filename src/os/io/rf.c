@@ -8,6 +8,9 @@
 #include "t3/bin.h"
 
 
+#if OS_CAPS(IO_RF)
+
+
 #define RF_RX_SEPARATION_LIMIT 4300
 
 /* Format for protocol definitions:
@@ -337,3 +340,6 @@ void rf_rx_end(rf_rx_t *self) {
     // irq_t *irq = board_get_gpio_irq(self->pin->gpio->board, self->pin->pin_num);
     
 }
+
+
+#endif

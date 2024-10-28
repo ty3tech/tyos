@@ -1,6 +1,9 @@
 #include "t3/audio/effects.h"
 
 
+#if OS_CAPS(AUDIO_EFFECTS)
+
+
 //**** ENVELOPE ****//
 void __envelope_plot_on(envelope_plugin_t *self) {
     if (self->attack_ctrl != NULL) {
@@ -300,3 +303,6 @@ autotune_plugin_t *autotune_init(autotune_plugin_t *self, music_meta_t *meta) {
     self->base.dispose = &__autotune_dispose;
     return self;
 }
+
+
+#endif

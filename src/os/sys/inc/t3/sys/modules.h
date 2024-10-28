@@ -8,6 +8,9 @@
 #include "t3/time.h"
 
 
+#if OS_CAPS(SYS_MODULES)
+
+
 typedef unsigned int mod_id_t;
 
 typedef enum {
@@ -86,3 +89,5 @@ code_t module_stop(module_t *self);
 code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv);
 
 module_init_param_t *array_get_mod_init_param(array_t *self, index_t index);
+
+#endif

@@ -9,6 +9,9 @@
 #include "ids.h"
 
 
+#if OS_CAPS(CORE_SERIALIZATION)
+
+
 // TODO: rename to runtime.h? move all runtime-related stuff here?
 
 
@@ -121,3 +124,5 @@ code_t serializer_read_field(serializer_t *self, serialized_field_t *field);
 code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields);
 code_t serializer_read_obj(serializer_t *self, runtime_obj_t *runtime_obj);
 code_t serializer_end_read(serializer_t *self);
+
+#endif

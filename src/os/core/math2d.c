@@ -1,8 +1,7 @@
 #include "t3/math2d.h"
 
 
-#if OS_CAPS(CORE_MATH)
-#if OS_CAPS(CORE_MATH2D)
+#if OS_CAPS(CORE_MATH2D, CORE_MATH)
 
 // POINT2D
 pt2_t pt2(pt1_t x, pt1_t y) {
@@ -789,5 +788,4 @@ void shape_resize(shape_t *shape, size2_t new_size) {
     }
 }
 
-#endif
 #endif

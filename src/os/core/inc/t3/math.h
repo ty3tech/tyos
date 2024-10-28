@@ -94,7 +94,7 @@ extern algf_t algf_lin;
 
 #else
 
-#define clampu32(n, min, max) ((n) < (min) ? (min) : (n) > (max ? (max) : (n)))
+#define clampu32(n, min, max) ((n) < (min) ? (min) : ((n) > (max) ? (max) : (n)))
 #define maxu32(a, b) ((a) > (b) ? (a) : (b))
 #define minu32(a, b) ((a) < (b) ? (a) : (b))
 #define max32(a, b) ((a) > (b) ? (a) : (b))

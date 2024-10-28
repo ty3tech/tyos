@@ -5,6 +5,9 @@
 #include "t3/props.h"
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 extern runtime_info_t syscomm_msg_get_props_runtime;
 
 typedef struct {
@@ -19,3 +22,5 @@ typedef struct {
 syscomm_msg_get_props_t *syscomm_msg_get_props_req_create();
 void syscomm_msg_get_props_req_init(syscomm_msg_get_props_t *self);
 void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self);
+
+#endif

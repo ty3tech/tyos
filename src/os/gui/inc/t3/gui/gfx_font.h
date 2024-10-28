@@ -5,6 +5,9 @@
 #include "t3/gui/fonts.h"
 
 
+#if OS_CAPS(GUI_GFX_FONTS)
+
+
 /// Font data stored PER GLYPH
 typedef struct {
     uint16_t bitmapOffset; ///< Pointer into GFXfont->bitmap
@@ -34,3 +37,4 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size);
 
+#endif

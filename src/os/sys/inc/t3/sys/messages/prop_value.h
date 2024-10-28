@@ -4,6 +4,10 @@
 #include "t3/sys/comm.h"
 #include "t3/props.h"
 
+
+#if OS_CAPS(SYS_COMM)
+
+
 extern runtime_info_t syscomm_msg_prop_value_runtime;
 
 typedef struct {
@@ -20,3 +24,5 @@ void syscomm_msg_prop_value_set_req_init(syscomm_msg_prop_value_t *self, prop_id
 void syscomm_msg_prop_value_get_req_init(syscomm_msg_prop_value_t *self, prop_id_t prop_id);
 syscomm_msg_prop_value_t *syscomm_msg_prop_value_get_rsp_create(syscomm_msg_prop_value_t *req);
 void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self);
+
+#endif

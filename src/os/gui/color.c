@@ -2,6 +2,9 @@
 #include "t3/math.h"
 
 
+#if OS_CAPS(GUI_COLOR)
+
+
 // TODO: color calculations need to take into accound various settings of the display
 // to accurately calculate and format color data:
 // - color mode/bitdepth for starters (mono, 8-bit, 16-bit, etc.)
@@ -230,3 +233,5 @@ bool color_equals(color_t c1, color_t c2) {
 void color_set_mono_threshold(color_t threshold) {
     MONO_THRESHOLD = threshold;
 }
+
+#endif

@@ -1,5 +1,9 @@
 #include "t3/gui/ascii_font.h"
 
+
+#if OS_CAPS(GUI_ASCII_FONTS)
+
+
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
 
 
@@ -104,3 +108,5 @@ size2_t ascii_font_measure_text(struct __font *font, drawing_surface_t *surface,
     size.height = (cursor_y + (font_size * 7 + 3)) - y;
     return size;
 }
+
+#endif

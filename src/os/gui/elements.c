@@ -3,6 +3,9 @@
 #include "t3/containers/hashtable.h"
 
 
+#if OS_CAPS(GUI_ELEMENTS)
+
+
 idgen_t __element_idgen;
 // idgen_t __element_type_idgen[ELEMENT_TYPE_COUNT];
 len_t __element_type_counts[ELEMENT_TYPE_COUNT];
@@ -799,3 +802,5 @@ void gui_scene_draw(gui_scene_t *self) {
     self->root.elem->draw(self->root.elem);
     self->is_valid = true;
 }
+
+#endif

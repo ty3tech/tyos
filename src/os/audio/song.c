@@ -2,6 +2,10 @@
 #include "t3/rand.h"
 #include "t3/log.h"
 
+
+#if OS_CAPS(AUDIO_SONG)
+
+
 typedef struct {
     uint8_t interval;
     int8_t dir;
@@ -233,4 +237,6 @@ music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *m
 }
 
 #endif
+#endif
+
 #endif

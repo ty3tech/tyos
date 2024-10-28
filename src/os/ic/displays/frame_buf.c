@@ -3,6 +3,9 @@
 #include "t3/log.h"
 
 
+#if OS_CAPS(IC_FRAME_BUF)
+
+
 static byte_t __px_buf[4] = {0,0,0,0};
 static len_t __buf_len;
 static len_t __px_cnt;
@@ -348,3 +351,5 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
 
     return result;
 }
+
+#endif

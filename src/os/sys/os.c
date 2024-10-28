@@ -7,12 +7,16 @@
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
 #include "t3/containers/linklist.h"
-#include "t3/containers/arraylist.h"
+
+
+#if OS_CAPS(SYS_MAIN)
 
 
 struct __sys sys;
 proc_t main_proc;
+#if OS_CAPS(SYS_THREAD)
 thread_t *main_thread;
+#endif
 jmp_t ex_main;
 
 static void __exec_timed_funcs(frame_t frame);
@@ -553,3 +557,4 @@ WEAK int hal_sys_translate_os_code(code_t result) {
     return (int)result;
 }
 
+#endif

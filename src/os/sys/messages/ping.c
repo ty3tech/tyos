@@ -2,6 +2,9 @@
 #include "t3/sys/messages/ping.h"
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "ping_cnt", .type = DATATYPE_UINT32, .size = sizeof(unsigned int), .len = 1, .pvalue = NULL },
@@ -67,3 +70,5 @@ void syscomm_msg_ping_init(syscomm_msg_ping_t *self, unsigned int ping_cnt) {
     syscomm_msg_init(&self->base, SYSCOMM_MSG_PING);
     self->ping_cnt = ping_cnt;
 }
+
+#endif

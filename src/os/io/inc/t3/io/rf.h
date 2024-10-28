@@ -7,6 +7,8 @@
 #include "t3/time.h"
 
 
+#if OS_CAPS(IO_RF)
+
 
 #ifdef RaspberryPi
     // PROGMEM and _P functions are for AVR based microprocessors,
@@ -103,3 +105,6 @@ void rf_rx_end(rf_rx_t *self);
 
 
 void rf_stream_init(stream_t *stream, rf_t *rf, rf_tx_t *tx, rf_rx_t *rx);
+
+
+#endif

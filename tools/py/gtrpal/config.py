@@ -213,7 +213,7 @@ def gen_build_config_out(modules: list[str], port: str, caps: list[str], specs: 
         
         caps_text = __header_section_comment("BEGIN CAPS DEFINITIONS")
         for cap in caps:
-            caps_text += f"\n#define {cap} 1"
+            caps_text += f"\n#define CAPS_{cap} 1"
             
         caps_text += __header_section_comment("END CAPS DEFINITIONS")
         build_cfg_file.insert(caps_text, line_index = 2)

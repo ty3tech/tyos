@@ -30,34 +30,34 @@ typedef struct __board {
     inst_num_t cpu_cnt;
     cpu_core_t cpu_cores[BOARD_CPU_COUNT];
     cpu_t cpu[BOARD_CPU_COUNT];
-#if CAPS(IO, GPIO)
+#if OS_CAPS(IO_GPIO)
     inst_num_t io_pin_cnt;
     gpio_ctrl_t gpio;
 #endif
-#if CAPS(IO, ADC)
+#if OS_CAPS(IO_ADC)
     inst_num_t adc_pin_cnt;
     input_adc_t adc[BOARD_ADC_COUNT];
 #endif
-#if CAPS(IO, DAC)
+#if OS_CAPS(IO_DAC)
     inst_num_t dac_pin_cnt;
 #endif
-#if CAPS(IO, SPI)
+#if OS_CAPS(IO_SPI)
     inst_num_t spi_bus_cnt;
     spi_t spi[BOARD_SPI_COUNT];
 #endif
-#if CAPS(IO, I2C)
+#if OS_CAPS(IO_I2C)
     inst_num_t i2c_bus_cnt;
     i2c_t i2c[BOARD_I2C_COUNT];
 #endif
-#if CAPS(IO, UART)
+#if OS_CAPS(IO_UART)
     inst_num_t uart_cnt;
     uart_t uart[BOARD_UART_COUNT];
 #endif
-#if CAPS(IO, DMA)
+#if OS_CAPS(IO_DMA)
     inst_num_t dma_ch_cnt;
     struct __dma_ctrl dma;
 #endif
-#if CAPS(IO, IRQ)
+#if OS_CAPS(IO_IRQ)
     inst_num_t irq_cnt;
     irq_t irq[BOARD_IRQ_COUNT];
 #endif
@@ -67,7 +67,7 @@ typedef struct __board {
 extern board_t *hal_board_create();
 extern code_t hal_board_init(board_t *board);
 extern code_t hal_board_after_init(board_t *board);
-#if CAPS(IO, DMA)
+#if OS_CAPS(IO_DMA)
 extern code_t hal_board_claim_available_dma_ch(struct __board *self, inst_num_t *dma_ch_out);
 #endif
 

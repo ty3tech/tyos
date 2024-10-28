@@ -21,18 +21,21 @@ macro(t3_add_hw_reqs)
     list(APPEND hw_caps ${ARGN})
     list(TRANSFORM hw_caps PREPEND "HW_" OUTPUT_VARIABLE hw_caps)
     global_add(HW_REQS ${hw_caps})
+    unset(hw_caps)
 endmacro()
 
 macro(t3_add_hal_reqs)
     list(APPEND hal_caps ${ARGN})
     list(TRANSFORM hal_caps PREPEND "HAL_" OUTPUT_VARIABLE hal_caps)
     global_add(HAL_REQS ${hal_caps})
-endmacro()
+    unset(hal_caps)
+    endmacro()
 
 macro(t3_add_os_reqs)
     list(APPEND os_caps ${ARGN})
     list(TRANSFORM os_caps PREPEND "OS_" OUTPUT_VARIABLE os_caps)
     global_add(OS_REQS ${os_caps})
+    unset(os_caps)
 endmacro()
 
 

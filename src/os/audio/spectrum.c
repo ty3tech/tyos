@@ -5,6 +5,9 @@
 // TODO: HAL
 
 
+#if OS_CAPS(AUDIO_SPECTRUM)
+
+
 #define AMPLITUDE 1.0
 #define LOG_DEBUG 0
 
@@ -479,3 +482,5 @@ void spectrum_dispose(spectrum_analyzer_t **self) {
         self = NULL;
     }
 }
+
+#endif

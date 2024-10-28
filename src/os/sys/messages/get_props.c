@@ -2,6 +2,9 @@
 #include "t3_common.h"
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "group_count", .type = DATATYPE_LEN32, .size = sizeof(len_t), .len = 1, .pvalue = NULL },
@@ -171,3 +174,5 @@ void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self) {
 
     mem.free(props);
 }
+
+#endif

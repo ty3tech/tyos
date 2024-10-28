@@ -6,6 +6,8 @@
 #include "t3/io/dma.h"
 
 
+#if OS_CAPS(IC_FRAME_BUF)
+
 
 typedef struct __frame_buf {
     bin_writer_t writer;
@@ -28,4 +30,6 @@ code_t frame_buf_write_to_display(frame_buf_t *self, struct __display *display);
 #if OS_CAPS(IO_DMA)
 code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update);
 void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update);
+#endif
+
 #endif

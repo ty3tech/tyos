@@ -3,6 +3,9 @@
 #include "t3/containers/hashtable.h"
 
 
+#if OS_CAPS(CORE_PROPS)
+
+
 prop_group_t def_prop_grp = {
     .id = PROP_GROUP_DEF_ID,
     .name = "default",
@@ -547,3 +550,5 @@ ext_prop_t **prop_ext_all(len_t *count) {
 len_t prop_ext_count() {
     return hashtable_get_count(__ext_props);
 }
+
+#endif

@@ -6,6 +6,9 @@
 #include "t3/io/irq.h"
 
 
+#if OS_CAPS(SYS_THREAD)
+
+
 // TODO: use irq priority numbering? or 0=lowest, 255=highest?
 #define THREAD_PRIORITY_MAX 0
 #define THREAD_PRIORITY_MIN 255
@@ -90,3 +93,6 @@ void thread_sleep(thread_t *self, ticks_t ticks);
 thread_t *thread_current();
 
 #define CURRENT_THREAD thread_current()
+
+
+#endif

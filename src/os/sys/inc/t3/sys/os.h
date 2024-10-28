@@ -10,6 +10,9 @@
 #include "t3/sys/thread.h"
 
 
+#if OS_CAPS(SYS_MAIN)
+
+
 #define ALLOW_EXCEPTIONS 0
 #define REPORT_FRAME_ALLOCS 0
 #define REGISTERED_MODULES_MAX 16
@@ -40,8 +43,12 @@ typedef struct __sys {
     stopwatch_t clk;
     os_state_t state;
     os_frame_t frame;
+#if OS_CAPS(SYS_COMM)
     syscomm_t comm;
+#endif
+#if OS_CAPS(SYS_THREAD)
     thread_t *main_thread;
+#endif
     struct __module **modules;
 } sys_t;
 
@@ -67,3 +74,5 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
 
 extern void port_switch_context();
 extern void port_start_first_task();
+
+#endif

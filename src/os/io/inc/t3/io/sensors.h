@@ -5,6 +5,9 @@
 #include "t3/events.h"
 
 
+#if OS_CAPS(IO_SENSORS)
+
+
 typedef struct {
     io_pin_t *trigger_pin;
     bool use_irq;
@@ -30,3 +33,5 @@ typedef struct __sensor {
 
 void sensor_init(sensor_t *self, sensor_config_t config);
 void sensor_update(sensor_t *self);
+
+#endif

@@ -7,6 +7,10 @@
 #include "t3/audio/playback.h"
 #include "t3/io/controls.h"
 
+
+#if OS_CAPS(AUDIO_EFFECTS)
+
+
 typedef struct {
     bool was_on;
     music_note_t *prev_note;
@@ -66,3 +70,6 @@ chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, fl
 //**** AUTOTUNE ****//
 autotune_plugin_t *autotune_create(music_meta_t *meta);
 autotune_plugin_t *autotune_init(autotune_plugin_t *self, music_meta_t *meta);
+
+
+#endif

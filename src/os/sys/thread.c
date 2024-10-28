@@ -1,8 +1,10 @@
-#if CFG_SYS_THREADING_ENABLED
 
 
 #include "t3/sys/thread.h"
 #include "t3/sys/os.h"
+
+
+#if OS_CAPS(SYS_THREAD)
 
 
 #if BOARD_MULTICORE

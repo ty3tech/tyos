@@ -12,6 +12,9 @@
 #include "t3/gui/fonts.h"
 
 
+#if OS_CAPS(GUI_ELEMENTS)
+
+
 struct __gui_scene;
 
 #define GUI_LABEL_TEXT_MAX 64
@@ -253,3 +256,5 @@ void gui_scene_update(gui_scene_t *self);
 void gui_scene_draw(gui_scene_t *self);
 
 gui_border_t gui_border_uniform(dim_t size, color_t color, border_placement_t placement, border_style_t style);
+
+#endif

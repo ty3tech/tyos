@@ -10,6 +10,9 @@
 #include "t3/sys/modules.h"
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 #define SYSCOMM_MSG_CTOR_PRI 2000
 // #define REQUIRE_ACKS
 
@@ -30,8 +33,10 @@ extern int (*syscomm_msg_type_comparer)(void *a, void *b);
 typedef struct {
     stream_t *send;
     stream_t *recv;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_msg_receive;
     event_manager_t rx_events;
+#endif
     bool use_irq_receive;
 } syscomm_t;
 
@@ -67,7 +72,9 @@ code_t syscomm_rsp(syscomm_t *comm, syscomm_msg_t *msg);
 code_t syscomm_rsp_error(syscomm_msg_t *req_msg, code_t error_code, char *error_msg);
 code_t syscomm_update(syscomm_t *comm);
 code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
+#if OS_CAPS(CORE_EVENTS)
 void syscomm_reg_msg_handler(const syscomm_msg_type_t *type, event_callback_t handler);
+#endif
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def);
 syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);
 code_t syscomm_ack(syscomm_t *comm, syscomm_msg_t *msg);
@@ -75,3 +82,5 @@ void *syscomm_error_msg_handler(syscomm_msg_t *msg, code_t error_code, char *err
 
 
 #include "t3/sys/messages.h"
+
+#endif

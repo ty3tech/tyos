@@ -5,6 +5,10 @@
 #include "t3/audio/sound.h"
 #include "t3/audio/playback.h"
 
+// TODO: assuming this could eventually exist without requiring RAND,
+// but as of now it only exists to generate random scales and sequences.
+#if OS_CAPS(AUDIO_SONG)
+
 
 #define SCALE_NOTE_LENGTH EIGHTH_NOTE
 
@@ -37,4 +41,6 @@ music_generator_t *scale_generator_create(music_meta_t *meta, uint8_t channel_co
 music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count);
 
 #endif
+#endif
+
 #endif

@@ -5,6 +5,8 @@
 #include "t3/math2d.h"
 
 
+#if OS_CAPS(GUI_COLOR)
+
 
 // drawing/canvas types
 typedef uint32_t color32_t;
@@ -24,10 +26,12 @@ typedef union {
     color32_t color32;
 } color_t;
 
+#if OS_CAPS(CORE_NULLABLE)
 typedef struct {
     bool has_value;
     color_t value;
 } nullable_color_t;
+#endif
 
 typedef enum {
     BITDEPTH_32 = 32,
@@ -88,3 +92,5 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
     pt1_t px_start, pt1_t *px_offset, uint8_t *px_buf);
 bitdepth_t color_mode_bitdepth(color_mode_t color_mode);
 void color_set_mono_threshold(color_t threshold);
+
+#endif

@@ -8,6 +8,9 @@
 #include "t3/ic/displays/display.h"
 
 
+#if OS_CAPS(IC_SSD1306)
+
+
 #define SSD1306_DRIVER_WIDTH 128
 #define SSD1306_DRIVER_HEIGHT 64
 
@@ -99,3 +102,5 @@ display_driver_t display_driver_ssd1306 = {
     .use_seq_for_pin_ops = false,
     .rst_interval_ms = 200,
 };
+
+#endif

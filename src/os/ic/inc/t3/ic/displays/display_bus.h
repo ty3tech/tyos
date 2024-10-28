@@ -8,6 +8,9 @@
 #include "t3/io/i2c.h"
 
 
+#if OS_CAPS(IC_DISPLAYS)
+
+
 typedef enum {
     DBUS_OP_UNKNOWN,
     DBUS_OP_BEGIN_SEQ,
@@ -207,3 +210,4 @@ code_t display_bus_write_data(display_bus_t *self, void *data, len_t len);
 code_t display_bus_reset(display_bus_t *self);
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args);
 
+#endif

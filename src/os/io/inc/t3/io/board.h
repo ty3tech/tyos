@@ -52,9 +52,9 @@ irq_t *board_get_irq(board_t *self, inst_num_t inst_num);
 irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_num);
 irq_mask_tr board_get_irq_user_mask(board_t *self);
 irq_mask_tr board_get_irq_hardware_mask(board_t *self);
-#endif
 #if OS_CAPS(IO_GPIO)
 irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num);
+#endif
 #endif
 
 // io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);

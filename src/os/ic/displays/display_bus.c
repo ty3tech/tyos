@@ -3,6 +3,8 @@
 #include "t3/io/i2c.h"
 
 
+#if OS_CAPS(IC_DISPLAYS)
+
 
 static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool deselect, display_bus_seq_t seq, byte_t *data_args);
 
@@ -439,3 +441,5 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args) {
     return __display_bus_run_seq(self, true, true, seq, data_args);
 }
+
+#endif

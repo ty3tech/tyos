@@ -3,6 +3,9 @@
 #include "t3/gui/drawing.h"
 
 
+#if OS_CAPS(IC_DISPLAYS)
+
+
 static bool __display_caps_false(display_t *self) {
     return false;
 }
@@ -382,3 +385,5 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
 void display_dispose(display_t *self) {
     
 }
+
+#endif
