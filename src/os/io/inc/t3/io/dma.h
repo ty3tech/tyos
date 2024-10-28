@@ -5,6 +5,8 @@
 #include "t3/hal/dma.h"
 
 
+#if HAL_CAPS(DMA)
+
 void dma_ch_reset(dma_channel_t *self);
 code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
     dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len, void *cfg);
@@ -13,3 +15,5 @@ bool dma_ch_busy(dma_channel_t *self);
 code_t dma_ch_await(dma_channel_t *self, ticks_t timeout);
 code_t dma_ch_release_claim(dma_channel_t *self);
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled);
+
+#endif

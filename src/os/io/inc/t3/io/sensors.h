@@ -18,8 +18,10 @@ typedef struct {
 
 typedef struct __sensor {
     bool(*is_active)(struct __sensor *self);
+#if OS_CAPS(CORE_EVENTS)
     event_t on_activated;
     event_t on_deactivated;
+#endif
     sensor_config_t config;
     sensor_state_t state;
 } sensor_t;

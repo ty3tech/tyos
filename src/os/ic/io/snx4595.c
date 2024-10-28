@@ -6,7 +6,8 @@
 #include "t3/log.h"
 
 
-#if OS_CAPS(IC_SNx4595)
+#if OS_CAPS(IC_SNx4, IC_SNx4595)
+
 #if HAL_CAPS(PIO)
 /**** PIO FUNCTIONS */
 // https://github.com/Gerhard-Vienna/PICO-PIO-74HC595/blob/main/CMakeLists.txt
@@ -397,6 +398,21 @@ io_pin_t *snx4595_pin_create(snx4595_t *self, pin_number_t pin_num, bool active_
     io_pin_t *pin = io_pin_create(self, pin_num, active_high);
     snx4595_pin_init(self, pin, pin_num, active_high);
     return pin;
+}
+
+io_pin_t *snx4595_pin_create_range(snx4595_t *self, pin_number_t start_pin_num, 
+    pin_number_t end_pin_num, bool active_high) {
+    io_pin_t *pins = mem.alloc(sizeof(io_pin_t) * (end_pin_num - start_pin_num + 1));
+
+    if (pins == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to alloc %i snx4595 pins", (end_pin_num - start_pin_num + 1));
+        return NULL;
+    }
+
+    for (int i = 0; i < (end_pin_num - start_pin_num + 1); i++) {
+        try(snx4595_pin_init(self, pins[i], start_pin_num + i, active_high));
+    }
+    return pins;
 }
 
 code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {

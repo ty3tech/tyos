@@ -182,4 +182,11 @@ void counter_reset(counter_t *self);
 
 #endif
 
+#else
+
+#define FREQ_GHZ(n) (n * 1000000000)
+#define FREQ_MHZ(n) (n * 1000000)
+#define FREQ_KHZ(n) (n * 1000)
+#define FREQ_HZ(n) (n)
+
 #endif

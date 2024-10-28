@@ -69,8 +69,10 @@ typedef struct {
     serializer_job_fields_t *job_fields;
     runtime_obj_t *runtime_obj;
     bool is_finished;
+#if OS_CAPS(CORE_TIME)
     ticks_t start_ticks;
     ticks_t updated_ticks;
+#endif
 } serializer_job_t;
 
 typedef struct {
@@ -81,10 +83,12 @@ typedef struct {
     stream_t *writer; // the stream to read/write data from/to
     bytes_t obj; // the current object being serialized/deserialized
     serializer_state_t state;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_async_read_field;
     event_t on_job_finished;
     event_t on_job_canceled;
     bool is_async;
+#endif
     bool post_process_jobs;
     bool auto_reset_jobs;
 } serializer_t;

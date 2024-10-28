@@ -465,6 +465,7 @@ static byte_t *__st7735_get_init_args(display_t *display) {
     return out_args;
 }
 
+#if OS_CAPS(IO_SPI)
 code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *rst, 
     io_pin_t *blk, display_rotation_t rot, size2_t *resolution) {
     // TODO: make impl an arg so we don't alloc here?
@@ -525,7 +526,7 @@ void st7735_dispose(st7735_t *self) {
     }
 #endif
 }
-
+#endif
 
 display_driver_t display_driver_st7735 = {
     debug_name_init("st7735_driver")

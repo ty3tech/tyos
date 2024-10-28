@@ -3,6 +3,9 @@
 #include "t3/log.h"
 
 
+#if OS_CAPS(IC_SNx4, IC_SNx4165)
+
+
 static byte_t __read_cache[SNx4165_MAX_CHAIN_LEN];
 
 
@@ -217,3 +220,6 @@ code_t snx4165_pin_init(snx4165_t *self, io_pin_t *pin, pin_number_t pin_num, bo
     
     return CODE_SUCCESS;
 }
+
+
+#endif

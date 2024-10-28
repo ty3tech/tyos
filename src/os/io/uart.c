@@ -2,6 +2,9 @@
 #include "t3/io/irq.h"
 
 
+#if OS_CAPS(IO_UART)
+
+
 void uart_reset(uart_t *self, inst_num_t inst_num) {
     self->board = NULL;
     self->inst_num = inst_num;
@@ -54,3 +57,5 @@ bool uart_irq_enable(uart_t *self, bool enable_tx, bool enable_rx) {
         return irq_disable(self->irq);
     }
 }
+
+#endif

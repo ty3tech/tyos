@@ -356,17 +356,17 @@ i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
 //     return pin;
 // }
 
-void board_print_size() {
-    // TODO: update or get rid of?
-    printf("calculating sizes");
-    size_t base = sizeof(board_t);
-    size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);
-    size_t adc = (sizeof(input_adc_t) * BOARD_ADC_COUNT) + (sizeof(input_adc_t*) * BOARD_ADC_COUNT);
-    size_t uart = (sizeof(uart_t) * BOARD_UART_COUNT) + (sizeof(uart_t*) * BOARD_UART_COUNT);
+// void board_print_size() {
+//     // TODO: update or get rid of?
+//     printf("calculating sizes");
+//     size_t base = sizeof(board_t);
+//     size_t pins = (sizeof(io_pin_t) * BOARD_PIN_COUNT) + (sizeof(io_pin_t*) * BOARD_PIN_COUNT);
+//     size_t adc = (sizeof(input_adc_t) * BOARD_ADC_COUNT) + (sizeof(input_adc_t*) * BOARD_ADC_COUNT);
+//     size_t uart = (sizeof(uart_t) * BOARD_UART_COUNT) + (sizeof(uart_t*) * BOARD_UART_COUNT);
     
-    printf("base: %i bytes", base);
-    printf("pins: %i bytes", pins);
-    printf("adc: %i bytes", adc);
-    // printf("uart: %i bytes", uart);
-    printf("total: %i bytes", base + pins + adc + uart);
-}
+//     printf("base: %i bytes", base);
+//     printf("pins: %i bytes", pins);
+//     printf("adc: %i bytes", adc);
+//     // printf("uart: %i bytes", uart);
+//     printf("total: %i bytes", base + pins + adc + uart);
+// }

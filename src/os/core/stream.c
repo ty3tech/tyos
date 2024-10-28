@@ -39,7 +39,9 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->seek = NULL;
     self->impl = NULL;
     self->state = STREAM_STATE_UNINITIALIZED;
+#if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, HASHTABLE_KEY_INT);
+#endif
 }
 
 

@@ -64,7 +64,9 @@ typedef struct {
     slen_t __bit;
     slen_t __bit_len;
     bytes_t *__bytes;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_send;
+#endif
 } rf_tx_t;
 
 typedef struct {
@@ -76,7 +78,9 @@ typedef struct {
     slen_t bit_len;
     slen_t delay;
     const rf_proto_t *proto;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_receive;
+#endif
 } rf_rx_t;
 
 

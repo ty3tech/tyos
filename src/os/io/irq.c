@@ -3,6 +3,9 @@
 #include "t3/hal/irq.h"
 
 
+#if HAL_CAPS(IRQ)
+
+
 irq_event_t IRQ_EVENT_TRIGGERED = 1;
 irq_event_t IRQ_EVENT_RX = 2;
 irq_event_t IRQ_EVENT_TX = 3;
@@ -13,8 +16,6 @@ irq_event_t IRQ_EVENT_LOW = 7;
 irq_event_t IRQ_EVENT_EDGE_CHANGE = 8;
 irq_event_t IRQ_EVENT_ERROR;
 
-
-#if HAL_CAPS(IRQ)
 
 irq_t *irq_create(irq_inst_num_tr inst_num, irq_type_t type, irq_handler_tr handler) {
     irq_t *self = talloc(sizeof(irq_t));

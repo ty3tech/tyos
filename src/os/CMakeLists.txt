@@ -1,11 +1,11 @@
 beginsection("T3_OS")
 
 
-log("adding OS include path: ${CMAKE_CURRENT_LIST_DIR}")
+# log("adding OS include path: ${CMAKE_CURRENT_LIST_DIR}")
 # t3_add_include_paths(${CMAKE_CURRENT_LIST_DIR})
 
-log("importing caps file: ${CMAKE_CURRENT_LIST_DIR}/caps.cmake")
-include(${CMAKE_CURRENT_LIST_DIR}/caps.cmake)
+# log("importing caps file: ${CMAKE_CURRENT_LIST_DIR}/caps.cmake")
+# include(${CMAKE_CURRENT_LIST_DIR}/caps.cmake)
 
 # t3_gather_includes(${CMAKE_CURRENT_LIST_DIR})
 

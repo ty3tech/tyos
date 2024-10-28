@@ -47,11 +47,13 @@ typed_array_def(module_init_param)
 
 
 typedef struct __module_reg {
+    module_init_param_t init_params;
     struct __module *module;
     nullable_int8_t requested_core;
+#if OS_CAPS(CORE_TIME)
     nullable_ticks_t init_delay;
     nullable_ticks_t start_delay;
-    module_init_param_t init_params;
+#endif
 } module_reg_t;
 
 

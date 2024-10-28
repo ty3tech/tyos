@@ -61,6 +61,12 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
         mlen_t max = MAX_TYPE_VALUE(self->item_size);
         debug("max=%i", max);
         new_capacity = clampu32(new_capacity, 0, max);
+// #if OS_CAPS(CORE_MATH)
+//         new_capacity = clampu32(new_capacity, 0, max);
+// #else
+//         new_capacity = new_capacity > max ? max : new_capacity;
+//         new_capacity = new_capacity < 0 ? 0 : new_capacity;
+// #endif
         void *new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
 
         if (new_items != NULL) {

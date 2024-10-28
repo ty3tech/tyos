@@ -7,7 +7,7 @@
 font_t *gfx_font_mono_oblique_12pt_7b() {
     
     gfx_glyph_t *glyphs = mem.alloc(sizeof(gfx_glyph_t) * 95);
-    sleep_us(100);
+    // sleep_us(100);
     glyphs = (gfx_glyph_t[]){ 
         (gfx_glyph_t){ 0, 0, 0, 14, 0, 1 },        // 0x20 ' '
         (gfx_glyph_t){ 0, 4, 15, 14, 6, -14 },     // 0x21 '!'

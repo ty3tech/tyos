@@ -69,9 +69,11 @@ static void __reset_job(serializer_t *self, serializer_job_t *job) {
     job->pos = 0;
     job->size = 0;
     job->is_finished = false; 
+    job->runtime_obj = NULL;
+#if OS_CAPS(CORE_TIME)
     job->start_ticks = 0;
     job->updated_ticks = 0;
-    job->runtime_obj = NULL;
+#endif
 
     // reset any hierarchical fields left over from previous rx_job (should already be cleaned up)
     do {
@@ -88,8 +90,10 @@ static void __reset_job(serializer_t *self, serializer_job_t *job) {
 static void __new_job(serializer_t *self, serializer_job_t *job) {
     __reset_job(self, job);
     job->id = idgen_next(&__idgen);
+#if OS_CAPS(CORE_TIME)
     job->start_ticks = hal_get_ticks();
     job->updated_ticks = job->start_ticks;
+#endif
 }
 
 void __capture_next_len(serializer_t *self, serializer_job_t *job, datatype_t datatype, void *pvalue, const char *field_name, const char *action) {
@@ -186,10 +190,11 @@ void serializer_init(serializer_t *self, bytes_t *data, stream_t *reader, stream
     self->writer = writer;
     self->rx_job.job_fields = __new_job_fields(self);
     self->tx_job.job_fields = __new_job_fields(self);
+#if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_async_read_field);
     event_init(&self->on_job_finished);
     event_init(&self->on_job_canceled);
-    
+#endif
     if (data == NULL) {
         self->data = bytes_alloc(SERIALIZER_DEF_BUF_SIZE);
     } else {
@@ -609,8 +614,9 @@ begin_obj:
                     debug("  << finished str field(%s): '%s'", cur_field->name, cur_field->pvalue);
                 }
 
-
+#if OS_CAPS(CORE_EVENTS)
                 event_emit(&self->on_async_read_field, self, cur_field);
+#endif
 
                 if (self->state == SERIALIZER_STATE_CANCELED) {
                     // rx_job was canceled, bail
@@ -711,10 +717,14 @@ finish:
 
         self->rx_job.is_finished = true;
         result = serializer_end_read(self);
+#if OS_CAPS(CORE_EVENTS)
         event_emit(&self->on_job_finished, self, self->data->buf);
+#endif
     }
 
+#if OS_CAPS(CORE_TIME)
     self->rx_job.updated_ticks = hal_get_ticks();
+#endif
     
     return result;
 }
@@ -776,14 +786,18 @@ code_t serializer_begin_read(serializer_t *self) {
     __new_job(self, &self->rx_job);
 
         // debug("serializer[%i].begin_read: configuring as irq_async...", self->rx_job.id);
+#if OS_CAPS(CORE_EVENTS)
     if (self->is_async) {
         // debug("serializer[%i].begin_read: configuring as manual_async...", self->rx_job.id);
     } else {
+#endif
         // self->rx_job.id++;
         debug("serializer[%i].begin_read: reading size...", self->rx_job.id);
         __serializer_read(self, "__size__", __SERIALIZER_SIZE_DATATYPE, &self->rx_job.size, sizeof(self->rx_job.size));
         debug("serializer[%i].begin_read: size=%i", self->rx_job.id, self->rx_job.size);
+#if OS_CAPS(CORE_EVENTS)
     }
+#endif
     return CODE_SUCCESS;
 }
 
@@ -792,16 +806,21 @@ bool serializer_is_reading(serializer_t *self) {
 }
 
 code_t serializer_continue_read(serializer_t *self) {
+#if OS_CAPS(CORE_EVENTS)
     if (self->is_async) {
         return __serializer_read_available(self);
     } else {
+#endif
         return error(CODE_INVALID_ACTION, "serializer[%i].continue_read: ERROR: not async", self->rx_job.id);
+#if OS_CAPS(CORE_EVENTS)
     }
+#endif
 }
 
 code_t serializer_read(serializer_t *self, const char *field_name, datatype_t datatype, void *pvalue, len_t size) {
     code_t result = CODE_SUCCESS;
 
+#if OS_CAPS(CORE_EVENTS)
     if (self->is_async) {
         warn("serializer[%i].read: WARNING: serializer_read async mode not supported, will result in memory leak", self->rx_job.id);
         serialized_field_t *field = talloc(sizeof(serialized_field_t));
@@ -814,6 +833,7 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
         };
         return __add_job_field(self, &self->rx_job, field);
     }
+#endif
 
     self->state = SERIALIZER_STATE_READ;
     len_t dt_size = datatype_get_size(datatype, 0, pvalue);
@@ -846,9 +866,11 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
 }
 
 code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
+#if OS_CAPS(CORE_EVENTS)
     if (self->is_async) {
         return __add_job_field(self, &self->rx_job, field);
     } else {
+#endif
         // TODO: verify this object logic is correct in non-async mode...
         if (field->type == DATATYPE_OBJECT) {
             len_t len = 1;
@@ -884,7 +906,9 @@ code_t serializer_read_field(serializer_t *self, serialized_field_t *field) {
         } else {
             return serializer_read(self, field->name, field->type, field->pvalue, field->size);
         }
+#if OS_CAPS(CORE_EVENTS)
     }
+#endif
     return CODE_SUCCESS;
 }
 
@@ -892,9 +916,11 @@ code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
     code_t result = CODE_SUCCESS;
     len_t start = self->rx_job.job_fields->count;
     
+#if OS_CAPS(CORE_EVENTS)
     if (self->is_async) {
         result = __add_job_fields(self, &self->rx_job, fields);
     } else {
+#endif
         for (int i = 0; i < fields->count; i++) {
             result = serializer_read_field(self, &fields->fields[i]);
 
@@ -902,7 +928,9 @@ code_t serializer_read_fields(serializer_t *self, serialized_fields_t *fields) {
                 break;
             }
         }
+#if OS_CAPS(CORE_EVENTS)
     }
+#endif
 
     if (result < CODE_SUCCESS) {
         return error(result, "serializer[%i].read_fields: ERROR: failed to read fields", self->rx_job.id);
@@ -950,7 +978,9 @@ void *serializer_get_obj(serializer_t *self, len_t start_offset) {
 void serializer_cancel_job(serializer_t *self, serializer_job_t *job) {
     warn("serializer[%i].cancel_job: rx_job cancelled", job->id);
     self->state = SERIALIZER_STATE_CANCELED;
+#if OS_CAPS(CORE_EVENTS)
     event_emit(&self->on_job_canceled, self, job);
+#endif
     serializer_reset_job(self, job);
 }
 

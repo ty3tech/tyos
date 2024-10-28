@@ -4,7 +4,7 @@ macro(caps lib cap)
 
 endmacro()
 
-caps(IO GPIO)
+t3_add_os_reqs(IO_GPIO)
 
 set(impl_sources
     module.c

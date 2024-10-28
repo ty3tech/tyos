@@ -85,7 +85,12 @@
 			"plot.h": "c",
 			"slist": "c",
 			"initializer_list": "c",
-			"stacktrace": "c"
+			"stacktrace": "c",
+			"barrier": "c",
+			"latch": "c",
+			"semaphore": "c",
+			"scoped_allocator": "c",
+			"sound.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

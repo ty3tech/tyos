@@ -1,9 +1,10 @@
-#if OS_CAPS(CORE_EVENTS)
-
 #pragma once
 
 #include "t3_common.h"
 #include "t3/containers/hashtable.h"
+
+
+#if OS_CAPS(CORE_EVENTS)
 
 
 struct __event_t;

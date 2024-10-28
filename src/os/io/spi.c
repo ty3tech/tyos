@@ -2,7 +2,6 @@
 #include "t3/io/spi.h"
 #include "t3/hal/spi.h"
 
-#if HAL_CAPS(SPI)
 #if OS_CAPS(IO_SPI)
 
 #define IO_SPI_NO_INSTANCE 0xff
@@ -92,5 +91,4 @@ void spi_dispose(spi_t *self) {
     hal_spi_deinit(self);
 }
 
-#endif
 #endif

@@ -63,7 +63,6 @@ typedef struct __board {
 #endif
 } board_t;
 
-#if HAL_CAPS(GPIO)
 
 extern board_t *hal_board_create();
 extern code_t hal_board_init(board_t *board);
@@ -72,4 +71,3 @@ extern code_t hal_board_after_init(board_t *board);
 extern code_t hal_board_claim_available_dma_ch(struct __board *self, inst_num_t *dma_ch_out);
 #endif
 
-#endif

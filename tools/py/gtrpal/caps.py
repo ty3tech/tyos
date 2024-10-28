@@ -1,3 +1,4 @@
+from functools import reduce
 from turtle import st
 from gtrpal.__init__ import *
 from sys import stdout
@@ -27,6 +28,14 @@ class Cap:
         self.parent = parent
         self.symbol = f"CAPS_{type.upper()}_" + (f"{parent.upper()}_" if parent else "") + name.upper()
         self.refs = []
+    
+    @property
+    def full_name(self):
+        return f"{self.type}_{(self.parent + '_' if self.parent else '')}{self.name}"
+        
+    @property
+    def reqs_list(self):
+        return list(map(lambda r: r.full_name, self.reqs)) if self.reqs else []
     
     def add_req(self, req):
         if self.reqs == None:
@@ -254,6 +263,7 @@ async def find_caps_refs_async(caps: Caps | None=None):
                                 error(f"Requirement '{reqCap.symbol}' not found in '{cap.symbol}' at '{file.relative} {line_num}:1'")
         
         for line in file.read_lines():
+            # TODO: capture any public functions/structs that are enabled by the caps
             try:
                 if line.startswith("#if"):
                     if line.startswith("#if HAL_CAPS"):
@@ -389,16 +399,22 @@ async def gen_caps_out_cmake(caps=None):
     caps_out_txt = ""
     caps_out_txt += "set_property(GLOBAL PROPERTY HW_CAPS\n"
     for hwCap in caps.hw:
-        caps_out_txt += f"    {hwCap}\n"
+        caps_out_txt += f"    {hwCap.full_name}\n"
     caps_out_txt += ")\n"
     caps_out_txt += "set_property(GLOBAL PROPERTY HAL_CAPS\n"
     for halCap in caps.hal:
-        caps_out_txt += f"    {halCap}\n"
+        caps_out_txt += f"    {halCap.full_name}\n"
     caps_out_txt += ")\n"
     caps_out_txt += "set_property(GLOBAL PROPERTY OS_CAPS\n"
     for osCap in caps.os:
-        caps_out_txt += f"    {osCap}\n"
+        caps_out_txt += f"    {osCap.full_name}\n"
     caps_out_txt += ")\n"
+    
+    for cap in caps.all:
+        if cap.reqs:
+            caps_out_txt += f"set(REQS_{cap.full_name} {reduce(lambda r: f" {r}", cap.reqs_list)})\n"
+            # caps_out_txt += f"set_property(GLOBAL APPEND PROPERTY REQS_{cap.full_name} {reduce(lambda r: f" {r}", cap.reqs_list)})\n"
+    
     CAPS_OUT_CMAKE.write(caps_out_txt)
 
     return caps
