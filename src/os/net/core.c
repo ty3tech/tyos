@@ -3,7 +3,9 @@
 #include <ctype.h>
 
 
-#if HAL_CAPS(WIFI)
+#if OS_CAPS(NET_IP)
+
+
 // TODO: abstract this to HAL? have a base implementation in core that is overridden by the HAL
 
 

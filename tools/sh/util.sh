@@ -114,3 +114,77 @@ import_port_script() {
         log "ERROR: $T3_PORT $1 file $PORT_FILE not found"
     fi
 }
+
+get_args() {
+    if [[ (-z "$1") || (-z "$2")]]; then
+        error "get_args requires at least two arguments"
+    else
+        START=$(($1 + 2))
+        END=$(($2 + 2))
+        
+        echo "START=$START, END=$END"
+        
+        ARGS=("${@:$START:$((END - START))}")
+        
+        export ARGS
+        echo GET_ARGS RESULT: "${ARGS[@]}"
+    fi
+}
+
+venv_deactivate () {
+    if [[ -z "$VIRTUAL_ENV" ]]; then
+        error "no venv is active"
+    fi
+
+    log "deactivating py venv $VIRTUAL_ENV"
+
+    # Initialize the variables required by deactivate function
+    _OLD_VIRTUAL_PS1="${PS1:-}"
+    _OLD_VIRTUAL_PATH="$PATH"
+    if [ -n "${PYTHONHOME:-}" ] ; then
+        _OLD_VIRTUAL_PYTHONHOME="${PYTHONHOME:-}"
+    fi
+
+    # reset old environment variables
+    if [ -n "${_OLD_VIRTUAL_PATH:-}" ] ; then
+        PATH="${_OLD_VIRTUAL_PATH:-}"
+        export PATH
+        unset _OLD_VIRTUAL_PATH
+    fi
+    if [ -n "${_OLD_VIRTUAL_PYTHONHOME:-}" ] ; then
+        PYTHONHOME="${_OLD_VIRTUAL_PYTHONHOME:-}"
+        export PYTHONHOME
+        unset _OLD_VIRTUAL_PYTHONHOME
+    fi
+
+    # Call hash to forget past commands. Without forgetting
+    # past commands the $PATH changes we made may not be respected
+    hash -r 2> /dev/null
+
+    if [ -n "${_OLD_VIRTUAL_PS1:-}" ] ; then
+        PS1="${_OLD_VIRTUAL_PS1:-}"
+        export PS1
+        unset _OLD_VIRTUAL_PS1
+    fi
+
+    unset VIRTUAL_ENV
+    unset VIRTUAL_ENV_PROMPT
+
+    log "venv deactivated $VIRTUAL_ENV"
+    log "PATH=$PATH"
+}
+
+venv_activate () {
+    if [[ -n "$VIRTUAL_ENV" ]]; then
+        error "a venv is already active, it must be deactivated before activating another"
+        # if [ "${1:-}" = "deactivate" ] ; then
+        #     venv_deactivate
+        # else
+        #     error "a venv is already active, it must be deactivated before activating another"
+        # fi
+    fi
+    log "activating py venv $GTRPAL_DIR/.venv"
+    source "$GTRPAL_DIR"/.venv/bin/activate
+
+    log "PATH=$PATH"
+}

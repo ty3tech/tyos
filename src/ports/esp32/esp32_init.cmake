@@ -253,7 +253,7 @@ envar(IDF_BIN_PATH ${T3_PORT_PATH}/compilers/bin)
 # takes all the compiler tools and flattens them into a simple dir structure that can be referenced
 if(NOT EXISTS ${IDF_BIN_PATH})
     log("creating esp32 compilers structure")
-    run_py(${T3_TOOLS_PATH}/py/esp32/esp32_prepare_bin.py)
+    run_py(${T3_PY_TOOLS_PATH}/esp32/esp32_prepare_bin.py)
 endif()
 esp32_init_toolchain()
 # run(${T3_PORT_PATH}/setup_toolchain.sh)

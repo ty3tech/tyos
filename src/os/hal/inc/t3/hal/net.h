@@ -5,6 +5,8 @@
 #include "t3/containers/hashtable.h"
 
 
+#if HAL_CAPS(WIFI)
+
 
 #ifndef TCP_BUF_SIZE
 #define TCP_BUF_SIZE 2048
@@ -279,3 +281,5 @@ typedef struct {
 extern void hal_http_client_init(http_client_t *self);
 extern code_t hal_http_client_send(http_client_t *self);
 extern void hal_http_client_update(http_client_t *self);
+
+#endif

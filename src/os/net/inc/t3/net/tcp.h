@@ -4,6 +4,9 @@
 #include "t3/stream.h"
 
 
+#if OS_CAPS(NET_TCP)
+
+
 #define TCP_CONN_DEF_TIMEOUT_MS 10000
 
 
@@ -14,3 +17,5 @@ code_t tcp_conn_send(tcp_conn_t *conn, void *buf, len_t len);
 code_t tcp_conn_update(tcp_conn_t *conn);
 code_t tcp_conn_disconnect(tcp_conn_t *conn);
 void tcp_conn_set_state(tcp_conn_t *conn, tcp_conn_state_t state);
+
+#endif

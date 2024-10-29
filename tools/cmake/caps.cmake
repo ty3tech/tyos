@@ -1,4 +1,3 @@
-beginsection("T3_CAPS")
 
 include(${CMAKE_CURRENT_LIST_DIR}/__generated/caps.out.cmake)
 
@@ -29,7 +28,7 @@ macro(t3_add_hal_reqs)
     list(TRANSFORM hal_caps PREPEND "HAL_" OUTPUT_VARIABLE hal_caps)
     global_add(HAL_REQS ${hal_caps})
     unset(hal_caps)
-    endmacro()
+endmacro()
 
 macro(t3_add_os_reqs)
     list(APPEND os_caps ${ARGN})
@@ -39,7 +38,7 @@ macro(t3_add_os_reqs)
 endmacro()
 
 
-# t3_parse_outs(FALSE "ENABLED" "" "" "")
+# t3_parse_outs("ENABLED" "" "" "ENABLED ${OUT_FOUND}")
 macro(t3_has_caps)
     foreach(cap IN LISTS ARGN)
         string(FIND ${cap} "HW_" index)
@@ -56,8 +55,9 @@ macro(t3_has_caps)
 endmacro()
 
 
+#  t3_parse_outs("ENABLED" "" "" "ENABLED ${OUT_FOUND}")
 macro(t3_has_hw_caps caps_name)
-    string(FIND ${subreq} "HW_" hw_index)
+    string(FIND ${caps_name} "HW_" hw_index)
     if(NOT ${hw_index} EQUAL 0)
         string(CONCAT caps_name "HW_" ${caps_name})
     endif()
@@ -66,8 +66,9 @@ macro(t3_has_hw_caps caps_name)
     t3_parse_outs(FALSE "ENABLED" "" "" "ENABLED ${OUT_FOUND}")
 endmacro()
 
+#  t3_parse_outs("ENABLED" "" "" "ENABLED ${OUT_FOUND}")
 macro(t3_has_hal_caps caps_name)
-    string(FIND ${subreq} "HAL_" hal_index)
+    string(FIND ${caps_name} "HAL_" hal_index)
     if(NOT ${hal_index} EQUAL 0)
         string(CONCAT caps_name "HAL_" ${caps_name})
     endif()
@@ -77,7 +78,7 @@ macro(t3_has_hal_caps caps_name)
 endmacro()
 
 macro(t3_has_os_caps caps_name)
-    string(FIND ${subreq} "OS_" os_index)
+    string(FIND ${caps_name} "OS_" os_index)
     if(NOT ${os_index} EQUAL 0)
         string(CONCAT caps_name "OS_" ${caps_name})
     endif()
@@ -101,49 +102,50 @@ macro(t3_verify_cap_reqs)
 
     if (DEFINED OUT_SUBREQS)
         list(FIND OUT_SUBREQS ${__REQ} index)
-
-        if (${index} GREATER -1)
-            error("REQ circular dependency detected: req=${__REQ}, subreqs=${OUT_SUBREQS}")
-            return()
-        endif()
+    else()
+        set(index 0)
     endif()
 
-    # first ensure it exists in the list of all valid caps
-    list(FIND __CAPS ${__REQ} index)
-
-    if(${index} GREATER -1)
-        list(APPEND OUT_SUBREQS ${__REQ})
-
-        # chech to see if it has sub-requirements/dependencies
-        if (DEFINED REQS_${__REQ})
-            log("adding sub-reqs for ${__REQ}: REQS_${__REQ}")
-
-            foreach (subreq IN LISTS REQS_${__REQ})
-                log("adding sub-req: ${subreq}")
-            
-                string(FIND ${subreq} "HW_" hw_index)
-
-                # if the dependency boils down to a hardware capability, 
-                # check if it is enabled/available on the configured target
-                if (${hw_index} EQUAL 0)
-                    t3_has_hw_caps(${subreq})
-
-                    if (NOT ${OUT_ENABLED})
-                        error("missing required HW_CAP: ${subreq}")
-                    else()
-                        log("found required HW_CAP satisfied: ${subreq}")
-                    endif()
-                else()
-                    t3_verify_cap_reqs(CAPS ${__CAPS} REQ ${subreq})
-                endif()
-            endforeach ()
-        endif()
+    if (${index} GREATER -1)
+        log("duplicate dependency detected: req=${__REQ}, subreqs=${OUT_SUBREQS}")
+        # error("REQ circular dependency detected: req=${__REQ}, subreqs=${OUT_SUBREQS}")
     else()
-        error("missing or invalid required capability: ${__REQ}")
+        # first ensure it exists in the list of all valid caps
+        list(FIND __CAPS ${__REQ} index)
+
+        if(${index} GREATER -1)
+            list(APPEND OUT_SUBREQS ${__REQ})
+
+            # chech to see if it has sub-requirements/dependencies
+            if (DEFINED REQS_${__REQ})
+                log("adding sub-reqs for ${__REQ}: REQS_${__REQ}")
+
+                foreach (subreq IN LISTS REQS_${__REQ})
+                    log("adding sub-req: ${subreq}")
+                
+                    string(FIND ${subreq} "HW_" hw_index)
+
+                    # if the dependency boils down to a hardware capability, 
+                    # check if it is enabled/available on the configured target
+                    if (${hw_index} EQUAL 0)
+                        t3_has_hw_caps(${subreq})
+
+                        if (NOT ${OUT_ENABLED})
+                            error("missing required HW_CAP: ${subreq}")
+                        else()
+                            log("REQ HW_CAP satisfied: ${subreq}")
+                        endif()
+                    else()
+                        t3_verify_cap_reqs(CAPS ${__CAPS} REQ ${subreq})
+                    endif()
+                endforeach ()
+            endif()
+        else()
+            error("missing or invalid required capability: ${__REQ}")
+        endif()
     endif()
 
     t3_parse_outs(FALSE "" "" "SUBREQS" "")
 endmacro()
 
 
-endsection()

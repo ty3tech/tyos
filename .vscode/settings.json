@@ -99,9 +99,9 @@
 
     "task.allowAutomaticTasks": true,
     "idf.adapterTargetName": "esp32s3",
-    "idf.toolsPath": "${env:IDF_TOOLS_PATH}",
+    "idf.toolsPath": "${workspaceFolder}/src/ports/esp32/sdk_tools",
     "idf.buildPath": "${workspaceFolder}/build",
-    "idf.espIdfPath": "${env:IDF_PATH}",
+    "idf.espIdfPath": "${workspaceFolder}/src/ports/esp32/sdk",
     "idf.espAdfPathWin": "${env:ADF_PATH}",
     "idf.flashType": "UART",
     "idf.port": "/dev/ttyACM1",

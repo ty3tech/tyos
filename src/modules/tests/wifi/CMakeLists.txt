@@ -2,6 +2,13 @@ beginsection("MOD_TEST_WIFI")
 
 # t3_add_board_specs(WIFI_PWD=\"gA2of96yQsgk\")
 
+t3_add_os_reqs(
+    CORE_EVENTS
+    IO_SENSORS
+    NET_WIFI_CLIENT
+    NET_HTTP
+)
+
 t3_create_module()
 
 

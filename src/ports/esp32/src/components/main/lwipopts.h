@@ -17,7 +17,7 @@
 #include <sys/types.h>
 #include <sys/select.h>
 #include <sys/poll.h>
-#include "esp_task.h"
+// #include "esp_task.h"
 #include "esp_random.h"
 #include "sdkconfig.h"
 #include "sntp/sntp_get_set_time.h"

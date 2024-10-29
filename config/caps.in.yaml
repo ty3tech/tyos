@@ -41,42 +41,42 @@ os:
         - ATOMIC:
             - HAL_ATOMIC
         - EVENTS:
-            - SYS_CORE_TIME
+            - OS_CORE_TIME
             - HAL_IRQ
         - LOG
         - MATH
         - MATH2D:
-            - SYS_CORE_MATH
+            - OS_CORE_MATH
         - NULLABLE
         - PLOT:
-            - SYS_CORE_MATH2D
+            - OS_CORE_MATH2D
         - RAND:
             - HAL_RAND
         - RUNTIME
         - SERIALIZATION:
-            - SYS_CORE_RUNTIME
+            - OS_CORE_RUNTIME
         - TIME:
             - HAL_TIME
     ic:
         - SNx4:
-            - SYS_IO_GPIO
+            - OS_IO_GPIO
         - SNx4595:
-            - SNx4
+            - OS_IC_SNx4
         - SNx4165:
-            - SNx4
+            - OS_IC_SNx4
         - DISPLAYS:
-            - SYS_IO_GPIO
-            - SYS_GUI_DRAWING
+            - OS_IO_GPIO
+            - OS_GUI_DRAWING
         - FRAME_BUF:
-            - SYS_IC_DISPLAYS
+            - OS_IC_DISPLAYS
         - SSD1306:
-            - SYS_IC_DISPLAYS
+            - OS_IC_DISPLAYS
         - SSD1309:
-            - SYS_IC_DISPLAYS
+            - OS_IC_DISPLAYS
         - SSD1351:
-            - SYS_IC_DISPLAYS
+            - OS_IC_DISPLAYS
         - ST7735:
-            - SYS_IC_DISPLAYS
+            - OS_IC_DISPLAYS
     io:
         - ADC
         - DAC
@@ -91,95 +91,101 @@ os:
         - PEAK_DETECT
         - PWM
         - RF:
-            - SYS_CORE_EVENTS
-            - SYS_CORE_TIME
-            - SYS_IO_GPIO
+            - OS_CORE_EVENTS
+            - OS_CORE_TIME
+            - OS_IO_GPIO
         - SENSORS:
-            - SYS_CORE_EVENTS
-            - SYS_CORE_TIME
-            - SYS_IO_GPIO
+            - OS_CORE_EVENTS
+            - OS_CORE_TIME
+            - OS_IO_GPIO
         - UART
     audio:
         - CORE:
-            - SYS_CORE_TIME
+            - OS_CORE_TIME
         - EFFECTS:
-            - SYS_AUDIO_CORE
-            - SYS_CORE_PLOT
+            - OS_AUDIO_CORE
+            - OS_CORE_PLOT
         - FREQ_MON
         - MUSIC:
-            - SYS_CORE_MATH
-            - SYS_CORE_PLOT
-            - SYS_CORE_TIME
+            - OS_CORE_PLOT
+            - OS_CORE_TIME
         - PEAK_DETECT
         - PROPS:
-            - SYS_CORE_HASHTABLE
+            - OS_CORE_HASHTABLE
         - PLAYBACK:
-            - SYS_AUDIO_CORE
-            - SYS_AUDIO_SOUND
+            - OS_AUDIO_CORE
+            - OS_AUDIO_SOUND
         - SN76489:
-            - SYS_IO_GPIO
-            - SYS_IO_PWM_OUT
+            - OS_IO_GPIO
+            - OS_IO_PWM_OUT
         - SONG:
-            - SYS_AUDIO_PLAYBACK
-            - SYS_AUDIO_MUSIC
-            - SYS_CORE_RAND
+            - OS_AUDIO_PLAYBACK
+            - OS_AUDIO_MUSIC
+            - OS_CORE_RAND
         - SOUND:
-            - SYS_AUDIO_CORE
+            - OS_AUDIO_CORE
         - SPECTRUM:
-            - SYS_CORE_MATH
-            - SYS_CORE_TIME
+            - OS_CORE_MATH
+            - OS_CORE_TIME
             - 
     gui:
         - ASCII_FONTS:
-            - SYS_GUI_FONTS
+            - OS_GUI_FONTS
         - CANVAS:
-            - SYS_GUI_DRAWING
+            - OS_GUI_DRAWING
         - COLOR:
-            - SYS_CORE_MATH2D
+            - OS_CORE_MATH2D
         - DRAWING:
-            - SYS_CORE_MATH2D
-            - SYS_GUI_COLOR
+            - OS_CORE_MATH2D
+            - OS_GUI_COLOR
         - ELEMENTS:
-            - SYS_CORE_EVENTS
-            - SYS_CORE_HASHTABLE
-            - SYS_CORE_NULLABLE
-            - SYS_CORE_PROPS
-            - SYS_GUI_DRAWING
-            - SYS_GUI_FONTS
+            - OS_CORE_EVENTS
+            - OS_CORE_HASHTABLE
+            - OS_CORE_NULLABLE
+            - OS_CORE_PROPS
+            - OS_GUI_DRAWING
+            - OS_GUI_FONTS
         - FONTS:
-            - SYS_GUI_DRAWING
+            - OS_GUI_DRAWING
         - GFX_FONTS:
-            - SYS_GUI_FONTS
+            - OS_GUI_FONTS
         - MENU
     net:
-        - TCP
-        - HTTP
-        - WIFI_CLIENT
-        - WIFI_SERVER
-        - WIFI_AP
+        - IP
+        - HTTP:
+            - OS_NET_TCP
+        - TCP:
+            - OS_NET_IP
+            - HAL_WIFI
+        - WIFI_CLIENT:
+            - HAL_WIFI
+        - WIFI_SERVER:
+            - HAL_WIFI
+        - WIFI_AP:
+            - HAL_WIFI
         - BLE
     sys:
         - ACTORS:
-            - SYS_CORE_EVENTS
-            - SYS_CORE_HASHTABLE
-            - SYS_CORE_LINKLIST
-            - SYS_CORE_POOL
-            - SYS_IO_IRQ
+            - OS_CORE_EVENTS
+            - OS_CORE_HASHTABLE
+            - OS_CORE_LINKLIST
+            - OS_CORE_POOL
+            - OS_IO_IRQ
         - COMM:
-            - SYS_CORE_EVENTS
-            - SYS_CORE_HASHTABLE
-            - SYS_CORE_LINKLIST
-            - SYS_CORE_SERIALIZATION
+            - OS_CORE_EVENTS
+            - OS_CORE_HASHTABLE
+            - OS_CORE_LINKLIST
+            - OS_CORE_SERIALIZATION
         - MODULES:
-            - SYS_CORE_EVENTS
-            - SYS_CORE_HASHTABLE
-            - SYS_CORE_ARRAYLIST
+            - OS_CORE_EVENTS
+            - OS_CORE_HASHTABLE
+            - OS_CORE_ARRAYLIST
         - MAIN:
-            - SYS_OS_MODULES
-            - SYS_CORE_TIME
-            - SYS_CORE_LINKLIST
+            - OS_SYS_MODULES
+            - OS_CORE_TIME
+            - OS_CORE_LINKLIST
         - PROC
         - THREAD:
-            - SYS_IO_IRQ
+            - OS_IO_IRQ
     shared:
         - FFT

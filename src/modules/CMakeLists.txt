@@ -32,9 +32,14 @@ macro(t3_create_module)
     var(OUT_IMPL_LIB)
     global_add(T3_MODULES ${OUT_IMPL_LIB})
 
-    if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/reqs.yml)
-        
+    t3_register_common_scope_vars(REGISTERED_MODULES_COUNT)
+
+    if (DEFINED REGISTERED_MODULES_COUNT)
+        math(EXPR REGISTERED_MODULES_COUNT "${REGISTERED_MODULES_COUNT} + 1")
+    else()
+        set(REGISTERED_MODULES_COUNT 1)
     endif()
+    log("REGISTERED_MODULES_COUNT=${REGISTERED_MODULES_COUNT}")
 
     # if (EXISTS ${lib_src_path}/config)
     #     log("adding config path module ${lib_name}")
@@ -84,5 +89,7 @@ if (NOT DEFINED T3_ACTIVE_ENV_PATH)
 else()
     log("T3_ACTIVE_ENV_PATH is defined: ${T3_ACTIVE_ENV_PATH}. deferring to module loading from env.")
 endif()
+
+t3_register_common_scope_vars(REGISTERED_MODULES_COUNT)
 
 endsection()

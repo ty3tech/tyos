@@ -2,7 +2,6 @@
 #include "t3/time.h"
 
 
-#if HAL_CAPS(WIFI)
 #if OS_CAPS(NET_WIFI_CLIENT)
 
 static void __default_config(wifi_client_config_t *config) {
@@ -33,5 +32,4 @@ code_t wifi_client_join_ap(wifi_client_t *self, wifi_access_point_t *ap, str_t *
     return hal_wifi_client_join_ap(self, ap, pwd);
 }
 
-#endif
 #endif

@@ -8,6 +8,7 @@ log("checking for ESP32 binaries...")
 
 tools_dir = IDF_TOOLS_PATH["tools"]
 
+IDF_COMPILERS_PATH.mkdir()
 log(f"IDF_COMPILERS_PATH has {len(IDF_COMPILERS_PATH.children)} children")
 
 IDF_COMPILERS_PATH.clear(recursive=True)

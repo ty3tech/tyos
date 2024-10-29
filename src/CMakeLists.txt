@@ -24,6 +24,9 @@ if (COMMAND t3_add_env_files)
     t3_add_env_files()
 endif()
 
+t3_add_board_specs(REGISTERED_MODULES_COUNT ${REGISTERED_MODULES_COUNT})
+log("REGISTERED_MODULES_COUNT=${REGISTERED_MODULES_COUNT}")
+
 port_invoke(config_exe ${T3_EXE_LIB_NAME})
 
 port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_MAIN_FILE})

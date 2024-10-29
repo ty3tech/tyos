@@ -236,7 +236,7 @@ code_t wifi_init() {
     __wifi_scanner.config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
     __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
 
-    irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, 15);
+    // irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, 15);
     // actor_queue_t *queue;
     // actor_queue_add_irq(irq, IRQ_PRIORITY_USER_DEF, queue);
 

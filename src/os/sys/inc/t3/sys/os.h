@@ -16,8 +16,6 @@
 #define ALLOW_EXCEPTIONS 0
 #define REPORT_FRAME_ALLOCS 0
 #define REGISTERED_MODULES_MAX 16
-// TODO: generate this in the build script
-#define REGISTERED_MODULES_COUNT 1
 
 
 #define MAIN_PROC_ID 0xffffffff

@@ -165,9 +165,15 @@ void hal_io_pin_set_dir(io_pin_t *pin, io_dir_t dir) {
     gpio_set_direction(pin->pin_num, __convert_io_dir(dir));
 }
 
+#ifndef SOC_GPIO_SUPPORT_RTC_INDEPENDENT
+#define SOC_GPIO_SUPPORT_RTC_INDEPENDENT 0
+#endif
+
 io_pull_t hal_io_pin_get_pull(io_pin_t *pin) {
     bool pu = false;
     bool pd = false;
+
+
 
     if (!rtc_gpio_is_valid_gpio(pin->pin_num) || SOC_GPIO_SUPPORT_RTC_INDEPENDENT) {
         pu = REG_GET_BIT(GPIO_PIN_MUX_REG[pin->pin_num], FUN_PU);
@@ -216,7 +222,7 @@ void hal_io_pin_set_drive(io_pin_t *self, io_drive_t drive) {
 }
 
 io_drive_t hal_io_pin_get_drive(io_pin_t *self) {
-    io_drive_t drive;
+    gpio_drive_cap_t drive;
     try_raise(gpio_get_drive_capability(self->pin_num, &drive));
     return __convert_gpio_drive_strength(drive);
 }

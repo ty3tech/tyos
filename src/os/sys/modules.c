@@ -51,37 +51,45 @@ static void __load_module(void *value, index_t i, void *args) {
     sys_t *sys = args;
     module_reg_t *reg = (module_reg_t *)value;
     module_t *module = reg->module;
-
-    debug("loading module %s", debug_name_get(module));
-    
     module->sys = sys;
-    code_t result = module->load();
-    if (FAILURE) {
-        error(result, "failed to load module %s", debug_name_get(module));
-    }
 
-    if (reg->init_delay.has_value) {
-        // TODO: delayed loading
-    }
+    code_t result = CODE_UNHANDLED;
 
-    // TODO: arraylist
-    sys->modules[i] = module;
-
-    module_init(module, sys, reg);
-
-#if OS_CAPS(SYS_COMM)
-    stream_t *comm_send, *comm_receive;
-    code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
-
-    if (code != CODE_SUCCESS) {
-        // this should fail eventually when all modules have comm
-        warn("failed to get comm streams from module with code: %i", code);
+    if (module->load == NULL) {
+        error(CODE_UNIMPLEMENTED, "module %s has no load function", debug_name_get(module));
     } else {
-        syscomm_add_module(&sys->comm, module, comm_send, comm_receive);
-    }
-#endif
+        debug("loading module %s", debug_name_get(module));
 
-    __loaded_mod_count++;
+        result = module->load();
+    }
+
+    if (SUCCESS) {
+        if (reg->init_delay.has_value) {
+            // TODO: delayed loading
+        }
+
+        // TODO: arraylist
+        sys->modules[i] = module;
+        
+        module_init(module, sys, reg);
+
+    #if OS_CAPS(SYS_COMM)
+        stream_t *comm_send, *comm_receive;
+        code_t code = module_get_comm_streams(module, &comm_send, &comm_receive);
+
+        if (code != CODE_SUCCESS) {
+            // this should fail eventually when all modules have comm
+            warn("failed to get comm streams from module with code: %i", code);
+        } else {
+            syscomm_add_module(&sys->comm, module, comm_send, comm_receive);
+        }
+    #endif
+
+        __loaded_mod_count++;
+    } else {
+        warn("failed to load module %s with code: %i", debug_name_get(module), result);
+        sys->modules[i] = NULL;
+    }
 
     alloc_std.try_free(reg);
 }
@@ -141,6 +149,8 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
 }
 
 code_t module_start(module_t *self) {
+    validate(self != NULL);
+
     code_t result = CODE_UNHANDLED;
     
     if (self->start != NULL) {
@@ -158,6 +168,8 @@ code_t module_start(module_t *self) {
 }
 
 code_t module_update(module_t *self) {
+    validate(self != NULL);
+
     if (self->update != NULL) {
         return self->update();
     } else {
@@ -167,6 +179,8 @@ code_t module_update(module_t *self) {
 }
 
 code_t module_stop(module_t *self) {
+    validate(self != NULL);
+
     code_t result = CODE_UNHANDLED;
     
     if ((self->state == MOD_STATE_RUNNING) || (self->state == MOD_STATE_PAUSED)) {
@@ -189,6 +203,8 @@ code_t module_stop(module_t *self) {
 }
 
 code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv) {
+    validate(self != NULL);
+
     if (self->get_comm_streams != NULL) {
         code_t result = self->get_comm_streams(send, recv);
 
@@ -211,10 +227,12 @@ void update_loaded_modules() {
     static code_t result = CODE_UNHANDLED;
     
     for (i = 0; i < __loaded_mod_count; i++) {
-        result = module_update(sys.modules[i]);
+        if (sys.modules[i] != NULL) {
+            result = module_update(sys.modules[i]);
 
-        if (!SUCCESS) {
-            warn("got non-success result from module_update: %s", sys.modules[i]->debug_name);
+            if (!SUCCESS) {
+                warn("got non-success result from module_update: %s", sys.modules[i]->debug_name);
+            }
         }
     }
 }

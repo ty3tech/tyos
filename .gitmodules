@@ -7,4 +7,4 @@
 [submodule "src/ports/esp32/sdk"]
 	path = src/ports/esp32/sdk
 	url = git@github.com:tye-begotten/esp-idf.git
-	branch = release/5.3
+	branch = release/v5.4

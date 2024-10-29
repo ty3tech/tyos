@@ -16,7 +16,7 @@ typedef struct {
 } wifi_module_t;
 
 
-wifi_module_t wifi_module;
+extern wifi_module_t wifi_module;
 
 
 code_t wifi_init();

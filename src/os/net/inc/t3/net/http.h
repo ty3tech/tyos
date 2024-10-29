@@ -4,7 +4,6 @@
 
 
 
-#if HAL_CAPS(WIFI)
 #if OS_CAPS(NET_HTTP)
 
 
@@ -35,5 +34,4 @@ code_t url_parse(const char *url, url_t *result);
 int url_print(url_t url, char *buf);
 void url_dispose(void *impl);
 
-#endif
 #endif

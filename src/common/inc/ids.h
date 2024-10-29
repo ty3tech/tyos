@@ -29,12 +29,6 @@ extern const id32_t SYSCOMM_MSG_ERROR;
 #define SYSCOMM_MSG_ERROR_VAL 0xEC89D28C
 extern const id32_t MODULE_SENSORTIVE;
 #define MODULE_SENSORTIVE_VAL 0x9CAEF0C4
-extern const id32_t TEST_ID;
-#define TEST_ID_VAL 0xF6E907CB
-extern const id32_t TESST_IT;
-#define TESST_IT_VAL 0x6A783056
-extern const id32_t TESST_ID;
-#define TESST_ID_VAL 0x7B5F545E
 extern const id32_t MOD_RF_TEST_ID;
 #define MOD_RF_TEST_ID_VAL 0x6358FC01
 extern const id32_t SYSENV_XPS;
@@ -45,3 +39,5 @@ extern const id32_t SNx4165_TEST_ID;
 #define SNx4165_TEST_ID_VAL 0x3D63025F
 extern const id32_t MOD_ID_BLINK;
 #define MOD_ID_BLINK_VAL 0xD25980C6
+extern const id32_t ID_MOD_WIFI_TEST;
+#define ID_MOD_WIFI_TEST_VAL 0x7F08B3D3

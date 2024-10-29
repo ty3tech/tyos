@@ -4,7 +4,17 @@
 			"path": "."
 		}
 	],
+	
 	"settings": {
+		"terminal.integrated.env.linux": {
+			"GTRPAL_DIR": "${workspaceFolder}",
+			"GTRPAL_TOOLS_DIR": "${workspaceFolder}/tools",
+			"GTRPAL_PORTS_DIR": "${workspaceFolder}/ports",
+			"IDF_PATH": "${workspaceFolder}/src/ports/esp32/sdk",
+			"IDF_TOOLS_PATH": "${workspaceFolder}/src/ports/esp32/sdk_tools",
+			"IDF_TARGET": "esp32s3",
+			"ESP32_DIR": "${workspaceFolder}/src/ports/esp32",
+		},
 		"files.associations": {
 			"*.yaml": "home-assistant",
 			"log.h": "c",
@@ -91,7 +101,11 @@
 			"semaphore": "c",
 			"scoped_allocator": "c",
 			"sound.h": "c",
-			"st7735.h": "c"
+			"st7735.h": "c",
+			"wifi_client.h": "c",
+			"tcp.h": "c",
+			"condition_variable": "cpp",
+			"sdkconfig.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -110,7 +124,7 @@
 			"**/.DS_Store": true,
 			"**/Thumbs.db": true,
 			".dist": true,
-			".venv": true,
+			".venv": false,
 			"**/__pycache__": true,
 			"**/*.egg-info": true,
 			"build": false,

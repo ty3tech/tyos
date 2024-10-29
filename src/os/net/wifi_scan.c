@@ -2,7 +2,6 @@
 #include "t3/log.h"
 
 
-#if HAL_CAPS(WIFI)
 #if OS_CAPS(NET_WIFI_CLIENT)
 
 
@@ -18,7 +17,7 @@ code_t wifi_scanner_init(wifi_scanner_t *scanner) {
     scanner->impl = NULL;
     scanner->state = WIFI_SCAN_STATE_IDLE;
 
-    hal_wifi_scanner_init(scanner);
+    return hal_wifi_scanner_init(scanner);
 }
 
 code_t wifi_scanner_start(wifi_scanner_t *scanner, 
@@ -62,5 +61,4 @@ code_t wifi_scanner_update(wifi_scanner_t *scanner) {
     return hal_wifi_scanner_update(scanner);
 }
 
-#endif // NET_WIFI
 #endif // NET_WIFI

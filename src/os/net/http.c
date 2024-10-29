@@ -6,8 +6,8 @@
 #include "t3/containers/hashtable.h"
 
 
-#if HAL_CAPS(WIFI)
 #if OS_CAPS(NET_HTTP)
+
 
 //======== HTTP_REQUEST/RESPONSE SHARED ========//
 len_t http_get_content_len(stream_t *content) {
@@ -100,9 +100,11 @@ void http_client_init(http_client_t *self) {
     http_req_init(&self->req);
     http_rsp_init(&self->rsp);
     self->impl = NULL;
+#if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_headers_received);
     event_init(&self->on_content_received);
     event_init(&self->on_req_completed);
+#endif
 
     hal_http_client_init(self);
 }
@@ -401,5 +403,4 @@ char *http_headers_print(http_headers_t *self) {
     return buf;
 }
 
-#endif
 #endif

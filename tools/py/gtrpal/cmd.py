@@ -1,12 +1,19 @@
 from typing import List, MutableMapping
+from sys import stdout
 from gtrpal.__init__ import *
 import click
 from click.testing import CliRunner
 from importlib.metadata import entry_points
 
 
+
+
 class GtrpalCommand(click.Command):
     registered_cmds = Hashtable()
+    
+    @staticmethod
+    def cli_return_mode():
+        set_log_level(LogSeverities.NONE)
     
     def __init__(self,
         name: Optional[str],
@@ -26,6 +33,8 @@ class GtrpalCommand(click.Command):
         # register_cmd(self)
     
     def invoke(self, ctx: click.Context) -> Any:
+        GtrpalCommand.cli_return_mode()
+        
         begin_section(self.name)
         # if ctx:
         #     h2(f"<[{self.name}]: invoked by {ctx.info_name} with args: {ctx.args}")
@@ -43,6 +52,20 @@ class GtrpalCommand(click.Command):
         
         return result
 
+
+class CliReturnCommand(GtrpalCommand):
+    """ A command that returns a single result back to the CLI
+        Logging is disabled so that the only output to stdout is the return value
+    """
+    def invoke(self, ctx: click.Context) -> Any:
+        GtrpalCommand.cli_return_mode()
+        
+        result = super().invoke(ctx)
+        
+        stdout.write(f"{result}")
+        
+        return result
+        
         
 def register_cmd(cmd: GtrpalCommand):
     GtrpalCommand.registered_cmds.add(cmd.name, cmd)

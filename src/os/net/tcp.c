@@ -4,8 +4,8 @@
 #include "t3/events.h"
 
 
-#if HAL_CAPS(WIFI)
 #if OS_CAPS(NET_TCP)
+
 
 __attribute__((weak)) code_t hal_tcp_conn_init(tcp_conn_t *self) {
     return CODE_SUCCESS;
@@ -112,5 +112,4 @@ void tcp_conn_set_state(tcp_conn_t *conn, tcp_conn_state_t state) {
     event_emit(&conn->on_state_changed, conn, &prev_state);
 }
 
-#endif
 #endif

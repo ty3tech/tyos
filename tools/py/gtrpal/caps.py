@@ -13,7 +13,6 @@ class CapRef:
         self.line = line
         self.line_num = line_num
         self.symbol = cap.symbol
-        cap.refs.append(self)
     
     def __str__(self):
         return f"{self.symbol} at {self.file.relative}::{self.line_num}"
@@ -155,74 +154,6 @@ def load_caps_in():
     
     return caps
 
-    
-
-# def find_caps_refs(caps=None):
-#     caps = caps if caps else load_caps_in()
-#     verbose(f"Searching for caps refs...")
-#     root_dir = path(GTRPAL_SRC_DIR, root_dir=GTRPAL_SRC_DIR)
-    
-#     ignore_dirs = [
-#         "lib",
-#         "ports/esp32/compilers", 
-#         "ports/esp32/sdk", 
-#         "ports/esp32/sdk_tools", 
-#         "ports/esp32/svd", 
-#         "ports/rp2", 
-#         "ports/stm32", 
-#         "ports/avr8"
-#     ]
-    
-#     # \([A-Z_]*\)
-#     for file, depth in root_dir.walk(ignore=ignore_dirs, include=[".c", ".h"]):
-#         indent_to(depth)
-#         verbose(f"Searching for caps in '{file}'")
-#         line_num = 1
-#         regx = r"\((.*)\)"
-#         for line in file.read_lines():
-#             try:
-#                 if line.startswith("#if HAL_CAPS"):
-#                     # match = re.match(regx, "#if HAL_CAPS(CORE, TEST, EVENT)\n")
-#                     # find = re.findall(regx, "#if HAL_CAPS(CORE, TEST, EVENT)\n")[0].replace(" ", "").split(",")
-#                     find = re.findall(regx, line)[0].replace(" ", "").split(",")
-#                     for c in find:
-#                         cap = first(caps.hal, lambda cap: cap.name == c)
-                        
-#                         if not cap:
-#                         #     verbose(f"{cap.add_ref(file, line, line_num)}")
-#                         # else:
-#                             error(f"HAL_CAPS '{c}' not found at '{file} {line_num}:1'")
-#                 elif line.startswith("#if SYS_CAPS"):
-#                     find = re.findall(regx, line)[0].replace(" ", "").split(",")
-#                     for c in find:
-#                         cap = first(caps.sys, lambda cap: f"{cap.parent}_{cap.name}" == c)
-                        
-#                         if not cap:
-#                         #     verbose(f"{cap.add_ref(file, line, line_num)}")
-#                         # else:
-#                             error(f"SYS_CAPS '{c}' not found at '{file} {line_num}:1'")
-#                 elif line.startswith("#if CAPS"):
-#                     find = re.findall(regx, line)[0].replace(" ", "").split(",")
-#                     sys_grp = find[0]
-#                     for c in find[1:]:
-#                         sysCap = first(caps.sys, lambda cap: cap.parent == sys_grp and cap.name == c)
-#                         halCap = first(caps.hal, lambda cap: cap.name == c)
-                        
-#                         if not sysCap:
-#                         #     log(f"{sysCap.add_ref(file, line, line_num)}")
-#                         # else:
-#                             error(f"SYS_CAPS '{sys_grp}', '{c}' not found at '{file} {line_num}:1'")
-                            
-#                         if not halCap:
-#                         #     log(f"{halCap.add_ref(file, line, line_num)}")
-#                         # else:
-#                             error(f"HAL_CAPS '{c}' not found at '{file} {line_num}:1'")
-#             except Exception as ex:
-#                 error(f"error parsing caps at {file.relative} {line_num}:1", ex)
-                    
-#             line_num += 1
-    
-#     indent_to(0)
 
 
 async def find_caps_refs_async(caps: Caps | None=None):
@@ -412,8 +343,11 @@ async def gen_caps_out_cmake(caps=None):
     
     for cap in caps.all:
         if cap.reqs:
-            caps_out_txt += f"set(REQS_{cap.full_name} {reduce(lambda r: f" {r}", cap.reqs_list)})\n"
-            # caps_out_txt += f"set_property(GLOBAL APPEND PROPERTY REQS_{cap.full_name} {reduce(lambda r: f" {r}", cap.reqs_list)})\n"
+            if len(cap.reqs_list) < 1:
+                error(f"Cap '{cap.symbol}' has reqs but no reqs_list")
+            else:
+                req_string = " ".join(cap.reqs_list) if len(cap.reqs_list) > 0 else ""
+                caps_out_txt += f"set(REQS_{cap.full_name} {req_string})\n"
     
     CAPS_OUT_CMAKE.write(caps_out_txt)
 
