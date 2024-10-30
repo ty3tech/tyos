@@ -12,7 +12,7 @@
 static void __start_wifi_scan(void *state);
 
 
-static wifi_scanner_t __wifi_scanner;
+static wifi_ap_scanner_t __wifi_scanner;
 static wifi_client_t __wifi_client;
 static tcp_conn_t __conn;
 static http_client_t __http_client;
@@ -65,7 +65,7 @@ static void __join_wifi_ap(wifi_access_point_t *ap) {
     os_clear_timed_funcs();
 
     if (__wifi_scanner.state == WIFI_AP_SCAN_STATE_SCANNING) {
-        wifi_scanner_stop(&__wifi_scanner);
+        wifi_ap_scanner_stop(&__wifi_scanner);
     }
 
     str_t pwd = str(WIFI_PWD);
@@ -92,7 +92,7 @@ static void __print_scan_result(wifi_access_point_t *ap) {
     }
 }
 
-static void __on_wifi_scan_result(wifi_scanner_t *scanner, wifi_access_point_t result) {
+static void __on_wifi_scan_result(wifi_ap_scanner_t *scanner, wifi_access_point_t result) {
     __last_result = result;
     if (scanner->config.update_mode != WIFI_UPDATE_MODE_IRQ) {
         // safe to log in polling mode as we are on the main thread
@@ -103,13 +103,13 @@ static void __on_wifi_scan_result(wifi_scanner_t *scanner, wifi_access_point_t r
 }
 
 static void *__wifi_scan_result_handler(event_t *event, void *sender, void *args, void *state) {
-    wifi_scanner_t *scanner = sender;
+    wifi_ap_scanner_t *scanner = sender;
     wifi_access_point_t *result = args;
     __on_wifi_scan_result(sender, *result);
     return NULL;
 }
 
-static void __on_wifi_scan_finished(wifi_scanner_t *scanner) {
+static void __on_wifi_scan_finished(wifi_ap_scanner_t *scanner) {
     if (__wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTED ||
         __wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTING) {
         debug("scan finished, restarting in 5 seconds");
@@ -118,7 +118,7 @@ static void __on_wifi_scan_finished(wifi_scanner_t *scanner) {
 }
 
 static void *__wifi_scan_finished_handler(event_t *event, void *sender, void *args, void *state) {
-    wifi_scanner_t *scanner = sender;
+    wifi_ap_scanner_t *scanner = sender;
     __on_wifi_scan_finished(scanner);
     return NULL;
 }
@@ -126,9 +126,9 @@ static void *__wifi_scan_finished_handler(event_t *event, void *sender, void *ar
 static void __start_wifi_scan(void *state) {
     info("starting wifi scan");
 #if OS_CAPS(CORE_EVENTS)
-    code_t result = wifi_scanner_start(&__wifi_scanner);
+    code_t result = wifi_ap_scanner_start(&__wifi_scanner);
 #else
-    code_t result = wifi_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
+    code_t result = wifi_ap_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
 #endif
     if (result != CODE_SUCCESS) {
         error(result, "failed to start wifi scan");
@@ -249,7 +249,7 @@ code_t wifi_init() {
     event_subscribe(&__http_client.on_req_completed, __on_http_req_completed, NULL);
 
 
-    wifi_scanner_init(&__wifi_scanner);
+    wifi_ap_scanner_init(&__wifi_scanner);
     event_subscribe(&__wifi_scanner.on_scan_result, __wifi_scan_result_handler, NULL);
     event_subscribe(&__wifi_scanner.on_scan_finished, __wifi_scan_finished_handler, NULL);
     __wifi_scanner.config.scan_type = WIFI_AP_SCAN_TYPE_ACTIVE;
@@ -292,7 +292,7 @@ code_t wifi_update() {
     sensor_update(&wifi_module.motion_sensor);
 
     if (__wifi_scanner.state > WIFI_AP_SCAN_STATE_IDLE) {
-        wifi_scanner_update(&__wifi_scanner);
+        wifi_ap_scanner_update(&__wifi_scanner);
     }
 
     if (__wifi_client.state > WIFI_CLIENT_STATE_DISCONNECTED) {

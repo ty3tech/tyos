@@ -6,11 +6,11 @@
 
 
 static wifi_scan_config_t __esp_scan_cfg = WIFI_SCAN_PARAMS_DEFAULT_CONFIG();
-static void(*__scan_result_callback)(wifi_scanner_t *scanner, wifi_access_point_t result) = NULL;
-static void(*__scan_finished_callback)(wifi_scanner_t *scanner) = NULL;
+static void(*__scan_result_callback)(wifi_ap_scanner_t *scanner, wifi_access_point_t result) = NULL;
+static void(*__scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
 static wifi_access_point_t __ap_result;
 static wifi_ap_record_t __esp_ap_result;
-static wifi_scanner_t *__active_scanner;
+static wifi_ap_scanner_t *__active_scanner;
 
 static void __wifi_event_handler(void* event_handler_arg, esp_event_base_t event_base,
     int32_t event_id, void* event_data) {
@@ -48,7 +48,7 @@ static void __translate_wifi_scan_config(wifi_ap_scan_config_t *config) {
 }
 
 
-code_t hal_wifi_scanner_init(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_init(wifi_ap_scanner_t *scanner) {
     // wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     // try_raise(esp_wifi_init(&cfg));
 
@@ -59,11 +59,11 @@ code_t hal_wifi_scanner_init(wifi_scanner_t *scanner) {
 }
 
 #if OS_CAPS(CORE_EVENTS)
-code_t hal_wifi_scanner_start(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner) {
 #else
-code_t hal_wifi_scanner_start(wifi_scanner_t *scanner, 
-    void(*on_scan_result)(wifi_scanner_t *scaner, wifi_access_point_t result), 
-    void(*on_scan_finished)(wifi_scanner_t *scanner)) {
+code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner, 
+    void(*on_scan_result)(wifi_ap_scanner_t *scaner, wifi_access_point_t result), 
+    void(*on_scan_finished)(wifi_ap_scanner_t *scanner)) {
         __scan_result_callback = on_scan_result;
         __scan_finished_callback = on_scan_finished;
 #endif
@@ -74,11 +74,11 @@ code_t hal_wifi_scanner_start(wifi_scanner_t *scanner,
     return CODE_SUCCESS;
 }
 
-code_t hal_wifi_scanner_stop(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner) {
     return hal_try(esp_wifi_scan_stop());
 }
 
-code_t hal_wifi_scanner_update(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
     uint16_t count = 1;
     wifi_access_point_t ap;
     

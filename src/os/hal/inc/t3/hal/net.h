@@ -98,19 +98,19 @@ typedef struct {
     event_t on_scan_result;
     event_t on_scan_finished;
 #endif
-} wifi_scanner_t;
+} wifi_ap_scanner_t;
 
 
-extern code_t hal_wifi_scanner_init(wifi_scanner_t *scanner);
+extern code_t hal_wifi_ap_scanner_init(wifi_ap_scanner_t *scanner);
 #if OS_CAPS(CORE_EVENTS)
-extern code_t hal_wifi_scanner_start(wifi_scanner_t *scanner);
+extern code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner);
 #else
-extern code_t hal_wifi_scanner_start(wifi_scanner_t *scanner, 
-    void(*on_scan_result)(wifi_scanner_t *scaner, wifi_access_point_t result), 
-    void(*on_scan_finished)(wifi_scanner_t *scanner));
+extern code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner, 
+    void(*on_scan_result)(wifi_ap_scanner_t *scaner, wifi_access_point_t result), 
+    void(*on_scan_finished)(wifi_ap_scanner_t *scanner));
 #endif
-extern code_t hal_wifi_scanner_stop(wifi_scanner_t *scanner);
-extern code_t hal_wifi_scanner_update(wifi_scanner_t *scanner);
+extern code_t hal_wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner);
+extern code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner);
 
 
 

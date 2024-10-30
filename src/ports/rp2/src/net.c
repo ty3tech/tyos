@@ -54,11 +54,11 @@ code_t rp2_net_deinit() {
 
 
 //======== WIFI_SCANNER ========//
-static void(*__on_scan_result_callback)(wifi_scanner_t *scanner, wifi_access_point_t result) = NULL;
-static void(*__on_scan_finished_callback)(wifi_scanner_t *scanner) = NULL;
+static void(*__on_scan_result_callback)(wifi_ap_scanner_t *scanner, wifi_access_point_t result) = NULL;
+static void(*__on_scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
 
 static int __on_wifi_scan_result(void *env, const cyw43_ev_scan_result_t *result) {
-    wifi_scanner_t *scanner = env;
+    wifi_ap_scanner_t *scanner = env;
 
     if (scanner->state != WIFI_SCAN_STATE_SCANNING) {
         // likely in stop_requested state
@@ -67,7 +67,7 @@ static int __on_wifi_scan_result(void *env, const cyw43_ev_scan_result_t *result
 
     if (__on_scan_result_callback == NULL) {
         error(CODE_INVALID_STATE, "no scan result callback set");
-        hal_wifi_scanner_stop(scanner);
+        hal_wifi_ap_scanner_stop(scanner);
         return ERR_ABRT;
     }
     
@@ -85,7 +85,7 @@ static int __on_wifi_scan_result(void *env, const cyw43_ev_scan_result_t *result
     return ERR_OK;
 }
 
-static void __on_scan_finished(wifi_scanner_t *scanner) {
+static void __on_scan_finished(wifi_ap_scanner_t *scanner) {
     __on_scan_result_callback = NULL;
     scanner->state = WIFI_SCAN_STATE_IDLE;
 
@@ -119,7 +119,7 @@ static unsigned __get_auth_mode(wifi_auth_caps_t auth_caps) {
     }
 }
 
-code_t hal_wifi_scanner_init(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_init(wifi_ap_scanner_t *scanner) {
     scanner->impl = &cyw43_state;
 
 #if PICO_CYW43_ARCH_POLL
@@ -130,10 +130,10 @@ code_t hal_wifi_scanner_init(wifi_scanner_t *scanner) {
     return CODE_SUCCESS;
 }
 
-code_t hal_wifi_scanner_start(wifi_scanner_t *scanner, 
-    void(*on_scan_result)(wifi_scanner_t *scanner, wifi_access_point_t result),
-    void(*on_scan_finished)(wifi_scanner_t *scanner)) {
-    hal_wifi_scanner_update(scanner);
+code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner, 
+    void(*on_scan_result)(wifi_ap_scanner_t *scanner, wifi_access_point_t result),
+    void(*on_scan_finished)(wifi_ap_scanner_t *scanner)) {
+    hal_wifi_ap_scanner_update(scanner);
     
     if (scanner->state == WIFI_SCAN_STATE_IDLE || scanner->state == WIFI_SCAN_STATE_START_REQUESTED) {
         __on_scan_result_callback = on_scan_result;
@@ -159,7 +159,7 @@ code_t hal_wifi_scanner_start(wifi_scanner_t *scanner,
     }
 }
 
-code_t hal_wifi_scanner_update(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
     if (scanner == NULL) {
         return error(CODE_NULL_REF, "scanner is NULL");
     }
@@ -179,7 +179,7 @@ code_t hal_wifi_scanner_update(wifi_scanner_t *scanner) {
         __on_scan_finished(scanner);
     } else if (is_scan_in_progress && !was_scan_in_progress && scanner->state != WIFI_SCAN_STATE_STOP_REQUESTED) {
         scanner->state = WIFI_SCAN_STATE_SCANNING;
-        return error(CODE_INVALID_STATE, "wifi scan started without hal_wifi_scanner_start");
+        return error(CODE_INVALID_STATE, "wifi scan started without hal_wifi_ap_scanner_start");
     }
 
     if (scanner->state == WIFI_SCAN_STATE_STOP_REQUESTED && !is_scan_in_progress) {
@@ -190,7 +190,7 @@ code_t hal_wifi_scanner_update(wifi_scanner_t *scanner) {
     return CODE_SUCCESS;
 }
 
-code_t hal_wifi_scanner_stop(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner) {
     // not sure if explicit cancelation is possible?
 
     // cannot null out callback until scan is hw complete or will throw hard_fault
