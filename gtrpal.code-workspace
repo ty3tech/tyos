@@ -105,7 +105,9 @@
 			"wifi_client.h": "c",
 			"tcp.h": "c",
 			"condition_variable": "cpp",
-			"sdkconfig.h": "c"
+			"sdkconfig.h": "c",
+			"http_client.h": "c",
+			"esp_wifi.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

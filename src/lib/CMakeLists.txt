@@ -12,4 +12,6 @@ t3_add_subdirectory(spectrum)
 # t3_add_subdirectory(ctftbx)
 # t3_add_subdirectory(stftbx)
 
+# t3_add_subdirectory(lwip)
+
 endsection()
