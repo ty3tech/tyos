@@ -48,6 +48,7 @@ list(APPEND COMPONENTS
     spi_flash
     esp_driver_gptimer
     esp_timer
+    esp_event
 )
 
 

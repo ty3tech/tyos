@@ -176,15 +176,17 @@ venv_deactivate () {
 
 venv_activate () {
     if [[ -n "$VIRTUAL_ENV" ]]; then
-        error "a venv is already active, it must be deactivated before activating another"
+        log "venv $VIRTUAL_ENV is already active, it must be deactivated before activating another"
         # if [ "${1:-}" = "deactivate" ] ; then
         #     venv_deactivate
         # else
         #     error "a venv is already active, it must be deactivated before activating another"
         # fi
-    fi
-    log "activating py venv $GTRPAL_DIR/.venv"
-    source "$GTRPAL_DIR"/.venv/bin/activate
+    else
+        log "activating py venv $GTRPAL_DIR/.venv"
+        source "$GTRPAL_DIR"/.venv/bin/activate
 
-    log "PATH=$PATH"
+        log "PATH=$PATH"
+    fi
+    
 }

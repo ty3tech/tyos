@@ -206,7 +206,18 @@ WEAK char *hal_code_to_string(int native_code) {
     return __code_to_string_buf;
 }
 
-WEAK void hal_check_error(code_t result, int native_err, const char *file, int line, const char *function, const char *expression) {
+code_t _try_os(code_t os_code, const char *file, int line, const char *function, const char *expression) {
+    return hal_check_error(os_code, hal_sys_translate_os_code(os_code), false, NULL, 
+        file, line, function, expression);
+}
+
+code_t _try_hal(int hal_code, const char *file, int line, const char *function, const char *expression) {
+    return hal_check_error(hal_sys_translate_native_code(hal_code), hal_code, false, NULL, 
+        file, line, function, expression);
+}
+
+WEAK code_t hal_check_error(code_t result, int native_err, bool panic_on_err, catch_t catch, const char *file, int line, 
+    const char *function, const char *expression) {
     if (FAILURE) {
         printf("hal_check_error failed, code: 0x%x", result);
     #ifdef CONFIG_ESP_ERR_TO_NAME_LOOKUP
@@ -214,9 +225,16 @@ WEAK void hal_check_error(code_t result, int native_err, const char *file, int l
     #endif //CONFIG_ESP_ERR_TO_NAME_LOOKUP
         printf(" at %p\n", __builtin_return_address(0));
         printf("file: \"%s\" line %d\nfunc: %s\nexpression: %s\n", file, line, function, expression);
-        hal_panic("hal_check_error failed, os_code=0x%x (%s), native_code=0x$x (%s)", result, 
-            code_to_string(result), native_err, hal_code_to_string(native_err));
+        if (panic_on_err) {
+            hal_panic("hal_check_error failed, os_code=0x%x (%s), native_code=0x$x (%s)", result, 
+                code_to_string(result), native_err, hal_code_to_string(native_err));
+        } else {
+            error(result, "hal_check_error failed, os_code=0x%x (%s), native_code=0x$x (%s)", result, 
+                code_to_string(result), native_err, hal_code_to_string(native_err));
+        }
     }
+
+    return result;
 }
 
 WEAK void hal_panic(const char *msg, ...) {

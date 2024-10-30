@@ -1,11 +1,14 @@
 #include "t3/esp32/sys.h"
+#include "t3/esp32/net.h"
 #include "esp_chip_info.h"
 #include "esp_flash.h"
 #include "esp_system.h"
 #include "esp_err.h"
+#include "esp_event.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/projdefs.h"
+
 
 code_t hal_sys_translate_result_code(int result) {
     // src/ports/esp32/sdk/components/freertos/FreeRTOS-Kernel/include/freertos/projdefs.h
@@ -120,9 +123,15 @@ code_t hal_sys_translate_result_code(int result) {
     }
 }
 
-
+code_t esp32_translate_result_code(esp_err_t result) {
+    return hal_sys_translate_result_code(result);
+}
 
 code_t hal_sys_init() {
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    
+    t3_esp32_init_networking();
+    
     // TODO: startup, init periphs, clocks, etc.
     return CODE_SUCCESS;
 }

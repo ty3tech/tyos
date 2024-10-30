@@ -20,6 +20,8 @@
 //======== WIFI_GENERAL =========//
 typedef unsigned short net_port_t;
 typedef unsigned int ipv4_addr_t;
+typedef uint8_t wifi_channel_t;
+
 
 #define IP_ADDR_EMPTY 0
 
@@ -30,6 +32,7 @@ typedef unsigned int ipv4_addr_t;
 typedef enum {
     WIFI_UPDATE_MODE_IRQ = 0,
     WIFI_UPDATE_MODE_POLL = 1,
+    WIFI_UPDATE_MODE_BLOCK = 2,
 } wifi_update_mode_t;
 
 typedef enum { ///< wifi auth mode \ref CYW43_AUTH_
@@ -45,22 +48,38 @@ typedef char wifi_ssid_t[32];
 typedef char wifi_password_t[64];
 
 typedef enum {
-    WIFI_SCAN_STATE_IDLE = 0,
-    WIFI_SCAN_STATE_START_REQUESTED = 1,
-    WIFI_SCAN_STATE_SCANNING = 2,
-    WIFI_SCAN_STATE_STOP_REQUESTED = 3,
-} wifi_scan_state_t;
+    WIFI_AP_SCAN_STATE_IDLE = 0,
+    WIFI_AP_SCAN_STATE_START_REQUESTED = 1,
+    WIFI_AP_SCAN_STATE_SCANNING = 2,
+    WIFI_AP_SCAN_STATE_STOP_REQUESTED = 3,
+} wifi_ap_scan_state_t;
 
 typedef enum {
-    WIFI_SCAN_TYPE_ACTIVE = 0,
-    WIFI_SCAN_TYPE_PASSIVE = 1,
-} wifi_scan_type_t;
+    WIFI_AP_SCAN_TYPE_ACTIVE = 0,
+    WIFI_AP_SCAN_TYPE_PASSIVE = 1,
+} wifi_ap_scan_type_t;
 
 typedef struct {
-    wifi_scan_type_t scan_type;
+    wifi_ap_scan_type_t scan_type;
     str_t ssid;
     wifi_update_mode_t update_mode;
-} wifi_scan_config_t;
+    bool show_hidden;
+    wifi_channel_t channel;
+} wifi_ap_scan_config_t;
+
+#if HAL_CAPS(IRQ)
+#define WIFI_AP_SCAN_CONFIG_DEFAULT() (wifi_ap_scan_config_t){ \
+    .scan_type = WIFI_AP_SCAN_TYPE_ACTIVE, \
+    .ssid = EMPTY_STR, \
+    .update_mode = WIFI_UPDATE_MODE_IRQ, \
+}
+#else
+#define WIFI_AP_SCAN_CONFIG_DEFAULT() (wifi_ap_scan_config_t){ \
+    .scan_type = WIFI_AP_SCAN_TYPE_ACTIVE, \
+    .ssid = EMPTY_STR, \
+    .update_mode = WIFI_UPDATE_MODE_POLL, \
+}
+#endif
 
 typedef struct {
     unsigned char bssid[6];   ///< access point mac address
@@ -68,19 +87,28 @@ typedef struct {
     unsigned short channel;   ///< wifi channel
     wifi_auth_caps_t auth_caps;  ///< wifi auth mode \ref CYW43_AUTH_
     unsigned short rssi;       ///< signal strength
+    impl_t impl;
 } wifi_access_point_t;
 
 typedef struct {
-    wifi_scan_config_t config;
-    wifi_scan_state_t state;
+    wifi_ap_scan_config_t config;
+    wifi_ap_scan_state_t state;
     void *impl; 
+#if OS_CAPS(CORE_EVENTS)
+    event_t on_scan_result;
+    event_t on_scan_finished;
+#endif
 } wifi_scanner_t;
 
 
 extern code_t hal_wifi_scanner_init(wifi_scanner_t *scanner);
+#if OS_CAPS(CORE_EVENTS)
+extern code_t hal_wifi_scanner_start(wifi_scanner_t *scanner);
+#else
 extern code_t hal_wifi_scanner_start(wifi_scanner_t *scanner, 
     void(*on_scan_result)(wifi_scanner_t *scaner, wifi_access_point_t result), 
     void(*on_scan_finished)(wifi_scanner_t *scanner));
+#endif
 extern code_t hal_wifi_scanner_stop(wifi_scanner_t *scanner);
 extern code_t hal_wifi_scanner_update(wifi_scanner_t *scanner);
 

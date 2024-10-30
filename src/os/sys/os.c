@@ -300,25 +300,25 @@ static int __catch(jmp_buf jmp) {
     }
 }
 
-__attribute__((weak)) bool try(code_t code) {
-    return try_catch(&__catch, code);
-}
+// __attribute__((weak)) bool try(code_t code) {
+//     return try_catch(&__catch, code);
+// }
 
-__attribute__((weak)) bool try_catch(ex_handler_t catch, code_t code) {
-    if (catch(ex_main) == 0) {
-        if (code < CODE_SUCCESS) {
-            // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
-            // error(code, "received non-success code: %i", code);
-            longjmp(ex_main, code);
-            return false;
-        } else if (code > CODE_SUCCESS) {
-            info("received non-failure code: %i", code);
-        }
-        return true;
-    } else {
-        return false;
-    }
-}
+// __attribute__((weak)) bool try_catch(ex_handler_t catch, code_t code) {
+//     if (catch(ex_main) == 0) {
+//         if (code < CODE_SUCCESS) {
+//             // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
+//             // error(code, "received non-success code: %i", code);
+//             longjmp(ex_main, code);
+//             return false;
+//         } else if (code > CODE_SUCCESS) {
+//             info("received non-failure code: %i", code);
+//         }
+//         return true;
+//     } else {
+//         return false;
+//     }
+// }
 
 
 
