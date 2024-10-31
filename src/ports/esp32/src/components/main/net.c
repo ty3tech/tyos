@@ -5,31 +5,118 @@
 #include "t3/hal/net.h"
 
 
-static wifi_scan_config_t __esp_scan_cfg = WIFI_SCAN_PARAMS_DEFAULT_CONFIG();
+#if OS_CAPS(CORE_EVENTS)
 static void(*__scan_result_callback)(wifi_ap_scanner_t *scanner, wifi_access_point_t result) = NULL;
 static void(*__scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
+#endif
+static wifi_scan_config_t __esp_scan_cfg = WIFI_SCAN_PARAMS_DEFAULT_CONFIG();
 static wifi_access_point_t __ap_result;
 static wifi_ap_record_t __esp_ap_result;
 static wifi_ap_scanner_t *__active_scanner;
 
 static void __wifi_event_handler(void* event_handler_arg, esp_event_base_t event_base,
     int32_t event_id, void* event_data) {
+    debug("esp32 wifi event received: %i", event_id);
+
     wifi_event_t event = (wifi_event_t)event_id;
-    if (event == WIFI_EVENT_SCAN_DONE) {
+
+    if (event == WIFI_EVENT_WIFI_READY) {
+        debug("ESP32 WIFI READY");
+    } else if (event == WIFI_EVENT_SCAN_DONE) {
+        hal_wifi_ap_scanner_update(__active_scanner);
+
+#if OS_CAPS(CORE_EVENTS)
+        if (__active_scanner != NULL) {
+            event_emit(&__active_scanner->on_scan_finished, __active_scanner, NULL);
+        }
+#else
         if (__scan_finished_callback) {
             __scan_finished_callback(NULL);
         }
+#endif
+        __active_scanner = NULL;
     } 
 }
 
 void t3_esp32_init_networking() {
     esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_event_handler, NULL, NULL);
+
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    cfg.nvs_enable = false;
+    
+    esp_err_t err = esp_wifi_init(&cfg);
+    if (err != ESP_OK) {
+        error(hal_sys_translate_native_code(err), "failed to initialize wifi: %i", err);
+        ESP_ERROR_CHECK_WITHOUT_ABORT(err);
+    }
+    // hal_try_raise(esp_wifi_init(&cfg));
+
+    debug("esp32 networking initialized");
 }
 
+static wifi_auth_caps_t __translate_wifi_authmode(wifi_auth_mode_t mode) {
+    // WIFI_AUTH_OPEN = 0,         /**< authenticate mode : open */
+    // WIFI_AUTH_WEP,              /**< authenticate mode : WEP */
+    // WIFI_AUTH_WPA_PSK,          /**< authenticate mode : WPA_PSK */
+    // WIFI_AUTH_WPA2_PSK,         /**< authenticate mode : WPA2_PSK */
+    // WIFI_AUTH_WPA_WPA2_PSK,     /**< authenticate mode : WPA_WPA2_PSK */
+    // WIFI_AUTH_ENTERPRISE,       /**< authenticate mode : WiFi EAP security */
+    // WIFI_AUTH_WPA2_ENTERPRISE = WIFI_AUTH_ENTERPRISE,  /**< authenticate mode : WiFi EAP security */
+    // WIFI_AUTH_WPA3_PSK,         /**< authenticate mode : WPA3_PSK */
+    // WIFI_AUTH_WPA2_WPA3_PSK,    /**< authenticate mode : WPA2_WPA3_PSK */
+    // WIFI_AUTH_WAPI_PSK,         /**< authenticate mode : WAPI_PSK */
+    // WIFI_AUTH_OWE,              /**< authenticate mode : OWE */
+    // WIFI_AUTH_WPA3_ENT_192,     /**< authenticate mode : WPA3_ENT_SUITE_B_192_BIT */
+    // WIFI_AUTH_WPA3_EXT_PSK,     /**< this authentication mode will yield same result as WIFI_AUTH_WPA3_PSK and not recommended to be used. It will be deprecated in future, please use WIFI_AUTH_WPA3_PSK instead. */
+    // WIFI_AUTH_WPA3_EXT_PSK_MIXED_MODE, /**< this authentication mode will yield same result as WIFI_AUTH_WPA3_PSK and not recommended to be used. It will be deprecated in future, please use WIFI_AUTH_WPA3_PSK instead.*/
+    // WIFI_AUTH_DPP,              /**< authenticate mode : DPP */
+    // WIFI_AUTH_MAX
+
+    // WIFI_AUTH_CAPS_WEP_PSK = 1,
+    // WIFI_AUTH_CAPS_WPA = 2,
+    // WIFI_AUTH_CAPS_WPA2 = 4,
+
+    switch (mode) {
+        case WIFI_AUTH_OPEN:
+            return WIFI_AUTH_CAPS_OPEN;
+        case WIFI_AUTH_WEP:
+            return WIFI_AUTH_CAPS_WEP_PSK;
+        case WIFI_AUTH_WPA_PSK:
+            return WIFI_AUTH_CAPS_WPA;
+        case WIFI_AUTH_WPA2_PSK:
+            return WIFI_AUTH_CAPS_WPA2;
+        case WIFI_AUTH_WPA_WPA2_PSK:
+            return WIFI_AUTH_CAPS_WPA | WIFI_AUTH_CAPS_WPA2;
+        case WIFI_AUTH_ENTERPRISE:
+            return WIFI_AUTH_CAPS_ENTERPRISE;
+        case WIFI_AUTH_WPA3_PSK:
+        case WIFI_AUTH_WPA3_ENT_192:
+        case WIFI_AUTH_WPA3_EXT_PSK:
+        case WIFI_AUTH_WPA3_EXT_PSK_MIXED_MODE:
+            return WIFI_AUTH_CAPS_WPA3;
+        case WIFI_AUTH_WPA2_WPA3_PSK:
+            return WIFI_AUTH_CAPS_WPA2 | WIFI_AUTH_CAPS_WPA3;
+        case WIFI_AUTH_WAPI_PSK:
+            return WIFI_AUTH_CAPS_WAPI;
+        case WIFI_AUTH_OWE:
+            return WIFI_AUTH_CAPS_OWE;
+        case WIFI_AUTH_DPP:
+            return WIFI_AUTH_CAPS_DPP;
+        default:
+            error(CODE_INVALID_ARGS, "invalid auth mode: %i", mode);
+            return WIFI_AUTH_CAPS_OPEN;
+    }
+}
+
+static void __translate_wifi_ap_record(wifi_access_point_t *ap, wifi_ap_record_t *record) {
+    ap->auth_caps = record->authmode;
+    ap->channel = record->primary;
+    ap->rssi = record->rssi;
+    ap->ssid = str((char_t*)record->ssid);
+    ap->auth_caps = __translate_wifi_authmode(record->authmode);
+}
 
 static wifi_scan_type_t __translate_scan_type(wifi_ap_scan_type_t type) {
-
-    
     switch (type) {
         case WIFI_AP_SCAN_TYPE_ACTIVE:
             return WIFI_SCAN_TYPE_ACTIVE;
@@ -71,22 +158,42 @@ code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner,
 
     hal_try_fail(esp_wifi_scan_start(&__esp_scan_cfg, scanner->config.update_mode == WIFI_UPDATE_MODE_BLOCK));
 
+    __active_scanner = scanner;
+
     return CODE_SUCCESS;
 }
 
 code_t hal_wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner) {
-    return hal_try(esp_wifi_scan_stop());
+    if (scanner != __active_scanner) {
+        return error(CODE_INVALID_ARGS, "scanner is not active");
+    }
+
+    hal_if_try(esp_wifi_scan_stop()) {
+        __active_scanner = NULL;
+    }
+
+    return _os_code;
 }
 
 code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
-    uint16_t count = 1;
-    wifi_access_point_t ap;
-    
-    wifi_ap_record_t esp_ap;
-    hal_try_fail(esp_wifi_scan_get_ap_records(&count, &__esp_ap_result));
+    // if no active scanner, grab all results to clear the scan list from mem
+    // otherwise, grab one at a time
+    uint16_t count = __active_scanner != NULL ? 1 : 1000;
+    esp_err_t err = esp_wifi_scan_get_ap_records(&count, &__esp_ap_result);
 
-    if (count == 1) {
-        
+    if (err == ESP_ERR_WIFI_NOT_INIT) {
+        return error(CODE_INVALID_STATE, "wifi not initialized");
+    } 
+    
+    if (__active_scanner != NULL && count == 1) {
+        __translate_wifi_ap_record(&__ap_result, &__esp_ap_result);
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&scanner->on_scan_result, scanner, &__ap_result);
+#else
+        if (__scan_result_callback != NULL) {
+            __scan_result_callback(scanner, __ap_result);
+        }
+#endif
     }
     
     return CODE_SUCCESS;

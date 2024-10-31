@@ -40,6 +40,12 @@ typedef enum { ///< wifi auth mode \ref CYW43_AUTH_
     WIFI_AUTH_CAPS_WEP_PSK = 1,
     WIFI_AUTH_CAPS_WPA = 2,
     WIFI_AUTH_CAPS_WPA2 = 4,
+    WIFI_AUTH_CAPS_WPA3 = 8,
+    WIFI_AUTH_CAPS_ENTERPRISE = 16,
+    WIFI_AUTH_CAPS_WAPI = 32,
+    WIFI_AUTH_CAPS_OWE = 64,
+    WIFI_AUTH_CAPS_DPP = 128,
+    WIFI_AUTH_CAPS_MAX = 256,
 } wifi_auth_caps_t;
 
 
@@ -216,12 +222,12 @@ typedef enum {
 
 typedef struct {
     net_scheme_t scheme;
-    char *host;
+    char_t *host;
     ipv4_addr_t ip4_addr;
     net_port_t port;
-    char *path;
-    char *query;
-    char *fragment;
+    char_t *path;
+    char_t *query;
+    char_t *fragment;
 } url_t;
 
 typedef unsigned int http_response_code_t;

@@ -178,6 +178,8 @@ typedef void* impl_t;
 typedef unsigned char inst_num_t;
 typedef unsigned char priority_t;
 
+typedef char char_t;
+
 
 
 // time
@@ -205,6 +207,7 @@ typedef unsigned short str_dbl_t;
 typedef enum {
     // failure codes
     __CODE_ERROR_END =  -100,
+    CODE_PANIC,
     CODE_NULL_REF,
     CODE_NOT_FOUND,
     CODE_INVALID_TYPE,

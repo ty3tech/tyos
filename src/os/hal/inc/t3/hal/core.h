@@ -59,6 +59,6 @@ typedef struct {
 
 
 
-extern code_t hal_check_error(code_t code, int native_err, bool panic_on_err, catch_t catch, const char *file, 
-    int line, const char *function, const char *expression);
-extern char *hal_code_to_string(int native_code);
+extern code_t hal_check_error(code_t code, int native_err, bool panic_on_err, catch_t catch, 
+    void *stack_ptr, const char_t *file, int line, const char_t *function, const char_t *expression);
+extern const char_t *hal_code_to_string(int native_code);

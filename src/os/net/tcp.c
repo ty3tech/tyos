@@ -83,7 +83,7 @@ void tcp_conn_init(tcp_conn_t *self) {
     hal_tcp_conn_init(self);
 }
 
-code_t tcp_conn_connect_to(tcp_conn_t *self, const char *ip_or_hostname, net_port_t port) {
+code_t tcp_conn_connect_to(tcp_conn_t *self, char_t *ip_or_hostname, net_port_t port) {
     self->ip_or_hostname = str(ip_or_hostname);
     self->remote_port = port;
     return hal_tcp_conn_connect(self);

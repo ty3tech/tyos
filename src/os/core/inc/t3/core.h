@@ -48,16 +48,18 @@ __decl_initializer__(hal_logging);
 void idgen_init(idgen_t *self, id32_t start_id);
 id32_t idgen_next(idgen_t *self);
 
-code_t strla(str_t *self, const char *text, str_len_t len);
-str_t strl(const char *text, str_len_t len);
-code_t stra(str_t *self, const char *text);
-str_t str(const char *text);
-len_t strsize(const char *str);
-char *strclone(const char *src);
-bool strempty(const char *str);
+code_t strla(str_t *self, char_t *text, str_len_t len);
+str_t strl(char_t *text, str_len_t len);
+code_t stra(str_t *self, char_t *text);
+str_t str(char_t *text);
+len_t strsize(char_t *str);
+char_t *strclone(char_t *src);
+bool strempty(char_t *str);
 void str_dispose(str_t *str);
 
 void __print_allocs_summary();
 void mem_update_frame(frame_t frame);
 len_t mem_available();
 void mem_set_def_allocator(const allocator_t *allocator);
+
+void panic(char *msg, ...);

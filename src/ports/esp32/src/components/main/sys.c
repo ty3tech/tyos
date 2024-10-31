@@ -10,7 +10,24 @@
 #include "freertos/projdefs.h"
 
 
-code_t hal_sys_translate_result_code(int result) {
+int hal_sys_translate_os_code(code_t os_code) {
+    switch (os_code) {
+        case CODE_SUCCESS:
+            return ESP_OK;
+        case CODE_OUT_OF_MEMORY:
+            return ESP_ERR_NO_MEM;
+        case CODE_TIMEOUT:
+            return ESP_ERR_TIMEOUT;
+        default:
+            return ESP_FAIL;
+    }
+}
+
+const char_t *hal_code_to_string(int native_code) {
+    return esp_err_to_name((esp_err_t)native_code);
+}
+
+code_t hal_sys_translate_native_code(int native_code) {
     // src/ports/esp32/sdk/components/freertos/FreeRTOS-Kernel/include/freertos/projdefs.h
 
     // #define pdFALSE                                  ( ( BaseType_t ) 0 )
@@ -106,11 +123,12 @@ code_t hal_sys_translate_result_code(int result) {
     // #define ESP_ERR_HW_CRYPTO_BASE      0xc000  /*!< Starting number of HW cryptography module error codes */
     // #define ESP_ERR_MEMPROT_BASE        0xd000  /*!< Starting number of Memory Protection API error codes */
 
+    // ESP_ERROR_CHECK()
+    // _esp_error_check_failed
 
 
-    switch (result) {
-        case ESP_OK:
-        case pdPASS:
+    switch (native_code) {
+        case ESP_OK || pdFREERTOS_ERRNO_NONE:
             return CODE_SUCCESS;
         case ESP_ERR_NO_MEM:
         case pdFREERTOS_ERRNO_ENOMEM:
@@ -121,10 +139,6 @@ code_t hal_sys_translate_result_code(int result) {
         default:
             return CODE_ERROR;
     }
-}
-
-code_t esp32_translate_result_code(esp_err_t result) {
-    return hal_sys_translate_result_code(result);
 }
 
 code_t hal_sys_init() {
@@ -176,7 +190,6 @@ void hal_sys_print_info() {
 
 }
 
-void hal_panic(const char *msg, ...) {
-    printf("Panic: %s\ncalling abort();", msg);
+void hal_panic() {
     abort();
 }

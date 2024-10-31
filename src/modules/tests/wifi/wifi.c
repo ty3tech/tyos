@@ -9,7 +9,9 @@
 #define TIMED_FUNC_DELAY_SEC 3
 
 
+#if TEST_ENABLE_AP_SCAN
 static void __start_wifi_scan(void *state);
+#endif
 
 
 static wifi_ap_scanner_t __wifi_scanner;
@@ -22,7 +24,7 @@ id32_t __restart_func_id = 0;
 
 
 
-
+#if TEST_ENABLE_HTTP_CLIENT
 
 //======== HTTP_CLIENT ========//
 static void __make_http_req(void *state) {
@@ -56,11 +58,13 @@ static void *__on_http_req_completed(event_t *event, void *sender, void *args, v
     return NULL;
 }
 
+#endif
 
 
-
+#if TEST_ENABLE_AP_SCAN
 
 //======== WIFI_SCANNER/CLIENT ========//
+#if TEST_ENABLE_WIFI_CLIENT
 static void __join_wifi_ap(wifi_access_point_t *ap) {
     os_clear_timed_funcs();
 
@@ -77,6 +81,7 @@ static void __join_wifi_ap(wifi_access_point_t *ap) {
         __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
     }
 }
+#endif
 
 static void __print_scan_result(wifi_access_point_t *ap) {
     debug("[scan result] ssid: %s rssi: %4d chan: %3d mac: %02x:%02x:%02x:%02x:%02x:%02x sec: %u",
@@ -85,11 +90,13 @@ static void __print_scan_result(wifi_access_point_t *ap) {
         ap->bssid[3], ap->bssid[4], ap->bssid[5],
         ap->auth_caps);
 
+#if TEST_ENABLE_WIFI_CLIENT
     if (!strcmp(ap->ssid.text, WIFI_SSID)) {
         debug("found whatamesh network, connecting...");
 
         __join_wifi_ap(ap);
     }
+#endif
 }
 
 static void __on_wifi_scan_result(wifi_ap_scanner_t *scanner, wifi_access_point_t result) {
@@ -136,6 +143,10 @@ static void __start_wifi_scan(void *state) {
     }
 }
 
+#endif
+
+#if TEST_ENABLE_WIFI_CLIENT
+
 static void *__wifi_client_connected(event_t *event, void *sender, void *args, void *state) {
     wifi_client_t *client = sender;
     debug("wifi client connected!");
@@ -160,8 +171,10 @@ static void *__wifi_client_reconnect(event_t *event, void *sender, void *args, v
 }
 
 
+#endif
 
 
+#if TEST_ENABLE_TCP_CLIENT
 
 //======== TCP_CONNECTION ========//
 static void __start_tcp_connection(void *state) {
@@ -193,7 +206,7 @@ static void *__tcp_conn_connected(event_t *event, void *sender, void *args, void
     return NULL;
 }
 
-
+#endif
 
 
 
@@ -203,6 +216,7 @@ static void *__init_syscomm() {
     return NULL;
 }
 
+#if TEST_ENABLE_MOTION_SENSOR
 static void *__motion_sensor_activated(event_t *event, void *sender, void *args, void *state) {
     sensor_t *sensor = args;
     debug("sensor activated!");
@@ -214,10 +228,13 @@ static void *__motion_sensor_deactivated(event_t *event, void *sender, void *arg
     debug("sensor deactivated!");
     return NULL;
 }
+#endif
 
 code_t wifi_init() {
-    debug("initializing sensors");
+    __init_syscomm();
 
+#if TEST_ENABLE_MOTION_SENSOR
+    debug("initializing sensors");
     sensor_config_t config = {
         .trigger_pin = board_claim_pin(sys.board, 15),
         .deactivate_delay = to_ticks(1, TIME_PREC_S)
@@ -225,35 +242,39 @@ code_t wifi_init() {
     sensor_init(&wifi_module.motion_sensor, config);
     event_subscribe(&wifi_module.motion_sensor.on_activated, &__motion_sensor_activated, NULL);
     event_subscribe(&wifi_module.motion_sensor.on_deactivated, &__motion_sensor_deactivated, NULL);
+#endif
 
-    __init_syscomm();
-
-
+#if TEST_ENABLE_WIFI_CLIENT
     debug("initializing network components");
     wifi_client_init(&__wifi_client);
     event_subscribe(&__wifi_client.on_connected, __wifi_client_connected, NULL);
     event_subscribe(&__wifi_client.on_disconnected, __wifi_client_reconnect, NULL);
     event_subscribe(&__wifi_client.on_failure, __wifi_client_reconnect, NULL);
+#endif
 
-
+#if TEST_ENABLE_TCP_CLIENT
     tcp_conn_init(&__conn);
     event_subscribe(&__conn.on_state_changed, __tcp_conn_state_changed, NULL);
     event_subscribe(&__conn.on_connected, __tcp_conn_connected, NULL);
+#endif
 
 
+#if TEST_ENABLE_HTTP_CLIENT
     http_client_init(&__http_client);
     http_header_set(&__http_client.req.headers, "Authorization", "Bearer "HA_API_TOKEN);
     http_header_set(&__http_client.req.headers, "Content-Type", "application/json");
     event_subscribe(&__http_client.on_headers_received, __on_http_headers_received, NULL);
     event_subscribe(&__http_client.on_content_received, __on_http_content_received, NULL);
     event_subscribe(&__http_client.on_req_completed, __on_http_req_completed, NULL);
+#endif
 
-
+#if TEST_ENABLE_AP_SCAN
     wifi_ap_scanner_init(&__wifi_scanner);
     event_subscribe(&__wifi_scanner.on_scan_result, __wifi_scan_result_handler, NULL);
     event_subscribe(&__wifi_scanner.on_scan_finished, __wifi_scan_finished_handler, NULL);
     __wifi_scanner.config.scan_type = WIFI_AP_SCAN_TYPE_ACTIVE;
     __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
+#endif
 
     // irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, 15);
     // actor_queue_t *queue;
@@ -274,8 +295,13 @@ code_t wifi_get_streams(stream_t **send, stream_t **recv) {
 code_t wifi_start() {
     
 
-    // __start_wifi_scan(&__wifi_scanner);
+#if TEST_ENABLE_WIFI_CLIENT && !TEST_ENABLE_AP_SCAN
     __wifi_client_connect();
+#elif TEST_ENABLE_AP_SCAN
+    __start_wifi_scan(&__wifi_scanner);
+#else
+#error "no wifi test enabled"
+#endif
     // TODO: called on first frame when the module should start functioning
 
 
@@ -284,28 +310,36 @@ code_t wifi_start() {
 
 code_t wifi_update() {
     // TODO: called every frame while the module is still running
+#if TEST_ENABLE_MOTION_SENSOR
+    sensor_update(&wifi_module.motion_sensor);
+#endif
+
+#if TEST_ENABLE_AP_SCAN
     if (__new_result) {
         __new_result = false;
         __print_scan_result(&__last_result);
     }
 
-    sensor_update(&wifi_module.motion_sensor);
-
     if (__wifi_scanner.state > WIFI_AP_SCAN_STATE_IDLE) {
         wifi_ap_scanner_update(&__wifi_scanner);
     }
+#endif
 
-    if (__wifi_client.state > WIFI_CLIENT_STATE_DISCONNECTED) {
-        wifi_client_update(&__wifi_client);
-    }
-
+#if TEST_ENABLE_TCP_CLIENT
     if (__conn.state > TCP_CONN_STATE_DISCONNECTED) {
         tcp_conn_update(&__conn);
+    }
+#endif
+
+#if TEST_ENABLE_WIFI_CLIENT
+    if (__wifi_client.state > WIFI_CLIENT_STATE_DISCONNECTED) {
+        wifi_client_update(&__wifi_client);
     }
 
     if (__http_client.req.state > HTTP_REQ_STATE_UNSENT) {
         http_client_update(&__http_client);
     }
+#endif
 
     // if (__http_client.req.state == HTTP_REQ_STATE_COMPLETED) {
         

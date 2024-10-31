@@ -291,7 +291,9 @@ static hashtable_entry* __hashtable_find(hashtable_t *table, hashtable_entry* en
         do {
             if (__key_compare(table, key, entries[index].key) == 0) {
                 // Found key, return value.
-                *out_index = index;
+                if (out_index != NULL) {
+                    *out_index = index;
+                }
                 return &entries[index];
             }
             // Key wasn't in this slot, move to next (linear probing).

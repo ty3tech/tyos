@@ -40,7 +40,7 @@ id32_t idgen_next(idgen_t *self) {
 }
 
 // string length already-allocated
-code_t strla(str_t *self, const char *text, str_len_t len) {
+code_t strla(str_t *self, char_t *text, str_len_t len) {
     if (self->was_allocated) {
         str_dispose(self);
     }
@@ -64,7 +64,7 @@ code_t strla(str_t *self, const char *text, str_len_t len) {
         }
     }
 
-    char *null_term = memchr(text, '\0', TEXT_LEN);
+    char_t *null_term = memchr(text, '\0', TEXT_LEN);
 
     self->text = text;
     self->null_term = (null_term != NULL);
@@ -74,7 +74,7 @@ code_t strla(str_t *self, const char *text, str_len_t len) {
     if (null_term != NULL) {
         if ((null_term - text) != len) {
             // string is not null terminated, or is a substring. copy into new buffer
-            char *buf = talloc(len + 1);
+            char_t *buf = talloc(len + 1);
             strncpy(buf, text, len);
             buf[len] = '\0';
             self->text = buf;
@@ -86,7 +86,7 @@ code_t strla(str_t *self, const char *text, str_len_t len) {
     return CODE_SUCCESS;
 }
 
-str_t strl(const char *text, str_len_t len) {
+str_t strl(char_t *text, str_len_t len) {
     if (text == NULL) {
         return (str_t){0};
     }
@@ -100,7 +100,7 @@ str_t strl(const char *text, str_len_t len) {
     }
 }
 
-code_t stra(str_t *self, const char *text) {
+code_t stra(str_t *self, char_t *text) {
     if (self->was_allocated) {
         str_dispose(self);
     }
@@ -113,7 +113,7 @@ code_t stra(str_t *self, const char *text) {
         return CODE_SUCCESS;
     }
 
-    char *null_term = memchr(text, '\0', TEXT_LEN);
+    char_t *null_term = memchr(text, '\0', TEXT_LEN);
 
     if (null_term == NULL) {
         return error(CODE_PARSE_FAIL, "string not null terminated: %s", str);
@@ -127,7 +127,7 @@ code_t stra(str_t *self, const char *text) {
     return CODE_SUCCESS;
 }
 
-str_t str(const char *text) {
+str_t str(char_t *text) {
     if (text == NULL) {
         return (str_t){0};
     }
@@ -156,30 +156,30 @@ str_t str(const char *text) {
     // };
 }
 
-bool strempty(const char *str) {
+bool strempty(char_t *str) {
     return str == NULL || str[0] == '\0';
 }
 
-len_t strsize(const char *str) {
+len_t strsize(char_t *str) {
     if (str == NULL) {
         // null string is serialized as a single \0 byte
-        return sizeof(char);
+        return sizeof(char_t);
     }
 
     // strings are serialized with a size byte before them to ensure null termination is not necessary
     len_t len = strnlen(str, 0xfe) + 1;
 
-    return sizeof(char) * len;
+    return sizeof(char_t) * len;
 }
 
-char *strclone(const char *src) {
+char_t *strclone(char_t *src) {
     if (src == NULL) {
         return NULL;
     }
 
     len_t len = strnlen(src, 0xfe) + 1;
 
-    char *dest = talloc(len);
+    char_t *dest = talloc(len);
     strncpy(dest, src, len - 1);
     dest[len - 1] = '\0';
     return dest;   
@@ -193,60 +193,64 @@ void str_dispose(str_t *str) {
     stra(str, NULL);
 }
 
-static char __code_to_string_buf[32];
-
-char *code_to_string(code_t os_code) {
+const char *code_to_string(code_t os_code) {
     // TODO: maybe generate this?
-    sprintf(__code_to_string_buf, "0x%x", os_code);
-    return __code_to_string_buf;
+    return "?";
 }
 
-WEAK char *hal_code_to_string(int native_code) {
-    sprintf(__code_to_string_buf, "0x%x", native_code);
-    return __code_to_string_buf;
+WEAK const char_t *hal_code_to_string(int native_code) {
+    return "?";
 }
 
-code_t _try_os(code_t os_code, const char *file, int line, const char *function, const char *expression) {
+code_t _try_os(code_t os_code, void *stack_ptr, const char_t *file, int line, 
+    const char_t *function, const char_t *expression) {
     return hal_check_error(os_code, hal_sys_translate_os_code(os_code), false, NULL, 
-        file, line, function, expression);
+        stack_ptr, file, line, function, expression);
 }
 
-code_t _try_hal(int hal_code, const char *file, int line, const char *function, const char *expression) {
+code_t _try_hal(int hal_code, void *stack_ptr, const char_t *file, int line, 
+    const char_t *function, const char_t *expression) {
     return hal_check_error(hal_sys_translate_native_code(hal_code), hal_code, false, NULL, 
-        file, line, function, expression);
+        stack_ptr, file, line, function, expression);
 }
 
-WEAK code_t hal_check_error(code_t result, int native_err, bool panic_on_err, catch_t catch, const char *file, int line, 
-    const char *function, const char *expression) {
+WEAK code_t hal_check_error(code_t result, int native_err, bool panic_on_err, catch_t catch, 
+    void *stack_ptr, const char_t *file, int line, 
+    const char_t *function, const char_t *expression) {
     if (FAILURE) {
-        printf("hal_check_error failed, code: 0x%x", result);
-    #ifdef CONFIG_ESP_ERR_TO_NAME_LOOKUP
-        printf(" (%s)", code_to_string(result));
-    #endif //CONFIG_ESP_ERR_TO_NAME_LOOKUP
-        printf(" at %p\n", __builtin_return_address(0));
-        printf("file: \"%s\" line %d\nfunc: %s\nexpression: %s\n", file, line, function, expression);
+        // printf("hal_check_error failed, code: 0x%x", result);
+        // printf(" at %p\n", __builtin_return_address(0));
+        // printf("file: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", file, line, function, expression);
         if (panic_on_err) {
-            hal_panic("hal_check_error failed, os_code=0x%x (%s), native_code=0x$x (%s)", result, 
-                code_to_string(result), native_err, hal_code_to_string(native_err));
+            panic("hal_check_error failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
+                stack_ptr, __builtin_return_address(0),
+                result, code_to_string(result), native_err, hal_code_to_string(native_err),
+                file, line, function, expression);
         } else {
-            error(result, "hal_check_error failed, os_code=0x%x (%s), native_code=0x$x (%s)", result, 
-                code_to_string(result), native_err, hal_code_to_string(native_err));
+            error(result, "hal_check_error failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
+                stack_ptr, __builtin_return_address(0),
+                result, code_to_string(result), native_err, hal_code_to_string(native_err),
+                file, line, function, expression);
         }
     }
 
     return result;
 }
 
-WEAK void hal_panic(const char *msg, ...) {
+void panic(char_t *msg, ...) {
     va_list valist;
     va_start(valist, msg);
 
-    printf("!!!!!!!!!! [PANIC] !!!!!!!!!!\n");
-    printf(msg, valist);
-    printf("!!!!!!!!!! [PANIC] !!!!!!!!!!\n");
+    error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
+    error(CODE_PANIC, msg, valist);
+    error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
 
     va_end(valist);
 
+    hal_panic();
+}
+
+WEAK void hal_panic() {
     while (1) {
         hal_nop();
     }

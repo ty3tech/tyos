@@ -549,12 +549,12 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
     }
 }
 
-WEAK code_t hal_sys_translate_native_code(int result) {
-    return (code_t)result;
+WEAK code_t hal_sys_translate_native_code(int native_code) {
+    return native_code == 0 ? CODE_SUCCESS : CODE_ERROR;
 }
 
-WEAK int hal_sys_translate_os_code(code_t result) {
-    return (int)result;
+WEAK int hal_sys_translate_os_code(code_t os_code) {
+    return (int)os_code;
 }
 
 #endif

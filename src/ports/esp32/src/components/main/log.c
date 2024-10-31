@@ -33,11 +33,11 @@ void initialize_hal_logging() {
 }
 
 code_t hal_log_write(log_writer_t *log, char *msg, log_severity_t sev) {
-    printf(msg);
+    // printf(msg);
 
-    // esp_log_level_t level = __get_esp_log_level(sev);
+    esp_log_level_t level = __get_esp_log_level(sev);
 
-    // esp_log_write(level, log->prefix, msg, "");
+    esp_log_write(level, log->prefix, msg, "");
 
     return CODE_SUCCESS;
 }

@@ -17,14 +17,27 @@ build_t3() {
 
     log "building gtrpal"
     run /usr/bin/cmake --build /home/tye/src/gtrpal/build/gtrpal --parallel 30 --target gtrpal --
-
-    # tcd "$GTRPAL_BUILD_DIR"/gtrpal
-    # make
+    # log CAPTURE_RESULT="$result"
+    
+    # matches=(".*gmake.*Error (\d+)")
+    
+    # for match in "${matches[@]}"; do
+    #     log "checking for error: $match"
+    #     if [[ "$result" =~ "$match" ]]; then
+    #         error "t3 build failed"
+    #         envar EXIT_CODE 1
+    #         break
+    #     fi
+    # done
+    
+    # check_for_errors "/^gmake.*Error (\d+)/m"
 }
+
 
 build_port() {
     log "building port $T3_PORT"
     import_port_script build
+    log "import_port_script build EXIT_CODE: $EXIT_CODE"
 }
 
 build_all() {
@@ -50,4 +63,4 @@ fi
 
 end_cmd
 
-exit 0
+return "$EXIT_CODE"

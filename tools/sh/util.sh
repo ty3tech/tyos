@@ -24,6 +24,27 @@ warn() {
 error() {
     if [[ -z "$1" ]]; then
         log "ERROR: unexpected error occured with no information"
+        envar EXIT_CODE 2
+    else
+        log "$1"
+        if [[ -n "$2" ]]; then
+            envar EXIT_CODE "$2"
+        else
+            envar EXIT_CODE 1
+        fi
+
+        envar EXIT_MSG "$1"
+    fi
+
+    if [[ -n "$SCOPE_CMD" ]]; then
+        log "ending current command $SCOPE_CMD with exit code $EXIT_CODE"
+        end_cmd
+    fi
+}
+
+fatal() {
+    if [[ -z "$1" ]]; then
+        log "FATAL: unexpected error occured with no information"
         exit 2
     else
         log "$1"
@@ -54,6 +75,7 @@ envar() {
     # log "this prints to the terminal" > /dev/tty
     # log "exporting envar: $1=$2" >&2
     log "ENVAR: $1=$2"
+    
     export "$1"="$2"
 }
 
@@ -70,7 +92,8 @@ import() {
     CWD="$SCOPE_DIR"
     export CWD
     log "IMPORT: $SCOPE_FILE"
-    SCOPE_DEPTH=$((SCOPE_DEPTH + 1))
+
+    
     export SCOPE_CMD
     export SCOPE_DIR
     export SCOPE_FILE
@@ -84,6 +107,24 @@ begin_cmd() {
     # export SCOPE_CMD
     # CWD=$(cwd)
     # export CWD
+
+    SCOPE_DEPTH=$((SCOPE_DEPTH + 1))
+
+    if [[ -z "$SCOPE_STACK" ]]; then
+        SCOPE_STACK=("$SCOPE_CMD")
+    else
+        SCOPE_STACK+=("$SCOPE_FILE")
+    fi
+
+    if [[ -z "$SCOPE_CMD" ]]; then
+        SCOPE_FILE="$1"
+        SCOPE_DIR=$(dirname "$SCOPE_FILE")
+        SCOPE_CMD=$(basename "$SCOPE_FILE")
+        log "begin_cmd without import, SCOPE_CMD set to: $SCOPE_CMD"
+    else
+        log "begin_cmd with import, SCOPE_CMD set to: $SCOPE_CMD"
+    fi
+
     log "BEGIN_CMD: $SCOPE_CMD at SCOPE_DEPTH $SCOPE_DEPTH"
     log "  [SCOPE_DEPTH]: $SCOPE_DEPTH"
     log "  [CWD]: $CWD"
@@ -92,8 +133,34 @@ begin_cmd() {
 }
 
 end_cmd() {
-    log "END_CMD: $SCOPE_CMD at SCOPE_DEPTH $SCOPE_DEPTH"
+    if [[ -z "$EXIT_CODE" ]]; then
+        EXIT_CODE=0
+    fi
+
+    log "END_CMD: $SCOPE_CMD at SCOPE_DEPTH $SCOPE_DEPTH with EXIT_CODE $EXIT_CODE"
     SCOPE_DEPTH=$((SCOPE_DEPTH - 1))
+
+    if [[ "${#SCOPE_STACK[@]}" -gt 0 ]]; then
+        SCOPE_CMD="${SCOPE_STACK[${#SCOPE_STACK[@]} - 1]}"
+        log "end_cmd resetting SCOPE_CMD to $SCOPE_CMD"
+        unset SCOPE_STACK["${#SCOPE_STACK[@]} - 1"]
+    else
+        warn "end_cmd called while SCOPE_STACK is empty"
+    fi
+
+    if [[ ${#SCOPE_STACK[@]} -eq 0 ]]; then
+        log "root cmd is ending..."
+        log "EXIT_CODE: $EXIT_CODE"
+
+        if [[ -n "$EXIT_MSG" ]]; then
+            log "EXIT_MSG: $EXIT_MSG"
+        fi
+        
+        sleep .1
+        exit "$EXIT_CODE"
+    else
+        return "$EXIT_CODE"
+    fi
 }
 
 get_port_file() {
@@ -189,4 +256,24 @@ venv_activate () {
         log "PATH=$PATH"
     fi
     
+}
+
+capture() {
+    result="$("$@")"
+    log '%s\n'$result
+}
+
+check_for_errors() {
+    log "checking for errors agains result: $result"
+    # result="$1"
+    matches=("$@")
+    unset "matches[0]"
+    for match in "${matches[@]}"; do
+        log "checking for error: $match"
+        if [[ "$1" =~ "$match" ]]; then
+            error "command error detected: ${BASH_REMATCH[0]}"
+            envar EXIT_CODE 1
+            break
+        fi
+    done
 }

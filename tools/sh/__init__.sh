@@ -16,6 +16,7 @@ export ENTRY_SCRIPT
 export ENTRY_CMD
 
 
+log sourcing "$GTRPAL_DIR"/tools/sh/util.sh
 source "$GTRPAL_DIR"/tools/sh/util.sh
 CWD="$(cwd)"
 
@@ -28,8 +29,6 @@ log "    ENTRY_CMD: $ENTRY_CMD"
 log "    ARGS: $*"
 
 # shellcheck source=/dev/null
-
-log sourcing "$GTRPAL_DIR"/tools/sh/util.sh
 
 envar GTRPAL_DIR "$HOME/src/gtrpal"
 envar GTRPAL_TOOLS_DIR "$GTRPAL_DIR/tools"
@@ -53,7 +52,6 @@ else
     error "ERROR: unknown preset $GTRPAL_PRESET"
 fi
 
-
 envar HAL_BOARD "$(< "$GTRPAL_DIR"/CMakePresets.json jq '.configurePresets[] | select(.name=="'"$GTRPAL_PRESET"'") | .cacheVariables.HAL_BOARD')"
 
 IFS='_' read -r -a HAL_BOARD <<< "$HAL_BOARD"
@@ -66,4 +64,6 @@ venv_activate
 
 GTRPAL_INITIALIZED=1
 export GTRPAL_INITIALIZED
+
+log "__init__.sh finished"
 # fi
