@@ -109,7 +109,8 @@
 			"http_client.h": "c",
 			"esp_wifi.h": "c",
 			"net.h": "c",
-			"esp_event.h": "c"
+			"esp_event.h": "c",
+			"esp_app_trace.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

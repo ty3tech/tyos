@@ -6,5 +6,8 @@
 #define CFG_PORT_UINT32_FORMAT "%u"
 #define CFG_PORT_INT64_FORMAT "%lli"
 #define CFG_PORT_UINT64_FORMAT "%lu"
+#define CFG_PORT_HAL_LOGGING 1
 
 #define CFG_PORT_ENTRY_POINT_NAME app_main
+
+#define LOG_LOCAL_LEVEL ESP_LOG_VERBOSE

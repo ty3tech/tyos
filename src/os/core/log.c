@@ -89,31 +89,13 @@ log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, char *write_buffe
     return log;
 }
 
-__attribute__((weak)) code_t hal_log_write(log_writer_t *log, char *msg, log_severity_t sev) {
+WEAK code_t hal_log_write(log_writer_t *log, char *msg, log_severity_t sev) {
     printf(msg);
     return CODE_SUCCESS;
 }
 
-
-void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
-    // TODO: proper thread locking?
-    // while (__locked) {
-    //     nop();
-    // }
-    // TODO: error codes, assertion/raise, timestamp?, etc...
-    //time = stopwatch_convert_now(log->clock, TIME_PREC_S);
-    // __locked = true;
-
-    __initialize__(logging);
-
-    if (log == NULL) {
-        log = &def_log;
-    }
-    
-    if (severity < log->sev_thresh) {
-        return;
-    }
-
+WEAK code_t hal_log_writef(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
+    code_t result = CODE_UNHANDLED;
     static int len;
     char *tag = log->prefix;
     // static time_base_t time;
@@ -179,16 +161,31 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     } else {
 #if CAPS(CORE, ATOMIC)
         atomic_op_t *op = atomic_transient_begin();
-        hal_log_write(log, buf, severity);
+        result = hal_log_write(log, buf, severity);
         // printf(buf);
         // printf("\r\n");
         if (op != NULL) {
             atomic_transient_end(op);
         }
 #else
-        hal_log_write(log, buf, severity);
+        result = hal_log_write(log, buf, severity);
 #endif
     }
+
+    return result;
+}
+
+void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
+    __initialize__(logging);
+    if (log == NULL) {
+        log = &def_log;
+    }
+    
+    if (severity < log->sev_thresh) {
+        return;
+    }
+
+    hal_log_writef(log, severity, code, msg, valist);
 
     va_end(valist);
 }

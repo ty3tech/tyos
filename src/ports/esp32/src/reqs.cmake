@@ -45,6 +45,7 @@ list(APPEND COMPONENTS
     esptool_py
     esp_hw_support
     esp_driver_gpio
+    app_trace
     spi_flash
     esp_driver_gptimer
     esp_timer

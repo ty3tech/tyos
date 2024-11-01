@@ -8,6 +8,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/projdefs.h"
+#include "esp_task_wdt.h"
 
 
 int hal_sys_translate_os_code(code_t os_code) {
@@ -147,6 +148,12 @@ code_t hal_sys_init() {
     t3_esp32_init_networking();
     
     // TODO: startup, init periphs, clocks, etc.
+    return CODE_SUCCESS;
+}
+
+code_t hal_sys_update() {
+    // return hal_try(esp_task_wdt_reset());
+
     return CODE_SUCCESS;
 }
 

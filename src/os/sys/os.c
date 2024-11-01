@@ -91,6 +91,8 @@ static void __os_update() {
 #if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
 #endif  
+
+        try(hal_sys_update());
         update_loaded_modules();
 
         __os_end_frame();

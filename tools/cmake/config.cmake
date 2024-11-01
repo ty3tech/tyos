@@ -17,6 +17,7 @@ t3_option(INT32_FORMAT str "i" "string format specifier for type int32_t")
 t3_option(UINT32_FORMAT str "u" "string format specifier for type uint32_t")
 t3_option(INT64_FORMAT str "li" "string format specifier for type int64_t")
 t3_option(UINT64_FORMAT str "lu" "string format specifier for type uint64_t")
+t3_option(HAL_LOGGING bool OFF "whether or not the port implements it's own logging")
 
 
 #! SYS !#

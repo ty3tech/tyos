@@ -17,6 +17,7 @@ typedef void(*sys_handler_t)(void);
 extern code_t hal_sys_translate_native_code(int native_code);
 extern int hal_sys_translate_os_code(code_t os_code);
 extern code_t hal_sys_init();
+extern code_t hal_sys_update();
 extern code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handler);
 extern code_t hal_systick_enable(sys_handler_t systick_handler, ticks_t interval);
 extern void hal_panic();

@@ -22,6 +22,9 @@ static void __wifi_event_handler(void* event_handler_arg, esp_event_base_t event
 
     if (event == WIFI_EVENT_WIFI_READY) {
         debug("ESP32 WIFI READY");
+    } else if (event == WIFI_EVENT_HOME_CHANNEL_CHANGE) {
+    } else if (event == WIFI_EVENT_AP_START) {
+
     } else if (event == WIFI_EVENT_SCAN_DONE) {
         hal_wifi_ap_scanner_update(__active_scanner);
 
@@ -43,10 +46,17 @@ void t3_esp32_init_networking() {
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     cfg.nvs_enable = false;
-    
+
     esp_err_t err = esp_wifi_init(&cfg);
     if (err != ESP_OK) {
         error(hal_sys_translate_native_code(err), "failed to initialize wifi: %i", err);
+        ESP_ERROR_CHECK_WITHOUT_ABORT(err);
+    }
+
+    err = esp_wifi_start();
+
+    if (err != ESP_OK) {
+        error(hal_sys_translate_native_code(err), "failed to start wifi: %i", err);
         ESP_ERROR_CHECK_WITHOUT_ABORT(err);
     }
     // hal_try_raise(esp_wifi_init(&cfg));
@@ -156,7 +166,11 @@ code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner,
 #endif
     __translate_wifi_scan_config(&scanner->config);
 
-    hal_try_fail(esp_wifi_scan_start(&__esp_scan_cfg, scanner->config.update_mode == WIFI_UPDATE_MODE_BLOCK));
+    esp_err_t err = esp_wifi_scan_start(&__esp_scan_cfg, scanner->config.update_mode == WIFI_UPDATE_MODE_BLOCK);
+
+    if (err != ESP_OK) {
+        return error(hal_sys_translate_native_code(err), "failed to start wifi scan: %i", err);
+    }
 
     __active_scanner = scanner;
 
