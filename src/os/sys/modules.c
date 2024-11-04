@@ -20,7 +20,7 @@ static arraylist_t *__modreg = NULL;
 static len_t __loaded_mod_count = 0;
 
 
-volatile static void __module_register(void *args) {
+static void __module_register(void *args) {
     if (__modreg == NULL) {
         debug("initializing module registry array");
         // __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
@@ -120,7 +120,7 @@ void start_registered_modules() {
     static int i = 0;
     static code_t result = CODE_UNHANDLED;
 
-    for (int i = 0; i < __loaded_mod_count; i++) {
+    for (i = 0; i < __loaded_mod_count; i++) {
         result = module_start(sys.modules[i]);
 
         if (!SUCCESS) {

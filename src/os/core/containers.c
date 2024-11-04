@@ -60,7 +60,7 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
     } else if (new_capacity > prev_capacity) {
         mlen_t max = MAX_TYPE_VALUE(self->item_size);
         debug("max=%i", max);
-        new_capacity = clampu32(new_capacity, 0, max);
+        new_capacity = minu32(new_capacity, max);
 // #if OS_CAPS(CORE_MATH)
 //         new_capacity = clampu32(new_capacity, 0, max);
 // #else

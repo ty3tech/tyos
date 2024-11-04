@@ -5,6 +5,9 @@
 #include "t3/hal/net.h"
 
 
+
+//******** VARS_AND STATE *********/
+
 #if !OS_CAPS(CORE_EVENTS)
 static void(*__scan_result_callback)(wifi_ap_scanner_t *scanner, wifi_access_point_t result) = NULL;
 static void(*__scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
@@ -14,9 +17,15 @@ static wifi_access_point_t __ap_result;
 static wifi_ap_record_t __esp_ap_result;
 static wifi_ap_scanner_t *__active_scanner;
 
+
+
+
+
+//******** ERRORS_AND_EVENTS *********/
+
 static code_t __wifi_error_handler(ex_t *ex) {
     // src/ports/esp32/sdk/components/esp_wifi/include/esp_wifi.h 65:1
-    error(ex->os_code, "wifi error: %s", hal_sys_translate_native_code(ex->native_code));
+    error(ex->os_code, "wifi error: 0x%x (%s)", ex->native_code, hal_sys_translate_native_code(ex->native_code));
     
     if (ex->os_code == ESP_ERR_WIFI_NOT_INIT) {
         // TODO: try to re-init wifi?
@@ -64,8 +73,12 @@ static void __wifi_event_handler(void* event_handler_arg, esp_event_base_t event
     } 
 }
 
-code_t t3_esp32_init_networking() {
-    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_event_handler, NULL);
+static void __ip_event_handler(void* event_handler_arg, esp_event_base_t event_base,
+    int32_t event_id, void* event_data) {
+    debug("esp32 ip event received: %i", event_id);
+
+    ip_event_t event = (ip_event_t)event_id;
+
     // IP_EVENT_STA_GOT_IP,               /*!< station got IP from connected AP */
     // IP_EVENT_STA_LOST_IP,              /*!< station lost IP and the IP is reset to 0 */
     // IP_EVENT_AP_STAIPASSIGNED,         /*!< soft-AP assign an IP to a connected station */
@@ -74,8 +87,35 @@ code_t t3_esp32_init_networking() {
     // IP_EVENT_ETH_LOST_IP,              /*!< ethernet lost IP and the IP is reset to 0 */
     // IP_EVENT_PPP_GOT_IP,               /*!< PPP interface got IP */
     // IP_EVENT_PPP_LOST_IP,              /*!< PPP interface lost IP */
-    // IP_EVENT_TX_RX,    
-    esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, __wifi_event_handler, NULL);
+    // IP_EVENT_TX_RX, 
+
+    if (event == IP_EVENT_STA_GOT_IP) {
+        debug("ESP32 IP_EVENT_STA_GOT_IP");
+    } else if (event_id == IP_EVENT_STA_LOST_IP) {
+        debug("ESP32 IP_EVENT_STA_LOST_IP");
+    } else if (event_id == IP_EVENT_AP_STAIPASSIGNED) {
+        debug("ESP32 IP_EVENT_AP_STAIPASSIGNED");
+    } else if (event_id == IP_EVENT_GOT_IP6) {
+        debug("ESP32 IP_EVENT_GOT_IP6");
+    } else if (event_id == IP_EVENT_ETH_GOT_IP) {
+        debug("ESP32 IP_EVENT_ETH_GOT_IP");
+    } else if (event_id == IP_EVENT_ETH_LOST_IP) {
+        debug("ESP32 IP_EVENT_ETH_LOST_IP");
+    } else if (event_id == IP_EVENT_PPP_GOT_IP) {
+        debug("ESP32 IP_EVENT_PPP_GOT_IP");
+    } else if (event_id == IP_EVENT_PPP_LOST_IP) {
+        debug("ESP32 IP_EVENT_PPP_LOST_IP");
+    } else if (event_id == IP_EVENT_TX_RX) {
+        debug("ESP32 IP_EVENT_TX_RX");
+    }
+}
+
+
+//******** INIT_NETWORKING *********/
+
+code_t t3_esp32_init_networking() {
+    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_event_handler, NULL);
+    esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, __ip_event_handler, NULL);
 
     esp_netif_init();
     /* esp_netif_t *esp_netif = */
@@ -90,11 +130,7 @@ code_t t3_esp32_init_networking() {
         ESP_ERROR_CHECK_WITHOUT_ABORT(err);
     }
 
-    // wifi_config_t wifi_config = {
-    //     .sta = {
-    //     }
-    // };
-    // hal_try_catch(esp_wifi_set_config(ESP_IF_WIFI_STA, &wifi_config), __wifi_error_handler);
+
     err = esp_wifi_start();
 
     if (err != ESP_OK) {
@@ -108,6 +144,11 @@ code_t t3_esp32_init_networking() {
 
     return CODE_SUCCESS;
 }
+
+
+
+
+//******** WIFI_AP_SCANNER *********/
 
 static wifi_auth_caps_t __translate_wifi_authmode(wifi_auth_mode_t mode) {
     // WIFI_AUTH_OPEN = 0,         /**< authenticate mode : open */
@@ -256,4 +297,43 @@ code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
     }
     
     return CODE_SUCCESS;
+}
+
+
+
+
+//******** WIFI_CLIENT *********/
+
+
+code_t hal_wifi_client_init(wifi_client_t *client) {
+    client->impl = NULL;
+    return CODE_SUCCESS;
+}
+
+code_t hal_wifi_client_update(wifi_client_t *client) {
+    return CODE_SUCCESS;
+}
+
+code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd) {
+    wifi_config_t wifi_config = {0};
+    strlcpy((char *)wifi_config.sta.ssid, ap->ssid.text, sizeof(wifi_config.sta.ssid));
+    strlcpy((char *)wifi_config.sta.password, pwd->text, sizeof(wifi_config.sta.password));
+    wifi_config.sta.bssid_set = false;
+
+    hal_try_catch(esp_wifi_set_config(ESP_IF_WIFI_STA, &wifi_config), __wifi_error_handler);
+    hal_try_catch(esp_wifi_connect(), __wifi_error_handler);
+
+    return _os_code;
+}
+
+code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps) {
+    wifi_config_t wifi_config = {0};
+    strlcpy((char *)wifi_config.sta.ssid, ssid->text, sizeof(wifi_config.sta.ssid));
+    strlcpy((char *)wifi_config.sta.password, pwd->text, sizeof(wifi_config.sta.password));
+    wifi_config.sta.bssid_set = false;
+
+    hal_try_catch(esp_wifi_set_config(ESP_IF_WIFI_STA, &wifi_config), __wifi_error_handler);
+    hal_try_catch(esp_wifi_connect(), __wifi_error_handler);
+
+    return _os_code;
 }

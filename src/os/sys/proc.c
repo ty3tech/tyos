@@ -49,7 +49,6 @@ void proc_monitor(proc_t *self) {
         }
     }
 
-    code_t code;
     while (self->state < PROC_STATE_STOPPING) {
         if (self->state == PROC_STATE_STOPPED) {
             error(CODE_INVALID_STATE, "proc %x is stopped but still executing main loop", self->id);

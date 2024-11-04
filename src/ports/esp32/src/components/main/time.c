@@ -29,7 +29,7 @@ static void __async_alarm_callback(void *arg) {
 }
 
 
-static TickType_t __last_sleep_wakeup;
+// static TickType_t __last_sleep_wakeup;
 
 
 void hal_time_init() {

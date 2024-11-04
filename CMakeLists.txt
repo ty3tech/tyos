@@ -63,6 +63,7 @@ t3_add_subdirectory(src)
 # TODO: this came from pico sdk cmake, not sure if it's needed
 if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-Wno-maybe-uninitialized)
+    add_compile_options(-Wno-missing-braces)
 endif()
 
 

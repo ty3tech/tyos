@@ -25,11 +25,40 @@ code_t wifi_client_update(wifi_client_t *self) {
 code_t wifi_client_join(wifi_client_t *self, str_t *ssid, str_t *password, wifi_auth_caps_t auth_caps) {
     // TODO: auto scan for ssid and attempt to join. provide callback functions
     // for success/failure/timeout?
-    return hal_wifi_client_join(self, ssid, password, auth_caps);
+    code_t result = hal_wifi_client_join(self, ssid, password, auth_caps);
+
+    if (result == CODE_SUCCESS) {
+        self->state = WIFI_CLIENT_STATE_CONNECTED;
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_connected, self, ssid);
+#endif
+    } else {
+        self->state = WIFI_CLIENT_STATE_DISCONNECTED;
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_failure, self, ssid);
+#endif
+    }
+
+    return result;
 }
 
 code_t wifi_client_join_ap(wifi_client_t *self, wifi_access_point_t *ap, str_t *pwd) {
-    return hal_wifi_client_join_ap(self, ap, pwd);
+    self->state = WIFI_CLIENT_STATE_CONNECTING;
+    code_t result = hal_wifi_client_join_ap(self, ap, pwd);
+
+    if (result == CODE_SUCCESS) {
+        self->state = WIFI_CLIENT_STATE_CONNECTED;
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_connected, self, ap);
+#endif
+    } else {
+        self->state = WIFI_CLIENT_STATE_DISCONNECTED;
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_failure, self, ap);
+#endif
+    }
+
+    return result;
 }
 
 #endif

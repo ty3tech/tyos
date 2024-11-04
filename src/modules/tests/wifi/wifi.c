@@ -21,6 +21,7 @@ static http_client_t __http_client;
 wifi_access_point_t __last_result;
 static bool __new_result = false;
 id32_t __restart_func_id = 0;
+len_t __wifi_connect_retry_count = 0;
 
 
 
@@ -68,17 +69,21 @@ static void *__on_http_req_completed(event_t *event, void *sender, void *args, v
 static void __join_wifi_ap(wifi_access_point_t *ap) {
     os_clear_timed_funcs();
 
-    if (__wifi_scanner.state == WIFI_AP_SCAN_STATE_SCANNING) {
-        wifi_ap_scanner_stop(&__wifi_scanner);
-    }
 
     str_t pwd = str(WIFI_PWD);
     code_t result = wifi_client_join_ap(&__wifi_client, ap, &pwd);
 
-    if (result != CODE_SUCCESS) {
+
+    if (result == CODE_SUCCESS) {
+        if (__wifi_scanner.state == WIFI_AP_SCAN_STATE_SCANNING) {
+            wifi_ap_scanner_stop(&__wifi_scanner);
+        }
+    } else {
         error(CODE_ERROR, "failed to connect to wifi_access_point %s, retrying in %i sec", ap->ssid.text, TIMED_FUNC_DELAY_SEC);
 
-        __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+        if (__wifi_scanner.state == WIFI_AP_SCAN_STATE_IDLE) {
+            __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+        }
     }
 }
 #endif
@@ -153,7 +158,9 @@ static void *__wifi_client_connected(event_t *event, void *sender, void *args, v
 
     os_clear_timed_funcs();
 
+#if TEST_ENABLE_HTTP_CLIENT
     __make_http_req(&__http_client);
+#endif
     return NULL;
 }
 
@@ -166,10 +173,16 @@ static void __wifi_client_connect() {
 static void *__wifi_client_reconnect(event_t *event, void *sender, void *args, void *state) {
     error(CODE_ERROR, "failed to connect to wifi, retrying");
 
-    __wifi_client_connect();
+    if (__wifi_connect_retry_count >= 3) {
+        error(CODE_ERROR, "failed to connect to wifi after 3 attempts, restarting in 5 seconds");
+        __wifi_connect_retry_count = 0;
+        os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __wifi_client_connect, NULL);
+    } else {
+        __wifi_connect_retry_count++;
+        __wifi_client_connect();
+    }
     return NULL;
 }
-
 
 #endif
 
@@ -335,7 +348,9 @@ code_t wifi_update() {
     if (__wifi_client.state > WIFI_CLIENT_STATE_DISCONNECTED) {
         wifi_client_update(&__wifi_client);
     }
+#endif
 
+#if TEST_ENABLE_HTTP_CLIENT
     if (__http_client.req.state > HTTP_REQ_STATE_UNSENT) {
         http_client_update(&__http_client);
     }

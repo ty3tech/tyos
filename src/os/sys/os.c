@@ -278,29 +278,29 @@ code_t os_init() {
 //     return code;
 // }
 
-static int __catch(jmp_buf jmp) {
-    code_t r = setjmp(jmp);
+// static int __catch(jmp_buf jmp) {
+//     code_t r = setjmp(jmp);
 
-    if (r != CODE_SUCCESS) {
-#if ALLOW_EXCEPTIONS
-        fatal(r, "fatal exception caught: code=%i, process allowed to continue", r);
-        return r;
-#else
-        ticks_t start = get_ticks();
-        ticks_t now = start + 1001;
-        while (1) {
-            if (now - start > 1000) {
-                fatal(r, "fatal exception caught: code=%i, process will not continue", r);
-                start = now;
-            }
-            nop();
-            now = get_ticks();
-        }
-#endif
-    } else {
-        return r;
-    }
-}
+//     if (r != CODE_SUCCESS) {
+// #if ALLOW_EXCEPTIONS
+//         fatal(r, "fatal exception caught: code=%i, process allowed to continue", r);
+//         return r;
+// #else
+//         ticks_t start = get_ticks();
+//         ticks_t now = start + 1001;
+//         while (1) {
+//             if (now - start > 1000) {
+//                 fatal(r, "fatal exception caught: code=%i, process will not continue", r);
+//                 start = now;
+//             }
+//             nop();
+//             now = get_ticks();
+//         }
+// #endif
+//     } else {
+//         return r;
+//     }
+// }
 
 // __attribute__((weak)) bool try(code_t code) {
 //     return try_catch(&__catch, code);

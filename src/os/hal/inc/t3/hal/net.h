@@ -122,7 +122,7 @@ extern code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner);
 
 
 //======== WIFI_CLIENT =========//
-#if !defined HTTP_CLIENT_CUSTOM_DATA
+#ifndef HTTP_CLIENT_CUSTOM_DATA
 #define HTTP_CLIENT_CUSTOM_DATA
 #endif
 
@@ -154,7 +154,7 @@ typedef struct {
 } wifi_client_t;
 
 
-extern void hal_wifi_client_init(wifi_client_t *client);
+extern code_t hal_wifi_client_init(wifi_client_t *client);
 extern code_t hal_wifi_client_update(wifi_client_t *client);
 extern code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd);
 extern code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps);

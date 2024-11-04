@@ -47,10 +47,14 @@ code_t blink_update() {
 
             pull = blink_mod.blink_pin->pull.get(blink_mod.blink_pin);
 
+#if BLINK_LOG
             debug("GPIO["INT32_FMT"]: is_on="INT32_FMT, blink_mod.blink_pin->pin_num, pull == IO_PULL_UP);
+#endif
         } else {
             io_pin_toggle(blink_mod.blink_pin);
+#if BLINK_LOG
             debug("GPIO["INT32_FMT"]: is_on="INT32_FMT, blink_mod.blink_pin->pin_num, blink_mod.blink_pin->last_value);
+#endif
         }
 
         elapsed = 0;

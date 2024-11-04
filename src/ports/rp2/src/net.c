@@ -214,8 +214,9 @@ code_t hal_wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner) {
 
 
 //======== WIFI_CLIENT ========//
-void hal_wifi_client_init(wifi_client_t *client) {
+code_t hal_wifi_client_init(wifi_client_t *client) {
     // TODO: any hw init do we need here?
+    return CODE_SUCCESS;
 }
 
 code_t hal_wifi_client_update(wifi_client_t *client) {
