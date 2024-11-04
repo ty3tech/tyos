@@ -47,6 +47,7 @@ list(APPEND COMPONENTS
     esp_driver_gpio
     app_trace
     spi_flash
+    nvs_flash
     esp_driver_gptimer
     esp_timer
     esp_event

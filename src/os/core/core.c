@@ -8,11 +8,11 @@
 
 
 
+code_t _os_code;
+int _native_code;
 
 
-
-
-__attribute__((weak)) void hal_nop(void) {
+WEAK void hal_nop(void) {
     asm volatile("nop");
 }
 
@@ -204,30 +204,45 @@ WEAK const char_t *hal_code_to_string(int native_code) {
 
 code_t _try_os(code_t os_code, void *stack_ptr, const char_t *file, int line, 
     const char_t *function, const char_t *expression) {
-    return hal_check_error(os_code, hal_sys_translate_os_code(os_code), false, NULL, 
+    return handle_error_code(os_code, hal_sys_translate_os_code(os_code), false, NULL, 
         stack_ptr, file, line, function, expression);
 }
 
 code_t _try_hal(int hal_code, void *stack_ptr, const char_t *file, int line, 
     const char_t *function, const char_t *expression) {
-    return hal_check_error(hal_sys_translate_native_code(hal_code), hal_code, false, NULL, 
+    return handle_error_code(hal_sys_translate_native_code(hal_code), hal_code, false, NULL, 
         stack_ptr, file, line, function, expression);
 }
 
-WEAK code_t hal_check_error(code_t result, int native_err, bool panic_on_err, catch_t catch, 
+WEAK code_t handle_error_code(code_t result, int native_err, bool panic_on_err, catch_t catch, 
     void *stack_ptr, const char_t *file, int line, 
     const char_t *function, const char_t *expression) {
     if (FAILURE) {
-        // printf("hal_check_error failed, code: 0x%x", result);
-        // printf(" at %p\n", __builtin_return_address(0));
-        // printf("file: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", file, line, function, expression);
+        if (catch != NULL) {
+            ex_t ex = {
+                .os_code = result,
+                .os_code_str = code_to_string(result),
+                .native_code = native_err,
+                .native_code_str = hal_code_to_string(native_err),
+                .stack_ptr = stack_ptr,
+                .file = file,
+                .line = line,
+                .function = function,
+                .expression = expression
+            };
+            code_t retry = catch(&ex);
+
+            if (retry >= SUCCESS) {
+                return retry;
+            }
+        }
         if (panic_on_err) {
-            panic("hal_check_error failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
+            panic("handle_error_code failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
                 stack_ptr, __builtin_return_address(0),
                 result, code_to_string(result), native_err, hal_code_to_string(native_err),
                 file, line, function, expression);
         } else {
-            error(result, "hal_check_error failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
+            error(result, "handle_error_code failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
                 stack_ptr, __builtin_return_address(0),
                 result, code_to_string(result), native_err, hal_code_to_string(native_err),
                 file, line, function, expression);

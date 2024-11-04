@@ -42,8 +42,11 @@ void proc_monitor(proc_t *self) {
     self->state = PROC_STATE_RUNNING;
 
     if (self->proc_init != NULL && !__handle_code(self, self->proc_init(self))) {
-        proc_exit(self, self->retval);
-        return;
+        if_not_try(self->proc_init(self)) {
+            proc_exit(self, self->retval);
+            
+            return;
+        }
     }
 
     code_t code;
@@ -74,22 +77,21 @@ void proc_monitor(proc_t *self) {
         } else {
             // normal main loop path
             if (self->proc_update != NULL) {
-                code = self->proc_update(self);
-                if (!__handle_code(self, code)) {
-                    code_t handle_code = code;
+                if_not_try(self->proc_update(self)) {
+                    code_t handle_code = _os_code;
                     if (self->proc_error != NULL) {
-                        handle_code = self->proc_error(self, code);
+                        handle_code = self->proc_error(self, handle_code);
                     }
 
                     if (handle_code != CODE_SUCCESS) {
-                        proc_stop(self);
+                        try(proc_stop(self));
                     }
-                    proc_exit(self, code);
+                    try(proc_exit(self, handle_code));
                     return;
                 }
             } else {
                 warn("proc 0x%x has no update handler, killing it", self->id);
-                proc_stop(self);
+                try(proc_stop(self));
             }
         }
     }

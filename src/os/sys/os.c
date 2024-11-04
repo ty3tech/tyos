@@ -269,14 +269,14 @@ code_t os_init() {
 
 
 //======== ERROR HANDLING ========//
-__attribute__((weak)) code_t handle_code(code_t code) {
-    if (code != CODE_SUCCESS) {
-        // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
-        error(code, "received non-success code: %i", code);
-        raise_error_msgf("receive non-success code: %i", code);
-    }
-    return code;
-}
+// __attribute__((weak)) code_t handle_code(code_t code) {
+//     if (code != CODE_SUCCESS) {
+//         // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
+//         error(code, "received non-success code: %i", code);
+//         raise_error_msgf("receive non-success code: %i", code);
+//     }
+//     return code;
+// }
 
 static int __catch(jmp_buf jmp) {
     code_t r = setjmp(jmp);

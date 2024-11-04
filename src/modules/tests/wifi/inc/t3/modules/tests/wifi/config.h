@@ -1,7 +1,7 @@
 #pragma once
 
 
-#define CFG_SYS_UPDATE_INTERVAL_MS 0
+// #define CFG_SYS_UPDATE_INTERVAL_MS 0
 
 #define WIFI_PWD "gA2of96yQsgk"
 #define WIFI_SSID "whatamesh"

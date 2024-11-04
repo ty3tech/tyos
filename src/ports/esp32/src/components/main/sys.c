@@ -3,6 +3,7 @@
 #include "esp_chip_info.h"
 #include "esp_flash.h"
 #include "esp_system.h"
+#include "nvs_flash.h"
 #include "esp_err.h"
 #include "esp_event.h"
 #include "freertos/FreeRTOS.h"
@@ -143,9 +144,10 @@ code_t hal_sys_translate_native_code(int native_code) {
 }
 
 code_t hal_sys_init() {
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    nvs_flash_init();
     
-    t3_esp32_init_networking();
+    try_raise(esp_event_loop_create_default());
+    try_raise(t3_esp32_init_networking());
     
     // TODO: startup, init periphs, clocks, etc.
     return CODE_SUCCESS;

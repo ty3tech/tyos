@@ -34,6 +34,7 @@ log_writer_t def_log = {
 };
 
 static char *LOG_TAG_DEBUG = "DEBUG";
+static char *LOG_TAG_VERBOSE = "VERBOSE";
 static char *LOG_TAG_INFO = "INFO";
 static char *LOG_TAG_WARN = "WARN";
 static char *LOG_TAG_ERROR = "ERROR";
@@ -47,7 +48,23 @@ log_writer_t *__validate_def_log() {
     return &def_log;
 }
 
-
+const char *log_get_severity_tag(log_severity_t severity) {
+    if (severity == LOG_DEBUG) {
+        return LOG_TAG_DEBUG;
+    } else if (severity == LOG_VERBOSE) {
+        return LOG_TAG_VERBOSE;
+    } else if (severity == LOG_INFO) {
+        return LOG_TAG_INFO;
+    } else if (severity == LOG_WARN) {
+        return LOG_TAG_WARN;
+    } else if (severity == LOG_ERROR) {
+        return LOG_TAG_ERROR;
+    } else if (severity >= LOG_FATAL) {
+        return LOG_TAG_FATAL;
+    } else {
+        return LOG_TAG_UNKNOWN;
+    }
+}
 
 #if HAL_CAPS(TIME)
 log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, stopwatch_t *clock, char *write_buffer) {
@@ -97,7 +114,7 @@ WEAK code_t hal_log_write(log_writer_t *log, char *msg, log_severity_t sev) {
 WEAK code_t hal_log_writef(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
     code_t result = CODE_UNHANDLED;
     static int len;
-    char *tag = log->prefix;
+    const char *tag = log->prefix;
     // static time_base_t time;
 
     if (msg == NULL) {
@@ -113,29 +130,7 @@ WEAK code_t hal_log_writef(log_writer_t *log, log_severity_t severity, code_t co
     }
 
     if (tag == NULL) {
-        if (severity == LOG_DEBUG) {
-            tag = LOG_TAG_DEBUG;
-        } else if (severity == LOG_INFO) {
-            tag = LOG_TAG_INFO;
-        } else if (severity == LOG_WARN) {
-            tag = LOG_TAG_WARN;
-        } else if (severity == LOG_ERROR) {
-            if (code != 0) {
-                tag = (char[16]){0};
-                sprintf(tag, "%s(%i)", LOG_TAG_ERROR, code);
-            } else {
-                tag = LOG_TAG_ERROR;
-            }
-        } else if (severity == LOG_FATAL) {
-            if (code != 0) {
-                tag = (char[16]){0};
-                sprintf(tag, "%s(%i)", LOG_TAG_FATAL, code);
-            } else {
-                tag = LOG_TAG_FATAL;
-            }
-        } else {
-            tag = LOG_TAG_UNKNOWN;
-        }
+        tag = log_get_severity_tag(severity);
     }
 
     len_t tag_len = strnlen(tag, 16);
@@ -185,7 +180,14 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
         return;
     }
 
-    hal_log_writef(log, severity, code, msg, valist);
+    // TODO: make line breaks configurable?
+    // TODO: use macros for log calls to allow including file and line number, optional line breaks, etc.
+    // would eliminate the need for this buffer copying simply to add a line break char
+    len_t len = strlcpy(__def_log_buffer, msg, sizeof(__def_log_buffer) - 1);
+    __def_log_buffer[len] = '\n';
+    __def_log_buffer[len + 1] = '\0';
+
+    hal_log_writef(log, severity, code, __def_log_buffer, valist);
 
     va_end(valist);
 }

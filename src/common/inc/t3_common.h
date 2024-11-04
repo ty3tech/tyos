@@ -16,6 +16,10 @@
 #define GB(x) (x * GB_SIZE)
 
 
+typedef struct __ex ex_t;
+
+
+
 extern allocator_t mem;
 extern const allocator_t alloc_std;
 extern const allocator_t alloc_os;
@@ -23,31 +27,49 @@ extern const allocator_t alloc_os;
 extern equality_comparer_t compare_by_ref;
 extern equality_comparer_t compare_by_val;
 
-typedef void (*catch_t)(code_t os_code, int native_code, char *file, int line, char *func, char *expr);
+typedef struct __ex {
+    code_t os_code;
+    const char *os_code_str;
+    int native_code;
+    const char *native_code_str;
+    void *stack_ptr;
+    const char *file;
+    int line;
+    const char *function;
+    const char *expression;
+    const char *msg;
+    ex_t *base;
+    ex_t **inner;
+} ex_t;
+
+typedef code_t (*catch_t)(ex_t *ex);
 
 extern void nop(void);
 extern void hal_nop(void);
 // extern int set_error_handler(jmp_buf *buf);
 // void raise_error_msg(char *msg, ...);
 extern const char *code_to_string(code_t code);
-extern code_t handle_code(code_t code);
+// extern code_t handle_code(code_t code);
 // extern bool try(code_t code);
 code_t _try_os(code_t os_code, void *stack_ptr, const char *file, int line, const char *function, const char *expression);
 code_t _try_hal(int hal_code, void *stack_ptr, const char *file, int line, const char *function, const char *expression);
 // extern bool try_catch(ex_handler_t catch, code_t code);
 // extern bool try_raise(code_t code);
 
+extern code_t _os_code;
+extern int _native_code;
+
 #define if_try(_expr) \
-    code_t _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
+    _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
     if (_os_code >= CODE_SUCCESS) 
 #define hal_if_try(_expr) \
-    code_t _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
+    _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
     if (_os_code >= CODE_SUCCESS) 
 #define if_not_try(_expr) \
-    code_t _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
+    _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
     if (_os_code < CODE_SUCCESS) 
 #define hal_if_not_try(_expr) \
-    code_t _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
+    _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
     if (_os_code < CODE_SUCCESS) 
 #define try(_expr) \
     _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr)
@@ -58,31 +80,31 @@ code_t _try_hal(int hal_code, void *stack_ptr, const char *file, int line, const
 #define hal_try(_expr) \
     _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr)
 #define try_catch(_expr, _catch) \
-    code_t _os_code = _expr;  \
-    int _native_code = hal_sys_translate_os_code(_os_code);  \
+    _os_code = _expr;  \
+    _native_code = hal_sys_translate_os_code(_os_code);  \
     do {                                                \
-        hal_check_error(_os_code, _native_code, false, _catch, __builtin_return_address(0), __FILE__, __LINE__,    \
+        handle_error_code(_os_code, _native_code, false, _catch, __builtin_return_address(0), __FILE__, __LINE__,    \
                                 __ASSERT_FUNC, #_expr);     \
     } while(0)
 #define hal_try_catch(_expr, _catch) \
-    int _native_code = _expr;  \
-    code_t _os_code = hal_sys_translate_native_code(_native_code);  \
+    _native_code = _expr;  \
+    _os_code = hal_sys_translate_native_code(_native_code);  \
     do {                                                \
-        hal_check_error(_os_code, _native_code, false, _catch, __builtin_return_address(0), __FILE__, __LINE__,    \
+        handle_error_code(_os_code, _native_code, false, _catch, __builtin_return_address(0), __FILE__, __LINE__,    \
                                 __ASSERT_FUNC, #_expr);     \
     } while(0)
 #define try_raise(_expr) \
-    code_t _os_code = _expr;  \
-    int _native_code = hal_sys_translate_os_code(_os_code);  \
+    _os_code = _expr;  \
+    _native_code = hal_sys_translate_os_code(_os_code);  \
     do {                                                \
-        hal_check_error(_os_code, _native_code, true, NULL, __builtin_return_address(0), __FILE__, __LINE__,    \
+        handle_error_code(_os_code, _native_code, true, NULL, __builtin_return_address(0), __FILE__, __LINE__,    \
                                 __ASSERT_FUNC, #_expr);     \
     } while(0)
 #define hal_try_raise(_expr) \
-    int _native_code = _expr;  \
-    code_t _os_code = hal_sys_translate_native_code(_native_code);  \
+    _native_code = _expr;  \
+    _os_code = hal_sys_translate_native_code(_native_code);  \
     do {                                                \
-        hal_check_error(_os_code, _native_code, true, NULL, __builtin_return_address(0), __FILE__, __LINE__,    \
+        handle_error_code(_os_code, _native_code, true, NULL, __builtin_return_address(0), __FILE__, __LINE__,    \
                                 __ASSERT_FUNC, #_expr);     \
     } while(0)
 

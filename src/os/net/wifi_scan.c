@@ -4,6 +4,23 @@
 
 #if OS_CAPS(NET_WIFI_CLIENT)
 
+typedef void(*wifi_ap_scanner_event_handler_t)(wifi_ap_scanner_t *scanner);
+
+
+#if OS_CAPS(CORE_EVENTS)
+static void *__wifi_scan_finished_handler(event_t *event, void *sender, void *args, void *state) {
+    wifi_ap_scanner_t *scanner = sender;
+    wifi_access_point_t *result = args;
+    scanner->state = WIFI_AP_SCAN_STATE_IDLE;
+    return NULL;
+}
+#else
+static wifi_ap_scanner_event_handler_t __on_scan_finished_callback = NULL;
+static void *__on_scan_finished(wifi_ap_scanner_t *scanner) {
+    scanner->state = WIFI_AP_SCAN_STATE_IDLE;
+    __on_scan_finished_callback = NULL;
+}
+#endif
 
 code_t wifi_ap_scanner_init(wifi_ap_scanner_t *scanner) {
     scanner->config = WIFI_AP_SCAN_CONFIG_DEFAULT();
@@ -12,6 +29,8 @@ code_t wifi_ap_scanner_init(wifi_ap_scanner_t *scanner) {
 #if OS_CAPS(CORE_EVENTS)
     event_init(&scanner->on_scan_result);
     event_init(&scanner->on_scan_finished);
+
+    event_subscribe(&scanner->on_scan_finished, __wifi_scan_finished_handler, NULL);
 #endif
 
     return hal_wifi_ap_scanner_init(scanner);
@@ -30,11 +49,22 @@ code_t wifi_ap_scanner_start(wifi_ap_scanner_t *scanner,
     validate(scanner->state == WIFI_AP_SCAN_STATE_IDLE);
     scanner->state = WIFI_AP_SCAN_STATE_START_REQUESTED;
 
+    code_t result = CODE_SUCCESS;
+
 #if OS_CAPS(CORE_EVENTS)
-    return hal_wifi_ap_scanner_start(scanner);
+    result = hal_wifi_ap_scanner_start(scanner);
 #else
-    return hal_wifi_ap_scanner_start(scanner, on_scan_result, on_scan_finished);
+    __on_scan_finished_callback = on_scan_finished;
+    result = hal_wifi_ap_scanner_start(scanner, on_scan_result, on_scan_finished);
 #endif
+
+    if (result == CODE_SUCCESS) {
+        scanner->state = WIFI_AP_SCAN_STATE_SCANNING;
+    } else {
+        scanner->state = WIFI_AP_SCAN_STATE_IDLE;
+    }
+
+    return result;
 }
 
 code_t wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner) {

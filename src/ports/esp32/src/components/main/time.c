@@ -43,10 +43,11 @@ ticks_t hal_get_ticks() {
 }
 
 void hal_sleep(ticks_t ticks) {
-    TickType_t ms = pdMS_TO_TICKS(time_convert(ticks, TIME_PREC_TICKS, TIME_PREC_MS));
+    // TickType_t ms = pdMS_TO_TICKS(time_convert(ticks, TIME_PREC_TICKS, TIME_PREC_MS));
     // portTICK_PERIOD_MS
-    __last_sleep_wakeup = xTaskGetTickCount();
-    hal_try(xTaskDelayUntil(&__last_sleep_wakeup, ms));
+    // __last_sleep_wakeup = xTaskGetTickCount();
+    vTaskDelay(ticks);
+    // hal_try(xTaskDelayUntil(&__last_sleep_wakeup, ms));
 }
 
 void hal_wait_ticks(ticks_t us) {

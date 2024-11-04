@@ -11,10 +11,12 @@
 
 typedef enum {
     LOG_DEBUG = 0,
-    LOG_INFO = 1,
-    LOG_WARN = 2,
-    LOG_ERROR = 3,
-    LOG_FATAL = 4
+    LOG_VERBOSE = 1,
+    LOG_INFO = 2,
+    LOG_WARN = 3,
+    LOG_ERROR = 4,
+    LOG_FATAL = 5,
+    LOG_MAX = 6
 } log_severity_t;
 
 typedef struct {

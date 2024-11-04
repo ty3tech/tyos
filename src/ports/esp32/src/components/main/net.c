@@ -5,7 +5,7 @@
 #include "t3/hal/net.h"
 
 
-#if OS_CAPS(CORE_EVENTS)
+#if !OS_CAPS(CORE_EVENTS)
 static void(*__scan_result_callback)(wifi_ap_scanner_t *scanner, wifi_access_point_t result) = NULL;
 static void(*__scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
 #endif
@@ -14,18 +14,41 @@ static wifi_access_point_t __ap_result;
 static wifi_ap_record_t __esp_ap_result;
 static wifi_ap_scanner_t *__active_scanner;
 
+static code_t __wifi_error_handler(ex_t *ex) {
+    // src/ports/esp32/sdk/components/esp_wifi/include/esp_wifi.h 65:1
+    error(ex->os_code, "wifi error: %s", hal_sys_translate_native_code(ex->native_code));
+    
+    if (ex->os_code == ESP_ERR_WIFI_NOT_INIT) {
+        // TODO: try to re-init wifi?
+    } else if (ex->os_code == ESP_ERR_WIFI_NOT_STARTED) {
+        // TODO: try to re-start wifi?
+    } 
+    
+    return ex->os_code;
+}
+
 static void __wifi_event_handler(void* event_handler_arg, esp_event_base_t event_base,
     int32_t event_id, void* event_data) {
     debug("esp32 wifi event received: %i", event_id);
 
     wifi_event_t event = (wifi_event_t)event_id;
 
-    if (event == WIFI_EVENT_WIFI_READY) {
-        debug("ESP32 WIFI READY");
+    if (event == WIFI_EVENT_STA_START) {
+        debug("ESP32 WIFI_EVENT_STA_START");
+    } else if (event_id == WIFI_EVENT_STA_CONNECTED) {
+        debug("ESP32 WIFI_EVENT_STA_CONNECTED");
+    } else if (event_id == WIFI_EVENT_STA_DISCONNECTED) {
+        debug("ESP32 WIFI_EVENT_STA_DISCONNECTED");
+    } else if (event_id == IP_EVENT_STA_GOT_IP) {
+        debug("ESP32 IP_EVENT_STA_GOT_IP");
+    } else if (event == WIFI_EVENT_WIFI_READY) {
+        debug("ESP32 WIFI_EVENT_WIFI_READY");
     } else if (event == WIFI_EVENT_HOME_CHANNEL_CHANGE) {
+        debug("ESP32 WIFI_EVENT_HOME_CHANNEL_CHANGE");
     } else if (event == WIFI_EVENT_AP_START) {
-
+        debug("ESP32 WIFI_EVENT_AP_START");
     } else if (event == WIFI_EVENT_SCAN_DONE) {
+        debug("ESP32 WIFI_EVENT_SCAN_DONE");
         hal_wifi_ap_scanner_update(__active_scanner);
 
 #if OS_CAPS(CORE_EVENTS)
@@ -41,8 +64,22 @@ static void __wifi_event_handler(void* event_handler_arg, esp_event_base_t event
     } 
 }
 
-void t3_esp32_init_networking() {
-    esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_event_handler, NULL, NULL);
+code_t t3_esp32_init_networking() {
+    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_event_handler, NULL);
+    // IP_EVENT_STA_GOT_IP,               /*!< station got IP from connected AP */
+    // IP_EVENT_STA_LOST_IP,              /*!< station lost IP and the IP is reset to 0 */
+    // IP_EVENT_AP_STAIPASSIGNED,         /*!< soft-AP assign an IP to a connected station */
+    // IP_EVENT_GOT_IP6,                  /*!< station or ap or ethernet interface v6IP addr is preferred */
+    // IP_EVENT_ETH_GOT_IP,               /*!< ethernet got IP from connected AP */
+    // IP_EVENT_ETH_LOST_IP,              /*!< ethernet lost IP and the IP is reset to 0 */
+    // IP_EVENT_PPP_GOT_IP,               /*!< PPP interface got IP */
+    // IP_EVENT_PPP_LOST_IP,              /*!< PPP interface lost IP */
+    // IP_EVENT_TX_RX,    
+    esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, __wifi_event_handler, NULL);
+
+    esp_netif_init();
+    /* esp_netif_t *esp_netif = */
+    esp_netif_create_default_wifi_sta();
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     cfg.nvs_enable = false;
@@ -53,15 +90,23 @@ void t3_esp32_init_networking() {
         ESP_ERROR_CHECK_WITHOUT_ABORT(err);
     }
 
+    // wifi_config_t wifi_config = {
+    //     .sta = {
+    //     }
+    // };
+    // hal_try_catch(esp_wifi_set_config(ESP_IF_WIFI_STA, &wifi_config), __wifi_error_handler);
     err = esp_wifi_start();
 
     if (err != ESP_OK) {
         error(hal_sys_translate_native_code(err), "failed to start wifi: %i", err);
         ESP_ERROR_CHECK_WITHOUT_ABORT(err);
     }
-    // hal_try_raise(esp_wifi_init(&cfg));
+
+    esp_wifi_set_mode(WIFI_MODE_STA);
 
     debug("esp32 networking initialized");
+
+    return CODE_SUCCESS;
 }
 
 static wifi_auth_caps_t __translate_wifi_authmode(wifi_auth_mode_t mode) {
