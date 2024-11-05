@@ -35,14 +35,14 @@ static void __http_req_clear(http_req_t *self) {
     url_dispose(&self->url);
     http_headers_dispose(&self->headers);
     self->headers.count = 0;
-    self->method = HTTP_METHOD_GET;
+    self->method = HTTP_REQ_METHOD_GET;
 }
 
 void http_req_init(http_req_t *self) {
-    self->method = HTTP_METHOD_GET;
+    self->method = HTTP_REQ_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
     self->error = HTTP_REQ_ERR_NONE;
-    self->method = HTTP_METHOD_GET;
+    self->method = HTTP_REQ_METHOD_GET;
     url_init(&self->url);
     http_headers_init(&self->headers);
     // http_headers_init(&self->headers);
@@ -52,7 +52,7 @@ void http_req_init(http_req_t *self) {
     bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_ERROR);
 }
 
-void http_req_make(http_req_t *self, http_method_t method, const char *uri, const char *content) {
+void http_req_make(http_req_t *self, http_req_method_t method, const char *uri, const char *content) {
     __http_req_clear(self);
     self->method = method;
     url_parse(uri, &self->url);
@@ -346,7 +346,7 @@ code_t http_headers_parse(http_headers_t *self, const char *raw) {
     return CODE_SUCCESS;
 }
 
-char *http_header_get(http_headers_t *self, char *key) {
+char *http_headers_get(http_headers_t *self, char *key) {
     if (hashtable_contains_key(&self->table, key)) {
         return (char*)hashtable_get(&self->table, key);
     } else {
@@ -354,7 +354,7 @@ char *http_header_get(http_headers_t *self, char *key) {
     }
 }
 
-void http_header_set(http_headers_t *self, char *key, char *value) {
+void http_headers_set(http_headers_t *self, char *key, char *value) {
     if (hashtable_contains_key(&self->table, key)) {
         hashtable_replace(&self->table, key, mem.strdup(value));
     } else {

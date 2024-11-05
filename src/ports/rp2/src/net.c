@@ -567,7 +567,7 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
     return ERR_OK;
 }
 
-void hal_http_client_init(http_client_t *client) {
+code_t hal_http_client_init(http_client_t *client) {
     rp2_http_client_t *rp2_client = talloc(sizeof(rp2_http_client_t));
     rp2_client->settings.use_proxy = false;
     rp2_client->settings.proxy_port = 0;
@@ -582,6 +582,8 @@ void hal_http_client_init(http_client_t *client) {
     rp2_client->pending_events = 0;
 
     client->impl = rp2_client;
+
+    return CODE_SUCCESS;
 }
 
 static code_t __http_client_get(http_client_t *client) {
@@ -615,7 +617,7 @@ code_t hal_http_client_send(http_client_t *client) {
     err_t err;
     rp2_http_client_t *impl = client->impl;
 
-    if (client->req.method == HTTP_METHOD_GET) {
+    if (client->req.method == HTTP_REQ_METHOD_GET) {
         // get, post, etc.
     }
     
@@ -643,7 +645,7 @@ code_t hal_http_client_send(http_client_t *client) {
     return __http_client_get(client);
 }
 
-void hal_http_client_update(http_client_t *client) {
+code_t hal_http_client_update(http_client_t *client) {
     // rp2_http_client_t *impl = client->impl;
     // if (impl->pending_events & HTTP_EVENT_REQ_COMPLETED) {
     //     event_emit(&client->on_req_completed, client, &client->req);
@@ -659,6 +661,8 @@ void hal_http_client_update(http_client_t *client) {
     //     event_emit(&client->on_content_received, client, &client->req.content);
     //     impl->pending_events &= ~HTTP_EVENT_CONTENT_RECEIVED;
     // }
+
+    return CODE_SUCCESS;
 }
 
 

@@ -37,8 +37,11 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->read_to_end = stream_read_to_end;
     self->write = stream_write;
     self->seek = NULL;
+    self->get_length = NULL;
     self->impl = NULL;
     self->state = STREAM_STATE_UNINITIALIZED;
+    self->pos.get = NULL;
+    self->pos.set = NULL;
 #if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, HASHTABLE_KEY_INT);
 #endif

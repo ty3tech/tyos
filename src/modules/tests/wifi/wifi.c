@@ -274,8 +274,8 @@ code_t wifi_init() {
 
 #if TEST_ENABLE_HTTP_CLIENT
     http_client_init(&__http_client);
-    http_header_set(&__http_client.req.headers, "Authorization", "Bearer "HA_API_TOKEN);
-    http_header_set(&__http_client.req.headers, "Content-Type", "application/json");
+    http_headers_set(&__http_client.req.headers, "Authorization", "Bearer "HA_API_TOKEN);
+    http_headers_set(&__http_client.req.headers, "Content-Type", "application/json");
     event_subscribe(&__http_client.on_headers_received, __on_http_headers_received, NULL);
     event_subscribe(&__http_client.on_content_received, __on_http_content_received, NULL);
     event_subscribe(&__http_client.on_req_completed, __on_http_req_completed, NULL);

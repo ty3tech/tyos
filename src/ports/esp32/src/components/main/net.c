@@ -1,8 +1,11 @@
 #include "t3/esp32/core.h"
 #include "t3/esp32/net.h"
 #include "esp_wifi.h"
+#include "esp_http_client.h"
 #include "esp_event.h"
 #include "t3/hal/net.h"
+#include "t3/net/http.h"
+#include "t3/bin.h"
 
 
 
@@ -336,4 +339,120 @@ code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi
     hal_try_catch(esp_wifi_connect(), __wifi_error_handler);
 
     return _os_code;
+}
+
+
+
+
+
+//******** HTTP_CLIENT *********/
+static char __http_url_buf[256];
+
+static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
+    return ESP_OK;
+}
+
+code_t hal_http_client_init(http_client_t *self) {
+    esp_http_client_config_t cfg = {
+        .event_handler = __esp_http_client_callback,
+        .is_async = true
+    };
+
+    esp_http_client_handle_t impl = esp_http_client_init(&cfg);
+
+    if (impl == NULL) {
+        return error(CODE_NULL_REF, "esp_http_client_init returned null client_handle");
+    }
+    
+    self->impl = impl;
+
+
+    return CODE_SUCCESS;
+}
+
+
+static esp_http_client_method_t __translate_http_method(http_req_method_t method) {
+    switch (method) {
+        case HTTP_REQ_METHOD_GET:
+            return HTTP_METHOD_GET;
+        case HTTP_REQ_METHOD_POST:
+            return HTTP_METHOD_POST;
+        case HTTP_REQ_METHOD_PUT:
+            return HTTP_METHOD_PUT;
+        case HTTP_REQ_METHOD_DELETE:
+            return HTTP_METHOD_DELETE;
+        case HTTP_REQ_METHOD_HEAD:
+            return HTTP_METHOD_HEAD;
+        case HTTP_REQ_METHOD_OPTIONS:
+            return HTTP_METHOD_OPTIONS;
+        case HTTP_REQ_METHOD_PATCH:
+            return HTTP_METHOD_PATCH;
+        // case HTTP_REQ_METHOD_CONNECT:
+        //     return HTTP_METHOD_CONNECT;
+        // case HTTP_REQ_METHOD_TRACE:
+        //     return HTTP_METHOD_TRACE;
+        case HTTP_REQ_METHOD_NOTIFY:
+            return HTTP_METHOD_NOTIFY;
+        case HTTP_REQ_METHOD_SUBSCRIBE:
+            return HTTP_METHOD_SUBSCRIBE;
+        case HTTP_REQ_METHOD_UNSUBSCRIBE:
+            return HTTP_METHOD_UNSUBSCRIBE;
+        case HTTP_REQ_METHOD_COPY:
+            return HTTP_METHOD_COPY;
+        case HTTP_REQ_METHOD_MOVE:
+            return HTTP_METHOD_MOVE;
+        case HTTP_REQ_METHOD_LOCK:
+            return HTTP_METHOD_LOCK;
+        case HTTP_REQ_METHOD_UNLOCK:
+            return HTTP_METHOD_UNLOCK;
+        case HTTP_REQ_METHOD_PROPFIND:
+            return HTTP_METHOD_PROPFIND;
+        case HTTP_REQ_METHOD_PROPPATCH:
+            return HTTP_METHOD_PROPPATCH;
+        case HTTP_REQ_METHOD_MKCOL:
+            return HTTP_METHOD_MKCOL;
+        case HTTP_REQ_METHOD_REPORT:
+            return HTTP_METHOD_REPORT;
+        default:
+            return HTTP_METHOD_GET; // Default case
+    }
+}
+
+#define HTTP_DATA_CHUNK_SIZE 1024
+
+code_t hal_http_client_send(http_client_t *self) {
+    url_print(self->req.url, __http_url_buf);
+    hal_try_fail(esp_http_client_set_url(self->impl, __http_url_buf));
+    esp_http_client_set_method(self->impl, __translate_http_method(self->req.method));
+
+    void **keys = hashtable_get_keys(&self->req.headers.table);
+
+    for (int i = 0; i < hashtable_get_count(&self->req.headers.table); i++) {
+        char *key = (char *)keys[i];
+        char *value = (char *)hashtable_get(&self->req.headers.table, key);
+        hal_try_fail(esp_http_client_set_header(self->impl, key, value));
+    }
+
+    len_t content_len = 0;
+    if (self->req.content.can_read(&self->req.content)) {
+        if (self->req.content.can_seek(&self->req.content)) {
+            content_len = self->req.content.get_length(&self->req.content);
+            char post_data[content_len];
+            self->req.content.read(&self->req.content, post_data, content_len);
+        } else {
+            bytes_t *data = bytes_alloc(HTTP_DATA_CHUNK_SIZE);
+            content_len += self->req.content.read(&self->req.content, data->buf + content_len, HTTP_DATA_CHUNK_SIZE);
+        }
+    }
+    esp_http_client_set_post_field(self->impl, self->req.content.can_read, self->req.content.output->len);
+
+    hal_try_fail(esp_http_client_perform(self->impl));
+
+    mem.free(keys);
+
+    return CODE_SUCCESS;
+}
+
+code_t hal_http_client_update(http_client_t *self) {
+    return CODE_SUCCESS;
 }

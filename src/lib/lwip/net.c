@@ -613,7 +613,7 @@ code_t hal_http_client_send(http_client_t *client) {
     err_t err;
     rp2_http_client_t *impl = client->impl;
 
-    if (client->req.method == HTTP_METHOD_GET) {
+    if (client->req.method == HTTP_REQ_METHOD_GET) {
         // get, post, etc.
     }
     

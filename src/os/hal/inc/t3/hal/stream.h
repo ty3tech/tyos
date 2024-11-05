@@ -75,6 +75,8 @@ typedef struct __stream {
     bool(*can_read)(struct __stream *stream);
     bool(*can_write)(struct __stream *stream);
     bool(*can_seek)(struct __stream *stream);
+    len_t(*get_length)(struct __stream *stream);
+    prop(len_t, __stream, pos);
     impl_t impl;
 } stream_t;
 

@@ -393,7 +393,7 @@ void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd) {
     // memset(buf, 0, len);
 }
 
-code_t bytes_realloc(bytes_t *self, len_t new_len) {
+code_t bytes_resize(bytes_t *self, len_t new_len) {
     if (self == NULL || self == &BYTES_EMPTY) {
         return CODE_NULL_REF;
     }
@@ -420,11 +420,11 @@ code_t bytes_realloc(bytes_t *self, len_t new_len) {
 }
 
 code_t bytes_grow(bytes_t *self, len_t add_len) {
-    return bytes_realloc(self, self->size + add_len);
+    return bytes_resize(self, self->size + add_len);
 }
 
 code_t bytes_shrink(bytes_t *self, len_t sub_len) {
-    return bytes_realloc(self, self->size - sub_len);
+    return bytes_resize(self, self->size - sub_len);
 }
 
 // WARNING: ALLOCS
@@ -595,9 +595,14 @@ code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
 
     if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-            result = bytes_grow(self->data, self->data->size);
-            // code_t result = bytes_grow(self->data, self->len - self->data->size);
-            RETURN_ON_FAILURE;
+            // // TODO: should we grow the buffer to the size of the data or just the size of the read?
+            // // this only really makes sense for write operations, but we could do it here too
+            // result = bytes_grow(self->data, self->data->size);
+            // // code_t result = bytes_grow(self->data, self->len - self->data->size);
+            // RETURN_ON_FAILURE;
+
+            // TODO: same as truncate? just return up to the end?
+            size = self->data->size - self->pos;
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
             len_t avail = minu32(self->pos - self->data->size, self->len);
             len_t ncpy = 0;
@@ -630,6 +635,8 @@ code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
             
             // TODO: allow len to be managed externally? assume its a ringbuf or something?
             return result;
+        } else if (self->bounds_behavior == DATABOUNDS_TRUNCATE) {
+            size = self->data->size - self->pos;
         } else {
             return CODE_OVERFLOW;
         }
@@ -968,6 +975,31 @@ static bool __bin_stream_can_seek(stream_t *stream) {
     return stream->input != NULL;
 }
 
+static len_t __bin_stream_get_pos(stream_t *stream) {
+    bin_reader_t *reader = __bin_stream_reader(stream);
+    if (reader != NULL) {
+        return reader->pos;
+    } else {
+        return 0;
+    }
+}
+
+static void __bin_stream_set_pos(stream_t *stream, len_t pos) {
+    bin_reader_t *reader = __bin_stream_reader(stream);
+    if (reader != NULL) {
+        reader->pos = pos;
+    }
+}
+
+static len_t __bin_stream_get_length(stream_t *stream) {
+    bin_reader_t *reader = __bin_stream_reader(stream);
+    if (reader != NULL) {
+        return reader->len;
+    } else {
+        return 0;
+    }
+}
+
 static void __bin_stream_dispose(void *impl) {
     if (impl == NULL) return;
 
@@ -1089,6 +1121,9 @@ void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_wr
     stream->can_write = __bin_stream_can_write;
     stream->can_seek = __bin_stream_can_seek;
     stream->seek = __bin_stream_seek;
+    stream->get_length = __bin_stream_get_length;
+    stream->pos.get = __bin_stream_get_pos;
+    stream->pos.set = __bin_stream_set_pos;
     stream->state = STREAM_STATE_INITIALIZED;
 }
 

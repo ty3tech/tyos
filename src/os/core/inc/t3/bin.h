@@ -13,6 +13,7 @@ typedef enum {
     DATABOUNDS_EXPAND,
     // the data bounds are automatically wrapped around to the beginning of the data
     DATABOUNDS_WRAP,
+    DATABOUNDS_TRUNCATE,
 } databounds_behavior_t;
 
 
@@ -62,7 +63,7 @@ extern bytes_t *bytes_alloc(len_t len);
 bytes_t *bytes_wrap(byte_t *buf, len_t len, bool allocd);
 void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd);
 void bytes_write(bytes_t *bytes, len_t insert_at, len_t len, len_t *buf);
-extern code_t bytes_realloc(bytes_t *self, len_t new_len);
+extern code_t bytes_resize(bytes_t *self, len_t new_len);
 extern code_t bytes_grow(bytes_t *self, len_t add_len);
 extern code_t bytes_shrink(bytes_t *self, len_t sub_len);
 len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end);

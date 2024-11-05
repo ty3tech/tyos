@@ -214,11 +214,28 @@ typedef enum {
 } net_scheme_t;
 
 typedef enum {
-    HTTP_METHOD_GET = 0,
-    HTTP_METHOD_POST = 1,
-    HTTP_METHOD_PUT = 2,
-    HTTP_METHOD_DELETE = 3,
-} http_method_t;
+    HTTP_REQ_METHOD_GET = 0,
+    HTTP_REQ_METHOD_POST = 1,
+    HTTP_REQ_METHOD_PUT = 2,
+    HTTP_REQ_METHOD_DELETE = 3,
+    HTTP_REQ_METHOD_HEAD = 4,
+    HTTP_REQ_METHOD_OPTIONS = 5,
+    HTTP_REQ_METHOD_PATCH = 6,
+    // did copilot make these up? or does esp not implement them?
+    HTTP_REQ_METHOD_CONNECT = 7,
+    HTTP_REQ_METHOD_TRACE = 8,
+    HTTP_REQ_METHOD_NOTIFY = 9,
+    HTTP_REQ_METHOD_SUBSCRIBE = 10,
+    HTTP_REQ_METHOD_UNSUBSCRIBE = 11,
+    HTTP_REQ_METHOD_COPY = 12,
+    HTTP_REQ_METHOD_MOVE = 13,
+    HTTP_REQ_METHOD_LOCK = 14,
+    HTTP_REQ_METHOD_UNLOCK = 15,
+    HTTP_REQ_METHOD_PROPFIND = 16,
+    HTTP_REQ_METHOD_PROPPATCH = 17,
+    HTTP_REQ_METHOD_MKCOL = 18,
+    HTTP_REQ_METHOD_REPORT = 19,
+} http_req_method_t;
 
 typedef struct {
     net_scheme_t scheme;
@@ -280,7 +297,7 @@ typedef struct {
 
 typedef struct {
     http_headers_t headers;
-    http_method_t method;
+    http_req_method_t method;
     url_t url;
     // TODO: move some fields over to http_response?
     stream_t content;
@@ -312,8 +329,8 @@ typedef struct {
 } http_client_t;
 
 
-extern void hal_http_client_init(http_client_t *self);
+extern code_t hal_http_client_init(http_client_t *self);
 extern code_t hal_http_client_send(http_client_t *self);
-extern void hal_http_client_update(http_client_t *self);
+extern code_t hal_http_client_update(http_client_t *self);
 
 #endif

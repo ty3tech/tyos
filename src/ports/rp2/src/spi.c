@@ -132,7 +132,7 @@ byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsign
 
     bytes_t *data_out = (bytes_t*)self->stream.output;
     if (data_out->size != buf_len) {
-        bytes_realloc(data_out, buf_len);
+        bytes_resize(data_out, buf_len);
     }
 
     while (spi_is_readable(inst)) {

@@ -188,7 +188,7 @@ code_t rf_tx_send_code(rf_tx_t *self, unsigned long code, slen_t bit_len) {
     if (self->__bytes == NULL) {
         self->__bytes = bytes_alloc(divmod.quotient + (divmod.remainder > 0));
     } else if (self->__bytes->size < bit_len) {
-        try(bytes_realloc(self->__bytes, bit_len));
+        try(bytes_resize(self->__bytes, bit_len));
     }
 
     memcpy(self->__bytes->buf, &code, divmod.quotient + (divmod.remainder > 0));
