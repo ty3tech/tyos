@@ -18,7 +18,7 @@ static wifi_ap_scanner_t __wifi_scanner;
 static wifi_client_t __wifi_client;
 static tcp_conn_t __conn;
 static http_client_t __http_client;
-wifi_access_point_t __last_result;
+wifi_ap_array_t *__last_results = NULL;
 static bool __new_result = false;
 id32_t __restart_func_id = 0;
 len_t __wifi_connect_retry_count = 0;
@@ -39,7 +39,8 @@ static void __make_http_req(void *state) {
 
 static void *__on_http_headers_received(event_t *event, void *sender, void *args, void *state) {
     http_client_t *client = sender;
-    debug("__on_http_headers_received count=%d", client->req.headers.count);
+    http_header_t *header = args;
+    debug("__on_http_headers_received name=%s, value=%s", header->name, header->value);
     return NULL;
 }
 
@@ -55,7 +56,8 @@ static void *__on_http_content_received(event_t *event, void *sender, void *args
 static void *__on_http_req_completed(event_t *event, void *sender, void *args, void *state) {
     http_client_t *client = sender;
     debug("__on_http_req_completed response_code=%d, err=%d", client->rsp.status_code, client->req.error);
-    os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
+    // os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
+    http_client_end_req(&__http_client);
     return NULL;
 }
 
@@ -67,57 +69,69 @@ static void *__on_http_req_completed(event_t *event, void *sender, void *args, v
 //======== WIFI_SCANNER/CLIENT ========//
 #if TEST_ENABLE_WIFI_CLIENT
 static void __join_wifi_ap(wifi_access_point_t *ap) {
-    os_clear_timed_funcs();
+    if (__wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTED) {
+        os_clear_timed_funcs();
 
-
-    str_t pwd = str(WIFI_PWD);
-    code_t result = wifi_client_join_ap(&__wifi_client, ap, &pwd);
-
-
-    if (result == CODE_SUCCESS) {
         if (__wifi_scanner.state == WIFI_AP_SCAN_STATE_SCANNING) {
             wifi_ap_scanner_stop(&__wifi_scanner);
         }
-    } else {
-        error(CODE_ERROR, "failed to connect to wifi_access_point %s, retrying in %i sec", ap->ssid.text, TIMED_FUNC_DELAY_SEC);
 
-        if (__wifi_scanner.state == WIFI_AP_SCAN_STATE_IDLE) {
-            __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+        str_t pwd = str(WIFI_PWD, false);
+        code_t result = wifi_client_join_ap(&__wifi_client, ap, &pwd);
+
+        if (SUCCESS) {
+            debug("wifi_client_join_ap success");
+        } else {
+            error(CODE_ERROR, "failed to connect to wifi_access_point %s, retrying in %i sec", ap->ssid.text, TIMED_FUNC_DELAY_SEC);
+
+            if (__wifi_scanner.state == WIFI_AP_SCAN_STATE_IDLE) {
+                __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_wifi_scan, &__wifi_scanner);
+            }
         }
     }
 }
 #endif
 
-static void __print_scan_result(wifi_access_point_t *ap) {
-    debug("[scan result] ssid: %s rssi: %4d chan: %3d mac: %02x:%02x:%02x:%02x:%02x:%02x sec: %u",
-        ap->ssid.text, ap->rssi, ap->channel,
-        ap->bssid[0], ap->bssid[1], ap->bssid[2], 
-        ap->bssid[3], ap->bssid[4], ap->bssid[5],
-        ap->auth_caps);
+static void __handle_scan_results(wifi_ap_scanner_t *scanner, wifi_ap_array_t *results) {
+    for (int i = 0; i < results->get_count(results); i++) {
+        wifi_access_point_t *ap = wifi_ap_array_get(results, i);
+
+        debug("[scan result] ssid: %s rssi: %4d chan: %3d mac: %02x:%02x:%02x:%02x:%02x:%02x sec: %u",
+            ap->ssid.text, ap->rssi, ap->channel,
+            ap->bssid[0], ap->bssid[1], ap->bssid[2], 
+            ap->bssid[3], ap->bssid[4], ap->bssid[5],
+            ap->auth_caps);
 
 #if TEST_ENABLE_WIFI_CLIENT
-    if (!strcmp(ap->ssid.text, WIFI_SSID)) {
-        debug("found whatamesh network, connecting...");
+        if (__wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTED) {
+            if (!strcmp(ap->ssid.text, WIFI_SSID)) {
+                // TODO: see if there are any other results with higher rssi?
+                debug("found whatamesh network, joining access point...");
 
-        __join_wifi_ap(ap);
-    }
+                __join_wifi_ap(ap);
+                break;
+            }
+        }
 #endif
-}
-
-static void __on_wifi_scan_result(wifi_ap_scanner_t *scanner, wifi_access_point_t result) {
-    __last_result = result;
-    if (scanner->config.update_mode != WIFI_UPDATE_MODE_IRQ) {
-        // safe to log in polling mode as we are on the main thread
-        __print_scan_result(&__last_result);
-    } else {
-        __new_result = true;
     }
 }
 
-static void *__wifi_scan_result_handler(event_t *event, void *sender, void *args, void *state) {
+static void __on_wifi_scan_results(wifi_ap_scanner_t *scanner, wifi_ap_array_t *results) {
+    __last_results = results;
+    if (scanner->config.update_mode == WIFI_UPDATE_MODE_IRQ) {
+        // in IRQ mode we need to notify the main thread to handle the result
+        // so we don't try doing too much from an interrupt
+        __new_result = true;
+    } else {
+        // otherwise we can handle the result immediately
+        __handle_scan_results(scanner, results);
+    }
+}
+
+static void *__wifi_scan_results_handler(event_t *event, void *sender, void *args, void *state) {
     wifi_ap_scanner_t *scanner = sender;
-    wifi_access_point_t *result = args;
-    __on_wifi_scan_result(sender, *result);
+    wifi_ap_array_t *results = args;
+    __on_wifi_scan_results(scanner, results);
     return NULL;
 }
 
@@ -140,7 +154,7 @@ static void __start_wifi_scan(void *state) {
 #if OS_CAPS(CORE_EVENTS)
     code_t result = wifi_ap_scanner_start(&__wifi_scanner);
 #else
-    code_t result = wifi_ap_scanner_start(&__wifi_scanner, __on_wifi_scan_result, __on_wifi_scan_finished);
+    code_t result = wifi_ap_scanner_start(&__wifi_scanner, __on_wifi_scan_results, __on_wifi_scan_finished);
 #endif
     if (result != CODE_SUCCESS) {
         error(result, "failed to start wifi scan");
@@ -165,8 +179,8 @@ static void *__wifi_client_connected(event_t *event, void *sender, void *args, v
 }
 
 static void __wifi_client_connect() {
-    str_t ssid = str(WIFI_SSID);
-    str_t pwd = str(WIFI_PWD);
+    str_t ssid = str(WIFI_SSID, false);
+    str_t pwd = str(WIFI_PWD, false);
     wifi_client_join(&__wifi_client, &ssid, &pwd, WIFI_AUTH_CAPS_WPA2);
 }
 
@@ -283,10 +297,10 @@ code_t wifi_init() {
 
 #if TEST_ENABLE_AP_SCAN
     wifi_ap_scanner_init(&__wifi_scanner);
-    event_subscribe(&__wifi_scanner.on_scan_result, __wifi_scan_result_handler, NULL);
+    event_subscribe(&__wifi_scanner.on_scan_results, __wifi_scan_results_handler, NULL);
     event_subscribe(&__wifi_scanner.on_scan_finished, __wifi_scan_finished_handler, NULL);
     __wifi_scanner.config.scan_type = WIFI_AP_SCAN_TYPE_ACTIVE;
-    __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_IRQ;
+    __wifi_scanner.config.update_mode = WIFI_UPDATE_MODE_POLL;
 #endif
 
     // irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, 15);
@@ -330,7 +344,7 @@ code_t wifi_update() {
 #if TEST_ENABLE_AP_SCAN
     if (__new_result) {
         __new_result = false;
-        __print_scan_result(&__last_result);
+        __handle_scan_results(&__wifi_scanner, __last_results);
     }
 
     if (__wifi_scanner.state > WIFI_AP_SCAN_STATE_IDLE) {

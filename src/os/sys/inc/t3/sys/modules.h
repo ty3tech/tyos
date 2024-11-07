@@ -39,14 +39,14 @@ typedef struct __module_requirement {
     struct __module_requirement *sub_reqs;
 } module_requirement_t;
 
-typed_array_def(module_requirement)
+typed_array_def(module_requirement, module_requirement)
 
 typedef struct {
     id32_t req_id;
     inst_num_t *values;
 } module_init_param_t;
 
-typed_array_def(module_init_param)
+typed_array_def(module_init_param, module_init_param)
 
 
 typedef struct __module_reg {

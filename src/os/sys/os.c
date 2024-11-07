@@ -7,9 +7,13 @@
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
 #include "t3/containers/linklist.h"
+#include "t3/containers/pool.h"
 
 
 #if OS_CAPS(SYS_MAIN)
+
+
+
 
 
 struct __sys sys;
@@ -18,13 +22,15 @@ proc_t main_proc;
 thread_t *main_thread;
 #endif
 jmp_t ex_main;
+static queue_t __event_queue;
+static pool_t __event_pool;
 
 static void __exec_timed_funcs(frame_t frame);
 static void __exec_frame_funcs(frame_t frame);
+static void __process_queued_events();
 
 
 void os_switch_context(inst_num_t core_num) {
-
 }
 
 ticks_t get_ticks() {
@@ -52,6 +58,7 @@ static void __os_begin_frame() {
 
     __exec_frame_funcs(sys.clk.cur_frame);
     __exec_timed_funcs(sys.clk.cur_frame);
+    __process_queued_events();
 }
 
 static void __os_end_frame() {
@@ -135,8 +142,8 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
     if (__startup_tasks == NULL) {
         __startup_tasks = alloc_std.alloc(sizeof(linklist_t));
         debug_name_set(&__startup_tasks->base, "startup_tasks");
-        __startup_tasks->base.mem = &alloc_std;
         linklist_init(__startup_tasks, 16, true);
+        __startup_tasks->base.mem = &alloc_std;
         if (__startup_tasks == NULL) {
             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
             return;
@@ -231,6 +238,12 @@ code_t os_init() {
 #endif
 
     stopwatch_init(&sys.clk, TIME_PREC_S, true);
+    event_queue_init(&__event_queue, 8, true);
+    // debug_name_set(&__event_queue.base.base, "os_event_queue");
+    event_pool_init(&__event_pool, 16, true);
+    // debug_name_set(&__event_pool.base, "os_event_pool");
+    set_flags(__event_pool.base.flags, POOL_FLAG_PRESERVE, true);
+    event_pool_prealloc_all(&__event_pool);
 
 #if CFG(SYSTICK_ENABLED)
     debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
@@ -321,6 +334,58 @@ code_t os_init() {
 //         return false;
 //     }
 // }
+
+
+
+
+code_t os_enqueue_event(event_t *event, void *sender, void *args, void(*dispose_callback)(queued_event_t *qe)) {
+    validate(event != NULL);
+
+    queued_event_t *qe = event_pool_take(&__event_pool);
+    if (qe == NULL) {
+        return error(CODE_NULL_REF, "failed to allocate queued_event");
+    }
+
+    qe->event = event;
+    qe->sender = sender;
+    qe->args = args;
+    qe->dispose_callback = dispose_callback;
+
+    if_not_try(!event_queue_enqueue(&__event_queue, qe)) {
+        return error(_os_code, "failed to enqueue event");
+    } 
+
+    debug("enqueued event %p", qe);
+    return CODE_SUCCESS;
+}
+
+static void __exec_queued_event(queued_event_t *qe) {
+    if (qe->event != NULL) {
+        debug("emitting queued event %p", qe);
+        event_emit(qe->event, qe->sender, qe->args);
+    } else {
+        warn("queued event %p has no event", qe);
+    }
+
+    if (qe->dispose_callback != NULL) {
+        qe->dispose_callback(qe);
+    }
+
+    qe->event = NULL;
+    qe->sender = NULL;
+    qe->args = NULL;
+    event_pool_return(&__event_pool, qe);
+}
+
+static void __process_queued_events() {
+    int max = __event_queue.count;
+    int i = 0;
+    queued_event_t *qe = NULL;
+    while (i < max && (qe = event_queue_dequeue(&__event_queue)) != NULL) {
+        __exec_queued_event(qe);
+        i++;
+    }
+}
 
 
 

@@ -22,7 +22,7 @@ arraylist_t *arraylist_create(datatype_t datatype, container_size_tr init_item_c
 }
 
 code_t arraylist_init(arraylist_t *self, datatype_t datatype, container_size_tr init_item_count) {
-    container_init(&self->base, ARRAYLIST_ITEM_SIZE, true);
+    container_init(&self->base, CONTAINER_TYPE_ARRAYLIST, ARRAYLIST_ITEM_SIZE, true);
 #if CAPS(CORE, MATH)
     container_resize(&self->base, maxu32(init_item_count, MIN_ARRAYLIST_CAPACITY));
 #else

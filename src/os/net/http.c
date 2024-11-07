@@ -49,7 +49,7 @@ void http_req_init(http_req_t *self) {
     // don't bother init headers, they are initialized in http_headers_parse
     // http_headers_init(&self->headers);
     // stra(&self->headers, NULL);
-    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_ERROR);
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
 void http_req_make(http_req_t *self, http_req_method_t method, const char *uri, const char *content) {
@@ -71,7 +71,7 @@ static void __http_rsp_reset(http_rsp_t *self) {
 void http_rsp_init(http_rsp_t *self) {
     self->status_code = 0;
     http_headers_init(&self->headers);
-    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_ERROR);
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
 
@@ -139,6 +139,21 @@ void http_client_reset(http_client_t *self, bool clear_req) {
     }
 }
 
+code_t http_client_end_req(http_client_t *self) {
+    http_client_reset(self, true);
+    return hal_http_client_end_req(self);
+}
+
+void http_client_dispose(http_client_t *self) {
+    try(hal_http_client_dispose(self));
+    http_client_reset(self, true);
+    url_dispose(&self->req.url);
+    http_headers_dispose(&self->req.headers);
+    http_headers_dispose(&self->rsp.headers);
+    bin_stream_dispose(&self->req.content, false);
+    bin_stream_dispose(&self->rsp.content, false);
+    self->impl = NULL;
+}
 
 
 
@@ -170,14 +185,38 @@ void url_dispose(void *impl) {
     url->port = 0;
 }
 
-int url_print(url_t url, char *buf) {
-    // TODO: should we just store this on the url when it's parsed?
-    char *scheme = url.scheme == NET_SCHEME_HTTP ? "http" : "https";
-    char *query = strlen(url.query) > 0 ? "?" : "";
-    char *fragment = strlen(url.fragment) > 0 ? "#" : "";
+static char *__url_buf = NULL;
+static len_t __url_buf_len = 0;
 
-    return sprintf(buf, "%s://%s:%u%s%s%s", 
+int url_print(url_t url, char **output) {
+    // TODO: should we just store this on the url when it's parsed?
+    if (__url_buf == NULL) {
+        __url_buf = mem.alloc(256);
+        __url_buf_len = 256;
+    }
+    char *scheme = url.scheme == NET_SCHEME_HTTP ? "http" : "https";
+    char *query = url.query != NULL && strlen(url.query) > 0 ? "?" : "";
+    char *fragment = url.fragment != NULL && strlen(url.fragment) > 0 ? "#" : "";
+
+    int req = snprintf(__url_buf, __url_buf_len, "%s://%s:%u%s%s%s",
         scheme, url.host, url.port, url.path, query, fragment);
+
+    if (req > __url_buf_len) {
+        __url_buf = mem.realloc0(__url_buf, maxu32(req + 1, __url_buf_len * 2));
+        __url_buf_len = req;
+
+        req = snprintf(__url_buf, __url_buf_len, "%s://%s:%u%s%s%s",
+            scheme, url.host, url.port, url.path, query, fragment);
+
+        if (req > __url_buf_len) {
+            error(CODE_OVERFLOW, "failed to print url, buffer too small");
+            return 0;
+        }
+    }
+
+    *output = __url_buf;
+
+    return req;
 }
 
 code_t url_parse(const char *url, url_t *result) {
@@ -261,7 +300,16 @@ void http_headers_init(http_headers_t *self) {
 
 void http_headers_dispose(http_headers_t *self) {
     if (hashtable_is_initialized(&self->table)) {
-        hashtable_clear(&self->table, true, false);
+        len_t key_count = hashtable_get_count(&self->table);
+        void **keys = hashtable_get_keys(&self->table);
+
+        for (int i = 0; i < key_count; i++) {
+            char *key = keys[i];
+            http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
+            http_header_dispose(header);
+        }
+        
+        hashtable_clear(&self->table, false, false);
     }
     self->count = 0;
 }
@@ -346,25 +394,52 @@ code_t http_headers_parse(http_headers_t *self, const char *raw) {
     return CODE_SUCCESS;
 }
 
-char *http_headers_get(http_headers_t *self, char *key) {
+
+http_header_t *http_header_create(char *name, char *value) {
+    http_header_t *header = mem.alloc(sizeof(http_header_t));
+    header->name = mem.strdup(name);
+    header->value = mem.strdup(value);
+    return header;
+}
+
+void http_header_dispose(http_header_t *header) {
+    mem.free(header->name);
+    mem.free(header->value);
+    mem.free(header);
+}
+
+http_header_t *http_headers_get(http_headers_t *self, char *key) {
     if (hashtable_contains_key(&self->table, key)) {
-        return (char*)hashtable_get(&self->table, key);
+        return (http_header_t*)hashtable_get(&self->table, key);
     } else {
         return NULL;
     }
 }
 
-void http_headers_set(http_headers_t *self, char *key, char *value) {
+char *http_headers_get_value(http_headers_t *self, char *key) {
     if (hashtable_contains_key(&self->table, key)) {
-        hashtable_replace(&self->table, key, mem.strdup(value));
+        return ((http_header_t*)hashtable_get(&self->table, key))->value;
     } else {
-        if (try(hashtable_insert(&self->table, key, mem.strdup(value)))) {
-            self->count++;
-        }
+        return NULL;
+    }
+}
+
+http_header_t *http_headers_set(http_headers_t *self, char *key, char *value) {
+    if (hashtable_contains_key(&self->table, key)) {
+        http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
+        http_header_dispose(header);
     }
 
-    __total_header_size += (strlen(key) + strlen(value));
+    http_header_t *header = http_header_create(key, value);
+
+    if (try(hashtable_insert(&self->table, header->name, header))) {
+        self->count++;
+    }
+
+    __total_header_size += (strlen(header->name) + strlen(header->value));
     __total_header_count++;
+
+    return header;
 }
 
 char *http_headers_print(http_headers_t *self) {
@@ -375,15 +450,15 @@ char *http_headers_print(http_headers_t *self) {
     len_t buf_size = self->count * __avg_header_size();
     buf_size = 500;
     len_t len = 0;
-    char *buf = talloc(buf_size);
-
+    char *buf = mem.alloc0(buf_size);
     
     len_t key_count = hashtable_get_count(&self->table);
     void **keys = hashtable_get_keys(&self->table);
 
     for (int i = 0; i < key_count; i++) {
         char *key = keys[i];
-        char *value = (char*)hashtable_get(&self->table, key);
+        http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
+        char *value = header->value;
         len_t hlen = (strlen(key) + strlen(value)) + 4; // +4 for ": " and "\r\n"
         if (len + hlen > buf_size) {
             len_t expand = len + hlen;
@@ -391,10 +466,11 @@ char *http_headers_print(http_headers_t *self) {
                 // try to predict how much more we will need
                 expand += (self->count - (i + 1)) * __avg_header_size();
             }
-            buf = trealloc(buf, expand);
+            buf = mem.realloc0(buf, expand);
             buf_size += expand;
         }
-        sprintf(buf + len, "%s: %s\r\n", key, value);
+        // TODO: use memccpy here to concat the strings?
+        snprintf(buf + len, buf_size - len, "%s: %s\r\n", key, value);
         len += hlen;
     }
     tfree(keys);

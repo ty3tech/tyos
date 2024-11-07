@@ -450,9 +450,9 @@ void *__os_realloc(void *usr_ptr, len_t size, bool zero_new_mem) {
     }
 }
 
-// static void *__os_realloc0(void *ptr, len_t new_size) {
-//     return __os_realloc(ptr, new_size, true);
-// }
+static void *__os_realloc0(void *ptr, len_t new_size) {
+    return __os_realloc(ptr, new_size, true);
+}
 
 void *trealloc(void *obj, len_t size) {
     return __os_realloc(obj, size, false);
@@ -566,20 +566,23 @@ const allocator_t alloc_os = {
     .free = tfree,
     .try_free = try_free,
     .realloc = trealloc,
+    .realloc0 = __os_realloc0,
     .calloc = tcalloc,
     .strdup = tstrdup,
     .cpy = __os_memcpy,
     .set = __os_memset,
-    .move = __os_memmove
+    .move = __os_memmove,
 };
 
 // TODO: should just be a copy of alloc_os...
+// allocator_t *mem = (allocator_t*)&alloc_os;
 allocator_t mem = {
     .alloc = talloc,
     .alloc0 = __os_alloc0,
     .free = tfree,
     .try_free = try_free,
     .realloc = trealloc,
+    .realloc0 = __os_realloc0,
     .calloc = tcalloc,
     .strdup = tstrdup,
     .cpy = __os_memcpy,
@@ -604,7 +607,9 @@ __initializer__(allocators,
     hashtable_config_t config = hashtable_config_default();
     debug_name_set(&config, "mem_allocs");
     config.key_type = HASHTABLE_KEY_PTR;
+    // use std alloc functions since os_alloc functions rely on this hashtable
     config.mem = (allocator_t*)&alloc_std;
     hashtable_init(&__allocs, &config);
+    debug("mem initialized, using default allocator: alloc_os");
     mem_set_def_allocator(&alloc_os);
 )

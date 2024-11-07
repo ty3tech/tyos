@@ -86,18 +86,39 @@ code_t strla(str_t *self, char_t *text, str_len_t len) {
     return CODE_SUCCESS;
 }
 
-str_t strl(char_t *text, str_len_t len) {
+str_t strl(char_t *text, str_len_t len, bool copy_text) {
     if (text == NULL) {
         return (str_t){0};
     }
 
     str_t result = {0};
-    code_t code = strla(&result, text, len);
-    if (code != CODE_SUCCESS) {
-        return (str_t){0};
+
+    char_t *null_term = memchr(text, '\0', TEXT_LEN);
+
+    if (copy_text) {
+        result.text = mem.alloc(len + 1);
+        strlcpy(result.text, text, len);
+        if (null_term == NULL) {
+            result.text[len] = '\0';
+        }
+        result.was_allocated = true;
+        result.null_term = true;
     } else {
-        return result;
+        result.text = text;
+        result.was_allocated = false;
+        result.null_term = null_term != NULL;
     }
+
+    result.len = len;
+
+    return result;
+
+    // code_t code = strla(&result, text, len);
+    // if (code != CODE_SUCCESS) {
+    //     return (str_t){0};
+    // } else {
+    //     return result;
+    // }
 }
 
 code_t stra(str_t *self, char_t *text) {
@@ -127,18 +148,49 @@ code_t stra(str_t *self, char_t *text) {
     return CODE_SUCCESS;
 }
 
-str_t str(char_t *text) {
+str_t str(char_t *text, bool copy_text) {
     if (text == NULL) {
         return (str_t){0};
     }
 
     str_t result = {0};
-    code_t code = stra(&result, text);
-    if (code != CODE_SUCCESS) {
-        return (str_t){0};
+    char_t *null_term = memchr(text, '\0', TEXT_LEN);
+
+    if (copy_text) {
+        if (null_term == NULL) {
+            result.text = mem.alloc(TEXT_LEN);
+            strlcpy(result.text, text, TEXT_LEN - 1);
+            result.text[TEXT_LEN - 1] = '\0';
+            result.len = TEXT_LEN - 1;
+        } else {
+            result.text = mem.alloc(null_term - text + 1);
+            strncpy(result.text, text, null_term - text);
+            result.text[null_term - text] = '\0';
+            result.len = null_term - text;
+        }
+
+        result.null_term = true;
+        result.was_allocated = true;
     } else {
-        return result;
+        result.text = text;
+        if (null_term == NULL) {
+            result.null_term = false;
+            result.len = TEXT_LEN;
+        } else {
+            result.null_term = true;
+            result.len = null_term - text;
+        }
+        result.was_allocated = false;
     }
+
+    return result;
+
+    // code_t code = stra(&result, text);
+    // if (code != CODE_SUCCESS) {
+    //     return (str_t){0};
+    // } else {
+    //     return result;
+    // }
 
     // char *null_term = memchr(text, '\0', TEXT_LEN);
 
@@ -179,9 +231,24 @@ char_t *strclone(char_t *src) {
 
     len_t len = strnlen(src, 0xfe) + 1;
 
-    char_t *dest = talloc(len);
+    char_t *dest = mem.alloc(len);
     strncpy(dest, src, len - 1);
     dest[len - 1] = '\0';
+    return dest;   
+}
+
+char_t *strlclone(char_t *src, len_t len) {
+    if (src == NULL) {
+        return NULL;
+    }
+
+    if (src[len] == '\0') {
+        return strclone(src);
+    }
+
+    char_t *dest = mem.alloc(len + 1);
+    strncpy(dest, src, len);
+    dest[len] = '\0';
     return dest;   
 }
 

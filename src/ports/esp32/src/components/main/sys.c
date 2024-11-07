@@ -143,6 +143,11 @@ code_t hal_sys_translate_native_code(int native_code) {
     }
 }
 
+// void vApplicationStackOverflowHook( TaskHandle_t xTask, char *pcTaskName ) {
+//     error(CODE_STACK_OVERFLOW, "stack overflow in task %s", pcTaskName);
+// }
+
+
 code_t hal_sys_init() {
     nvs_flash_init();
     

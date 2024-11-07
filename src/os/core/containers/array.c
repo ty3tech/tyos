@@ -1,8 +1,26 @@
 #include "t3/containers/array.h"
 
 
+array_t *array_alloc(len_t item_size, len_t item_count) {
+    void *init_values = mem.alloc0(item_size * item_count);
+    if (init_values == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to allocate array values");
+        return NULL;
+    }
+    return array_create(DATATYPE_OBJECT, init_values, item_count);
+}
+
+array_t *array_create(datatype_t datatype, void **init_values, len_t init_count) {
+    array_t *array = mem.alloc(sizeof(array_t));
+    if (array == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to allocate array");
+    }
+    try(array_init(array, datatype, init_values, init_count));
+    return array;
+}
+
 code_t array_init(array_t *self, datatype_t datatype, void **init_values, len_t init_count) {
-    container_init(&self->base, ARRAY_ITEM_SIZE, false);
+    container_init(&self->base, CONTAINER_TYPE_ARRAY, ARRAY_ITEM_SIZE, false);
     self->datatype = datatype;
     
     if (init_count > 0) {

@@ -67,15 +67,18 @@ __attribute__((weak)) code_t stream_write(stream_t *stream, void *pdata, len_t s
 
 /// @brief Overridable function to read_byte a single byte from a stream
 /// @return Number of bytes read, or negative error code
-__attribute__((weak)) code_t stream_read(stream_t *stream, void *pdata, len_t size) {
-    code_t ret = 0;
-    for (unsigned int i = 0; i < size; i++) {
-        ret = stream->read_byte(stream, pdata + i);
-        if (ret != CODE_SUCCESS) {
-            return ret;
+__attribute__((weak)) len_t stream_read(stream_t *stream, void *pdata, len_t size) {
+    code_t result = CODE_SUCCESS;
+    len_t read = 0;
+    for (len_t i = 0; i < size; i++) {
+        result = stream->read_byte(stream, pdata + i);
+        if (result == CODE_SUCCESS) {
+            read++;
+        } else {
+            break;
         }
     }
-    return ret;
+    return read;
 }
 
 __attribute__((weak)) len_t stream_read_to_end(stream_t *stream, bytes_t *dest) {

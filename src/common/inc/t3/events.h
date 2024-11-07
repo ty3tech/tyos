@@ -2,6 +2,8 @@
 
 #include "t3_common.h"
 #include "t3/containers/hashtable.h"
+#include "t3/containers/queue.h"
+#include "t3/containers/pool.h"
 
 
 #if OS_CAPS(CORE_EVENTS)
@@ -9,6 +11,8 @@
 
 struct __event_t;
 
+// TODO: remove return value from event callback
+// TODO: rename to event_handler_t, callback should be for function pointers
 typedef void *(*event_callback_t)(struct __event_t *event, void *sender, void *args, void *state);
 
 // TODO: add event subscription state
@@ -22,6 +26,8 @@ typedef struct __event_t {
     len_t subscriber_count;
     event_subscription_t *subscriptions;
     void(*on_emit_result)(void *result);
+    struct __event_t *chain_event;
+    event_callback_t chain_handler;
 } event_t;
 
 typedef struct __event_manager {
@@ -30,8 +36,6 @@ typedef struct __event_manager {
     bool auto_create;
     void *impl;
 } event_manager_t;
-
-
 
 
 
@@ -51,5 +55,19 @@ extern code_t event_manager_subscribe(event_manager_t *self, void *id, event_cal
 extern bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback);
 extern void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
 extern void event_manager_dispose(event_manager_t *self);
+
+
+typedef struct __queued_event {
+    event_t *event;
+    void *sender;
+    void *args;
+    void(*dispose_callback)(struct __queued_event *qe);
+} queued_event_t;
+
+typed_queue_def(event, queued_event);
+typed_pool_def(event, queued_event);
+
+extern void queued_event_dispose_args(queued_event_t *qe);
+
 
 #endif

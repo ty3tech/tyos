@@ -78,6 +78,7 @@ hashtable_t *hashtable_create(hashtable_config_t *config) {
 }
 
 code_t hashtable_init(hashtable_t *self, hashtable_config_t *config) {
+    // TODO: somehow inherit from container
     if (self == NULL) {
         return CODE_NULL_REF;
     }
@@ -168,7 +169,14 @@ static int __key_compare(hashtable_t *table, void *a, void *b) {
             // return memcmp(a, &ptr_val, sizeof(__ptr_t));
         } else {
             // default to string compare
-            return strcmp(a, b);
+            // TODO: if both keys are null should this return 0? or never count null keys as equal?
+            if (a == NULL) {
+                return 1;
+            } else if (b == NULL) {
+                return -1;
+            } else {
+                return strcmp(a, b);
+            }
         }
     }
 }

@@ -12,6 +12,12 @@
 #define LIST_ITEM_FLAG_MASK (CONTAINER_FLAG_MASK | (~(LIST_ITEM_FLAG_EMPTY | LIST_ITEM_FLAG_HEAD | LIST_ITEM_FLAG_TAIL)))
 
 
+typedef enum {
+    LINKLIST_TYPE_NORMAL = CONTAINER_TYPE_LINKLIST,
+    LINKLIST_TYPE_QUEUE = CONTAINER_TYPE_QUEUE,
+    LINKLIST_TYPE_STACK = CONTAINER_TYPE_STACK,
+    LINKLIST_TYPE_CUSTOM = CONTAINER_TYPE_CUSTOM
+} linklist_type_t;
 
 typedef struct __linked_item {
     container_item_t base; // TODO:
@@ -32,6 +38,7 @@ typedef struct {
 
 extern linklist_t *linklist_create(container_size_tr init_item_count, bool auto_expand);
 extern void linklist_init(linklist_t *list, container_size_tr init_item_count, bool auto_expand);
+extern void linklist_inherit(linklist_t *list, linklist_type_t type, container_size_tr init_item_count, bool auto_expand);
 extern bool linklist_contains_value(linklist_t *list, void *value);
 extern container_size_tr linklist_remove_all(linklist_t *list, void *value);
 extern code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);

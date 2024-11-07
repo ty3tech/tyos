@@ -110,7 +110,15 @@
 			"esp_wifi.h": "c",
 			"net.h": "c",
 			"esp_event.h": "c",
-			"esp_app_trace.h": "c"
+			"esp_app_trace.h": "c",
+			"sstream": "c",
+			"bin.h": "c",
+			"esp_http_client.h": "c",
+			"linklist.h": "c",
+			"algorithm": "c",
+			"pool.h": "c",
+			"queue.h": "c",
+			"vector": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

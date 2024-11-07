@@ -12,11 +12,17 @@ code_t http_client_send(http_client_t *self);
 code_t http_client_get(http_client_t *self, const char *uri);
 void http_client_update(http_client_t *self);
 void http_client_reset(http_client_t *self, bool clear_req);
+code_t http_client_end_req(http_client_t *self);
+void http_client_dispose(http_client_t *self);
+
+http_header_t *http_header_create(char *name, char *value);
+void http_header_dispose(http_header_t *header);
 
 void http_headers_init(http_headers_t *self);
 code_t http_headers_parse(http_headers_t *self, const char *raw);
-char *http_headers_get(http_headers_t *self, char *key);
-void http_headers_set(http_headers_t *self, char *key, char *value);
+http_header_t *http_headers_get(http_headers_t *self, char *key);
+char *http_headers_get_value(http_headers_t *self, char *key);
+http_header_t *http_headers_set(http_headers_t *self, char *key, char *value);
 char *http_headers_print(http_headers_t *self);
 void http_headers_dispose(http_headers_t *self);
 
@@ -31,7 +37,7 @@ code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size)
 
 void url_init(url_t *url);
 code_t url_parse(const char *url, url_t *result);
-int url_print(url_t url, char *buf);
+int url_print(url_t url, char **output);
 void url_dispose(void *impl);
 
 #endif

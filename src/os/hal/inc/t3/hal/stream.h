@@ -40,7 +40,7 @@ struct __stream;
 // TODO: should return byte? or allow for error code?
 typedef code_t(*stream_read_byte_t)(struct __stream *stream, byte_t *b);
 typedef code_t(*stream_write_byte_t)(struct __stream *stream, byte_t *b);
-typedef code_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
+typedef len_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
 typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
 
 typedef bool(*stream_caps_handler_t)(struct __stream *stream);
@@ -68,7 +68,7 @@ typedef struct __stream {
     // making these function pointers non-typedef so their signatures can be viewed in the IDE
     code_t(*read_byte)(struct __stream *stream, byte_t *b); // TODO: should these be read/write, or send/receive?
     code_t(*write_byte)(struct __stream *stream, byte_t *b);
-    code_t(*read)(struct __stream *stream, void *pdata, len_t size);
+    len_t(*read)(struct __stream *stream, void *pdata, len_t size);
     len_t (*read_to_end)(struct __stream *stream, bytes_t *dest);
     code_t(*write)(struct __stream *stream, void *pdata, len_t size);
     code_t(*seek)(struct __stream *stream, len_t pos, void **pout);
@@ -92,4 +92,4 @@ typedef struct {
 
 extern void stream_init(stream_t *stream);
 extern code_t stream_write(stream_t *stream, void *pdata, len_t size);
-extern code_t stream_read(stream_t *stream, void *pdata, len_t size);
+extern len_t stream_read(stream_t *stream, void *pdata, len_t size);

@@ -7,8 +7,8 @@
 #if OS_CAPS(SYS_MODULES)
 
 
-typed_array_impl(module_init_param)
-typed_array_impl(module_requirement)
+typed_array_impl(module_init_param, module_init_param)
+typed_array_impl(module_requirement, module_requirement)
 
 
 

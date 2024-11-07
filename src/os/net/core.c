@@ -6,6 +6,7 @@
 #if OS_CAPS(NET_IP)
 
 
+#define IP4ADDR_STRLEN_MAX 16
 // TODO: abstract this to HAL? have a base implementation in core that is overridden by the HAL
 
 
@@ -153,5 +154,17 @@ __attribute__((weak)) code_t ip_addr_parse(str_t ip_str, unsigned *addr) {
   return CODE_SUCCESS;
 }
 
+
+static char __ip_addr_print_buf[IP4ADDR_STRLEN_MAX];
+
+char *ip_addr_print(ipv4_addr_t addr) {
+    ip_addr_print_to(addr, __ip_addr_print_buf);
+    return __ip_addr_print_buf;
+}
+
+int ip_addr_print_to(ipv4_addr_t addr, char *buf) {
+    unsigned char *bytes = (unsigned char *)&addr;
+    return snprintf(buf, IP4ADDR_STRLEN_MAX, "%u.%u.%u.%u", bytes[0], bytes[1], bytes[2], bytes[3]);
+}
 
 #endif

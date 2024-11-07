@@ -590,9 +590,7 @@ len_t bin_read(bin_reader_t *self, len_t size, bytes_t *dest) {
     return len;
 }
 
-code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
-    code_t result = CODE_SUCCESS;
-
+len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
     if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
             // // TODO: should we grow the buffer to the size of the data or just the size of the read?
@@ -606,45 +604,49 @@ code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
             len_t avail = minu32(self->pos - self->data->size, self->len);
             len_t ncpy = 0;
+            len_t total_read = 0;
             if (avail > 0) {
                 // there is [ncpy] space available at the end of the buffer
-                // write that first before wrapping around
+                // read that first before wrapping around
                 ncpy = minu32(avail, size);
-                memcpy(pvalue, self->data->buf + self->pos, ncpy);
+                memccpy(pvalue, self->data->buf + self->pos, ncpy, self->data->size);
                 pvalue += ncpy;
                 self->pos += ncpy;
                 self->len -= ncpy;
+                total_read += ncpy;
             } 
 
-            if (self->len < (size - ncpy)) {
-                ncpy = self->len;
-                result = CODE_INSUFFICIENT_DATA;
+            if ((self->len - ncpy) < (size - ncpy)) {
+                ncpy = self->len - ncpy;
+                warn("bin_reader requested %u bytes, but only %u remain after wrapping", size, ncpy);
             } else {
                 ncpy = minu32(size - ncpy, (self->len - ncpy));
             }
 
             if (ncpy > 0) {
                 // data remains after wrapping, write the remainder
-                memcpy(pvalue, self->data->buf, ncpy);
+                memccpy(pvalue, self->data->buf, ncpy, self->data->size);
                 self->pos = ncpy;
                 self->len -= ncpy;
+                total_read += ncpy;
             } else {
                 // shouldn't reach this, means our initial calculation was wrong
                 warn("no data remains after wrapping buffer in bin_write");
             }
             
             // TODO: allow len to be managed externally? assume its a ringbuf or something?
-            return result;
+            return total_read;
         } else if (self->bounds_behavior == DATABOUNDS_TRUNCATE) {
             size = self->data->size - self->pos;
         } else {
-            return CODE_OVERFLOW;
+            error(CODE_OVERFLOW, "bin_reader requested %u bytes, but only %u remain", size, self->data->size - self->pos);
+            return 0;
         }
     }
 
-    memcpy(pvalue, self->data->buf + self->pos, size);
+    memccpy(pvalue, self->data->buf + self->pos, size, self->data->size);
     self->pos += size;
-    return result;
+    return size;
 }
 
 code_t bin_read_byte_into(bin_reader_t *self, byte_t *out) {
@@ -893,11 +895,11 @@ static bin_writer_t *__bin_stream_writer(stream_t *stream) {
     return stream->output;
 }
 
-static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
+static len_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
     bin_reader_t *reader = __bin_stream_reader(stream);
     if (reader != NULL) {
         stream->state = STREAM_STATE_READING;
-        code_t result = bin_read_into(reader, pdata, size);
+        len_t result = bin_read_into(reader, pdata, size);
         stream->state = STREAM_STATE_IDLE;
 
         // bin_writer_t *writer = stream->output;
@@ -908,7 +910,8 @@ static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
         
         return result;
     } else {
-        return CODE_INVALID_ACTION;
+        error(CODE_INVALID_ACTION, "bin_stream_read: stream has no input");
+        return 0;
     }
 }
 
@@ -963,7 +966,7 @@ static code_t __bin_stream_write_byte(stream_t *stream, byte_t *b) {
 
 static bool __bin_stream_can_read(stream_t *stream) {
     bin_reader_t *reader = __bin_stream_reader(stream);
-    return reader->pos < reader->len || reader->bounds_behavior != DATABOUNDS_ERROR;
+    return reader->len > 0 && (reader->pos < reader->len || reader->bounds_behavior != DATABOUNDS_ERROR);
 }
 
 static bool __bin_stream_can_write(stream_t *stream) {
@@ -1228,16 +1231,15 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
     return result;
 }
 
-// code_t ring_buffer_read(ring_buffer_t *self, byte_t *pvalue, len_t len) {
-//     // TODO: implement using bin_read_into
-//     for (len_t i = 0; i < len; i++) {
-//         code_t result = ring_buffer_read_byte(self, pvalue + i);
-//         if (result != CODE_SUCCESS) {
-//             return result;
-//         }
-//     }
-//     return CODE_SUCCESS;
-// }
+len_t ring_buffer_read(ring_buffer_t *self, byte_t *pvalue, len_t len) {
+    // TODO: implement using bin_read_into
+    len_t read = bin_read_into(&self->reader, pvalue, len);
+
+    self->reader.len -= read;
+    self->writer.len -= read;
+
+    return read;
+}
 
 code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
     if (self->reader.len > 0) {

@@ -3,6 +3,7 @@
 #include "t3/hal/core.h"
 #include "t3/hal/stream.h"
 #include "t3/containers/hashtable.h"
+#include "t3/containers/array.h"
 
 
 #if HAL_CAPS(WIFI)
@@ -20,8 +21,15 @@
 //======== WIFI_GENERAL =========//
 typedef unsigned short net_port_t;
 typedef unsigned int ipv4_addr_t;
+typedef uint8_t mac_addr_t[6];
 typedef uint8_t wifi_channel_t;
 
+typedef struct {
+    ipv4_addr_t ip;
+    ipv4_addr_t gw;
+    ipv4_addr_t netmask;
+    mac_addr_t mac;
+} ipv4_binding_t;
 
 #define IP_ADDR_EMPTY 0
 
@@ -54,6 +62,7 @@ typedef char wifi_ssid_t[32];
 typedef char wifi_password_t[64];
 
 typedef enum {
+    // WIFI_AP_SCAN_STATE_UNINITIALIZED = 0,
     WIFI_AP_SCAN_STATE_IDLE = 0,
     WIFI_AP_SCAN_STATE_START_REQUESTED = 1,
     WIFI_AP_SCAN_STATE_SCANNING = 2,
@@ -101,10 +110,11 @@ typedef struct {
     wifi_ap_scan_state_t state;
     void *impl; 
 #if OS_CAPS(CORE_EVENTS)
-    event_t on_scan_result;
+    event_t on_scan_results;
     event_t on_scan_finished;
 #endif
 } wifi_ap_scanner_t;
+
 
 
 extern code_t hal_wifi_ap_scanner_init(wifi_ap_scanner_t *scanner);
@@ -112,7 +122,7 @@ extern code_t hal_wifi_ap_scanner_init(wifi_ap_scanner_t *scanner);
 extern code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner);
 #else
 extern code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner, 
-    void(*on_scan_result)(wifi_ap_scanner_t *scaner, wifi_access_point_t result), 
+    void(*on_scan_results)(wifi_ap_scanner_t *scaner, wifi_ap_array_t *results), 
     void(*on_scan_finished)(wifi_ap_scanner_t *scanner));
 #endif
 extern code_t hal_wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner);
@@ -141,12 +151,13 @@ typedef struct {
 typedef struct {
     wifi_client_config_t config;
     wifi_access_point_t *ap;
+    uint16_t aid;             /**< authentication id assigned by the connected AP */
 #if OS_CAPS(CORE_EVENTS)
     event_t on_connected;
     event_t on_disconnected;
     event_t on_failure;
 #endif
-    ipv4_addr_t local_addr;
+    ipv4_binding_t ip_binding;
     wifi_client_state_t state;
     void *impl;
     // TODO: example of injecting custom data/fields into a base class from an implementation lib
@@ -285,8 +296,8 @@ typedef enum {
 } http_req_state_t;
 
 typedef struct {
-    str_t name;
-    str_t value;
+    char *name;
+    char *value;
 } http_header_t;
 
 typedef struct {
@@ -314,6 +325,7 @@ typedef struct {
 typedef struct {
     http_headers_t headers;
     stream_t content;
+    len_t content_len;
     http_response_code_t status_code;
 } http_rsp_t;
 
@@ -332,5 +344,7 @@ typedef struct {
 extern code_t hal_http_client_init(http_client_t *self);
 extern code_t hal_http_client_send(http_client_t *self);
 extern code_t hal_http_client_update(http_client_t *self);
+extern code_t hal_http_client_end_req(http_client_t *self);
+extern code_t hal_http_client_dispose(http_client_t *self);
 
 #endif

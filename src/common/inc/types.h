@@ -248,11 +248,13 @@ typedef enum {
     CODE_PORT_ERROR,
     CODE_HAL_CAPS_UNSUPPORTED,
     CODE_OS_CAPS_UNSUPPORTED,
+    CODE_HTTP_ERROR,
     // GUI errors
     CODE_OUT_OF_BOUNDS,
     CODE_READ_ONLY,
     CODE_WRITE_ONLY,
     CODE_TEST_FAIL,
+    CODE_STACK_OVERFLOW,
     CODE_ERROR = -1,
 
     // success codes
@@ -292,13 +294,13 @@ typedef enum {
 // TODO: these types all assume we won't be using wide chars or unicode
 // or text blobs larger than 256 bytes. they are for storing and 
 // transmitting short strings, not for large text data.
-#define TEXT_LEN 256
+#define TEXT_LEN 255
 
 typedef unsigned char str_len_t;
 typedef char text_t[TEXT_LEN];
 
 typedef struct {
-    const char *text;
+    char *text;
     // union {
         str_len_t len;
         bool null_term; // only needs one or the other ??
@@ -338,6 +340,19 @@ typedef struct __bytes_queue {
     struct __bytes_queue *next;
 } bytes_queue_t;
 
+
+#define IDGEN_INIT { \
+    .__next_id = 1 \
+}
+
+#define IDGEN_CREATE(_name) \
+static idgen_t __##_name##_ids = IDGEN_INIT
+
+#define IDGEN_NEXT(_name) idgen_next(&__##_name##_ids)
+
+typedef struct {
+    id32_t __next_id;
+} idgen_t;
 
 
 struct __board;

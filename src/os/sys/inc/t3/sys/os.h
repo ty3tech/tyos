@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/containers/queue.h"
 #include "t3/hal/proc.h"
 #include "t3/io/board.h"
 #include "t3/time.h"
@@ -52,8 +53,6 @@ typedef struct __sys {
 
 
 
-
-
 extern struct __sys sys;
 
 
@@ -62,6 +61,8 @@ code_t os_init();
 void os_switch_context(inst_num_t core_num);
 // void os_begin_frame();
 // void os_end_frame();
+
+code_t os_enqueue_event(event_t *event, void *sender, void *args, void(*dispose_callback)(queued_event_t *qe));
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state);
 code_t os_stop_timed_func(id32_t func_id);

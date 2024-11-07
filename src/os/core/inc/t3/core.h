@@ -11,7 +11,7 @@ typedef enum {
     SEARCH_COMBINE_OR = 2,
 } search_combine_t;
 
-// TODO: 
+// TODO: implement in containers
 typedef struct __enumerator {
     void *current;
     bool (*move_next)(struct __enumerator *self);
@@ -25,20 +25,6 @@ typedef struct __enumerator {
 
 
 
-#define IDGEN_INIT { \
-    .__next_id = 1 \
-}
-
-#define IDGEN_CREATE(_name) \
-static idgen_t __##_name##_ids = IDGEN_INIT
-
-#define IDGEN_NEXT(_name) idgen_next(&__##_name##_ids)
-
-typedef struct {
-    id32_t __next_id;
-} idgen_t;
-
-
 __decl_initializer__(allocators);
 __decl_initializer__(atomic_ops);
 __decl_initializer__(logging);
@@ -49,9 +35,9 @@ void idgen_init(idgen_t *self, id32_t start_id);
 id32_t idgen_next(idgen_t *self);
 
 code_t strla(str_t *self, char_t *text, str_len_t len);
-str_t strl(char_t *text, str_len_t len);
+str_t strl(char_t *text, str_len_t len, bool copy_text);
 code_t stra(str_t *self, char_t *text);
-str_t str(char_t *text);
+str_t str(char_t *text, bool copy_text);
 len_t strsize(char_t *str);
 char_t *strclone(char_t *src);
 bool strempty(char_t *str);

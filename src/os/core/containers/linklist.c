@@ -3,6 +3,8 @@
 
 #define LINKED_ITEM_SIZE sizeof(linked_item_t)
 
+
+
 static void __linked_item_reset(linked_item_t *item) {
     container_item_reset(&item->base);
     item->next = NULL;
@@ -16,48 +18,73 @@ static void __linked_item_init(linked_item_t *item, void *container, void *value
 }
 
 static linked_item_t *__linklist_remove_item(linklist_t *list, linked_item_t *item) {
-    if (item->prev != NULL) {
-        item->prev->next = item->next;
-    }
-    if (item->next != NULL) {
-        item->next->prev = item->prev;
-    }
-    if (list->head == item) {
+    if (list->head == item && list->tail == item) {
+        // if the head and tail are the same item, this is the only item in the list
+        list->head = NULL;
+        list->tail = list->tail->next;
+
+    } else if (list->head == item) {
         list->head = item->next;
+    } else if (list->tail == item) {
+        if (item->prev == NULL) {
+            // if the tail has no previous item, we shouldn't be removing it
+            // this indicates that there are no items in the list
+            // or the list is in an invalid state...
+            warn("tail item has no previous item");
+            // remove/reassign the tail to try and recover...
+            list->tail = item->next;
+        } else {
+            list->tail = item->prev;
+            list->tail->next = item->next; // preserve empty values
+        }
+    } else {
+        // if the item is not the head or tail, it must be in the middle of the list
+        // stitch together any items before and after the item to remove it
+        if (item->prev != NULL) {
+            item->prev->next = item->next;
+        }
+        if (item->next != NULL) {
+            item->next->prev = item->prev;
+        }
     }
-    if (list->tail == item) {
-        list->tail = item->prev;
-        list->tail->next = item->next; // preserve empty values
-    }
+
+    // once removed the item should not retain it's previous place
+    item->next = NULL;
+    item->prev = NULL;
+    
     list->base.capacity--;
     return item;
 }
 
-static linked_item_t *__linklist_remove_head(linklist_t *list) {
-    return __linklist_remove_item(list, list->head);
-}
-
-// static linked_item_t *__linklist_remove_tail(linklist_t *list) {
-//     return __linklist_remove_item(list, list->tail);
-// }
-
-static void __linklist_append_empty(linklist_t *list, linked_item_t *item) {
+static code_t __linklist_append_empty(linklist_t *list, linked_item_t *item) {
     __linked_item_reset(item);
 
     if (list->tail == NULL) {
         list->tail = item;
     } else {
         linked_item_t *end = list->tail;
+        int i = 0;
 
         while (end != NULL) {
             if (end->next == NULL) {
                 break;
             }
             end = end->next;
+            i++;
+
+            if (i >= list->base.capacity) {
+
+                // something went wrong and we can't find the end... 
+                // just insert after the tail to try and recover
+                item->next = list->tail->next;
+                list->tail->next = item;
+                return error(CODE_INVALID_STATE, "failed to find end of list");
+            }
         }
 
         end->next = item;
     }
+    return CODE_SUCCESS;
 }
 
 
@@ -72,7 +99,7 @@ static void __linklist_expand(linklist_t *self, container_size_tr add_size) {
             linked_item_t *item = &((linked_item_t *)self->base.items)[i];
 
             __linked_item_init(item, self, NULL);
-            __linklist_append_empty(self, item);
+            try(__linklist_append_empty(self, item));
         }
     }
 
@@ -85,17 +112,50 @@ static void __linklist_expand(linklist_t *self, container_size_tr add_size) {
     // }
 }
 
+// finds the first empty item in the list, removes it from where it is in the list, and returns it
+// the item must be added back to the list after it is used or it will will be lost (to the linklist)
 static linked_item_t *__find_empty_item(linklist_t *self) {
     // the tail is the last "user visible" item, so everything after it is considered empty
-    if (self->tail == NULL) {
+    if (self->head == NULL && self->tail == NULL) {
+        // if head and tail are empty, the list capacity is 0
         return NULL;
-    }
+    } 
+    // else if (self->head == NULL) {
+    //     // if only the head is empty, the capacity is > 0 but no items have been assigned
+    //     // move the tail to the head and NULL out the tail to indicate that we only have 1 item
+    //     self->head = self->tail;
+    //     self->tail = NULL;
+    //     return self->head;
+    // } else if (self->tail == NULL) {
+    //     // if only the tail is empty, the capacity is > 0 and at least 1 item has been assigned
+    //     // the head contains the rest of the empty items, so move those back to the tail now
+    //     self->tail = self->head->next;
+    //     self->head->next = NULL;
+    //     return self->tail;
+    // }
+    
     linked_item_t *item = self->tail->next;
 
-    if (item != NULL) {
-        self->tail->next = item->next;
-        item->next = NULL;
+    // if both head and tail are not empty, the list has at least 1 item
+    // find the first empty item in the list and return it
+    // empty items start from the tail->next
+    if (self->tail->prev == NULL) {
+        // if the tail has no previous item, it's not part of the list and is
+        // the first empty item
+        item = self->tail;
+        self->tail = item->next;
+        self->tail->prev = NULL; // should already be null
     } else {
+        // otherwise the tail is part of the list and the first empty is it's next item
+        item = self->tail->next;
+        self->tail->next = item->next;
+    }
+
+    if (item != NULL) {
+        item->next = NULL;
+        item->prev = NULL; // should already be null
+    } else {
+        // if there are no empty items, try to expand the list and return the first empty item
         if (has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
             __linklist_expand(self, self->base.capacity);
             item = self->tail->next;
@@ -111,8 +171,33 @@ static linked_item_t *__find_empty_item(linklist_t *self) {
     return item;
 }
 
-static void __insert_first_item(linklist_t *list, linked_item_t *new_item) {
-    // first item in list
+static void __assign_head(linklist_t *list, linked_item_t *item) {
+    if (list->head == NULL) {
+        list->head = item;
+        list->head->next = list->tail;
+    } else {
+        item->next = list->head;
+        list->head->prev = item;
+        list->head = item;
+    }
+    list->head->prev = NULL;
+    set_flags(list->head->base.flags, LIST_ITEM_FLAG_HEAD, true);
+}
+
+static void __assign_tail(linklist_t *list, linked_item_t *item) {
+    if (list->tail == NULL ) {
+        list->tail = item;
+        list->tail->prev = list->head;
+    } else {
+        item->prev = list->tail;
+        list->tail->next = item;
+        list->tail = item;
+    }
+    set_flags(list->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
+}
+
+static void __prepend_head(linklist_t *list, linked_item_t *new_item) {
+    // insert new_item at the head of the list
     if (list->head != NULL) {
         new_item->next = list->head;
         list->head->prev = new_item;
@@ -131,9 +216,12 @@ static void __insert_first_item(linklist_t *list, linked_item_t *new_item) {
     list->head = new_item;
 }
 
-static void __insert_last_item(linklist_t *list, linked_item_t *new_item) {
-    // TODO: not sure if all these states are reachable... could use some testing
-    if (list->tail != NULL) {
+static void __append_tail(linklist_t *list, linked_item_t *new_item) {
+    // append item at end of list
+    if (list->head == NULL) {
+        // if there's no head, there's no tail, so set new_item as head
+        __prepend_head(list, new_item);
+    } else if (list->tail != NULL) {
         if (list->tail == list->head) {
             // only 1 item in list (head), set new_item as tail
             new_item->prev = list->head;
@@ -143,7 +231,7 @@ static void __insert_last_item(linklist_t *list, linked_item_t *new_item) {
         } else if (list->tail->base.value == NULL) {
              // is the first empty item, should also mean no head yet...
             if (list->head == NULL) {
-                __insert_first_item(list, new_item);
+                __prepend_head(list, new_item);
             } else {
                 new_item->next = list->tail;
                 list->tail->prev = NULL;
@@ -162,14 +250,16 @@ static void __insert_last_item(linklist_t *list, linked_item_t *new_item) {
             list->head->next = new_item;
         } else {
             // if there's no head or tail it's the first item and should be the head
-            __insert_first_item(list, new_item);
+            __prepend_head(list, new_item);
         }
     }
 }
 
 static void __linklist_insert_item_after(linklist_t *list, linked_item_t *after_item, linked_item_t *new_item) {
-    if (after_item == NULL) {
-        __insert_last_item(list, new_item);
+    if (list->head == NULL) {
+        __prepend_head(list, new_item);
+    } else if (after_item == NULL || after_item == list->tail) {
+        __append_tail(list, new_item);
     } else {
         new_item->prev = after_item;
         new_item->next = after_item->next;
@@ -191,8 +281,8 @@ static void __linklist_insert_item_after(linklist_t *list, linked_item_t *after_
 }
 
 static void __linklist_insert_item_before(linklist_t *list, linked_item_t *before_item, linked_item_t *new_item) {
-    if (before_item == NULL) {
-        __insert_first_item(list, new_item);
+    if (before_item == NULL || list->head == NULL) {
+        __prepend_head(list, new_item);
     } else {
         if (before_item == list->tail && list->head == list->tail) {
             // only 1 item in list and we're inserting before the head, so the head becomes the tail
@@ -258,8 +348,19 @@ linklist_t *linklist_create(container_size_tr init_item_count, bool auto_expand)
 
 }
 
+typedef struct {
+    container_size_tr init_count;
+    linked_item_t *init_items;
+    bool auto_expand;
+    linklist_type_t type;
+} linklist_create_args_t;
+
 void linklist_init(linklist_t *list, container_size_tr init_item_count, bool auto_expand) {
-    container_init(&list->base, LINKED_ITEM_SIZE, auto_expand);
+    linklist_inherit(list, LINKLIST_TYPE_NORMAL, init_item_count, auto_expand);
+}
+
+void linklist_inherit(linklist_t *list, linklist_type_t type, container_size_tr init_item_count, bool auto_expand) {
+    container_init(&list->base, type, LINKED_ITEM_SIZE, auto_expand);
     list->head = NULL;
     list->tail = NULL;
 
@@ -286,7 +387,7 @@ container_size_tr linklist_remove_all(linklist_t *list, void *value) {
         if (item->base.value == value) {
             linked_item_t *next = item->next;
             __linklist_remove_item(list, item);
-            __linklist_append_empty(list, item);
+            try(__linklist_append_empty(list, item));
             item = next;
             count++;
         } else {
@@ -322,10 +423,12 @@ void *linklist_dequeue(linklist_t *list, item_flags_tr *out_flags) {
         return NULL;
     }
 
-    linked_item_t *item = __linklist_remove_head(list);
+    linked_item_t *item = __linklist_remove_item(list, list->head);
     void *value = item->base.value;
-    *out_flags = item->base.flags;
-    __linklist_append_empty(list, item);
+    if (out_flags != NULL) {
+        *out_flags = item->base.flags;
+    }
+    try(__linklist_append_empty(list, item));
 
     return value;
 }
@@ -351,10 +454,12 @@ void *linklist_pop(linklist_t *list, item_flags_tr *out_flags) {
         return NULL;
     }
 
-    linked_item_t *item = __linklist_remove_head(list);
+    linked_item_t *item = __linklist_remove_item(list, list->head);
     void *value = item->base.value;
-    *out_flags = item->base.flags;
-    __linklist_append_empty(list, item);
+    if (out_flags != NULL) {
+        *out_flags = item->base.flags;
+    }
+    try(__linklist_append_empty(list, item));
 
     return value;
 }
@@ -363,7 +468,7 @@ container_size_tr linklist_clear(linklist_t *list) {
     container_size_tr count = 0;
 
     while (list->head != NULL) {
-        __linklist_remove_head(list);
+        __linklist_remove_item(list, list->head);
         count++;
     }
     

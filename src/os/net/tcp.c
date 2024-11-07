@@ -11,10 +11,6 @@ __attribute__((weak)) code_t hal_tcp_conn_init(tcp_conn_t *self) {
     return CODE_SUCCESS;
 }
 
-typedef code_t(*stream_read_byte_t)(struct __stream *stream, byte_t *b);
-typedef code_t(*stream_write_byte_t)(struct __stream *stream, byte_t *b);
-typedef code_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
-typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
 
 static bool __stream_can_read(stream_t *stream) {
     tcp_conn_t *conn = (tcp_conn_t*)stream->impl;
@@ -27,7 +23,7 @@ static bool __stream_can_write(stream_t *stream) {
     return conn->state == TCP_CONN_STATE_CONNECTED;
 }
 
-static code_t __stream_read(stream_t *stream, void *pdata, len_t size) {
+static len_t __stream_read(stream_t *stream, void *pdata, len_t size) {
     tcp_conn_t *conn = (tcp_conn_t*)stream->impl;
     ring_buffer_t *rbuf = stream->input;
     return ring_buffer_read(rbuf, pdata, size);
@@ -84,7 +80,7 @@ void tcp_conn_init(tcp_conn_t *self) {
 }
 
 code_t tcp_conn_connect_to(tcp_conn_t *self, char_t *ip_or_hostname, net_port_t port) {
-    self->ip_or_hostname = str(ip_or_hostname);
+    self->ip_or_hostname = str(ip_or_hostname, false);
     self->remote_port = port;
     return hal_tcp_conn_connect(self);
 }

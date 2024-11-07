@@ -4,6 +4,19 @@
 
 #if OS_CAPS(CORE_EVENTS)
 
+
+typed_queue_impl(event, queued_event);
+typed_pool_impl(event, queued_event);
+
+void queued_event_dispose_args(queued_event_t *qe) {
+    if (qe != NULL && qe->args != NULL) {
+        // TODO: try_free?
+        mem.free(qe->args);
+    }
+}
+
+
+
 event_t *event_create() {
     event_t *self = (event_t*)talloc(sizeof(event_t));
     return event_init(self);
@@ -13,6 +26,8 @@ event_t *event_init(event_t *self) {
     self->subscriptions = NULL;
     self->subscriber_count = 0;
     self->on_emit_result = NULL;
+    self->chain_event = NULL;
+    self->chain_handler = NULL;
     return self;
 }
 
@@ -79,6 +94,12 @@ void event_emit(event_t *event, void *sender, void *args) {
         } else {
             error(CODE_NULL_REF, "found NULL in event callbacks[%i]", i);
         }
+    }
+    if (event->chain_event != NULL) {
+        event_emit(event->chain_event, sender, args);
+    }
+    if (event->chain_handler != NULL) {
+        event->chain_handler(event, sender, args, NULL);
     }
 }
 
