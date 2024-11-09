@@ -8,28 +8,44 @@
 #define ARRAYLIST_ITEM_SIZE sizeof(container_item_t)
 
 
-arraylist_t *arraylist_create(datatype_t datatype, container_size_tr init_item_count) {
-    arraylist_t *list = (arraylist_t*)mem.alloc0(sizeof(arraylist_t));
+arraylist_t *arraylist_create(arraylist_create_args_t *args) {
+    if (args->mem == NULL) {
+        args->mem = &mem;
+    }
+    arraylist_t *list = (arraylist_t*)args->mem->alloc(sizeof(arraylist_t));
     if (list == NULL) {
         return NULL;
     }
-    code_t result = arraylist_init(list, datatype, init_item_count);
+    code_t result = arraylist_init(list, args);
     if (result != CODE_SUCCESS) {
-        free(list);
+        args->mem->free(list);
         return NULL;
     }
     return list;
 }
 
-code_t arraylist_init(arraylist_t *self, datatype_t datatype, container_size_tr init_item_count) {
-    container_init(&self->base, CONTAINER_TYPE_ARRAYLIST, ARRAYLIST_ITEM_SIZE, true);
-#if CAPS(CORE, MATH)
-    container_resize(&self->base, maxu32(init_item_count, MIN_ARRAYLIST_CAPACITY));
-#else
-    container_resize(&self->base, init_item_count < MIN_ARRAYLIST_CAPACITY ? MIN_ARRAYLIST_CAPACITY : init_item_count);
-#endif
-    self->datatype = datatype;
-    self->count = 0;
+code_t arraylist_init(arraylist_t *self, arraylist_create_args_t *args) {
+    self->datatype = args->item_type.datatype;
+
+    container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
+    base_args.debug_name = args->debug_name;
+    base_args.init_capacity = maxu32(args->init_capacity, MIN_ARRAYLIST_CAPACITY);
+    base_args.item_type = args->item_type;
+    base_args.item_init = args->item_init;
+    base_args.auto_expand = true;
+    base_args.item_size = ARRAYLIST_ITEM_SIZE;
+    base_args.mem = args->mem;
+    base_args.container_type = CONTAINER_TYPE_ARRAYLIST;
+    
+    int result = container_init(&self->base, &base_args);
+
+    if (result >= 0) {
+        self->count = result;
+    } else if (base_args.init_capacity > 0) {
+        self->count = 0;
+        return error(result, "%s: failed to init array", debug_name_get(&self->base));
+    }
+
     return CODE_SUCCESS;
 }
 
@@ -67,7 +83,7 @@ code_t arraylist_add(arraylist_t *list, void *value) {
     }
 
     list->base.items[list->count++].value = value;
-    debug("item inserted at index %u, new count", list->count - 1, list->count);
+    debug("%s: item inserted at index %u, new count: %u", debug_name_get(&list->base), list->count - 1, list->count);
     return CODE_SUCCESS;
 }
 

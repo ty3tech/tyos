@@ -11,8 +11,17 @@ typedef struct {
     container_size_tr count;
 } stack_t;
 
+typedef struct {
+    const char *debug_name;
+    container_size_tr init_capacity;
+    bool auto_expand;
+    const allocator_t *mem;
+} stack_create_args_t;
 
-extern code_t stack_init(stack_t *self, container_size_tr init_capacity, bool auto_expand);
+#define STACK_CREATE_ARGS_DEF() {NULL, 0, true, &mem}
+
+
+extern code_t stack_init(stack_t *self, stack_create_args_t *args);
 extern code_t stack_push(stack_t *self, void *value);
 extern void *stack_pop(stack_t *self);
 extern void *stack_peek(stack_t *self);

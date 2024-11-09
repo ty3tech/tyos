@@ -364,6 +364,12 @@ code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
     return CODE_SUCCESS;
 }
 
+static void __on_dispose_ap_results(queued_event_t *qe) {
+    wifi_ap_array_t *ap_results = (wifi_ap_array_t*)qe->args;
+    wifi_ap_array_dispose(ap_results);
+    mem.free(ap_results);
+}
+
 static code_t __on_ap_scan_finished(wifi_ap_scanner_t *scanner) {
     if (scanner->state == WIFI_AP_SCAN_STATE_SCANNING) {    
         uint16_t count;// = scanner != NULL ? 1 : 1000;
@@ -372,7 +378,13 @@ static code_t __on_ap_scan_finished(wifi_ap_scanner_t *scanner) {
         if (count > 0) {
             wifi_ap_record_t esp_ap_records[count];
             hal_try_fail(esp_wifi_scan_get_ap_records(&count, esp_ap_records));
-            wifi_ap_array_t *ap_results = wifi_ap_array_alloc(count);
+            array_create_args_t args = ARRAY_CREATE_ARGS_DEF();
+            args.debug_name = "wifi_ap_results";
+            args.capacity = count;
+            args.item_type.datatype = DATATYPE_OBJECT;
+            args.item_type.size_hint = sizeof(wifi_access_point_t);
+            args.item_init.prealloc = true;
+            wifi_ap_array_t *ap_results = wifi_ap_array_create(&args);
             // wifi_access_point_t *ap_results = mem.calloc(count, sizeof(wifi_access_point_t));
 
             for (int i = 0; i < count; i++) {
@@ -380,12 +392,11 @@ static code_t __on_ap_scan_finished(wifi_ap_scanner_t *scanner) {
                     break;
                 }
                 __translate_wifi_ap_record(wifi_ap_array_get(ap_results, i), &esp_ap_records[i]);
-
             }
 
 #if OS_CAPS(CORE_EVENTS)
             // scanner->on_scan_results.chain_handler = __on_dispose_ap_results;
-            os_enqueue_event(&scanner->on_scan_results, scanner, ap_results, queued_event_dispose_args);
+            os_enqueue_event(&scanner->on_scan_results, scanner, ap_results, __on_dispose_ap_results);
 #else
             if (__scan_result_callback != NULL) {
                 __scan_result_callback(scanner, ap_results);

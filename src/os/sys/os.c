@@ -141,9 +141,11 @@ static int __startup_task_count = 0;
 void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
     if (__startup_tasks == NULL) {
         __startup_tasks = alloc_std.alloc(sizeof(linklist_t));
-        debug_name_set(&__startup_tasks->base, "startup_tasks");
-        linklist_init(__startup_tasks, 16, true);
-        __startup_tasks->base.mem = &alloc_std;
+        linklist_create_args_t args = LINKLIST_CREATE_ARGS_DEF();
+        args.debug_name = "startup_tasks";
+        args.init_capacity = 16;
+        args.mem = &alloc_std;
+        linklist_init(__startup_tasks, &args);
         if (__startup_tasks == NULL) {
             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
             return;
@@ -185,25 +187,29 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
 }
 
 static void __run_startup_tasks() {
-    int i = 0;
-    linked_item_t *item = __startup_tasks->head;
-    while (item != NULL) {
-        startup_task_t *task = (startup_task_t *)item->base.value;
-        if (task == NULL) {
-            break;
+    if (__startup_tasks != NULL) {
+        int i = 0;
+        linked_item_t *item = __startup_tasks->head;
+        while (item != NULL) {
+            startup_task_t *task = (startup_task_t *)item->base.value;
+            if (task == NULL) {
+                break;
+            }
+            debug("executing startup task %i '%s' addr %p with priority %d", 
+                i, task->name, task->task, task->priority);
+            task->task(task->args);
+            item = item->next;
+            __startup_tasks->base.mem->free(task);
+            i++;
         }
-        // debug("executing startup task %i '%s' addr %p with priority %d", 
-        //     i, task->name, task->task, task->priority);
-        task->task(task->args);
-        item = item->next;
-        __startup_tasks->base.mem->free(task);
-        i++;
+
+        linklist_dispose(__startup_tasks);
+        __startup_tasks = NULL;
+
+        debug("startup tasks completed, executed %i", i);
+    } else {
+        debug("no startup tasks to run");
     }
-
-    linklist_dispose(__startup_tasks);
-    __startup_tasks = NULL;
-
-    // debug("startup tasks completed, executed %i", i);
 }
 
 code_t os_init() {
@@ -238,12 +244,19 @@ code_t os_init() {
 #endif
 
     stopwatch_init(&sys.clk, TIME_PREC_S, true);
-    event_queue_init(&__event_queue, 8, true);
-    // debug_name_set(&__event_queue.base.base, "os_event_queue");
-    event_pool_init(&__event_pool, 16, true);
-    // debug_name_set(&__event_pool.base, "os_event_pool");
-    set_flags(__event_pool.base.flags, POOL_FLAG_PRESERVE, true);
-    event_pool_prealloc_all(&__event_pool);
+    
+    queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
+    queue_args.debug_name = "os_event_queue";
+    queue_args.init_capacity = 16;
+    event_queue_init(&__event_queue, &queue_args);
+    
+    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    pool_args.debug_name = "os_event_pool";
+    pool_args.auto_expand = true;
+    pool_args.init_capacity = 16;
+    pool_args.item_init.prealloc = true;
+    pool_args.preserve_returned_values = true;
+    event_pool_init(&__event_pool, &pool_args);
 
 #if CFG(SYSTICK_ENABLED)
     debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
@@ -380,16 +393,22 @@ static void __exec_queued_event(queued_event_t *qe) {
 static void __process_queued_events() {
     int max = __event_queue.count;
     int i = 0;
-    queued_event_t *qe = NULL;
-    while (i < max && (qe = event_queue_dequeue(&__event_queue)) != NULL) {
+    queued_event_t *qe = event_queue_dequeue(&__event_queue);
+    // while (i < max && (qe = event_queue_dequeue(&__event_queue)) != NULL) {
+    while (i < max && qe != NULL) {
         __exec_queued_event(qe);
         i++;
+        qe = event_queue_dequeue(&__event_queue);
     }
 }
 
 
 
 //======== TIMED_FUNCS ========//
+
+// TODO: revisit these... still necessary? can use hw timers or irq's or anything else for this?
+// can we at least make them more efficient? maybe use a queue or pool or something?
+
 static idgen_t __timed_func_idgen = IDGEN_INIT;
 
 typedef struct __timed_func {
@@ -457,7 +476,7 @@ len_t os_clear_timed_funcs() {
 
     while(func != NULL) {
         next = func->next;
-        tfree(func);
+        mem.free(func);
         func = next;
         count++;
     }
@@ -465,7 +484,7 @@ len_t os_clear_timed_funcs() {
 }
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {
-    timed_func_t *tf = talloc(sizeof(timed_func_t));
+    timed_func_t *tf = mem.alloc(sizeof(timed_func_t));
     tf->id = idgen_next(&__timed_func_idgen);
     tf->func = func;
     tf->target_ticks = sys.clk.ticks + target_ticks;
@@ -496,7 +515,7 @@ code_t os_stop_timed_func(id32_t func_id) {
                 warn("timed function with id %u not removed", tf->id);
             }
 
-            tfree(tf);
+            mem.free(tf);
             return CODE_SUCCESS;
         } else {
             prev = tf;
@@ -526,7 +545,7 @@ static void __exec_timed_funcs(frame_t frame) {
             } else {
                 __remove_timed_func(__exec_func);
 
-                tfree(__exec_func);
+                mem.free(__exec_func);
             }
 
             __exec_func = NULL;
@@ -564,7 +583,7 @@ static void __exec_frame_funcs(frame_t frame) {
                 prev->next = ff->next;
             }
 
-            tfree(ff);
+            mem.free(ff);
             ff = prev == NULL ? frame_funcs : prev->next;
         } else {
             prev = ff;
@@ -580,7 +599,7 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
         func(state);
         return CODE_SUCCESS;
     } else {
-        frame_func_t *new_ff = talloc(sizeof(frame_func_t));
+        frame_func_t *new_ff = mem.alloc(sizeof(frame_func_t));
         new_ff->func = func;
         new_ff->target_frame = target_frame;
         new_ff->state = state;

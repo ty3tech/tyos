@@ -12,11 +12,20 @@ typedef struct {
     container_size_tr count;
 } arraylist_t;
 
+typedef struct {
+    const char *debug_name;
+    container_item_init_t item_init;
+    container_item_type_t item_type;
+    len_t init_capacity;
+    const allocator_t *mem;
+} arraylist_create_args_t;
+
+#define ARRAYLIST_CREATE_ARGS_DEF() {NULL, {0}, {DATATYPE_UNKNOWN, 0}, 0, &mem}
 
 
 
-extern arraylist_t *arraylist_create(datatype_t datatype, container_size_tr init_item_count);
-extern code_t arraylist_init(arraylist_t *list, datatype_t datatype, container_size_tr init_item_count);
+extern arraylist_t *arraylist_create(arraylist_create_args_t *args);
+extern code_t arraylist_init(arraylist_t *list, arraylist_create_args_t *args);
 extern bool arraylist_contains_value(arraylist_t *list, void *value);
 extern container_size_tr arraylist_remove_all(arraylist_t *list, void *value);
 extern code_t arraylist_add(arraylist_t *list, void *value);

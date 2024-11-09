@@ -5,10 +5,15 @@
 #define QUEUE_MIN_CAPACITY 4
 
 
-code_t queue_init(queue_t *self, container_size_tr init_capacity, bool auto_expand) {
-    linklist_inherit(&self->base, LINKLIST_TYPE_QUEUE, init_capacity, auto_expand);
-    container_resize(&self->base.base, maxu32(init_capacity, QUEUE_MIN_CAPACITY));
-    return CODE_SUCCESS;
+code_t queue_init(queue_t *self, queue_create_args_t *args) {
+    linklist_create_args_t base_args = LINKLIST_CREATE_ARGS_DEF();
+    base_args.debug_name = args->debug_name;
+    base_args.auto_expand = args->auto_expand;
+    base_args.init_capacity = maxu32(args->init_capacity, QUEUE_MIN_CAPACITY);
+    base_args.mem = args->mem;
+    base_args.type = LINKLIST_TYPE_QUEUE;
+
+    return linklist_init(&self->base, &base_args);
 }
 
 code_t queue_enqueue(queue_t *self, void *value) {

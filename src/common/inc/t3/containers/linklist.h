@@ -35,10 +35,19 @@ typedef struct {
     // TODO: container_size_tr count;
 } linklist_t;
 
+typedef struct {
+    const char *debug_name;
+    container_size_tr init_capacity;
+    bool auto_expand;
+    linklist_type_t type;
+    const allocator_t *mem;
+} linklist_create_args_t;
 
-extern linklist_t *linklist_create(container_size_tr init_item_count, bool auto_expand);
-extern void linklist_init(linklist_t *list, container_size_tr init_item_count, bool auto_expand);
-extern void linklist_inherit(linklist_t *list, linklist_type_t type, container_size_tr init_item_count, bool auto_expand);
+#define LINKLIST_CREATE_ARGS_DEF() {NULL, 0, true, LINKLIST_TYPE_NORMAL, &mem}
+
+
+extern linklist_t *linklist_create(linklist_create_args_t *args);
+extern code_t linklist_init(linklist_t *list, linklist_create_args_t *args);
 extern bool linklist_contains_value(linklist_t *list, void *value);
 extern container_size_tr linklist_remove_all(linklist_t *list, void *value);
 extern code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);

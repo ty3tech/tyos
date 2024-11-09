@@ -90,6 +90,7 @@ typedef enum {
     DATATYPE_ARRAYLIST,
     DATATYPE_POOL,
 
+    DATATYPE_SPECIAL = 99,
     // special datatypes where the value is meaningful
     // DATATYPE_LEN* are used to specify the length of the following data list/blob/etc.
     // the size can be calculated by subtracting DATATYPE_LEN (i.e. DATATYPE_LEN8(108) - DATATYPE_LEN(100) = 8bits)

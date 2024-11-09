@@ -9,6 +9,7 @@
 
 typedef struct {
     // void *impl;
+    // TODO: dispose should take a allocator_t ref to free the impl
     void(*dispose)(void *impl);
     // bool was_allocated;
 } disposable_t;

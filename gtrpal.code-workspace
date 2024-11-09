@@ -118,7 +118,9 @@
 			"algorithm": "c",
 			"pool.h": "c",
 			"queue.h": "c",
-			"vector": "c"
+			"vector": "c",
+			"array.h": "c",
+			"runtime.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

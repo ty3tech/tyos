@@ -11,8 +11,17 @@ typedef struct {
     container_size_tr count;
 } queue_t;
 
+typedef struct {
+    const char *debug_name;
+    container_size_tr init_capacity;
+    bool auto_expand;
+    const allocator_t *mem;
+} queue_create_args_t;
 
-extern code_t queue_init(queue_t *self, container_size_tr init_capacity, bool auto_expand);
+#define QUEUE_CREATE_ARGS_DEF() {NULL, 0, true, &mem}
+
+
+extern code_t queue_init(queue_t *self, queue_create_args_t *args);
 extern code_t queue_enqueue(queue_t *self, void *value);
 extern void *queue_dequeue(queue_t *self);
 extern void *queue_peek(queue_t *self);
@@ -22,7 +31,7 @@ extern void queue_dispose(queue_t *self);
 
 
 #define typed_queue_def(_name, _type) \
-code_t _name##_queue_init(queue_t *self, container_size_tr init_capacity, bool auto_expand); \
+code_t _name##_queue_init(queue_t *self, queue_create_args_t *args); \
 code_t _name##_queue_enqueue(queue_t *self, _type##_t *value); \
 _type##_t *_name##_queue_dequeue(queue_t *self); \
 _type##_t *_name##_queue_peek(queue_t *self); \
@@ -31,8 +40,8 @@ void _name##_queue_dispose(queue_t *self); \
 
 
 #define typed_queue_impl(_name, _type) \
-code_t _name##_queue_init(queue_t *self, container_size_tr init_capacity, bool auto_expand) { \
-    return queue_init(self, init_capacity, auto_expand); \
+code_t _name##_queue_init(queue_t *self, queue_create_args_t *args) { \
+    return queue_init(self, args); \
 } \
 code_t _name##_queue_enqueue(queue_t *self, _type##_t *value) { \
     return queue_enqueue(self, value); \
@@ -50,8 +59,4 @@ void _name##_queue_dispose(queue_t *self) { \
     queue_dispose(self); \
 } \
 
-
-#define typed_queue(_name, _type) \
-typed_queue_def(_name, _type) \
-typed_queue_impl(_name, _type) 
 

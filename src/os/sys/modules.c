@@ -20,31 +20,48 @@ static arraylist_t *__modreg = NULL;
 static len_t __loaded_mod_count = 0;
 
 
-static void __module_register(void *args) {
+// static void __module_register(void *args) {
+//     if (__modreg == NULL) {
+//         debug("initializing module registry array");
+//         // __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
+//         __modreg = alloc_std.alloc(sizeof(arraylist_t));
+//         arraylist_create_args_t args = ARRAYLIST_CREATE_ARGS_DEF();
+//         args.debug_name = "module_reg";
+//         args.item_type.datatype = DATATYPE_OBJECT;
+//         args.item_type.size_hint = sizeof(module_reg_t);
+//         args.mem = &alloc_std;
+//         arraylist_init(__modreg, &args);
+//     }
+
+//     // clone a copy of the module registration so it doesn't get overwritten
+//     // we will free it when done initializing
+//     // TODO: the reason for the allocs here so that the registration data can be freed 
+//     // after the module is loaded. if we declare it ahead of time, it will take space in memory forever
+//     // so it's a tradeoff between memory and speed
+//     module_reg_t *reg = (module_reg_t *)args;
+    
+//     arraylist_add(__modreg, reg);
+
+// }
+
+void module_register(module_reg_t reg) {
     if (__modreg == NULL) {
         debug("initializing module registry array");
         // __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
         __modreg = alloc_std.alloc(sizeof(arraylist_t));
-        __modreg->base.mem = &alloc_std;
-        arraylist_init(__modreg, DATATYPE_OBJECT, 2);
+        arraylist_create_args_t args = ARRAYLIST_CREATE_ARGS_DEF();
+        args.debug_name = "module_reg";
+        args.item_type.datatype = DATATYPE_OBJECT;
+        args.item_type.size_hint = sizeof(module_reg_t);
+        args.mem = &alloc_std;
+        arraylist_init(__modreg, &args);
     }
 
-    // clone a copy of the module registration so it doesn't get overwritten
-    // we will free it when done initializing
-    // TODO: the reason for the allocs here so that the registration data can be freed 
-    // after the module is loaded. if we declare it ahead of time, it will take space in memory forever
-    // so it's a tradeoff between memory and speed
-    module_reg_t *reg = (module_reg_t *)args;
-    
-    arraylist_add(__modreg, reg);
-
-}
-
-void module_register(module_reg_t reg) {
-    module_reg_t *sreg = alloc_std.alloc(sizeof(module_reg_t));
+    module_reg_t *sreg = __modreg->base.mem->alloc(sizeof(module_reg_t));
     *sreg = reg;
     debug("registering module %s", debug_name_get(reg.module));
-    add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
+    arraylist_add(__modreg, sreg);
+    // add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
 }
 
 static void __load_module(void *value, index_t i, void *args) {
@@ -91,7 +108,7 @@ static void __load_module(void *value, index_t i, void *args) {
         sys->modules[i] = NULL;
     }
 
-    alloc_std.try_free(reg);
+    __modreg->base.mem->try_free(reg);
 }
 
 code_t load_registered_modules(sys_t *sys) {
@@ -110,7 +127,8 @@ code_t load_registered_modules(sys_t *sys) {
 
     debug("successfully loaded %u modules", __loaded_mod_count);
 
-    alloc_std.try_free(__modreg);
+    arraylist_dispose(__modreg);
+    __modreg->base.mem->try_free(__modreg);
     __modreg = NULL;
 
     return CODE_SUCCESS;

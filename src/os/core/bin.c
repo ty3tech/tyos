@@ -19,7 +19,7 @@ bool datatype_is_int(datatype_t datatype) {
 }
 
 bool datatype_is_decimal(datatype_t datatype) {
-    return datatype >= DATATYPE_DECIMAL || datatype < DATATYPE_TIME;
+    return datatype >= DATATYPE_DECIMAL && datatype < DATATYPE_TIME;
 }
 
 bool datatype_is_time(datatype_t datatype) {
@@ -164,6 +164,11 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
 
     warn("datatype_get_size: unhandled datatype=%i", datatype);
     return 0;
+}
+
+bool datatype_is_valid(datatype_t datatype) {
+    return (datatype > DATATYPE_NULL && datatype < DATATYPE_SPECIAL) ||
+        (datatype > DATATYPE_SPECIAL && datatype < DATATYPE_UNKNOWN);
 }
 
 len_t datatype_get_len(datatype_t len_datatype, void *plen_value) {

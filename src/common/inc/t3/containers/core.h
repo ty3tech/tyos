@@ -17,7 +17,7 @@ typedef slen_t container_flags_t;
 #endif
 
 #ifndef container_size_tr
-typedef slen_t container_size_t;
+typedef mlen_t container_size_t;
 #define container_size_tr container_size_t
 #endif
 
@@ -25,8 +25,9 @@ typedef slen_t container_size_t;
 #define CONTAINER_FLAG_CUSTOM 0x02
 #define CONTAINER_FLAG_MASK (~(CONTAINER_FLAG_AUTO_EXPAND))
 
-#define CONTAINER_ITEM_FLAG_RESERVED 0x01
-#define CONTAINER_ITEM_FLAG_CUSTOM 0x02
+#define CONTAINER_ITEM_FLAG_PREALLOCD 0x01
+#define CONTAINER_ITEM_FLAG_RESERVED 0x02
+#define CONTAINER_ITEM_FLAG_CUSTOM 0x04
 #define CONTAINER_ITEM_FLAG_MASK (~(CONTAINER_ITEM_FLAG_RESERVED))
 
 
@@ -51,6 +52,17 @@ typedef struct __iterator {
 } iterator_t;
 
 
+typedef struct {
+    datatype_t datatype;
+    mlen_t size_hint;
+} container_item_type_t;
+
+typedef union {
+    // TODO: always assume values will be the same size as capacity?
+    void **values;
+    bool prealloc;
+} container_item_init_t;
+
 // TODO: lowest level container that can be reused and expanded in other container types?
 typedef struct __container {
     debug_name();
@@ -72,12 +84,22 @@ typedef struct __container_item {
 } container_item_t;
 
 typedef struct {
-    container_type_t type;
+    const char *debug_name;
+    container_item_type_t item_type;
+    container_item_init_t item_init;
+    container_size_t init_capacity;
+    container_type_t container_type;
     mlen_t item_size;
     bool auto_expand;
+    const allocator_t *mem;
 } container_create_args_t;
 
-extern void container_init(container_t *self, container_type_t type, mlen_t item_size, bool auto_expand);
+#define CONTAINER_CREATE_ARGS_DEF() {NULL, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, &mem}
+
+extern int container_init(container_t *self, container_create_args_t *args);
+int container_init_values(container_t *self, container_item_init_t *item_init, container_item_type_t *item_type);
+int container_prealloc_values(container_t *self, container_item_type_t *item_type, bool overwrite_existing);
+int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
 extern bool container_is_initialized(container_t *self);
 extern void container_item_init(container_item_t *item, void *container, void *value);
 extern void container_item_reset(container_item_t *item);

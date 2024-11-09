@@ -1,37 +1,44 @@
 #include "t3/containers/array.h"
 
 
-array_t *array_alloc(len_t item_size, len_t item_count) {
-    void *init_values = mem.alloc0(item_size * item_count);
-    if (init_values == NULL) {
-        error(CODE_ALLOC_FAIL, "failed to allocate array values");
-        return NULL;
-    }
-    return array_create(DATATYPE_OBJECT, init_values, item_count);
-}
+#define ARRAYLIST_ITEM_SIZE sizeof(container_item_t)
 
-array_t *array_create(datatype_t datatype, void **init_values, len_t init_count) {
-    array_t *array = mem.alloc(sizeof(array_t));
+
+array_t *array_create(array_create_args_t *args) {
+    if (args->mem == NULL) {
+        args->mem = &mem;
+    }
+    array_t *array = args->mem->alloc(sizeof(array_t));
     if (array == NULL) {
         error(CODE_ALLOC_FAIL, "failed to allocate array");
     }
-    try(array_init(array, datatype, init_values, init_count));
+    try(array_init(array, args));
     return array;
 }
 
-code_t array_init(array_t *self, datatype_t datatype, void **init_values, len_t init_count) {
-    container_init(&self->base, CONTAINER_TYPE_ARRAY, ARRAY_ITEM_SIZE, false);
-    self->datatype = datatype;
-    
-    if (init_count > 0) {
-        container_expand(&self->base, init_count);
-        for (len_t i = 0; i < init_count; i++) {
-            self->base.items[i].value = init_values[i];
-        }
+code_t array_init(array_t *self, array_create_args_t *args) {
+    self->item_type = args->item_type;
+
+    container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
+    base_args.debug_name = args->debug_name;
+    base_args.item_init = args->item_init;
+    base_args.item_type = args->item_type;
+    base_args.init_capacity = args->capacity;
+    base_args.container_type = CONTAINER_TYPE_ARRAY;
+    base_args.item_size = ARRAY_ITEM_SIZE;
+    base_args.auto_expand = false;
+    base_args.mem = args->mem;
+
+    int result = container_init(&self->base, &base_args);
+    // TODO: does count reflect the capacity of the array? or the number if items that have been set??
+    // if this is items set, we need to track which items are set with a flag
+
+    if (result >= 0) {
+        self->count = result;
+    } else {
+        return error(result, "failed to init array");
     }
-
-    self->count = init_count;
-
+    
     return CODE_SUCCESS;
 }
 
@@ -76,7 +83,7 @@ array_t *array_slice(array_t *self, len_t slices[]) {
 
 index_t array_index_of(array_t *self, void *value) {
     for (container_size_tr i = 0; i < self->count; i++) {
-        if (datatype_compare(self->datatype, self->base.items[i].value, value) == 0) {
+        if (datatype_compare(self->item_type.datatype, self->base.items[i].value, value) == 0) {
             return i;
         }
     }

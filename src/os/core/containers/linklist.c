@@ -25,6 +25,15 @@ static linked_item_t *__linklist_remove_item(linklist_t *list, linked_item_t *it
 
     } else if (list->head == item) {
         list->head = item->next;
+        list->head->prev = NULL;
+
+        if (list->head == list->tail) {
+            // there were only 2 items (head and tail) and we just removed the head, so 
+            // the tail should now be the head and we need to promote a new tail
+            list->tail = list->head->next;
+            list->tail->prev = NULL;
+            list->head->next = NULL;
+        }
     } else if (list->tail == item) {
         if (item->prev == NULL) {
             // if the tail has no previous item, we shouldn't be removing it
@@ -90,7 +99,7 @@ static code_t __linklist_append_empty(linklist_t *list, linked_item_t *item) {
 
 static void __linklist_expand(linklist_t *self, container_size_tr add_size) {
     container_size_tr prev_size = self->base.capacity;
-    code_t result = container_expand(&self->base, self->base.capacity + add_size);
+    code_t result = container_expand(&self->base, add_size);
 
     if (FAILURE) {
         error(result, "failed to expand linklist '%s'", debug_name_get(&self->base));
@@ -198,22 +207,64 @@ static void __assign_tail(linklist_t *list, linked_item_t *item) {
 
 static void __prepend_head(linklist_t *list, linked_item_t *new_item) {
     // insert new_item at the head of the list
-    if (list->head != NULL) {
-        new_item->next = list->head;
-        list->head->prev = new_item;
+    if (list->head == NULL) {
+        // first item being added
 
-        if (list->head == list->tail) {
-            // head will automatically become tail in this scenario, no need to to anything
+        // BUG: if we set next on the head here, and a user simply tries to travers the list
+        // starting from head, they will end up traversing empty items or get stuck in a loop
+        // and if we null out next, we will lose the empty items...
+        // seems the only safe indicator of this state (1 item, no tail) is to set the head
+        // with no next, and the tail with no prev, and then set the tail as the head when the
+        // second item is added
+        // so when tail has no prev, it's the first empty item, and when head has no next, it's the only item
+        // new_item->next = list->tail; // preserve any empty records at the end
+        // list->tail = new_item; // when head == tail it indicates the list has only 1 item, and there is no tail yet
+
+        list->head = new_item;
+        list->head->next = NULL;
+        list->head->prev = NULL;
+
+        if (list->tail != NULL) {
+            list->tail->prev = NULL;
+        } else {
+            error(CODE_INVALID_STATE, "%s: __prepend_head but list is missing a tail!");
+        }
+    } else if (list->head == list->tail) {
+        if (list->base.capacity > 1) {
+            error(CODE_INVALID_STATE, "%s: __prepend_head but head and tail are equal");
+            // this scenario should no longer happen...
+            // TODO: try to unfuck
+            if (new_item->next != NULL) {
+
+            } else {
+                
+            }
         }
     } else {
-        // leave tail alone until there is a real second item?
-        // should be the only real item in the list, insert it as the head and tail
-        new_item->next = list->tail; // preserve any empty records at the end
-        list->tail = new_item; // when head == tail it indicates the list has only 1 item, and there is no tail yet
+        if (list->head->next == NULL) {
+            if (list->tail->prev == NULL) {
+                // we are at a state of only 1 item (the head) so head now becomes the tail
+                // and new_item becomes the head
+                list->head->next = list->tail;
+                list->head->prev = new_item;
+                new_item->next = list->head;
+                new_item->prev = NULL;
+                list->head = new_item;
+            } else {
+                error(CODE_INVALID_STATE, "%s: __prepend_head but list is in an invalid state");
+                // TODO: try to unfuck, this just ignores the problem
+                list->head->next = list->tail;
+                list->head->prev = new_item;
+                new_item->next = list->head;
+                new_item->prev = NULL;
+                list->head = new_item;
+            }
+        } else {
+            // simply shuffle everything forward and reassign head
+            new_item->next = list->head;
+            list->head->prev = new_item;
+        }
     }
-    
-    new_item->prev = NULL;
-    list->head = new_item;
 }
 
 static void __append_tail(linklist_t *list, linked_item_t *new_item) {
@@ -222,15 +273,64 @@ static void __append_tail(linklist_t *list, linked_item_t *new_item) {
         // if there's no head, there's no tail, so set new_item as head
         __prepend_head(list, new_item);
     } else if (list->tail != NULL) {
-        if (list->tail == list->head) {
+        if (list->head->next == NULL && list->tail->prev == NULL) {
             // only 1 item in list (head), set new_item as tail
             new_item->prev = list->head;
-            new_item->next = list->tail->next;
+            new_item->next = list->tail;
             list->tail = new_item;
             list->head->next = new_item;
-        } else if (list->tail->base.value == NULL) {
-             // is the first empty item, should also mean no head yet...
-            if (list->head == NULL) {
+        } else if (list->tail->prev == NULL) {
+            error(CODE_INVALID_STATE, "%s: __append_tail but list is in an invalid state");
+            // tail is the first empty item, should also mean no head yet
+            // or ONLY the head is set and the tail is empty which should have been caught already
+            // this means head has a next set, but tail has no prev set
+            // so we really shouldn't reach this state...
+            if (list->head->next == list->tail) {
+                // somehow tail lost it's prev, so we need to reassign it
+                list->tail->prev = list->head;
+                new_item->next = list->tail->next;
+                list->tail->next = new_item;
+                list->tail = new_item;
+            } else {
+                // head is pointing to something else, just set new_item as the tail
+                // find the end of the list and set the new tail
+                linked_item_t *prev = NULL;
+                linked_item_t *end = list->head;
+                while (end != NULL) {
+                    if (end == new_item) {
+                        // item is already in list?!...
+                        if (prev != NULL) {
+                            prev->next = new_item->next;
+                            if (new_item->next != NULL) {
+                                new_item->next->prev = prev;
+                            }
+                        } else {
+                            // new_item appears to be the head... good god
+                            list->head = new_item->next;
+                            if (list->head != NULL) {
+                                list->head->prev = NULL;
+                                list->head->next = new_item->next->next;
+                                if (list->head->next == NULL) {
+                                    list->head->next = new_item;
+                                    break;
+                                }
+                            } else {
+                                list->head = new_item;
+                                break;
+                            }
+                        }
+                    }
+                    prev = end;
+                    end = end->next;
+                }
+
+                // once we find a NULL next, we should have reached the end of the list
+                // or the list is simply broken beyond repair
+                new_item->prev = prev;
+                new_item->next = list->tail;
+                list->tail = new_item;
+            }
+            if (list->head->next == NULL) {
                 __prepend_head(list, new_item);
             } else {
                 new_item->next = list->tail;
@@ -244,6 +344,9 @@ static void __append_tail(linklist_t *list, linked_item_t *new_item) {
             list->tail = new_item;
         }
     } else {
+        // should never reach a case where tail is NULL?...
+        error(CODE_INVALID_STATE, "%s: __append_tail but tail is NULL");
+
         if (list->head != NULL) {
             new_item->prev = list->head;
             new_item->next = list->head->next;
@@ -258,6 +361,9 @@ static void __append_tail(linklist_t *list, linked_item_t *new_item) {
 static void __linklist_insert_item_after(linklist_t *list, linked_item_t *after_item, linked_item_t *new_item) {
     if (list->head == NULL) {
         __prepend_head(list, new_item);
+    } else if (list->head->next == NULL && list->tail->prev == NULL) {
+        // only 1 item in list (head/tail) and we're inserting after it so new_item becomes the tail
+        __append_tail(list, new_item);
     } else if (after_item == NULL || after_item == list->tail) {
         __append_tail(list, new_item);
     } else {
@@ -265,7 +371,7 @@ static void __linklist_insert_item_after(linklist_t *list, linked_item_t *after_
         new_item->next = after_item->next;
         after_item->next = new_item;
 
-        if (after_item == list->head && list->head == list->tail) {
+        if (after_item == list->head && list->tail->prev == NULL) {
             // only one item (head/tail) and we're inserting after it so new_item becomes the tail
             list->tail = new_item;
         }
@@ -339,34 +445,34 @@ linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item
     return empty;
 }
 
-linklist_t *linklist_create(container_size_tr init_item_count, bool auto_expand) {
-    linklist_t *list = mem.alloc0(sizeof(linklist_t));
+linklist_t *linklist_create(linklist_create_args_t *args) {
+    if (args->mem == NULL) {
+        args->mem = &mem;
+    }
+    linklist_t *list = args->mem->alloc0(sizeof(linklist_t));
     if (list != NULL) {
-        linklist_init(list, init_item_count, auto_expand);
+        linklist_init(list, args);
     }
     return list;
-
 }
 
-typedef struct {
-    container_size_tr init_count;
-    linked_item_t *init_items;
-    bool auto_expand;
-    linklist_type_t type;
-} linklist_create_args_t;
+code_t linklist_init(linklist_t *list, linklist_create_args_t *args) {
+    container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
+    base_args.debug_name = args->debug_name;
+    base_args.auto_expand = args->auto_expand;
+    base_args.container_type = args->type;
+    base_args.item_size = LINKED_ITEM_SIZE;
+    base_args.mem = args->mem;
 
-void linklist_init(linklist_t *list, container_size_tr init_item_count, bool auto_expand) {
-    linklist_inherit(list, LINKLIST_TYPE_NORMAL, init_item_count, auto_expand);
-}
-
-void linklist_inherit(linklist_t *list, linklist_type_t type, container_size_tr init_item_count, bool auto_expand) {
-    container_init(&list->base, type, LINKED_ITEM_SIZE, auto_expand);
+    container_init(&list->base, &base_args);
     list->head = NULL;
     list->tail = NULL;
 
-    if (init_item_count > 0) {
-        __linklist_expand(list, init_item_count);
+    if (args->init_capacity > 0) {
+        __linklist_expand(list, args->init_capacity);
     }
+
+    return CODE_SUCCESS;
 }
 
 bool linklist_remove_contains(linklist_t *list, void *value) {

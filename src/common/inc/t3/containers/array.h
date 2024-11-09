@@ -10,14 +10,24 @@
 
 typedef struct {
     container_t base;
-    datatype_t datatype;
+    container_item_type_t item_type;
     len_t count;
 } array_t;
 
+typedef struct {
+    const char *debug_name;
+    container_item_init_t item_init;
+    container_item_type_t item_type;
+    len_t capacity;
+    const allocator_t *mem;
+} array_create_args_t;
+
+#define ARRAY_CREATE_ARGS_DEF() {NULL, {0}, {DATATYPE_UNKNOWN, 0}, 0, &mem}
+
 
 extern array_t *array_alloc(len_t item_size, len_t item_count);
-extern array_t *array_create(datatype_t datatype, void **init_values, len_t init_count);
-extern code_t array_init(array_t *self, datatype_t datatype, void **init_values, len_t init_count);
+extern array_t *array_create(array_create_args_t *args);
+extern code_t array_init(array_t *self, array_create_args_t *args);
 extern void *array_get(array_t *self, len_t index);
 extern bool array_try_get(array_t *self, len_t index, void **out_value);
 extern code_t array_set(array_t *self, len_t index, void *value);
@@ -38,9 +48,8 @@ typedef struct __##_name##_array {\
     len_t(*get_count)(struct __##_name##_array *self);\
 } _name##_array_t;\
 \
-_name##_array_t *_name##_array_alloc(len_t item_count); \
-_name##_array_t *_name##_array_create(_type##_t **init_values, len_t init_count);\
-code_t _name##_array_init(_name##_array_t *self, _type##_t **init_values, len_t init_count);\
+_name##_array_t *_name##_array_create(array_create_args_t *args);\
+code_t _name##_array_init(_name##_array_t *self, array_create_args_t *args);\
 _type##_t *_name##_array_get(_name##_array_t *self, len_t index);\
 bool _name##_array_try_get(_name##_array_t *self, len_t index, _type##_t *out_value);\
 code_t _name##_array_set(_name##_array_t *self, len_t index, _type##_t *value);\
@@ -54,26 +63,20 @@ void _name##_array_dispose(_name##_array_t *self);
 
 
 #define typed_array_impl(_name, _type) \
-_name##_array_t *_name##_array_alloc(len_t item_count) {\
-    _type##_t *init_values = mem.alloc0(sizeof(_type##_t) * item_count);\
-    if (init_values == NULL) {\
-        error(CODE_ALLOC_FAIL, "failed to allocate array values");\
-        return NULL;\
+_name##_array_t *_name##_array_create(array_create_args_t *args) { \
+    if (args->mem == NULL) {\
+        args->mem = &mem;\
     }\
-    return _name##_array_create(&init_values, item_count);\
-}\
-\
-_name##_array_t *_name##_array_create(_type##_t **init_values, len_t init_count) { \
-    _name##_array_t *self = mem.alloc(sizeof(_name##_array_t)); \
+    _name##_array_t *self = args->mem->alloc(sizeof(_name##_array_t)); \
     if (self == NULL) { \
         error(CODE_ALLOC_FAIL, "failed to allocate array"); \
     } \
-    try(_name##_array_init(self, init_values, init_count)); \
+    try(_name##_array_init(self, args)); \
     return self; \
 }\
 \
-code_t _name##_array_init(_name##_array_t *self, _type##_t **init_values, len_t init_count) {\
-    return array_init(&self->base, DATATYPE_OBJECT, (void **)init_values, init_count);\
+code_t _name##_array_init(_name##_array_t *self, array_create_args_t *args) {\
+    return array_init(&self->base, args);\
 }\
 \
 len_t _name##_array_count(_name##_array_t *self) {\

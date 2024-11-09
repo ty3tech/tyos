@@ -18,6 +18,11 @@
 
 extern log_writer_t def_log;
 
+// TODO: logging facade modules can use to customize logging calls
+// typedef struct {
+//     char *prefix;
+//     void *source;
+// } log_facade_t;
 
 
 #if OS_CAPS(CORE_TIME)

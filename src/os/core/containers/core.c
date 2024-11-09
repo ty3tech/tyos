@@ -18,23 +18,50 @@ static char *__container_types[] = {
 };
 
 
-void container_init(container_t *self, container_type_t type, mlen_t item_size, bool auto_expand) {
+int container_init(container_t *self, container_create_args_t *args) {
     self->id = idgen_next(&__container_ids);
 
-    if (type > CONTAINER_TYPE_CUSTOM) {
-        type = CONTAINER_TYPE_CUSTOM;
-    }
+    // TODO: allow custom container type id's? right now we only infer the debug_name from it...
+    // if (args->container_type > CONTAINER_TYPE_CUSTOM) {
+    //     args->container_type = CONTAINER_TYPE_CUSTOM;
+    // }
     
-    void *name_end = memccpy(self->debug_name, __container_types[type], 0, sizeof(self->debug_name));
-    // strncpy(self->debug_name, __CONTAINER_PREFIX, sizeof(self->debug_name));
-    itoa(self->id, name_end - 1, 10);
-    self->item_size = item_size;
+    if (args->debug_name != NULL) {
+        debug_name_set(self, args->debug_name);
+    } else {
+        // generate a name based on the container type and id
+        void *name_end = memccpy(self->debug_name, __container_types[args->container_type >= 
+            CONTAINER_TYPE_CUSTOM ? CONTAINER_TYPE_CUSTOM : args->container_type], 0, sizeof(self->debug_name));
+        itoa(self->id, name_end - 1, 10);
+    }
+    self->item_size = args->item_size;
     self->capacity = 0;
     self->flags = 0;
     self->items = NULL;
     idgen_init(&self->idgen, 1);
-    self->mem = &mem;
-    set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, auto_expand);
+    self->mem = args->mem == NULL ? &mem : args->mem;
+    set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, args->auto_expand);
+
+    if (args->init_capacity > 0) {
+        try_fail(container_resize(self, args->init_capacity));
+
+        if (args->item_init.values != NULL || args->item_init.prealloc) {
+            int count = container_init_values(self, &args->item_init, &args->item_type);
+            if (count < args->init_capacity) {
+                return error(CODE_INIT_FAIL, "%s: failed to fully init container values, init %u/%u", 
+                    debug_name_get(self), count, args->init_capacity);
+            } else if (count < self->capacity) {
+                warn("%s: failed to init all values, only %i/%i", debug_name_get(self), count, self->capacity);
+            }
+            return count;
+        }
+    } else if (args->item_init.values != NULL || args->item_init.prealloc) {
+        // TODO: should this just be an error? allow 0 length arrays?
+        warn("%s: array_init: init_capacity must be > 0 when item_init.values or prealloc is provided", debug_name_get(self));
+        // result = error(CODE_INVALID_ARGS, "array_init: capacity must be > 0 when item_init.values or prealloc is provided");
+    }
+
+    return CODE_SUCCESS;
 }
 
 bool container_is_initialized(container_t *self) {
@@ -52,6 +79,85 @@ void container_item_init(container_item_t *item, void *container, void *value) {
     item->container = container;
     item->value = value;
     item->id = idgen_next(&item->container->idgen);
+}
+
+int container_init_values(container_t *self, container_item_init_t *item_init, container_item_type_t *item_type) {
+    if (item_init->values > item_init->prealloc) {
+        return container_preset_values(self, item_init->values, self->capacity, true);
+    } else if (item_init->prealloc) {
+        return container_prealloc_values(self, item_type, true);
+    } else {
+        return 0;
+    }
+}
+
+int container_prealloc_values(container_t *self, container_item_type_t *item_type, bool overwrite_existing) {
+    if (self->capacity == 0) {
+        return error(CODE_NO_DATA, "%s: cannot preallocate empty container", debug_name_get(self));
+    } 
+
+    mlen_t item_size = item_type->size_hint;
+
+    if (datatype_is_valid(item_type->datatype)) {
+        item_size = datatype_get_size(item_type->datatype, item_type->size_hint, NULL);
+    }
+
+    if (item_size > 0) {
+        if (overwrite_existing) {
+            void *init_values = self->mem->alloc0(item_size * self->capacity);
+            if (init_values != NULL) {
+                for (len_t i = 0; i < self->capacity; i++) {
+                    self->items[i].value = init_values + (i * item_size);
+                    set_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
+                }
+                debug("array_init: prealloc %i items of size %i", self->capacity, item_size);
+                return self->capacity;
+            } else {
+                return error(CODE_ALLOC_FAIL, "%s: failed to allocate array items", debug_name_get(self));
+            }
+        } else {
+            // find all empty items and preallocate them
+            container_size_t count = 0;
+            for (len_t i = 0; i < self->capacity; i++) {
+                if (self->items[i].value == NULL) {
+                    count++;
+                }
+            }
+
+            if (count > 0) {
+                void *init_values = mem.alloc0(item_size * count);
+                count = 0;
+                for (len_t i = 0; i < self->capacity; i++) {
+                    if (self->items[i].value == NULL) {
+                        self->items[i].value = init_values + (count * item_size);
+                        set_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
+                        count++;
+                    }
+                }
+                debug("%s: array_init: prealloc %i items of size %i", debug_name_get(self), self->capacity, item_size);
+                return count;
+            } else {
+                return error(CODE_INVALID_SELECTION, "%s: no empty items to preallocate", debug_name_get(self));
+            }
+        }
+    } else {
+        return error(CODE_INVALID_ARGS, "%s: prealloc specified with invalid datatype/size_hint: %i/%i", debug_name_get(self), item_type->datatype, item_type->size_hint);
+    }
+}
+
+int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing) {
+    int count = 0;
+    for (len_t i = 0; i < self->capacity; i++) {
+        if (i < value_count) {
+            if (overwrite_existing || self->items[i].value == NULL) {
+                self->items[i].value = values[i];
+                count++;
+            }
+        } else {
+            break;
+        }
+    }
+    return count;
 }
 
 code_t container_expand(container_t *self, container_size_tr add_capacity) {
@@ -129,9 +235,12 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
 
 void container_dispose(container_t *self) {
     if (self->items != NULL) {
-        // for (container_size_tr i = 0; i < self->capacity; i++) {
-        //     container_item_reset(self->items + (i * self->item_size));
-        // }
+        for (container_size_tr i = 0; i < self->capacity; i++) {
+            if (self->items[i].value != NULL && has_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD)) {
+                self->mem->try_free(self->items[i].value);
+            }
+            self->items[i].value = NULL;
+        }
         self->mem->free(self->items);
         self->items = NULL;
     }
