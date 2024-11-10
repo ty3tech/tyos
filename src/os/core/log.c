@@ -7,6 +7,122 @@
 #if OS_CAPS(CORE_LOG)
 
 
+static char *LOG_TAG_DEBUG = "DEBUG";
+static char *LOG_TAG_VERBOSE = "VERBOSE";
+static char *LOG_TAG_INFO = "INFO";
+static char *LOG_TAG_WARN = "WARN";
+static char *LOG_TAG_ERROR = "ERROR";
+static char *LOG_TAG_FATAL = "FATAL";
+static char *LOG_TAG_UNKNOWN = "UNKNOWN";
+
+
+#define STR(_str) #_str
+
+// https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
+
+#define ANSI_ESCAPE "\033"
+#define ANSI_CSI "[" 
+#define ANSI_DCS "P"
+#define ANSI_OSC "]"
+#define ANSI_SEP ";"
+#define ANSI_RESET "0"
+
+#define ANSI_GRAPHICS_BEGIN ANSI_ESCAPE ANSI_CSI
+#define ANSI_GRAPHICS_END "m"
+#define ANSI_STYLE_NONE "0"
+#define ANSI_STYLE_BOLD "1"
+#define ANSI_STYLE_BOLD_RESET "22"
+#define ANSI_STYLE_DIM "2"
+#define ANSI_STYLE_DIM_RESET "22"
+#define ANSI_STYLE_ITALIC "3"
+#define ANSI_STYLE_ITALIC_RESET "23"
+#define ANSI_STYLE_UNDERLINE "4"
+#define ANSI_STYLE_DOUBLE_UNDERLINE "21"
+#define ANSI_STYLE_UNDERLINE_RESET "24"
+#define ANSI_STYLE_BLINK "5"
+#define ANSI_STYLE_BLINK_RESET "25"
+#define ANSI_STYLE_REVERSE "7"
+#define ANSI_STYLE_REVERSE_RESET "27"
+#define ANSI_STYLE_HIDDEN "8"
+#define ANSI_STYLE_HIDDEN_RESET "28"
+#define ANSI_STYLE_STRIKE "9"
+#define ANSI_STYLE_STRIKE_RESET "29"
+
+#define ANSI_FG_BLACK "30"
+#define ANSI_FG_BRIGHT_BLACK "90"
+#define ANSI_FG_RED "31"
+#define ANSI_FG_BRIGHT_RED "91"
+#define ANSI_FG_GREEN "32"
+#define ANSI_FG_BRIGHT_GREEN "92"
+#define ANSI_FG_YELLOW "33"
+#define ANSI_FG_BRIGHT_YELLOW "93"
+#define ANSI_FG_BLUE "34"
+#define ANSI_FG_BRIGHT_BLUE "94"
+#define ANSI_FG_MAGENTA "35"
+#define ANSI_FG_BRIGHT_MAGENTA "95"
+#define ANSI_FG_CYAN "36"
+#define ANSI_FG_BRIGHT_CYAN "96"
+#define ANSI_FG_WHITE "37"
+#define ANSI_FG_BRIGHT_WHITE "97"
+#define ANSI_FG_DEFAULT "39"
+
+#define ANSI_BG_BLACK "40"
+#define ANSI_BG_BRIGHT_BLACK "100"
+#define ANSI_BG_RED "41"
+#define ANSI_BG_BRIGHT_RED "101"
+#define ANSI_BG_GREEN "42"
+#define ANSI_BG_BRIGHT_GREEN "102"
+#define ANSI_BG_YELLOW "43"
+#define ANSI_BG_BRIGHT_YELLOW "103"
+#define ANSI_BG_BLUE "44"
+#define ANSI_BG_BRIGHT_BLUE "104"
+#define ANSI_BG_MAGENTA "45"
+#define ANSI_BG_BRIGHT_MAGENTA "105"
+#define ANSI_BG_CYAN "46"
+#define ANSI_BG_BRIGHT_CYAN "106"
+#define ANSI_BG_WHITE "47"
+#define ANSI_BG_BRIGHT_WHITE "107"
+#define ANSI_BG_DEFAULT "49"
+
+#define ANSI_FG_CODE "38"
+#define ANSI_BG_CODE "48"
+#define ANSI_256_CODE "5" /* ESC[38;5;{ID} */
+#define ANSI_RGB_CODE "2" /* ESC[38;2;{r};{g};{b} */
+#define ANSI_FG_256(_id) ANSI_FG_CODE ANSI_SEP ANSI_256_CODE ANSI_SEP #_id
+#define ANSI_BG_256(_id) ANSI_BG_CODE ANSI_SEP ANSI_256_CODE ANSI_SEP #_id
+#define ANSI_FG_RGB(_r, _g, _b) ANSI_FG_CODE ANSI_SEP ANSI_RGB_CODE ANSI_SEP #_r ";" #_b ";" #_g
+#define ANSI_BG_RGB(_r, _g, _b) ANSI_BG_CODE ANSI_SEP ANSI_RGB_CODE ANSI_SEP #_r ";" #_b ";" #_g
+
+
+#define GET_LOG_SEVERITY_COLOR(_severity)\
+    (_severity == LOG_DEBUG ? ANSI_FG_WHITE : \
+    (_severity == LOG_VERBOSE ? ANSI_FG_BRIGHT_WHITE : \
+    (_severity == LOG_INFO ? ANSI_FG_GREEN : \
+    (_severity == LOG_WARN ? ANSI_FG_YELLOW : \
+    (_severity == LOG_ERROR ? ANSI_FG_RED : \
+    (_severity >= LOG_FATAL ? ANSI_FG_MAGENTA : ANSI_FG_DEFAULT))))))
+
+#define GET_LOG_SEVERITY_STYLE(_severity)\
+    (_severity == LOG_DEBUG ? ANSI_STYLE_NONE : \
+    (_severity == LOG_VERBOSE ? ANSI_STYLE_ITALIC : \
+    (_severity == LOG_INFO ? ANSI_STYLE_NONE : \
+    (_severity == LOG_WARN ? ANSI_STYLE_NONE : \
+    (_severity == LOG_ERROR ? ANSI_STYLE_BOLD : \
+    (_severity >= LOG_FATAL ? ANSI_STYLE_UNDERLINE : ANSI_STYLE_NONE))))))
+
+#define GET_LOG_SEVERITY_TAG(_severity)\
+    (_severity == LOG_DEBUG ? LOG_TAG_DEBUG : \
+    (_severity == LOG_VERBOSE ? LOG_TAG_VERBOSE : \
+    (_severity == LOG_INFO ? LOG_TAG_INFO : \
+    (_severity == LOG_WARN ? LOG_TAG_WARN : \
+    (_severity == LOG_ERROR ? LOG_TAG_ERROR : \
+    (_severity >= LOG_FATAL ? LOG_TAG_FATAL : LOG_TAG_UNKNOWN))))))
+
+#define GET_LOG_PREFIX(_severity) (ANSI_ESCAPE ANSI_CSI GET_LOG_SEVERITY_STYLE(_severity) ANSI_SEP GET_LOG_SEVERITY_COLOR(_severity) "m" "[" GET_LOG_SEVERITY_TAG(_severity) "]: ")
+
+
+
+
 #define LOG_DEF_BUFFER_SIZE 512
 #define DEF_LOG_SEVERITY LOG_DEBUG
 #define LOG_INDENT_CHARS "    "
@@ -33,13 +149,6 @@ log_writer_t def_log = {
     .prefix = NULL
 };
 
-static char *LOG_TAG_DEBUG = "DEBUG";
-static char *LOG_TAG_VERBOSE = "VERBOSE";
-static char *LOG_TAG_INFO = "INFO";
-static char *LOG_TAG_WARN = "WARN";
-static char *LOG_TAG_ERROR = "ERROR";
-static char *LOG_TAG_FATAL = "FATAL";
-static char *LOG_TAG_UNKNOWN = "UNKNOWN";
 
 log_writer_t *__validate_def_log() {
     if (def_log.write_buffer == NULL) {
@@ -65,6 +174,47 @@ const char *log_get_severity_tag(log_severity_t severity) {
         return LOG_TAG_UNKNOWN;
     }
 }
+
+const char *log_get_severity_color(log_severity_t severity) {
+    if (severity == LOG_DEBUG) {
+        return ANSI_FG_RGB(50, 50, 50) ANSI_GRAPHICS_END;
+    } else if (severity == LOG_VERBOSE) {
+        return ANSI_FG_DEFAULT ANSI_GRAPHICS_END;
+    } else if (severity == LOG_INFO) {
+        return ANSI_FG_GREEN ANSI_GRAPHICS_END;
+    } else if (severity == LOG_WARN) {
+        return ANSI_FG_YELLOW ANSI_GRAPHICS_END;
+    } else if (severity == LOG_ERROR) {
+        return ANSI_FG_RED;
+    } else if (severity >= LOG_FATAL) {
+        return ANSI_FG_MAGENTA ANSI_GRAPHICS_END;
+    } else {
+        return ANSI_FG_DEFAULT ANSI_GRAPHICS_END;
+    }
+}
+
+const char *log_get_severity_style(log_severity_t severity) {
+    if (severity == LOG_DEBUG) {
+        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_ITALIC ANSI_SEP;
+    } else if (severity == LOG_VERBOSE) {
+        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_ITALIC ANSI_SEP;
+    } else if (severity == LOG_INFO) {
+        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_NONE ANSI_SEP;
+    } else if (severity == LOG_WARN) {
+        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_NONE ANSI_SEP;
+    } else if (severity == LOG_ERROR) {
+        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_BOLD ANSI_SEP;
+    } else if (severity >= LOG_FATAL) {
+        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE ANSI_SEP;
+    } else {
+        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_NONE ANSI_SEP;
+    }
+}
+
+
+
+
+
 
 #if HAL_CAPS(TIME)
 log_writer_t *log_init(log_writer_t *log, bool assert_on_crit, stopwatch_t *clock, char *write_buffer) {
@@ -170,6 +320,8 @@ WEAK code_t hal_log_writef(log_writer_t *log, log_severity_t severity, code_t co
     return result;
 }
 
+
+
 void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
     __initialize__(logging);
     if (log == NULL) {
@@ -180,12 +332,22 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
         return;
     }
 
+
     // TODO: make line breaks configurable?
     // TODO: use macros for log calls to allow including file and line number, optional line breaks, etc.
     // would eliminate the need for this buffer copying simply to add a line break char
-    len_t len = strlcpy(__def_log_buffer, msg, sizeof(__def_log_buffer) - 1);
-    __def_log_buffer[len] = '\n';
-    __def_log_buffer[len + 1] = '\0';
+    char *end = __def_log_buffer + sizeof(__def_log_buffer);
+    char *p = memccpy(__def_log_buffer, log_get_severity_style(severity), 0, sizeof(__def_log_buffer) - 1);
+    p = memccpy(p - 1, log_get_severity_color(severity), 0, end - p);
+    p = memccpy(p - 1, log_get_severity_tag(severity), 0, end - p);
+    p = memccpy(p - 1, ": ", 0, end - p);
+    p = memccpy(p - 1, msg, 0, end - p);
+    p = memccpy(p - 1, ANSI_RESET, 0, end - p);
+    p = memccpy(p - 1, "\n", 0, end - p);
+    
+    // len_t len = strlcpy(__def_log_buffer, msg, sizeof(__def_log_buffer) - 1);
+    // __def_log_buffer[len] = '\n';
+    // __def_log_buffer[len + 1] = '\0';
 
     hal_log_writef(log, severity, code, __def_log_buffer, valist);
 
