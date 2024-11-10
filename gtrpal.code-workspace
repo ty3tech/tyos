@@ -120,7 +120,14 @@
 			"queue.h": "c",
 			"vector": "c",
 			"array.h": "c",
-			"runtime.h": "c"
+			"runtime.h": "c",
+			"deque": "c",
+			"forward_list": "c",
+			"list": "c",
+			"unordered_map": "c",
+			"unordered_set": "c",
+			"generator": "c",
+			"text_encoding": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

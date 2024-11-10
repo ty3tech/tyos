@@ -67,13 +67,19 @@ void *pool_take(pool_t *self) {
 }
 
 bool pool_return(pool_t *self, void *value) {
+    if (value == NULL) {
+        error(CODE_INVALID_ARGS, "pool_return: value is NULL");
+        return false;
+    }
+
     for (container_size_tr i = 0; i < self->base.capacity; i++) {
         container_item_t *item = &self->base.items[i];
-        if (item->value == value) {
+        if (datatype_compare(self->item_type.datatype, item->value, value) == 0) {
             if (has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
                 set_flags(item->flags, POOL_ITEM_FLAG_ALLOCD, false);
+                debug("pool_return: item %p with value %p successfully returned", item, value);
             } else {
-                warn("pool_return: item already returned");
+                warn("pool_return: item %p with value %p already returned", item, value);
             }
 
             if (!has_flags(item->flags, POOL_ITEM_FLAG_PRESERVE) && 

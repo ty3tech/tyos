@@ -377,7 +377,7 @@ static void __exec_queued_event(queued_event_t *qe) {
         debug("emitting queued event %p", qe);
         event_emit(qe->event, qe->sender, qe->args);
     } else {
-        warn("queued event %p has no event", qe);
+        error(CODE_INVALID_STATE, "queued event %p has no event", qe);
     }
 
     if (qe->dispose_callback != NULL) {

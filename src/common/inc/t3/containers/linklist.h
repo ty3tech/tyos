@@ -21,17 +21,16 @@ typedef enum {
 
 typedef struct __linked_item {
     container_item_t base; // TODO:
-    // void *value;
-    // item_flags_t flags;
     struct __linked_item *next;
     struct __linked_item *prev;
-    // void *container; // TODO: necessary?
 } linked_item_t;
 
 typedef struct {
     container_t base;
     linked_item_t *head;
     linked_item_t *tail;
+    linked_item_t *empty;
+    container_size_t count;
     // TODO: container_size_tr count;
 } linklist_t;
 
