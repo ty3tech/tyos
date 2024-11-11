@@ -7,16 +7,15 @@
 #if OS_CAPS(CORE_LOG)
 
 
-static char *LOG_TAG_DEBUG = "DEBUG";
-static char *LOG_TAG_VERBOSE = "VERBOSE";
-static char *LOG_TAG_INFO = "INFO";
-static char *LOG_TAG_WARN = "WARN";
-static char *LOG_TAG_ERROR = "ERROR";
-static char *LOG_TAG_FATAL = "FATAL";
-static char *LOG_TAG_UNKNOWN = "UNKNOWN";
+static char *LOG_TAG_DEBUG = "[DEBUG]";
+static char *LOG_TAG_VERBOSE = "[VERBOSE]";
+static char *LOG_TAG_INFO = "[INFO]";
+static char *LOG_TAG_WARN = "[WARN]";
+static char *LOG_TAG_ERROR = "[ERROR]";
+static char *LOG_TAG_FATAL = "[FATAL]";
+static char *LOG_TAG_UNKNOWN = "[UNKNOWN]";
 
 
-#define STR(_str) #_str
 
 // https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 
@@ -185,7 +184,7 @@ const char *log_get_severity_color(log_severity_t severity) {
     } else if (severity == LOG_WARN) {
         return ANSI_FG_YELLOW ANSI_GRAPHICS_END;
     } else if (severity == LOG_ERROR) {
-        return ANSI_FG_RED;
+        return ANSI_FG_RED ANSI_GRAPHICS_END;
     } else if (severity >= LOG_FATAL) {
         return ANSI_FG_MAGENTA ANSI_GRAPHICS_END;
     } else {
@@ -336,13 +335,14 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     // TODO: make line breaks configurable?
     // TODO: use macros for log calls to allow including file and line number, optional line breaks, etc.
     // would eliminate the need for this buffer copying simply to add a line break char
+    // TODO: make ansi color/style configurable/optional
     char *end = __def_log_buffer + sizeof(__def_log_buffer);
     char *p = memccpy(__def_log_buffer, log_get_severity_style(severity), 0, sizeof(__def_log_buffer) - 1);
     p = memccpy(p - 1, log_get_severity_color(severity), 0, end - p);
     p = memccpy(p - 1, log_get_severity_tag(severity), 0, end - p);
     p = memccpy(p - 1, ": ", 0, end - p);
     p = memccpy(p - 1, msg, 0, end - p);
-    p = memccpy(p - 1, ANSI_RESET, 0, end - p);
+    p = memccpy(p - 1, ANSI_ESCAPE ANSI_CSI ANSI_RESET ANSI_GRAPHICS_END, 0, end - p);
     p = memccpy(p - 1, "\n", 0, end - p);
     
     // len_t len = strlcpy(__def_log_buffer, msg, sizeof(__def_log_buffer) - 1);
@@ -386,6 +386,18 @@ void debug(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(NULL, LOG_DEBUG, 0, msg, valist);
+}
+
+void log_verbose(log_writer_t *log, char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_write(log, LOG_VERBOSE, 0, msg, valist);
+}
+
+void verbose(char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_write(NULL, LOG_VERBOSE, 0, msg, valist);
 }
 
 void log_info(log_writer_t *log, char *msg, ...) {

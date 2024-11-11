@@ -9,12 +9,14 @@
 
 #define POOL_ITEM_FLAG_ALLOCD (CONTAINER_ITEM_FLAG_CUSTOM << 0)
 #define POOL_ITEM_FLAG_PRESERVE (CONTAINER_ITEM_FLAG_CUSTOM << 1)
+#define POOL_ITEM_FLAG_PREALLOC (CONTAINER_ITEM_FLAG_CUSTOM << 2)
 #define POOL_ITEM_FLAG_MASK (CONTAINER_ITEM_FLAG_MASK | (~(POOL_ITEM_FLAG_ALLOCD | POOL_ITEM_FLAG_PRESERVE)))
 
 
 typedef struct {
     container_t base;
-    container_item_type_t item_type;
+    // available item count
+    container_size_t count;
 } pool_t;
 
 typedef struct {
@@ -28,6 +30,7 @@ typedef struct {
 } pool_create_args_t;
 
 #define POOL_CREATE_ARGS_DEF() {NULL, {0}, {DATATYPE_UNKNOWN, 0}, 0, true, false, &mem};
+#define TYPED_POOL_CREATE_ARGS_DEF(_type) {NULL, {0}, {DATATYPE_OBJECT, sizeof(_type)}, 0, true, false, &mem};
 
 
 extern code_t pool_init(pool_t *self, pool_create_args_t *args);

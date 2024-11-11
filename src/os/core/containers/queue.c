@@ -19,6 +19,7 @@ code_t queue_init(queue_t *self, queue_create_args_t *args) {
 code_t queue_enqueue(queue_t *self, void *value) {
     if_try(linklist_enqueue(&self->base, value, 0)) {
         self->count++;
+        debug("queue_enqueue: enqueued item %p, count=%u", value, self->count);
     }
     return _os_code;
 }
@@ -27,6 +28,7 @@ void *queue_dequeue(queue_t *self) {
     void *obj = linklist_dequeue(&self->base, NULL);
     if (obj != NULL) {
         self->count--;
+        debug("queue_dequeue: dequeued item %p, count=%u", obj, self->count);
     }
     return obj;
 }

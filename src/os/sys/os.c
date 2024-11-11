@@ -250,7 +250,8 @@ code_t os_init() {
     queue_args.init_capacity = 16;
     event_queue_init(&__event_queue, &queue_args);
     
-    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    pool_create_args_t pool_args = TYPED_POOL_CREATE_ARGS_DEF(queued_event_t);
+    // pool_args.item_type = (container_item_type_t){DATATYPE_OBJECT, sizeof(queued_event_t)};
     pool_args.debug_name = "os_event_pool";
     pool_args.auto_expand = true;
     pool_args.init_capacity = 16;
@@ -351,43 +352,53 @@ code_t os_init() {
 
 
 
-code_t os_enqueue_event(event_t *event, void *sender, void *args, void(*dispose_callback)(queued_event_t *qe)) {
+code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_callback_t dispose_callback) {
     validate(event != NULL);
 
     queued_event_t *qe = event_pool_take(&__event_pool);
     if (qe == NULL) {
-        return error(CODE_NULL_REF, "failed to allocate queued_event");
+        return error(CODE_NULL_REF, "failed to find queued_event in pool");
     }
 
     qe->event = event;
     qe->sender = sender;
     qe->args = args;
+    qe->state = state;
     qe->dispose_callback = dispose_callback;
 
-    if_not_try(!event_queue_enqueue(&__event_queue, qe)) {
+    if_not_try(event_queue_enqueue(&__event_queue, qe)) {
         return error(_os_code, "failed to enqueue event");
     } 
 
-    debug("enqueued event %p", qe);
+    debug("enqueued_event %p with event %p", qe, event);
     return CODE_SUCCESS;
 }
 
 static void __exec_queued_event(queued_event_t *qe) {
-    if (qe->event != NULL) {
-        debug("emitting queued event %p", qe);
-        event_emit(qe->event, qe->sender, qe->args);
-    } else {
-        error(CODE_INVALID_STATE, "queued event %p has no event", qe);
-    }
-
-    if (qe->dispose_callback != NULL) {
-        qe->dispose_callback(qe);
-    }
+    event_t *event = qe->event;
+    void *sender = qe->sender;
+    void *args = qe->args;
+    void *state = qe->state;
+    event_callback_t dispose_callback = qe->dispose_callback;
 
     qe->event = NULL;
     qe->sender = NULL;
     qe->args = NULL;
-    event_pool_return(&__event_pool, qe);
+    qe->state = NULL;
+    qe->dispose_callback = NULL;
+
+    pool_return(&__event_pool, qe);
+
+    if (event != NULL) {
+        debug("emitting queued event %p", qe);
+        event_emit(event, sender, args);
+    } else {
+        error(CODE_INVALID_STATE, "queued event %p has no event", qe);
+    }
+
+    if (dispose_callback != NULL) {
+        dispose_callback(event, sender, args, state);
+    }
 }
 
 static void __process_queued_events() {

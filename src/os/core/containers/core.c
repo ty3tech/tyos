@@ -35,6 +35,7 @@ int container_init(container_t *self, container_create_args_t *args) {
         itoa(self->id, name_end - 1, 10);
     }
     self->item_size = args->item_size;
+    self->item_type = args->item_type;
     self->capacity = 0;
     self->flags = 0;
     self->items = NULL;
@@ -46,7 +47,7 @@ int container_init(container_t *self, container_create_args_t *args) {
         try_fail(container_resize(self, args->init_capacity));
 
         if (args->item_init.values != NULL || args->item_init.prealloc) {
-            int count = container_init_values(self, &args->item_init, &args->item_type);
+            int count = container_init_values(self, &args->item_init);
             if (count < args->init_capacity) {
                 return error(CODE_INIT_FAIL, "%s: failed to fully init container values, init %u/%u", 
                     debug_name_get(self), count, args->init_capacity);
@@ -81,25 +82,25 @@ void container_item_init(container_item_t *item, void *container, void *value) {
     item->id = idgen_next(&item->container->idgen);
 }
 
-int container_init_values(container_t *self, container_item_init_t *item_init, container_item_type_t *item_type) {
+int container_init_values(container_t *self, container_item_init_t *item_init) {
     if (item_init->values > item_init->prealloc) {
         return container_preset_values(self, item_init->values, self->capacity, true);
     } else if (item_init->prealloc) {
-        return container_prealloc_values(self, item_type, true);
+        return container_prealloc_values(self, true);
     } else {
         return 0;
     }
 }
 
-int container_prealloc_values(container_t *self, container_item_type_t *item_type, bool overwrite_existing) {
+int container_prealloc_values(container_t *self, bool overwrite_existing) {
     if (self->capacity == 0) {
         return error(CODE_NO_DATA, "%s: cannot preallocate empty container", debug_name_get(self));
     } 
 
-    mlen_t item_size = item_type->size_hint;
+    mlen_t item_size = self->item_type.size_hint;
 
-    if (datatype_is_valid(item_type->datatype)) {
-        item_size = datatype_get_size(item_type->datatype, item_type->size_hint, NULL);
+    if (datatype_is_valid(self->item_type.datatype)) {
+        item_size = datatype_get_size(self->item_type.datatype, self->item_type.size_hint, NULL);
     }
 
     if (item_size > 0) {
@@ -113,7 +114,8 @@ int container_prealloc_values(container_t *self, container_item_type_t *item_typ
                 debug("array_init: prealloc %i items of size %i", self->capacity, item_size);
                 return self->capacity;
             } else {
-                return error(CODE_ALLOC_FAIL, "%s: failed to allocate array items", debug_name_get(self));
+                return error(CODE_ALLOC_FAIL, "%s: failed to allocate array items", 
+                    debug_name_get(self));
             }
         } else {
             // find all empty items and preallocate them
@@ -134,14 +136,17 @@ int container_prealloc_values(container_t *self, container_item_type_t *item_typ
                         count++;
                     }
                 }
-                debug("%s: array_init: prealloc %i items of size %i", debug_name_get(self), self->capacity, item_size);
+                debug("%s: array_init: prealloc %i items of size %i", 
+                    debug_name_get(self), self->capacity, item_size);
                 return count;
             } else {
-                return error(CODE_INVALID_SELECTION, "%s: no empty items to preallocate", debug_name_get(self));
+                return error(CODE_INVALID_SELECTION, "%s: no empty items to preallocate", 
+                    debug_name_get(self));
             }
         }
     } else {
-        return error(CODE_INVALID_ARGS, "%s: prealloc specified with invalid datatype/size_hint: %i/%i", debug_name_get(self), item_type->datatype, item_type->size_hint);
+        return error(CODE_INVALID_ARGS, "%s: prealloc specified with invalid datatype/size_hint: %i/%i", 
+            debug_name_get(self), self->item_type.datatype, self->item_type.size_hint);
     }
 }
 
@@ -208,6 +213,9 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
             for (container_size_tr i = prev_capacity; i < new_capacity; i++) {
                 container_item_init(&self->items[i], self, NULL);
             }
+            if (has_flags(self->flags, CONTAINER_FLAG_PREALLOC)) {
+                container_prealloc_values(self, false);
+            }
             return CODE_SUCCESS;
         } else {
             return error(CODE_ALLOC_FAIL, "%s: failed to expand to capacity %u", debug_name_get(self), new_capacity);
@@ -215,6 +223,15 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
     } else if (new_capacity < prev_capacity) {
         // trim the end?
         debug("%s: shrinking capacity to %u (%u bytes)", debug_name_get(self), new_capacity, self->item_size * new_capacity);
+
+        // free any preallocated item values
+        for (int i = 0; i < self->capacity; i++) {
+            if (self->items[i].value != NULL && has_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD)) {
+                self->mem->try_free(self->items[i].value);
+            }
+            self->items[i].value = NULL;
+        }
+        
         void *new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
 
         if (new_items != NULL) {

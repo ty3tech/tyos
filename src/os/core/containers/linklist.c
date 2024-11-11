@@ -2,7 +2,9 @@
 
 
 #define LINKED_ITEM_SIZE sizeof(linked_item_t)
-
+#define VALIDATE_BEFORE 1
+#define VALIDATE_AFTER 1
+#define LINKLIST_LOG_COUNT 0
 
 static code_t __validate_list_state(linklist_t *list, int retry_count);
 static bool __is_item_empty(linklist_t *self, linked_item_t *item);
@@ -65,8 +67,10 @@ static void __change_list_count(linklist_t *list, int change) {
             debug_name_get(&list->base), change);
         list->count = 0;
     } else {
-        debug("%s: changing list count by %d from %d to %d", 
-            debug_name_get(&list->base), change, list->count, list->count + change);
+#if LINKLIST_LOG_COUNT
+        debug("%s: changing list count by %d from %i to %i", 
+            debug_name_get(&list->base), change, list->count, (list->count + change));
+#endif
         list->count += change;
     }
 }
@@ -87,7 +91,14 @@ static bool __is_item_empty(linklist_t *self, linked_item_t *item) {
 }
 
 static linked_item_t *__linklist_remove_item(linklist_t *list, linked_item_t *item) {
+#if VALIDATE_BEFORE
     code_t result = __validate_list_state(list, 0);
+    if (!SUCCESS) {
+        return NULL;
+    }
+#else
+    code_t result = CODE_SUCCESS;
+#endif
 
     if (!SUCCESS) {
         return NULL;
@@ -149,12 +160,24 @@ static linked_item_t *__linklist_remove_item(linklist_t *list, linked_item_t *it
 
     __change_list_count(list, -1);
 
+#if VALIDATE_AFTER
+    __validate_list_state(list, 0);
+#endif
+
     return item;
 }
 
 static code_t __linklist_append_empty(linklist_t *list, linked_item_t *item) {
     // once removed the item should not retain it's previous place
+#if VALIDATE_BEFORE
     code_t result = __validate_list_state(list, 0);
+    if (!SUCCESS) {
+        return result;
+    }
+#else
+    code_t result = CODE_SUCCESS;
+#endif
+
     __linked_item_reset(item);
 
     set_flags(item->base.flags, LIST_ITEM_FLAG_HEAD, false);
@@ -174,7 +197,11 @@ static code_t __linklist_append_empty(linklist_t *list, linked_item_t *item) {
         }
     }
 
+#if VALIDATE_AFTER
     return __validate_list_state(list, 0);
+#else
+    return result;
+#endif
 }
 
 
@@ -297,15 +324,14 @@ static void __append_tail(linklist_t *list, linked_item_t *new_item) {
     }
 }
 
+#define MAX_VALIDATE_RETRIES 3
+
 static code_t __validate_list_state(linklist_t *list, int retry_count) {
-    if (retry_count >= 10) {
-        return error(CODE_INVALID_STATE, "%s: failed to validate list state after 10 tries", debug_name_get(&list->base));
+    if (retry_count >= MAX_VALIDATE_RETRIES) {
+        return error(CODE_INVALID_STATE, "%s: failed to validate list state after " STR(MAX_VALIDATE_RETRIES) " tries", debug_name_get(&list->base));
     } else if (retry_count > 0) {
         debug("%s: retrying list state validation after %d tries", debug_name_get(&list->base), retry_count);
     }
-    // else {
-    //     debug("%s: validating list state", debug_name_get(&list->base));
-    // }
 
     if (list->head == NULL && list->tail == NULL) {
         // empty list, nothing to validate
@@ -492,7 +518,14 @@ static code_t __validate_list_state(linklist_t *list, int retry_count) {
 }
 
 static code_t __linklist_insert_item_after(linklist_t *list, linked_item_t *after_item, linked_item_t *new_item) {
+#if VALIDATE_BEFORE
     code_t result = __validate_list_state(list, 0);
+    if (!SUCCESS) {
+        return result;
+    }
+#else
+    code_t result = CODE_SUCCESS;
+#endif
 
     if (!SUCCESS) {
         return result;
@@ -518,11 +551,22 @@ static code_t __linklist_insert_item_after(linklist_t *list, linked_item_t *afte
         __change_list_count(list, 1);
     }
 
+#if VALIDATE_AFTER
     return __validate_list_state(list, 0);
+#else
+    return result;
+#endif
 }
 
 static code_t __linklist_insert_item_before(linklist_t *list, linked_item_t *before_item, linked_item_t *new_item) {
+#if VALIDATE_BEFORE
     code_t result = __validate_list_state(list, 0);
+    if (!SUCCESS) {
+        return result;
+    }
+#else
+    code_t result = CODE_SUCCESS;
+#endif
 
     if (!SUCCESS) {
         return result;
@@ -548,7 +592,11 @@ static code_t __linklist_insert_item_before(linklist_t *list, linked_item_t *bef
         __change_list_count(list, 1);
     }
 
+#if VALIDATE_AFTER
     return __validate_list_state(list, 0);
+#else
+    return result;
+#endif
 }
 
 

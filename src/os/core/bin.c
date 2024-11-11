@@ -31,7 +31,11 @@ bool datatype_is_str(datatype_t datatype) {
 }
 
 bool datatype_is_ptr(datatype_t datatype) {
-    return datatype >= DATATYPE_PTR && datatype < DATATYPE_CONTAINER;
+    return datatype >= DATATYPE_PTR && datatype < DATATYPE_OBJECT;
+}
+
+bool datatype_is_obj(datatype_t datatype) {
+    return datatype >= DATATYPE_OBJECT && datatype < DATATYPE_CONTAINER;
 }
 
 bool datatype_is_container(datatype_t datatype) {
@@ -136,7 +140,16 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                 return 0;
         }
     } else if (datatype_is_ptr(datatype)) {
-        return sizeof(void *);
+        return sizeof(void );
+    } else if (datatype_is_obj(datatype)) {
+        if (size_hint > 0) {
+            return size_hint;
+        } else if (pvalue != NULL) {
+             // same as sizeof(void *) unless we have some sort of runtime type info...
+            return sizeof(pvalue);
+        } else {
+            return sizeof(void *);
+        }
     } else if (datatype_is_container(datatype)) {
         if (pvalue == NULL) {
             warn("datatype container no pvalue provided");
@@ -244,7 +257,8 @@ int datatype_compare(datatype_t datatype, void *a, void *b) {
         } else {
             return strncmp(a, b, MAX_STRING_SIZE);
         }
-    } else if (datatype_is_container(datatype) || 
+    } else if (datatype_is_obj(datatype) || 
+        datatype_is_container(datatype) || 
         datatype_is_ptr(datatype)) {
         // compare by address
         return a - b;

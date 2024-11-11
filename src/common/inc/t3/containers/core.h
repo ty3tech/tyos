@@ -17,12 +17,13 @@ typedef slen_t container_flags_t;
 #endif
 
 #ifndef container_size_tr
-typedef mlen_t container_size_t;
+typedef len_t container_size_t;
 #define container_size_tr container_size_t
 #endif
 
 #define CONTAINER_FLAG_AUTO_EXPAND 0x01
-#define CONTAINER_FLAG_CUSTOM 0x02
+#define CONTAINER_FLAG_PREALLOC 0x02
+#define CONTAINER_FLAG_CUSTOM 0x04
 #define CONTAINER_FLAG_MASK (~(CONTAINER_FLAG_AUTO_EXPAND))
 
 #define CONTAINER_ITEM_FLAG_PREALLOCD 0x01
@@ -70,6 +71,7 @@ typedef struct __container {
     container_flags_tr flags;
     container_size_tr capacity;
     struct __container_item *items;
+    container_item_type_t item_type;  
     mlen_t item_size;
     const allocator_t *mem;
     idgen_t idgen;
@@ -97,8 +99,9 @@ typedef struct {
 #define CONTAINER_CREATE_ARGS_DEF() {NULL, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, &mem}
 
 extern int container_init(container_t *self, container_create_args_t *args);
-int container_init_values(container_t *self, container_item_init_t *item_init, container_item_type_t *item_type);
-int container_prealloc_values(container_t *self, container_item_type_t *item_type, bool overwrite_existing);
+// TODO: hide thee funcions? they should only be used on init?
+int container_init_values(container_t *self, container_item_init_t *item_init);
+int container_prealloc_values(container_t *self, bool overwrite_existing);
 int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
 extern bool container_is_initialized(container_t *self);
 extern void container_item_init(container_item_t *item, void *container, void *value);

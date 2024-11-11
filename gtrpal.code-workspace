@@ -127,7 +127,8 @@
 			"unordered_map": "c",
 			"unordered_set": "c",
 			"generator": "c",
-			"text_encoding": "c"
+			"text_encoding": "c",
+			"io.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

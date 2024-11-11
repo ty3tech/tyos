@@ -22,7 +22,8 @@ extern log_writer_t def_log;
 // typedef struct {
 //     char *prefix;
 //     void *source;
-// } log_facade_t;
+// } component_log_t;
+
 
 
 #if OS_CAPS(CORE_TIME)
@@ -38,6 +39,8 @@ void indent_to(short indent_to);
 void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist);
 void log_debug(log_writer_t *log, char *msg, ...);
 void debug(char *msg, ...);
+// void log_verbose(log_writer_t *log, char *msg, ...);
+// void verbose(char *msg, ...);
 void log_info(log_writer_t *log, char *msg, ...);
 void info(char *msg, ...);
 void log_warn(log_writer_t *log, char *msg, ...);

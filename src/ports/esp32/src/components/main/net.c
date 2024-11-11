@@ -22,7 +22,7 @@ static void(*__scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
 // static wifi_ap_record_t __esp_ap_result;
 // static wifi_ap_scanner_t *__active_scanner;
 
-static code_t __on_ap_scan_finished(wifi_ap_scanner_t *scanner);
+static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, void *state);
 
 
 
@@ -114,6 +114,9 @@ static esp_http_client_method_t __translate_http_method(http_req_method_t method
 
 //******** ERRORS_AND_EVENTS *********/
 
+static event_t __ap_scan_finished_event;
+
+
 static code_t __wifi_error_handler(ex_t *ex) {
     // src/ports/esp32/sdk/components/esp_wifi/include/esp_wifi.h 65:1
     error(ex->os_code, "wifi error: 0x%x (%s)", ex->native_code, hal_sys_translate_native_code(ex->native_code));
@@ -157,6 +160,7 @@ static void __networking_event_handler(void* event_handler_arg, esp_event_base_t
     }
 }
 
+
 static void __ap_scanner_event_handler(void* event_handler_arg, esp_event_base_t event_base, 
     int32_t event_id, void* event_data) {
     debug("ESP32_EVENT wifi_ap event received: %i", event_id);
@@ -168,7 +172,7 @@ static void __ap_scanner_event_handler(void* event_handler_arg, esp_event_base_t
         debug("ESP32 WIFI_EVENT_SCAN_DONE");
         
         if (scanner != NULL) {
-            __on_ap_scan_finished(scanner);
+            os_enqueue_event(&__ap_scan_finished_event, scanner, NULL, NULL, NULL);
         }
     }
 }
@@ -204,7 +208,7 @@ static void __wifi_client_event_handler(void* event_handler_arg, esp_event_base_
         client->ip_binding = (ipv4_binding_t){0};
         if (client->state == WIFI_CLIENT_STATE_CONNECTED) {
             client->state = WIFI_CLIENT_STATE_DISCONNECTED;
-            os_enqueue_event(&client->on_disconnected, client, NULL, NULL);
+            os_enqueue_event(&client->on_disconnected, client, NULL, NULL, NULL);
         }
     }
 }
@@ -221,7 +225,7 @@ static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_ba
         client->ip_binding.gw = arg->ip_info.gw.addr;
         client->ip_binding.netmask = arg->ip_info.netmask.addr;
 
-        os_enqueue_event(&client->on_connected, client, NULL, NULL);
+        os_enqueue_event(&client->on_connected, client, NULL, NULL, NULL);
     } else if (event_id == IP_EVENT_STA_LOST_IP) {
         debug("ESP32 IP_EVENT_STA_LOST_IP");
     } else if (event_id == IP_EVENT_AP_STAIPASSIGNED) {
@@ -251,7 +255,32 @@ static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_ba
 
 //******** INIT_NETWORKING *********/
 
+// if (event_id == WIFI_EVENT_STA_START) {
+//     debug("ESP32 WIFI_EVENT_STA_START");
+// } else if (event_id == WIFI_EVENT_WIFI_READY) {
+//     debug("ESP32 WIFI_EVENT_WIFI_READY");
+// } else if (event_id == WIFI_EVENT_STA_AUTHMODE_CHANGE) {
+//     debug("ESP32 WIFI_EVENT_STA_AUTHMODE_CHANGE");
+//     wifi_event_sta_authmode_change_t *arg = (wifi_event_sta_authmode_change_t*)event_data;
+//     debug("wifi authmode changed from %i to %i", arg->old_mode, arg->new_mode);
+// } else if (event_id == WIFI_EVENT_HOME_CHANNEL_CHANGE) {
+//     debug("ESP32 WIFI_EVENT_HOME_CHANNEL_CHANGE");
+//     wifi_event_home_channel_change_t *arg = (wifi_event_home_channel_change_t*)event_data;
+//     debug("wifi home channel changed from %i/%i to %i/%i", arg->old_chan, arg->old_snd, arg->new_chan, arg->new_snd);
+// } else if (event_id == WIFI_EVENT_AP_START) {
+//     debug("ESP32 WIFI_EVENT_AP_START");
+// } else if (event_id == WIFI_EVENT_AP_STOP) {
+//     debug("ESP32 WIFI_EVENT_AP_STOP");
+// } else if (event_id == WIFI_EVENT_AP_START) {
+//     debug("ESP32 WIFI_EVENT_AP_START");
+// } else if (event_id == WIFI_EVENT_AP_START) {
+//     debug("ESP32 WIFI_EVENT_AP_START");
+// } else if (event_id == WIFI_EVENT_STA_BEACON_TIMEOUT) {
+
 code_t t3_esp32_init_networking() {
+    event_init(&__ap_scan_finished_event);
+    event_subscribe(&__ap_scan_finished_event, __on_ap_scan_finished, NULL);
+
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __networking_event_handler, NULL);
 
     esp_netif_init();
@@ -364,20 +393,28 @@ code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
     return CODE_SUCCESS;
 }
 
-static void __on_dispose_ap_results(queued_event_t *qe) {
-    wifi_ap_array_t *ap_results = (wifi_ap_array_t*)qe->args;
+void *__on_dispose_ap_results(event_t *event, void *sender, void *args, void *state) {
+    wifi_ap_array_t *ap_results = (wifi_ap_array_t*)args;
     wifi_ap_array_dispose(ap_results);
     mem.free(ap_results);
+    return NULL;
 }
 
-static code_t __on_ap_scan_finished(wifi_ap_scanner_t *scanner) {
+static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, void *state) {
+    wifi_ap_scanner_t *scanner = (wifi_ap_scanner_t*)sender;
+    hal_try(esp_event_handler_unregister(WIFI_EVENT, WIFI_EVENT_SCAN_DONE, __ap_scanner_event_handler));
+    
     if (scanner->state == WIFI_AP_SCAN_STATE_SCANNING) {    
         uint16_t count;// = scanner != NULL ? 1 : 1000;
-        hal_try_fail(esp_wifi_scan_get_ap_num(&count));
+        hal_if_not_try(esp_wifi_scan_get_ap_num(&count)) {
+            return NULL;
+        }
 
         if (count > 0) {
             wifi_ap_record_t esp_ap_records[count];
-            hal_try_fail(esp_wifi_scan_get_ap_records(&count, esp_ap_records));
+            hal_if_not_try(esp_wifi_scan_get_ap_records(&count, esp_ap_records)) {
+                return NULL;
+            }
             array_create_args_t args = ARRAY_CREATE_ARGS_DEF();
             args.debug_name = "wifi_ap_results";
             args.capacity = count;
@@ -396,7 +433,7 @@ static code_t __on_ap_scan_finished(wifi_ap_scanner_t *scanner) {
 
 #if OS_CAPS(CORE_EVENTS)
             // scanner->on_scan_results.chain_handler = __on_dispose_ap_results;
-            os_enqueue_event(&scanner->on_scan_results, scanner, ap_results, __on_dispose_ap_results);
+            os_enqueue_event(&scanner->on_scan_results, scanner, ap_results, NULL, __on_dispose_ap_results);
 #else
             if (__scan_result_callback != NULL) {
                 __scan_result_callback(scanner, ap_results);
@@ -407,7 +444,7 @@ static code_t __on_ap_scan_finished(wifi_ap_scanner_t *scanner) {
         scanner->state = WIFI_AP_SCAN_STATE_IDLE;
 
 #if OS_CAPS(CORE_EVENTS)
-        os_enqueue_event(&scanner->on_scan_finished, scanner, NULL, NULL);
+        os_enqueue_event(&scanner->on_scan_finished, scanner, NULL, NULL, NULL);
 #else
         if (__scan_finished_callback != NULL) {
             __scan_finished_callback(NULL);
@@ -415,7 +452,7 @@ static code_t __on_ap_scan_finished(wifi_ap_scanner_t *scanner) {
 #endif
     }
 
-    return CODE_SUCCESS;
+    return NULL;
 }
 
 
@@ -442,7 +479,7 @@ static code_t __wifi_client_connect(wifi_client_t *client, wifi_config_t *wifi_c
     wifi_config->sta.bssid_set = false;
     hal_try_catch(esp_wifi_set_config(WIFI_IF_STA, wifi_config), __wifi_error_handler);
 
-esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_client_event_handler, client);
+    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_client_event_handler, client);
     esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, __wifi_client_ip_event_handler, client);
     
     hal_try_catch(esp_wifi_connect(), __wifi_error_handler);
@@ -506,7 +543,7 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         http_headers_set(&client->rsp.headers, event->header_key, event->header_value);
         // debug("http client header received");
         // debug("http client header received: %s: %s", event->header_key, event->header_value);
-        os_enqueue_event(&client->on_headers_received, client, &client->rsp.headers, NULL);
+        os_enqueue_event(&client->on_headers_received, client, &client->rsp.headers, NULL, NULL);
         // event_emit(&client->on_headers_received, client, &client->rsp.headers);
     } else if (event->event_id == HTTP_EVENT_ON_DATA) {
         debug("HTTP_EVENT: http client data received");
@@ -521,7 +558,7 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
             error(CODE_ALLOC_FAIL, "failed to write http response data to buffer");
         }
         
-        os_enqueue_event(&client->on_content_received, client, &client->rsp.content, NULL);
+        os_enqueue_event(&client->on_content_received, client, &client->rsp.content, NULL, NULL);
 
         // if (!esp_http_client_is_chunked_response(client->impl)) {
         //     // If user_data buffer is configured, copy the response into the buffer

@@ -15,6 +15,9 @@
 #define KB(x) (x * KB_SIZE)
 #define GB(x) (x * GB_SIZE)
 
+#define XSTR(_str) #_str
+#define STR(_str) XSTR(_str)
+
 
 typedef struct __ex ex_t;
 
@@ -116,6 +119,7 @@ extern bool datatype_is_decimal(datatype_t datatype);
 extern bool datatype_is_bool(datatype_t datatype);
 extern bool datatype_is_str(datatype_t datatype);
 extern bool datatype_is_ptr(datatype_t datatype);
+extern bool datatype_is_obj(datatype_t datatype);
 extern bool datatype_is_time(datatype_t datatype);
 bool datatype_is_valid(datatype_t datatype);
 extern bool datatype_is_container(datatype_t datatype);

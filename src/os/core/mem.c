@@ -8,6 +8,7 @@
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 #define TRACK_LARGEST_ALLOC 0
+#define MEMLOG_VERBOSE 0
 
 
 typedef struct {
@@ -192,16 +193,20 @@ static void __track_alloc(void *alloc_ptr, len_t size) {
     alloc->time = 0;
 #endif
 
-    if (hashtable_insert(&__allocs, alloc_ptr, alloc) == CODE_SUCCESS) {
+    if_try(hashtable_insert(&__allocs, alloc_ptr, alloc)) {
 #if TRACK_LARGEST_ALLOC
         if (__largest_alloc == NULL || alloc->size > __largest_alloc->size) {
             __largest_alloc = alloc;
         }
 #endif
+#if MEMLOG_VERBOSE
+        info("mem << alloc %p, size=%i, time=%lu, total=%d", usr_ptr, alloc->size, alloc->time, (__alloc_total - __free_total));
+#endif
     } else {
-        if (hashtable_insert(&__allocs, alloc_ptr, alloc) == CODE_SUCCESS) {
-            hal_panic("oops!");
-        } 
+        // place to set a break point to see the error occur
+#if MEMDBG_RETRY
+        try(hashtable_insert(&__allocs, alloc_ptr, alloc));
+#endif
         hal_panic("failed to insert allocation %p into hashtable", alloc_ptr);
     }
 }
@@ -275,7 +280,7 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
         __free_total += alloc->size;
         __free_frame += alloc->size;
 
-        if (hashtable_remove(&__allocs, alloc_ptr) == CODE_SUCCESS) {
+        if_try(hashtable_remove(&__allocs, alloc_ptr)) {
 #if TRACK_LARGEST_ALLOC
             if (__largest_alloc != NULL && __largest_alloc->ptr == ptr) {
                 __largest_alloc = NULL;
@@ -290,6 +295,11 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
             }
             return false;
         }
+
+#if MEMLOG_VERBOSE
+        info("mem >> free %p, size=%i, time=%lu, total=%d", 
+            usr_ptr, alloc->size, alloc->time, (__alloc_total - __free_total));
+#endif
 
         // alloc data is stored before the usr_ptr
         free(alloc_ptr);
@@ -364,15 +374,31 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
                 hash_alloc->ptr, hash_alloc->size, hash_alloc->time, alloc_ptr);
         }
 
+        len_t diff = new_size - alloc->size;
+        ticks_t new_time = get_ticks();
+        __alloc_count_total++;
+        __alloc_count_frame++;
+        __alloc_frame += diff;
+        __alloc_total += diff;
+
         if (alloc_ptr == new_alloc) {
             // addr stayed the same, update existing alloc
+#if MEMLOG_VERBOSE
+            info("mem >> realloc update %p, from_size=%i, to_size=%i, time=%lu, elapsed=%lu, total=%d", 
+                usr_ptr, alloc->size, new_size, new_time, new_time - alloc->time, (__alloc_total - __free_total));
+#endif
+
             if (zero_new_mem) {
                 len_t diff = new_size - alloc->size;
                 if (diff > 0) {
                     memset(alloc_ptr + alloc->size, 0, diff);
+#if MEMLOG_VERBOSE
+                    info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
+                        alloc_ptr, alloc_ptr + alloc->size, alloc_ptr + alloc->size + diff, diff, new_size, new_time);
+#endif
                 }
             }
-            
+
             alloc->size = new_size;
 #if CAPS(CORE, TIME)
             alloc->time = get_ticks();
@@ -380,10 +406,16 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
             alloc->time = 0;
 #endif
         } else {
-            usr_ptr = new_alloc + sizeof(mem_alloc_t);
+            // address changed, update alloc data and re-insert into table
+            void *new_usr_ptr = new_alloc + sizeof(mem_alloc_t);
+
+#if MEMLOG_VERBOSE
+            info("mem >> realloc changed %p to %p, from_size=%i, to_size=%i, time=%lu, elapsed=%lu, total=%d", 
+                usr_ptr, new_usr_ptr, alloc->size, new_size, new_time, new_time - alloc->time, (__alloc_total - __free_total));
+#endif
 
             // remove old alloc, insert new alloc
-            if (!try(hashtable_remove(&__allocs, alloc_ptr))) {
+            if_not_try(hashtable_remove(&__allocs, alloc_ptr)) {
                 fatal(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
             }
 
@@ -394,12 +426,16 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
                 if (diff > 0) {
                     memset(new_alloc + alloc->size, 0, diff);
                 }
+#if MEMLOG_VERBOSE
+                info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
+                    new_alloc, new_alloc + alloc->size, new_alloc + alloc->size + diff, diff, new_size, new_time);
+#endif
             }
-            
+
             alloc->size = new_size;
-            alloc->ptr = usr_ptr;
+            alloc->ptr = new_usr_ptr;
 #if CAPS(CORE, TIME)
-            alloc->time = get_ticks();
+            alloc->time = new_time;
 #else
             alloc->time = 0;
 #endif
@@ -441,7 +477,7 @@ void *__os_realloc(void *usr_ptr, len_t size, bool zero_new_mem) {
             __replace_alloc(alloc_ptr, new_alloc, size, zero_new_mem);
             return new_alloc + sizeof(mem_alloc_t);
         } else {
-            __mem_error(CODE_ALLOC_FAIL, "failed to reallocate %i bytes", size);
+            __mem_error(CODE_ALLOC_FAIL, "failed to reallocate %p to %i bytes", usr_ptr, size);
         }
         return new_alloc;
 #else

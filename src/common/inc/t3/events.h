@@ -61,7 +61,8 @@ typedef struct __queued_event {
     event_t *event;
     void *sender;
     void *args;
-    void(*dispose_callback)(struct __queued_event *qe);
+    void *state;
+    event_callback_t dispose_callback;
 } queued_event_t;
 
 typed_queue_def(event, queued_event);
