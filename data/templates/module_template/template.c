@@ -1,14 +1,9 @@
 #include "t3/modules/TEMPLATE/module.h"
 
 
-static void __init_comm() {
-    // TODO: init comm components, messages, etc.
-}
-
 
 code_t template_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
-    __init_comm();
     return CODE_SUCCESS;
 }
 

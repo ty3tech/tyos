@@ -22,6 +22,12 @@ typedef struct {
     void *len_data;
 } datatype_len_t;
 
+typedef struct {
+    char *buf;
+    len_t size;
+    bool allocd;
+} blob_t;
+
 
 typedef struct {
     len_t xoffset;
@@ -71,8 +77,19 @@ len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_
 code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
 void bytes_dispose(void *impl);
 
-bool data_selection_is_valid(data_selection_t *selection);
+extern blob_t *blob_alloc(len_t len);
+blob_t *blob_wrap(char *buf, len_t len, bool allocd);
+void blob_init(blob_t *bytes, char *buf, len_t len, bool allocd);
+void blob_write(blob_t *bytes, len_t insert_at, len_t len, len_t *buf);
+extern code_t blob_resize(blob_t *self, len_t new_len);
+extern code_t blob_grow(blob_t *self, len_t add_len);
+extern code_t blob_shrink(blob_t *self, len_t sub_len);
+len_t blob_copy(blob_t *dest, blob_t *src, len_t start, len_t end);
+len_t blob_fill(char *buf, len_t buf_size, len_t start, char *pattern, len_t pattern_size, len_t total_size_to_fill);
+code_t blob_select(blob_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+void blob_dispose(void *impl);
 
+bool data_selection_is_valid(data_selection_t *selection);
 
 bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_reader_t *bin_reader_from(bin_writer_t *writer);

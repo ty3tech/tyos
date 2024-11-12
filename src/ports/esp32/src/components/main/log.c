@@ -27,7 +27,7 @@ static void __esp_log_level_set(log_severity_t sev) {
     esp_log_level_set(log_get_severity_tag(sev), __get_esp_log_level(sev));
 }
 
-void hal_log_init(log_writer_t *log) {
+void hal_log_writer_init(log_writer_t *log) {
     // setup application level tracing if configured?
 
     // https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/app_trace.html#app-trace-logging-to-host

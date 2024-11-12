@@ -1,4 +1,4 @@
-#include "t3/core.h"
+#include "t3/mem.h"
 #include "t3/log.h"
 #include "t3/containers/hashtable.h"
 #include <stdarg.h>
@@ -172,7 +172,7 @@ static void *__std_alloc0(len_t size) {
 }
 
 static void __track_alloc(void *alloc_ptr, len_t size) {
-    __initialize__(allocators);
+    __initialize__(mem);
     
     __alloc_count_total++;
     __alloc_count_frame++;
@@ -635,7 +635,7 @@ void mem_set_def_allocator(const allocator_t *allocator) {
 
 
 //======== INITIALIZER ========//
-__initializer__(allocators,
+__initializer__(mem,
     if (hashtable_is_initialized(&__allocs)) {
         fatal(CODE_INVALID_STATE, "allocators already initialized");
     }

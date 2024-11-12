@@ -38,8 +38,8 @@ extern id32_t STREAM_EVENT_ERROR;
 struct __stream;
 
 // TODO: should return byte? or allow for error code?
-typedef code_t(*stream_read_byte_t)(struct __stream *stream, byte_t *b);
-typedef code_t(*stream_write_byte_t)(struct __stream *stream, byte_t *b);
+typedef code_t(*stream_read_byte_t)(struct __stream *stream, void *b);
+typedef code_t(*stream_write_byte_t)(struct __stream *stream, void *b);
 typedef len_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
 typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
 
@@ -66,8 +66,9 @@ typedef struct __stream {
     stream_config_t cfg;
     stream_state_t state;
     // making these function pointers non-typedef so their signatures can be viewed in the IDE
-    code_t(*read_byte)(struct __stream *stream, byte_t *b); // TODO: should these be read/write, or send/receive?
-    code_t(*write_byte)(struct __stream *stream, byte_t *b);
+    // TODO: change read/write byte to take void* instead of byte* for ease of use
+    code_t(*read_byte)(struct __stream *stream, void *b); // TODO: should these be read/write, or send/receive?
+    code_t(*write_byte)(struct __stream *stream, void *b);
     len_t(*read)(struct __stream *stream, void *pdata, len_t size);
     len_t (*read_to_end)(struct __stream *stream, bytes_t *dest);
     code_t(*write)(struct __stream *stream, void *pdata, len_t size);

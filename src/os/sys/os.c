@@ -1,4 +1,5 @@
 #include "t3/core.h"
+#include "t3/mem.h"
 #include "t3/log.h"
 #include "t3/sys/os.h"
 #include "t3/io/cpu.h"
@@ -120,10 +121,9 @@ static code_t __sys_proc_update(proc_t *proc) {
 }
 
 #if OS_CAPS(CORE_LOG)
-__initializer__(logging,
-    __initialize__(atomic_ops);
-    __initialize__(hal_logging);
-    log_init(&def_log, true, &sys.clk, NULL);
+__initializer__(sys,
+    __initialize__(mem);
+    __initialize__(logging);
 )
 #endif
 

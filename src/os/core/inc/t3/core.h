@@ -25,10 +25,8 @@ typedef struct __enumerator {
 
 
 
-__decl_initializer__(allocators);
 __decl_initializer__(atomic_ops);
-__decl_initializer__(logging);
-__decl_initializer__(hal_logging);
+
 
 
 void idgen_init(idgen_t *self, id32_t start_id);

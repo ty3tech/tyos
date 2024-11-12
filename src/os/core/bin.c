@@ -526,6 +526,150 @@ void bytes_dispose(void *impl) {
 
 
 
+//////////////////////// BLOB_T ////////////////////////
+static blob_t BLOB_EMPTY = { .buf = NULL, .size = 0 };
+
+
+// __attribute__((malloc, malloc(bytes_dispose, 1)))
+blob_t *blob_alloc(size_t len) {
+    if (len == 0) {
+        // return null?
+        return NULL;
+    }
+    blob_t *blob = mem.alloc(sizeof(blob_t));
+    blob_init(blob, mem.alloc0(sizeof(char) * len), len, true);
+    return blob;
+}
+
+blob_t *blob_wrap(char *buf, len_t len, bool allocd) {
+    blob_t *blob = talloc(sizeof(blob_t));
+    blob_init(blob, buf, len, allocd);
+    return blob;
+}
+
+void blob_init(blob_t *blob, char *buf, len_t len, bool allocd) {
+    blob->buf = buf;
+    blob->size = len;
+    blob->allocd = allocd;
+    // TODO: assume we want to 0 out the buffer?
+    // memset(buf, 0, len);
+}
+
+code_t blob_resize(blob_t *self, len_t new_len) {
+    if (self == NULL || self == &BLOB_EMPTY) {
+        return CODE_NULL_REF;
+    }
+
+    if (self->allocd) {
+        char *new_buf = trealloc(self->buf, new_len);
+        if (new_buf != NULL) {
+            self->buf = new_buf;
+            self->size = new_len;
+            return CODE_SUCCESS;
+        }
+    } else {
+        // TODO: need to alloc a new buffer and copy the data over
+        char *new_buf = talloc(new_len);
+        if (new_buf != NULL) {
+            memcpy(new_buf, self->buf, self->size);
+            self->buf = new_buf;
+            self->size = new_len;
+            self->allocd = true;
+            return CODE_SUCCESS;
+        }
+    }
+    return CODE_ERROR;
+}
+
+code_t blob_grow(blob_t *self, len_t add_len) {
+    return blob_resize(self, self->size + add_len);
+}
+
+code_t blob_shrink(blob_t *self, len_t sub_len) {
+    return blob_resize(self, self->size - sub_len);
+}
+
+// WARNING: ALLOCS
+len_t blob_copy(blob_t *dest, blob_t *src, len_t start, len_t end) {
+    if (src == NULL || dest == NULL){
+        return 0;
+    }
+
+    if (end > src->size) {
+        end = src->size;
+    }
+
+    if (start > end) {
+        start = end;
+    }
+
+    len_t len = end - start;
+    if (len > 0) {
+        // blob_t *slice = talloc(sizeof(blob_t));
+        dest->size = len;
+        dest->buf = talloc(len);
+        dest->allocd = true;
+        memcpy(dest->buf, src->buf + start, len);
+        return len;
+    }
+    
+    return 0;
+}
+
+len_t blob_fill(char *buf, len_t buf_size, len_t start, char *pattern, len_t pattern_size, len_t total_size_to_fill) {
+    // set initial pattern
+    len_t pos = start;
+
+    if (buf_size > 0 && pos + total_size_to_fill > buf_size) {
+        // truncate or error?
+        total_size_to_fill = buf_size - pos;
+    }
+    
+    memcpy(buf + pos, pattern, pattern_size);
+    pos += pattern_size;
+
+    while ((pos - start) < total_size_to_fill) {
+        // take the existing pattern in the buffer and double it each time
+        // until we reach the target size to fill
+        if (pos + pattern_size > total_size_to_fill) {
+            pattern_size = total_size_to_fill - pattern_size;
+        }
+        
+        memcpy(buf + pos, buf + start, pattern_size);
+
+        pos += pattern_size;
+
+        // double the pattern in the buffer each iteration
+        pattern_size *= 2;
+    }
+
+    return pos;
+}
+
+void blob_dispose(void *impl) {
+    if (impl == NULL) return;
+
+    blob_t *self = impl;
+    if (self == NULL || self == &BLOB_EMPTY || self->buf == NULL) {
+        return;
+    }
+
+    if (self->allocd) {
+        self->allocd = false;
+        tfree(self->buf);
+    } else {
+        error(CODE_FREE_FAIL, "blob %p: buf:%p was not allocated", self, self->buf);
+    }
+    self->buf = NULL;
+    tfree(self);
+}
+
+
+
+
+
+
+
 //////////////////////// BIN_READER ////////////////////////
 bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     bin_reader_t *self = talloc(sizeof(bin_reader_t));
@@ -975,11 +1119,11 @@ static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
     }
 }
 
-static code_t __bin_stream_read_byte(stream_t *stream, byte_t *b) {
+static code_t __bin_stream_read_byte(stream_t *stream, void *b) {
     return __bin_stream_read(stream, b, 1);
 }
 
-static code_t __bin_stream_write_byte(stream_t *stream, byte_t *b) {
+static code_t __bin_stream_write_byte(stream_t *stream, void *b) {
     return __bin_stream_write(stream, b, 1);
 }
 
@@ -1042,19 +1186,21 @@ static code_t __bin_stream_seek(stream_t *stream, len_t pos, void **pout) {
             return CODE_OVERFLOW;
         }
         reader->pos = pos;
-        *pout = reader->data->buf + pos;
+        if (pout != NULL) {
+            *pout = reader->data->buf + pos;
+        }
         return CODE_SUCCESS;
     } else {
         return CODE_INVALID_ACTION;
     }
 }
 
-stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool async) {
+stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool shared_read_write_buffer) {
     stream_t *stream = talloc(sizeof(stream_t));
     bytes_t *read_or_shared_buf = NULL;
     bytes_t *write_or_null_buf = NULL;
     
-    if (async) {
+    if (shared_read_write_buffer) {
         // async means stream can have read and write operations going at 
         // the same time because they have independent buffers
         read_or_shared_buf = bytes_alloc(size);

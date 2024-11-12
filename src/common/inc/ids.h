@@ -41,3 +41,5 @@ extern const id32_t MOD_ID_BLINK;
 #define MOD_ID_BLINK_VAL 0xD25980C6
 extern const id32_t ID_MOD_WIFI_TEST;
 #define ID_MOD_WIFI_TEST_VAL 0x7F08B3D3
+extern const id32_t ID_MOD_UNIT_TEST;
+#define ID_MOD_UNIT_TEST_VAL 0x03D571F0

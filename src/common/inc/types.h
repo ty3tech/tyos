@@ -336,10 +336,13 @@ typedef struct {
     bool allocd;
 } bytes_t;
 
-typedef struct __bytes_queue {
-    bytes_t *data;
-    struct __bytes_queue *next;
-} bytes_queue_t;
+typedef struct {
+    void *buf;
+    len_t size;
+    bool allocd;
+} ibuffer_t;
+
+
 
 
 #define IDGEN_INIT { \
