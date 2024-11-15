@@ -51,7 +51,9 @@ typedef enum {
     DATATYPE_UINT,
     DATATYPE_INT,
     DATATYPE_UINT8,
+    DATATYPE_BYTE = DATATYPE_UINT8,
     DATATYPE_INT8,
+    DATATYPE_CHAR = DATATYPE_INT8,
     DATATYPE_UINT16,
     DATATYPE_INT16,
     DATATYPE_UINT32,
@@ -81,6 +83,8 @@ typedef enum {
 
     DATATYPE_PTR,
     DATATYPE_OBJECT,
+    DATATYPE_BUF,
+    DATATYPE_BYTES,
     DATATYPE_BLOB,
 
     DATATYPE_CONTAINER,
@@ -250,12 +254,17 @@ typedef enum {
     CODE_HAL_CAPS_UNSUPPORTED,
     CODE_OS_CAPS_UNSUPPORTED,
     CODE_HTTP_ERROR,
+    CODE_STREAM_NOT_SEEKABLE,
+    CODE_STREAM_NOT_WRITABLE,
+    CODE_STREAM_NOT_READABLE,
     // GUI errors
     CODE_OUT_OF_BOUNDS,
     CODE_READ_ONLY,
     CODE_WRITE_ONLY,
     CODE_TEST_FAIL,
     CODE_STACK_OVERFLOW,
+    CODE_FORMAT_ERROR,
+    CODE_TEST_ERROR,
     CODE_ERROR = -1,
 
     // success codes
@@ -330,17 +339,22 @@ typedef struct {
     void *(*set) (void *, int, len_t);
 } allocator_t;
 
-typedef struct {
-    byte_t *buf;
-    len_t size;
-    bool allocd;
-} bytes_t;
-
+// TODO: different name for this? just buf_t? bin_t? buffer_t would too easily conflict...
 typedef struct {
     void *buf;
     len_t size;
     bool allocd;
-} ibuffer_t;
+    // TODO: do we need to track datatype?
+    datatype_t datatype;
+} ibuf_t;
+
+// TODO: do we still need bytes_t and blob_t? can we just use ibuf_t?
+typedef struct {
+    byte_t *buf;
+    len_t size;
+    bool allocd;
+    ibuf_t *ibuf;
+} bytes_t;
 
 
 

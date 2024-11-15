@@ -637,7 +637,7 @@ linklist_t *linklist_create(linklist_create_args_t *args) {
 
 code_t linklist_init(linklist_t *list, linklist_create_args_t *args) {
     container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
-    base_args.debug_name = args->debug_name;
+    memccpy(&base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.auto_expand = args->auto_expand;
     base_args.container_type = args->type;
     base_args.item_size = LINKED_ITEM_SIZE;

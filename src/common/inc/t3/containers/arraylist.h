@@ -13,14 +13,14 @@ typedef struct {
 } arraylist_t;
 
 typedef struct {
-    const char *debug_name;
+    debug_name_t debug_name;
     container_item_init_t item_init;
     container_item_type_t item_type;
     len_t init_capacity;
     const allocator_t *mem;
 } arraylist_create_args_t;
 
-#define ARRAYLIST_CREATE_ARGS_DEF() {NULL, {0}, {DATATYPE_UNKNOWN, 0}, 0, &mem}
+#define ARRAYLIST_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, &mem}
 
 
 

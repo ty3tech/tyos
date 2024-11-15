@@ -35,14 +35,14 @@ typedef struct {
 } linklist_t;
 
 typedef struct {
-    const char *debug_name;
+    debug_name_t debug_name;
     container_size_tr init_capacity;
     bool auto_expand;
     linklist_type_t type;
     const allocator_t *mem;
 } linklist_create_args_t;
 
-#define LINKLIST_CREATE_ARGS_DEF() {NULL, 0, true, LINKLIST_TYPE_NORMAL, &mem}
+#define LINKLIST_CREATE_ARGS_DEF() {{0}, 0, true, LINKLIST_TYPE_NORMAL, &mem}
 
 
 extern linklist_t *linklist_create(linklist_create_args_t *args);

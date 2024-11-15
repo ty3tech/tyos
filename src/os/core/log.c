@@ -5,17 +5,19 @@
 #include "t3/containers/pool.h"
 #include <assert.h>
 #include <stdarg.h>
+// #include "t3/lib/nanoprintf/nanoprintf.h"
 
 #if OS_CAPS(CORE_LOG)
 
 
-static char *LOG_TAG_DEBUG = "[DEBUG]";
-static char *LOG_TAG_VERBOSE = "[VERBOSE]";
-static char *LOG_TAG_INFO = "[INFO]";
-static char *LOG_TAG_WARN = "[WARN]";
-static char *LOG_TAG_ERROR = "[ERROR]";
-static char *LOG_TAG_FATAL = "[FATAL]";
-static char *LOG_TAG_UNKNOWN = "[UNKNOWN]";
+static const char LOG_TAG_DEBUG[] = "[DEBUG]";
+static const char LOG_TAG_VERBOSE[] = "[VERBOSE]";
+static const char LOG_TAG_INFO[] = "[INFO]";
+static const char LOG_TAG_WARN[] = "[WARN]";
+static const char LOG_TAG_ERROR[] = "[ERROR]";
+static const char LOG_TAG_FATAL[] = "[FATAL]";
+static const char LOG_TAG_UNKNOWN[] = "[UNKNOWN]";
+#define LOG_TAG_MAX sizeof(LOG_TAG_VERBOSE)
 
 
 
@@ -182,21 +184,26 @@ static char *__ansi_style_revert_mode(ansi_style_t *style) {
     return style->buf;
 }
 
+static void __ansi_style_dispose(ansi_style_t *style) {
+    ansi_style_reset(style);
+    pool_return(&__ansi_style_pool, style);
+}
+
 void ansi_log_init(ansi_log_t *self, stream_t *stream) {
     if (stream == NULL || !stream->can_seek(stream) || !stream->can_write(stream)) {
         error(CODE_INVALID_PARAM, "ansi_log_init: stream is null or not seekable or not writable");
         return;
     }
-    self->log_stream = stream;
+    self->stream = stream;
     stack_create_args_t args = STACK_CREATE_ARGS_DEF();
-    args.debug_name = "style_stack";
+    debug_name_set(&args, "style_stack");
     args.init_capacity = 4;
     stack_init(&self->style_stack, &args);
     ansi_log_reset(self);
 }
 
 void ansi_log_reset(ansi_log_t *self) {
-    self->log_stream->seek(self->log_stream, 0, NULL);
+    self->stream->seek(self->stream, 0, NULL);
     ansi_style_reset(&self->def_style);
 }
 
@@ -205,7 +212,7 @@ void ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_col
     ansi_style_set(style, mode, fg_color, bg_color);
     stack_push(&self->style_stack, style);
     
-    self->log_stream->write(self->log_stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
+    self->stream->write(self->stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
 
     // self->stream->write(self->stream, ANSI_ESCAPE ANSI_CSI ANSI_GRAPHICS_BEGIN, sizeof(ANSI_ESCAPE ANSI_CSI ANSI_GRAPHICS_BEGIN));
     // self->stream->write(self->stream, style_code, strlen(style_code));
@@ -219,16 +226,16 @@ void ansi_log_style_end(ansi_log_t *self) {
         ansi_style_t *style = stack_pop(&self->style_stack);
         // revert any modes that were set by the prev style
         __ansi_style_revert_mode(style);
-        self->log_stream->write(self->log_stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
+        self->stream->write(self->stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
 
         ansi_style_reset(style);
         pool_return(&__ansi_style_pool, style);
 
         if (stack_peek(&self->style_stack) != NULL) {
             ansi_style_t *style = stack_peek(&self->style_stack);
-            self->log_stream->write(self->log_stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
+            self->stream->write(self->stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
         } else {
-            self->log_stream->write(self->log_stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
+            self->stream->write(self->stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
         }
     } else {
         warn("ansi_log_style_end: style_stack is empty");
@@ -239,15 +246,16 @@ void ansi_log_style_text(ansi_log_t *self, char *text, const char *mode, const c
     ansi_style_t style;
     //create a temp style to write the text
     ansi_style_set(&style, mode, fg_color, bg_color);
-    self->log_stream->write(self->log_stream, style.buf, strnlen(style.buf, sizeof(style.buf)));
+    self->stream->write(self->stream, style.buf, strnlen(style.buf, sizeof(style.buf)));
     // write the text itself
-    self->log_stream->write(self->log_stream, text, strnlen(text, strlen(text)));
+    self->stream->write(self->stream, text, strnlen(text, strlen(text)));
     // revert the temp style
     __ansi_style_revert_mode(&style);
-    self->log_stream->write(self->log_stream, style.buf, strnlen(style.buf, sizeof(style.buf)));
+    self->stream->write(self->stream, style.buf, strnlen(style.buf, sizeof(style.buf)));
     // return to the default style
-    self->log_stream->write(self->log_stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
+    self->stream->write(self->stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
 }
+
 
 
 
@@ -259,11 +267,11 @@ void ansi_log_style_text(ansi_log_t *self, char *text, const char *mode, const c
 #define LOG_INDENT_CHARS "    "
 #define LOG_MAX_INDENT 24
 
-static pool_t __log_entry_pool;
+// static pool_t __log_entry_pool;
 
 const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
 
-// TODO: log_stream implementation to read/write log from streams
+// TODO: stream implementation to read/write log from streams
 
 static char __def_log_buffer[LOG_DEF_BUFFER_SIZE];
 static blob_t __def_log_blob;
@@ -271,7 +279,7 @@ static stream_t __def_log_stream;
 
 log_writer_t def_log = { 
     .threshold = DEF_LOG_SEVERITY, 
-    .assert_on_crit = true, 
+    .panic_on_fatal = true, 
     .clock = NULL, 
     .print_timestamp = false,
     .indent = 0,
@@ -352,21 +360,22 @@ ansi_style_t *log_get_severity_ansi_style(log_severity_t severity) {
 
 static void __init_def_log() {
     pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
-    pool_args.debug_name = "ansi_style_pool";
+    debug_name_set(&pool_args, "ansi_style_pool");
     pool_args.init_capacity = 4;
+    pool_args.mem = &alloc_os;
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(ansi_style_t) };
     pool_args.item_init.prealloc = true;
     pool_init(&__ansi_style_pool, &pool_args);
 
-    pool_args.debug_name = "log_entry_pool";
-    pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(log_entry_t) };
-    pool_init(&__log_entry_pool, &pool_args);
+    // pool_args.debug_name = "log_entry_pool";
+    // pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(log_entry_t) };
+    // pool_init(&__log_entry_pool, &pool_args);
 
     blob_init(&__def_log_blob, __def_log_buffer, sizeof(__def_log_buffer), false);
-    bin_stream_init(&__def_log_stream, &__def_log_blob, NULL, DATABOUNDS_ERROR);
+    bin_stream_init_blob(&__def_log_stream, &__def_log_blob, NULL, DATABOUNDS_ERROR);
 
     log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
-    def_args.log_stream = &__def_log_stream;
+    def_args.stream = &__def_log_stream;
     def_args.use_shared_buffer = true;
     log_writer_init(&def_log, &def_args);
 }
@@ -379,26 +388,26 @@ __initializer__(logging,
 
 log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args) {
     log->threshold = args->threshold;
-    log->assert_on_crit = true;
     log->prefix = NULL;
     log->indent = 0;
     log->log_counter = 0;
-    log->log_stream = args->log_stream;
+    log->stream = args->stream;
+    log->panic_on_fatal = args->panic_on_fatal;
 
-    if (log->log_stream == NULL) {
+    if (log->stream == NULL) {
         if (args->use_shared_buffer) {
-            log->log_stream = &__def_log_stream;
+            log->stream = &__def_log_stream;
         } else {
-            log->log_stream = bin_stream_create(LOG_DEF_BUFFER_SIZE, DATABOUNDS_ERROR, true);
+            log->stream = bin_stream_create(LOG_DEF_BUFFER_SIZE, DATABOUNDS_ERROR, true);
         }
     }
 
-#if OS_CAPS(TIME)
+#if OS_CAPS(CORE_TIME)
     log->print_timestamp = args->print_timestamp;
-    log->clock = clock;
-    if (log->clock == NULL) {
-        log->clock = stopwatch_create(TIME_PREC_US, true);
-    }
+    log->clock = args->clock;
+    // if (log->clock == NULL) {
+    //     log->clock = stopwatch_create(TIME_PREC_US, true);
+    // }
 #endif
 
 #if OS_CAPS(CORE_EVENTS)
@@ -478,22 +487,54 @@ WEAK code_t hal_log_writef(log_writer_t *log, log_severity_t severity, code_t co
     return result;
 }
 
-void log_write_entry(log_writer_t *log, log_entry_t *entry) {
-    if (entry == NULL) {
-        return;
-    }
+// void log_write_entry(log_writer_t *log, log_entry_t *entry) {
+//     if (entry == NULL) {
+//         return;
+//     }
 
-    if (entry->severity < log->threshold) {
-        return;
-    }
+//     if (entry->severity < log->threshold) {
+//         return;
+//     }
 
-    log_write(log, entry->severity, entry->code, entry->msg, entry->valist);
-}
+//     log_write(log, entry->severity, entry->code, entry->msg, entry->valist);
+// }
+
+// int my_sprintf(char *buf, const char *fmt, ...) {
+//     va_list args;
+//     int len = 0;
+
+//     va_start(args, fmt);
+
+//     while (*fmt) {
+//         if (*fmt == '%') {
+//             fmt++; // skip the `%` symbol
+//             char type = *fmt; // extract the format specifier
+//             va_arg(args, int); // retrieve the variable value
+//             // format the value according to the specified type
+//             // ...
+//             len += strlen(formatted_value); // update the buffer length
+//         }
+//         fmt++; // advance to the next character in the format string
+//     }
+
+//     va_end(args);
+
+//     // append a null character to mark the buffer end
+//     buf[len++] = '\0';
+
+//     return len;
+// }
+
 
 void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
-    __initialize__(logging);
+    if (!__is_initialized) {
+        return;
+    }
+
     if (log == NULL) {
         log = &def_log;
+    } else {
+        
     }
     
     if (severity < log->threshold) {
@@ -508,6 +549,31 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     char *end = __def_log_buffer + sizeof(__def_log_buffer);
     
     ansi_style_t *style = log_get_severity_ansi_style(severity);
+
+
+    log->stream->seek(log->stream, 0, NULL);
+    stream_write_strn(log->stream, style->buf, sizeof(style->buf));
+    stream_write_str(log->stream, log_get_severity_tag(severity));
+    stream_write_str(log->stream, ": ");
+    stream_write_str(log->stream, msg);
+    stream_write_str(log->stream, ANSI_ESCAPE ANSI_CSI ANSI_RESET ANSI_GRAPHICS_END);
+    stream_write_str(log->stream, "\n");
+    
+    
+
+    if (log->stream->can_read(log->stream)) {
+        char *p = NULL;
+        log->stream->seek(log->stream, 0, (void**)&p);
+        if (p != NULL) {
+            printf(p);
+            hal_log_writef(log, severity, code, p, valist);
+        } else {
+            error(CODE_STREAM_NOT_READABLE, "log_write: failed to read from stream");
+        }
+    } else {
+        error(CODE_STREAM_NOT_READABLE, "log_write: stream is not readable");
+    }
+
     char *p = memccpy(__def_log_buffer, style->buf, 0, sizeof(__def_log_buffer) - 1);
     // char *p = memccpy(__def_log_buffer, log_get_severity_style(severity), 0, sizeof(__def_log_buffer) - 1);
     // p = memccpy(p - 1, log_get_severity_fg_color(severity), 0, end - p);
@@ -517,321 +583,333 @@ void log_write(log_writer_t *log, log_severity_t severity, code_t code, char *ms
     p = memccpy(p - 1, msg, 0, end - p);
     p = memccpy(p - 1, ANSI_ESCAPE ANSI_CSI ANSI_RESET ANSI_GRAPHICS_END, 0, end - p);
     p = memccpy(p - 1, "\n", 0, end - p);
-    
-    // len_t len = strlcpy(__def_log_buffer, msg, sizeof(__def_log_buffer) - 1);
-    // __def_log_buffer[len] = '\n';
-    // __def_log_buffer[len + 1] = '\0';
-
     hal_log_writef(log, severity, code, __def_log_buffer, valist);
 
     va_end(valist);
+
+    __ansi_style_dispose(style);
 }
 
 
-const char *__markdown_escape_chars = "\\`*_{}[]()<>/#+-.!|";
+// const char *__markdown_escape_chars = "\\`*_{}[]()<>/#+-.!|%";
 
-void log_markdown(log_writer_t *log, log_severity_t severity, char *msg, ...) {
-    len_t max = 0;
-    if (log->log_stream->can_seek(log->log_stream)) {
-        max = log->log_stream->get_length(log->log_stream);
-    } else {
-        max = LOG_DEF_BUFFER_SIZE;
-    }
+// void log_markdown(log_writer_t *log, log_severity_t severity, char *msg, ...) {
+//     len_t max = 0;
+//     if (log->stream->can_seek(log->stream)) {
+//         max = log->stream->get_length(log->stream);
+//     } else {
+//         max = LOG_DEF_BUFFER_SIZE;
+//     }
 
-    len_t msg_len = strnlen(msg, max);
-    len_t n = 0;
+//     len_t n = 0;
 
-    char *p = msg;
-    char in = '\0';
-    char out = '\0';
-    bool escape_next = false;
-    uint8_t hlvl_open = 0;
-    uint8_t hlvl_close = 0;
-    char *heading_start = NULL;
-    uint8_t slvl_open = 0;
-    uint8_t slvl_close = 0;
-    char *style_start = NULL;
-    uint8_t stlvl_open = 0;
-    uint8_t stlvl_close = 0;
-    char *strike_start = NULL;
-    uint8_t clvl_open = 0;
-    uint8_t clvl_close = 0;
-    char *code_start = NULL;
-    uint8_t bqlvl = 0;
-    char *open_tag_start = NULL;
-    char *open_tag_end = NULL;
-    char *close_tag_start = NULL;
-    char *close_tag_end = NULL;
-    bool tag_terminated = false;
-    char *link_text_start = NULL;
-    char *link_text_end = NULL;
-    char *link_url_start = NULL;
-    char *link_url_end = NULL;
+//     const char *p = msg;
+//     char in = '\0';
+//     char out = '\0';
+//     bool escape_next = false;
+//     uint8_t hlvl_open = 0;
+//     uint8_t hlvl_close = 0;
+//     const char *heading_start = NULL;
+//     uint8_t slvl_open = 0;
+//     uint8_t slvl_close = 0;
+//     const char *style_start = NULL;
+//     uint8_t stlvl_open = 0;
+//     uint8_t stlvl_close = 0;
+//     const char *strike_start = NULL;
+//     uint8_t clvl_open = 0;
+//     uint8_t clvl_close = 0;
+//     const char *code_start = NULL;
+//     uint8_t bqlvl = 0;
+//     const char *open_tag_start = NULL;
+//     const char *open_tag_end = NULL;
+//     const char *close_tag_start = NULL;
+//     const char *close_tag_end = NULL;
+//     bool tag_terminated = false;
+//     const char *link_text_start = NULL;
+//     const char *link_text_end = NULL;
+//     const char *link_url_start = NULL;
+//     const char *link_url_end = NULL;
 
-    while (*p != '\0' && n < max) {
-        in = *p;
+//     va_list val;
+//     va_start(val, msg);
+//     npf_bufputc_ctx_t bufputc_ctx;
+//     npf_cnt_putc_ctx_t cnt_putc_ctx;
+//     npf_begin_stream(&bufputc_ctx, &cnt_putc_ctx, log->stream, max);
 
-        if (escape_next) {
-            char *esc_char = memchr(__markdown_escape_chars, in, strlen(__markdown_escape_chars));
+//     while (*p != '\0' && n < max) {
+//         in = *p;
 
-            if (esc_char == NULL) {
-                // TODO: error here? or just ignore? or print a literal?
-                out = '\\';
-            } else {
-                out = *esc_char;
-            }
-        } else {
-            if (in == '\\') {
-                if (escape_next) {
-                    out = '\\';
-                } else {
-                    escape_next = true;
-                }
-            } else if (in == '*') {
-                if (slvl_open > 0) {
-                    slvl_close++;
+//         if (escape_next) {
+//             char *esc_char = memchr(__markdown_escape_chars, in, strlen(__markdown_escape_chars));
 
-                    if (slvl_close == slvl_open) {
-                        len_t content_len = (p - slvl_close) - (style_start + slvl_open);
-                        if (content_len > 0) {
-                            char content_buf[content_len];
-                            memccpy(content_buf, link_text_start, 0, content_len);
+//             if (esc_char == NULL) {
+//                 // TODO: error here? or just ignore? or print a literal?
+//                 out = '\\';
+//             } else {
+//                 out = *esc_char;
+//             }
+//         } else {
+//             if (in == '\\') {
+//                 if (escape_next) {
+//                     out = '\\';
+//                 } else {
+//                     escape_next = true;
+//                 }
+//             } else if (in == '%') {
+//                 const char *end = npf_format(&bufputc_ctx, &cnt_putc_ctx, p, val);
+//                 if (p == end) {
+//                     // failed to format, just print the char
+//                     error(CODE_FORMAT_ERROR, "log_markdown: failed to format string variable at %p", p);
+//                 } else {
+//                     n += (end - p);
+//                     p = end;
+//                     continue;
+//                 }
+//             } else if (in == '*') {
+//                 if (slvl_open > 0) {
+//                     slvl_close++;
 
-                            if (slvl_open == 1) {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
-                            } else if (slvl_open == 2) {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
-                            } else {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
-                            }
-                        }
-                        style_start = NULL;
-                        slvl_open = 0;
-                        slvl_close = 0;
-                    }
-                } else {
-                    slvl_open++;
-                    if (style_start == NULL) {
-                        style_start = p;
-                    }
-                }
-            } else if (in == '#') {
-                if (hlvl_open > 0) {
-                    hlvl_close++;
+//                     if (slvl_close == slvl_open) {
+//                         len_t content_len = (p - slvl_close) - (style_start + slvl_open);
+//                         if (content_len > 0) {
+//                             char content_buf[content_len];
+//                             memccpy(content_buf, link_text_start, 0, content_len);
 
-                    if (hlvl_close == hlvl_open) {
-                        len_t content_len = (p - hlvl_close) - (heading_start + hlvl_open);
-                        if (content_len > 0) {
-                            char content_buf[content_len];
-                            memccpy(content_buf, link_text_start, 0, content_len);
+//                             if (slvl_open == 1) {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
+//                             } else if (slvl_open == 2) {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+//                             } else {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
+//                             }
+//                         }
+//                         style_start = NULL;
+//                         slvl_open = 0;
+//                         slvl_close = 0;
+//                     }
+//                 } else {
+//                     slvl_open++;
+//                     if (style_start == NULL) {
+//                         style_start = p;
+//                     }
+//                 }
+//             } else if (in == '#') {
+//                 if (hlvl_open > 0) {
+//                     hlvl_close++;
 
-                            // TODO: heading styles? bold/underline text with special fg/bg colors
-                            // and prefix/suffix chars to make them stand out? maybe line breaks
-                            // before and/or after?
-                            if (hlvl_open == 1) {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
-                            } else if (hlvl_open == 2) {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
-                            } else {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
-                            }
-                        }
-                        heading_start = NULL;
-                        hlvl_open = 0;
-                        hlvl_close = 0;
-                    }
-                } else {
-                    hlvl_open++;
-                    if (heading_start == NULL) {
-                        heading_start = p;
-                    }
-                }
-            } else if (in == '~') {
-                if (stlvl_open > 0) {
-                    stlvl_close++;
+//                     if (hlvl_close == hlvl_open) {
+//                         len_t content_len = (p - hlvl_close) - (heading_start + hlvl_open);
+//                         if (content_len > 0) {
+//                             char content_buf[content_len];
+//                             memccpy(content_buf, link_text_start, 0, content_len);
 
-                    if (stlvl_close == stlvl_open) {
-                        len_t content_len = (p - stlvl_close) - (strike_start + stlvl_open);
-                        if (content_len > 0) {
-                            char content_buf[content_len];
-                            memccpy(content_buf, link_text_start, 0, content_len);
+//                             // TODO: heading styles? bold/underline text with special fg/bg colors
+//                             // and prefix/suffix chars to make them stand out? maybe line breaks
+//                             // before and/or after?
+//                             if (hlvl_open == 1) {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+//                             } else if (hlvl_open == 2) {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                             } else {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                             }
+//                         }
+//                         heading_start = NULL;
+//                         hlvl_open = 0;
+//                         hlvl_close = 0;
+//                     }
+//                 } else {
+//                     hlvl_open++;
+//                     if (heading_start == NULL) {
+//                         heading_start = p;
+//                     }
+//                 }
+//             } else if (in == '~') {
+//                 if (stlvl_open > 0) {
+//                     stlvl_close++;
 
-                            // TODO: use this syntax for underline/strikethrough?
-                            if (stlvl_open == 1) {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
-                            } else if (stlvl_open == 2) {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_STRIKE, NULL, NULL);
-                            } else {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_DOUBLE_UNDERLINE, NULL, NULL);
-                            }
-                        }
-                        strike_start = NULL;
-                        stlvl_open = 0;
-                        stlvl_close = 0;
-                    }
-                } else {
-                    stlvl_open++;
-                    if (strike_start == NULL) {
-                        strike_start = p;
-                    }
-                }
-            } else if (in == '`') {
-                if (clvl_open > 0) {
-                    clvl_close++;
+//                     if (stlvl_close == stlvl_open) {
+//                         len_t content_len = (p - stlvl_close) - (strike_start + stlvl_open);
+//                         if (content_len > 0) {
+//                             char content_buf[content_len];
+//                             memccpy(content_buf, link_text_start, 0, content_len);
 
-                    if (clvl_close == clvl_open) {
-                        len_t content_len = (p - clvl_close) - (code_start + clvl_open);
-                        if (content_len > 0) {
-                            char content_buf[content_len];
-                            memccpy(content_buf, link_text_start, 0, content_len);
+//                             // TODO: use this syntax for underline/strikethrough?
+//                             if (stlvl_open == 1) {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                             } else if (stlvl_open == 2) {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_STRIKE, NULL, NULL);
+//                             } else {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_DOUBLE_UNDERLINE, NULL, NULL);
+//                             }
+//                         }
+//                         strike_start = NULL;
+//                         stlvl_open = 0;
+//                         stlvl_close = 0;
+//                     }
+//                 } else {
+//                     stlvl_open++;
+//                     if (strike_start == NULL) {
+//                         strike_start = p;
+//                     }
+//                 }
+//             } else if (in == '`') {
+//                 if (clvl_open > 0) {
+//                     clvl_close++;
 
-                            if (clvl_open == 1) {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
-                            } else if (clvl_open == 2) {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
-                            } else {
-                                ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
-                            }
-                        }
-                        code_start = NULL;
-                        clvl_open = 0;
-                        clvl_close = 0;
-                    }
-                } else {
-                    clvl_open++;
-                    if (code_start == NULL) {
-                        code_start = p;
-                    }
-                }
-            } else if (in == '[') {
-                if (link_text_start != NULL) {
-                    // TODO: does [[ anything ]] mean anything?
-                    link_text_start = p;
-                } else {
-                    link_text_start = p;
-                }
-            } else if (in == ']') {
-                if (link_text_start != NULL) {
-                    // TODO: link text... use for underline?
-                    link_text_end = p;
+//                     if (clvl_close == clvl_open) {
+//                         len_t content_len = (p - clvl_close) - (code_start + clvl_open);
+//                         if (content_len > 0) {
+//                             char content_buf[content_len];
+//                             memccpy(content_buf, link_text_start, 0, content_len);
 
-                    len_t content_len = (link_text_end - 1) - (link_text_start + 1);
-                    if (content_len > 0) {
-                        char content_buf[content_len];
-                        memccpy(content_buf, link_text_start, 0, content_len);
-                        ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
-                    }
-                    link_text_start = NULL;
-                    link_text_end = NULL;
-                } else {
-                    // TODO: error here? or just ignore? or print a literal?
-                    out = in;
-                }
-            } else if (in == '(') {
-                if (link_url_start != NULL) {
-                    // TODO: does [[ anything ]] mean anything?
-                    link_url_start = p;
-                } else {
-                    link_url_start = p;
-                }
-            } else if (in == ')') {
-                if (link_url_start != NULL) {
-                    // TODO: link text... use for underline?
-                    link_url_end = p;
+//                             if (clvl_open == 1) {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
+//                             } else if (clvl_open == 2) {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+//                             } else {
+//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
+//                             }
+//                         }
+//                         code_start = NULL;
+//                         clvl_open = 0;
+//                         clvl_close = 0;
+//                     }
+//                 } else {
+//                     clvl_open++;
+//                     if (code_start == NULL) {
+//                         code_start = p;
+//                     }
+//                 }
+//             } else if (in == '[') {
+//                 if (link_text_start != NULL) {
+//                     // TODO: does [[ anything ]] mean anything?
+//                     link_text_start = p;
+//                 } else {
+//                     link_text_start = p;
+//                 }
+//             } else if (in == ']') {
+//                 if (link_text_start != NULL) {
+//                     // TODO: link text... use for underline?
+//                     link_text_end = p;
 
-                    len_t content_len = (link_url_end - 1) - (link_text_start + 1);
-                    if (content_len > 0) {
-                        char tag_content_buf[content_len];
-                        memccpy(tag_content_buf, link_text_start, 0, content_len);
-                        log->log_stream->write_byte(log->log_stream, "(");
-                        ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
-                        log->log_stream->write_byte(log->log_stream, ")");
-                    }
-                    link_url_start = NULL;
-                    link_url_end = NULL;
-                } else {
-                    // TODO: error here? or just ignore? or print a literal?
-                    out = in;
-                }
-            } else if (in == '/') {
-                if (close_tag_start != NULL) {
-                    if (close_tag_start == p - 1) {
-                        // tag is properly closed
-                        tag_terminated = true;
-                    } else {
-                        // tag is not properly closed
-                    }
-                } else {
-                    // TODO: error here? or just ignore? or print a literal?
-                    out = in;
-                }
-            } else if (in == '<') {
-                if (open_tag_start == NULL) {
-                    open_tag_start = p;
-                } else {
-                    close_tag_start = p;
-                }
-            } else if (in == '>') {
-                if (close_tag_start != NULL) {
-                    // close of end tag, can now process the tag
-                    close_tag_end = p;
+//                     len_t content_len = (link_text_end - 1) - (link_text_start + 1);
+//                     if (content_len > 0) {
+//                         char content_buf[content_len];
+//                         memccpy(content_buf, link_text_start, 0, content_len);
+//                         ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                     }
+//                     link_text_start = NULL;
+//                     link_text_end = NULL;
+//                 } else {
+//                     // TODO: error here? or just ignore? or print a literal?
+//                     out = in;
+//                 }
+//             } else if (in == '(') {
+//                 if (link_url_start != NULL) {
+//                     // TODO: does [[ anything ]] mean anything?
+//                     link_url_start = p;
+//                 } else {
+//                     link_url_start = p;
+//                 }
+//             } else if (in == ')') {
+//                 if (link_url_start != NULL) {
+//                     // TODO: link text... use for underline?
+//                     link_url_end = p;
 
-                    char open_tag[(open_tag_start + 1) - (open_tag_end - 1)];
-                    memccpy(open_tag, open_tag_start, 0, open_tag_start - open_tag_end);
-                    char close_tag[(close_tag_start + tag_terminated + 1) - (close_tag_end - 1)];
-                    memccpy(close_tag, close_tag_start, 0, close_tag_start - close_tag_end);
-                    uint8_t tag_len = strnlen(open_tag, sizeof(open_tag));
+//                     len_t content_len = (link_url_end - 1) - (link_text_start + 1);
+//                     if (content_len > 0) {
+//                         char tag_content_buf[content_len];
+//                         memccpy(tag_content_buf, link_text_start, 0, content_len);
+//                         log->stream->write_byte(log->stream, "(");
+//                         ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                         log->stream->write_byte(log->stream, ")");
+//                     }
+//                     link_url_start = NULL;
+//                     link_url_end = NULL;
+//                 } else {
+//                     // TODO: error here? or just ignore? or print a literal?
+//                     out = in;
+//                 }
+//             } else if (in == '/') {
+//                 if (close_tag_start != NULL) {
+//                     if (close_tag_start == p - 1) {
+//                         // tag is properly closed
+//                         tag_terminated = true;
+//                     } else {
+//                         // tag is not properly closed
+//                     }
+//                 } else {
+//                     // TODO: error here? or just ignore? or print a literal?
+//                     out = in;
+//                 }
+//             } else if (in == '<') {
+//                 if (open_tag_start == NULL) {
+//                     open_tag_start = p;
+//                 } else {
+//                     close_tag_start = p;
+//                 }
+//             } else if (in == '>') {
+//                 if (close_tag_start != NULL) {
+//                     // close of end tag, can now process the tag
+//                     close_tag_end = p;
 
-                    if (strncmp(open_tag, close_tag, sizeof(open_tag)) == 0) {
-                        // open/close tags agree, process tag contents
-                        len_t tag_content_len = close_tag_start - open_tag_end;
-                        if (tag_content_len > 0) {
-                            char tag_content_buf[tag_content_len];
-                            memccpy(tag_content_buf, open_tag_end, 0, tag_content_len);
+//                     char open_tag[(open_tag_start + 1) - (open_tag_end - 1)];
+//                     memccpy(open_tag, open_tag_start, 0, open_tag_start - open_tag_end);
+//                     char close_tag[(close_tag_start + tag_terminated + 1) - (close_tag_end - 1)];
+//                     memccpy(close_tag, close_tag_start, 0, close_tag_start - close_tag_end);
+//                     uint8_t tag_len = strnlen(open_tag, sizeof(open_tag));
 
-                            if (strncmp(open_tag, "code", tag_len) == 0) {
-                                // TODO: code blocks?
-                            } else if (strncmp(open_tag, "b", tag_len) == 0) {
-                                ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_BOLD, NULL, NULL);
-                            } else if (strncmp(open_tag, "u", tag_len) == 0) {
-                                ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
-                            } else {
-                                // TODO: error here? or just ignore? or print a literal?
-                                try(log->log_stream->write(log->log_stream, tag_content_buf, tag_content_len));
-                            }
-                        } else {
-                            // empty tag, ignore? warn?
-                        }
-                    } else {
-                        // open/close tags do not agree, error, or multi-tag support?...
-                    }
+//                     if (strncmp(open_tag, close_tag, sizeof(open_tag)) == 0) {
+//                         // open/close tags agree, process tag contents
+//                         len_t tag_content_len = close_tag_start - open_tag_end;
+//                         if (tag_content_len > 0) {
+//                             char tag_content_buf[tag_content_len];
+//                             memccpy(tag_content_buf, open_tag_end, 0, tag_content_len);
 
-                    open_tag_start = NULL;
-                    open_tag_end = NULL;
-                    close_tag_start = NULL;
-                    close_tag_end = NULL;
-                    tag_terminated = false;
-                } else if (open_tag_start != NULL) {
-                    open_tag_end = p;
-                } else {
-                    // TODO: blockquote??
-                    // TODO: error here? or just ignore? or print a literal?
-                    bqlvl++;
-                    out = in;
-                }
-            } else {
-                out = in;
-            }
-        }
+//                             if (strncmp(open_tag, "code", tag_len) == 0) {
+//                                 // TODO: code blocks?
+//                             } else if (strncmp(open_tag, "b", tag_len) == 0) {
+//                                 ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+//                             } else if (strncmp(open_tag, "u", tag_len) == 0) {
+//                                 ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                             } else {
+//                                 // TODO: error here? or just ignore? or print a literal?
+//                                 try(log->stream->write(log->stream, tag_content_buf, tag_content_len));
+//                             }
+//                         } else {
+//                             // empty tag, ignore? warn?
+//                         }
+//                     } else {
+//                         // open/close tags do not agree, error, or multi-tag support?...
+//                     }
 
-        if (out != '\0') {
-            try(log->log_stream->write_byte(log->log_stream, &out));
-        }
-        out = '\0';
-        n++;
-    }
-    try(log->log_stream->write_byte(log->log_stream, "\n"));
-}
+//                     open_tag_start = NULL;
+//                     open_tag_end = NULL;
+//                     close_tag_start = NULL;
+//                     close_tag_end = NULL;
+//                     tag_terminated = false;
+//                 } else if (open_tag_start != NULL) {
+//                     open_tag_end = p;
+//                 } else {
+//                     // TODO: blockquote??
+//                     // TODO: error here? or just ignore? or print a literal?
+//                     bqlvl++;
+//                     out = in;
+//                 }
+//             } else {
+//                 out = in;
+//             }
+//         }
+
+//         if (out != '\0') {
+//             try(log->stream->write_byte(log->stream, &out));
+//         }
+//         out = '\0';
+//         n++;
+//     }
+//     try(log->stream->write_byte(log->stream, "\n"));
+// }
 
 void log_indent_to(log_writer_t *log, short indent_to) {
     if (indent_to < 0) {
@@ -859,54 +937,63 @@ void log_debug(log_writer_t *log, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_DEBUG, 0, msg, valist);
+    va_end(valist);
 }
 
 void debug(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(NULL, LOG_DEBUG, 0, msg, valist);
+    va_end(valist);
 }
 
 void log_verbose(log_writer_t *log, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_VERBOSE, 0, msg, valist);
+    va_end(valist);
 }
 
 void verbose(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(NULL, LOG_VERBOSE, 0, msg, valist);
+    va_end(valist);
 }
 
 void log_info(log_writer_t *log, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_INFO, 0, msg, valist);
+    va_end(valist);
 }
 
 void info(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(NULL, LOG_INFO, 0, msg, valist);
+    va_end(valist);
 }
 
 void log_warn(log_writer_t *log, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_WARN, 0, msg, valist);
+    va_end(valist);
 }
 
 void warn(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(NULL, LOG_WARN, 0, msg, valist);
+    va_end(valist);
 }
 
 code_t log_error(log_writer_t *log, code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_ERROR, code, msg, valist);
+    va_end(valist);
     return code;
 }
 
@@ -914,6 +1001,7 @@ code_t error(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(NULL, LOG_ERROR, code, msg, valist);
+    va_end(valist);
     return code;
 }
 
@@ -921,6 +1009,7 @@ code_t log_fatal(log_writer_t *log, code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(log, LOG_FATAL, code, msg, valist);
+    va_end(valist);
     return code;
 }
 
@@ -928,6 +1017,7 @@ code_t fatal(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
     log_write(NULL, LOG_FATAL, code, msg, valist);
+    va_end(valist);
     return code;
 }
 

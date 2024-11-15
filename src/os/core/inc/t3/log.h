@@ -26,26 +26,31 @@ __decl_initializer__(hal_logging);
 extern log_writer_t def_log;
 
 
-typedef struct {
-    log_severity_t severity;
-    code_t code;
-    char *msg;
-    va_list valist;
-} log_entry_t;
+// typedef struct {
+//     log_severity_t severity;
+//     code_t code;
+//     char *msg;
+//     va_list valist;
+// } log_entry_t;
 
 // TODO: logging facade modules can use to customize logging calls
-typedef struct {
-    char *prefix;
-    void *source;
-    char *source_name;
-} component_log_t;
+// typedef struct {
+//     char *prefix;
+//     void *source;
+//     char *source_name;
+// } component_log_t;
 
 typedef struct {
     log_severity_t threshold;
     bool print_severity;
     bool print_tag;
     bool print_source;
-    stream_t *log_stream;
+    bool panic_on_fatal;
+    void *source;
+    char *source_name;
+    char *prefix;
+    char *tag;
+    stream_t *stream;
     bool use_shared_buffer;
 #if OS_CAPS(CORE_TIME)
     bool print_timestamp;
@@ -53,7 +58,12 @@ typedef struct {
 #endif
 } log_writer_create_args_t;
 
-#define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, NULL, false}
+#if OS_CAPS(CORE_TIME)
+#define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false}
+#else
+#define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false, false, NULL}
+#endif
+
 
 void ansi_style_init(ansi_style_t *style);
 void ansi_style_set(ansi_style_t *style, const char *mode, const char *fg_color, const char *bg_color);
@@ -69,9 +79,9 @@ void ansi_log_style_text(ansi_log_t *self, char *text, const char *mode, const c
 
 log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args);
 // #if OS_CAPS(CORE_TIME)
-// log_writer_t *log_writer_init(log_writer_t *log, bool assert_on_crit, stopwatch_t *clock, char *write_buffer);
+// log_writer_t *log_writer_init(log_writer_t *log, bool panic_on_fatal, stopwatch_t *clock, char *write_buffer);
 // #else
-// log_writer_t *log_writer_init(log_writer_t *log, bool assert_on_crit, char *write_buffer);
+// log_writer_t *log_writer_init(log_writer_t *log, bool panic_on_fatal, char *write_buffer);
 // #endif
 const char *log_get_severity_tag(log_severity_t severity);
 void log_indent(log_writer_t *log, short indent_by);

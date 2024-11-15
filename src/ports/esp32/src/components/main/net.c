@@ -1,4 +1,7 @@
 #include "t3/esp32/core.h"
+
+#if OS_CAPS(NET_WIFI)
+
 #include "t3/esp32/net.h"
 #include "esp_wifi.h"
 #include "esp_http_client.h"
@@ -712,3 +715,5 @@ code_t hal_http_client_end_req(http_client_t *self) {
 code_t hal_http_client_dispose(http_client_t *client) {
     return hal_try(esp_http_client_cleanup(client->impl));
 }
+
+#endif

@@ -23,7 +23,7 @@ __attribute__((constructor)) static void __register_module() {
 }
 
 
-template_module_t mod = { 
+template_module_t template_mod = { 
     .base = { 
         debug_name_init("template_module")
         .id = TEMPLATE_MODULE_ID, 

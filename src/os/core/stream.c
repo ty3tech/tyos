@@ -50,7 +50,7 @@ __attribute__((weak)) void stream_init(stream_t *self) {
 
 /// @brief Overridable function to write_byte a sequence of bytes to a stream
 /// @return Number of bytes written, or negative error code
-__attribute__((weak)) code_t stream_write(stream_t *stream, void *pdata, len_t size) {
+WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
     code_t ret = 0;
     int written = 0;
     for (unsigned int i = 0; i < size; i++) {
@@ -64,10 +64,53 @@ __attribute__((weak)) code_t stream_write(stream_t *stream, void *pdata, len_t s
     return ret;
 }
 
+WEAK code_t stream_write_str(stream_t *stream, const char *str) {
+    return stream_write_strln(stream, str, -1, -1);
+}
+
+WEAK code_t stream_write_strl(stream_t *stream, const char *str, len_t str_len) {
+    return stream_write_strln(stream, str, str_len, -1);
+}
+
+WEAK code_t stream_write_strn(stream_t *stream, const char *str, int max_len) {
+    return stream_write_strln(stream, str, -1, max_len);
+}
+
+WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int max_len) {
+    code_t result = CODE_SUCCESS;
+    if (str == NULL) {
+        return CODE_NULL_REF;
+    }
+
+    const char *p = str;
+    while (*p != '\0') {
+        // if str_len was passed in >= 0, then we should stop writing after max_len bytes
+        // and return normally
+        if (p - str >= str_len) {
+            break;
+        }
+        // if max_len was passed in >= 0, then we should stop writing after max_len bytes
+        // and return CODE_OVERFLOW
+        if (max_len >= 0 && max_len-- <= 0) {
+            result = CODE_OVERFLOW;
+            break;
+        }
+        if (!stream->can_write(stream)) {
+            result = CODE_STREAM_NOT_WRITABLE;
+            break;
+        }
+        result = stream->write_byte(stream, (void*)p++);
+        if (!SUCCESS) {
+            break;
+        }
+    }
+    return result;
+}
+
 
 /// @brief Overridable function to read_byte a single byte from a stream
 /// @return Number of bytes read, or negative error code
-__attribute__((weak)) len_t stream_read(stream_t *stream, void *pdata, len_t size) {
+WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
     code_t result = CODE_SUCCESS;
     len_t read = 0;
     for (len_t i = 0; i < size; i++) {
@@ -81,15 +124,15 @@ __attribute__((weak)) len_t stream_read(stream_t *stream, void *pdata, len_t siz
     return read;
 }
 
-__attribute__((weak)) len_t stream_read_to_end(stream_t *stream, bytes_t *dest) {
+WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     // TODO: pretty inefficient, read one byte at a time and constantly alloc...
     // shoudl be improved if used
-    byte_t *data = dest->buf;
+    void *data = dest->buf;
     len_t size = 0;
     bool reallocd = false;
     code_t ret = CODE_SUCCESS;
     while (stream->can_read(stream)) {
-        byte_t *new_data = trealloc(data, size + 1);
+        void *new_data = mem.realloc(data, size + 1);
         if (new_data == NULL) {
             if (reallocd) {
                 tfree(data);
@@ -114,6 +157,7 @@ __attribute__((weak)) len_t stream_read_to_end(stream_t *stream, bytes_t *dest) 
         return 0;
     }
     data = new_data;
-    data[size] = '\0';
+    // TODO: maybe shouldn't assume we want to null terminate?
+    // data[size] = '\0';
     return size;
 }

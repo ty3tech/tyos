@@ -173,8 +173,6 @@ io_pull_t hal_io_pin_get_pull(io_pin_t *pin) {
     bool pu = false;
     bool pd = false;
 
-
-
     if (!rtc_gpio_is_valid_gpio(pin->pin_num) || SOC_GPIO_SUPPORT_RTC_INDEPENDENT) {
         pu = REG_GET_BIT(GPIO_PIN_MUX_REG[pin->pin_num], FUN_PU);
         pd = REG_GET_BIT(GPIO_PIN_MUX_REG[pin->pin_num], FUN_PD);

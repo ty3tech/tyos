@@ -28,7 +28,7 @@ code_t arraylist_init(arraylist_t *self, arraylist_create_args_t *args) {
     self->datatype = args->item_type.datatype;
 
     container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
-    base_args.debug_name = args->debug_name;
+    memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.init_capacity = maxu32(args->init_capacity, MIN_ARRAYLIST_CAPACITY);
     base_args.item_type = args->item_type;
     base_args.item_init = args->item_init;

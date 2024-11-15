@@ -142,7 +142,7 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
     if (__startup_tasks == NULL) {
         __startup_tasks = alloc_std.alloc(sizeof(linklist_t));
         linklist_create_args_t args = LINKLIST_CREATE_ARGS_DEF();
-        args.debug_name = "startup_tasks";
+        debug_name_set(&args, "startup_tasks");
         args.init_capacity = 16;
         args.mem = &alloc_std;
         linklist_init(__startup_tasks, &args);
@@ -246,13 +246,13 @@ code_t os_init() {
     stopwatch_init(&sys.clk, TIME_PREC_S, true);
     
     queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
-    queue_args.debug_name = "os_event_queue";
+    debug_name_set(&queue_args, "os_event_queue");
     queue_args.init_capacity = 16;
     event_queue_init(&__event_queue, &queue_args);
     
     pool_create_args_t pool_args = TYPED_POOL_CREATE_ARGS_DEF(queued_event_t);
     // pool_args.item_type = (container_item_type_t){DATATYPE_OBJECT, sizeof(queued_event_t)};
-    pool_args.debug_name = "os_event_pool";
+    debug_name_set(&pool_args, "os_event_pool");
     pool_args.auto_expand = true;
     pool_args.init_capacity = 16;
     pool_args.item_init.prealloc = true;

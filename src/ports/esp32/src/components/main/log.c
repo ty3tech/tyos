@@ -1,5 +1,8 @@
 #include "t3/hal/log.h"
 #include "t3/log.h"
+
+#if OS_CAPS(CORE_LOG)
+
 #include "esp_log.h"
 #include "esp_app_trace.h"
 
@@ -21,10 +24,6 @@ static esp_log_level_t __get_esp_log_level(log_severity_t sev) {
             // shouldn't really log an error here?...
             return ESP_LOG_INFO;
     }
-}
-
-static void __esp_log_level_set(log_severity_t sev) {
-    esp_log_level_set(log_get_severity_tag(sev), __get_esp_log_level(sev));
 }
 
 void hal_log_writer_init(log_writer_t *log) {
@@ -67,3 +66,5 @@ code_t hal_log_write(log_writer_t *log, char *msg, log_severity_t severity) {
 
     return CODE_SUCCESS;
 }
+
+#endif

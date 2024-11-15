@@ -75,6 +75,7 @@ typedef struct __container {
     mlen_t item_size;
     const allocator_t *mem;
     idgen_t idgen;
+    log_writer_t *log;
 } container_t;
 
 // TODO: lowest level list item that can be reused and expanded in other list types?
@@ -86,17 +87,18 @@ typedef struct __container_item {
 } container_item_t;
 
 typedef struct {
-    const char *debug_name;
+    debug_name_t debug_name;
     container_item_type_t item_type;
     container_item_init_t item_init;
     container_size_t init_capacity;
     container_type_t container_type;
     mlen_t item_size;
     bool auto_expand;
+    bool create_log;
     const allocator_t *mem;
 } container_create_args_t;
 
-#define CONTAINER_CREATE_ARGS_DEF() {NULL, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, &mem}
+#define CONTAINER_CREATE_ARGS_DEF() {{0}, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, false, &mem}
 
 extern int container_init(container_t *self, container_create_args_t *args);
 // TODO: hide thee funcions? they should only be used on init?

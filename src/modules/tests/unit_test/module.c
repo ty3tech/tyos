@@ -23,7 +23,7 @@ __attribute__((constructor)) static void __register_module() {
 }
 
 
-unit_test_module_t mod = { 
+unit_test_module_t unit_test_mod = { 
     .base = { 
         debug_name_init("unit_test_module")
         .id = ID_MOD_UNIT_TEST_VAL, 

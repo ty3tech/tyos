@@ -152,8 +152,9 @@ code_t hal_sys_init() {
     nvs_flash_init();
     
     try_raise(esp_event_loop_create_default());
+#if OS_CAPS(NET_WIFI)
     try_raise(t3_esp32_init_networking());
-    
+#endif
     // TODO: startup, init periphs, clocks, etc.
     return CODE_SUCCESS;
 }

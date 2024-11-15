@@ -20,7 +20,7 @@ typedef struct {
 } pool_t;
 
 typedef struct {
-    const char *debug_name;
+    debug_name_t debug_name;
     container_item_init_t item_init;
     container_item_type_t item_type;
     container_size_tr init_capacity;
@@ -29,8 +29,8 @@ typedef struct {
     allocator_t *mem;
 } pool_create_args_t;
 
-#define POOL_CREATE_ARGS_DEF() {NULL, {0}, {DATATYPE_UNKNOWN, 0}, 0, true, false, &mem};
-#define TYPED_POOL_CREATE_ARGS_DEF(_type) {NULL, {0}, {DATATYPE_OBJECT, sizeof(_type)}, 0, true, false, &mem};
+#define POOL_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, true, false, &mem};
+#define TYPED_POOL_CREATE_ARGS_DEF(_type) {{0}, {0}, {DATATYPE_OBJECT, sizeof(_type)}, 0, true, false, &mem};
 
 
 extern code_t pool_init(pool_t *self, pool_create_args_t *args);

@@ -13,5 +13,6 @@ t3_add_subdirectory(spectrum)
 # t3_add_subdirectory(stftbx)
 
 # t3_add_subdirectory(lwip)
+t3_add_subdirectory(nanoprintf)
 
 endsection()

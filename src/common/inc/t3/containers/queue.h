@@ -12,13 +12,13 @@ typedef struct {
 } queue_t;
 
 typedef struct {
-    const char *debug_name;
+    debug_name_t debug_name;
     container_size_tr init_capacity;
     bool auto_expand;
     const allocator_t *mem;
 } queue_create_args_t;
 
-#define QUEUE_CREATE_ARGS_DEF() {NULL, 0, true, &mem}
+#define QUEUE_CREATE_ARGS_DEF() {{0}, 0, true, &mem}
 
 
 extern code_t queue_init(queue_t *self, queue_create_args_t *args);

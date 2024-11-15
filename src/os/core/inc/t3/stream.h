@@ -4,6 +4,9 @@
 #include "t3/hal/stream.h"
 
 
+// TODO: any way this stuff can live in the io lib?
+
+
 typedef enum {
     STREAM_TYPE_UNKNOWN,
     STREAM_TYPE_UART,
@@ -21,4 +24,10 @@ typedef struct __stream_provider {
 
 
 void stream_init(stream_t *stream);
-len_t stream_read_to_end(stream_t *stream, bytes_t *dest);
+code_t stream_write(stream_t *stream, void *pdata, len_t size);
+code_t stream_write_str(stream_t *stream, const char *str);
+code_t stream_write_strl(stream_t *stream, const char *str, len_t str_len);
+code_t stream_write_strn(stream_t *stream, const char *str, int max_len);
+code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int max_len);
+len_t stream_read(stream_t *stream, void *pdata, len_t size);
+len_t stream_read_to_end(stream_t *stream, ibuf_t *dest);

@@ -11,7 +11,7 @@ code_t pool_init(pool_t *self, pool_create_args_t *args) {
     args->init_capacity = maxu32(args->init_capacity, MIN_POOL_CAPACITY);
 
     container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
-    base_args.debug_name = args->debug_name;
+    memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
     base_args.init_capacity = args->init_capacity;
