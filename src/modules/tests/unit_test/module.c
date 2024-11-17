@@ -15,14 +15,6 @@ static code_t __module_load() {
     return CODE_SUCCESS;
 }
 
-
-__attribute__((constructor)) static void __register_module() {
-    module_register((module_reg_t){
-        .module = &unit_test_mod.base,
-    });
-}
-
-
 unit_test_module_t unit_test_mod = { 
     .base = { 
         debug_name_init("unit_test_module")
@@ -36,6 +28,9 @@ unit_test_module_t unit_test_mod = {
 
 
 #ifndef T3_CONFIGURE_ENV
+// registers the module automatically on system startup
+// only use this method if the module is not being loaded dynamically
+// using environment config, otherwise it will be registered twice!
 __attribute__((constructor)) static void __register_module() {
     module_register((module_reg_t){
         .module = &unit_test_module_t.base,

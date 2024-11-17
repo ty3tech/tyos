@@ -39,6 +39,9 @@ blink_mod_t blink_mod = {
 
 
 #ifndef T3_CONFIGURE_ENV
+// registers the module automatically on system startup
+// only use this method if the module is not being loaded dynamically
+// using environment config, otherwise it will be registered twice!
 __attribute__((constructor)) static void __register_module() {
     module_register((module_reg_t){
         .module = &blink_mod.base,

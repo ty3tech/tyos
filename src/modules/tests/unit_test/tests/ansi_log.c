@@ -19,6 +19,18 @@ typedef struct {
 
 static component_log_t __log;
 
+static void __run_blob_test(len_t blob_size) {
+    component_header2(&__log, "%u BYTE BLOB TESTS", blob_size);
+    blob_t *blob = NULL;
+    for (int i = 0; i < 8; i++) {
+        blob = rand_blob(blob_size, blob_size, 48, 122);
+        for (int s = 0; s < LOG_NONE; s++) {
+            component_log_write(&__log, s, CODE_SUCCESS, blob->buf, valist_empty);
+        }
+        blob_dispose(blob);
+    }
+}
+
 void run_test_ansi_log() {
     int i = 0;
     unit_test_t test = {
@@ -48,32 +60,10 @@ void run_test_ansi_log() {
         component_fatal(&__log, CODE_TEST_ERROR, "fatal message %d", i);
     }
 
-    blob_t *blob = rand_blob(256, 256, 32, 126);
-    component_header2(&__log, "256 BYTE BLOB TESTS");
+    blob_t *blob = NULL;
+    __run_blob_test(256);
+    __run_blob_test(640);
+    __run_blob_test(1024);
 
-    for (i = 0; i < 8; i++) {
-        component_debug(&__log, "debug message %d", i);
-        component_verbose(&__log, "verbose message %d", i);
-        component_info(&__log, "info message %d", i);
-        component_warn(&__log, "warning message %d", i);
-        component_error(&__log, CODE_TEST_ERROR, "error message %d", i);
-        component_fatal(&__log, CODE_TEST_ERROR, "fatal message %d", i);
-
-    }
-
-    blob_dispose(blob);
-
-    blob = rand_blob(640, 640, 32, 126);
-    component_header2(&__log, "640 BYTE BLOB TESTS");
-
-    for (i = 0; i < 2; i++) {
-        component_debug(&__log, "debug message %d", i);
-        component_verbose(&__log, "verbose message %d", i);
-        component_info(&__log, "info message %d", i);
-        component_warn(&__log, "warning message %d", i);
-        component_error(&__log, CODE_TEST_ERROR, "error message %d", i);
-        component_fatal(&__log, CODE_TEST_ERROR, "fatal message %d", i);
-    }
-
-    blob_dispose(blob);
+    
 }

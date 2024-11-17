@@ -147,6 +147,14 @@ code_t hal_sys_translate_native_code(int native_code) {
 //     error(CODE_STACK_OVERFLOW, "stack overflow in task %s", pcTaskName);
 // }
 
+void esp_task_wdt_isr_user_handler(void) {
+    esp_err_t err = esp_task_wdt_reset();
+
+    if (err != ESP_OK) {
+        panic("failed to reset watchdog task");
+    }
+}
+
 
 code_t hal_sys_init() {
     nvs_flash_init();

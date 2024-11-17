@@ -974,19 +974,20 @@ void indent_to(short indent_to) {
 char log_header1_open[]     = "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
 char log_header1_close[]    = "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^";
 char log_header2_open[]     = "=========================================================";
-char *log_header2_close     = log_header1_open;
+char *log_header2_close     = log_header2_open;
 char log_header3_open[]     = "---------------------------------------------------------";
-char *log_header3_close     = log_header2_open;
-static const va_list __valist_empty = {0};
+char *log_header3_close     = log_header3_open;
+
+const va_list valist_empty = {0};
 
 void log_header(log_config_t *config, char *msg, char *open, char *close, va_list valist) {
     if (msg == NULL) {
         return;
     }
     
-    log_write(NULL, config, LOG_INFO, 0, open, __valist_empty);
+    log_write(NULL, config, LOG_INFO, 0, open, valist_empty);
     log_write(NULL, config, LOG_INFO, 0, msg, valist);
-    log_write(NULL, config, LOG_INFO, 0, close, __valist_empty);
+    log_write(NULL, config, LOG_INFO, 0, close, valist_empty);
 }
 
 void log_header1(log_config_t *config, char *msg, ...) {

@@ -16,13 +16,6 @@ static code_t __module_load() {
 }
 
 
-__attribute__((constructor)) static void __register_module() {
-    module_register((module_reg_t){
-        .module = &template_mod.base,
-    });
-}
-
-
 template_module_t template_mod = { 
     .base = { 
         debug_name_init("template_module")
@@ -36,6 +29,9 @@ template_module_t template_mod = {
 
 
 #ifndef T3_CONFIGURE_ENV
+// registers the module automatically on system startup
+// only use this method if the module is not being loaded dynamically
+// using environment config, otherwise it will be registered twice!
 __attribute__((constructor)) static void __register_module() {
     module_register((module_reg_t){
         .module = &template_module_t.base,

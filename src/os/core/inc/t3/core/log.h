@@ -63,6 +63,8 @@ extern char *log_header2_close;
 extern char log_header3_open[];
 extern char *log_header3_close;
 
+extern const va_list valist_empty;
+
 
 typedef struct {
     log_severity_t threshold;

@@ -2,7 +2,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/io.h"
-#include "t3/core/events.h"
+#include "t3/events.h"
 // TODO: hal shouldn't be allowed to reference core directly
 
 #if HAL_CAPS(IRQ)
@@ -28,7 +28,9 @@ typedef enum {
     IRQ_TYPE_ETH,
     IRQ_TYPE_XIP, // execute-in-place hardware
     IRQ_TYPE_PIO, // rp2040 specific
-    IRQ_TYPE_USER,
+    IRQ_TYPE_SYSTEM, // for use by other system components
+    IRQ_TYPE_OS, // for use by the OS
+    IRQ_TYPE_USER, // for use by user code
 } irq_type_t;
 
 typedef unsigned char irq_event_t;
