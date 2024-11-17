@@ -48,7 +48,7 @@ typedef struct {
 } allocator_t;
 
 
-extern allocator_t mem;
+extern const allocator_t *mem;
 extern const allocator_t alloc_std;
 extern const allocator_t alloc_os;
 

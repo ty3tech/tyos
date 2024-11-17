@@ -173,10 +173,10 @@ void url_dispose(void *impl) {
         return;
     }
     url_t *url = (url_t *)impl;
-    mem.try_free(url->host);
-    mem.try_free(url->path);
-    mem.try_free(url->query);
-    mem.try_free(url->fragment);
+    mem->try_free(url->host);
+    mem->try_free(url->path);
+    mem->try_free(url->query);
+    mem->try_free(url->fragment);
     url->host = NULL;
     url->path = NULL;
     url->query = NULL;
@@ -191,7 +191,7 @@ static len_t __url_buf_len = 0;
 int url_print(url_t url, char **output) {
     // TODO: should we just store this on the url when it's parsed?
     if (__url_buf == NULL) {
-        __url_buf = mem.alloc(256);
+        __url_buf = mem->alloc(256);
         __url_buf_len = 256;
     }
     char *scheme = url.scheme == NET_SCHEME_HTTP ? "http" : "https";
@@ -202,7 +202,7 @@ int url_print(url_t url, char **output) {
         scheme, url.host, url.port, url.path, query, fragment);
 
     if (req > __url_buf_len) {
-        __url_buf = mem.realloc0(__url_buf, maxu32(req + 1, __url_buf_len * 2));
+        __url_buf = mem->realloc0(__url_buf, maxu32(req + 1, __url_buf_len * 2));
         __url_buf_len = req;
 
         req = snprintf(__url_buf, __url_buf_len, "%s://%s:%u%s%s%s",
@@ -382,7 +382,7 @@ code_t http_headers_parse(http_headers_t *self, const char *raw) {
 
         // debug("parsed header [%s: %s]", name_str, value_str);
 
-        hashtable_insert(&self->table, name_str, mem.strdup(value_str));
+        hashtable_insert(&self->table, name_str, mem->strdup(value_str));
 
         start = end + 1;
         
@@ -396,16 +396,16 @@ code_t http_headers_parse(http_headers_t *self, const char *raw) {
 
 
 http_header_t *http_header_create(char *name, char *value) {
-    http_header_t *header = mem.alloc(sizeof(http_header_t));
-    header->name = mem.strdup(name);
-    header->value = mem.strdup(value);
+    http_header_t *header = mem->alloc(sizeof(http_header_t));
+    header->name = mem->strdup(name);
+    header->value = mem->strdup(value);
     return header;
 }
 
 void http_header_dispose(http_header_t *header) {
-    mem.free(header->name);
-    mem.free(header->value);
-    mem.free(header);
+    mem->free(header->name);
+    mem->free(header->value);
+    mem->free(header);
 }
 
 http_header_t *http_headers_get(http_headers_t *self, char *key) {
@@ -450,7 +450,7 @@ char *http_headers_print(http_headers_t *self) {
     len_t buf_size = self->count * __avg_header_size();
     buf_size = 500;
     len_t len = 0;
-    char *buf = mem.alloc0(buf_size);
+    char *buf = mem->alloc0(buf_size);
     
     len_t key_count = hashtable_get_count(&self->table);
     void **keys = hashtable_get_keys(&self->table);
@@ -466,7 +466,7 @@ char *http_headers_print(http_headers_t *self) {
                 // try to predict how much more we will need
                 expand += (self->count - (i + 1)) * __avg_header_size();
             }
-            buf = mem.realloc0(buf, expand);
+            buf = mem->realloc0(buf, expand);
             buf_size += expand;
         }
         // TODO: use memccpy here to concat the strings?

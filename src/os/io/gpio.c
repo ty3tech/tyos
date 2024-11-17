@@ -6,7 +6,7 @@ code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {
     self->pin_cnt = pin_cnt;
 
     if (pins == NULL) {
-        self->pins = mem.alloc0(sizeof(io_pin_t) * pin_cnt);
+        self->pins = mem->alloc0(sizeof(io_pin_t) * pin_cnt);
     } else {
         self->pins = pins;
     }
@@ -61,6 +61,6 @@ code_t gpio_ctrl_deinit(gpio_ctrl_t *self) {
         }
     }
     // could be allocated
-    mem.try_free(self->pins);
+    mem->try_free(self->pins);
     return CODE_SUCCESS;
 }

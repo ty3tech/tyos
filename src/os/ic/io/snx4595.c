@@ -171,7 +171,7 @@ static code_t __snx4595_init_pins(snx4595_t *self) {
     validate(self->config.pins.ser != NULL);
     validate(self->config.pins.rclk != NULL || self->config.pins.srclk != NULL);
 
-    snx4595_pin_config_t *cfg = (snx4595_pin_config_t*)mem.alloc0(sizeof(snx4595_pin_config_t));
+    snx4595_pin_config_t *cfg = (snx4595_pin_config_t*)mem->alloc0(sizeof(snx4595_pin_config_t));
     
     // required pins
     io_pin_config_out(self->config.pins.ser, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
@@ -402,7 +402,7 @@ io_pin_t *snx4595_pin_create(snx4595_t *self, pin_number_t pin_num, bool active_
 
 io_pin_t *snx4595_pin_create_range(snx4595_t *self, pin_number_t start_pin_num, 
     pin_number_t end_pin_num, bool active_high) {
-    io_pin_t *pins = mem.alloc(sizeof(io_pin_t) * (end_pin_num - start_pin_num + 1));
+    io_pin_t *pins = mem->alloc(sizeof(io_pin_t) * (end_pin_num - start_pin_num + 1));
 
     if (pins == NULL) {
         error(CODE_ALLOC_FAIL, "failed to alloc %i snx4595 pins", (end_pin_num - start_pin_num + 1));

@@ -6,7 +6,7 @@
 
 array_t *array_create(array_create_args_t *args) {
     if (args->mem == NULL) {
-        args->mem = &mem;
+        args->mem = mem;
     }
     array_t *array = args->mem->alloc(sizeof(array_t));
     if (array == NULL) {

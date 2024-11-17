@@ -132,7 +132,7 @@ bytes_t *rand_bytes(len_t min, len_t max) {
     if_try(hal_rand_bytes(bytes->buf, bytes->size)) {
         return bytes;
     } else {
-        mem.try_free(bytes);
+        mem->try_free(bytes);
         return NULL;
     }
 }

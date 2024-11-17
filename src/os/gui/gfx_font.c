@@ -9,7 +9,7 @@
 
 font_t *gfx_font_mono_oblique_12pt_7b() {
     
-    gfx_glyph_t *glyphs = mem.alloc(sizeof(gfx_glyph_t) * 95);
+    gfx_glyph_t *glyphs = mem->alloc(sizeof(gfx_glyph_t) * 95);
     // sleep_us(100);
     glyphs = (gfx_glyph_t[]){ 
         (gfx_glyph_t){ 0, 0, 0, 14, 0, 1 },        // 0x20 ' '
@@ -111,7 +111,7 @@ font_t *gfx_font_mono_oblique_12pt_7b() {
     sleep_us(100);
 
 
-    uint8_t *bmp = mem.alloc(sizeof(uint8_t) * 1707);
+    uint8_t *bmp = mem->alloc(sizeof(uint8_t) * 1707);
     sleep_us(100);
     bmp = (uint8_t[]){
         0x11, 0x11, 0x12, 0x22, 0x22, 0x00, 0x0E, 0xE0, 0xE7, 0xE7, 0xC6, 0xC6,
@@ -261,7 +261,7 @@ font_t *gfx_font_mono_oblique_12pt_7b() {
     sleep_us(100);
 
 
-    gfx_font_t *gfx = mem.alloc(sizeof(gfx_font_t));
+    gfx_font_t *gfx = mem->alloc(sizeof(gfx_font_t));
     gfx->bitmap = bmp;
     gfx->glyph = glyphs;
     gfx->first = 0x20; 
@@ -269,7 +269,7 @@ font_t *gfx_font_mono_oblique_12pt_7b() {
     gfx->yadvance = 24;
     gfx->subset = NULL;
 
-    font_t *font = mem.alloc(sizeof(font_t));
+    font_t *font = mem->alloc(sizeof(font_t));
     font->font_type = FONT_TYPE_GFX_GLYPH;
     font->can_scale = font_caps_false;
     font->draw_char = gfx_font_draw_char;

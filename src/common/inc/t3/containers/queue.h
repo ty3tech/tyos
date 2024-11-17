@@ -19,7 +19,7 @@ typedef struct {
     log_config_t *log_config;
 } queue_create_args_t;
 
-#define QUEUE_CREATE_ARGS_DEF() {{0}, 0, true, &mem, NULL}
+#define QUEUE_CREATE_ARGS_DEF() {{0}, 0, true, mem, NULL}
 
 
 extern code_t queue_init(queue_t *self, queue_create_args_t *args);

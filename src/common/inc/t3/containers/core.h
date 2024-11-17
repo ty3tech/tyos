@@ -114,7 +114,7 @@ typedef struct {
     log_config_t *log_config;
 } container_create_args_t;
 
-#define CONTAINER_CREATE_ARGS_DEF() {{0}, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, &mem, NULL}
+#define CONTAINER_CREATE_ARGS_DEF() {{0}, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, mem, NULL}
 
 extern int container_init(container_t *self, container_create_args_t *args);
 // TODO: hide thee funcions? they should only be used on init?

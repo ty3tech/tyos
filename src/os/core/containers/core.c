@@ -45,7 +45,7 @@ int container_init(container_t *self, container_create_args_t *args) {
     self->flags = 0;
     self->items = NULL;
     idgen_init(&self->idgen, 1);
-    self->mem = args->mem == NULL ? &mem : args->mem;
+    self->mem = args->mem == NULL ? mem : args->mem;
     set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, args->auto_expand);
 
     if (args->log_config != NULL) {
@@ -144,7 +144,7 @@ int container_prealloc_values(container_t *self, bool overwrite_existing) {
             }
 
             if (count > 0) {
-                void *init_values = mem.alloc0(item_size * count);
+                void *init_values = mem->alloc0(item_size * count);
                 count = 0;
                 for (len_t i = 0; i < self->capacity; i++) {
                     if (self->items[i].value == NULL) {
@@ -203,7 +203,7 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
     if (new_capacity == 0) {
         if (self->items != NULL) {
             container_debug("%s: disposing %u items", debug_name_get(self), self->capacity);
-            mem.free(self->items);
+            mem->free(self->items);
             self->items = NULL;
             self->capacity = 0;
             return CODE_SUCCESS;
@@ -253,8 +253,8 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
 
         if (new_items != NULL) {
             // TODO: is this necessary? realloc should already have shrunk the array in place?
-            // mem.cpy(new_items, self->items, new_capacity * self->item_size);
-            // mem.free(self->items);
+            // mem->cpy(new_items, self->items, new_capacity * self->item_size);
+            // mem->free(self->items);
             self->items = new_items;
             self->capacity = new_capacity;
 

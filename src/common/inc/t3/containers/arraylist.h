@@ -21,7 +21,7 @@ typedef struct {
     log_config_t *log_config;
 } arraylist_create_args_t;
 
-#define ARRAYLIST_CREATE_ARGS_DEF() ((arraylist_create_args_t){{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, &mem, NULL})
+#define ARRAYLIST_CREATE_ARGS_DEF() ((arraylist_create_args_t){{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, mem, NULL})
 
 
 

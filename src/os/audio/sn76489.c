@@ -84,7 +84,7 @@ static code_t __sn76489_player_update(audio_player_t *player) {
 }
 
 sound_t *__sn76489_sound_create(audio_impl_t *audio) {
-    sound_t *sound = (sound_t*)mem.alloc(sizeof(sound_t));
+    sound_t *sound = (sound_t*)mem->alloc(sizeof(sound_t));
     try(__sn76489_sound_init(audio, sound));
     return sound;
 }

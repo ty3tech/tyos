@@ -399,7 +399,7 @@ code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
 void *__on_dispose_ap_results(event_t *event, void *sender, void *args, void *state) {
     wifi_ap_array_t *ap_results = (wifi_ap_array_t*)args;
     wifi_ap_array_dispose(ap_results);
-    mem.free(ap_results);
+    mem->free(ap_results);
     return NULL;
 }
 
@@ -425,7 +425,7 @@ static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, voi
             args.item_type.size_hint = sizeof(wifi_access_point_t);
             args.item_init.prealloc = true;
             wifi_ap_array_t *ap_results = wifi_ap_array_create(&args);
-            // wifi_access_point_t *ap_results = mem.calloc(count, sizeof(wifi_access_point_t));
+            // wifi_access_point_t *ap_results = mem->calloc(count, sizeof(wifi_access_point_t));
 
             for (int i = 0; i < count; i++) {
                 if (scanner->state != WIFI_AP_SCAN_STATE_SCANNING) {
@@ -690,11 +690,11 @@ code_t hal_http_client_send(http_client_t *client) {
     client->rsp.content_len = esp_http_client_get_content_length(client->impl);
 
     if (values != NULL) {
-        mem.free(values);
+        mem->free(values);
     }
 
     if (data != NULL) {
-        mem.free(data);
+        mem->free(data);
     }
 
     debug("http response finished: status=%i, content_len=%li", client->rsp.status_code, client->rsp.content_len);

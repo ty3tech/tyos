@@ -626,7 +626,7 @@ linked_item_t *linklist_insert_after(linklist_t *self, linked_item_t *after_item
 
 linklist_t *linklist_create(linklist_create_args_t *args) {
     if (args->mem == NULL) {
-        args->mem = &mem;
+        args->mem = mem;
     }
     linklist_t *self = args->mem->alloc0(sizeof(linklist_t));
     if (self != NULL) {
@@ -723,7 +723,7 @@ void *linklist_dequeue(linklist_t *self, item_flags_tr *out_flags) {
         container_error(CODE_INVALID_STATE, "%s: failed to remove tail item", debug_name_get(&self->base));
         return NULL;
     } 
-    
+
     void *value = item->base.value;
     if (out_flags != NULL) {
         *out_flags = item->base.flags;
@@ -797,7 +797,7 @@ void linklist_dispose(linklist_t *self) {
     // while (item!= NULL) {
     //     // TODO: linked_item_dispose? base_item_dispose?
     //     linked_item_t *next = item->next;
-    //     mem.free(item);
+    //     mem->free(item);
     //     item = next;
     // }
     self->base.mem->free(self);

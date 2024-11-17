@@ -464,7 +464,7 @@ static byte_t *__st7735_get_init_args(display_t *display) {
 
     __st7735_set_rotation(self, display->rotation, false);
 
-    byte_t *out_args = mem.alloc(sizeof(byte_t) * 1);
+    byte_t *out_args = mem->alloc(sizeof(byte_t) * 1);
     out_args[0] = __st7735_madctl_to_reg(self->madctl);
     return out_args;
 }
@@ -473,7 +473,7 @@ static byte_t *__st7735_get_init_args(display_t *display) {
 code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *rst, 
     io_pin_t *blk, display_rotation_t rot, size2_t *resolution) {
     // TODO: make impl an arg so we don't alloc here?
-    st7735_t *self = mem.alloc(sizeof(st7735_t));
+    st7735_t *self = mem->alloc(sizeof(st7735_t));
     self->madctl = __st7735_madctl_from_reg(0b00000000);
 
     if (self == NULL) {
@@ -525,7 +525,7 @@ void st7735_dispose(st7735_t *self) {
 #if HAL_CAPS(PWM_OUT)
     if (self->backlight_pwm != NULL) {
         pwmout_dispose(self->backlight_pwm);
-        mem.free(self->backlight_pwm);
+        mem->free(self->backlight_pwm);
         self->backlight_pwm = NULL;
     }
 #endif

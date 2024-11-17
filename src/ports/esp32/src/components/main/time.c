@@ -61,7 +61,7 @@ void hal_wait_ticks(ticks_t us) {
 
 void hal_async_alarm_init(async_alarm_t *alarm) {
     esp_timer_handle_t timer;
-    t3_esp32_async_alarm_t *alarm_impl = mem.alloc(sizeof(t3_esp32_async_alarm_t));
+    t3_esp32_async_alarm_t *alarm_impl = mem->alloc(sizeof(t3_esp32_async_alarm_t));
     alarm_impl->alarm = alarm;
     alarm_impl->timer = timer;
     const esp_timer_create_args_t config = {
@@ -99,6 +99,6 @@ void hal_async_alarm_dispose(struct __async_alarm *alarm) {
         hal_async_alarm_cancel(alarm);
     }
     try_raise(esp_timer_delete(alarm_impl->timer));
-    mem.free(alarm_impl);
+    mem->free(alarm_impl);
     alarm->impl = NULL;
 }

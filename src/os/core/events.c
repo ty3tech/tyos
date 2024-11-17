@@ -12,7 +12,7 @@ typed_pool_impl(event, queued_event);
 void queued_event_dispose_args(queued_event_t *qe) {
     if (qe != NULL && qe->args != NULL) {
         // TODO: try_free?
-        mem.free(qe->args);
+        mem->free(qe->args);
     }
 }
 
@@ -38,9 +38,9 @@ code_t event_subscribe(event_t *event, event_callback_t callback, void *state) {
     }
 
     if (event->subscriptions == NULL) {
-        event->subscriptions = mem.alloc(sizeof(event_subscription_t));
+        event->subscriptions = mem->alloc(sizeof(event_subscription_t));
     } else {
-        event->subscriptions = mem.realloc(event->subscriptions, sizeof(event_subscription_t) * (event->subscriber_count + 1));
+        event->subscriptions = mem->realloc(event->subscriptions, sizeof(event_subscription_t) * (event->subscriber_count + 1));
     }
     event->subscriptions[event->subscriber_count].callback = callback;
     event->subscriptions[event->subscriber_count].state = state;

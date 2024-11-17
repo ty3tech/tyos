@@ -731,7 +731,7 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
     
     gui_element_init(&self->base, &params->base);
     self->text_prop = params->text_prop;
-    mem.set(self->text_buf, 0, GUI_LABEL_TEXT_MAX);
+    mem->set(self->text_buf, 0, GUI_LABEL_TEXT_MAX);
 
     if (params->text_prop) {
         if (params->text) {

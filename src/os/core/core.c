@@ -96,7 +96,7 @@ str_t strl(char_t *text, str_len_t len, bool copy_text) {
     char_t *null_term = memchr(text, '\0', TEXT_LEN);
 
     if (copy_text) {
-        result.text = mem.alloc(len + 1);
+        result.text = mem->alloc(len + 1);
         strlcpy(result.text, text, len);
         if (null_term == NULL) {
             result.text[len] = '\0';
@@ -158,12 +158,12 @@ str_t str(char_t *text, bool copy_text) {
 
     if (copy_text) {
         if (null_term == NULL) {
-            result.text = mem.alloc(TEXT_LEN);
+            result.text = mem->alloc(TEXT_LEN);
             strlcpy(result.text, text, TEXT_LEN - 1);
             result.text[TEXT_LEN - 1] = '\0';
             result.len = TEXT_LEN - 1;
         } else {
-            result.text = mem.alloc(null_term - text + 1);
+            result.text = mem->alloc(null_term - text + 1);
             strncpy(result.text, text, null_term - text);
             result.text[null_term - text] = '\0';
             result.len = null_term - text;
@@ -231,7 +231,7 @@ char_t *strclone(char_t *src) {
 
     len_t len = strnlen(src, 0xfe) + 1;
 
-    char_t *dest = mem.alloc(len);
+    char_t *dest = mem->alloc(len);
     strncpy(dest, src, len - 1);
     dest[len - 1] = '\0';
     return dest;   
@@ -246,7 +246,7 @@ char_t *strlclone(char_t *src, len_t len) {
         return strclone(src);
     }
 
-    char_t *dest = mem.alloc(len + 1);
+    char_t *dest = mem->alloc(len + 1);
     strncpy(dest, src, len);
     dest[len] = '\0';
     return dest;   

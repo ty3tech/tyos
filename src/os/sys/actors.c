@@ -284,7 +284,7 @@ static void __init_actors() {
     // along-side the base item struct? this would allow us to avoid the need for a separate
     // list of objects to use as values for the list items.
     // maybe dynamically using runtime_info?
-    __messages = mem.alloc(ACTOR_MSG_SIZE * INIT_MSG_COUNT);
+    __messages = mem->alloc(ACTOR_MSG_SIZE * INIT_MSG_COUNT);
     pool_init(&__msg_pool, INIT_MSG_COUNT);
     for (i = 0; i < __msg_pool.base.count; i++) {
         actor_msg_t *msg = &__messages[i];

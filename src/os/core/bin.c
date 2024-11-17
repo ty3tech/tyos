@@ -410,8 +410,8 @@ ibuf_t *ibuf_alloc(size_t len, datatype_t datatype) {
         // return null?
         return NULL;
     }
-    ibuf_t *bytes = mem.alloc(sizeof(ibuf_t));
-    ibuf_init(bytes, mem.alloc0(sizeof(byte_t) * len), len, datatype, true);
+    ibuf_t *bytes = mem->alloc(sizeof(ibuf_t));
+    ibuf_init(bytes, mem->alloc0(sizeof(byte_t) * len), len, datatype, true);
     return bytes;
 }
 
@@ -436,7 +436,7 @@ code_t ibuf_resize(ibuf_t *self, len_t new_len) {
     }
 
     if (self->allocd) {
-        void *new_buf = mem.realloc(self->buf, new_len);
+        void *new_buf = mem->realloc(self->buf, new_len);
         if (new_buf != NULL) {
             self->buf = new_buf;
             self->size = new_len;
@@ -444,7 +444,7 @@ code_t ibuf_resize(ibuf_t *self, len_t new_len) {
         }
     } else {
         // TODO: need to alloc a new buffer and copy the data over
-        void *new_buf = mem.alloc(new_len);
+        void *new_buf = mem->alloc(new_len);
         if (new_buf != NULL) {
             memcpy(new_buf, self->buf, self->size);
             self->buf = new_buf;
@@ -482,7 +482,7 @@ len_t ibuf_copy(ibuf_t *dest, ibuf_t *src, len_t start, len_t end) {
     if (len > 0) {
         // ibuf_t *slice = talloc(sizeof(ibuf_t));
         dest->size = len;
-        dest->buf = mem.alloc(len);
+        dest->buf = mem->alloc(len);
         dest->allocd = true;
         memcpy(dest->buf, src->buf + start, len);
         return len;
@@ -531,12 +531,12 @@ void ibuf_dispose(void *impl) {
 
     if (self->allocd) {
         self->allocd = false;
-        mem.free(self->buf);
+        mem->free(self->buf);
     } else {
         error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
     }
     self->buf = NULL;
-    mem.free(self);
+    mem->free(self);
 }
 
 
@@ -553,8 +553,8 @@ bytes_t *bytes_alloc(size_t len) {
         // return null?
         return NULL;
     }
-    bytes_t *bytes = mem.alloc(sizeof(bytes_t));
-    bytes_init(bytes, mem.alloc0(sizeof(byte_t) * len), len, true);
+    bytes_t *bytes = mem->alloc(sizeof(bytes_t));
+    bytes_init(bytes, mem->alloc0(sizeof(byte_t) * len), len, true);
     return bytes;
 }
 
@@ -697,8 +697,8 @@ blob_t *blob_alloc(size_t len) {
         // return null?
         return NULL;
     }
-    blob_t *blob = mem.alloc(sizeof(blob_t));
-    blob_init(blob, mem.alloc0(sizeof(char) * len), len, true);
+    blob_t *blob = mem->alloc(sizeof(blob_t));
+    blob_init(blob, mem->alloc0(sizeof(char) * len), len, true);
     return blob;
 }
 
@@ -818,7 +818,7 @@ void blob_dispose(void *impl) {
 
     if (self->allocd) {
         self->allocd = false;
-        if (!mem.try_free(self->buf)) {
+        if (!mem->try_free(self->buf)) {
             error(CODE_FREE_FAIL, "blob %p: buf:%p was not allocated", self, self->buf);
         }
     } else {

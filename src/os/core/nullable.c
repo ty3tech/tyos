@@ -4,14 +4,14 @@
 
 void nullable_clear(void *nullable, datatype_t datatype) {
     len_t size = datatype_get_size(datatype, 1, NULL);
-    mem.set(nullable + (sizeof(bool)), 0, size);
+    mem->set(nullable + (sizeof(bool)), 0, size);
     ((nullable_t *)nullable)->has_value = false;
 }
 
 void nullable_set(void *nullable, datatype_t datatype, int64_t value) {
     // allows NULL to be a valid value, use clear to unset
     len_t size = datatype_get_size(datatype, 1, &value);
-    mem.cpy(nullable + 2, &value, size);
+    mem->cpy(nullable + 2, &value, size);
     ((nullable_t *)nullable)->has_value = true;
 }
 

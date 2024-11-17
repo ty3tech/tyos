@@ -9,7 +9,7 @@
 
 
 snx4_gpio_t *snx4_gpio_create(gpio_ctrl_t *self, struct __snx4165 *snx4165, struct __snx4595 *snx4595, io_pin_t *pins) {
-    snx4_gpio_t *snx4 = mem.alloc0(sizeof(snx4_gpio_t));
+    snx4_gpio_t *snx4 = mem->alloc0(sizeof(snx4_gpio_t));
     snx4->snx4165 = snx4165;
     snx4->snx4595 = snx4595;
     snx4_gpio_init(snx4, pins);

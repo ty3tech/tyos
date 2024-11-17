@@ -635,22 +635,10 @@ const allocator_t alloc_os = {
 
 // TODO: should just be a copy of alloc_os...
 // allocator_t *mem = (allocator_t*)&alloc_os;
-allocator_t mem = {
-    .alloc = talloc,
-    .alloc0 = __os_alloc0,
-    .free = tfree,
-    .try_free = try_free,
-    .realloc = trealloc,
-    .realloc0 = __os_realloc0,
-    .calloc = tcalloc,
-    .strdup = tstrdup,
-    .cpy = __os_memcpy,
-    .set = __os_memset,
-    .move = __os_memmove
-};
+const allocator_t *mem = &alloc_os;
 
 void mem_set_def_allocator(const allocator_t *allocator) {
-    mem = *allocator;
+    mem = allocator;
 }
 
 

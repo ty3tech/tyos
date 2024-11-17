@@ -39,14 +39,14 @@ hashtable_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
 hashtable_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
 
-
+// TODO: mage this a macro like other container create configs
 void hashtable_config_init(hashtable_config_t *self) {
     self->key_type = HASHTABLE_KEY_PTR;
     self->key_strategy = HASHTABLE_KEY_STRATEGY_LINEAR_PROBE;
     self->key_comparer = NULL;
     self->key_hasher = HASHTABLE_DEF_HASH_FN;
     self->impl_flags = HASHTABLE_DEF_FLAGS;
-    self->mem = &mem;
+    self->mem = mem;
     self->flags = HASHTABLE_FLAG_NONE;
     self->size_hint = 0;
 }

@@ -105,7 +105,7 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
             break;
         }
     }
-    
+
     if (terminate) {
         if (!stream->can_write(stream)) {
             result = CODE_STREAM_NOT_WRITABLE;
@@ -142,7 +142,7 @@ WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     bool reallocd = false;
     code_t ret = CODE_SUCCESS;
     while (stream->can_read(stream)) {
-        void *new_data = mem.realloc(data, size + 1);
+        void *new_data = mem->realloc(data, size + 1);
         if (new_data == NULL) {
             if (reallocd) {
                 tfree(data);

@@ -141,10 +141,10 @@ static void __dispose(void *impl) {
 
         if (prop != NULL) {
             len_t size = datatype_get_size(prop->datatype, self->len, self->pvalue) * self->len;
-            mem.free(self->pvalue);
+            mem->free(self->pvalue);
         } else {
             // best guess at size?
-            mem.free(self->pvalue);
+            mem->free(self->pvalue);
         }
     }
 }

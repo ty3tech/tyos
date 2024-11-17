@@ -487,7 +487,7 @@ len_t os_clear_timed_funcs() {
 
     while(func != NULL) {
         next = func->next;
-        mem.free(func);
+        mem->free(func);
         func = next;
         count++;
     }
@@ -495,7 +495,7 @@ len_t os_clear_timed_funcs() {
 }
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {
-    timed_func_t *tf = mem.alloc(sizeof(timed_func_t));
+    timed_func_t *tf = mem->alloc(sizeof(timed_func_t));
     tf->id = idgen_next(&__timed_func_idgen);
     tf->func = func;
     tf->target_ticks = sys.clk.ticks + target_ticks;
@@ -526,7 +526,7 @@ code_t os_stop_timed_func(id32_t func_id) {
                 warn("timed function with id %u not removed", tf->id);
             }
 
-            mem.free(tf);
+            mem->free(tf);
             return CODE_SUCCESS;
         } else {
             prev = tf;
@@ -556,7 +556,7 @@ static void __exec_timed_funcs(frame_t frame) {
             } else {
                 __remove_timed_func(__exec_func);
 
-                mem.free(__exec_func);
+                mem->free(__exec_func);
             }
 
             __exec_func = NULL;
@@ -594,7 +594,7 @@ static void __exec_frame_funcs(frame_t frame) {
                 prev->next = ff->next;
             }
 
-            mem.free(ff);
+            mem->free(ff);
             ff = prev == NULL ? frame_funcs : prev->next;
         } else {
             prev = ff;
@@ -610,7 +610,7 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
         func(state);
         return CODE_SUCCESS;
     } else {
-        frame_func_t *new_ff = mem.alloc(sizeof(frame_func_t));
+        frame_func_t *new_ff = mem->alloc(sizeof(frame_func_t));
         new_ff->func = func;
         new_ff->target_frame = target_frame;
         new_ff->state = state;

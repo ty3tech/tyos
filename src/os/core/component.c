@@ -3,7 +3,7 @@
 
 
 component_log_t *component_log_create(void *source, char *source_name, log_config_t *config) {
-    component_log_t *log = mem.alloc0(sizeof(component_log_t));
+    component_log_t *log = mem->alloc0(sizeof(component_log_t));
     component_log_init(log, source, source_name, config);
     return log;
 }

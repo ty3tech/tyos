@@ -23,7 +23,7 @@ typedef struct {
     log_config_t *log_config;
 } array_create_args_t;
 
-#define ARRAY_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, &mem, NULL}
+#define ARRAY_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, mem, NULL}
 
 
 extern array_t *array_alloc(len_t item_size, len_t item_count);
@@ -66,7 +66,7 @@ void _name##_array_dispose(_name##_array_t *self);
 #define typed_array_impl(_name, _type) \
 _name##_array_t *_name##_array_create(array_create_args_t *args) { \
     if (args->mem == NULL) {\
-        args->mem = &mem;\
+        args->mem = mem;\
     }\
     _name##_array_t *self = args->mem->alloc(sizeof(_name##_array_t)); \
     if (self == NULL) { \

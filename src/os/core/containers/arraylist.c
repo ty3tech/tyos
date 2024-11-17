@@ -10,7 +10,7 @@
 
 arraylist_t *arraylist_create(arraylist_create_args_t *args) {
     if (args->mem == NULL) {
-        args->mem = &mem;
+        args->mem = mem;
     }
     arraylist_t *self = (arraylist_t*)args->mem->alloc(sizeof(arraylist_t));
     if (self == NULL) {

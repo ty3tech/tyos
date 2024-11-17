@@ -49,7 +49,7 @@ typedef struct __hashtable_config {
     hashtable_key_hasher_t key_hasher;
     flags8_t impl_flags;
     len_t size_hint;
-    allocator_t *mem;
+    const allocator_t *mem;
     flags8_t flags;
 } hashtable_config_t;
 

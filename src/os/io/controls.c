@@ -23,7 +23,7 @@ void ctrl_mgr_init(board_t *board, bool enable_irq) {
     ctrl_mgr.nirq_reg = 0;
     ctrl_mgr.irq_enabled = enable_irq;
     if (enable_irq) {
-        ctrl_mgr.irq_reg = mem.alloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
+        ctrl_mgr.irq_reg = mem->alloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
     } else {
         ctrl_mgr.irq_reg = NULL;
     }
@@ -39,7 +39,7 @@ void ctrl_mgr_update(stopwatch_t *clock) {
 
 void __ctrl_reg(ctrl_t *ctrl) {
     ctrl->id = __next_id++; // TODO: could we use __next_id as the count of controls too? what if ctrls get disposed?
-    ctrl_mgr.ctrls = mem.realloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * (ctrl_mgr.nctrls + 1));
+    ctrl_mgr.ctrls = mem->realloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * (ctrl_mgr.nctrls + 1));
 
     // if (ctrl_mgr.ctrls == NULL) {
     //     ctrl_mgr.ctrls = talloc(sizeof(ctrl_t*));

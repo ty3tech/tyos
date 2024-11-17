@@ -122,7 +122,7 @@ code_t load_registered_modules(sys_t *sys) {
         error(CODE_INVALID_STATE, "%u modules registered, expected %u", __modreg->count, REGISTERED_MODULES_COUNT);
     }
     
-    sys->modules = mem.alloc(sizeof(module_t*) * __modreg->count);
+    sys->modules = mem->alloc(sizeof(module_t*) * __modreg->count);
     arraylist_foreach(__modreg, __load_module, sys);
 
     debug("successfully loaded %u modules", __loaded_mod_count);

@@ -382,7 +382,7 @@ static void __init_def_log() {
     pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
     debug_name_set(&pool_args, "ansi_style_pool");
     pool_args.init_capacity = 4;
-    pool_args.mem = &alloc_os;
+    pool_args.mem = mem;
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(ansi_style_t) };
     pool_args.item_init.prealloc = true;
     log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
@@ -412,7 +412,7 @@ __initializer__(logging,
 
 log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args) {
     if (log->config == NULL) {
-        log->config = mem.alloc0(sizeof(log_config_t));
+        log->config = mem->alloc0(sizeof(log_config_t));
     }
     
     log->config->threshold = args->threshold;

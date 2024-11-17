@@ -44,7 +44,7 @@ typedef struct {
     log_config_t *log_config;
 } linklist_create_args_t;
 
-#define LINKLIST_CREATE_ARGS_DEF() {{0}, 0, true, LINKLIST_TYPE_NORMAL, &mem, NULL}
+#define LINKLIST_CREATE_ARGS_DEF() {{0}, 0, true, LINKLIST_TYPE_NORMAL, mem, NULL}
 
 
 extern linklist_t *linklist_create(linklist_create_args_t *args);

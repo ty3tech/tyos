@@ -621,35 +621,35 @@ shape_t shape_clone(shape_t *shape) {
     
     switch (shape->type){
         case SHAPE_CIRCLE:
-            copy.data = mem.alloc(sizeof(circle2_t));
+            copy.data = mem->alloc(sizeof(circle2_t));
             *(circle2_t *)copy.data = *(circle2_t *)shape->data;
             break;
         case SHAPE_BOUNDS:
-            copy.data = mem.alloc(sizeof(bounds2_t));
+            copy.data = mem->alloc(sizeof(bounds2_t));
             *(bounds2_t *)copy.data = *(bounds2_t *)shape->data;
             break;
         case SHAPE_LINE:
-            copy.data = mem.alloc(sizeof(line2_t));
+            copy.data = mem->alloc(sizeof(line2_t));
             *(line2_t *)copy.data = *(line2_t *)shape->data;
             break;
         case SHAPE_POLYGON:
-            copy.data = mem.alloc(sizeof(polygon2_t));
+            copy.data = mem->alloc(sizeof(polygon2_t));
             *(polygon2_t *)copy.data = *(polygon2_t *)shape->data;
             break;
         case SHAPE_RECT:
-            copy.data = mem.alloc(sizeof(rect2_t));
+            copy.data = mem->alloc(sizeof(rect2_t));
             *(rect2_t *)copy.data = *(rect2_t *)shape->data;
             break;
         case SHAPE_ROUND_RECT:
-            copy.data = mem.alloc(sizeof(round_rect2_t));
+            copy.data = mem->alloc(sizeof(round_rect2_t));
             *(round_rect2_t *)copy.data = *(round_rect2_t *)shape->data;
             break;
         case SHAPE_SQUARE:
-            copy.data = mem.alloc(sizeof(square2_t));
+            copy.data = mem->alloc(sizeof(square2_t));
             *(square2_t *)copy.data = *(square2_t *)shape->data;
             break;
         case SHAPE_TRIANGLE:
-            copy.data = mem.alloc(sizeof(triangle2_t));
+            copy.data = mem->alloc(sizeof(triangle2_t));
             *(triangle2_t *)copy.data = *(triangle2_t *)shape->data;
             break;
         default:

@@ -408,7 +408,7 @@ void syscomm_init(syscomm_t *comm) {
         syscomm_msg_def_t *def = hashtable_get(&__syscomm_msg_reg, keys[i]);
         debug("syscomm msg def: type=%i, name=%s", *def->msg_type, def->name);
     }
-    mem.free(keys);
+    mem->free(keys);
 }
 
 static void *__on_syscomm_stream_rx(event_t *event, void *sender, void *args, void *state) {

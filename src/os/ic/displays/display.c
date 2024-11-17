@@ -196,7 +196,7 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
     display_bus_run_seq(&self->bus, driver->init_seq, init_args);
 
     if (init_args != NULL && free_args) {
-        mem.try_free(init_args);
+        mem->try_free(init_args);
         init_args = NULL;
     }
 }

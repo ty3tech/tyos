@@ -541,11 +541,11 @@ static code_t __serializer_read_available(serializer_t *self) {
                                 len = 0xfe;
                             }
                             // zero-out field and add null terminator
-                            // *(char**)cur_field->pvalue = mem.alloc0(len + 1);
-                            // char *str = mem.alloc0(len + 1);
+                            // *(char**)cur_field->pvalue = mem->alloc0(len + 1);
+                            // char *str = mem->alloc0(len + 1);
                             // pvalue is a char** so we need to dereference it to get the char*
-                            cur_field->pvalue = mem.alloc0(len + 1);
-                            // *((char**)cur_field->pvalue) = mem.alloc0(len + 1);
+                            cur_field->pvalue = mem->alloc0(len + 1);
+                            // *((char**)cur_field->pvalue) = mem->alloc0(len + 1);
                             // cur_field->pvalue = *((char**)cur_field->pvalue);
                             // cur_field->pvalue = *(char**)cur_field->pvalue;
                             
