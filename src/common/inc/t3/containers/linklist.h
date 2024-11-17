@@ -1,5 +1,6 @@
 #pragma once
 
+
 #include "t3_common.h"
 #include "t3/containers/core.h"
 
@@ -40,9 +41,10 @@ typedef struct {
     bool auto_expand;
     linklist_type_t type;
     const allocator_t *mem;
+    log_config_t *log_config;
 } linklist_create_args_t;
 
-#define LINKLIST_CREATE_ARGS_DEF() {{0}, 0, true, LINKLIST_TYPE_NORMAL, &mem}
+#define LINKLIST_CREATE_ARGS_DEF() {{0}, 0, true, LINKLIST_TYPE_NORMAL, &mem, NULL}
 
 
 extern linklist_t *linklist_create(linklist_create_args_t *args);

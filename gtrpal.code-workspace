@@ -134,7 +134,9 @@
 			"math.h": "c",
 			"stream.h": "c",
 			"stack.h": "c",
-			"stdarg.h": "c"
+			"stdarg.h": "c",
+			"mem.h": "c",
+			"component.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

@@ -2,7 +2,7 @@
 
 
 #include "t3/ic/displays/core.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
 #include "t3/io/i2c.h"

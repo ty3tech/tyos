@@ -2,7 +2,7 @@
 
 #include "t3/net/core.h"
 #include "t3/net/tcp.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 
 
 #if OS_CAPS(NET_WIFI_CLIENT)

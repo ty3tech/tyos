@@ -28,6 +28,7 @@ code_t array_init(array_t *self, array_create_args_t *args) {
     base_args.item_size = ARRAY_ITEM_SIZE;
     base_args.auto_expand = false;
     base_args.mem = args->mem;
+    base_args.log_config = args->log_config;
 
     int result = container_init(&self->base, &base_args);
     // TODO: does count reflect the capacity of the array? or the number if items that have been set??
@@ -36,7 +37,7 @@ code_t array_init(array_t *self, array_create_args_t *args) {
     if (result >= 0) {
         self->count = result;
     } else {
-        return error(result, "failed to init array");
+        return container_error(result, "failed to init array");
     }
     
     return CODE_SUCCESS;
@@ -68,7 +69,7 @@ code_t array_set(array_t *self, len_t index, void *value) {
 code_t array_resize(array_t *self, len_t new_count) {
     code_t result = container_resize(&self->base, new_count);
     if (FAILURE) {
-        return error(result, "failed to resize array");
+        return container_error(result, "failed to resize array");
     } else {
         self->count = new_count;
         return CODE_SUCCESS;

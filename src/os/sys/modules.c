@@ -1,6 +1,6 @@
 #include "t3/sys/modules.h"
 #include "t3/sys/os.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/containers/arraylist.h"
 
 

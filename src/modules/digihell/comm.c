@@ -1,5 +1,5 @@
 #include "t3/modules/digihell/module.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 
 #define CONTROL_COUNT 4
 

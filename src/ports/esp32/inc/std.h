@@ -5,3 +5,4 @@
 #include <string.h>
 #include <setjmp.h>
 #include <stdbool.h>
+#include <stdarg.h>

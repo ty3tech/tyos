@@ -1,6 +1,6 @@
 #include "t3/props.h"
-#include "t3/log.h"
-#include "t3/containers/hashtable.h"
+#include "t3/core/log.h"
+#include "t3/core/containers/hashtable.h"
 
 
 #if OS_CAPS(CORE_PROPS)

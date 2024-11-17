@@ -1,6 +1,6 @@
 #include "t3/io/sensors.h"
 #include "t3/sys/os.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 #if OS_CAPS(IO_SENSORS)

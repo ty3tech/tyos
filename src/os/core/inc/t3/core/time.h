@@ -2,6 +2,7 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/time.h"
 #include "t3/hal/time.h"
 
 

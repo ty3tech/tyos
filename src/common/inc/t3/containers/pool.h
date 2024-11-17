@@ -27,10 +27,11 @@ typedef struct {
     bool auto_expand;
     bool preserve_returned_values;
     allocator_t *mem;
+    log_config_t *log_config;
 } pool_create_args_t;
 
-#define POOL_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, true, false, &mem};
-#define TYPED_POOL_CREATE_ARGS_DEF(_type) {{0}, {0}, {DATATYPE_OBJECT, sizeof(_type)}, 0, true, false, &mem};
+#define POOL_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, true, true, &mem, NULL};
+#define TYPED_POOL_CREATE_ARGS_DEF(_type) {{0}, {0}, {DATATYPE_OBJECT, sizeof(_type)}, 0, true, true, &mem, NULL};
 
 
 extern code_t pool_init(pool_t *self, pool_create_args_t *args);

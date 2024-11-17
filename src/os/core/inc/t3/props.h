@@ -1,7 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/bin.h"
+#include "t3/core/bin.h"
 #include "t3/serialization.h"
 #include "t3/runtime.h"
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/math.h"
 
 

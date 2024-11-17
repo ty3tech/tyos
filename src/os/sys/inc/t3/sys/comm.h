@@ -1,11 +1,11 @@
 #pragma once
 
 #include "ids.h"
-#include "t3/events.h"
-#include "t3/time.h"
+#include "t3/core/events.h"
+#include "t3/core/time.h"
 #include "t3/runtime.h"
 #include "t3/serialization.h"
-#include "t3/stream.h"
+#include "t3/core/stream.h"
 #include "t3/sys/core.h"
 #include "t3/sys/modules.h"
 

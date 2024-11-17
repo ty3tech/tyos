@@ -3,9 +3,9 @@
 #if CAPS(NET, WIFI)
 
 #include "t3/rp2/net.h"
-#include "t3/log.h"
-#include "t3/bin.h"
-#include "t3/time.h"
+#include "t3/core/log.h"
+#include "t3/core/bin.h"
+#include "t3/core/time.h"
 #include "t3/sys/os.h"
 #include "t3/net/wifi_scan.h"
 #include "t3/net/wifi_client.h"

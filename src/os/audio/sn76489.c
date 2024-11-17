@@ -2,7 +2,7 @@
 // https://github.com/allenhuffman/MusicSequencerTest/tree/master
 
 #include "t3/core.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/math.h"
 #include "t3/audio/sn76489.h"
 #include "t3/io/pwm.h"

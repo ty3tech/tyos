@@ -1,7 +1,7 @@
 #include "t3/avr/core.h"
 #include "t3/hal/io.h"
 #include "t3/io/pins.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include <avr/io.h>
 
 #include <avr/iom324p.h>

@@ -2,7 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/props.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 #include "t3/audio/core.h"
 #include "t3/audio/sound.h"
 

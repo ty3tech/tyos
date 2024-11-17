@@ -7,7 +7,7 @@
 #include "hardware/uart.h"
 #include "hardware/spi.h"
 #include "hardware/i2c.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/sys/os.h"
 
 

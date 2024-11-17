@@ -1,5 +1,5 @@
 #include "t3/gui/menu.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 menu_item_t *menu_item_create(char *title, menu_action_t action) {

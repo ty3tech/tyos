@@ -1,4 +1,5 @@
-#include "t3/stream.h"
+#include "t3/core/stream.h"
+#include "t3/core/events.h"
 
 
 id32_t STREAM_EVENT_READ = 0x0501;
@@ -64,19 +65,19 @@ WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
     return ret;
 }
 
-WEAK code_t stream_write_str(stream_t *stream, const char *str) {
-    return stream_write_strln(stream, str, -1, -1);
+WEAK code_t stream_write_str(stream_t *stream, const char *str, bool terminate) {
+    return stream_write_strln(stream, str, -1, -1, terminate);
 }
 
-WEAK code_t stream_write_strl(stream_t *stream, const char *str, len_t str_len) {
-    return stream_write_strln(stream, str, str_len, -1);
+WEAK code_t stream_write_strl(stream_t *stream, const char *str, len_t str_len, bool terminate) {
+    return stream_write_strln(stream, str, str_len, -1, terminate);
 }
 
-WEAK code_t stream_write_strn(stream_t *stream, const char *str, int max_len) {
-    return stream_write_strln(stream, str, -1, max_len);
+WEAK code_t stream_write_strn(stream_t *stream, const char *str, int max_len, bool terminate) {
+    return stream_write_strln(stream, str, -1, max_len, terminate);
 }
 
-WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int max_len) {
+WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int max_len, bool terminate) {
     code_t result = CODE_SUCCESS;
     if (str == NULL) {
         return CODE_NULL_REF;
@@ -86,7 +87,7 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
     while (*p != '\0') {
         // if str_len was passed in >= 0, then we should stop writing after max_len bytes
         // and return normally
-        if (p - str >= str_len) {
+        if (str_len > 0 && (p - str) >= str_len) {
             break;
         }
         // if max_len was passed in >= 0, then we should stop writing after max_len bytes
@@ -104,6 +105,15 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
             break;
         }
     }
+    
+    if (terminate) {
+        if (!stream->can_write(stream)) {
+            result = CODE_STREAM_NOT_WRITABLE;
+        } else {
+            result = stream->write_byte(stream, (void*)"\0");
+        }
+    }
+    
     return result;
 }
 

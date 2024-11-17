@@ -1,6 +1,6 @@
 #include "t3/ic/io/snx4165.h"
 #include "t3/io/board.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 #if OS_CAPS(IC_SNx4, IC_SNx4165)

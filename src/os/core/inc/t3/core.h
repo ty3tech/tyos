@@ -41,9 +41,6 @@ char_t *strclone(char_t *src);
 bool strempty(char_t *str);
 void str_dispose(str_t *str);
 
-void __print_allocs_summary();
-void mem_update_frame(frame_t frame);
-len_t mem_available();
-void mem_set_def_allocator(const allocator_t *allocator);
+
 
 void panic(char *msg, ...);

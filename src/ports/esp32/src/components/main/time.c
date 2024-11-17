@@ -5,7 +5,8 @@
 #include "driver/gptimer.h"
 #include "esp_timer.h"
 
-#include "t3/time.h"
+#include "t3/core/mem.h"
+#include "t3/core/time.h"
 #include "t3/hal/sys.h"
 #include "rom/ets_sys.h"
 

@@ -1,5 +1,5 @@
 #include "t3/net/wifi_client.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 
 
 #if OS_CAPS(NET_WIFI_CLIENT)

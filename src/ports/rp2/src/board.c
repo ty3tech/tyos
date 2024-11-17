@@ -1,6 +1,6 @@
 #include "t3/io/board.h"
 #include "t3/rp2/board.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 pico_board_t board_inst;

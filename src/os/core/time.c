@@ -1,8 +1,8 @@
 
 #include "t3_common.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/math.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/hal/time.h"
 
 #if HAL_CAPS(TIME)

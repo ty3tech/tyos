@@ -3,8 +3,8 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
-#include "t3/stream.h"
-#include "t3/time.h"
+#include "t3/core/stream.h"
+#include "t3/core/time.h"
 
 
 #if OS_CAPS(IO_RF)

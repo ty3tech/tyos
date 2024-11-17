@@ -1,7 +1,7 @@
 #include "t3/rp2/io.h"
 #include "t3/io/irq.h"
 #include "t3/sys/os.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 static bool __io_dir_convert(io_dir_t io_dir) {
     return io_dir == IO_DIR_OUT;

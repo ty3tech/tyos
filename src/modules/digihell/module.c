@@ -1,5 +1,5 @@
 #include "t3/modules/digihell/module.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 digihell_module_t mod = { 

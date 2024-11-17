@@ -10,7 +10,7 @@
 #include "t3/hal/net.h"
 #include "t3/net/http.h"
 #include "t3/net/wifi_scan.h"
-#include "t3/bin.h"
+#include "t3/core/bin.h"
 
 
 

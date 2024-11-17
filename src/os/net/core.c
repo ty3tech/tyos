@@ -1,5 +1,5 @@
 #include "t3/net/core.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include <ctype.h>
 
 

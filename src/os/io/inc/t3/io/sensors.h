@@ -2,7 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 
 
 #if OS_CAPS(IO_SENSORS)

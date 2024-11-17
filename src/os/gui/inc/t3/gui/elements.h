@@ -5,7 +5,7 @@
 #include "t3/props.h"
 #include "t3/math.h"
 #include "t3/math2d.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/nullable.h"
 #include "t3/gui/color.h"
 #include "t3/gui/canvas.h"

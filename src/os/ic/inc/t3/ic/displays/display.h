@@ -7,8 +7,8 @@
 
 
 #include "t3/ic/displays/core.h"
-#include "t3/stream.h"
-#include "t3/time.h"
+#include "t3/core/stream.h"
+#include "t3/core/time.h"
 #include "t3/ic/displays/display_bus.h"
 
 

@@ -1,6 +1,6 @@
 #include "t3/modules/tests/blink/module.h"
-#include "t3/time.h"
-#include "t3/log.h"
+#include "t3/core/time.h"
+#include "t3/core/log.h"
 #include "t3/io/board.h"
 #include "t3/sys/os.h"
 

@@ -1,6 +1,6 @@
 
 #include "t3/math.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include <stdarg.h>
 
 

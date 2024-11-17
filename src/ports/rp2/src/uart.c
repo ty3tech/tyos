@@ -4,9 +4,9 @@
 #include "t3/io/board.h"
 #include "t3/sys/os.h"
 #include "hardware/uart.h"
-#include "t3/stream.h"
-#include "t3/bin.h"
-#include "t3/time.h"
+#include "t3/core/stream.h"
+#include "t3/core/bin.h"
+#include "t3/core/time.h"
 
 #define UART_LOG_RX_TX 0
 

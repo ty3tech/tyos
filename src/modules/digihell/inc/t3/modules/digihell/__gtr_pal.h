@@ -1,10 +1,10 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/io/pins.h"
 #include "t3/io/controls.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/audio/spectrum.h"
 #include "t3/audio/sn76489.h"
 #include "t3/audio/freq_mon.h"

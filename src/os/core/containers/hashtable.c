@@ -3,7 +3,8 @@
 
 #include "t3_common.h"
 #include "t3/core.h"
-#include "t3/containers/hashtable.h"
+#include "t3/core/mem.h"
+#include "t3/core/containers/hashtable.h"
 
 
 // Hash table entry (slot may be filled or empty).

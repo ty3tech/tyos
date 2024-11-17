@@ -1,0 +1,91 @@
+#include "t3/component.h"
+#include "t3/core/log.h"
+
+
+component_log_t *component_log_create(void *source, char *source_name, log_config_t *config) {
+    component_log_t *log = mem.alloc0(sizeof(component_log_t));
+    component_log_init(log, source, source_name, config);
+    return log;
+}
+
+void component_log_init(component_log_t *log, void *source, char *source_name, log_config_t *config) {
+    log->source = source;
+    log->source_name = source_name;
+    log->config = *config;
+
+    log->config.prefix = source_name;
+}
+
+void component_log_indent(component_log_t *log, short indent_by) {
+    if (log != NULL) {
+        log_indent(&log->config, indent_by);
+    }
+}
+
+void component_log_indent_to(component_log_t *log, short indent_to) {
+    if (log != NULL) {
+        log_indent_to(&log->config, indent_to);
+    }
+}
+
+void component_log_write(component_log_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
+    if (log != NULL) {
+        log_write(NULL, &log->config, severity, code, msg, valist);
+    }
+}
+
+void component_debug(component_log_t *log, char *msg, ...) {
+    if (log != NULL) {
+        va_list valist;
+        va_start(valist, msg);
+        component_log_write(log, LOG_DEBUG, CODE_SUCCESS, msg, valist);
+        va_end(valist);
+    }
+}
+
+void component_verbose(component_log_t *log, char *msg, ...) {
+    if (log != NULL) {
+        va_list valist;
+        va_start(valist, msg);
+        component_log_write(log, LOG_VERBOSE, CODE_SUCCESS, msg, valist);
+        va_end(valist);    
+    }
+}
+
+void component_info(component_log_t *log, char *msg, ...) {
+    if (log != NULL) {
+        va_list valist;
+        va_start(valist, msg);
+        component_log_write(log, LOG_INFO, CODE_SUCCESS, msg, valist);
+        va_end(valist);
+    }
+}
+
+void component_warn(component_log_t *log, char *msg, ...) {
+    if (log != NULL) {
+        va_list valist;
+        va_start(valist, msg);
+        component_log_write(log, LOG_WARN, CODE_SUCCESS, msg, valist);
+        va_end(valist);
+    }
+}
+
+code_t component_error(component_log_t *log, code_t code, char *msg, ...) {
+    if (log != NULL) {
+        va_list valist;
+        va_start(valist, msg);
+        component_log_write(log, LOG_ERROR, code, msg, valist);
+        va_end(valist);
+    }
+    return code;
+}
+
+code_t component_fatal(component_log_t *log, code_t code, char *msg, ...) {
+    if (log != NULL) {
+        va_list valist;
+        va_start(valist, msg);
+        component_log_write(log, LOG_FATAL, code, msg, valist);
+        va_end(valist);
+    }
+    return code;
+}

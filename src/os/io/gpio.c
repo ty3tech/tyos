@@ -1,4 +1,5 @@
 #include "t3/io/gpio.h"
+#include "t3/core/mem.h"
 
 
 code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {

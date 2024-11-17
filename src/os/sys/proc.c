@@ -1,5 +1,5 @@
 #include "t3/sys/proc.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 static bool __handle_code(proc_t *proc, code_t code) {

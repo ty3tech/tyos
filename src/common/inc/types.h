@@ -325,36 +325,9 @@ typedef struct {
 
 
 // ******** STRUCTS ********
-typedef struct {
-    void *(*alloc)(len_t size);
-    void *(*alloc0)(len_t size);
-    void (*free)(void *ptr);
-    bool (*try_free)(void *ptr);
-    void *(*realloc)(void *ptr, len_t size);
-    void *(*realloc0)(void *ptr, len_t size);
-    void *(*calloc)(len_t count, len_t size);
-    void *(*cpy)(void *dest, const void *src, len_t len);
-    char *(*strdup)(const char *str);
-    void *(*move)(void *, const void *, len_t);
-    void *(*set) (void *, int, len_t);
-} allocator_t;
 
-// TODO: different name for this? just buf_t? bin_t? buffer_t would too easily conflict...
-typedef struct {
-    void *buf;
-    len_t size;
-    bool allocd;
-    // TODO: do we need to track datatype?
-    datatype_t datatype;
-} ibuf_t;
 
-// TODO: do we still need bytes_t and blob_t? can we just use ibuf_t?
-typedef struct {
-    byte_t *buf;
-    len_t size;
-    bool allocd;
-    ibuf_t *ibuf;
-} bytes_t;
+
 
 
 

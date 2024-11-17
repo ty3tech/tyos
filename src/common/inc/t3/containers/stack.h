@@ -16,9 +16,10 @@ typedef struct {
     container_size_tr init_capacity;
     bool auto_expand;
     const allocator_t *mem;
+    log_config_t *log_config;
 } stack_create_args_t;
 
-#define STACK_CREATE_ARGS_DEF() {{0}, 0, true, &mem}
+#define STACK_CREATE_ARGS_DEF() {{0}, 0, true, &mem, NULL}
 
 
 extern code_t stack_init(stack_t *self, stack_create_args_t *args);

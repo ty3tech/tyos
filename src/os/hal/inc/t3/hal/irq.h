@@ -2,7 +2,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/io.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 // TODO: hal shouldn't be allowed to reference core directly
 
 #if HAL_CAPS(IRQ)

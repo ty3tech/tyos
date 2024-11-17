@@ -1,6 +1,6 @@
 #include "t3/containers/pool.h"
 #include "t3/math.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 #define MIN_POOL_CAPACITY 4
@@ -19,6 +19,7 @@ code_t pool_init(pool_t *self, pool_create_args_t *args) {
     base_args.auto_expand = args->auto_expand;
     base_args.item_size = POOL_ITEM_SIZE;
     base_args.mem = args->mem;
+    base_args.log_config = args->log_config;
     
     int result = container_init(&self->base, &base_args);
     self->count = args->init_capacity;
@@ -47,7 +48,7 @@ void *pool_take(pool_t *self) {
         if (!has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
             set_flags(item->flags, POOL_ITEM_FLAG_ALLOCD, true);
             self->count--;
-            debug("pool_take: taking item %p with value %p, count=%u", item, item->value, self->count);
+            container_debug("pool_take: taking item %p with value %p, count=%u", item, item->value, self->count);
             return item->value;
         }
     }
@@ -63,14 +64,14 @@ void *pool_take(pool_t *self) {
             if (!has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
                 set_flags(item->flags, POOL_ITEM_FLAG_ALLOCD, true);
                 self->count--;
-                debug("pool_take: taking item %p with value %p, count=%u", item, item->value, self->count);
+                container_debug("pool_take: taking item %p with value %p, count=%u", item, item->value, self->count);
                 return item->value;
             } else {
-                error(CODE_INVALID_STATE, "%s: expanded pool item %p is already allocated", debug_name_get(&self->base), item);
+                container_error(CODE_INVALID_STATE, "%s: expanded pool item %p is already allocated", debug_name_get(&self->base), item);
             }
         }
     } else {
-        warn("%s: pool is exhausted", debug_name_get(&self->base));
+        container_warn("%s: pool is exhausted", debug_name_get(&self->base));
     }
 
     return NULL;
@@ -78,7 +79,7 @@ void *pool_take(pool_t *self) {
 
 bool pool_return(pool_t *self, void *value) {
     if (value == NULL) {
-        error(CODE_INVALID_ARGS, "pool_return: value is NULL");
+        container_error(CODE_INVALID_ARGS, "pool_return: value is NULL");
         return false;
     }
 
@@ -88,9 +89,9 @@ bool pool_return(pool_t *self, void *value) {
             if (has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
                 set_flags(item->flags, POOL_ITEM_FLAG_ALLOCD, false);
                 self->count++;
-                debug("pool_return: item %p with value %p successfully returned, count=%u", item, value, self->count);
+                container_debug("pool_return: item %p with value %p successfully returned, count=%u", item, value, self->count);
             } else {
-                warn("pool_return: item %p with value %p already returned", item, value);
+                container_warn("pool_return: item %p with value %p already returned", item, value);
             }
 
             if (!has_flags(item->flags, POOL_ITEM_FLAG_PRESERVE) && 
@@ -104,6 +105,6 @@ bool pool_return(pool_t *self, void *value) {
         }
     }
 
-    error(CODE_INVALID_ARGS, "pool_return: value %p not found in pool", value);
+    container_error(CODE_INVALID_ARGS, "pool_return: value %p not found in pool", value);
     return false;
 }

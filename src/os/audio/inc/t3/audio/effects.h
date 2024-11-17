@@ -1,7 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/math.h"
 #include "t3/audio/music.h"
 #include "t3/audio/playback.h"

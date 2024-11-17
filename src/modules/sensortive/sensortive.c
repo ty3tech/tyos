@@ -1,6 +1,6 @@
 #include "t3/modules/sensortive/module.h"
-#include "t3/log.h"
-#include "t3/time.h"
+#include "t3/core/log.h"
+#include "t3/core/time.h"
 #include "t3/net/wifi_scan.h"
 #include "t3/net/wifi_client.h"
 #include "t3/net/http.h"

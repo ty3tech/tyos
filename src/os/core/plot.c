@@ -1,6 +1,6 @@
 
 #include "t3/plot.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 #if OS_CAPS(CORE_PLOT)

@@ -1,7 +1,8 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/stream.h"
+#include "t3/bin.h"
+#include "t3/core/stream.h"
 
 
 
@@ -21,14 +22,6 @@ typedef struct {
     datatype_t len_type;
     void *len_data;
 } datatype_len_t;
-
-typedef struct {
-    char *buf;
-    len_t size;
-    bool allocd;
-    ibuf_t *ibuf;
-} blob_t;
-
 
 typedef struct {
     len_t xoffset;

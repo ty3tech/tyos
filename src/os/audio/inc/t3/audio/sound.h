@@ -3,7 +3,7 @@
 #include "t3/core.h"
 #include "t3/audio/core.h"
 #include "t3/audio/music.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/audio/sn76489.h"
 
 

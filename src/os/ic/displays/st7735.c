@@ -10,7 +10,7 @@
 // #include <stdint.h>
 // #include <stdlib.h>
 // #include "t3/ic/displays/frame_buf.h"
-// #include "t3/time.h"
+// #include "t3/core/time.h"
 // #include "t3/io/pins.h"
 // #include "t3/io/board.h"
 

@@ -1,7 +1,11 @@
 #include "t3/containers/core.h"
 #include "t3/math.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
+
+#define __CONTAINER_LOG_REVERT CONTAINER_LOG
+#undef CONTAINER_LOG
+#define CONTAINER_LOG self->log
 
 IDGEN_CREATE(container);
 
@@ -44,13 +48,10 @@ int container_init(container_t *self, container_create_args_t *args) {
     self->mem = args->mem == NULL ? &mem : args->mem;
     set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, args->auto_expand);
 
-    if (args->create_log) {
-        self->log = self->mem->alloc(sizeof(log_writer_t));
-        log_writer_create_args_t log_args = LOG_WRITER_CREATE_ARGS_DEF();
-        log_args.source = self;
-        log_args.source_name = debug_name_get(self);
-        log_args.tag = "container";
-        log_writer_init(self->log, &log_args);
+    if (args->log_config != NULL) {
+        // TODO: use container type name for tag?
+        args->log_config->tag = "container";
+        self->log = component_log_create(self, self->debug_name, args->log_config);
     } else {
         self->log = NULL;
     }
@@ -61,16 +62,16 @@ int container_init(container_t *self, container_create_args_t *args) {
         if (args->item_init.values != NULL || args->item_init.prealloc) {
             int count = container_init_values(self, &args->item_init);
             if (count < args->init_capacity) {
-                return log_error(self->log, CODE_INIT_FAIL, "%s: failed to fully init container values, init %u/%u", 
+                return container_error(CODE_INIT_FAIL, "%s: failed to fully init container values, init %u/%u", 
                     debug_name_get(self), count, args->init_capacity);
             } else if (count < self->capacity) {
-                log_warn(self->log, "%s: failed to init all values, only %i/%i", debug_name_get(self), count, self->capacity);
+                container_warn("%s: failed to init all values, only %i/%i", debug_name_get(self), count, self->capacity);
             }
             return count;
         }
     } else if (args->item_init.values != NULL || args->item_init.prealloc) {
         // TODO: should this just be an error? allow 0 length arrays?
-        log_warn(self->log, "%s: array_init: init_capacity must be > 0 when item_init.values or prealloc is provided", debug_name_get(self));
+        container_warn("%s: array_init: init_capacity must be > 0 when item_init.values or prealloc is provided", debug_name_get(self));
         // result = error(CODE_INVALID_ARGS, "array_init: capacity must be > 0 when item_init.values or prealloc is provided");
     }
 
@@ -110,7 +111,7 @@ int container_init_values(container_t *self, container_item_init_t *item_init) {
 
 int container_prealloc_values(container_t *self, bool overwrite_existing) {
     if (self->capacity == 0) {
-        return log_error(self->log, CODE_NO_DATA, "%s: cannot preallocate empty container", debug_name_get(self));
+        return container_error(CODE_NO_DATA, "%s: cannot preallocate empty container", debug_name_get(self));
     } 
 
     mlen_t item_size = self->item_type.size_hint;
@@ -127,10 +128,10 @@ int container_prealloc_values(container_t *self, bool overwrite_existing) {
                     self->items[i].value = init_values + (i * item_size);
                     set_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
                 }
-                log_debug(self->log, "array_init: prealloc %i items of size %i", self->capacity, item_size);
+                container_debug("array_init: prealloc %i items of size %i", self->capacity, item_size);
                 return self->capacity;
             } else {
-                return log_error(self->log, CODE_ALLOC_FAIL, "%s: failed to allocate array items", 
+                return container_error(CODE_ALLOC_FAIL, "%s: failed to allocate array items", 
                     debug_name_get(self));
             }
         } else {
@@ -152,16 +153,16 @@ int container_prealloc_values(container_t *self, bool overwrite_existing) {
                         count++;
                     }
                 }
-                log_debug(self->log, "%s: array_init: prealloc %i items of size %i", 
+                container_debug("%s: array_init: prealloc %i items of size %i", 
                     debug_name_get(self), self->capacity, item_size);
                 return count;
             } else {
-                return log_error(self->log, CODE_INVALID_SELECTION, "%s: no empty items to preallocate", 
+                return container_error(CODE_INVALID_SELECTION, "%s: no empty items to preallocate", 
                     debug_name_get(self));
             }
         }
     } else {
-        return log_error(self->log, CODE_INVALID_ARGS, "%s: prealloc specified with invalid datatype/size_hint: %i/%i", 
+        return container_error(CODE_INVALID_ARGS, "%s: prealloc specified with invalid datatype/size_hint: %i/%i", 
             debug_name_get(self), self->item_type.datatype, self->item_type.size_hint);
     }
 }
@@ -201,21 +202,21 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
 
     if (new_capacity == 0) {
         if (self->items != NULL) {
-            log_debug(self->log, "%s: disposing %u items", debug_name_get(self), self->capacity);
+            container_debug("%s: disposing %u items", debug_name_get(self), self->capacity);
             mem.free(self->items);
             self->items = NULL;
             self->capacity = 0;
             return CODE_SUCCESS;
         } else {
             self->capacity = 0;
-            return log_error(self->log, CODE_ALLOC_FAIL, "%s: already empty", debug_name_get(self), new_capacity);
+            return container_error(CODE_ALLOC_FAIL, "%s: already empty", debug_name_get(self), new_capacity);
             return CODE_NO_DATA;
         }
     } else if (new_capacity > prev_capacity) {
         mlen_t max = MAX_TYPE_VALUE(self->item_size);
         new_capacity = minu32(new_capacity, max);
 
-        log_debug(self->log, "%s: expanding to capacity %u (%u bytes)", debug_name_get(self), new_capacity, self->item_size * new_capacity);
+        container_debug("%s: expanding to capacity %u (%u bytes)", debug_name_get(self), new_capacity, self->item_size * new_capacity);
         void *new_items;
         if (self->items == NULL) {
             new_items = self->mem->alloc(self->item_size * new_capacity);
@@ -234,11 +235,11 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
             }
             return CODE_SUCCESS;
         } else {
-            return log_error(self->log, CODE_ALLOC_FAIL, "%s: failed to expand to capacity %u", debug_name_get(self), new_capacity);
+            return container_error(CODE_ALLOC_FAIL, "%s: failed to expand to capacity %u", debug_name_get(self), new_capacity);
         }
     } else if (new_capacity < prev_capacity) {
         // trim the end?
-        log_debug(self->log, "%s: shrinking capacity to %u (%u bytes)", debug_name_get(self), new_capacity, self->item_size * new_capacity);
+        container_debug("%s: shrinking capacity to %u (%u bytes)", debug_name_get(self), new_capacity, self->item_size * new_capacity);
 
         // free any preallocated item values
         for (int i = 0; i < self->capacity; i++) {
@@ -259,10 +260,10 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
 
             return CODE_SUCCESS;
         } else {
-            return log_error(self->log, CODE_ALLOC_FAIL, "%s: failed to shrink capacity to %u", debug_name_get(self), new_capacity);
+            return container_error(CODE_ALLOC_FAIL, "%s: failed to shrink capacity to %u", debug_name_get(self), new_capacity);
         }
     } else {
-        return log_error(self->log, CODE_UNHANDLED, "%s: invalid resize from %u to %u", debug_name_get(self), self->capacity, new_capacity);
+        return container_error(CODE_UNHANDLED, "%s: invalid resize from %u to %u", debug_name_get(self), self->capacity, new_capacity);
     }
 }
 
@@ -302,3 +303,8 @@ void *iterator_end(iterator_t *self) {
     self->current = __iterator_end_token;
     return __iterator_end_token;
 }
+
+
+#undef CONTAINER_LOG
+#define CONTAINER_LOG __CONTAINER_LOG_REVERT
+#undef __CONTAINER_LOG_REVERT

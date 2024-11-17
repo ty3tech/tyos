@@ -1,7 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 #include "t3/io/pins.h"
 #include "t3/hal/irq.h"
 

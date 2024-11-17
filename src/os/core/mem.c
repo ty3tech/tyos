@@ -1,6 +1,6 @@
-#include "t3/mem.h"
-#include "t3/log.h"
-#include "t3/containers/hashtable.h"
+#include "t3/core/mem.h"
+#include "t3/core/log.h"
+#include "t3/core/containers/hashtable.h"
 #include <stdarg.h>
 
 
@@ -125,7 +125,7 @@ static void __mem_error(code_t code, char *msg, ...) {
     __print_allocs();
     // TODO: LOG_FATAL should result in panic in hal layer
 #if OS_CAPS(CORE_LOG)
-    log_write(&def_log, LOG_FATAL, code, msg, args);
+    log_write(NULL, NULL, LOG_FATAL, code, msg, args);
 #endif
     hal_panic(msg, args);
 #endif

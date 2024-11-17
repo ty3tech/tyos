@@ -1,5 +1,5 @@
 #include "t3/sys/messages/prop_value.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 #if OS_CAPS(SYS_COMM, CORE_PROPS)

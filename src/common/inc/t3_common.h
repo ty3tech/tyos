@@ -21,11 +21,8 @@
 
 typedef struct __ex ex_t;
 
+extern const char STR_TERM;
 
-
-extern allocator_t mem;
-extern const allocator_t alloc_std;
-extern const allocator_t alloc_os;
 
 extern equality_comparer_t compare_by_ref;
 extern equality_comparer_t compare_by_val;
@@ -135,14 +132,17 @@ extern int datatype_compare(datatype_t datatype, void *a, void *b);
 
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
-extern void *talloc(len_t size);
-extern void *tcalloc(len_t count, len_t size);
-extern bool try_realloc(void **obj, len_t size);
-extern void *trealloc(void *obj, len_t size);
-extern void tfree(void *obj);
-extern bool try_free(void *obj);
-extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
-extern char *tstrdup(const char *str);
+
+
+typedef enum {
+    LOG_DEBUG = 0,
+    LOG_VERBOSE = 1,
+    LOG_INFO = 2,
+    LOG_WARN = 3,
+    LOG_ERROR = 4,
+    LOG_FATAL = 5,
+    LOG_NONE = 6
+} log_severity_t;
 
 // TODO: should these be macros that can be turned off in release?
 extern void debug(char *msg, ...);
@@ -151,8 +151,10 @@ extern void warn(char *msg, ...);
 extern code_t error(code_t code, char *msg, ...);
 extern code_t fatal(code_t code, char *msg, ...);
 
+
 extern void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args);
 
+// TODO: should these be turned off in release?
 #define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
 #define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE
 #define validate(_cond) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
@@ -209,12 +211,12 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 #define __ADD_HAL_ARG(_cap) && CAPS_HAL_##_cap
 #define __ADD_OS_ARG(_cap) && CAPS_OS_##_cap
 
-
 #define __HAL_ARGS(_1, _2, _3, _4, _5, N, ...) N
 
 #define CAPS(_lib, _name) (CAPS_HAL_##_name && CAPS_OS_##_lib##_##_name)
 #define HAL_CAPS(_cap1, ...) ( CAPS_HAL_##_cap1 CALL_MACRO_FOR_EACH(__ADD_HAL_ARG, ##__VA_ARGS__))
 #define OS_CAPS(_cap1, ...) ( CAPS_OS_##_cap1 CALL_MACRO_FOR_EACH(__ADD_OS_ARG, ##__VA_ARGS__))
+
 
 #define SYS_CFG(_name) CFG_SYS_##_name
 #define PORT_CFG(_name) CFG_PORT_##_name
@@ -224,12 +226,15 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 #define CFG(_name) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
 #define CFGD(_name, _default) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
 
+
 #define STARTUP_TASK(_task, _pri, _args) \
 __attribute__((constructor)) \
 static void __add_startup_task_##_task() { \
     add_startup_task(_task, _pri, #_task, _args); \
 }
 
+// TODO: name these macro types consistently 
+// (.i.e. all in CAPS, or all as __attributes__, or...)
 #define __initializer__(_name, _action) \
 static bool __is_initialized = false; \
 __attribute__((constructor)) \

@@ -6,7 +6,7 @@
 #include "t3/audio/sn76489.h"
 #include "t3/audio/playback.h"
 #include "t3/audio/music.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 typedef struct {
     music_meta_t music;

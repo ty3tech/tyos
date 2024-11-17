@@ -1,6 +1,6 @@
 #include "t3/gui/elements.h"
 #include "t3/gui/fonts/ascii.h"
-#include "t3/containers/hashtable.h"
+#include "t3/core/containers/hashtable.h"
 
 
 #if OS_CAPS(GUI_ELEMENTS)

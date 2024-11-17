@@ -1,7 +1,7 @@
 
 #include "t3/io/lcd.h"
-#include "t3/log.h"
-#include "t3/time.h"
+#include "t3/core/log.h"
+#include "t3/core/time.h"
 
 #if HAL_CAPS(GPIO)
 #if OS_CAPS(IO_LCD)

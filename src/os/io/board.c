@@ -7,7 +7,7 @@
 #include "t3/io/adc.h"
 #include "t3/io/dma.h"
 #include "t3/io/irq.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 board_t *BOARD_INST = NULL;

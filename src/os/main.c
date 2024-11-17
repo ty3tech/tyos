@@ -7,7 +7,7 @@
 
 WEAK void wait_for_os_exit() {
 #if OS_CAPS(CORE_TIME)
-#include "t3/time.h"
+#include "t3/core/time.h"
     sleep_ms(1000);
 #endif
 }
@@ -22,7 +22,7 @@ int CFG_PORT_ENTRY_POINT_NAME(void *args) {
 
     if (result != CODE_SUCCESS) {
 #if OS_CAPS(CORE_LOG)
-#include "t3/log.h"
+#include "t3/core/log.h"
         error(result, "failed to initialize system");
 #endif
         return result;

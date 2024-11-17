@@ -1,5 +1,5 @@
 #include "t3/audio/sound.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 #if OS_CAPS(AUDIO_SOUND)

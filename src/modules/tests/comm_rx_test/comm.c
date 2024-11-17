@@ -2,7 +2,7 @@
 #include "t3/io/board.h"
 #include "t3/io/irq.h"
 #include "t3/io/uart.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 #include "t3/rand.h"
 
 time_prec_t __prec = TIME_PREC_MS;

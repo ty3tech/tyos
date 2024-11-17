@@ -1,6 +1,9 @@
 #pragma once
 
+
 #include "t3_common.h"
+#include "t3/mem.h"
+#include "t3/component.h"
 
 
 struct __container;
@@ -31,6 +34,17 @@ typedef len_t container_size_t;
 #define CONTAINER_ITEM_FLAG_CUSTOM 0x04
 #define CONTAINER_ITEM_FLAG_MASK (~(CONTAINER_ITEM_FLAG_RESERVED))
 
+#ifndef CONTAINER_LOG
+#define CONTAINER_LOG self->base.log
+#endif
+
+#define container_debug(_msg, ...) component_debug(CONTAINER_LOG, _msg, ##__VA_ARGS__);
+#define container_verbose(_msg, ...) component_verbose(CONTAINER_LOG, _msg, ##__VA_ARGS__);
+#define container_info(_msg, ...) component_info(CONTAINER_LOG, _msg, ##__VA_ARGS__);
+#define container_warn(_msg, ...) component_warn(CONTAINER_LOG, _msg, ##__VA_ARGS__);
+#define container_error(_code, _msg, ...) component_error(CONTAINER_LOG, _code, _msg, ##__VA_ARGS__);
+#define container_fatal(_code, _msg, ...) component_fatal(CONTAINER_LOG, _code, _msg, ##__VA_ARGS__);
+
 
 typedef enum {
     CONTAINER_TYPE_UNKNOWN,
@@ -52,6 +66,7 @@ typedef struct __iterator {
     void *(*next)(struct __iterator *self);
 } iterator_t;
 
+typedef struct __container_state container_state_t;
 
 typedef struct {
     datatype_t datatype;
@@ -75,7 +90,8 @@ typedef struct __container {
     mlen_t item_size;
     const allocator_t *mem;
     idgen_t idgen;
-    log_writer_t *log;
+    container_state_t *state;
+    component_log_t *log;
 } container_t;
 
 // TODO: lowest level list item that can be reused and expanded in other list types?
@@ -94,11 +110,11 @@ typedef struct {
     container_type_t container_type;
     mlen_t item_size;
     bool auto_expand;
-    bool create_log;
     const allocator_t *mem;
+    log_config_t *log_config;
 } container_create_args_t;
 
-#define CONTAINER_CREATE_ARGS_DEF() {{0}, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, false, &mem}
+#define CONTAINER_CREATE_ARGS_DEF() {{0}, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, &mem, NULL}
 
 extern int container_init(container_t *self, container_create_args_t *args);
 // TODO: hide thee funcions? they should only be used on init?

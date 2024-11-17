@@ -2,7 +2,7 @@
 
 
 #include "t3/ic/displays/core.h"
-#include "t3/bin.h"
+#include "t3/core/bin.h"
 #include "t3/io/dma.h"
 
 

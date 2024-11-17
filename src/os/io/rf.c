@@ -3,9 +3,9 @@
 
 #include "t3/io/rf.h"
 #include "t3/io/board.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/math.h"
-#include "t3/bin.h"
+#include "t3/core/bin.h"
 
 
 #if OS_CAPS(IO_RF)

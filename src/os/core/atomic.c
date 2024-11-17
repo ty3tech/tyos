@@ -1,5 +1,5 @@
 #include "t3/atomic.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 #if CAPS(CORE, ATOMIC)
 

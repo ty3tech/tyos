@@ -2,10 +2,10 @@
 
 #include "t3/core.h"
 #include "t3/sys/core.h"
-#include "t3/stream.h"
+#include "t3/core/stream.h"
 #include "t3/containers/array.h"
 #include "t3/nullable.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 
 
 #if OS_CAPS(SYS_MODULES)

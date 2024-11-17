@@ -2,7 +2,7 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 
 #if OS_CAPS(CORE_RAND)
 

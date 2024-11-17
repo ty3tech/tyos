@@ -1,6 +1,7 @@
 #include "t3_common.h"
-#include "t3/events.h"
-#include "t3/log.h"
+#include "t3/core/events.h"
+#include "t3/core/log.h"
+#include "t3/core/containers/hashtable.h"
 
 #if OS_CAPS(CORE_EVENTS)
 

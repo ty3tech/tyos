@@ -1,9 +1,9 @@
 // TODO: HAL
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/math.h"
 #include "t3/rand.h"
 #include "t3/audio/music.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 #if OS_CAPS(AUDIO_MUSIC)

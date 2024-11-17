@@ -2,7 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/math.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/shared/fft.h"
 #if STFT_ENABLED
 #include "t3/lib/spectrum/trans.h"

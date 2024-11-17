@@ -1,5 +1,5 @@
 #include "t3/net/wifi_scan.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 #if OS_CAPS(NET_WIFI_CLIENT)

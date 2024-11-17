@@ -1,5 +1,5 @@
 #include "t3/hal/log.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 #if OS_CAPS(CORE_LOG)
 
@@ -48,20 +48,19 @@ void initialize_hal_logging() {
     esp_log_level_set(log_get_severity_tag(LOG_FATAL), __get_esp_log_level(LOG_FATAL));
 }
 
-code_t hal_log_writef(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
+code_t hal_log_writef(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
     esp_log_writev(
         __get_esp_log_level(severity), 
-        log->prefix != 
-        NULL ? log->prefix : log_get_severity_tag(severity), 
+        (config != NULL && config->tag != NULL) ? config->tag : log_get_severity_tag(severity), 
         msg, valist);
 
     return CODE_SUCCESS;
 }
 
-code_t hal_log_write(log_writer_t *log, char *msg, log_severity_t severity) {
+code_t hal_log_write(log_writer_t *log, log_config_t *config, char *msg, log_severity_t severity) {
     esp_log_write(
         __get_esp_log_level(severity), 
-        log->prefix != NULL ? log->prefix : log_get_severity_tag(severity), 
+        (config != NULL && config->tag != NULL) ? config->tag : log_get_severity_tag(severity), 
         msg);
 
     return CODE_SUCCESS;

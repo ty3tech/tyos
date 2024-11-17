@@ -1,7 +1,7 @@
 #pragma once
 
 #include "t3/net/core.h"
-#include "t3/stream.h"
+#include "t3/core/stream.h"
 
 
 #if OS_CAPS(NET_TCP)

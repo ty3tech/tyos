@@ -1,5 +1,5 @@
 #include "t3/io/i2c.h"
-#include "t3/stream.h"
+#include "t3/core/stream.h"
 
 
 i2c_config_t i2c_default_config(inst_num_t inst_num);

@@ -1,7 +1,7 @@
-#include "t3/bin.h"
-#include "t3/log.h"
+#include "t3/core/bin.h"
+#include "t3/core/log.h"
 #include "t3/containers/core.h"
-#include "t3/containers/hashtable.h"
+#include "t3/core/containers/hashtable.h"
 
 
 #define MAX_STRING_SIZE 1024
@@ -1296,7 +1296,7 @@ static bool __bin_stream_can_read(stream_t *stream) {
 
 static bool __bin_stream_can_write(stream_t *stream) {
     bin_writer_t *writer = __bin_stream_writer(stream);
-    return writer->pos < writer->len || writer->bounds_behavior != DATABOUNDS_ERROR;
+    return writer->pos < writer->data->size || writer->bounds_behavior != DATABOUNDS_ERROR;
 }
 
 static bool __bin_stream_can_seek(stream_t *stream) {
@@ -1342,7 +1342,10 @@ static void __bin_stream_dispose(void *impl) {
 }
 
 static code_t __bin_stream_seek(stream_t *stream, len_t pos, void **pout) {
+    code_t result = CODE_INVALID_ACTION;
     bin_reader_t *reader = stream->input;
+    bin_writer_t *writer = stream->output;
+
     if (reader != NULL) {
         if (reader->len <= pos) {
             return CODE_OVERFLOW;
@@ -1351,10 +1354,24 @@ static code_t __bin_stream_seek(stream_t *stream, len_t pos, void **pout) {
         if (pout != NULL) {
             *pout = reader->data->buf + pos;
         }
-        return CODE_SUCCESS;
-    } else {
-        return CODE_INVALID_ACTION;
+        result = CODE_SUCCESS;
     }
+
+    if (writer != NULL) {
+        if (writer->len <= pos) {
+            return CODE_OVERFLOW;
+        }
+        writer->pos = pos;
+        if (pout != NULL) {
+            if ((writer->data->buf + pos) != (reader->data->buf + pos)) {
+                // TODO: not sure how to handle this if the buffers are different?
+                // maybe it shouldn't be an option? they should always be the same buffer?
+            }
+            *pout = writer->data->buf + pos;
+        }
+        result = CODE_SUCCESS;
+    } 
+    return result;
 }
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool shared_read_write_buffer) {

@@ -3,8 +3,8 @@
 #include "t3/io/board.h"
 #include "t3/io/i2c.h"
 #include "t3/hal/i2c.h"
-#include "t3/time.h"
-#include "t3/bin.h"
+#include "t3/core/time.h"
+#include "t3/core/bin.h"
 
 #define I2C_RW_BUF_SIZE 128
 

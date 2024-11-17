@@ -3,8 +3,8 @@
 // https://github.com/liteserver/binn
 
 #include "t3/core.h"
-#include "t3/bin.h"
-#include "t3/events.h"
+#include "t3/core/bin.h"
+#include "t3/core/events.h"
 #include "t3/runtime.h"
 #include "ids.h"
 

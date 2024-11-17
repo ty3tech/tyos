@@ -20,9 +20,10 @@ typedef struct {
     container_item_type_t item_type;
     len_t capacity;
     const allocator_t *mem;
+    log_config_t *log_config;
 } array_create_args_t;
 
-#define ARRAY_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, &mem}
+#define ARRAY_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, &mem, NULL}
 
 
 extern array_t *array_alloc(len_t item_size, len_t item_count);

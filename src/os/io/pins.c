@@ -1,5 +1,5 @@
 #include "t3/io/pins.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/hal/claims.h"
 
 // TODO: rename to gpio.h?

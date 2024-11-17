@@ -1,6 +1,6 @@
 #include "t3/serialization.h"
-#include "t3/log.h"
-#include "t3/time.h"
+#include "t3/core/log.h"
+#include "t3/core/time.h"
 
 
 #if OS_CAPS(CORE_SERIALIZATION)

@@ -1,4 +1,4 @@
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/stm/core.h"
 #include "t3/stm/gpio.h"
 
