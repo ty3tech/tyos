@@ -18,7 +18,7 @@
 #if HAL_CAPS(PWM_OUT)
 
 pwmout_t *pwmout_create(io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency, pwmout_result_t* result) {
-    pwmout_t *self = talloc(sizeof(pwmout_t));
+    pwmout_t *self = mem->alloc(sizeof(pwmout_t));
     *result = pwmout_init(self, pin, duty, frequency, variable_frequency);
     return self;
 }

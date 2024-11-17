@@ -39,7 +39,7 @@ void peak_detect_reset(peak_detector_t *self) {
 }
 
 peak_detector_t *peak_detect_start(input_adc_t *input, stopwatch_t *clock, bool init_measure) {
-    peak_detector_t *self = (peak_detector_t*)talloc(sizeof(peak_detector_t));
+    peak_detector_t *self = (peak_detector_t*)mem->alloc(sizeof(peak_detector_t));
     self->input = input;
     self->clock = clock;
     self->samples = stopwatch_create_counter(clock);

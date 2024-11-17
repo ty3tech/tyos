@@ -33,7 +33,7 @@ void spi_validate_config(spi_config_t *config) {
 
 //**** BUS FUNCTIONS ****//
 spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
-    spi_t *self = talloc(sizeof(spi_t)); 
+    spi_t *self = mem->alloc(sizeof(spi_t)); 
     spi_default_config(&self->config);
     spi_activate(self, sck, mosi, miso, cs);
     return self;

@@ -13,7 +13,7 @@ static void __channel_init(playback_channel_t *self) {
     self->next = NULL;
     self->prev = NULL;
     self->volume_ctrl = NULL;
-    self->plugins = talloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
+    self->plugins = mem->alloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
 
     for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
         self->plugins[i] = NULL;
@@ -117,7 +117,7 @@ void plugin_dispose(plugin_t *self) {
         self->dispose(self->impl);
     }
 
-    tfree(self);
+    mem->free(self);
 }
 
 
@@ -152,7 +152,7 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_sour
             return error(CODE_INVALID_STATE, "audio_player_init: channel_count must be > 0");
         }
 
-        self->mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * self->mixer.channel_count);
+        self->mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->mixer.channel_count);
         __channel_init(&self->mixer.master);
         playback_channel_t *first = NULL;
         playback_channel_t *prev = NULL;
@@ -213,7 +213,7 @@ void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
 
 //**** SN76489 PLAYER ****//
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
-    sn76489_player_t *self = (sn76489_player_t*)talloc(sizeof(sn76489_player_t));
+    sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
     return sn76489_player_init(self, hw, source, clock);
 }
 
@@ -226,7 +226,7 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
     stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
 
     self->base.mixer.channel_count = 4;
-    self->base.mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
+    self->base.mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
     __channel_init(&self->base.mixer.master);
     playback_channel_t *first = NULL;
     playback_channel_t *prev = NULL;

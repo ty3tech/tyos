@@ -75,7 +75,7 @@ code_t atomic_transient_end(atomic_op_t *self) {
 }
 
 atomic_op_t *atomic_op_create() {
-    atomic_op_t *op = talloc(sizeof(atomic_op_t));
+    atomic_op_t *op = mem->alloc(sizeof(atomic_op_t));
     atomic_op_init(op);
     return op;
 }
@@ -113,7 +113,7 @@ void atomic_op_dispose(atomic_op_t *self) {
         }
         // if we get here, we need to free the memory, or make the transient list dynamic so we can expand it
     }
-    tfree(self);
+    mem->free(self);
 }
 
 

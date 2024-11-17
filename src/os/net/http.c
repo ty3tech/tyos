@@ -370,8 +370,8 @@ code_t http_headers_parse(http_headers_t *self, const char *raw) {
             value_end--;
         }
         
-        // name_str = talloc(name_end - name + 1);
-        // value_str = talloc(value_end - value + 1);
+        // name_str = mem->alloc(name_end - name + 1);
+        // value_str = mem->alloc(value_end - value + 1);
         len = name_end - name + 1;
         strncpy(name_str, name, len);
         name_str[len] = '\0';
@@ -473,7 +473,7 @@ char *http_headers_print(http_headers_t *self) {
         snprintf(buf + len, buf_size - len, "%s: %s\r\n", key, value);
         len += hlen;
     }
-    tfree(keys);
+    mem->free(keys);
     self->size = len;
 
     return buf;

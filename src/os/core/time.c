@@ -176,7 +176,7 @@ float freq_get_curve(float freq) {
 
 //**** TIMESPAN FUNCTIONS ****//
 timespan_t *timespan_create(time_base_t start, time_base_t length, time_prec_t prec) {
-    timespan_t *self = (timespan_t*)talloc(sizeof(timespan_t));
+    timespan_t *self = (timespan_t*)mem->alloc(sizeof(timespan_t));
     self->start = start != 0 ? (ticks_t)time_convert(start, prec, TIME_PREC_TICKS) : 0;
     self->length = (ticks_t)time_convert(length, prec, TIME_PREC_TICKS);
     return self;
@@ -202,7 +202,7 @@ void stopwatch_reset(stopwatch_t *self) {
 }
 
 stopwatch_t *stopwatch_create(time_prec_t prec, bool auto_start) {
-    stopwatch_t *self = (stopwatch_t*)talloc(sizeof(stopwatch_t));
+    stopwatch_t *self = (stopwatch_t*)mem->alloc(sizeof(stopwatch_t));
     return stopwatch_init(self, prec, auto_start);
 }
 
@@ -343,7 +343,7 @@ void async_alarm_dispose(async_alarm_t *self) {
 
 /**** TIMER FUNCTIONS */
 stopwatch_timer_t *stopwatch_timer_create(stopwatch_t *clock, char *name, time_base_t duration, time_prec_t prec, bool auto_start) {
-    stopwatch_timer_t *self = (stopwatch_timer_t*)talloc(sizeof(stopwatch_timer_t));
+    stopwatch_timer_t *self = (stopwatch_timer_t*)mem->alloc(sizeof(stopwatch_timer_t));
     return stopwatch_timer_init(self, clock, name, duration, prec, auto_start);
 }
 
@@ -391,7 +391,7 @@ ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self) {
 
 //**** COUNTER FUNCTIONS ****//
 counter_t *stopwatch_create_counter(stopwatch_t *self) {
-    counter_t *counter = (counter_t*)talloc(sizeof(counter_t));
+    counter_t *counter = (counter_t*)mem->alloc(sizeof(counter_t));
     counter->clock = self;
     counter_reset(counter);
     return counter;

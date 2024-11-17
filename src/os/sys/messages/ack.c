@@ -27,7 +27,7 @@ static serialized_fields_t *__get_fields(void *msg) {
 
 static void *__clone(void *obj, bool deep) {
     syscomm_msg_ack_t *self = (syscomm_msg_ack_t *)obj;
-    syscomm_msg_ack_t *clone = talloc(sizeof(syscomm_msg_ack_t));
+    syscomm_msg_ack_t *clone = mem->alloc(sizeof(syscomm_msg_ack_t));
     *clone = *self;
 
     return clone;

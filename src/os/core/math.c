@@ -166,13 +166,13 @@ algf_t algf_lin = {
 
 
 algf_t *algf_create(funcf func) {
-    algf_t *self = talloc(sizeof(algf_t));
+    algf_t *self = mem->alloc(sizeof(algf_t));
     algf_init(self, func);
     return self;
 }
 
 algf_t *algf_vcreate(vfuncf vfunc, uint8_t nargs, void *args) {
-    algf_t *self = talloc(sizeof(algf_t));
+    algf_t *self = mem->alloc(sizeof(algf_t));
     algf_vinit(self, vfunc, nargs, args);
     return self;
 }

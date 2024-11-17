@@ -19,7 +19,7 @@ void queued_event_dispose_args(queued_event_t *qe) {
 
 
 event_t *event_create() {
-    event_t *self = (event_t*)talloc(sizeof(event_t));
+    event_t *self = (event_t*)mem->alloc(sizeof(event_t));
     return event_init(self);
 }
 
@@ -63,7 +63,7 @@ bool event_unsubscribe(event_t *event, event_callback_t callback) {
     }
 
     if (ci > -1) {
-        event->subscriptions = trealloc(event->subscriptions, sizeof(event_subscription_t) * event->subscriber_count);
+        event->subscriptions = mem->realloc(event->subscriptions, sizeof(event_subscription_t) * event->subscriber_count);
         return true;
     } else {
         return false;
@@ -109,8 +109,8 @@ void event_dispose(event_t **event) {
         event_t *self = *event;
 
         if (self != NULL) {
-            tfree((*event)->subscriptions);
-            tfree(self);
+            mem->free((*event)->subscriptions);
+            mem->free(self);
         }
         event = NULL;
     }
@@ -150,7 +150,7 @@ event_t *event_manager_add_event(event_manager_t *self, void *id) {
         self->count++;
         return event;
     } else {
-        tfree(event);
+        mem->free(event);
         error(CODE_KEY_EXISTS, "event_manager_add_event failed to add event for id %p", id);
         return NULL;
     }

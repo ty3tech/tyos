@@ -29,7 +29,7 @@ static serialized_fields_t *__get_fields(void *impl) {
 
 static void *__clone(void *obj, bool deep) {
     syscomm_msg_TEMPLATE_t *self = (syscomm_msg_TEMPLATE_t *)obj;
-    syscomm_msg_TEMPLATE_t *clone = talloc(sizeof(syscomm_msg_TEMPLATE_t));
+    syscomm_msg_TEMPLATE_t *clone = mem->alloc(sizeof(syscomm_msg_TEMPLATE_t));
     *clone = *self;
 
     if (deep) {
@@ -76,7 +76,7 @@ static void __syscomm_msg_reg(void*) {
 STARTUP_TASK(__syscomm_msg_reg, 250, NULL)
 
 syscomm_msg_TEMPLATE_t *syscomm_msg_TEMPLATE_req_create(int TEMPLATE_FIELD) {
-    syscomm_msg_TEMPLATE_t *self = talloc(sizeof(syscomm_msg_TEMPLATE_t));
+    syscomm_msg_TEMPLATE_t *self = mem->alloc(sizeof(syscomm_msg_TEMPLATE_t));
     syscomm_msg_TEMPLATE_req_init(self, SYSCOMM_MSG_TEMPLATE);
     self->base.was_allocated = true;
     return self;

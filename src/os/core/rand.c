@@ -67,7 +67,7 @@ uint32_t rand32() {
     // }
 }
 
-unsigned long rand64() {
+uint64_t rand64() {
     return hal_rand64();
 }
 
@@ -79,24 +79,48 @@ double randd() {
     return (double)rand64() / (double)UINT64_MAX;
 }
 
-int rand_int32(int32_t min_inc, int32_t max_inc) {
+int16_t rand_int16(int16_t min_inc, int16_t max_inc) {
+    validates(max_inc >= min_inc, "rand_int16: max_inc must be greater than or equal to min_inc");
+
+    int16_t n = (int16_t)(roundf((float)(max_inc - min_inc) * randf()));
+    // uint32_t n = float2ufix(roundf(ufix2float(max_inc - min_inc, E) * randf()), E);
+    return min_inc + n;
+}
+
+uint16_t rand_uint16(uint16_t min_inc, uint16_t max_inc) {
+    validates(max_inc >= min_inc, "rand_uint16: max_inc must be greater than or equal to min_inc");
+
+    uint16_t n = (uint16_t)(roundf((float)(max_inc - min_inc) * randf()));
+    // uint32_t n = float2ufix(roundf(ufix2float(max_inc - min_inc, E) * randf()), E);
+    return min_inc + n;
+}
+
+int32_t rand_int32(int32_t min_inc, int32_t max_inc) {
+    validates(max_inc >= min_inc, "rand_int32: max_inc must be greater than or equal to min_inc");
+
     int32_t n = (int32_t)(roundf((float)(max_inc - min_inc) * randf()));
     // uint32_t n = float2ufix(roundf(ufix2float(max_inc - min_inc, E) * randf()), E);
     return min_inc + n;
 }
 
-unsigned int rand_uint32(uint32_t min_inc, uint32_t max_inc) {
+uint32_t rand_uint32(uint32_t min_inc, uint32_t max_inc) {
+    validates(max_inc >= min_inc, "rand_uint32: max_inc must be greater than or equal to min_inc");
+
     uint32_t n = (uint32_t)(roundf((float)(max_inc - min_inc) * randf()));
     // uint32_t n = float2ufix(roundf(ufix2float(max_inc - min_inc, E) * randf()), E);
     return min_inc + n;
 }
 
-long rand_int64(int64_t min_inc, int64_t max_inc) {
+int64_t rand_int64(int64_t min_inc, int64_t max_inc) {
+    validates(max_inc >= min_inc, "rand_int64: max_inc must be greater than or equal to min_inc");
+
     int64_t n = (int64_t)(round((double)(max_inc - min_inc) * randd()));
     return min_inc + n;
 }
 
-unsigned long rand_uint64(uint64_t min_inc, uint64_t max_inc) {
+uint64_t rand_uint64(uint64_t min_inc, uint64_t max_inc) {
+    validates(max_inc >= min_inc, "rand_uint64: max_inc must be greater than or equal to min_inc");
+
     uint64_t n = (uint64_t)(round((double)(max_inc - min_inc) * randd()));
     return min_inc + n;
 }
@@ -110,11 +134,11 @@ byte_t rand_byte(byte_t min_inc, byte_t max_inc) {
     return (byte_t)rand_int32(min_inc, max_inc);
 }
 
-unsigned int rand_range(unsigned int min_inc, unsigned int max_exc) {
+len_t rand_range(len_t min_inc, len_t max_exc) {
     return rand_uint32(min_inc, max_exc - 1);
 }
 
-unsigned int rand_flag(unsigned int min, unsigned int max) {
+uint32_t rand_flag(uint32_t min, uint32_t max) {
     return 1 << rand_uint32(min, max);
 }
 
@@ -122,7 +146,7 @@ unsigned int rand_flag(unsigned int min, unsigned int max) {
 
 // ALLOCS
 bytes_t *rand_bytes(len_t min, len_t max) {
-    bytes_t *bytes = bytes_alloc(rand_range(min, max));
+    bytes_t *bytes = bytes_alloc(rand_uint32(min, max));
 
     if (bytes == NULL) {
         error(CODE_ALLOC_FAIL, "rand_bytes: failed to allocate bytes");
@@ -139,7 +163,7 @@ bytes_t *rand_bytes(len_t min, len_t max) {
 
 // ALLOCS
 blob_t *rand_blob(len_t min, len_t max, char min_char, char max_char) {
-    blob_t *blob = blob_alloc(rand_range(min, max));
+    blob_t *blob = blob_alloc(rand_uint32(min, max));
     
     if (blob == NULL) {
         error(CODE_ALLOC_FAIL, "rand_blob: failed to allocate blob");

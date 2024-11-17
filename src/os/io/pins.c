@@ -65,7 +65,7 @@ io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive
 }
 
 // io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
-//     io_pin_t *self = talloc(sizeof(io_pin_t));
+//     io_pin_t *self = mem->alloc(sizeof(io_pin_t));
 //     return io_pin_init(self, parent, pin);
 // }
 

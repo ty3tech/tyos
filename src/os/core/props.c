@@ -253,7 +253,7 @@ void prop_group_init(prop_group_t *self, char *name, void *impl) {
 
 prop_t *prop_group_add(prop_group_t *self, char *prop_name, datatype_t datatype, void *impl,
     prop_getter_t getter, prop_setter_t setter, char *description) {
-    void *result = trealloc(self->props, sizeof(prop_t*) * self->prop_count + 1);
+    void *result = mem->realloc(self->props, sizeof(prop_t*) * self->prop_count + 1);
 
     if (result != NULL) {
         self->props = result;

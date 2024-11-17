@@ -57,7 +57,7 @@ mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mos
 }
 
 mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi) {
-    mcp3200_t* self = talloc(sizeof(mcp3200_t));
+    mcp3200_t* self = mem->alloc(sizeof(mcp3200_t));
     return mcp3200_init_spi(self, model, spi);
 }
 
@@ -122,7 +122,7 @@ input_adc_t *mcp3200_get_pin(mcp3200_t *self, pin_req_t channel) {
         channel = self->channels - 1;
     }
 
-    input_adc_t *input = talloc(sizeof(input_adc_t));
+    input_adc_t *input = mem->alloc(sizeof(input_adc_t));
     input->parent = self;
     input->channel = channel;
     input->get_value = &_mcp3200_pin_get_value;

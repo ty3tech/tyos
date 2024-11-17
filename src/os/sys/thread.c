@@ -136,7 +136,7 @@ static void __thread_scheduler_init(thread_scheduler_t *self, len_t init_thread_
     self->thread_count = init_thread_count;
 
     if (self->thread_count > 0) {
-        self->threads = talloc(sizeof(thread_t) * init_thread_count);
+        self->threads = mem->alloc(sizeof(thread_t) * init_thread_count);
 
         for (int i = 0; i < self->thread_count; i++) {
             __thread_init(&self->threads[i]);
@@ -171,7 +171,7 @@ static thread_t *__thread_scheduler_get_or_make_thread() {
             return &sched->threads[i];
         }
     }
-    thread_t *new_threads = trealloc(sched->threads, sizeof(thread_t) * (sched->thread_count + 1));
+    thread_t *new_threads = mem->realloc(sched->threads, sizeof(thread_t) * (sched->thread_count + 1));
     if (new_threads == NULL) {
         return NULL;
     }
@@ -213,7 +213,7 @@ code_t thread_enqueue_work_item(thread_t *self, void(*work_handler_t)(void *args
     }
 
     if (item == NULL) {
-        thread_task_t *item = talloc(sizeof(thread_task_t));
+        thread_task_t *item = mem->alloc(sizeof(thread_task_t));
     }
 
     item->args = args;
@@ -223,7 +223,7 @@ code_t thread_enqueue_work_item(thread_t *self, void(*work_handler_t)(void *args
         item->next = NULL;
         self->work_queue = item;
     } else {
-        thread_task_t *item = talloc(sizeof(thread_task_t));
+        thread_task_t *item = mem->alloc(sizeof(thread_task_t));
         item->args = args;
         item->work_handler = work_handler_t;
         item->next = NULL;

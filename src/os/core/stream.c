@@ -145,7 +145,7 @@ WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
         void *new_data = mem->realloc(data, size + 1);
         if (new_data == NULL) {
             if (reallocd) {
-                tfree(data);
+                mem->free(data);
             }
             return 0;
         }
@@ -153,16 +153,16 @@ WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
         ret = stream->read_byte(stream, data + size);
         if (ret != CODE_SUCCESS) {
             if (reallocd) {
-                tfree(data);
+                mem->free(data);
             }
             return 0;
         }
         size++;
     }
-    byte_t *new_data = trealloc(data, size + 1);
+    byte_t *new_data = mem->realloc(data, size + 1);
     if (new_data == NULL) {
         if (reallocd) {
-            tfree(data);
+            mem->free(data);
         }
         return 0;
     }

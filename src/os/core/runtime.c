@@ -26,7 +26,7 @@ code_t disposable(void *impl, void(*dispose)(void *impl)) {
 
 
 runtime_obj_t *runtime_obj_create(runtime_info_t *runtime, void *impl, bool was_allocated) {
-    runtime_obj_t *self = talloc(sizeof(runtime_obj_t));
+    runtime_obj_t *self = mem->alloc(sizeof(runtime_obj_t));
     runtime_obj_init(self, runtime, impl, was_allocated);
     return self;
 }
@@ -54,7 +54,7 @@ bool runtime_obj_dispose(runtime_obj_t *self) {
         if (self->runtime->disposable.dispose != NULL) {
             self->runtime->disposable.dispose(self->impl);
         }
-        tfree(self);
+        mem->free(self);
         return true;
     } else {
         return false;

@@ -416,7 +416,7 @@ ibuf_t *ibuf_alloc(size_t len, datatype_t datatype) {
 }
 
 ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd) {
-    ibuf_t *bytes = talloc(sizeof(ibuf_t));
+    ibuf_t *bytes = mem->alloc(sizeof(ibuf_t));
     ibuf_init(bytes, buf, len, datatype, allocd);
     return bytes;
 }
@@ -480,7 +480,7 @@ len_t ibuf_copy(ibuf_t *dest, ibuf_t *src, len_t start, len_t end) {
 
     len_t len = end - start;
     if (len > 0) {
-        // ibuf_t *slice = talloc(sizeof(ibuf_t));
+        // ibuf_t *slice = mem->alloc(sizeof(ibuf_t));
         dest->size = len;
         dest->buf = mem->alloc(len);
         dest->allocd = true;
@@ -559,7 +559,7 @@ bytes_t *bytes_alloc(size_t len) {
 }
 
 bytes_t *bytes_wrap(byte_t *buf, len_t len, bool allocd) {
-    bytes_t *bytes = talloc(sizeof(bytes_t));
+    bytes_t *bytes = mem->alloc(sizeof(bytes_t));
     bytes_init(bytes, buf, len, allocd);
     return bytes;
 }
@@ -579,7 +579,7 @@ code_t bytes_resize(bytes_t *self, len_t new_len) {
     }
 
     if (self->allocd) {
-        byte_t *new_buf = trealloc(self->buf, new_len);
+        byte_t *new_buf = mem->realloc(self->buf, new_len);
         if (new_buf != NULL) {
             self->buf = new_buf;
             self->size = new_len;
@@ -587,7 +587,7 @@ code_t bytes_resize(bytes_t *self, len_t new_len) {
         }
     } else {
         // TODO: need to alloc a new buffer and copy the data over
-        byte_t *new_buf = talloc(new_len);
+        byte_t *new_buf = mem->alloc(new_len);
         if (new_buf != NULL) {
             memcpy(new_buf, self->buf, self->size);
             self->buf = new_buf;
@@ -623,9 +623,9 @@ len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end) {
 
     len_t len = end - start;
     if (len > 0) {
-        // bytes_t *slice = talloc(sizeof(bytes_t));
+        // bytes_t *slice = mem->alloc(sizeof(bytes_t));
         dest->size = len;
-        dest->buf = talloc(len);
+        dest->buf = mem->alloc(len);
         dest->allocd = true;
         memcpy(dest->buf, src->buf + start, len);
         return len;
@@ -674,12 +674,12 @@ void bytes_dispose(void *impl) {
 
     if (self->allocd) {
         self->allocd = false;
-        tfree(self->buf);
+        mem->free(self->buf);
     } else {
         error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
     }
     self->buf = NULL;
-    tfree(self);
+    mem->free(self);
 }
 
 
@@ -703,7 +703,7 @@ blob_t *blob_alloc(size_t len) {
 }
 
 blob_t *blob_wrap(char *buf, len_t len, bool allocd) {
-    blob_t *blob = talloc(sizeof(blob_t));
+    blob_t *blob = mem->alloc(sizeof(blob_t));
     blob_init(blob, buf, len, allocd);
     return blob;
 }
@@ -723,7 +723,7 @@ code_t blob_resize(blob_t *self, len_t new_len) {
     }
 
     if (self->allocd) {
-        char *new_buf = trealloc(self->buf, new_len);
+        char *new_buf = mem->realloc(self->buf, new_len);
         if (new_buf != NULL) {
             self->buf = new_buf;
             self->size = new_len;
@@ -731,7 +731,7 @@ code_t blob_resize(blob_t *self, len_t new_len) {
         }
     } else {
         // TODO: need to alloc a new buffer and copy the data over
-        char *new_buf = talloc(new_len);
+        char *new_buf = mem->alloc(new_len);
         if (new_buf != NULL) {
             memcpy(new_buf, self->buf, self->size);
             self->buf = new_buf;
@@ -767,9 +767,9 @@ len_t blob_copy(blob_t *dest, blob_t *src, len_t start, len_t end) {
 
     len_t len = end - start;
     if (len > 0) {
-        // blob_t *slice = talloc(sizeof(blob_t));
+        // blob_t *slice = mem->alloc(sizeof(blob_t));
         dest->size = len;
-        dest->buf = talloc(len);
+        dest->buf = mem->alloc(len);
         dest->allocd = true;
         memcpy(dest->buf, src->buf + start, len);
         return len;
@@ -825,7 +825,7 @@ void blob_dispose(void *impl) {
         warn("blob_dispose: buf:%p was not allocated, cannot", self, self->buf);
     }
     self->buf = NULL;
-    tfree(self);
+    mem->free(self);
 }
 
 
@@ -836,13 +836,13 @@ void blob_dispose(void *impl) {
 
 //////////////////////// BIN_READER ////////////////////////
 bin_reader_t *bin_reader_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    bin_reader_t *self = talloc(sizeof(bin_reader_t));
+    bin_reader_t *self = mem->alloc(sizeof(bin_reader_t));
     bin_reader_init(self, data, len, bounds_behavior);
     return self;
 }
 
 bin_reader_t *bin_reader_from(bin_writer_t *writer) {
-    bin_reader_t *self = talloc(sizeof(bin_reader_t));
+    bin_reader_t *self = mem->alloc(sizeof(bin_reader_t));
     bin_reader_init(self, writer->data, writer->len, writer->bounds_behavior);
     return self;
 }
@@ -900,7 +900,7 @@ len_t bin_read(bin_reader_t *self, len_t size, ibuf_t *dest) {
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
             // ibuf_t *slice = bytes_alloc(size);
             len_t rem = self->data->size - self->pos;
-            dest->buf = talloc(size);
+            dest->buf = mem->alloc(size);
             dest->size = size;
             memcpy(dest->buf, self->data->buf + self->pos, rem);
             memcpy(dest->buf + rem, self->data->buf, size - rem);
@@ -986,7 +986,7 @@ void bin_reader_dispose(void *impl) {
     bin_reader_t *self = impl;
     bytes_dispose(self->data);
     self->data = NULL;
-    tfree(self);
+    mem->free(self);
 }
 
 
@@ -995,13 +995,13 @@ void bin_reader_dispose(void *impl) {
 
 //////////////////////// BIN_WRITER ////////////////////////
 bin_writer_t *bin_writer_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    bin_writer_t *self = talloc(sizeof(bin_writer_t));
+    bin_writer_t *self = mem->alloc(sizeof(bin_writer_t));
     bin_writer_init(self, data, len, bounds_behavior);
     return self;
 }
 
 bin_writer_t *bin_writer_from(bin_reader_t *reader) {
-    bin_writer_t *self = talloc(sizeof(bin_writer_t));
+    bin_writer_t *self = mem->alloc(sizeof(bin_writer_t));
     bin_writer_init(self, reader->data, reader->len, reader->bounds_behavior);
     return self;
 }
@@ -1209,8 +1209,8 @@ void bin_writer_dispose(void *impl) {
     if (impl == NULL) return;
 
     bin_writer_t *self = impl;
-    tfree(self->data);
-    tfree(self);
+    mem->free(self->data);
+    mem->free(self);
 }
 
 //////////////////////// BIN_STREAM ////////////////////////
@@ -1340,7 +1340,7 @@ static void __bin_stream_dispose(void *impl) {
 
     stream->input = NULL;
     stream->output = NULL;
-    tfree(stream);
+    mem->free(stream);
 }
 
 static code_t __bin_stream_seek(stream_t *stream, len_t pos, void **pout) {
@@ -1377,7 +1377,7 @@ static code_t __bin_stream_seek(stream_t *stream, len_t pos, void **pout) {
 }
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool shared_read_write_buffer) {
-    stream_t *stream = talloc(sizeof(stream_t));
+    stream_t *stream = mem->alloc(sizeof(stream_t));
     ibuf_t *read_or_shared_buf = NULL;
     ibuf_t *write_or_null_buf = NULL;
     
@@ -1497,7 +1497,7 @@ void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
 
 //////////////////////// RING_BUFFER ////////////////////////
 ring_buffer_t *ring_buffer_create(len_t size, ibuf_t *buf) {
-    ring_buffer_t *self = talloc(sizeof(ring_buffer_t));
+    ring_buffer_t *self = mem->alloc(sizeof(ring_buffer_t));
     ring_buffer_init(self, size, buf);
     return self;
 }

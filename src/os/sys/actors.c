@@ -39,7 +39,7 @@ static code_t __actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg);
 
 //======== ACTOR_QUEUE ==========
 static void __on_delivery_failure(actor_msg_t *msg, actor_queue_t *queue, code_t result) {
-    failed_msg_delivery_t *delivery = talloc(sizeof(failed_msg_delivery_t));
+    failed_msg_delivery_t *delivery = mem->alloc(sizeof(failed_msg_delivery_t));
     delivery->msg = msg;
     delivery->queue = queue;
     delivery->result = result;
@@ -262,8 +262,8 @@ static void __init_actors() {
     
     // irq_mask_tr user_irq_mask = board_get_irq_user_mask(board);
     // __queue_count = __actor_count = count_flags(user_irq_mask);
-    // // __queues = talloc(sizeof(actor_queue_t) * board->irq_cnt);
-    // // __actors = talloc(sizeof(actor_t) * board->irq_cnt);
+    // // __queues = mem->alloc(sizeof(actor_queue_t) * board->irq_cnt);
+    // // __actors = mem->alloc(sizeof(actor_t) * board->irq_cnt);
 
     // actor_queue_t *queue = &__queues[0];
     // // actor_t *actor = __actors;

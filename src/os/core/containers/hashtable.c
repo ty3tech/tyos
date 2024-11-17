@@ -715,13 +715,13 @@ code_t hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable)
                     hashtable_remove(self, key);
 
                     if (free_values && value != NULL) {
-                        tfree(value);
+                        mem->free(value);
                     }
                 }
             }
         }
 
-        tfree(keys);
+        mem->free(keys);
     }
 
     if (free_hashtable) {

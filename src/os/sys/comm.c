@@ -77,7 +77,7 @@ static inline serialized_fields_t *__syscomm_msg_get_fields(void *impl) {
 
 static void *__syscomm_msg_clone(void *obj, bool deep) {
     syscomm_msg_t *msg = obj;
-    syscomm_msg_t *clone = (syscomm_msg_t*)talloc(sizeof(syscomm_msg_t));
+    syscomm_msg_t *clone = (syscomm_msg_t*)mem->alloc(sizeof(syscomm_msg_t));
     *clone = *msg;
     clone->was_allocated = true;
 
@@ -106,18 +106,18 @@ static void __syscomm_msg_dispose(void *impl) {
         warn("msg has unregistered type code: %i", msg->type); \
         if (!__msg_serializer.is_async) {
             // in async mode, base msg is stored in serializer buffer so we cant free it...
-            tfree(msg);
+            mem->free(msg);
         }
     } else {
         debug("disposing syscomm message, id=%i, type=%i", msg->id, msg->type);
         def->runtime->disposable.dispose(msg);
-        tfree(msg);
+        mem->free(msg);
 
         // if (!__msg_serializer.is_async) {
             // in async mode, base msg is stored in serializer buffer so we cant free it...
             // runtime_obj_t obj;
             // runtime_obj_init(&obj, def->runtime, msg, false);
-            // tfree(msg, runtime_obj_size(&obj));
+            // mem->free(msg, runtime_obj_size(&obj));
         // }
     }
     msg->was_allocated = false;
@@ -138,7 +138,7 @@ runtime_info_t syscomm_msg_runtime = {
 
 static void __enqueue_msg(syscomm_msg_queue_t **queue, syscomm_msg_t *msg) {
     if (queue == NULL || *queue == NULL) {
-        syscomm_msg_queue_t *current = (syscomm_msg_queue_t*)talloc(sizeof(syscomm_msg_queue_t));
+        syscomm_msg_queue_t *current = (syscomm_msg_queue_t*)mem->alloc(sizeof(syscomm_msg_queue_t));
         *queue = current;
         current->msg = msg;
         current->is_sent = false;
@@ -152,7 +152,7 @@ static void __enqueue_msg(syscomm_msg_queue_t **queue, syscomm_msg_t *msg) {
             current->msg = msg;
             current->is_sent = false;
         } else {
-            current->next = (syscomm_msg_queue_t*)talloc(sizeof(syscomm_msg_queue_t));
+            current->next = (syscomm_msg_queue_t*)mem->alloc(sizeof(syscomm_msg_queue_t));
             current->next->msg = msg;
             current->next->next = NULL;
             current->next->is_sent = false;
@@ -169,7 +169,7 @@ static syscomm_msg_t *__dequeue_msg(syscomm_msg_queue_t **queue) {
         *queue = current->next;
         current->msg = NULL;
         current->next = NULL;
-        tfree(current);
+        mem->free(current);
 
         return msg;
     }
@@ -193,7 +193,7 @@ static syscomm_msg_t *__dequeue_msg_by_id(syscomm_msg_queue_t *queue, syscomm_ms
                 }
                 current->msg = NULL;
                 current->next = NULL;
-                tfree(current);
+                mem->free(current);
                 return msg;
             } else {
                 prev = current;
@@ -374,7 +374,7 @@ static void *__on_serializer_job_finished(event_t *event, void *sender, void *ar
         error(CODE_UNIMPLEMENTED, "syscomm_msg type=%i did not provide clone function", rcv_msg->type);
         return NULL;
         // len_t size = def->runtime->calc_size(rcv_msg);
-        // syscomm_msg_t *msg = talloc(size);
+        // syscomm_msg_t *msg = mem->alloc(size);
         // memcpy(msg, args, size);
     }
     msg->was_allocated = true;

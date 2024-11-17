@@ -42,7 +42,7 @@ void __ctrl_reg(ctrl_t *ctrl) {
     ctrl_mgr.ctrls = mem->realloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * (ctrl_mgr.nctrls + 1));
 
     // if (ctrl_mgr.ctrls == NULL) {
-    //     ctrl_mgr.ctrls = talloc(sizeof(ctrl_t*));
+    //     ctrl_mgr.ctrls = mem->alloc(sizeof(ctrl_t*));
     // } else {
     // }
 

@@ -238,7 +238,7 @@ code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, s
         event_emit(&client->on_failure, client, &err);
         return CODE_ERROR;
     } else {
-        client->ap = talloc(sizeof(wifi_access_point_t));
+        client->ap = mem->alloc(sizeof(wifi_access_point_t));
         *client->ap = *ap;
 
         client->state = WIFI_CLIENT_STATE_CONNECTED;
@@ -250,7 +250,7 @@ code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, s
 }
 
 code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps) {
-    wifi_access_point_t *ap = talloc(sizeof(wifi_access_point_t));
+    wifi_access_point_t *ap = mem->alloc(sizeof(wifi_access_point_t));
     ap->auth_caps = auth_caps;
     ap->ssid = *ssid;
     ap->rssi = 0; // TODO: how to get this?
@@ -568,7 +568,7 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
 }
 
 code_t hal_http_client_init(http_client_t *client) {
-    rp2_http_client_t *rp2_client = talloc(sizeof(rp2_http_client_t));
+    rp2_http_client_t *rp2_client = mem->alloc(sizeof(rp2_http_client_t));
     rp2_client->settings.use_proxy = false;
     rp2_client->settings.proxy_port = 0;
     rp2_client->settings.headers = NULL;

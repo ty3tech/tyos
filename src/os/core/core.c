@@ -48,7 +48,7 @@ code_t strla(str_t *self, char_t *text, str_len_t len) {
     if (strempty(text)) {
         if (len > 0) {
             // create empty but allocated string of length len
-            self->text = talloc(sizeof(char) * (len + 1));
+            self->text = mem->alloc(sizeof(char) * (len + 1));
             memset((void *)self->text, 0, len + 1);
             self->len = len;
             self->null_term = true;
@@ -74,7 +74,7 @@ code_t strla(str_t *self, char_t *text, str_len_t len) {
     if (null_term != NULL) {
         if ((null_term - text) != len) {
             // string is not null terminated, or is a substring. copy into new buffer
-            char_t *buf = talloc(len + 1);
+            char_t *buf = mem->alloc(len + 1);
             strncpy(buf, text, len);
             buf[len] = '\0';
             self->text = buf;
@@ -254,7 +254,7 @@ char_t *strlclone(char_t *src, len_t len) {
 
 void str_dispose(str_t *str) {
     if (str->was_allocated) {
-        tfree((void *)str->text);
+        mem->free((void *)str->text);
         str->was_allocated = false;
     }
     stra(str, NULL);

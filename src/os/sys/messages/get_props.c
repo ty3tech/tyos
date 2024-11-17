@@ -52,7 +52,7 @@ static void __dispose(void *impl) {
     for (i = 0; i < self->group_count; i++) {
         prop_group_runtime.disposable.dispose(&self->groups[i]);
         // if (self->groups[i].prop_count > 0 && self->groups[i].props != NULL && *self->groups[i].props != NULL) {
-        //     tfree(self->groups[i].props, sizeof(prop_t*) * self->groups[i].prop_count);
+        //     mem->free(self->groups[i].props, sizeof(prop_t*) * self->groups[i].prop_count);
         // }
     }
 
@@ -75,12 +75,12 @@ static void *__clone(void *obj, bool deep) {
     
     // if (deep) {
     //     int i;
-    //     clone->groups = talloc(sizeof(prop_group_t) * clone->group_count);
+    //     clone->groups = mem->alloc(sizeof(prop_group_t) * clone->group_count);
     //     for (i = 0; i < clone->group_count; i++) {
     //         clone->groups[i] = prop_group_runtime.clone(&self->groups[i], deep);
     //     }
 
-    //     clone->props = talloc(sizeof(prop_t) * clone->prop_count);
+    //     clone->props = mem->alloc(sizeof(prop_t) * clone->prop_count);
     //     for (i = 0; i < clone->prop_count; i++) {
     //         clone->props[i] = *self->props[i].serializable->clone(&self->props[i], deep);
     //     }

@@ -367,11 +367,11 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 }
 
 spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute) {
-    spectrum_analyzer_t *self = (spectrum_analyzer_t*)talloc(sizeof(spectrum_analyzer_t));
+    spectrum_analyzer_t *self = (spectrum_analyzer_t*)mem->alloc(sizeof(spectrum_analyzer_t));
     if (try(spectrum_init(self, sample_rate, amplitude, idle_threshold, auto_compute))) {
         return self;
     } else {
-        tfree(self);
+        mem->free(self);
         return NULL;
     }
 }

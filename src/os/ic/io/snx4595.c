@@ -202,7 +202,7 @@ code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain
     self->mode = mode;
     self->chain_length = chain_len;
     self->config = config;
-    self->data = (uint8_t*)talloc(sizeof(uint8_t) * chain_len);
+    self->data = (uint8_t*)mem->alloc(sizeof(uint8_t) * chain_len);
     self->pin_auto_update = true;
     self->bit_order = SYS_CFG(BIT_ORDER);
     self->byte_order = SYS_CFG(BYTE_ORDER);

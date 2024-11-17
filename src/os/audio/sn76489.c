@@ -32,7 +32,7 @@ static bool __sn76489_noise_sound_is_active(noise_sound_t *noise) {
 }
 
 sn76489_player_t *sn76489_player_create(sn76489_t *hw,  playback_source_t *source, stopwatch_t *clock) {
-    sn76489_player_t *self = (sn76489_player_t*)talloc(sizeof(sn76489_player_t));
+    sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
     return sn76489_player_init(self, hw, source, clock);
 }
 
@@ -204,7 +204,7 @@ static bool is_disposed(sn76489_t *self) {
 }
 
 sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t params) {
-    sn76489_t *self = (sn76489_t*)talloc(sizeof(sn76489_t));
+    sn76489_t *self = (sn76489_t*)mem->alloc(sizeof(sn76489_t));
     try(sn76489_init(self, clk, clock_freq, params));
     return self;
 }

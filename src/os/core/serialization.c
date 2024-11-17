@@ -42,7 +42,7 @@ static void __reset_job_fields(serializer_job_fields_t *job_fields) {
 }
 
 static serializer_job_fields_t *__new_job_fields(serializer_t *self) {
-    serializer_job_fields_t *job_fields = talloc(sizeof(serializer_job_fields_t));
+    serializer_job_fields_t *job_fields = mem->alloc(sizeof(serializer_job_fields_t));
     __reset_job_fields(job_fields);
     return job_fields;
 }
@@ -50,13 +50,13 @@ static serializer_job_fields_t *__new_job_fields(serializer_t *self) {
 static serializer_job_fields_t * __dispose_job_fields(serializer_job_fields_t *job_fields) {
     if (job_fields != NULL) {
         if (job_fields->fields != NULL) {
-            tfree(job_fields->fields);
+            mem->free(job_fields->fields);
             job_fields->fields = NULL; 
         }
 
         if (job_fields->parent != NULL) {
             serializer_job_fields_t *parent = job_fields->parent;
-            tfree(job_fields);
+            mem->free(job_fields);
             return parent; 
         } else {
             // if parent was already null then we've reached the top of the hierarchy
@@ -113,7 +113,7 @@ void __reset_next_len(serializer_t *self, serializer_job_t *job) {
 
 static code_t __add_job_fields(serializer_t *self, serializer_job_t *job, serialized_fields_t *fields) {
     serializer_job_fields_t *job_fields = job->job_fields;
-    void *result = trealloc(job_fields->fields, (job_fields->count + fields->count) * sizeof(serialized_field_t*));
+    void *result = mem->realloc(job_fields->fields, (job_fields->count + fields->count) * sizeof(serialized_field_t*));
     if (result == NULL) {
         return error(CODE_ALLOC_FAIL, "serializer[%i].read: ERROR: failed to allocate memory for fields, count=%i", job->id, fields->count);
     }
@@ -127,7 +127,7 @@ static code_t __add_job_fields(serializer_t *self, serializer_job_t *job, serial
 
 static code_t __add_job_field(serializer_t *self, serializer_job_t *job, serialized_field_t *field) {
     serializer_job_fields_t *job_fields = job->job_fields;
-    void *result = trealloc(job_fields->fields, (job_fields->count + 1) * sizeof(serialized_field_t*));
+    void *result = mem->realloc(job_fields->fields, (job_fields->count + 1) * sizeof(serialized_field_t*));
     if (result == NULL) {
         return error(CODE_ALLOC_FAIL, "serializer[%i].read: ERROR: failed to allocate memory for fields: %s", job->id, field->name);
     }
@@ -559,7 +559,7 @@ begin_obj:
                         if (self->rx_job.job_fields->cur_obj == NULL) {
                             // set the current object pointer to the beginning of the object (first field)
                             if (self->rx_job.job_fields->cur_field_is_array) {
-                                void *mem = talloc(cur_field->size * self->rx_job.job_fields->cur_array_remain);
+                                void *mem = mem->alloc(cur_field->size * self->rx_job.job_fields->cur_array_remain);
                                 *(ptr_t*)cur_field->pvalue = mem;
                                 self->rx_job.job_fields->cur_obj = *(ptr_t*)cur_field->pvalue;
                                 // self->rx_job.job_fields->cur_obj = cur_field->pvalue;// *(ptr_t*)cur_field->pvalue;
@@ -826,7 +826,7 @@ code_t serializer_read(serializer_t *self, const char *field_name, datatype_t da
 #if OS_CAPS(CORE_EVENTS)
     if (self->is_async) {
         warn("serializer[%i].read: WARNING: serializer_read async mode not supported, will result in memory leak", self->rx_job.id);
-        serialized_field_t *field = talloc(sizeof(serialized_field_t));
+        serialized_field_t *field = mem->alloc(sizeof(serialized_field_t));
         *field = (serialized_field_t){
             .name = field_name,
             .type = datatype,

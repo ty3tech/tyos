@@ -13,7 +13,7 @@ static float _adc_pin_get_value(void *parent) {
 }
 
 input_adc_t *input_adc_create(inst_num_t ch) {
-    input_adc_t *self = (input_adc_t*)talloc(sizeof(input_adc_t));
+    input_adc_t *self = (input_adc_t*)mem->alloc(sizeof(input_adc_t));
     return input_adc_init(self, ch);
 }
 

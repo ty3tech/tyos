@@ -6,7 +6,7 @@
 
 
 sound_t *sound_create() {
-    sound_t *self = (sound_t*)talloc(sizeof(sound_t));
+    sound_t *self = (sound_t*)mem->alloc(sizeof(sound_t));
     return sound_init(self);
 }
 

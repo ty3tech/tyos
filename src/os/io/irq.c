@@ -18,7 +18,7 @@ irq_event_t IRQ_EVENT_ERROR;
 
 
 irq_t *irq_create(irq_inst_num_tr inst_num, irq_type_t type, irq_handler_tr handler) {
-    irq_t *self = talloc(sizeof(irq_t));
+    irq_t *self = mem->alloc(sizeof(irq_t));
     irq_init(self, inst_num);
     self->type = type;
     self->handler = handler;

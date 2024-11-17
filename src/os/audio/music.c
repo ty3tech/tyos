@@ -163,12 +163,12 @@ music_key_t *key_random(music_meta_t *meta) {
 
 //**** INTERVALS ****//
 scale_intervals_t *intervals_create(uint8_t len, uint8_t *asc, uint8_t *desc) {
-    scale_intervals_t *intervals = (scale_intervals_t*)talloc(sizeof(scale_intervals_t));
+    scale_intervals_t *intervals = (scale_intervals_t*)mem->alloc(sizeof(scale_intervals_t));
     intervals->length = len;
     intervals->is_builtin = false;
     intervals->name = "Custom";
     intervals->root_interval = 0;
-    intervals->intervals_asc = (uint8_t*)talloc(sizeof(uint8_t) * len);
+    intervals->intervals_asc = (uint8_t*)mem->alloc(sizeof(uint8_t) * len);
     if (asc) {
         memcpy(intervals->intervals_asc, asc, sizeof(uint8_t) * len);
     } else {
@@ -176,7 +176,7 @@ scale_intervals_t *intervals_create(uint8_t len, uint8_t *asc, uint8_t *desc) {
     }
     if (desc) {
         // TODO: alloc desc as well? or neither?
-        intervals->intervals_desc = (uint8_t*)talloc(sizeof(uint8_t) * len);
+        intervals->intervals_desc = (uint8_t*)mem->alloc(sizeof(uint8_t) * len);
         memcpy(intervals->intervals_desc, desc, sizeof(uint8_t) * len);
     } else {
         intervals->intervals_desc = NULL;
@@ -213,7 +213,7 @@ scale_intervals_t *intervals_clone(scale_intervals_t *source, uint8_t shift) {
 
 //**** SCALES ****//
 music_scale_t *__scale_create(music_key_t *key, scale_intervals_t *intervals) {
-    music_scale_t *scale = (music_scale_t*)talloc(sizeof(music_scale_t));
+    music_scale_t *scale = (music_scale_t*)mem->alloc(sizeof(music_scale_t));
     scale->length = intervals->length;
     scale->key = key;
     scale->intervals = intervals;
@@ -229,7 +229,7 @@ music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_as
 
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode) {
     // uint8_t step;
-    // uint8_t *intervals = (uint8_t*)talloc(sizeof(uint8_t) * SCALE_MODAL_LEN);
+    // uint8_t *intervals = (uint8_t*)mem->alloc(sizeof(uint8_t) * SCALE_MODAL_LEN);
     // for (uint8_t i = 0; i < SCALE_MODAL_COUNT; i++) {
     //     intervals[i] = INTERVALS_MODAL[(mode + i) % SCALE_MODAL_COUNT];
     // }
@@ -271,7 +271,7 @@ music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_
     }
 
     if (rand_chance(0.0F)) {
-        intervals->intervals_desc = (uint8_t*)talloc(sizeof(uint8_t) * nsteps);
+        intervals->intervals_desc = (uint8_t*)mem->alloc(sizeof(uint8_t) * nsteps);
         // TODO: maybe unnecessary, but this logic needs testing thought through and tested
         // should the two scales be within a half-step or so? sane nsteps? should they be totally random?
         for (i = 0; i < nsteps; i++) {
@@ -400,7 +400,7 @@ void intervals_dispose(scale_intervals_t **intervals) {
     if (intervals) {
         scale_intervals_t *self = *intervals;
         if (self) {
-            tfree(self);
+            mem->free(self);
         }
         intervals = NULL;
     }
@@ -411,7 +411,7 @@ void scale_dispose(music_scale_t **scale) {
         music_scale_t *self = *scale;
         if (self) {
             intervals_dispose(&self->intervals);
-            tfree(self);
+            mem->free(self);
         }
         scale = NULL;
     }
@@ -425,7 +425,7 @@ static void __rhythm_calc_durations(rhythm_t *self) {
 }
 
 rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
-    rhythm_t *self = talloc(sizeof(rhythm_t));
+    rhythm_t *self = mem->alloc(sizeof(rhythm_t));
     return rhythm_init(self, clock, tempo, meter_top, meter_bottom);
 }
 
