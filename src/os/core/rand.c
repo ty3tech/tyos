@@ -19,6 +19,30 @@
 
 #define E 10
 
+
+WEAK uint64_t hal_rand64() {
+    return hal_rand32() | ((uint64_t)hal_rand32() << 32);
+}
+
+WEAK code_t hal_rand_bytes(void *buf, len_t size) {
+    validatec(buf != NULL, CODE_NULL_REF);
+
+    // TODO: test this if hal doesn't provide it
+    uint32_t r;
+    uint8_t ib = 0;
+    for (size_t i = 0; i < size; i++) {
+        r = hal_rand32();
+        for (ib = 0; ib < 4; ib++) {
+            ((uint8_t *)buf)[i++] = ((uint8_t *)&r)[ib];
+            if (i >= size) {
+                break;
+            }
+        }
+    }
+
+    return CODE_SUCCESS;
+}
+
 uint16_t rand8() {
     return rand32() & 0xff;
 }
@@ -77,6 +101,11 @@ unsigned long rand_uint64(uint64_t min_inc, uint64_t max_inc) {
     return min_inc + n;
 }
 
+char rand_char(char min_inc, char max_inc) {
+    return (char)rand_int32(min_inc, max_inc);
+}
+
+
 byte_t rand_byte(byte_t min_inc, byte_t max_inc) {
     return (byte_t)rand_int32(min_inc, max_inc);
 }
@@ -89,17 +118,38 @@ unsigned int rand_flag(unsigned int min, unsigned int max) {
     return 1 << rand_uint32(min, max);
 }
 
-bytes_t rand_bytes(size_t min, size_t max) {
-    bytes_t bytes = {0};
-    size_t len = rand_range(min, max);
-    bytes.buf = (byte_t*)talloc(len);
-    bytes.size = len;
 
-    for (size_t i = 0; i < len; i++) {
-        bytes.buf[i] = rand_byte(0, UINT8_MAX);
+
+// ALLOCS
+bytes_t *rand_bytes(len_t min, len_t max) {
+    bytes_t *bytes = bytes_alloc(rand_range(min, max));
+
+    if (bytes == NULL) {
+        error(CODE_ALLOC_FAIL, "rand_bytes: failed to allocate bytes");
+        return NULL;
     }
 
-    return bytes;
+    if_try(hal_rand_bytes(bytes->buf, bytes->size)) {
+        return bytes;
+    } else {
+        mem.try_free(bytes);
+        return NULL;
+    }
+}
+
+// ALLOCS
+blob_t *rand_blob(len_t min, len_t max, char min_char, char max_char) {
+    blob_t *blob = blob_alloc(rand_range(min, max));
+    
+    if (blob == NULL) {
+        error(CODE_ALLOC_FAIL, "rand_blob: failed to allocate blob");
+        return NULL;
+    }
+
+    for (len_t i = 0; i < blob->size; i++) {
+        blob->buf[i] = rand_char(min_char, max_char);
+    }
+    return blob;
 }
 
 time_base_t rand_time(time_base_t min_inc, time_base_t max_inc) {

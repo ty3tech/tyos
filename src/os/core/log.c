@@ -593,7 +593,7 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
     stream_write_str(log->stream, msg, false);
 
     ansi_log_style_end(&__ansi_log);
-    
+
     // stream_write_str(log->stream, ANSI_ESCAPE ANSI_CSI ANSI_RESET ANSI_GRAPHICS_END);
     stream_write_str(log->stream, "\n", true);
     
@@ -969,6 +969,66 @@ void indent(short indent_by) {
 
 void indent_to(short indent_to) {
     log_indent_to(&def_log_config, indent_to);
+}
+
+char log_header1_open[]     = "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
+char log_header1_close[]    = "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^";
+char log_header2_open[]     = "=========================================================";
+char *log_header2_close     = log_header1_open;
+char log_header3_open[]     = "---------------------------------------------------------";
+char *log_header3_close     = log_header2_open;
+static const va_list __valist_empty = {0};
+
+void log_header(log_config_t *config, char *msg, char *open, char *close, va_list valist) {
+    if (msg == NULL) {
+        return;
+    }
+    
+    log_write(NULL, config, LOG_INFO, 0, open, __valist_empty);
+    log_write(NULL, config, LOG_INFO, 0, msg, valist);
+    log_write(NULL, config, LOG_INFO, 0, close, __valist_empty);
+}
+
+void log_header1(log_config_t *config, char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(config, msg, log_header1_open, log_header1_close, valist);
+    va_end(valist);
+}
+
+void header1(char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(&def_log_config, msg, log_header1_open, log_header1_close, valist);
+    va_end(valist);
+}
+
+void log_header2(log_config_t *config, char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(config, msg, log_header2_open, log_header2_close, valist);
+    va_end(valist);
+}
+
+void header2(char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(&def_log_config, msg, log_header2_open, log_header2_close, valist);
+    va_end(valist);
+}
+
+void log_header3(log_config_t *config, char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(config, msg, log_header3_open, log_header3_close, valist);
+    va_end(valist);
+}
+
+void header3(char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(&def_log_config, msg, log_header3_open, log_header3_close, valist);
+    va_end(valist);
 }
 
 void log_debug(log_config_t *config, char *msg, ...) {

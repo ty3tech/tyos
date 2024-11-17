@@ -2,6 +2,7 @@ beginsection("MOD_UNIT_TEST")
 
 t3_add_os_reqs(
     CORE_LOG
+    CORE_RAND
 )
 
 t3_create_module()

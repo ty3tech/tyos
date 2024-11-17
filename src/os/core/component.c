@@ -34,6 +34,28 @@ void component_log_write(component_log_t *log, log_severity_t severity, code_t c
     }
 }
 
+// TODO: customizable component header styles?
+void component_header1(component_log_t *log, char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(&log->config, msg, log_header1_open, log_header1_close, valist);
+    va_end(valist);
+}
+
+void component_header2(component_log_t *log, char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(&log->config, msg, log_header2_open, log_header2_close, valist);
+    va_end(valist);
+}
+
+void component_header3(component_log_t *log, char *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    log_header(&log->config, msg, log_header3_open, log_header3_close, valist);
+    va_end(valist);
+}
+
 void component_debug(component_log_t *log, char *msg, ...) {
     if (log != NULL) {
         va_list valist;

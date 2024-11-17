@@ -4,6 +4,33 @@
 #include "t3_common.h"
 
 
+#define TRACK_LARGEST_ALLOC 1
+#define MEMLOG_VERBOSE 0
+
+
+typedef struct {
+    ticks_t time;
+    len_t size;
+    // TODO: do we need to track ptr? it should be calculable from the ptr to the mem_alloc?
+    void *ptr;
+} mem_alloc_t;
+
+typedef struct {
+    len_t alloc_count;
+    len_t free_count;
+    len_t allocd;
+    len_t freed;
+    len_t available;
+} mem_stats_t;
+
+typedef struct {
+    mem_stats_t total;
+    mem_stats_t frame;
+    mem_stats_t last_frame;
+#if TRACK_LARGEST_ALLOC
+    mem_alloc_t *largest_alloc;
+#endif
+} alloc_stats_t;
 
 typedef struct {
     void *(*alloc)(len_t size);
@@ -17,6 +44,7 @@ typedef struct {
     char *(*strdup)(const char *str);
     void *(*move)(void *, const void *, len_t);
     void *(*set) (void *, int, len_t);
+    alloc_stats_t stats;
 } allocator_t;
 
 

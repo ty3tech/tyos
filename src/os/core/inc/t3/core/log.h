@@ -55,6 +55,13 @@ typedef struct {
 // } component_log_t;
 
 
+// TODO: customizable header styles?
+extern char log_header1_open[];
+extern char log_header1_close[];
+extern char log_header2_open[];
+extern char *log_header2_close;
+extern char log_header3_open[];
+extern char *log_header3_close;
 
 
 typedef struct {
@@ -106,9 +113,16 @@ void log_indent_to(log_config_t *config, short indent_to);
 void indent(short indent_by);
 void indent_to(short indent_to);
 void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+void log_header(log_config_t *config, char *msg, char *open, char *close, va_list valist);
+void header1(char *msg, ...);
+void log_header1(log_config_t *config, char *msg, ...);
+void header2(char *msg, ...);
+void log_header2(log_config_t *config, char *msg, ...);
+void header3(char *msg, ...);
+void log_header3(log_config_t *config, char *msg, ...);
 void log_debug(log_config_t *config, char *msg, ...);
-// void log_verbose(log_writer_t *log, char *msg, ...);
-// void verbose(char *msg, ...);
+void log_verbose(log_config_t *log, char *msg, ...);
+void verbose(char *msg, ...);
 void log_info(log_config_t *config, char *msg, ...);
 void log_warn(log_config_t *config, char *msg, ...);
 code_t log_error(log_config_t *config, code_t code, char *msg, ...);

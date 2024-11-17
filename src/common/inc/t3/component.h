@@ -44,6 +44,9 @@ void component_log_init(component_log_t *log, void *source, char *source_name, l
 void component_log_indent(component_log_t *log, short indent_by);
 void component_log_indent_to(component_log_t *log, short indent_to);
 void component_log_write(component_log_t *log, log_severity_t severity, code_t code, char *msg, va_list valist);
+void component_header1(component_log_t *log, char *msg, ...);
+void component_header2(component_log_t *log, char *msg, ...);
+void component_header3(component_log_t *log, char *msg, ...);
 void component_debug(component_log_t *log, char *msg, ...);
 void component_verbose(component_log_t *log, char *msg, ...);
 void component_info(component_log_t *log, char *msg, ...);

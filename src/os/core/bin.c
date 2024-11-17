@@ -818,9 +818,11 @@ void blob_dispose(void *impl) {
 
     if (self->allocd) {
         self->allocd = false;
-        tfree(self->buf);
+        if (!mem.try_free(self->buf)) {
+            error(CODE_FREE_FAIL, "blob %p: buf:%p was not allocated", self, self->buf);
+        }
     } else {
-        error(CODE_FREE_FAIL, "blob %p: buf:%p was not allocated", self, self->buf);
+        warn("blob_dispose: buf:%p was not allocated, cannot", self, self->buf);
     }
     self->buf = NULL;
     tfree(self);
