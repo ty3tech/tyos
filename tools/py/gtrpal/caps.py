@@ -5,18 +5,30 @@ from sys import stdout
 import yaml
 import asyncio
 
+class FileRef:
+    def __init__(self, file: PathNode, line: str, start_line_num: int):
+        self.file = file
+        self.start_line = line
+        self.start_line_num = start_line_num
+        self.end_line = ""
+        self.end_line_num = 0
 
 class CapRef:
-    def __init__(self, cap, file: PathNode, line: str, line_num: int):
+    def __init__(self, cap, file: PathNode, line: str, line_num: int, is_opt: bool):
         self.cap = cap
-        self.file = file
-        self.line = line
-        self.line_num = line_num
+        self.files = [FileRef(file, line, line_num)]
         self.symbol = cap.symbol
+        self.is_opt = is_opt
     
     def __str__(self):
         return f"{self.symbol} at {self.file.relative}::{self.line_num}"
 
+def flatten_refs(refs: list[CapRef]) -> list[str]:
+    results = []
+    for ref in refs:
+        for file_ref in ref.files:
+            for line in file_ref.lines:
+                results.append(f"{ref.symbol} at {file_ref.file.relative}::{line}")
     
 
 class Cap:
@@ -26,7 +38,9 @@ class Cap:
         self.reqs: list[Cap] | None = None
         self.parent = parent
         self.symbol = f"CAPS_{type.upper()}_" + (f"{parent.upper()}_" if parent else "") + name.upper()
-        self.refs = []
+        self.refs: list[CapRef] = []
+        self.opts: list[CapRef] = []
+        self.deps: list[CapRef] = []
     
     @property
     def full_name(self):
@@ -46,9 +60,60 @@ class Cap:
                 self.reqs.append(req)
             
     def add_ref(self, file: PathNode, line: str, line_num: int):
-        ref = CapRef(self, file, line, line_num)
+        ref = CapRef(self, file, line, line_num, False)
         self.refs.append(ref)
         return ref
+    
+    def begin_opt(self, opt: 'Cap', file: PathNode, line: str, line_num: int):
+        for existing in self.opts:
+            if existing.symbol == opt.symbol:
+                existing.files.append(FileRef(file, line, line_num))
+                return existing
+                # for file_ref in existing.files:
+                #     if file_ref.file.absolute == file.absolute:
+                #         # same file ref to existing opt
+                #         info(f"duplicate opt found for cap {self.symbol} at {file.relative} {line_num}:1")
+                        # file_ref.lines.append(line)
+                        # file_ref.line_nums.append(line_num)
+                        # return existing
+                # new file ref to existing opt
+                # existing.files.append(FileRef(file, line, line_num))
+                # return existing
+        
+        # if no existing opt found, create a new one
+        ref = CapRef(opt, file, line, line_num, is_opt=True)
+        self.opts.append(ref)
+        
+        opt.begin_dep(self, file, line, line_num)
+        
+        return ref
+
+    def end_opt(self, opt: 'Cap', file: PathNode, line: str, line_num: int):
+        for existing in self.opts:
+            if existing.symbol == opt.symbol:
+                for file_ref in existing.files:
+                    if file_ref.file.absolute == file.absolute:
+                        file_ref.end_line = line
+                        file_ref.end_line_num = line_num
+                        opt.end_dep(self, file, line, line_num)
+                        return existing
+        error(f"failed to find existing opt to end for opt {opt.symbol} at {file.relative} {line_num}:1")
+        return None
+    
+    def begin_dep(self, opt: 'Cap', file: PathNode, line: str, line_num: int):
+        dep = CapRef(opt, file, line, line_num, is_opt=True)
+        self.deps.append(dep)
+        
+    def end_dep(self, opt: 'Cap', file: PathNode, line: str, line_num: int):
+        for existing in self.deps:
+            if existing.symbol == opt.symbol:
+                for file_ref in existing.files:
+                    if file_ref.file.absolute == file.absolute:
+                        file_ref.end_line = line
+                        file_ref.end_line_num = line_num
+                        return existing
+        error(f"failed to find existing dep to end for opt {opt.symbol} at {file.relative} {line_num}:1")
+        return None
     
     def __eq__(self, value: object) -> bool:
         return self.symbol == value.symbol
@@ -136,10 +201,10 @@ def load_caps_in():
                 reqCap = first(caps.all, lambda cap: cap.symbol == F"CAPS_{req}")
                 
                 if reqCap:
-                    log(f"Requirement '{req}' for '{osCap.name}' found")
+                    log(f"Requirement '{req}' for '{osCap.parent}_{osCap.name}' found")
                     osCap.add_req(reqCap)
                 else:
-                    error(f"Requirement '{req}' for '{osCap.name}' not found")
+                    error(f"Requirement '{req}' for '{osCap.parent}_{osCap.name}' not found")
                 
         if osCap.parent == "IO":
             # TODO: does this make sense? is it verbose enough? 
@@ -159,7 +224,7 @@ def load_caps_in():
 async def find_caps_refs_async(caps: Caps | None=None):
     caps = caps if caps else load_caps_in()
     verbose(f"Searching for caps refs...")
-    root_dir = path(GTRPAL_SRC_DIR, root_dir=GTRPAL_SRC_DIR)
+    root_dir = path(GTRPAL_OS_DIR, root_dir=GTRPAL_DIR)
     
     ignore_dirs = [
         "lib",
@@ -191,8 +256,33 @@ async def find_caps_refs_async(caps: Caps | None=None):
                     if parentCaps:
                         for reqCap in parentCaps:
                             if cap.reqs and reqCap not in cap.reqs:
-                                error(f"Requirement '{reqCap.symbol}' not found in '{cap.symbol}' at '{file.relative} {line_num}:1'")
+                                if not cap.symbol:
+                                    error(f"Cap '{cap}' has no symbol")
+                                info(f"Option begin '{cap.symbol}' found in '{reqCap.symbol}' at '{file.relative} {line_num}:1'")
+                                reqCap.begin_opt(cap, file, line, line_num)
+
+        def __end_cap(file):
+            if capstack and len(capstack) > 0:
+                parentCap = capstack.pop()
+                if isinstance(parentCap, list):
+                    parentCaps = parentCap
+                elif isinstance(parentCap, Cap):
+                    parentCaps = [parentCap]
+                else:
+                    parentCaps = None
+                    
+                if parentCaps:
+                    for reqCap in parentCaps:
+                        for i in range(len(reqCap.deps) - 1, -1, -1):
+                            dep = reqCap.deps[i]
+                            if dep.files[-1].file.absolute == file.absolute:
+                                dep.cap.end_opt(reqCap, file, line, line_num)
+                                return dep
         
+        
+        if len(capstack) > 0:
+            error(f"starting file {file.absolute} with non-empty capstack length=", len(capstack))
+                    
         for line in file.read_lines():
             # TODO: capture any public functions/structs that are enabled by the caps
             try:
@@ -253,7 +343,8 @@ async def find_caps_refs_async(caps: Caps | None=None):
                         capstack.append(False)
                 elif line.startswith("#endif"):
                     if len(capstack) > 0:
-                        capstack.pop()
+                        __end_cap(file)
+                        # capstack.pop()
                     else:
                         error("reach #endif without matching #if at {file.relative} {line_num}:1")
             except Exception as ex:
@@ -270,6 +361,16 @@ async def find_caps_refs_async(caps: Caps | None=None):
     return caps
 
 
+class YmlRefs(yaml.YAMLObject):
+    def __init__(self, ref: CapRef):
+        self.symbol = ref.symbol
+
+        self.locations: list[str] = []
+        
+        for file in ref.files:
+            self.locations.append(f"{file.file.relative} {file.start_line_num}:1")
+                
+
 class YmlCap(yaml.YAMLObject):
     # @classmethod
     # def to_yaml(cls, dumper, data):
@@ -282,9 +383,19 @@ class YmlCap(yaml.YAMLObject):
     
     def __init__(self, cap: Cap):
         self.id = cap.symbol
+        # self.group = cap.parent
         self.reqs = list(map(lambda r: r.symbol, cap.reqs)) if cap.reqs else []
-        self.refs = list(map(lambda r: f"{r.file.relative_to(GTRPAL_DIR)} {r.line_num}:1", cap.refs)) if cap.refs else []
-    
+        self.refs = list(map(lambda r: YmlRefs(r), cap.refs)) if cap.refs else []
+        self.opts = list(map(lambda r: YmlRefs(r), cap.opts)) if cap.opts else []
+        self.deps = list(map(lambda r: YmlRefs(r), cap.deps)) if cap.deps else []
+        
+        # self.refs = list(map(lambda r: map(lambda f: map(lambda l: f"{f.file.relative_to(GTRPAL_DIR)} {l}:1", f.line_nums), r.files), cap.refs)) if cap.refs else []
+        # self.opts = list(map(lambda r: map(lambda f: map(lambda l: f"{f.file.relative_to(GTRPAL_DIR)} {l}:1", f.line_nums), r.files), cap.opts)) if cap.opts else []
+
+        
+        # self.refs = list(map(lambda r: f"{r.file.relative_to(GTRPAL_DIR)} {r.line_num}:1", cap.refs)) if cap.refs else []
+        # self.opts = list(map(lambda r: f"{r.file.relative_to(GTRPAL_DIR)} {r.line_num}:1", cap.opts)) if cap.opts else []
+
     # def __repr__(self):
     #     return "%s(%r, %r, %r)" % (self.symbol, self.reqs, self.refs)
 
@@ -316,7 +427,7 @@ async def gen_caps_out_yml(caps: Caps | None=None):
         # }
     
     with CAPS_OUT_YAML_FILE.open("w") as file:
-        yaml.dump(ymlOut, file)
+        yaml.dump(ymlOut, file, indent=4)
     
     return caps
 

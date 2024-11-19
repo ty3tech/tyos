@@ -2,6 +2,9 @@
 #include "t3/rp2/time.h"
 // #include "hardware/clocks.h"
 
+
+#if OS_CAPS(CORE_TIME)
+
 #include "pico/stdlib.h"
 #include "hardware/pll.h"
 #include "hardware/clocks.h"
@@ -109,8 +112,14 @@ void hal_async_alarm_init(struct __async_alarm *alarm) {
     }
 }
 
-code_t hal_async_alarm_set(async_alarm_t *alarm, ticks_t delay) {
-    absolute_time_t abs = make_timeout_time_us(delay);
+code_t hal_async_alarm_set(async_alarm_t *alarm, ticks_t start, time_measure_t time_measure) {
+    absolute_time_t abs;
+    // TODO: test this change adding time_measure
+    if (time_measure == TIME_MEASURE_RELATIVE) {
+        abs = make_timeout_time_us(start);
+    } else {
+        abs = start;
+    }
     
     if (time_reached(abs)) {
         if (has_flags(alarm->flags, ASYNC_ALARM_ALLOW_PAST_TIME)) {
@@ -123,12 +132,12 @@ code_t hal_async_alarm_set(async_alarm_t *alarm, ticks_t delay) {
             return CODE_SUCCESS;
         } else if (has_flags(alarm->flags, ASYNC_ALARM_SLIDING_DELAY)) {
             code_t result;
-            int delay = delay > 100 ? delay : 100;
+            int start = start > 100 ? start : 100;
             
             do {
-                result = hal_async_alarm_set(alarm, delay);
-                delay *= 2;
-            } while (result == CODE_TIMING_ERROR && delay < 10000);
+                result = hal_async_alarm_set(alarm, start);
+                start *= 2;
+            } while (result == CODE_TIMING_ERROR && start < 10000);
             
             return result;
         } else {
@@ -193,3 +202,5 @@ void hal_async_alarm_dispose(async_alarm_t *alarm) {
 void hal_wait_ticks(ticks_t ticks) {
     busy_wait_us(ticks);
 }
+
+#endif

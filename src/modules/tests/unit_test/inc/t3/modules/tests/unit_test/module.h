@@ -7,6 +7,20 @@
 #include "t3/sys/os.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/messages.h"
+#include "t3/coroutines.h"
+#include "t3/containers/arraylist.h"
+
+
+typedef struct {
+    debug_name();
+    len_t passed;
+    len_t failed;
+    len_t total;
+    len_t skipped;
+    arraylist_t errors;
+    arraylist_t warnings;
+} unit_test_t;
+
 
 typedef struct {
     module_t base;
@@ -23,4 +37,4 @@ code_t unit_test_update();
 code_t unit_test_stop();
 
 
-void run_test_ansi_log();
+unit_test_t *run_test_ansi_log(cr_t *cr);

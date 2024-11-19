@@ -39,6 +39,7 @@ hashtable_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
 hashtable_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
 
+
 // TODO: mage this a macro like other container create configs
 void hashtable_config_init(hashtable_config_t *self) {
     self->key_type = HASHTABLE_KEY_PTR;
@@ -681,8 +682,6 @@ len_t hashtable_get_size(hashtable_t *ht) {
     return ht->capacity * sizeof(hashtable_entry);
 }
 
-
-// TODO: change these int returns to code_t and translate
 code_t hashtable_dispose(hashtable_t *self) {
     // First free allocated keys.
     for (size_t i = 0; i < self->capacity; i++) {

@@ -136,7 +136,12 @@
 			"stack.h": "c",
 			"stdarg.h": "c",
 			"mem.h": "c",
-			"component.h": "c"
+			"component.h": "c",
+			"esp_intr_types.h": "c",
+			"esp_systick_etm.h": "c",
+			"esp_timer.h": "c",
+			"esp_freertos_hooks.h": "c",
+			"coroutines.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

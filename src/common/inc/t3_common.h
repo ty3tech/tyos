@@ -164,6 +164,13 @@ extern void add_startup_task(void(*task)(void *args), priority_t priority, char 
 #define validatecs(_cond, _code, _msg) if (!(_cond)) return error(_code, _msg)
 #define validatecsf(_cond, _code, _msg, ...) if (!(_cond)) return error(_code, _msg, __VA_ARGS__)
 
+#define check(_cond) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond) == CODE_SUCCESS)
+#define checks(_cond, _msg) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg) == CODE_SUCCESS)
+#define checksf(_cond, _msg, ...) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__) == CODE_SUCCESS)
+#define checkc(_cond, _code) ((_cond) ? true : error(_code, "assert failed: "#_cond) == CODE_SUCCESS)
+#define checkcs(_cond, _code, _msg) ((_cond) ? true : error(_code, _msg) == CODE_SUCCESS)
+#define checkcsf(_cond, _code, _msg, ...) ((_cond) ? true : error(_code, _msg, __VA_ARGS__) == CODE_SUCCESS)
+
 
 #define has_flags(flags, mask) ((flags & (mask)) > 0)
 #define set_flags(flags, mask, on) flags = (on) ? (flags | (mask)) : (flags & ~(mask))

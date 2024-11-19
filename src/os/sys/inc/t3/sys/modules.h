@@ -16,6 +16,7 @@ typedef unsigned int mod_id_t;
 typedef enum {
     MOD_STATE_UNLOADED,
     MOD_STATE_INITIALIZED,
+    MOD_STATE_IDLE,
     MOD_STATE_RUNNING,
     MOD_STATE_PAUSED,
     MOD_STATE_HALTED,

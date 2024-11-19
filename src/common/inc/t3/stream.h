@@ -49,6 +49,23 @@ typedef bool(*stream_caps_handler_t)(struct __stream *stream);
 extern stream_caps_handler_t stream_caps_true;
 extern stream_caps_handler_t stream_caps_false;
 
+// TODO: it's sometimes difficult to discern which stream channel to reference
+// since 'writing' or 'transmitting' seem like an 'output' operation, but
+// to the stream, it's an 'input' operation. So, we need to be careful with
+// the naming of these channels to avoid confusion.
+// WRITE/TX and READ/RX are synonyms to help clarify this, they can be used interchangeably.
+typedef enum {
+    STREAM_CHANNEL_ALL,
+    STREAM_CHANNEL_ANY,
+    STREAM_CHANNEL_NONE,
+    STREAM_CHANNEL_INPUT,
+    STREAM_CHANNEL_WRITE = STREAM_CHANNEL_INPUT,
+    STREAM_CHANNEL_TX = STREAM_CHANNEL_INPUT,
+    STREAM_CHANNEL_OUTPUT,
+    STREAM_CHANNEL_READ = STREAM_CHANNEL_OUTPUT,
+    STREAM_CHANNEL_RX = STREAM_CHANNEL_OUTPUT,
+} stream_channel_t;
+
 typedef struct {
     ticks_t timeout; // TODO: separate rx/tx timeouts?
     stream_caps_t caps;
@@ -73,12 +90,14 @@ typedef struct __stream {
     len_t(*read)(struct __stream *stream, void *pdata, len_t size);
     len_t (*read_to_end)(struct __stream *stream, ibuf_t *dest);
     code_t(*write)(struct __stream *stream, void *pdata, len_t size);
-    code_t(*seek)(struct __stream *stream, len_t pos, void **pout);
+    // TODO: seek, get_len, etc. need to be input/output specific because they can vary...
+    code_t(*seek)(struct __stream *stream, stream_channel_t channel, len_t pos, void **pout);
     bool(*can_read)(struct __stream *stream);
     bool(*can_write)(struct __stream *stream);
-    bool(*can_seek)(struct __stream *stream);
-    len_t(*get_length)(struct __stream *stream);
-    prop(len_t, __stream, pos);
+    bool(*can_seek)(struct __stream *stream, stream_channel_t channel);
+    len_t(*get_len)(struct __stream *stream, stream_channel_t channel);
+    len_t(*get_pos)(struct __stream *stream, stream_channel_t channel);
+    void(*set_pos)(struct __stream *stream, stream_channel_t channel, len_t pos);
     impl_t impl;
 } stream_t;
 

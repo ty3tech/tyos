@@ -19,7 +19,7 @@ typedef enum {
 #if HAL_CAPS(GPIO)
     SNx4165_MODE_PINS,
 #endif
-#if HAL_CAPS(IO_SPI)
+#if HAL_CAPS(SPI)
     SNx4165_MODE_SPI,
 #endif
 #if HAL_CAPS(PIO)
@@ -40,10 +40,10 @@ typedef struct {
 
 
 typedef union {
-#if HAL_CAPS(GPIO)
+#if OS_CAPS(IO_GPIO)
     snx4165_pin_config_t pins;
 #endif
-#if HAL_CAPS(IO_SPI)
+#if OS_CAPS(IO_SPI)
     spi_t *spi;
 #endif
 } snx4165_config_t;

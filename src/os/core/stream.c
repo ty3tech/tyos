@@ -19,6 +19,10 @@ static bool __stream_caps_true(stream_t *self) {
     return true;
 }
 
+static bool __stream_seek_false(stream_t *self, stream_channel_t channel) {
+    return false;
+}
+
 stream_caps_handler_t stream_caps_true = __stream_caps_true;
 stream_caps_handler_t stream_caps_false = __stream_caps_false;
 
@@ -31,18 +35,18 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->output = NULL;
     self->can_read = stream_caps_false;
     self->can_write = stream_caps_false;
-    self->can_seek = stream_caps_false;
+    self->can_seek = __stream_seek_false;
     self->read_byte = NULL;
     self->write_byte = NULL;
     self->read = stream_read;
     self->read_to_end = stream_read_to_end;
     self->write = stream_write;
     self->seek = NULL;
-    self->get_length = NULL;
+    self->get_len = NULL;
     self->impl = NULL;
     self->state = STREAM_STATE_UNINITIALIZED;
-    self->pos.get = NULL;
-    self->pos.set = NULL;
+    self->get_pos = NULL;
+    self->set_pos = NULL;
 #if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, HASHTABLE_KEY_INT);
 #endif
@@ -63,6 +67,14 @@ WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
         }
     }
     return ret;
+}
+
+WEAK int stream_remaining(stream_t *stream, stream_channel_t channel) {
+    if (stream->can_seek(stream, channel)) {
+        return stream->get_len(stream, channel) - stream->get_pos(stream, channel);
+    } else {
+        return -1;
+    }
 }
 
 WEAK code_t stream_write_str(stream_t *stream, const char *str, bool terminate) {

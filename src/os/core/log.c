@@ -206,7 +206,7 @@ static void __ansi_style_dispose(ansi_style_t *style) {
 }
 
 void ansi_log_init(ansi_log_t *self, stream_t *stream) {
-    if (stream == NULL || !stream->can_seek(stream) || !stream->can_write(stream)) {
+    if (stream == NULL || !stream->can_seek(stream, STREAM_CHANNEL_WRITE) || !stream->can_write(stream)) {
         error(CODE_INVALID_PARAM, "ansi_log_init: stream is null or not seekable or not writable");
         return;
     }
@@ -219,7 +219,7 @@ void ansi_log_init(ansi_log_t *self, stream_t *stream) {
 }
 
 void ansi_log_reset(ansi_log_t *self) {
-    self->stream->seek(self->stream, 0, NULL);
+    self->stream->seek(self->stream, STREAM_CHANNEL_ANY, 0, NULL);
     ansi_style_reset(&self->def_style);
 }
 
@@ -580,28 +580,42 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
     // TODO: use macros for log calls to allow including file and line number, optional line breaks, etc.
     // would eliminate the need for this buffer copying simply to add a line break char
     // TODO: make ansi color/style configurable/optional
-    char *end = __def_log_buffer + sizeof(__def_log_buffer);
+
+    // TODO: handle oversized message better... break into chunks and stitch them together
+    // ensuring that the end style and newline are written at the end of the last chunk
+    int max = -1;
+    if (log->stream->can_seek(log->stream, STREAM_CHANNEL_WRITE)) {
+        max = log->stream->get_len(log->stream, STREAM_CHANNEL_WRITE);
+    } else {
+        max = LOG_DEF_BUFFER_SIZE;
+    }
     
     ansi_style_t *style = log_get_severity_ansi_style(severity);
-    ansi_log_reset(&__ansi_log);
+    ansi_log_reset(&__ansi_log); // resets strean to beginning
     ansi_log_style_begin(&__ansi_log, style->mode, style->fg_color, style->bg_color);
     
-    // log->stream->seek(log->stream, 0, NULL);
     stream_write_strn(log->stream, style->buf, sizeof(style->buf), false);
     stream_write_str(log->stream, log_get_severity_tag(severity), false);
     stream_write_str(log->stream, ": ", false);
     stream_write_str(log->stream, msg, false);
 
+    int remaining = stream_remaining(log->stream, STREAM_CHANNEL_WRITE);
     ansi_log_style_end(&__ansi_log);
 
-    // stream_write_str(log->stream, ANSI_ESCAPE ANSI_CSI ANSI_RESET ANSI_GRAPHICS_END);
-    stream_write_str(log->stream, "\n", true);
+    if (stream_write_str(log->stream, "\n", true) == CODE_STREAM_NOT_WRITABLE) {
+        if (log->stream->can_seek(log->stream, STREAM_CHANNEL_WRITE)) {
+            // if it's a seekable stream, we can just seek back 2 bytes to overwrite the last char
+            log->stream->seek(log->stream, STREAM_CHANNEL_WRITE, log->stream->get_pos(log->stream, STREAM_CHANNEL_WRITE) - 2, NULL);
+            stream_write_str(log->stream, "\n", true);
+        } else {
+            // going to end up truncating the message and missing a newline...
+            // warn(CODE_STREAM_NOT_SEEKABLE, "log_write: failed to seek to beginning of stream");
+        }
+    }
     
-    
-
     if (log->stream->can_read(log->stream)) {
         char *p = NULL;
-        log->stream->seek(log->stream, 0, (void**)&p);
+        log->stream->seek(log->stream, STREAM_CHANNEL_READ, 0, (void**)&p);
         if (p != NULL) {
             // printf(p);
             hal_log_writef(log, config, severity, code, p, valist);
@@ -612,6 +626,7 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
         error(CODE_STREAM_NOT_READABLE, "log_write: stream is not readable");
     }
 
+    // char *end = __def_log_buffer + sizeof(__def_log_buffer);
     // char *p = memccpy(__def_log_buffer, style->buf, 0, sizeof(__def_log_buffer) - 1);
     // // char *p = memccpy(__def_log_buffer, log_get_severity_style(severity), 0, sizeof(__def_log_buffer) - 1);
     // // p = memccpy(p - 1, log_get_severity_fg_color(severity), 0, end - p);
@@ -634,7 +649,7 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 // void log_markdown(log_writer_t *log, log_severity_t severity, char *msg, ...) {
 //     len_t max = 0;
 //     if (log->stream->can_seek(log->stream)) {
-//         max = log->stream->get_length(log->stream);
+//         max = log->stream->get_len(log->stream);
 //     } else {
 //         max = LOG_DEF_BUFFER_SIZE;
 //     }

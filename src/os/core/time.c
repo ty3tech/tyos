@@ -5,7 +5,7 @@
 #include "t3/core/log.h"
 #include "t3/hal/time.h"
 
-#if HAL_CAPS(TIME)
+
 #if OS_CAPS(CORE_TIME)
 
 #if OS_CAPS(CORE_PLOT)
@@ -53,7 +53,7 @@ time_base_t from_ticks(ticks_t ticks, time_prec_t prec) {
     return (ticks_t)time_convert(ticks, TIME_PREC_TICKS, prec);
 }
 
-__attribute__((weak)) ticks_t get_ticks() {
+WEAK ticks_t get_ticks() {
     return hal_get_ticks();
     // return get_absolute_time()._private_us_since_boot;
 }
@@ -317,17 +317,35 @@ void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void
     self->state = state;
     self->id = INST_NUM_INVALID;
     self->impl = NULL;
+    self->next_run_abs = 0;
     hal_async_alarm_init(self);
     if (self->id == INST_NUM_INVALID) {
         self->id = IDGEN_NEXT(async_alarm);
     }
 }
 
-code_t async_alarm_set(async_alarm_t *self, ticks_t abs_time) {
+code_t async_alarm_set_abs(async_alarm_t *self, ticks_t abs_start) {
     // if (self->id != INST_NUM_INVALID) {
     //     async_alarm_cancel(self);
     // }
-    return hal_async_alarm_set(self, abs_time);
+    code_t result = hal_async_alarm_set(self, abs_start, TIME_MEASURE_ABSOLUTE);
+
+    if (result != CODE_SUCCESS) {
+        error(result, "async_alarm_set_rel: failed to set alarm");
+    } else {
+        self->next_run_abs = abs_start;
+    }
+    return result;
+}
+
+code_t async_alarm_set_rel(async_alarm_t *self, ticks_t rel_start) {
+    code_t result = hal_async_alarm_set(self, rel_start, TIME_MEASURE_RELATIVE);
+    if (result != CODE_SUCCESS) {
+        error(result, "async_alarm_set_rel: failed to set alarm");
+    } else {
+        self->next_run_abs = hal_get_ticks() + rel_start;
+    }
+    return result;
 }
 
 void async_alarm_cancel(async_alarm_t *self) {
@@ -420,7 +438,5 @@ float counter_per_second(counter_t *self) {
             stopwatch_now(self->clock) - self->start, TIME_PREC_S));
     }
 }
-
-#endif
 
 #endif

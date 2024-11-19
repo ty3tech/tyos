@@ -147,19 +147,19 @@ code_t hal_sys_translate_native_code(int native_code) {
 //     error(CODE_STACK_OVERFLOW, "stack overflow in task %s", pcTaskName);
 // }
 
-void esp_task_wdt_isr_user_handler(void) {
-    esp_err_t err = esp_task_wdt_reset();
-
-    if (err != ESP_OK) {
-        panic("failed to reset watchdog task");
-    }
+void __reset_idle_wdt(void) {
+    hal_try(esp_task_wdt_reset());
 }
+
 
 
 code_t hal_sys_init() {
     nvs_flash_init();
     
     try_raise(esp_event_loop_create_default());
+
+    hal_sys_idle_register(__reset_idle_wdt);
+    
 #if OS_CAPS(NET_WIFI)
     try_raise(t3_esp32_init_networking());
 #endif
@@ -178,7 +178,7 @@ code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handle
     return CODE_UNHANDLED;
 }
 
-code_t hal_systick_enable(sys_handler_t systick_handler, ticks_t interval);
+
 
 code_t hal_sys_deinit() {
     // TODO: shutdown

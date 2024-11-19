@@ -11,7 +11,7 @@
 // #include "hardware/clocks.h"
 // #include "pico/divider.h"
 
-#if OS_CAPS(IO_GPIO, IO_PWM_OUT, AUDIO_SN76489)
+#if OS_CAPS(AUDIO_SN76489)
 
 
 #define TIMEOUT_US      1000000

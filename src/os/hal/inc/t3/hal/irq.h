@@ -89,8 +89,8 @@ typedef struct __irq {
 } irq_t;
 
 
-extern code_t hal_irq_init(struct __irq *self);
-extern code_t hal_irq_enable(struct __irq *self, irq_handler_tr handler);
+extern code_t hal_irq_init(irq_t *self);
+extern code_t hal_irq_enable(irq_t *self, irq_handler_tr handler);
 extern code_t hal_irq_disable(irq_t *self);
 extern code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority);
 extern inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num);

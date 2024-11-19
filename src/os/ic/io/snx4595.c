@@ -6,7 +6,7 @@
 #include "t3/core/log.h"
 
 
-#if OS_CAPS(IC_SNx4, IC_SNx4595)
+#if OS_CAPS(IC_SNx4595)
 
 #if HAL_CAPS(PIO)
 /**** PIO FUNCTIONS */

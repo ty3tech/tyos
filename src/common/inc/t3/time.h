@@ -8,6 +8,11 @@
 
 struct __async_alarm;
 
+// TODO: better name for this
+typedef enum {
+    TIME_MEASURE_ABSOLUTE,
+    TIME_MEASURE_RELATIVE,
+} time_measure_t;
 
 typedef enum {
     TIME_PREC_S = 1,
@@ -32,18 +37,25 @@ typedef struct __stopwatch {
 
 /**
  * \param alarm the alarm that has elapsed
- * \return <0 to reschedule the same alarm this many us from the time the alarm was previously scheduled to fire
- * \return >0 to reschedule the same alarm this many us from the time this method returns
+ * \return < 0 to reschedule the same alarm this many ticks from the time the alarm was previously scheduled to fire
+ * \return > 0 to reschedule the same alarm this many ticks from the time this method returns
  * \return 0 to not reschedule the alarm
  */
-typedef ticks_t (*async_alarm_callback_t)(struct __async_alarm *alarm);
+typedef int64_t (*async_alarm_callback_t)(struct __async_alarm *alarm);
 
 typedef struct __async_alarm {
     inst_num_t id;
+    /**
+     * \param callback
+     * \return < 0 to reschedule the same alarm this many ticks from the time the alarm was previously scheduled to fire
+     * \return > 0 to reschedule the same alarm this many ticks from the time this method returns
+     * \return 0 to not reschedule the alarm
+     */
     async_alarm_callback_t callback;
     void *state;
     void *impl;
     flags8_t flags;
+    ticks_t next_run_abs;
 } async_alarm_t;
 
 #endif

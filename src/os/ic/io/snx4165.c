@@ -3,7 +3,7 @@
 #include "t3/core/log.h"
 
 
-#if OS_CAPS(IC_SNx4, IC_SNx4165)
+#if OS_CAPS(IC_SNx4165)
 
 
 static byte_t __read_cache[SNx4165_MAX_CHAIN_LEN];

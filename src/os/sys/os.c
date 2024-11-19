@@ -259,11 +259,6 @@ code_t os_init() {
     pool_args.preserve_returned_values = true;
     event_pool_init(&__event_pool, &pool_args);
 
-#if CFG(SYSTICK_ENABLED)
-    debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
-    hal_systick_enable(__os_update, to_ticks(CFG_SYS_UPDATE_INTERVAL_MS, TIME_PREC_MS));
-#endif
-
     debug("initializing board");
     sys.board = board_create();
     BOARD_INST = sys.board;
@@ -280,7 +275,10 @@ code_t os_init() {
 
     sys.state = OS_STATE_RUNNING;
 
-#if !CFG(SYSTICK_ENABLED)
+#if CFG(SYSTICK_ENABLED)
+    debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
+    hal_sys_tick_register(__os_update, to_ticks(CFG_SYS_UPDATE_INTERVAL_MS, TIME_PREC_MS));
+#else
     while (sys.state < OS_STATE_STOPPING) {
         __os_update();
 

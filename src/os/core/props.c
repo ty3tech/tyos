@@ -379,7 +379,7 @@ prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
 void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     prop_getter_t getter, prop_setter_t setter, char *description) {
     __prop_reset(prop);
-#if OS_CAPS(CORE_EVENT)
+#if OS_CAPS(CORE_EVENTS)
     event_init(&prop->value_changed);
 #endif
     prop->name = mem->strdup(prop_name);
@@ -423,7 +423,7 @@ void prop_set_value(prop_t *self, void *value, len_t len) {
         };
         self->set_value(self, value, len);
         
-#if OS_CAPS(CORE_EVENT)
+#if OS_CAPS(CORE_EVENTS)
         event_emit(&self->value_changed, self, &args);
 #endif
     } else {

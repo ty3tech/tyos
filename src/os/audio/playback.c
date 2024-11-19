@@ -71,14 +71,14 @@ static void __timeline_update(audio_player_t *player) {
 
     uint32_t prev = timeline->bar;
     timeline->bar = dm.quotient;
-#if OS_CAPS(CORE_EVENT)
+#if OS_CAPS(CORE_EVENTS)
     if (timeline->bar != prev) {
         event_emit(timeline->bar_changed, timeline, NULL);
     }
 #endif
     prev = timeline->note;
     timeline->note = (int)(dm.remainder / player->rhythm.note_duration);
-#if OS_CAPS(CORE_EVENT)
+#if OS_CAPS(CORE_EVENTS)
     if (timeline->note != prev) {
         event_emit(timeline->note_changed, timeline, NULL);
     }
@@ -132,7 +132,7 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_sour
     self->timeline.bar = 0;
     self->timeline.note = 0;
     self->timeline.elapsed = 0;
-#if OS_CAPS(CORE_EVENT)
+#if OS_CAPS(CORE_EVENTS)
     self->timeline.note_changed = event_create();
     self->timeline.bar_changed = event_create();
 #endif

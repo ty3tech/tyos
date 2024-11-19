@@ -22,16 +22,19 @@ void alloc_stats_init(alloc_stats_t *self) {
     self->total.free_count = 0;
     self->total.allocd = 0;
     self->total.freed = 0;
+    self->total.available = __INIT_FREE;
 
     self->frame.alloc_count = 0;
     self->frame.free_count = 0;
     self->frame.allocd = 0;
     self->frame.freed = 0;
+    self->frame.available = __INIT_FREE;
 
     self->last_frame.alloc_count = 0;
     self->last_frame.free_count = 0;
     self->last_frame.allocd = 0;
     self->last_frame.freed = 0;
+    self->last_frame.available = __INIT_FREE;
 }
 
 void alloc_stats_update_frame(alloc_stats_t *self) {
@@ -343,11 +346,12 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
     return true;
 }
 
-bool try_free(void *obj) {
-    if (obj != NULL) {
+bool try_free(void *usr_ptr) {
+    if (usr_ptr != NULL) {
 #if TRACK_ALLOCS
         // TODO: log warning or something here?
-        return __free_alloc(obj, false);
+        void *alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
+        return __free_alloc(alloc_ptr, false);
 #else
         free(obj);
         return true;

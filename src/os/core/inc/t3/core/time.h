@@ -44,6 +44,7 @@ typedef struct {
 typedef struct {
     ticks_t start;
     ticks_t length;
+    time_measure_t measure;
 } timespan_t;
 
 typedef struct {
@@ -160,7 +161,8 @@ ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self);
 
 //======== ASYNC_ALARM ========//
 void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state);
-code_t async_alarm_set(async_alarm_t *self, ticks_t abs_time);
+code_t async_alarm_set_abs(async_alarm_t *self, ticks_t abs_time);
+code_t async_alarm_set_rel(async_alarm_t *self, ticks_t rel_start);
 void async_alarm_cancel(async_alarm_t *self);
 void async_alarm_dispose(async_alarm_t *self);
 

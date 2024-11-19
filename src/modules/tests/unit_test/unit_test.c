@@ -3,26 +3,48 @@
 #include "t3/sys/os.h"
 
 
-static int __unit_tests_running = 0;
+static int __unit_tests_running = -1;
 static ticks_t __msg_elapsed = 0;
+static cr_t __cr_unit_tests = {0};
+static cr_t __cr_test_ansi_log = {0};
 
 static void __unit_tests_finished();
 
 
-static void __run_unit_tests() {
+static void __run_unit_tests(cr_t *cr) {
+    cr_begin();
+
     info("starting unit tests...");
     
 #if UNIT_TEST_ANSI_LOG
     __unit_tests_running++;
-    run_test_ansi_log();
+    unit_test_t *test = NULL;
+    while (!cr_is_finished(&__cr_test_ansi_log)) {
+        test = run_test_ansi_log(&__cr_test_ansi_log);
+
+        if (cr_is_finished(&__cr_test_ansi_log)) {
+            break;
+        }
+        cr_yield();
+    }
+    if (test != NULL) {
+        info("ansi log tests finished. %d total tests run.", test->total);
+    } else {
+        error(CODE_NULL_REF, "ansi log test failed to run");
+    }
+    __unit_tests_running--;
+    cr_yield();
 #endif
 
     __unit_tests_finished();
+    cr_end(CODE_SUCCESS);
 }
 
 static void __restart_unit_tests(void *args) {
     __unit_tests_running = 0;
-    __run_unit_tests();
+    cr_init(&__cr_unit_tests);
+    cr_init(&__cr_test_ansi_log);
+    __run_unit_tests(&__cr_unit_tests);
 }
 
 static void __unit_tests_finished() {
@@ -36,6 +58,7 @@ static void __init_comm() {
 
 code_t unit_test_init() {
     __init_comm();
+    
     return CODE_SUCCESS;
 }
 
@@ -47,19 +70,23 @@ code_t unit_test_get_streams(stream_t **send, stream_t **recv) {
 }
 
 code_t unit_test_start() {
-    __run_unit_tests();
-    
     return CODE_SUCCESS;
 }
 
 code_t unit_test_update() {
-    if (__unit_tests_running > 0) {
-        if (time_convert(__msg_elapsed, TIME_PREC_TICKS, TIME_PREC_MS) >= UNIT_TEST_MSG_INTERVAL_MS) {
-            __msg_elapsed -= UNIT_TEST_MSG_INTERVAL_MS;
-            info("%d unit tests running...", __unit_tests_running);
-        } else {
-            __msg_elapsed += sys.clk.elapsed;
-        }
+    if (__unit_tests_running < 0) {
+        // unit tests not started yet, run immediately
+        __unit_tests_running = 0;
+        __restart_unit_tests(&__cr_unit_tests);
+    } else if (!cr_is_finished(&__cr_unit_tests)) {
+        info("%d unit tests running...", __unit_tests_running);
+        __run_unit_tests(&__cr_unit_tests);
+
+        // if (time_convert(__msg_elapsed, TIME_PREC_TICKS, TIME_PREC_MS) >= UNIT_TEST_MSG_INTERVAL_MS) {
+        //     __msg_elapsed -= UNIT_TEST_MSG_INTERVAL_MS;
+        // } else {
+        //     __msg_elapsed += sys.clk.elapsed;
+        // }
     }
 
     return CODE_SUCCESS;

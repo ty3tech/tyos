@@ -265,6 +265,7 @@ typedef enum {
     CODE_STACK_OVERFLOW,
     CODE_FORMAT_ERROR,
     CODE_TEST_ERROR,
+    CODE_DISPOSED,
     CODE_ERROR = -1,
 
     // success codes
@@ -277,7 +278,7 @@ typedef enum {
     CODE_INSUFFICIENT_SPACE,
     CODE_TRUNCATED,
     CODE_WRAPPED,
-    
+    CODE_IN_PROGRESS,
 } code_t;
 
 // TODO: print_code function, maybe generated code strings for each code_t value only used in debug

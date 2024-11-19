@@ -7,7 +7,7 @@
 #include "t3/ic/io/snx4595.h"
 
 
-#if OS_CAPS(IO_GPIO, IO_PWM_OUT, AUDIO_SN76489)
+#if OS_CAPS(AUDIO_SN76489)
 
 
 #define SN76489_NUM_CHANNELS        4

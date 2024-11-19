@@ -53,6 +53,18 @@ typedef struct __hashtable_config {
     flags8_t flags;
 } hashtable_config_t;
 
+#define HASHTABLE_CREATE_ARGS(...) (hashtable_config_t){ \
+    .key_type = HASHTABLE_KEY_PTR, \
+    .key_strategy = HASHTABLE_KEY_STRATEGY_LINEAR_PROBE, \
+    .key_comparer = NULL, \
+    .key_hasher = NULL, \
+    .impl_flags = HASHTABLE_DEF_FLAGS, \
+    .mem = mem, \
+    .flags = HASHTABLE_FLAG_NONE, \
+    .size_hint = 0, \
+    ##__VA_ARGS__ \
+}
+#define HASHTABLE_CREATE_ARGS_DEF() HASHTABLE_CREATE_ARGS()
 
 
 #ifndef HASHTABLE_DEF_FLAGS

@@ -1250,8 +1250,8 @@ len_t __bin_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     bin_reader_t *reader = __bin_stream_reader(stream);
     if (reader != NULL) {
         // TODO: assume we want to read the entire stream? or always go from current pos?
-        if (stream->can_seek(stream)) {
-            stream->seek(stream, 0, NULL);
+        if (stream->can_seek(stream, STREAM_CHANNEL_OUTPUT)) {
+            stream->seek(stream, STREAM_CHANNEL_OUTPUT, 0, NULL);
         }
         stream->state = STREAM_STATE_READING;
         // TODO: return a copy of the data?
@@ -1301,33 +1301,122 @@ static bool __bin_stream_can_write(stream_t *stream) {
     return writer->pos < writer->data->size || writer->bounds_behavior != DATABOUNDS_ERROR;
 }
 
-static bool __bin_stream_can_seek(stream_t *stream) {
-    return stream->input != NULL;
-}
-
-static len_t __bin_stream_get_pos(stream_t *stream) {
-    bin_reader_t *reader = __bin_stream_reader(stream);
-    if (reader != NULL) {
-        return reader->pos;
+static bool __bin_stream_can_seek(stream_t *stream, stream_channel_t channel) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        return stream->input != NULL || stream->output != NULL;
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        return stream->input != NULL;
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        return stream->output != NULL;
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        return stream->input != NULL && stream->output != NULL;
     } else {
-        return 0;
+        return false;
     }
 }
 
-static void __bin_stream_set_pos(stream_t *stream, len_t pos) {
-    bin_reader_t *reader = __bin_stream_reader(stream);
-    if (reader != NULL) {
-        reader->pos = pos;
+static len_t __bin_stream_get_pos(stream_t *stream, stream_channel_t channel) {
+    if (channel == STREAM_CHANNEL_INPUT || channel == STREAM_CHANNEL_ANY) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            return writer->pos;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            return reader->pos;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        bin_writer_t *writer = __bin_stream_writer(stream);
+
+        if (checkcs(reader != NULL && writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader or writer is NULL")
+            && checkcsf(reader->pos == writer->pos, CODE_INVALID_STATE, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader pos=%i != writer pos=%i", reader->pos, writer->pos)) {
+            return writer->pos;
+        }
+    } else if (channel == STREAM_CHANNEL_NONE) {
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
     }
+
+    return 0;
 }
 
-static len_t __bin_stream_get_length(stream_t *stream) {
-    bin_reader_t *reader = __bin_stream_reader(stream);
-    if (reader != NULL) {
-        return reader->len;
+static void __bin_stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        // would be kind of odd to not care which channel we're setting the pos for
+        // so instead treat this as 'all available channels', only erroring if both are NULL
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (writer != NULL) {
+            writer->pos = pos;
+        }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (reader != NULL) {
+            reader->pos = pos;
+        }
+        if (reader == NULL && writer == NULL) {
+            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+        }
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            writer->pos = pos;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            reader->pos = pos;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            writer->pos = pos;
+        }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            reader->pos = pos;
+        }
+        if (reader == NULL || writer == NULL) {
+            // return CODE_NULL_REF;
+        }
     } else {
-        return 0;
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested invalid channel %i", channel);
     }
+}
+
+static len_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        // again, treat this like 'all available channels', only erroring if both are NULL
+        // and aggregating the length of both channels if available
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            return writer->len;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            return reader->len;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        bin_writer_t *writer = __bin_stream_writer(stream);
+
+        if (checkcs(reader != NULL && writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader or writer is NULL")
+            && checkcsf(reader->pos == writer->pos, CODE_INVALID_STATE, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader pos=%i != writer pos=%i", reader->pos, writer->pos)) {
+            return writer->len + reader->len;
+        } else if (reader != NULL) {
+            return reader->len;
+        } else if (writer != NULL) {
+            return writer->len;
+        } else {
+            // both null...
+            return 0;
+        }
+    } else if (channel == STREAM_CHANNEL_NONE) {
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
+    }
+
+    return 0;
 }
 
 static void __bin_stream_dispose(void *impl) {
@@ -1343,37 +1432,62 @@ static void __bin_stream_dispose(void *impl) {
     mem->free(stream);
 }
 
-static code_t __bin_stream_seek(stream_t *stream, len_t pos, void **pout) {
-    code_t result = CODE_INVALID_ACTION;
-    bin_reader_t *reader = stream->input;
-    bin_writer_t *writer = stream->output;
-
-    if (reader != NULL) {
-        if (reader->len <= pos) {
-            return CODE_OVERFLOW;
+static code_t __bin_stream_seek(stream_t *stream, stream_channel_t channel, len_t pos, void **pout) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        // would be kind of odd to not care which channel we're setting the pos for
+        // so instead treat this as 'all available channels', only erroring if both are NULL
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (writer != NULL) {
+            writer->pos = pos;
+            if (pout != NULL) {
+                *pout = writer->data->buf + pos;
+            }
         }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (reader != NULL) {
+            reader->pos = pos;
+            if (pout != NULL) {
+                *pout = writer->data->buf + pos;
+            }
+        }
+        if (reader == NULL && writer == NULL) {
+            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+        }
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        validatecs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL");
+        writer->pos = pos;
+        if (pout != NULL) {
+            *pout = writer->data->buf + pos;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        validatecs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL");
         reader->pos = pos;
         if (pout != NULL) {
             *pout = reader->data->buf + pos;
         }
-        result = CODE_SUCCESS;
-    }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        validatecs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL");
+        validatecs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL");
 
-    if (writer != NULL) {
-        if (writer->len <= pos) {
-            return CODE_OVERFLOW;
-        }
         writer->pos = pos;
+        reader->pos = pos;
+
         if (pout != NULL) {
-            if ((writer->data->buf + pos) != (reader->data->buf + pos)) {
-                // TODO: not sure how to handle this if the buffers are different?
-                // maybe it shouldn't be an option? they should always be the same buffer?
-            }
-            *pout = writer->data->buf + pos;
+            // TODO: what the hell do we do here? return the writer or reader buffer?
+            // if it's the same buffer, so it doesn't really matter, but it's a bit weird
+            // and if they're different buffers, then what? return both? that's even weirder
+            // this scenario is a bit of a mess
+            *pout = reader->data->buf + pos;
         }
-        result = CODE_SUCCESS;
-    } 
-    return result;
+    } else {
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested invalid channel %i", channel);
+    }
+    
+    return CODE_SUCCESS;
 }
 
 stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool shared_read_write_buffer) {
@@ -1478,9 +1592,9 @@ void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_wr
     stream->can_write = __bin_stream_can_write;
     stream->can_seek = __bin_stream_can_seek;
     stream->seek = __bin_stream_seek;
-    stream->get_length = __bin_stream_get_length;
-    stream->pos.get = __bin_stream_get_pos;
-    stream->pos.set = __bin_stream_set_pos;
+    stream->get_len = __bin_stream_get_length;
+    stream->get_pos = __bin_stream_get_pos;
+    stream->set_pos = __bin_stream_set_pos;
     stream->state = STREAM_STATE_INITIALIZED;
 }
 

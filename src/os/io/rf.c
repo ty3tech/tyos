@@ -70,7 +70,7 @@ static ticks_t __tx_low(async_alarm_t *alarm) {
     tx->pin->value.set(tx->pin, !wav_start);
     // debug("low %d", wav->low * tx->proto->pulse_len_us);
     tx->alarm.callback = __tx_byte;
-    async_alarm_set(&tx->alarm, wav->low * tx->proto->pulse_len_us);
+    async_alarm_set_abs(&tx->alarm, wav->low * tx->proto->pulse_len_us);
     // return wav->low * tx->proto->pulse_len_us;
     return 0;
 }
@@ -80,7 +80,7 @@ static ticks_t __tx_high(rf_tx_t *tx, const rf_wav_t *wav) {
     tx->pin->value.set(tx->pin, wav_start);
     // debug("high %d", wav->high * tx->proto->pulse_len_us);
     tx->alarm.callback = __tx_low;
-    async_alarm_set(&tx->alarm, wav->high * tx->proto->pulse_len_us);
+    async_alarm_set_abs(&tx->alarm, wav->high * tx->proto->pulse_len_us);
     //return wav->high * tx->proto->pulse_len_us;
     return 0;
 }
@@ -160,14 +160,14 @@ code_t rf_tx_send_bytes(rf_tx_t *self, bytes_t *bytes, slen_t bit_len) {
 
 
     // self->alarm.callback = __tx_byte;
-    // if (async_alarm_set(&self->alarm, 100) != CODE_SUCCESS) {
+    // if (async_alarm_set_abs(&self->alarm, 100) != CODE_SUCCESS) {
     //     __tx_byte(&self->alarm);
     // }
 
     // int delay = 100;
     
     // do {
-    //     result = async_alarm_set(&self->alarm, delay);
+    //     result = async_alarm_set_abs(&self->alarm, delay);
     //     delay *= 2;
     // } while (result == CODE_TIMING_ERROR && delay < 10000);
 

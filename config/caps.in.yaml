@@ -50,6 +50,7 @@ os:
         - NULLABLE
         - PLOT:
             - OS_CORE_MATH2D
+        - PROPS
         - RAND:
             - HAL_RAND
         - RUNTIME
@@ -89,7 +90,7 @@ os:
         - LCD
         - MCP3200
         - PEAK_DETECT
-        - PWM
+        - PWM_OUT
         - RF:
             - OS_CORE_EVENTS
             - OS_CORE_TIME
@@ -127,7 +128,6 @@ os:
         - SPECTRUM:
             - OS_CORE_MATH
             - OS_CORE_TIME
-            - 
     gui:
         - ASCII_FONTS:
             - OS_GUI_FONTS

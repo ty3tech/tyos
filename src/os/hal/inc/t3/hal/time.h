@@ -1,7 +1,7 @@
 #pragma once
 
 #include "t3/hal/core.h"
-#include "t3/core/time.h"
+#include "t3/time.h"
 
 
 
@@ -17,7 +17,7 @@ extern void hal_sleep(ticks_t ticks);
 extern void hal_wait_ticks(ticks_t us);
 
 extern void hal_async_alarm_init(struct __async_alarm *alarm);
-extern code_t hal_async_alarm_set(struct __async_alarm *alarm, ticks_t delay);
+extern code_t hal_async_alarm_set(struct __async_alarm *alarm, ticks_t start, time_measure_t time_measure);
 extern void hal_async_alarm_cancel(struct __async_alarm *alarm);
 extern void hal_async_alarm_dispose(struct __async_alarm *alarm);
 
