@@ -3,6 +3,7 @@
 
 #include "t3_common.h"
 #include "t3/time.h"
+// #include "t3/stream.h"
 
 
 typedef struct __log_config {
@@ -14,6 +15,7 @@ typedef struct __log_config {
     char *prefix;
     short indent;
     unsigned int log_counter;
+    // struct __stream *stream;
 #if HAL_CAPS(TIME)
     bool print_timestamp;
     stopwatch_t *clock;
@@ -33,9 +35,9 @@ typedef struct {
 
 
 #if OS_CAPS(CORE_TIME)
-#define LOG_CONFIG_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, NULL, NULL, 0}
+#define LOG_CONFIG_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, NULL, NULL, 0, 0}
 #else
-#define LOG_CONFIG_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, NULL, NULL, 0, false, NULL}
+#define LOG_CONFIG_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, NULL, NULL, 0, 0, false, NULL}
 #endif
 
 

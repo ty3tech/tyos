@@ -95,12 +95,14 @@ void ansi_style_init(ansi_style_t *style);
 void ansi_style_set(ansi_style_t *style, const char *mode, const char *fg_color, const char *bg_color);
 void ansi_style_reset(ansi_style_t *style);
 
-void ansi_log_init(ansi_log_t *self, stream_t *stream);
+void ansi_log_init(ansi_log_t *self, log_writer_t *log);
 void ansi_log_reset(ansi_log_t *self);
 void ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_color, const char *bg_color);
 void ansi_log_style_end(ansi_log_t *self);
 void ansi_log_style_text(ansi_log_t *self, char *text, const char *mode, const char *fg_color, const char *bg_color);
-
+void ansi_log_write(ansi_log_t *self, char *text);
+void ansi_log_writef(ansi_log_t *self, char *text, ...);
+void ansi_log_vwrite(ansi_log_t *self, char *text, va_list valist);
 
 
 log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args);

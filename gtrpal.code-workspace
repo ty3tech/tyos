@@ -141,7 +141,8 @@
 			"esp_systick_etm.h": "c",
 			"esp_timer.h": "c",
 			"esp_freertos_hooks.h": "c",
-			"coroutines.h": "c"
+			"coroutines.h": "c",
+			"nanoprintf.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

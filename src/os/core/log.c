@@ -5,7 +5,7 @@
 #include "t3/containers/pool.h"
 #include <assert.h>
 #include <stdarg.h>
-// #include "t3/lib/nanoprintf/nanoprintf.h"
+#include "t3/lib/nanoprintf.h"
 
 #if OS_CAPS(CORE_LOG)
 
@@ -205,12 +205,16 @@ static void __ansi_style_dispose(ansi_style_t *style) {
     pool_return(&__ansi_style_pool, style);
 }
 
-void ansi_log_init(ansi_log_t *self, stream_t *stream) {
-    if (stream == NULL || !stream->can_seek(stream, STREAM_CHANNEL_WRITE) || !stream->can_write(stream)) {
+void ansi_log_init(ansi_log_t *self, log_writer_t *log) {
+    if (log == NULL || log->stream == NULL || 
+        !log->stream->can_seek(log->stream, STREAM_CHANNEL_WRITE) || 
+        !log->stream->can_write(log->stream)) {
         error(CODE_INVALID_PARAM, "ansi_log_init: stream is null or not seekable or not writable");
         return;
     }
-    self->stream = stream;
+    self->log = log;
+    // TODO: field is redundant, just use log->stream
+    self->stream = log->stream;
     stack_create_args_t args = STACK_CREATE_ARGS_DEF();
     debug_name_set(&args, "style_stack");
     args.init_capacity = 4;
@@ -272,8 +276,22 @@ void ansi_log_style_text(ansi_log_t *self, char *text, const char *mode, const c
     self->stream->write(self->stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
 }
 
+void ansi_log_write(ansi_log_t *self, char *text) {
+    stream_write_str(self->stream, text, true);
+}
 
+void ansi_log_writef(ansi_log_t *self, char *text, ...) {
+    va_list valist;
+    va_start(valist, text);
+    ansi_log_vwrite(self, text, valist);
+    va_end(valist);
+}
 
+void ansi_log_vwrite(ansi_log_t *self, char *text, va_list valist) {
+    char buf[256];
+    int len = vsnprintf(buf, sizeof(buf), text, valist);
+    self->stream->write(self->stream, buf, len);
+}
 
 
 
@@ -401,7 +419,7 @@ static void __init_def_log() {
     def_args.use_shared_buffer = true;
     log_writer_init(&def_log, &def_args);
 
-    ansi_log_init(&__ansi_log, &__def_log_stream);
+    ansi_log_init(&__ansi_log, &def_log);
 }
 
 __initializer__(logging,
@@ -576,6 +594,9 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
         return;
     }
 
+    // stream_t *stream = config->stream == NULL ? log->stream : config->stream;
+    stream_t *stream = log->stream;
+
     // TODO: make line breaks configurable?
     // TODO: use macros for log calls to allow including file and line number, optional line breaks, etc.
     // would eliminate the need for this buffer copying simply to add a line break char
@@ -584,38 +605,40 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
     // TODO: handle oversized message better... break into chunks and stitch them together
     // ensuring that the end style and newline are written at the end of the last chunk
     int max = -1;
-    if (log->stream->can_seek(log->stream, STREAM_CHANNEL_WRITE)) {
-        max = log->stream->get_len(log->stream, STREAM_CHANNEL_WRITE);
+    if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
+        max = stream->get_len(stream, STREAM_CHANNEL_WRITE);
     } else {
         max = LOG_DEF_BUFFER_SIZE;
     }
+
+    
     
     ansi_style_t *style = log_get_severity_ansi_style(severity);
     ansi_log_reset(&__ansi_log); // resets strean to beginning
     ansi_log_style_begin(&__ansi_log, style->mode, style->fg_color, style->bg_color);
     
-    stream_write_strn(log->stream, style->buf, sizeof(style->buf), false);
-    stream_write_str(log->stream, log_get_severity_tag(severity), false);
-    stream_write_str(log->stream, ": ", false);
-    stream_write_str(log->stream, msg, false);
+    stream_write_strn(stream, style->buf, sizeof(style->buf), false);
+    stream_write_str(stream, log_get_severity_tag(severity), false);
+    stream_write_str(stream, ": ", false);
+    stream_write_str(stream, msg, false);
 
-    int remaining = stream_remaining(log->stream, STREAM_CHANNEL_WRITE);
+    int remaining = stream_remaining(stream, STREAM_CHANNEL_WRITE);
     ansi_log_style_end(&__ansi_log);
 
-    if (stream_write_str(log->stream, "\n", true) == CODE_STREAM_NOT_WRITABLE) {
-        if (log->stream->can_seek(log->stream, STREAM_CHANNEL_WRITE)) {
+    if (stream_write_str(stream, "\n", true) == CODE_STREAM_NOT_WRITABLE) {
+        if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
             // if it's a seekable stream, we can just seek back 2 bytes to overwrite the last char
-            log->stream->seek(log->stream, STREAM_CHANNEL_WRITE, log->stream->get_pos(log->stream, STREAM_CHANNEL_WRITE) - 2, NULL);
-            stream_write_str(log->stream, "\n", true);
+            stream->seek(stream, STREAM_CHANNEL_WRITE, stream->get_pos(stream, STREAM_CHANNEL_WRITE) - 2, NULL);
+            stream_write_str(stream, "\n", true);
         } else {
             // going to end up truncating the message and missing a newline...
             // warn(CODE_STREAM_NOT_SEEKABLE, "log_write: failed to seek to beginning of stream");
         }
     }
     
-    if (log->stream->can_read(log->stream)) {
+    if (stream->can_read(stream)) {
         char *p = NULL;
-        log->stream->seek(log->stream, STREAM_CHANNEL_READ, 0, (void**)&p);
+        stream->seek(stream, STREAM_CHANNEL_READ, 0, (void**)&p);
         if (p != NULL) {
             // printf(p);
             hal_log_writef(log, config, severity, code, p, valist);

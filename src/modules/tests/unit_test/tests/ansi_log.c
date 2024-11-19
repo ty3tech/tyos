@@ -75,6 +75,13 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
         error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
     }
     cr_endx(CODE_SUCCESS, test);
+
+    ansi_log_t ansi;
+    ansi_log_init(&ansi, &def_log);
+
+    ansi_log_style_begin(&ansi, "bold", "red", "black");
+    // ansi_log_style_text
+
 }
 
 

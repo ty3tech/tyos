@@ -1,5 +1,6 @@
 #include "t3/core/stream.h"
 #include "t3/core/events.h"
+// #include "t3/lib/nanoprintf.h"
 
 
 id32_t STREAM_EVENT_READ = 0x0501;
@@ -128,6 +129,11 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
     
     return result;
 }
+
+// code_t stream_write_strv(stream_t *stream, const char *str, bool terminate, va_list valist) {
+//     npf_cnt_putc_ctx_t pc_cnt;
+//     npf_begin_stream(&pc_cnt, )
+// }
 
 
 /// @brief Overridable function to read_byte a single byte from a stream
