@@ -5,7 +5,6 @@
 #include "t3/containers/pool.h"
 #include <assert.h>
 #include <stdarg.h>
-#include "t3/lib/nanoprintf.h"
 
 #if OS_CAPS(CORE_LOG)
 
@@ -23,82 +22,8 @@ static const char LOG_TAG_UNKNOWN[] = "[UNKNOWN]";
 
 
 
+
 /******** ANSI_LOG *********/
-
-// https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
-
-#define ANSI_ESCAPE "\033"
-#define ANSI_CSI "[" 
-#define ANSI_DCS "P"
-#define ANSI_OSC "]"
-#define ANSI_SEP ";"
-#define ANSI_RESET "0"
-
-#define ANSI_GRAPHICS_BEGIN ANSI_ESCAPE ANSI_CSI
-#define ANSI_GRAPHICS_END "m"
-#define ANSI_STYLE_NONE "0"
-#define ANSI_STYLE_BOLD "1"
-#define ANSI_STYLE_BOLD_RESET "22"
-#define ANSI_STYLE_DIM "2"
-#define ANSI_STYLE_DIM_RESET "22"
-#define ANSI_STYLE_ITALIC "3"
-#define ANSI_STYLE_ITALIC_RESET "23"
-#define ANSI_STYLE_UNDERLINE "4"
-#define ANSI_STYLE_DOUBLE_UNDERLINE "21"
-#define ANSI_STYLE_UNDERLINE_RESET "24"
-#define ANSI_STYLE_BLINK "5"
-#define ANSI_STYLE_BLINK_RESET "25"
-#define ANSI_STYLE_REVERSE "7"
-#define ANSI_STYLE_REVERSE_RESET "27"
-#define ANSI_STYLE_HIDDEN "8"
-#define ANSI_STYLE_HIDDEN_RESET "28"
-#define ANSI_STYLE_STRIKE "9"
-#define ANSI_STYLE_STRIKE_RESET "29"
-
-#define ANSI_FG_BLACK "30"
-#define ANSI_FG_BRIGHT_BLACK "90"
-#define ANSI_FG_RED "31"
-#define ANSI_FG_BRIGHT_RED "91"
-#define ANSI_FG_GREEN "32"
-#define ANSI_FG_BRIGHT_GREEN "92"
-#define ANSI_FG_YELLOW "33"
-#define ANSI_FG_BRIGHT_YELLOW "93"
-#define ANSI_FG_BLUE "34"
-#define ANSI_FG_BRIGHT_BLUE "94"
-#define ANSI_FG_MAGENTA "35"
-#define ANSI_FG_BRIGHT_MAGENTA "95"
-#define ANSI_FG_CYAN "36"
-#define ANSI_FG_BRIGHT_CYAN "96"
-#define ANSI_FG_WHITE "37"
-#define ANSI_FG_BRIGHT_WHITE "97"
-#define ANSI_FG_DEFAULT "39"
-
-#define ANSI_BG_BLACK "40"
-#define ANSI_BG_BRIGHT_BLACK "100"
-#define ANSI_BG_RED "41"
-#define ANSI_BG_BRIGHT_RED "101"
-#define ANSI_BG_GREEN "42"
-#define ANSI_BG_BRIGHT_GREEN "102"
-#define ANSI_BG_YELLOW "43"
-#define ANSI_BG_BRIGHT_YELLOW "103"
-#define ANSI_BG_BLUE "44"
-#define ANSI_BG_BRIGHT_BLUE "104"
-#define ANSI_BG_MAGENTA "45"
-#define ANSI_BG_BRIGHT_MAGENTA "105"
-#define ANSI_BG_CYAN "46"
-#define ANSI_BG_BRIGHT_CYAN "106"
-#define ANSI_BG_WHITE "47"
-#define ANSI_BG_BRIGHT_WHITE "107"
-#define ANSI_BG_DEFAULT "49"
-
-#define ANSI_FG_CODE "38"
-#define ANSI_BG_CODE "48"
-#define ANSI_256_CODE "5" /* ESC[38;5;{ID} */
-#define ANSI_RGB_CODE "2" /* ESC[38;2;{r};{g};{b} */
-#define ANSI_FG_256(_id) ANSI_FG_CODE ANSI_SEP ANSI_256_CODE ANSI_SEP #_id
-#define ANSI_BG_256(_id) ANSI_BG_CODE ANSI_SEP ANSI_256_CODE ANSI_SEP #_id
-#define ANSI_FG_RGB(_r, _g, _b) ANSI_FG_CODE ANSI_SEP ANSI_RGB_CODE ANSI_SEP #_r ";" #_b ";" #_g
-#define ANSI_BG_RGB(_r, _g, _b) ANSI_BG_CODE ANSI_SEP ANSI_RGB_CODE ANSI_SEP #_r ";" #_b ";" #_g
 
 static pool_t __ansi_style_pool;
 static ansi_log_t __ansi_log;
@@ -136,39 +61,56 @@ void ansi_style_set(ansi_style_t *style, const char *mode, const char *fg_color,
         style->bg_color = bg_color;
     }
 
+    // TODO: can we get rid of buffer and write directly to stream?
     char *end = style->buf + sizeof(style->buf);
     // TODO: necessary to reset graphics first?
-    char *p = memccpy(style->buf, ANSI_GRAPHICS_BEGIN ANSI_RESET ANSI_GRAPHICS_END, 0, sizeof(style->buf) - 1);
-    char *reset_end = p;
+    // char *p = memccpy(style->buf, ANSI_GRAPHICS_BEGIN ANSI_RESET ANSI_GRAPHICS_END, 0, sizeof(style->buf) - 1);
+    char *p = style->buf;
     if (style->mode != NULL || style->fg_color != NULL || style->bg_color != NULL) {
-        p = memccpy(p - 1, ANSI_GRAPHICS_BEGIN, 0, end - p);
+        p = memccpy(p, ANSI_GRAPHICS_BEGIN, 0, end - p);
     
-        if (mode != NULL) {
+        if (style->mode != NULL) {
             p = memccpy(p - 1, style->mode, 0, end - p);
             p = memccpy(p - 1, ANSI_SEP, 0, end - p);
         }
-        if (fg_color != NULL) {
+        if (style->fg_color != NULL) {
             p = memccpy(p - 1, style->fg_color, 0, end - p);
             p = memccpy(p - 1, ANSI_SEP, 0, end - p);
         }
-        if (bg_color != NULL) {
+        if (style->bg_color != NULL) {
             p = memccpy(p - 1, style->bg_color, 0, end - p);
             p = memccpy(p - 1, ANSI_SEP, 0, end - p);
         }
         // p - 2 to remove the last separator
         p = memccpy(p - 2, ANSI_GRAPHICS_END, 0, end - p);
+    } else {
+        // shouldn't ever reach here, at least one of the fields must be set
+        // defaults should ensure that all fields are actually set
+        p[0] = '\0';
     }
 }
 
 static char *__ansi_style_revert_mode(ansi_style_t *style) {
-    uint8_t mode_len = strnlen(style->mode, sizeof(style->buf)) - 1;
+    if (style->mode == NULL) {
+        return NULL;
+    }
+
+    uint8_t mode_len = strnlen(style->mode, sizeof(style->buf));
+
+    if (mode_len < 1 || style->mode[0] == '\0') {
+        return NULL;
+    }
+    
     char revert_buf[16];
     char *end = revert_buf + sizeof(revert_buf);
     memccpy(revert_buf, ANSI_GRAPHICS_BEGIN, 0, sizeof(revert_buf) - 1);
     uint8_t p = sizeof(ANSI_GRAPHICS_BEGIN) - 1;
 
-
+    // TODO: can we get rid of buffer and write directly to stream?
     for (int i = p; i < mode_len; i++) {
+        if (style->mode[i] == '\0') {
+            break;
+        }
         if (style->mode[i] == ';') {
             // echo separators
             revert_buf[p++] = ';';
@@ -205,7 +147,7 @@ static void __ansi_style_dispose(ansi_style_t *style) {
     pool_return(&__ansi_style_pool, style);
 }
 
-void ansi_log_init(ansi_log_t *self, log_writer_t *log) {
+void ansi_log_init(ansi_log_t *self, log_writer_t *log, bool auto_flush, bool auto_newline, log_severity_t severity, code_t code) {
     if (log == NULL || log->stream == NULL || 
         !log->stream->can_seek(log->stream, STREAM_CHANNEL_WRITE) || 
         !log->stream->can_write(log->stream)) {
@@ -213,8 +155,10 @@ void ansi_log_init(ansi_log_t *self, log_writer_t *log) {
         return;
     }
     self->log = log;
-    // TODO: field is redundant, just use log->stream
-    self->stream = log->stream;
+    self->auto_flush = auto_flush;
+    self->auto_newline = auto_newline;
+    self->severity = severity;
+    self->code = code;
     stack_create_args_t args = STACK_CREATE_ARGS_DEF();
     debug_name_set(&args, "style_stack");
     args.init_capacity = 4;
@@ -223,8 +167,8 @@ void ansi_log_init(ansi_log_t *self, log_writer_t *log) {
 }
 
 void ansi_log_reset(ansi_log_t *self) {
-    self->stream->seek(self->stream, STREAM_CHANNEL_ANY, 0, NULL);
-    ansi_style_reset(&self->def_style);
+    self->log->stream->seek(self->log->stream, STREAM_CHANNEL_ANY, 0, NULL);
+    ansi_style_set(&self->def_style, NULL, NULL, NULL);
 }
 
 void ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_color, const char *bg_color) {
@@ -232,66 +176,110 @@ void ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_col
     ansi_style_set(style, mode, fg_color, bg_color);
     stack_push(&self->style_stack, style);
     
-    self->stream->write(self->stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
+    stream_write_strln(self->log->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
 
-    // self->stream->write(self->stream, ANSI_ESCAPE ANSI_CSI ANSI_GRAPHICS_BEGIN, sizeof(ANSI_ESCAPE ANSI_CSI ANSI_GRAPHICS_BEGIN));
-    // self->stream->write(self->stream, style_code, strlen(style_code));
-    // self->stream->write(self->stream, ANSI_SEP, sizeof(ANSI_SEP));
-    // self->stream->write(self->stream, color_code, strlen(color_code));
-    // self->stream->write(self->stream, ANSI_GRAPHICS_END, sizeof(ANSI_GRAPHICS_END));
+    // if (self->auto_flush) {
+    //     hal_log_stream(self->log, self->log->config, self->severity, self->code, self->log->stream, valist_empty);
+    // }
 }
 
 void ansi_log_style_end(ansi_log_t *self) {
+    ansi_style_t *style = NULL;
+
     if (self->style_stack.count > 0) {
-        ansi_style_t *style = stack_pop(&self->style_stack);
+        style = stack_pop(&self->style_stack);
         // revert any modes that were set by the prev style
         __ansi_style_revert_mode(style);
-        self->stream->write(self->stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
+        // self->stream->write(self->stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
+        stream_write_strln(self->log->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
 
         ansi_style_reset(style);
         pool_return(&__ansi_style_pool, style);
 
-        if (stack_peek(&self->style_stack) != NULL) {
-            ansi_style_t *style = stack_peek(&self->style_stack);
-            self->stream->write(self->stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
-        } else {
-            self->stream->write(self->stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
-        }
+        // if there is another style on the stack, use it
+        style = stack_peek(&self->style_stack);
     } else {
         warn("ansi_log_style_end: style_stack is empty");
     }
+
+    if (style == NULL) {
+        // if there is no style left on the stack use the default style
+        style = &self->def_style;
+    }
+    stream_write_strln(self->log->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
+
+    if (self->auto_flush) {
+        ansi_log_flush(self, self->auto_newline);
+    }
 }
 
-void ansi_log_style_text(ansi_log_t *self, char *text, const char *mode, const char *fg_color, const char *bg_color) {
-    ansi_style_t style;
-    //create a temp style to write the text
-    ansi_style_set(&style, mode, fg_color, bg_color);
-    self->stream->write(self->stream, style.buf, strnlen(style.buf, sizeof(style.buf)));
-    // write the text itself
-    self->stream->write(self->stream, text, strnlen(text, strlen(text)));
-    // revert the temp style
-    __ansi_style_revert_mode(&style);
-    self->stream->write(self->stream, style.buf, strnlen(style.buf, sizeof(style.buf)));
-    // return to the default style
-    self->stream->write(self->stream, self->def_style.buf, strnlen(self->def_style.buf, sizeof(self->def_style.buf)));
-}
-
-void ansi_log_write(ansi_log_t *self, char *text) {
-    stream_write_str(self->stream, text, true);
-}
-
-void ansi_log_writef(ansi_log_t *self, char *text, ...) {
+void ansi_log_style_print(ansi_log_t *self, char *text, const char *mode, const char *fg_color, const char *bg_color, ...) {
     va_list valist;
-    va_start(valist, text);
-    ansi_log_vwrite(self, text, valist);
+    va_start(valist, bg_color);
+    ansi_log_style_printv(self, text, mode, fg_color, bg_color, valist);
     va_end(valist);
 }
 
-void ansi_log_vwrite(ansi_log_t *self, char *text, va_list valist) {
-    char buf[256];
-    int len = vsnprintf(buf, sizeof(buf), text, valist);
-    self->stream->write(self->stream, buf, len);
+void ansi_log_style_printv(ansi_log_t *self, char *text, const char *mode, const char *fg_color, const char *bg_color, va_list valist) {
+    ansi_style_t style;
+    //create a temp style to write the text
+    ansi_style_set(&style, mode, fg_color, bg_color);
+    stream_write_strn(self->log->stream, style.buf, sizeof(style.buf), false);
+    // write the text itself
+    if (valist_is_empty(valist)) {
+        stream_write_str(self->log->stream, text, false);
+    } else {
+        stream_write_strv(self->log->stream, text, false, valist);
+    }
+    // revert the temp style
+    __ansi_style_revert_mode(&style);
+    stream_write_strn(self->log->stream, style.buf, sizeof(style.buf), false);
+
+    // return to the previous style
+    ansi_style_t *rev_style = stack_peek(&self->style_stack);
+    if (rev_style == NULL) {
+        rev_style = &self->def_style;
+    }
+
+    stream_write_strn(self->log->stream, rev_style->buf, sizeof(rev_style->buf), false);
+
+    if (self->auto_flush) {
+        ansi_log_flush(self, self->auto_newline);
+    }       
 }
+
+void ansi_log_print(ansi_log_t *self, char *text) {
+    ansi_log_printv(self, text, valist_empty);
+}
+
+void ansi_log_printf(ansi_log_t *self, char *text, ...) {
+    va_list valist;
+    va_start(valist, text);
+    ansi_log_printv(self, text, valist);
+    va_end(valist);
+}
+
+void ansi_log_printv(ansi_log_t *self, char *text, va_list valist) {
+    if (valist_is_empty(valist)) {
+        stream_write_str(self->log->stream, text, false);
+    } else {
+        stream_write_strv(self->log->stream, text, false, valist);
+    }
+
+    // if (self->auto_flush) {
+    //     ansi_log_flush(self, self->auto_newline);
+    // }
+}
+
+code_t ansi_log_flush(ansi_log_t *self, bool add_newline) {
+    if (add_newline) {
+        stream_write_str(self->log->stream, "\n", true);
+    } else {
+        stream_write_str(self->log->stream, "", true);
+    }
+    return log_writer_flush(self->log, self->severity, self->code);
+}
+
 
 
 
@@ -350,7 +338,25 @@ const char *log_get_severity_tag(log_severity_t severity) {
     }
 }
 
-const char *log_get_severity_fg_color(log_severity_t severity) {
+const char *ansi_style_get_severity_mode(log_severity_t severity) {
+    if (severity == LOG_DEBUG) {
+        return ANSI_STYLE_ITALIC;
+    } else if (severity == LOG_VERBOSE) {
+        return ANSI_STYLE_ITALIC;
+    } else if (severity == LOG_INFO) {
+        return ANSI_STYLE_NONE;
+    } else if (severity == LOG_WARN) {
+        return ANSI_STYLE_NONE;
+    } else if (severity == LOG_ERROR) {
+        return ANSI_STYLE_BOLD;
+    } else if (severity >= LOG_FATAL) {
+        return ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE;
+    } else {
+        return ANSI_STYLE_NONE;
+    }
+}
+
+const char *ansi_style_get_severity_fg_color(log_severity_t severity) {
     if (severity == LOG_DEBUG) {
         return ANSI_FG_RGB(50, 50, 50);
     } else if (severity == LOG_VERBOSE) {
@@ -368,113 +374,32 @@ const char *log_get_severity_fg_color(log_severity_t severity) {
     }
 }
 
-const char *log_get_severity_bg_color(log_severity_t severity) {
+const char *ansi_style_get_severity_bg_color(log_severity_t severity) {
     return ANSI_BG_DEFAULT;
-}
-
-const char *log_get_severity_style(log_severity_t severity) {
-    if (severity == LOG_DEBUG) {
-        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_ITALIC ANSI_SEP;
-    } else if (severity == LOG_VERBOSE) {
-        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_ITALIC ANSI_SEP;
-    } else if (severity == LOG_INFO) {
-        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_NONE ANSI_SEP;
-    } else if (severity == LOG_WARN) {
-        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_NONE ANSI_SEP;
-    } else if (severity == LOG_ERROR) {
-        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_BOLD ANSI_SEP;
-    } else if (severity >= LOG_FATAL) {
-        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE ANSI_SEP;
-    } else {
-        return ANSI_GRAPHICS_BEGIN ANSI_STYLE_NONE ANSI_SEP;
-    }
 }
 
 ansi_style_t *log_get_severity_ansi_style(log_severity_t severity) {
     ansi_style_t *style = pool_take(&__ansi_style_pool);
-    ansi_style_set(style, log_get_severity_style(severity), log_get_severity_fg_color(severity), NULL);
+    ansi_style_set(style, ansi_style_get_severity_mode(severity), ansi_style_get_severity_fg_color(severity), NULL);
     return style;
 }
 
-static void __init_def_log() {
-    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
-    debug_name_set(&pool_args, "ansi_style_pool");
-    pool_args.init_capacity = 4;
-    pool_args.mem = mem;
-    pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(ansi_style_t) };
-    pool_args.item_init.prealloc = true;
-    log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
-    log_config.threshold = LOG_NONE;
-    pool_init(&__ansi_style_pool, &pool_args);
 
-    // pool_args.debug_name = "log_entry_pool";
-    // pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(log_entry_t) };
-    // pool_init(&__log_entry_pool, &pool_args);
 
-    blob_init(&__def_log_blob, __def_log_buffer, sizeof(__def_log_buffer), false);
-    bin_stream_init_blob(&__def_log_stream, &__def_log_blob, NULL, DATABOUNDS_ERROR);
 
-    log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
-    def_args.stream = &__def_log_stream;
-    def_args.use_shared_buffer = true;
-    log_writer_init(&def_log, &def_args);
 
-    ansi_log_init(&__ansi_log, &def_log);
-}
-
-__initializer__(logging,
-    __initialize__(atomic_ops);
-    __initialize__(hal_logging);
-    __init_def_log();    
-)
-
-log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args) {
-    if (log->config == NULL) {
-        log->config = mem->alloc0(sizeof(log_config_t));
-    }
-    
-    log->config->threshold = args->threshold;
-    log->config->prefix = NULL;
-    log->config->indent = 0;
-    log->config->log_counter = 0;
-    log->stream = args->stream;
-    log->config->panic_on_fatal = args->panic_on_fatal;
-
-    if (log->stream == NULL) {
-        if (args->use_shared_buffer) {
-            log->stream = &__def_log_stream;
-        } else {
-            log->stream = bin_stream_create(LOG_DEF_BUFFER_SIZE, DATABOUNDS_ERROR, true);
-        }
-    }
-
-#if OS_CAPS(CORE_TIME)
-    log->config->print_timestamp = args->print_timestamp;
-    log->config->clock = args->clock;
-    // if (log->clock == NULL) {
-    //     log->clock = stopwatch_create(TIME_PREC_US, true);
-    // }
-#endif
-
-// #if OS_CAPS(CORE_EVENTS)
-//     event_init(&log->config->on_write);
-//     event_init(&log->config->on_before_write);
-// #endif
-
-    hal_log_writer_init(log);
-
-    return log;
-}
-
+/********* HAL_LOG_DEFAULTS *********/
 WEAK void hal_log_writer_init(log_writer_t *log) {
 }
 
-WEAK code_t hal_log_write(log_writer_t *log, log_config_t *config, char *msg, log_severity_t sev) {
-    printf(msg);
-    return CODE_SUCCESS;
-}
+// WEAK code_t hal_log_write(log_writer_t *log, log_config_t *config, char *msg, log_severity_t sev) {
+//     printf(msg);
+//     return CODE_SUCCESS;
+// }
 
-WEAK code_t hal_log_writef(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
+WEAK code_t hal_log_write(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
+    // TODO: rewrite this to reflect the new log writer/stream system
+    // i.e. tag, indent, severity, etc. should already be handled
     code_t result = CODE_UNHANDLED;
     static int len;
     const char *tag = log->config->prefix;
@@ -526,51 +451,112 @@ WEAK code_t hal_log_writef(log_writer_t *log, log_config_t *config, log_severity
             atomic_transient_end(op);
         }
 #else
-        result = hal_log_write(log, config, buf, severity);
+        result = hal_log_write(log, config, severity, code, buf, valist);
 #endif
     }
 
     return result;
 }
 
-// void log_write_entry(log_writer_t *log, log_entry_t *entry) {
-//     if (entry == NULL) {
-//         return;
-//     }
+WEAK code_t hal_log_stream(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, stream_t *stream, va_list valist) {
+    if (stream->can_read(stream)) {
+        char *p = NULL;
+        // TODO: do we need pos/len args for this? or always assume we want to write from current pos to end?
+        try_fail(stream->seek(stream, STREAM_CHANNEL_READ, stream->get_pos(stream, STREAM_CHANNEL_READ), (void**)&p));
+        if (p != NULL) {
+            return hal_log_write(log, config, severity, code, p, valist);
+        } else {
+            return error(CODE_STREAM_NOT_READABLE, "log_write: failed to read from stream");
+        }
+    } else {
+        return error(CODE_STREAM_NOT_READABLE, "log_write: stream is not readable");
+    }
+}
 
-//     if (entry->severity < log->threshold) {
-//         return;
-//     }
 
-//     log_write(log, entry->severity, entry->code, entry->msg, entry->valist);
-// }
 
-// int my_sprintf(char *buf, const char *fmt, ...) {
-//     va_list args;
-//     int len = 0;
 
-//     va_start(args, fmt);
 
-//     while (*fmt) {
-//         if (*fmt == '%') {
-//             fmt++; // skip the `%` symbol
-//             char type = *fmt; // extract the format specifier
-//             va_arg(args, int); // retrieve the variable value
-//             // format the value according to the specified type
-//             // ...
-//             len += strlen(formatted_value); // update the buffer length
-//         }
-//         fmt++; // advance to the next character in the format string
-//     }
+/********* LOG_WRITER *********/
 
-//     va_end(args);
+static void __init_def_log() {
+    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    debug_name_set(&pool_args, "ansi_style_pool");
+    pool_args.init_capacity = 4;
+    pool_args.mem = mem;
+    pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(ansi_style_t) };
+    pool_args.item_init.prealloc = true;
+    log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config.threshold = LOG_NONE;
+    pool_init(&__ansi_style_pool, &pool_args);
 
-//     // append a null character to mark the buffer end
-//     buf[len++] = '\0';
+    // pool_args.debug_name = "log_entry_pool";
+    // pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(log_entry_t) };
+    // pool_init(&__log_entry_pool, &pool_args);
 
-//     return len;
-// }
+    blob_init(&__def_log_blob, __def_log_buffer, sizeof(__def_log_buffer), false);
+    bin_stream_init_blob(&__def_log_stream, &__def_log_blob, NULL, DATABOUNDS_ERROR);
 
+    log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
+    def_args.stream = &__def_log_stream;
+    def_args.use_shared_buffer = true;
+    log_writer_init(&def_log, &def_args);
+
+    ansi_log_init(&__ansi_log, &def_log, false, false, LOG_DEBUG, CODE_SUCCESS);
+}
+
+__initializer__(logging,
+    __initialize__(atomic_ops);
+    __initialize__(hal_logging);
+    __init_def_log();    
+)
+
+
+log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args) {
+    if (log->config == NULL) {
+        log->config = mem->alloc0(sizeof(log_config_t));
+    }
+    
+    log->config->threshold = args->threshold;
+    log->config->prefix = NULL;
+    log->config->indent = 0;
+    log->config->log_counter = 0;
+    log->stream = args->stream;
+    log->config->panic_on_fatal = args->panic_on_fatal;
+
+    if (log->stream == NULL) {
+        if (args->use_shared_buffer) {
+            log->stream = &__def_log_stream;
+        } else {
+            log->stream = bin_stream_create(LOG_DEF_BUFFER_SIZE, DATABOUNDS_ERROR, true);
+        }
+    }
+
+#if OS_CAPS(CORE_TIME)
+    log->config->print_timestamp = args->print_timestamp;
+    log->config->clock = args->clock;
+    // if (log->clock == NULL) {
+    //     log->clock = stopwatch_create(TIME_PREC_US, true);
+    // }
+#endif
+
+// #if OS_CAPS(CORE_EVENTS)
+//     event_init(&log->config->on_write);
+//     event_init(&log->config->on_before_write);
+// #endif
+
+    hal_log_writer_init(log);
+
+    return log;
+}
+
+code_t log_writer_flush(log_writer_t *self, log_severity_t severity, code_t code) {
+    try_fail(hal_log_stream(self, self->config, severity, code, self->stream, valist_empty));
+    if (self->stream->can_seek(self->stream, STREAM_CHANNEL_ANY)) {
+        try_fail(self->stream->seek(self->stream, STREAM_CHANNEL_ALL, 0, NULL));
+    }
+    return CODE_SUCCESS;
+}
 
 void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
     if (!__is_initialized) {
@@ -579,8 +565,6 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 
     if (log == NULL) {
         log = &def_log;
-    } else {
-        
     }
 
     if (config == NULL) {
@@ -590,7 +574,7 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
         }
     }
     
-    if (severity < log->config->threshold) {
+    if (config->threshold == LOG_NONE || severity < config->threshold) {
         return;
     }
 
@@ -611,8 +595,6 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
         max = LOG_DEF_BUFFER_SIZE;
     }
 
-    
-    
     ansi_style_t *style = log_get_severity_ansi_style(severity);
     ansi_log_reset(&__ansi_log); // resets strean to beginning
     ansi_log_style_begin(&__ansi_log, style->mode, style->fg_color, style->bg_color);
@@ -635,24 +617,41 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
             // warn(CODE_STREAM_NOT_SEEKABLE, "log_write: failed to seek to beginning of stream");
         }
     }
-    
-    if (stream->can_read(stream)) {
-        char *p = NULL;
-        stream->seek(stream, STREAM_CHANNEL_READ, 0, (void**)&p);
-        if (p != NULL) {
-            // printf(p);
-            hal_log_writef(log, config, severity, code, p, valist);
-        } else {
-            error(CODE_STREAM_NOT_READABLE, "log_write: failed to read from stream");
-        }
-    } else {
-        error(CODE_STREAM_NOT_READABLE, "log_write: stream is not readable");
+
+    // TODO: should atomic ops be used here? or leave that to the hal layer?
+#if CAPS(CORE, ATOMIC)
+    atomic_op_t *op = atomic_transient_begin();
+#endif
+    if_not_try (hal_log_stream(log, config, severity, code, stream, valist)) {
+        hal_log_write(log, config, severity, code, msg, valist);
     }
+#if CAPS(CORE, ATOMIC)
+    if (op != NULL) {
+        atomic_transient_end(op);
+    }
+#endif
+
+    __ansi_style_dispose(style);
+
+    // if (stream->can_read(stream)) {
+    //     char *p = NULL;
+    //     stream->seek(stream, STREAM_CHANNEL_READ, 0, (void**)&p);
+    //     if (p != NULL) {
+    //         // printf(p);
+    //         hal_log_writef(log, config, severity, code, p, valist);
+    //     } else {
+    //         error(CODE_STREAM_NOT_READABLE, "log_write: failed to read from stream");
+    //         hal_log_writef(log, config, severity, code, msg, valist);
+    //     }
+    // } else {
+    //     error(CODE_STREAM_NOT_READABLE, "log_write: stream is not readable");
+    //     hal_log_writef(log, config, severity, code, msg, valist);
+    // }
 
     // char *end = __def_log_buffer + sizeof(__def_log_buffer);
     // char *p = memccpy(__def_log_buffer, style->buf, 0, sizeof(__def_log_buffer) - 1);
     // // char *p = memccpy(__def_log_buffer, log_get_severity_style(severity), 0, sizeof(__def_log_buffer) - 1);
-    // // p = memccpy(p - 1, log_get_severity_fg_color(severity), 0, end - p);
+    // // p = memccpy(p - 1, ansi_style_get_severity_fg_color(severity), 0, end - p);
     // // p = memccpy(p - 1, ANSI_GRAPHICS_END, 0, end - p);
     // p = memccpy(p - 1, log_get_severity_tag(severity), 0, end - p);
     // p = memccpy(p - 1, ": ", 0, end - p);
@@ -661,9 +660,7 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
     // p = memccpy(p - 1, "\n", 0, end - p);
     // hal_log_writef(log, config, severity, code, __def_log_buffer, valist);
 
-    va_end(valist);
-
-    __ansi_style_dispose(style);
+    // va_end(valist);
 }
 
 
@@ -732,7 +729,7 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 //                     escape_next = true;
 //                 }
 //             } else if (in == '%') {
-//                 const char *end = npf_format(&bufputc_ctx, &cnt_putc_ctx, p, val);
+//                 const char *end = npf_format_cnt(&bufputc_ctx, &cnt_putc_ctx, p, val);
 //                 if (p == end) {
 //                     // failed to format, just print the char
 //                     error(CODE_FORMAT_ERROR, "log_markdown: failed to format string variable at %p", p);
@@ -752,11 +749,11 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 //                             memccpy(content_buf, link_text_start, 0, content_len);
 
 //                             if (slvl_open == 1) {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
 //                             } else if (slvl_open == 2) {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
 //                             } else {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
 //                             }
 //                         }
 //                         style_start = NULL;
@@ -783,11 +780,11 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 //                             // and prefix/suffix chars to make them stand out? maybe line breaks
 //                             // before and/or after?
 //                             if (hlvl_open == 1) {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
 //                             } else if (hlvl_open == 2) {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
 //                             } else {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
 //                             }
 //                         }
 //                         heading_start = NULL;
@@ -812,11 +809,11 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 
 //                             // TODO: use this syntax for underline/strikethrough?
 //                             if (stlvl_open == 1) {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
 //                             } else if (stlvl_open == 2) {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_STRIKE, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_STRIKE, NULL, NULL);
 //                             } else {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_DOUBLE_UNDERLINE, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_DOUBLE_UNDERLINE, NULL, NULL);
 //                             }
 //                         }
 //                         strike_start = NULL;
@@ -840,11 +837,11 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 //                             memccpy(content_buf, link_text_start, 0, content_len);
 
 //                             if (clvl_open == 1) {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
 //                             } else if (clvl_open == 2) {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
 //                             } else {
-//                                 ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
 //                             }
 //                         }
 //                         code_start = NULL;
@@ -873,7 +870,7 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 //                     if (content_len > 0) {
 //                         char content_buf[content_len];
 //                         memccpy(content_buf, link_text_start, 0, content_len);
-//                         ansi_log_style_text(&log->ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                         ansi_log_style_print(&log->ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
 //                     }
 //                     link_text_start = NULL;
 //                     link_text_end = NULL;
@@ -898,7 +895,7 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 //                         char tag_content_buf[content_len];
 //                         memccpy(tag_content_buf, link_text_start, 0, content_len);
 //                         log->stream->write_byte(log->stream, "(");
-//                         ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                         ansi_log_style_print(&log->ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
 //                         log->stream->write_byte(log->stream, ")");
 //                     }
 //                     link_url_start = NULL;
@@ -946,9 +943,9 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 //                             if (strncmp(open_tag, "code", tag_len) == 0) {
 //                                 // TODO: code blocks?
 //                             } else if (strncmp(open_tag, "b", tag_len) == 0) {
-//                                 ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, tag_content_buf, ANSI_STYLE_BOLD, NULL, NULL);
 //                             } else if (strncmp(open_tag, "u", tag_len) == 0) {
-//                                 ansi_log_style_text(&log->ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+//                                 ansi_log_style_print(&log->ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
 //                             } else {
 //                                 // TODO: error here? or just ignore? or print a literal?
 //                                 try(log->stream->write(log->stream, tag_content_buf, tag_content_len));

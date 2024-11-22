@@ -44,7 +44,7 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
 
     component_header2(&__log, "SIMPLE SEVERITY TESTS");
 
-    for (i = 0; i < 128; i++) {
+    for (i = 0; i < 32; i++) {
         component_debug(&__log, "debug message %d", i);
         component_verbose(&__log, "verbose message %d", i);
         component_info(&__log, "info message %d", i);
@@ -74,49 +74,22 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     if (mem->stats.total.available != mem_start) {
         error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
     }
-    cr_endx(CODE_SUCCESS, test);
+    cr_yieldx(test);
+
+    component_header2(&__log, "ANSI STYLE TESTS");
 
     ansi_log_t ansi;
-    ansi_log_init(&ansi, &def_log);
+    ansi_log_init(&ansi, &def_log, true, true, LOG_DEBUG, CODE_SUCCESS);
 
-    ansi_log_style_begin(&ansi, "bold", "red", "black");
-    // ansi_log_style_text
+    ansi_log_style_begin(&ansi, ANSI_STYLE_BOLD, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
+    ansi_log_print(&ansi, "bold cyan on black");
+    ansi_log_style_end(&ansi);
 
-}
+    ansi_log_style_begin(&ansi, ANSI_STYLE_UNDERLINE, ANSI_FG_RGB(180, 10, 180), ANSI_BG_BRIGHT_YELLOW);
+    ansi_log_print(&ansi, "underline rgb(180,10,180) on yellow");
+    ansi_log_style_end(&ansi);
 
+    ansi_log_style_print(&ansi, "bold italic 256(135) on bright white", ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, ANSI_FG_256(135), ANSI_BG_BRIGHT_WHITE);
 
-void __run_test_ansi_log() {
-    int i = 0;
-    unit_test_t test = {
-        .passed = 0,
-        .failed = 0,
-        .total = 0,
-        .skipped = 0,
-    };
-    
-    arraylist_init(&test.errors, &ARRAYLIST_CREATE_ARGS_DEF());
-    arraylist_init(&test.warnings, &ARRAYLIST_CREATE_ARGS_DEF());
-
-    log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
-    log_config.panic_on_fatal = false;
-    log_config.clock = &sys.clk;
-    log_config.print_timestamp = true;
-    log_config.threshold = LOG_DEBUG;
-    component_log_init(&__log, &test, "ansi_log_test", &log_config);
-
-    component_header2(&__log, "SIMPLE SEVERITY TESTS");
-
-    for (i = 0; i < 128; i++) {
-        component_debug(&__log, "debug message %d", i);
-        component_verbose(&__log, "verbose message %d", i);
-        component_info(&__log, "info message %d", i);
-        component_warn(&__log, "warning message %d", i);
-        component_error(&__log, CODE_TEST_ERROR, "error message %d", i);
-        component_fatal(&__log, CODE_TEST_ERROR, "fatal message %d", i);
-    }
-
-    blob_t *blob = NULL;
-    __run_blob_test(&test, 256);
-    __run_blob_test(&test, 640);
-    __run_blob_test(&test, 1024);
+    cr_endx(CODE_SUCCESS, test);
 }

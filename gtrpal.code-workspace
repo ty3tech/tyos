@@ -142,7 +142,9 @@
 			"esp_timer.h": "c",
 			"esp_freertos_hooks.h": "c",
 			"coroutines.h": "c",
-			"nanoprintf.h": "c"
+			"nanoprintf.h": "c",
+			"async_context_threadsafe_background.h": "c",
+			"stdio.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

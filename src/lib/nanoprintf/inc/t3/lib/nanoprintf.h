@@ -45,7 +45,15 @@ typedef struct npf_bufputc_ctx {
   size_t cur;
 } npf_bufputc_ctx_t;
 
+typedef struct npf_cnt_putc_ctx {
+  npf_putc pc;
+  void *ctx;
+  int n;
+} npf_cnt_putc_ctx_t;
+
 NPF_VISIBILITY const char *npf_format(void *bufputc_ctx, npf_putc const pc, char const *cur, va_list args);
+
+NPF_VISIBILITY const char *npf_format_cnt(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_cnt, char const *cur, va_list args);
 
 NPF_VISIBILITY int npf_snprintf(
   char *buffer, size_t bufsz, const char *format, ...) NPF_PRINTF_ATTR(3, 4);

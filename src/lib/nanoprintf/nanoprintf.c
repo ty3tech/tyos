@@ -667,16 +667,11 @@ static int npf_bin_len(npf_uint_t u) {
 
 static void npf_bufputc(int c, void *ctx) {
   npf_bufputc_ctx_t *bpc = (npf_bufputc_ctx_t *)ctx;
-  if (bpc->cur < bpc->len) { bpc->dst[bpc->cur++] = (char)c; }
+  char *buf = (char *)bpc->dst;
+  if (bpc->cur < bpc->len) { buf[bpc->cur++] = (char)c; }
 }
 
 static void npf_bufputc_nop(int c, void *ctx) { (void)c; (void)ctx; }
-
-typedef struct npf_cnt_putc_ctx {
-  npf_putc pc;
-  void *ctx;
-  int n;
-} npf_cnt_putc_ctx_t;
 
 static void npf_putc_cnt(int c, void *ctx) {
   npf_cnt_putc_ctx_t *pc_cnt = (npf_cnt_putc_ctx_t *)ctx;
@@ -685,6 +680,7 @@ static void npf_putc_cnt(int c, void *ctx) {
 }
 
 #define NPF_PUTC(VAL) do { npf_putc_cnt((int)(VAL), &pc_cnt); } while (0)
+#define NPF_PUTCR(VAL) do { npf_putc_cnt((int)(VAL), pc_cnt); } while (0)
 
 #define NPF_EXTRACT(MOD, CAST_TO, EXTRACT_AS) \
   case NPF_FMT_SPEC_LEN_MOD_##MOD: val = (CAST_TO)va_arg(args, EXTRACT_AS); break
@@ -716,7 +712,7 @@ const char *npf_format_cnt(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *p
   npf_format_spec_t fs;
 
   int const fs_len = (*cur != '%') ? 0 : npf_parse_format_spec(cur, &fs);
-  if (!fs_len) { NPF_PUTC(*cur++); return cur; }
+  if (!fs_len) { NPF_PUTCR(*cur++); return cur; }
   cur += fs_len;
 
   // Extract star-args immediately

@@ -2,6 +2,7 @@
 
 #include "t3/core.h"
 #include "t3/stream.h"
+#include "t3/lib/nanoprintf.h"
 
 
 // TODO: any way this stuff can live in the io lib?
@@ -23,6 +24,12 @@ typedef struct __stream_provider {
 } stream_provider_t;
 
 
+NPF_VISIBILITY int npf_streamf(stream_t *stream, bool terminate, const char *format, ...);
+NPF_VISIBILITY int npf_nstreamf(stream_t *stream, bool terminate, size_t streamsz, const char *format, ...);
+NPF_VISIBILITY int npf_vstreamf(stream_t *stream, bool terminate, char const *format, va_list vlist);
+NPF_VISIBILITY int npf_vnstreamf(stream_t *stream, bool terminate, size_t streamsz, char const *format, va_list vlist);
+
+
 void stream_init(stream_t *stream);
 code_t stream_write(stream_t *stream, void *pdata, len_t size);
 int stream_remaining(stream_t *stream, stream_channel_t channel);
@@ -30,6 +37,6 @@ code_t stream_write_str(stream_t *stream, const char *str, bool terminate);
 code_t stream_write_strl(stream_t *stream, const char *str, len_t str_len, bool terminate);
 code_t stream_write_strn(stream_t *stream, const char *str, int max_len, bool terminate);
 code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int max_len, bool terminate);
-// code_t stream_write_strv(stream_t *stream, const char *str, bool terminate, va_list valist);
+code_t stream_write_strv(stream_t *stream, const char *str, bool terminate, va_list valist);
 len_t stream_read(stream_t *stream, void *pdata, len_t size);
 len_t stream_read_to_end(stream_t *stream, ibuf_t *dest);

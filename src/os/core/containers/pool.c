@@ -54,7 +54,7 @@ void *pool_take(pool_t *self) {
     }
 
     if (has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
-        info("%s: expanding pool from %u to %u", debug_name_get(&self->base), 
+        container_info("%s: expanding pool from %u to %u", debug_name_get(&self->base), 
             self->base.capacity, self->base.capacity * 2);
 
         container_size_t next = self->base.capacity;

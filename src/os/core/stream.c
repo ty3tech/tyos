@@ -1,6 +1,6 @@
 #include "t3/core/stream.h"
 #include "t3/core/events.h"
-// #include "t3/lib/nanoprintf.h"
+#include "t3/lib/nanoprintf.h"
 
 
 id32_t STREAM_EVENT_READ = 0x0501;
@@ -10,6 +10,80 @@ id32_t STREAM_EVENT_RX = 0x0504;
 id32_t STREAM_EVENT_SEEK = 0x0505;
 id32_t STREAM_EVENT_END_OF_STREAM = 0x0506;
 id32_t STREAM_EVENT_ERROR = 0x0507;
+
+
+
+
+
+/******** NANOPRINTF *********/
+
+static void npf_streamputc(int c, void *ctx) {
+    npf_bufputc_ctx_t *bpc = (npf_bufputc_ctx_t *)ctx;
+    if (bpc->cur < bpc->len) { 
+        ((stream_t*)bpc->dst)->write_byte(bpc->dst, &c); 
+        bpc->cur++;
+    }
+}
+
+code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, stream_t *stream, size_t streamsz) {
+    validate(bufputc_ctx != NULL);
+    validate(stream != NULL);
+
+    bufputc_ctx->dst = stream;
+    bufputc_ctx->len = (streamsz > 0 ? streamsz : 
+        (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_len(stream, STREAM_CHANNEL_WRITE) : 
+        SIZE_MAX));
+    bufputc_ctx->cur = (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_pos(stream, STREAM_CHANNEL_WRITE) : 0);
+    return CODE_SUCCESS;
+}
+
+int npf_streamf(stream_t *stream, bool terminate, const char *format, ...) {
+    va_list val;
+    va_start(val, format);
+    int const rv = npf_vnstreamf(stream, terminate, 0, format, val);
+    va_end(val);
+    return rv;
+}
+
+int npf_nstreamf(stream_t *stream, bool terminate, size_t streamsz, const char *format, ...) {
+    va_list val;
+    va_start(val, format);
+    int const rv = npf_vnstreamf(stream, terminate, streamsz, format, val);
+    va_end(val);
+    return rv;
+}
+
+int npf_vstreamf(stream_t *stream, bool terminate, char const *format, va_list vlist) {
+    return npf_vnstreamf(stream, terminate, 0, format, vlist);
+}
+
+int npf_vnstreamf(stream_t *stream, bool terminate, size_t streamsz, char const *format, va_list vlist) {
+    if (stream == NULL) {
+        error(CODE_NULL_REF, "npf_vnstreamf: stream cannot be NULL");
+    }
+    
+    npf_bufputc_ctx_t bufputc_ctx;
+    npf_begin_stream(&bufputc_ctx, stream, streamsz);
+
+    npf_putc const pc = npf_streamputc;
+    int const n = npf_vpprintf(pc, &bufputc_ctx, format, vlist);
+
+    if (terminate) {
+        if (!stream->can_write(stream)) {
+            error(CODE_STREAM_NOT_WRITABLE, "npf_vnstreamf: failed to terminate str - stream not writable");
+        } else {
+            if_not_try(stream->write_byte(stream, (void*)"\0")) {
+                error(_os_code, "npf_vnstreamf: failed to terminate str");
+            }
+        }
+    }
+
+    return n;
+}
+
+
+
+
 
 
 static bool __stream_caps_false(stream_t *self) {
@@ -130,11 +204,13 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
     return result;
 }
 
-// code_t stream_write_strv(stream_t *stream, const char *str, bool terminate, va_list valist) {
-//     npf_cnt_putc_ctx_t pc_cnt;
-//     npf_begin_stream(&pc_cnt, )
-// }
+code_t stream_write_strv(stream_t *stream, const char *str, bool terminate, va_list valist) {
+    // npf_cnt_putc_ctx_t pc_cnt;
+    // npf_begin_stream(&pc_cnt, 
+    int written = npf_vstreamf(stream, terminate, str, valist);
 
+    return CODE_SUCCESS;
+}
 
 /// @brief Overridable function to read_byte a single byte from a stream
 /// @return Number of bytes read, or negative error code

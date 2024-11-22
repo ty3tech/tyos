@@ -5,6 +5,7 @@
 #include "t3/bin.h"
 #include "t3/events.h"
 
+typedef struct __stream stream_t;
 
 typedef enum {
     STREAM_CAPS_READ = 1,
@@ -36,7 +37,6 @@ extern id32_t STREAM_EVENT_SEEK;
 extern id32_t STREAM_EVENT_END_OF_STREAM;
 extern id32_t STREAM_EVENT_ERROR;
 
-struct __stream;
 
 // TODO: should return byte? or allow for error code?
 typedef code_t(*stream_read_byte_t)(struct __stream *stream, void *b);
