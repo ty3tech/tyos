@@ -25,15 +25,23 @@ static void npf_streamputc(int c, void *ctx) {
     }
 }
 
-code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, stream_t *stream, size_t streamsz) {
-    validate(bufputc_ctx != NULL);
+code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_cnt, stream_t *stream, len_t streamsz) {
     validate(stream != NULL);
 
-    bufputc_ctx->dst = stream;
-    bufputc_ctx->len = (streamsz > 0 ? streamsz : 
-        (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_len(stream, STREAM_CHANNEL_WRITE) : 
-        SIZE_MAX));
-    bufputc_ctx->cur = (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_pos(stream, STREAM_CHANNEL_WRITE) : 0);
+    if (bufputc_ctx) {
+        bufputc_ctx->dst = stream;
+        bufputc_ctx->len = (streamsz > 0 ? streamsz : 
+            (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_len(stream, STREAM_CHANNEL_WRITE) : 
+            SIZE_MAX));
+        bufputc_ctx->cur = (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_pos(stream, STREAM_CHANNEL_WRITE) : 0);
+    }
+
+    if (pc_cnt != NULL) {
+        pc_cnt->pc = npf_streamputc;
+        pc_cnt->ctx = bufputc_ctx;
+        pc_cnt->n = 0;
+    }
+    
     return CODE_SUCCESS;
 }
 
@@ -45,7 +53,7 @@ int npf_streamf(stream_t *stream, bool terminate, const char *format, ...) {
     return rv;
 }
 
-int npf_nstreamf(stream_t *stream, bool terminate, size_t streamsz, const char *format, ...) {
+int npf_nstreamf(stream_t *stream, bool terminate, len_t streamsz, const char *format, ...) {
     va_list val;
     va_start(val, format);
     int const rv = npf_vnstreamf(stream, terminate, streamsz, format, val);
@@ -57,13 +65,13 @@ int npf_vstreamf(stream_t *stream, bool terminate, char const *format, va_list v
     return npf_vnstreamf(stream, terminate, 0, format, vlist);
 }
 
-int npf_vnstreamf(stream_t *stream, bool terminate, size_t streamsz, char const *format, va_list vlist) {
+int npf_vnstreamf(stream_t *stream, bool terminate, len_t streamsz, char const *format, va_list vlist) {
     if (stream == NULL) {
         error(CODE_NULL_REF, "npf_vnstreamf: stream cannot be NULL");
     }
     
     npf_bufputc_ctx_t bufputc_ctx;
-    npf_begin_stream(&bufputc_ctx, stream, streamsz);
+    npf_begin_stream(&bufputc_ctx, NULL, stream, streamsz);
 
     npf_putc const pc = npf_streamputc;
     int const n = npf_vpprintf(pc, &bufputc_ctx, format, vlist);
@@ -85,6 +93,7 @@ int npf_vnstreamf(stream_t *stream, bool terminate, size_t streamsz, char const 
 
 
 
+/********* STREAM *********/
 
 static bool __stream_caps_false(stream_t *self) {
     return false;
@@ -122,6 +131,7 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->state = STREAM_STATE_UNINITIALIZED;
     self->get_pos = NULL;
     self->set_pos = NULL;
+    self->get_size = NULL;
 #if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, HASHTABLE_KEY_INT);
 #endif

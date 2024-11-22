@@ -111,3 +111,12 @@ code_t component_fatal(component_log_t *log, code_t code, char *msg, ...) {
     }
     return code;
 }
+
+void component_markdown(component_log_t *log, log_severity_t severity, code_t code, char *msg, ...) {
+    if (log != NULL) {
+        va_list valist;
+        va_start(valist, msg);
+        log_markdownv(NULL, severity, code, msg, valist);
+        va_end(valist);
+    }
+}

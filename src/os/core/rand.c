@@ -162,7 +162,7 @@ bytes_t *rand_bytes(len_t min, len_t max) {
 }
 
 // ALLOCS
-blob_t *rand_blob(len_t min, len_t max, char min_char, char max_char) {
+blob_t *rand_blob(len_t min, len_t max, char min_char, char max_char, bool terminate) {
     blob_t *blob = blob_alloc(rand_uint32(min, max));
     
     if (blob == NULL) {
@@ -170,8 +170,11 @@ blob_t *rand_blob(len_t min, len_t max, char min_char, char max_char) {
         return NULL;
     }
 
-    for (len_t i = 0; i < blob->size; i++) {
+    for (len_t i = 0; i < (blob->size - terminate); i++) {
         blob->buf[i] = rand_char(min_char, max_char);
+    }
+    if (terminate) {
+        blob->buf[blob->size - 1] = '\0';
     }
     return blob;
 }

@@ -220,6 +220,9 @@ void log_warn(log_config_t *config, char *msg, ...);
 code_t log_error(log_config_t *config, code_t code, char *msg, ...);
 code_t log_fatal(log_config_t *config, code_t code, char *msg, ...);
 
+void log_markdown(log_writer_t *log, log_severity_t severity, code_t code, char *msg, ...);
+void log_markdownv(log_writer_t *log, log_severity_t severity, code_t code, char *msg, va_list valist);
+
 
 char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order);
 char *bin8(char b);

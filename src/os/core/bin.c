@@ -1387,6 +1387,20 @@ static len_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel)
     if (channel == STREAM_CHANNEL_ANY) {
         // again, treat this like 'all available channels', only erroring if both are NULL
         // and aggregating the length of both channels if available
+        len_t len = 0;
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (writer != NULL) {
+            len += writer->len;
+        }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (reader != NULL) {
+            if (writer == NULL || writer->data->buf != reader->data->buf) {
+                len += reader->len;
+            }
+        }
+        if (reader == NULL && writer == NULL) {
+            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+        }
     } else if (channel == STREAM_CHANNEL_INPUT) {
         bin_writer_t *writer = __bin_stream_writer(stream);
         if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
@@ -1408,6 +1422,56 @@ static len_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel)
             return reader->len;
         } else if (writer != NULL) {
             return writer->len;
+        } else {
+            // both null...
+            return 0;
+        }
+    } else if (channel == STREAM_CHANNEL_NONE) {
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
+    }
+
+    return 0;
+}
+
+static len_t __bin_stream_get_size(stream_t *stream, stream_channel_t channel) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        // again, treat this like 'all available channels', only erroring if both are NULL
+        // and aggregating the length of both channels if available
+        len_t size = 0;
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (writer != NULL) {
+            size += writer->data->size;
+        }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (reader != NULL) {
+            if (writer == NULL || writer->data->buf != reader->data->buf) {
+                size += reader->data->size;
+            }
+        }
+        if (reader == NULL && writer == NULL) {
+            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+        }
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            return writer->data->size;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            return reader->data->size;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        bin_writer_t *writer = __bin_stream_writer(stream);
+
+        if (checkcs(reader != NULL && writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader or writer is NULL")
+            && checkcsf(reader->pos == writer->pos, CODE_INVALID_STATE, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader pos=%i != writer pos=%i", reader->pos, writer->pos)) {
+            return writer->data->size + reader->data->size;
+        } else if (reader != NULL) {
+            return reader->data->size;
+        } else if (writer != NULL) {
+            return writer->data->size;
         } else {
             // both null...
             return 0;
@@ -1595,6 +1659,7 @@ void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_wr
     stream->get_len = __bin_stream_get_length;
     stream->get_pos = __bin_stream_get_pos;
     stream->set_pos = __bin_stream_set_pos;
+    stream->get_size = __bin_stream_get_size;
     stream->state = STREAM_STATE_INITIALIZED;
 }
 

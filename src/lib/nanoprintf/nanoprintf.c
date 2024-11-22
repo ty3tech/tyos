@@ -952,36 +952,36 @@ const char *npf_format_cnt(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *p
   // Apply right-justified field width if requested
   if (!fs.left_justified && pad_c) { // If leading zeros pad, sign goes first.
     if (pad_c == '0') {
-      if (sign_c) { NPF_PUTC(sign_c); sign_c = 0; }
+      if (sign_c) { NPF_PUTCR(sign_c); sign_c = 0; }
       // Pad byte is '0', write '0x' before '0' pad chars.
-      if (need_0x) { NPF_PUTC('0'); NPF_PUTC(need_0x); }
+      if (need_0x) { NPF_PUTCR('0'); NPF_PUTCR(need_0x); }
     }
-    while (field_pad-- > 0) { NPF_PUTC(pad_c); }
+    while (field_pad-- > 0) { NPF_PUTCR(pad_c); }
     // Pad byte is ' ', write '0x' after ' ' pad chars but before number.
-    if ((pad_c != '0') && need_0x) { NPF_PUTC('0'); NPF_PUTC(need_0x); }
+    if ((pad_c != '0') && need_0x) { NPF_PUTCR('0'); NPF_PUTCR(need_0x); }
   } else
 #endif
-  { if (need_0x) { NPF_PUTC('0'); NPF_PUTC(need_0x); } } // no pad, '0x' requested.
+  { if (need_0x) { NPF_PUTCR('0'); NPF_PUTCR(need_0x); } } // no pad, '0x' requested.
 
   // Write the converted payload
   if (fs.conv_spec == NPF_FMT_SPEC_CONV_STRING) {
-    for (int i = 0; i < cbuf_len; ++i) { NPF_PUTC(cbuf[i]); }
+    for (int i = 0; i < cbuf_len; ++i) { NPF_PUTCR(cbuf[i]); }
   } else {
-    if (sign_c) { NPF_PUTC(sign_c); }
+    if (sign_c) { NPF_PUTCR(sign_c); }
 #if NANOPRINTF_USE_PRECISION_FORMAT_SPECIFIERS == 1
-    while (prec_pad-- > 0) { NPF_PUTC('0'); } // int precision leads.
+    while (prec_pad-- > 0) { NPF_PUTCR('0'); } // int precision leads.
 #endif
 #if NANOPRINTF_USE_BINARY_FORMAT_SPECIFIERS == 1
     if (fs.conv_spec == NPF_FMT_SPEC_CONV_BINARY) {
-      while (cbuf_len) { NPF_PUTC('0' + ((u.binval >> --cbuf_len) & 1)); }
+      while (cbuf_len) { NPF_PUTCR('0' + ((u.binval >> --cbuf_len) & 1)); }
     } else
 #endif
-    { while (cbuf_len-- > 0) { NPF_PUTC(cbuf[cbuf_len]); } } // payload is reversed
+    { while (cbuf_len-- > 0) { NPF_PUTCR(cbuf[cbuf_len]); } } // payload is reversed
   }
 
 #if NANOPRINTF_USE_FIELD_WIDTH_FORMAT_SPECIFIERS == 1
   if (fs.left_justified && pad_c) { // Apply left-justified field width
-    while (field_pad-- > 0) { NPF_PUTC(pad_c); }
+    while (field_pad-- > 0) { NPF_PUTCR(pad_c); }
   }
 #endif
 
@@ -995,9 +995,14 @@ int npf_vpprintf(npf_putc pc, void *pc_ctx, char const *format, va_list args) {
   pc_cnt.pc = pc;
   pc_cnt.ctx = pc_ctx;
   pc_cnt.n = 0;
+  char const *prev = cur;
 
   while (*cur) {
     cur = npf_format_cnt(pc_ctx, &pc_cnt, cur, args);
+    if (cur == prev) { 
+      break; 
+    }
+    prev = cur;
   }
 
   return pc_cnt.n;

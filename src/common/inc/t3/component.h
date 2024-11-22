@@ -55,3 +55,4 @@ void component_info(component_log_t *log, char *msg, ...);
 void component_warn(component_log_t *log, char *msg, ...);
 code_t component_error(component_log_t *log, code_t code, char *msg, ...);
 code_t component_fatal(component_log_t *log, code_t code, char *msg, ...);
+void component_markdown(component_log_t *log, log_severity_t severity, code_t code, char *msg, ...);
