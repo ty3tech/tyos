@@ -716,7 +716,7 @@ void log_markdownv(log_writer_t *log, log_severity_t severity, code_t code, char
     const char *link_text_end = NULL;
     const char *link_url_start = NULL;
     const char *link_url_end = NULL;
-    char *content_start = NULL;
+    const char *content_start = NULL;
 
     ansi_log_t *ansi = &__ansi_log_def;
     
@@ -738,85 +738,145 @@ void log_markdownv(log_writer_t *log, log_severity_t severity, code_t code, char
                 out = *esc_char;
             }
         } else {
-            if (in == '\\') {
-                if (escape_next) {
-                    out = '\\';
-                } else {
-                    escape_next = true;
-                }
-            } else if (in == '%') {
-                const char *end = npf_format_cnt(&bufputc_ctx, &cntputc_ctx, p, valist);
-                if (p == end) {
-                    // failed to format, just print the char
-                    error(CODE_FORMAT_ERROR, "log_markdown: failed to format string variable at %p", p);
-                } else {
-                    n += (end - p);
-                    p = end;
-                    continue;
-                }
-            } else if (in == '*') {
-                if (slvl_open > 0) {
+
+            // STYLE BLOCK (ITALIC, BOLD, BOLD+ITALIC)
+            if (in == '*') {
+                if (slvl_open > 0 && content_start != NULL) {
                     slvl_close++;
-
-                    if (slvl_close == slvl_open) {
-                        content_start = style_start + slvl_open;
-                        char *content_end = (p - (slvl_close - 1));
-                        len_t content_len = content_end - content_start;
-                        if (content_len > 0) {
-                            char content_buf[content_len + 1];
-                            memccpy(content_buf, content_start, 0, content_len);
-                            content_buf[content_len] = '\0';
-
-                            if (slvl_open == 1) {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
-                            } else if (slvl_open == 2) {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
-                            } else {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
-                            }
-                        }
-                        style_start = NULL;
-                        content_start = NULL;
-                        slvl_open = 0;
-                        slvl_close = 0;
-                    }
                 } else {
                     slvl_open++;
                     if (style_start == NULL) {
                         style_start = p;
                     }
                 }
-            } else if (in == '#') {
-                if (hlvl_open > 0) {
-                    hlvl_close++;
+            } else if (slvl_close > 0) {
+                if (slvl_close != slvl_open) {
+                    // syntax error... use slvl_open?
+                    slvl_close = slvl_open;
+                }
+                if (content_start == NULL) {
+                    // error... somehow missed the content start?
+                    content_start = style_start + slvl_open;
+                }
 
-                    if (hlvl_close == hlvl_open) {
-                        len_t content_len = (p - hlvl_close) - (heading_start + hlvl_open);
-                        if (content_len > 0) {
-                            char content_buf[content_len];
-                            memccpy(content_buf, heading_start, 0, content_len);
+                const char *content_end = p - slvl_close;
+                len_t content_len = content_end - content_start;
+                if (content_len > 0) {
+                    char content_buf[content_len + 1];
+                    memccpy(content_buf, content_start, 0, content_len);
+                    content_buf[content_len] = '\0';
 
-                            // TODO: heading styles? bold/underline text with special fg/bg colors
-                            // and prefix/suffix chars to make them stand out? maybe line breaks
-                            // before and/or after?
-                            if (hlvl_open == 1) {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
-                            } else if (hlvl_open == 2) {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
-                            } else {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
-                            }
-                        }
-                        heading_start = NULL;
-                        hlvl_open = 0;
-                        hlvl_close = 0;
+                    if (slvl_open == 1) {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
+                    } else if (slvl_open == 2) {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+                    } else {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
                     }
+                }
+                style_start = NULL;
+                content_start = NULL;
+                slvl_open = 0;
+                slvl_close = 0;
+            } else if (slvl_open > 0) {
+                if (content_start == NULL) {
+                    content_start = p;
+                }
+
+            // HEADLINE BLOCK (H1, H2, H3)
+            } else if (in == '#') {
+                if (hlvl_open > 0 && content_start != NULL) {
+                    hlvl_close++;
                 } else {
                     hlvl_open++;
                     if (heading_start == NULL) {
                         heading_start = p;
                     }
                 }
+            } else if (hlvl_close > 0) {
+                if (hlvl_close != hlvl_open) {
+                    // syntax error... use hlvl_open?
+                    hlvl_close = hlvl_open;
+                }
+                if (content_start == NULL) {
+                    // error... somehow missed the content start?
+                    content_start = heading_start + hlvl_open;
+                }
+
+                const char *content_end = p - hlvl_close;
+                len_t content_len = content_end - content_start;
+                if (content_len > 0) {
+                    char content_buf[content_len + 1];
+                    memccpy(content_buf, content_start, 0, content_len);
+                    content_buf[content_len] = '\0';
+
+                    // TODO: heading styles? bold/underline text with special fg/bg colors
+                    // and prefix/suffix chars to make them stand out? maybe line breaks
+                    // before and/or after?
+                    if (hlvl_open == 1) {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+                    } else if (hlvl_open == 2) {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+                    } else {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+                    }
+                }
+                heading_start = NULL;
+                content_start = NULL;
+                hlvl_open = 0;
+                hlvl_close = 0;
+            } else if (hlvl_open > 0) {
+                if (content_start == NULL) {
+                    content_start = p;
+                }
+
+            // } else if (in == '#') {
+            //     if (hlvl_open > 0 && content_start != NULL) {
+            //         hlvl_close++;
+            //     } else {
+            //         hlvl_open++;
+            //         if (heading_start == NULL) {
+            //             heading_start = p;
+            //         }
+            //     }
+            // } else if (hlvl_open > 0) {
+            //     if (content_start == NULL) {
+            //         content_start = p;
+            //     }
+            // } else if (hlvl_close > 0) {
+            //     if (hlvl_close != hlvl_open) {
+            //         // syntax error... use slvl_open?
+            //         hlvl_close = hlvl_open;
+            //     }
+            //     if (content_start == NULL) {
+            //         // error... somehow missed the content start?
+            //         content_start = heading_start + hlvl_open;
+            //     }
+
+            //     const char *content_end = (p - (hlvl_close - 1));
+            //     len_t content_len = content_end - content_start;
+            //     if (content_len > 0) {
+            //         char content_buf[content_len + 1];
+            //         memccpy(content_buf, content_start, 0, content_len);
+            //         content_buf[content_len] = '\0';
+
+            //         // TODO: heading styles? bold/underline text with special fg/bg colors
+            //         // and prefix/suffix chars to make them stand out? maybe line breaks
+            //         // before and/or after?
+            //         if (hlvl_open == 1) {
+            //             ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
+            //         } else if (hlvl_open == 2) {
+            //             ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+            //         } else {
+            //             ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+            //         }
+            //     }
+            //     heading_start = NULL;
+            //     content_start = NULL;
+            //     hlvl_open = 0;
+            //     hlvl_close = 0;
+
+            // STRIKETHROUGH BLOCK (strike, underline, double underline)
             } else if (in == '~') {
                 if (stlvl_open > 0) {
                     stlvl_close++;
@@ -846,6 +906,8 @@ void log_markdownv(log_writer_t *log, log_severity_t severity, code_t code, char
                         strike_start = p;
                     }
                 }
+
+            // CODE BLOCK
             } else if (in == '`') {
                 if (clvl_open > 0) {
                     clvl_close++;
@@ -874,6 +936,8 @@ void log_markdownv(log_writer_t *log, log_severity_t severity, code_t code, char
                         code_start = p;
                     }
                 }
+
+            // LINK TEXT
             } else if (in == '[') {
                 if (link_text_start != NULL) {
                     // TODO: does [[ anything ]] mean anything?
@@ -898,6 +962,7 @@ void log_markdownv(log_writer_t *log, log_severity_t severity, code_t code, char
                     // TODO: error here? or just ignore? or print a literal?
                     out = in;
                 }
+            // LINK URL
             } else if (in == '(') {
                 if (link_url_start != NULL) {
                     // TODO: does [[ anything ]] mean anything?
@@ -925,6 +990,8 @@ void log_markdownv(log_writer_t *log, log_severity_t severity, code_t code, char
                     // TODO: error here? or just ignore? or print a literal?
                     out = in;
                 }
+
+            // HTML TAGS
             } else if (in == '/') {
                 if (close_tag_start != NULL) {
                     if (close_tag_start == p - 1) {
@@ -990,6 +1057,24 @@ void log_markdownv(log_writer_t *log, log_severity_t severity, code_t code, char
                     // TODO: error here? or just ignore? or print a literal?
                     bqlvl++;
                     out = in;
+                }
+            }
+
+            if (in == '\\') {
+                if (escape_next) {
+                    out = '\\';
+                } else {
+                    escape_next = true;
+                }
+            } else if (in == '%') {
+                const char *end = npf_format_cnt(&bufputc_ctx, &cntputc_ctx, p, valist);
+                if (p == end) {
+                    // failed to format, just print the char
+                    error(CODE_FORMAT_ERROR, "log_markdown: failed to format string variable at %p", p);
+                } else {
+                    n += (end - p);
+                    p = end;
+                    continue;
                 }
             } else {
                 if (heading_start == NULL && style_start == NULL && strike_start == NULL && code_start == NULL && link_text_start == NULL && link_url_start == NULL) {

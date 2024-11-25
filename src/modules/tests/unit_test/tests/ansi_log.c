@@ -112,6 +112,9 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     component_markdown(&__log, LOG_DEBUG, CODE_SUCCESS, "this is a *markdown* test");
     component_markdown(&__log, LOG_DEBUG, CODE_SUCCESS, "this is **bold text** and then not **and then bold again**");
     component_markdown(&__log, LOG_DEBUG, CODE_SUCCESS, "this is *italic text* and then not *and then italic again*");
+    component_markdown(&__log, LOG_DEBUG, CODE_SUCCESS, "#1 this is an h1 heading 1.#");
+    component_markdown(&__log, LOG_DEBUG, CODE_SUCCESS, "##22 this is an h2 heading 22.##");
+    component_markdown(&__log, LOG_DEBUG, CODE_SUCCESS, "###333 this is an h3 heading 333.###");
     component_markdown(&__log, LOG_DEBUG, CODE_SUCCESS, "this is `a code block. i'm not sure how it will look` probably not good.");
 
     cr_endx(CODE_SUCCESS, test);
