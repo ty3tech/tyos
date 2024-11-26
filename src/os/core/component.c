@@ -116,7 +116,7 @@ void component_markdown(component_log_t *log, log_severity_t severity, code_t co
     if (log != NULL) {
         va_list valist;
         va_start(valist, msg);
-        log_markdownv(NULL, severity, code, msg, valist);
+        log_markdownv(NULL, &log->config, severity, code, msg, valist);
         va_end(valist);
     }
 }

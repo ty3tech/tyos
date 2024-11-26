@@ -9,15 +9,16 @@
 
 static esp_log_level_t __get_esp_log_level(log_severity_t sev) {
     switch (sev) {
-        case LOG_DEBUG:
         case LOG_VERBOSE:
             return ESP_LOG_VERBOSE;
-        case LOG_INFO:
+        case LOG_DEBUG:
             return ESP_LOG_DEBUG;
-        case LOG_WARN:
+        case LOG_INFO:
+        case LOG_NONE: // treat none as info since it comes from some non-logging source like a cli command
             return ESP_LOG_INFO;
-        case LOG_ERROR:
+        case LOG_WARN:
             return ESP_LOG_WARN;
+        case LOG_ERROR:
         case LOG_FATAL:
             return ESP_LOG_ERROR;
         default:
@@ -40,6 +41,7 @@ void initialize_hal_logging() {
     // TODO: not sure this is needed? both hal_log_init and initialize_hal_logging?
     // maybe hal_log_init initializes a single writer if there are ever multiple?...
     // anything to do? 
+    esp_log_level_set(log_get_severity_tag(LOG_NONE), __get_esp_log_level(LOG_NONE));
     esp_log_level_set(log_get_severity_tag(LOG_DEBUG), __get_esp_log_level(LOG_DEBUG));
     esp_log_level_set(log_get_severity_tag(LOG_VERBOSE), __get_esp_log_level(LOG_VERBOSE));
     esp_log_level_set(log_get_severity_tag(LOG_INFO), __get_esp_log_level(LOG_INFO));

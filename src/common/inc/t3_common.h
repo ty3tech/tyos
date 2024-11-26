@@ -135,8 +135,8 @@ extern void raise_error_type_msg(int err_type, char *msg, ...);
 
 
 typedef enum {
-    LOG_DEBUG = 0,
-    LOG_VERBOSE = 1,
+    LOG_VERBOSE = 0,
+    LOG_DEBUG = 1,
     LOG_INFO = 2,
     LOG_WARN = 3,
     LOG_ERROR = 4,

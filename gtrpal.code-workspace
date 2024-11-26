@@ -144,7 +144,8 @@
 			"coroutines.h": "c",
 			"nanoprintf.h": "c",
 			"async_context_threadsafe_background.h": "c",
-			"stdio.h": "c"
+			"stdio.h": "c",
+			"thread": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

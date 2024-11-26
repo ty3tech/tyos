@@ -95,10 +95,12 @@ typedef struct __stream {
     bool(*can_read)(struct __stream *stream);
     bool(*can_write)(struct __stream *stream);
     bool(*can_seek)(struct __stream *stream, stream_channel_t channel);
+    bool(*can_flush)(struct __stream *stream);
     len_t(*get_len)(struct __stream *stream, stream_channel_t channel);
     len_t(*get_pos)(struct __stream *stream, stream_channel_t channel);
     len_t(*get_size)(struct __stream *stream, stream_channel_t channel);
     void(*set_pos)(struct __stream *stream, stream_channel_t channel, len_t pos);
+    code_t(*flush)(struct __stream *stream);
     impl_t impl;
 } stream_t;
 

@@ -107,6 +107,10 @@ static bool __stream_seek_false(stream_t *self, stream_channel_t channel) {
     return false;
 }
 
+static bool __stream_can_flush(stream_t *self) {
+    return self->flush != NULL;
+}
+
 stream_caps_handler_t stream_caps_true = __stream_caps_true;
 stream_caps_handler_t stream_caps_false = __stream_caps_false;
 
@@ -120,6 +124,7 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->can_read = stream_caps_false;
     self->can_write = stream_caps_false;
     self->can_seek = __stream_seek_false;
+    self->can_flush = __stream_can_flush;
     self->read_byte = NULL;
     self->write_byte = NULL;
     self->read = stream_read;
@@ -132,6 +137,7 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->get_pos = NULL;
     self->set_pos = NULL;
     self->get_size = NULL;
+    self->flush = NULL;
 #if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, HASHTABLE_KEY_INT);
 #endif

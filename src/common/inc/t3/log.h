@@ -11,9 +11,6 @@
 #if OS_CAPS(CORE_LOG)
 
 typedef struct __log_writer log_writer_t;
-
-
-
 typedef struct __log_config log_config_t;
 
 typedef struct __log_writer {
@@ -33,6 +30,7 @@ typedef struct __log_writer {
 //     short indent;
 //     unsigned int log_counter;
     stream_t *stream;
+    cli_writer_t *cli;
     // ansi_log_t ansi;
     log_config_t *config;
 // #if OS_CAPS(CORE_EVENTS)
