@@ -2,6 +2,38 @@
 #include "t3/containers/pool.h"
 
 
+#define __CLI_MIN_WIDTH 32
+
+const va_list valist_empty = {0};
+
+static const char __heading_exclam[] = "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
+static const char __heading_up[] = "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^";
+static const char __heading_eq[] = "=========================================================";
+static const char __heading_dash[] = "---------------------------------------------------------";
+
+cli_heading_t cli_heading1 = {
+    .open = __heading_exclam,
+    .close = __heading_up,
+    .walls = "!!!",
+    .newline_before = true,
+    .newline_after = true
+};
+
+cli_heading_t cli_heading2 = {
+    .open = __heading_eq,
+    .close = __heading_eq,
+    .walls = "||",
+    .newline_before = true,
+    .newline_after = true
+};
+
+cli_heading_t cli_heading3 = {
+    .open = __heading_dash,
+    .close = __heading_dash,
+    .walls = "|",
+    .newline_before = true,
+    .newline_after = true
+};
 
 
 
@@ -200,14 +232,15 @@ void ansi_style_dispose(ansi_style_t *style) {
     pool_return(&__ansi_style_pool, style);
 }
 
-void ansi_log_init(ansi_log_t *self, stream_t *stream, bool auto_newline, bool auto_flush) {
-    if (stream == NULL || stream == NULL || 
-        !stream->can_seek(stream, STREAM_CHANNEL_WRITE) || 
-        !stream->can_write(stream)) {
-        error(CODE_INVALID_PARAM, "ansi_log_init: stream is null or not seekable or not writable");
+void ansi_log_init(ansi_log_t *self, cli_writer_t *cli, bool auto_newline, bool auto_flush) {
+    if (cli == NULL || cli->stream == NULL || 
+        !cli->stream->can_seek(cli->stream, STREAM_CHANNEL_WRITE) || 
+        !cli->stream->can_write(cli->stream)) {
+        error(CODE_INVALID_PARAM, "ansi_log_init: cli is null or stream is not seekable or not writable");
         return;
     }
-    self->stream = stream;
+    self->cli = cli;
+    self->stream = cli->stream;
     self->auto_flush = auto_flush;
     self->auto_newline = auto_newline;
     stack_create_args_t args = STACK_CREATE_ARGS_DEF();
@@ -337,12 +370,15 @@ code_t ansi_log_flush(ansi_log_t *self, bool add_newline) {
 
 /********* MARKDOWN *********/
 
-const char *__markdown_escape_chars = "\\`*_{}[]()<>/#+-.!|%";
+const char *__markdown_escape_chars = "\\`~*_{}[]()<>/#+-.!|%";
 
 void md_writer_init(md_writer_t *md, ansi_log_t *ansi, bool auto_newline, bool auto_flush) {
     md->ansi = ansi;
     md->auto_newline = auto_newline;
     md->auto_flush = auto_flush;
+    md->heading_styles[0] = &cli_heading1;
+    md->heading_styles[1] = &cli_heading2;
+    md->heading_styles[2] = &cli_heading3;
 }
 
 void md_write(md_writer_t *md, char *format, ...) {
@@ -393,15 +429,24 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
     const char *link_url_start = NULL;
     const char *link_url_end = NULL;
     const char *content_start = NULL;
-
+    bool end_of_msg = false;
     
     npf_bufputc_ctx_t bufputc_ctx;
     npf_cnt_putc_ctx_t cntputc_ctx;
 
     npf_begin_stream(&bufputc_ctx, &cntputc_ctx, stream, max);
 
-    while (p != NULL && *p != '\0' && n < max) {
-        in = *p;
+    while (!end_of_msg) {
+        if (p == NULL || *p == '\0' || n >= max) {
+            // end of string, flush any remaining styles
+            // run the loop one more time to close out and flush any remaining styles
+            // that end at the end of the string, but be sure not to try to read past
+            // the end of the string
+            end_of_msg = true;
+            in = '\0';
+        } else {
+            in = *p;
+        }
 
         if (escape_next) {
             char *esc_char = memchr(__markdown_escape_chars, in, strlen(__markdown_escape_chars));
@@ -488,13 +533,13 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                     // TODO: heading styles? bold/underline text with special fg/bg colors
                     // and prefix/suffix chars to make them stand out? maybe line breaks
                     // before and/or after?
-                    if (hlvl_open == 1) {
-                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
-                    } else if (hlvl_open == 2) {
-                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
-                    } else {
-                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_UNDERLINE, NULL, NULL);
+
+                    // TODO: allow more than 3 heading levels?
+                    if (hlvl_open > 3) {
+                        hlvl_open = 3;
                     }
+                    
+                    cli_heading(md->ansi->cli, md->heading_styles[hlvl_open - 1], false, content_buf, valist);
                 }
                 heading_start = NULL;
                 content_start = NULL;
@@ -504,66 +549,96 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (content_start == NULL) {
                     content_start = p;
                 }
+            
 
             // STRIKETHROUGH BLOCK (strike, underline, double underline)
             } else if (in == '~') {
-                if (stlvl_open > 0) {
+                if (stlvl_open > 0 && content_start != NULL) {
                     stlvl_close++;
-
-                    if (stlvl_close == stlvl_open) {
-                        len_t content_len = (p - stlvl_close) - (strike_start + stlvl_open);
-                        if (content_len > 0) {
-                            char content_buf[content_len];
-                            memccpy(content_buf, strike_start, 0, content_len);
-
-                            // TODO: use this syntax for underline/strikethrough?
-                            if (stlvl_open == 1) {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
-                            } else if (stlvl_open == 2) {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_STRIKE, NULL, NULL);
-                            } else {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_DOUBLE_UNDERLINE, NULL, NULL);
-                            }
-                        }
-                        strike_start = NULL;
-                        stlvl_open = 0;
-                        stlvl_close = 0;
-                    }
                 } else {
                     stlvl_open++;
                     if (strike_start == NULL) {
                         strike_start = p;
                     }
                 }
+            } else if (stlvl_close > 0) {
+                if (stlvl_close != stlvl_open) {
+                    // syntax error... use stlvl_open?
+                    stlvl_close = stlvl_open;
+                }
+                if (content_start == NULL) {
+                    // error... somehow missed the content start?
+                    content_start = strike_start + stlvl_open;
+                }
+
+                const char *content_end = p - stlvl_close;
+                len_t content_len = content_end - content_start;
+                if (content_len > 0) {
+                    char content_buf[content_len + 1];
+                    memccpy(content_buf, content_start, 0, content_len);
+                    content_buf[content_len] = '\0';
+
+                    // TODO: use this syntax for underline/strikethrough?
+                    if (stlvl_open == 1) {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+                    } else if (stlvl_open == 2) {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_STRIKE, NULL, NULL);
+                    } else {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_DOUBLE_UNDERLINE, NULL, NULL);
+                    }
+                }
+                strike_start = NULL;
+                content_start = NULL;
+                stlvl_open = 0;
+                stlvl_close = 0;
+            } else if (stlvl_open > 0) {
+                if (content_start == NULL) {
+                    content_start = p;
+                }
 
             // CODE BLOCK
             } else if (in == '`') {
-                if (clvl_open > 0) {
+                if (clvl_open > 0 && content_start != NULL) {
                     clvl_close++;
-
-                    if (clvl_close == clvl_open) {
-                        len_t content_len = (p - clvl_close) - (code_start + clvl_open);
-                        if (content_len > 0) {
-                            char content_buf[content_len];
-                            memccpy(content_buf, code_start, 0, content_len);
-
-                            if (clvl_open == 1) {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_ITALIC, NULL, NULL);
-                            } else if (clvl_open == 2) {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD, NULL, NULL);
-                            } else {
-                                ansi_log_style_print(ansi, content_buf, ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, NULL, NULL);
-                            }
-                        }
-                        code_start = NULL;
-                        clvl_open = 0;
-                        clvl_close = 0;
-                    }
                 } else {
                     clvl_open++;
                     if (code_start == NULL) {
                         code_start = p;
                     }
+                }
+            } else if (clvl_close > 0) {
+                if (clvl_close != clvl_open) {
+                    // syntax error... use clvl_open?
+                    clvl_close = clvl_open;
+                }
+                if (content_start == NULL) {
+                    // error... somehow missed the content start?
+                    content_start = code_start + clvl_open;
+                }
+
+                const char *content_end = p - clvl_close;
+                len_t content_len = content_end - content_start;
+                if (content_len > 0) {
+                    char content_buf[content_len + 1];
+                    memccpy(content_buf, content_start, 0, content_len);
+                    content_buf[content_len] = '\0';
+
+                    // TODO: use this syntax for underline/strikethrough?
+                    if (clvl_open == 1) {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+                    } else if (clvl_open == 2) {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_STRIKE, NULL, NULL);
+                    } else {
+                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_DOUBLE_UNDERLINE, NULL, NULL);
+                    }
+                }
+                code_start = NULL;
+                content_start = NULL;
+                clvl_open = 0;
+                clvl_close = 0;
+            } else if (clvl_open > 0) {
+                if (content_start == NULL) {
+                    content_start = p;
                 }
 
             // LINK TEXT
@@ -578,19 +653,34 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (link_text_start != NULL) {
                     // TODO: link text... use for underline?
                     link_text_end = p;
-
-                    len_t content_len = (link_text_end - 1) - (link_text_start + 1);
-                    if (content_len > 0) {
-                        char content_buf[content_len];
-                        memccpy(content_buf, link_text_start, 0, content_len);
-                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
-                    }
-                    link_text_start = NULL;
-                    link_text_end = NULL;
                 } else {
                     // TODO: error here? or just ignore? or print a literal?
                     out = in;
                 }
+            } else if (link_text_end != NULL) {
+                if (content_start == NULL) {
+                    // error... somehow missed the content start?
+                    content_start = link_text_start + 1;
+                }
+
+                const char *content_end = link_text_end;
+                len_t content_len = content_end - content_start;
+                
+                if (content_len > 0) {
+                    char content_buf[content_len + 1];
+                    memccpy(content_buf, content_start, 0, content_len);
+                    content_buf[content_len] = '\0';
+                    ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+                }
+
+                link_text_start = NULL;
+                link_text_end = NULL;
+                content_start = NULL;
+            } else if (link_text_start != NULL) {
+                if (content_start == NULL) {
+                    content_start = p;
+                }
+                
             // LINK URL
             } else if (in == '(') {
                 if (link_url_start != NULL) {
@@ -604,20 +694,32 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (link_url_start != NULL) {
                     // TODO: link text... use for underline?
                     link_url_end = p;
-
-                    len_t content_len = (link_url_end - 1) - (link_url_start + 1);
-                    if (content_len > 0) {
-                        char tag_content_buf[content_len];
-                        memccpy(tag_content_buf, link_url_start, 0, content_len);
-                        stream->write_byte(stream, "(");
-                        ansi_log_style_print(ansi, tag_content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
-                        stream->write_byte(stream, ")");
-                    }
-                    link_url_start = NULL;
-                    link_url_end = NULL;
                 } else {
                     // TODO: error here? or just ignore? or print a literal?
                     out = in;
+                }
+            } else if (link_url_end != NULL) {
+                if (content_start == NULL) {
+                    // error... somehow missed the content start?
+                    content_start = link_url_start + 1;
+                }
+
+                const char *content_end = link_url_end;
+                len_t content_len = content_end - content_start;
+                
+                if (content_len > 0) {
+                    char content_buf[content_len + 1];
+                    memccpy(content_buf, content_start, 0, content_len);
+                    content_buf[content_len] = '\0';
+                    ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
+                }
+
+                link_url_start = NULL;
+                link_url_end = NULL;
+                content_start = NULL;
+            } else if (link_url_start != NULL) {
+                if (content_start == NULL) {
+                    content_start = p;
                 }
 
             // HTML TAGS
@@ -715,12 +817,14 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
             }
         }
 
-        if (out != '\0') {
-            try(stream->write_byte(stream, &out));
-            out = '\0';
+        if (!end_of_msg) {
+            if (out != '\0') {
+                try(stream->write_byte(stream, &out));
+                out = '\0';
+            }
+            n++;
+            p++;
         }
-        n++;
-        p++;
     }
 
     if (stream_write_str(stream, "\n", true) == CODE_STREAM_NOT_WRITABLE) {
@@ -743,28 +847,29 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
 static void __cli_write(cli_writer_t *self, char *format, ...) {
     va_list valist;
     va_start(valist, format);
-    cli_writev(self, self->auto_terminate, self->auto_newline, format, valist);
+    cli_writev(self, self->auto_newline, self->auto_terminate, format, valist);
     va_end(valist);
 }
 
 void cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args) {
     cli->stream = stream;
+    cli->width = args->width < __CLI_MIN_WIDTH ? __CLI_MIN_WIDTH : args->width;
     cli->auto_newline = args->auto_newline;
     cli->auto_terminate = args->auto_terminate;
     cli->write = __cli_write;
 
-    ansi_log_init(&cli->ansi, stream, args->auto_newline, args->auto_flush);
+    ansi_log_init(&cli->ansi, cli, args->auto_newline, args->auto_flush);
     md_writer_init(&cli->md, &cli->ansi, args->auto_newline, args->auto_flush);
 }
 
-void cli_newline(cli_writer_t *cli) {
+void cli_newline(cli_writer_t *cli, bool terminate) {
     stream_t *stream = cli->stream;
 
-    if (stream_write_str(stream, "\n", true) == CODE_STREAM_NOT_WRITABLE) {
+    if (stream_write_str(stream, "\n", terminate) == CODE_STREAM_NOT_WRITABLE) {
         if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
             // if it's a seekable stream, we can just seek back 2 bytes to overwrite the last char
             stream->seek(stream, STREAM_CHANNEL_WRITE, stream->get_pos(stream, STREAM_CHANNEL_WRITE) - 2, NULL);
-            stream_write_str(stream, "\n", true);
+            stream_write_str(stream, "\n", terminate);
         } else {
             // going to end up truncating the message and missing a newline...
             // warn(CODE_STREAM_NOT_SEEKABLE, "log_write: failed to seek to beginning of stream");
@@ -772,21 +877,98 @@ void cli_newline(cli_writer_t *cli) {
     }
 }
 
-void cli_write(cli_writer_t *cli, bool terminate, bool newline, char *format, ...) {
+void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist) {
+    if (format == NULL) {
+        return;
+    }
+    
+    // if both open and close exist, calculate the length of the heading from the avg of them
+    // otherwise take whichever is not NULL
+    // if open and close are both NULL, just print the format string
+    len_t heading_len = (heading->open != NULL && heading->close != NULL) ? 
+        ((strnlen(heading->open, cli->width) + strnlen(heading->close, cli->width)) / 2) : 
+        (heading->open != NULL ? strnlen(heading->open, cli->width) : 
+        (heading->close != NULL ? strnlen(heading->close, cli->width) : 0));
+
+    if (heading->newline_before) {
+        cli_newline(cli, false);
+    }
+
+    if (heading->open != NULL) {
+        cli_write(cli, true, false, (char*)heading->open);
+    }
+    
+    // TODO: walls and headings should be a single char, not a string to allow for more flexibility
+    // to resize to the current cli width
+
+    // TODO: option to center the heading msg in the heading space
+    if (heading_len > 0) {
+        if (heading->walls != NULL) {
+            len_t wall_len = strnlen(heading->walls, cli->width / 4);
+            heading_len -= (wall_len * 2);
+        }
+
+        len_t msg_len = strnlen(format, cli->width);
+        
+        if (msg_len > 0 && (msg_len < heading_len)) {
+            // heading_len should now be the amount of whitespace remaining in the header
+            // minus the walls and msg, so use half of it to pad the msg to the center
+            heading_len -= msg_len;
+            len_t pad_len = heading_len / 2;
+
+            if (heading->walls != NULL) {
+                cli_write(cli, false, false, (char*)heading->walls);
+            }
+
+            if (pad_len > cli->width) {
+                // something went wrong...
+                pad_len = 0;
+            }
+
+            if (pad_len > 0) {
+                char pad[pad_len + 1];
+                memset(pad, ' ', pad_len);
+                pad[pad_len] = '\0';
+
+                cli_write(cli, false, false, pad);
+                cli_writev(cli, heading->walls == NULL, false, format, valist);
+
+                if (heading->walls != NULL) {
+                    cli_write(cli, false, false, pad);
+                    cli_write(cli, true, false, (char*)heading->walls);
+                }
+            } else {
+                // if we reach here something went wrong, just print the msg
+                cli_writev(cli, true, false, format, valist);
+            }
+        }
+    } else {
+        cli_writev(cli, true, false, format, valist);
+    }
+
+    if (heading->close != NULL) {
+        cli_write(cli, true, !heading->newline_after, (char*)heading->close);
+    }
+
+    if (heading->newline_after) {
+        cli_newline(cli, true);
+    }
+}
+
+void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...) {
     va_list valist;
     va_start(valist, format);
-    cli_writev(cli, terminate, newline, format, valist);
+    cli_writev(cli, newline, terminate, format, valist);
     va_end(valist);
 }
 
-void cli_writev(cli_writer_t *cli, bool terminate, bool newline, char *format, va_list valist) {
-    // stream_t *stream = config->stream == NULL ? log->stream : config->stream;
+void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist) {
     stream_t *stream = cli->stream;
 
     stream_write_strv(stream, format, terminate && !newline, valist);
 
     if (newline) {
-        cli_newline(cli);
+        cli_newline(cli, terminate);
     }
 }
 
@@ -800,4 +982,6 @@ static void __cli_init() {
     pool_init(&__ansi_style_pool, &pool_args);
 }
 
-__initializer__(cli, __cli_init();)
+__initializer__(cli, 
+    __cli_init();
+)

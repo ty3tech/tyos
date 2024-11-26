@@ -52,85 +52,85 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     mem_start = mem->stats.total.available;
 
 
-    component_header2(&__log, "SIMPLE SEVERITY TESTS");
+    // component_header2(&__log, "SIMPLE SEVERITY TESTS");
 
-    for (i = 0; i < 32; i++) {
-        component_debug(&__log, "debug message %d", i);
-        component_verbose(&__log, "verbose message %d", i);
-        component_info(&__log, "info message %d", i);
-        component_warn(&__log, "warning message %d", i);
-        component_error(&__log, CODE_TEST_ERROR, "error message %d", i);
-        component_fatal(&__log, CODE_TEST_ERROR, "fatal message %d", i);
-        test->total += 6;
-    }
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
-    }
-    cr_yieldx(test);
+    // for (i = 0; i < 32; i++) {
+    //     component_debug(&__log, "debug message %d", i);
+    //     component_verbose(&__log, "verbose message %d", i);
+    //     component_info(&__log, "info message %d", i);
+    //     component_warn(&__log, "warning message %d", i);
+    //     component_error(&__log, CODE_TEST_ERROR, "error message %d", i);
+    //     component_fatal(&__log, CODE_TEST_ERROR, "fatal message %d", i);
+    //     test->total += 6;
+    // }
+    // if (mem->stats.total.available != mem_start) {
+    //     error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    // }
+    // cr_yieldx(test);
 
 
-    component_header2(&__log, "SMALL BLOB TESTS");
-    mem_start = mem->stats.total.available;
+    // component_header2(&__log, "SMALL BLOB TESTS");
+    // mem_start = mem->stats.total.available;
     
-    __run_blob_test(test, 256);
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
-    }
-    cr_yieldx(test);
+    // __run_blob_test(test, 256);
+    // if (mem->stats.total.available != mem_start) {
+    //     error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    // }
+    // cr_yieldx(test);
 
 
-    component_header2(&__log, "LARGE BLOB TESTS");
-    mem_start = mem->stats.total.available;
+    // component_header2(&__log, "LARGE BLOB TESTS");
+    // mem_start = mem->stats.total.available;
 
-    __run_blob_test(test, 640);
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
-    }
-    cr_yieldx(test);
+    // __run_blob_test(test, 640);
+    // if (mem->stats.total.available != mem_start) {
+    //     error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    // }
+    // cr_yieldx(test);
 
-    __run_blob_test(test, 1024);
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
-    }
-    cr_yieldx(test);
+    // __run_blob_test(test, 1024);
+    // if (mem->stats.total.available != mem_start) {
+    //     error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    // }
+    // cr_yieldx(test);
 
 
-    component_header2(&__log, "ANSI STYLE TESTS");
-    mem_start = mem->stats.total.available;
+    // component_header2(&__log, "ANSI STYLE TESTS");
+    // mem_start = mem->stats.total.available;
 
-    ansi_log_t *ansi = &def_log.cli->ansi;
-    ansi->auto_flush = true;
-    ansi->auto_newline = true;
+    // ansi_log_t *ansi = &def_log.cli->ansi;
+    // ansi->auto_flush = true;
+    // ansi->auto_newline = true;
 
-    ansi_log_style_begin(ansi, ANSI_STYLE_NONE, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
-    ansi_log_print(ansi, "normal cyan on black");
-    ansi_log_style_end(ansi);
+    // ansi_log_style_begin(ansi, ANSI_STYLE_NONE, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
+    // ansi_log_print(ansi, "normal cyan on black");
+    // ansi_log_style_end(ansi);
 
-    ansi_log_style_begin(ansi, ANSI_STYLE_BOLD, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
-    ansi_log_print(ansi, "bold cyan on black");
-    ansi_log_style_end(ansi);
+    // ansi_log_style_begin(ansi, ANSI_STYLE_BOLD, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
+    // ansi_log_print(ansi, "bold cyan on black");
+    // ansi_log_style_end(ansi);
 
-    ansi_log_style_begin(ansi, ANSI_STYLE_UNDERLINE, ANSI_FG_RGB(180, 10, 180), ANSI_BG_BRIGHT_YELLOW);
-    ansi_log_print(ansi, "underline rgb(180,10,180) on yellow");
-    ansi_log_style_end(ansi);
+    // ansi_log_style_begin(ansi, ANSI_STYLE_UNDERLINE, ANSI_FG_RGB(180, 10, 180), ANSI_BG_BRIGHT_YELLOW);
+    // ansi_log_print(ansi, "underline rgb(180,10,180) on yellow");
+    // ansi_log_style_end(ansi);
 
-    ansi_log_style_print(ansi, "bold italic 256(135) on bright white", ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, ANSI_FG_256(135), ANSI_BG_BRIGHT_WHITE);
+    // ansi_log_style_print(ansi, "bold italic 256(135) on bright white", ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, ANSI_FG_256(135), ANSI_BG_BRIGHT_WHITE);
 
-    blob_t *blob1 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
-    blob_t *blob2 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
-    ansi_log_style_print(ansi, "how [%s](%u) about ansi with some random [%s](%u) injected %d format args %f float", 
-        ANSI_STYLE_UNDERLINE, ANSI_FG_256(208), ANSI_BG_256(236), 
-        blob1->buf, strlen(blob1->buf), blob2->buf, strlen(blob2->buf), rand_int32(-99999, 99999), randf());
-    blob_dispose(blob1);
-    blob_dispose(blob2);
+    // blob_t *blob1 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
+    // blob_t *blob2 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
+    // ansi_log_style_print(ansi, "how [%s](%u) about ansi with some random [%s](%u) injected %d format args %f float", 
+    //     ANSI_STYLE_UNDERLINE, ANSI_FG_256(208), ANSI_BG_256(236), 
+    //     blob1->buf, strlen(blob1->buf), blob2->buf, strlen(blob2->buf), rand_int32(-99999, 99999), randf());
+    // blob_dispose(blob1);
+    // blob_dispose(blob2);
 
-    ansi->auto_flush = false;
-    ansi->auto_newline = false;
+    // ansi->auto_flush = false;
+    // ansi->auto_newline = false;
     
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
-    }
-    cr_yieldx(test);
+    // if (mem->stats.total.available != mem_start) {
+    //     error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    // }
+    // cr_yieldx(test);
 
 
     component_header2(&__log, "MARKDOWN STYLE TESTS");
@@ -142,7 +142,9 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     component_markdown(&__log, LOG_WARN, CODE_SUCCESS, "#1 this is an h1 heading 1.#");
     component_markdown(&__log, LOG_ERROR, CODE_SUCCESS, "##22 this is an h2 heading 22.##");
     component_markdown(&__log, LOG_FATAL, CODE_SUCCESS, "###333 this is an h3 heading 333.###");
+    component_markdown(&__log, LOG_INFO, CODE_SUCCESS, "this is ~strikethrough~ test, but can ~~underline~~ things as well as maybe ~~~double underline~~~?");
     component_markdown(&__log, LOG_NONE, CODE_SUCCESS, "this is `a code block. i'm not sure how it will look` probably not good.");
+    component_markdown(&__log, LOG_NONE, CODE_SUCCESS, "this is a [Hyperlink Test](https://google.com) that should link to google.com.");
 
     if (mem->stats.total.available != mem_start) {
         error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);

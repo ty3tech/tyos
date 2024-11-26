@@ -90,6 +90,9 @@ extern const va_list valist_empty;
 #define ANSI_BG_RGB(_r, _g, _b) ANSI_BG_CODE ANSI_SEP ANSI_RGB_CODE ANSI_SEP #_r ";" #_b ";" #_g
 
 
+struct __cli_writer;
+
+
 typedef struct {
     const char *mode;
     const char *fg_color;
@@ -99,6 +102,7 @@ typedef struct {
 
 typedef struct {
     stream_t *stream;
+    struct __cli_writer *cli;
     ansi_style_t def_style;
     ansi_style_t styles[4];
     stack_t style_stack;
@@ -109,13 +113,23 @@ typedef struct {
 } ansi_log_t;
 
 typedef struct {
+    const char *open;
+    const char *close;
+    const char *walls;
+    bool newline_before;
+    bool newline_after;
+} cli_heading_t;
+
+typedef struct {
     ansi_log_t *ansi;
     bool auto_newline;
     bool auto_flush;
+    cli_heading_t *heading_styles[3];
 } md_writer_t;
 
 typedef struct __cli_writer {
     stream_t *stream;
+    uint16_t width;
     ansi_log_t ansi;
     md_writer_t md;
     bool auto_terminate;
@@ -124,12 +138,18 @@ typedef struct __cli_writer {
 } cli_writer_t;
 
 typedef struct {
+    uint16_t width;
     bool auto_terminate;
     bool auto_newline;
     bool auto_flush;
 } cli_writer_init_args_t;
 
-#define CLI_WRITER_INIT_ARGS() ((cli_writer_init_args_t){ true, true, true })
+#define CLI_WRITER_INIT_ARGS() ((cli_writer_init_args_t){ 128, true, true, true })
+
+
+extern cli_heading_t cli_heading1;
+extern cli_heading_t cli_heading2;
+extern cli_heading_t cli_heading3;
 
 
 ansi_style_t *ansi_style_take();
@@ -141,7 +161,7 @@ void ansi_style_reset(ansi_style_t *style);
 void ansi_style_dispose(ansi_style_t *style);
 
 
-void ansi_log_init(ansi_log_t *self, stream_t *stream, bool auto_newline, bool auto_flush);
+void ansi_log_init(ansi_log_t *self, cli_writer_t *cli, bool auto_newline, bool auto_flush);
 void ansi_log_reset(ansi_log_t *self);
 void ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_color, const char *bg_color);
 void ansi_log_style_end(ansi_log_t *self);
@@ -159,9 +179,10 @@ void md_writev(md_writer_t *md, char *format, va_list valist);
 
 
 void cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args);
-void cli_newline(cli_writer_t *cli);
-void cli_write(cli_writer_t *cli, bool terminate, bool newline, char *format, ...);
-void cli_writev(cli_writer_t *cli, bool terminate, bool newline, char *format, va_list valist);
+void cli_newline(cli_writer_t *cli, bool terminate);
+void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist);
+void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...);
+void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist);
 
 
 __decl_initializer__(cli);

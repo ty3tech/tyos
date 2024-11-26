@@ -80,8 +80,6 @@ static void __os_end_frame() {
 
 
 static void __os_update() {
-    static uint8_t i;
-    
     if (sys.state == OS_STATE_PAUSED) {
         nop();
     } else if (sys.state == OS_STATE_SLEEPING) {
@@ -516,7 +514,6 @@ code_t os_stop_timed_func(id32_t func_id) {
     }
     
     timed_func_t *tf = __timed_funcs;
-    timed_func_t *prev = NULL;
 
     while (tf != NULL) {
         if (tf->id == func_id) {
@@ -527,7 +524,6 @@ code_t os_stop_timed_func(id32_t func_id) {
             mem->free(tf);
             return CODE_SUCCESS;
         } else {
-            prev = tf;
             tf = tf->next;
         }
     }
@@ -537,7 +533,6 @@ code_t os_stop_timed_func(id32_t func_id) {
 
 static void __exec_timed_funcs(frame_t frame) {
     timed_func_t *tf = __timed_funcs;
-    timed_func_t *prev = NULL;
 
     while (tf != NULL) {
         if (tf->target_ticks <= sys.clk.ticks) {
@@ -559,7 +554,6 @@ static void __exec_timed_funcs(frame_t frame) {
 
             __exec_func = NULL;
         } else {
-            prev = tf;
             tf = tf->next;
         }
     }
