@@ -27,6 +27,23 @@ static void __linked_item_init(linked_item_t *item, void *container, void *value
     item->prev = NULL;
 }
 
+static linked_item_t *__find_link_from_start(linklist_t *self, linked_item_t *search_item, linked_item_t *start_item) {
+    linked_item_t *search = start_item;
+    while (search != NULL) {
+        if (search->next == search_item) {
+            return search;
+        }
+        search = search->next;
+    }
+
+    if (search == NULL) {
+        container_error(CODE_INVALID_STATE, "%s: %s - failed to find next link to %p starting from item %p", 
+            debug_name_get(&self->base), __func__, search_item, start_item);
+
+    }
+    return search;
+}
+
 static linked_item_t *__find_end(linklist_t *self, linked_item_t *start_item) {
     linked_item_t *search = start_item;
     while (search != NULL) {
@@ -40,6 +57,23 @@ static linked_item_t *__find_end(linklist_t *self, linked_item_t *start_item) {
         container_error(CODE_INVALID_STATE, "%s: %s - failed to find end of self starting from item %p", 
             debug_name_get(&self->base), __func__, start_item);
 
+    }
+    return search;
+}
+
+static linked_item_t *__find_link_from_end(linklist_t *self, linked_item_t *search_item, linked_item_t *end_item) {
+    linked_item_t *search = end_item;
+    while (search != NULL) {
+        if (search->prev == search_item) {
+            return search;
+        }
+        
+        search = search->prev;
+    }
+
+    if (search == NULL) {
+        container_error(CODE_INVALID_STATE, "%s: %s - failed to find prev link to %p starting from item %p", 
+            debug_name_get(&self->base), __func__, search_item, end_item);
     }
     return search;
 }
@@ -109,6 +143,9 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
     }
     
     if (self->head == item && self->tail == item) {
+        // TODO: revisit this state... i think this logic is old...
+        // should no longer ever have the head and tail the same
+        
         // if the head and tail are the same item, this is the only item in the self
         self->head = NULL;
         self->tail = NULL;
@@ -132,19 +169,32 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
             }
         }
     } else if (self->tail == item) {
+        // removing the tail.. check various states and edge cases
         if (item->prev == NULL) {
+            // TODO: revisit this state... i think this logic is old...
+
             // if the tail has no previous item, we shouldn't be removing it
             // this indicates that there are no items in the self
             // or the self is in an invalid state...
             container_error(CODE_INVALID_STATE, "%s: tail has no prev item but head != tail", debug_name_get(&self->base));
             // remove/reassign the tail to try and recover...
-            self->tail = self->head;
+            linked_item_t *tail_prev = __find_link_from_start(self, self->tail, self->head);
+            if (tail_prev != NULL && tail_prev != self->head) {
+                self->tail = tail_prev;
+                self->tail->next = NULL;
+                set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
+            } else {
+                self->tail = NULL;
+            }
         } else {
-            self->tail = item->prev;
-            set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
-            if (self->head == self->tail) {
-                // there were only 2 items (head and tail) and we just removed the head, so 
-                // the tail should now be the head. shouldn't need to do anything here?...
+            if (item->prev == self->head) {
+                // head and tail are only items, remove tail completely
+                self->tail = NULL;
+                self->head->next = NULL;
+            } else {
+                self->tail->prev->next = NULL;
+                self->tail = item->prev;
+                set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
             }
         }
     } else {
@@ -364,6 +414,73 @@ static code_t __validate_list_state(linklist_t *self, int retry_count) {
             }
             // try again after attempting to fix the self
             return __validate_list_state(self, ++retry_count);
+    } else if (self->tail != NULL && self->tail->next != NULL) {
+        container_error(CODE_INVALID_STATE, "%s: tail has a next of %p, and should never have a next", debug_name_get(&self->base), self->tail->next);
+        if (__is_item_empty(self, self->tail->next)) {
+            // it it's in the empty list, just remove the ref
+            self->tail->next = NULL;
+        } else {
+            // otherwise add it to the empty list
+            linked_item_t *removed = self->tail->next;
+            self->tail->next = NULL;
+            if_not_try(__linklist_append_empty(self, removed)) {
+                // ok, if that failed for some reason try promoting it to tail?
+                // linked_item_t *head_end = __find_end(self, self->head);
+                // linked_item_t *tail_start = __find_start(self, self->tail);
+                // linked_item_t *tail_end = __find_end(self, self->tail);
+
+                // // connect the head and tail together if they are not already
+                // if (head_end == NULL || tail_start == NULL) {
+                //     container_error(CODE_INVALID_STATE, "%s: failed to find head_end %p or tail_start %p", debug_name_get(&self->base), head_end, tail_start);
+                // } else if (tail_start != self->head) {
+                //     container_error(CODE_INVALID_STATE, "%s: tail_start %p is not equal to head %p", debug_name_get(&self->base), tail_start, self->head);
+                //     if (head_end == tail_end) {
+                //         head_end->next = tail_start;
+                //         tail_start->prev = head_;
+                //     } else {
+                //         head_end->next = tail_start;
+                //         tail_start->prev = head_end;
+                //     }
+                // } else if (head_end != self->tail->next) {
+                //     container_error(CODE_INVALID_STATE, "%s: head_end %p is not equal to head %p", debug_name_get(&self->base), tail_start, self->head);
+                //     if (tail_start == self->head) {
+                //         head_end->next = self->tail;
+                //         self->tail->prev = head_end;
+                //     } else {
+                //         head_end->next = tail_start;
+                //         tail_start->prev = head_end;
+                //     }
+                // } else if (head_end->next != tail_start->prev) {
+                    
+                // }
+                
+                // if (head_end != NULL) {
+                //     head_end->next = tail_start ? tail_start : self->tail;
+                // }
+                // if (tail_start != NULL) {
+                //     tail_start->prev = head_end ? head_end : self->head;
+                // }
+
+                if (self->tail->prev == NULL) {
+                    linked_item_t *head_end = __find_end(self, self->head);
+                    if (head_end == self->tail) {
+                        head_end = __find_link_from_start(self, self->tail, self->head);
+                        if (head_end == NULL) {
+                            self->tail->prev = self->head;
+                        }
+                    } else {
+                        self->tail->prev = head_end;
+                    }
+                }
+
+                self->tail->next = removed;
+                container_error(CODE_INVALID_STATE, "%s: failed to remove tail->next %p, could not add to empty list", debug_name_get(&self->base), self->tail->next);
+                removed->prev = self->tail;
+                self->tail = removed;
+                self->count++;
+            }
+        }
+        return __validate_list_state(self, ++retry_count);
     } else if (self->head == self->tail) {
         // cases where we have at least 1 item (head and tail are not NULL)
         // only 1 item in self

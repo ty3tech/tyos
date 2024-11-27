@@ -261,10 +261,6 @@ void ansi_log_style_begin(ansi_log_t *self, const char *mode, const char *fg_col
     stack_push(&self->style_stack, style);
     
     stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
-
-    // if (self->auto_flush) {
-    //     hal_log_stream(self->log, self->log->config, self->severity, self->code, self->log->stream, valist_empty);
-    // }
 }
 
 void ansi_log_style_end(ansi_log_t *self) {
@@ -272,16 +268,19 @@ void ansi_log_style_end(ansi_log_t *self) {
 
     if (self->style_stack.count > 0) {
         style = stack_pop(&self->style_stack);
-        // revert any modes that were set by the prev style
-        ansi_style_revert_mode(style);
-        // self->stream->write(self->stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
-        stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
 
-        ansi_style_reset(style);
-        pool_return(&__ansi_style_pool, style);
+        if (style != NULL) {
+            // revert any modes that were set by the prev style
+            ansi_style_revert_mode(style);
+            // self->stream->write(self->stream, style->buf, strnlen(style->buf, sizeof(style->buf)));
+            stream_write_strln(self->stream, style->buf, strlen(style->buf), sizeof(style->buf), false);
 
-        // if there is another style on the stack, use it
-        style = stack_peek(&self->style_stack);
+            ansi_style_reset(style);
+            pool_return(&__ansi_style_pool, style);
+
+            // if there is another style on the stack, use it
+            style = stack_peek(&self->style_stack);
+        }
     } else {
         warn("ansi_log_style_end: style_stack is empty");
     }
@@ -502,9 +501,10 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (content_start == NULL) {
                     content_start = p;
                 }
+            }
 
             // HEADLINE BLOCK (H1, H2, H3)
-            } else if (in == '#') {
+            if (in == '#') {
                 if (hlvl_open > 0 && content_start != NULL) {
                     hlvl_close++;
                 } else {
@@ -549,10 +549,10 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (content_start == NULL) {
                     content_start = p;
                 }
-            
+            }
 
             // STRIKETHROUGH BLOCK (strike, underline, double underline)
-            } else if (in == '~') {
+            if (in == '~') {
                 if (stlvl_open > 0 && content_start != NULL) {
                     stlvl_close++;
                 } else {
@@ -595,9 +595,10 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (content_start == NULL) {
                     content_start = p;
                 }
+            }
 
             // CODE BLOCK
-            } else if (in == '`') {
+            if (in == '`') {
                 if (clvl_open > 0 && content_start != NULL) {
                     clvl_close++;
                 } else {
@@ -623,14 +624,73 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                     memccpy(content_buf, content_start, 0, content_len);
                     content_buf[content_len] = '\0';
 
-                    // TODO: use this syntax for underline/strikethrough?
-                    if (clvl_open == 1) {
-                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
-                    } else if (clvl_open == 2) {
-                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_STRIKE, NULL, NULL);
-                    } else {
-                        ansi_log_style_print(ansi, content_buf, ANSI_STYLE_DOUBLE_UNDERLINE, NULL, NULL);
+                    char *bp = content_buf;
+                    len_t style_stack_start = ansi->style_stack.count;
+                    uint16_t max_width = 0;
+                    uint16_t cur_width = 0;
+
+                    // measure the longest line to align all rows into a block
+                    while (*bp != '\0') {
+                        if (*bp == '\n') {
+                            if (cur_width > max_width) {
+                                max_width = cur_width;
+                            }
+                            cur_width = 0;
+                        } else {
+                            cur_width++;
+                        }
+                        bp++;
                     }
+                    if (cur_width > max_width) {
+                        max_width = cur_width;
+                    }
+
+                    cur_width = 0;
+                    bp = content_buf;
+
+                    while (bp != NULL) {
+                        if (bp == content_buf || *bp == '\n' || *bp == '\0') {
+                            if (bp != content_buf && ansi->style_stack.count > style_stack_start) {
+                                // as long as we're not at the beginning of the buffer
+                                // and there is a style on the stack, pad the end then end the style
+                                // from the previous code block
+                                for (int i = 0; i < (max_width - cur_width) + 1; i++) {
+                                    // pad the ending to form a block
+                                    cli_putc(ansi, ' ');
+                                }
+                                cur_width = 0;
+                                ansi_log_style_end(ansi);
+                            }
+                            
+                            cli_newline(md->ansi->cli, false);
+
+                            if (*bp == '\0') {
+                                break;
+                            }
+                            
+                            cli_write(md->ansi->cli, false, false, "  ");
+                            ansi_log_style_print(ansi, "  ", ANSI_STYLE_NONE, ANSI_FG_DEFAULT, ANSI_BG_256(237));
+                            ansi_log_style_begin(ansi, ANSI_STYLE_NONE, ANSI_BG_256(232), ANSI_BG_256(248));
+                            cli_putc(ansi, ' ');
+
+                            if (bp == content_buf) {
+                                // don't forget the first character
+                                cli_putc(ansi, *bp);
+                                cur_width++;
+                            }
+                        } else {
+                            cli_putc(ansi, *bp);
+                            cur_width++;
+                        }
+                        bp++;
+                    }
+                    
+                    // cli_putc(ansi, ' ');
+
+                    if (ansi->style_stack.count > style_stack_start) {
+                        ansi_log_style_end(ansi);
+                    }
+                    // cli_newline(md->ansi->cli, false);
                 }
                 code_start = NULL;
                 content_start = NULL;
@@ -640,9 +700,10 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (content_start == NULL) {
                     content_start = p;
                 }
+            }
 
             // LINK TEXT
-            } else if (in == '[') {
+            if (in == '[') {
                 if (link_text_start != NULL) {
                     // TODO: does [[ anything ]] mean anything?
                     link_text_start = p;
@@ -680,9 +741,10 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (content_start == NULL) {
                     content_start = p;
                 }
-                
+            }
+
             // LINK URL
-            } else if (in == '(') {
+            if (in == '(') {
                 if (link_url_start != NULL) {
                     // TODO: does [[ anything ]] mean anything?
                     link_url_start = p;
@@ -721,9 +783,10 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 if (content_start == NULL) {
                     content_start = p;
                 }
+            }
 
             // HTML TAGS
-            } else if (in == '/') {
+            if (in == '/') {
                 if (close_tag_start != NULL) {
                     if (close_tag_start == p - 1) {
                         // tag is properly closed
@@ -791,12 +854,15 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 }
             }
 
+            // ESCAPE CHAR
             if (in == '\\') {
                 if (escape_next) {
                     out = '\\';
                 } else {
                     escape_next = true;
                 }
+            
+            // FORMAT CHAR
             } else if (in == '%') {
                 const char *end = npf_format_cnt(&bufputc_ctx, &cntputc_ctx, p, valist);
                 if (p == end) {
@@ -808,7 +874,8 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                     continue;
                 }
             } else {
-                if (heading_start == NULL && style_start == NULL && strike_start == NULL && code_start == NULL && link_text_start == NULL && link_url_start == NULL) {
+                if (heading_start == NULL && style_start == NULL && strike_start == NULL && 
+                    code_start == NULL && link_text_start == NULL && link_url_start == NULL) {
                     out = in;
                 } else {
                     // don't print yet if were in a style block of some sort
@@ -955,6 +1022,14 @@ void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char
     }
 }
 
+void cli_putc(ansi_log_t *self, char c) {
+    self->stream->write_byte(self->stream, &c);
+}
+
+void cli_put(ansi_log_t *self, void *c, len_t len) {
+    self->stream->write(self->stream, c, len);
+}
+
 void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...) {
     va_list valist;
     va_start(valist, format);
@@ -979,6 +1054,9 @@ static void __cli_init() {
     pool_args.mem = mem;
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(ansi_style_t) };
     pool_args.item_init.prealloc = true;
+    log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config.threshold = LOG_NONE;
+    pool_args.log_config = &log_config;
     pool_init(&__ansi_style_pool, &pool_args);
 }
 

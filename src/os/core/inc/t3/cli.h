@@ -181,6 +181,8 @@ void md_writev(md_writer_t *md, char *format, va_list valist);
 void cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args);
 void cli_newline(cli_writer_t *cli, bool terminate);
 void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist);
+void cli_putc(ansi_log_t *self, char c);
+void cli_put(ansi_log_t *self, void *c, len_t len);
 void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...);
 void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist);
 

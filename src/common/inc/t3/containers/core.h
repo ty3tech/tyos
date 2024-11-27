@@ -118,9 +118,9 @@ typedef struct {
 
 extern int container_init(container_t *self, container_create_args_t *args);
 // TODO: hide thee funcions? they should only be used on init?
-int container_init_values(container_t *self, container_item_init_t *item_init);
-int container_prealloc_values(container_t *self, bool overwrite_existing);
-int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
+// int container_init_values(container_t *self, container_item_init_t *item_init);
+// int container_prealloc_values(container_t *self, bool overwrite_existing);
+// int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
 extern bool container_is_initialized(container_t *self);
 extern void container_item_init(container_item_t *item, void *container, void *value);
 extern void container_item_reset(container_item_t *item);

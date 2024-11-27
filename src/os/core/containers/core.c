@@ -23,6 +23,11 @@ static char *__container_types[] = {
 };
 
 
+static int container_init_values(container_t *self, container_item_init_t *item_init);
+static int container_prealloc_values(container_t *self, bool overwrite_existing);
+static int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
+
+
 int container_init(container_t *self, container_create_args_t *args) {
     self->id = idgen_next(&__container_ids);
 
@@ -47,6 +52,7 @@ int container_init(container_t *self, container_create_args_t *args) {
     idgen_init(&self->idgen, 1);
     self->mem = args->mem == NULL ? mem : args->mem;
     set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, args->auto_expand);
+    
 
     if (args->log_config != NULL) {
         // TODO: use container type name for tag?
@@ -95,7 +101,7 @@ void container_item_init(container_item_t *item, void *container, void *value) {
     item->id = idgen_next(&item->container->idgen);
 }
 
-int container_init_values(container_t *self, container_item_init_t *item_init) {
+static int container_init_values(container_t *self, container_item_init_t *item_init) {
     // since item_init is a union, values will appear not-null even if prealloc is set
     // and prealloc will appear true even if values is set
     // so we need to distinguish them here by checking that the values pointer is not null
@@ -103,13 +109,14 @@ int container_init_values(container_t *self, container_item_init_t *item_init) {
     if (item_init->values != NULL && (size_t)item_init->values > item_init->prealloc) {
         return container_preset_values(self, item_init->values, self->capacity, true);
     } else if (item_init->prealloc) {
+        set_flags(self->flags, CONTAINER_FLAG_PREALLOC, true);
         return container_prealloc_values(self, true);
     } else {
         return 0;
     }
 }
 
-int container_prealloc_values(container_t *self, bool overwrite_existing) {
+static int container_prealloc_values(container_t *self, bool overwrite_existing) {
     if (self->capacity == 0) {
         return container_error(CODE_NO_DATA, "%s: cannot preallocate empty container", debug_name_get(self));
     } 
@@ -145,17 +152,21 @@ int container_prealloc_values(container_t *self, bool overwrite_existing) {
 
             if (count > 0) {
                 void *init_values = mem->alloc0(item_size * count);
-                count = 0;
+                container_size_t allocd = 0;
                 for (len_t i = 0; i < self->capacity; i++) {
+                    if (allocd >= count) {
+                        // TODO: warn here? shouldn't normally reach here?
+                        break;
+                    }
                     if (self->items[i].value == NULL) {
                         self->items[i].value = init_values + (count * item_size);
                         set_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
-                        count++;
+                        allocd++;
                     }
                 }
                 container_debug("%s: array_init: prealloc %i items of size %i", 
                     debug_name_get(self), self->capacity, item_size);
-                return count;
+                return allocd;
             } else {
                 return container_error(CODE_INVALID_SELECTION, "%s: no empty items to preallocate", 
                     debug_name_get(self));
@@ -167,7 +178,7 @@ int container_prealloc_values(container_t *self, bool overwrite_existing) {
     }
 }
 
-int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing) {
+static int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing) {
     int count = 0;
     for (len_t i = 0; i < self->capacity; i++) {
         if (i < value_count) {

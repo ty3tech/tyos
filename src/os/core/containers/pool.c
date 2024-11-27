@@ -60,7 +60,7 @@ void *pool_take(pool_t *self) {
         container_size_t next = self->base.capacity;
         if_try(container_expand(&self->base, self->base.capacity)) {
             self->count += (self->base.capacity - next);
-            container_item_t *item = self->base.items[next].value;
+            container_item_t *item = &self->base.items[next];
             if (!has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
                 set_flags(item->flags, POOL_ITEM_FLAG_ALLOCD, true);
                 self->count--;

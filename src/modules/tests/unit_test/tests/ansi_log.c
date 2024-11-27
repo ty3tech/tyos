@@ -143,7 +143,7 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     component_markdown(&__log, LOG_ERROR, CODE_SUCCESS, "##22 this is an h2 heading 22.##");
     component_markdown(&__log, LOG_FATAL, CODE_SUCCESS, "###333 this is an h3 heading 333.###");
     component_markdown(&__log, LOG_INFO, CODE_SUCCESS, "this is ~strikethrough~ test, but can ~~underline~~ things as well as maybe ~~~double underline~~~?");
-    component_markdown(&__log, LOG_NONE, CODE_SUCCESS, "this is `a code block. i'm not sure how it will look` probably not good.");
+    component_markdown(&__log, LOG_NONE, CODE_SUCCESS, "this is `a code block. i'm not sure how it will look\nprobably not good is my guess.\nbut who cares, am i right?`");
     component_markdown(&__log, LOG_NONE, CODE_SUCCESS, "this is a [Hyperlink Test](https://google.com) that should link to google.com.");
 
     if (mem->stats.total.available != mem_start) {
