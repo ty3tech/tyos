@@ -62,6 +62,7 @@ typedef struct {
 extern ibuf_t *ibuf_alloc(len_t len, datatype_t datatype);
 ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd);
 void ibuf_init(ibuf_t *ibuf, void *buf, len_t len, datatype_t datatype, bool allocd);
+len_t ibuf_get_len(ibuf_t *buf);
 void ibuf_write(ibuf_t *ibuf, len_t insert_at, len_t len, len_t *buf);
 extern code_t ibuf_resize(ibuf_t *self, len_t new_len);
 extern code_t ibuf_grow(ibuf_t *self, len_t add_len);

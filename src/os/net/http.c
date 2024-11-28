@@ -49,6 +49,8 @@ void http_req_init(http_req_t *self) {
     // don't bother init headers, they are initialized in http_headers_parse
     // http_headers_init(&self->headers);
     // stra(&self->headers, NULL);
+    
+    // TODO: use ring_buffer for content on req and rsp?
     bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
@@ -77,7 +79,7 @@ void http_rsp_init(http_rsp_t *self) {
 
 void http_rsp_init_content(http_rsp_t *self, len_t content_len) {
     // bin_stream_dispose(&self->content, true);
-    bin_stream_change_buffers(&self->content, bytes_alloc(content_len + 1), NULL, DATABOUNDS_ERROR);
+    bin_stream_change_buffers(&self->content, bytes_alloc(content_len + 1)->ibuf, NULL, DATABOUNDS_ERROR);
 }
 
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {

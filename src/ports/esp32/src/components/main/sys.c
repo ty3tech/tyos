@@ -160,7 +160,7 @@ code_t hal_sys_init() {
 
     hal_sys_idle_register(__reset_idle_wdt);
     
-#if OS_CAPS(NET_WIFI)
+#if OS_CAPS(NET_WIFI_CLIENT)
     try_raise(t3_esp32_init_networking());
 #endif
     // TODO: startup, init periphs, clocks, etc.

@@ -24,18 +24,13 @@
 __decl_initializer__(logging);
 __decl_initializer__(hal_logging);
 
-#define DEF_LOG_SEVERITY LOG_DEBUG
+#define DEF_LOG_SEVERITY LOG_VERBOSE
 #define BIN_DEF_SPACE_CHAR '|'
 
 extern log_writer_t def_log;
 
 
-// typedef struct {
-//     log_severity_t severity;
-//     code_t code;
-//     char *msg;
-//     va_list valist;
-// } log_entry_t;
+
 
 // TODO: logging facade modules can use to customize logging calls
 // typedef struct {
@@ -85,7 +80,7 @@ typedef struct {
 
 
 
-log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args);
+void log_writer_init(log_writer_t *log, log_writer_create_args_t *args);
 code_t log_writer_flush(log_writer_t *self, log_config_t *config, log_severity_t severity, code_t code);
 // #if OS_CAPS(CORE_TIME)
 // log_writer_t *log_writer_init(log_writer_t *log, bool panic_on_fatal, stopwatch_t *clock, char *write_buffer);

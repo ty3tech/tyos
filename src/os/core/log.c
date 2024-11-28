@@ -7,7 +7,29 @@
 #include <assert.h>
 #include <stdarg.h>
 
+
+
 #if OS_CAPS(CORE_LOG)
+
+
+typedef enum {
+    LOG_WRITER_STATUS_IDLE,
+    LOG_WRITER_STATUS_WRITING,
+    LOG_WRITER_STATUS_FLUSHING,
+    LOG_WRITER_STATUS_ERROR
+} log_writer_status_t;
+
+typedef struct __log_writer_state {
+    log_writer_status_t status;
+    queue_t queue;
+} log_writer_state_t;
+
+typedef struct {
+    log_severity_t severity;
+    code_t code;
+    char *msg;
+    va_list valist;
+} log_entry_t;
 
 
 static const char LOG_TAG_DEBUG[] = "[DEBUG]";
@@ -22,17 +44,13 @@ static const char LOG_TAG_NONE[] = "";
 
 
 
-
-
-
-
 /******** LOG_WRITER *********/
 
 #define LOG_DEF_BUFFER_SIZE 512
 #define LOG_INDENT_CHARS "    "
 #define LOG_MAX_INDENT 24
 
-// static pool_t __log_entry_pool;
+static pool_t __log_entry_pool;
 
 const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
 
@@ -57,9 +75,11 @@ log_config_t def_log_config = {
 // #endif
     .prefix = NULL
 };
+static log_writer_state_t __def_log_state;
 log_writer_t def_log = { 
     .config = &def_log_config,
-    .stream = &__def_log_stream
+    .stream = &__def_log_stream,
+    .state = &__def_log_state
 };
 
 
@@ -257,41 +277,22 @@ static code_t __log_writer_flush(stream_t *stream) {
     return CODE_SUCCESS;
 }
 
-static void __init_def_log() {
-    // pool_args.debug_name = "log_entry_pool";
-    // pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(log_entry_t) };
-    // pool_init(&__log_entry_pool, &pool_args);
 
-    blob_init(&__def_log_blob, __def_log_buffer, sizeof(__def_log_buffer), false);
-    bin_stream_init_blob(&__def_log_stream, &__def_log_blob, NULL, DATABOUNDS_ERROR);
-    __def_log_stream.impl = &def_log;
-    __def_log_stream.flush = __log_writer_flush;
-
-    cli_writer_init_args_t args = CLI_WRITER_INIT_ARGS();
-    args.auto_flush = false;
-    args.auto_newline = false;
-    args.auto_terminate = false;
-    cli_writer_init(&__def_cli, &__def_log_stream, &args);
-
-    log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
-    def_args.cli = &__def_cli;
-    def_args.use_shared_buffer = true;
-    log_writer_init(&def_log, &def_args);
-}
-
-__initializer__(logging,
-    __initialize__(atomic_ops);
-    __initialize__(cli);
-    __initialize__(hal_logging);
-    __init_def_log();
-)
-
-
-log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args) {
+static log_writer_t *__log_writer_init(log_writer_t *log, log_writer_state_t *state, log_writer_create_args_t *args) {
     if (log->config == NULL) {
         log->config = mem->alloc0(sizeof(log_config_t));
     }
     
+    if (state == NULL) {
+        state = mem->alloc0(sizeof(log_writer_state_t));
+    }
+    state->status = LOG_WRITER_STATUS_IDLE;
+    queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
+    log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    queue_log_config.threshold = LOG_NONE;
+    queue_args.log_config = &queue_log_config;
+    queue_init(&state->queue, &queue_args);
+
     log->config->threshold = args->threshold;
     log->config->prefix = NULL;
     log->config->indent = 0;
@@ -319,21 +320,52 @@ log_writer_t *log_writer_init(log_writer_t *log, log_writer_create_args_t *args)
 #if OS_CAPS(CORE_TIME)
     log->config->print_timestamp = args->print_timestamp;
     log->config->clock = args->clock;
-    // if (log->clock == NULL) {
-    //     log->clock = stopwatch_create(TIME_PREC_US, true);
-    // }
+    if (log->config->clock == NULL) {
+        log->config->clock = stopwatch_create(TIME_PREC_US, true);
+    }
 #endif
-
-// #if OS_CAPS(CORE_EVENTS)
-//     event_init(&log->config->on_write);
-//     event_init(&log->config->on_before_write);
-// #endif
 
     hal_log_writer_init(log);
 
     return log;
 }
 
+void log_writer_init(log_writer_t *log, log_writer_create_args_t *args) {
+    __log_writer_init(log, NULL, args);
+}
+
+static void __init_def_log() {
+    log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    queue_log_config.threshold = LOG_NONE;
+    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    debug_name_set(&pool_args, "log_entry_pool");
+    pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(log_entry_t) };
+    pool_args.item_init = (container_item_init_t){ .prealloc = true };
+    pool_init(&__log_entry_pool, &pool_args);
+
+    blob_init(&__def_log_blob, __def_log_buffer, sizeof(__def_log_buffer), false);
+    bin_stream_init_blob(&__def_log_stream, &__def_log_blob, NULL, DATABOUNDS_ERROR);
+    __def_log_stream.impl = &def_log;
+    __def_log_stream.flush = __log_writer_flush;
+
+    cli_writer_init_args_t args = CLI_WRITER_INIT_ARGS();
+    args.auto_flush = false;
+    args.auto_newline = false;
+    args.auto_terminate = false;
+    cli_writer_init(&__def_cli, &__def_log_stream, &args);
+
+    log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
+    def_args.cli = &__def_cli;
+    def_args.use_shared_buffer = true;
+    __log_writer_init(&def_log, &__def_log_state, &def_args);
+}
+
+__initializer__(logging,
+    __initialize__(atomic_ops);
+    __initialize__(cli);
+    __initialize__(hal_logging);
+    __init_def_log();
+)
 
 code_t log_writer_flush(log_writer_t *self, log_config_t *config, log_severity_t severity, code_t code) {
     #if CAPS(CORE, ATOMIC)
@@ -417,6 +449,7 @@ static void __log_write_end(log_writer_t *log, log_config_t *config, stream_t *s
         }
     }
 
+    log->state->status = LOG_WRITER_STATUS_FLUSHING;
 #if CAPS(CORE, ATOMIC)
         atomic_op_t *op = atomic_transient_begin();
 #endif
@@ -438,6 +471,23 @@ static void __log_write_end(log_writer_t *log, log_config_t *config, stream_t *s
 void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
     if (!__log_should_write(&log, &config, severity)) {
         return;
+    }
+
+    if (log->state->status == LOG_WRITER_STATUS_ERROR) {
+#if DEBUG
+        panic("log_write: log writer is already in an error state");
+#endif
+        return;
+    } else if (log->state->status != LOG_WRITER_STATUS_IDLE) {
+        log_entry_t *entry = pool_take(&__log_entry_pool);
+        entry->severity = severity;
+        entry->code = code;
+        entry->msg = msg;
+        entry->valist = valist;
+        queue_enqueue(&log->state->queue, entry);
+        return;
+    } else {
+        log->state->status = LOG_WRITER_STATUS_WRITING;
     }
 
     stream_t *stream = log->cli != NULL ? log->cli->stream : (log->stream != NULL ? log->stream : NULL);
@@ -499,6 +549,18 @@ void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity,
 #endif
         ansi_style_dispose(style);
     }
+
+    log->state->status = LOG_WRITER_STATUS_IDLE;
+
+    if (log->state->queue.count > 0) {
+        log_entry_t *entry = queue_dequeue(&log->state->queue);
+        if (entry != NULL) {
+            log_write(log, config, entry->severity, entry->code, entry->msg, entry->valist);
+            pool_return(&__log_entry_pool, entry);
+        } else {
+            error(CODE_COLLECTION_EMPTY, "log_write: failed to dequeue log entry, count > 0 but entry is NULL");
+        }
+    }
 }
 
 void log_markdown(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...) {
@@ -529,30 +591,6 @@ void log_markdownv(log_writer_t *log, log_config_t *config, log_severity_t sever
     } else {
         error(CODE_NULL_REF, "log_markdown: stream is NULL");
     }
-
-
-    // ansi_style_t *style = __log_write_begin(log, config, stream, severity, code);
-
-    // stream_write_str(stream, msg, false);
-
-    // __log_write_end(log, config, stream, style, severity, code, msg, valist);
-
-    // ansi_log_reset(&__def_cli.ansi); // resets strean to beginning
-    // ansi_log_style_begin(&__def_cli.ansi, style->mode, style->fg_color, style->bg_color);
-    
-    // stream_write_strn(stream, style->buf, sizeof(style->buf), false);
-    // if (config->prefix != NULL) {
-    //     stream_write_str(stream, config->prefix, false);
-    // }
-    // if (config->print_severity) {
-    //     stream_write_str(stream, log_get_severity_tag(severity), false);
-    // }
-    // if (config->print_tag && config->tag != NULL) {
-    //     ansi_log_style_print(&__def_cli.ansi, config->tag, LOG_TAG_ANSI_STYLE, LOG_TAG_ANSI_FG, LOG_TAG_ANSI_BG);
-    // }
-    // stream_write_str(stream, ": ", false);
-
-    // md_writev(&log->cli->md, msg, valist);
 }
 
 void log_indent_to(log_config_t *config, short indent_to) {
@@ -576,14 +614,6 @@ void indent(short indent_by) {
 void indent_to(short indent_to) {
     log_indent_to(&def_log_config, indent_to);
 }
-
-// char log_header1_open[]     = "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
-// char log_header1_close[]    = "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^";
-// char log_header2_open[]     = "=========================================================";
-// char *log_header2_close     = log_header2_open;
-// char log_header3_open[]     = "---------------------------------------------------------";
-// char *log_header3_close     = log_header3_open;
-
 
 
 void log_header(log_config_t *config, cli_heading_t *heading, char *format, va_list valist) {

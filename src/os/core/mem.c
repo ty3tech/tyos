@@ -15,8 +15,6 @@ static alloc_stats_t *stats = (alloc_stats_t *)&alloc_os.stats;
 
 
 
-
-
 void alloc_stats_init(alloc_stats_t *self) {
     self->total.alloc_count = 0;
     self->total.free_count = 0;
@@ -646,6 +644,7 @@ void mem_set_def_allocator(const allocator_t *allocator) {
 }
 
 
+// static component_log_t __log;
 
 
 
@@ -654,6 +653,10 @@ __initializer__(mem,
     if (hashtable_is_initialized(&__allocs)) {
         fatal(CODE_INVALID_STATE, "allocators already initialized");
     }
+
+    // log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    // log_config.threshold = LOG_VERBOSE;
+    // component_log_init(&__log, &mem, "mem", &log_config);
     
     hashtable_config_t config = hashtable_config_default();
     debug_name_set(&config, "mem_allocs");

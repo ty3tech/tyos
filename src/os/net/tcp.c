@@ -29,7 +29,7 @@ static len_t __stream_read(stream_t *stream, void *pdata, len_t size) {
     return ring_buffer_read(rbuf, pdata, size);
 }
 
-static code_t __stream_read_byte(stream_t *stream, byte_t *b) {
+static code_t __stream_read_byte(stream_t *stream, void *b) {
     tcp_conn_t *conn = (tcp_conn_t*)stream->impl;
     ring_buffer_t *rbuf = stream->input;
     return ring_buffer_read_byte(rbuf, b);
@@ -40,7 +40,7 @@ static code_t __stream_write(stream_t *stream, void *pdata, len_t size) {
     return tcp_conn_send(conn, pdata, size);
 }
 
-static code_t __stream_write_byte(stream_t *stream, byte_t *b) {
+static code_t __stream_write_byte(stream_t *stream, void *b) {
     tcp_conn_t *conn = (tcp_conn_t*)stream->impl;
     return tcp_conn_send(conn, b, 1);
 }
@@ -66,7 +66,6 @@ void tcp_conn_init(tcp_conn_t *self) {
     stream_init(&self->stream);
     self->stream.can_read = __stream_can_read;
     self->stream.can_write = stream_caps_true;
-    self->stream.can_seek = stream_caps_false;
     self->stream.read = __stream_read;
     self->stream.read_byte = __stream_read_byte;
     self->stream.write = __stream_write;

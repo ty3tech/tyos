@@ -1,6 +1,6 @@
 #include "t3/esp32/core.h"
 
-#if OS_CAPS(NET_WIFI)
+#if OS_CAPS(NET_WIFI_CLIENT)
 
 #include "t3/esp32/net.h"
 #include "esp_wifi.h"
@@ -419,7 +419,7 @@ static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, voi
                 return NULL;
             }
             array_create_args_t args = ARRAY_CREATE_ARGS_DEF();
-            args.debug_name = "wifi_ap_results";
+            debug_name_set(&args, "wifi_ap_results");
             args.capacity = count;
             args.item_type.datatype = DATATYPE_OBJECT;
             args.item_type.size_hint = sizeof(wifi_access_point_t);
@@ -593,8 +593,8 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
     } else if (event->event_id == HTTP_EVENT_ON_FINISH) {
         debug("HTTP_EVENT: http request finished");
         // event_emit(&client->on_req_completed, client, NULL);
-        if (client->rsp.content.can_seek(&client->rsp.content)) {
-            client->rsp.content.pos.set(&client->rsp.content, 0);
+        if (client->rsp.content.can_seek(&client->rsp.content, STREAM_CHANNEL_ANY)) {
+            client->rsp.content.set_pos(&client->rsp.content, STREAM_CHANNEL_ANY, 0);
             // event_emit(&client->on_content_received, client, &client->rsp.content);
             // os_enqueue_event(&client->on_req_completed, client, &client->rsp);
         }
@@ -657,9 +657,9 @@ code_t hal_http_client_send(http_client_t *client) {
     bytes_t *data = NULL;
     char *content;
     if (client->req.content.can_read(&client->req.content)) {
-        if (client->req.content.can_seek(&client->req.content)) {
-            client->req.content.pos.set(&client->req.content, 0);
-            content_len = client->req.content.get_length(&client->req.content);
+        if (client->req.content.can_seek(&client->req.content, STREAM_CHANNEL_READ)) {
+            client->req.content.set_pos(&client->req.content, STREAM_CHANNEL_READ, 0);
+            content_len = client->req.content.get_len(&client->req.content, STREAM_CHANNEL_READ);
             char post_data[content_len];
             client->req.content.read(&client->req.content, post_data, content_len);
             content = post_data;

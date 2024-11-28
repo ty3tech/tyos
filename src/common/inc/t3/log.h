@@ -10,6 +10,9 @@
 
 #if OS_CAPS(CORE_LOG)
 
+
+typedef struct __log_writer_state log_writer_state_t;
+
 typedef struct __log_writer log_writer_t;
 typedef struct __log_config log_config_t;
 
@@ -33,11 +36,14 @@ typedef struct __log_writer {
     cli_writer_t *cli;
     // ansi_log_t ansi;
     log_config_t *config;
+    log_writer_state_t *state;
 // #if OS_CAPS(CORE_EVENTS)
 //     event_t on_before_write;
 //     event_t on_write;
 // #endif
 } log_writer_t;
+
+// TODO: different types of log_writer's? (e.g. cli, file, stream, etc.)
 
 #endif
 

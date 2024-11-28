@@ -16,7 +16,7 @@
 #include "lwip/apps/http_client.h"
 
 
-#if OS_CAPS(NET_WIFI)
+#if OS_CAPS(NET_WIFI_CLIENT)
 
 
 

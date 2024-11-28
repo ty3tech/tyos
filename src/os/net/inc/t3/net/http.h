@@ -7,6 +7,9 @@
 #if OS_CAPS(NET_HTTP)
 
 
+#define HTTP_BUFFER_START_SIZE 512
+
+
 void http_client_init(http_client_t *self);
 code_t http_client_send(http_client_t *self);
 code_t http_client_get(http_client_t *self, const char *uri);

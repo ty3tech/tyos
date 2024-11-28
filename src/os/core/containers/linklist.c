@@ -2,6 +2,7 @@
 
 
 #define LINKED_ITEM_SIZE sizeof(linked_item_t)
+#define MIN_LINKLIST_CAPACITY 4
 #define VALIDATE_BEFORE 1
 #define VALIDATE_AFTER 1
 #define LINKLIST_LOG_COUNT 0
@@ -275,15 +276,20 @@ static void __linklist_expand(linklist_t *self, container_size_tr add_size) {
 // the item must be added back to the self after it is used or it will will be lost (to the linklist)
 static linked_item_t *__find_empty_item(linklist_t *self) {
     if (self->empty == NULL) {
-        return NULL;
-    } else {
-        linked_item_t *item = self->empty;
-        self->empty = item->next;
-        item->next = NULL;
-        item->prev = NULL;
-        set_flags(item->base.flags, LIST_ITEM_FLAG_EMPTY, false);
-        return item;
+        if (has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
+            __linklist_expand(self, self->base.capacity > 0 ? self->base.capacity : 4);
+        } else {
+            container_error(CODE_NO_DATA, "%s: no empty items available", debug_name_get(&self->base));
+            return NULL;
+        }
     }
+    
+    linked_item_t *item = self->empty;
+    self->empty = item->next;
+    item->next = NULL;
+    item->prev = NULL;
+    set_flags(item->base.flags, LIST_ITEM_FLAG_EMPTY, false);
+    return item;
 }
 
 static void __prepend_head(linklist_t *self, linked_item_t *new_item) {
@@ -291,9 +297,9 @@ static void __prepend_head(linklist_t *self, linked_item_t *new_item) {
     if (self->head == NULL) {
         // first item being added
         self->head = new_item;
-        self->tail = new_item;
+        // self->tail = new_item;
         // head also becomes the tail when there's only 1 item
-        set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
+        // set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
     } else if (self->head == self->tail) {
         // only 1 item in self
         set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, false);
@@ -760,6 +766,10 @@ code_t linklist_init(linklist_t *self, linklist_create_args_t *args) {
     base_args.item_size = LINKED_ITEM_SIZE;
     base_args.mem = args->mem;
     base_args.log_config = args->log_config;
+
+    if (args->init_capacity < MIN_LINKLIST_CAPACITY) {
+        args->init_capacity = MIN_LINKLIST_CAPACITY;
+    }
 
     container_init(&self->base, &base_args);
     self->head = NULL;

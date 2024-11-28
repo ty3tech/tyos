@@ -407,7 +407,7 @@ static ibuf_t ibuf_EMPTY = { .buf = NULL, .size = 0 };
 // __attribute__((malloc, malloc(ibuf_dispose, 1)))
 ibuf_t *ibuf_alloc(size_t len, datatype_t datatype) {
     if (len == 0) {
-        // return null?
+        // TODO: return null? allow for an empty buffer?
         return NULL;
     }
     ibuf_t *bytes = mem->alloc(sizeof(ibuf_t));
@@ -428,6 +428,20 @@ void ibuf_init(ibuf_t *buf, void *pdata, len_t size, datatype_t datatype, bool a
     buf->datatype = datatype;
     // TODO: assume we want to 0 out the buffer?
     // memset(buf, 0, len);
+}
+
+len_t ibuf_get_len(ibuf_t *buf) {
+    if (buf == NULL) {
+        return 0;
+    }
+    len_t type_size = datatype_get_size(buf->datatype, 0, buf->buf);
+
+    if (type_size > 0) {
+        return buf->size / type_size;
+    } else {
+        // TODO: error? treat it as 8-bit buffer?
+        return buf->size;
+    }
 }
 
 code_t ibuf_resize(ibuf_t *self, len_t new_len) {
@@ -1008,7 +1022,7 @@ bin_writer_t *bin_writer_from(bin_reader_t *reader) {
 
 void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     if (data == NULL) {
-        self->data = bytes_alloc(len)->ibuf;
+        self->data = ibuf_alloc(len, DATATYPE_UINT8);
     } else {
         self->data = data;
     }

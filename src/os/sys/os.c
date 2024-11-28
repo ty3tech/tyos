@@ -348,6 +348,8 @@ code_t os_init() {
 
 
 
+/********* QUEUED EVENTS *********/
+
 code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_callback_t dispose_callback) {
     validate(event != NULL);
 
