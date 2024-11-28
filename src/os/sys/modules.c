@@ -59,6 +59,8 @@ void module_register(module_reg_t reg) {
 
     module_reg_t *sreg = __modreg->base.mem->alloc(sizeof(module_reg_t));
     *sreg = reg;
+    debug("registering module");
+    debug("registering module 0x%x", reg.module->id);
     debug("registering module %s", debug_name_get(reg.module));
     arraylist_add(__modreg, sreg);
     // add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);

@@ -33,7 +33,7 @@ typedef struct {
 
 
 #if OS_CAPS(CORE_TIME)
-#define LOG_CONFIG_CREATE_ARGS_DEF() {LOG_VERBOSE, true, true, true, NULL, NULL, 0, 0 }
+#define LOG_CONFIG_CREATE_ARGS_DEF(...) {LOG_VERBOSE, true, true, true, NULL, NULL, 0, 0, __VA_ARGS__ }
 #else
 #define LOG_CONFIG_CREATE_ARGS_DEF() {LOG_VERBOSE, true, true, true, NULL, NULL, 0, 0, false, NULL}
 #endif

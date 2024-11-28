@@ -17,8 +17,7 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
 message("creating ESP32 project with components: ${COMPONENTS}")
 
-# cmake_language(DEFER CALL project "${PORT_EXE_POST_BUILD}")
 project(gtrpal)
 
 
-# global_add(T3_LIBS __idf_t3_esp32 __idf_main)
+

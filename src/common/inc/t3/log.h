@@ -16,32 +16,45 @@ typedef struct __log_writer_state log_writer_state_t;
 typedef struct __log_writer log_writer_t;
 typedef struct __log_config log_config_t;
 
+typedef enum {
+    LOG_WRITER_TYPE_UNKNOWN,
+    LOG_WRITER_TYPE_BUF,
+    LOG_WRITER_TYPE_STREAM,
+    LOG_WRITER_TYPE_CLI,
+    LOG_WRITER_TYPE_CUSTOM,
+} log_writer_type_t;
+
 typedef struct __log_writer {
-//     log_severity_t threshold;
-//     bool panic_on_fatal;
-// #if HAL_CAPS(TIME)
-//     bool print_timestamp;
-//     stopwatch_t *clock;
-// #endif
-//     bool print_severity;
-//     bool print_tag;
-//     bool print_source;
-//     char *tag;
-//     char *prefix;
-//     void *source;
-//     char *source_name;
-//     short indent;
-//     unsigned int log_counter;
     stream_t *stream;
     cli_writer_t *cli;
-    // ansi_log_t ansi;
     log_config_t *config;
     log_writer_state_t *state;
-// #if OS_CAPS(CORE_EVENTS)
-//     event_t on_before_write;
-//     event_t on_write;
-// #endif
 } log_writer_t;
+
+typedef struct __ilog_writer {
+    log_config_t config;
+    log_writer_type_t type;
+    impl_t impl;
+    log_writer_state_t *state;
+    void(*write)(struct __ilog_writer *self, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
+    void(*writev)(struct __ilog_writer *self, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+    code_t(*flush)(struct __ilog_writer *self);
+} ilog_writer_t;
+
+typedef struct {
+    ilog_writer_t base;
+    ibuf_t *buf;
+} ibuf_log_writer_t;
+
+typedef struct {
+    ilog_writer_t base;
+    stream_t *stream;
+} istream_log_writer_t;
+
+typedef struct {
+    istream_log_writer_t base;
+    cli_writer_t *cli;
+} icli_log_writer_t;
 
 // TODO: different types of log_writer's? (e.g. cli, file, stream, etc.)
 

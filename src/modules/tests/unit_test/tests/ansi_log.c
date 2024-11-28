@@ -94,40 +94,48 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     component_header2(&__log, "ANSI STYLE TESTS");
     mem_start = mem->stats.total.available;
 
-    ansi_log_t *ansi = &def_log.cli->ansi;
-    ansi->auto_flush = true;
-    ansi->auto_newline = true;
-
-    ansi_log_style_begin(ansi, ANSI_STYLE_NONE, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
-    ansi_log_print(ansi, "normal cyan on black");
-    ansi_log_style_end(ansi);
-
-    ansi_log_style_begin(ansi, ANSI_STYLE_BOLD, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
-    ansi_log_print(ansi, "bold cyan on black");
-    ansi_log_style_end(ansi);
-
-    ansi_log_style_begin(ansi, ANSI_STYLE_UNDERLINE, ANSI_FG_RGB(180, 10, 180), ANSI_BG_BRIGHT_YELLOW);
-    ansi_log_print(ansi, "underline rgb(180,10,180) on yellow");
-    ansi_log_style_end(ansi);
-
-    ansi_log_style_print(ansi, "bold italic 256(135) on bright white", ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, ANSI_FG_256(135), ANSI_BG_BRIGHT_WHITE);
-
-    blob_t *blob1 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
-    blob_t *blob2 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
-    ansi_log_style_print(ansi, "how [%s](%u) about ansi with some random [%s](%u) injected %d format args %f float", 
-        ANSI_STYLE_UNDERLINE, ANSI_FG_256(208), ANSI_BG_256(236), 
-        blob1->buf, strlen(blob1->buf), blob2->buf, strlen(blob2->buf), rand_int32(-99999, 99999), randf());
-    blob_dispose(blob1);
-    blob_dispose(blob2);
-
-    ansi->auto_flush = false;
-    ansi->auto_newline = false;
-    
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    ansi_log_t *ansi = NULL;
+    if (def_log()->type == LOG_WRITER_TYPE_CLI) {
+        icli_log_writer_t *cli_log = def_log();
+        ansi = &cli_log->cli->ansi;
+    } else {
+        error(CODE_TEST_FAIL, "def_log no longer supports CLI or ANSI");
     }
-    cr_yieldx(test);
 
+    if (ansi != NULL) {
+        ansi->auto_flush = true;
+        ansi->auto_newline = true;
+
+        ansi_log_style_begin(ansi, ANSI_STYLE_NONE, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
+        ansi_log_print(ansi, "normal cyan on black");
+        ansi_log_style_end(ansi);
+
+        ansi_log_style_begin(ansi, ANSI_STYLE_BOLD, ANSI_FG_BRIGHT_CYAN, ANSI_BG_BLACK);
+        ansi_log_print(ansi, "bold cyan on black");
+        ansi_log_style_end(ansi);
+
+        ansi_log_style_begin(ansi, ANSI_STYLE_UNDERLINE, ANSI_FG_RGB(180, 10, 180), ANSI_BG_BRIGHT_YELLOW);
+        ansi_log_print(ansi, "underline rgb(180,10,180) on yellow");
+        ansi_log_style_end(ansi);
+
+        ansi_log_style_print(ansi, "bold italic 256(135) on bright white", ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, ANSI_FG_256(135), ANSI_BG_BRIGHT_WHITE);
+
+        blob_t *blob1 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
+        blob_t *blob2 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
+        ansi_log_style_print(ansi, "how [%s](%u) about ansi with some random [%s](%u) injected %d format args %f float", 
+            ANSI_STYLE_UNDERLINE, ANSI_FG_256(208), ANSI_BG_256(236), 
+            blob1->buf, strlen(blob1->buf), blob2->buf, strlen(blob2->buf), rand_int32(-99999, 99999), randf());
+        blob_dispose(blob1);
+        blob_dispose(blob2);
+
+        ansi->auto_flush = false;
+        ansi->auto_newline = false;
+        
+        if (mem->stats.total.available != mem_start) {
+            error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+        }
+        cr_yieldx(test);
+    }
 
     component_header2(&__log, "MARKDOWN STYLE TESTS");
     mem_start = mem->stats.total.available;

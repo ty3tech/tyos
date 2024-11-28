@@ -68,11 +68,11 @@ static void __os_end_frame() {
 #endif
 
 #if OS_LOG_FRAMES
-    if (def_log.log_counter > 0) {
+    if (def_log().log_counter > 0) {
         indent(-1);
         debug("[------------------ END FRAME %u ------------------]\r\n", sys.clk.cur_frame);
 
-        def_log.log_counter = 0;
+        def_log().log_counter = 0;
     }
 #endif
 }

@@ -27,8 +27,6 @@ __decl_initializer__(hal_logging);
 #define DEF_LOG_SEVERITY LOG_VERBOSE
 #define BIN_DEF_SPACE_CHAR '|'
 
-extern log_writer_t def_log;
-
 
 
 
@@ -78,10 +76,10 @@ typedef struct {
 
 
 
+ilog_writer_t *def_log();
 
-
-void log_writer_init(log_writer_t *log, log_writer_create_args_t *args);
-code_t log_writer_flush(log_writer_t *self, log_config_t *config, log_severity_t severity, code_t code);
+void log_writer_init(ilog_writer_t *log, log_writer_create_args_t *args);
+// code_t log_writer_flush(log_writer_t *self, log_config_t *config, log_severity_t severity, code_t code);
 // #if OS_CAPS(CORE_TIME)
 // log_writer_t *log_writer_init(log_writer_t *log, bool panic_on_fatal, stopwatch_t *clock, char *write_buffer);
 // #else
@@ -92,7 +90,8 @@ void log_indent(log_config_t *config, short indent_by);
 void log_indent_to(log_config_t *config, short indent_to);
 void indent(short indent_by);
 void indent_to(short indent_to);
-void log_write(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+void log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
+void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
 void log_header(log_config_t *config, cli_heading_t *heading, char *format, va_list valist);
 void header1(char *msg, ...);
 void log_header1(log_config_t *config, char *msg, ...);
@@ -107,8 +106,8 @@ void log_info(log_config_t *config, char *msg, ...);
 void log_warn(log_config_t *config, char *msg, ...);
 code_t log_error(log_config_t *config, code_t code, char *msg, ...);
 code_t log_fatal(log_config_t *config, code_t code, char *msg, ...);
-void log_markdown(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
-void log_markdownv(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+void log_markdown(icli_log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
+void log_markdownv(icli_log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
 
 char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order);
 char *bin8(char b);

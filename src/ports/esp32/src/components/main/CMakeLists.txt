@@ -38,6 +38,11 @@ idf_component_register(
     REQUIRES ${COMPONENTS}
 )
 
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error=unused-local-typedefs)
+# uncomment to treat no warnings as errors:
+# target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error)
+
+
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ${gtrpal_specs})
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ${gtrpal_caps})
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ${gtrpal_defs})

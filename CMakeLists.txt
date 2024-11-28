@@ -64,6 +64,7 @@ t3_add_subdirectory(src)
 if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-Wno-maybe-uninitialized)
     add_compile_options(-Wno-missing-braces)
+    add_compile_options(-Wno-unused-local-typedefs)
 endif()
 
 

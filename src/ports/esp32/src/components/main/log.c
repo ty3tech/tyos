@@ -27,7 +27,7 @@ static esp_log_level_t __get_esp_log_level(log_severity_t sev) {
     }
 }
 
-void hal_log_writer_init(log_writer_t *log) {
+void hal_log_writer_init(ilog_writer_t *log) {
     // setup application level tracing if configured?
 
     // https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/app_trace.html#app-trace-logging-to-host
@@ -50,7 +50,7 @@ void initialize_hal_logging() {
     esp_log_level_set(log_get_severity_tag(LOG_FATAL), __get_esp_log_level(LOG_FATAL));
 }
 
-code_t hal_log_write(log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
+code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
     if (valist_is_empty(valist)) {
         esp_log_write(
             __get_esp_log_level(severity), 
