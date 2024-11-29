@@ -13,7 +13,7 @@
 
 typedef struct __log_writer_state log_writer_state_t;
 
-typedef struct __log_writer log_writer_t;
+// typedef struct __log_writer log_writer_t;
 typedef struct __log_config log_config_t;
 
 typedef enum {
@@ -24,12 +24,12 @@ typedef enum {
     LOG_WRITER_TYPE_CUSTOM,
 } log_writer_type_t;
 
-typedef struct __log_writer {
-    stream_t *stream;
-    cli_writer_t *cli;
-    log_config_t *config;
-    log_writer_state_t *state;
-} log_writer_t;
+// typedef struct __log_writer {
+//     stream_t *stream;
+//     cli_writer_t *cli;
+//     log_config_t *config;
+//     log_writer_state_t *state;
+// } log_writer_t;
 
 typedef struct __ilog_writer {
     log_config_t config;

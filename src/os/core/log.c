@@ -190,11 +190,6 @@ ansi_style_t *log_get_severity_ansi_style(log_severity_t severity) {
 WEAK void hal_log_writer_init(ilog_writer_t *log) {
 }
 
-// WEAK code_t hal_log_write(log_writer_t *log, log_config_t *config, char *msg, log_severity_t sev) {
-//     printf(msg);
-//     return CODE_SUCCESS;
-// }
-
 WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
     // TODO: rewrite this to reflect the new log writer/stream system
     // i.e. tag, indent, severity, etc. should already be handled

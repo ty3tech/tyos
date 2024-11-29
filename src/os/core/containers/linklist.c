@@ -143,30 +143,33 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
         return NULL;
     }
     
-    if (self->head == item && self->tail == item) {
-        // TODO: revisit this state... i think this logic is old...
-        // should no longer ever have the head and tail the same
-        
+    if (self->head == item && self->tail == NULL) {
         // if the head and tail are the same item, this is the only item in the self
         self->head = NULL;
-        self->tail = NULL;
         set_flags(item->base.flags, LIST_ITEM_FLAG_HEAD, false);
-        set_flags(item->base.flags, LIST_ITEM_FLAG_TAIL, false);
     } else if (self->head == item) {
         self->head = item->next;
         if (self->head == NULL) {
             // if the head has no next item, it shouldn't be removed
             // this indicates that there are no items in the self
             // or the self is in an invalid state...
-            container_error(CODE_INVALID_STATE, "%s: head item has no next item but head != tail", debug_name_get(&self->base));
+            container_error(CODE_INVALID_STATE, "%s: head item has no next item but tail != NULL", debug_name_get(&self->base));
             // remove/reassign the head to try and recover?...
             self->head = self->tail;
+            set_flags(self->head->base.flags, LIST_ITEM_FLAG_TAIL, false);
+            set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, true);
+            self->tail = NULL;
+            self->head->next = NULL;
+            self->head->prev = NULL;
         } else {
             self->head->prev = NULL;
             set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, true);
             if (self->head == self->tail) {
                 // there were only 2 items (head and tail) and we just removed the head, so 
-                // the tail should now be the head. shouldn't need to do anything here?...
+                // the tail should now be promoted to the head.
+                set_flags(self->head->base.flags, LIST_ITEM_FLAG_TAIL, false);
+                self->head->next = NULL;
+                self->tail = NULL;
             }
         }
     } else if (self->tail == item) {
@@ -177,7 +180,7 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
             // if the tail has no previous item, we shouldn't be removing it
             // this indicates that there are no items in the self
             // or the self is in an invalid state...
-            container_error(CODE_INVALID_STATE, "%s: tail has no prev item but head != tail", debug_name_get(&self->base));
+            container_error(CODE_INVALID_STATE, "%s: tail has no prev item", debug_name_get(&self->base));
             // remove/reassign the tail to try and recover...
             linked_item_t *tail_prev = __find_link_from_start(self, self->tail, self->head);
             if (tail_prev != NULL && tail_prev != self->head) {
@@ -294,22 +297,34 @@ static linked_item_t *__find_empty_item(linklist_t *self) {
 
 static void __prepend_head(linklist_t *self, linked_item_t *new_item) {
     // insert new_item at the head of the self
-    if (self->head == NULL) {
+    if (new_item == NULL) {
+        container_warn("__prepend_head: new item is NULL", new_item);
+    } else if (new_item == self->head) {
+        // if the new item is already the tail, do nothing
+        container_warn("__prepend_head: new item %p is already the head", new_item);
+    } else if (self->head == NULL) {
         // first item being added
         self->head = new_item;
-        // self->tail = new_item;
-        // head also becomes the tail when there's only 1 item
-        // set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
-    } else if (self->head == self->tail) {
-        // only 1 item in self
+    } else if (self->tail == NULL) {
+        // only 1 item in self, head. move head to tail and link them
         set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, false);
+        set_flags(self->head->base.flags, LIST_ITEM_FLAG_TAIL, true);
+        self->tail = self->head;
+        self->tail->prev = new_item;
+        new_item->next = self->tail;
+        self->head = new_item;
+    } else if (self->head == self->tail) {
+        // this should no longer happen now that empties are stored separately
+        container_error(CODE_INVALID_STATE, "__prepend_head: head and tail are the same item");
+        set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, false);
+        set_flags(self->head->base.flags, LIST_ITEM_FLAG_TAIL, true);
         new_item->next = self->head;
         self->head->prev = new_item;
         self->head = new_item;
     } else {
         if (self->head->next == NULL) {
             // only 2 items in self, should have been caught by the above case
-            container_error(CODE_INVALID_STATE, "%s: head has no next item but head != tail", debug_name_get(&self->base));
+            container_error(CODE_INVALID_STATE, "%s: head has no next item but tail != NULL", debug_name_get(&self->base));
             if (self->tail != NULL) {
                 // if there's already a tail, preserve it and add the head just before it?
                 // or should head become the tail?
@@ -339,42 +354,37 @@ static void __prepend_head(linklist_t *self, linked_item_t *new_item) {
             self->head = new_item;
         }
     }
+    self->head->prev = NULL;
     set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, true);
     __change_list_count(self, 1);
 }
 
 static void __append_tail(linklist_t *self, linked_item_t *new_item) {
     // append item at end of self
-    if (self->head == NULL) {
+    if (new_item == NULL) {
+        container_warn("__append_tail: new item is NULL", new_item);
+    } else if (new_item == self->tail) {
+        // if the new item is already the tail, do nothing
+        container_warn("__append_tail: new item %p is already the tail", new_item);
+    } else if (self->head == NULL) {
         // if there's no head, there's no tail, so set new_item as head instead
         // (which will also set it as the tail)
         __prepend_head(self, new_item);
     } else {
-        if (self->tail == self->head) {
-            // only 1 item in self, it is head and tail, so replace tail with new_item and link to head
-            set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, false);
+        if (self->tail == NULL) {
+            // only 1 item in self, head. add tail and link them
             self->tail = new_item;
             self->tail->prev = self->head;
             self->head->next = self->tail;
         } else {
-            if (self->tail == NULL) {
-                // should never reach a case where tail is NULL and head is not...
-                container_error(CODE_INVALID_STATE, "%s: __append_tail but tail is NULL and head is not");
-                self->tail = new_item;
-                self->tail->prev = __find_end(self, self->head);
-
-                if (self->tail->prev == NULL) {
-                    // if there's no prev for the tail, set the head as the prev
-                    self->tail->prev = self->head;
-                }
-            } else {
-                // normal case - append new_item to the end of the self
-                set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, false);
-                new_item->prev = self->tail;
-                self->tail->next = new_item;
-                self->tail = new_item;
-            }
+            // normal case - append new_item to the end of the self
+            set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, false);
+            new_item->prev = self->tail;
+            self->tail->next = new_item;
+            self->tail = new_item;
         }
+
+        self->tail->next = NULL;
         set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
         __change_list_count(self, 1);
     }
@@ -411,12 +421,16 @@ static code_t __validate_list_state(linklist_t *self, int retry_count) {
             }
         }
         return __validate_list_state(self, ++retry_count);
-    } else if (self->tail == NULL && self->head != NULL) {
+    } else if (self->head == self->tail) {
             // should never reach a case where tail is NULL and head is not...
-            container_error(CODE_INVALID_STATE, "%s: tail is NULL but head is not", debug_name_get(&self->base));
+            container_error(CODE_INVALID_STATE, "%s: head and tail are equal %p", debug_name_get(&self->base), self->head);
+            set_flags(self->head->base.flags, LIST_ITEM_FLAG_TAIL, false);
             self->tail = __find_end(self, self->head);
-            if (self->tail == NULL) {
-                self->tail = self->head;
+            if (self->tail == self->head) {
+                self->tail = NULL;
+            } else {
+                self->tail->next = NULL;
+                set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
             }
             // try again after attempting to fix the self
             return __validate_list_state(self, ++retry_count);
@@ -487,11 +501,11 @@ static code_t __validate_list_state(linklist_t *self, int retry_count) {
             }
         }
         return __validate_list_state(self, ++retry_count);
-    } else if (self->head == self->tail) {
-        // cases where we have at least 1 item (head and tail are not NULL)
+    } else if (self->head != NULL && self->tail == NULL) {
+        // cases where we have only 1 item
         // only 1 item in self
         if (self->head->next != NULL) {
-            container_error(CODE_INVALID_STATE, "%s: head has next item but head == tail", debug_name_get(&self->base));
+            container_error(CODE_INVALID_STATE, "%s: head has next item but tail == NULL", debug_name_get(&self->base));
             // what to do here, remove the next item? or connect it to tail?
             // if we remove the next item it may be lost...
             // if we connect it to tail, it may be duplicated...
@@ -507,29 +521,12 @@ static code_t __validate_list_state(linklist_t *self, int retry_count) {
                 }
             }
             return __validate_list_state(self, ++retry_count);
-        } else if (self->tail->prev != NULL) {
-            container_error(CODE_INVALID_STATE, "%s: tail has prev item but head == tail", debug_name_get(&self->base));
-            // same as above state, but for the tail
-            if (__is_item_empty(self, self->tail->prev)) {
-                self->tail->prev = NULL;
-            } else {
-                self->tail->prev->prev = __find_end(self, self->head);
-                if (self->tail->prev->prev == NULL) {
-                    self->tail->prev->prev = self->head;
-                }
-            }
-            return __validate_list_state(self, ++retry_count);
         } else {
             // so far valid 1 item state, check if it's marked as head and tail and count agrees
             bool retry = false;
             if (!has_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD)) {
                 container_error(CODE_INVALID_STATE, "%s: item %p is marked as head but is not the head", debug_name_get(&self->base), self->head);
                 set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, true);
-                retry = true;
-            }
-            if (!has_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL)) {
-                container_error(CODE_INVALID_STATE, "%s: item %p is marked as tail but is not the tail", debug_name_get(&self->base), self->tail);
-                set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
                 retry = true;
             }
             if (self->count != 1) {
@@ -542,7 +539,7 @@ static code_t __validate_list_state(linklist_t *self, int retry_count) {
                 return __validate_list_state(self, ++retry_count);
             }
         }
-    } else {
+    } else if (self->head != NULL && self->tail != NULL) {
         // all other cases where we have at least 2 items (head and tail are not NULL)
         if (self->head->next == NULL) {
             // either there's only 1 item in self, but previous case should have caught this,
@@ -607,17 +604,17 @@ static code_t __validate_list_state(linklist_t *self, int retry_count) {
             item = self->empty;
             while (item != NULL) {
                 if (has_flags(item->base.flags, LIST_ITEM_FLAG_HEAD)) {
-                    container_error(CODE_INVALID_STATE, "%s: item %p is marked as head but is not the head", debug_name_get(&self->base), item);
+                    container_error(CODE_INVALID_STATE, "%s: empty item %p is marked as head but is not the head", debug_name_get(&self->base), item);
                     set_flags(item->base.flags, LIST_ITEM_FLAG_HEAD, false);
                     retry = true;
                 }
                 if (has_flags(item->base.flags, LIST_ITEM_FLAG_TAIL)) {
-                    container_error(CODE_INVALID_STATE, "%s: item %p is marked as tail but is not the tail", debug_name_get(&self->base), item);
+                    container_error(CODE_INVALID_STATE, "%s: empty item %p is marked as tail but is not the tail", debug_name_get(&self->base), item);
                     set_flags(item->base.flags, LIST_ITEM_FLAG_TAIL, false);
                     retry = true;
                 }
                 if (!has_flags(item->base.flags, LIST_ITEM_FLAG_EMPTY)) {
-                    container_error(CODE_INVALID_STATE, "%s: item %p is in empty self but not marked as empty", debug_name_get(&self->base), item);
+                    container_error(CODE_INVALID_STATE, "%s: empty item %p is not marked as empty", debug_name_get(&self->base), item);
                     set_flags(item->base.flags, LIST_ITEM_FLAG_EMPTY, true);
                     retry = true;
                 }
@@ -636,6 +633,9 @@ static code_t __validate_list_state(linklist_t *self, int retry_count) {
                 return __validate_list_state(self, ++retry_count);
             }
         }
+    } else {
+        // reached an unexpected or unknown state...
+        container_error(CODE_INVALID_STATE, "%s: unexpected state, head %p, tail %p", debug_name_get(&self->base), self->head, self->tail);
     }
     return CODE_SUCCESS;
 }
@@ -657,10 +657,8 @@ static code_t __linklist_insert_item_after(linklist_t *self, linked_item_t *afte
     if (self->head == NULL) {
         // empty self, add new_item as the head
         __prepend_head(self, new_item);
-    } else if (self->head == self->tail) {
+    } else if (self->tail == NULL || after_item == NULL || after_item == self->tail) {
         // only 1 item in self
-        __append_tail(self, new_item);
-    } else if (after_item == NULL || after_item == self->tail) {
         __append_tail(self, new_item);
     } else {
         new_item->prev = after_item;
@@ -695,13 +693,8 @@ static code_t __linklist_insert_item_before(linklist_t *self, linked_item_t *bef
         return result;
     }
 
-    if (self->head == NULL) {
+    if (self->head == NULL || before_item == NULL || before_item == self->head) {
         // empty self, add new_item as the head
-        __prepend_head(self, new_item);
-    } else if (self->head == self->tail) {
-        // only 1 item in self
-        __prepend_head(self, new_item);
-    } else if (before_item == NULL || before_item == self->head) {
         __prepend_head(self, new_item);
     } else {
         new_item->next = before_item;

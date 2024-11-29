@@ -246,6 +246,8 @@ code_t os_init() {
     queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
     debug_name_set(&queue_args, "os_event_queue");
     queue_args.init_capacity = 16;
+    log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    queue_args.log_config = &queue_log_config;
     event_queue_init(&__event_queue, &queue_args);
     
     pool_create_args_t pool_args = TYPED_POOL_CREATE_ARGS_DEF(queued_event_t);
@@ -255,6 +257,7 @@ code_t os_init() {
     pool_args.init_capacity = 16;
     pool_args.item_init.prealloc = true;
     pool_args.preserve_returned_values = true;
+    pool_args.log_config = &queue_log_config;
     event_pool_init(&__event_pool, &pool_args);
 
     debug("initializing board");
@@ -388,7 +391,7 @@ static void __exec_queued_event(queued_event_t *qe) {
     pool_return(&__event_pool, qe);
 
     if (event != NULL) {
-        debug("emitting queued event %p", qe);
+        debug("emitting queued event %p with event %p", qe, event);
         event_emit(event, sender, args);
     } else {
         error(CODE_INVALID_STATE, "queued event %p has no event", qe);
@@ -402,13 +405,15 @@ static void __exec_queued_event(queued_event_t *qe) {
 static void __process_queued_events() {
     int max = __event_queue.count;
     int i = 0;
-    queued_event_t *qe = event_queue_dequeue(&__event_queue);
-    // while (i < max && (qe = event_queue_dequeue(&__event_queue)) != NULL) {
-    while (i < max && qe != NULL) {
-        __exec_queued_event(qe);
-        i++;
+    queued_event_t *qe = NULL;
+
+    do {
         qe = event_queue_dequeue(&__event_queue);
-    }
+        if (qe != NULL) {
+            __exec_queued_event(qe);
+            i++;
+        }
+    } while (i < max && qe != NULL);
 }
 
 

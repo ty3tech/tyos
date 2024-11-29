@@ -29,11 +29,17 @@ len_t __wifi_connect_retry_count = 0;
 
 //======== HTTP_CLIENT ========//
 static void __make_http_req(void *state) {
+    code_t result = CODE_UNHANDLED;
     if (__http_client.req.url.host == NULL) { // TODO: url_is_empty()
-        http_client_get(&__http_client, WIFI_TEST_SRV_URL);
+        result = http_client_get(&__http_client, WIFI_TEST_SRV_URL);
     } else {
         http_client_reset(&__http_client, false);
-        http_client_send(&__http_client);
+        result = http_client_send(&__http_client);
+    }
+
+    if (FAILURE) {
+        error(CODE_ERROR, "failed to make http request: %i, retrying in 5 seconds...", result);
+        // os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     }
 }
 
@@ -56,8 +62,8 @@ static void *__on_http_content_received(event_t *event, void *sender, void *args
 static void *__on_http_req_completed(event_t *event, void *sender, void *args, void *state) {
     http_client_t *client = sender;
     debug("__on_http_req_completed response_code=%d, err=%d", client->rsp.status_code, client->req.error);
-    // os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     http_client_end_req(&__http_client);
+    os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     return NULL;
 }
 
@@ -93,6 +99,8 @@ static void __join_wifi_ap(wifi_access_point_t *ap) {
 #endif
 
 static void __handle_scan_results(wifi_ap_scanner_t *scanner, wifi_ap_array_t *results) {
+    wifi_access_point_t *best_option = NULL;
+
     for (int i = 0; i < results->get_count(results); i++) {
         wifi_access_point_t *ap = wifi_ap_array_get(results, i);
 
@@ -104,15 +112,26 @@ static void __handle_scan_results(wifi_ap_scanner_t *scanner, wifi_ap_array_t *r
 
 #if TEST_ENABLE_WIFI_CLIENT
         if (__wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTED) {
+            
             if (!strcmp(ap->ssid.text, WIFI_SSID)) {
-                // TODO: see if there are any other results with higher rssi?
-                debug("found whatamesh network, joining access point...");
-
-                __join_wifi_ap(ap);
-                break;
+                debug("found whatamesh network with rssi=%i", ap->rssi);
+                if (best_option == NULL) {
+                    best_option = ap;
+                } else {
+                    if (ap->rssi > best_option->rssi) {
+                        best_option = ap;
+                    }
+                }
             }
         }
 #endif
+    }
+
+    if (best_option != NULL) {
+        // TODO: see if there are any other results with higher rssi?
+        debug("found whatamesh network, joining access point with rssi=%i...", best_option->rssi);
+
+        __join_wifi_ap(best_option);
     }
 }
 
@@ -185,14 +204,16 @@ static void __wifi_client_connect() {
 }
 
 static void *__wifi_client_reconnect(event_t *event, void *sender, void *args, void *state) {
-    error(CODE_ERROR, "failed to connect to wifi, retrying");
+    wifi_client_failure_t *failure = args;
+    error(CODE_NETWORK_ERROR, "wifi client failed to connect, reason=%i", failure->reason);
 
-    if (__wifi_connect_retry_count >= 3) {
-        error(CODE_ERROR, "failed to connect to wifi after 3 attempts, restarting in 5 seconds");
+    if (__wifi_connect_retry_count >= WIFI_CONNECT_RETRY_ATTEMPTS) {
+        error(CODE_NETWORK_ERROR, "failed to connect to wifi after %u attempts, restarting in 5 seconds", WIFI_CONNECT_RETRY_ATTEMPTS);
         __wifi_connect_retry_count = 0;
         os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __wifi_client_connect, NULL);
     } else {
         __wifi_connect_retry_count++;
+        error(CODE_NETWORK_ERROR, "failed to connect to wifi %u times, retrying...", __wifi_connect_retry_count);
         __wifi_client_connect();
     }
     return NULL;

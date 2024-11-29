@@ -29,6 +29,7 @@ typedef struct {
 extern array_t *array_alloc(len_t item_size, len_t item_count);
 extern array_t *array_create(array_create_args_t *args);
 extern code_t array_init(array_t *self, array_create_args_t *args);
+extern len_t array_get_count(array_t *self);
 extern void *array_get(array_t *self, len_t index);
 extern bool array_try_get(array_t *self, len_t index, void **out_value);
 extern code_t array_set(array_t *self, len_t index, void *value);
@@ -51,6 +52,7 @@ typedef struct __##_name##_array {\
 \
 _name##_array_t *_name##_array_create(array_create_args_t *args);\
 code_t _name##_array_init(_name##_array_t *self, array_create_args_t *args);\
+len_t _name##_array_get_count(_name##_array_t *self);\
 _type##_t *_name##_array_get(_name##_array_t *self, len_t index);\
 bool _name##_array_try_get(_name##_array_t *self, len_t index, _type##_t *out_value);\
 code_t _name##_array_set(_name##_array_t *self, len_t index, _type##_t *value);\
@@ -73,6 +75,7 @@ _name##_array_t *_name##_array_create(array_create_args_t *args) { \
         error(CODE_ALLOC_FAIL, "failed to allocate array"); \
     } \
     try(_name##_array_init(self, args)); \
+    self->get_count = _name##_array_get_count; \
     return self; \
 }\
 \
@@ -80,8 +83,8 @@ code_t _name##_array_init(_name##_array_t *self, array_create_args_t *args) {\
     return array_init(&self->base, args);\
 }\
 \
-len_t _name##_array_count(_name##_array_t *self) {\
-    return self->base.count;\
+len_t _name##_array_get_count(_name##_array_t *self) {\
+    return array_get_count(&self->base);\
 }\
 \
 _type##_t *_name##_array_get(_name##_array_t *self, len_t index) {\

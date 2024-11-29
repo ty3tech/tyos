@@ -17,10 +17,12 @@
 #define TCP_POLL_TIME_S 5
 #endif
 
+#define IP4ADDR_STRLEN_MAX 16
 
 //======== WIFI_GENERAL =========//
 typedef unsigned short net_port_t;
 typedef unsigned int ipv4_addr_t;
+typedef char ipv4_addr_str_t[IP4ADDR_STRLEN_MAX];
 typedef uint8_t mac_addr_t[6];
 typedef uint8_t wifi_channel_t;
 
@@ -169,6 +171,8 @@ extern code_t hal_wifi_client_init(wifi_client_t *client);
 extern code_t hal_wifi_client_update(wifi_client_t *client);
 extern code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd);
 extern code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps);
+extern code_t hal_wifi_client_leave(wifi_client_t *client);
+extern code_t hal_wifi_client_dispose(wifi_client_t *client);
 
 
 
@@ -337,6 +341,7 @@ typedef struct {
     event_t on_headers_received;
     event_t on_content_received;
     event_t on_req_completed;
+    event_t on_req_failed;
 #endif
 } http_client_t;
 

@@ -258,6 +258,8 @@ typedef enum {
     CODE_STREAM_NOT_SEEKABLE,
     CODE_STREAM_NOT_WRITABLE,
     CODE_STREAM_NOT_READABLE,
+    // network errors
+    CODE_NETWORK_ERROR,
     // GUI errors
     CODE_OUT_OF_BOUNDS,
     CODE_READ_ONLY,

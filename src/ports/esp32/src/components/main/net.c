@@ -10,6 +10,7 @@
 #include "t3/hal/net.h"
 #include "t3/net/http.h"
 #include "t3/net/wifi_scan.h"
+#include "t3/net/wifi_client.h"
 #include "t3/core/bin.h"
 
 
@@ -112,7 +113,23 @@ static esp_http_client_method_t __translate_http_method(http_req_method_t method
     }
 }
 
-
+static wifi_client_failure_reason_t __translate_wifi_failure_reason(wifi_err_reason_t reason) {
+    switch (reason) {
+        case WIFI_REASON_UNSPECIFIED:
+            return WIFI_FAILURE_DISCONNECTED;
+        case WIFI_REASON_AUTH_EXPIRE:
+            return WIFI_FAILURE_AUTH_EXPIRED;
+        case WIFI_REASON_TIMEOUT:
+        case WIFI_REASON_BEACON_TIMEOUT:
+        case WIFI_REASON_SA_QUERY_TIMEOUT:
+        case WIFI_REASON_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_GROUP_KEY_UPDATE_TIMEOUT:
+            return WIFI_FAILURE_TIMEOUT;
+        default:
+            return WIFI_FAILURE_UNKNOWN;
+    }
+}
 
 
 //******** ERRORS_AND_EVENTS *********/
@@ -182,77 +199,17 @@ static void __ap_scanner_event_handler(void* event_handler_arg, esp_event_base_t
 
 static wifi_access_point_t __connected_ap;
 
-static void __wifi_client_event_handler(void* event_handler_arg, esp_event_base_t event_base,
-    int32_t event_id, void* event_data) {
-    debug("ESP32_EVENT wifi_client event received: %i", event_id);
-
-    wifi_client_t *client = (wifi_client_t*)event_handler_arg;
-
-    if (event_id == WIFI_EVENT_STA_CONNECTED) {
-        debug("ESP32 WIFI_EVENT_STA_CONNECTED");
-        wifi_event_sta_connected_t *arg = (wifi_event_sta_connected_t*)event_data;
-        debug("wifi connected to ssid=%s, bssid=%s, channel=%i, authmode=%i, aid=%i", 
-            arg->ssid, arg->bssid, arg->channel, arg->authmode, arg->aid);
-        // memcpy(__connected_ap.ssid.text, arg->ssid, arg->ssid_len);
-        __connected_ap.ssid = strl((char_t*)arg->ssid, arg->ssid_len, true);
-        __connected_ap.channel = arg->channel;
-        __connected_ap.auth_caps = __translate_wifi_authmode(arg->authmode);
-        __connected_ap.rssi = arg->aid;
-        memccpy(__connected_ap.bssid, arg->bssid, 6, 6);
-        client->aid = arg->aid;
-        client->ap = &__connected_ap;
-    } else if (event_id == WIFI_EVENT_STA_DISCONNECTED) {
-        debug("ESP32 WIFI_EVENT_STA_DISCONNECTED");
-        wifi_event_sta_disconnected_t *arg = (wifi_event_sta_disconnected_t*)event_data;
-        debug("wifi disconnected from ssid=%s, reason=%i, rssi=%i", arg->ssid, arg->reason, arg->rssi);
-        client->ap = NULL;
-        __connected_ap = (wifi_access_point_t){0};
-        client->aid = 0;
-        client->ip_binding = (ipv4_binding_t){0};
-        if (client->state == WIFI_CLIENT_STATE_CONNECTED) {
-            client->state = WIFI_CLIENT_STATE_DISCONNECTED;
-            os_enqueue_event(&client->on_disconnected, client, NULL, NULL, NULL);
-        }
-    }
+static void *__after_wifi_client_disconnect(event_t *event, void *sender, void *args, void *state) {
+    wifi_client_t *client = (wifi_client_t*)sender;
+    client->ap = NULL;
+    __connected_ap = (wifi_access_point_t){0};
+    client->aid = 0;
+    client->ip_binding = (ipv4_binding_t){0};
+    wifi_client_failure_t *failure = args;
+    mem->free(failure);
+    return NULL;
 }
 
-static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_base_t event_base,
-    int32_t event_id, void* event_data) {
-    debug("ESP32_EVENT wifi_client_ip event received: %i", event_id);
-    wifi_client_t *client = (wifi_client_t*)event_handler_arg;
-
-    if (event_id == IP_EVENT_STA_GOT_IP) {
-        debug("ESP32 IP_EVENT_STA_GOT_IP");
-        ip_event_got_ip_t *arg = (ip_event_got_ip_t*)event_data;
-        client->ip_binding.ip = arg->ip_info.ip.addr;
-        client->ip_binding.gw = arg->ip_info.gw.addr;
-        client->ip_binding.netmask = arg->ip_info.netmask.addr;
-
-        os_enqueue_event(&client->on_connected, client, NULL, NULL, NULL);
-    } else if (event_id == IP_EVENT_STA_LOST_IP) {
-        debug("ESP32 IP_EVENT_STA_LOST_IP");
-    } else if (event_id == IP_EVENT_AP_STAIPASSIGNED) {
-        debug("ESP32 IP_EVENT_AP_STAIPASSIGNED");
-        ip_event_ap_staipassigned_t *arg = (ip_event_ap_staipassigned_t*)event_data;
-        debug("station assigned ip: %s, mac: %x:%x:%x:%x:%x:%x", ip_addr_print(arg->ip.addr), 
-            arg->mac[0], arg->mac[1], arg->mac[2], arg->mac[3], arg->mac[4], arg->mac[5]);
-        client->ip_binding.ip = arg->ip.addr;
-        memccpy(client->ip_binding.mac, arg->mac, 6, 6);
-    } else if (event_id == IP_EVENT_GOT_IP6) {
-        debug("ESP32 IP_EVENT_GOT_IP6");
-    } else if (event_id == IP_EVENT_ETH_GOT_IP) {
-        debug("ESP32 IP_EVENT_ETH_GOT_IP");
-    } else if (event_id == IP_EVENT_ETH_LOST_IP) {
-        debug("ESP32 IP_EVENT_ETH_LOST_IP");
-    } else if (event_id == IP_EVENT_PPP_GOT_IP) {
-        debug("ESP32 IP_EVENT_PPP_GOT_IP");
-    } else if (event_id == IP_EVENT_PPP_LOST_IP) {
-        debug("ESP32 IP_EVENT_PPP_LOST_IP");
-    } else if (event_id == IP_EVENT_TX_RX) {
-        debug("ESP32 IP_EVENT_TX_RX");
-        // ip_event_tx_rx_t *arg = (ip_event_tx_rx_t*)event_data;
-    }
-}
 
 
 
@@ -279,6 +236,8 @@ static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_ba
 // } else if (event_id == WIFI_EVENT_AP_START) {
 //     debug("ESP32 WIFI_EVENT_AP_START");
 // } else if (event_id == WIFI_EVENT_STA_BEACON_TIMEOUT) {
+
+
 
 code_t t3_esp32_init_networking() {
     event_init(&__ap_scan_finished_event);
@@ -322,7 +281,7 @@ code_t t3_esp32_init_networking() {
 static void __translate_wifi_ap_record(wifi_access_point_t *ap, wifi_ap_record_t *record) {
     ap->channel = record->primary;
     ap->rssi = record->rssi;
-    ap->ssid = str((char_t*)record->ssid, false);
+    ap->ssid = str((char_t*)record->ssid, true);
     ap->auth_caps = __translate_wifi_authmode(record->authmode);
 }
 
@@ -463,12 +422,94 @@ static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, voi
 
 //******** WIFI_CLIENT *********/
 
+static void __wifi_client_event_handler(void* event_handler_arg, esp_event_base_t event_base,
+    int32_t event_id, void* event_data) {
+    debug("ESP32_EVENT wifi_client event received: %i", event_id);
+
+    wifi_client_t *client = (wifi_client_t*)event_handler_arg;
+
+    if (event_id == WIFI_EVENT_STA_CONNECTED) {
+        debug("ESP32 WIFI_EVENT_STA_CONNECTED");
+        wifi_event_sta_connected_t *arg = (wifi_event_sta_connected_t*)event_data;
+        debug("wifi connected to ssid=%s, bssid=%s, channel=%i, authmode=%i, aid=%i", 
+            arg->ssid, arg->bssid, arg->channel, arg->authmode, arg->aid);
+        // memcpy(__connected_ap.ssid.text, arg->ssid, arg->ssid_len);
+        __connected_ap.ssid = strl((char_t*)arg->ssid, arg->ssid_len, true);
+        __connected_ap.channel = arg->channel;
+        __connected_ap.auth_caps = __translate_wifi_authmode(arg->authmode);
+        __connected_ap.rssi = arg->aid;
+        memccpy(__connected_ap.bssid, arg->bssid, 6, 6);
+        client->aid = arg->aid;
+        client->ap = &__connected_ap;
+    } else if (event_id == WIFI_EVENT_STA_DISCONNECTED) {
+        debug("ESP32 WIFI_EVENT_STA_DISCONNECTED");
+        wifi_event_sta_disconnected_t *arg = (wifi_event_sta_disconnected_t*)event_data;
+        wifi_err_reason_t reason = (wifi_err_reason_t)arg->reason;
+        debug("wifi disconnected from ssid=%s, reason=%i, rssi=%i", arg->ssid, arg->reason, arg->rssi);
+
+        wifi_client_failure_t *failure = mem->alloc(sizeof(wifi_client_failure_t));
+        failure->event = WIFI_EVENT_DISCONNECTED;
+        failure->reason = __translate_wifi_failure_reason(reason);
+        failure->args = client->ap;
+        
+        if (client->state != WIFI_CLIENT_STATE_DISCONNECTED) {
+            client->state = WIFI_CLIENT_STATE_DISCONNECTED;
+            os_enqueue_event(&client->on_disconnected, client, failure, NULL, __after_wifi_client_disconnect);
+        } else {
+            os_enqueue_event(&client->on_failure, client, failure, NULL, __after_wifi_client_disconnect);
+        }
+    }
+}
+
+static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_base_t event_base,
+    int32_t event_id, void* event_data) {
+    debug("ESP32_EVENT wifi_client_ip event received: %i", event_id);
+    wifi_client_t *client = (wifi_client_t*)event_handler_arg;
+
+    if (event_id == IP_EVENT_STA_GOT_IP) {
+        debug("ESP32 IP_EVENT_STA_GOT_IP");
+        ip_event_got_ip_t *arg = (ip_event_got_ip_t*)event_data;
+        client->ip_binding.ip = arg->ip_info.ip.addr;
+        client->ip_binding.gw = arg->ip_info.gw.addr;
+        client->ip_binding.netmask = arg->ip_info.netmask.addr;
+        
+        ipv4_addr_str_t ip_str, gw_str, netmask_str;
+        ip_addr_print_to(client->ip_binding.ip, ip_str);
+        ip_addr_print_to(client->ip_binding.gw, gw_str);
+        ip_addr_print_to(client->ip_binding.netmask, netmask_str);
+
+        debug("station got ip: %s, gw: %s, netmask: %s", ip_str, gw_str, netmask_str);
+        os_enqueue_event(&client->on_connected, client, NULL, NULL, NULL);
+    } else if (event_id == IP_EVENT_STA_LOST_IP) {
+        debug("ESP32 IP_EVENT_STA_LOST_IP");
+    } else if (event_id == IP_EVENT_AP_STAIPASSIGNED) {
+        debug("ESP32 IP_EVENT_AP_STAIPASSIGNED");
+        ip_event_ap_staipassigned_t *arg = (ip_event_ap_staipassigned_t*)event_data;
+        debug("station assigned ip: %s, mac: %x:%x:%x:%x:%x:%x", ip_addr_print(arg->ip.addr), 
+            arg->mac[0], arg->mac[1], arg->mac[2], arg->mac[3], arg->mac[4], arg->mac[5]);
+        client->ip_binding.ip = arg->ip.addr;
+        memccpy(client->ip_binding.mac, arg->mac, 6, 6);
+    } else if (event_id == IP_EVENT_GOT_IP6) {
+        debug("ESP32 IP_EVENT_GOT_IP6");
+    } else if (event_id == IP_EVENT_ETH_GOT_IP) {
+        debug("ESP32 IP_EVENT_ETH_GOT_IP");
+    } else if (event_id == IP_EVENT_ETH_LOST_IP) {
+        debug("ESP32 IP_EVENT_ETH_LOST_IP");
+    } else if (event_id == IP_EVENT_PPP_GOT_IP) {
+        debug("ESP32 IP_EVENT_PPP_GOT_IP");
+    } else if (event_id == IP_EVENT_PPP_LOST_IP) {
+        debug("ESP32 IP_EVENT_PPP_LOST_IP");
+    } else if (event_id == IP_EVENT_TX_RX) {
+        debug("ESP32 IP_EVENT_TX_RX");
+        // ip_event_tx_rx_t *arg = (ip_event_tx_rx_t*)event_data;
+    }
+}
 
 code_t hal_wifi_client_init(wifi_client_t *client) {
     client->impl = NULL;
-
     
-    
+    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_client_event_handler, client);
+    esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, __wifi_client_ip_event_handler, client);
     debug("wifi client events initialized");
     
     return CODE_SUCCESS;
@@ -481,9 +522,6 @@ code_t hal_wifi_client_update(wifi_client_t *client) {
 static code_t __wifi_client_connect(wifi_client_t *client, wifi_config_t *wifi_config) {
     wifi_config->sta.bssid_set = false;
     hal_try_catch(esp_wifi_set_config(WIFI_IF_STA, wifi_config), __wifi_error_handler);
-
-    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_client_event_handler, client);
-    esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, __wifi_client_ip_event_handler, client);
     
     hal_try_catch(esp_wifi_connect(), __wifi_error_handler);
 
@@ -510,6 +548,17 @@ code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi
     return _os_code;
 }
 
+code_t hal_wifi_client_leave(wifi_client_t *client) {
+    hal_try(esp_wifi_disconnect());
+    return _os_code;
+}
+
+
+code_t hal_wifi_client_dispose(wifi_client_t *client) {
+    esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_client_event_handler);
+    esp_event_handler_unregister(IP_EVENT, ESP_EVENT_ANY_ID, __wifi_client_ip_event_handler);
+    return CODE_SUCCESS;
+}
 
 
 
@@ -686,8 +735,10 @@ code_t hal_http_client_send(http_client_t *client) {
         result = hal_try(esp_http_client_perform(client->impl));
     }
 
-    client->rsp.status_code = esp_http_client_get_status_code(client->impl);
-    client->rsp.content_len = esp_http_client_get_content_length(client->impl);
+    if (!FAILURE) {
+        client->rsp.status_code = esp_http_client_get_status_code(client->impl);
+        client->rsp.content_len = esp_http_client_get_content_length(client->impl);
+    }
 
     if (values != NULL) {
         mem->free(values);

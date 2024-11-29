@@ -8,14 +8,21 @@ static void __default_config(wifi_client_config_t *config) {
     config->connect_timeout = to_ticks(DEF_WIFI_JOIN_TIMEOUT_MS, TIME_PREC_MS);
 }
 
+static void __wifi_client_reset(wifi_client_t *self) {
+    self->state = WIFI_CLIENT_STATE_DISCONNECTED;
+    self->aid = 0;
+    self->ip_binding = (ipv4_binding_t){0};
+    self->ap = NULL;
+    self->impl = NULL;
+}
+
 void wifi_client_init(wifi_client_t *client) {
+    __wifi_client_reset(client);
     __default_config(&client->config);
-    client->impl = NULL;
     event_init(&client->on_connected);
     event_init(&client->on_disconnected);
     event_init(&client->on_failure);
-    client->ip_binding = (ipv4_binding_t){0};
-    client->state = WIFI_CLIENT_STATE_DISCONNECTED;
+    hal_wifi_client_init(client);
 }
 
 code_t wifi_client_update(wifi_client_t *self) {
@@ -58,5 +65,27 @@ code_t wifi_client_join_ap(wifi_client_t *self, wifi_access_point_t *ap, str_t *
 
     return result;
 }
+
+void wifi_client_leave(wifi_client_t *self) {
+    if (self->ap != NULL) {
+        if (self->state != WIFI_CLIENT_STATE_CONNECTED) {
+            // warn but try to disconnect anyway?
+            warn("wifi_client_leave: wifi client is not in a connected state: %i", self->state);
+        }
+        self->state = WIFI_CLIENT_STATE_DISCONNECTING;
+        hal_wifi_client_leave(self);
+        mem->try_free(self->ap); // TODO: try_free? or leave that to outer scope?
+        self->ap = NULL; 
+    }
+
+    self->state = WIFI_CLIENT_STATE_DISCONNECTED;
+}
+
+void wifi_client_dispose(wifi_client_t *self) {
+    wifi_client_leave(self);
+    hal_wifi_client_dispose(self);
+    __wifi_client_reset(self);
+}
+
 
 #endif

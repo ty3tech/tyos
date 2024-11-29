@@ -43,6 +43,10 @@ code_t array_init(array_t *self, array_create_args_t *args) {
     return CODE_SUCCESS;
 }
 
+len_t array_get_count(array_t *self) {
+    return self->count;
+}
+
 void *array_get(array_t *self, len_t index) {
     if (index < self->count) {
         return self->base.items[index].value;
