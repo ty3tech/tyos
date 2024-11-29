@@ -585,32 +585,65 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         error(CODE_HTTP_ERROR, "HTTP_EVENT: http client error: %i", http_err);
     } else if (event->event_id == HTTP_EVENT_ON_CONNECTED) {
         debug("HTTP_EVENT: http client connected");
+        client->is_connected = true;
+        client->req.state = HTTP_REQ_STATE_CONNECTED;
     } else if (event->event_id == HTTP_EVENT_HEADERS_SENT) {
         debug("HTTP_EVENT: http client headers sent");
+
+        client->req.state = HTTP_REQ_STATE_SENT;
     } else if (event->event_id == HTTP_EVENT_ON_HEADER) {
         // http_header_t header = {
         //     .name = str(event->header_key, true),
         //     .value = str(event->header_value, true)
         // };
+        client->req.state = HTTP_REQ_STATE_HEADERS_RECEIVED;
+
         http_headers_set(&client->rsp.headers, event->header_key, event->header_value);
         // debug("http client header received");
-        // debug("http client header received: %s: %s", event->header_key, event->header_value);
-        os_enqueue_event(&client->on_headers_received, client, &client->rsp.headers, NULL, NULL);
+        debug("HTTP_EVENT: header received: %s: %s", event->header_key, event->header_value);
+        // os_enqueue_event(&client->on_headers_received, client, &client->rsp.headers, NULL, NULL);
         // event_emit(&client->on_headers_received, client, &client->rsp.headers);
     } else if (event->event_id == HTTP_EVENT_ON_DATA) {
-        debug("HTTP_EVENT: http client data received");
-        // debug("http client data received: %i\n%s", event->data_len, event->data);
+        debug("HTTP_EVENT: data received, content_len=%i", event->data_len);
         // bytes_t data;
         // bytes_init(&data, event->data, event->data_len, false);
         // event_emit(&client->on_content_received, client, &data);
 
-        if (client->rsp.content.can_write(&client->rsp.content)) {
-            client->rsp.content.write(&client->rsp.content, event->data, event->data_len);
+
+        if (esp_http_client_is_chunked_response(client->impl)) {
+            client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVING;
+
+            // TODO: lookup how chunked responses are handled in esp-idf
+            error(CODE_UNIMPLEMENTED, "chunked response handling not implemented");
+
+            // int chunk_len;
+            // esp_http_client_get_chunk_length(client->impl, &chunk_len);
+            // if (chunk_len == 0) {
+            //     esp_http_client_read_response(client->impl, (char *)event->data, HTTP_DATA_CHUNK_SIZE);
+            // }
         } else {
-            error(CODE_ALLOC_FAIL, "failed to write http response data to buffer");
+            client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVED;
+
+            if_not_try(http_rsp_init_content(&client->rsp, event->data_len)) {
+                error(CODE_ALLOC_FAIL, "failed to initialize http response content buffer");
+                http_client_failure_t *failure = mem->alloc(sizeof(http_client_failure_t));
+                failure->event = HTTP_CLIENT_EVENT_CONTENT_RECEIVED;
+                failure->reason = HTTP_CLIENT_FAILURE_RESPONSE_ALLOC;
+                failure->error_code = CODE_ALLOC_FAIL;
+                os_enqueue_event(&client->on_failure, client, failure, NULL, queued_event_dispose_args);
+                return ESP_ERR_NO_MEM;
+            }
+
+            http_rsp_receive_content(&client->rsp, event->data, event->data_len);
+
+            // if (client->rsp.content.can_write(&client->rsp.content)) {
+            //     client->rsp.content.write(&client->rsp.content, event->data, event->data_len);
+            // } else {
+            //     error(CODE_ALLOC_FAIL, "failed to write http response data to buffer");
+            // }
         }
         
-        os_enqueue_event(&client->on_content_received, client, &client->rsp.content, NULL, NULL);
+        // os_enqueue_event(&client->on_content_received, client, &client->rsp.content, NULL, NULL);
 
         // if (!esp_http_client_is_chunked_response(client->impl)) {
         //     // If user_data buffer is configured, copy the response into the buffer
@@ -641,6 +674,8 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         // }
     } else if (event->event_id == HTTP_EVENT_ON_FINISH) {
         debug("HTTP_EVENT: http request finished");
+        client->req.state = HTTP_REQ_STATE_COMPLETED;
+
         // event_emit(&client->on_req_completed, client, NULL);
         if (client->rsp.content.can_seek(&client->rsp.content, STREAM_CHANNEL_ANY)) {
             client->rsp.content.set_pos(&client->rsp.content, STREAM_CHANNEL_ANY, 0);
@@ -649,6 +684,8 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         }
     } else if (event->event_id == HTTP_EVENT_DISCONNECTED) {
         debug("HTTP_EVENT: http client disconnected");
+        client->is_connected = false;
+        client->req.state = HTTP_REQ_STATE_DISCONNECTED;
         // TODO: 
         // https://github.com/espressif/esp-idf/blob/ce6085349f8d5a95fc857e28e2d73d73dd3629b5/examples/protocols/esp_http_client/main/esp_http_client_example.c
         // esp_err_t err = esp_tls_get_and_clear_last_error((esp_tls_error_handle_t)evt->data, &mbedtls_err, NULL);
@@ -671,7 +708,7 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
 code_t hal_http_client_init(http_client_t *client) {
     esp_http_client_config_t cfg = {
         .event_handler = __esp_http_client_callback,
-        // .is_async = true,
+        // .is_async = true, // https only
         .url = "http://0.0.0.0",
         .user_data = client
     };
@@ -733,6 +770,7 @@ code_t hal_http_client_send(http_client_t *client) {
 
     if (!FAILURE) {
         result = hal_try(esp_http_client_perform(client->impl));
+        client->req.state = HTTP_REQ_STATE_SENT;
     }
 
     if (!FAILURE) {
@@ -759,11 +797,18 @@ code_t hal_http_client_update(http_client_t *client) {
     return CODE_SUCCESS;
 }
 
-code_t hal_http_client_end_req(http_client_t *self) {
-    return hal_try(esp_http_client_close(self->impl));
+code_t hal_http_client_end_req(http_client_t *client, bool disconnect) {
+    if (disconnect && client->is_connected) {
+        return hal_try(esp_http_client_close(client->impl));
+    } else {
+        return CODE_SUCCESS;
+    }
 }
 
 code_t hal_http_client_dispose(http_client_t *client) {
+    if (client->is_connected) {
+        http_client_end_req(client, true);
+    }
     return hal_try(esp_http_client_cleanup(client->impl));
 }
 

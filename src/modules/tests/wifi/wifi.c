@@ -62,7 +62,7 @@ static void *__on_http_content_received(event_t *event, void *sender, void *args
 static void *__on_http_req_completed(event_t *event, void *sender, void *args, void *state) {
     http_client_t *client = sender;
     debug("__on_http_req_completed response_code=%d, err=%d", client->rsp.status_code, client->req.error);
-    http_client_end_req(&__http_client);
+    http_client_end_req(&__http_client, true);
     os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     return NULL;
 }

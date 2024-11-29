@@ -10,12 +10,30 @@
 #define HTTP_BUFFER_START_SIZE 512
 
 
+typedef enum {
+    HTTP_CLIENT_EVENT_CONNECTED,
+    HTTP_CLIENT_EVENT_DISCONNECTED,
+    HTTP_CLIENT_EVENT_CONTENT_RECEIVED,
+} http_client_event_t;
+
+typedef enum {
+    HTTP_CLIENT_FAILURE_RESPONSE_ALLOC,
+} http_client_failure_reason_t;
+
+typedef struct {
+    http_client_event_t event;
+    http_client_failure_reason_t reason;
+    code_t error_code;
+    void *args;
+} http_client_failure_t;
+
+
 void http_client_init(http_client_t *self);
 code_t http_client_send(http_client_t *self);
 code_t http_client_get(http_client_t *self, const char *uri);
 void http_client_update(http_client_t *self);
 void http_client_reset(http_client_t *self, bool clear_req);
-code_t http_client_end_req(http_client_t *self);
+code_t http_client_end_req(http_client_t *self, bool disconnect);
 void http_client_dispose(http_client_t *self);
 
 http_header_t *http_header_create(char *name, char *value);
@@ -35,7 +53,7 @@ bool http_is_complete(stream_t *content);
 // void http_req_dispose(http_req_t *self);
 
 // void http_rsp_dispose(http_rsp_t *self);
-void http_rsp_init_content(http_rsp_t *self, len_t content_len);
+code_t http_rsp_init_content(http_rsp_t *self, len_t content_len);
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size);
 
 void url_init(url_t *url);

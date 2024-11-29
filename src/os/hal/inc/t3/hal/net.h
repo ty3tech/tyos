@@ -292,11 +292,14 @@ typedef enum {
 typedef enum {
     HTTP_REQ_STATE_UNSENT,
     HTTP_REQ_STATE_RESOLVING,
+    HTTP_REQ_STATE_CONNECTED,
+    HTTP_REQ_STATE_SENDING,
     HTTP_REQ_STATE_SENT,
     HTTP_REQ_STATE_HEADERS_RECEIVED,
     HTTP_REQ_STATE_CONTENT_RECEIVING,
     HTTP_REQ_STATE_CONTENT_RECEIVED,
     HTTP_REQ_STATE_COMPLETED,
+    HTTP_REQ_STATE_DISCONNECTED,
 } http_req_state_t;
 
 typedef struct {
@@ -336,12 +339,13 @@ typedef struct {
 typedef struct {
     http_req_t req;
     http_rsp_t rsp;
+    bool is_connected;
     void *impl;
 #if OS_CAPS(CORE_EVENTS)
     event_t on_headers_received;
     event_t on_content_received;
     event_t on_req_completed;
-    event_t on_req_failed;
+    event_t on_failure;
 #endif
 } http_client_t;
 
@@ -349,7 +353,7 @@ typedef struct {
 extern code_t hal_http_client_init(http_client_t *self);
 extern code_t hal_http_client_send(http_client_t *self);
 extern code_t hal_http_client_update(http_client_t *self);
-extern code_t hal_http_client_end_req(http_client_t *self);
+extern code_t hal_http_client_end_req(http_client_t *self, bool disconnect);
 extern code_t hal_http_client_dispose(http_client_t *self);
 
 #endif

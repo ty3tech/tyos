@@ -39,7 +39,7 @@ typedef struct __queued_event {
 typed_queue_def(event, queued_event);
 typed_pool_def(event, queued_event);
 
-extern void queued_event_dispose_args(queued_event_t *qe);
+extern void *queued_event_dispose_args(event_t *event, void *sender, void *args, void *state);
 
 
 #endif

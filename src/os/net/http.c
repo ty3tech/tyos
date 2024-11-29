@@ -76,10 +76,15 @@ void http_rsp_init(http_rsp_t *self) {
     bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
-
-void http_rsp_init_content(http_rsp_t *self, len_t content_len) {
+code_t http_rsp_init_content(http_rsp_t *self, len_t content_len) {
     // bin_stream_dispose(&self->content, true);
-    bin_stream_change_buffers(&self->content, bytes_alloc(content_len + 1)->ibuf, NULL, DATABOUNDS_ERROR);
+    bytes_t *data = bytes_alloc(content_len);
+    if (data == NULL) {
+        return error(CODE_ALLOC_FAIL, "failed to allocate content buffer");
+    }
+    // TODO: should we leave this DATABOUNDS_EXPAND just in case?
+    bin_stream_change_buffers(&self->content, data->ibuf, NULL, DATABOUNDS_ERROR);
+    return CODE_SUCCESS;
 }
 
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {
@@ -106,12 +111,14 @@ void http_client_init(http_client_t *self) {
     event_init(&self->on_headers_received);
     event_init(&self->on_content_received);
     event_init(&self->on_req_completed);
+    event_init(&self->on_failure);
 #endif
 
     hal_http_client_init(self);
 }
 
 code_t http_client_send(http_client_t *self) {
+    self->req.state = HTTP_REQ_STATE_SENDING;
     return hal_http_client_send(self);
 }
 
@@ -141,9 +148,9 @@ void http_client_reset(http_client_t *self, bool clear_req) {
     }
 }
 
-code_t http_client_end_req(http_client_t *self) {
+code_t http_client_end_req(http_client_t *self, bool disconnect) {
     http_client_reset(self, true);
-    return hal_http_client_end_req(self);
+    return hal_http_client_end_req(self, disconnect);
 }
 
 void http_client_dispose(http_client_t *self) {

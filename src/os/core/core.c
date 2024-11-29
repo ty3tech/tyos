@@ -303,6 +303,7 @@ WEAK code_t handle_error_code(code_t result, int native_err, bool panic_on_err, 
                 return retry;
             }
         }
+        heading1("BEGIN handle_error_code");
         if (panic_on_err) {
             panic("handle_error_code failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
                 stack_ptr, __builtin_return_address(0),
@@ -314,6 +315,7 @@ WEAK code_t handle_error_code(code_t result, int native_err, bool panic_on_err, 
                 result, code_to_string(result), native_err, hal_code_to_string(native_err),
                 file, line, function, expression);
         }
+        heading2("END handle_error_code");
     }
 
     return result;

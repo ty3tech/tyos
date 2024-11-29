@@ -18,33 +18,11 @@
 #endif
 
 
-
-
-
 __decl_initializer__(logging);
 __decl_initializer__(hal_logging);
 
 #define DEF_LOG_SEVERITY LOG_VERBOSE
 #define BIN_DEF_SPACE_CHAR '|'
-
-
-
-
-// TODO: logging facade modules can use to customize logging calls
-// typedef struct {
-//     char *prefix;
-//     void *source;
-//     char *source_name;
-// } component_log_t;
-
-
-// TODO: customizable header styles?
-// extern char log_header1_open[];
-// extern char log_header1_close[];
-// extern char log_header2_open[];
-// extern char *log_header2_close;
-// extern char log_header3_open[];
-// extern char *log_header3_close;
 
 
 
@@ -72,19 +50,9 @@ typedef struct {
 #define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false, false, NULL}
 #endif
 
-
-
-
-
 ilog_writer_t *def_log();
 
 void log_writer_init(ilog_writer_t *log, log_writer_create_args_t *args);
-// code_t log_writer_flush(log_writer_t *self, log_config_t *config, log_severity_t severity, code_t code);
-// #if OS_CAPS(CORE_TIME)
-// log_writer_t *log_writer_init(log_writer_t *log, bool panic_on_fatal, stopwatch_t *clock, char *write_buffer);
-// #else
-// log_writer_t *log_writer_init(log_writer_t *log, bool panic_on_fatal, char *write_buffer);
-// #endif
 const char *log_get_severity_tag(log_severity_t severity);
 void log_indent(log_config_t *config, short indent_by);
 void log_indent_to(log_config_t *config, short indent_to);
@@ -92,13 +60,13 @@ void indent(short indent_by);
 void indent_to(short indent_to);
 void log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
 void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
-void log_header(log_config_t *config, cli_heading_t *heading, char *format, va_list valist);
-void header1(char *msg, ...);
+void log_heading(log_config_t *config, cli_heading_t *heading, char *format, va_list valist);
+void heading1(char *msg, ...);
 void log_header1(log_config_t *config, char *msg, ...);
-void header2(char *msg, ...);
-void log_header2(log_config_t *config, char *msg, ...);
-void header3(char *msg, ...);
-void log_header3(log_config_t *config, char *msg, ...);
+void heading2(char *msg, ...);
+void log_heading2(log_config_t *config, char *msg, ...);
+void heading3(char *msg, ...);
+void log_heading3(log_config_t *config, char *msg, ...);
 void log_debug(log_config_t *config, char *msg, ...);
 void log_verbose(log_config_t *log, char *msg, ...);
 void verbose(char *msg, ...);

@@ -9,11 +9,12 @@
 typed_queue_impl(event, queued_event);
 typed_pool_impl(event, queued_event);
 
-void queued_event_dispose_args(queued_event_t *qe) {
-    if (qe != NULL && qe->args != NULL) {
+void *queued_event_dispose_args(event_t *event, void *sender, void *args, void *state) {
+    if (args != NULL) {
         // TODO: try_free?
-        mem->free(qe->args);
+        mem->free(args);
     }
+    return NULL;
 }
 
 

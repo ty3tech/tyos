@@ -709,49 +709,51 @@ void indent_to(short indent_to) {
 }
 
 
-void log_header(log_config_t *config, cli_heading_t *heading, char *format, va_list valist) {
+void log_heading(log_config_t *config, cli_heading_t *heading, char *format, va_list valist) {
+    // TODO: styling and/or severity options?
     cli_heading(__def_log.base.cli, heading, true, format, valist);
+    __def_log.base.cli->stream->flush(__def_log.base.cli->stream);
 }
 
 void log_header1(log_config_t *config, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header(config, &cli_heading1, msg, valist);
+    log_heading(config, &cli_heading1, msg, valist);
     va_end(valist);
 }
 
-void header1(char *msg, ...) {
+void heading1(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header(&def_log_config, &cli_heading1, msg, valist);
+    log_heading(&def_log_config, &cli_heading1, msg, valist);
     va_end(valist);
 }
 
-void log_header2(log_config_t *config, char *msg, ...) {
+void log_heading2(log_config_t *config, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header(config, &cli_heading2, msg, valist);
+    log_heading(config, &cli_heading2, msg, valist);
     va_end(valist);
 }
 
-void header2(char *msg, ...) {
+void heading2(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header(&def_log_config, &cli_heading2, msg, valist);
+    log_heading(&def_log_config, &cli_heading2, msg, valist);
     va_end(valist);
 }
 
-void log_header3(log_config_t *config, char *msg, ...) {
+void log_heading3(log_config_t *config, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header(config, &cli_heading3, msg, valist);
+    log_heading(config, &cli_heading3, msg, valist);
     va_end(valist);
 }
 
-void header3(char *msg, ...) {
+void heading3(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header(&def_log_config, &cli_heading3, msg, valist);
+    log_heading(&def_log_config, &cli_heading3, msg, valist);
     va_end(valist);
 }
 

@@ -45,14 +45,14 @@ void component_header1(component_log_t *log, char *msg, ...) {
 void component_header2(component_log_t *log, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header2(&log->config, msg, valist);
+    log_heading2(&log->config, msg, valist);
     va_end(valist);
 }
 
 void component_header3(component_log_t *log, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header3(&log->config, msg, valist);
+    log_heading3(&log->config, msg, valist);
     va_end(valist);
 }
 

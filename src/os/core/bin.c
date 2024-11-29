@@ -1167,7 +1167,15 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
 
         return CODE_SUCCESS;
     } else {
-        if (((self->pos + size) > self->data->size)) {
+        if (self->data == NULL) {
+            if (self->bounds_behavior == DATABOUNDS_EXPAND) {
+                self->data = ibuf_alloc(size, DATATYPE_UINT8);
+            } else {
+                return error(CODE_NULL_REF, "bin_write: data is null and bounds_behavior is not DATABOUNDS_EXPAND");
+            }
+        }
+
+        if ((self->pos + size) > self->data->size) {
             if (self->bounds_behavior == DATABOUNDS_EXPAND) {
                 code_t result = ibuf_grow(self->data, self->data->size);
                 // code_t result = bytes_grow(self->data, self->len - self->data->size);
@@ -1312,7 +1320,10 @@ static bool __bin_stream_can_read(stream_t *stream) {
 
 static bool __bin_stream_can_write(stream_t *stream) {
     bin_writer_t *writer = __bin_stream_writer(stream);
-    return writer->pos < writer->data->size || writer->bounds_behavior != DATABOUNDS_ERROR;
+    return writer != NULL && 
+        (writer->bounds_behavior == DATABOUNDS_EXPAND ||
+        (writer->data != NULL && 
+        (writer->bounds_behavior != DATABOUNDS_ERROR || writer->pos < writer->data->size)));
 }
 
 static bool __bin_stream_can_seek(stream_t *stream, stream_channel_t channel) {
