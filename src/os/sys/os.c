@@ -353,7 +353,7 @@ code_t os_init() {
 
 /********* QUEUED EVENTS *********/
 
-code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_callback_t dispose_callback) {
+code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_handler_t dispose_callback) {
     validate(event != NULL);
 
     queued_event_t *qe = event_pool_take(&__event_pool);
@@ -380,7 +380,7 @@ static void __exec_queued_event(queued_event_t *qe) {
     void *sender = qe->sender;
     void *args = qe->args;
     void *state = qe->state;
-    event_callback_t dispose_callback = qe->dispose_callback;
+    event_handler_t dispose_callback = qe->dispose_callback;
 
     qe->event = NULL;
     qe->sender = NULL;

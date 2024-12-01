@@ -33,7 +33,7 @@ event_t *event_init(event_t *self) {
     return self;
 }
 
-code_t event_subscribe(event_t *event, event_callback_t callback, void *state) {
+code_t event_subscribe(event_t *event, event_handler_t callback, void *state) {
     if (event == NULL) {
         return error(CODE_NULL_REF, "event_subscribe called with NULL ref");
     }
@@ -50,7 +50,7 @@ code_t event_subscribe(event_t *event, event_callback_t callback, void *state) {
     return CODE_SUCCESS;
 }
 
-bool event_unsubscribe(event_t *event, event_callback_t callback) {
+bool event_unsubscribe(event_t *event, event_handler_t callback) {
     int ci = -1;
 
     for (int i = 0; i < event->subscriber_count; i++) {
@@ -169,7 +169,7 @@ code_t event_manager_remove_event(event_manager_t *self, void *id) {
     }
 }
 
-code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t callback, void *state) {
+code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state) {
     event_t *event = NULL;
     if (!hashtable_try_get(&self->events, id, (void**)&event)) {
         if (self->auto_create) {
@@ -183,7 +183,7 @@ code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t
     }
 }
 
-bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback) {
+bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback) {
     event_t *event = hashtable_get(&self->events, id);
     if (event != NULL) {
         return event_unsubscribe(event, callback);

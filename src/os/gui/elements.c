@@ -127,7 +127,7 @@ static void *__gui_element_prop_changed(event_t *event, void *sender, void *args
     return NULL;
 }
 
-static void __gui_element_add_prop(gui_element_t *self, prop_t *prop, event_callback_t callback) {
+static void __gui_element_add_prop(gui_element_t *self, prop_t *prop, event_handler_t callback) {
     if (prop != NULL) {
         event_subscribe(&prop->value_changed, callback ? callback : __gui_element_prop_changed, self);
     }

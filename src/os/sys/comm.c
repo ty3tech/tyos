@@ -755,7 +755,7 @@ code_t syscomm_update(syscomm_t *comm) {
     return CODE_SUCCESS;
 }
 
-void syscomm_reg_msg_handler(const syscomm_msg_type_t *type, event_callback_t handler) {
+void syscomm_reg_msg_handler(const syscomm_msg_type_t *type, event_handler_t handler) {
     event_manager_subscribe(&sys.comm.rx_events, (void *)type, handler, NULL);
 }
 

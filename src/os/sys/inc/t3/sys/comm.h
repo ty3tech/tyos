@@ -73,7 +73,7 @@ code_t syscomm_rsp_error(syscomm_msg_t *req_msg, code_t error_code, char *error_
 code_t syscomm_update(syscomm_t *comm);
 code_t syscomm_msg_received(syscomm_t *comm, syscomm_msg_t *msg);
 #if OS_CAPS(CORE_EVENTS)
-void syscomm_reg_msg_handler(const syscomm_msg_type_t *type, event_callback_t handler);
+void syscomm_reg_msg_handler(const syscomm_msg_type_t *type, event_handler_t handler);
 #endif
 code_t syscomm_msg_register_def(syscomm_msg_def_t *def);
 syscomm_msg_def_t *syscomm_msg_get_def(syscomm_msg_type_t type);

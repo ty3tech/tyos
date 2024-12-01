@@ -9,13 +9,12 @@
 
 struct __event_t;
 
-// TODO: remove return value from event callback
-// TODO: rename to event_handler_t, callback should be for function pointers
-typedef void *(*event_callback_t)(struct __event_t *event, void *sender, void *args, void *state);
+// TODO: remove return value from event callback?
+typedef void *(*event_handler_t)(struct __event_t *event, void *sender, void *args, void *state);
 
 // TODO: add event subscription state
 typedef struct {
-    event_callback_t callback;
+    event_handler_t callback;
     void *state;
 } event_subscription_t;
 
@@ -25,7 +24,7 @@ typedef struct __event_t {
     event_subscription_t *subscriptions;
     void(*on_emit_result)(void *result);
     struct __event_t *chain_event;
-    event_callback_t chain_handler;
+    event_handler_t chain_handler;
 } event_t;
 
 typedef struct __event_manager {
