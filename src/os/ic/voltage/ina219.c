@@ -3,7 +3,7 @@
 
 
 #include "t3/ic/voltage/ina219.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "math.h"
 
 
@@ -108,7 +108,7 @@ code_t ina219_calibrate(ina219_t *self) {
 }
 
 code_t select_reg(ina219_t *self, ina219_reg_t reg) {
-    code_t result = self->dev.stream.write_byte(&self->dev.stream, &reg);
+    code_t result = self->dev.stream.write_byte(&self->dev.stream, (byte_t *)&reg);
 
     if (result == CODE_SUCCESS) {
         self->last_reg = reg;

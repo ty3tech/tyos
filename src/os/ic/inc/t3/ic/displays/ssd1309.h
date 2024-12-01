@@ -8,6 +8,9 @@
 #include "t3/ic/displays/display.h"
 
 
+#if OS_CAPS(IC_SSD1309)
+
+
 #define SSD1309_DRIVER_WIDTH 128
 #define SSD1309_DRIVER_HEIGHT 64
 
@@ -119,4 +122,4 @@ display_driver_t display_driver_ssd1309 = {
     .rst_interval_ms = 100,
 };
 
-
+#endif

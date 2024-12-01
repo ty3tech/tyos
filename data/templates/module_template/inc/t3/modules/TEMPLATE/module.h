@@ -3,10 +3,9 @@
 #include "t3/modules/TEMPLATE/config.h"
 #include "t3/core.h"
 #include "ids.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/sys/os.h"
 #include "t3/sys/modules.h"
-#include "t3/sys/comm.h"
 #include "t3/sys/messages.h"
 
 typedef struct {
@@ -14,7 +13,7 @@ typedef struct {
 } template_module_t;
 
 
-extern template_module_t mod;
+extern template_module_t template_mod;
 
 
 code_t template_init();

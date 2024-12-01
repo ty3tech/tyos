@@ -1,0 +1,81 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "serial_monitor",
+            "command": "${command:vscode-serial-monitor.monitor0.focus}"
+        },
+        {
+            "label": "clean",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/clean.sh"
+        },
+        {
+            "label": "rebuild",
+            "type": "shell",
+            "command": "${defaultBuildTask}",
+            "dependsOn": "clean"
+        },
+        {
+            "label": "init_workspace",
+            "type": "shell",
+            "command": "${workspaceFolder}/tools/__init__.sh",
+            "runOptions": {
+                "runOn": "folderOpen"
+            },
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": false
+            }
+        },
+        {
+            "type": "cmake",
+            "label": "CMake: build",
+            "command": "build",
+            "problemMatcher": [{
+                "owner": "cpp",
+                "fileLocation": [
+                    "autoDetect",
+                    "${workspaceFolder}"
+                ],
+                "pattern": {
+                    "regexp": "^(.*?):(\\d+):(\\d*):?\\s+(?:fatal\\s+)?(warning|error):\\s+(.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "severity": 4,
+                    "message": 5
+                }
+            }],
+            "targets": [
+                "gtrpal.elf"
+            ],
+            "options": {
+            "env": {
+                    "PATH": "${env:PATH}:${config:idf.customExtraPaths}"
+                }
+            },
+            "preset": "${command:cmake.activeBuildPresetName}",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "detail": "CMake template build task"
+        },
+        // {
+        //     "label": "esp32_build",
+        //     "type": "process",
+        //     "command": "make",
+        //     "options": {
+        //         "cwd": "${workspaceFolder}/build"
+        //     },
+        //     "dependsOn": [
+        //         "CMake: build"
+        //     ]
+        // }
+    ]
+}

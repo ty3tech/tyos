@@ -215,14 +215,14 @@
 // }
 
 // freq_mon_t* freq_mon_begin_digital(uint pin) {
-//     freq_mon_t *mon = (freq_mon_t*)talloc(sizeof(freq_mon_t));
-//     mon->lock = (semaphore_t*)talloc(sizeof(semaphore_t));
+//     freq_mon_t *mon = (freq_mon_t*)mem->alloc(sizeof(freq_mon_t));
+//     mon->lock = (semaphore_t*)mem->alloc(sizeof(semaphore_t));
 //     mon->pin = pin;
 
 //     if (_freq_mon_instances == NULL) {
 //         _freq_mon_instances = mon;
 //     } else {
-//         freq_mon_t *tmp = (freq_mon_t*)talloc((_freq_mon_instances_count + 1) * sizeof(freq_mon_t));
+//         freq_mon_t *tmp = (freq_mon_t*)mem->alloc((_freq_mon_instances_count + 1) * sizeof(freq_mon_t));
 //         for (int i = 0; i < _freq_mon_instances_count; i++) {
 //             tmp[i] = _freq_mon_instances[i];
 //         }

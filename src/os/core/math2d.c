@@ -1,6 +1,7 @@
 #include "t3/math2d.h"
 
 
+#if OS_CAPS(CORE_MATH2D, CORE_MATH)
 
 // POINT2D
 pt2_t pt2(pt1_t x, pt1_t y) {
@@ -496,7 +497,7 @@ rect2_t bounds_to_rect(bounds2_t *bounds) {
             };
         default:
             error(CODE_UNIMPLEMENTED, "bounds_to_rect: unimplemented anchor_t: %u", bounds->anchor);
-            return (rect2_t){ 0, 0, 0, 0 };
+            return (rect2_t){ {0, 0}, {0, 0} };
     }
 }
 
@@ -606,6 +607,7 @@ bounds2_t shape_bounds(shape_t *shape) {
             return *(bounds2_t *)shape->data;
         default:
             error(CODE_UNIMPLEMENTED, "shape_bounds: unimplemented shape_type: %u", shape->type);
+            return (bounds2_t){ {0, 0}, {0, 0}, ANCHOR_TOP_LEFT };
     }
 }
 
@@ -619,35 +621,35 @@ shape_t shape_clone(shape_t *shape) {
     
     switch (shape->type){
         case SHAPE_CIRCLE:
-            copy.data = mem.alloc(sizeof(circle2_t));
+            copy.data = mem->alloc(sizeof(circle2_t));
             *(circle2_t *)copy.data = *(circle2_t *)shape->data;
             break;
         case SHAPE_BOUNDS:
-            copy.data = mem.alloc(sizeof(bounds2_t));
+            copy.data = mem->alloc(sizeof(bounds2_t));
             *(bounds2_t *)copy.data = *(bounds2_t *)shape->data;
             break;
         case SHAPE_LINE:
-            copy.data = mem.alloc(sizeof(line2_t));
+            copy.data = mem->alloc(sizeof(line2_t));
             *(line2_t *)copy.data = *(line2_t *)shape->data;
             break;
         case SHAPE_POLYGON:
-            copy.data = mem.alloc(sizeof(polygon2_t));
+            copy.data = mem->alloc(sizeof(polygon2_t));
             *(polygon2_t *)copy.data = *(polygon2_t *)shape->data;
             break;
         case SHAPE_RECT:
-            copy.data = mem.alloc(sizeof(rect2_t));
+            copy.data = mem->alloc(sizeof(rect2_t));
             *(rect2_t *)copy.data = *(rect2_t *)shape->data;
             break;
         case SHAPE_ROUND_RECT:
-            copy.data = mem.alloc(sizeof(round_rect2_t));
+            copy.data = mem->alloc(sizeof(round_rect2_t));
             *(round_rect2_t *)copy.data = *(round_rect2_t *)shape->data;
             break;
         case SHAPE_SQUARE:
-            copy.data = mem.alloc(sizeof(square2_t));
+            copy.data = mem->alloc(sizeof(square2_t));
             *(square2_t *)copy.data = *(square2_t *)shape->data;
             break;
         case SHAPE_TRIANGLE:
-            copy.data = mem.alloc(sizeof(triangle2_t));
+            copy.data = mem->alloc(sizeof(triangle2_t));
             *(triangle2_t *)copy.data = *(triangle2_t *)shape->data;
             break;
         default:
@@ -730,21 +732,21 @@ void shape_resize(shape_t *shape, size2_t new_size) {
             circle->radius = max16(new_size.width, new_size.height) / 2;
             break;
         case SHAPE_TRIANGLE:
-            triangle2_t *triangle = (triangle2_t *)shape->data;
-            pt2_t ttl = {
-                .x = min16(triangle->p0.x, min16(triangle->p1.x, triangle->p2.x)),
-                .y = min16(triangle->p0.y, min16(triangle->p1.y, triangle->p2.y))
-            };
-            pt2_t tbr = {
-                .x = max16(triangle->p0.x, max16(triangle->p1.x, triangle->p2.x)),
-                .y = max16(triangle->p0.y, max16(triangle->p1.y, triangle->p2.y))
-            };
-
             //TODO: resize triangle
+            // triangle2_t *triangle = (triangle2_t *)shape->data;
+            // pt2_t ttl = {
+            //     .x = min16(triangle->p0.x, min16(triangle->p1.x, triangle->p2.x)),
+            //     .y = min16(triangle->p0.y, min16(triangle->p1.y, triangle->p2.y))
+            // };
+            // pt2_t tbr = {
+            //     .x = max16(triangle->p0.x, max16(triangle->p1.x, triangle->p2.x)),
+            //     .y = max16(triangle->p0.y, max16(triangle->p1.y, triangle->p2.y))
+            // };
+
             break;
         case SHAPE_LINE:
             line2_t *line = (line2_t *)shape->data;
-            rect2_t temp_rect = rect2(line->start.x, line->start.y, line->end.x, line->end.y);
+            // rect2_t temp_rect = rect2(line->start.x, line->start.y, line->end.x, line->end.y);
             shape_t rect_shape = {
                 .data = &rect,
                 .type = SHAPE_RECT
@@ -785,3 +787,5 @@ void shape_resize(shape_t *shape, size2_t new_size) {
             error(CODE_UNIMPLEMENTED, "shape_bounds: unimplemented shape_type: %u", shape->type);
     }
 }
+
+#endif

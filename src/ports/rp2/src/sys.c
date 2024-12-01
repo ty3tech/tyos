@@ -81,7 +81,7 @@ code_t hal_sys_init() {
         debug("clean boot");
     }
     
-#if CAPS(NET_WIFI)
+#if CAPS(NET, WIFI)
     result = rp2_net_init();
 #endif
     
@@ -98,7 +98,7 @@ code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handle
     return CODE_SUCCESS;
 }
 
-code_t hal_systick_enable(sys_handler_t systick_handler, ticks_t interval) {
+code_t hal_sys_tick_register(sys_handler_t systick_handler, ticks_t interval) {
     hal_set_exception_handler(SYS_EXCEPTION_SYSTICK, systick_handler);
     // hal_set_exception_handler(SYS_EXCEPTION_SVCALL, svc_call_handler);
     // hal_set_exception_handler(SYS_EXCEPTION_PENDSV, isr_pendsv);
@@ -114,7 +114,7 @@ code_t hal_sys_deinit() {
     // TODO: lots more
     code_t result = CODE_SUCCESS;
 
-#if CAPS(NET_WIFI)
+#if CAPS(NET, WIFI)
     result = rp2_net_deinit();
 #endif
 

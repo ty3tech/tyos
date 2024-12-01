@@ -2,8 +2,11 @@
 #include "t3/io/board.h"
 #include "t3/io/irq.h"
 #include "t3/containers/pool.h"
-#include "t3/shared/hash.h"
-#include "t3/log.h"
+#include "t3/core/containers/hashtable.h"
+#include "t3/core/log.h"
+
+
+#if OS_CAPS(SYS_ACTORS)
 
 
 #define CFG_INIT_ACTOR_QUEUE_COUNT 8
@@ -11,8 +14,8 @@
 
 static slen_t __queue_count = 0;
 static actor_queue_t __queues[CFG_INIT_ACTOR_QUEUE_COUNT];
-static slen_t __actor_count = 0;
-static actor_t *__actors = NULL;
+// static slen_t __actor_count = 0;
+// static actor_t *__actors = NULL;
 static pool_t __msg_pool;
 static actor_msg_t *__messages;
 static hashtable_t __queue_src_map;
@@ -36,7 +39,7 @@ static code_t __actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg);
 
 //======== ACTOR_QUEUE ==========
 static void __on_delivery_failure(actor_msg_t *msg, actor_queue_t *queue, code_t result) {
-    failed_msg_delivery_t *delivery = talloc(sizeof(failed_msg_delivery_t));
+    failed_msg_delivery_t *delivery = mem->alloc(sizeof(failed_msg_delivery_t));
     delivery->msg = msg;
     delivery->queue = queue;
     delivery->result = result;
@@ -148,7 +151,7 @@ code_t actor_queue_add_irq(irq_t *trigger_src, priority_t priority, actor_queue_
     __queue_init(queue, (actor_queue_source_t)trigger_src, priority);
     out_queue = queue;
 
-   
+
         // if (!try_realloc((ptr_list_t)&__queues, sizeof(actor_queue_t) * (++__queue_count))) return CODE_ALLOC_FAIL;
         // if (!try_realloc((ptr_list_t)&__actors, sizeof(actor_t) * (++__actor_count))) return CODE_ALLOC_FAIL;
 
@@ -248,7 +251,6 @@ actor_msg_t *actor_msg_compose() {
 
 
 //======== INITIALIZATION ==================
-#if CFG_USR_ACTORS_ENABLED
 static void __init_actors() {
     debug("initializing actors");
     
@@ -260,8 +262,8 @@ static void __init_actors() {
     
     // irq_mask_tr user_irq_mask = board_get_irq_user_mask(board);
     // __queue_count = __actor_count = count_flags(user_irq_mask);
-    // // __queues = talloc(sizeof(actor_queue_t) * board->irq_cnt);
-    // // __actors = talloc(sizeof(actor_t) * board->irq_cnt);
+    // // __queues = mem->alloc(sizeof(actor_queue_t) * board->irq_cnt);
+    // // __actors = mem->alloc(sizeof(actor_t) * board->irq_cnt);
 
     // actor_queue_t *queue = &__queues[0];
     // // actor_t *actor = __actors;
@@ -282,7 +284,7 @@ static void __init_actors() {
     // along-side the base item struct? this would allow us to avoid the need for a separate
     // list of objects to use as values for the list items.
     // maybe dynamically using runtime_info?
-    __messages = mem.alloc(ACTOR_MSG_SIZE * INIT_MSG_COUNT);
+    __messages = mem->alloc(ACTOR_MSG_SIZE * INIT_MSG_COUNT);
     pool_init(&__msg_pool, INIT_MSG_COUNT);
     for (i = 0; i < __msg_pool.base.count; i++) {
         actor_msg_t *msg = &__messages[i];
@@ -292,4 +294,6 @@ static void __init_actors() {
     }
 }
 STARTUP_TASK(__init_actors, 100)
+
 #endif
+

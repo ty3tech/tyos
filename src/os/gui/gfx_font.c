@@ -1,12 +1,16 @@
 #include "t3/gui/gfx_font.h"
 #include "t3/gui/drawing.h"
 #include "t3/gui/color.h"
+#include "t3/core/time.h"
+
+
+#if OS_CAPS(GUI_GFX_FONTS)
 
 
 font_t *gfx_font_mono_oblique_12pt_7b() {
     
-    gfx_glyph_t *glyphs = mem.alloc(sizeof(gfx_glyph_t) * 95);
-    sleep_us(100);
+    gfx_glyph_t *glyphs = mem->alloc(sizeof(gfx_glyph_t) * 95);
+    // sleep_us(100);
     glyphs = (gfx_glyph_t[]){ 
         (gfx_glyph_t){ 0, 0, 0, 14, 0, 1 },        // 0x20 ' '
         (gfx_glyph_t){ 0, 4, 15, 14, 6, -14 },     // 0x21 '!'
@@ -107,7 +111,7 @@ font_t *gfx_font_mono_oblique_12pt_7b() {
     sleep_us(100);
 
 
-    uint8_t *bmp = mem.alloc(sizeof(uint8_t) * 1707);
+    uint8_t *bmp = mem->alloc(sizeof(uint8_t) * 1707);
     sleep_us(100);
     bmp = (uint8_t[]){
         0x11, 0x11, 0x12, 0x22, 0x22, 0x00, 0x0E, 0xE0, 0xE7, 0xE7, 0xC6, 0xC6,
@@ -257,7 +261,7 @@ font_t *gfx_font_mono_oblique_12pt_7b() {
     sleep_us(100);
 
 
-    gfx_font_t *gfx = mem.alloc(sizeof(gfx_font_t));
+    gfx_font_t *gfx = mem->alloc(sizeof(gfx_font_t));
     gfx->bitmap = bmp;
     gfx->glyph = glyphs;
     gfx->first = 0x20; 
@@ -265,7 +269,7 @@ font_t *gfx_font_mono_oblique_12pt_7b() {
     gfx->yadvance = 24;
     gfx->subset = NULL;
 
-    font_t *font = mem.alloc(sizeof(font_t));
+    font_t *font = mem->alloc(sizeof(font_t));
     font->font_type = FONT_TYPE_GFX_GLYPH;
     font->can_scale = font_caps_false;
     font->draw_char = gfx_font_draw_char;
@@ -392,9 +396,9 @@ size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, p
         uint8_t w = glyph->width, h = glyph->height;
 
         if ((w > 0) && (h > 0)) { // bitmap available
-            int16_t xo = glyph->xOffset;
+            // int16_t xo = glyph->xOffset;
             size.width += glyph->xAdvance * (int16_t)size_factor;
-            size.height = MAX(size.height, (int16_t)size_factor * self->yadvance);
+            size.height = max16(size.height, (int16_t)size_factor * self->yadvance);
         }
     
         cursor_x += glyph->xAdvance * (int16_t)font_size;
@@ -403,3 +407,5 @@ size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, p
     size.height = cursor_y - y;
     return size;
 }
+
+#endif

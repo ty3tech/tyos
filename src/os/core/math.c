@@ -1,9 +1,10 @@
-#if OS_CAPS_CORE_MATH
 
 #include "t3/math.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include <stdarg.h>
 
+
+#if OS_CAPS(CORE_MATH)
 
 int16_t max16(int16_t a, int16_t b) {
     return a > b ? a : b;
@@ -165,13 +166,13 @@ algf_t algf_lin = {
 
 
 algf_t *algf_create(funcf func) {
-    algf_t *self = talloc(sizeof(algf_t));
+    algf_t *self = mem->alloc(sizeof(algf_t));
     algf_init(self, func);
     return self;
 }
 
 algf_t *algf_vcreate(vfuncf vfunc, uint8_t nargs, void *args) {
-    algf_t *self = talloc(sizeof(algf_t));
+    algf_t *self = mem->alloc(sizeof(algf_t));
     algf_vinit(self, vfunc, nargs, args);
     return self;
 }
@@ -212,14 +213,14 @@ int diff32(int a, int b) {
 // }
 
 
-#if !HAL_CAPS_DIVIDER
+#if !HAL_CAPS(DIVIDER)
 uint32_t div_u32u32(uint32_t a, uint32_t b) {
     return a / b;
 }
 #endif
 
 divmodf_result_t divmodf(float a, float b) {
-#ifdef HAL_CAPS_DIVIDER
+#if HAL_CAPS(DIVIDER)
     return hal_divmodf(a, b);
 #else
     divmodf_result_t result;
@@ -230,7 +231,7 @@ divmodf_result_t divmodf(float a, float b) {
 }
 
 divmodu32_result_t divmodu32(uint32_t a, uint32_t b) {
-#ifdef HAL_CAPS_DIVIDER
+#if HAL_CAPS(DIVIDER)
     return hal_divmodu32(a, b);
 #else
     divmodu32_result_t result;
@@ -239,5 +240,6 @@ divmodu32_result_t divmodu32(uint32_t a, uint32_t b) {
     return result;
 #endif
 }
+
 
 #endif

@@ -4,6 +4,9 @@
 #include "t3/hal/io.h"
 
 
+#if OS_CAPS(IC_SNx4)
+
+
 struct __snx4165;
 struct __snx4595;
 
@@ -32,3 +35,5 @@ snx4_gpio_t *snx4_gpio_create(gpio_ctrl_t *self, struct __snx4165 *snx4165, stru
 code_t snx4_gpio_init(snx4_gpio_t *snx4, io_pin_t *pins);
 
 code_t snx4_pin_init(io_pin_t *pin, pin_number_t pin_num, bool active_high);
+
+#endif

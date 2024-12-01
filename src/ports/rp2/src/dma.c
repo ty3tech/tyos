@@ -7,7 +7,7 @@
 #include "hardware/uart.h"
 #include "hardware/spi.h"
 #include "hardware/i2c.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/sys/os.h"
 
 
@@ -179,7 +179,7 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
         return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
     }
 
-    dma->cfg = talloc(sizeof(dma_channel_config));
+    dma->cfg = mem->alloc(sizeof(dma_channel_config));
     ((dma_channel_config*)dma->cfg)->ctrl = dma_cfg.ctrl;
 
     // debug("starting dma channel %i", dma->channel);

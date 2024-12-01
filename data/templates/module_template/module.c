@@ -3,28 +3,22 @@
 
 
 static code_t __module_load() {
-    // mod.base.sys will be initialized at this point and any additional loading can be done
-    debug("loading template_module %x", mod.base.id);
-    mod.base.impl = &mod;
-    mod.base.init = template_init;
-    mod.base.start = template_start;
-    mod.base.get_comm_streams = template_get_streams;
-    mod.base.stop = template_stop;
-    mod.base.update = template_update;
+    // template_mod.base.sys will be initialized at this point and any additional loading can be done
+    debug("loading template_module %x", template_mod.base.id);
+    template_mod.base.impl = &template_mod;
+    template_mod.base.init = template_init;
+    template_mod.base.start = template_start;
+    template_mod.base.get_comm_streams = template_get_streams;
+    template_mod.base.stop = template_stop;
+    template_mod.base.update = template_update;
 
     return CODE_SUCCESS;
 }
 
 
-__attribute__((constructor)) static void __register_module() {
-    module_register((module_reg_t){
-        .module = &mod.base,
-    });
-}
-
-
-template_module_t mod = { 
+template_module_t template_mod = { 
     .base = { 
+        debug_name_init("template_module")
         .id = TEMPLATE_MODULE_ID, 
         .load = __module_load,
         .requirements = (module_requirement_t[]) {
@@ -32,3 +26,15 @@ template_module_t mod = {
         }
     } 
 };
+
+
+#ifndef T3_CONFIGURE_ENV
+// registers the module automatically on system startup
+// only use this method if the module is not being loaded dynamically
+// using environment config, otherwise it will be registered twice!
+__attribute__((constructor)) static void __register_module() {
+    module_register((module_reg_t){
+        .module = &template_module_t.base,
+    });
+}
+#endif

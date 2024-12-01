@@ -12,7 +12,7 @@ typedef struct {
     unsigned int remainder;
 } divmodu32_result_t;
 
-#ifdef HAL_CAPS_MATH
+#if HAL_CAPS(MATH)
 
 // uint32_t hal_div_u32u32(uint32_t a, uint32_t b);
 

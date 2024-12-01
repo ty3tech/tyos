@@ -3,6 +3,9 @@
 #include "t3/gui/drawing.h"
 
 
+#if OS_CAPS(IC_DISPLAYS)
+
+
 static bool __display_caps_false(display_t *self) {
     return false;
 }
@@ -78,47 +81,42 @@ static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *disp
     return frame_buf_from_display(frame_buf, display);
 }
 
+#if CAPS(IO, SPI)
 void display_init_spi4(display_t *self, display_driver_t *driver, 
-    spi_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t *params) {
-    if (params == NULL) {
-        display_init_params_t _params = {0};
-        params = &_params;
-    }
+    spi_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t params) {
+    params.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
+    params.bus_params.impl = spi;
 
-    params->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
-    params->bus_params.impl = spi;
-
-    if (params->bus_params.pins == NULL) {
-        params->bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
-        params->bus_params.pins[DBUS_PINS_SPI4_CS] = spi->cs;
-        params->bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
-        params->bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
+    if (params.bus_params.pins == NULL) {
+        params.bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
+        params.bus_params.pins[DBUS_PINS_SPI4_CS] = spi->cs;
+        params.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
+        params.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
     }
 
     display_init(self, driver, params);
 }
+#endif
 
+#if CAPS(IO, I2C)
 void display_init_i2c(display_t *self, display_driver_t *driver, 
-    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t *params) {
-    if (params == NULL) {
-        display_init_params_t _params = {0};
-        params = &_params;
-    }
+    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t params) {
 
-    params->bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
-    params->bus_params.impl = i2c_dev;
+    params.bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
+    params.bus_params.impl = i2c_dev;
 
     if (rst != NULL) {
-        if (params->bus_params.pins == NULL) {
-            params->bus_params.pins = (io_pin_t*[DBUS_PINS_I2C_COUNT]){0};
-            params->bus_params.pins[DBUS_PINS_RST] = rst;
+        if (params.bus_params.pins == NULL) {
+            params.bus_params.pins = (io_pin_t*[DBUS_PINS_I2C_COUNT]){0};
+            params.bus_params.pins[DBUS_PINS_RST] = rst;
         }
     }
 
     display_init(self, driver, params);
 }
+#endif
 
-void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params) {
+void display_init(display_t *self, display_driver_t *driver, display_init_params_t params) {
     self->driver = driver;
     self->impl = NULL;
 
@@ -147,25 +145,23 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
     self->win.xstart = (driver->width - self->width) / 2;
     self->win.ystart = (driver->height - self->height) / 2;
 
-    if (params != NULL) {
-        self->impl = params->display_impl;
-        self->rotation = params->rotation;
+    self->impl = params.display_impl;
+    self->rotation = params.rotation;
 
-        if (params->create_frame_buf != NULL) {
-            self->create_frame_buf = params->create_frame_buf;
-        }
-        if (params->set_rotation != NULL) {
-            self->can_rotate = __display_caps_true;
-            self->set_rotation = params->set_rotation;
-        }
-        if (params->set_backlight != NULL) {
-            self->can_set_backlight = __display_caps_true;
-            self->set_backlight = params->set_backlight;
-        }
-        if (params->resolution != NULL) {
-            self->width = params->resolution->width;
-            self->height = params->resolution->height;
-        }
+    if (params.create_frame_buf != NULL) {
+        self->create_frame_buf = params.create_frame_buf;
+    }
+    if (params.set_rotation != NULL) {
+        self->can_rotate = __display_caps_true;
+        self->set_rotation = params.set_rotation;
+    }
+    if (params.set_backlight != NULL) {
+        self->can_set_backlight = __display_caps_true;
+        self->set_backlight = params.set_backlight;
+    }
+    if (params.resolution != NULL) {
+        self->width = params.resolution->width;
+        self->height = params.resolution->height;
     }
 
     // TODO: set tl instead of using self->win.xstart/ystart?
@@ -180,29 +176,27 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
             display_draw_px, display_fill_rect);
     self->surface.impl = self;
 
-    display_bus_init(&self->bus, driver, params == NULL ? NULL : &params->bus_params);
+    display_bus_init(&self->bus, driver, &params.bus_params);
     self->reset(self);
 
     byte_t *init_args = NULL;
     bool free_args = false;
 
-    if (params != NULL) {
-        // get init args as close to the init call as possible in case
-        // something affects the outcome of them earlier in the function
-        if (params->get_init_args != NULL) {
-            init_args = params->get_init_args(self);
-            free_args = true;
-        }
+    // get init args as close to the init call as possible in case
+    // something affects the outcome of them earlier in the function
+    if (params.get_init_args != NULL) {
+        init_args = params.get_init_args(self);
+        free_args = true;
+    }
 
-        if (init_args == NULL) {
-            init_args = params->init_args;
-        }
+    if (init_args == NULL) {
+        init_args = params.init_args;
     }
     
     display_bus_run_seq(&self->bus, driver->init_seq, init_args);
 
     if (init_args != NULL && free_args) {
-        mem.try_free(init_args);
+        mem->try_free(init_args);
         init_args = NULL;
     }
 }
@@ -216,7 +210,7 @@ static len_t __buf_len;
 static len_t __px_cnt;
 static len_t __bits_per_px;
 static dim_t __total_px;
-static pt1_t __px_offset;
+// static pt1_t __px_offset;
 
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
     display_t *self = surface->impl;
@@ -233,7 +227,7 @@ code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t col
         // need to be adjusted and a parameter will need to be set to indicate
         // the order of bits, i.e. COL_PAGE vs ROW_PAGE
         divmodu32_result_t divmod = divmodu32(y, 8);
-        pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
+        // pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
 
         // TODO: SPI ssd1309 driver doesn't support read, so we have no way
         // to know the color data here...
@@ -298,11 +292,12 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
         byte_t px_data = 0;
         pt1_t bit = 0, bit_start = 0, bit_end = 0;
 
-        pt1_t buf_index, y_start_index, x_start_index, bx, by;
+        pt1_t bx, by;
+        // pt1_t buf_index, y_start_index, x_start_index;
 
         for (bx = x; bx < (x + w); bx++) {
             for (by = ybyte_start; by <= ybyte_end; by++) {
-                buf_index = (bx * (self->height / 8)) + by;
+                // buf_index = (bx * (self->height / 8)) + by;
 
                 bit_start = by == ybyte_start ? ybit_start : 0;
                 bit_end = by == ybyte_end ? ybit_end : 8;
@@ -390,3 +385,5 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
 void display_dispose(display_t *self) {
     
 }
+
+#endif

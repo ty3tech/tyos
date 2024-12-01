@@ -1,0 +1,83 @@
+#pragma once
+
+
+#include "t3/core.h"
+#include "t3/cli.h"
+#include "t3/log.h"
+#include "t3/hal/log.h"
+#include "t3/hal/stream.h"
+#include "t3/core/events.h"
+#include "t3/containers/stack.h"
+#include "t3/hal/io.h"
+
+
+#if OS_CAPS(CORE_LOG)
+
+#if OS_CAPS(CORE_TIME)
+#include "t3/core/time.h"
+#endif
+
+
+__decl_initializer__(logging);
+__decl_initializer__(hal_logging);
+
+#define DEF_LOG_SEVERITY LOG_VERBOSE
+#define BIN_DEF_SPACE_CHAR '|'
+
+
+
+typedef struct {
+    log_severity_t threshold;
+    bool print_severity;
+    bool print_tag;
+    bool print_source;
+    bool panic_on_fatal;
+    void *source;
+    char *source_name;
+    char *prefix;
+    char *tag;
+    cli_writer_t *cli;
+    bool use_shared_buffer;
+#if OS_CAPS(CORE_TIME)
+    bool print_timestamp;
+    stopwatch_t *clock;
+#endif
+} log_writer_create_args_t;
+
+#if OS_CAPS(CORE_TIME)
+#define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false}
+#else
+#define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false, false, NULL}
+#endif
+
+ilog_writer_t *def_log();
+
+void log_writer_init(ilog_writer_t *log, log_writer_create_args_t *args);
+const char *log_get_severity_tag(log_severity_t severity);
+void log_indent(log_config_t *config, short indent_by);
+void log_indent_to(log_config_t *config, short indent_to);
+void indent(short indent_by);
+void indent_to(short indent_to);
+void log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
+void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+void log_heading(log_config_t *config, cli_heading_t *heading, char *format, va_list valist);
+void heading1(char *msg, ...);
+void log_header1(log_config_t *config, char *msg, ...);
+void heading2(char *msg, ...);
+void log_heading2(log_config_t *config, char *msg, ...);
+void heading3(char *msg, ...);
+void log_heading3(log_config_t *config, char *msg, ...);
+void log_debug(log_config_t *config, char *msg, ...);
+void log_verbose(log_config_t *log, char *msg, ...);
+void verbose(char *msg, ...);
+void log_info(log_config_t *config, char *msg, ...);
+void log_warn(log_config_t *config, char *msg, ...);
+code_t log_error(log_config_t *config, code_t code, char *msg, ...);
+code_t log_fatal(log_config_t *config, code_t code, char *msg, ...);
+void log_markdown(icli_log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
+void log_markdownv(icli_log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+
+char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order);
+char *bin8(char b);
+
+#endif

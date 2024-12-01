@@ -1,12 +1,12 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 #include "t3/io/pins.h"
 #include "t3/hal/irq.h"
 
 
-#ifdef HAL_CAPS_IRQ
+#if HAL_CAPS(IRQ)
 
 #ifndef irq_mask_tr
 typedef unsigned int irq_mask_t;

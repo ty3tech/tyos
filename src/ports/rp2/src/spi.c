@@ -5,7 +5,7 @@
 #include "t3/io/board.h"
 #include "t3/hal/serial.h"
 #include "t3/hal/stream.h"
-#include "t3/stream.h"
+#include "t3/core/stream.h"
 #include "t3/io/irq.h"
 
 #define IO_SPI_NO_INSTANCE 0xff
@@ -127,12 +127,12 @@ byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsign
     unsigned int total = 0;
 
     if (buf == NULL) {
-        buf = talloc(sizeof(byte_t) * SPI_STREAM_BUF_SIZE);
+        buf = mem->alloc(sizeof(byte_t) * SPI_STREAM_BUF_SIZE);
     }
 
     bytes_t *data_out = (bytes_t*)self->stream.output;
     if (data_out->size != buf_len) {
-        bytes_realloc(data_out, buf_len);
+        bytes_resize(data_out, buf_len);
     }
 
     while (spi_is_readable(inst)) {
@@ -141,7 +141,7 @@ byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsign
             if (total >= buf_len) {
                 if (auto_resize) {
                     buf_len += SPI_STREAM_BUF_SIZE;
-                    buf = trealloc(buf, buf_len + SPI_STREAM_BUF_SIZE);
+                    buf = mem->realloc(buf, buf_len + SPI_STREAM_BUF_SIZE);
                 } else {
                     break;
                 }
@@ -214,7 +214,7 @@ void __spi_irq_rx_handler(spi_t *self) {
         bytes_t rxdata = { data, size };
         event_manager_emit(&self->irq->events, &IRQ_EVENT_RX, self, &rxdata);
         // event_emit(&self->irq_rx.on_trigger, &self->irq_rx, &rxdata);
-        tfree(data);
+        mem->free(data);
     }
 }
 

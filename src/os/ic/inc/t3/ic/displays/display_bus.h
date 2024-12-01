@@ -2,10 +2,13 @@
 
 
 #include "t3/ic/displays/core.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
 #include "t3/io/i2c.h"
+
+
+#if OS_CAPS(IC_DISPLAYS)
 
 
 typedef enum {
@@ -207,3 +210,4 @@ code_t display_bus_write_data(display_bus_t *self, void *data, len_t len);
 code_t display_bus_reset(display_bus_t *self);
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args);
 
+#endif

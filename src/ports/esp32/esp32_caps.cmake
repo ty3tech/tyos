@@ -1,0 +1,67 @@
+beginsection("ESP32_CAPS")
+
+
+t3_add_board_specs(
+    HAL_TICKS_PER_SEC=100
+)
+
+t3_add_hw_caps(
+    # HAL_CAPS_ADC
+    # HAL_CAPS_AES
+    # HAL_CAPS_DAC
+    # HAL_CAPS_DMA
+    GPIO
+    # HAL_CAPS_I2C
+    # HAL_CAPS_IRQ
+    # HAL_CAPS_MATH
+    # HAL_CAPS_PWM_OUT
+    # HAL_CAPS_PWM_IN
+    # HAL_CAPS_PWR
+    # HAL_CAPS_PWR_EX
+    # HAL_CAPS_RAND
+    # HAL_CAPS_SPI
+    TIME
+    # HAL_CAPS_UART
+    # HAL_CAPS_NET_WIFI
+    # HAL_CAPS_NET_BLE
+)
+
+# t3_add_mods(
+#     # //** T3 CORE MODULES **/
+#     OS_CAPS_CORE_EVENTS
+#     OS_CAPS_CORE_LOG
+#     OS_CAPS_CORE_MATH
+#     OS_CAPS_CORE_PLOT
+#     OS_CAPS_CORE_RAND
+#     OS_CAPS_CORE_TIME
+#     OS_CAPS_CORE_RAND
+    
+#     # //** T3 IO MODULES **/
+#     OS_CAPS_IO_GPIO
+#     OS_CAPS_IO_ADC
+#     OS_CAPS_IO_SPI
+#     OS_CAPS_IO_CONTROLS
+#     OS_CAPS_IO_LCD
+#     OS_CAPS_IO_MCP3200
+#     OS_CAPS_IO_PEAK_DETECT
+#     OS_CAPS_IO_PWM
+#     OS_CAPS_IO_SNx4595
+
+#     # //** T3 AUDIO MODULES **/
+#     OS_CAPS_AUDIO_EFFECTS
+#     OS_CAPS_AUDIO_FREQ_MON
+#     OS_CAPS_AUDIO_MUSIC
+#     OS_CAPS_AUDIO_PLAYBACK
+#     OS_CAPS_AUDIO_SN74689
+#     OS_CAPS_AUDIO_SONG
+#     OS_CAPS_AUDIO_SOUND
+#     OS_CAPS_AUDIO_SPECTRUM
+#     OS_CAPS_AUDIO_PEAK_DETECT
+    
+#     OS_CAPS_NET_WIFI
+#     OS_CAPS_NET_BLE
+# )
+
+
+
+endsection()

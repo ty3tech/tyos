@@ -1,5 +1,5 @@
 #include "t3/avr/board.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 void hal_board_init(board_t *self) {

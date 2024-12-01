@@ -1,12 +1,20 @@
-#if OS_CAPS_IO_SPI
 
 #include "t3/io/spi.h"
 #include "t3/hal/spi.h"
 
-#ifdef HAL_CAPS_SPI
+#if OS_CAPS(IO_SPI)
 
 #define IO_SPI_NO_INSTANCE 0xff
 
+
+WEAK void hal_spi_default_config(spi_config_t *config) {
+    config->mode = SPI_MODE_MASTER;
+    config->baudrate = SPI_DEF_BAUDRATE;
+    config->bitorder = BIT_ORDER_MSB;
+    config->data_bits = SERIAL_DATABITS_8;
+    config->phase = SPI_PHASE_0;
+    config->polarity = SPI_POLARITY_0;
+}
 
 void spi_default_config(spi_config_t *config) {
     hal_spi_default_config(config);
@@ -25,7 +33,7 @@ void spi_validate_config(spi_config_t *config) {
 
 //**** BUS FUNCTIONS ****//
 spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
-    spi_t *self = talloc(sizeof(spi_t)); 
+    spi_t *self = mem->alloc(sizeof(spi_t)); 
     spi_default_config(&self->config);
     spi_activate(self, sck, mosi, miso, cs);
     return self;
@@ -75,13 +83,12 @@ int spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t le
 }
 
 int spi_write(spi_t *self, uint8_t *buf, size_t len) {
-    hal_spi_write(self, buf, len);
+    return hal_spi_write(self, buf, len);
+
 }
 
 void spi_dispose(spi_t *self) {
     hal_spi_deinit(self);
 }
-
-#endif
 
 #endif

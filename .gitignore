@@ -3,17 +3,26 @@ lib/stftbx
 lib/stk
 .venv
 __pycache__
+*.egg-info
 # sdk
 svd
 example
 picotool
+src/ports/esp32/data
+src/ports/esp32/sdk_tools
+src/ports/esp32/compilers
+.vscode_idf
+.vscode/.espidf.peripherals.state.json
+caps.out.yaml
 
 # generated files
-config_generated.h.in
+cmake/__generated
+tools/cmake/__generated
 src/common/ext/t3/config.h
 src/common/inc/config_generated.h
 data/templates/config.h
-__bak
+**/__bak
+.logs
 
 # Prerequisites
 *.d

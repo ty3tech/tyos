@@ -19,8 +19,8 @@ async_when_pending_worker_t *log_write_worker = NULL;
 static void __dispose_worker_data(async_when_pending_worker_t *worker) {
     if (worker->user_data != NULL) {
         log_write_worker_data_t *worker_data = worker->user_data;
-        tfree(worker_data->msg);
-        tfree(worker_data);
+        mem->free(worker_data->msg);
+        mem->free(worker_data);
         worker->user_data = NULL;
     }
     worker->work_pending = false;
@@ -41,7 +41,7 @@ static void log_do_write(async_context_t *context, async_when_pending_worker_t *
 }
 
 static async_when_pending_worker_t *__create_async_worker() {
-    async_when_pending_worker_t *worker = talloc(sizeof(async_when_pending_worker_t));
+    async_when_pending_worker_t *worker = mem->alloc(sizeof(async_when_pending_worker_t));
     worker->work_pending = false;
     worker->user_data = NULL;
     worker->next = NULL;
@@ -70,7 +70,8 @@ void hal_log_init(log_writer_t *log) {
     }
 }
 
-code_t hal_log_write(log_writer_t *log) {
+// TODO: this was a previous attempt at safe async logging, but not sure if it ever worked or is needed anymore
+code_t __hal_log_write(log_writer_t *log, char *msg, log_severity_t sev) {
     if (log_async_context == NULL) {
 #if DEBUG
         panic("log_async_context is NULL, must call hal_log_init first");
@@ -102,10 +103,10 @@ code_t hal_log_write(log_writer_t *log) {
 
     __dispose_worker_data(worker);
 
-    log_write_worker_data_t *worker_data = talloc(sizeof(log_write_worker_data_t));
+    log_write_worker_data_t *worker_data = mem->alloc(sizeof(log_write_worker_data_t));
     worker_data->log = log;
     size_t len = strlen(log->write_buffer); 
-    worker_data->msg = talloc(sizeof(char) * (len + 1)); //include null terminator
+    worker_data->msg = mem->alloc(sizeof(char) * (len + 1)); //include null terminator
     strncpy(worker_data->msg, log->write_buffer, len);
     worker_data->msg[len] = '\0';
 

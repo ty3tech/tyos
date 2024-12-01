@@ -40,7 +40,7 @@ void hashtable_reset(hashtable_t *self) {
 
 hashtable_t *hashtable_create(uint32_t sizehint, size_t keysize, uint32_t(*hfunc)(), 
     hashtable_key_comparer_t cfunc, unsigned int flags) {
-    hashtable_t *self = talloc(sizeof(hashtable_t));
+    hashtable_t *self = mem->alloc(sizeof(hashtable_t));
     self->impl = NULL;
     hashtable_init(self, sizehint, keysize, hfunc, cfunc, flags);
     return self;
@@ -127,10 +127,10 @@ int hashtable_clear(hashtable_t *self, bool free_keys, bool free_values, bool fr
                     hashit_delete(self->impl, key);
 
                     if (free_keys) {
-                        tfree(key);
+                        mem->free(key);
                     } 
                     if (free_values && value != NULL) {
-                        tfree(value);
+                        mem->free(value);
                     }
                 }
             }
@@ -165,7 +165,7 @@ void **hashtable_values(hashtable_t *self, len_t *out_count) {
 
 // enumerator_t *hashtable_enumerate(hashtable_t *self) {
 //     // TODO: Implement this
-//     enumerator_t *enm = talloc(sizeof(enumerator_t));
+//     enumerator_t *enm = mem->alloc(sizeof(enumerator_t));
 //     enm->current = NULL;
 //     return enm;
 // }

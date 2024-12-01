@@ -2,10 +2,13 @@
 
 #include "t3/core.h"
 #include "t3/sys/core.h"
-#include "t3/stream.h"
+#include "t3/core/stream.h"
 #include "t3/containers/array.h"
 #include "t3/nullable.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
+
+
+#if OS_CAPS(SYS_MODULES)
 
 
 typedef unsigned int mod_id_t;
@@ -13,6 +16,7 @@ typedef unsigned int mod_id_t;
 typedef enum {
     MOD_STATE_UNLOADED,
     MOD_STATE_INITIALIZED,
+    MOD_STATE_IDLE,
     MOD_STATE_RUNNING,
     MOD_STATE_PAUSED,
     MOD_STATE_HALTED,
@@ -36,22 +40,24 @@ typedef struct __module_requirement {
     struct __module_requirement *sub_reqs;
 } module_requirement_t;
 
-typed_array_def(module_requirement)
+typed_array_def(module_requirement, module_requirement)
 
 typedef struct {
     id32_t req_id;
     inst_num_t *values;
 } module_init_param_t;
 
-typed_array_def(module_init_param)
+typed_array_def(module_init_param, module_init_param)
 
 
 typedef struct __module_reg {
+    module_init_param_t init_params;
     struct __module *module;
     nullable_int8_t requested_core;
+#if OS_CAPS(CORE_TIME)
     nullable_ticks_t init_delay;
     nullable_ticks_t start_delay;
-    module_init_param_t init_params;
+#endif
 } module_reg_t;
 
 
@@ -84,3 +90,5 @@ code_t module_stop(module_t *self);
 code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv);
 
 module_init_param_t *array_get_mod_init_param(array_t *self, index_t index);
+
+#endif

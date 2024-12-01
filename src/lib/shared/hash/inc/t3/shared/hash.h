@@ -3,7 +3,7 @@
 // https://git.launchpad.net/hashit
 
 
-#include "common.h"
+#include "t3_common.h"
 #include "t3/lib/common/hash_common.h"
 #include CFG_USR_IMPL_HASHTABLE_INC
 

@@ -1,5 +1,9 @@
 #include "t3/gui/ascii_font.h"
 
+
+#if OS_CAPS(GUI_ASCII_FONTS)
+
+
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
 
 
@@ -33,7 +37,7 @@ code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, p
 
 code_t ascii_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char *text, 
     color_t color, color_t *bg_color, uint8_t font_size, size2_t *out_size) {
-    ascii_font_t *self = (ascii_font_t *) font->impl;
+    // ascii_font_t *self = (ascii_font_t *) font->impl;
     uint8_t cursor_x, cursor_y;
     uint16_t textsize, i;
     cursor_x = x, cursor_y = y;
@@ -70,7 +74,7 @@ code_t ascii_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, p
 
 size2_t ascii_font_measure_text(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size) {
-    ascii_font_t *self = (ascii_font_t *) font->impl;
+    // ascii_font_t *self = (ascii_font_t *) font->impl;
     uint8_t cursor_x, cursor_y;
     uint16_t textsize, i;
     cursor_x = x, cursor_y = y;
@@ -104,3 +108,5 @@ size2_t ascii_font_measure_text(struct __font *font, drawing_surface_t *surface,
     size.height = (cursor_y + (font_size * 7 + 3)) - y;
     return size;
 }
+
+#endif

@@ -1,6 +1,9 @@
 #include "t3/sys/messages/error.h"
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         SFIELD("req_msg_id", DATATYPE_UINT32, sizeof(syscomm_msg_id_t)),
@@ -30,9 +33,9 @@ static serialized_fields_t *__get_fields(void *impl) {
 
 static void *__clone(void *obj, bool deep) {
     syscomm_msg_error_t *self = (syscomm_msg_error_t *)obj;
-    syscomm_msg_error_t *clone = mem.alloc(sizeof(syscomm_msg_error_t));
+    syscomm_msg_error_t *clone = mem->alloc(sizeof(syscomm_msg_error_t));
     *clone = *self;
-    clone->error_msg = mem.strdup(self->error_msg);
+    clone->error_msg = mem->strdup(self->error_msg);
 
     if (deep) {
         // deep copy
@@ -79,7 +82,7 @@ static void __syscomm_msg_reg(void*) {
 STARTUP_TASK(__syscomm_msg_reg, 250, NULL)
 
 syscomm_msg_error_t *syscomm_msg_error_req_create(syscomm_msg_id_t req_msg_id, code_t error_code, char *error_msg) {
-    syscomm_msg_error_t *self = talloc(sizeof(syscomm_msg_error_t));
+    syscomm_msg_error_t *self = mem->alloc(sizeof(syscomm_msg_error_t));
     syscomm_msg_error_req_init(self, req_msg_id, error_code, error_msg);
     self->base.was_allocated = true;
     return self;
@@ -91,3 +94,5 @@ void syscomm_msg_error_req_init(syscomm_msg_error_t *self, syscomm_msg_id_t req_
     self->error_code = error_code;
     self->error_msg = error_msg;
 }
+
+#endif

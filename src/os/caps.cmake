@@ -7,7 +7,39 @@ macro(oscap cap_name)
     set(OS_CAPS_${cap_name} ${ARGN})
 endmacro()
 
-# HAL_CAPS are hardware capabilities that exist on the target board or hardware
+
+# HW_CAPS are hardware capabilities that exist on the target board or hardware
+# defining a HW_CAP only specifies the capability, not the implementation
+# HAL_CAPS normally require their corresponding HW_CAPS to exist
+set_property(GLOBAL PROPERTY HW_CAPS
+    HW_CAPS_ADC
+    HW_CAPS_DAC
+    HW_CAPS_AES
+    HW_CAPS_DIVIDER
+    HW_CAPS_DAC
+    HW_CAPS_DMA
+    HW_CAPS_DMA_EX
+    HW_CAPS_GPIO
+    HW_CAPS_I2C
+    HW_CAPS_I2C_EX
+    HW_CAPS_IRQ
+    HW_CAPS_MATH
+    HW_CAPS_PIO
+    HW_CAPS_PWM_OUT
+    HW_CAPS_PWM_IN
+    HW_CAPS_PWR
+    HW_CAPS_PWR_EX
+    HW_CAPS_RAND
+    HW_CAPS_SPI
+    HW_CAPS_TIME
+    HW_CAPS_UART
+    HW_CAPS_WIFI
+    HW_CAPS_BLE
+)
+
+
+# HAL_CAPS expose the hardware access layer in the build and are usually 1:1 with HW_CAPS
+# the corresponding HW_CAPS must exist for the HAL_CAP to be enabled
 # defining a HAL_CAP only specifies the capability, not the implementation
 # some OS_CAPS may require certain HAL_CAPS to be enabled
 set_property(GLOBAL PROPERTY HAL_CAPS
@@ -24,7 +56,8 @@ set_property(GLOBAL PROPERTY HAL_CAPS
     HAL_CAPS_IRQ
     HAL_CAPS_MATH
     HAL_CAPS_PIO
-    HAL_CAPS_PWM
+    HAL_CAPS_PWM_OUT
+    HAL_CAPS_PWM_IN
     HAL_CAPS_PWR
     HAL_CAPS_PWR_EX
     HAL_CAPS_RAND
@@ -58,7 +91,7 @@ set_property(GLOBAL PROPERTY OS_CAPS
     OS_CAPS_CORE_TIME
 
     # //** T3 IO MODULES **/
-    OS_CAPS_IO_PINS
+    OS_CAPS_IO_GPIO
     OS_CAPS_IO_ADC
     OS_CAPS_IO_SPI
     OS_CAPS_IO_CONTROLS
@@ -78,7 +111,12 @@ set_property(GLOBAL PROPERTY OS_CAPS
     OS_CAPS_AUDIO_SOUND
     OS_CAPS_AUDIO_SPECTRUM
 
-    OS_CAPS_NET_WIFI
+    # //** T3 NET MODULES **/
+    OS_CAPS_NET_TCP
+    OS_CAPS_NET_HTTP
+    OS_CAPS_NET_WIFI_CLIENT
+    OS_CAPS_NET_WIFI_SERVER
+    OS_CAPS_NET_WIFI_AP
     OS_CAPS_NET_BLE
 )
 

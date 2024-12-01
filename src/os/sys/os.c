@@ -1,5 +1,6 @@
 #include "t3/core.h"
-#include "t3/log.h"
+#include "t3/core/mem.h"
+#include "t3/core/log.h"
 #include "t3/sys/os.h"
 #include "t3/io/cpu.h"
 #include "t3/sys/modules.h"
@@ -7,20 +8,30 @@
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
 #include "t3/containers/linklist.h"
-#include "t3/containers/arraylist.h"
+#include "t3/containers/pool.h"
+
+
+#if OS_CAPS(SYS_MAIN)
+
+
+
 
 
 struct __sys sys;
 proc_t main_proc;
+#if OS_CAPS(SYS_THREAD)
 thread_t *main_thread;
+#endif
 jmp_t ex_main;
+static queue_t __event_queue;
+static pool_t __event_pool;
 
 static void __exec_timed_funcs(frame_t frame);
 static void __exec_frame_funcs(frame_t frame);
+static void __process_queued_events();
 
 
 void os_switch_context(inst_num_t core_num) {
-
 }
 
 ticks_t get_ticks() {
@@ -48,6 +59,7 @@ static void __os_begin_frame() {
 
     __exec_frame_funcs(sys.clk.cur_frame);
     __exec_timed_funcs(sys.clk.cur_frame);
+    __process_queued_events();
 }
 
 static void __os_end_frame() {
@@ -56,11 +68,11 @@ static void __os_end_frame() {
 #endif
 
 #if OS_LOG_FRAMES
-    if (def_log.log_counter > 0) {
+    if (def_log().log_counter > 0) {
         indent(-1);
         debug("[------------------ END FRAME %u ------------------]\r\n", sys.clk.cur_frame);
 
-        def_log.log_counter = 0;
+        def_log().log_counter = 0;
     }
 #endif
 }
@@ -68,8 +80,6 @@ static void __os_end_frame() {
 
 
 static void __os_update() {
-    static uint8_t i;
-    
     if (sys.state == OS_STATE_PAUSED) {
         nop();
     } else if (sys.state == OS_STATE_SLEEPING) {
@@ -87,6 +97,8 @@ static void __os_update() {
 #if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
 #endif  
+
+        try(hal_sys_update());
         update_loaded_modules();
 
         __os_end_frame();
@@ -106,24 +118,12 @@ static code_t __sys_proc_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
-__initializer__(logging,
-    __initialize__(atomic_ops);
-    __initialize__(hal_logging);
-    log_init(&def_log, true, &sys.clk, NULL);
+#if OS_CAPS(CORE_LOG)
+__initializer__(sys,
+    __initialize__(mem);
+    __initialize__(logging);
 )
-
-// __attribute__((constructor))
-// void init_logging() {
-// #if OS_CAPS_CORE_LOG
-//     hal_init_logging();
-//     log_init(true, &sys.clk, NULL);
-// #if OS_LOG_FRAMES
-//     event_subscribe(&def_log.on_before_write, &__on_log_write);
-// #endif
-// #endif
-//     debug("logging initialized");
-// }
-// STARTUP_TASK(__init_logging, 1);
+#endif
 
 
 typedef struct {
@@ -138,14 +138,19 @@ static int __startup_task_count = 0;
 
 void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
     if (__startup_tasks == NULL) {
-        __startup_tasks = linklist_create(16, true);
+        __startup_tasks = alloc_std.alloc(sizeof(linklist_t));
+        linklist_create_args_t args = LINKLIST_CREATE_ARGS_DEF();
+        debug_name_set(&args, "startup_tasks");
+        args.init_capacity = 16;
+        args.mem = &alloc_std;
+        linklist_init(__startup_tasks, &args);
         if (__startup_tasks == NULL) {
             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
             return;
         }
     }
 
-    startup_task_t *task_entry = mem.alloc(sizeof(startup_task_t));
+    startup_task_t *task_entry = __startup_tasks->base.mem->alloc(sizeof(startup_task_t));
     if (task_entry == NULL) {
         raise_error_msg("failed to allocate memory for startup task");
         return;
@@ -180,36 +185,43 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
 }
 
 static void __run_startup_tasks() {
-    int i = 0;
-    linked_item_t *item = __startup_tasks->head;
-    while (item != NULL) {
-        startup_task_t *task = (startup_task_t *)item->base.value;
-        if (task == NULL) {
-            break;
+    if (__startup_tasks != NULL) {
+        int i = 0;
+        linked_item_t *item = __startup_tasks->head;
+        while (item != NULL) {
+            startup_task_t *task = (startup_task_t *)item->base.value;
+            if (task == NULL) {
+                break;
+            }
+            debug("executing startup task %i '%s' addr %p with priority %d", 
+                i, task->name, task->task, task->priority);
+            task->task(task->args);
+            item = item->next;
+            __startup_tasks->base.mem->free(task);
+            i++;
         }
-        // debug("executing startup task %i '%s' addr %p with priority %d", 
-        //     i, task->name, task->task, task->priority);
-        task->task(task->args);
-        item = item->next;
-        mem.free(task);
-        i++;
+
+        linklist_dispose(__startup_tasks);
+        __startup_tasks = NULL;
+
+        debug("startup tasks completed, executed %i", i);
+    } else {
+        debug("no startup tasks to run");
     }
-
-    linklist_dispose(__startup_tasks);
-    __startup_tasks = NULL;
-
-    // debug("startup tasks completed, executed %i", i);
 }
 
-code_t os_init(proc_handler_t main_exit) {
+code_t os_init() {
     __run_startup_tasks();
     
     // init memory tracking
     mem_update_frame(0);
 
-    code_t result = CODE_SUCCESS;
     sys.state = OS_STATE_STARTING;
+#ifdef SYSENV
     sys.id = SYSENV;
+#else
+    sys.id = 0x0;
+#endif
 
     main_proc.id = MAIN_PROC_ID;
     main_proc.impl = NULL;
@@ -230,11 +242,23 @@ code_t os_init(proc_handler_t main_exit) {
 #endif
 
     stopwatch_init(&sys.clk, TIME_PREC_S, true);
-
-#if CFG(SYSTICK_ENABLED)
-    debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
-    hal_systick_enable(__os_update, to_ticks(CFG_SYS_UPDATE_INTERVAL_MS, TIME_PREC_MS));
-#endif
+    
+    queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
+    debug_name_set(&queue_args, "os_event_queue");
+    queue_args.init_capacity = 16;
+    log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    queue_args.log_config = &queue_log_config;
+    event_queue_init(&__event_queue, &queue_args);
+    
+    pool_create_args_t pool_args = TYPED_POOL_CREATE_ARGS_DEF(queued_event_t);
+    // pool_args.item_type = (container_item_type_t){DATATYPE_OBJECT, sizeof(queued_event_t)};
+    debug_name_set(&pool_args, "os_event_pool");
+    pool_args.auto_expand = true;
+    pool_args.init_capacity = 16;
+    pool_args.item_init.prealloc = true;
+    pool_args.preserve_returned_values = true;
+    pool_args.log_config = &queue_log_config;
+    event_pool_init(&__event_pool, &pool_args);
 
     debug("initializing board");
     sys.board = board_create();
@@ -252,7 +276,10 @@ code_t os_init(proc_handler_t main_exit) {
 
     sys.state = OS_STATE_RUNNING;
 
-#if !CFG(SYSTICK_ENABLED)
+#if CFG(SYSTICK_ENABLED)
+    debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
+    hal_sys_tick_register(__os_update, to_ticks(CFG_SYS_UPDATE_INTERVAL_MS, TIME_PREC_MS));
+#else
     while (sys.state < OS_STATE_STOPPING) {
         __os_update();
 
@@ -268,62 +295,134 @@ code_t os_init(proc_handler_t main_exit) {
 
 
 //======== ERROR HANDLING ========//
-__attribute__((weak)) code_t handle_code(code_t code) {
-    if (code != CODE_SUCCESS) {
-        // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
-        error(code, "received non-success code: %i", code);
-        raise_error_msgf("receive non-success code: %i", code);
+// __attribute__((weak)) code_t handle_code(code_t code) {
+//     if (code != CODE_SUCCESS) {
+//         // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
+//         error(code, "received non-success code: %i", code);
+//         raise_error_msgf("receive non-success code: %i", code);
+//     }
+//     return code;
+// }
+
+// static int __catch(jmp_buf jmp) {
+//     code_t r = setjmp(jmp);
+
+//     if (r != CODE_SUCCESS) {
+// #if ALLOW_EXCEPTIONS
+//         fatal(r, "fatal exception caught: code=%i, process allowed to continue", r);
+//         return r;
+// #else
+//         ticks_t start = get_ticks();
+//         ticks_t now = start + 1001;
+//         while (1) {
+//             if (now - start > 1000) {
+//                 fatal(r, "fatal exception caught: code=%i, process will not continue", r);
+//                 start = now;
+//             }
+//             nop();
+//             now = get_ticks();
+//         }
+// #endif
+//     } else {
+//         return r;
+//     }
+// }
+
+// __attribute__((weak)) bool try(code_t code) {
+//     return try_catch(&__catch, code);
+// }
+
+// __attribute__((weak)) bool try_catch(ex_handler_t catch, code_t code) {
+//     if (catch(ex_main) == 0) {
+//         if (code < CODE_SUCCESS) {
+//             // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
+//             // error(code, "received non-success code: %i", code);
+//             longjmp(ex_main, code);
+//             return false;
+//         } else if (code > CODE_SUCCESS) {
+//             info("received non-failure code: %i", code);
+//         }
+//         return true;
+//     } else {
+//         return false;
+//     }
+// }
+
+
+
+
+/********* QUEUED EVENTS *********/
+
+code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_handler_t dispose_callback) {
+    validate(event != NULL);
+
+    queued_event_t *qe = event_pool_take(&__event_pool);
+    if (qe == NULL) {
+        return error(CODE_NULL_REF, "failed to find queued_event in pool");
     }
-    return code;
+
+    qe->event = event;
+    qe->sender = sender;
+    qe->args = args;
+    qe->state = state;
+    qe->dispose_callback = dispose_callback;
+
+    if_not_try(event_queue_enqueue(&__event_queue, qe)) {
+        return error(_os_code, "failed to enqueue event");
+    } 
+
+    debug("enqueued_event %p with event %p", qe, event);
+    return CODE_SUCCESS;
 }
 
-static int __catch(jmp_buf jmp) {
-    code_t r = setjmp(jmp);
+static void __exec_queued_event(queued_event_t *qe) {
+    event_t *event = qe->event;
+    void *sender = qe->sender;
+    void *args = qe->args;
+    void *state = qe->state;
+    event_handler_t dispose_callback = qe->dispose_callback;
 
-    if (r != CODE_SUCCESS) {
-#if ALLOW_EXCEPTIONS
-        fatal(r, "fatal exception caught: code=%i, process allowed to continue", r);
-        return r;
-#else
-        ticks_t start = get_ticks();
-        ticks_t now = start + 1001;
-        while (1) {
-            if (now - start > 1000) {
-                fatal(r, "fatal exception caught: code=%i, process will not continue", r);
-                start = now;
-            }
-            nop();
-            now = get_ticks();
-        }
-#endif
+    qe->event = NULL;
+    qe->sender = NULL;
+    qe->args = NULL;
+    qe->state = NULL;
+    qe->dispose_callback = NULL;
+
+    pool_return(&__event_pool, qe);
+
+    if (event != NULL) {
+        debug("emitting queued event %p with event %p", qe, event);
+        event_emit(event, sender, args);
     } else {
-        return r;
+        error(CODE_INVALID_STATE, "queued event %p has no event", qe);
+    }
+
+    if (dispose_callback != NULL) {
+        dispose_callback(event, sender, args, state);
     }
 }
 
-__attribute__((weak)) bool try(code_t code) {
-    return try_catch(&__catch, code);
-}
+static void __process_queued_events() {
+    int max = __event_queue.count;
+    int i = 0;
+    queued_event_t *qe = NULL;
 
-__attribute__((weak)) bool try_catch(ex_handler_t catch, code_t code) {
-    if (catch(ex_main) == 0) {
-        if (code < CODE_SUCCESS) {
-            // TODO: fatal error handling, break into debugger/loop, analyze stack and registers, etc.
-            // error(code, "received non-success code: %i", code);
-            longjmp(ex_main, code);
-            return false;
-        } else if (code > CODE_SUCCESS) {
-            info("received non-failure code: %i", code);
+    do {
+        qe = event_queue_dequeue(&__event_queue);
+        if (qe != NULL) {
+            __exec_queued_event(qe);
+            i++;
         }
-        return true;
-    } else {
-        return false;
-    }
+    } while (i < max && qe != NULL);
 }
 
 
 
 //======== TIMED_FUNCS ========//
+
+// TODO: revisit these... still necessary? can use hw timers or irq's or anything else for this?
+// can we at least make them more efficient? maybe use a queue or pool or something?
+
 static idgen_t __timed_func_idgen = IDGEN_INIT;
 
 typedef struct __timed_func {
@@ -391,7 +490,7 @@ len_t os_clear_timed_funcs() {
 
     while(func != NULL) {
         next = func->next;
-        tfree(func);
+        mem->free(func);
         func = next;
         count++;
     }
@@ -399,7 +498,7 @@ len_t os_clear_timed_funcs() {
 }
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {
-    timed_func_t *tf = talloc(sizeof(timed_func_t));
+    timed_func_t *tf = mem->alloc(sizeof(timed_func_t));
     tf->id = idgen_next(&__timed_func_idgen);
     tf->func = func;
     tf->target_ticks = sys.clk.ticks + target_ticks;
@@ -422,7 +521,6 @@ code_t os_stop_timed_func(id32_t func_id) {
     }
     
     timed_func_t *tf = __timed_funcs;
-    timed_func_t *prev = NULL;
 
     while (tf != NULL) {
         if (tf->id == func_id) {
@@ -430,10 +528,9 @@ code_t os_stop_timed_func(id32_t func_id) {
                 warn("timed function with id %u not removed", tf->id);
             }
 
-            tfree(tf);
+            mem->free(tf);
             return CODE_SUCCESS;
         } else {
-            prev = tf;
             tf = tf->next;
         }
     }
@@ -443,7 +540,6 @@ code_t os_stop_timed_func(id32_t func_id) {
 
 static void __exec_timed_funcs(frame_t frame) {
     timed_func_t *tf = __timed_funcs;
-    timed_func_t *prev = NULL;
 
     while (tf != NULL) {
         if (tf->target_ticks <= sys.clk.ticks) {
@@ -460,12 +556,11 @@ static void __exec_timed_funcs(frame_t frame) {
             } else {
                 __remove_timed_func(__exec_func);
 
-                tfree(__exec_func);
+                mem->free(__exec_func);
             }
 
             __exec_func = NULL;
         } else {
-            prev = tf;
             tf = tf->next;
         }
     }
@@ -498,7 +593,7 @@ static void __exec_frame_funcs(frame_t frame) {
                 prev->next = ff->next;
             }
 
-            tfree(ff);
+            mem->free(ff);
             ff = prev == NULL ? frame_funcs : prev->next;
         } else {
             prev = ff;
@@ -514,7 +609,7 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
         func(state);
         return CODE_SUCCESS;
     } else {
-        frame_func_t *new_ff = talloc(sizeof(frame_func_t));
+        frame_func_t *new_ff = mem->alloc(sizeof(frame_func_t));
         new_ff->func = func;
         new_ff->target_frame = target_frame;
         new_ff->state = state;
@@ -550,3 +645,12 @@ code_t os_reg_frame_func(void (*func)(void *state), frame_t target_frame, void *
     }
 }
 
+WEAK code_t hal_sys_translate_native_code(int native_code) {
+    return native_code == 0 ? CODE_SUCCESS : CODE_ERROR;
+}
+
+WEAK int hal_sys_translate_os_code(code_t os_code) {
+    return (int)os_code;
+}
+
+#endif

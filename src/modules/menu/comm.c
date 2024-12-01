@@ -1,5 +1,5 @@
 #include "t3/modules/menu/module.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 
 
 
@@ -117,12 +117,12 @@ static void __request_prop_values() {
     
     if (__iprop == NULL || *__iprop == 0 || __ext_props == NULL) {
         if (__iprop != NULL) {
-            mem.free(__iprop);
+            mem->free(__iprop);
             __iprop = NULL;
         }
 
         if (__ext_props != NULL) {
-            mem.free(__ext_props);
+            mem->free(__ext_props);
             __ext_props = NULL;
         }
 
@@ -159,7 +159,7 @@ static void *__get_props_msg_handler(event_t *event, void *sender, void *args, v
             // }
         }
 
-        __iprop = mem.alloc0(sizeof(len_t));
+        __iprop = mem->alloc0(sizeof(len_t));
         __ext_props = prop_ext_all(__iprop);
 
         __props_loaded = true;        

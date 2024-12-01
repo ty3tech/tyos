@@ -16,9 +16,6 @@ typedef struct __led {
 //**** PIN FUNCTIONS ****//
 void never_reset_pin_number(uint8_t pin_number);
 
-#define HAL_CAPS_GPIO 1
-
-#ifdef HAL_CAPS_GPIO
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin_num);
@@ -46,6 +43,4 @@ void led_toggle(led_t *self);
 led_t *led_init(led_t *self, io_pin_t *pin, bool init_active);
 
 
-
-#endif
 

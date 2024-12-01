@@ -1,4 +1,3 @@
-#if OS_CAPS_IO_MCP3200
 
 #pragma once
 
@@ -6,6 +5,8 @@
 #include "t3/io/pins.h"
 #include "t3/io/adc.h"
 #include "t3/io/spi.h"
+
+#if OS_CAPS(IO_MCP3200)
 
 #define MCP3200_MAX_VCC 5.5
 #define MCP3200_MIN_VCC 2.7
@@ -40,7 +41,7 @@ typedef struct {
     uint8_t buf[MCP3200_BUFFER_SIZE];
 } mcp3200_t;
 
-#ifdef HAL_CAPS_SPI
+#if HAL_CAPS(SPI)
 mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi);
 mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_t *spi);
 mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, baudrate_t baudrate);

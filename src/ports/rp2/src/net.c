@@ -1,11 +1,11 @@
 #include "t3/rp2/core.h"
 
-#if CAPS(NET_WIFI)
+#if CAPS(NET, WIFI)
 
 #include "t3/rp2/net.h"
-#include "t3/log.h"
-#include "t3/bin.h"
-#include "t3/time.h"
+#include "t3/core/log.h"
+#include "t3/core/bin.h"
+#include "t3/core/time.h"
 #include "t3/sys/os.h"
 #include "t3/net/wifi_scan.h"
 #include "t3/net/wifi_client.h"
@@ -54,11 +54,11 @@ code_t rp2_net_deinit() {
 
 
 //======== WIFI_SCANNER ========//
-static void(*__on_scan_result_callback)(wifi_scanner_t *scanner, wifi_access_point_t result) = NULL;
-static void(*__on_scan_finished_callback)(wifi_scanner_t *scanner) = NULL;
+static void(*__on_scan_result_callback)(wifi_ap_scanner_t *scanner, wifi_access_point_t result) = NULL;
+static void(*__on_scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
 
 static int __on_wifi_scan_result(void *env, const cyw43_ev_scan_result_t *result) {
-    wifi_scanner_t *scanner = env;
+    wifi_ap_scanner_t *scanner = env;
 
     if (scanner->state != WIFI_SCAN_STATE_SCANNING) {
         // likely in stop_requested state
@@ -67,7 +67,7 @@ static int __on_wifi_scan_result(void *env, const cyw43_ev_scan_result_t *result
 
     if (__on_scan_result_callback == NULL) {
         error(CODE_INVALID_STATE, "no scan result callback set");
-        hal_wifi_scanner_stop(scanner);
+        hal_wifi_ap_scanner_stop(scanner);
         return ERR_ABRT;
     }
     
@@ -85,7 +85,7 @@ static int __on_wifi_scan_result(void *env, const cyw43_ev_scan_result_t *result
     return ERR_OK;
 }
 
-static void __on_scan_finished(wifi_scanner_t *scanner) {
+static void __on_scan_finished(wifi_ap_scanner_t *scanner) {
     __on_scan_result_callback = NULL;
     scanner->state = WIFI_SCAN_STATE_IDLE;
 
@@ -119,7 +119,7 @@ static unsigned __get_auth_mode(wifi_auth_caps_t auth_caps) {
     }
 }
 
-code_t hal_wifi_scanner_init(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_init(wifi_ap_scanner_t *scanner) {
     scanner->impl = &cyw43_state;
 
 #if PICO_CYW43_ARCH_POLL
@@ -130,10 +130,10 @@ code_t hal_wifi_scanner_init(wifi_scanner_t *scanner) {
     return CODE_SUCCESS;
 }
 
-code_t hal_wifi_scanner_start(wifi_scanner_t *scanner, 
-    void(*on_scan_result)(wifi_scanner_t *scanner, wifi_access_point_t result),
-    void(*on_scan_finished)(wifi_scanner_t *scanner)) {
-    hal_wifi_scanner_update(scanner);
+code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner, 
+    void(*on_scan_result)(wifi_ap_scanner_t *scanner, wifi_access_point_t result),
+    void(*on_scan_finished)(wifi_ap_scanner_t *scanner)) {
+    hal_wifi_ap_scanner_update(scanner);
     
     if (scanner->state == WIFI_SCAN_STATE_IDLE || scanner->state == WIFI_SCAN_STATE_START_REQUESTED) {
         __on_scan_result_callback = on_scan_result;
@@ -159,7 +159,7 @@ code_t hal_wifi_scanner_start(wifi_scanner_t *scanner,
     }
 }
 
-code_t hal_wifi_scanner_update(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
     if (scanner == NULL) {
         return error(CODE_NULL_REF, "scanner is NULL");
     }
@@ -179,7 +179,7 @@ code_t hal_wifi_scanner_update(wifi_scanner_t *scanner) {
         __on_scan_finished(scanner);
     } else if (is_scan_in_progress && !was_scan_in_progress && scanner->state != WIFI_SCAN_STATE_STOP_REQUESTED) {
         scanner->state = WIFI_SCAN_STATE_SCANNING;
-        return error(CODE_INVALID_STATE, "wifi scan started without hal_wifi_scanner_start");
+        return error(CODE_INVALID_STATE, "wifi scan started without hal_wifi_ap_scanner_start");
     }
 
     if (scanner->state == WIFI_SCAN_STATE_STOP_REQUESTED && !is_scan_in_progress) {
@@ -190,7 +190,7 @@ code_t hal_wifi_scanner_update(wifi_scanner_t *scanner) {
     return CODE_SUCCESS;
 }
 
-code_t hal_wifi_scanner_stop(wifi_scanner_t *scanner) {
+code_t hal_wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner) {
     // not sure if explicit cancelation is possible?
 
     // cannot null out callback until scan is hw complete or will throw hard_fault
@@ -214,8 +214,9 @@ code_t hal_wifi_scanner_stop(wifi_scanner_t *scanner) {
 
 
 //======== WIFI_CLIENT ========//
-void hal_wifi_client_init(wifi_client_t *client) {
+code_t hal_wifi_client_init(wifi_client_t *client) {
     // TODO: any hw init do we need here?
+    return CODE_SUCCESS;
 }
 
 code_t hal_wifi_client_update(wifi_client_t *client) {
@@ -237,7 +238,7 @@ code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, s
         event_emit(&client->on_failure, client, &err);
         return CODE_ERROR;
     } else {
-        client->ap = talloc(sizeof(wifi_access_point_t));
+        client->ap = mem->alloc(sizeof(wifi_access_point_t));
         *client->ap = *ap;
 
         client->state = WIFI_CLIENT_STATE_CONNECTED;
@@ -249,7 +250,7 @@ code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, s
 }
 
 code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps) {
-    wifi_access_point_t *ap = talloc(sizeof(wifi_access_point_t));
+    wifi_access_point_t *ap = mem->alloc(sizeof(wifi_access_point_t));
     ap->auth_caps = auth_caps;
     ap->ssid = *ssid;
     ap->rssi = 0; // TODO: how to get this?
@@ -566,8 +567,8 @@ static err_t __on_http_headers(httpc_state_t *connection, void *arg, struct pbuf
     return ERR_OK;
 }
 
-void hal_http_client_init(http_client_t *client) {
-    rp2_http_client_t *rp2_client = talloc(sizeof(rp2_http_client_t));
+code_t hal_http_client_init(http_client_t *client) {
+    rp2_http_client_t *rp2_client = mem->alloc(sizeof(rp2_http_client_t));
     rp2_client->settings.use_proxy = false;
     rp2_client->settings.proxy_port = 0;
     rp2_client->settings.headers = NULL;
@@ -581,6 +582,8 @@ void hal_http_client_init(http_client_t *client) {
     rp2_client->pending_events = 0;
 
     client->impl = rp2_client;
+
+    return CODE_SUCCESS;
 }
 
 static code_t __http_client_get(http_client_t *client) {
@@ -614,7 +617,7 @@ code_t hal_http_client_send(http_client_t *client) {
     err_t err;
     rp2_http_client_t *impl = client->impl;
 
-    if (client->req.method == HTTP_METHOD_GET) {
+    if (client->req.method == HTTP_REQ_METHOD_GET) {
         // get, post, etc.
     }
     
@@ -642,7 +645,7 @@ code_t hal_http_client_send(http_client_t *client) {
     return __http_client_get(client);
 }
 
-void hal_http_client_update(http_client_t *client) {
+code_t hal_http_client_update(http_client_t *client) {
     // rp2_http_client_t *impl = client->impl;
     // if (impl->pending_events & HTTP_EVENT_REQ_COMPLETED) {
     //     event_emit(&client->on_req_completed, client, &client->req);
@@ -658,6 +661,8 @@ void hal_http_client_update(http_client_t *client) {
     //     event_emit(&client->on_content_received, client, &client->req.content);
     //     impl->pending_events &= ~HTTP_EVENT_CONTENT_RECEIVED;
     // }
+
+    return CODE_SUCCESS;
 }
 
 

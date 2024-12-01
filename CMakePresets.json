@@ -1,21 +1,26 @@
 {
     "version": 3,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 23,
+        "patch": 0
+    },
     "configurePresets": [
         {
             "name": "default",
             "hidden": true,
-            "binaryDir": "${sourceDir}/build/${presetName}",
+            "binaryDir": "${sourceDir}/build/gtrpal",
             "cacheVariables": {
+                "DEBUG": "1",
                 "CMAKE_BUILD_TYPE": "Debug",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "HAL_TARGET": "rp2"
+                "CMAKE_PROJECT_NAME": "gtrpal",
+                "PRINT_VARS": "1"
             },
             "environment": {
-                "PICO_SDK_PATH": "${sourceDir}/src/ports/rp2/sdk",
-                "PICOTOOL_FETCH_FROM_GIT_PATH": "${sourceDir}/src/ports/rp2/picotool",
                 "DEBUG": "1",
                 "HA_API_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjZTliZWVlNzE2N2Y0NDYwYjFlOTBkMDEwM2FjMzk5NCIsImlhdCI6MTcxODEyOTMxNCwiZXhwIjoyMDMzNDg5MzE0fQ.-GdbWji2HhQrtf2VkF-02SNG33x9NwqcBY_VkVZfJso",
-
+                "RUST_BACKTRACE": "full"
             },
             "vendor": {
                 "microsoft.com/VisualStudioSettings/CMake/1.0": {
@@ -25,25 +30,55 @@
             }
         },
         {
-            "name": "t3",
+            "name": "rp2",
             "inherits": "default",
-            "environment": {
-                "DEBUG": "1",
-                "PICO_DEFAULT_UART_TX_PIN": "8",
-                "PICO_DEFAULT_UART_RX_PIN": "9"
+            "hidden": true,
+            "cacheVariables": {
+                "HAL_TARGET": "rp2"
             },
+            "environment": {
+                "PICO_SDK_PATH": "${sourceDir}/src/ports/rp2/sdk",
+                "PICOTOOL_FETCH_FROM_GIT_PATH": "${sourceDir}/src/ports/rp2/picotool"
+            }
+        },
+        {
+            "name": "esp32",
+            "inherits": "default",
+            "hidden": true,
+            "cacheVariables": {
+                "HAL_TARGET": "esp32"
+            },
+            "environment": {
+                "IDF_PATH": "${sourceDir}/src/ports/esp32/sdk",
+                "IDF_TOOLS_PATH": "${sourceDir}/src/ports/esp32/sdk_tools",
+                "IDF_BIN_PATH": "${sourceDir}/src/ports/esp32/compilers/bin"
+            }
+        },
+        {
+            "name": "stm32",
+            "inherits": "default",
+            "hidden": true,
+            "cacheVariables": {
+                "HAL_BOARD": "stm32f103c8t6"
+            }
+        },
+
+
+        {
+            "name": "t3",
+            "inherits": "esp32",
             "cacheVariables": {
                 "DEBUG": "1",
                 "GTRPAL_PRESET": "t3",
                 "PICO_BOARD": "pico",
-                "HAL_BOARD": "rp2pico",
-                "MODULES_ENABLED": "tests/snx4_test",
+                "HAL_BOARD": "esp32_s3_wroom_1_N16R8",
+                "MODULES_ENABLED": "tests/wifi",
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             }
         },
         {
             "name": "xps",
-            "inherits": "default",
+            "inherits": "rp2",
             "cacheVariables": {
                 "PICO_BOARD": "pico",
                 "HAL_BOARD": "rp2pico",
@@ -54,7 +89,7 @@
         },
         {
             "name": "argon",
-            "inherits": "default",
+            "inherits": "rp2",
             "cacheVariables": {
                 "HAL_BOARD": "rp2pico",
                 "MODULES_ENABLED": "digihell",
@@ -64,7 +99,7 @@
         },
         {
             "name": "cinco",
-            "inherits": "default",
+            "inherits": "rp2",
             "cacheVariables": {
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             },
@@ -75,19 +110,13 @@
                 "MODULES_ENABLED": "digihell",
                 "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
-        },
-        {
-            "name": "stm32",
-            "inherits": "default",
-            "cacheVariables": {
-                "HAL_BOARD": "stm32f103c8t6"
-            }
         }
     ],
     "buildPresets": [
         {
-            "name": "Debug",
-            "configurePreset": "default"
+            "name": "t3",
+            "configurePreset": "t3",
+            "inheritConfigureEnvironment": true
         },
         {
             "name": "RelWithDebInfo",

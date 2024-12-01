@@ -1,0 +1,269 @@
+#pragma once
+
+
+#include "config.h"
+#include "types.h"
+
+
+#define BYTE_SIZE_STEP 1024
+
+#define KB_SIZE BYTE_SIZE_STEP
+#define MB_SIZE (KB * BYTE_SIZE_STEP)
+#define GB_SIZE (MB * BYTE_SIZE_STEP)
+
+#define MB(x) (x * MB_SIZE)
+#define KB(x) (x * KB_SIZE)
+#define GB(x) (x * GB_SIZE)
+
+#define XSTR(_str) #_str
+#define STR(_str) XSTR(_str)
+
+
+typedef struct __ex ex_t;
+
+extern const char STR_TERM;
+
+
+extern equality_comparer_t compare_by_ref;
+extern equality_comparer_t compare_by_val;
+
+typedef struct __ex {
+    code_t os_code;
+    const char *os_code_str;
+    int native_code;
+    const char *native_code_str;
+    void *stack_ptr;
+    const char *file;
+    int line;
+    const char *function;
+    const char *expression;
+    const char *msg;
+    ex_t *base;
+    ex_t **inner;
+} ex_t;
+
+typedef code_t (*catch_t)(ex_t *ex);
+
+extern void nop(void);
+extern void hal_nop(void);
+// extern int set_error_handler(jmp_buf *buf);
+// void raise_error_msg(char *msg, ...);
+extern const char *code_to_string(code_t code);
+// extern code_t handle_code(code_t code);
+// extern bool try(code_t code);
+code_t _try_os(code_t os_code, void *stack_ptr, const char *file, int line, const char *function, const char *expression);
+code_t _try_hal(int hal_code, void *stack_ptr, const char *file, int line, const char *function, const char *expression);
+// extern bool try_catch(ex_handler_t catch, code_t code);
+// extern bool try_raise(code_t code);
+
+extern code_t _os_code;
+extern int _native_code;
+
+#define if_try(_expr) \
+    _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
+    if (_os_code >= CODE_SUCCESS) 
+#define hal_if_try(_expr) \
+    _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
+    if (_os_code >= CODE_SUCCESS) 
+#define if_not_try(_expr) \
+    _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
+    if (_os_code < CODE_SUCCESS) 
+#define hal_if_not_try(_expr) \
+    _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
+    if (_os_code < CODE_SUCCESS) 
+#define try(_expr) \
+    _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr)
+#define try_fail(_expr) \
+    if_not_try(_expr) return _os_code
+#define hal_try_fail(_expr) \
+    hal_if_not_try(_expr) return _os_code
+#define hal_try(_expr) \
+    _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr)
+#define try_catch(_expr, _catch) \
+    _os_code = _expr;  \
+    _native_code = hal_sys_translate_os_code(_os_code);  \
+    do {                                                \
+        handle_error_code(_os_code, _native_code, false, _catch, __builtin_return_address(0), __FILE__, __LINE__,    \
+                                __ASSERT_FUNC, #_expr);     \
+    } while(0)
+#define hal_try_catch(_expr, _catch) \
+    _native_code = _expr;  \
+    _os_code = hal_sys_translate_native_code(_native_code);  \
+    do {                                                \
+        handle_error_code(_os_code, _native_code, false, _catch, __builtin_return_address(0), __FILE__, __LINE__,    \
+                                __ASSERT_FUNC, #_expr);     \
+    } while(0)
+#define try_raise(_expr) \
+    _os_code = _expr;  \
+    _native_code = hal_sys_translate_os_code(_os_code);  \
+    do {                                                \
+        handle_error_code(_os_code, _native_code, true, NULL, __builtin_return_address(0), __FILE__, __LINE__,    \
+                                __ASSERT_FUNC, #_expr);     \
+    } while(0)
+#define hal_try_raise(_expr) \
+    _native_code = _expr;  \
+    _os_code = hal_sys_translate_native_code(_native_code);  \
+    do {                                                \
+        handle_error_code(_os_code, _native_code, true, NULL, __builtin_return_address(0), __FILE__, __LINE__,    \
+                                __ASSERT_FUNC, #_expr);     \
+    } while(0)
+
+
+extern bool datatype_is_null(datatype_t datatype);
+extern bool datatype_is_len(datatype_t datatype);
+extern bool datatype_is_int(datatype_t datatype);
+extern bool datatype_is_decimal(datatype_t datatype);
+extern bool datatype_is_bool(datatype_t datatype);
+extern bool datatype_is_str(datatype_t datatype);
+extern bool datatype_is_ptr(datatype_t datatype);
+extern bool datatype_is_obj(datatype_t datatype);
+extern bool datatype_is_buf(datatype_t datatype);
+extern bool datatype_is_time(datatype_t datatype);
+bool datatype_is_valid(datatype_t datatype);
+extern bool datatype_is_container(datatype_t datatype);
+// get the size of a single instance, or the provided instance, of the datatype. size_hint is used to calculate the size of variable length datatypes such as strings or arrays.
+extern len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
+// used to measure tje size of special "length" datatypes, such as DATATYPE_LEN8, DATATYPE_LEN16, etc. which are used to serialize variable length data.
+extern len_t datatype_get_len(datatype_t len_datatype, void *plen_value);
+extern len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t member_size);
+extern char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
+
+extern int datatype_compare(datatype_t datatype, void *a, void *b);
+
+extern void raise_error_type(int err_type);
+extern void raise_error_type_msg(int err_type, char *msg, ...);
+
+
+typedef enum {
+    LOG_VERBOSE = 0,
+    LOG_DEBUG = 1,
+    LOG_INFO = 2,
+    LOG_WARN = 3,
+    LOG_ERROR = 4,
+    LOG_FATAL = 5,
+    LOG_NONE = 6
+} log_severity_t;
+
+// TODO: should these be macros that can be turned off in release?
+extern void debug(char *msg, ...);
+extern void info(char *msg, ...);
+extern void warn(char *msg, ...);
+extern code_t error(code_t code, char *msg, ...);
+extern code_t fatal(code_t code, char *msg, ...);
+
+
+extern void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args);
+
+// TODO: should these be turned off in release?
+#define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
+#define validateq(_cond) if (!(_cond)) return CODE_VALIDATION_FAILURE
+#define validate(_cond) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
+#define validates(_cond, _msg) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg)
+#define validatesf(_cond, _msg, ...) if (!(_cond)) return error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__)
+#define validatec(_cond, _code) if (!(_cond)) return error(_code, "assert failed: "#_cond)
+#define validatecs(_cond, _code, _msg) if (!(_cond)) return error(_code, _msg)
+#define validatecsf(_cond, _code, _msg, ...) if (!(_cond)) return error(_code, _msg, __VA_ARGS__)
+
+#define check(_cond) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond) == CODE_SUCCESS)
+#define checks(_cond, _msg) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg) == CODE_SUCCESS)
+#define checksf(_cond, _msg, ...) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg, __VA_ARGS__) == CODE_SUCCESS)
+#define checkc(_cond, _code) ((_cond) ? true : error(_code, "assert failed: "#_cond) == CODE_SUCCESS)
+#define checkcs(_cond, _code, _msg) ((_cond) ? true : error(_code, _msg) == CODE_SUCCESS)
+#define checkcsf(_cond, _code, _msg, ...) ((_cond) ? true : error(_code, _msg, __VA_ARGS__) == CODE_SUCCESS)
+
+
+#define has_flags(flags, mask) ((flags & (mask)) > 0)
+#define set_flags(flags, mask, on) flags = (on) ? (flags | (mask)) : (flags & ~(mask))
+#define toggle_flags(flags, mask) flags ^= (mask)
+#define count_flags(flags) __builtin_popcount(flags)
+#define clear_flags(flags, mask) set_flags(flags, mask, 0)
+
+
+#define MAX_INT_VALUE(int_value) ((1 << (int_value * 8)) - 1)
+#define MAX_TYPE_VALUE(type) MAX_INT_VALUE(sizeof(type))
+
+
+#ifdef DEBUG
+#define DEBUG_NAME_LEN 32
+#define DEBUG_NAME_FIELD debug_name
+typedef char debug_name_t[DEBUG_NAME_LEN];
+#define debug_name() debug_name_t DEBUG_NAME_FIELD
+#define debug_name_init(_name) .DEBUG_NAME_FIELD = _name,
+#define debug_name_setf(_obj, _name, ...) snprintf((_obj)->DEBUG_NAME_FIELD, DEBUG_NAME_LEN, _name, __VA_ARGS__)
+#define debug_name_set(_obj, _name) strncpy((_obj)->DEBUG_NAME_FIELD, _name, DEBUG_NAME_LEN)
+#define debug_name_get(_obj) ((_obj)->DEBUG_NAME_FIELD != NULL ? (_obj)->DEBUG_NAME_FIELD : "(noname)")
+
+#else // RELEASE
+#define debug_name_init(_name) 
+#define debug_name(_name) 
+#define debug_name_setf(_obj, _name, ...) 
+#define debug_name_set(_obj, _name) 
+#define debug_name_get(_obj) "(noname)"
+#endif
+
+// Accept any number of args >= N, but expand to just the Nth one.
+// Here, N == 6.
+#define _GET_NTH_ARG(_1, _2, _3, _4, _5, _6, N, ...) N
+
+// Define some macros to help us create overrides based on the
+// arity of a for-each-style macro.
+#define _fe_0(_call, ...)
+#define _fe_1(_call, x) _call(x)
+#define _fe_2(_call, x, ...) _call(x) _fe_1(_call, __VA_ARGS__)
+#define _fe_3(_call, x, ...) _call(x) _fe_2(_call, __VA_ARGS__)
+#define _fe_4(_call, x, ...) _call(x) _fe_3(_call, __VA_ARGS__)
+#define _fe_5(_call, x, ...) _call(x) _fe_4(_call, __VA_ARGS__)
+
+#define CALL_MACRO_FOR_EACH(_macro, ...) \
+    _GET_NTH_ARG("ignored", ##__VA_ARGS__, \
+    _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
+
+#define __ADD_HAL_ARG(_cap) && CAPS_HAL_##_cap
+#define __ADD_OS_ARG(_cap) && CAPS_OS_##_cap
+
+#define __HAL_ARGS(_1, _2, _3, _4, _5, N, ...) N
+
+#define CAPS(_lib, _name) (CAPS_HAL_##_name && CAPS_OS_##_lib##_##_name)
+#define HAL_CAPS(_cap1, ...) ( CAPS_HAL_##_cap1 CALL_MACRO_FOR_EACH(__ADD_HAL_ARG, ##__VA_ARGS__))
+#define OS_CAPS(_cap1, ...) ( CAPS_OS_##_cap1 CALL_MACRO_FOR_EACH(__ADD_OS_ARG, ##__VA_ARGS__))
+
+
+#define SYS_CFG(_name) CFG_SYS_##_name
+#define PORT_CFG(_name) CFG_PORT_##_name
+#define USR_CFG(_name) CFG_USR_##_name
+#define MOD_CFG(_name) CFG_MOD_##_name
+
+#define CFG(_name) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
+#define CFGD(_name, _default) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
+
+
+#define STARTUP_TASK(_task, _pri, _args) \
+__attribute__((constructor)) \
+static void __add_startup_task_##_task() { \
+    add_startup_task(_task, _pri, #_task, _args); \
+}
+
+// TODO: name these macro types consistently 
+// (.i.e. all in CAPS, or all as __attributes__, or...)
+#define __initializer__(_name, _action) \
+static bool __is_initialized = false; \
+__attribute__((constructor)) \
+void initialize_##_name() { \
+    if (__is_initialized) return; \
+    _action \
+    __is_initialized = true; \
+    info(#_name" initialized"); \
+}
+
+#define __decl_initializer__(_name) \
+void initialize_##_name()
+
+#define __initialize__(_name) \
+    initialize_##_name()
+
+
+#ifndef WEAK
+#define WEAK __attribute__((weak))
+#endif
+
+

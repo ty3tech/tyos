@@ -4,7 +4,28 @@
 
 
 
+#if OS_CAPS(NET_HTTP)
 
+
+#define HTTP_BUFFER_START_SIZE 512
+
+
+typedef enum {
+    HTTP_CLIENT_EVENT_CONNECTED,
+    HTTP_CLIENT_EVENT_DISCONNECTED,
+    HTTP_CLIENT_EVENT_CONTENT_RECEIVED,
+} http_client_event_t;
+
+typedef enum {
+    HTTP_CLIENT_FAILURE_RESPONSE_ALLOC,
+} http_client_failure_reason_t;
+
+typedef struct {
+    http_client_event_t event;
+    http_client_failure_reason_t reason;
+    code_t error_code;
+    void *args;
+} http_client_failure_t;
 
 
 void http_client_init(http_client_t *self);
@@ -12,11 +33,17 @@ code_t http_client_send(http_client_t *self);
 code_t http_client_get(http_client_t *self, const char *uri);
 void http_client_update(http_client_t *self);
 void http_client_reset(http_client_t *self, bool clear_req);
+code_t http_client_end_req(http_client_t *self, bool disconnect);
+void http_client_dispose(http_client_t *self);
+
+http_header_t *http_header_create(char *name, char *value);
+void http_header_dispose(http_header_t *header);
 
 void http_headers_init(http_headers_t *self);
-http_header_t *http_headers_parse(http_headers_t *self, const char *raw);
-char *http_header_get(http_headers_t *self, char *key);
-void http_header_set(http_headers_t *self, char *key, char *value);
+code_t http_headers_parse(http_headers_t *self, const char *raw);
+http_header_t *http_headers_get(http_headers_t *self, char *key);
+char *http_headers_get_value(http_headers_t *self, char *key);
+http_header_t *http_headers_set(http_headers_t *self, char *key, char *value);
 char *http_headers_print(http_headers_t *self);
 void http_headers_dispose(http_headers_t *self);
 
@@ -26,10 +53,12 @@ bool http_is_complete(stream_t *content);
 // void http_req_dispose(http_req_t *self);
 
 // void http_rsp_dispose(http_rsp_t *self);
-void http_rsp_init_content(http_rsp_t *self, len_t content_len);
+code_t http_rsp_init_content(http_rsp_t *self, len_t content_len);
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size);
 
 void url_init(url_t *url);
 code_t url_parse(const char *url, url_t *result);
-int url_print(url_t url, char *buf);
+int url_print(url_t url, char **output);
 void url_dispose(void *impl);
+
+#endif

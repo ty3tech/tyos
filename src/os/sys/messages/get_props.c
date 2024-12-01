@@ -1,5 +1,8 @@
 #include "t3/sys/messages/get_props.h"
+#include "t3_common.h"
 
+
+#if OS_CAPS(SYS_COMM)
 
 
 static serialized_fields_t __msg_fields = {
@@ -49,7 +52,7 @@ static void __dispose(void *impl) {
     for (i = 0; i < self->group_count; i++) {
         prop_group_runtime.disposable.dispose(&self->groups[i]);
         // if (self->groups[i].prop_count > 0 && self->groups[i].props != NULL && *self->groups[i].props != NULL) {
-        //     tfree(self->groups[i].props, sizeof(prop_t*) * self->groups[i].prop_count);
+        //     mem->free(self->groups[i].props, sizeof(prop_t*) * self->groups[i].prop_count);
         // }
     }
 
@@ -58,26 +61,26 @@ static void __dispose(void *impl) {
     }
     
     if (self->groups != NULL) {
-        tfree(self->groups);
+        mem->free(self->groups);
     }
     if (self-> props != NULL) {
-        tfree(self->props);
+        mem->free(self->props);
     }
 }
 
 static void *__clone(void *obj, bool deep) {
     syscomm_msg_get_props_t *self = (syscomm_msg_get_props_t *)obj;
-    syscomm_msg_get_props_t *clone = talloc(sizeof(syscomm_msg_get_props_t));
+    syscomm_msg_get_props_t *clone = mem->alloc(sizeof(syscomm_msg_get_props_t));
     *clone = *self;
     
     // if (deep) {
     //     int i;
-    //     clone->groups = talloc(sizeof(prop_group_t) * clone->group_count);
+    //     clone->groups = mem->alloc(sizeof(prop_group_t) * clone->group_count);
     //     for (i = 0; i < clone->group_count; i++) {
     //         clone->groups[i] = prop_group_runtime.clone(&self->groups[i], deep);
     //     }
 
-    //     clone->props = talloc(sizeof(prop_t) * clone->prop_count);
+    //     clone->props = mem->alloc(sizeof(prop_t) * clone->prop_count);
     //     for (i = 0; i < clone->prop_count; i++) {
     //         clone->props[i] = *self->props[i].serializable->clone(&self->props[i], deep);
     //     }
@@ -100,7 +103,7 @@ static void __on_deserialized(void *impl) {
     int i, f;
 
     for (i = 0; i < self->group_count; i++) {
-        self->groups[i].props = talloc(sizeof(prop_t*) * self->groups[i].prop_count);
+        self->groups[i].props = mem->alloc(sizeof(prop_t*) * self->groups[i].prop_count);
         int ig = 0;
         for (f = 0; f < self->prop_count; f++) {
             if (self->props[f].group_id == self->groups[i].id) {
@@ -137,7 +140,7 @@ static void __syscomm_msg_reg(void*) {
 STARTUP_TASK(__syscomm_msg_reg, 250, NULL)
 
 syscomm_msg_get_props_t *syscomm_msg_get_props_req_create() {
-    syscomm_msg_get_props_t *self = talloc(sizeof(syscomm_msg_get_props_t));
+    syscomm_msg_get_props_t *self = mem->alloc(sizeof(syscomm_msg_get_props_t));
     syscomm_msg_get_props_req_init(self);
     self->base.was_allocated = true;
     return self;
@@ -153,21 +156,23 @@ void syscomm_msg_get_props_req_init(syscomm_msg_get_props_t *self) {
 
 void syscomm_msg_get_props_rsp(syscomm_msg_get_props_t *self) {
     // syscomm_msg_init(&self->base, SYSCOMM_MSG_GET_PROPS);
-    int i, f;
+    int i;
 
     prop_group_t **groups = prop_group_all(&self->group_count);
-    self->groups = mem.alloc(sizeof(prop_group_t) * self->group_count);
+    self->groups = mem->alloc(sizeof(prop_group_t) * self->group_count);
     for (i = 0; i < self->group_count; i++) {
         prop_group_runtime.copy(&self->groups[i], groups[i], true);
     }
 
-    mem.free(groups);
+    mem->free(groups);
 
     prop_t **props = prop_all(&self->prop_count);
-    self->props = mem.alloc(sizeof(prop_t) * self->prop_count);
+    self->props = mem->alloc(sizeof(prop_t) * self->prop_count);
     for (i = 0; i < self->prop_count; i++) {
         prop_runtime.copy(&self->props[i], props[i], true);
     }
 
-    mem.free(props);
+    mem->free(props);
 }
+
+#endif

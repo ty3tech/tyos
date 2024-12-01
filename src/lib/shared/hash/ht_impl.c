@@ -17,7 +17,7 @@ void hashtable_reset(hashtable_t *self) {
 }
 
 hashtable_t *hashtable_create(hashtable_config_t *config) {
-    hashtable_t *self = talloc(sizeof(hashtable_t));
+    hashtable_t *self = mem->alloc(sizeof(hashtable_t));
     hashtable_init(self, config);
     return self;
 }
@@ -110,13 +110,13 @@ int hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable) {
                     hashtable_remove(self, key);
 
                     if (free_values && value != NULL) {
-                        tfree(value);
+                        mem->free(value);
                     }
                 }
             }
         }
 
-        tfree(keys);
+        mem->free(keys);
     }
 
     if (free_hashtable) {
@@ -156,7 +156,7 @@ len_t hashtable_count(hashtable_t *self) {
 
 // enumerator_t *hashtable_enumerate(hashtable_t *self) {
 //     // TODO: Implement this
-//     enumerator_t *enm = talloc(sizeof(enumerator_t));
+//     enumerator_t *enm = mem->alloc(sizeof(enumerator_t));
 //     enm->current = NULL;
 //     return enm;
 // }

@@ -1,5 +1,5 @@
 #include "t3/modules/digihell/module.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 
 #define CONTROL_COUNT 4
 
@@ -69,7 +69,7 @@ static void *__get_props_req(event_t *event, void *sender, void *args, void *sta
     }
     
     // prop_t** props = prop_all(&msg->prop_count);
-    // msg->props = talloc(sizeof(prop_t*) * msg->prop_count);
+    // msg->props = mem->alloc(sizeof(prop_t*) * msg->prop_count);
     // for (i = 0; i < msg->prop_count; i++) {
     //     msg->props[i] = *props[i];
     // }
@@ -77,7 +77,7 @@ static void *__get_props_req(event_t *event, void *sender, void *args, void *sta
     syscomm_msg_get_props_rsp(msg);
 
     // prop_group_t **groups = prop_group_all(&msg->group_count);
-    // msg->groups = talloc(sizeof(prop_group_t*) * msg->group_count);
+    // msg->groups = mem->alloc(sizeof(prop_group_t*) * msg->group_count);
     // for (i = 0; i < msg->group_count; i++) {
     //     msg->groups[i] = *groups[i];
     // }
@@ -89,7 +89,7 @@ static void *__get_props_req(event_t *event, void *sender, void *args, void *sta
     //         if (mod.player.base.mixer.channels[i].plugins[ip] != NULL && 
     //             mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count > 0) {
     //             msg->prop_count++;
-    //             trealloc(msg->props, sizeof(prop_group_t) * msg->prop_count + mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count);
+    //             mem->realloc(msg->props, sizeof(prop_group_t) * msg->prop_count + mod.player.base.mixer.channels[i].plugins[ip]->props.prop_count);
     //         }
     //     }
     // }

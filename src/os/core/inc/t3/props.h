@@ -1,9 +1,12 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/bin.h"
+#include "t3/core/bin.h"
 #include "t3/serialization.h"
 #include "t3/runtime.h"
+
+
+#if OS_CAPS(CORE_PROPS)
 
 
 #define PROP_GROUP_DEF_ID 1
@@ -43,7 +46,9 @@ typedef struct __prop {
     void *(*get_value)(struct __prop *self);
     // used internally inside prop_set_value, should not be called by user code...
     void (*set_value)(struct __prop *self, void *value, len_t len);
+#if OS_CAPS(CORE_EVENTS)
     event_t value_changed;
+#endif
 } prop_t;
 
 typedef struct {
@@ -96,3 +101,5 @@ ext_prop_t *prop_register_ext(prop_t *prop);
 ext_prop_t *prop_find_ext(prop_id_t prop_id);
 ext_prop_t **prop_ext_all(len_t *count);
 len_t prop_ext_count();
+
+#endif

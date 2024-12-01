@@ -1,4 +1,3 @@
-#if OS_CAPS_IO_PWM
 
 #include "t3/io/pwm.h"
 
@@ -16,9 +15,10 @@
 // So 65534 should be the maximum top value, and we'll set CC to be TOP+1 as appropriate.
 
 
-#ifdef HAL_CAPS_PWM
+#if HAL_CAPS(PWM_OUT)
+
 pwmout_t *pwmout_create(io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency, pwmout_result_t* result) {
-    pwmout_t *self = talloc(sizeof(pwmout_t));
+    pwmout_t *self = mem->alloc(sizeof(pwmout_t));
     *result = pwmout_init(self, pin, duty, frequency, variable_frequency);
     return self;
 }
@@ -49,6 +49,5 @@ void pwmout_dispose(pwmout_t *self) {
     // reset_pin_number(self->pin);
     self->pin = NULL;
 }
-#endif
 
 #endif

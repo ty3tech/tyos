@@ -1,7 +1,9 @@
 #include "t3/audio/playback.h"
 #include "t3/math.h"
-#include "t3/log.h"
-#include "t3/audio/sn76489.h"
+#include "t3/core/log.h"
+
+
+#if OS_CAPS(AUDIO_PLAYBACK)
 
 
 //**** PLAYBACK CHANNEL ****//
@@ -11,7 +13,7 @@ static void __channel_init(playback_channel_t *self) {
     self->next = NULL;
     self->prev = NULL;
     self->volume_ctrl = NULL;
-    self->plugins = talloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
+    self->plugins = mem->alloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
 
     for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
         self->plugins[i] = NULL;
@@ -69,14 +71,18 @@ static void __timeline_update(audio_player_t *player) {
 
     uint32_t prev = timeline->bar;
     timeline->bar = dm.quotient;
+#if OS_CAPS(CORE_EVENTS)
     if (timeline->bar != prev) {
         event_emit(timeline->bar_changed, timeline, NULL);
     }
+#endif
     prev = timeline->note;
     timeline->note = (int)(dm.remainder / player->rhythm.note_duration);
+#if OS_CAPS(CORE_EVENTS)
     if (timeline->note != prev) {
         event_emit(timeline->note_changed, timeline, NULL);
     }
+#endif
 }
 
 
@@ -111,14 +117,14 @@ void plugin_dispose(plugin_t *self) {
         self->dispose(self->impl);
     }
 
-    tfree(self);
+    mem->free(self);
 }
 
 
 
 //**** AUDIO PLAYER ****//
-void audio_player_init(audio_player_t *self, playback_source_t *source, stopwatch_t *clock, void *impl) {
-    self->impl = impl;
+code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_source_t *source, stopwatch_t *clock) {
+    self->audio = impl;
     self->ext_clock = clock;
     self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
     self->source = source;
@@ -126,15 +132,57 @@ void audio_player_init(audio_player_t *self, playback_source_t *source, stopwatc
     self->timeline.bar = 0;
     self->timeline.note = 0;
     self->timeline.elapsed = 0;
+#if OS_CAPS(CORE_EVENTS)
     self->timeline.note_changed = event_create();
     self->timeline.bar_changed = event_create();
+#endif
 
     self->mixer.channel_count = 0;
     self->mixer.channels = NULL;
 
     rhythm_init(&self->rhythm, self->clock, 120, 4, 4);
+    stopwatch_timer_init(&self->timer, self->clock, "audio_player", 100, TIME_PREC_MS , true);
 
     self->state = AUDIO_PLAYER_STATE_UNINITIALIZED;
+
+    code_t result = self->audio->init_playback(self, source, clock);
+
+    if (!FAILURE) {
+        if (self->mixer.channel_count == 0) {
+            return error(CODE_INVALID_STATE, "audio_player_init: channel_count must be > 0");
+        }
+
+        self->mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->mixer.channel_count);
+        __channel_init(&self->mixer.master);
+        playback_channel_t *first = NULL;
+        playback_channel_t *prev = NULL;
+        playback_channel_t *channel = NULL;
+        for (int i = 0; i < self->mixer.channel_count; i++) {
+            channel = &self->mixer.channels[i];
+
+            __channel_init(channel);
+
+            if (first == NULL) {
+                first = channel;
+            } else {
+                channel->prev = prev;
+                prev->next = channel;
+
+                // TODO: wrap channels? or keep NULLs to identify first/last?
+                // if (i == self->base.mixer.channel_count - 1) {
+                //     first->prev = channel;
+                //     channel->next = first;
+                // }
+                
+            }
+
+            prev = channel;
+        }
+
+        self->state = AUDIO_PLAYER_STATE_PLAYING;
+    }
+
+    return result;
 }
 
 bool audio_player_update(audio_player_t *self) {
@@ -159,9 +207,13 @@ void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
 }
 
 
+
+#if OS_CAPS(AUDIO_SN76489)
+#include "t3/audio/sn76489.h"
+
 //**** SN76489 PLAYER ****//
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
-    sn76489_player_t *self = (sn76489_player_t*)talloc(sizeof(sn76489_player_t));
+    sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
     return sn76489_player_init(self, hw, source, clock);
 }
 
@@ -174,7 +226,7 @@ sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, pla
     stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
 
     self->base.mixer.channel_count = 4;
-    self->base.mixer.channels = (playback_channel_t*)talloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
+    self->base.mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
     __channel_init(&self->base.mixer.master);
     playback_channel_t *first = NULL;
     playback_channel_t *prev = NULL;
@@ -240,3 +292,6 @@ void sn76489_player_update(sn76489_player_t *self) {
         }
     }
 }
+#endif
+
+#endif

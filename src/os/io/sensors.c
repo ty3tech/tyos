@@ -1,6 +1,9 @@
 #include "t3/io/sensors.h"
 #include "t3/sys/os.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
+
+
+#if OS_CAPS(IO_SENSORS)
 
 
 static bool __is_active(sensor_t *self) {
@@ -16,12 +19,12 @@ static void __reset_state(sensor_state_t *state) {
     state->activated_ticks = 0;
 }
 
-static void __reset_config(sensor_config_t *config) {
-    config->trigger_pin = NULL;
-    config->use_irq = false;
-    config->deactivate_delay = 0;
-    config->activate_delay = 0;
-}
+// static void __reset_config(sensor_config_t *config) {
+//     config->trigger_pin = NULL;
+//     config->use_irq = false;
+//     config->deactivate_delay = 0;
+//     config->activate_delay = 0;
+// }
 
 static void __reset_sensor(sensor_t *self) {
     __reset_state(&self->state);
@@ -52,3 +55,5 @@ void sensor_update(sensor_t *self) {
         event_emit(&self->on_activated, self, NULL);
     }
 }
+
+#endif

@@ -1,14 +1,14 @@
-#if OS_CAPS_CORE_TIME
 
-#include "common.h"
-#include "t3/time.h"
+#include "t3_common.h"
+#include "t3/core/time.h"
 #include "t3/math.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/hal/time.h"
 
-#ifdef HAL_CAPS_TIME
 
-#if OS_CAPS_CORE_PLOT
+#if OS_CAPS(CORE_TIME)
+
+#if OS_CAPS(CORE_PLOT)
 plot_t freq_curve = {
     .pts = (plot_pt_t[]) { { .x = 0, .y = 0 }, { .x = 5000, .y = 1 } },
     .size = 2,
@@ -53,7 +53,7 @@ time_base_t from_ticks(ticks_t ticks, time_prec_t prec) {
     return (ticks_t)time_convert(ticks, TIME_PREC_TICKS, prec);
 }
 
-__attribute__((weak)) ticks_t get_ticks() {
+WEAK ticks_t get_ticks() {
     return hal_get_ticks();
     // return get_absolute_time()._private_us_since_boot;
 }
@@ -106,7 +106,13 @@ void sleep_time(time_base_t time, time_prec_t prec) {
 
 #if !CFG_PORT_IMPL_SLEEP_MS
 void sleep_ms(len_t ms) {
-    hal_sleep(ms * TIME_PREC_MS);
+    hal_sleep(time_convert(ms, TIME_PREC_MS, TIME_PREC_TICKS));
+}
+#endif
+
+#if !CFG_PORT_IMPL_SLEEP_US
+void sleep_us(len_t us) {
+    hal_sleep(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
 }
 #endif
 
@@ -161,7 +167,7 @@ prec_freq_t ptime_to_freq(ptime_t time) {
     };
 }
 
-#if OS_CAPS_CORE_PLOT
+#if OS_CAPS(CORE_PLOT)
 float freq_get_curve(float freq) {
     return plot_get_value(&freq_curve, freq);
 }
@@ -170,7 +176,7 @@ float freq_get_curve(float freq) {
 
 //**** TIMESPAN FUNCTIONS ****//
 timespan_t *timespan_create(time_base_t start, time_base_t length, time_prec_t prec) {
-    timespan_t *self = (timespan_t*)talloc(sizeof(timespan_t));
+    timespan_t *self = (timespan_t*)mem->alloc(sizeof(timespan_t));
     self->start = start != 0 ? (ticks_t)time_convert(start, prec, TIME_PREC_TICKS) : 0;
     self->length = (ticks_t)time_convert(length, prec, TIME_PREC_TICKS);
     return self;
@@ -196,7 +202,7 @@ void stopwatch_reset(stopwatch_t *self) {
 }
 
 stopwatch_t *stopwatch_create(time_prec_t prec, bool auto_start) {
-    stopwatch_t *self = (stopwatch_t*)talloc(sizeof(stopwatch_t));
+    stopwatch_t *self = (stopwatch_t*)mem->alloc(sizeof(stopwatch_t));
     return stopwatch_init(self, prec, auto_start);
 }
 
@@ -286,22 +292,24 @@ time_base_t stopwatch_now(stopwatch_t *self) {
 
 
 
-static ticks_t __async_alarm_callback(id32_t id, void *state) {
-    async_alarm_t *self = state;
+// static ticks_t __async_alarm_callback(id32_t id, void *state) {
+//     async_alarm_t *self = state;
 
-    if (self->callback != NULL) {
-        ticks_t repeat = self->callback(self);
+//     if (self->callback != NULL) {
+//         ticks_t repeat = self->callback(self);
 
-        if (repeat != 0) {
-            return repeat;
-        }
-    } else {
-        error(CODE_NULL_REF, "async_alarm[%u]: callback is NULL", self->id);
-    }
+//         if (repeat != 0) {
+//             return repeat;
+//         }
+//     } else {
+//         error(CODE_NULL_REF, "async_alarm[%u]: callback is NULL", self->id);
+//     }
 
-    self->id = 0;
-    return 0;
-}
+//     self->id = 0;
+//     return 0;
+// }
+
+IDGEN_CREATE(async_alarm);
 
 //======== ASYNC_ALARM ========//
 void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void *state) {
@@ -309,14 +317,35 @@ void async_alarm_init(async_alarm_t *self, async_alarm_callback_t callback, void
     self->state = state;
     self->id = INST_NUM_INVALID;
     self->impl = NULL;
+    self->next_run_abs = 0;
     hal_async_alarm_init(self);
+    if (self->id == INST_NUM_INVALID) {
+        self->id = IDGEN_NEXT(async_alarm);
+    }
 }
 
-code_t async_alarm_set(async_alarm_t *self, ticks_t abs_time) {
+code_t async_alarm_set_abs(async_alarm_t *self, ticks_t abs_start) {
     // if (self->id != INST_NUM_INVALID) {
     //     async_alarm_cancel(self);
     // }
-    return hal_async_alarm_set(self, abs_time);
+    code_t result = hal_async_alarm_set(self, abs_start, TIME_MEASURE_ABSOLUTE);
+
+    if (result != CODE_SUCCESS) {
+        error(result, "async_alarm_set_rel: failed to set alarm");
+    } else {
+        self->next_run_abs = abs_start;
+    }
+    return result;
+}
+
+code_t async_alarm_set_rel(async_alarm_t *self, ticks_t rel_start) {
+    code_t result = hal_async_alarm_set(self, rel_start, TIME_MEASURE_RELATIVE);
+    if (result != CODE_SUCCESS) {
+        error(result, "async_alarm_set_rel: failed to set alarm");
+    } else {
+        self->next_run_abs = hal_get_ticks() + rel_start;
+    }
+    return result;
 }
 
 void async_alarm_cancel(async_alarm_t *self) {
@@ -332,7 +361,7 @@ void async_alarm_dispose(async_alarm_t *self) {
 
 /**** TIMER FUNCTIONS */
 stopwatch_timer_t *stopwatch_timer_create(stopwatch_t *clock, char *name, time_base_t duration, time_prec_t prec, bool auto_start) {
-    stopwatch_timer_t *self = (stopwatch_timer_t*)talloc(sizeof(stopwatch_timer_t));
+    stopwatch_timer_t *self = (stopwatch_timer_t*)mem->alloc(sizeof(stopwatch_timer_t));
     return stopwatch_timer_init(self, clock, name, duration, prec, auto_start);
 }
 
@@ -380,7 +409,7 @@ ticks_t stopwatch_timer_remaining(stopwatch_timer_t *self) {
 
 //**** COUNTER FUNCTIONS ****//
 counter_t *stopwatch_create_counter(stopwatch_t *self) {
-    counter_t *counter = (counter_t*)talloc(sizeof(counter_t));
+    counter_t *counter = (counter_t*)mem->alloc(sizeof(counter_t));
     counter->clock = self;
     counter_reset(counter);
     return counter;
@@ -409,7 +438,5 @@ float counter_per_second(counter_t *self) {
             stopwatch_now(self->clock) - self->start, TIME_PREC_S));
     }
 }
-
-#endif
 
 #endif

@@ -3,7 +3,11 @@
 #include "t3/core.h"
 #include "t3/io/pins.h"
 #include "t3/io/pwm.h"
-#include "t3/io/snx4595.h"
+#include "t3/audio/core.h"
+#include "t3/ic/io/snx4595.h"
+
+
+#if OS_CAPS(AUDIO_SN76489)
 
 
 #define SN76489_NUM_CHANNELS        4
@@ -26,30 +30,38 @@ typedef enum {
     SN76489_SHIFT_TONE_3 = 3,
 } sn76489_shift_t;
 
+typedef struct {
+    io_pin_t *ce;
+    io_pin_t *we;
+    io_pin_t *rdy;
+    io_pin_t *outputs[8];
+#if OS_CAPS(IC_SNx4595)
+    snx4595_t *shift_reg;
+#endif
+} sn76489_init_params_t;
     
 typedef struct {
     pwmout_t *clock;
     uint32_t clock_freq;
     uint32_t min_tone;
     uint32_t max_tone;
+    uint8_t buf[1];
     io_pin_t *ce;
     io_pin_t *we;
     io_pin_t *rdy;
-    io_pin_t **outputs;
-    snx4595_t *shift_reg;
-    uint8_t buf[1];
+    io_pin_t *outputs[8];
+    audio_impl_t audio_impl;
 } sn76489_t;
 
-#ifdef HAL_CAPS_PWM
 
-sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
-    io_pin_t *rdy, snx4595_t *shift_reg, io_pin_t *outputs[8]);
-sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, io_pin_t *we, io_pin_t *ce, 
-    io_pin_t *rdy, snx4595_t *shift_reg, io_pin_t *outputs[8]);
+sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t params);
+sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t params);
+audio_impl_t *sn76489_get_audio_impl(sn76489_t *self);
 void sn76489_mute(sn76489_t *self);
 void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten);
 void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate);
 void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq);
 void sn76489_dispose(sn76489_t *self);
+
 
 #endif

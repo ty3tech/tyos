@@ -1,0 +1,475 @@
+from functools import reduce
+from turtle import st
+from gtrpal.__init__ import *
+from sys import stdout
+import yaml
+import asyncio
+
+class FileRef:
+    def __init__(self, file: PathNode, line: str, start_line_num: int):
+        self.file = file
+        self.start_line = line
+        self.start_line_num = start_line_num
+        self.end_line = ""
+        self.end_line_num = 0
+
+class CapRef:
+    def __init__(self, cap, file: PathNode, line: str, line_num: int, is_opt: bool):
+        self.cap = cap
+        self.files = [FileRef(file, line, line_num)]
+        self.symbol = cap.symbol
+        self.is_opt = is_opt
+    
+    def __str__(self):
+        return f"{self.symbol} at {self.file.relative}::{self.line_num}"
+
+def flatten_refs(refs: list[CapRef]) -> list[str]:
+    results = []
+    for ref in refs:
+        for file_ref in ref.files:
+            for line in file_ref.lines:
+                results.append(f"{ref.symbol} at {file_ref.file.relative}::{line}")
+    
+
+class Cap:
+    def __init__(self, name, type, parent=None):
+        self.name = name
+        self.type = type
+        self.reqs: list[Cap] | None = None
+        self.parent = parent
+        self.symbol = f"CAPS_{type.upper()}_" + (f"{parent.upper()}_" if parent else "") + name.upper()
+        self.refs: list[CapRef] = []
+        self.opts: list[CapRef] = []
+        self.deps: list[CapRef] = []
+    
+    @property
+    def full_name(self):
+        return f"{self.type}_{(self.parent + '_' if self.parent else '')}{self.name}"
+        
+    @property
+    def reqs_list(self):
+        return list(map(lambda r: r.full_name, self.reqs)) if self.reqs else []
+    
+    def add_req(self, req):
+        if self.reqs == None:
+            self.reqs = [req]
+        else:
+            if req in self.reqs:
+                error(f"Requirement '{req}' already exists for '{self.symbol}'")
+            else:
+                self.reqs.append(req)
+            
+    def add_ref(self, file: PathNode, line: str, line_num: int):
+        ref = CapRef(self, file, line, line_num, False)
+        self.refs.append(ref)
+        return ref
+    
+    def begin_opt(self, opt: 'Cap', file: PathNode, line: str, line_num: int):
+        for existing in self.opts:
+            if existing.symbol == opt.symbol:
+                existing.files.append(FileRef(file, line, line_num))
+                return existing
+                # for file_ref in existing.files:
+                #     if file_ref.file.absolute == file.absolute:
+                #         # same file ref to existing opt
+                #         info(f"duplicate opt found for cap {self.symbol} at {file.relative} {line_num}:1")
+                        # file_ref.lines.append(line)
+                        # file_ref.line_nums.append(line_num)
+                        # return existing
+                # new file ref to existing opt
+                # existing.files.append(FileRef(file, line, line_num))
+                # return existing
+        
+        # if no existing opt found, create a new one
+        ref = CapRef(opt, file, line, line_num, is_opt=True)
+        self.opts.append(ref)
+        
+        opt.begin_dep(self, file, line, line_num)
+        
+        return ref
+
+    def end_opt(self, opt: 'Cap', file: PathNode, line: str, line_num: int):
+        for existing in self.opts:
+            if existing.symbol == opt.symbol:
+                for file_ref in existing.files:
+                    if file_ref.file.absolute == file.absolute:
+                        file_ref.end_line = line
+                        file_ref.end_line_num = line_num
+                        opt.end_dep(self, file, line, line_num)
+                        return existing
+        error(f"failed to find existing opt to end for opt {opt.symbol} at {file.relative} {line_num}:1")
+        return None
+    
+    def begin_dep(self, opt: 'Cap', file: PathNode, line: str, line_num: int):
+        dep = CapRef(opt, file, line, line_num, is_opt=True)
+        self.deps.append(dep)
+        
+    def end_dep(self, opt: 'Cap', file: PathNode, line: str, line_num: int):
+        for existing in self.deps:
+            if existing.symbol == opt.symbol:
+                for file_ref in existing.files:
+                    if file_ref.file.absolute == file.absolute:
+                        file_ref.end_line = line
+                        file_ref.end_line_num = line_num
+                        return existing
+        error(f"failed to find existing dep to end for opt {opt.symbol} at {file.relative} {line_num}:1")
+        return None
+    
+    def __eq__(self, value: object) -> bool:
+        return self.symbol == value.symbol
+    
+    def __str__(self):
+        return self.symbol
+    
+    def __repr__(self):
+        return "%s(%r)" % (self.__class__, self.__dict__)
+
+class Caps:
+    HW = "HW"
+    HAL = "HAL"
+    OS = "OS"
+
+    @staticmethod
+    async def load():
+        caps = load_caps_in()
+        await find_caps_refs_async(caps)
+        return caps
+    
+    def __init__(self, hw: list[Cap], hal: list[Cap], os: list[Cap]):
+        self.hw = hw
+        self.hal = hal
+        self.os = os
+        self.all = hw + hal + os
+
+
+
+def load_caps_in():
+    CAPS_IN_FILE = GTRPAL_CONFIG_DIR["caps.in.yaml"]
+    
+    with CAPS_IN_FILE.open() as file:
+        capsIn = yaml.load(file, Loader=yaml.FullLoader)
+    
+    hw = []
+    hal = []
+    os = []
+    
+    for cap in capsIn["hw"]:
+        hw.append(Cap(cap, Caps.HW))
+        
+    if "hal" in capsIn:
+        for cap in capsIn["hal"]:
+            hal.append(Cap(cap, Caps.HAL))
+    
+    for hwCap in hw:
+        # implicitely create any missing hal caps
+        halCap = first(hal, lambda halCap: halCap.name == hwCap.name)
+        
+        if not halCap:
+            halCap = Cap(hwCap.name, Caps.HAL)
+            halCap.add_req(hwCap)
+            hal.append(halCap)
+        else:
+            halCap.add_req(hwCap)
+            
+    
+    for grp in capsIn["os"]:
+        grpCaps = capsIn["os"][grp]
+        
+        for cap in grpCaps:
+            osCap: Cap = None
+            if isinstance(cap, str):
+                osCap = Cap(cap, Caps.OS, parent=grp.upper())
+                os.append(osCap)
+            else:
+                for sub in cap:
+                    osCap = Cap(sub, Caps.OS, parent=grp.upper())
+                    
+                    for req in cap[sub]:
+                        osCap.add_req(req)
+                        
+                    os.append(osCap)
+            
+
+    caps = Caps(hw, hal, os)
+    
+    for osCap in os:
+        if osCap.reqs:
+            osReqs = osCap.reqs.copy()
+            osCap.reqs.clear()
+            
+            for req in osReqs:
+                reqCap = first(caps.all, lambda cap: cap.symbol == F"CAPS_{req}")
+                
+                if reqCap:
+                    log(f"Requirement '{req}' for '{osCap.parent}_{osCap.name}' found")
+                    osCap.add_req(reqCap)
+                else:
+                    error(f"Requirement '{req}' for '{osCap.parent}_{osCap.name}' not found")
+                
+        if osCap.parent == "IO":
+            # TODO: does this make sense? is it verbose enough? 
+            # the idea is that the hal layer is lower than the os layer
+            # and the os layer when it exists should always depend on the hal layer...
+            # but will they always exist within the IO group?
+            halCap = first(hal, lambda halCap: halCap.name == osCap.name)
+            if halCap:
+                osCap.add_req(halCap)
+            else:
+                warn(f"OS_IO cap '{osCap.name}' not found in HAL_CAPS")
+    
+    return caps
+
+
+
+async def find_caps_refs_async(caps: Caps | None=None):
+    caps = caps if caps else load_caps_in()
+    verbose(f"Searching for caps refs...")
+    root_dir = path(GTRPAL_OS_DIR, root_dir=GTRPAL_DIR)
+    
+    ignore_dirs = [
+        "lib",
+        "ports/esp32/compilers", 
+        "ports/esp32/sdk", 
+        "ports/esp32/sdk_tools", 
+        "ports/esp32/svd", 
+        "ports/rp2", 
+        "ports/stm32", 
+        "ports/avr8"
+    ]
+    
+    def __on_node(file: PathNode, depth: int):
+        indent_to(depth)
+        # verbose(f"Searching for caps in '{file}'")
+        line_num = 1
+        capstack = []
+        regx = r"\((.*)\)"
+
+        def __validate_parent_caps(cap, file):
+            if capstack:
+                for parentCap in capstack:
+                    parentCaps = None
+                    if isinstance(parentCap, list):
+                        parentCaps = parentCap
+                    elif isinstance(parentCap, Cap):
+                        parentCaps = [parentCap]
+                    
+                    if parentCaps:
+                        for reqCap in parentCaps:
+                            if cap.reqs and reqCap not in cap.reqs:
+                                if not cap.symbol:
+                                    error(f"Cap '{cap}' has no symbol")
+                                info(f"Option begin '{cap.symbol}' found in '{reqCap.symbol}' at '{file.relative} {line_num}:1'")
+                                reqCap.begin_opt(cap, file, line, line_num)
+
+        def __end_cap(file):
+            if capstack and len(capstack) > 0:
+                parentCap = capstack.pop()
+                if isinstance(parentCap, list):
+                    parentCaps = parentCap
+                elif isinstance(parentCap, Cap):
+                    parentCaps = [parentCap]
+                else:
+                    parentCaps = None
+                    
+                if parentCaps:
+                    for reqCap in parentCaps:
+                        for i in range(len(reqCap.deps) - 1, -1, -1):
+                            dep = reqCap.deps[i]
+                            if dep.files[-1].file.absolute == file.absolute:
+                                dep.cap.end_opt(reqCap, file, line, line_num)
+                                return dep
+        
+        
+        if len(capstack) > 0:
+            error(f"starting file {file.absolute} with non-empty capstack length=", len(capstack))
+                    
+        for line in file.read_lines():
+            # TODO: capture any public functions/structs that are enabled by the caps
+            try:
+                if line.startswith("#if"):
+                    if line.startswith("#if HAL_CAPS"):
+                        find = re.findall(regx, line)[0].replace(" ", "").split(",")
+                        parentCaps = []
+                        for c in find:
+                            cap = first(caps.hal, lambda cap: cap.name == c)
+                            
+                            if cap:
+                                cap.add_ref(file, line, line_num)
+                                __validate_parent_caps(cap, file)
+                                parentCaps.append(cap)
+                            else:
+                                error(f"HAL_CAPS '{c}' not found at '{file} {line_num}:1'")
+                        capstack.append(parentCaps)
+                    elif line.startswith("#if OS_CAPS"):
+                        find = re.findall(regx, line)[0].replace(" ", "").split(",")
+                        parentCaps = []
+                        for c in find:
+                            cap = first(caps.os, lambda cap: f"{cap.parent}_{cap.name}" == c)
+                            
+                            if cap:
+                                cap.add_ref(file, line, line_num)
+                                __validate_parent_caps(cap, file)
+                                parentCaps.append(cap)
+                            else:
+                                error(f"OS_CAPS '{c}' not found at '{file} {line_num}:1'")
+                        capstack.append(parentCaps)
+                    elif line.startswith("#if CAPS"):
+                        find = re.findall(regx, line)[0].replace(" ", "").split(",")
+                        os_grp = find[0]
+                        for c in find[1:]:
+                            osCap = first(caps.os, lambda cap: cap.parent == os_grp and cap.name == c)
+                            halCap = first(caps.hal, lambda cap: cap.name == c)
+                            
+                            parentCaps = []
+                            
+                            if osCap or halCap:
+                                osCap.add_ref(file, line, line_num)
+                            
+                            if osCap:
+                                __validate_parent_caps(osCap, file)
+                                parentCaps.append(osCap)
+                            else:
+                                error(f"OS_CAPS '{os_grp}', '{c}' not found at '{file} {line_num}:1'")
+                                
+                            if halCap:
+                                __validate_parent_caps(halCap, file)
+                                parentCaps.append(halCap)
+                            else:
+                                error(f"HAL_CAPS '{c}' not found at '{file} {line_num}:1'")
+
+                            capstack.append(parentCaps)
+                    else:
+                        # non-caps related #if
+                        capstack.append(False)
+                elif line.startswith("#endif"):
+                    if len(capstack) > 0:
+                        __end_cap(file)
+                        # capstack.pop()
+                    else:
+                        error("reach #endif without matching #if at {file.relative} {line_num}:1")
+            except Exception as ex:
+                error(f"error parsing caps at {file.relative} {line_num}:1", ex, print_stack=True)
+                    
+            line_num += 1
+    
+    # \([A-Z_]*\)
+    await root_dir.walk_async(ignore=ignore_dirs, include=[".c", ".h"], on_node=__on_node)
+    
+    indent_to(0)
+    info("Caps refs search complete")
+
+    return caps
+
+
+class YmlRefs(yaml.YAMLObject):
+    def __init__(self, ref: CapRef):
+        self.symbol = ref.symbol
+
+        self.locations: list[str] = []
+        
+        for file in ref.files:
+            self.locations.append(f"{file.file.relative} {file.start_line_num}:1")
+                
+
+class YmlCap(yaml.YAMLObject):
+    # @classmethod
+    # def to_yaml(cls, dumper, data):
+    #     # ...
+    #     return node
+    
+    # @staticmethod
+    # def to_yaml(dumper, data):
+    #     return dumper.represent_mapping('tag:yaml.org,2002:map', data.__dict__)
+    
+    def __init__(self, cap: Cap):
+        self.id = cap.symbol
+        # self.group = cap.parent
+        self.reqs = list(map(lambda r: r.symbol, cap.reqs)) if cap.reqs else []
+        self.refs = list(map(lambda r: YmlRefs(r), cap.refs)) if cap.refs else []
+        self.opts = list(map(lambda r: YmlRefs(r), cap.opts)) if cap.opts else []
+        self.deps = list(map(lambda r: YmlRefs(r), cap.deps)) if cap.deps else []
+        
+        # self.refs = list(map(lambda r: map(lambda f: map(lambda l: f"{f.file.relative_to(GTRPAL_DIR)} {l}:1", f.line_nums), r.files), cap.refs)) if cap.refs else []
+        # self.opts = list(map(lambda r: map(lambda f: map(lambda l: f"{f.file.relative_to(GTRPAL_DIR)} {l}:1", f.line_nums), r.files), cap.opts)) if cap.opts else []
+
+        
+        # self.refs = list(map(lambda r: f"{r.file.relative_to(GTRPAL_DIR)} {r.line_num}:1", cap.refs)) if cap.refs else []
+        # self.opts = list(map(lambda r: f"{r.file.relative_to(GTRPAL_DIR)} {r.line_num}:1", cap.opts)) if cap.opts else []
+
+    # def __repr__(self):
+    #     return "%s(%r, %r, %r)" % (self.symbol, self.reqs, self.refs)
+
+def noop(self, *args, **kw): pass
+
+yaml.emitter.Emitter.process_tag = noop
+yaml.add_representer(YmlCap, YmlCap.to_yaml)
+# yaml.add_representer(YmlCap, lambda dumper, data: dumper.represent_mapping('tag:yaml.org,2002:map', data.__dict__))
+
+async def gen_caps_out_yml(caps: Caps | None=None):
+    caps = caps if caps else await Caps.load()
+    CAPS_OUT_YAML_FILE = GTRPAL_CONFIG_DIR["caps.out.yaml"]
+    
+    info(f"Generating {CAPS_OUT_YAML_FILE.relative}")
+    
+    # ymlOut = {}
+    ymlOut = []
+    
+    
+    for cap in caps.all:
+        ymlOut.append(YmlCap(cap))
+        # ymlOut[cap.symbol] = YmlCap(cap)
+        # ymlOut[cap.symbol] = {
+        #     "reqs": map(lambda r: r.symbol, cap.reqs) if cap.reqs else [],
+        #     "refs": map(lambda r: {
+        #         "file": r.file.relative,
+        #         "line_num": r.line_num
+        #     }, cap.refs),
+        # }
+    
+    with CAPS_OUT_YAML_FILE.open("w") as file:
+        yaml.dump(ymlOut, file, indent=4)
+    
+    return caps
+
+
+async def gen_caps_out_cmake(caps=None):
+    caps = caps if caps else await Caps.load()
+    CAPS_OUT_CMAKE = GTRPAL_CMAKE_DIR["__generated/caps.out.cmake"]
+    
+    info(f"Generating {CAPS_OUT_CMAKE.relative}")
+    
+    caps_out_txt = ""
+    caps_out_txt += "set_property(GLOBAL PROPERTY HW_CAPS\n"
+    for hwCap in caps.hw:
+        caps_out_txt += f"    {hwCap.full_name}\n"
+    caps_out_txt += ")\n"
+    caps_out_txt += "set_property(GLOBAL PROPERTY HAL_CAPS\n"
+    for halCap in caps.hal:
+        caps_out_txt += f"    {halCap.full_name}\n"
+    caps_out_txt += ")\n"
+    caps_out_txt += "set_property(GLOBAL PROPERTY OS_CAPS\n"
+    for osCap in caps.os:
+        caps_out_txt += f"    {osCap.full_name}\n"
+    caps_out_txt += ")\n"
+    
+    for cap in caps.all:
+        if cap.reqs:
+            if len(cap.reqs_list) < 1:
+                error(f"Cap '{cap.symbol}' has reqs but no reqs_list")
+            else:
+                req_string = " ".join(cap.reqs_list) if len(cap.reqs_list) > 0 else ""
+                caps_out_txt += f"set(REQS_{cap.full_name} {req_string})\n"
+    
+    CAPS_OUT_CMAKE.write(caps_out_txt)
+
+    return caps
+
+
+async def gen_all():
+    caps = await Caps.load()
+    await gen_caps_out_yml(caps)
+    await gen_caps_out_cmake(caps)
+
+
+if __name__ == "__main__":
+    asyncio.run(gen_all())

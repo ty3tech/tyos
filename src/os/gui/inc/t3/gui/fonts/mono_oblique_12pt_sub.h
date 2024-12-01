@@ -3,6 +3,10 @@
 
 #include "t3/gui/gfx_font.h"
 
+
+#if OS_CAPS(GUI_GFX_FONTS)
+
+
 // TODO: this font doesn't seem very functional or necessary
 const gfx_glyph_t __mono_oblique_12pt_sub_glyphs[] = {
     {     0,   1,   1,  14,    0,    0 },   // 0x20 ' '
@@ -80,3 +84,5 @@ font_t mono_oblique_12pt_sub_font = {
     .impl = (void *)&__mono_oblique_12pt_sub
 };
 // Approx. 527 bytes
+
+#endif

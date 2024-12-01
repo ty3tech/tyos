@@ -48,16 +48,16 @@ if (NOT TARGET _stm32_init_marker)
 
 
     macro(stm32_include_hal_caps)
-        if (NOT DEFINED T3_HAL_PATH)
-            error("T3_HAL_PATH is not defined!")
+        if (NOT DEFINED T3_PORT_PATH)
+            error("T3_PORT_PATH is not defined!")
         endif()
 
-        log("ADDING STM32 HAL_CAPS from: ${T3_HAL_PATH}")
+        log("ADDING STM32 HAL_CAPS from: ${T3_PORT_PATH}")
         
         t3_include_hal_caps(
-            ${T3_HAL_PATH}/boards/stm32_caps.cmake
-            ${T3_HAL_PATH}/boards/${STM_BOARD}_caps.cmake
-            ${T3_HAL_PATH}/boards/${STM_BOARD_SERIES}_caps.cmake
+            ${T3_PORT_PATH}/boards/stm32_caps.cmake
+            ${T3_PORT_PATH}/boards/${STM_BOARD}_caps.cmake
+            ${T3_PORT_PATH}/boards/${STM_BOARD_SERIES}_caps.cmake
         )
     endmacro()
 

@@ -6,6 +6,10 @@
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
 
+
+#if OS_CAPS(IC_SNx4, IC_SNx4595)
+
+
 #define SNx4595_PIN_COUNT         8
 // TODO: find out what this is
 #define SNx4595_MAX_CHAIN_LEN     4
@@ -16,7 +20,7 @@ typedef enum {
     SNx4595_MODE_UNKNOWN,
     SNx4595_MODE_PINS,
     SNx4595_MODE_SPI,
-#ifdef HAL_CAPS_PIO
+#if HAL_CAPS(PIO)
     SNx4595_MODE_PIO,
 #endif
 } snx4595_mode_t;
@@ -34,7 +38,7 @@ typedef struct {
     io_pin_t *srclr;
 } snx4595_pin_config_t;
 
-#ifdef HAL_CAPS_PIO
+#if HAL_CAPS(PIO)
 #include "hardware/pio.h"
 
 typedef struct {
@@ -46,7 +50,9 @@ typedef struct {
 
 typedef union {
     snx4595_pin_config_t pins;
+#if HAL_CAPS(PIO)
     snx4595_pio_config_t pio;
+#endif
     spi_t *spi;
 } snx4595_config_t;
 
@@ -62,18 +68,21 @@ typedef struct __snx4595 {
 } snx4595_t;
 
 
-#ifdef HAL_CAPS_PIO
+#if HAL_CAPS(PIO)
 snx4595_config_t snx4595_get_pio_defaults(pin_number_t pin_base);
-
 #endif
-#ifdef HAL_CAPS_GPIO
+#if HAL_CAPS(GPIO)
 code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t config);
 void snx4595_write_byte(snx4595_t *self, byte_t data);
 void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len);
 void snx4595_dispose(snx4595_t *self);
 
 io_pin_t *snx4595_pin_create(snx4595_t *self, pin_number_t pin_num, bool active_high);
+
+io_pin_t *snx4595_pin_create_range(snx4595_t *self, pin_number_t start_pin_num, 
+    pin_number_t end_pin_num, bool active_high);
 code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
 
 #endif
 
+#endif

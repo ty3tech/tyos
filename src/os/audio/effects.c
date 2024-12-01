@@ -1,6 +1,9 @@
 #include "t3/audio/effects.h"
 
 
+#if OS_CAPS(AUDIO_EFFECTS)
+
+
 //**** ENVELOPE ****//
 void __envelope_plot_on(envelope_plugin_t *self) {
     if (self->attack_ctrl != NULL) {
@@ -133,12 +136,12 @@ void __envelope_update(plugin_t *plugin, audio_player_t *player, sound_t *sound)
 void __envelope_dispose(void *impl) {
     if (impl) {
         envelope_plugin_t *self = (envelope_plugin_t*)impl;
-        tfree(self);
+        mem->free(self);
     }
 }
 
 envelope_plugin_t *envelope_create(float attack, float decay, float sustain, float release) {
-    envelope_plugin_t *self = (envelope_plugin_t*)talloc(sizeof(envelope_plugin_t));
+    envelope_plugin_t *self = (envelope_plugin_t*)mem->alloc(sizeof(envelope_plugin_t));
     return envelope_init(self, attack, decay, sustain, release);
 }
 
@@ -199,7 +202,7 @@ void __chorus_update(plugin_t *plugin, audio_player_t *player, sound_t *sound) {
 void __chorus_dispose(void *impl) {
     if (impl) {
         chorus_plugin_t *self = (chorus_plugin_t*)impl;
-        tfree(self);
+        mem->free(self);
     }
 }
 
@@ -208,7 +211,7 @@ void __chorus_change_params(chorus_plugin_t *self) {
 }
 
 chorus_plugin_t *chorus_create(float speed, float depth, float level) {
-    chorus_plugin_t *self = (chorus_plugin_t*)talloc(sizeof(chorus_plugin_t));
+    chorus_plugin_t *self = (chorus_plugin_t*)mem->alloc(sizeof(chorus_plugin_t));
     return chorus_init(self, speed, depth, level);
 }
 
@@ -243,7 +246,7 @@ chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, fl
 void __autotune_dispose(void *impl) {
     if (impl) {
         autotune_plugin_t *self = (autotune_plugin_t*)impl;
-        tfree(self);
+        mem->free(self);
     }
 }
 
@@ -288,7 +291,7 @@ void __autotune_update(plugin_t *plugin, audio_player_t *player, sound_t *sound)
 }
 
 autotune_plugin_t *autotune_create(music_meta_t *meta) {
-    autotune_plugin_t *self = (autotune_plugin_t *)talloc(sizeof(autotune_plugin_t));
+    autotune_plugin_t *self = (autotune_plugin_t *)mem->alloc(sizeof(autotune_plugin_t));
     return autotune_init(self, meta);
 }
 
@@ -300,3 +303,6 @@ autotune_plugin_t *autotune_init(autotune_plugin_t *self, music_meta_t *meta) {
     self->base.dispose = &__autotune_dispose;
     return self;
 }
+
+
+#endif

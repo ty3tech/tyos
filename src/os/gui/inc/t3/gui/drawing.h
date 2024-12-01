@@ -5,6 +5,9 @@
 #include "t3/gui/color.h"
 
 
+#if OS_CAPS(GUI_DRAWING)
+
+
 struct __drawing_surface;
 
 
@@ -47,3 +50,5 @@ void drawing_surface_init(drawing_surface_t *self, rect2_t rect, color_mode_t co
     code_t (*draw_px)(drawing_surface_t *self, pt1_t x, pt1_t y, color_t color),
     code_t (*fill_rect)(drawing_surface_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color));
 void drawing_surface_set_wrap(drawing_surface_t *self, text_wrap_t wrap_text);
+
+#endif

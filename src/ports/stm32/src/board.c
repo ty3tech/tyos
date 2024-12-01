@@ -64,7 +64,7 @@ static void __gpio_port_init(stm_gpio_port_t *inst, GPIO_TypeDef *inst_num, pin_
     inst->pin_start = start;
     // size_t s = sizeof(io_pin_t) * pin_count;
     
-    // inst->pins = (io_pin_t*)talloc(sizeof(io_pin_t) * pin_count);
+    // inst->pins = (io_pin_t*)mem->alloc(sizeof(io_pin_t) * pin_count);
     inst->pins = malloc(sizeof(io_pin_t) * pin_count);
 }
 

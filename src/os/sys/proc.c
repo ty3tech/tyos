@@ -1,5 +1,5 @@
 #include "t3/sys/proc.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 static bool __handle_code(proc_t *proc, code_t code) {
@@ -42,11 +42,13 @@ void proc_monitor(proc_t *self) {
     self->state = PROC_STATE_RUNNING;
 
     if (self->proc_init != NULL && !__handle_code(self, self->proc_init(self))) {
-        proc_exit(self, self->retval);
-        return;
+        if_not_try(self->proc_init(self)) {
+            proc_exit(self, self->retval);
+            
+            return;
+        }
     }
 
-    code_t code;
     while (self->state < PROC_STATE_STOPPING) {
         if (self->state == PROC_STATE_STOPPED) {
             error(CODE_INVALID_STATE, "proc %x is stopped but still executing main loop", self->id);
@@ -74,29 +76,28 @@ void proc_monitor(proc_t *self) {
         } else {
             // normal main loop path
             if (self->proc_update != NULL) {
-                code = self->proc_update(self);
-                if (!__handle_code(self, code)) {
-                    code_t handle_code = code;
+                if_not_try(self->proc_update(self)) {
+                    code_t handle_code = _os_code;
                     if (self->proc_error != NULL) {
-                        handle_code = self->proc_error(self, code);
+                        handle_code = self->proc_error(self, handle_code);
                     }
 
                     if (handle_code != CODE_SUCCESS) {
-                        proc_stop(self);
+                        try(proc_stop(self));
                     }
-                    proc_exit(self, code);
+                    try(proc_exit(self, handle_code));
                     return;
                 }
             } else {
                 warn("proc 0x%x has no update handler, killing it", self->id);
-                proc_stop(self);
+                try(proc_stop(self));
             }
         }
     }
 
     // ensure state is accurate
     self->state = PROC_STATE_STOPPED;
- 
+
     debug("async proc %x on core%i finished", self->id, self->cpu);
 }
 
@@ -151,10 +152,12 @@ __attribute__((weak)) code_t hal_proc_exit(proc_t *self) {
     self->state = PROC_STATE_STOPPED;
 
     debug("proc %x exited with code: %i", self->id, self->retval);
+    return CODE_SUCCESS;
 }
 
 __attribute__((weak)) code_t hal_proc_init(proc_t *self) {
     self->state = PROC_STATE_READY;
+    return CODE_SUCCESS;
 }
 
 __attribute__((weak)) void hal_proc_sleep(proc_t *self, ticks_t ticks) {

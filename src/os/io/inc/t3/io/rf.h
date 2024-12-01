@@ -3,9 +3,11 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
-#include "t3/stream.h"
-#include "t3/time.h"
+#include "t3/core/stream.h"
+#include "t3/core/time.h"
 
+
+#if OS_CAPS(IO_RF)
 
 
 #ifdef RaspberryPi
@@ -64,7 +66,9 @@ typedef struct {
     slen_t __bit;
     slen_t __bit_len;
     bytes_t *__bytes;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_send;
+#endif
 } rf_tx_t;
 
 typedef struct {
@@ -76,7 +80,9 @@ typedef struct {
     slen_t bit_len;
     slen_t delay;
     const rf_proto_t *proto;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_receive;
+#endif
 } rf_rx_t;
 
 
@@ -99,3 +105,6 @@ void rf_rx_end(rf_rx_t *self);
 
 
 void rf_stream_init(stream_t *stream, rf_t *rf, rf_tx_t *tx, rf_rx_t *rx);
+
+
+#endif

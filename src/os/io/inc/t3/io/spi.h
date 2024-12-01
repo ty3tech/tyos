@@ -1,4 +1,3 @@
-#if OS_CAPS_IO_SPI
 
 #pragma once
 
@@ -7,8 +6,9 @@
 #include "t3/io/pins.h"
 
 
+#if OS_CAPS(IO_SPI)
 
-#ifdef HAL_CAPS_SPI
+#if HAL_CAPS(SPI)
 //**** SPI FUNCTIONS ****//
 void spi_default_config(spi_config_t *config);
 void spi_validate_config(spi_config_t *config);

@@ -1,6 +1,9 @@
 #include "t3/gui/elements.h"
 #include "t3/gui/fonts/ascii.h"
-#include "t3/shared/hash.h"
+#include "t3/core/containers/hashtable.h"
+
+
+#if OS_CAPS(GUI_ELEMENTS)
 
 
 idgen_t __element_idgen;
@@ -19,17 +22,17 @@ const gui_params_t gui_params_def = {
     .dispose = NULL,
     .is_visible = true,
     .style = {
-        .bg_color = NULL,
+        // .bg_color = NULL,
         .border = {
             .style = BORDER_STYLE_NONE,
-            .size = (spacing_t){0}
+            // .size = (spacing_t){}
         },
         .display = GUI_STYLE_DISPLAY_INITIAL,
         .position = GUI_STYLE_POSITION_STATIC,
-        .left = 0,
-        .top = 0,
-        .width = 0,
-        .height = 0,
+        // .left = 0,
+        // .top = 0,
+        // .width = 0,
+        // .height = 0,
     }
 };
 
@@ -121,9 +124,10 @@ static void __gui_element_invalidate(gui_element_t *self) {
 
 static void *__gui_element_prop_changed(event_t *event, void *sender, void *args, void *state) {
     __gui_element_invalidate((gui_element_t *)state);
+    return NULL;
 }
 
-static void __gui_element_add_prop(gui_element_t *self, prop_t *prop, event_callback_t callback) {
+static void __gui_element_add_prop(gui_element_t *self, prop_t *prop, event_handler_t callback) {
     if (prop != NULL) {
         event_subscribe(&prop->value_changed, callback ? callback : __gui_element_prop_changed, self);
     }
@@ -585,7 +589,7 @@ static void __gui_shape_calc_layout_pos(gui_element_t *elem, gui_element_t *prev
 static void __gui_shape_update(gui_element_t *elem) {
     __gui_container_update(elem);
 
-    gui_shape_t *self = (gui_shape_t *)((gui_container_t *)elem->impl)->impl;
+    // gui_shape_t *self = (gui_shape_t *)((gui_container_t *)elem->impl)->impl;
 }
 
 static void __gui_shape_draw(gui_element_t *elem) {
@@ -676,7 +680,7 @@ static void __gui_label_calc_dimensions(gui_element_t *elem) {
 static void __gui_label_update(gui_element_t *elem) {
     __gui_element_update(elem);
 
-    gui_label_t *self = (gui_label_t *)elem->impl;
+    // gui_label_t *self = (gui_label_t *)elem->impl;
 
     // if (self->text_prop != NULL) {
     //     self->text = self->text_prop->get_value(self->text_prop);
@@ -727,7 +731,7 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
     
     gui_element_init(&self->base, &params->base);
     self->text_prop = params->text_prop;
-    mem.set(self->text_buf, 0, GUI_LABEL_TEXT_MAX);
+    mem->set(self->text_buf, 0, GUI_LABEL_TEXT_MAX);
 
     if (params->text_prop) {
         if (params->text) {
@@ -758,11 +762,11 @@ static size2_t __gui_root_measure_content(gui_element_t *elem) {
     return elem->scene->bounds.size;
 }
 
-static void __gui_root_calc_layout_size(gui_element_t *elem, gui_element_t *prev_sibling, gui_element_t *next_sibling) {
-}
+// static void __gui_root_calc_layout_size(gui_element_t *elem, gui_element_t *prev_sibling, gui_element_t *next_sibling) {
+// }
 
-static void __gui_root_calc_layout_pos(gui_element_t *self, gui_element_t *prev_sibling, gui_element_t *next_sibling) {
-}
+// static void __gui_root_calc_layout_pos(gui_element_t *self, gui_element_t *prev_sibling, gui_element_t *next_sibling) {
+// }
 
 void gui_scene_init(gui_scene_t *self, canvas_t *canvas, stopwatch_t *clk) {
     self->canvas = canvas;
@@ -798,3 +802,5 @@ void gui_scene_draw(gui_scene_t *self) {
     self->root.elem->draw(self->root.elem);
     self->is_valid = true;
 }
+
+#endif

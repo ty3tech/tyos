@@ -11,7 +11,7 @@ typedef struct __input_adc {
 
 
 
-#ifdef HAL_CAPS_ADC
+#if HAL_CAPS(ADC)
 
 extern void hal_adc_init(inst_num_t channel);
 extern code_t hal_adc_select(inst_num_t channel);

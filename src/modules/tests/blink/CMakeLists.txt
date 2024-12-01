@@ -1,18 +1,20 @@
 beginsection("MOD_BLINK")
 
+
+t3_add_os_reqs(
+    IO_GPIO
+)
+
 set(impl_sources
     module.c
     blink.c
 )
 
-t3_create_module()
-
-var(lib_name)
-
-t3_mirrored_link_libraries(${lib_full_name} INTERFACE
+t3_create_module(
+    LINK_LIBS
+    t3_common
     t3_hal
     t3_core
-    t3_sys
     t3_io
 )
 

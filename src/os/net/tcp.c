@@ -1,17 +1,16 @@
 #include "t3/net/tcp.h"
-#include "t3/bin.h"
-#include "t3/time.h"
-#include "t3/events.h"
+#include "t3/core/bin.h"
+#include "t3/core/time.h"
+#include "t3/core/events.h"
+
+
+#if OS_CAPS(NET_TCP)
 
 
 __attribute__((weak)) code_t hal_tcp_conn_init(tcp_conn_t *self) {
     return CODE_SUCCESS;
 }
 
-typedef code_t(*stream_read_byte_t)(struct __stream *stream, byte_t *b);
-typedef code_t(*stream_write_byte_t)(struct __stream *stream, byte_t *b);
-typedef code_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
-typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
 
 static bool __stream_can_read(stream_t *stream) {
     tcp_conn_t *conn = (tcp_conn_t*)stream->impl;
@@ -24,13 +23,13 @@ static bool __stream_can_write(stream_t *stream) {
     return conn->state == TCP_CONN_STATE_CONNECTED;
 }
 
-static code_t __stream_read(stream_t *stream, void *pdata, len_t size) {
+static len_t __stream_read(stream_t *stream, void *pdata, len_t size) {
     tcp_conn_t *conn = (tcp_conn_t*)stream->impl;
     ring_buffer_t *rbuf = stream->input;
     return ring_buffer_read(rbuf, pdata, size);
 }
 
-static code_t __stream_read_byte(stream_t *stream, byte_t *b) {
+static code_t __stream_read_byte(stream_t *stream, void *b) {
     tcp_conn_t *conn = (tcp_conn_t*)stream->impl;
     ring_buffer_t *rbuf = stream->input;
     return ring_buffer_read_byte(rbuf, b);
@@ -41,7 +40,7 @@ static code_t __stream_write(stream_t *stream, void *pdata, len_t size) {
     return tcp_conn_send(conn, pdata, size);
 }
 
-static code_t __stream_write_byte(stream_t *stream, byte_t *b) {
+static code_t __stream_write_byte(stream_t *stream, void *b) {
     tcp_conn_t *conn = (tcp_conn_t*)stream->impl;
     return tcp_conn_send(conn, b, 1);
 }
@@ -67,7 +66,6 @@ void tcp_conn_init(tcp_conn_t *self) {
     stream_init(&self->stream);
     self->stream.can_read = __stream_can_read;
     self->stream.can_write = stream_caps_true;
-    self->stream.can_seek = stream_caps_false;
     self->stream.read = __stream_read;
     self->stream.read_byte = __stream_read_byte;
     self->stream.write = __stream_write;
@@ -80,8 +78,8 @@ void tcp_conn_init(tcp_conn_t *self) {
     hal_tcp_conn_init(self);
 }
 
-code_t tcp_conn_connect_to(tcp_conn_t *self, const char *ip_or_hostname, net_port_t port) {
-    self->ip_or_hostname = str(ip_or_hostname);
+code_t tcp_conn_connect_to(tcp_conn_t *self, char_t *ip_or_hostname, net_port_t port) {
+    self->ip_or_hostname = str(ip_or_hostname, false);
     self->remote_port = port;
     return hal_tcp_conn_connect(self);
 }
@@ -99,7 +97,7 @@ code_t tcp_conn_disconnect(tcp_conn_t *conn) {
 }
 
 code_t tcp_conn_update(tcp_conn_t *conn) {
-    hal_tcp_conn_update(conn);
+    return hal_tcp_conn_update(conn);
 }
 
 void tcp_conn_set_state(tcp_conn_t *conn, tcp_conn_state_t state) {
@@ -108,3 +106,5 @@ void tcp_conn_set_state(tcp_conn_t *conn, tcp_conn_state_t state) {
     conn->state_time = get_ticks();
     event_emit(&conn->on_state_changed, conn, &prev_state);
 }
+
+#endif

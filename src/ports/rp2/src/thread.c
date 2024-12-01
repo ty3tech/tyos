@@ -107,7 +107,7 @@ void isr_pendsv( void )
             "   mov r6, r10                         \n"
             "   mov r7, r11                         \n"
             "   stmia r0!, {r4-r7}                  \n"
-            #if HAL_CAPS_DIVIDER
+            #if HAL_CAPS(DIVIDER)
                 "   movs r2, #0xd                   \n" /* Store the divider state. */
                 "   lsls r2, #28                    \n"
 
@@ -149,7 +149,7 @@ void isr_pendsv( void )
             "                                       \n"
             "   msr psp, r0                         \n" /* Remember the new top of stack for the task. */
             "                                       \n"
-            #if HAL_CAPS_DIVIDER
+            #if HAL_CAPS(DIVIDER)
                 "   movs r2, #0xd                       \n" /* Pop the divider state. */
                 "   lsls r2, #28                        \n"
                 "   subs r0, r0, #48                    \n" /* Go back for the divider state */
@@ -197,7 +197,7 @@ void isr_pendsv( void )
             "   mov r6, r10                         \n"
             "   mov r7, r11                         \n"
             "   stmia r1!, {r4-r7}                  \n"
-            #if HAL_CAPS_DIVIDER
+            #if HAL_CAPS(DIVIDER)
 
                 /* We expect that the divider is ready at this point (which is
                  * necessary to safely save/restore), because:
@@ -242,7 +242,7 @@ void isr_pendsv( void )
             "                                       \n"
             "   msr psp, r0                         \n" /* Remember the new top of stack for the task. */
             "                                       \n"
-            #if HAL_CAPS_DIVIDER
+            #if HAL_CAPS(DIVIDER)
                 "   movs r2, #0xd                       \n" /* Pop the divider state. */
                 "   lsls r2, #28                        \n"
                 "   subs r0, r0, #48                    \n" /* Go back for the divider state */

@@ -6,6 +6,10 @@
 #include "t3/gui/color.h"
 #include "t3/gui/drawing.h"
 
+
+#if OS_CAPS(GUI_FONTS)
+
+
 struct __font;
 
 typedef bool (*font_caps_t)(struct __font *font);
@@ -37,3 +41,5 @@ typedef struct __font {
 
 bool font_caps_true(font_t *font);
 bool font_caps_false(font_t *font);
+
+#endif

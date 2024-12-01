@@ -1,3 +1,6 @@
+beginsection("RP2_CAPS")
+
+
 t3_add_board_specs(BOARD_PIN_COUNT 29)
 t3_add_board_specs(BOARD_ADC_COUNT 3)
 t3_add_board_specs(BOARD_DAC_COUNT 0)
@@ -28,7 +31,7 @@ t3_add_hal_caps(
     HAL_CAPS_IRQ
     HAL_CAPS_MATH
     HAL_CAPS_PIO
-    HAL_CAPS_PWM
+    HAL_CAPS_PWM_OUT
     HAL_CAPS_PWR
     HAL_CAPS_PWR_EX
     HAL_CAPS_RAND
@@ -71,3 +74,6 @@ t3_add_mods(
     OS_CAPS_NET_BLE
 )
 
+
+
+endsection()

@@ -2,8 +2,12 @@
 
 #include "t3/core.h"
 #include "t3/props.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
+#include "t3/audio/core.h"
 #include "t3/audio/sound.h"
+
+
+#if OS_CAPS(AUDIO_PLAYBACK)
 
 
 #define PLUGINS_PER_CHANNEL 6
@@ -15,7 +19,6 @@ typedef enum {
     AUDIO_PLAYER_STATE_PAUSED,
 } audio_player_state_t;
 
-struct __audio_player;
 typedef struct __audio_player audio_player_t;
 
 typedef float(*ctrl_map_f)(void *parent, float current_value, sound_t *sound);
@@ -32,12 +35,11 @@ struct __plugin {
 };
 typedef struct __plugin plugin_t;
 
-struct __playback_source {
+typedef struct __playback_source {
     void *impl;
     sound_t *(*get_channel)(struct __playback_source *src, uint8_t channel);
     void (*update)(struct __playback_source *src, audio_player_t *player);
-};
-typedef struct __playback_source playback_source_t;
+} playback_source_t;
 
 struct __playback_channel {
     uint8_t channel;
@@ -47,7 +49,9 @@ struct __playback_channel {
     struct __playback_channel *next;
     struct __playback_channel *prev;
     sound_t *sound;
+#if OS_CAPS(IO_CONTROLS)
     ctrl_map_f volume_ctrl;
+#endif
 };
 typedef struct __playback_channel playback_channel_t;
 
@@ -75,13 +79,10 @@ struct __audio_player {
     rhythm_t rhythm;
     playback_source_t *source;
     playback_timeline_t timeline;
+    audio_impl_t *audio;
     void *impl;
 };
 
-typedef struct {
-    audio_player_t base;
-    sn76489_t *hw;
-} sn76489_player_t;
 
 //**** CHANNEL ****//
 bool channel_insert_plugin(playback_channel_t *self, plugin_t *plugin, uint8_t slot, bool overwrite);
@@ -91,10 +92,23 @@ void plugin_init(plugin_t *self, char *name, void *impl);
 void plugin_dispose(plugin_t *self);
 
 //**** AUDIO PLAYER ****//
+code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_source_t *source, stopwatch_t *clock);
 bool audio_player_update(audio_player_t *self);
 void audio_player_change_source(audio_player_t *self, playback_source_t *src);
 
+
+#if OS_CAPS(AUDIO_SN76489)
 //**** SN76489 PLAYER ****//
+typedef struct {
+    audio_player_t base;
+    sn76489_t *hw;
+} sn76489_player_t;
+
+
 sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
 sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
 void sn76489_player_update(sn76489_player_t *self);
+#endif
+
+
+#endif

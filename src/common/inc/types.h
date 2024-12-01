@@ -1,6 +1,7 @@
 #pragma once
 
-#include <setjmp.h>
+
+#include "config.h"
 #include "ids.h"
 
 // TODO: move more global shared types here
@@ -50,7 +51,9 @@ typedef enum {
     DATATYPE_UINT,
     DATATYPE_INT,
     DATATYPE_UINT8,
+    DATATYPE_BYTE = DATATYPE_UINT8,
     DATATYPE_INT8,
+    DATATYPE_CHAR = DATATYPE_INT8,
     DATATYPE_UINT16,
     DATATYPE_INT16,
     DATATYPE_UINT32,
@@ -65,11 +68,13 @@ typedef enum {
     DATATYPE_CURRENCY,
     
     DATATYPE_TIME,
-    DATATYPE_DATETIME,
-    DATATYPE_DATE,
     DATATYPE_TICKS,
     DATATYPE_TIME_PREC,
+// #if CAPS(CORE, TIME)
+    DATATYPE_DATETIME,
+    DATATYPE_DATE,
     DATATYPE_TIMESPAN,
+// #endif
 
     DATATYPE_STRING,
     DATATYPE_SINGLE_STR,
@@ -78,6 +83,8 @@ typedef enum {
 
     DATATYPE_PTR,
     DATATYPE_OBJECT,
+    DATATYPE_BUF,
+    DATATYPE_BYTES,
     DATATYPE_BLOB,
 
     DATATYPE_CONTAINER,
@@ -87,6 +94,7 @@ typedef enum {
     DATATYPE_ARRAYLIST,
     DATATYPE_POOL,
 
+    DATATYPE_SPECIAL = 99,
     // special datatypes where the value is meaningful
     // DATATYPE_LEN* are used to specify the length of the following data list/blob/etc.
     // the size can be calculated by subtracting DATATYPE_LEN (i.e. DATATYPE_LEN8(108) - DATATYPE_LEN(100) = 8bits)
@@ -99,6 +107,14 @@ typedef enum {
     // datatype aliases need to come last because they reset the enum auto-increment
     DATATYPE_UNKNOWN,
 } datatype_t;
+
+
+#define INT16_FMT CFG_PORT_INT16_FORMAT
+#define UINT16_FMT CFG_PORT_UINT16_FORMAT
+#define INT32_FMT CFG_PORT_INT32_FORMAT
+#define UINT32_FMT CFG_PORT_UINT32_FORMAT
+#define INT64_FMT CFG_PORT_INT64_FORMAT
+#define UINT64_FMT CFG_PORT_UINT64_FORMAT
 
 
 // TODO: in use by LWIP lib...
@@ -167,11 +183,14 @@ typedef void* impl_t;
 typedef unsigned char inst_num_t;
 typedef unsigned char priority_t;
 
+typedef char char_t;
+
 
 
 // time
+// TODO: should these live within core/time.h?
 typedef double time_base_t;
-typedef unsigned long ticks_t;
+typedef CFG_PORT_TICKS_TYPE ticks_t;
 typedef unsigned int frame_t;
 
 
@@ -192,24 +211,28 @@ typedef unsigned short str_dbl_t;
 // ******** ENUMS ********
 typedef enum {
     // failure codes
-    CODE_ERROR = -1,
-    CODE_NULL_REF = -2,
-    CODE_INVALID_TYPE = -3,
-    CODE_INVALID_SIZE = -4,
-    CODE_INVALID_STATE = -5,
-    CODE_INVALID_ACTION = -6,
-    CODE_INVALID_PARAM = -7, // TODO: rename to CODE_INVALID_ARG?
-    CODE_INVALID_DATA = -8,
-    CODE_INVALID_DATATYPE = -9,
-    CODE_INVALID_ID = -10,
-    CODE_INVALID_OPTION = -11,
-    CODE_INVALID_ARGS = -12,
-    CODE_TIMEOUT = -20,
-    CODE_OVERFLOW = -21,
-    CODE_LOCKED = -22,
-    CODE_REQUIRED = -23,
-    CODE_ALLOC_FAIL = -30,
-    CODE_FREE_FAIL = -31,
+    __CODE_ERROR_END =  -100,
+    CODE_PANIC,
+    CODE_NULL_REF,
+    CODE_NOT_FOUND,
+    CODE_INVALID_TYPE,
+    CODE_INVALID_SIZE,
+    CODE_INVALID_STATE,
+    CODE_INVALID_OPERATION,
+    CODE_INVALID_ACTION, // TODO: remove one of INVALID_OPERATION or INVALID_ACTION?
+    CODE_INVALID_PARAM, // TODO: rename to CODE_INVALID_ARG?
+    CODE_INVALID_DATA,
+    CODE_INVALID_DATATYPE,
+    CODE_INVALID_ID,
+    CODE_INVALID_OPTION,
+    CODE_INVALID_ARGS,
+    CODE_COLLECTION_EMPTY,
+    CODE_TIMEOUT,
+    CODE_OVERFLOW,
+    CODE_LOCKED,
+    CODE_REQUIRED,
+    CODE_ALLOC_FAIL,
+    CODE_FREE_FAIL,
     CODE_OPERATION_FAIL,
     CODE_CLAIM_FAIL,
     CODE_RELEASE_FAIL,
@@ -217,6 +240,7 @@ typedef enum {
     CODE_ALREADY_INITIALIZED,
     CODE_PARSE_FAIL,
     CODE_INIT_FAIL,
+    CODE_IRQ_ERROR,
     CODE_RESOURCE_UNAVAILABLE,
     CODE_OUT_OF_MEMORY,
     CODE_INDEX_OUT_OF_RANGE,
@@ -228,11 +252,25 @@ typedef enum {
     CODE_TIMING_ERROR,
     CODE_VALIDATION_FAILURE,
     CODE_PORT_ERROR,
+    CODE_HAL_CAPS_UNSUPPORTED,
+    CODE_OS_CAPS_UNSUPPORTED,
+    CODE_HTTP_ERROR,
+    CODE_STREAM_NOT_SEEKABLE,
+    CODE_STREAM_NOT_WRITABLE,
+    CODE_STREAM_NOT_READABLE,
+    // network errors
+    CODE_NETWORK_ERROR,
     // GUI errors
     CODE_OUT_OF_BOUNDS,
     CODE_READ_ONLY,
     CODE_WRITE_ONLY,
     CODE_TEST_FAIL,
+    CODE_STACK_OVERFLOW,
+    CODE_FORMAT_ERROR,
+    CODE_TEST_ERROR,
+    CODE_DISPOSED,
+    CODE_ERROR = -1,
+
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes
@@ -243,6 +281,7 @@ typedef enum {
     CODE_INSUFFICIENT_SPACE,
     CODE_TRUNCATED,
     CODE_WRAPPED,
+    CODE_IN_PROGRESS,
 } code_t;
 
 // TODO: print_code function, maybe generated code strings for each code_t value only used in debug
@@ -250,7 +289,7 @@ typedef enum {
 #define SUCCESS (result == CODE_SUCCESS)
 #define FAILURE (result < CODE_SUCCESS)
 #define RETURN_ON_FAILURE if (result < CODE_SUCCESS) return result
-
+#define MSG_ON_FAILURE(msg, ...) if (FAILURE) return error(result, msg, __VA_ARGS__)
 
 typedef enum {
     BIT_ORDER_LSB = 0,
@@ -269,13 +308,13 @@ typedef enum {
 // TODO: these types all assume we won't be using wide chars or unicode
 // or text blobs larger than 256 bytes. they are for storing and 
 // transmitting short strings, not for large text data.
-#define TEXT_LEN 256
+#define TEXT_LEN 255
 
 typedef unsigned char str_len_t;
 typedef char text_t[TEXT_LEN];
 
 typedef struct {
-    const char *text;
+    char *text;
     // union {
         str_len_t len;
         bool null_term; // only needs one or the other ??
@@ -290,31 +329,25 @@ typedef struct {
 
 
 // ******** STRUCTS ********
-typedef struct {
-    void *(*alloc)(len_t size);
-    void *(*alloc0)(len_t size);
-    void (*free)(void *ptr);
-    bool (*try_free)(void *ptr);
-    void *(*realloc)(void *ptr, len_t size);
-    void *(*realloc0)(void *ptr, len_t size);
-    void *(*calloc)(len_t count, len_t size);
-    void *(*cpy)(void *dest, const void *src, len_t len);
-    char *(*strdup)(const char *str);
-    void *(*move)(void *, const void *, len_t);
-    void *(*set) (void *, int, len_t);
-} allocator_t;
+
+
+
+
+
+
+
+#define IDGEN_INIT { \
+    .__next_id = 1 \
+}
+
+#define IDGEN_CREATE(_name) \
+static idgen_t __##_name##_ids = IDGEN_INIT
+
+#define IDGEN_NEXT(_name) idgen_next(&__##_name##_ids)
 
 typedef struct {
-    byte_t *buf;
-    len_t size;
-    bool allocd;
-} bytes_t;
-
-typedef struct __bytes_queue {
-    bytes_t *data;
-    struct __bytes_queue *next;
-} bytes_queue_t;
-
+    id32_t __next_id;
+} idgen_t;
 
 
 struct __board;

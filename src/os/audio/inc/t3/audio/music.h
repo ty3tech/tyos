@@ -1,8 +1,11 @@
 #pragma once
 
 #include "t3/core.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/math.h"
+
+
+#if OS_CAPS(AUDIO_MUSIC)
 
 
 #define OCTAVE_SIZE 12
@@ -138,3 +141,6 @@ void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t me
 //**** META ****//
 music_key_t *music_key(music_meta_t *meta, char *name);
 void music_init(music_meta_t *meta);
+
+
+#endif

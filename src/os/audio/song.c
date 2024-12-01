@@ -1,6 +1,10 @@
 #include "t3/audio/song.h"
 #include "t3/rand.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
+
+
+#if OS_CAPS(AUDIO_SONG)
+
 
 typedef struct {
     uint8_t interval;
@@ -16,8 +20,8 @@ typedef struct {
     uint8_t octave;
 } scale_channel_state_t;
 
-#ifdef HAL_CAPS_RAND
-#if OS_CAPS_CORE_RAND
+#if HAL_CAPS(RAND)
+#if OS_CAPS(CORE_RAND)
 
 static sound_t *__music_generator_get_channel(playback_source_t *src, uint8_t channel) {
     music_generator_t *self = (music_generator_t*)src->impl;
@@ -30,7 +34,7 @@ static sound_t *__music_generator_get_channel(playback_source_t *src, uint8_t ch
 }
 
 static music_generator_t *__music_generator_create(uint8_t channel_count) {
-    music_generator_t *self = (music_generator_t*)talloc(sizeof(music_generator_t));
+    music_generator_t *self = (music_generator_t*)mem->alloc(sizeof(music_generator_t));
     return self;
 }
 
@@ -41,7 +45,7 @@ static music_generator_t *__music_generator_init(music_generator_t *self, music_
     self->base.update = NULL;
 
     self->channel_count = channel_count;
-    self->channels = (music_generator_channel_t*)talloc(sizeof(music_generator_channel_t) * channel_count);
+    self->channels = (music_generator_channel_t*)mem->alloc(sizeof(music_generator_channel_t) * channel_count);
     self->scale = NULL;
 
     for (int i = 0; i < channel_count; i++) {
@@ -214,14 +218,14 @@ music_generator_t *scale_generator_create(music_meta_t *meta, uint8_t channel_co
 music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count) {
     __music_generator_init(self, meta, channel_count);
     self->base.update = &__scale_generator_update;
-    scale_state_t *state = (scale_state_t*)talloc(sizeof(scale_state_t));
+    scale_state_t *state = (scale_state_t*)mem->alloc(sizeof(scale_state_t));
     self->state = state;
     state->dir = 1;
     state->interval = 0;
     state->duration = 0;
 
     for (int i = 0; i < channel_count; i++) {
-        scale_channel_state_t *state = talloc(sizeof(scale_channel_state_t));
+        scale_channel_state_t *state = mem->alloc(sizeof(scale_channel_state_t));
         self->channels[i].state = state;
         state->dir = 0;
         state->interval = 0;
@@ -233,4 +237,6 @@ music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *m
 }
 
 #endif
+#endif
+
 #endif

@@ -1,6 +1,6 @@
 #include "t3/modules/menu/module.h"
-#include "t3/bin.h"
-#include "t3/time.h"
+#include "t3/core/bin.h"
+#include "t3/core/time.h"
 #include "t3/serialization.h"
 #include "t3/sys/messages.h"
 #include "t3/sys/comm.h"

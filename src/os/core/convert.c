@@ -3,25 +3,25 @@
 #include <math.h>
 
 
-static double __si_factor_from_multiplier(si_factor_t factor) {
-    if (factor > 0) {
-        return pow(1.0 / 10.0, -factor);
-    } else if (factor < 0) {
-        return pow(10.0, factor);
-    } else {
-        return 1.0;
-    }
-}
+// static double __si_factor_from_multiplier(si_factor_t factor) {
+//     if (factor > 0) {
+//         return pow(1.0 / 10.0, -factor);
+//     } else if (factor < 0) {
+//         return pow(10.0, factor);
+//     } else {
+//         return 1.0;
+//     }
+// }
 
-static double __si_factor_to_multiplier(si_factor_t factor) {
-    if (factor > 0) {
-        return pow(10.0, factor);
-    } else if (factor < 0) {
-        return pow(1.0 / 10.0, -factor);
-    } else {
-        return 1.0;
-    }
-}
+// static double __si_factor_to_multiplier(si_factor_t factor) {
+//     if (factor > 0) {
+//         return pow(10.0, factor);
+//     } else if (factor < 0) {
+//         return pow(1.0 / 10.0, -factor);
+//     } else {
+//         return 1.0;
+//     }
+// }
 
 static double __si_factor_diff_multiplier(si_factor_t from, si_factor_t to) {
     return pow(10.0, to - from);

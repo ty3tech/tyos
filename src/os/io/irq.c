@@ -3,6 +3,9 @@
 #include "t3/hal/irq.h"
 
 
+#if HAL_CAPS(IRQ)
+
+
 irq_event_t IRQ_EVENT_TRIGGERED = 1;
 irq_event_t IRQ_EVENT_RX = 2;
 irq_event_t IRQ_EVENT_TX = 3;
@@ -15,7 +18,7 @@ irq_event_t IRQ_EVENT_ERROR;
 
 
 irq_t *irq_create(irq_inst_num_tr inst_num, irq_type_t type, irq_handler_tr handler) {
-    irq_t *self = talloc(sizeof(irq_t));
+    irq_t *self = mem->alloc(sizeof(irq_t));
     irq_init(self, inst_num);
     self->type = type;
     self->handler = handler;
@@ -66,15 +69,4 @@ code_t irq_priority(irq_t *irq, priority_t new_priority) {
     return hal_irq_set_priority(irq, new_priority);
 }
 
-
-//** IRQ **//
-// TODO: get rid of these (from controls.c)
-#ifdef HAL_CAPS_IRQ
-void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
-    hal_io_irq_configure(pin_num, event_mask, enabled, handler);
-}
-
-void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
-    io_irq_set_enabled(pin_num, event_mask, enabled);
-}
 #endif

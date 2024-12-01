@@ -2,6 +2,10 @@
 #include "t3/gui/fonts/ascii.h"
 
 
+#if OS_CAPS(GUI_ASCII_FONTS)
+
+
+// TODO: can this be moved back into the header?
 const ascii_font_t ascii = {
     .font_data = (const char[]){
         0x00, 0x00, 0x00, 0x00, 0x00,
@@ -111,3 +115,5 @@ font_t ascii_font = {
     .measure_text = ascii_font_measure_text,
     .impl = (void *)&ascii
 };
+
+#endif

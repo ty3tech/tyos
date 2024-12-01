@@ -1,9 +1,12 @@
 #include "t3/net/core.h"
 #include "t3/net/http.h"
-#include "t3/events.h"
-#include "t3/log.h"
-#include "t3/bin.h"
-#include "t3/shared/hash.h"
+#include "t3/core/events.h"
+#include "t3/core/log.h"
+#include "t3/core/bin.h"
+#include "t3/core/containers/hashtable.h"
+
+
+#if OS_CAPS(NET_HTTP)
 
 
 //======== HTTP_REQUEST/RESPONSE SHARED ========//
@@ -32,24 +35,26 @@ static void __http_req_clear(http_req_t *self) {
     url_dispose(&self->url);
     http_headers_dispose(&self->headers);
     self->headers.count = 0;
-    self->method = HTTP_METHOD_GET;
+    self->method = HTTP_REQ_METHOD_GET;
 }
 
 void http_req_init(http_req_t *self) {
-    self->method = HTTP_METHOD_GET;
+    self->method = HTTP_REQ_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
     self->error = HTTP_REQ_ERR_NONE;
-    self->method = HTTP_METHOD_GET;
+    self->method = HTTP_REQ_METHOD_GET;
     url_init(&self->url);
     http_headers_init(&self->headers);
     // http_headers_init(&self->headers);
     // don't bother init headers, they are initialized in http_headers_parse
     // http_headers_init(&self->headers);
     // stra(&self->headers, NULL);
-    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_ERROR);
+    
+    // TODO: use ring_buffer for content on req and rsp?
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
-void http_req_make(http_req_t *self, http_method_t method, const char *uri, const char *content) {
+void http_req_make(http_req_t *self, http_req_method_t method, const char *uri, const char *content) {
     __http_req_clear(self);
     self->method = method;
     url_parse(uri, &self->url);
@@ -68,13 +73,18 @@ static void __http_rsp_reset(http_rsp_t *self) {
 void http_rsp_init(http_rsp_t *self) {
     self->status_code = 0;
     http_headers_init(&self->headers);
-    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_ERROR);
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
 }
 
-
-void http_rsp_init_content(http_rsp_t *self, len_t content_len) {
+code_t http_rsp_init_content(http_rsp_t *self, len_t content_len) {
     // bin_stream_dispose(&self->content, true);
-    bin_stream_change_buffers(&self->content, bytes_alloc(content_len + 1), NULL, DATABOUNDS_ERROR);
+    bytes_t *data = bytes_alloc(content_len);
+    if (data == NULL) {
+        return error(CODE_ALLOC_FAIL, "failed to allocate content buffer");
+    }
+    // TODO: should we leave this DATABOUNDS_EXPAND just in case?
+    bin_stream_change_buffers(&self->content, data->ibuf, NULL, DATABOUNDS_ERROR);
+    return CODE_SUCCESS;
 }
 
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {
@@ -97,15 +107,19 @@ void http_client_init(http_client_t *self) {
     http_req_init(&self->req);
     http_rsp_init(&self->rsp);
     self->impl = NULL;
+#if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_headers_received);
     event_init(&self->on_content_received);
     event_init(&self->on_req_completed);
+    event_init(&self->on_failure);
+#endif
 
     hal_http_client_init(self);
 }
 
 code_t http_client_send(http_client_t *self) {
-    hal_http_client_send(self);
+    self->req.state = HTTP_REQ_STATE_SENDING;
+    return hal_http_client_send(self);
 }
 
 code_t http_client_get(http_client_t *self, const char *url) {
@@ -134,6 +148,21 @@ void http_client_reset(http_client_t *self, bool clear_req) {
     }
 }
 
+code_t http_client_end_req(http_client_t *self, bool disconnect) {
+    http_client_reset(self, true);
+    return hal_http_client_end_req(self, disconnect);
+}
+
+void http_client_dispose(http_client_t *self) {
+    try(hal_http_client_dispose(self));
+    http_client_reset(self, true);
+    url_dispose(&self->req.url);
+    http_headers_dispose(&self->req.headers);
+    http_headers_dispose(&self->rsp.headers);
+    bin_stream_dispose(&self->req.content, false);
+    bin_stream_dispose(&self->rsp.content, false);
+    self->impl = NULL;
+}
 
 
 
@@ -153,21 +182,50 @@ void url_dispose(void *impl) {
         return;
     }
     url_t *url = (url_t *)impl;
-    url->host = try_free(url->host);
-    url->path = try_free(url->path);
-    url->query = try_free(url->query);
-    url->fragment = try_free(url->fragment);
+    mem->try_free(url->host);
+    mem->try_free(url->path);
+    mem->try_free(url->query);
+    mem->try_free(url->fragment);
+    url->host = NULL;
+    url->path = NULL;
+    url->query = NULL;
+    url->fragment = NULL;
     url->scheme = NET_SCHEME_HTTP;
     url->port = 0;
 }
 
-int url_print(url_t url, char *buf) {
-    // TODO: should we just store this on the url when it's parsed?
-    char *scheme = url.scheme == NET_SCHEME_HTTP ? "http" : "https";
-    char *query = strlen(url.query) > 0 ? "?" : "";
-    char *fragment = strlen(url.fragment) > 0 ? "#" : "";
+static char *__url_buf = NULL;
+static len_t __url_buf_len = 0;
 
-    return sprintf(buf, "%s://%s:%u%s%s%s%s", scheme, url.host, url.port, url.path, query, url.query, fragment, url.fragment);
+int url_print(url_t url, char **output) {
+    // TODO: should we just store this on the url when it's parsed?
+    if (__url_buf == NULL) {
+        __url_buf = mem->alloc(256);
+        __url_buf_len = 256;
+    }
+    char *scheme = url.scheme == NET_SCHEME_HTTP ? "http" : "https";
+    char *query = url.query != NULL && strlen(url.query) > 0 ? "?" : "";
+    char *fragment = url.fragment != NULL && strlen(url.fragment) > 0 ? "#" : "";
+
+    int req = snprintf(__url_buf, __url_buf_len, "%s://%s:%u%s%s%s",
+        scheme, url.host, url.port, url.path, query, fragment);
+
+    if (req > __url_buf_len) {
+        __url_buf = mem->realloc0(__url_buf, maxu32(req + 1, __url_buf_len * 2));
+        __url_buf_len = req;
+
+        req = snprintf(__url_buf, __url_buf_len, "%s://%s:%u%s%s%s",
+            scheme, url.host, url.port, url.path, query, fragment);
+
+        if (req > __url_buf_len) {
+            error(CODE_OVERFLOW, "failed to print url, buffer too small");
+            return 0;
+        }
+    }
+
+    *output = __url_buf;
+
+    return req;
 }
 
 code_t url_parse(const char *url, url_t *result) {
@@ -251,7 +309,16 @@ void http_headers_init(http_headers_t *self) {
 
 void http_headers_dispose(http_headers_t *self) {
     if (hashtable_is_initialized(&self->table)) {
-        hashtable_clear(&self->table, true, false);
+        len_t key_count = hashtable_get_count(&self->table);
+        void **keys = hashtable_get_keys(&self->table);
+
+        for (int i = 0; i < key_count; i++) {
+            char *key = keys[i];
+            http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
+            http_header_dispose(header);
+        }
+        
+        hashtable_clear(&self->table, false, false);
     }
     self->count = 0;
 }
@@ -259,7 +326,7 @@ void http_headers_dispose(http_headers_t *self) {
 #define __HEADER_KEY_SIZE 128
 #define __HEADER_VALUE_SIZE 1024
 
-http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
+code_t http_headers_parse(http_headers_t *self, const char *raw) {
     // http_headers_dispose(self);
     // http_headers_init(self);
 
@@ -287,7 +354,7 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
 
         char *colon = strchr(start, ':');
         if (colon == NULL) {
-            return NULL;
+            return error(CODE_PARSE_FAIL, "failed to parse header, no colon found after header starting at char %i", start - raw);
         }
 
         char *name = start;
@@ -312,8 +379,8 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
             value_end--;
         }
         
-        // name_str = talloc(name_end - name + 1);
-        // value_str = talloc(value_end - value + 1);
+        // name_str = mem->alloc(name_end - name + 1);
+        // value_str = mem->alloc(value_end - value + 1);
         len = name_end - name + 1;
         strncpy(name_str, name, len);
         name_str[len] = '\0';
@@ -324,7 +391,7 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
 
         // debug("parsed header [%s: %s]", name_str, value_str);
 
-        hashtable_insert(&self->table, name_str, mem.strdup(value_str));
+        hashtable_insert(&self->table, name_str, mem->strdup(value_str));
 
         start = end + 1;
         
@@ -332,27 +399,56 @@ http_header_t *http_headers_parse(http_headers_t *self, const char *raw) {
         __total_header_count++;
         self->count++;
     }
+
+    return CODE_SUCCESS;
 }
 
-char *http_header_get(http_headers_t *self, char *key) {
+
+http_header_t *http_header_create(char *name, char *value) {
+    http_header_t *header = mem->alloc(sizeof(http_header_t));
+    header->name = mem->strdup(name);
+    header->value = mem->strdup(value);
+    return header;
+}
+
+void http_header_dispose(http_header_t *header) {
+    mem->free(header->name);
+    mem->free(header->value);
+    mem->free(header);
+}
+
+http_header_t *http_headers_get(http_headers_t *self, char *key) {
     if (hashtable_contains_key(&self->table, key)) {
-        return (char*)hashtable_get(&self->table, key);
+        return (http_header_t*)hashtable_get(&self->table, key);
     } else {
         return NULL;
     }
 }
 
-void http_header_set(http_headers_t *self, char *key, char *value) {
+char *http_headers_get_value(http_headers_t *self, char *key) {
     if (hashtable_contains_key(&self->table, key)) {
-        hashtable_replace(&self->table, key, mem.strdup(value));
+        return ((http_header_t*)hashtable_get(&self->table, key))->value;
     } else {
-        if (try(hashtable_insert(&self->table, key, mem.strdup(value)))) {
-            self->count++;
-        }
+        return NULL;
+    }
+}
+
+http_header_t *http_headers_set(http_headers_t *self, char *key, char *value) {
+    if (hashtable_contains_key(&self->table, key)) {
+        http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
+        http_header_dispose(header);
     }
 
-    __total_header_size += (strlen(key) + strlen(value));
+    http_header_t *header = http_header_create(key, value);
+
+    if (try(hashtable_insert(&self->table, header->name, header))) {
+        self->count++;
+    }
+
+    __total_header_size += (strlen(header->name) + strlen(header->value));
     __total_header_count++;
+
+    return header;
 }
 
 char *http_headers_print(http_headers_t *self) {
@@ -363,15 +459,15 @@ char *http_headers_print(http_headers_t *self) {
     len_t buf_size = self->count * __avg_header_size();
     buf_size = 500;
     len_t len = 0;
-    char *buf = talloc(buf_size);
-
+    char *buf = mem->alloc0(buf_size);
     
-    len_t key_count;
-    void **keys = hashtable_keys(&self->table, &key_count);
+    len_t key_count = hashtable_get_count(&self->table);
+    void **keys = hashtable_get_keys(&self->table);
 
     for (int i = 0; i < key_count; i++) {
         char *key = keys[i];
-        char *value = (char*)hashtable_get(&self->table, key);
+        http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
+        char *value = header->value;
         len_t hlen = (strlen(key) + strlen(value)) + 4; // +4 for ": " and "\r\n"
         if (len + hlen > buf_size) {
             len_t expand = len + hlen;
@@ -379,14 +475,17 @@ char *http_headers_print(http_headers_t *self) {
                 // try to predict how much more we will need
                 expand += (self->count - (i + 1)) * __avg_header_size();
             }
-            buf = trealloc(buf, expand);
+            buf = mem->realloc0(buf, expand);
             buf_size += expand;
         }
-        sprintf(buf + len, "%s: %s\r\n", key, value);
+        // TODO: use memccpy here to concat the strings?
+        snprintf(buf + len, buf_size - len, "%s: %s\r\n", key, value);
         len += hlen;
     }
-    tfree(keys);
+    mem->free(keys);
     self->size = len;
 
     return buf;
 }
+
+#endif

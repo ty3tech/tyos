@@ -4,6 +4,9 @@
 #include "t3/gui/gfx_font.h"
 
 
+#if OS_CAPS(GUI_GFX_FONTS)
+
+
 const gfx_glyph_t __mono_oblique_12pt_7b_glyph[] = {
     (gfx_glyph_t){0, 0, 0, 14, 0, 1},        // 0x20 ' '
     (gfx_glyph_t){0, 4, 15, 14, 6, -14},     // 0x21 '!'
@@ -267,3 +270,5 @@ font_t mono_oblique_12pt_7b_font = {
 };
 
 // Approx. 2379 bytes
+
+#endif

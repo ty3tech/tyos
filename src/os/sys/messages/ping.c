@@ -2,6 +2,9 @@
 #include "t3/sys/messages/ping.h"
 
 
+#if OS_CAPS(SYS_COMM)
+
+
 static serialized_fields_t __msg_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "ping_cnt", .type = DATATYPE_UINT32, .size = sizeof(unsigned int), .len = 1, .pvalue = NULL },
@@ -10,7 +13,6 @@ static serialized_fields_t __msg_fields = {
 };
 
 static len_t __calc_size(void *impl) {
-    syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)impl;
     len_t size = sizeof(syscomm_msg_ping_t);
 
     return size;
@@ -24,7 +26,7 @@ static serialized_fields_t *__get_fields(void *msg) {
 
 static void *__clone(void *obj, bool deep) {
     syscomm_msg_ping_t *self = (syscomm_msg_ping_t *)obj;
-    syscomm_msg_ping_t *clone = talloc(sizeof(syscomm_msg_ping_t));
+    syscomm_msg_ping_t *clone = mem->alloc(sizeof(syscomm_msg_ping_t));
     *clone = *self;
 
     return clone;
@@ -68,3 +70,5 @@ void syscomm_msg_ping_init(syscomm_msg_ping_t *self, unsigned int ping_cnt) {
     syscomm_msg_init(&self->base, SYSCOMM_MSG_PING);
     self->ping_cnt = ping_cnt;
 }
+
+#endif

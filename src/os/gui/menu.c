@@ -1,9 +1,9 @@
 #include "t3/gui/menu.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 
 menu_item_t *menu_item_create(char *title, menu_action_t action) {
-    menu_item_t *self = talloc(sizeof(menu_item_t));
+    menu_item_t *self = mem->alloc(sizeof(menu_item_t));
     menu_item_init(self, title, action);
     return self;
 }
@@ -20,10 +20,11 @@ void menu_item_init(menu_item_t *self, char *title, menu_action_t action) {
 
 menu_item_t *menu_item_create_child_at(menu_item_t *self, int index, char *title, menu_action_t action) {
     // TODO: implement
+    return NULL;
 }
 
 menu_item_t *menu_item_create_child(menu_item_t *self, char *title, menu_action_t action) {
-    menu_item_t *child = talloc(sizeof(menu_item_t));
+    menu_item_t *child = mem->alloc(sizeof(menu_item_t));
     if (child == NULL) {
         error(CODE_ALLOC_FAIL, "failed to alloc for menu_item_t");
         return NULL;
@@ -34,11 +35,11 @@ menu_item_t *menu_item_create_child(menu_item_t *self, char *title, menu_action_
 }
 
 code_t menu_item_add_child(menu_item_t *self, menu_item_t *child) {
-    void *mem = trealloc(self->children, sizeof(menu_item_t) * (self->child_count + 1));
-    if (mem == NULL) {
+    void *children = mem->realloc(self->children, sizeof(menu_item_t) * (self->child_count + 1));
+    if (children == NULL) {
         return error(CODE_ALLOC_FAIL, "failed to alloc for menu_item_t");
     }
-    self->children = mem;
+    self->children = children;
     child->parent = self;
     child->index = self->child_count;
     self->children[self->child_count++] = child;
@@ -46,11 +47,11 @@ code_t menu_item_add_child(menu_item_t *self, menu_item_t *child) {
 }
 
 code_t menu_item_insert_child(menu_item_t *self, menu_item_t *child, int index) {
-    void *mem = trealloc(self->children, sizeof(menu_item_t) * (self->child_count + 1));
-    if (mem == NULL) {
+    void *children = mem->realloc(self->children, sizeof(menu_item_t) * (self->child_count + 1));
+    if (children == NULL) {
         return error(CODE_ALLOC_FAIL, "failed to alloc for menu_item_t");
     }
-    self->children = mem;
+    self->children = children;
     child->index = index;
 
     for (int i = self->child_count; i >= index; i--) {
@@ -66,6 +67,7 @@ code_t menu_item_insert_child(menu_item_t *self, menu_item_t *child, int index) 
 
 menu_item_t *menu_item_remove_child_at(menu_item_t *self, int index) {
     // TODO: implement
+    return NULL;
 }
 
 code_t menu_item_remove_child(menu_item_t *self, menu_item_t *child) {
@@ -79,11 +81,11 @@ code_t menu_item_remove_child(menu_item_t *self, menu_item_t *child) {
     child->index = -1;
     child->parent = NULL;
 
-    void *mem = trealloc(self->children, sizeof(menu_item_t) * (self->child_count - 1));
-    if (mem == NULL) {
+    void *children = mem->realloc(self->children, sizeof(menu_item_t) * (self->child_count - 1));
+    if (children == NULL) {
         return error(CODE_ALLOC_FAIL, "failed to alloc for menu_item_t");
     }
-    self->children = mem;
+    self->children = children;
 
     return CODE_SUCCESS;
 }
@@ -112,6 +114,7 @@ code_t menu_item_invoke(menu_item_t *self, menu_state_t *menu_state) {
     } else {
         return error(CODE_INVALID_ACTION, "Menu item '%s' has no action or children", self->title);
     }
+    return CODE_SUCCESS;
 }
 
 void menu_state_init(menu_state_t *self, menu_item_t *root, menu_action_t load_menu) {

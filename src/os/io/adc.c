@@ -1,9 +1,9 @@
 #include "t3/io/adc.h"
-#include "hardware/clocks.h"
 
 
 
-#ifdef HAL_CAPS_ADC
+#if HAL_CAPS(ADC)
+#if OS_CAPS(IO_ADC)
 
 /**** ADC FUNCTIONS ****/
 static float _adc_pin_get_value(void *parent) {
@@ -13,7 +13,7 @@ static float _adc_pin_get_value(void *parent) {
 }
 
 input_adc_t *input_adc_create(inst_num_t ch) {
-    input_adc_t *self = (input_adc_t*)talloc(sizeof(input_adc_t));
+    input_adc_t *self = (input_adc_t*)mem->alloc(sizeof(input_adc_t));
     return input_adc_init(self, ch);
 }
 
@@ -52,4 +52,5 @@ float adc_calc_clock_div(uint32_t sample_rate) {
     return hal_adc_calc_clock_div(sample_rate);
 }
 
+#endif
 #endif

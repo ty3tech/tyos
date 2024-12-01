@@ -2,35 +2,15 @@
 
 
 #include "t3/hal/core.h"
-#include "t3/hal/time.h"
-#include "t3/events.h"
+#include "t3/core/log.h"
 
 
-typedef enum {
-    LOG_DEBUG = 0,
-    LOG_INFO = 1,
-    LOG_WARN = 2,
-    LOG_ERROR = 3,
-    LOG_FATAL = 4
-} log_severity_t;
+#if OS_CAPS(CORE_LOG)
 
-typedef struct {
-    log_severity_t sev_thresh;
-    bool assert_on_crit;
-    bool log_timestamp;
-#ifdef HAL_CAPS_TIME
-    stopwatch_t *clock;
+
+extern void hal_log_writer_init(ilog_writer_t *log);
+extern code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+extern code_t hal_log_stream(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, stream_t *stream, va_list valist);
+
+
 #endif
-    char *write_buffer;
-    char *prefix;
-    short indent;
-    unsigned int log_counter;
-    event_t on_before_write;
-    event_t on_write;
-} log_writer_t;
-
-
-
-
-void hal_log_init(log_writer_t *log);
-code_t hal_log_write(log_writer_t *log);

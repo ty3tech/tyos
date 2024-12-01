@@ -1,7 +1,10 @@
-#if OS_CAPS_CORE_PLOT
 
 #include "t3/plot.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
+
+
+#if OS_CAPS(CORE_PLOT)
+
 
 bool __plot_validate_pt(plot_t *self, float x, float y) {
     if (self->xconstraint) {
@@ -48,12 +51,12 @@ void plot_calc_range(plot_t *self) {
 }
 
 plot_t *plot_create(uint8_t size, plot_pt_t *pts, vector2_t *xconstraint, vector2_t *yconstraint) {
-    plot_t *self = talloc(sizeof(plot_t));
+    plot_t *self = mem->alloc(sizeof(plot_t));
     return plot_init(self, size, pts, xconstraint, yconstraint);
 }
 
 plot_t *plot_init(plot_t *self, uint8_t size, plot_pt_t pts[], vector2_t *xconstraint, vector2_t *yconstraint) {
-    // self->pts = talloc(sizeof(plot_pt_t) * size);
+    // self->pts = mem->alloc(sizeof(plot_pt_t) * size);
     // if (pts != NULL) {
     //     for (uint8_t i = 0; i < size; i++) {
     //         self->pts[i].x = pts[i].x;
@@ -81,7 +84,7 @@ plot_t *plot_init(plot_t *self, uint8_t size, plot_pt_t pts[], vector2_t *xconst
 void plot_create_pt(plot_t *self, float x, float y, float f) {
     if (__plot_validate_pt(self, x, y)) {
         self->size++;
-        self->pts = trealloc(self->pts, sizeof(plot_pt_t) * self->size);
+        self->pts = mem->realloc(self->pts, sizeof(plot_pt_t) * self->size);
         plot_pt_t *pt = &self->pts[self->size - 1];
         pt->x = x;
         pt->y = y;
@@ -93,7 +96,7 @@ void plot_create_pt(plot_t *self, float x, float y, float f) {
 void plot_add_pt(plot_t *self, plot_pt_t pt) {
     if (__plot_validate_pt(self, pt.x, pt.y)) {
         self->size++;
-        self->pts = trealloc(self->pts, sizeof(plot_pt_t) * self->size);
+        self->pts = mem->realloc(self->pts, sizeof(plot_pt_t) * self->size);
         self->pts[self->size - 1] = pt;
         plot_calc_range(self);
     }
@@ -104,9 +107,9 @@ void plot_add_pts(plot_t *self, uint8_t len, plot_pt_t pts[]) {
 
     if (self->size > 0) {
         if (self->pts == NULL) {
-            self->pts = talloc(sizeof(plot_pt_t) * self->size);
+            self->pts = mem->alloc(sizeof(plot_pt_t) * self->size);
         } else {
-            self->pts = trealloc(self->pts, sizeof(plot_pt_t) * self->size);
+            self->pts = mem->realloc(self->pts, sizeof(plot_pt_t) * self->size);
         }
         uint8_t invalid = 0;
         for (uint8_t i = 0; i < len; i++) {
@@ -120,7 +123,7 @@ void plot_add_pts(plot_t *self, uint8_t len, plot_pt_t pts[]) {
 
         if (invalid > 0) {
             self->size -= invalid;
-            self->pts = trealloc(self->pts, sizeof(plot_pt_t) * self->size);
+            self->pts = mem->realloc(self->pts, sizeof(plot_pt_t) * self->size);
         }
 
         plot_calc_range(self);
@@ -128,7 +131,7 @@ void plot_add_pts(plot_t *self, uint8_t len, plot_pt_t pts[]) {
 }
 
 void plot_clear(plot_t *self) {
-    tfree(self->pts);
+    mem->free(self->pts);
     self->pts = NULL;
     self->size = 0;
     plot_calc_range(self);
@@ -177,7 +180,7 @@ void plot_dispose(plot_t **plot) {
         plot_t *self = *plot;
         if (self) {
             plot_clear(self);
-            tfree(self);
+            mem->free(self);
         }
         plot = NULL;
     }

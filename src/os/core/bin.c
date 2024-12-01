@@ -1,6 +1,7 @@
-#include "t3/bin.h"
-#include "t3/log.h"
+#include "t3/core/bin.h"
+#include "t3/core/log.h"
 #include "t3/containers/core.h"
+#include "t3/core/containers/hashtable.h"
 
 
 #define MAX_STRING_SIZE 1024
@@ -18,7 +19,7 @@ bool datatype_is_int(datatype_t datatype) {
 }
 
 bool datatype_is_decimal(datatype_t datatype) {
-    return datatype >= DATATYPE_DECIMAL || datatype < DATATYPE_TIME;
+    return datatype >= DATATYPE_DECIMAL && datatype < DATATYPE_TIME;
 }
 
 bool datatype_is_time(datatype_t datatype) {
@@ -30,7 +31,15 @@ bool datatype_is_str(datatype_t datatype) {
 }
 
 bool datatype_is_ptr(datatype_t datatype) {
-    return datatype >= DATATYPE_PTR && datatype < DATATYPE_CONTAINER;
+    return datatype >= DATATYPE_PTR && datatype < DATATYPE_OBJECT;
+}
+
+bool datatype_is_obj(datatype_t datatype) {
+    return datatype >= DATATYPE_OBJECT && datatype < DATATYPE_BUF;
+}
+
+bool datatype_is_buf(datatype_t datatype) {
+    return datatype >= DATATYPE_BUF && datatype < DATATYPE_CONTAINER;
 }
 
 bool datatype_is_container(datatype_t datatype) {
@@ -88,12 +97,14 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                 return sizeof(ticks_t);
             case DATATYPE_TIME_PREC:
                 return sizeof(time_prec_t);
+#if CAPS(CORE, TIME)
             case DATATYPE_DATETIME:
                 return sizeof(datetime_t);
             case DATATYPE_DATE:
                 return sizeof(date_t);
             case DATATYPE_TIMESPAN:
                 return sizeof(timespan_t);
+#endif
             default:
                 warn("unknown or unimplemented time datatype: %i", datatype);
                 return size_hint;
@@ -128,9 +139,33 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                 } else {
                     return sizeof(str_dbl_t*);
                 }
+            default:
+                error(CODE_INVALID_DATATYPE, "datatype_get_size: invalid string datatype=%i", datatype);
+                return 0;
         }
     } else if (datatype_is_ptr(datatype)) {
-        return sizeof(void *);
+        return sizeof(void );
+    } else if (datatype_is_obj(datatype)) {
+        if (size_hint > 0) {
+            return size_hint;
+        } else if (pvalue != NULL) {
+             // same as sizeof(void *) unless we have some sort of runtime type info...
+            return sizeof(pvalue);
+        } else {
+            return sizeof(void *);
+        }
+    } else if (datatype_is_buf(datatype)) {
+        if (pvalue == NULL) {
+            warn("datatype buf no pvalue provided");
+            return sizeof(ibuf_t*);
+        } else {
+            ibuf_t *buf = (ibuf_t *)pvalue;
+            if (buf == NULL) {
+                error(CODE_NULL_REF, "datatype buf is null");
+                return 0;
+            }
+            return buf->size;
+        }
     } else if (datatype_is_container(datatype)) {
         if (pvalue == NULL) {
             warn("datatype container no pvalue provided");
@@ -138,7 +173,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         } else {
             switch (datatype) {
                 case DATATYPE_HASHTABLE:
-                    hashtable_size(pvalue);
+                    return hashtable_get_size(pvalue);
                 default:
                     container_t *container = (container_t *)pvalue;
                     if (container == NULL) {
@@ -155,6 +190,14 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         warn("unknown or unimplemented datatype: %i", datatype);
         return size_hint;
     }
+
+    warn("datatype_get_size: unhandled datatype=%i", datatype);
+    return 0;
+}
+
+bool datatype_is_valid(datatype_t datatype) {
+    return (datatype > DATATYPE_NULL && datatype < DATATYPE_SPECIAL) ||
+        (datatype > DATATYPE_SPECIAL && datatype < DATATYPE_UNKNOWN);
 }
 
 len_t datatype_get_len(datatype_t len_datatype, void *plen_value) {
@@ -205,16 +248,15 @@ int datatype_compare(datatype_t datatype, void *a, void *b) {
             // is there a better way to compare double strings?
             len_t i = 0;
             len_t a_len = 0, b_len = 0;
-            bool a_term = false, b_term = false;
 
             str_dbl_t *a_str = (str_dbl_t *)a;
             str_dbl_t *b_str = (str_dbl_t *)b;
 
             for (i = 0; i < MAX_STRING_SIZE; i++) {
-                if ((a_str + a_len) != NULL) {
+                if (*(a_str + a_len) != 0) {
                     a_len++;
                 }
-                if ((b_str + b_len) != NULL) {
+                if (*(b_str + b_len) != 0) {
                     b_len++;
                 }
 
@@ -231,7 +273,8 @@ int datatype_compare(datatype_t datatype, void *a, void *b) {
         } else {
             return strncmp(a, b, MAX_STRING_SIZE);
         }
-    } else if (datatype_is_container(datatype) || 
+    } else if (datatype_is_obj(datatype) || 
+        datatype_is_container(datatype) || 
         datatype_is_ptr(datatype)) {
         // compare by address
         return a - b;
@@ -256,6 +299,8 @@ int datatype_compare(datatype_t datatype, void *a, void *b) {
     }
 }
 
+#define INT64_FORMAT "%lli"
+
 // TODO: maybe make a global scratchpad buffer for this? we have several places using their own local buffers
 static char __strbuf[32] = {0};
 // WARNING: this function uses a static buffer to store the string representation of the value
@@ -270,36 +315,36 @@ char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
         case DATATYPE_INT8:
             return (char[]) { *(signed char *)pvalue, '\0' };
         case DATATYPE_INT16:
-            sprintf(__strbuf, "%i", *(signed short *)pvalue);
+            sprintf(__strbuf, "%hi", *(short *)pvalue);
             return __strbuf;
         case DATATYPE_INT32:
         case DATATYPE_INT:
-            sprintf(__strbuf, "%i", *(signed int *)pvalue);
+            sprintf(__strbuf, "%i", *(int *)pvalue);
             return __strbuf;
         case DATATYPE_INT64:
-            sprintf(__strbuf, "%li", *(signed long long *)pvalue);
+            sprintf(__strbuf, "%li", *(long *)pvalue);
             return __strbuf;
         case DATATYPE_UINT8:
         case DATATYPE_LEN8:
             return (char[]) { *(unsigned char *)pvalue, '\0' };
         case DATATYPE_UINT16:
         case DATATYPE_LEN16:
-            sprintf(__strbuf, "%i", *(unsigned short *)pvalue);
+            sprintf(__strbuf, "%hu", *(unsigned short *)pvalue);
             return __strbuf;
         case DATATYPE_UINT32:
         case DATATYPE_LEN32:
         case DATATYPE_UINT:
-            sprintf(__strbuf, "%i", *(unsigned int *)pvalue);
+            sprintf(__strbuf, "%u", *(unsigned int *)pvalue);
             return __strbuf;
         case DATATYPE_UINT64:
         case DATATYPE_LEN64:
-            sprintf(__strbuf, "%li", *(unsigned long long *)pvalue);
+            sprintf(__strbuf, "%lu", *(unsigned long *)pvalue);
             return __strbuf;
         case DATATYPE_FLOAT32:
             sprintf(__strbuf, "%f", *(float *)pvalue);
             return __strbuf;
         case DATATYPE_FLOAT64:
-            sprintf(__strbuf, "%lf", *(float *)pvalue);
+            sprintf(__strbuf, "%lf", *(double *)pvalue);
             return __strbuf;
         case DATATYPE_PTR:
             sprintf(__strbuf, "*0x%p", pvalue);
@@ -329,12 +374,20 @@ code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width
     selection->bounds = bounds;
     selection->width = row_width;
     selection->bytes_per_unit = bytes_per_unit;
+#if CAPS(CORE, MATH)
     divmodu32_result_t divmod = divmodu32(bytes->size / bytes_per_unit, row_width);
     selection->height = (divmod.quotient + (divmod.remainder ? 1 : 0));
-
     if (divmod.remainder > 0) {
         warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", bytes->size, row_width);
     }
+#else
+    len_t b = bytes->size / bytes_per_unit;
+    len_t r = b % row_width;
+    selection->height = ((b / row_width) + (r ? 1 : 0));
+    if (r > 0) {
+        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", bytes->size, row_width);
+    }
+#endif
 
     // TODO: automatically move pos within bounds?
     return CODE_SUCCESS;
@@ -343,6 +396,164 @@ code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width
 bool data_selection_is_valid(data_selection_t *selection) {
     return selection != NULL && selection->height > 0 && selection->width > 0;
 }
+
+
+
+
+/********* IBUFFER *********/
+static ibuf_t ibuf_EMPTY = { .buf = NULL, .size = 0 };
+
+
+// __attribute__((malloc, malloc(ibuf_dispose, 1)))
+ibuf_t *ibuf_alloc(size_t len, datatype_t datatype) {
+    if (len == 0) {
+        // TODO: return null? allow for an empty buffer?
+        return NULL;
+    }
+    ibuf_t *bytes = mem->alloc(sizeof(ibuf_t));
+    ibuf_init(bytes, mem->alloc0(sizeof(byte_t) * len), len, datatype, true);
+    return bytes;
+}
+
+ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd) {
+    ibuf_t *bytes = mem->alloc(sizeof(ibuf_t));
+    ibuf_init(bytes, buf, len, datatype, allocd);
+    return bytes;
+}
+
+void ibuf_init(ibuf_t *buf, void *pdata, len_t size, datatype_t datatype, bool allocd) {
+    buf->buf = buf;
+    buf->size = size;
+    buf->allocd = allocd;
+    buf->datatype = datatype;
+    // TODO: assume we want to 0 out the buffer?
+    // memset(buf, 0, len);
+}
+
+len_t ibuf_get_len(ibuf_t *buf) {
+    if (buf == NULL) {
+        return 0;
+    }
+    len_t type_size = datatype_get_size(buf->datatype, 0, buf->buf);
+
+    if (type_size > 0) {
+        return buf->size / type_size;
+    } else {
+        // TODO: error? treat it as 8-bit buffer?
+        return buf->size;
+    }
+}
+
+code_t ibuf_resize(ibuf_t *self, len_t new_len) {
+    if (self == NULL || self == &ibuf_EMPTY) {
+        return CODE_NULL_REF;
+    }
+
+    if (self->allocd) {
+        void *new_buf = mem->realloc(self->buf, new_len);
+        if (new_buf != NULL) {
+            self->buf = new_buf;
+            self->size = new_len;
+            return CODE_SUCCESS;
+        }
+    } else {
+        // TODO: need to alloc a new buffer and copy the data over
+        void *new_buf = mem->alloc(new_len);
+        if (new_buf != NULL) {
+            memcpy(new_buf, self->buf, self->size);
+            self->buf = new_buf;
+            self->size = new_len;
+            self->allocd = true;
+            return CODE_SUCCESS;
+        }
+    }
+    return CODE_ERROR;
+}
+
+code_t ibuf_grow(ibuf_t *self, len_t add_len) {
+    return ibuf_resize(self, self->size + add_len);
+}
+
+code_t ibuf_shrink(ibuf_t *self, len_t sub_len) {
+    return ibuf_resize(self, self->size - sub_len);
+}
+
+// WARNING: ALLOCS
+len_t ibuf_copy(ibuf_t *dest, ibuf_t *src, len_t start, len_t end) {
+    if (src == NULL || dest == NULL){
+        return 0;
+    }
+
+    if (end > src->size) {
+        end = src->size;
+    }
+
+    if (start > end) {
+        start = end;
+    }
+
+    len_t len = end - start;
+    if (len > 0) {
+        // ibuf_t *slice = mem->alloc(sizeof(ibuf_t));
+        dest->size = len;
+        dest->buf = mem->alloc(len);
+        dest->allocd = true;
+        memcpy(dest->buf, src->buf + start, len);
+        return len;
+    }
+    
+    return 0;
+}
+
+len_t ibuf_fill(byte_t *buf, len_t buf_size, len_t start, void *pattern, len_t pattern_size, len_t total_size_to_fill) {
+    // set initial pattern
+    len_t pos = start;
+
+    if (buf_size > 0 && pos + total_size_to_fill > buf_size) {
+        // truncate or error?
+        total_size_to_fill = buf_size - pos;
+    }
+    
+    memcpy(buf + pos, pattern, pattern_size);
+    pos += pattern_size;
+
+    while ((pos - start) < total_size_to_fill) {
+        // take the existing pattern in the buffer and double it each time
+        // until we reach the target size to fill
+        if (pos + pattern_size > total_size_to_fill) {
+            pattern_size = total_size_to_fill - pattern_size;
+        }
+        
+        memcpy(buf + pos, buf + start, pattern_size);
+
+        pos += pattern_size;
+
+        // double the pattern in the buffer each iteration
+        pattern_size *= 2;
+    }
+
+    return pos;
+}
+
+void ibuf_dispose(void *impl) {
+    if (impl == NULL) return;
+
+    ibuf_t *self = impl;
+    if (self == NULL || self == &ibuf_EMPTY || self->buf == NULL) {
+        return;
+    }
+
+    if (self->allocd) {
+        self->allocd = false;
+        mem->free(self->buf);
+    } else {
+        error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
+    }
+    self->buf = NULL;
+    mem->free(self);
+}
+
+
 
 
 
@@ -356,13 +567,13 @@ bytes_t *bytes_alloc(size_t len) {
         // return null?
         return NULL;
     }
-    bytes_t *bytes = mem.alloc(sizeof(bytes_t));
-    bytes_init(bytes, mem.alloc0(sizeof(byte_t) * len), len, true);
+    bytes_t *bytes = mem->alloc(sizeof(bytes_t));
+    bytes_init(bytes, mem->alloc0(sizeof(byte_t) * len), len, true);
     return bytes;
 }
 
 bytes_t *bytes_wrap(byte_t *buf, len_t len, bool allocd) {
-    bytes_t *bytes = talloc(sizeof(bytes_t));
+    bytes_t *bytes = mem->alloc(sizeof(bytes_t));
     bytes_init(bytes, buf, len, allocd);
     return bytes;
 }
@@ -371,17 +582,18 @@ void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd) {
     bytes->buf = buf;
     bytes->size = len;
     bytes->allocd = allocd;
+    bytes->ibuf = (ibuf_t *)bytes;
     // TODO: assume we want to 0 out the buffer?
     // memset(buf, 0, len);
 }
 
-code_t bytes_realloc(bytes_t *self, len_t new_len) {
+code_t bytes_resize(bytes_t *self, len_t new_len) {
     if (self == NULL || self == &BYTES_EMPTY) {
         return CODE_NULL_REF;
     }
 
     if (self->allocd) {
-        byte_t *new_buf = trealloc(self->buf, new_len);
+        byte_t *new_buf = mem->realloc(self->buf, new_len);
         if (new_buf != NULL) {
             self->buf = new_buf;
             self->size = new_len;
@@ -389,7 +601,7 @@ code_t bytes_realloc(bytes_t *self, len_t new_len) {
         }
     } else {
         // TODO: need to alloc a new buffer and copy the data over
-        byte_t *new_buf = talloc(new_len);
+        byte_t *new_buf = mem->alloc(new_len);
         if (new_buf != NULL) {
             memcpy(new_buf, self->buf, self->size);
             self->buf = new_buf;
@@ -402,11 +614,11 @@ code_t bytes_realloc(bytes_t *self, len_t new_len) {
 }
 
 code_t bytes_grow(bytes_t *self, len_t add_len) {
-    return bytes_realloc(self, self->size + add_len);
+    return bytes_resize(self, self->size + add_len);
 }
 
 code_t bytes_shrink(bytes_t *self, len_t sub_len) {
-    return bytes_realloc(self, self->size - sub_len);
+    return bytes_resize(self, self->size - sub_len);
 }
 
 // WARNING: ALLOCS
@@ -425,9 +637,9 @@ len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end) {
 
     len_t len = end - start;
     if (len > 0) {
-        // bytes_t *slice = talloc(sizeof(bytes_t));
+        // bytes_t *slice = mem->alloc(sizeof(bytes_t));
         dest->size = len;
-        dest->buf = talloc(len);
+        dest->buf = mem->alloc(len);
         dest->allocd = true;
         memcpy(dest->buf, src->buf + start, len);
         return len;
@@ -476,13 +688,160 @@ void bytes_dispose(void *impl) {
 
     if (self->allocd) {
         self->allocd = false;
-        tfree(self->buf);
+        mem->free(self->buf);
     } else {
         error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
     }
     self->buf = NULL;
-    tfree(self);
+    mem->free(self);
 }
+
+
+
+
+
+
+//////////////////////// BLOB_T ////////////////////////
+static blob_t BLOB_EMPTY = { .buf = NULL, .size = 0 };
+
+
+// __attribute__((malloc, malloc(bytes_dispose, 1)))
+blob_t *blob_alloc(size_t len) {
+    if (len == 0) {
+        // return null?
+        return NULL;
+    }
+    blob_t *blob = mem->alloc(sizeof(blob_t));
+    blob_init(blob, mem->alloc0(sizeof(char) * len), len, true);
+    return blob;
+}
+
+blob_t *blob_wrap(char *buf, len_t len, bool allocd) {
+    blob_t *blob = mem->alloc(sizeof(blob_t));
+    blob_init(blob, buf, len, allocd);
+    return blob;
+}
+
+void blob_init(blob_t *blob, char *buf, len_t len, bool allocd) {
+    blob->buf = buf;
+    blob->size = len;
+    blob->allocd = allocd;
+    blob->ibuf = (ibuf_t *)blob;
+    // TODO: assume we want to 0 out the buffer?
+    // memset(buf, 0, len);
+}
+
+code_t blob_resize(blob_t *self, len_t new_len) {
+    if (self == NULL || self == &BLOB_EMPTY) {
+        return CODE_NULL_REF;
+    }
+
+    if (self->allocd) {
+        char *new_buf = mem->realloc(self->buf, new_len);
+        if (new_buf != NULL) {
+            self->buf = new_buf;
+            self->size = new_len;
+            return CODE_SUCCESS;
+        }
+    } else {
+        // TODO: need to alloc a new buffer and copy the data over
+        char *new_buf = mem->alloc(new_len);
+        if (new_buf != NULL) {
+            memcpy(new_buf, self->buf, self->size);
+            self->buf = new_buf;
+            self->size = new_len;
+            self->allocd = true;
+            return CODE_SUCCESS;
+        }
+    }
+    return CODE_ERROR;
+}
+
+code_t blob_grow(blob_t *self, len_t add_len) {
+    return blob_resize(self, self->size + add_len);
+}
+
+code_t blob_shrink(blob_t *self, len_t sub_len) {
+    return blob_resize(self, self->size - sub_len);
+}
+
+// WARNING: ALLOCS
+len_t blob_copy(blob_t *dest, blob_t *src, len_t start, len_t end) {
+    if (src == NULL || dest == NULL){
+        return 0;
+    }
+
+    if (end > src->size) {
+        end = src->size;
+    }
+
+    if (start > end) {
+        start = end;
+    }
+
+    len_t len = end - start;
+    if (len > 0) {
+        // blob_t *slice = mem->alloc(sizeof(blob_t));
+        dest->size = len;
+        dest->buf = mem->alloc(len);
+        dest->allocd = true;
+        memcpy(dest->buf, src->buf + start, len);
+        return len;
+    }
+    
+    return 0;
+}
+
+len_t blob_fill(char *buf, len_t buf_size, len_t start, char *pattern, len_t pattern_size, len_t total_size_to_fill) {
+    // set initial pattern
+    len_t pos = start;
+
+    if (buf_size > 0 && pos + total_size_to_fill > buf_size) {
+        // truncate or error?
+        total_size_to_fill = buf_size - pos;
+    }
+    
+    memcpy(buf + pos, pattern, pattern_size);
+    pos += pattern_size;
+
+    while ((pos - start) < total_size_to_fill) {
+        // take the existing pattern in the buffer and double it each time
+        // until we reach the target size to fill
+        if (pos + pattern_size > total_size_to_fill) {
+            pattern_size = total_size_to_fill - pattern_size;
+        }
+        
+        memcpy(buf + pos, buf + start, pattern_size);
+
+        pos += pattern_size;
+
+        // double the pattern in the buffer each iteration
+        pattern_size *= 2;
+    }
+
+    return pos;
+}
+
+void blob_dispose(void *impl) {
+    if (impl == NULL) return;
+
+    blob_t *self = impl;
+    if (self == NULL || self == &BLOB_EMPTY || self->buf == NULL) {
+        return;
+    }
+
+    if (self->allocd) {
+        self->allocd = false;
+        if (!mem->try_free(self->buf)) {
+            error(CODE_FREE_FAIL, "blob %p: buf:%p was not allocated", self, self->buf);
+        }
+    } else {
+        warn("blob_dispose: buf:%p was not allocated, cannot", self, self->buf);
+    }
+    self->buf = NULL;
+    mem->free(self);
+}
+
 
 
 
@@ -490,21 +849,21 @@ void bytes_dispose(void *impl) {
 
 
 //////////////////////// BIN_READER ////////////////////////
-bin_reader_t *bin_reader_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    bin_reader_t *self = talloc(sizeof(bin_reader_t));
+bin_reader_t *bin_reader_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+    bin_reader_t *self = mem->alloc(sizeof(bin_reader_t));
     bin_reader_init(self, data, len, bounds_behavior);
     return self;
 }
 
 bin_reader_t *bin_reader_from(bin_writer_t *writer) {
-    bin_reader_t *self = talloc(sizeof(bin_reader_t));
+    bin_reader_t *self = mem->alloc(sizeof(bin_reader_t));
     bin_reader_init(self, writer->data, writer->len, writer->bounds_behavior);
     return self;
 }
 
-void bin_reader_init(bin_reader_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     if (data == NULL) {
-        self->data = bytes_alloc(len);
+        self->data = ibuf_alloc(len, DATATYPE_UINT8);
     } else {
         self->data = data;
     }
@@ -533,7 +892,7 @@ code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pva
 }
 
 // WARNING: ALLOCS
-len_t bin_read_datatype(bin_reader_t *self, datatype_t datatype, bytes_t *dest) {
+len_t bin_read_datatype(bin_reader_t *self, datatype_t datatype, ibuf_t *dest) {
     len_t size = datatype_get_size(datatype, 0, NULL);
     if (size > 0) {
         return bin_read(self, size, dest);
@@ -544,18 +903,18 @@ len_t bin_read_datatype(bin_reader_t *self, datatype_t datatype, bytes_t *dest) 
 }
 
 // WARNING: ALLOCS
-len_t bin_read(bin_reader_t *self, len_t size, bytes_t *dest) {
+len_t bin_read(bin_reader_t *self, len_t size, ibuf_t *dest) {
     if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-            code_t result = bytes_grow(self->data, self->data->size);
+            code_t result = ibuf_grow(self->data, self->data->size);
             // code_t result = bytes_grow(self->data, self->len - self->data->size);
             if (result != CODE_SUCCESS) {
                 return 0;
             }
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
-            // bytes_t *slice = bytes_alloc(size);
+            // ibuf_t *slice = bytes_alloc(size);
             len_t rem = self->data->size - self->pos;
-            dest->buf = talloc(size);
+            dest->buf = mem->alloc(size);
             dest->size = size;
             memcpy(dest->buf, self->data->buf + self->pos, rem);
             memcpy(dest->buf + rem, self->data->buf, size - rem);
@@ -567,62 +926,71 @@ len_t bin_read(bin_reader_t *self, len_t size, bytes_t *dest) {
         }
     }
     
-    len_t len = bytes_copy(dest, self->data, self->pos, self->pos + size);
+    len_t len = ibuf_copy(dest, self->data, self->pos, self->pos + size);
     self->pos += len;
     return len;
 }
 
-code_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
-    code_t result = CODE_SUCCESS;
-
+len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
     if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-            result = bytes_grow(self->data, self->data->size);
-            // code_t result = bytes_grow(self->data, self->len - self->data->size);
-            RETURN_ON_FAILURE;
+            // // TODO: should we grow the buffer to the size of the data or just the size of the read?
+            // // this only really makes sense for write operations, but we could do it here too
+            // result = bytes_grow(self->data, self->data->size);
+            // // code_t result = bytes_grow(self->data, self->len - self->data->size);
+            // RETURN_ON_FAILURE;
+
+            // TODO: same as truncate? just return up to the end?
+            size = self->data->size - self->pos;
         } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
             len_t avail = minu32(self->pos - self->data->size, self->len);
             len_t ncpy = 0;
+            len_t total_read = 0;
             if (avail > 0) {
                 // there is [ncpy] space available at the end of the buffer
-                // write that first before wrapping around
+                // read that first before wrapping around
                 ncpy = minu32(avail, size);
-                memcpy(pvalue, self->data->buf + self->pos, ncpy);
+                memccpy(pvalue, self->data->buf + self->pos, ncpy, self->data->size);
                 pvalue += ncpy;
                 self->pos += ncpy;
                 self->len -= ncpy;
+                total_read += ncpy;
             } 
 
-            if (self->len < (size - ncpy)) {
-                ncpy = self->len;
-                result = CODE_INSUFFICIENT_DATA;
+            if ((self->len - ncpy) < (size - ncpy)) {
+                ncpy = self->len - ncpy;
+                warn("bin_reader requested %u bytes, but only %u remain after wrapping", size, ncpy);
             } else {
                 ncpy = minu32(size - ncpy, (self->len - ncpy));
             }
 
             if (ncpy > 0) {
                 // data remains after wrapping, write the remainder
-                memcpy(pvalue, self->data->buf, ncpy);
+                memccpy(pvalue, self->data->buf, ncpy, self->data->size);
                 self->pos = ncpy;
                 self->len -= ncpy;
+                total_read += ncpy;
             } else {
                 // shouldn't reach this, means our initial calculation was wrong
                 warn("no data remains after wrapping buffer in bin_write");
             }
             
             // TODO: allow len to be managed externally? assume its a ringbuf or something?
-            return result;
+            return total_read;
+        } else if (self->bounds_behavior == DATABOUNDS_TRUNCATE) {
+            size = self->data->size - self->pos;
         } else {
-            return CODE_OVERFLOW;
+            error(CODE_OVERFLOW, "bin_reader requested %u bytes, but only %u remain", size, self->data->size - self->pos);
+            return 0;
         }
     }
 
-    memcpy(pvalue, self->data->buf + self->pos, size);
+    memccpy(pvalue, self->data->buf + self->pos, size, self->data->size);
     self->pos += size;
-    return result;
+    return size;
 }
 
-code_t bin_read_byte_into(bin_reader_t *self, byte_t *out) {
+code_t bin_read_byte_into(bin_reader_t *self, void *out) {
     return bin_read_into(self, out, 1);
 }
 
@@ -632,7 +1000,7 @@ void bin_reader_dispose(void *impl) {
     bin_reader_t *self = impl;
     bytes_dispose(self->data);
     self->data = NULL;
-    tfree(self);
+    mem->free(self);
 }
 
 
@@ -640,21 +1008,21 @@ void bin_reader_dispose(void *impl) {
 
 
 //////////////////////// BIN_WRITER ////////////////////////
-bin_writer_t *bin_writer_create(bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    bin_writer_t *self = talloc(sizeof(bin_writer_t));
+bin_writer_t *bin_writer_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+    bin_writer_t *self = mem->alloc(sizeof(bin_writer_t));
     bin_writer_init(self, data, len, bounds_behavior);
     return self;
 }
 
 bin_writer_t *bin_writer_from(bin_reader_t *reader) {
-    bin_writer_t *self = talloc(sizeof(bin_writer_t));
+    bin_writer_t *self = mem->alloc(sizeof(bin_writer_t));
     bin_writer_init(self, reader->data, reader->len, reader->bounds_behavior);
     return self;
 }
 
-void bin_writer_init(bin_writer_t *self, bytes_t *data, len_t len, databounds_behavior_t bounds_behavior) {
+void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     if (data == NULL) {
-        self->data = bytes_alloc(len);
+        self->data = ibuf_alloc(len, DATATYPE_UINT8);
     } else {
         self->data = data;
     }
@@ -676,7 +1044,7 @@ void bin_writer_reset(bin_writer_t *self, len_t len) {
 }
 
 code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
-    code_t result = bytes_select(writer->data, &writer->selection, row_width, bytes_per_unit, bounds);
+    code_t result = ibuf_select(writer->data, &writer->selection, row_width, bytes_per_unit, bounds);
     writer->pos = 0;
 
     return result;
@@ -688,7 +1056,7 @@ void bin_writer_deselect(bin_writer_t *writer) {
     writer->selection.bounds = (databounds_t) {0};
 }
 
-code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_size) {
+code_t bin_fill_selection(bin_writer_t *self, void *pattern, len_t pattern_size) {
     if (!data_selection_is_valid(&self->selection) || pattern_size == 0) {
         return CODE_INVALID_SELECTION;
     }
@@ -713,9 +1081,14 @@ code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_siz
     // fill a temp buf representing one full row of data
     bytes_fill(pattern_row, row_bytes, 0, pattern, pattern_size, row_bytes);
 
+#if CAPS(CORE, MATH)
     divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
     len_t ypos = divmod.quotient;
     len_t xpos = divmod.remainder;
+#else
+    len_t ypos = self->pos / self->selection.bounds.width;
+    len_t xpos = self->pos % self->selection.bounds.width;
+#endif
     len_t buf_pos;
 
     
@@ -730,7 +1103,7 @@ code_t bin_fill_selection(bin_writer_t *self, byte_t *pattern, len_t pattern_siz
     return CODE_SUCCESS;
 }
 
-code_t bin_fill(bin_writer_t *self, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill) {
+code_t bin_fill(bin_writer_t *self, void *pattern, len_t pattern_size, len_t total_size_to_fill) {
     if (data_selection_is_valid(&self->selection)) {
         return bin_fill_selection(self, pattern, pattern_size);
     } else {
@@ -741,13 +1114,20 @@ code_t bin_fill(bin_writer_t *self, byte_t *pattern, len_t pattern_size, len_t t
     }
 }
 
-code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
+code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
     if (self->selection.height > 0 && self->selection.width > 0) {
         // TODO: verify this works correctly as bin_fill_selection does
+        // divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
+        // len_t ypos = divmod.quotient;
+        // len_t xpos = divmod.remainder;
+#if CAPS(CORE, MATH)
         divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
         len_t ypos = divmod.quotient;
         len_t xpos = divmod.remainder;
-        len_t remain = size;
+#else
+        len_t ypos = self->pos / self->selection.bounds.width;
+        len_t xpos = self->pos % self->selection.bounds.width;
+#endif
         len_t buf_pos = (ypos * self->selection.width) + self->selection.bounds.xoffset + xpos;
         len_t val_pos = 0;
         len_t xremain = self->selection.bounds.width - xpos;
@@ -787,9 +1167,17 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
 
         return CODE_SUCCESS;
     } else {
-        if (((self->pos + size) > self->data->size)) {
+        if (self->data == NULL) {
             if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-                code_t result = bytes_grow(self->data, self->data->size);
+                self->data = ibuf_alloc(size, DATATYPE_UINT8);
+            } else {
+                return error(CODE_NULL_REF, "bin_write: data is null and bounds_behavior is not DATABOUNDS_EXPAND");
+            }
+        }
+
+        if ((self->pos + size) > self->data->size) {
+            if (self->bounds_behavior == DATABOUNDS_EXPAND) {
+                code_t result = ibuf_grow(self->data, self->data->size);
                 // code_t result = bytes_grow(self->data, self->len - self->data->size);
                 if (result != CODE_SUCCESS) {
                     return result;
@@ -835,16 +1223,16 @@ code_t bin_write(bin_writer_t *self, byte_t *pvalue, len_t size) {
     }
 }
 
-code_t bin_write_byte(bin_writer_t *self, byte_t value) {
-    return bin_write(self, &value, 1);
+code_t bin_write_byte(bin_writer_t *self, void* pvalue) {
+    return bin_write(self, pvalue, 1);
 }
 
 void bin_writer_dispose(void *impl) {
     if (impl == NULL) return;
 
     bin_writer_t *self = impl;
-    tfree(self->data);
-    tfree(self);
+    mem->free(self->data);
+    mem->free(self);
 }
 
 //////////////////////// BIN_STREAM ////////////////////////
@@ -856,11 +1244,11 @@ static bin_writer_t *__bin_stream_writer(stream_t *stream) {
     return stream->output;
 }
 
-static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
+static len_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
     bin_reader_t *reader = __bin_stream_reader(stream);
     if (reader != NULL) {
         stream->state = STREAM_STATE_READING;
-        code_t result = bin_read_into(reader, pdata, size);
+        len_t result = bin_read_into(reader, pdata, size);
         stream->state = STREAM_STATE_IDLE;
 
         // bin_writer_t *writer = stream->output;
@@ -871,26 +1259,26 @@ static code_t __bin_stream_read(stream_t *stream, void *pdata, len_t size) {
         
         return result;
     } else {
-        return CODE_INVALID_ACTION;
+        error(CODE_INVALID_ACTION, "bin_stream_read: stream has no input");
+        return 0;
     }
 }
 
 // WARNING: ALLOCS
-len_t __bin_stream_read_to_end(stream_t *stream, bytes_t *dest) {
+len_t __bin_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     if (!stream->can_read(stream)) {
         return 0;
     }
     bin_reader_t *reader = __bin_stream_reader(stream);
     if (reader != NULL) {
         // TODO: assume we want to read the entire stream? or always go from current pos?
-        if (stream->can_seek(stream)) {
-            stream->seek(stream, 0, NULL);
+        if (stream->can_seek(stream, STREAM_CHANNEL_OUTPUT)) {
+            stream->seek(stream, STREAM_CHANNEL_OUTPUT, 0, NULL);
         }
         stream->state = STREAM_STATE_READING;
         // TODO: return a copy of the data?
         // byte_t *data = bytes_view(reader->data, reader->pos, reader->len)->buf;
-        byte_t *data = reader->data->buf;
-        len_t len = bytes_copy(dest, reader->data, 0, reader->len);
+        len_t len = ibuf_copy(dest, reader->data, 0, reader->len);
         stream->state = STREAM_STATE_IDLE;
         return len;
     } else {
@@ -917,26 +1305,207 @@ static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
     }
 }
 
-static code_t __bin_stream_read_byte(stream_t *stream, byte_t *b) {
+static code_t __bin_stream_read_byte(stream_t *stream, void *b) {
     return __bin_stream_read(stream, b, 1);
 }
 
-static code_t __bin_stream_write_byte(stream_t *stream, byte_t *b) {
+static code_t __bin_stream_write_byte(stream_t *stream, void *b) {
     return __bin_stream_write(stream, b, 1);
 }
 
 static bool __bin_stream_can_read(stream_t *stream) {
     bin_reader_t *reader = __bin_stream_reader(stream);
-    return reader->pos < reader->len || reader->bounds_behavior != DATABOUNDS_ERROR;
+    return reader->len > 0 && (reader->pos < reader->len || reader->bounds_behavior != DATABOUNDS_ERROR);
 }
 
 static bool __bin_stream_can_write(stream_t *stream) {
     bin_writer_t *writer = __bin_stream_writer(stream);
-    return writer->pos < writer->len || writer->bounds_behavior != DATABOUNDS_ERROR;
+    return writer != NULL && 
+        (writer->bounds_behavior == DATABOUNDS_EXPAND ||
+        (writer->data != NULL && 
+        (writer->bounds_behavior != DATABOUNDS_ERROR || writer->pos < writer->data->size)));
 }
 
-static bool __bin_stream_can_seek(stream_t *stream) {
-    return stream->input != NULL;
+static bool __bin_stream_can_seek(stream_t *stream, stream_channel_t channel) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        return stream->input != NULL || stream->output != NULL;
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        return stream->input != NULL;
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        return stream->output != NULL;
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        return stream->input != NULL && stream->output != NULL;
+    } else {
+        return false;
+    }
+}
+
+static len_t __bin_stream_get_pos(stream_t *stream, stream_channel_t channel) {
+    if (channel == STREAM_CHANNEL_INPUT || channel == STREAM_CHANNEL_ANY) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            return writer->pos;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            return reader->pos;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        bin_writer_t *writer = __bin_stream_writer(stream);
+
+        if (checkcs(reader != NULL && writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader or writer is NULL")
+            && checkcsf(reader->pos == writer->pos, CODE_INVALID_STATE, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader pos=%i != writer pos=%i", reader->pos, writer->pos)) {
+            return writer->pos;
+        }
+    } else if (channel == STREAM_CHANNEL_NONE) {
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
+    }
+
+    return 0;
+}
+
+static void __bin_stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        // would be kind of odd to not care which channel we're setting the pos for
+        // so instead treat this as 'all available channels', only erroring if both are NULL
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (writer != NULL) {
+            writer->pos = pos;
+        }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (reader != NULL) {
+            reader->pos = pos;
+        }
+        if (reader == NULL && writer == NULL) {
+            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+        }
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            writer->pos = pos;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            reader->pos = pos;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            writer->pos = pos;
+        }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            reader->pos = pos;
+        }
+        if (reader == NULL || writer == NULL) {
+            // return CODE_NULL_REF;
+        }
+    } else {
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested invalid channel %i", channel);
+    }
+}
+
+static len_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        // again, treat this like 'all available channels', only erroring if both are NULL
+        // and aggregating the length of both channels if available
+        len_t len = 0;
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (writer != NULL) {
+            len += writer->len;
+        }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (reader != NULL) {
+            if (writer == NULL || writer->data->buf != reader->data->buf) {
+                len += reader->len;
+            }
+        }
+        if (reader == NULL && writer == NULL) {
+            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+        }
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            return writer->len;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            return reader->len;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        bin_writer_t *writer = __bin_stream_writer(stream);
+
+        if (checkcs(reader != NULL && writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader or writer is NULL")
+            && checkcsf(reader->pos == writer->pos, CODE_INVALID_STATE, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader pos=%i != writer pos=%i", reader->pos, writer->pos)) {
+            return writer->len + reader->len;
+        } else if (reader != NULL) {
+            return reader->len;
+        } else if (writer != NULL) {
+            return writer->len;
+        } else {
+            // both null...
+            return 0;
+        }
+    } else if (channel == STREAM_CHANNEL_NONE) {
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
+    }
+
+    return 0;
+}
+
+static len_t __bin_stream_get_size(stream_t *stream, stream_channel_t channel) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        // again, treat this like 'all available channels', only erroring if both are NULL
+        // and aggregating the length of both channels if available
+        len_t size = 0;
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (writer != NULL) {
+            size += writer->data->size;
+        }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (reader != NULL) {
+            if (writer == NULL || writer->data->buf != reader->data->buf) {
+                size += reader->data->size;
+            }
+        }
+        if (reader == NULL && writer == NULL) {
+            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+        }
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
+            return writer->data->size;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (checkcs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL")) {
+            return reader->data->size;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        bin_writer_t *writer = __bin_stream_writer(stream);
+
+        if (checkcs(reader != NULL && writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader or writer is NULL")
+            && checkcsf(reader->pos == writer->pos, CODE_INVALID_STATE, "bin_stream_get_pos: requested STREAM_CHANNEL_ALL but reader pos=%i != writer pos=%i", reader->pos, writer->pos)) {
+            return writer->data->size + reader->data->size;
+        } else if (reader != NULL) {
+            return reader->data->size;
+        } else if (writer != NULL) {
+            return writer->data->size;
+        } else {
+            // both null...
+            return 0;
+        }
+    } else if (channel == STREAM_CHANNEL_NONE) {
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
+    }
+
+    return 0;
 }
 
 static void __bin_stream_dispose(void *impl) {
@@ -949,37 +1518,81 @@ static void __bin_stream_dispose(void *impl) {
 
     stream->input = NULL;
     stream->output = NULL;
-    tfree(stream);
+    mem->free(stream);
 }
 
-static code_t __bin_stream_seek(stream_t *stream, len_t pos, void *pout) {
-    bin_reader_t *reader = stream->input;
-    if (reader != NULL) {
-        if (reader->len <= pos) {
-            return CODE_OVERFLOW;
+static code_t __bin_stream_seek(stream_t *stream, stream_channel_t channel, len_t pos, void **pout) {
+    if (channel == STREAM_CHANNEL_ANY) {
+        // would be kind of odd to not care which channel we're setting the pos for
+        // so instead treat this as 'all available channels', only erroring if both are NULL
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        if (writer != NULL) {
+            writer->pos = pos;
+            if (pout != NULL) {
+                *pout = writer->data->buf + pos;
+            }
         }
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        if (reader != NULL) {
+            reader->pos = pos;
+            if (pout != NULL) {
+                *pout = writer->data->buf + pos;
+            }
+        }
+        if (reader == NULL && writer == NULL) {
+            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+        }
+    } else if (channel == STREAM_CHANNEL_INPUT) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        validatecs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL");
+        writer->pos = pos;
+        if (pout != NULL) {
+            *pout = writer->data->buf + pos;
+        }
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        validatecs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL");
         reader->pos = pos;
-        pout = reader->data->buf + pos;
-        return CODE_SUCCESS;
+        if (pout != NULL) {
+            *pout = reader->data->buf + pos;
+        }
+    } else if (channel == STREAM_CHANNEL_ALL) {
+        bin_writer_t *writer = __bin_stream_writer(stream);
+        bin_reader_t *reader = __bin_stream_reader(stream);
+        validatecs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL");
+        validatecs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL");
+
+        writer->pos = pos;
+        reader->pos = pos;
+
+        if (pout != NULL) {
+            // TODO: what the hell do we do here? return the writer or reader buffer?
+            // if it's the same buffer, so it doesn't really matter, but it's a bit weird
+            // and if they're different buffers, then what? return both? that's even weirder
+            // this scenario is a bit of a mess
+            *pout = reader->data->buf + pos;
+        }
     } else {
-        return CODE_INVALID_ACTION;
+        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested invalid channel %i", channel);
     }
+    
+    return CODE_SUCCESS;
 }
 
-stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool async) {
-    stream_t *stream = talloc(sizeof(stream_t));
-    bytes_t *read_or_shared_buf = NULL;
-    bytes_t *write_or_null_buf = NULL;
+stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, bool shared_read_write_buffer) {
+    stream_t *stream = mem->alloc(sizeof(stream_t));
+    ibuf_t *read_or_shared_buf = NULL;
+    ibuf_t *write_or_null_buf = NULL;
     
-    if (async) {
+    if (shared_read_write_buffer) {
         // async means stream can have read and write operations going at 
         // the same time because they have independent buffers
-        read_or_shared_buf = bytes_alloc(size);
-        write_or_null_buf = bytes_alloc(size);
+        read_or_shared_buf = bytes_alloc(size)->ibuf;
+        write_or_null_buf = bytes_alloc(size)->ibuf;
     } else {
         // synchronous stream means it can't read and write at the same time
         // because it shares a buffer
-        bytes_t *buf = bytes_alloc(size);
+        ibuf_t *buf = bytes_alloc(size)->ibuf;
         read_or_shared_buf = buf;
         write_or_null_buf = buf;
     }
@@ -989,7 +1602,15 @@ stream_t *bin_stream_create(len_t size, databounds_behavior_t bounds_behavior, b
     return stream;
 }
 
-void *bin_stream_init(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+void bin_stream_init_bytes(stream_t *stream, bytes_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+    bin_stream_init(stream, (ibuf_t *)read_or_shared_buf, write_or_null_buf, bounds_behavior);
+}
+
+void bin_stream_init_blob(stream_t *stream, blob_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+    bin_stream_init(stream, (ibuf_t *)read_or_shared_buf, write_or_null_buf, bounds_behavior);
+}
+
+void bin_stream_init(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
     bin_reader_t *reader;
     bin_writer_t *writer;
 
@@ -1034,7 +1655,7 @@ void bin_stream_dispose(stream_t *stream, bool keep_stream) {
     }
 }
 
-void bin_stream_change_buffers(stream_t *stream, bytes_t *read_or_shared_buf, bytes_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+void bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
     bin_reader_t *reader = stream->input;
     bin_writer_t *writer = stream->output;
     if (reader->data != NULL || writer->data != NULL) {
@@ -1047,7 +1668,7 @@ void bin_stream_change_buffers(stream_t *stream, bytes_t *read_or_shared_buf, by
     bin_writer_init(writer, write_or_null_buf, 0, bounds_behavior);
 }
 
-void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
+void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
     stream_init(stream);
     stream->input = reader;
     stream->output = writer;
@@ -1060,10 +1681,14 @@ void *bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_w
     stream->can_write = __bin_stream_can_write;
     stream->can_seek = __bin_stream_can_seek;
     stream->seek = __bin_stream_seek;
+    stream->get_len = __bin_stream_get_length;
+    stream->get_pos = __bin_stream_get_pos;
+    stream->set_pos = __bin_stream_set_pos;
+    stream->get_size = __bin_stream_get_size;
     stream->state = STREAM_STATE_INITIALIZED;
 }
 
-void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
+void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
     if (rbuf->reader.bounds_behavior != rbuf->writer.bounds_behavior) {
         error(CODE_INVALID_PARAM, "bin_stream_init_from_rbuf: reader bounds_behavior=%i != writer bounds_behavior=%i", rbuf->reader.bounds_behavior, rbuf->writer.bounds_behavior);
     }
@@ -1075,15 +1700,15 @@ void *bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
 
 
 //////////////////////// RING_BUFFER ////////////////////////
-ring_buffer_t *ring_buffer_create(len_t size, bytes_t *buf) {
-    ring_buffer_t *self = talloc(sizeof(ring_buffer_t));
+ring_buffer_t *ring_buffer_create(len_t size, ibuf_t *buf) {
+    ring_buffer_t *self = mem->alloc(sizeof(ring_buffer_t));
     ring_buffer_init(self, size, buf);
     return self;
 }
 
-void ring_buffer_init(ring_buffer_t *self, len_t size, bytes_t *buf) {
+void ring_buffer_init(ring_buffer_t *self, len_t size, ibuf_t *buf) {
     if (buf == NULL) {
-        buf = bytes_alloc(size);
+        buf = bytes_alloc(size)->ibuf;
     }
     bin_reader_init(&self->reader, buf, 0, DATABOUNDS_WRAP);
     bin_writer_init(&self->writer, buf, 0, DATABOUNDS_WRAP);
@@ -1138,11 +1763,11 @@ bool ring_buffer_can_read(ring_buffer_t *self) {
 //     }
 // }
 
-code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
+code_t ring_buffer_write_byte(ring_buffer_t *self, void *pvalue) {
     // if (self->writer.pos >= self->writer.data->size) {
     //     self->writer.pos = 0;
     // }
-    code_t result = bin_write_byte(&self->writer, value);
+    code_t result = bin_write_byte(&self->writer, pvalue);
     RETURN_ON_FAILURE;
 
     if (self->reader.len < self->reader.data->size) {
@@ -1164,18 +1789,17 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, byte_t value) {
     return result;
 }
 
-// code_t ring_buffer_read(ring_buffer_t *self, byte_t *pvalue, len_t len) {
-//     // TODO: implement using bin_read_into
-//     for (len_t i = 0; i < len; i++) {
-//         code_t result = ring_buffer_read_byte(self, pvalue + i);
-//         if (result != CODE_SUCCESS) {
-//             return result;
-//         }
-//     }
-//     return CODE_SUCCESS;
-// }
+len_t ring_buffer_read(ring_buffer_t *self, void *pvalue, len_t len) {
+    // TODO: implement using bin_read_into
+    len_t read = bin_read_into(&self->reader, pvalue, len);
 
-code_t ring_buffer_read_byte(ring_buffer_t *self, byte_t *pvalue) {
+    self->reader.len -= read;
+    self->writer.len -= read;
+
+    return read;
+}
+
+code_t ring_buffer_read_byte(ring_buffer_t *self, void *pvalue) {
     if (self->reader.len > 0) {
         // if (self->reader.pos >= self->reader.data->size) {
         //     self->writer.pos = 0;

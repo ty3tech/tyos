@@ -6,7 +6,7 @@
 #include "t3/io/uart.h"
 #include "t3/io/lcd.h"
 #include "t3/io/controls.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/io/snx4595.h"
 #include "t3/sys/os.h"
 #include "t3/sys/messages.h"

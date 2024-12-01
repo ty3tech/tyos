@@ -1,11 +1,26 @@
-#if OS_CAPS_CORE_EVENTS
+#include "t3_common.h"
+#include "t3/core/events.h"
+#include "t3/core/log.h"
+#include "t3/core/containers/hashtable.h"
 
-#include "t3/events.h"
-#include "t3/log.h"
+#if OS_CAPS(CORE_EVENTS)
+
+
+typed_queue_impl(event, queued_event);
+typed_pool_impl(event, queued_event);
+
+void *queued_event_dispose_args(event_t *event, void *sender, void *args, void *state) {
+    if (args != NULL) {
+        // TODO: try_free?
+        mem->free(args);
+    }
+    return NULL;
+}
+
 
 
 event_t *event_create() {
-    event_t *self = (event_t*)talloc(sizeof(event_t));
+    event_t *self = (event_t*)mem->alloc(sizeof(event_t));
     return event_init(self);
 }
 
@@ -13,18 +28,20 @@ event_t *event_init(event_t *self) {
     self->subscriptions = NULL;
     self->subscriber_count = 0;
     self->on_emit_result = NULL;
+    self->chain_event = NULL;
+    self->chain_handler = NULL;
     return self;
 }
 
-code_t event_subscribe(event_t *event, event_callback_t callback, void *state) {
+code_t event_subscribe(event_t *event, event_handler_t callback, void *state) {
     if (event == NULL) {
         return error(CODE_NULL_REF, "event_subscribe called with NULL ref");
     }
 
     if (event->subscriptions == NULL) {
-        event->subscriptions = mem.alloc(sizeof(event_subscription_t));
+        event->subscriptions = mem->alloc(sizeof(event_subscription_t));
     } else {
-        event->subscriptions = mem.realloc(event->subscriptions, sizeof(event_subscription_t) * (event->subscriber_count + 1));
+        event->subscriptions = mem->realloc(event->subscriptions, sizeof(event_subscription_t) * (event->subscriber_count + 1));
     }
     event->subscriptions[event->subscriber_count].callback = callback;
     event->subscriptions[event->subscriber_count].state = state;
@@ -33,7 +50,7 @@ code_t event_subscribe(event_t *event, event_callback_t callback, void *state) {
     return CODE_SUCCESS;
 }
 
-bool event_unsubscribe(event_t *event, event_callback_t callback) {
+bool event_unsubscribe(event_t *event, event_handler_t callback) {
     int ci = -1;
 
     for (int i = 0; i < event->subscriber_count; i++) {
@@ -47,7 +64,7 @@ bool event_unsubscribe(event_t *event, event_callback_t callback) {
     }
 
     if (ci > -1) {
-        event->subscriptions = trealloc(event->subscriptions, sizeof(event_subscription_t) * event->subscriber_count);
+        event->subscriptions = mem->realloc(event->subscriptions, sizeof(event_subscription_t) * event->subscriber_count);
         return true;
     } else {
         return false;
@@ -55,7 +72,7 @@ bool event_unsubscribe(event_t *event, event_callback_t callback) {
 }
 
 len_t event_manager_event_count(event_manager_t *self) {
-    return hashtable_count(&self->events);
+    return hashtable_get_count(&self->events);
 }
 
 len_t event_manager_subscriber_count(event_manager_t *self, void *event_id) {
@@ -80,6 +97,12 @@ void event_emit(event_t *event, void *sender, void *args) {
             error(CODE_NULL_REF, "found NULL in event callbacks[%i]", i);
         }
     }
+    if (event->chain_event != NULL) {
+        event_emit(event->chain_event, sender, args);
+    }
+    if (event->chain_handler != NULL) {
+        event->chain_handler(event, sender, args, NULL);
+    }
 }
 
 void event_dispose(event_t **event) {
@@ -87,8 +110,8 @@ void event_dispose(event_t **event) {
         event_t *self = *event;
 
         if (self != NULL) {
-            tfree((*event)->subscriptions);
-            tfree(self);
+            mem->free((*event)->subscriptions);
+            mem->free(self);
         }
         event = NULL;
     }
@@ -128,7 +151,7 @@ event_t *event_manager_add_event(event_manager_t *self, void *id) {
         self->count++;
         return event;
     } else {
-        tfree(event);
+        mem->free(event);
         error(CODE_KEY_EXISTS, "event_manager_add_event failed to add event for id %p", id);
         return NULL;
     }
@@ -140,12 +163,13 @@ code_t event_manager_remove_event(event_manager_t *self, void *id) {
     }
     if (hashtable_remove(&self->events, id) == CODE_SUCCESS) {
         self->count--;
+        return CODE_SUCCESS;
     } else {
         return error(CODE_KEY_NOT_FOUND, "event_manager_remove_event failed to find event for id %p", id);
     }
 }
 
-code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t callback, void *state) {
+code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state) {
     event_t *event = NULL;
     if (!hashtable_try_get(&self->events, id, (void**)&event)) {
         if (self->auto_create) {
@@ -159,7 +183,7 @@ code_t event_manager_subscribe(event_manager_t *self, void *id, event_callback_t
     }
 }
 
-bool event_manager_unsubscribe(event_manager_t *self, void *id, event_callback_t callback) {
+bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback) {
     event_t *event = hashtable_get(&self->events, id);
     if (event != NULL) {
         return event_unsubscribe(event, callback);

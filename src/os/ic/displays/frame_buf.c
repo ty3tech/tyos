@@ -1,5 +1,9 @@
 #include "t3/ic/displays/frame_buf.h"
 #include "t3/ic/displays/display.h"
+#include "t3/core/log.h"
+
+
+#if OS_CAPS(IC_FRAME_BUF)
 
 
 static byte_t __px_buf[4] = {0,0,0,0};
@@ -222,8 +226,10 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     color_mode_t color_mode, display_rotation_t rotation) {
     self->width = width;
     self->height = height;
-    self->dma = NULL;
     self->display = NULL;
+#if OS_CAPS(IO_DMA)
+    self->dma = NULL;
+#endif
 
     bitdepth_t depth = color_mode_bitdepth(color_mode);
     dim_t total_px = width * height;
@@ -261,14 +267,20 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
     }
 }
 
+#if OS_CAPS(IO_DMA)
+
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     frame_buf_t *self = (frame_buf_t *)state;
 
     frame_buf_write_to_display(self, self->display);
+    return NULL;
 }
 
 code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
     code_t result = board_claim_available_dma_ch(board_get_inst(), &self->dma);
+
+    if (FAILURE) return error(result, "failed to claim available dma channel");
+    // MSG_ON_FAILURE("failed to claim available dma channel");
 
     dma_periph_type_t dma_dest_type;
     void *dma_dest;
@@ -291,6 +303,8 @@ code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
     dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size, NULL);
     frame_buf_set_dma(self, self->dma, auto_update);
+
+    return result;
 }
 
 void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) {
@@ -315,6 +329,8 @@ void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) 
     }
 }
 
+#endif
+
 code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     code_t result = display->set_addr_win(display, 
         self->surface.rect.tl.x, 
@@ -323,14 +339,17 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
         rect_height(&self->surface.rect));
     
     if (SUCCESS) {
+#if OS_CAPS(IO_DMA)
         if (self->dma != NULL) {
             // enable data mode
             display_bus_write_data(&display->bus, NULL, 0);
             result = dma_ch_start(self->dma);
-        } else {
+        } else
+#endif
             result = display_bus_write_data(&display->bus, self->writer.data->buf, self->writer.data->size);
-        }
     }
 
     return result;
 }
+
+#endif

@@ -1,4 +1,6 @@
-#include "t3/stream.h"
+#include "t3/core/stream.h"
+#include "t3/core/events.h"
+#include "t3/lib/nanoprintf.h"
 
 
 id32_t STREAM_EVENT_READ = 0x0501;
@@ -10,12 +12,103 @@ id32_t STREAM_EVENT_END_OF_STREAM = 0x0506;
 id32_t STREAM_EVENT_ERROR = 0x0507;
 
 
+
+
+
+/******** NANOPRINTF *********/
+
+static void npf_streamputc(int c, void *ctx) {
+    npf_bufputc_ctx_t *bpc = (npf_bufputc_ctx_t *)ctx;
+    if (bpc->cur < bpc->len) { 
+        ((stream_t*)bpc->dst)->write_byte(bpc->dst, &c); 
+        bpc->cur++;
+    }
+}
+
+code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_cnt, stream_t *stream, len_t streamsz) {
+    validate(stream != NULL);
+
+    if (bufputc_ctx) {
+        bufputc_ctx->dst = stream;
+        bufputc_ctx->len = (streamsz > 0 ? streamsz : 
+            (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_len(stream, STREAM_CHANNEL_WRITE) : 
+            SIZE_MAX));
+        bufputc_ctx->cur = (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_pos(stream, STREAM_CHANNEL_WRITE) : 0);
+    }
+
+    if (pc_cnt != NULL) {
+        pc_cnt->pc = npf_streamputc;
+        pc_cnt->ctx = bufputc_ctx;
+        pc_cnt->n = 0;
+    }
+    
+    return CODE_SUCCESS;
+}
+
+int npf_streamf(stream_t *stream, bool terminate, const char *format, ...) {
+    va_list val;
+    va_start(val, format);
+    int const rv = npf_vnstreamf(stream, terminate, 0, format, val);
+    va_end(val);
+    return rv;
+}
+
+int npf_nstreamf(stream_t *stream, bool terminate, len_t streamsz, const char *format, ...) {
+    va_list val;
+    va_start(val, format);
+    int const rv = npf_vnstreamf(stream, terminate, streamsz, format, val);
+    va_end(val);
+    return rv;
+}
+
+int npf_vstreamf(stream_t *stream, bool terminate, char const *format, va_list vlist) {
+    return npf_vnstreamf(stream, terminate, 0, format, vlist);
+}
+
+int npf_vnstreamf(stream_t *stream, bool terminate, len_t streamsz, char const *format, va_list vlist) {
+    if (stream == NULL) {
+        error(CODE_NULL_REF, "npf_vnstreamf: stream cannot be NULL");
+    }
+    
+    npf_bufputc_ctx_t bufputc_ctx;
+    npf_begin_stream(&bufputc_ctx, NULL, stream, streamsz);
+
+    npf_putc const pc = npf_streamputc;
+    int const n = npf_vpprintf(pc, &bufputc_ctx, format, vlist);
+
+    if (terminate) {
+        if (!stream->can_write(stream)) {
+            error(CODE_STREAM_NOT_WRITABLE, "npf_vnstreamf: failed to terminate str - stream not writable");
+        } else {
+            if_not_try(stream->write_byte(stream, (void*)"\0")) {
+                error(_os_code, "npf_vnstreamf: failed to terminate str");
+            }
+        }
+    }
+
+    return n;
+}
+
+
+
+
+
+/********* STREAM *********/
+
 static bool __stream_caps_false(stream_t *self) {
     return false;
 }
 
 static bool __stream_caps_true(stream_t *self) {
     return true;
+}
+
+static bool __stream_seek_false(stream_t *self, stream_channel_t channel) {
+    return false;
+}
+
+static bool __stream_can_flush(stream_t *self) {
+    return self->flush != NULL;
 }
 
 stream_caps_handler_t stream_caps_true = __stream_caps_true;
@@ -30,22 +123,30 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->output = NULL;
     self->can_read = stream_caps_false;
     self->can_write = stream_caps_false;
-    self->can_seek = stream_caps_false;
+    self->can_seek = __stream_seek_false;
+    self->can_flush = __stream_can_flush;
     self->read_byte = NULL;
     self->write_byte = NULL;
     self->read = stream_read;
     self->read_to_end = stream_read_to_end;
     self->write = stream_write;
     self->seek = NULL;
+    self->get_len = NULL;
     self->impl = NULL;
     self->state = STREAM_STATE_UNINITIALIZED;
+    self->get_pos = NULL;
+    self->set_pos = NULL;
+    self->get_size = NULL;
+    self->flush = NULL;
+#if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, HASHTABLE_KEY_INT);
+#endif
 }
 
 
 /// @brief Overridable function to write_byte a sequence of bytes to a stream
 /// @return Number of bytes written, or negative error code
-__attribute__((weak)) code_t stream_write(stream_t *stream, void *pdata, len_t size) {
+WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
     code_t ret = 0;
     int written = 0;
     for (unsigned int i = 0; i < size; i++) {
@@ -59,32 +160,102 @@ __attribute__((weak)) code_t stream_write(stream_t *stream, void *pdata, len_t s
     return ret;
 }
 
+WEAK int stream_remaining(stream_t *stream, stream_channel_t channel) {
+    if (stream->can_seek(stream, channel)) {
+        return stream->get_len(stream, channel) - stream->get_pos(stream, channel);
+    } else {
+        return -1;
+    }
+}
+
+WEAK code_t stream_write_str(stream_t *stream, const char *str, bool terminate) {
+    return stream_write_strln(stream, str, -1, -1, terminate);
+}
+
+WEAK code_t stream_write_strl(stream_t *stream, const char *str, len_t str_len, bool terminate) {
+    return stream_write_strln(stream, str, str_len, -1, terminate);
+}
+
+WEAK code_t stream_write_strn(stream_t *stream, const char *str, int max_len, bool terminate) {
+    return stream_write_strln(stream, str, -1, max_len, terminate);
+}
+
+WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int max_len, bool terminate) {
+    code_t result = CODE_SUCCESS;
+    if (str == NULL) {
+        return CODE_NULL_REF;
+    }
+
+    const char *p = str;
+    while (*p != '\0') {
+        // if str_len was passed in >= 0, then we should stop writing after max_len bytes
+        // and return normally
+        if (str_len > 0 && (p - str) >= str_len) {
+            break;
+        }
+        // if max_len was passed in >= 0, then we should stop writing after max_len bytes
+        // and return CODE_OVERFLOW
+        if (max_len >= 0 && max_len-- <= 0) {
+            result = CODE_OVERFLOW;
+            break;
+        }
+        if (!stream->can_write(stream)) {
+            result = CODE_STREAM_NOT_WRITABLE;
+            break;
+        }
+        result = stream->write_byte(stream, (void*)p++);
+        if (!SUCCESS) {
+            break;
+        }
+    }
+
+    if (terminate) {
+        if (!stream->can_write(stream)) {
+            result = CODE_STREAM_NOT_WRITABLE;
+        } else {
+            result = stream->write_byte(stream, (void*)"\0");
+        }
+    }
+    
+    return result;
+}
+
+code_t stream_write_strv(stream_t *stream, const char *str, bool terminate, va_list valist) {
+    // npf_cnt_putc_ctx_t pc_cnt;
+    // npf_begin_stream(&pc_cnt, 
+    int written = npf_vstreamf(stream, terminate, str, valist);
+
+    return CODE_SUCCESS;
+}
 
 /// @brief Overridable function to read_byte a single byte from a stream
 /// @return Number of bytes read, or negative error code
-__attribute__((weak)) code_t stream_read(stream_t *stream, void *pdata, len_t size) {
-    code_t ret = 0;
-    for (unsigned int i = 0; i < size; i++) {
-        ret = stream->read_byte(stream, pdata + i);
-        if (ret != CODE_SUCCESS) {
-            return ret;
+WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
+    code_t result = CODE_SUCCESS;
+    len_t read = 0;
+    for (len_t i = 0; i < size; i++) {
+        result = stream->read_byte(stream, pdata + i);
+        if (result == CODE_SUCCESS) {
+            read++;
+        } else {
+            break;
         }
     }
-    return ret;
+    return read;
 }
 
-__attribute__((weak)) len_t stream_read_to_end(stream_t *stream, bytes_t *dest) {
+WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     // TODO: pretty inefficient, read one byte at a time and constantly alloc...
     // shoudl be improved if used
-    byte_t *data = dest->buf;
+    void *data = dest->buf;
     len_t size = 0;
     bool reallocd = false;
     code_t ret = CODE_SUCCESS;
     while (stream->can_read(stream)) {
-        byte_t *new_data = trealloc(data, size + 1);
+        void *new_data = mem->realloc(data, size + 1);
         if (new_data == NULL) {
             if (reallocd) {
-                tfree(data);
+                mem->free(data);
             }
             return 0;
         }
@@ -92,20 +263,21 @@ __attribute__((weak)) len_t stream_read_to_end(stream_t *stream, bytes_t *dest) 
         ret = stream->read_byte(stream, data + size);
         if (ret != CODE_SUCCESS) {
             if (reallocd) {
-                tfree(data);
+                mem->free(data);
             }
             return 0;
         }
         size++;
     }
-    byte_t *new_data = trealloc(data, size + 1);
+    byte_t *new_data = mem->realloc(data, size + 1);
     if (new_data == NULL) {
         if (reallocd) {
-            tfree(data);
+            mem->free(data);
         }
         return 0;
     }
     data = new_data;
-    data[size] = '\0';
+    // TODO: maybe shouldn't assume we want to null terminate?
+    // data[size] = '\0';
     return size;
 }

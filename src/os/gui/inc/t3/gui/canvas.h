@@ -9,6 +9,9 @@
 #include "t3/gui/fonts.h"
 
 
+#if OS_CAPS(GUI_CANVAS)
+
+
 typedef struct {
     drawing_surface_t *surface;
     text_wrap_t wrap_text;
@@ -56,6 +59,7 @@ void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t c
 void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t color);
 void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, border_placement_t placement, border_style_t style, color_t color);
 
+#if OS_CAPS(GUI_FONTS)
 // Text
 void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap);
 void canvas_set_font(canvas_t *self, font_t *font);
@@ -63,3 +67,6 @@ void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, c
     font_t *font, uint8_t font_size);
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
     color_t *bg_color, font_t *font, uint8_t font_size, size2_t *out_size);
+#endif
+
+#endif

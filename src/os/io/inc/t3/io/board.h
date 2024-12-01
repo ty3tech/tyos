@@ -24,22 +24,38 @@ board_t *board_create();
 code_t board_init(board_t *board, bool init_gpio);
 cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num);
 cpu_core_t *board_get_current_cpu_core(board_t *self);
+#if OS_CAPS(IO_UART)
 uart_t *board_get_uart(board_t *self, inst_num_t inst_num);
+#endif
+#if OS_CAPS(IO_SPI)
 spi_t *board_get_spi(board_t *self, inst_num_t inst_num);
+#endif
+#if OS_CAPS(IO_I2C)
 i2c_t *board_get_i2c(board_t *self, inst_num_t inst);
+#endif
+#if OS_CAPS(IO_ADC)
 input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num);
+#endif
+#if OS_CAPS(IO_GPIO)
 io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num);
 io_pin_t * board_claim_pin(board_t *self, pin_number_t pin_num);
 bool board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin);
 bool board_can_claim_pin(board_t *self, pin_number_t pin_num);
+#endif
+#if OS_CAPS(IO_DMA)
 code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out);
 code_t board_claim_available_dma_ch(board_t *board, dma_channel_t **dma_out);
 code_t board_release_dma_ch(board_t *self, inst_num_t inst_num);
+#endif
+#if OS_CAPS(IO_IRQ)
 irq_t *board_get_irq(board_t *self, inst_num_t inst_num);
 irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_num);
-irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num);
 irq_mask_tr board_get_irq_user_mask(board_t *self);
 irq_mask_tr board_get_irq_hardware_mask(board_t *self);
+#if OS_CAPS(IO_GPIO)
+irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num);
+#endif
+#endif
 
 // io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
-void board_print_size();
+// void board_print_size();

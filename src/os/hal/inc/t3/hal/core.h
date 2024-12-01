@@ -1,8 +1,7 @@
 #pragma once
 
-#include "common.h"
+#include "t3_common.h"
 #include "t3/hal/sys.h"
-
 
 
 // PROPERTIES
@@ -19,12 +18,12 @@ struct { \
 
 
 // BOUND FUNCTIONS
-typedef struct {
+typedef struct __bound_func {
     void *owner;
     float (*invoke)(void *owner);
 } bound_func_f;
 
-typedef struct {
+typedef struct __bound_func_i {
     void *owner;
     int32_t (*invoke)(void *owner);
 } bound_func_i;
@@ -59,3 +58,7 @@ typedef struct {
 #endif
 
 
+
+extern code_t handle_error_code(code_t os_code, int native_code, bool panic_on_err, catch_t catch, 
+    void *stack_ptr, const char_t *file, int line, const char_t *function, const char_t *expression);
+extern const char_t *hal_code_to_string(int native_code);

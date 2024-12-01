@@ -1,6 +1,6 @@
 #include "t3/modules/tests/blink/module.h"
-#include "t3/time.h"
-#include "t3/log.h"
+#include "t3/core/time.h"
+#include "t3/core/log.h"
 #include "t3/io/board.h"
 #include "t3/sys/os.h"
 
@@ -39,9 +39,10 @@ blink_mod_t blink_mod = {
 
 
 #ifndef T3_CONFIGURE_ENV
+// registers the module automatically on system startup
+// only use this method if the module is not being loaded dynamically
+// using environment config, otherwise it will be registered twice!
 __attribute__((constructor)) static void __register_module() {
-    blink_mod.base.load = &__module_load;
-
     module_register((module_reg_t){
         .module = &blink_mod.base,
     });

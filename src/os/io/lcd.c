@@ -1,12 +1,13 @@
-#if OS_CAPS_IO_LCD
 
 #include "t3/io/lcd.h"
-#include "t3/log.h"
-#include "t3/time.h"
+#include "t3/core/log.h"
+#include "t3/core/time.h"
+
+#if HAL_CAPS(GPIO)
+#if OS_CAPS(IO_LCD)
 
 // https://github.com/stirback/LCDDriver/tree/master
 
-#ifdef HAL_CAPS_GPIO
 
 
 
@@ -262,7 +263,6 @@ void lcd_insert(lcd_t *self, unsigned char row, unsigned char col, char *str, bo
     if (overwrite) {
         lcd_append(self, str);
     } else {
-        size_t len = strlen(str);
         int remain = (LCD_STORE_LEN - self->state.cursor_pos) - strlen(str);
         if (remain > 0) {
             // strlcpy(self->state.text[self->state.cursor_pos] + remain, self->state.text[self->state.cursor_pos], remain);

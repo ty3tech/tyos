@@ -3,9 +3,12 @@
 
 #include "t3/io/rf.h"
 #include "t3/io/board.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
 #include "t3/math.h"
-#include "t3/bin.h"
+#include "t3/core/bin.h"
+
+
+#if OS_CAPS(IO_RF)
 
 
 #define RF_RX_SEPARATION_LIMIT 4300
@@ -67,7 +70,7 @@ static ticks_t __tx_low(async_alarm_t *alarm) {
     tx->pin->value.set(tx->pin, !wav_start);
     // debug("low %d", wav->low * tx->proto->pulse_len_us);
     tx->alarm.callback = __tx_byte;
-    async_alarm_set(&tx->alarm, wav->low * tx->proto->pulse_len_us);
+    async_alarm_set_abs(&tx->alarm, wav->low * tx->proto->pulse_len_us);
     // return wav->low * tx->proto->pulse_len_us;
     return 0;
 }
@@ -77,13 +80,13 @@ static ticks_t __tx_high(rf_tx_t *tx, const rf_wav_t *wav) {
     tx->pin->value.set(tx->pin, wav_start);
     // debug("high %d", wav->high * tx->proto->pulse_len_us);
     tx->alarm.callback = __tx_low;
-    async_alarm_set(&tx->alarm, wav->high * tx->proto->pulse_len_us);
+    async_alarm_set_abs(&tx->alarm, wav->high * tx->proto->pulse_len_us);
     //return wav->high * tx->proto->pulse_len_us;
     return 0;
 }
 
 static ticks_t __tx_byte(async_alarm_t *alarm) {
-    rf_tx_t *tx = alarm->state;
+    rf_tx_t *tx = (rf_tx_t *)alarm->state;
 
     if (tx->__bit <= 0) {
         // end of code, repeat if necessary
@@ -103,9 +106,7 @@ static ticks_t __tx_byte(async_alarm_t *alarm) {
                 bytes_dispose(tx->__bytes);
                 tx->__bytes = NULL;
             }
-            if (tx->alarm.id >= 0) {
-                async_alarm_cancel(&tx->alarm);
-            }
+            async_alarm_cancel(&tx->alarm);
             event_emit(&tx->on_send, tx, NULL);
             return 0;
         }
@@ -159,14 +160,14 @@ code_t rf_tx_send_bytes(rf_tx_t *self, bytes_t *bytes, slen_t bit_len) {
 
 
     // self->alarm.callback = __tx_byte;
-    // if (async_alarm_set(&self->alarm, 100) != CODE_SUCCESS) {
+    // if (async_alarm_set_abs(&self->alarm, 100) != CODE_SUCCESS) {
     //     __tx_byte(&self->alarm);
     // }
 
     // int delay = 100;
     
     // do {
-    //     result = async_alarm_set(&self->alarm, delay);
+    //     result = async_alarm_set_abs(&self->alarm, delay);
     //     delay *= 2;
     // } while (result == CODE_TIMING_ERROR && delay < 10000);
 
@@ -187,7 +188,7 @@ code_t rf_tx_send_code(rf_tx_t *self, unsigned long code, slen_t bit_len) {
     if (self->__bytes == NULL) {
         self->__bytes = bytes_alloc(divmod.quotient + (divmod.remainder > 0));
     } else if (self->__bytes->size < bit_len) {
-        try(bytes_realloc(self->__bytes, bit_len));
+        try(bytes_resize(self->__bytes, bit_len));
     }
 
     memcpy(self->__bytes->buf, &code, divmod.quotient + (divmod.remainder > 0));
@@ -240,11 +241,11 @@ static bool __rf_rx_try_proto(rf_rx_t *self, const rf_proto_t *proto, unsigned i
 
     for (unsigned int i = first_data_timing; i < change_count - 1; i += 2) {
         code <<= 1;
-        if (absdiff32(self->timings[i], delay * proto->zero.high) < delay_tolerance &&
-            absdiff32(self->timings[i + 1], delay * proto->zero.low) < delay_tolerance) {
+        if (diff32(self->timings[i], delay * proto->zero.high) < delay_tolerance &&
+            diff32(self->timings[i + 1], delay * proto->zero.low) < delay_tolerance) {
             // zero
-        } else if (absdiff32(self->timings[i], delay * proto->one.high) < delay_tolerance &&
-                   absdiff32(self->timings[i + 1], delay * proto->one.low) < delay_tolerance) {
+        } else if (diff32(self->timings[i], delay * proto->one.high) < delay_tolerance &&
+                   diff32(self->timings[i + 1], delay * proto->one.low) < delay_tolerance) {
             // one
             code |= 1;
         } else {
@@ -275,7 +276,7 @@ static void __rf_rx_on_interrupt(rf_rx_t *self) {
     if (duration > RF_RX_SEPARATION_LIMIT) {
         // A long stretch without signal level change occurred. This could
         // be the gap between two transmission.
-        if ((repeat_count == 0) || (absdiff32(duration, self->timings[0]) < 200)) {
+        if ((repeat_count == 0) || (diff32(duration, self->timings[0]) < 200)) {
             // This long signal is close in length to the long signal which
             // started the previously recorded timings; this suggests that
             // it may indeed be a a gap between two transmissions (we assume
@@ -318,6 +319,7 @@ static void __rf_rx_on_interrupt(rf_rx_t *self) {
 static void *__rf_rx_on_edge_change(event_t *event, void *sender, void *args, void *state) {
     rf_rx_t *self = state;
     __rf_rx_on_interrupt(self);
+    return NULL;
 }
 
 void rf_rx_begin(rf_rx_t *self) {
@@ -334,6 +336,10 @@ void rf_rx_begin(rf_rx_t *self) {
 }
 
 void rf_rx_end(rf_rx_t *self) {
-    irq_t *irq = board_get_gpio_irq(self->pin->gpio->board, self->pin->pin_num);
+    // TODO: implement
+    // irq_t *irq = board_get_gpio_irq(self->pin->gpio->board, self->pin->pin_num);
     
 }
+
+
+#endif

@@ -3,7 +3,7 @@
 // #include "hardware/adc.h"
 #include "t3/io/pins.h"
 #include "t3/math.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
 #include "t3/audio/spectrum.h"
 #include "t3/audio/effects.h"
 #include "t3/audio/music.h"

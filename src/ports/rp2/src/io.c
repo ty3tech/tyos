@@ -1,14 +1,14 @@
 #include "t3/rp2/io.h"
 #include "t3/io/irq.h"
 #include "t3/sys/os.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
-bool __io_dir_convert(io_dir_t io_dir) {
+static bool __io_dir_convert(io_dir_t io_dir) {
     return io_dir == IO_DIR_OUT;
 }
 
 // 1 for out, 0 for in
-io_dir_t __gpio_dir_convert(uint dir) {
+static io_dir_t __gpio_dir_convert(uint dir) {
     if (dir == 1) {
         return IO_DIR_OUT;
     } else if (dir == 0) {
@@ -19,11 +19,11 @@ io_dir_t __gpio_dir_convert(uint dir) {
     }
 }
 
-io_dir_t __pico_dir_convert(bool pico_dir) {
+static io_dir_t __pico_dir_convert(bool pico_dir) {
     return pico_dir ? IO_DIR_OUT : IO_DIR_IN;
 }
 
-bool __dir_matches(int8_t pico_dir, io_dir_t io_dir) {
+static bool __dir_matches(int8_t pico_dir, io_dir_t io_dir) {
     if (pico_dir == GPIO_OUT) {
         return io_dir == IO_DIR_OUT;
     } else if (pico_dir == GPIO_IN) {
@@ -34,7 +34,7 @@ bool __dir_matches(int8_t pico_dir, io_dir_t io_dir) {
     }
 }
 
-gpio_function_t __convert_io_pin_function(io_pin_function_t pin_fx) {
+static gpio_function_t __convert_io_pin_function(io_pin_function_t pin_fx) {
     switch (pin_fx) {
         case IO_PIN_FUNC_UART:
             return GPIO_FUNC_UART;

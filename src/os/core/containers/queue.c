@@ -4,19 +4,38 @@
 
 #define QUEUE_MIN_CAPACITY 4
 
+#define __CONTAINER_LOG_REVERT CONTAINER_LOG
+#undef CONTAINER_LOG
+#define CONTAINER_LOG self->base.base.log
 
-code_t queue_init(queue_t *self, datatype_t datatype, container_size_tr init_capacity, bool auto_expand) {
-    linklist_init(&self->base, init_capacity, auto_expand);
-    container_resize(&self->base.base, maxu32(init_capacity, QUEUE_MIN_CAPACITY));
-    return CODE_SUCCESS;
+
+code_t queue_init(queue_t *self, queue_create_args_t *args) {
+    linklist_create_args_t base_args = LINKLIST_CREATE_ARGS_DEF();
+    memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+    base_args.auto_expand = args->auto_expand;
+    base_args.init_capacity = maxu32(args->init_capacity, QUEUE_MIN_CAPACITY);
+    base_args.mem = args->mem;
+    base_args.type = LINKLIST_TYPE_QUEUE;
+    base_args.log_config = args->log_config;
+
+    return linklist_init(&self->base, &base_args);
 }
 
 code_t queue_enqueue(queue_t *self, void *value) {
-    return linklist_enqueue(&self->base, value, 0);
+    if_try(linklist_enqueue(&self->base, value, 0)) {
+        self->count++;
+        container_debug("queue_enqueue: enqueued item %p, count=%u", value, self->count);
+    }
+    return _os_code;
 }
 
 void *queue_dequeue(queue_t *self) {
-    return linklist_dequeue(&self->base, NULL);
+    void *obj = linklist_dequeue(&self->base, NULL);
+    if (obj != NULL) {
+        self->count--;
+        container_debug("queue_dequeue: dequeued item %p, count=%u", obj, self->count);
+    }
+    return obj;
 }
 
 void *queue_peek(queue_t *self) {
@@ -31,3 +50,8 @@ void queue_clear(queue_t *self) {
 void queue_dispose(queue_t *self) {
     linklist_dispose(&self->base);
 }
+
+
+#undef CONTAINER_LOG
+#define CONTAINER_LOG __CONTAINER_LOG_REVERT
+#undef __CONTAINER_LOG_REVERT

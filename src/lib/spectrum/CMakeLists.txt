@@ -11,14 +11,14 @@ beginsection("LIB_SPECTRUM")
 
 
 list(APPEND impl_sources
-    stft.c
-    trans.c
-    window.c
+    ${CMAKE_CURRENT_LIST_DIR}/stft.c
+    ${CMAKE_CURRENT_LIST_DIR}/trans.c
+    ${CMAKE_CURRENT_LIST_DIR}/window.c
 )
 
-t3_create_std_lib(lib_spectrum)
-
-t3_mirrored_link_libraries(t3_lib_spectrum INTERFACE
+t3_create_lib(LIB_PREFIX t3_lib
+    IMPL_SOURCES ${impl_sources}
+    LINK_LIBS
     t3_shared_fft
     t3_lib_pocketfft 
     t3_lib_kissfft

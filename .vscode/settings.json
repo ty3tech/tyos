@@ -19,7 +19,11 @@
     "cmake.useCMakePresets": "always",
     "cmake.allowCommentsInPresetsFile": true,
     "cmake.buildBeforeRun": true,
+    "cmake.configureArgs": [
+        "--graphviz=./viz/gtrpal_deps.dot",
+    ],
     "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+    "C_Cpp.intelliSenseEngine": "default",
     "files.associations": {
         "comm.h": "c",
         "serialization.h": "c",
@@ -92,4 +96,19 @@
 
     // Enable parameter hints
     "editor.parameterHints.enabled": true,
+
+    "task.allowAutomaticTasks": true,
+    "idf.adapterTargetName": "esp32s3",
+    "idf.toolsPath": "${workspaceFolder}/src/ports/esp32/sdk_tools",
+    "idf.buildPath": "${workspaceFolder}/build",
+    "idf.espIdfPath": "${workspaceFolder}/src/ports/esp32/sdk",
+    "idf.espAdfPathWin": "${env:ADF_PATH}",
+    "idf.flashType": "UART",
+    "idf.port": "/dev/ttyACM1",
+    "idf.openOcdConfigs": [
+        "board/esp32s3-builtin.cfg"
+    ],
+    "idf.openOcdLaunchArgs": [   
+    ],
+    "idf.svdFilePath": "${workspaceFolder}/src/ports/esp32/svd/esp32s3.svd",
 }

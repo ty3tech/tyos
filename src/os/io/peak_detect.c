@@ -1,6 +1,7 @@
-#if OS_CAPS_IO_PEAK_DETECT
 
 #include "t3/io/peak_detect.h"
+
+#if OS_CAPS(AUDIO_PEAK_DETECT)
 
 #define PEAK_DETECT_DEBUG 0
 
@@ -11,8 +12,8 @@
 #define THRESH_HIGH (CENTER + THRESH_IDLE)
 // #define THRESH_HIGH .55f
 
-#ifdef HAL_CAPS_ADC
-#ifdef HAL_CAPS_TIME
+#if HAL_CAPS(ADC)
+#if HAL_CAPS(TIME)
 
 void peak_detect_reset(peak_detector_t *self) {
     self->first_peak = 0;
@@ -38,7 +39,7 @@ void peak_detect_reset(peak_detector_t *self) {
 }
 
 peak_detector_t *peak_detect_start(input_adc_t *input, stopwatch_t *clock, bool init_measure) {
-    peak_detector_t *self = (peak_detector_t*)talloc(sizeof(peak_detector_t));
+    peak_detector_t *self = (peak_detector_t*)mem->alloc(sizeof(peak_detector_t));
     self->input = input;
     self->clock = clock;
     self->samples = stopwatch_create_counter(clock);
@@ -127,7 +128,7 @@ void peak_detect_update(peak_detector_t *self) {
 #endif
                 }
             } else {
-                printf("!![%i] INVALID TRANS: HIGH[%0.2f] -> LOW[%0.2f], ERROR: no high peak!\n", self->count, self->max, self->cur);
+                printf("!![%"UINT32_FMT"] INVALID TRANS: HIGH[%0.2f] -> LOW[%0.2f], ERROR: no high peak!\n", self->count, self->max, self->cur);
             }
         } else if (self->dir == -1 && self->cur > THRESH_HIGH) {
             // transition from low to high, track current low peak
@@ -163,7 +164,7 @@ void peak_detect_update(peak_detector_t *self) {
 #endif
                 }
             } else {
-                printf("!![%i] INVALID TRANS: LOW[%0.2f] -> HIGH[%0.2f], ERROR: no low valley!\n", self->count, self->min, self->max);
+                printf("!!["UINT32_FMT"] INVALID TRANS: LOW[%0.2f] -> HIGH[%0.2f], ERROR: no low valley!\n", self->count, self->min, self->max);
             }
         }
 

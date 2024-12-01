@@ -13,7 +13,8 @@ typedef enum {
     IO_PULL_UP = 1,
     IO_PULL_DOWN = -1,
     IO_PULL_FLOAT = 0,
-    IO_PULL_NONE = -10,
+    IO_PULL_BOTH = 2,
+    IO_PULL_NONE = -2,
 } io_pull_t;
 
 typedef enum {
@@ -31,6 +32,8 @@ typedef enum {
     IO_DIR_NONE = 0,
     IO_DIR_ANY = 2,
 } io_dir_t;
+
+// TODO: open-drain mode? part of io_dir? separate option?
 
 typedef enum {
     IO_PIN_ACTIVE_LOW = 0,
@@ -114,12 +117,12 @@ typedef struct __io_pin {
     prop(io_pin_function_t, __io_pin, func);
     prop(bool, __io_pin, is_active);
     prop(bool, __io_pin, value);
-    code_t(*dispose)(struct __io_pin *self);
+    void(*dispose)(struct __io_pin *self);
 } io_pin_t;
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
-#ifdef HAL_CAPS_GPIO
+#if HAL_CAPS(GPIO)
 
 extern void hal_io_pin_init(io_pin_t *pin);
 extern bool hal_io_pin_reserved(pin_number_t pin_num);

@@ -1,5 +1,8 @@
 #include "t3/sys/messages/prop_value.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
+
+
+#if OS_CAPS(SYS_COMM, CORE_PROPS)
 
 
 static serialized_fields_t __msg_fields = {
@@ -32,7 +35,7 @@ static void *__clone_value(prop_t *prop, void *src_value, len_t len) {
     }
     len_t size = datatype_get_size(prop->datatype, 0, src_value) * len;
     if (size > 0) {
-        void *value = talloc(size);
+        void *value = mem->alloc(size);
         memcpy(value, src_value, size);
         return value;
     } else {
@@ -118,7 +121,7 @@ static void __copy(void *dest, void *obj, bool deep) {
 }
 
 static void *__clone(void *obj, bool deep) {
-    syscomm_msg_prop_value_t *clone = talloc(sizeof(syscomm_msg_prop_value_t));
+    syscomm_msg_prop_value_t *clone = mem->alloc(sizeof(syscomm_msg_prop_value_t));
     __copy(clone, obj, deep);
     clone->base.was_allocated = true;
     return clone;
@@ -138,10 +141,10 @@ static void __dispose(void *impl) {
 
         if (prop != NULL) {
             len_t size = datatype_get_size(prop->datatype, self->len, self->pvalue) * self->len;
-            tfree(self->pvalue);
+            mem->free(self->pvalue);
         } else {
             // best guess at size?
-            tfree(self->pvalue);
+            mem->free(self->pvalue);
         }
     }
 }
@@ -176,7 +179,7 @@ static void __syscomm_msg_reg(void*) {
 STARTUP_TASK(__syscomm_msg_reg, 250, NULL)
 
 syscomm_msg_prop_value_t *syscomm_msg_prop_value_get_req_create(prop_id_t prop_id) {
-    syscomm_msg_prop_value_t *self = talloc(sizeof(syscomm_msg_prop_value_t));
+    syscomm_msg_prop_value_t *self = mem->alloc(sizeof(syscomm_msg_prop_value_t));
     syscomm_msg_prop_value_get_req_init(self, prop_id);
     self->base.was_allocated = true;
     return self;
@@ -228,3 +231,5 @@ void syscomm_msg_prop_value_get_rsp_init(syscomm_msg_prop_value_t *self) {
     //     }
     // }
 }
+
+#endif

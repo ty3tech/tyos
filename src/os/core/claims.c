@@ -24,7 +24,7 @@ void hw_claims_reset(hw_claims_t *self) {
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out) {
     for (inst_num_t i = self->min_allowed; i < self->max_allowed; i++) {
         if (hw_claims_try(self, i, true)) {
-            claim_out = &i;
+            *claim_out = i;
             return CODE_SUCCESS;
         }
     }
@@ -49,6 +49,15 @@ bool hw_claims_is_claimed(hw_claims_t *self, inst_num_t inst_num) {
 
 bool hw_claims_is_available(hw_claims_t *self, inst_num_t inst_num) {
     return (self->mask & (1 << inst_num)) == 0;
+}
+
+inst_num_t hw_claims_find_available(hw_claims_t *self) {
+    for (inst_num_t i = self->min_allowed; i < self->max_allowed; i++) {
+        if (hw_claims_is_available(self, i)) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 code_t hw_claims_release(hw_claims_t *self, inst_num_t inst_num) {

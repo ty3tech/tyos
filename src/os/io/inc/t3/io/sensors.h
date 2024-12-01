@@ -2,7 +2,10 @@
 
 #include "t3/core.h"
 #include "t3/io/pins.h"
-#include "t3/events.h"
+#include "t3/core/events.h"
+
+
+#if OS_CAPS(IO_SENSORS)
 
 
 typedef struct {
@@ -18,8 +21,10 @@ typedef struct {
 
 typedef struct __sensor {
     bool(*is_active)(struct __sensor *self);
+#if OS_CAPS(CORE_EVENTS)
     event_t on_activated;
     event_t on_deactivated;
+#endif
     sensor_config_t config;
     sensor_state_t state;
 } sensor_t;
@@ -28,3 +33,5 @@ typedef struct __sensor {
 
 void sensor_init(sensor_t *self, sensor_config_t config);
 void sensor_update(sensor_t *self);
+
+#endif

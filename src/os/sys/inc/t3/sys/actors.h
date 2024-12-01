@@ -8,6 +8,9 @@
 #include "t3/containers/linklist.h"
 
 
+#if OS_CAPS(SYS_ACTORS)
+
+
 #define ACTOR_MSG_SIZE 16
 
 
@@ -68,3 +71,5 @@ code_t actor_subscribe(actor_t *actor, actor_queue_t *queue);
 void actor_msg_deliver(actor_queue_t *queue, actor_msg_t *msg);
 void actor_msg_return(actor_msg_t *msg);
 actor_msg_t *actor_msg_compose();
+
+#endif

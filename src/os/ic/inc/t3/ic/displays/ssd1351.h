@@ -4,6 +4,9 @@
 #include "t3/ic/displays/display.h"
 
 
+#if OS_CAPS(IC_SSD1351)
+
+
 #define SSD1351_DRIVER_WIDTH 128
 #define SSD1351_DRIVER_HEIGHT 128
 
@@ -101,3 +104,4 @@ display_driver_t display_driver_ssd1351 = {
 };
 
 
+#endif

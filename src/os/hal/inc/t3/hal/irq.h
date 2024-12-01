@@ -5,6 +5,7 @@
 #include "t3/events.h"
 // TODO: hal shouldn't be allowed to reference core directly
 
+#if HAL_CAPS(IRQ)
 
 
 typedef enum {
@@ -27,7 +28,9 @@ typedef enum {
     IRQ_TYPE_ETH,
     IRQ_TYPE_XIP, // execute-in-place hardware
     IRQ_TYPE_PIO, // rp2040 specific
-    IRQ_TYPE_USER,
+    IRQ_TYPE_SYSTEM, // for use by other system components
+    IRQ_TYPE_OS, // for use by the OS
+    IRQ_TYPE_USER, // for use by user code
 } irq_type_t;
 
 typedef unsigned char irq_event_t;
@@ -68,7 +71,7 @@ typedef void(*irq_handler_t)(void);
 
 #ifndef irq_flags_tr
 typedef unsigned short irq_flags_t;
-#define irq_flags_tr irq_flags_t;
+#define irq_flags_tr irq_flags_t
 #endif
 
 
@@ -86,10 +89,8 @@ typedef struct __irq {
 } irq_t;
 
 
-#ifdef HAL_CAPS_IRQ
-
-extern code_t hal_irq_init(struct __irq *self);
-extern code_t hal_irq_enable(struct __irq *self, irq_handler_tr handler);
+extern code_t hal_irq_init(irq_t *self);
+extern code_t hal_irq_enable(irq_t *self, irq_handler_tr handler);
 extern code_t hal_irq_disable(irq_t *self);
 extern code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority);
 extern inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num);

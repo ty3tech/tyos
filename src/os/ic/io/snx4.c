@@ -5,9 +5,11 @@
 #include "t3/ic/io/snx4165.h"
 #include "t3/ic/io/snx4595.h"
 
+#if OS_CAPS(IC_SNx4)
+
 
 snx4_gpio_t *snx4_gpio_create(gpio_ctrl_t *self, struct __snx4165 *snx4165, struct __snx4595 *snx4595, io_pin_t *pins) {
-    snx4_gpio_t *snx4 = mem.alloc0(sizeof(snx4_gpio_t));
+    snx4_gpio_t *snx4 = mem->alloc0(sizeof(snx4_gpio_t));
     snx4->snx4165 = snx4165;
     snx4->snx4595 = snx4595;
     snx4_gpio_init(snx4, pins);
@@ -101,3 +103,5 @@ code_t snx4_pin_init(io_pin_t *pin, pin_number_t pin_num, bool active_high) {
     
     return CODE_SUCCESS;
 }
+
+#endif

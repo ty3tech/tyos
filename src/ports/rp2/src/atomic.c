@@ -9,7 +9,7 @@ code_t hal_atomic_op_init(atomic_op_t *op) {
     if (op->flags & ATOMIC_OP_FLAG_TRANSIENT) {
         // Do nothing until used
     } else {
-        critical_section_t *cs = talloc(sizeof(critical_section_t));
+        critical_section_t *cs = mem->alloc(sizeof(critical_section_t));
         critical_section_init(cs);
         op->impl = cs;
         op->id = (id32_t)*cs->spin_lock;
@@ -77,7 +77,7 @@ void hal_atomic_op_dispose(atomic_op_t *op) {
             hal_atomic_op_end(op);
         } else {
             critical_section_deinit(op->impl);
-            tfree(op->impl);
+            mem->free(op->impl);
             op->impl = NULL;
         }
     }

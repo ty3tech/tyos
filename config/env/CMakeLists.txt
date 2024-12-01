@@ -7,9 +7,12 @@ macro(t3_add_env_files)
 
     if (EXISTS ${T3_ACTIVE_ENV_PATH}/env.c)
         log("including env source: ${T3_ACTIVE_ENV_PATH}/env.c")
-        t3_target_sources(${T3_EXE_LIB_NAME} PRIVATE
-            ${T3_ACTIVE_ENV_PATH}/env.c
-        )
+
+        if (${T3_SEPARATE_LIBS})
+            global_add(T3_ENV_SOURCES ${T3_ACTIVE_ENV_PATH}/env.c)
+        else()
+            global_add(T3_COMBINED_SOURCES ${T3_ACTIVE_ENV_PATH}/env.c)
+        endif()
     endif()
 
     if (EXISTS ${T3_ACTIVE_ENV_PATH}/env.cmake)
@@ -22,6 +25,7 @@ if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${GTRPAL_PRESET}/env.cmake)
     log("env folder found for active GTRPAL_PRESET ${GTRPAL_PRESET}")
 
     var(T3_CONFIGURE_ENV 1 PARENT)
+    t3_add_defs(T3_CONFIGURE_ENV)
     set(T3_ACTIVE_ENV_PATH ${CMAKE_CURRENT_LIST_DIR}/${GTRPAL_PRESET})
     
     # log("loading env file: ${CMAKE_CURRENT_LIST_DIR}/${GTRPAL_PRESET}/env.cmake")

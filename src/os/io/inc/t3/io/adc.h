@@ -4,7 +4,7 @@
 #include "t3/hal/adc.h"
 
 
-#ifdef HAL_CAPS_ADC
+#if HAL_CAPS(ADC)
 /**** ADC FUNCTIONS ****/
 input_adc_t *input_adc_create(inst_num_t ch);
 input_adc_t *input_adc_init(input_adc_t *self, inst_num_t ch);

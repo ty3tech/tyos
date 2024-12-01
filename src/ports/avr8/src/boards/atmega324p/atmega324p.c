@@ -1,5 +1,5 @@
 #include "atmega324p.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 
 #define board_feature(type, n) board->##type##n
 

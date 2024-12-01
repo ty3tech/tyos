@@ -1,10 +1,11 @@
-#ifdef OS_CAPS_CORE_MATH
 
 #pragma once
 
 #include "t3/core.h"
 #include "t3/hal/math.h"
 #include <math.h>
+
+#if OS_CAPS(CORE_MATH)
 
 #ifndef PI
 # define PI	3.14159265358979323846264338327950288
@@ -89,5 +90,23 @@ divmodu32_result_t divmodu32(uint32_t a, uint32_t b);
 extern funcf log7f;
 extern algf_t algf_log7f;
 extern algf_t algf_lin;
+
+
+#else
+
+#define clampu32(n, min, max) ((n) < (min) ? (min) : ((n) > (max) ? (max) : (n)))
+#define maxu32(a, b) ((a) > (b) ? (a) : (b))
+#define minu32(a, b) ((a) < (b) ? (a) : (b))
+#define max32(a, b) ((a) > (b) ? (a) : (b))
+#define min32(a, b) ((a) < (b) ? (a) : (b))
+#define maxu16(a, b) ((a) > (b) ? (a) : (b))
+#define minu16(a, b) ((a) < (b) ? (a) : (b))
+#define max16(a, b) ((a) > (b) ? (a) : (b))
+#define min16(a, b) ((a) < (b) ? (a) : (b))
+#define abs16(a) ((a) < 0 ? -(a) : (a))
+#define diff32(a, b) ((a) - (b))
+#define divmodf(a, b) ((divmodf_result_t){ .quotient = (a) / (b), .remainder = fmodf(a, b) })
+#define divmodu32(a, b) ((divmodu32_result_t){ .quotient = (a) / (b), .remainder = (a) % (b) })
+#define div_u32u32(a, b) ((a) / (b))
 
 #endif

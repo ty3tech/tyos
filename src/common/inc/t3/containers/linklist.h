@@ -1,6 +1,7 @@
 #pragma once
 
-#include "common.h"
+
+#include "t3_common.h"
 #include "t3/containers/core.h"
 
 
@@ -12,35 +13,51 @@
 #define LIST_ITEM_FLAG_MASK (CONTAINER_FLAG_MASK | (~(LIST_ITEM_FLAG_EMPTY | LIST_ITEM_FLAG_HEAD | LIST_ITEM_FLAG_TAIL)))
 
 
+typedef enum {
+    LINKLIST_TYPE_NORMAL = CONTAINER_TYPE_LINKLIST,
+    LINKLIST_TYPE_QUEUE = CONTAINER_TYPE_QUEUE,
+    LINKLIST_TYPE_STACK = CONTAINER_TYPE_STACK,
+    LINKLIST_TYPE_CUSTOM = CONTAINER_TYPE_CUSTOM
+} linklist_type_t;
 
 typedef struct __linked_item {
     container_item_t base; // TODO:
-    // void *value;
-    // item_flags_t flags;
     struct __linked_item *next;
     struct __linked_item *prev;
-    // void *container; // TODO: necessary?
 } linked_item_t;
 
 typedef struct {
     container_t base;
     linked_item_t *head;
     linked_item_t *tail;
+    linked_item_t *empty;
+    container_size_t count;
     // TODO: container_size_tr count;
 } linklist_t;
 
+typedef struct {
+    debug_name_t debug_name;
+    container_size_tr init_capacity;
+    bool auto_expand;
+    linklist_type_t type;
+    const allocator_t *mem;
+    log_config_t *log_config;
+} linklist_create_args_t;
 
-linklist_t *linklist_create(container_size_tr init_item_count, bool auto_expand);
-void linklist_init(linklist_t *list, container_size_tr init_item_count, bool auto_expand);
-bool linklist_contains_value(linklist_t *list, void *value);
-container_size_tr linklist_remove_all(linklist_t *list, void *value);
-code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);
-void *linklist_dequeue(linklist_t *list, item_flags_tr *out_flags);
-code_t linklist_push(linklist_t *list, void *value, item_flags_tr flags);
-void *linklist_pop(linklist_t *list, item_flags_tr *out_flags);
-linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
-linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
-container_size_tr linklist_clear(linklist_t *list);
-void linklist_dispose(linklist_t *list);
+#define LINKLIST_CREATE_ARGS_DEF() {{0}, 0, true, LINKLIST_TYPE_NORMAL, mem, NULL}
+
+
+extern linklist_t *linklist_create(linklist_create_args_t *args);
+extern code_t linklist_init(linklist_t *list, linklist_create_args_t *args);
+extern bool linklist_contains_value(linklist_t *list, void *value);
+extern container_size_tr linklist_remove_all(linklist_t *list, void *value);
+extern code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);
+extern void *linklist_dequeue(linklist_t *list, item_flags_tr *out_flags);
+extern code_t linklist_push(linklist_t *list, void *value, item_flags_tr flags);
+extern void *linklist_pop(linklist_t *list, item_flags_tr *out_flags);
+extern linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
+extern linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
+extern container_size_tr linklist_clear(linklist_t *list);
+extern void linklist_dispose(linklist_t *list);
 
 

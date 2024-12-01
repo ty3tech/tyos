@@ -1,4 +1,3 @@
-#if OS_CAPS_IO_PEAK_DETECT
 
 #pragma once
 
@@ -6,7 +5,9 @@
 #include "t3/io/pins.h"
 #include "t3/io/adc.h"
 #include "t3/math.h"
-#include "t3/time.h"
+#include "t3/core/time.h"
+
+#if OS_CAPS(IO_PEAK_DETECT)
 
 // typedef float magnitude_t;
 typedef float peak_prec_t;
@@ -38,8 +39,8 @@ typedef struct {
     uint32_t last_capture;
 } peak_detector_t;
 
-#ifdef HAL_CAPS_TIME
-#ifdef HAL_CAPS_ADC
+#if HAL_CAPS(TIME)
+#if HAL_CAPS(ADC)
 void peak_detect_reset(peak_detector_t *self);
 peak_detector_t *peak_detect_start(input_adc_t *input, stopwatch_t *clock, bool init_measure);
 void peak_detect_update(peak_detector_t *self);

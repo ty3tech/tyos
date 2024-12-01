@@ -1,8 +1,11 @@
 #include "t3/audio/spectrum.h"
 #include "t3/math.h"
-#include "t3/log.h"
+#include "t3/core/log.h"
 #include "t3/sys/os.h"
 // TODO: HAL
+
+
+#if OS_CAPS(AUDIO_SPECTRUM)
 
 
 #define AMPLITUDE 1.0
@@ -23,7 +26,7 @@ static void __spectrum_result_reset(spectral_freq_t *result) {
 
 static void __spectrum_reset(spectrum_analyzer_t *self) {
     __spectrum_sample_reset(self);
-    for (int i = 0; i < MAIN_FREQ_COUNT; i++) {
+    for (int32_t i = 0; i < MAIN_FREQ_COUNT; i++) {
         __spectrum_result_reset(&self->main_freqs[i]);
         __spectrum_result_reset(&self->avg_freqs[i]);
         __spectrum_result_reset(&self->totals[i]);
@@ -35,54 +38,54 @@ static void __spectrum_reset(spectrum_analyzer_t *self) {
     self->state = SPECTRUM_STATE_IDLE;
 }
 
-static void __print_result(spectrum_analyzer_t *self, int i, bool print_neighbors) {
-    printf("FREQ[%i]: I=%i, F=%0.2f, AP=%0.2f, RP=%0.2f\n", i, self->main_freqs[i].index, self->main_freqs[i].freq, 
+static void __print_result(spectrum_analyzer_t *self, int32_t i, bool print_neighbors) {
+    debug("FREQ["INT32_FMT"]: I="INT32_FMT", F=%0.2f, AP=%0.2f, RP=%0.2f\n", i, self->main_freqs[i].index, self->main_freqs[i].freq, 
         self->main_freqs[i].abs_pwr, self->main_freqs[i].rel_pwr);
-
+    
     if (print_neighbors) {
-        printf("  FREQ[%i-1] I/F/AP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, self->fft_freqs[self->main_freqs[i].index - 1], 
-            self->samples[self->main_freqs[i].index - 1]);
-        printf("  FREQ[%i+1] I/F/AP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index + 1, self->fft_freqs[self->main_freqs[i].index + 1], 
-            self->samples[self->main_freqs[i].index + 1]);
+        debug("  FREQ["INT32_FMT"-1] I/F/AP: "INT32_FMT" / "INT32_FMT" / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, 
+            self->fft_freqs[self->main_freqs[i].index - 1], self->samples[self->main_freqs[i].index - 1]);
+        debug("  FREQ["INT32_FMT"+1] I/F/AP: "INT32_FMT" / "INT32_FMT" / %0.2f / %0.2f\n", i, self->main_freqs[i].index + 1, 
+            self->fft_freqs[self->main_freqs[i].index + 1], self->samples[self->main_freqs[i].index + 1]);
     }
 }
 
 static void __print_all_results(spectrum_analyzer_t *self) {
-    printf("!!==== compute_cnt: %i ====!!\n", self->compute_cnt);
-    for (int i = 0; i < MAIN_FREQ_COUNT; i++) {
+    debug("!!==== compute_cnt: "UINT32_FMT" ====!!\n", self->compute_cnt);
+    for (int32_t i = 0; i < MAIN_FREQ_COUNT; i++) {
         __print_result(self, i, true);
     }
 }
 
-static void __spectrum_result_validate(spectrum_analyzer_t *self, int index) {
+static void __spectrum_result_validate(spectrum_analyzer_t *self, int32_t index) {
     spectral_freq_t *result = &self->main_freqs[index];
 
     if (isnanf(result->abs_pwr) || result->abs_pwr < 0) {
-        printf("\nfreq[%i]: invalid abs_pwr: %0.2f\n", index, result->abs_pwr);
+        debug("\nfreq["INT32_FMT"]: invalid abs_pwr: %0.2f\n", index, result->abs_pwr);
         __print_all_results(self);
     } else if (isnanf(result->rel_pwr) || result->rel_pwr < 0 || result->rel_pwr > 1) {
-        printf("\nfreq[%i]: invalid rel_pwr: %0.2f\n", index, result->rel_pwr);
+        debug("\nfreq["INT32_FMT"]: invalid rel_pwr: %0.2f\n", index, result->rel_pwr);
         __print_all_results(self);
     } else if (isnanf(result->freq) || result->freq < 0 || result->freq > MAX_VALID_FREQ || result->freq < MIN_VALID_FREQ) {
-        printf("\nfreq[%i]: invalid freq: %0.2f\n", index, result->freq);
+        debug("\nfreq["INT32_FMT"]: invalid freq: %0.2f\n", index, result->freq);
         __print_all_results(self);
     } else if (result->index < 0 || result->index > FFT_SAMPLE_SIZE / 2) {
-        printf("\nfreq[%i]: invalid index: %0.2f\n", index, result->index);
+        debug("\nfreq["INT32_FMT"]: invalid index: "INT32_FMT"\n", index, result->index);
         __print_all_results(self);
     }
 }
 
 static void __combine_results(spectral_freq_t *prev, float freq, float power) {
 #if LOG_DEBUG
-    printf("combining result (f=%0.2f ap=%0.2f) with (f=%0.2f, ap=%02f)\n", prev->freq, prev->abs_pwr, freq, power);
+    debug("combining result (f=%0.2f ap=%0.2f) with (f=%0.2f, ap=%02f)\n", prev->freq, prev->abs_pwr, freq, power);
 #endif
     prev->abs_pwr = (prev->abs_pwr + power) / 2;
     prev->freq = (prev->freq + freq) / 2;
 }
 
-static void __adjust_freq(spectrum_analyzer_t *self, int i) {
+static void __adjust_freq(spectrum_analyzer_t *self, int32_t i) {
     float prev_freq, prev_pow, next_freq, next_pow, pdiff, fdiff, init_freq, init_pwr;
-    int ito;
+    int32_t ito;
     spectral_freq_t *from = &self->main_freqs[i];
 
     prev_freq = self->fft_freqs[from->index - 1];
@@ -102,7 +105,7 @@ static void __adjust_freq(spectrum_analyzer_t *self, int i) {
 
     if (pdiff > 1) {
 #if LOG_DEBUG
-        printf("replaced freq[%i] (%0.2f/%0.2f) with[%i] (%0.2f/%0.2f)\n", from->index, from->freq, from->abs_pwr,
+        debug("replaced freq["INT32_FMT"] (%0.2f/%0.2f) with["INT32_FMT"] (%0.2f/%0.2f)\n", from->index, from->freq, from->abs_pwr,
             ito, target_freq, target_pow);
 #endif
         from->abs_pwr = target_pow;
@@ -120,18 +123,18 @@ static void __adjust_freq(spectrum_analyzer_t *self, int i) {
         from->abs_pwr += pdiff;
 
 #if LOG_DEBUG
-        printf("adjusted freq[%i] by %0.2f toward[%i] %0.2f, from: %0.2f to %0.2f\n", from->index, fdiff, ito, target_freq, init_freq, from->freq);
-        printf("adjusted pwr[%i] by %0.2f toward[%i] %0.2f, from: %0.2f to %0.2f\n", from->index, pdiff, ito, target_pow, init_pwr, from->abs_pwr);
+        debug("adjusted freq["INT32_FMT"] by %0.2f toward["INT32_FMT"] %0.2f, from: %0.2f to %0.2f\n", from->index, fdiff, ito, target_freq, init_freq, from->freq);
+        debug("adjusted pwr["INT32_FMT"] by %0.2f toward["INT32_FMT"] %0.2f, from: %0.2f to %0.2f\n", from->index, pdiff, ito, target_pow, init_pwr, from->abs_pwr);
 #endif
     } else {
 #if LOG_DEBUG
-        printf("skipped adjust freq[%i] (%0.2f/%0.2f), pdiff=%0.2f\n", from->index, from->freq, from->abs_pwr, pdiff);
+        debug("skipped adjust freq["INT32_FMT"] (%0.2f/%0.2f), pdiff=%0.2f\n", from->index, from->freq, from->abs_pwr, pdiff);
 #endif
     }
 }
 
-static void __promote_result(spectrum_analyzer_t *self, int index) {
-    int offset = 1;
+static void __promote_result(spectrum_analyzer_t *self, int32_t index) {
+    int32_t offset = 1;
 
     while (index > 0 && self->main_freqs[index].abs_pwr > self->main_freqs[index - 1].abs_pwr) {
         spectral_freq_t *replace = &self->main_freqs[index - 1];
@@ -139,7 +142,7 @@ static void __promote_result(spectrum_analyzer_t *self, int index) {
         self->main_freqs[index] = *replace;
         index -= 1;
 #if LOG_DEBUG
-        printf("promoted result %i to %i, and %i to %i\n", index, index - 1, index - 1, index);
+        debug("promoted result "INT32_FMT" to "INT32_FMT", and "INT32_FMT" to "INT32_FMT"\n", index, index - 1, index - 1, index);
 #endif
     }
 }
@@ -157,16 +160,16 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 #endif
 #endif
     
-    int i;
+    int32_t i;
     float freq = 0;
     float max1 = 0, max2 = 0, max3 = 0, max4 = 0;
-    int imax1 = 0, imax2 = 0, imax3 = 0, imax4 = 0;
+    int32_t imax1 = 0, imax2 = 0, imax3 = 0, imax4 = 0;
     float power = 0;
     for (i = 0; i < FFT_SAMPLE_SIZE / 2; i++) {
         freq = self->fft_freqs[i];
 
         if (freq < MIN_VALID_FREQ || freq > MAX_VALID_FREQ) {
-            // debug("sample %i: invalid freq: %0.2f", i, freq);
+            // debug("sample "INT32_FMT": invalid freq: %0.2f", i, freq);
             self->samples[i] = 0;
             continue;
         }
@@ -180,7 +183,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
             power = 0;
         }
         self->samples[i] = power;
-        // printf("sample[%i]|freq[%0.2f]: in=%0.2f, out=%0.2f\n", i, self->freq_res * i, self->samples[i], power);
+        // debug("sample["INT32_FMT"]|freq[%0.2f]: in=%0.2f, out=%0.2f\n", i, self->freq_res * i, self->samples[i], power);
         
         if (power > max1) {
             max4 = max3;
@@ -191,7 +194,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
             imax2 = imax1;
             max1 = power;
             imax1 = i;
-            // printf("new max1[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
+            // debug("new max1[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
         } else if (power > max2) {
             max4 = max3;
             imax4 = imax3;
@@ -199,17 +202,17 @@ static void __compute_frame(spectrum_analyzer_t *self) {
             imax3 = imax2;
             max2 = power;
             imax2 = i;
-            // printf("new max2[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
+            // debug("new max2[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
         } else if (power > max3) {
             max4 = max3;
             imax4 = imax3;
             max3 = power;
             imax3 = i;
-            // printf("new max3[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
+            // debug("new max3[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
         } else if (power > max4) {
             max4 = power;
             imax4 = i;
-            // printf("new max4[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
+            // debug("new max4[%0.2f]: p=%0.2f, r=%0.2f, i=%0.2f\n", self->fft_freqs[i], power, self->output[i].r, self->output[i].i);
         }
     }
 
@@ -230,11 +233,11 @@ static void __compute_frame(spectrum_analyzer_t *self) {
         }
     } else if (total_pwr > self->active_threshold) {
         
-        // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
+        // debug("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
         self->is_idle = false;
 
         float maxes[MAIN_FREQ_COUNT] = { max1, max2, max3, max4 };
-        int imaxes[MAIN_FREQ_COUNT] = { imax1, imax2, imax3, imax4 };
+        int32_t imaxes[MAIN_FREQ_COUNT] = { imax1, imax2, imax3, imax4 };
         float adj_freq = 0, adj_abs_pwr = 0;
         bool merged = false;
 
@@ -243,7 +246,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
         //     debug("PWR: %f / %f > %0.2f", total_pwr, self->dynamic_range, self->idle_threshold);
             
         //     for (i = 0; i < 4; i++) {
-        //         debug(" * freq%i: f=%0.2f,i=%i", i, maxes[i], imaxes[i]);
+        //         debug(" * freq"INT32_FMT": f=%0.2f,i="INT32_FMT"", i, maxes[i], imaxes[i]);
         //     }
 
         //     for (i = 0; i < FFT_SAMPLE_SIZE; i++) {
@@ -251,13 +254,13 @@ static void __compute_frame(spectrum_analyzer_t *self) {
         //     }
         // }
 #endif
-        // printf("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
+        // debug("FFT: idle_thresh=%0.2f, total_power=%0.2f\n", idle_thresh, total_pwr);
 
         if (self->adjust_analysis && self->compute_cnt > 0) {
 #if LOG_DEBUG
-            printf("++ merging results\n");
+            debug("++ merging results\n");
 #endif
-            for (int ii = 0; ii < MAIN_FREQ_COUNT; ii++) {
+            for (int32_t ii = 0; ii < MAIN_FREQ_COUNT; ii++) {
                 merged = false;
 
                 for (i = 0; i < MAIN_FREQ_COUNT; i++) {
@@ -272,7 +275,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
                         // adj_rel_pwr = adj_abs_pwr / total_pwr;
                         
                         merged = true;
-                        // printf("combined freq[%i] %0.2f with new result\n", imaxes[ii], self->fft_freqs[imaxes[ii]]);
+                        // debug("combined freq["INT32_FMT"] %0.2f with new result\n", imaxes[ii], self->fft_freqs[imaxes[ii]]);
                         __promote_result(self, i);
                         break;
                     }
@@ -282,7 +285,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
                     // if not found, see if it overpowers any existing freq
                     for (i = 0; i < MAIN_FREQ_COUNT; i++) {
                         if (maxes[ii] > self->main_freqs[i].abs_pwr) {
-                            // printf("replacing freq[%i] %0.2f with new freq[%i]: %0.2f\n", i, self->main_freqs[i].freq, imaxes[ii], self->fft_freqs[imaxes[ii]]);
+                            // debug("replacing freq["INT32_FMT"] %0.2f with new freq["INT32_FMT"]: %0.2f\n", i, self->main_freqs[i].freq, imaxes[ii], self->fft_freqs[imaxes[ii]]);
                             self->main_freqs[i].abs_pwr = maxes[ii];
                             self->main_freqs[i].index = imaxes[ii];
                             self->main_freqs[i].freq = self->fft_freqs[imaxes[ii]];
@@ -294,7 +297,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
                 }
 
                 // if (!merged) {
-                //     printf("unable to merge freq[%i] I/F/AP: %i / %0.2f / %0.2f\n", ii, imaxes[ii], self->fft_freqs[imaxes[ii]], maxes[ii]);
+                //     debug("unable to merge freq["INT32_FMT"] I/F/AP: "INT32_FMT" / %0.2f / %0.2f\n", ii, imaxes[ii], self->fft_freqs[imaxes[ii]], maxes[ii]);
                 // }
             }
 
@@ -308,7 +311,7 @@ static void __compute_frame(spectrum_analyzer_t *self) {
             }
         } else {
 #if LOG_DEBUG
-            printf("++ creating new results\n");
+            debug("++ creating new results\n");
 #endif
             self->main_freqs[0].abs_pwr = max1;
             self->main_freqs[0].rel_pwr = max1 / total_pwr;
@@ -346,16 +349,16 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 
 #if LOG_DEBUG
         for (i = 0; i < MAIN_FREQ_COUNT; i++) {
-            printf("FREQ[%i] I/F/AP/RP:     %i / %0.2f / %0.2f / %0.2f\n", 
+            debug("FREQ["INT32_FMT"] I/F/AP/RP:     "INT32_FMT" / %0.2f / %0.2f / %0.2f\n", 
                 i, self->main_freqs[i].index, self->main_freqs[i].freq, 
                 self->main_freqs[i].abs_pwr, self->main_freqs[i].rel_pwr);
-            printf("  FREQ[%i-1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, self->fft_freqs[self->main_freqs[i].index - 1], 
+            debug("  FREQ["INT32_FMT"-1] I/F/AP/RP: "INT32_FMT" / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index - 1, self->fft_freqs[self->main_freqs[i].index - 1], 
                 self->samples[self->main_freqs[i].index - 1], self->samples[self->main_freqs[i].index - 1] / total_pwr);
-            printf("  FREQ[%i+1] I/F/AP/RP: %i / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index + 1, self->fft_freqs[self->main_freqs[i].index + 1], 
+            debug("  FREQ["INT32_FMT"+1] I/F/AP/RP: "INT32_FMT" / %0.2f / %0.2f / %0.2f\n", i, self->main_freqs[i].index + 1, self->fft_freqs[self->main_freqs[i].index + 1], 
                 self->samples[self->main_freqs[i].index + 1], self->samples[self->main_freqs[i].index + 1] / total_pwr);
         }
 
-        printf("\n");
+        debug("\n");
 #endif
         self->compute_cnt++;
     }
@@ -364,11 +367,11 @@ static void __compute_frame(spectrum_analyzer_t *self) {
 }
 
 spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute) {
-    spectrum_analyzer_t *self = (spectrum_analyzer_t*)talloc(sizeof(spectrum_analyzer_t));
+    spectrum_analyzer_t *self = (spectrum_analyzer_t*)mem->alloc(sizeof(spectrum_analyzer_t));
     if (try(spectrum_init(self, sample_rate, amplitude, idle_threshold, auto_compute))) {
         return self;
     } else {
-        tfree(self);
+        mem->free(self);
         return NULL;
     }
 }
@@ -385,14 +388,14 @@ code_t spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float ampl
     self->idle_threshold = (self->amplitude * IDLE_THRESHOLD_FACTOR) * POWER_MODIFIER;
     self->active_threshold = (self->amplitude * ACTIVE_THRESHOLD_FACTOR) * POWER_MODIFIER;
     self->dynamic_range = (self->amplitude * DYNAMIC_RANGE) * POWER_MODIFIER;
-    int i;
+    int32_t i;
 
     // freq resolution determines the frequencies of each fft bin and space between them
 #if STFT_ENABLED
     self->freq_res = sample_rate / STFT_WINDOW_SIZE;
     for (i = 0; i < STFT_WINDOW_SIZE; i++) {
         self->fft_freqs[i] = self->freq_res * i;
-        // printf("added freq: %f\n", self->fft_freqs[i]);
+        // debug("added freq: %f\n", self->fft_freqs[i]);
     }
 
     self->stft = create_stft(STFT_WINDOW_SIZE);
@@ -403,7 +406,7 @@ code_t spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float ampl
     self->freq_res = sample_rate / FFT_SAMPLE_SIZE;
     for (i = 0; i < FFT_SAMPLE_SIZE; i++) {
         self->fft_freqs[i] = self->freq_res * i;
-        // printf("added freq: %f\n", self->fft_freqs[i]);
+        // debug("added freq: %f\n", self->fft_freqs[i]);
     }
 #endif
 
@@ -432,7 +435,7 @@ void spectrum_compute(spectrum_analyzer_t *self) {
 
     // TODO: use dma
 #if STFT_ENABLED
-    for (int i = 0; i < STFT_WINDOW_COUNT; i++) {
+    for (int32_t i = 0; i < STFT_WINDOW_COUNT; i++) {
         memt3copy(self->samples, 0, self->frame, STFT_WINDOW_PAD, STFT_WINDOW_SIZE);
         __compute_frame(self);
     }
@@ -443,7 +446,7 @@ void spectrum_compute(spectrum_analyzer_t *self) {
 
 code_t spectrum_begin_capture(spectrum_analyzer_t *self) {
     if (self->state != SPECTRUM_STATE_IDLE) {
-        return error(CODE_INVALID_STATE, "spectrum not in idle state, state=%i", self->state);
+        return error(CODE_INVALID_STATE, "spectrum not in idle state, state="INT32_FMT"", self->state);
     }
 
     __spectrum_sample_reset(self);
@@ -465,7 +468,7 @@ void spectrum_capture_sample(spectrum_analyzer_t *self, float v) {
     self->N++;
 
     // if (self->N % 100 == 0) {
-    //     printf("captured %i samples\n", self->N);
+    //     debug("captured "INT32_FMT" samples\n", self->N);
     // }
 
     if (self->auto_compute && self->N >= FFT_SAMPLE_SIZE) {
@@ -479,3 +482,5 @@ void spectrum_dispose(spectrum_analyzer_t **self) {
         self = NULL;
     }
 }
+
+#endif
