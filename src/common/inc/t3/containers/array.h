@@ -36,6 +36,7 @@ extern code_t array_set(array_t *self, len_t index, void *value);
 extern code_t array_resize(array_t *self, len_t new_count);
 extern array_t *array_slice(array_t *self, len_t slices[]);
 extern index_t array_index_of(array_t *self, void *value);
+extern bool array_contains(array_t *self, void *value);
 extern void array_foreach(array_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args);
 extern void array_dispose(array_t *self);
 
@@ -59,6 +60,7 @@ code_t _name##_array_set(_name##_array_t *self, len_t index, _type##_t *value);\
 code_t _name##_array_resize(_name##_array_t *self, len_t new_count);\
 array_t *_name##_array_slice(_name##_array_t *self, len_t slices[]);\
 index_t _name##_array_index_of(_name##_array_t *self, _type##_t *value);\
+bool _name##_array_contains(_name##_array_t *self, _type##_t *value);\
 void _name##_array_foreach(_name##_array_t *self, void (*callback)(_type##_t *_value, index_t _index, void *_args), void *args);\
 void _name##_array_dispose(_name##_array_t *self);
 
@@ -110,6 +112,10 @@ array_t *_name##_array_slice(_name##_array_t *self, len_t slices[]) {\
 \
 index_t _name##_array_index_of(_name##_array_t *self, _type##_t *value) {\
     return array_index_of(&self->base, value);\
+}\
+\
+bool _name##_array_contains(_name##_array_t *self, _type##_t *value) {\
+    return array_contains(&self->base, value);\
 }\
 \
 void _name##_array_foreach(_name##_array_t *self, void (*callback)(_type##_t *_value, index_t _index, void *_args), void *args) {\

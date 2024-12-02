@@ -1,5 +1,6 @@
 #include "t3/modules/tests/wifi/module.h"
 #include "t3/core/log.h"
+#include "t3/core/mem.h"
 #include "t3/core/time.h"
 #include "t3/net/wifi_scan.h"
 #include "t3/net/wifi_client.h"
@@ -22,6 +23,7 @@ wifi_ap_array_t *__last_results = NULL;
 static bool __new_result = false;
 id32_t __restart_func_id = 0;
 len_t __wifi_connect_retry_count = 0;
+len_t __mem_available_prev = 0;
 
 
 
@@ -30,6 +32,7 @@ len_t __wifi_connect_retry_count = 0;
 //======== HTTP_CLIENT ========//
 static void __make_http_req(void *state) {
     code_t result = CODE_UNHANDLED;
+    __mem_available_prev = mem_available();
     if (__http_client.req.url.host == NULL) { // TODO: url_is_empty()
         result = http_client_get(&__http_client, WIFI_TEST_SRV_URL);
     } else {
@@ -56,6 +59,7 @@ static void *__on_http_content_received(event_t *event, void *sender, void *args
     len_t len = __http_client.rsp.content.read_to_end(&__http_client.rsp.content, content.ibuf);
     debug("http request completed with content:\n%s", content.buf);
     debug("__on_http_content_received len=%d", http_get_content_len(&client->rsp.content));
+    
     return NULL;
 }
 
@@ -63,6 +67,14 @@ static void *__on_http_req_completed(event_t *event, void *sender, void *args, v
     http_client_t *client = sender;
     debug("__on_http_req_completed response_code=%d, err=%d", client->rsp.status_code, client->req.error);
     http_client_end_req(&__http_client, true);
+
+    len_t available = mem_available();
+    if (available != __mem_available_prev) {
+        info("__on_http_req_completed: mem available changed by %d from %d to %d", 
+        __mem_available_prev - available, __mem_available_prev, available);
+    }
+    __mem_available_prev = available;
+    
     os_reg_timed_func(to_ticks(5, TIME_PREC_S), 0, __make_http_req, &__http_client);
     return NULL;
 }
@@ -327,7 +339,6 @@ code_t wifi_init() {
     // irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, 15);
     // actor_queue_t *queue;
     // actor_queue_add_irq(irq, IRQ_PRIORITY_USER_DEF, queue);
-
 
     return CODE_SUCCESS;
 }

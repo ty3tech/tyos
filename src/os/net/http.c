@@ -310,15 +310,19 @@ void http_headers_init(http_headers_t *self) {
 void http_headers_dispose(http_headers_t *self) {
     if (hashtable_is_initialized(&self->table)) {
         len_t key_count = hashtable_get_count(&self->table);
-        void **keys = hashtable_get_keys(&self->table);
 
-        for (int i = 0; i < key_count; i++) {
-            char *key = keys[i];
-            http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
-            http_header_dispose(header);
+        if (key_count > 0) {
+            void **keys = hashtable_get_keys(&self->table);
+
+            for (int i = 0; i < key_count; i++) {
+                char *key = keys[i];
+                http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
+                http_header_dispose(header);
+            }
+            
+            hashtable_clear(&self->table, false, false);
+            mem->free(keys);
         }
-        
-        hashtable_clear(&self->table, false, false);
     }
     self->count = 0;
 }
@@ -451,38 +455,43 @@ http_header_t *http_headers_set(http_headers_t *self, char *key, char *value) {
     return header;
 }
 
+// WARNING: allocs memory, caller must free
 char *http_headers_print(http_headers_t *self) {
     if (self->count < 1) {
         return NULL;
     }
 
-    len_t buf_size = self->count * __avg_header_size();
-    buf_size = 500;
+    char *buf = NULL;
     len_t len = 0;
-    char *buf = mem->alloc0(buf_size);
-    
     len_t key_count = hashtable_get_count(&self->table);
-    void **keys = hashtable_get_keys(&self->table);
 
-    for (int i = 0; i < key_count; i++) {
-        char *key = keys[i];
-        http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
-        char *value = header->value;
-        len_t hlen = (strlen(key) + strlen(value)) + 4; // +4 for ": " and "\r\n"
-        if (len + hlen > buf_size) {
-            len_t expand = len + hlen;
-            if (i < self->count - 1) {
-                // try to predict how much more we will need
-                expand += (self->count - (i + 1)) * __avg_header_size();
+    if (key_count > 0) {
+        // TODO: use __avg_header_size to predict size? or just use fixed and realloc if needed?
+        len_t buf_size = self->count * __avg_header_size();
+        buf_size = 500;
+        char *buf = mem->alloc0(buf_size);
+        void **keys = hashtable_get_keys(&self->table);
+
+        for (int i = 0; i < key_count; i++) {
+            char *key = keys[i];
+            http_header_t *header = (http_header_t*)hashtable_get(&self->table, key);
+            char *value = header->value;
+            len_t hlen = (strlen(key) + strlen(value)) + 4; // +4 for ": " and "\r\n"
+            if (len + hlen > buf_size) {
+                len_t expand = len + hlen;
+                if (i < self->count - 1) {
+                    // try to predict how much more we will need
+                    expand += (self->count - (i + 1)) * __avg_header_size();
+                }
+                buf = mem->realloc0(buf, expand);
+                buf_size += expand;
             }
-            buf = mem->realloc0(buf, expand);
-            buf_size += expand;
+            // TODO: use memccpy here to concat the strings?
+            snprintf(buf + len, buf_size - len, "%s: %s\r\n", key, value);
+            len += hlen;
         }
-        // TODO: use memccpy here to concat the strings?
-        snprintf(buf + len, buf_size - len, "%s: %s\r\n", key, value);
-        len += hlen;
+        mem->free(keys);
     }
-    mem->free(keys);
     self->size = len;
 
     return buf;

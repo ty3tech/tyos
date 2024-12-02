@@ -95,6 +95,10 @@ index_t array_index_of(array_t *self, void *value) {
     return INDEX_NOT_FOUND;
 }
 
+bool array_contains(array_t *self, void *value) {
+    return array_index_of(self, value) != INDEX_NOT_FOUND;
+}
+
 void array_foreach(array_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args) {
     for (container_size_tr i = 0; i < self->count; i++) {
         callback(self->base.items[i].value, i, args);

@@ -2,6 +2,7 @@
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
 #include "t3/core/containers/hashtable.h"
+#include "t3/containers/array.h"
 #include <stdarg.h>
 
 
@@ -11,6 +12,8 @@
 
 
 const allocator_t alloc_os;
+const allocator_t alloc_std;
+// TODO: keep stats per allocator? or global stats?
 static alloc_stats_t *stats = (alloc_stats_t *)&alloc_os.stats;
 
 
@@ -283,7 +286,66 @@ static void *__os_alloc0(len_t size) {
     return result;
 }
 
+#if TRACK_ALLOCS
+array_t *mem_get_allocs() {
+    array_create_args_t args = ARRAY_CREATE_ARGS_DEF();
+    debug_name_set(&args, "allocs");
+    args.item_type.datatype = DATATYPE_PTR;
+    args.capacity = hashtable_get_count(&__allocs);
+    array_t *out_allocs = array_create(&args);
+    void **keys = hashtable_get_keys(&__allocs);
 
+    for (int i = 0; i < hashtable_get_count(&__allocs); i++) {
+        void *key = keys[i];
+        if (key == NULL) {
+            continue;
+        }
+        mem_alloc_t *alloc;
+        if (hashtable_try_get(&__allocs, key, (void**)&alloc) && alloc != NULL) {
+            array_set(out_allocs, i, &alloc);
+        } else {
+            error(CODE_KEY_NOT_FOUND, "!! failed to find allocation for key %p", key);
+        }
+    }
+    return out_allocs;
+}
+
+alloc_comparison_t *mem_compare_allocs(array_t *prev_allocs) {
+    arraylist_create_args_t args = ARRAYLIST_CREATE_ARGS_DEF();
+    args.item_type.datatype = DATATYPE_PTR;
+    alloc_comparison_t *out_comparison = mem->alloc0(sizeof(alloc_comparison_t));
+    out_comparison->added = arraylist_create(&args);
+    out_comparison->removed = arraylist_create(&args);
+
+    for (int i = 0; i < prev_allocs->count; i++) {
+        mem_alloc_t *alloc = array_get(prev_allocs, i);
+        if (alloc == NULL) {
+            continue;
+        }
+        if (!hashtable_contains_key(&__allocs, alloc)) {
+            arraylist_add(out_comparison->removed, &alloc);
+        }
+    }
+    
+    void **keys = hashtable_get_keys(&__allocs);
+    for (int i = 0; i < hashtable_get_count(&__allocs); i++) {
+        void *key = keys[i];
+        if (key == NULL) {
+            continue;
+        }
+        mem_alloc_t *alloc;
+        if (hashtable_try_get(&__allocs, key, (void**)&alloc) && alloc != NULL) {
+            if (!array_contains(prev_allocs, &alloc)) {
+                arraylist_add(out_comparison->added, &alloc);
+            }
+        } else {
+            error(CODE_KEY_NOT_FOUND, "!! failed to find allocation for key %p", key);
+        }
+
+    }
+    return out_comparison;
+}
+#endif
 
 
 //======== FREE ========//
@@ -577,9 +639,9 @@ void mem_update_frame(frame_t frame) {
 #endif
 }
 
-// len_t mem_available() {
-//     return __INIT_FREE - (__alloc_total - __free_total);
-// }
+len_t mem_available() {
+    return alloc_stats_available((alloc_stats_t*)&mem->stats);
+}
 
 
 

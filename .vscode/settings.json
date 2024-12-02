@@ -61,7 +61,21 @@
         "ping.h": "c",
         "hash.h": "c",
         "cstdlib": "c",
-        "typeinfo": "c"
+        "typeinfo": "c",
+        "wifi_scan.h": "c",
+        "time.h": "c",
+        "hashtable.h": "c",
+        "mem.h": "c",
+        "arraylist.h": "c",
+        "*.tcc": "cpp",
+        "charconv": "cpp",
+        "chrono": "cpp",
+        "expected": "cpp",
+        "optional": "cpp",
+        "format": "cpp",
+        "ratio": "cpp",
+        "system_error": "cpp",
+        "regex": "cpp"
     },
     // Controls if quick suggestions should show up while typing
     "editor.quickSuggestions": {
