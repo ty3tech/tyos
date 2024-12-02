@@ -77,7 +77,7 @@ void http_rsp_init(http_rsp_t *self) {
 }
 
 code_t http_rsp_init_content(http_rsp_t *self, len_t content_len) {
-    // bin_stream_dispose(&self->content, true);
+    bin_stream_dispose(&self->content, true);
     bytes_t *data = bytes_alloc(content_len);
     if (data == NULL) {
         return error(CODE_ALLOC_FAIL, "failed to allocate content buffer");
@@ -90,6 +90,8 @@ code_t http_rsp_init_content(http_rsp_t *self, len_t content_len) {
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {
     bin_writer_t *writer = self->content.output;
     if (writer->pos + chunk_size > writer->data->size) {
+        // TODO: what to do here? expand or truncate?
+        self->content.cfg.write_behavior = DATABOUNDS_EXPAND;
         self->content.write(&self->content, pdata, writer->data->size - writer->pos);
         return error(CODE_OVERFLOW, "received more content than specified in content_len");
     } else {
@@ -103,10 +105,11 @@ code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size)
 
 
 //======== HTTP_CLIENT ========//
-void http_client_init(http_client_t *self) {
+void http_client_init(http_client_t *self, bool async) {
     http_req_init(&self->req);
     http_rsp_init(&self->rsp);
     self->impl = NULL;
+    self->is_async = async;
 #if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_headers_received);
     event_init(&self->on_content_received);

@@ -550,7 +550,7 @@ void ibuf_dispose(void *impl) {
         error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
     }
     self->buf = NULL;
-    mem->free(self);
+    mem->try_free(self);
 }
 
 
@@ -1272,12 +1272,13 @@ len_t __bin_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     bin_reader_t *reader = __bin_stream_reader(stream);
     if (reader != NULL) {
         // TODO: assume we want to read the entire stream? or always go from current pos?
-        if (stream->can_seek(stream, STREAM_CHANNEL_OUTPUT)) {
-            stream->seek(stream, STREAM_CHANNEL_OUTPUT, 0, NULL);
+        if (stream->can_seek(stream, STREAM_CHANNEL_READ)) {
+            stream->seek(stream, STREAM_CHANNEL_READ, 0, NULL);
         }
         stream->state = STREAM_STATE_READING;
         // TODO: return a copy of the data?
         // byte_t *data = bytes_view(reader->data, reader->pos, reader->len)->buf;
+        ibuf_init(dest, mem->alloc(reader->len), reader->len, reader->data->datatype, true);
         len_t len = ibuf_copy(dest, reader->data, 0, reader->len);
         stream->state = STREAM_STATE_IDLE;
         return len;

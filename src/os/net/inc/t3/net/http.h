@@ -56,7 +56,7 @@ void url_dispose(void *impl);
 
 
 #if OS_CAPS(NET_HTTP_CLIENT)
-void http_client_init(http_client_t *self);
+void http_client_init(http_client_t *self, bool async);
 code_t http_client_send(http_client_t *self);
 code_t http_client_get(http_client_t *self, const char *uri);
 void http_client_update(http_client_t *self);

@@ -344,6 +344,7 @@ typedef struct {
 typedef struct {
     http_req_t req;
     http_rsp_t rsp;
+    bool is_async;
     bool is_connected;
     void *impl;
 #if OS_CAPS(CORE_EVENTS)

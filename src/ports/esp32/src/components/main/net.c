@@ -646,7 +646,7 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
             // }
         }
         
-        // os_enqueue_event(&client->on_content_received, client, &client->rsp.content, NULL, NULL);
+        os_enqueue_event(&client->on_content_received, client, &client, NULL, NULL);
 
         // if (!esp_http_client_is_chunked_response(client->impl)) {
         //     // If user_data buffer is configured, copy the response into the buffer
@@ -677,13 +677,20 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         // }
     } else if (event->event_id == HTTP_EVENT_ON_FINISH) {
         debug("HTTP_EVENT: http request finished");
-        client->req.state = HTTP_REQ_STATE_COMPLETED;
 
-        // event_emit(&client->on_req_completed, client, NULL);
-        if (client->rsp.content.can_seek(&client->rsp.content, STREAM_CHANNEL_ANY)) {
-            client->rsp.content.set_pos(&client->rsp.content, STREAM_CHANNEL_ANY, 0);
-            // event_emit(&client->on_content_received, client, &client->rsp.content);
-            // os_enqueue_event(&client->on_req_completed, client, &client->rsp);
+        // double check client->is_async so we don't double trigger a completed event if
+        // it has already been called
+        if (client->is_async && client->req.state != HTTP_REQ_STATE_COMPLETED) {
+            client->req.state = HTTP_REQ_STATE_COMPLETED;
+
+            // event_emit(&client->on_req_completed, client, NULL);
+            if (client->rsp.content.can_seek(&client->rsp.content, STREAM_CHANNEL_ANY)) {
+                client->rsp.content.set_pos(&client->rsp.content, STREAM_CHANNEL_ANY, 0);
+                // event_emit(&client->on_content_received, client, &client->rsp.content);
+                // os_enqueue_event(&client->on_req_completed, client, &client->rsp);
+            }
+            
+            os_enqueue_event(&client->on_req_completed, client, &client, NULL, NULL);
         }
     } else if (event->event_id == HTTP_EVENT_DISCONNECTED) {
         debug("HTTP_EVENT: http client disconnected");
@@ -791,7 +798,14 @@ code_t hal_http_client_send(http_client_t *client) {
 
     debug("http response finished: status=%i, content_len=%li", client->rsp.status_code, client->rsp.content_len);
 
-    event_emit(&client->on_req_completed, client, &client->rsp);
+    // TODO: determine what this means (async/sync) since http can only run synchronously on esp...
+    // maybe async means we notify using esp events, and !async means we notify procedurally in 
+    // this function? doesn't make much difference here but needs to be one or the other
+    // or we are likely to double trigger events or trigger out of order...
+    if (!client->is_async && client->req.state != HTTP_REQ_STATE_COMPLETED) {
+        client->req.state = HTTP_REQ_STATE_COMPLETED;
+        event_emit(&client->on_req_completed, client, &client->rsp);
+    }
 
     return result;
 }
