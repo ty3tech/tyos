@@ -457,6 +457,7 @@ http_header_t *http_headers_set(http_headers_t *self, char *key, char *value) {
 
 // WARNING: allocs memory, caller must free
 char *http_headers_print(http_headers_t *self) {
+    // TODO: print to stream instead of returning string?
     if (self->count < 1) {
         return NULL;
     }
@@ -495,6 +496,97 @@ char *http_headers_print(http_headers_t *self) {
     self->size = len;
 
     return buf;
+}
+
+
+
+
+
+/******** HTTP_SERVER *********/
+code_t http_server_init(http_server_t *self, http_server_config_t *config) {
+    self->state = HTTP_SERVER_STATE_UNINITIALIZED;
+    event_init(&self->on_connected);
+    event_init(&self->on_disconnected);
+    event_init(&self->on_failure);
+    event_init(&self->on_request);
+    self->impl = NULL;
+    code_t result = hal_http_server_init(self, config);
+    if (!FAILURE) {
+        self->state = HTTP_SERVER_STATE_STOPPED;
+    } else {
+        event_emit(&self->on_failure, self, &result);
+    }
+    return result;
+}
+
+code_t http_server_start(http_server_t *self) {
+    if (self->state < HTTP_SERVER_STATE_STOPPED) {
+        return error(CODE_INVALID_STATE, "server is not initialized or in an invalid state: %d", self->state);
+    } else if (self->state > HTTP_SERVER_STATE_STOPPED) {
+        return error(CODE_INVALID_STATE, "server is not in a stopped state: %d", self->state);
+    }
+
+    self->state = HTTP_SERVER_STATE_STARTING;
+
+    code_t result = hal_http_server_start(self);
+    if (!FAILURE) {
+        self->state = HTTP_SERVER_STATE_RUNNING;
+    } else {
+        self->state = HTTP_SERVER_STATE_STOPPED;
+        event_emit(&self->on_failure, self, &result);
+    }
+    return result;
+}
+
+code_t http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
+    void(*handler)(http_server_t *server, http_client_t *client)) {
+    return hal_try(hal_http_server_reg_handler(self, method, path, handler));
+}
+
+code_t http_server_stop(http_server_t *self) {
+    if (self->state != HTTP_SERVER_STATE_RUNNING) {
+        return error(CODE_INVALID_STATE, "server is not in a running state: %d", self->state);
+    }
+
+    self->state = HTTP_SERVER_STATE_STOPPING;
+
+    code_t result = hal_http_server_stop(self);
+    if (!FAILURE) {
+        self->state = HTTP_SERVER_STATE_STOPPED;
+    } else {
+        self->state = HTTP_SERVER_STATE_RUNNING;
+        event_emit(&self->on_failure, self, &result);
+    }
+    return result;
+}
+
+code_t http_server_update(http_server_t *self) {
+    if (self->state < HTTP_SERVER_STATE_STARTING) {
+        return error(CODE_INVALID_STATE, "server is in an invalid state: %d", self->state);
+    }
+
+    return hal_http_server_update(self);
+}
+
+code_t http_server_dispose(http_server_t *self) {
+    code_t result = CODE_UNHANDLED;
+
+    if (self->state == HTTP_SERVER_STATE_STARTING || self->state == HTTP_SERVER_STATE_RUNNING) {
+        result = try(http_server_stop(self));
+    }
+
+    ticks_t start = hal_get_ticks();
+    time_base_t elapsed = 0;
+    while (self->state != HTTP_SERVER_STATE_STOPPED && elapsed < 1000) {
+        // wait for server to stop
+        result = try(http_server_update(self));
+        elapsed += time_elapsed(start, hal_get_ticks(), TIME_PREC_TICKS, TIME_PREC_MS);
+    }
+
+    if (!FAILURE) {
+        result = hal_http_server_dispose(self);
+    }
+    return result;
 }
 
 #endif

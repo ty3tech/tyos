@@ -5,7 +5,10 @@
 #include "t3/esp32/net.h"
 #include "esp_wifi.h"
 #include "esp_http_client.h"
+#include "esp_http_server.h"
 #include "esp_event.h"
+#include "lwip/sockets.h"
+#include "lwip/sys.h"
 #include "t3/sys/os.h"
 #include "t3/hal/net.h"
 #include "t3/net/http.h"
@@ -27,7 +30,6 @@ static void(*__scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
 // static wifi_ap_scanner_t *__active_scanner;
 
 static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, void *state);
-
 
 
 
@@ -180,23 +182,6 @@ static void __networking_event_handler(void* event_handler_arg, esp_event_base_t
     }
 }
 
-
-static void __ap_scanner_event_handler(void* event_handler_arg, esp_event_base_t event_base, 
-    int32_t event_id, void* event_data) {
-    debug("ESP32_EVENT wifi_ap event received: %i", event_id);
-
-    wifi_event_t event = (wifi_event_t)event_id;
-    wifi_ap_scanner_t *scanner = (wifi_ap_scanner_t*)event_handler_arg;
-
-    if (event == WIFI_EVENT_SCAN_DONE) {
-        debug("ESP32 WIFI_EVENT_SCAN_DONE");
-        
-        if (scanner != NULL) {
-            os_enqueue_event(&__ap_scan_finished_event, scanner, NULL, NULL, NULL);
-        }
-    }
-}
-
 static wifi_access_point_t __connected_ap;
 
 static void *__after_wifi_client_disconnect(event_t *event, void *sender, void *args, void *state) {
@@ -277,6 +262,21 @@ code_t t3_esp32_init_networking() {
 
 //******** WIFI_AP_SCANNER *********/
 
+static void __ap_scanner_event_handler(void* event_handler_arg, esp_event_base_t event_base, 
+    int32_t event_id, void* event_data) {
+    debug("ESP32_EVENT wifi_ap event received: %i", event_id);
+
+    wifi_event_t event = (wifi_event_t)event_id;
+    wifi_ap_scanner_t *scanner = (wifi_ap_scanner_t*)event_handler_arg;
+
+    if (event == WIFI_EVENT_SCAN_DONE) {
+        debug("ESP32 WIFI_EVENT_SCAN_DONE");
+        
+        if (scanner != NULL) {
+            os_enqueue_event(&__ap_scan_finished_event, scanner, NULL, NULL, NULL);
+        }
+    }
+}
 
 static void __translate_wifi_ap_record(wifi_access_point_t *ap, wifi_ap_record_t *record) {
     ap->channel = record->primary;
@@ -523,6 +523,7 @@ static code_t __wifi_client_connect(wifi_client_t *client, wifi_config_t *wifi_c
     wifi_config->sta.bssid_set = false;
     hal_try_catch(esp_wifi_set_config(WIFI_IF_STA, wifi_config), __wifi_error_handler);
     
+    
     hal_try_catch(esp_wifi_connect(), __wifi_error_handler);
 
     return _os_code;
@@ -564,6 +565,8 @@ code_t hal_wifi_client_dispose(wifi_client_t *client) {
 
 
 //******** HTTP_CLIENT *********/
+#if OS_CAPS(NET_HTTP_CLIENT)
+
 #define HTTP_DATA_CHUNK_SIZE 1024
 
 static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
@@ -811,5 +814,192 @@ code_t hal_http_client_dispose(http_client_t *client) {
     }
     return hal_try(esp_http_client_cleanup(client->impl));
 }
+
+#endif
+
+
+
+
+#if OS_CAPS(NET_HTTP_SERVER)
+// HTTP SERVER
+void __http_server_event_handler(void* event_handler_arg, esp_event_base_t event_base,
+    int32_t event_id, void* event_data) {
+    esp_http_server_event_id_t event = (esp_http_server_event_id_t)event_id;
+    http_server_t *server = (http_server_t*)event_handler_arg;
+
+    switch (event) {
+        case HTTP_SERVER_EVENT_ERROR:
+            error(CODE_HTTP_ERROR, "HTTP_SERVER_EVENT: http server error");
+            break;
+        case HTTP_SERVER_EVENT_START:
+            debug("HTTP_SERVER_EVENT: http server started");
+            break;
+        case HTTP_SERVER_EVENT_ON_CONNECTED:
+            debug("HTTP_SERVER_EVENT: http server connected");
+            break;
+        case HTTP_SERVER_EVENT_ON_HEADER:
+            debug("HTTP_SERVER_EVENT: http server header received");
+            break;
+        case HTTP_SERVER_EVENT_HEADERS_SENT:
+            debug("HTTP_SERVER_EVENT: http server headers sent");
+            break;
+        case HTTP_SERVER_EVENT_ON_DATA:
+            debug("HTTP_SERVER_EVENT: http server data received");
+            esp_http_server_event_data *recvd_data = (esp_http_server_event_data*)event_data;
+            break;
+        case HTTP_SERVER_EVENT_SENT_DATA:
+            debug("HTTP_SERVER_EVENT: http server data sent");
+            esp_http_server_event_data *sent_data = (esp_http_server_event_data*)event_data;
+            break;
+        case HTTP_SERVER_EVENT_DISCONNECTED:
+            debug("HTTP_SERVER_EVENT: http server disconnected");
+            break;
+        case HTTP_SERVER_EVENT_STOP:
+            debug("HTTP_SERVER_EVENT: http server stopped");
+            break;
+        default:
+            error(CODE_NETWORK_ERROR, "HTTP_SERVER_EVENT: unhandled event: %i", event);
+            break;
+    }
+}
+
+typedef struct {
+    http_server_t *base;
+    httpd_handle_t server;
+    http_server_config_t config;
+} esp32_http_server_t;
+
+static esp32_http_server_t __http_server;
+
+static esp_err_t __http_server_on_connect(httpd_handle_t hd, int sockfd) {
+    struct sockaddr addr;
+    socklen_t addrlen;
+    
+    int result = lwip_getsockname(sockfd, (struct sockaddr *)&addr, &addrlen);
+    if (result == 0) {
+        debug("http server received connection on interface: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
+    }
+
+    result = lwip_getpeername(sockfd, (struct sockaddr *)&addr, &addrlen);
+    if (result == 0) {
+        debug("http server connection received from %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
+    }
+
+    return ESP_OK;
+}
+
+static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
+    struct sockaddr addr;
+    socklen_t addrlen;
+    
+    int result = lwip_getsockname(sockfd, (struct sockaddr *)&addr, &addrlen);
+    if (result == 0) {
+        debug("http server client disconnected on interface: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
+    }
+
+    result = lwip_getpeername(sockfd, (struct sockaddr *)&addr, &addrlen);
+    if (result == 0) {
+        debug("http server disconnected from client: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
+    }
+}
+
+esp_err_t __http_server_def_req_handler(httpd_req_t *r) {
+    event_emit(&__http_server.base->on_request, __http_server.base, r);
+
+    return ESP_OK;
+}
+
+
+code_t hal_http_server_init(http_server_t *server, http_server_config_t *config) {
+    __http_server.base = server;
+    __http_server.server = NULL;
+    __http_server.config = *config;
+
+    return hal_try(esp_event_handler_register(ESP_HTTP_SERVER_EVENT, ESP_EVENT_ANY_ID, 
+        __http_server_event_handler, server));
+}
+
+code_t hal_http_server_start(http_server_t *self) {
+    httpd_config_t esp_config = HTTPD_DEFAULT_CONFIG();
+    esp_config.lru_purge_enable = true;
+    esp_config.max_open_sockets = __http_server.config.max_connections;
+    esp_config.open_fn = __http_server_on_connect;
+    esp_config.close_fn = __http_server_on_disconnect;
+    esp_config.uri_match_fn = httpd_uri_match_wildcard;
+
+    hal_if_try (httpd_start(&__http_server.server, &esp_config)) {
+        // register catchall handlers that will trigger if no other handler was found
+        httpd_uri_t def_handler = {
+            .uri = "/?*",
+            .method = HTTP_GET,
+            .handler = __http_server_def_req_handler,
+            .user_ctx = NULL
+        };
+        httpd_register_uri_handler(__http_server.server, &def_handler);
+        def_handler.method = HTTP_POST;
+        httpd_register_uri_handler(__http_server.server, &def_handler);
+    } else {
+        error(CODE_NETWORK_ERROR, "failed to start http server");
+    }
+
+    return _os_code;
+}
+
+static esp_err_t __http_server_user_req_handler(httpd_req_t *req) {
+    void(*handler)(http_server_t *server, http_client_t *client) = req->user_ctx;
+
+    int s = httpd_req_to_sockfd(req);
+    struct sockaddr addr;
+    socklen_t addrlen;
+    
+    int result = lwip_getsockname(s, (struct sockaddr *)&addr, &addrlen);
+    if (result == 0) {
+        debug("http server received request on interface: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
+    }
+
+    result = lwip_getpeername(s, (struct sockaddr *)&addr, &addrlen);
+    if (result == 0) {
+        debug("http server request received from %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
+    }
+
+    // TODO: translate req to hal req and get http client
+
+    return ESP_OK;
+}
+
+code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
+    void(*handler)(http_server_t *server, http_client_t *client)) {
+    httpd_uri_t esp_handler = {
+        .uri = path,
+        .method = method,
+        .handler = __http_server_def_req_handler,
+        .user_ctx = handler
+    };
+    return hal_try(httpd_register_uri_handler(self, &esp_handler));
+}
+
+code_t hal_http_server_update(http_server_t *self) {
+    // TODO: any synchronous version of this?
+    return CODE_UNHANDLED;
+}
+
+code_t hal_http_server_stop(http_server_t *self) {
+    if (__http_server.server != NULL) {
+        hal_if_try(httpd_stop(__http_server.server)) {
+            __http_server.server = NULL;
+            return CODE_SUCCESS;
+        }
+        return _os_code;
+    } else {
+        return error(CODE_NULL_REF, "http server not initialized or started");
+    }
+}
+
+code_t hal_http_server_dispose(http_server_t *self) {
+    // stop also deallocates and cleans up so no real dispose function here
+    return hal_http_server_stop(self);
+}
+
+#endif
 
 #endif

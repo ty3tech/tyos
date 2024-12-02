@@ -28,13 +28,7 @@ typedef struct {
 } http_client_failure_t;
 
 
-void http_client_init(http_client_t *self);
-code_t http_client_send(http_client_t *self);
-code_t http_client_get(http_client_t *self, const char *uri);
-void http_client_update(http_client_t *self);
-void http_client_reset(http_client_t *self, bool clear_req);
-code_t http_client_end_req(http_client_t *self, bool disconnect);
-void http_client_dispose(http_client_t *self);
+
 
 http_header_t *http_header_create(char *name, char *value);
 void http_header_dispose(http_header_t *header);
@@ -51,7 +45,6 @@ len_t http_get_content_len(stream_t *content);
 bool http_is_complete(stream_t *content);
 
 // void http_req_dispose(http_req_t *self);
-
 // void http_rsp_dispose(http_rsp_t *self);
 code_t http_rsp_init_content(http_rsp_t *self, len_t content_len);
 code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size);
@@ -60,5 +53,27 @@ void url_init(url_t *url);
 code_t url_parse(const char *url, url_t *result);
 int url_print(url_t url, char **output);
 void url_dispose(void *impl);
+
+
+#if OS_CAPS(NET_HTTP_CLIENT)
+void http_client_init(http_client_t *self);
+code_t http_client_send(http_client_t *self);
+code_t http_client_get(http_client_t *self, const char *uri);
+void http_client_update(http_client_t *self);
+void http_client_reset(http_client_t *self, bool clear_req);
+code_t http_client_end_req(http_client_t *self, bool disconnect);
+void http_client_dispose(http_client_t *self);
+#endif
+
+
+#if OS_CAPS(NET_HTTP_SERVER)
+code_t http_server_init(http_server_t *self, http_server_config_t *config);
+code_t http_server_start(http_server_t *self);
+code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
+    void(*handler)(http_server_t *server, http_client_t *client));
+code_t http_server_stop(http_server_t *self);
+code_t http_server_update(http_server_t *self);
+code_t http_server_dispose(http_server_t *self);
+#endif
 
 #endif

@@ -5,8 +5,10 @@ beginsection("MOD_TEST_WIFI")
 t3_add_os_reqs(
     CORE_EVENTS
     IO_SENSORS
+    NET_WIFI_SCAN
     NET_WIFI_CLIENT
-    NET_HTTP
+    NET_HTTP_CLIENT
+    NET_HTTP_SERVER
 )
 
 t3_create_module()

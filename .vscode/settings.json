@@ -75,7 +75,12 @@
         "format": "cpp",
         "ratio": "cpp",
         "system_error": "cpp",
-        "regex": "cpp"
+        "regex": "cpp",
+        "esp_http_server.h": "c",
+        "net.h": "c",
+        "ranges": "c",
+        "module.h": "c",
+        "http.h": "c"
     },
     // Controls if quick suggestions should show up while typing
     "editor.quickSuggestions": {

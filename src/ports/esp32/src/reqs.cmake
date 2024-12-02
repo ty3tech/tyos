@@ -49,6 +49,7 @@ list(APPEND COMPONENTS
     spi_flash
     nvs_flash
     esp_http_client
+    esp_http_server
     esp_driver_gptimer
     esp_timer
     esp_event

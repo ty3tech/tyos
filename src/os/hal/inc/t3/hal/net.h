@@ -8,7 +8,6 @@
 
 #if HAL_CAPS(WIFI)
 
-
 #ifndef TCP_BUF_SIZE
 #define TCP_BUF_SIZE 2048
 #endif
@@ -35,10 +34,6 @@ typedef struct {
 
 #define IP_ADDR_EMPTY 0
 
-
-
-//======== WIFI_SCANNER =========//
-
 typedef enum {
     WIFI_UPDATE_MODE_IRQ = 0,
     WIFI_UPDATE_MODE_POLL = 1,
@@ -58,31 +53,9 @@ typedef enum { ///< wifi auth mode \ref CYW43_AUTH_
     WIFI_AUTH_CAPS_MAX = 256,
 } wifi_auth_caps_t;
 
-
 typedef char wifi_ssid_t[32];
 // TODO: make this more sophisticated to support encryption/secrets/etc.?
 typedef char wifi_password_t[64];
-
-typedef enum {
-    // WIFI_AP_SCAN_STATE_UNINITIALIZED = 0,
-    WIFI_AP_SCAN_STATE_IDLE = 0,
-    WIFI_AP_SCAN_STATE_START_REQUESTED = 1,
-    WIFI_AP_SCAN_STATE_SCANNING = 2,
-    WIFI_AP_SCAN_STATE_STOP_REQUESTED = 3,
-} wifi_ap_scan_state_t;
-
-typedef enum {
-    WIFI_AP_SCAN_TYPE_ACTIVE = 0,
-    WIFI_AP_SCAN_TYPE_PASSIVE = 1,
-} wifi_ap_scan_type_t;
-
-typedef struct {
-    wifi_ap_scan_type_t scan_type;
-    str_t ssid;
-    wifi_update_mode_t update_mode;
-    bool show_hidden;
-    wifi_channel_t channel;
-} wifi_ap_scan_config_t;
 
 #if HAL_CAPS(IRQ)
 #define WIFI_AP_SCAN_CONFIG_DEFAULT() (wifi_ap_scan_config_t){ \
@@ -106,6 +79,34 @@ typedef struct {
     unsigned short rssi;       ///< signal strength
     impl_t impl;
 } wifi_access_point_t;
+#endif
+
+
+
+
+
+#if OS_CAPS(NET_WIFI_SCAN)
+//======== WIFI_SCANNER =========//
+typedef enum {
+    // WIFI_AP_SCAN_STATE_UNINITIALIZED = 0,
+    WIFI_AP_SCAN_STATE_IDLE = 0,
+    WIFI_AP_SCAN_STATE_START_REQUESTED = 1,
+    WIFI_AP_SCAN_STATE_SCANNING = 2,
+    WIFI_AP_SCAN_STATE_STOP_REQUESTED = 3,
+} wifi_ap_scan_state_t;
+
+typedef enum {
+    WIFI_AP_SCAN_TYPE_ACTIVE = 0,
+    WIFI_AP_SCAN_TYPE_PASSIVE = 1,
+} wifi_ap_scan_type_t;
+
+typedef struct {
+    wifi_ap_scan_type_t scan_type;
+    str_t ssid;
+    wifi_update_mode_t update_mode;
+    bool show_hidden;
+    wifi_channel_t channel;
+} wifi_ap_scan_config_t;
 
 typedef struct {
     wifi_ap_scan_config_t config;
@@ -117,8 +118,6 @@ typedef struct {
 #endif
 } wifi_ap_scanner_t;
 
-
-
 extern code_t hal_wifi_ap_scanner_init(wifi_ap_scanner_t *scanner);
 #if OS_CAPS(CORE_EVENTS)
 extern code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner);
@@ -129,54 +128,12 @@ extern code_t hal_wifi_ap_scanner_start(wifi_ap_scanner_t *scanner,
 #endif
 extern code_t hal_wifi_ap_scanner_stop(wifi_ap_scanner_t *scanner);
 extern code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner);
-
-
-
-
-//======== WIFI_CLIENT =========//
-#ifndef HTTP_CLIENT_CUSTOM_DATA
-#define HTTP_CLIENT_CUSTOM_DATA
 #endif
 
-typedef enum {
-    WIFI_CLIENT_STATE_DISCONNECTED = 0,
-    WIFI_CLIENT_STATE_CONNECTING = 1,
-    WIFI_CLIENT_STATE_CONNECTED = 2,
-    WIFI_CLIENT_STATE_DISCONNECTING = 3,
-} wifi_client_state_t;
-
-typedef struct {
-    ticks_t connect_timeout;
-} wifi_client_config_t;
-
-
-typedef struct {
-    wifi_client_config_t config;
-    wifi_access_point_t *ap;
-    uint16_t aid;             /**< authentication id assigned by the connected AP */
-#if OS_CAPS(CORE_EVENTS)
-    event_t on_connected;
-    event_t on_disconnected;
-    event_t on_failure;
-#endif
-    ipv4_binding_t ip_binding;
-    wifi_client_state_t state;
-    void *impl;
-    // TODO: example of injecting custom data/fields into a base class from an implementation lib
-    HTTP_CLIENT_CUSTOM_DATA
-} wifi_client_t;
-
-
-extern code_t hal_wifi_client_init(wifi_client_t *client);
-extern code_t hal_wifi_client_update(wifi_client_t *client);
-extern code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd);
-extern code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps);
-extern code_t hal_wifi_client_leave(wifi_client_t *client);
-extern code_t hal_wifi_client_dispose(wifi_client_t *client);
 
 
 
-
+#if OS_CAPS(NET_TCP)
 //======== TCP =========//
 typedef enum {
     TCP_CONN_STATE_DISCONNECTED = 0,
@@ -212,16 +169,61 @@ typedef struct {
     void *impl;
 } tcp_conn_t;
 
-
 extern code_t hal_tcp_conn_init(tcp_conn_t *self);
 extern code_t hal_tcp_conn_connect(tcp_conn_t *conn);
 extern code_t hal_tcp_conn_send(tcp_conn_t *conn, void *buf, len_t len);
 extern code_t hal_tcp_conn_disconnect(tcp_conn_t *conn);
 extern code_t hal_tcp_conn_update(tcp_conn_t *conn);
+#endif
+
+
+
+#if OS_CAPS(NET_WIFI_CLIENT)
+//======== WIFI_CLIENT =========//
+#ifndef HTTP_CLIENT_CUSTOM_DATA
+#define HTTP_CLIENT_CUSTOM_DATA
+#endif
+
+typedef enum {
+    WIFI_CLIENT_STATE_DISCONNECTED = 0,
+    WIFI_CLIENT_STATE_CONNECTING = 1,
+    WIFI_CLIENT_STATE_CONNECTED = 2,
+    WIFI_CLIENT_STATE_DISCONNECTING = 3,
+} wifi_client_state_t;
+
+typedef struct {
+    ticks_t connect_timeout;
+} wifi_client_config_t;
+
+typedef struct {
+    wifi_client_config_t config;
+    wifi_access_point_t *ap;
+    uint16_t aid;             /**< authentication id assigned by the connected AP */
+#if OS_CAPS(CORE_EVENTS)
+    event_t on_connected;
+    event_t on_disconnected;
+    event_t on_failure;
+#endif
+    ipv4_binding_t ip_binding;
+    wifi_client_state_t state;
+    void *impl;
+    // TODO: example of injecting custom data/fields into a base class from an implementation lib
+    HTTP_CLIENT_CUSTOM_DATA
+} wifi_client_t;
+
+extern code_t hal_wifi_client_init(wifi_client_t *client);
+extern code_t hal_wifi_client_update(wifi_client_t *client);
+extern code_t hal_wifi_client_join_ap(wifi_client_t *client, wifi_access_point_t *ap, str_t *pwd);
+extern code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi_auth_caps_t auth_caps);
+extern code_t hal_wifi_client_leave(wifi_client_t *client);
+extern code_t hal_wifi_client_dispose(wifi_client_t *client);
+#endif
 
 
 
 
+
+#if OS_CAPS(NET_HTTP)
 //======== HTTP =========//
 typedef enum {
     NET_SCHEME_HTTP = 0,
@@ -335,7 +337,10 @@ typedef struct {
     len_t content_len;
     http_response_code_t status_code;
 } http_rsp_t;
+#endif
 
+
+#if OS_CAPS(NET_HTTP_CLIENT)
 typedef struct {
     http_req_t req;
     http_rsp_t rsp;
@@ -349,11 +354,61 @@ typedef struct {
 #endif
 } http_client_t;
 
-
 extern code_t hal_http_client_init(http_client_t *self);
 extern code_t hal_http_client_send(http_client_t *self);
 extern code_t hal_http_client_update(http_client_t *self);
 extern code_t hal_http_client_end_req(http_client_t *self, bool disconnect);
 extern code_t hal_http_client_dispose(http_client_t *self);
+#endif
 
+
+#if OS_CAPS(NET_HTTP_SERVER)
+typedef enum {
+    HTTP_SERVER_STATE_UNINITIALIZED = -1,
+    HTTP_SERVER_STATE_STOPPED = 0,
+    HTTP_SERVER_STATE_STARTING = 1,
+    HTTP_SERVER_STATE_RUNNING = 2,
+    HTTP_SERVER_STATE_STOPPING = 3,
+} http_server_state_t;
+
+typedef struct {
+    event_t on_connected;
+    event_t on_disconnected;
+    event_t on_failure;
+    event_t on_request;
+    http_server_state_t state;
+    impl_t impl;
+} http_server_t;
+
+typedef void(*http_server_connect_handler_t)(http_server_t *server, http_client_t *client);
+typedef void(*http_server_req_handler_t)(http_server_t *server, http_client_t *client);
+
+typedef struct {
+    net_port_t port;
+    uint16_t max_connections;
+    uint16_t recv_timeout;
+    uint16_t send_timeout;
+    http_server_connect_handler_t on_client_connect;
+    http_server_connect_handler_t on_client_disconnect;
+    http_server_req_handler_t on_req;
+    http_server_req_handler_t on_rsp;
+} http_server_config_t;
+
+#define HTTP_SERVER_CONFIG_DEF() (http_server_config_t){ \
+    .port = 80, \
+    .max_connections = 5, \
+    .recv_timeout = 5000, \
+    .send_timeout = 5000, \
+    .on_client_connect = NULL, \
+    .on_client_disconnect = NULL, \
+    .on_req = NULL, \
+    .on_rsp = NULL, \
+}
+
+extern code_t hal_http_server_init(http_server_t *self, http_server_config_t *config);
+extern code_t hal_http_server_start(http_server_t *self);
+extern code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, void(*handler)(http_server_t *server, http_client_t *client));
+extern code_t hal_http_server_update(http_server_t *self);
+extern code_t hal_http_server_stop(http_server_t *self);
+extern code_t hal_http_server_dispose(http_server_t *self);
 #endif

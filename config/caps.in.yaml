@@ -152,18 +152,27 @@ os:
         - MENU
     net:
         - IP
-        - HTTP:
-            - OS_NET_TCP
         - TCP:
             - OS_NET_IP
             - HAL_WIFI
+        - WIFI:
+            - HAL_WIFI
+        - WIFI_SCAN:
+            - OS_NET_WIFI
         - WIFI_CLIENT:
-            - HAL_WIFI
+            - OS_NET_WIFI
         - WIFI_SERVER:
-            - HAL_WIFI
+            - OS_NET_WIFI
         - WIFI_AP:
-            - HAL_WIFI
+            - OS_NET_WIFI
+        - HTTP:
+            - OS_NET_TCP
+        - HTTP_CLIENT:
+            - OS_NET_HTTP
+        - HTTP_SERVER:
+            - OS_NET_HTTP
         - BLE
+            - HAL_BLE
     sys:
         - ACTORS:
             - OS_CORE_EVENTS
