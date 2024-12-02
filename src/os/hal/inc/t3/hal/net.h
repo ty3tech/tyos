@@ -167,7 +167,9 @@ typedef struct {
     stream_t stream;
 #endif
     void *impl;
-} tcp_conn_t;
+} tcp_conn_t; 
+// TODO: rename to tcp_client, use tcp_conn as a struct for the connection info itself
+// to be used elsewhere i.e. in a tcp_server_t, http_client, etc.
 
 extern code_t hal_tcp_conn_init(tcp_conn_t *self);
 extern code_t hal_tcp_conn_connect(tcp_conn_t *conn);
@@ -340,6 +342,7 @@ typedef struct {
 #endif
 
 
+
 #if OS_CAPS(NET_HTTP_CLIENT)
 typedef struct {
     http_req_t req;
@@ -354,6 +357,8 @@ typedef struct {
     event_t on_failure;
 #endif
 } http_client_t;
+
+
 
 extern code_t hal_http_client_init(http_client_t *self);
 extern code_t hal_http_client_send(http_client_t *self);
@@ -373,6 +378,14 @@ typedef enum {
 } http_server_state_t;
 
 typedef struct {
+    http_req_t req;
+    http_rsp_t rsp;
+    bool is_async;
+    bool is_connected;
+    void *impl;
+} http_remote_client_t;
+
+typedef struct {
     event_t on_connected;
     event_t on_disconnected;
     event_t on_failure;
@@ -381,8 +394,8 @@ typedef struct {
     impl_t impl;
 } http_server_t;
 
-typedef void(*http_server_connect_handler_t)(http_server_t *server, http_client_t *client);
-typedef void(*http_server_req_handler_t)(http_server_t *server, http_client_t *client);
+typedef void(*http_server_connect_handler_t)(http_server_t *server, http_remote_client_t *client);
+typedef void(*http_server_req_handler_t)(http_server_t *server, http_remote_client_t *client);
 
 typedef struct {
     net_port_t port;
@@ -408,7 +421,8 @@ typedef struct {
 
 extern code_t hal_http_server_init(http_server_t *self, http_server_config_t *config);
 extern code_t hal_http_server_start(http_server_t *self);
-extern code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, void(*handler)(http_server_t *server, http_client_t *client));
+extern code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
+    http_server_req_handler_t handler);
 extern code_t hal_http_server_update(http_server_t *self);
 extern code_t hal_http_server_stop(http_server_t *self);
 extern code_t hal_http_server_dispose(http_server_t *self);

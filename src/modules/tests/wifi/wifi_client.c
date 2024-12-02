@@ -18,6 +18,10 @@ static void *__wifi_client_connected(event_t *event, void *sender, void *args, v
 #if TEST_ENABLE_HTTP_CLIENT
     start_http_client_test();
 #endif
+
+#if TEST_ENABLE_HTTP_SERVER
+    start_http_server_test();
+#endif
     return NULL;
 }
 

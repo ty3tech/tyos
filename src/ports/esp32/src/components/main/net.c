@@ -834,8 +834,8 @@ code_t hal_http_client_dispose(http_client_t *client) {
 
 
 
+// HTTP_SERVER
 #if OS_CAPS(NET_HTTP_SERVER)
-// HTTP SERVER
 void __http_server_event_handler(void* event_handler_arg, esp_event_base_t event_base,
     int32_t event_id, void* event_data) {
     esp_http_server_event_id_t event = (esp_http_server_event_id_t)event_id;
@@ -881,23 +881,34 @@ typedef struct {
     http_server_t *base;
     httpd_handle_t server;
     http_server_config_t config;
+    pool_t client_pool;
+    hashtable_t *connections;
 } esp32_http_server_t;
 
 static esp32_http_server_t __http_server;
 
 static esp_err_t __http_server_on_connect(httpd_handle_t hd, int sockfd) {
-    struct sockaddr addr;
-    socklen_t addrlen;
+    // https://esp32.com/viewtopic.php?t=8317
+    // appears http server starts in ipv6 mode, so to get the ipv4 you 
+    // have to get the ipv6 address and convert it to ipv4
+    struct sockaddr_in6 addr;
+    socklen_t addrlen=sizeof(addr);
     
-    int result = lwip_getsockname(sockfd, (struct sockaddr *)&addr, &addrlen);
+    int result = getsockname(sockfd, (struct sockaddr *)&addr, &addrlen);
     if (result == 0) {
-        debug("http server received connection on interface: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
+        debug("http server received connection on interface: %s", ip_addr_print(addr.sin6_addr.un.u32_addr[3]));
     }
 
-    result = lwip_getpeername(sockfd, (struct sockaddr *)&addr, &addrlen);
+    result = getpeername(sockfd, (struct sockaddr *)&addr, &addrlen);
     if (result == 0) {
-        debug("http server connection received from %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
+        debug("http server connection received from %s", ip_addr_print(addr.sin6_addr.un.u32_addr[3]));
     }
+
+    http_remote_client_t *client = pool_take(&__http_server.client_pool);
+    http_client_init(client, true); // TODO: async mode here?
+    client->impl = sockfd;
+    client->is_connected = true;
+    hashtable_insert(&__http_server.connections, &sockfd, client);
 
     return ESP_OK;
 }
@@ -915,6 +926,17 @@ static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
     if (result == 0) {
         debug("http server disconnected from client: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
     }
+
+    http_remote_client_t *client = hashtable_get(&__http_server.connections, &sockfd);
+
+    if (client != NULL) {
+        client->is_connected = false;
+        client->impl = NULL;
+        http_client_reset(client, true);
+        pool_return(&__http_server.client_pool, client);
+    } else {
+        error(CODE_KEY_NOT_FOUND, "http server client for sock %d not found in connection pool", sockfd);
+    }
 }
 
 esp_err_t __http_server_def_req_handler(httpd_req_t *r) {
@@ -929,6 +951,21 @@ code_t hal_http_server_init(http_server_t *server, http_server_config_t *config)
     __http_server.server = NULL;
     __http_server.config = *config;
 
+    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    pool_args.item_type.datatype = DATATYPE_OBJECT;
+    pool_args.item_type.size_hint = sizeof(http_remote_client_t);
+    pool_args.item_init.prealloc = true;
+    log_config_t log_cfg = LOG_CONFIG_CREATE_ARGS_DEF();
+    debug_name_set(&log_cfg, "http_client_pool");
+    pool_args.log_config = &log_cfg;
+    pool_init(&__http_server.client_pool, &pool_args);
+
+    hashtable_config_t hash_cfg = HASHTABLE_CREATE_ARGS_DEF();
+    debug_name_set(&hash_cfg, "http_server_connections");
+    hash_cfg.key_type = HASHTABLE_KEY_INT;
+    hash_cfg.key_size = sizeof(int);
+    hashtable_init(&__http_server.connections, &hash_cfg);
+    
     return hal_try(esp_event_handler_register(ESP_HTTP_SERVER_EVENT, ESP_EVENT_ANY_ID, 
         __http_server_event_handler, server));
 }
@@ -960,7 +997,7 @@ code_t hal_http_server_start(http_server_t *self) {
 }
 
 static esp_err_t __http_server_user_req_handler(httpd_req_t *req) {
-    void(*handler)(http_server_t *server, http_client_t *client) = req->user_ctx;
+    http_server_req_handler_t handler = req->user_ctx;
 
     int s = httpd_req_to_sockfd(req);
     struct sockaddr addr;
@@ -982,7 +1019,7 @@ static esp_err_t __http_server_user_req_handler(httpd_req_t *req) {
 }
 
 code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
-    void(*handler)(http_server_t *server, http_client_t *client)) {
+    http_server_req_handler_t handler) {
     httpd_uri_t esp_handler = {
         .uri = path,
         .method = method,

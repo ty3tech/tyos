@@ -47,6 +47,21 @@ code_t wifi_init() {
     event_subscribe(&wifi_module.motion_sensor.on_deactivated, &__motion_sensor_deactivated, NULL);
 #endif
 
+#if TEST_ENABLE_WIFI_CLIENT
+    init_wifi_client_test();
+#endif
+
+#if TEST_ENABLE_AP_SCAN
+    init_ap_scan_test();
+#endif
+
+#if TEST_ENABLE_HTTP_CLIENT
+    init_http_client_test();
+#endif
+
+#if TEST_ENABLE_HTTP_SERVER
+    init_http_server_test();
+#endif
 
     // irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, 15);
     // actor_queue_t *queue;
@@ -66,17 +81,6 @@ code_t wifi_get_streams(stream_t **send, stream_t **recv) {
 code_t wifi_start() {
     
 
-#if TEST_ENABLE_WIFI_CLIENT
-    init_wifi_client_test();
-#endif
-
-#if TEST_ENABLE_AP_SCAN
-    init_ap_scan_test();
-#endif
-
-#if TEST_ENABLE_HTTP_CLIENT
-    init_http_client_test();
-#endif
 
 
 #if TEST_ENABLE_WIFI_CLIENT && !TEST_ENABLE_AP_SCAN
@@ -112,6 +116,10 @@ code_t wifi_update() {
 
 #if TEST_ENABLE_HTTP_CLIENT
     update_http_client_test();
+#endif
+
+#if TEST_ENABLE_HTTP_SERVER
+    update_http_server_test();
 #endif
 
     // if (__http_client.req.state == HTTP_REQ_STATE_COMPLETED) {
