@@ -68,6 +68,53 @@ static wifi_auth_caps_t __translate_wifi_authmode(wifi_auth_mode_t mode) {
     }
 }
 
+/* Strength of authmodes */
+/* OPEN < WEP < WPA_PSK < OWE < WPA2_PSK = WPA_WPA2_PSK < WAPI_PSK < WPA3_PSK = WPA2_WPA3_PSK = DPP */
+// typedef enum {
+//     WIFI_AUTH_OPEN = 0,         /**< authenticate mode : open */
+//     WIFI_AUTH_WEP,              /**< authenticate mode : WEP */
+//     WIFI_AUTH_WPA_PSK,          /**< authenticate mode : WPA_PSK */
+//     WIFI_AUTH_WPA2_PSK,         /**< authenticate mode : WPA2_PSK */
+//     WIFI_AUTH_WPA_WPA2_PSK,     /**< authenticate mode : WPA_WPA2_PSK */
+//     WIFI_AUTH_ENTERPRISE,       /**< authenticate mode : WiFi EAP security */
+//     WIFI_AUTH_WPA2_ENTERPRISE = WIFI_AUTH_ENTERPRISE,  /**< authenticate mode : WiFi EAP security */
+//     WIFI_AUTH_WPA3_PSK,         /**< authenticate mode : WPA3_PSK */
+//     WIFI_AUTH_WPA2_WPA3_PSK,    /**< authenticate mode : WPA2_WPA3_PSK */
+//     WIFI_AUTH_WAPI_PSK,         /**< authenticate mode : WAPI_PSK */
+//     WIFI_AUTH_OWE,              /**< authenticate mode : OWE */
+//     WIFI_AUTH_WPA3_ENT_192,     /**< authenticate mode : WPA3_ENT_SUITE_B_192_BIT */
+//     WIFI_AUTH_WPA3_EXT_PSK,     /**< this authentication mode will yield same result as WIFI_AUTH_WPA3_PSK and not recommended to be used. It will be deprecated in future, please use WIFI_AUTH_WPA3_PSK instead. */
+//     WIFI_AUTH_WPA3_EXT_PSK_MIXED_MODE, /**< this authentication mode will yield same result as WIFI_AUTH_WPA3_PSK and not recommended to be used. It will be deprecated in future, please use WIFI_AUTH_WPA3_PSK instead.*/
+//     WIFI_AUTH_DPP,              /**< authenticate mode : DPP */
+//     WIFI_AUTH_MAX
+// } wifi_auth_mode_t;
+
+static wifi_auth_mode_t __translate_wifi_auth_caps(wifi_auth_caps_t caps) {
+    switch (caps) {
+        case WIFI_AUTH_CAPS_OPEN:
+            return WIFI_AUTH_OPEN;
+        case WIFI_AUTH_CAPS_WEP_PSK:
+            return WIFI_AUTH_WEP;
+        case WIFI_AUTH_CAPS_WPA:
+            return WIFI_AUTH_WPA_PSK;
+        case WIFI_AUTH_CAPS_WPA2:
+            return WIFI_AUTH_WPA_WPA2_PSK;
+        case WIFI_AUTH_CAPS_ENTERPRISE:
+            return WIFI_AUTH_ENTERPRISE;
+        case WIFI_AUTH_CAPS_WPA3:
+            return WIFI_AUTH_WPA2_WPA3_PSK;
+        case WIFI_AUTH_CAPS_WAPI:
+            return WIFI_AUTH_WAPI_PSK;
+        case WIFI_AUTH_CAPS_OWE:
+            return WIFI_AUTH_OWE;
+        case WIFI_AUTH_CAPS_DPP:
+            return WIFI_AUTH_DPP;
+        default:
+            error(CODE_INVALID_ARGS, "invalid auth caps: %i", caps);
+            return WIFI_AUTH_OPEN;
+    }
+}
+
 static esp_http_client_method_t __translate_http_method(http_req_method_t method) {
     switch (method) {
         case HTTP_REQ_METHOD_GET:
@@ -543,6 +590,7 @@ code_t hal_wifi_client_join(wifi_client_t *client, str_t *ssid, str_t *pwd, wifi
     wifi_config_t wifi_config = {0};
     strlcpy((char *)wifi_config.sta.ssid, ssid->text, sizeof(wifi_config.sta.ssid));
     strlcpy((char *)wifi_config.sta.password, pwd->text, sizeof(wifi_config.sta.password));
+    wifi_config.sta.threshold.authmode = __translate_wifi_auth_caps(auth_caps);
 
     hal_try_catch(__wifi_client_connect(client, &wifi_config), __wifi_error_handler);
 
@@ -584,24 +632,24 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
     http_client_t *client = event->user_data;
 
     if (event->event_id == HTTP_EVENT_ERROR) {
-        int http_err = esp_http_client_get_errno(client->impl);
+        int http_err = esp_http_client_get_errno(client->base.impl);
         error(CODE_HTTP_ERROR, "HTTP_EVENT: http client error: %i", http_err);
     } else if (event->event_id == HTTP_EVENT_ON_CONNECTED) {
         debug("HTTP_EVENT: http client connected");
-        client->is_connected = true;
-        client->req.state = HTTP_REQ_STATE_CONNECTED;
+        client->base.is_connected = true;
+        client->base.req.state = HTTP_REQ_STATE_CONNECTED;
     } else if (event->event_id == HTTP_EVENT_HEADERS_SENT) {
         debug("HTTP_EVENT: http client headers sent");
 
-        client->req.state = HTTP_REQ_STATE_SENT;
+        client->base.req.state = HTTP_REQ_STATE_SENT;
     } else if (event->event_id == HTTP_EVENT_ON_HEADER) {
         // http_header_t header = {
         //     .name = str(event->header_key, true),
         //     .value = str(event->header_value, true)
         // };
-        client->req.state = HTTP_REQ_STATE_HEADERS_RECEIVED;
+        client->base.req.state = HTTP_REQ_STATE_HEADERS_RECEIVED;
 
-        http_headers_set(&client->rsp.headers, event->header_key, event->header_value);
+        http_headers_set(&client->base.rsp.headers, event->header_key, event->header_value);
         // debug("http client header received");
         debug("HTTP_EVENT: header received: %s: %s", event->header_key, event->header_value);
         // os_enqueue_event(&client->on_headers_received, client, &client->rsp.headers, NULL, NULL);
@@ -613,8 +661,8 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         // event_emit(&client->on_content_received, client, &data);
 
 
-        if (esp_http_client_is_chunked_response(client->impl)) {
-            client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVING;
+        if (esp_http_client_is_chunked_response(client->base.impl)) {
+            client->base.req.state = HTTP_REQ_STATE_CONTENT_RECEIVING;
 
             // TODO: lookup how chunked responses are handled in esp-idf
             error(CODE_UNIMPLEMENTED, "chunked response handling not implemented");
@@ -625,9 +673,9 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
             //     esp_http_client_read_response(client->impl, (char *)event->data, HTTP_DATA_CHUNK_SIZE);
             // }
         } else {
-            client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVED;
+            client->base.req.state = HTTP_REQ_STATE_CONTENT_RECEIVED;
 
-            if_not_try(http_rsp_init_content(&client->rsp, event->data_len)) {
+            if_not_try(http_rsp_init_content(&client->base.rsp, event->data_len)) {
                 error(CODE_ALLOC_FAIL, "failed to initialize http response content buffer");
                 http_client_failure_t *failure = mem->alloc(sizeof(http_client_failure_t));
                 failure->event = HTTP_CLIENT_EVENT_CONTENT_RECEIVED;
@@ -637,7 +685,7 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
                 return ESP_ERR_NO_MEM;
             }
 
-            http_rsp_receive_content(&client->rsp, event->data, event->data_len);
+            http_rsp_receive_content(&client->base.rsp, event->data, event->data_len);
 
             // if (client->rsp.content.can_write(&client->rsp.content)) {
             //     client->rsp.content.write(&client->rsp.content, event->data, event->data_len);
@@ -680,12 +728,12 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
 
         // double check client->is_async so we don't double trigger a completed event if
         // it has already been called
-        if (client->is_async && client->req.state != HTTP_REQ_STATE_COMPLETED) {
-            client->req.state = HTTP_REQ_STATE_COMPLETED;
+        if (client->base.is_async && client->base.req.state != HTTP_REQ_STATE_COMPLETED) {
+            client->base.req.state = HTTP_REQ_STATE_COMPLETED;
 
             // event_emit(&client->on_req_completed, client, NULL);
-            if (client->rsp.content.can_seek(&client->rsp.content, STREAM_CHANNEL_ANY)) {
-                client->rsp.content.set_pos(&client->rsp.content, STREAM_CHANNEL_ANY, 0);
+            if (client->base.rsp.content.can_seek(&client->base.rsp.content, STREAM_CHANNEL_ANY)) {
+                client->base.rsp.content.set_pos(&client->base.rsp.content, STREAM_CHANNEL_ANY, 0);
                 // event_emit(&client->on_content_received, client, &client->rsp.content);
                 // os_enqueue_event(&client->on_req_completed, client, &client->rsp);
             }
@@ -694,8 +742,8 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         }
     } else if (event->event_id == HTTP_EVENT_DISCONNECTED) {
         debug("HTTP_EVENT: http client disconnected");
-        client->is_connected = false;
-        client->req.state = HTTP_REQ_STATE_DISCONNECTED;
+        client->base.is_connected = false;
+        client->base.req.state = HTTP_REQ_STATE_DISCONNECTED;
         // TODO: 
         // https://github.com/espressif/esp-idf/blob/ce6085349f8d5a95fc857e28e2d73d73dd3629b5/examples/protocols/esp_http_client/main/esp_http_client_example.c
         // esp_err_t err = esp_tls_get_and_clear_last_error((esp_tls_error_handle_t)evt->data, &mbedtls_err, NULL);
@@ -729,63 +777,65 @@ code_t hal_http_client_init(http_client_t *client) {
         return error(CODE_NULL_REF, "esp_http_client_init returned null client_handle");
     }
     
-    client->impl = impl;
+    client->base.impl = impl;
 
     return CODE_SUCCESS;
 }
 
 code_t hal_http_client_send(http_client_t *client) {
     code_t result = CODE_SUCCESS;
+    http_req_t *req = &client->base.req;
+    http_rsp_t *rsp = &client->base.rsp;
 
     char *url_buf;
-    url_print(client->req.url, &url_buf);
-    hal_try_fail(esp_http_client_set_url(client->impl, url_buf));
-    esp_http_client_set_method(client->impl, __translate_http_method(client->req.method));
+    url_print(req->url, &url_buf);
+    hal_try_fail(esp_http_client_set_url(client->base.impl, url_buf));
+    esp_http_client_set_method(client->base.impl, __translate_http_method(req->method));
 
-    void **values = hashtable_get_values(&client->req.headers.table);
+    void **values = hashtable_get_values(&req->headers.table);
 
-    for (int i = 0; i < hashtable_get_count(&client->req.headers.table); i++) {
+    for (int i = 0; i < hashtable_get_count(&req->headers.table); i++) {
         http_header_t *header = (http_header_t *)values[i];
-        hal_try_fail(esp_http_client_set_header(client->impl, header->name, header->value));
+        hal_try_fail(esp_http_client_set_header(client->base.impl, header->name, header->value));
     }
 
     len_t content_len = 0;
     bytes_t *data = NULL;
     char *content;
-    if (client->req.content.can_read(&client->req.content)) {
-        if (client->req.content.can_seek(&client->req.content, STREAM_CHANNEL_READ)) {
-            client->req.content.set_pos(&client->req.content, STREAM_CHANNEL_READ, 0);
-            content_len = client->req.content.get_len(&client->req.content, STREAM_CHANNEL_READ);
+    if (req->content.can_read(&req->content)) {
+        if (req->content.can_seek(&req->content, STREAM_CHANNEL_READ)) {
+            req->content.set_pos(&req->content, STREAM_CHANNEL_READ, 0);
+            content_len = req->content.get_len(&req->content, STREAM_CHANNEL_READ);
             char post_data[content_len];
-            client->req.content.read(&client->req.content, post_data, content_len);
+            req->content.read(&req->content, post_data, content_len);
             content = post_data;
         } else {
             data = bytes_alloc(HTTP_DATA_CHUNK_SIZE);
-            while (client->req.content.can_read(&client->req.content)) {
+            while (req->content.can_read(&req->content)) {
                 if (data->size - content_len < HTTP_DATA_CHUNK_SIZE) {
                     if_not_try(bytes_grow(data, HTTP_DATA_CHUNK_SIZE)) {
                         result = CODE_ALLOC_FAIL;
                         break;
                     }
                 }
-                content_len += client->req.content.read(&client->req.content, data->buf + content_len, HTTP_DATA_CHUNK_SIZE);
+                content_len += req->content.read(&req->content, data->buf + content_len, HTTP_DATA_CHUNK_SIZE);
             }
             content = (char *)data->buf;
         }
 
         if (!FAILURE) {
-            result = hal_try(esp_http_client_set_post_field(client->impl, content, content_len));
+            result = hal_try(esp_http_client_set_post_field(client->base.impl, content, content_len));
         }
     }
 
     if (!FAILURE) {
-        result = hal_try(esp_http_client_perform(client->impl));
-        client->req.state = HTTP_REQ_STATE_SENT;
+        result = hal_try(esp_http_client_perform(client->base.impl));
+        req->state = HTTP_REQ_STATE_SENT;
     }
 
     if (!FAILURE) {
-        client->rsp.status_code = esp_http_client_get_status_code(client->impl);
-        client->rsp.content_len = esp_http_client_get_content_length(client->impl);
+        rsp->status_code = esp_http_client_get_status_code(client->base.impl);
+        rsp->content_len = esp_http_client_get_content_length(client->base.impl);
     }
 
     if (values != NULL) {
@@ -796,15 +846,15 @@ code_t hal_http_client_send(http_client_t *client) {
         mem->free(data);
     }
 
-    debug("http response finished: status=%i, content_len=%li", client->rsp.status_code, client->rsp.content_len);
+    debug("http response finished: status=%i, content_len=%li", rsp->status_code, rsp->content_len);
 
     // TODO: determine what this means (async/sync) since http can only run synchronously on esp...
     // maybe async means we notify using esp events, and !async means we notify procedurally in 
     // this function? doesn't make much difference here but needs to be one or the other
     // or we are likely to double trigger events or trigger out of order...
-    if (!client->is_async && client->req.state != HTTP_REQ_STATE_COMPLETED) {
-        client->req.state = HTTP_REQ_STATE_COMPLETED;
-        event_emit(&client->on_req_completed, client, &client->rsp);
+    if (!client->base.is_async && req->state != HTTP_REQ_STATE_COMPLETED) {
+        req->state = HTTP_REQ_STATE_COMPLETED;
+        event_emit(&client->on_req_completed, client, rsp);
     }
 
     return result;
@@ -815,18 +865,18 @@ code_t hal_http_client_update(http_client_t *client) {
 }
 
 code_t hal_http_client_end_req(http_client_t *client, bool disconnect) {
-    if (disconnect && client->is_connected) {
-        return hal_try(esp_http_client_close(client->impl));
+    if (disconnect && client->base.is_connected) {
+        return hal_try(esp_http_client_close(client->base.impl));
     } else {
         return CODE_SUCCESS;
     }
 }
 
 code_t hal_http_client_dispose(http_client_t *client) {
-    if (client->is_connected) {
+    if (client->base.is_connected) {
         http_client_end_req(client, true);
     }
-    return hal_try(esp_http_client_cleanup(client->impl));
+    return hal_try(esp_http_client_cleanup(client->base.impl));
 }
 
 #endif
@@ -882,7 +932,7 @@ typedef struct {
     httpd_handle_t server;
     http_server_config_t config;
     pool_t client_pool;
-    hashtable_t *connections;
+    hashtable_t connections;
 } esp32_http_server_t;
 
 static esp32_http_server_t __http_server;
@@ -904,9 +954,9 @@ static esp_err_t __http_server_on_connect(httpd_handle_t hd, int sockfd) {
         debug("http server connection received from %s", ip_addr_print(addr.sin6_addr.un.u32_addr[3]));
     }
 
-    http_remote_client_t *client = pool_take(&__http_server.client_pool);
-    http_client_init(client, true); // TODO: async mode here?
-    client->impl = sockfd;
+    http_conn_t *client = pool_take(&__http_server.client_pool);
+    http_conn_init(client, true); // TODO: async mode here?
+    client->impl = (int*)sockfd;
     client->is_connected = true;
     hashtable_insert(&__http_server.connections, &sockfd, client);
 
@@ -927,12 +977,12 @@ static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
         debug("http server disconnected from client: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
     }
 
-    http_remote_client_t *client = hashtable_get(&__http_server.connections, &sockfd);
+    http_conn_t *client = hashtable_get(&__http_server.connections, &sockfd);
 
     if (client != NULL) {
         client->is_connected = false;
         client->impl = NULL;
-        http_client_reset(client, true);
+        http_conn_reset(client, true);
         pool_return(&__http_server.client_pool, client);
     } else {
         error(CODE_KEY_NOT_FOUND, "http server client for sock %d not found in connection pool", sockfd);
@@ -952,11 +1002,11 @@ code_t hal_http_server_init(http_server_t *server, http_server_config_t *config)
     __http_server.config = *config;
 
     pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    debug_name_set(&pool_args, "http_client_pool");
     pool_args.item_type.datatype = DATATYPE_OBJECT;
-    pool_args.item_type.size_hint = sizeof(http_remote_client_t);
+    pool_args.item_type.size_hint = sizeof(http_conn_t);
     pool_args.item_init.prealloc = true;
     log_config_t log_cfg = LOG_CONFIG_CREATE_ARGS_DEF();
-    debug_name_set(&log_cfg, "http_client_pool");
     pool_args.log_config = &log_cfg;
     pool_init(&__http_server.client_pool, &pool_args);
 

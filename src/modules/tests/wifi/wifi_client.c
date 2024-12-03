@@ -51,17 +51,23 @@ code_t wifi_client_test_join_ap(wifi_access_point_t *ap) {
 
 static void *__wifi_client_reconnect(event_t *event, void *sender, void *args, void *state) {
     wifi_client_failure_t *failure = args;
-    error(CODE_NETWORK_ERROR, "wifi client failed to connect, reason=%i", failure->reason);
 
-    if (__wifi_connect_retry_count >= WIFI_CONNECT_RETRY_ATTEMPTS) {
-        error(CODE_NETWORK_ERROR, "failed to connect to wifi after %u attempts, restarting in 5 seconds", WIFI_CONNECT_RETRY_ATTEMPTS);
-        __wifi_connect_retry_count = 0;
-        os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, wifi_client_test_connect, NULL);
+    if (failure->event == WIFI_EVENT_DISCONNECTED) {
+        error(CODE_NETWORK_ERROR, "wifi client failed to connect, reason=%i", failure->reason);
+        
+        if (__wifi_connect_retry_count >= WIFI_CONNECT_RETRY_ATTEMPTS) {
+            error(CODE_NETWORK_ERROR, "failed to connect to wifi after %u attempts, restarting in 5 seconds", WIFI_CONNECT_RETRY_ATTEMPTS);
+            __wifi_connect_retry_count = 0;
+            os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, wifi_client_test_connect, NULL);
+        } else {
+            __wifi_connect_retry_count++;
+            error(CODE_NETWORK_ERROR, "failed to connect to wifi %u times, retrying...", __wifi_connect_retry_count);
+            wifi_client_test_connect();
+        }
     } else {
-        __wifi_connect_retry_count++;
-        error(CODE_NETWORK_ERROR, "failed to connect to wifi %u times, retrying...", __wifi_connect_retry_count);
-        wifi_client_test_connect();
+        error(CODE_NETWORK_ERROR, "wifi client failure: event=%i, reason=%i", failure->event, failure->reason);
     }
+    
     return NULL;
 }
 

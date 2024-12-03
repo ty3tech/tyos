@@ -339,24 +339,32 @@ typedef struct {
     len_t content_len;
     http_response_code_t status_code;
 } http_rsp_t;
-#endif
 
-
-
-#if OS_CAPS(NET_HTTP_CLIENT)
 typedef struct {
     http_req_t req;
     http_rsp_t rsp;
     bool is_async;
     bool is_connected;
     void *impl;
+} http_conn_t;
+
+#endif
+
+
+
+#if OS_CAPS(NET_HTTP_CLIENT)
+typedef struct {
+    http_conn_t base;
 #if OS_CAPS(CORE_EVENTS)
     event_t on_headers_received;
     event_t on_content_received;
     event_t on_req_completed;
     event_t on_failure;
 #endif
-} http_client_t;
+} http_client_t; 
+// TODO: rename to http_local_client? use http_client as a shared base class for local/remote clients
+// that contains commonalities like conn, req, rsp, etc.
+// http_local_client will have events and other local-specific fields
 
 
 
@@ -377,13 +385,6 @@ typedef enum {
     HTTP_SERVER_STATE_STOPPING = 3,
 } http_server_state_t;
 
-typedef struct {
-    http_req_t req;
-    http_rsp_t rsp;
-    bool is_async;
-    bool is_connected;
-    void *impl;
-} http_remote_client_t;
 
 typedef struct {
     event_t on_connected;
@@ -394,8 +395,8 @@ typedef struct {
     impl_t impl;
 } http_server_t;
 
-typedef void(*http_server_connect_handler_t)(http_server_t *server, http_remote_client_t *client);
-typedef void(*http_server_req_handler_t)(http_server_t *server, http_remote_client_t *client);
+typedef void(*http_server_connect_handler_t)(http_server_t *server, http_conn_t *client);
+typedef void(*http_server_req_handler_t)(http_server_t *server, http_conn_t *client);
 
 typedef struct {
     net_port_t port;

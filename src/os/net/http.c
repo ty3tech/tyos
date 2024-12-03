@@ -103,13 +103,40 @@ code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size)
 
 
 
-
-//======== HTTP_CLIENT ========//
-void http_client_init(http_client_t *self, bool async) {
+//======== HTTP_CONNECTION ========//
+void http_conn_init(http_conn_t *self, bool async) {
     http_req_init(&self->req);
     http_rsp_init(&self->rsp);
     self->impl = NULL;
     self->is_async = async;
+}
+
+void http_conn_reset(http_conn_t *self, bool clear_req) {
+    __http_rsp_reset(&self->rsp);
+    if (clear_req) {
+        __http_req_clear(&self->req);
+    } else {
+        __http_req_reset(&self->req);
+    }
+}
+
+void http_conn_dispose(http_conn_t *self) {
+    http_conn_reset(self, true);
+    url_dispose(&self->req.url);
+    http_headers_dispose(&self->req.headers);
+    http_headers_dispose(&self->rsp.headers);
+    bin_stream_dispose(&self->req.content, false);
+    bin_stream_dispose(&self->rsp.content, false);
+    self->impl = NULL;
+}
+
+
+
+
+
+//======== HTTP_CLIENT ========//
+void http_client_init(http_client_t *self, bool async) {
+    http_conn_init(&self->base, async);
 #if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_headers_received);
     event_init(&self->on_content_received);
@@ -121,16 +148,16 @@ void http_client_init(http_client_t *self, bool async) {
 }
 
 code_t http_client_send(http_client_t *self) {
-    self->req.state = HTTP_REQ_STATE_SENDING;
+    self->base.req.state = HTTP_REQ_STATE_SENDING;
     return hal_http_client_send(self);
 }
 
 code_t http_client_get(http_client_t *self, const char *url) {
-    if (self->req.state != HTTP_REQ_STATE_UNSENT) {
-        http_client_reset(self, true);
+    if (self->base.req.state != HTTP_REQ_STATE_UNSENT) {
+        http_conn_reset(&self->base, true);
     }
 
-    code_t result = url_parse(url, &self->req.url);
+    code_t result = url_parse(url, &self->base.req.url);
     if (result != CODE_SUCCESS) {
         return error(result, "failed to parse url: %s", url);
     }
@@ -142,29 +169,15 @@ void http_client_update(http_client_t *self) {
     hal_http_client_update(self);
 }
 
-void http_client_reset(http_client_t *self, bool clear_req) {
-    __http_rsp_reset(&self->rsp);
-    if (clear_req) {
-        __http_req_clear(&self->req);
-    } else {
-        __http_req_reset(&self->req);
-    }
-}
-
 code_t http_client_end_req(http_client_t *self, bool disconnect) {
-    http_client_reset(self, true);
-    return hal_http_client_end_req(self, disconnect);
+    code_t result = hal_http_client_end_req(self, disconnect);
+    http_conn_reset(&self->base, true);
+    return result;
 }
 
 void http_client_dispose(http_client_t *self) {
     try(hal_http_client_dispose(self));
-    http_client_reset(self, true);
-    url_dispose(&self->req.url);
-    http_headers_dispose(&self->req.headers);
-    http_headers_dispose(&self->rsp.headers);
-    bin_stream_dispose(&self->req.content, false);
-    bin_stream_dispose(&self->rsp.content, false);
-    self->impl = NULL;
+    http_conn_dispose(&self->base);
 }
 
 
@@ -542,7 +555,7 @@ code_t http_server_start(http_server_t *self) {
 }
 
 code_t http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
-    void(*handler)(http_server_t *server, http_client_t *client)) {
+    void(*handler)(http_server_t *server, http_conn_t *client)) {
     return hal_try(hal_http_server_reg_handler(self, method, path, handler));
 }
 

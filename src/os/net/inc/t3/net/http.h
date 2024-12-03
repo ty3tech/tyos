@@ -55,12 +55,18 @@ int url_print(url_t url, char **output);
 void url_dispose(void *impl);
 
 
+void http_conn_init(http_conn_t *self, bool async);
+void http_conn_reset(http_conn_t *self, bool clear_req);
+code_t http_conn_end_req(http_conn_t *self, bool disconnect);
+void http_conn_dispose(http_conn_t *self);
+
+
 #if OS_CAPS(NET_HTTP_CLIENT)
 void http_client_init(http_client_t *self, bool async);
 code_t http_client_send(http_client_t *self);
 code_t http_client_get(http_client_t *self, const char *uri);
 void http_client_update(http_client_t *self);
-void http_client_reset(http_client_t *self, bool clear_req);
+// void http_client_reset(http_client_t *self, bool clear_req);
 code_t http_client_end_req(http_client_t *self, bool disconnect);
 void http_client_dispose(http_client_t *self);
 #endif
@@ -70,7 +76,7 @@ void http_client_dispose(http_client_t *self);
 code_t http_server_init(http_server_t *self, http_server_config_t *config);
 code_t http_server_start(http_server_t *self);
 code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
-    void(*handler)(http_server_t *server, http_client_t *client));
+    http_server_req_handler_t handler);
 code_t http_server_stop(http_server_t *self);
 code_t http_server_update(http_server_t *self);
 code_t http_server_dispose(http_server_t *self);
