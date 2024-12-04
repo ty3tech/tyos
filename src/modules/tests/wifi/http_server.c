@@ -23,7 +23,7 @@ void init_http_server_test() {
     config.on_client_connect = __http_server_on_client_connect;
     config.on_client_disconnect = __http_server_on_client_disconnect;
     config.on_req = __http_server_on_req;
-    http_server_init(&__http_server, &config);
+    http_server_init(&__http_server, &wifi_client.ip_binding, &config);
 }
 
 void start_http_server_test() {

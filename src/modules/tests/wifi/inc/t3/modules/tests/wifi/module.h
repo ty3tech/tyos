@@ -26,7 +26,7 @@ extern wifi_module_t wifi_module;
 
 extern wifi_ap_scanner_t wifi_scanner;
 extern wifi_client_t wifi_client;
-extern id32_t restart_func_id;
+// extern id32_t restart_func_id;
 
 
 code_t wifi_init();

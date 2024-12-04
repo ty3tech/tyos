@@ -1,4 +1,3 @@
-#include "t3/net/core.h"
 #include "t3/net/http.h"
 #include "t3/core/events.h"
 #include "t3/core/log.h"
@@ -28,6 +27,7 @@ static void __http_req_reset(http_req_t *self) {
     bin_stream_dispose(&self->content, true);
     self->state = HTTP_REQ_STATE_UNSENT;
     self->error = HTTP_REQ_ERR_NONE;
+    self->content_len = 0;
 }
 
 static void __http_req_clear(http_req_t *self) {
@@ -68,6 +68,7 @@ static void __http_rsp_reset(http_rsp_t *self) {
     self->headers.count = 0;
     bin_stream_dispose(&self->content, true);
     self->status_code = 0;
+    self->content_len = 0;
 }
 
 void http_rsp_init(http_rsp_t *self) {
@@ -78,10 +79,11 @@ void http_rsp_init(http_rsp_t *self) {
 
 code_t http_rsp_init_content(http_rsp_t *self, len_t content_len) {
     bin_stream_dispose(&self->content, true);
-    bytes_t *data = bytes_alloc(content_len);
+    bytes_t *data = bytes_alloc(content_len + 1);
     if (data == NULL) {
         return error(CODE_ALLOC_FAIL, "failed to allocate content buffer");
     }
+    data->buf[content_len] = 0;
     // TODO: should we leave this DATABOUNDS_EXPAND just in case?
     bin_stream_change_buffers(&self->content, data->ibuf, NULL, DATABOUNDS_ERROR);
     return CODE_SUCCESS;
@@ -104,14 +106,20 @@ code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size)
 
 
 //======== HTTP_CONNECTION ========//
-void http_conn_init(http_conn_t *self, bool async) {
+void http_conn_init(http_conn_t *self, ipv4_binding_t *binding, bool async) {
+    http_conn_bind(self, binding);
     http_req_init(&self->req);
     http_rsp_init(&self->rsp);
     self->impl = NULL;
     self->is_async = async;
 }
 
+void http_conn_bind(http_conn_t *self, ipv4_binding_t *binding) {
+    ipv4_conn_init(&self->base, binding);
+}
+
 void http_conn_reset(http_conn_t *self, bool clear_req) {
+    ipv4_conn_disconnect(&self->base);
     __http_rsp_reset(&self->rsp);
     if (clear_req) {
         __http_req_clear(&self->req);
@@ -135,8 +143,8 @@ void http_conn_dispose(http_conn_t *self) {
 
 
 //======== HTTP_CLIENT ========//
-void http_client_init(http_client_t *self, bool async) {
-    http_conn_init(&self->base, async);
+void http_client_init(http_client_t *self, ipv4_binding_t *binding, bool async) {
+    http_conn_init(&self->base, binding, async);
 #if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_headers_received);
     event_init(&self->on_content_received);
@@ -153,6 +161,11 @@ code_t http_client_send(http_client_t *self) {
 }
 
 code_t http_client_get(http_client_t *self, const char *url) {
+    if (self->base.req.state > HTTP_REQ_STATE_UNSENT &&
+        self->base.req.state < HTTP_REQ_STATE_COMPLETED) {
+        return error(CODE_INVALID_STATE, "http request already in progress");
+    }
+
     if (self->base.req.state != HTTP_REQ_STATE_UNSENT) {
         http_conn_reset(&self->base, true);
     }
@@ -184,6 +197,8 @@ void http_client_dispose(http_client_t *self) {
 
 
 //======== URL ========//
+#define URL_PATH_ROOT "/"
+
 void url_init(url_t *url) {
     url->scheme = NET_SCHEME_HTTP;
     url->host = NULL;
@@ -199,7 +214,9 @@ void url_dispose(void *impl) {
     }
     url_t *url = (url_t *)impl;
     mem->try_free(url->host);
-    mem->try_free(url->path);
+    if (url->path != NULL && !strncmp(url->path, URL_PATH_ROOT, 2)) {
+        mem->try_free(url->path);
+    }
     mem->try_free(url->query);
     mem->try_free(url->fragment);
     url->host = NULL;
@@ -213,25 +230,25 @@ void url_dispose(void *impl) {
 static char *__url_buf = NULL;
 static len_t __url_buf_len = 0;
 
-int url_print(url_t url, char **output) {
+int url_print(url_t *url, char **output) {
     // TODO: should we just store this on the url when it's parsed?
     if (__url_buf == NULL) {
-        __url_buf = mem->alloc(256);
-        __url_buf_len = 256;
+        __url_buf = mem->alloc(URL_BUFFER_START_SIZE);
+        __url_buf_len = URL_BUFFER_START_SIZE;
     }
-    char *scheme = url.scheme == NET_SCHEME_HTTP ? "http" : "https";
-    char *query = url.query != NULL && strlen(url.query) > 0 ? "?" : "";
-    char *fragment = url.fragment != NULL && strlen(url.fragment) > 0 ? "#" : "";
+    char *scheme = url->scheme == NET_SCHEME_HTTP ? "http" : "https";
+    char *query = url->query != NULL && strlen(url->query) > 0 ? "?" : "";
+    char *fragment = url->fragment != NULL && strlen(url->fragment) > 0 ? "#" : "";
 
     int req = snprintf(__url_buf, __url_buf_len, "%s://%s:%u%s%s%s",
-        scheme, url.host, url.port, url.path, query, fragment);
+        scheme, url->host, url->port, url->path, query, fragment);
 
     if (req > __url_buf_len) {
         __url_buf = mem->realloc0(__url_buf, maxu32(req + 1, __url_buf_len * 2));
         __url_buf_len = req;
 
         req = snprintf(__url_buf, __url_buf_len, "%s://%s:%u%s%s%s",
-            scheme, url.host, url.port, url.path, query, fragment);
+            scheme, url->host, url->port, url->path, query, fragment);
 
         if (req > __url_buf_len) {
             error(CODE_OVERFLOW, "failed to print url, buffer too small");
@@ -244,41 +261,46 @@ int url_print(url_t url, char **output) {
     return req;
 }
 
+
 code_t url_parse(const char *url, url_t *result) {
     url_dispose(result);
 
+    const char *host_start = NULL;
     const char *scheme_end = strchr(url, ':');
     if (scheme_end == NULL) {
-        return error(CODE_PARSE_FAIL, "failed to parse url scheme");
-    }
-
-    if (strncmp(url, "http", scheme_end - url) == 0) {
-        result->scheme = NET_SCHEME_HTTP;
-    } else if (strncmp(url, "https", scheme_end - url) == 0) {
-        result->scheme = NET_SCHEME_HTTPS;
+        warn("url_parse: failed to parse scheme");
+        result->scheme = NET_SCHEME_UNKNOWN;
+        host_start = url;
     } else {
-        return error(CODE_PARSE_FAIL, "unsupported url scheme");
+        if (strncmp(url, "http", scheme_end - url) == 0) {
+            result->scheme = NET_SCHEME_HTTP;
+        } else if (strncmp(url, "https", scheme_end - url) == 0) {
+            result->scheme = NET_SCHEME_HTTPS;
+        } else {
+            return error(CODE_PARSE_FAIL, "unsupported url scheme");
+        }
+
+        host_start = scheme_end + 3;
     }
 
-    const char *host_start = scheme_end + 3;
     const char *host_end = strchr(host_start, '/');
     if (host_end == NULL) {
         host_end = strchr(host_start, '\0');
-        
-        if (host_end <= host_start) {
-            return error(CODE_PARSE_FAIL, "failed to parse url host");
-        }
-    } else {
-        result->host = strndup(host_start, host_end - host_start);
     }
-
-    const char *port_start = strchr(host_start, ':');
-    if (port_start != NULL && port_start < host_end) {
-        result->port = atoi(port_start + 1);
-        result->host = strndup(host_start, port_start - host_start);
+    if (host_end <= host_start) {
+        warn("url_parse: failed to parse host");
+        result->host = NULL;
+        result->port = net_port_for_scheme(result->scheme);
     } else {
-        result->port = result->scheme == NET_SCHEME_HTTP ? 80 : 443;
         result->host = strndup(host_start, host_end - host_start);
+        const char *port_start = strchr(host_start, ':');
+        if (port_start != NULL && port_start < host_end) {
+            result->port = atoi(port_start + 1);
+            result->host = strndup(host_start, port_start - host_start);
+        } else {
+            result->port = net_port_for_scheme(result->scheme);
+            result->host = strndup(host_start, host_end - host_start);
+        }
     }
 
     const char *path_start = host_end;
@@ -292,11 +314,15 @@ code_t url_parse(const char *url, url_t *result) {
         result->path = strndup(path_start, fragment_start - path_start);
         result->fragment = strndup(fragment_start + 1, strlen(fragment_start + 1));
     } else {
-        result->path = strndup(path_start, strlen(path_start));
+        if (path_start <= host_end) {
+            result->path = URL_PATH_ROOT;
+        } else {
+            result->path = strndup(path_start, strlen(path_start));
+        }
     }
 
     if (strempty(result->path)) {
-        result->path = "/"; // strdup("/");
+        result->path = URL_PATH_ROOT;
     }
 
     return CODE_SUCCESS;
@@ -308,7 +334,6 @@ code_t url_parse(const char *url, url_t *result) {
 
 //======== HTTP_HEADERS ========//
 static len_t __total_header_size = 48;
-static len_t __total_header_keys = 1;
 static len_t __total_header_count = 1;
 
 static len_t __avg_header_size() {
@@ -519,8 +544,11 @@ char *http_headers_print(http_headers_t *self) {
 
 
 /******** HTTP_SERVER *********/
-code_t http_server_init(http_server_t *self, http_server_config_t *config) {
+code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_server_config_t *config) {
     self->state = HTTP_SERVER_STATE_UNINITIALIZED;
+    self->binding = binding;
+    self->port = config->port;
+    self->scheme = config->scheme;
     event_init(&self->on_connected);
     event_init(&self->on_disconnected);
     event_init(&self->on_failure);

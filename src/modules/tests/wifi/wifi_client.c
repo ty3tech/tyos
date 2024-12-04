@@ -7,6 +7,7 @@
 
 wifi_client_t wifi_client = {0};
 len_t __wifi_connect_retry_count = 0;
+id32_t __reconnect_func_id = 0;
 
 
 static void *__wifi_client_connected(event_t *event, void *sender, void *args, void *state) {
@@ -58,7 +59,7 @@ static void *__wifi_client_reconnect(event_t *event, void *sender, void *args, v
         if (__wifi_connect_retry_count >= WIFI_CONNECT_RETRY_ATTEMPTS) {
             error(CODE_NETWORK_ERROR, "failed to connect to wifi after %u attempts, restarting in 5 seconds", WIFI_CONNECT_RETRY_ATTEMPTS);
             __wifi_connect_retry_count = 0;
-            os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, wifi_client_test_connect, NULL);
+            __reconnect_func_id = os_rereg_timed_func(__reconnect_func_id, to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, wifi_client_test_connect, NULL);
         } else {
             __wifi_connect_retry_count++;
             error(CODE_NETWORK_ERROR, "failed to connect to wifi %u times, retrying...", __wifi_connect_retry_count);

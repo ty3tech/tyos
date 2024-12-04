@@ -526,16 +526,18 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
 #endif
         return;
     } else if (log->state->status != LOG_WRITER_STATUS_IDLE) {
-        log_entry_t *entry = pool_take(&__log_entry_pool);
-        entry->severity = severity;
-        entry->code = code;
-        entry->msg = msg;
-        // TODO: can we actually copy the valist? or do we need to pass it as a pointer?
-        // or do something much more complicated...
-        // this is likely to fail if ever reached
-        // since whatever valist points to on the stack will be gone by the time it's used
-        va_copy(entry->valist, valist);
-        queue_enqueue(&log->state->queue, entry);
+        // TODO: queue log entries if already writing... this is too treacherous, needs to be rethought
+        // and completely bulletproof so we don't have concurrency issues, deadlocks, stack overflows, etc.
+        // log_entry_t *entry = pool_take(&__log_entry_pool);
+        // entry->severity = severity;
+        // entry->code = code;
+        // entry->msg = msg;
+        // // TODO: can we actually copy the valist? or do we need to pass it as a pointer?
+        // // or do something much more complicated...
+        // // this is likely to fail if ever reached
+        // // since whatever valist points to on the stack will be gone by the time it's used
+        // va_copy(entry->valist, valist);
+        // queue_enqueue(&log->state->queue, entry);
         return;
     } else {
         log->state->status = LOG_WRITER_STATUS_WRITING;

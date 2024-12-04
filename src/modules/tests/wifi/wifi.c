@@ -10,7 +10,7 @@
 
 
 
-id32_t restart_func_id = 0;
+// id32_t restart_func_id = 0;
 
 
 //======== MODULE ========//

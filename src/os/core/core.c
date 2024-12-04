@@ -87,38 +87,29 @@ code_t strla(str_t *self, char_t *text, str_len_t len) {
 }
 
 str_t strl(char_t *text, str_len_t len, bool copy_text) {
-    if (text == NULL) {
-        return (str_t){0};
-    }
+    str_t result = STR_EMPTY;
+    if (text != NULL) {
+        char_t *null_term = NULL;
+        null_term = memchr(text, '\0', len);
+        str_len_t actual_len = (null_term == NULL) ? len : null_term - text;
 
-    str_t result = {0};
-
-    char_t *null_term = memchr(text, '\0', TEXT_LEN);
-
-    if (copy_text) {
-        result.text = mem->alloc(len + 1);
-        strlcpy(result.text, text, len);
-        if (null_term == NULL) {
-            result.text[len] = '\0';
+        if (copy_text) {
+            result.text = mem->alloc(actual_len + 1);
+            null_term = memcpy(result.text, text, actual_len);
+            result.was_allocated = true;
+        } else {
+            result.text = text;
+            result.was_allocated = false;
         }
-        result.was_allocated = true;
+
+        if (null_term == NULL) {
+            // string was not null terminated, or longer than len. terminate what we have
+            result.text[actual_len] = '\0';
+        }
         result.null_term = true;
-    } else {
-        result.text = text;
-        result.was_allocated = false;
-        result.null_term = null_term != NULL;
+        result.len = actual_len;
     }
-
-    result.len = len;
-
     return result;
-
-    // code_t code = strla(&result, text, len);
-    // if (code != CODE_SUCCESS) {
-    //     return (str_t){0};
-    // } else {
-    //     return result;
-    // }
 }
 
 code_t stra(str_t *self, char_t *text) {
@@ -209,7 +200,7 @@ str_t str(char_t *text, bool copy_text) {
 }
 
 bool strempty(char_t *str) {
-    return str == NULL || str[0] == '\0';
+    return str == NULL || strnlen(str, 1) == 0 || str[0] == '\0';
 }
 
 len_t strsize(char_t *str) {

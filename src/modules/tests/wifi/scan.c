@@ -7,6 +7,7 @@
 static wifi_ap_scanner_t __wifi_scanner;
 wifi_ap_array_t *__last_results = NULL;
 static bool __new_result = false;
+static id32_t __restart_func_id = 0;
 
 //======== WIFI_SCANNER/CLIENT ========//
 
@@ -53,12 +54,12 @@ static void __handle_scan_results(wifi_ap_scanner_t *scanner, wifi_ap_array_t *r
 
         if (!SUCCESS) {
             if (__wifi_scanner.state == WIFI_AP_SCAN_STATE_IDLE) {
-                restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, start_wifi_scan, &__wifi_scanner);
+                __restart_func_id = os_rereg_timed_func(__restart_func_id, to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, start_wifi_scan, &__wifi_scanner);
             }
         }
     }
 #else
-    restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, start_wifi_scan, &__wifi_scanner);
+    __restart_func_id = os_rereg_timed_func(__restart_func_id, to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, start_wifi_scan, &__wifi_scanner);
 #endif
 }
 
@@ -85,7 +86,7 @@ static void __on_wifi_scan_finished(wifi_ap_scanner_t *scanner) {
     if (wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTED ||
         wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTING) {
         debug("scan finished, restarting in 5 seconds");
-        os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, start_wifi_scan, &__wifi_scanner);
+        __restart_func_id = os_rereg_timed_func(to_ticks(__restart_func_id, TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, start_wifi_scan, &__wifi_scanner);
     }
 }
 
@@ -104,7 +105,7 @@ void start_wifi_scan(void *state) {
 #endif
     if (result != CODE_SUCCESS) {
         error(result, "failed to start wifi scan");
-        os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, start_wifi_scan, &__wifi_scanner);
+        __restart_func_id = os_rereg_timed_func(__restart_func_id, to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, start_wifi_scan, &__wifi_scanner);
     }
 }
 

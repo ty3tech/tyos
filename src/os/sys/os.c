@@ -424,15 +424,16 @@ static void __process_queued_events() {
 // can we at least make them more efficient? maybe use a queue or pool or something?
 
 static idgen_t __timed_func_idgen = IDGEN_INIT;
+typedef void (*timed_func_handler_t)(void *state);
 
+// TODO: should we use a pool for these? seems like a good candidate
+// TODO: should we use a linklist for these? seems like a good candidate. i think it was
+// created before linklist existed
+// TODO: can we merge frame_func and timed_func? the answer is yes.
 typedef struct __timed_func {
     id32_t id;
     void (*func)(void *state);
-    union {
-        // TODO: can we merge frame_func and timed_func? the answer is yes.
-        ticks_t target_ticks;
-        frame_t target_frame;
-    };
+    ticks_t target_ticks;
     ticks_t repeat;
     void *state;
     struct __timed_func *next;
@@ -462,12 +463,28 @@ static void __place_timed_func(timed_func_t *func) {
     }
 }
 
-static bool __remove_timed_func(timed_func_t *func) {
+static timed_func_t *__find_timed_func(id32_t func_id) {
     timed_func_t *tf = __timed_funcs;
     timed_func_t *prev = NULL;
 
     while (tf != NULL) {
-        if (tf->id == func->id) {
+        if (tf->id == func_id) {
+            return tf;
+        } else {
+            prev = tf;
+            tf = tf->next;
+        }
+    }
+
+    return NULL;
+}
+
+static bool __remove_timed_func(id32_t func_id) {
+    timed_func_t *tf = __timed_funcs;
+    timed_func_t *prev = NULL;
+
+    while (tf != NULL) {
+        if (tf->id == func_id) {
             if (prev == NULL) {
                 __timed_funcs = tf->next;
             } else {
@@ -494,11 +511,36 @@ len_t os_clear_timed_funcs() {
         func = next;
         count++;
     }
+    __timed_funcs = NULL;
+
     return count;
+}
+
+id32_t os_rereg_timed_func(id32_t id, ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {
+    if (id > 0) {
+        if (__exec_func == NULL || __exec_func->id != id) {
+            timed_func_t *tf = __find_timed_func(id);
+            if (tf != NULL) {
+                return id;
+            }
+        }
+    }
+    return os_reg_timed_func(target_ticks, repeat, func, state);
+
+    // if (id == 0 || (__exec_func == NULL || __exec_func->id != id) || __find_timed_func(id) == NULL) {
+    //     return os_reg_timed_func(target_ticks, repeat, func, state);
+    // } else {
+    //     return id;
+    // }
 }
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {
     timed_func_t *tf = mem->alloc(sizeof(timed_func_t));
+    if (tf == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to allocate memory for timed_func");
+        return 0;
+    }
+    
     tf->id = idgen_next(&__timed_func_idgen);
     tf->func = func;
     tf->target_ticks = sys.clk.ticks + target_ticks;
@@ -524,7 +566,7 @@ code_t os_stop_timed_func(id32_t func_id) {
 
     while (tf != NULL) {
         if (tf->id == func_id) {
-            if (!__remove_timed_func(tf)) {
+            if (!__remove_timed_func(tf->id)) {
                 warn("timed function with id %u not removed", tf->id);
             }
 
@@ -539,29 +581,40 @@ code_t os_stop_timed_func(id32_t func_id) {
 }
 
 static void __exec_timed_funcs(frame_t frame) {
+    timed_func_t *prev = NULL;
     timed_func_t *tf = __timed_funcs;
 
     while (tf != NULL) {
         if (tf->target_ticks <= sys.clk.ticks) {
             debug("executing timed_func %u", tf->id);
             __exec_func = tf;
+            timed_func_handler_t func = __exec_func->func;
+            void *state = __exec_func->state;
             tf = __exec_func->next;
-            __exec_func->func(__exec_func->state);
 
             if (__exec_func->repeat > 0) {
                 __exec_func->target_ticks += __exec_func->repeat;
 
-                __remove_timed_func(__exec_func);
+                __remove_timed_func(__exec_func->id);
                 __place_timed_func(__exec_func);
             } else {
-                __remove_timed_func(__exec_func);
+                __remove_timed_func(__exec_func->id);
 
                 mem->free(__exec_func);
             }
 
             __exec_func = NULL;
+
+            func(state);
         } else {
+            prev = tf;
             tf = tf->next;
+
+            if (tf == prev) {
+                error(CODE_INVALID_STATE, "timed function list has a circular reference, func_id=%u", tf->id);
+                tf->next = NULL;
+                break;
+            }
         }
     }
 }
@@ -569,6 +622,7 @@ static void __exec_timed_funcs(frame_t frame) {
 
 
 //======== FRAME_FUNCS ========//
+// TODO: can we merge frame_func and timed_func? the answer is yes.
 typedef struct __frame_func {
     void (*func)(void *state);
     frame_t target_frame;

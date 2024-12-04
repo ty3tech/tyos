@@ -65,6 +65,7 @@ void os_switch_context(inst_num_t core_num);
 code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_handler_t dispose_callback);
 
 id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state);
+id32_t os_rereg_timed_func(id32_t id, ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state);
 code_t os_stop_timed_func(id32_t func_id);
 len_t os_clear_timed_funcs();
 

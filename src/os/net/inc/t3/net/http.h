@@ -1,12 +1,13 @@
 #pragma once
 
-#include "t3/net/core.h"
 
+#include "t3/net/ip.h"
 
 
 #if OS_CAPS(NET_HTTP)
 
 
+#define URL_BUFFER_START_SIZE 256
 #define HTTP_BUFFER_START_SIZE 512
 
 
@@ -51,18 +52,19 @@ code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size)
 
 void url_init(url_t *url);
 code_t url_parse(const char *url, url_t *result);
-int url_print(url_t url, char **output);
+int url_print(url_t *url, char **output);
 void url_dispose(void *impl);
 
 
-void http_conn_init(http_conn_t *self, bool async);
+void http_conn_init(http_conn_t *self, ipv4_binding_t *binding, bool async);
+void http_conn_bind(http_conn_t *self, ipv4_binding_t *binding);
 void http_conn_reset(http_conn_t *self, bool clear_req);
 code_t http_conn_end_req(http_conn_t *self, bool disconnect);
 void http_conn_dispose(http_conn_t *self);
 
 
 #if OS_CAPS(NET_HTTP_CLIENT)
-void http_client_init(http_client_t *self, bool async);
+void http_client_init(http_client_t *self, ipv4_binding_t *binding, bool async);
 code_t http_client_send(http_client_t *self);
 code_t http_client_get(http_client_t *self, const char *uri);
 void http_client_update(http_client_t *self);
@@ -73,7 +75,7 @@ void http_client_dispose(http_client_t *self);
 
 
 #if OS_CAPS(NET_HTTP_SERVER)
-code_t http_server_init(http_server_t *self, http_server_config_t *config);
+code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_server_config_t *config);
 code_t http_server_start(http_server_t *self);
 code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
     http_server_req_handler_t handler);

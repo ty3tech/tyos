@@ -48,8 +48,6 @@ list(APPEND COMPONENTS
     app_trace
     spi_flash
     nvs_flash
-    esp_http_client
-    esp_http_server
     esp_driver_gptimer
     esp_timer
     esp_event
@@ -57,7 +55,9 @@ list(APPEND COMPONENTS
 
 
 add_req_dependency(HAL_WIFI esp_wifi)
-
+add_req_dependency(OS_NET_TCP tcp_transport)
+add_req_dependency(OS_NET_HTTP_CLIENT esp_http_client)
+add_req_dependency(OS_NET_HTTP_SERVER esp_http_server)
 
 message("T3_ESP32 REQUIRED COMPONENTS: ${COMPONENTS}")
 

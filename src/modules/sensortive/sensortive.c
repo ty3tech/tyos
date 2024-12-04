@@ -16,7 +16,7 @@ static void __start_wifi_scan(void *state);
 
 static wifi_ap_scanner_t __wifi_scanner;
 static wifi_client_t __wifi_client;
-static tcp_conn_t __conn;
+static tcp_client_t __conn;
 static http_client_t __http_client;
 wifi_access_point_t __last_result;
 static bool __new_result = false;
@@ -145,8 +145,8 @@ static void *__wifi_client_reconnect(event_t *event, void *sender, void *args) {
 
 //======== TCP_CONNECTION ========//
 static void __start_tcp_connection(void *state) {
-    tcp_conn_t *conn = state;
-    code_t result = tcp_conn_connect(&__conn);
+    tcp_client_t *conn = state;
+    code_t result = tcp_client_connect(&__conn);
 
     if (result != CODE_SUCCESS) {
         error(result, "failed to connect to remote host");
@@ -155,20 +155,20 @@ static void __start_tcp_connection(void *state) {
 }
 
 static void *__tcp_conn_state_changed(event_t *event, void *sender, void *args) {
-    tcp_conn_t *conn = sender;
-    tcp_conn_state_t prev_state = *(tcp_conn_state_t*)args;
+    tcp_client_t *conn = sender;
+    ip_conn_state_t prev_state = *(ip_conn_state_t*)args;
     debug("tcp connection state changed from %i to %i", prev_state, conn->state);
 
-    if (conn->state == TCP_CONN_STATE_DISCONNECTED) {
+    if (conn->state == IP_CONN_STATE_DISCONNECTED) {
         __restart_func_id = os_reg_timed_func(to_ticks(TIMED_FUNC_DELAY_SEC, TIME_PREC_S), 0, __start_tcp_connection, conn);
     }
 }
 
 static void *__tcp_conn_connected(event_t *event, void *sender, void *args) {
-    tcp_conn_t *conn = sender;
+    tcp_client_t *conn = sender;
     debug("tcp connection established!");
 
-    tcp_conn_disconnect(conn);
+    tcp_client_disconnect(conn);
 }
 
 
@@ -211,7 +211,7 @@ code_t sensortive_init() {
     event_subscribe(&__wifi_client.on_failure, __wifi_client_reconnect);
 
 
-    tcp_conn_init(&__conn);
+    tcp_client_init(&__conn);
     event_subscribe(&__conn.on_state_changed, __tcp_conn_state_changed);
     event_subscribe(&__conn.on_connected, __tcp_conn_connected);
 
@@ -272,8 +272,8 @@ code_t sensortive_update() {
         wifi_client_update(&__wifi_client);
     }
 
-    if (__conn.state > TCP_CONN_STATE_DISCONNECTED) {
-        tcp_conn_update(&__conn);
+    if (__conn.state > IP_CONN_STATE_DISCONNECTED) {
+        tcp_client_update(&__conn);
     }
 
     if (__http_client.req.state > HTTP_REQ_STATE_UNSENT) {

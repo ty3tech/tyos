@@ -1,6 +1,6 @@
 #pragma once
 
-#include "t3/net/core.h"
+
 #include "t3/net/tcp.h"
 #include "t3/core/events.h"
 

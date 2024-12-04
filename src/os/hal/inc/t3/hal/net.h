@@ -17,10 +17,12 @@
 #endif
 
 #define IP4ADDR_STRLEN_MAX 16
+#define IP_ADDR_EMPTY 0
 
-//======== WIFI_GENERAL =========//
-typedef unsigned short net_port_t;
-typedef unsigned int ipv4_addr_t;
+
+//======== IP/NET_GENERAL =========//
+typedef uint16_t net_port_t;
+typedef uint32_t ipv4_addr_t;
 typedef char ipv4_addr_str_t[IP4ADDR_STRLEN_MAX];
 typedef uint8_t mac_addr_t[6];
 typedef uint8_t wifi_channel_t;
@@ -32,8 +34,71 @@ typedef struct {
     mac_addr_t mac;
 } ipv4_binding_t;
 
-#define IP_ADDR_EMPTY 0
+typedef enum {
+    IP_CONN_STATE_DISCONNECTED = 0,
+    IP_CONN_STATE_CONNECTING = 1,
+    IP_CONN_STATE_CONNECTED = 2,
+    IP_CONN_STATE_DISCONNECTING = 3,
+} ip_conn_state_t;
 
+typedef struct {
+    ipv4_binding_t *local_binding;
+    net_port_t local_port;
+    ipv4_addr_t remote_addr;
+    net_port_t remote_port;
+    ip_conn_state_t state;
+} ipv4_conn_t;
+
+
+
+
+//======== TCP =========//
+#if OS_CAPS(NET_TCP)
+
+
+
+typedef struct {
+    time_base_t connect_timeout_ms;
+} tcp_client_config_t;
+
+typedef struct {
+    tcp_client_config_t config;
+    ipv4_addr_t local_addr;
+    net_port_t local_port;
+    str_t ip_or_hostname;
+    ipv4_addr_t remote_addr;
+    net_port_t remote_port;
+    ip_conn_state_t state;
+    ticks_t state_time;
+    bytes_t buf;
+#if OS_CAPS(CORE_EVENTS)
+    event_t on_connected;
+    event_t on_disconnected;
+    event_t on_state_changed;
+    event_t on_sent;
+    event_t on_received;
+    event_t on_polled;
+    event_t on_error;
+    stream_t stream;
+#endif
+    void *impl;
+} tcp_client_t; 
+// TODO: rename to tcp_client, use tcp_conn as a struct for the connection info itself
+// to be used elsewhere i.e. in a tcp_server_t, http_client, etc.
+
+extern code_t hal_tcp_client_init(tcp_client_t *self);
+extern code_t hal_tcp_client_connect(tcp_client_t *conn);
+extern code_t hal_tcp_client_send(tcp_client_t *conn, void *buf, len_t len);
+extern code_t hal_tcp_client_disconnect(tcp_client_t *conn);
+extern code_t hal_tcp_client_update(tcp_client_t *conn);
+
+#endif
+
+
+
+
+
+//======== WIFI_GENERAL =========//
 typedef enum {
     WIFI_UPDATE_MODE_IRQ = 0,
     WIFI_UPDATE_MODE_POLL = 1,
@@ -85,8 +150,9 @@ typedef struct {
 
 
 
-#if OS_CAPS(NET_WIFI_SCAN)
 //======== WIFI_SCANNER =========//
+#if OS_CAPS(NET_WIFI_SCAN)
+
 typedef enum {
     // WIFI_AP_SCAN_STATE_UNINITIALIZED = 0,
     WIFI_AP_SCAN_STATE_IDLE = 0,
@@ -133,55 +199,10 @@ extern code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner);
 
 
 
-#if OS_CAPS(NET_TCP)
-//======== TCP =========//
-typedef enum {
-    TCP_CONN_STATE_DISCONNECTED = 0,
-    TCP_CONN_STATE_CONNECTING = 1,
-    TCP_CONN_STATE_CONNECTED = 2,
-    TCP_CONN_STATE_DISCONNECTING = 3,
-} tcp_conn_state_t;
 
-typedef struct {
-    time_base_t connect_timeout_ms;
-} tcp_conn_config_t;
-
-typedef struct {
-    tcp_conn_config_t config;
-    ipv4_addr_t local_addr;
-    net_port_t local_port;
-    str_t ip_or_hostname;
-    ipv4_addr_t remote_addr;
-    net_port_t remote_port;
-    tcp_conn_state_t state;
-    ticks_t state_time;
-    bytes_t buf;
-#if OS_CAPS(CORE_EVENTS)
-    event_t on_connected;
-    event_t on_disconnected;
-    event_t on_state_changed;
-    event_t on_sent;
-    event_t on_received;
-    event_t on_polled;
-    event_t on_error;
-    stream_t stream;
-#endif
-    void *impl;
-} tcp_conn_t; 
-// TODO: rename to tcp_client, use tcp_conn as a struct for the connection info itself
-// to be used elsewhere i.e. in a tcp_server_t, http_client, etc.
-
-extern code_t hal_tcp_conn_init(tcp_conn_t *self);
-extern code_t hal_tcp_conn_connect(tcp_conn_t *conn);
-extern code_t hal_tcp_conn_send(tcp_conn_t *conn, void *buf, len_t len);
-extern code_t hal_tcp_conn_disconnect(tcp_conn_t *conn);
-extern code_t hal_tcp_conn_update(tcp_conn_t *conn);
-#endif
-
-
-
-#if OS_CAPS(NET_WIFI_CLIENT)
 //======== WIFI_CLIENT =========//
+#if OS_CAPS(NET_WIFI_CLIENT)
+
 #ifndef HTTP_CLIENT_CUSTOM_DATA
 #define HTTP_CLIENT_CUSTOM_DATA
 #endif
@@ -230,6 +251,7 @@ extern code_t hal_wifi_client_dispose(wifi_client_t *client);
 typedef enum {
     NET_SCHEME_HTTP = 0,
     NET_SCHEME_HTTPS = 1,
+    NET_SCHEME_UNKNOWN = 2,
 } net_scheme_t;
 
 typedef enum {
@@ -317,34 +339,37 @@ typedef struct {
     len_t size;
 } http_headers_t;
 
-typedef struct {
-    http_headers_t headers;
-    http_req_method_t method;
-    url_t url;
-    // TODO: move some fields over to http_response?
-    stream_t content;
-    http_req_state_t state;
-    http_req_err_t error;
-} http_req_t;
-
 // TODO: base class for http request/response? unnecessary?
 typedef struct {
     http_headers_t headers;
     stream_t content;
+    len_t content_len;
 } http_msg_t;
 
 typedef struct {
+    // http_msg_t base;
     http_headers_t headers;
     stream_t content;
+    len_t content_len;
+    http_req_err_t error;
+    http_req_method_t method;
+    url_t url;
+    http_req_state_t state;
+} http_req_t;
+
+typedef struct {
+    // http_msg_t base;
+    stream_t content;
+    http_headers_t headers;
     len_t content_len;
     http_response_code_t status_code;
 } http_rsp_t;
 
 typedef struct {
+    ipv4_conn_t base;
     http_req_t req;
     http_rsp_t rsp;
     bool is_async;
-    bool is_connected;
     void *impl;
 } http_conn_t;
 
@@ -387,6 +412,9 @@ typedef enum {
 
 
 typedef struct {
+    ipv4_binding_t *binding;
+    net_port_t port;
+    net_scheme_t scheme;
     event_t on_connected;
     event_t on_disconnected;
     event_t on_failure;
@@ -400,6 +428,7 @@ typedef void(*http_server_req_handler_t)(http_server_t *server, http_conn_t *cli
 
 typedef struct {
     net_port_t port;
+    net_scheme_t scheme;
     uint16_t max_connections;
     uint16_t recv_timeout;
     uint16_t send_timeout;

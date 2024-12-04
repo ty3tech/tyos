@@ -1,6 +1,7 @@
-#include "t3/net/core.h"
-#include "t3/core/log.h"
+#include "t3/net/ip.h"
 #include <ctype.h>
+#include "t3/core/log.h"
+
 
 
 #if OS_CAPS(NET_IP)
@@ -21,9 +22,9 @@
 #define ip4_addr_set_u32(dest_ipaddr, src_u32) ((dest_ipaddr)->addr = (src_u32))
 
 #define PP_HTONL(x) ((((x) & (unsigned)0x000000ffUL) << 24) | \
-                     (((x) & (unsigned)0x0000ff00UL) <<  8) | \
-                     (((x) & (unsigned)0x00ff0000UL) >>  8) | \
-                     (((x) & (unsigned)0xff000000UL) >> 24))
+                    (((x) & (unsigned)0x0000ff00UL) <<  8) | \
+                    (((x) & (unsigned)0x00ff0000UL) >>  8) | \
+                    (((x) & (unsigned)0xff000000UL) >> 24))
 
 #if !defined(ip_htonl)
 /**
@@ -34,17 +35,17 @@
  */
 unsigned ip_htonl(unsigned n)
 {
-  return PP_HTONL(n);
+    return PP_HTONL(n);
 }
 #endif /* lwip_htonl */
 
 
 __attribute__((weak)) code_t ip_addr_parse(str_t ip_str, unsigned *addr) {
-  unsigned int val;
-  unsigned char base;
-  char c;
-  unsigned int parts[4];
-  unsigned int *pp = parts;
+    unsigned int val;
+    unsigned char base;
+    char c;
+    unsigned int parts[4];
+    unsigned int *pp = parts;
 
     const char *cp = ip_str.text;
   c = *cp;
@@ -156,14 +157,63 @@ __attribute__((weak)) code_t ip_addr_parse(str_t ip_str, unsigned *addr) {
 
 static ipv4_addr_str_t __ip_addr_print_buf;
 
-char *ip_addr_print(ipv4_addr_t addr) {
-    ip_addr_print_to(addr, __ip_addr_print_buf);
+char *ip_addr_print(ipv4_addr_t *addr) {
+    ip_addr_print_to(addr, &__ip_addr_print_buf);
     return __ip_addr_print_buf;
 }
 
-int ip_addr_print_to(ipv4_addr_t addr, ipv4_addr_str_t str) {
+int ip_addr_print_to(ipv4_addr_t *addr, ipv4_addr_str_t *str) {
     unsigned char *bytes = (unsigned char *)&addr;
-    return snprintf(str, IP4ADDR_STRLEN_MAX, "%u.%u.%u.%u", bytes[0], bytes[1], bytes[2], bytes[3]);
+    return snprintf(*str, IP4ADDR_STRLEN_MAX, "%u.%u.%u.%u", bytes[0], bytes[1], bytes[2], bytes[3]);
+}
+
+
+
+void ipv4_conn_init(ipv4_conn_t *self, ipv4_binding_t *local_binding) {
+    self->local_binding = local_binding;
+    self->local_port = 0;
+    self->remote_addr = 0;
+    self->remote_port = 0;
+    self->state = IP_CONN_STATE_DISCONNECTED;
+}
+
+void ipv4_conn_connect_to(ipv4_conn_t *self, net_port_t local_port, ipv4_addr_t remote_addr, net_port_t remote_port) {
+    self->local_port = local_port;
+    self->remote_addr = remote_addr;
+    self->remote_port = remote_port;
+    self->state = IP_CONN_STATE_CONNECTED;
+}
+
+void ipv4_conn_disconnect(ipv4_conn_t *self) {
+    self->local_port = 0;
+    self->remote_addr = 0;
+    self->remote_port = 0;
+    self->state = IP_CONN_STATE_DISCONNECTED;
+}
+
+bool ipv4_conn_is_connected(ipv4_conn_t *self) {
+    if (self->state == IP_CONN_STATE_CONNECTED) {
+        if (self->local_port > 0 && self->remote_addr > 0 && self->remote_port > 0) {
+            return true;
+        } else {
+            error(CODE_INVALID_STATE, "ipv4_conn_is_connected: connection state is CONNECTED, but no remote connection settings are set");
+            self->state = IP_CONN_STATE_DISCONNECTED;
+            return false;
+        }
+    } else {
+        return false;
+    }
+}
+
+net_port_t net_port_for_scheme(net_scheme_t scheme) {
+    switch (scheme) {
+        case NET_SCHEME_HTTP:
+            return 80;
+        case NET_SCHEME_HTTPS:
+            return 443;
+        default:
+            return 0;
+    }
 }
 
 #endif

@@ -147,7 +147,11 @@
 			"stdio.h": "c",
 			"thread": "c",
 			"fstream": "c",
-			"cli.h": "c"
+			"cli.h": "c",
+			"esp_transport.h": "c",
+			"esp_transport_tcp.h": "c",
+			"ctype.h": "c",
+			"ip.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

@@ -6,11 +6,14 @@
 #include "esp_wifi.h"
 #include "esp_http_client.h"
 #include "esp_http_server.h"
+#include "esp_transport.h"
+#include "esp_transport_tcp.h"
 #include "esp_event.h"
 #include "lwip/sockets.h"
 #include "lwip/sys.h"
 #include "t3/sys/os.h"
 #include "t3/hal/net.h"
+#include "t3/net/ip.h"
 #include "t3/net/http.h"
 #include "t3/net/wifi_scan.h"
 #include "t3/net/wifi_client.h"
@@ -276,6 +279,7 @@ code_t t3_esp32_init_networking() {
     event_subscribe(&__ap_scan_finished_event, __on_ap_scan_finished, NULL);
 
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __networking_event_handler, NULL);
+    
 
     esp_netif_init();
     /* esp_netif_t *esp_netif = */
@@ -492,7 +496,8 @@ static void __wifi_client_event_handler(void* event_handler_arg, esp_event_base_
         debug("ESP32 WIFI_EVENT_STA_DISCONNECTED");
         wifi_event_sta_disconnected_t *arg = (wifi_event_sta_disconnected_t*)event_data;
         wifi_err_reason_t reason = (wifi_err_reason_t)arg->reason;
-        debug("wifi disconnected from ssid=%s, reason=%i, rssi=%i", arg->ssid, arg->reason, arg->rssi);
+        debug("wifi disconnected from ssid=%s, bssid=%s, reason=%i, rssi=%i", 
+            arg->ssid, arg->bssid, arg->reason, arg->rssi);
 
         wifi_client_failure_t *failure = mem->alloc(sizeof(wifi_client_failure_t));
         failure->event = WIFI_EVENT_DISCONNECTED;
@@ -521,9 +526,9 @@ static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_ba
         client->ip_binding.netmask = arg->ip_info.netmask.addr;
         
         ipv4_addr_str_t ip_str, gw_str, netmask_str;
-        ip_addr_print_to(client->ip_binding.ip, ip_str);
-        ip_addr_print_to(client->ip_binding.gw, gw_str);
-        ip_addr_print_to(client->ip_binding.netmask, netmask_str);
+        ip_addr_print_to(&client->ip_binding.ip, &ip_str);
+        ip_addr_print_to(&client->ip_binding.gw, &gw_str);
+        ip_addr_print_to(&client->ip_binding.netmask, &netmask_str);
 
         debug("station got ip: %s, gw: %s, netmask: %s", ip_str, gw_str, netmask_str);
         os_enqueue_event(&client->on_connected, client, NULL, NULL, NULL);
@@ -532,7 +537,7 @@ static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_ba
     } else if (event_id == IP_EVENT_AP_STAIPASSIGNED) {
         debug("ESP32 IP_EVENT_AP_STAIPASSIGNED");
         ip_event_ap_staipassigned_t *arg = (ip_event_ap_staipassigned_t*)event_data;
-        debug("station assigned ip: %s, mac: %x:%x:%x:%x:%x:%x", ip_addr_print(arg->ip.addr), 
+        debug("station assigned ip: %s, mac: %x:%x:%x:%x:%x:%x", ip_addr_print(&arg->ip.addr), 
             arg->mac[0], arg->mac[1], arg->mac[2], arg->mac[3], arg->mac[4], arg->mac[5]);
         client->ip_binding.ip = arg->ip.addr;
         memccpy(client->ip_binding.mac, arg->mac, 6, 6);
@@ -554,6 +559,7 @@ static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_ba
 
 code_t hal_wifi_client_init(wifi_client_t *client) {
     client->impl = NULL;
+    hal_try(esp_wifi_deauth_sta(0));
     
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, __wifi_client_event_handler, client);
     esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, __wifi_client_ip_event_handler, client);
@@ -568,6 +574,7 @@ code_t hal_wifi_client_update(wifi_client_t *client) {
 
 static code_t __wifi_client_connect(wifi_client_t *client, wifi_config_t *wifi_config) {
     wifi_config->sta.bssid_set = false;
+    
     hal_try_catch(esp_wifi_set_config(WIFI_IF_STA, wifi_config), __wifi_error_handler);
     
     
@@ -615,7 +622,7 @@ code_t hal_wifi_client_dispose(wifi_client_t *client) {
 //******** HTTP_CLIENT *********/
 #if OS_CAPS(NET_HTTP_CLIENT)
 
-#define HTTP_DATA_CHUNK_SIZE 1024
+#define HTTP_DATA_CHUNK_SIZE 512
 
 static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
     // HTTP_EVENT_ERROR = 0,       /*!< This event occurs when there are any errors during execution */
@@ -636,7 +643,8 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         error(CODE_HTTP_ERROR, "HTTP_EVENT: http client error: %i", http_err);
     } else if (event->event_id == HTTP_EVENT_ON_CONNECTED) {
         debug("HTTP_EVENT: http client connected");
-        client->base.is_connected = true;
+        // TODO: get remote connection info
+        // client->base.is_connected = true;
         client->base.req.state = HTTP_REQ_STATE_CONNECTED;
     } else if (event->event_id == HTTP_EVENT_HEADERS_SENT) {
         debug("HTTP_EVENT: http client headers sent");
@@ -685,13 +693,9 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
                 return ESP_ERR_NO_MEM;
             }
 
-            http_rsp_receive_content(&client->base.rsp, event->data, event->data_len);
-
-            // if (client->rsp.content.can_write(&client->rsp.content)) {
-            //     client->rsp.content.write(&client->rsp.content, event->data, event->data_len);
-            // } else {
-            //     error(CODE_ALLOC_FAIL, "failed to write http response data to buffer");
-            // }
+            if_try(http_rsp_receive_content(&client->base.rsp, event->data, event->data_len)) {
+                try(client->base.rsp.content.write_byte(&client->base.rsp.content, "\0"));
+            }
         }
         
         os_enqueue_event(&client->on_content_received, client, &client, NULL, NULL);
@@ -742,7 +746,7 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
         }
     } else if (event->event_id == HTTP_EVENT_DISCONNECTED) {
         debug("HTTP_EVENT: http client disconnected");
-        client->base.is_connected = false;
+        ipv4_conn_disconnect(&client->base.base);
         client->base.req.state = HTTP_REQ_STATE_DISCONNECTED;
         // TODO: 
         // https://github.com/espressif/esp-idf/blob/ce6085349f8d5a95fc857e28e2d73d73dd3629b5/examples/protocols/esp_http_client/main/esp_http_client_example.c
@@ -764,20 +768,25 @@ static esp_err_t __esp_http_client_callback(esp_http_client_event_t *event) {
 }
 
 code_t hal_http_client_init(http_client_t *client) {
-    esp_http_client_config_t cfg = {
-        .event_handler = __esp_http_client_callback,
-        // .is_async = true, // https only
-        .url = "http://0.0.0.0",
-        .user_data = client
-    };
-    
-    esp_http_client_handle_t impl = esp_http_client_init(&cfg);
+    // if we init the esp_http_client here, we can't set the url until we have the request
+    // and it will then think the host changed and trigger disconnect events before it
+    // has even connected... so we need to init the client in send instead, or at least
+    // once we have the url
 
-    if (impl == NULL) {
-        return error(CODE_NULL_REF, "esp_http_client_init returned null client_handle");
-    }
+    // esp_http_client_config_t cfg = {
+    //     .event_handler = __esp_http_client_callback,
+    //     // .is_async = true, // https only
+    //     .url = "http://0.0.0.0",
+    //     .user_data = client
+    // };
     
-    client->base.impl = impl;
+    // esp_http_client_handle_t impl = esp_http_client_init(&cfg);
+
+    // if (impl == NULL) {
+    //     return error(CODE_NULL_REF, "esp_http_client_init returned null client_handle");
+    // }
+    
+    // client->base.impl = impl;
 
     return CODE_SUCCESS;
 }
@@ -786,11 +795,24 @@ code_t hal_http_client_send(http_client_t *client) {
     code_t result = CODE_SUCCESS;
     http_req_t *req = &client->base.req;
     http_rsp_t *rsp = &client->base.rsp;
-
     char *url_buf;
-    url_print(req->url, &url_buf);
-    hal_try_fail(esp_http_client_set_url(client->base.impl, url_buf));
-    esp_http_client_set_method(client->base.impl, __translate_http_method(req->method));
+    url_print(&req->url, &url_buf);
+
+    if (client->base.impl == NULL) {
+        esp_http_client_config_t cfg = {
+            .event_handler = __esp_http_client_callback,
+            // .is_async = true, // https only
+            .url = url_buf,
+            .user_data = client,
+            .method = __translate_http_method(req->method)
+        };
+        
+        esp_http_client_handle_t impl = esp_http_client_init(&cfg);
+        client->base.impl = impl;
+    } else {
+        hal_try_fail(esp_http_client_set_url(client->base.impl, url_buf));
+        esp_http_client_set_method(client->base.impl, __translate_http_method(req->method));
+    }
 
     void **values = hashtable_get_values(&req->headers.table);
 
@@ -865,7 +887,7 @@ code_t hal_http_client_update(http_client_t *client) {
 }
 
 code_t hal_http_client_end_req(http_client_t *client, bool disconnect) {
-    if (disconnect && client->base.is_connected) {
+    if (disconnect && ipv4_conn_is_connected(&client->base.base)) {
         return hal_try(esp_http_client_close(client->base.impl));
     } else {
         return CODE_SUCCESS;
@@ -873,7 +895,7 @@ code_t hal_http_client_end_req(http_client_t *client, bool disconnect) {
 }
 
 code_t hal_http_client_dispose(http_client_t *client) {
-    if (client->base.is_connected) {
+    if (ipv4_conn_is_connected(&client->base.base)) {
         http_client_end_req(client, true);
     }
     return hal_try(esp_http_client_cleanup(client->base.impl));
@@ -937,50 +959,45 @@ typedef struct {
 
 static esp32_http_server_t __http_server;
 
-static esp_err_t __http_server_on_connect(httpd_handle_t hd, int sockfd) {
+static ipv4_addr_t __get_ipv4_addr_from_sockfd(int sockfd, bool get_local) {
     // https://esp32.com/viewtopic.php?t=8317
     // appears http server starts in ipv6 mode, so to get the ipv4 you 
     // have to get the ipv6 address and convert it to ipv4
     struct sockaddr_in6 addr;
     socklen_t addrlen=sizeof(addr);
+    int result;
+
+    if (get_local) {
+        result = getsockname(sockfd, (struct sockaddr *)&addr, &addrlen);
+    } else {
+        result = getpeername(sockfd, (struct sockaddr *)&addr, &addrlen);
+    }
     
-    int result = getsockname(sockfd, (struct sockaddr *)&addr, &addrlen);
     if (result == 0) {
-        debug("http server received connection on interface: %s", ip_addr_print(addr.sin6_addr.un.u32_addr[3]));
+        return (ipv4_addr_t)addr.sin6_addr.un.u32_addr[3];
+    } else {
+        error(CODE_NETWORK_ERROR, "failed to get ipv4 address from sockfd. sockfd=%i, get_local=%i", sockfd, get_local);
+        return 0;
     }
+}
 
-    result = getpeername(sockfd, (struct sockaddr *)&addr, &addrlen);
-    if (result == 0) {
-        debug("http server connection received from %s", ip_addr_print(addr.sin6_addr.un.u32_addr[3]));
-    }
-
+static esp_err_t __http_server_on_connect(httpd_handle_t hd, int sockfd) {
     http_conn_t *client = pool_take(&__http_server.client_pool);
-    http_conn_init(client, true); // TODO: async mode here?
+    http_conn_init(client, __http_server.base->binding, true); // TODO: async mode here?
     client->impl = (int*)sockfd;
-    client->is_connected = true;
+    ipv4_conn_connect_to(&client->base, __http_server.config.port, __get_ipv4_addr_from_sockfd(sockfd, false), 80);
     hashtable_insert(&__http_server.connections, &sockfd, client);
 
     return ESP_OK;
 }
 
 static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
-    struct sockaddr addr;
-    socklen_t addrlen;
-    
-    int result = lwip_getsockname(sockfd, (struct sockaddr *)&addr, &addrlen);
-    if (result == 0) {
-        debug("http server client disconnected on interface: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
-    }
-
-    result = lwip_getpeername(sockfd, (struct sockaddr *)&addr, &addrlen);
-    if (result == 0) {
-        debug("http server disconnected from client: %s", inet_ntoa(((struct sockaddr_in *)&addr)->sin_addr));
-    }
-
     http_conn_t *client = hashtable_get(&__http_server.connections, &sockfd);
 
     if (client != NULL) {
-        client->is_connected = false;
+        info("http server client disconnected: %s", ip_addr_print(&client->base.remote_addr));
+        
+        ipv4_conn_disconnect(&client->base);
         client->impl = NULL;
         http_conn_reset(client, true);
         pool_return(&__http_server.client_pool, client);
@@ -989,9 +1006,54 @@ static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
     }
 }
 
-esp_err_t __http_server_def_req_handler(httpd_req_t *r) {
-    event_emit(&__http_server.base->on_request, __http_server.base, r);
+esp_err_t __http_server_def_req_handler(httpd_req_t *req) {
+    int sockfd = httpd_req_to_sockfd(req);
+    http_conn_t *client = hashtable_get(&__http_server.connections, &sockfd);
 
+    if (client != NULL) {
+        client->req.method = __translate_http_method(req->method);
+        url_parse(req->uri, &client->req.url);
+        if (client->req.url.host == NULL) {
+            client->req.url.host = mem->alloc(sizeof(ipv4_addr_str_t));
+            ip_addr_print_to(&__http_server.base->binding->ip, (ipv4_addr_str_t*)&client->req.url.host);
+        }
+        client->req.url.port = __http_server.config.port;
+        client->req.url.scheme = __http_server.config.scheme;
+
+        int recvd = 0;
+        
+        
+        if (client->req.content.can_seek(&client->req.content, STREAM_CHANNEL_WRITE)) {
+            void *p;
+            if_not_try(client->req.content.seek(&client->req.content, STREAM_CHANNEL_WRITE, 0, &p)) {
+                return ESP_ERR_NOT_SUPPORTED;
+            }
+            recvd = httpd_req_recv(req, p, client->req.content.get_len(&client->req.content, STREAM_CHANNEL_WRITE));
+
+            if (recvd < req->content_len) {
+                error(CODE_STREAM_NOT_WRITABLE, "failed to write http request data to buffer");
+                return ESP_ERR_NO_MEM;
+            }
+        } else {
+            char buf[HTTP_DATA_CHUNK_SIZE];
+            while (recvd < req->content_len) {
+                int r = httpd_req_recv(req, buf, HTTP_DATA_CHUNK_SIZE);
+                if_not_try(client->req.content.write(&client->req.content, buf, r)) {
+                    error(CODE_STREAM_NOT_WRITABLE, "failed to write http request data to buffer");
+                    return ESP_ERR_NO_MEM;
+                }
+                recvd += r;
+
+                if (recvd >= req->content_len) {
+                    break;
+                }
+            }
+        }
+
+        event_emit(&__http_server.base->on_request, __http_server.base, req);
+    } else {
+        error(CODE_KEY_NOT_FOUND, "http server client for sock %d not found in connection pool", sockfd);
+    }
     return ESP_OK;
 }
 
