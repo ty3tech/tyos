@@ -601,31 +601,6 @@ size_t hashtable_length(hashtable_t *table) {
     return table->length;
 }
 
-static void *__hashtable_iterator_next(iterator_t *it) {
-    // Loop til we've hit end of entries array.
-    hashtable_t *table = it->container;
-    index_t i = (index_t)it->__state;
-
-    while (i < table->capacity) {
-        i++;
-        if (table->entries[i].key != NULL) {
-            // Found next non-empty item, update iterator key and value.
-            it->__state = (ptr_t)i;
-            return &table->entries[i];
-        }
-    }
-    return iterator_end(it);
-}
-
-iterator_t ht_get_iterator(hashtable_t *table) {
-    iterator_t it;
-    it.container = table;
-    it.current = NULL;
-    it.__state = (ptr_t)-1;
-    it.next = __hashtable_iterator_next;
-    return it;
-}
-
 void **hashtable_get_keys(hashtable_t *table) {
     return __hashtable_get_keys(table, table->entries, table->capacity);
 }
@@ -714,13 +689,13 @@ code_t hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable)
                     hashtable_remove(self, key);
 
                     if (free_values && value != NULL) {
-                        mem->free(value);
+                        self->config.mem->free(value);
                     }
                 }
             }
         }
 
-        mem->free(keys);
+        self->config.mem->free(keys);
     }
 
     if (free_hashtable) {
@@ -735,6 +710,29 @@ bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
     *value = hashtable_get(self, key);
     return *value != NULL;
 }
+
+static void *__hashtable_iterator_next(iterator_t *it) {
+    // Loop til we've hit end of entries array.
+    hashtable_t *table = it->container;
+    index_t i = (index_t)it->state;
+
+    while (i < table->capacity) {
+        i++;
+        if (table->entries[i].key != NULL) {
+            // Found next non-empty item, update iterator key and value.
+            it->state = (ptr_t)i;
+            return &table->entries[i];
+        }
+    }
+    return iterator_end(it);
+}
+
+code_t hashtable_get_iterator(hashtable_t *table, iterator_t *it) {
+    iterator_init(it, table, __hashtable_iterator_next);
+    it->state = (ptr_t)-1;
+    return CODE_SUCCESS;
+}
+
 
 // TODO: keep a cache of keys and values to avoid reallocating every time
 // void **hashtable_keys(hashtable_t *self, len_t *out_count) {

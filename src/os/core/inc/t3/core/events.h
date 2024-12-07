@@ -25,6 +25,7 @@ extern event_t *event_manager_add_event(event_manager_t *self, void *id);
 extern code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state);
 extern bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback);
 extern void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
+void event_manager_set_enabled(event_manager_t *self, bool enabled);
 extern void event_manager_dispose(event_manager_t *self);
 
 

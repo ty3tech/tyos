@@ -27,10 +27,19 @@ typedef struct __event_t {
     event_handler_t chain_handler;
 } event_t;
 
+typedef struct {
+    event_t *event;
+    void *sender;
+    void *args;
+    void *state;
+    void *result;
+} event_args_t; // TODO: replace event handler args with this? remove return value and use result?
+
 typedef struct __event_manager {
     hashtable_t events;
     unsigned int count;
     bool auto_create;
+    bool is_enabled;
     void *impl;
 } event_manager_t;
 

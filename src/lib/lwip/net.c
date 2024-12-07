@@ -490,8 +490,8 @@ static void __on_http_result(void *arg, httpc_result_t httpc_result, u32_t rx_co
     client->req.error = __get_http_error(httpc_result);
     client->req.state = HTTP_REQ_STATE_COMPLETED;
 
-    if (!http_is_complete(&client->rsp.content)) {
-        warn("rx content-len %d does not match header content-len %d", rx_content_len, http_get_content_len(&client->rsp.content));
+    if (!http_is_complete(&client->rsp.base)) {
+        warn("rx content-len %d does not match header content-len %d", rx_content_len, http_calc_content_len(&client->rsp.base));
     }
 
     if (err != ERR_OK) {
@@ -520,7 +520,7 @@ static err_t __on_http_content(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, 
         http_rsp_receive_content(&client->rsp, q->payload, q->len);
     }
 
-    if (http_is_complete(&client->rsp.content)) {
+    if (http_is_complete(&client->rsp.base)) {
         rp2_http_client_t *impl = client->impl;
         impl->pending_events |= HTTP_EVENT_CONTENT_RECEIVED;
         debug("http_content_done %d");

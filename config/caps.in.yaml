@@ -154,7 +154,6 @@ os:
         - IP
         - TCP:
             - OS_NET_IP
-            - HAL_WIFI
         - WIFI:
             - HAL_WIFI
         - WIFI_SCAN:

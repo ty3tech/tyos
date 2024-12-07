@@ -28,7 +28,7 @@ extern void **hashtable_get_keys(hashtable_t *self);
 extern void **hashtable_get_values(hashtable_t *self);
 extern len_t hashtable_get_size(hashtable_t *self);
 extern len_t hashtable_get_count(hashtable_t *self);
-extern iterator_t hashtable_get_iterator(hashtable_t *table);
+code_t hashtable_get_iterator(hashtable_t *table, iterator_t *it);
 
 extern void hashtable_config_init(hashtable_config_t *self);
 extern hashtable_config_t hashtable_config_default();

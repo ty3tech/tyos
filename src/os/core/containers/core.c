@@ -300,6 +300,13 @@ void container_dispose(container_t *self) {
 
 static ptr_t __iterator_end_token;
 
+void iterator_init(iterator_t *self, void *container, iterate_func_t next) {
+    self->container = container;
+    self->current = NULL;
+    self->state = __iterator_end_token;
+    self->next = next;
+}
+
 bool iterator_next(iterator_t *self) {
     if (self->current == __iterator_end_token) {
         return false;

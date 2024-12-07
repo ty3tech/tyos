@@ -138,6 +138,7 @@ void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type) {
     __event_manager_init_hash(self, key_type);
     self->count = 0;
     self->auto_create = true;
+    self->is_enabled = true;
     self->impl = NULL;
 }
 
@@ -193,6 +194,10 @@ bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t 
 }
 
 void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args) {
+    if (!self->is_enabled) {
+        return;
+    }
+
     event_t *event = hashtable_get(&self->events, id);
     if (event != NULL) {
         event_emit(event, sender, args);
@@ -205,6 +210,10 @@ void event_manager_dispose(event_manager_t *self) {
     }
     self->count = 0;
     self->impl = NULL;
+}
+
+void event_manager_set_enabled(event_manager_t *self, bool enabled) {
+    self->is_enabled = enabled;
 }
 
 

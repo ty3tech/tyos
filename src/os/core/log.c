@@ -100,6 +100,10 @@ ilog_writer_t *def_log() {
     return &__def_log.base.base.base;
 }
 
+stream_t *def_log_stream() {
+    return &__def_log_stream;
+}
+
 
 #ifndef LOG_TAG_ANSI_STYLE
 #define LOG_TAG_ANSI_STYLE (ANSI_STYLE_BOLD ANSI_STYLE_ITALIC)

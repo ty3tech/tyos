@@ -4,7 +4,7 @@
 #include "t3/core/log.h"
 
 
-#if HAL_CAPS(GPIO, IRQ)
+#if HAL_CAPS_AND(GPIO, IRQ)
 #if OS_CAPS(IO_CONTROLS)
 
 

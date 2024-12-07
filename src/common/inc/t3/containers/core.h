@@ -58,12 +58,15 @@ typedef enum {
     CONTAINER_TYPE_CUSTOM
 } container_type_t;
 
+typedef struct __iterator iterator_t;
+
+typedef void *(*iterate_func_t)(iterator_t *self);
 
 typedef struct __iterator {
     void *current;
     void *container;
-    void *__state;
-    void *(*next)(struct __iterator *self);
+    void *state;
+    iterate_func_t next;
 } iterator_t;
 
 typedef struct __container_state container_state_t;
@@ -129,6 +132,7 @@ extern code_t container_resize(container_t *self, container_size_tr new_capacity
 extern void container_dispose(container_t *self);
 
 
+extern void iterator_init(iterator_t *self, void *container, iterate_func_t next);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);
 

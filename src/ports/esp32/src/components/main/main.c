@@ -29,21 +29,22 @@ int app_main(void *args) {
     configure_env();
 #endif
     
-    code_t result = os_init(app_main_exit);
+    code_t result = os_run(app_main_exit);
 
     if (result != CODE_SUCCESS) {
         error(result, "failed to initialize system");
         return result;
     }
 
-    debug("entering main loop");
-
 #if CFG_SYS_SYSTICK_ENABLED
+    debug("entering main loop");
     // TODO: any way to do a sleep that can be interrupted (on exit)?
     while (sys.state < OS_STATE_STOPPING) {
         app_wait_for_os_exit();
     }
 #endif
+
+    debug("main function is exiting");
 
     return result;
 }

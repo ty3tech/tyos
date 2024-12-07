@@ -151,7 +151,8 @@
 			"esp_transport.h": "c",
 			"esp_transport_tcp.h": "c",
 			"ctype.h": "c",
-			"ip.h": "c"
+			"ip.h": "c",
+			"wifi.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

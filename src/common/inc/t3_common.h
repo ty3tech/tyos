@@ -218,14 +218,24 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
     _GET_NTH_ARG("ignored", ##__VA_ARGS__, \
     _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
 
-#define __ADD_HAL_ARG(_cap) && CAPS_HAL_##_cap
-#define __ADD_OS_ARG(_cap) && CAPS_OS_##_cap
+#define __AND_HAL_ARG(_cap) && CAPS_HAL_##_cap
+#define __AND_OS_ARG(_cap) && CAPS_OS_##_cap
+#define __OR_HAL_ARG(_cap) || CAPS_HAL_##_cap
+#define __OR_OS_ARG(_cap) || CAPS_OS_##_cap
 
 #define __HAL_ARGS(_1, _2, _3, _4, _5, N, ...) N
 
+// TODO: CAPS should no longer be necessart, HAL dependencies should already
+// be set up in the caps config files
 #define CAPS(_lib, _name) (CAPS_HAL_##_name && CAPS_OS_##_lib##_##_name)
-#define HAL_CAPS(_cap1, ...) ( CAPS_HAL_##_cap1 CALL_MACRO_FOR_EACH(__ADD_HAL_ARG, ##__VA_ARGS__))
-#define OS_CAPS(_cap1, ...) ( CAPS_OS_##_cap1 CALL_MACRO_FOR_EACH(__ADD_OS_ARG, ##__VA_ARGS__))
+
+#define HAL_CAPS(_cap) ( CAPS_HAL_##_cap)
+#define HAL_CAPS_AND(_cap1, ...) ( CAPS_HAL_##_cap1 CALL_MACRO_FOR_EACH(__AND_HAL_ARG, ##__VA_ARGS__))
+#define HAL_CAPS_OR(_cap1, ...) ( CAPS_HAL_##_cap1 CALL_MACRO_FOR_EACH(__OR_HAL_ARG, ##__VA_ARGS__))
+
+#define OS_CAPS(_cap, ...) ( CAPS_OS_##_cap)
+#define OS_CAPS_AND(_cap1, ...) ( CAPS_OS_##_cap1 CALL_MACRO_FOR_EACH(__AND_OS_ARG, ##__VA_ARGS__))
+#define OS_CAPS_OR(_cap1, ...) ( CAPS_OS_##_cap1 CALL_MACRO_FOR_EACH(__OR_OS_ARG, ##__VA_ARGS__))
 
 
 #define SYS_CFG(_name) CFG_SYS_##_name

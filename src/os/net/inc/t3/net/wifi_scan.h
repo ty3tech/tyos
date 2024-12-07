@@ -1,6 +1,7 @@
 #pragma once
 
-#include "t3/net/ip.h"
+
+#include "t3/net/wifi.h"
 
 
 #if OS_CAPS(NET_WIFI_CLIENT)

@@ -10,7 +10,7 @@ static void __default_config(wifi_client_config_t *config) {
 
 static void __wifi_client_reset(wifi_client_t *self) {
     self->state = WIFI_CLIENT_STATE_DISCONNECTED;
-    self->aid = 0;
+    self->aid = WIFI_AUTH_ID_NONE;
     self->ip_binding = (ipv4_binding_t){0};
     self->ap = NULL;
     self->impl = NULL;
@@ -34,11 +34,14 @@ code_t wifi_client_join(wifi_client_t *self, str_t *ssid, str_t *password, wifi_
     // for success/failure/timeout?
     code_t result = hal_wifi_client_join(self, ssid, password, auth_caps);
 
-    if (result == CODE_SUCCESS) {
-        self->state = WIFI_CLIENT_STATE_CONNECTED;
+    if (!FAILURE) {
+        if (result != CODE_IN_PROGRESS) {
+            // in progress indicates that the connection is still being established asynchronously
+            self->state = WIFI_CLIENT_STATE_CONNECTED;
 #if OS_CAPS(CORE_EVENTS)
-        event_emit(&self->on_connected, self, ssid);
+            event_emit(&self->on_connected, self, ssid);
 #endif
+        }
     } else {
         self->state = WIFI_CLIENT_STATE_DISCONNECTED;
 #if OS_CAPS(CORE_EVENTS)

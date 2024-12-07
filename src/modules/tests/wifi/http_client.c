@@ -40,7 +40,7 @@ static void *__on_http_content_received(event_t *event, void *sender, void *args
     len_t len = __http_client.base.rsp.content.read_to_end(&__http_client.base.rsp.content, &content);
     debug("http request completed. read %d bytes of content:\n%s", len, content.buf);
     mem->free(content.buf);
-    len_t content_len = http_get_content_len(&client->base.rsp.content);
+    len_t content_len = http_calc_content_len(&client->base.rsp.base);
     debug("__on_http_content_received content_len=%d", content_len);
     if (len != content_len) {
         error(CODE_VALIDATION_FAILURE, "response content_len %d does not match stream content len %d");

@@ -9,87 +9,100 @@
 
 
 //======== HTTP_REQUEST/RESPONSE SHARED ========//
-len_t http_get_content_len(stream_t *content) {
-    bin_writer_t *writer = content->output;
+
+const char *http_status_code_to_str(http_rsp_status_code_t code) {
+    switch (code) {
+        case HTTP_RSP_STATUS_CODE_OK: 
+            return HTTP_RSP_STATUS_OK;
+        case HTTP_RSP_STATUS_CODE_NO_CONTENT:
+            return HTTP_RSP_STATUS_NO_CONTENT;
+        case HTTP_RSP_STATUS_CODE_MULTI_STATUS:
+            return HTTP_RSP_STATUS_MULTI_STATUS;
+        case HTTP_RSP_STATUS_CODE_MOVED_PERMANENTLY:
+            return HTTP_RSP_STATUS_MOVED_PERMANENTLY;
+        case HTTP_RSP_STATUS_CODE_FOUND:
+            return HTTP_RSP_STATUS_FOUND;
+        case HTTP_RSP_STATUS_CODE_SEE_OTHER:
+            return HTTP_RSP_STATUS_SEE_OTHER;
+        case HTTP_RSP_STATUS_CODE_NOT_MODIFIED:
+            return HTTP_RSP_STATUS_NOT_MODIFIED;
+        case HTTP_RSP_STATUS_CODE_TEMPORARY_REDIRECT:
+            return HTTP_RSP_STATUS_TEMPORARY_REDIRECT;
+        case HTTP_RSP_STATUS_CODE_PERMANENT_REDIRECT:
+            return HTTP_RSP_STATUS_PERMANENT_REDIRECT;
+        case HTTP_RSP_STATUS_CODE_NOT_FOUND:
+            return HTTP_RSP_STATUS_NOT_FOUND;
+        case HTTP_RSP_STATUS_CODE_BAD_REQUEST:
+            return HTTP_RSP_STATUS_BAD_REQUEST;
+        case HTTP_RSP_STATUS_CODE_UNAUTHORIZED:
+            return HTTP_RSP_STATUS_UNAUTHORIZED;
+        case HTTP_RSP_STATUS_CODE_FORBIDDEN:
+            return HTTP_RSP_STATUS_FORBIDDEN;
+        case HTTP_RSP_STATUS_CODE_REQUEST_TIMEOUT:
+            return HTTP_RSP_STATUS_REQUEST_TIMEOUT;
+        case HTTP_RSP_STATUS_CODE_INTERNAL_SERVER_ERROR:
+            return HTTP_RSP_STATUS_INTERNAL_SERVER_ERROR;
+        case HTTP_RSP_STATUS_CODE_NOT_IMPLEMENTED:
+            return HTTP_RSP_STATUS_NOT_IMPLEMENTED;
+        case HTTP_RSP_STATUS_CODE_SERVICE_UNAVAILABLE:
+            return HTTP_RSP_STATUS_SERVICE_UNAVAILABLE;
+        default:
+            return HTTP_RSP_STATUS_NOT_IMPLEMENTED;
+    }
+}
+
+bool http_status_code_is_error(http_rsp_status_code_t code) {
+    return code >= 400;
+}
+
+
+
+
+
+//======== HTTP_MSG ========//
+static void __http_msg_init(http_msg_t *self) {
+    http_headers_init(&self->headers);
+    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
+}
+
+static void __http_msg_reset(http_msg_t *self) {
+    http_headers_dispose(&self->headers);
+    self->headers.count = 0;
+    bin_stream_dispose(&self->content, true);
+    self->content_len = 0;
+}
+
+// calculate content length based on the current content buffer
+len_t http_calc_content_len(http_msg_t *msg) {
+    bin_writer_t *writer = msg->content.output;
     return writer->len;
 }
 
-bool http_is_complete(stream_t *content) {
-    bin_writer_t *writer = content->output;
+bool http_is_complete(http_msg_t *msg) {
+    bin_writer_t *writer = msg->content.output;
     return writer->pos == writer->len;
 }
 
-
-
-
-//======== HTTP_REQUEST ========//
-static void __http_req_reset(http_req_t *self) {
-    bin_stream_dispose(&self->content, true);
-    self->state = HTTP_REQ_STATE_UNSENT;
-    self->error = HTTP_REQ_ERR_NONE;
-    self->content_len = 0;
-}
-
-static void __http_req_clear(http_req_t *self) {
-    __http_req_reset(self);
-    url_dispose(&self->url);
-    http_headers_dispose(&self->headers);
-    self->headers.count = 0;
-    self->method = HTTP_REQ_METHOD_GET;
-}
-
-void http_req_init(http_req_t *self) {
-    self->method = HTTP_REQ_METHOD_GET;
-    self->state = HTTP_REQ_STATE_UNSENT;
-    self->error = HTTP_REQ_ERR_NONE;
-    self->method = HTTP_REQ_METHOD_GET;
-    url_init(&self->url);
-    http_headers_init(&self->headers);
-    // http_headers_init(&self->headers);
-    // don't bother init headers, they are initialized in http_headers_parse
-    // http_headers_init(&self->headers);
-    // stra(&self->headers, NULL);
-    
-    // TODO: use ring_buffer for content on req and rsp?
-    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
-}
-
-void http_req_make(http_req_t *self, http_req_method_t method, const char *uri, const char *content) {
-    __http_req_clear(self);
-    self->method = method;
-    url_parse(uri, &self->url);
-}
-
-
-
-//======== HTTP_RESPONSE ========//
-static void __http_rsp_reset(http_rsp_t *self) {
-    http_headers_dispose(&self->headers);
-    self->headers.count = 0;
-    bin_stream_dispose(&self->content, true);
-    self->status_code = 0;
-    self->content_len = 0;
-}
-
-void http_rsp_init(http_rsp_t *self) {
-    self->status_code = 0;
-    http_headers_init(&self->headers);
-    bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
-}
-
-code_t http_rsp_init_content(http_rsp_t *self, len_t content_len) {
+code_t http_init_content(http_msg_t *self, len_t content_len, bool set_content_len_hdr) {
     bin_stream_dispose(&self->content, true);
     bytes_t *data = bytes_alloc(content_len + 1);
     if (data == NULL) {
         return error(CODE_ALLOC_FAIL, "failed to allocate content buffer");
     }
+
+    if (set_content_len_hdr) {
+        self->content_len = content_len;
+        char i_str[33];
+        http_headers_set(&self->headers, HTTP_HEADER_CONTENT_LENGTH, itoa(content_len, i_str, 10));
+    }
+    
     data->buf[content_len] = 0;
     // TODO: should we leave this DATABOUNDS_EXPAND just in case?
-    bin_stream_change_buffers(&self->content, data->ibuf, NULL, DATABOUNDS_ERROR);
+    bin_stream_change_buffers(&self->content, data->ibuf, NULL, DATABOUNDS_EXPAND);
     return CODE_SUCCESS;
 }
 
-code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size) {
+code_t http_receive_content(http_msg_t *self, void *pdata, len_t chunk_size) {
     bin_writer_t *writer = self->content.output;
     if (writer->pos + chunk_size > writer->data->size) {
         // TODO: what to do here? expand or truncate?
@@ -100,6 +113,52 @@ code_t http_rsp_receive_content(http_rsp_t *self, void *pdata, len_t chunk_size)
         self->content.write(&self->content, pdata, chunk_size);
         return CODE_SUCCESS;
     }
+}
+
+
+
+
+
+//======== HTTP_REQUEST ========//
+static void __http_req_reset(http_req_t *self) {
+    __http_msg_reset(&self->base);
+    self->state = HTTP_REQ_STATE_UNSENT;
+    self->error = HTTP_REQ_ERR_NONE;
+    self->method = HTTP_REQ_METHOD_GET;
+}
+
+static void __http_req_clear(http_req_t *self) {
+    __http_req_reset(self);
+    url_dispose(&self->url);
+}
+
+void http_req_init(http_req_t *self) {
+    __http_msg_init(&self->base);
+    self->method = HTTP_REQ_METHOD_GET;
+    self->state = HTTP_REQ_STATE_UNSENT;
+    self->error = HTTP_REQ_ERR_NONE;
+    self->method = HTTP_REQ_METHOD_GET;
+    url_init(&self->url);
+}
+
+void http_req_make(http_req_t *self, http_req_method_t method, const char *uri, const char *content) {
+    __http_req_clear(self);
+    self->method = method;
+    url_parse(uri, &self->url);
+}
+
+
+
+
+//======== HTTP_RESPONSE ========//
+static void __http_rsp_reset(http_rsp_t *self) {
+    __http_msg_reset(&self->base);
+    self->status_code = 0;
+}
+
+void http_rsp_init(http_rsp_t *self) {
+    __http_msg_init(&self->base);
+    self->status_code = 0;
 }
 
 
@@ -131,10 +190,10 @@ void http_conn_reset(http_conn_t *self, bool clear_req) {
 void http_conn_dispose(http_conn_t *self) {
     http_conn_reset(self, true);
     url_dispose(&self->req.url);
-    http_headers_dispose(&self->req.headers);
-    http_headers_dispose(&self->rsp.headers);
-    bin_stream_dispose(&self->req.content, false);
-    bin_stream_dispose(&self->rsp.content, false);
+    http_headers_dispose(&self->req.base.headers);
+    http_headers_dispose(&self->rsp.base.headers);
+    bin_stream_dispose(&self->req.base.content, false);
+    bin_stream_dispose(&self->rsp.base.content, false);
     self->impl = NULL;
 }
 
@@ -197,7 +256,6 @@ void http_client_dispose(http_client_t *self) {
 
 
 //======== URL ========//
-#define URL_PATH_ROOT "/"
 
 void url_init(url_t *url) {
     url->scheme = NET_SCHEME_HTTP;
@@ -214,7 +272,7 @@ void url_dispose(void *impl) {
     }
     url_t *url = (url_t *)impl;
     mem->try_free(url->host);
-    if (url->path != NULL && !strncmp(url->path, URL_PATH_ROOT, 2)) {
+    if (url->path != NULL && !strncmp(url->path, HTTP_URL_PATH_ROOT, 2)) {
         mem->try_free(url->path);
     }
     mem->try_free(url->query);
@@ -233,8 +291,8 @@ static len_t __url_buf_len = 0;
 int url_print(url_t *url, char **output) {
     // TODO: should we just store this on the url when it's parsed?
     if (__url_buf == NULL) {
-        __url_buf = mem->alloc(URL_BUFFER_START_SIZE);
-        __url_buf_len = URL_BUFFER_START_SIZE;
+        __url_buf = mem->alloc(HTTP_URL_BUFFER_START_SIZE);
+        __url_buf_len = HTTP_URL_BUFFER_START_SIZE;
     }
     char *scheme = url->scheme == NET_SCHEME_HTTP ? "http" : "https";
     char *query = url->query != NULL && strlen(url->query) > 0 ? "?" : "";
@@ -268,7 +326,7 @@ code_t url_parse(const char *url, url_t *result) {
     const char *host_start = NULL;
     const char *scheme_end = strchr(url, ':');
     if (scheme_end == NULL) {
-        warn("url_parse: failed to parse scheme");
+        // warn("url_parse: failed to parse scheme");
         result->scheme = NET_SCHEME_UNKNOWN;
         host_start = url;
     } else {
@@ -288,7 +346,7 @@ code_t url_parse(const char *url, url_t *result) {
         host_end = strchr(host_start, '\0');
     }
     if (host_end <= host_start) {
-        warn("url_parse: failed to parse host");
+        // warn("url_parse: failed to parse host");
         result->host = NULL;
         result->port = net_port_for_scheme(result->scheme);
     } else {
@@ -314,15 +372,23 @@ code_t url_parse(const char *url, url_t *result) {
         result->path = strndup(path_start, fragment_start - path_start);
         result->fragment = strndup(fragment_start + 1, strlen(fragment_start + 1));
     } else {
-        if (path_start <= host_end) {
-            result->path = URL_PATH_ROOT;
+        if (strempty((char *)path_start)) {
+            result->path = HTTP_URL_PATH_ROOT;
         } else {
-            result->path = strndup(path_start, strlen(path_start));
+            len_t path_len = strnlen(path_start, HTTP_URL_MAX_LEN);
+
+            if (path_len < 2) {
+                result->path = HTTP_URL_PATH_ROOT;
+            } else {
+                result->path = mem->alloc(path_len + 1);
+                memccpy(result->path, path_start, '\0', path_len);
+                result->path[path_len] = '\0';
+            }
         }
     }
 
     if (strempty(result->path)) {
-        result->path = URL_PATH_ROOT;
+        result->path = HTTP_URL_PATH_ROOT;
     }
 
     return CODE_SUCCESS;
@@ -496,6 +562,37 @@ http_header_t *http_headers_set(http_headers_t *self, char *key, char *value) {
     return header;
 }
 
+static void *__http_headers_iterator_next(iterator_t *it) {
+    http_headers_t *self = it->container;
+    hashtable_t *table = &self->table;
+    index_t i = (index_t)it->state;
+
+    while (i < table->capacity) {
+        i++;
+        if (table->entries[i].key != NULL) {
+            it->state = (ptr_t)i;
+            // instead of using the hashtable entry, we'll use the header directly
+            return &table->entries[i].value;
+        }
+    }
+    return iterator_end(it);
+}
+
+code_t http_headers_get_iterator(http_headers_t *self, iterator_t *it) {
+    // this is just like the hashtable iterator, but we're iterating over the values instead of the entries
+    // since the values themselves are key-value pairs (headers)
+
+    // TODO: this brings up a good point though that we're doubling the header key storage
+    // it is stored in the hashtable entry and in the header itself... 
+    // it's a convenience so that we can return a clean header_t* from the hashtable without needing to copy the key
+    // but is it worth it? we could just store the key in the hashtable and have the value be the header value
+    // less elegant to work with, but more efficient
+    iterator_init(it, self, __http_headers_iterator_next);
+    it->state = (ptr_t)-1;
+    return CODE_SUCCESS;
+}
+
+
 // WARNING: allocs memory, caller must free
 char *http_headers_print(http_headers_t *self) {
     // TODO: print to stream instead of returning string?
@@ -551,14 +648,16 @@ code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_serve
     self->scheme = config->scheme;
     event_init(&self->on_connected);
     event_init(&self->on_disconnected);
-    event_init(&self->on_failure);
+    event_init(&self->on_startup);
+    event_init(&self->on_shutdown);
+    event_init(&self->on_error);
     event_init(&self->on_request);
     self->impl = NULL;
     code_t result = hal_http_server_init(self, config);
     if (!FAILURE) {
         self->state = HTTP_SERVER_STATE_STOPPED;
     } else {
-        event_emit(&self->on_failure, self, &result);
+        http_server_error(self, result, HTTP_SERVER_EVENT_TYPE_INIT, HTTP_SERVER_REASON_INIT_FAILED, &result);
     }
     return result;
 }
@@ -573,18 +672,30 @@ code_t http_server_start(http_server_t *self) {
     self->state = HTTP_SERVER_STATE_STARTING;
 
     code_t result = hal_http_server_start(self);
-    if (!FAILURE) {
-        self->state = HTTP_SERVER_STATE_RUNNING;
-    } else {
+    if (FAILURE) {
+        // let the hal decide when the server is running
+        // self->state = HTTP_SERVER_STATE_RUNNING;
+    // } else {
         self->state = HTTP_SERVER_STATE_STOPPED;
-        event_emit(&self->on_failure, self, &result);
+        http_server_error(self, result, HTTP_SERVER_EVENT_TYPE_STARTUP, HTTP_SERVER_REASON_STARTUP_FAILED, &result);
     }
     return result;
 }
 
+WEAK code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
+    http_server_req_handler_t handler) {
+    return CODE_UNHANDLED;
+}
+
 code_t http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
     void(*handler)(http_server_t *server, http_conn_t *client)) {
-    return hal_try(hal_http_server_reg_handler(self, method, path, handler));
+    code_t result = hal_try(hal_http_server_reg_handler(self, method, path, handler));
+
+    if (result == CODE_UNHANDLED) {
+        // TODO: implement this, built in system for looking up handlers by path if the 
+        // hal doesn't support it
+    }
+    return result;
 }
 
 code_t http_server_stop(http_server_t *self) {
@@ -599,9 +710,20 @@ code_t http_server_stop(http_server_t *self) {
         self->state = HTTP_SERVER_STATE_STOPPED;
     } else {
         self->state = HTTP_SERVER_STATE_RUNNING;
-        event_emit(&self->on_failure, self, &result);
+        http_server_error(self, result, HTTP_SERVER_EVENT_TYPE_SHUTDOWN, HTTP_SERVER_REASON_STARTUP_FAILED, &result);
     }
     return result;
+}
+
+void http_server_error(http_server_t *self, code_t error_code, http_server_event_type_t event, 
+    http_server_failure_reason_t reason, void *args) {
+    http_server_failure_t failure = {
+        .error_code = error_code,
+        .event_type = event,
+        .reason = reason,
+        .args = args
+    };
+    event_emit(&self->on_error, self, &failure);
 }
 
 code_t http_server_update(http_server_t *self) {

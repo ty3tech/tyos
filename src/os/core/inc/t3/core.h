@@ -2,6 +2,7 @@
 
 #include "t3_common.h"
 #include "t3/math.h"
+#include "t3/str.h"
 #include "t3/hal/core.h"
 
 
@@ -31,15 +32,6 @@ __decl_initializer__(atomic_ops);
 
 void idgen_init(idgen_t *self, id32_t start_id);
 id32_t idgen_next(idgen_t *self);
-
-code_t strla(str_t *self, char_t *text, str_len_t len);
-str_t strl(char_t *text, str_len_t len, bool copy_text);
-code_t stra(str_t *self, char_t *text);
-str_t str(char_t *text, bool copy_text);
-len_t strsize(char_t *str);
-char_t *strclone(char_t *src);
-bool strempty(char_t *str);
-void str_dispose(str_t *str);
 
 
 

@@ -151,9 +151,12 @@ void __reset_idle_wdt(void) {
     hal_try(esp_task_wdt_reset());
 }
 
+static void __esp_on_system_shutdown() {
 
+}
 
 code_t hal_sys_init() {
+    esp_register_shutdown_handler(__esp_on_system_shutdown);
     nvs_flash_init();
     
     try_raise(esp_event_loop_create_default());
@@ -182,6 +185,7 @@ code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handle
 
 code_t hal_sys_deinit() {
     // TODO: shutdown
+    t3_esp32_dispose_networking();
     return CODE_SUCCESS;
 }
 

@@ -44,7 +44,7 @@ code_t wifi_client_test_join_ap(wifi_access_point_t *ap) {
         if (SUCCESS) {
             debug("wifi_client_join_ap success");
         } else {
-            error(result, "failed to connect to wifi_access_point %s, retrying in %i sec", ap->ssid.text, TIMED_FUNC_DELAY_SEC);
+            error(result, "failed to connect to wifi_access_point %s with error %d, retrying in %i sec", ap->ssid.text, result, TIMED_FUNC_DELAY_SEC);
         }
     }
     return result;

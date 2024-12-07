@@ -29,6 +29,7 @@ typedef enum {
     OS_STATE_PAUSED,
     OS_STATE_SLEEPING,
     OS_STATE_RESTARTING,
+    OS_STATE_STOP_REQUESTED,
     OS_STATE_STOPPING,
     OS_STATE_STOPPED,
 } os_state_t;
@@ -56,7 +57,8 @@ typedef struct __sys {
 extern struct __sys sys;
 
 
-code_t os_init();
+code_t os_run();
+code_t os_shutdown();
 // void os_update();
 void os_switch_context(inst_num_t core_num);
 // void os_begin_frame();

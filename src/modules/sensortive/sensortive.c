@@ -46,7 +46,7 @@ static void *__on_http_content_received(event_t *event, void *sender, void *args
     bytes_t content = {0};
     len_t len = __http_client.rsp.content.read_to_end(&__http_client.rsp.content, &content);
     debug("http request completed with content:\n%s", content.buf);
-    debug("__on_http_content_received len=%d", http_get_content_len(&client->rsp.content));
+    debug("__on_http_content_received len=%d", http_calc_content_len(&client->rsp.base));
 }
 
 static void *__on_http_req_completed(event_t *event, void *sender, void *args) {

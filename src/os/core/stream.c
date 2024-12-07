@@ -3,6 +3,9 @@
 #include "t3/lib/nanoprintf.h"
 
 
+#define STREAM_TRANSFER_BUF_SIZE 32
+
+// TODO: need to pick one term to use for read/write, tx/rx, etc. because they are the same event
 id32_t STREAM_EVENT_READ = 0x0501;
 id32_t STREAM_EVENT_WRITE = 0x0502;
 id32_t STREAM_EVENT_TX = 0x0503;
@@ -280,4 +283,96 @@ WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     // TODO: maybe shouldn't assume we want to null terminate?
     // data[size] = '\0';
     return size;
+}
+
+code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransferred) {
+    code_t result = CODE_SUCCESS;
+    byte_t buf[size];
+    if (!src->can_read(src)) {
+        return CODE_STREAM_NOT_READABLE;
+    }
+    if (!dest->can_write(dest)) {
+        return CODE_STREAM_NOT_WRITABLE;
+    }
+
+    src->state = STREAM_STATE_READING;
+    len_t read = src->read(src, buf, size);
+    src->state = STREAM_STATE_IDLE;
+
+    len_t written = 0;
+
+    if (read > 0) {
+        event_manager_emit(&src->events, &STREAM_EVENT_READ, src, &read);
+        
+        dest->state = STREAM_STATE_WRITING;
+        written = dest->write(dest, buf, read);
+        dest->state = STREAM_STATE_IDLE;
+
+        if (written > 0) {
+            event_manager_emit(&dest->events, &STREAM_EVENT_WRITE, dest, &written);
+        }
+    }
+
+    if (ptransferred != NULL) {
+        *ptransferred = written;
+    }
+
+    if (read < size) {
+        result = error(CODE_TRUNCATED, "stream_transfer: read %d bytes, expected %d", read, size);
+    }
+    if (written < read) {
+        result = error(CODE_TRUNCATED, "stream_transfer: wrote %d bytes, expected %d", written, read);
+    }
+    
+    return result;
+}
+
+code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
+    code_t result = CODE_SUCCESS;
+    len_t transferred = 0;
+    byte_t buf[STREAM_TRANSFER_BUF_SIZE];
+    if (!src->can_read(src)) {
+        return CODE_STREAM_NOT_READABLE;
+    }
+    if (!dest->can_write(dest)) {
+        return CODE_STREAM_NOT_WRITABLE;
+    }
+
+    src->state = STREAM_STATE_READING;
+    dest->state = STREAM_STATE_WRITING;
+
+    // suppress events while transferring so we don't spam the event queue, we'll emit them after
+    event_manager_set_enabled(&src->events, false);
+    event_manager_set_enabled(&dest->events, false);
+    
+    len_t read = 0;
+    len_t written = 0;
+    while (src->can_read(src)) {
+        read = src->read(src, buf, STREAM_TRANSFER_BUF_SIZE);
+        if (read > 0) {
+            written = dest->write(dest, buf, read);
+            if (written < read) {
+                result = error(CODE_TRUNCATED, "stream_transfer_all: wrote %d bytes, expected %d", written, read);
+                break;
+            }
+            transferred += written;
+        } else {
+            break;
+        }
+    }
+
+    src->state = STREAM_STATE_IDLE;
+    dest->state = STREAM_STATE_IDLE;
+
+    if (ptransferred != NULL) {
+        *ptransferred = transferred;
+    }
+
+    event_manager_set_enabled(&src->events, true);
+    event_manager_set_enabled(&dest->events, true);
+
+    event_manager_emit(&src->events, &STREAM_EVENT_READ, src, &transferred);
+    event_manager_emit(&dest->events, &STREAM_EVENT_WRITE, dest, &transferred);
+
+    return result;
 }

@@ -5,6 +5,7 @@
 
 
 #define MAX_STRING_SIZE 1024
+#define MIN_BUF_GROW_SIZE 32
 
 bool datatype_is_null(datatype_t datatype) {
     return datatype == DATATYPE_NULL;
@@ -467,7 +468,7 @@ code_t ibuf_resize(ibuf_t *self, len_t new_len) {
             return CODE_SUCCESS;
         }
     }
-    return CODE_ERROR;
+    return error(CODE_ALLOC_FAIL, "failed to resize ibuf %p from %i to %i bytes", self, self->size, new_len);
 }
 
 code_t ibuf_grow(ibuf_t *self, len_t add_len) {
@@ -906,7 +907,9 @@ len_t bin_read_datatype(bin_reader_t *self, datatype_t datatype, ibuf_t *dest) {
 len_t bin_read(bin_reader_t *self, len_t size, ibuf_t *dest) {
     if (((self->pos + size) > self->data->size)) {
         if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-            code_t result = ibuf_grow(self->data, self->data->size);
+            // TODO: does it make sense to grow here? or just return up to the end?
+            len_t diff = size - (self->data != NULL ? self->data->size : 0);
+            code_t result = ibuf_grow(self->data, diff > MIN_BUF_GROW_SIZE ? diff : MIN_BUF_GROW_SIZE);
             // code_t result = bytes_grow(self->data, self->len - self->data->size);
             if (result != CODE_SUCCESS) {
                 return 0;
@@ -998,9 +1001,13 @@ void bin_reader_dispose(void *impl) {
     if (impl == NULL) return;
 
     bin_reader_t *self = impl;
-    bytes_dispose(self->data);
+    ibuf_dispose(self->data);
     self->data = NULL;
-    mem->free(self);
+    // TODO: should we free the struct itself? it's a general question about dispose behavior...
+    // should dispose be expected to free only the contents of the struct? or the struct itself?
+    // we don't always know that the struct was allocated with mem->alloc, so it's a bit of a mess
+    // maybe there should be more explicit functions for each type of dispose
+    mem->try_free(self);
 }
 
 
@@ -1177,8 +1184,10 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
 
         if ((self->pos + size) > self->data->size) {
             if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-                code_t result = ibuf_grow(self->data, self->data->size);
-                // code_t result = bytes_grow(self->data, self->len - self->data->size);
+                // TODO: should we just grow the buffer to satisfy the size of the write? 
+                // or add a fixed amount? double each time?
+                len_t diff = size - (self->data != NULL ? self->data->size : 0);
+                code_t result = ibuf_grow(self->data, diff > MIN_BUF_GROW_SIZE ? diff : MIN_BUF_GROW_SIZE);
                 if (result != CODE_SUCCESS) {
                     return result;
                 }
@@ -1231,8 +1240,13 @@ void bin_writer_dispose(void *impl) {
     if (impl == NULL) return;
 
     bin_writer_t *self = impl;
-    mem->free(self->data);
-    mem->free(self);
+    ibuf_dispose(self->data);
+    self->data = NULL;
+    // TODO: should we free the struct itself? it's a general question about dispose behavior...
+    // should dispose be expected to free only the contents of the struct? or the struct itself?
+    // we don't always know that the struct was allocated with mem->alloc, so it's a bit of a mess
+    // maybe there should be more explicit functions for each type of dispose
+    mem->try_free(self);
 }
 
 //////////////////////// BIN_STREAM ////////////////////////
@@ -1316,7 +1330,8 @@ static code_t __bin_stream_write_byte(stream_t *stream, void *b) {
 
 static bool __bin_stream_can_read(stream_t *stream) {
     bin_reader_t *reader = __bin_stream_reader(stream);
-    return reader->len > 0 && (reader->pos < reader->len || reader->bounds_behavior != DATABOUNDS_ERROR);
+    return reader != NULL && reader->data != NULL && reader->data->size > 0 && 
+        reader->len > 0 && (reader->pos < reader->len || reader->bounds_behavior != DATABOUNDS_ERROR);
 }
 
 static bool __bin_stream_can_write(stream_t *stream) {
@@ -1509,19 +1524,6 @@ static len_t __bin_stream_get_size(stream_t *stream, stream_channel_t channel) {
     return 0;
 }
 
-static void __bin_stream_dispose(void *impl) {
-    if (impl == NULL) return;
-
-    stream_t *stream = impl;
-
-    bin_reader_dispose(stream->input);
-    bin_writer_dispose(stream->output);
-
-    stream->input = NULL;
-    stream->output = NULL;
-    mem->free(stream);
-}
-
 static code_t __bin_stream_seek(stream_t *stream, stream_channel_t channel, len_t pos, void **pout) {
     if (channel == STREAM_CHANNEL_ANY) {
         // would be kind of odd to not care which channel we're setting the pos for
@@ -1547,14 +1549,14 @@ static code_t __bin_stream_seek(stream_t *stream, stream_channel_t channel, len_
         bin_writer_t *writer = __bin_stream_writer(stream);
         validatecs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL");
         writer->pos = pos;
-        if (pout != NULL) {
+        if (pout != NULL && writer->data != NULL && writer->data->buf != NULL) {
             *pout = writer->data->buf + pos;
         }
     } else if (channel == STREAM_CHANNEL_OUTPUT) {
         bin_reader_t *reader = __bin_stream_reader(stream);
         validatecs(reader != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_OUTPUT but reader is NULL");
         reader->pos = pos;
-        if (pout != NULL) {
+        if (pout != NULL && reader->data != NULL && reader->data->buf != NULL) {
             *pout = reader->data->buf + pos;
         }
     } else if (channel == STREAM_CHANNEL_ALL) {
@@ -1571,7 +1573,13 @@ static code_t __bin_stream_seek(stream_t *stream, stream_channel_t channel, len_
             // if it's the same buffer, so it doesn't really matter, but it's a bit weird
             // and if they're different buffers, then what? return both? that's even weirder
             // this scenario is a bit of a mess
-            *pout = reader->data->buf + pos;
+            if (reader->data != NULL && reader->data->buf != NULL) {
+                *pout = reader->data->buf + pos;
+            } else if (pout != NULL && writer->data != NULL && writer->data->buf != NULL) {
+                *pout = writer->data->buf + pos;
+            } else {
+                // neither reader nor writer have a valid buffer
+            }
         }
     } else {
         error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested invalid channel %i", channel);
@@ -1630,43 +1638,38 @@ void bin_stream_init(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write
     bin_stream_init_from_readers(stream, reader, writer, bounds_behavior);
 }
 
-void bin_stream_dispose(stream_t *stream, bool keep_stream) {
-    if (keep_stream) {
-        bin_reader_t *reader = stream->input;
-        bin_writer_t *writer = stream->output;
-
-        if (reader != NULL && writer != NULL && reader->data == writer->data) {
-            // shared buffer
-            bytes_dispose(reader->data);
-            reader->data = NULL;
-            writer->data = NULL;
-        } else {
-            // individual buffers
-            if (reader != NULL) {
-                bytes_dispose(reader->data);
-                reader->data = NULL;
-            }
-            if (writer != NULL) {
-                bytes_dispose(writer->data);
-                writer->data = NULL;
-            }
-        }
-    } else {
-        __bin_stream_dispose(stream);
-    }
-}
-
-void bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+code_t bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior) {
+    code_t result = CODE_SUCCESS;
     bin_reader_t *reader = stream->input;
     bin_writer_t *writer = stream->output;
-    if (reader->data != NULL || writer->data != NULL) {
+
+    if (reader == NULL && writer == NULL) {
+        return error(CODE_NULL_REF, "bin_stream_change_buffers: stream has no input or output");
+    }
+    
+    if ((reader != NULL && reader->data != NULL) || (writer != NULL && writer->data != NULL)) {
         bin_stream_dispose(stream, true);
     }
-    if (write_or_null_buf == NULL) {
-        write_or_null_buf = read_or_shared_buf;
+    
+    if (reader != NULL) {
+        bin_reader_init(reader, read_or_shared_buf, 0, bounds_behavior);
+    } else if (read_or_shared_buf != NULL) {
+        error(CODE_NULL_REF, "bin_stream_change_buffers: stream has no input but read_or_shared_buf is not NULL");
+        result = CODE_PARTIAL_SUCCESS;
     }
-    bin_reader_init(reader, read_or_shared_buf, 0, bounds_behavior);
-    bin_writer_init(writer, write_or_null_buf, 0, bounds_behavior);
+    
+    if (writer != NULL) {
+        if (write_or_null_buf == NULL) {
+            // if no write buffer is provided, use the read buffer as a shared buffer
+            write_or_null_buf = read_or_shared_buf;
+        }
+        bin_writer_init(writer, write_or_null_buf, 0, bounds_behavior);
+    } else if (write_or_null_buf != NULL) {
+        error(CODE_NULL_REF, "bin_stream_change_buffers: stream has no output but write_or_null_buf is not NULL");
+        result = CODE_PARTIAL_SUCCESS;
+    }
+
+    return result;
 }
 
 void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
@@ -1695,6 +1698,51 @@ void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {
     }
     bin_stream_init_from_readers(stream, &rbuf->reader, &rbuf->writer, rbuf->reader.bounds_behavior);
     stream->impl = rbuf;
+}
+
+static void __bin_stream_dispose(void *impl) {
+    if (impl == NULL) return;
+
+    stream_t *stream = impl;
+
+    bin_reader_dispose(stream->input);
+    bin_writer_dispose(stream->output);
+
+    stream->input = NULL;
+    stream->output = NULL;
+    // TODO: should we free the struct itself? it's a general question about dispose behavior...
+    // should dispose be expected to free only the contents of the struct? or the struct itself?
+    // we don't always know that the struct was allocated with mem->alloc, so it's a bit of a mess
+    // maybe there should be more explicit functions for each type of dispose
+    mem->try_free(stream);
+}
+
+void bin_stream_dispose(stream_t *stream, bool keep_stream) {
+    if (keep_stream) {
+        bin_reader_t *reader = stream->input;
+        bin_writer_t *writer = stream->output;
+
+        if (reader != NULL && writer != NULL && reader->data == writer->data) {
+            // shared buffer (or both null)
+            if (reader->data != NULL) {
+                bytes_dispose(reader->data);
+                reader->data = NULL;
+                writer->data = NULL;
+            }
+        } else {
+            // individual buffers
+            if (reader != NULL && reader->data != NULL) {
+                bytes_dispose(reader->data);
+                reader->data = NULL;
+            }
+            if (writer != NULL && writer->data != NULL) {
+                bytes_dispose(writer->data);
+                writer->data = NULL;
+            }
+        }
+    } else {
+        __bin_stream_dispose(stream);
+    }
 }
 
 

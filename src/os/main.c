@@ -18,7 +18,7 @@ int CFG_PORT_ENTRY_POINT_NAME(void *args) {
     configure_env();
 #endif
     
-    code_t result = os_init();
+    code_t result = os_run();
 
     if (result != CODE_SUCCESS) {
 #if OS_CAPS(CORE_LOG)

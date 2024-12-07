@@ -78,6 +78,26 @@ static void __os_end_frame() {
 }
 
 
+static code_t __os_shutdown() {
+    code_t result = CODE_UNHANDLED;
+    sys.state = OS_STATE_STOPPING;
+
+    // TODO: stop any threads, coroutines, etc.
+    // if (main_thread != NULL) {
+    //     thread_stop(main_thread);
+    // }
+    if (main_proc.proc_dispose != NULL) {
+        main_proc.proc_dispose(&main_proc);
+    }
+
+    // TODO: check all processors for dispose functions and call them
+
+    result = try(hal_sys_deinit());
+    
+    sys.state = OS_STATE_STOPPED;
+
+    return result;
+}
 
 static void __os_update() {
     if (sys.state == OS_STATE_PAUSED) {
@@ -210,7 +230,7 @@ static void __run_startup_tasks() {
     }
 }
 
-code_t os_init() {
+code_t os_run() {
     __run_startup_tasks();
     
     // init memory tracking
@@ -280,7 +300,7 @@ code_t os_init() {
     debug("enabling systick update routine at %ims", CFG_SYS_UPDATE_INTERVAL_MS);
     hal_sys_tick_register(__os_update, to_ticks(CFG_SYS_UPDATE_INTERVAL_MS, TIME_PREC_MS));
 #else
-    while (sys.state < OS_STATE_STOPPING) {
+    while (sys.state < OS_STATE_STOP_REQUESTED) {
         __os_update();
 
 #if CFG_SYS_UPDATE_INTERVAL_MS
@@ -289,9 +309,26 @@ code_t os_init() {
     }
 #endif
 
+    if (sys.state == OS_STATE_STOP_REQUESTED) {
+        main_proc.retval = __os_shutdown();
+    } else {
+        // otherwise shutdown is already in progress
+        // should we wait here for it to finish?
+        // can it even be triggered externally?
+    }
+
     return main_proc.retval;
 }
 
+code_t os_shutdown() {
+    // TODO: graceful shutdown/restart? do what?
+    // if we have more control over modules/procs/threads we can do more here
+    // can wait here a fixed amount of time for everything to shutdown
+    // and then start forcefully killing things?
+    sys.state = OS_STATE_STOP_REQUESTED;
+    info("os shutdown requested");
+    return CODE_SUCCESS;
+}
 
 
 //======== ERROR HANDLING ========//

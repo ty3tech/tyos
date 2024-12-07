@@ -51,6 +51,7 @@ typedef struct {
 #endif
 
 ilog_writer_t *def_log();
+stream_t *def_log_stream();
 
 void log_writer_init(ilog_writer_t *log, log_writer_create_args_t *args);
 const char *log_get_severity_tag(log_severity_t severity);

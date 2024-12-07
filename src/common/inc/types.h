@@ -254,12 +254,12 @@ typedef enum {
     CODE_PORT_ERROR,
     CODE_HAL_CAPS_UNSUPPORTED,
     CODE_OS_CAPS_UNSUPPORTED,
-    CODE_HTTP_ERROR,
     CODE_STREAM_NOT_SEEKABLE,
     CODE_STREAM_NOT_WRITABLE,
     CODE_STREAM_NOT_READABLE,
     // network errors
     CODE_NETWORK_ERROR,
+    CODE_HTTP_ERROR,
     // GUI errors
     CODE_OUT_OF_BOUNDS,
     CODE_READ_ONLY,
@@ -274,6 +274,7 @@ typedef enum {
     // success codes
     CODE_SUCCESS = 0,
     // non-failure codes
+    CODE_PARTIAL_SUCCESS,
     CODE_UNHANDLED,
     CODE_HANDLED,
     CODE_NO_DATA,
@@ -316,8 +317,8 @@ typedef char text_t[TEXT_LEN];
 typedef struct {
     char *text;
     // union {
-        str_len_t len;
-        bool null_term; // only needs one or the other ??
+    str_len_t len;
+    bool null_term; // only needs one or the other ??
     // };
     bool was_allocated;
 } str_t;

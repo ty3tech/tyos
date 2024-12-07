@@ -129,7 +129,7 @@ void bin_stream_init_blob(stream_t *stream, blob_t *read_or_shared_buf, ibuf_t *
 void bin_stream_init(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
 void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior);
 void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
-void bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
+code_t bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
 void bin_stream_dispose(stream_t *stream, bool keep_stream);
 
 ring_buffer_t *ring_buffer_create(len_t size, ibuf_t *buf);

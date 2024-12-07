@@ -18,6 +18,7 @@
 
 #define IP4ADDR_STRLEN_MAX 16
 #define IP_ADDR_EMPTY 0
+#define NET_PORT_EMPTY 0
 
 
 //======== IP/NET_GENERAL =========//
@@ -122,6 +123,10 @@ typedef char wifi_ssid_t[32];
 // TODO: make this more sophisticated to support encryption/secrets/etc.?
 typedef char wifi_password_t[64];
 
+typedef uint16_t wifi_ap_auth_id_t;
+
+#define WIFI_AUTH_ID_NONE 0
+
 #if HAL_CAPS(IRQ)
 #define WIFI_AP_SCAN_CONFIG_DEFAULT() (wifi_ap_scan_config_t){ \
     .scan_type = WIFI_AP_SCAN_TYPE_ACTIVE, \
@@ -141,9 +146,9 @@ typedef struct {
     str_t ssid;   ///< wlan access point name
     unsigned short channel;   ///< wifi channel
     wifi_auth_caps_t auth_caps;  ///< wifi auth mode \ref CYW43_AUTH_
-    unsigned short rssi;       ///< signal strength
+    int rssi;       ///< signal strength
     impl_t impl;
-} wifi_access_point_t;
+} wifi_access_point_t; // TODO: rename to wifi_ap_t
 #endif
 
 
@@ -288,7 +293,7 @@ typedef struct {
     char_t *fragment;
 } url_t;
 
-typedef unsigned int http_response_code_t;
+typedef unsigned int http_rsp_status_code_t;
 
 
 // TODO: decouple this from lwip and translate codes in hal?
@@ -328,6 +333,7 @@ typedef enum {
     HTTP_REQ_STATE_DISCONNECTED,
 } http_req_state_t;
 
+
 typedef struct {
     char *name;
     char *value;
@@ -347,10 +353,7 @@ typedef struct {
 } http_msg_t;
 
 typedef struct {
-    // http_msg_t base;
-    http_headers_t headers;
-    stream_t content;
-    len_t content_len;
+    http_msg_t base;
     http_req_err_t error;
     http_req_method_t method;
     url_t url;
@@ -358,11 +361,8 @@ typedef struct {
 } http_req_t;
 
 typedef struct {
-    // http_msg_t base;
-    stream_t content;
-    http_headers_t headers;
-    len_t content_len;
-    http_response_code_t status_code;
+    http_msg_t base;
+    http_rsp_status_code_t status_code;
 } http_rsp_t;
 
 typedef struct {
@@ -417,7 +417,9 @@ typedef struct {
     net_scheme_t scheme;
     event_t on_connected;
     event_t on_disconnected;
-    event_t on_failure;
+    event_t on_startup;
+    event_t on_shutdown;
+    event_t on_error;
     event_t on_request;
     http_server_state_t state;
     impl_t impl;
@@ -457,3 +459,5 @@ extern code_t hal_http_server_update(http_server_t *self);
 extern code_t hal_http_server_stop(http_server_t *self);
 extern code_t hal_http_server_dispose(http_server_t *self);
 #endif
+
+static char *__translate_rsp_status_code(http_rsp_status_code_t code);

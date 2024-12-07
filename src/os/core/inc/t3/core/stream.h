@@ -43,3 +43,5 @@ code_t stream_write_strln(stream_t *stream, const char *str, int str_len, int ma
 code_t stream_write_strv(stream_t *stream, const char *str, bool terminate, va_list valist);
 len_t stream_read(stream_t *stream, void *pdata, len_t size);
 len_t stream_read_to_end(stream_t *stream, ibuf_t *dest);
+code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransferred);
+code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred);
