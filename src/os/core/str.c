@@ -16,6 +16,37 @@ void strclr(str_t *str) {
     str->null_term = false;
 }
 
+// TODO: bool allow_truncate?
+code_t strset(str_t *str, char_t *text, str_len_t len) {
+    code_t result = CODE_SUCCESS;
+    if (str == NULL) {
+        return error(CODE_NULL_REF, "string is null");
+    }
+
+    str_len_t act_len = strnlen(text, len);
+
+    if (act_len > str->len) {
+        return error(CODE_OVERFLOW, "string length %i exceeds allocated length %i", act_len, str->len);
+    }
+    
+    char *end = memccpy(str->text, text, '\0', act_len);
+
+    if (end - text != act_len) {
+        error(CODE_PARSE_FAIL, "string actual len %i does not match expected len %i", end - text, act_len);
+    }
+    
+    if (str->text[act_len] != '\0') {
+        str->text[act_len] = '\0';
+        warn("string was not null terminated: %s", text);
+    }
+
+    str->text = text;
+    str->len = end - text;
+    str->null_term = true;
+
+    return result;
+}
+
 // string length already-allocated
 code_t strla(str_t *self, char_t *text, str_len_t len) {
     if (self->was_allocated) {

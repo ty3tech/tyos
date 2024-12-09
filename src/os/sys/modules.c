@@ -202,6 +202,28 @@ code_t module_update(module_t *self) {
     return CODE_UNHANDLED;
 }
 
+code_t module_pause(module_t *self) {
+    validate(self != NULL);
+
+    if (self->state == MOD_STATE_RUNNING || self->state == MOD_STATE_IDLE) {
+        self->state = MOD_STATE_PAUSED;
+        debug("paused module %x", self->id);
+        return CODE_SUCCESS;
+    }
+    return CODE_UNHANDLED;
+}
+
+code_t module_resume(module_t *self) {
+    validate(self != NULL);
+
+    if (self->state == MOD_STATE_PAUSED) {
+        self->state = MOD_STATE_IDLE;
+        debug("resumed module %x", self->id);
+        return CODE_SUCCESS;
+    }
+    return CODE_UNHANDLED;
+}
+
 code_t module_stop(module_t *self) {
     validate(self != NULL);
 
@@ -226,6 +248,26 @@ code_t module_stop(module_t *self) {
     return result;
 }
 
+code_t module_dispose(module_t *self) {
+    validate(self != NULL);
+
+    if (self->dispose != NULL) {
+        debug("disposing module %x", self->id);
+
+        code_t result = self->dispose();
+        
+        if (!SUCCESS) {
+            return error(result, "module %x failed to dispose with code: %i", self->id);
+        } else {
+            debug("module %x disposed", self->id);
+            return CODE_SUCCESS;
+        }
+    } else {
+        warn("module %x has no dispose function", self->id);
+        return CODE_UNIMPLEMENTED;
+    }
+}
+
 code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv) {
     validate(self != NULL);
 
@@ -245,6 +287,46 @@ code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv)
     }
 }
 
+code_t module_sys_action(sys_t *sys, module_action_t action) {
+    static int i = 0;
+    static code_t result = CODE_UNHANDLED;
+    len_t success_count = 0;
+
+    for (i = 0; i < __loaded_mod_count; i++) {
+        if (sys->modules[i] != NULL) {
+            switch (action) {
+                case MOD_ACTION_INIT:
+                    result = module_init(sys->modules[i], sys, NULL);
+                    break;
+                case MOD_ACTION_START:
+                    result = module_start(sys->modules[i]);
+                    break;
+                case MOD_ACTION_PAUSE:
+                    result = module_pause(sys->modules[i]);
+                    break;
+                case MOD_ACTION_RESUME:
+                    result = module_resume(sys->modules[i]);
+                    break;
+                case MOD_ACTION_UPDATE:
+                    result = module_update(sys->modules[i]);
+                    break;
+                case MOD_ACTION_STOP:
+                    result = module_stop(sys->modules[i]);
+                    break;
+                default:
+                    return error(CODE_INVALID_ACTION, "invalid module action: %i", action);
+            }
+
+            if (FAILURE) {
+                error(result, "got non-success result from module %s action %i", sys->modules[i]->debug_name, action);
+            } else {
+                success_count++;
+            }
+        }
+    }
+
+    return success_count == __loaded_mod_count ? CODE_SUCCESS : (success_count > 0 ? CODE_PARTIAL_SUCCESS : CODE_ERROR);
+}
 
 void update_loaded_modules() {
     static int i = 0;
@@ -260,5 +342,7 @@ void update_loaded_modules() {
         }
     }
 }
+
+
 
 #endif

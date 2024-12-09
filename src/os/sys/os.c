@@ -86,6 +86,10 @@ static code_t __os_shutdown() {
     // if (main_thread != NULL) {
     //     thread_stop(main_thread);
     // }
+
+    try(module_sys_action(&sys, MOD_ACTION_STOP));
+    try(module_sys_action(&sys, MOD_ACTION_DISPOSE));
+    
     if (main_proc.proc_dispose != NULL) {
         main_proc.proc_dispose(&main_proc);
     }

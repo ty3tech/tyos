@@ -4,6 +4,9 @@
 #include "t3_common.h"
 #include "t3/time.h"
 
+typedef struct __log_config log_config_t;
+
+typedef str_t(*log_entry_formatter)(log_config_t *config, log_severity_t severity, code_t code);
 
 typedef struct __log_config {
     log_severity_t threshold;
@@ -11,9 +14,15 @@ typedef struct __log_config {
     bool print_tag;
     bool panic_on_fatal;
     char *tag;
+    // TODO: this is awkward because it's really expecting the source of a component_log,
+    // but it's not clear how to make that work from here without a circular dependency
+    // since this will end up being called by the log_writer, not the component_log
+    // and the log_writer doesn't know anything about the component_log
+    char *(*get_tag)(void *source); 
     char *prefix;
     short indent;
     unsigned int log_counter;
+    log_entry_formatter format_entry_prefix;
 #if HAL_CAPS(TIME)
     bool print_timestamp;
     stopwatch_t *clock;
@@ -33,9 +42,9 @@ typedef struct {
 
 
 #if OS_CAPS(CORE_TIME)
-#define LOG_CONFIG_CREATE_ARGS_DEF(...) {LOG_VERBOSE, true, true, true, NULL, NULL, 0, 0, __VA_ARGS__ }
+#define LOG_CONFIG_CREATE_ARGS_DEF(...) {LOG_VERBOSE, true, true, true, NULL, NULL, NULL, 0, 0, NULL, __VA_ARGS__ }
 #else
-#define LOG_CONFIG_CREATE_ARGS_DEF() {LOG_VERBOSE, true, true, true, NULL, NULL, 0, 0, false, NULL}
+#define LOG_CONFIG_CREATE_ARGS_DEF() {LOG_VERBOSE, true, true, true, NULL, NULL, NULL, 0, 0, NULL, false, NULL}
 #endif
 
 

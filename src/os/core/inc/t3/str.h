@@ -5,6 +5,7 @@
 
 
 void strclr(str_t *self);
+code_t strset(str_t *str, char_t *text, str_len_t len);
 code_t strla(str_t *self, char_t *text, str_len_t len);
 str_t strl(char_t *text, str_len_t len, bool copy_text);
 code_t stra(str_t *self, char_t *text);

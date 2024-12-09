@@ -23,6 +23,16 @@ typedef enum {
 } module_state_t;
 
 typedef enum {
+    MOD_ACTION_INIT,
+    MOD_ACTION_START,
+    MOD_ACTION_UPDATE,
+    MOD_ACTION_PAUSE,
+    MOD_ACTION_RESUME,
+    MOD_ACTION_STOP,
+    MOD_ACTION_DISPOSE,
+} module_action_t;
+
+typedef enum {
     MOD_REQ_GPIO,
     MOD_REQ_SPI,
     MOD_REQ_I2C,
@@ -73,6 +83,7 @@ typedef struct __module {
     code_t(*start)();
     code_t(*update)();
     code_t(*stop)();
+    code_t(*dispose)();
     code_t(*get_comm_streams)(stream_t **send, stream_t **recv);
 } module_t;
 
@@ -82,11 +93,15 @@ void module_register(module_reg_t reg);
 code_t load_registered_modules(struct __sys *sys);
 void start_registered_modules();
 void update_loaded_modules();
+code_t module_sys_action(struct __sys *sys, module_action_t action);
 
 code_t module_init(module_t *self, struct __sys *sys, module_reg_t *reg);
 code_t module_start(module_t *self);
 code_t module_update(module_t *self);
+code_t module_pause(module_t *self);
+code_t module_resume(module_t *self);
 code_t module_stop(module_t *self);
+code_t module_dispose(module_t *self);
 code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv);
 
 module_init_param_t *array_get_mod_init_param(array_t *self, index_t index);

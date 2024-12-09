@@ -8,6 +8,14 @@
 #include <stdarg.h>
 
 
+
+// TODO: need to unfuck this dependency mess between logging and components...
+// logging shouldn't depend on components or much else, but still needs to
+// be able to reference things like stream which then can't directly reference logging
+// so there needs to be a way to break this circular dependency
+// for example, log_config lives in components, but log_writer lives in logging
+// and log_config can't know anything about log_writer which can be problematic
+
 #if OS_CAPS(CORE_LOG)
 
 

@@ -116,6 +116,17 @@ stream_t *def_log_stream() {
 #endif
 
 
+#ifndef LOG_PREFIX_ANSI_STYLE
+#define LOG_PREFIX_ANSI_STYLE (ANSI_STYLE_BOLD ANSI_STYLE_UNDERLINE)
+#endif
+#ifndef LOG_PREFIX_ANSI_FG
+#define LOG_PREFIX_ANSI_FG (ANSI_FG_256(172))
+#endif
+#ifndef LOG_PREFIX_ANSI_BG
+#define LOG_PREFIX_ANSI_BG (ANSI_BG_DEFAULT)
+#endif
+
+
 const char *log_get_severity_tag(log_severity_t severity) {
     if (severity == LOG_DEBUG) {
         return LOG_TAG_DEBUG;
@@ -414,6 +425,8 @@ __initializer__(logging,
 //     return CODE_SUCCESS;
 // }
 
+#define LOG_MAX_PREFIX_LEN 64
+
 static ansi_style_t *__log_write_begin(ilog_writer_t *log, log_config_t *config, stream_t *stream, 
     log_severity_t severity, code_t code) {
     ansi_style_t *style = log_get_severity_ansi_style(severity);
@@ -424,17 +437,49 @@ static ansi_style_t *__log_write_begin(ilog_writer_t *log, log_config_t *config,
     
     // this already happens in ansi_log_style_begin
     // stream_write_strn(stream, style->buf, sizeof(style->buf), false);
-    
-    if (config->prefix != NULL) {
-        stream_write_str(stream, config->prefix, false);
+
+    if (config->format_entry_prefix != NULL) {
+        str_t str = config->format_entry_prefix(config, severity, code);
+
+        stream_write_strln(stream, str.text, str.len, LOG_MAX_PREFIX_LEN, false);
+
+        if (str.was_allocated) {
+            str_dispose(&str);
+        }
+    } else {
+        // TODO: print_timestamp... where to put it and how to format it? HH:MM:SS?
+        // default formatting: {PREFIX}{[SEVERITY]}{TAG}:
+#if OS_CAPS(CORE_TIME)
+        if (config->print_timestamp) {
+            // TODO: format timestamp
+            // char time_str[32];
+            // stopwatch_time_str(config->clock, time_str, sizeof(time_str));
+            // stream_write_str(stream, time_str, false);
+            // stream_write_str(stream, " ", false);
+        }
+#endif
+        if (config->prefix != NULL) {
+            ansi_log_style_print(ansi, config->prefix, LOG_PREFIX_ANSI_STYLE, LOG_PREFIX_ANSI_FG, LOG_PREFIX_ANSI_BG);
+            // stream_write_char(stream, '(');
+            // stream_write_str(stream, config->prefix, false);
+            // stream_write_char(stream, ')');
+        }
+        if (config->print_severity) {
+            if (config->prefix != NULL) {
+                stream_write_char(stream, ' ');
+            }
+            stream_write_str(stream, log_get_severity_tag(severity), false);
+        }
+        if (config->print_tag && config->tag != NULL) {
+            if (config->print_severity) {
+                stream_write_char(stream, ' ');
+            }
+            ansi_log_style_print(ansi, config->tag, LOG_TAG_ANSI_STYLE, LOG_TAG_ANSI_FG, LOG_TAG_ANSI_BG);
+        }
+        if (config->prefix != NULL || config->print_severity || (config->print_tag && config->tag != NULL)) {
+            stream_write_str(stream, ": ", false);
+        }
     }
-    if (config->print_severity) {
-        stream_write_str(stream, log_get_severity_tag(severity), false);
-    }
-    if (config->print_tag && config->tag != NULL) {
-        ansi_log_style_print(ansi, config->tag, LOG_TAG_ANSI_STYLE, LOG_TAG_ANSI_FG, LOG_TAG_ANSI_BG);
-    }
-    stream_write_str(stream, ": ", false);
     return style;
 }
 

@@ -21,3 +21,4 @@ code_t template_get_streams(stream_t **send, stream_t **recv);
 code_t template_start();
 code_t template_update();
 code_t template_stop();
+code_t template_dispose();

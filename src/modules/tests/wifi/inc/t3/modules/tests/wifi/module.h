@@ -34,6 +34,7 @@ code_t wifi_get_streams(stream_t **send, stream_t **recv);
 code_t wifi_start();
 code_t wifi_update();
 code_t wifi_stop();
+code_t wifi_dispose();
 
 void init_wifi_client_test();
 void update_wifi_client_test();
@@ -47,6 +48,8 @@ void start_wifi_scan(void *state);
 void init_http_server_test();
 void update_http_server_test();
 void start_http_server_test();
+code_t stop_http_server_test();
+code_t dispose_http_server_test();
 
 void init_http_client_test();
 void update_http_client_test();

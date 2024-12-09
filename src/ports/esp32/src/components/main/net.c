@@ -12,6 +12,7 @@
 #include "lwip/sockets.h"
 #include "lwip/sys.h"
 #include "t3/sys/os.h"
+#include "t3/core/mem.h"
 #include "t3/hal/net.h"
 #include "t3/net/ip.h"
 #include "t3/net/http.h"
@@ -26,7 +27,7 @@
 
 typedef struct {
     http_server_t *base;
-    httpd_handle_t server;
+    httpd_handle_t httpd;
     http_server_config_t config;
     pool_t client_pool;
     hashtable_t connections;
@@ -130,7 +131,7 @@ static wifi_auth_mode_t __translate_wifi_auth_caps(wifi_auth_caps_t caps) {
     }
 }
 
-static esp_http_client_method_t __translate_http_method(http_req_method_t method) {
+static esp_http_client_method_t __translate_to_http_client_method(http_req_method_t method) {
     switch (method) {
         case HTTP_REQ_METHOD_GET:
             return HTTP_METHOD_GET;
@@ -174,6 +175,80 @@ static esp_http_client_method_t __translate_http_method(http_req_method_t method
             return HTTP_METHOD_REPORT;
         default:
             return HTTP_METHOD_GET; // Default case
+    }
+}
+
+// see HTTP_METHOD_MAP(XX) @ src/ports/esp32/sdk/components/http_parser/http_parser.h::94
+static httpd_method_t __translate_to_httpd_method(http_req_method_t method) {
+    switch (method) {
+        case HTTP_REQ_METHOD_DELETE:
+            return HTTP_DELETE;
+        case HTTP_REQ_METHOD_GET:
+            return HTTP_GET;
+        case HTTP_REQ_METHOD_HEAD:
+            return HTTP_HEAD;
+        case HTTP_REQ_METHOD_POST:
+            return HTTP_POST;
+        case HTTP_REQ_METHOD_PUT:
+            return HTTP_PUT;
+        case HTTP_REQ_METHOD_CONNECT:
+            return HTTP_CONNECT;
+        case HTTP_REQ_METHOD_OPTIONS:  
+            return (httpd_method_t)6;
+        case HTTP_REQ_METHOD_TRACE:
+            return (httpd_method_t)7;
+        case HTTP_REQ_METHOD_COPY:
+            return (httpd_method_t)8;
+        case HTTP_REQ_METHOD_LOCK:
+            return (httpd_method_t)9;
+        case HTTP_REQ_METHOD_MKCOL: 
+            return (httpd_method_t)10;
+        case HTTP_REQ_METHOD_MOVE:
+            return (httpd_method_t)11;
+        case HTTP_REQ_METHOD_PROPFIND:
+            return (httpd_method_t)12;
+        case HTTP_REQ_METHOD_PROPPATCH:
+            return (httpd_method_t)13;
+        // case HTTP_REQ_METHOD_SEARCH:
+        //     return (httpd_method_t)14;
+        case HTTP_REQ_METHOD_UNLOCK:
+            return (httpd_method_t)15;
+        // case HTTP_REQ_METHOD_BIND:
+        //     return (httpd_method_t)16;
+        // case HTTP_REQ_METHOD_REBIND:
+        //     return (httpd_method_t)17;
+        // case HTTP_REQ_METHOD_UNBIND:
+        //     return (httpd_method_t)18;
+        // case HTTP_REQ_METHOD_ACL:
+        //     return (httpd_method_t)19;
+        case HTTP_REQ_METHOD_REPORT:
+            return (httpd_method_t)20;
+        // case HTTP_REQ_METHOD_MKACTIVITY:
+        //     return (httpd_method_t)21;
+        // case HTTP_REQ_METHOD_CHECKOUT:
+        //     return (httpd_method_t)22;
+        // case HTTP_REQ_METHOD_MERGE:
+        //     return (httpd_method_t)23;
+        // case HTTP_REQ_METHOD_MSEARCH:
+        //     return (httpd_method_t)24;
+        case HTTP_REQ_METHOD_NOTIFY:
+            return (httpd_method_t)25;
+        case HTTP_REQ_METHOD_SUBSCRIBE:
+            return (httpd_method_t)26;
+        case HTTP_REQ_METHOD_UNSUBSCRIBE:
+            return (httpd_method_t)27;
+        case HTTP_REQ_METHOD_PATCH:
+            return (httpd_method_t)28;
+        // case HTTP_REQ_METHOD_PURGE:
+        //     return (httpd_method_t)29;
+        // case HTTP_REQ_METHOD_MKCALENDAR:
+        //     return (httpd_method_t)30;
+        // case HTTP_REQ_METHOD_LINK:
+        //     return (httpd_method_t)31;
+        // case HTTP_REQ_METHOD_UNLINK:
+        //     return (httpd_method_t)32;
+        default:
+            return (httpd_method_t)1; // Default case
     }
 }
 
@@ -902,14 +977,14 @@ code_t hal_http_client_send(http_client_t *client) {
             // .is_async = true, // https only
             .url = url_buf,
             .user_data = client,
-            .method = __translate_http_method(req->method)
+            .method = __translate_to_http_client_method(req->method)
         };
         
         esp_http_client_handle_t impl = esp_http_client_init(&cfg);
         client->base.impl = impl;
     } else {
         hal_try_fail(esp_http_client_set_url(client->base.impl, url_buf));
-        esp_http_client_set_method(client->base.impl, __translate_http_method(req->method));
+        esp_http_client_set_method(client->base.impl, __translate_to_http_client_method(req->method));
     }
 
     void **values = hashtable_get_values(&req->base.headers.table);
@@ -1017,7 +1092,7 @@ void __http_server_event_handler(void* event_handler_arg, esp_event_base_t event
             // this triggers even when the error is because we responded with a non-success
             // it doesn't necessarily mean the server is in a bad state
             // not sure if it triggers on actual server errors
-            debug("HTTP_SERVER_EVENT: http server error");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server error");
             // TODO: try to get more info about the error here
             __http_server.failure.event_type = HTTP_SERVER_EVENT_TYPE_ERROR;
             __http_server.failure.reason = HTTP_SERVER_REASON_UNKNOWN;
@@ -1027,38 +1102,38 @@ void __http_server_event_handler(void* event_handler_arg, esp_event_base_t event
             os_enqueue_event(&server->on_error, server, &__http_server.failure, NULL, NULL);
             break;
         case HTTP_SERVER_EVENT_START:
-            debug("HTTP_SERVER_EVENT: http server started");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server started");
             server->state = HTTP_SERVER_STATE_RUNNING;
             os_enqueue_event(&server->on_startup, server, NULL, NULL, NULL);
             break;
         case HTTP_SERVER_EVENT_ON_CONNECTED:
-            debug("HTTP_SERVER_EVENT: http server connected");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server connected");
             break;
         case HTTP_SERVER_EVENT_ON_HEADER:
-            debug("HTTP_SERVER_EVENT: http server header received");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server header received");
             int *sockfd = (int*)event_data;
             break;
         case HTTP_SERVER_EVENT_HEADERS_SENT:
-            debug("HTTP_SERVER_EVENT: http server headers sent");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server headers sent");
             break;
         case HTTP_SERVER_EVENT_ON_DATA:
-            debug("HTTP_SERVER_EVENT: http server data received");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server data received");
             esp_http_server_event_data *recvd_data = (esp_http_server_event_data*)event_data;
             break;
         case HTTP_SERVER_EVENT_SENT_DATA:
-            debug("HTTP_SERVER_EVENT: http server data sent");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server data sent");
             esp_http_server_event_data *sent_data = (esp_http_server_event_data*)event_data;
             break;
         case HTTP_SERVER_EVENT_DISCONNECTED:
-            debug("HTTP_SERVER_EVENT: http server disconnected");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server disconnected");
             break;
         case HTTP_SERVER_EVENT_STOP:
-            debug("HTTP_SERVER_EVENT: http server stopped");
+            component_debug(&__http_server.base->log, "HTTP_SERVER_EVENT: http server stopped");
             server->state = HTTP_SERVER_STATE_STOPPED;
             os_enqueue_event(&server->on_shutdown, server, NULL, NULL, NULL);
             break;
         default:
-            error(CODE_NETWORK_ERROR, "HTTP_SERVER_EVENT: unhandled event: %i", event);
+            component_error(&__http_server.base->log, CODE_NETWORK_ERROR, "HTTP_SERVER_EVENT: unhandled event: %i", event);
             __http_server.failure.event_type = HTTP_SERVER_EVENT_TYPE_UNKNOWN;
             __http_server.failure.reason = HTTP_SERVER_REASON_UNKNOWN_EVENT;
             __http_server.failure.args = NULL;
@@ -1085,7 +1160,7 @@ static ipv4_addr_t __get_ipv4_addr_from_sockfd(int sockfd, bool get_local) {
     if (result == 0) {
         return (ipv4_addr_t)addr.sin6_addr.un.u32_addr[3];
     } else {
-        error(CODE_NETWORK_ERROR, "failed to get ipv4 address from sockfd. sockfd=%i, get_local=%i", sockfd, get_local);
+        component_error(&__http_server.base->log, CODE_NETWORK_ERROR, "failed to get ipv4 address from sockfd. sockfd=%i, get_local=%i", sockfd, get_local);
         return 0;
     }
 }
@@ -1102,7 +1177,7 @@ static esp_err_t __http_server_on_connect(httpd_handle_t hd, int sockfd) {
     hashtable_insert(&__http_server.connections, &sockfd, client);
 
     // debug("http server client connected: %s", ip_addr_print(&client->base.base.remote_addr));
-    debug("http server client connected: %s", ip_addr_print(&client->remote_addr));
+    component_debug(&__http_server.base->log, "http server client connected: %s", ip_addr_print(&client->remote_addr));
 
     return ESP_OK;
 }
@@ -1111,7 +1186,7 @@ static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
     esp_http_conn_t *client = hashtable_get(&__http_server.connections, &sockfd);
 
     if (client != NULL) {
-        info("http server client disconnected: %s", ip_addr_print(&client->remote_addr));
+        component_info(&__http_server.base->log, "http server client disconnected: %s", ip_addr_print(&client->remote_addr));
         // info("http server client disconnected: %s", ip_addr_print(&client->base.base.remote_addr));
         
         // ipv4_conn_disconnect(&client->base.base);
@@ -1124,7 +1199,7 @@ static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
         // http_conn_reset(&client->base, true);
         pool_return(&__http_server.client_pool, client);
     } else {
-        error(CODE_KEY_NOT_FOUND, "http server client for sock %d not found in connection pool", sockfd);
+        component_error(&__http_server.base->log, CODE_KEY_NOT_FOUND, "http server client for sock %d not found in connection pool", sockfd);
     }
 }
 
@@ -1151,7 +1226,7 @@ static char *__translate_rsp_status_code(http_rsp_status_code_t code) {
 
 code_t hal_http_server_init(http_server_t *server, http_server_config_t *config) {
     __http_server.base = server;
-    __http_server.server = NULL;
+    __http_server.httpd = NULL;
     __http_server.config = *config;
 
     pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
@@ -1183,7 +1258,7 @@ code_t hal_http_server_start(http_server_t *self) {
     esp_config.close_fn = __http_server_on_disconnect;
     esp_config.uri_match_fn = httpd_uri_match_wildcard;
 
-    hal_if_try (httpd_start(&__http_server.server, &esp_config)) {
+    hal_if_try (httpd_start(&__http_server.httpd, &esp_config)) {
         // register catchall handlers that will trigger if no other handler was found
         httpd_uri_t def_handler = {
             .uri = "/?*",
@@ -1191,14 +1266,128 @@ code_t hal_http_server_start(http_server_t *self) {
             .handler = __http_server_def_req_handler,
             .user_ctx = NULL
         };
-        httpd_register_uri_handler(__http_server.server, &def_handler);
-        def_handler.method = HTTP_POST;
-        httpd_register_uri_handler(__http_server.server, &def_handler);
+        component_debug(&__http_server.base->log, "http server registering def handlers: GET/POST /?*");
+        hal_if_try(httpd_register_uri_handler(__http_server.httpd, &def_handler)) {
+            def_handler.method = HTTP_POST;
+            hal_try(httpd_register_uri_handler(__http_server.httpd, &def_handler));
+        }
     } else {
-        error(CODE_NETWORK_ERROR, "failed to start http server");
+        component_error(&__http_server.base->log, CODE_NETWORK_ERROR, "failed to start http server");
+    }
+
+    if (_os_code < CODE_SUCCESS) {
+        component_error(&__http_server.base->log, _os_code, "failed to start http server");
+        httpd_stop(__http_server.httpd);
+        return _os_code;
+    } else {
+        self->state = HTTP_SERVER_STATE_RUNNING;
+        return CODE_SUCCESS;
     }
 
     return _os_code;
+}
+
+code_t __http_server_req_get_header(http_conn_t *self, char *key, str_t *pvalue) {
+    esp_http_conn_t *esp_client = self->impl;
+    httpd_req_t *req = self->req.impl;
+    len_t hdr_len = httpd_req_get_hdr_value_len(req, key);
+
+    if (pvalue->len < hdr_len) {
+        return component_error(&__http_server.base->log, CODE_OVERFLOW, "http header value buffer too small: %i < %i", pvalue->len, hdr_len);
+    }
+    
+    return hal_try(httpd_req_get_hdr_value_str(req, key, pvalue->text, hdr_len));
+}
+
+code_t __http_server_req_set_header(http_conn_t *self, char *key, str_t *value) {
+    return component_error(&__http_server.base->log, CODE_INVALID_ACTION, "http server request headers are read-only");
+}
+
+code_t __http_server_rsp_get_header(http_conn_t *self, char *key, str_t *pvalue) {
+    return component_error(&__http_server.base->log, CODE_INVALID_ACTION, "http server request headers are write-only");
+}
+
+code_t __http_server_rsp_set_header(http_conn_t *self, char *key, str_t *value) {
+    esp_http_conn_t *esp_client = self->impl;
+    httpd_req_t *req = self->req.impl;
+    if (strncmp(key, HTTP_HEADER_CONTENT_TYPE, HTTP_HEADER_NAME_MAX_SIZE)) {
+        component_debug(&__http_server.base->log, "http_server setting content-type header: %s", key, value->text);
+        return hal_try(httpd_resp_set_type(req, value->text));
+    } else {
+        return hal_try(httpd_resp_set_hdr(req, key, value->text));
+    }
+}
+
+static code_t __http_server_begin_rsp(httpd_req_t *req, http_conn_t *client, esp_http_conn_t **pesp_client) {
+    int sockfd = httpd_req_to_sockfd(req);
+    esp_http_conn_t *esp_client = hashtable_get(&__http_server.connections, &sockfd);
+    client->impl = esp_client;
+    client->req.impl = req;
+    client->req.get_header = __http_server_req_get_header;
+    client->req.set_header = __http_server_req_set_header;
+    client->rsp.get_header = __http_server_rsp_get_header;
+    client->rsp.set_header = __http_server_rsp_set_header;
+    ipv4_conn_connect_to(&client->base, __http_server.config.port, __get_ipv4_addr_from_sockfd(sockfd, false), 80);
+    // esp_client->req = req;
+    // http_conn_t *client = &esp_client->base;
+
+    if (pesp_client != NULL) {
+        *pesp_client = esp_client;
+    }
+    
+    component_debug(&__http_server.base->log, "http server received request: %s %s", http_method_str(req->method), req->uri);
+
+    if (client != NULL) {
+        client->req.method = __translate_esp_http_req_method(req->method);
+        url_parse(req->uri, &client->req.url);
+        if (client->req.url.host == NULL) {
+            client->req.url.host = mem->alloc(sizeof(ipv4_addr_str_t));
+            ip_addr_print_to(&__http_server.base->binding->ip, client->req.url.host);
+        }
+        client->req.url.port = __http_server.config.port;
+        client->req.url.scheme = __http_server.config.scheme;
+        client->req.base.content_len = req->content_len;
+        client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVING;
+
+        // TODO: check out http_method_str for an example of dynamically printing const values or enums
+        component_debug(&__http_server.base->log, "http client receiving request: %s %s", http_method_str(req->method), client->req.url.path);
+
+        // receive content body
+        if (req->content_len > 0) {
+            http_init_content(&client->req.base, req->content_len, true);
+            int recvd = 0;
+            
+            if (client->req.base.content.can_seek(&client->req.base.content, STREAM_CHANNEL_WRITE)) {
+                void *p;
+                if_not_try(client->req.base.content.seek(&client->req.base.content, STREAM_CHANNEL_WRITE, 0, &p)) {
+                    return CODE_STREAM_NOT_SEEKABLE;
+                }
+                recvd = httpd_req_recv(req, p, client->req.base.content.get_len(&client->req.base.content, STREAM_CHANNEL_WRITE));
+
+                if (recvd < req->content_len) {
+                    return component_error(&__http_server.base->log, CODE_STREAM_NOT_WRITABLE, "failed to write http request data to buffer");
+                }
+            } else {
+                char buf[HTTP_DATA_CHUNK_SIZE];
+                while (recvd < req->content_len) {
+                    int r = httpd_req_recv(req, buf, HTTP_DATA_CHUNK_SIZE);
+                    if_not_try(client->req.base.content.write(&client->req.base.content, buf, r)) {
+                        return component_error(&__http_server.base->log, CODE_STREAM_NOT_WRITABLE, "failed to write http request data to buffer");
+                    }
+                    recvd += r;
+
+                    if (recvd >= req->content_len) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVED;
+    } else {
+        return component_error(&__http_server.base->log, CODE_KEY_NOT_FOUND, "http server client for sock %d not found in connection pool", sockfd);
+    }
+    return CODE_SUCCESS;
 }
 
 static void *__http_server_end_rsp(esp_http_conn_t *esp_client, httpd_req_t *req, http_conn_t *client) {
@@ -1207,7 +1396,7 @@ static void *__http_server_end_rsp(esp_http_conn_t *esp_client, httpd_req_t *req
     // http_conn_t *client = &esp_client->base;
     http_rsp_t *rsp = &client->rsp;
 
-    debug("sending http response: status=%i, content_len=%li", rsp->status_code, rsp->base.content_len);
+    component_debug(&__http_server.base->log, "sending http response: status=%i, content_len=%li", rsp->status_code, rsp->base.content_len);
     
     httpd_resp_set_status(req, __translate_rsp_status_code(rsp->status_code));
 
@@ -1219,7 +1408,7 @@ static void *__http_server_end_rsp(esp_http_conn_t *esp_client, httpd_req_t *req
         // it seems esp-idf sets content-length on it's own so we can't set that here
         // or we get a duplicate header error
         if (strncmp(header->name, HTTP_HEADER_CONTENT_TYPE, HTTP_HEADER_NAME_MAX_SIZE)) {
-            debug("http_server setting content-type header: %s", header->name, header->value);
+            component_debug(&__http_server.base->log, "http_server setting content-type header: %s", header->name, header->value);
             httpd_resp_set_type(req, header->value);
         } else {
             httpd_resp_set_hdr(req, header->name, header->value);
@@ -1248,85 +1437,21 @@ static void *__http_server_end_rsp(esp_http_conn_t *esp_client, httpd_req_t *req
                 }
             }
         } else {
-            debug("http response has no content");
+            component_debug(&__http_server.base->log, "http response has no content");
         }
     }
     
     // TODO: do we need to trigger then end event here? or is it enough to just send the response?
     http_conn_reset(client, true);
 
-    debug("http response sent");
+    component_debug(&__http_server.base->log, "http response sent");
 
     return NULL;
 }
 
-static code_t __http_server_begin_rsp(httpd_req_t *req, http_conn_t *client, esp_http_conn_t **pesp_client) {
-    int sockfd = httpd_req_to_sockfd(req);
-    esp_http_conn_t *esp_client = hashtable_get(&__http_server.connections, &sockfd);
-    ipv4_conn_connect_to(&client->base, __http_server.config.port, __get_ipv4_addr_from_sockfd(sockfd, false), 80);
-    // esp_client->req = req;
-    // http_conn_t *client = &esp_client->base;
-
-    if (pesp_client != NULL) {
-        *pesp_client = esp_client;
-    }
-    
-    debug("http server received request: %s %s", http_method_str(req->method), req->uri);
-
-    if (client != NULL) {
-        client->req.method = __translate_esp_http_req_method(req->method);
-        url_parse(req->uri, &client->req.url);
-        if (client->req.url.host == NULL) {
-            client->req.url.host = mem->alloc(sizeof(ipv4_addr_str_t));
-            ip_addr_print_to(&__http_server.base->binding->ip, client->req.url.host);
-        }
-        client->req.url.port = __http_server.config.port;
-        client->req.url.scheme = __http_server.config.scheme;
-        client->req.base.content_len = req->content_len;
-        client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVING;
-
-        // TODO: check out http_method_str for an example of dynamically printing const values or enums
-        debug("http client receiving request: %s %s", http_method_str(req->method), client->req.url.path);
-
-        // receive content body
-        if (req->content_len > 0) {
-            http_init_content(&client->req.base, req->content_len, true);
-            int recvd = 0;
-            
-            if (client->req.base.content.can_seek(&client->req.base.content, STREAM_CHANNEL_WRITE)) {
-                void *p;
-                if_not_try(client->req.base.content.seek(&client->req.base.content, STREAM_CHANNEL_WRITE, 0, &p)) {
-                    return CODE_STREAM_NOT_SEEKABLE;
-                }
-                recvd = httpd_req_recv(req, p, client->req.base.content.get_len(&client->req.base.content, STREAM_CHANNEL_WRITE));
-
-                if (recvd < req->content_len) {
-                    return error(CODE_STREAM_NOT_WRITABLE, "failed to write http request data to buffer");
-                }
-            } else {
-                char buf[HTTP_DATA_CHUNK_SIZE];
-                while (recvd < req->content_len) {
-                    int r = httpd_req_recv(req, buf, HTTP_DATA_CHUNK_SIZE);
-                    if_not_try(client->req.base.content.write(&client->req.base.content, buf, r)) {
-                        return error(CODE_STREAM_NOT_WRITABLE, "failed to write http request data to buffer");
-                    }
-                    recvd += r;
-
-                    if (recvd >= req->content_len) {
-                        break;
-                    }
-                }
-            }
-        }
-
-        client->req.state = HTTP_REQ_STATE_CONTENT_RECEIVED;
-    } else {
-        return error(CODE_KEY_NOT_FOUND, "http server client for sock %d not found in connection pool", sockfd);
-    }
-    return CODE_SUCCESS;
-}
 
 static esp_err_t __http_server_def_req_handler(httpd_req_t *req) {
+    len_t mem_start = mem_available();
     esp_http_conn_t *esp_client;
     // http_conn_t *client = &esp_client->base;
     http_conn_t client;
@@ -1343,6 +1468,12 @@ static esp_err_t __http_server_def_req_handler(httpd_req_t *req) {
     // enqueue event seems to end up with the request being disposed before the response is sent
     // so we may have to call this event synchronously here and be careful in the handler...
     // os_enqueue_event(&__http_server.base->on_request, __http_server.base, client, NULL, __http_server_end_rsp);
+
+    len_t mem_end = mem_available();
+
+    if (mem_end < mem_start) {
+        component_debug(&__http_server.base->log, "http server request handler leaked %li bytes of memory", mem_start - mem_end);
+    }
 
     return ESP_OK;
 }
@@ -1363,15 +1494,25 @@ static esp_err_t __http_server_user_req_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
-code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
+code_t hal_http_server_reg_handler(http_server_t *server, http_req_method_t method, char *path, 
     http_server_req_handler_t handler) {
+    if (server->state == HTTP_SERVER_STATE_STARTING) {
+        return component_error(&__http_server.base->log, CODE_INVALID_STATE, "http server still starting, use on_startup event to register handlers");
+    } else if (server->state != HTTP_SERVER_STATE_RUNNING) {
+        return component_error(&__http_server.base->log, CODE_INVALID_STATE, "http server not running");
+    }
+    if (strempty(path)) {
+        return component_error(&__http_server.base->log, CODE_INVALID_ARGS, "http server path cannot be empty");
+    }
     httpd_uri_t esp_handler = {
         .uri = path,
-        .method = method,
+        .method = __translate_to_httpd_method(method),
         .handler = __http_server_user_req_handler,
         .user_ctx = handler
     };
-    return hal_try(httpd_register_uri_handler(self, &esp_handler));
+    // char *method_name = http_method_str(__translate_to_httpd_method(method));
+    // debug("http server registering user handler: method=%s path=%s", method_name, path);
+    return hal_try(httpd_register_uri_handler(__http_server.httpd, &esp_handler));
 }
 
 code_t hal_http_server_update(http_server_t *self) {
@@ -1380,21 +1521,23 @@ code_t hal_http_server_update(http_server_t *self) {
 }
 
 code_t hal_http_server_stop(http_server_t *self) {
-    if (__http_server.server != NULL) {
-        hal_if_try(httpd_stop(__http_server.server)) {
+    if (__http_server.httpd != NULL) {
+        hal_if_try(httpd_stop(__http_server.httpd)) {
             // TODO: should we dispose everything here?
             // or should the server be re-startable without initialization?
             return CODE_SUCCESS;
         }
+        httpd_unregister_uri_handler(__http_server.httpd, "/?*", HTTP_GET);
+        httpd_unregister_uri_handler(__http_server.httpd, "/?*", HTTP_POST);
         return _os_code;
     } else {
-        return error(CODE_NULL_REF, "http server not initialized or started");
+        return component_error(&__http_server.base->log, CODE_NULL_REF, "http server not initialized or started");
     }
 }
 
 code_t hal_http_server_dispose(http_server_t *self) {
     if_try (hal_http_server_stop(self)) {
-        __http_server.server = NULL;
+        __http_server.httpd = NULL;
         __http_server.base = NULL;
         __http_server.config = HTTP_SERVER_CONFIG_DEF();
     }

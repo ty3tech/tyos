@@ -115,6 +115,20 @@ code_t http_receive_content(http_msg_t *self, void *pdata, len_t chunk_size) {
     }
 }
 
+static code_t __http_msg_get_header(http_msg_t *self, char *key, str_t *pvalue) {
+    char *hdr_val = http_headers_get_value(&self->headers, key);
+    if (hdr_val != NULL) {
+        if (strnlen(hdr_val, HTTP_HEADER_VALUE_MAX_SIZE) >= pvalue->len) {
+            return error(CODE_OVERFLOW, "http header value exceeds allocated string length");
+        }
+        return strset(pvalue, hdr_val, strnlen(hdr_val, HTTP_HEADER_VALUE_MAX_SIZE));
+    }
+    return CODE_NOT_FOUND;
+}
+
+static code_t __http_msg_set_header(http_msg_t *self, char *key, str_t *pvalue) {
+    return http_headers_set(&self->headers, key, pvalue->text) != NULL ? CODE_SUCCESS : CODE_ALLOC_FAIL;
+}
 
 
 
@@ -132,12 +146,25 @@ static void __http_req_clear(http_req_t *self) {
     url_dispose(&self->url);
 }
 
+
+
+code_t __http_req_get_header(http_conn_t *self, char *key, str_t *pvalue) {
+    return __http_msg_get_header(&self->req.base, key, pvalue);
+}
+
+code_t __http_req_set_header(http_conn_t *self, char *key, str_t *value) {
+    return __http_msg_set_header(&self->req.base, key, value);
+}
+
+
 void http_req_init(http_req_t *self) {
     __http_msg_init(&self->base);
     self->method = HTTP_REQ_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
     self->error = HTTP_REQ_ERR_NONE;
     self->method = HTTP_REQ_METHOD_GET;
+    self->get_header = __http_req_get_header;
+    self->set_header = __http_req_set_header;
     url_init(&self->url);
 }
 
@@ -151,6 +178,14 @@ void http_req_make(http_req_t *self, http_req_method_t method, const char *uri, 
 
 
 //======== HTTP_RESPONSE ========//
+code_t __http_rsp_get_header(http_conn_t *self, char *key, str_t *pvalue) {
+    return __http_msg_get_header(&self->rsp.base, key, pvalue);
+}
+
+code_t __http_rsp_set_header(http_conn_t *self, char *key, str_t *value) {
+    return __http_msg_set_header(&self->rsp.base, key, value);
+}
+
 static void __http_rsp_reset(http_rsp_t *self) {
     __http_msg_reset(&self->base);
     self->status_code = 0;
@@ -158,6 +193,8 @@ static void __http_rsp_reset(http_rsp_t *self) {
 
 void http_rsp_init(http_rsp_t *self) {
     __http_msg_init(&self->base);
+    self->get_header = __http_rsp_get_header;
+    self->set_header = __http_rsp_set_header;
     self->status_code = 0;
 }
 
@@ -641,8 +678,20 @@ char *http_headers_print(http_headers_t *self) {
 
 
 /******** HTTP_SERVER *********/
+static char *__http_server_get_tag(void *self) {
+    return http_server_print_state((http_server_t *)self);
+}
+
 code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_server_config_t *config) {
     self->state = HTTP_SERVER_STATE_UNINITIALIZED;
+
+    log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config.panic_on_fatal = true;
+    log_config.get_tag = __http_server_get_tag;
+    component_log_init(&self->log, self, "http_server", &log_config);
+
+    component_debug(&self->log, "initializing http server");
+    
     self->binding = binding;
     self->port = config->port;
     self->scheme = config->scheme;
@@ -653,6 +702,7 @@ code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_serve
     event_init(&self->on_error);
     event_init(&self->on_request);
     self->impl = NULL;
+    
     code_t result = hal_http_server_init(self, config);
     if (!FAILURE) {
         self->state = HTTP_SERVER_STATE_STOPPED;
@@ -662,11 +712,28 @@ code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_serve
     return result;
 }
 
+char *http_server_print_state(http_server_t *self) {
+    switch (self->state) {
+        case HTTP_SERVER_STATE_UNINITIALIZED:
+            return "uninitialized";
+        case HTTP_SERVER_STATE_STOPPED:
+            return "stopped";
+        case HTTP_SERVER_STATE_STARTING:
+            return "starting";
+        case HTTP_SERVER_STATE_RUNNING:
+            return "running";
+        case HTTP_SERVER_STATE_STOPPING:
+            return "stopping";
+        default:
+            return "unknown";
+    }
+}
+
 code_t http_server_start(http_server_t *self) {
     if (self->state < HTTP_SERVER_STATE_STOPPED) {
-        return error(CODE_INVALID_STATE, "server is not initialized or in an invalid state: %d", self->state);
+        return component_error(&self->log, CODE_INVALID_STATE, "server is not initialized or in an invalid state: %d", self->state);
     } else if (self->state > HTTP_SERVER_STATE_STOPPED) {
-        return error(CODE_INVALID_STATE, "server is not in a stopped state: %d", self->state);
+        return component_error(&self->log, CODE_INVALID_STATE, "server is not in a stopped state: %d", self->state);
     }
 
     self->state = HTTP_SERVER_STATE_STARTING;
@@ -698,23 +765,6 @@ code_t http_server_reg_handler(http_server_t *self, http_req_method_t method, ch
     return result;
 }
 
-code_t http_server_stop(http_server_t *self) {
-    if (self->state != HTTP_SERVER_STATE_RUNNING) {
-        return error(CODE_INVALID_STATE, "server is not in a running state: %d", self->state);
-    }
-
-    self->state = HTTP_SERVER_STATE_STOPPING;
-
-    code_t result = hal_http_server_stop(self);
-    if (!FAILURE) {
-        self->state = HTTP_SERVER_STATE_STOPPED;
-    } else {
-        self->state = HTTP_SERVER_STATE_RUNNING;
-        http_server_error(self, result, HTTP_SERVER_EVENT_TYPE_SHUTDOWN, HTTP_SERVER_REASON_STARTUP_FAILED, &result);
-    }
-    return result;
-}
-
 void http_server_error(http_server_t *self, code_t error_code, http_server_event_type_t event, 
     http_server_failure_reason_t reason, void *args) {
     http_server_failure_t failure = {
@@ -728,22 +778,45 @@ void http_server_error(http_server_t *self, code_t error_code, http_server_event
 
 code_t http_server_update(http_server_t *self) {
     if (self->state < HTTP_SERVER_STATE_STARTING) {
-        return error(CODE_INVALID_STATE, "server is in an invalid state: %d", self->state);
+        return component_error(&self->log, CODE_INVALID_STATE, "server is in an invalid state: %d", self->state);
     }
 
     return hal_http_server_update(self);
 }
 
+code_t http_server_stop(http_server_t *self) {
+    // TODO: attempt to abort any requests in progress?
+    if (self->state != HTTP_SERVER_STATE_RUNNING) {
+        return component_error(&self->log, CODE_INVALID_STATE, "server is not in a running state: %d", self->state);
+    }
+
+    component_info(&self->log, "stopping http server");
+
+    self->state = HTTP_SERVER_STATE_STOPPING;
+
+    code_t result = hal_http_server_stop(self);
+    if (!FAILURE) {
+        self->state = HTTP_SERVER_STATE_STOPPED;
+    } else {
+        self->state = HTTP_SERVER_STATE_RUNNING;
+        http_server_error(self, result, HTTP_SERVER_EVENT_TYPE_SHUTDOWN, HTTP_SERVER_REASON_STARTUP_FAILED, &result);
+    }
+    return result;
+}
+
 code_t http_server_dispose(http_server_t *self) {
+    // TODO: should unregister any route handlers with the hal
     code_t result = CODE_UNHANDLED;
 
     if (self->state == HTTP_SERVER_STATE_STARTING || self->state == HTTP_SERVER_STATE_RUNNING) {
+        component_warn(&self->log, "disposing server that is still running");
         result = try(http_server_stop(self));
     }
 
     ticks_t start = hal_get_ticks();
     time_base_t elapsed = 0;
-    while (self->state != HTTP_SERVER_STATE_STOPPED && elapsed < 1000) {
+    // TODO: configurable shutdown timeout
+    while (self->state != HTTP_SERVER_STATE_STOPPED && elapsed < 1000) { 
         // wait for server to stop
         result = try(http_server_update(self));
         elapsed += time_elapsed(start, hal_get_ticks(), TIME_PREC_TICKS, TIME_PREC_MS);

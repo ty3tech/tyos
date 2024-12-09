@@ -26,6 +26,12 @@ code_t template_update() {
 }
 
 code_t template_stop() {
+    // TODO: called before the module is stopped, used to stop any running processes 
+    // but should leave the module in a state where it can be started again
+    return CODE_SUCCESS;
+}
+
+code_t template_dispose() {
     // TODO: called before the module is unloaded, used to clean up any used resources
     return CODE_SUCCESS;
 }

@@ -12,6 +12,7 @@
 #define HTTP_URL_PATH_ROOT "/"
 #define HTTP_BUFFER_START_SIZE 512
 #define HTTP_HEADER_NAME_MAX_SIZE 64
+#define HTTP_HEADER_VALUE_MAX_SIZE 512
 
 #define HTTP_HEADER_CONTENT_TYPE "Content-Type"
 #define HTTP_HEADER_CONNECTION "Connection"
@@ -230,9 +231,10 @@ void http_client_dispose(http_client_t *self);
 
 #if OS_CAPS(NET_HTTP_SERVER)
 code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_server_config_t *config);
+char *http_server_print_state(http_server_t *self);
 code_t http_server_start(http_server_t *self);
-code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
-    http_server_req_handler_t handler);
+code_t http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
+    void(*handler)(http_server_t *server, http_conn_t *client));
 void http_server_error(http_server_t *self, code_t error_code, http_server_event_type_t event, 
     http_server_failure_reason_t reason, void *args);
 code_t http_server_stop(http_server_t *self);

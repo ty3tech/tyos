@@ -333,6 +333,7 @@ typedef enum {
     HTTP_REQ_STATE_DISCONNECTED,
 } http_req_state_t;
 
+typedef struct _http_conn http_conn_t;
 
 typedef struct {
     char *name;
@@ -352,25 +353,31 @@ typedef struct {
     len_t content_len;
 } http_msg_t;
 
-typedef struct {
+typedef struct __http_req {
     http_msg_t base;
+    impl_t impl;
     http_req_err_t error;
     http_req_method_t method;
     url_t url;
     http_req_state_t state;
+    code_t (*get_header)(http_conn_t *conn, char *key, str_t *pvalue);
+    code_t (*set_header)(http_conn_t *conn, char *key, str_t *value);
 } http_req_t;
 
-typedef struct {
+typedef struct __http_rsp {
     http_msg_t base;
+    impl_t impl;
     http_rsp_status_code_t status_code;
+    code_t (*get_header)(http_conn_t *conn, char *key, str_t *pvalue);
+    code_t (*set_header)(http_conn_t *conn, char *key, str_t *value);
 } http_rsp_t;
 
-typedef struct {
+typedef struct _http_conn {
     ipv4_conn_t base;
     http_req_t req;
     http_rsp_t rsp;
     bool is_async;
-    void *impl;
+    impl_t impl;
 } http_conn_t;
 
 #endif
@@ -412,6 +419,7 @@ typedef enum {
 
 
 typedef struct {
+    component_log_t log;
     ipv4_binding_t *binding;
     net_port_t port;
     net_scheme_t scheme;

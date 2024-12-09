@@ -8,9 +8,10 @@ static code_t __module_load() {
     template_mod.base.impl = &template_mod;
     template_mod.base.init = template_init;
     template_mod.base.start = template_start;
+    template_mod.base.update = template_update;
     template_mod.base.get_comm_streams = template_get_streams;
     template_mod.base.stop = template_stop;
-    template_mod.base.update = template_update;
+    template_mod.base.dispose = template_dispose;
 
     return CODE_SUCCESS;
 }

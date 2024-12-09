@@ -171,6 +171,12 @@ WEAK int stream_remaining(stream_t *stream, stream_channel_t channel) {
     }
 }
 
+WEAK code_t stream_write_char(stream_t *stream, char c) {
+    return stream->write_byte(stream, &c);
+}
+
+// TODO: should these return something more useful like the number of bytes written?
+// can't really return a pointer to the stream because it's not guaranteed to be a buffered stream
 WEAK code_t stream_write_str(stream_t *stream, const char *str, bool terminate) {
     return stream_write_strln(stream, str, -1, -1, terminate);
 }

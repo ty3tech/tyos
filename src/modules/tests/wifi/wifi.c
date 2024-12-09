@@ -134,5 +134,19 @@ code_t wifi_update() {
 
 code_t wifi_stop() {
     // TODO: called before the module is unloaded, used to clean up any used resources
-    return CODE_SUCCESS;
+    code_t result = CODE_SUCCESS;
+#if TEST_ENABLE_HTTP_SERVER
+    result = try(stop_http_server_test());
+#endif
+
+    return result;
+}
+
+code_t wifi_dispose() {
+    code_t result = CODE_SUCCESS;
+#if TEST_ENABLE_HTTP_SERVER
+    result = try(dispose_http_server_test());
+#endif
+
+    return result;
 }

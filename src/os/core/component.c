@@ -12,7 +12,6 @@ void component_log_init(component_log_t *log, void *source, char *source_name, l
     log->source = source;
     log->source_name = source_name;
     log->config = *config;
-
     log->config.prefix = source_name;
 }
 
@@ -30,6 +29,9 @@ void component_log_indent_to(component_log_t *log, short indent_to) {
 
 void component_log_write(component_log_t *log, log_severity_t severity, code_t code, char *msg, va_list valist) {
     if (log != NULL) {
+        if (log->config.get_tag != NULL) {
+            log->config.tag = log->config.get_tag(log->source);
+        }
         log_write(NULL, &log->config, severity, code, msg, valist);
     }
 }

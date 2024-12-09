@@ -54,12 +54,14 @@ code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity_t se
     if (valist_is_empty(valist)) {
         esp_log_write(
             __get_esp_log_level(severity), 
-            (config != NULL && config->tag != NULL) ? config->tag : log_get_severity_tag(severity), 
+            log_get_severity_tag(severity),
+            // (config != NULL && config->tag != NULL) ? config->tag : log_get_severity_tag(severity), 
             msg);
     } else {
         esp_log_writev(
             __get_esp_log_level(severity), 
-            (config != NULL && config->tag != NULL) ? config->tag : log_get_severity_tag(severity), 
+            log_get_severity_tag(severity),
+            // (config != NULL && config->tag != NULL) ? config->tag : log_get_severity_tag(severity), 
             msg, valist);
     }
 

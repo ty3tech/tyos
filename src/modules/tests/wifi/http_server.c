@@ -17,6 +17,11 @@ static void __http_server_on_client_disconnect(http_server_t *server, http_conn_
 
 const char *HTML_RSP_PAGE_ROOT = "<html><body><h1>Hello, World!</h1></body></html>";
 
+static void __http_server_req_time(http_server_t *server, http_conn_t *client) {
+    debug("http server req: GET /time");
+    
+}
+
 static void *__http_server_on_req(event_t *event, void *sender, void *args, void *state) {
     http_server_t *server = sender;
     http_conn_t *client = args;
@@ -84,21 +89,30 @@ static void *__http_server_on_error(event_t *event, void *sender, void *args, vo
     return NULL;
 }
 
+static void *__http_server_on_startup(event_t *event, void *sender, void *args, void *state) {
+    info("http server on_startup, registering url handlers");
+    
+    http_server_reg_handler(&__http_server, HTTP_REQ_METHOD_GET, "/time", __http_server_req_time);
+    return NULL;
+}
+
 
 void init_http_server_test() {
+    // TODO: decide if we're using events/handlers or config callbacks for server events...
     http_server_config_t config = HTTP_SERVER_CONFIG_DEF();
     config.on_client_connect = __http_server_on_client_connect;
     config.on_client_disconnect = __http_server_on_client_disconnect;
-    // config.on_req = __http_server_on_req;
     
-    http_server_init(&__http_server, &wifi_client.ip_binding, &config);
-    event_subscribe(&__http_server.on_request, __http_server_on_req, &__http_server);
-    event_subscribe(&__http_server.on_error, __http_server_on_error, &__http_server);
+    if_try(http_server_init(&__http_server, &wifi_client.ip_binding, &config)) {
+        event_subscribe(&__http_server.on_request, __http_server_on_req, &__http_server);
+        event_subscribe(&__http_server.on_error, __http_server_on_error, &__http_server);
+        event_subscribe(&__http_server.on_startup, __http_server_on_startup, &__http_server);
+    }
 }
 
 void start_http_server_test() {
     if (__http_server.state == HTTP_SERVER_STATE_STOPPED) {
-        http_server_start(&__http_server);
+        try(http_server_start(&__http_server));
     } else {
         info("http server already started");
     }
@@ -107,6 +121,31 @@ void start_http_server_test() {
 void update_http_server_test() {
     if (__http_server.state >= HTTP_SERVER_STATE_STARTING) {
         http_server_update(&__http_server);
+    }
+}
+
+code_t stop_http_server_test() {
+    if (__http_server.state > HTTP_SERVER_STATE_STOPPED && __http_server.state < HTTP_SERVER_STATE_STOPPING) {
+        return try(http_server_stop(&__http_server));
+    } else {
+        info("http server is not running");
+        return CODE_UNHANDLED;
+    }
+}
+
+code_t dispose_http_server_test() {
+    if (__http_server.state == HTTP_SERVER_STATE_STOPPED) {
+        if_try(http_server_dispose(&__http_server)) {
+            event_unsubscribe(&__http_server.on_request, __http_server_on_req);
+            event_unsubscribe(&__http_server.on_error, __http_server_on_error);
+        }
+        return _os_code;
+    } else {
+        warn("http server is still running");
+        if_try(stop_http_server_test()) {
+            return dispose_http_server_test();
+        }
+        return _os_code;
     }
 }
 

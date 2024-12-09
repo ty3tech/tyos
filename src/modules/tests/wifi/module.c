@@ -9,6 +9,7 @@ static code_t __module_load() {
     wifi_module.base.get_comm_streams = &wifi_get_streams;
     wifi_module.base.stop = &wifi_stop;
     wifi_module.base.update = &wifi_update;
+    wifi_module.base.dispose = &wifi_dispose;
     
     return CODE_SUCCESS;
 }
