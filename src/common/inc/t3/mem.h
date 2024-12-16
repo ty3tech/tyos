@@ -42,6 +42,7 @@ typedef struct {
     void *(*calloc)(len_t count, len_t size);
     void *(*cpy)(void *dest, const void *src, len_t len);
     char *(*strdup)(const char *str);
+    char *(*strndup)(const char *str, len_t size);
     void *(*move)(void *, const void *, len_t);
     void *(*set) (void *, int, len_t);
     alloc_stats_t stats;
@@ -59,5 +60,5 @@ extern bool try_realloc(void **obj, len_t size);
 extern void *trealloc(void *obj, len_t size);
 extern void tfree(void *obj);
 extern bool try_free(void *obj);
-extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
-extern char *tstrdup(const char *str);
+// extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
+// extern char *tstrdup(const char *str);

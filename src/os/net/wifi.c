@@ -1,4 +1,5 @@
 #include "t3/net/wifi.h"
+#include "t3/str.h"
 
 
 // right now these all do the same thing... but they could be different in the future

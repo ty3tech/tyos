@@ -22,6 +22,14 @@ typedef struct {
 } serializable_t;
 #endif
 
+
+typedef struct {
+    const char *name;
+    datatype_t datatype;
+    len_t size_hint;
+    type_info_t *member_info;
+} type_info_t;
+
 // TODO: reflection-like api?
 // TODO: static runtime info for basic types?
 typedef struct {
@@ -52,3 +60,4 @@ void runtime_obj_reinit(runtime_obj_t **self, runtime_info_t *runtime, void *imp
 bool runtime_obj_dispose(runtime_obj_t *self);
 
 #endif
+

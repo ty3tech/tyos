@@ -7,6 +7,7 @@
 typedef struct __log_config log_config_t;
 
 typedef str_t(*log_entry_formatter)(log_config_t *config, log_severity_t severity, code_t code);
+typedef char *(*log_tagger_t)(void *source);
 
 typedef struct __log_config {
     log_severity_t threshold;
@@ -18,7 +19,7 @@ typedef struct __log_config {
     // but it's not clear how to make that work from here without a circular dependency
     // since this will end up being called by the log_writer, not the component_log
     // and the log_writer doesn't know anything about the component_log
-    char *(*get_tag)(void *source); 
+    log_tagger_t get_tag; 
     char *prefix;
     short indent;
     unsigned int log_counter;

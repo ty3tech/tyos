@@ -45,7 +45,7 @@ void hal_time_init() {
     clocks_init();
     // alarm_pool_init_default();
     // measure_freqs();
-    hashtable_config_t config = hashtable_config_default();
+    hashtable_config_t config = HASHTABLE_CONFIG_DEF();
     config.key_type = HASHTABLE_KEY_INT;
 
     hashtable_init(&__alarms, &config);

@@ -56,15 +56,16 @@ code_t _try_hal(int hal_code, void *stack_ptr, const char *file, int line, const
 // extern bool try_catch(ex_handler_t catch, code_t code);
 // extern bool try_raise(code_t code);
 
+// TODO: these are not necessarily thread-safe, should we use a mutex?
 extern code_t _os_code;
 extern int _native_code;
 
 #define if_try(_expr) \
     _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
-    if (_os_code >= CODE_SUCCESS) 
+    if (_os_code == CODE_SUCCESS) 
 #define hal_if_try(_expr) \
     _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
-    if (_os_code >= CODE_SUCCESS) 
+    if (_os_code == CODE_SUCCESS) 
 #define if_not_try(_expr) \
     _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
     if (_os_code < CODE_SUCCESS) 

@@ -1,4 +1,5 @@
 #include "t3/modules/tests/wifi/module.h"
+#include "t3/str.h"
 
 
 

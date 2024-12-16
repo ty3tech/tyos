@@ -312,7 +312,7 @@ void ansi_log_style_printv(ansi_log_t *self, char *text, const char *mode, const
     if (valist_is_empty(valist)) {
         stream_write_str(self->stream, text, false);
     } else {
-        stream_write_strv(self->stream, text, false, valist);
+        stream_write_strv(self->stream, false, text, valist);
     }
     // revert the temp style
     ansi_style_revert_mode(&style);
@@ -346,7 +346,7 @@ void ansi_log_printv(ansi_log_t *self, char *text, va_list valist) {
     if (valist_is_empty(valist)) {
         stream_write_str(self->stream, text, false);
     } else {
-        stream_write_strv(self->stream, text, false, valist);
+        stream_write_strv(self->stream, false, text, valist);
     }
 }
 
@@ -1040,7 +1040,7 @@ void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ..
 void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist) {
     stream_t *stream = cli->stream;
 
-    stream_write_strv(stream, format, terminate && !newline, valist);
+    stream_write_strv(stream, terminate && !newline, format, valist);
 
     if (newline) {
         cli_newline(cli, terminate);

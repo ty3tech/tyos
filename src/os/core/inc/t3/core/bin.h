@@ -7,17 +7,6 @@
 
 
 
-typedef enum {
-    // the default behavior is to throw an error if the data bounds are exceeded
-    DATABOUNDS_ERROR,
-    // the data bounds are automatically expanded to fit the new data
-    DATABOUNDS_EXPAND,
-    // the data bounds are automatically wrapped around to the beginning of the data
-    DATABOUNDS_WRAP,
-    DATABOUNDS_TRUNCATE,
-} databounds_behavior_t;
-
-
 typedef struct {
     datatype_t len_type;
     void *len_data;

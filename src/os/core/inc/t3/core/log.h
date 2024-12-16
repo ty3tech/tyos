@@ -2,6 +2,7 @@
 
 
 #include "t3/core.h"
+#include "t3/str.h"
 #include "t3/cli.h"
 #include "t3/log.h"
 #include "t3/hal/log.h"

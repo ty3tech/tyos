@@ -599,11 +599,25 @@ bool try_realloc(void **obj, len_t size) {
 
 
 //======== STRDUP ========//
-char *tstrdup(const char *src) {
+static char *tstrdup(const char *src) {
     if (src == NULL) {
         return NULL;
     }
     len_t len = strlen(src);
+    if (len == 0 || src[0] == '\0') {
+        return NULL;
+    }
+    char *result = talloc(len + 1);
+    memcpy(result, src, len);
+    result[len] = '\0';
+    return result;
+}
+
+static char *tstrndup(const char *src, len_t size) {
+    if (src == NULL) {
+        return NULL;
+    }
+    len_t len = strnlen(src, size);
     if (len == 0 || src[0] == '\0') {
         return NULL;
     }
@@ -678,6 +692,7 @@ const allocator_t alloc_std = {
     .realloc = __std_realloc,
     .calloc = calloc,
     .strdup = strdup,
+    .strndup = strndup,
     .cpy = memcpy,
     .set = memset,
     .move = memmove,
@@ -692,6 +707,7 @@ const allocator_t alloc_os = {
     .realloc0 = __os_realloc0,
     .calloc = tcalloc,
     .strdup = tstrdup,
+    .strndup = tstrndup,
     .cpy = __os_memcpy,
     .set = __os_memset,
     .move = __os_memmove,
@@ -720,7 +736,7 @@ __initializer__(mem,
     // log_config.threshold = LOG_VERBOSE;
     // component_log_init(&__log, &mem, "mem", &log_config);
     
-    hashtable_config_t config = hashtable_config_default();
+    hashtable_config_t config = HASHTABLE_CONFIG_DEF();
     debug_name_set(&config, "mem_allocs");
     config.key_type = HASHTABLE_KEY_PTR;
     // use std alloc functions since os_alloc functions rely on this hashtable

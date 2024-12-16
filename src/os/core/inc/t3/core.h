@@ -2,7 +2,6 @@
 
 #include "t3_common.h"
 #include "t3/math.h"
-#include "t3/str.h"
 #include "t3/hal/core.h"
 
 

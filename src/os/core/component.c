@@ -32,7 +32,7 @@ void component_log_write(component_log_t *log, log_severity_t severity, code_t c
         if (log->config.get_tag != NULL) {
             log->config.tag = log->config.get_tag(log->source);
         }
-        log_write(NULL, &log->config, severity, code, msg, valist);
+        log_writev(NULL, &log->config, severity, code, msg, valist);
     }
 }
 

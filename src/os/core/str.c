@@ -1,5 +1,7 @@
+#include "t3/str.h"
 #include "t3/core.h"
 #include "t3/core/mem.h"
+#include "t3/core/stream.h"
 
 
 void strclr(str_t *str) {
@@ -262,4 +264,140 @@ void str_dispose(str_t *str) {
     }
 
     strclr(str);
+}
+
+
+
+
+
+
+
+
+/******** STR_STREAM *********/
+#define STR_BUILDER_TEXT_SANITY_LEN 512
+// TODO: explicit function to add large, unconstrained chunks of text that aren't 
+// length verified against STR_BUILDER_TEXT_SANITY_LEN
+//
+
+code_t str_to_stream(str_t *str, stream_t *stream) {
+    str_stream_config_t cfg = {
+        .buf = NULL,
+        .buf_len = 0,
+        .init_text = str->text
+    };
+    return str_stream_init(stream, &cfg);
+}
+
+code_t str_stream_init(stream_t *stream, str_stream_config_t *cfg) {
+    bool has_init = false;
+    bool text_written = false;
+
+    if (cfg != NULL) {
+        if (cfg->buf != NULL) {
+            bin_stream_init(stream, cfg->buf, NULL, DATABOUNDS_EXPAND);
+            has_init = true;
+        } else if (!strempty(cfg->init_text)) {
+            blob_t *buf = blob_alloc(strnlen(cfg->init_text, STR_BUILDER_TEXT_SANITY_LEN));
+            bin_stream_init(stream, buf->ibuf, NULL, DATABOUNDS_EXPAND);
+            has_init = true;
+            text_written = true;
+        } else if (cfg->buf_len > 0) {
+            blob_t *buf = blob_alloc(cfg->buf_len);
+            bin_stream_init(stream, buf->ibuf, NULL, DATABOUNDS_EXPAND);
+            has_init = true;
+        }
+    }
+
+    if (!has_init) {
+        bin_stream_init_blob(stream, NULL, NULL, DATABOUNDS_EXPAND);
+    }
+
+    if (!text_written && !strempty(cfg->init_text)) {
+        stream_write_strn(stream, cfg->init_text, STR_BUILDER_TEXT_SANITY_LEN, true);
+        return CODE_SUCCESS;
+    }
+    
+    return CODE_NO_DATA;
+}
+
+
+
+
+
+
+/******** STR_BUILDER *********/
+void sb_init(str_builder_t *self, stream_t *stream) {
+    self->stream = stream;
+}
+
+// TODO: should these all return code_t? or should we handle errors more globally so we can chain calls
+// or return something more useful like the number of bytes written?
+void sb_append_char(str_builder_t *self, char c) {
+    self->stream->write_byte(self->stream, &c);
+}
+
+void sb_append(str_builder_t *self, char *text) {
+    stream_write_strn(self->stream, text, STR_BUILDER_TEXT_SANITY_LEN, true);
+}
+
+void sb_appendf(str_builder_t *self, char *format, ...) {
+    va_list valist;
+    va_start(valist, format);
+    stream_write_strv(self->stream, true, format, valist);
+    va_end(valist);
+}
+
+void sb_appendv(str_builder_t *self, char *format, va_list valist) {
+    stream_write_strv(self->stream, true, format, valist);
+}
+
+void sb_append_line(str_builder_t *self, char *text) {
+    stream_write_strn(self->stream, text, STR_BUILDER_TEXT_SANITY_LEN, false);
+    stream_write_strln(self->stream, NEWLINE_STR, sizeof(NEWLINE_STR), STR_BUILDER_TEXT_SANITY_LEN, true);
+}
+
+void sb_append_linef(str_builder_t *self, char *format, ...) {
+    va_list valist;
+    va_start(valist, format);
+    stream_write_strv(self->stream, false, format, valist);
+    stream_write_strln(self->stream, NEWLINE_STR, sizeof(NEWLINE_STR), STR_BUILDER_TEXT_SANITY_LEN, true);
+    va_end(valist);
+}
+
+void sb_insert(str_builder_t *self, len_t index, char *text);
+void sb_insertf(str_builder_t *self, len_t index, char *format, ...);
+void sb_remove_first(str_builder_t *self, char *pattern);
+void sb_remove_last(str_builder_t *self, char *pattern);
+void sb_remove_all(str_builder_t *self, char *pattern);
+void sb_replace_first(str_builder_t *self, char *pattern, char *replacement);
+void sb_replace_last(str_builder_t *self, char *pattern, char *replacement);
+void sb_replace_all(str_builder_t *self, char *pattern, char *replacement);
+void sb_remove(str_builder_t *self, len_t index, len_t len);
+
+code_t sb_clear(str_builder_t *self) {
+    return stream_fill(self->stream, '\0');
+
+    // if (self->stream->can_seek(self->stream, STREAM_CHANNEL_WRITE)) {
+    //     len_t len = self->stream->get_len(self->stream, STREAM_CHANNEL_WRITE);
+    //     self->stream->set_pos(self->stream, STREAM_CHANNEL_WRITE, 0);
+    // } else {
+
+    // }
+}
+
+code_t sb_to_str(str_builder_t *self, char **pstr) {
+    if (self->stream->can_seek(self->stream, STREAM_CHANNEL_READ)) {
+        return self->stream->seek(self->stream, STREAM_CHANNEL_READ, 0, (void **)pstr);
+    // TODO: try reading stream instead? can't really rewind it though
+    // } else if (self->stream->can_read(self->stream)) {
+    //     blob_t buf;
+    //     blob_init(&buf, )
+    //     self->stream->read_to_end()
+    } else {
+        return CODE_STREAM_NOT_SEEKABLE;
+    }
+}
+
+void sb_dispose(str_builder_t *self) {
+    // TODO: stream->dispose()?
 }

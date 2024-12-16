@@ -10,49 +10,84 @@
 
 //======== HTTP_REQUEST/RESPONSE SHARED ========//
 
-const char *http_status_code_to_str(http_rsp_status_code_t code) {
+const char *http_rsp_code_to_str(http_rsp_code_t code) {
     switch (code) {
-        case HTTP_RSP_STATUS_CODE_OK: 
+        case HTTP_RSP_CODE_200_OK: 
             return HTTP_RSP_STATUS_OK;
-        case HTTP_RSP_STATUS_CODE_NO_CONTENT:
+        case HTTP_RSP_CODE_204_NO_CONTENT:
             return HTTP_RSP_STATUS_NO_CONTENT;
-        case HTTP_RSP_STATUS_CODE_MULTI_STATUS:
+        case HTTP_RSP_CODE_207_MULTI_STATUS:
             return HTTP_RSP_STATUS_MULTI_STATUS;
-        case HTTP_RSP_STATUS_CODE_MOVED_PERMANENTLY:
+        case HTTP_RSP_CODE_301_MOVED_PERMANENTLY:
             return HTTP_RSP_STATUS_MOVED_PERMANENTLY;
-        case HTTP_RSP_STATUS_CODE_FOUND:
+        case HTTP_RSP_CODE_302_FOUND:
             return HTTP_RSP_STATUS_FOUND;
-        case HTTP_RSP_STATUS_CODE_SEE_OTHER:
+        case HTTP_RSP_CODE_303_SEE_OTHER:
             return HTTP_RSP_STATUS_SEE_OTHER;
-        case HTTP_RSP_STATUS_CODE_NOT_MODIFIED:
+        case HTTP_RSP_CODE_304_NOT_MODIFIED:
             return HTTP_RSP_STATUS_NOT_MODIFIED;
-        case HTTP_RSP_STATUS_CODE_TEMPORARY_REDIRECT:
+        case HTTP_RSP_CODE_307_TEMPORARY_REDIRECT:
             return HTTP_RSP_STATUS_TEMPORARY_REDIRECT;
-        case HTTP_RSP_STATUS_CODE_PERMANENT_REDIRECT:
+        case HTTP_RSP_CODE_308_PERMANENT_REDIRECT:
             return HTTP_RSP_STATUS_PERMANENT_REDIRECT;
-        case HTTP_RSP_STATUS_CODE_NOT_FOUND:
+        case HTTP_RSP_CODE_404_NOT_FOUND:
             return HTTP_RSP_STATUS_NOT_FOUND;
-        case HTTP_RSP_STATUS_CODE_BAD_REQUEST:
+        case HTTP_RSP_CODE_400_BAD_REQUEST:
             return HTTP_RSP_STATUS_BAD_REQUEST;
-        case HTTP_RSP_STATUS_CODE_UNAUTHORIZED:
+        case HTTP_RSP_CODE_401_UNAUTHORIZED:
             return HTTP_RSP_STATUS_UNAUTHORIZED;
-        case HTTP_RSP_STATUS_CODE_FORBIDDEN:
+        case HTTP_RSP_CODE_403_FORBIDDEN:
             return HTTP_RSP_STATUS_FORBIDDEN;
-        case HTTP_RSP_STATUS_CODE_REQUEST_TIMEOUT:
+        case HTTP_RSP_CODE_408_REQUEST_TIMEOUT:
             return HTTP_RSP_STATUS_REQUEST_TIMEOUT;
-        case HTTP_RSP_STATUS_CODE_INTERNAL_SERVER_ERROR:
+        case HTTP_RSP_CODE_500_INTERNAL_SERVER_ERROR:
             return HTTP_RSP_STATUS_INTERNAL_SERVER_ERROR;
-        case HTTP_RSP_STATUS_CODE_NOT_IMPLEMENTED:
+        case HTTP_RSP_CODE_501_NOT_IMPLEMENTED:
             return HTTP_RSP_STATUS_NOT_IMPLEMENTED;
-        case HTTP_RSP_STATUS_CODE_SERVICE_UNAVAILABLE:
+        case HTTP_RSP_CODE_503_SERVICE_UNAVAILABLE:
             return HTTP_RSP_STATUS_SERVICE_UNAVAILABLE;
         default:
             return HTTP_RSP_STATUS_NOT_IMPLEMENTED;
     }
 }
 
-bool http_status_code_is_error(http_rsp_status_code_t code) {
+// TODO: global system to print enums, either through macros
+// or generated code
+
+const char *http_req_method_to_str(http_req_method_t method) {
+    switch (method) {
+        case HTTP_REQ_METHOD_GET:
+            return "GET";
+        case HTTP_REQ_METHOD_POST:
+            return "POST";
+        case HTTP_REQ_METHOD_PUT:
+            return "PUT";
+        case HTTP_REQ_METHOD_DELETE:
+            return "DELETE";
+        case HTTP_REQ_METHOD_HEAD:
+            return "HEAD";
+        case HTTP_REQ_METHOD_PATCH:
+            return "PATCH";
+        default:
+            return "UNKNOWN";
+    }
+}
+
+bool http_status_code_is_error(http_rsp_code_t code) {
     return code >= 400;
+}
+
+// TODO: url encode/decode functions, 
+//*  should operate on whole url or fragments
+//*  should support both query and path encoding/decoding
+//*  variations for operating on strings or url_t structs
+//*  variations for read/write from buffers or streams
+code_t url_encode(const char *input, char **output) {
+    return CODE_UNIMPLEMENTED;
+}
+
+code_t url_decode(const char *input, char **output) {
+    return CODE_UNIMPLEMENTED;
 }
 
 
@@ -63,6 +98,9 @@ bool http_status_code_is_error(http_rsp_status_code_t code) {
 static void __http_msg_init(http_msg_t *self) {
     http_headers_init(&self->headers);
     bin_stream_init(&self->content, NULL, NULL, DATABOUNDS_EXPAND);
+    self->content_len = 0;
+    self->content_type = HTTP_CONTENT_TYPE_TEXT;
+    self->content_encoding = NULL;
 }
 
 static void __http_msg_reset(http_msg_t *self) {
@@ -74,8 +112,13 @@ static void __http_msg_reset(http_msg_t *self) {
 
 // calculate content length based on the current content buffer
 len_t http_calc_content_len(http_msg_t *msg) {
-    bin_writer_t *writer = msg->content.output;
-    return writer->len;
+    if (msg->content.can_seek(&msg->content, STREAM_CHANNEL_WRITE)) {
+        return msg->content.get_len(&msg->content, STREAM_CHANNEL_WRITE);
+    } else {
+        // TODO: what to do here? return 0 or error?
+        // alternate way to get len for non-seekable streams?
+        return 0;
+    }
 }
 
 bool http_is_complete(http_msg_t *msg) {
@@ -139,6 +182,7 @@ static void __http_req_reset(http_req_t *self) {
     self->state = HTTP_REQ_STATE_UNSENT;
     self->error = HTTP_REQ_ERR_NONE;
     self->method = HTTP_REQ_METHOD_GET;
+    hashtable_clear(&self->query, true);
 }
 
 static void __http_req_clear(http_req_t *self) {
@@ -146,26 +190,44 @@ static void __http_req_clear(http_req_t *self) {
     url_dispose(&self->url);
 }
 
-
-
-code_t __http_req_get_header(http_conn_t *self, char *key, str_t *pvalue) {
+static code_t __http_req_get_header(http_conn_t *self, char *key, str_t *pvalue) {
     return __http_msg_get_header(&self->req.base, key, pvalue);
 }
 
-code_t __http_req_set_header(http_conn_t *self, char *key, str_t *value) {
+static code_t __http_req_set_header(http_conn_t *self, char *key, str_t *value) {
     return __http_msg_set_header(&self->req.base, key, value);
 }
 
+static code_t __http_req_get_query_value(http_conn_t *conn, char *key, str_t *pvalue) {
+    char *value;
+    if (hashtable_try_get(&conn->req.query, key, (void **)&value)) {
+        if (value != NULL) {
+            return strset(pvalue, value, strnlen(value, HTTP_QUERY_VALUE_MAX_SIZE));
+        } else {
+            return CODE_NULL_REF;
+        }
+    } else {
+        return CODE_NOT_FOUND;
+    }
+}
 
 void http_req_init(http_req_t *self) {
     __http_msg_init(&self->base);
-    self->method = HTTP_REQ_METHOD_GET;
     self->state = HTTP_REQ_STATE_UNSENT;
     self->error = HTTP_REQ_ERR_NONE;
     self->method = HTTP_REQ_METHOD_GET;
+    self->impl = NULL;
+    self->content_type = NULL;
     self->get_header = __http_req_get_header;
     self->set_header = __http_req_set_header;
+    self->get_query_value = __http_req_get_query_value;
     url_init(&self->url);
+
+    hashtable_config_t query_cfg = HASHTABLE_CONFIG_DEF();
+    debug_name_set(&query_cfg, "http_req_query");
+    query_cfg.key_type = HASHTABLE_KEY_STR;
+    query_cfg.init_capacity = 6;
+    hashtable_init(&self->query, &query_cfg);
 }
 
 void http_req_make(http_req_t *self, http_req_method_t method, const char *uri, const char *content) {
@@ -195,7 +257,8 @@ void http_rsp_init(http_rsp_t *self) {
     __http_msg_init(&self->base);
     self->get_header = __http_rsp_get_header;
     self->set_header = __http_rsp_set_header;
-    self->status_code = 0;
+    self->status_code = HTTP_RSP_CODE_200_OK;
+    self->impl = NULL;
 }
 
 
@@ -444,11 +507,13 @@ static len_t __avg_header_size() {
 }
 
 void http_headers_init(http_headers_t *self) {
-    hashtable_config_t config = hashtable_config_default();
+    hashtable_config_t config = HASHTABLE_CONFIG_DEF();
     config.key_type = HASHTABLE_KEY_STR;
-    config.size_hint = 10; // TODO: avg header count
+    config.key_size = 0;
+    config.init_capacity = 10; // TODO: avg header count
     hashtable_init(&self->table, &config);
     self->count = 0;
+    self->size = 0;
 }
 
 void http_headers_dispose(http_headers_t *self) {
@@ -464,7 +529,7 @@ void http_headers_dispose(http_headers_t *self) {
                 http_header_dispose(header);
             }
             
-            hashtable_clear(&self->table, false, false);
+            hashtable_clear(&self->table, false);
             mem->free(keys);
         }
     }
@@ -682,6 +747,77 @@ static char *__http_server_get_tag(void *self) {
     return http_server_print_state((http_server_t *)self);
 }
 
+static void __http_server_on_started(http_server_t *server) {
+    component_debug(&server->log, "http server started on ip: %s", ip_addr_print(&server->binding->ip));
+}
+
+static void __http_server_on_client_connect(http_server_t *server, ipv4_conn_t *conn) {
+    component_debug(&server->log, "http server client connected: %s", ip_addr_print(&conn->remote_addr));
+}
+
+static void __http_server_on_client_disconnect(http_server_t *server, ipv4_conn_t *conn) {
+    component_debug(&server->log, "http server client disconnected: %s", ip_addr_print(&conn->remote_addr));
+}
+
+static void __http_server_on_req(http_server_t *server, http_conn_t *client) {
+    component_debug(&server->log, "http server received request: %s %s", http_req_method_to_str(client->req.method), client->req.url.path);
+    if (!strempty(client->req.url.query)) {
+        component_debug(&server->log, "parsing query: %s", client->req.url.query);
+
+        len_t query_len = strnlen(client->req.url.query, HTTP_QUERY_MAX_LEN);
+        char *pstart = client->req.url.query;
+        if (*pstart == '?') {
+            pstart++;
+        }
+        char *p = pstart;
+        char *key_start = p;
+        char *key_end = NULL;
+        char *val_start = NULL;
+        char *val_end = NULL;
+
+        while (p && *p != '\0' && (p - pstart) < query_len) {
+            if (*p == '=') {
+                key_end = p;
+                val_start = p + 1;
+            } else if (*p == '&') {
+                val_end = p;
+                if (key_end != NULL) {
+                    char *key = mem->strndup(key_start, key_end - key_start);
+                    char *val = mem->strndup(val_start, val_end - val_start);
+                    hashtable_insert(&client->req.query, key, val);
+                    component_debug(&server->log, "parsed query: %s=%s", key, val);
+                }
+                key_start = p + 1;
+            } else {
+                p++;
+            }
+        }
+    }
+}
+
+static void __http_server_on_rsp(http_server_t *server, http_conn_t *client) {
+    if (client->rsp.base.content_len == 0) {
+        client->rsp.base.content_len = http_calc_content_len(&client->rsp.base);
+    }
+
+    component_debug(&server->log, "sending http response: status=%i, content_len=%i", client->rsp.status_code, client->rsp.base.content_len);
+}
+
+static void __http_server_on_shutdown(http_server_t *server) {
+    component_debug(&server->log, "http server shutting down on ip: %s", ip_addr_print(&server->binding->ip));
+}
+
+static int __http_route_comparer(void *a, void *b) {
+    // TODO: url wildcard matching
+    http_server_route_t *route_a = (http_server_route_t *)a;
+    http_server_route_t *route_b = (http_server_route_t *)b;
+    if (route_a->method != route_b->method) {
+        return route_a->method - route_b->method;
+    } else {
+        return strcmp(route_a->path, route_b->path);
+    }
+}
+
 code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_server_config_t *config) {
     self->state = HTTP_SERVER_STATE_UNINITIALIZED;
 
@@ -702,8 +838,25 @@ code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_serve
     event_init(&self->on_error);
     event_init(&self->on_request);
     self->impl = NULL;
+
+    hashtable_config_t hash_config = HASHTABLE_CONFIG_DEF();
+    debug_name_set(&hash_config, "http_server_routes");
+    hash_config.key_type = HASHTABLE_KEY_CUSTOM;
+    hash_config.init_capacity = 10;
+    hash_config.key_comparer = __http_route_comparer;
+    hashtable_init(&self->routes, &hash_config);
+
+    hal_http_server_config_t hal_config = { 
+        .status_tagger = __http_server_get_tag,
+        .on_started = __http_server_on_started,
+        .on_client_connect = __http_server_on_client_connect,
+        .on_client_disconnect = __http_server_on_client_disconnect,
+        .on_req = __http_server_on_req,
+        .on_rsp = __http_server_on_rsp,
+        .on_shutdown = __http_server_on_shutdown
+    };
     
-    code_t result = hal_http_server_init(self, config);
+    code_t result = hal_http_server_init(self, config, &hal_config);
     if (!FAILURE) {
         self->state = HTTP_SERVER_STATE_STOPPED;
     } else {
@@ -749,20 +902,84 @@ code_t http_server_start(http_server_t *self) {
     return result;
 }
 
-WEAK code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
-    http_server_req_handler_t handler) {
+WEAK code_t hal_http_server_reg_route(http_server_t *self, http_server_route_t *route) {
     return CODE_UNHANDLED;
 }
 
-code_t http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
-    void(*handler)(http_server_t *server, http_conn_t *client)) {
-    code_t result = hal_try(hal_http_server_reg_handler(self, method, path, handler));
+WEAK code_t hal_http_server_unreg_route(http_server_t *self, http_server_route_t *route) {
+    return CODE_UNHANDLED;
+}
+
+code_t http_server_reg_route(http_server_t *self, http_req_method_t method, char *path, 
+    http_server_route_handler_t handler, void *context) {
+    validate(handler != NULL);
+    validate(!strempty(path));
+    validate(method >= 0);
+
+    http_server_route_t *route = mem->alloc(sizeof(http_server_route_t));
+    route->method = method;
+    route->path = mem->strdup(path);
+    route->handler = handler;
+    route->context = context;
+
+    if (hashtable_contains_key(&self->routes, route)) {
+        return component_error(&self->log, CODE_KEY_EXISTS, "route already registered: method=%s path=%s", 
+            http_req_method_to_str(method), path);
+    }
+    
+    hashtable_insert(&self->routes, route, route);
+        
+    code_t result = hal_try(hal_http_server_reg_route(self, route));
 
     if (result == CODE_UNHANDLED) {
         // TODO: implement this, built in system for looking up handlers by path if the 
         // hal doesn't support it
+        return component_error(&self->log, CODE_UNIMPLEMENTED, "hal does not implement hal_http_server_reg_route and no built-in handler system is available");
+    } else if (!FAILURE) {
+        component_info(&self->log, "http server registered user handler: method=%s path=%s", 
+            http_req_method_to_str(method), path);
+    } else {
+        component_error(&self->log, result, "http server failed to register user handler: method=%s path=%s", 
+            http_req_method_to_str(method), path);
     }
+
     return result;
+}
+
+code_t http_server_unreg_route(http_server_t *self, http_req_method_t method, char *path) {
+    validate(!strempty(path));
+    validate(method >= 0);
+
+    http_server_route_t route = {
+        .method = method,
+        .path = path,
+        .handler = NULL,
+        .context = NULL
+    };
+
+    if (!hashtable_contains_key(&self->routes, &route)) {
+        return component_error(&self->log, CODE_NOT_FOUND, "route not found: method=%s path=%s", 
+            http_req_method_to_str(method), path);
+    }
+
+    if_try(hal_http_server_unreg_route(self, &route)) {
+        http_server_route_t *registered_route = hashtable_get(&self->routes, &route);
+        mem->free(registered_route->path);
+        mem->free(registered_route);
+        if_try(hashtable_remove(&self->routes, &route)) {
+            component_info(&self->log, "http server unregistered route: method=%s path=%s", 
+                http_req_method_to_str(method), path);
+            return CODE_SUCCESS;
+        } else {
+            return component_error(&self->log, _os_code, "failed to remove route from hashtable: method=%s path=%s", 
+                http_req_method_to_str(method), path);
+        }
+    } else if (_os_code == CODE_UNHANDLED) {
+        return component_error(&self->log, CODE_UNIMPLEMENTED, "hal does not implement hal_http_server_unreg_route and no built-in handler system is available");
+    } else {
+        return component_error(&self->log, _os_code, "failed to unregister route: method=%s path=%s", 
+            http_req_method_to_str(method), path);
+    }
 }
 
 void http_server_error(http_server_t *self, code_t error_code, http_server_event_type_t event, 

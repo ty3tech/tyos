@@ -32,12 +32,12 @@ void hashtable_config_init(hashtable_config_t *self) {
     self->key_comparer = NULL;
     self->key_hasher = HASHTABLE_DEF_HASH_FN;
     self->impl_flags = HASHTABLE_DEF_FLAGS;
-    self->mem = &mem;
+    self->mem = mem;
     self->flags = HASHTABLE_FLAG_NONE;
     self->size_hint = 0;
 }
 
-hashtable_config_t hashtable_config_default() {
+hashtable_config_t HASHTABLE_CONFIG_DEF() {
     // we should be able to just return the same instance every time
     // since we copy the values in hashtable_init
     hashtable_config_t config = {0};

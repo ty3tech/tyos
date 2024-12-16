@@ -48,4 +48,4 @@ len_t hashtable_size(hashtable_t *self);
 len_t hashtable_count(hashtable_t *self);
 
 void hashtable_config_init(hashtable_config_t *self);
-hashtable_config_t hashtable_config_default();
+hashtable_config_t HASHTABLE_CONFIG_DEF();

@@ -12,7 +12,7 @@ code_t disposable(void *impl, void(*dispose)(void *impl)) {
     validate(impl != NULL && dispose != NULL);
 
     if (!hashtable_is_initialized(&__disposable_reg)) {
-        hashtable_config_t config = hashtable_config_default();
+        hashtable_config_t config = HASHTABLE_CONFIG_DEF();
         config.key_type = HASHTABLE_KEY_PTR;
         config.size_hint = 32;
         debug_name_set(&config, "disposable_reg");

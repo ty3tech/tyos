@@ -13,7 +13,7 @@ port = os.environ.get("ESP32_PORT")
 
 if not port:
     if GTRPAL_PRESET == "t3":
-        port = "/dev/ttyACM1"
+        port = "/dev/ttyACM0"
     else:
         throw(f"PORT not defined and no default port for this preset: {GTRPAL_PRESET}")
 

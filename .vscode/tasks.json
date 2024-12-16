@@ -281,7 +281,8 @@
                 "focus": false,
                 "panel": "new"
             },
-            "command": "openocd -s ${command:espIdf.getOpenOcdScriptValue} ${command:espIdf.getOpenOcdConfigs}",
+            "command": "${idf.toolsPath}/tools/openocd-esp32/v0.12.0-esp32-20240821/openocd-esp32/bin/openocd -s ${command:espIdf.getOpenOcdScriptValue} ${command:espIdf.getOpenOcdConfigs}",
+            // "command": "${idf.toolsPath}/tools/openocd-esp32/v0.12.0-esp32-20240821/openocd-esp32/bin/openocd -s ${command:espIdf.getOpenOcdScriptValue} ${command:espIdf.getOpenOcdConfigs}",
             "windows": {
                 "command": "openocd.exe -s ${command:espIdf.getOpenOcdScriptValue} ${command:espIdf.getOpenOcdConfigs}",
                 "options": {
@@ -344,7 +345,7 @@
                 "-s",
                 "$OPENOCD_SCRIPTS",
                 "-dn",
-                "esp32",
+                "esp32s3",
                 "-om",
                 "connect_to_instance",
                 "-t",

@@ -123,7 +123,7 @@ int __key_compare_def(void *a, void *b) {
 
 void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_type) {
     if (!hashtable_is_initialized(&self->events)) {
-        hashtable_config_t config = hashtable_config_default();
+        hashtable_config_t config = HASHTABLE_CONFIG_DEF();
         config.key_type = key_type;
         debug_name_set(&config, "event_manager");
         hashtable_init(&self->events, &config);

@@ -17,7 +17,6 @@ id32_t STREAM_EVENT_ERROR = 0x0507;
 
 
 
-
 /******** NANOPRINTF *********/
 
 static void npf_streamputc(int c, void *ctx) {
@@ -33,9 +32,13 @@ code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_c
 
     if (bufputc_ctx) {
         bufputc_ctx->dst = stream;
-        bufputc_ctx->len = (streamsz > 0 ? streamsz : 
-            (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_len(stream, STREAM_CHANNEL_WRITE) : 
-            SIZE_MAX));
+        if (stream->cfg.auto_expand) {
+            bufputc_ctx->len = SIZE_MAX;
+        } else {
+            bufputc_ctx->len = (streamsz > 0 ? streamsz : 
+                (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_len(stream, STREAM_CHANNEL_WRITE) : 
+                SIZE_MAX));
+        }
         bufputc_ctx->cur = (stream->can_seek(stream, STREAM_CHANNEL_WRITE) ? stream->get_pos(stream, STREAM_CHANNEL_WRITE) : 0);
     }
 
@@ -117,11 +120,19 @@ static bool __stream_can_flush(stream_t *self) {
 stream_caps_handler_t stream_caps_true = __stream_caps_true;
 stream_caps_handler_t stream_caps_false = __stream_caps_false;
 
+void stream_config_init(stream_config_t *cfg) {
+    cfg->caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+    cfg->timeout = 0;
+    cfg->resizeable = false;
+    cfg->auto_expand = false;
+    cfg->resizeable = false;
+    cfg->read_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
+    cfg->write_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
+}
+
 
 __attribute__((weak)) void stream_init(stream_t *self) {
-    self->cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
-    self->cfg.timeout = 0;
-    self->cfg.resizeable = false;
+    stream_config_init(&self->cfg);
     self->input = NULL;
     self->output = NULL;
     self->can_read = stream_caps_false;
@@ -229,7 +240,15 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
     return result;
 }
 
-code_t stream_write_strv(stream_t *stream, const char *str, bool terminate, va_list valist) {
+code_t stream_write_strf(stream_t *stream, bool terminate, const char *str, ...) {
+    va_list valist;
+    va_start(valist, str);
+    code_t result = stream_write_strv(stream, terminate, str, valist);
+    va_end(valist);
+    return result;
+}
+
+code_t stream_write_strv(stream_t *stream, bool terminate, const char *str, va_list valist) {
     // npf_cnt_putc_ctx_t pc_cnt;
     // npf_begin_stream(&pc_cnt, 
     int written = npf_vstreamf(stream, terminate, str, valist);
@@ -252,6 +271,45 @@ WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
     }
     return read;
 }
+
+
+
+code_t stream_fill(stream_t *stream, char c) {
+    code_t result = CODE_SUCCESS;
+    if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
+        stream->set_pos(stream, STREAM_CHANNEL_WRITE, 0);
+        len_t remaining = stream->get_len(stream, STREAM_CHANNEL_WRITE);
+        len_t len;
+        // TODO: write this in chunks?
+        char buf[32];
+        memset(&buf, c, sizeof(buf));
+
+        while (remaining > 0) {
+            len = min32(remaining, sizeof(buf));
+            result = stream->write(stream, buf, len);
+
+            if (!SUCCESS) {
+                break;
+            }
+
+            remaining -= len;
+        }
+    } else if (stream->can_write(stream)) {
+        while (stream->can_write(stream)) {
+            result = stream->write_byte(stream, &c);
+            if (result != CODE_SUCCESS) {
+                break;
+            }
+        }
+    } else {
+        result = CODE_UNSUPPORTED;
+    }
+    
+    return result;
+}
+
+
+
 
 WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     // TODO: pretty inefficient, read one byte at a time and constantly alloc...
@@ -382,3 +440,6 @@ code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
 
     return result;
 }
+
+
+

@@ -70,6 +70,7 @@
             "type": "gdbtarget",
             "request": "attach",
             "name": "Eclipse CDT GDB Adapter",
+            // "runOpenOCD": true,
             // "preLaunchTask": "run_gtrpal",
             // "initCommands": [
             //     "set remote hardware-watchpoint-limit {IDF_TARGET_CPU_WATCHPOINT_NUM}",

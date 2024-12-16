@@ -11,7 +11,11 @@ setup(
         "capturer",
         "esptool",
         "click",
-        "pyyaml"
+        "pyyaml",
+        "six",
+        "pygments",
+        "gcc",
+        "python-dotenv"
     ],
     entry_points={
         "console_scripts": [

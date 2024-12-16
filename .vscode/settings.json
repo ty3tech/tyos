@@ -127,7 +127,7 @@
     "idf.espIdfPath": "${workspaceFolder}/src/ports/esp32/sdk",
     "idf.espAdfPathWin": "${env:ADF_PATH}",
     "idf.flashType": "UART",
-    "idf.port": "/dev/ttyACM1",
+    "idf.port": "/dev/ttyACM0",
     "idf.openOcdConfigs": [
         "board/esp32s3-builtin.cfg"
     ],

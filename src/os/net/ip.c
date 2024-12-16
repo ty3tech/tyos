@@ -185,9 +185,9 @@ void ipv4_conn_connect_to(ipv4_conn_t *self, net_port_t local_port, ipv4_addr_t 
 }
 
 void ipv4_conn_disconnect(ipv4_conn_t *self) {
-    self->local_port = 0;
-    self->remote_addr = 0;
-    self->remote_port = 0;
+    self->local_port = NET_PORT_EMPTY;
+    self->remote_addr = IP_ADDR_EMPTY;
+    self->remote_port = NET_PORT_EMPTY;
     self->state = IP_CONN_STATE_DISCONNECTED;
 }
 

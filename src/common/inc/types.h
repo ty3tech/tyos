@@ -191,7 +191,7 @@ typedef char char_t;
 // TODO: should these live within core/time.h?
 typedef double time_base_t;
 typedef CFG_PORT_TICKS_TYPE ticks_t;
-typedef unsigned int frame_t;
+typedef uint64_t frame_t;
 
 
 typedef unsigned char flags8_t;

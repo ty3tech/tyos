@@ -38,12 +38,6 @@ extern id32_t STREAM_EVENT_END_OF_STREAM;
 extern id32_t STREAM_EVENT_ERROR;
 
 
-// TODO: should return byte? or allow for error code?
-typedef code_t(*stream_read_byte_t)(struct __stream *stream, void *b);
-typedef code_t(*stream_write_byte_t)(struct __stream *stream, void *b);
-typedef len_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
-typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
-
 typedef bool(*stream_caps_handler_t)(struct __stream *stream);
 
 extern stream_caps_handler_t stream_caps_true;
@@ -73,7 +67,17 @@ typedef struct {
     stream_behavior_t read_behavior;
     stream_behavior_t write_behavior;
     bool resizeable;
+    bool auto_expand;
 } stream_config_t;
+
+// TODO: should return byte? or allow for error code?
+// the stream_t instance functions below should match these typedef delegates, but we're 
+// making them non-typedef so their signatures can be viewed in the IDE
+// so if these change, the instance functions need to be updated as well
+typedef code_t(*stream_read_byte_t)(struct __stream *stream, void *b);
+typedef code_t(*stream_write_byte_t)(struct __stream *stream, void *b);
+typedef len_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
+typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
 
 typedef struct __stream {
     void *input; // TODO: rename these to rx/tx for clarity?
@@ -83,9 +87,9 @@ typedef struct __stream {
 #endif
     stream_config_t cfg;
     stream_state_t state;
-    // making these function pointers non-typedef so their signatures can be viewed in the IDE
-    // TODO: change read/write byte to take void* instead of byte* for ease of use
-    code_t(*read_byte)(struct __stream *stream, void *b); // TODO: should these be read/write, or send/receive?
+    
+    // TODO: should these be read/write, or send/receive?
+    code_t(*read_byte)(struct __stream *stream, void *b); 
     code_t(*write_byte)(struct __stream *stream, void *b);
     len_t(*read)(struct __stream *stream, void *pdata, len_t size);
     len_t (*read_to_end)(struct __stream *stream, ibuf_t *dest);

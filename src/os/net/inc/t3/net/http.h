@@ -9,6 +9,8 @@
 
 #define HTTP_URL_BUFFER_START_SIZE 64
 #define HTTP_URL_MAX_LEN 512
+#define HTTP_QUERY_MAX_LEN 512
+#define HTTP_QUERY_VALUE_MAX_SIZE 512
 #define HTTP_URL_PATH_ROOT "/"
 #define HTTP_BUFFER_START_SIZE 512
 #define HTTP_HEADER_NAME_MAX_SIZE 64
@@ -93,23 +95,23 @@
 #define HTTP_CONTENT_TYPE_XLS "application/vnd.ms-excel"
 #define HTTP_CONTENT_TYPE_XLSX "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-#define HTTP_RSP_STATUS_CODE_OK 200
-#define HTTP_RSP_STATUS_CODE_NO_CONTENT 204
-#define HTTP_RSP_STATUS_CODE_MULTI_STATUS 207
-#define HTTP_RSP_STATUS_CODE_MOVED_PERMANENTLY 301
-#define HTTP_RSP_STATUS_CODE_FOUND 302
-#define HTTP_RSP_STATUS_CODE_SEE_OTHER 303
-#define HTTP_RSP_STATUS_CODE_NOT_MODIFIED 304
-#define HTTP_RSP_STATUS_CODE_TEMPORARY_REDIRECT 307
-#define HTTP_RSP_STATUS_CODE_PERMANENT_REDIRECT 308
-#define HTTP_RSP_STATUS_CODE_NOT_FOUND 404
-#define HTTP_RSP_STATUS_CODE_BAD_REQUEST 400
-#define HTTP_RSP_STATUS_CODE_UNAUTHORIZED 401
-#define HTTP_RSP_STATUS_CODE_FORBIDDEN 403
-#define HTTP_RSP_STATUS_CODE_REQUEST_TIMEOUT 408
-#define HTTP_RSP_STATUS_CODE_INTERNAL_SERVER_ERROR 500
-#define HTTP_RSP_STATUS_CODE_NOT_IMPLEMENTED 501
-#define HTTP_RSP_STATUS_CODE_SERVICE_UNAVAILABLE 503
+// #define HTTP_RSP_STATUS_CODE_OK 200
+// #define HTTP_RSP_STATUS_CODE_NO_CONTENT 204
+// #define HTTP_RSP_STATUS_CODE_MULTI_STATUS 207
+// #define HTTP_RSP_STATUS_CODE_MOVED_PERMANENTLY 301
+// #define HTTP_RSP_STATUS_CODE_FOUND 302
+// #define HTTP_RSP_STATUS_CODE_SEE_OTHER 303
+// #define HTTP_RSP_STATUS_CODE_NOT_MODIFIED 304
+// #define HTTP_RSP_STATUS_CODE_TEMPORARY_REDIRECT 307
+// #define HTTP_RSP_STATUS_CODE_PERMANENT_REDIRECT 308
+// #define HTTP_RSP_STATUS_CODE_NOT_FOUND 404
+// #define HTTP_RSP_STATUS_CODE_BAD_REQUEST 400
+// #define HTTP_RSP_STATUS_CODE_UNAUTHORIZED 401
+// #define HTTP_RSP_STATUS_CODE_FORBIDDEN 403
+// #define HTTP_RSP_STATUS_CODE_REQUEST_TIMEOUT 408
+// #define HTTP_RSP_STATUS_CODE_INTERNAL_SERVER_ERROR 500
+// #define HTTP_RSP_STATUS_CODE_NOT_IMPLEMENTED 501
+// #define HTTP_RSP_STATUS_CODE_SERVICE_UNAVAILABLE 503
 
 
 #define HTTP_RSP_STATUS_OK "200 OK"
@@ -129,6 +131,36 @@
 #define HTTP_RSP_STATUS_INTERNAL_SERVER_ERROR "500 Internal Server Error"
 #define HTTP_RSP_STATUS_NOT_IMPLEMENTED "501 Not Implemented"
 #define HTTP_RSP_STATUS_SERVICE_UNAVAILABLE "503 Service Unavailable"
+
+
+// https://html.spec.whatwg.org/multipage/parsing.html#character-encodings
+#define HTTP_CHARSET_ASCII "us-ascii"
+#define HTTP_CHARSET_BIG5 "big5"
+#define HTTP_CHARSET_EUC_KR "euc-kr"
+#define HTTP_CHARSET_GBK "gbk"
+#define HTTP_CHARSET_ISO_2022_JP "iso-2022-jp"
+#define HTTP_CHARSET_ISO_8859_1 "iso-8859-1"
+#define HTTP_CHARSET_ISO_8859_2 "iso-8859-2"
+#define HTTP_CHARSET_ISO_8859_7 "iso-8859-7"
+#define HTTP_CHARSET_ISO_8859_8 "iso-8859-8"
+#define HTTP_CHARSET_ISO_8859_15 "iso-8859-15"
+#define HTTP_CHARSET_SHIFT_JIS "shift_jis"
+#define HTTP_CHARSET_UTF8 "utf-8"
+#define HTTP_CHARSET_UTF16_BE "utf-16be"
+#define HTTP_CHARSET_UTF16_LE "utf-16le"
+#define HTTP_CHARSET_UTF16_BE_LE "utf-16be/le"
+#define HTTP_CHARSET_WINDOWS_874 "windows-874"
+#define HTTP_CHARSET_WINDOWS_1250 "windows-1250"
+#define HTTP_CHARSET_WINDOWS_1251 "windows-1251"
+#define HTTP_CHARSET_WINDOWS_1252 "windows-1252"
+#define HTTP_CHARSET_WINDOWS_1254 "windows-1254"
+#define HTTP_CHARSET_WINDOWS_1255 "windows-1255"
+#define HTTP_CHARSET_WINDOWS_1256 "windows-1256"
+#define HTTP_CHARSET_WINDOWS_1257 "windows-1257"
+#define HTTP_CHARSET_WINDOWS_1258 "windows-1258"
+#define HTTP_CHARSET_X_USER_DEFINED "x-user-defined"
+
+
 
 
 
@@ -178,9 +210,9 @@ typedef struct {
     void *args;
 } http_server_failure_t;
 
-
-const char *http_status_code_to_str(http_rsp_status_code_t code);
-bool http_status_code_is_error(http_rsp_status_code_t code);
+const char *http_req_method_to_str(http_req_method_t method);
+const char *http_rsp_code_to_str(http_rsp_code_t code);
+bool http_status_code_is_error(http_rsp_code_t code);
 
 http_header_t *http_header_create(char *name, char *value);
 void http_header_dispose(http_header_t *header);
@@ -209,6 +241,8 @@ void url_init(url_t *url);
 code_t url_parse(const char *url, url_t *result);
 int url_print(url_t *url, char **output);
 void url_dispose(void *impl);
+code_t url_encode(const char *input, char **output);
+code_t url_decode(const char *input, char **output);
 
 
 void http_conn_init(http_conn_t *self, ipv4_binding_t *binding, bool async);
@@ -233,8 +267,9 @@ void http_client_dispose(http_client_t *self);
 code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_server_config_t *config);
 char *http_server_print_state(http_server_t *self);
 code_t http_server_start(http_server_t *self);
-code_t http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
-    void(*handler)(http_server_t *server, http_conn_t *client));
+code_t http_server_reg_route(http_server_t *self, http_req_method_t method, char *path, 
+    void(*handler)(http_server_t *server, http_conn_t *client, void *context), void *context);
+code_t http_server_unreg_route(http_server_t *self, http_req_method_t method, char *path);
 void http_server_error(http_server_t *self, code_t error_code, http_server_event_type_t event, 
     http_server_failure_reason_t reason, void *args);
 code_t http_server_stop(http_server_t *self);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "t3/text.h"
 #include "t3/hal/core.h"
 #include "t3/hal/stream.h"
 #include "t3/core/containers/hashtable.h"
@@ -260,6 +261,8 @@ typedef enum {
 } net_scheme_t;
 
 typedef enum {
+    HTTP_REQ_METHOD_ANY = -2,
+    HTTP_REQ_METHOD_UNKNOWN = -1,
     HTTP_REQ_METHOD_GET = 0,
     HTTP_REQ_METHOD_POST = 1,
     HTTP_REQ_METHOD_PUT = 2,
@@ -283,6 +286,7 @@ typedef enum {
     HTTP_REQ_METHOD_REPORT = 19,
 } http_req_method_t;
 
+
 typedef struct {
     net_scheme_t scheme;
     char_t *host;
@@ -293,8 +297,35 @@ typedef struct {
     char_t *fragment;
 } url_t;
 
-typedef unsigned int http_rsp_status_code_t;
 
+typedef enum {
+    HTTP_RSP_CODE_0_UNKNOWN = 0,
+    HTTP_RSP_CODE_200_OK = 200,
+    HTTP_RSP_CODE_201_CREATED = 201,
+    HTTP_RSP_CODE_202_ACCEPTED = 202,
+    HTTP_RSP_CODE_204_NO_CONTENT = 204,
+    HTTP_RSP_CODE_206_PARTIAL_CONTENT = 206,
+    HTTP_RSP_CODE_207_MULTI_STATUS = 207,
+    HTTP_RSP_CODE_301_MOVED_PERMANENTLY = 301,
+    HTTP_RSP_CODE_302_FOUND = 302,
+    HTTP_RSP_CODE_303_SEE_OTHER = 303,
+    HTTP_RSP_CODE_304_NOT_MODIFIED = 304,
+    HTTP_RSP_CODE_307_TEMPORARY_REDIRECT = 307,
+    HTTP_RSP_CODE_308_PERMANENT_REDIRECT = 308,
+    HTTP_RSP_CODE_400_BAD_REQUEST = 400,
+    HTTP_RSP_CODE_401_UNAUTHORIZED = 401,
+    HTTP_RSP_CODE_403_FORBIDDEN = 403,
+    HTTP_RSP_CODE_404_NOT_FOUND = 404,
+    HTTP_RSP_CODE_405_METHOD_NOT_ALLOWED = 405,
+    HTTP_RSP_CODE_408_REQUEST_TIMEOUT = 408,
+    HTTP_RSP_CODE_413_CONTENT_TOO_LARGE = 413,
+    HTTP_RSP_CODE_414_URI_TOO_LONG = 414,
+    HTTP_RSP_CODE_431_REQ_HDR_FIELDS_TOO_LARGE = 431,
+    HTTP_RSP_CODE_500_INTERNAL_SERVER_ERROR = 500,
+    HTTP_RSP_CODE_501_NOT_IMPLEMENTED = 501,
+    HTTP_RSP_CODE_503_SERVICE_UNAVAILABLE = 503,
+    HTTP_RSP_CODE_505_VERSION_NOT_SUPPORTED = 505,
+} http_rsp_code_t;
 
 // TODO: decouple this from lwip and translate codes in hal?
 typedef enum {
@@ -346,11 +377,18 @@ typedef struct {
     len_t size;
 } http_headers_t;
 
+typedef struct {
+    hashtable_t table;
+    len_t count;
+} http_query_t;
+
 // TODO: base class for http request/response? unnecessary?
 typedef struct {
     http_headers_t headers;
     stream_t content;
     len_t content_len;
+    const char *content_type;
+    const char *content_encoding;
 } http_msg_t;
 
 typedef struct __http_req {
@@ -360,14 +398,18 @@ typedef struct __http_req {
     http_req_method_t method;
     url_t url;
     http_req_state_t state;
+    hashtable_t query;
+    const char *content_type;
     code_t (*get_header)(http_conn_t *conn, char *key, str_t *pvalue);
     code_t (*set_header)(http_conn_t *conn, char *key, str_t *value);
+    code_t (*get_query_value)(http_conn_t *conn, char *key, str_t *pvalue);
 } http_req_t;
 
 typedef struct __http_rsp {
     http_msg_t base;
     impl_t impl;
-    http_rsp_status_code_t status_code;
+    http_rsp_code_t status_code;
+    const char *content_charset;
     code_t (*get_header)(http_conn_t *conn, char *key, str_t *pvalue);
     code_t (*set_header)(http_conn_t *conn, char *key, str_t *value);
 } http_rsp_t;
@@ -418,6 +460,7 @@ typedef enum {
 } http_server_state_t;
 
 
+
 typedef struct {
     component_log_t log;
     ipv4_binding_t *binding;
@@ -430,11 +473,21 @@ typedef struct {
     event_t on_error;
     event_t on_request;
     http_server_state_t state;
+    hashtable_t routes;
     impl_t impl;
 } http_server_t;
 
+
 typedef void(*http_server_connect_handler_t)(http_server_t *server, http_conn_t *client);
 typedef void(*http_server_req_handler_t)(http_server_t *server, http_conn_t *client);
+typedef void(*http_server_route_handler_t)(http_server_t *server, http_conn_t *client, void *context);
+
+typedef struct {
+    http_req_method_t method;
+    char *path;
+    http_server_route_handler_t handler;
+    void *context;
+} http_server_route_t;
 
 typedef struct {
     net_port_t port;
@@ -448,6 +501,16 @@ typedef struct {
     http_server_req_handler_t on_rsp;
 } http_server_config_t;
 
+typedef struct {
+    log_tagger_t status_tagger;
+    void(*on_started)(http_server_t *server);
+    void(*on_client_connect)(http_server_t *server, ipv4_conn_t *conn);
+    void(*on_client_disconnect)(http_server_t *server, ipv4_conn_t *conn);
+    void(*on_req)(http_server_t *server, http_conn_t *client);
+    void(*on_rsp)(http_server_t *server, http_conn_t *client);
+    void(*on_shutdown)(http_server_t *server);
+} hal_http_server_config_t;
+
 #define HTTP_SERVER_CONFIG_DEF() (http_server_config_t){ \
     .port = 80, \
     .max_connections = 5, \
@@ -459,13 +522,14 @@ typedef struct {
     .on_rsp = NULL, \
 }
 
-extern code_t hal_http_server_init(http_server_t *self, http_server_config_t *config);
+extern code_t hal_http_server_init(http_server_t *server, http_server_config_t *config, 
+    hal_http_server_config_t *hal_config);
 extern code_t hal_http_server_start(http_server_t *self);
-extern code_t hal_http_server_reg_handler(http_server_t *self, http_req_method_t method, char *path, 
-    http_server_req_handler_t handler);
+extern code_t hal_http_server_reg_route(http_server_t *self, http_server_route_t *route);
+extern code_t hal_http_server_unreg_route(http_server_t *self, http_server_route_t *route);
 extern code_t hal_http_server_update(http_server_t *self);
 extern code_t hal_http_server_stop(http_server_t *self);
 extern code_t hal_http_server_dispose(http_server_t *self);
 #endif
 
-static char *__translate_rsp_status_code(http_rsp_status_code_t code);
+static char *__translate_rsp_status_code(http_rsp_code_t code);

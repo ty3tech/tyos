@@ -7,13 +7,6 @@
 #include "t3/core/containers/hashtable.h"
 
 
-// Hash table entry (slot may be filled or empty).
-
-
-// Hash table structure: create with hashtable_create, free with hashtable_destroy.
-
-
-#define INITIAL_CAPACITY 16  // must not be zero
 
 static code_t __hashtable_expand(hashtable_t *table);
 
@@ -40,32 +33,8 @@ hashtable_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
 
 
-// TODO: mage this a macro like other container create configs
-void hashtable_config_init(hashtable_config_t *self) {
-    self->key_type = HASHTABLE_KEY_PTR;
-    self->key_strategy = HASHTABLE_KEY_STRATEGY_LINEAR_PROBE;
-    self->key_comparer = NULL;
-    self->key_hasher = HASHTABLE_DEF_HASH_FN;
-    self->impl_flags = HASHTABLE_DEF_FLAGS;
-    self->mem = mem;
-    self->flags = HASHTABLE_FLAG_NONE;
-    self->size_hint = 0;
-}
-
-hashtable_config_t hashtable_config_default() {
-    // we should be able to just return the same instance every time
-    // since we copy the values in hashtable_init
-    hashtable_config_t config = {0};
-    hashtable_config_init(&config);
-    return config;
-}
-
-
-
-
-
 void hashtable_reset(hashtable_t *table) {
-    table->config = hashtable_config_default();
+    // table->config = HASHTABLE_CONFIG_DEF();
     table->entries = NULL;
     table->length = 0;
     table->capacity = 0;
@@ -85,7 +54,7 @@ code_t hashtable_init(hashtable_t *self, hashtable_config_t *config) {
         return CODE_NULL_REF;
     }
     self->length = 0;
-    self->capacity = INITIAL_CAPACITY;
+    self->capacity = config->init_capacity == 0 ? HASHTABLE_INITIAL_CAPACITY_DEF : config->init_capacity;
     self->config = *config;
 
     if (self->config.key_type == HASHTABLE_KEY_INT) {
@@ -112,72 +81,69 @@ bool hashtable_is_initialized(hashtable_t *table) {
     return table != NULL && table->entries != NULL;
 }
 
-void hashtable_destroy(hashtable_t *table) {
-    
-}
-
-#define FNV_OFFSET 14695981039346656037UL
-#define FNV_PRIME 1099511628211UL
-
-
-// Return 64-bit FNV-1a hash for key (NUL-terminated). See description:
-// https://en.wikipedia.org/wiki/Fowler–Noll–Vo_hash_function
-static uint64_t hash_key(hashtable_t *table, void *key) {
+static uint64_t __hash_key(hashtable_t *table, void *key) {
     if (table->config.key_hasher == NULL) {
-        uint64_t hash = FNV_OFFSET;
-        if (table->config.key_type == HASHTABLE_KEY_STR) {
-            for (char *p = (char*)key; *p; p++) {
-                hash ^= (uint64_t)(unsigned char)(*p);
-                hash *= FNV_PRIME;
-            }
-        } else if (table->config.key_type == HASHTABLE_KEY_INT) {
-            void *p = key;
-            for (int i = 0; i < table->config.key_size; i++, p++) {
-                hash ^= (uint64_t)(unsigned char)(*(char *)p);
-                hash *= FNV_PRIME;
-            }
-        } else if (table->config.key_type == HASHTABLE_KEY_PTR) {
-            void* p = &key;
-            for (int i = 0; i < table->config.key_size; i++, p++) {
-                hash ^= (uint64_t)(unsigned char)(*(char*)p);
-                hash *= FNV_PRIME;
-            }
-        } else {
-            error(CODE_UNIMPLEMENTED, "unimplemented hashtable_key_type: %i", table->config.key_type);
-            return 0;
-        }
+        table->config.key_hasher = def_hasher->hash_key;
+    }
 
-        return hash;
+    if (table->config.key_type == HASHTABLE_KEY_STR) {
+        return table->config.key_hasher(key, table->config.key_size);
+    } else if (table->config.key_type == HASHTABLE_KEY_INT) {
+        return table->config.key_hasher(key, table->config.key_size);
+    } else if (table->config.key_type == HASHTABLE_KEY_PTR) {
+        return table->config.key_hasher(&key, table->config.key_size);
+    } else if (table->config.key_type == HASHTABLE_KEY_CUSTOM) {
+        // TODO: just treat custom as a ptr for now? it's the users responsibility to provide a custom key_hasher?
+        return table->config.key_hasher(&key, table->config.key_size);
     } else {
-        return table->config.key_hasher((void *)key);
+        error(CODE_UNIMPLEMENTED, "unimplemented hashtable_key_type: %i", table->config.key_type);
+        return 0;
     }
 }
 
 static int __key_compare(hashtable_t *table, void *a, void *b) {
-    if (table->config.key_comparer != NULL) {
-        return table->config.key_comparer((void *)a, (void *)b);
+    if (a == NULL && b == NULL) {
+        return 0;
+    } else if (a == NULL) {
+        return 1;
+    } else if (b == NULL) {
+        return -1;
     } else {
-        if (table->config.key_type == HASHTABLE_KEY_INT) {
-            if (a == NULL) {
-                return 1;
-            } else if (b == NULL) {
-                return -1;
-            } else {
-                return memcmp(a, b, table->config.key_size);
-            }
-        } else if (table->config.key_type == HASHTABLE_KEY_PTR) {
-            return a - b;
-            // unsigned int ptr_val = (unsigned int)b;
-            // return memcmp(a, &ptr_val, sizeof(__ptr_t));
+        if (table->config.key_comparer != NULL) {
+            return table->config.key_comparer(a, b);
         } else {
-            // default to string compare
-            // TODO: if both keys are null should this return 0? or never count null keys as equal?
-            if (a == NULL) {
-                return 1;
-            } else if (b == NULL) {
-                return -1;
+            if (table->config.key_type == HASHTABLE_KEY_INT) {
+                if (a == NULL) {
+                    return 1;
+                } else if (b == NULL) {
+                    return -1;
+                } else {
+                    return memcmp(a, b, table->config.key_size);
+                }
+            } else if (table->config.key_type == HASHTABLE_KEY_PTR) {
+                return a - b;
+                // unsigned int ptr_val = (unsigned int)b;
+                // return memcmp(a, &ptr_val, sizeof(__ptr_t));
+            } else if (table->config.key_type == HASHTABLE_KEY_STR) {
+                // default to string compare
+                // TODO: if both keys are null should this return 0? or never count null keys as equal?
+                if (a == NULL) {
+                    return 1;
+                } else if (b == NULL) {
+                    return -1;
+                } else {
+                    return strcmp(a, b);
+                }
+            } else if (table->config.key_type == HASHTABLE_KEY_CUSTOM) {
+                if (table->config.key_comparer != NULL) {
+                    return table->config.key_comparer(a, b);
+                } else {
+                    error(CODE_NULL_REF, "hashtable key_type CUSTOM but no key_comparer provided");
+                    return 0;
+                }
             } else {
-                return strcmp(a, b);
+                error(CODE_UNIMPLEMENTED, "unimplemented hashtable_key_type: %i", table->config.key_type);
+                return 0;
             }
         }
     }
@@ -279,7 +245,7 @@ static hashtable_entry *__hashtable_find_empty(hashtable_t *table, hashtable_ent
 
 static hashtable_entry* __hashtable_find(hashtable_t *table, hashtable_entry* entries, size_t capacity, void *key, size_t *out_index) {
     // AND hash with capacity-1 to ensure it's within entries array.
-    uint64_t hash = hash_key(table, key);
+    uint64_t hash = __hash_key(table, key);
     size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
 
     if (out_index != NULL) {
@@ -451,7 +417,7 @@ static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value,
 
     if (index > capacity) {
         // we've got a bad index, or no index... re-hash key and try again
-        uint64_t hash = hash_key(table, key);
+        uint64_t hash = __hash_key(table, key);
         index = (size_t)(hash & (uint64_t)(capacity - 1));
     }
 
@@ -657,54 +623,6 @@ len_t hashtable_get_size(hashtable_t *ht) {
     return ht->capacity * sizeof(hashtable_entry);
 }
 
-code_t hashtable_dispose(hashtable_t *self) {
-    // First free allocated keys.
-    for (size_t i = 0; i < self->capacity; i++) {
-        self->config.mem->free((void*)self->entries[i].key);
-    }
-
-    // Then free entries array and table itself.
-    self->config.mem->free(self->entries);
-    self->config.mem->free(self);
-
-    hashtable_reset(self);
-    return CODE_SUCCESS;
-}
-
-code_t hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable) {
-    if (self == NULL) {
-        return CODE_NULL_REF;
-    }
-
-    len_t count = hashtable_get_count(self);
-    if (count > 0) {
-        void **keys = hashtable_get_keys(self);
-
-        if (keys != NULL) {
-            for (len_t i = 0; i < count; i++) {
-                void *key = keys[i];
-                if (key != NULL) {
-                    void *value = hashtable_get(self, key);
-
-                    hashtable_remove(self, key);
-
-                    if (free_values && value != NULL) {
-                        self->config.mem->free(value);
-                    }
-                }
-            }
-        }
-
-        self->config.mem->free(keys);
-    }
-
-    if (free_hashtable) {
-        return hashtable_dispose(self);
-    } else {
-        return CODE_SUCCESS;
-    }
-}
-
 bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
     // TODO: based on err_on_miss config?
     *value = hashtable_get(self, key);
@@ -733,23 +651,43 @@ code_t hashtable_get_iterator(hashtable_t *table, iterator_t *it) {
     return CODE_SUCCESS;
 }
 
+code_t hashtable_clear(hashtable_t *self, bool free_values) {
+    validate(self != NULL);
 
-// TODO: keep a cache of keys and values to avoid reallocating every time
-// void **hashtable_keys(hashtable_t *self, len_t *out_count) {
-//     *out_count = hashtable_count(self);
-//     return (void **)hashtable_get_keys(&self->impl);
-// }
+    size_t i = 0;
+    while (i < self->capacity) {
+        if (self->config.on_remove != NULL) {
+            self->config.on_remove(self->entries[i].key, self->entries[i].value);
+        }
+        if (self->entries[i].key != NULL) {
+            if (self->config.key_type == HASHTABLE_KEY_INT ||
+                self->config.key_type == HASHTABLE_KEY_STR) {
+                self->config.mem->free(self->entries[i].key);
+            }
+            self->entries[i].key = NULL;
+        }
+        if (self->entries[i].value != NULL) {
+            if (free_values) {
+                self->config.mem->free(self->entries[i].value);
+            }
+            self->entries[i].value = NULL;
+        }
+        i++;
+    }
 
-// // TODO: keep a cache of keys and values to avoid reallocating every time
-// void **hashtable_values(hashtable_t *self, len_t *out_count) {
-//     *out_count = hashtable_count(self);
-//     return (void **)ht_get_values(&self->impl);
-// }
+    return CODE_SUCCESS;
+}
 
-// len_t hashtable_size(hashtable_t *self) {
-//     return ht_get_size(&self->impl);
-// }
+code_t hashtable_dispose(hashtable_t *self) {
+    // First free allocated keys.
+    for (size_t i = 0; i < self->capacity; i++) {
+        self->config.mem->free((void*)self->entries[i].key);
+    }
 
-// len_t hashtable_count(hashtable_t *self) {
-//     return ht_get_len(&self->impl);
-// }
+    // Then free entries array and table itself.
+    self->config.mem->free(self->entries);
+    self->config.mem->free(self);
+
+    hashtable_reset(self);
+    return CODE_SUCCESS;
+}

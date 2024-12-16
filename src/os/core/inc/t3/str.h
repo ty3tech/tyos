@@ -2,6 +2,30 @@
 
 
 #include "t3/core.h"
+#include "t3/core/bin.h"
+#include "t3/core/stream.h"
+#include <stdarg.h>
+
+
+#ifndef NEWLINE_STR
+#define NEWLINE_STR "\n"
+#endif
+
+#ifndef NEWLINE_CHAR
+#define NEWLINE_CHAR '\n'
+#endif
+
+typedef struct {
+    // TODO: union these two? should only set one or the other
+    stream_t *stream;
+    blob_t *buf;
+} str_builder_t;
+
+typedef struct {
+    char *init_text;
+    len_t buf_len;
+    ibuf_t *buf;
+} str_stream_config_t;
 
 
 void strclr(str_t *self);
@@ -14,3 +38,31 @@ len_t strsize(char_t *str);
 char_t *strclone(char_t *src);
 bool strempty(char_t *str);
 void str_dispose(str_t *str);
+
+
+code_t str_to_stream(str_t *str, stream_t *stream);
+code_t str_stream_init(stream_t *self, str_stream_config_t *cfg);
+
+
+void sb_init(str_builder_t *self, stream_t *stream);
+void sb_append_char(str_builder_t *self, char c);
+void sb_append(str_builder_t *self, char *text);
+void sb_appendf(str_builder_t *self, char *format, ...);
+void sb_appendv(str_builder_t *self, char *format, va_list valist);
+void sb_append_line(str_builder_t *self, char *text);
+void sb_append_linef(str_builder_t *self, char *format, ...);
+void sb_append_linev(str_builder_t *self, char *format, va_list valist);
+void sb_insert_char(str_builder_t *self, len_t index, char c);
+void sb_insert(str_builder_t *self, len_t index, char *text);
+void sb_insertf(str_builder_t *self, len_t index, char *format, ...);
+void sb_remove_first(str_builder_t *self, char *pattern);
+void sb_remove_last(str_builder_t *self, char *pattern);
+void sb_remove_all(str_builder_t *self, char *pattern);
+void sb_replace_first(str_builder_t *self, char *pattern, char *replacement);
+void sb_replace_last(str_builder_t *self, char *pattern, char *replacement);
+void sb_replace_all(str_builder_t *self, char *pattern, char *replacement);
+void sb_remove(str_builder_t *self, len_t index, len_t len);
+code_t sb_clear(str_builder_t *self);
+code_t sb_to_str(str_builder_t *self, char **pstr);
+void sb_dispose(str_builder_t *self);
+

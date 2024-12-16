@@ -1,6 +1,7 @@
 #include "t3/modules/tests/wifi/module.h"
 #include "t3/net/http.h"
 #include "t3/core/log.h"
+#include "t3/core/log.h"
 
 
 #if TEST_ENABLE_HTTP_SERVER
@@ -17,9 +18,12 @@ static void __http_server_on_client_disconnect(http_server_t *server, http_conn_
 
 const char *HTML_RSP_PAGE_ROOT = "<html><body><h1>Hello, World!</h1></body></html>";
 
-static void __http_server_req_time(http_server_t *server, http_conn_t *client) {
+static void __http_server_req_time(http_server_t *server, http_conn_t *client, void *context) {
     debug("http server req: GET /time");
     
+    client->rsp.base.content_type = HTTP_CONTENT_TYPE_JSON;
+    client->rsp.content_charset = HTTP_CHARSET_ASCII;
+    stream_write_strf(&client->rsp.base.content, true, "{\"time\": \"%li\"}", sys.clk.cur_frame);
 }
 
 static void *__http_server_on_req(event_t *event, void *sender, void *args, void *state) {
@@ -53,14 +57,14 @@ static void *__http_server_on_req(event_t *event, void *sender, void *args, void
 
     if (strncmp(req->url.path, "/", HTTP_URL_MAX_LEN) == 0) {
         debug("requested root path: %s", req->url.path);
-        rsp->status_code = HTTP_RSP_STATUS_CODE_OK;
+        rsp->status_code = HTTP_RSP_CODE_200_OK;
         html = HTML_RSP_PAGE_ROOT;
     } else {
         debug("request path: %s not found", req->url.path);
-        rsp->status_code = HTTP_RSP_STATUS_CODE_NOT_FOUND;
+        rsp->status_code = HTTP_RSP_CODE_404_NOT_FOUND;
     }
     
-    if (rsp->status_code == HTTP_RSP_STATUS_CODE_OK) {
+    if (rsp->status_code == HTTP_RSP_CODE_200_OK) {
         if (html != NULL) {
             http_headers_set(&rsp->base.headers, HTTP_HEADER_CONTENT_TYPE, HTTP_CONTENT_TYPE_HTML);
 
@@ -84,7 +88,8 @@ static void *__http_server_on_req(event_t *event, void *sender, void *args, void
 }
 
 static void *__http_server_on_error(event_t *event, void *sender, void *args, void *state) {
-    warn("http server error occured");
+    http_server_failure_t *failure = args;
+    warn("http server error occured. code=%i, event=%i, reason=%i", failure->error_code, failure->event_type, failure->reason);
 
     return NULL;
 }
@@ -92,7 +97,7 @@ static void *__http_server_on_error(event_t *event, void *sender, void *args, vo
 static void *__http_server_on_startup(event_t *event, void *sender, void *args, void *state) {
     info("http server on_startup, registering url handlers");
     
-    http_server_reg_handler(&__http_server, HTTP_REQ_METHOD_GET, "/time", __http_server_req_time);
+    http_server_reg_route(&__http_server, HTTP_REQ_METHOD_GET, "/time", __http_server_req_time, NULL);
     return NULL;
 }
 

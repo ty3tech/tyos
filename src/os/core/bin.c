@@ -551,7 +551,7 @@ void ibuf_dispose(void *impl) {
         error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
     }
     self->buf = NULL;
-    mem->try_free(self);
+    // mem->try_free(self);
 }
 
 
@@ -694,7 +694,7 @@ void bytes_dispose(void *impl) {
         error(CODE_FREE_FAIL, "bytes %p: buf:%p was not allocated", self, self->buf);
     }
     self->buf = NULL;
-    mem->free(self);
+    // mem->free(self);
 }
 
 
@@ -840,7 +840,7 @@ void blob_dispose(void *impl) {
         warn("blob_dispose: buf:%p was not allocated, cannot", self, self->buf);
     }
     self->buf = NULL;
-    mem->free(self);
+    // mem->free(self);
 }
 
 
@@ -1176,7 +1176,7 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
     } else {
         if (self->data == NULL) {
             if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-                self->data = ibuf_alloc(size, DATATYPE_UINT8);
+                self->data = ibuf_alloc(max32(size, MIN_BUF_GROW_SIZE), DATATYPE_UINT8);
             } else {
                 return error(CODE_NULL_REF, "bin_write: data is null and bounds_behavior is not DATABOUNDS_EXPAND");
             }
@@ -1303,15 +1303,23 @@ len_t __bin_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
 
 static code_t __bin_stream_write(stream_t *stream, void *pdata, len_t size) {
     bin_writer_t *writer = __bin_stream_writer(stream);
+    bin_reader_t *reader = __bin_stream_reader(stream);
     if (writer != NULL) {
+        bool no_buffers = reader != NULL && writer->data == NULL && reader->data == NULL;
         stream->state = STREAM_STATE_WRITING;
         code_t result = bin_write(writer, pdata, size);
         stream->state = STREAM_STATE_IDLE;
 
-        bin_reader_t *reader = __bin_stream_reader(stream);
-        if (reader != NULL && reader->data == writer->data) {
-            reader->len = writer->len;
-            // reader->pos = writer->pos;
+        if (reader != NULL) {
+            if (no_buffers && writer->data != NULL) {
+                // if we're writing to a new buffer that was created due to DATABOUNDS_EXPAND, 
+                // and the reader has no buffer set either, set the reader to use the same buffer
+                reader->data = writer->data;
+            }
+            if (reader->data == writer->data) {
+                reader->len = writer->len;
+                // reader->pos = writer->pos;
+            }
         }
         
         return result;
@@ -1690,6 +1698,11 @@ void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_wr
     stream->set_pos = __bin_stream_set_pos;
     stream->get_size = __bin_stream_get_size;
     stream->state = STREAM_STATE_INITIALIZED;
+
+    stream->cfg.auto_expand = bounds_behavior == DATABOUNDS_EXPAND || bounds_behavior == DATABOUNDS_WRAP;
+    stream->cfg.read_behavior = bounds_behavior == DATABOUNDS_ERROR ? STREAM_BEHAVIOR_ALL_OR_NOTHING : STREAM_BEHAVIOR_AVAILABLE;
+    stream->cfg.write_behavior = bounds_behavior == DATABOUNDS_ERROR ? STREAM_BEHAVIOR_ALL_OR_NOTHING : STREAM_BEHAVIOR_AVAILABLE;
+    stream->cfg.resizeable = true;
 }
 
 void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {

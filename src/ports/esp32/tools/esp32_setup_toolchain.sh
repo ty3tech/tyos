@@ -22,6 +22,10 @@ if [[ -d "$PY_PATH" ]]; then
 
         if [[ "$v" =~ ^idf$SDK_VER ]]; then
             log "python env exists for sdk version $SDK_VER"
+
+            # TODO: this is the version of the python_env that should be set in the 
+            # vscode esp-idf extension or debugging will not work
+            
             PY_ENV_EXISTS=1
         fi
     done

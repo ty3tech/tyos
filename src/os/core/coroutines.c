@@ -10,7 +10,7 @@ cr_t *cr_create() {
 void cr_init(cr_t *cr) {
     cr->state = 0; 
     cr->result = CODE_IN_PROGRESS;
-    hashtable_init(&cr->context, &HASHTABLE_CREATE_ARGS(.key_type = HASHTABLE_KEY_STR, .key_size = sizeof(char *))); 
+    hashtable_init(&cr->context, &HASHTABLE_CONFIG(.key_type = HASHTABLE_KEY_STR, .key_size = sizeof(char *))); 
 }
 
 bool cr_is_finished(cr_t *cr) {
@@ -18,7 +18,7 @@ bool cr_is_finished(cr_t *cr) {
 }
 
 void cr_dispose(cr_t *cr) {
-    hashtable_clear(&cr->context, true, false); 
+    hashtable_clear(&cr->context, true); 
     cr->state = -1;
     cr->result = CODE_DISPOSED;
 }

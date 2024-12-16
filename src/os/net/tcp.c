@@ -1,4 +1,5 @@
 #include "t3/net/tcp.h"
+#include "t3/str.h"
 #include "t3/core/bin.h"
 #include "t3/core/time.h"
 #include "t3/core/events.h"
