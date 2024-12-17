@@ -16,9 +16,7 @@
 #endif
 
 typedef struct {
-    // TODO: union these two? should only set one or the other
     stream_t *stream;
-    blob_t *buf;
 } str_builder_t;
 
 typedef struct {
@@ -52,6 +50,10 @@ void sb_appendv(str_builder_t *self, char *format, va_list valist);
 void sb_append_line(str_builder_t *self, char *text);
 void sb_append_linef(str_builder_t *self, char *format, ...);
 void sb_append_linev(str_builder_t *self, char *format, va_list valist);
+code_t sb_fill(str_builder_t *self, char c);
+code_t sb_fill_from(str_builder_t *self, char c, len_t pos);
+code_t sb_fill_chunk(str_builder_t *self, char c, len_t size);
+code_t sb_fill_chunk_at(str_builder_t *self, char c, len_t pos, len_t size);
 void sb_insert_char(str_builder_t *self, len_t index, char c);
 void sb_insert(str_builder_t *self, len_t index, char *text);
 void sb_insertf(str_builder_t *self, len_t index, char *format, ...);
@@ -62,6 +64,9 @@ void sb_replace_first(str_builder_t *self, char *pattern, char *replacement);
 void sb_replace_last(str_builder_t *self, char *pattern, char *replacement);
 void sb_replace_all(str_builder_t *self, char *pattern, char *replacement);
 void sb_remove(str_builder_t *self, len_t index, len_t len);
+code_t sb_set_pos(str_builder_t *self, len_t index);
+index_t sb_get_pos(str_builder_t *self);
+len_t sb_get_len(str_builder_t *self);
 code_t sb_clear(str_builder_t *self);
 code_t sb_to_str(str_builder_t *self, char **pstr);
 void sb_dispose(str_builder_t *self);

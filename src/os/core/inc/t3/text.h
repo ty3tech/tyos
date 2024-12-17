@@ -2,7 +2,34 @@
 
 
 #include "t3/core.h"
+#include "t3/stream.h"
+#include "t3/bin.h"
+#include "t3/str.h"
 
+
+
+typedef enum {
+    TEXT_STORE_TYPE_NONE,
+    TEXT_STORE_TYPE_BUF,
+    TEXT_STORE_TYPE_STREAM,
+    TEXT_STORE_TYPE_STR_BUILDER,
+    TEXT_STORE_TYPE_CUSTOM,
+} text_store_type_t;
+
+typedef struct {
+    text_store_type_t type;
+    bool is_allocated;
+    union {
+        ibuf_t *buf;
+        stream_t *stream;
+        str_builder_t *sb;
+    };
+} text_store_t;
+
+#define TEXT_STORE_NONE() ((text_store_t){ .type = TEXT_STORE_TYPE_NONE, .buf = NULL, .is_allocated = false })
+#define TEXT_STORE_BUF(_buf, _is_allocated) ((text_store_t){ .type = TEXT_STORE_TYPE_BUF, .buf = _buf, .is_allocated = _is_allocated })
+#define TEXT_STORE_STREAM(_stream, _is_allocated) ((text_store_t){ .type = TEXT_STORE_TYPE_STREAM, .stream = _stream, .is_allocated = _is_allocated })
+#define TEXT_STORE_STR_BUILDER(_sb, _is_allocated) ((text_store_t){ .type = TEXT_STORE_TYPE_STR_BUILDER, .sb = _sb, .is_allocated = _is_allocated })
 
 // https://www.iana.org/assignments/character-sets/character-sets.xhtml
 // https://www.w3schools.com/html/html_charset.asp
@@ -38,24 +65,25 @@ typedef enum {
 } text_encoding_t;
 
 
-// Besides UTF-8, the following encodings are explicitly listed in the HTML standard itself, with reference to the Encoding Standard
-// ISO-8859-2
-// ISO-8859-7
-// ISO-8859-8
-// Windows-874[a]
-// Windows-1250
-// Windows-1251
-// Windows-1252[b]
-// Windows-1254[c]
-// Windows-1255
-// Windows-1256
-// Windows-1257
-// Windows-1258
-// GB 18030[d]
-// Big5[e]
-// Shift JIS[f]
-// ISO-2022-JP[g]
-// EUC-KR[h]
-// UTF-16BE[i]
-// UTF-16LE[j]
-// x-user-defined[k]
+
+void text_store_init(text_store_t *store, text_store_type_t type, void *storage, bool is_allocated);
+void text_store_stream(text_store_t *store, stream_t *stream, bool is_allocated);
+void text_store_sb(text_store_t *store, str_builder_t *sb, bool is_allocated);
+void text_store_buf(text_store_t *store, ibuf_t *buf, bool is_allocated);
+code_t text_store_to_buf(text_store_t *store, ibuf_t *pbuf);
+code_t text_store_to_stream(text_store_t *store, stream_t *pstream);
+code_t text_store_to_sb(text_store_t *store, str_builder_t *psb);
+void text_store_dispose(text_store_t *store);
+
+
+
+
+/********* UNICODE/UTF8 *********/
+typedef uint32_t uchar_t;
+
+int utf8_validate_cz(const char *s);
+bool utf8_validate(const char *s);
+int utf8_read_char(const char *s, uchar_t *out);
+int utf8_write_char(uchar_t unicode, char *out);
+bool utf8_from_surrogate_pair(uint16_t uc, uint16_t lc, uchar_t *unicode);
+void utf8_to_surrogate_pair(uchar_t unicode, uint16_t *uc, uint16_t *lc);

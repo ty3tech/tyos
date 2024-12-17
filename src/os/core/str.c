@@ -327,6 +327,23 @@ code_t str_stream_init(stream_t *stream, str_stream_config_t *cfg) {
 
 /******** STR_BUILDER *********/
 void sb_init(str_builder_t *self, stream_t *stream) {
+    if (stream->input != stream->output) {
+        // if the stream has separate input and output buffers, warn that we may not be able to read what we write
+        warn("sb_init: stream does not have the same input and output buffers. read/write may not work as expected and seek ops will use STREAM_CHANNEL_ANY.");
+    }
+    if (!stream->can_read(stream)) {
+        warn("sb_init: stream is not readable, str_builder will be write-only");
+    }
+    if (!stream->can_write(stream)) {
+        warn("sb_init: stream is not writable, str_builder will be read-only");
+    }
+    if (!stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
+        warn("sb_init: stream is not seekable, str_builder will be forward-only, and can only be written to once");
+    }
+    if (!stream->can_seek(stream, STREAM_CHANNEL_READ)) {
+        warn("sb_init: stream is not seekable, str_builder will be forward-only, and can only be read from once");
+    }
+
     self->stream = stream;
 }
 
@@ -364,6 +381,22 @@ void sb_append_linef(str_builder_t *self, char *format, ...) {
     va_end(valist);
 }
 
+code_t sb_fill(str_builder_t *self, char c) {
+    return stream_fill(self->stream, c);
+}
+
+code_t sb_fill_from(str_builder_t *self, char c, len_t pos) {
+    return stream_fill_from(self->stream, c, pos);
+}
+
+code_t sb_fill_chunk(str_builder_t *self, char c, len_t size) {
+    return stream_fill_chunk(self->stream, c, size);
+}
+
+code_t sb_fill_chunk_at(str_builder_t *self, char c, len_t pos, len_t size) {
+    return stream_fill_chunk_at(self->stream, c, pos, size);
+}
+
 void sb_insert(str_builder_t *self, len_t index, char *text);
 void sb_insertf(str_builder_t *self, len_t index, char *format, ...);
 void sb_remove_first(str_builder_t *self, char *pattern);
@@ -374,15 +407,35 @@ void sb_replace_last(str_builder_t *self, char *pattern, char *replacement);
 void sb_replace_all(str_builder_t *self, char *pattern, char *replacement);
 void sb_remove(str_builder_t *self, len_t index, len_t len);
 
+code_t sb_set_pos(str_builder_t *self, len_t index) {
+    if (self->stream->can_seek(self->stream, STREAM_CHANNEL_ANY)) {
+        return self->stream->set_pos(self->stream, STREAM_CHANNEL_ANY, index);
+    } else {
+        return error(CODE_STREAM_NOT_SEEKABLE, "stream is not seekable");
+    }
+}
+
+index_t sb_get_pos(str_builder_t *self) {
+    if (self->stream->can_seek(self->stream, STREAM_CHANNEL_ANY)) {
+        return self->stream->get_pos(self->stream, STREAM_CHANNEL_ANY);
+    } else {
+        error(CODE_STREAM_NOT_SEEKABLE, "stream is not seekable");
+        return 0;
+    }
+}
+
+len_t sb_get_len(str_builder_t *self) {
+    if (self->stream->can_seek(self->stream, STREAM_CHANNEL_ANY)) {
+        return self->stream->get_len(self->stream, STREAM_CHANNEL_ANY);
+    } else {
+        error(CODE_STREAM_NOT_SEEKABLE, "stream is not seekable");
+        return 0;
+    }
+}
+
 code_t sb_clear(str_builder_t *self) {
-    return stream_fill(self->stream, '\0');
-
-    // if (self->stream->can_seek(self->stream, STREAM_CHANNEL_WRITE)) {
-    //     len_t len = self->stream->get_len(self->stream, STREAM_CHANNEL_WRITE);
-    //     self->stream->set_pos(self->stream, STREAM_CHANNEL_WRITE, 0);
-    // } else {
-
-    // }
+    try_fail(stream_fill(self->stream, '\0'));
+    return sb_set_pos(self, 0);
 }
 
 code_t sb_to_str(str_builder_t *self, char **pstr) {
@@ -401,3 +454,81 @@ code_t sb_to_str(str_builder_t *self, char **pstr) {
 void sb_dispose(str_builder_t *self) {
     // TODO: stream->dispose()?
 }
+
+
+
+
+
+/********* String buffer, taken from JSON implementation *********/
+
+// typedef struct
+// {
+// 	char *cur;
+// 	char *end;
+// 	char *start;
+// } SB;
+
+// static void sb_init(SB *sb)
+// {
+// 	sb->start = (char*) malloc(17);
+// 	if (sb->start == NULL)
+// 		out_of_memory();
+// 	sb->cur = sb->start;
+// 	sb->end = sb->start + 16;
+// }
+
+// /* sb and need may be evaluated multiple times. */
+/*
+#define sb_need(sb, need) do {                  \
+		if ((sb)->end - (sb)->cur < (need))     \
+			sb_grow(sb, need);                  \
+	} while (0)
+*/
+
+// static void sb_grow(SB *sb, int need)
+// {
+// 	size_t length = sb->cur - sb->start;
+// 	size_t alloc = sb->end - sb->start;
+	
+// 	do {
+// 		alloc *= 2;
+// 	} while (alloc < length + need);
+	
+// 	sb->start = (char*) realloc(sb->start, alloc + 1);
+// 	if (sb->start == NULL)
+// 		out_of_memory();
+// 	sb->cur = sb->start + length;
+// 	sb->end = sb->start + alloc;
+// }
+
+// static void sb_put(SB *sb, const char *bytes, int count)
+// {
+// 	sb_need(sb, count);
+// 	memcpy(sb->cur, bytes, count);
+// 	sb->cur += count;
+// }
+
+/*
+#define sb_putc(sb, c) do {         \
+		if ((sb)->cur >= (sb)->end) \
+			sb_grow(sb, 1);         \
+		*(sb)->cur++ = (c);         \
+	} while (0)
+*/
+
+// static void sb_puts(SB *sb, const char *str)
+// {
+// 	sb_put(sb, str, strlen(str));
+// }
+
+// static char *sb_finish(SB *sb)
+// {
+// 	*sb->cur = 0;
+// 	assert(sb->start <= sb->cur && strlen(sb->start) == (size_t)(sb->cur - sb->start));
+// 	return sb->start;
+// }
+
+// static void sb_free(SB *sb)
+// {
+// 	free(sb->start);
+// }

@@ -2,7 +2,7 @@
 
 #include "t3/text.h"
 #include "t3/hal/core.h"
-#include "t3/hal/stream.h"
+#include "t3/core/stream.h"
 #include "t3/core/containers/hashtable.h"
 #include "t3/containers/array.h"
 

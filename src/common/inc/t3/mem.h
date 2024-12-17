@@ -42,7 +42,7 @@ typedef struct {
     void *(*calloc)(len_t count, len_t size);
     void *(*cpy)(void *dest, const void *src, len_t len);
     char *(*strdup)(const char *str);
-    char *(*strndup)(const char *str, len_t size);
+    char *(*strndup)(const char *str, len_t max_size);
     void *(*move)(void *, const void *, len_t);
     void *(*set) (void *, int, len_t);
     alloc_stats_t stats;

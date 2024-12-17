@@ -169,7 +169,11 @@ typedef jmp_buf jmp_t;
 typedef int(*ex_handler_t)(jmp_t jmp);
 
 // ******** PRIMITIVES ********
-typedef int index_t;
+
+// index_t represents a 0-based index into a collection or array. any negative value is considered an error code.
+typedef long index_t;
+// vlen_t represents a 0-based length or size of a collection or array. any negative value is considered an error code.
+typedef long vlen_t;
 typedef unsigned long llen_t;
 typedef unsigned int len_t;
 typedef unsigned short mlen_t;
@@ -283,6 +287,7 @@ typedef enum {
     CODE_TRUNCATED,
     CODE_WRAPPED,
     CODE_IN_PROGRESS,
+    CODE_ALLOCATED,
 } code_t;
 
 // TODO: print_code function, maybe generated code strings for each code_t value only used in debug

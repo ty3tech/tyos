@@ -8,8 +8,12 @@
 typedef struct __stream stream_t;
 
 typedef enum {
+    STREAM_CAPS_NONE = 0,
     STREAM_CAPS_READ = 1,
     STREAM_CAPS_WRITE = 2,
+    STREAM_CAPS_SEEK = 4,
+    STREAM_CAPS_FLUSH = 8,
+    STREAM_CAPS_DISPOSE = 16,
 } stream_caps_t;
 
 typedef enum {
@@ -80,7 +84,9 @@ typedef len_t(*stream_read_t)(struct __stream *stream, void *pdata, len_t size);
 typedef code_t(*stream_write_t)(struct __stream *stream, void *pdata, len_t size);
 
 typedef struct __stream {
-    void *input; // TODO: rename these to rx/tx for clarity?
+    // input | write | tx | transmit channel
+    void *input;
+    // output | read | rx | receive channel
     void *output;
 #if OS_CAPS(CORE_EVENTS)
     event_manager_t events; // TODO: implement read/write events here instead of through irq?
@@ -101,10 +107,11 @@ typedef struct __stream {
     bool(*can_seek)(struct __stream *stream, stream_channel_t channel);
     bool(*can_flush)(struct __stream *stream);
     len_t(*get_len)(struct __stream *stream, stream_channel_t channel);
-    len_t(*get_pos)(struct __stream *stream, stream_channel_t channel);
+    index_t(*get_pos)(struct __stream *stream, stream_channel_t channel);
     len_t(*get_size)(struct __stream *stream, stream_channel_t channel);
-    void(*set_pos)(struct __stream *stream, stream_channel_t channel, len_t pos);
+    code_t(*set_pos)(struct __stream *stream, stream_channel_t channel, len_t pos);
     code_t(*flush)(struct __stream *stream);
+    code_t(*dispose)(struct __stream *stream);
     impl_t impl;
 } stream_t;
 

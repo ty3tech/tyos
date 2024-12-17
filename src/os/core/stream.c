@@ -113,15 +113,57 @@ static bool __stream_seek_false(stream_t *self, stream_channel_t channel) {
     return false;
 }
 
+static bool __stream_can_read(stream_t *self) {
+    return has_flags(self->cfg.caps, STREAM_CAPS_READ) && (self->read != NULL || self->read_byte != NULL || self->read_to_end != NULL);
+}
+
+static bool __stream_can_write(stream_t *self) {
+    return has_flags(self->cfg.caps, STREAM_CAPS_WRITE) && (self->write != NULL || self->write_byte != NULL);
+}
+
+static bool __stream_can_seek(stream_t *self, stream_channel_t channel) {
+    bool has_caps = has_flags(self->cfg.caps, STREAM_CAPS_SEEK) && self->seek != NULL;
+
+    if (!has_caps) {
+        return false;
+    }
+
+    if (channel == STREAM_CHANNEL_ALL) {
+        return self->input != NULL && self->output != NULL;
+    } else if (channel == STREAM_CHANNEL_ANY) {
+        return self->input != NULL || self->output != NULL;
+    } else if (channel == STREAM_CHANNEL_INPUT || channel == STREAM_CHANNEL_WRITE || channel == STREAM_CHANNEL_TX) {
+        return self->input != NULL;
+    } else if (channel == STREAM_CHANNEL_OUTPUT || channel == STREAM_CHANNEL_READ || channel == STREAM_CHANNEL_RX) {
+        return self->output != NULL;
+    } else {
+        return false;
+    }
+}
+
 static bool __stream_can_flush(stream_t *self) {
-    return self->flush != NULL;
+    return has_flags(self->cfg.caps, STREAM_CAPS_FLUSH) && self->flush != NULL;
+}
+
+static code_t __stream_dispose(stream_t *self) {
+    // if (self->input != NULL) {
+    //     self->input->dispose(self->input);
+    // }
+    // if (self->output != NULL) {
+    //     self->output->dispose(self->output);
+    // }
+    // if (self->impl != NULL) {
+    //     mem_free(self->impl);
+    // }
+    self->state = STREAM_STATE_UNINITIALIZED;
+    return CODE_SUCCESS;
 }
 
 stream_caps_handler_t stream_caps_true = __stream_caps_true;
 stream_caps_handler_t stream_caps_false = __stream_caps_false;
 
 void stream_config_init(stream_config_t *cfg) {
-    cfg->caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+    cfg->caps = STREAM_CAPS_NONE;
     cfg->timeout = 0;
     cfg->resizeable = false;
     cfg->auto_expand = false;
@@ -135,9 +177,9 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     stream_config_init(&self->cfg);
     self->input = NULL;
     self->output = NULL;
-    self->can_read = stream_caps_false;
-    self->can_write = stream_caps_false;
-    self->can_seek = __stream_seek_false;
+    self->can_read = __stream_can_read;
+    self->can_write = __stream_can_write;
+    self->can_seek = __stream_can_seek;
     self->can_flush = __stream_can_flush;
     self->read_byte = NULL;
     self->write_byte = NULL;
@@ -152,6 +194,7 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->set_pos = NULL;
     self->get_size = NULL;
     self->flush = NULL;
+    self->dispose = __stream_dispose;
 #if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, HASHTABLE_KEY_INT);
 #endif
@@ -174,7 +217,7 @@ WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
     return ret;
 }
 
-WEAK int stream_remaining(stream_t *stream, stream_channel_t channel) {
+WEAK vlen_t stream_remaining(stream_t *stream, stream_channel_t channel) {
     if (stream->can_seek(stream, channel)) {
         return stream->get_len(stream, channel) - stream->get_pos(stream, channel);
     } else {
@@ -240,6 +283,18 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
     return result;
 }
 
+WEAK code_t stream_dispose(stream_t *stream) {
+    if (stream == NULL) {
+        return CODE_NULL_REF;
+    }
+    if (stream->dispose != NULL) {
+        return stream->dispose(stream);
+    } else {
+        stream->state = STREAM_STATE_UNINITIALIZED;
+    }
+    return CODE_SUCCESS;
+}
+
 code_t stream_write_strf(stream_t *stream, bool terminate, const char *str, ...) {
     va_list valist;
     va_start(valist, str);
@@ -272,13 +327,11 @@ WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
     return read;
 }
 
-
-
-code_t stream_fill(stream_t *stream, char c) {
+code_t stream_fill_chunk_at(stream_t *stream, char c, len_t pos, len_t size) {
     code_t result = CODE_SUCCESS;
     if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
-        stream->set_pos(stream, STREAM_CHANNEL_WRITE, 0);
-        len_t remaining = stream->get_len(stream, STREAM_CHANNEL_WRITE);
+        stream->set_pos(stream, STREAM_CHANNEL_WRITE, pos);
+        len_t remaining = size;
         len_t len;
         // TODO: write this in chunks?
         char buf[32];
@@ -308,7 +361,33 @@ code_t stream_fill(stream_t *stream, char c) {
     return result;
 }
 
+code_t stream_fill_chunk(stream_t *stream, char c, len_t size) {
+    if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
+        return stream_fill_chunk_at(stream, c, stream->get_pos(stream, STREAM_CHANNEL_WRITE), size);
+    } else {
+        return CODE_UNSUPPORTED;
+    }
+}
 
+code_t stream_fill(stream_t *stream, char c) {
+    if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
+        return stream_fill_chunk_at(stream, c, 0, stream->get_len(stream, STREAM_CHANNEL_WRITE));
+    } else {
+        return CODE_UNSUPPORTED;
+    }
+}
+
+code_t stream_fill_from(stream_t *stream, char c, len_t pos) {
+    if (stream->can_seek(stream, STREAM_CHANNEL_WRITE)) {
+        len_t size = stream->get_len(stream, STREAM_CHANNEL_WRITE);
+        if (pos >= size) {
+            return error(CODE_INDEX_OUT_OF_RANGE, "stream_fill_from: pos %i is greater than size %i", pos, size);
+        }
+        return stream_fill_chunk_at(stream, c, pos, size - pos);
+    } else {
+        return CODE_UNSUPPORTED;
+    }
+}
 
 
 WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {

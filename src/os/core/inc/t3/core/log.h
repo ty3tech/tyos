@@ -6,7 +6,7 @@
 #include "t3/cli.h"
 #include "t3/log.h"
 #include "t3/hal/log.h"
-#include "t3/hal/stream.h"
+#include "t3/core/stream.h"
 #include "t3/core/events.h"
 #include "t3/containers/stack.h"
 #include "t3/hal/io.h"

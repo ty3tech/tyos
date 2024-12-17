@@ -4,7 +4,7 @@
 #include "t3/io/spi.h"
 #include "t3/io/board.h"
 #include "t3/hal/serial.h"
-#include "t3/hal/stream.h"
+#include "t3/core/stream.h"
 #include "t3/core/stream.h"
 #include "t3/io/irq.h"
 

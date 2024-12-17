@@ -1364,7 +1364,7 @@ static bool __bin_stream_can_seek(stream_t *stream, stream_channel_t channel) {
     }
 }
 
-static len_t __bin_stream_get_pos(stream_t *stream, stream_channel_t channel) {
+static index_t __bin_stream_get_pos(stream_t *stream, stream_channel_t channel) {
     if (channel == STREAM_CHANNEL_INPUT || channel == STREAM_CHANNEL_ANY) {
         bin_writer_t *writer = __bin_stream_writer(stream);
         if (checkcs(writer != NULL, CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_INPUT but writer is NULL")) {
@@ -1384,13 +1384,13 @@ static len_t __bin_stream_get_pos(stream_t *stream, stream_channel_t channel) {
             return writer->pos;
         }
     } else if (channel == STREAM_CHANNEL_NONE) {
-        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
+        return error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested STREAM_CHANNEL_NONE");
     }
 
-    return 0;
+    return -1;
 }
 
-static void __bin_stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {
+static code_t __bin_stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {
     if (channel == STREAM_CHANNEL_ANY) {
         // would be kind of odd to not care which channel we're setting the pos for
         // so instead treat this as 'all available channels', only erroring if both are NULL
@@ -1403,7 +1403,7 @@ static void __bin_stream_set_pos(stream_t *stream, stream_channel_t channel, len
             reader->pos = pos;
         }
         if (reader == NULL && writer == NULL) {
-            error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
+            return error(CODE_NULL_REF, "bin_stream_get_pos: requested STREAM_CHANNEL_ANY but reader and writer are both NULL");
         }
     } else if (channel == STREAM_CHANNEL_INPUT) {
         bin_writer_t *writer = __bin_stream_writer(stream);
@@ -1425,11 +1425,12 @@ static void __bin_stream_set_pos(stream_t *stream, stream_channel_t channel, len
             reader->pos = pos;
         }
         if (reader == NULL || writer == NULL) {
-            // return CODE_NULL_REF;
+            return CODE_NULL_REF;
         }
     } else {
-        error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested invalid channel %i", channel);
+        return error(CODE_INVALID_ARGS, "bin_stream_get_pos: requested invalid channel %i", channel);
     }
+    return CODE_SUCCESS;
 }
 
 static len_t __bin_stream_get_length(stream_t *stream, stream_channel_t channel) {

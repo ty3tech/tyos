@@ -35,7 +35,7 @@ code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_c
 
 void stream_init(stream_t *stream);
 code_t stream_write(stream_t *stream, void *pdata, len_t size);
-int stream_remaining(stream_t *stream, stream_channel_t channel);
+vlen_t stream_remaining(stream_t *stream, stream_channel_t channel);
 code_t stream_write_char(stream_t *stream, char c);
 code_t stream_write_str(stream_t *stream, const char *str, bool terminate);
 code_t stream_write_strl(stream_t *stream, const char *str, len_t str_len, bool terminate);
@@ -48,3 +48,7 @@ len_t stream_read_to_end(stream_t *stream, ibuf_t *dest);
 code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransferred);
 code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred);
 code_t stream_fill(stream_t *stream, char c);
+code_t stream_fill_from(stream_t *stream, char c, len_t pos);
+code_t stream_fill_chunk(stream_t *stream, char c, len_t size);
+code_t stream_fill_chunk_at(stream_t *stream, char c, len_t pos, len_t size);
+code_t stream_dispose(stream_t *stream);

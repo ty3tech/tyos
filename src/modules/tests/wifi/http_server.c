@@ -2,6 +2,7 @@
 #include "t3/net/http.h"
 #include "t3/core/log.h"
 #include "t3/core/log.h"
+#include "t3/json.h"
 
 
 #if TEST_ENABLE_HTTP_SERVER
@@ -23,7 +24,16 @@ static void __http_server_req_time(http_server_t *server, http_conn_t *client, v
     
     client->rsp.base.content_type = HTTP_CONTENT_TYPE_JSON;
     client->rsp.content_charset = HTTP_CHARSET_ASCII;
-    stream_write_strf(&client->rsp.base.content, true, "{\"time\": \"%li\"}", sys.clk.cur_frame);
+    json_t json;
+    str_builder_t sb;
+    sb_init(&sb, &client->rsp.base.content);
+    text_store_t text_store = TEXT_STORE_STR_BUILDER(&sb, false);
+    json_cfg_t json_cfg = JSON_CFG_DEF();
+    json_cfg.text_store = &text_store;
+    json_init(&json, &json_cfg);
+    json_append_member(&json.root, "time", json_mknumber(&json, sys.clk.cur_frame));
+    json_encode(&json);
+    // stream_write_strf(&client->rsp.base.content, true, "{\"time\": \"%li\"}");
 }
 
 static void *__http_server_on_req(event_t *event, void *sender, void *args, void *state) {

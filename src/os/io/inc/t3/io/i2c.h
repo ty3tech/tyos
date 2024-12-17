@@ -3,6 +3,7 @@
 
 #include "t3/core.h"
 #include "t3/hal/i2c.h"
+#include "t3/hal/io.h"
 
 
 code_t i2c_activate(i2c_t *self, io_pin_t *scl, io_pin_t *sda);

@@ -3,7 +3,8 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/serial.h"
-#include "t3/hal/stream.h"
+#include "t3/core/stream.h"
+#include "t3/hal/io.h"
 
 
 #define I2C_FLAG_NONE 0

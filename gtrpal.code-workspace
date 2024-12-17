@@ -154,7 +154,8 @@
 			"ip.h": "c",
 			"wifi.h": "c",
 			"coroutine": "c",
-			"atomic.h": "c"
+			"atomic.h": "c",
+			"atomic": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
