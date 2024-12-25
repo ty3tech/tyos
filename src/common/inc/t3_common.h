@@ -180,8 +180,7 @@ extern void add_startup_task(void(*task)(void *args), priority_t priority, char 
 #define clear_flags(flags, mask) set_flags(flags, mask, 0)
 
 
-#define MAX_INT_VALUE(int_value) ((1 << (int_value * 8)) - 1)
-#define MAX_TYPE_VALUE(type) MAX_INT_VALUE(sizeof(type))
+
 
 
 #ifdef DEBUG
@@ -246,6 +245,23 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 
 #define CFG(_name) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name))
 #define CFGD(_name, _default) (USR_CFG(_name) || MOD_CFG(_name) || PORT_CFG(_name) || SYS_CFG(_name) || _default)
+
+
+#ifndef DEBUG
+#ifndef likely
+#define likely(x)      __builtin_expect(!!(x), 1)
+#endif
+#ifndef unlikely
+#define unlikely(x)    __builtin_expect(!!(x), 0)
+#endif
+#else
+#ifndef likely
+#define likely(x)      (x)
+#endif
+#ifndef unlikely
+#define unlikely(x)    (x)
+#endif
+#endif
 
 
 #define STARTUP_TASK(_task, _pri, _args) \

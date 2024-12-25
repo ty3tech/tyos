@@ -1,10 +1,11 @@
 #include "t3/hal/log.h"
 #include "t3/core/log.h"
 
+
 #if OS_CAPS(CORE_LOG)
 
 #include "esp_log.h"
-#include "esp_app_trace.h"
+#include "esp_private/log_lock.h"
 
 
 static esp_log_level_t __get_esp_log_level(log_severity_t sev) {
@@ -50,7 +51,11 @@ void initialize_hal_logging() {
     esp_log_level_set(log_get_severity_tag(LOG_FATAL), __get_esp_log_level(LOG_FATAL));
 }
 
-code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
+code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {    
+    // if (!esp_log_impl_lock_timeout()) {
+    //     return CODE_LOCKED;
+    // }
+
     if (valist_is_empty(valist)) {
         esp_log_write(
             __get_esp_log_level(severity), 
@@ -64,6 +69,8 @@ code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity_t se
             // (config != NULL && config->tag != NULL) ? config->tag : log_get_severity_tag(severity), 
             msg, valist);
     }
+
+    // esp_log_impl_unlock();
 
     return CODE_SUCCESS;
 }

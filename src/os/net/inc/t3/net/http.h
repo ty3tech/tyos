@@ -64,6 +64,7 @@
 #define HTTP_HEADER_X_CORRELATION_ID "X-Correlation-ID"
 
 #define HTTP_CONTENT_TYPE_JSON "application/json"
+#define HTTP_CONTENT_TYPE_JSON_UTF8 "application/json; charset=utf-8"
 #define HTTP_CONTENT_TYPE_FORM "application/x-www-form-urlencoded"
 #define HTTP_CONTENT_TYPE_TEXT "text/plain"
 #define HTTP_CONTENT_TYPE_HTML "text/html"

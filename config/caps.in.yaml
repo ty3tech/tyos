@@ -33,6 +33,8 @@ os:
         - ARRAYLIST
         - CONTAINERS
         - HASHTABLE
+        - JSON
+            - OS_CORE_STREAM
         - LINKLIST
         - POOL
         - QUEUE
@@ -56,6 +58,8 @@ os:
         - RUNTIME
         - SERIALIZATION:
             - OS_CORE_RUNTIME
+        - STREAM
+        - TEXT
         - TIME:
             - HAL_TIME
     ic:

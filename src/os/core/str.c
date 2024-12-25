@@ -350,34 +350,34 @@ void sb_init(str_builder_t *self, stream_t *stream) {
 // TODO: should these all return code_t? or should we handle errors more globally so we can chain calls
 // or return something more useful like the number of bytes written?
 void sb_append_char(str_builder_t *self, char c) {
-    self->stream->write_byte(self->stream, &c);
+    stream_write_char(self->stream, c);
 }
 
 void sb_append(str_builder_t *self, char *text) {
-    stream_write_strn(self->stream, text, STR_BUILDER_TEXT_SANITY_LEN, true);
+    stream_write_strn(self->stream, text, STR_BUILDER_TEXT_SANITY_LEN, false);
 }
 
 void sb_appendf(str_builder_t *self, char *format, ...) {
     va_list valist;
     va_start(valist, format);
-    stream_write_strv(self->stream, true, format, valist);
+    stream_write_strv(self->stream, false, format, valist);
     va_end(valist);
 }
 
 void sb_appendv(str_builder_t *self, char *format, va_list valist) {
-    stream_write_strv(self->stream, true, format, valist);
+    stream_write_strv(self->stream, false, format, valist);
 }
 
 void sb_append_line(str_builder_t *self, char *text) {
     stream_write_strn(self->stream, text, STR_BUILDER_TEXT_SANITY_LEN, false);
-    stream_write_strln(self->stream, NEWLINE_STR, sizeof(NEWLINE_STR), STR_BUILDER_TEXT_SANITY_LEN, true);
+    stream_write_strln(self->stream, NEWLINE_STR, sizeof(NEWLINE_STR), STR_BUILDER_TEXT_SANITY_LEN, false);
 }
 
 void sb_append_linef(str_builder_t *self, char *format, ...) {
     va_list valist;
     va_start(valist, format);
     stream_write_strv(self->stream, false, format, valist);
-    stream_write_strln(self->stream, NEWLINE_STR, sizeof(NEWLINE_STR), STR_BUILDER_TEXT_SANITY_LEN, true);
+    stream_write_strln(self->stream, NEWLINE_STR, sizeof(NEWLINE_STR), STR_BUILDER_TEXT_SANITY_LEN, false);
     va_end(valist);
 }
 
@@ -449,6 +449,10 @@ code_t sb_to_str(str_builder_t *self, char **pstr) {
     } else {
         return CODE_STREAM_NOT_SEEKABLE;
     }
+}
+
+void sb_finish(str_builder_t *self) {
+    stream_write_char(self->stream, '\0');
 }
 
 void sb_dispose(str_builder_t *self) {

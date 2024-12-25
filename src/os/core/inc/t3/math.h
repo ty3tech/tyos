@@ -109,4 +109,6 @@ extern algf_t algf_lin;
 #define divmodu32(a, b) ((divmodu32_result_t){ .quotient = (a) / (b), .remainder = (a) % (b) })
 #define div_u32u32(a, b) ((a) / (b))
 
+#define wrapi(n, min, max) ((n) < (min) ? (max) : ((n) > (max) ? (min) : (n)))
+
 #endif

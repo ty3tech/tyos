@@ -53,8 +53,16 @@ static char *json_strdup(const json_t *json, const char *str) {
 
 static json_global_cfg_t __global_cfg = {
 	.indent_space = "  ",
-	.naming_scheme = NAMING_SCHEME_SNAKE_CASE,
-	.omit_null_fields = false
+	.serializer = {
+		.naming_scheme = NAMING_SCHEME_SNAKE_CASE,		
+		.omit_null_fields = false,
+		.quote_keys = true,
+		.key_converter = NULL,
+		.value_converter = NULL,
+	},
+	.parser = {
+		.naming_scheme = NAMING_SCHEME_SNAKE_CASE,
+	},
 };
 
 static void __json_init_global_cfg() {
@@ -75,8 +83,8 @@ static bool parse_hex16     (const char **sp, uint16_t         *out);
 static bool expect_literal  (const char **sp, const char *str);
 static void skip_space      (const char **sp);
 
-static void emit_value              (const json_t *json, const json_node_t *node);
-static void emit_value_indented     (const json_t *json, const json_node_t *node, const char *space, int indent_level);
+static code_t emit_value              (const json_t *json, const json_node_t *node);
+static code_t emit_value_indented     (const json_t *json, const json_node_t *node, const char *space, int indent_level);
 static void emit_string             (const json_t *jsonsb, const char *str);
 static void emit_number             (const json_t *json, double num);
 static void emit_array              (const json_t *json, const json_node_t *array);
@@ -97,8 +105,10 @@ static bool number_is_valid(const char *num);
 static void __json_init_storage(json_t *self, text_store_t *text_store);
 
 static void __indent(str_builder_t *sb, const char *space, int indent_level) {
-	for (int i = 0; i < indent_level; i++) {
-		sb_append(sb, (char *)space);
+	if (space != NULL) {
+		for (int i = 0; i < indent_level; i++) {
+			sb_append(sb, (char *)space);
+		}
 	}
 }
 
@@ -141,6 +151,7 @@ code_t json_encode(const json_t *json) {
 
 code_t json_encode_node(const json_node_t *node) {
 	emit_value(node->json, node);
+	sb_finish(node->json->sb);
 	return CODE_SUCCESS;
 }
 
@@ -150,6 +161,7 @@ code_t json_encode_string(const char *json_str, text_store_t *out) {
 	cfg.text_store = out;
 	json_init(&tmp, &cfg);
 	emit_string(&tmp, json_str);
+	sb_finish(tmp.sb);
 	
 	return CODE_SUCCESS;
 }
@@ -160,6 +172,7 @@ code_t json_stringify(const json_t *json) {
 
 code_t json_stringify_node(const json_node_t *node) {
 	emit_value_indented(node->json, node, __global_cfg.indent_space, 0);
+	sb_finish(node->json->sb);
 	return CODE_SUCCESS;
 }
 
@@ -727,8 +740,10 @@ static void skip_space(const char **sp) {
 	*sp = s;
 }
 
-static void emit_value(const json_t *json, const json_node_t *node) {
-	assert(tag_is_valid(node->tag));
+static code_t emit_value(const json_t *json, const json_node_t *node) {
+	if (!tag_is_valid(node->tag)) {
+		return error(CODE_PARSE_FAIL, "invalid JSON node tag: %d", node->tag);
+	}
 	str_builder_t *sb = json->sb;
 	switch (node->tag) {
 		case JSON_NULL:
@@ -750,12 +765,15 @@ static void emit_value(const json_t *json, const json_node_t *node) {
 			emit_object(json, node);
 			break;
 		default:
-			assert(false);
+			return error(CODE_INVALID_SELECTION, "invalid JSON node tag: %d", node->tag);
 	}
+	return CODE_SUCCESS;
 }
 
-static void emit_value_indented(const json_t *json, const json_node_t *node, const char *space, int indent_level) {
-	assert(tag_is_valid(node->tag));
+static code_t emit_value_indented(const json_t *json, const json_node_t *node, const char *space, int indent_level) {
+	if (!tag_is_valid(node->tag)) {
+		return error(CODE_PARSE_FAIL, "invalid JSON node tag: %d", node->tag);
+	}
 	str_builder_t *sb = json->sb;
 	switch (node->tag) {
 		case JSON_NULL:
@@ -777,8 +795,9 @@ static void emit_value_indented(const json_t *json, const json_node_t *node, con
 			emit_object_indented(json, node, space, indent_level);
 			break;
 		default:
-			assert(false);
+			return error(CODE_INVALID_SELECTION, "invalid JSON node tag: %d", node->tag);
 	}
+	return CODE_SUCCESS;
 }
 
 static void emit_array(const json_t *json, const json_node_t *array) {
@@ -822,7 +841,13 @@ static void emit_object(const json_t *json, const json_node_t *object) {
 	
 	sb_append_char(sb, '{');
 	json_foreach(member, object) {
+		if (__global_cfg.serializer.quote_keys) {
+			sb_append_char(sb, '"');
+		}
 		sb_append(sb, member->key);
+		if (__global_cfg.serializer.quote_keys) {
+			sb_append_char(sb, '"');
+		}
 		sb_append_char(sb, ':');
 		emit_value(json, member);
 		if (member->next != NULL) {
@@ -844,7 +869,13 @@ static void emit_object_indented(const json_t *json, const json_node_t *object, 
 	sb_append_line(sb, "{");
 	while (member != NULL) {
 		__indent(sb, space, indent_level + 1);
-		emit_string(json, member->key);
+		if (__global_cfg.serializer.quote_keys) {
+			sb_append_char(sb, '"');
+		}
+		sb_append(sb, member->key);
+		if (__global_cfg.serializer.quote_keys) {
+			sb_append_char(sb, '"');
+		}
 		sb_append(sb, ": ");
 		emit_value_indented(json, member, space, indent_level + 1);
 		

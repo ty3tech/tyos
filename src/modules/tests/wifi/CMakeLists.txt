@@ -4,6 +4,7 @@ beginsection("MOD_TEST_WIFI")
 
 t3_add_os_reqs(
     CORE_EVENTS
+    CORE_ATOMIC
     IO_SENSORS
     NET_WIFI_SCAN
     NET_WIFI_CLIENT

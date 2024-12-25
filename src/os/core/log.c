@@ -55,6 +55,10 @@ static const char LOG_TAG_NONE[] = "";
 #define LOG_INDENT_CHARS "    "
 #define LOG_MAX_INDENT 24
 
+#if OS_CAPS(CORE_ATOMIC)
+static atomic_op_t *__global_log_mutex = NULL;
+#endif
+
 static pool_t __log_entry_pool;
 
 const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
@@ -246,21 +250,12 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
     buf[pbuf++] = '\n';
     buf[pbuf] = 0;
 
-    if (severity == LOG_FATAL) {
+    if (severity == LOG_FATAL && config->panic_on_fatal) {
         // TODO: critical section
-        hal_panic(buf);
+        panic(buf);
     } else {
-#if CAPS(CORE, ATOMIC)
-        atomic_op_t *op = atomic_transient_begin();
-        result = hal_log_write(log, buf, severity);
-        // printf(buf);
-        // printf("\r\n");
-        if (op != NULL) {
-            atomic_transient_end(op);
-        }
-#else
-        result = hal_log_write(log, config, severity, code, buf, valist);
-#endif
+        // atomic operation now happens in the outer scope so we don't need to duplicate it here
+        vprintf(buf, valist);
     }
 
     return result;
@@ -509,9 +504,13 @@ static void __log_write_end(ilog_writer_t *log, log_config_t *config, stream_t *
 
     log->state->status = LOG_WRITER_STATUS_FLUSHING;
 
-if (log->flush == NULL || log->flush(log) < CODE_SUCCESS) {
+    if (log->flush == NULL || log->flush(log) < CODE_SUCCESS) {
 #if CAPS(CORE, ATOMIC)
-            atomic_op_t *op = atomic_transient_begin();
+        atomic_op_t *op = NULL;
+        // TODO: other mutex types? persistent/global?
+        if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+            op = atomic_transient_begin();
+        }
 #endif
         if_try(hal_log_stream(log, config, severity, code, stream, valist)) {
             if (stream->can_seek(stream, STREAM_CHANNEL_ANY)) {
@@ -521,9 +520,11 @@ if (log->flush == NULL || log->flush(log) < CODE_SUCCESS) {
             hal_log_write(log, config, severity, code, format, valist);
         }
 #if CAPS(CORE, ATOMIC)
-            if (op != NULL) {
+        if (op != NULL) {
+            if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
                 atomic_transient_end(op);
             }
+        }
 #endif
     }
 
@@ -661,15 +662,28 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
                 p = memccpy(p - 1, "\n", 0, end - p);
 
                 // TODO: should atomic ops be used here? or leave that to the hal layer?
-    #if CAPS(CORE, ATOMIC)
-                atomic_op_t *op = atomic_transient_begin();
-    #endif
-                hal_log_write(log, config, severity, code, buf, valist);
-    #if CAPS(CORE, ATOMIC)
-                if (op != NULL) {
-                    atomic_transient_end(op);
+#if CAPS(CORE, ATOMIC)
+                // TODO: implement other LOG_MUTEX options?
+                atomic_op_t *op = NULL;
+                if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+                    op = atomic_transient_begin();
+                } else if (config->mutex_type == LOG_MUTEX_GLOBAL) {
+                    if (unlikely(__global_log_mutex == NULL)) {
+                        __global_log_mutex = atomic_op_create();
+                    }
+                    op = __global_log_mutex;
                 }
-    #endif
+#endif
+                hal_log_write(log, config, severity, code, buf, valist);
+#if CAPS(CORE, ATOMIC)
+                if (op != NULL) {
+                    if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+                        atomic_transient_end(op);
+                    } else {
+                        atomic_op_end(op);
+                    }
+                }
+#endif
                 ansi_style_dispose(style);
 
                 if (log->flush != NULL) {

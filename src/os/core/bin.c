@@ -423,7 +423,7 @@ ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd) {
 }
 
 void ibuf_init(ibuf_t *buf, void *pdata, len_t size, datatype_t datatype, bool allocd) {
-    buf->buf = buf;
+    buf->buf = pdata;
     buf->size = size;
     buf->allocd = allocd;
     buf->datatype = datatype;
@@ -871,6 +871,7 @@ void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_beh
     self->bounds_behavior = bounds_behavior;
     self->len = len;
     self->pos = 0;
+    self->direction = DATA_DIRECTION_FORWARD;
 
     if (self->data != NULL && len > self->data->size) {
         error(CODE_OVERFLOW, "bin_reader_init: len=%i > data->size=%i", len, data->size);
@@ -1037,6 +1038,7 @@ void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_beh
     self->bounds_behavior = bounds_behavior;
     self->len = len;
     self->pos = 0;
+    self->direction = DATA_DIRECTION_FORWARD;
     bin_writer_deselect(self);
 
     if (self->data != NULL && len > self->data->size) {
@@ -1184,14 +1186,21 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
 
         if ((self->pos + size) > self->data->size) {
             if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-                // TODO: should we just grow the buffer to satisfy the size of the write? 
-                // or add a fixed amount? double each time?
-                len_t diff = size - (self->data != NULL ? self->data->size : 0);
-                code_t result = ibuf_grow(self->data, diff > MIN_BUF_GROW_SIZE ? diff : MIN_BUF_GROW_SIZE);
-                if (result != CODE_SUCCESS) {
-                    return result;
+                len_t grow_amt = maxu32(MIN_BUF_GROW_SIZE, size - (self->data != NULL ? self->data->size : 0));
+                len_t prev_size = self->data->size;
+                try_fail(ibuf_grow(self->data, grow_amt));
+
+                if (self->direction == DATA_DIRECTION_FORWARD) {
+                    // TODO: in DATA_DIRECTION_REVERSE, should the buffer expand the opposite direction?
+                    // otherwise continuous writes will end up randomly separated when the buffer grows...
+                    len_t prev_size = self->data->size - grow_amt;
+                    // shift buffer contents to the end of the new buffer space
+                    memcpy(self->data->buf, self->data->buf + prev_size, grow_amt);
+                    // zero out the beginning of the buffer up to the point of the prev data
+                    memset(self->data->buf, 0, prev_size);
                 }
             } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
+                // TODO: implement DATA_DIRECTION_REVERSE
                 len_t avail = self->pos - self->data->size;
                 len_t ncpy = 0;
                 if (avail > 0) {
@@ -1222,8 +1231,16 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
             }
         }
 
-        memcpy(self->data->buf + self->pos, pvalue, size);
-        self->pos += size;
+        if (self->direction == DATA_DIRECTION_FORWARD) {
+            memcpy(self->data->buf + self->pos, pvalue, size);
+            self->pos += size;
+        } else {
+            len_t end = self->data->size - 1;
+            for (len_t i = 0; i < size; i++) {
+                memcpy(self->data->buf + (end - self->pos), pvalue + i, 1);
+                self->pos++;
+            }
+        }
 
         if (self->pos > self->len) {
             self->len = self->pos;
@@ -1704,6 +1721,8 @@ void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_wr
     stream->cfg.read_behavior = bounds_behavior == DATABOUNDS_ERROR ? STREAM_BEHAVIOR_ALL_OR_NOTHING : STREAM_BEHAVIOR_AVAILABLE;
     stream->cfg.write_behavior = bounds_behavior == DATABOUNDS_ERROR ? STREAM_BEHAVIOR_ALL_OR_NOTHING : STREAM_BEHAVIOR_AVAILABLE;
     stream->cfg.resizeable = true;
+    stream->cfg.read_direction = reader ? reader->direction : DATA_DIRECTION_FORWARD;
+    stream->cfg.write_direction = writer ? writer->direction : DATA_DIRECTION_FORWARD;
 }
 
 void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf) {

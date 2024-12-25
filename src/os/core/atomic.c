@@ -1,12 +1,21 @@
 #include "t3/atomic.h"
 #include "t3/core/log.h"
+#include "t3/containers/pool.h"
 
 #if CAPS(CORE, ATOMIC)
 
+// indicates whether transient atomic ops will be pre-allocated with a mutex, and
+// retain it even after being used. otherwise, transient ops are 'dynamic' and will
+// be allocated on demand, and disposed after each use
+#define STATIC_TRANSIENT_OPS 0
+#define DYNAMIC_TRANSIENT_OPS (!STATIC_TRANSIENT_OPS)
 
-#define STATIC_TRANSIENT_OPS 4
+#define MIN_TRANSIENT_OPS 2
+#define MAX_TRANSIENT_OPS 8
+#define ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS TICKS_MAX
 
-static atomic_op_t __transient_ops[STATIC_TRANSIENT_OPS] = {0};
+static pool_t __transient_ops_pool = {0};
+static atomic_op_t __transient_ops[MIN_TRANSIENT_OPS] = {0};
 static unsigned char __transient_op_index = 0;
 static idgen_t __atomic_op_idgen = { .__next_id = 1 };
 
@@ -15,63 +24,49 @@ id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
     return idgen_next(&__atomic_op_idgen);
 }
 
+static void __init_transient_ops() {
+    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    debug_name_set(&pool_args, "transient_ops_pool");
+    pool_args.auto_expand = MAX_TRANSIENT_OPS > MIN_TRANSIENT_OPS;
+    pool_args.init_capacity = MIN_TRANSIENT_OPS;
+    pool_args.item_init.prealloc = true;
+    pool_args.preserve_returned_values = true;
+    pool_args.item_type.datatype = DATATYPE_OBJECT;
+    pool_args.item_type.size_hint = sizeof(atomic_op_t);
+    log_config_t log_cfg = LOG_CONFIG_CREATE_ARGS_DEF();
+    // log_cfg.get_tag = __atomic_op_get_tag;
+    pool_args.log_config = &log_cfg;
+    pool_init(&__transient_ops_pool, &pool_args);
+
+#if STATIC_TRANSIENT_OPS
+    for (int i = 0; i < MIN_TRANSIENT_OPS; i++) {
+        __atomic_op_init(&__transient_ops[i], ATOMIC_OP_FLAG_TRANSIENT);
+    }
+#endif
+}
+
+__initializer__(atomic_ops,
+    __init_transient_ops();
+)
+
+static void __atomic_op_reset(atomic_op_t *self) {
+    self->id = 0;
+    self->impl = NULL;
+    self->start = 0;
+    self->wait_timeout = 0;
+    self->flags = ATOMIC_OP_FLAG_NONE;
+}
+
 static void __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
-    op->id = 0;
-    op->start = 0;
-    op->impl = NULL;
+    __atomic_op_reset(op);
     op->flags = flags;
     hal_atomic_op_init(op);
     if (op->id == 0) {
         op->id = hal_atomic_op_assign_id(op);
     }
-}
-
-
-
-__initializer__(atomic_ops,
-    for (int i = 0; i < 4; i++) {
-        __atomic_op_init(&__transient_ops[i], ATOMIC_OP_FLAG_TRANSIENT);
+    if (op->id == 0) {
+        op->id = idgen_next(&__atomic_op_idgen);
     }
-)
-
-
-
-atomic_op_t *atomic_transient_begin() {
-    atomic_op_t *op = NULL;
-    int selected;
-    for (int i = 0; i < STATIC_TRANSIENT_OPS; i++) {
-        selected = wrapi(__transient_op_index + i, 0, STATIC_TRANSIENT_OPS);
-        if (__transient_ops[selected].flags & ATOMIC_OP_FLAG_ACTIVE) {
-            continue;
-        }
-
-        __transient_op_index = wrapi(++__transient_op_index, 0, STATIC_TRANSIENT_OPS);
-        
-        if (atomic_op_begin(&__transient_ops[selected]) == CODE_SUCCESS) {
-            return &__transient_ops[selected];
-        }
-    }
-
-    return NULL;
-
-    // error(CODE_RESOURCE_UNAVAILABLE, "all transient ops are already active", __transient_op_index);
-
-    // // TODO: if this state is reachable, we need to track these so we can free them
-    // // or there will be a memory leak
-    // op = atomic_op_create();
-    // atomic_op_begin(op);
-    // return op;
-}
-
-static code_t __atomic_op_end(atomic_op_t *self) {
-    self->flags &= ~ATOMIC_OP_FLAG_ACTIVE;
-    return hal_atomic_op_end(self);
-}
-
-code_t atomic_transient_end(atomic_op_t *self) {
-    code_t result = __atomic_op_end(self);
-    atomic_op_dispose(self);
-    return result;
 }
 
 atomic_op_t *atomic_op_create() {
@@ -85,13 +80,68 @@ void atomic_op_init(atomic_op_t *self) {
 }
 
 code_t atomic_op_begin(atomic_op_t *self) {
-    self->flags |= ATOMIC_OP_FLAG_ACTIVE | ATOMIC_OP_FLAG_ASSIGNED;
-    return hal_atomic_op_begin(self);
+    return atomic_op_begin_timeout(self, ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout) {
+    code_t result = hal_atomic_op_begin(self);
+    set_flags(self->flags, ATOMIC_OP_FLAG_ACTIVE, !FAILURE);
+    if (atomic_op_is_active(self)) {
+        self->start = hal_get_ticks();
+    }
+    return result;
+}
+
+/*  transient atomic_op_t objects are used for short-lived operations that are not expected to be re-entrant
+    they are stored in a static array and are not disposed of when the operation ends */
+atomic_op_t *atomic_transient_begin() {
+    return atomic_transient_begin_timout(ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS);
+}
+
+atomic_op_t *atomic_transient_begin_timout(ticks_t wait_timeout) {
+    atomic_op_t *op = pool_take(&__transient_ops_pool);
+    if (op == NULL) {
+        error(CODE_RESOURCE_UNAVAILABLE, "transient_ops_pool is exhausted");
+        return NULL;
+    }
+
+#if DYNAMIC_TRANSIENT_OPS
+    __atomic_op_init(op, ATOMIC_OP_FLAG_TRANSIENT | ATOMIC_OP_FLAG_ASSIGNED);
+#else
+    __atomic_op_reset(op);
+    op->flags = ATOMIC_OP_FLAG_TRANSIENT | ATOMIC_OP_FLAG_ASSIGNED;
+#endif
+
+    if (atomic_op_begin_timeout(op, wait_timeout) >= CODE_SUCCESS) {
+        set_flags(op->flags, ATOMIC_OP_FLAG_ASSIGNED, true);
+        return op;
+    } else {
+        pool_return(&__transient_ops_pool, op);
+        return NULL;
+    }
+}
+
+static code_t __atomic_op_end(atomic_op_t *self) {
+    set_flags(self->flags, ATOMIC_OP_FLAG_ACTIVE, false);
+    return hal_atomic_op_end(self);
+}
+
+code_t atomic_transient_end(atomic_op_t *self) {
+    code_t result = __atomic_op_end(self);
+    set_flags(self->flags, ATOMIC_OP_FLAG_ASSIGNED, false);
+
+#if DYNAMIC_TRANSIENT_OPS
+    atomic_op_dispose(self);
+#endif
+
+    pool_return(&__transient_ops_pool, self);
+
+    return result;
 }
 
 code_t atomic_op_end(atomic_op_t *self) {
-    if (self->flags & ATOMIC_OP_FLAG_TRANSIENT) {
-        error(CODE_INVALID_ACTION, "transient atomic operations should call atomic_transient_end");
+    if (has_flags(self->flags, ATOMIC_OP_FLAG_TRANSIENT)) {
+        warn("transient atomic operations should call atomic_transient_end");
         return atomic_transient_end(self);
     } else {
         return __atomic_op_end(self);
@@ -102,18 +152,52 @@ bool atomic_op_is_active(atomic_op_t *self) {
     return self->flags & ATOMIC_OP_FLAG_ACTIVE;
 }
 
+bool atomic_op_is_transient(atomic_op_t *self) {
+    return self->flags & ATOMIC_OP_FLAG_TRANSIENT;
+}
+
 void atomic_op_dispose(atomic_op_t *self) {
-    self->flags &= ~ATOMIC_OP_FLAG_ASSIGNED;
-    hal_atomic_op_dispose(self);
-    if (self->flags & ATOMIC_OP_FLAG_TRANSIENT) {
-        for (int i = 0; i < 4; i++) {
-            if (&__transient_ops[i] == self) {
-                return;
-            }
-        }
-        // if we get here, we need to free the memory, or make the transient list dynamic so we can expand it
+#if STATIC_TRANSIENT_OPS
+    if (atomic_op_is_transient(self)) {
+        error(CODE_INVALID_ACTION, "static transient atomic ops can not be disposed. call atomic_transient_end instead.")
+        atomic_transient_end(self);
+        return;
     }
-    mem->free(self);
+#endif
+    
+    code_t result = CODE_SUCCESS;
+    if (atomic_op_is_active(self)) {
+        warn("atomic_op_dispose called wile op is still active");
+        if (atomic_op_is_transient(self)) {
+            result = atomic_transient_end(self);
+        } else {
+            result = atomic_op_end(self);
+        }
+    }
+
+    if (FAILURE) {
+
+    }
+
+    set_flags(self->flags, ATOMIC_OP_FLAG_ASSIGNED, false);
+
+    hal_atomic_op_dispose(self);
+
+#if DYNAMIC_TRANSIENT_OPS
+    __atomic_op_reset(self);
+    pool_return(&__transient_ops_pool, self);
+#endif
+    // transients should be returned to the pool inside of atomic_transient_end instead of here
+    // since if
+    // if (self->flags & ATOMIC_OP_FLAG_TRANSIENT) {
+    //     for (int i = 0; i < 4; i++) {
+    //         if (&__transient_ops[i] == self) {
+    //             return;
+    //         }
+    //     }
+    //     // if we get here, we need to free the memory, or make the transient list dynamic so we can expand it
+    // }
+    // mem->free(self);
 }
 
 

@@ -28,13 +28,17 @@ static void __handle_scan_results(wifi_ap_scanner_t *scanner, wifi_ap_array_t *r
         if (wifi_client.state == WIFI_CLIENT_STATE_DISCONNECTED) {
             
             if (!strcmp(ap->ssid.text, WIFI_SSID)) {
-                debug("found whatamesh network with rssi=%i", ap->rssi);
-                if (best_option == NULL) {
-                    best_option = ap;
-                } else {
-                    if (ap->rssi > best_option->rssi) {
+                if (ap->rssi >= WIFI_CONNECT_RSSI_MIN) {
+                    debug("found whatamesh network with rssi=%i", ap->rssi);
+                    if (best_option == NULL) {
                         best_option = ap;
+                    } else {
+                        if (ap->rssi > best_option->rssi) {
+                            best_option = ap;
+                        }
                     }
+                } else {
+                    warn("found whatamesh network with rssi=%i, but below threshold %i", ap->rssi, WIFI_CONNECT_RSSI_MIN);
                 }
             }
         }

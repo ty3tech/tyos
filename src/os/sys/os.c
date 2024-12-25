@@ -270,8 +270,8 @@ code_t os_run() {
     queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
     debug_name_set(&queue_args, "os_event_queue");
     queue_args.init_capacity = 16;
-    log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
-    queue_args.log_config = &queue_log_config;
+    // log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    // queue_args.log_config = &queue_log_config;
     event_queue_init(&__event_queue, &queue_args);
     
     pool_create_args_t pool_args = TYPED_POOL_CREATE_ARGS_DEF(queued_event_t);
@@ -281,7 +281,7 @@ code_t os_run() {
     pool_args.init_capacity = 16;
     pool_args.item_init.prealloc = true;
     pool_args.preserve_returned_values = true;
-    pool_args.log_config = &queue_log_config;
+    // pool_args.log_config = &queue_log_config;
     event_pool_init(&__event_pool, &pool_args);
 
     debug("initializing board");

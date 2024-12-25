@@ -32,6 +32,7 @@ typedef struct {
     len_t len;
     len_t pos; // TODO: should pos be signed so it can be negative? i.e. before reading/writing starts, after reset, etc.
     databounds_behavior_t bounds_behavior;
+    data_direction_t direction;
 } bin_reader_t;
 
 typedef struct {
@@ -40,6 +41,7 @@ typedef struct {
     len_t pos;
     data_selection_t selection;
     databounds_behavior_t bounds_behavior;
+    data_direction_t direction;
 } bin_writer_t;
 
 typedef struct {

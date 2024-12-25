@@ -69,5 +69,6 @@ index_t sb_get_pos(str_builder_t *self);
 len_t sb_get_len(str_builder_t *self);
 code_t sb_clear(str_builder_t *self);
 code_t sb_to_str(str_builder_t *self, char **pstr);
+void sb_finish(str_builder_t *self);
 void sb_dispose(str_builder_t *self);
 

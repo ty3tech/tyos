@@ -23,7 +23,6 @@
 
 
 
-
 #if OS_CAPS(NET_HTTP_SERVER)
 
 typedef struct {
@@ -1122,6 +1121,9 @@ void __http_server_event_handler(void* event_handler_arg, esp_event_base_t event
     esp_http_server_event_id_t event = (esp_http_server_event_id_t)event_id;
     http_server_t *server = (http_server_t*)event_handler_arg;
 
+    // char *tName = pcTaskGetName(xTaskGetCurrentTaskHandle());
+    // component_debug(&__http_server.log, "http_server_event_handler: current_task=%s, event=%i", tName, event);
+
     switch (event) {
         case HTTP_SERVER_EVENT_ERROR:
             // this triggers even when the error is because we responded with a non-success
@@ -1154,11 +1156,11 @@ void __http_server_event_handler(void* event_handler_arg, esp_event_base_t event
             break;
         case HTTP_SERVER_EVENT_ON_DATA:
             component_debug(&__http_server.log, "HTTP_SERVER_EVENT: http server data received");
-            esp_http_server_event_data *recvd_data = (esp_http_server_event_data*)event_data;
+            // esp_http_server_event_data *recvd_data = (esp_http_server_event_data*)event_data;
             break;
         case HTTP_SERVER_EVENT_SENT_DATA:
             component_debug(&__http_server.log, "HTTP_SERVER_EVENT: http server data sent");
-            esp_http_server_event_data *sent_data = (esp_http_server_event_data*)event_data;
+            // esp_http_server_event_data *sent_data = (esp_http_server_event_data*)event_data;
             break;
         case HTTP_SERVER_EVENT_DISCONNECTED:
             component_debug(&__http_server.log, "HTTP_SERVER_EVENT: http server disconnected");
@@ -1249,6 +1251,9 @@ static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
     }
 }
 
+static event_t __on_http_server_user_req;
+static void *__http_server_user_req_event_handler(event_t *event, void *sender, void *args, void *state);
+
 code_t hal_http_server_init(http_server_t *server, http_server_config_t *config, 
     hal_http_server_config_t *hal_config) {
     __http_server.base = server;
@@ -1275,6 +1280,9 @@ code_t hal_http_server_init(http_server_t *server, http_server_config_t *config,
     hash_cfg.key_type = HASHTABLE_KEY_INT;
     hash_cfg.key_size = sizeof(int);
     hashtable_init(&__http_server.connections, &hash_cfg);
+
+    event_init(&__on_http_server_user_req);
+    event_subscribe(&__on_http_server_user_req, __http_server_user_req_event_handler, server);
     
     return hal_try(esp_event_handler_register(ESP_HTTP_SERVER_EVENT, ESP_EVENT_ANY_ID, 
         __http_server_event_handler, server));
@@ -1302,6 +1310,8 @@ static esp_err_t __http_server_invalid_route_err_handler(httpd_req_t *req, httpd
     // 404 handler indicates the user has registered custom handlers and this req didn't match them.
     // if the user also registered a catchall handler, trigger that now with the 404
     // to give them a chance to intercept it
+    component_info(&__http_server.log, "http invalid route: %s %s", http_method_str(req->method), req->uri);
+    
     esp_err_t err = __http_server_def_req_handler(req);
     return err;
 }
@@ -1522,22 +1532,31 @@ static void *__http_server_end_rsp(esp_http_conn_t *esp_client, httpd_req_t *req
             if (rsp->base.content.can_seek(&rsp->base.content, STREAM_CHANNEL_READ)) {
                 char *p;
                 rsp->base.content.seek(&rsp->base.content, STREAM_CHANNEL_READ, 0, (void **)&p);
-                int len = rsp->base.content.get_len(&rsp->base.content, STREAM_CHANNEL_READ);
-                hal_try(httpd_resp_send(req, p, len));
+                hal_try(httpd_resp_send(req, p, rsp->base.content_len));
             } else {
                 char content_buf[HTTP_DATA_CHUNK_SIZE];
+                len_t total_len = 0;
                 while (rsp->base.content.can_read(&rsp->base.content)) {
                     int len = rsp->base.content.read(&rsp->base.content, content_buf, HTTP_DATA_CHUNK_SIZE);
+                    total_len += len;
                     hal_try(httpd_resp_send_chunk(req, content_buf, len));
+                }
+                // When you are finished sending all your chunks, you must call this function with buf_len as 0.
+                // https://docs.espressif.com/projects/esp-idf/en/v4.2/esp32/api-reference/protocols/esp_http_server.html
+                httpd_resp_send_chunk(req, NULL, 0);
+                if (total_len != rsp->base.content_len) {
+                    component_error(&__http_server.log, CODE_STREAM_NOT_READABLE, 
+                        "%i bytes read from content buffer does not match content length: %i", total_len, rsp->base.content_len);
                 }
             }
         } else {
-            component_debug(&__http_server.log, "http response has no content");
-            httpd_resp_sendstr(req, "");
+            component_info(&__http_server.log, "non-error http response has no content");
+            hal_try(httpd_resp_send(req, NULL, 0));
         }
     }
     
     // TODO: do we need to trigger then end event here? or is it enough to just send the response?
+    // TODO: should we retain the client until the connection is closed? or dispose it now and recreate later?
     http_conn_dispose(client);
 
     component_debug(&__http_server.log, "http response sent");
@@ -1577,7 +1596,34 @@ static esp_err_t __http_server_def_req_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
+
+static void *__http_server_user_req_event_handler(event_t *event, void *sender, void *args, void *state) {
+    httpd_req_t *req = (httpd_req_t*)args;
+    component_debug(&__http_server.log, "http server user request handler: %s %s", 
+        http_method_str(req->method), req->uri);
+    len_t mem_start = mem_available();
+    esp_http_conn_t *esp_client;
+    http_server_route_t *route = req->user_ctx;
+    http_conn_t client;
+    __http_server_begin_rsp(req, &client, &esp_client);
+
+    // TODO: translate req to hal req and get http client
+    route->handler(__http_server.base, &client, route->context);
+    __http_server_end_rsp(esp_client, req, &client);
+    // __http_server_end_rsp(&__http_server.base->on_request, __http_server.base, client, NULL);
+    
+    len_t mem_end = mem_available();
+
+    if (mem_end < mem_start) {
+        component_debug(&__http_server.log, "http server request handler leaked %li bytes of memory", mem_start - mem_end);
+    }
+
+    return NULL;
+}
+
 static esp_err_t __http_server_user_req_handler(httpd_req_t *req) {
+    // os_enqueue_event(&__on_http_server_user_req, __http_server.base, req, NULL, NULL);
+
     component_debug(&__http_server.log, "http server user request handler: %s %s", 
         http_method_str(req->method), req->uri);
     len_t mem_start = mem_available();

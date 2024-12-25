@@ -40,6 +40,10 @@
 #endif	/* stdbool.h */
 
 
+#define MAX_INT_VALUE(_int_size_bytes) ((1 << ((_int_size_bytes * 8) - 1)))
+#define MAX_TYPE_VALUE(_type) MAX_INT_VALUE(sizeof(_type))
+
+
 typedef enum {
     DATATYPE_NULL,
 
@@ -196,6 +200,8 @@ typedef char char_t;
 typedef double time_base_t;
 typedef CFG_PORT_TICKS_TYPE ticks_t;
 typedef uint64_t frame_t;
+
+#define TICKS_MAX ((ticks_t)MAX_TYPE_VALUE(CFG_PORT_TICKS_TYPE))
 
 
 typedef unsigned char flags8_t;

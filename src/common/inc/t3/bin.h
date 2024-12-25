@@ -14,6 +14,11 @@ typedef enum {
     DATABOUNDS_TRUNCATE,
 } databounds_behavior_t;
 
+typedef enum {
+    DATA_DIRECTION_FORWARD,
+    DATA_DIRECTION_REVERSE,
+} data_direction_t;
+
 // TODO: different name for this? just buf_t? bin_t? buffer_t would too easily conflict...
 typedef struct {
     void *buf;

@@ -1,5 +1,6 @@
 #include "t3/core/stream.h"
 #include "t3/core/events.h"
+#include "t3/core/bin.h"
 #include "t3/lib/nanoprintf.h"
 
 
@@ -170,8 +171,9 @@ void stream_config_init(stream_config_t *cfg) {
     cfg->resizeable = false;
     cfg->read_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
     cfg->write_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
+    cfg->read_direction = DATA_DIRECTION_FORWARD;
+    cfg->write_direction = DATA_DIRECTION_FORWARD;
 }
-
 
 __attribute__((weak)) void stream_init(stream_t *self) {
     stream_config_init(&self->cfg);

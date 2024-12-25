@@ -103,12 +103,14 @@ WEAK code_t handle_error_code(code_t result, int native_err, bool panic_on_err, 
 void panic(char_t *msg, ...) {
     va_list valist;
     va_start(valist, msg);
+    panicv(msg, valist);
+    va_end(valist);
+}
 
+void panicv(char_t *msg, va_list valist) {
     error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
     error(CODE_PANIC, msg, valist);
     error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
-
-    va_end(valist);
 
     hal_panic();
 }

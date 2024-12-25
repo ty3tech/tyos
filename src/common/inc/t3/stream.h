@@ -72,6 +72,8 @@ typedef struct {
     stream_behavior_t write_behavior;
     bool resizeable;
     bool auto_expand;
+    data_direction_t read_direction;
+    data_direction_t write_direction;
 } stream_config_t;
 
 // TODO: should return byte? or allow for error code?

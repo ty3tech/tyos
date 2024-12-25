@@ -9,6 +9,21 @@ typedef struct __log_config log_config_t;
 typedef str_t(*log_entry_formatter)(log_config_t *config, log_severity_t severity, code_t code);
 typedef char *(*log_tagger_t)(void *source);
 
+#if OS_CAPS(CORE_ATOMIC)
+typedef enum {
+    // no mutex/locking when logging
+    LOG_MUTEX_NONE,
+    // use a singleton mutex that is shared by other components
+    LOG_MUTEX_GLOBAL,
+    // create and retain a persistent mutex that is used every time
+    LOG_MUTEX_LOCAL,
+    // try to use a transient atomic op each time if any are available
+    LOG_MUTEX_TRANSIENT,
+    // use custom locking logic that is provided by the caller
+    LOG_MUTEX_CUSTOM,
+} log_mutex_type_t;
+#endif
+
 typedef struct __log_config {
     log_severity_t threshold;
     bool print_severity;
@@ -28,9 +43,12 @@ typedef struct __log_config {
     bool print_timestamp;
     stopwatch_t *clock;
 #endif
+#if OS_CAPS(CORE_ATOMIC)
+    log_mutex_type_t mutex_type;
+#endif
 // #if OS_CAPS(CORE_EVENTS)
 //     event_t on_before_write;
-//     event_t on_write;
+//     event_t on_after_write;
 // #endif
 } log_config_t;
 
@@ -42,11 +60,26 @@ typedef struct {
 } component_log_t;
 
 
-#if OS_CAPS(CORE_TIME)
-#define LOG_CONFIG_CREATE_ARGS_DEF(...) {LOG_VERBOSE, true, true, true, NULL, NULL, NULL, 0, 0, NULL, __VA_ARGS__ }
+#if OS_CAPS(CORE_TIME) 
+#define __LOG_CONFIG_TIME_ARGS() , NULL, false 
 #else
-#define LOG_CONFIG_CREATE_ARGS_DEF() {LOG_VERBOSE, true, true, true, NULL, NULL, NULL, 0, 0, NULL, false, NULL}
+#define __LOG_CONFIG_TIME_ARGS()
 #endif
+#if OS_CAPS(CORE_ATOMIC)
+#define __LOG_CONFIG_ATOMIC_ARGS() , LOG_MUTEX_NONE
+#else
+#define __LOG_CONFIG_ATOMIC_ARGS()
+#endif
+
+#define __LOG_CONFIG_OPT_ARGS() __LOG_CONFIG_TIME_ARGS() __LOG_CONFIG_ATOMIC_ARGS()
+
+#define LOG_CONFIG_CREATE_ARGS_DEF() ((log_config_t){ \
+    .threshold=LOG_VERBOSE, .print_severity=true, \
+    .print_tag=true, .panic_on_fatal=true, \
+    .tag=NULL, .get_tag=NULL, .prefix=NULL, \
+    .indent=0, .log_counter=0, .format_entry_prefix=NULL \
+    __LOG_CONFIG_OPT_ARGS()})
+
 
 
 component_log_t *component_log_create(void *source, char *source_name, log_config_t *config);

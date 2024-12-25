@@ -113,12 +113,21 @@ static void __http_msg_reset(http_msg_t *self) {
 // calculate content length based on the current content buffer
 len_t http_calc_content_len(http_msg_t *msg) {
     if (msg->content.can_seek(&msg->content, STREAM_CHANNEL_WRITE)) {
-        return msg->content.get_len(&msg->content, STREAM_CHANNEL_WRITE);
+
+        len_t len = msg->content.get_len(&msg->content, STREAM_CHANNEL_WRITE);
+
+        // TODO: verify if stream is null-terminated and if not, return full len
+        // otherwise, subtract one since content-len doesn't require null-termination
+        // msg->content.read(&msg->content, NULL, len);
+        if (len > 0) {
+            return len - 1;
+        }
     } else {
         // TODO: what to do here? return 0 or error?
         // alternate way to get len for non-seekable streams?
-        return 0;
     }
+    
+    return 0;
 }
 
 bool http_is_complete(http_msg_t *msg) {

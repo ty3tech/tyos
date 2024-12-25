@@ -86,11 +86,17 @@ typedef struct {
 // TODO: implement some or all of these global settings?
 typedef struct {
 	char *indent_space;
-	naming_scheme_t naming_scheme;
-	char *(*key_converter)(json_node_t *node);
-	char *(*value_converter)(json_node_t *node);
 	event_t on_error;
-	bool omit_null_fields;
+	struct {
+		naming_scheme_t naming_scheme;
+		bool quote_keys;
+		bool omit_null_fields;
+		char *(*key_converter)(json_node_t *node);
+		char *(*value_converter)(json_node_t *node);
+	} serializer;
+	struct {
+		naming_scheme_t naming_scheme;
+	} parser;
 	bool allow_comments;
 	bool allow_trailing_comma;
 	bool allow_multiline_strings;

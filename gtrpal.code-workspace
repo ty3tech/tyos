@@ -155,7 +155,12 @@
 			"wifi.h": "c",
 			"coroutine": "c",
 			"atomic.h": "c",
-			"atomic": "c"
+			"atomic": "c",
+			"task.h": "c",
+			"log_linked_list.h": "c",
+			"log_lock.h": "c",
+			"log_level.h": "c",
+			"semphr.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

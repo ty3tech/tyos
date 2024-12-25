@@ -22,8 +22,8 @@ const char *HTML_RSP_PAGE_ROOT = "<html><body><h1>Hello, World!</h1></body></htm
 static void __http_server_req_time(http_server_t *server, http_conn_t *client, void *context) {
     debug("http server req: GET /time");
     
-    client->rsp.base.content_type = HTTP_CONTENT_TYPE_JSON;
-    client->rsp.content_charset = HTTP_CHARSET_ASCII;
+    client->rsp.base.content_type = HTTP_CONTENT_TYPE_JSON_UTF8;
+    client->rsp.content_charset = HTTP_CHARSET_UTF8;
     json_t json;
     str_builder_t sb;
     sb_init(&sb, &client->rsp.base.content);
@@ -31,7 +31,16 @@ static void __http_server_req_time(http_server_t *server, http_conn_t *client, v
     json_cfg_t json_cfg = JSON_CFG_DEF();
     json_cfg.text_store = &text_store;
     json_init(&json, &json_cfg);
+    
     json_append_member(&json.root, "time", json_mknumber(&json, sys.clk.cur_frame));
+    json_append_member(&json.root, "ticks", json_mknumber(&json, sys.clk.ticks));
+    // json_append_member(&json.root, "elapsed", json_mknumber(&json, sys.clk.total_elapsed));
+
+    // json_node_t *client_node = json_mkobject(&json);
+    // json_append_member(client_node, "ip_addr", json_mkstring(&json, ip_addr_print(&client->base.remote_addr)));
+    // json_append_member(client_node, "req_path", json_mkstring(&json, client->req.url.path));
+    // json_append_member(&json.root, "client", client_node);
+    
     json_encode(&json);
     // stream_write_strf(&client->rsp.base.content, true, "{\"time\": \"%li\"}");
 }
@@ -67,6 +76,7 @@ static void *__http_server_on_req(event_t *event, void *sender, void *args, void
 
     if (strncmp(req->url.path, "/", HTTP_URL_MAX_LEN) == 0) {
         debug("requested root path: %s", req->url.path);
+        rsp->base.content_type = HTTP_CONTENT_TYPE_HTML;
         rsp->status_code = HTTP_RSP_CODE_200_OK;
         html = HTML_RSP_PAGE_ROOT;
     } else {
@@ -76,7 +86,7 @@ static void *__http_server_on_req(event_t *event, void *sender, void *args, void
     
     if (rsp->status_code == HTTP_RSP_CODE_200_OK) {
         if (html != NULL) {
-            http_headers_set(&rsp->base.headers, HTTP_HEADER_CONTENT_TYPE, HTTP_CONTENT_TYPE_HTML);
+            // http_headers_set(&rsp->base.headers, HTTP_HEADER_CONTENT_TYPE, HTTP_CONTENT_TYPE_HTML);
 
             http_init_content(&rsp->base, strlen(html), true);
             stream_write_str(&rsp->base.content, html, true);
