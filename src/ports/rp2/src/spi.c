@@ -418,7 +418,7 @@ code_t hal_spi_default_pins(spi_t *self) {
     }
 }
 
-void hal_spi_init(spi_t *self) {
+code_t hal_spi_init(spi_t *self) {
     self->impl = SPI_GET_IMPL(self->inst_num);
     
     self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
@@ -434,6 +434,8 @@ void hal_spi_init(spi_t *self) {
     SPI_SET_INST(self->inst_num, self);
 
     __spi_irq_init(self);
+
+    return CODE_SUCCESS;
 }
 
 
@@ -444,7 +446,7 @@ int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t 
     return spi_write_read_blocking(inst, write_buf, read_buf, size);
 }
 
-void hal_spi_configure(spi_t *self) {
+code_t hal_spi_configure(spi_t *self) {
     spi_validate_config(&self->config);
 
     spi_set_slave(self->impl, self->config.mode == SPI_MODE_SLAVE);
@@ -455,10 +457,12 @@ void hal_spi_configure(spi_t *self) {
     }
 
     spi_set_format((spi_inst_t*)self->impl, self->config.data_bits, self->config.polarity, self->config.phase, self->config.bitorder);
+    return CODE_SUCCESS;
 }
 
-void hal_spi_deinit(spi_t *self) {
+code_t hal_spi_deinit(spi_t *self) {
     spi_deinit((spi_inst_t*)self->impl);
+    return CODE_SUCCESS;
 }
 
 int hal_spi_write(spi_t *self, byte_t *buf, size_t size) {

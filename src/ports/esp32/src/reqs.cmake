@@ -58,6 +58,7 @@ add_req_dependency(HAL_WIFI esp_wifi)
 add_req_dependency(OS_NET_TCP tcp_transport)
 add_req_dependency(OS_NET_HTTP_CLIENT esp_http_client)
 add_req_dependency(OS_NET_HTTP_SERVER esp_http_server)
+add_req_dependency(HAL_SPI esp_driver_spi)
 
 message("T3_ESP32 REQUIRED COMPONENTS: ${COMPONENTS}")
 

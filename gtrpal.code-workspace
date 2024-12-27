@@ -160,7 +160,8 @@
 			"log_linked_list.h": "c",
 			"log_lock.h": "c",
 			"log_level.h": "c",
-			"semphr.h": "c"
+			"semphr.h": "c",
+			"spi.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

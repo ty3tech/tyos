@@ -16,6 +16,9 @@ src/ports/esp32/compilers
 .vscode/.espidf.peripherals.state.json
 caps.out.yaml
 
+src/lib/utf8proc
+src/lib/ccan_json
+
 # generated files
 cmake/__generated
 tools/cmake/__generated

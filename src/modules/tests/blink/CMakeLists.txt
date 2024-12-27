@@ -3,6 +3,7 @@ beginsection("MOD_BLINK")
 
 t3_add_os_reqs(
     IO_GPIO
+    IO_SPI
 )
 
 set(impl_sources

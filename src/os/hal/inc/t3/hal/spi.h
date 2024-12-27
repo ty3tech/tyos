@@ -59,18 +59,30 @@ typedef struct {
 #if HAL_CAPS(IRQ)
     irq_t *irq;
 #endif
-} spi_t;
+} spi_t; // TODO: rename to spi_bus_t? or spi_inst_t? spi_master_t?
+
+// represents a single device on an spi bus, which may have it's own chip select pin and other configuration
+typedef struct {
+
+} spi_device_t; // spi_slave_t?
 
 
-
+// configures the provided spi_config_t with default values for the hardware platform
 extern void hal_spi_default_config(spi_config_t *config);
-extern void hal_spi_init(spi_t *self);
+// initializes the spi hardware instance and any used streams and other resources needed making it ready for use
+// based on the provided config, but does not yet activate or claim any pins
+extern code_t hal_spi_init(spi_t *self);
+// will assign the default pins to the instance based on it's inst_num, if they are not already set.
+// if they are set, it will attempt to claim them.
 extern code_t hal_spi_default_pins(spi_t *self);
+// will activate the spi hardware instance, claiming all used pins if they are not already claimed
+// and locking the instance from being activated again until it has been deactivated
 extern code_t hal_spi_activate(spi_t *self);
 // TODO: update these (and UART/I2C/etc) to use byte_t instead of buf/len, or eliminate and only use stream? maybe move these to non-hal io layer?
 extern int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t len);
 extern int hal_spi_write(spi_t *self, byte_t *buf, size_t len);
+// will configure, or reconfigure, they spi hardware instance with the current config if it has changed
 extern void hal_spi_configure(spi_t *self); // necessary?
-extern void hal_spi_deinit(spi_t *self);
+extern code_t hal_spi_deinit(spi_t *self);
 
 #endif
