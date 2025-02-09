@@ -1,19 +1,11 @@
 #pragma once
 
 
-#include "config.h"
+#include "t3_config.h"
 #include "types.h"
 
 
-#define BYTE_SIZE_STEP 1024
 
-#define KB_SIZE BYTE_SIZE_STEP
-#define MB_SIZE (KB * BYTE_SIZE_STEP)
-#define GB_SIZE (MB * BYTE_SIZE_STEP)
-
-#define MB(x) (x * MB_SIZE)
-#define KB(x) (x * KB_SIZE)
-#define GB(x) (x * GB_SIZE)
 
 #define XSTR(_str) #_str
 #define STR(_str) XSTR(_str)
@@ -153,7 +145,6 @@ extern code_t error(code_t code, char *msg, ...);
 extern code_t fatal(code_t code, char *msg, ...);
 
 
-extern void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args);
 
 // TODO: should these be turned off in release?
 #define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)
@@ -187,11 +178,17 @@ extern void add_startup_task(void(*task)(void *args), priority_t priority, char 
 #define DEBUG_NAME_LEN 32
 #define DEBUG_NAME_FIELD debug_name
 typedef char debug_name_t[DEBUG_NAME_LEN];
+typedef char *debug_name_ref_t;
 #define debug_name() debug_name_t DEBUG_NAME_FIELD
 #define debug_name_init(_name) .DEBUG_NAME_FIELD = _name,
 #define debug_name_setf(_obj, _name, ...) snprintf((_obj)->DEBUG_NAME_FIELD, DEBUG_NAME_LEN, _name, __VA_ARGS__)
 #define debug_name_set(_obj, _name) strncpy((_obj)->DEBUG_NAME_FIELD, _name, DEBUG_NAME_LEN)
 #define debug_name_get(_obj) ((_obj)->DEBUG_NAME_FIELD != NULL ? (_obj)->DEBUG_NAME_FIELD : "(noname)")
+
+#define debug_name_ref() debug_name_ref_t DEBUG_NAME_FIELD
+#define debug_name_ref_init(_ref) .DEBUG_NAME_FIELD = (_ref)->DEBUG_NAME_FIELD,
+#define debug_name_ref_set(_obj, _ref) (_obj)->DEBUG_NAME_FIELD = (_ref)->DEBUG_NAME_FIELD
+#define debug_name_ref_get(_obj) ((_obj)->DEBUG_NAME_FIELD != NULL ? (_obj)->DEBUG_NAME_FIELD : "(noname)")
 
 #else // RELEASE
 #define debug_name_init(_name) 
@@ -218,25 +215,33 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
     _GET_NTH_ARG("ignored", ##__VA_ARGS__, \
     _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
 
+#define __AND_HW_ARG(_cap) && CAPS_HW_##_cap
 #define __AND_HAL_ARG(_cap) && CAPS_HAL_##_cap
 #define __AND_OS_ARG(_cap) && CAPS_OS_##_cap
+#define __OR_HW_ARG(_cap) || CAPS_HW_##_cap
 #define __OR_HAL_ARG(_cap) || CAPS_HAL_##_cap
 #define __OR_OS_ARG(_cap) || CAPS_OS_##_cap
 
 #define __HAL_ARGS(_1, _2, _3, _4, _5, N, ...) N
 
-// TODO: CAPS should no longer be necessart, HAL dependencies should already
+// TODO: CAPS should no longer be necessary, HAL dependencies should already
 // be set up in the caps config files
 #define CAPS(_lib, _name) (CAPS_HAL_##_name && CAPS_OS_##_lib##_##_name)
 
-#define HAL_CAPS(_cap) ( CAPS_HAL_##_cap)
+#define HW_CAPS_AND(_cap1, ...) ( CAPS_HW_##_cap1 CALL_MACRO_FOR_EACH(__AND_HW_ARG, ##__VA_ARGS__))
+#define HW_CAPS_OR(_cap1, ...) ( CAPS_HW_##_cap1 CALL_MACRO_FOR_EACH(__OR_HW_ARG, ##__VA_ARGS__))
+#define HW_CAPS(_cap1) (CAPS_HW_##_cap1)
+// #define HW_CAPS(_cap1, ...) (HW_CAPS_AND(_cap1, ##__VA_ARGS__))
+
 #define HAL_CAPS_AND(_cap1, ...) ( CAPS_HAL_##_cap1 CALL_MACRO_FOR_EACH(__AND_HAL_ARG, ##__VA_ARGS__))
 #define HAL_CAPS_OR(_cap1, ...) ( CAPS_HAL_##_cap1 CALL_MACRO_FOR_EACH(__OR_HAL_ARG, ##__VA_ARGS__))
+#define HAL_CAPS(_cap1) (CAPS_HAL_##_cap1)
+// #define HAL_CAPS(_cap1, ...) (HAL_CAPS_AND(_cap1, ##__VA_ARGS__))
 
-#define OS_CAPS(_cap, ...) ( CAPS_OS_##_cap)
 #define OS_CAPS_AND(_cap1, ...) ( CAPS_OS_##_cap1 CALL_MACRO_FOR_EACH(__AND_OS_ARG, ##__VA_ARGS__))
 #define OS_CAPS_OR(_cap1, ...) ( CAPS_OS_##_cap1 CALL_MACRO_FOR_EACH(__OR_OS_ARG, ##__VA_ARGS__))
-
+#define OS_CAPS(_cap1) (CAPS_OS_##_cap1)
+// #define OS_CAPS(_cap1, ...) (OS_CAPS_AND(_cap1, ##__VA_ARGS__))
 
 #define SYS_CFG(_name) CFG_SYS_##_name
 #define PORT_CFG(_name) CFG_PORT_##_name
@@ -263,6 +268,8 @@ typedef char debug_name_t[DEBUG_NAME_LEN];
 #endif
 #endif
 
+
+extern void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args);
 
 #define STARTUP_TASK(_task, _pri, _args) \
 __attribute__((constructor)) \

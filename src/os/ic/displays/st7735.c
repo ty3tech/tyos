@@ -200,7 +200,7 @@
 // // }
 
 // code_t st7735_init(st7735_t *self, display_dim_t width,
-//     display_dim_t height, display_rotation_t r, spi_t *spi, io_pin_t *dc, 
+//     display_dim_t height, display_rotation_t r, spi_bus_t *spi, io_pin_t *dc, 
 //     io_pin_t *rst, io_pin_t *blk) {
 //     validate(spi != NULL);
 //     validate(dc != NULL);
@@ -209,7 +209,7 @@
 //     spi->config.baudrate = 1000000; // 1Mhz
 //     spi->config.phase = SPI_PHASE_0;
 //     spi->config.polarity = SPI_POLARITY_0;
-//     spi_configure(spi);
+//     spi_bus_configure(spi);
     
 //     // io_pin_set_function(self->cs->pin_num, IO_PIN_FUNC_GPIO);
 //     // io_pin_set_pull(self->cs, IO_PULL_UP);
@@ -470,7 +470,7 @@ static byte_t *__st7735_get_init_args(display_t *display) {
 }
 
 #if OS_CAPS(IO_SPI)
-code_t st7735_spi_init(display_t *display, spi_t *spi, io_pin_t *dc, io_pin_t *rst, 
+code_t st7735_spi_init(display_t *display, spi_bus_t *spi, io_pin_t *dc, io_pin_t *rst, 
     io_pin_t *blk, display_rotation_t rot, size2_t *resolution) {
     // TODO: make impl an arg so we don't alloc here?
     st7735_t *self = mem->alloc(sizeof(st7735_t));

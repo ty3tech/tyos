@@ -4,7 +4,6 @@
 #include "t3/audio/core.h"
 #include "t3/audio/music.h"
 #include "t3/core/time.h"
-#include "t3/audio/sn76489.h"
 
 
 #if OS_CAPS(AUDIO_SOUND)
@@ -30,6 +29,12 @@ typedef struct {
     float gain;
 } compression_t;
 
+// typedef struct {
+//     float volume;
+//     ticks_t start;
+//     ticks_t end;
+// } sound_t;
+
 typedef struct {
     float freq;
     float volume;
@@ -53,26 +58,10 @@ typedef struct {
     impl_t impl;
 } noise_sound_t;
 
-#if OS_CAPS(AUDIO_SN76489)
-typedef struct {
-    noise_sound_t *base;
-    sn76489_noise_t type;
-    sn76489_shift_t rate;
-    float volume;
-    ticks_t start;
-    ticks_t end;
-} sn76489_noise_sound_t;
-#endif
-
 typedef struct __sound {
     note_sound_t note;
-    // TODO: make this totally abstract
-#if OS_CAPS(AUDIO_SN76489)
-    sn76489_noise_sound_t noise;
-#else
-    noise_sound_t noise;
-#endif
     tone_sound_t tone;
+    noise_sound_t noise;
     volume_t volume;
     ticks_t start;
     ticks_t end;
@@ -89,6 +78,7 @@ bool note_sound_is_active(note_sound_t *note_sound);
 float note_sound_freq(note_sound_t *note_sound);
 bool tone_sound_is_active(tone_sound_t *tone_sound);
 bool noise_sound_is_active(noise_sound_t *noise);
+bool sound_is_active(sound_t *self);
 bool sound_has_freq(sound_t *self);
 float sound_get_freq(sound_t *self);
 

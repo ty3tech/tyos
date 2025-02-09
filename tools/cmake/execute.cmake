@@ -12,7 +12,7 @@ function(t3_add_os_executable target)
             if(NOT ARGN)
                 error("No source files given for ${target}.")
             endif(NOT ARGN)
-            add_executable(${target} ${T3_ENTRY_SRC} SOURCES ${ARGN})
+            add_executable(${target} ${ARGN})
         endif()
     endif()
 
@@ -29,6 +29,7 @@ function(t3_add_os_executable target)
     var(_CMAKE_TOOLCHAIN_PREFIX)
 
     if (${T3_SEPARATE_LIBS})
+        log("linking separate libs with exe")
         t3_target_link_libraries(${T3_EXE_LIB_NAME}
             SCOPE ${EXE_LINK_SCOPE}
             LIBS

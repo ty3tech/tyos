@@ -9,9 +9,19 @@
 
 
 extern const va_list valist_empty;
+
+/* the ESP32 implementation of va_list includes some hidden fields we can use to determine of a va_list is empty 
+    need to find the equivalent for other platforms */
+#ifdef __ESP32__
 #define valist_is_empty(_valist) (_valist.__va_ndx == 0 && _valist.__va_stk == NULL && _valist.__va_reg == NULL)
-
-
+#endif
+#ifdef __RP2__
+/* TODO: find a solution to this that works cross-platform 
+    one idea is to wrap the va calls in a custom struct that can determine 
+    it's own empty state, kind of described in this article:
+    https://stackoverflow.com/questions/11695237/creating-va-list-dynamically-in-gcc-can-it-be-done */
+#define valist_is_empty(_valist) (false)
+#endif
 
 /******** ANSI *********/
 // https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797

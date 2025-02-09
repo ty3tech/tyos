@@ -9,7 +9,7 @@
         {
             "name": "default",
             "hidden": true,
-            "binaryDir": "${sourceDir}/build/gtrpal",
+            "binaryDir": "${sourceDir}/build",
             "cacheVariables": {
                 "DEBUG": "1",
                 "CMAKE_BUILD_TYPE": "Debug",
@@ -66,14 +66,14 @@
 
         {
             "name": "t3",
-            "inherits": "esp32",
+            "inherits": "default",
             "cacheVariables": {
-                "DEBUG": "1",
-                "GTRPAL_PRESET": "t3",
-                "PICO_BOARD": "pico",
-                "HAL_BOARD": "esp32_s3_wroom_1_N16R8",
-                "MODULES_ENABLED": "tests/wifi",
-                "PICO_DEOPTIMIZED_DEBUG": "1"
+                // "DEBUG": "1",
+                // "GTRPAL_PRESET": "t3",
+                // "PICO_BOARD": "pico",
+                // "HAL_BOARD": "esp32_s3_wroom_1_N16R8",
+                // "MODULES_ENABLED": "tests/wifi",
+                // "PICO_DEOPTIMIZED_DEBUG": "1"
             }
         },
         {

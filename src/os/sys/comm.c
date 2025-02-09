@@ -244,7 +244,7 @@ static void __syscomm_msg_reg_init() {
     debug_name_set(&config, "syscomm_reg");
     config.key_type = HASHTABLE_KEY_INT;
     config.key_size = sizeof(id32_t);
-    config.size_hint = 16;
+    config.init_capacity = 16;
     hashtable_init(&__syscomm_msg_reg, &config);
     debug("syscomm msg registry initialized");
 }

@@ -1,8 +1,9 @@
 from urllib import request
-from __init__ import *
+from gtrpal.__init__ import *
 import click
 from gtrpal.cmd import *
 from gtrpal.port import run_port_command
+from gtrpal.board import parse_board_code
 
 
 GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
@@ -16,8 +17,8 @@ def __header_section_comment(title: str) -> str:
     return f"\n\n/******** [{title}] ********/\n\n"
 
 def gen_cmake_config_in():
-    # TODO: no longer taking default values from src config.h, instead using cmake defaults
-    # src_config_file = GTRPAL_DIR["src/common/inc/config.h"]
+    # TODO: no longer taking default values from src t3_config.h, instead using cmake defaults
+    # src_config_file = GTRPAL_DIR["src/common/inc/t3_config.h"]
     # def_values = {}
     
     # if src_config_file.exists:
@@ -36,7 +37,7 @@ def gen_cmake_config_in():
     #             def_values[cfg_sect][cfg_name] = def_val
         
     
-    ext_out_file = GTRPAL_DIR["src/common/ext/t3/config.h"]
+    ext_out_file = GTRPAL_DIR["src/common/ext/t3/t3_config.h"]
     ext_out_file.write(GENERATED_HEADER)
     
     out_text = ""
@@ -48,6 +49,7 @@ def gen_cmake_config_in():
 
     if not cmake_config_file.exists:
         error(f"cmake config file not found: {cmake_config_file.absolute}")
+        return 1
 
     log(f"reading cmake config file: {cmake_config_file.absolute}")
     for line in cmake_config_file.read_lines():
@@ -127,7 +129,7 @@ def gen_cmake_config_in():
     config_def_file.write(def_text)
     
     log("finished successfully")
-
+    return 0
 
 def __add_config_file(title, ext_out_file, config_file, insert = False):
     if config_file.exists:
@@ -148,11 +150,14 @@ def __add_config_file(title, ext_out_file, config_file, insert = False):
 
 
 
-def gen_build_config_out(modules: list[str], port: str, caps: list[str], specs: list[str], clear: bool):
-    log("creating config.h template from config_generated.h")
-    template_file = GTRPAL_DIR["data/templates/config.h"]
-    build_cfg_file = GTRPAL_DIR["src/common/inc/config_generated.h"]
+def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: list[str], specs: list[str], clear: bool):
+    log("creating config.h template from t3_config_generated.h")
+    template_file = GTRPAL_DIR["data/templates/t3_config.h"]
+    generated_template_file = GTRPAL_DIR["data/templates/t3_config_generated.h"]
+    build_cfg_file = GTRPAL_DIR["src/common/inc/t3_config_generated.h"]
     template_file.write(build_cfg_file.read_all())
+    
+    board = parse_board_code(board_code, port)
 
     # if modules is None or len(modules) == 0:
     #     modules = parse_arg("modules", "").split(",")
@@ -167,28 +172,50 @@ def gen_build_config_out(modules: list[str], port: str, caps: list[str], specs: 
     if clear:
         log("clearing build config file")
         build_cfg_file.clear()
+        build_cfg_file.write(generated_template_file.read_all())
 
     port_dir = GTRPAL_DIR[f"src/ports/{port}"]
-    ext_out_file = GTRPAL_DIR["src/common/ext/t3/config.h"]
-    ext_out_file.write("#pragma once\n\n")
+    ext_out_file = GTRPAL_DIR["src/common/ext/t3/t3_config.h"]
+    ext_out_file.write(generated_template_file.read_all())
 
     if modules and len(modules) > 0: 
         for mod in modules:
             if mod:
-                log(f"adding module config.h from: {mod}")
-                mod_config_file = GTRPAL_DIR[f"src/modules/{mod}/inc/t3/modules/{mod}/config.h"]
+                mod_config_file = None
+                if mod.find("=") >= 0:
+                    # module is standalone and passed as NAME=DIR
+                    mod_name, mod_dir = mod.split("=")
+                    mod_config_file = GTRPAL_DIR[f"{mod_dir}/inc/t3/modules/{mod_name}/t3_config.h"]
+                else:
+                    mod_path = path(mod)
+                    if mod_path.exists:
+                        # module is path to a standalone module?
+                        mod_config_file = mod_path.find_file("t3_config.h", find_multi=False, recursive=True)
+                    else:
+                        # module is a built-in module relative to src/modules?
+                        mod_config_file = GTRPAL_DIR[f"src/modules/{mod}/inc/t3/modules/{mod}/t3_config.h"]
                 
-                if mod_config_file.exists:
+                if mod_config_file and mod_config_file.exists:
+                    log(f"adding module t3_config.h from: {mod}")
                     __add_config_file(f"MODULE_{mod.replace('/', '_').upper()}", ext_out_file, mod_config_file)
                 else:
-                    warn("module config file does not exist: " + mod_config_file.absolute)
+                    warn("module t3_config file does not exist: " + mod_config_file.absolute)
     else:
         log("creating module agnostic config_ext")
         
     search_paths = [port_dir["inc"], port_dir["src/inc/t3"]]
     
-    config_files: list[PathNode] = port_dir.find_file("config.h", search_paths, find_multi=True)
-    std_files: list[PathNode] = port_dir.find_file("std.h", search_paths, find_multi=True)
+    config_files: list[PathNode] = port_dir.find_file("t3_config.h", find_multi=True)
+    std_files: list[PathNode] = port_dir.find_file("t3_std.h", find_multi=True)
+    
+    def __add_config_if_exists(file: PathNode):
+        if file and file.exists:
+            config_files.append(file)
+    
+    if board and board.has_name:
+        for name in board.names:
+            __add_config_if_exists(port_dir[f"inc/boards/{name}.h"])
+            __add_config_if_exists(port_dir[f"src/inc/t3/{port}/boards/{name}.h"])
     
     if len(config_files) == 0:
         warn(f"port config file does not exist at any path:\n{str.join('  \n', [path(f).absolute for f in search_paths])}")
@@ -261,23 +288,38 @@ def gen_config_all():
 @click.option("--port", required=False, help="port being configured")
 @click.pass_context
 def pre_config(ctx, port: str):
-    gen_cmake_config_in()
+    GtrpalCommand.default_cli_return_mode(False)
+    result = gen_cmake_config_in()
     if port:
         run_port_command(port, ctx)
+    return result
     
     
-@click.command(cls=GtrpalCommand, help="generates runtime config_generated.h file by merging together default, port, module, and user configs.")
+@click.command(cls=GtrpalCommand, help="generates runtime t3_config_generated.h file by merging together default, port, module, and user configs.")
 @click.option("--modules", "-m", required=True, help="comma separated list of modules to include in config_ext")
 @click.option("--port", required=True, help="port to include in config_ext")
-@click.option("--caps", required=True, help="comma separated list of OS/HAL CAPS to include in config_generated")
-@click.option("--specs", required=True, help="comma separated list of BOARD_SPECS to include in config_generated")
-@click.option("--clear", "-c", is_flag=True, default=False, help="clear the build config file before writing")
+@click.option("--board", required=True, help="board code to search for board specific config files")
+@click.option("--caps", required=False, help="comma separated list of OS/HAL CAPS to include in config_generated")
+@click.option("--specs", required=False, help="comma separated list of BOARD_SPECS to include in config_generated")
+# @click.option("--clear", "-c", is_flag=True, default=False, help="clear the build config file before writing")
+@click.option("--add_inc", required=False, help="optional list of additional header files to include in config")
 @click.pass_context
-def post_config(ctx, modules: str, port: str, caps: str, specs: str, clear: bool):
-    gen_build_config_out(parse_list_arg(modules), port, parse_list_arg(caps), parse_list_arg(specs), clear)
+def post_config(ctx, modules: str, port: str, board: str, caps: str, specs: str, add_inc: str):
+    log("beginning post_config with args:")
+    log(f"modules: {modules}")
+    log(f"port: {port}")
+    log(f"board: {board}")
+    log(f"caps: {caps}")
+    log(f"specs: {specs}")
+    # log(f"clear: {clear}")
+    log(f"add_inc: {add_inc}")
+    gen_build_config_out(parse_list_arg(modules), port, board, parse_list_arg(caps), parse_list_arg(specs), False)
     run_port_command(port, ctx)
 
 
 if __name__ == "__main__":
-    run_cmd("pre_config", args=["--port", "esp32"])
+    # run_cmd("pre_config", args=["--port", "esp32"])
+    GtrpalCommand.default_cli_return_mode(False)
+    run_cmd("post_config", named_args=[("--modules", "/home/tye/src/digihell"), ("--port", "rp2"), 
+                                ("--board", "rp2040")])
 

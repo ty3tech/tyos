@@ -98,9 +98,9 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                 return sizeof(ticks_t);
             case DATATYPE_TIME_PREC:
                 return sizeof(time_prec_t);
-#if CAPS(CORE, TIME)
-            case DATATYPE_DATETIME:
-                return sizeof(datetime_t);
+#if OS_CAPS(CORE_TIME)
+            // case DATATYPE_DATETIME:
+            //     return sizeof(datetime_t);
             case DATATYPE_DATE:
                 return sizeof(date_t);
             case DATATYPE_TIMESPAN:
@@ -1782,16 +1782,38 @@ void bin_stream_dispose(stream_t *stream, bool keep_stream) {
 
 
 //////////////////////// RING_BUFFER ////////////////////////
-ring_buffer_t *ring_buffer_create(len_t size, ibuf_t *buf) {
+ring_buffer_t *ring_buffer_create(bin_init_t *init) {
+    
     ring_buffer_t *self = mem->alloc(sizeof(ring_buffer_t));
-    ring_buffer_init(self, size, buf);
+    ring_buffer_init(self, init);
     return self;
 }
 
-void ring_buffer_init(ring_buffer_t *self, len_t size, ibuf_t *buf) {
-    if (buf == NULL) {
-        buf = bytes_alloc(size)->ibuf;
+void ring_buffer_init(ring_buffer_t *self, bin_init_t *init) {
+    ibuf_t *buf = NULL;
+    if (init != NULL && init->type != BIN_INIT_NONE) {
+        if (init->type == BIN_INIT_ALLOC_SIZE) {
+            buf = bytes_alloc(init->alloc_size)->ibuf;
+        } else if (init->type == BIN_INIT_ALLOC_LEN) {
+            buf = bytes_alloc(init->alloc_len.size * init->alloc_len.count)->ibuf;
+        } else if (init->type == BIN_INIT_ALLOC_DATA) {
+            buf = bytes_alloc(datatype_get_size(init->alloc_data.datatype, 
+                init->alloc_data.size_hint, NULL) * init->alloc_data.len)->ibuf;
+        } else if (init->type == BIN_INIT_BUF) {
+            buf = init->buf;
+        } else if (init->type == BIN_INIT_PTR) {
+            buf = bytes_wrap(init->ptr.pdata, init->ptr.size, false)->ibuf;
+        } else if (init->type == BIN_INIT_DATA) {
+            buf = ibuf_wrap(init->data.pdata, init->data.len, init->data.datatype, false);
+        } else {
+            error(CODE_INVALID_ARGS, "ring_buffer_init: unknown or unimplemented init type %i.", init->type);
+        }
     }
+    
+    if (buf == NULL) {
+        error(CODE_INVALID_ARGS, "ring_buffer_init: invalid init type %i. ring_buffer requires an initial buffer, it does not grow automatically", init->type);
+    }
+
     bin_reader_init(&self->reader, buf, 0, DATABOUNDS_WRAP);
     bin_writer_init(&self->writer, buf, 0, DATABOUNDS_WRAP);
 }

@@ -2,6 +2,9 @@
 	"folders": [
 		{
 			"path": "."
+		},
+		{
+			"path": "../digihell"
 		}
 	],
 	
@@ -161,7 +164,20 @@
 			"log_lock.h": "c",
 			"log_level.h": "c",
 			"semphr.h": "c",
-			"spi.h": "c"
+			"spi.h": "c",
+			"t3_config.h": "c",
+			"t3_config_generated.h": "c",
+			"sn76489.h": "c",
+			"snx4595.h": "c",
+			"stdlib.h": "c",
+			"adc.h": "c",
+			"proc.h": "c",
+			"systick.h": "c",
+			"rp2_config.h": "c",
+			"uart.h": "c",
+			"modules.h": "c",
+			"irq.h": "c",
+			"m0plus.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -195,6 +211,7 @@
 		},
 		"explorerExclude.backup": {},
 		"explorerExclude.showPicker": false,
+		"cortex-debug.openocdPath": "/home/tye/.config/Code/User/globalStorage/bmd.stm32-for-vscode/@xpack-dev-tools/openocd/0.12.0-4.1/.content/bin/openocd",
 	},
 	"extensions": {
 		"recommendations": [

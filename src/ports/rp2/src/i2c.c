@@ -1,10 +1,15 @@
 #include "t3/rp2/core.h"
-#include "hardware/i2c.h"
 #include "t3/io/board.h"
 #include "t3/io/i2c.h"
 #include "t3/hal/i2c.h"
 #include "t3/core/time.h"
 #include "t3/core/bin.h"
+
+
+#if HAL_CAPS(I2C)
+
+#include "hardware/i2c.h"
+
 
 #define I2C_RW_BUF_SIZE 128
 
@@ -281,3 +286,5 @@ code_t hal_i2c_dev_init(i2c_dev_t *self) {
 
     return CODE_SUCCESS;
 }
+
+#endif

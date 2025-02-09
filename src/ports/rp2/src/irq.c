@@ -1,9 +1,12 @@
 #include "t3_common.h"
 #include "t3/rp2/irq.h"
 #include "t3/rp2/io.h"
+
+
+#if OS_CAPS(IO_IRQ)
+
 #include "hardware/structs/nvic.h"
 #include "hardware/regs/m0plus.h"
-
 
  /* 
  * Interrupts are numbered as follows, a set of defines is available (intctrl.h) with these names to avoid using the numbers directly.
@@ -296,3 +299,5 @@ void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enab
 void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
     gpio_set_irq_enabled(pin_num, event_mask, enabled);
 }
+
+#endif

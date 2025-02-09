@@ -12,7 +12,7 @@
 
 board_t *BOARD_INST = NULL;
 
-#if CAPS(IO, GPIO)
+#if OS_CAPS(IO_GPIO)
 static io_pin_t gpio_pins[BOARD_PIN_COUNT];
 #endif
 
@@ -67,7 +67,7 @@ code_t board_init(board_t *self, bool init_gpio) {
         }
     }
 
-#if CAPS(IO, GPIO)
+#if OS_CAPS(IO_GPIO)
     self->io_pin_cnt = BOARD_PIN_COUNT;
     // TODO: create gpio_controller struct to hold higher level state
     debug("  BOARD_PIN_COUNT: %i", BOARD_PIN_COUNT);
@@ -84,7 +84,7 @@ code_t board_init(board_t *self, bool init_gpio) {
         }
     }
 #endif
-#if CAPS(IO, ADC)
+#if OS_CAPS(IO_ADC)
     debug("  BOARD_ADC_COUNT: %i", BOARD_ADC_COUNT);
     self->adc_pin_cnt = BOARD_ADC_COUNT;
     for (i = 0; i < BOARD_ADC_COUNT; i++) {
@@ -93,21 +93,21 @@ code_t board_init(board_t *self, bool init_gpio) {
         adc->parent = self;
     }
 #endif
-#if CAPS(IO, DAC)
+#if OS_CAPS(IO_DAC)
     debug("  BOARD_DAC_COUNT: %i", BOARD_DAC_COUNT);
     self->dac_pin_cnt = BOARD_DAC_COUNT;
 #endif
-#if CAPS(IO, SPI)
+#if OS_CAPS(IO_SPI)
     debug("  BOARD_SPI_COUNT: %i", BOARD_SPI_COUNT);
     self->spi_bus_cnt = BOARD_SPI_COUNT;
     for (i = 0; i < BOARD_SPI_COUNT; i++) {
         // TODO: pre-init spi?
         // spi_init_inst_num(&self->spi[i], i);
         self->spi[i].board = self;
-        spi_init_inst(&self->spi[i], i);
+        spi_bus_init(&self->spi[i], i);
     }
 #endif
-#if CAPS(IO, I2C)
+#if OS_CAPS(IO_I2C)
     debug("  BOARD_I2C_COUNT: %i", BOARD_I2C_COUNT);
     self->i2c_bus_cnt = BOARD_I2C_COUNT;
     for (i = 0; i < BOARD_I2C_COUNT; i++) {
@@ -116,7 +116,7 @@ code_t board_init(board_t *self, bool init_gpio) {
         i2c_init_inst(i2c, i);
     }
 #endif
-#if CAPS(IO, UART)
+#if OS_CAPS(IO_UART)
     debug("  BOARD_UART_COUNT: %i", BOARD_UART_COUNT);
     self->uart_cnt = BOARD_UART_COUNT;
     for (i = 0; i < BOARD_UART_COUNT; i++) {
@@ -126,7 +126,7 @@ code_t board_init(board_t *self, bool init_gpio) {
         uart->inst_num = i;
     }
 #endif
-#if CAPS(IO, DMA)
+#if OS_CAPS(IO_DMA)
     debug("  BOARD_DMA_CH_COUNT: %i", BOARD_DMA_CH_COUNT);
     self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
     self->dma.channel_count = BOARD_DMA_CH_COUNT;
@@ -140,7 +140,7 @@ code_t board_init(board_t *self, bool init_gpio) {
         dma->ctrl = &self->dma;
     }
 #endif
-#if CAPS(IO, IRQ)
+#if OS_CAPS(IO_IRQ)
     debug("  BOARD_IRQ_COUNT: %i", BOARD_IRQ_COUNT);
     self->irq_cnt = BOARD_IRQ_COUNT;
     for (i = 0; i < BOARD_IRQ_COUNT; i++) {
@@ -162,7 +162,7 @@ cpu_core_t *board_get_current_cpu_core(board_t *self) {
 }
 
 
-#if CAPS(IO, GPIO)
+#if OS_CAPS(IO_GPIO)
 /* does not check or guarantee a claim on the returned pin */
 __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
     return gpio_ctrl_get_pin(&self->gpio, pin_num);
@@ -183,7 +183,14 @@ __attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_n
 
 // TODO: claim owner to be passed in. can verify if is already owned. allow for multiple claimants?
 io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
-    return gpio_ctrl_claim_pin(&self->gpio, pin_num);
+    // TODO: should reserved pins be set on the gpio_ctrl?
+    if (hal_io_pin_reserved(pin_num)) {
+        error(CODE_INVALID_PARAM, "pin %i is reserved", pin_num);
+        return NULL;
+    } else {
+        return gpio_ctrl_claim_pin(&self->gpio, pin_num);
+    }
+    
     // code_t result = board_try_claim_pin(self, pin_num, NULL);
 
     // if (result != CODE_SUCCESS) {
@@ -212,21 +219,21 @@ bool board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin)
 }
 #endif
 
-#if CAPS(IO, UART)
+#if OS_CAPS(IO_UART)
 __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
     return &self->uart[inst_num];
 }
 #endif
 
-#if CAPS(IO, SPI)
-__attribute__((weak)) spi_t *board_get_spi(board_t *self, inst_num_t inst_num) {
+#if OS_CAPS(IO_SPI)
+__attribute__((weak)) spi_bus_t *board_get_spi(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
     return &self->spi[inst_num];
 }
 #endif
 
-#if CAPS(IO, ADC)
+#if OS_CAPS(IO_ADC)
 __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
     hal_adc_select(inst_num);
@@ -234,7 +241,7 @@ __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_
 }
 #endif
 
-#if CAPS(IO, DMA)
+#if OS_CAPS(IO_DMA)
 __attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out) {
     if (hw_claims_try(&self->dma.claims, inst_num, true)) {
         *dma_out = &self->dma.channels[inst_num];
@@ -275,7 +282,7 @@ __attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst
 }
 #endif
 
-#if CAPS(IO, IRQ)
+#if OS_CAPS(IO_IRQ)
 irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
     if (inst_num >= self->irq_cnt) {
         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);
@@ -319,7 +326,7 @@ irq_mask_tr board_get_irq_hardware_mask(board_t *self) {
 }
 #endif
 
-#if CAPS(IO, I2C)
+#if OS_CAPS(IO_I2C)
 i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
     if (inst >= BOARD_I2C_COUNT) {
         error(CODE_INVALID_PARAM, "invalid i2c number: %i", inst);

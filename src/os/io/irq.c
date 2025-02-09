@@ -3,7 +3,7 @@
 #include "t3/hal/irq.h"
 
 
-#if HAL_CAPS(IRQ)
+#if OS_CAPS(IO_IRQ)
 
 
 irq_event_t IRQ_EVENT_TRIGGERED = 1;

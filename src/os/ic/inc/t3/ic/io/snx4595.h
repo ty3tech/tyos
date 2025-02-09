@@ -7,7 +7,7 @@
 #include "t3/io/spi.h"
 
 
-#if OS_CAPS(IC_SNx4, IC_SNx4595)
+#if OS_CAPS(IC_SNx4595)
 
 
 #define SNx4595_PIN_COUNT         8
@@ -19,7 +19,9 @@
 typedef enum {
     SNx4595_MODE_UNKNOWN,
     SNx4595_MODE_PINS,
+#if HAL_CAPS(SPI)
     SNx4595_MODE_SPI,
+#endif
 #if HAL_CAPS(PIO)
     SNx4595_MODE_PIO,
 #endif
@@ -53,8 +55,11 @@ typedef union {
 #if HAL_CAPS(PIO)
     snx4595_pio_config_t pio;
 #endif
-    spi_t *spi;
+#if HAL_CAPS(SPI)
+    spi_bus_t *spi;
+#endif
 } snx4595_config_t;
+
 
 typedef struct __snx4595 {
     snx4595_mode_t mode;
@@ -65,6 +70,12 @@ typedef struct __snx4595 {
     uint8_t pin_auto_update;
     byte_t *data;
     snx4_gpio_t *snx4;
+    union {
+        snx4595_pin_config_t pins_config;
+#if HAL_CAPS(PIO)
+        snx4595_pio_config_t pio_config;
+#endif
+    };
 } snx4595_t;
 
 
@@ -72,15 +83,20 @@ typedef struct __snx4595 {
 snx4595_config_t snx4595_get_pio_defaults(pin_number_t pin_base);
 #endif
 #if HAL_CAPS(GPIO)
-code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t config);
+code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t *config);
 void snx4595_write_byte(snx4595_t *self, byte_t data);
 void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len);
 void snx4595_dispose(snx4595_t *self);
 
-io_pin_t *snx4595_pin_create(snx4595_t *self, pin_number_t pin_num, bool active_high);
 
+gpio_ctrl_t *snx4595_create_gpio(snx4595_t *self, bool active_high);
+io_pin_t *snx4595_pin_create(snx4595_t *self, pin_number_t pin_num, bool active_high);
 io_pin_t *snx4595_pin_create_range(snx4595_t *self, pin_number_t start_pin_num, 
     pin_number_t end_pin_num, bool active_high);
+io_pin_t *snx4595_pin_create_all(snx4595_t *self, bool active_high);
+code_t snx4595_pin_init_all(snx4595_t *self, bool active_high, io_pin_t out_pins[SNx4595_PIN_COUNT]);
+code_t snx4595_pin_init_range(snx4595_t *self, pin_number_t start_pin_num, 
+    pin_number_t end_pin_num, bool active_high, io_pin_t *out_pins);
 code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
 
 #endif

@@ -559,8 +559,8 @@ begin_obj:
                         if (self->rx_job.job_fields->cur_obj == NULL) {
                             // set the current object pointer to the beginning of the object (first field)
                             if (self->rx_job.job_fields->cur_field_is_array) {
-                                void *mem = mem->alloc(cur_field->size * self->rx_job.job_fields->cur_array_remain);
-                                *(ptr_t*)cur_field->pvalue = mem;
+                                void *allocd = mem->alloc(cur_field->size * self->rx_job.job_fields->cur_array_remain);
+                                *(ptr_t*)cur_field->pvalue = allocd;
                                 self->rx_job.job_fields->cur_obj = *(ptr_t*)cur_field->pvalue;
                                 // self->rx_job.job_fields->cur_obj = cur_field->pvalue;// *(ptr_t*)cur_field->pvalue;
                             } else {

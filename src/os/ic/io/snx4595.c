@@ -155,12 +155,12 @@ static code_t __snx4595_init_pio(snx4595_t *self) {
 static code_t __snx4595_init_spi(snx4595_t *self) {
     validate(self->config.spi != NULL);
 
-    spi_t *spi = self->config.spi;
+    spi_bus_t *spi = self->config.spi;
     spi->config.bitorder = BIT_ORDER_MSB;
     spi->config.data_bits = SERIAL_DATABITS_8;
     spi->config.phase = SPI_PHASE_0;
     spi->config.polarity = SPI_POLARITY_0;
-    spi_configure(spi);
+    spi_bus_configure(spi);
 
     return CODE_SUCCESS;
 }
@@ -171,8 +171,6 @@ static code_t __snx4595_init_pins(snx4595_t *self) {
     validate(self->config.pins.ser != NULL);
     validate(self->config.pins.rclk != NULL || self->config.pins.srclk != NULL);
 
-    snx4595_pin_config_t *cfg = (snx4595_pin_config_t*)mem->alloc0(sizeof(snx4595_pin_config_t));
-    
     // required pins
     io_pin_config_out(self->config.pins.ser, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
 
@@ -196,17 +194,21 @@ static code_t __snx4595_init_pins(snx4595_t *self) {
 }
 #endif
 
-code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t config) {
+code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t *config) {
     validate(chain_len > 0 && chain_len < SNx4595_MAX_CHAIN_LEN);
 
     self->mode = mode;
     self->chain_length = chain_len;
-    self->config = config;
+    self->config = *config;
     self->data = (uint8_t*)mem->alloc(sizeof(uint8_t) * chain_len);
     self->pin_auto_update = true;
     self->bit_order = SYS_CFG(BIT_ORDER);
     self->byte_order = SYS_CFG(BYTE_ORDER);
     self->snx4 = NULL;
+
+    if (self->snx4 != NULL) {
+        snx4_gpio_init(self->snx4, self, NULL);
+    }
 
     if (mode == SNx4595_MODE_UNKNOWN) {
         return error(CODE_INVALID_ARGS, "mode is required");
@@ -219,7 +221,7 @@ code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain
 #endif
 #if HAL_CAPS(GPIO)
     } else if (mode == SNx4595_MODE_PINS) {
-        if (config.pins.ser == NULL || (config.pins.srclk == NULL && config.pins.rclk == NULL)) {
+        if (self->config.pins.ser == NULL || (self->config.pins.srclk == NULL && self->config.pins.rclk == NULL)) {
             return error(CODE_INVALID_ARGS, "SER, SRCLK, and RCLK pins are required for SNx4595_MODE_PINS");
         }
         return __snx4595_init_pins(self);
@@ -247,7 +249,7 @@ void snx4595_write_byte(snx4595_t *self, byte_t data) {
     if (false) { // to allow for variable hw options below in an if/else
 #if HAL_CAPS(SPI)
     } else if (self->mode == SNx4595_MODE_SPI) {
-        spi_write(self->config.spi, self->data, 1);
+        spi_bus_write(self->config.spi, self->data, 1);
 #endif
 #if HAL_CAPS(PIO)
     } else if (self->mode == SNx4595_MODE_PIO) {
@@ -275,7 +277,7 @@ void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len) {
     if (false) {
 #if HAL_CAPS(SPI)
     } else if (self->mode == SNx4595_MODE_SPI) {
-        spi_write(self->config.spi, data, len);
+        spi_bus_write(self->config.spi, data, len);
         __snx4595_latch(self);
 #endif
 #if HAL_CAPS(PIO)
@@ -311,7 +313,7 @@ void snx4595_dispose(snx4595_t *self) {
 #if HAL_CAPS(SPI)
     if (self->mode == SNx4595_MODE_SPI) {
         if (self->config.spi != NULL) {
-            spi_dispose(self->config.spi);
+            spi_bus_dispose(self->config.spi);
             self->config.spi = NULL;
         }
     }
@@ -367,7 +369,9 @@ io_dir_t __snx4595_pin_get_dir(io_pin_t *pin) {
 }
 
 void __snx4595_pin_set_dir(io_pin_t *pin, io_dir_t dir) {
-    error(CODE_INVALID_ACTION, "snx4595 pin %i is write-only", pin->pin_num);
+    if (dir != IO_DIR_OUT) {
+        error(CODE_INVALID_ACTION, "snx4595 pin %i is write-only", pin->pin_num);
+    }
 }
 
 io_pin_function_t __snx4595_pin_get_func(io_pin_t *pin) {
@@ -375,7 +379,9 @@ io_pin_function_t __snx4595_pin_get_func(io_pin_t *pin) {
 }
 
 void __snx4595_pin_set_func(io_pin_t *pin, io_pin_function_t func) {
-    error(CODE_INVALID_ACTION, "snx4595 pin %i is read only and only usable as GPIO", pin->pin_num);
+    if (func != IO_PIN_FUNC_GPIO) {
+        error(CODE_INVALID_ACTION, "snx4595 pin %i is read only and only usable as GPIO", pin->pin_num);
+    }
 }
 
 io_pull_t __snx4595_pin_get_pull(io_pin_t *pin) {
@@ -394,10 +400,36 @@ void __snx4595_pin_set_drive(io_pin_t *pin, io_drive_t drive) {
     error(CODE_INVALID_ACTION, "snx4595 pin %i has no variable drive", pin->pin_num);
 }
 
+gpio_ctrl_t *snx4595_create_gpio(snx4595_t *self, bool active_high) {
+    if (self->snx4 == NULL) {
+        verbose("auto-creating snx4_gpio for snx4595");
+        #if OS_CAPS(IC_SNx4165)
+            self->snx4 = snx4_gpio_create(NULL, self, NULL);
+        #else
+            self->snx4 = snx4_gpio_create(self, NULL);
+        #endif
+    } else {
+        warn("snx4595->snx4_gpio already created");
+    }
+    return &self->snx4->gpio;
+}
+
 io_pin_t *snx4595_pin_create(snx4595_t *self, pin_number_t pin_num, bool active_high) {
     io_pin_t *pin = io_pin_create(self, pin_num, active_high);
     snx4595_pin_init(self, pin, pin_num, active_high);
     return pin;
+}
+
+io_pin_t *snx4595_pin_create_all(snx4595_t *self, bool active_high) {
+    io_pin_t *pins = mem->alloc(sizeof(io_pin_t) * SNx4595_PIN_COUNT);
+
+    if (pins == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to alloc %i snx4595 pins", SNx4595_PIN_COUNT);
+        return NULL;
+    }
+    
+    try(snx4595_pin_init_all(self, active_high, pins));
+    return pins;
 }
 
 io_pin_t *snx4595_pin_create_range(snx4595_t *self, pin_number_t start_pin_num, 
@@ -408,16 +440,39 @@ io_pin_t *snx4595_pin_create_range(snx4595_t *self, pin_number_t start_pin_num,
         error(CODE_ALLOC_FAIL, "failed to alloc %i snx4595 pins", (end_pin_num - start_pin_num + 1));
         return NULL;
     }
-
-    for (int i = 0; i < (end_pin_num - start_pin_num + 1); i++) {
-        try(snx4595_pin_init(self, pins[i], start_pin_num + i, active_high));
-    }
+    
+    try(snx4595_pin_init_range(self, start_pin_num, end_pin_num, active_high, pins));
     return pins;
+}
+
+code_t snx4595_pin_init_all(snx4595_t *self, bool active_high, io_pin_t out_pins[SNx4595_PIN_COUNT]) {
+    return snx4595_pin_init_range(self, 0, SNx4595_PIN_COUNT - 1, active_high, out_pins);
+}
+
+code_t snx4595_pin_init_range(snx4595_t *self, pin_number_t start_pin_num, 
+    pin_number_t end_pin_num, bool active_high, io_pin_t *out_pins) {
+    validate(start_pin_num < end_pin_num);
+    validate(end_pin_num < self->chain_length * SNx4595_PIN_COUNT);
+    validate(out_pins != NULL);
+
+    for (int i = start_pin_num; i < end_pin_num; i++) {
+        try_fail(snx4595_pin_init(self, &out_pins[i], i, active_high));
+    }
+    return CODE_SUCCESS;
 }
 
 code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
     validate(pin != NULL);
     validate(pin_num < self->chain_length * SNx4595_PIN_COUNT);
+
+    // if (self->snx4 == NULL) {
+    //     info("auto-creating snx4_gpio for snx4595");
+    //     #if OS_CAPS(IC_SNx4165)
+    //         self->snx4 = snx4_gpio_create(NULL, self, pin);
+    //     #else
+    //         self->snx4 = snx4_gpio_create(self, pin);
+    //     #endif
+    // }
 
     // if gpio is already set, we're initializing a gpio parented pin and the base has already been initialized
     if (pin->gpio == NULL) {
@@ -426,17 +481,15 @@ code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bo
         pin->dir.get = pin->dir.get == NULL ? __snx4595_pin_get_dir : pin->dir.get;
         pin->dir.set = pin->dir.set == NULL ? __snx4595_pin_set_dir : pin->dir.set;
 
-        if (self->snx4 == NULL) {
-            error(CODE_NULL_REF, "pin->gpio is already set but snx4165->snx4 is NULL");
-        }
-    }
-    if (self->snx4 == NULL) {
-        self->snx4 = snx4_gpio_create(pin->gpio, NULL, self, pin);
+        // if (self->snx4 == NULL) {
+        //     error(CODE_NULL_REF, "pin->gpio is already set but snx4165->snx4 is NULL");
+        // }
     }
 
-    pin->gpio = &self->snx4->gpio;
+    // pin->gpio = &self->snx4->gpio;
 
     // PROPS
+    
     pin->value.get = pin->value.get == NULL ? __snx4595_pin_get_value : pin->value.get;
     pin->value.set = __snx4595_pin_set_value;
     

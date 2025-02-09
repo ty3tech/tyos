@@ -4,6 +4,8 @@
 #include "t3/io/pins.h"
 #include "t3/io/pwm.h"
 #include "t3/audio/core.h"
+#include "t3/audio/playback.h"
+#include "t3/audio/sound.h"
 #include "t3/ic/io/snx4595.h"
 
 
@@ -34,13 +36,14 @@ typedef struct {
     io_pin_t *ce;
     io_pin_t *we;
     io_pin_t *rdy;
-    io_pin_t *outputs[8];
+    io_pin_t *outputs[SN76489_OUTPUT_PIN_COUNT];
 #if OS_CAPS(IC_SNx4595)
     snx4595_t *shift_reg;
 #endif
 } sn76489_init_params_t;
     
 typedef struct {
+    audio_impl_t audio_impl;
     pwmout_t *clock;
     uint32_t clock_freq;
     uint32_t min_tone;
@@ -49,13 +52,42 @@ typedef struct {
     io_pin_t *ce;
     io_pin_t *we;
     io_pin_t *rdy;
-    io_pin_t *outputs[8];
-    audio_impl_t audio_impl;
+    io_pin_t *outputs[SN76489_OUTPUT_PIN_COUNT];
 } sn76489_t;
 
 
-sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t params);
-sn76489_t *sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t params);
+#if OS_CAPS(AUDIO_PLAYBACK)
+//**** SN76489 PLAYER ****//
+typedef struct {
+    audio_player_t base;
+    sn76489_t *hw;
+} sn76489_player_t;
+
+
+sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
+code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
+
+#endif
+
+#if OS_CAPS(AUDIO_SOUND)
+typedef struct {
+    noise_sound_t *base;
+    sn76489_noise_t type;
+    sn76489_shift_t rate;
+} sn76489_noise_sound_t;
+
+typedef struct __sn76489_sound {
+    sound_t base;
+    sn76489_noise_sound_t noise;
+} sn76489_sound_t;
+
+code_t sn76489_sound_init(sn76489_sound_t *sound, sn76489_t *hw);
+
+#endif
+
+
+sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t *params);
+code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t *params);
 audio_impl_t *sn76489_get_audio_impl(sn76489_t *self);
 void sn76489_mute(sn76489_t *self);
 void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten);

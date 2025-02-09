@@ -1,4 +1,8 @@
 #include "t3/rp2/pwm.h"
+
+
+#if OS_CAPS(IO_PWM_OUT)
+
 #include "hardware/clocks.h"
 #include "hardware/platform_defs.h"
 
@@ -227,3 +231,5 @@ void hal_pwm_deinit(pwmout_t *self) {
     // TODO: free?
     mem->free(self);
 }
+
+#endif

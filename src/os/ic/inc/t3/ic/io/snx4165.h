@@ -7,7 +7,7 @@
 #include "t3/io/spi.h"
 
 
-#if OS_CAPS(IC_SNx4, IC_SNx4165)
+#if OS_CAPS(IC_SNx4165)
 
 
 #define SNx4165_PIN_COUNT 8
@@ -44,7 +44,7 @@ typedef union {
     snx4165_pin_config_t pins;
 #endif
 #if OS_CAPS(IO_SPI)
-    spi_t *spi;
+    spi_bus_t *spi;
 #endif
 } snx4165_config_t;
 

@@ -22,11 +22,12 @@ src/lib/ccan_json
 # generated files
 cmake/__generated
 tools/cmake/__generated
-src/common/ext/t3/config.h
-src/common/inc/config_generated.h
-data/templates/config.h
+src/common/ext/t3/t3_config.h
+src/common/inc/t3_config_generated.h
+data/templates/t3_config.h
 **/__bak
 .logs
+*.env
 
 # Prerequisites
 *.d

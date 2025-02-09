@@ -8,6 +8,8 @@
 #include "t3/core/stream.h"
 #include "t3/io/irq.h"
 
+#if HAL_CAPS(SPI)
+
 #define IO_SPI_NO_INSTANCE 0xff
 #define SPI_STREAM_BUF_SIZE 32
 #ifndef SPI_DEF_BAUDRATE
@@ -18,8 +20,8 @@
 void __spi0_irq_rx_handler();
 void __spi1_irq_rx_handler();
 
-spi_t *spi0_inst = NULL;
-spi_t *spi1_inst = NULL;
+spi_bus_t *spi0_inst = NULL;
+spi_bus_t *spi1_inst = NULL;
 
 #define SPI_GET_IMPL(n) \
 (n == 0 ? spi0 : \
@@ -67,7 +69,7 @@ spi_config_t __spi_default_config = {
 };
 
 
-static bool __wait_for_tx(spi_t *self, stream_t *stream) {
+static bool __wait_for_tx(spi_bus_t *self, stream_t *stream) {
     if (stream->cfg.timeout == 0) {
         return true;
     }
@@ -85,7 +87,7 @@ static bool __wait_for_tx(spi_t *self, stream_t *stream) {
     return true;
 }
 
-static bool __wait_for_rx(spi_t *self, stream_t *stream) {
+static bool __wait_for_rx(spi_bus_t *self, stream_t *stream) {
     if (stream->cfg.timeout == 0) {
         return true;
     }
@@ -105,7 +107,7 @@ static bool __wait_for_rx(spi_t *self, stream_t *stream) {
 
 
 code_t __spi_stream_read_byte(stream_t *stream, byte_t *out) {
-    spi_t *self = (spi_t*)stream->impl;
+    spi_bus_t *self = (spi_bus_t*)stream->impl;
     if (hal_spi_read_write(self, out, stream->output, 1) > 0) {
         return CODE_SUCCESS;
     } else {
@@ -114,7 +116,7 @@ code_t __spi_stream_read_byte(stream_t *stream, byte_t *out) {
 }
 
 code_t __spi_stream_write_byte(stream_t *stream, byte_t *byte) {
-    spi_t *self = (spi_t*)stream->impl;
+    spi_bus_t *self = (spi_bus_t*)stream->impl;
     if (hal_spi_read_write(self, stream->input, byte, 1) > 0) {
         return CODE_SUCCESS;
     } else {
@@ -122,7 +124,7 @@ code_t __spi_stream_write_byte(stream_t *stream, byte_t *byte) {
     }
 }
 
-byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsigned int *read_len, bool auto_resize) {
+byte_t *__spi_read_to_end(spi_bus_t *self, byte_t *buf, unsigned int buf_len, unsigned int *read_len, bool auto_resize) {
     spi_inst_t *inst = self->impl;
     unsigned int total = 0;
 
@@ -156,7 +158,7 @@ byte_t *__spi_read_to_end(spi_t *self, byte_t *buf, unsigned int buf_len, unsign
 }
 
 code_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
-    spi_t *self = (spi_t*)stream->impl;
+    spi_bus_t *self = (spi_bus_t*)stream->impl;
     spi_inst_t *inst = self->impl;
     len_t max_size = 0;
 
@@ -181,7 +183,7 @@ code_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
 }
 
 code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
-    spi_t *self = (spi_t*)stream->impl;
+    spi_bus_t *self = (spi_bus_t*)stream->impl;
     spi_inst_t *inst = self->impl;
     len_t max_size = 0;
 
@@ -206,7 +208,7 @@ code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
     return CODE_SUCCESS;
 }
 
-void __spi_irq_rx_handler(spi_t *self) {
+void __spi_irq_rx_handler(spi_bus_t *self) {
     // TODO: implement ring buffer like uart?
     if (self != NULL) {
         int size = 0;
@@ -226,7 +228,7 @@ void __spi1_irq_rx_handler() {
     __spi_irq_rx_handler(SPI_GET_INST(1));
 }
 
-void __spi_irq_init(spi_t *self) {
+void __spi_irq_init(spi_bus_t *self) {
     spi_inst_t *inst = self->impl;
     self->irq = board_get_irq(sys.board, SPI_GET_IRQ(self->inst_num));
     self->irq->impl = self;
@@ -251,7 +253,7 @@ void hal_spi_default_config(spi_config_t *config) {
     // config->polarity = SPI_POLARITY_0;
 }
 
-code_t hal_spi_activate(spi_t *self) {
+code_t hal_spi_activate(spi_bus_t *self) {
     if (self->impl == NULL || self->inst_num == IO_SPI_NO_INSTANCE) {
         // try to determine spi inst from selected pins
         inst_num_t instance_index = IO_SPI_NO_INSTANCE;
@@ -375,14 +377,14 @@ code_t hal_spi_activate(spi_t *self) {
             self->config.phase != __spi_default_config.phase || 
             self->config.polarity != __spi_default_config.polarity ||
             self->config.mode != __spi_default_config.mode) {
-            spi_configure(self);
+            spi_bus_configure(self);
         }
 
         return result;
     }
 }
 
-code_t hal_spi_default_pins(spi_t *self) {
+code_t hal_spi_default_pins(spi_bus_t *self) {
     if (self->board != NULL) {
         code_t result = CODE_SUCCESS;
 
@@ -418,7 +420,7 @@ code_t hal_spi_default_pins(spi_t *self) {
     }
 }
 
-code_t hal_spi_init(spi_t *self) {
+code_t hal_spi_init(spi_bus_t *self) {
     self->impl = SPI_GET_IMPL(self->inst_num);
     
     self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
@@ -441,12 +443,12 @@ code_t hal_spi_init(spi_t *self) {
 
 
 
-int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t size) {
+int hal_spi_read_write(spi_bus_t *self, byte_t *read_buf, byte_t *write_buf, size_t size) {
     spi_inst_t *inst = self->impl;
     return spi_write_read_blocking(inst, write_buf, read_buf, size);
 }
 
-code_t hal_spi_configure(spi_t *self) {
+code_t hal_spi_configure(spi_bus_t *self) {
     spi_validate_config(&self->config);
 
     spi_set_slave(self->impl, self->config.mode == SPI_MODE_SLAVE);
@@ -460,17 +462,17 @@ code_t hal_spi_configure(spi_t *self) {
     return CODE_SUCCESS;
 }
 
-code_t hal_spi_deinit(spi_t *self) {
+code_t hal_spi_deinit(spi_bus_t *self) {
     spi_deinit((spi_inst_t*)self->impl);
     return CODE_SUCCESS;
 }
 
-int hal_spi_write(spi_t *self, byte_t *buf, size_t size) {
+int hal_spi_write(spi_bus_t *self, byte_t *buf, size_t size) {
     return spi_write_blocking((spi_inst_t*)self->impl, buf, size);
 }
 
 code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
-    spi_t *self = irq->impl;
+    spi_bus_t *self = irq->impl;
     spi_inst_t *inst = self->impl;
     self->irq->enabled = enable;
 
@@ -495,7 +497,7 @@ code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
 }
 
 code_t spi_irq_rx_enable(irq_t *irq) {
-    spi_t *self = irq->impl;
+    spi_bus_t *self = irq->impl;
     spi_inst_t *inst = self->impl;
     self->irq->enabled = true;
     self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
@@ -512,3 +514,5 @@ code_t spi_irq_rx_enable(irq_t *irq) {
 
     return CODE_SUCCESS;
 }
+
+#endif

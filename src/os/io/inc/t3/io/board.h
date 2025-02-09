@@ -28,7 +28,7 @@ cpu_core_t *board_get_current_cpu_core(board_t *self);
 uart_t *board_get_uart(board_t *self, inst_num_t inst_num);
 #endif
 #if OS_CAPS(IO_SPI)
-spi_t *board_get_spi(board_t *self, inst_num_t inst_num);
+spi_bus_t *board_get_spi(board_t *self, inst_num_t inst_num);
 #endif
 #if OS_CAPS(IO_I2C)
 i2c_t *board_get_i2c(board_t *self, inst_num_t inst);

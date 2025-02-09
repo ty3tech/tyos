@@ -13,4 +13,5 @@ t3_add_board_specs(BOARD_DMA_CH_COUNT 5)
 t3_add_board_specs(BOARD_IRQ_COUNT 32)
 t3_add_board_specs(BOARD_CPU_COUNT 2)
 
+
 endsection()

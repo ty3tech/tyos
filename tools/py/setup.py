@@ -14,7 +14,6 @@ setup(
         "pyyaml",
         "six",
         "pygments",
-        "gcc",
         "python-dotenv"
     ],
     entry_points={
@@ -24,7 +23,9 @@ setup(
             "pre_build = gtrpal.build:pre_build",
             "post_build = gtrpal.build:post_build",
             "flash_esp32 = gtrpal.esp32.esp32_flash:flash_esp32",
+            "parse_board_code = gtrpal.board:parse_board_code_cmd",
             "esp32_get_version = gtrpal.esp32.esp32_build:esp32_get_version",
+            "esp32_parse_board_code = gtrpal.esp32.esp32_board:esp32_parse_board_code_cmd",
         ]
     }
 )

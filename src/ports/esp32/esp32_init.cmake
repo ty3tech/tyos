@@ -176,7 +176,7 @@ endfunction()
 #     target_link_libraries(${exe_target} ${LIB_TARGET_SCOPE} ${ARGN})
 # endfunction()
 
-function(esp32_config_exe exe_target)
+function(esp32_pre_config_exe exe_target)
     # target_link_libraries(${exe_target}.elf idf::newlib)
     
     if (TARGET __idf_main)
@@ -222,6 +222,32 @@ endfunction()
 #     # include(${T3_PORT_PATH}/esp32_build_idf.cmake)
 #     # target_link_libraries(t3_hal PUBLIC idf::t3_esp)
 # endfunction()
+
+
+
+set(CREATE_HEADERS_LIB FALSE)
+set(HEADERS_TRGT_SCOPE INTERFACE)
+set(HEADERS_INC_SCOPE INTERFACE)
+set(HEADERS_DEF_SCOPE INTERFACE)
+set(HEADERS_LINK_SCOPE INTERFACE)
+
+set(LIB_TRGT_SCOPE INTERFACE)
+set(LIB_LINK_SCOPE INTERFACE)
+set(LIB_INC_SCOPE INTERFACE)
+set(LIB_SRC_SCOPE INTERFACE)
+set(LIB_DEF_SCOPE INTERFACE)
+
+set(EXE_TRGT_SCOPE EXE)
+set(EXE_LINK_SCOPE PUBLIC)
+set(EXE_INC_SCOPE PUBLIC)
+set(EXE_SRC_SCOPE PRIVATE)
+set(EXE_DEF_SCOPE PUBLIC)
+
+set(T3_SEPARATE_LIBS FALSE)
+set(T3_STATIC_LIB TRUE)
+set(T3_OUTPUT_SRC TRUE)
+
+
 
 global_add(IDF_COMPONENTS
     newlib

@@ -2,11 +2,11 @@
 #include "t3/rp2/io.h"
 #include "t3/hal/sys.h"
 #include "t3/rp2/proc.h"
+#include "t3/rp2/adc.h"
 #include "t3/rp2/net.h"
 #include "t3/hal/proc.h"
 #include "pico/runtime.h"
 #include "hardware/watchdog.h"
-#include "hardware/adc.h"
 #include "hardware/exception.h"
 #include "hardware/structs/systick.h"
 #include "hardware/regs/m0plus.h"
@@ -69,9 +69,10 @@ code_t hal_sys_init() {
     code_t result = CODE_SUCCESS;
 
     stdio_init_all();
-    adc_init();
-    adc_run(false);
-    adc_fifo_drain();
+    
+#if HAL_CAPS(ADC)
+    rp2_adc_init();
+#endif
 
     rp2_async_proc_reset();
 
@@ -86,6 +87,10 @@ code_t hal_sys_init() {
 #endif
     
     return result;
+}
+
+code_t hal_sys_update() {
+    return CODE_SUCCESS;
 }
 
 code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handler) {

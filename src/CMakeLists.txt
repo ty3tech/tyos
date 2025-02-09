@@ -14,7 +14,43 @@ t3_add_defs(${hal_board_upper})
 t3_add_subdirectory(common)
 t3_add_subdirectory(lib)
 t3_add_subdirectory(os)
-t3_add_subdirectory(modules)
+# t3_add_subdirectory(modules)
+
+
+# LOAD MODULES
+# global_read(inc_modules T3_INC_MODULES)
+# if (NOT "$ENV{INCLUDE_MODULES}" STREQUAL "")
+#     list(APPEND inc_modules $ENV{INCLUDE_MODULES})
+# endif()
+
+# foreach (args ${inc_modules})
+#     unpack(mod_args ${args})
+#     log("loading included module ${args}")
+#     get_filename_component(mod_name ${mod_args} NAME)
+#     add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../${mod_args} ${CMAKE_BINARY_DIR}/modules/${mod_name})
+#     # t3_load_module(${mod_args})
+# endforeach()
+
+foreach(inc_mod ${INCLUDE_MODULES})
+    if (EXISTS ${inc_mod})
+        log("loading .env from included module ${inc_mod}")
+        get_filename_component(mod_name ${inc_mod} NAME)
+        add_subdirectory(${inc_mod} ${CMAKE_BINARY_DIR}/modules/${mod_name})
+    else()
+        error("module not found at: ${CMAKE_CURRENT_LIST_DIR}/${inc_mod}")
+    endif()
+endforeach()
+
+t3_register_common_scope_vars(REGISTERED_MODULES_COUNT)
+# LOAD MODULES
+
+
+# # if we're building a single binary, create the executable target before 
+# # importing the port and toolchain
+# if (NOT ${T3_SEPARATE_LIBS})
+#     port_invoke(pre_config_exe ${T3_EXE_LIB_NAME})
+#     port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_MAIN_FILE})
+# endif()
 
 port_invoke(init_toolchain)
 
@@ -27,18 +63,24 @@ endif()
 t3_add_board_specs(REGISTERED_MODULES_COUNT ${REGISTERED_MODULES_COUNT})
 log("REGISTERED_MODULES_COUNT=${REGISTERED_MODULES_COUNT}")
 
-port_invoke(config_exe ${T3_EXE_LIB_NAME})
+# # if we're building separate binaries, create the executable target last 
+# if (${T3_SEPARATE_LIBS})
+#     port_invoke(pre_config_exe ${T3_EXE_LIB_NAME})
+#     port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_MAIN_FILE})
+# endif()
 
+port_invoke(pre_config_exe ${T3_EXE_LIB_NAME})
 port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_MAIN_FILE})
+port_invoke(post_config_exe ${T3_EXE_LIB_NAME})
 
 t3_configure_all()
 
-log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/config_generated.h")
+log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/t3_config_generated.h")
 var(CFG_USR_IMPL_HASHTABLE)
-configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/config_generated.h)
+configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/t3_config_generated.h)
 
-
-global_read(modules MODULES_ENABLED)
+pack(modules ${INCLUDE_MODULES})
+# global_read(modules MODULES_ENABLED)
 global_read(caps CAPS)
 global_read(specs T3_BOARD_SPECS)
 global_read(comp_defs T3_COMP_DEFS)
@@ -60,10 +102,10 @@ string(JOIN "," specs ${specs})
 string(JOIN "," inc_dirs ${inc_dirs})
 
 
-log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET} caps=${caps}")
-py_cmd(post_config "--modules=${modules}" "--port=${HAL_TARGET}" "--caps=${caps}" "--specs=${specs}")
+log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET} board=${HAL_BOARD} caps=${caps}")
+py_cli(post_config "--modules=${modules}" "--port=${HAL_TARGET}" "--board=${HAL_BOARD}" "--caps=${caps}" "--specs=${specs}")
 
-py_cmd(pre_build --port="${HAL_TARGET}")
+py_cmd(pre_build "--port=${HAL_TARGET}")
 
 port_or_t3_invoke(build_exe ${T3_EXE_LIB_NAME})
 

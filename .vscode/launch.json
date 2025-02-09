@@ -38,6 +38,38 @@
     }],
     "configurations": [
         {
+            "name": "t3 (picoprobe debug)",
+            "cwd": "${workspaceRoot}",
+            "executable": "${workspaceRoot}/build/gtrpal/src/gtrpal.elf",
+            "request": "launch",
+            "preLaunchTask": "serial_monitor",
+            "type": "cortex-debug",
+            "servertype": "openocd",
+            "serverpath": "openocd",
+            // This may need to be "arm-none-eabi-gdb" for some previous builds
+            // "gdbPath": "arm-none-eabi-gdb",
+            "gdbPath": "gdb-multiarch",
+            "device": "RP2040",
+            "configFiles": [
+                "interface/cmsis-dap.cfg",
+                "target/rp2040.cfg"
+            ],
+            "openOCDLaunchCommands": [
+                "adapter speed 5000"
+            ],
+            "svdFile": "${env:PICO_SDK_PATH}/src/rp2040/hardware_regs/rp2040.svd",
+            "runToEntryPoint": "main",
+            "showDevDebugOutput": "raw",
+            // Work around for stopping at main on restart
+            "postRestartCommands": [
+                "break main",
+                "continue"
+            ],
+            // "postLaunchCommands": [
+            //     "monitor rp2040.core1 arp_reset assert 0 ; rp2040.core0 arp_reset assert 0 ; reset halt"
+            // ]
+        },
+        {
             "name": "GDB",
             "type": "cppdbg",
             "request": "launch",
@@ -101,6 +133,13 @@
             "console": "integratedTerminal",
             "args": "id_name=${input:id_name} id_len=${input:id_len} overwrite=${input:overwrite}"
             // "args": "${command:pickArgs}"
+        },
+        {
+            "name": "py: caps",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceRoot}/tools/py/gtrpal/caps.py",
+            "console": "integratedTerminal",
         }
     ]
 }

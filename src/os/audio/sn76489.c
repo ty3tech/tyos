@@ -2,9 +2,11 @@
 // https://github.com/allenhuffman/MusicSequencerTest/tree/master
 
 #include "t3/core.h"
+#include "t3/core/mem.h"
 #include "t3/core/time.h"
 #include "t3/math.h"
 #include "t3/audio/sn76489.h"
+#include "t3/audio/sound.h"
 #include "t3/io/pwm.h"
 // TODO: HAL
 // #include "hardware/divider.h"
@@ -28,15 +30,27 @@
 
 
 static bool __sn76489_noise_sound_is_active(noise_sound_t *noise) {
-    return noise->type != SN76489_NOISE_NONE && noise_sound_is_active(noise);
+    sn76489_noise_sound_t *noise_impl = (sn76489_noise_sound_t*)noise->impl;
+    return noise_impl->type != SN76489_NOISE_NONE && noise_sound_is_active(noise);
+}
+
+static bool __sn76489_sound_is_active(sound_t *sound) {
+    sn76489_sound_t *sn76489_sound = (sn76489_sound_t*)sound->impl;
+    return note_sound_is_active(&sound->note) || tone_sound_is_active(&sound->tone) || __sn76489_noise_sound_is_active(&sound->noise);
 }
 
 sn76489_player_t *sn76489_player_create(sn76489_t *hw,  playback_source_t *source, stopwatch_t *clock) {
     sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
-    return sn76489_player_init(self, hw, source, clock);
+    if (self == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to allocate sn76489_player_t");
+        return NULL;
+    }
+    try(sn76489_player_init(self, hw, source, clock));
+    return self;
 }
 
 static code_t __sn76489_init_playback(audio_player_t *player, playback_source_t *source, stopwatch_t *clock) {
+    // this gets called from audio_player_init if the audio impl has been set
     sn76489_t *self = (sn76489_t *)player->audio->impl;
 
     player->mixer.channel_count = 4;
@@ -45,70 +59,125 @@ static code_t __sn76489_init_playback(audio_player_t *player, playback_source_t 
 }
 
 static code_t __sn76489_player_update(audio_player_t *player) {
-    sn76489_t *self = (sn76489_t *)player->audio->impl;
+    sn76489_player_t *self = (sn76489_player_t *)player->impl;
 
-    if (audio_player_update(&self->base)) {
-        bool noise_active = false;
+    // this now gets called from audio_player_update if the audio impl has been set
+    bool noise_active = false;
 
-        for (int i = 0; i < self->base.mixer.channel_count; i++) {
-            playback_channel_t *channel = &self->base.mixer.channels[i];
-            sound_t *sound = channel->sound;
-            if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
-                sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
+    for (int i = 0; i < self->base.mixer.channel_count; i++) {
+        playback_channel_t *channel = &self->base.mixer.channels[i];
+        sound_t *sound = channel->sound;
+        sn76489_sound_t *sn76489_sound = (sn76489_sound_t*)sound->impl;
+        
+        if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
+            sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
+        } else {
+            if (note_sound_is_active(&sound->note)) {
+                sn76489_set_tone(self->hw, i, (uint16_t)note_sound_freq(&sound->note));
+                sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
+            } else if (tone_sound_is_active(&sound->tone)) {
+                sn76489_set_tone(self->hw, i, (uint16_t)sound->tone.freq);
+                sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->tone.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
             } else {
-                if (note_sound_is_active(&sound->note)) {
-                    sn76489_set_tone(self->hw, i, (uint16_t)note_sound_freq(&sound->note));
-                    sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
-                } else if (tone_sound_is_active(&sound->tone)) {
-                    sn76489_set_tone(self->hw, i, (uint16_t)sound->tone.freq);
-                    sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->tone.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
-                } else {
-                    sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
-                }
+                sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
+            }
 
-                if (noise_sound_is_active(&sound->noise)) {
-                    // TODO: add noise up across channels?
-                    sn76489_set_atten(self->hw, i, SN76489_CH_NOISE - (uint8_t)(sound->noise.volume * volume_get_level(&sound->volume) * SN76489_ATTEN_MUTE));
-                    sn76489_set_noise(self->hw, sound->noise.type, sound->noise.rate);
-                    noise_active = true;
-                }
+            if (__sn76489_noise_sound_is_active(&sound->noise)) {
+                // TODO: add noise up across channels?
+                sn76489_set_atten(self->hw, i, SN76489_CH_NOISE - (uint8_t)(sound->noise.volume * volume_get_level(&sound->volume) * SN76489_ATTEN_MUTE));
+                sn76489_noise_sound_t *noise = (sn76489_noise_sound_t*)sound->noise.impl;
+                sn76489_set_noise(self->hw, noise->type, noise->rate);
+                noise_active = true;
             }
         }
+    }
 
-        if (!noise_active) {
-            sn76489_set_atten(self->hw, SN76489_CH_NOISE, SN76489_ATTEN_MUTE);
-        }
+    if (!noise_active) {
+        sn76489_set_atten(self->hw, SN76489_CH_NOISE, SN76489_ATTEN_MUTE);
     }
 
     return CODE_SUCCESS;
 }
 
-sound_t *__sn76489_sound_create(audio_impl_t *audio) {
-    sound_t *sound = (sound_t*)mem->alloc(sizeof(sound_t));
-    try(__sn76489_sound_init(audio, sound));
-    return sound;
-}
-
 code_t __sn76489_sound_init(audio_impl_t *audio, sound_t *sound) {
+    sn76489_sound_t *sn76489_sound = (sn76489_sound_t*)sound;
     sn76489_t *self = (sn76489_t *)audio->impl;
-    sound_init(sound);
-    sound->noise.type = SN76489_NOISE_NONE;
-    sound->noise.rate = SN76489_SHIFT_512;
-    sound->is_active = __sn76489_noise_sound_is_active;
+    sound_init(&sn76489_sound->base);
+    sn76489_sound->base.impl = sound;
+    sn76489_sound->base.noise.impl = &sound->noise;
+    sn76489_sound->noise.type = SN76489_NOISE_NONE;
+    sn76489_sound->noise.rate = SN76489_SHIFT_512;
+    sn76489_sound->base.is_active = __sn76489_sound_is_active;
     
     return CODE_SUCCESS;
 }
 
+code_t sn76489_sound_init(sn76489_sound_t *sound, sn76489_t *hw) {
+    return __sn76489_sound_init(&hw->audio_impl, &sound->base);
+}
+
+sound_t *__sn76489_sound_create(audio_impl_t *audio) {
+    sn76489_sound_t *sound = (sn76489_sound_t*)mem->alloc(sizeof(sn76489_sound_t));
+    try(__sn76489_sound_init(audio, &sound->base));
+    return &sound->base;
+}
+
+sn76489_sound_t *sn76489_sound_create(sn76489_t *self) {
+    return (sn76489_sound_t*)__sn76489_sound_create(&self->audio_impl);
+}
+
 static void __sn76489_init_audio_impl(sn76489_t *self) {
+    self->audio_impl.impl = self;
+    self->audio_impl.type = AUDIO_IMPL_SN76489;
     self->audio_impl.init_playback = &__sn76489_init_playback;
     self->audio_impl.update_playback = &__sn76489_player_update;
-    self->audio_impl.sound_create = &__sn76489_sound_create;
-    self->audio_impl.sound_init = &__sn76489_sound_init;
+    self->audio_impl.create_sound = &__sn76489_sound_create;
+    self->audio_impl.init_sound = &__sn76489_sound_init;
 }
 
 
+code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
+    int i;
+    self->hw = hw;
+    self->base.impl = self;
+    self->base.mixer.channel_count = 4;
+    audio_player_init(&self->base, &self->hw->audio_impl, source, clock);
 
-/******** SN76489 ********/
+    // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
+    // stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
+
+    // self->base.mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
+    // __channel_init(&self->base.mixer.master);
+    // playback_channel_t *first = NULL;
+    // playback_channel_t *prev = NULL;
+    // playback_channel_t *channel = NULL;
+    // for (i = 0; i < self->base.mixer.channel_count; i++) {
+    //     channel = &self->base.mixer.channels[i];
+
+    //     __channel_init(channel);
+
+    //     if (first == NULL) {
+    //         first = channel;
+    //     } else {
+    //         channel->prev = prev;
+    //         prev->next = channel;
+
+    //         // TODO: wrap channels? or keep NULLs to identify first/last?
+    //         // if (i == self->base.mixer.channel_count - 1) {
+    //         //     first->prev = channel;
+    //         //     channel->next = first;
+    //         // }
+            
+    //     }
+
+    //     prev = channel;
+    // }
+
+    // self->base.state = AUDIO_PLAYER_STATE_PLAYING;
+
+    return CODE_SUCCESS;
+}
+
 
 static bool validate_channel(uint8_t channel) {
     if (channel > 3) {
@@ -203,25 +272,29 @@ static bool is_disposed(sn76489_t *self) {
     return self->clock == NULL;
 }
 
-sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t params) {
+sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t *params) {
     sn76489_t *self = (sn76489_t*)mem->alloc(sizeof(sn76489_t));
     try(sn76489_init(self, clk, clock_freq, params));
     return self;
 }
 
-code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t params) {
+code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t *params) {
     // !!!REMINDER: Pins from the shift_register must be connected in reverse order to the sn76489
     // (i.e. snx4595.1 -> sn76489.8, snx4595.2 -> sn76489.7, etc.)
     // Maybe the byte creation logic can be reversed to allow the order to match
     
     
-    self->ce = io_pin_config_out(params.ce, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
-    self->we = io_pin_config_out(params.we, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
-    self->rdy = io_pin_config_in(params.rdy, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
-    self->outputs = params.outputs;
-#if OS_CAPS(IC_SNx4595)
-    self->shift_reg = params.shift_reg;
-#endif
+    self->ce = io_pin_config_out(params->ce, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    self->we = io_pin_config_out(params->we, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    self->rdy = io_pin_config_in(params->rdy, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
+    
+    int pin_cnt = 0;
+    for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
+        self->outputs[i] = params->outputs[i];
+        if (self->outputs[i] != NULL) {
+            pin_cnt++;
+        }
+    }
 
     if (clk != NULL) {
         pwmout_result_t result = PWMOUT_OK;
@@ -232,18 +305,27 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489
         }
 
         self->clock_freq = clock_freq;
-        self->min_tone = div_u32u32(div_u32u32(clock_freq, MAX_FREQ_N), 32);
-        self->max_tone = div_u32u32(clock_freq, 32);
+        self->min_tone = div_u32(div_u32(clock_freq, MAX_FREQ_N), 32);
+        self->max_tone = div_u32(clock_freq, 32);
     } else {
         // external clock
         self->clock = NULL;
     }
 
-    if (self->outputs != NULL) {
+    if (pin_cnt > 0) {
+        if (pin_cnt != SN76489_OUTPUT_PIN_COUNT) {
+            return error(CODE_INVALID_ARGS, "SN76489AN requires all %i output pins", SN76489_OUTPUT_PIN_COUNT);
+        }
         init_output_pins(self);
 #if OS_CAPS(IC_SNx4595)
-    } else if (self->shift_reg != NULL) {
-        self->outputs = snx4595_pin_create_range(self->shift_reg, 0, 7, true);
+    } else if (params->shift_reg != NULL) {
+        snx4595_pin_create_gpio(params->shift_reg, true);
+        if (params->shift_reg->snx4 == NULL) {
+            return error(CODE_ALLOC_FAIL, "failed to allocate snx4595 gpio");
+        }
+        for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
+            self->outputs[i] = &params->shift_reg->snx4->gpio.pins[i];
+        }
 #endif
     } else {
         return error(CODE_INVALID_ARGS, "SN76489AN requires either shift_reg or outputs");
@@ -289,7 +371,7 @@ void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
         return;
     }
 
-    uint32_t n = div_u32u32(div_u32u32(self->clock_freq, freq), 32);
+    uint32_t n = div_u32(div_u32(self->clock_freq, freq), 32);
 
     if (n > MAX_FREQ_N) {
         raise_error_msgf("freq n must be less than %i", MAX_FREQ_N);

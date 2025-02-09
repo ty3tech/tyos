@@ -55,10 +55,26 @@ ticks_t hal_get_ticks() {
     return time_us_64();
 }
 
-void hal_sleep(ticks_t ticks) {
+void hal_sleep_ticks(ticks_t ticks) {
     // busy_wait_us(ticks);
     // sleep_ms(ticks / 1000);
     sleep_us(ticks);
+}
+
+void hal_sleep_ms(uint32_t ms) {
+    sleep_ms(ms);
+}
+
+void hal_wait_ticks(ticks_t ticks) {
+    busy_wait_us(ticks);
+}
+
+void hal_sleep_until(time_measure_t measurement, ticks_t ticks) {
+    if (measurement == TIME_MEASURE_ABSOLUTE) {
+        sleep_until(ticks);
+    } else {
+        sleep_us(make_timeout_time_us(ticks));
+    }
 }
 
 bool wait_for_stream_op(stream_t *stream, char *op_name, void *inst, bool (*op)(void *inst)) {
@@ -92,7 +108,7 @@ static void __hw_alarm_callback(uint alarm_id) {
     ticks_t repeat = alarm->callback(alarm);
 
     if (repeat > 0) {
-        try(hal_async_alarm_set(alarm, repeat));
+        try(hal_async_alarm_set(alarm, repeat, TIME_MEASURE_RELATIVE));
         // absolute_time_t abs = make_timeout_time_us(repeat);
         // hardware_alarm_set_target(alarm_id, abs);
     } else {
@@ -125,7 +141,7 @@ code_t hal_async_alarm_set(async_alarm_t *alarm, ticks_t start, time_measure_t t
         if (has_flags(alarm->flags, ASYNC_ALARM_ALLOW_PAST_TIME)) {
             ticks_t repeat = alarm->callback(alarm);
             if (repeat > 0) {
-                return hal_async_alarm_set(alarm, repeat);
+                return hal_async_alarm_set(alarm, repeat, TIME_MEASURE_RELATIVE);
             } else {
                 // TODO: remove from hashtable?
             }
@@ -135,7 +151,7 @@ code_t hal_async_alarm_set(async_alarm_t *alarm, ticks_t start, time_measure_t t
             int start = start > 100 ? start : 100;
             
             do {
-                result = hal_async_alarm_set(alarm, start);
+                result = hal_async_alarm_set(alarm, start, TIME_MEASURE_RELATIVE);
                 start *= 2;
             } while (result == CODE_TIMING_ERROR && start < 10000);
             
@@ -199,8 +215,5 @@ void hal_async_alarm_dispose(async_alarm_t *alarm) {
     }
 }
 
-void hal_wait_ticks(ticks_t ticks) {
-    busy_wait_us(ticks);
-}
 
 #endif

@@ -47,6 +47,8 @@ bool uart_can_write(uart_t *self) {
     return hal_uart_can_write(self);
 }
 
+#if OS_CAPS(IO_IRQ)
+
 bool uart_irq_enable(uart_t *self, bool enable_tx, bool enable_rx) {
     set_flags(self->irq->flags, IRQ_FLAG_TX, enable_tx);
     set_flags(self->irq->flags, IRQ_FLAG_RX, enable_rx);
@@ -57,5 +59,7 @@ bool uart_irq_enable(uart_t *self, bool enable_tx, bool enable_rx) {
         return irq_disable(self->irq);
     }
 }
+
+#endif
 
 #endif

@@ -132,7 +132,7 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
 
 #if HAL_CAPS(SPI)
 static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params_t *params) {
-    spi_t *spi = (spi_t *)self->impl;
+    spi_bus_t *spi = (spi_bus_t *)self->impl;
 
     self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
     // io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO);
@@ -153,11 +153,11 @@ static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params
     spi->config.baudrate = self->driver->max_speed_hz;
     spi->config.phase = SPI_PHASE_0;
     spi->config.polarity = SPI_POLARITY_0;
-    spi_configure(spi);
+    spi_bus_configure(spi);
 }
 
 static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params_t *params) {
-    // spi_t *spi = (spi_t *)self->impl;
+    // spi_bus_t *spi = (spi_bus_t *)self->impl;
 
     self->pins[DBUS_PINS_SPI4_DC] = params->pins[DBUS_PINS_SPI4_DC];
     // io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO);
@@ -227,7 +227,7 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
 #if HAL_CAPS(SPI)
         if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
             self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-            spi_t *spi = (spi_t *)self->impl;
+            spi_bus_t *spi = (spi_bus_t *)self->impl;
             spi->cs->value.set(spi->cs, selected ? self->driver->cs_mode : !self->driver->cs_mode);
             return CODE_SUCCESS;
         }
@@ -271,7 +271,7 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
 #if HAL_CAPS(SPI)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_t *spi = (spi_t *)self->impl;
+        spi_bus_t *spi = (spi_bus_t *)self->impl;
         __display_bus_select(self, true);
         spi->stream.write(&spi->stream, data, len);
         __display_bus_select(self, false);

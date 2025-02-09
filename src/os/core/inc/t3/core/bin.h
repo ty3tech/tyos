@@ -49,6 +49,42 @@ typedef struct {
     bin_reader_t reader;
 } ring_buffer_t;
 
+typedef enum {
+    BIN_INIT_NONE,
+    BIN_INIT_ALLOC_SIZE,
+    BIN_INIT_ALLOC_LEN,
+    BIN_INIT_ALLOC_DATA,
+    BIN_INIT_PTR,
+    BIN_INIT_BUF,
+    BIN_INIT_DATA,
+} bin_init_type_t;
+
+typedef struct {
+    bin_init_type_t type;
+    union {
+        len_t alloc_size;
+        struct {
+            len_t size;
+            len_t count;
+        } alloc_len;
+        struct {
+            datatype_t datatype;
+            len_t len;
+            len_t size_hint;
+        } alloc_data;
+        struct {
+            void *pdata;
+            len_t size;
+        } ptr;
+        ibuf_t *buf;
+        struct {
+            void *pdata;
+            datatype_t datatype;
+            len_t len;
+        } data;
+    };
+} bin_init_t;
+
 
 extern ibuf_t *ibuf_alloc(len_t len, datatype_t datatype);
 ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd);
@@ -123,8 +159,8 @@ void bin_stream_init_from_rbuf(stream_t *stream, ring_buffer_t *rbuf);
 code_t bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, ibuf_t *write_or_null_buf, databounds_behavior_t bounds_behavior);
 void bin_stream_dispose(stream_t *stream, bool keep_stream);
 
-ring_buffer_t *ring_buffer_create(len_t size, ibuf_t *buf);
-void ring_buffer_init(ring_buffer_t *self, len_t size, ibuf_t *buf);
+ring_buffer_t *ring_buffer_create(bin_init_t *init);
+void ring_buffer_init(ring_buffer_t *self, bin_init_t *init);
 bool ring_buffer_can_read(ring_buffer_t *self);
 code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len);
 code_t ring_buffer_write_byte(ring_buffer_t *self, void *value);

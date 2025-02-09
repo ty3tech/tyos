@@ -3,6 +3,14 @@
 #include "pico/float.h"
 #include "hardware/divider.h"
 
+
+
+#if HAL_CAPS(DIVIDER)
+
+uint32_t hal_div_u32u32(uint32_t a, uint32_t b) {
+    return div_u32u32(a, b);
+}
+
 divmodf_result_t hal_divmodf(float a, float b) {
     divmodf_result_t result;
     result.remainder = remquof(a, b, &result.quotient);
@@ -18,3 +26,5 @@ extern divmodu32_result_t hal_divmodu32(unsigned int a, unsigned int b) {
         .remainder = result >> 32
     };
 }
+
+#endif

@@ -3,23 +3,35 @@ beginsection("PORTS_RP2")
 t3_find_var(PICO_BOARD)
 
 log("initializing pico SDK")
-pico_sdk_init()
 
 t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/lib)
 t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/src)
 
-# TODO: scan all dirs looking for .pio files and compile them here
-if ("${HAL_TARGET}" STREQUAL "rp2")
-    log("generating PIO header for snx4595")
-    pico_generate_pio_header(t3_ic ${T3_SRC_PATH}/os/ic/io/snx4595.pio)
-endif()
 
-function(rp2_config_exe exe_target)
+function(rp2_post_config_exe exe_target)
     log("Configuring ${exe_target} for RP2, setting linker script to memmap_gtrpal.ld")
     pico_set_linker_script(${exe_target} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/memmap_gtrpal.ld)
 endfunction()
 
-function(p2_build_exe target)
+macro (rp2_post_config_exe)
+    # if configured for single bin output, these need to be called AFTER
+    # the main target is created as they try to attach properties to the target
+    pico_enable_stdio_usb(${HAL_LIB_NAME} 0)
+    pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
+
+    # TODO: scan all dirs looking for .pio files and compile them here
+    if ("${HAL_TARGET}" STREQUAL "rp2")
+        log("generating PIO header for snx4595")
+        if (${T3_SEPARATE_LIBS})
+            pico_generate_pio_header(t3_ic ${T3_SRC_PATH}/os/ic/io/snx4595.pio)
+        else()
+            pico_generate_pio_header(${HAL_LIB_NAME} ${T3_SRC_PATH}/os/ic/io/snx4595.pio)
+        endif()
+    endif()
+endmacro()
+
+function(rp2_build_exe target)
+    beginsection("RP2_BUILD_EXE")
     # set file names
     set(elf_file ${target}.elf)
     set(hex_file ${target}.hex)
@@ -102,10 +114,11 @@ function(p2_build_exe target)
         COMMAND arm-none-eabi-size ${elf_file} > size.txt
     )
 
-    add_custom_command(TARGET gtrpal POST_BUILD
-        COMMAND python3 ${T3_TOOLS_PATH}/py/post_build.py
-        COMMENT "RUNNING POST_BUILD SCRIPT"
-    )
+    # this is handled by the post_build script
+    # add_custom_command(TARGET gtrpal POST_BUILD
+    #     COMMAND python3 ${T3_TOOLS_PATH}/py/post_build.py
+    #     COMMENT "RUNNING POST_BUILD SCRIPT"
+    # )
 
     # clean
     # get_directory_property(clean_files ADDITIONAL_MAKE_CLEAN_FILES)
@@ -134,7 +147,7 @@ function(p2_build_exe target)
     #     DEPENDS ${eeprom_image}
     #     COMMENT "Uploading ${eeprom_image} to ${AVR_MCU} using ${AVR_PROGRAMMER}"
     # )
-
+    endsection()
 endfunction()
 
 endsection()

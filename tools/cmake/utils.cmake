@@ -1,3 +1,5 @@
+if (NOT TARGET _t3_utils)
+    add_custom_target(_t3_utils)
 
 set(SECTION_STACK_DEPTH 0)
 set(SPACER_SIZE "    ")
@@ -33,8 +35,19 @@ function(set_log_tag tag)
     set(ENV{LOG_TAG} ${tag})
 endfunction()
 
+function(info msg)
+    if (NOT DEFINED ENV{LOG_TAG})
+        set_log_tag("T3")
+    endif()
+
+    string(CONCAT __msg "${SPACER}>>== INFO($ENV{LOG_TAG}) ==<< " ${msg})
+
+    message(${__msg})
+    unset(__msg)
+endfunction()
+
 function(warn msg)
-if (NOT DEFINED ENV{LOG_TAG})
+    if (NOT DEFINED ENV{LOG_TAG})
         set_log_tag("T3")
     endif()
 
@@ -533,6 +546,8 @@ macro(t3_parse_outs set_parent_scope options single_value multi_value defaults)
 
     set(_next_def "")
     set(_cur_var "")
+    set(_cur_index 0)
+    list(LENGTH _defaults _def_count)
 
     # use the defaults first to explicitely set the values
     foreach (def ${_defaults})
@@ -540,15 +555,29 @@ macro(t3_parse_outs set_parent_scope options single_value multi_value defaults)
         # and if none are present, then see if we have a value to set
         if (def IN_LIST _options)
             # set options to true if they're in the defaults
-            # UNLESS the variable is already set
+            # UNLESS the next default value is a boolean, then use it
+            # OR the variable is already set
+            set(out_val TRUE)
+            math(EXPR _next_index "${_cur_index} + 1")
+            if (${_def_count} GREATER ${_next_index})
+                # check if there is a next default value, and if so
+                # is it a boolean? if so, use it as the flag value
+                list(GET _defaults ${_next_index} def_val)
+                if ("${def_val}" STREQUAL "TRUE" OR "${def_val}" STREQUAL "FALSE")
+                    set(out_val ${def_val})
+                endif()
+            endif()
+
             if (${set_parent_scope})
-                if (NOT DEFINED PARENT_SCOPE_${def} NOT DEFINED PARENT_SCOPE_OUT_${def})
-                    set(OUT_${def} TRUE PARENT_SCOPE)
+                if (DEFINED PARENT_SCOPE_${def} OR DEFINED PARENT_SCOPE_OUT_${def})
+                    # log("variable ${def} is being OVERWRITTEN in parent scope")
                 endif()
+                set(OUT_${def} ${out_val} PARENT_SCOPE)
             else()
-                if (NOT DEFINED ${def} AND NOT DEFINED OUT_${def})
-                    set(OUT_${def} TRUE)
+                if (DEFINED ${def} OR DEFINED OUT_${def})
+                    # log("variable ${def} is being OVERWRITTEN")
                 endif()
+                set(OUT_${def} ${out_val})
             endif()
         elseif(def IN_LIST _single_value)
             set(_next_def "single")
@@ -576,6 +605,8 @@ macro(t3_parse_outs set_parent_scope options single_value multi_value defaults)
             set(_next_def "")
             set(_cur_var "")
         endif()
+
+        math(EXPR _cur_index "${_cur_index} + 1")
     endforeach()
 
     # nested utility function to find a variable
@@ -709,7 +740,7 @@ function(pack var_name)
 endfunction()
 
 
-function(unpack var_name)
+function(unpack var_name packed_args)
     if (${ARGC} GREATER 1)
         # value is provided separately
         string(REPLACE " " "" ${var_name} "${${ARGV1}}")
@@ -718,11 +749,15 @@ function(unpack var_name)
         string(REPLACE " " "" ${var_name} "${${var_name}}")
     endif()
 
-    # string(REPLACE " " "" ${var_name} ${${var_name}})
-    string(REPLACE "\n" "" ${var_name} "${${var_name}}")
-    string(REPLACE "," ";" ${var_name} "${${var_name}}")
-    # message("UNPACKED ${${var_name}}")
-    return(PROPAGATE ${var_name})
+    string(REPLACE "," " " packed_args "${packed_args}")
+    separate_arguments(unpacked_args NATIVE_COMMAND "${packed_args}")
+    set(${var_name} ${unpacked_args} PARENT_SCOPE)
+
+    # # string(REPLACE " " "" ${var_name} ${${var_name}})
+    # string(REPLACE "\n" "" ${var_name} "${${var_name}}")
+    # string(REPLACE "," ";" ${var_name} "${${var_name}}")
+    # # message("UNPACKED ${${var_name}}")
+    # return(PROPAGATE ${var_name})
 endfunction()
 
 macro(invoke_failure)
@@ -942,22 +977,60 @@ macro(py_cmd cmd_name)
     execute_process(
         COMMAND ${T3_PY_BIN_PATH} ${T3_PY_TOOLS_PATH}/cmd.py ${cmd_name} ${ARGN}
         WORKING_DIRECTORY "${T3_PY_TOOLS_PATH}"
-        OUTPUT_VARIABLE result
-        RESULT_VARIABLE ret
+        OUTPUT_VARIABLE output
+        RESULT_VARIABLE result
+        RESULTS_VARIABLE results
         ERROR_VARIABLE err)
 
-    log("python cmd finished.")
+    log("py_cmd ${cmd_name} finished.")
 
-    if (DEFINED result)
-        foreach (line ${result})
+    if (DEFINED output)
+        log("py_cmd ${cmd_name} output:")
+        foreach (line ${output})
             log(${line})
         endforeach()
+    else()
+        log("py_cmd ${cmd_name} finished with no output.")
     endif()
     
-    if ((DEFINED ret AND NOT ${ret} EQUAL 0) OR (DEFINED err AND NOT "${err}" STREQUAL ""))
-        default_value(ret "[?]")
+    if ((DEFINED result AND NOT ${result} EQUAL 0) OR (DEFINED err AND NOT "${err}" STREQUAL ""))
+        default_value(result "[?]")
         default_value(err "(no error msg)")
-        error("python script failed with return code: ${ret}\nerror details:\n${err}")
+        error("python script failed with return code: ${result}\nerror details:\n${err}")
+    endif()
+endmacro()
+
+macro(py_cli cmd_name)
+    set(ENV{T3_PY_VENV_PATH} ${T3_PY_VENV_PATH})
+
+    log("running py cmd: ${cmd_name}")
+    log("    cmd: ${cmd_name}")
+    log("    cwd:    ${T3_PY_TOOLS_PATH}")
+    log("    args:   ${ARGN}")
+
+    execute_process(
+        COMMAND ${T3_TOOLS_PATH}/sh/py_cmd.sh ${cmd_name} ${ARGN}
+        WORKING_DIRECTORY "${T3_PY_TOOLS_PATH}"
+        OUTPUT_VARIABLE output
+        RESULT_VARIABLE result
+        RESULTS_VARIABLE results
+        ERROR_VARIABLE err)
+
+    log("py_cmd ${cmd_name} finished.")
+
+    if (DEFINED output)
+        log("py_cmd ${cmd_name} output:")
+        foreach (line ${output})
+            log(${line})
+        endforeach()
+    else()
+        log("py_cmd ${cmd_name} finished with no output.")
+    endif()
+    
+    if ((DEFINED result AND NOT ${result} EQUAL 0) OR (DEFINED err AND NOT "${err}" STREQUAL ""))
+        default_value(result "[?]")
+        default_value(err "(no error msg)")
+        error("python script failed with return code: ${result}\nerror details:\n${err}")
     endif()
 endmacro()
 
@@ -1000,3 +1073,5 @@ macro(run_py)
 endmacro()
 
 endsection()
+
+endif()

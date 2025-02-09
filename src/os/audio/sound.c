@@ -10,9 +10,16 @@ sound_t *sound_create() {
     return sound_init(self);
 }
 
+void noise_sound_init(noise_sound_t *self) {
+    self->volume = 1.0;
+    self->start = 0;
+    self->end = 0;
+    self->impl = NULL;
+}
+
 sound_t *sound_init(sound_t *self) {
     volume_init(&self->volume, 1.0);
-    self->noise.volume = 1.0;
+    noise_sound_init(&self->noise);
     self->note.music_note = NULL;
     self->note.freq_adj = 0;
     self->note.start = 0;
@@ -21,7 +28,7 @@ sound_t *sound_init(sound_t *self) {
     self->tone.freq = 0;
     self->tone.volume = 0;
     self->tone.start = 0;
-    self->is_active = noise_sound_is_active;
+    self->is_active = sound_is_active;
 
     return self;
 }
@@ -51,6 +58,12 @@ float note_sound_freq(note_sound_t *note_sound) {
 
 bool noise_sound_is_active(noise_sound_t *noise) {
     return noise->volume > 0;
+}
+
+bool sound_is_active(sound_t *self) {
+    return note_sound_is_active(&self->note) || 
+        tone_sound_is_active(&self->tone) || 
+        noise_sound_is_active(&self->noise);
 }
 
 bool sound_has_freq(sound_t *self) {

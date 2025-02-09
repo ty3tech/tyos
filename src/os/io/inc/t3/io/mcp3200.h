@@ -36,14 +36,14 @@ typedef enum {
 
 typedef struct {
     // TODO: differential mode
-    spi_t* spi;
+    spi_bus_t* spi;
     mcp3200_channels_t channels;
     uint8_t buf[MCP3200_BUFFER_SIZE];
 } mcp3200_t;
 
 #if HAL_CAPS(SPI)
-mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi);
-mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_t *spi);
+mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_bus_t *spi);
+mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_bus_t *spi);
 mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, baudrate_t baudrate);
 mcp3200_t *mcp3200_init(mcp3200_t *self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, baudrate_t baudrate);
 float mcp3200_read_singlef(mcp3200_t *self, uint8_t channel);

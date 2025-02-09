@@ -1,7 +1,12 @@
 #include "t3/esp32/core.h"
 #include "t3/io/spi.h"
+#include "t3/core/bin.h"
 #include "driver/spi_master.h"
 #include "driver/gpio.h"
+
+
+#define SPI_STREAM_BUF_SIZE 64
+#define SPI_DEF_TIMEOUT_MS 2000
 
 
 void hal_spi_default_config(spi_config_t *config) {
@@ -13,7 +18,7 @@ void hal_spi_default_config(spi_config_t *config) {
     config->polarity = SPI_POLARITY_0;
 }
 
-code_t hal_spi_init(spi_t *self) {
+code_t hal_spi_init(spi_bus_t *self) {
     spi_bus_config_t cfg = {
         .miso_io_num = self->miso == NULL ? -1 : self->miso->pin_num,
         .mosi_io_num = self->mosi == NULL ? -1 : self->mosi->pin_num,
@@ -26,15 +31,51 @@ code_t hal_spi_init(spi_t *self) {
     };
 
     esp_err_t err = spi_bus_initialize(SPI2_HOST, &cfg, SPI_DMA_DISABLED);
-}
 
-code_t hal_spi_default_pins(spi_t *self) {
+    self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
+    self->stream.cfg.timeout = time_convert(SPI_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
+    self->stream.impl = self;
     
+    self->stream.input = bytes_alloc(SPI_STREAM_BUF_SIZE);
+    self->stream.output = bytes_alloc(SPI_STREAM_BUF_SIZE);
+    self->stream.read_byte = &__spi_stream_read_byte;
+    self->stream.write_byte = &__spi_stream_write_byte;
+    self->stream.read = &__spi_stream_read;
+    self->stream.write = &__spi_stream_write;
+
+    bin_init_t bin_init = {
+        .type = BIN_INIT_ALLOC_SIZE,
+        .alloc_size = SPI_STREAM_BUF_SIZE
+    };
+    ring_buffer_t rbuf = ring_buffer_create(&bin_init);
+    self->stream.input = rbuf;
+    self->stream.output = rbuf;
 }
 
-code_t hal_spi_activate(spi_t *self);
+bool hal_spi_is_reserved(inst_num_t inst_num) {
+    // • SPI0 used by ESP32-S3’s GDMA controller and cache to access in-package or off-package flash/PSRAM
+    // • SPI1 used by the CPU to access in-package or off-package flash/PSRAM
+    // • SPI2 is a general purpose SPI controller with access to a DMA channel allocated by the GDMA controller
+    // • SPI3 is a general purpose SPI controller with access to a DMA channel allocated by the GDMA controller
+    return inst_num < 2;
+}
+
+code_t hal_spi_default_pins(spi_bus_t *self) {
+    gpio_config_t cfg = {
+        
+    };
+
+    if (HAL_SPI_IS_IO_MUX(self->inst_num)) {
+
+    } else {
+    }
+
+    gpio_iomux_in()
+}
+
+code_t hal_spi_activate(spi_bus_t *self);
 // TODO: update these (and UART/I2C/etc) to use byte_t instead of buf/len, or eliminate and only use stream? maybe move these to non-hal io layer?
-int hal_spi_read_write(spi_t *self, byte_t *read_buf, byte_t *write_buf, size_t len);
-int hal_spi_write(spi_t *self, byte_t *buf, size_t len);
-code_t hal_spi_configure(spi_t *self); // necessary?
-code_t hal_spi_deinit(spi_t *self);
+int hal_spi_read_write(spi_bus_t *self, byte_t *read_buf, byte_t *write_buf, size_t len);
+int hal_spi_write(spi_bus_t *self, byte_t *buf, size_t len);
+code_t hal_spi_configure(spi_bus_t *self); // necessary?
+code_t hal_spi_deinit(spi_bus_t *self);

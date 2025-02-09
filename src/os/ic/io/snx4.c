@@ -8,18 +8,48 @@
 #if OS_CAPS(IC_SNx4)
 
 
-snx4_gpio_t *snx4_gpio_create(gpio_ctrl_t *self, struct __snx4165 *snx4165, struct __snx4595 *snx4595, io_pin_t *pins) {
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+snx4_gpio_t *snx4_gpio_create(struct __snx4165 *snx4165, struct __snx4595 *snx4595, io_pin_t *pins) {
     snx4_gpio_t *snx4 = mem->alloc0(sizeof(snx4_gpio_t));
     snx4->snx4165 = snx4165;
     snx4->snx4595 = snx4595;
-    snx4_gpio_init(snx4, pins);
+    snx4_gpio_init(snx4, snx4165, snx4595, pins);
     return snx4;
 }
+#elif OS_CAPS(IC_SNx4595)
+snx4_gpio_t *snx4_gpio_create(struct __snx4595 *snx4595, io_pin_t *pins) {
+    snx4_gpio_t *snx4 = mem->alloc0(sizeof(snx4_gpio_t));
+    snx4->snx4595 = snx4595;
+    snx4_gpio_init(snx4, snx4595, pins);
+    return snx4;
+}
+#elif OS_CAPS(IC_SNx4165)
+snx4_gpio_t *snx4_gpio_create(struct __snx4165 *snx4165, io_pin_t *pins) {
+    snx4_gpio_t *snx4 = mem->alloc0(sizeof(snx4_gpio_t));
+    snx4->snx4165 = snx4165;
+    snx4_gpio_init(snx4, snx4165, pins);
+    return snx4;
+}
+#endif
 
-code_t snx4_gpio_init(snx4_gpio_t *snx4, io_pin_t *pins) {
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, struct __snx4595 *snx4595, io_pin_t *pins) {
+    snx4->snx4595 = snx4595;
+    snx4->snx4165 = __snx4165;
     inst_num_t pin_cnt = maxu16(
         snx4->snx4165 == NULL ? 0 : snx4->snx4165->chain_length, 
         snx4->snx4595 == NULL ? 0 : snx4->snx4595->chain_length) * SNx4_PIN_CNT;
+#elif OS_CAPS(IC_SNx4595)
+code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4595 *snx4595, io_pin_t *pins) {
+    snx4->snx4595 = snx4595;
+    inst_num_t pin_cnt = snx4->snx4595 == NULL ? 0 : snx4->snx4595->chain_length * SNx4_PIN_CNT;
+#elif OS_CAPS(IC_SNx4165)
+code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, io_pin_t *pins) {
+    snx4->snx4165 = __snx4165;
+    inst_num_t pin_cnt = snx4->snx4165 == NULL ? 0 : snx4->snx4165->chain_length * SNx4_PIN_CNT;
+#else
+    #error "SNx4 requires at least one shift register to be initialized"
+#endif
 
     if (pin_cnt == 0) {
         return CODE_INVALID_ARGS;
@@ -30,22 +60,30 @@ code_t snx4_gpio_init(snx4_gpio_t *snx4, io_pin_t *pins) {
 
     gpio_ctrl_init(&snx4->gpio, pin_cnt, pins);
 
+#if OS_CAPS(IC_SNx4165)
     if (snx4->snx4165 != NULL) {
         snx4->snx4165->snx4 = snx4;
     }
+#endif
+#if OS_CAPS(IC_SNx4595)
     if (snx4->snx4595 != NULL) {
         snx4->snx4595->snx4 = snx4;
     }
+#endif
 
     for (int i = 0; i < pin_cnt; i++) {
-        pins[i].gpio = &snx4->gpio;
-        snx4_pin_init(&pins[i], i, false);
+        snx4->gpio.pins[i].gpio = &snx4->gpio;
+        snx4_pin_init(&snx4->gpio.pins[i], i, false);
+#if OS_CAPS(IC_SNx4165)
         if (i < snx4->snx4165->chain_length * SNx4_PIN_CNT) {
-            snx4165_pin_init(snx4->snx4165, &pins[i], i, false);
+            snx4165_pin_init(snx4->snx4165, &snx4->gpio.pins[i], i, false);
         }
+#endif
+#if OS_CAPS(IC_SNx4595)
         if (i < snx4->snx4595->chain_length * SNx4_PIN_CNT) {
-            snx4595_pin_init(snx4->snx4595, &pins[i], i, false);
+            snx4595_pin_init(snx4->snx4595, &snx4->gpio.pins[i], i, false);
         }
+#endif
     }
 
     return CODE_SUCCESS;

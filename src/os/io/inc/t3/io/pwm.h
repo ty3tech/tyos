@@ -5,7 +5,7 @@
 #include "t3/io/pins.h"
 #include "t3/hal/pwm.h"
 
-#if HAL_CAPS(PWM_OUT)
+#if OS_CAPS(IO_PWM_OUT)
 
 typedef struct {
     pwmout_t *pwmout;

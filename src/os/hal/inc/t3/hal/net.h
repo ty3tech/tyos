@@ -422,6 +422,8 @@ typedef struct _http_conn {
     impl_t impl;
 } http_conn_t;
 
+static char *__translate_rsp_status_code(http_rsp_code_t code);
+
 #endif
 
 
@@ -530,6 +532,7 @@ extern code_t hal_http_server_unreg_route(http_server_t *self, http_server_route
 extern code_t hal_http_server_update(http_server_t *self);
 extern code_t hal_http_server_stop(http_server_t *self);
 extern code_t hal_http_server_dispose(http_server_t *self);
+
+
 #endif
 
-static char *__translate_rsp_status_code(http_rsp_code_t code);

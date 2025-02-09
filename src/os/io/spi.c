@@ -7,8 +7,9 @@
 #define IO_SPI_NO_INSTANCE 0xff
 
 
+
+/********* SPI_CONFIG *********/
 WEAK void hal_spi_default_config(spi_config_t *config) {
-    config->mode = SPI_MODE_MASTER;
     config->baudrate = SPI_DEF_BAUDRATE;
     config->bitorder = BIT_ORDER_MSB;
     config->data_bits = SERIAL_DATABITS_8;
@@ -21,74 +22,113 @@ void spi_default_config(spi_config_t *config) {
 }
 
 void spi_validate_config(spi_config_t *config) {
-    if (config->mode > SPI_MODE_SLAVE || 
-        config->baudrate < SPI_MIN_BAUDRATE || 
+    if (config->baudrate < SPI_MIN_BAUDRATE || 
         config->bitorder > BIT_ORDER_MSB || 
         config->data_bits < 5 || config->data_bits > 9 ||
         config->polarity > SPI_POLARITY_1 || 
         config->phase > SPI_PHASE_1) {
             spi_default_config(config);
-        }
+    }
 }
 
-//**** BUS FUNCTIONS ****//
-spi_t *spi_create(io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
-    spi_t *self = mem->alloc(sizeof(spi_t)); 
-    spi_default_config(&self->config);
-    spi_activate(self, sck, mosi, miso, cs);
-    return self;
-}
 
-static void __spi_reset(spi_t *self) {
+
+
+/********* SPI_BUS *********/
+static void __spi_reset(spi_bus_t *self) {
     self->sck = NULL;
     self->mosi = NULL;
     self->miso = NULL;
-    self->cs = NULL;
     self->impl = NULL;
     self->irq = NULL;
     self->inst_num = IO_SPI_NO_INSTANCE;
     self->actual_baudrate = 0;
-    spi_default_config(&self->config);
     stream_init(&self->stream);
 }
 
-void spi_init_inst(spi_t *self, inst_num_t inst_num) {
+code_t spi_bus_init(spi_bus_t *self, inst_num_t inst_num) {
     __spi_reset(self);
     self->inst_num = inst_num;
-    hal_spi_init(self);
+
+    arraylist_create_args_t cfg = ARRAYLIST_CREATE_ARGS_DEF();
+    debug_name_setf(&cfg, "spi%i_slaves", inst_num);
+    cfg.item_type.size_hint = sizeof(spi_slave_t);
+    cfg.item_type.datatype = DATATYPE_OBJECT;
+    arraylist_init(&self->slaves, &cfg);
+    
+    return hal_spi_init(self);
 }
 
-void spi_activate_default(spi_t *self) {
-    hal_spi_default_pins(self);
-    hal_spi_activate(self);
+code_t spi_bus_activate_default(spi_bus_t *self) {
+    try_fail(hal_spi_default_pins(self));
+    try_fail(hal_spi_activate(self));
+    return CODE_SUCCESS;
 }
 
-code_t spi_activate(spi_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs) {
+code_t spi_bus_activate_master(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso) {
+    self->
+}
+
+code_t spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso) {
     self->sck = sck;
     self->mosi = mosi;
     self->miso = miso;
-    self->cs = cs;
 
     return hal_spi_activate(self);
 }
 
-void spi_configure(spi_t *self) {
-    // TODO: maybe this should take in parameters so that the spi_t.config can always represent current,
-    // and be compared agains the changes to skip unnecessary reconfigurations. maybe add an "UNKNOWN" value to the config enums?
-    hal_spi_configure(self);
+code_t spi_bus_add_slave(spi_bus_t *self, spi_slave_t *slave) {
+    return arraylist_add(&self->slaves, slave);
 }
 
-int spi_read_write(spi_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len) {
+code_t spi_bus_configure(spi_bus_t *self) {
+    // TODO: maybe this should take in parameters so that the spi_bus_t.config can always represent current,
+    // and be compared agains the changes to skip unnecessary reconfigurations. maybe add an "UNKNOWN" value to the config enums?
+    return hal_spi_configure(self);
+}
+
+int spi_bus_read_write(spi_bus_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len) {
     return hal_spi_read_write(self->impl, read_buf, write_buf, len);
 }
 
-int spi_write(spi_t *self, uint8_t *buf, size_t len) {
+int spi_bus_write(spi_bus_t *self, uint8_t *buf, size_t len) {
     return hal_spi_write(self, buf, len);
 
 }
 
-void spi_dispose(spi_t *self) {
+void spi_bus_dispose(spi_bus_t *self) {
     hal_spi_deinit(self);
 }
+
+
+
+
+/********* SPI_MASTER *********/
+void spi_master_init(spi_master_t *self, spi_bus_t *bus) {
+    self->bus = bus;
+    self->device.mode = SPI_MODE_MASTER;
+    self->device.master = self;
+    debug_name_ref_set(&self->device, self);
+    bus->master = self;
+}
+
+
+
+
+/********* SPI_SLAVE *********/
+void spi_slave_init(spi_slave_t *self, spi_bus_t *bus, io_pin_t *cs, spi_config_t *cfg) {
+    self->bus = bus;
+    self->cs = cs;
+    if (cfg != NULL) {
+        self->config = *cfg;
+    } else {
+        spi_default_config(&self->config);
+    }
+    self->device.mode = SPI_MODE_SLAVE;
+    self->device.slave = self;
+    debug_name_ref_set(&self->device, self); 
+    spi_default_config(&self->config);
+}
+
 
 #endif

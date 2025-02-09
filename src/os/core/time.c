@@ -96,25 +96,68 @@ void ptime_convert(ptime_t *from, ptime_t *to) {
 
 
 //**** SLEEP DELAY FUNCTIONS ****//
-void sleep_ticks(ticks_t ticks) {
-    hal_sleep(ticks);
+WEAK void hal_sleep_sec(time_base_t seconds) {
+    hal_sleep_ticks(time_convert(seconds, TIME_PREC_S, TIME_PREC_TICKS));
+}
+WEAK void hal_sleep_ms(uint32_t ms) {
+    hal_sleep_ticks(time_convert(ms, TIME_PREC_MS, TIME_PREC_TICKS));
+}
+WEAK void hal_sleep_us(uint64_t us) {
+    hal_sleep_ticks(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
+}
+WEAK void hal_wait_ticks(ticks_t ticks) {
+    for (ticks_t start = get_ticks(); get_ticks() - start < ticks; ) {
+        nop();
+    }
+}
+WEAK void hal_sleep_ticks(ticks_t ticks) {
+    hal_wait_ticks(ticks);
+}
+WEAK void hal_sleep_until(time_measure_t measurement, ticks_t ticks) {
+    if (measurement == TIME_MEASURE_ABSOLUTE) {
+        hal_sleep_ticks(ticks - get_ticks());
+    } else {
+        hal_sleep_ticks(ticks);
+    }
 }
 
-void sleep_time(time_base_t time, time_prec_t prec) {
-    hal_sleep(time_convert(time, prec, TIME_PREC_TICKS));
+WEAK void sleep_sec(time_base_t seconds) {
+    hal_sleep_sec(seconds);
 }
 
-#if !CFG_PORT_IMPL_SLEEP_MS
-void sleep_ms(len_t ms) {
-    hal_sleep(time_convert(ms, TIME_PREC_MS, TIME_PREC_TICKS));
+WEAK void sleep_ticks(ticks_t ticks) {
+    hal_sleep_ticks(ticks);
 }
-#endif
 
-#if !CFG_PORT_IMPL_SLEEP_US
-void sleep_us(len_t us) {
-    hal_sleep(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
+WEAK void sleep_time(time_base_t time, time_prec_t prec) {
+    hal_sleep_ticks(time_convert(time, prec, TIME_PREC_TICKS));
 }
-#endif
+
+WEAK void sleep_ms(len_t ms) {
+    hal_sleep_ms(ms);
+}
+
+WEAK void sleep_us(len_t us) {
+    hal_sleep_ticks(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
+}
+
+WEAK void sleep_until(time_measure_t measurement, ticks_t ticks) {
+    hal_sleep_until(measurement, ticks);
+}
+
+
+
+// #if !CFG_PORT_IMPL_SLEEP_MS
+// void sleep_ms(len_t ms) {
+//     hal_sleep_ticks(time_convert(ms, TIME_PREC_MS, TIME_PREC_TICKS));
+// }
+// #endif
+
+// #if !CFG_PORT_IMPL_SLEEP_US
+// void sleep_us(len_t us) {
+//     hal_sleep_ticks(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
+// }
+// #endif
 
 
 

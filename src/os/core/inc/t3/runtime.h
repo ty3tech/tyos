@@ -23,11 +23,11 @@ typedef struct {
 #endif
 
 
-typedef struct {
+typedef struct __type_info {
     const char *name;
     datatype_t datatype;
     len_t size_hint;
-    type_info_t *member_info;
+    struct __type_info *member_info;
 } type_info_t;
 
 // TODO: reflection-like api?

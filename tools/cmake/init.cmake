@@ -23,33 +23,35 @@ if (NOT DEFINED CMAKE_MAKE_PROGRAM)
 endif()
 
 t3_find_var(HAL_BOARD)
-t3_find_var(HAL_TARGET)
 
 if (NOT DEFINED HAL_BOARD)
     error("HAL_BOARD not specified!")
 endif()
 
-string(SUBSTRING "${HAL_BOARD}" 0 3 HAL_TARGET)
-
+if (NOT DEFINED HAL_TARGET)
+    string(SUBSTRING "${HAL_BOARD}" 0 3 HAL_TARGET)
+endif()
 
 if ("${HAL_TARGET}" STREQUAL "stm")
     # TODO: add detection for stm8 vs stm32?
     set(T3_PORT_NAME stm32)
-    include(${T3_CMAKE_PATH}/stm32/stm32_init.cmake)
-    stm_select_board(${HAL_BOARD})
-    t3_init_toolchain()
+    # include(${T3_CMAKE_PATH}/stm32/stm32_init.cmake)
+    # stm_select_board(${HAL_BOARD})
+    # t3_init_toolchain()
 elseif("${HAL_TARGET}" STREQUAL "rp2")
     set(T3_PORT_NAME rp2)
     # include(${T3_CMAKE_PATH}/rp2/rp2_init.cmake)
 elseif("${HAL_TARGET}" STREQUAL "avr")
     set(T3_PORT_NAME avr)
-elseif("${HAL_TARGET}" STREQUAL "esp")
+elseif("${HAL_TARGET}" STREQUAL "esp" OR "${HAL_TARGET}" STREQUAL "esp32")
     set(T3_PORT_NAME esp32)
 else()
     error("unknown or undefined platform: ${HAL_TARGET}")
 endif()
 
 if(DEFINED T3_PORT_NAME)
+    string(TOUPPER ${T3_PORT_NAME} T3_PORT_NAME_UPPER)
+    t3_add_defs("__${T3_PORT_NAME_UPPER}__")
     set(T3_PORT_PATH ${T3_PORTS_PATH}/${T3_PORT_NAME})
 
     var(T3_PORT_NAME)
@@ -62,6 +64,21 @@ if(DEFINED T3_PORT_NAME)
     endif()
 else()
     error("T3_PORT_NAME not defined!")
+endif()
+
+
+if (NOT DEFINED HAL_LIB_NAME)
+    if (${T3_SEPARATE_LIBS})
+        # port lib will live on it's own
+        var(HAL_LIB_NAME t3_${T3_PORT_NAME})
+        log("HAL_LIB_NAME set to ${T3_PORT_NAME}")
+    else()
+        # port lib will be combined with the exe
+        var(HAL_LIB_NAME ${T3_EXE_LIB_NAME})
+        log("HAL_LIB_NAME set to ${T3_EXE_LIB_NAME}")
+    endif()
+else()
+    log("HAL_LIB_NAME already set to ${HAL_LIB_NAME}")
 endif()
 
 

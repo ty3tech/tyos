@@ -2,6 +2,9 @@
 
 #include "t3/rp2/core.h"
 #include "t3/hal/adc.h"
+
+#if HAL_CAPS(ADC)
+
 #include "hardware/adc.h"
 
 #define ADC_BASE_CLOCK 48000000
@@ -14,4 +17,7 @@
 #define ADC_CONVERT (ADC_MAX / (ADC_RANGE - 1))
 
 
+void rp2_adc_init();
 void rp2_adc_fifo_dma_enable();
+
+#endif

@@ -213,11 +213,13 @@ int diff32(int a, int b) {
 // }
 
 
-#if !HAL_CAPS(DIVIDER)
-uint32_t div_u32u32(uint32_t a, uint32_t b) {
+uint32_t div_u32(uint32_t a, uint32_t b) {
+#if HAL_CAPS(DIVIDER)
+    return hal_div_u32u32(a, b);
+#else
     return a / b;
-}
 #endif
+}
 
 divmodf_result_t divmodf(float a, float b) {
 #if HAL_CAPS(DIVIDER)

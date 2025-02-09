@@ -43,7 +43,7 @@ typedef struct __board {
 #endif
 #if OS_CAPS(IO_SPI)
     inst_num_t spi_bus_cnt;
-    spi_t spi[BOARD_SPI_COUNT];
+    spi_bus_t spi[BOARD_SPI_COUNT];
 #endif
 #if OS_CAPS(IO_I2C)
     inst_num_t i2c_bus_cnt;

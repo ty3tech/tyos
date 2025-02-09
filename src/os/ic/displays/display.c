@@ -83,7 +83,7 @@ static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *disp
 
 #if CAPS(IO, SPI)
 void display_init_spi4(display_t *self, display_driver_t *driver, 
-    spi_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t params) {
+    spi_bus_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t params) {
     params.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
     params.bus_params.impl = spi;
 

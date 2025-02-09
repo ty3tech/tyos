@@ -14,7 +14,7 @@ code_t disposable(void *impl, void(*dispose)(void *impl)) {
     if (!hashtable_is_initialized(&__disposable_reg)) {
         hashtable_config_t config = HASHTABLE_CONFIG_DEF();
         config.key_type = HASHTABLE_KEY_PTR;
-        config.size_hint = 32;
+        config.init_capacity = 16;
         debug_name_set(&config, "disposable_reg");
         
         hashtable_init(&__disposable_reg, &config);

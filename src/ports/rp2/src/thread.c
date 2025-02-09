@@ -1,5 +1,10 @@
 #include "t3/rp2/core.h"
 #include "t3/hal/cpu.h"
+
+
+
+#if OS_CAPS(SYS_THREAD)
+
 #include "hardware/structs/scb.h"
 #include "hardware/regs/m0plus.h"
 
@@ -270,3 +275,5 @@ void isr_pendsv( void )
         );
     #endif /* if ( configNUMBER_OF_CORES == 1 ) */
 }
+
+#endif

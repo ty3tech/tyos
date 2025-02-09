@@ -12,7 +12,9 @@ static void __channel_init(playback_channel_t *self) {
     self->volume = 1.0;
     self->next = NULL;
     self->prev = NULL;
+#if OS_CAPS(IO_CONTROLS)
     self->volume_ctrl = NULL;
+#endif
     self->plugins = mem->alloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
 
     for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
@@ -28,10 +30,11 @@ static void __channel_update(audio_player_t *player, playback_channel_t *self, s
             }
         }
 
+#if OS_CAPS(IO_CONTROLS)
         if (self->volume_ctrl != NULL) {
             self->volume = (*self->volume_ctrl)(self, self->volume, sound);
         }
-        
+#endif
         sound->volume.mix *= self->volume;
         // sound->note.volume *= self->volume;
         // sound->noise.volume *= self->volume;
@@ -145,7 +148,13 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_sour
 
     self->state = AUDIO_PLAYER_STATE_UNINITIALIZED;
 
-    code_t result = self->audio->init_playback(self, source, clock);
+    code_t result = CODE_SUCCESS;
+
+    if (self->audio != NULL && self->audio->init_playback != NULL) {
+        result = self->audio->init_playback(self, source, clock);
+    } else {
+        result = error(CODE_INVALID_ARGS, "audio_player_init: audio_player->audio->init_playback not set");
+    }
 
     if (!FAILURE) {
         if (self->mixer.channel_count == 0) {
@@ -195,10 +204,17 @@ bool audio_player_update(audio_player_t *self) {
         self->source->update(self->source, self);
         __mixer_update(self, &self->mixer);
         stopwatch_timer_reset(&self->timer);
-        return true;
+
+        if (self->audio != NULL && self->audio->update_playback != NULL) {
+            return self->audio->update_playback(self);
+        } else {
+            return true;
+        }
     } else {
         return false;
     }
+
+    
 }
 
 void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
@@ -208,90 +224,90 @@ void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
 
 
 
-#if OS_CAPS(AUDIO_SN76489)
-#include "t3/audio/sn76489.h"
+// #if OS_CAPS(AUDIO_SN76489)
+// #include "t3/audio/sn76489.h"
 
-//**** SN76489 PLAYER ****//
-sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
-    sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
-    return sn76489_player_init(self, hw, source, clock);
-}
+// //**** SN76489 PLAYER ****//
+// sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
+//     sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
+//     return sn76489_player_init(self, hw, source, clock);
+// }
 
-sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
-    int i;
-    self->hw = hw;
-    audio_player_init(&self->base, source, clock, self);
+// sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
+//     int i;
+//     self->hw = hw;
+//     audio_player_init(&self->base, source, clock, self);
 
-    // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
-    stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
+//     // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
+//     stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
 
-    self->base.mixer.channel_count = 4;
-    self->base.mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
-    __channel_init(&self->base.mixer.master);
-    playback_channel_t *first = NULL;
-    playback_channel_t *prev = NULL;
-    playback_channel_t *channel = NULL;
-    for (i = 0; i < self->base.mixer.channel_count; i++) {
-        channel = &self->base.mixer.channels[i];
+//     self->base.mixer.channel_count = 4;
+//     self->base.mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
+//     __channel_init(&self->base.mixer.master);
+//     playback_channel_t *first = NULL;
+//     playback_channel_t *prev = NULL;
+//     playback_channel_t *channel = NULL;
+//     for (i = 0; i < self->base.mixer.channel_count; i++) {
+//         channel = &self->base.mixer.channels[i];
 
-        __channel_init(channel);
+//         __channel_init(channel);
 
-        if (first == NULL) {
-            first = channel;
-        } else {
-            channel->prev = prev;
-            prev->next = channel;
+//         if (first == NULL) {
+//             first = channel;
+//         } else {
+//             channel->prev = prev;
+//             prev->next = channel;
 
-            // TODO: wrap channels? or keep NULLs to identify first/last?
-            // if (i == self->base.mixer.channel_count - 1) {
-            //     first->prev = channel;
-            //     channel->next = first;
-            // }
+//             // TODO: wrap channels? or keep NULLs to identify first/last?
+//             // if (i == self->base.mixer.channel_count - 1) {
+//             //     first->prev = channel;
+//             //     channel->next = first;
+//             // }
             
-        }
+//         }
 
-        prev = channel;
-    }
+//         prev = channel;
+//     }
 
-    self->base.state = AUDIO_PLAYER_STATE_PLAYING;
+//     self->base.state = AUDIO_PLAYER_STATE_PLAYING;
 
-    return self;
-}
+//     return self;
+// }
 
-void sn76489_player_update(sn76489_player_t *self) {
-    if (audio_player_update(&self->base)) {
-        bool noise_active = false;
+// void sn76489_player_update(sn76489_player_t *self) {
+//     if (audio_player_update(&self->base)) {
+//         bool noise_active = false;
 
-        for (int i = 0; i < self->base.mixer.channel_count; i++) {
-            playback_channel_t *channel = &self->base.mixer.channels[i];
-            sound_t *sound = channel->sound;
-            if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
-                sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
-            } else {
-                if (note_sound_is_active(&sound->note)) {
-                    sn76489_set_tone(self->hw, i, (uint16_t)note_sound_freq(&sound->note));
-                    sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
-                } else if (tone_sound_is_active(&sound->tone)) {
-                    sn76489_set_tone(self->hw, i, (uint16_t)sound->tone.freq);
-                    sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->tone.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
-                } else {
-                    sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
-                }
+//         for (int i = 0; i < self->base.mixer.channel_count; i++) {
+//             playback_channel_t *channel = &self->base.mixer.channels[i];
+//             sound_t *sound = channel->sound;
+//             if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
+//                 sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
+//             } else {
+//                 if (note_sound_is_active(&sound->note)) {
+//                     sn76489_set_tone(self->hw, i, (uint16_t)note_sound_freq(&sound->note));
+//                     sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
+//                 } else if (tone_sound_is_active(&sound->tone)) {
+//                     sn76489_set_tone(self->hw, i, (uint16_t)sound->tone.freq);
+//                     sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->tone.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
+//                 } else {
+//                     sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
+//                 }
 
-                if (noise_sound_is_active(&sound->noise)) {
-                    // TODO: add noise up across channels?
-                    sn76489_set_atten(self->hw, i, SN76489_CH_NOISE - (uint8_t)(sound->noise.volume * volume_get_level(&sound->volume) * SN76489_ATTEN_MUTE));
-                    sn76489_set_noise(self->hw, sound->noise.type, sound->noise.rate);
-                    noise_active = true;
-                }
-            }
-        }
+//                 if (noise_sound_is_active(&sound->noise)) {
+//                     // TODO: add noise up across channels?
+//                     sn76489_set_atten(self->hw, i, SN76489_CH_NOISE - (uint8_t)(sound->noise.volume * volume_get_level(&sound->volume) * SN76489_ATTEN_MUTE));
+//                     sn76489_set_noise(self->hw, sound->noise.type, sound->noise.rate);
+//                     noise_active = true;
+//                 }
+//             }
+//         }
 
-        if (!noise_active) {
-            sn76489_set_atten(self->hw, SN76489_CH_NOISE, SN76489_ATTEN_MUTE);
-        }
-    }
-}
-#endif
+//         if (!noise_active) {
+//             sn76489_set_atten(self->hw, SN76489_CH_NOISE, SN76489_ATTEN_MUTE);
+//         }
+//     }
+// }
+// #endif
 
 #endif

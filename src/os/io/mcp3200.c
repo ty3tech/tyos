@@ -21,7 +21,7 @@ uint16_t mcp3200_read_single(mcp3200_t *self, uint8_t channel) {
     
     self->spi->cs->value.set(self->spi->cs, true);
 
-    int result = spi_read_write(self->spi, self->buf, self->buf, MCP3200_BUFFER_SIZE);
+    int result = spi_bus_read_write(self->spi, self->buf, self->buf, MCP3200_BUFFER_SIZE);
     if (result != MCP3200_BUFFER_SIZE) {
         raise_error_msgf("read/write %i bytes instead of %i", result, MCP3200_BUFFER_SIZE);
     }
@@ -50,25 +50,25 @@ int32_t mcp3200_read(mcp3200_t *self, uint8_t channel, uint16_t *buf, uint32_t l
 }
 
 mcp3200_t *mcp3200_create(mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, baudrate_t baudrate) {
-    spi_t *spi = spi_create(sck, mosi, miso, cs);
+    spi_bus_t *spi = spi_create(sck, mosi, miso, cs);
     spi->config.baudrate = baudrate;
-    spi_configure(spi);
+    spi_bus_configure(spi);
     return mcp3200_create_spi(model, spi);
 }
 
-mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_t *spi) {
+mcp3200_t *mcp3200_create_spi(mcp3200_channels_t model, spi_bus_t *spi) {
     mcp3200_t* self = mem->alloc(sizeof(mcp3200_t));
     return mcp3200_init_spi(self, model, spi);
 }
 
 mcp3200_t *mcp3200_init(mcp3200_t* self, mcp3200_channels_t model, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, baudrate_t baudrate) {
-    spi_t *spi = spi_create(sck, mosi, miso, cs);
+    spi_bus_t *spi = spi_create(sck, mosi, miso, cs);
     spi->config.baudrate = baudrate;
-    spi_configure(spi);
+    spi_bus_configure(spi);
     return mcp3200_init_spi(self, model, spi);
 }
 
-mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_t *spi) {
+mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_bus_t *spi) {
     // Init pins
     self->spi = spi;
     // toggle cs high/low to ensure chip is ready 
@@ -83,7 +83,7 @@ mcp3200_t *mcp3200_init_spi(mcp3200_t* self, mcp3200_channels_t model, spi_t *sp
     spi->config.data_bits = SERIAL_DATABITS_8;
     spi->config.phase = SPI_PHASE_0;
     spi->config.polarity = SPI_POLARITY_0;
-    spi_configure(self->spi); // necessary?
+    spi_bus_configure(self->spi); // necessary?
 
     return self;
 }
@@ -101,7 +101,7 @@ uint32_t mcp3200_get_max_baud_rate(float vcc) {
 
 void mcp3200_dispose(mcp3200_t **mcp3008) {
     if (mcp3008 && *mcp3008) {
-        spi_dispose((*mcp3008)->spi);
+        spi_bus_dispose((*mcp3008)->spi);
         free(*mcp3008);
         *mcp3008 = NULL;
     }

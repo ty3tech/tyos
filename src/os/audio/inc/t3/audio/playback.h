@@ -70,7 +70,7 @@ typedef struct {
     event_t *note_changed;
 } playback_timeline_t;
 
-struct __audio_player {
+typedef struct __audio_player {
     stopwatch_t *clock;
     stopwatch_t *ext_clock;
     audio_player_state_t state;
@@ -81,7 +81,7 @@ struct __audio_player {
     playback_timeline_t timeline;
     audio_impl_t *audio;
     void *impl;
-};
+} audio_player_t;
 
 
 //**** CHANNEL ****//
@@ -97,18 +97,6 @@ bool audio_player_update(audio_player_t *self);
 void audio_player_change_source(audio_player_t *self, playback_source_t *src);
 
 
-#if OS_CAPS(AUDIO_SN76489)
-//**** SN76489 PLAYER ****//
-typedef struct {
-    audio_player_t base;
-    sn76489_t *hw;
-} sn76489_player_t;
-
-
-sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
-sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
-void sn76489_player_update(sn76489_player_t *self);
-#endif
 
 
 #endif

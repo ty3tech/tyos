@@ -14,6 +14,8 @@ code_t dma_ch_start(dma_channel_t *self);
 bool dma_ch_busy(dma_channel_t *self);
 code_t dma_ch_await(dma_channel_t *self, ticks_t timeout);
 code_t dma_ch_release_claim(dma_channel_t *self);
+#if OS_CAPS(IO_IRQ)
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled);
+#endif
 
 #endif

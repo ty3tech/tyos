@@ -245,6 +245,9 @@ void hal_io_pin_deinit(io_pin_t *pin) {
     gpio_deinit(pin->pin_num);
 }
 
+
+#if OS_CAPS(IO_IRQ)
+
 static uint32_t __translate_irq_flags(irq_flags_tr irq_flags) {
     uint32_t flags = 0;
 
@@ -289,3 +292,5 @@ code_t rp2_gpio_irq_enable(pin_number_t pin_num, irq_flags_tr irq_flags, bool en
     gpio_set_irq_enabled_with_callback(pin_num, __translate_irq_flags(irq_flags), enabled, enabled ? __gpio_irq_handler : NULL);
     return CODE_HANDLED;
 }
+
+#endif

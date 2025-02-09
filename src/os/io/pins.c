@@ -90,10 +90,10 @@ io_pin_t *io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin) {
     self->func.set = hal_io_pin_set_func;
     self->dir.get = hal_io_pin_get_dir;
     self->dir.set = hal_io_pin_set_dir;
-    self->is_active.get = &io_pin_get_active;
-    self->is_active.set = &io_pin_set_active;
-    self->value.get = &io_pin_get_value;
-    self->value.set = &io_pin_set_value;
+    self->is_active.get = io_pin_get_active;
+    self->is_active.set = io_pin_set_active;
+    self->value.get = io_pin_get_value;
+    self->value.set = io_pin_set_value;
     self->drive.get = hal_io_pin_get_drive;
     self->drive.set = hal_io_pin_set_drive;
     // DELEGATES

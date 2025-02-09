@@ -1,4 +1,5 @@
 #include "t3/sys/messages/error.h"
+#include "t3/str.h"
 
 
 #if OS_CAPS(SYS_COMM)

@@ -6,7 +6,7 @@
 #include "t3/hal/irq.h"
 
 
-#if HAL_CAPS(IRQ)
+#if OS_CAPS(IO_IRQ)
 
 #ifndef irq_mask_tr
 typedef unsigned int irq_mask_t;

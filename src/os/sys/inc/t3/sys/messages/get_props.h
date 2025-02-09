@@ -5,7 +5,7 @@
 #include "t3/props.h"
 
 
-#if OS_CAPS(SYS_COMM)
+#if OS_CAPS_AND(SYS_COMM, CORE_PROPS)
 
 
 extern runtime_info_t syscomm_msg_get_props_runtime;

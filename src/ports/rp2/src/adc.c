@@ -1,10 +1,18 @@
-#include "hardware/adc.h"
+
 #include "t3/rp2/adc.h"
 #include "t3/core/log.h"
 
-
+#if HAL_CAPS(ADC)
 
 //**** ADC ****//
+
+// called from sys_init
+void rp2_adc_init() {
+    adc_init();
+    adc_run(false);
+    adc_fifo_drain();
+}
+
 void hal_adc_init(inst_num_t channel) {
     // TODO: should we be enabling all ADC by default? or leave them GPIO until specifically asked for as ADC?
     // adc_gpio_init(ADC_BASE_PIN + channel);
@@ -13,6 +21,8 @@ void hal_adc_init(inst_num_t channel) {
     // adc_init();
     
     // hal_adc_select(channel);
+
+
 }
 
 code_t hal_adc_select(inst_num_t channel) {
@@ -49,3 +59,5 @@ void hal_adc_deinit(inst_num_t channel) {
 void rp2_adc_fifo_dma_enable() {
     adc_fifo_setup(true, true, 1, false, true);
 }
+
+#endif

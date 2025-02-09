@@ -5,7 +5,7 @@ t3_add_board_specs(
     HAL_TICKS_PER_SEC=100
 )
 
-t3_add_hw_caps(
+t3_add_available_hw_caps(
     # HAL_CAPS_ADC
     # HAL_CAPS_AES
     # HAL_CAPS_DAC

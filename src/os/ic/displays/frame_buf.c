@@ -287,7 +287,7 @@ code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
 
     if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
         self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_t *spi = self->display->bus.impl;
+        spi_bus_t *spi = self->display->bus.impl;
         dma_dest_type = DMA_PERIPH_SPI; 
         dma_dest = &spi->inst_num;
     } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||

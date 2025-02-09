@@ -1,3 +1,4 @@
+#include "t3/t3_config.h"
 #include "t3/mem.h"
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
@@ -6,72 +7,15 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 16300
+#define __STATIC_MEM_ALLOCD 24596
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 
 
 const allocator_t alloc_os;
 const allocator_t alloc_std;
-// TODO: keep stats per allocator? or global stats?
-static alloc_stats_t *stats = (alloc_stats_t *)&alloc_os.stats;
-
-
-
-void alloc_stats_init(alloc_stats_t *self) {
-    self->total.alloc_count = 0;
-    self->total.free_count = 0;
-    self->total.allocd = 0;
-    self->total.freed = 0;
-    self->total.available = __INIT_FREE;
-
-    self->frame.alloc_count = 0;
-    self->frame.free_count = 0;
-    self->frame.allocd = 0;
-    self->frame.freed = 0;
-    self->frame.available = __INIT_FREE;
-
-    self->last_frame.alloc_count = 0;
-    self->last_frame.free_count = 0;
-    self->last_frame.allocd = 0;
-    self->last_frame.freed = 0;
-    self->last_frame.available = __INIT_FREE;
-}
-
-void alloc_stats_update_frame(alloc_stats_t *self) {
-    self->last_frame.alloc_count = self->frame.alloc_count;
-    self->last_frame.free_count = self->frame.free_count;
-    self->last_frame.allocd = self->frame.allocd;
-    self->last_frame.freed = self->frame.freed;
-    self->last_frame.available = self->frame.available;
-
-    self->frame.alloc_count = 0;
-    self->frame.free_count = 0;
-    self->frame.allocd = 0;
-    self->frame.freed = 0;
-    self->frame.available = self->total.available;
-}
-
-void alloc_stats_add(alloc_stats_t *self, len_t allocd, len_t freed) {
-    self->total.alloc_count += (allocd > 0);
-    self->total.allocd += allocd;
-    self->total.available -= allocd;
-    self->total.free_count += (freed > 0);
-    self->total.freed += freed;
-    self->total.available += freed;
-
-    self->frame.alloc_count += (allocd > 0);
-    self->frame.allocd += allocd;
-    self->frame.available -= allocd;
-    self->frame.free_count += (freed > 0);
-    self->frame.freed += freed;
-    self->frame.available += freed;
-}
-
-len_t alloc_stats_available(alloc_stats_t *self) {
-    return __INIT_FREE - (self->total.allocd - self->total.freed);
-}
-
+static alloc_stats_t __stats = {0};
+// static const alloc_stats_t *__stats();
 
 // TODO: is it necessary to store these in a hash? 
 // or can we simply look for the mem_alloc based of the ptr
@@ -79,6 +23,9 @@ len_t alloc_stats_available(alloc_stats_t *self) {
 static hashtable_t __allocs = {0};
 
 
+static len_t __alloc_stats_available();
+static void __alloc_stats_add(len_t allocd, len_t freed);
+static void __alloc_stats_update_frame();
 
 
 
@@ -98,6 +45,7 @@ static const char *__alloc_summary_template =
 
 void __print_allocs_summary() {
 #if OS_CAPS(CORE_LOG)
+    alloc_stats_t *stats = &__stats;
     info((char*)__alloc_summary_template, 
         stats->frame.alloc_count, stats->frame.allocd,
         stats->frame.free_count, stats->frame.freed,
@@ -178,6 +126,7 @@ static void __mem_error(code_t code, char *msg, ...) {
 //======== ALLOC ========//
 #if TRACK_LARGEST_ALLOC
 static mem_alloc_t *__find_largest_alloc() {
+    alloc_stats_t *stats = &__stats;
     if (stats->largest_alloc == NULL) {
         len_t key_count = hashtable_get_count(&__allocs);
         void **keys = hashtable_get_keys(&__allocs);
@@ -213,7 +162,7 @@ static void *__std_alloc0(len_t size) {
 static void __track_alloc(void *alloc_ptr, len_t size) {
     __initialize__(mem);
 
-    alloc_stats_add(stats, size, 0);
+    __alloc_stats_add(size, 0);
 
     mem_alloc_t *alloc = alloc_ptr;
     // alloc data is stored before the ptr that is passed back to the user
@@ -231,8 +180,8 @@ static void __track_alloc(void *alloc_ptr, len_t size) {
 
     if_try(hashtable_insert(&__allocs, alloc_ptr, alloc)) {
 #if TRACK_LARGEST_ALLOC
-        if (stats->largest_alloc == NULL || alloc->size > stats->largest_alloc->size) {
-            stats->largest_alloc = alloc;
+        if (__stats.largest_alloc == NULL || alloc->size > __stats.largest_alloc->size) {
+            __stats.largest_alloc = alloc;
         }
 #endif
 #if MEMLOG_VERBOSE
@@ -371,12 +320,12 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
             return false;
         }
 
-        alloc_stats_add(stats, 0, alloc->size);
+        __alloc_stats_add(0, alloc->size);
 
         if_try(hashtable_remove(&__allocs, alloc_ptr)) {
 #if TRACK_LARGEST_ALLOC
-            if (stats->largest_alloc != NULL && stats->largest_alloc->ptr == alloc_ptr) {
-                stats->largest_alloc = NULL;
+            if (__stats.largest_alloc != NULL && __stats.largest_alloc->ptr == alloc_ptr) {
+                __stats.largest_alloc = NULL;
 
                 // find next largest alloc?
                 __find_largest_alloc();
@@ -470,7 +419,7 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
 
         len_t diff = new_size - alloc->size;
         ticks_t new_time = get_ticks();
-        alloc_stats_add(stats, diff, 0);
+        __alloc_stats_add(diff, 0);
 
         if (alloc_ptr == new_alloc) {
             // addr stayed the same, update existing alloc
@@ -534,8 +483,8 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
             // alloc data is stored before the usr_ptr
             if (hashtable_insert(&__allocs, new_alloc, alloc) == CODE_SUCCESS) {
 #if TRACK_LARGEST_ALLOC
-                if (stats->largest_alloc == NULL || alloc->size > stats->largest_alloc->size) {
-                    stats->largest_alloc = alloc;
+                if (__stats.largest_alloc == NULL || alloc->size > __stats.largest_alloc->size) {
+                    __stats.largest_alloc = alloc;
                 }
 #endif
             } else {
@@ -635,10 +584,9 @@ static char *tstrndup(const char *src, len_t size) {
 //======== STATISTICS ========//
 void mem_update_frame(frame_t frame) {
 #if CFG_USR_PRINT_FRAME_ALLOCS
-
-    if (stats->last_frame.available > 0) {
-        len_t available = alloc_stats_available(stats);
-        int diff = stats->last_frame.available - available;
+    if (__stats.last_frame.available > 0) {
+        len_t available = __alloc_stats_available();
+        int diff = __stats.last_frame.available - available;
 
         if (diff > 0) {
             // allocd
@@ -649,12 +597,12 @@ void mem_update_frame(frame_t frame) {
         }
     }
 
-    alloc_stats_update_frame(stats);
+    __alloc_stats_update_frame();
 #endif
 }
 
 len_t mem_available() {
-    return alloc_stats_available((alloc_stats_t*)&mem->stats);
+    return __alloc_stats_available((alloc_stats_t*)&mem->stats);
 }
 
 
@@ -723,8 +671,81 @@ void mem_set_def_allocator(const allocator_t *allocator) {
 
 
 // static component_log_t __log;
+// TODO: keep stats per allocator? or global stats?
+// stats = &alloc_os.stats;
 
 
+
+static void __alloc_stats_init() {
+    // TODO: not sure why the __INIT_FREE macro above is not working...
+    len_t sys_mem_total = CFG_SYS_MEM_TOTAL;
+    len_t static_alloc = __STATIC_MEM_ALLOCD;
+    len_t init_free = sys_mem_total - static_alloc;
+
+    __stats.total.alloc_count = 0;
+    __stats.total.free_count = 0;
+    __stats.total.allocd = 0;
+    __stats.total.freed = 0;
+    __stats.total.available = init_free;
+
+    __stats.frame.alloc_count = 0;
+    __stats.frame.free_count = 0;
+    __stats.frame.allocd = 0;
+    __stats.frame.freed = 0;
+    __stats.frame.available = init_free;
+
+    __stats.last_frame.alloc_count = 0;
+    __stats.last_frame.free_count = 0;
+    __stats.last_frame.allocd = 0;
+    __stats.last_frame.freed = 0;
+    __stats.last_frame.available = init_free;
+
+#if TRACK_LARGEST_ALLOC
+    __stats.largest_alloc = NULL;
+#endif
+}
+
+static void __alloc_stats_update_frame() {
+    __stats.last_frame.alloc_count = __stats.frame.alloc_count;
+    __stats.last_frame.free_count = __stats.frame.free_count;
+    __stats.last_frame.allocd = __stats.frame.allocd;
+    __stats.last_frame.freed = __stats.frame.freed;
+    __stats.last_frame.available = __stats.frame.available;
+
+    __stats.frame.alloc_count = 0;
+    __stats.frame.free_count = 0;
+    __stats.frame.allocd = 0;
+    __stats.frame.freed = 0;
+    __stats.frame.available = __stats.total.available;
+}
+
+static void __alloc_stats_add(len_t allocd, len_t freed) {
+    __stats.total.alloc_count += (allocd > 0) ? 1 : 0;
+    __stats.total.allocd += allocd;
+    __stats.total.available -= allocd;
+    __stats.total.free_count += (freed > 0) ? 1 : 0;
+    __stats.total.freed += freed;
+    __stats.total.available += freed;
+
+    __stats.frame.alloc_count += (allocd > 0) ? 1 : 0;
+    __stats.frame.allocd += allocd;
+    __stats.frame.available -= allocd;
+    __stats.frame.free_count += (freed > 0) ? 1 : 0;
+    __stats.frame.freed += freed;
+    __stats.frame.available += freed;
+}
+
+static len_t __alloc_stats_available() {
+    return __INIT_FREE - (__stats.total.allocd - __stats.total.freed);
+}
+
+// static const alloc_stats_t *__stats() {
+//     if (mem == NULL) {
+//         return &alloc_os.stats;
+//     } else {
+//         return &mem->stats;
+//     }
+// }
 
 //======== INITIALIZER ========//
 __initializer__(mem,
@@ -742,8 +763,7 @@ __initializer__(mem,
     // use std alloc functions since os_alloc functions rely on this hashtable
     config.mem = (allocator_t*)&alloc_std;
     hashtable_init(&__allocs, &config);
-    alloc_stats_init(stats);
-    alloc_stats_init(stats);
     debug("mem initialized, using default allocator: alloc_os");
     mem_set_def_allocator(&alloc_os);
+    __alloc_stats_init();
 )

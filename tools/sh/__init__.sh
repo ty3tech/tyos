@@ -2,7 +2,6 @@
 
 if [[ $GTRPAL_INITIALIZED -eq 1 ]]; then
     warn "GTRPAL is already initialized"
-    return
 fi
 
 sleep .1
@@ -16,7 +15,7 @@ export ENTRY_SCRIPT
 export ENTRY_CMD
 
 
-log sourcing "$GTRPAL_DIR"/tools/sh/util.sh
+echo sourcing "$GTRPAL_DIR"/tools/sh/util.sh
 source "$GTRPAL_DIR"/tools/sh/util.sh
 CWD="$(cwd)"
 
@@ -52,7 +51,9 @@ else
     error "ERROR: unknown preset $GTRPAL_PRESET"
 fi
 
-envar HAL_BOARD "$(< "$GTRPAL_DIR"/CMakePresets.json jq '.configurePresets[] | select(.name=="'"$GTRPAL_PRESET"'") | .cacheVariables.HAL_BOARD')"
+load_env "$GTRPAL_DIR"
+
+# envar HAL_BOARD "$(< "$GTRPAL_DIR"/CMakePresets.json jq '.configurePresets[] | select(.name=="'"$GTRPAL_PRESET"'") | .cacheVariables.HAL_BOARD')"
 
 IFS='_' read -r -a HAL_BOARD <<< "$HAL_BOARD"
 envar T3_PORT "${HAL_BOARD[0]//\"/}"

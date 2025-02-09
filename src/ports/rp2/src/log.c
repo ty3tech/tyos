@@ -5,7 +5,7 @@
 
 
 typedef struct {
-    log_writer_t *log;
+    ilog_writer_t *log;
     char *msg;
 } log_write_worker_data_t;
 
@@ -29,13 +29,13 @@ static void __dispose_worker_data(async_when_pending_worker_t *worker) {
 static void log_do_write(async_context_t *context, async_when_pending_worker_t *worker) {
     log_write_worker_data_t *worker_data = worker->user_data;
 
-    event_emit(&worker_data->log->on_before_write, worker_data->log, worker_data->msg);
+    // event_emit(&worker_data->log->on_before_write, worker_data->log, worker_data->msg);
     
     printf("%s\r\n", worker_data->msg);
         
-    event_emit(&worker_data->log->on_write, worker_data->log, worker_data->msg);
+    // event_emit(&worker_data->log->on_write, worker_data->log, worker_data->msg);
 
-    worker_data->log->log_counter++;
+    // worker_data->log->log_counter++;
 
     __dispose_worker_data(worker);
 }
@@ -58,7 +58,7 @@ __initializer__(hal_logging,
     stdio_init_all();
 )
 
-void hal_log_init(log_writer_t *log) {
+void hal_log_init(ilog_writer_t *log) {
     __initialize__(hal_logging);
     
     async_context_threadsafe_background_config_t config = async_context_threadsafe_background_default_config();
@@ -71,50 +71,51 @@ void hal_log_init(log_writer_t *log) {
 }
 
 // TODO: this was a previous attempt at safe async logging, but not sure if it ever worked or is needed anymore
-code_t __hal_log_write(log_writer_t *log, char *msg, log_severity_t sev) {
-    if (log_async_context == NULL) {
-#if DEBUG
-        panic("log_async_context is NULL, must call hal_log_init first");
-#else
-        hal_log_init(log);
-#endif
-    }
+// code_t __hal_log_write(ilog_writer_t *log, char *msg, log_severity_t sev) {
+//     if (log_async_context == NULL) {
+// #if DEBUG
+//         panic("log_async_context is NULL, must call hal_log_init first");
+// #else
+//         hal_log_init(log);
+// #endif
+//     }
 
-    // async_context_acquire_lock_blocking(log_async_context);
+//     // async_context_acquire_lock_blocking(log_async_context);
 
-    async_when_pending_worker_t *worker = log_write_worker;
+//     async_when_pending_worker_t *worker = log_write_worker;
 
-    while (worker == NULL || worker->work_pending) {
-        if (worker == NULL) {
-            worker = __create_async_worker();
-        } else if (worker->next == NULL) {
-            // create new worker at the end of the list
-            worker->next = __create_async_worker();           
-            worker = worker->next;
-        } else {
-            // keep searching for an available worker
-            worker = worker->next;
-        }
-    }
+//     while (worker == NULL || worker->work_pending) {
+//         if (worker == NULL) {
+//             worker = __create_async_worker();
+//         } else if (worker->next == NULL) {
+//             // create new worker at the end of the list
+//             worker->next = __create_async_worker();           
+//             worker = worker->next;
+//         } else {
+//             // keep searching for an available worker
+//             worker = worker->next;
+//         }
+//     }
 
-    if (worker == NULL) {
-        panic("failed to find available log_write worker");
-    }
+//     if (worker == NULL) {
+//         panic("failed to find available log_write worker");
+//     }
 
-    __dispose_worker_data(worker);
+//     __dispose_worker_data(worker);
 
-    log_write_worker_data_t *worker_data = mem->alloc(sizeof(log_write_worker_data_t));
-    worker_data->log = log;
-    size_t len = strlen(log->write_buffer); 
-    worker_data->msg = mem->alloc(sizeof(char) * (len + 1)); //include null terminator
-    strncpy(worker_data->msg, log->write_buffer, len);
-    worker_data->msg[len] = '\0';
-
-    worker->user_data = worker_data;
+//     log_write_worker_data_t *worker_data = mem->alloc(sizeof(log_write_worker_data_t));
+//     worker_data->log = log;
     
-    async_context_set_work_pending(log_async_context, worker);
+//     size_t len = strlen(log->write_buffer); 
+//     worker_data->msg = mem->alloc(sizeof(char) * (len + 1)); //include null terminator
+//     strncpy(worker_data->msg, log->write_buffer, len);
+//     worker_data->msg[len] = '\0';
 
-    // async_context_release_lock(log_async_context);
+//     worker->user_data = worker_data;
     
-    return CODE_SUCCESS;
-}
+//     async_context_set_work_pending(log_async_context, worker);
+
+//     // async_context_release_lock(log_async_context);
+    
+//     return CODE_SUCCESS;
+// }

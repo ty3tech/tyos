@@ -2,7 +2,7 @@
 #include "t3_common.h"
 
 
-#if OS_CAPS(SYS_COMM)
+#if OS_CAPS_AND(SYS_COMM, CORE_PROPS)
 
 
 static serialized_fields_t __msg_fields = {

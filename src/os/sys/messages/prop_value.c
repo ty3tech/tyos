@@ -2,7 +2,7 @@
 #include "t3/core/log.h"
 
 
-#if OS_CAPS(SYS_COMM, CORE_PROPS)
+#if OS_CAPS_AND(SYS_COMM, CORE_PROPS)
 
 
 static serialized_fields_t __msg_fields = {

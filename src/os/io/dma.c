@@ -45,7 +45,7 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         if (!__validate_inst_num(inst, board->spi_bus_cnt)) {
             return error(CODE_INVALID_PARAM, "invalid spi inst_num: %i", inst);
         }
-        spi_t *spi = board_get_spi(board, inst);
+        spi_bus_t *spi = board_get_spi(board, inst);
         periph->impl = spi;
         periph->stream = &spi->stream;
         periph->auto_increment = false;
@@ -142,6 +142,7 @@ bool dma_ch_busy(dma_channel_t *self) {
     return hal_dma_ch_busy(self);
 }
 
+#if OS_CAPS(IO_IRQ)
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
     if (enabled && self->irq != NULL) {
         // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
@@ -160,6 +161,8 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
 
     return result;
 }
+
+#endif
 
 code_t dma_ch_release_claim(dma_channel_t *self) {
     return hw_claims_release(&self->ctrl->claims, self->channel);

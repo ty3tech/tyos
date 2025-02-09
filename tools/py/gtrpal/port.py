@@ -3,6 +3,7 @@ from typing import List, MutableMapping
 from gtrpal.__init__ import *
 from gtrpal.cmd import GtrpalCommand, run_cmd
 import click
+from click.testing import Result
 
 __port_cmds = Hashtable()
 
@@ -35,12 +36,12 @@ class PortCommand(GtrpalCommand):
         return result
         
 
-def run_port_command(port, ctx: click.Context, required=False):
+def run_port_command(port, ctx: click.Context, required=False, cli_mode=True):
     # TODO: implement as click commands
     frame = inspect.stack()[1]
     cmd_name = frame.function
     del ctx.params["port"]
-    run_cmd(cmd_name, port=port, ctx=ctx)
+    return run_cmd(cmd_name, port=port, required=required, cli_mode=cli_mode, ctx=ctx)
     
     # try:
     #     frame = inspect.stack()[1]
@@ -67,16 +68,15 @@ def run_port_command(port, ctx: click.Context, required=False):
     #         return False
 
 
-def run_port_script(port, script_name, *args, required=False):
+def run_port_script(port, script_name, *args, required=False) -> Result | bool:
     port_cmd_file = GTRPAL_PY_DIR[f"{port}/{port}_{script_name}.py"]
     if port_cmd_file.exists:
         log(f"running port script: {port_cmd_file.name}")
         # Popen(["python3", port_cfg_file.absolute], stdout=PIPE, stderr=STDOUT).wait()
-        run_cmd(["python", "-Xfrozen_modules=off", port_cmd_file.absolute] + list(args))
-        return True
+        return run_cmd(["python", "-Xfrozen_modules=off", port_cmd_file.absolute] + list(args), required=required)
     else:
         if required:
             fatal(f"port script not found: {port_cmd_file.name}")
         else:
             info(f"port script not found: {port_cmd_file.name}")
-            return False
+        return False

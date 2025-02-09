@@ -2,6 +2,10 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "serial_monitor",
+            "command": "${command:vscode-serial-monitor.monitor0.focus}"
+        },
+        {
             "label": "t3_env_init",
             "type": "shell",
             "command": "${workspaceFolder}/tools/sh/__init__.sh",

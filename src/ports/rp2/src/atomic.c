@@ -1,8 +1,11 @@
 #include "t3/rp2/core.h"
 #include "t3/sys/thread.h"
 #include "t3/hal/atomic.h"
-#include "pico/sync.h"
 
+
+#if OS_CAPS(CORE_ATOMIC)
+
+#include "pico/sync.h"
 
 
 code_t hal_atomic_op_init(atomic_op_t *op) {
@@ -82,3 +85,5 @@ void hal_atomic_op_dispose(atomic_op_t *op) {
         }
     }
 }
+
+#endif

@@ -46,7 +46,7 @@ static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
         hashtable_config_t config = HASHTABLE_CONFIG_DEF();
         config.key_type = HASHTABLE_KEY_INT;
         config.key_size = sizeof(prop_id_t);
-        config.size_hint = 10;
+        config.init_capacity = 10;
         hashtable_init(hash, &config);
     }
 }
@@ -57,7 +57,7 @@ static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
             hashtable_config_t config = HASHTABLE_CONFIG_DEF();
             config.key_type = HASHTABLE_KEY_INT;
             config.key_size = sizeof(prop_id_t);
-            config.size_hint = 10;
+            config.init_capacity = 10;
             *hash = hashtable_create(&config);
         }
     }

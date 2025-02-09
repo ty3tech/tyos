@@ -3,6 +3,7 @@
 #include "t3/rp2/irq.h"
 #include "t3/io/board.h"
 #include "t3/sys/os.h"
+#include "t3/core/log.h"
 #include "hardware/uart.h"
 #include "t3/core/stream.h"
 #include "t3/core/bin.h"
@@ -91,7 +92,7 @@ static bool __wait_for_tx(uart_t *self, stream_t *stream) {
 // writes first to the hw to trigger irq callbacks when the rbuf is empty, 
 // then to the ring buffer once the hw is not writable or if there is already data in the rbuf
 // without first writing to the hw, the irq will never trigger to look in the rbuf for more data
-static code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
+static code_t __uart_stream_write_byte(stream_t *stream, void *value) {
     code_t result = CODE_RESOURCE_UNAVAILABLE;
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
@@ -101,19 +102,19 @@ static code_t __uart_stream_write_byte(stream_t *stream, byte_t *value) {
         // only write to the hw if the ring buffer is empty to trigger the irq, 
         // otherwise the sequence may get out of order and the irq will handle it automatically
         if (!ring_buffer_can_read(rbuf) && uart_is_writable(inst)) {
-            uart_putc(inst, *value);
+            uart_putc(inst, *(byte_t*)value);
 #if UART_LOG_RX_TX
             debug("    uart_stream_write_byte: put 0x%x", *value);
 #endif
         } else {
-            result = ring_buffer_write_byte(rbuf, *value);
+            result = ring_buffer_write_byte(rbuf, value);
 #if UART_LOG_RX_TX
             debug("    uart_stream_write_byte: rbuf 0x%x", *value);
 #endif
         }
     } else if (stream->cfg.timeout > 0) {
         if (uart_is_writable(inst) || __wait_for_tx(uart, stream)) {
-            uart_putc(inst, *value);
+            uart_putc(inst, *(byte_t*)value);
             result = CODE_SUCCESS;
         }
     }
@@ -143,9 +144,9 @@ static code_t __uart_stream_write(stream_t *stream, void *pvalue, len_t size) {
 
         // once uart is no longer writable, write the rest to the ring buffer
         for (i; i < size; i++) {
-            result = ring_buffer_write_byte(rbuf, *(byte_t*)(pvalue + i));
+            result = ring_buffer_write_byte(rbuf, (pvalue + i));
 #if UART_LOG_RX_TX
-            debug("    uart_stream_write: rbuf 0x%x", *(byte_t*)(pvalue + i));
+            debug("    uart_stream_write: rbuf 0x%x", (pvalue + i));
 #endif
             if (FAILURE) {
                 break;
@@ -227,7 +228,8 @@ static bool __uart_stream_can_write(stream_t *stream) {
     }
 }
 
-static code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
+    // code_t(*read_byte)(struct __stream *stream, void *b); 
+static code_t __uart_stream_read_byte(stream_t *stream, void *out) {
     uart_t *uart = stream->impl;
 
     if (uart->config.use_rbufs) {
@@ -244,7 +246,8 @@ static code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
 
         if (uart_is_readable_within_us(inst, stream->cfg.timeout)) {
             bin_reader_t *reader = (bin_reader_t *)stream->input;
-            *out = uart_getc(inst);
+            char b = uart_getc(inst);
+            memcpy(out, &b, 1);
 #if UART_LOG_RX_TX
             debug("    uart_stream_read_byte: getc 0x%x", *out);
 #endif
@@ -255,7 +258,7 @@ static code_t __uart_stream_read_byte(stream_t *stream, byte_t *out) {
     }
 }
 
-static code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
+static len_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     // TODO: ring_buffer_read_bytes
     uart_t *uart = stream->impl;
     uart_inst_t *inst = uart->impl;
@@ -271,11 +274,13 @@ static code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     // while (read < size && (uart_is_readable(inst) || __wait_for_rx(uart, stream))) {
     while (read < size && uart_is_readable_within_us(inst, stream->cfg.timeout)) {
         if (max_size > 0 && read >= max_size) {
-            return CODE_OVERFLOW;
+            error(CODE_OVERFLOW, "uart%i overflow error: max_size=%i, read=%i", uart->inst_num, max_size, read);
+            return read;
         }
         if (uart_get_hw(inst)->dr & 0xf00) {
             // overrun bit error
-            return error(CODE_OVERFLOW, "uart%i overrun error: dr=0x%x", uart->inst_num, uart_get_hw(inst)->dr);
+            error(CODE_OVERFLOW, "uart%i overflow error: dr=0x%x", uart->inst_num, uart_get_hw(inst)->dr);
+            return read;
         }
         byte_t b = uart_getc(inst);
         // debug("  uart: read byte %i/%i: 0x%x", read, size, b);
@@ -284,13 +289,13 @@ static code_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
 
     if (read < size) {
         if (stream->cfg.timeout > 0) {
-            return CODE_TIMEOUT;
+            error(CODE_TIMEOUT, "__uart_stream_read: timeout waiting for data");
         } else {
-            return CODE_NO_DATA;
+            error(CODE_NO_DATA, "__uart_stream_read: failed to read requested data");
         }
     }
 
-    return CODE_SUCCESS;
+    return read;
 }
 
 // TODO: not in use?
@@ -301,9 +306,11 @@ static byte_t *__uart_read_to_end(uart_t *self, unsigned int *len) {
     byte_t *result = NULL;
     ring_buffer_t *rbuf = self->stream.input;
     code_t code;
+    char b;
 
     while (__uart_stream_can_read(&self->stream)) {
-        code = ring_buffer_write_byte(rbuf, uart_getc(inst));
+        b = uart_getc(inst);
+        code = ring_buffer_write_byte(rbuf, &b);
         if (code < CODE_SUCCESS) {
             error(code, "error while reading byte from uart%i", self->inst_num);
             break;
@@ -339,7 +346,7 @@ static void __uart_irq_rx_handler(uart_t *self) {
         // indent(1);
         while (uart_is_readable(inst)) {
             b = uart_getc(inst);
-            result = ring_buffer_write_byte(rbuf, b);
+            result = ring_buffer_write_byte(rbuf, &b);
 #if UART_LOG_RX_TX
             debug("    uart_irq_rx: 0x%x", b);
 #endif
@@ -438,14 +445,18 @@ static void __uart_stream_init(uart_t *self) {
     self->stream.impl = self;
 
     if (self->config.use_rbufs) {
-        ring_buffer_init(UART_GET_RX_RBUF(self->inst_num), UART_STREAM_BUF_SIZE, NULL);
-        ring_buffer_init(UART_GET_TX_RBUF(self->inst_num), UART_STREAM_BUF_SIZE, NULL);
+        bin_init_t init = {
+            .type = BIN_INIT_ALLOC_SIZE,
+            .alloc_size = UART_STREAM_BUF_SIZE,
+        };
+        ring_buffer_init(UART_GET_RX_RBUF(self->inst_num), &init);
+        ring_buffer_init(UART_GET_TX_RBUF(self->inst_num), &init);
         self->stream.input = UART_GET_RX_RBUF(self->inst_num);
         self->stream.output = UART_GET_TX_RBUF(self->inst_num);
     } else {
         // TODO: verify non-rbuf actually works or get rid of the option
-        self->stream.input = bin_writer_create(bytes_alloc(UART_STREAM_BUF_SIZE), 0, DATABOUNDS_EXPAND);
-        self->stream.output = bin_reader_create(bytes_alloc(UART_STREAM_BUF_SIZE), 0, DATABOUNDS_EXPAND);
+        self->stream.input = bin_writer_create(bytes_alloc(UART_STREAM_BUF_SIZE)->ibuf, 0, DATABOUNDS_EXPAND);
+        self->stream.output = bin_reader_create(bytes_alloc(UART_STREAM_BUF_SIZE)->ibuf, 0, DATABOUNDS_EXPAND);
     }
     self->stream.can_read = &__uart_stream_can_read;
     self->stream.can_write = &__uart_stream_can_write;
@@ -560,8 +571,10 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
         uart_set_format(inst, self->config.bit_size, self->config.stop_bits, (uart_parity_t)self->config.parity);
     }
 
+#if OS_CAPS(IO_IRQ)
     self->irq = board_get_irq_type(sys.board, IRQ_TYPE_UART, self->inst_num);
     self->irq->impl = self;
+#endif
 
     uart_tx_wait_blocking(inst);
 

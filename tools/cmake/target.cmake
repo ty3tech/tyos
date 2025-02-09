@@ -2,6 +2,11 @@
 
 macro(__is_target_headers target)
     string(FIND "${target}" "_headers" is_headers)
+    if (${is_headers} GREATER -1)
+        temp(is_headers TRUE)
+    else()
+        temp(is_headers FALSE)
+    endif()
 endmacro()
 
 macro(__forward_switch_arg arg_name)
@@ -254,19 +259,20 @@ function(t3_target_link_libraries target)
         "LINK_SCOPE ${def_link_scope}"
     )
 
+    if ("${__LIBS}" STREQUAL "")
+        warn("no LIBS arg passed to t3_target_link_libraries, using ARGN: ${ARGN}")
+        list(APPEND __LIBS ${ARGN})
+    endif()
+
     if (NOT ${T3_SEPARATE_LIBS} AND NOT ${__FORCE})
         warn("t3_target_link_libraries called with T3_SEPARATE_LIBS off for TARGET: ${target} and LIBS: ${ARGN}")
+        global_add(T3_LINK_LIBS ${__LIBS})
         return()
     else()
         log("calling t3_target_link_libraries, TARGET: ${target} LIBS: ${ARGN}")
         
         is_target_exe(${target})
         __check_target(${target})
-
-        if ("${__LIBS}" STREQUAL "")
-            warn("no LIBS arg passed to t3_target_link_libraries, using ARGN: ${ARGN}")
-            list(APPEND __LIBS ${ARGN})
-        endif()
 
         __check_interface_scope(${target} __LINK_SCOPE)
 
@@ -419,7 +425,11 @@ endfunction()
 #   OUT_HEADERS_LIB: the headers lib name
 #   OUT_IMPL_LIB: the impl lib name
 function(t3_create_lib)
-    get_filename_component(def_lib_name ${CMAKE_CURRENT_LIST_DIR} NAME)
+    if (DEFINED LIB_SRC_PATH)
+        get_filename_component(def_lib_name ${LIB_SRC_PATH} NAME)
+    else()
+        get_filename_component(def_lib_name ${CMAKE_CURRENT_LIST_DIR} NAME)
+    endif()
 
     t3_parse_args(
         ""
@@ -529,21 +539,23 @@ endfunction()
 function(t3_mirrored_link_libraries TARGET)
     t3_parse_args("FORCE" "SCOPE" "LIBS" "${ARGN}" "")
 
-    if (NOT ${T3_SEPARATE_LIBS} AND NOT ${__FORCE})
-        warn("t3_mirrored_link_libraries called with T3_SEPARATE_LIBS off")
-        return()
-    endif()
-
     if (${ARGC} LESS 2)
         error("expected a target and at least one dependency")
-    endif()
-    if (${CREATE_HEADERS_LIB} AND NOT TARGET ${TARGET}_headers)
-        warn("${TARGET} does not have headers")
     endif()
 
     if ("${__LIBS}" STREQUAL "")
         warn("no LIBS arg passed to t3_mirrored_link_libraries, using ARGN: ${ARGN}")
         list(APPEND __LIBS ${ARGN})
+    endif()
+
+    if (NOT ${T3_SEPARATE_LIBS} AND NOT ${__FORCE})
+        warn("t3_mirrored_link_libraries called with T3_SEPARATE_LIBS off")
+        global_add(T3_LINK_LIBS ${__LIBS})
+        return()
+    endif()
+    
+    if (${CREATE_HEADERS_LIB} AND NOT TARGET ${TARGET}_headers)
+        warn("${TARGET} does not have a _headers lib")
     endif()
 
     # library should depend on its own header

@@ -37,7 +37,7 @@ class Cap:
         self.type = type
         self.reqs: list[Cap] | None = None
         self.parent = parent
-        self.symbol = f"CAPS_{type.upper()}_" + (f"{parent.upper()}_" if parent else "") + name.upper()
+        self.symbol = f"CAPS_{type.upper()}_" + (f"{parent.upper()}_" if parent else "") + name #name.upper()
         self.refs: list[CapRef] = []
         self.opts: list[CapRef] = []
         self.deps: list[CapRef] = []

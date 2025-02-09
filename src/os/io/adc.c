@@ -1,5 +1,5 @@
 #include "t3/io/adc.h"
-
+#include "t3/core/mem.h"
 
 
 #if HAL_CAPS(ADC)

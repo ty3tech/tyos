@@ -82,7 +82,7 @@ void algf_vinit(algf_t *self, vfuncf vfunc, uint8_t nargs, void *args);
 float algf_calc(algf_t *self, float input);
 
 
-extern uint32_t div_u32u32(uint32_t a, uint32_t b);
+extern uint32_t div_u32(uint32_t a, uint32_t b);
 
 divmodf_result_t divmodf(float a, float b);
 divmodu32_result_t divmodu32(uint32_t a, uint32_t b);
@@ -107,7 +107,7 @@ extern algf_t algf_lin;
 #define diff32(a, b) ((a) - (b))
 #define divmodf(a, b) ((divmodf_result_t){ .quotient = (a) / (b), .remainder = fmodf(a, b) })
 #define divmodu32(a, b) ((divmodu32_result_t){ .quotient = (a) / (b), .remainder = (a) % (b) })
-#define div_u32u32(a, b) ((a) / (b))
+#define div_u32(a, b) ((a) / (b))
 
 #define wrapi(n, min, max) ((n) < (min) ? (max) : ((n) > (max) ? (min) : (n)))
 

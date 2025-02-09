@@ -14,19 +14,35 @@ endif()
 set(IS_TOP_LEVEL_SCOPE 1)
 
 include(${CMAKE_CURRENT_LIST_DIR}/tools/cmake/t3.cmake)
+include(${T3_CMAKE_PATH}/env.cmake)
 
 set(PRINT_VARS FALSE)
-
-# if (NOT DEFINED PYTHON_EXECUTABLE)
-#     set(PYTHON_EXECUTABLE "/usr/bin/python3")
-# endif()
-
 set(BUILD_SHARED_LIBS ON)
-
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
 
-include(${T3_CMAKE_PATH}/init.cmake)
+load_env_files(${CMAKE_CURRENT_LIST_DIR})
+set(INCLUDE_MODULES "")
+if ("$ENV{INCLUDE_MODULES}" STREQUAL "")
+    info("INCLUDE_MODULES not set")
+else()
+    set(inc_mods $ENV{INCLUDE_MODULES})
+    unpack(inc_mods ${inc_mods})
+    foreach(inc_mod ${inc_mods})
+        set(mod_path ${CMAKE_CURRENT_LIST_DIR}/${inc_mod})
+        get_filename_component(mod_path ${mod_path} ABSOLUTE)
+        if (EXISTS ${mod_path})
+            log("loading .env from included module ${mod_path}")
+            list(APPEND INCLUDE_MODULES ${mod_path})
+            load_env_files(${mod_path})
+        else()
+            error("module not found at: ${CMAKE_CURRENT_LIST_DIR}/${inc_mod}")
+        endif()
+    endforeach()
+    unset(inc_mod)
+    unset(inc_mods)
+endif()
+
 
 beginsection("T3")
 
@@ -34,6 +50,8 @@ include(${T3_CMAKE_PATH}/caps.cmake)
 include(${T3_CMAKE_PATH}/target.cmake)
 include(${T3_CMAKE_PATH}/configure.cmake)
 include(${T3_CMAKE_PATH}/execute.cmake)
+include(${T3_CMAKE_PATH}/modules.cmake)
+include(${T3_CMAKE_PATH}/init.cmake)
 
 port_invoke(config_project)
 
@@ -44,9 +62,14 @@ var(CMAKE_C_COMPILER)
 var(CMAKE_CXX_COMPILER)
 var(CMAKE_ASM_COMPILER)
 
-project(gtrpal LANGUAGES C CXX ASM)
-set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 17)
+if ("${PROJECT_NAME}" STREQUAL "")
+    log("creating project gtrpal")
+    project(gtrpal LANGUAGES C CXX ASM)
+    set(CMAKE_C_STANDARD 11)
+    set(CMAKE_CXX_STANDARD 17)
+else()
+    message("project name already set: ${PROJECT_NAME}")
+endif()
 
 log("executing pre-config process: ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/gen_config.py")
 # py_cmd(gtrpal_pre_config "--port=${HAL_TARGET}")
@@ -56,7 +79,7 @@ include(${T3_CMAKE_PATH}/__generated/config_defaults.generated.cmake)
 
 t3_add_subdirectory(${T3_ENV_PATH})
 
-string(TOUPPER $ENV{GTRPAL_PRESET} SYSENV_NAME)
+# string(TOUPPER $ENV{GTRPAL_PRESET} SYSENV_NAME)
 
 t3_add_subdirectory(src)
 

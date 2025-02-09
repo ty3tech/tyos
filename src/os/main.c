@@ -18,7 +18,11 @@ int CFG_PORT_ENTRY_POINT_NAME(void *args) {
     configure_env();
 #endif
     
+#if OS_CAPS(SYS_MAIN)
     code_t result = os_run();
+#else
+    #error "SYS_MAIN is not enabled, main function will exit"
+#endif
 
     if (result != CODE_SUCCESS) {
 #if OS_CAPS(CORE_LOG)

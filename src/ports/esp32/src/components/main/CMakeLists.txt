@@ -16,7 +16,9 @@ message("CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}")
 # set(CMAKE_BINARY_DIR ${CMAKE_BINARY_DIR}/t3_esp32)
 # message("CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}")
 
-file(GLOB_RECURSE sources ${CMAKE_CURRENT_LIST_DIR} *.c)
+file(GLOB sources ${CMAKE_CURRENT_LIST_DIR} *.c)
+file(GLOB sources ${CMAKE_CURRENT_LIST_DIR}/boards/ *.c)
+# file(GLOB_RECURSE sources ${CMAKE_CURRENT_LIST_DIR} *.c)
 
 # file(READ ${GTRPAL_OUT_DIR}/gtrpal.src gtrpal_sources)
 # file(READ ${GTRPAL_OUT_DIR}/gtrpal.inc gtrpal_inc_dirs)
