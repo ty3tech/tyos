@@ -86,6 +86,7 @@ snx4595_config_t snx4595_get_pio_defaults(pin_number_t pin_base);
 code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t *config);
 void snx4595_write_byte(snx4595_t *self, byte_t data);
 void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len);
+void snx4595_flush(snx4595_t *self);
 void snx4595_dispose(snx4595_t *self);
 
 

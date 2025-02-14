@@ -90,11 +90,65 @@ code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, io_pin_t *pi
 }
 
 io_dir_t __snx4_pin_get_dir(io_pin_t *pin) {
+    if (pin->gpio == NULL || pin->gpio->parent == NULL) {
+        error(CODE_NULL_REF, "pin->gpio or pin->gpio->parent is NULL");
+        return IO_DIR_ANY;
+    }
+    
+    snx4_gpio_t *snx4 = (snx4_gpio_t *)pin->gpio->parent;
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+    if (snx4->snx4165 != NULL && snx4->snx4595 != NULL) {
+        return IO_DIR_ANY;
+    }
+#endif
+#if OS_CAPS(IC_SNx4165)
+    if (snx4->snx4165 != NULL) {
+        return IO_DIR_IN;
+    }
+#endif
+#if OS_CAPS(IC_SNx4595)
+    if (snx4->snx4595 != NULL) {
+        return IO_DIR_OUT;
+    }
+#endif
+
+    error(CODE_INVALID_STATE, "snx4 has no shift register");
     return IO_DIR_ANY;
 }
 
 void __snx4_pin_set_dir(io_pin_t *pin, io_dir_t dir) {
-    // don't need to do anything, get/set functions are already hooked up accordingly
+    // shouldn't need to do anything, get/set functions are already hooked up accordingly
+    if (pin->gpio == NULL || pin->gpio->parent == NULL) {
+        error(CODE_NULL_REF, "pin->gpio or pin->gpio->parent is NULL");
+        return;
+    }
+    
+    snx4_gpio_t *snx4 = (snx4_gpio_t *)pin->gpio->parent;
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+    if (snx4->snx4165 != NULL && snx4->snx4595 != NULL) {
+        return;
+    }
+#endif
+#if OS_CAPS(IC_SNx4165)
+    if (snx4->snx4165 != NULL) {
+        if (dir != IO_DIR_IN) {
+            error(CODE_INVALID_ACTION, "snx4165 pin %i is read only and only usable as GPIO", pin->pin_num);
+        } else {
+            return;
+        }
+    }
+#endif
+#if OS_CAPS(IC_SNx4595)
+    if (snx4->snx4595 != NULL) {
+        if (dir != IO_DIR_OUT) {
+            error(CODE_INVALID_ACTION, "snx4595 pin %i is write only and only usable as GPIO", pin->pin_num);
+        } else{
+            return;
+        }
+    }
+#endif
+
+    error(CODE_INVALID_STATE, "snx4 has no shift register");
 }
 
 io_pin_function_t __snx4_pin_get_func(io_pin_t *pin) {

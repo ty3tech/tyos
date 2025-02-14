@@ -255,7 +255,12 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
         panic(buf);
     } else {
         // atomic operation now happens in the outer scope so we don't need to duplicate it here
-        vprintf(buf, valist);
+        int written = vprintf(buf, valist);
+        if (written > 0) {
+            result = CODE_SUCCESS;
+        } else {
+            result = error(CODE_ERROR, "log_write: failed to write to stream with error %d", written);
+        }
     }
 
     return result;

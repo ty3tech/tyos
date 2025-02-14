@@ -31,7 +31,7 @@
 
 static bool __sn76489_noise_sound_is_active(noise_sound_t *noise) {
     sn76489_noise_sound_t *noise_impl = (sn76489_noise_sound_t*)noise->impl;
-    return noise_impl->type != SN76489_NOISE_NONE && noise_sound_is_active(noise);
+    return noise_impl->type < SN76489_NOISE_NONE && noise_sound_is_active(noise);
 }
 
 static bool __sn76489_sound_is_active(sound_t *sound) {
@@ -69,7 +69,7 @@ static code_t __sn76489_player_update(audio_player_t *player) {
         sound_t *sound = channel->sound;
         sn76489_sound_t *sn76489_sound = (sn76489_sound_t*)sound->impl;
         
-        if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
+        if (sound == NULL || !__sn76489_sound_is_active(sound) || channel->is_muted || self->base.mixer.master.is_muted) {
             sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
         } else {
             if (note_sound_is_active(&sound->note)) {
@@ -102,12 +102,13 @@ static code_t __sn76489_player_update(audio_player_t *player) {
 code_t __sn76489_sound_init(audio_impl_t *audio, sound_t *sound) {
     sn76489_sound_t *sn76489_sound = (sn76489_sound_t*)sound;
     sn76489_t *self = (sn76489_t *)audio->impl;
-    sound_init(&sn76489_sound->base);
-    sn76489_sound->base.impl = sound;
-    sn76489_sound->base.noise.impl = &sound->noise;
+    sound_init(sound);
+    sound->impl = sn76489_sound;
+    sound->is_active = __sn76489_sound_is_active;
+    sound->noise.impl = &sn76489_sound->noise;
+    sn76489_sound->noise.base = &sound->noise;
     sn76489_sound->noise.type = SN76489_NOISE_NONE;
     sn76489_sound->noise.rate = SN76489_SHIFT_512;
-    sn76489_sound->base.is_active = __sn76489_sound_is_active;
     
     return CODE_SUCCESS;
 }
@@ -204,8 +205,8 @@ static bool validate_freq(sn76489_t *self, uint16_t freq) {
 }
 
 static bool validate_noise(uint8_t noise_type, uint8_t shift_rate) {
-    if (noise_type > 1) {
-        printf("invalid noise_type: %i, must be between 0 and 1\n", noise_type);
+    if (noise_type > SN76489_NOISE_NONE) {
+        printf("invalid noise_type: %i, must be between 0 and %i\n", noise_type, SN76489_NOISE_NONE);
         return false;
     }
     if (shift_rate > 3) {
@@ -236,14 +237,18 @@ static code_t await_ready(sn76489_t *self, bool value) {
 static void write_next_byte(sn76489_t *self, uint8_t b) {
     await_ready(self, true);
 
-    if (self->outputs != NULL) {
+    if (self->outputs[0] != NULL) {
         for (uint8_t i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
             self->outputs[i]->value.set(self->outputs[i], ((b & (1 << i)) >> i) > 0);
         }
-// #if OS_CAPS(IC_SNx4595)
-//     } else if (self->shift_reg != NULL) {
-//         snx4595_write_byte(self->shift_reg, b);
-// #endif
+
+        if (self->shift_reg != NULL && !self->shift_reg->pin_auto_update) {
+            snx4595_flush(self->shift_reg);
+        }
+#if OS_CAPS(IC_SNx4595)
+    } else if (self->shift_reg != NULL) {
+        snx4595_write_byte(self->shift_reg, b);
+#endif
     } else {
         raise_error_msg("SN76489AN requires either shift_reg or outputs");
     }
@@ -287,6 +292,7 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489
     self->ce = io_pin_config_out(params->ce, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
     self->we = io_pin_config_out(params->we, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
     self->rdy = io_pin_config_in(params->rdy, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
+    self->shift_reg = NULL;
     
     int pin_cnt = 0;
     for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
@@ -319,7 +325,10 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489
         init_output_pins(self);
 #if OS_CAPS(IC_SNx4595)
     } else if (params->shift_reg != NULL) {
-        snx4595_pin_create_gpio(params->shift_reg, true);
+        self->shift_reg = params->shift_reg;
+        self->shift_reg->pin_auto_update = true;
+        self->shift_reg->bit_order = BIT_ORDER_MSB;
+        snx4595_create_gpio(params->shift_reg, true);
         if (params->shift_reg->snx4 == NULL) {
             return error(CODE_ALLOC_FAIL, "failed to allocate snx4595 gpio");
         }

@@ -24,7 +24,7 @@ static void __snx4595_clock(snx4595_t *self){
             // separate register and storage clocks
             clk = self->config.pins.srclk;
         } else {
-            // clks are tied togetner srclk is always one pulse ahead of rclk
+            // clks are tied together srclk is always one pulse ahead of rclk
             // this means we need an extra clk pulse here 
             clk = self->config.pins.srclk != NULL ? self->config.pins.srclk : self->config.pins.rclk;
         }
@@ -337,8 +337,11 @@ void snx4595_dispose(snx4595_t *self) {
     free(self);
 }
 
-
-
+void snx4595_flush(snx4595_t *self) {
+    for (int i = 0; i < self->chain_length; i++) {
+        snx4595_write_byte(self, self->data[i]);
+    }
+}
 
 
 #if HAL_CAPS(GPIO)

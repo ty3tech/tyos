@@ -45,11 +45,11 @@ void sound_change_tone(sound_t *self, freq_base_t freq) {
 }
 
 bool note_sound_is_active(note_sound_t *note_sound) {
-    return note_sound->music_note != NULL && note_sound->start > 0;
+    return note_sound->music_note != NULL && note_sound->start > 0 && note_sound->volume > 0;
 }
 
 bool tone_sound_is_active(tone_sound_t *tone_sound) {
-    return tone_sound->freq > 0 && tone_sound->start > 0;
+    return tone_sound->freq > 0 && tone_sound->start > 0 && tone_sound->volume > 0;
 }
 
 float note_sound_freq(note_sound_t *note_sound) {

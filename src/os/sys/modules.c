@@ -170,9 +170,12 @@ code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
 
 code_t module_start(module_t *self) {
     validate(self != NULL);
+    validate(self->state < MOD_STATE_IDLE);
 
-    code_t result = CODE_UNHANDLED;
-    
+    // force enable the module when it is started
+    self->state = MOD_STATE_DISABLED;
+    code_t result = module_enable(self, true);
+
     if (self->start != NULL) {
         debug("starting module %x", self->id);
         result = self->start();
@@ -182,6 +185,7 @@ code_t module_start(module_t *self) {
         }
     } else {
         warn("module %x has no start function", self->id);
+        self->state = MOD_STATE_IDLE;
     }
 
     return result;
@@ -229,8 +233,11 @@ code_t module_stop(module_t *self) {
 
     code_t result = CODE_UNHANDLED;
     
+    if (FAILURE) {
+        return result;
+    }
+    
     if ((self->state == MOD_STATE_RUNNING) || (self->state == MOD_STATE_PAUSED)) {
-
         if (self->stop != NULL) {
             debug("stopping module %x", self->id);
             result = self->stop();
@@ -247,6 +254,48 @@ code_t module_stop(module_t *self) {
 
     return result;
 }
+
+code_t module_enable(module_t *self, bool enable) {
+    code_t result = CODE_UNHANDLED;
+
+    if (enable) {
+        if (self->state == MOD_STATE_DISABLED) {
+            if (self->enable != NULL) {
+                debug("enabling module %x", self->id);
+                result = self->enable(true);
+
+                if (SUCCESS) {
+                    self->state = MOD_STATE_IDLE;
+                }
+            } else {
+                warn("module %x has no enable function", self->id);
+                self->state = MOD_STATE_IDLE;
+            }
+        } else {
+            warn("module %x is already enabled", self->id);
+            result = CODE_NO_CHANGE;
+        }
+    } else {
+        if (self->state != MOD_STATE_DISABLED) {
+            if (self->enable != NULL) {
+                debug("disabling module %x", self->id);
+                result = self->enable(false);
+
+                if (SUCCESS) {
+                    self->state = MOD_STATE_DISABLED;
+                }
+            } else {
+                warn("module %x has no disable function", self->id);
+                self->state = MOD_STATE_DISABLED;
+            }
+        } else {
+            warn("module %x is already disabled", self->id);
+            result = CODE_NO_CHANGE;
+        }
+    }
+    return result;
+}
+
 
 code_t module_dispose(module_t *self) {
     validate(self != NULL);

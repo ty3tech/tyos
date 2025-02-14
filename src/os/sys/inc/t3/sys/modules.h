@@ -16,6 +16,7 @@ typedef unsigned int mod_id_t;
 typedef enum {
     MOD_STATE_UNLOADED,
     MOD_STATE_INITIALIZED,
+    MOD_STATE_DISABLED,
     MOD_STATE_IDLE,
     MOD_STATE_RUNNING,
     MOD_STATE_PAUSED,
@@ -83,6 +84,7 @@ typedef struct __module {
     code_t(*start)();
     code_t(*update)();
     code_t(*stop)();
+    code_t(*enable)(bool enable);
     code_t(*dispose)();
     code_t(*get_comm_streams)(stream_t **send, stream_t **recv);
 } module_t;
@@ -101,6 +103,7 @@ code_t module_update(module_t *self);
 code_t module_pause(module_t *self);
 code_t module_resume(module_t *self);
 code_t module_stop(module_t *self);
+code_t module_enable(module_t *self, bool enable);
 code_t module_dispose(module_t *self);
 code_t module_get_comm_streams(module_t *self, stream_t **send, stream_t **recv);
 

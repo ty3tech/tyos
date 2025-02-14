@@ -53,6 +53,7 @@ typedef struct {
     io_pin_t *we;
     io_pin_t *rdy;
     io_pin_t *outputs[SN76489_OUTPUT_PIN_COUNT];
+    snx4595_t *shift_reg;
 } sn76489_t;
 
 

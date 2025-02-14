@@ -128,6 +128,7 @@ void led_toggle(led_t *self) {
 
 led_t *led_init(led_t *self, io_pin_t *pin, bool init_active) {
     self->pin = pin;
+    self->pin->active_high = true;
     self->is_active.get = &__led_get_active;
     self->is_active.set = &__led_set_active;
     return self;

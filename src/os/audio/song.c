@@ -75,7 +75,7 @@ static void __song_generator_change_scale(music_generator_t *self) {
     for (int i = 0; i < self->channel_count; i++) {
         self->channels[i].octave = 1 + rand_int32(1 + (i * 2), 2 + (i * 2));
     }
-    // debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
+    debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
 }
 
 static void __song_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel, uint8_t i) {
@@ -92,8 +92,8 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
 
         sound_change_note(channel->sound, scale_get_note(self->scale, rand_range(0, self->scale->length), channel->octave + oct_adj, true));
         channel->sound->start = player->clock->ticks;
-        // debug("    channel %i note changed:");
-        // note_print(channel->sound->note.music_note);
+        debug("    channel %i note changed:", i);
+        note_print(channel->sound->note.music_note);
     }
 
     channel->rhythm.note_type = (note_type_t)rand_byte(1, NOTE_TYPE_COUNT);
@@ -156,7 +156,7 @@ static void __scale_generator_change_scale(music_generator_t *self) {
         channel_state->octave = 1 + rand_int32(1 + (i * 2), 2 + (i * 2));
     }
     
-    // debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
+    debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
 }
 
 static void __scale_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel, uint8_t i) {
@@ -184,7 +184,7 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
     state->elapsed += player->clock->elapsed;
 
     if (state->elapsed > state->duration) {
-        // debug("scale note changing to interval %i", state->interval);
+        debug("scale note changing to interval %i", state->interval);
 
         for (uint8_t i = 0; i < self->channel_count; i++) {
             music_generator_channel_t *channel = &self->channels[i];

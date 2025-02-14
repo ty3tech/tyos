@@ -55,19 +55,19 @@ static async_when_pending_worker_t *__create_async_worker() {
 }
 
 __initializer__(hal_logging,
-    stdio_init_all();
+    // stdio_init_all();
 )
 
 void hal_log_init(ilog_writer_t *log) {
     __initialize__(hal_logging);
     
-    async_context_threadsafe_background_config_t config = async_context_threadsafe_background_default_config();
-    config.low_priority_irq_handler_priority = PICO_LOWEST_IRQ_PRIORITY;
-    if (async_context_threadsafe_background_init(&log_async_context_threadsafe_background, &config)) {
-        log_async_context = &log_async_context_threadsafe_background.core;
-    } else {
-        panic("Failed to initialize log async context");
-    }
+    // async_context_threadsafe_background_config_t config = async_context_threadsafe_background_default_config();
+    // config.low_priority_irq_handler_priority = PICO_LOWEST_IRQ_PRIORITY;
+    // if (async_context_threadsafe_background_init(&log_async_context_threadsafe_background, &config)) {
+    //     log_async_context = &log_async_context_threadsafe_background.core;
+    // } else {
+    //     panic("Failed to initialize log async context");
+    // }
 }
 
 // TODO: this was a previous attempt at safe async logging, but not sure if it ever worked or is needed anymore

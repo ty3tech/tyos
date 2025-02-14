@@ -288,6 +288,7 @@ typedef enum {
     CODE_UNHANDLED,
     CODE_HANDLED,
     CODE_NO_DATA,
+    CODE_NO_CHANGE,
     CODE_INSUFFICIENT_DATA,
     CODE_INSUFFICIENT_SPACE,
     CODE_TRUNCATED,
@@ -298,6 +299,7 @@ typedef enum {
 
 // TODO: print_code function, maybe generated code strings for each code_t value only used in debug
 
+// TODO: should SUCCESS be result >= CODE_SUCCESS? or we just consider that !FAILURE?
 #define SUCCESS (result == CODE_SUCCESS)
 #define FAILURE (result < CODE_SUCCESS)
 #define RETURN_ON_FAILURE if (result < CODE_SUCCESS) return result
