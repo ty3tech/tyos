@@ -8,6 +8,8 @@
 
 #include "hardware/spi.h"
 
+#if OS_CAPS(IO_IRQ)
 code_t spi_irq_rx_enable(irq_t *irq);
+#endif
 
 #endif

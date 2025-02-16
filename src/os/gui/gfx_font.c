@@ -2,6 +2,7 @@
 #include "t3/gui/drawing.h"
 #include "t3/gui/color.h"
 #include "t3/core/time.h"
+#include "t3/core/mem.h"
 
 
 #if OS_CAPS(GUI_GFX_FONTS)

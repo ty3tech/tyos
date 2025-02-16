@@ -1,15 +1,8 @@
 #include "t3/modules/tests/display_test/module.h"
 
-display_test_module_t mod = { 
-    .base = { 
-        .id = DISPLAY_TEST_MODULE_ID_VAL, 
-        .start = NULL, 
-        .stop = NULL ,
-    } 
-};
 
 
-module_t *module_load() {
+static code_t __module_load() {
     debug("loading display_test_module %x", mod.base.id);
     mod.base.impl = &mod;
     mod.base.init = &display_test_init;
@@ -18,5 +11,23 @@ module_t *module_load() {
     mod.base.stop = &display_test_stop;
     mod.base.update = &display_test_update;
     
-    return &mod.base;
+    return CODE_SUCCESS;
+}
+
+display_test_module_t mod = { 
+    .base = { 
+        debug_name_init("display_test_module")
+        .id = DISPLAY_TEST_MODULE_ID_VAL, 
+        .load = __module_load,
+    } 
+};
+
+
+// registers the module automatically on system startup
+// only use this method if the module is not being loaded dynamically
+// using environment config, otherwise it will be registered twice!
+__attribute__((constructor)) static void __register_module() {
+    module_register((module_reg_t){
+        .module = &mod.base,
+    });
 }

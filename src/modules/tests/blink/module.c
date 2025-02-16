@@ -27,7 +27,7 @@ blink_mod_t blink_mod = {
         .load = __module_load,
         .requirements = (module_requirement_t[]){
             {
-                .debug_name = "blink_led",
+                debug_name_init("blink_led"),
                 .is_optional = false,
                 .req_count = 1,
                 .req_type = MOD_REQ_GPIO,

@@ -63,6 +63,8 @@ static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
     }
 }
 
+#if OS_CAPS(CORE_RUNTIME)
+
 static serialized_fields_t __prop_fields = {
     .fields = (serialized_field_t[]) {
         { .name = "id", .type = DATATYPE_UINT32, .size = sizeof(prop_id_t), .len = 1, .pvalue = NULL },
@@ -103,6 +105,67 @@ static serialized_fields_t *__prop_get_fields(void *impl) {
     return &__prop_fields;
 }
 
+runtime_info_t prop_runtime = {
+    .type_size = sizeof(prop_t),
+    .calc_size = &__prop_calc_size,
+    .reset = &__prop_reset,
+    .copy = &__prop_copy,
+    .clone = &__prop_clone,
+    .serializable = {
+        .get_fields = &__prop_get_fields,
+        .on_deserialized = NULL,
+    },
+    .disposable = {
+        .dispose = &__prop_dispose,
+    }
+};
+
+
+static serialized_fields_t __prop_group_fields = {
+    .fields = (serialized_field_t[]) {
+        SFIELD("id", DATATYPE_UINT32, sizeof(prop_id_t)),
+        SARRAY("name", DATATYPE_STRING, sizeof(char)),
+        SFIELD("prop_count", DATATYPE_UINT32, sizeof(len_t)),
+        // SFIELD("prop_count", DATATYPE_LEN32, sizeof(len_t), 1),
+        // SFIELD("props", DATATYPE_OBJECT, sizeof(prop_id_t), 0),
+    },
+    .count = 3,
+};
+
+
+static serialized_fields_t *__prop_group_get_fields(void *impl) {
+    prop_group_t *self = (prop_group_t *)impl;
+    __prop_group_fields.fields[0].pvalue = &self->id;
+    __prop_group_fields.fields[1].pvalue = self->name;
+    __prop_group_fields.fields[2].pvalue = &self->prop_count;
+    if (self->id == 0) {
+        __prop_group_fields.fields[1].len = 0;
+    } else {
+        __prop_group_fields.fields[1].len = strlen(self->name);
+    }
+    // __prop_group_fields.fields[3].pvalue = &self->props;
+    // __prop_group_fields.fields[3].len = self->prop_count;
+    // __prop_group_fields.fields[3].runtime_obj = runtime_obj_create(&prop_group_runtime, impl, false);
+    return &__prop_group_fields;
+}
+
+runtime_info_t prop_group_runtime = {
+    .type_size = sizeof(prop_group_t),
+    .calc_size = &__prop_group_calc_size,
+    .reset = &__prop_group_reset,
+    .copy = &__prop_group_copy,
+    .clone = &__prop_group_clone,
+    .serializable = {
+        .get_fields = &__prop_group_get_fields,
+        .on_deserialized = NULL,
+    },
+    .disposable = {
+        .dispose = &__prop_group_dispose,
+    }
+};
+
+#endif
+
 static void __prop_copy(void *dest, void *src, bool deep) {
     prop_t *self = (prop_t *)src;
     prop_t *clone = dest;
@@ -135,32 +198,7 @@ static void __prop_reset(void *impl) {
     self->is_ext = false;
 }
 
-runtime_info_t prop_runtime = {
-    .type_size = sizeof(prop_t),
-    .calc_size = &__prop_calc_size,
-    .reset = &__prop_reset,
-    .copy = &__prop_copy,
-    .clone = &__prop_clone,
-    .serializable = {
-        .get_fields = &__prop_get_fields,
-        .on_deserialized = NULL,
-    },
-    .disposable = {
-        .dispose = &__prop_dispose,
-    }
-};
 
-
-static serialized_fields_t __prop_group_fields = {
-    .fields = (serialized_field_t[]) {
-        SFIELD("id", DATATYPE_UINT32, sizeof(prop_id_t)),
-        SARRAY("name", DATATYPE_STRING, sizeof(char)),
-        SFIELD("prop_count", DATATYPE_UINT32, sizeof(len_t)),
-        // SFIELD("prop_count", DATATYPE_LEN32, sizeof(len_t), 1),
-        // SFIELD("props", DATATYPE_OBJECT, sizeof(prop_id_t), 0),
-    },
-    .count = 3,
-};
 
 static len_t __prop_group_calc_size(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
@@ -171,21 +209,6 @@ static len_t __prop_group_calc_size(void *impl) {
     return size;
 }
 
-static serialized_fields_t *__prop_group_get_fields(void *impl) {
-    prop_group_t *self = (prop_group_t *)impl;
-    __prop_group_fields.fields[0].pvalue = &self->id;
-    __prop_group_fields.fields[1].pvalue = self->name;
-    __prop_group_fields.fields[2].pvalue = &self->prop_count;
-    if (self->id == 0) {
-        __prop_group_fields.fields[1].len = 0;
-    } else {
-        __prop_group_fields.fields[1].len = strlen(self->name);
-    }
-    // __prop_group_fields.fields[3].pvalue = &self->props;
-    // __prop_group_fields.fields[3].len = self->prop_count;
-    // __prop_group_fields.fields[3].runtime_obj = runtime_obj_create(&prop_group_runtime, impl, false);
-    return &__prop_group_fields;
-}
 
 static void __prop_group_dispose(void *impl) {
     prop_group_t *self = (prop_group_t *)impl;
@@ -217,20 +240,7 @@ static void __prop_group_reset(void *impl) {
     self->impl = NULL;
 }
 
-runtime_info_t prop_group_runtime = {
-    .type_size = sizeof(prop_group_t),
-    .calc_size = &__prop_group_calc_size,
-    .reset = &__prop_group_reset,
-    .copy = &__prop_group_copy,
-    .clone = &__prop_group_clone,
-    .serializable = {
-        .get_fields = &__prop_group_get_fields,
-        .on_deserialized = NULL,
-    },
-    .disposable = {
-        .dispose = &__prop_group_dispose,
-    }
-};
+
 
 prop_group_t *prop_group_create(char *name, void *impl) {
     prop_group_t *self = mem->alloc(sizeof(prop_group_t));

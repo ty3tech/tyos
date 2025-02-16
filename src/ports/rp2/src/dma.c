@@ -75,17 +75,26 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int 
         periph->read_addr = periph->write_addr;
 #endif
 #if OS_CAPS(IO_SPI)
-    } else if (periph->type == DMA_PERIPH_SPI) {
-        spi_t *spi = (spi_t*)periph->impl;
-        spi->config.data_bits = (uint8_t)dma->size;
-        spi->config.phase = SPI_PHASE_0;
-        spi->config.polarity = SPI_POLARITY_0;
-        spi_configure(spi);
+    } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+        spi_slave_t *slave = (spi_slave_t*)periph->impl;
+        spi_bus_t *spi = slave->bus;
+        // TODO: is changing the config here necessary?
+        slave->config.data_bits = (uint8_t)dma->size;
+        slave->config.phase = SPI_PHASE_0;
+        slave->config.polarity = SPI_POLARITY_0;
+        spi_bus_configure(spi, &slave->config);
         // WARNING: IN THESE xxxx_get_dreq FUNCTIONS, IS_TX IS ACTUALLY THE RX OF THE DMA, AND VICE-VERSA
         // IF THEY SEEM BACKWARDS, IT'S BECAUSE THEY INTENTIONALLY ARE
         *dreq_out = spi_get_dreq(spi->impl, periph->dir == DMA_DIR_RX);
         periph->write_addr = &spi_get_hw(spi->impl)->dr;
         periph->read_addr = periph->write_addr;
+    } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
+        // TODO: direction spi_slave -> spi_master... needs testing, is not fully implemented
+        spi_bus_t *spi = (spi_bus_t*)periph->impl;
+        *dreq_out = spi_get_dreq(spi->impl, periph->dir == DMA_DIR_RX);
+        periph->write_addr = &spi_get_hw(spi->impl)->dr;
+        periph->read_addr = periph->write_addr;
+        // TODO: anything else?
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
@@ -115,12 +124,14 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
         adc_fifo_drain();
 #endif
 #if OS_CAPS(IO_SPI)
-    } else if (periph->type == DMA_PERIPH_SPI) {
-        spi_t *spi = (spi_t *)periph->impl;
-        if (spi->cs != NULL) {
-            spi->cs->is_active.set(spi->cs, true);
-            io_pin_set_active(spi->cs, true);
+    } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+        spi_slave_t *slave = (spi_slave_t *)periph->impl;
+        if (slave->cs != NULL) {
+            slave->cs->is_active.set(slave->cs, true);
         }
+    } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
+        spi_bus_t *spi = (spi_bus_t *)periph->impl;
+        // TODO: anything?
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
@@ -141,7 +152,9 @@ static code_t __dma_periph_post_start(dma_periph_t *periph) {
         adc_run(true);
 #endif
 #if OS_CAPS(IO_SPI)
-    } else if (periph->type == DMA_PERIPH_SPI) {
+    } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+        // TODO: anything?
+    } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
         // TODO: anything?
 #endif
 #if OS_CAPS(IO_I2C)
@@ -249,10 +262,10 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
 
 static void __dma_periph_finished(dma_periph_t *self) {
 #if HAL_CAPS(SPI)
-    if (self->type == DMA_PERIPH_SPI) {
-        spi_t *spi = (spi_t*)self->impl;
-        if (spi->cs != NULL) {
-            io_pin_set_active(spi->cs, false);
+    if (self->type == DMA_PERIPH_SPI_SLAVE) {
+        spi_slave_t *slave = (spi_slave_t*)self->impl;
+        if (slave->cs != NULL) {
+            slave->cs->is_active.set(slave->cs, false);
         }
     }
 #endif

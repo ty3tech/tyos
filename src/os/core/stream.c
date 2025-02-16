@@ -133,9 +133,9 @@ static bool __stream_can_seek(stream_t *self, stream_channel_t channel) {
         return self->input != NULL && self->output != NULL;
     } else if (channel == STREAM_CHANNEL_ANY) {
         return self->input != NULL || self->output != NULL;
-    } else if (channel == STREAM_CHANNEL_INPUT || channel == STREAM_CHANNEL_WRITE || channel == STREAM_CHANNEL_TX) {
+    } else if (channel == STREAM_CHANNEL_INPUT) {
         return self->input != NULL;
-    } else if (channel == STREAM_CHANNEL_OUTPUT || channel == STREAM_CHANNEL_READ || channel == STREAM_CHANNEL_RX) {
+    } else if (channel == STREAM_CHANNEL_OUTPUT) {
         return self->output != NULL;
     } else {
         return false;

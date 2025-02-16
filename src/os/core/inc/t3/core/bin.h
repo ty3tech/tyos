@@ -96,7 +96,7 @@ extern code_t ibuf_grow(ibuf_t *self, len_t add_len);
 extern code_t ibuf_shrink(ibuf_t *self, len_t sub_len);
 len_t ibuf_copy(ibuf_t *dest, ibuf_t *src, len_t start, len_t end);
 len_t ibuf_fill(byte_t *buf, len_t buf_size, len_t start, void *pattern, len_t pattern_size, len_t total_size_to_fill);
-code_t ibuf_select(ibuf_t *ibuf, data_selection_t *selection, len_t row_width, uint8_t ibuf_per_unit, databounds_t bounds);
+code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, uint8_t ibuf_per_unit, databounds_t bounds);
 void ibuf_dispose(void *impl);
 
 extern bytes_t *bytes_alloc(len_t len);
@@ -120,7 +120,7 @@ extern code_t blob_grow(blob_t *self, len_t add_len);
 extern code_t blob_shrink(blob_t *self, len_t sub_len);
 len_t blob_copy(blob_t *dest, blob_t *src, len_t start, len_t end);
 len_t blob_fill(char *buf, len_t buf_size, len_t start, char *pattern, len_t pattern_size, len_t total_size_to_fill);
-code_t blob_select(blob_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+code_t blob_select(blob_t *blob, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
 void blob_dispose(void *impl);
 
 bool data_selection_is_valid(data_selection_t *selection);

@@ -8,7 +8,7 @@
 #include "t3/ic/displays/display.h"
 
 
-#if OS_CAPS(IC_SSD1309)
+#if OS_CAPS(IC_DISPLAYS_SSD1309)
 
 
 #define SSD1309_DRIVER_WIDTH 128

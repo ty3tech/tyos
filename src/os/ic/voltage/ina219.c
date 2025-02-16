@@ -7,6 +7,8 @@
 #include "math.h"
 
 
+#if OS_CAPS(IC_VOLTAGE_INA219)
+
 #define INA219_READ 0x01
 // 0.04096 is an internal fixed value used to ensure scaling is maintained properly
 #define INA219_CALIBRATION_FACTOR 0.04096F
@@ -263,3 +265,5 @@ float ina219_get_power(ina219_t *self, si_factor_t watt_factor) {
     ina219_read_reg(self, INA219_REG_POWER, &pwr);
     return convertf_si(pwr * self->config.power_mult_mw, SI_FACTOR_MILLI, watt_factor);
 }
+
+#endif

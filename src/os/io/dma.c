@@ -40,7 +40,18 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->auto_increment = false;
 #endif
 #if HAL_CAPS(SPI)
-    } else if (periph->type == DMA_PERIPH_SPI) {
+    } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+        spi_slave_inst_num_t *inst = (spi_slave_inst_num_t*)id;
+        if (!__validate_inst_num(inst->spi_inst_num, board->spi_bus_cnt)) {
+            return error(CODE_INVALID_PARAM, "invalid spi inst_num: %i", inst);
+        }
+        spi_bus_t *spi = board_get_spi(board, inst->spi_inst_num);
+        spi_slave_t *slave;
+        try_fail(spi_bus_get_slave(spi, inst->slave_inst_num, &slave));
+        periph->impl = slave;
+        periph->stream = &spi->stream;
+        periph->auto_increment = false;
+    } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
         inst_num_t inst = *(inst_num_t*)id;
         if (!__validate_inst_num(inst, board->spi_bus_cnt)) {
             return error(CODE_INVALID_PARAM, "invalid spi inst_num: %i", inst);

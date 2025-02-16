@@ -76,39 +76,49 @@ static code_t __display_reset(display_t *self) {
     return display_bus_reset(&self->bus);
 }
 
-
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
 static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *display) {
     return frame_buf_from_display(frame_buf, display);
 }
+#endif
 
-#if CAPS(IO, SPI)
+#if OS_CAPS(IO_SPI)
 void display_init_spi4(display_t *self, display_driver_t *driver, 
-    spi_bus_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t params) {
-    params.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
-    params.bus_params.impl = spi;
+    spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_init_params_t *params) {
+    if (params == NULL) {
+        display_init_params_t tmp = {0};
+        params = &tmp;
+    }
+        
+    params->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
+    params->bus_params.impl = spi_slave;
 
-    if (params.bus_params.pins == NULL) {
-        params.bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
-        params.bus_params.pins[DBUS_PINS_SPI4_CS] = spi->cs;
-        params.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
-        params.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
+    if (params->bus_params.pins == NULL) {
+        params->bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
+        params->bus_params.pins[DBUS_PINS_SPI4_CS] = spi_slave->cs;
+        params->bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
+        params->bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
     }
 
     display_init(self, driver, params);
 }
 #endif
 
-#if CAPS(IO, I2C)
+#if OS_CAPS(IO_I2C)
 void display_init_i2c(display_t *self, display_driver_t *driver, 
-    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t params) {
+    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t *params) {
+    if (params == NULL) {
+        display_init_params_t tmp = {0};
+        params = &tmp;
+    }
 
-    params.bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
-    params.bus_params.impl = i2c_dev;
+    params->bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
+    params->bus_params.impl = i2c_dev;
 
     if (rst != NULL) {
-        if (params.bus_params.pins == NULL) {
-            params.bus_params.pins = (io_pin_t*[DBUS_PINS_I2C_COUNT]){0};
-            params.bus_params.pins[DBUS_PINS_RST] = rst;
+        if (params->bus_params.pins == NULL) {
+            params->bus_params.pins = (io_pin_t*[DBUS_PINS_I2C_COUNT]){0};
+            params->bus_params.pins[DBUS_PINS_RST] = rst;
         }
     }
 
@@ -116,7 +126,7 @@ void display_init_i2c(display_t *self, display_driver_t *driver,
 }
 #endif
 
-void display_init(display_t *self, display_driver_t *driver, display_init_params_t params) {
+void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params) {
     self->driver = driver;
     self->impl = NULL;
 
@@ -126,7 +136,9 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
     self->set_backlight = NULL;
     self->set_rotation = NULL;
 
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     self->create_frame_buf = __display_create_frame_buf;
+#endif
     self->set_addr_win = __display_set_addr_win;
     self->reset = __display_reset;
 
@@ -145,23 +157,23 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
     self->win.xstart = (driver->width - self->width) / 2;
     self->win.ystart = (driver->height - self->height) / 2;
 
-    self->impl = params.display_impl;
-    self->rotation = params.rotation;
+    self->impl = params->display_impl;
+    self->rotation = params->rotation;
 
-    if (params.create_frame_buf != NULL) {
-        self->create_frame_buf = params.create_frame_buf;
+    if (params->create_frame_buf != NULL) {
+        self->create_frame_buf = params->create_frame_buf;
     }
-    if (params.set_rotation != NULL) {
+    if (params->set_rotation != NULL) {
         self->can_rotate = __display_caps_true;
-        self->set_rotation = params.set_rotation;
+        self->set_rotation = params->set_rotation;
     }
-    if (params.set_backlight != NULL) {
+    if (params->set_backlight != NULL) {
         self->can_set_backlight = __display_caps_true;
-        self->set_backlight = params.set_backlight;
+        self->set_backlight = params->set_backlight;
     }
-    if (params.resolution != NULL) {
-        self->width = params.resolution->width;
-        self->height = params.resolution->height;
+    if (params->resolution != NULL) {
+        self->width = params->resolution->width;
+        self->height = params->resolution->height;
     }
 
     // TODO: set tl instead of using self->win.xstart/ystart?
@@ -176,7 +188,7 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
             display_draw_px, display_fill_rect);
     self->surface.impl = self;
 
-    display_bus_init(&self->bus, driver, &params.bus_params);
+    display_bus_init(&self->bus, driver, &params->bus_params);
     self->reset(self);
 
     byte_t *init_args = NULL;
@@ -184,13 +196,13 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
 
     // get init args as close to the init call as possible in case
     // something affects the outcome of them earlier in the function
-    if (params.get_init_args != NULL) {
-        init_args = params.get_init_args(self);
+    if (params->get_init_args != NULL) {
+        init_args = params->get_init_args(self);
         free_args = true;
     }
 
     if (init_args == NULL) {
-        init_args = params.init_args;
+        init_args = params->init_args;
     }
     
     display_bus_run_seq(&self->bus, driver->init_seq, init_args);

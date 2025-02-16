@@ -7,7 +7,7 @@
 
 typedef struct __stream stream_t;
 
-typedef enum {
+typedef enum __stream_caps {
     STREAM_CAPS_NONE = 0,
     STREAM_CAPS_READ = 1,
     STREAM_CAPS_WRITE = 2,

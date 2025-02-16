@@ -6,7 +6,7 @@
 #include "t3/io/dma.h"
 
 
-#if OS_CAPS(IC_FRAME_BUF)
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
 
 
 typedef struct __frame_buf {
@@ -27,7 +27,7 @@ code_t frame_buf_from_display(frame_buf_t *self, struct __display *display);
 code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height, color_mode_t color_mode, display_rotation_t rotation);
 void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation);
 code_t frame_buf_write_to_display(frame_buf_t *self, struct __display *display);
-#if OS_CAPS(IO_DMA)
+#if OS_CAPS_AND(IO_DMA, IO_IRQ)
 code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update);
 void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update);
 #endif

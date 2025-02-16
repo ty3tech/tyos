@@ -4,7 +4,7 @@
 #include "t3/ic/displays/display.h"
 
 
-#if OS_CAPS(IC_SSD1351)
+#if OS_CAPS(IC_DISPLAYS_SSD1351)
 
 
 #define SSD1351_DRIVER_WIDTH 128
@@ -25,7 +25,8 @@ static const byte_t __ssd1351_std_init_seq[] = {
     DBUS_CAAA(0xb2, 0xa4, 0x00, 0x00),  // display enhancement
     DBUS_CA(0xb3, 0xF0),  // set dclk
     DBUS_CA(0xca, 0x7f),  // set multiplex ratio
-    DBUS_CA(0xa0, 0x24),  // segment remap
+    // DBUS_CA(0xa0, 0x24),  // segment remap
+    DBUS_CA(0xa0, 0b00100010),  // segment remap
     DBUS_CA(0xa1, 0x40),  // start line
     DBUS_CA(0xa2, 0x40),  // display offset
     // DBUS_CA(0xb5, 0x00);  // set gpio
@@ -34,7 +35,8 @@ static const byte_t __ssd1351_std_init_seq[] = {
     DBUS_CA(0xbb, 0x1f),  // set precharge level
     DBUS_CA(0xbe, 0x05),  // vcomm-h level
     DBUS_C(0xa6),    // display on - normal
-    DBUS_CAAA(0xc1, 0x8a, 0x51, 0x8a),  // set color contrast control
+    DBUS_CAAA(0xc1, 0xff, 0xff, 0xff),  // set color contrast control
+    // DBUS_CAAA(0xc1, 0x8a, 0x51, 0x8a),  // set color contrast control
     DBUS_CA(0xc7, 0x0f),  // set master contrast control
     DBUS_CAAA(0xb4, 0xa0, 0xb5, 0x55),  // set VSL segment low voltage
     DBUS_CA(0xb6, 0x01),  // set precharge 2

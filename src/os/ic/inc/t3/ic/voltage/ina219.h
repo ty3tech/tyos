@@ -6,6 +6,8 @@
 #include "t3/io/i2c.h"
 
 
+#if OS_CAPS(IC_VOLTAGE_INA219)
+
 typedef uint16_t ina219_config_reg_t;
 
 #define INA219_CONFIG_DEFAULT     0b0011100110011111
@@ -363,3 +365,5 @@ float ina219_get_power(ina219_t *self, si_factor_t watt_factor);
 // Figure 15 and Figure 16 show write and read operation timing diagrams, respectively. Note that register bytes
 // are sent most-significant byte first, followed by the least significant byte. Figure 17 shows the timing diagram for
 // the SMBus Alert response operation. Figure 18 shows a typical register pointer configuration.
+
+#endif

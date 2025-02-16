@@ -4,7 +4,7 @@
 #include "t3/ic/displays/st7735.h"
 
 
-#if OS_CAPS(IC_ST7735)
+#if OS_CAPS(IC_DISPLAYS_ST7735)
 
 
 // #include <stdint.h>
@@ -470,7 +470,7 @@ static byte_t *__st7735_get_init_args(display_t *display) {
 }
 
 #if OS_CAPS(IO_SPI)
-code_t st7735_spi_init(display_t *display, spi_bus_t *spi, io_pin_t *dc, io_pin_t *rst, 
+code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
     io_pin_t *blk, display_rotation_t rot, size2_t *resolution) {
     // TODO: make impl an arg so we don't alloc here?
     st7735_t *self = mem->alloc(sizeof(st7735_t));
@@ -492,7 +492,7 @@ code_t st7735_spi_init(display_t *display, spi_bus_t *spi, io_pin_t *dc, io_pin_
         .get_init_args = __st7735_get_init_args,
         .bus_params = {
             .interface = DISPLAY_BUS_INTERFACE_SPI4,
-            .impl = spi,
+            .impl = spi_slave,
         }
     };
 
@@ -514,7 +514,7 @@ code_t st7735_spi_init(display_t *display, spi_bus_t *spi, io_pin_t *dc, io_pin_
     }
 #endif
     
-    display_init_spi4(display, &display_driver_st7735, spi, dc, rst, params);
+    display_init_spi4(display, &display_driver_st7735, spi_slave, dc, rst, &params);
 
     display->set_rotation = __st7735_display_set_rotation;
 

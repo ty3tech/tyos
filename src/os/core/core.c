@@ -109,7 +109,7 @@ WEAK void panic(const char_t *msg, ...) {
 
 void panicv(const char_t *msg, va_list valist) {
     error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
-    error(CODE_PANIC, msg, valist);
+    error(CODE_PANIC, (char *)msg, valist);
     error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
 
     hal_panic();

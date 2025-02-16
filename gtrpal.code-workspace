@@ -177,7 +177,12 @@
 			"uart.h": "c",
 			"modules.h": "c",
 			"irq.h": "c",
-			"m0plus.h": "c"
+			"m0plus.h": "c",
+			"mono_oblique_12pt_7b.h": "c",
+			"mono_oblique_12pt_sub.h": "c",
+			"ascii.h": "c",
+			"ina219.h": "c",
+			"serial.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

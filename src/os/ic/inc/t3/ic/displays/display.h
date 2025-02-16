@@ -82,15 +82,15 @@ typedef struct {
 
 #if OS_CAPS(IO_I2C)
 void display_init_i2c(display_t *self, display_driver_t *driver, 
-    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t params);
+    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t *params);
 #endif
 
 #if OS_CAPS(IO_SPI)
 void display_init_spi4(display_t *self, display_driver_t *driver, 
-    spi_bus_t *spi, io_pin_t *dc, io_pin_t *rst, display_init_params_t params);
+    spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_init_params_t *params);
 #endif
 
-void display_init(display_t *self, display_driver_t *driver, display_init_params_t params);
+void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params);
 
 drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);

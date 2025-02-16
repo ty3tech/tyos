@@ -9,6 +9,10 @@
 #include "t3/core/bin.h"
 #include "t3/core/time.h"
 
+
+
+#if OS_CAPS(IO_UART)
+
 #define UART_LOG_RX_TX 0
 
 static void __uart0_irq_rx_handler();
@@ -615,3 +619,5 @@ code_t rp2_uart_irq_enable(irq_t *irq, bool enable) {
 
     return __setup_irq(irq->impl);
 }
+
+#endif

@@ -125,6 +125,10 @@ function(t3_configure_target target)
             global_read(link_libs T3_LINK_LIBS)
             if (link_libs)
                 log("linking libs: ${link_libs}")
+                # TODO: this throws a bunch of warnings about not finding the libs
+                # because T3_SEPARATE_LIBS is FALSE but the libs are still being added
+                # to T3_LINK_LIBS. with T3_SEPARATE_LIBS off, T3_LINK_LIBS should only
+                # contain external dependencies, not internal ones (i.e. sdk libs, etc.)
                 foreach(lib ${link_libs})
                     if (TARGET ${lib})
                         log("linking lib ${lib} to exe target ${target}")

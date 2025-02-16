@@ -65,7 +65,6 @@ spi_config_t __spi_default_config = {
     .data_bits = SERIAL_DATABITS_8,
     .phase = SPI_PHASE_0,
     .polarity = SPI_POLARITY_0,
-    .mode = SPI_MODE_MASTER
 };
 
 
@@ -106,7 +105,7 @@ static bool __wait_for_rx(spi_bus_t *self, stream_t *stream) {
 }
 
 
-code_t __spi_stream_read_byte(stream_t *stream, byte_t *out) {
+code_t __spi_stream_read_byte(stream_t *stream, void *out) {
     spi_bus_t *self = (spi_bus_t*)stream->impl;
     if (hal_spi_read_write(self, out, stream->output, 1) > 0) {
         return CODE_SUCCESS;
@@ -115,7 +114,7 @@ code_t __spi_stream_read_byte(stream_t *stream, byte_t *out) {
     }
 }
 
-code_t __spi_stream_write_byte(stream_t *stream, byte_t *byte) {
+code_t __spi_stream_write_byte(stream_t *stream, void *byte) {
     spi_bus_t *self = (spi_bus_t*)stream->impl;
     if (hal_spi_read_write(self, stream->input, byte, 1) > 0) {
         return CODE_SUCCESS;
@@ -157,7 +156,7 @@ byte_t *__spi_read_to_end(spi_bus_t *self, byte_t *buf, unsigned int buf_len, un
     return buf;
 }
 
-code_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
+len_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
     spi_bus_t *self = (spi_bus_t*)stream->impl;
     spi_inst_t *inst = self->impl;
     len_t max_size = 0;
@@ -171,15 +170,15 @@ code_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
 
     while (read < size && (spi_is_readable(inst) || __wait_for_rx(self, stream))) {
         if (max_size > 0 && read >= max_size) {
-            return CODE_OVERFLOW;
+            error(CODE_OVERFLOW, "spi read overflow");
         }
         read += spi_read_blocking(inst, 0, pdata + read, 1);
     }
     if (read < size) {
-        return CODE_TIMEOUT;
+        error(CODE_TIMEOUT, "spi read timeout");
     }
 
-    return CODE_SUCCESS;
+    return read;
 }
 
 code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
@@ -207,6 +206,8 @@ code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
     }
     return CODE_SUCCESS;
 }
+
+#if OS_CAPS(IO_IRQ)
 
 void __spi_irq_rx_handler(spi_bus_t *self) {
     // TODO: implement ring buffer like uart?
@@ -242,6 +243,53 @@ void __spi_irq_init(spi_bus_t *self) {
     // self->irq_rx.handler = SPI_GET_IRQ_HANDLER(self->inst_num);
     // event_init(&self->irq_rx.on_trigger);
 }
+
+
+code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
+    spi_bus_t *self = irq->impl;
+    spi_inst_t *inst = self->impl;
+    self->irq->enabled = enable;
+
+    if (enable) {
+
+    } else {
+
+    }
+    self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
+    self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
+    irq_set_exclusive_handler(self->irq->inst_num, self->irq->handler);
+    irq_set_priority(self->irq->inst_num, self->irq->priority);
+    irq_set_enabled(self->irq->inst_num, enable);
+
+    //     // Enable SPI0_IRQ
+    // pio_set_irqn_source_enabled(SPI0_IRQ, true);
+
+    // // Configure SPI0_IRQ to trigger on data reception
+    // pio_set_irq_handler(SPI0_IRQ, my_spi0_irq_handler);
+
+    return CODE_SUCCESS;
+}
+
+code_t spi_irq_rx_enable(irq_t *irq) {
+    spi_bus_t *self = irq->impl;
+    spi_inst_t *inst = self->impl;
+    self->irq->enabled = true;
+    self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
+    self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
+    irq_set_exclusive_handler(self->irq->inst_num, self->irq->handler);
+    irq_set_priority(self->irq->inst_num, self->irq->priority);
+    irq_set_enabled(self->irq->inst_num, true);
+
+    //     // Enable SPI0_IRQ
+    // pio_set_irqn_source_enabled(SPI0_IRQ, true);
+
+    // // Configure SPI0_IRQ to trigger on data reception
+    // pio_set_irq_handler(SPI0_IRQ, my_spi0_irq_handler);
+
+    return CODE_SUCCESS;
+}
+
+#endif
 
 void hal_spi_default_config(spi_config_t *config) {
     *config = __spi_default_config;
@@ -292,7 +340,7 @@ code_t hal_spi_activate(spi_bus_t *self) {
     } else if ((spi_get_hw(self->impl)->cr1 & SPI_SSPCR1_SSE_BITS) != 0) {
         raise_error_msg("SPI instance in use");
     } else {
-        spi_validate_config(&self->config);
+        // spi_validate_config(&self->config);
 
         // self->config.baudrate = self->actual_baudrate;
         // self->config.data_bits = SERIAL_DATABITS_8;
@@ -335,8 +383,9 @@ code_t hal_spi_activate(spi_bus_t *self) {
         //     }
         // }
         
-        io_pin_t *pins[4] = { self->mosi, self->miso, self->cs, self->sck };
-        for (int i = 0; i < 4; i++) {
+        // io_pin_t *pins[4] = { self->mosi, self->miso, self->cs, self->sck };
+        io_pin_t *pins[3] = { self->mosi, self->miso, self->sck };
+        for (int i = 0; i < 3; i++) {
             if (pins[i] == NULL) {
                 warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
             } else {
@@ -359,26 +408,28 @@ code_t hal_spi_activate(spi_bus_t *self) {
         if (self->miso != NULL) {
             self->sck->func.set(self->miso, IO_PIN_FUNC_SPI);
         } 
-        if (self->cs != NULL) {
-            io_pin_config_out(self->cs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
-        } 
+        // if (self->cs != NULL) {
+        //     io_pin_config_out(self->cs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
+        // } 
 
 
-        self->actual_baudrate = spi_init(self->impl, self->config.baudrate);
+        self->actual_baudrate = spi_init(self->impl, SPI_DEF_BAUDRATE);
 
-        if (self->actual_baudrate != self->config.baudrate) {
-            warn("spi%u requested baudrate=%u, actual baudrate=%u", self->inst_num, self->actual_baudrate, self->config.baudrate);
-        }
+        // if (self->actual_baudrate != self->config.baudrate) {
+        //     warn("spi%u requested baudrate=%u, actual baudrate=%u", self->inst_num, self->actual_baudrate, self->config.baudrate);
+        // }
         
 
-        // if any config values are not set to the rp2040 spi defaule, re-configure the spi instance now
-        if (self->config.bitorder != __spi_default_config.bitorder || 
-            self->config.data_bits != __spi_default_config.data_bits || 
-            self->config.phase != __spi_default_config.phase || 
-            self->config.polarity != __spi_default_config.polarity ||
-            self->config.mode != __spi_default_config.mode) {
-            spi_bus_configure(self);
-        }
+        spi_bus_configure(self, &__spi_default_config);
+
+        // // if any config values are not set to the rp2040 spi defaule, re-configure the spi instance now
+        // if (self->config.bitorder != __spi_default_config.bitorder || 
+        //     self->config.data_bits != __spi_default_config.data_bits || 
+        //     self->config.phase != __spi_default_config.phase || 
+        //     self->config.polarity != __spi_default_config.polarity ||
+        //     self->config.mode != __spi_default_config.mode) {
+        //     spi_bus_configure(self, &__spi_default_config);
+        // }
 
         return result;
     }
@@ -394,15 +445,16 @@ code_t hal_spi_default_pins(spi_bus_t *self) {
         if (self->miso == NULL) {
             self->miso = board_get_pin(self->board, SPI_GET_DEF_MISO(self->inst_num));
         }
-        if (self->cs == NULL) {
-            self->cs = board_get_pin(self->board, SPI_GET_DEF_CS(self->inst_num));
-        }
+        // if (self->cs == NULL) {
+        //     self->cs = board_get_pin(self->board, SPI_GET_DEF_CS(self->inst_num));
+        // }
         if (self->sck == NULL) {
             self->sck = board_get_pin(self->board, SPI_GET_DEF_SCK(self->inst_num));
         }
 
-        io_pin_t *pins[4] = { self->mosi, self->miso, self->cs, self->sck };
-        for (int i = 0; i < 4; i++) {
+        // io_pin_t *pins[4] = { self->mosi, self->miso, self->cs, self->sck };
+        io_pin_t *pins[3] = { self->mosi, self->miso, self->sck };
+        for (int i = 0; i < 3; i++) {
             if (pins[i] == NULL) {
                 warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
             } else {
@@ -435,7 +487,9 @@ code_t hal_spi_init(spi_bus_t *self) {
 
     SPI_SET_INST(self->inst_num, self);
 
+#if OS_CAPS(IO_IRQ)
     __spi_irq_init(self);
+#endif
 
     return CODE_SUCCESS;
 }
@@ -448,17 +502,21 @@ int hal_spi_read_write(spi_bus_t *self, byte_t *read_buf, byte_t *write_buf, siz
     return spi_write_read_blocking(inst, write_buf, read_buf, size);
 }
 
-code_t hal_spi_configure(spi_bus_t *self) {
-    spi_validate_config(&self->config);
-
-    spi_set_slave(self->impl, self->config.mode == SPI_MODE_SLAVE);
+code_t hal_spi_configure(spi_bus_t *self, spi_config_t *config) {
+    spi_validate_config(config);
     
-    if (self->config.baudrate != self->actual_baudrate) {
-        self->actual_baudrate = spi_set_baudrate((spi_inst_t*)self->impl, self->config.baudrate);
-        self->config.baudrate = self->actual_baudrate;
+    spi_set_slave(self->impl, self->local_device.mode == SPI_MODE_SLAVE);
+    
+    if (config->baudrate != self->actual_baudrate) {
+        self->actual_baudrate = spi_set_baudrate((spi_inst_t*)self->impl, config->baudrate);
+        // self->config.baudrate = self->actual_baudrate;
     }
 
-    spi_set_format((spi_inst_t*)self->impl, self->config.data_bits, self->config.polarity, self->config.phase, self->config.bitorder);
+    spi_set_format((spi_inst_t*)self->impl, 
+        config->data_bits, 
+        config->polarity, 
+        config->phase, 
+        config->bitorder);
     return CODE_SUCCESS;
 }
 
@@ -471,48 +529,5 @@ int hal_spi_write(spi_bus_t *self, byte_t *buf, size_t size) {
     return spi_write_blocking((spi_inst_t*)self->impl, buf, size);
 }
 
-code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
-    spi_bus_t *self = irq->impl;
-    spi_inst_t *inst = self->impl;
-    self->irq->enabled = enable;
-
-    if (enable) {
-
-    } else {
-
-    }
-    self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
-    self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
-    irq_set_exclusive_handler(self->irq->inst_num, self->irq->handler);
-    irq_set_priority(self->irq->inst_num, self->irq->priority);
-    irq_set_enabled(self->irq->inst_num, enable);
-
-    //     // Enable SPI0_IRQ
-    // pio_set_irqn_source_enabled(SPI0_IRQ, true);
-
-    // // Configure SPI0_IRQ to trigger on data reception
-    // pio_set_irq_handler(SPI0_IRQ, my_spi0_irq_handler);
-
-    return CODE_SUCCESS;
-}
-
-code_t spi_irq_rx_enable(irq_t *irq) {
-    spi_bus_t *self = irq->impl;
-    spi_inst_t *inst = self->impl;
-    self->irq->enabled = true;
-    self->irq->inst_num = SPI_GET_IRQ(self->inst_num);
-    self->irq->handler = SPI_GET_IRQ_HANDLER(self->inst_num);
-    irq_set_exclusive_handler(self->irq->inst_num, self->irq->handler);
-    irq_set_priority(self->irq->inst_num, self->irq->priority);
-    irq_set_enabled(self->irq->inst_num, true);
-
-    //     // Enable SPI0_IRQ
-    // pio_set_irqn_source_enabled(SPI0_IRQ, true);
-
-    // // Configure SPI0_IRQ to trigger on data reception
-    // pio_set_irq_handler(SPI0_IRQ, my_spi0_irq_handler);
-
-    return CODE_SUCCESS;
-}
 
 #endif

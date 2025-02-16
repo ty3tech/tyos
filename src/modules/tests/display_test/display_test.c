@@ -20,11 +20,11 @@
 // RESET
 #define DISPLAY0_PIN_RST 7
 // SPI
-#define DISPLAY0_SPI_INST 0
-#define DISPLAY0_PIN_CS 9
-#define DISPLAY0_PIN_SCK 6
-#define DISPLAY0_PIN_MOSI 7
-#define DISPLAY0_PIN_DC 10
+#define DISPLAY0_SPI_INST 1
+#define DISPLAY0_PIN_CS 13
+#define DISPLAY0_PIN_SCK 10
+#define DISPLAY0_PIN_MOSI 11
+#define DISPLAY0_PIN_DC 12
 // I2C
 #define DISPLAY0_I2C_INST 0
 #define DISPLAY0_PIN_SDA 4
@@ -36,7 +36,7 @@
 // RESET
 #define DISPLAY1_PIN_RST 27
 // SPI
-#define DISPLAY1_SPI_INST 1
+#define DISPLAY1_SPI_INST 0
 #define DISPLAY1_PIN_CS 13
 #define DISPLAY1_PIN_SCK 14
 #define DISPLAY1_PIN_MOSI 15
@@ -81,7 +81,9 @@ time_base_t __test_elapsed = 0;
 // ssd1309_t ssd1306;
 // ssd1351_t ssd1351;
 display_t display;
-spi_t *spi = NULL;
+spi_bus_t *spi = NULL;
+spi_slave_t spi_slave[2];
+spi_device_t spi_device[2];
 i2c_t *i2c = NULL;
 i2c_dev_t ssd1306_i2c;
 canvas_t canvas;
@@ -92,10 +94,10 @@ static bool __use_dma = true;
 static bool __dma_auto_update = false;
 color_t __fill_color;
 
-static bool __test_ssd1351 = false;
+static bool __test_ssd1351 = true;
 static bool __test_ssd1306 = false;
 static bool __test_st7735 = false;
-static bool __test_ssd1309 = true;
+static bool __test_ssd1309 = false;
 static bool __test_gui = true;
 
 static bool __frame_buf_ready = true;
@@ -113,11 +115,12 @@ static void __init_spi(uint8_t disp_num) {
     if (spi == NULL) {
         spi = board_get_spi(sys.board, DISPLAY_SPI_INST(disp_num));
 
-        spi_activate(spi, 
+        spi_bus_activate_master(spi, 
             board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num)),
             board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num)),
-            NULL,
-            board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num)));
+            NULL);
+
+        spi_slave_init(&spi_slave[disp_num], spi, board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num)), &spi_device[disp_num], "display_spi_slave");
     }
 }
 
@@ -141,7 +144,7 @@ static void __init_st7735(uint8_t disp_num) {
 
     // st7735_spi_init(&st7735, spi, 14, 15, 13);
     // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
-    st7735_spi_init(&display, spi, dc, rst, blk, DISPLAY_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
+    st7735_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, DISPLAY_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
 
     // st7735_init(&st7735, 80, 160, 
     //     DISPLAY1_ROTATION_90, spi, dc, rst, blk);
@@ -167,7 +170,7 @@ static void __init_ssd1309(uint8_t disp_num) {
         }
     };
 
-    display_init_spi4(&display, &display_driver_ssd1309, spi, dc, rst, &params);
+    display_init_spi4(&display, &display_driver_ssd1309, &spi_slave[disp_num], dc, rst, &params);
 }
 
 // 0.96" 128x64 MONO(yellow/cyan) I2C waveshare oled
@@ -182,25 +185,33 @@ static void __init_ssd1306(uint8_t disp_num) {
 static void __init_ssd1351(uint8_t disp_num) {
     __init_spi(disp_num);
 
+    // display_init_params_t params = {
+    //     .resolution = &(size2_t){.width = 128, .height = 128},
+    //     .bus_params = {
+    //         .
+    //     }
+    // };
+
     io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
     io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
-    display_init_spi4(&display, &display_driver_ssd1351, spi, dc, rst, NULL);
+    display_init_spi4(&display, &display_driver_ssd1351, &spi_slave[disp_num], dc, rst, NULL);
 }
 
 code_t display_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     code_t result = CODE_SUCCESS;
+    uint8_t disp_num = 0; 
     
     __init_comm();
 
     if (__test_ssd1351) {
-        __init_ssd1351(1);
+        __init_ssd1351(disp_num++);
     } else if (__test_ssd1306) {
-        __init_ssd1306(1);
+        __init_ssd1306(disp_num++);
     } else if (__test_st7735) {
-        __init_st7735(1);
+        __init_st7735(disp_num++);
     } else if (__test_ssd1309) {
-        __init_ssd1309(1);
+        __init_ssd1309(disp_num++);
     }
 
     if (color_mode_bitdepth(display.surface.color_mode) == 1) {
@@ -434,7 +445,6 @@ static void __run_tests() {
 
     __frame_buf_write();
 }
-
 
 code_t display_test_update() {
     elapsed_frame += sys.clk.elapsed;

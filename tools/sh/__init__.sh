@@ -55,8 +55,15 @@ load_env "$GTRPAL_DIR"
 
 # envar HAL_BOARD "$(< "$GTRPAL_DIR"/CMakePresets.json jq '.configurePresets[] | select(.name=="'"$GTRPAL_PRESET"'") | .cacheVariables.HAL_BOARD')"
 
-IFS='_' read -r -a HAL_BOARD <<< "$HAL_BOARD"
-envar T3_PORT "${HAL_BOARD[0]//\"/}"
+if [[ -z "$T3_PORT" ]]; then
+    if [[ -z "$HAL_BOARD" ]]; then
+        error "HAL_BOARD not set"
+        exit 1
+    else
+        IFS='_' read -r -a HAL_BOARD <<< "$HAL_BOARD"
+        envar T3_PORT "${HAL_BOARD[0]//\"/}"
+    fi
+fi
 envar T3_PORT_DIR "$GTRPAL_DIR/src/ports/$T3_PORT"
 
 # source_port_file init

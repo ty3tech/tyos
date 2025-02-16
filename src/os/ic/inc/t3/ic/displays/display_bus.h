@@ -190,7 +190,6 @@ typedef struct {
     bool active_low;
 } display_bus_pin_t;
 
-// TODO: interface and impl should live here and not in the driver
 typedef struct {
     display_driver_t *driver;
     display_bus_interface_t interface;

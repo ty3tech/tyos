@@ -133,18 +133,21 @@ WEAK void sleep_time(time_base_t time, time_prec_t prec) {
     hal_sleep_ticks(time_convert(time, prec, TIME_PREC_TICKS));
 }
 
-WEAK void sleep_ms(len_t ms) {
-    hal_sleep_ms(ms);
-}
-
-WEAK void sleep_us(len_t us) {
-    hal_sleep_ticks(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
-}
-
 WEAK void sleep_until(time_measure_t measurement, ticks_t ticks) {
     hal_sleep_until(measurement, ticks);
 }
 
+#if !CFG_PORT_IMPL_SLEEP_MS
+WEAK void sleep_ms(len_t ms) {
+    hal_sleep_ms(ms);
+}
+#endif
+
+#if !CFG_PORT_IMPL_SLEEP_US
+WEAK void sleep_us(llen_t us) {
+    hal_sleep_ticks(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
+}
+#endif
 
 
 // #if !CFG_PORT_IMPL_SLEEP_MS

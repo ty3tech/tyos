@@ -11,6 +11,12 @@
 #include <assert.h>
 
 
+
+void sleep_ms(uint32_t ms);
+void sleep_us(uint64_t us);
+
+
+
 # ifndef __ASSERT_FUNC
   /* Use g++'s demangled names in C++.  */
 #  if defined __cplusplus && defined __GNUC__

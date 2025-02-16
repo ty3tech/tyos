@@ -122,7 +122,7 @@ void sleep_ticks(ticks_t ticks);
 void sleep_ms(len_t ms);
 #endif
 #if !CFG_PORT_IMPL_SLEEP_US
-void sleep_us(len_t us);
+void sleep_us(llen_t us);
 #endif
 
 //**** PREC TIME ****//

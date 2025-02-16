@@ -3,7 +3,7 @@
 #include "t3/core/log.h"
 
 
-#if OS_CAPS(IC_FRAME_BUF)
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
 
 
 static byte_t __px_buf[4] = {0,0,0,0};
@@ -52,7 +52,7 @@ static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, 
         // the order of bits, i.e. COL_PAGE vs ROW_PAGE
         divmodu32_result_t divmod = divmodu32(y, 8);
         pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
-        byte_t px_data = self->writer.data->buf[buf_index];
+        byte_t px_data = ((byte_t*)self->writer.data->buf)[buf_index];
 
         if (color_meets_mono_threshold(color)) {
             px_data |= (0x01 << divmod.remainder);
@@ -60,7 +60,7 @@ static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, 
             px_data &= ~(0x01 << divmod.remainder);
         }
 
-        self->writer.data->buf[buf_index] = px_data;
+        (((byte_t*)self->writer.data->buf)[buf_index]) = px_data;
     } else if (bitdepth < 8) {
         // TODO: COLOR_MODE_GRAY111
     } else {
@@ -125,7 +125,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
                 bit_end = by == ybyte_end ? ybit_end : 8;
 
                 // start with the current data in the frame buffer to blend in the new color
-                px_data = self->writer.data->buf[buf_index];
+                px_data = ((byte_t*)self->writer.data->buf)[buf_index];
 
                 for (bit = bit_start; bit < bit_end; bit++) {
                     if (is_color) {
@@ -136,7 +136,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
                 }
                 
                 // write the new color data back to the frame buffer
-                self->writer.data->buf[buf_index] = px_data;
+                ((byte_t*)self->writer.data->buf)[buf_index] = px_data;
             }
         }
     } else if (bitdepth < 8) {
@@ -246,7 +246,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
         buf_len = self->bytes_per_px * total_px;
     }
     
-    bin_writer_init(&self->writer, bytes_alloc(buf_len), buf_len, DATABOUNDS_ERROR);
+    bin_writer_init(&self->writer, bytes_alloc(buf_len)->ibuf, buf_len, DATABOUNDS_ERROR);
     
     drawing_surface_init(&self->surface, rect2(0, 0, width, height), color_mode,
         __frame_buf_draw_px, __frame_buf_fill_rect);
@@ -267,7 +267,7 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
     }
 }
 
-#if OS_CAPS(IO_DMA)
+#if OS_CAPS_AND(IO_DMA, IO_IRQ)
 
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     frame_buf_t *self = (frame_buf_t *)state;
@@ -287,9 +287,13 @@ code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
 
     if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
         self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_bus_t *spi = self->display->bus.impl;
-        dma_dest_type = DMA_PERIPH_SPI; 
-        dma_dest = &spi->inst_num;
+        spi_slave_t *slave = self->display->bus.impl;
+        dma_dest_type = DMA_PERIPH_SPI_SLAVE; 
+        spi_slave_inst_num_t slave_inst = {
+            .spi_inst_num = slave->bus->inst_num,
+            .slave_inst_num = slave->inst_num
+        };
+        dma_dest = &slave_inst;
     } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
         self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
         i2c_dev_t *i2c_dev = self->display->bus.impl;

@@ -73,8 +73,8 @@ typedef struct __module_reg {
 
 
 typedef struct __module {
-    mod_id_t id;
     debug_name();
+    mod_id_t id;
     void *impl;
     struct __sys *sys;
     module_state_t state;

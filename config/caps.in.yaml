@@ -71,16 +71,18 @@ os:
         - DISPLAYS:
             - OS_IO_GPIO
             - OS_GUI_DRAWING
-        - FRAME_BUF:
+        - DISPLAYS_FRAME_BUF:
             - OS_IC_DISPLAYS
-        - SSD1306:
+        - DISPLAYS_SSD1306:
             - OS_IC_DISPLAYS
-        - SSD1309:
+        - DISPLAYS_SSD1309:
             - OS_IC_DISPLAYS
-        - SSD1351:
+        - DISPLAYS_SSD1351:
             - OS_IC_DISPLAYS
-        - ST7735:
+        - DISPLAYS_ST7735:
             - OS_IC_DISPLAYS
+        - VOLTAGE_INA219
+            - OS_CORE_TIME
     io:
         - ADC
         - DAC

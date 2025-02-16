@@ -199,7 +199,7 @@ def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: l
                     log(f"adding module t3_config.h from: {mod}")
                     __add_config_file(f"MODULE_{mod.replace('/', '_').upper()}", ext_out_file, mod_config_file)
                 else:
-                    warn("module t3_config file does not exist: " + mod_config_file.absolute)
+                    warn(f"module does not exist: {mod}")
     else:
         log("creating module agnostic config_ext")
         

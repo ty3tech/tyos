@@ -66,7 +66,7 @@ static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
     }
 }
 
-static code_t __i2c_stream_write_byte(stream_t *stream, byte_t *out_b) {
+static code_t __i2c_stream_write_byte(stream_t *stream, void *out_b) {
     i2c_dev_t *dev = stream->impl;
     i2c_t *i2c = dev->i2c;
     i2c_inst_t *impl = i2c->impl;
@@ -87,12 +87,12 @@ static code_t __i2c_stream_write_byte(stream_t *stream, byte_t *out_b) {
         }
     }
 
-    i2c_write_byte_raw(impl, *out_b);
+    i2c_write_byte_raw(impl, *((byte_t*)out_b));
     return CODE_SUCCESS;
 }
 
 
-static code_t __i2c_stream_read(stream_t *stream, void *out_buf, len_t size) {
+static len_t __i2c_stream_read(stream_t *stream, void *out_buf, len_t size) {
     i2c_dev_t *dev = stream->impl;
     i2c_t *i2c = dev->i2c;
     i2c_inst_t *impl = i2c->impl;
@@ -105,7 +105,8 @@ static code_t __i2c_stream_read(stream_t *stream, void *out_buf, len_t size) {
         if (avail > 0) {
             return __i2c_stream_read(stream, out_buf, avail);
         } else {
-            return CODE_NO_DATA;
+            error(CODE_NO_DATA, "__i2c_stream_read: no data available to read");
+            return 0;
         }
     }
 
@@ -115,7 +116,8 @@ static code_t __i2c_stream_read(stream_t *stream, void *out_buf, len_t size) {
         if (stream->cfg.read_behavior == STREAM_BEHAVIOR_AVAILABLE) {
             return __i2c_stream_read(stream, out_buf, avail);
         } else if (stream->cfg.read_behavior == STREAM_BEHAVIOR_ALL_OR_NOTHING) {
-            return CODE_INSUFFICIENT_DATA;
+            error(CODE_INSUFFICIENT_DATA, "__i2c_stream_read: insufficient data available to read");
+            return 0;
         }
     }
 
@@ -126,13 +128,13 @@ static code_t __i2c_stream_read(stream_t *stream, void *out_buf, len_t size) {
     }
 
     if (read == PICO_ERROR_GENERIC) {
-        return error(CODE_PORT_ERROR, "i2c read error in pico sdk");
-    } else {
-        return CODE_SUCCESS;
+        error(CODE_PORT_ERROR, "i2c read error in pico sdk");
     }
+
+    return read;
 }
 
-static code_t __i2c_stream_read_byte(stream_t *stream, byte_t *out_b) {
+static code_t __i2c_stream_read_byte(stream_t *stream, void *out_b) {
     i2c_dev_t *dev = stream->impl;
     i2c_t *i2c = dev->i2c;
     i2c_inst_t *impl = i2c->impl;
@@ -153,12 +155,12 @@ static code_t __i2c_stream_read_byte(stream_t *stream, byte_t *out_b) {
         }
     }
     
-    *out_b = i2c_read_byte_raw(impl);
+    *((byte_t*)out_b) = i2c_read_byte_raw(impl);
     return CODE_SUCCESS;
 }
 
-static len_t __i2c_stream_read_to_end(stream_t *stream, bytes_t *dest) {
-    return __i2c_stream_read(stream, dest, 0);
+static len_t __i2c_stream_read_to_end(stream_t *stream, ibuf_t *dest) {
+    return __i2c_stream_read(stream, dest->buf, 0);
 }
 
 static bool __i2c_stream_can_read(stream_t *stream) {
@@ -177,7 +179,7 @@ static bool __i2c_stream_can_write(stream_t *stream) {
     return i2c_get_write_available(impl) > 0;
 }
 
-static code_t __i2c_stream_seek(struct __stream *stream, len_t pos, void *pout) {
+static code_t __i2c_stream_seek(struct __stream *stream, stream_channel_t channel, len_t pos, void **pout) {
     return error(CODE_UNSUPPORTED, "i2c stream does not support seeking");
 }
 
@@ -267,10 +269,14 @@ code_t hal_i2c_reconfigure(i2c_t *self) {
     return CODE_SUCCESS;
 }
 
-
+static code_t __i2c_stream_dispose(stream_t *stream) {
+    // TODO: dispose i2c instance, free up pins, claims, etc.
+    return CODE_SUCCESS;
+}
 
 code_t hal_i2c_dev_init(i2c_dev_t *self) {
     self->stream.impl = self;
+    self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE | STREAM_CAPS_DISPOSE;
     self->stream.read = __i2c_stream_read;
     self->stream.read_byte = __i2c_stream_read_byte;
     self->stream.read_to_end = __i2c_stream_read_to_end;
@@ -278,9 +284,9 @@ code_t hal_i2c_dev_init(i2c_dev_t *self) {
     self->stream.write_byte = __i2c_stream_write_byte;
     self->stream.can_read = __i2c_stream_can_read;
     self->stream.can_write = __i2c_stream_can_write;
-    self->stream.can_seek = stream_caps_false;
     self->stream.seek = __i2c_stream_seek;
     self->stream.state = STREAM_STATE_INITIALIZED;
+    self->stream.dispose = __i2c_stream_dispose;
 
     // i2c_set_slave_mode(self->i2c->impl, self->mode == I2C_MODE_SLAVE, self->addr);
 

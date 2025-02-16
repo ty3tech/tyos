@@ -82,7 +82,10 @@ static void __load_module(void *value, index_t i, void *args) {
         result = module->load();
     }
 
-    if (SUCCESS) {
+    if (FAILURE) {
+        warn("failed to load module %s with code: %i", debug_name_get(module), result);
+        sys->modules[i] = NULL;
+    } else {
         if (reg->init_delay.has_value) {
             // TODO: delayed loading
         }
@@ -105,9 +108,6 @@ static void __load_module(void *value, index_t i, void *args) {
     #endif
 
         __loaded_mod_count++;
-    } else {
-        warn("failed to load module %s with code: %i", debug_name_get(module), result);
-        sys->modules[i] = NULL;
     }
 
     __modreg->base.mem->try_free(reg);

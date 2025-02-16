@@ -71,8 +71,10 @@ typedef struct {
 } ext_prop_group_t;
 
 
+#if OS_CAPS(CORE_RUNTIME)
 extern runtime_info_t prop_group_runtime;
 extern runtime_info_t prop_runtime;
+#endif
 
 extern prop_group_t def_prop_grp;
 extern prop_getter_t def_prop_getter;

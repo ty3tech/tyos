@@ -9,7 +9,7 @@
 #include "t3/io/pwm.h"
 
 
-#if OS_CAPS(IC_ST7735)
+#if OS_CAPS(IC_DISPLAYS_ST7735)
 
 
 #define TFT_ENABLE_ALL 1
@@ -242,7 +242,7 @@ typedef struct
 #define LCD_ASCII_OFFSET 0x20 // 0x20, ASCII character for Space, The font table starts with this character
 
 #if OS_CAPS(IO_SPI)
-code_t st7735_spi_init(display_t *display, spi_bus_t *spi, io_pin_t *dc, io_pin_t *rst,
+code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
                        io_pin_t *blk, display_rotation_t rot, size2_t *resolution);
 #endif
 // code_t st7735_spi_init2(st7735_t *self, spi_bus_t *spi, pin_number_t sck_pin, pin_number_t sda_pin, pin_number_t cs_pin);

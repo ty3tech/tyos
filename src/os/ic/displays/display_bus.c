@@ -130,45 +130,63 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
     }
 }
 
-#if HAL_CAPS(SPI)
+#if OS_CAPS(IO_SPI)
 static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params_t *params) {
-    spi_bus_t *spi = (spi_bus_t *)self->impl;
+    spi_slave_t *slave = (spi_slave_t *)self->impl;
+    spi_bus_t *spi = slave->bus;
 
-    self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
-    // io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO);
-    // self->pins[DBUS_PINS_RST]->active_high = self->driver->rst_mode;
-    // io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
-    // io_pin_set_active(self->pins[DBUS_PINS_SPI4_RST], true);
-    io_pin_config_out(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->rst_mode, self->driver->rst_mode);
-    self->pins[DBUS_PINS_SPI4_RST]->pull.set(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
-    
-    self->pins[DBUS_PINS_SPI_CS] = params->pins[DBUS_PINS_SPI_CS];
-    // io_pin_set_function(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO);
-    // self->pins[DBUS_PINS_SPI_CS]->active_high = self->driver->cs_mode;
-    // io_pin_set_pull(self->pins[DBUS_PINS_SPI_CS], (params ? self->driver->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
-    // io_pin_set_active(self->pins[DBUS_PINS_SPI_CS], false);
-    io_pin_config_out(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->cs_mode, !self->driver->cs_mode);
-    self->pins[DBUS_PINS_SPI_CS]->pull.set(self->pins[DBUS_PINS_SPI_CS], (params ? self->driver->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
+    if (params->pins[DBUS_PINS_RST] == NULL) {
+        warn("__display_bus_init_spi3: params->pins[DBUS_PINS_RST] is NULL");
+    } else {
+        self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
+        // io_pin_set_function(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO);
+        // self->pins[DBUS_PINS_RST]->active_high = self->driver->rst_mode;
+        // io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
+        // io_pin_set_active(self->pins[DBUS_PINS_SPI4_RST], true);
+        io_pin_config_out(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->rst_mode, self->driver->rst_mode);
+        self->pins[DBUS_PINS_SPI4_RST]->pull.set(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
+    }
 
-    spi->config.baudrate = self->driver->max_speed_hz;
-    spi->config.phase = SPI_PHASE_0;
-    spi->config.polarity = SPI_POLARITY_0;
-    spi_bus_configure(spi);
+    if (params->pins[DBUS_PINS_SPI_CS] == NULL) {
+        self->pins[DBUS_PINS_SPI_CS] = NULL;
+        warn("__display_bus_init_spi3: params->pins[DBUS_PINS_SPI_CS] is NULL");
+    } else {
+        self->pins[DBUS_PINS_SPI_CS] = params->pins[DBUS_PINS_SPI_CS];
+        // io_pin_set_function(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO);
+        // self->pins[DBUS_PINS_SPI_CS]->active_high = self->driver->cs_mode;
+        // io_pin_set_pull(self->pins[DBUS_PINS_SPI_CS], (params ? self->driver->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
+        // io_pin_set_active(self->pins[DBUS_PINS_SPI_CS], false);
+        io_pin_config_out(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->cs_mode, !self->driver->cs_mode);
+        self->pins[DBUS_PINS_SPI_CS]->pull.set(self->pins[DBUS_PINS_SPI_CS], (params ? self->driver->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
+    }
+
+    spi_config_t config;
+    spi_default_config(&config);
+
+    config.baudrate = self->driver->max_speed_hz;
+    config.phase = SPI_PHASE_0;
+    config.polarity = SPI_POLARITY_0;
+    // spi_bus_activate_slave(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
+    spi_bus_configure(spi, &config);
 }
 
 static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params_t *params) {
     // spi_bus_t *spi = (spi_bus_t *)self->impl;
 
-    self->pins[DBUS_PINS_SPI4_DC] = params->pins[DBUS_PINS_SPI4_DC];
-    // io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO);
-    // self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->driver->cmd_mode);
-    io_pin_config_out(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->cmd_mode, self->driver->cmd_mode);
-
+    if (params->pins[DBUS_PINS_SPI4_DC] == NULL) {
+        warn("__display_bus_init_spi4: params->pins[DBUS_PINS_SPI4_DC] is NULL");
+    } else {
+        self->pins[DBUS_PINS_SPI4_DC] = params->pins[DBUS_PINS_SPI4_DC];
+        // io_pin_set_function(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO);
+        // self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], self->driver->cmd_mode);
+        io_pin_config_out(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->cmd_mode, self->driver->cmd_mode);
+    }
+    
     __display_bus_init_spi3(self, params);
 }
 #endif
 
-#if HAL_CAPS(I2C)
+#if OS_CAPS(IO_I2C)
 static void __display_bus_init_i2c(display_bus_t *self, display_bus_init_params_t *params) {
     i2c_dev_t  *i2c_dev = (i2c_dev_t *)self->impl;
 
@@ -200,13 +218,13 @@ code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_b
     if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
         // TODO: whats this for?
         return CODE_UNHANDLED;
-#if HAL_CAPS(SPI)
+#if OS_CAPS(IO_SPI)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
         __display_bus_init_spi4(self, params);
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
         __display_bus_init_spi3(self, params);
 #endif
-#if HAL_CAPS(I2C)
+#if OS_CAPS(IO_I2C)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
         __display_bus_init_i2c(self, params);
 #endif
@@ -224,11 +242,14 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
             return __display_bus_run_seq(self, false, false, seq, NULL);
         }
     } else {
-#if HAL_CAPS(SPI)
+#if OS_CAPS(IO_SPI)
         if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
             self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-            spi_bus_t *spi = (spi_bus_t *)self->impl;
-            spi->cs->value.set(spi->cs, selected ? self->driver->cs_mode : !self->driver->cs_mode);
+            spi_slave_t *slave = (spi_slave_t *)self->impl;
+            if (slave->cs == NULL) {
+                return error(CODE_NULL_REF, "spi_slave_t->cs is NULL");
+            }
+            slave->cs->value.set(slave->cs, selected ? self->driver->cs_mode : !self->driver->cs_mode);
             return CODE_SUCCESS;
         }
 #endif
@@ -268,15 +289,15 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
 
     if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
         return CODE_UNHANDLED;
-#if HAL_CAPS(SPI)
+#if OS_CAPS(IO_SPI)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_bus_t *spi = (spi_bus_t *)self->impl;
+        spi_slave_t *slave = (spi_slave_t *)self->impl;
         __display_bus_select(self, true);
-        spi->stream.write(&spi->stream, data, len);
+        slave->bus->stream.write(&slave->bus->stream, data, len);
         __display_bus_select(self, false);
 #endif
-#if HAL_CAPS(I2C)
+#if OS_CAPS(IO_I2C)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
         i2c_dev_t *i2c_dev = (i2c_dev_t *)self->impl;
         i2c_dev->stream.write(&i2c_dev->stream, data, len);

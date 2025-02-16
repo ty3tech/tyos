@@ -371,27 +371,35 @@ databounds_t databounds(len_t xoffset, len_t yoffset, len_t width, len_t height,
 
 
 //////////////////////// DATA_SELECTION ////////////////////////
-code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
+code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
     selection->bounds = bounds;
     selection->width = row_width;
     selection->bytes_per_unit = bytes_per_unit;
 #if CAPS(CORE, MATH)
-    divmodu32_result_t divmod = divmodu32(bytes->size / bytes_per_unit, row_width);
+    divmodu32_result_t divmod = divmodu32(buf->size / bytes_per_unit, row_width);
     selection->height = (divmod.quotient + (divmod.remainder ? 1 : 0));
     if (divmod.remainder > 0) {
-        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", bytes->size, row_width);
+        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", buf->size, row_width);
     }
 #else
-    len_t b = bytes->size / bytes_per_unit;
+    len_t b = buf->size / bytes_per_unit;
     len_t r = b % row_width;
     selection->height = ((b / row_width) + (r ? 1 : 0));
     if (r > 0) {
-        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", bytes->size, row_width);
+        warn("bin_writer_select: data size=%i is not a multiple of row_width=%i", buf->size, row_width);
     }
 #endif
 
     // TODO: automatically move pos within bounds?
     return CODE_SUCCESS;
+}
+
+code_t bytes_select(bytes_t *bytes, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
+    return ibuf_select(bytes->ibuf, selection, row_width, bytes_per_unit, bounds);
+}
+
+code_t blob_select(blob_t *blob, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
+    return ibuf_select(blob->ibuf, selection, row_width, bytes_per_unit, bounds);
 }
 
 bool data_selection_is_valid(data_selection_t *selection) {
@@ -707,7 +715,7 @@ static blob_t BLOB_EMPTY = { .buf = NULL, .size = 0 };
 
 
 // __attribute__((malloc, malloc(bytes_dispose, 1)))
-blob_t *blob_alloc(size_t len) {
+blob_t *blob_alloc(len_t len) {
     if (len == 0) {
         // return null?
         return NULL;
