@@ -17,8 +17,10 @@ typedef struct __frame_buf {
     display_dim_t width;
     display_dim_t height;
     display_rotation_t rotation;
-#if OS_CAPS(IO_DMA)
+#if OS_CAPS_AND(IO_DMA, IO_IRQ)
     dma_channel_t *dma;
+    bool auto_update_dma;
+    bool is_dma_writing;
 #endif
 } frame_buf_t;
 

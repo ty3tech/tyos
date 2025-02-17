@@ -7,7 +7,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 18272
+#define __STATIC_MEM_ALLOCD 29972
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 

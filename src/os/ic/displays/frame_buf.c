@@ -229,6 +229,8 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     self->display = NULL;
 #if OS_CAPS(IO_DMA)
     self->dma = NULL;
+    self->is_dma_writing = false;
+    self->auto_update_dma = false;
 #endif
 
     bitdepth_t depth = color_mode_bitdepth(color_mode);
@@ -271,8 +273,11 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
 
 static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     frame_buf_t *self = (frame_buf_t *)state;
+    self->is_dma_writing = false;
 
-    frame_buf_write_to_display(self, self->display);
+    if (self->auto_update_dma) {
+        frame_buf_write_to_display(self, self->display);
+    }
     return NULL;
 }
 
@@ -319,12 +324,13 @@ void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) 
     }
 
     self->dma = dma;
+    self->auto_update_dma = auto_update;
     // TODO: make configurable
-    if (auto_update) {
+    if (self->auto_update_dma) {
         // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
         // to ensure the frame buffer is in a consistent state when the dma is triggered
         if (self->display == NULL) {
-            error(CODE_NULL_REF, "fram_buf cannot auto-update without display being set");
+            error(CODE_NULL_REF, "frame_buf cannot auto-update without display being set");
         } else {
             dma_ch_irq_set_enabled(self->dma, true);
             event_manager_subscribe(&dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, self);
@@ -346,6 +352,7 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
 #if OS_CAPS(IO_DMA)
         if (self->dma != NULL) {
             // enable data mode
+            self->is_dma_writing = true;
             display_bus_write_data(&display->bus, NULL, 0);
             result = dma_ch_start(self->dma);
         } else

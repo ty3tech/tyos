@@ -10,6 +10,7 @@
 #include "t3/gui/color.h"
 #include "t3/gui/canvas.h"
 #include "t3/gui/fonts.h"
+#include "t3/gui/fonts/ascii.h"
 
 
 #if OS_CAPS(GUI_ELEMENTS)
@@ -229,21 +230,67 @@ typedef struct __gui_scene {
     bool is_valid;
 } gui_scene_t;
 
-
-
-
-
-
-
+// TODO: use const variables to hold defaults, or use macros?
 const extern gui_params_t gui_params_def;
 const extern label_params_t label_params_def;
 const extern shape_params_t shape_params_def;
 
+#define GUI_PARAMS_DEF() { \
+    .element_type = ELEMENT_TYPE_BASE, \
+    .name = NULL, \
+    .parent = NULL, \
+    .scene = NULL, \
+    .draw = NULL, \
+    .update = NULL, \
+    .dispose = NULL, \
+    .is_visible = true, \
+    .style = { \
+        .bg_color = NULL, \
+        .display = GUI_STYLE_DISPLAY_INITIAL, \
+        .position = GUI_STYLE_POSITION_STATIC, \
+        .left = 0, \
+        .top = 0, \
+        .width = 0, \
+        .height = 0, \
+        .border = { \
+            .style = BORDER_STYLE_NONE, \
+            .size = {0}, \
+            .placement = BORDER_PLACEMENT_CENTER, \
+            .color = {0}, \
+        }, \
+    } \
+}
+
+#define LABEL_PARAMS_DEF() { \
+    .base = GUI_PARAMS_DEF(), \
+    .text = NULL, \
+    .text_prop = NULL, \
+    .font = &ascii_font, \
+    .font_size = 1, \
+    .text_color = { \
+        .color32 = 0xffffffff, \
+    }, \
+    .text_wrap = TEXT_WRAP_NONE, \
+}
+
+#define CONTAINER_PARAMS_DEF() { \
+    .base = GUI_PARAMS_DEF(), \
+    .impl = NULL, \
+}
+
+#define SHAPE_PARAMS_DEF() { \
+    .base = CONTAINER_PARAMS_DEF(), \
+    .shape = { \
+        .type = SHAPE_RECT, \
+        .data = NULL \
+    } \
+}
 
 
 void gui_element_init(gui_element_t *self, gui_params_t *params);
 
 void gui_label_init(gui_label_t *self, label_params_t *params);
+code_t gui_label_set_text(gui_label_t *self, const char *text);
 
 void gui_shape_init(gui_shape_t *self, shape_params_t *params);
 

@@ -5,20 +5,21 @@
 #include "t3/ic/displays/ssd1351.h"
 #include "t3/io/spi.h"
 #include "t3/io/i2c.h"
-#include "t3/gui/color.h"
 #include "t3/rand.h"
 #include "t3/io/dma.h"
-#include "t3/gui/fonts/ascii.h"
 #include "t3/ic/displays/frame_buf.h"
+#include "t3/gui/canvas.h"
+#include "t3/gui/color.h"
 #include "t3/gui/fonts.h"
+#include "t3/gui/fonts/ascii.h"
 #include "t3/gui/fonts/mono_oblique_12pt_7b.h"
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
 
 
 // BACKLIGHT
-#define DISPLAY0_PIN_BLK 6
+#define DISPLAY0_PIN_BLK 15
 // RESET
-#define DISPLAY0_PIN_RST 7
+#define DISPLAY0_PIN_RST 9
 // SPI
 #define DISPLAY0_SPI_INST 1
 #define DISPLAY0_PIN_CS 13
@@ -32,9 +33,9 @@
 
 
 // BACKLIGHT
-#define DISPLAY1_PIN_BLK 28
+#define DISPLAY1_PIN_BLK 15
 // RESET
-#define DISPLAY1_PIN_RST 27
+#define DISPLAY1_PIN_RST 9
 // SPI
 #define DISPLAY1_SPI_INST 0
 #define DISPLAY1_PIN_CS 13
@@ -94,10 +95,10 @@ static bool __use_dma = true;
 static bool __dma_auto_update = false;
 color_t __fill_color;
 
-static bool __test_ssd1351 = true;
+static bool __test_ssd1351 = false;
 static bool __test_ssd1306 = false;
 static bool __test_st7735 = false;
-static bool __test_ssd1309 = false;
+static bool __test_ssd1309 = true;
 static bool __test_gui = true;
 
 static bool __frame_buf_ready = true;

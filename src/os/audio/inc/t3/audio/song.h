@@ -12,7 +12,16 @@
 
 #define SCALE_NOTE_LENGTH EIGHTH_NOTE
 
+#if OS_CAPS(CORE_EVENTS)
+typedef enum {
+    MUSIC_GENERATOR_NOTE_CHANGED,
+    MUSIC_GENERATOR_SCALE_CHANGED,
+    MUSIC_GENERATOR_RHYTHM_CHANGED,
+} music_generator_events_t;
+#endif
+
 typedef struct {
+    inst_num_t ch_num;
     sound_t *sound;
     uint8_t octave;
     note_rhythm_t rhythm;
@@ -29,6 +38,9 @@ typedef struct {
     uint8_t channel_count;
     music_scale_t *scale;
     void *state;
+#if OS_CAPS(CORE_EVENTS)
+    event_manager_t events;
+#endif
 } music_generator_t;
 
 

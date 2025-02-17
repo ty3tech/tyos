@@ -60,6 +60,8 @@ const shape_params_t shape_params_def = {
 };
 
 
+
+
 static id32_t __get_element_id(gui_element_type_t type) {
     return idgen_next(&__element_idgen);
 }
@@ -649,16 +651,21 @@ void gui_shape_init(gui_shape_t *self, shape_params_t *params) {
 
 
 //======== GUI_LABEL ========//
-static void __gui_label_set_text(gui_label_t *self, const char *text) {
-    strlcpy(self->text_buf, text, GUI_LABEL_TEXT_MAX);
+code_t gui_label_set_text(gui_label_t *self, const char *text) {
+    size_t str_len = strlcpy(self->text_buf, text, GUI_LABEL_TEXT_MAX);
+    if (str_len < strnlen(text, GUI_LABEL_TEXT_MAX)) {
+        return error(CODE_OVERFLOW, "label text buffer overflow");
+    }
+    __gui_element_invalidate(self->elem);
+    return CODE_SUCCESS;
 }
 
-static void *__gui_label_text_changed(event_t *event, void *sender, void *args, void *state) {
+static void *__gui_label_text_prop_changed(event_t *event, void *sender, void *args, void *state) {
     gui_element_t *elem = (gui_element_t *)state;
     prop_t *prop = (prop_t *)sender;
     gui_label_t *self = (gui_label_t *)elem->impl;
 
-    __gui_label_set_text(self, prop_get_value(prop));
+    gui_label_set_text(self, prop_get_value(prop));
 
     self->text_bounds.size = self->font->measure_text(self->font, self->elem->scene->canvas->surface, 
         self->elem->bounds.inner.pos.x, self->elem->bounds.inner.pos.y, self->text_buf, self->font_size);
@@ -737,9 +744,9 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
         if (params->text) {
             warn("label text and text_prop are both set, text_prop will override text");
         }
-        __gui_label_set_text(self, params->text_prop->get_value(params->text_prop));
+        gui_label_set_text(self, params->text_prop->get_value(params->text_prop));
     } else if (params->text) {
-        __gui_label_set_text(self, params->text);
+        gui_label_set_text(self, params->text);
     }
 
     self->font = params->font;
@@ -750,7 +757,7 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
     // self->text_bounds.size = self->font->measure_text(self->font, 
     //     self->elem->scene->canvas->surface, 0, 0, self->text_buf, self->font_size);
 
-    __gui_element_add_prop(&self->base, self->text_prop, __gui_label_text_changed);
+    __gui_element_add_prop(&self->base, self->text_prop, __gui_label_text_prop_changed);
 }
 
 
@@ -773,6 +780,7 @@ void gui_scene_init(gui_scene_t *self, canvas_t *canvas, stopwatch_t *clk) {
     self->clk = clk;
     self->active_element = NULL;
     self->bounds = rect_to_bounds(&canvas->surface->rect);
+    self->is_valid = false;
 
     container_params_t params = container_params_def;
     params.base.scene = self;

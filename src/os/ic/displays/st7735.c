@@ -273,6 +273,15 @@
 //     return CODE_SUCCESS;
 // }
 
+static byte_t __st7735_hw_reset_seq[] = {
+    DBUS_PIN_HIGH(DBUS_PINS_RST),
+    DBUS_DLY(10),
+    DBUS_PIN_LOW(DBUS_PINS_RST),
+    DBUS_DLY(10),
+    DBUS_PIN_HIGH(DBUS_PINS_RST),
+    DBUS_DLY(10),
+};
+
 static uint8_t __st7735_madctl_to_reg(st7735_madctl_t madctl) {
     uint8_t reg = 0;
     reg |= madctl.my << 7;
@@ -557,6 +566,7 @@ display_driver_t display_driver_st7735 = {
     },
     .default_color_mode = COLOR_MODE_RGB565,
     .init_seq = __st7735_init_seq,
+    .reset_seq = __st7735_hw_reset_seq,
     .set_addr_win_seq = __st7735_set_addr_win_seq,
     .addr_win_bitdepth = 16,
 };

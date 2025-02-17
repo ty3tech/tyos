@@ -16,20 +16,33 @@
 #define ST7735_DRIVER_WIDTH 132
 #define ST7735_DRIVER_HEIGHT 162
 
+
+
 static byte_t __st7735_init_seq[] = {
     DBUS_BEGIN_SEQ(),
 
-    DBUS_C(0x11), // Sleep exit
+    DBUS_SEQ(DBUS_SEQ_RESET),
 
+    DBUS_PIN_HIGH(DBUS_PINS_RST),
+    DBUS_DLY(10),
+    DBUS_PIN_LOW(DBUS_PINS_RST),
+    DBUS_DLY(10),
+    DBUS_PIN_HIGH(DBUS_PINS_RST),
+    DBUS_DLY(10),
+
+    // DBUS_C(0x01), // software reset
+    // DBUS_DLY(120),
+
+    DBUS_C(0x11), // Sleep exit
     DBUS_DLY(120),
 
-    DBUS_C(0x21), // display inversion on
-    DBUS_C(0x21), // display inversion on
+
     // DBUS_C(0x20), // display inversion off
+    DBUS_C(0x21), // display inversion on
 
     DBUS_CAAA(0xB1, 0x05, 0x3A, 0x3A), // frame rate control - normal mode
     DBUS_CAAA(0xB2, 0x05, 0x3A, 0x3A), // frame rate control - idle mode / 8-colors
-    DBUS_CAAA(0xB3, 0x05, 0x3A, 0x3A), // frame rate control - partial mode + full colors
+    DBUS_CVA(0xB3, 6, 0x05, 0x3A, 0x3A, 0x05, 0x3A, 0x3A), // frame rate control - partial mode + full colors
 
     DBUS_CA(0xB4, 0x03), // display inversion control
 
@@ -44,19 +57,19 @@ static byte_t __st7735_init_seq[] = {
     // DBUS_CAA(0xC4, 0x9b, 0xEE),         // power control 5 - op-amp current partial mode, full color
     DBUS_CA(0xC5, 0x0E), // VCOM control 1
                          // Gamma (‘+’polarity) Correction Characteristics Setting
-    // DBUS_CVA(0xE0, 16,
-    //     0x10, 0x0E, 0x02, 0x03,
-    //     0x0E, 0x07, 0x02, 0x07,
-    //     0x0A, 0x12, 0x27, 0x37,
-    //     0x00, 0x0D, 0x0E, 0x10),
+    DBUS_CVA(0xE0, 16,
+        0x10, 0x0E, 0x02, 0x03,
+        0x0E, 0x07, 0x02, 0x07,
+        0x0A, 0x12, 0x27, 0x37,
+        0x00, 0x0D, 0x0E, 0x10),
     //   // Gamma (‘-’polarity) Correction Characteristics Setting
-    // DBUS_CVA(0xE1, 16,
-    //     0x10, 0x0E, 0x03, 0x03,
-    //     0x0F, 0x06, 0x02, 0x08,
-    //     0x0A, 0x13, 0x26, 0x36,
-    //     0x00, 0x0D, 0x0E, 0x10),
+    DBUS_CVA(0xE1, 16,
+        0x10, 0x0E, 0x03, 0x03,
+        0x0F, 0x06, 0x02, 0x08,
+        0x0A, 0x13, 0x26, 0x36,
+        0x00, 0x0D, 0x0E, 0x10),
     DBUS_CA(0x3A, 0x05), // // interface pixel format - rgb565
-    DBUS_CIA(0x36, 0),   // Memory Data Access Control (madctl)
+    DBUS_CIA(0x36, 0xA8),   // Memory Data Access Control (madctl)
     // DBUS_IA(0),
     // 7  6  5  4  3   2  1  0
     // MY MX MV ML RGB MH -- --
@@ -91,7 +104,8 @@ static byte_t __st7735_set_addr_win_seq[] = {
     // DBUS_OP_DATA_ARG, // st7735 address is 16-bit
     DBUS_C(0x2C), // write to RAM
 
-    DBUS_END_SEQ()};
+    DBUS_END_SEQ()
+};
 
 // static code_t __st7735_display_set_addr_win(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
 // // void __st7735_set_addr_win(st7735_t *self, uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {

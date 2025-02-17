@@ -74,12 +74,19 @@ os:
         - DISPLAYS_FRAME_BUF:
             - OS_IC_DISPLAYS
         - DISPLAYS_SSD1306:
+            - OS_IO_I2C
             - OS_IC_DISPLAYS
         - DISPLAYS_SSD1309:
+            - OS_IO_SPI
             - OS_IC_DISPLAYS
         - DISPLAYS_SSD1351:
+            - OS_IO_SPI
             - OS_IC_DISPLAYS
         - DISPLAYS_ST7735:
+            - OS_IO_SPI
+            - OS_IC_DISPLAYS
+        - DISPLAYS_ST7789v2:
+            - OS_IO_SPI
             - OS_IC_DISPLAYS
         - VOLTAGE_INA219
             - OS_CORE_TIME

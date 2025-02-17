@@ -88,7 +88,19 @@ code_t arraylist_add(arraylist_t *self, void *value) {
     return CODE_SUCCESS;
 }
 
-void *arraylist_remove(arraylist_t *self, container_size_tr index) {
+code_t arraylist_remove(arraylist_t *self, void *value) {
+    index_t index = arraylist_index_of(self, value);
+    if (index < 0) {
+        return CODE_NOT_FOUND;
+    }
+    void *result = arraylist_remove_at(self, index);
+    if (result == NULL) {
+        return CODE_INDEX_OUT_OF_RANGE;
+    }
+    return CODE_SUCCESS;
+}
+
+void *arraylist_remove_at(arraylist_t *self, container_size_tr index) {
     if (index >= self->count) {
         return NULL;
     }

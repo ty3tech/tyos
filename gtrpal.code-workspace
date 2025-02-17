@@ -19,7 +19,7 @@
 			"ESP32_DIR": "${workspaceFolder}/src/ports/esp32",
 		},
 		"files.associations": {
-			"*.yaml": "home-assistant",
+			"*.yaml": "yaml",
 			"log.h": "c",
 			"time.h": "c",
 			"cmath": "c",

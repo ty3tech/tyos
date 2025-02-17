@@ -44,6 +44,10 @@ code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_devic
 code_t spi_bus_activate_slave(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *slave_config, spi_slave_t *slave, char *name);
 code_t spi_bus_add_slave(spi_bus_t *self, spi_slave_t *slave);
 code_t spi_bus_get_slave(spi_bus_t *self, inst_num_t slave_inst, spi_slave_t **slave);
+code_t spi_bus_remove_slave(spi_bus_t *self, spi_slave_t *slave);
+int spi_slave_write(spi_slave_t *self, uint8_t *buf, size_t len);
+int spi_slave_read_write(spi_slave_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
+void spi_slave_dispose(spi_slave_t *self);
 
 
 #endif

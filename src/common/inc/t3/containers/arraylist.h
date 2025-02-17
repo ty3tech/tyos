@@ -30,7 +30,7 @@ extern code_t arraylist_init(arraylist_t *list, arraylist_create_args_t *args);
 extern bool arraylist_contains_value(arraylist_t *list, void *value);
 extern container_size_tr arraylist_remove_all(arraylist_t *list, void *value);
 extern code_t arraylist_add(arraylist_t *list, void *value);
-extern void *arraylist_remove(arraylist_t *list, container_size_tr index);
+extern void *arraylist_remove_at(arraylist_t *list, container_size_tr index);
 extern void *arraylist_get(arraylist_t *list, container_size_tr index);
 extern index_t arraylist_index_of(arraylist_t *list, void *value);
 extern void arraylist_foreach(arraylist_t *list, void (*callback)(void *value, index_t index, void *args), void *args);

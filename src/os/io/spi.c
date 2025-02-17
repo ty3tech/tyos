@@ -169,7 +169,7 @@ spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device
 
 code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, char *name) {
     self->bus = spi;
-    self->cs = io_pin_config_out(cs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
+    self->cs = io_pin_config_out(cs, IO_PIN_FUNC_SPI, IO_DRIVE_DEFAULT, false, true);
     
     spi_default_config(&self->config);
 
@@ -234,6 +234,10 @@ code_t spi_bus_add_slave(spi_bus_t *self, spi_slave_t *slave) {
     return hal_spi_bus_add_slave(self, slave);
 }
 
+code_t spi_bus_remove_slave(spi_bus_t *self, spi_slave_t *slave) {
+    return arraylist_remove(&self->slaves, slave);
+}
+
 code_t spi_bus_get_slave(spi_bus_t *self, inst_num_t slave_inst, spi_slave_t **slave) {
     if (slave_inst >= self->slaves.count) {
         return error(CODE_INDEX_OUT_OF_RANGE, "invalid slave_inst: %i", slave_inst);
@@ -241,6 +245,40 @@ code_t spi_bus_get_slave(spi_bus_t *self, inst_num_t slave_inst, spi_slave_t **s
 
     *slave = arraylist_get(&self->slaves, slave_inst);
     return CODE_SUCCESS;
+}
+
+int spi_slave_write(spi_slave_t *self, uint8_t *buf, size_t len) {
+    if (self->cs != NULL) {
+        io_pin_set_active(self->cs, true);
+    }
+    int result = hal_spi_write(self->bus, buf, len);
+    if (self->cs != NULL) {
+        io_pin_set_active(self->cs, false);
+    }
+    return result;
+}
+
+int spi_slave_read_write(spi_slave_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len) {
+    if (self->cs != NULL) {
+        io_pin_set_active(self->cs, true);
+    }
+    int result = hal_spi_read_write(self->bus->impl, read_buf, write_buf, len);
+    if (self->cs != NULL) {
+        io_pin_set_active(self->cs, false);
+    }
+    return result;
+}
+
+void spi_slave_dispose(spi_slave_t *self) {
+    if (self->cs != NULL) {
+        io_pin_dispose(self->cs);
+    }
+    spi_bus_remove_slave(self->bus, self);
+    self->bus = NULL;
+    self->cs = NULL;
+    self->device = NULL;
+    self->inst_num = INST_NUM_INVALID;
+    // mem->try_free(self);
 }
 
 #endif

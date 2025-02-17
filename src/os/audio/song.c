@@ -49,6 +49,7 @@ static music_generator_t *__music_generator_init(music_generator_t *self, music_
     self->scale = NULL;
 
     for (int i = 0; i < channel_count; i++) {
+        self->channels[i].ch_num = i;
         self->channels[i].sound = sound_create();
         self->channels[i].octave = 0;
         self->channels[i].duration = 0;
@@ -76,6 +77,9 @@ static void __song_generator_change_scale(music_generator_t *self) {
         self->channels[i].octave = 1 + rand_int32(1 + (i * 2), 2 + (i * 2));
     }
     debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
+#if OS_CAPS(CORE_EVENTS)
+    event_manager_emit(&self->events, MUSIC_GENERATOR_SCALE_CHANGED, self, self->scale);
+#endif
 }
 
 static void __song_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel, uint8_t i) {
@@ -94,6 +98,9 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
         channel->sound->start = player->clock->ticks;
         debug("    channel %i note changed:", i);
         note_print(channel->sound->note.music_note);
+#if OS_CAPS(CORE_EVENTS)
+        event_manager_emit(&self->events, MUSIC_GENERATOR_NOTE_CHANGED, self, channel);
+#endif
     }
 
     channel->rhythm.note_type = (note_type_t)rand_byte(1, NOTE_TYPE_COUNT);
@@ -157,6 +164,9 @@ static void __scale_generator_change_scale(music_generator_t *self) {
     }
     
     debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
+#if OS_CAPS(CORE_EVENTS)
+    event_manager_emit(&self->events, MUSIC_GENERATOR_SCALE_CHANGED, self, self->scale);
+#endif
 }
 
 static void __scale_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel, uint8_t i) {
@@ -223,6 +233,12 @@ music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *m
     state->dir = 1;
     state->interval = 0;
     state->duration = 0;
+
+#if OS_CAPS(CORE_EVENTS)
+    event_manager_add_event(&self->events, MUSIC_GENERATOR_SCALE_CHANGED);
+    event_manager_add_event(&self->events, MUSIC_GENERATOR_RHYTHM_CHANGED);
+    event_manager_add_event(&self->events, MUSIC_GENERATOR_NOTE_CHANGED);
+#endif
 
     for (int i = 0; i < channel_count; i++) {
         scale_channel_state_t *state = mem->alloc(sizeof(scale_channel_state_t));

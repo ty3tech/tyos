@@ -56,7 +56,7 @@ typedef union {
     snx4595_pio_config_t pio;
 #endif
 #if HAL_CAPS(SPI)
-    spi_bus_t *spi;
+    spi_slave_t *spi_slave;
 #endif
 } snx4595_config_t;
 

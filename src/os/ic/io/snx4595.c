@@ -39,8 +39,8 @@ static void __snx4595_latch(snx4595_t *self) {
     if (false) {
 #if HAL_CAPS(SPI)
     } else if (self->mode == SNx4595_MODE_SPI) {
-        self->config.spi->cs->value.set(self->config.spi->cs, true);
-        self->config.spi->cs->value.set(self->config.spi->cs, false);
+        self->config.spi_slave->cs->value.set(self->config.spi_slave->cs, true);
+        self->config.spi_slave->cs->value.set(self->config.spi_slave->cs, false);
 #endif
 #if HAL_CAPS(GPIO)
     } else if (self->mode == SNx4595_MODE_PINS) {
@@ -153,14 +153,14 @@ static code_t __snx4595_init_pio(snx4595_t *self) {
 
 #if HAL_CAPS(SPI)
 static code_t __snx4595_init_spi(snx4595_t *self) {
-    validate(self->config.spi != NULL);
+    validate(self->config.spi_slave != NULL);
 
-    spi_bus_t *spi = self->config.spi;
-    spi->config.bitorder = BIT_ORDER_MSB;
-    spi->config.data_bits = SERIAL_DATABITS_8;
-    spi->config.phase = SPI_PHASE_0;
-    spi->config.polarity = SPI_POLARITY_0;
-    spi_bus_configure(spi);
+    spi_bus_t *spi = self->config.spi_slave->bus;
+    self->config.spi_slave->config.bitorder = BIT_ORDER_MSB;
+    self->config.spi_slave->config.data_bits = SERIAL_DATABITS_8;
+    self->config.spi_slave->config.phase = SPI_PHASE_0;
+    self->config.spi_slave->config.polarity = SPI_POLARITY_0;
+    spi_bus_configure(spi, &self->config.spi_slave->config);
 
     return CODE_SUCCESS;
 }
@@ -214,7 +214,7 @@ code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain
         return error(CODE_INVALID_ARGS, "mode is required");
 #if HAL_CAPS(SPI)
     } else if (mode == SNx4595_MODE_SPI) {
-        if (config.spi == NULL) {
+        if (config->spi_slave == NULL) {
             return error(CODE_INVALID_ARGS, "SPI config is required for SNx4595_MODE_SPI");
         }
         __snx4595_init_spi(self);
@@ -249,7 +249,7 @@ void snx4595_write_byte(snx4595_t *self, byte_t data) {
     if (false) { // to allow for variable hw options below in an if/else
 #if HAL_CAPS(SPI)
     } else if (self->mode == SNx4595_MODE_SPI) {
-        spi_bus_write(self->config.spi, self->data, 1);
+        spi_slave_write(self->config.spi_slave, self->data, 1);
 #endif
 #if HAL_CAPS(PIO)
     } else if (self->mode == SNx4595_MODE_PIO) {
@@ -277,7 +277,7 @@ void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len) {
     if (false) {
 #if HAL_CAPS(SPI)
     } else if (self->mode == SNx4595_MODE_SPI) {
-        spi_bus_write(self->config.spi, data, len);
+        spi_slave_write(self->config.spi_slave, data, len);
         __snx4595_latch(self);
 #endif
 #if HAL_CAPS(PIO)
@@ -312,9 +312,9 @@ void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len) {
 void snx4595_dispose(snx4595_t *self) {
 #if HAL_CAPS(SPI)
     if (self->mode == SNx4595_MODE_SPI) {
-        if (self->config.spi != NULL) {
-            spi_bus_dispose(self->config.spi);
-            self->config.spi = NULL;
+        if (self->config.spi_slave != NULL) {
+            spi_slave_dispose(self->config.spi_slave);
+            self->config.spi_slave = NULL;
         }
     }
 #endif

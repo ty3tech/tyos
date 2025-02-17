@@ -63,6 +63,78 @@ static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
     }
 }
 
+static void __prop_copy(void *dest, void *src, bool deep) {
+    prop_t *self = (prop_t *)src;
+    prop_t *clone = dest;
+    *clone = *self;
+    clone->name = mem->strdup(self->name);
+    clone->description = mem->strdup(self->description);
+}
+
+static void *__prop_clone(void *obj, bool deep) {
+    prop_t *clone = mem->alloc(sizeof(prop_t));
+    __prop_copy(clone, obj, deep);
+    return clone;
+}
+
+static void __prop_dispose(void *impl) {
+    prop_t *self = (prop_t *)impl;
+    mem->free(self->name);
+    mem->free(self->description);
+}
+
+static void __prop_reset(void *impl) {
+    prop_t *self = (prop_t *)impl;
+    self->id = 0;
+    self->group_id = 0;
+    self->name = NULL;
+    self->description = NULL;
+    self->datatype = DATATYPE_NULL;
+    self->actions = PROP_ACTION_NONE;
+    self->impl = NULL;
+    self->is_ext = false;
+}
+
+static len_t __prop_group_calc_size(void *impl) {
+    prop_group_t *self = (prop_group_t *)impl;
+    len_t size = sizeof(prop_group_t);
+
+    size += strsize(self->name);
+
+    return size;
+}
+
+
+static void __prop_group_dispose(void *impl) {
+    prop_group_t *self = (prop_group_t *)impl;
+    // TODO: free props array?
+    // mem->free(self->props);
+    mem->free(self->name);
+}
+
+static void __prop_group_copy(void *dest, void *src, bool deep) {
+    prop_group_t *self = (prop_group_t *)src;
+    prop_group_t *clone = dest;
+    *clone = *self;
+    // memcpy(clone, self, sizeof(prop_t));
+    clone->name = mem->strdup(self->name);
+}
+
+static void *__prop_group_clone(void *obj, bool deep) {
+    prop_group_t *clone = mem->alloc(sizeof(prop_group_t));
+    __prop_group_copy(clone, obj, deep);
+    return clone;
+}
+
+static void __prop_group_reset(void *impl) {
+    prop_group_t *self = (prop_group_t *)impl;
+    self->id = 0;
+    self->name = NULL;
+    self->prop_count = 0;
+    self->props = NULL;
+    self->impl = NULL;
+}
+
 #if OS_CAPS(CORE_RUNTIME)
 
 static serialized_fields_t __prop_fields = {
@@ -165,82 +237,6 @@ runtime_info_t prop_group_runtime = {
 };
 
 #endif
-
-static void __prop_copy(void *dest, void *src, bool deep) {
-    prop_t *self = (prop_t *)src;
-    prop_t *clone = dest;
-    *clone = *self;
-    clone->name = mem->strdup(self->name);
-    clone->description = mem->strdup(self->description);
-}
-
-static void *__prop_clone(void *obj, bool deep) {
-    prop_t *clone = mem->alloc(sizeof(prop_t));
-    __prop_copy(clone, obj, deep);
-    return clone;
-}
-
-static void __prop_dispose(void *impl) {
-    prop_t *self = (prop_t *)impl;
-    mem->free(self->name);
-    mem->free(self->description);
-}
-
-static void __prop_reset(void *impl) {
-    prop_t *self = (prop_t *)impl;
-    self->id = 0;
-    self->group_id = 0;
-    self->name = NULL;
-    self->description = NULL;
-    self->datatype = DATATYPE_NULL;
-    self->actions = PROP_ACTION_NONE;
-    self->impl = NULL;
-    self->is_ext = false;
-}
-
-
-
-static len_t __prop_group_calc_size(void *impl) {
-    prop_group_t *self = (prop_group_t *)impl;
-    len_t size = sizeof(prop_group_t);
-
-    size += strsize(self->name);
-
-    return size;
-}
-
-
-static void __prop_group_dispose(void *impl) {
-    prop_group_t *self = (prop_group_t *)impl;
-    // TODO: free props array?
-    // mem->free(self->props);
-    mem->free(self->name);
-}
-
-static void __prop_group_copy(void *dest, void *src, bool deep) {
-    prop_group_t *self = (prop_group_t *)src;
-    prop_group_t *clone = dest;
-    *clone = *self;
-    // memcpy(clone, self, sizeof(prop_t));
-    clone->name = mem->strdup(self->name);
-}
-
-static void *__prop_group_clone(void *obj, bool deep) {
-    prop_group_t *clone = mem->alloc(sizeof(prop_group_t));
-    __prop_group_copy(clone, obj, deep);
-    return clone;
-}
-
-static void __prop_group_reset(void *impl) {
-    prop_group_t *self = (prop_group_t *)impl;
-    self->id = 0;
-    self->name = NULL;
-    self->prop_count = 0;
-    self->props = NULL;
-    self->impl = NULL;
-}
-
-
 
 prop_group_t *prop_group_create(char *name, void *impl) {
     prop_group_t *self = mem->alloc(sizeof(prop_group_t));
