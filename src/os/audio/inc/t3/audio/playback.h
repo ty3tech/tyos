@@ -19,6 +19,9 @@ typedef enum {
     AUDIO_PLAYER_STATE_PAUSED,
 } audio_player_state_t;
 
+extern id32_t AUDIO_PLAYER_STATE_CHANGED_EVENT;
+extern id32_t AUDIO_PLAYER_RHYTHM_CHANGED_EVENT;
+
 typedef struct __audio_player audio_player_t;
 
 typedef float(*ctrl_map_f)(void *parent, float current_value, sound_t *sound);
@@ -81,6 +84,7 @@ typedef struct __audio_player {
     playback_timeline_t timeline;
     audio_impl_t *audio;
     void *impl;
+    event_manager_t events;
 } audio_player_t;
 
 
@@ -95,6 +99,10 @@ void plugin_dispose(plugin_t *self);
 code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_source_t *source, stopwatch_t *clock);
 bool audio_player_update(audio_player_t *self);
 void audio_player_change_source(audio_player_t *self, playback_source_t *src);
+code_t audio_player_change_rhythm(audio_player_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
+code_t audio_player_pause(audio_player_t *self, bool is_paused);
+code_t audio_player_stop(audio_player_t *self);
+code_t audio_player_start(audio_player_t *self);
 
 
 

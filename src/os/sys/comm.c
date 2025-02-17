@@ -319,7 +319,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
     return CODE_SUCCESS;
 }
 
-static void *__on_async_read_field(event_t *event, void *sender, void *args, void *state) {
+static void __on_async_read_field(event_t *event, void *sender, void *args, void *state) {
     serializer_t *serializer = (serializer_t*)sender;
     serialized_field_t *field = (serialized_field_t*)args;
 
@@ -329,7 +329,6 @@ static void *__on_async_read_field(event_t *event, void *sender, void *args, voi
         // cancel serializer rx_job?
         serializer_cancel_job(serializer, &__msg_serializer.rx_job);
     }
-    return NULL;
 }
 
 static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
@@ -350,21 +349,19 @@ static code_t __syscomm_msg_deserialize_async(serializer_t *serializer) {
     return serializer_continue_read(serializer);
 }
 
-static void *__on_syscomm_irq_rx(event_t *event, void *sender, void *args) {
+static void __on_syscomm_irq_rx(event_t *event, void *sender, void *args) {
     // irq_disable(sys.comm.recv->irq_rx);
     __syscomm_msg_deserialize_async(&__msg_serializer);
     // syscomm_receive(&sys.comm);
     // irq_enable(sys.comm.recv->irq_rx);
-    return NULL;
 }
 
-static void *__on_serializer_job_finished(event_t *event, void *sender, void *args, void *state) {
+static void __on_serializer_job_finished(event_t *event, void *sender, void *args, void *state) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *rcv_msg = args; //serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
     syscomm_msg_def_t *def = syscomm_msg_get_def(rcv_msg->type);
     if (def == NULL) {
         error(CODE_INVALID_DATA, "msg has unregistered type code: %i", rcv_msg->type); \
-        return NULL;
     }
 
     syscomm_msg_t *msg;
@@ -372,7 +369,6 @@ static void *__on_serializer_job_finished(event_t *event, void *sender, void *ar
         msg = def->runtime->clone(rcv_msg, true);
     } else {
         error(CODE_UNIMPLEMENTED, "syscomm_msg type=%i did not provide clone function", rcv_msg->type);
-        return NULL;
         // len_t size = def->runtime->calc_size(rcv_msg);
         // syscomm_msg_t *msg = mem->alloc(size);
         // memcpy(msg, args, size);
@@ -389,7 +385,6 @@ static void *__on_serializer_job_finished(event_t *event, void *sender, void *ar
     debug("serializer rx_job finished, job_id=%i, msg_id=%i, msg_type=%s", serializer->rx_job.id, msg->id, syscomm_msg_name(msg->type));
     // syscomm_msg_received(&sys.comm, msg);
     serializer_reset_job(&__msg_serializer, &__msg_serializer.rx_job);
-    return NULL;
 }
 
 void syscomm_init(syscomm_t *comm) {
@@ -411,24 +406,21 @@ void syscomm_init(syscomm_t *comm) {
     mem->free(keys);
 }
 
-static void *__on_syscomm_stream_rx(event_t *event, void *sender, void *args, void *state) {
+static void __on_syscomm_stream_rx(event_t *event, void *sender, void *args, void *state) {
     stream_t *stream = sender;
     syscomm_t *comm = stream->impl;
     // TODO: event based message handling
-    return NULL;
 }
 
-static void *__on_syscomm_stream_tx(event_t *event, void *sender, void *args, void *state) {
+static void __on_syscomm_stream_tx(event_t *event, void *sender, void *args, void *state) {
     stream_t *stream = sender;
     syscomm_t *comm = stream->impl;
     // TODO: event based message handling
-    return NULL;
 }
 
-static void *__on_syscomm_stream_error(event_t *event, void *sender, void *args, void *state) {
+static void __on_syscomm_stream_error(event_t *event, void *sender, void *args, void *state) {
     stream_t *stream = sender;
     syscomm_t *comm = stream->impl;
-    return NULL;
 }
 
 code_t syscomm_add_module(syscomm_t *comm, module_t *module, stream_t *send, stream_t *recv) {

@@ -300,4 +300,3 @@ void initialize_##_name()
 #define WEAK __attribute__((weak))
 #endif
 
-

@@ -88,11 +88,11 @@ void event_emit(event_t *event, void *sender, void *args) {
     void *result = NULL;
     for (int i = 0; i < event->subscriber_count; i++) {
         if (event->subscriptions[i].callback != NULL) {
-            result = event->subscriptions[i].callback(event, sender, args, event->subscriptions[i].state);
+            event->subscriptions[i].callback(event, sender, args, event->subscriptions[i].state);
 
-            if (result != NULL && event->on_emit_result != NULL) {
-                event->on_emit_result(result);
-            }
+            // if (result != NULL && event->on_emit_result != NULL) {
+            //     event->on_emit_result(result);
+            // }
         } else {
             error(CODE_NULL_REF, "found NULL in event callbacks[%i]", i);
         }

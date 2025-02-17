@@ -393,8 +393,8 @@ void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     prop->datatype = datatype;
     prop->id = __get_id();
     prop->impl = impl;
-    prop->get_value = getter ? getter : __def_prop_getter;
-    prop->set_value = setter ? setter : __def_prop_setter;
+    prop->get_value = getter != NULL ? getter : __def_prop_getter;
+    prop->set_value = setter != NULL ? setter : __def_prop_setter;
 
     if (prop->get_value != NULL) {
         prop->actions |= PROP_ACTION_READ;

@@ -1,5 +1,6 @@
 #include "t3/io/dma.h"
 #include "t3/io/board.h"
+#include "t3/io/spi.h"
 #include "t3/core/log.h"
 
 #if HAL_CAPS(DMA)

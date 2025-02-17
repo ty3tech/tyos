@@ -47,6 +47,7 @@ typedef struct {
     music_note_t *music_note;
     float freq_adj;
     float volume;
+    note_rhythm_t note_rhythm;
     ticks_t start;
     ticks_t end;
 } note_sound_t;

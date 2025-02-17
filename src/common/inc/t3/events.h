@@ -10,7 +10,7 @@
 struct __event_t;
 
 // TODO: remove return value from event callback?
-typedef void *(*event_handler_t)(struct __event_t *event, void *sender, void *args, void *state);
+typedef void (*event_handler_t)(struct __event_t *event, void *sender, void *args, void *state);
 
 // TODO: add event subscription state
 typedef struct {

@@ -23,7 +23,12 @@ sound_t *sound_init(sound_t *self) {
     self->note.music_note = NULL;
     self->note.freq_adj = 0;
     self->note.start = 0;
+    self->note.end = 0;
     self->note.volume = 1.0;
+    self->note.note_rhythm.note_type = QUARTER_NOTE;
+    self->note.note_rhythm.dotted = false;
+    self->note.note_rhythm.triplet = false;
+    self->note.note_rhythm.tied = false;
     self->start = get_ticks();
     self->tone.freq = 0;
     self->tone.volume = 0;
@@ -41,7 +46,7 @@ void sound_change_note(sound_t *self, music_note_t *note) {
 
 void sound_change_tone(sound_t *self, freq_base_t freq) {
     self->tone.freq = freq;
-    self->tone.start = freq;
+    self->tone.start = get_ticks();
 }
 
 bool note_sound_is_active(note_sound_t *note_sound) {

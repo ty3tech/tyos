@@ -271,7 +271,7 @@ int spi_slave_read_write(spi_slave_t *self, uint8_t *read_buf, uint8_t *write_bu
 
 void spi_slave_dispose(spi_slave_t *self) {
     if (self->cs != NULL) {
-        io_pin_dispose(self->cs);
+        hw_claims_release(&self->cs->gpio->claims, self->cs->pin_num);
     }
     spi_bus_remove_slave(self->bus, self);
     self->bus = NULL;

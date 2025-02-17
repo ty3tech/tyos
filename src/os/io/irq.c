@@ -14,6 +14,7 @@ irq_event_t IRQ_EVENT_EDGE_FALL = 5;
 irq_event_t IRQ_EVENT_HIGH = 6;
 irq_event_t IRQ_EVENT_LOW = 7;
 irq_event_t IRQ_EVENT_EDGE_CHANGE = 8;
+irq_event_t IRQ_EVENT_GPIO = 9;
 irq_event_t IRQ_EVENT_ERROR;
 
 
@@ -37,18 +38,27 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
     hal_irq_init(self);
 }
 
-code_t irq_enable(irq_t *self, irq_handler_tr handler) {
+void irq_set_handler(irq_t *self, irq_handler_tr handler) {
+    self->handler = handler;
+}
+
+code_t irq_enable_handler(irq_t *self, irq_handler_tr handler) {
     if (self->enabled) {
         return error(CODE_INVALID_STATE, "irq[%i] already enabled", self->inst_num);
     }
+    irq_set_handler(self, handler);
     self->enabled = true;
     set_flags(self->flags, IRQ_FLAG_ENABLED, true);
-    code_t result = hal_irq_enable(self, handler);
+    code_t result = hal_irq_enable(self);
     if (result != CODE_SUCCESS) {
         self->enabled = false;
         set_flags(self->flags, IRQ_FLAG_ENABLED, false);
     }
     return result;
+}
+
+code_t irq_enable(irq_t *self) {
+    irq_enable_handler(self, NULL);
 }
 
 code_t irq_disable(irq_t *self) {

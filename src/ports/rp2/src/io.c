@@ -272,6 +272,9 @@ static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
 
     irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, gpio);
     io_pin_t *pin = board_get_pin(sys.board, gpio);
+    gpio_irq_event_args_t args = { .pin = pin, .event_mask = event_mask };
+
+    event_manager_emit(&irq->events, &IRQ_EVENT_TRIGGERED, irq, &args);
 
     if (has_flags(event_mask, GPIO_IRQ_EDGE_RISE)) {
         event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_RISE, irq, pin);
@@ -289,7 +292,10 @@ static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
 }
 
 code_t rp2_gpio_irq_enable(pin_number_t pin_num, irq_flags_tr irq_flags, bool enabled) {
-    gpio_set_irq_enabled_with_callback(pin_num, __translate_irq_flags(irq_flags), enabled, enabled ? __gpio_irq_handler : NULL);
+    gpio_set_irq_enabled_with_callback(pin_num, 
+        __translate_irq_flags(irq_flags), 
+        enabled, 
+        enabled ? __gpio_irq_handler : NULL);
     return CODE_HANDLED;
 }
 

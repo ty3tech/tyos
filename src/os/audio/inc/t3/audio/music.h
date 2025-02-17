@@ -47,18 +47,16 @@ typedef enum {
     SIXTYFOURTH_NOTE = 64,
 } note_type_t;
 
-struct __music_note_t {
+typedef struct __music_note {
     char *name;
     uint8_t pitch;
     uint8_t octave;
     uint8_t midi;
     float freq;
     float octave_curve;
-    struct __music_note_t *prev;
-    struct __music_note_t *next;
-};
-
-typedef struct __music_note_t music_note_t;
+    struct __music_note *prev;
+    struct __music_note *next;
+} music_note_t;
 
 typedef struct {
     char *name;
@@ -100,6 +98,7 @@ typedef struct {
     note_type_t note_type;
     bool triplet;
     bool dotted;
+    bool tied;
 } note_rhythm_t;
 
 typedef struct {
@@ -117,14 +116,18 @@ float note_get_octave_curve(music_note_t *self);
 void note_print(music_note_t *note);
 
 //**** KEYS ****//
+#if OS_CAPS(CORE_RAND)
 music_key_t *key_random(music_meta_t *meta);
+#endif
 
 //**** SCALES ****//
 music_scale_t *scale_create(music_key_t *key, uint8_t len, uint8_t *intervals_asc, uint8_t *intervals_desc);
 music_scale_t *scale_modal(music_key_t *key, music_mode_t mode);
 music_scale_t *scale_std(music_key_t *key, std_scale_t std_scale);
+#if OS_CAPS(CORE_RAND)
 music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_steps, uint8_t max_steps);
 music_scale_t *scale_random(music_meta_t *meta, music_key_t *key, bool include_modal, bool include_std, int gen_cnt);
+#endif
 bool scale_contains_note(music_scale_t *self, music_note_t *note);
 music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octave, bool ascending);
 void scale_print(music_scale_t *scale);
@@ -137,6 +140,9 @@ ticks_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, 
 void rhythm_change_tempo(rhythm_t *self, uint16_t tempo);
 void rhythm_change_meter(rhythm_t *self, uint8_t meter_top, uint8_t meter_bottom);
 void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
+#if OS_CAPS(CORE_RAND)
+void rhythm_random(rhythm_t *self);
+#endif
 
 //**** META ****//
 music_key_t *music_key(music_meta_t *meta, char *name);

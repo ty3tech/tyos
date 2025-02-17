@@ -464,6 +464,22 @@ void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t me
     __rhythm_calc_durations(self);
 }
 
+#if OS_CAPS(CORE_RAND)
+
+static uint8_t __meter_tops[] = { 2, 3, 3, 4, 4, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9 };
+static uint8_t __meter_bottoms[] = { 2, 3, 3, 4, 4, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9 };
+static uint8_t __tempo_range[2] = { 40, 255 };
+
+void rhythm_random(rhythm_t *self) {
+    rhythm_change(self, 
+        __meter_tops[rand_range(0, sizeof(__meter_tops))],
+        __meter_bottoms[rand_range(0, sizeof(__meter_bottoms))],
+        rand_uint16(__tempo_range[0], __tempo_range[1])
+    );
+}
+
+#endif
+
 
 //**** META ****//
 void music_init(music_meta_t *meta) {

@@ -4,8 +4,7 @@
 #include "t3/core/log.h"
 
 
-#if HAL_CAPS_AND(GPIO, IRQ)
-#if OS_CAPS(IO_CONTROLS)
+#if OS_CAPS_AND(IO_GPIO, IO_CONTROLS)
 
 
 #define ROT_DEBOUNCE_RATE_MS 100.0
@@ -17,22 +16,31 @@
 ctrl_mgr_t ctrl_mgr;
 static ctrl_id_t __next_id = 0;
 
-void ctrl_mgr_init(board_t *board, bool enable_irq) {
+void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
+    if (config == NULL) {
+        ctrl_mgr_config_t tmp = CTRL_MGR_CONFIG_DEFAULT();
+        config = &tmp;
+    }
+    
     ctrl_mgr.ctrls = NULL;
     ctrl_mgr.nctrls = 0;
     ctrl_mgr.nirq_reg = 0;
-    ctrl_mgr.irq_enabled = enable_irq;
-    if (enable_irq) {
+    ctrl_mgr.irq_enabled = config->enable_irq;
+    if (config->enable_irq) {
         ctrl_mgr.irq_reg = mem->alloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
     } else {
         ctrl_mgr.irq_reg = NULL;
     }
+    ctrl_mgr.clock = config->clock;
+    if (ctrl_mgr.clock == NULL) {
+        ctrl_mgr.clock = stopwatch_create(TIME_PREC_S, true);
+    }
 }
 
-void ctrl_mgr_update(stopwatch_t *clock) {
+void ctrl_mgr_update() {
     for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
         if (ctrl_mgr.ctrls[i]->update != NULL) {
-            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], clock);
+            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], ctrl_mgr.clock);
         }
     }
 }
@@ -52,13 +60,32 @@ void __ctrl_reg(ctrl_t *ctrl) {
     }
 }
 
-void __ctrl_irq_handler(pin_number_t gpio, io_event_t mask) {
+#if OS_CAPS(IO_IRQ)
+
+// void __ctrl_irq_handler(pin_number_t gpio, io_event_t mask) {
+//     if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
+//         ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[gpio];
+//         if (reg->ctrl != NULL && reg->callback != NULL && (mask & reg->event_mask) > 0) {
+//             ctrl_mgr.irq_reg[gpio].callback(ctrl_mgr.irq_reg[gpio].ctrl, mask);
+//         } else {
+//             error(CODE_IRQ_ERROR, "ctrl_irq[%i] triggered without proper reg", gpio);
+//         }
+//     } else {
+//         error(CODE_IRQ_ERROR, "ctrl_irq triggered while irq disabled");
+//         // TODO: unreg irq? assume it's a leak?
+//     }
+// }
+
+void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
     if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
-        ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[gpio];
-        if (reg->ctrl != NULL && reg->callback != NULL && (mask & reg->event_mask) > 0) {
-            ctrl_mgr.irq_reg[gpio].callback(ctrl_mgr.irq_reg[gpio].ctrl, mask);
+        gpio_irq_event_args_t *irq_args = args;
+        irq_t *irq = (irq_t*)sender;
+        io_pin_t *pin = irq_args->pin;
+        ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];
+        if (reg->ctrl != NULL && reg->callback != NULL && (irq_args->event_mask & reg->event_mask) > 0) {
+            ctrl_mgr.irq_reg[pin->pin_num].callback(ctrl_mgr.irq_reg[pin->pin_num].ctrl, irq_args->event_mask);
         } else {
-            error(CODE_IRQ_ERROR, "ctrl_irq[%i] triggered without proper reg", gpio);
+            error(CODE_IRQ_ERROR, "ctrl_irq[%i] triggered without proper reg", pin->pin_num);
         }
     } else {
         error(CODE_IRQ_ERROR, "ctrl_irq triggered while irq disabled");
@@ -72,15 +99,24 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
         if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
             warn("overwriting existing ctrl_irq[%i]", pin_num);
         }
+        irq_t *irq = board_get_gpio_irq(BOARD_INST, pin_num);
+
+        if (irq == NULL) {
+            return error(CODE_NOT_FOUND, "gpio[%i] does not have irq", pin_num);
+        }
+                
         ctrl_mgr.irq_reg[pin_num].ctrl = ctrl;
         ctrl_mgr.irq_reg[pin_num].callback = callback;
         ctrl_mgr.irq_reg[pin_num].event_mask = event_mask;
 
-        if (ctrl_mgr.nirq_reg == 0) {
-            io_irq_configure(pin_num, event_mask, true, &__ctrl_irq_handler);
-        } else {
-            io_irq_set_enabled(pin_num, event_mask, true);
-        }
+        event_manager_subscribe(&irq->events, &IRQ_EVENT_TRIGGERED, &__gpio_irq_handler, NULL);
+        irq_enable(irq);
+
+        // if (ctrl_mgr.nirq_reg == 0) {
+        //     io_irq_configure(pin_num, event_mask, true, &__ctrl_irq_handler);
+        // } else {
+        //     io_irq_set_enabled(pin_num, event_mask, true);
+        // }
         ctrl_mgr.nirq_reg++;
 
         return CODE_SUCCESS;
@@ -110,6 +146,8 @@ code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
         return error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
     }
 }
+
+#endif
 
 
 //**** BUTTON ****//
@@ -156,10 +194,16 @@ void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
     }
 }
 
-btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq) {
+btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
+    if (config == NULL) {
+        btn_ctrl_config_t tmp = BTN_CTRL_CONFIG_DEFAULT();
+        config = &tmp;
+    }
+
     self->base.impl = self;
     self->base.type = CTRL_TYPE_BTN;
     self->base.update = &__btn_update;
+    self->base.prop = config->prop;
     self->was_held = false;
     self->is_held = false;
     self->last_change = 0;
@@ -168,11 +212,15 @@ btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use
     self->is_pressed.owner = self;
     self->is_pressed.invoke = &__btn_get_pressed;
 
+    bool active_high = self->input->active_high;
+    if (config->active_high.has_value) {
+        active_high = config->active_high.value;
+    }
     io_pin_config_in(self->input, IO_PIN_FUNC_GPIO, IO_PULL_UP, active_high);
 
     event_init(&self->on_pressed);
     event_init(&self->on_released);
-    if (use_irq) {
+    if (config->use_irq) {
         __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, GPIO_EDGE_RISE | GPIO_EDGE_FALL);
     }
 
@@ -198,18 +246,16 @@ float pot_get_value(pot_ctrl_t *self) {
     }
 }
 
-pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, float min, float max, algf_t *alg) {
+pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config) {
+    if (config == NULL) {
+        pot_ctrl_config_t tmp = POT_CTRL_CONFIG_DEFAULT();
+        config = &tmp;
+    }
+    self->base.prop = config->prop;
     self->input = input;
-    self->alg = alg;
-    // if (range != NULL) {
-    //     self->range.x = range->x;
-    //     self->range.y = range->y;
-    // } else {
-    //     self->range.x = 0;
-    //     self->range.y = 1;
-    // }
-    self->range.x = min;
-    self->range.y = max;
+    self->alg = config->alg;
+    self->range.x = config->range.x;
+    self->range.y = config->range.y;
     self->get_value.owner = self;
     self->get_value.invoke = &pot_get_value;
     return self;
@@ -222,7 +268,11 @@ bool sw2_get_value(sw2_ctrl_t *self) {
     return self->input->value.get(self->input);
 }
 
-sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input) {
+sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config) {
+    if (config == NULL) {
+        sw2_ctrl_config_t tmp = SW2_CTRL_CONFIG_DEFAULT();
+        config = &tmp;
+    }
     self->input = input;
     self->get_value.owner = self;
     self->get_value.invoke = &sw2_get_value;
@@ -232,6 +282,7 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input) {
 
 //**** ROTARY ENCODER ****//
 code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+    // TODO: shouldn't this be able to simply call __rot_update?
     code_t result = CODE_SUCCESS;
     if (ctrl != NULL) {
         if (ctrl->type == CTRL_TYPE_ROT) {
@@ -270,7 +321,12 @@ void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
     }
 }
 
-rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, bool use_irq) {
+rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config) {
+    if (config == NULL) {
+        rot_ctrl_config_t tmp = ROT_CTRL_CONFIG_DEFAULT();
+        config = &tmp;
+    }
+    self->base.prop = config->prop;
     self->base.impl = self;
     self->base.type = CTRL_TYPE_ROT;
     self->base.update = &__rot_update;
@@ -283,10 +339,10 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, b
     // self->dir = self->a->value.get(self->a);
 
     __ctrl_reg(&self->base);
-    btn_init(&self->sw, sw, false, use_irq);
+    btn_init(&self->sw, sw, &config->sw_config);
     event_init(&self->on_rotate);
 
-    if (use_irq) {
+    if (config->use_irq) {
         __ctrl_reg_irq(&self->base, a->pin_num, __rot_changed_irq_handler, GPIO_EDGE_FALL);
     }
 
@@ -298,7 +354,5 @@ void rot_dispose(rot_ctrl_t *self) {
         __ctrl_unreg_irq(&self->base, self->a->pin_num);
     }
 }
-
-#endif
 
 #endif

@@ -6,6 +6,11 @@
 #if OS_CAPS(AUDIO_SONG)
 
 
+id32_t MUSIC_GENERATOR_NOTE_CHANGED_EVENT = 1000;
+id32_t MUSIC_GENERATOR_SCALE_CHANGED_EVENT = 1001;
+id32_t MUSIC_GENERATOR_RHYTHM_CHANGED_EVENT = 1002;
+
+
 typedef struct {
     uint8_t interval;
     int8_t dir;
@@ -26,38 +31,60 @@ typedef struct {
 static sound_t *__music_generator_get_channel(playback_source_t *src, uint8_t channel) {
     music_generator_t *self = (music_generator_t*)src->impl;
 
-    if (channel < self->channel_count) {
+    if (channel < self->config.channel_count) {
         return self->channels[channel].sound;
     } else {
         return NULL;
     }
 }
 
-static music_generator_t *__music_generator_create(uint8_t channel_count) {
+static music_generator_t *__music_generator_create(music_generator_config_t *config) {
     music_generator_t *self = (music_generator_t*)mem->alloc(sizeof(music_generator_t));
     return self;
 }
 
-static music_generator_t *__music_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count) {
+static music_generator_t *__music_generator_init(music_generator_t *self, music_generator_config_t *config) {
+    if (config == NULL) {
+        music_generator_config_t tmp = MUSIC_GENERATOR_CONFIG_DEFAULT();
+        config = &tmp;
+    }
+
+    if (config->channel_count < 1) {
+        error(CODE_INVALID_ARGS, "__music_generator_init: channel count must be at least 1");
+        return NULL;
+    }
+
+    if (config->meta == NULL) {
+        config->meta = mem->alloc(sizeof(music_meta_t));
+        music_init(config->meta);
+    }
+    
     self->base.impl = self;
-    self->meta = meta;
+    self->config = *config;
     self->base.get_channel = &__music_generator_get_channel;
     self->base.update = NULL;
 
-    self->channel_count = channel_count;
-    self->channels = (music_generator_channel_t*)mem->alloc(sizeof(music_generator_channel_t) * channel_count);
+    self->channels = (music_generator_channel_t*)mem->alloc(sizeof(music_generator_channel_t) * self->config.channel_count);
     self->scale = NULL;
 
-    for (int i = 0; i < channel_count; i++) {
+#if OS_CAPS(CORE_EVENTS)
+    event_manager_init(&self->events, HASHTABLE_KEY_PTR);
+
+    event_manager_add_event(&self->events, &MUSIC_GENERATOR_SCALE_CHANGED_EVENT);
+    event_manager_add_event(&self->events, &MUSIC_GENERATOR_RHYTHM_CHANGED_EVENT);
+    event_manager_add_event(&self->events, &MUSIC_GENERATOR_NOTE_CHANGED_EVENT);
+#endif
+
+    for (int i = 0; i < self->config.channel_count; i++) {
         self->channels[i].ch_num = i;
         self->channels[i].sound = sound_create();
         self->channels[i].octave = 0;
         self->channels[i].duration = 0;
         self->channels[i].elapsed = 0;
 
-        self->channels[i].rhythm.note_type = QUARTER_NOTE;
-        self->channels[i].rhythm.triplet = false;
-        self->channels[i].rhythm.dotted = false;
+        self->channels[i].sound->note.note_rhythm.note_type = QUARTER_NOTE;
+        self->channels[i].sound->note.note_rhythm.triplet = false;
+        self->channels[i].sound->note.note_rhythm.dotted = false;
         self->channels[i].state = NULL;
     }
 
@@ -66,20 +93,40 @@ static music_generator_t *__music_generator_init(music_generator_t *self, music_
 
 
 //**** SONG GENERATOR ****//
-static void __song_generator_change_scale(music_generator_t *self) {
+static void __song_generator_change_scale(music_generator_t *self, music_scale_t *scale) {
     if (self->scale != NULL) {
         scale_dispose(&self->scale);
     }
 
-    self->scale = scale_random(self->meta, NULL, true, true, 5);
-    
-    for (int i = 0; i < self->channel_count; i++) {
+    if (scale != NULL) {
+        self->scale = scale;
+    } else {
+        self->scale = scale_random(self->config.meta, NULL, true, true, 5);
+    }
+
+    for (int i = 0; i < self->config.channel_count; i++) {
         self->channels[i].octave = 1 + rand_int32(1 + (i * 2), 2 + (i * 2));
     }
     debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
 #if OS_CAPS(CORE_EVENTS)
-    event_manager_emit(&self->events, MUSIC_GENERATOR_SCALE_CHANGED, self, self->scale);
+    event_manager_emit(&self->events, &MUSIC_GENERATOR_SCALE_CHANGED_EVENT, self, self->scale);
 #endif
+
+    if (self->config.scale_change_interval.start > 0) {
+        ticks_t scale_change;
+        if (self->config.scale_change_interval.length > 0) {
+            scale_change = self->config.scale_change_interval.start + rand_int64(0, self->config.scale_change_interval.length);
+        } else {
+            scale_change = self->config.scale_change_interval.start;
+        }
+        self->next_scale_change = get_ticks() + scale_change;
+    }
+}
+
+static void __song_generator_change_rhythm(music_generator_t *self, audio_player_t *player) {
+    rhythm_t tmp;
+    rhythm_random(&tmp);
+    audio_player_change_rhythm(player, tmp.tempo, tmp.meter.top, tmp.meter.bottom);
 }
 
 static void __song_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel, uint8_t i) {
@@ -96,26 +143,46 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
 
         sound_change_note(channel->sound, scale_get_note(self->scale, rand_range(0, self->scale->length), channel->octave + oct_adj, true));
         channel->sound->start = player->clock->ticks;
+        channel->sound->note.start = channel->sound->start;
         debug("    channel %i note changed:", i);
         note_print(channel->sound->note.music_note);
 #if OS_CAPS(CORE_EVENTS)
-        event_manager_emit(&self->events, MUSIC_GENERATOR_NOTE_CHANGED, self, channel);
+        event_manager_emit(&self->events, &MUSIC_GENERATOR_NOTE_CHANGED_EVENT, self, channel);
 #endif
     }
 
-    channel->rhythm.note_type = (note_type_t)rand_byte(1, NOTE_TYPE_COUNT);
-    channel->rhythm.dotted = rand_chance(.05);
-    channel->rhythm.triplet = rand_chance(.05);
-    channel->note_end = player->clock->ticks + rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+    uint8_t types_per_ch = NOTE_TYPE_COUNT / self->config.channel_count;
+    uint8_t unused_types = NOTE_TYPE_COUNT % self->config.channel_count;
+    uint8_t type_start = 1 + (types_per_ch * channel->ch_num);
+    uint8_t type_end = type_start + types_per_ch + unused_types;
+    
+    channel->sound->note.note_rhythm.note_type = (note_type_t)rand_byte(type_start, type_end);
+    channel->sound->note.note_rhythm.dotted = rand_chance(.05);
+    channel->sound->note.note_rhythm.triplet = rand_chance(.05);
+    channel->sound->note.note_rhythm.tied = rand_chance(.15);
+    // channel->note_end = player->clock->ticks + rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+    channel->sound->end = player->clock->ticks + rhythm_get_duration(&player->rhythm, 
+        channel->sound->note.note_rhythm.note_type, 
+        channel->sound->note.note_rhythm.triplet, 
+        channel->sound->note.note_rhythm.dotted);
+    channel->sound->note.end = channel->sound->end;
 }
 
 static void __song_generator_update(playback_source_t *src, audio_player_t *player) {
     music_generator_t *self = (music_generator_t*)src->impl;
 
-    for (uint8_t i = 0; i < self->channel_count; i++) {
+    if (self->next_scale_change > 0 && get_ticks() >= self->next_scale_change) {
+        __song_generator_change_scale(self, NULL);
+    }
+
+    if (self->next_rhythm_change > 0 && get_ticks() >= self->next_rhythm_change) {
+        __song_generator_change_rhythm(self, player);
+    }
+
+    for (uint8_t i = 0; i < self->config.channel_count; i++) {
         music_generator_channel_t *channel = &self->channels[i];
         // channel->elapsed += player->clock->elapsed_ticks;
-        if (player->clock->ticks > channel->note_end) {
+        if (player->clock->ticks > channel->sound->note.end) {
         // if (channel->elapsed > channel->duration) {
             if (channel->duration > 0) {
                 channel->elapsed -= channel->duration;
@@ -127,16 +194,16 @@ static void __song_generator_update(playback_source_t *src, audio_player_t *play
     }
 }
 
-music_generator_t *song_generator_create(music_meta_t *meta, uint8_t channel_count) {
-    music_generator_t *self = __music_generator_create(channel_count);
-    return song_generator_init(self, meta, channel_count);
+music_generator_t *song_generator_create(music_generator_config_t *config) {
+    music_generator_t *self = __music_generator_create(config);
+    return song_generator_init(self, config);
 }
 
-music_generator_t *song_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count) {
-    __music_generator_init(self, meta, channel_count);
+music_generator_t *song_generator_init(music_generator_t *self, music_generator_config_t *config) {
+    __music_generator_init(self, config);
     self->base.update = &__song_generator_update;
     self->state = NULL;
-    __song_generator_change_scale(self);
+    __song_generator_change_scale(self, self->config.scale);
     return self;
 }
 
@@ -154,8 +221,8 @@ static void __scale_generator_change_scale(music_generator_t *self) {
         scale_dispose(&self->scale);
     }
 
-    self->scale = scale_random(self->meta, NULL, true, true, 5);
-    for (int i = 0; i < self->channel_count; i++) {
+    self->scale = scale_random(self->config.meta, NULL, true, true, 5);
+    for (int i = 0; i < self->config.channel_count; i++) {
         music_generator_channel_t *channel = &self->channels[i];
         scale_channel_state_t *channel_state = (scale_channel_state_t*)channel->state;
         channel_state->dir = 1;
@@ -165,7 +232,7 @@ static void __scale_generator_change_scale(music_generator_t *self) {
     
     debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
 #if OS_CAPS(CORE_EVENTS)
-    event_manager_emit(&self->events, MUSIC_GENERATOR_SCALE_CHANGED, self, self->scale);
+    event_manager_emit(&self->events, &MUSIC_GENERATOR_SCALE_CHANGED_EVENT, self, self->scale);
 #endif
 }
 
@@ -181,13 +248,16 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
 
     if (state->duration == 0) {
         state->duration = rhythm_get_duration(&player->rhythm, SCALE_NOTE_LENGTH, false, false);
-        for (uint8_t i = 0; i < self->channel_count; i++) {
+        for (uint8_t i = 0; i < self->config.channel_count; i++) {
             music_generator_channel_t *channel = &self->channels[i];
             // TODO: channel settings shouldn't be necessary
-            channel->rhythm.note_type = SCALE_NOTE_LENGTH;
-            channel->rhythm.dotted = false;
-            channel->rhythm.triplet = false;
-            channel->duration = rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+            channel->sound->note.note_rhythm.note_type = SCALE_NOTE_LENGTH;
+            channel->sound->note.note_rhythm.dotted = false;
+            channel->sound->note.note_rhythm.triplet = false;
+            channel->duration = rhythm_get_duration(&player->rhythm, 
+                channel->sound->note.note_rhythm.note_type, 
+                channel->sound->note.note_rhythm.triplet, 
+                channel->sound->note.note_rhythm.dotted);
         }
     }
 
@@ -196,7 +266,7 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
     if (state->elapsed > state->duration) {
         debug("scale note changing to interval %i", state->interval);
 
-        for (uint8_t i = 0; i < self->channel_count; i++) {
+        for (uint8_t i = 0; i < self->config.channel_count; i++) {
             music_generator_channel_t *channel = &self->channels[i];
             __scale_generator_change_note(self, player, channel, i);
         }
@@ -220,13 +290,13 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
     }
 }
 
-music_generator_t *scale_generator_create(music_meta_t *meta, uint8_t channel_count) {
-    music_generator_t *self = __music_generator_create(channel_count);
-    return scale_generator_init(self, meta, channel_count);
+music_generator_t *scale_generator_create(music_generator_config_t *config) {
+    music_generator_t *self = __music_generator_create(config);
+    return scale_generator_init(self, config);
 }
 
-music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count) {
-    __music_generator_init(self, meta, channel_count);
+music_generator_t *scale_generator_init(music_generator_t *self, music_generator_config_t *config) {
+    __music_generator_init(self, config);
     self->base.update = &__scale_generator_update;
     scale_state_t *state = (scale_state_t*)mem->alloc(sizeof(scale_state_t));
     self->state = state;
@@ -235,12 +305,14 @@ music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *m
     state->duration = 0;
 
 #if OS_CAPS(CORE_EVENTS)
-    event_manager_add_event(&self->events, MUSIC_GENERATOR_SCALE_CHANGED);
-    event_manager_add_event(&self->events, MUSIC_GENERATOR_RHYTHM_CHANGED);
-    event_manager_add_event(&self->events, MUSIC_GENERATOR_NOTE_CHANGED);
+    event_manager_init(&self->events, HASHTABLE_KEY_PTR);
+
+    event_manager_add_event(&self->events, &MUSIC_GENERATOR_SCALE_CHANGED_EVENT);
+    event_manager_add_event(&self->events, &MUSIC_GENERATOR_RHYTHM_CHANGED_EVENT);
+    event_manager_add_event(&self->events, &MUSIC_GENERATOR_NOTE_CHANGED_EVENT);
 #endif
 
-    for (int i = 0; i < channel_count; i++) {
+    for (int i = 0; i < self->config.channel_count; i++) {
         scale_channel_state_t *state = mem->alloc(sizeof(scale_channel_state_t));
         self->channels[i].state = state;
         state->dir = 0;

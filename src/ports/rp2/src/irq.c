@@ -198,7 +198,7 @@ __attribute__((weak)) code_t rp2_spi_irq_enable(irq_t *irq, bool enable) {
     return CODE_UNHANDLED;
 }
 
-code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
+code_t hal_irq_enable(irq_t *self) {
     code_t result = __validate_irq(self);
     if (result != CODE_UNHANDLED) {
         return result;
@@ -225,7 +225,7 @@ code_t hal_irq_enable(irq_t *self, irq_handler_tr handler) {
     }
 
     if (result != CODE_HANDLED) {
-        if (handler != NULL) {
+        if (self->handler != NULL) {
 
         } else if (self->handler != NULL) {
             irq_set_exclusive_handler(self->inst_num, self->handler);

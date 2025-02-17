@@ -4,6 +4,8 @@
 #include "t3/core.h"
 #include "t3/core/time.h"
 #include "t3/core/events.h"
+#include "t3/nullable.h"
+#include "t3/props.h"
 #include "t3/math.h"
 #include "t3/io/pins.h"
 #include "t3/io/adc.h"
@@ -11,6 +13,9 @@
 #include <stdarg.h>
 
 #if OS_CAPS(IO_CONTROLS)
+
+
+#define CONTROLS_USE_IRQ_DEFAULT false
 
 typedef enum {
     CTRL_TYPE_BTN = 0,
@@ -67,6 +72,7 @@ typedef struct __ctrl {
     ctrl_type_t type;
     void *impl;
     ctrl_update_handler_d update;
+    prop_t *prop;
 } ctrl_t;
 
 typedef struct __pot_ctrl {
@@ -77,11 +83,35 @@ typedef struct __pot_ctrl {
     ctrl_func(pot, get_value);
 } pot_ctrl_t;
 
+typedef struct {
+    vector2_t range;
+    algf_t *alg;
+    prop_t *prop;
+    bool use_irq;
+} pot_ctrl_config_t;
+
+#define POT_CTRL_CONFIG_DEFAULT() { \
+    .range = {0, 1}, \
+    .alg = NULL, \
+    .prop = NULL, \
+    .use_irq = CONTROLS_USE_IRQ_DEFAULT \
+}
+
 typedef struct __sw2_ctrl {
     ctrl_t base;
     io_pin_t *input;
     ctrl_func(sw2, get_value);
 } sw2_ctrl_t;
+
+typedef struct {
+    prop_t *prop;
+    bool use_irq;
+} sw2_ctrl_config_t;
+
+#define SW2_CTRL_CONFIG_DEFAULT() { \
+    .prop = NULL, \
+    .use_irq = CONTROLS_USE_IRQ_DEFAULT \
+}
 
 typedef struct __btn_ctrl {
     ctrl_t base;
@@ -90,10 +120,24 @@ typedef struct __btn_ctrl {
     bool is_held;
     ticks_t last_change;
     bound_func_b is_pressed;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_pressed;
     event_t on_released;
+#endif
     // ctrl_func(btn, get_value);
 } btn_ctrl_t;
+
+typedef struct {
+    prop_t *prop;
+    nullable_bool_t active_high;
+    bool use_irq;
+} btn_ctrl_config_t;
+
+#define BTN_CTRL_CONFIG_DEFAULT() { \
+    .prop = NULL, \
+    .active_high = { .has_value = false, .value = false }, \
+    .use_irq = CONTROLS_USE_IRQ_DEFAULT \
+}
 
 typedef struct __rot_ctrl {
     ctrl_t base;
@@ -102,45 +146,75 @@ typedef struct __rot_ctrl {
     btn_ctrl_t sw;
     int8_t dir;
     ticks_t last_change;
+#if OS_CAPS(CORE_EVENTS)
     event_t on_rotate;
+#endif
 } rot_ctrl_t;
 
+typedef struct {
+    prop_t *prop;
+    bool use_irq;
+    btn_ctrl_config_t sw_config;
+} rot_ctrl_config_t;
+
+#define ROT_CTRL_CONFIG_DEFAULT() { \
+    .prop = NULL, \
+    .use_irq = CONTROLS_USE_IRQ_DEFAULT, \
+    .sw_config = BTN_CTRL_CONFIG_DEFAULT() \
+}
+
+#if OS_CAPS(IO_IRQ)
 typedef code_t(*ctrl_irq_callbak_d)(ctrl_t *ctrl, uint32_t event_mask);
 
 typedef struct {
     ctrl_t *ctrl;
+    irq_t *irq;
     ctrl_irq_callbak_d callback;
     uint32_t event_mask;
 } ctrl_irq_reg_t;
+#endif
 
 typedef struct {
     ctrl_t **ctrls;
     uint8_t nctrls;
+#if OS_CAPS(IO_IRQ)
     bool irq_enabled;
     ctrl_irq_reg_t *irq_reg;
+    stopwatch_t *clock;
     uint8_t nirq_reg;
+#endif
 } ctrl_mgr_t;
+
+typedef struct {
+    stopwatch_t *clock;
+    bool enable_irq;
+} ctrl_mgr_config_t;
+
+#define CTRL_MGR_CONFIG_DEFAULT() { \
+    .clock = NULL, \
+    .enable_irq = false \
+}
 
 #if HAL_CAPS(GPIO)
 //**** BUTTON ****//
-btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, bool active_high, bool use_irq);
+btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config);
 void btn_dispose(btn_ctrl_t *self);
 
 //**** POTENTIOMETER ****//
-pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, float min, float max, algf_t *alg);
+pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config);
 float pot_get_value(pot_ctrl_t *self);
 
 //**** 2-WAY SWITCH ****//
-sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input);
+sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config);
 bool sw2_get_value(sw2_ctrl_t *self);
 
 //**** ROTARY ENCODER ****//
-rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, bool use_irq);
+rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config);
 void rot_dispose(rot_ctrl_t *self);
 
 //**** CONTROL MANAGER ****//
-void ctrl_mgr_init(board_t *board, bool enable_irq);
-void ctrl_mgr_update(stopwatch_t *clock);
+void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config);
+void ctrl_mgr_update();
 
 extern ctrl_mgr_t ctrl_mgr;
 

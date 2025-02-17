@@ -74,6 +74,10 @@ typedef unsigned short irq_flags_t;
 #define irq_flags_tr irq_flags_t
 #endif
 
+typedef struct {
+    io_pin_t *pin;
+    uint32_t event_mask;
+} gpio_irq_event_args_t;
 
 typedef struct __irq {
     irq_flags_tr flags;
@@ -90,13 +94,9 @@ typedef struct __irq {
 
 
 extern code_t hal_irq_init(irq_t *self);
-extern code_t hal_irq_enable(irq_t *self, irq_handler_tr handler);
+extern code_t hal_irq_enable(irq_t *self);
 extern code_t hal_irq_disable(irq_t *self);
 extern code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority);
 extern inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num);
-
-// TODO: these should just be GPIO events using the same type system as other irq
-extern void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
-extern void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
 
 #endif

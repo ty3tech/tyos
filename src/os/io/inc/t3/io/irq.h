@@ -24,7 +24,9 @@ typedef unsigned int irq_mask_t;
 
 irq_t *irq_create(inst_num_t inst_num, irq_type_t type, irq_handler_tr handler);
 void irq_init(irq_t *self, inst_num_t inst_num);
-code_t irq_enable(irq_t *self, irq_handler_tr handler);
+void irq_set_handler(irq_t *self, irq_handler_tr handler);
+code_t irq_enable_handler(irq_t *self, irq_handler_tr handler);
+code_t irq_enable(irq_t *self);
 code_t irq_disable(irq_t *self);
 code_t irq_priority(irq_t *irq, priority_t new_priority);
 

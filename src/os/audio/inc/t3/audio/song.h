@@ -13,44 +13,57 @@
 #define SCALE_NOTE_LENGTH EIGHTH_NOTE
 
 #if OS_CAPS(CORE_EVENTS)
-typedef enum {
-    MUSIC_GENERATOR_NOTE_CHANGED,
-    MUSIC_GENERATOR_SCALE_CHANGED,
-    MUSIC_GENERATOR_RHYTHM_CHANGED,
-} music_generator_events_t;
+extern id32_t MUSIC_GENERATOR_NOTE_CHANGED_EVENT;
+extern id32_t MUSIC_GENERATOR_SCALE_CHANGED_EVENT;
+extern id32_t MUSIC_GENERATOR_RHYTHM_CHANGED_EVENT;
 #endif
 
 typedef struct {
     inst_num_t ch_num;
     sound_t *sound;
     uint8_t octave;
-    note_rhythm_t rhythm;
-    ticks_t note_end;
     ticks_t duration;
     ticks_t elapsed;
     void *state;
 } music_generator_channel_t;
 
 typedef struct {
-    playback_source_t base;
-    music_meta_t *meta;
-    music_generator_channel_t *channels;
     uint8_t channel_count;
+    music_meta_t *meta;
     music_scale_t *scale;
+    timespan_t scale_change_interval;
+    timespan_t rhythm_change_interval;
+} music_generator_config_t;
+
+typedef struct {
+    playback_source_t base;
+    music_generator_config_t config;
+    music_generator_channel_t *channels;
+    music_scale_t *scale;
+    ticks_t next_scale_change;
+    ticks_t next_rhythm_change;
     void *state;
 #if OS_CAPS(CORE_EVENTS)
     event_manager_t events;
 #endif
 } music_generator_t;
 
+#define MUSIC_GENERATOR_CONFIG_DEFAULT() { \
+    .channel_count = 1, \
+    .meta = NULL, \
+    .scale = NULL, \
+    .scale_change_interval = { .start = 0, .length = 0, .measure = TIME_MEASURE_RELATIVE }, \
+    .rhythm_change_interval = { .start = 0, .length = 0, .measure = TIME_MEASURE_RELATIVE } \
+}
 
 #if HAL_CAPS(RAND)
 #if OS_CAPS(CORE_RAND)
 
-music_generator_t *song_generator_create(music_meta_t *meta, uint8_t channel_count);
-music_generator_t *song_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count);
-music_generator_t *scale_generator_create(music_meta_t *meta, uint8_t channel_count);
-music_generator_t *scale_generator_init(music_generator_t *self, music_meta_t *meta, uint8_t channel_count);
+music_generator_t *song_generator_create(music_generator_config_t *config);
+music_generator_t *song_generator_init(music_generator_t *self, music_generator_config_t *config);
+
+music_generator_t *scale_generator_create(music_generator_config_t *config);
+music_generator_t *scale_generator_init(music_generator_t *self, music_generator_config_t *config);
 
 #endif
 #endif

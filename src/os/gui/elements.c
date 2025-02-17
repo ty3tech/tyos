@@ -124,9 +124,8 @@ static void __gui_element_invalidate(gui_element_t *self) {
     self->scene->is_valid = false;
 }
 
-static void *__gui_element_prop_changed(event_t *event, void *sender, void *args, void *state) {
+static void __gui_element_prop_changed(event_t *event, void *sender, void *args, void *state) {
     __gui_element_invalidate((gui_element_t *)state);
-    return NULL;
 }
 
 static void __gui_element_add_prop(gui_element_t *self, prop_t *prop, event_handler_t callback) {
@@ -660,7 +659,7 @@ code_t gui_label_set_text(gui_label_t *self, const char *text) {
     return CODE_SUCCESS;
 }
 
-static void *__gui_label_text_prop_changed(event_t *event, void *sender, void *args, void *state) {
+static void __gui_label_text_prop_changed(event_t *event, void *sender, void *args, void *state) {
     gui_element_t *elem = (gui_element_t *)state;
     prop_t *prop = (prop_t *)sender;
     gui_label_t *self = (gui_label_t *)elem->impl;
@@ -670,7 +669,7 @@ static void *__gui_label_text_prop_changed(event_t *event, void *sender, void *a
     self->text_bounds.size = self->font->measure_text(self->font, self->elem->scene->canvas->surface, 
         self->elem->bounds.inner.pos.x, self->elem->bounds.inner.pos.y, self->text_buf, self->font_size);
     
-    return __gui_element_prop_changed(event, sender, args, state);
+    __gui_element_prop_changed(event, sender, args, state);
 }
 
 static size2_t __gui_label_measure_content(gui_element_t *elem) {

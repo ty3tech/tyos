@@ -271,14 +271,13 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
 
 #if OS_CAPS_AND(IO_DMA, IO_IRQ)
 
-static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
+static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     frame_buf_t *self = (frame_buf_t *)state;
     self->is_dma_writing = false;
 
     if (self->auto_update_dma) {
         frame_buf_write_to_display(self, self->display);
     }
-    return NULL;
 }
 
 code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {

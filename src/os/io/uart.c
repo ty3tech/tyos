@@ -54,7 +54,7 @@ bool uart_irq_enable(uart_t *self, bool enable_tx, bool enable_rx) {
     set_flags(self->irq->flags, IRQ_FLAG_RX, enable_rx);
 
     if (enable_tx || enable_rx) {
-        return irq_enable(self->irq, NULL);
+        return irq_enable(self->irq);
     } else {
         return irq_disable(self->irq);
     }
