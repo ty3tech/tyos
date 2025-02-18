@@ -14,11 +14,20 @@ prop_group_t def_prop_grp = {
 };
 
 static void *__def_prop_getter(prop_t *self) {
-    return self->impl;
+    if (datatype_is_scalar(self->datatype)) {
+        // TODO: can we return the value directly? or does it need to be cast on the calling side?
+        return self->impl;
+    } else {
+        return self->impl;
+    }
 }
 
 static void __def_prop_setter(prop_t *self, void *value, len_t len) {
-    self->impl = value;
+    if (datatype_is_scalar(self->datatype)) {
+        memcpy(self->impl, value, len);
+    } else {
+        self->impl = value;
+    }
 }
 
 prop_getter_t def_prop_getter = &__def_prop_getter;
@@ -393,8 +402,8 @@ void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     prop->datatype = datatype;
     prop->id = __get_id();
     prop->impl = impl;
-    prop->get_value = getter != NULL ? getter : __def_prop_getter;
-    prop->set_value = setter != NULL ? setter : __def_prop_setter;
+    prop->get_value = getter != NULL ? getter : (impl != NULL ? __def_prop_getter : NULL);
+    prop->set_value = setter != NULL ? setter : (impl != NULL ? __def_prop_setter : NULL);
 
     if (prop->get_value != NULL) {
         prop->actions |= PROP_ACTION_READ;
@@ -421,9 +430,69 @@ void *prop_get_value(prop_t *self) {
     }
 }
 
-void prop_set_value(prop_t *self, void *value, len_t len) {
+float prop_get_float(prop_t *self) {
+    if (self->datatype != DATATYPE_FLOAT32) {
+        warn("prop_get_float: prop %s is not of type float32, it is %d", self->name, self->datatype);
+    }
+    void *value = prop_get_value(self);
+    if (value != NULL) {
+        return *(float*)value;
+    } else {
+        error(CODE_INVALID_OPERATION, "prop_get_float: value is NULL");
+        return NAN;
+    }
+}
+
+bool prop_get_bool(prop_t *self) {
+    if (self->datatype != DATATYPE_BOOL) {
+        warn("prop_get_bool: prop %s is not of type bool, it is %d", self->name, self->datatype);
+    }
+    void *value = prop_get_value(self);
+    if (value != NULL) {
+        return *(bool*)value;
+    } else {
+        error(CODE_INVALID_OPERATION, "prop_get_bool: value is NULL");
+        return false;
+    }
+}
+
+uint32_t prop_get_uint32(prop_t *self) {
+    if (self->datatype != DATATYPE_UINT32) {
+        warn("prop_get_uint32: prop %s is not of type uint32, it is %d", self->name, self->datatype);
+    }
+    void *value = prop_get_value(self);
+    if (value != NULL) {
+        return *(uint32_t*)value;
+    } else {
+        error(CODE_INVALID_OPERATION, "prop_get_uint32: value is NULL");
+        return false;
+    }
+}
+
+int32_t prop_get_int32(prop_t *self) {
+    if (self->datatype != DATATYPE_INT32) {
+        warn("prop_get_int32: prop %s is not of type int32, it is %d", self->name, self->datatype);
+    }
+    void *value = prop_get_value(self);
+    if (value != NULL) {
+        return *(int32_t*)value;
+    } else {
+        error(CODE_INVALID_OPERATION, "prop_get_int32: value is NULL");
+        return false;
+    }
+}
+
+char *prop_get_str(prop_t *self) {
+    if (self->datatype != DATATYPE_STRING) {
+        warn("prop_get_str: prop %s is not of type string, it is %d", self->name, self->datatype);
+    }
+    void *value = prop_get_value(self);
+    return (char*)value;
+}
+
+code_t prop_set_value(prop_t *self, void *value, len_t len) {
     if (self->set_value != NULL && self->actions & PROP_ACTION_WRITE) {
-        value_changed_args_t args = {
+        prop_changed_event_args_t args = {
             .prev_value = self->get_value(self),
             .new_value = value
         };
@@ -433,8 +502,54 @@ void prop_set_value(prop_t *self, void *value, len_t len) {
         event_emit(&self->value_changed, self, &args);
 #endif
     } else {
-        error(CODE_INVALID_ACTION, "prop does not have a set_value function");
+        return error(CODE_INVALID_ACTION, "prop does not have a set_value function");
     }
+    return CODE_SUCCESS;
+}
+
+code_t prop_set_float(prop_t *self, float value) {
+    if (self->datatype != DATATYPE_FLOAT32) {
+        warn("prop_set_float: prop %s is not of type float32, it is %d", self->name, self->datatype);
+    }
+    return prop_set_value(self, &value, sizeof(float));
+}
+
+code_t prop_set_bool(prop_t *self, bool value) {
+    if (self->datatype != DATATYPE_BOOL) {
+        warn("prop_set_bool: prop %s is not of type bool, it is %d", self->name, self->datatype);
+    }
+    return prop_set_value(self, &value, sizeof(bool));
+}
+
+code_t prop_set_uint32(prop_t *self, uint32_t value) {
+    if (self->datatype != DATATYPE_UINT32) {
+        warn("prop_set_uint32: prop %s is not of type uint32, it is %d", self->name, self->datatype);
+    }
+    return prop_set_value(self, &value, sizeof(uint32_t));
+}
+
+code_t prop_set_int32(prop_t *self, int32_t value) {
+    if (self->datatype != DATATYPE_INT32) {
+        warn("prop_set_int32: prop %s is not of type int32, it is %d", self->name, self->datatype);
+    }
+    return prop_set_value(self, &value, sizeof(int32_t));
+}
+
+code_t prop_set_str(prop_t *self, char *value) {
+    if (self->datatype != DATATYPE_STRING) {
+        warn("prop_set_str: prop %s is not of type string, it is %d", self->name, self->datatype);
+    }
+    return prop_set_value(self, value, strnlen(value, PROP_STR_MAX_LEN));
+}
+
+prop_t *prop_find_in_group(prop_group_t *group, prop_id_t prop_id, char *prop_name) {
+    for (int i = 0; i < group->prop_count; i++) {
+        if (group->props[i]->id == prop_id || strcmp(group->props[i]->name, prop_name) == 0) {
+            return group->props[i];
+        }
+    }
+
+    return NULL;
 }
 
 prop_t **prop_all(len_t *count) {

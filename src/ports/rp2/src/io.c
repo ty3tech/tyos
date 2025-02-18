@@ -267,19 +267,38 @@ static uint32_t __translate_irq_flags(irq_flags_tr irq_flags) {
     return flags;
 }
 
+static irq_flags_t __translate_event_mask(uint32_t event_mask) {
+    irq_flags_t flags = 0;
+
+    if (has_flags(event_mask, GPIO_IRQ_EDGE_RISE)) {
+        set_flags(flags, IRQ_FLAG_EDGE_RISE, true);
+    }
+    if (has_flags(event_mask, GPIO_IRQ_EDGE_FALL)) {
+        set_flags(flags, IRQ_FLAG_EDGE_FALL, true);
+    }
+    if (has_flags(event_mask, GPIO_IRQ_LEVEL_HIGH)) {
+        set_flags(flags, IRQ_FLAG_HIGH, true);
+    }
+    if (has_flags(event_mask, GPIO_IRQ_LEVEL_LOW)) {
+        set_flags(flags, IRQ_FLAG_LOW, true);
+    }
+    return flags;
+}
+
 static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
     gpio_acknowledge_irq(gpio, event_mask);
 
     irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, gpio);
     io_pin_t *pin = board_get_pin(sys.board, gpio);
-    gpio_irq_event_args_t args = { .pin = pin, .event_mask = event_mask };
+    irq_flags_t irq_flags = __translate_event_mask(event_mask);
+    gpio_irq_event_args_t args = { .pin = pin, .event_mask = irq_flags };
 
     event_manager_emit(&irq->events, &IRQ_EVENT_TRIGGERED, irq, &args);
 
     if (has_flags(event_mask, GPIO_IRQ_EDGE_RISE)) {
         event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_RISE, irq, pin);
         event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_CHANGE, irq, pin);
-    } else if (has_flags(event_mask, IRQ_FLAG_EDGE_FALL)) {
+    } else if (has_flags(event_mask, GPIO_IRQ_EDGE_FALL)) {
         event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_FALL, irq, pin);
         event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_CHANGE, irq, pin);
     }

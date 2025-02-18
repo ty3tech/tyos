@@ -47,6 +47,9 @@ typedef struct __playback_source {
 struct __playback_channel {
     uint8_t channel;
     plugin_t **plugins;
+#if OS_CAPS(CORE_PROPS)
+    prop_t volume_prop;
+#endif
     float volume;
     bool is_muted;
     struct __playback_channel *next;

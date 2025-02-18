@@ -11,7 +11,6 @@ pico_board_t board_inst;
     // sleep_us(100);  // necessary?\
 
 board_t *hal_board_create() {
-    pico_board_init(&board_inst);
     return &board_inst.base;
 }
 
@@ -23,10 +22,20 @@ board_t *hal_board_create() {
 //     return &self->uart[inst_num];
 // }
 
-void pico_board_init(pico_board_t *self) {
-    board_init(&self->base, true);
+static code_t __pico_board_init(pico_board_t *self) {
+    return board_init(&self->base, true);
     
     // uart_set_fifo_enabled(uart1, true);
 
     // sleep_ms(100);
 }
+
+
+code_t hal_board_init(board_t *self) {
+    if (self != &board_inst.base) {
+        return CODE_INVALID_PARAM;
+    }
+    debug("initializing rp2 board");
+    return __pico_board_init(&board_inst);
+}
+

@@ -20,6 +20,11 @@ static void __channel_init(playback_channel_t *self, uint8_t channel_num) {
 #if OS_CAPS(IO_CONTROLS)
     self->volume_ctrl = NULL;
 #endif
+#if OS_CAPS(CORE_PROPS)
+    char buf[32];
+    sprintf(buf, "ch%i_volume", channel_num);
+    prop_init(&self->volume_prop, buf, DATATYPE_FLOAT32, &self->volume, NULL, NULL, "volume level for channel");
+#endif
     self->plugins = mem->alloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
 
     for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {

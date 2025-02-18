@@ -112,7 +112,8 @@ extern bool datatype_is_ptr(datatype_t datatype);
 extern bool datatype_is_obj(datatype_t datatype);
 extern bool datatype_is_buf(datatype_t datatype);
 extern bool datatype_is_time(datatype_t datatype);
-bool datatype_is_valid(datatype_t datatype);
+extern bool datatype_is_scalar(datatype_t datatype);
+extern bool datatype_is_valid(datatype_t datatype);
 extern bool datatype_is_container(datatype_t datatype);
 // get the size of a single instance, or the provided instance, of the datatype. size_hint is used to calculate the size of variable length datatypes such as strings or arrays.
 extern len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue);
@@ -268,6 +269,10 @@ typedef char *debug_name_ref_t;
 #endif
 #endif
 
+
+#define TASK_PRIORITY_MAX 0
+#define TASK_PRIORITY_MIN 255
+#define TASK_PRIORITY_DEFAULT 128
 
 extern void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args);
 

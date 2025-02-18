@@ -51,6 +51,13 @@ bool datatype_is_len(datatype_t datatype) {
     return datatype >= DATATYPE_LEN && datatype < DATATYPE_UNKNOWN;
 }
 
+bool datatype_is_scalar(datatype_t datatype) {
+    return datatype_is_bool(datatype) || 
+        datatype_is_int(datatype) || 
+        datatype_is_decimal(datatype) || 
+        datatype_is_time(datatype);
+}
+
 len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
     // TODO: pvalue sizes (string, etc.)
     if (datatype_is_null(datatype)) {

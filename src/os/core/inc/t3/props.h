@@ -10,6 +10,7 @@
 
 
 #define PROP_GROUP_DEF_ID 1
+#define PROP_STR_MAX_LEN 1024
 
 struct __prop;
 
@@ -31,7 +32,7 @@ typedef enum {
 typedef struct {
     void *prev_value;
     void *new_value;
-} value_changed_args_t;
+} prop_changed_event_args_t;
 
 typedef struct __prop {
     prop_id_t id;
@@ -94,11 +95,22 @@ void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
     prop_getter_t getter, prop_setter_t setter, char *description);
 prop_t *prop_find(prop_id_t prop_id);
 prop_t *prop_search(prop_id_t prop_id, char *prop_name, prop_id_t group_id, search_combine_t search_combine);
-void *prop_get_value(prop_t *self);
-void prop_set_value(prop_t *self, void *value, len_t len);
 prop_t **prop_all(len_t *count);
+code_t prop_set_value(prop_t *self, void *value, len_t len);
+code_t prop_set_float(prop_t *self, float value);
+code_t prop_set_bool(prop_t *self, bool value);
+code_t prop_set_uint32(prop_t *self, uint32_t value);
+code_t prop_set_int32(prop_t *self, int32_t value);
+code_t prop_set_str(prop_t *self, char *value);
+void *prop_get_value(prop_t *self);
+float prop_get_float(prop_t *self);
+bool prop_get_bool(prop_t *self);
+uint32_t prop_get_uint32(prop_t *self);
+int32_t prop_get_int32(prop_t *self);
+char *prop_get_str(prop_t *self);
 
 ext_prop_group_t *prop_group_register_ext(prop_group_t *group);
+prop_t *prop_find_in_group(prop_group_t *group, prop_id_t prop_id, char *prop_name);
 ext_prop_t *prop_register_ext(prop_t *prop);
 ext_prop_t *prop_find_ext(prop_id_t prop_id);
 ext_prop_t **prop_ext_all(len_t *count);

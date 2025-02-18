@@ -3,6 +3,7 @@ beginsection("T3_SHARED_FFT")
 
 t3_create_lib(LIB_PREFIX t3_shared
     LINK_LIBS
+    t3_core
     t3_lib_kissfft 
     t3_lib_pocketfft
 )

@@ -99,7 +99,7 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
         if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
             warn("overwriting existing ctrl_irq[%i]", pin_num);
         }
-        irq_t *irq = board_get_gpio_irq(BOARD_INST, pin_num);
+        irq_t *irq = board_get_gpio_irq(BOARD_LOCAL, pin_num);
 
         if (irq == NULL) {
             return error(CODE_NOT_FOUND, "gpio[%i] does not have irq", pin_num);
@@ -162,6 +162,10 @@ code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
         if (ctrl->type == CTRL_TYPE_BTN) {
             btn_ctrl_t *btn = ctrl->impl;
             bool high = (mask & GPIO_EDGE_RISE) == GPIO_EDGE_RISE;
+            if (ctrl->prop != NULL) {
+                bool value = __btn_get_pressed(btn);
+                prop_set_value(ctrl->prop, &value, sizeof(value));
+            }
             if (btn->input->active_high == high) {
                 event_emit(&btn->on_pressed, btn, NULL);
             } else {
@@ -183,6 +187,10 @@ void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
 
     if (elapsed > BTN_DEBOUNCE_RATE_MS) {
         self->is_held = self->is_pressed.invoke(self);
+        if (ctrl->prop != NULL) {
+            bool value = __btn_get_pressed(self);
+            prop_set_value(ctrl->prop, &value, sizeof(value));
+        }
         if (!self->was_held && self->is_held) {
             event_emit(&self->on_pressed, self, NULL);
             self->last_change = clock->ticks;
@@ -220,6 +228,16 @@ btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config)
 
     event_init(&self->on_pressed);
     event_init(&self->on_released);
+
+    if (self->base.prop != NULL) {
+        if (self->base.prop->datatype != DATATYPE_BOOL) {
+            warn("btn_ctrl prop datatype is not BOOL, setting to BOOL");
+            self->base.prop->datatype = DATATYPE_BOOL;
+        }
+        bool value = __btn_get_pressed(self);
+        prop_set_value(self->base.prop, &value, sizeof(value));
+    }
+    
     if (config->use_irq) {
         __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, GPIO_EDGE_RISE | GPIO_EDGE_FALL);
     }
@@ -246,6 +264,14 @@ float pot_get_value(pot_ctrl_t *self) {
     }
 }
 
+static void __pot_update(ctrl_t *ctrl, stopwatch_t *clock) {
+    pot_ctrl_t *self = ctrl->impl;
+    if (ctrl->prop != NULL) {
+        float value = pot_get_value(self);
+        prop_set_value(ctrl->prop, &value, sizeof(float));
+    }
+}
+
 pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config) {
     if (config == NULL) {
         pot_ctrl_config_t tmp = POT_CTRL_CONFIG_DEFAULT();
@@ -256,8 +282,18 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
     self->alg = config->alg;
     self->range.x = config->range.x;
     self->range.y = config->range.y;
+    self->base.update = __pot_update;
     self->get_value.owner = self;
     self->get_value.invoke = &pot_get_value;
+
+    if (self->base.prop != NULL) {
+        if (self->base.prop->datatype != DATATYPE_FLOAT32) {
+            warn("pot_ctrl prop datatype is not FLOAT32, setting to FLOAT32");
+            self->base.prop->datatype = DATATYPE_FLOAT32;
+        }
+        __pot_update(&self->base, ctrl_mgr.clock);
+    }
+    
     return self;
 }
 
@@ -268,14 +304,32 @@ bool sw2_get_value(sw2_ctrl_t *self) {
     return self->input->value.get(self->input);
 }
 
+code_t __sw2_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+}
+
 sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config) {
     if (config == NULL) {
         sw2_ctrl_config_t tmp = SW2_CTRL_CONFIG_DEFAULT();
         config = &tmp;
     }
     self->input = input;
+    self->base.prop = config->prop;
     self->get_value.owner = self;
     self->get_value.invoke = &sw2_get_value;
+
+    __ctrl_reg(&self->base);
+
+    if (self->base.prop != NULL) {
+        if (self->base.prop->datatype != DATATYPE_BOOL) {
+            warn("rot_ctrl prop datatype is not BOOL, setting to BOOL");
+            self->base.prop->datatype = DATATYPE_BOOL;
+        }
+    }
+
+    if (config->use_irq) {
+        __ctrl_reg_irq(&self->base, input->pin_num, __sw2_changed_irq_handler, GPIO_EDGE_FALL);
+    }
+
     return self;
 }
 
@@ -298,6 +352,11 @@ code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
                 int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
 
                 self->dir = dir;
+
+                if (ctrl->prop != NULL) {
+                    prop_set_value(ctrl->prop, &self->dir, sizeof(self->dir));
+                }
+                
                 event_emit(&self->on_rotate, self, NULL);
             }
         } else {
@@ -316,6 +375,9 @@ void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
         if (!self->a->value.get(self->a)) {
             self->dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
             self->last_change = stopwatch_now(clock);
+            if (ctrl->prop != NULL) {
+                prop_set_value(ctrl->prop, &self->dir, sizeof(self->dir));
+            }
             event_emit(&self->on_rotate, self, NULL);
         }
     }
@@ -327,6 +389,14 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, r
         config = &tmp;
     }
     self->base.prop = config->prop;
+
+    if (self->base.prop != NULL) {
+        if (self->base.prop->datatype != DATATYPE_INT8) {
+            warn("rot_ctrl prop datatype is not INT8, setting to INT8");
+            self->base.prop->datatype = DATATYPE_INT8;
+        }
+    }
+    
     self->base.impl = self;
     self->base.type = CTRL_TYPE_ROT;
     self->base.update = &__rot_update;

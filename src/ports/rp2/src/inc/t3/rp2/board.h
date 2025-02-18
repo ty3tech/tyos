@@ -43,5 +43,3 @@ typedef struct {
 } pico_board_t;
 
 extern pico_board_t board_inst;
-
-void pico_board_init(pico_board_t *self);

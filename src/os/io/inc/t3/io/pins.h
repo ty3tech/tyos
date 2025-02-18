@@ -19,6 +19,8 @@ void never_reset_pin_number(uint8_t pin_number);
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
 io_pin_t *io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin_num);
+io_pin_t *io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin);
+bool io_pin_is_reserved(pin_number_t pin_num);
 // void io_pin_set_value(io_pin_t *self, bool value);
 // bool io_pin_get_value(io_pin_t *self);
 // TODO: remove these in favor of using the is_active prop?
@@ -37,6 +39,8 @@ void io_pin_toggle(io_pin_t *self);
 // io_pin_function_t io_pin_get_function(pin_number_t pin_num);
 // bool io_pin_set_function(io_pin_t *self, io_pin_function_t function);
 // void io_pin_dispose(io_pin_t *pin);
+void io_pin_dispose(io_pin_t *self);
+
 
 //**** LED ****//
 void led_toggle(led_t *self);

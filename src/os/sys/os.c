@@ -286,8 +286,7 @@ code_t os_run() {
     event_pool_init(&__event_pool, &pool_args);
 
     debug("initializing board");
-    sys.board = board_create();
-    BOARD_INST = sys.board;
+    sys.board = board_create_local();
 
 #if CFG(SYSCOMM_ENABLED)
     syscomm_init(&sys.comm);

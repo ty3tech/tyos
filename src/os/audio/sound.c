@@ -5,6 +5,9 @@
 #if OS_CAPS(AUDIO_SOUND)
 
 
+static idgen_t __sound_idgen = { .__next_id = 1 };
+
+
 sound_t *sound_create() {
     sound_t *self = (sound_t*)mem->alloc(sizeof(sound_t));
     return sound_init(self);
@@ -18,6 +21,7 @@ void noise_sound_init(noise_sound_t *self) {
 }
 
 sound_t *sound_init(sound_t *self) {
+    self->id = idgen_next(&__sound_idgen);
     volume_init(&self->volume, 1.0);
     noise_sound_init(&self->noise);
     self->note.music_note = NULL;
@@ -34,6 +38,11 @@ sound_t *sound_init(sound_t *self) {
     self->tone.volume = 0;
     self->tone.start = 0;
     self->is_active = sound_is_active;
+#if OS_CAPS(CORE_PROPS)
+    char buf[32];
+    sprintf(buf, "sound%i_volume", self->id);
+    prop_init(&self->volume_prop, buf, DATATYPE_FLOAT32, &self->volume, NULL, NULL, "volume level for sound");
+#endif
 
     return self;
 }

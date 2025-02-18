@@ -10,7 +10,7 @@
 #include "t3/core/log.h"
 
 
-board_t *BOARD_INST = NULL;
+board_t *BOARD_LOCAL = NULL;
 
 #if OS_CAPS(IO_GPIO)
 static io_pin_t gpio_pins[BOARD_PIN_COUNT];
@@ -18,16 +18,26 @@ static io_pin_t gpio_pins[BOARD_PIN_COUNT];
 
 
 //**** BOARD FUNCTIONS ****//
-board_t *board_get_inst() {
-    if (BOARD_INST == NULL) {
-        error(CODE_NULL_REF, "BOARD_INST has not been set");
+board_t *board_get_local() {
+    if (BOARD_LOCAL == NULL) {
+        error(CODE_NULL_REF, "BOARD_LOCAL has not been set");
     }
-    return BOARD_INST;
+    return BOARD_LOCAL;
+}
+
+WEAK board_t *hal_board_create() {
+    return board_create();
+}
+
+board_t *board_create_local() {
+    BOARD_LOCAL = hal_board_create();
+    try_raise(hal_board_init(BOARD_LOCAL));
+    return BOARD_LOCAL;
 }
 
 board_t *board_create() {
-    board_t *board = hal_board_create();
-    try_raise(hal_board_init(board));
+    board_t *board = mem->alloc(sizeof(board_t));
+    try_raise(board_init(board, true));
     return board;
 }
 
@@ -80,6 +90,7 @@ code_t board_init(board_t *self, bool init_gpio) {
                 hal_io_pin_init(&self->gpio.pins[i]);
             }
         } else {
+            io_pin_init_reserved(&gpio_pins[i], &self->gpio, i + 1);
             debug("gpio pin %i is reserved", i);
         }
     }

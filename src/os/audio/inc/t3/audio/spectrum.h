@@ -78,6 +78,11 @@ typedef struct {
     float dynamic_range;
     bool is_idle;
     bool adjust_analysis;
+#if OS_CAPS(CORE_PROPS)
+    prop_t idle_thresh_prop;
+    prop_t active_thresh_prop;
+    prop_t dyn_range_prop;
+#endif
 } spectrum_analyzer_t;
 
 spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);

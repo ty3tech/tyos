@@ -281,7 +281,7 @@ static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, v
 }
 
 code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
-    code_t result = board_claim_available_dma_ch(board_get_inst(), &self->dma);
+    code_t result = board_claim_available_dma_ch(board_get_local(), &self->dma);
 
     if (FAILURE) return error(result, "failed to claim available dma channel");
     // MSG_ON_FAILURE("failed to claim available dma channel");

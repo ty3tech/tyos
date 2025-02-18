@@ -14,6 +14,25 @@ static bool pin_is_disposed(pin_number_t pin) {
 #if HAL_CAPS(GPIO)
 
 //**** IO PIN ****//
+// TODO: should this be split into 2 functions? configure_in and configure_out?
+io_pin_t *io_pin_config_in(io_pin_t *self, io_pin_function_t function, io_pull_t pull, bool active_high) {
+    self->func.set(self, function);
+    self->dir.set(self, IO_DIR_IN);
+    self->pull.set(self, pull);
+    self->active_high = active_high;
+    return self;
+}
+
+// TODO: should be init_value or init_active?
+io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive_t drive, bool active_high, bool init_value) {
+    self->func.set(self, function);
+    self->dir.set(self, IO_DIR_OUT);
+    self->drive.set(self, drive);
+    self->active_high = active_high;
+    self->value.set(self, init_value);
+    return self;
+}
+
 void io_pin_set_value(io_pin_t *self, bool value) {
     // debug("set pin %i to %i", self->pin_num, value);
     if (self->dir.get(self) != IO_DIR_OUT) {
@@ -45,36 +64,16 @@ void io_pin_set_active(io_pin_t *self, bool value) {
     self->value.set(self, value == self->active_high);
 }
 
-// TODO: should this be split into 2 functions? configure_in and configure_out?
-io_pin_t *io_pin_config_in(io_pin_t *self, io_pin_function_t function, io_pull_t pull, bool active_high) {
-    self->func.set(self, function);
-    self->dir.set(self, IO_DIR_IN);
-    self->pull.set(self, pull);
-    self->active_high = active_high;
-    return self;
-}
-
-// TODO: should be init_value or init_active?
-io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive_t drive, bool active_high, bool init_value) {
-    self->func.set(self, function);
-    self->dir.set(self, IO_DIR_OUT);
-    self->drive.set(self, drive);
-    self->active_high = active_high;
-    self->value.set(self, init_value);
-    return self;
-}
-
-// io_pin_t *io_pin_create(void *parent, pin_number_t pin, bool active_high) {
-//     io_pin_t *self = mem->alloc(sizeof(io_pin_t));
-//     return io_pin_init(self, parent, pin);
-// }
-
-static void __io_pin_dispose(io_pin_t *self) {
-    if (self != NULL) {
-        hal_io_pin_deinit(self);
+void io_pin_dispose(io_pin_t *self) {
+    // TODO: should we allow board pins to be disposed?
+    if (self != NULL && !pin_is_disposed(self->pin_num)) {
         if (self->gpio != NULL) {
             hw_claims_try(&self->gpio->claims, self->pin_num, false);
         }
+        hal_io_pin_deinit(self);
+        self->pin_num = IO_PIN_NULL;
+        // TODO: need to be sure we don't try to free board level pins which weren't allocated...
+        // free(pin);
     }
 }
 
@@ -97,20 +96,99 @@ io_pin_t *io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin) {
     self->drive.get = hal_io_pin_get_drive;
     self->drive.set = hal_io_pin_set_drive;
     // DELEGATES
-    self->dispose = &__io_pin_dispose;
+    self->dispose = &io_pin_dispose;
 
     
     return self;
 }
 
-void io_pin_dispose(io_pin_t *pin) {
-    if (pin != NULL && !pin_is_disposed(pin->pin_num)) {
-        hal_io_pin_deinit(pin);
-        pin->pin_num = IO_PIN_NULL;
-        // TODO: need to be sure we don't try to free board level pins which weren't allocated...
-        free(pin);
-    }
+
+
+/********* RESERVED_PINS *********/
+static io_pull_t __io_pin_reserved_get_pull(io_pin_t *self) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+    return IO_PULL_NONE;
 }
+
+static void __io_pin_reserved_set_pull(io_pin_t *self, io_pull_t pull) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+}
+
+static io_pin_function_t __io_pin_reserved_get_func(io_pin_t *self) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+    return IO_PIN_FUNC_UNKNOWN;
+}
+
+static void __io_pin_reserved_set_func(io_pin_t *self, io_pin_function_t pull) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+}
+
+static io_dir_t __io_pin_reserved_get_dir(io_pin_t *self) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+    return IO_DIR_NONE;
+}
+
+static void __io_pin_reserved_set_dir(io_pin_t *self, io_dir_t dir) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+}
+
+static bool __io_pin_reserved_get_is_active(io_pin_t *self) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+    return false;
+}
+
+static void __io_pin_reserved_set_is_active(io_pin_t *self, bool is_active) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+}
+
+static bool __io_pin_reserved_get_value(io_pin_t *self) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+    return false;
+}
+
+static void __io_pin_reserved_set_value(io_pin_t *self, bool value) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+}
+
+static io_drive_t __io_pin_reserved_get_drive(io_pin_t *self) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+    return IO_DRIVE_DEFAULT;
+}
+
+static void __io_pin_reserved_set_drive(io_pin_t *self, io_drive_t drive) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+}
+
+static void __io_pin_reserved_dispose(io_pin_t *self) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+}
+
+io_pin_t *io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin) {
+    self->pin_num = pin;
+    self->active_high = false;
+    self->last_value = false;
+    self->gpio = gpio;
+    // PROPS
+    self->pull.get = __io_pin_reserved_get_pull;
+    self->pull.set = __io_pin_reserved_set_pull;
+    self->func.get = __io_pin_reserved_get_func;
+    self->func.set = __io_pin_reserved_set_func;
+    self->dir.get = __io_pin_reserved_get_dir;
+    self->dir.set = __io_pin_reserved_set_dir;
+    self->is_active.get = __io_pin_reserved_get_is_active;
+    self->is_active.set = __io_pin_reserved_set_is_active;
+    self->value.get = __io_pin_reserved_get_value;
+    self->value.set = __io_pin_reserved_set_value;
+    self->drive.get = __io_pin_reserved_get_drive;
+    self->drive.set = __io_pin_reserved_set_drive;
+    // DELEGATES
+    self->dispose = &__io_pin_reserved_dispose;
+}
+
+bool io_pin_is_reserved(pin_number_t pin_num) {
+    return hal_io_pin_reserved(pin_num);
+}
+
 
 
 //**** LED ****//

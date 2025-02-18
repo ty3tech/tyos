@@ -65,6 +65,8 @@ make_event(Tret, Tctrl##_##name, struct __##Tctrl##_##ctrl sender)
 // make_ctrl_event(void, btn, pressed);
 
 struct __ctrl;
+// TODO: can we remove clock from this handler? it's not used in all cases and 
+// is available on ctrl_mgr
 typedef void(*ctrl_update_handler_d)(struct __ctrl *ctrl, stopwatch_t *clock);
 
 typedef struct __ctrl {

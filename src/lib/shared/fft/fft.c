@@ -1,5 +1,24 @@
 /* Factored discrete Fourier transform, or FFT, and its inverse iFFT */
 #include "t3/shared/fft.h"
+#include "t3/props.h"
+
+
+#if OS_CAPS(CORE_FFT)
+
+void fft_init() {
+#if OS_CAPS(CORE_PROPS)
+  prop_t fft_dc_offset_prop;
+  prop_t fft_sample_size_prop;
+
+  prop_init(&fft_dc_offset_prop, "fft_dc_offset", DATATYPE_FLOAT32, &fft_dc_offset_prop, NULL, NULL, "DC offset for FFT");
+  prop_set_float(&fft_dc_offset_prop, FFT_DC_OFFSET);
+  prop_init(&fft_sample_size_prop, "fft_sample_size", DATATYPE_INT32, &fft_sample_size_prop, NULL, NULL, "sample size for FFT");
+  prop_set_uint32(&fft_sample_size_prop, FFT_SAMPLE_SIZE);
+#endif
+}
+
+#endif
+
 
 // #define q	3		/* for 2^3 points */
 // #define N	(1<<q)		/* N-point FFT, iFFT */
@@ -122,3 +141,4 @@
 
 //     exit(EXIT_SUCCESS);
 // }
+

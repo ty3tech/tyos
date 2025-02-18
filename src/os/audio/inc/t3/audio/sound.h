@@ -4,6 +4,7 @@
 #include "t3/audio/core.h"
 #include "t3/audio/music.h"
 #include "t3/core/time.h"
+#include "t3/props.h"
 
 
 #if OS_CAPS(AUDIO_SOUND)
@@ -60,6 +61,7 @@ typedef struct {
 } noise_sound_t;
 
 typedef struct __sound {
+    id32_t id;
     note_sound_t note;
     tone_sound_t tone;
     noise_sound_t noise;
@@ -68,6 +70,9 @@ typedef struct __sound {
     ticks_t end;
     impl_t impl;
     bool (*is_active)(struct __sound *self);
+#if OS_CAPS(CORE_PROPS)
+    prop_t volume_prop;
+#endif
 } sound_t;
 
 

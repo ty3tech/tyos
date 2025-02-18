@@ -44,6 +44,9 @@ os:
         - EVENTS:
             - OS_CORE_TIME
             - HAL_IRQ
+        - FFT
+        - STFT
+            - OS_CORE_FFT
         - LOG
         - MATH
         - MATH2D:
@@ -143,6 +146,7 @@ os:
         - SPECTRUM:
             - OS_CORE_MATH
             - OS_CORE_TIME
+            - OS_CORE_FFT
     gui:
         - ASCII_FONTS:
             - OS_GUI_FONTS

@@ -48,17 +48,31 @@ extern irq_event_t IRQ_EVENT_ERROR;
 
 
 
-#define IRQ_FLAG_NONE 0
-#define IRQ_FLAG_ENABLED 1
-#define IRQ_FLAG_HARDWARE 2
-#define IRQ_FLAG_USER 4
-#define IRQ_FLAG_RX 8
-#define IRQ_FLAG_TX 16
-#define IRQ_FLAG_LOW 32
-#define IRQ_FLAG_HIGH 64
-#define IRQ_FLAG_EDGE_RISE 128
-#define IRQ_FLAG_EDGE_FALL 256
-#define IRQ_FLAG_PORT 512
+// #define IRQ_FLAG_NONE 0
+// #define IRQ_FLAG_ENABLED 1
+// #define IRQ_FLAG_HARDWARE 2
+// #define IRQ_FLAG_USER 4
+// #define IRQ_FLAG_RX 8
+// #define IRQ_FLAG_TX 16
+// #define IRQ_FLAG_LOW 32
+// #define IRQ_FLAG_HIGH 64
+// #define IRQ_FLAG_EDGE_RISE 128
+// #define IRQ_FLAG_EDGE_FALL 256
+// #define IRQ_FLAG_PORT 512
+
+typedef enum {
+    IRQ_FLAG_NONE = 0,
+    IRQ_FLAG_ENABLED = 1,
+    IRQ_FLAG_HARDWARE = 2,
+    IRQ_FLAG_USER = 4,
+    IRQ_FLAG_RX = 8,
+    IRQ_FLAG_TX = 16,
+    IRQ_FLAG_LOW = 32,
+    IRQ_FLAG_HIGH = 64,
+    IRQ_FLAG_EDGE_RISE = 128,
+    IRQ_FLAG_EDGE_FALL = 256,
+    IRQ_FLAG_PORT = 512,
+} irq_flags_t;
 
 #ifndef irq_inst_num_tr
 #define irq_inst_num_tr inst_num_t
@@ -69,19 +83,18 @@ typedef void(*irq_handler_t)(void);
 #define irq_handler_tr irq_handler_t
 #endif
 
-#ifndef irq_flags_tr
-typedef unsigned short irq_flags_t;
-#define irq_flags_tr irq_flags_t
-#endif
+// #ifndef irq_flags_tr
+// typedef unsigned short irq_flags_t;
+// #define irq_flags_tr irq_flags_t
+// #endif
 
 typedef struct {
     io_pin_t *pin;
-    uint32_t event_mask;
+    irq_flags_t event_mask;
 } gpio_irq_event_args_t;
 
 typedef struct __irq {
-    irq_flags_tr flags;
-    // event_t on_trigger;
+    irq_flags_t flags;
     event_manager_t events;
     irq_inst_num_tr inst_num;
     irq_inst_num_tr sub_inst_num;
