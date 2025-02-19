@@ -13,25 +13,39 @@ prop_group_t def_prop_grp = {
     .props = NULL
 };
 
-static void *__def_prop_getter(prop_t *self) {
-    if (datatype_is_scalar(self->datatype)) {
-        // TODO: can we return the value directly? or does it need to be cast on the calling side?
-        return self->impl;
+static void *__prop_getter_default(prop_t *self) {
+    if (self->pvalue == NULL) {
+        error(CODE_NULL_REF, "__prop_getter_default: prop %s has no pvalue set", self->name);
+    } else if (has_flags(self->actions, PROP_ACTION_READ)) {
+        if (datatype_is_scalar(self->datatype)) {
+            // TODO: can we return the value directly? or does it need to be cast on the calling side?
+            return self->pvalue;
+        } else {
+            return self->pvalue;
+        }
     } else {
-        return self->impl;
+        error(CODE_ACCESS_DENIED, "prop %s is not readable", self->name);
+    }
+    return NULL;
+}
+
+static code_t __prop_setter_default(prop_t *self, void *value, len_t len) {
+    if (self->pvalue == NULL) {
+        return error(CODE_NULL_REF, "__prop_setter_default: prop %s has no pvalue set", self->name);
+    } else if (has_flags(self->actions, PROP_ACTION_WRITE)) {
+        if (datatype_is_scalar(self->datatype)) {
+            memcpy(self->pvalue, value, len);
+        } else {
+            self->pvalue = value;
+        }
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_ACCESS_DENIED, "prop %s is not writable", self->name);
     }
 }
 
-static void __def_prop_setter(prop_t *self, void *value, len_t len) {
-    if (datatype_is_scalar(self->datatype)) {
-        memcpy(self->impl, value, len);
-    } else {
-        self->impl = value;
-    }
-}
-
-prop_getter_t def_prop_getter = &__def_prop_getter;
-prop_setter_t def_prop_setter = &__def_prop_setter;
+prop_getter_t prop_getter_default = &__prop_getter_default;
+prop_setter_t prop_setter_default = &__prop_setter_default;
 
 // TODO: create a struct "id_gen" to handle id creation, thread safety, etc. to use here and in controls, etc.
 static idgen_t __idgen = {0};
@@ -266,17 +280,42 @@ void prop_group_init(prop_group_t *self, char *name, void *impl) {
     hashtable_insert(&__groups, &self->id, self);
 }
 
-prop_t *prop_group_add(prop_group_t *self, char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter, char *description) {
+code_t prop_group_add_prop(prop_group_t *self, prop_t *prop) {
+    void *result = mem->realloc(self->props, sizeof(prop_t*) * self->prop_count + 1);
+
+    if (result != NULL) {
+        self->props[self->prop_count] = prop;
+        self->prop_count++;
+        prop->group_id = self->id;
+    } else {
+        return error(CODE_ALLOC_FAIL, "failed to alloc for prop_t");
+    }
+    return CODE_SUCCESS;
+}
+
+prop_t *prop_group_create_prop(prop_group_t *self, prop_config_t *config) {
     void *result = mem->realloc(self->props, sizeof(prop_t*) * self->prop_count + 1);
 
     if (result != NULL) {
         self->props = result;
 
-        prop_t *prop = prop_create(prop_name, datatype, impl == NULL ? self->impl : impl, getter, setter, description);
-        self->props[self->prop_count] = prop;
-        self->prop_count++;
-        prop->group_id = self->id;
+        if (config == NULL) {
+            prop_config_t tmp = PROP_CONFIG_DEFAULT();
+            config = &tmp;
+        }
+
+        if (config->impl == NULL) {
+            config->impl = self->impl;
+        }
+
+        prop_t *prop = prop_create(config);
+
+        if (prop == NULL) {
+            error(CODE_ALLOC_FAIL, "failed to create prop_t");
+            return NULL;
+        }
+        
+        try(prop_group_add_prop(self, prop));
         
         return prop;
     } else {
@@ -384,37 +423,53 @@ prop_group_t **prop_group_all(len_t *count) {
     }
 }
 
-prop_t *prop_create(char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter, char *description) {
+prop_t *prop_create(prop_config_t *config) {
     prop_t *self = mem->alloc(sizeof(prop_t));
-    prop_init(self, prop_name, datatype, impl, getter, setter, description);
+    prop_init(self, config);
     return self;
 }
 
-void prop_init(prop_t *prop, char *prop_name, datatype_t datatype, void *impl,
-    prop_getter_t getter, prop_setter_t setter, char *description) {
+void prop_init(prop_t *prop, prop_config_t *config) {
+    if (config == NULL) {
+        prop_config_t tmp = PROP_CONFIG_DEFAULT();
+        config = &tmp;
+    }
+    
     __prop_reset(prop);
 #if OS_CAPS(CORE_EVENTS)
     event_init(&prop->value_changed);
 #endif
-    prop->name = mem->strdup(prop_name);
-    prop->description = mem->strdup(description);
-    prop->datatype = datatype;
+
+    if (config->name != NULL) {
+        prop->name = mem->strdup(config->name);
+    } else {
+        prop->name = NULL;
+    }
+    if (config->description != NULL) {
+        prop->description = mem->strdup(config->description);
+    } else {
+        prop->description = NULL;
+    }
+    prop->datatype = config->datatype;
     prop->id = __get_id();
-    prop->impl = impl;
-    prop->get_value = getter != NULL ? getter : (impl != NULL ? __def_prop_getter : NULL);
-    prop->set_value = setter != NULL ? setter : (impl != NULL ? __def_prop_setter : NULL);
+    prop->impl = config->impl;
+    prop->pvalue = config->pvalue;
+    prop->get_value = config->getter != NULL ? config->getter : (config->pvalue != NULL ? prop_getter_default : NULL);
+    prop->set_value = config->setter != NULL ? config->setter : (config->pvalue != NULL ? prop_setter_default : NULL);
 
-    if (prop->get_value != NULL) {
-        prop->actions |= PROP_ACTION_READ;
+    if (config->actions > PROP_ACTION_NONE) {
+        prop->actions = config->actions;
+    } else {
+        if (prop->get_value != NULL) {
+            prop->actions |= PROP_ACTION_READ;
+        }
+        if (prop->set_value != NULL) {
+            prop->actions |= PROP_ACTION_WRITE;
+        }
+        if (prop->set_value != NULL || prop->get_value != NULL) {
+            prop->actions |= PROP_ACTION_BIND;
+        }
     }
-    if (prop->set_value != NULL) {
-        prop->actions |= PROP_ACTION_WRITE;
-    }
-    if (prop->set_value != NULL || prop->get_value != NULL) {
-        prop->actions |= PROP_ACTION_BIND;
-    }
-
     __verify_hashtable(&__props, sizeof(prop_t));
 
     hashtable_insert(&__props, &prop->id, prop);
@@ -496,15 +551,19 @@ code_t prop_set_value(prop_t *self, void *value, len_t len) {
             .prev_value = self->get_value(self),
             .new_value = value
         };
-        self->set_value(self, value, len);
+        code_t result = self->set_value(self, value, len);
         
+        if (SUCCESS) {
 #if OS_CAPS(CORE_EVENTS)
-        event_emit(&self->value_changed, self, &args);
+            event_emit(&self->value_changed, self, &args);
 #endif
+            return CODE_SUCCESS;
+        } else {
+            return result;
+        }
     } else {
         return error(CODE_INVALID_ACTION, "prop does not have a set_value function");
     }
-    return CODE_SUCCESS;
 }
 
 code_t prop_set_float(prop_t *self, float value) {
@@ -528,11 +587,25 @@ code_t prop_set_uint32(prop_t *self, uint32_t value) {
     return prop_set_value(self, &value, sizeof(uint32_t));
 }
 
+code_t prop_set_uint8(prop_t *self, uint8_t value) {
+    if (self->datatype != DATATYPE_UINT8) {
+        warn("prop_set_uint8: prop %s is not of type uint8, it is %d", self->name, self->datatype);
+    }
+    return prop_set_value(self, &value, sizeof(uint8_t));
+}
+
 code_t prop_set_int32(prop_t *self, int32_t value) {
     if (self->datatype != DATATYPE_INT32) {
         warn("prop_set_int32: prop %s is not of type int32, it is %d", self->name, self->datatype);
     }
     return prop_set_value(self, &value, sizeof(int32_t));
+}
+
+code_t prop_set_int8(prop_t *self, int8_t value) {
+    if (self->datatype != DATATYPE_INT8) {
+        warn("prop_set_int8: prop %s is not of type int8, it is %d", self->name, self->datatype);
+    }
+    return prop_set_value(self, &value, sizeof(int8_t));
 }
 
 code_t prop_set_str(prop_t *self, char *value) {
@@ -608,17 +681,18 @@ static void *__ext_prop_get_value(prop_t *self) {
     }
 }
 
-static void __ext_prop_set_value(prop_t *self, void *value, len_t len) {
+static code_t __ext_prop_set_value(prop_t *self, void *value, len_t len) {
     ext_prop_t *ext_prop = hashtable_get(__ext_props, &self->id);
 
     if (ext_prop == NULL) {
-        error(CODE_KEY_NOT_FOUND, "ext_prop not found for prop %d", self->id);
-        return;
+        return error(CODE_KEY_NOT_FOUND, "ext_prop not found for prop %d", self->id);
     }
 
     ext_prop->pvalue = value;
     ext_prop->len = len;
     // TODO: sync with server? set is_dirty flag?
+
+    return CODE_SUCCESS;
 }
 
 ext_prop_t *prop_register_ext(prop_t *prop) {

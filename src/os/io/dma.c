@@ -109,18 +109,16 @@ void dma_ch_reset(dma_channel_t *self) {
 
     self->size = DMA_WORD_SIZE_8;
     self->len = 0;
-    self->cfg = NULL;
     self->impl = NULL;
     self->irq = NULL;
 }
 
 code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
-    dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len, void *cfg) {
+    dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len) {
     self->src.type = src_type;
     self->dst.type = dst_type;
     self->size = size;
     self->len = len;
-    self->cfg = cfg;
     self->impl = NULL;
 
     if (src_type != DMA_PERIPH_RAM && dst_type != DMA_PERIPH_RAM) {
@@ -146,22 +144,28 @@ code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id
     return hal_dma_ch_init(self);
 }
 
+code_t dma_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {
+    __dma_periph_reset(&self->src);
+    self->src.type = type;
+    return __get_dma_periph(self->ctrl->board, &self->src, id);
+}
+
 code_t dma_ch_start(dma_channel_t *self) {
     return hal_dma_ch_start(self);
 }
 
 bool dma_ch_busy(dma_channel_t *self) {
-    return hal_dma_ch_busy(self);
+    return hal_dma_is_ch_busy(self);
 }
 
 #if OS_CAPS(IO_IRQ)
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
     if (enabled && self->irq != NULL) {
         // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
-        error(CODE_ALREADY_INITIALIZED, "dma_ch%u irq_inst%u is already initialized", self->channel, self->irq->inst_num);
+        return error(CODE_ALREADY_INITIALIZED, "dma_ch%u irq_inst%u is already initialized", self->channel, self->irq->inst_num);
     } else if (!enabled && self->irq == NULL) {
         // no irq is set. can still ensure it's disabled at the hw level but we shouldn't be reaching this
-        error(CODE_NULL_REF, "dma_ch%u irq_inst is already uninitialized", self->channel);
+        return error(CODE_NULL_REF, "dma_ch%u irq_inst is already uninitialized", self->channel);
     }
 
     inst_num_t irq_inst;

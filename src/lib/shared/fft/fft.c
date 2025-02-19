@@ -5,15 +5,31 @@
 
 #if OS_CAPS(CORE_FFT)
 
+#if OS_CAPS(CORE_PROPS)
+static float __fft_dc_offset = FFT_DC_OFFSET;
+static uint32_t __fft_sample_size = FFT_SAMPLE_SIZE;
+#endif
+
 void fft_init() {
 #if OS_CAPS(CORE_PROPS)
-  prop_t fft_dc_offset_prop;
-  prop_t fft_sample_size_prop;
+    prop_t fft_dc_offset_prop;
+    prop_t fft_sample_size_prop;
 
-  prop_init(&fft_dc_offset_prop, "fft_dc_offset", DATATYPE_FLOAT32, &fft_dc_offset_prop, NULL, NULL, "DC offset for FFT");
-  prop_set_float(&fft_dc_offset_prop, FFT_DC_OFFSET);
-  prop_init(&fft_sample_size_prop, "fft_sample_size", DATATYPE_INT32, &fft_sample_size_prop, NULL, NULL, "sample size for FFT");
-  prop_set_uint32(&fft_sample_size_prop, FFT_SAMPLE_SIZE);
+    prop_config_t prop_config = PROP_CONFIG_DEFAULT();
+    prop_config.name = "fft_dc_offset";
+    prop_config.description = "DC offset for FFT";
+    prop_config.datatype = DATATYPE_FLOAT32;
+    prop_config.pvalue = &__fft_dc_offset;
+
+    prop_init(&fft_dc_offset_prop, &prop_config);
+    prop_set_float(&fft_dc_offset_prop, FFT_DC_OFFSET);
+
+    prop_config.name = "fft_sample_size";
+    prop_config.description = "sample size for FFT";
+    prop_config.datatype = DATATYPE_INT32;
+    prop_config.pvalue = &__fft_sample_size;
+    prop_init(&fft_sample_size_prop, &prop_config);
+    prop_set_uint32(&fft_sample_size_prop, FFT_SAMPLE_SIZE);
 #endif
 }
 

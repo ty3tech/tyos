@@ -41,7 +41,9 @@ unsigned int hal_adc_read(inst_num_t channel) {
 }
 
 float hal_adc_readf(inst_num_t channel) {
-    return (float)hal_adc_read(channel) * ADC_CONVERT;
+    uint raw = hal_adc_read(channel);
+    float value = (float)raw * ADC_CONVERT;
+    return value;
 }
 
 float hal_adc_calc_clock_div(unsigned int sample_rate) {

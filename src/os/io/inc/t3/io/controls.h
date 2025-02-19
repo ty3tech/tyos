@@ -71,48 +71,68 @@ typedef void(*ctrl_update_handler_d)(struct __ctrl *ctrl, stopwatch_t *clock);
 
 typedef struct __ctrl {
     ctrl_id_t id;
-    ctrl_type_t type;
+    ctrl_type_t ctrl_type;
     void *impl;
     ctrl_update_handler_d update;
     prop_t *prop;
+    bool use_irq;
 } ctrl_t;
+
+typedef struct {
+    prop_t *prop;
+    bool use_irq;
+} ctrl_config_t;
+
+#define CTRL_CONFIG_DEFAULT() { \
+    .prop = NULL, \
+    .use_irq = CONTROLS_USE_IRQ_DEFAULT, \
+}
 
 typedef struct __pot_ctrl {
     ctrl_t base;
     input_adc_t *input;
     vector2_t range;
+    vector2_t snap_range;
+    float change_threshold;
     algf_t *alg;
     ctrl_func(pot, get_value);
+#if OS_CAPS(CORE_EVENTS)
+    // args=float_changed_event_args_t
+    event_t on_change;
+#endif
 } pot_ctrl_t;
 
 typedef struct {
+    ctrl_config_t base;
     vector2_t range;
+    vector2_t snap_range;
+    float change_threshold;
     algf_t *alg;
-    prop_t *prop;
-    bool use_irq;
 } pot_ctrl_config_t;
 
 #define POT_CTRL_CONFIG_DEFAULT() { \
+    .base = CTRL_CONFIG_DEFAULT(), \
     .range = {0, 1}, \
+    .snap_range = {0.008, 0.992}, \
+    .change_threshold = 0.01, \
     .alg = NULL, \
-    .prop = NULL, \
-    .use_irq = CONTROLS_USE_IRQ_DEFAULT \
 }
 
 typedef struct __sw2_ctrl {
     ctrl_t base;
     io_pin_t *input;
+    bool active_high;
     ctrl_func(sw2, get_value);
 } sw2_ctrl_t;
 
 typedef struct {
-    prop_t *prop;
-    bool use_irq;
+    ctrl_config_t base;
+    bool active_high;
 } sw2_ctrl_config_t;
 
 #define SW2_CTRL_CONFIG_DEFAULT() { \
-    .prop = NULL, \
-    .use_irq = CONTROLS_USE_IRQ_DEFAULT \
+    .base = CTRL_CONFIG_DEFAULT(), \
+    .active_high = true \
 }
 
 typedef struct __btn_ctrl {
@@ -130,15 +150,13 @@ typedef struct __btn_ctrl {
 } btn_ctrl_t;
 
 typedef struct {
-    prop_t *prop;
+    ctrl_config_t base;
     nullable_bool_t active_high;
-    bool use_irq;
 } btn_ctrl_config_t;
 
 #define BTN_CTRL_CONFIG_DEFAULT() { \
-    .prop = NULL, \
+    .base = CTRL_CONFIG_DEFAULT(), \
     .active_high = { .has_value = false, .value = false }, \
-    .use_irq = CONTROLS_USE_IRQ_DEFAULT \
 }
 
 typedef struct __rot_ctrl {
@@ -154,14 +172,12 @@ typedef struct __rot_ctrl {
 } rot_ctrl_t;
 
 typedef struct {
-    prop_t *prop;
-    bool use_irq;
+    ctrl_config_t base;
     btn_ctrl_config_t sw_config;
 } rot_ctrl_config_t;
 
 #define ROT_CTRL_CONFIG_DEFAULT() { \
-    .prop = NULL, \
-    .use_irq = CONTROLS_USE_IRQ_DEFAULT, \
+    .base = CTRL_CONFIG_DEFAULT(), \
     .sw_config = BTN_CTRL_CONFIG_DEFAULT() \
 }
 

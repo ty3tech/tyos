@@ -126,11 +126,28 @@ int wrapi(int n, int min, int max) {
     }
 }
 
-float __log7f(float in) {
-    return logf(in * LOG7_RATIO_IN) / LOG7_RATIO_OUT;
+static float __log7f(float in) {
+    return logf(1.0F + (in * (LOG7_RATIO_IN - 1))) / LOG7_RATIO_OUT;
 }
 
-float __lin(float in, unsigned char nargs, float *args) {
+static float __log6f(float in) {
+    return logf(1.0F + (in * (LOG6_RATIO_IN - 1))) / LOG6_RATIO_OUT;
+}
+
+static float __log3f(float in) {
+    return logf(1.0F + (in * (LOG3_RATIO_IN - 1))) / LOG3_RATIO_OUT;
+}
+
+static float __log2f(float in) {
+    return logf(1.0F + (in * (LOG2_RATIO_IN - 1))) / LOG2_RATIO_OUT;
+}
+
+// 0.9999698965391098
+static float __log1f(float in) {
+    return logf(1.0F + (in * (LOG1_RATIO_IN - 1))) / LOG1_RATIO_OUT;
+}
+
+static float __lin(float in, unsigned char nargs, float *args) {
     float min, max;
     if (nargs > 1) {
         min = args[0];
@@ -148,11 +165,43 @@ float __lin(float in, unsigned char nargs, float *args) {
     return r;
 }
 
-funcf log7f = &__log7f;
+static float __pass(float in) {
+    return in;
+}
+
+funcf log7f = __log7f;
+funcf log6f = __log6f;
+funcf log3f = __log3f;
+// funcf func_log2f = __log2f;
+funcf log1f = __log1f;
 
 algf_t algf_log7f = {
     .args = NULL,
-    .func = &__log7f,
+    .func = __log7f,
+    .nargs = 0,
+    .vfunc = NULL
+};
+algf_t algf_log6f = {
+    .args = NULL,
+    .func = __log6f,
+    .nargs = 0,
+    .vfunc = NULL
+};
+algf_t algf_log3f = {
+    .args = NULL,
+    .func = __log3f,
+    .nargs = 0,
+    .vfunc = NULL
+};
+algf_t algf_log2f = {
+    .args = NULL,
+    .func = __log2f,
+    .nargs = 0,
+    .vfunc = NULL
+};
+algf_t algf_log1f = {
+    .args = NULL,
+    .func = __log1f,
     .nargs = 0,
     .vfunc = NULL
 };
@@ -161,6 +210,12 @@ algf_t algf_lin = {
     .args = (float[]){ 0, 1.0f },
     .func = NULL,
     .vfunc = &__lin
+};
+algf_t algf_pass = {
+    .nargs = 0,
+    .args = NULL,
+    .func = __pass,
+    .vfunc = NULL
 };
 
 

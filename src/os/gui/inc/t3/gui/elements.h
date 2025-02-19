@@ -231,11 +231,11 @@ typedef struct __gui_scene {
 } gui_scene_t;
 
 // TODO: use const variables to hold defaults, or use macros?
-const extern gui_params_t gui_params_def;
-const extern label_params_t label_params_def;
-const extern shape_params_t shape_params_def;
+// const extern gui_params_t gui_params_def;
+// const extern label_params_t label_params_def;
+// const extern shape_params_t shape_params_def;
 
-#define GUI_PARAMS_DEF() { \
+#define GUI_PARAMS_DEFAULT \
     .element_type = ELEMENT_TYPE_BASE, \
     .name = NULL, \
     .parent = NULL, \
@@ -258,11 +258,17 @@ const extern shape_params_t shape_params_def;
             .placement = BORDER_PLACEMENT_CENTER, \
             .color = {0}, \
         }, \
-    } \
-}
+    }
 
-#define LABEL_PARAMS_DEF() { \
-    .base = GUI_PARAMS_DEF(), \
+#define GUI_PARAMS(...) ((gui_params_t){ \
+    GUI_PARAMS_DEFAULT, \
+    __VA_ARGS__ \
+})
+
+#define LABEL_PARAMS_DEFAULT \
+    .base = { \
+        GUI_PARAMS_DEFAULT, \
+    }, \
     .text = NULL, \
     .text_prop = NULL, \
     .font = &ascii_font, \
@@ -270,21 +276,37 @@ const extern shape_params_t shape_params_def;
     .text_color = { \
         .color32 = 0xffffffff, \
     }, \
-    .text_wrap = TEXT_WRAP_NONE, \
-}
+    .text_wrap = TEXT_WRAP_NONE
 
-#define CONTAINER_PARAMS_DEF() { \
-    .base = GUI_PARAMS_DEF(), \
-    .impl = NULL, \
-}
+#define LABEL_PARAMS(...) ((label_params_t){ \
+    LABEL_PARAMS_DEFAULT, \
+    __VA_ARGS__ \
+})
 
-#define SHAPE_PARAMS_DEF() { \
-    .base = CONTAINER_PARAMS_DEF(), \
+#define CONTAINER_PARAMS_DEFAULT \
+    .base = { \
+        GUI_PARAMS_DEFAULT, \
+    }, \
+    .impl = NULL
+    
+#define CONTAINER_PARAMS(...) ((container_params_t){ \
+    CONTAINER_PARAMS_DEFAULT, \
+    __VA_ARGS__ \
+})
+
+#define SHAPE_PARAMS_DEFAULT \
+    .base = { \
+        CONTAINER_PARAMS_DEFAULT \
+    }, \
     .shape = { \
         .type = SHAPE_RECT, \
         .data = NULL \
-    } \
-}
+    }
+
+#define SHAPE_PARAMS(...) ((shape_params_t){ \
+    SHAPE_PARAMS_DEFAULT, \
+    __VA_ARGS__ \
+})
 
 
 void gui_element_init(gui_element_t *self, gui_params_t *params);

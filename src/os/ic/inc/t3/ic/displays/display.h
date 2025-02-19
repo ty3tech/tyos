@@ -10,6 +10,7 @@
 #include "t3/core/stream.h"
 #include "t3/core/time.h"
 #include "t3/ic/displays/display_bus.h"
+#include "t3/ic/displays/frame_buf.h"
 
 
 #if OS_CAPS(IC_DISPLAYS)
@@ -56,7 +57,7 @@ typedef struct __display {
     display_rotation_t rotation;
     display_window_t win;
     code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
-    code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display);
+    code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display, struct __frame_buf_config *config);
     code_t (*reset)(struct __display *self);
     display_caps_t can_scroll;
     display_caps_t can_rotate;
@@ -73,7 +74,7 @@ typedef struct {
     size2_t *resolution;
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
-    code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display);
+    code_t (*create_frame_buf)(struct __frame_buf *frame_buf, struct __display *display, struct __frame_buf_config *config);
     code_t (*dispose)(struct __display *display);
     byte_t *init_args;
     byte_t *(*get_init_args)(struct __display *display);

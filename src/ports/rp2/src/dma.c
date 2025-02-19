@@ -34,6 +34,14 @@ volatile static void __dma_irq1_handler();
 #define DMA_IRQN_HANDLER(irqn) \
 (irqn == 0 ? __dma_irq0_handler : __dma_irq1_handler)
 
+typedef struct {
+    dma_channel_t *dma;
+    int src_dreq;
+    int dst_dreq;
+    uint irqn;
+    dma_channel_config hw_cfg;
+} rp2_dma_channel_t;
+
 static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
     switch (size) {
         case DMA_WORD_SIZE_8:
@@ -168,8 +176,55 @@ static code_t __dma_periph_post_start(dma_periph_t *periph) {
     return CODE_SUCCESS;
 }
 
-extern code_t hal_dma_ch_init(dma_channel_t *dma) {
+code_t hal_dma_change_src(dma_channel_t *dma, dma_periph_type_t type, void *id) {
+    rp2_dma_channel_t *rp2_dma = dma->impl;
+    dma->src.dir = DMA_DIR_TX;
+    
+    try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
+    if (rp2_dma->src_dreq >= 0) {
+        // debug("setting dreq %i for src", src_dreq);
+        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->src_dreq);
+    }
+
+    channel_config_set_read_increment(&rp2_dma->hw_cfg, dma->src.auto_increment);
+
+    if (dma->src.read_addr == NULL) {
+        return error(CODE_INVALID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
+    } 
+}
+
+code_t hal_dma_change_dst(dma_channel_t *dma, dma_periph_type_t type, void *id) {
+    rp2_dma_channel_t *rp2_dma = dma->impl;
+    dma->dst.dir = DMA_DIR_RX;
+
+    try(__dma_periph_config(dma, &dma->dst, &rp2_dma->dst_dreq));
+    if (rp2_dma->dst_dreq >= 0) {
+        if (rp2_dma->src_dreq >= 0) {
+            warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
+                dma->src.type, rp2_dma->src_dreq, dma->dst.type, rp2_dma->dst_dreq);
+        }
+        // debug("setting dreq %i for dst", dst_dreq);
+        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->dst_dreq);
+    }
+    
+    channel_config_set_write_increment(&rp2_dma->hw_cfg, dma->dst.auto_increment);
+
+    if (dma->dst.write_addr == NULL) {
+        return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
+    }
+}
+
+code_t hal_dma_ch_init(dma_channel_t *dma) {
     // debug("rp2 initializing dma channel %i", dma->channel);
+    
+    if (dma->impl == NULL) {
+        dma->impl = mem->alloc(sizeof(rp2_dma_channel_t));
+    }
+    rp2_dma_channel_t *rp2_dma = dma->impl;
+    rp2_dma->src_dreq = 0;
+    rp2_dma->dst_dreq = 0;
+    rp2_dma->dma = dma;
+    rp2_dma->hw_cfg = dma_channel_get_default_config(dma->channel);
 
     if (dma->channel == INVALID_INST_NUM) {
         int result = dma_claim_unused_channel(false);
@@ -188,32 +243,28 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
     // set these again just in case they've changed
     dma->src.dir = DMA_DIR_TX;
     dma->dst.dir = DMA_DIR_RX;
-
-    dma_channel_config dma_cfg = dma_channel_get_default_config(dma->channel);
-    int src_dreq;
-    int dst_dreq;
     
-    try(__dma_periph_config(dma, &dma->src, &src_dreq));
-    if (src_dreq >= 0) {
+    try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
+    if (rp2_dma->src_dreq >= 0) {
         // debug("setting dreq %i for src", src_dreq);
-        channel_config_set_dreq(&dma_cfg, (uint)src_dreq);
+        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->src_dreq);
     }
 
-    try(__dma_periph_config(dma, &dma->dst, &dst_dreq));
-    if (dst_dreq >= 0) {
-        if (src_dreq >= 0) {
+    try(__dma_periph_config(dma, &dma->dst, &rp2_dma->dst_dreq));
+    if (rp2_dma->dst_dreq >= 0) {
+        if (rp2_dma->src_dreq >= 0) {
             warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
-                dma->src.type, src_dreq, dma->dst.type, dst_dreq);
+                dma->src.type, rp2_dma->src_dreq, dma->dst.type, rp2_dma->dst_dreq);
         }
         // debug("setting dreq %i for dst", dst_dreq);
-        channel_config_set_dreq(&dma_cfg, (uint)dst_dreq);
+        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->dst_dreq);
     }
 
     // debug("rp2 configuring dma channel %i", dma->channel);
     // debug("default dma channel config: %x", dma_cfg.ctrl);
-    channel_config_set_transfer_data_size(&dma_cfg, __convert_dma_size(dma->size));
-    channel_config_set_read_increment(&dma_cfg, dma->src.auto_increment);
-    channel_config_set_write_increment(&dma_cfg, dma->dst.auto_increment);
+    channel_config_set_transfer_data_size(&rp2_dma->hw_cfg, __convert_dma_size(dma->size));
+    channel_config_set_read_increment(&rp2_dma->hw_cfg, dma->src.auto_increment);
+    channel_config_set_write_increment(&rp2_dma->hw_cfg, dma->dst.auto_increment);
 
     
     if (dma->src.read_addr == NULL) {
@@ -222,8 +273,8 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
         return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
     }
 
-    dma->cfg = mem->alloc(sizeof(dma_channel_config));
-    ((dma_channel_config*)dma->cfg)->ctrl = dma_cfg.ctrl;
+    // dma->cfg = mem->alloc(sizeof(dma_channel_config));
+    // ((dma_channel_config*)dma->cfg)->ctrl = dma_cfg.ctrl;
 
     // debug("starting dma channel %i", dma->channel);
     // debug("configured dma channel config: %x", dma_cfg.ctrl);
@@ -234,13 +285,14 @@ extern code_t hal_dma_ch_init(dma_channel_t *dma) {
 }
 
 code_t hal_dma_ch_start(dma_channel_t *dma) {
+    rp2_dma_channel_t *rp2_dma = dma->impl;
     code_t result;
 
     result = __dma_periph_pre_start(&dma->dst);
     result = __dma_periph_pre_start(&dma->src);
 
     // configure here instead of init to reset read/write addresses each time start is called
-    dma_channel_configure(dma->channel, dma->cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
+    dma_channel_configure(dma->channel, &rp2_dma->hw_cfg, dma->dst.write_addr, dma->src.read_addr, dma->len, true);
 
     // dma_channel_start(dma->channel);
 
@@ -259,6 +311,43 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     
     return CODE_SUCCESS;
 }
+
+code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
+    int result = dma_claim_unused_channel(false);
+    if (result < 0) {
+        return error(CODE_CLAIM_FAIL, "failed to claim any unused dma channel");
+    } else {
+        *ch_out = result;
+    }
+
+    return CODE_SUCCESS;
+}
+
+bool hal_dma_is_ch_busy(dma_channel_t *self) {
+    return dma_channel_is_busy(self->channel);
+}
+
+code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
+    if (timeout == 0) {
+        dma_channel_wait_for_finish_blocking(self->channel);
+        return CODE_SUCCESS;
+    } else {
+        ticks_t start = get_ticks();
+        code_t result = CODE_SUCCESS;
+        while (dma_channel_is_busy(self->channel)) {
+            tight_loop_contents();
+            if (timeout > 0 && get_ticks() - start > timeout) {
+                result = CODE_TIMEOUT;
+                break;
+            }
+        }
+        __compiler_memory_barrier();
+        return result;
+    }
+}
+
+
+#if OS_CAPS(IO_IRQ)
 
 static void __dma_periph_finished(dma_periph_t *self) {
 #if HAL_CAPS(SPI)
@@ -302,8 +391,6 @@ volatile static void __dma_irq1_handler() {
     __dma_irq_handler(1);
 }
 
-
-
 code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
     uint irqn = DMA_CH_IRQN(self->channel);
     *out_irq_inst = DMA_CH_IRQ_INST(self->channel);
@@ -314,39 +401,6 @@ code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t 
     return CODE_SUCCESS;
 }
 
-
-code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
-    int result = dma_claim_unused_channel(false);
-    if (result < 0) {
-        return error(CODE_CLAIM_FAIL, "failed to claim any unused dma channel");
-    } else {
-        *ch_out = result;
-    }
-
-    return CODE_SUCCESS;
-}
-
-bool hal_dma_ch_busy(dma_channel_t *self) {
-    return dma_channel_is_busy(self->channel);
-}
-
-code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
-    if (timeout == 0) {
-        dma_channel_wait_for_finish_blocking(self->channel);
-        return CODE_SUCCESS;
-    } else {
-        ticks_t start = get_ticks();
-        code_t result = CODE_SUCCESS;
-        while (dma_channel_is_busy(self->channel)) {
-            tight_loop_contents();
-            if (timeout > 0 && get_ticks() - start > timeout) {
-                result = CODE_TIMEOUT;
-                break;
-            }
-        }
-        __compiler_memory_barrier();
-        return result;
-    }
-}
+#endif
 
 #endif

@@ -129,6 +129,7 @@ bin_reader_t *bin_reader_create(ibuf_t *data, len_t len, databounds_behavior_t b
 bin_reader_t *bin_reader_from(bin_writer_t *writer);
 void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_reader_reset(bin_reader_t *self, len_t len);
+code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, bool reset);
 len_t bin_read(bin_reader_t *self, len_t size, ibuf_t *dest);
 len_t bin_read_into(bin_reader_t *self, void *buf, len_t size);
 code_t bin_read_byte_into(bin_reader_t *self, void *out);
@@ -142,6 +143,7 @@ bin_writer_t *bin_writer_create(ibuf_t *data, len_t len, databounds_behavior_t b
 bin_writer_t *bin_writer_from(bin_reader_t *reader);
 void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_writer_reset(bin_writer_t *self, len_t len);
+code_t bin_writer_change_buffer(bin_writer_t *self, ibuf_t *data, len_t len, bool reset);
 code_t bin_write(bin_writer_t *self, void *pvalue, len_t size);
 code_t bin_write_byte(bin_writer_t *self, void *value);
 code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);

@@ -11,12 +11,21 @@
 
 typedef struct __frame_buf {
     bin_writer_t writer;
+    bytes_t *buffers[2];
+    bytes_t *active_buffer;
     drawing_surface_t surface;
     struct __display *display;
     int16_t bytes_per_px;
     display_dim_t width;
     display_dim_t height;
     display_rotation_t rotation;
+    bool is_locked;
+    bool is_write_pending;
+#if OS_CAPS(CORE_EVENTS)
+    event_t write_complete;
+    event_t rotation_changed;
+    event_t buffer_swapped;
+#endif
 #if OS_CAPS_AND(IO_DMA, IO_IRQ)
     dma_channel_t *dma;
     bool auto_update_dma;
@@ -24,14 +33,48 @@ typedef struct __frame_buf {
 #endif
 } frame_buf_t;
 
+typedef struct __frame_buf_config {
+    bytes_t *buffers[2];
+    bool double_buffer;
+    display_rotation_t rotation;
+    struct __display *display;
+#if OS_CAPS_AND(IO_DMA)
+    bool use_dma;
+    bool auto_update_dma;
+    dma_channel_t *dma;
+#endif
+} frame_buf_config_t;
 
-code_t frame_buf_from_display(frame_buf_t *self, struct __display *display);
-code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height, color_mode_t color_mode, display_rotation_t rotation);
+#if OS_CAPS_AND(IO_DMA)
+#define FRAME_BUF_CONFIG_DEFAULTS \
+    .buffers = {NULL, NULL}, \
+    .double_buffer = false, \
+    .rotation = DISPLAY_ROTATION_0, \
+    .display = NULL, \
+    .use_dma = true, \
+    .dma = NULL, \
+    .auto_update_dma = false
+#else
+#define FRAME_BUF_CONFIG_DEFAULTS \
+    .buffers = {NULL, NULL}, \
+    .double_buffer = false, \
+    .rotation = DISPLAY_ROTATION_0, \
+    .display = NULL
+#endif
+
+#define FRAME_BUF_CONFIG(...) ((frame_buf_config_t){ \
+    FRAME_BUF_CONFIG_DEFAULTS, \
+    __VA_ARGS__ \
+})
+
+code_t frame_buf_from_display(frame_buf_t *self, struct __display *display, frame_buf_config_t *config);
+code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height, color_mode_t color_mode, frame_buf_config_t *config);
 void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation);
 code_t frame_buf_write_to_display(frame_buf_t *self, struct __display *display);
-#if OS_CAPS_AND(IO_DMA, IO_IRQ)
-code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update);
-void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update);
-#endif
+bool frame_buf_is_locked(frame_buf_t *self);
+// #if OS_CAPS_AND(IO_DMA, IO_IRQ)
+// code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update);
+// void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update);
+// #endif
 
 #endif

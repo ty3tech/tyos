@@ -14,6 +14,8 @@ static dim_t __total_px;
 static pt1_t __px_offset;
 
 
+static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update);
+
 
 void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width, pt1_t height) {
     if (self->bytes_per_px < 0) {
@@ -215,22 +217,36 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     return CODE_SUCCESS;
 }
 
-code_t frame_buf_from_display(frame_buf_t *self, struct __display *display) {
-    code_t result = frame_buf_init(self, display->width, display->height, display->surface.color_mode, display->rotation);
-    self->display = display;
+code_t frame_buf_from_display(frame_buf_t *self, struct __display *display, frame_buf_config_t *config) {
+    if (config == NULL) {
+        config = &FRAME_BUF_CONFIG();
+    }
+    config->rotation = display->rotation;
+    config->display = display;
+    code_t result = frame_buf_init(self, display->width, display->height, display->surface.color_mode, config);
     // TODO: hook to rotation_changed event
     return result;
 }
 
 code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height, 
-    color_mode_t color_mode, display_rotation_t rotation) {
+    color_mode_t color_mode, frame_buf_config_t *config) {
+    if (config == NULL) {
+        config = &FRAME_BUF_CONFIG();
+    }
     self->width = width;
     self->height = height;
-    self->display = NULL;
+    self->display = config->display;
+    self->is_write_pending = false;
 #if OS_CAPS(IO_DMA)
     self->dma = NULL;
     self->is_dma_writing = false;
     self->auto_update_dma = false;
+#endif
+
+#if OS_CAPS(CORE_EVENTS)
+    event_init(&self->write_complete);
+    event_init(&self->rotation_changed);
+    event_init(&self->buffer_swapped);
 #endif
 
     bitdepth_t depth = color_mode_bitdepth(color_mode);
@@ -248,14 +264,38 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
         buf_len = self->bytes_per_px * total_px;
     }
     
-    bin_writer_init(&self->writer, bytes_alloc(buf_len)->ibuf, buf_len, DATABOUNDS_ERROR);
+    if (config->buffers[0] != NULL) {
+        self->buffers[0] = config->buffers[0];
+    } else {
+        self->buffers[0] = bytes_alloc(buf_len);
+    }
+    
+    if (config->double_buffer) {
+        if (config->buffers[1] != NULL) {
+            self->buffers[1] = config->buffers[1];
+        } else {
+            self->buffers[1] = bytes_alloc(buf_len);
+        }
+    } else {
+        self->buffers[1] = NULL;
+    }
+
+    self->active_buffer = self->buffers[0];
+    
+    bin_writer_init(&self->writer, self->active_buffer->ibuf, buf_len, DATABOUNDS_ERROR);
     
     drawing_surface_init(&self->surface, rect2(0, 0, width, height), color_mode,
         __frame_buf_draw_px, __frame_buf_fill_rect);
     // TODO: should impl be requried to pass in?
     self->surface.impl = self;
 
-    frame_buf_set_rotation(self, rotation);
+    frame_buf_set_rotation(self, config->rotation);
+
+#if OS_CAPS_AND(IO_DMA)
+    if (config->use_dma) {
+        __frame_buf_set_dma(self, config->dma, config->auto_update_dma);
+    }
+#endif
 
     return CODE_SUCCESS;
 }
@@ -267,23 +307,74 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
     } else {
         self->surface.rect = rect2(0, 0, self->width, self->height);
     }
+
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->rotation_changed, self, NULL);
+#endif
 }
 
-#if OS_CAPS_AND(IO_DMA, IO_IRQ)
+bool frame_buf_is_locked(frame_buf_t *self) {
+    return self->is_locked;
+}
+
+static code_t __frame_buf_lock(frame_buf_t *self) {
+    if (frame_buf_is_locked(self)) {
+        return CODE_RESOURCE_UNAVAILABLE;
+    }
+    self->is_locked = true;
+    return CODE_SUCCESS;
+}
+
+static code_t __frame_buf_unlock(frame_buf_t *self) {
+    if (frame_buf_is_locked(self)) {
+        self->is_locked = false;
+        return CODE_SUCCESS;
+    } else {
+        return CODE_INVALID_ACTION;
+    }
+}
+
+#if OS_CAPS_AND(IO_DMA)
 
 static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     frame_buf_t *self = (frame_buf_t *)state;
     self->is_dma_writing = false;
+    __frame_buf_unlock(self);
 
-    if (self->auto_update_dma) {
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->write_complete, self, NULL);
+#endif
+
+    // TODO: make configurable
+    if (self->auto_update_dma || self->is_write_pending) {
+        // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
+        // to ensure the frame buffer is in a consistent state when the dma is triggered
         frame_buf_write_to_display(self, self->display);
     }
 }
 
-code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
-    code_t result = board_claim_available_dma_ch(board_get_local(), &self->dma);
+static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) {
+    if (self->dma != NULL && dma == self->dma) {
+        warn("frame_buf already has dma channel%i set", self->dma->channel);
+        return CODE_NO_CHANGE;
+    } else if (self->dma != NULL) {
+        // TODO: release previous dma channel
+        dma_ch_irq_set_enabled(self->dma, false);
+        event_manager_unsubscribe(&self->dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished);
+        self->dma = NULL;
 
-    if (FAILURE) return error(result, "failed to claim available dma channel");
+        if (dma == NULL) {
+            return CODE_SUCCESS;
+        }
+    }
+
+    code_t result = CODE_SUCCESS;
+
+    if (dma == NULL) {
+        try_fail(board_claim_available_dma_ch(board_get_local(), &self->dma));
+    } else {
+        self->dma = dma;
+    }
     // MSG_ON_FAILURE("failed to claim available dma channel");
 
     dma_periph_type_t dma_dest_type;
@@ -308,39 +399,100 @@ code_t frame_buf_create_dma(frame_buf_t *self, bool auto_update) {
     }
 
     // TODO: DMA_WORD_SIZE?
-    dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
-        dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size, NULL);
-    frame_buf_set_dma(self, self->dma, auto_update);
+    try_fail(dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
+        dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size));
+
+        
+    self->auto_update_dma = auto_update;
+
+    dma_ch_irq_set_enabled(self->dma, true);
+    event_manager_subscribe(&self->dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, self);
 
     return result;
 }
 
-void frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) {
-    if (self->dma != NULL && self->dma != dma) {
-        // TODO: release previous dma channel
-        dma_ch_irq_set_enabled(self->dma, false);
-        event_manager_unsubscribe(&dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished);
-    }
+// static code_t __frame_buf_init_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) {
+//     code_t result = CODE_SUCCESS;
 
-    self->dma = dma;
-    self->auto_update_dma = auto_update;
-    // TODO: make configurable
-    if (self->auto_update_dma) {
-        // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
-        // to ensure the frame buffer is in a consistent state when the dma is triggered
-        if (self->display == NULL) {
-            error(CODE_NULL_REF, "frame_buf cannot auto-update without display being set");
-        } else {
-            dma_ch_irq_set_enabled(self->dma, true);
-            event_manager_subscribe(&dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, self);
-            frame_buf_write_to_display(self, self->display);
-        }
-    }
-}
+    
+
+//     if (self->dma == NULL) {
+//         result = board_claim_available_dma_ch(board_get_local(), &self->dma);
+//         if (FAILURE) {
+//             return error(result, "failed to claim available dma channel");
+//         }
+//     }
+//     // MSG_ON_FAILURE("failed to claim available dma channel");
+
+//     dma_periph_type_t dma_dest_type;
+//     void *dma_dest;
+
+//     if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
+//         self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
+//         spi_slave_t *slave = self->display->bus.impl;
+//         dma_dest_type = DMA_PERIPH_SPI_SLAVE; 
+//         spi_slave_inst_num_t slave_inst = {
+//             .spi_inst_num = slave->bus->inst_num,
+//             .slave_inst_num = slave->inst_num
+//         };
+//         dma_dest = &slave_inst;
+//     } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
+//         self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
+//         i2c_dev_t *i2c_dev = self->display->bus.impl;
+//         dma_dest_type = DMA_PERIPH_I2C;
+//         dma_dest = i2c_dev;
+//     } else {
+//         return CODE_INVALID_ARGS;
+//     }
+
+//     // TODO: DMA_WORD_SIZE?
+//     try_fail(dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
+//         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size));
+//     __frame_buf_set_dma(self, self->dma, auto_update);
+
+//     return result;
+// }
 
 #endif
 
+static void __frame_buf_swap_buffers(frame_buf_t *self) {
+    if (self->buffers[1] == NULL) {
+        return;
+    }
+
+    if (self->active_buffer == self->buffers[0]) {
+        self->active_buffer = self->buffers[1];
+    } else {
+        self->active_buffer = self->buffers[0];
+    }
+
+    bin_writer_change_buffer(&self->writer, self->active_buffer->ibuf, self->active_buffer->size, false);
+
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->buffer_swapped, self, NULL);
+#endif
+}
+
 code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(display != NULL, CODE_NULL_REF);
+    
+    if_not_try(__frame_buf_lock(self)) {
+        self->is_write_pending = true;
+        return _os_code;
+    }
+    
+    self->is_write_pending = false;
+
+    if (self->buffers[1] != NULL) {
+        // double buffering
+        if (self->active_buffer == self->buffers[0]) {
+            self->active_buffer = self->buffers[1];
+        } else {
+            self->active_buffer = self->buffers[0];
+        }
+    }
+
     code_t result = display->set_addr_win(display, 
         self->surface.rect.tl.x, 
         self->surface.rect.tl.y, 
@@ -354,9 +506,21 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
             self->is_dma_writing = true;
             display_bus_write_data(&display->bus, NULL, 0);
             result = dma_ch_start(self->dma);
-        } else
+        } else {
 #endif
             result = display_bus_write_data(&display->bus, self->writer.data->buf, self->writer.data->size);
+            __frame_buf_unlock(self);
+
+#if OS_CAPS(CORE_EVENTS)
+            event_emit(&self->write_complete, self, NULL);
+#endif
+
+            if (self->is_write_pending) {
+                frame_buf_write_to_display(self, display);
+            }
+        }
+#endif
+#if OS_CAPS(IO_DMA)
     }
 
     return result;

@@ -77,8 +77,8 @@ static code_t __display_reset(display_t *self) {
 }
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
-static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *display) {
-    return frame_buf_from_display(frame_buf, display);
+static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *display, frame_buf_config_t *config) {
+    return frame_buf_from_display(frame_buf, display, config);
 }
 #endif
 

@@ -35,6 +35,17 @@ typedef struct {
     void *result;
 } event_args_t; // TODO: replace event handler args with this? remove return value and use result?
 
+typedef struct {
+    void *prev_value;
+    void *new_value;
+    datatype_t datatype;
+} value_changed_event_args_t;
+
+typedef struct {
+    float prev_value;
+    float new_value;
+} float_changed_event_args_t;
+
 typedef struct __event_manager {
     hashtable_t events;
     unsigned int count;

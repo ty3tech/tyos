@@ -41,7 +41,13 @@ sound_t *sound_init(sound_t *self) {
 #if OS_CAPS(CORE_PROPS)
     char buf[32];
     sprintf(buf, "sound%i_volume", self->id);
-    prop_init(&self->volume_prop, buf, DATATYPE_FLOAT32, &self->volume, NULL, NULL, "volume level for sound");
+    prop_config_t pconfig = PROP_CONFIG_DEFAULT();
+    pconfig.name = buf;
+    pconfig.description = "volume level for sound";
+    pconfig.datatype = DATATYPE_FLOAT32;
+    pconfig.impl = self;
+    pconfig.pvalue = &self->volume;
+    prop_init(&self->volume_prop, &pconfig);
 #endif
 
     return self;

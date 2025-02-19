@@ -11,8 +11,18 @@
 # define PI	3.14159265358979323846264338327950288
 #endif
 
-#define LOG7_RATIO_IN 1096.0
-#define LOG7_RATIO_OUT 7.0
+#define LOG7_RATIO_IN 1096.0F
+#define LOG7_RATIO_OUT 7.0F
+#define LOG6_RATIO_IN 403.4F
+#define LOG6_RATIO_OUT 6.0F
+#define LOG3_RATIO_IN 20.0855F
+#define LOG3_RATIO_OUT 3.0F
+#define LOG2_RATIO_IN 7.389F
+#define LOG2_RATIO_OUT 2.0F
+#define LOG1_RATIO_IN 2.7182F
+#define LOG1_RATIO_OUT 1.0F
+
+
 
 #define absdiff32(a, b) abs(a - b)
 
@@ -88,8 +98,17 @@ divmodf_result_t divmodf(float a, float b);
 divmodu32_result_t divmodu32(uint32_t a, uint32_t b);
 
 extern funcf log7f;
+extern funcf log6f;
+extern funcf log3f;
+// extern funcf log2f;
+extern funcf log1f;
 extern algf_t algf_log7f;
+extern algf_t algf_log6f;
+extern algf_t algf_log3f;
+extern algf_t algf_log2f;
+extern algf_t algf_log1f;
 extern algf_t algf_lin;
+extern algf_t algf_pass;
 
 
 #else

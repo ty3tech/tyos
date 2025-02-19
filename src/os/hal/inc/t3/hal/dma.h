@@ -53,10 +53,9 @@ typedef struct {
     // volatile void *dst_addr;
     dma_size_t size;
     len_t len;
-#if HAL_CAPS(IRQ)
+#if OS_CAPS(IO_IRQ)
     irq_t *irq;
 #endif
-    void *cfg;
     void *impl;
     struct __dma_ctrl *ctrl;
 } dma_channel_t; // TODO: rename to dma_ch_t?
@@ -78,8 +77,10 @@ typedef struct {
 extern code_t hal_dma_ch_init(dma_channel_t *dma);
 extern code_t hal_dma_ch_start(dma_channel_t *dma);
 extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_out);
-extern bool hal_dma_ch_busy(dma_channel_t *self);
+extern bool hal_dma_is_ch_busy(dma_channel_t *self);
 extern code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);
+#if OS_CAPS(IO_IRQ)
 extern code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst);
+#endif
 
 #endif

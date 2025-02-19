@@ -878,24 +878,34 @@ bin_reader_t *bin_reader_from(bin_writer_t *writer) {
 }
 
 void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    if (data == NULL) {
-        self->data = ibuf_alloc(len, DATATYPE_UINT8);
-    } else {
-        self->data = data;
-    }
     self->bounds_behavior = bounds_behavior;
-    self->len = len;
-    self->pos = 0;
     self->direction = DATA_DIRECTION_FORWARD;
 
-    if (self->data != NULL && len > self->data->size) {
-        error(CODE_OVERFLOW, "bin_reader_init: len=%i > data->size=%i", len, data->size);
+    if (data == NULL) {
+        data = ibuf_alloc(len, DATATYPE_UINT8);
     }
+
+    try(bin_reader_change_buffer(self, data, len, true));
 }
 
 void bin_reader_reset(bin_reader_t *self, len_t len) {
     self->pos = 0;
     self->len = len;
+}
+
+code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, bool reset) {
+    self->data = data;
+    if (reset) {
+        bin_reader_reset(self, len);
+    } else {
+        self->len = len;
+        if (self->data == NULL && self->len > 0) {
+            return error(CODE_OVERFLOW, "bin_reader_change_buffer: len=%i but data buffer is NULL", len);
+        } else if (self->data != NULL && len > self->data->size) {
+            return error(CODE_OVERFLOW, "bin_reader_change_buffer: len=%i > data->size=%i", len, data->size);
+        }
+    }
+    return CODE_SUCCESS;
 }
 
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue) {
@@ -1044,27 +1054,35 @@ bin_writer_t *bin_writer_from(bin_reader_t *reader) {
 }
 
 void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
-    if (data == NULL) {
-        self->data = ibuf_alloc(len, DATATYPE_UINT8);
-    } else {
-        self->data = data;
-    }
-    
     self->bounds_behavior = bounds_behavior;
-    self->len = len;
-    self->pos = 0;
     self->direction = DATA_DIRECTION_FORWARD;
-    bin_writer_deselect(self);
 
-    if (self->data != NULL && len > self->data->size) {
-        error(CODE_OVERFLOW, "bin_writer_init: len=%i > data->size=%i", len, data->size);
-    }
+    if (data == NULL) {
+        data = ibuf_alloc(len, DATATYPE_UINT8);
+    } 
+
+    try(bin_writer_change_buffer(self, data, len, true));
 }
 
 void bin_writer_reset(bin_writer_t *self, len_t len) {
     self->pos = 0;
     self->len = len;
     bin_writer_deselect(self);
+}
+
+code_t bin_writer_change_buffer(bin_writer_t *self, ibuf_t *data, len_t len, bool reset) {
+    self->data = data;
+    if (reset) {
+        bin_writer_reset(self, len);
+    } else {
+        self->len = len;
+        if (self->data == NULL && self->len > 0) {
+            return error(CODE_OVERFLOW, "bin_writer_change_buffer: len=%i but data buffer is NULL", len);
+        } else if (self->data != NULL && len > self->data->size) {
+            return error(CODE_OVERFLOW, "bin_writer_init: len=%i > data->size=%i", len, data->size);
+        }
+    }
+    return CODE_SUCCESS;
 }
 
 code_t bin_writer_select(bin_writer_t *writer, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {

@@ -418,9 +418,9 @@ code_t spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float ampl
 #endif
 
 #if OS_CAPS(CORE_PROPS)
-    prop_init(&self->idle_thresh_prop, "spectrum_idle_threshold", DATATYPE_FLOAT32, &self->idle_threshold, NULL, NULL, "idle threshold for spectrum analyzer");
-    prop_init(&self->active_thresh_prop, "spectrum_active_threshold", DATATYPE_FLOAT32, &self->active_threshold, NULL, NULL, "active threshold for spectrum analyzer");
-    prop_init(&self->dyn_range_prop, "spectrum_dynamic_range", DATATYPE_FLOAT32, &self->dynamic_range, NULL, NULL, "dynamic range for spectrum analyzer");
+    prop_init(&self->idle_thresh_prop, &PROP_CONFIG(.name = "spectrum_idle_threshold", .datatype = DATATYPE_FLOAT32, .pvalue = &self->idle_threshold, .description = "idle threshold for spectrum analyzer"));
+    prop_init(&self->active_thresh_prop, &PROP_CONFIG(.name = "spectrum_active_threshold", .datatype = DATATYPE_FLOAT32, .pvalue = &self->active_threshold, .description =  "active threshold for spectrum analyzer"));
+    prop_init(&self->dyn_range_prop, &PROP_CONFIG(.name = "spectrum_dynamic_range", .datatype = DATATYPE_FLOAT32, .pvalue = &self->dynamic_range, .description =  "dynamic range for spectrum analyzer"));
 #endif
 
     __spectrum_reset(self);

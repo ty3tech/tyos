@@ -179,9 +179,9 @@ float level = 0.0;
 
 void test_serializer() {
     prop_group_init(&__prop_group, "test", NULL);
-    prop_group_add(&__prop_group, "speed", DATATYPE_FLOAT32, &speed, def_prop_getter, def_prop_setter);
-    prop_group_add(&__prop_group, "depth", DATATYPE_FLOAT32, &depth, def_prop_getter, def_prop_setter);
-    prop_group_add(&__prop_group, "level", DATATYPE_FLOAT32, &level, def_prop_getter, def_prop_setter);
+    prop_group_create_prop(&__prop_group, "speed", DATATYPE_FLOAT32, &speed, prop_getter_default, prop_setter_default);
+    prop_group_create_prop(&__prop_group, "depth", DATATYPE_FLOAT32, &depth, prop_getter_default, prop_setter_default);
+    prop_group_create_prop(&__prop_group, "level", DATATYPE_FLOAT32, &level, prop_getter_default, prop_setter_default);
     
     bin_stream_init(&__stream, bytes_alloc(512), NULL, DATABOUNDS_ERROR);
     serializer_init(&__serializer, bytes_alloc(512), &__stream, &__stream);

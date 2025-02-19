@@ -474,9 +474,9 @@ static void __uart_stream_init(uart_t *self) {
 }
 
 void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {
-    config->baud = 28800;
+    // config->baud = 28800;
     // config->baud = 56000;
-    // config->baud = 115200;
+    config->baud = 115200;
     config->bit_size = SERIAL_DATABITS_8;
     config->parity = SERIAL_PARITY_NONE;
     config->stop_bits = SERIAL_STOP_BITS_1;
@@ -488,7 +488,6 @@ void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {
     config->cts = NULL;
     config->rts = NULL;
 }
-
 
 
 code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {

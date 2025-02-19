@@ -14,8 +14,8 @@ t3_create_lib(
 
 var(PICO_CYW43_SUPPORTED)
 
-set(PICO_DEFAULT_UART_TX_PIN 8)
-set(PICO_DEFAULT_UART_RX_PIN 9)
+# set(PICO_DEFAULT_UART_TX_PIN 8)
+# set(PICO_DEFAULT_UART_RX_PIN 9)
 
 macro (add_opt_lib)
     t3_parse_args(

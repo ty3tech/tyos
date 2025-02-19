@@ -12,52 +12,52 @@ len_t __element_type_counts[ELEMENT_TYPE_COUNT];
 // static hashtable_t __element_ids;
 
 
-const gui_params_t gui_params_def = {
-    .element_type = ELEMENT_TYPE_BASE,
-    .name = NULL,
-    .parent = NULL,
-    .scene = NULL,
-    .draw = NULL,
-    .update = NULL,
-    .dispose = NULL,
-    .is_visible = true,
-    .style = {
-        // .bg_color = NULL,
-        .border = {
-            .style = BORDER_STYLE_NONE,
-            // .size = (spacing_t){}
-        },
-        .display = GUI_STYLE_DISPLAY_INITIAL,
-        .position = GUI_STYLE_POSITION_STATIC,
-        // .left = 0,
-        // .top = 0,
-        // .width = 0,
-        // .height = 0,
-    }
-};
+// const gui_params_t gui_params_def = {
+//     .element_type = ELEMENT_TYPE_BASE,
+//     .name = NULL,
+//     .parent = NULL,
+//     .scene = NULL,
+//     .draw = NULL,
+//     .update = NULL,
+//     .dispose = NULL,
+//     .is_visible = true,
+//     .style = {
+//         // .bg_color = NULL,
+//         .border = {
+//             .style = BORDER_STYLE_NONE,
+//             // .size = (spacing_t){}
+//         },
+//         .display = GUI_STYLE_DISPLAY_INITIAL,
+//         .position = GUI_STYLE_POSITION_STATIC,
+//         // .left = 0,
+//         // .top = 0,
+//         // .width = 0,
+//         // .height = 0,
+//     }
+// };
 
-const label_params_t label_params_def = {
-    .base = gui_params_def,
-    .font = &ascii_font,
-    .font_size = 1,
-    .text_wrap = TEXT_WRAP_NONE,
-    .text_color = {
-        .color32 = 0xffffffff,
-    }
-};
+// const label_params_t label_params_def = {
+//     .base = gui_params_def,
+//     .font = &ascii_font,
+//     .font_size = 1,
+//     .text_wrap = TEXT_WRAP_NONE,
+//     .text_color = {
+//         .color32 = 0xffffffff,
+//     }
+// };
 
-const container_params_t container_params_def = {
-    .base = gui_params_def,
-    .impl = NULL,
-};
+// const container_params_t container_params_def = {
+//     .base = gui_params_def,
+//     .impl = NULL,
+// };
 
-const shape_params_t shape_params_def = {
-    .base = container_params_def,
-    .shape = {
-        .type = SHAPE_RECT,
-        .data = NULL
-    },
-};
+// const shape_params_t shape_params_def = {
+//     .base = container_params_def,
+//     .shape = {
+//         .type = SHAPE_RECT,
+//         .data = NULL
+//     },
+// };
 
 
 
@@ -393,7 +393,7 @@ static void __gui_element_draw(gui_element_t *self) {
 
 void gui_element_init(gui_element_t *self, gui_params_t *params) {
     if (params == NULL) {
-        params = (gui_params_t*)&gui_params_def;
+        params = &GUI_PARAMS();
     }
 
     self->id = __get_element_id(params->element_type);
@@ -511,7 +511,7 @@ static void __gui_container_draw(gui_element_t *elem) {
 
 void gui_container_init(gui_container_t *self, container_params_t *params) {
     if (params == NULL) {
-        params = (container_params_t *)&container_params_def;
+        params = &CONTAINER_PARAMS();
     }
 
     self->elem = &self->base;
@@ -618,7 +618,7 @@ static void __gui_shape_draw(gui_element_t *elem) {
 
 void gui_shape_init(gui_shape_t *self, shape_params_t *params) {
     if (params == NULL) {
-        params = (shape_params_t *)&shape_params_def;
+        params = &SHAPE_PARAMS();
     }
 
     self->elem = &self->base.base;
@@ -686,11 +686,7 @@ static void __gui_label_calc_dimensions(gui_element_t *elem) {
 static void __gui_label_update(gui_element_t *elem) {
     __gui_element_update(elem);
 
-    // gui_label_t *self = (gui_label_t *)elem->impl;
-
-    // if (self->text_prop != NULL) {
-    //     self->text = self->text_prop->get_value(self->text_prop);
-    // }
+    gui_label_t *self = (gui_label_t *)elem->impl;
 
     // TODO: font_measure_text
     // TODO: take into account text_wrap
@@ -711,7 +707,14 @@ static void __gui_label_draw(gui_element_t *elem) {
     //     self->text = self->text_prop->get_value(self->text_prop);
     // }
 
-    canvas_draw_text(canvas, elem->bounds.inner.pos.x, elem->bounds.inner.pos.y, self->text_buf, 
+    char *text;
+    if (self->text_prop != NULL) {
+        text = prop_get_str(self->text_prop);
+    } else {
+        text = self->text_buf;
+    }
+
+    canvas_draw_text(canvas, elem->bounds.inner.pos.x, elem->bounds.inner.pos.y, text, 
         self->text_color, elem->style.bg_color.has_value ? &elem->style.bg_color.value : NULL, 
         self->font, self->font_size, &self->text_bounds.size);
 
@@ -724,7 +727,7 @@ static void __gui_label_draw(gui_element_t *elem) {
 
 void gui_label_init(gui_label_t *self, label_params_t *params) {
     if (params == NULL) {
-        params = (label_params_t *)&label_params_def;
+        params = &LABEL_PARAMS();
     }
 
     self->elem = &self->base;
@@ -781,9 +784,7 @@ void gui_scene_init(gui_scene_t *self, canvas_t *canvas, stopwatch_t *clk) {
     self->bounds = rect_to_bounds(&canvas->surface->rect);
     self->is_valid = false;
 
-    container_params_t params = container_params_def;
-    params.base.scene = self;
-    params.base.name = "scene_root";
+    container_params_t params = CONTAINER_PARAMS(.base.scene = self, .base.name = "scene_root");
     nullable16_set(&params.base.style.width, rect_width(&canvas->surface->rect));
     nullable16_set(&params.base.style.height, rect_height(&canvas->surface->rect));
     // params.base.style.bounds.size.width = rect_width(&canvas->surface->rect);
