@@ -8,7 +8,41 @@
 #define ARRAYLIST_ITEM_SIZE sizeof(container_item_t)
 
 
-arraylist_t *arraylist_create(arraylist_create_args_t *args) {
+static void *__arraylist_iterator_next(iterator_t *itr) {
+    // Loop til we've hit end of entries array.
+    arraylist_t *self = itr->container;
+    index_t i = (index_t)itr->state;
+
+    if (itr->dir == ITERATOR_DIR_FORWARD) {
+        if (i < self->count) {
+            itr->state = (ptr_t)(i + 1);
+            return self->base.items[i].value;
+        }
+    } else if (itr->dir == ITERATOR_DIR_REVERSE) {
+        if (i >= 0) {
+            itr->state = (ptr_t)(i - 1);
+            return self->base.items[i].value;
+        }
+    } else {
+        error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
+    }
+    return iterator_end(itr);
+}
+
+static code_t __arraylist_get_iterator(container_t *container, iterator_t *itr, iterator_dir_t dir) {
+    arraylist_t *self = itr->container;
+    iterator_init(itr, container->impl, __arraylist_iterator_next, dir);
+    if (dir == ITERATOR_DIR_FORWARD) {
+        itr->state = (ptr_t)0;
+    } else if (dir == ITERATOR_DIR_REVERSE) {
+        itr->state = (ptr_t)(self->count - 1);
+    } else {
+        return error(CODE_INVALID_ARGS, "unsupported iterator direction %d", dir);
+    }
+    return CODE_SUCCESS;
+}
+
+arraylist_t *arraylist_create(arraylist_config_t *args) {
     if (args->mem == NULL) {
         args->mem = mem;
     }
@@ -24,10 +58,10 @@ arraylist_t *arraylist_create(arraylist_create_args_t *args) {
     return self;
 }
 
-code_t arraylist_init(arraylist_t *self, arraylist_create_args_t *args) {
+code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
     self->datatype = args->item_type.datatype;
 
-    container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
+    container_config_t base_args = CONTAINER_CONFIG();
     memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.init_capacity = maxu32(args->init_capacity, MIN_ARRAYLIST_CAPACITY);
     base_args.item_type = args->item_type;
@@ -37,6 +71,8 @@ code_t arraylist_init(arraylist_t *self, arraylist_create_args_t *args) {
     base_args.mem = args->mem;
     base_args.container_type = CONTAINER_TYPE_ARRAYLIST;
     base_args.log_config = args->log_config;
+    base_args.impl = self;
+    base_args.get_iterator = __arraylist_get_iterator;
     
     int result = container_init(&self->base, &base_args);
 
@@ -118,6 +154,18 @@ void *arraylist_remove_at(arraylist_t *self, container_size_tr index) {
     return value;
 }
 
+len_t arraylist_clear(arraylist_t *self, bool dispose_values) {
+    len_t count = self->count;
+    for (len_t i = 0; i < count; i++) {
+        if (dispose_values) {
+            self->base.mem->try_free(self->base.items[i].value);
+        }
+        container_item_reset(&self->base.items[i]);
+    }
+    self->count = 0;
+    return count;
+}
+
 void *arraylist_get(arraylist_t *self, container_size_tr index) {
     if (index >= self->count) {
         return NULL;
@@ -132,6 +180,10 @@ index_t arraylist_index_of(arraylist_t *self, void *value) {
         }
     }
     return INDEX_NOT_FOUND;
+}
+
+bool arraylist_contains(arraylist_t *self, void *value) {
+    return arraylist_index_of(self, value) != INDEX_NOT_FOUND;
 }
 
 void arraylist_foreach(arraylist_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args) {

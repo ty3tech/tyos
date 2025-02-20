@@ -146,7 +146,7 @@ code_t board_init(board_t *self, bool init_gpio) {
 
     for (i = 0; i < BOARD_DMA_CH_COUNT; i++) {
         dma_channel_t *dma = &self->dma.channels[i];
-        dma_ch_reset(dma);
+        dma_ch_init(dma);
         dma->channel = i;
         dma->ctrl = &self->dma;
     }

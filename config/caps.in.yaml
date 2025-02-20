@@ -91,7 +91,7 @@ os:
         - DISPLAYS_ST7789v2:
             - OS_IO_SPI
             - OS_IC_DISPLAYS
-        - VOLTAGE_INA219
+        - VOLTAGE_INA219:
             - OS_CORE_TIME
     io:
         - ADC

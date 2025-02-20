@@ -5,28 +5,55 @@
 #include "t3/core/containers/hashtable.h"
 #include "t3/containers/queue.h"
 #include "t3/containers/pool.h"
+#include "t3/containers/array.h"
+#include "t3/containers/sequence.h"
 
 
 #if OS_CAPS(CORE_EVENTS)
 
+typedef struct {
+    bool is_enabled;
+    bool auto_create_events;
+    hashtable_key_type_t event_id_type;
+    sequence_t *supported_events;
+    void *impl;
+} event_manager_config_t;
 
-extern event_t *event_create();
-extern event_t *event_init(event_t *self);
-extern code_t event_subscribe(event_t *event, event_handler_t callback, void *state);
-extern bool event_unsubscribe(event_t *event, event_handler_t callback);
-extern void event_emit(event_t *event, void *sender, void *args);
-extern void event_dispose(event_t **event);
+#define EVENT_MANAGER_CONFIG_DEFAULTS \
+    .is_enabled = true, \
+    .auto_create_events = true, \
+    .event_id_type = HASHTABLE_KEY_PTR, \
+    .supported_events = NULL, \
+    .impl = NULL
+
+#define EVENT_MANAGER_CONFIG(...) ((event_manager_config_t){ \
+    EVENT_MANAGER_CONFIG_DEFAULTS, \
+    __VA_ARGS__ \
+})
+
+event_t *event_create();
+event_t *event_init(event_t *self);
+code_t event_subscribe(event_t *event, event_handler_t callback, void *state);
+bool event_unsubscribe(event_t *event, event_handler_t callback);
+void event_emit(event_t *event, void *sender, void *args);
+void event_dispose(event_t **event);
 
 
-extern void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type);
-extern len_t event_manager_event_count(event_manager_t *self);
-extern len_t event_manager_subscriber_count(event_manager_t *self, void *event_id);
-extern event_t *event_manager_add_event(event_manager_t *self, void *id);
-extern code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state);
-extern bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback);
-extern void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
+code_t event_manager_init(event_manager_t *self, event_manager_config_t *config);
+len_t event_manager_event_count(event_manager_t *self);
+len_t event_manager_subscriber_count(event_manager_t *self, void *event_id);
+event_t *event_manager_add_event(event_manager_t *self, void *id);
+code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state);
+bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback);
+void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
 void event_manager_set_enabled(event_manager_t *self, bool enabled);
-extern void event_manager_dispose(event_manager_t *self);
+void event_manager_dispose(event_manager_t *self);
+code_t event_manager_add_supported_event(event_manager_t *self, void *event_id);
+code_t event_manager_remove_supported_event(event_manager_t *self, void *event_id);
+len_t event_manager_clear_supported_events(event_manager_t *self);
+code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *supported_event_ids);
+bool event_manager_is_supported(event_manager_t *self, void *event_id);
+
 
 
 typedef struct __queued_event {
@@ -40,7 +67,7 @@ typedef struct __queued_event {
 typed_queue_def(event, queued_event);
 typed_pool_def(event, queued_event);
 
-extern void *queued_event_dispose_args(event_t *event, void *sender, void *args, void *state);
+void *queued_event_dispose_args(event_t *event, void *sender, void *args, void *state);
 
 
 #endif

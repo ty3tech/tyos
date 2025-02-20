@@ -7,10 +7,53 @@
 #define POOL_ITEM_SIZE sizeof(container_item_t)
 
 
+static void *__pool_iterator_next(iterator_t *itr) {
+    // Loop til we've hit end of entries array.
+    pool_t *self = itr->container;
+    index_t i = (index_t)itr->state;
+
+    if (itr->dir == ITERATOR_DIR_FORWARD) {
+        while (i < self->count) {
+            if (pool_is_item_taken(self, self->base.items[i].value)) {
+                i++;
+            } else {
+                itr->state = (ptr_t)(i + 1);
+                return self->base.items[i].value;
+            }
+        }
+    } else if (itr->dir == ITERATOR_DIR_REVERSE) {
+        while (i >= 0) {
+            if (pool_is_item_taken(self, self->base.items[i].value)) {
+                i--;
+            } else {
+                itr->state = (ptr_t)(i - 1);
+                return self->base.items[i].value;
+            }
+        }
+    } else {
+        error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
+    }
+    return iterator_end(itr);
+}
+
+static code_t __pool_get_iterator(container_t *container, iterator_t *itr, iterator_dir_t dir) {
+    pool_t *self = container->impl;
+    iterator_init(itr, container->impl, __pool_iterator_next, dir);
+    if (dir == ITERATOR_DIR_FORWARD) {
+        itr->state = (ptr_t)0;
+    } else if (dir == ITERATOR_DIR_REVERSE) {
+        itr->state = (ptr_t)(self->base.capacity - 1);
+    } else {
+        return error(CODE_INVALID_ARGS, "unsupported iterator direction %d", dir);
+    }
+    return CODE_SUCCESS;
+}
+
+
 code_t pool_init(pool_t *self, pool_create_args_t *args) {
     args->init_capacity = maxu32(args->init_capacity, MIN_POOL_CAPACITY);
 
-    container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
+    container_config_t base_args = CONTAINER_CONFIG();
     memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
@@ -20,6 +63,8 @@ code_t pool_init(pool_t *self, pool_create_args_t *args) {
     base_args.item_size = POOL_ITEM_SIZE;
     base_args.mem = args->mem;
     base_args.log_config = args->log_config;
+    base_args.impl = self;
+    base_args.get_iterator = __pool_get_iterator;
     
     int result = container_init(&self->base, &base_args);
     self->count = args->init_capacity;
@@ -40,6 +85,24 @@ void pool_reset(pool_t *self) {
         container_item_t *item = &self->base.items[i];
         container_item_reset(item);
     }
+}
+
+bool pool_is_empty(pool_t *self) {
+    return self->count == self->base.capacity;
+}
+
+bool pool_is_full(pool_t *self) {
+    return self->count == 0;
+}
+
+bool pool_is_item_taken(pool_t *self, void *item) {
+    for (container_size_tr i = 0; i < self->base.capacity; i++) {
+        container_item_t *pool_item = &self->base.items[i];
+        if (pool_item->value == item) {
+            return has_flags(pool_item->flags, POOL_ITEM_FLAG_ALLOCD);
+        }
+    }
+    return false;
 }
 
 void *pool_take(pool_t *self) {

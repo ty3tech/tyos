@@ -7,6 +7,9 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 
 #include "t3/lib/spectrum/trans.h"
 
+
+#if OS_CAPS(CORE_STFT)
+
 void free_trans(struct trans *trans)
 {
 	trans->free(trans);
@@ -22,3 +25,4 @@ void get_trans(struct trans *trans, fft_output_t *out)
 	trans->get(trans, out);
 }
 
+#endif

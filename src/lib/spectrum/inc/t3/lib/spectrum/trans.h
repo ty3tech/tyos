@@ -11,6 +11,8 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 
 #include "t3/shared/fft.h"
 
+#if OS_CAPS(CORE_STFT)
+
 struct trans {
 	void (*free)(struct trans *);
 	void (*slide)(struct trans *, fft_real_t *, int);
@@ -26,3 +28,4 @@ struct trans *create_cqt(int, fft_real_t, fft_real_t, fft_real_t);
 
 #endif
 
+#endif

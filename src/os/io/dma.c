@@ -99,7 +99,7 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
     return CODE_SUCCESS;
 }
 
-void dma_ch_reset(dma_channel_t *self) {
+void dma_ch_init(dma_channel_t *self) {
     self->channel = INVALID_INST_NUM;
 
     __dma_periph_reset(&self->src);
@@ -111,9 +111,11 @@ void dma_ch_reset(dma_channel_t *self) {
     self->len = 0;
     self->impl = NULL;
     self->irq = NULL;
+
+    event_init(&self->on_finished);
 }
 
-code_t dma_ch_init(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
+code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
     dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len) {
     self->src.type = src_type;
     self->dst.type = dst_type;
@@ -158,7 +160,12 @@ bool dma_ch_busy(dma_channel_t *self) {
     return hal_dma_is_ch_busy(self);
 }
 
-#if OS_CAPS(IO_IRQ)
+#if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
+static __dma_irq_handler(event_t *event, void *sender, void *args, void *state) {
+    dma_channel_t *self = (dma_channel_t*)state;
+    event_emit(&self->on_finished, self, NULL);
+}
+
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
     if (enabled && self->irq != NULL) {
         // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
@@ -173,6 +180,8 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
 
     if (result == CODE_SUCCESS) {
         self->irq = board_get_irq(self->ctrl->board, irq_inst);
+        event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
+        event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
     }
 
     return result;

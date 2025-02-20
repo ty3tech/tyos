@@ -250,7 +250,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
 #endif
 
     bitdepth_t depth = color_mode_bitdepth(color_mode);
-    dim_t total_px = width * height;
+    len_t total_px = width * height;
     len_t buf_len;
 
     if (depth < 8) {
@@ -399,14 +399,14 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool au
     }
 
     // TODO: DMA_WORD_SIZE?
-    try_fail(dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
+    try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size));
 
         
     self->auto_update_dma = auto_update;
 
+    event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);
     dma_ch_irq_set_enabled(self->dma, true);
-    event_manager_subscribe(&self->dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, self);
 
     return result;
 }
@@ -446,7 +446,7 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool au
 //     }
 
 //     // TODO: DMA_WORD_SIZE?
-//     try_fail(dma_ch_init(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
+//     try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
 //         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size));
 //     __frame_buf_set_dma(self, self->dma, auto_update);
 
@@ -521,6 +521,8 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
         }
 #endif
 #if OS_CAPS(IO_DMA)
+    } else {
+        return error(result, "failed to set address window");
     }
 
     return result;

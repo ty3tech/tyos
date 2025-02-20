@@ -35,8 +35,8 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     len_t mem_start = mem->stats.total.available;
     cr_begin();
 
-    arraylist_init(&test->errors, &ARRAYLIST_CREATE_ARGS_DEF());
-    arraylist_init(&test->warnings, &ARRAYLIST_CREATE_ARGS_DEF());
+    arraylist_init(&test->errors, &ARRAYLIST_CONFIG());
+    arraylist_init(&test->warnings, &ARRAYLIST_CONFIG());
 
     log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
     log_config.panic_on_fatal = false;

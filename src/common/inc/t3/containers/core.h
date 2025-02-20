@@ -58,6 +58,11 @@ typedef enum {
     CONTAINER_TYPE_CUSTOM
 } container_type_t;
 
+typedef enum {
+    ITERATOR_DIR_FORWARD,
+    ITERATOR_DIR_REVERSE,
+} iterator_dir_t;
+
 typedef struct __iterator iterator_t;
 
 typedef void *(*iterate_func_t)(iterator_t *self);
@@ -66,6 +71,7 @@ typedef struct __iterator {
     void *current;
     void *container;
     void *state;
+    iterator_dir_t dir;
     iterate_func_t next;
 } iterator_t;
 
@@ -88,6 +94,7 @@ typedef struct __container {
     id16_t id;
     container_flags_tr flags;
     container_size_tr capacity;
+    container_type_t container_type;
     struct __container_item *items;
     container_item_type_t item_type;  
     mlen_t item_size;
@@ -95,6 +102,8 @@ typedef struct __container {
     idgen_t idgen;
     container_state_t *state;
     component_log_t *log;
+    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
+    impl_t impl;
 } container_t;
 
 // TODO: lowest level list item that can be reused and expanded in other list types?
@@ -115,11 +124,29 @@ typedef struct {
     bool auto_expand;
     const allocator_t *mem;
     log_config_t *log_config;
-} container_create_args_t;
+    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
+    impl_t impl;
+} container_config_t;
 
-#define CONTAINER_CREATE_ARGS_DEF() {{0}, {0}, {0}, 0, CONTAINER_TYPE_UNKNOWN, 0, false, mem, NULL}
+#define CONTAINER_CONFIG_DEFAULT() \
+    .debug_name = {0}, \
+    .item_type = {DATATYPE_UNKNOWN, 0}, \
+    .item_init = {0}, \
+    .init_capacity = 0, \
+    .container_type = CONTAINER_TYPE_UNKNOWN, \
+    .item_size = 0, \
+    .auto_expand = false, \
+    .mem = mem, \
+    .log_config = NULL, \
+    .get_iterator = NULL, \
+    .impl = NULL
 
-extern int container_init(container_t *self, container_create_args_t *args);
+#define CONTAINER_CONFIG(...) ((container_config_t){ \
+    CONTAINER_CONFIG_DEFAULT(), \
+    __VA_ARGS__ \
+})
+
+extern int container_init(container_t *self, container_config_t *args);
 // TODO: hide thee funcions? they should only be used on init?
 // int container_init_values(container_t *self, container_item_init_t *item_init);
 // int container_prealloc_values(container_t *self, bool overwrite_existing);
@@ -132,7 +159,7 @@ extern code_t container_resize(container_t *self, container_size_tr new_capacity
 extern void container_dispose(container_t *self);
 
 
-extern void iterator_init(iterator_t *self, void *container, iterate_func_t next);
+extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_dir_t dir);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);
 

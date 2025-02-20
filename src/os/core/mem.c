@@ -7,7 +7,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 23660
+#define __STATIC_MEM_ALLOCD 22524
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 
@@ -237,7 +237,7 @@ static void *__os_alloc0(len_t size) {
 
 #if TRACK_ALLOCS
 array_t *mem_get_allocs() {
-    array_create_args_t args = ARRAY_CREATE_ARGS_DEF();
+    array_config_t args = ARRAY_CONFIG();
     debug_name_set(&args, "allocs");
     args.item_type.datatype = DATATYPE_PTR;
     args.capacity = hashtable_get_count(&__allocs);
@@ -260,7 +260,7 @@ array_t *mem_get_allocs() {
 }
 
 alloc_comparison_t *mem_compare_allocs(array_t *prev_allocs) {
-    arraylist_create_args_t args = ARRAYLIST_CREATE_ARGS_DEF();
+    arraylist_config_t args = ARRAYLIST_CONFIG();
     args.item_type.datatype = DATATYPE_PTR;
     alloc_comparison_t *out_comparison = mem->alloc0(sizeof(alloc_comparison_t));
     out_comparison->added = arraylist_create(&args);

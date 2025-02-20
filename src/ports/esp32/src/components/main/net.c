@@ -563,7 +563,7 @@ static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, voi
             hal_if_not_try(esp_wifi_scan_get_ap_records(&count, esp_ap_records)) {
                 return NULL;
             }
-            array_create_args_t args = ARRAY_CREATE_ARGS_DEF();
+            array_config_t args = ARRAY_CONFIG();
             debug_name_set(&args, "wifi_ap_results");
             args.capacity = count;
             args.item_type.datatype = DATATYPE_OBJECT;

@@ -12,6 +12,8 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #include "t3/lib/spectrum/pcm.h"
 #include "t3/lib/spectrum/trans.h"
 
+#if OS_CAPS(CORE_STFT)
+
 #define BINS (512)
 #define STEP (64)
 static int pause;
@@ -207,3 +209,4 @@ int main(int argc, char **argv)
 	return 0;
 }
 
+#endif

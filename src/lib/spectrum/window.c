@@ -9,6 +9,9 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #include <math.h>
 #include "t3/lib/spectrum/window.h"
 
+
+#if OS_CAPS(CORE_STFT)
+
 fft_real_t sinc(fft_real_t x)
 {
 	return 0 == x ? 1.0 : sinf(M_PI * x) / (M_PI * x);
@@ -57,3 +60,4 @@ fft_real_t kaiser(fft_real_t n, fft_real_t N, fft_real_t a)
 	return i0f(M_PI * a * sqrtf(1.0 - powf((2.0 * n) / (N - 1.0) - 1.0, 2.0))) / i0f(M_PI * a);
 }
 
+#endif

@@ -12,6 +12,8 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #include "window.h"
 #include "trans.h"
 
+#if OS_CAPS(CORE_STFT)
+
 struct cqt {
 	struct trans base;
 	double *in;
@@ -146,3 +148,4 @@ struct trans *create_cqt(int bins, double rate, double f_min, double f_max)
 	return (struct trans *)&(cqt->base);
 }
 
+#endif

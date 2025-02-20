@@ -164,7 +164,7 @@ static int __startup_task_count = 0;
 void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
     if (__startup_tasks == NULL) {
         __startup_tasks = alloc_std.alloc(sizeof(linklist_t));
-        linklist_create_args_t args = LINKLIST_CREATE_ARGS_DEF();
+        linklist_config_t args = LINKLIST_CONFIG();
         debug_name_set(&args, "startup_tasks");
         args.init_capacity = 16;
         args.mem = &alloc_std;

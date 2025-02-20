@@ -4,7 +4,41 @@
 #define ARRAYLIST_ITEM_SIZE sizeof(container_item_t)
 
 
-array_t *array_create(array_create_args_t *args) {
+static void *__array_iterator_next(iterator_t *itr) {
+    // Loop til we've hit end of entries array.
+    array_t *self = itr->container;
+    index_t i = (index_t)itr->state;
+
+    if (itr->dir == ITERATOR_DIR_FORWARD) {
+        if (i < self->count) {
+            itr->state = (ptr_t)(i + 1);
+            return self->base.items[i].value;
+        }
+    } else if (itr->dir == ITERATOR_DIR_REVERSE) {
+        if (i >= 0) {
+            itr->state = (ptr_t)(i - 1);
+            return self->base.items[i].value;
+        }
+    } else {
+        error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
+    }
+    return iterator_end(itr);
+}
+
+static code_t __array_get_iterator(container_t *container, iterator_t *itr, iterator_dir_t dir) {
+    array_t *self = container->impl;
+    iterator_init(itr, container->impl, __array_iterator_next, dir);
+    if (dir == ITERATOR_DIR_FORWARD) {
+        itr->state = (ptr_t)0;
+    } else if (dir == ITERATOR_DIR_REVERSE) {
+        itr->state = (ptr_t)(self->count - 1);
+    } else {
+        return error(CODE_INVALID_ARGS, "unsupported iterator direction %d", dir);
+    }
+    return CODE_SUCCESS;
+}
+
+array_t *array_create(array_config_t *args) {
     if (args->mem == NULL) {
         args->mem = mem;
     }
@@ -16,10 +50,10 @@ array_t *array_create(array_create_args_t *args) {
     return array;
 }
 
-code_t array_init(array_t *self, array_create_args_t *args) {
+code_t array_init(array_t *self, array_config_t *args) {
     self->item_type = args->item_type;
 
-    container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
+    container_config_t base_args = CONTAINER_CONFIG();
     memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
@@ -29,6 +63,8 @@ code_t array_init(array_t *self, array_create_args_t *args) {
     base_args.auto_expand = false;
     base_args.mem = args->mem;
     base_args.log_config = args->log_config;
+    base_args.impl = self;
+    base_args.get_iterator = __array_get_iterator;
 
     int result = container_init(&self->base, &base_args);
     // TODO: does count reflect the capacity of the array? or the number if items that have been set??
@@ -105,8 +141,8 @@ void array_foreach(array_t *self, void (*callback)(void *_value, index_t _index,
     }
 }
 
-
 void array_dispose(array_t *self) {
     container_dispose(&self->base);
     self->count = 0;
 }
+

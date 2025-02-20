@@ -75,7 +75,7 @@ static code_t __spectrum_analyzer_init(proc_t *proc) {
     debug("initializing dma channel");
     dma->src.auto_increment = false;
     dma->dst.auto_increment = true;
-    if (!try_catch(__exception, dma_ch_init(dma, DMA_PERIPH_ADC, &sys.board->adc[0].channel,
+    if (!try_catch(__exception, dma_ch_activate(dma, DMA_PERIPH_ADC, &sys.board->adc[0].channel,
         DMA_PERIPH_RAM, &cap_buf, DMA_WORD_SIZE_8, FFT_SAMPLE_SIZE, NULL)))
     {
         return CODE_INIT_FAIL;

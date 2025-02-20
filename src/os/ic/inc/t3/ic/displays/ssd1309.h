@@ -96,7 +96,7 @@ static const byte_t __ssd1309_set_addr_win_seq[] = {
 };
 
 display_driver_t display_driver_ssd1309 = {
-    debug_name_init("ssd1309_driver")
+    debug_name_init("ssd1309_driver"),
     .width = SSD1309_DRIVER_WIDTH,
     .height = SSD1309_DRIVER_HEIGHT,
     .max_speed_hz = FREQ_MHZ(4),

@@ -77,8 +77,22 @@ static code_t __display_reset(display_t *self) {
 }
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
-static code_t __display_create_frame_buf(frame_buf_t *frame_buf, display_t *display, frame_buf_config_t *config) {
+static code_t __display_init_frame_buf(display_t *display, frame_buf_t *frame_buf, frame_buf_config_t *config) {
     return frame_buf_from_display(frame_buf, display, config);
+}
+
+static frame_buf_t *__display_create_frame_buf(display_t *display, frame_buf_config_t *config) {
+    frame_buf_t *frame_buf = mem->alloc(sizeof(frame_buf_t));
+    if (frame_buf == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to alloc frame_buf_t");
+        return NULL;
+    }
+    if_not_try(frame_buf_from_display(frame_buf, display, config)) {
+        mem->free(frame_buf);
+        error(CODE_ERROR, "failed to init frame_buf_t");
+        return NULL;
+    }
+    return frame_buf;
 }
 #endif
 
@@ -138,6 +152,7 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     self->create_frame_buf = __display_create_frame_buf;
+    self->init_frame_buf = __display_init_frame_buf;
 #endif
     self->set_addr_win = __display_set_addr_win;
     self->reset = __display_reset;
@@ -162,6 +177,9 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
 
     if (params->create_frame_buf != NULL) {
         self->create_frame_buf = params->create_frame_buf;
+    }
+    if (params->init_frame_buf != NULL) {
+        self->init_frame_buf = params->init_frame_buf;
     }
     if (params->set_rotation != NULL) {
         self->can_rotate = __display_caps_true;

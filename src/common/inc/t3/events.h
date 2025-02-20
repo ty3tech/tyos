@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3_common.h"
+#include "t3/containers/arraylist.h"
 #include "t3/containers/hashtable.h"
 
 
@@ -52,6 +53,8 @@ typedef struct __event_manager {
     bool auto_create;
     bool is_enabled;
     void *impl;
+    arraylist_t supported_events;
 } event_manager_t;
+
 
 #endif

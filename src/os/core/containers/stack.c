@@ -10,7 +10,7 @@
 #define CONTAINER_LOG self->base.base.log
 
 code_t stack_init(stack_t *self, stack_create_args_t *args) {
-    linklist_create_args_t base_args = LINKLIST_CREATE_ARGS_DEF();
+    linklist_config_t base_args = LINKLIST_CONFIG();
     memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.auto_expand = args->auto_expand;
     base_args.init_capacity = maxu32(args->init_capacity, STACK_MIN_CAPACITY);

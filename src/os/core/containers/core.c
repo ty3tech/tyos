@@ -28,56 +28,62 @@ static int container_prealloc_values(container_t *self, bool overwrite_existing)
 static int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
 
 
-int container_init(container_t *self, container_create_args_t *args) {
+int container_init(container_t *self, container_config_t *config) {
+    if (config == NULL) {
+        config = &CONTAINER_CONFIG();
+    }
+    
     self->id = idgen_next(&__container_ids);
+    self->impl = config->impl;
 
     // TODO: allow custom container type id's? right now we only infer the debug_name from it...
-    // if (args->container_type > CONTAINER_TYPE_CUSTOM) {
-    //     args->container_type = CONTAINER_TYPE_CUSTOM;
+    // if (config->container_type > CONTAINER_TYPE_CUSTOM) {
+    //     config->container_type = CONTAINER_TYPE_CUSTOM;
     // }
 
-    char *container_type_str = __container_types[args->container_type >= 
-            CONTAINER_TYPE_CUSTOM ? CONTAINER_TYPE_CUSTOM : args->container_type];
+    char *container_type_str = __container_types[config->container_type >= 
+            CONTAINER_TYPE_CUSTOM ? CONTAINER_TYPE_CUSTOM : config->container_type];
 
-    if (strnlen(args->debug_name, sizeof(args->debug_name)) > 0) {
-        debug_name_set(self, args->debug_name);
+    if (strnlen(config->debug_name, sizeof(config->debug_name)) > 0) {
+        debug_name_set(self, config->debug_name);
     } else {
         // generate a name based on the container type and id
         void *name_end = memccpy(self->debug_name, container_type_str, 0, sizeof(self->debug_name));
         itoa(self->id, name_end - 1, 10);
     }
-    self->item_size = args->item_size;
-    self->item_type = args->item_type;
+    self->item_size = config->item_size;
+    self->item_type = config->item_type;
+    self->container_type = config->container_type;
     self->capacity = 0;
     self->flags = 0;
     self->items = NULL;
     idgen_init(&self->idgen, 1);
-    self->mem = args->mem == NULL ? mem : args->mem;
-    set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, args->auto_expand);
-    
+    self->mem = config->mem == NULL ? mem : config->mem;
+    set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, config->auto_expand);
+    self->get_iterator = config->get_iterator;
 
-    if (args->log_config != NULL) {
+    if (config->log_config != NULL) {
         // TODO: use container type name for tag?
-        args->log_config->tag = container_type_str;
-        self->log = component_log_create(self, self->debug_name, args->log_config);
+        config->log_config->tag = container_type_str;
+        self->log = component_log_create(self, self->debug_name, config->log_config);
     } else {
         self->log = NULL;
     }
 
-    if (args->init_capacity > 0) {
-        try_fail(container_resize(self, args->init_capacity));
+    if (config->init_capacity > 0) {
+        try_fail(container_resize(self, config->init_capacity));
 
-        if (args->item_init.values != NULL || args->item_init.prealloc) {
-            int count = container_init_values(self, &args->item_init);
-            if (count < args->init_capacity) {
+        if (config->item_init.values != NULL || config->item_init.prealloc) {
+            int count = container_init_values(self, &config->item_init);
+            if (count < config->init_capacity) {
                 return container_error(CODE_INIT_FAIL, "failed to fully init container values, init %u/%u", 
-                    count, args->init_capacity);
+                    count, config->init_capacity);
             } else if (count < self->capacity) {
                 container_warn("failed to init all values, only %i/%i", count, self->capacity);
             }
             return count;
         }
-    } else if (args->item_init.values != NULL || args->item_init.prealloc) {
+    } else if (config->item_init.values != NULL || config->item_init.prealloc) {
         // TODO: should this just be an error? allow 0 length arrays?
         container_warn("array_init: init_capacity must be > 0 when item_init.values or prealloc is provided");
         // result = error(CODE_INVALID_ARGS, "array_init: capacity must be > 0 when item_init.values or prealloc is provided");
@@ -300,8 +306,9 @@ void container_dispose(container_t *self) {
 
 static ptr_t __iterator_end_token;
 
-void iterator_init(iterator_t *self, void *container, iterate_func_t next) {
+void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_dir_t dir) {
     self->container = container;
+    self->dir = dir;
     self->current = NULL;
     self->state = __iterator_end_token;
     self->next = next;

@@ -39,7 +39,10 @@ extern void pool_reset(pool_t *self);
 extern void *pool_take(pool_t *self);
 extern bool pool_return(pool_t *self, void *value);
 int pool_prealloc_all(pool_t *self, len_t item_size);
-int pool_prealloc(pool_t *self, len_t item_size, len_t item_count);
+int pool_prealloc(pool_t *self, len_t item_size, len_t item_count); 
+bool pool_is_empty(pool_t *self);
+bool pool_is_full(pool_t *self);
+bool pool_is_item_taken(pool_t *self, void *item);
 
 
 #define typed_pool_def(_name, _type) \
@@ -49,6 +52,9 @@ _type##_t *_name##_pool_take(pool_t *self); \
 bool _name##_pool_return(pool_t *self, _type##_t *value); \
 int _name##_pool_prealloc_all(pool_t *self); \
 int _name##_pool_prealloc(pool_t *self, len_t item_count); \
+bool _name##_pool_is_empty(pool_t *self); \
+bool _name##_pool_is_full(pool_t *self); \
+bool _name##_pool_is_item_taken(pool_t *self, void *item);
 
 #define typed_pool_impl(_name, _type) \
 code_t _name##_pool_init(pool_t *self, pool_create_args_t *args) { \
@@ -65,5 +71,19 @@ _type##_t *_name##_pool_take(pool_t *self) { \
 bool _name##_pool_return(pool_t *self, _type##_t *value) { \
     return pool_return(self, value); \
 } \
-
+int _name##_pool_prealloc_all(pool_t *self) { \
+    return pool_prealloc_all(self, sizeof(_type##_t)); \
+} \
+int _name##_pool_prealloc(pool_t *self, len_t item_count) { \
+    return pool_prealloc(self, sizeof(_type##_t), item_count); \
+} \
+bool _name##_pool_is_empty(pool_t *self) { \
+    return pool_is_empty(self); \
+} \
+bool _name##_pool_is_full(pool_t *self) { \
+    return pool_is_full(self); \
+} \
+bool _name##_pool_is_item_taken(pool_t *self, void *item) { \
+    return pool_is_item_taken(self, item); \
+} 
 

@@ -42,13 +42,26 @@ typedef struct {
     linklist_type_t type;
     const allocator_t *mem;
     log_config_t *log_config;
-} linklist_create_args_t;
+    impl_t impl;
+} linklist_config_t;
 
-#define LINKLIST_CREATE_ARGS_DEF() {{0}, 0, true, LINKLIST_TYPE_NORMAL, mem, NULL}
+#define LINKLIST_CONFIG_DEFAULT \
+    .debug_name = {0}, \
+    .init_capacity = 0, \
+    .auto_expand = true, \
+    .type = LINKLIST_TYPE_NORMAL, \
+    .mem = mem, \
+    .log_config = NULL, \
+    .impl = NULL
+
+#define LINKLIST_CONFIG(...) ((linklist_config_t){ \
+    LINKLIST_CONFIG_DEFAULT, \
+    __VA_ARGS__ \
+})
 
 
-extern linklist_t *linklist_create(linklist_create_args_t *args);
-extern code_t linklist_init(linklist_t *list, linklist_create_args_t *args);
+extern linklist_t *linklist_create(linklist_config_t *args);
+extern code_t linklist_init(linklist_t *list, linklist_config_t *args);
 extern bool linklist_contains_value(linklist_t *list, void *value);
 extern container_size_tr linklist_remove_all(linklist_t *list, void *value);
 extern code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);

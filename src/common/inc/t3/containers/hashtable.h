@@ -73,6 +73,7 @@ typedef struct __hashtable {
 } hashtable_t;
 
 
+datatype_t hashtable_key_to_datatype(hashtable_key_type_t key_type);
 // Return new hash table iterator (for use with ht_next).
 
 

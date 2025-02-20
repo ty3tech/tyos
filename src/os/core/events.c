@@ -2,6 +2,8 @@
 #include "t3/core/events.h"
 #include "t3/core/log.h"
 #include "t3/core/containers/hashtable.h"
+#include "t3/containers/sequence.h"
+
 
 #if OS_CAPS(CORE_EVENTS)
 
@@ -134,53 +136,116 @@ bool __event_manager_is_initialized(event_manager_t *self) {
     return hashtable_is_initialized(&self->events);
 }
 
-void event_manager_init(event_manager_t *self, hashtable_key_type_t key_type) {
-    __event_manager_init_hash(self, key_type);
+code_t event_manager_init(event_manager_t *self, event_manager_config_t *config) {
+    if (config == NULL) {
+        config = &EVENT_MANAGER_CONFIG();
+    }
+    __event_manager_init_hash(self, config->event_id_type);
     self->count = 0;
-    self->auto_create = true;
-    self->is_enabled = true;
-    self->impl = NULL;
+    self->auto_create = config->auto_create_events;
+    self->is_enabled = config->is_enabled;
+    self->impl = config->impl;
+
+    arraylist_config_t arr_cfg = ARRAYLIST_CONFIG();
+    arr_cfg.init_capacity = config->supported_events != NULL ? config->supported_events->count : 4;
+    arr_cfg.item_type.datatype = hashtable_key_to_datatype(config->event_id_type);
+    arraylist_init(&self->supported_events, &arr_cfg);
+
+    if (config->supported_events != NULL) {
+        event_manager_set_supported_events(self, config->supported_events);
+    }
 }
 
-event_t *event_manager_add_event(event_manager_t *self, void *id) {
+code_t event_manager_add_supported_event(event_manager_t *self, void *event_id) {
+    return arraylist_add(&self->supported_events, event_id);
+}
+
+code_t event_manager_remove_supported_event(event_manager_t *self, void *event_id) {
+    return arraylist_remove(&self->supported_events, event_id);
+}
+
+len_t event_manager_clear_supported_events(event_manager_t *self) {
+    return arraylist_clear(&self->supported_events, false);
+}
+
+code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *supported_event_ids) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(supported_event_ids != NULL, CODE_NULL_REF);
+
+    event_manager_clear_supported_events(self);
+    
+    for (int i = 0; i < supported_event_ids->count; i++) {
+        arraylist_add(&self->supported_events, supported_event_ids->items[i]);
+    }
+
+    iterator_t it;
+    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_DIR_REVERSE));
+    while (iterator_next(&it)) {
+        hashtable_entry *entry = (hashtable_entry*)it.current;
+        event_t *event = (event_t*)entry->value;
+        if (!arraylist_contains(&self->supported_events, entry->key)) {
+            event_dispose(&event);
+            hashtable_remove(&self->events, entry->key);
+        }
+    }
+}
+
+bool event_manager_is_supported(event_manager_t *self, void *event_id) {
+    if (self->supported_events.count > 0) {
+        return arraylist_contains(&self->supported_events, event_id);
+    } else {
+        if (self->auto_create) {
+            return true;
+        } else {
+            return hashtable_contains_key(&self->events, event_id);
+        }
+    }
+}
+
+event_t *event_manager_add_event(event_manager_t *self, void *event_id) {
     if (!__event_manager_is_initialized(self)) {
         error(CODE_NULL_REF, "event_manager uninitialized");
         return NULL;
     }
     event_t *event = event_create();
-    if (hashtable_insert(&self->events, id, event) == CODE_SUCCESS) {
+    if (hashtable_insert(&self->events, event_id, event) == CODE_SUCCESS) {
         self->count++;
         return event;
     } else {
         mem->free(event);
-        error(CODE_KEY_EXISTS, "event_manager_add_event failed to add event for id %p", id);
+        error(CODE_KEY_EXISTS, "event_manager_add_event failed to add event for id %p", event_id);
         return NULL;
     }
 }
 
-code_t event_manager_remove_event(event_manager_t *self, void *id) {
+code_t event_manager_remove_event(event_manager_t *self, void *event_id) {
     if (!__event_manager_is_initialized(self)) {
         return error(CODE_NULL_REF, "event_manager uninitialized");
     }
-    if (hashtable_remove(&self->events, id) == CODE_SUCCESS) {
+    if (hashtable_remove(&self->events, event_id) == CODE_SUCCESS) {
         self->count--;
         return CODE_SUCCESS;
     } else {
-        return error(CODE_KEY_NOT_FOUND, "event_manager_remove_event failed to find event for id %p", id);
+        return error(CODE_KEY_NOT_FOUND, "event_manager_remove_event failed to find event for id %p", event_id);
     }
 }
 
-code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t callback, void *state) {
+code_t event_manager_subscribe(event_manager_t *self, void *event_id, event_handler_t callback, void *state) {
     event_t *event = NULL;
-    if (!hashtable_try_get(&self->events, id, (void**)&event)) {
+    if (!hashtable_try_get(&self->events, event_id, (void**)&event)) {
         if (self->auto_create) {
-            event = event_manager_add_event(self, id);
+            if (self->supported_events.count > 0) {
+                if (!arraylist_contains(&self->supported_events, event_id)) {
+                    return error(CODE_INVALID_STATE, "event_manager_subscribe event id %p not supported", event_id);
+                }
+            }
+            event = event_manager_add_event(self, event_id);
         }
     }
     if (event != NULL) {
         return event_subscribe(event, callback, state);
     } else {
-        return error(CODE_KEY_NOT_FOUND, "event_manager_subscribe failed to find event for id %p", id);
+        return error(CODE_KEY_NOT_FOUND, "event_manager_subscribe failed to find event for id %p", event_id);
     }
 }
 
@@ -193,12 +258,15 @@ bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t 
     }
 }
 
-void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args) {
+void event_manager_emit(event_manager_t *self, void *event_id, void *sender, void *args) {
     if (!self->is_enabled) {
+        return;
+    } else if (!event_manager_is_supported(self, event_id)) {
+        error(CODE_INVALID_STATE, "event_manager_emit event id %p not supported", event_id);
         return;
     }
 
-    event_t *event = hashtable_get(&self->events, id);
+    event_t *event = hashtable_get(&self->events, event_id);
     if (event != NULL) {
         event_emit(event, sender, args);
     }

@@ -71,7 +71,7 @@ code_t spi_bus_init(spi_bus_t *self, inst_num_t inst_num) {
     self->master.device = NULL;
     debug_name_setf(&self->master, "spi%i_master", inst_num);
 
-    arraylist_create_args_t cfg = ARRAYLIST_CREATE_ARGS_DEF();
+    arraylist_config_t cfg = ARRAYLIST_CONFIG();
     debug_name_setf(&cfg, "spi%i_slaves", inst_num);
     cfg.item_type.size_hint = sizeof(spi_slave_t);
     cfg.item_type.datatype = DATATYPE_OBJECT;

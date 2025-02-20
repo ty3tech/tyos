@@ -13,51 +13,51 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #include "t3/lib/spectrum/alsa.h"
 #include "t3/lib/spectrum/wav.h"
 
-void close_pcm(struct pcm *pcm)
-{
-	pcm->close(pcm);
-}
+// void close_pcm(struct pcm *pcm)
+// {
+// 	pcm->close(pcm);
+// }
 
-void info_pcm(struct pcm *pcm)
-{
-	pcm->info(pcm);
-}
+// void info_pcm(struct pcm *pcm)
+// {
+// 	pcm->info(pcm);
+// }
 
-int rate_pcm(struct pcm *pcm)
-{
-	return pcm->rate(pcm);
-}
+// int rate_pcm(struct pcm *pcm)
+// {
+// 	return pcm->rate(pcm);
+// }
 
-int channels_pcm(struct pcm *pcm)
-{
-	return pcm->channels(pcm);
-}
+// int channels_pcm(struct pcm *pcm)
+// {
+// 	return pcm->channels(pcm);
+// }
 
-int read_pcm(struct pcm *pcm, short *buff, int frames)
-{
-	return pcm->rw(pcm, buff, frames);
-}
+// int read_pcm(struct pcm *pcm, short *buff, int frames)
+// {
+// 	return pcm->rw(pcm, buff, frames);
+// }
 
-int write_pcm(struct pcm *pcm, short *buff, int frames)
-{
-	return pcm->rw(pcm, buff, frames);
-}
+// int write_pcm(struct pcm *pcm, short *buff, int frames)
+// {
+// 	return pcm->rw(pcm, buff, frames);
+// }
 
-int open_pcm_read(struct pcm **p, char *name)
-{
-	if (strstr(name, "plughw:") == name || strstr(name, "hw:") == name || strstr(name, "default") == name)
-		return open_alsa_read(p, name);
-	if (strstr(name, ".wav") == (name + (strlen(name) - strlen(".wav"))))
-		return open_wav_read(p, name);
-	return 0;
-}
+// int open_pcm_read(struct pcm **p, char *name)
+// {
+// 	if (strstr(name, "plughw:") == name || strstr(name, "hw:") == name || strstr(name, "default") == name)
+// 		return open_alsa_read(p, name);
+// 	if (strstr(name, ".wav") == (name + (strlen(name) - strlen(".wav"))))
+// 		return open_wav_read(p, name);
+// 	return 0;
+// }
 
-int open_pcm_write(struct pcm **p, char *name, int rate, int channels, double seconds)
-{
-	if (strstr(name, "plughw:") == name || strstr(name, "hw:") == name || strstr(name, "default") == name)
-		return open_alsa_write(p, name, rate, channels, seconds);
-	if (strstr(name, ".wav") == (name + (strlen(name) - strlen(".wav"))))
-		return open_wav_write(p, name, rate, channels, seconds);
-	return 0;
-}
+// int open_pcm_write(struct pcm **p, char *name, int rate, int channels, double seconds)
+// {
+// 	if (strstr(name, "plughw:") == name || strstr(name, "hw:") == name || strstr(name, "default") == name)
+// 		return open_alsa_write(p, name, rate, channels, seconds);
+// 	if (strstr(name, ".wav") == (name + (strlen(name) - strlen(".wav"))))
+// 		return open_wav_write(p, name, rate, channels, seconds);
+// 	return 0;
+// }
 

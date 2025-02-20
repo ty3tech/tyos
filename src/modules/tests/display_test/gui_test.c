@@ -68,7 +68,7 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
     gui_scene_add_element(&scene, &tile->base.base);
     *bottom = rrect->rect.br.y;
 
-    label_params_t label_params = label_params_def;
+    label_params_t label_params = LABEL_PARAMS();
     label_params.text_prop = &props[i];
     // demonstrates two different ways of setting nullables
     // nullable_set(&label_params.base.style.x, DATATYPE_LEN16, 4);
@@ -84,17 +84,17 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
 }
 
 void gui_test_init() {
-    prop_init(fps_prop, "fps", DATATYPE_FLOAT32, &fps, __get_fps, NULL, "frames per second");
-    prop_init(dps_prop, "dps", DATATYPE_FLOAT32, &dps, __get_dps, NULL, "draws per second");
-    prop_init(frame_count_prop, "frame count", DATATYPE_UINT32, &frame_count, __get_frames, NULL, "total frames elapsed");
-    prop_init(elapsed_total_prop, "elapsed", DATATYPE_FLOAT32, &elapsed_total, __get_elapsed, NULL, "total seconds elapsed");
-    prop_init(dpf_prop, "dpf", DATATYPE_UINT32, &dpf, __get_dpf, NULL, "draws per frame");
+    prop_init(fps_prop, &PROP_CONFIG(.name = "fps", .datatype = DATATYPE_FLOAT32, .pvalue = &fps, .getter = __get_fps, .description = "frames per second"));
+    prop_init(dps_prop, &PROP_CONFIG(.name = "dps", .datatype = DATATYPE_FLOAT32, .pvalue = &dps, .getter = __get_dps, .description = "draws per second"));
+    prop_init(frame_count_prop, &PROP_CONFIG(.name = "frame count", .datatype = DATATYPE_UINT32, .pvalue = &frame_count, .getter = __get_frames, .description = "total frames elapsed"));
+    prop_init(elapsed_total_prop, &PROP_CONFIG(.name = "elapsed", .datatype = DATATYPE_FLOAT32, .pvalue = &elapsed_total, .getter = __get_elapsed, .description = "total seconds elapsed"));
+    prop_init(dpf_prop, &PROP_CONFIG(.name = "dpf", .datatype = DATATYPE_UINT32, .pvalue = &dpf, .getter = __get_dpf, .description = "draws per frame"));
     
     gui_scene_init(&scene, &canvas, &sys.clk);
 
     tile_rect.rect.br = (pt2_t){.x = canvas.surface->rect.br.x, .y = TILE_HEIGHT };
 
-    shape_params_t shape_params = shape_params_def;
+    shape_params_t shape_params = SHAPE_PARAMS();
     nullable32_set(&shape_params.base.base.style.bg_color, bg.color32);
     shape_params.base.base.style.padding = spacing_uniform(1);
     shape_params.base.base.style.margin = spacing_vertical(1);

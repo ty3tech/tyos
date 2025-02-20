@@ -15,6 +15,7 @@ irq_event_t IRQ_EVENT_HIGH = 6;
 irq_event_t IRQ_EVENT_LOW = 7;
 irq_event_t IRQ_EVENT_EDGE_CHANGE = 8;
 irq_event_t IRQ_EVENT_GPIO = 9;
+irq_event_t IRQ_EVENT_DMA_FINISHED = 10;
 irq_event_t IRQ_EVENT_ERROR;
 
 

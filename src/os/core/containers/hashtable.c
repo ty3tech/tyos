@@ -32,6 +32,21 @@ hashtable_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
 hashtable_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
 
+datatype_t hashtable_key_to_datatype(hashtable_key_type_t key_type) {
+    if (key_type == HASHTABLE_KEY_INT) {
+        return DATATYPE_INT;
+    } else if (key_type == HASHTABLE_KEY_PTR) {
+        return DATATYPE_PTR;
+    } else if (key_type == HASHTABLE_KEY_STR) {
+        return DATATYPE_STRING;
+    } else if (key_type == HASHTABLE_KEY_CUSTOM) {
+        return DATATYPE_UNKNOWN;
+    } else {
+        error(CODE_UNIMPLEMENTED, "unimplemented hashtable_key_type: %i", key_type);
+        return DATATYPE_UNKNOWN;
+    }
+}
+
 
 void hashtable_reset(hashtable_t *table) {
     // table->config = HASHTABLE_CONFIG_DEF();
@@ -149,6 +164,7 @@ static int __key_compare(hashtable_t *table, void *a, void *b) {
     }
 }
 
+// WARNING: ALLOCS
 static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry* entries, size_t capacity) {
     if (table->length == 0) {
         return NULL;
@@ -567,11 +583,12 @@ size_t hashtable_length(hashtable_t *table) {
     return table->length;
 }
 
+// WARNING: ALLOCS
 void **hashtable_get_keys(hashtable_t *table) {
     return __hashtable_get_keys(table, table->entries, table->capacity);
 }
 
-
+// WARNING: ALLOCS
 void **hashtable_get_values(hashtable_t *table) {
     if (table->length == 0) {
         return NULL;
@@ -629,25 +646,44 @@ bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
     return *value != NULL;
 }
 
-static void *__hashtable_iterator_next(iterator_t *it) {
+static void *__hashtable_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
-    hashtable_t *table = it->container;
-    index_t i = (index_t)it->state;
+    hashtable_t *table = itr->container;
+    index_t i = (index_t)itr->state;
 
-    while (i < table->capacity) {
-        i++;
-        if (table->entries[i].key != NULL) {
-            // Found next non-empty item, update iterator key and value.
-            it->state = (ptr_t)i;
-            return &table->entries[i];
+    if (itr->dir == ITERATOR_DIR_FORWARD) {
+        while (i < table->capacity) {
+            i++;
+            if (table->entries[i].key != NULL) {
+                // Found next non-empty item, update iterator key and value.
+                itr->state = (ptr_t)i;
+                return &table->entries[i];
+            }
         }
+    } else if (itr->dir == ITERATOR_DIR_REVERSE) {
+        while (i > 0) {
+            i--;
+            if (table->entries[i].key != NULL) {
+                // Found next non-empty item, update iterator key and value.
+                itr->state = (ptr_t)i;
+                return &table->entries[i];
+            }
+        }
+    } else {
+        error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
     }
-    return iterator_end(it);
+    return iterator_end(itr);
 }
 
-code_t hashtable_get_iterator(hashtable_t *table, iterator_t *it) {
-    iterator_init(it, table, __hashtable_iterator_next);
-    it->state = (ptr_t)-1;
+code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_dir_t dir) {
+    iterator_init(itr, table, __hashtable_iterator_next, dir);
+    if (dir == ITERATOR_DIR_FORWARD) {
+        itr->state = (ptr_t)-1;
+    } else if (dir == ITERATOR_DIR_REVERSE) {
+        itr->state = (ptr_t)table->capacity;
+    } else {
+        return error(CODE_INVALID_ARGS, "unsupported iterator direction %d", dir);
+    }
     return CODE_SUCCESS;
 }
 

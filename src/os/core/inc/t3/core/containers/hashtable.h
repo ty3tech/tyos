@@ -52,4 +52,4 @@ extern void **hashtable_get_keys(hashtable_t *self);
 extern void **hashtable_get_values(hashtable_t *self);
 extern len_t hashtable_get_size(hashtable_t *self);
 extern len_t hashtable_get_count(hashtable_t *self);
-code_t hashtable_get_iterator(hashtable_t *table, iterator_t *it);
+code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_dir_t dir);

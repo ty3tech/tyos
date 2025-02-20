@@ -21,14 +21,25 @@ typedef struct {
     len_t capacity;
     const allocator_t *mem;
     log_config_t *log_config;
-} array_create_args_t;
+} array_config_t;
 
-#define ARRAY_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, mem, NULL}
+#define __ARRAY_CREATE_ARGS_DEF \
+    .debug_name = {0}, \
+    .item_init = NULL, \
+    .item_type = { .datatype = DATATYPE_UNKNOWN, .size_hint = 0 }, \
+    .capacity = 0, \
+    .mem = mem, \
+    .log_config = NULL
+
+#define ARRAY_CONFIG(...) ((array_config_t){ \
+    __ARRAY_CREATE_ARGS_DEF, \
+    __VA_ARGS__ \
+})
 
 
 extern array_t *array_alloc(len_t item_size, len_t item_count);
-extern array_t *array_create(array_create_args_t *args);
-extern code_t array_init(array_t *self, array_create_args_t *args);
+extern array_t *array_create(array_config_t *args);
+extern code_t array_init(array_t *self, array_config_t *args);
 extern len_t array_get_count(array_t *self);
 extern void *array_get(array_t *self, len_t index);
 extern bool array_try_get(array_t *self, len_t index, void **out_value);
@@ -51,8 +62,8 @@ typedef struct __##_name##_array {\
     len_t(*get_count)(struct __##_name##_array *self);\
 } _name##_array_t;\
 \
-_name##_array_t *_name##_array_create(array_create_args_t *args);\
-code_t _name##_array_init(_name##_array_t *self, array_create_args_t *args);\
+_name##_array_t *_name##_array_create(array_config_t *args);\
+code_t _name##_array_init(_name##_array_t *self, array_config_t *args);\
 len_t _name##_array_get_count(_name##_array_t *self);\
 _type##_t *_name##_array_get(_name##_array_t *self, len_t index);\
 bool _name##_array_try_get(_name##_array_t *self, len_t index, _type##_t *out_value);\
@@ -68,7 +79,7 @@ void _name##_array_dispose(_name##_array_t *self);
 
 
 #define typed_array_impl(_name, _type) \
-_name##_array_t *_name##_array_create(array_create_args_t *args) { \
+_name##_array_t *_name##_array_create(array_config_t *args) { \
     if (args->mem == NULL) {\
         args->mem = mem;\
     }\
@@ -81,7 +92,7 @@ _name##_array_t *_name##_array_create(array_create_args_t *args) { \
     return self; \
 }\
 \
-code_t _name##_array_init(_name##_array_t *self, array_create_args_t *args) {\
+code_t _name##_array_init(_name##_array_t *self, array_config_t *args) {\
     return array_init(&self->base, args);\
 }\
 \

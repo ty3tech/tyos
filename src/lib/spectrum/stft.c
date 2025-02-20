@@ -18,6 +18,9 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 #include "t3/lib/spectrum/window.h"
 #include "t3/lib/spectrum/trans.h"
 
+
+#if OS_CAPS(CORE_STFT)
+
 #ifndef FFT_SAMPLE_SIZE
 #define FFT_SAMPLE_SIZE 1024
 #endif
@@ -110,3 +113,4 @@ struct trans *create_stft(int bins)
 	return (struct trans *)&(stft->base);
 }
 
+#endif

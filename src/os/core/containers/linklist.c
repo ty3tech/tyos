@@ -14,7 +14,59 @@ static linked_item_t *__find_end(linklist_t *self, linked_item_t *start_item);
 static code_t __linklist_append_empty(linklist_t *self, linked_item_t *item);
 static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *item);
 
+static iterator_dir_t __linklist_itr_dir(linklist_t *self, iterator_dir_t dir) {
+    if (self->base.container_type == CONTAINER_TYPE_STACK) {
+        // stacks work in reverse order as the most recent item is added to the tail of the list
+        // so reverse the direction for stack iterators
+        if (dir == ITERATOR_DIR_FORWARD) {
+            return ITERATOR_DIR_REVERSE;
+        } else if (dir == ITERATOR_DIR_REVERSE) {
+            return ITERATOR_DIR_FORWARD;
+        }
+    } else {
+        return dir;
+    }
+}
 
+static void *__linklist_iterator_next(iterator_t *itr) {
+    // Loop til we've hit end of entries array.
+    linklist_t *self = itr->container;
+    linked_item_t *item = (linked_item_t *)itr->state;
+    iterator_dir_t actual_dir = __linklist_itr_dir(self, itr->dir);
+
+    if (item != NULL) {
+        if (actual_dir == ITERATOR_DIR_FORWARD) {
+            if (item == self->tail) {
+                itr->state = NULL;
+            } else {
+                itr->state = item->next;
+            }
+        } else if (actual_dir == ITERATOR_DIR_REVERSE) {
+            if (item == self->head) {
+                itr->state = NULL;
+            } else {
+                itr->state = item->prev;
+            }
+        }
+        return item;
+    }
+    return iterator_end(itr);
+}
+
+static code_t __linklist_get_iterator(container_t *container, iterator_t *itr, iterator_dir_t dir) {
+    linklist_t *self = container->impl;
+    iterator_init(itr, self, __linklist_iterator_next, dir);
+    iterator_dir_t actual_dir = __linklist_itr_dir(self, dir);
+
+    if (actual_dir == ITERATOR_DIR_FORWARD) {
+        itr->state = self->head;
+    } else if (actual_dir == ITERATOR_DIR_REVERSE) {
+        itr->state = self->tail;
+    } else {
+        return error(CODE_INVALID_ARGS, "unsupported iterator direction %d", dir);
+    }
+    return CODE_SUCCESS;
+}
 
 static void __linked_item_reset(linked_item_t *item) {
     container_item_reset(&item->base);
@@ -740,7 +792,7 @@ linked_item_t *linklist_insert_after(linklist_t *self, linked_item_t *after_item
     return empty;
 }
 
-linklist_t *linklist_create(linklist_create_args_t *args) {
+linklist_t *linklist_create(linklist_config_t *args) {
     if (args->mem == NULL) {
         args->mem = mem;
     }
@@ -751,14 +803,16 @@ linklist_t *linklist_create(linklist_create_args_t *args) {
     return self;
 }
 
-code_t linklist_init(linklist_t *self, linklist_create_args_t *args) {
-    container_create_args_t base_args = CONTAINER_CREATE_ARGS_DEF();
+code_t linklist_init(linklist_t *self, linklist_config_t *args) {
+    container_config_t base_args = CONTAINER_CONFIG();
     memccpy(&base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.auto_expand = args->auto_expand;
     base_args.container_type = args->type;
     base_args.item_size = LINKED_ITEM_SIZE;
     base_args.mem = args->mem;
     base_args.log_config = args->log_config;
+    base_args.impl = self;
+    base_args.get_iterator = __linklist_get_iterator;
 
     if (args->init_capacity < MIN_LINKLIST_CAPACITY) {
         args->init_capacity = MIN_LINKLIST_CAPACITY;

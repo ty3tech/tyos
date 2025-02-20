@@ -1,5 +1,6 @@
 #include "t3/modules/tests/display_test/module.h"
 #include "t3/ic/displays/st7735.h"
+#include "t3/ic/displays/st7789v2.h"
 #include "t3/ic/displays/ssd1309.h"
 #include "t3/ic/displays/ssd1306.h"
 #include "t3/ic/displays/ssd1351.h"
@@ -97,14 +98,15 @@ color_t __fill_color;
 
 static bool __test_ssd1351 = false;
 static bool __test_ssd1306 = false;
+static bool __test_ssd1309 = false;
 static bool __test_st7735 = false;
-static bool __test_ssd1309 = true;
+static bool __test_st7789v2 = true;
 static bool __test_gui = true;
 
 static bool __frame_buf_ready = true;
 
 
-static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state);
+static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state);
 static void __test_frame_buf_dma();
 
 
@@ -159,6 +161,17 @@ static void __init_st7735(uint8_t disp_num) {
 
 }
 
+static void __init_st7789v2(uint8_t disp_num) {
+    __init_spi(disp_num);
+
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
+    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num));
+
+    st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, DISPLAY_ROTATION_90, NULL);
+    display.set_backlight(&display, 1.0);
+}
+
 // 2.42" 128x64 MONO(white) SPI4 waveshare oled
 static void __init_ssd1309(uint8_t disp_num) {
     __init_spi(disp_num);
@@ -211,6 +224,8 @@ code_t display_test_init() {
         __init_ssd1306(disp_num++);
     } else if (__test_st7735) {
         __init_st7735(disp_num++);
+    } else if (__test_st7789v2) {
+        __init_st7789v2(disp_num++);
     } else if (__test_ssd1309) {
         __init_ssd1309(disp_num++);
     }
@@ -225,15 +240,22 @@ code_t display_test_init() {
     canvas_set_text_wrap(&canvas, TEXT_WRAP_CHAR);
 
     if (__use_frame_buf) {
-        display.create_frame_buf(&frame_buf, &display);
+        frame_buf_config_t fb_config = FRAME_BUF_CONFIG();
+        fb_config.use_dma = __use_dma;
+        fb_config.auto_update_dma = __dma_auto_update;
+        fb_config.display = &display;
+
+        display.init_frame_buf(&display, &frame_buf, &fb_config);
         canvas_set_surface(&canvas, &frame_buf.surface);
         
         if (__use_dma) {
-            frame_buf_create_dma(&frame_buf, __dma_auto_update);
+            validates(frame_buf.dma != NULL, "frame_buf dma not initialized");
+            // frame_buf_create_dma(&frame_buf, __dma_auto_update);
+            event_subscribe(&frame_buf.dma->on_finished, __frame_buf_dma_finished, &frame_buf);
             
             if (!__dma_auto_update) {
-                dma_ch_irq_set_enabled(frame_buf.dma, true);
-                event_manager_subscribe(&frame_buf.dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, NULL);
+                // dma_ch_irq_set_enabled(frame_buf.dma, true);
+                // event_manager_subscribe(&frame_buf.dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, NULL);
             }
         }
     }
@@ -427,7 +449,7 @@ static void __test_backlight() {
     }
 }
 
-static void *__frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
+static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     __frames_drawn++;
     __frame_buf_ready = true;
 }
@@ -480,9 +502,12 @@ code_t display_test_update() {
     
 
     if (__use_frame_buf && __use_dma) {
-        if (__frame_buf_ready || __dma_auto_update) {
+        if (!frame_buf_is_locked(&frame_buf)) {
             __run_tests();
         }
+        // if (__frame_buf_ready || __dma_auto_update) {
+        //     __run_tests();
+        // }
     } else {
         __run_tests();
     }

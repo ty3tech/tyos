@@ -53,6 +53,9 @@ typedef struct {
     // volatile void *dst_addr;
     dma_size_t size;
     len_t len;
+#if OS_CAPS(CORE_EVENTS)
+    event_t on_finished;
+#endif
 #if OS_CAPS(IO_IRQ)
     irq_t *irq;
 #endif

@@ -11,6 +11,8 @@ You should have received a copy of the CC0 Public Domain Dedication along with t
 
 #include "t3/shared/fft.h"
 
+#if OS_CAPS(CORE_STFT)
+
 fft_real_t sinc(fft_real_t);
 fft_real_t rect(fft_real_t, fft_real_t, fft_real_t);
 fft_real_t hann(fft_real_t, fft_real_t, fft_real_t);
@@ -21,3 +23,4 @@ fft_real_t kaiser(fft_real_t, fft_real_t, fft_real_t);
 
 #endif
 
+#endif

@@ -59,7 +59,7 @@ static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
 static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int *dreq_out) {
     if (periph->type == DMA_PERIPH_RAM) {
         *dreq_out = -1;
-        // read/write address should already be set by the os code (dma_ch_init)
+        // read/write address should already be set by the os code (dma_ch_activate)
 #if OS_CAPS(IO_ADC)
     } else if (periph->type == DMA_PERIPH_ADC) {
         *dreq_out = DREQ_ADC;
@@ -369,8 +369,12 @@ volatile static void __dma_irq_handler(uint8_t irqn) {
             __dma_periph_finished(&dma->src);
             __dma_periph_finished(&dma->dst);
 
+#if OS_CAPS(CORE_EVENTS)
+            event_emit(&dma->on_finished, dma, NULL);
+#endif
+
             if (sys.board->dma.channels[ch].irq != NULL) {
-                event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_TRIGGERED, 
+                event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_DMA_FINISHED, 
                     &sys.board->dma.channels[ch].irq, &sys.board->dma.channels[ch]);
             } else {
                 error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);

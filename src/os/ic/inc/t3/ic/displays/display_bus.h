@@ -128,6 +128,7 @@ typedef enum {
     DISPLAY_BUS_INTERFACE_I2C_HS,
     DISPLAY_BUS_INTERFACE_PARALLEL6800,
     DISPLAY_BUS_INTERFACE_PARALLEL8080,
+    DISPLAY_BUS_INTERFACE_PARALLEL8080_II,
     DISPLAY_BUS_INTERFACE_CUSTOM
 } display_bus_interface_t;
 
@@ -184,6 +185,30 @@ typedef struct {
     uint16_t rst_interval_ms;
     // io_pin_t **pins;
 } display_driver_t;
+
+#define DISPLAY_DRIVER_DEFAULTS \
+    debug_name_init("display_driver"), \
+    .width = 0, \
+    .height = 0, \
+    .supported_interfaces = {0}, \
+    .max_speed_hz = 0, \
+    .supported_color_modes = {0}, \
+    .default_color_mode = COLOR_MODE_UNDEFINED, \
+    .init_seq = NULL, \
+    .reset_seq = NULL, \
+    .set_addr_win_seq = NULL, \
+    .addr_win_bitdepth = 16, \
+    .dbus_cad = DBUS_CAD_011, \
+    .use_seq_for_pin_ops = false, \
+    .rst_interval_ms = 100, \
+    .cmd_mode = IO_PIN_ACTIVE_LOW, \
+    .cs_mode = IO_PIN_ACTIVE_LOW, \
+    .rst_mode = IO_PIN_ACTIVE_LOW \
+
+#define DISPLAY_DRIVER(...) ((display_driver_t){ \
+    DISPLAY_DRIVER_DEFAULTS, \
+    __VA_ARGS__ \
+})
 
 typedef struct {
     io_pin_t *pin;
