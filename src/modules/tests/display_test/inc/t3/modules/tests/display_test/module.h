@@ -35,6 +35,7 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv);
 code_t display_test_start();
 code_t display_test_update();
 code_t display_test_stop();
+code_t display_test_enable(bool enabled);
 
 void gui_test_init();
 void gui_test_update();

@@ -15,6 +15,7 @@
 
 #if OS_CAPS(IC_DISPLAYS)
 
+#define DISPLAY_INIT_ARGS_LEN 16
 
 typedef bool (*display_caps_t)(struct __display *display);
 
@@ -79,27 +80,51 @@ typedef struct {
     struct __frame_buf *(*create_frame_buf)(struct __display *display, struct __frame_buf_config *config);
     code_t (*dispose)(struct __display *display);
     byte_t *init_args;
-    byte_t *(*get_init_args)(struct __display *display);
+    byte_t *(*get_init_args)(struct __display *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]);
     display_bus_init_params_t bus_params;
-} display_init_params_t;
+} display_config_t;
 
+#define DISPLAY_CONFIG_DEFAULTS \
+    .display_impl = NULL, \
+    .rotation = DISPLAY_ROTATION_0, \
+    .resolution = NULL, \
+    .set_rotation = NULL, \
+    .set_backlight = NULL, \
+    .init_frame_buf = NULL, \
+    .create_frame_buf = NULL, \
+    .dispose = NULL, \
+    .init_args = NULL, \
+    .get_init_args = NULL, \
+    .bus_params = { \
+        .interface = DISPLAY_BUS_INTERFACE_UNKNOWN, \
+        .impl = NULL, \
+        .pins = NULL, \
+    }
+
+#define DISPLAY_CONFIG(...) ((display_config_t){ \
+    DISPLAY_CONFIG_DEFAULTS, \
+    __VA_ARGS__ \
+})
 
 
 #if OS_CAPS(IO_I2C)
-void display_init_i2c(display_t *self, display_driver_t *driver, 
-    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t *params);
+code_t display_init_i2c(display_t *self, display_driver_t *driver, 
+    i2c_dev_t *i2c_dev, io_pin_t *rst, display_config_t *params);
 #endif
 
 #if OS_CAPS(IO_SPI)
-void display_init_spi4(display_t *self, display_driver_t *driver, 
-    spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_init_params_t *params);
+code_t display_init_spi4(display_t *self, display_driver_t *driver, 
+    spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_config_t *params);
 #endif
 
-void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params);
+code_t display_init(display_t *self, display_driver_t *driver, display_config_t *params);
 
 drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+display_orientation_t display_get_orientation(display_t *display);
+code_t display_reset(display_t *display, bool hard_reset);
+code_t display_reinit(display_t *self, byte_t *init_args);
 
 #endif

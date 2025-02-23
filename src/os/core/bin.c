@@ -307,6 +307,11 @@ int datatype_compare(datatype_t datatype, void *a, void *b) {
     }
 }
 
+bool datatype_compare_predicate(void *item, void *args) {
+    datatype_comparison_t *cmp = args;
+    return datatype_compare(cmp->datatype, cmp->a, item) == 0;
+}
+
 #define INT64_FORMAT "%lli"
 
 // TODO: maybe make a global scratchpad buffer for this? we have several places using their own local buffers

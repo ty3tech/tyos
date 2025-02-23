@@ -8,46 +8,43 @@
 
 
 static byte_t __st7789v2_hw_reset_seq[] = {
+    DBUS_BEGIN_SEQ(),
+
     DBUS_PIN_HIGH(DBUS_PINS_RST),
     DBUS_DLY(100),
     DBUS_PIN_LOW(DBUS_PINS_RST),
     DBUS_DLY(100),
     DBUS_PIN_HIGH(DBUS_PINS_RST),
-    DBUS_DLY(100),
+    DBUS_DLY(150),
+
+    DBUS_END_SEQ()
 };
 
 
 static byte_t __st7789v2_init_seq[] = {
     DBUS_BEGIN_SEQ(),
 
-    // DBUS_C(0x01), // software reset
-    // DBUS_DLY(120),
-
-    // DBUS_PIN_HIGH(DBUS_PINS_RST), // hardware reset
-    // DBUS_DLY(10),
-    // DBUS_PIN_LOW(DBUS_PINS_RST),
-    // DBUS_DLY(10),
-    // DBUS_PIN_HIGH(DBUS_PINS_RST),
-    // DBUS_DLY(10),
-
-    DBUS_SEQ(DBUS_SEQ_RESET),
-
-    DBUS_CA(0x36, 0x00), // MADCTL - memory data access control
+    DBUS_CIA(0x36, 0), // MADCTL - memory data access control
     DBUS_CA(0x3A, 0x55), // COLMOD - interface pixel format
-    DBUS_CVA(0xB2, 5, 0x0C, 0x0C, 0x00, 0x33, 0x33), // PORCTRL - porch control
-    DBUS_CA(0xB7, 0x35), // GCTRL - gate control
-    DBUS_CA(0xBB, 0x13), // VCOMS - VCOM setting
-    DBUS_CA(0xC0, 0x2C), // LCMCTRL - LCM control
-    DBUS_CA(0xC2, 0x01), // VDVVRHEN - VDV and VRH command enable
-    DBUS_CA(0xC3, 0x0B), // VRHS - VRH set 0x12
-    DBUS_CA(0xC4, 0x20), // VDVS - VDV set
-    DBUS_CA(0xC6, 0x0F), // FRCTRL2 - frame rate control in normal mode
-    DBUS_CAA(0xD0, 0xA4, 0xA1), // PWCTRL1 - power control 1
+    DBUS_CAAAA(0x2A, 0x00, 0x00, 0x00, 0xF0), // CASET - column address set
+    DBUS_CAAAA(0x2B, 0x00, 0x00, 0x00, 0xF0), // RASET - row address set
 
-    DBUS_CVA(0xE0, 14, 0x00, 0x03, 0x07, 0x08, 0x07, 0x15, 0x2A, 0x44, 0x42, 0x0A, 0x17, 0x18, 0x25, 0x27), // PVGAMCTRL - positive voltage gamma control
-    DBUS_CVA(0xE1, 14, 0x00, 0x03, 0x08, 0x07, 0x07, 0x23, 0x2A, 0x43, 0x42, 0x09, 0x18, 0x17, 0x25, 0x27), // NVGAMCTRL - negative voltage gamma control
+    // DBUS_CVA(0xB2, 5, 0x0C, 0x0C, 0x00, 0x33, 0x33), // PORCTRL - porch control
+    // DBUS_CA(0xB7, 0x35), // GCTRL - gate control
+    // DBUS_CA(0xBB, 0x13), // VCOMS - VCOM setting
+    // DBUS_CA(0xC0, 0x2C), // LCMCTRL - LCM control
+    // DBUS_CA(0xC2, 0x01), // VDVVRHEN - VDV and VRH command enable
+    // DBUS_CA(0xC3, 0x0B), // VRHS - VRH set 0x12
+    // DBUS_CA(0xC4, 0x20), // VDVS - VDV set
+    // DBUS_CA(0xC6, 0x0F), // FRCTRL2 - frame rate control in normal mode
+    // DBUS_CAA(0xD0, 0xA4, 0xA1), // PWCTRL1 - power control 1
+
+    // DBUS_CVA(0xE0, 14, 0x00, 0x03, 0x07, 0x08, 0x07, 0x15, 0x2A, 0x44, 0x42, 0x0A, 0x17, 0x18, 0x25, 0x27), // PVGAMCTRL - positive voltage gamma control
+    // DBUS_CVA(0xE1, 14, 0x00, 0x03, 0x08, 0x07, 0x07, 0x23, 0x2A, 0x43, 0x42, 0x09, 0x18, 0x17, 0x25, 0x27), // NVGAMCTRL - negative voltage gamma control
+
     DBUS_C(0x21), // display inversion on
     DBUS_C(0x11), // Sleep exit
+    DBUS_DLY(120),
     DBUS_C(0x29), // display on
 
     DBUS_END_SEQ()
@@ -119,8 +116,8 @@ code_t st7789v2_set_backlight(st7789v2_t *self, float value) {
 }
 
 static code_t __st7789v2_display_set_backlight(display_t *display, float value) {
-    // return st7735_set_backlight(display->impl, value);
-    return CODE_UNHANDLED;
+    st7789v2_t *self = display->impl;
+    return st7789v2_set_backlight(self, value);
 }
 
 static code_t __st7789v2_set_rotation(st7789v2_t *self, display_rotation_t r, bool send_cmd) {
@@ -203,14 +200,11 @@ static code_t __st7789v2_display_init_rotation(display_t *self, display_rotation
     return __st7789v2_set_rotation((st7789v2_t*)self->impl, r, false);
 }
 
-static byte_t *__st7789v2_get_init_args(display_t *display) {
+static byte_t *__st7789v2_get_init_args(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]) {
     st7789v2_t *self = display->impl;
-
     __st7789v2_set_rotation(self, display->rotation, false);
-
-    byte_t *out_args = mem->alloc(sizeof(byte_t) * 1);
-    out_args[0] = __st7789v2_madctl_to_reg(self->madctl);
-    return out_args;
+    init_args_data[0] = __st7789v2_madctl_to_reg(self->madctl);
+    return init_args_data;
 }
 
 #if OS_CAPS(IO_SPI)
@@ -231,7 +225,7 @@ code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *d
 
     self->display = display;
 
-    display_init_params_t params = {
+    display_config_t params = {
         .display_impl = self,
         .resolution = resolution,
         .rotation = rot,
@@ -281,7 +275,7 @@ void st7789v2_dispose(st7789v2_t *self) {
 }
 #endif
 
-display_driver_t display_driver_st7789v2 = DISPLAY_DRIVER(
+display_driver_t display_driver_st7789v2 = (display_driver_t){
     debug_name_init("st7789v2_driver"),
     .width = ST7789v2_DRIVER_WIDTH,
     .height = ST7789v2_DRIVER_HEIGHT,
@@ -294,7 +288,7 @@ display_driver_t display_driver_st7789v2 = DISPLAY_DRIVER(
         },
         .len = 4,
     },
-    .max_speed_hz = FREQ_MHZ(4),
+    .max_speed_hz = FREQ_MHZ(40),
     .supported_color_modes = {
         .len = 4,
         .modes = (color_mode_t[]){
@@ -313,6 +307,16 @@ display_driver_t display_driver_st7789v2 = DISPLAY_DRIVER(
     .cs_mode = IO_PIN_ACTIVE_LOW,
     .rst_mode = IO_PIN_ACTIVE_LOW,
     .dbus_cad = DBUS_CAD_011,
-);
+    .use_seq_for_pin_ops = false,
+};
 
 #endif
+
+
+
+
+
+
+
+
+

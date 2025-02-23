@@ -402,7 +402,6 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool au
     try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size));
 
-        
     self->auto_update_dma = auto_update;
 
     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);

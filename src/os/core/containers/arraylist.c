@@ -29,6 +29,10 @@ static void *__arraylist_iterator_next(iterator_t *itr) {
     return iterator_end(itr);
 }
 
+static code_t __arraylist_remove_item(container_t *container, void *item) {
+    return arraylist_remove((arraylist_t*)container->impl, item);
+}
+
 static code_t __arraylist_get_iterator(container_t *container, iterator_t *itr, iterator_dir_t dir) {
     arraylist_t *self = itr->container;
     iterator_init(itr, container->impl, __arraylist_iterator_next, dir);
@@ -73,6 +77,7 @@ code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
     base_args.log_config = args->log_config;
     base_args.impl = self;
     base_args.get_iterator = __arraylist_get_iterator;
+    base_args.remove_item = __arraylist_remove_item;
     
     int result = container_init(&self->base, &base_args);
 

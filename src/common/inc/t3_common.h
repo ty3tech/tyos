@@ -9,6 +9,15 @@
 
 #define XSTR(_str) #_str
 #define STR(_str) XSTR(_str)
+#define OPT_VARGS(...) , ## __VA_ARGS__ 
+
+
+#define CONFIG(_type, _defaults, ...) \
+((_type){ \
+    _defaults \
+    OPT_VARGS(__VA_ARGS__) \
+})
+#define BASE_CONFIG(_TYPE) __CONCAT(_TYPE, _CONFIG_DEFAULT)
 
 
 typedef struct __ex ex_t;
@@ -123,6 +132,7 @@ extern len_t datatype_calc_size(datatype_t len_datatype, void *plen_value, len_t
 extern char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size);
 
 extern int datatype_compare(datatype_t datatype, void *a, void *b);
+extern bool datatype_compare_predicate(void *item, void *args);
 
 extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);

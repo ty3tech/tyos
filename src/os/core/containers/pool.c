@@ -49,6 +49,20 @@ static code_t __pool_get_iterator(container_t *container, iterator_t *itr, itera
     return CODE_SUCCESS;
 }
 
+static code_t __pool_remove_item(container_t *container, void *item) {
+    pool_t *self = (pool_t*)container->impl;
+    for (int i = 0; i < self->base.capacity; i++) {
+        if (datatype_compare(container->item_type.datatype, item, self->base.items[i].value) == 0) {
+            if (has_flags(self->base.items[i].flags, POOL_ITEM_FLAG_ALLOCD)) {
+                pool_return(self, self->base.items[i].value);
+            } else {
+                container_item_reset(&self->base.items[i]);
+            }
+            return CODE_SUCCESS;
+        }
+    }
+    return CODE_NOT_FOUND;
+}
 
 code_t pool_init(pool_t *self, pool_create_args_t *args) {
     args->init_capacity = maxu32(args->init_capacity, MIN_POOL_CAPACITY);
@@ -65,6 +79,7 @@ code_t pool_init(pool_t *self, pool_create_args_t *args) {
     base_args.log_config = args->log_config;
     base_args.impl = self;
     base_args.get_iterator = __pool_get_iterator;
+    base_args.remove_item = __pool_remove_item;
     
     int result = container_init(&self->base, &base_args);
     self->count = args->init_capacity;

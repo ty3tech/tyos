@@ -139,6 +139,7 @@ bool prop_get_bool(prop_t *self);
 uint32_t prop_get_uint32(prop_t *self);
 int32_t prop_get_int32(prop_t *self);
 char *prop_get_str(prop_t *self);
+char *prop_to_str(prop_t *self);
 
 ext_prop_group_t *prop_group_register_ext(prop_group_t *group);
 prop_t *prop_find_in_group(prop_group_t *group, prop_id_t prop_id, char *prop_name);

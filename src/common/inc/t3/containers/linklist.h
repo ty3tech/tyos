@@ -62,7 +62,9 @@ typedef struct {
 
 extern linklist_t *linklist_create(linklist_config_t *args);
 extern code_t linklist_init(linklist_t *list, linklist_config_t *args);
-extern bool linklist_contains_value(linklist_t *list, void *value);
+extern bool linklist_contains(linklist_t *list, void *value);
+extern code_t linklist_remove_first(linklist_t *self, void *value);
+extern code_t linklist_remove_last(linklist_t *self, void *value);
 extern container_size_tr linklist_remove_all(linklist_t *list, void *value);
 extern code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);
 extern void *linklist_dequeue(linklist_t *list, item_flags_tr *out_flags);

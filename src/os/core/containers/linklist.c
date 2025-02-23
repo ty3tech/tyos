@@ -68,6 +68,15 @@ static code_t __linklist_get_iterator(container_t *container, iterator_t *itr, i
     return CODE_SUCCESS;
 }
 
+static code_t __linklist_container_remove_item(container_t *container, void *item) {
+    linklist_t *self = container->impl;
+    if (container->container_type == CONTAINER_TYPE_STACK) {
+        return linklist_remove_last(self, item);
+    } else {
+        return linklist_remove_first(self, item);
+    }
+}
+
 static void __linked_item_reset(linked_item_t *item) {
     container_item_reset(&item->base);
     item->next = NULL;
@@ -813,6 +822,7 @@ code_t linklist_init(linklist_t *self, linklist_config_t *args) {
     base_args.log_config = args->log_config;
     base_args.impl = self;
     base_args.get_iterator = __linklist_get_iterator;
+    base_args.remove_item = __linklist_container_remove_item;
 
     if (args->init_capacity < MIN_LINKLIST_CAPACITY) {
         args->init_capacity = MIN_LINKLIST_CAPACITY;
@@ -831,7 +841,7 @@ code_t linklist_init(linklist_t *self, linklist_config_t *args) {
     return CODE_SUCCESS;
 }
 
-bool linklist_remove_contains(linklist_t *self, void *value) {
+bool linklist_contains(linklist_t *self, void *value) {
     linked_item_t *item = self->head;
     while (item != NULL) {
         if (item->base.value == value) {
@@ -842,25 +852,52 @@ bool linklist_remove_contains(linklist_t *self, void *value) {
     return false;
 }
 
-container_size_tr linklist_remove_all(linklist_t *self, void *value) {
+static container_size_tr __linklist_remove(linklist_t *self, void *value, iterator_dir_t search_dir, bool remove_all) {
     slen_t count = 0;
-    linked_item_t *item = self->head;
+    linked_item_t *item = search_dir == ITERATOR_DIR_FORWARD ? self->head : self->tail;
     linked_item_t *removed = NULL;
     while (item != NULL) {
+        linked_item_t *next = search_dir == ITERATOR_DIR_FORWARD ? item->next : item->prev;
         if (item->base.value == value) {
-            linked_item_t *next = item->next;
             removed = __linklist_remove_item(self, item);
             if (removed != item) {
                 container_error(CODE_INVALID_STATE, "removed item %p does not match expected item %p", removed, item);
             }
             try(__linklist_append_empty(self, item));
-            item = next;
             count++;
+
+            if (remove_all) {
+                item = next;
+            } else {
+                return count;
+            }
         } else {
-            item = item->next;
+            item = next;
         }
     }
     return count;
+}
+
+code_t linklist_remove_first(linklist_t *self, void *value) {
+    container_size_tr removed = __linklist_remove(self, value, ITERATOR_DIR_FORWARD, false);
+    if (removed > 0) {
+        return CODE_SUCCESS;
+    } else {
+        return CODE_NOT_FOUND;
+    }
+}
+
+code_t linklist_remove_last(linklist_t *self, void *value) {
+    container_size_tr removed = __linklist_remove(self, value, ITERATOR_DIR_REVERSE, false);
+    if (removed > 0) {
+        return CODE_SUCCESS;
+    } else {
+        return CODE_NOT_FOUND;
+    }
+}
+
+container_size_tr linklist_remove_all(linklist_t *self, void *value) {
+    return __linklist_remove(self, value, ITERATOR_DIR_FORWARD, true);
 }
 
 static void __linked_item_set_user_flags(linked_item_t *item, item_flags_tr flags) {

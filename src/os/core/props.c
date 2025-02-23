@@ -539,10 +539,19 @@ int32_t prop_get_int32(prop_t *self) {
 
 char *prop_get_str(prop_t *self) {
     if (self->datatype != DATATYPE_STRING) {
-        warn("prop_get_str: prop %s is not of type string, it is %d", self->name, self->datatype);
+        warn("prop_get_str: prop %s is not of type string, it is %d. call prop_to_str instead", self->name, self->datatype);
+        return prop_to_str(self);
     }
     void *value = prop_get_value(self);
     return (char*)value;
+}
+
+char *prop_to_str(prop_t *self) {
+    if (self->datatype == DATATYPE_STRING) {
+        return prop_get_str(self);
+    } else {
+        return datatype_to_string(self->datatype, prop_get_value(self), PROP_STR_MAX_LEN);
+    }
 }
 
 code_t prop_set_value(prop_t *self, void *value, len_t len) {

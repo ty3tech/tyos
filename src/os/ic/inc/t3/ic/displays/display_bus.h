@@ -75,7 +75,7 @@ typedef enum {
 #define DBUS_VA(nargs) (DBUS_OP_VARGS), (nargs)
 
 // single input argument supplied by the caller of the sequence, processed by index
-#define DBUS_CIA(cmd, i) (DBUS_OP_IN_VARGS), (i), (1), (cmd)
+#define DBUS_CIA(cmd, iarg) (DBUS_OP_IN_VARGS), (iarg), (1), (cmd)
 // variable input arguments supplied by the caller of the sequence, processed in sequence
 #define DBUS_CIVA(cmd, start, nargs) (DBUS_OP_IN_VARGS), (start), (nargs), (cmd)
 
@@ -122,6 +122,7 @@ typedef enum {
 } dbus_pin_type_t;
 
 typedef enum {
+    DISPLAY_BUS_INTERFACE_UNKNOWN,
     DISPLAY_BUS_INTERFACE_SPI4,
     DISPLAY_BUS_INTERFACE_SPI3,
     DISPLAY_BUS_INTERFACE_I2C,
@@ -191,7 +192,7 @@ typedef struct {
     .width = 0, \
     .height = 0, \
     .supported_interfaces = {0}, \
-    .max_speed_hz = 0, \
+    .max_speed_hz = FREQ_MHZ(10), \
     .supported_color_modes = {0}, \
     .default_color_mode = COLOR_MODE_UNDEFINED, \
     .init_seq = NULL, \
@@ -203,7 +204,7 @@ typedef struct {
     .rst_interval_ms = 100, \
     .cmd_mode = IO_PIN_ACTIVE_LOW, \
     .cs_mode = IO_PIN_ACTIVE_LOW, \
-    .rst_mode = IO_PIN_ACTIVE_LOW \
+    .rst_mode = IO_PIN_ACTIVE_LOW 
 
 #define DISPLAY_DRIVER(...) ((display_driver_t){ \
     DISPLAY_DRIVER_DEFAULTS, \

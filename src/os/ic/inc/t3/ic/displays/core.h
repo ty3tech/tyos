@@ -24,6 +24,14 @@ typedef enum {
     DISPLAY_ROTATION_270 = 3,
 } display_rotation_t;
 
+// TODO: is this indicating the natural orientation of the display? i.e. which axis is larger? 
+// or is it indicating the current orientation taking into account rotation?
+// because the latter can simply be calculated from the rotation value
+typedef enum {
+    DISPLAY_ORIENTATION_HORIZONTAL,
+    DISPLAY_ORIENTATION_VERTICAL,
+} display_orientation_t;
+
 typedef struct {
     
 } display_ram_t;

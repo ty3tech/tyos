@@ -274,12 +274,16 @@
 // }
 
 static byte_t __st7735_hw_reset_seq[] = {
+    DBUS_BEGIN_SEQ(),
+
     DBUS_PIN_HIGH(DBUS_PINS_RST),
     DBUS_DLY(10),
     DBUS_PIN_LOW(DBUS_PINS_RST),
     DBUS_DLY(10),
     DBUS_PIN_HIGH(DBUS_PINS_RST),
     DBUS_DLY(10),
+
+    DBUS_END_SEQ()
 };
 
 static uint8_t __st7735_madctl_to_reg(st7735_madctl_t madctl) {
@@ -468,14 +472,11 @@ static code_t __st7735_display_init_rotation(display_t *self, display_rotation_t
     return __st7735_set_rotation((st7735_t*)self->impl, r, false);
 }
 
-static byte_t *__st7735_get_init_args(display_t *display) {
+static byte_t *__st7735_get_init_args(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]) {
     st7735_t *self = display->impl;
-
     __st7735_set_rotation(self, display->rotation, false);
-
-    byte_t *out_args = mem->alloc(sizeof(byte_t) * 1);
-    out_args[0] = __st7735_madctl_to_reg(self->madctl);
-    return out_args;
+    init_args_data[0] = __st7735_madctl_to_reg(self->madctl);
+    return init_args_data;
 }
 
 #if OS_CAPS(IO_SPI)
@@ -491,7 +492,7 @@ code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc,
 
     self->display = display;
 
-    display_init_params_t params = {
+    display_config_t params = {
         .display_impl = self,
         .resolution = resolution,
         .rotation = rot,

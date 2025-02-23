@@ -161,7 +161,7 @@ bool dma_ch_busy(dma_channel_t *self) {
 }
 
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
-static __dma_irq_handler(event_t *event, void *sender, void *args, void *state) {
+static void __dma_irq_handler(event_t *event, void *sender, void *args, void *state) {
     dma_channel_t *self = (dma_channel_t*)state;
     event_emit(&self->on_finished, self, NULL);
 }

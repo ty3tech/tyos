@@ -7,6 +7,7 @@
 #include "t3/nullable.h"
 #include "t3/props.h"
 #include "t3/math.h"
+#include "t3/math2df.h"
 #include "t3/io/pins.h"
 #include "t3/io/adc.h"
 #include "t3/io/board.h"
@@ -15,7 +16,7 @@
 #if OS_CAPS(IO_CONTROLS)
 
 
-#define CONTROLS_USE_IRQ_DEFAULT false
+#define CONTROLS_USE_IRQ_DEFAULT true
 
 typedef enum {
     CTRL_TYPE_BTN = 0,
@@ -83,10 +84,13 @@ typedef struct {
     bool use_irq;
 } ctrl_config_t;
 
-#define CTRL_CONFIG_DEFAULT() { \
+#define CTRL_CONFIG_DEFAULT \
     .prop = NULL, \
-    .use_irq = CONTROLS_USE_IRQ_DEFAULT, \
-}
+    .use_irq = CONTROLS_USE_IRQ_DEFAULT
+
+#define CTRL_CONFIG(...) CONFIG(ctrl_config_t, CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
 
 typedef struct __pot_ctrl {
     ctrl_t base;
@@ -110,13 +114,14 @@ typedef struct {
     algf_t *alg;
 } pot_ctrl_config_t;
 
-#define POT_CTRL_CONFIG_DEFAULT() { \
-    .base = CTRL_CONFIG_DEFAULT(), \
+#define POT_CTRL_CONFIG_DEFAULT \
+    .base = CTRL_CONFIG(), \
     .range = {0, 1}, \
     .snap_range = {0.008, 0.992}, \
     .change_threshold = 0.01, \
-    .alg = NULL, \
-}
+    .alg = NULL
+
+#define POT_CTRL_CONFIG(...) CONFIG(pot_ctrl_config_t, POT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct __sw2_ctrl {
     ctrl_t base;
@@ -130,14 +135,16 @@ typedef struct {
     bool active_high;
 } sw2_ctrl_config_t;
 
-#define SW2_CTRL_CONFIG_DEFAULT() { \
-    .base = CTRL_CONFIG_DEFAULT(), \
-    .active_high = true \
-}
+#define SW2_CTRL_CONFIG_DEFAULT \
+    .base = CTRL_CONFIG(), \
+    .active_high = true 
+
+#define SW2_CTRL_CONFIG(...) CONFIG(sw2_ctrl_config_t, SW2_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct __btn_ctrl {
     ctrl_t base;
     io_pin_t *input;
+    ptime_t debounce;
     bool was_held;
     bool is_held;
     ticks_t last_change;
@@ -152,12 +159,15 @@ typedef struct __btn_ctrl {
 typedef struct {
     ctrl_config_t base;
     nullable_bool_t active_high;
+    ptime_t debounce;
 } btn_ctrl_config_t;
 
-#define BTN_CTRL_CONFIG_DEFAULT() { \
-    .base = CTRL_CONFIG_DEFAULT(), \
+#define BTN_CTRL_CONFIG_DEFAULT \
+    .base = CTRL_CONFIG(), \
     .active_high = { .has_value = false, .value = false }, \
-}
+    .debounce = { .base = 60, .prec = TIME_PREC_MS }
+
+#define BTN_CTRL_CONFIG(...) CONFIG(btn_ctrl_config_t, BTN_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct __rot_ctrl {
     ctrl_t base;
@@ -176,10 +186,11 @@ typedef struct {
     btn_ctrl_config_t sw_config;
 } rot_ctrl_config_t;
 
-#define ROT_CTRL_CONFIG_DEFAULT() { \
-    .base = CTRL_CONFIG_DEFAULT(), \
-    .sw_config = BTN_CTRL_CONFIG_DEFAULT() \
-}
+#define ROT_CTRL_CONFIG_DEFAULT \
+    .base = CTRL_CONFIG(), \
+    .sw_config = BTN_CTRL_CONFIG() 
+
+#define ROT_CTRL_CONFIG(...) CONFIG(rot_ctrl_config_t, ROT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 #if OS_CAPS(IO_IRQ)
 typedef code_t(*ctrl_irq_callbak_d)(ctrl_t *ctrl, uint32_t event_mask);
@@ -187,6 +198,7 @@ typedef code_t(*ctrl_irq_callbak_d)(ctrl_t *ctrl, uint32_t event_mask);
 typedef struct {
     ctrl_t *ctrl;
     irq_t *irq;
+    pin_number_t pin_num;
     ctrl_irq_callbak_d callback;
     uint32_t event_mask;
 } ctrl_irq_reg_t;
@@ -197,21 +209,25 @@ typedef struct {
     uint8_t nctrls;
 #if OS_CAPS(IO_IRQ)
     bool irq_enabled;
-    ctrl_irq_reg_t *irq_reg;
+    // ctrl_irq_reg_t *irq_reg;
+    arraylist_t irq_reg_list;
     stopwatch_t *clock;
-    uint8_t nirq_reg;
+    // uint8_t nirq_reg;
 #endif
 } ctrl_mgr_t;
 
 typedef struct {
     stopwatch_t *clock;
+    len_t control_count_hint;
     bool enable_irq;
 } ctrl_mgr_config_t;
 
-#define CTRL_MGR_CONFIG_DEFAULT() { \
+#define CTRL_MGR_CONFIG_DEFAULT \
     .clock = NULL, \
-    .enable_irq = false \
-}
+    .control_count_hint = 0, \
+    .enable_irq = CONTROLS_USE_IRQ_DEFAULT 
+
+#define CTRL_MGR_CONFIG(...) CONFIG(ctrl_mgr_config_t, CTRL_MGR_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 #if HAL_CAPS(GPIO)
 //**** BUTTON ****//

@@ -709,7 +709,7 @@ static void __gui_label_draw(gui_element_t *elem) {
 
     char *text;
     if (self->text_prop != NULL) {
-        text = prop_get_str(self->text_prop);
+        text = prop_to_str(self->text_prop);
     } else {
         text = self->text_buf;
     }

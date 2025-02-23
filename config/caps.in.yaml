@@ -94,7 +94,8 @@ os:
         - VOLTAGE_INA219:
             - OS_CORE_TIME
     io:
-        - ADC
+        - ADC:
+            - HAL_ADC
         - DAC
         - DMA
         - GPIO
@@ -102,6 +103,9 @@ os:
         - IRQ
         - SPI
         - CONTROLS
+            - OS_IO_GPIO
+            - OS_IO_ADC
+            - OS_CORE_MATH2D
         - LCD
         - MCP3200
         - PEAK_DETECT

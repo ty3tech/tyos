@@ -212,7 +212,7 @@ io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
 }
 
 bool board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {
-    return gpio_ctrl_try_claim_pin(&self->gpio, pin_num, &out_pin);
+    return gpio_ctrl_try_claim_pin(&self->gpio, pin_num, out_pin != NULL ? &out_pin : NULL);
     
     // if (!board_can_claim_pin(self, pin_num)) {
     //     return error(CODE_ALREADY_CLAIMED, "pin: %i is already claimed", pin_num);

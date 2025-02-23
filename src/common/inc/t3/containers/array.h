@@ -45,6 +45,7 @@ extern void *array_get(array_t *self, len_t index);
 extern bool array_try_get(array_t *self, len_t index, void **out_value);
 extern code_t array_set(array_t *self, len_t index, void *value);
 extern code_t array_resize(array_t *self, len_t new_count);
+extern code_t array_remove_item(array_t *self, void *item);
 extern array_t *array_slice(array_t *self, len_t slices[]);
 extern index_t array_index_of(array_t *self, void *value);
 extern bool array_contains(array_t *self, void *value);

@@ -9,7 +9,9 @@ t3_add_os_reqs(
     IO_I2C
     IO_DMA
     IO_IRQ
+    IO_ADC
     IO_PWM_OUT
+    IO_CONTROLS
     IC_DISPLAYS
     IC_DISPLAYS_FRAME_BUF
     IC_DISPLAYS_SSD1306

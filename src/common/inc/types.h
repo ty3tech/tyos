@@ -112,6 +112,12 @@ typedef enum {
     DATATYPE_UNKNOWN,
 } datatype_t;
 
+typedef struct {
+    datatype_t datatype;
+    void *a;
+    void *b;
+} datatype_comparison_t;
+
 
 #define INT16_FMT CFG_PORT_INT16_FORMAT
 #define UINT16_FMT CFG_PORT_UINT16_FORMAT

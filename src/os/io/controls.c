@@ -12,32 +12,44 @@
 
 #define CTRL_IRQ_ALL_EVENTS GPIO_LEVEL_HIGH | GPIO_LEVEL_LOW | GPIO_EDGE_RISE | GPIO_EDGE_FALL
 
-
+static bool __ext_clk = false;
 ctrl_mgr_t ctrl_mgr;
 static idgen_t __ctrl_idgen = { .__next_id = 1 };
 
 void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     if (config == NULL) {
-        ctrl_mgr_config_t tmp = CTRL_MGR_CONFIG_DEFAULT();
-        config = &tmp;
+        config = &CTRL_MGR_CONFIG();
     }
     
     ctrl_mgr.ctrls = NULL;
     ctrl_mgr.nctrls = 0;
-    ctrl_mgr.nirq_reg = 0;
+    // ctrl_mgr.nirq_reg = 0;
+#if OS_CAPS(IO_IRQ)
     ctrl_mgr.irq_enabled = config->enable_irq;
     if (config->enable_irq) {
-        ctrl_mgr.irq_reg = mem->alloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
+        // ctrl_mgr.irq_reg = mem->alloc(sizeof(ctrl_irq_reg_t) * board->io_pin_cnt);
+        arraylist_config_t cfg = ARRAYLIST_CONFIG();
+        cfg.init_capacity = config->control_count_hint;
+        cfg.item_type.datatype = DATATYPE_OBJECT;
+        cfg.item_type.size_hint = sizeof(ctrl_irq_reg_t);
+        cfg.item_init.prealloc = true;
+        arraylist_init(&ctrl_mgr.irq_reg_list, &cfg);
     } else {
-        ctrl_mgr.irq_reg = NULL;
+        // ctrl_mgr.irq_reg = NULL;
     }
+#endif
     ctrl_mgr.clock = config->clock;
     if (ctrl_mgr.clock == NULL) {
         ctrl_mgr.clock = stopwatch_create(TIME_PREC_S, true);
+    } else {
+        __ext_clk = true;
     }
 }
 
 void ctrl_mgr_update() {
+    if (!__ext_clk) {
+        stopwatch_update(ctrl_mgr.clock);
+    }
     for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
         if (ctrl_mgr.ctrls[i]->update != NULL) {
             ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], ctrl_mgr.clock);
@@ -88,14 +100,22 @@ static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_up
 //     }
 // }
 
+static bool __ctrl_irq_reg_compare_predicate(void *value, void *args) {
+    ctrl_irq_reg_t *reg = value;
+    pin_number_t *pin_num = args;
+    return reg->pin_num == *pin_num;
+}
+
 void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
-    if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
+    if (ctrl_mgr.irq_enabled) {
         gpio_irq_event_args_t *irq_args = args;
         irq_t *irq = (irq_t*)sender;
         io_pin_t *pin = irq_args->pin;
-        ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
+        // ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];
         if (reg->ctrl != NULL && reg->callback != NULL && (irq_args->event_mask & reg->event_mask) > 0) {
-            ctrl_mgr.irq_reg[pin->pin_num].callback(ctrl_mgr.irq_reg[pin->pin_num].ctrl, irq_args->event_mask);
+            reg->callback(reg->ctrl, irq_args->event_mask);
+            // ctrl_mgr.irq_reg[pin->pin_num].callback(ctrl_mgr.irq_reg[pin->pin_num].ctrl, irq_args->event_mask);
         } else {
             error(CODE_IRQ_ERROR, "ctrl_irq[%i] triggered without proper reg", pin->pin_num);
         }
@@ -105,23 +125,49 @@ void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
     }
 }
 
+
 code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, io_event_t event_mask) {
-    if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
-        // TODO: pass overwrite flag into function?
-        if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
+    if (ctrl_mgr.irq_enabled) {
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin_num);
+        bool already_exists = reg != NULL;
+        
+        if (already_exists) {
             warn("overwriting existing ctrl_irq[%i]", pin_num);
+        } else {
+            if (ctrl_mgr.irq_reg_list.count < ctrl_mgr.irq_reg_list.base.capacity) {
+                // ctrl_irq_reg items should be preallocated, so grab the next available item
+                reg = ctrl_mgr.irq_reg_list.base.items[ctrl_mgr.irq_reg_list.count].value;
+            } else {
+                // if we run out of preallocated items, we just allocate a new one and expand the list
+                // TODO: should we preallocate more items here or just alloc one by one at this point?
+                reg = mem->alloc(sizeof(ctrl_irq_reg_t));
+            }
         }
+
+        // TODO: pass overwrite flag into function?
+        // if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
+        //     warn("overwriting existing ctrl_irq[%i]", pin_num);
+        // }
+
         irq_t *irq = board_get_gpio_irq(BOARD_LOCAL, pin_num);
 
         if (irq == NULL) {
             return error(CODE_NOT_FOUND, "gpio[%i] does not have irq", pin_num);
         }
-                
-        ctrl_mgr.irq_reg[pin_num].ctrl = ctrl;
-        ctrl_mgr.irq_reg[pin_num].callback = callback;
-        ctrl_mgr.irq_reg[pin_num].event_mask = event_mask;
 
-        event_manager_subscribe(&irq->events, &IRQ_EVENT_TRIGGERED, &__gpio_irq_handler, NULL);
+        reg->ctrl = ctrl;
+        reg->callback = callback;
+        reg->event_mask = event_mask;
+        reg->pin_num = pin_num;
+        if (!already_exists) {
+            arraylist_add(&ctrl_mgr.irq_reg_list, reg);
+        }
+
+        // ctrl_mgr.irq_reg[pin_num].ctrl = ctrl;
+        // ctrl_mgr.irq_reg[pin_num].callback = callback;
+        // ctrl_mgr.irq_reg[pin_num].event_mask = event_mask;
+
+        event_manager_subscribe(&irq->events, &IRQ_EVENT_GPIO, &__gpio_irq_handler, NULL);
         irq_enable(irq);
 
         // if (ctrl_mgr.nirq_reg == 0) {
@@ -129,7 +175,7 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
         // } else {
         //     io_irq_set_enabled(pin_num, event_mask, true);
         // }
-        ctrl_mgr.nirq_reg++;
+        // ctrl_mgr.nirq_reg++;
 
         return CODE_SUCCESS;
     } else {
@@ -138,22 +184,30 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
 }
 
 code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
-    if (ctrl_mgr.irq_enabled && ctrl_mgr.irq_reg != NULL) {
-        if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL && ctrl_mgr.irq_reg[pin_num].ctrl->id == ctrl->id) {
-            ctrl_mgr.irq_reg[pin_num].ctrl = NULL;
-            ctrl_mgr.irq_reg[pin_num].callback = NULL;
-            ctrl_mgr.nirq_reg--;
+    if (ctrl_mgr.irq_enabled) {
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin_num);
 
-            if (ctrl_mgr.nirq_reg == 0) {
+        if (reg == NULL) {
+            return error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered", pin_num);
+        }
+        
+        try(arraylist_remove(&ctrl_mgr.irq_reg_list, reg));
+        
+        // if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL && ctrl_mgr.irq_reg[pin_num].ctrl->id == ctrl->id) {
+            // ctrl_mgr.irq_reg[pin_num].ctrl = NULL;
+            // ctrl_mgr.irq_reg[pin_num].callback = NULL;
+            // ctrl_mgr.nirq_reg--;
+
+            if (ctrl_mgr.irq_reg_list.count == 0) {
                 io_irq_configure(pin_num, CTRL_IRQ_ALL_EVENTS, false, NULL);
             } else {
                 io_irq_set_enabled(pin_num, CTRL_IRQ_ALL_EVENTS, false);
             }
 
             return CODE_SUCCESS;
-        } else {
-            return error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered to ctrl[%i]", pin_num, ctrl->id);
-        }
+        // } else {
+        //     return error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered to ctrl[%i]", pin_num, ctrl->id);
+        // }
     } else {
         return error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
     }
@@ -194,28 +248,31 @@ code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
 void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
     btn_ctrl_t *self = ctrl->impl;
 
-    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
-
-    if (elapsed > BTN_DEBOUNCE_RATE_MS) {
-        self->is_held = self->is_pressed.invoke(self);
-        if (ctrl->prop != NULL) {
-            prop_set_bool(ctrl->prop, __btn_get_pressed(self));
+    if (self->debounce.base > 0) {
+        time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+        time_base_t debounce = time_convert(self->debounce.base, self->debounce.prec, TIME_PREC_MS);
+        if (elapsed < debounce) {
+            return;
         }
-        if (!self->was_held && self->is_held) {
-            event_emit(&self->on_pressed, self, NULL);
-            self->last_change = clock->ticks;
-        } else if (self->was_held && !self->is_held) {
-            event_emit(&self->on_released, self, NULL);
-            self->last_change = clock->ticks;
-        }
-        self->was_held = self->is_held;
     }
+
+    self->is_held = self->is_pressed.invoke(self);
+    if (ctrl->prop != NULL) {
+        prop_set_bool(ctrl->prop, __btn_get_pressed(self));
+    }
+    if (!self->was_held && self->is_held) {
+        event_emit(&self->on_pressed, self, NULL);
+        self->last_change = clock->ticks;
+    } else if (self->was_held && !self->is_held) {
+        event_emit(&self->on_released, self, NULL);
+        self->last_change = clock->ticks;
+    }
+    self->was_held = self->is_held;
 }
 
 btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
     if (config == NULL) {
-        btn_ctrl_config_t tmp = BTN_CTRL_CONFIG_DEFAULT();
-        config = &tmp;
+        config = &BTN_CTRL_CONFIG();
     }
 
     __ctrl_init(&self->base, CTRL_TYPE_BTN, self, __btn_update, &config->base);
@@ -231,7 +288,7 @@ btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config)
     if (config->active_high.has_value) {
         active_high = config->active_high.value;
     }
-    io_pin_config_in(self->input, IO_PIN_FUNC_GPIO, IO_PULL_UP, active_high);
+    io_pin_config_in(self->input, IO_PIN_FUNC_GPIO, active_high ? IO_PULL_DOWN : IO_PULL_UP, active_high);
 
     event_init(&self->on_pressed);
     event_init(&self->on_released);
@@ -294,7 +351,7 @@ static void __pot_update(ctrl_t *ctrl, stopwatch_t *clock) {
 
 pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config) {
     if (config == NULL) {
-        pot_ctrl_config_t tmp = POT_CTRL_CONFIG_DEFAULT();
+        pot_ctrl_config_t tmp = POT_CTRL_CONFIG();
         config = &tmp;
     }
 
@@ -366,7 +423,7 @@ code_t __sw2_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
 
 sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config) {
     if (config == NULL) {
-        sw2_ctrl_config_t tmp = SW2_CTRL_CONFIG_DEFAULT();
+        sw2_ctrl_config_t tmp = SW2_CTRL_CONFIG();
         config = &tmp;
     }
 
@@ -444,8 +501,7 @@ void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
 
 rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config) {
     if (config == NULL) {
-        rot_ctrl_config_t tmp = ROT_CTRL_CONFIG_DEFAULT();
-        config = &tmp;
+        config = &ROT_CTRL_CONFIG();
     }
 
     __ctrl_init(&self->base, CTRL_TYPE_ROT, self, __rot_update, &config->base);

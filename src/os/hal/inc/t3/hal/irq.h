@@ -44,8 +44,10 @@ extern irq_event_t IRQ_EVENT_HIGH;
 extern irq_event_t IRQ_EVENT_EDGE_RISE;
 extern irq_event_t IRQ_EVENT_EDGE_FALL;
 extern irq_event_t IRQ_EVENT_EDGE_CHANGE;
-extern irq_event_t IRQ_EVENT_ERROR;
+// event_args: gpio_irq_event_args_t
+extern irq_event_t IRQ_EVENT_GPIO;
 extern irq_event_t IRQ_EVENT_DMA_FINISHED;
+extern irq_event_t IRQ_EVENT_ERROR;
 
 
 

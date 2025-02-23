@@ -10,6 +10,7 @@ static code_t __module_load() {
     mod.base.get_comm_streams = &display_test_get_streams;
     mod.base.stop = &display_test_stop;
     mod.base.update = &display_test_update;
+    mod.base.enable = &display_test_enable;
     
     return CODE_SUCCESS;
 }

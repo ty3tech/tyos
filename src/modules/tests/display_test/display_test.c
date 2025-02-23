@@ -15,6 +15,7 @@
 #include "t3/gui/fonts/ascii.h"
 #include "t3/gui/fonts/mono_oblique_12pt_7b.h"
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
+#include "t3/io/controls.h"
 
 
 // BACKLIGHT
@@ -82,10 +83,12 @@ time_base_t __test_elapsed = 0;
 // ssd1309_t ssd1309;
 // ssd1309_t ssd1306;
 // ssd1351_t ssd1351;
+// TODO: display should be an array to support multi-display tests
 display_t display;
 spi_bus_t *spi = NULL;
 spi_slave_t spi_slave[2];
 spi_device_t spi_device[2];
+btn_ctrl_t btn1;
 i2c_t *i2c = NULL;
 i2c_dev_t ssd1306_i2c;
 canvas_t canvas;
@@ -93,7 +96,7 @@ frame_buf_t frame_buf;
 // font_t *oblique_12pt_font = NULL;
 static bool __use_frame_buf = true;
 static bool __use_dma = true;
-static bool __dma_auto_update = false;
+static bool __dma_auto_update = true;
 color_t __fill_color;
 
 static bool __test_ssd1351 = false;
@@ -101,7 +104,8 @@ static bool __test_ssd1306 = false;
 static bool __test_ssd1309 = false;
 static bool __test_st7735 = false;
 static bool __test_st7789v2 = true;
-static bool __test_gui = true;
+static bool __test_gui = false;
+static bool __test_btn1 = true;
 
 static bool __frame_buf_ready = true;
 
@@ -168,7 +172,7 @@ static void __init_st7789v2(uint8_t disp_num) {
     io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
     io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num));
 
-    st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, DISPLAY_ROTATION_90, NULL);
+    st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, DISPLAY_ROTATION_90, &(size2_t){.width = 170, .height = 320});
     display.set_backlight(&display, 1.0);
 }
 
@@ -178,11 +182,7 @@ static void __init_ssd1309(uint8_t disp_num) {
     io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
     io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
 
-    display_init_params_t params = {
-        .resolution = &(size2_t){.width = 128, .height = 64},
-        .bus_params = {
-        }
-    };
+    display_config_t params = DISPLAY_CONFIG(.resolution = &(size2_t){.width = 128, .height = 64});
 
     display_init_spi4(&display, &display_driver_ssd1309, &spi_slave[disp_num], dc, rst, &params);
 }
@@ -199,7 +199,7 @@ static void __init_ssd1306(uint8_t disp_num) {
 static void __init_ssd1351(uint8_t disp_num) {
     __init_spi(disp_num);
 
-    // display_init_params_t params = {
+    // display_config_t params = {
     //     .resolution = &(size2_t){.width = 128, .height = 128},
     //     .bus_params = {
     //         .
@@ -211,12 +211,25 @@ static void __init_ssd1351(uint8_t disp_num) {
     display_init_spi4(&display, &display_driver_ssd1351, &spi_slave[disp_num], dc, rst, NULL);
 }
 
+static void __test_btn1_pressed(event_t *event, void *sender, void *args, void *state) {
+    display_reinit(&display, NULL);
+}
+
 code_t display_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     code_t result = CODE_SUCCESS;
     uint8_t disp_num = 0; 
+
+    sleep_ms(250); // to allow vregs to stabilize?
     
     __init_comm();
+
+    ctrl_mgr_init(sys.board, NULL);
+
+    if (__test_btn1) {
+        btn_init(&btn1, board_claim_pin(sys.board, 8), &BTN_CTRL_CONFIG(.active_high = {true, true}, .debounce = { .prec = TIME_PREC_MS, .base = 50 }));
+        event_subscribe(&btn1.on_pressed, __test_btn1_pressed, &btn1);
+    }
 
     if (__test_ssd1351) {
         __init_ssd1351(disp_num++);
@@ -474,6 +487,12 @@ code_t display_test_update() {
     elapsed_total += sys.clk.elapsed;
     frame_count++;
 
+    ctrl_mgr_update();
+
+    // if (btn1.is_held && !btn1.was_held) {
+    //     __test_btn1_pressed(&btn1.on_pressed, &btn1, NULL, NULL);
+    // }
+
     if (__test_gui) {
         prop_set_value(frame_count_prop, &frame_count, 1);
         prop_set_value(elapsed_total_prop, &elapsed_total, 1);
@@ -490,10 +509,11 @@ code_t display_test_update() {
         if (__test_gui) {
             prop_set_value(fps_prop, &fps, 1);
             prop_set_value(dps_prop, &dps, 1);
-        } else {
-            debug("fps: %f", fps);
-            debug("dps: %f", dps);
-        }
+        } 
+        // else {
+        //     debug("fps: %f", fps);
+        //     debug("dps: %f", dps);
+        // }
 
         elapsed_frame -= 1.0;
         __frame_elapsed = 0;
@@ -515,6 +535,11 @@ code_t display_test_update() {
     dpf = canvas.draw_count;
     canvas.draw_count = 0;
 
+    return CODE_SUCCESS;
+}
+
+code_t display_test_enable(bool enabled) {
+    // TODO: display_test_enable
     return CODE_SUCCESS;
 }
 

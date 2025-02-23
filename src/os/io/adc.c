@@ -2,7 +2,6 @@
 #include "t3/core/mem.h"
 
 
-#if HAL_CAPS(ADC)
 #if OS_CAPS(IO_ADC)
 
 /**** ADC FUNCTIONS ****/
@@ -52,5 +51,4 @@ float adc_calc_clock_div(uint32_t sample_rate) {
     return hal_adc_calc_clock_div(sample_rate);
 }
 
-#endif
 #endif

@@ -21,6 +21,9 @@ typedef struct __display_state {
     code_t (*dispose)(display_t *display);
 } display_state_t;
 
+display_orientation_t display_get_orientation(display_t *display) {
+    return display->rotation % 2 ? DISPLAY_ORIENTATION_VERTICAL : DISPLAY_ORIENTATION_HORIZONTAL;
+}
 
 static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
     // most displays have 8-bit address fields (since the resolution is <= 256), 
@@ -28,8 +31,8 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     // to determine that here and adjust the address window command accordingly.
 
     bitdepth_t bitdepth = color_mode_bitdepth(self->surface.color_mode);
-    byte_t col_end = x0 + (w - 1);
-    byte_t page_end;
+    uint16_t col_end = x0 + (w - 1);
+    uint16_t page_end;
 
     // TODO: this is super flimsy, but if it works need to make this more configurable based on 
     // ram write direction, etc.
@@ -40,21 +43,59 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
         page_end = y0 + (h - 1);
     }
     
-    if (col_end >= self->width || page_end >= self->height) {
-        return CODE_OUT_OF_BOUNDS;
+    if (self->rotation % 2 == 0) {
+        if (col_end >= self->width || page_end >= self->height) {
+            return CODE_OUT_OF_BOUNDS;
+        }
+    } else {
+        if (col_end >= self->height || page_end >= self->width) {
+            return CODE_OUT_OF_BOUNDS;
+        }
     }
+
+    // TODO: if the display has a different resolution than the driver, we need to adjust the
+    // address window to match the display's resolution. it should generally be centered, but
+    // this is not always the case. we need to determine the offset from the driver's resolution
+    // to the display's resolution and adjust the address window accordingly.
+    // if (self->width < self->driver->width || self->height < self->driver->height) {
+    //     // display is smaller than driver, need to center the address window
+        
+    //     if (self->rotation % 2 == 0) {
+    //         // display scan direction is normal, x = x, y = y
+    //         x0 = (self->driver->width - self->width) / 2;
+    //         y0 = (self->driver->height - self->height) / 2;
+    //     } else {
+    //         // display scan direction is flipped, x = y, y = x
+    //         x0 = (self->driver->height - self->height) / 2;
+    //         y0 = (self->driver->width - self->width) / 2;
+    //     }
+    // }
 
     // TODO: this is a lot of extra work for edge cases... should we just do this when 
     // addr_win_bitdepth > 8?
     if (self->driver->addr_win_bitdepth > 8) {
-        return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
-            (byte_t[8]) { 0, x0 + self->win.xstart, 0, x0 + self->win.xstart + (w - 1), 
-            0, y0 + self->win.ystart, 0, y0 + self->win.ystart + (h - 1) });
+        display_dim_t xstart = x0 + self->win.xstart;
+        display_dim_t ystart = y0 + self->win.ystart;
+        display_dim_t xend = x0 + self->win.xstart + (w - 1);
+        display_dim_t yend = y0 + self->win.ystart + (h - 1);
+        byte_t data[8] =  { 
+            (xstart >> 8) & 0xff, xstart & 0xff, 
+            (xend >> 8) & 0xff, xend & 0xff, 
+            (ystart >> 8) & 0xff, ystart & 0xff,
+            (yend >> 8) & 0xff, yend & 0xff };
+
+        return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, data);
+
+        // return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
+        //     (byte_t[8]) { 0, x0 + self->win.xstart, 0, x0 + self->win.xstart + (w - 1), 
+        //     0, y0 + self->win.ystart, 0, y0 + self->win.ystart + (h - 1) });
     } else {
         return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
-            (byte_t[4]) { x0 + self->win.xstart, col_end + self->win.xstart, \
-                y0 + self->win.ystart, page_end + self->win.ystart });
+            (byte_t[4]) { x0 + self->win.xstart, (byte_t)col_end + self->win.xstart, \
+                y0 + self->win.ystart, (byte_t)page_end + self->win.ystart });
     }
+
+    
 
     // divmodu32_result_t divmod = divmodu32(self->driver->addr_win_bitdepth, 8);
 
@@ -97,11 +138,10 @@ static frame_buf_t *__display_create_frame_buf(display_t *display, frame_buf_con
 #endif
 
 #if OS_CAPS(IO_SPI)
-void display_init_spi4(display_t *self, display_driver_t *driver, 
-    spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_init_params_t *params) {
+code_t display_init_spi4(display_t *self, display_driver_t *driver, 
+    spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_config_t *params) {
     if (params == NULL) {
-        display_init_params_t tmp = {0};
-        params = &tmp;
+        params = &DISPLAY_CONFIG();
     }
         
     params->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
@@ -114,15 +154,15 @@ void display_init_spi4(display_t *self, display_driver_t *driver,
         params->bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
     }
 
-    display_init(self, driver, params);
+    return display_init(self, driver, params);
 }
 #endif
 
 #if OS_CAPS(IO_I2C)
-void display_init_i2c(display_t *self, display_driver_t *driver, 
-    i2c_dev_t *i2c_dev, io_pin_t *rst, display_init_params_t *params) {
+code_t display_init_i2c(display_t *self, display_driver_t *driver, 
+    i2c_dev_t *i2c_dev, io_pin_t *rst, display_config_t *params) {
     if (params == NULL) {
-        display_init_params_t tmp = {0};
+        display_config_t tmp = {0};
         params = &tmp;
     }
 
@@ -136,11 +176,14 @@ void display_init_i2c(display_t *self, display_driver_t *driver,
         }
     }
 
-    display_init(self, driver, params);
+    return display_init(self, driver, params);
 }
 #endif
 
-void display_init(display_t *self, display_driver_t *driver, display_init_params_t *params) {
+code_t display_init(display_t *self, display_driver_t *driver, display_config_t *params) {
+    validate(driver != NULL);
+    validate(driver->init_seq != NULL);
+
     self->driver = driver;
     self->impl = NULL;
 
@@ -210,13 +253,16 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
     self->reset(self);
 
     byte_t *init_args = NULL;
-    bool free_args = false;
+    bool free_init_args = false;
 
     // get init args as close to the init call as possible in case
     // something affects the outcome of them earlier in the function
     if (params->get_init_args != NULL) {
-        init_args = params->get_init_args(self);
-        free_args = true;
+        byte_t init_args_data[DISPLAY_INIT_ARGS_LEN];
+        init_args = params->get_init_args(self, init_args_data);
+        if (init_args != init_args_data) {
+            free_init_args = true;
+        }
     }
 
     if (init_args == NULL) {
@@ -225,10 +271,12 @@ void display_init(display_t *self, display_driver_t *driver, display_init_params
     
     display_bus_run_seq(&self->bus, driver->init_seq, init_args);
 
-    if (init_args != NULL && free_args) {
+    if (init_args != NULL && free_init_args) {
         mem->try_free(init_args);
         init_args = NULL;
     }
+
+    return CODE_SUCCESS;
 }
 
 void display_set_resolution() {
@@ -412,8 +460,24 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
     return CODE_SUCCESS;
 }
 
+code_t display_reset(display_t *display, bool hard_reset) {
+    // TODO: differentiate hard vs soft reset, see if most displays support both?
+    code_t result = CODE_UNHANDLED;
+    if (display->reset != NULL) {
+        result = display->reset(display);
+    } else if (display->driver->reset_seq != NULL) {
+        result = display_bus_run_seq(&display->bus, display->driver->reset_seq, NULL);
+    }
+
+    return result;
+}
+
+code_t display_reinit(display_t *self, byte_t *init_args) {
+    return display_bus_run_seq(&self->bus, self->driver->init_seq, init_args);
+}
+
 void display_dispose(display_t *self) {
-    
+    // TODO: display_dispose
 }
 
 #endif

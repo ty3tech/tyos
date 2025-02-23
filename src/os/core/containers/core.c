@@ -61,6 +61,7 @@ int container_init(container_t *self, container_config_t *config) {
     self->mem = config->mem == NULL ? mem : config->mem;
     set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, config->auto_expand);
     self->get_iterator = config->get_iterator;
+    self->remove_item = config->remove_item;
 
     if (config->log_config != NULL) {
         // TODO: use container type name for tag?
@@ -298,6 +299,103 @@ void container_dispose(container_t *self) {
     self->capacity = 0;
 }
 
+void *container_find_first(container_t *self, linq_predicate_t predicate, void *args) {
+    if (self->get_iterator != NULL) {
+        iterator_t itr;
+        self->get_iterator(self, &itr, ITERATOR_DIR_FORWARD);
+        while (iterator_next(&itr)) {
+            if (predicate(itr.current, args)) {
+                iterator_end(&itr);
+                return itr.current;
+            }
+        }
+    }
+    return NULL;
+}
+
+void *container_find_first_item(container_t *self, void *item) {
+    datatype_comparison_t comparison = {
+        .datatype = self->item_type.datatype,
+        .a = item,
+        .b = NULL
+    };
+    return container_find_first(self, datatype_compare_predicate, &comparison);
+    
+    // if (self->get_iterator != NULL) {
+    //     iterator_t itr;
+    //     self->get_iterator(self, &itr, ITERATOR_DIR_FORWARD);
+    //     while (iterator_next(&itr)) {
+
+    //         if (datatype_compare(self->item_type.datatype, item, itr.current) == 0) {
+    //             iterator_end(&itr);
+    //             return itr.current;
+    //         }
+    //     }
+    // }
+    // return NULL;
+}
+
+void *container_find_last(container_t *self, linq_predicate_t predicate, void *args) {
+    if (self->get_iterator != NULL) {
+        iterator_t itr;
+        self->get_iterator(self, &itr, ITERATOR_DIR_REVERSE);
+        while (iterator_next(&itr)) {
+            if (predicate(itr.current, args)) {
+                iterator_end(&itr);
+                return itr.current;
+            }
+        }
+    } else {
+        error(CODE_UNIMPLEMENTED, "container of type %i does not implement get_iterator", self->container_type);
+    }
+    return NULL;
+}
+
+void *container_find_last_item(container_t *self, void *item) {
+    datatype_comparison_t comparison = {
+        .datatype = self->item_type.datatype,
+        .a = item,
+        .b = NULL
+    };
+    return container_find_last(self, datatype_compare_predicate, &comparison);
+
+    // if (self->get_iterator != NULL) {
+    //     iterator_t itr;
+    //     self->get_iterator(self, &itr, ITERATOR_DIR_REVERSE);
+    //     while (iterator_next(&itr)) {
+    //         if (datatype_compare(self->item_type.datatype, item, itr.current) == 0) {
+    //             iterator_end(&itr);
+    //             return itr.current;
+    //         }
+    //     }
+    // } else {
+    //     error(CODE_UNIMPLEMENTED, "container of type %i does not implement get_iterator", self->container_type);
+    // }
+    // return NULL;
+}
+
+len_t container_remove_all(container_t *self, linq_predicate_t predicate, void *args) {
+    if (self->remove_item == NULL) {
+        return error(CODE_UNIMPLEMENTED, "container of type %i does not implement remove_item", self->container_type);
+    }
+    if (self->get_iterator == NULL) {
+        return error(CODE_UNIMPLEMENTED, "container of type %i does not implement get_iterator", self->container_type);
+    }
+
+    len_t removed = 0;
+    iterator_t itr;
+    self->get_iterator(self, &itr, ITERATOR_DIR_REVERSE);
+
+    while (iterator_next(&itr)) {
+        if (predicate(itr.current, args)) {
+            if_try(self->remove_item(self, itr.current)) {
+                removed++;
+            }
+        }
+    }
+
+    return removed;
+}
 
 
 

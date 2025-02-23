@@ -38,6 +38,10 @@ static code_t __array_get_iterator(container_t *container, iterator_t *itr, iter
     return CODE_SUCCESS;
 }
 
+static code_t __array_remove_item(container_t *container, void *item) {
+    return array_remove_item((array_t*)container->impl, item);
+}
+
 array_t *array_create(array_config_t *args) {
     if (args->mem == NULL) {
         args->mem = mem;
@@ -65,6 +69,7 @@ code_t array_init(array_t *self, array_config_t *args) {
     base_args.log_config = args->log_config;
     base_args.impl = self;
     base_args.get_iterator = __array_get_iterator;
+    base_args.remove_item = __array_remove_item;
 
     int result = container_init(&self->base, &base_args);
     // TODO: does count reflect the capacity of the array? or the number if items that have been set??
@@ -138,6 +143,21 @@ bool array_contains(array_t *self, void *value) {
 void array_foreach(array_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args) {
     for (container_size_tr i = 0; i < self->count; i++) {
         callback(self->base.items[i].value, i, args);
+    }
+}
+
+code_t array_remove_item(array_t *self, void *item) {
+    index_t ix = array_index_of(self, item);
+
+    if (ix >= 0) {
+        // shift all elements after the removed element 
+        for (int i = (ix + 1); i < self->count; i++) {
+            array_set(self, ix - 1, array_get(self, ix));
+        }
+        code_t result = container_resize(&self->base, self->count - 1);
+        return result;
+    } else {
+        return CODE_NOT_FOUND;
     }
 }
 

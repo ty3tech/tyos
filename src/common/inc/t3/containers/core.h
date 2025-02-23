@@ -66,6 +66,7 @@ typedef enum {
 typedef struct __iterator iterator_t;
 
 typedef void *(*iterate_func_t)(iterator_t *self);
+typedef bool(*linq_predicate_t)(void *value, void *args);
 
 typedef struct __iterator {
     void *current;
@@ -103,6 +104,7 @@ typedef struct __container {
     container_state_t *state;
     component_log_t *log;
     code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
+    code_t (*remove_item)(struct __container *self, void *item);
     impl_t impl;
 } container_t;
 
@@ -125,6 +127,7 @@ typedef struct {
     const allocator_t *mem;
     log_config_t *log_config;
     code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
+    code_t (*remove_item)(struct __container *self, void *item);
     impl_t impl;
 } container_config_t;
 
@@ -139,6 +142,7 @@ typedef struct {
     .mem = mem, \
     .log_config = NULL, \
     .get_iterator = NULL, \
+    .remove_item = NULL, \
     .impl = NULL
 
 #define CONTAINER_CONFIG(...) ((container_config_t){ \
@@ -158,6 +162,13 @@ extern code_t container_expand(container_t *self, container_size_tr add_capacity
 extern code_t container_resize(container_t *self, container_size_tr new_capacity);
 extern void container_dispose(container_t *self);
 
+void *container_find_first_item(container_t *self, void *item);
+void *container_find_first(container_t *self, linq_predicate_t predicate, void *args);
+void *container_find_last_item(container_t *self, void *item);
+void *container_find_last(container_t *self, linq_predicate_t predicate, void *args);
+len_t container_remove_all(container_t *self, linq_predicate_t predicate, void *args);
+
+code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *args);
 
 extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_dir_t dir);
 extern bool iterator_next(iterator_t *self);

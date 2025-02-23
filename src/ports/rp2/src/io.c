@@ -294,6 +294,7 @@ static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
     gpio_irq_event_args_t args = { .pin = pin, .event_mask = irq_flags };
 
     event_manager_emit(&irq->events, &IRQ_EVENT_TRIGGERED, irq, &args);
+    event_manager_emit(&irq->events, &IRQ_EVENT_GPIO, irq, &args);
 
     if (has_flags(event_mask, GPIO_IRQ_EDGE_RISE)) {
         event_manager_emit(&irq->events, &IRQ_EVENT_EDGE_RISE, irq, pin);
