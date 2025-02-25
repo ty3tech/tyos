@@ -15,6 +15,7 @@ typedef struct {
 
 
 
+void hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_allowed);
 void hw_claims_reset(hw_claims_t *self);
 bool hw_claims_try(hw_claims_t *self, inst_num_t inst_num, bool claim);
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out);

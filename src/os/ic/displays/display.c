@@ -249,7 +249,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
             display_draw_px, display_fill_rect);
     self->surface.impl = self;
 
-    display_bus_init(&self->bus, driver, &params->bus_params);
+    try_fail(display_bus_init(&self->bus, driver, &params->bus_params));
     self->reset(self);
 
     byte_t *init_args = NULL;

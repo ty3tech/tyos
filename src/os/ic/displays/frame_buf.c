@@ -336,6 +336,7 @@ static code_t __frame_buf_unlock(frame_buf_t *self) {
 
 #if OS_CAPS_AND(IO_DMA)
 
+
 static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     frame_buf_t *self = (frame_buf_t *)state;
     self->is_dma_writing = false;
@@ -345,6 +346,7 @@ static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, v
     event_emit(&self->write_complete, self, NULL);
 #endif
 
+    
     // TODO: make configurable
     if (self->auto_update_dma || self->is_write_pending) {
         // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
@@ -360,7 +362,8 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool au
     } else if (self->dma != NULL) {
         // TODO: release previous dma channel
         dma_ch_irq_set_enabled(self->dma, false);
-        event_manager_unsubscribe(&self->dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished);
+        event_unsubscribe(&self->dma->on_finished, __frame_buf_dma_finished);
+        board_release_dma_ch(BOARD_LOCAL, self->dma->channel);
         self->dma = NULL;
 
         if (dma == NULL) {
@@ -377,25 +380,35 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool au
     }
     // MSG_ON_FAILURE("failed to claim available dma channel");
 
-    dma_periph_type_t dma_dest_type;
-    void *dma_dest;
+    dma_periph_type_t dma_dest_type = DMA_PERIPH_NONE;
+    void *dma_dest = NULL;
 
-    if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
-        self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_slave_t *slave = self->display->bus.impl;
-        dma_dest_type = DMA_PERIPH_SPI_SLAVE; 
-        spi_slave_inst_num_t slave_inst = {
-            .spi_inst_num = slave->bus->inst_num,
-            .slave_inst_num = slave->inst_num
-        };
-        dma_dest = &slave_inst;
-    } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
-        self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
-        i2c_dev_t *i2c_dev = self->display->bus.impl;
-        dma_dest_type = DMA_PERIPH_I2C;
-        dma_dest = i2c_dev;
-    } else {
-        return CODE_INVALID_ARGS;
+    if (self->display->bus.custom_interface != NULL && 
+        self->display->bus.custom_interface->get_dma_dst != NULL) {
+        if_not_try(self->display->bus.custom_interface->get_dma_dst(&self->display->bus, &dma_dest_type, &dma_dest)) {
+            dma_dest = NULL;
+            dma_dest_type = DMA_PERIPH_NONE;
+        }
+    }
+
+    if (dma_dest == NULL || dma_dest_type == DMA_PERIPH_NONE) {
+        if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
+            self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
+            spi_slave_t *slave = self->display->bus.impl;
+            dma_dest_type = DMA_PERIPH_SPI_SLAVE; 
+            spi_slave_inst_num_t slave_inst = {
+                .spi_inst_num = slave->bus->inst_num,
+                .slave_inst_num = slave->inst_num
+            };
+            dma_dest = &slave_inst;
+        } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
+            self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
+            i2c_dev_t *i2c_dev = self->display->bus.impl;
+            dma_dest_type = DMA_PERIPH_I2C;
+            dma_dest = i2c_dev;
+        } else {
+            return error(CODE_INVALID_ARGS, "unable to determine dma peripheral type for display_bus interface %u", self->display->bus.interface);
+        }
     }
 
     // TODO: DMA_WORD_SIZE?
@@ -404,53 +417,15 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool au
 
     self->auto_update_dma = auto_update;
 
+    if (self->auto_update_dma) {
+        // async_alarm_init(*__)
+    }
+
     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);
     dma_ch_irq_set_enabled(self->dma, true);
 
     return result;
 }
-
-// static code_t __frame_buf_init_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) {
-//     code_t result = CODE_SUCCESS;
-
-    
-
-//     if (self->dma == NULL) {
-//         result = board_claim_available_dma_ch(board_get_local(), &self->dma);
-//         if (FAILURE) {
-//             return error(result, "failed to claim available dma channel");
-//         }
-//     }
-//     // MSG_ON_FAILURE("failed to claim available dma channel");
-
-//     dma_periph_type_t dma_dest_type;
-//     void *dma_dest;
-
-//     if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
-//         self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
-//         spi_slave_t *slave = self->display->bus.impl;
-//         dma_dest_type = DMA_PERIPH_SPI_SLAVE; 
-//         spi_slave_inst_num_t slave_inst = {
-//             .spi_inst_num = slave->bus->inst_num,
-//             .slave_inst_num = slave->inst_num
-//         };
-//         dma_dest = &slave_inst;
-//     } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
-//         self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
-//         i2c_dev_t *i2c_dev = self->display->bus.impl;
-//         dma_dest_type = DMA_PERIPH_I2C;
-//         dma_dest = i2c_dev;
-//     } else {
-//         return CODE_INVALID_ARGS;
-//     }
-
-//     // TODO: DMA_WORD_SIZE?
-//     try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
-//         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size));
-//     __frame_buf_set_dma(self, self->dma, auto_update);
-
-//     return result;
-// }
 
 #endif
 
@@ -513,10 +488,6 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
 #if OS_CAPS(CORE_EVENTS)
             event_emit(&self->write_complete, self, NULL);
 #endif
-
-            if (self->is_write_pending) {
-                frame_buf_write_to_display(self, display);
-            }
         }
 #endif
 #if OS_CAPS(IO_DMA)

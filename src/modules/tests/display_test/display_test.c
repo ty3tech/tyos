@@ -18,6 +18,11 @@
 #include "t3/io/controls.h"
 
 
+#if HAL_CAPS(PIO) && __RP2__
+#include "t3/rp2/display.h"
+#endif
+
+
 // BACKLIGHT
 #define DISPLAY0_PIN_BLK 15
 // RESET
@@ -85,6 +90,7 @@ time_base_t __test_elapsed = 0;
 // ssd1351_t ssd1351;
 // TODO: display should be an array to support multi-display tests
 display_t display;
+st7789v2_t *st7789v2 = NULL;
 spi_bus_t *spi = NULL;
 spi_slave_t spi_slave[2];
 spi_device_t spi_device[2];
@@ -98,6 +104,7 @@ static bool __use_frame_buf = true;
 static bool __use_dma = true;
 static bool __dma_auto_update = true;
 color_t __fill_color;
+display_bus_custom_interface_t *custom_display_interface = NULL;
 
 static bool __test_ssd1351 = false;
 static bool __test_ssd1306 = false;
@@ -106,6 +113,10 @@ static bool __test_st7735 = false;
 static bool __test_st7789v2 = true;
 static bool __test_gui = false;
 static bool __test_btn1 = true;
+#if HAL_CAPS(PIO) && __RP2__
+static bool __test_pio = CFG_MOD_TEST_PIO;
+rp2_pio_display_bus_interface_spi4_t pio_display_interface;
+#endif
 
 static bool __frame_buf_ready = true;
 
@@ -122,10 +133,15 @@ static void __init_spi(uint8_t disp_num) {
     if (spi == NULL) {
         spi = board_get_spi(sys.board, DISPLAY_SPI_INST(disp_num));
 
-        spi_bus_activate_master(spi, 
-            board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num)),
-            board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num)),
-            NULL);
+        io_pin_t *sck = NULL;
+        io_pin_t *mosi = NULL;
+
+        // if (!__test_pio) {
+            sck = board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num));
+            mosi = board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num));
+        // }
+        
+        spi_bus_activate_master(spi, sck, mosi, NULL);
 
         spi_slave_init(&spi_slave[disp_num], spi, board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num)), &spi_device[disp_num], "display_spi_slave");
     }
@@ -138,6 +154,13 @@ static void __init_i2c(uint8_t disp_num) {
             board_get_pin(sys.board, DISPLAY_PIN_SCL(disp_num)),
             board_get_pin(sys.board, DISPLAY_PIN_SDA(disp_num)));
     }
+}
+
+static code_t __init_pio(uint8_t disp_num) {
+    try_fail(rp2_pio_display_bus_interface_spi4(&pio_display_interface,
+        board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num)),
+        board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num)), 2.0F));
+    custom_display_interface = &pio_display_interface.display_interface;
 }
 
 // 0.96" 80x160 RGB SPI4 waveshare oled
@@ -166,13 +189,30 @@ static void __init_st7735(uint8_t disp_num) {
 }
 
 static void __init_st7789v2(uint8_t disp_num) {
-    __init_spi(disp_num);
-
     io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
     io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
     io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num));
 
-    st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, DISPLAY_ROTATION_90, &(size2_t){.width = 170, .height = 320});
+    if (__test_pio) {
+        io_pin_t *cs = board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num));
+
+        __init_pio(disp_num);
+        display_config_t config = DISPLAY_CONFIG();
+        config.rotation = DISPLAY_ROTATION_90;
+        config.resolution = &(size2_t){.width = 240, .height = 240};
+        config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
+        config.bus_params.custom_interface = custom_display_interface;
+        config.bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
+        config.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
+        config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
+        config.bus_params.pins[DBUS_PINS_SPI4_CS] = cs;
+        st7789v2 = st7789v2_create(&display, dc, rst, blk, &config);
+    } else {
+        __init_spi(disp_num);
+        st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, 
+            DISPLAY_ROTATION_90, &(size2_t){.width = 170, .height = 320}, custom_display_interface);
+    }
+    
     display.set_backlight(&display, 1.0);
 }
 
@@ -296,11 +336,16 @@ code_t display_test_start() {
         canvas_set_surface(&canvas, &frame_buf.surface);
     }
 
+    if (__use_dma && __dma_auto_update) {
+        // kick off the first update
+        frame_buf_write_to_display(&frame_buf, &display);
+    }
+
     return CODE_SUCCESS;
 }
 
 static void __frame_buf_write() {
-    if (__use_frame_buf && !__dma_auto_update) {
+    if (__use_frame_buf && (!__use_dma || (__use_dma && !__dma_auto_update))) {
         __frame_buf_ready = false;
         code_t result = frame_buf_write_to_display(&frame_buf, &display);
     }

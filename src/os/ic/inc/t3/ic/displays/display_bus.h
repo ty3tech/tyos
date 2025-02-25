@@ -6,6 +6,7 @@
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
 #include "t3/io/i2c.h"
+#include "t3/hal/dma.h"
 
 
 #if OS_CAPS(IC_DISPLAYS)
@@ -115,6 +116,9 @@ typedef enum {
 #define DBUS_PINS_RST_ACTIVE 0
 #define DBUS_PINS_RST_INACTIVE 1
 
+
+typedef struct __display_bus_custom_interface display_bus_custom_interface_t;
+
 typedef enum {
     DBUS_PIN_TYPE_RST,
     DBUS_PIN_TYPE_CS,
@@ -130,6 +134,9 @@ typedef enum {
     DISPLAY_BUS_INTERFACE_PARALLEL6800,
     DISPLAY_BUS_INTERFACE_PARALLEL8080,
     DISPLAY_BUS_INTERFACE_PARALLEL8080_II,
+#if HAL_CAPS(PIO)
+    DISPLAY_BUS_INTERFACE_PIO_SPI4,
+#endif
     DISPLAY_BUS_INTERFACE_CUSTOM
 } display_bus_interface_t;
 
@@ -139,6 +146,7 @@ typedef struct {
 } display_bus_interfaces_t;
 
 typedef const byte_t *display_bus_seq_t;
+
 
 typedef enum {
     DBUS_SEQ_NONE,
@@ -211,6 +219,7 @@ typedef struct {
     __VA_ARGS__ \
 })
 
+
 typedef struct {
     io_pin_t *pin;
     bool active_low;
@@ -219,6 +228,7 @@ typedef struct {
 typedef struct {
     display_driver_t *driver;
     display_bus_interface_t interface;
+    display_bus_custom_interface_t *custom_interface;
     void *impl;
     io_pin_t *pins[DBUS_PINS_MAX_COUNT];
 } display_bus_t;
@@ -226,11 +236,42 @@ typedef struct {
 typedef struct {
     io_pin_t **pins;
     display_bus_interface_t interface;
+    display_bus_custom_interface_t *custom_interface;
     void *impl;
-} display_bus_init_params_t;
+} display_bus_config_t;
+
+#define DISPLAY_BUS_CONFIG_DEFAULTS \
+    .pins = NULL, \
+    .interface = DISPLAY_BUS_INTERFACE_UNKNOWN, \
+    .custom_interface = NULL, \
+    .impl = NULL
+#define DISPLAY_BUS_CONFIG(...) ((display_bus_config_t){ \
+    DISPLAY_BUS_CONFIG_DEFAULTS \
+    OPT_VARGS(__VA_ARGS__) \
+})
+
+typedef struct __display_bus_custom_interface {
+    impl_t impl;
+    code_t (*init)(display_bus_t *db, display_bus_config_t *params);
+    code_t (*select)(display_bus_t *db, bool selected);
+    code_t (*set_dc)(display_bus_t *db, io_pin_active_mode_t mode);
+    code_t (*data_mode)(display_bus_t *db);
+    code_t (*write_bytes)(display_bus_t *db, void *data, len_t len);
+    code_t (*write_cmd)(display_bus_t *db, void *cmd, len_t len);
+    code_t (*write_cmd_byte)(display_bus_t *db, byte_t cmd);
+    code_t (*write_data)(display_bus_t *db, void *data, len_t len);
+    code_t (*write_data_byte)(display_bus_t *db, byte_t data);
+    code_t (*write_args)(display_bus_t *db, void *args, len_t len);
+    code_t (*write_arg)(display_bus_t *db, byte_t arg);
+    code_t (*reset)(display_bus_t *db);
+    code_t (*run_seq)(display_bus_t *db, display_bus_seq_t seq, byte_t *data_args);
+    code_t (*get_dma_dst)(display_bus_t *db, dma_periph_type_t *dst_type, void **dst);
+} display_bus_custom_interface_t;
 
 
-code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params);
+
+
+code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_config_t *params);
 code_t display_bus_write_data(display_bus_t *self, void *data, len_t len);
 code_t display_bus_reset(display_bus_t *self);
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args);

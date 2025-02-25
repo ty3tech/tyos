@@ -173,7 +173,7 @@ const char *ansi_style_get_severity_mode(log_severity_t severity) {
 
 const char *ansi_style_get_severity_fg_color(log_severity_t severity) {
     if (severity == LOG_DEBUG) {
-        return ANSI_FG_RGB(50, 50, 50);
+        return ANSI_FG_RGB(80, 80, 80);
     } else if (severity == LOG_VERBOSE) {
         return ANSI_FG_DEFAULT;
     } else if (severity == LOG_INFO) {
@@ -246,8 +246,11 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
 
     len = vsprintf(buf + pbuf, msg, valist);
     pbuf += len;
-    buf[pbuf++] = '\r';
-    buf[pbuf++] = '\n';
+#if !CFG_PORT_LOG_ADD_NEWLINE
+    // these are duplicated now in __log_write_end
+    // buf[pbuf++] = '\r';
+    // buf[pbuf++] = '\n';
+#endif
     buf[pbuf] = 0;
 
     if (severity == LOG_FATAL && config->panic_on_fatal) {
@@ -492,6 +495,7 @@ static void __log_write_end(ilog_writer_t *log, log_config_t *config, stream_t *
     // ensure that the style is properly reverted at the end of the message
     ansi_log_style_end(ansi);
 
+#if !CFG_PORT_LOG_ADD_NEWLINE
     if (log->type == LOG_WRITER_TYPE_CLI) {
         cli_newline(((icli_log_writer_t*)log)->cli, true);
     } else {
@@ -506,6 +510,7 @@ static void __log_write_end(ilog_writer_t *log, log_config_t *config, stream_t *
             }
         }
     }
+#endif
 
     log->state->status = LOG_WRITER_STATUS_FLUSHING;
 
@@ -664,7 +669,9 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
                 p = memccpy(p - 1, ": ", 0, end - p);
                 p = memccpy(p - 1, msg, 0, end - p);
                 p = memccpy(p - 1, ANSI_ESCAPE ANSI_CSI ANSI_RESET ANSI_GRAPHICS_END, 0, end - p);
+#if !CFG_PORT_LOG_ADD_NEWLINE
                 p = memccpy(p - 1, "\n", 0, end - p);
+#endif
 
                 // TODO: should atomic ops be used here? or leave that to the hal layer?
 #if CAPS(CORE, ATOMIC)

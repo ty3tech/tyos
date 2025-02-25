@@ -33,6 +33,17 @@ io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive
     return self;
 }
 
+code_t io_pin_reset(io_pin_t *self) {
+    if (hw_claims_is_claimed(&self->gpio->claims, self->pin_num)) {
+        return error(CODE_ALREADY_CLAIMED, "pin %i is claimed, you must first release the claim before resetting it");
+    }
+    self->func.set(self, IO_PIN_FUNC_DEFAULT);
+    self->dir.set(self, IO_DIR_NONE);
+    self->drive.set(self, IO_DRIVE_DEFAULT);
+    self->active_high = false;
+    return CODE_SUCCESS;
+}
+
 void io_pin_set_value(io_pin_t *self, bool value) {
     // debug("set pin %i to %i", self->pin_num, value);
     if (self->dir.get(self) != IO_DIR_OUT) {

@@ -350,10 +350,12 @@ code_t hal_spi_activate(spi_bus_t *self) {
 
         code_t result = CODE_SUCCESS;
 
+#if CFG_USR_SPI_FALLBACK_DEFAULT_PINS
         if (self->mosi == NULL && self->miso == NULL && self->sck == NULL) {
             debug("spi%u activating with default pins", self->inst_num);
             hal_spi_default_pins(self);
         }
+#endif
 
         // if (self->board != NULL) {
         //     if (self->mosi == NULL) {

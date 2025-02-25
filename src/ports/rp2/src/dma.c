@@ -1,4 +1,4 @@
-#include "t3/io/dma.h"
+#include "t3/rp2/dma.h"
 #include "t3/hal/adc.h"
 #include "t3/rp2/adc.h"
 #include "t3/io/uart.h"
@@ -20,6 +20,9 @@
 #endif
 #if OS_CAPS(IO_UART)
 #include "hardware/uart.h"
+#endif
+#if HAL_CAPS(PIO)
+#include "t3/rp2/pio.h"
 #endif
 
 volatile static void __dma_irq0_handler();
@@ -114,13 +117,19 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int 
         periph->write_addr = &i2c_get_hw(i2c->impl)->data_cmd;
         periph->read_addr = periph->write_addr;
 #endif
+#if HAL_CAPS(PIO)
+    } else if (periph->type == DMA_PERIPH_PIO) {
+        pio_inst_t *pio_inst = (pio_inst_t*)periph->impl;
+        *dreq_out = pio_get_dreq(pio_inst->pio, pio_inst->sm_inst_num, periph->dir == DMA_DIR_RX);
+        periph->write_addr = &pio_inst->pio->txf[pio_inst->sm_inst_num];
+        periph->read_addr = &pio_inst->pio->rxf[pio_inst->sm_inst_num];
+#endif
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid dma_periph_t: %i", periph->type);
     }
 
     return CODE_SUCCESS;
 }
-
 
 static code_t __dma_periph_pre_start(dma_periph_t *periph) {
     if (periph->type == DMA_PERIPH_RAM) {
@@ -145,6 +154,10 @@ static code_t __dma_periph_pre_start(dma_periph_t *periph) {
     } else if (periph->type == DMA_PERIPH_I2C) {
         // TODO: anything?
 #endif
+#if HAL_CAPS(PIO)
+    } else if (periph->type == DMA_PERIPH_PIO) {
+        // TODO: anything?
+#endif
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
     }
@@ -167,6 +180,10 @@ static code_t __dma_periph_post_start(dma_periph_t *periph) {
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (periph->type == DMA_PERIPH_I2C) {
+        // TODO: anything?
+#endif
+#if HAL_CAPS(PIO)
+    } else if (periph->type == DMA_PERIPH_PIO) {
         // TODO: anything?
 #endif
     } else {
@@ -215,17 +232,6 @@ code_t hal_dma_change_dst(dma_channel_t *dma, dma_periph_type_t type, void *id) 
 }
 
 code_t hal_dma_ch_init(dma_channel_t *dma) {
-    // debug("rp2 initializing dma channel %i", dma->channel);
-    
-    if (dma->impl == NULL) {
-        dma->impl = mem->alloc(sizeof(rp2_dma_channel_t));
-    }
-    rp2_dma_channel_t *rp2_dma = dma->impl;
-    rp2_dma->src_dreq = 0;
-    rp2_dma->dst_dreq = 0;
-    rp2_dma->dma = dma;
-    rp2_dma->hw_cfg = dma_channel_get_default_config(dma->channel);
-
     if (dma->channel == INVALID_INST_NUM) {
         int result = dma_claim_unused_channel(false);
         if (result < 0) {
@@ -239,6 +245,15 @@ code_t hal_dma_ch_init(dma_channel_t *dma) {
             dma_channel_claim(dma->channel);
         }
     }
+
+    if (dma->impl == NULL) {
+        dma->impl = mem->alloc(sizeof(rp2_dma_channel_t));
+    }
+    rp2_dma_channel_t *rp2_dma = dma->impl;
+    rp2_dma->src_dreq = 0;
+    rp2_dma->dst_dreq = 0;
+    rp2_dma->dma = dma;
+    rp2_dma->hw_cfg = dma_channel_get_default_config(dma->channel);
 
     // set these again just in case they've changed
     dma->src.dir = DMA_DIR_TX;
@@ -375,7 +390,7 @@ volatile static void __dma_irq_handler(uint8_t irqn) {
 
             if (sys.board->dma.channels[ch].irq != NULL) {
                 event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_DMA_FINISHED, 
-                    &sys.board->dma.channels[ch].irq, &sys.board->dma.channels[ch]);
+                    dma->irq, dma);
             } else {
                 error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);
             }
@@ -393,6 +408,9 @@ volatile static void __dma_irq0_handler() {
 
 volatile static void __dma_irq1_handler() {
     __dma_irq_handler(1);
+}
+
+code_t rp2_dma_ch_irq_set_enabled(irq_t *self, bool enabled) {
 }
 
 code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {

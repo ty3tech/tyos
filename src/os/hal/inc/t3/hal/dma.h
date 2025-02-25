@@ -26,6 +26,9 @@ typedef enum {
     DMA_PERIPH_UART,
     DMA_PERIPH_I2C,
     DMA_PERIPH_STREAM,
+#if HAL_CAPS(PIO)
+    DMA_PERIPH_PIO,
+#endif
     DMA_PERIPH_UNKNOWN,
 } dma_periph_type_t;
 

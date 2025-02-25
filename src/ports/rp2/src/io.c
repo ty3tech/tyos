@@ -53,6 +53,8 @@ static gpio_function_t __convert_io_pin_function(io_pin_function_t pin_fx) {
             return GPIO_FUNC_GPCK;
         case IO_PIN_FUNC_USB:
             return GPIO_FUNC_USB;
+        case IO_PIN_FUNC_DEFAULT:
+            return GPIO_FUNC_NULL;
         default:
             error(CODE_INVALID_PARAM, "io_pin_function %i not supported on RP2040", pin_fx);
             return GPIO_FUNC_NULL;

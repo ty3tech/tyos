@@ -44,3 +44,6 @@
 #endif
 
 
+#ifndef CFG_PORT_LOG_ADD_NEWLINE
+#define CFG_PORT_LOG_ADD_NEWLINE 0
+#endif

@@ -18,6 +18,7 @@ t3_option(UINT32_FORMAT str "u" "string format specifier for type uint32_t")
 t3_option(INT64_FORMAT str "li" "string format specifier for type int64_t")
 t3_option(UINT64_FORMAT str "lu" "string format specifier for type uint64_t")
 t3_option(HAL_LOGGING bool OFF "whether or not the port implements it's own logging")
+t3_option(LOG_ADD_NEWLINE bool OFF "whether or not the port adds a newline to the end of log messages")
 
 
 #! SYS !#
@@ -42,6 +43,7 @@ t3_option(THREADING_ENABLED bool OFF)
 t3_option(ACTORS_ENABLED bool OFF)
 t3_option(PRINT_FRAME_ALLOCS bool ON)
 t3_option(DEBUG bool ON)
+t3_option(SPI_FALLBACK_DEFAULT_PINS bool ON)
 
 
 

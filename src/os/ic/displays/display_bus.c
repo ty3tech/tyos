@@ -9,6 +9,10 @@
 static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool deselect, display_bus_seq_t seq, byte_t *data_args);
 
 
+#define DBUS_PIN_CS (self->pins[DBUS_PINS_SPI_CS])
+#define DBUS_PIN_DC (self->pins[DBUS_PINS_SPI4_DC])
+#define DBUS_PIN_RST (self->pins[DBUS_PINS_RST])
+#define DBUS_PIN_DELAY() hal_wait_ticks(1)
 
 // TODO: pass the pin active states in as args
 static const byte_t __default_select_seq[] = {
@@ -131,10 +135,7 @@ static display_bus_seq_t __get_seq(display_bus_t *self, dbus_seq_type_t seq_type
 }
 
 #if OS_CAPS(IO_SPI)
-static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params_t *params) {
-    spi_slave_t *slave = (spi_slave_t *)self->impl;
-    spi_bus_t *spi = slave->bus;
-
+static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t *params) {
     if (params->pins[DBUS_PINS_RST] == NULL) {
         warn("__display_bus_init_spi3: params->pins[DBUS_PINS_RST] is NULL");
     } else {
@@ -160,17 +161,26 @@ static void __display_bus_init_spi3(display_bus_t *self, display_bus_init_params
         self->pins[DBUS_PINS_SPI_CS]->pull.set(self->pins[DBUS_PINS_SPI_CS], params ? self->driver->cs_mode : (DBUS_PINS_SPI_CS_ACTIVE ? IO_PULL_DOWN : IO_PULL_UP));
     }
 
-    spi_config_t config;
-    spi_default_config(&config);
+    if (self->impl != NULL) {
+        spi_slave_t *slave = (spi_slave_t *)self->impl;
+        spi_bus_t *spi = slave->bus;
 
-    config.baudrate = self->driver->max_speed_hz;
-    config.phase = SPI_PHASE_0;
-    config.polarity = SPI_POLARITY_0;
-    // spi_bus_activate_slave(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
-    spi_bus_configure(spi, &config);
+        spi_config_t config;
+        spi_default_config(&config);
+
+        config.baudrate = self->driver->max_speed_hz;
+        config.phase = SPI_PHASE_0;
+        config.polarity = SPI_POLARITY_0;
+        // spi_bus_activate_slave(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
+        spi_bus_configure(spi, &config);
+    } else if (self->custom_interface == NULL) {
+        return error(CODE_INVALID_ARGS, "display_bus_init_spi: spi_slave was not provided and no custom_interface is set.");
+    }
+
+    return CODE_SUCCESS;
 }
 
-static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params_t *params) {
+static code_t __display_bus_init_spi4(display_bus_t *self, display_bus_config_t *params) {
     // spi_bus_t *spi = (spi_bus_t *)self->impl;
 
     if (params->pins[DBUS_PINS_SPI4_DC] == NULL) {
@@ -182,64 +192,84 @@ static void __display_bus_init_spi4(display_bus_t *self, display_bus_init_params
         io_pin_config_out(self->pins[DBUS_PINS_SPI4_DC], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->cmd_mode, self->driver->cmd_mode);
     }
     
-    __display_bus_init_spi3(self, params);
+    return __display_bus_init_spi3(self, params);
 }
 #endif
 
 #if OS_CAPS(IO_I2C)
-static void __display_bus_init_i2c(display_bus_t *self, display_bus_init_params_t *params) {
-    i2c_dev_t  *i2c_dev = (i2c_dev_t *)self->impl;
-
+static code_t __display_bus_init_i2c(display_bus_t *self, display_bus_config_t *params) {
     if (params->pins != NULL) {
         self->pins[DBUS_PINS_RST] = params->pins[DBUS_PINS_RST];
     }
 
-    // anything else to do here?
-    i2c_dev->i2c->config.baudrate = self->driver->max_speed_hz;
-    i2c_reconfigure(i2c_dev->i2c);
+    if (self->impl != NULL) {
+        // anything else to do here?
+        i2c_dev_t  *i2c_dev = (i2c_dev_t *)self->impl;
+        i2c_dev->i2c->config.baudrate = self->driver->max_speed_hz;
+        return i2c_reconfigure(i2c_dev->i2c);
+    } else if (self->custom_interface == NULL) {
+        return error(CODE_INVALID_ARGS, "display_bus_init_i2c: i2c_dev was not provided and no custom_interface is set.");
+    }
+
+    return CODE_SUCCESS;
 }
 #endif
 
-code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_init_params_t *params) {
+
+code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_bus_config_t *params) {
     validate(params != NULL);
-    validate(params->impl != NULL);
+    code_t result = CODE_SUCCESS;
+    
     self->driver = driver;
     self->interface = params->interface;
     self->impl = params->impl;
-    // self->cmd_mode = params->cmd_mode;
-    // self->cs_mode = params->cs_mode;
-    // self->rst_mode = params->rst_mode;
-    // self->rst_interval_ms = params->rst_interval_ms;
+    self->custom_interface = params->custom_interface;
 
     for (uint8_t i = 0; i < DBUS_PINS_MAX_COUNT; i++) {
         self->pins[i] = NULL;
     }
 
     if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
-        // TODO: whats this for?
-        return CODE_UNHANDLED;
+        // initialized below. using a custom interface does not require that the 
+        // interface type be set to CUSTOM. it can leverage an existing interface
+        // such as SPI, and then override certain functions on top of it.
+        // if interface is set to CUSTOM, no other interface types will be initialized.
 #if OS_CAPS(IO_SPI)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
-        __display_bus_init_spi4(self, params);
+        result = __display_bus_init_spi4(self, params);
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        __display_bus_init_spi3(self, params);
+        result = __display_bus_init_spi3(self, params);
 #endif
 #if OS_CAPS(IO_I2C)
     } else if (self->interface == DISPLAY_BUS_INTERFACE_I2C) {
-        __display_bus_init_i2c(self, params);
+        result = __display_bus_init_i2c(self, params);
 #endif
     } else {
         return error(CODE_UNIMPLEMENTED, "Unsupported display_bus_interface type: %u", self->interface);
     }
 
-    return CODE_SUCCESS;
+    if (self->custom_interface != NULL && self->custom_interface->init != NULL) {
+        result = self->custom_interface->init(self, params);
+    }
+
+    return result;
 }
 
 static code_t __display_bus_select(display_bus_t *self, bool selected) {
+    DBUS_PIN_DELAY();
+    if (self->custom_interface != NULL && self->custom_interface->select != NULL) {
+        if (self->custom_interface->select(self, selected) == CODE_SUCCESS) {
+            DBUS_PIN_DELAY();
+            return CODE_SUCCESS;
+        }
+    }
+
     if (self->driver->use_seq_for_pin_ops) {
         display_bus_seq_t seq = __get_seq(self, selected ? DBUS_SEQ_SELECT : DBUS_SEQ_DESELECT);
         if (seq != NULL) {
-            return __display_bus_run_seq(self, false, false, seq, NULL);
+            code_t result = __display_bus_run_seq(self, false, false, seq, NULL);
+            DBUS_PIN_DELAY();
+            return result;
         } else {
             error(CODE_UNIMPLEMENTED, "No sequence defined for SEQ_SELECT");
         }
@@ -248,12 +278,19 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
 #if OS_CAPS(IO_SPI)
     if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
-        spi_slave_t *slave = (spi_slave_t *)self->impl;
-        if (slave->cs == NULL) {
-            return error(CODE_NULL_REF, "spi_slave_t->cs is NULL");
+        if (DBUS_PIN_CS != NULL) {
+            DBUS_PIN_CS->value.set(DBUS_PIN_CS, selected ? self->driver->cs_mode : !self->driver->cs_mode);
+            DBUS_PIN_DELAY();
+            return CODE_SUCCESS;
+        } else if (self->impl != NULL) {
+            spi_slave_t *slave = (spi_slave_t *)self->impl;
+            if (slave->cs == NULL) {
+                return error(CODE_NULL_REF, "spi_slave_t->cs is NULL");
+            }
+            slave->cs->value.set(slave->cs, selected ? self->driver->cs_mode : !self->driver->cs_mode);
+            DBUS_PIN_DELAY();
+            return CODE_SUCCESS;
         }
-        slave->cs->value.set(slave->cs, selected ? self->driver->cs_mode : !self->driver->cs_mode);
-        return CODE_SUCCESS;
     }
 #endif
 
@@ -261,18 +298,31 @@ static code_t __display_bus_select(display_bus_t *self, bool selected) {
 }
 
 static code_t __display_bus_set_dc(display_bus_t *self, io_pin_active_mode_t mode) {
+    DBUS_PIN_DELAY();        
+    if (self->custom_interface != NULL && self->custom_interface->set_dc != NULL) {
+        if (self->custom_interface->set_dc(self, mode) == CODE_SUCCESS) {
+            DBUS_PIN_DELAY();
+            return CODE_SUCCESS;
+        }
+    }
+
     if (self->driver->use_seq_for_pin_ops) {
         display_bus_seq_t seq = __get_seq(self, mode == self->driver->cmd_mode ? DBUS_SEQ_CMD_MODE : DBUS_SEQ_DATA_MODE);
         if (seq != NULL) {
-            return __display_bus_run_seq(self, false, false, seq, NULL);
+            code_t result = __display_bus_run_seq(self, false, false, seq, NULL);
+            DBUS_PIN_DELAY();
+            return result;
         } else {
             error(CODE_UNIMPLEMENTED, "No sequence defined for MODE");
         }
     }
 
     if (self->interface == DISPLAY_BUS_INTERFACE_SPI4) {
-        self->pins[DBUS_PINS_SPI4_DC]->value.set(self->pins[DBUS_PINS_SPI4_DC], mode);
-        return CODE_SUCCESS;
+        if (DBUS_PIN_DC != NULL) {
+            DBUS_PIN_DC->value.set(DBUS_PIN_DC, mode);
+            DBUS_PIN_DELAY();
+            return CODE_SUCCESS;
+        }
     }
 
     return CODE_UNIMPLEMENTED;
@@ -283,12 +333,24 @@ static code_t __display_bus_set_dc(display_bus_t *self, io_pin_active_mode_t mod
 // }
 
 static code_t __display_bus_data_mode(display_bus_t *self) {
+    if (self->custom_interface != NULL && self->custom_interface->data_mode != NULL) {
+        if (self->custom_interface->data_mode(self) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     return __display_bus_set_dc(self, !self->driver->cmd_mode);
 }
 
 static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t len) {
     if (data == NULL || len == 0) {
         return CODE_NO_DATA;
+    }
+
+    if (self->custom_interface != NULL && self->custom_interface->write_bytes != NULL) {
+        if (self->custom_interface->write_bytes(self, data, len) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
     }
 
     if (self->interface == DISPLAY_BUS_INTERFACE_CUSTOM) {
@@ -314,35 +376,76 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
 }
 
 static code_t __display_bus_write_cmd(display_bus_t *self, void *cmd, len_t len) {
+    if (self->custom_interface != NULL && self->custom_interface->write_cmd != NULL) {
+        if (self->custom_interface->write_cmd(self, cmd, len) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     __display_bus_set_dc(self, (self->driver->dbus_cad & 0b100) > 0);
     return __display_bus_write_bytes(self, cmd, len);
 }
 
 static code_t __display_bus_write_cmd_byte(display_bus_t *self, byte_t cmd) {
+    if (self->custom_interface != NULL && self->custom_interface->write_cmd_byte != NULL) {
+        if (self->custom_interface->write_cmd_byte(self, cmd) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     return __display_bus_write_cmd(self, &cmd, 1);
 }
 
 code_t display_bus_write_data(display_bus_t *self, void *data, len_t len) {
+    if (self->custom_interface != NULL && self->custom_interface->write_data != NULL) {
+        if (self->custom_interface->write_data(self, data, len) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     __display_bus_set_dc(self, (self->driver->dbus_cad & 0b001) > 0);
     return __display_bus_write_bytes(self, data, len);
 }
 
 static code_t __display_bus_write_data_byte(display_bus_t *self, byte_t data) {
+    if (self->custom_interface != NULL && self->custom_interface->write_data_byte != NULL) {
+        if (self->custom_interface->write_data_byte(self, data) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     return display_bus_write_data(self, &data, 1);
 }
 
 static code_t __display_bus_write_args(display_bus_t *self, void *args, len_t len) {
+    if (self->custom_interface != NULL && self->custom_interface->write_args != NULL) {
+        if (self->custom_interface->write_args(self, args, len) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     __display_bus_set_dc(self, (self->driver->dbus_cad & 0b010) > 0);
     return __display_bus_write_bytes(self, args, len);
 }
 
 static code_t __display_bus_write_arg(display_bus_t *self, byte_t arg) {
+    if (self->custom_interface != NULL && self->custom_interface->write_arg != NULL) {
+        if (self->custom_interface->write_arg(self, arg) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     return __display_bus_write_args(self, &arg, 1);
 }
 
 
-
 code_t display_bus_reset(display_bus_t *self) {
+    if (self->custom_interface != NULL && self->custom_interface->reset != NULL) {
+        if (self->custom_interface->reset(self) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     display_bus_seq_t seq = __get_seq(self, DBUS_SEQ_RESET);
     if (seq != NULL) {
         return display_bus_run_seq(self, seq, NULL);
@@ -471,6 +574,12 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
 }
 
 code_t display_bus_run_seq(display_bus_t *self, display_bus_seq_t seq, byte_t *data_args) {
+    if (self->custom_interface != NULL && self->custom_interface->run_seq != NULL) {
+        if (self->custom_interface->run_seq(self, seq, data_args) == CODE_SUCCESS) {
+            return CODE_SUCCESS;
+        }
+    }
+
     return __display_bus_run_seq(self, true, true, seq, data_args);
 }
 

@@ -11,6 +11,7 @@ hw:
     - I2C
     - I2C_EX
     - I2S
+    - INTERP
     - IRQ
     - MATH
     - PIO

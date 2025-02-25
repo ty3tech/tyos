@@ -81,7 +81,7 @@ typedef struct {
     code_t (*dispose)(struct __display *display);
     byte_t *init_args;
     byte_t *(*get_init_args)(struct __display *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]);
-    display_bus_init_params_t bus_params;
+    display_bus_config_t bus_params;
 } display_config_t;
 
 #define DISPLAY_CONFIG_DEFAULTS \

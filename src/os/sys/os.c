@@ -55,7 +55,7 @@ static void __os_begin_frame() {
     stopwatch_update(&sys.clk);
 
     if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
-        warn("frame %lu took %lu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
+        warn("frame %llu took %llu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
     }
 
     __exec_frame_funcs(sys.clk.cur_frame);

@@ -1,6 +1,7 @@
 #include "t3_common.h"
 #include "t3/rp2/irq.h"
 #include "t3/rp2/io.h"
+#include "t3/rp2/dma.h"
 
 
 #if OS_CAPS(IO_IRQ)
@@ -216,6 +217,7 @@ code_t hal_irq_enable(irq_t *self) {
     } else if (self->type == IRQ_TYPE_GPIO) {
         result = rp2_gpio_irq_enable(self->sub_inst_num, self->flags, true);
     } else if (self->type == IRQ_TYPE_DMA) {
+        result = rp2_dma_ch_irq_set_enabled(self, true);
     } else if (self->type == IRQ_TYPE_USER) {
         if (self->inst_num < RP2_USER_IRQ_MIN) {
             return error(CODE_INVALID_PARAM, "User IRQ number %i is out of range", self->inst_num);

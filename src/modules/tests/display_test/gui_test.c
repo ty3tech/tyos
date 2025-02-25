@@ -117,10 +117,13 @@ void gui_test_init() {
 }
 
 void gui_test_update() {
-    if (!scene.is_valid) {
-        gui_scene_update(&scene);
-        gui_scene_draw(&scene);
-    } else {
-        clean_frames++;
-    }
+    gui_scene_update(&scene);
+    gui_scene_draw(&scene);
+
+    // if (!scene.is_valid) {
+    //     gui_scene_update(&scene);
+    //     gui_scene_draw(&scene);
+    // } else {
+    //     clean_frames++;
+    // }
 }

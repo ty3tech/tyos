@@ -3,6 +3,11 @@
 #include "t3/core/log.h"
 
 
+#if HAL_CAPS(PIO)
+#include "t3/rp2/pio.h"
+#endif
+
+
 pico_board_t board_inst;
 
 #define init_pin(pin_num) \
@@ -11,6 +16,7 @@ pico_board_t board_inst;
     // sleep_us(100);  // necessary?\
 
 board_t *hal_board_create() {
+    board_inst.base.impl = &board_inst;
     return &board_inst.base;
 }
 
@@ -23,6 +29,9 @@ board_t *hal_board_create() {
 // }
 
 static code_t __pico_board_init(pico_board_t *self) {
+#if HAL_CAPS(PIO)
+    pio_ctrl_init(&self->pio);
+#endif
     return board_init(&self->base, true);
     
     // uart_set_fifo_enabled(uart1, true);
@@ -39,3 +48,49 @@ code_t hal_board_init(board_t *self) {
     return __pico_board_init(&board_inst);
 }
 
+#if HAL_CAPS(PIO)
+
+code_t board_get_pio_inst(board_t *board, inst_num_t pio_inst_num, inst_num_t sm_inst_num, pio_inst_t *out_pio_inst) {
+    pico_board_t *self = board->impl;
+    inst_num_t i = (pio_inst_num * NUM_PIO_STATE_MACHINES) + sm_inst_num;
+    validate(i < NUM_PIO_INSTANCES);
+    
+    out_pio_inst = &self->pio.instances[i];
+    return CODE_SUCCESS;
+}
+
+code_t board_claim_pio_inst(board_t *board, inst_num_t pio_inst_num, inst_num_t sm_inst_num, pio_inst_t *out_pio_inst) {
+    pico_board_t *self = board->impl;
+    inst_num_t i = (pio_inst_num * NUM_PIO_STATE_MACHINES) + sm_inst_num;
+    validate(i < NUM_PIO_INSTANCES);
+
+    code_t result = hw_claims_request(&self->pio.claims, i);
+
+    if (SUCCESS) {
+        out_pio_inst = &self->pio.instances[i];
+    }
+
+    return result;
+}
+
+code_t board_claim_available_pio_inst(board_t *board, pio_inst_t **out_pio_inst) {
+    pico_board_t *self = board->impl;
+    inst_num_t inst_num;
+    code_t result = hw_claims_request_any(&self->pio.claims, &inst_num);
+
+    if (SUCCESS) {
+        *out_pio_inst = &self->pio.instances[inst_num];
+    }
+
+    return result;
+}
+
+code_t board_release_pio_inst(board_t *board, pio_inst_t *pio_inst) {
+    pico_board_t *self = board->impl;
+    inst_num_t i = (pio_inst->pio_inst_num * NUM_PIO_STATE_MACHINES) + pio_inst->sm_inst_num;
+    validate(i < NUM_PIO_INSTANCES);
+
+    return hw_claims_release(&self->pio.claims, i);
+}
+
+#endif

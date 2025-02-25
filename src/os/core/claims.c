@@ -21,6 +21,12 @@ void hw_claims_reset(hw_claims_t *self) {
     self->min_allowed = 0;
 }
 
+void hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_allowed) {
+    hw_claims_reset(self);
+    self->min_allowed = min_allowed;
+    self->max_allowed = max_allowed;
+}
+
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out) {
     for (inst_num_t i = self->min_allowed; i < self->max_allowed; i++) {
         if (hw_claims_try(self, i, true)) {

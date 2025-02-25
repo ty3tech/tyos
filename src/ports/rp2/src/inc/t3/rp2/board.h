@@ -3,43 +3,24 @@
 #include "t3/rp2/core.h"
 #include "t3/hal/io.h"
 #include "t3/hal/board.h"
+#include "t3/rp2/pio.h"
 
 
 typedef struct {
     struct __board base;
-    // struct __io_pin gp0;
-    // struct __io_pin gp1;
-    // struct __io_pin gp2;
-    // struct __io_pin gp3;
-    // struct __io_pin gp4;
-    // struct __io_pin gp5;
-    // struct __io_pin gp6;
-    // struct __io_pin gp7;
-    // struct __io_pin gp8;
-    // struct __io_pin gp9;
-    // struct __io_pin gp10;
-    // struct __io_pin gp11;
-    // struct __io_pin gp12;
-    // struct __io_pin gp13;
-    // struct __io_pin gp14;
-    // struct __io_pin gp15;
-    // struct __io_pin gp16;
-    // struct __io_pin gp17;
-    // struct __io_pin gp18;
-    // struct __io_pin gp19;
-    // struct __io_pin gp20;
-    // struct __io_pin gp21;
-    // struct __io_pin gp22;
-    // struct __io_pin gp23;
-    // struct __io_pin gp24;
-    // struct __io_pin gp25;
-    // struct __io_pin gp26;
-    // struct __io_pin gp27;
-    // struct __io_pin gp28;
-    // struct __input_adc adc0;
-    // struct __input_adc adc1;
-    // struct __input_adc adc2;
-    // struct __input_adc adc3;
+#if HAL_CAPS(PIO)
+    pio_ctrl_t pio;
+#endif
 } pico_board_t;
 
 extern pico_board_t board_inst;
+
+
+#if HAL_CAPS(PIO)
+
+code_t board_get_pio_inst(board_t *self, inst_num_t pio_inst_num, inst_num_t sm_inst_num, pio_inst_t *out_pio_inst);
+code_t board_claim_pio_inst(board_t *self, inst_num_t pio_inst_num, inst_num_t sm_inst_num, pio_inst_t *out_pio_inst);
+code_t board_claim_available_pio_inst(board_t *board, pio_inst_t **out_pio_inst);
+code_t board_release_pio_inst(board_t *self, pio_inst_t *pio_inst);
+
+#endif

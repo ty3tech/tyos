@@ -54,6 +54,16 @@ t3_register_common_scope_vars(REGISTERED_MODULES_COUNT)
 
 port_invoke(init_toolchain)
 
+macro (__t3_add_exe)
+    port_invoke(pre_config_exe ${T3_EXE_LIB_NAME})
+    port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_MAIN_FILE})
+    port_invoke(post_config_exe ${T3_EXE_LIB_NAME})
+endmacro()
+
+if (${T3_ADD_EXE_BEFORE_PORT})
+    __t3_add_exe()
+endif()
+
 t3_add_subdirectory(ports)
 
 if (COMMAND t3_add_env_files)
@@ -69,9 +79,9 @@ log("REGISTERED_MODULES_COUNT=${REGISTERED_MODULES_COUNT}")
 #     port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_MAIN_FILE})
 # endif()
 
-port_invoke(pre_config_exe ${T3_EXE_LIB_NAME})
-port_or_t3_invoke(add_os_executable ${T3_EXE_LIB_NAME} ${T3_MAIN_FILE})
-port_invoke(post_config_exe ${T3_EXE_LIB_NAME})
+if (NOT ${T3_ADD_EXE_BEFORE_PORT})
+    __t3_add_exe()
+endif()
 
 t3_configure_all()
 

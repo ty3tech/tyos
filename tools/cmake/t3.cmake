@@ -51,6 +51,7 @@ set(T3_SEPARATE_LIBS FALSE)
 set(T3_STATIC_LIB TRUE)
 set(T3_OUTPUT_SRC TRUE)
 
+set(T3_ADD_EXE_BEFORE_PORT FALSE)
 set(DEBUG TRUE)
 
 macro (t3_configure_as_lib)

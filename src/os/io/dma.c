@@ -5,6 +5,11 @@
 
 #if HAL_CAPS(DMA)
 
+#if HAL_CAPS(PIO)
+// TODO: this lib shouln't be aware of pio_inst_t, would break when SEPARATE_LIBS is on...
+// #include "t3/rp2/pio.h"
+#endif
+
 static void __dma_periph_reset(dma_periph_t *self) {
     self->type = DMA_PERIPH_NONE;
     self->impl = NULL;
@@ -85,6 +90,24 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
         periph->impl = adc;
         periph->stream = NULL;
         periph->auto_increment = false;
+#endif
+#if HAL_CAPS(PIO)
+    } else if (periph->type == DMA_PERIPH_PIO) {
+        // TODO: this lib shouln't be aware of pio_inst_t, would break when SEPARATE_LIBS is on...
+        // pio_inst_t *pio_inst = (pio_inst_t*)id;
+        // if (!__validate_inst_num(pio_inst->inst_num, board->pio_cnt)) {
+        //     return error(CODE_INVALID_PARAM, "invalid pio inst_num: %i", pio_inst->inst_num);
+        // }
+        // periph->impl = pio_inst;
+        // periph->stream = NULL;
+        // periph->auto_increment = false;
+
+        periph->impl = id;
+        periph->stream = NULL;
+        periph->auto_increment = false;
+        // these will be filled in the HAL
+        periph->read_addr = NULL;
+        periph->write_addr = NULL;
 #endif
 #if HAL_CAPS(DAC)
     } else if (periph->type == DMA_PERIPH_DAC) {
@@ -179,9 +202,17 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
     code_t result = hal_dma_ch_irq_set_enabled(self, enabled, &irq_inst);
 
     if (result == CODE_SUCCESS) {
-        self->irq = board_get_irq(self->ctrl->board, irq_inst);
-        event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
-        event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
+        if (enabled) {
+            self->irq = board_get_irq(self->ctrl->board, irq_inst);
+            event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
+            event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
+        } else {
+            event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
+            event_manager_clear_supported_events(&self->irq->events);
+            self->irq = NULL;
+        }
+    } else {
+        error(result, "failed to %s dma_ch%u irq", enabled ? "enable" : "disable", self->channel);
     }
 
     return result;

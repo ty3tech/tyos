@@ -6,7 +6,17 @@ beginsection("T3_RP2")
 
 t3_create_lib(
     LIB_NAME ${HAL_TARGET}
+    INC_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc
+    SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}
 )
+
+
+
+t3_has_reqs(HW_PIO)
+if (${OUT_ENABLED})
+    add_subdirectory(pio)
+endif()
+
 
 # t3_target_include_directories(${HAL_LIB_NAME}_headers INTERFACE ${CMAKE_CURRENT_LIST_DIR}/inc)
 # t3_target_sources(${HAL_LIB_NAME} INTERFACE ${impl_sources})
@@ -34,10 +44,11 @@ macro (add_opt_lib)
         endif()
     endforeach()
     
-    t3_mirrored_link_libraries(${HAL_LIB_NAME} ${__LIBS})
+    t3_mirrored_link_libraries(${HAL_LIB_NAME} EXTERN LIBS ${__LIBS})
 endmacro()
 
 t3_target_link_libraries(${HAL_LIB_NAME} 
+    EXTERN
     LIBS
     pico_stdlib
     pico_runtime
@@ -60,6 +71,7 @@ if (${T3_SEPARATE_LIBS})
         t3_common
         t3_hal
         t3_core 
+        t3_ic
         t3_sys
     )
 endif()
@@ -82,7 +94,7 @@ add_opt_lib(LIBS hardware_spi CAPS HW_SPI)
 add_opt_lib(LIBS hardware_i2c CAPS HW_I2C)
 add_opt_lib(LIBS hardware_adc CAPS HW_ADC)
 add_opt_lib(LIBS hardware_flash CAPS HW_FLASH)
-add_opt_lib(LIBS hardware_pio CAPS HW_PIO)
+add_opt_lib(LIBS ${RP2_PIO_LIB_NAME} CAPS HW_PIO)
 add_opt_lib(LIBS hardware_uart CAPS HW_UART)
 add_opt_lib(LIBS hardware_clocks CAPS HW_CLOCKS)
 add_opt_lib(LIBS hardware_timer CAPS HW_TIMER)
@@ -90,13 +102,18 @@ add_opt_lib(LIBS hardware_watchdog CAPS HW_WATCHDOG)
 add_opt_lib(LIBS hardware_dma CAPS HW_DMA)
 add_opt_lib(LIBS hardware_divider CAPS HW_DIVIDER)
 add_opt_lib(LIBS pico_multicore CAPS HW_MULTICORE)
+add_opt_lib(LIBS hardware_interp CPAS HW_INTERP)
 
 t3_has_os_reqs(NET_WIFI)
 # has_caps(NET_WIFI has_wifi)
 if (${OUT_ENABLED})
     t3_mirrored_link_libraries(${HAL_LIB_NAME} 
+        LIBS
         t3_net
-
+    )
+    t3_mirrored_link_libraries(${HAL_LIB_NAME} 
+        EXTERN
+        LIBS
         pico_lwip_nosys
         pico_cyw43_arch_lwip_threadsafe_background
         rp2_lwip_http_client

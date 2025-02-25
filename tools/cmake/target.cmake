@@ -252,7 +252,7 @@ function(t3_target_link_libraries target)
     get_default_scope(${target} LINK def_link_scope)
 
     t3_parse_args(
-        "FORCE"
+        "FORCE EXTERN"
         "LINK_SCOPE"
         "LIBS"
         "${ARGN}"
@@ -265,9 +265,12 @@ function(t3_target_link_libraries target)
     endif()
 
     if (NOT ${T3_SEPARATE_LIBS} AND NOT ${__FORCE})
-        warn("t3_target_link_libraries called with T3_SEPARATE_LIBS off for TARGET: ${target} and LIBS: ${ARGN}")
-        global_add(T3_LINK_LIBS ${__LIBS})
-        return()
+        if (${__EXTERN})
+            log("t3_target_link_libraries called with T3_SEPARATE_LIBS off and EXTERN on, linking targets: ${__LIBS}")
+            global_add(T3_LINK_LIBS ${__LIBS})
+        else()
+            log("t3_target_link_libraries called with T3_SEPARATE_LIBS off, ignoring link targets: ${__LIBS}")
+        endif()
     else()
         log("calling t3_target_link_libraries, TARGET: ${target} LIBS: ${ARGN}")
         
@@ -434,7 +437,7 @@ function(t3_create_lib)
     t3_parse_args(
         ""
         "LIB_PREFIX LIB_NAME LIB_SRC_PATH SCOPE INC_SCOPE"
-        "IMPL_SOURCES INC_DIRS LINK_LIBS"
+        "IMPL_SOURCES SRC_DIRS INC_DIRS LINK_LIBS"
         "${ARGN}"
         "LIB_PREFIX t3 LIB_NAME ${def_lib_name} LIB_SRC_PATH ${CMAKE_CURRENT_LIST_DIR}"
     )
@@ -454,11 +457,21 @@ function(t3_create_lib)
     if (NOT "${__IMPL_SOURCES}" STREQUAL "")
         log("got custom sources for lib: ${__LIB_NAME}")
     else()
-        log("targeting all source files in ${__LIB_SRC_PATH}")            
-        file(GLOB_RECURSE c_sources ${__LIB_SRC_PATH}/*.c)
-        file(GLOB_RECURSE asm_sources ${__LIB_SRC_PATH}/*.S)
-        list(APPEND __IMPL_SOURCES ${c_sources})
-        list(APPEND __IMPL_SOURCES ${asm_sources})
+        if ("${__SRC_DIRS}" STREQUAL "")
+            log("targeting all source files in ${__LIB_SRC_PATH}")            
+            file(GLOB_RECURSE c_sources ${__LIB_SRC_PATH}/*.c)
+            file(GLOB_RECURSE asm_sources ${__LIB_SRC_PATH}/*.S)
+            list(APPEND __IMPL_SOURCES ${c_sources})
+            list(APPEND __IMPL_SOURCES ${asm_sources})
+        else()
+            log("targeting custom source dirs for lib: ${__SRC_DIRS}")
+            foreach (src_dir ${__SRC_DIRS})
+                file(GLOB c_sources ${src_dir}/*.c)
+                file(GLOB asm_sources ${src_dir}/*.S)
+                list(APPEND __IMPL_SOURCES ${c_sources})
+                list(APPEND __IMPL_SOURCES ${asm_sources})
+            endforeach()
+        endif()
     endif()
 
     var(__IMPL_SOURCES)
@@ -537,7 +550,7 @@ endfunction()
 # "LIBS" 
 # ""
 function(t3_mirrored_link_libraries TARGET)
-    t3_parse_args("FORCE" "SCOPE" "LIBS" "${ARGN}" "")
+    t3_parse_args("FORCE EXTERN" "SCOPE" "LIBS" "${ARGN}" "")
 
     if (${ARGC} LESS 2)
         error("expected a target and at least one dependency")
@@ -549,40 +562,48 @@ function(t3_mirrored_link_libraries TARGET)
     endif()
 
     if (NOT ${T3_SEPARATE_LIBS} AND NOT ${__FORCE})
-        warn("t3_mirrored_link_libraries called with T3_SEPARATE_LIBS off")
-        global_add(T3_LINK_LIBS ${__LIBS})
-        return()
-    endif()
-    
-    if (${CREATE_HEADERS_LIB} AND NOT TARGET ${TARGET}_headers)
-        warn("${TARGET} does not have a _headers lib")
-    endif()
-
-    # library should depend on its own header
-    # should already be done
-    # target_link_libraries(${TARGET} ${SCOPE} ${TARGET}_headers)
-    foreach(DEPENDENCY IN LISTS __LIBS)
-        if (DEPENDENCY MATCHES ".*_headers")
-            error("should not use *_headers libs with t3_mirrored_link_libraries")
-        endif()
-        # note, it would be nice to only add the dependency if it exists, but we do
-        # not necessarily add libraries in reverse dependency order, so we do this
-        # unconditionally, so this function should only be passed dependencies that
-        # have headers, or link will fail with a missing library -lfoo_headers
-        if (${CREATE_HEADERS_LIB} AND TARGET ${TARGET}_headers)
-            if (NOT TARGET ${DEPENDENCY}_headers)
-                warn("${DEPENDENCY} does not have headers")
-            else()
-                t3_target_link_libraries(${TARGET}_headers LIBS ${DEPENDENCY}_headers)
+        if (${__EXTERN})
+            log("t3_mirrored_link_libraries called with T3_SEPARATE_LIBS off and EXTERN on, linking targets: ${__LIBS}")
+            global_add(T3_LINK_LIBS ${__LIBS})
+            if (${CREATE_HEADERS_LIB} AND TARGET ${TARGET}_headers)
+                foreach(lib ${__LIBS})
+                    global_add(T3_LINK_LIBS ${lib}_headers)
+                endforeach()
             endif()
-        endif()
-        # t3_target_link_libraries(${TARGET} ${SCOPE} ${DEPENDENCY}_headers)
-        if (NOT TARGET ${DEPENDENCY})
-            error("${DEPENDENCY} does not exist")
         else()
-            t3_target_link_libraries(${TARGET} LIBS ${DEPENDENCY})
+            log("t3_mirrored_link_libraries called with T3_SEPARATE_LIBS off, ignoring link targets: ${__LIBS}")
         endif()
-    endforeach()
+    else()
+        if (${CREATE_HEADERS_LIB} AND NOT TARGET ${TARGET}_headers)
+            warn("${TARGET} does not have a _headers lib")
+        endif()
+
+        # library should depend on its own header
+        # should already be done
+        # target_link_libraries(${TARGET} ${SCOPE} ${TARGET}_headers)
+        foreach(DEPENDENCY IN LISTS __LIBS)
+            if (DEPENDENCY MATCHES ".*_headers")
+                error("should not use *_headers libs with t3_mirrored_link_libraries")
+            endif()
+            # note, it would be nice to only add the dependency if it exists, but we do
+            # not necessarily add libraries in reverse dependency order, so we do this
+            # unconditionally, so this function should only be passed dependencies that
+            # have headers, or link will fail with a missing library -lfoo_headers
+            if (${CREATE_HEADERS_LIB} AND TARGET ${TARGET}_headers)
+                if (NOT TARGET ${DEPENDENCY}_headers)
+                    warn("${DEPENDENCY} does not have headers")
+                else()
+                    t3_target_link_libraries(${TARGET}_headers LIBS ${DEPENDENCY}_headers)
+                endif()
+            endif()
+            # t3_target_link_libraries(${TARGET} ${SCOPE} ${DEPENDENCY}_headers)
+            if (NOT TARGET ${DEPENDENCY})
+                error("${DEPENDENCY} does not exist")
+            else()
+                t3_target_link_libraries(${TARGET} LIBS ${DEPENDENCY})
+            endif()
+        endforeach()
+    endif()
 
     clear_temps()
 endfunction()

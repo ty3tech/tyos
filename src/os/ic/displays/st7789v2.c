@@ -207,23 +207,78 @@ static byte_t *__st7789v2_get_init_args(display_t *display, byte_t init_args_dat
     return init_args_data;
 }
 
+st7789v2_t *st7789v2_create(display_t *display, io_pin_t *dc, io_pin_t *rst, 
+    io_pin_t *blk, display_config_t *config) {
+    st7789v2_t *self = mem->alloc(sizeof(st7789v2_t));
+
+    if (self == NULL) {
+        error(CODE_ALLOC_FAIL, "st7789v2_create: failed to alloc st7789v2_t");
+        return NULL;
+    }
+
+    if_not_try(st7789v2_init(self, display, dc, rst, blk, config)) {
+        mem->free(self);
+        return NULL;
+    }
+
+    return self;
+}
+
+code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_t *rst, 
+    io_pin_t *blk, display_config_t *config) {
+    if (config == NULL) {
+        config = &DISPLAY_CONFIG();
+    }
+        
+    self->madctl = __st7789v2_madctl_from_reg(0b00000000);
+    self->display = display;
+
+    config->display_impl = self;
+    config->set_rotation = __st7789v2_display_init_rotation;
+    config->init_args = (byte_t[1]){ __st7789v2_madctl_to_reg(self->madctl)};
+    config->get_init_args = __st7789v2_get_init_args;
+    
+#if HAL_CAPS(PWM_OUT)
+    if (blk != NULL) {
+        pwmout_result_t result;
+        pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
+        if (result == PWMOUT_OK) {
+            self->backlight_pwm = pwm;
+
+            st7789v2_set_backlight(self, 1.0);
+            config->set_backlight = __st7789v2_display_set_backlight;
+        } else {
+            self->backlight_pwm = NULL;
+            error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
+        }
+    } else {
+        self->backlight_pwm = NULL;
+    }
+#endif
+
+    display->set_rotation = __st7789v2_display_set_rotation;
+
+    return display_init(display, &display_driver_st7789v2, config);
+}
+
 #if OS_CAPS(IO_SPI)
 code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_rotation_t rot, size2_t *resolution) {
+    io_pin_t *blk, display_rotation_t rot, size2_t *resolution, display_bus_custom_interface_t *custom_interface) {
     // TODO: make impl an arg so we don't alloc here?
     st7789v2_t *self = mem->alloc(sizeof(st7789v2_t));
     self->madctl = __st7789v2_madctl_from_reg(0b00000000);
 
-    if (resolution == NULL) {
-        size2_t res = { .width = ST7789v2_DRIVER_WIDTH, .height = ST7789v2_DRIVER_HEIGHT };
-        resolution = &res;
-    }
+    // if (resolution == NULL) {
+    //     size2_t res = { .width = ST7789v2_DRIVER_WIDTH, .height = ST7789v2_DRIVER_HEIGHT };
+    //     resolution = &res;
+    // }
 
     if (self == NULL) {
         return CODE_ALLOC_FAIL;
     }
 
     self->display = display;
+    display->impl = self;
 
     display_config_t params = {
         .display_impl = self,
@@ -236,6 +291,7 @@ code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *d
         .bus_params = {
             .interface = DISPLAY_BUS_INTERFACE_SPI4,
             .impl = spi_slave,
+            .custom_interface = custom_interface
         }
     };
 

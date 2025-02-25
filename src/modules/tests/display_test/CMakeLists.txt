@@ -2,6 +2,12 @@ beginsection("MOD_DISPLAY_TEST")
 
 t3_add_defs(DEBUG=1)
 
+if ("${T3_PORT}" STREQUAL "rp2")
+t3_add_hal_reqs(
+    PIO
+)
+endif()
+
 t3_add_os_reqs(
     CORE_TIME
     CORE_RAND
@@ -27,6 +33,7 @@ t3_add_os_reqs(
     GUI_GFX_FONTS
 )
 
+
 set(impl_sources
     module.c
     display_test.c
@@ -43,6 +50,12 @@ t3_mirrored_link_libraries(${OUT_IMPL_LIB}
     t3_ic
     t3_gui
 )
+
+if ("${T3_PORT}" STREQUAL "rp2")
+t3_mirrored_link_libraries(${OUT_IMPL_LIB}
+    ${HAL_LIB_NAME}
+)
+endif()
 
 
 endsection()

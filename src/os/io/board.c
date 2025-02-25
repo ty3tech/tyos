@@ -228,6 +228,16 @@ bool board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin)
     // out_pin = &self->gpio[pin_num];
     // return CODE_SUCCESS;
 }
+
+bool board_release_pin(board_t *self, pin_number_t pin_num) {
+    io_pin_t *pin = board_get_pin(self, pin_num);
+    if (pin == NULL) {
+        error(CODE_INVALID_ARGS, "invalid pin_num: %i", pin_num);
+        return false;
+    }
+    return gpio_ctrl_release_pin(&self->gpio, pin);
+}
+
 #endif
 
 #if OS_CAPS(IO_UART)
