@@ -7,6 +7,13 @@ typedef unsigned short id16_t;
 typedef unsigned int id32_t;
 typedef unsigned long id64_t;
 
+#define ID_INVALID 0
+#define ID8_INVALID ID_INVALID
+#define ID16_INVALID ID_INVALID
+#define ID32_INVALID ID_INVALID
+#define ID64_INVALID ID_INVALID
+
+
 extern const id32_t SYSCOMM_MSG_GET_PROPS;
 #define SYSCOMM_MSG_GET_PROPS_VAL 0xB4F736C8
 extern const id32_t SYSCOMM_MSG_PING;
@@ -43,3 +50,5 @@ extern const id32_t ID_MOD_WIFI_TEST;
 #define ID_MOD_WIFI_TEST_VAL 0x7F08B3D3
 extern const id32_t ID_MOD_UNIT_TEST;
 #define ID_MOD_UNIT_TEST_VAL 0x03D571F0
+extern const id32_t ID_MOD_DIGIHELL;
+#define ID_MOD_DIGIHELL_VAL 0x30890745

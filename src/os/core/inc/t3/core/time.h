@@ -99,7 +99,16 @@ typedef struct {
     time_base_t end;
 } counter_t;
 
-#if HAL_CAPS(TIME)
+typedef struct __timed_func {
+    id32_t id;
+    void (*func)(void *state); // TODO: rename to handler or callback
+    ticks_t target_ticks;
+    ticks_t repeat;
+    void *state;
+    struct __timed_func *next;
+} timed_func_t;
+
+
 
 //**** TIME ****//
 void time_init();
@@ -179,13 +188,21 @@ void stopwatch_timer_reset(stopwatch_timer_t *self);
 bool stopwatch_timer_has_elapsed(stopwatch_timer_t *self);
 time_base_t stopwatch_now(stopwatch_t *self);
 
+
 //**** COUNTER ****//
 counter_t *stopwatch_create_counter(stopwatch_t *self);
 float counter_per_second(counter_t *self);
 void counter_end(counter_t *self);
 void counter_reset(counter_t *self);
 
-#endif
+
+//**** TIMED_FUNC ****//
+code_t timed_func_init(timed_func_t *self, ticks_t target_ticks, time_measure_t target_measure, 
+    ticks_t repeat, void (*func)(void *state), void *state);
+extern id32_t timed_func_register(timed_func_t *self);
+extern id32_t timed_func_reregister(id32_t id, timed_func_t *self);
+extern code_t timed_func_stop(id32_t func_id);
+
 
 #else
 

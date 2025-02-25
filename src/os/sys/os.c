@@ -471,14 +471,14 @@ typedef void (*timed_func_handler_t)(void *state);
 // TODO: should we use a linklist for these? seems like a good candidate. i think it was
 // created before linklist existed
 // TODO: can we merge frame_func and timed_func? the answer is yes.
-typedef struct __timed_func {
-    id32_t id;
-    void (*func)(void *state);
-    ticks_t target_ticks;
-    ticks_t repeat;
-    void *state;
-    struct __timed_func *next;
-} timed_func_t;
+// typedef struct __timed_func {
+//     id32_t id;
+//     void (*func)(void *state);
+//     ticks_t target_ticks;
+//     ticks_t repeat;
+//     void *state;
+//     struct __timed_func *next;
+// } timed_func_t;
 
 static timed_func_t *__timed_funcs = NULL;
 static timed_func_t *__exec_func = NULL;
@@ -557,6 +557,31 @@ len_t os_clear_timed_funcs() {
     return count;
 }
 
+static id32_t __os_reg_timed_func(timed_func_t *tf) {
+    if (tf->id == ID32_INVALID) {
+        tf->id = idgen_next(&__timed_func_idgen);
+    }
+    tf->next = NULL;
+
+    __place_timed_func(tf);
+
+    return tf->id;
+}
+
+static id32_t __os_rereg_timed_func(id32_t id, timed_func_t *tf) {
+    if (id > 0) {
+        if (__exec_func == NULL || __exec_func->id != id) {
+            timed_func_t *existing = __find_timed_func(id);
+            if (existing != NULL) {
+                if (existing != tf) {
+                    error(CODE_INVALID_STATE, "os_rereg_timed_func: timed_func with id %u already exists but is not the same instance (%p != %p)", id, existing, tf);
+                }
+                return id;
+            }
+        }
+    }
+    return __os_reg_timed_func(tf);
+}
 id32_t os_rereg_timed_func(id32_t id, ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state) {
     if (id > 0) {
         if (__exec_func == NULL || __exec_func->id != id) {
@@ -589,9 +614,7 @@ id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void
     tf->state = state;
     tf->next = NULL;
 
-    __place_timed_func(tf);
-
-    return tf->id;
+    return __os_reg_timed_func(tf);
 }
 
 code_t os_stop_timed_func(id32_t func_id) {
@@ -611,7 +634,8 @@ code_t os_stop_timed_func(id32_t func_id) {
                 warn("timed function with id %u not removed", tf->id);
             }
 
-            mem->free(tf);
+            // should we assume we want to free the memory here?
+            mem->try_free(tf);
             return CODE_SUCCESS;
         } else {
             tf = tf->next;
@@ -626,7 +650,7 @@ static void __exec_timed_funcs(frame_t frame) {
     timed_func_t *tf = __timed_funcs;
 
     while (tf != NULL) {
-        if (tf->target_ticks <= sys.clk.ticks) {
+        if (tf->target_ticks > 0 && tf->target_ticks <= sys.clk.ticks) {
             debug("executing timed_func %u", tf->id);
             __exec_func = tf;
             timed_func_handler_t func = __exec_func->func;
@@ -634,14 +658,14 @@ static void __exec_timed_funcs(frame_t frame) {
             tf = __exec_func->next;
 
             if (__exec_func->repeat > 0) {
-                __exec_func->target_ticks += __exec_func->repeat;
+                __exec_func->target_ticks = sys.clk.ticks + __exec_func->repeat;
 
                 __remove_timed_func(__exec_func->id);
                 __place_timed_func(__exec_func);
             } else {
                 __remove_timed_func(__exec_func->id);
 
-                mem->free(__exec_func);
+                // mem->free(__exec_func);
             }
 
             __exec_func = NULL;
@@ -658,6 +682,18 @@ static void __exec_timed_funcs(frame_t frame) {
             }
         }
     }
+}
+
+id32_t timed_func_register(timed_func_t *self) {
+    return __os_reg_timed_func(self);
+}
+
+id32_t timed_func_reregister(id32_t id, timed_func_t *self) {
+    return __os_rereg_timed_func(id, self);
+}
+
+code_t timed_func_stop(id32_t func_id) {
+    return os_stop_timed_func(func_id);
 }
 
 

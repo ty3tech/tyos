@@ -35,13 +35,16 @@ void spi_bus_dispose(spi_bus_t *self);
 code_t spi_bus_set_master(spi_bus_t *self, spi_device_t *master_device, char *name);
 code_t spi_bus_remove_master(spi_bus_t *self);
 // activates the SPI bus in master mode
-code_t spi_bus_activate_master(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso);
+code_t spi_bus_activate_master_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso);
 
 /********* SPI_SLAVE *********/
-spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device, char *name);
-code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, char *name);
+spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device, 
+    char *name, spi_config_t *config);
+// initializes a new spi_slave device instance to be communicated with by the provided spi bus
+code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, 
+    char *name, spi_config_t *config);
 // activates the SPI bus in slave mode
-code_t spi_bus_activate_slave(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *slave_config, spi_slave_t *slave, char *name);
+code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *slave_config, spi_slave_t *slave, char *name);
 code_t spi_bus_add_slave(spi_bus_t *self, spi_slave_t *slave);
 code_t spi_bus_get_slave(spi_bus_t *self, inst_num_t slave_inst, spi_slave_t **slave);
 code_t spi_bus_remove_slave(spi_bus_t *self, spi_slave_t *slave);

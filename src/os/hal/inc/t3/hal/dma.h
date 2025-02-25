@@ -81,7 +81,9 @@ typedef struct {
 
 
 extern code_t hal_dma_ch_init(dma_channel_t *dma);
+extern code_t hal_dma_deinit(dma_channel_t *dma);
 extern code_t hal_dma_ch_start(dma_channel_t *dma);
+extern code_t hal_dma_ch_stop(dma_channel_t *dma);
 extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_out);
 extern bool hal_dma_is_ch_busy(dma_channel_t *self);
 extern code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);

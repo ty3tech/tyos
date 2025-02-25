@@ -122,7 +122,7 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
     return CODE_SUCCESS;
 }
 
-void dma_ch_init(dma_channel_t *self) {
+void dma_ch_reset(dma_channel_t *self) {
     self->channel = INVALID_INST_NUM;
 
     __dma_periph_reset(&self->src);
@@ -134,7 +134,10 @@ void dma_ch_init(dma_channel_t *self) {
     self->len = 0;
     self->impl = NULL;
     self->irq = NULL;
+}
 
+void dma_ch_init(dma_channel_t *self) {
+    dma_ch_reset(self);
     event_init(&self->on_finished);
 }
 
@@ -167,6 +170,17 @@ code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *sr
     }
     
     return hal_dma_ch_init(self);
+}
+
+code_t dma_ch_deactivate(dma_channel_t *self) {
+    // TODO: test this, should leave the dma in a state that it is stopped/idle
+    // and can be reactivated later for something else with no leftover state
+    if (dma_ch_busy(self)) {
+        hal_dma_ch_stop(self);
+    }
+    dma_ch_release_claim(self);
+    dma_ch_reset(self);
+    return CODE_SUCCESS;
 }
 
 code_t dma_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {

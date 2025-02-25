@@ -485,4 +485,40 @@ float counter_per_second(counter_t *self) {
     }
 }
 
+
+
+//**** TIMED_FUNC ****//
+WEAK id32_t timed_func_register(timed_func_t *self) {
+    error(CODE_UNIMPLEMENTED, "timed_func_register: not implemented");
+    return ID32_INVALID;
+}
+
+WEAK id32_t timed_func_reregister(id32_t id, timed_func_t *self) {
+    error(CODE_UNIMPLEMENTED, "timed_func_reregister: not implemented");
+    return ID32_INVALID;
+}
+
+WEAK code_t timed_func_stop(id32_t func_id) {
+    error(CODE_UNIMPLEMENTED, "timed_func_stop: not implemented");
+}
+
+code_t timed_func_init(timed_func_t *self, ticks_t target_ticks, time_measure_t target_measure, 
+    ticks_t repeat, void (*func)(void *state), void *state) {
+    if (target_measure == TIME_MEASURE_ABSOLUTE) {
+        self->target_ticks = target_ticks;
+    } else if (target_measure == TIME_MEASURE_RELATIVE) {
+        self->target_ticks = hal_get_ticks() + target_ticks;
+    } else {
+        return error(CODE_INVALID_PARAM, "timed_func_init: invalid target_measure");
+    }
+
+    self->id = ID32_INVALID;
+    self->repeat = repeat;
+    self->func = func;
+    self->state = state;
+    self->next = NULL;
+
+    return CODE_SUCCESS;
+}
+
 #endif

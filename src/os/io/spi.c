@@ -147,7 +147,7 @@ code_t spi_bus_remove_master(spi_bus_t *self) {
 }
 
 // activates the SPI bus in master mode
-code_t spi_bus_activate_master(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso) {
+code_t spi_bus_activate_master_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso) {
     if (self->master.device != NULL) {
         return error(CODE_INVALID_STATE, "spi bus already has a master, must first call spi_bus_deactivate_master");
     }
@@ -161,17 +161,21 @@ code_t spi_bus_activate_master(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, i
 
 
 /********* SPI_SLAVE *********/
-spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device, char *name) {
+spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device, char *name, spi_config_t *config) {
     spi_slave_t *slave = mem->alloc(sizeof(spi_slave_t));
-    spi_slave_init(slave, bus, cs, device, name);
+    spi_slave_init(slave, bus, cs, device, name, config);
     return slave;
 }
 
-code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, char *name) {
+code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, char *name, spi_config_t *config) {
     self->bus = spi;
     self->cs = io_pin_config_out(cs, IO_PIN_FUNC_SPI, IO_DRIVE_DEFAULT, false, true);
     
-    spi_default_config(&self->config);
+    if (config != NULL) {
+        self->config = *config;
+    } else {
+        spi_default_config(&self->config);
+    }
 
     self->inst_num = spi->slaves.count;
 
@@ -201,9 +205,9 @@ code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_devic
 }
 
 // activates the SPI bus in slave mode
-code_t spi_bus_activate_slave(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *slave_config, spi_slave_t *slave, char *name) {
+code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *slave_config, spi_slave_t *slave, char *name) {
     if (self->master.device == NULL) {
-        warn("spi_bus_activate_slave: spi_bus%i has no master", self->inst_num);
+        warn("spi_bus_activate_slave_mode: spi_bus%i has no master", self->inst_num);
     }
 
     spi_bus_activate(self, sck, mosi, miso);
@@ -215,10 +219,10 @@ code_t spi_bus_activate_slave(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io
     }
 
     if (slave == NULL) {
-        warn("spi_bus_activate_slave: slave is NULL, creating new slave");
-        slave = spi_slave_create(self, cs, &self->local_device, name);
+        warn("spi_bus_activate_slave_mode: slave is NULL, creating new slave");
+        slave = spi_slave_create(self, cs, &self->local_device, name, slave_config);
     } else {
-        spi_slave_init(slave, self, cs, &self->local_device, name);
+        spi_slave_init(slave, self, cs, &self->local_device, name, slave_config);
     }
 
     slave->config = *slave_config;

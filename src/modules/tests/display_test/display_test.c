@@ -123,6 +123,7 @@ static bool __frame_buf_ready = true;
 
 static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state);
 static void __test_frame_buf_dma();
+static void __next_frame(event_t *event, void *sender, void *args, void *state);
 
 
 static void __init_comm() {
@@ -140,10 +141,10 @@ static void __init_spi(uint8_t disp_num) {
             sck = board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num));
             mosi = board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num));
         // }
-        
-        spi_bus_activate_master(spi, sck, mosi, NULL);
 
-        spi_slave_init(&spi_slave[disp_num], spi, board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num)), &spi_device[disp_num], "display_spi_slave");
+        spi_bus_activate_master_mode(spi, sck, mosi, NULL);
+        spi_slave_init(&spi_slave[disp_num], spi, board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num)), 
+            &spi_device[disp_num], "display_spi_slave", NULL);
     }
 }
 
@@ -306,9 +307,10 @@ code_t display_test_init() {
             // frame_buf_create_dma(&frame_buf, __dma_auto_update);
             event_subscribe(&frame_buf.dma->on_finished, __frame_buf_dma_finished, &frame_buf);
             
-            if (!__dma_auto_update) {
+            if (__dma_auto_update) {
                 // dma_ch_irq_set_enabled(frame_buf.dma, true);
                 // event_manager_subscribe(&frame_buf.dma->irq->events, &IRQ_EVENT_TRIGGERED, __frame_buf_dma_finished, NULL);
+                event_subscribe(&frame_buf.write_complete, __next_frame, &frame_buf);
             }
         }
     }
@@ -525,6 +527,10 @@ static void __run_tests() {
     }
 
     __frame_buf_write();
+}
+
+static void __next_frame(event_t *event, void *sender, void *args, void *state) {
+    __run_tests();
 }
 
 code_t display_test_update() {

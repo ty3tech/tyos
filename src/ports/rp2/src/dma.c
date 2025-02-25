@@ -90,7 +90,7 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int 
         spi_slave_t *slave = (spi_slave_t*)periph->impl;
         spi_bus_t *spi = slave->bus;
         // TODO: is changing the config here necessary?
-        slave->config.data_bits = (uint8_t)dma->size;
+        slave->config.data_bits = SERIAL_DATABITS_8; // (uint8_t)dma->size;
         slave->config.phase = SPI_PHASE_0;
         slave->config.polarity = SPI_POLARITY_0;
         spi_bus_configure(spi, &slave->config);
@@ -327,6 +327,18 @@ code_t hal_dma_ch_start(dma_channel_t *dma) {
     return CODE_SUCCESS;
 }
 
+code_t hal_dma_ch_stop(dma_channel_t *dma) {
+    hal_dma_ch_irq_set_enabled(dma, false, NULL);
+    dma_channel_abort(dma->channel);
+    return CODE_SUCCESS;
+}
+
+code_t hal_dma_deinit(dma_channel_t *dma) {
+    // TODO: reset everything to default state
+    
+    return CODE_UNIMPLEMENTED;
+}
+
 code_t hal_board_claim_available_dma_ch(board_t *self, inst_num_t *ch_out) {
     int result = dma_claim_unused_channel(false);
     if (result < 0) {
@@ -411,10 +423,17 @@ volatile static void __dma_irq1_handler() {
 }
 
 code_t rp2_dma_ch_irq_set_enabled(irq_t *self, bool enabled) {
+    // TODO: this path is from the irq manager, not the dma channel
+    // not sure if this routce can/should be supported? or if it should be handled in the dma channel
+    return CODE_UNIMPLEMENTED;
 }
 
 code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
     uint irqn = DMA_CH_IRQN(self->channel);
+    if (out_irq_inst == NULL) {
+        inst_num_t tmp;
+        out_irq_inst = &tmp;
+    }
     *out_irq_inst = DMA_CH_IRQ_INST(self->channel);
     dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
     irq_set_exclusive_handler(*out_irq_inst, enabled ? DMA_IRQN_HANDLER(irqn) : NULL);

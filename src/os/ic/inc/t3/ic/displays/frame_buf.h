@@ -4,6 +4,7 @@
 #include "t3/ic/displays/core.h"
 #include "t3/core/bin.h"
 #include "t3/io/dma.h"
+#include "t3/core/time.h"
 
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
@@ -30,6 +31,7 @@ typedef struct __frame_buf {
     dma_channel_t *dma;
     bool auto_update_dma;
     bool is_dma_writing;
+    timed_func_t *auto_update_func;
 #endif
 } frame_buf_t;
 
@@ -38,9 +40,10 @@ typedef struct __frame_buf_config {
     bool double_buffer;
     display_rotation_t rotation;
     struct __display *display;
-#if OS_CAPS_AND(IO_DMA)
+#if OS_CAPS(IO_DMA)
     bool use_dma;
     bool auto_update_dma;
+    timed_func_t *auto_update_func;
     dma_channel_t *dma;
 #endif
 } frame_buf_config_t;

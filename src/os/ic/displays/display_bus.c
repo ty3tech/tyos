@@ -168,10 +168,10 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         spi_config_t config;
         spi_default_config(&config);
 
-        config.baudrate = self->driver->max_speed_hz;
-        config.phase = SPI_PHASE_0;
-        config.polarity = SPI_POLARITY_0;
-        // spi_bus_activate_slave(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
+        slave->config.baudrate = self->driver->max_speed_hz;
+        // config.phase = SPI_PHASE_0;
+        // config.polarity = SPI_POLARITY_0;
+        // spi_bus_activate_slave_mode(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
         spi_bus_configure(spi, &config);
     } else if (self->custom_interface == NULL) {
         return error(CODE_INVALID_ARGS, "display_bus_init_spi: spi_slave was not provided and no custom_interface is set.");

@@ -14,7 +14,7 @@ static dim_t __total_px;
 static pt1_t __px_offset;
 
 
-static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update);
+static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config);
 
 
 void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width, pt1_t height) {
@@ -293,7 +293,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
 
 #if OS_CAPS_AND(IO_DMA)
     if (config->use_dma) {
-        __frame_buf_set_dma(self, config->dma, config->auto_update_dma);
+        __frame_buf_set_dma(self, config);
     }
 #endif
 
@@ -337,16 +337,13 @@ static code_t __frame_buf_unlock(frame_buf_t *self) {
 #if OS_CAPS_AND(IO_DMA)
 
 
-static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
-    frame_buf_t *self = (frame_buf_t *)state;
-    self->is_dma_writing = false;
-    __frame_buf_unlock(self);
-
+static void __frame_buf_auto_update_handler(void *state) {
+    frame_buf_t *self = state;
+    
 #if OS_CAPS(CORE_EVENTS)
     event_emit(&self->write_complete, self, NULL);
 #endif
 
-    
     // TODO: make configurable
     if (self->auto_update_dma || self->is_write_pending) {
         // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
@@ -355,8 +352,29 @@ static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, v
     }
 }
 
-static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool auto_update) {
-    if (self->dma != NULL && dma == self->dma) {
+static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
+    frame_buf_t *self = (frame_buf_t *)state;
+    self->is_dma_writing = false;
+    __frame_buf_unlock(self);
+
+// #if OS_CAPS(CORE_EVENTS)
+//     event_emit(&self->write_complete, self, NULL);
+// #endif
+
+    // TODO: make configurable
+    if (self->auto_update_dma || self->is_write_pending) {
+        // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
+        // to ensure the frame buffer is in a consistent state when the dma is triggered
+        if (self->auto_update_func != NULL) {
+            self->auto_update_func->target_ticks = 1;
+            timed_func_reregister(self->auto_update_func->id, self->auto_update_func);
+            // frame_buf_write_to_display(self, self->display);
+        }
+    }
+}
+
+static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config) {
+    if (self->dma != NULL && config->dma == self->dma) {
         warn("frame_buf already has dma channel%i set", self->dma->channel);
         return CODE_NO_CHANGE;
     } else if (self->dma != NULL) {
@@ -366,17 +384,17 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool au
         board_release_dma_ch(BOARD_LOCAL, self->dma->channel);
         self->dma = NULL;
 
-        if (dma == NULL) {
+        if (config->dma == NULL) {
             return CODE_SUCCESS;
         }
     }
 
     code_t result = CODE_SUCCESS;
 
-    if (dma == NULL) {
+    if (config->dma == NULL) {
         try_fail(board_claim_available_dma_ch(board_get_local(), &self->dma));
     } else {
-        self->dma = dma;
+        self->dma = config->dma;
     }
     // MSG_ON_FAILURE("failed to claim available dma channel");
 
@@ -415,10 +433,23 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, dma_channel_t *dma, bool au
     try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size));
 
-    self->auto_update_dma = auto_update;
 
-    if (self->auto_update_dma) {
-        // async_alarm_init(*__)
+    if (config->auto_update_dma) {
+        if (config->auto_update_func == NULL) {
+            warn("frame_buf_set_dma: auto_update_dma is set, but auto_update_func is not set, allocating default timed_func_t");
+            config->auto_update_func = mem->alloc(sizeof(timed_func_t));
+
+            if (config->auto_update_func == NULL) {
+                self->auto_update_dma = false;
+                return error(CODE_ALLOC_FAIL, "failed to alloc timed_func_t");
+            }
+        }
+
+        self->auto_update_func = config->auto_update_func;
+        self->auto_update_dma = config->auto_update_dma;
+
+        timed_func_init(self->auto_update_func, 0, TIME_MEASURE_RELATIVE, 0, 
+            __frame_buf_auto_update_handler, self);
     }
 
     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);

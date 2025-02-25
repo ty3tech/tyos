@@ -264,21 +264,20 @@ code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_
 #if OS_CAPS(IO_SPI)
 code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
     io_pin_t *blk, display_rotation_t rot, size2_t *resolution, display_bus_custom_interface_t *custom_interface) {
+    validate(spi_slave != NULL);
+
     // TODO: make impl an arg so we don't alloc here?
     st7789v2_t *self = mem->alloc(sizeof(st7789v2_t));
-    self->madctl = __st7789v2_madctl_from_reg(0b00000000);
-
-    // if (resolution == NULL) {
-    //     size2_t res = { .width = ST7789v2_DRIVER_WIDTH, .height = ST7789v2_DRIVER_HEIGHT };
-    //     resolution = &res;
-    // }
 
     if (self == NULL) {
         return CODE_ALLOC_FAIL;
     }
 
+    self->madctl = __st7789v2_madctl_from_reg(0b00000000);
     self->display = display;
     display->impl = self;
+
+    spi_slave->config.baudrate = display_driver_st7789v2.max_speed_hz;
 
     display_config_t params = {
         .display_impl = self,
