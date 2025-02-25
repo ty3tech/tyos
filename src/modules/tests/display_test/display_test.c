@@ -102,7 +102,7 @@ frame_buf_t frame_buf;
 // font_t *oblique_12pt_font = NULL;
 static bool __use_frame_buf = true;
 static bool __use_dma = true;
-static bool __dma_auto_update = true;
+static bool __dma_auto_update = false;
 color_t __fill_color;
 display_bus_custom_interface_t *custom_display_interface = NULL;
 

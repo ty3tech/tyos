@@ -370,6 +370,15 @@ static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, v
             self->auto_update_func->target_ticks = 1;
             timed_func_reregister(self->auto_update_func->id, self->auto_update_func);
             // frame_buf_write_to_display(self, self->display);
+        } else {
+            // TODO: this should probably just use the auto_update_func regardless. this introduces
+            // a chance that the event handler does too much work on an IRQ context
+            self->is_dma_writing = false;
+            __frame_buf_unlock(self);
+
+#if OS_CAPS(CORE_EVENTS)
+            event_emit(&self->write_complete, self, NULL);
+#endif
         }
     // }
 }
