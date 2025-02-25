@@ -322,14 +322,6 @@ code_t display_test_init() {
     return result;
 }
 
-code_t display_test_get_streams(stream_t **send, stream_t **recv) {
-    // TODO: assign comm components to the provided stream refs
-    send = NULL;
-    recv = NULL;
-    
-    return CODE_SUCCESS;
-}
-
 code_t display_test_start() {
     // TODO: called on first frame when the module should start functioning
     canvas_set_font(&canvas, &ascii_font);
@@ -343,6 +335,14 @@ code_t display_test_start() {
         frame_buf_write_to_display(&frame_buf, &display);
     }
 
+    return CODE_SUCCESS;
+}
+
+code_t display_test_get_streams(stream_t **send, stream_t **recv) {
+    // TODO: assign comm components to the provided stream refs
+    send = NULL;
+    recv = NULL;
+    
     return CODE_SUCCESS;
 }
 

@@ -338,13 +338,14 @@ static code_t __frame_buf_unlock(frame_buf_t *self) {
 
 
 static void __frame_buf_auto_update_handler(void *state) {
-    frame_buf_t *self = state;
-    
+    frame_buf_t *self = (frame_buf_t *)state;
+    self->is_dma_writing = false;
+    __frame_buf_unlock(self);
+
 #if OS_CAPS(CORE_EVENTS)
     event_emit(&self->write_complete, self, NULL);
 #endif
 
-    // TODO: make configurable
     if (self->auto_update_dma || self->is_write_pending) {
         // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
         // to ensure the frame buffer is in a consistent state when the dma is triggered
@@ -354,15 +355,15 @@ static void __frame_buf_auto_update_handler(void *state) {
 
 static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
     frame_buf_t *self = (frame_buf_t *)state;
-    self->is_dma_writing = false;
-    __frame_buf_unlock(self);
+    // self->is_dma_writing = false;
+    // __frame_buf_unlock(self);
 
 // #if OS_CAPS(CORE_EVENTS)
 //     event_emit(&self->write_complete, self, NULL);
 // #endif
 
     // TODO: make configurable
-    if (self->auto_update_dma || self->is_write_pending) {
+    // if (self->auto_update_dma || self->is_write_pending) {
         // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
         // to ensure the frame buffer is in a consistent state when the dma is triggered
         if (self->auto_update_func != NULL) {
@@ -370,7 +371,7 @@ static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, v
             timed_func_reregister(self->auto_update_func->id, self->auto_update_func);
             // frame_buf_write_to_display(self, self->display);
         }
-    }
+    // }
 }
 
 static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config) {

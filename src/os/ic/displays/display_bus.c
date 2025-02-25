@@ -358,6 +358,13 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
 
     if (self->custom_interface != NULL && self->custom_interface->write_bytes != NULL) {
         if (self->custom_interface->write_bytes(self, data, len) == CODE_SUCCESS) {
+            // TODO: this leaves the CS pin selected. but if we deselect it here, it will deselect
+            // before the custom interface has a chance to write the data. need to figure out a way
+            // to handle this. maybe the custom interface should handle the CS pin selection/deselection
+
+            // if we deselect the CS here, any custom interface that relies on the CS pin being selected
+            // will fail, e.g. pio_display_bus_interface_spi4
+            // __display_bus_select(self, false);
             return CODE_SUCCESS;
         }
     }

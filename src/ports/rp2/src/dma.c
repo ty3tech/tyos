@@ -28,6 +28,8 @@
 volatile static void __dma_irq0_handler();
 volatile static void __dma_irq1_handler();
 
+#define DREQ_INVALID -1
+
 #define DMA_CH_IRQN(channel) \
 (channel % 2)
 
@@ -39,8 +41,8 @@ volatile static void __dma_irq1_handler();
 
 typedef struct {
     dma_channel_t *dma;
-    int src_dreq;
-    int dst_dreq;
+    int64_t src_dreq;
+    int64_t dst_dreq;
     uint irqn;
     dma_channel_config hw_cfg;
 } rp2_dma_channel_t;
@@ -59,7 +61,7 @@ static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
     }
 }
 
-static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int *dreq_out) {
+static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int64_t *dreq_out) {
     if (periph->type == DMA_PERIPH_RAM) {
         *dreq_out = -1;
         // read/write address should already be set by the os code (dma_ch_activate)
@@ -122,7 +124,7 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int 
         pio_inst_t *pio_inst = (pio_inst_t*)periph->impl;
         *dreq_out = pio_get_dreq(pio_inst->pio, pio_inst->sm_inst_num, periph->dir == DMA_DIR_RX);
         periph->write_addr = &pio_inst->pio->txf[pio_inst->sm_inst_num];
-        periph->read_addr = &pio_inst->pio->rxf[pio_inst->sm_inst_num];
+        periph->read_addr = (volatile void*)&pio_inst->pio->rxf[pio_inst->sm_inst_num];
 #endif
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid dma_periph_t: %i", periph->type);
@@ -250,8 +252,8 @@ code_t hal_dma_ch_init(dma_channel_t *dma) {
         dma->impl = mem->alloc(sizeof(rp2_dma_channel_t));
     }
     rp2_dma_channel_t *rp2_dma = dma->impl;
-    rp2_dma->src_dreq = 0;
-    rp2_dma->dst_dreq = 0;
+    rp2_dma->src_dreq = DREQ_INVALID;
+    rp2_dma->dst_dreq = DREQ_INVALID;
     rp2_dma->dma = dma;
     rp2_dma->hw_cfg = dma_channel_get_default_config(dma->channel);
 
@@ -262,7 +264,7 @@ code_t hal_dma_ch_init(dma_channel_t *dma) {
     try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
     if (rp2_dma->src_dreq >= 0) {
         // debug("setting dreq %i for src", src_dreq);
-        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->src_dreq);
+        channel_config_set_dreq(&rp2_dma->hw_cfg, rp2_dma->src_dreq);
     }
 
     try(__dma_periph_config(dma, &dma->dst, &rp2_dma->dst_dreq));
@@ -272,7 +274,7 @@ code_t hal_dma_ch_init(dma_channel_t *dma) {
                 dma->src.type, rp2_dma->src_dreq, dma->dst.type, rp2_dma->dst_dreq);
         }
         // debug("setting dreq %i for dst", dst_dreq);
-        channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->dst_dreq);
+        channel_config_set_dreq(&rp2_dma->hw_cfg, rp2_dma->dst_dreq);
     }
 
     // debug("rp2 configuring dma channel %i", dma->channel);
@@ -396,9 +398,12 @@ volatile static void __dma_irq_handler(uint8_t irqn) {
             __dma_periph_finished(&dma->src);
             __dma_periph_finished(&dma->dst);
 
-#if OS_CAPS(CORE_EVENTS)
-            event_emit(&dma->on_finished, dma, NULL);
-#endif
+            // this is called in the base io/dma code i think the intent was
+            // to relieve the hal layer from having to implement this 
+            // but maybe it's confusing and too easy to double fire it?
+// #if OS_CAPS(CORE_EVENTS)
+//             event_emit(&dma->on_finished, dma, NULL);
+// #endif
 
             if (sys.board->dma.channels[ch].irq != NULL) {
                 event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_DMA_FINISHED, 
