@@ -160,7 +160,7 @@ static void __init_i2c(uint8_t disp_num) {
 static code_t __init_pio(uint8_t disp_num) {
     try_fail(rp2_pio_display_bus_interface_spi4(&pio_display_interface,
         board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num)),
-        board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num)), 2.0F));
+        board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num)), 1.0F));
     custom_display_interface = &pio_display_interface.display_interface;
 }
 
@@ -200,7 +200,7 @@ static void __init_st7789v2(uint8_t disp_num) {
         __init_pio(disp_num);
         display_config_t config = DISPLAY_CONFIG();
         config.rotation = DISPLAY_ROTATION_90;
-        config.resolution = &(size2_t){.width = 240, .height = 240};
+        config.resolution = &(size2_t){.width = 170, .height = 320};
         config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
         config.bus_params.custom_interface = custom_display_interface;
         config.bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};

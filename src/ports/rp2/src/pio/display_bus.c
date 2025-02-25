@@ -53,6 +53,9 @@ static code_t __rp2_pio_display_bus_init_spi4(display_bus_t *db, display_bus_con
     // io_pin_t *cs = params->pins[DBUS_PINS_SPI4_CS];
     // io_pin_t *dc = params->pins[DBUS_PINS_SPI4_DC];
 
+    io_pin_config_out(self->sck, IO_PIN_FUNC_PIO, IO_DRIVE_DEFAULT, true, false);
+    io_pin_config_out(self->mosi, IO_PIN_FUNC_PIO, IO_DRIVE_DEFAULT, true, false);
+
     uint sck_pin = self->sck->pin_num;
     uint mosi_pin = self->mosi->pin_num;
 

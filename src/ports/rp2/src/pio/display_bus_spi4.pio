@@ -24,10 +24,10 @@
 // and discard the remainder) to make things easier for software on the other side
 
 static inline void rp2_pio_spi4_display_bus_interface_program_init(PIO pio, uint sm, uint offset, uint data_pin, uint clk_pin, float clk_div) {
-    pio_gpio_init(pio, clk_pin);
     pio_gpio_init(pio, data_pin);
-    pio_sm_set_consecutive_pindirs(pio, sm, clk_pin, 1, true);
+    pio_gpio_init(pio, clk_pin);
     pio_sm_set_consecutive_pindirs(pio, sm, data_pin, 1, true);
+    pio_sm_set_consecutive_pindirs(pio, sm, clk_pin, 1, true);
     pio_sm_config c = rp2_pio_spi4_display_bus_interface_program_get_default_config(offset);
     sm_config_set_sideset_pins(&c, clk_pin);
     sm_config_set_out_pins(&c, data_pin, 1);

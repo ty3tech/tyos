@@ -3,7 +3,7 @@
 
 #define DEBUG 1
 
-#define CFG_MOD_TEST_PIO 0
+#define CFG_MOD_TEST_PIO 1
 
 #ifndef CFG_SYS_UPDATE_INTERVAL_MS
 #define CFG_SYS_UPDATE_INTERVAL_MS 0

@@ -144,7 +144,7 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         // self->pins[DBUS_PINS_RST]->active_high = self->driver->rst_mode;
         // io_pin_set_pull(self->pins[DBUS_PINS_SPI4_RST], (params ? self->driver->rst_mode : DBUS_PINS_RST_ACTIVE) ? IO_PULL_UP : IO_PULL_DOWN);
         // io_pin_set_active(self->pins[DBUS_PINS_SPI4_RST], true);
-        io_pin_config_out(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->rst_mode, self->driver->rst_mode);
+        io_pin_config_out(self->pins[DBUS_PINS_SPI4_RST], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->rst_mode, !self->driver->rst_mode);
         self->pins[DBUS_PINS_SPI4_RST]->pull.set(self->pins[DBUS_PINS_SPI4_RST], params ? self->driver->rst_mode : (DBUS_PINS_RST_ACTIVE ? IO_PULL_UP : IO_PULL_DOWN));
     }
 
@@ -157,7 +157,7 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         // self->pins[DBUS_PINS_SPI_CS]->active_high = self->driver->cs_mode;
         // io_pin_set_pull(self->pins[DBUS_PINS_SPI_CS], (params ? self->driver->cs_mode : DBUS_PINS_SPI_CS_ACTIVE) ? IO_PULL_DOWN : IO_PULL_UP);
         // io_pin_set_active(self->pins[DBUS_PINS_SPI_CS], false);
-        io_pin_config_out(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_SPI, IO_DRIVE_DEFAULT, self->driver->cs_mode, !self->driver->cs_mode);
+        io_pin_config_out(self->pins[DBUS_PINS_SPI_CS], IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, self->driver->cs_mode, !self->driver->cs_mode);
         self->pins[DBUS_PINS_SPI_CS]->pull.set(self->pins[DBUS_PINS_SPI_CS], params ? self->driver->cs_mode : (DBUS_PINS_SPI_CS_ACTIVE ? IO_PULL_DOWN : IO_PULL_UP));
     }
 
@@ -347,6 +347,15 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
         return CODE_NO_DATA;
     }
 
+    if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
+        self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
+        // this was moved above the custom_interface handling because if the custom interface
+        // relies on the SPI CS behavior, it needs to be set before the custom interface is called
+        // e.g. pio_display_bus_interface_spi4
+        spi_slave_t *slave = (spi_slave_t *)self->impl;
+        __display_bus_select(self, true);
+    }
+
     if (self->custom_interface != NULL && self->custom_interface->write_bytes != NULL) {
         if (self->custom_interface->write_bytes(self, data, len) == CODE_SUCCESS) {
             return CODE_SUCCESS;
@@ -359,7 +368,6 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
         spi_slave_t *slave = (spi_slave_t *)self->impl;
-        __display_bus_select(self, true);
         slave->bus->stream.write(&slave->bus->stream, data, len);
         __display_bus_select(self, false);
 #endif
