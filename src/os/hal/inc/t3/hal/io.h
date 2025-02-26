@@ -90,6 +90,12 @@ typedef uint32_t pin_req_t;
 
 #define INVALID_INST_NUM 0xff
 
+typedef enum {
+    PIN_NUMBER_SCHEME_BOARD,
+    PIN_NUMBER_SCHEME_CHIP,
+    PIN_NUMBER_SCHEME_GPIO,
+    PIN_NUMBER_SCHEME_CUSTOM,
+} pin_number_scheme_t;
 
 static const pin_number_t IO_PIN_NULL = -1;
 

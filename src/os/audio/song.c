@@ -68,7 +68,7 @@ static music_generator_t *__music_generator_init(music_generator_t *self, music_
     self->scale = NULL;
 
 #if OS_CAPS(CORE_EVENTS)
-    event_manager_init(&self->events, HASHTABLE_KEY_PTR);
+    event_manager_init(&self->events, &EVENT_MANAGER_CONFIG(.event_id_type = HASHTABLE_KEY_PTR));
 
     event_manager_add_event(&self->events, &MUSIC_GENERATOR_SCALE_CHANGED_EVENT);
     event_manager_add_event(&self->events, &MUSIC_GENERATOR_RHYTHM_CHANGED_EVENT);
@@ -305,7 +305,7 @@ music_generator_t *scale_generator_init(music_generator_t *self, music_generator
     state->duration = 0;
 
 #if OS_CAPS(CORE_EVENTS)
-    event_manager_init(&self->events, HASHTABLE_KEY_PTR);
+    event_manager_init(&self->events, &EVENT_MANAGER_CONFIG(.event_id_type = HASHTABLE_KEY_PTR));
 
     event_manager_add_event(&self->events, &MUSIC_GENERATOR_SCALE_CHANGED_EVENT);
     event_manager_add_event(&self->events, &MUSIC_GENERATOR_RHYTHM_CHANGED_EVENT);

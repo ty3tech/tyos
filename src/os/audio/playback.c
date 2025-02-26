@@ -155,7 +155,7 @@ static bool __audio_player_change_state(audio_player_t *self, audio_player_state
 //**** AUDIO PLAYER ****//
 code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_source_t *source, stopwatch_t *clock) {
 #if OS_CAPS(CORE_EVENTS)
-    event_manager_init(&self->events, HASHTABLE_KEY_PTR);
+    event_manager_init(&self->events, &EVENT_MANAGER_CONFIG(.event_id_type = HASHTABLE_KEY_PTR));
     event_manager_add_event(&self->events, &AUDIO_PLAYER_STATE_CHANGED_EVENT);
     event_manager_add_event(&self->events, &AUDIO_PLAYER_RHYTHM_CHANGED_EVENT);
     self->timeline.note_changed = event_create();

@@ -40,21 +40,21 @@ typedef struct {
     io_pin_t *srclr;
 } snx4595_pin_config_t;
 
-#if HAL_CAPS(PIO)
-#include "hardware/pio.h"
+// #if HAL_CAPS(PIO)
+// #include "hardware/pio.h"
 
-typedef struct {
-    PIO pio;
-    inst_num_t sm_inst;
-    uint32_t pin_base;
-} snx4595_pio_config_t;
-#endif
+// typedef struct {
+//     PIO pio;
+//     inst_num_t sm_inst;
+//     uint32_t pin_base;
+// } snx4595_pio_config_t;
+// #endif
 
 typedef union {
     snx4595_pin_config_t pins;
-#if HAL_CAPS(PIO)
-    snx4595_pio_config_t pio;
-#endif
+// #if HAL_CAPS(PIO)
+//     snx4595_pio_config_t pio;
+// #endif
 #if HAL_CAPS(SPI)
     spi_slave_t *spi_slave;
 #endif
@@ -72,9 +72,9 @@ typedef struct __snx4595 {
     snx4_gpio_t *snx4;
     union {
         snx4595_pin_config_t pins_config;
-#if HAL_CAPS(PIO)
-        snx4595_pio_config_t pio_config;
-#endif
+// #if HAL_CAPS(PIO)
+//         snx4595_pio_config_t pio_config;
+// #endif
     };
 } snx4595_t;
 

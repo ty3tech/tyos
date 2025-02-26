@@ -72,6 +72,11 @@
 
 
 
+// TODO: turn some of this script into a "display_selector" module or template
+// any module that uses displays is likely to copy a lot of this logic
+
+
+
 float fps;
 float dps;
 len_t dpf;
