@@ -102,7 +102,7 @@ frame_buf_t frame_buf;
 // font_t *oblique_12pt_font = NULL;
 static bool __use_frame_buf = true;
 static bool __use_dma = true;
-static bool __dma_auto_update = false;
+static bool __dma_auto_update = true;
 color_t __fill_color;
 display_bus_custom_interface_t *custom_display_interface = NULL;
 
@@ -111,7 +111,7 @@ static bool __test_ssd1306 = false;
 static bool __test_ssd1309 = false;
 static bool __test_st7735 = false;
 static bool __test_st7789v2 = true;
-static bool __test_gui = false;
+static bool __test_gui = true;
 static bool __test_btn1 = true;
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
@@ -199,7 +199,7 @@ static void __init_st7789v2(uint8_t disp_num) {
 
         __init_pio(disp_num);
         display_config_t config = DISPLAY_CONFIG();
-        config.rotation = DISPLAY_ROTATION_90;
+        config.rotation = DISPLAY_ROTATION_270;
         config.resolution = &(size2_t){.width = 170, .height = 320};
         config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
         config.bus_params.custom_interface = custom_display_interface;
@@ -211,7 +211,7 @@ static void __init_st7789v2(uint8_t disp_num) {
     } else {
         __init_spi(disp_num);
         st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, 
-            DISPLAY_ROTATION_90, &(size2_t){.width = 170, .height = 320}, custom_display_interface);
+            DISPLAY_ROTATION_270, &(size2_t){.width = 170, .height = 320}, custom_display_interface);
     }
     
     display.set_backlight(&display, 1.0);
