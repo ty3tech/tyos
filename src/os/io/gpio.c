@@ -16,34 +16,47 @@ code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {
     return CODE_SUCCESS;
 }
 
-io_pin_t *gpio_ctrl_get_pin(gpio_ctrl_t *self, inst_num_t pin_num) {
-    pin_num--;
-    if (pin_num >= self->pin_cnt) {
-        return NULL;
+io_pin_t *gpio_ctrl_get_pin(gpio_ctrl_t *self, inst_num_t pin_num, pin_num_scheme_t scheme) {
+    for (int i = 0; i < self->pin_cnt; i++) {
+        if (pin_nums_equals(&self->pins[i].pin_nums, pin_num, scheme)) {
+            return &self->pins[i];
+        }
     }
-    return &self->pins[pin_num];
+    error(CODE_NOT_FOUND, "gpio_ctrl_get_pin: pin %i not found", pin_num);
+    return NULL;
 }
 
-io_pin_t *gpio_ctrl_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num) {
+io_pin_t *gpio_ctrl_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num, pin_num_scheme_t scheme) {
+    io_pin_t *pin = gpio_ctrl_get_pin(self, pin_num, scheme);
+    
+    if (pin == NULL) {
+        return NULL;
+    }
+
+    inst_num_t claim_id = pin_nums_get_pin(&pin->pin_nums, PIN_NUM_SCHEME_DEFAULT);
+    
     // auto-adjust from GPIO number to pin index
-    pin_num--;
-    if (hw_claims_is_claimed(&self->claims, pin_num)) {
+    if (hw_claims_is_claimed(&self->claims, claim_id)) {
         return NULL;
     }
-    if (pin_num >= self->pin_cnt) {
-        return NULL;
-    }
-    if (hw_claims_try(&self->claims, pin_num, true)) {
-        return &self->pins[pin_num];
+    if (hw_claims_try(&self->claims, claim_id, true)) {
+        return pin;
     }
     return NULL;
 }
 
-bool gpio_ctrl_try_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num, io_pin_t **pin_out) {
-    pin_num--;
-    if (hw_claims_try(&self->claims, pin_num, true)) {
+bool gpio_ctrl_try_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num, pin_num_scheme_t scheme, io_pin_t **pin_out) {
+    io_pin_t *pin = gpio_ctrl_get_pin(self, pin_num, scheme);
+    
+    if (pin == NULL) {
+        return NULL;
+    }
+
+    inst_num_t claim_id = pin_nums_get_pin(&pin->pin_nums, PIN_NUM_SCHEME_DEFAULT);
+    
+    if (hw_claims_try(&self->claims, claim_id, true)) {
         if (pin_out != NULL) {
-            *pin_out = &self->pins[pin_num];
+            *pin_out = pin;
         }
         return true;
     }

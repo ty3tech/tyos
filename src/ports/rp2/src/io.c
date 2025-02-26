@@ -124,14 +124,30 @@ io_pin_function_t __convert_gpio_function(gpio_function_t gpio_fx) {
     }
 }
 
+code_t hal_io_get_pin_nums(pin_nums_t *pin_nums, inst_num_t pin, pin_num_scheme_t scheme) {
+    if (scheme == PIN_NUM_SCHEME_BOARD) {
+        pin_nums->board = pin;
+        pin_nums->gpio = pin - 1;
+    } else if (scheme == PIN_NUM_SCHEME_GPIO) {
+        pin_nums->board = pin + 1;
+        pin_nums->gpio = pin;
+    } else {
+        pin_nums->board = INST_NUM_INVALID;
+        pin_nums->gpio = INST_NUM_INVALID;
+        pin_nums->chip = INST_NUM_INVALID;
+        return error(CODE_INVALID_PARAM, "pin_num_scheme %i not supported on RP2040", scheme);
+    }
+    pin_nums->chip = INST_NUM_INVALID;
+    return CODE_SUCCESS;
+}
 
-bool hal_io_pin_reserved(pin_number_t pin_num) {
-    if (pin_num >= 23 && pin_num < 26) {
+bool hal_io_pin_reserved(pin_nums_t *pins) {
+    if (pins->gpio >= 23 && pins->gpio < 26) {
         // these pins are reserved for internal board functions
         return true;
     }
 
-    // TODO: modules need to be able to reserve pins for their own use via config
+    // TODO: modules need to be able to reserve pins for their own use via config?
     // if (pin_num == 12 || pin_num == 13) {
     //     // these pins are reserved for UART
     //     return true;
@@ -139,7 +155,7 @@ bool hal_io_pin_reserved(pin_number_t pin_num) {
 
 #ifndef INIT_UART
     // don't init 0/1 as they are used for UART debugging
-    if (pin_num < 2) {
+    if (pins->gpio < 2) {
         return true;
     }
 #endif
@@ -156,7 +172,7 @@ bool hal_io_pin_reserved(pin_number_t pin_num) {
 }
 
 void hal_io_pin_init(io_pin_t *pin) {
-    if (!hal_io_pin_reserved(pin->pin_num)) {
+    if (!hal_io_pin_reserved(&pin->pin_nums)) {
         gpio_init(pin->pin_num);
     }
 }
@@ -291,7 +307,7 @@ static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
     gpio_acknowledge_irq(gpio, event_mask);
 
     irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, gpio);
-    io_pin_t *pin = board_get_pin(sys.board, gpio);
+    io_pin_t *pin = board_get_pin(sys.board, gpio, PIN_NUM_SCHEME_GPIO);
     irq_flags_t irq_flags = __translate_event_mask(event_mask);
     gpio_irq_event_args_t args = { .pin = pin, .event_mask = irq_flags };
 

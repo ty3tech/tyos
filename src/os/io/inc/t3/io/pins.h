@@ -15,13 +15,17 @@ typedef struct __led {
 
 //**** PIN FUNCTIONS ****//
 void never_reset_pin_number(uint8_t pin_number);
+inst_num_t pin_nums_get_pin(pin_nums_t *self, pin_num_scheme_t scheme);
+bool pin_nums_equal(pin_nums_t *self, pin_nums_t *other);
+bool pin_nums_equals(pin_nums_t *self, inst_num_t pin_num, pin_num_scheme_t scheme);
+
 
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
-io_pin_t *io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin_num);
+code_t io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins);
 code_t io_pin_reset(io_pin_t *self);
-io_pin_t *io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin);
-bool io_pin_is_reserved(pin_number_t pin_num);
+code_t io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins);
+bool io_pin_is_reserved(pin_number_t pin_num, pin_num_scheme_t scheme);
 // void io_pin_set_value(io_pin_t *self, bool value);
 // bool io_pin_get_value(io_pin_t *self);
 // TODO: remove these in favor of using the is_active prop?

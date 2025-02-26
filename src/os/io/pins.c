@@ -7,11 +7,40 @@
 
 //**** GENERAL PIN FUNCTIONS ****//
 
-static bool pin_is_disposed(pin_number_t pin) {
+
+
+#if HAL_CAPS(GPIO)
+
+//**** PIN_NUMS ****//
+inst_num_t pin_nums_get_pin(pin_nums_t *self, pin_num_scheme_t scheme) {
+    switch (scheme) {
+        case PIN_NUM_SCHEME_BOARD:
+            return self->board;
+        case PIN_NUM_SCHEME_CHIP:
+            return self->chip;
+        case PIN_NUM_SCHEME_GPIO:
+            return self->gpio;
+        default:
+            error(CODE_INVALID_PARAM, "invalid pin number scheme: %i", scheme);
+            return IO_PIN_NULL;
+    }
+}
+
+bool pin_nums_equals(pin_nums_t *self, inst_num_t pin_num, pin_num_scheme_t scheme) {
+    return pin_nums_get_pin(self, scheme) == pin_num;
+}
+
+bool pin_nums_equal(pin_nums_t *self, pin_nums_t *other) {
+    return self->board == other->board && self->chip == other->chip && self->gpio == other->gpio;
+}
+
+
+static bool __pin_is_disposed(pin_number_t pin) {
     return pin == IO_PIN_NULL;
 }
 
-#if HAL_CAPS(GPIO)
+
+
 
 //**** IO PIN ****//
 // TODO: should this be split into 2 functions? configure_in and configure_out?
@@ -77,7 +106,7 @@ void io_pin_set_active(io_pin_t *self, bool value) {
 
 void io_pin_dispose(io_pin_t *self) {
     // TODO: should we allow board pins to be disposed?
-    if (self != NULL && !pin_is_disposed(self->pin_num)) {
+    if (self != NULL && !__pin_is_disposed(self->pin_num)) {
         if (self->gpio != NULL) {
             hw_claims_try(&self->gpio->claims, self->pin_num, false);
         }
@@ -88,8 +117,12 @@ void io_pin_dispose(io_pin_t *self) {
     }
 }
 
-io_pin_t *io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin) {
-    self->pin_num = pin;
+code_t io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins) {
+    validate(pins != NULL);
+
+    self->pin_nums = *pins;
+    self->pin_num = pin_nums_get_pin(pins, PIN_NUM_SCHEME_GPIO);
+    
     self->active_high = false;
     self->last_value = false;
     self->gpio = gpio;
@@ -109,8 +142,7 @@ io_pin_t *io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin) {
     // DELEGATES
     self->dispose = &io_pin_dispose;
 
-    
-    return self;
+    return CODE_SUCCESS;
 }
 
 
@@ -174,8 +206,12 @@ static void __io_pin_reserved_dispose(io_pin_t *self) {
     error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
 }
 
-io_pin_t *io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t pin) {
-    self->pin_num = pin;
+code_t io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins) {
+    validate(pins != NULL);
+
+    self->pin_nums = *pins;
+    self->pin_num = pin_nums_get_pin(pins, PIN_NUM_SCHEME_GPIO);
+
     self->active_high = false;
     self->last_value = false;
     self->gpio = gpio;
@@ -196,8 +232,13 @@ io_pin_t *io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_number_t p
     self->dispose = &__io_pin_reserved_dispose;
 }
 
-bool io_pin_is_reserved(pin_number_t pin_num) {
-    return hal_io_pin_reserved(pin_num);
+bool io_pin_is_reserved(pin_number_t pin_num, pin_num_scheme_t scheme) {
+    pin_nums_t pin_nums;
+    if_not_try(hal_io_get_pin_nums(&pin_nums, pin_num, scheme)) {
+        error(CODE_INVALID_ARGS, "board_claim_pin: invalid pin_num: %i, scheme: %i", pin_num, scheme);
+        return true;
+    }
+    return hal_io_pin_reserved(&pin_nums);
 }
 
 

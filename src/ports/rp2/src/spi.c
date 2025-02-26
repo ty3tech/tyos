@@ -16,6 +16,7 @@
 #endif
 
 #define SPI_DEF_TIMEOUT_MS 2000
+#define PIN_SCHEME PIN_NUM_SCHEME_GPIO
 
 void __spi0_irq_rx_handler();
 void __spi1_irq_rx_handler();
@@ -391,7 +392,7 @@ code_t hal_spi_activate(spi_bus_t *self) {
             if (pins[i] == NULL) {
                 warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
             } else {
-                if (!board_try_claim_pin(self->board, pins[i]->pin_num, NULL)) {
+                if (!board_try_claim_pin(self->board, pins[i]->pin_num, PIN_SCHEME, NULL)) {
                     // TODO: should this fail the activation?
                     error(CODE_CLAIM_FAIL, "spi%u failed to claim pin%u (index %u)", self->inst_num, pins[i]->pin_num, i);
                 }
@@ -440,16 +441,16 @@ code_t hal_spi_default_pins(spi_bus_t *self) {
         code_t result = CODE_SUCCESS;
 
         if (self->mosi == NULL) {
-            self->mosi = board_get_pin(self->board, SPI_GET_DEF_MOSI(self->inst_num));
+            self->mosi = board_get_pin(self->board, SPI_GET_DEF_MOSI(self->inst_num), PIN_SCHEME);
         }
         if (self->miso == NULL) {
-            self->miso = board_get_pin(self->board, SPI_GET_DEF_MISO(self->inst_num));
+            self->miso = board_get_pin(self->board, SPI_GET_DEF_MISO(self->inst_num), PIN_SCHEME);
         }
         // if (self->cs == NULL) {
         //     self->cs = board_get_pin(self->board, SPI_GET_DEF_CS(self->inst_num));
         // }
         if (self->sck == NULL) {
-            self->sck = board_get_pin(self->board, SPI_GET_DEF_SCK(self->inst_num));
+            self->sck = board_get_pin(self->board, SPI_GET_DEF_SCK(self->inst_num), PIN_SCHEME);
         }
 
         // io_pin_t *pins[4] = { self->mosi, self->miso, self->cs, self->sck };
@@ -458,7 +459,7 @@ code_t hal_spi_default_pins(spi_bus_t *self) {
             if (pins[i] == NULL) {
                 warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
             } else {
-                code_t claim_result = board_try_claim_pin(self->board, pins[i]->pin_num, NULL);
+                code_t claim_result = board_try_claim_pin(self->board, pins[i]->pin_num, PIN_SCHEME, NULL);
 
                 if (claim_result != CODE_SUCCESS) {
                     result = error(claim_result, "spi%u failed to claim pin%u (index %u)", self->inst_num, pins[i]->pin_num, i);

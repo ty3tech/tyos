@@ -30,6 +30,8 @@ ring_buffer_t __uart0_tx_rbuf = {0};
 ring_buffer_t __uart1_rx_rbuf = {0};
 ring_buffer_t __uart1_tx_rbuf = {0};
 
+#define PIN_SCHEME PIN_NUM_SCHEME_GPIO
+
 #define UART_IMPL(n) \
 (n == 0 ? uart0 : \
 (n == 1 ? uart1 : NULL))
@@ -514,15 +516,15 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
     code_t result = CODE_SUCCESS;
     if (self->board != NULL) {
         if (self->tx == NULL) {
-            result = board_try_claim_pin(self->board, UART_GET_DEF_TX(inst_num), self->tx);
+            result = board_try_claim_pin(self->board, UART_GET_DEF_TX(inst_num), PIN_SCHEME, self->tx);
         }
         if (self->rx == NULL) {
-            result = board_try_claim_pin(self->board, UART_GET_DEF_RX(inst_num), self->rx);
+            result = board_try_claim_pin(self->board, UART_GET_DEF_RX(inst_num), PIN_SCHEME, self->rx);
         }
     }
 
     if (self->tx == NULL) {
-        if (!board_try_claim_pin(sys.board, UART_GET_DEF_TX(inst_num), self->tx)) {
+        if (!board_try_claim_pin(sys.board, UART_GET_DEF_TX(inst_num), PIN_SCHEME, self->tx)) {
             return error(CODE_ERROR, "failed to set uart%i tx pin", inst_num);
         }
     }
@@ -530,7 +532,7 @@ code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
 
 
     if (self->rx == NULL) {
-        if (!board_try_claim_pin(sys.board, UART_GET_DEF_RX(inst_num), self->rx)) {
+        if (!board_try_claim_pin(sys.board, UART_GET_DEF_RX(inst_num), PIN_SCHEME, self->rx)) {
             return error(CODE_ERROR, "failed to set uart%i rx pin", inst_num);
         }
     }

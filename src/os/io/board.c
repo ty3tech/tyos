@@ -82,15 +82,18 @@ code_t board_init(board_t *self, bool init_gpio) {
     // TODO: create gpio_controller struct to hold higher level state
     debug("  BOARD_PIN_COUNT: %i", BOARD_PIN_COUNT);
     gpio_ctrl_init(&self->gpio, BOARD_PIN_COUNT, gpio_pins);
+    pin_nums_t pin_nums;
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
-        if (!hal_io_pin_reserved(i)) {
-            io_pin_init(&gpio_pins[i], &self->gpio, i + 1);
+        hal_io_get_pin_nums(&pin_nums, i, PIN_NUM_SCHEME_GPIO);
+
+        if (!hal_io_pin_reserved(&pin_nums)) {
+            io_pin_init(&gpio_pins[i], &self->gpio, &pin_nums);
 
             if (init_gpio) {
                 hal_io_pin_init(&self->gpio.pins[i]);
             }
         } else {
-            io_pin_init_reserved(&gpio_pins[i], &self->gpio, i + 1);
+            io_pin_init_reserved(&gpio_pins[i], &self->gpio, &pin_nums);
             debug("gpio pin %i is reserved", i);
         }
     }
@@ -175,8 +178,8 @@ cpu_core_t *board_get_current_cpu_core(board_t *self) {
 
 #if OS_CAPS(IO_GPIO)
 /* does not check or guarantee a claim on the returned pin */
-__attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num) {
-    return gpio_ctrl_get_pin(&self->gpio, pin_num);
+__attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme) {
+    return gpio_ctrl_get_pin(&self->gpio, pin_num, scheme);
     
     // if (pin_num < 0 || pin_num >= self->io_pin_cnt) {
     //     error(CODE_INVALID_PARAM, "invalid pin number: %i", pin_num);
@@ -186,20 +189,19 @@ __attribute__((weak)) io_pin_t *board_get_pin(board_t *self, pin_number_t pin_nu
 }
 
 
-__attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_num) {
+__attribute__((weak)) bool board_can_claim_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme) {
     return !hw_claims_is_claimed(&self->gpio.claims, pin_num) 
         && (pin_num >= 0 && pin_num < self->io_pin_cnt)
-        && !hal_io_pin_reserved(pin_num);
+        && !io_pin_is_reserved(pin_num, scheme);
 }
 
 // TODO: claim owner to be passed in. can verify if is already owned. allow for multiple claimants?
-io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
-    // TODO: should reserved pins be set on the gpio_ctrl?
-    if (hal_io_pin_reserved(pin_num)) {
+io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme) {
+    if (io_pin_is_reserved(pin_num, scheme)) {
         error(CODE_INVALID_PARAM, "pin %i is reserved", pin_num);
         return NULL;
     } else {
-        return gpio_ctrl_claim_pin(&self->gpio, pin_num);
+        return gpio_ctrl_claim_pin(&self->gpio, pin_num, scheme);
     }
     
     // code_t result = board_try_claim_pin(self, pin_num, NULL);
@@ -211,8 +213,8 @@ io_pin_t *board_claim_pin(board_t *self, pin_number_t pin_num) {
     // return &self->gpio[pin_num];
 }
 
-bool board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin) {
-    return gpio_ctrl_try_claim_pin(&self->gpio, pin_num, out_pin != NULL ? &out_pin : NULL);
+bool board_try_claim_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme, io_pin_t *out_pin) {
+    return gpio_ctrl_try_claim_pin(&self->gpio, pin_num, scheme, out_pin != NULL ? &out_pin : NULL);
     
     // if (!board_can_claim_pin(self, pin_num)) {
     //     return error(CODE_ALREADY_CLAIMED, "pin: %i is already claimed", pin_num);
@@ -229,8 +231,8 @@ bool board_try_claim_pin(board_t *self, pin_number_t pin_num, io_pin_t *out_pin)
     // return CODE_SUCCESS;
 }
 
-bool board_release_pin(board_t *self, pin_number_t pin_num) {
-    io_pin_t *pin = board_get_pin(self, pin_num);
+bool board_release_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t scheme) {
+    io_pin_t *pin = board_get_pin(self, pin_num, scheme);
     if (pin == NULL) {
         error(CODE_INVALID_ARGS, "invalid pin_num: %i", pin_num);
         return false;

@@ -83,7 +83,7 @@ typedef enum {
 #ifdef STM32
 typedef unsigned char pin_number_t;
 #else
-typedef int32_t pin_number_t;
+typedef inst_num_t pin_number_t;
 #endif
 typedef int32_t pin_opt_t;
 typedef uint32_t pin_req_t;
@@ -91,13 +91,32 @@ typedef uint32_t pin_req_t;
 #define INVALID_INST_NUM 0xff
 
 typedef enum {
-    PIN_NUMBER_SCHEME_BOARD,
-    PIN_NUMBER_SCHEME_CHIP,
-    PIN_NUMBER_SCHEME_GPIO,
-    PIN_NUMBER_SCHEME_CUSTOM,
-} pin_number_scheme_t;
+    PIN_NUM_SCHEME_BOARD,
+    PIN_NUM_SCHEME_CHIP,
+    PIN_NUM_SCHEME_GPIO,
+    // TODO: do we need BOARD_GPIO and CHIP_GPIO?
+#if CFG_USR_SUPPORT_CUSTOM_PIN_NUM
+    PIN_NUM_SCHEME_CUSTOM,
+#endif
+} pin_num_scheme_t;
+
+#define PIN_NUM_SCHEME_DEFAULT PIN_NUM_SCHEME_BOARD
 
 static const pin_number_t IO_PIN_NULL = -1;
+
+typedef struct {
+    inst_num_t board;
+    inst_num_t chip;
+    inst_num_t gpio;
+#if CFG_USR_SUPPORT_CUSTOM_PIN_NUM
+    inst_num_t custom;
+#endif
+} pin_nums_t;
+
+typedef struct {
+    pin_num_scheme_t scheme;
+    inst_num_t num;
+} pin_num_t;
 
 
 typedef struct __gpio_ctrl {
@@ -114,7 +133,8 @@ typedef struct __io_pin {
     // void *parent;
     struct __gpio_ctrl *gpio;
     // TODO: replace with inst_num
-    pin_number_t pin_num;
+    inst_num_t pin_num;
+    pin_nums_t pin_nums;
     bool active_high;
     bool last_value;
     prop(io_dir_t, __io_pin, dir);
@@ -131,7 +151,8 @@ typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 #if HAL_CAPS(GPIO)
 
 extern void hal_io_pin_init(io_pin_t *pin);
-extern bool hal_io_pin_reserved(pin_number_t pin_num);
+extern code_t hal_io_get_pin_nums(pin_nums_t *pin_nums, inst_num_t pin, pin_num_scheme_t scheme);
+extern bool hal_io_pin_reserved(pin_nums_t *pins);
 extern void hal_io_pin_write(pin_number_t pin_num, bool value);
 extern bool hal_io_pin_read(pin_number_t pin_num);
 // extern void hal_io_pin_config(pin_number_t pin_num, io_dir_t dir, io_pull_t pull, bool value);
