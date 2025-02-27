@@ -76,7 +76,7 @@ static uint8_t __st7789v2_madctl_to_reg(st7789v2_madctl_t madctl) {
     reg |= madctl.mx << 6;
     reg |= madctl.mv << 5;
     reg |= madctl.ml << 4;
-    reg |= madctl.rgb << 3;
+    reg |= madctl.bgr << 3;
     reg |= madctl.mh << 2;
     return reg;
 }
@@ -87,9 +87,17 @@ st7789v2_madctl_t __st7789v2_madctl_from_reg(uint8_t reg) {
         .mx = (reg >> 6) & 0x1,
         .mv = (reg >> 5) & 0x1,
         .ml = (reg >> 4) & 0x1,
-        .rgb = (reg >> 3) & 0x1,
+        .bgr = (reg >> 3) & 0x1,
         .mh = (reg >> 2) & 0x1,
     };
+}
+
+static code_t __st7789v2_update_madctl(st7789v2_t *self) {
+    return display_bus_run_seq(&self->display->bus, (byte_t[]) {
+        DBUS_BEGIN_SEQ(),
+        DBUS_CA(ST7789v2_MADCTL, __st7789v2_madctl_to_reg(self->madctl)),
+        DBUS_END_SEQ()
+    }, NULL);
 }
 
 
@@ -175,22 +183,23 @@ static code_t __st7789v2_set_rotation(st7789v2_t *self, display_rotation_t r, bo
     }
 
     if (send_cmd) {
-        display_bus_run_seq(&self->display->bus, (byte_t[]) {
-            DBUS_BEGIN_SEQ(),
-            DBUS_CA(ST7789v2_MADCTL, __st7789v2_madctl_to_reg(self->madctl)),
-            DBUS_END_SEQ()
-        }, NULL);
-
-        // __st7735_write_cmd(self, ST7735_MADCTL);
-        // __st7735_write_byte(self, st7735_madctl_to_reg(self->madctl));
+        return __st7789v2_update_madctl(self);
     }
 
     return CODE_SUCCESS;
 }
 
-// void st7735_set_rotation(st7735_t *self, display_rotation_t r) {
-//     __st7735_set_rotation(self, r, true);
-// }
+static code_t __st7789v2_set_color_mode(display_t *display, color_mode_t color_mode) {
+    st7789v2_t *self = display->impl;
+    display->surface.color_mode = color_mode;
+    if (display->surface.color_mode >= COLOR_MODE_BGR444 && display->surface.color_mode <= COLOR_MODE_ABGR8888) {
+        self->madctl.bgr = true;
+    } else {
+        // should already be false, but just in case
+        self->madctl.bgr = false;
+    }
+    __st7789v2_update_madctl(self);
+}
 
 static code_t __st7789v2_display_set_rotation(display_t *self, display_rotation_t r) {
     return __st7789v2_set_rotation((st7789v2_t*)self->impl, r, true);
@@ -224,20 +233,21 @@ st7789v2_t *st7789v2_create(display_t *display, io_pin_t *dc, io_pin_t *rst,
     return self;
 }
 
-code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_config_t *config) {
+static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_t *rst, 
+    io_pin_t *blk, display_config_t *config, bool init_display) {
     if (config == NULL) {
         config = &DISPLAY_CONFIG();
     }
         
-    self->madctl = __st7789v2_madctl_from_reg(0b00000000);
     self->display = display;
+    self->madctl = __st7789v2_madctl_from_reg(0b00000000);
 
     config->display_impl = self;
     config->set_rotation = __st7789v2_display_init_rotation;
+    config->set_color_mode = __st7789v2_set_color_mode;
     config->init_args = (byte_t[1]){ __st7789v2_madctl_to_reg(self->madctl)};
     config->get_init_args = __st7789v2_get_init_args;
-    
+
 #if HAL_CAPS(PWM_OUT)
     if (blk != NULL) {
         pwmout_result_t result;
@@ -258,13 +268,27 @@ code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_
 
     display->set_rotation = __st7789v2_display_set_rotation;
 
-    return display_init(display, &display_driver_st7789v2, config);
+    if (init_display) {
+        // if not, we are being called from st7789v2_spi_init or another interface entry point that will call display_init
+        try_fail(display_init(display, &display_driver_st7789v2, config));
+    }
+    
+    return CODE_SUCCESS;
+}
+
+code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_t *rst, 
+    io_pin_t *blk, display_config_t *config) {
+    return __st7789v2_init(self, display, dc, rst, blk, config, true);
 }
 
 #if OS_CAPS(IO_SPI)
 code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_rotation_t rot, size2_t *resolution, display_bus_custom_interface_t *custom_interface) {
+    io_pin_t *blk, display_config_t *config) {
     validate(spi_slave != NULL);
+
+    if (config == NULL) {
+        config = &DISPLAY_CONFIG();
+    }
 
     // TODO: make impl an arg so we don't alloc here?
     st7789v2_t *self = mem->alloc(sizeof(st7789v2_t));
@@ -273,48 +297,58 @@ code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *d
         return CODE_ALLOC_FAIL;
     }
 
-    self->madctl = __st7789v2_madctl_from_reg(0b00000000);
-    self->display = display;
-    display->impl = self;
-
     spi_slave->config.baudrate = display_driver_st7789v2.max_speed_hz;
+    config->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
+    config->bus_params.impl = spi_slave;
 
-    display_config_t params = {
-        .display_impl = self,
-        .resolution = resolution,
-        .rotation = rot,
-        .set_rotation = __st7789v2_display_init_rotation,
-        .set_backlight = NULL,
-        .init_args = (byte_t[1]){ __st7789v2_madctl_to_reg(self->madctl)},
-        .get_init_args = __st7789v2_get_init_args,
-        .bus_params = {
-            .interface = DISPLAY_BUS_INTERFACE_SPI4,
-            .impl = spi_slave,
-            .custom_interface = custom_interface
-        }
-    };
+    __st7789v2_init(self, display, dc, rst, blk, config, false);
 
-#if HAL_CAPS(PWM_OUT)
-    if (blk != NULL) {
-        pwmout_result_t result;
-        pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
-        if (result == PWMOUT_OK) {
-            self->backlight_pwm = pwm;
+    // TODO: most of the below code is duplicated from st7789v2_init, merge these two
+    // this means we need to pass in a display_config_t to st7789v2_spi_init
+    // self->madctl = __st7789v2_madctl_from_reg(0b00000000);
+    // self->display = display;
+    // display->impl = self;
 
-            st7789v2_set_backlight(self, 1.0);
-            params.set_backlight = __st7789v2_display_set_backlight;
-        } else {
-            self->backlight_pwm = NULL;
-            error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
-        }
-    } else {
-        self->backlight_pwm = NULL;
-    }
-#endif
+
+
+    // display_config_t params = {
+    //     .display_impl = self,
+    //     .resolution = resolution,
+    //     .rotation = rot,
+    //     .set_rotation = __st7789v2_display_init_rotation,
+    //     .set_backlight = NULL,
+    //     .set_color_mode = __st7789v2_set_color_mode,
+    //     .init_args = (byte_t[1]){ __st7789v2_madctl_to_reg(self->madctl)},
+    //     .get_init_args = __st7789v2_get_init_args,
+    //     .bus_params = {
+    //         .interface = DISPLAY_BUS_INTERFACE_SPI4,
+    //         .impl = spi_slave,
+    //         .custom_interface = custom_interface
+    //     }
+    // };
+
+// #if HAL_CAPS(PWM_OUT)
+//     if (blk != NULL) {
+//         pwmout_result_t result;
+//         pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
+//         if (result == PWMOUT_OK) {
+//             self->backlight_pwm = pwm;
+
+//             st7789v2_set_backlight(self, 1.0);
+//             params.set_backlight = __st7789v2_display_set_backlight;
+//         } else {
+//             self->backlight_pwm = NULL;
+//             error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
+//         }
+//     } else {
+//         self->backlight_pwm = NULL;
+//     }
+// #endif
     
-    display_init_spi4(display, &display_driver_st7789v2, spi_slave, dc, rst, &params);
+    display_init_spi4(display, &display_driver_st7789v2, spi_slave, dc, rst, config);
 
     display->set_rotation = __st7789v2_display_set_rotation;
+
 
     return CODE_SUCCESS;
 }

@@ -215,8 +215,8 @@ static void __init_st7789v2(uint8_t disp_num) {
         st7789v2 = st7789v2_create(&display, dc, rst, blk, &config);
     } else {
         __init_spi(disp_num);
-        st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, 
-            DISPLAY_ROTATION_270, &(size2_t){.width = 170, .height = 320}, custom_display_interface);
+        st7789v2_spi_init(&display, &spi_slave, dc, rst, blk, 
+            &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_270, .resolution = &(size2_t){.width = 170, .height = 320}));
     }
     
     display.set_backlight(&display, 1.0);

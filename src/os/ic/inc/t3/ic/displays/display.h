@@ -66,6 +66,7 @@ typedef struct __display {
     display_caps_t can_set_backlight;
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
+    code_t (*set_color_mode)(struct __display *display, color_mode_t color_mode);
     impl_t impl;
     display_state_t *state;
 } display_t;
@@ -74,9 +75,11 @@ typedef struct {
     void *display_impl;
     display_rotation_t rotation;
     size2_t *resolution;
+    color_mode_t color_mode;
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
     code_t (*init_frame_buf)(struct __display *display, struct __frame_buf *frame_buf, struct __frame_buf_config *config);
+    code_t (*set_color_mode)(struct __display *display, color_mode_t color_mode);
     struct __frame_buf *(*create_frame_buf)(struct __display *display, struct __frame_buf_config *config);
     code_t (*dispose)(struct __display *display);
     byte_t *init_args;
@@ -88,9 +91,11 @@ typedef struct {
     .display_impl = NULL, \
     .rotation = DISPLAY_ROTATION_0, \
     .resolution = NULL, \
+    .color_mode = COLOR_MODE_UNDEFINED, \
     .set_rotation = NULL, \
     .set_backlight = NULL, \
     .init_frame_buf = NULL, \
+    .set_color_mode = NULL, \
     .create_frame_buf = NULL, \
     .dispose = NULL, \
     .init_args = NULL, \

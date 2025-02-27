@@ -185,8 +185,9 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     validate(driver->init_seq != NULL);
 
     self->driver = driver;
-    self->impl = NULL;
+    self->impl = params->display_impl;
 
+    // TODO: do we need all these "can" functions? or just require checking the function pointer for NULL?
     self->can_rotate = __display_caps_false;
     self->can_scroll = __display_caps_false;
     self->can_set_backlight = __display_caps_false;
@@ -200,7 +201,8 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->set_addr_win = __display_set_addr_win;
     self->reset = __display_reset;
 
-    self->rotation = DISPLAY_ROTATION_0;
+    self->impl = params->display_impl;
+    self->rotation = params->rotation;
 
     self->width = driver->width;
     self->height = driver->height;
@@ -214,9 +216,6 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->win.rowstart = 0;
     self->win.xstart = (driver->width - self->width) / 2;
     self->win.ystart = (driver->height - self->height) / 2;
-
-    self->impl = params->display_impl;
-    self->rotation = params->rotation;
 
     if (params->create_frame_buf != NULL) {
         self->create_frame_buf = params->create_frame_buf;
@@ -232,25 +231,43 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
         self->can_set_backlight = __display_caps_true;
         self->set_backlight = params->set_backlight;
     }
+    self->set_color_mode = params->set_color_mode;
     if (params->resolution != NULL) {
         self->width = params->resolution->width;
         self->height = params->resolution->height;
     }
 
     // TODO: set tl instead of using self->win.xstart/ystart?
+    color_mode_t color_mode = params->color_mode;
+    if (color_mode == COLOR_MODE_UNDEFINED) {
+        color_mode = driver->default_color_mode;
+        if (color_mode == COLOR_MODE_UNDEFINED) {
+            if (self->driver->supported_color_modes.len > 0) {
+                color_mode = driver->supported_color_modes.modes[0];
+            } else {
+                error(CODE_UNSUPPORTED, "no color modes supported by driver");
+            }
+        }
+    }
     drawing_surface_init(&self->surface, (rect2_t) { 
         .tl = { 
             .x = 0, .y = 0 
         }, .br = { 
             .x = self->width, 
             .y = self->height 
-        }}, self->driver->default_color_mode > COLOR_MODE_UNDEFINED ? 
-            self->driver->default_color_mode : self->driver->supported_color_modes.modes[0], 
+        }}, color_mode, 
             display_draw_px, display_fill_rect);
     self->surface.impl = self;
 
     try_fail(display_bus_init(&self->bus, driver, &params->bus_params));
     self->reset(self);
+
+    if (self->set_color_mode != NULL) {
+        self->set_color_mode(self, color_mode);
+    }
+    if (self->rotation != DISPLAY_ROTATION_0) {
+        self->set_rotation(self, self->rotation);
+    }
 
     byte_t *init_args = NULL;
     bool free_init_args = false;

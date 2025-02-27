@@ -76,6 +76,8 @@ static const char *__get_element_type_name(gui_element_type_t type) {
             return "shape";
         case ELEMENT_TYPE_LABEL:
             return "label";
+        case ELEMENT_TYPE_SLIDER:
+            return "slider";
         default:
             return "unknown";
     }
@@ -103,6 +105,8 @@ static gui_style_display_t __gui_element_initial_display(gui_element_type_t elem
             return GUI_STYLE_DISPLAY_BLOCK; // inline or block for shapes? normally used as containers?
         case ELEMENT_TYPE_LABEL:
             return GUI_STYLE_DISPLAY_INLINE;
+        case ELEMENT_TYPE_SLIDER:
+            return GUI_STYLE_DISPLAY_BLOCK;
         default:
             error(CODE_UNIMPLEMENTED, "unimplemented element type: %u", elem_type);
             return GUI_STYLE_DISPLAY_NONE;
@@ -547,11 +551,26 @@ static size2_t __gui_shape_measure_content(gui_element_t *elem) {
     
     gui_style_display_t display_mode = __gui_element_get_display_mode(elem);
 
-    if (self->base.child_count == 0 && display_mode == GUI_STYLE_DISPLAY_INLINE) {
-        return self->shape_bounds.size;
-    } else {
-        return __gui_container_measure_content(elem);
+    size2_t size = self->shape_bounds.size;
+    
+    if (self->base.child_count > 0) {
+        size2_t content_size = __gui_container_measure_content(elem);
+
+        if (content_size.width > size.width) {
+            size.width = content_size.width;
+        }
+        if (content_size.height > size.height) {
+            size.height = content_size.height;
+        }
     }
+    
+    // if (self->base.child_count == 0 && display_mode == GUI_STYLE_DISPLAY_INLINE) {
+    //     return self->shape_bounds.size;
+    // } else {
+    //     return __gui_container_measure_content(elem);
+    // }
+
+    return size;
 }
 
 static void __gui_shape_calc_layout_size(gui_element_t *elem, gui_element_t *prev_sibling, gui_element_t *next_sibling) {

@@ -54,6 +54,12 @@ typedef enum {
     COLOR_MODE_RGB888, // 24-bit
     COLOR_MODE_RGBA8888, // 32-bit
     COLOR_MODE_ARGB8888, // 32-bit
+    COLOR_MODE_BGR444, // 12-bit
+    COLOR_MODE_BGR565, // 16-bit
+    COLOR_MODE_BGR666, // 18-bit
+    COLOR_MODE_BGR888, // 24-bit
+    COLOR_MODE_BGRA8888, // 32-bit
+    COLOR_MODE_ABGR8888, // 32-bit
 } color_mode_t;
 
 typedef struct {

@@ -27,16 +27,25 @@ typedef enum {
     ELEMENT_TYPE_CONTAINER,
     ELEMENT_TYPE_SHAPE,
     ELEMENT_TYPE_LABEL,
+    ELEMENT_TYPE_SLIDER,
+    ELEMENT_TYPE_CUSTOM,
     ELEMENT_TYPE_COUNT,
 } gui_element_type_t;
 
+// https://quirksmode.org/css/css2/display.html
 typedef enum {
     GUI_STYLE_DISPLAY_INITIAL,
+    // display: inline means that the element is displayed inline, inside the current block on the same line. Only when it's between two blocks does the element form an 'anonymous block', that however has the smallest possible width.
     GUI_STYLE_DISPLAY_INLINE,
+    // display: block means that the element is displayed as a block, as paragraphs and headers have always been. A block has some whitespace above and below it and tolerates no HTML elements next to it, except when ordered otherwise (by adding a float declaration to another element, for instance).
     GUI_STYLE_DISPLAY_BLOCK,
+    // An inline block is placed inline (ie. on the same line as adjacent content), but it behaves as a block.
+    GUI_STYLE_DISPLAY_INLINE_BLOCK,
+    // display: none means that the element is not displayed at all (so you won't see it in the example either).
     GUI_STYLE_DISPLAY_NONE,
 } gui_style_display_t;
 
+// https://quirksmode.org/css/css2/position.html
 typedef enum {
     // The element is positioned according to the Normal Flow of the document. The top, right, bottom, left, and z-index properties have no effect. This is the default value.
     GUI_STYLE_POSITION_STATIC,
@@ -259,16 +268,15 @@ typedef struct __gui_scene {
             .color = {0}, \
         }, \
     }
+#define GUI_PARAMS(...) CONFIG(gui_params_t, GUI_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
-#define GUI_PARAMS(...) ((gui_params_t){ \
-    GUI_PARAMS_DEFAULT, \
-    __VA_ARGS__ \
-})
+// #define GUI_PARAMS(...) ((gui_params_t){ \
+//     GUI_PARAMS_DEFAULT \
+//     OPT_VARGS(__VA_ARGS__) \
+// })
 
 #define LABEL_PARAMS_DEFAULT \
-    .base = { \
-        GUI_PARAMS_DEFAULT, \
-    }, \
+    .base = GUI_PARAMS(), \
     .text = NULL, \
     .text_prop = NULL, \
     .font = &ascii_font, \
@@ -277,36 +285,35 @@ typedef struct __gui_scene {
         .color32 = 0xffffffff, \
     }, \
     .text_wrap = TEXT_WRAP_NONE
+#define LABEL_PARAMS(...) CONFIG(label_params_t, LABEL_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
-#define LABEL_PARAMS(...) ((label_params_t){ \
-    LABEL_PARAMS_DEFAULT, \
-    __VA_ARGS__ \
-})
+// #define LABEL_PARAMS(...) ((label_params_t){ \
+//     LABEL_PARAMS_DEFAULT \
+//     OPT_VARGS(__VA_ARGS__) \
+// })
 
 #define CONTAINER_PARAMS_DEFAULT \
-    .base = { \
-        GUI_PARAMS_DEFAULT, \
-    }, \
+    .base = GUI_PARAMS(), \
     .impl = NULL
+#define CONTAINER_PARAMS(...) CONFIG(container_params_t, CONTAINER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
     
-#define CONTAINER_PARAMS(...) ((container_params_t){ \
-    CONTAINER_PARAMS_DEFAULT, \
-    __VA_ARGS__ \
-})
+// #define CONTAINER_PARAMS(...) ((container_params_t){ \
+//     CONTAINER_PARAMS_DEFAULT \
+//     OPT_VARGS(__VA_ARGS__) \
+// })
 
 #define SHAPE_PARAMS_DEFAULT \
-    .base = { \
-        CONTAINER_PARAMS_DEFAULT \
-    }, \
+    .base = CONTAINER_PARAMS(), \
     .shape = { \
         .type = SHAPE_RECT, \
         .data = NULL \
     }
+#define SHAPE_PARAMS(...) CONFIG(shape_params_t, SHAPE_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
-#define SHAPE_PARAMS(...) ((shape_params_t){ \
-    SHAPE_PARAMS_DEFAULT, \
-    __VA_ARGS__ \
-})
+// #define SHAPE_PARAMS(...) ((shape_params_t){ \
+//     SHAPE_PARAMS_DEFAULT \
+//     OPT_VARGS(__VA_ARGS__) \
+// })
 
 
 void gui_element_init(gui_element_t *self, gui_params_t *params);

@@ -44,7 +44,7 @@ typedef struct {
     // line/x-axis scan order. 0=top to bottom | 1=bottom to top
     bool ml;
     // rgb/bgr bit order. 0=RGB | 1=BGR
-    bool rgb;
+    bool bgr;
     // col/y-axis scan order. 0=left to right | 1=right to left
     bool mh;
 } st7789v2_madctl_t;
@@ -135,7 +135,7 @@ typedef struct {
 
 #if OS_CAPS(IO_SPI)
 code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
-                       io_pin_t *blk, display_rotation_t rot, size2_t *resolution, display_bus_custom_interface_t *custom_interface);
+                       io_pin_t *blk, display_config_t *config);
 #endif
 
 st7789v2_t *st7789v2_create(display_t *display, io_pin_t *dc, io_pin_t *rst, 
