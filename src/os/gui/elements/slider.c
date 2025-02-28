@@ -172,7 +172,6 @@ code_t gui_slider_init(gui_slider_t *self, slider_params_t *config) {
     // BASE CONTAINER
     self->elem = &self->base;
     config->base.element_type = ELEMENT_TYPE_SLIDER;
-    config->base.style.display = GUI_STYLE_DISPLAY_BLOCK;
     nullable16_set(&config->base.style.width, SLIDER_WIDTH);
     nullable16_set(&config->base.style.height, 170); // full height/width of the parent element...
     config->base.impl = self;

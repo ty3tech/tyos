@@ -370,7 +370,12 @@ static void __gui_element_calc_layout_pos(gui_element_t *self, gui_element_t *pr
 }
 
 static size2_t __gui_element_measure_content(gui_element_t *self) {
-    return (size2_t){ 0 };
+    size2_t size = { 0 };
+    if (self->style.display == GUI_STYLE_DISPLAY_INLINE || GUI_STYLE_DISPLAY_INLINE_BLOCK) {
+        size.width = self->style.width.has_value ? self->style.width.value : 0;
+        size.height = self->style.height.has_value ? self->style.height.value : 0;
+    }
+    return size;
 }
 
 
