@@ -33,7 +33,7 @@ os:
         - ARRAYLIST
         - CONTAINERS
         - HASHTABLE
-        - JSON
+        - JSON:
             - OS_CORE_STREAM
         - LINKLIST
         - POOL
@@ -46,12 +46,14 @@ os:
             - OS_CORE_TIME
             - HAL_IRQ
         - FFT
-        - STFT
+        - STFT:
             - OS_CORE_FFT
         - LOG
         - MATH
         - MATH2D:
             - OS_CORE_MATH
+        - MATH2DF:
+            - OS_CODE_MATH
         - NULLABLE
         - PLOT:
             - OS_CORE_MATH2D
@@ -97,16 +99,16 @@ os:
     io:
         - ADC:
             - HAL_ADC
+        - CONTROLS:
+            - OS_IO_GPIO
+            - OS_IO_ADC
+            - OS_CORE_MATH2D
         - DAC
         - DMA
         - GPIO
         - I2C
         - IRQ
         - SPI
-        - CONTROLS
-            - OS_IO_GPIO
-            - OS_IO_ADC
-            - OS_CORE_MATH2D
         - LCD
         - MCP3200
         - PEAK_DETECT
@@ -196,7 +198,7 @@ os:
             - OS_NET_HTTP
         - HTTP_SERVER:
             - OS_NET_HTTP
-        - BLE
+        - BLE:
             - HAL_BLE
     sys:
         - ACTORS:
@@ -218,7 +220,7 @@ os:
             - OS_SYS_MODULES
             - OS_CORE_TIME
             - OS_CORE_LINKLIST
-        - PROC
+        - PROC:
             - HW_MULTICORE
         - THREAD:
             - OS_IO_IRQ

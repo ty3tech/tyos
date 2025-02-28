@@ -16,6 +16,13 @@
 #if OS_CAPS(GUI_ELEMENTS)
 
 
+#ifndef CFG_USR_GUI_THEME_DEFAULT
+#define CFG_USR_GUI_THEME_DEFAULT DARK
+#endif
+
+#define DEFAULT_FONT ascii_font
+#define DEFAULT_FONT_PTR &DEFAULT_FONT
+
 struct __gui_scene;
 typedef struct __gui_color_theme gui_color_theme_t;
 
@@ -278,55 +285,86 @@ typedef struct {
 
 
 
+
 //======== GUI_SLIDER ========//
 typedef struct {
-    color_t BG;
-    color_t BORDER;
-    color_t KNOB_BG;
-    color_t KNOB_BORDER;
-    color_t TRACK_BG;
-    color_t TRACK_BORDER;
+    color_t BG_COLOR;
+    color_t BORDER_COLOR;
+    color_t KNOB_BG_COLOR;
+    color_t KNOB_BORDER_COLOR;
+    color_t KNOB_LINES_COLOR;
+    color_t TRACK_BG_COLOR;
+    color_t TRACK_BORDER_COLOR;
+    color_t LABEL_TEXT_COLOR;
+    font_t *LABEL_TEXT_FONT;
+    color_t VALUE_TEXT_COLOR;
+    font_t *VALUE_TEXT_FONT;
 } slider_color_theme_t;
 
 #define SLIDER_COLOR_THEME_DARK \
-    .BG = GRAYSCALE(20), \
-    .BORDER = GRAYSCALE(80), \
-    .KNOB_BG = GRAYSCALE(200), \
-    .KNOB_BORDER = COLOR_WHITE, \
-    .TRACK_BG = RGB(20, 20, 80), \
-    .TRACK_BORDER = GRAYSCALE(180)
+    .BG_COLOR = GRAYSCALE(20), \
+    .BORDER_COLOR = GRAYSCALE(120), \
+    .KNOB_BG_COLOR = GRAYSCALE(200), \
+    .KNOB_BORDER_COLOR = COLOR_WHITE, \
+    .KNOB_LINES_COLOR = GRAYSCALE(40), \
+    .TRACK_BG_COLOR = RGB(20, 20, 80), \
+    .TRACK_BORDER_COLOR = GRAYSCALE(180), \
+    .LABEL_TEXT_COLOR = COLOR_WHITE, \
+    .LABEL_TEXT_FONT = DEFAULT_FONT_PTR, \
+    .VALUE_TEXT_COLOR = RGB(255, 255, 50), \
+    .VALUE_TEXT_FONT = DEFAULT_FONT_PTR
 #define SLIDER_COLOR_THEME(_name, ...) CONFIG(slider_color_theme_t, SLIDER_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
+#define SLIDER_COLOR_THEME_DEFAULT(...) SLIDER_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
     gui_element_t *elem;
     gui_element_t base;
     // gui_container_t base;
-    gui_shape_t knob;
-    gui_shape_t track;
-    gui_shape_t fill;
+    // gui_shape_t knob;
+    // gui_shape_t track;
+    // gui_shape_t fill;
     gui_label_t label;
     slider_color_theme_t *theme;
+    float value;
+    prop_t *value_prop;
+    vector2_t range;
+    vector2_t step;
+    bool is_vertical;
+    bool is_inverted;
+    char *label_text;
+    range_format_style_t value_format;
 } gui_slider_t;
 
 typedef struct {
     gui_params_t base;
-    shape_params_t knob;
-    shape_params_t track;
-    shape_params_t fill;
+    // shape_params_t knob;
+    // shape_params_t track;
+    // shape_params_t fill;
     label_params_t label;
     slider_color_theme_t *theme;
+    float value;
+    prop_t *value_prop;
+    vector2_t range;
+    vector2_t step;
+    bool is_vertical;
+    bool is_inverted;
+    char *label_text;
+    range_format_style_t value_format;
 } slider_params_t;
 
 #define SLIDER_PARAMS_DEFAULT \
     .base = GUI_PARAMS(), \
     .theme = NULL, \
-    // .knob = SHAPE_PARAMS(), \
-    // .track = SHAPE_PARAMS(), \
-    // .fill = SHAPE_PARAMS(), \
-    // .label = LABEL_PARAMS(), \
-    // .theme = SLIDER_COLOR_THEME()
+    .label = LABEL_PARAMS(), \
+    .theme = NULL, \
+    .value = 0, \
+    .value_prop = NULL, \
+    .range = { 0, 1 }, \
+    .step = { 0.01, 0.01 }, \
+    .is_vertical = false, \
+    .label_text = NULL, \
+    .value_format = RANGE_FORMAT_DECIMAL
 #define SLIDER_PARAMS(...) CONFIG(slider_params_t, SLIDER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
-
 
 
 
@@ -338,8 +376,7 @@ typedef struct __gui_color_theme {
 #define GUI_COLOR_THEME_DARK \
     .sliders = SLIDER_COLOR_THEME(DARK)
 #define GUI_COLOR_THEME(_name, ...) CONFIG(gui_color_theme_t, GUI_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
-
-
+#define GUI_COLOR_THEME_DEFAULT(...) GUI_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
 
 
 //======== GUI_ROOT ========//

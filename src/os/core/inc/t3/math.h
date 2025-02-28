@@ -52,6 +52,14 @@ typedef struct {
 } algf_t;
 
 
+typedef enum {
+    RANGE_FORMAT_BASE_10,
+    RANGE_FORMAT_BASE_10_PCT,
+    RANGE_FORMAT_DECIMAL,
+    RANGE_FORMAT_DECIMAL_PCT,
+} range_format_style_t;
+
+
 void fft(complex_t *v, int n, complex_t *tmp);
 void ifft(complex_t *v, int n, complex_t *tmp);
 

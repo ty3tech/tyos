@@ -11,8 +11,9 @@ id32_t AUDIO_PLAYER_RHYTHM_CHANGED_EVENT = 2002;
 
 
 //**** PLAYBACK CHANNEL ****//
-static void __channel_init(playback_channel_t *self, uint8_t channel_num) {
+static void __channel_init(playback_channel_t *self, uint8_t channel_num, playback_channel_type_t channel_type) {
     self->channel = channel_num;
+    self->channel_type = channel_type;
     self->is_muted = false;
     self->volume = 1.0;
     self->next = NULL;
@@ -21,9 +22,15 @@ static void __channel_init(playback_channel_t *self, uint8_t channel_num) {
     self->volume_ctrl = NULL;
 #endif
 #if OS_CAPS(CORE_PROPS)
-    char buf[32];
-    sprintf(buf, "ch%i_volume", channel_num);
-    prop_init(&self->volume_prop, &PROP_CONFIG(.name = buf, .datatype = DATATYPE_FLOAT32, .pvalue = &self->volume, .description = "volume level for channel"));
+    char *name_buf;
+    if (self->channel_type == PLAYBACK_CHANNEL_TYPE_MASTER) {
+        name_buf = "master";
+    } else {
+        char buf[32];
+        sprintf(buf, "ch%i_vol", channel_num);
+        name_buf = buf;
+    }
+    prop_init(&self->volume_prop, &PROP_CONFIG(.name = name_buf, .datatype = DATATYPE_FLOAT32, .pvalue = &self->volume, .description = "volume level for channel"));
 #endif
     self->plugins = mem->alloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
 
@@ -192,14 +199,14 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_sour
         }
 
         self->mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->mixer.channel_count);
-        __channel_init(&self->mixer.master, self->mixer.channel_count);
+        __channel_init(&self->mixer.master, self->mixer.channel_count, PLAYBACK_CHANNEL_TYPE_MASTER);
         playback_channel_t *first = NULL;
         playback_channel_t *prev = NULL;
         playback_channel_t *channel = NULL;
         for (int i = 0; i < self->mixer.channel_count; i++) {
             channel = &self->mixer.channels[i];
 
-            __channel_init(channel, i);
+            __channel_init(channel, i, PLAYBACK_CHANNEL_TYPE_AUDIO);
 
             if (first == NULL) {
                 first = channel;

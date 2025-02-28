@@ -13,6 +13,8 @@
 #include "t3/io/board.h"
 #include <stdarg.h>
 
+
+
 #if OS_CAPS(IO_CONTROLS)
 
 
@@ -117,8 +119,8 @@ typedef struct {
 #define POT_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
     .range = {0, 1}, \
-    .snap_range = {0.008, 0.992}, \
-    .change_threshold = 0.01, \
+    .snap_range = {0.010, 0.990}, \
+    .change_threshold = 0.02, \
     .alg = NULL
 
 #define POT_CTRL_CONFIG(...) CONFIG(pot_ctrl_config_t, POT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))

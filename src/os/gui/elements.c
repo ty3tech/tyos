@@ -148,6 +148,10 @@ static void __gui_element_on_scene_changed(gui_element_t *self, gui_scene_t *sce
     }
 }
 
+static void __gui_element_apply_theme(gui_element_t *elem, gui_color_theme_t *theme) {
+    elem->is_valid = false;
+}
+
 static void __gui_element_calc_dimensions(gui_element_t *self) {
     self->size.content = self->measure_content(self);
     self->size.outer = (size2_t){
@@ -437,6 +441,7 @@ void gui_element_init(gui_element_t *self, gui_params_t *params) {
     self->calc_layout_size = params->calc_layout_size ? params->calc_layout_size : __gui_element_calc_layout_size;
     self->calc_layout_pos = params->calc_layout_pos ? params->calc_layout_pos : __gui_element_calc_layout_pos;
     self->on_scene_changed = params->on_scene_changed ? params->on_scene_changed : __gui_element_on_scene_changed;
+    self->apply_theme = params->apply_theme ? params->apply_theme : __gui_element_apply_theme;
 
     self->dispose = params->dispose;
     
@@ -867,7 +872,7 @@ void gui_scene_init(gui_scene_t *self, canvas_t *canvas, stopwatch_t *clk, gui_c
     if (self->theme == NULL) {
         if (default_color_theme == NULL) {
             default_color_theme = mem->alloc(sizeof(gui_color_theme_t));
-            *default_color_theme = GUI_COLOR_THEME(DARK);
+            *default_color_theme = GUI_COLOR_THEME_DEFAULT();
         }
         self->theme = default_color_theme;
     }

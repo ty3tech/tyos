@@ -284,6 +284,14 @@ bool color_equals(color_t c1, color_t c2) {
     return c1 == c2;
 }
 
+bool color_is_visible(color_t c1) {
+    if (CFG_MOD_COLOR_MAX_BITDEPTH > 24) {
+        
+    } else {
+        return true;
+    }
+}
+
 void color_set_mono_threshold(color_t threshold) {
     MONO_THRESHOLD = threshold;
 }

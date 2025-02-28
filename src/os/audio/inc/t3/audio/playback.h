@@ -19,6 +19,12 @@ typedef enum {
     AUDIO_PLAYER_STATE_PAUSED,
 } audio_player_state_t;
 
+typedef enum {
+    PLAYBACK_CHANNEL_TYPE_AUDIO,
+    PLAYBACK_CHANNEL_TYPE_AUX,
+    PLAYBACK_CHANNEL_TYPE_MASTER,
+} playback_channel_type_t;
+
 extern id32_t AUDIO_PLAYER_STATE_CHANGED_EVENT;
 extern id32_t AUDIO_PLAYER_RHYTHM_CHANGED_EVENT;
 
@@ -46,6 +52,7 @@ typedef struct __playback_source {
 
 struct __playback_channel {
     uint8_t channel;
+    playback_channel_type_t channel_type;
     plugin_t **plugins;
 #if OS_CAPS(CORE_PROPS)
     prop_t volume_prop;

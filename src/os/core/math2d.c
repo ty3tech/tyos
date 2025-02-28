@@ -2,7 +2,7 @@
 #include "t3/core/mem.h"
 
 
-#if OS_CAPS_AND(CORE_MATH2D, CORE_MATH)
+#if OS_CAPS(CORE_MATH2D)
 
 // POINT2D
 pt2_t pt2(pt1_t x, pt1_t y) {

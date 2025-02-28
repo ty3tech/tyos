@@ -555,24 +555,48 @@ char *prop_to_str(prop_t *self) {
 }
 
 code_t prop_set_value(prop_t *self, void *value, len_t len) {
-    if (self->set_value != NULL && self->actions & PROP_ACTION_WRITE) {
-        prop_changed_event_args_t args = {
-            .prev_value = self->get_value(self),
-            .new_value = value
-        };
+    if (!has_flags(self->actions, PROP_ACTION_WRITE)) {
+        return error(CODE_ACCESS_DENIED, "prop %s is not writable", self->name);
+    }
+
+    void *prev_value = NULL;
+    prop_changed_event_args_t args = {
+        .prev_value = NULL,
+        .new_value = value
+    };
+
+    if (has_flags(self->actions, PROP_ACTION_READ)) {
+        void *prev_value = self->get_value(self);
+        if (datatype_is_scalar(self->datatype)) {
+            // for scalar values (int, float, etc.) we need to copy the value to a new memory location
+            // because the reference will be to the same memory location as the original value
+            // so it will change when we update it
+            len_t data_size = datatype_get_size(self->datatype, 0, self->pvalue);
+            byte_t prev_value_data[data_size];
+            memcpy(prev_value_data, prev_value, data_size);
+            args.prev_value = prev_value_data;
+        }
+    }
+
+    if (self->set_value != NULL) {
         code_t result = self->set_value(self, value, len);
         
-        if (SUCCESS) {
-#if OS_CAPS(CORE_EVENTS)
-            event_emit(&self->value_changed, self, &args);
-#endif
-            return CODE_SUCCESS;
-        } else {
-            return result;
+        if (FAILURE) {
+            return error(result, "prop_set_value: failed to set value for prop %s", self->name);
         }
     } else {
-        return error(CODE_INVALID_ACTION, "prop does not have a set_value function");
+#if OS_CAPS(CORE_EVENTS)
+        if (self->value_changed.subscriber_count == 0) {
+            return error(CODE_INVALID_ACTION, "prop_set_value: prop %s does not have a set_value function and has no subscribers for value_changed event", self->name);
+        }
+#endif
     }
+
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->value_changed, self, &args);
+#endif
+
+    return CODE_SUCCESS;
 }
 
 code_t prop_set_float(prop_t *self, float value) {

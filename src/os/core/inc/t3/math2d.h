@@ -5,6 +5,8 @@
 #include "t3/nullable.h"
 
 
+#if OS_CAPS(CORE_MATH2D)
+
 typedef int16_t pt1_t; // TODO: pt_t?
 typedef int16_t dim_t; // TODO: dim1_t?
 
@@ -41,6 +43,8 @@ typedef struct {
     pt1_t x;
     pt1_t y;
 } pt2_t;
+
+#define PT2(_x, _y) ((pt2_t){.x = _x, .y = _y})
 
 typedef struct {
     dim_t width;
@@ -204,3 +208,5 @@ void shape_resize(shape_t *shape, size2_t new_size);
 shape_t shape_clone(shape_t *shape);
 // WARNING: allocates
 void shape_copy(shape_t *dst, shape_t *src);
+
+#endif
