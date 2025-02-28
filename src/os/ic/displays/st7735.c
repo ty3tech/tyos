@@ -135,7 +135,7 @@
 
 //     // interface pixel format
 // 	__st7735_write_cmd(self, 0x3A); 
-// 	__st7735_write_byte(self, 0x05); // rgb565
+// 	__st7735_write_byte(self, 0x05); // RGB565
 
 //     // Memory Data Access Control
 // 	__st7735_write_cmd(self, 0x36);

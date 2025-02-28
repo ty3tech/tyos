@@ -68,7 +68,7 @@ static byte_t __st7735_init_seq[] = {
         0x0F, 0x06, 0x02, 0x08,
         0x0A, 0x13, 0x26, 0x36,
         0x00, 0x0D, 0x0E, 0x10),
-    DBUS_CA(0x3A, 0x05), // // interface pixel format - rgb565
+    DBUS_CA(0x3A, 0x05), // // interface pixel format - RGB565
     // DBUS_CIA(0x36, 0xA8),   // Memory Data Access Control (madctl)
     DBUS_CIA(0x36, 0),   // Memory Data Access Control (madctl)
     // DBUS_IA(0),

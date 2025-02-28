@@ -17,7 +17,7 @@
 // CANVAS
 void canvas_init(canvas_t *self, drawing_surface_t *surface) {
     self->wrap_text = TEXT_WRAP_NONE;
-    self->clear_color = color32(0);
+    self->clear_color = COLOR_BLACK;
     canvas_set_surface(self, surface);
 }
 

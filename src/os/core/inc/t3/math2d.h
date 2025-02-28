@@ -203,4 +203,4 @@ void shape_resize(shape_t *shape, size2_t new_size);
 // WARNING: allocates
 shape_t shape_clone(shape_t *shape);
 // WARNING: allocates
-void shape_copy(shape_t *src, shape_t *dst);
+void shape_copy(shape_t *dst, shape_t *src);

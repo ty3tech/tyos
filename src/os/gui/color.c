@@ -15,89 +15,76 @@
 
 // Convert 24-bit color to 16-bit color
 
-#define rgb565(r, g, b) \
-((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
-
-#define bgr565(b, g, r) \
-((b & 0xF8) << 8) | ((g & 0xFC) << 3) | (r >> 3)
-
-#define rgb666(r, g, b) \
-((r & 0xFC) << 10) | ((g & 0xFC) << 4) | (b >> 2)
-
-#define bgr666(b, g, r) \
-((b & 0xFC) << 10) | ((g & 0xFC) << 4) | (r >> 2)
-
-#define rgb888(r, g, b) \
-((r << 16) | (g << 8) | b)
-
-#define bgr888(b, g, r) \
-((b << 16) | (g << 8) | r)
 
 
-color_t MONO_THRESHOLD = {
-    .color32 = 1
-};
+color_t MONO_THRESHOLD = 1;
+
+#define COLOR_MONO_THRESHOLD MONO_THRESHOLD
+#define COLOR_MONO_THRESHOLD_FLOAT .05
 
 
-color_t color1(bool color) {
-    return (color_t) {
-        .color1 = color
-    };
-}
+// color_t color1(bool color) {
+//     return (color_t) {
+//         .color1 = color
+//     };
+// }
 
-color_t color16(uint16_t color) {
-    return (color_t) {
-        .color16 = color
-    };
-}
+// color_t color16(uint16_t color) {
+//     return (color_t) {
+//         .color16 = color
+//     };
+// }
 
-color_t color18(uint32_t color) {
-    return (color_t) {
-        .color18 = color
-    };
-}
+// color_t color18(uint32_t color) {
+//     return (color_t) {
+//         .color18 = color
+//     };
+// }
 
-color_t color32(uint32_t color) {
-    return (color_t) {
-        .color32 = color
-    };
-}
+// color_t color32(uint32_t color) {
+//     return (color_t) {
+//         .color32 = color
+//     };
+// }
 
-color_t rgb16(uint8_t r, uint8_t g, uint8_t b) {
-    return color16(rgb565(r, g, b));
-}
+// color_t rgb16(uint8_t r, uint8_t g, uint8_t b) {
+//     return color16(RGB565(r, g, b));
+// }
 
-color_t rgb18(uint8_t r, uint8_t g, uint8_t b) {
-    return color16(rgb666(r, g, b));
-}
+// color_t rgb18(uint8_t r, uint8_t g, uint8_t b) {
+//     return color16(RGB666(r, g, b));
+// }
 
-color_t rgba(color8_t r, color8_t g, color8_t b, color8_t a) {
-    return color32((rgb888(r, g, b) << 8) | a);
-}
+// color_t rgba(color8_t r, color8_t g, color8_t b, color8_t a) {
+//     return color32((RGB888(r, g, b) << 8) | a);
+// }
 
-color_t argb(color8_t a, color8_t r, color8_t g, color8_t b) {
-    return color32(rgb888(r, g, b) | (a << 24));
-}
+// color_t argb(color8_t a, color8_t r, color8_t g, color8_t b) {
+//     return color32(RGB888(r, g, b) | (a << 24));
+// }
 
 len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 
     pt1_t px_start, pt1_t *px_offset, uint8_t *px_buf) {
     
     if (color_mode == COLOR_MODE_RGB888) {
-        px_buf[0] = (color->color24 >> 16) & 0xFF;
-        px_buf[1] = (color->color24 >> 8) & 0xFF;
-        px_buf[2] = color->color24 & 0xFF;
+        color_t color24 = color_bitdepth_convert(color, BITDEPTH_24);
+        px_buf[0] = (color24 >> 16) & 0xFF;
+        px_buf[1] = (color24 >> 8) & 0xFF;
+        px_buf[2] = color24 & 0xFF;
         (*px_offset)++;
         return 3;
     } else if (color_mode == COLOR_MODE_RGB666) {
-        // rgb666 splits 1 pixels into 3 bytes each with 6 MSBs of color, and 2 LSBs of padding
-        px_buf[0] = (color->color18 >> 16) & 0xFC; // pad last 2 bits
-        px_buf[1] = (color->color18 >> 8) & 0xFC;
-        px_buf[2] = (color->color18 << 2) & 0xFC;
+        // RGB666 splits 1 pixels into 3 bytes each with 6 MSBs of color, and 2 LSBs of padding
+        color_t color18 = color_bitdepth_convert(color, BITDEPTH_18);
+        px_buf[0] = (color18 >> 16) & 0xFC; // pad last 2 bits
+        px_buf[1] = (color18 >> 8) & 0xFC;
+        px_buf[2] = (color18 << 2) & 0xFC;
         return 3;
     } else if (color_mode == COLOR_MODE_RGB565) {
-        // rgb565 splits 1 pixels evenly into 2 bytes
-        px_buf[0] = (color->color16 >> 8) & 0xFF;
-        px_buf[1] = color->color16 & 0xFF;
+        // RGB565 splits 1 pixels evenly into 2 bytes
+        color_t color16 = color_bitdepth_convert(color, BITDEPTH_16);
+        px_buf[0] = (color16 >> 8) & 0xFF;
+        px_buf[1] = color16 & 0xFF;
         return 2;
     } else if (color_mode == COLOR_MODE_RGB444) {
         // rgb444 splits 2 pixels evenly into 3 bytes
@@ -105,12 +92,13 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
         // 1st pixel: px_buf[0]=RRRRGGGG, px_buf[1]=BBBBXXXX
         // 2nd pixel: px_buf[1]=XXXXRRRR, px_buf[2]=GGGGBBBB
         // so if we have an odd number of pixels, the last byte needs to be 0-padded
-        px_buf[0] = (color->color12 >> 4) & 0xFF;
-        px_buf[1] = (color->color12 << 4) & 0xF0;
+        color_t color12 = color_bitdepth_convert(color, BITDEPTH_12);
+        px_buf[0] = (color12 >> 4) & 0xFF;
+        px_buf[1] = (color12 << 4) & 0xF0;
         (*px_offset)++;
         if (*px_offset < total_px) {
-            px_buf[1] |= ((color->color12 >> 8) & 0x0F);
-            px_buf[2] = (color->color12 & 0xFF);
+            px_buf[1] |= ((color12 >> 8) & 0x0F);
+            px_buf[2] = (color12 & 0xFF);
             return 3;
         } else {
             return 2;
@@ -118,13 +106,14 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
     } else if (color_mode == COLOR_MODE_MONO) {
         // mono splits 1 byte into 8 on/off pixels
         // if we have an odd number of px, the last byte needs to be 0-padded
+        color_t color1 = color_bitdepth_convert(color, BITDEPTH_1);
         pt1_t remain = total_px - (*px_offset);
         uint8_t ipx = px_start;
 
         if (px_start > 0) {
             // if first px is offset from the beginning, only fill the remaining bits
             for (uint16_t i = px_start % 8; i < 8; i++) {
-                px_buf[0] |= (color->color32 > 0 ? 1 : 0) << i;
+                px_buf[0] |= (color1 > 0 ? 1 : 0) << i;
                 ipx++;
                 remain--;
                 (*px_offset)++;
@@ -134,7 +123,7 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
         // fill any solid bytes
         while (remain > 7 && ipx < 32) {
             // px_buf[ipx / 8] |= (color->color1 << (ipx % 8));
-            px_buf[ipx / 8] = (color->color32 > 0 ? 1 : 0) * 255; // 0 or 255
+            px_buf[ipx / 8] = (color1 > 0 ? 1 : 0) * 255; // 0 or 255
             ipx += 8;
             remain -= 8;
             (*px_offset) += 8;
@@ -148,7 +137,7 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
 
             // if we have an odd number of px, pad the last byte
             while (remain > 0) {
-                px_buf[ipx / 8] |= ((color->color32 > 0 ? 1 : 0) << remain);
+                px_buf[ipx / 8] |= ((color1 > 0 ? 1 : 0) << remain);
                 remain--;
                 (*px_offset)++;
             }
@@ -162,34 +151,39 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf) {
     if (color_mode == COLOR_MODE_RGB888) {
-        buf[0] = (color->color24 >> 16) & 0xFF;
-        buf[1] = (color->color24 >> 8) & 0xFF;
-        buf[2] = color->color24 & 0xFF;
+        color_t color24 = color_bitdepth_convert(color, BITDEPTH_24);
+        buf[0] = (color24 >> 16) & 0xFF;
+        buf[1] = (color24 >> 8) & 0xFF;
+        buf[2] = color24 & 0xFF;
         *out_px_cnt = 1;
         *out_bits_per_px = 24;
         return 3;
     } else if (color_mode == COLOR_MODE_RGB666) {
-        buf[0] = (color->color18 >> 16) & 0x03; // only keep last 2 bits
-        buf[1] = (color->color18 >> 8) & 0xFF;
-        buf[2] = color->color18 & 0xFF;
+        color_t color18 = color_bitdepth_convert(color, BITDEPTH_18);
+        buf[0] = (color18 >> 16) & 0x03; // only keep last 2 bits
+        buf[1] = (color18 >> 8) & 0xFF;
+        buf[2] = color18 & 0xFF;
         *out_px_cnt = 1;
         *out_bits_per_px = 24;
         return 3;
     } else if (color_mode == COLOR_MODE_RGB565) {
-        buf[0] = (color->color16 >> 8) & 0xFF;
-        buf[1] = color->color16 & 0xFF;
+        color_t color16 = color_bitdepth_convert(color, BITDEPTH_16);
+        buf[0] = (color16 >> 8) & 0xFF;
+        buf[1] = color16 & 0xFF;
         *out_px_cnt = 1;
         *out_bits_per_px = 16;
         return 2;
     } else if (color_mode == COLOR_MODE_RGB444) {
-        buf[0] = (color->color12 >> 4) & 0xFF;
-        buf[1] = (color->color12 & 0x0F) & ((color->color12 >> 8) & 0x0F);
-        buf[2] = (color->color12 & 0xFF);
+        color_t color12 = color_bitdepth_convert(color, BITDEPTH_12);
+        buf[0] = (color12 >> 4) & 0xFF;
+        buf[1] = (color12 & 0x0F) & ((color12 >> 8) & 0x0F);
+        buf[2] = (color12 & 0xFF);
         *out_px_cnt = 2;
         *out_bits_per_px = 12;
         return 2;
     } else if (color_mode == COLOR_MODE_MONO) {
-        buf[0] = color->color32 > 0 ? 0xff : 0x00;
+        color_t color1 = color_bitdepth_convert(color, BITDEPTH_1);
+        buf[0] = color1 > 0 ? 0xff : 0x00;
         *out_px_cnt = 1;
         *out_bits_per_px = 8;
         return 1;
@@ -200,24 +194,28 @@ len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt
     }
 }
 
-
 bitdepth_t color_mode_bitdepth(color_mode_t color_mode) {
-    switch (color_mode)
-    {
+    switch (color_mode) {
         case COLOR_MODE_MONO:
             return BITDEPTH_1;
         case COLOR_MODE_GS111:
             return BITDEPTH_3;
         case COLOR_MODE_RGB444:
+        case COLOR_MODE_BGR444:
             return BITDEPTH_12;
         case COLOR_MODE_RGB565:
+        case COLOR_MODE_BGR565:
             return BITDEPTH_16;
         case COLOR_MODE_RGB666:
+        case COLOR_MODE_BGR666:
             return BITDEPTH_18;
         case COLOR_MODE_RGB888:
+        case COLOR_MODE_BGR888:
             return BITDEPTH_24;
         case COLOR_MODE_RGBA8888:
         case COLOR_MODE_ARGB8888:
+        case COLOR_MODE_BGRA8888:
+        case COLOR_MODE_ABGR8888:
             return BITDEPTH_32;
         default:
             error(CODE_INVALID_OPTION, "invalid or unimplemented color_mode: %u", color_mode);
@@ -225,13 +223,130 @@ bitdepth_t color_mode_bitdepth(color_mode_t color_mode) {
     }
 }
 
+datatype_t bitdepth_to_datatype(bitdepth_t bd) {
+    switch (bd) {
+        case BITDEPTH_32:
+        case BITDEPTH_24:
+        case BITDEPTH_18:
+            return DATATYPE_UINT32;
+        case BITDEPTH_16:
+        case BITDEPTH_12:
+            return DATATYPE_UINT16;
+        case BITDEPTH_8:
+        case BITDEPTH_3:
+            return DATATYPE_UINT8;
+        case BITDEPTH_1:    
+            return DATATYPE_BOOL;
+        default:
+            return DATATYPE_UNKNOWN;
+    }
+}
+
+color_t color_bitdepth_convert_from(color_t *self, bitdepth_t from_bitdepth, bitdepth_t target_bitdepth) {
+    if (target_bitdepth > CFG_MOD_COLOR_MAX_BITDEPTH) {
+        target_bitdepth = CFG_MOD_COLOR_MAX_BITDEPTH;
+    }
+
+    float diff = (float)target_bitdepth / from_bitdepth;
+    float result = ((float)*self * diff);
+
+    uint32_t max_value = ((1 << CFG_MOD_COLOR_MAX_BITDEPTH) - 1);
+    if (result > max_value) {
+        return (color_t)max_value;
+    }
+
+    if (target_bitdepth == BITDEPTH_1) {
+        if (result < 1.0 && result >= COLOR_MONO_THRESHOLD_FLOAT) {
+            // round up above a certain fractional threshold
+            result = 1;
+        }
+        return result >= COLOR_MONO_THRESHOLD;
+    }
+
+    return (color_t)result;
+
+    // if (target_bitdepth < from_bitdepth) {
+    //     float diff = (float)target_bitdepth / CFG_MOD_COLOR_MAX_BITDEPTH;
+    //     color_t result = (color_t)((float)*self * diff);
+    //     return result;
+    // } else if (target_bitdepth > from_bitdepth) {
+    //     float diff = (float)target_bitdepth / CFG_MOD_COLOR_MAX_BITDEPTH;
+    // } else {
+    //     return *self;
+    // }
+}
+
+color_t color_bitdepth_convert(color_t *self, bitdepth_t target_bitdepth) {
+    return color_bitdepth_convert_from(self, CFG_MOD_COLOR_MAX_BITDEPTH, target_bitdepth);
+}
 
 bool color_equals(color_t c1, color_t c2) {
-    return c1.color32 == c2.color32;
+    return c1 == c2;
 }
 
 void color_set_mono_threshold(color_t threshold) {
     MONO_THRESHOLD = threshold;
 }
+
+void nullable_color_set(nullable_color_t *nullable, color_t value) {
+    nullable_set(nullable, bitdepth_to_datatype(CFG_MOD_COLOR_MAX_BITDEPTH), value);
+}
+
+
+
+//******** COLOR_PALETTE *********//
+color_palette_t *color_palette_create(color_palette_config_t *config) {
+    color_palette_t *palette = mem->alloc(sizeof(color_palette_t));
+    if (palette == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to allocate color_palette_t");
+        return NULL;
+    }
+
+    color_palette_init(palette, config);
+    return palette;
+}
+
+code_t color_palette_init(color_palette_t *palette, color_palette_config_t *config) {
+    if (config == NULL) {
+        config = &COLOR_PALETTE_CONFIG();
+    }
+
+    bitdepth_t bd = color_mode_bitdepth(config->color_mode);
+    palette->color_datatype = bitdepth_to_datatype(bd);
+    palette->index_datatype = config->index_datatype;
+
+    arraylist_config_t list_config = ARRAYLIST_CONFIG();
+    list_config.item_type.datatype = palette->color_datatype;
+    list_config.item_type.size_hint = datatype_get_size(palette->color_datatype, 0, NULL);
+    list_config.init_capacity = config->init_count;
+
+    if (config->init_colors == NULL) {
+        list_config.item_init.prealloc = true;
+    } else {
+        *list_config.item_init.values = config->init_colors;
+    }
+    arraylist_init(&palette->colors, &list_config);
+}
+
+len_t color_palette_add(color_palette_t *palette, color_t color) {
+    return arraylist_add(&palette->colors, &color);
+}
+
+// len_t color_palette_add_range(color_palette_t *self, len_t count, ...) {
+//     va_list args;
+//     va_start(args, count);
+//     uint32_t color;
+//     for (len_t i = 0; i < count; i++) {
+//         color = va_arg(args, datatype_get_size(self->color_datatype, 0, NULL));
+//         arraylist_add(&self->colors, &color);
+//         count++;
+//     }
+//     while ((color = va_arg(args, color_t))) {
+//         arraylist_add(&self->colors, &color);
+//         count++;
+//     }
+//     va_end(args);
+//     return count;
+// }
 
 #endif

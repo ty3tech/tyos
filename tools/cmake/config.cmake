@@ -34,6 +34,12 @@ t3_option(BIT_ORDER enum.bit_order_t BIT_ORDER_LSB "the native bit order of the 
 t3_option(THREADING_ENABLED bool OFF)
 
 
+#! MOD !#
+set(OPT_TYPE MOD)
+t3_option(COLOR_MAX_BITDEPTH int 32 "maximum bitdepth for color values")
+t3_option(USE_PIO bool OFF "whether or not to enable the PIO module, which requires a compatible RP2 port")
+
+
 #! USR !#
 set(OPT_TYPE USR)
 # t3_option(IMPL_HASHTABLE def ht "hashtable implementation")

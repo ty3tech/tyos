@@ -654,13 +654,13 @@ shape_t shape_clone(shape_t *shape) {
             *(triangle2_t *)copy.data = *(triangle2_t *)shape->data;
             break;
         default:
-            error(CODE_UNIMPLEMENTED, "shape_copy: unimplemented shape_type: %u", shape->type);
+            error(CODE_UNIMPLEMENTED, "shape_clone: unimplemented shape_type: %u", shape->type);
     }
 
     return copy;
 }
 
-void shape_copy(shape_t *src, shape_t *dst) {
+void shape_copy(shape_t *dst, shape_t *src) {
     shape_t clone = shape_clone(src);
     dst->type = src->type;
     dst->data = clone.data;

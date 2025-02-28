@@ -17,6 +17,7 @@
 
 
 struct __gui_scene;
+typedef struct __gui_color_theme gui_color_theme_t;
 
 #define GUI_LABEL_TEXT_MAX 64
 
@@ -131,6 +132,8 @@ typedef struct __gui_element {
     void (*calc_dimensions)(struct __gui_element *self);
     void (*calc_layout_size)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*calc_layout_pos)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
+    void (*on_scene_changed)(struct __gui_element *self, struct __gui_scene *scene);
+    void (*apply_theme)(struct __gui_element *self, gui_color_theme_t *theme);
     void (*dispose)(struct __gui_element *self);
 } gui_element_t;
 
@@ -150,8 +153,38 @@ typedef struct {
     void (*calc_dimensions)(struct __gui_element *self);
     void (*calc_layout_size)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*calc_layout_pos)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
+    void (*on_scene_changed)(struct __gui_element *self, struct __gui_scene *scene);
+    void (*apply_theme)(struct __gui_element *self, gui_color_theme_t *theme);
     void (*dispose)(struct __gui_element *self);
 } gui_params_t;
+
+#define GUI_PARAMS_DEFAULT \
+    .element_type = ELEMENT_TYPE_BASE, \
+    .name = NULL, \
+    .parent = NULL, \
+    .scene = NULL, \
+    .draw = NULL, \
+    .update = NULL, \
+    .on_scene_changed = NULL, \
+    .dispose = NULL, \
+    .is_visible = true, \
+    .style = { \
+        .bg_color = NULL, \
+        .display = GUI_STYLE_DISPLAY_INITIAL, \
+        .position = GUI_STYLE_POSITION_STATIC, \
+        .left = 0, \
+        .top = 0, \
+        .width = 0, \
+        .height = 0, \
+        .border = { \
+            .style = BORDER_STYLE_NONE, \
+            .size = {0}, \
+            .placement = BORDER_PLACEMENT_CENTER, \
+            .color = COLOR_TRANSPARENT, \
+        }, \
+    }
+#define GUI_PARAMS(...) CONFIG(gui_params_t, GUI_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
+
 
 
 
@@ -171,6 +204,12 @@ typedef struct {
     impl_t impl;
 } container_params_t;
 
+#define CONTAINER_PARAMS_DEFAULT \
+    .base = GUI_PARAMS(), \
+    .impl = NULL
+#define CONTAINER_PARAMS(...) CONFIG(container_params_t, CONTAINER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
+    
+
 
 
 
@@ -186,6 +225,14 @@ typedef struct {
     container_params_t base;
     shape_t shape;
 } shape_params_t;
+
+#define SHAPE_PARAMS_DEFAULT \
+    .base = CONTAINER_PARAMS(), \
+    .shape = { \
+        .type = SHAPE_RECT, \
+        .data = NULL \
+    }
+#define SHAPE_PARAMS(...) CONFIG(shape_params_t, SHAPE_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
 
@@ -218,6 +265,80 @@ typedef struct {
     text_wrap_t text_wrap;
 } label_params_t;
 
+#define LABEL_PARAMS_DEFAULT \
+    .base = GUI_PARAMS(), \
+    .text = NULL, \
+    .text_prop = NULL, \
+    .font = &ascii_font, \
+    .font_size = 1, \
+    .text_color = COLOR_WHITE, \
+    .text_wrap = TEXT_WRAP_NONE
+#define LABEL_PARAMS(...) CONFIG(label_params_t, LABEL_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+
+
+//======== GUI_SLIDER ========//
+typedef struct {
+    color_t BG;
+    color_t BORDER;
+    color_t KNOB_BG;
+    color_t KNOB_BORDER;
+    color_t TRACK_BG;
+    color_t TRACK_BORDER;
+} slider_color_theme_t;
+
+#define SLIDER_COLOR_THEME_DARK \
+    .BG = GRAYSCALE(20), \
+    .BORDER = GRAYSCALE(80), \
+    .KNOB_BG = GRAYSCALE(200), \
+    .KNOB_BORDER = COLOR_WHITE, \
+    .TRACK_BG = RGB(20, 20, 80), \
+    .TRACK_BORDER = GRAYSCALE(180)
+#define SLIDER_COLOR_THEME(_name, ...) CONFIG(slider_color_theme_t, SLIDER_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
+
+typedef struct {
+    gui_element_t *elem;
+    gui_element_t base;
+    // gui_container_t base;
+    gui_shape_t knob;
+    gui_shape_t track;
+    gui_shape_t fill;
+    gui_label_t label;
+    slider_color_theme_t *theme;
+} gui_slider_t;
+
+typedef struct {
+    gui_params_t base;
+    shape_params_t knob;
+    shape_params_t track;
+    shape_params_t fill;
+    label_params_t label;
+    slider_color_theme_t *theme;
+} slider_params_t;
+
+#define SLIDER_PARAMS_DEFAULT \
+    .base = GUI_PARAMS(), \
+    .theme = NULL, \
+    // .knob = SHAPE_PARAMS(), \
+    // .track = SHAPE_PARAMS(), \
+    // .fill = SHAPE_PARAMS(), \
+    // .label = LABEL_PARAMS(), \
+    // .theme = SLIDER_COLOR_THEME()
+#define SLIDER_PARAMS(...) CONFIG(slider_params_t, SLIDER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+
+
+//======== GUI_THEME ========//
+typedef struct __gui_color_theme {
+    slider_color_theme_t sliders;
+} gui_color_theme_t;
+
+#define GUI_COLOR_THEME_DARK \
+    .sliders = SLIDER_COLOR_THEME(DARK)
+#define GUI_COLOR_THEME(_name, ...) CONFIG(gui_color_theme_t, GUI_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
+
 
 
 
@@ -229,9 +350,11 @@ typedef struct {
 
 
 
-//======== GUI_SCENE========//
+
+//======== GUI_SCENE ========//
 typedef struct __gui_scene {
     canvas_t *canvas;
+    gui_color_theme_t *theme;
     bounds2_t bounds;
     gui_root_t root;
     gui_element_t *active_element;
@@ -239,81 +362,7 @@ typedef struct __gui_scene {
     bool is_valid;
 } gui_scene_t;
 
-// TODO: use const variables to hold defaults, or use macros?
-// const extern gui_params_t gui_params_def;
-// const extern label_params_t label_params_def;
-// const extern shape_params_t shape_params_def;
 
-#define GUI_PARAMS_DEFAULT \
-    .element_type = ELEMENT_TYPE_BASE, \
-    .name = NULL, \
-    .parent = NULL, \
-    .scene = NULL, \
-    .draw = NULL, \
-    .update = NULL, \
-    .dispose = NULL, \
-    .is_visible = true, \
-    .style = { \
-        .bg_color = NULL, \
-        .display = GUI_STYLE_DISPLAY_INITIAL, \
-        .position = GUI_STYLE_POSITION_STATIC, \
-        .left = 0, \
-        .top = 0, \
-        .width = 0, \
-        .height = 0, \
-        .border = { \
-            .style = BORDER_STYLE_NONE, \
-            .size = {0}, \
-            .placement = BORDER_PLACEMENT_CENTER, \
-            .color = {0}, \
-        }, \
-    }
-#define GUI_PARAMS(...) CONFIG(gui_params_t, GUI_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
-
-// #define GUI_PARAMS(...) ((gui_params_t){ \
-//     GUI_PARAMS_DEFAULT \
-//     OPT_VARGS(__VA_ARGS__) \
-// })
-
-#define LABEL_PARAMS_DEFAULT \
-    .base = GUI_PARAMS(), \
-    .text = NULL, \
-    .text_prop = NULL, \
-    .font = &ascii_font, \
-    .font_size = 1, \
-    .text_color = { \
-        .color32 = 0xffffffff, \
-    }, \
-    .text_wrap = TEXT_WRAP_NONE
-#define LABEL_PARAMS(...) CONFIG(label_params_t, LABEL_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
-
-// #define LABEL_PARAMS(...) ((label_params_t){ \
-//     LABEL_PARAMS_DEFAULT \
-//     OPT_VARGS(__VA_ARGS__) \
-// })
-
-#define CONTAINER_PARAMS_DEFAULT \
-    .base = GUI_PARAMS(), \
-    .impl = NULL
-#define CONTAINER_PARAMS(...) CONFIG(container_params_t, CONTAINER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
-    
-// #define CONTAINER_PARAMS(...) ((container_params_t){ \
-//     CONTAINER_PARAMS_DEFAULT \
-//     OPT_VARGS(__VA_ARGS__) \
-// })
-
-#define SHAPE_PARAMS_DEFAULT \
-    .base = CONTAINER_PARAMS(), \
-    .shape = { \
-        .type = SHAPE_RECT, \
-        .data = NULL \
-    }
-#define SHAPE_PARAMS(...) CONFIG(shape_params_t, SHAPE_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
-
-// #define SHAPE_PARAMS(...) ((shape_params_t){ \
-//     SHAPE_PARAMS_DEFAULT \
-//     OPT_VARGS(__VA_ARGS__) \
-// })
 
 
 void gui_element_init(gui_element_t *self, gui_params_t *params);
@@ -326,7 +375,9 @@ void gui_shape_init(gui_shape_t *self, shape_params_t *params);
 void gui_container_init(gui_container_t *self, container_params_t *params);
 void gui_container_add_child(gui_container_t *self, gui_element_t *child);
 
-void gui_scene_init(gui_scene_t *scene, canvas_t *canvas, stopwatch_t *clk);
+code_t gui_slider_init(gui_slider_t *slider, slider_params_t *config);
+
+void gui_scene_init(gui_scene_t *scene, canvas_t *canvas, stopwatch_t *clk, gui_color_theme_t *theme);
 void gui_scene_add_element(gui_scene_t *self, gui_element_t *elem);
 void gui_scene_update(gui_scene_t *self);
 void gui_scene_draw(gui_scene_t *self);

@@ -10,6 +10,7 @@ idgen_t __element_idgen;
 // idgen_t __element_type_idgen[ELEMENT_TYPE_COUNT];
 len_t __element_type_counts[ELEMENT_TYPE_COUNT];
 // static hashtable_t __element_ids;
+static gui_color_theme_t *default_color_theme = NULL;
 
 
 // const gui_params_t gui_params_def = {
@@ -138,6 +139,15 @@ static void __gui_element_add_prop(gui_element_t *self, prop_t *prop, event_hand
     }
 }
 
+static void __gui_element_on_scene_changed(gui_element_t *self, gui_scene_t *scene) {
+    self->scene = scene;
+    if (scene->theme != NULL) {
+        if (self->apply_theme != NULL) {
+            self->apply_theme(self, scene->theme);
+        }
+    }
+}
+
 static void __gui_element_calc_dimensions(gui_element_t *self) {
     self->size.content = self->measure_content(self);
     self->size.outer = (size2_t){
@@ -250,8 +260,9 @@ static void __gui_element_calc_layout_size(gui_element_t *self, gui_element_t *p
         // if (self->bounds.content.size.height < 0) {
         //     self->bounds.content.size.height = 0;
         // }
-    } else if (display_mode == GUI_STYLE_DISPLAY_INLINE) {
-        self->bounds.content.size = size2_add(self->size.content, self->size.inner);
+    } else if (display_mode == GUI_STYLE_DISPLAY_INLINE || display_mode == GUI_STYLE_DISPLAY_INLINE_BLOCK) {
+        // self->bounds.content.size = size2_add(self->size.content, self->size.inner);
+        self->bounds.content.size = self->size.content;
     } else {
         error(CODE_UNIMPLEMENTED, "unimplemented display mode: %u", self->style.display);
     }
@@ -309,7 +320,7 @@ static void __gui_element_calc_layout_pos(gui_element_t *self, gui_element_t *pr
             self->bounds.content.pos.y = (prev_sibling ? bounds2_bottom(&prev_sibling->bounds.outer) : parent_bounds.pos.y) + 
                 // (self->style.top.has_value ? self->style.top.value : 0) + 
                 (self->spacing.outer.top);
-        } else if (display_mode == GUI_STYLE_DISPLAY_INLINE) {
+        } else if (display_mode == GUI_STYLE_DISPLAY_INLINE || display_mode == GUI_STYLE_DISPLAY_INLINE_BLOCK) {
             // Inline elements (e.g., <span>, <a>) cannot have their height and width attributes set in CSS. 
             // Inline elements are designed to occupy only the space needed for their content and do not 
             // support explicit dimensions
@@ -383,6 +394,15 @@ static void __gui_element_update(gui_element_t *self) {
 }
 
 static void __gui_element_draw(gui_element_t *self) {
+    if (self->scene == NULL) {
+        error(CODE_NULL_REF, "__gui_element_draw: scene is NULL");
+        return;
+    }
+    if (self->scene->canvas == NULL) {
+        error(CODE_NULL_REF, "__gui_element_draw: canvas is NULL");
+        return;
+    }
+
     if (self->style.bg_color.has_value) {
         canvas_fill_bounds(self->scene->canvas, &self->bounds.inner, self->style.bg_color.value);
     }
@@ -416,6 +436,7 @@ void gui_element_init(gui_element_t *self, gui_params_t *params) {
     self->calc_dimensions = params->calc_dimensions ? params->calc_dimensions : __gui_element_calc_dimensions;
     self->calc_layout_size = params->calc_layout_size ? params->calc_layout_size : __gui_element_calc_layout_size;
     self->calc_layout_pos = params->calc_layout_pos ? params->calc_layout_pos : __gui_element_calc_layout_pos;
+    self->on_scene_changed = params->on_scene_changed ? params->on_scene_changed : __gui_element_on_scene_changed;
 
     self->dispose = params->dispose;
     
@@ -513,6 +534,30 @@ static void __gui_container_draw(gui_element_t *elem) {
     __gui_container_draw_children(self);
 }
 
+static void __gui_container_on_scene_changed(gui_element_t *elem, gui_scene_t *scene) {
+    __gui_element_on_scene_changed(elem, scene);
+
+    gui_container_t *self = (gui_container_t *)elem->impl;
+    for (int i = 0; i < self->child_count; i++) {
+        if (self->children[i]->on_scene_changed != NULL) {
+            self->children[i]->on_scene_changed(self->children[i], scene);
+        } else {
+            self->children[i]->scene = scene;
+        }
+    }
+}
+
+static void __gui_container_apply_theme(gui_element_t *elem, gui_color_theme_t *theme) {
+    __gui_element_apply_theme(elem, theme);
+    
+    gui_container_t *self = (gui_container_t *)elem->impl;
+    for (int i = 0; i < self->child_count; i++) {
+        if (self->children[i]->apply_theme != NULL) {
+            self->children[i]->apply_theme(self->children[i], theme);
+        }
+    }
+}
+
 void gui_container_init(gui_container_t *self, container_params_t *params) {
     if (params == NULL) {
         params = &CONTAINER_PARAMS();
@@ -528,6 +573,7 @@ void gui_container_init(gui_container_t *self, container_params_t *params) {
     params->base.measure_content = params->base.measure_content ? params->base.measure_content : __gui_container_measure_content;
     params->base.calc_layout_size = params->base.calc_layout_size ? params->base.calc_layout_size : __gui_container_calc_layout_size;
     params->base.calc_layout_pos = params->base.calc_layout_pos ? params->base.calc_layout_pos : __gui_container_calc_layout_pos;
+    params->base.on_scene_changed = params->base.on_scene_changed ? params->base.on_scene_changed : __gui_container_on_scene_changed;
     
     gui_element_init(&self->base, &params->base);
     self->impl = params->impl;
@@ -578,7 +624,10 @@ static void __gui_shape_calc_layout_size(gui_element_t *elem, gui_element_t *pre
 
     gui_style_display_t display_mode = __gui_element_get_display_mode(elem);
 
-    if (self->base.child_count == 0 && display_mode == GUI_STYLE_DISPLAY_INLINE) {
+    // if (self->base.child_count == 0 && 
+    //     (display_mode == GUI_STYLE_DISPLAY_INLINE || 
+    //     display_mode == GUI_STYLE_DISPLAY_INLINE_BLOCK)) {
+    if (self->base.child_count == 0) {
         __gui_element_calc_layout_size(elem, prev_sibling, next_sibling);
     } else {
         __gui_container_calc_layout_size(elem, prev_sibling, next_sibling);
@@ -616,10 +665,16 @@ static void __gui_shape_draw(gui_element_t *elem) {
     gui_shape_t *self = (gui_shape_t *)((gui_container_t *)elem->impl)->impl;
 
     if (self->shape.data == NULL) {
+        error(CODE_NULL_REF, "__gui_shape_draw: shape.data is NULL");
         return;
     }
 
     canvas_t *canvas = elem->scene->canvas;
+    if (canvas == NULL) {
+        error(CODE_NULL_REF, "__gui_shape_draw: canvas is NULL");
+        return;
+    }
+
     if (elem->style.bg_color.has_value) {
         canvas_fill_shape(canvas, self->shape.type, self->shape.data, elem->style.bg_color.value);
     }
@@ -660,8 +715,9 @@ void gui_shape_init(gui_shape_t *self, shape_params_t *params) {
     // }
 
     gui_container_init(&self->base, &params->base);
-    self->shape = params->shape;
-    self->shape_bounds = shape_bounds(&params->shape);
+    // self->shape = params->shape;
+    shape_copy(&self->shape, &params->shape);
+    self->shape_bounds = shape_bounds(&self->shape);
 }
 
 
@@ -719,6 +775,10 @@ static void __gui_label_draw(gui_element_t *elem) {
 
     gui_label_t *self = (gui_label_t *)elem->impl;
     canvas_t *canvas = elem->scene->canvas;
+    if (canvas == NULL) {
+        error(CODE_NULL_REF, "__gui_label_draw: canvas is NULL");
+        return;
+    }
 
     // TODO: if we set this in update, any shared buffer between labels will be overwritten
     // the safest way would be to set it here immediately before drawing it
@@ -774,7 +834,7 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
     self->font_size = 1;
     self->text_color = params->text_color;
 
-    // // TODO: how to know the text size before layout has been called for the first time?
+    // TODO: how to know the text size before layout has been called for the first time?
     // self->text_bounds.size = self->font->measure_text(self->font, 
     //     self->elem->scene->canvas->surface, 0, 0, self->text_buf, self->font_size);
 
@@ -796,26 +856,43 @@ static size2_t __gui_root_measure_content(gui_element_t *elem) {
 // static void __gui_root_calc_layout_pos(gui_element_t *self, gui_element_t *prev_sibling, gui_element_t *next_sibling) {
 // }
 
-void gui_scene_init(gui_scene_t *self, canvas_t *canvas, stopwatch_t *clk) {
+void gui_scene_init(gui_scene_t *self, canvas_t *canvas, stopwatch_t *clk, gui_color_theme_t *theme) {
     self->canvas = canvas;
     self->clk = clk;
     self->active_element = NULL;
     self->bounds = rect_to_bounds(&canvas->surface->rect);
     self->is_valid = false;
+    self->theme = theme;
+
+    if (self->theme == NULL) {
+        if (default_color_theme == NULL) {
+            default_color_theme = mem->alloc(sizeof(gui_color_theme_t));
+            *default_color_theme = GUI_COLOR_THEME(DARK);
+        }
+        self->theme = default_color_theme;
+    }
 
     container_params_t params = CONTAINER_PARAMS(.base.scene = self, .base.name = "scene_root");
     nullable16_set(&params.base.style.width, rect_width(&canvas->surface->rect));
     nullable16_set(&params.base.style.height, rect_height(&canvas->surface->rect));
     // params.base.style.bounds.size.width = rect_width(&canvas->surface->rect);
     // params.base.style.bounds.size.height = rect_height(&canvas->surface->rect);
-    nullable32_set(&params.base.style.bg_color, canvas->clear_color.color32);
+    nullable32_set(&params.base.style.bg_color, canvas->clear_color);
     params.base.measure_content = __gui_root_measure_content;
+    // params.impl = &self->root;
+    params.base.parent = NULL;
+    params.base.scene = self;
     
     self->root.elem = &self->root.base.base;
     gui_container_init(&self->root.base, &params);
 }
 
 void gui_scene_add_element(gui_scene_t *self, gui_element_t *elem) {
+    if (elem->on_scene_changed != NULL) {
+        elem->on_scene_changed(elem, self);
+    } else {
+        elem->scene = self;
+    }
     gui_container_add_child(&self->root.base, elem);
 }
 

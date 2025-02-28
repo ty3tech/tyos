@@ -60,7 +60,7 @@ void *__get_dpf(prop_t *prop) {
 
 static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shape, dim_t *bottom) {
     gui_shape_t *tile = &tiles[i];
-    shape_copy(tile_shape, &shape_params->shape);
+    shape_copy(&shape_params->shape, tile_shape);
     round_rect2_t *rrect = (round_rect2_t *)shape_params->shape.data;
     rrect->rect.tl.y = *bottom + (i > 0 ? 1 : 0);
     rrect->rect.br.y = rrect->rect.tl.y + TILE_HEIGHT;

@@ -468,7 +468,7 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
                 }
             }
         } else {
-            return error(CODE_ERROR, "failed to get color bytes for color %u in color_mode %u", color.color32, surface->color_mode);
+            return error(CODE_ERROR, "failed to get color bytes for color %u in color_mode %u", color, surface->color_mode);
         }
     }
 
