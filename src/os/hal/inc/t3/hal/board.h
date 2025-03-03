@@ -37,6 +37,7 @@ typedef struct __board {
 #if OS_CAPS(IO_ADC)
     inst_num_t adc_pin_cnt;
     input_adc_t adc[BOARD_ADC_COUNT];
+    adc_ctrl_t adc_ctrl;
 #endif
 #if OS_CAPS(IO_DAC)
     inst_num_t dac_pin_cnt;

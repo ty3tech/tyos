@@ -322,9 +322,9 @@ float invoke_ctrl_pot(bound_func_pot_t *bfunc) {
 
 float pot_get_value(pot_ctrl_t *self) {
     if (self->alg != NULL) {
-        return self->range.x + (((self->range.y - self->range.x) * algf_calc(self->alg, input_adc_get_value(self->input))));    
+        return self->range.x + (((self->range.y - self->range.x) * algf_calc(self->alg, self->input->get_value(self->input))));    
     } else {
-        return self->range.x + (((self->range.y - self->range.x) * input_adc_get_value(self->input)));    
+        return self->range.x + (((self->range.y - self->range.x) * self->input->get_value(self->input)));    
     }
 }
 

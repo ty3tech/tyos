@@ -71,15 +71,15 @@ int main() {
     debug("initializing rot1");
     rot_init(&app.board.rot1, &app.board.base.gp10, &app.board.base.gp11, &app.board.base.gp13, true);
 
-    mcp3200_init(&app.adc2, MCP3202, &app.board.base.gp2, &app.board.base.gp3, &app.board.base.gp4, 
-        &app.board.base.gp5, mcp3200_get_max_baud_rate(3.3));
-    // app.pot1 = mcp3200_get_pin(&app.adc2, 1);
+    mcp32xx_init(&app.adc2, MCP3202, &app.board.base.gp2, &app.board.base.gp3, &app.board.base.gp4, 
+        &app.board.base.gp5, mcp32xx_get_max_baud_rate(3.3));
+    // app.pot1 = mcp32xx_get_pin(&app.adc2, 1);
     // app.pot2 = input_adc_create(1);
     // app.pot3 = input_adc_create(2);
 
     algf_t *alg = algf_create(log7f, 0);
 
-    pot_init(&app.board.pot1, mcp3200_get_pin(&app.adc2, 1), 0, 1, alg);
+    pot_init(&app.board.pot1, mcp32xx_get_pin(&app.adc2, 1), 0, 1, alg);
     pot_init(&app.board.pot2, input_adc_create(1), .0, .25, alg);
     pot_init(&app.board.pot3, input_adc_create(1), .0, 1, NULL);
 

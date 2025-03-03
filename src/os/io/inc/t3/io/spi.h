@@ -8,6 +8,16 @@
 
 #if OS_CAPS(IO_SPI)
 
+typedef struct {
+    serial_interface_t base;
+    spi_mode_t mode;
+    union {
+        spi_slave_t *slave;
+        spi_master_t *master;
+    };
+} spi_serial_interface_t;
+
+
 //**** SPI_CONFIG ****//
 void spi_default_config(spi_config_t *config);
 void spi_validate_config(spi_config_t *config);
@@ -24,7 +34,7 @@ code_t spi_bus_init(spi_bus_t *self, inst_num_t inst_num_t);
 // activate the spi instance using the system default pins if they are not already set
 code_t spi_bus_activate_default(spi_bus_t *self);
 // activate the spi instance using the provided pins
-code_t spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso);
+// code_t spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso);
 int spi_bus_read_write(spi_bus_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
 int spi_bus_write(spi_bus_t *self, uint8_t *buf, size_t len);
 code_t spi_bus_configure(spi_bus_t *self, spi_config_t *config);
@@ -52,5 +62,10 @@ int spi_slave_write(spi_slave_t *self, uint8_t *buf, size_t len);
 int spi_slave_read_write(spi_slave_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
 void spi_slave_dispose(spi_slave_t *self);
 
+/********* SPI_SERIAL_INTERFACE *********/
+serial_interface_t *spi_master_serial_interface_create(spi_master_t *master, bool can_read, bool can_write);
+code_t spi_master_serial_interface_init(spi_serial_interface_t *self, spi_master_t *master, bool can_read, bool can_write);
+serial_interface_t *spi_slave_serial_interface_create(spi_slave_t *slave, bool can_read, bool can_write);
+code_t spi_slave_serial_interface_init(spi_serial_interface_t *self, spi_slave_t *slave, bool can_read, bool can_write);
 
 #endif

@@ -15,7 +15,9 @@ board_t *BOARD_LOCAL = NULL;
 #if OS_CAPS(IO_GPIO)
 static io_pin_t gpio_pins[BOARD_PIN_COUNT];
 #endif
-
+#if OS_CAPS(IO_ADC)
+static input_adc_t adc_pins[BOARD_ADC_COUNT];
+#endif
 
 //**** BOARD FUNCTIONS ****//
 board_t *board_get_local() {
@@ -101,11 +103,19 @@ code_t board_init(board_t *self, bool init_gpio) {
 #if OS_CAPS(IO_ADC)
     debug("  BOARD_ADC_COUNT: %i", BOARD_ADC_COUNT);
     self->adc_pin_cnt = BOARD_ADC_COUNT;
-    for (i = 0; i < BOARD_ADC_COUNT; i++) {
-        input_adc_t *adc = &self->adc[i];
-        input_adc_init(adc, i);
-        adc->parent = self;
-    }
+    adc_ctrl_config_t adc_ctrl_config = ADC_CTRL_CONFIG();
+    adc_ctrl_config.channels = adc_pins;
+    adc_ctrl_config.num_channels = BOARD_ADC_COUNT;
+    adc_ctrl_config.clock_div = hal_adc_get_clock_div();
+#ifdef BOARD_ADC_VREF
+    adc_ctrl_config.vref = BOARD_ADC_VREF;
+#endif
+    adc_ctrl_init(&self->adc_ctrl, &adc_ctrl_config);
+    // adc_ctrl initializws the adc_pins/channels
+    // for (i = 0; i < BOARD_ADC_COUNT; i++) {
+    //     input_adc_t *adc = &self->adc[i];
+    //     input_adc_init(adc, i, &self->adc_ctrl);
+    // }
 #endif
 #if OS_CAPS(IO_DAC)
     debug("  BOARD_DAC_COUNT: %i", BOARD_DAC_COUNT);

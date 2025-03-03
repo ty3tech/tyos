@@ -5,6 +5,7 @@
 #if HAL_CAPS(ADC)
 
 //**** ADC ****//
+static float adc_clkdiv = 0;
 
 // called from sys_init
 void rp2_adc_init() {
@@ -52,6 +53,10 @@ float hal_adc_calc_clock_div(unsigned int sample_rate) {
 
 void hal_adc_set_clock_div(float div) {
     adc_set_clkdiv(div);
+}
+
+float hal_adc_get_clock_div() {
+    return adc_clkdiv;
 }
 
 void hal_adc_deinit(inst_num_t channel) {

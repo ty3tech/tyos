@@ -131,6 +131,8 @@ extern code_t hal_spi_configure(spi_bus_t *self, spi_config_t *config); // neces
 // returns true if the instance is reserved and should not be used by the application
 // returns false if the instance is available for use by software
 extern bool hal_spi_is_reserved(inst_num_t inst_num);
+extern bool hal_spi_can_read(spi_bus_t *self);
+extern bool hal_spi_can_write(spi_bus_t *self);
 extern code_t hal_spi_deinit(spi_bus_t *self);
 
 #endif

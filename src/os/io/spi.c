@@ -1,6 +1,8 @@
 
 #include "t3/io/spi.h"
 #include "t3/hal/spi.h"
+#include "t3/hal/serial.h"
+
 
 #if OS_CAPS(IO_SPI)
 
@@ -80,7 +82,7 @@ code_t spi_bus_init(spi_bus_t *self, inst_num_t inst_num) {
     return hal_spi_init(self);
 }
 
-code_t spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso) {
+code_t __spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso) {
     self->sck = sck;
     self->mosi = mosi;
     self->miso = miso;
@@ -100,7 +102,7 @@ code_t spi_bus_configure(spi_bus_t *self, spi_config_t *config) {
 }
 
 int spi_bus_read_write(spi_bus_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len) {
-    return hal_spi_read_write(self->impl, read_buf, write_buf, len);
+    return hal_spi_read_write(self, read_buf, write_buf, len);
 }
 
 int spi_bus_write(spi_bus_t *self, uint8_t *buf, size_t len) {
@@ -152,7 +154,7 @@ code_t spi_bus_activate_master_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mo
         return error(CODE_INVALID_STATE, "spi bus already has a master, must first call spi_bus_deactivate_master");
     }
     
-    spi_bus_activate(self, sck, mosi, miso);
+    __spi_bus_activate(self, sck, mosi, miso);
     spi_bus_set_master(self, &self->local_device, NULL);
 
     return hal_spi_activate(self);
@@ -169,7 +171,7 @@ spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device
 
 code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, char *name, spi_config_t *config) {
     self->bus = spi;
-    self->cs = io_pin_config_out(cs, IO_PIN_FUNC_SPI, IO_DRIVE_DEFAULT, false, true);
+    self->cs = io_pin_config_out(cs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
     
     if (config != NULL) {
         self->config = *config;
@@ -210,7 +212,7 @@ code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mos
         warn("spi_bus_activate_slave_mode: spi_bus%i has no master", self->inst_num);
     }
 
-    spi_bus_activate(self, sck, mosi, miso);
+    __spi_bus_activate(self, sck, mosi, miso);
     
     if (slave_config == NULL) {
         spi_config_t config;
@@ -266,7 +268,8 @@ int spi_slave_read_write(spi_slave_t *self, uint8_t *read_buf, uint8_t *write_bu
     if (self->cs != NULL) {
         io_pin_set_active(self->cs, true);
     }
-    int result = hal_spi_read_write(self->bus->impl, read_buf, write_buf, len);
+    spi_bus_configure(self->bus, &self->config);
+    int result = hal_spi_read_write(self->bus, read_buf, write_buf, len);
     if (self->cs != NULL) {
         io_pin_set_active(self->cs, false);
     }
@@ -283,6 +286,147 @@ void spi_slave_dispose(spi_slave_t *self) {
     self->device = NULL;
     self->inst_num = INST_NUM_INVALID;
     // mem->try_free(self);
+}
+
+
+
+/********** SPI_SERIAL_INTERFACE *********/
+static code_t __spi_serial_select(serial_interface_t *self, bool state) {
+    spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
+    if (iface->mode == SPI_MODE_SLAVE) {
+        iface->slave->cs->is_active.set(iface->slave->cs, state);
+    }
+    return CODE_SUCCESS;
+}
+
+static code_t __spi_serial_read(serial_interface_t *self, uint8_t *buf, uint32_t len) {
+    spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
+    len_t read = 0;
+    if (iface->mode == SPI_MODE_MASTER) {
+        read = spi_bus_read_write(iface->master->bus, buf, buf, len);
+    } else {
+        read = spi_slave_read_write(iface->slave, buf, buf, len);
+    }
+
+    if (read < len) {
+        return error(CODE_TRUNCATED, "spi_serial_read: read %i bytes instead of %i", read, len);
+    }
+    return CODE_SUCCESS;
+}
+
+static code_t __spi_serial_write(serial_interface_t *self, uint8_t *buf, uint32_t len) {
+    spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
+    len_t written = 0;
+    if (iface->mode == SPI_MODE_MASTER) {
+        written = spi_bus_read_write(iface->master->bus, buf, buf, len);
+    } else {
+        written = spi_slave_read_write(iface->slave, buf, buf, len);
+    }
+
+    if (written < len) {
+        return error(CODE_TRUNCATED, "spi_serial_write: wrote %i bytes instead of %i", written, len);
+    }
+    return CODE_SUCCESS;
+}
+
+static code_t __spi_serial_read_write(serial_interface_t *self, uint8_t *read_buf, uint8_t *write_buf, uint32_t len) {
+    spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
+    len_t rw = 0;
+    if (iface->mode == SPI_MODE_MASTER) {
+        rw = spi_bus_read_write(iface->master->bus, read_buf, write_buf, len);
+    } else {
+        rw = spi_slave_read_write(iface->slave, read_buf, write_buf, len);
+    }
+
+    if (rw < len) {
+        return error(CODE_TRUNCATED, "spi_serial_read_write: read/write %i bytes instead of %i", rw, len);
+    }
+    return CODE_SUCCESS;
+}
+
+static code_t __spi_serial_dispose(serial_interface_t *self) {
+    spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
+    if (iface->mode == SPI_MODE_MASTER) {
+        return CODE_SUCCESS;
+    } else {
+        spi_slave_dispose(iface->slave);
+    }
+    mem->try_free(iface);
+    return CODE_SUCCESS;
+}
+
+static bool __spi_serial_is_busy(serial_interface_t *self, io_dir_t dir) {
+    bool busy = false;
+    if (dir == IO_DIR_IN || dir == IO_DIR_ANY) {
+        busy = !hal_spi_can_read((spi_bus_t *)self->impl);
+    }
+    if (dir == IO_DIR_OUT || dir == IO_DIR_ANY) {
+        busy = busy || !hal_spi_can_write((spi_bus_t *)self->impl);
+    }
+    return busy;
+}
+
+static bool __spi_serial_is_ready(serial_interface_t *self, io_dir_t dir) {
+    return !__spi_serial_is_busy(self, dir);
+}
+
+static bool __spi_serial_can_true(serial_interface_t *self) {
+    return true;
+}
+
+static bool __spi_serial_can_false(serial_interface_t *self) {
+    return false;
+}
+
+static code_t __spi_serial_interface_init(spi_serial_interface_t *self, spi_mode_t mode, 
+    void *master_or_slave, bool can_read, bool can_write) {
+    self->base.impl = self;
+    self->mode = mode;
+    if (mode == SPI_MODE_MASTER) {
+        self->master = (spi_master_t *)master_or_slave;
+    } else {
+        self->slave = (spi_slave_t *)master_or_slave;
+    }
+
+    self->base.can_read = can_read ? __spi_serial_can_true : __spi_serial_can_false;
+    self->base.can_write = can_write ? __spi_serial_can_true : __spi_serial_can_false;
+    self->base.select = __spi_serial_select;
+    self->base.read = can_read ? __spi_serial_read : NULL;
+    self->base.write = can_write ? __spi_serial_write : NULL;
+    self->base.read_write = (can_read && can_write) ? __spi_serial_read_write : NULL;
+    self->base.is_busy = __spi_serial_is_busy;
+    self->base.is_ready = __spi_serial_is_ready;
+    self->base.dispose = __spi_serial_dispose;
+
+    return CODE_SUCCESS;
+}
+
+code_t spi_master_serial_interface_init(spi_serial_interface_t *self, spi_master_t *master, bool can_read, bool can_write) {
+    return __spi_serial_interface_init(self, SPI_MODE_MASTER, master, can_read, can_write);
+}
+
+serial_interface_t *spi_master_serial_interface_create(spi_master_t *master, bool can_read, bool can_write) {
+    spi_serial_interface_t *self = mem->alloc(sizeof(spi_serial_interface_t));
+    if (spi_master_serial_interface_init(self, master, can_read, can_write) < CODE_SUCCESS) {
+        error(_os_code, "spi_serial_interface_init failed");
+        mem->try_free(self);
+        return NULL;
+    }
+    return &self->base;
+}
+
+code_t spi_slave_serial_interface_init(spi_serial_interface_t *self, spi_slave_t *slave, bool can_read, bool can_write) {
+    return __spi_serial_interface_init(self, SPI_MODE_SLAVE, slave, can_read, can_write);
+}
+
+serial_interface_t *spi_slave_serial_interface_create(spi_slave_t *slave, bool can_read, bool can_write) {
+    spi_serial_interface_t *self = mem->alloc(sizeof(spi_serial_interface_t));
+    if (spi_slave_serial_interface_init(self, slave, can_read, can_write) < CODE_SUCCESS) {
+        error(_os_code, "spi_serial_interface_init failed");
+        mem->try_free(self);
+        return NULL;
+    }
+    return &self->base;
 }
 
 #endif

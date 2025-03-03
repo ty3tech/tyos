@@ -13,11 +13,11 @@ dma_channel_config dma_cfg;
 float cap_buf[FFT_SAMPLE_SIZE];
 spectrum_analyzer_t *spectrum = NULL;
 uint32_t sample_num = 0;
-mcp3200_t *adc = NULL;
+mcp32xx_t *adc = NULL;
 
 static void take_sample() {
     debug("spectrum_analyzer taking sample %i", sample_num);
-    int read = mcp3200_readf(adc, 0, cap_buf, FFT_SAMPLE_SIZE, 0);
+    int read = mcp32xx_readf(adc, 0, cap_buf, FFT_SAMPLE_SIZE, 0);
     debug("spectrum_analyzer read %i values", read);
 }
 
@@ -26,7 +26,7 @@ static void run_spectrum_analyzer() {
     __wait_async();
 
     spectrum = spectrum_create(SAMPLE_RATE, 1.0f, .1f, false);
-    adc = mcp3200_create(MCP3202, 2, 3, 4, 5, mcp3200_get_max_baud_rate(3.3));
+    adc = mcp32xx_create(MCP3202, 2, 3, 4, 5, mcp32xx_get_max_baud_rate(3.3));
 
     float sum = 0;
     uint8_t max = 0;

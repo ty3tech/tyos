@@ -7,9 +7,9 @@
 
 
 void run_peak_detect() {
-    mcp3200_t *adc = mcp3200_create(MCP3202, 2, 3, 4, 5, mcp3200_get_max_baud_rate(3.3));
+    mcp32xx_t *adc = mcp32xx_create(MCP3202, 2, 3, 4, 5, mcp32xx_get_max_baud_rate(3.3));
     printf("ADC baud_rate: %i\n", spi_get_baudrate(adc->spi));
-    input_adc_t *input = mcp3200_get_pin(adc, 0);
+    input_adc_t *input = mcp32xx_get_pin(adc, 0);
     stopwatch_init(&clock, TIME_PREC_US, true);
     stopwatch_timer_t *timer = stopwatch_timer_create(clock, "peak_detect", 50, TIME_PREC_MS, true);
     

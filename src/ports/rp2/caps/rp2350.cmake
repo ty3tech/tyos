@@ -1,5 +1,6 @@
 beginsection("RP2350_CAPS")
 
+include(${CMAKE_CURRENT_LIST_DIR}/rp2xxx.cmake)
 
 t3_add_board_specs(BOARD_PIN_COUNT 29)
 t3_add_board_specs(BOARD_ADC_COUNT 3)
@@ -13,9 +14,6 @@ t3_add_board_specs(BOARD_DMA_CH_COUNT 12)
 t3_add_board_specs(BOARD_IRQ_COUNT 32)
 t3_add_board_specs(BOARD_CPU_COUNT 2)
 
-t3_add_board_specs(
-    HAL_TICKS_PER_SEC=1000000
-)
 
 t3_add_board_specs(
     PICO_RP2350=1
@@ -38,7 +36,7 @@ t3_add_available_hw_caps(
     HW_IRQ
     HW_MATH
     HW_PIO
-    # HW_PWM_OUT
+    HW_PWM_OUT
     # HW_PWM_IN
     # HW_PWR
     # HW_PWR_EX

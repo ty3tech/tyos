@@ -495,8 +495,13 @@ code_t hal_spi_init(spi_bus_t *self) {
     return CODE_SUCCESS;
 }
 
+bool hal_spi_can_read(spi_bus_t *self) {
+    return spi_is_readable((spi_inst_t*)self->impl);
+}
 
-
+bool hal_spi_can_write(spi_bus_t *self) {
+    return spi_is_writable((spi_inst_t*)self->impl);
+}
 
 int hal_spi_read_write(spi_bus_t *self, byte_t *read_buf, byte_t *write_buf, size_t size) {
     spi_inst_t *inst = self->impl;
