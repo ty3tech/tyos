@@ -27,6 +27,7 @@ pwmout_result_t pwmout_init(pwmout_t *self, io_pin_t *pin, uint16_t duty, uint32
     return hal_pwm_create(self, pin, duty, frequency, variable_frequency);
 }
 
+// TODO: move more of this logic out of the hal
 code_t pwmout_set_duty_cycle(pwmout_t *self, uint16_t duty) {
     code_t result = hal_pwm_set_duty_cycle(self, duty);
 

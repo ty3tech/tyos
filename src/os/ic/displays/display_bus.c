@@ -165,7 +165,7 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         spi_slave_t *slave = (spi_slave_t *)self->impl;
         spi_bus_t *spi = slave->bus;
 
-        spi_config_t config;
+        serial_config_t config;
         spi_default_config(&config);
 
         slave->config.baudrate = self->driver->max_speed_hz;

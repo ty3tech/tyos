@@ -4,14 +4,14 @@
 #include "t3/hal/io.h"
 
 
-#if OS_CAPS(IC_SNx4)
+#if OS_CAPS_OR(IC_SNx4165, IC_SNx4595)
 
 
 #if OS_CAPS(IC_SNx4165)
-struct __snx4165;
+typedef struct __snx4165 snx4165_t;
 #endif
 #if OS_CAPS(IC_SNx4595)
-struct __snx4595;
+typedef struct __snx4595 snx4595_t;
 #endif
 
 #define SNx4_PIN_CNT 8
@@ -40,21 +40,24 @@ typedef struct {
 
 #if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
 snx4_gpio_t *snx4_gpio_create(struct __snx4165 *snx4165, struct __snx4595 *snx4595, io_pin_t *pins);
+code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, struct __snx4595 *snx4595, io_pin_t *pins);
 #elif OS_CAPS(IC_SNx4595)
 snx4_gpio_t *snx4_gpio_create(struct __snx4595 *snx4595, io_pin_t *pins);
+code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4595 *snx4595, io_pin_t *pins);
 #elif OS_CAPS(IC_SNx4165)
 snx4_gpio_t *snx4_gpio_create(struct __snx4165 *snx4165, io_pin_t *pins);
+code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, io_pin_t *pins);
 #else
 #error "SNx4 requires at least one shift register to be initialized"
 #endif
 
-#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
-code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, struct __snx4595 *snx4595, io_pin_t *pins);
-#elif OS_CAPS(IC_SNx4595)
-code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4595 *snx4595, io_pin_t *pins);
-#elif OS_CAPS(IC_SNx4165)
-code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, io_pin_t *pins);
-#endif
 code_t snx4_pin_init(io_pin_t *pin, pin_number_t pin_num, bool active_high);
+
+#if OS_CAPS(IC_SNx4595)
+code_t snx4_gpio_set_595(snx4_gpio_t *snx4, struct __snx4595 *snx4595);
+#endif
+#if OS_CAPS(IC_SNx4165)
+code_t snx4_gpio_set_165(snx4_gpio_t *snx4, struct __snx4165 *snx4165);
+#endif
 
 #endif

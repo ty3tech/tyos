@@ -19,8 +19,8 @@ typedef struct {
 
 
 //**** SPI_CONFIG ****//
-void spi_default_config(spi_config_t *config);
-void spi_validate_config(spi_config_t *config);
+void spi_default_config(serial_config_t *config);
+void spi_validate_config(serial_config_t *config);
 
 
 //**** SPI_DEVICE ****//
@@ -37,7 +37,7 @@ code_t spi_bus_activate_default(spi_bus_t *self);
 // code_t spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso);
 int spi_bus_read_write(spi_bus_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
 int spi_bus_write(spi_bus_t *self, uint8_t *buf, size_t len);
-code_t spi_bus_configure(spi_bus_t *self, spi_config_t *config);
+code_t spi_bus_configure(spi_bus_t *self, serial_config_t *config);
 void spi_bus_dispose(spi_bus_t *self);
 
 
@@ -49,12 +49,12 @@ code_t spi_bus_activate_master_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mo
 
 /********* SPI_SLAVE *********/
 spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device, 
-    char *name, spi_config_t *config);
+    char *name, serial_config_t *config);
 // initializes a new spi_slave device instance to be communicated with by the provided spi bus
 code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, 
-    char *name, spi_config_t *config);
+    char *name, serial_config_t *config);
 // activates the SPI bus in slave mode
-code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *slave_config, spi_slave_t *slave, char *name);
+code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, serial_config_t *slave_config, spi_slave_t *slave, char *name);
 code_t spi_bus_add_slave(spi_bus_t *self, spi_slave_t *slave);
 code_t spi_bus_get_slave(spi_bus_t *self, inst_num_t slave_inst, spi_slave_t **slave);
 code_t spi_bus_remove_slave(spi_bus_t *self, spi_slave_t *slave);

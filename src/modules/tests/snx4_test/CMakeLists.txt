@@ -1,5 +1,13 @@
 beginsection("MOD_SNx4_TEST")
 
+t3_add_os_reqs(
+    CORE_RAND
+
+    IC_SNx4
+    IC_SNx4595
+    IC_SNx4165
+)
+
 set(impl_sources
     module.c
     snx4_test.c

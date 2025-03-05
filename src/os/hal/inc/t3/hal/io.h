@@ -123,7 +123,7 @@ typedef struct __gpio_ctrl {
     inst_num_t pin_cnt;
     struct __io_pin *pins;
     hw_claims_t claims;
-    void *parent;
+    impl_t parent;
     struct __board *board;
 } gpio_ctrl_t;
 

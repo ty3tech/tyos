@@ -44,7 +44,7 @@ static len_t __loaded_mod_count = 0;
 
 // }
 
-void module_register(module_reg_t reg) {
+code_t module_register(module_reg_t reg) {
     if (__modreg == NULL) {
         debug("initializing module registry array");
         // __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
@@ -57,12 +57,19 @@ void module_register(module_reg_t reg) {
         arraylist_init(__modreg, &args);
     }
 
+    for (int i = 0; i < __modreg->count; i++) {
+        module_reg_t *existing = (module_reg_t *)arraylist_get(__modreg, i);
+        if (existing->module->id == reg.module->id) {
+            return error(CODE_KEY_EXISTS, "module with id %x (%s) is already registered", existing->module->id, debug_name_get(existing->module));
+        }
+    }
+
     module_reg_t *sreg = __modreg->base.mem->alloc(sizeof(module_reg_t));
     *sreg = reg;
     debug("registering module");
     debug("registering module 0x%x", reg.module->id);
     debug("registering module %s", debug_name_get(reg.module));
-    arraylist_add(__modreg, sreg);
+    return arraylist_add(__modreg, sreg);
     // add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
 }
 

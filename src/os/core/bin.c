@@ -7,6 +7,17 @@
 #define MAX_STRING_SIZE 1024
 #define MIN_BUF_GROW_SIZE 32
 
+
+
+unsigned char reverse_bits8(unsigned char b)
+{
+    // https://stackoverflow.com/questions/2602823/in-c-c-whats-the-simplest-way-to-reverse-the-order-of-bits-in-a-byte
+    // https://web.archive.org/web/20090413023416/http://www.inwap.com/pdp10/hbaker/hakmem/hacks.html#item167
+    return (b * 0x0202020202ULL & 0x010884422010ULL) % 0x3ff;
+}
+
+
+
 bool datatype_is_null(datatype_t datatype) {
     return datatype == DATATYPE_NULL;
 }

@@ -9,7 +9,7 @@
 
 
 
-#if HAL_CAPS(GPIO)
+#if OS_CAPS(IO_GPIO)
 
 //**** PIN_NUMS ****//
 inst_num_t pin_nums_get_pin(pin_nums_t *self, pin_num_scheme_t scheme) {
@@ -240,6 +240,179 @@ bool io_pin_is_reserved(pin_number_t pin_num, pin_num_scheme_t scheme) {
     }
     return hal_io_pin_reserved(&pin_nums);
 }
+
+
+
+
+//**** GPIO_SERIAL_INTERFACE ****//
+static bool __gpio_serial_can_read(serial_interface_t *serial) {
+    gpio_serial_interface_t *self = serial->impl;
+    return self->data_in != NULL;
+}
+
+static bool __gpio_serial_can_write(serial_interface_t *serial) {
+    gpio_serial_interface_t *self = serial->impl;
+    return self->data_out != NULL;
+}
+
+static code_t __gpio_serial_select(serial_interface_t *serial, bool state) {
+    gpio_serial_interface_t *self = serial->impl;
+    if (self->cs != NULL) {
+        io_pin_set_active(self->cs, state);
+        return CODE_SUCCESS;
+    }
+    return CODE_UNHANDLED;
+}
+
+static ticks_t __gpio_serial_clk_ticks_per_pulse(gpio_serial_interface_t *self) {
+    // TODO: determine clk pulse rate based on baudrate
+    // TODO: implement irq based clocking
+    baudrate_t pulses_per_sec = self->serial_config.baudrate * 2;    
+    return HAL_TICKS_PER_SEC / pulses_per_sec;
+}
+
+// TODO: option to use irq callbacks for async clock?
+static void __gpio_serial_clock(gpio_serial_interface_t *self, ticks_t ticks_per_pulse) {
+    if (self->clk == NULL) {
+        return;
+    }
+
+    io_pin_toggle(self->clk);
+    sleep_ticks(ticks_per_pulse);
+    io_pin_toggle(self->clk);
+}
+
+static code_t __gpio_serial_read(serial_interface_t *serial, void *buf, len_t len) {
+    gpio_serial_interface_t *self = serial->impl;
+    if (self->data_in == NULL) {
+        return error(CODE_INVALID_STATE, "gpio_serial_interface has no data_in pin");
+    }
+    self->is_reading = true;
+    ticks_t ticks_per_pulse = __gpio_serial_clk_ticks_per_pulse(self);
+    
+    for (int i = 0; i < len * BITS_PER_BYTE; i++) {
+        __gpio_serial_clock(self, ticks_per_pulse);
+        // TODO: verify (this was copilot generated)
+        ((uint8_t*)buf)[i / BITS_PER_BYTE] |= (hal_io_pin_read(self->data_in->pin_num) << (i % BITS_PER_BYTE));
+    }
+    self->is_reading = false;
+    return CODE_SUCCESS;
+}
+
+static code_t __gpio_serial_write(serial_interface_t *serial, void *buf, len_t len) {
+    gpio_serial_interface_t *self = serial->impl;
+    if (self->data_out == NULL) {
+        return error(CODE_INVALID_STATE, "gpio_serial_interface has no data_out pin");
+    }
+    self->is_writing = true;
+    ticks_t ticks_per_pulse = __gpio_serial_clk_ticks_per_pulse(self);
+    
+    for (int i = 0; i < len * BITS_PER_BYTE; i++) {
+        __gpio_serial_clock(self, ticks_per_pulse);
+        // TODO: verify
+        hal_io_pin_write(self->data_out->pin_num, ((uint8_t*)buf)[i / BITS_PER_BYTE] & (1 << (i % BITS_PER_BYTE)));
+    }
+    self->is_writing = false;
+    return CODE_SUCCESS;
+}
+
+static code_t __gpio_serial_read_write(serial_interface_t *serial, void *read_buf, void *write_buf, len_t len) {
+    gpio_serial_interface_t *self = serial->impl;
+    if (self->data_out == NULL) {
+        return error(CODE_INVALID_STATE, "gpio_serial_interface has no data_out pin");
+    }
+    self->is_writing = true;
+    self->is_reading = true;
+    ticks_t ticks_per_pulse = __gpio_serial_clk_ticks_per_pulse(self);
+    
+    for (int i = 0; i < len * BITS_PER_BYTE; i++) {
+        __gpio_serial_clock(self, ticks_per_pulse);
+        // TODO: verify
+        ((uint8_t*)read_buf)[i / BITS_PER_BYTE] |= (hal_io_pin_read(self->data_in->pin_num) << (i % BITS_PER_BYTE));
+        hal_io_pin_write(self->data_out->pin_num, ((uint8_t*)write_buf)[i / BITS_PER_BYTE] & (1 << (i % BITS_PER_BYTE)));
+    }
+    self->is_writing = false;
+    self->is_reading = false;
+}
+
+static bool __gpio_serial_is_busy(serial_interface_t *serial, io_dir_t dir) {
+    gpio_serial_interface_t *self = serial->impl;
+    if (dir == IO_DIR_IN) {
+        return self->is_reading;
+    } else if (dir == IO_DIR_OUT) {
+        return self->is_writing;
+    } else if (dir == IO_DIR_ANY) {
+        return self->is_reading || self->is_writing;
+    } else if (dir == IO_DIR_NONE) {
+        return !self->is_reading && !self->is_writing;
+    } else {
+        error(CODE_INVALID_PARAM, "invalid io_dir_t: %i", dir);
+        return false;
+    }
+}
+
+static bool __gpio_serial_is_ready(serial_interface_t *serial, io_dir_t dir) {
+    return !serial->is_busy(serial, dir);
+}
+
+static void __gpio_serial_dispose(serial_interface_t *serial) {
+    gpio_serial_interface_t *self = serial->impl;
+    if (self->clk != NULL) {
+        io_pin_dispose(self->clk);
+    }
+    if (self->cs != NULL) {
+        io_pin_dispose(self->cs);
+    }
+    if (self->data_in != NULL) {
+        io_pin_dispose(self->data_in);
+    }
+    if (self->data_out != NULL) {
+        io_pin_dispose(self->data_out);
+    }
+    self->clk = NULL;
+    self->cs = NULL;
+    self->data_in = NULL;
+    self->data_out = NULL;
+    self->base.impl = NULL;
+}
+
+serial_interface_t *gpio_serial_interface_create(io_pin_t *clk, io_pin_t *cs, io_pin_t *data_out, 
+    io_pin_t *data_in, bool use_irq_clk, serial_config_t *config) {
+    gpio_serial_interface_t *self = mem->alloc(sizeof(gpio_serial_interface_t));
+    if (self == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to allocate gpio_serial_interface_t");
+        return NULL;
+    }
+    if (gpio_serial_interface_init(self, clk, cs, data_out, data_in, use_irq_clk, config) < CODE_SUCCESS) {
+        error(_os_code, "gpio_serial_interface_init failed");
+        mem->try_free(self);
+        return NULL;
+    }
+    return &self->base;
+}
+
+code_t gpio_serial_interface_init(gpio_serial_interface_t *self, io_pin_t *clk, io_pin_t *cs, 
+    io_pin_t *data_out, io_pin_t *data_in, bool use_irq_clk, serial_config_t *config) {
+    self->clk = clk;
+    self->cs = cs;
+    self->data_in = data_in;
+    self->data_out = data_out;
+    self->use_irq_clk = 
+
+    self->base.impl = self;
+    self->base.can_read = &__gpio_serial_can_read;
+    self->base.can_write = &__gpio_serial_can_write;
+    self->base.select = __gpio_serial_select;
+    self->base.read = __gpio_serial_read;
+    self->base.write = __gpio_serial_write;
+    self->base.read_write = __gpio_serial_read_write;
+    self->base.is_busy = __gpio_serial_is_busy;
+    self->base.is_ready = __gpio_serial_is_ready;
+    self->base.dispose = __gpio_serial_dispose;
+    
+    return CODE_SUCCESS;
+}
+
 
 
 

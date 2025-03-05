@@ -323,7 +323,7 @@ typedef enum {
     BYTE_ORDER_MSB = 1,
 } byte_order_t;
 
-
+#define BITS_PER_BYTE 8
 
 
 //======== STRINGS ========//

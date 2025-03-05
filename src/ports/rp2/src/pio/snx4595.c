@@ -35,7 +35,7 @@
 //     return CODE_SUCCESS;
 // }
 
-// code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t *config) {
+// code_t snx4595_init(snx4595_t *self, snx4595_interface_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t *config) {
 //     if (mode == SNx4595_MODE_PIO) {
 //         if (config.pio.pio == NULL) {
 //             return error(CODE_INVALID_ARGS, "PIO config is required for SNx4595_MODE_PIO");
@@ -58,8 +58,8 @@
 // }
 
 // void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len) {
-//     if (len > self->chain_length) {
-//         raise_error_msgf("data len %i larger than chain_len %i", len, self->chain_length);
+//     if (len > self->chain_len) {
+//         raise_error_msgf("data len %i larger than chain_len %i", len, self->chain_len);
 //     }
 
 //     int8_t i;

@@ -11,7 +11,7 @@
 
 
 /********* SPI_CONFIG *********/
-WEAK void hal_spi_default_config(spi_config_t *config) {
+WEAK void hal_spi_default_config(serial_config_t *config) {
     config->baudrate = SPI_DEF_BAUDRATE;
     config->bitorder = BIT_ORDER_MSB;
     config->data_bits = SERIAL_DATABITS_8;
@@ -19,11 +19,11 @@ WEAK void hal_spi_default_config(spi_config_t *config) {
     config->polarity = SPI_POLARITY_0;
 }
 
-void spi_default_config(spi_config_t *config) {
+void spi_default_config(serial_config_t *config) {
     hal_spi_default_config(config);
 }
 
-void spi_validate_config(spi_config_t *config) {
+void spi_validate_config(serial_config_t *config) {
     if (config->baudrate < SPI_MIN_BAUDRATE || 
         config->bitorder > BIT_ORDER_MSB || 
         config->data_bits < 5 || config->data_bits > 9 ||
@@ -95,7 +95,7 @@ code_t spi_bus_activate_default(spi_bus_t *self) {
     return CODE_SUCCESS;
 }
 
-code_t spi_bus_configure(spi_bus_t *self, spi_config_t *config) {
+code_t spi_bus_configure(spi_bus_t *self, serial_config_t *config) {
     // TODO: maybe this should take in parameters so that the spi_bus_t.config can always represent current,
     // and be compared agains the changes to skip unnecessary reconfigurations. maybe add an "UNKNOWN" value to the config enums?
     return hal_spi_configure(self, config);
@@ -163,13 +163,13 @@ code_t spi_bus_activate_master_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mo
 
 
 /********* SPI_SLAVE *********/
-spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device, char *name, spi_config_t *config) {
+spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device, char *name, serial_config_t *config) {
     spi_slave_t *slave = mem->alloc(sizeof(spi_slave_t));
     spi_slave_init(slave, bus, cs, device, name, config);
     return slave;
 }
 
-code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, char *name, spi_config_t *config) {
+code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, char *name, serial_config_t *config) {
     self->bus = spi;
     self->cs = io_pin_config_out(cs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
     
@@ -207,7 +207,7 @@ code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_devic
 }
 
 // activates the SPI bus in slave mode
-code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, spi_config_t *slave_config, spi_slave_t *slave, char *name) {
+code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin_t *miso, io_pin_t *cs, serial_config_t *slave_config, spi_slave_t *slave, char *name) {
     if (self->master.device == NULL) {
         warn("spi_bus_activate_slave_mode: spi_bus%i has no master", self->inst_num);
     }
@@ -215,7 +215,7 @@ code_t spi_bus_activate_slave_mode(spi_bus_t *self, io_pin_t *sck, io_pin_t *mos
     __spi_bus_activate(self, sck, mosi, miso);
     
     if (slave_config == NULL) {
-        spi_config_t config;
+        serial_config_t config;
         spi_default_config(&config);
         slave_config = &config;
     }
@@ -299,7 +299,7 @@ static code_t __spi_serial_select(serial_interface_t *self, bool state) {
     return CODE_SUCCESS;
 }
 
-static code_t __spi_serial_read(serial_interface_t *self, uint8_t *buf, uint32_t len) {
+static code_t __spi_serial_read(serial_interface_t *self, void *buf, len_t len) {
     spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
     len_t read = 0;
     if (iface->mode == SPI_MODE_MASTER) {
@@ -314,7 +314,7 @@ static code_t __spi_serial_read(serial_interface_t *self, uint8_t *buf, uint32_t
     return CODE_SUCCESS;
 }
 
-static code_t __spi_serial_write(serial_interface_t *self, uint8_t *buf, uint32_t len) {
+static code_t __spi_serial_write(serial_interface_t *self, void *buf, len_t len) {
     spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
     len_t written = 0;
     if (iface->mode == SPI_MODE_MASTER) {
@@ -329,7 +329,7 @@ static code_t __spi_serial_write(serial_interface_t *self, uint8_t *buf, uint32_
     return CODE_SUCCESS;
 }
 
-static code_t __spi_serial_read_write(serial_interface_t *self, uint8_t *read_buf, uint8_t *write_buf, uint32_t len) {
+static code_t __spi_serial_read_write(serial_interface_t *self, void *read_buf, void *write_buf, len_t len) {
     spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
     len_t rw = 0;
     if (iface->mode == SPI_MODE_MASTER) {

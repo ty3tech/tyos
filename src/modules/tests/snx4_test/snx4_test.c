@@ -34,6 +34,11 @@ io_pin_t *test_pin2;
 io_pin_t *test_pin3;
 io_pin_t *test_pin4;
 
+snx4165_gpio_interface_t snx4165_gpio_interface;
+snx4165_interfaces_t snx4165_interfaces;
+snx4595_gpio_interface_t snx4595_gpio_interface;
+snx4595_interfaces_t snx4595_interfaces;
+
 static void __init_comm() {
     // TODO: init comm components, messages, etc.
 }
@@ -43,41 +48,42 @@ code_t snx4_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     __init_comm();
 
-    snx4165_init(&snx4165, SNx4165_MODE_PINS, CHAIN_LEN, (snx4165_config_t) {
-        .spi = NULL,
-        .pins = {
-            .sh_ld = board_claim_pin(sys.board, SNx4_TEST_165_PIN_SH_LD),
-            .clk = board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK),
-            .clk_inh = board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK_INH),
-            .qh = board_claim_pin(sys.board, SNx4_TEST_165_PIN_QH),
-        }
-    });
-    snx4165.byte_order = byte_order;
-    snx4165.bit_order = bit_order;
+    snx4165_gpio_interface_init(&snx4165_gpio_interface, &snx4165_interfaces,
+        board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK, PIN_NUM_SCHEME_GPIO),
+        board_claim_pin(sys.board, SNx4_TEST_165_PIN_SH_LD, PIN_NUM_SCHEME_GPIO),
+        board_claim_pin(sys.board, SNx4_TEST_165_PIN_QH, PIN_NUM_SCHEME_GPIO),
+        board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK_INH, PIN_NUM_SCHEME_GPIO),
+        NULL
+    );
+    snx4165_config_t snx4165_config = SNx4165_CONFIG();
+    snx4165_config.chain_len = CHAIN_LEN;
+    // snx4165_config.byte_order = byte_order;
+    // snx4165_config.bit_order = bit_order;
+    snx4165_config.invert_output = false;
+    snx4165_init(&snx4165, &snx4165_interfaces, &snx4165_config);
 
-    snx4595_init(&snx4595, SNx4595_MODE_PINS, CHAIN_LEN, (snx4595_config_t) {
-        .spi = NULL,
-        .pins = {
-            .rclk = board_claim_pin(sys.board, SNx4_TEST_595_PIN_RCLK),
-            .srclk = board_claim_pin(sys.board, SNx4_TEST_595_PIN_SRCLK),
-            .ser = board_claim_pin(sys.board, SNx4_TEST_595_PIN_SER),
-        }
-    });
-    snx4595.byte_order = byte_order;
-    snx4595.bit_order = bit_order;
+    snx4595_gpio_interface_init(&snx4595_gpio_interface, &snx4595_interfaces,
+        board_claim_pin(sys.board, SNx4_TEST_595_PIN_SER, PIN_NUM_SCHEME_GPIO),
+        board_claim_pin(sys.board, SNx4_TEST_595_PIN_RCLK, PIN_NUM_SCHEME_GPIO),
+        board_claim_pin(sys.board, SNx4_TEST_595_PIN_SRCLK, PIN_NUM_SCHEME_GPIO),
+        NULL,
+        NULL
+    );
+    snx4595_config_t snx4595_config = SNx4595_CONFIG();
+    snx4595_config.chain_len = CHAIN_LEN;
+    // snx4595_config.byte_order = byte_order;
+    // snx4595_config.bit_order = bit_order;
+    snx4595_init(&snx4595, &snx4595_interfaces, &snx4595_config);
 
+    snx4_gpio_init(&snx4, &snx4165, &snx4595, snx4_pins);
+
+    test_pin1 = gpio_ctrl_claim_pin(&snx4.gpio, 1, PIN_NUM_SCHEME_GPIO);
+    test_pin2 = gpio_ctrl_claim_pin(&snx4.gpio, 4, PIN_NUM_SCHEME_GPIO);
+    test_pin3 = gpio_ctrl_claim_pin(&snx4.gpio, 9, PIN_NUM_SCHEME_GPIO);
+    test_pin4 = gpio_ctrl_claim_pin(&snx4.gpio, 13, PIN_NUM_SCHEME_GPIO);
+    
     debug("snx4_test: starting test with byte_order: "__STRINGIFY(SYS_CFG(BYTE_ORDER))", bit_order: "__STRINGIFY(SYS_CFG(BIT_ORDER)));
-    
-    snx4.snx4165 = &snx4165;
-    snx4.snx4595 = &snx4595;
 
-    snx4_gpio_init(&snx4, snx4_pins);
-
-    test_pin1 = gpio_ctrl_claim_pin(&snx4.gpio, 1);
-    test_pin2 = gpio_ctrl_claim_pin(&snx4.gpio, 4);
-    test_pin3 = gpio_ctrl_claim_pin(&snx4.gpio, 9);
-    test_pin4 = gpio_ctrl_claim_pin(&snx4.gpio, 13);
-    
     return CODE_SUCCESS;
 }
 
@@ -145,7 +151,7 @@ code_t snx4_test_update() {
     claim_cnt = 0;
     for (i = 0; i < 4; i++) {
         int attempts = 0;
-        while (!gpio_ctrl_try_claim_pin(&snx4.gpio, rand_range(0, PIN_CNT), &test_pins[i]) && attempts < 20) {
+        while (!gpio_ctrl_try_claim_pin(&snx4.gpio, rand_range(0, PIN_CNT), PIN_NUM_SCHEME_GPIO, &test_pins[i]) && attempts < 20) {
             sleep_ms(1);
             attempts++;
         }

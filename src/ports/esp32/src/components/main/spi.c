@@ -9,7 +9,7 @@
 #define SPI_DEF_TIMEOUT_MS 2000
 
 
-void hal_spi_default_config(spi_config_t *config) {
+void hal_spi_default_config(serial_config_t *config) {
     config->mode = SPI_MODE_MASTER;
     config->baudrate = SPI_DEF_BAUDRATE;
     config->bitorder = BIT_ORDER_MSB;

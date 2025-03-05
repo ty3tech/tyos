@@ -2,12 +2,27 @@
 
 #include "t3/core.h"
 #include "t3/hal/io.h"
+#include "t3/hal/serial.h"
 
+
+#if OS_CAPS(IO_GPIO)
 
 typedef struct __led {
     io_pin_t *pin;
     prop(bool, __led, is_active);
 } led_t;
+
+typedef struct {
+    serial_interface_t base;
+    io_pin_t *clk;
+    io_pin_t *cs;
+    io_pin_t *data_out;
+    io_pin_t *data_in;
+    serial_config_t serial_config;
+    bool use_irq_clk;
+    bool is_reading;
+    bool is_writing;
+} gpio_serial_interface_t;
 
 
 // TODO: idea: remote/proxy pins, able to remote control pin on separate board/mcu as if it were local
@@ -47,9 +62,16 @@ void io_pin_toggle(io_pin_t *self);
 void io_pin_dispose(io_pin_t *self);
 
 
+
+/********* GPIO_SERIAL_INTERFACE *********/
+serial_interface_t *gpio_serial_interface_create(io_pin_t *clk, io_pin_t *cs, io_pin_t *data_out, io_pin_t *data_in, bool use_irq_clk, serial_config_t *config);
+code_t gpio_serial_interface_init(gpio_serial_interface_t *self, io_pin_t *clk, io_pin_t *cs, io_pin_t *data_out, io_pin_t *data_in, bool use_irq_clk, serial_config_t *config);
+
+
+
 //**** LED ****//
 void led_toggle(led_t *self);
 led_t *led_init(led_t *self, io_pin_t *pin, bool init_active);
 
 
-
+#endif

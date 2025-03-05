@@ -117,7 +117,7 @@ code_t sn76489_sound_init(sn76489_sound_t *sound, sn76489_t *hw) {
     return __sn76489_sound_init(&hw->audio_impl, &sound->base);
 }
 
-sound_t *__sn76489_sound_create(audio_impl_t *audio) {
+static sound_t *__sn76489_sound_create(audio_impl_t *audio) {
     sn76489_sound_t *sound = (sn76489_sound_t*)mem->alloc(sizeof(sn76489_sound_t));
     try(__sn76489_sound_init(audio, &sound->base));
     return &sound->base;
@@ -180,7 +180,7 @@ code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_sourc
 }
 
 
-static bool validate_channel(uint8_t channel) {
+static bool __validate_channel(uint8_t channel) {
     if (channel > 3) {
         raise_error_msgf("invalid channel: %i, must be between 0 and 3", channel);
         return false;
@@ -188,7 +188,7 @@ static bool validate_channel(uint8_t channel) {
     return true;
 }
 
-static bool validate_atten(uint8_t atten) {
+static bool __validate_atten(uint8_t atten) {
     if (atten > 15) {
         // printf("invalid atten: %i, must be between 0 and 15\n", atten);
         return false;
@@ -196,7 +196,7 @@ static bool validate_atten(uint8_t atten) {
     return true;
 }
 
-static bool validate_freq(sn76489_t *self, uint16_t freq) {
+static bool __validate_freq(sn76489_t *self, uint16_t freq) {
     if (freq < self->min_tone || freq > self->max_tone) {
         // printf("invalid freq: %i, must be between %i and %i\n", freq, self->min_tone, self->max_tone);
         return false;
@@ -204,7 +204,7 @@ static bool validate_freq(sn76489_t *self, uint16_t freq) {
     return true;
 }
 
-static bool validate_noise(uint8_t noise_type, uint8_t shift_rate) {
+static bool __validate_noise(uint8_t noise_type, uint8_t shift_rate) {
     if (noise_type > SN76489_NOISE_NONE) {
         printf("invalid noise_type: %i, must be between 0 and %i\n", noise_type, SN76489_NOISE_NONE);
         return false;
@@ -216,7 +216,7 @@ static bool validate_noise(uint8_t noise_type, uint8_t shift_rate) {
     return true;
 }
 
-static code_t await_ready(sn76489_t *self, bool value) {
+static code_t __await_ready(sn76489_t *self, bool value) {
     if (self->rdy != NULL) {
         ticks_t start = hal_get_ticks();
         ticks_t now = start;
@@ -226,7 +226,7 @@ static code_t await_ready(sn76489_t *self, bool value) {
             now = hal_get_ticks();
 
             if (now - start > TIMEOUT_US) {
-                return error(CODE_TIMEOUT, "timeout in await_ready");
+                return error(CODE_TIMEOUT, "timeout in __await_ready");
             }
         }
     }
@@ -234,8 +234,8 @@ static code_t await_ready(sn76489_t *self, bool value) {
     return CODE_SUCCESS;
 }
 
-static void write_next_byte(sn76489_t *self, uint8_t b) {
-    await_ready(self, true);
+static void __write_next_byte(sn76489_t *self, uint8_t b) {
+    __await_ready(self, true);
 
     if (self->outputs[0] != NULL) {
         for (uint8_t i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
@@ -259,7 +259,7 @@ static void write_next_byte(sn76489_t *self, uint8_t b) {
     }
     self->we->is_active.set(self->we, true);
 
-    await_ready(self, true);
+    __await_ready(self, true);
     
     if (self->ce != NULL) {
         self->ce->is_active.set(self->ce, false);
@@ -326,12 +326,16 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489
 #if OS_CAPS(IC_SNx4595)
     } else if (params->shift_reg != NULL) {
         self->shift_reg = params->shift_reg;
-        self->shift_reg->pin_auto_update = true;
+        // self->shift_reg->pin_auto_update = false;
         self->shift_reg->bit_order = BIT_ORDER_MSB;
-        snx4595_create_gpio(params->shift_reg, true);
-        if (params->shift_reg->snx4 == NULL) {
-            return error(CODE_ALLOC_FAIL, "failed to allocate snx4595 gpio");
+        if (self->shift_reg->snx4 == NULL) {
+            debug("auto-creating snx4_gpio for snx4595");
+            snx4595_create_gpio(params->shift_reg, true);
+            if (params->shift_reg->snx4 == NULL) {
+                return error(CODE_ALLOC_FAIL, "failed to allocate snx4595 gpio");
+            }
         }
+        
         for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
             self->outputs[i] = &params->shift_reg->snx4->gpio.pins[i];
         }
@@ -354,29 +358,29 @@ void sn76489_mute(sn76489_t *self) {
 }
 
 void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten) {
-    if (!validate_channel(channel) || !validate_atten(atten)) {
+    if (!__validate_channel(channel) || !__validate_atten(atten)) {
         return;
     }
 
     // printf("setting channel %i atten to %i\n", channel, atten);
 
     uint8_t b = (LATCH_BYTE << 7) | (channel << 5) | MODE_ATTEN << 4 | (0b00001111 & atten);
-    write_next_byte(self, b);
+    __write_next_byte(self, b);
 }
 
 void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate) {
-    if (!validate_noise(noise_type, shift_rate)) {
+    if (!__validate_noise(noise_type, shift_rate)) {
         return;
     }
 
     uint8_t b = (LATCH_BYTE << 7) | (REG_NOISE << 5) | (noise_type << 2) | shift_rate;
-    write_next_byte(self, b);
+    __write_next_byte(self, b);
 }
 
 void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
     // printf("setting tone channel %i freq to %i\n", channel, freq);
     
-    if (!validate_channel(channel) || !validate_freq(self, freq)) {
+    if (!__validate_channel(channel) || !__validate_freq(self, freq)) {
         return;
     }
 
@@ -389,8 +393,8 @@ void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
     uint8_t lb = (LATCH_BYTE << 7) | (channel << 5) | (MODE_TONE << 4) | (n & 0b00001111);
     uint8_t db = ((n >> 4) & 0b00111111) | (DATA_BYTE << 7); // Unnecessary but demonstrates the data byte placement.
 
-    write_next_byte(self, lb);
-    write_next_byte(self, db);
+    __write_next_byte(self, lb);
+    __write_next_byte(self, db);
 }
 
 void sn76489_dispose(sn76489_t *self) {

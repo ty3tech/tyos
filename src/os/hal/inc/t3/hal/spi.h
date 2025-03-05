@@ -27,33 +27,6 @@ typedef enum {
     SPI_MODE_SLAVE,
 } spi_mode_t;
 
-/** \brief Enumeration of SPI CPHA (clock phase) values.
- *  \ingroup hardware_spi
- */
-typedef enum {
-    SPI_PHASE_0 = 0,
-    SPI_PHASE_1 = 1
-} spi_phase_t;
-
-/** \brief Enumeration of SPI CPOL (clock polarity) values.
- *  \ingroup hardware_spi
- */
-typedef enum {
-    SPI_POLARITY_0 = 0,
-    SPI_POLARITY_1 = 1
-} spi_polarity_t;
-
-
-typedef struct {
-    // spi_mode_t mode;
-    baudrate_t baudrate;
-    serial_databits_t data_bits;
-    spi_phase_t phase;
-    spi_polarity_t polarity;
-    bit_order_t bitorder;
-    byte_order_t byteorder;
-} spi_config_t;
-
 // represents a single spi device on a bus, which may be a master or slave
 // how the device communicates with the bus is determined by the mode
 typedef struct __spi_device {
@@ -74,7 +47,7 @@ typedef struct __spi_master {
 // represents a single device on an spi bus, which may have it's own chip select pin and other configuration
 typedef struct __spi_slave {
     debug_name();
-    spi_config_t config;
+    serial_config_t config;
     spi_bus_t *bus;
     io_pin_t *cs;
     spi_device_t *device;
@@ -89,7 +62,7 @@ typedef struct {
 
 typedef struct __spi_bus {
     debug_name();
-    // spi_config_t config;
+    // serial_config_t config;
     spi_device_t local_device;
     inst_num_t inst_num;
     struct __board *board;
@@ -110,8 +83,8 @@ typedef struct __spi_bus {
 
 
 
-// configures the provided spi_config_t with default values for the hardware platform
-extern void hal_spi_default_config(spi_config_t *config);
+// configures the provided serial_config_t with default values for the hardware platform
+extern void hal_spi_default_config(serial_config_t *config);
 // initializes the spi hardware instance and any used streams and other resources needed making it ready for use
 // based on the provided config, but does not yet activate or claim any pins
 extern code_t hal_spi_init(spi_bus_t *self);
@@ -126,7 +99,7 @@ extern code_t hal_spi_bus_add_slave(spi_bus_t *self, spi_slave_t *slave);
 extern int hal_spi_read_write(spi_bus_t *self, byte_t *read_buf, byte_t *write_buf, size_t len);
 extern int hal_spi_write(spi_bus_t *self, byte_t *buf, size_t len);
 // will configure, or reconfigure, they spi hardware instance with the current config if it has changed
-extern code_t hal_spi_configure(spi_bus_t *self, spi_config_t *config); // necessary?
+extern code_t hal_spi_configure(spi_bus_t *self, serial_config_t *config); // necessary?
 // determines whether the spi instance is reserved by the hardware for other purposes. 
 // returns true if the instance is reserved and should not be used by the application
 // returns false if the instance is available for use by software

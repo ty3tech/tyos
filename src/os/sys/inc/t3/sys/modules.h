@@ -90,7 +90,7 @@ typedef struct __module {
 } module_t;
 
 
-void module_register(module_reg_t reg);
+code_t module_register(module_reg_t reg);
 
 code_t load_registered_modules(struct __sys *sys);
 void start_registered_modules();

@@ -2,6 +2,8 @@
 
 #include "t3/hal/io.h"
 
+typedef uint32_t baudrate_t;
+
 typedef enum {
     SERIAL_DATABITS_5 = 5,
     SERIAL_DATABITS_6 = 6,
@@ -22,17 +24,41 @@ typedef enum {
     SERIAL_STOP_BITS_2 = 2,
 } serial_stop_bits_t;
 
+/** \brief Enumeration of SPI CPHA (clock phase) values.
+ *  \ingroup hardware_spi
+ */
+typedef enum {
+    SPI_PHASE_0 = 0,
+    SPI_PHASE_1 = 1
+} serial_phase_t;
+
+/** \brief Enumeration of SPI CPOL (clock polarity) values.
+ *  \ingroup hardware_spi
+ */
+typedef enum {
+    SPI_POLARITY_0 = 0,
+    SPI_POLARITY_1 = 1
+} serial_polarity_t;
+
+typedef struct {
+    baudrate_t baudrate;
+    serial_databits_t data_bits;
+    serial_phase_t phase;
+    serial_polarity_t polarity;
+    bit_order_t bitorder;
+    byte_order_t byteorder;
+} serial_config_t;
+
+
 typedef struct __serial_interface {
+    impl_t impl;
     code_t (*select)(struct __serial_interface *self, bool state);
-    code_t (*read)(struct __serial_interface *self, uint8_t *buf, uint32_t len);
-    code_t (*write)(struct __serial_interface *self, uint8_t *buf, uint32_t len);
-    code_t (*read_write)(struct __serial_interface *self, uint8_t *read_buf, uint8_t *write_buf, uint32_t len);
-    code_t (*dispose)(struct __serial_interface *self);
+    code_t (*read)(struct __serial_interface *self, void *buf, len_t len);
+    code_t (*write)(struct __serial_interface *self, void *buf, len_t len);
+    code_t (*read_write)(struct __serial_interface *self, void *read_buf, void *write_buf, len_t len);
+    void (*dispose)(struct __serial_interface *self);
     bool (*is_ready)(struct __serial_interface *self, io_dir_t dir);
     bool (*is_busy)(struct __serial_interface *self, io_dir_t dir);
     bool (*can_read)(struct __serial_interface *self);
     bool (*can_write)(struct __serial_interface *self);
-    void *impl;
 } serial_interface_t;
-
-typedef unsigned int baudrate_t;

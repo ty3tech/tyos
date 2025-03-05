@@ -78,7 +78,7 @@ uint32_t mcp32xx_get_max_baud_rate(float vref);
 void mcp32xx_dispose(mcp32xx_t *self);
 
 #if OS_CAPS(IO_SPI)
-void mcp32xx_get_spi_config(mcp32xx_t *self, spi_config_t *config);
+void mcp32xx_get_spi_config(mcp32xx_t *self, serial_config_t *config);
 #endif
 
 input_adc_t *mcp32xx_get_pin(mcp32xx_t *self, pin_req_t channel);

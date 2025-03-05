@@ -9,313 +9,289 @@
 #if OS_CAPS(IC_SNx4595)
 
 
-/**** CHIP FUNCTIONS */
-static void __snx4595_clock(snx4595_t *self){
-#if HAL_CAPS(GPIO)
-    if (self->mode == SNx4595_MODE_PINS) {
-        io_pin_t *clk = NULL;
-        if (self->config.pins.rclk != NULL && self->config.pins.srclk != NULL) {
-            // separate register and storage clocks
-            clk = self->config.pins.srclk;
-        } else {
-            // clks are tied together srclk is always one pulse ahead of rclk
-            // this means we need an extra clk pulse here 
-            clk = self->config.pins.srclk != NULL ? self->config.pins.srclk : self->config.pins.rclk;
-        }
+code_t snx4595_init(snx4595_t *self, snx4595_interfaces_t *interface, snx4595_config_t *config) {
+    validate(self != NULL);
+    validate(interface != NULL);
 
-        clk->value.set(clk, true);
-        clk->value.set(clk, false);
+    if (config == NULL) {
+        config = &SNx4595_CONFIG();
     }
-#endif
-}
+    
+    validate(config->chain_len > 0 && config->chain_len < SNx4595_MAX_CHAIN_LEN);
 
-static void __snx4595_latch(snx4595_t *self) {
-    if (false) {
-#if HAL_CAPS(SPI)
-    } else if (self->mode == SNx4595_MODE_SPI) {
-        self->config.spi_slave->cs->value.set(self->config.spi_slave->cs, true);
-        self->config.spi_slave->cs->value.set(self->config.spi_slave->cs, false);
-#endif
-#if HAL_CAPS(GPIO)
-    } else if (self->mode == SNx4595_MODE_PINS) {
-        io_pin_t *clk = NULL;
-        if (self->config.pins.rclk != NULL && self->config.pins.srclk != NULL) {
-            // separate register and serial clocks
-            clk = self->config.pins.rclk;
-        } else {
-            // TODO: the datasheet claims this is possible:
-            // "If both clocks are tied together, the storage register is always 
-            // one clock pulse ahead of the shift register."
-            // but i can't seem to get the timing working right. it would be great
-            // to be able to use the same pin for both clocks, only 2 required pins for the whole chain
-
-            // clks are tied togetner srclk is always one pulse ahead of rclk
-            // this means we need an extra clk pulse here 
-            clk = self->config.pins.rclk != NULL ? self->config.pins.rclk : self->config.pins.srclk;
-            // clk->value.set(clk, true);
-            // clk->value.set(clk, false);
-        }
-        clk->value.set(clk, true);
-        clk->value.set(clk, false);
-    }
-#endif
-}
-
-#if HAL_CAPS(GPIO)
-
-static void __snx4595_write_byte(snx4595_t *self, uint8_t data, len_t l) {
-    bool bit;
-
-    for (uint8_t i = 0; i < SNx4_PIN_CNT; i++) {
-        if (self->bit_order == CFG_SYS_BIT_ORDER) {
-            bit = (data & (1 << i)) > 0;
-        } else {
-            bit = (data & (1 << (7 - i))) > 0;
-        }
-        self->config.pins.ser->value.set(self->config.pins.ser, bit);
-        __snx4595_clock(self);
-#ifdef SNx4_DEBUG_WRITE
-        debug("snx4595: %i:%i", (SNx4_PIN_CNT * l) + i, bit);
-#endif
-    }
-
-    __snx4595_latch(self);
-}
-#endif
-
-static void __snx4595_begin_op(snx4595_t *self) {
-#if HAL_CAPS(GPIO)
-    if (self->mode == SNx4595_MODE_PINS) {
-        if (self->config.pins.srclk != NULL) {
-            self->config.pins.srclk->value.set(self->config.pins.srclk, false);
-        }
-        if (self->config.pins.rclk != NULL) {
-            self->config.pins.rclk->value.set(self->config.pins.rclk, false);
-        }
-
-        if (self->config.pins.srclr != NULL) {
-            // TODO: test this works/is necessary?
-            self->config.pins.srclr->value.set(self->config.pins.srclr, false);
-            self->config.pins.srclr->value.set(self->config.pins.srclr, true);
-        }
-
-        if (self->config.pins.oe != NULL) {
-            // active low
-            self->config.pins.oe->value.set(self->config.pins.oe, false);
-        }
-    }
-#endif
-}
-
-static void __snx4595_end_op(snx4595_t *self) {
-#if HAL_CAPS(GPIO)
-    if (self->mode == SNx4595_MODE_PINS) {
-        // TODO: srclr on op_end?
-
-        if (self->config.pins.oe != NULL) {
-            self->config.pins.oe->value.set(self->config.pins.oe, true);
-        }
-
-        if (self->config.pins.srclk != NULL) {
-            self->config.pins.srclk->value.set(self->config.pins.srclk, false);
-        }
-        if (self->config.pins.rclk != NULL) {
-            self->config.pins.rclk->value.set(self->config.pins.rclk, false);
-        }
-    }
-#endif
-}
-
-
-
-#if HAL_CAPS(SPI)
-static code_t __snx4595_init_spi(snx4595_t *self) {
-    validate(self->config.spi_slave != NULL);
-
-    spi_bus_t *spi = self->config.spi_slave->bus;
-    self->config.spi_slave->config.bitorder = BIT_ORDER_MSB;
-    self->config.spi_slave->config.data_bits = SERIAL_DATABITS_8;
-    self->config.spi_slave->config.phase = SPI_PHASE_0;
-    self->config.spi_slave->config.polarity = SPI_POLARITY_0;
-    spi_bus_configure(spi, &self->config.spi_slave->config);
-
-    return CODE_SUCCESS;
-}
-#endif
-
-#if HAL_CAPS(GPIO)
-static code_t __snx4595_init_pins(snx4595_t *self) {
-    validate(self->config.pins.ser != NULL);
-    validate(self->config.pins.rclk != NULL || self->config.pins.srclk != NULL);
-
-    // required pins
-    io_pin_config_out(self->config.pins.ser, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
-
-    // clk pins can be tied together but at least one is required
-    if (self->config.pins.srclk != NULL) {
-        io_pin_config_out(self->config.pins.srclk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
-    }
-    if (self->config.pins.rclk != NULL) {
-        io_pin_config_out(self->config.pins.rclk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
-    }
-
-    // optional pins, can be tied high/low
-    if (self->config.pins.oe != NULL) {
-        io_pin_config_out(self->config.pins.oe, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
-    }
-    if (self->config.pins.srclr != NULL) {
-        io_pin_config_out(self->config.pins.srclr, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
-    }
-
-    return CODE_SUCCESS;
-}
-#endif
-
-code_t snx4595_init(snx4595_t *self, snx4595_mode_t mode, snx4_chain_len_t chain_len, snx4595_config_t *config) {
-    validate(chain_len > 0 && chain_len < SNx4595_MAX_CHAIN_LEN);
-
-    self->mode = mode;
-    self->chain_length = chain_len;
-    self->config = *config;
-    self->data = (uint8_t*)mem->alloc(sizeof(uint8_t) * chain_len);
-    self->pin_auto_update = true;
-    self->bit_order = SYS_CFG(BIT_ORDER);
-    self->byte_order = SYS_CFG(BYTE_ORDER);
-    self->snx4 = NULL;
+    self->interface = *interface;
+    self->chain_len = config->chain_len;
+    self->data = (uint8_t*)mem->alloc(sizeof(uint8_t) * config->chain_len);
+    self->pin_auto_update = config->pin_auto_update;
+    self->bit_order = config->bit_order;
+    self->byte_order = config->byte_order;
+    self->snx4 = config->snx4;
 
     if (self->snx4 != NULL) {
-        snx4_gpio_init(self->snx4, self, NULL);
-    }
-
-    if (mode == SNx4595_MODE_UNKNOWN) {
-        return error(CODE_INVALID_ARGS, "mode is required");
-#if HAL_CAPS(SPI)
-    } else if (mode == SNx4595_MODE_SPI) {
-        if (config->spi_slave == NULL) {
-            return error(CODE_INVALID_ARGS, "SPI config is required for SNx4595_MODE_SPI");
-        }
-        __snx4595_init_spi(self);
-#endif
-#if HAL_CAPS(GPIO)
-    } else if (mode == SNx4595_MODE_PINS) {
-        if (self->config.pins.ser == NULL || (self->config.pins.srclk == NULL && self->config.pins.rclk == NULL)) {
-            return error(CODE_INVALID_ARGS, "SER, SRCLK, and RCLK pins are required for SNx4595_MODE_PINS");
-        }
-        return __snx4595_init_pins(self);
-#endif
-#if HAL_CAPS(PIO)
-    } else if (mode == SNx4595_MODE_PIO) {
-        // TODO: call custom interface
-        return error(CODE_UNSUPPORTED, "SNx4595_MODE_PIO not supported");
-#else
-#endif
-    } else {
-        return error(CODE_UNIMPLEMENTED, "unknown or unavailable SNx4595_MODE: %i", mode);
+        snx4_gpio_set_595(self->snx4, self);
     }
 
     return CODE_SUCCESS;
 }
 
+static code_t __snx4595_write(snx4595_t *self, snx4595_interface_t *iface) {
+    bool bit;
+    divmodu32_result_t divmod;
 
-void snx4595_write_byte(snx4595_t *self, byte_t data) {
-    self->data[0] = data;
-    __snx4595_begin_op(self);
-    if (false) { // to allow for variable hw options below in an if/else
-#if HAL_CAPS(SPI)
-    } else if (self->mode == SNx4595_MODE_SPI) {
-        spi_slave_write(self->config.spi_slave, self->data, 1);
-#endif
-#if HAL_CAPS(PIO)
-    } else if (self->mode == SNx4595_MODE_PIO) {
-        // TODO: call custom interface
-#endif
-#if HAL_CAPS(GPIO)
-    } else if (self->mode == SNx4595_MODE_PINS) {
-        __snx4595_write_byte(self, data, 0);
+    for (int ic = self->chain_len - 1; ic >= 0; ic--) {
+        for (int ib = 0; ib < SNx4595_PIN_COUNT; ib++) {
+            if (self->bit_order == CFG_SYS_BIT_ORDER) {
+                bit = (self->data[ic] & (1 << ib)) > 0;
+            } else {
+                bit = (self->data[ic] & (1 << (7 - ib))) > 0;
+            }
+            iface->shift_bit_out(self, bit);
+            iface->clock_pulse(self);
+    #ifdef SNx4_DEBUG_WRITE
+            debug("snx4595: %i:%i", (self->chain_len * SNx4595_PIN_COUNT) - i, bit);
+    #endif
+        }
     }
-#endif
-    __snx4595_end_op(self);
+    iface->latch_bit(self);
+    return CODE_SUCCESS;
 }
 
-void snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len) {
-    if (len > self->chain_length) {
-        raise_error_msgf("data len %i larger than chain_len %i", len, self->chain_length);
+static code_t __snx4595_serial_write_byte(snx4595_t *self, serial_interface_t *iface, byte_t data) {
+    try_fail_seq(
+        iface->select(iface, true),
+        iface->write(iface, &data, 1),
+        iface->select(iface, false)
+    );
+    
+    return CODE_SUCCESS;
+}
+
+code_t snx4595_write_byte(snx4595_t *self, byte_t data) {
+    code_t result;
+    self->data[0] = data;
+
+    if (self->interface.mode == SNx4595_INTERFACE_MODE_GPIO) {
+        self->interface.gpio->base.begin_op(self);
+        result = __snx4595_write(self, &self->interface.gpio->base);
+        self->interface.gpio->base.end_op(self);
+    } else if (self->interface.mode == SNx4595_INTERFACE_MODE_SERIAL) {
+        result = __snx4595_serial_write_byte(self, self->interface.serial, data);
+    } else if (self->interface.mode == SNx4595_INTERFACE_MODE_CUSTOM) {
+        self->interface.custom->begin_op(self);
+        result = __snx4595_write(self, self->interface.custom);
+        self->interface.custom->end_op(self);
+    } else {
+        return error(CODE_INVALID_ARGS, "unknown snx4595 mode: %i", self->interface.mode);
+    }
+    return result;
+}
+
+code_t snx4595_write(snx4595_t *self, void *data, snx4_chain_len_t len) {
+    if (len > self->chain_len) {
+        return error(CODE_OVERFLOW, "data len %i larger than chain_len %i", len, self->chain_len);
     }
 
     int8_t i;
     for (i = 0; i < len; i++) {
         self->data[i] = ((byte_t *)data)[i];
     }
-    // self->data = data;
-    __snx4595_begin_op(self);
-    if (false) {
-#if HAL_CAPS(SPI)
-    } else if (self->mode == SNx4595_MODE_SPI) {
-        spi_slave_write(self->config.spi_slave, data, len);
-        __snx4595_latch(self);
-#endif
-#if HAL_CAPS(PIO)
-    } else if (self->mode == SNx4595_MODE_PIO) {
-        // if (len > 4) {
-        //     raise_error_msg("PIO only supports a chain length up to 4 devices.");
-        // }
 
-        // uint32_t pdata;
-        // for (i = 0; i < len; i++) {
-        //     // should this be MSB or LSB?
-        //     pdata |= (self->data[i] << (i * 8));
-        // }
-        // snx4595_pio_write(self->config.pio.pio, self->config.pio.sm_inst, pdata);
-#endif
-#if HAL_CAPS(GPIO)
-    } else if (self->mode == SNx4595_MODE_PINS) {
-        if (self->byte_order == CFG_SYS_BYTE_ORDER) {
-            for (i = 0; i < len; i++) {
-                __snx4595_write_byte(self, self->data[i], i);
-            }
-        } else {
-            for (i = len - 1; i >= 0; i--) {
-                __snx4595_write_byte(self, self->data[i], i);
-            }
-        }
+    return snx4595_flush(self);
+}
+
+code_t snx4595_flush(snx4595_t *self) {
+    int i;
+
+    if (self->interface.mode == SNx4595_INTERFACE_MODE_GPIO) {
+        self->interface.gpio->base.begin_op(self);
+        __snx4595_write(self, &self->interface.gpio->base);
+        self->interface.gpio->base.end_op(self);
+    } else if (self->interface.mode == SNx4595_INTERFACE_MODE_SERIAL) {
+        try_fail_seq(
+            self->interface.serial->select(self->interface.serial, true),
+            self->interface.serial->write(self->interface.serial, self->data, self->chain_len),
+            self->interface.serial->select(self->interface.serial, false)
+        );
+    } else if (self->interface.mode == SNx4595_INTERFACE_MODE_CUSTOM) {
+        self->interface.custom->begin_op(self);
+        __snx4595_write(self, self->interface.custom);
+        self->interface.custom->end_op(self);
+    } else {
+        return error(CODE_INVALID_ARGS, "unknown snx4595 mode: %i", self->interface.mode);
     }
-#endif
-    __snx4595_end_op(self);
+    return CODE_SUCCESS;
 }
 
 void snx4595_dispose(snx4595_t *self) {
-#if HAL_CAPS(SPI)
-    if (self->mode == SNx4595_MODE_SPI) {
-        if (self->config.spi_slave != NULL) {
-            spi_slave_dispose(self->config.spi_slave);
-            self->config.spi_slave = NULL;
-        }
+    if (self->interface.mode == SNx4595_INTERFACE_MODE_SERIAL) {
+        self->interface.serial->dispose(self->interface.serial);
+    } else if (self->interface.mode == SNx4595_INTERFACE_MODE_GPIO) {
+        self->interface.gpio->base.dispose(self);
     }
-#endif
-
-#if HAL_CAPS(GPIO)
-    if (self->mode == SNx4595_MODE_PINS) {
-        self->config.pins.ser->dispose(self->config.pins.ser);
-        self->config.pins.srclk->dispose(self->config.pins.srclk);
-        self->config.pins.rclk->dispose(self->config.pins.rclk);
-        self->config.pins.srclr->dispose(self->config.pins.srclr);
-        self->config.pins.oe->dispose(self->config.pins.oe);
-    }
-#endif
 
     // TODO: should we keep track of pins we create and dispose them too?
 
     free(self->data);
     self->data = NULL;
 
-    free(self);
+    // free(self);
 }
 
-void snx4595_flush(snx4595_t *self) {
-    for (int i = 0; i < self->chain_length; i++) {
-        snx4595_write_byte(self, self->data[i]);
+
+
+
+
+static code_t __snx4595_gpio_begin_op(snx4595_t *self) {
+    snx4595_gpio_interface_t *iface = self->interface.gpio;
+        
+    if (iface->srclk != NULL) {
+        iface->srclk->value.set(iface->srclk, false);
     }
+    if (iface->rclk != NULL) {
+        iface->rclk->value.set(iface->rclk, false);
+    }
+
+    if (iface->srclr != NULL) {
+        // TODO: test this works/is necessary?
+        iface->srclr->value.set(iface->srclr, false);
+        iface->srclr->value.set(iface->srclr, true);
+    }
+
+    if (iface->oe != NULL) {
+        // active low
+        iface->oe->value.set(iface->oe, false);
+    }
+    return CODE_SUCCESS;
 }
+
+static code_t __snx4595_gpio_end_op(snx4595_t *self) {
+    snx4595_gpio_interface_t *iface = self->interface.gpio;
+    // TODO: srclr on op_end?
+
+    if (iface->oe != NULL) {
+        iface->oe->value.set(iface->oe, true);
+    }
+
+    if (iface->srclk != NULL) {
+        iface->srclk->value.set(iface->srclk, false);
+    }
+    if (iface->rclk != NULL) {
+        iface->rclk->value.set(iface->rclk, false);
+    }
+    return CODE_SUCCESS;
+}
+
+static code_t __snx4595_gpio_clock_pulse(snx4595_t *self){
+    snx4595_gpio_interface_t *iface = self->interface.gpio;
+
+    io_pin_t *clk = NULL;
+    if (iface->rclk != NULL && iface->srclk != NULL) {
+        // separate register and storage clocks
+        clk = iface->srclk;
+    } else {
+        // clks are tied together srclk is always one pulse ahead of rclk
+        // this means we need an extra clk pulse here 
+        clk = iface->srclk != NULL ? iface->srclk : iface->rclk;
+    }
+
+    clk->value.set(clk, true);
+    clk->value.set(clk, false);
+    return CODE_SUCCESS;
+}
+
+static code_t __snx4595_gpio_latch_bit(snx4595_t *self) {
+    snx4595_gpio_interface_t *iface = self->interface.gpio;
+
+    io_pin_t *clk = NULL;
+    if (iface->rclk != NULL && iface->srclk != NULL) {
+        // separate register and serial clocks
+        clk = iface->rclk;
+    } else {
+        // TODO: the datasheet claims this is possible:
+        // "If both clocks are tied together, the storage register is always 
+        // one clock pulse ahead of the shift register."
+        // but i can't seem to get the timing working right. it would be great
+        // to be able to use the same pin for both clocks, only 2 required pins for the whole chain
+
+        // clks are tied together srclk is always one pulse ahead of rclk
+        // this means we need an extra clk pulse here 
+        clk = iface->rclk != NULL ? iface->rclk : iface->srclk;
+        // clk->value.set(clk, true);
+        // clk->value.set(clk, false);
+    }
+    clk->value.set(clk, true);
+    clk->value.set(clk, false);
+    return CODE_SUCCESS;
+}
+
+static code_t __snx4595_gpio_shift_bit_out(snx4595_t *self, bool bit) {
+    snx4595_gpio_interface_t *iface = self->interface.gpio;
+
+    // static bool b;
+    // iface->srclk->value.set(iface->srclk, true);
+    iface->ser->value.set(iface->ser, bit);
+    // iface->srclk->value.set(iface->srclk, false); 
+    return CODE_SUCCESS;
+}
+
+static void __snx4595_gpio_dispose(snx4595_t *self) {
+    snx4595_gpio_interface_t *iface = self->interface.gpio;
+    iface->ser->dispose(iface->ser);
+    if (iface->srclk != NULL) {
+        iface->srclk->dispose(iface->srclk);
+    }
+    if (iface->srclk != NULL) {
+        iface->rclk->dispose(iface->rclk);
+    }
+    iface->srclr->dispose(iface->srclr);
+    iface->oe->dispose(iface->oe);
+}
+
+code_t snx4595_gpio_interface_init(snx4595_gpio_interface_t *self, snx4595_interfaces_t *interfaces,
+    io_pin_t *ser, io_pin_t *rclk, io_pin_t *srclk, io_pin_t *oe, io_pin_t *srclr) {
+    validate(ser != NULL);
+    validate(rclk != NULL || srclk != NULL);
+
+    self->ser = ser;
+    self->rclk = rclk;
+    self->srclk = srclk;
+    self->oe = oe;
+    self->srclr = srclr;
+
+    self->base.impl = self;
+    self->base.begin_op = __snx4595_gpio_begin_op;
+    self->base.end_op = __snx4595_gpio_end_op;
+    self->base.clock_pulse = __snx4595_gpio_clock_pulse;
+    self->base.latch_bit = __snx4595_gpio_latch_bit;
+    self->base.shift_bit_out = __snx4595_gpio_shift_bit_out;
+    self->base.dispose = __snx4595_gpio_dispose;
+
+    // required pins
+    io_pin_config_out(self->ser, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+
+    // clk pins can be tied together but at least one is required
+    if (self->srclk != NULL) {
+        io_pin_config_out(self->srclk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    }
+    if (self->rclk != NULL) {
+        io_pin_config_out(self->rclk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
+    }
+
+    // optional pins, can be tied high/low
+    if (self->oe != NULL) {
+        io_pin_config_out(self->oe, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    }
+    if (self->srclr != NULL) {
+        io_pin_config_out(self->srclr, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    }
+
+    interfaces->mode = SNx4595_INTERFACE_MODE_GPIO;
+    interfaces->gpio = self;
+
+    return CODE_SUCCESS;
+}
+
+
 
 
 #if HAL_CAPS(GPIO)
@@ -335,9 +311,18 @@ void __snx4595_pin_set_value(io_pin_t *pin, bool value) {
     } else {
         data &= ~(1 << divmod.remainder);
     }
+    self->data[divmod.quotient] = data;
     pin->last_value = value;
+    
     if (self->pin_auto_update) {
-        snx4595_write_byte(self, data);
+        // if we call write_byte here and the chain_len > 1, we will be overwriting data[0]
+        // which may not be the correct byte to write to the chain, and will cause the chain to
+        // be out of sync with the data array. it may also cause any further 595's in the chain
+        // to be 0'd out, not sure the behavior if they are chained and we don't write to them...
+        // so, to be safe, we need to flush the whole chain every time a pin is set, unless
+        // pin_auto_update is disabled, then it is the responsibility of the user to call flush
+        snx4595_flush(self);
+        // snx4595_write_byte(self, data);
     }
 }
 
@@ -429,7 +414,7 @@ code_t snx4595_pin_init_all(snx4595_t *self, bool active_high, io_pin_t out_pins
 code_t snx4595_pin_init_range(snx4595_t *self, pin_number_t start_pin_num, 
     pin_number_t end_pin_num, bool active_high, io_pin_t *out_pins) {
     validate(start_pin_num < end_pin_num);
-    validate(end_pin_num < self->chain_length * SNx4595_PIN_COUNT);
+    validate(end_pin_num < self->chain_len * SNx4595_PIN_COUNT);
     validate(out_pins != NULL);
 
     for (int i = start_pin_num; i < end_pin_num; i++) {
@@ -440,7 +425,7 @@ code_t snx4595_pin_init_range(snx4595_t *self, pin_number_t start_pin_num,
 
 code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
     validate(pin != NULL);
-    validate(pin_num < self->chain_length * SNx4595_PIN_COUNT);
+    validate(pin_num < self->chain_len * SNx4595_PIN_COUNT);
 
     // if (self->snx4 == NULL) {
     //     info("auto-creating snx4_gpio for snx4595");
@@ -458,9 +443,11 @@ code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bo
         pin->dir.get = pin->dir.get == NULL ? __snx4595_pin_get_dir : pin->dir.get;
         pin->dir.set = pin->dir.set == NULL ? __snx4595_pin_set_dir : pin->dir.set;
 
-        // if (self->snx4 == NULL) {
-        //     error(CODE_NULL_REF, "pin->gpio is already set but snx4165->snx4 is NULL");
-        // }
+        if (self->snx4 == NULL) {
+            warn("snx4595_pin_init: pin->gpio is already set but snx4165->snx4 is NULL");
+            // TODO: should we automatically assign the gpio_ctrl and assume it is an snx4_gpio?
+            // self->snx4 = (snx4_gpio_t *)pin->gpio->parent;
+        }
     }
 
     // pin->gpio = &self->snx4->gpio;

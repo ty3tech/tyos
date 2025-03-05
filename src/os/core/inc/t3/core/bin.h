@@ -86,6 +86,8 @@ typedef struct {
 } bin_init_t;
 
 
+unsigned char reverse_bits8(unsigned char b);
+
 extern ibuf_t *ibuf_alloc(len_t len, datatype_t datatype);
 ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd);
 void ibuf_init(ibuf_t *ibuf, void *buf, len_t len, datatype_t datatype, bool allocd);

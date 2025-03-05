@@ -6,11 +6,29 @@
 
 
 
+// Accept any number of args >= N, but expand to just the Nth one.
+// Here, N == 6.
+#define _GET_NTH_ARG(_1, _2, _3, _4, _5, _6, N, ...) N
+
+// Define some macros to help us create overrides based on the
+// arity of a for-each-style macro.
+#define _fe_0(_call, ...)
+#define _fe_1(_call, x) _call(x)
+#define _fe_2(_call, x, ...) _call(x) _fe_1(_call, __VA_ARGS__)
+#define _fe_3(_call, x, ...) _call(x) _fe_2(_call, __VA_ARGS__)
+#define _fe_4(_call, x, ...) _call(x) _fe_3(_call, __VA_ARGS__)
+#define _fe_5(_call, x, ...) _call(x) _fe_4(_call, __VA_ARGS__)
+
+#define CALL_MACRO_FOR_EACH(_macro, ...) \
+    _GET_NTH_ARG("ignored", ##__VA_ARGS__, \
+    _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
+
 
 #define XSTR(_str) #_str
 #define STR(_str) XSTR(_str)
 #define OPT_VARGS(...) , ## __VA_ARGS__ 
-
+#define __NL__ \
+    
 
 #define CONFIG(_type, _defaults, ...) \
 ((_type){ \
@@ -109,6 +127,8 @@ extern int _native_code;
         handle_error_code(_os_code, _native_code, true, NULL, __builtin_return_address(0), __FILE__, __LINE__,    \
                                 __ASSERT_FUNC, #_expr);     \
     } while(0)
+#define __try_seq_member(_expr) if_not_try(_expr) { return _os_code; }
+#define try_fail_seq(...) CALL_MACRO_FOR_EACH(__try_seq_member, ##__VA_ARGS__)
 
 
 extern bool datatype_is_null(datatype_t datatype);
@@ -209,22 +229,7 @@ typedef char *debug_name_ref_t;
 #define debug_name_get(_obj) "(noname)"
 #endif
 
-// Accept any number of args >= N, but expand to just the Nth one.
-// Here, N == 6.
-#define _GET_NTH_ARG(_1, _2, _3, _4, _5, _6, N, ...) N
 
-// Define some macros to help us create overrides based on the
-// arity of a for-each-style macro.
-#define _fe_0(_call, ...)
-#define _fe_1(_call, x) _call(x)
-#define _fe_2(_call, x, ...) _call(x) _fe_1(_call, __VA_ARGS__)
-#define _fe_3(_call, x, ...) _call(x) _fe_2(_call, __VA_ARGS__)
-#define _fe_4(_call, x, ...) _call(x) _fe_3(_call, __VA_ARGS__)
-#define _fe_5(_call, x, ...) _call(x) _fe_4(_call, __VA_ARGS__)
-
-#define CALL_MACRO_FOR_EACH(_macro, ...) \
-    _GET_NTH_ARG("ignored", ##__VA_ARGS__, \
-    _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
 
 #define __AND_HW_ARG(_cap) && CAPS_HW_##_cap
 #define __AND_HAL_ARG(_cap) && CAPS_HAL_##_cap

@@ -60,7 +60,7 @@ else if (n == 1) spi1_inst = inst
 (n == 0 ? 5 : \
 (n == 1 ? 13 : -1))
 
-spi_config_t __spi_default_config = {
+serial_config_t __spi_default_config = {
     .baudrate = SPI_DEF_BAUDRATE,
     .bitorder = BIT_ORDER_MSB,
     .data_bits = SERIAL_DATABITS_8,
@@ -292,7 +292,7 @@ code_t spi_irq_rx_enable(irq_t *irq) {
 
 #endif
 
-void hal_spi_default_config(spi_config_t *config) {
+void hal_spi_default_config(serial_config_t *config) {
     *config = __spi_default_config;
 
     // config->baudrate = SPI_DEF_BAUDRATE;
@@ -508,7 +508,7 @@ int hal_spi_read_write(spi_bus_t *self, byte_t *read_buf, byte_t *write_buf, siz
     return spi_write_read_blocking(inst, write_buf, read_buf, size);
 }
 
-code_t hal_spi_configure(spi_bus_t *self, spi_config_t *config) {
+code_t hal_spi_configure(spi_bus_t *self, serial_config_t *config) {
     spi_validate_config(config);
     
     spi_set_slave(self->impl, self->local_device.mode == SPI_MODE_SLAVE);

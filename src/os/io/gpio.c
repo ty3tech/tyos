@@ -2,6 +2,8 @@
 #include "t3/core/mem.h"
 
 
+#if OS_CAPS(IO_GPIO)
+
 code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {
     self->pin_cnt = pin_cnt;
 
@@ -79,3 +81,5 @@ code_t gpio_ctrl_deinit(gpio_ctrl_t *self) {
     mem->try_free(self->pins);
     return CODE_SUCCESS;
 }
+
+#endif
