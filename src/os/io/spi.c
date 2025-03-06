@@ -344,15 +344,16 @@ static code_t __spi_serial_read_write(serial_interface_t *self, void *read_buf, 
     return CODE_SUCCESS;
 }
 
-static code_t __spi_serial_dispose(serial_interface_t *self) {
+static void __spi_serial_dispose(serial_interface_t *self) {
     spi_serial_interface_t *iface = (spi_serial_interface_t *)self->impl;
-    if (iface->mode == SPI_MODE_MASTER) {
-        return CODE_SUCCESS;
-    } else {
+    if (iface->mode == SPI_MODE_SLAVE) {
         spi_slave_dispose(iface->slave);
     }
+    iface->slave = NULL;
+    iface->master = NULL;   
+    iface->mode = SPI_MODE_UNKNOWN;
+    iface->base.impl = NULL;
     mem->try_free(iface);
-    return CODE_SUCCESS;
 }
 
 static bool __spi_serial_is_busy(serial_interface_t *self, io_dir_t dir) {

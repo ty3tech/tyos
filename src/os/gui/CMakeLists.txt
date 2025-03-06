@@ -2,6 +2,8 @@
 
 beginsection("T3_GUI")
 
+t3_add_defs(NK_IMPLEMENTATION)
+
 t3_create_lib(
     LINK_LIBS
     t3_hal

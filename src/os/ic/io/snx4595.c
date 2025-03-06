@@ -458,29 +458,6 @@ code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bo
     pin->value.set = __snx4595_pin_set_value;
     
     return CODE_SUCCESS;
-    
-    // // TODO: create gpio_ctrl
-    // pin->pin_num = pin_num;
-    // pin->active_high = active_high;
-    // // PROPS
-    // pin->value.get = __snx4595_pin_get_value;
-    // pin->value.set = __snx4595_pin_set_value;
-    // pin->dir.get = __snx4595_pin_get_dir;
-    // pin->dir.set = __snx4595_pin_set_dir;
-    // pin->value.get = __snx4595_pin_get_value;
-    // pin->value.set = __snx4595_pin_set_value;
-    // pin->dir.get = __snx4595_pin_get_dir;
-    // pin->dir.set = __snx4595_pin_set_dir;
-    // pin->func.get = __snx4595_pin_get_func;
-    // pin->func.set = __snx4595_pin_set_func;
-    // pin->pull.get = __snx4595_pin_get_pull;
-    // pin->pull.set = __snx4595_pin_set_pull;
-    // pin->drive.get = __snx4595_pin_get_drive;
-    // pin->drive.set = __snx4595_pin_set_drive;
-    // pin->is_active.get = io_pin_get_active;
-    // pin->is_active.set = io_pin_set_active;
-
-    // return CODE_SUCCESS;
 }
 #endif
 

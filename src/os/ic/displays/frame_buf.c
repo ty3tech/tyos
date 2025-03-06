@@ -23,7 +23,7 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
         // horizontal px, and a pager per 8 vertical px. This is the case for most displays
         // but maybe not all? if not, this will need to be adjusted and a parameter will
         // need to be set to indicate the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        bin_writer_select(&self->writer, rect_width(&self->surface.rect), 1, (databounds_t) {
+        bin_writer_select(&self->writer, rect2_width(&self->surface.rect), 1, (databounds_t) {
             .xoffset = x0,
             .yoffset = y0 / (-self->bytes_per_px),
             .width = width,
@@ -31,7 +31,7 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
             .bounds_behavior = DATABOUNDS_ERROR
         });
     } else {
-        bin_writer_select(&self->writer, rect_width(&self->surface.rect), self->bytes_per_px, (databounds_t) {
+        bin_writer_select(&self->writer, rect2_width(&self->surface.rect), self->bytes_per_px, (databounds_t) {
             .xoffset = x0,
             .yoffset = y0,
             .width = width,
@@ -511,8 +511,8 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     code_t result = display->set_addr_win(display, 
         self->surface.rect.tl.x, 
         self->surface.rect.tl.y, 
-        rect_width(&self->surface.rect), 
-        rect_height(&self->surface.rect));
+        rect2_width(&self->surface.rect), 
+        rect2_height(&self->surface.rect));
     
     if (SUCCESS) {
 #if OS_CAPS(IO_DMA)

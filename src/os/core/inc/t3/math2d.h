@@ -3,79 +3,62 @@
 #include "t3/core.h"
 #include "t3/math.h"
 #include "t3/nullable.h"
+#include "t3/shapes.h"
 
 
 #if OS_CAPS(CORE_MATH2D)
 
+// TODO: configurable shape precision? 16, 32 or 64 bit?
+// TODO: or do we need to support multiple at once? i.e. pt16, pt32, size16, size32, etc.
 typedef int16_t pt1_t; // TODO: pt_t?
 typedef int16_t dim_t; // TODO: dim1_t?
 
-typedef enum {
-    SHAPE_LINE,
-    SHAPE_SQUARE,
-    SHAPE_RECT,
-    SHAPE_ROUND_RECT,
-    SHAPE_CIRCLE,
-    SHAPE_ELLIPSE,
-    SHAPE_TRIANGLE,
-    SHAPE_POLYGON,
-    SHAPE_BOUNDS,
-} shape_type_t;
 
-typedef enum {
-    ANCHOR_TOP_LEFT,
-    ANCHOR_TOP_CENTER,
-    ANCHOR_TOP_RIGHT,
-    ANCHOR_CENTER_LEFT,
-    ANCHOR_CENTER,
-    ANCHOR_CENTER_RIGHT,
-    ANCHOR_BOTTOM_LEFT,
-    ANCHOR_BOTTOM_CENTER,
-    ANCHOR_BOTTOM_RIGHT,
-} anchor_t;
-
-typedef struct {
-    shape_type_t type;
-    void *data;
-} shape_t;
 
 typedef struct {
     pt1_t x;
     pt1_t y;
 } pt2_t;
-
 #define PT2(_x, _y) ((pt2_t){.x = _x, .y = _y})
+#define PT2_ZERO PT2(0, 0)
 
 typedef struct {
     dim_t width;
     dim_t height;
 } size2_t; // TODO: dim2_t?
+#define SIZE2(_w, _h) ((size2_t){.width = _w, .height = _h})
+#define SIZE2_ZERO SIZE2(0, 0)
 
 typedef struct {
     pt2_t pos;
     size2_t size;
     anchor_t anchor;
 } bounds2_t;
+#define BOUNDS2(_x, _y, _w, _h, _a) ((bounds2_t){ .pos = { .x = _x, .y = _y }, .size = { .width = _w, .height = _h }, .anchor = _a })
 
 typedef struct {
     pt2_t center;
     dim_t size;
 } square2_t;
+#define SQUARE2(_x, _y, _s) ((square2_t){ .center = { .x = _x, .y = _y }, .size = _s })
 
 typedef struct {
     pt2_t tl;
     pt2_t br;
 } rect2_t;
+#define RECT2(_x, _y, _w, _h) ((rect2_t){ .tl = { .x = _x, .y = _y }, .br = { .x = (_x + _w), .y = (_y + _h) }})
 
 typedef struct {
     rect2_t rect;
     dim_t r;
 } round_rect2_t;
+#define ROUND_RECT2(_r, _x, _y, _w, _h) ((round_rect2_t){ .r = _r, .rect = { .tl = { .x = _x, .y = _y }, .br = { .x = (_x + _w), .y = (_y + _h) }}})
 
 typedef struct {
     pt2_t start;
     pt2_t end;
 } line2_t;
+#define LINE2(_x0, _y0, _x1, _y1) ((line2_t){ .start = { .x = _x0, .y = _y0 }, .end = { .x = _x1, .y = _y1 }})
 
 typedef struct {
     pt2_t center;
@@ -182,31 +165,31 @@ dim_t spacing_horizontal_size(spacing_t *self);
 dim_t spacing_vertical_size(spacing_t *self);
 
 rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1);
-bounds2_t rect_to_bounds(rect2_t *rect);
-bool rect_contains_pt(rect2_t *rect, pt2_t pt);
-void rect_constrict_pt(rect2_t *rect, pt2_t *pt);
-dim_t rect_width(rect2_t *self);
-dim_t rect_height(rect2_t *self);
+bounds2_t rect2_to_bounds2(rect2_t *rect);
+bool rect2_contains_pt(rect2_t *rect, pt2_t pt);
+void rect2_constrict_pt(rect2_t *rect, pt2_t *pt);
+dim_t rect2_width(rect2_t *self);
+dim_t rect2_height(rect2_t *self);
 
 bounds2_t bounds2(pt1_t x, pt1_t y, dim_t width, dim_t height, anchor_t anchor);
-rect2_t bounds_to_rect(bounds2_t *bounds);
+rect2_t bounds2_to_rect2(bounds2_t *bounds);
 pt1_t bounds2_top(bounds2_t *self);
 pt1_t bounds2_bottom(bounds2_t *self);
 pt1_t bounds2_left(bounds2_t *self);
 pt1_t bounds2_right(bounds2_t *self);
-bool bounds_contains_pt(bounds2_t *bounds, pt2_t pt);
-bool bounds_collide(bounds2_t *bounds, bounds2_t *other);
-void bounds_constrict_pt(bounds2_t *bounds, pt2_t *pt);
+bool bounds2_contains_pt(bounds2_t *bounds, pt2_t pt);
+bool bounds2_collide(bounds2_t *bounds, bounds2_t *other);
+void bounds2_constrict_pt(bounds2_t *bounds, pt2_t *pt);
 bounds2_t bounds2_offset(bounds2_t *bounds, pt2_t pt);
 bounds2_t bounds2_expand(bounds2_t *bounds, size2_t size);
 
 bounds2_t shape_bounds(shape_t *shape);
 rect2_t shape_rect(shape_t *shape);
-void shape_offset(shape_t *shape, pt2_t offset);
-void shape_resize(shape_t *shape, size2_t new_size);
+code_t shape_offset(shape_t *shape, pt2_t offset);
+code_t shape_resize(shape_t *shape, size2_t new_size);
 // WARNING: allocates
 shape_t shape_clone(shape_t *shape);
 // WARNING: allocates
-void shape_copy(shape_t *dst, shape_t *src);
+code_t shape_copy(shape_t *dst, shape_t *src);
 
 #endif

@@ -11,7 +11,7 @@ code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, p
     color_t color, color_t *bg_color, uint8_t font_size) {
     ascii_font_t *self = (ascii_font_t *) font->impl;
     int8_t i, j;
-    if ((x >= rect_width(&surface->rect)) || (y >= rect_height(&surface->rect))) {
+    if ((x >= rect2_width(&surface->rect)) || (y >= rect2_height(&surface->rect))) {
         return CODE_OUT_OF_BOUNDS;
     }
     if (font_size < 1) font_size = 1;
@@ -43,7 +43,7 @@ code_t ascii_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, p
     cursor_x = x, cursor_y = y;
     textsize = strlen(text);
     for (i = 0; i < textsize; i++) {
-        if(((cursor_x + font_size * 5) > rect_width(&surface->rect))) {
+        if(((cursor_x + font_size * 5) > rect2_width(&surface->rect))) {
             if (surface->wrap_text == TEXT_WRAP_CHAR) {
                 cursor_x = x;
                 cursor_y = cursor_y + font_size * 7 + 3;
@@ -81,7 +81,7 @@ size2_t ascii_font_measure_text(struct __font *font, drawing_surface_t *surface,
     textsize = strlen(text);
     size2_t size = {0, 0};
     for (i = 0; i < textsize; i++) {
-        if(((cursor_x + font_size * 5) > rect_width(&surface->rect))) {
+        if(((cursor_x + font_size * 5) > rect2_width(&surface->rect))) {
             if (surface->wrap_text == TEXT_WRAP_CHAR) {
                 cursor_x = x;
                 cursor_y = cursor_y + font_size * 7 + 3 ;

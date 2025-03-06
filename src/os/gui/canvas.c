@@ -27,7 +27,7 @@ void canvas_set_surface(canvas_t *self, drawing_surface_t *surface) {
 }
 
 static void __canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
-    if (x >= rect_width(&self->surface->rect) || y >= rect_height(&self->surface->rect) ||
+    if (x >= rect2_width(&self->surface->rect) || y >= rect2_height(&self->surface->rect) ||
         x < 0 || y < 0) {
         return; // CODE_OUT_OF_BOUNDS;
     }
@@ -38,20 +38,20 @@ static void __canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
 
 static void __canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
     // TODO: account for scrolling here? if drawing off-canvas?
-    if ((x >= rect_width(&self->surface->rect)) || (y >= rect_height(&self->surface->rect))) {
+    if ((x >= rect2_width(&self->surface->rect)) || (y >= rect2_height(&self->surface->rect))) {
         // if rect starts off canvas, then the entire thing will be off screen
         return; // CODE_OUT_OF_BOUNDS;
     }
 
     // if rect is partially visible, crop it to only the visible rectangle
-    if ((x + (w - 1)) >= rect_width(&self->surface->rect)) {
-        w = rect_width(&self->surface->rect) - x;
+    if ((x + (w - 1)) >= rect2_width(&self->surface->rect)) {
+        w = rect2_width(&self->surface->rect) - x;
     } else if (x < 0) {
         w += x;
         x = 0;
     }
-    if ((y + (h - 1)) >= rect_height(&self->surface->rect)) {
-        h = rect_height(&self->surface->rect) - y;
+    if ((y + (h - 1)) >= rect2_height(&self->surface->rect)) {
+        h = rect2_height(&self->surface->rect) - y;
     } else if (y < 0) {
         h += y;
         y = 0;
@@ -81,7 +81,7 @@ void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_
 void canvas_fill(canvas_t *self, color_t color) {
     if (self->surface == NULL) return;
 
-    canvas_fill_rect(self, 0, 0, rect_width(&self->surface->rect), rect_height(&self->surface->rect), color);
+    canvas_fill_rect(self, 0, 0, rect2_width(&self->surface->rect), rect2_height(&self->surface->rect), color);
 }
 
 void canvas_clear(canvas_t *self) {
@@ -347,11 +347,11 @@ void canvas_draw_circle_shape(canvas_t *self, circle2_t *circle, color_t color) 
 }
 
 void canvas_draw_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
-    canvas_draw_rect(self, rect->tl.x, rect->tl.y, rect_width(rect), rect_height(rect), color);
+    canvas_draw_rect(self, rect->tl.x, rect->tl.y, rect2_width(rect), rect2_height(rect), color);
 }
 
 void canvas_fill_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
-    canvas_fill_rect(self, rect->tl.x, rect->tl.y, rect_width(rect), rect_height(rect), color);
+    canvas_fill_rect(self, rect->tl.x, rect->tl.y, rect2_width(rect), rect2_height(rect), color);
 }
 
 void canvas_draw_square_shape(canvas_t *self, square2_t *square, color_t color) {
@@ -365,13 +365,13 @@ void canvas_fill_square_shape(canvas_t *self, square2_t *square, color_t color) 
 }
 
 void canvas_draw_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
-    canvas_draw_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect_width(&rrect->rect), 
-        rect_height(&rrect->rect), rrect->r, color);
+    canvas_draw_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
+        rect2_height(&rrect->rect), rrect->r, color);
 }
 
 void canvas_fill_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
-    canvas_fill_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect_width(&rrect->rect), 
-        rect_height(&rrect->rect), rrect->r, color);
+    canvas_fill_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
+        rect2_height(&rrect->rect), rrect->r, color);
 }
 
 void canvas_draw_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color) {

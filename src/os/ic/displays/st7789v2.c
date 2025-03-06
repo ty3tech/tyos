@@ -170,8 +170,8 @@ static code_t __st7789v2_set_rotation(st7789v2_t *self, display_rotation_t r, bo
             break;
     }
 
-    // self->display->win.xstart = (ST7735_DRIVER_WIDTH - rect_width(&self->display->surface.rect)) / 2;
-    // self->display->win.ystart = (ST7735_DRIVER_HEIGHT - rect_height(&self->display->surface.rect)) / 2;
+    // self->display->win.xstart = (ST7735_DRIVER_WIDTH - rect2_width(&self->display->surface.rect)) / 2;
+    // self->display->win.ystart = (ST7735_DRIVER_HEIGHT - rect2_height(&self->display->surface.rect)) / 2;
 
     if (self->madctl.mv) {
         // flip horizontal/vertical orientation

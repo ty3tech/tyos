@@ -335,7 +335,7 @@ rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1) {
 }
 
 // TODO: what is the anchor point of bounds? top-left? center? needs to be configurable??
-bounds2_t rect_to_bounds(rect2_t *rect) {
+bounds2_t rect2_to_bounds2(rect2_t *rect) {
     return (bounds2_t){
         .anchor = ANCHOR_TOP_LEFT,
         .pos = {
@@ -343,13 +343,13 @@ bounds2_t rect_to_bounds(rect2_t *rect) {
             .y = rect->tl.y,
         },
         .size = {
-            .width = rect_width(rect),
-            .height = rect_height(rect)
+            .width = rect2_width(rect),
+            .height = rect2_height(rect)
         }
     };
 }
 
-bool rect_contains_pt(rect2_t *rect, pt2_t pt) {
+bool rect2_contains_pt(rect2_t *rect, pt2_t pt) {
     return 
         pt.x > rect->tl.x &&
         pt.x < rect->br.x &&
@@ -357,7 +357,7 @@ bool rect_contains_pt(rect2_t *rect, pt2_t pt) {
         pt.y < rect->br.y;
 }
 
-void rect_constrict_pt(rect2_t *rect, pt2_t *pt) {
+void rect2_constrict_pt(rect2_t *rect, pt2_t *pt) {
     if (pt->x < rect->tl.x) {
         pt->x = rect->tl.x;
     } else if (pt->x > rect->br.x) {
@@ -370,11 +370,11 @@ void rect_constrict_pt(rect2_t *rect, pt2_t *pt) {
     }
 }
 
-dim_t rect_width(rect2_t *self) {
+dim_t rect2_width(rect2_t *self) {
     return self->br.x - self->tl.x;
 }
 
-dim_t rect_height(rect2_t *self) {
+dim_t rect2_height(rect2_t *self) {
     return self->br.y - self->tl.y;
 }
 
@@ -405,7 +405,7 @@ pt1_t bounds2_left(bounds2_t *self) {
     return self->pos.x;
 }
 
-rect2_t bounds_to_rect(bounds2_t *bounds) {
+rect2_t bounds2_to_rect2(bounds2_t *bounds) {
     pt2_t size = size2_to_pt2(size2_div(bounds->size, 2));
 
     switch (bounds->anchor) {
@@ -497,26 +497,26 @@ rect2_t bounds_to_rect(bounds2_t *bounds) {
                 }
             };
         default:
-            error(CODE_UNIMPLEMENTED, "bounds_to_rect: unimplemented anchor_t: %u", bounds->anchor);
+            error(CODE_UNIMPLEMENTED, "bounds2_to_rect2: unimplemented anchor_t: %u", bounds->anchor);
             return (rect2_t){ {0, 0}, {0, 0} };
     }
 }
 
-bool bounds_contains_pt(bounds2_t *bounds, pt2_t pt) {
-    rect2_t rect = bounds_to_rect(bounds);
-    return rect_contains_pt(&rect, pt);
+bool bounds2_contains_pt(bounds2_t *bounds, pt2_t pt) {
+    rect2_t rect = bounds2_to_rect2(bounds);
+    return rect2_contains_pt(&rect, pt);
 }
 
-bool bounds_collide(bounds2_t *bounds, bounds2_t *other) {
-    rect2_t rect = bounds_to_rect(other);
+bool bounds2_collide(bounds2_t *bounds, bounds2_t *other) {
+    rect2_t rect = bounds2_to_rect2(other);
 
-    return bounds_contains_pt(bounds, rect.tl) ||
-        bounds_contains_pt(bounds, rect.br);
+    return bounds2_contains_pt(bounds, rect.tl) ||
+        bounds2_contains_pt(bounds, rect.br);
 }
 
-void bounds_constrict_pt(bounds2_t *bounds, pt2_t *pt) {
-    rect2_t rect = bounds_to_rect(bounds);
-    rect_constrict_pt(&rect, pt);
+void bounds2_constrict_pt(bounds2_t *bounds, pt2_t *pt) {
+    rect2_t rect = bounds2_to_rect2(bounds);
+    rect2_constrict_pt(&rect, pt);
 }
 
 // TODO: take into account anchor?
@@ -538,7 +538,19 @@ bounds2_t bounds2_expand(bounds2_t *bounds, size2_t size) {
 
 
 //======== SHAPE ========//
+static code_t __validate_shape(shape_t *shape) {
+    validate(shape != NULL);
+    if (shape->precision != SHAPE_PRECISION_INT16) {
+        return error(CODE_INVALID_ARGS, "shape_resize: only int16 precision is supported, must call appropriate shape resize for precision: %u", shape->precision);
+    }
+    return CODE_SUCCESS;
+}
+
 bounds2_t shape_bounds(shape_t *shape) {
+    if (__validate_shape(shape) < CODE_SUCCESS) {
+        return (bounds2_t){ 0 };
+    }
+
     // TODO: verify all of these are correct
     if (shape->data == NULL) {
         return (bounds2_t){
@@ -549,9 +561,9 @@ bounds2_t shape_bounds(shape_t *shape) {
     
     switch (shape->type) {
         case SHAPE_RECT:
-            return rect_to_bounds((rect2_t *)shape->data);
+            return rect2_to_bounds2((rect2_t *)shape->data);
         case SHAPE_ROUND_RECT:
-            return rect_to_bounds(&((round_rect2_t *)shape->data)->rect);
+            return rect2_to_bounds2(&((round_rect2_t *)shape->data)->rect);
         case SHAPE_CIRCLE:
             circle2_t *circle = (circle2_t *)shape->data;
             return (bounds2_t){
@@ -613,11 +625,19 @@ bounds2_t shape_bounds(shape_t *shape) {
 }
 
 rect2_t shape_rect(shape_t *shape) {
+    if (__validate_shape(shape) < CODE_SUCCESS) {
+        return (rect2_t){ 0 };
+    }
+
     bounds2_t bounds = shape_bounds(shape);
-    return bounds_to_rect(&bounds);
+    return bounds2_to_rect2(&bounds);
 }
 
 shape_t shape_clone(shape_t *shape) {
+    if (__validate_shape(shape) < CODE_SUCCESS) {
+        return (shape_t){ 0 };
+    }
+
     shape_t copy = { .type = shape->type };
     
     switch (shape->type){
@@ -660,13 +680,21 @@ shape_t shape_clone(shape_t *shape) {
     return copy;
 }
 
-void shape_copy(shape_t *dst, shape_t *src) {
+code_t shape_copy(shape_t *dst, shape_t *src) {
+    try_fail(__validate_shape(src));
+
+    validatec(dst != NULL, CODE_NULL_REF);
+    validatec(src != NULL, CODE_NULL_REF);
     shape_t clone = shape_clone(src);
     dst->type = src->type;
     dst->data = clone.data;
+    dst->precision = src->precision;
+    return CODE_SUCCESS;
 }
 
-void shape_offset(shape_t *shape, pt2_t offset) {
+code_t shape_offset(shape_t *shape, pt2_t offset) {
+    try_fail(__validate_shape(shape));
+
     switch (shape->type) {
         case SHAPE_RECT:
             rect2_t *rect = (rect2_t *)shape->data;
@@ -708,11 +736,14 @@ void shape_offset(shape_t *shape, pt2_t offset) {
             bounds->pos = pt2_add(bounds->pos, offset);
             break;
         default:
-            error(CODE_UNIMPLEMENTED, "shape_offset: unimplemented shape_type: %u", shape->type);
+            return error(CODE_UNIMPLEMENTED, "shape_offset: unimplemented shape_type: %u", shape->type);
     }
+    return CODE_SUCCESS;
 }
 
-void shape_resize(shape_t *shape, size2_t new_size) {
+code_t shape_resize(shape_t *shape, size2_t new_size) {
+    try_fail(__validate_shape(shape));
+    
     switch (shape->type) {
         case SHAPE_RECT:
             rect2_t *rect = (rect2_t *)shape->data;
@@ -743,7 +774,7 @@ void shape_resize(shape_t *shape, size2_t new_size) {
             //     .x = max16(triangle->p0.x, max16(triangle->p1.x, triangle->p2.x)),
             //     .y = max16(triangle->p0.y, max16(triangle->p1.y, triangle->p2.y))
             // };
-
+            return error(CODE_UNIMPLEMENTED, "shape_resize: unimplemented shape_type: %u", shape->type);
             break;
         case SHAPE_LINE:
             line2_t *line = (line2_t *)shape->data;
@@ -785,8 +816,9 @@ void shape_resize(shape_t *shape, size2_t new_size) {
             bounds->size = new_size;
             break;
         default:
-            error(CODE_UNIMPLEMENTED, "shape_bounds: unimplemented shape_type: %u", shape->type);
+            return error(CODE_UNIMPLEMENTED, "shape_bounds: unimplemented shape_type: %u", shape->type);
     }
+    return CODE_SUCCESS;
 }
 
 #endif

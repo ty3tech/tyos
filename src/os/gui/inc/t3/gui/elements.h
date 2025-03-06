@@ -5,6 +5,7 @@
 #include "t3/props.h"
 #include "t3/math.h"
 #include "t3/math2d.h"
+#include "t3/shapes.h"
 #include "t3/core/time.h"
 #include "t3/nullable.h"
 #include "t3/gui/color.h"
@@ -27,6 +28,19 @@ struct __gui_scene;
 typedef struct __gui_color_theme gui_color_theme_t;
 
 #define GUI_LABEL_TEXT_MAX 64
+
+typedef enum {
+    GUI_LAYOUT_MODE_ABSOLUTE,
+    GUI_LAYOUT_MODE_RELATIVE,
+    GUI_LAYOUT_MODE_STACK,
+    GUI_LAYOUT_MODE_GRID,
+    GUI_LAYOUT_MODE_FLOW
+} gui_layout_mode_t;
+
+typedef struct {
+    gui_layout_mode_t mode;
+
+} gui_layout_engine_t;
 
 
 //======== GUI_STYLE========//
@@ -221,22 +235,33 @@ typedef struct {
 
 
 //======== GUI_SHAPE ========//
+typedef enum {
+    // when shape has child elements it will scale the shape to the calculated container bounds. 
+    // when shape has no children it will scale the container bounds to the shape bounds.
+    GUI_SHAPE_SCALE_AUTO,
+    GUI_SHAPE_SCALE_ELEMENT,
+    GUI_SHAPE_SCALE_SHAPE
+} gui_shape_scaling_t;
 typedef struct {
     gui_element_t *elem;
     gui_container_t base;
     shape_t shape;
     bounds2_t shape_bounds;
+    gui_shape_scaling_t scaling_mode;
 } gui_shape_t;
 
 typedef struct {
     container_params_t base;
+    gui_shape_scaling_t scaling_mode;
     shape_t shape;
 } shape_params_t;
 
 #define SHAPE_PARAMS_DEFAULT \
     .base = CONTAINER_PARAMS(), \
+    .scaling_mode = GUI_SHAPE_SCALE_AUTO, \
     .shape = { \
         .type = SHAPE_RECT, \
+        .precision = SHAPE_PRECISION_INT16, \
         .data = NULL \
     }
 #define SHAPE_PARAMS(...) CONFIG(shape_params_t, SHAPE_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))

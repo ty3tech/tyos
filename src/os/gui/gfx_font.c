@@ -349,7 +349,7 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 
         if ((w > 0) && (h > 0)) { // bitmap available
             int16_t xo = glyph->xOffset;
-            if (((cursor_x + size * (xo + w)) > rect_width(&surface->rect))) {
+            if (((cursor_x + size * (xo + w)) > rect2_width(&surface->rect))) {
                 if (surface->wrap_text == TEXT_WRAP_CHAR) {
                     cursor_x = x;
                     cursor_y += (int16_t)size * self->yadvance;

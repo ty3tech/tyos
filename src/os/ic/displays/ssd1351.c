@@ -209,8 +209,8 @@
 // static code_t __ssd1351_set_addr_win(display_t *display, display_dim_t x0, 
 //     display_dim_t y0, display_dim_t w, display_dim_t h) {
 //     // TODO: this check is generic to all displays, centralize it
-//     if (x0 + w > rect_width(&display->surface.rect) || 
-//         y0 + (h - 1) > rect_height(&display->surface.rect)) {
+//     if (x0 + w > rect2_width(&display->surface.rect) || 
+//         y0 + (h - 1) > rect2_height(&display->surface.rect)) {
 //         return CODE_OUT_OF_BOUNDS;
 //     }
 

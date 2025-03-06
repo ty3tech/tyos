@@ -471,8 +471,8 @@ static size2_t __gui_container_measure_content(gui_element_t *elem) {
     // TODO: should be the total child size of the container?
     gui_container_t *self = (gui_container_t *)elem->impl;
     return (size2_t){
-        .width = rect_width(&self->child_bounds),
-        .height = rect_height(&self->child_bounds)
+        .width = rect2_width(&self->child_bounds),
+        .height = rect2_height(&self->child_bounds)
     };
 }
 
@@ -602,21 +602,66 @@ void gui_container_add_child(gui_container_t *self, gui_element_t *child) {
 
 
 //======== GUI_SHAPE ========//
+static void __gui_shape_calc_shape_bounds(gui_shape_t *self) {
+    if (self->shape.precision == SHAPE_PRECISION_FLOAT32) {
+        // shape is in percentage of container size
+        gui_bounds_t *bounds = &self->elem->bounds;
+
+        bounds2f_t pct_bounds = shapef_bounds(&self->shape);
+        self->shape_bounds.size.width = bounds->inner.size.width * pct_bounds.size.x;
+        self->shape_bounds.size.height = bounds->inner.size.height * pct_bounds.size.y;
+
+        self->shape_bounds.pos.x = bounds->inner.pos.x + (bounds->inner.size.width * pct_bounds.pos.x);
+        self->shape_bounds.pos.y = bounds->inner.pos.y + (bounds->inner.size.height * pct_bounds.pos.y);
+    } else {
+        // shape is absolute size
+        self->shape_bounds = shape_bounds(&self->shape);
+    }
+}
+
 static size2_t __gui_shape_measure_content(gui_element_t *elem) {
     gui_shape_t *self = (gui_shape_t *)((gui_container_t *)elem->impl)->impl;
     
     gui_style_display_t display_mode = __gui_element_get_display_mode(elem);
+    gui_shape_scaling_t scaling = self->scaling_mode;
 
+    if (scaling == GUI_SHAPE_SCALE_AUTO) {
+        // if no children, scale to shape
+        scaling = self->base.child_count > 0 ? GUI_SHAPE_SCALE_SHAPE : GUI_SHAPE_SCALE_ELEMENT;
+    }
+
+    // TODO: do we need to call this every time? only if parent bounds change or only if size is not absolute?
+    __gui_shape_calc_shape_bounds(self);
+
+    // we take the the size of the shape and content, and return a size that is the max of the two
     size2_t size = self->shape_bounds.size;
-    
+
     if (self->base.child_count > 0) {
         size2_t content_size = __gui_container_measure_content(elem);
 
-        if (content_size.width > size.width) {
-            size.width = content_size.width;
+        if (scaling == GUI_SHAPE_SCALE_SHAPE || scaling == GUI_SHAPE_SCALE_AUTO) {
+            if (content_size.width > size.width) {
+                size.width = content_size.width;
+            }
+            if (content_size.height > size.height) {
+                size.height = content_size.height;
+            }
+        } else if (scaling == GUI_SHAPE_SCALE_SHAPE) {
+            // scale the shape down to the container size
+            if (content_size.width > size.width) {
+                size.width = content_size.width;
+            }
+            if (content_size.height > size.height) {
+                size.height = content_size.height;
+            }
+        } else if (scaling == GUI_SHAPE_SCALE_ELEMENT) {
+            size = content_size;
         }
-        if (content_size.height > size.height) {
-            size.height = content_size.height;
+    } else {
+        if (scaling == GUI_SHAPE_SCALE_SHAPE || scaling == GUI_SHAPE_SCALE_AUTO) {
+            size = self->shape_bounds.size;
+        } else {
+            size = SIZE2_ZERO;
         }
     }
     
@@ -633,32 +678,56 @@ static void __gui_shape_calc_layout_size(gui_element_t *elem, gui_element_t *pre
     gui_shape_t *self = (gui_shape_t *)((gui_container_t *)elem->impl)->impl;
 
     gui_style_display_t display_mode = __gui_element_get_display_mode(elem);
+    gui_shape_scaling_t scaling = self->scaling_mode;
+
+    if (display_mode == GUI_STYLE_DISPLAY_NONE) {
+        // don't calculate hidden elements
+        return;
+    }
 
     // if (self->base.child_count == 0 && 
     //     (display_mode == GUI_STYLE_DISPLAY_INLINE || 
     //     display_mode == GUI_STYLE_DISPLAY_INLINE_BLOCK)) {
     if (self->base.child_count == 0) {
         __gui_element_calc_layout_size(elem, prev_sibling, next_sibling);
+
+        if (self->scaling_mode == GUI_SHAPE_SCALE_AUTO) {
+            scaling = GUI_SHAPE_SCALE_SHAPE;
+        }
     } else {
         __gui_container_calc_layout_size(elem, prev_sibling, next_sibling);
 
-        if (!size2_eq(self->shape_bounds.size, elem->bounds.content.size)) {
-            shape_resize(&self->shape, elem->bounds.content.size);
+        if (self->scaling_mode == GUI_SHAPE_SCALE_AUTO) {
+            scaling = GUI_SHAPE_SCALE_ELEMENT;
         }
+        // if (!size2_eq(self->shape_bounds.size, elem->bounds.content.size)) {
+        //     shape_resize(&self->shape, elem->bounds.content.size);
+        // }
     }
+
+    if (scaling == GUI_SHAPE_SCALE_SHAPE) {
+        // scale the shape to the container size
+        shape_resize(&self->shape, elem->bounds.content.size);
+        self->shape_bounds.size = elem->bounds.content.size;
+    } else if (scaling == GUI_SHAPE_SCALE_ELEMENT) {
+        // scale the container to the shape size
+        elem->bounds.content.size = self->shape_bounds.size;
+    }
+
+    
 
     if (!size2_eq(self->shape_bounds.size, elem->bounds.content.size)) {
         shape_resize(&self->shape, elem->bounds.content.size);
         self->shape_bounds.size = elem->bounds.content.size;
     }
 
-    if (!pt2_eq(self->shape_bounds.pos, elem->bounds.content.pos)) {
+    // if (!pt2_eq(self->shape_bounds.pos, elem->bounds.content.pos)) {
         shape_offset(&self->shape, (pt2_t){
             .x = elem->bounds.content.pos.x - self->shape_bounds.pos.x,
             .y = elem->bounds.content.pos.y - self->shape_bounds.pos.y,
         });
-        self->shape_bounds.pos = elem->bounds.content.pos;
-    }
+        // self->shape_bounds.pos = elem->bounds.content.pos;
+    // }
 }
 
 static void __gui_shape_calc_layout_pos(gui_element_t *elem, gui_element_t *prev_sibling, gui_element_t *next_sibling) {
@@ -724,10 +793,8 @@ void gui_shape_init(gui_shape_t *self, shape_params_t *params) {
     //     params->base.base.bounds.size.height = bounds.size.height;
     // }
 
-    gui_container_init(&self->base, &params->base);
-    // self->shape = params->shape;
     shape_copy(&self->shape, &params->shape);
-    self->shape_bounds = shape_bounds(&self->shape);
+    __gui_shape_calc_shape_bounds(self);
 }
 
 
@@ -870,7 +937,7 @@ void gui_scene_init(gui_scene_t *self, canvas_t *canvas, stopwatch_t *clk, gui_c
     self->canvas = canvas;
     self->clk = clk;
     self->active_element = NULL;
-    self->bounds = rect_to_bounds(&canvas->surface->rect);
+    self->bounds = rect2_to_bounds2(&canvas->surface->rect);
     self->is_valid = false;
     self->theme = theme;
 
@@ -883,10 +950,10 @@ void gui_scene_init(gui_scene_t *self, canvas_t *canvas, stopwatch_t *clk, gui_c
     }
 
     container_params_t params = CONTAINER_PARAMS(.base.scene = self, .base.name = "scene_root");
-    nullable16_set(&params.base.style.width, rect_width(&canvas->surface->rect));
-    nullable16_set(&params.base.style.height, rect_height(&canvas->surface->rect));
-    // params.base.style.bounds.size.width = rect_width(&canvas->surface->rect);
-    // params.base.style.bounds.size.height = rect_height(&canvas->surface->rect);
+    nullable16_set(&params.base.style.width, rect2_width(&canvas->surface->rect));
+    nullable16_set(&params.base.style.height, rect2_height(&canvas->surface->rect));
+    // params.base.style.bounds.size.width = rect2_width(&canvas->surface->rect);
+    // params.base.style.bounds.size.height = rect2_height(&canvas->surface->rect);
     nullable32_set(&params.base.style.bg_color, canvas->clear_color);
     params.base.measure_content = __gui_root_measure_content;
     // params.impl = &self->root;

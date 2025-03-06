@@ -53,7 +53,7 @@ os:
         - MATH2D:
             - OS_CORE_MATH
         - MATH2DF:
-            - OS_CODE_MATH
+            - OS_CORE_MATH
         - NULLABLE
         - PLOT:
             - OS_CORE_MATH2D

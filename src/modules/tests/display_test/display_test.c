@@ -408,9 +408,9 @@ static void __test_shapes() {
     dim_t h = rand_range(2, 30);
     // color_t c = color16(rand16());
 
-    dim_t sw = rect_width(&canvas.surface->rect);
+    dim_t sw = rect2_width(&canvas.surface->rect);
     pt1_t mx = sw / 2;
-    dim_t sh = rect_height(&canvas.surface->rect);
+    dim_t sh = rect2_height(&canvas.surface->rect);
     pt1_t my = sh / 2;
     
     // rect red - top left moving right
@@ -459,7 +459,7 @@ static void __test_shapes() {
     //     sh - 40 - __ishapes, 
     //     40, 40, rgb16(255, 0, 0));
 
-    if (__ishapes > rect_height(&canvas.surface->rect)) {
+    if (__ishapes > rect2_height(&canvas.surface->rect)) {
         __ishapes = 0;
     }
 
@@ -489,8 +489,8 @@ static void __test_rotation() {
         display.set_rotation(&display, r);
         // st7735_set_rotation(&st7735, r);
         
-        for (int y = 0; y < rect_height(&display.surface.rect); y++) {
-            for (int x = 0; x < rect_width(&display.surface.rect); x++) {
+        for (int y = 0; y < rect2_height(&display.surface.rect); y++) {
+            for (int x = 0; x < rect2_width(&display.surface.rect); x++) {
                 canvas_draw_px(&canvas, x, y, color);
                 sleep_us(100);
             }
