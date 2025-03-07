@@ -760,7 +760,7 @@ static void __gui_shape_draw(gui_element_t *elem) {
     if (elem->style.border.style != BORDER_STYLE_NONE) {
         // TODO: is it possible to draw all border parameters for various shapes??
         // i.e. tblr, placement, style...
-        canvas_draw_shape(canvas, self->shape.type, self->shape.data, elem->style.border.color);
+        canvas_draw_shape(canvas, self->shape.type, self->shape.data, elem->style.border.color, 1);
     }
 
     // don't call base container draw as it will blow away the shape drawing

@@ -26,6 +26,12 @@ void canvas_set_surface(canvas_t *self, drawing_surface_t *surface) {
     self->surface->wrap_text = self->wrap_text;
 }
 
+void canvas_clear(canvas_t *self) {
+    if (self->surface == NULL) return;
+
+    canvas_fill(self, self->clear_color);
+}
+
 static void __canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
     if (x >= rect2_width(&self->surface->rect) || y >= rect2_height(&self->surface->rect) ||
         x < 0 || y < 0) {
@@ -36,35 +42,7 @@ static void __canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
     self->draw_count++;
 }
 
-static void __canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
-    // TODO: account for scrolling here? if drawing off-canvas?
-    if ((x >= rect2_width(&self->surface->rect)) || (y >= rect2_height(&self->surface->rect))) {
-        // if rect starts off canvas, then the entire thing will be off screen
-        return; // CODE_OUT_OF_BOUNDS;
-    }
 
-    // if rect is partially visible, crop it to only the visible rectangle
-    if ((x + (w - 1)) >= rect2_width(&self->surface->rect)) {
-        w = rect2_width(&self->surface->rect) - x;
-    } else if (x < 0) {
-        w += x;
-        x = 0;
-    }
-    if ((y + (h - 1)) >= rect2_height(&self->surface->rect)) {
-        h = rect2_height(&self->surface->rect) - y;
-    } else if (y < 0) {
-        h += y;
-        y = 0;
-    }
-
-    // if  rect has no dimension after adjustments, then ignore it
-    if (w < 1 || h < 1) {
-        return; // CODE_INVALID_SIZE;
-    }
-
-    self->surface->fill_rect(self->surface, x, y, w, h, color);
-    self->draw_count++;
-}
 
 void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
     if (self->surface != NULL) {
@@ -72,37 +50,28 @@ void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
     }
 }
 
-void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
-    if (self->surface == NULL) return;
-    
-    __canvas_fill_rect(self, x, y, w, h, color);
-}
-
-void canvas_fill(canvas_t *self, color_t color) {
-    if (self->surface == NULL) return;
-
-    canvas_fill_rect(self, 0, 0, rect2_width(&self->surface->rect), rect2_height(&self->surface->rect), color);
-}
-
-void canvas_clear(canvas_t *self) {
-    if (self->surface == NULL) return;
-
-    canvas_fill(self, self->clear_color);
-}
-
-void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color) {
+void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
 
     canvas_fill_rect(self, x, y, w, 1, color);
 }
 
-void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color){
+
+void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color, dim_t thickness) {
+    if (self->surface == NULL) return;
+
+    canvas_draw_line(self, x0, y0, x1, y1, color, thickness);
+    canvas_draw_line(self, x1, y1, x2, y2, color, thickness);
+    canvas_draw_line(self, x2, y2, x0, y0, color, thickness);
+}
+
+void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color, dim_t thickness){
     if (self->surface == NULL) return;
     
     canvas_fill_rect(self, x, y, 1, h, color);
 }
 
-void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color) {
+void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
 
     pt1_t f, ddF_x, ddF_y, x, y;
@@ -131,82 +100,16 @@ void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t col
     }
 }
 
-static void __canvas_draw_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, uint8_t cornername, color_t color) {
+void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
 
-    pt1_t f, ddF_x, ddF_y, x, y;
-    f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
-    while (x<y) {
-        if (f >= 0) {
-            y--;
-            ddF_y += 2;
-            f     += ddF_y;
-        }
-        x++;
-        ddF_x += 2;
-        f     += ddF_x;
-        if (cornername & 0x4) {
-            canvas_draw_px(self, x0 + x, y0 + y, color);
-            canvas_draw_px(self, x0 + y, y0 + x, color);
-        }
-        if (cornername & 0x2) {
-            canvas_draw_px(self, x0 + x, y0 - y, color);
-            canvas_draw_px(self, x0 + y, y0 - x, color);
-        }
-        if (cornername & 0x8) {
-            canvas_draw_px(self, x0 - y, y0 + x, color);
-            canvas_draw_px(self, x0 - x, y0 + y, color);
-        }
-        if (cornername & 0x1) {
-            canvas_draw_px(self, x0 - y, y0 - x, color);
-            canvas_draw_px(self, x0 - x, y0 - y, color);
-        }
-    }
+    canvas_draw_hline(self, x, y, w, color, thickness);
+    canvas_draw_hline(self, x, y + h - 1, w, color, thickness);
+    canvas_draw_vline(self, x, y, h, color, thickness);
+    canvas_draw_vline(self, x + w - 1, y, h, color, thickness);
 }
 
-static void __canvas_fill_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, uint8_t cornername, int16_t delta, color_t color) {
-    if (self->surface == NULL) return;
-        
-    pt1_t f, ddF_x, ddF_y, x, y;
-    f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
-    while (x<y) {
-        if (f >= 0) {
-            y--;
-            ddF_y += 2;
-            f     += ddF_y;
-        }
-        x++;
-        ddF_x += 2;
-        f     += ddF_x;
-
-        if (cornername & 0x1) {
-            canvas_draw_vline(self, x0+x, y0-y, 2*y+1+delta, color);
-            canvas_draw_vline(self, x0+y, y0-x, 2*x+1+delta, color);
-        }
-        if (cornername & 0x2) {
-            canvas_draw_vline(self, x0-x, y0-y, 2*y+1+delta, color);
-            canvas_draw_vline(self, x0-y, y0-x, 2*x+1+delta, color);
-        }
-    }
-}
-
-void canvas_fill_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color) {
-    if (self->surface == NULL) return;
-    
-    canvas_draw_vline(self, x0, y0 - r, 2 * r + 1, color);
-    __canvas_fill_corner(self, x0, y0, r, 3, 0, color);
-}
-
-void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
-    if (self->surface == NULL) return;
-
-    canvas_draw_hline(self, x, y, w, color);
-    canvas_draw_hline(self, x, y + h - 1, w, color);
-    canvas_draw_vline(self, x, y, h, color);
-    canvas_draw_vline(self, x + w - 1, y, h, color);
-}
-
-void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, color_t color) {
+void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
 
     int16_t steep, dx, dy, err, ystep;
@@ -243,17 +146,155 @@ void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, co
     }
 }
 
-void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color) {
+static void __canvas_draw_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, uint8_t cornername, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
 
-    canvas_draw_hline(self, x+r  , y    , w-2*r, color);
-    canvas_draw_hline(self, x+r  , y+h-1, w-2*r, color);
-    canvas_draw_vline(self, x    , y+r  , h-2*r, color);
-    canvas_draw_vline(self, x+w-1, y+r  , h-2*r, color);
-    __canvas_draw_corner(self, x+r    , y+r    , r, 1, color);
-    __canvas_draw_corner(self, x+w-r-1, y+r    , r, 2, color);
-    __canvas_draw_corner(self, x+w-r-1, y+h-r-1, r, 4, color);
-    __canvas_draw_corner(self, x+r    , y+h-r-1, r, 8, color);
+    pt1_t f, ddF_x, ddF_y, x, y;
+    f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
+    while (x<y) {
+        if (f >= 0) {
+            y--;
+            ddF_y += 2;
+            f     += ddF_y;
+        }
+        x++;
+        ddF_x += 2;
+        f     += ddF_x;
+        if (cornername & 0x4) {
+            canvas_draw_px(self, x0 + x, y0 + y, color);
+            canvas_draw_px(self, x0 + y, y0 + x, color);
+        }
+        if (cornername & 0x2) {
+            canvas_draw_px(self, x0 + x, y0 - y, color);
+            canvas_draw_px(self, x0 + y, y0 - x, color);
+        }
+        if (cornername & 0x8) {
+            canvas_draw_px(self, x0 - y, y0 + x, color);
+            canvas_draw_px(self, x0 - x, y0 + y, color);
+        }
+        if (cornername & 0x1) {
+            canvas_draw_px(self, x0 - y, y0 - x, color);
+            canvas_draw_px(self, x0 - x, y0 - y, color);
+        }
+    }
+}
+
+void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color, dim_t thickness) {
+    if (self->surface == NULL) return;
+
+    canvas_draw_hline(self, x+r  , y    , w-2*r, color, thickness);
+    canvas_draw_hline(self, x+r  , y+h-1, w-2*r, color, thickness);
+    canvas_draw_vline(self, x    , y+r  , h-2*r, color, thickness);
+    canvas_draw_vline(self, x+w-1, y+r  , h-2*r, color, thickness);
+    __canvas_draw_corner(self, x+r    , y+r    , r, 1, color, thickness);
+    __canvas_draw_corner(self, x+w-r-1, y+r    , r, 2, color, thickness);
+    __canvas_draw_corner(self, x+w-r-1, y+h-r-1, r, 4, color, thickness);
+    __canvas_draw_corner(self, x+r    , y+h-r-1, r, 8, color, thickness);
+}
+
+void canvas_draw_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color, dim_t thickness) {
+    if (self->surface == NULL) return;
+
+    for (dim_t i = 0; i < point_count - 1; i++) {
+        canvas_draw_line(self, points[i].x, points[i].y, points[i+1].x, points[i+1].y, color, thickness);
+    }
+    canvas_draw_line(self, points[point_count-1].x, points[point_count-1].y, points[0].x, points[0].y, color, thickness);
+}
+
+void canvas_draw_polyline(canvas_t *self, pt2_t *points, dim_t point_count, color_t color, dim_t thickness) {
+    if (self->surface == NULL) return;
+
+    for (dim_t i = 0; i < point_count - 1; i++) {
+        canvas_draw_line(self, points[i].x, points[i].y, points[i+1].x, points[i+1].y, color, thickness);
+    }
+}
+
+void canvas_draw_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_angle, float end_angle, color_t color, dim_t thickness) {
+    if (self->surface == NULL) return;
+
+    int16_t x, y;
+    float angle;
+    for (angle = start_angle; angle <= end_angle; angle += 0.01) {
+        x = x0 + r * cos(angle);
+        y = y0 + r * sin(angle);
+        canvas_draw_px(self, x, y, color);
+    }
+}
+
+
+static void __canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
+    // TODO: account for scrolling here? if drawing off-canvas?
+    if ((x >= rect2_width(&self->surface->rect)) || (y >= rect2_height(&self->surface->rect))) {
+        // if rect starts off canvas, then the entire thing will be off screen
+        return; // CODE_OUT_OF_BOUNDS;
+    }
+
+    // if rect is partially visible, crop it to only the visible rectangle
+    if ((x + (w - 1)) >= rect2_width(&self->surface->rect)) {
+        w = rect2_width(&self->surface->rect) - x;
+    } else if (x < 0) {
+        w += x;
+        x = 0;
+    }
+    if ((y + (h - 1)) >= rect2_height(&self->surface->rect)) {
+        h = rect2_height(&self->surface->rect) - y;
+    } else if (y < 0) {
+        h += y;
+        y = 0;
+    }
+
+    // if  rect has no dimension after adjustments, then ignore it
+    if (w < 1 || h < 1) {
+        return; // CODE_INVALID_SIZE;
+    }
+
+    self->surface->fill_rect(self->surface, x, y, w, h, color);
+    self->draw_count++;
+}
+
+void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
+    if (self->surface == NULL) return;
+    
+    __canvas_fill_rect(self, x, y, w, h, color);
+}
+
+void canvas_fill(canvas_t *self, color_t color) {
+    if (self->surface == NULL) return;
+
+    canvas_fill_rect(self, 0, 0, rect2_width(&self->surface->rect), rect2_height(&self->surface->rect), color);
+}
+
+static void __canvas_fill_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, uint8_t cornername, int16_t delta, color_t color) {
+    if (self->surface == NULL) return;
+        
+    pt1_t f, ddF_x, ddF_y, x, y;
+    f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
+    while (x<y) {
+        if (f >= 0) {
+            y--;
+            ddF_y += 2;
+            f     += ddF_y;
+        }
+        x++;
+        ddF_x += 2;
+        f     += ddF_x;
+
+        if (cornername & 0x1) {
+            canvas_draw_vline(self, x0+x, y0-y, 2*y+1+delta, color, 1);
+            canvas_draw_vline(self, x0+y, y0-x, 2*x+1+delta, color, 1);
+        }
+        if (cornername & 0x2) {
+            canvas_draw_vline(self, x0-x, y0-y, 2*y+1+delta, color, 1);
+            canvas_draw_vline(self, x0-y, y0-x, 2*x+1+delta, color, 1);
+        }
+    }
+}
+
+void canvas_fill_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color) {
+    if (self->surface == NULL) return;
+    
+    canvas_draw_vline(self, x0, y0 - r, 2 * r + 1, color, 1);
+    __canvas_fill_corner(self, x0, y0, r, 3, 0, color);
 }
 
 void canvas_fill_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color) {
@@ -262,14 +303,6 @@ void canvas_fill_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, 
     canvas_fill_rect(self, x+r, y, w-2*r, h, color);
     __canvas_fill_corner(self, x+w-r-1, y+r, r, 1, h-2*r-1, color);
     __canvas_fill_corner(self, x+r    , y+r, r, 2, h-2*r-1, color);
-}
-
-void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color) {
-    if (self->surface == NULL) return;
-
-    canvas_draw_line(self, x0, y0, x1, y1, color);
-    canvas_draw_line(self, x1, y1, x2, y2, color);
-    canvas_draw_line(self, x2, y2, x0, y0, color);
 }
 
 void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color) {
@@ -292,7 +325,7 @@ void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1
         else if(x1 > b) b = x1;
         if(x2 < a)      a = x2;
         else if(x2 > b) b = x2;
-        canvas_draw_hline(self, a, y0, b-a+1, color);
+        canvas_draw_hline(self, a, y0, b-a+1, color, 1);
         return;
     }
         dx01 = x1 - x0;
@@ -311,7 +344,7 @@ void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1
         sa += dx01;
         sb += dx02;
         if(a > b) _swap(a,b);
-        canvas_draw_hline(self, a, y, b - a + 1, color);
+        canvas_draw_hline(self, a, y, b - a + 1, color, 1);
     }
 
     sa = dx12 * (y - y1);
@@ -322,105 +355,198 @@ void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1
         sa += dx12;
         sb += dx02;
         if(a > b) _swap(a,b);
-        canvas_draw_hline(self, a, y, b-a+1, color);
+        canvas_draw_hline(self, a, y, b-a+1, color, 1);
     }
 }
 
+void canvas_fill_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color) {
+    if (self->surface == NULL) return;
+    int16_t i, j, nodes, nodeX[point_count], pixelX, pixelY, swap;
 
+    // Loop through the rows of the image.
+    for (pixelY = 0; pixelY < rect2_height(&self->surface->rect); pixelY++) {
+        // Build a list of nodes.
+        nodes = 0;
+        j = point_count - 1;
+        for (i = 0; i < point_count; i++) {
+            if ((points[i].y < pixelY && points[j].y >= pixelY) || (points[j].y < pixelY && points[i].y >= pixelY)) {
+                nodeX[nodes++] = (int)(points[i].x + (pixelY - points[i].y) / (float)(points[j].y - points[i].y) * (points[j].x - points[i].x));
+            }
+            j = i;
+        }
+
+        // Sort the nodes, via a simple “Bubble” sort.
+        i = 0;
+        while (i < nodes - 1) {
+            if (nodeX[i] > nodeX[i + 1]) {
+                swap = nodeX[i];
+                nodeX[i] = nodeX[i + 1];
+                nodeX[i + 1] = swap;
+                if (i) i--;
+            } else {
+                i++;
+            }
+        }
+
+        // Fill the pixels between node pairs.
+        for (i = 0; i < nodes; i += 2) {
+            if (nodeX[i] >= rect2_width(&self->surface->rect)) break;
+            if (nodeX[i + 1] > 0) {
+                if (nodeX[i] < 0) nodeX[i] = 0;
+                if (nodeX[i + 1] > rect2_width(&self->surface->rect)) nodeX[i + 1] = rect2_width(&self->surface->rect);
+                for (pixelX = nodeX[i]; pixelX < nodeX[i + 1]; pixelX++) {
+                    canvas_draw_px(self, pixelX, pixelY, color);
+                }
+            }
+        }
+    }
+}
+
+void canvas_fill_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_angle, float end_angle, color_t color) {
+    if (self->surface == NULL) return;
+
+    int16_t x, y;
+    float angle;
+    for (angle = start_angle; angle <= end_angle; angle += 0.01) {
+        x = x0 + r * cos(angle);
+        y = y0 + r * sin(angle);
+        canvas_draw_px(self, x, y, color);
+    }
+}
 
 
 //======== SHAPES ========//
-void canvas_fill_bounds(canvas_t *self, bounds2_t *bounds, color_t color) {
-    canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, bounds->size.height, color);
+
+void canvas_draw_bounds(canvas_t *self, bounds2_t *bounds, color_t color, dim_t thickness) {
+    canvas_draw_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, bounds->size.height, color, thickness);
 }
 
-void canvas_draw_bounds(canvas_t *self, bounds2_t *bounds, color_t color) {
-    canvas_draw_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, bounds->size.height, color);
+void canvas_draw_circle_shape(canvas_t *self, circle2_t *circle, color_t color, dim_t thickness) {
+    canvas_draw_circle(self, circle->center.x, circle->center.y, circle->radius, color, thickness);
 }
 
-void canvas_fill_circle_shape(canvas_t *self, circle2_t *circle, color_t color) {
-    canvas_fill_circle(self, circle->center.x, circle->center.y, circle->radius, color);
+void canvas_draw_rect_shape(canvas_t *self, rect2_t *rect, color_t color, dim_t thickness) {
+    canvas_draw_rect(self, rect->tl.x, rect->tl.y, rect2_width(rect), rect2_height(rect), color, thickness);
 }
 
-void canvas_draw_circle_shape(canvas_t *self, circle2_t *circle, color_t color) {
-    canvas_draw_circle(self, circle->center.x, circle->center.y, circle->radius, color);
-}
-
-void canvas_draw_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
-    canvas_draw_rect(self, rect->tl.x, rect->tl.y, rect2_width(rect), rect2_height(rect), color);
-}
-
-void canvas_fill_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
-    canvas_fill_rect(self, rect->tl.x, rect->tl.y, rect2_width(rect), rect2_height(rect), color);
-}
-
-void canvas_draw_square_shape(canvas_t *self, square2_t *square, color_t color) {
+void canvas_draw_square_shape(canvas_t *self, square2_t *square, color_t color, dim_t thickness) {
     canvas_draw_rect(self, square->center.x - (square->size / 2), square->center.y - (square->size / 2), 
-        square->size, square->size, color);
+        square->size, square->size, color, thickness);
 }
 
-void canvas_fill_square_shape(canvas_t *self, square2_t *square, color_t color) {
-    canvas_draw_rect(self, square->center.x - (square->size / 2), square->center.y - (square->size / 2), 
-        square->size, square->size, color);
-}
-
-void canvas_draw_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
+void canvas_draw_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color, dim_t thickness) {
     canvas_draw_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
-        rect2_height(&rrect->rect), rrect->r, color);
+        rect2_height(&rrect->rect), rrect->r, color, thickness);
 }
 
-void canvas_fill_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
-    canvas_fill_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
-        rect2_height(&rrect->rect), rrect->r, color);
-}
-
-void canvas_draw_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color) {
+void canvas_draw_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color, dim_t thickness) {
     canvas_draw_triangle(self, triangle->p0.x, triangle->p0.y, triangle->p1.x, 
-        triangle->p1.y, triangle->p2.x, triangle->p2.y, color);
+        triangle->p1.y, triangle->p2.x, triangle->p2.y, color, thickness);
 }
 
-void canvas_fill_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color) {
-    canvas_fill_triangle(self, triangle->p0.x, triangle->p0.y, triangle->p1.x, 
-        triangle->p1.y, triangle->p2.x, triangle->p2.y, color);
-}
-
-void canvas_draw_line_shape(canvas_t *self, line2_t *line, color_t color) {
+void canvas_draw_line_shape(canvas_t *self, line2_t *line, color_t color, dim_t thickness) {
     if (line->start.x == line->end.x) {
-        canvas_draw_hline(self, line->start.x, line->start.y, line->end.x - line->start.x + 1, color);
+        canvas_draw_hline(self, line->start.x, line->start.y, line->end.x - line->start.x + 1, color, thickness);
     } else if (line->start.y == line->end.y) {
-        canvas_draw_vline(self, line->start.x, line->start.y, line->end.y - line->start.y + 1, color);
+        canvas_draw_vline(self, line->start.x, line->start.y, line->end.y - line->start.y + 1, color, thickness);
     } else {
-        canvas_draw_line(self, line->start.x, line->start.y, line->end.x, line->end.y, color);
+        canvas_draw_line(self, line->start.x, line->start.y, line->end.x, line->end.y, color, thickness);
     }
 }
 
-void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t color) {
+void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t color, dim_t thickness) {
     switch (type) {
         case SHAPE_RECT:
-            canvas_draw_rect_shape(self, (rect2_t *)shape, color);
+            canvas_draw_rect_shape(self, (rect2_t *)shape, color, thickness);
             break;
         case SHAPE_BOUNDS:
-            canvas_draw_bounds(self, (bounds2_t *)shape, color);
+            canvas_draw_bounds(self, (bounds2_t *)shape, color, thickness);
             break;
         case SHAPE_SQUARE:
-            canvas_draw_rect_shape(self, (rect2_t *)shape, color);
+            canvas_draw_rect_shape(self, (rect2_t *)shape, color, thickness);
             break;
         case SHAPE_ROUND_RECT:
-            canvas_draw_round_rect_shape(self, (round_rect2_t *)shape, color);
+            canvas_draw_round_rect_shape(self, (round_rect2_t *)shape, color, thickness);
             break;
         case SHAPE_CIRCLE:
-            canvas_draw_circle_shape(self, (circle2_t *)shape, color);
+            canvas_draw_circle_shape(self, (circle2_t *)shape, color, thickness);
             break;
         case SHAPE_TRIANGLE:
-            canvas_draw_triangle_shape(self, (triangle2_t *)shape, color);
+            canvas_draw_triangle_shape(self, (triangle2_t *)shape, color, thickness);
             break;
         case SHAPE_LINE:
-            canvas_draw_line_shape(self, (line2_t *)shape, color);
+            canvas_draw_line_shape(self, (line2_t *)shape, color, thickness);
             break;
         default:
             break;
     }
 }
+
+void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, 
+    border_placement_t placement, border_style_t style, color_t color) {
+    // TODO: finish all placements and styles
+    if (border->bottom > 0) {
+        switch(style) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height - border->bottom, bounds->size.width, border->bottom, color);
+                break;
+            case BORDER_PLACEMENT_INNER:
+                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height - border->bottom, bounds->size.width, border->bottom, color);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height, bounds->size.width, border->bottom, color);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
+        }
+    }
+    if (border->left > 0) {
+        switch(style) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, border->left, bounds->size.height, color);
+                break;
+            case BORDER_PLACEMENT_INNER:
+            canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, border->left, bounds->size.height, color);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+            canvas_fill_rect(self, bounds->pos.x - border->left, bounds->pos.y, border->left, bounds->size.height, color);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
+        }
+    }
+    if (border->right > 0) {
+        switch(style) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_fill_rect(self, bounds->pos.x + bounds->size.width - border->right, bounds->pos.y, border->right, bounds->size.height, color);
+                break;
+            case BORDER_PLACEMENT_INNER:
+                canvas_fill_rect(self, bounds->pos.x + bounds->size.width - border->right, bounds->pos.y, border->right, bounds->size.height, color);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+                canvas_fill_rect(self, bounds->pos.x + bounds->size.width, bounds->pos.y, border->right, bounds->size.height, color);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
+        }
+    }
+    if (border->top > 0) {
+        switch(style) {
+            case BORDER_PLACEMENT_CENTER:
+                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, border->top, color);
+                break;
+            case BORDER_PLACEMENT_INNER:
+                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, border->top, color);
+                break;
+            case BORDER_PLACEMENT_OUTER:
+                canvas_fill_rect(self, bounds->pos.x, bounds->pos.y - border->top, bounds->size.width, border->top, color);
+                break;
+            default:
+                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
+        }
+    }
+}
+
 
 void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t color) {
     switch (type) {
@@ -441,37 +567,33 @@ void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t c
     }
 }
 
-void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, 
-    border_placement_t placement, border_style_t style, color_t color) {
-    // TODO: finish all placements and styles
-    if (border->bottom == 1 && border->left == 1 && border->right == 1 && border->top == 1) {
-        switch(style) {
-            case BORDER_PLACEMENT_CENTER:
-                canvas_draw_bounds(self, bounds, color);
-                break;
-            case BORDER_PLACEMENT_INNER:
-                bounds2_t inner = bounds2_expand(bounds, size2(-1, -1));
-                canvas_draw_bounds(self, &inner, color);
-                break;
-            case BORDER_PLACEMENT_OUTER:
-                bounds2_t outer = bounds2_expand(bounds, size2(1, 1));
-                canvas_draw_bounds(self, &outer, color);
-                break;
-            default:
-                error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
-        }
-    } else {
-        if (border->left > 0) {
-            switch(style) {
-                case BORDER_PLACEMENT_INNER:
-                    canvas_draw_rect(self, bounds->pos.x, bounds->pos.y + bounds->size.height, border->left, bounds->size.height, color);
-                    break;
-                default:
-                    error(CODE_UNIMPLEMENTED, "unimplemented border_style: %u", style);
-            }
-        }
-    }
+void canvas_fill_round_rect_shape(canvas_t *self, round_rect2_t *rrect, color_t color) {
+    canvas_fill_round_rect(self, rrect->rect.tl.x, rrect->rect.tl.y, rect2_width(&rrect->rect), 
+        rect2_height(&rrect->rect), rrect->r, color);
 }
+
+void canvas_fill_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color) {
+    canvas_fill_triangle(self, triangle->p0.x, triangle->p0.y, triangle->p1.x, 
+        triangle->p1.y, triangle->p2.x, triangle->p2.y, color);
+}
+
+void canvas_fill_square_shape(canvas_t *self, square2_t *square, color_t color) {
+    canvas_fill_rect(self, square->center.x - (square->size / 2), square->center.y - (square->size / 2), 
+        square->size, square->size, color);
+}
+
+void canvas_fill_bounds(canvas_t *self, bounds2_t *bounds, color_t color) {
+    canvas_fill_rect(self, bounds->pos.x, bounds->pos.y, bounds->size.width, bounds->size.height, color);
+}
+
+void canvas_fill_circle_shape(canvas_t *self, circle2_t *circle, color_t color) {
+    canvas_fill_circle(self, circle->center.x, circle->center.y, circle->radius, color);
+}
+
+void canvas_fill_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
+    canvas_fill_rect(self, rect->tl.x, rect->tl.y, rect2_width(rect), rect2_height(rect), color);
+}
+
 
 
 

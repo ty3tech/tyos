@@ -86,12 +86,12 @@ static void __gui_slider_draw_vertical(gui_slider_t *self, gui_element_t *elem, 
     canvas_fill_round_rect(canvas, b.pos.x, b.pos.y, 
         b.size.width, b.size.height, 3, elem->style.bg_color.has_value ? elem->style.bg_color.value : theme->sliders.KNOB_BG_COLOR);
     // KNOB LINES
-    canvas_draw_hline(canvas, b.pos.x + 5, b.pos.y + 10, b.size.width - 10, theme->sliders.KNOB_LINES_COLOR);
-    canvas_draw_hline(canvas, b.pos.x + 5, b.pos.y + 15, b.size.width - 10, theme->sliders.KNOB_LINES_COLOR);
-    canvas_draw_hline(canvas, b.pos.x + 5, b.pos.y + 20, b.size.width - 10, theme->sliders.KNOB_LINES_COLOR);
+    canvas_draw_hline(canvas, b.pos.x + 5, b.pos.y + 10, b.size.width - 10, theme->sliders.KNOB_LINES_COLOR, 1);
+    canvas_draw_hline(canvas, b.pos.x + 5, b.pos.y + 15, b.size.width - 10, theme->sliders.KNOB_LINES_COLOR, 1);
+    canvas_draw_hline(canvas, b.pos.x + 5, b.pos.y + 20, b.size.width - 10, theme->sliders.KNOB_LINES_COLOR, 1);
 
     canvas_draw_vline(canvas, bounds->pos.x + bounds->size.width, bounds->pos.y, 
-        bounds->size.height, theme->sliders.BORDER_COLOR);
+        bounds->size.height, theme->sliders.BORDER_COLOR, 1);
 }
 
 static void __gui_slider_draw(gui_element_t *elem) {

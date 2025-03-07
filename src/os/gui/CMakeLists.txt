@@ -9,6 +9,7 @@ t3_create_lib(
     t3_hal
     t3_core
     t3_io
+    t3_lib_nuklear
 )
 
 endsection()

@@ -116,4 +116,11 @@ font_t ascii_font = {
     .impl = (void *)&ascii
 };
 
+
+__initializer__(ascii_font,
+    if (font_get_default() == NULL) {
+        font_set_default(&ascii_font);
+    }
+)
+
 #endif

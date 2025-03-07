@@ -2,6 +2,7 @@
 
 
 #include "t3/core.h"
+#include "t3/core/events.h"
 #include "t3/math2d.h"
 #include "t3/gui/color.h"
 #include "t3/gui/drawing.h"
@@ -39,7 +40,18 @@ typedef struct __font {
 } font_t;
 
 
+#if OS_CAPS(CORE_EVENTS)
+extern event_t on_default_font_changed;
+#endif
+
+__decl_initializer__(fonts);
+
+
+void font_set_default(font_t *font);
+font_t *font_get_default();
+
 bool font_caps_true(font_t *font);
 bool font_caps_false(font_t *font);
+
 
 #endif

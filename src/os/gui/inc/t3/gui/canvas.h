@@ -29,35 +29,44 @@ void canvas_clear(canvas_t *self);
 void canvas_fill(canvas_t *self, color_t color);
 
 // primitive shapes
-void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color);
-void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color);
+void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color, dim_t thickness);
+void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color, dim_t thickness);
+void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, color_t color, dim_t thickness);
+void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color, dim_t thickness);
+void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color, dim_t thickness);
+void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color, dim_t thickness);
+void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color, dim_t thickness);
+void canvas_draw_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color, dim_t thickness);
+void canvas_draw_polyline(canvas_t *self, pt2_t *points, dim_t point_count, color_t color, dim_t thickness);
+void canvas_draw_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_angle, float end_angle, color_t color, dim_t thickness);
+
+
 void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
-void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color);
 void canvas_fill_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color);
-void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
-void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, color_t color);
-void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color);
 void canvas_fill_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color);
-void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color);
 void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color);
 
 // struct shapes
-void canvas_fill_bounds(canvas_t *self, bounds2_t *bounds, color_t color);
-void canvas_draw_bounds(canvas_t *self, bounds2_t *bounds, color_t color);
-void canvas_draw_circle_shape(canvas_t *self, circle2_t *circle, color_t color);
-void canvas_fill_circle_shape(canvas_t *self, circle2_t *circle, color_t color);
-void canvas_draw_rect_shape(canvas_t *self, rect2_t *rect, color_t color);
-void canvas_fill_rect_shape(canvas_t *self, rect2_t *rect, color_t color);
-void canvas_draw_square_shape(canvas_t *self, square2_t *square, color_t color);
-void canvas_fill_square_shape(canvas_t *self, square2_t *square, color_t color);
-void canvas_draw_round_rect_shape(canvas_t *self, round_rect2_t *rect, color_t color);
-void canvas_fill_round_rect_shape(canvas_t *self, round_rect2_t *rect, color_t color);
-void canvas_draw_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color);
-void canvas_fill_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color);
-void canvas_draw_line_shape(canvas_t *self, line2_t *line, color_t color);
-void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t color);
-void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t color);
 void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, border_placement_t placement, border_style_t style, color_t color);
+void canvas_draw_bounds(canvas_t *self, bounds2_t *bounds, color_t color, dim_t thickness);
+void canvas_draw_circle_shape(canvas_t *self, circle2_t *circle, color_t color, dim_t thickness);
+void canvas_draw_line_shape(canvas_t *self, line2_t *line, color_t color, dim_t thickness);
+void canvas_draw_rect_shape(canvas_t *self, rect2_t *rect, color_t color, dim_t thickness);
+void canvas_draw_round_rect_shape(canvas_t *self, round_rect2_t *rect, color_t color, dim_t thickness);
+void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t color, dim_t thickness);
+void canvas_draw_square_shape(canvas_t *self, square2_t *square, color_t color, dim_t thickness);
+void canvas_draw_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color, dim_t thickness);
+
+void canvas_fill_bounds(canvas_t *self, bounds2_t *bounds, color_t color);
+void canvas_fill_circle_shape(canvas_t *self, circle2_t *circle, color_t color);
+void canvas_fill_rect_shape(canvas_t *self, rect2_t *rect, color_t color);
+void canvas_fill_square_shape(canvas_t *self, square2_t *square, color_t color);
+void canvas_fill_round_rect_shape(canvas_t *self, round_rect2_t *rect, color_t color);
+void canvas_fill_triangle_shape(canvas_t *self, triangle2_t *triangle, color_t color);
+void canvas_fill_shape(canvas_t *self, shape_type_t type, void *shape, color_t color);
+void canvas_fill_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_angle, float end_angle, color_t color);
+void canvas_fill_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color);
+
 
 #if OS_CAPS(GUI_FONTS)
 // Text

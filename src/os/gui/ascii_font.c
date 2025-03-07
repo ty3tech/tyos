@@ -7,6 +7,7 @@
 #define _swap(a, b) { int16_t _t = a; a = b; b = _t; }
 
 
+
 code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c, 
     color_t color, color_t *bg_color, uint8_t font_size) {
     ascii_font_t *self = (ascii_font_t *) font->impl;
