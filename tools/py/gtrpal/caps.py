@@ -660,6 +660,7 @@ async def gen_caps_out_cmake(caps=None):
                 req_string = " ".join(cap.reqs_list) if len(cap.reqs_list) > 0 else ""
                 caps_out_txt += f"set(REQS_{cap.full_name} {req_string})\n"
     
+    # TODO: need to generate missing parent directories upon write, or at least have the option
     CAPS_OUT_CMAKE.write(caps_out_txt)
 
     return caps

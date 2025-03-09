@@ -7,8 +7,11 @@
 #include "t3/io/adc.h"
 #include "t3/io/dma.h"
 #include "t3/io/irq.h"
+#include "t3/io/storage.h"
 #include "t3/core/log.h"
 
+
+#if OS_CAPS(IO_BOARD)
 
 board_t *BOARD_LOCAL = NULL;
 
@@ -172,10 +175,17 @@ code_t board_init(board_t *self, bool init_gpio) {
         irq_init(irq, i);
     }
 #endif
+#if OS_CAPS(IO_STORAGE)
+#ifdef BOARD_STORAGE_DEVICE_COUNT
+    self->storage_device_count = BOARD_STORAGE_DEVICE_COUNT;
+    for (i = 0; i < BOARD_STORAGE_DEVICE_COUNT; i++) {
+        hal_storage_device_init(self->storage_devices[i], i);
+    }
+#endif
+#endif
 
     return hal_board_after_init(self);
 }
-
 
 cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num) {
     return &self->cpu_cores[core_num];
@@ -410,3 +420,5 @@ i2c_t *board_get_i2c(board_t *self, inst_num_t inst) {
 //     // printf("uart: %i bytes", uart);
 //     printf("total: %i bytes", base + pins + adc + uart);
 // }
+
+#endif

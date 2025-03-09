@@ -1,7 +1,7 @@
 
 beginsection("RP2PICOW_CAPS")
 
-include(${CMAKE_CURRENT_LIST_DIR}/rp2040.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/rp2pico.cmake)
 
 t3_add_available_hw_caps(
     HW_WIFI

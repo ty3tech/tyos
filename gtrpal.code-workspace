@@ -182,7 +182,10 @@
 			"mono_oblique_12pt_sub.h": "c",
 			"ascii.h": "c",
 			"ina219.h": "c",
-			"serial.h": "c"
+			"serial.h": "c",
+			"flash.h": "c",
+			"divider.h": "c",
+			"storage.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -247,7 +250,8 @@
 			"cheshirekow.cmake-format",
 			"dan-c-underwood.arm",
 			"mgesbert.python-path",
-			"mikhail-arkhipov.armassemblyeditor"
+			"mikhail-arkhipov.armassemblyeditor",
+			"irongeek.vscode-env"
 		]
 	}
 }

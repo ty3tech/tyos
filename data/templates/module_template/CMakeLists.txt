@@ -1,6 +1,10 @@
 beginsection("MOD_TEMPLATE")
 
 
+t3_add_os_reqs(
+    SYS_MODULES
+)
+
 set(IMPL_SOURCES
     module.c
     template.c

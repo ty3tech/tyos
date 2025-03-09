@@ -9,6 +9,8 @@
 #include "t3/hal/claims.h"
 
 
+#if OS_CAPS(IO_BOARD)
+
 extern board_t *BOARD_LOCAL;
 
 
@@ -61,3 +63,5 @@ irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num);
 
 // io_pin_t *board_init_io_pin(board_t *self, io_pin_t *pin, pin_number_t pin_num, bool active_high);
 // void board_print_size();
+
+#endif

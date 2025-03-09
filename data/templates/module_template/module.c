@@ -29,7 +29,6 @@ template_module_t template_mod = {
 };
 
 
-#ifndef T3_CONFIGURE_ENV
 // registers the module automatically on system startup
 // only use this method if the module is not being loaded dynamically
 // using environment config, otherwise it will be registered twice!
@@ -38,4 +37,3 @@ __attribute__((constructor)) static void __register_module() {
         .module = &template_module_t.base,
     });
 }
-#endif

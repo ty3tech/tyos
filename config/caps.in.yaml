@@ -7,6 +7,7 @@ hw:
     - DAC
     - DMA
     - DMA_EX
+    - FLASH
     - GPIO
     - I2C
     - I2C_EX
@@ -14,6 +15,7 @@ hw:
     - INTERP
     - IRQ
     - MATH
+    - MULTICORE
     - PIO
     - PWM_OUT
     - PWM_IN
@@ -102,6 +104,7 @@ os:
     io:
         - ADC:
             - HAL_ADC
+        - BOARD
         - CONTROLS:
             - OS_IO_GPIO
             - OS_IO_ADC
@@ -123,6 +126,7 @@ os:
             - OS_CORE_TIME
             - OS_IO_GPIO
         - SPI
+        - STORAGE
         - UART
     audio:
         - CORE:

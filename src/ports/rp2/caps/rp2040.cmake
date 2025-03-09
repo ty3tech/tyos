@@ -31,6 +31,7 @@ t3_add_available_hw_caps(
     # HW_DAC
     HW_DMA
     # HW_DMA_EX
+    HW_FLASH
     HW_GPIO
     HW_I2C
     # HW_I2C_EX

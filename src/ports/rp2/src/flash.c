@@ -1,8 +1,136 @@
-#include "t3/rp2/flash.h"
+#include "t3/io/storage.h"
+
 
 
 #if HAL_CAPS(FLASH)
 
+
+#define FLASH_MULTICORE_TIMEOUT_MS 100
+
 #include "hardware/flash.h"
+#include "pico/flash.h"
+#include "t3/io/storage.h"
+
+
+typedef struct {
+    storage_interface_t base;
+    ptr_t current_src_addr;
+    ptr_t current_dst_addr;
+    len_t current_len;
+    storage_action_t current_action;
+    void *current_result;
+    storage_block_t block;
+} rp2_flash_storage_interface_t;
+
+static rp2_flash_storage_interface_t __flash_interface;
+
+static void __call_flash_write(void *param) {
+    rp2_flash_storage_interface_t *self = param;
+    ptr_t write_addr = XIP_BASE + self->current_dst_addr;
+    self->current_result = mem->cpy(write_addr, self->current_src_addr, , self->current_len);
+}
+
+static void __call_flash_read(void *param) {
+    rp2_flash_storage_interface_t *self = param;
+    ptr_t read_addr = XIP_BASE + self->current_src_addr;
+    self->current_result = mem->cpy(self->current_dst_addr, read_addr, self->current_len);
+}
+
+static len_t __rp2_flash_storage_read(storage_interface_t *iface, ptr_t dst_addr, ptr_t src_addr, len_t len) {
+    rp2_flash_storage_interface_t *self = iface->impl;
+    self->current_action = STORAGE_ACTION_READ;
+    self->current_dst_addr = dst_addr;
+    self->current_src_addr = src_addr;
+    self->current_len = len;
+    int rp2_code = flash_safe_execute(__call_flash_read, self, FLASH_MULTICORE_TIMEOUT_MS);
+    code_t result = hal_sys_translate_native_code(rp2_code);
+    if (FAILURE) {
+        error(result, "__rp2_flash_storage_read: operation failed with native code: %d", rp2_code);
+        return 0;
+    }
+
+    if (self->current_result != NULL) {
+        // everything looks like success, return the requested read len. 
+        self->current_result = NULL;
+        return len;
+    } else {
+        error(CODE_INVALID_STATE, "__rp2_flash_storage_read: operation reported success but no current_result was set.");
+        return 0;
+    }
+}
+
+static len_t __rp2_flash_storage_write(storage_interface_t *iface, ptr_t dst_addr, ptr_t src_addr, len_t len) {
+    rp2_flash_storage_interface_t *self = iface->impl;
+    self->current_action = STORAGE_ACTION_WRITE;
+    self->current_dst_addr = dst_addr;
+    self->current_src_addr = src_addr;
+    self->current_len = len;
+    int rp2_code = flash_safe_execute(__call_flash_write, self, FLASH_MULTICORE_TIMEOUT_MS);
+    code_t result = hal_sys_translate_native_code(rp2_code);
+    if (FAILURE) {
+        error(result, "__rp2_flash_storage_write: operation failed with native code: %d", rp2_code);
+        return 0;
+    }
+
+    if (self->current_result != NULL) {
+        // everything looks like success, return the requested read len. 
+        self->current_result = NULL;
+        return len;
+    } else {
+        error(CODE_INVALID_STATE, "__rp2_flash_storage_write: operation reported success but no current_result was set.");
+        return 0;
+    }
+}
+
+static void __rp2_flash_storage_dispose(storage_interface_t *iface) {
+    rp2_flash_storage_interface_t *self = iface->impl;
+    self->base.impl = NULL;
+    self->current_action = STORAGE_ACTION_NOP;
+    self->current_dst_addr = NULL;
+    self->current_src_addr = NULL;
+    self->current_len = 0;
+    self->current_result = NULL;
+    self->base.read = NULL;
+    self->base.write = NULL;
+    self->base.dispose = NULL;
+}
+
+code_t rp2_flash_storage_interface_init(rp2_flash_storage_interface_t *self) {
+    self->base.impl = self;
+    self->current_action = STORAGE_ACTION_NOP;
+    self->current_dst_addr = NULL;
+    self->current_src_addr = NULL;
+    self->current_len = 0;
+    self->current_result = NULL;
+    self->base.read = __rp2_flash_storage_read;
+    self->base.write = __rp2_flash_storage_write;
+    self->base.dispose = __rp2_flash_storage_dispose;
+
+    return CODE_SUCCESS;
+}
+
+code_t rp2_flash_storage_device_init(storage_device_t *self) {
+#ifdef BOARD_FLASH_STORAGE_SIZE
+    len_t storage_size = BOARD_FLASH_STORAGE_SIZE;
+#else
+#pragma error "BOARD_FLASH_STORAGE_SIZE must be specified to initialize flash storage"
+#endif
+    
+    storage_block_init(&__flash_interface.block, XIP_BASE, storage_size, self);
+    storage_device_init(self, &__flash_interface.block, 1, FLASH_SECTOR_SIZE, FLASH_PAGE_SIZE, 32, 
+        STORAGE_ACTION_READ | STORAGE_ACTION_WRITE | STORAGE_ACTION_ERASE);
+
+    rp2_flash_storage_interface_init(&__flash_interface);
+    self->interface.impl = &__flash_interface;
+    
+    return SUCCESS;
+}
+
+code_t hal_storage_device_init(storage_device_t *storage, inst_num_t inst_num) {
+    validates(inst_num < BOARD_STORAGE_DEVICE_COUNT);
+
+    return rp2_flash_storage_device_init(storage);
+}
+
 
 #endif

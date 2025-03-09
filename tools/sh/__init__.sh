@@ -40,7 +40,7 @@ envar GTRPAL_PRESET "$(hostname -f)"
 log "using preset $GTRPAL_PRESET"
 
 # TODO: move to port scripts
-if [[ "$GTRPAL_PRESET" == "t3" ]]; then
+if [[ "$GTRPAL_PRESET" == "t3" || "$GTRPAL_PRESET" == "xps" ]]; then
     export GTRPAL_OPENOCD_INTERFACE="interface/cmsis-dap.cfg"
     export GTRPAL_OPENOCD_POST_ARGS="-c adapter speed 5000"
 elif [[ "$GTRPAL_PRESET" == "argon" ]]; then

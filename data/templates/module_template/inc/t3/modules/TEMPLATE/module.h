@@ -1,6 +1,6 @@
 #pragma once
 
-#include "t3/modules/TEMPLATE/config.h"
+#include "t3/modules/TEMPLATE/t3_config.h"
 #include "t3/core.h"
 #include "ids.h"
 #include "t3/core/log.h"

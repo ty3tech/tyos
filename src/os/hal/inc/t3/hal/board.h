@@ -4,6 +4,7 @@
 #include "t3/hal/io.h"
 #include "t3/hal/adc.h"
 #include "t3/hal/uart.h"
+#include "t3/hal/storage.h"
 #include "t3/hal/spi.h"
 #include "t3/hal/i2c.h"
 #include "t3/hal/dma.h"
@@ -23,6 +24,8 @@ typedef struct {
     // TODO: this assumes no board will have more than 64 gpio...
     unsigned long reserved_gpio;
 } board_config_t;
+
+MB()
 
 typedef struct __board {
     board_config_t config;
@@ -61,6 +64,12 @@ typedef struct __board {
 #if OS_CAPS(IO_IRQ)
     inst_num_t irq_cnt;
     irq_t irq[BOARD_IRQ_COUNT];
+#endif
+#if OS_CAPS(IO_STORAGE)
+#ifdef BOARD_STORAGE_DEVICE_COUNT
+    inst_num_t storage_device_count;
+    storage_device_t storage_devices[BOARD_STORAGE_DEVICE_COUNT];
+#endif
 #endif
 } board_t;
 
