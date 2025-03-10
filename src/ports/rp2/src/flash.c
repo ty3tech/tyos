@@ -5,6 +5,15 @@
 #if HAL_CAPS(FLASH)
 
 
+#ifndef BOARD_STORAGE_DEVICE_COUNT
+#pragma error "BOARD_STORAGE_DEVICE_COUNT must be specified to initialize flash storage"
+#endif
+
+#ifndef BOARD_FLASH_STORAGE_SIZE
+#pragma error "BOARD_FLASH_STORAGE_SIZE must be specified to initialize flash storage"
+#endif
+
+
 #define FLASH_MULTICORE_TIMEOUT_MS 100
 
 #include "hardware/flash.h"
@@ -27,7 +36,7 @@ static rp2_flash_storage_interface_t __flash_interface;
 static void __call_flash_write(void *param) {
     rp2_flash_storage_interface_t *self = param;
     ptr_t write_addr = XIP_BASE + self->current_dst_addr;
-    self->current_result = mem->cpy(write_addr, self->current_src_addr, , self->current_len);
+    self->current_result = mem->cpy(write_addr, self->current_src_addr, self->current_len);
 }
 
 static void __call_flash_read(void *param) {
@@ -97,6 +106,7 @@ static void __rp2_flash_storage_dispose(storage_interface_t *iface) {
 
 code_t rp2_flash_storage_interface_init(rp2_flash_storage_interface_t *self) {
     self->base.impl = self;
+    self->base.protocol = STORAGE_INTERFACE_PROTOCOL_QSPI;
     self->current_action = STORAGE_ACTION_NOP;
     self->current_dst_addr = NULL;
     self->current_src_addr = NULL;
@@ -110,24 +120,18 @@ code_t rp2_flash_storage_interface_init(rp2_flash_storage_interface_t *self) {
 }
 
 code_t rp2_flash_storage_device_init(storage_device_t *self) {
-#ifdef BOARD_FLASH_STORAGE_SIZE
-    len_t storage_size = BOARD_FLASH_STORAGE_SIZE;
-#else
-#pragma error "BOARD_FLASH_STORAGE_SIZE must be specified to initialize flash storage"
-#endif
-    
-    storage_block_init(&__flash_interface.block, XIP_BASE, storage_size, self);
-    storage_device_init(self, &__flash_interface.block, 1, FLASH_SECTOR_SIZE, FLASH_PAGE_SIZE, 32, 
-        STORAGE_ACTION_READ | STORAGE_ACTION_WRITE | STORAGE_ACTION_ERASE);
+    storage_block_init(&__flash_interface.block, (ptr_t)XIP_BASE, BOARD_FLASH_STORAGE_SIZE, self);
+    storage_device_init(self, STORAGE_DEVICE_TYPE_FLASH_NOR, &__flash_interface.block, 1, 
+        FLASH_SECTOR_SIZE, FLASH_PAGE_SIZE, 32, STORAGE_ACTION_READ | STORAGE_ACTION_WRITE | STORAGE_ACTION_ERASE);
 
     rp2_flash_storage_interface_init(&__flash_interface);
     self->interface.impl = &__flash_interface;
     
-    return SUCCESS;
+    return CODE_SUCCESS;
 }
 
 code_t hal_storage_device_init(storage_device_t *storage, inst_num_t inst_num) {
-    validates(inst_num < BOARD_STORAGE_DEVICE_COUNT);
+    validate(inst_num < BOARD_STORAGE_DEVICE_COUNT);
 
     return rp2_flash_storage_device_init(storage);
 }

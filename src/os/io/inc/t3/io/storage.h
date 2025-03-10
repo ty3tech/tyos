@@ -42,9 +42,11 @@ len_t storage_block_write(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr,
 len_t storage_block_write_pattern(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len);
 len_t storage_block_set(storage_block_t *self, ptr_t dst_addr, len_t write_len, char c);
 
-code_t storage_device_init(storage_device_t *self, storage_block_t *blocks, 
-    mlen_t block_count, mlen_t sector_size, slen_t page_size, slen_t word_size, storage_action_t available_actions);
+code_t storage_device_init(storage_device_t *self, storage_device_type_t device_type, storage_block_t *blocks,
+    mlen_t block_count, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions);
+len_t storage_device_get_size(storage_device_t *self);
 code_t storage_device_get_block_at(storage_device_t *self, ptr_t addr, storage_block_t **out_block);
+code_t storage_device_get_block_from(storage_device_t *self, len_t offset, storage_block_t **out_block, ptr_t *out_block_addr);
 
     
 #endif

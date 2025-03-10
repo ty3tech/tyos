@@ -10,4 +10,4 @@
 	branch = release/v5.4
 [submodule "src/lib/nuklear"]
 	path = src/lib/nuklear
-	url = https://github.com/Immediate-Mode-UI/Nuklear.git
+	url = git@github.com:tye-begotten/Nuklear.git

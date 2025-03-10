@@ -17,7 +17,7 @@ if (self->size == 0) {\
     error(CODE_INVALID_STATE, "storage_block_"#_op": size is 0");\
     return 0;\
 }\
-if (self->device->interface.##_op == NULL) {\
+if (self->device->interface._op == NULL) {\
     error(CODE_NULL_REF, "storage_block_"#_op": interface->"#_op" is NULL");\
     return 0;\
 }\
@@ -28,19 +28,18 @@ if (!has_flags(self->device->available_actions, STORAGE_ACTION_##_action)) {\
 
 code_t storage_block_init(storage_block_t *self, ptr_t block_start, size_t block_size, storage_device_t *device) {
     validate(self != NULL);
-
     self->start_addr = block_start;
     self->size = block_size;
     self->device = device;
 }
 
 len_t storage_block_read(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t read_len) {
-    __VALIDATE_STORAGE_DEVICE(self, write, WRITE);
+    __VALIDATE_STORAGE_DEVICE(self, write, WRITE)
     return self->device->interface.write(&self->device->interface, dst_addr, src_addr, read_len);
 }
 
 len_t storage_block_write(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len) {
-    __VALIDATE_STORAGE_DEVICE(self, read, READ);
+    __VALIDATE_STORAGE_DEVICE(self, read, READ)
     return self->device->interface.write(&self->device->interface, dst_addr, src_addr, write_len);
 }
 
@@ -62,8 +61,8 @@ len_t storage_block_set(storage_block_t *self, ptr_t dst_addr, len_t write_len, 
     return storage_block_write_pattern(self, dst_addr, &c, write_len, 1);
 }
 
-code_t storage_device_init(storage_device_t *self, storage_block_t *blocks, 
-    mlen_t block_count, mlen_t sector_size, slen_t page_size, slen_t word_size, storage_action_t available_actions) {
+code_t storage_device_init(storage_device_t *self, storage_device_type_t device_type, storage_block_t *blocks,
+    mlen_t block_count, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions) {
     validate(self != NULL);
 
     self->impl = NULL;
@@ -81,6 +80,18 @@ code_t storage_device_init(storage_device_t *self, storage_block_t *blocks,
     return CODE_SUCCESS;
 }
 
+len_t storage_device_get_size(storage_device_t *self) {
+    len_t size1 = 0;
+    for (int i = 0; i < self->block_count; i++) {
+        size1 += self->blocks[i].size;
+    }
+    len_t size2 = self->block_count * self->block_size;
+    if (size1 != size2) {
+        error(CODE_INVALID_STATE, "storage_device_get_size: calculated size %i does not match expected size %i", size1, size2);
+    }
+    return size1;
+}
+
 code_t storage_device_get_block_at(storage_device_t *self, ptr_t addr, storage_block_t **out_block) {
     for (int i = 0; i < self->block_count; i++) {
         if (addr >= self->blocks[i].start_addr && addr <= (self->blocks[i].start_addr + self->blocks[i].size)) {
@@ -88,6 +99,24 @@ code_t storage_device_get_block_at(storage_device_t *self, ptr_t addr, storage_b
                 *out_block = &self->blocks[i];
                 return CODE_SUCCESS;
             }
+        }
+    }
+    return CODE_OUT_OF_BOUNDS;
+}
+
+code_t storage_device_get_block_from(storage_device_t *self, len_t offset, storage_block_t **out_block, ptr_t *out_block_addr) {
+    for (int i = 0; i < self->block_count; i++) {
+        storage_block_t *block = &self->blocks[i];
+        if (block->size >= offset) {
+            if (out_block != NULL) {
+                *out_block = block;
+            }
+            if (out_block_addr != NULL) {
+                *out_block_addr = block->start_addr + offset;
+            }
+            return CODE_SUCCESS;
+        } else {
+            offset -= block->size;
         }
     }
     return CODE_OUT_OF_BOUNDS;
@@ -110,7 +139,7 @@ static bool __storage_stream_can_write(stream_t *stream) {
     return has_flags(storage->available_actions, STORAGE_ACTION_WRITE);
 }
 
-static bool __storage_stream_can_seek(stream_t *stream) {
+static bool __storage_stream_can_seek(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
     storage_device_t *storage = self->device;
     return has_flags(storage->available_actions, STORAGE_ACTION_SEEK);
@@ -122,7 +151,7 @@ static bool __storage_stream_can_flush(stream_t *stream) {
     return has_flags(storage->available_actions, STORAGE_ACTION_FLUSH);
 }
 
-static void __storage_stream_dispose(stream_t *stream) {
+static code_t __storage_stream_dispose(stream_t *stream) {
     storage_stream_t *self = stream->impl;
     storage_device_t *storage = self->device;
     stream->impl = NULL;
@@ -132,7 +161,7 @@ static void __storage_stream_dispose(stream_t *stream) {
     stream->can_flush = NULL;
     stream->dispose = NULL;
 
-
+    return CODE_SUCCESS;
 }
 
 static code_t __storage_stream_flush(stream_t *stream) {
@@ -145,19 +174,60 @@ static code_t __storage_stream_flush(stream_t *stream) {
     return CODE_UNIMPLEMENTED;
 }
 
-static len_t __storage_stream_get_len(stream_t *stream) {
+static len_t __storage_stream_get_len(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
     storage_device_t *storage = self->device;
 
+    if (ch == STREAM_CHANNEL_NONE) {
+        error(CODE_INVALID_ARGS, "__storage_stream_get_len: invalid channel %i", ch);
+        return 0;
+    }
+    return storage_device_get_size(storage);
 }
 
-static len_t __storage_stream_get_pos(stream_t *stream) {
+static index_t __storage_stream_get_pos(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
     storage_device_t *storage = self->device;
+    storage_block_t *block;
+    ptr_t block_addr = NULL;
 
+    if (ch == STREAM_CHANNEL_WRITE) {
+        block_addr = stream->input;
+    } else if (ch == STREAM_CHANNEL_READ) {
+        block_addr = stream->output;
+    } else if (ch == STREAM_CHANNEL_ALL) {
+        if (stream->input == stream->output) {
+            block_addr = stream->input;
+        } else {
+            error(CODE_INVALID_STATE, "__storage_stream_get_pos: request for STREAM_CHANNEL_ALL but input and output are not the same");
+            return -1;
+        }
+    } else if (ch == STREAM_CHANNEL_ANY) {
+        if (stream->input != NULL) {
+            block_addr = stream->input;
+        } else if (stream->output != NULL) {
+            block_addr = stream->output;
+        }
+    } else {
+        error(CODE_INVALID_ARGS, "__storage_stream_get_pos: invalid channel %i", ch);
+        return -1;
+    }
+
+    if (block_addr == NULL) {
+        // TODO: should this be an error, or a valid state?
+        warn("__storage_stream_read: request for stream_channel %i but block_addr is NULL", ch);
+        // return 0;
+        return -1;
+    }
+    code_t result = storage_device_get_block_at(storage, block_addr, &block);
+    if (result < CODE_SUCCESS) {
+        error(result, "__storage_stream_read: failed to find block at addr: %x", block_addr);
+        return -1;
+    }
+    return block_addr - block->start_addr;
 }
 
-static len_t __storage_stream_get_size(stream_t *stream) {
+static len_t __storage_stream_get_size(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
     storage_device_t *storage = self->device;
     return storage->block_size * storage->block_count;
@@ -208,7 +278,50 @@ static code_t __storage_stream_write_byte(stream_t *stream, ptr_t src_addr) {
     return __storage_stream_write(stream, src_addr, 1);
 }
 
-code_t storage_device_stream_init(storage_device_t *storage, stream_t *stream, ptr_t start_addr, len_t stream_len) {
+static code_t __storage_stream_seek(stream_t *stream, stream_channel_t ch, len_t pos, void **out_ptr) {
+    storage_stream_t *self = stream->impl;
+    storage_device_t *storage = self->device;
+    if (!stream->can_seek(stream, ch)) {
+        return CODE_ACCESS_DENIED;
+    }
+
+    storage_block_t *block;
+    ptr_t block_addr;
+    try_fail(storage_device_get_block_from(storage, pos, &block, &block_addr));
+
+    if (ch == STREAM_CHANNEL_WRITE) {
+        stream->input = block_addr;
+    } else if (ch == STREAM_CHANNEL_READ) {
+        stream->output = block_addr;
+    } else if (ch == STREAM_CHANNEL_ALL) {
+        stream->input = block_addr;
+        stream->output = block_addr;
+    } else if (ch == STREAM_CHANNEL_ANY) {
+        if (stream->input == NULL) {
+            stream->input = block_addr;
+        } else if (stream->output == NULL) {
+            stream->output = block_addr;
+        } else {
+            return CODE_INVALID_STATE;
+        }
+    } else {
+        return CODE_INVALID_ARGS;
+    }
+
+    if (out_ptr != NULL) {
+        *out_ptr = block_addr;
+    }
+    
+    return CODE_SUCCESS;
+}
+
+code_t storage_device_stream_init(storage_device_t *storage, storage_stream_t *store_stream, ptr_t start_addr, len_t stream_len) {
+    store_stream->device = storage;
+    store_stream->current_addr = start_addr;
+    store_stream->stream_len = stream_len;
+    
+    stream_t *stream = &store_stream->base;
+    stream_init(stream);
     stream->impl = storage;
     stream->can_read = __storage_stream_can_read;
     stream->can_write = __storage_stream_can_write;
@@ -227,6 +340,9 @@ code_t storage_device_stream_init(storage_device_t *storage, stream_t *stream, p
     stream->write = __storage_stream_write;
     stream->write_byte = __storage_stream_write_byte;
     stream->seek = __storage_stream_seek;
+    // use default stream behavior for the rest
+    stream->read_to_end = NULL;
+    stream->set_pos = NULL;
     
     
     stream->state = STREAM_STATE_INITIALIZED;

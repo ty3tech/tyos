@@ -179,7 +179,7 @@ code_t board_init(board_t *self, bool init_gpio) {
 #ifdef BOARD_STORAGE_DEVICE_COUNT
     self->storage_device_count = BOARD_STORAGE_DEVICE_COUNT;
     for (i = 0; i < BOARD_STORAGE_DEVICE_COUNT; i++) {
-        hal_storage_device_init(self->storage_devices[i], i);
+        hal_storage_device_init(&self->storage_devices[i], i);
     }
 #endif
 #endif

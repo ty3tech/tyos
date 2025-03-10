@@ -285,6 +285,20 @@ WEAK code_t stream_write_strln(stream_t *stream, const char *str, int str_len, i
     return result;
 }
 
+code_t stream_set_pos(stream_t *stream, stream_channel_t channel, len_t pos) {
+    if (stream->can_seek(stream, channel)) {
+        if (stream->set_pos != NULL) {
+            return stream->set_pos(stream, channel, pos);
+        } else if (stream->seek != NULL) {
+            return stream->seek(stream, channel, pos, NULL);
+        } else {
+            return CODE_UNSUPPORTED;
+        }
+    } else {
+        return CODE_UNSUPPORTED;
+    }
+}
+
 WEAK code_t stream_dispose(stream_t *stream) {
     if (stream == NULL) {
         return CODE_NULL_REF;
@@ -395,12 +409,37 @@ code_t stream_fill_from(stream_t *stream, char c, len_t pos) {
 WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
     // TODO: pretty inefficient, read one byte at a time and constantly alloc...
     // shoudl be improved if used
-    void *data = dest->buf;
-    len_t size = 0;
-    bool reallocd = false;
-    code_t ret = CODE_SUCCESS;
-    while (stream->can_read(stream)) {
-        void *new_data = mem->realloc(data, size + 1);
+    if (!stream->can_read(stream)) {
+        error(CODE_UNSUPPORTED, "stream_read_to_end: stream cannot read");
+        return 0;
+    }
+
+    if (stream->read_to_end != NULL) {
+        return stream->read_to_end(stream, dest);
+    } else if (stream->read_byte != NULL) {
+        void *data = dest->buf;
+        len_t size = 0;
+        bool reallocd = false;
+        code_t ret = CODE_SUCCESS;
+        while (stream->can_read(stream)) {
+            void *new_data = mem->realloc(data, size + 1);
+            if (new_data == NULL) {
+                if (reallocd) {
+                    mem->free(data);
+                }
+                return 0;
+            }
+            data = new_data;
+            ret = stream->read_byte(stream, data + size);
+            if (ret != CODE_SUCCESS) {
+                if (reallocd) {
+                    mem->free(data);
+                }
+                return 0;
+            }
+            size++;
+        }
+        byte_t *new_data = mem->realloc(data, size + 1);
         if (new_data == NULL) {
             if (reallocd) {
                 mem->free(data);
@@ -408,26 +447,28 @@ WEAK len_t stream_read_to_end(stream_t *stream, ibuf_t *dest) {
             return 0;
         }
         data = new_data;
-        ret = stream->read_byte(stream, data + size);
-        if (ret != CODE_SUCCESS) {
-            if (reallocd) {
-                mem->free(data);
+        // TODO: maybe shouldn't assume we want to null terminate?
+        // data[size] = '\0';
+        return size;
+    } else if (stream->read != NULL) {
+        // TODO: test this
+        byte_t buf[32];
+        len_t read = 0;
+        len_t total = 0;
+        while (stream->can_read(stream)) {
+            read = stream->read(stream, buf, sizeof(buf));
+            if (read > 0) {
+                memcpy(dest->buf + total, buf, read);
+                total += read;
+            } else {
+                break;
             }
-            return 0;
         }
-        size++;
-    }
-    byte_t *new_data = mem->realloc(data, size + 1);
-    if (new_data == NULL) {
-        if (reallocd) {
-            mem->free(data);
-        }
+        return total;
+    } else {
+        error(CODE_UNSUPPORTED, "stream_read_to_end: stream does not implement any read functions");
         return 0;
     }
-    data = new_data;
-    // TODO: maybe shouldn't assume we want to null terminate?
-    // data[size] = '\0';
-    return size;
 }
 
 code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransferred) {

@@ -102,9 +102,8 @@ int hal_sys_translate_os_code(code_t os_code) {
     // };
 code_t hal_sys_translate_native_code(int native_code) {
     // TODO: fill in the rest of these error code translations
-    switch (port_code) {
+    switch (native_code) {
         case PICO_OK:
-        case PICO_ERROR_NONE:
             return CODE_SUCCESS;
         case PICO_ERROR_TIMEOUT:
             return CODE_TIMEOUT;

@@ -6,6 +6,14 @@
 typedef struct __storage_device storage_device_t;
 typedef struct __storage_interface storage_interface_t;
 
+typedef enum {
+    STORAGE_DEVICE_TYPE_FLASH_NAND,
+    STORAGE_DEVICE_TYPE_FLASH_NOR,
+    STORAGE_DEVICE_TYPE_SRAM,
+    STORAGE_DEVICE_TYPE_EEPROM,
+    STORAGE_DEVICE_TYPE_SDCARD,
+    STORAGE_DEVICE_TYPE_USB,
+} storage_device_type_t;
 
 typedef enum {
     STORAGE_ACTION_NOP = 0,
@@ -41,10 +49,11 @@ typedef struct {
 typedef struct __storage_device {
     impl_t impl;
     storage_action_t available_actions;
-    storage_interface_t interface; 
+    storage_interface_t interface;
+    storage_device_type_t device_type;
     storage_block_t *blocks;
     mlen_t block_count;
-    len_t block_size;
+    len_t block_size; // TODO: can block sizes vary on a single device? 
     mlen_t sector_size;
     mlen_t page_size;
     slen_t word_size;

@@ -16,7 +16,6 @@ t3_add_board_specs(BOARD_CPU_COUNT 2)
 t3_add_board_specs(BOARD_CLK_COUNT 2)
 
 
-
 t3_add_board_specs(
     PICO_RP2040=1
 )

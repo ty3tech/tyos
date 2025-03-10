@@ -12,6 +12,9 @@
 #include "t3/hal/cpu.h"
 #include "t3/hal/claims.h"
 
+
+#if OS_CAPS(IO_BOARD)
+
 #ifndef BOARD_PIN_COUNT
 #error "Board specifications must be defined"
 #endif
@@ -24,8 +27,6 @@ typedef struct {
     // TODO: this assumes no board will have more than 64 gpio...
     unsigned long reserved_gpio;
 } board_config_t;
-
-MB()
 
 typedef struct __board {
     board_config_t config;
@@ -81,3 +82,4 @@ extern code_t hal_board_after_init(board_t *board);
 extern code_t hal_board_claim_available_dma_ch(struct __board *self, inst_num_t *dma_ch_out);
 #endif
 
+#endif
