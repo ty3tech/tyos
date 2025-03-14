@@ -136,7 +136,13 @@ if (PICO_SDK_VERSION_STRING VERSION_LESS "1.3.0")
     log(FATAL_ERROR "Raspberry Pi Pico SDK version 1.3.0 (or later) required. Your version is ${PICO_SDK_VERSION_STRING}")
 endif()
 
-
+# TODO: add support for compiler/linker flags
+# warning: FP registers might be clobbered despite 'interrupt' attribute: compile with '-mgeneral-regs-only'
+# -mgeneral-regs-only
+t3_get_board_spec(RP2350 is_2350)
+if (${is_2350})
+    t3_add_compiler_flags("-mgeneral-regs-only")
+endif()
 
 
 endsection()

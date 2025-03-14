@@ -243,14 +243,17 @@ datatype_t bitdepth_to_datatype(bitdepth_t bd) {
 }
 
 color_t color_bitdepth_convert_from(color_t *self, bitdepth_t from_bitdepth, bitdepth_t target_bitdepth) {
-    if (target_bitdepth > CFG_MOD_COLOR_MAX_BITDEPTH) {
+    if (from_bitdepth == target_bitdepth) {
+        return *self;
+    } else if (target_bitdepth > CFG_MOD_COLOR_MAX_BITDEPTH) {
         target_bitdepth = CFG_MOD_COLOR_MAX_BITDEPTH;
     }
 
     float diff = (float)target_bitdepth / from_bitdepth;
     float result = ((float)*self * diff);
 
-    uint32_t max_value = ((1 << CFG_MOD_COLOR_MAX_BITDEPTH) - 1);
+    uint32_t max_value = MAX_BIT_VALUE(target_bitdepth);
+    // uint32_t max_value = (uint32_t)((uint64_t)((1 << (uint64_t)CFG_MOD_COLOR_MAX_BITDEPTH) - 1));
     if (result > max_value) {
         return (color_t)max_value;
     }

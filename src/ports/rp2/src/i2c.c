@@ -228,10 +228,10 @@ code_t hal_i2c_activate(i2c_t *self) {
     if (self->inst_num < 2) {
         // is a hw i2c instance, set default pins if not already set
         if (self->scl == NULL) {
-            self->scl = board_get_pin(self->board, I2C_GET_DEF_SCL(self->inst_num));
+            self->scl = board_get_pin(self->board, I2C_GET_DEF_SCL(self->inst_num), PIN_NUM_SCHEME_GPIO);
         }
         if (self->sda == NULL) {
-            self->sda = board_get_pin(self->board, I2C_GET_DEF_SDA(self->inst_num));
+            self->sda = board_get_pin(self->board, I2C_GET_DEF_SDA(self->inst_num), PIN_NUM_SCHEME_GPIO);
         }
     } else {
         // else is a bit-bang i2c instance, pins should be set by user
@@ -244,8 +244,8 @@ code_t hal_i2c_activate(i2c_t *self) {
         }
     }
 
-    result = board_try_claim_pin(self->board, self->scl->pin_num, self->scl);
-    result = board_try_claim_pin(self->board, self->sda->pin_num, self->sda);
+    result = board_try_claim_pin(self->board, self->scl->pin_num, PIN_NUM_SCHEME_GPIO, self->scl);
+    result = board_try_claim_pin(self->board, self->sda->pin_num, PIN_NUM_SCHEME_GPIO, self->sda);
     
     gpio_set_function(self->scl->pin_num, GPIO_FUNC_I2C);
     gpio_set_function(self->sda->pin_num, GPIO_FUNC_I2C);

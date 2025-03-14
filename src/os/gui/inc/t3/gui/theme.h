@@ -1,0 +1,64 @@
+#pragma once
+
+
+#include "t3/core.h"
+#include "t3/gui/color.h"
+#include "t3/gui/fonts.h"
+
+
+typedef enum {
+    COLOR_THEME_BLACK, 
+    COLOR_THEME_WHITE, 
+    COLOR_THEME_RED, 
+    COLOR_THEME_BLUE, 
+    COLOR_THEME_DARK,
+    COLOR_THEME_CUSTOM
+} color_theme_t;
+
+
+#ifndef CFG_USR_GUI_THEME_DEFAULT
+#define CFG_USR_GUI_THEME_DEFAULT DARK
+#endif
+
+
+typedef struct __gui_color_theme gui_color_theme_t;
+
+
+typedef struct {
+    color_t BG_COLOR;
+    color_t BORDER_COLOR;
+    color_t KNOB_BG_COLOR;
+    color_t KNOB_BORDER_COLOR;
+    color_t KNOB_LINES_COLOR;
+    color_t TRACK_BG_COLOR;
+    color_t TRACK_BORDER_COLOR;
+    color_t LABEL_TEXT_COLOR;
+    font_t *LABEL_TEXT_FONT;
+    color_t VALUE_TEXT_COLOR;
+    font_t *VALUE_TEXT_FONT;
+} slider_color_theme_t;
+
+#define SLIDER_COLOR_THEME_DARK \
+    .BG_COLOR = GRAYSCALE(20), \
+    .BORDER_COLOR = GRAYSCALE(120), \
+    .KNOB_BG_COLOR = GRAYSCALE(200), \
+    .KNOB_BORDER_COLOR = COLOR_WHITE, \
+    .KNOB_LINES_COLOR = GRAYSCALE(40), \
+    .TRACK_BG_COLOR = RGB(20, 20, 80), \
+    .TRACK_BORDER_COLOR = GRAYSCALE(180), \
+    .LABEL_TEXT_COLOR = COLOR_WHITE, \
+    .VALUE_TEXT_COLOR = RGB(255, 255, 50)
+#define SLIDER_COLOR_THEME(_name, ...) CONFIG(slider_color_theme_t, SLIDER_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
+#define SLIDER_COLOR_THEME_DEFAULT(...) SLIDER_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
+
+
+
+//======== GUI_THEME ========//
+typedef struct __gui_color_theme {
+    slider_color_theme_t sliders;
+} gui_color_theme_t;
+
+#define GUI_COLOR_THEME_DARK \
+    .sliders = SLIDER_COLOR_THEME(DARK)
+#define GUI_COLOR_THEME(_name, ...) CONFIG(gui_color_theme_t, GUI_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
+#define GUI_COLOR_THEME_DEFAULT(...) GUI_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))

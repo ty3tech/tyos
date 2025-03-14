@@ -638,7 +638,10 @@ shape_t shape_clone(shape_t *shape) {
         return (shape_t){ 0 };
     }
 
-    shape_t copy = { .type = shape->type };
+    shape_t copy = { 
+        .type = shape->type,
+        .precision = shape->precision
+    };
     
     switch (shape->type){
         case SHAPE_CIRCLE:

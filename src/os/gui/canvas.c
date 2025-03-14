@@ -6,6 +6,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include "t3/gui/canvas.h"
+#include "t3/gui/fonts.h"
+#include "t3/gui/fonts/ascii.h"
 
 
 #if OS_CAPS(GUI_CANVAS)
@@ -18,6 +20,8 @@
 void canvas_init(canvas_t *self, drawing_surface_t *surface) {
     self->wrap_text = TEXT_WRAP_NONE;
     self->clear_color = COLOR_BLACK;
+    self->scissor.has_value = false;
+    self->draw_count = 0;
     canvas_set_surface(self, surface);
 }
 
@@ -32,16 +36,37 @@ void canvas_clear(canvas_t *self) {
     canvas_fill(self, self->clear_color);
 }
 
+void canvas_set_scissor(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h) {
+    self->scissor.rect.tl = (pt2_t){x, y};
+    self->scissor.rect.br = (pt2_t){x + w, y + h};
+    self->scissor.has_value = true;
+}
+
+void canvas_set_scissor_rect(canvas_t *self, rect2_t *rect) {
+    self->scissor.rect = *rect;
+    self->scissor.has_value = true;
+}
+
+void canvas_set_scissor_bounds(canvas_t *self, bounds2_t *bounds) {
+    // TODO: take bounds->anchor into account?
+    self->scissor.rect.tl = bounds->pos;
+    self->scissor.rect.br = (pt2_t){bounds->pos.x + bounds->size.width, bounds->pos.y + bounds->size.height};
+    self->scissor.has_value = true;
+}
+
+void canvas_clear_scissor(canvas_t *self) {
+    self->scissor = (nullable_rect2_t){0};
+}
+
 static void __canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
-    if (x >= rect2_width(&self->surface->rect) || y >= rect2_height(&self->surface->rect) ||
-        x < 0 || y < 0) {
+    rect2_t *bounds = self->scissor.has_value ? &self->scissor.rect : &self->surface->rect;
+    if (!rect2_contains_pt(bounds, (pt2_t){x, y})) {
         return; // CODE_OUT_OF_BOUNDS;
     }
 
     self->surface->draw_px(self->surface, x, y, color);
     self->draw_count++;
 }
-
 
 
 void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
@@ -53,7 +78,7 @@ void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
 void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
 
-    canvas_fill_rect(self, x, y, w, 1, color);
+    canvas_fill_rect(self, x, y, w, thickness, color);
 }
 
 
@@ -68,7 +93,7 @@ void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1
 void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color, dim_t thickness){
     if (self->surface == NULL) return;
     
-    canvas_fill_rect(self, x, y, 1, h, color);
+    canvas_fill_rect(self, x, y, thickness, h, color);
 }
 
 void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color, dim_t thickness) {
@@ -218,6 +243,22 @@ void canvas_draw_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_an
         x = x0 + r * cos(angle);
         y = y0 + r * sin(angle);
         canvas_draw_px(self, x, y, color);
+    }
+}
+
+void canvas_draw_curve(canvas_t *self, pt2_t begin, pt2_t ctrl0, pt2_t ctrl1, pt2_t end, color_t color, dim_t thickness) {
+    if (self->surface == NULL) return;
+
+    float t;
+    pt2_t last = begin;
+    for (t = 0.0; t <= 1.0; t += 0.01) {
+        // TODO: ...verify this is correct
+        pt2_t next = (pt2_t){
+            .x = (1-t)*(1-t)*(1-t)*begin.x + 3*(1-t)*(1-t)*t*ctrl0.x + 3*(1-t)*t*t*ctrl1.x + t*t*t*end.x,
+            .y = (1-t)*(1-t)*(1-t)*begin.y + 3*(1-t)*(1-t)*t*ctrl0.y + 3*(1-t)*t*t*ctrl1.y + t*t*t*end.y
+        };
+        canvas_draw_line(self, last.x, last.y, next.x, next.y, color, thickness);
+        last = next;
     }
 }
 
@@ -606,30 +647,24 @@ void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap){
     self->surface->wrap_text = wrap;
 }
 
-void canvas_set_font(canvas_t* self, font_t *font) {
-    self->font = (font_t *)font;
-}
-
 void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t *bg_color,  
     font_t *font, uint8_t font_size) {
     assert(self->surface != NULL);
-    assert(self->font != NULL);
 
     if (font == NULL) {
-        font = self->font;
+        font = font_get_default();
     }
-    font->draw_char(self->font, self->surface, x, y, c, color, bg_color, font_size);
+    font->draw_char(font, self->surface, x, y, c, color, bg_color, font_size);
 }
 
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
     color_t *bg_color, font_t *font, uint8_t font_size, size2_t *out_size) {
     assert(self->surface != NULL);
-    assert(self->font != NULL);
 
     if (font == NULL) {
-        font = self->font;
+        font = font_get_default();
     }
-    font->draw_text(self->font, self->surface, x, y, text, color, bg_color, font_size, out_size);
+    font->draw_text(font, self->surface, x, y, text, color, bg_color, font_size, out_size);
 }
 
 // ------ not functional yet ----------------------------------------------

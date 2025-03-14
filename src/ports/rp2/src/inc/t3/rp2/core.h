@@ -7,8 +7,17 @@
 #include "t3/core/log.h"
 #include "pico/stdlib.h"
 
+#if RP2040
+#include "hardware/regs/m0plus.h"
+#elif RP2350
+#include "hardware/regs/m33.h"
+#include "hardware/regs/m33_eppb.h"
+#else
+#error "unable to determine a valid RP2 chipset"
+#endif
 
-#define PICO_USE_STACK_GUARDS 1
+
+// #define PICO_USE_STACK_GUARDS 1
 
 
 void async_reset();

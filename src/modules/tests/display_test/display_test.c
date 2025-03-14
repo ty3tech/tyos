@@ -116,7 +116,7 @@ static bool __test_ssd1306 = false;
 static bool __test_ssd1309 = false;
 static bool __test_st7735 = false;
 static bool __test_st7789v2 = true;
-static bool __test_gui = true;
+static bool __test_gui = false;
 static bool __test_btn1 = true;
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
@@ -143,12 +143,12 @@ static void __init_spi(uint8_t disp_num) {
         io_pin_t *mosi = NULL;
 
         // if (!__test_pio) {
-            sck = board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num));
-            mosi = board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num));
+            sck = board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num), PIN_NUM_SCHEME_GPIO);
+            mosi = board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num), PIN_NUM_SCHEME_GPIO);
         // }
 
         spi_bus_activate_master_mode(spi, sck, mosi, NULL);
-        spi_slave_init(&spi_slave[disp_num], spi, board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num)), 
+        spi_slave_init(&spi_slave[disp_num], spi, board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num), PIN_NUM_SCHEME_GPIO), 
             &spi_device[disp_num], "display_spi_slave", NULL);
     }
 }
@@ -157,15 +157,16 @@ static void __init_i2c(uint8_t disp_num) {
     if (i2c == NULL) {
         i2c = board_get_i2c(sys.board, DISPLAY_I2C_INST(disp_num));
         i2c_activate(i2c,
-            board_get_pin(sys.board, DISPLAY_PIN_SCL(disp_num)),
-            board_get_pin(sys.board, DISPLAY_PIN_SDA(disp_num)));
+            board_get_pin(sys.board, DISPLAY_PIN_SCL(disp_num), PIN_NUM_SCHEME_GPIO),
+            board_get_pin(sys.board, DISPLAY_PIN_SDA(disp_num), PIN_NUM_SCHEME_GPIO));
     }
 }
 
 static code_t __init_pio(uint8_t disp_num) {
     try_fail(rp2_pio_display_bus_interface_spi4(&pio_display_interface,
-        board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num)),
-        board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num)), 1.0F));
+        board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num), PIN_NUM_SCHEME_GPIO),
+        board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num), PIN_NUM_SCHEME_GPIO), 
+        1.0F));
     custom_display_interface = &pio_display_interface.display_interface;
 }
 
@@ -173,9 +174,9 @@ static code_t __init_pio(uint8_t disp_num) {
 static void __init_st7735(uint8_t disp_num) {
     __init_spi(disp_num);
 
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
-    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num));
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num), PIN_NUM_SCHEME_GPIO);
 
 
     // st7735_spi_init(&st7735, spi, 14, 15, 13);
@@ -195,12 +196,12 @@ static void __init_st7735(uint8_t disp_num) {
 }
 
 static void __init_st7789v2(uint8_t disp_num) {
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
-    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num));
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num), PIN_NUM_SCHEME_GPIO);
 
     if (__test_pio) {
-        io_pin_t *cs = board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num));
+        io_pin_t *cs = board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num), PIN_NUM_SCHEME_GPIO);
 
         __init_pio(disp_num);
         display_config_t config = DISPLAY_CONFIG();
@@ -215,7 +216,7 @@ static void __init_st7789v2(uint8_t disp_num) {
         st7789v2 = st7789v2_create(&display, dc, rst, blk, &config);
     } else {
         __init_spi(disp_num);
-        st7789v2_spi_init(&display, &spi_slave, dc, rst, blk, 
+        st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, 
             &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_270, .resolution = &(size2_t){.width = 170, .height = 320}));
     }
     
@@ -225,8 +226,8 @@ static void __init_st7789v2(uint8_t disp_num) {
 // 2.42" 128x64 MONO(white) SPI4 waveshare oled
 static void __init_ssd1309(uint8_t disp_num) {
     __init_spi(disp_num);
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
 
     display_config_t params = DISPLAY_CONFIG(.resolution = &(size2_t){.width = 128, .height = 64});
 
@@ -252,8 +253,8 @@ static void __init_ssd1351(uint8_t disp_num) {
     //     }
     // };
 
-    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num));
-    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num));
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
     display_init_spi4(&display, &display_driver_ssd1351, &spi_slave[disp_num], dc, rst, NULL);
 }
 
@@ -270,10 +271,12 @@ code_t display_test_init() {
     
     __init_comm();
 
+    gui_engine_init(&mod.gui, NULL, &canvas, NULL);
+
     ctrl_mgr_init(sys.board, NULL);
 
     if (__test_btn1) {
-        btn_init(&btn1, board_claim_pin(sys.board, 8), &BTN_CTRL_CONFIG(.active_high = {true, true}, .debounce = { .prec = TIME_PREC_MS, .base = 50 }));
+        btn_init(&btn1, board_claim_pin(sys.board, 8, PIN_NUM_SCHEME_GPIO), &BTN_CTRL_CONFIG(.active_high = {true, true}, .debounce = { .prec = TIME_PREC_MS, .base = 50 }));
         event_subscribe(&btn1.on_pressed, __test_btn1_pressed, &btn1);
     }
 
@@ -290,9 +293,9 @@ code_t display_test_init() {
     }
 
     if (color_mode_bitdepth(display.surface.color_mode) == 1) {
-        __fill_color = color16(0x0000);
+        __fill_color = COLOR16(0x0000);
     } else {
-        __fill_color = color16(0xffff);
+        __fill_color = COLOR16(0xffff);
     }
 
     canvas_init(&canvas, &display.surface);
@@ -329,7 +332,6 @@ code_t display_test_init() {
 
 code_t display_test_start() {
     // TODO: called on first frame when the module should start functioning
-    canvas_set_font(&canvas, &ascii_font);
 
     if (__use_frame_buf) {
         canvas_set_surface(&canvas, &frame_buf.surface);
@@ -389,18 +391,14 @@ static void __test_text() {
     char *word = words[iword];
     
     canvas_fill(&canvas, __fill_color);
-
-    canvas_set_font(&canvas, &ascii_font);
-    canvas_draw_text(&canvas, 10, 10, word, color16(0x0000), NULL, NULL, 1, NULL);
-
-    canvas_set_font(&canvas, &mono_oblique_12pt_7b_font);
-    canvas_draw_text(&canvas, 10, 40, word, color16(0x0000), NULL, NULL, 1, NULL);
+    canvas_draw_text(&canvas, 10, 10, word, GRAYSCALE(255), NULL, &ascii_font, 1, NULL);
+    canvas_draw_text(&canvas, 10, 40, word, GRAYSCALE(255), NULL, &mono_oblique_12pt_7b_font, 1, NULL);
 }
 
 static uint16_t __ishapes;
 
 static void __test_shapes() {
-    canvas_fill(&canvas, color16(0x0000));
+    canvas_fill(&canvas, COLOR16(0x0000));
 
     // pt1_t x = rand_range(0, 100);
     // pt1_t y = rand_range(0, 100);
@@ -419,7 +417,7 @@ static void __test_shapes() {
     canvas_fill_rect(&canvas, 
         0 + __ishapes, 
         0, 
-        w, h, rgb16(255, 0, 0));
+        w, h, RGB(255, 0, 0));
 
     // rect blue - top right moving down/left
     w = 10;
@@ -427,14 +425,14 @@ static void __test_shapes() {
     canvas_fill_rect(&canvas, 
         sw - w - __ishapes, 
         0 + __ishapes, 
-        w, h, rgb16(0, 255, 0));
+        w, h, RGB(0, 255, 0));
 
     // circle - bottom left moving right
     dim_t r = 10;
     canvas_fill_circle(&canvas, 
         0 + (r / 2) + __ishapes, 
         sh - (r / 2), 
-        r, rgb16(0, 255, 0));
+        r, RGB(0, 255, 0));
     
     // triangle - center moving left
     w = 20;
@@ -443,21 +441,21 @@ static void __test_shapes() {
         mx - __ishapes, my - (h / 2), 
         mx - (w / 2) - __ishapes, my + (h / 2), 
         mx + (w / 2) - __ishapes, my + (h / 2), 
-        rgb16(255, 0, 255));
+        RGB(255, 0, 255));
     canvas_draw_triangle(&canvas, 
         mx, my - (h / 2), 
         mx - (w / 2), my + (h / 2), 
         mx + (w / 2), my + (h / 2), 
-        rgb16(255, 0, 255));
+        RGB(255, 0, 255), 3);
 
     // round_rect - bottom right moving up/left
     canvas_fill_round_rect(&canvas, sw - 40 - __ishapes,   
         sh - 40 - __ishapes, 
-        40, 40, 8, rgb16(0, 255, 255));
+        40, 40, 8, RGB(0, 255, 255));
 
     // canvas_draw_rect(&canvas, sw - 40 - __ishapes,   
     //     sh - 40 - __ishapes, 
-    //     40, 40, rgb16(255, 0, 0));
+    //     40, 40, RGB(255, 0, 0));
 
     if (__ishapes > rect2_height(&canvas.surface->rect)) {
         __ishapes = 0;
@@ -475,10 +473,10 @@ static void __test_rotation() {
     canvas_fill(&canvas, __fill_color);
 
     color_t colors[4] = {
-        rgb16(255, 0, 0), // red
-        rgb16(0, 255, 0), // green
-        rgb16(0, 0, 255), // blue
-        rgb16(255, 0, 255) // purple?
+        RGB(255, 0, 0), // red
+        RGB(0, 255, 0), // green
+        RGB(0, 0, 255), // blue
+        RGB(255, 0, 255) // purple?
     };
     int r = 0;
     color_t color;

@@ -9,7 +9,6 @@
 #include "hardware/watchdog.h"
 #include "hardware/exception.h"
 #include "hardware/structs/systick.h"
-#include "hardware/regs/m0plus.h"
 
 // #define PARAM_ASSERTIONS_ENABLED_IRQ 1
 // #define ASYNC_CONTEXT_THREADSAFE_BACKGROUND_DEFAULT_LOW_PRIORITY_IRQ_HANDLER_PRIORITY 0x70
@@ -158,11 +157,17 @@ code_t hal_sys_tick_register(sys_handler_t systick_handler, ticks_t interval) {
     hal_set_exception_handler(SYS_EXCEPTION_SYSTICK, systick_handler);
     // hal_set_exception_handler(SYS_EXCEPTION_SVCALL, svc_call_handler);
     // hal_set_exception_handler(SYS_EXCEPTION_PENDSV, isr_pendsv);
-
+#if RP2040
     hw_set_bits(&systick_hw->csr, M0PLUS_SYST_CSR_CLKSOURCE_BITS | M0PLUS_SYST_CSR_ENABLE_BITS | M0PLUS_SYST_CSR_TICKINT_BITS);
     // TODO: calculate interval value
     hw_set_bits(&systick_hw->rvr, M0PLUS_SYST_CALIB_TENMS_BITS);
-
+#elif RP2350
+    hw_set_bits(&systick_hw->csr, M33_SYST_CSR_CLKSOURCE_BITS | M33_SYST_CSR_ENABLE_BITS | M33_SYST_CSR_TICKINT_BITS);
+    // TODO: calculate interval value
+    hw_set_bits(&systick_hw->rvr, M33_SYST_CALIB_TENMS_BITS);
+#else
+#error "unable to determine RP2 chipset"
+#endif
     return CODE_SUCCESS;
 }
 

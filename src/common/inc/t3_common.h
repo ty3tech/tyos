@@ -24,8 +24,9 @@
     _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
 
 
-#define XSTR(_str) #_str
+#define XSTR( _str ) #_str
 #define STR(_str) XSTR(_str)
+#define MAKE_STR( _str_func, _str ) _str_func(_str)
 #define OPT_VARGS(...) , ## __VA_ARGS__ 
 #define __NL__ \
     
@@ -36,6 +37,23 @@
     OPT_VARGS(__VA_ARGS__) \
 })
 #define BASE_CONFIG(_TYPE) __CONCAT(_TYPE, _CONFIG_DEFAULT)
+
+
+// Statements like:
+ // #pragma message(Reminder "Fix this problem!")
+ // Which will cause messages like:
+ // C:/Source/Project/main.cpp(47): Reminder: Fix this problem!
+ // to show up during compiles. Note that you can NOT use the
+ // words "error" or "warning" in your reminders, since it will
+ // make the IDE think it should abort execution. You can double
+ // click on these messages and jump to the line in question.
+
+#define LINE_NUM_STR MAKE_STR( STR, __LINE__ )
+#define MAKE_MSG(_msg_type, _msg) __FILE__ "(" LINE_NUM_STR ") : " #_msg_type ": " _msg
+#define MSG_TODO(_msg) MAKE_MSG(TODO, _msg)
+#define MSG_FIXME(_msg) MAKE_MSG(FIXME, _msg)
+#define MSG_NOTE(_msg) MAKE_MSG(NOTE, _msg)
+#define MSG_TRACE(_msg) MAKE_MSG(TRACE, _msg)
 
 
 typedef struct __ex ex_t;
@@ -302,7 +320,7 @@ static void __add_startup_task_##_task() { \
 #define __initializer__(_name, _action) \
 static bool __is_initialized = false; \
 __attribute__((constructor)) \
-void initialize_##_name() { \
+void __initialize_##_name() { \
     if (__is_initialized) return; \
     _action \
     __is_initialized = true; \
@@ -310,10 +328,10 @@ void initialize_##_name() { \
 }
 
 #define __decl_initializer__(_name) \
-void initialize_##_name()
+void __initialize_##_name()
 
 #define __initialize__(_name) \
-    initialize_##_name()
+    __initialize_##_name()
 
 
 #ifndef WEAK

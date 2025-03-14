@@ -106,9 +106,9 @@ os:
             - HAL_ADC
         - BOARD
         - CONTROLS:
+            - OS_CORE_MATH2DF
             - OS_IO_GPIO
             - OS_IO_ADC
-            - OS_CORE_MATH2D
         - DAC
         - DMA
         - GPIO
@@ -171,6 +171,7 @@ os:
             - OS_CORE_MATH2D
             - OS_GUI_COLOR
         - ELEMENTS:
+            - OS_CORE_MATH2DF
             - OS_CORE_EVENTS
             - OS_CORE_HASHTABLE
             - OS_CORE_NULLABLE

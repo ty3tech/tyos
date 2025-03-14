@@ -15,9 +15,10 @@
 typedef struct {
     drawing_surface_t *surface;
     text_wrap_t wrap_text;
-    font_t *font;
+    // font_t *font;
     color_t clear_color;
     len_t draw_count;
+    nullable_rect2_t scissor;
 } canvas_t;
 
 
@@ -27,6 +28,9 @@ void canvas_set_surface(canvas_t *self, drawing_surface_t *surface);
 void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color);
 void canvas_clear(canvas_t *self);
 void canvas_fill(canvas_t *self, color_t color);
+void canvas_set_scissor(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h);
+void canvas_set_scissor_rect(canvas_t *self, rect2_t *rect);
+void canvas_clear_scissor(canvas_t *self);
 
 // primitive shapes
 void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color, dim_t thickness);
@@ -39,12 +43,14 @@ void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color,
 void canvas_draw_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color, dim_t thickness);
 void canvas_draw_polyline(canvas_t *self, pt2_t *points, dim_t point_count, color_t color, dim_t thickness);
 void canvas_draw_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_angle, float end_angle, color_t color, dim_t thickness);
-
+void canvas_draw_curve(canvas_t *self, pt2_t begin, pt2_t ctrl0, pt2_t ctrl1, pt2_t end, color_t color, dim_t thickness);
 
 void canvas_fill_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
 void canvas_fill_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color);
 void canvas_fill_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color);
 void canvas_fill_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color);
+void canvas_fill_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_angle, float end_angle, color_t color);
+void canvas_fill_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color);
 
 // struct shapes
 void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, border_placement_t placement, border_style_t style, color_t color);
@@ -71,7 +77,6 @@ void canvas_fill_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color
 #if OS_CAPS(GUI_FONTS)
 // Text
 void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap);
-void canvas_set_font(canvas_t *self, font_t *font);
 void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t *bg_color,  
     font_t *font, uint8_t font_size);
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 

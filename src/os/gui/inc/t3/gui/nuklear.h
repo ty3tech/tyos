@@ -6,21 +6,46 @@
 #include "t3/core/mem.h"
 #include "t3/gui/drawing.h"
 #include "t3/gui/canvas.h"
+#include "t3/gui/immediate.h"
 
+
+#if CFG(GUI_MODE) == GUI_MODE_IMMEDIATE
+
+#include "t3/gui/nuklear/__nuklear_overrides.h"
+#include "t3/gui/nuklear/__nuklear_inc.h"
+
+typedef struct __nuklear_scene nuklear_scene_t;
+
+typedef code_t (*nuklear_scene_fn)(nuklear_scene_t *scene);
 
 typedef struct {
+    gui_interface_immediate_t base;
+    struct nk_context ctx;
+    struct nk_allocator alloc;
+    struct nk_user_font usr_font;
     canvas_t *canvas;
+    stopwatch_t *clk;
 } nuklear_interface_t;
 
+typedef struct __nuklear_scene {
+    gui_scene_immediate_t base;
+    nuklear_interface_t *iface;
+    nuklear_scene_fn update;
+    nuklear_scene_fn draw;
+    nuklear_scene_fn on_enter;
+    nuklear_scene_fn on_exit;
+    nuklear_scene_fn on_dispose;
+} nuklear_scene_t;
 
-
-#include "t3/gui/lib/__nuklear.h"
-#include "t3/lib/nuklear.h"
-
-
-
-
-code_t nuklear_init(nuklear_interface_t *interface);
+code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas);
+code_t nuklear_set_canvas(nuklear_interface_t *interface, canvas_t *canvas);
 code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas);
 
+code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, 
+    gui_color_theme_t *theme, nuklear_scene_fn draw_handler, nuklear_scene_fn update_handler, 
+    nuklear_scene_fn scene_enter_handler, nuklear_scene_fn scene_exit_handler, nuklear_scene_fn scene_dispose_handler);
 
+
+void nuklear_set_theme(struct nk_context *ctx, color_theme_t theme);
+
+#endif

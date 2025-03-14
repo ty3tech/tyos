@@ -26,8 +26,12 @@ void measure_freqs(void) {
     uint f_clk_peri = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_PERI);
     uint f_clk_usb = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_USB);
     uint f_clk_adc = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_ADC);
+#if RP2040
     uint f_clk_rtc = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_RTC);
-
+#elif RP2350
+    uint f_clk_rtc = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_HSTX);
+#endif
+    
     debug("pll_sys  = %dkHz\n", f_pll_sys);
     debug("pll_usb  = %dkHz\n", f_pll_usb);
     debug("rosc     = %dkHz\n", f_rosc);

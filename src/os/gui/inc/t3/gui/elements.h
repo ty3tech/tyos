@@ -5,27 +5,26 @@
 #include "t3/props.h"
 #include "t3/math.h"
 #include "t3/math2d.h"
+#include "t3/math2df.h"
 #include "t3/shapes.h"
 #include "t3/core/time.h"
 #include "t3/nullable.h"
+#include "t3/gui/core.h"
+#include "t3/gui/retained.h"
 #include "t3/gui/color.h"
 #include "t3/gui/canvas.h"
 #include "t3/gui/fonts.h"
+#include "t3/gui/theme.h"
 #include "t3/gui/fonts/ascii.h"
 
 
+#if GUI_MODE_DEFAULT == GUI_MODE_RETAINED
 #if OS_CAPS(GUI_ELEMENTS)
 
 
-#ifndef CFG_USR_GUI_THEME_DEFAULT
-#define CFG_USR_GUI_THEME_DEFAULT DARK
-#endif
 
-#define DEFAULT_FONT ascii_font
-#define DEFAULT_FONT_PTR &DEFAULT_FONT
 
-struct __gui_scene;
-typedef struct __gui_color_theme gui_color_theme_t;
+typedef struct __gui_scene_elements gui_scene_elements_t;
 
 #define GUI_LABEL_TEXT_MAX 64
 
@@ -144,7 +143,7 @@ typedef struct __gui_element {
     gui_style_t style;
     bool is_visible;
     bool is_valid;
-    struct __gui_scene *scene;
+    gui_scene_elements_t *scene;
     struct __gui_element *parent;
     impl_t impl;
     void (*update)(struct __gui_element *self);
@@ -153,7 +152,7 @@ typedef struct __gui_element {
     void (*calc_dimensions)(struct __gui_element *self);
     void (*calc_layout_size)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*calc_layout_pos)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
-    void (*on_scene_changed)(struct __gui_element *self, struct __gui_scene *scene);
+    void (*on_scene_changed)(struct __gui_element *self, gui_scene_elements_t *scene);
     void (*apply_theme)(struct __gui_element *self, gui_color_theme_t *theme);
     void (*dispose)(struct __gui_element *self);
 } gui_element_t;
@@ -166,7 +165,7 @@ typedef struct {
     bool is_visible;
     // gui_border_t *border;
     gui_element_t *parent;
-    struct __gui_scene *scene;
+    gui_scene_elements_t *scene;
     void *impl;
     void (*draw)(struct __gui_element *self);
     void (*update)(struct __gui_element *self);
@@ -174,7 +173,7 @@ typedef struct {
     void (*calc_dimensions)(struct __gui_element *self);
     void (*calc_layout_size)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*calc_layout_pos)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
-    void (*on_scene_changed)(struct __gui_element *self, struct __gui_scene *scene);
+    void (*on_scene_changed)(struct __gui_element *self, gui_scene_elements_t *scene);
     void (*apply_theme)(struct __gui_element *self, gui_color_theme_t *theme);
     void (*dispose)(struct __gui_element *self);
 } gui_params_t;
@@ -312,34 +311,6 @@ typedef struct {
 
 
 //======== GUI_SLIDER ========//
-typedef struct {
-    color_t BG_COLOR;
-    color_t BORDER_COLOR;
-    color_t KNOB_BG_COLOR;
-    color_t KNOB_BORDER_COLOR;
-    color_t KNOB_LINES_COLOR;
-    color_t TRACK_BG_COLOR;
-    color_t TRACK_BORDER_COLOR;
-    color_t LABEL_TEXT_COLOR;
-    font_t *LABEL_TEXT_FONT;
-    color_t VALUE_TEXT_COLOR;
-    font_t *VALUE_TEXT_FONT;
-} slider_color_theme_t;
-
-#define SLIDER_COLOR_THEME_DARK \
-    .BG_COLOR = GRAYSCALE(20), \
-    .BORDER_COLOR = GRAYSCALE(120), \
-    .KNOB_BG_COLOR = GRAYSCALE(200), \
-    .KNOB_BORDER_COLOR = COLOR_WHITE, \
-    .KNOB_LINES_COLOR = GRAYSCALE(40), \
-    .TRACK_BG_COLOR = RGB(20, 20, 80), \
-    .TRACK_BORDER_COLOR = GRAYSCALE(180), \
-    .LABEL_TEXT_COLOR = COLOR_WHITE, \
-    .LABEL_TEXT_FONT = DEFAULT_FONT_PTR, \
-    .VALUE_TEXT_COLOR = RGB(255, 255, 50), \
-    .VALUE_TEXT_FONT = DEFAULT_FONT_PTR
-#define SLIDER_COLOR_THEME(_name, ...) CONFIG(slider_color_theme_t, SLIDER_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
-#define SLIDER_COLOR_THEME_DEFAULT(...) SLIDER_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
     gui_element_t *elem;
@@ -393,15 +364,6 @@ typedef struct {
 
 
 
-//======== GUI_THEME ========//
-typedef struct __gui_color_theme {
-    slider_color_theme_t sliders;
-} gui_color_theme_t;
-
-#define GUI_COLOR_THEME_DARK \
-    .sliders = SLIDER_COLOR_THEME(DARK)
-#define GUI_COLOR_THEME(_name, ...) CONFIG(gui_color_theme_t, GUI_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
-#define GUI_COLOR_THEME_DEFAULT(...) GUI_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
 
 
 //======== GUI_ROOT ========//
@@ -411,20 +373,29 @@ typedef struct {
 } gui_root_t;
 
 
-
+typedef struct {
+    gui_interface_retained_t base;
+    impl_t impl;
+} gui_interface_elements_t;
 
 //======== GUI_SCENE ========//
-typedef struct __gui_scene {
-    canvas_t *canvas;
-    gui_color_theme_t *theme;
-    bounds2_t bounds;
+typedef struct __gui_scene_elements {
+    gui_scene_retained_t base;
     gui_root_t root;
     gui_element_t *active_element;
-    stopwatch_t *clk;
-    bool is_valid;
-} gui_scene_t;
+    impl_t impl;
+} gui_scene_elements_t;
 
 
+// code_t gui_scene_retained_init(gui_scene_elements_t *self, gui_interface_retained_t *iface, 
+//     char *name, gui_color_theme_t *theme, gui_scene_handler_t on_scene_enter,
+//     gui_scene_handler_t on_scene_exit, gui_scene_handler_t on_scene_update, gui_scene_handler_t on_scene_draw,
+//     gui_scene_handler_t on_scene_dispose);
+
+
+extern gui_interface_elements_t gui_interface_elements_inst;
+
+__decl_initializer__(gui_elements);
 
 
 void gui_element_init(gui_element_t *self, gui_params_t *params);
@@ -439,11 +410,14 @@ void gui_container_add_child(gui_container_t *self, gui_element_t *child);
 
 code_t gui_slider_init(gui_slider_t *slider, slider_params_t *config);
 
-void gui_scene_init(gui_scene_t *scene, canvas_t *canvas, stopwatch_t *clk, gui_color_theme_t *theme);
-void gui_scene_add_element(gui_scene_t *self, gui_element_t *elem);
-void gui_scene_update(gui_scene_t *self);
-void gui_scene_draw(gui_scene_t *self);
+void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_color_theme_t *theme);
+void gui_scene_add_element(gui_scene_elements_t *self, gui_element_t *elem);
+// void gui_scene_update(gui_scene_t *self);
+// void gui_scene_draw(gui_scene_t *self);
+
+void gui_interface_elements_init(gui_interface_elements_t *self);
 
 gui_border_t gui_border_uniform(dim_t size, color_t color, border_placement_t placement, border_style_t style);
 
+#endif
 #endif

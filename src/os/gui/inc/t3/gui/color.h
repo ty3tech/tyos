@@ -9,7 +9,6 @@
 #if OS_CAPS(GUI_COLOR)
 
 
-
 typedef uint32_t color32_t;
 typedef uint32_t color24_t;
 typedef uint32_t color18_t;
@@ -18,14 +17,39 @@ typedef uint8_t color8_t;
 typedef bool color1_t;
 
 
+#define __COLOR_CHANNEL_MAX_8 255
+#define __COLOR_CHANNEL_MAX_6 63
+#define __COLOR_CHANNEL_MAX_5 31
+#define __COLOR_CHANNEL_MAX_4 15
+#define __COLOR_CHANNEL_MAX_1 1
+
+#define __COLOR_MONO_THRESHOLD_1 1
+#define __COLOR_MONO_THRESHOLD_5 3  
+#define __COLOR_MONO_THRESHOLD_6 5
+
+#define __COLOR_CONVERT_FACTOR_4 17
+#define __COLOR_CONVERT_FACTOR_5 8
+#define __COLOR_CONVERT_FACTOR_6 4
+
 #if CFG_MOD_COLOR_MAX_BITDEPTH >= 32
 #define color_tr color32_t
+#define __COLOR_MODE_NATIVE COLOR_MODE_RGBA8888
+#define __COLOR_CONVERT_NATIVE __RGBA32
+#define __COLOR_MONO_THRESHOLD_8 16  
 #elif CFG_MOD_COLOR_MAX_BITDEPTH >= 16
 #define color_tr color16_t
+#define __COLOR_MODE_NATIVE COLOR_MODE_RGB565
+#define __COLOR_CONVERT_NATIVE __RGB565
+
 #elif CFG_MOD_COLOR_MAX_BITDEPTH >= 8
 #define color_tr color8_t
+#define __COLOR_MODE_NATIVE COLOR_MODE_GS111
+#define __COLOR_CONVERT_NATIVE __RGB111
 #elif CFG_MOD_COLOR_MAX_BITDEPTH >= 1
 #define color_tr color1_t
+#define __COLOR_MODE_NATIVE COLOR_MODE_MONO
+#define __COLOR_CONVERT_NATIVE __MONO
+#define __COLOR_MONO_THRESHOLD_1 1
 #else
 #pragma error "CFG_MOD_COLOR_MAX_BITDEPTH is not set to a valid value"
 #endif
@@ -34,53 +58,98 @@ typedef bool color1_t;
 typedef color_tr color_t;
 
 
+
+
 // TODO: these macros shouldn't be called by the user, they are for internal use only
 // but moved here so that the below macros could leverage them...
 // color conversion happens automatically, so the user should never need to call these directly
 // and if they do, may end up with incorrect colors
 
 // TODO: needs testing
-// #define RGB444(r, g, b) \
-// (((r / 2) & 0b1111) << 8) | (((g / 2) & 0b1111) << 4) | ((b / 2) & 0b1111)
+#define __MONO(r, g, b) \
+((r > __COLOR_MONO_THRESHOLD_8) || (g > __COLOR_MONO_THRESHOLD_8) || (b > __COLOR_MONO_THRESHOLD_8))
 
-#define RGB565(r, g, b) \
-((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+#define __RGB111(r, g, b) \
+((r > __COLOR_MONO_THRESHOLD_8) << 2) | ((g > __COLOR_MONO_THRESHOLD_8) << 1) | (b > __COLOR_MONO_THRESHOLD_8)
 
-#define BGR565(b, g, r) \
-((b & 0xF8) << 8) | ((g & 0xFC) << 3) | (r >> 3)
+#define __RGB444(r, g, b) \
+(((r / __COLOR_CONVERT_FACTOR_6) & 0xf) << 8) | (((g / __COLOR_CONVERT_FACTOR_6) & 0xf) << 4) | ((b / __COLOR_CONVERT_FACTOR_6) & 0xf)
 
-#define RGB666(r, g, b) \
-((r & 0xFC) << 10) | ((g & 0xFC) << 4) | (b >> 2)
+// rrrrrggg gggbbbbb
+#define __RGB565(r, g, b) \
+(((r / __COLOR_CONVERT_FACTOR_5) & __COLOR_CHANNEL_MAX_5) << 11) | (((g / __COLOR_CONVERT_FACTOR_6) & __COLOR_CHANNEL_MAX_6) << 5) | (((b / __COLOR_CONVERT_FACTOR_5) & __COLOR_CHANNEL_MAX_5))
 
-#define BGR666(b, g, r) \
-((b & 0xFC) << 10) | ((g & 0xFC) << 4) | (r >> 2)
+#define __BGR565(b, g, r) \
+(((b / __COLOR_CONVERT_FACTOR_5) & 0xF8) << 8) | (((g / __COLOR_CONVERT_FACTOR_6) & 0xFC) << 3) | ((r / __COLOR_CONVERT_FACTOR_5) >> 3)
 
-#define RGB888(r, g, b) \
+#define __RGB666(r, g, b) \
+(((r / __COLOR_CONVERT_FACTOR_6) & 0xFC) << 10) | (((g / __COLOR_CONVERT_FACTOR_6) & 0xFC) << 4) | ((b / __COLOR_CONVERT_FACTOR_6) >> 2)
+
+#define __BGR666(b, g, r) \
+(((b / __COLOR_CONVERT_FACTOR_6) & 0xFC) << 10) | (((g / __COLOR_CONVERT_FACTOR_6) & 0xFC) << 4) | ((r / __COLOR_CONVERT_FACTOR_6) >> 2)
+
+#define __RGB888(r, g, b) \
 ((r << 16) | (g << 8) | b)
 
-#define BGR888(b, g, r) \
+#define __BGR888(b, g, r) \
 ((b << 16) | (g << 8) | r)
 
-#define ARGB(_a, _r, _g, _b) ((color_t)RGB888(_r, _g, _b) | (_a << 24))
-#define RGBA(_r, _g, _b, _a) ((color_t)(RGB888(_r, _g, _b) << 8) | _a)
-#define RGB32(_r, _g, _b) RGBA(_r, _g, _b, 255)
-#define RGB24(_r, _g, _b) ((color_t)RGB888(_r, _g, _b))
-#define RGB18(_r, _g, _b) ((color_t)RGB666(_r, _g, _b))
-#define RGB16(_r, _g, _b) ((color_t)RGB565(_r, _g, _b))
-// #define RGB12(_r, _g, _b) ((color_t)RGB444(_r, _g, _b))
-// #define RGB8(_r, _g, _b) ((color_t)RGB565(_r, _g, _b))
-// #define RGB1(_r, _g, _b) ((color_t)(_r || _g || _b))
+#define __ARGB32(_a, _r, _g, _b) \
+(__RGB888(_r, _g, _b) | (_a << 24))
 
-#if CFG_MOD_COLOR_MAX_BITDEPTH > 16
-#define RGB(_r, _g, _b) RGB32(_r, _g, _b)
+#define __RGBA32(_r, _g, _b, _a) \
+(__RGB888(_r, _g, _b) << 8 | _a)
+
+
+#define __RGB32(_r, _g, _b) ((color_t)__RGBA32(_r, _g, _b, __COLOR_CHANNEL_MAX_8))
+#define __RGB24(_r, _g, _b) ((color_t)__RGB888(_r, _g, _b))
+#define __RGB18(_r, _g, _b) ((color_t)__RGB666(_r, _g, _b))
+#define __RGB16(_r, _g, _b) ((color_t)__RGB565(_r, _g, _b))
+#define __RGB12(_r, _g, _b) ((color_t)__RGB444(_r, _g, _b))
+#define __RGB8(_r, _g, _b) ((color_t)__RGB111(_r, _g, _b))
+#define __RGB1(_r, _g, _b) ((color_t)(_r || _g || _b))
+
+
+#if CFG_MOD_COLOR_MAX_BITDEPTH > 24
+#define RGB(_r, _g, _b) __RGB32(_r, _g, _b)
+#define RGBA(_r, _g, _b, _a) ((color_t)__RGBA32(_r, _g, _b, _a))
+#define ARGB(_a, _r, _g, _b) ((color_t)__ARGB32(_a, _r, _g, _b))
+#elif CFG_MOD_COLOR_MAX_BITDEPTH > 18
+#define RGB(_r, _g, _b) __RGB24(_r, _g, _b)
+#define RGBA(_r, _g, _b, _a) ((color_t)__RGB24(_r, _g, _b))
+#define ARGB(_a, _r, _g, _b) ((color_t)__RGB24(_r, _g, _b))
+#elif CFG_MOD_COLOR_MAX_BITDEPTH > 16
+#define RGB(_r, _g, _b) __RGB18(_r, _g, _b)
+#define RGBA(_r, _g, _b, _a) ((color_t)__RGB18(_r, _g, _b))
+#define ARGB(_a, _r, _g, _b) ((color_t)__RGB18(_r, _g, _b))
+#elif CFG_MOD_COLOR_MAX_BITDEPTH > 12
+#define RGB(_r, _g, _b) __RGB16(_r, _g, _b)
+#define RGBA(_r, _g, _b, _a) ((color_t)__RGB16(_r, _g, _b))
+#define ARGB(_a, _r, _g, _b) ((color_t)__RGB16(_r, _g, _b))
 #elif CFG_MOD_COLOR_MAX_BITDEPTH > 8
-#define RGB(_r, _g, _b) RGB16(_r, _g, _b)
+#define RGB(_r, _g, _b) __RGB12(_r, _g, _b)
+#define RGBA(_r, _g, _b, _a) ((color_t)__RGB12(_r, _g, _b))
+#define ARGB(_a, _r, _g, _b) ((color_t)__RGB12(_r, _g, _b))
+#elif CFG_MOD_COLOR_MAX_BITDEPTH > 3
+#define RGB(_r, _g, _b) __RGB8(_r, _g, _b)
+#define RGBA(_r, _g, _b, _a) ((color_t)__RGB8(_r, _g, _b))
+#define ARGB(_a, _r, _g, _b) ((color_t)__RGB8(_r, _g, _b))
 #else
-#define RGB(_r, _g, _b) RGB8(_r, _g, _b)
+#define RGB(_r, _g, _b) __RGB1(_r, _g, _b)
+#define RGBA(_r, _g, _b, _a) ((color_t)__RGB1(_r, _g, _b))
+#define ARGB(_a, _r, _g, _b) ((color_t)__RGB1(_r, _g, _b))
 #endif
 
 #define GRAYSCALE(_amt) RGB(_amt, _amt, _amt)
-
+// TODO: assume COLOR32 format is RGBA??
+#define COLOR32(_color32) RGBA(_color32 >> 24 & 0xFF, _color32 >> 16 & 0xFF, _color32 >> 8 & 0xFF, _color32 & 0xFF)
+// TODO: are these useful?
+#define COLOR24(_color24) RGB(_color24 >> 16 & 0xFF, _color24 >> 8 & 0xFF, _color24 & 0xFF)
+#define COLOR18(_color18) RGB(_color18 >> 12 & 0x3f, _color18 >> 6 & 0x3f, _color18 & 0x3f)
+#define COLOR16(_color16) RGB(_color16 >> 11 & 0x1f, _color16 >> 5 & 0x3f, _color16 & 0x1f)
+#define COLOR12(_color12) RGB(_color12 >> 8 & 0xf, _color12 >> 4 & 0xf, _color12 & 0xf)
+#define COLOR8(_color8) RGB(_color8 >> 5 & 0x7, _color8 >> 2 & 0x7, _color8 & 0x3)
+#define COLOR1(_color1) RGB(_color1, _color1, _color1)
 
 #define COLOR_WHITE RGB(255, 255, 255)
 #define COLOR_BLACK RGB(0, 0, 0)

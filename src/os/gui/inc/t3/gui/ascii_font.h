@@ -24,5 +24,8 @@ code_t ascii_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, p
     color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size);
 size2_t ascii_font_measure_text(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size);
+dim_t ascii_font_get_height(struct __font *font, font_size_t font_size);
+font_size_t ascii_font_get_size(struct __font *font, dim_t height);
+
 
 #endif

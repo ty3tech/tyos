@@ -327,7 +327,7 @@ code_t gfx_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 }
 
 code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
-    const char *text, color_t color, color_t *bg_color, uint8_t size, size2_t *out_size) {
+    const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size) {
     gfx_font_t *self = (gfx_font_t *) font->impl;
     
     uint8_t cursor_x, cursor_y, first_char, last_char;
@@ -349,10 +349,10 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 
         if ((w > 0) && (h > 0)) { // bitmap available
             int16_t xo = glyph->xOffset;
-            if (((cursor_x + size * (xo + w)) > rect2_width(&surface->rect))) {
+            if (((cursor_x + font_size * (xo + w)) > rect2_width(&surface->rect))) {
                 if (surface->wrap_text == TEXT_WRAP_CHAR) {
                     cursor_x = x;
-                    cursor_y += (int16_t)size * self->yadvance;
+                    cursor_y += (int16_t)font_size * self->yadvance;
                 // TODO: TEXT_WRAP_WORD
                 } else {
                     if (out_size != NULL) {
@@ -361,9 +361,9 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
                     return CODE_TRUNCATED;
                 }
             }
-            gfx_font_draw_char(font, surface, cursor_x, cursor_y, c, color, bg_color, size);
+            gfx_font_draw_char(font, surface, cursor_x, cursor_y, c, color, bg_color, font_size);
         }
-        cursor_x += glyph->xAdvance * (int16_t)size;
+        cursor_x += glyph->xAdvance * (int16_t)font_size;
     }
 
     if (out_size != NULL) {
@@ -374,7 +374,7 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 
 size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size) {
-
+    text_wrap_t wrap = surface != NULL ? surface->wrap_text : TEXT_WRAP_NONE;
     size2_t size = {0, 0};
     gfx_font_t *self = (gfx_font_t *) font->impl;
 
@@ -397,16 +397,44 @@ size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, p
         uint8_t w = glyph->width, h = glyph->height;
 
         if ((w > 0) && (h > 0)) { // bitmap available
-            // int16_t xo = glyph->xOffset;
-            size.width += glyph->xAdvance * (int16_t)size_factor;
-            size.height = max16(size.height, (int16_t)size_factor * self->yadvance);
+            int16_t xo = glyph->xOffset;
+            if (surface != NULL && ((cursor_x + font_size * (xo + w)) > rect2_width(&surface->rect))) {
+                if (wrap == TEXT_WRAP_CHAR) {
+                    cursor_x = x;
+                    cursor_y += (int16_t)font_size * self->yadvance;
+                // TODO: TEXT_WRAP_WORD
+                } else {
+                    return (size2_t){.width = cursor_x - x, .height = cursor_y - y};
+                }
+            }
         }
+
+        // if ((w > 0) && (h > 0)) { // bitmap available
+        //     // int16_t xo = glyph->xOffset;
+        //     size.width += glyph->xAdvance * (int16_t)size_factor;
+        //     size.height = max16(size.height, (int16_t)size_factor * self->yadvance);
+        // }
     
         cursor_x += glyph->xAdvance * (int16_t)font_size;
     }
     size.width = cursor_x - x;
     size.height = cursor_y - y;
     return size;
+}
+
+dim_t gfx_font_get_height(struct __font *font, font_size_t font_size) {
+    gfx_font_t *self = (gfx_font_t *) font->impl;
+    return self->yadvance * font_size;
+}
+
+font_size_t gfx_font_get_size(struct __font *font, dim_t height) {
+    gfx_font_t *self = (gfx_font_t *) font->impl;
+    if (height < self->yadvance) return 1;
+    
+    divmodu32_result_t divmod = divmodu32(height, self->yadvance);
+    font_size_t font_size = divmod.quotient;
+    if (divmod.remainder > (self->yadvance / 2)) font_size++;
+    return font_size;
 }
 
 #endif

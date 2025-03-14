@@ -7,6 +7,16 @@
 
 #if OS_CAPS(IO_IRQ)
 
+#if RP2040
+#define RP2_IRQ_MAX 31
+#define RP2_USER_IRQ_MIN 26
+#define RP2_USER_IRQ_MAX RP2_IRQ_MAX
+#elif RP2350
+#define RP2_IRQ_MAX IRQ_COUNT
+#define RP2_USER_IRQ_MIN SPARE_IRQ_0
+#define RP2_USER_IRQ_MAX SPARE_IRQ_5
+#endif
+
 irq_type_t rp2_irq_num_to_type(inst_num_t inst_num);
 inst_num_t rp2_irq_type_to_num(irq_type_t irq_type, inst_num_t sub_inst_num);
 

@@ -1,13 +1,27 @@
 beginsection("T3_RP2")
 
-# list(APPEND impl_sources
-#     ${CMAKE_CURRENT_LIST_DIR}/debug_exception.S
-# )
+list(APPEND src_dirs
+    ${CMAKE_CURRENT_LIST_DIR}
+)
+
+t3_get_board_spec(RP2_CHIPSET chipset)
+
+if ("${chipset}" STREQUAL "RP2040")
+    list(APPEND src_dirs
+        ${CMAKE_CURRENT_LIST_DIR}/rp2040
+    )
+elseif("${chipset}" STREQUAL "RP2350")
+    list(APPEND src_dirs
+        ${CMAKE_CURRENT_LIST_DIR}/rp2350
+    )
+endif()
+
+log("creating t3_rp2 lib with RP2_CHIPSET: ${chipset}, src_dirs: ${src_dirs}")
 
 t3_create_lib(
     LIB_NAME ${HAL_TARGET}
     INC_DIRS ${CMAKE_CURRENT_LIST_DIR}/inc
-    SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}
+    SRC_DIRS ${src_dirs}
 )
 
 

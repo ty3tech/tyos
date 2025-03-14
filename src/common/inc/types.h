@@ -40,7 +40,8 @@
 #endif	/* stdbool.h */
 
 
-#define MAX_INT_VALUE(_int_size_bytes) ((1 << ((_int_size_bytes * 8) - 1)))
+#define MAX_BIT_VALUE(_int_size_bits) ((1 << _int_size_bits) - 1)
+#define MAX_INT_VALUE(_int_size_bytes) MAX_BIT_VALUE(_int_size_bytes * BITS_PER_BYTE)
 #define MAX_TYPE_VALUE(_type) MAX_INT_VALUE(sizeof(_type))
 
 
@@ -255,6 +256,7 @@ typedef enum {
     CODE_RELEASE_FAIL,
     CODE_ALREADY_CLAIMED,
     CODE_ALREADY_INITIALIZED,
+    CODE_DUPLICATE,
     CODE_PARSE_FAIL,
     CODE_INIT_FAIL,
     CODE_IRQ_ERROR,

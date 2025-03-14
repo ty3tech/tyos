@@ -1,73 +1,17 @@
 
 
-// #ifdef NK_IMPLEMENTATION
-// #undef NK_IMPLEMENTATION
-// #endif
-
 #ifdef NK_IMPLEMENTATION
 #undef NK_IMPLEMENTATION
 #endif
-#define NK_INCLUDE_STANDARD_VARARGS
-#define NK_INCLUDE_STANDARD_BOOL
-#define NK_INCLUDE_DEFAULT_FONT
-#define NK_INCLUDE_COMMAND_USERDATA
 
 
-
-// ### Dependencies
-// Function    | Description
-// ------------|---------------------------------------------------------------
-// NK_ASSERT   | If you don't define this, nuklear will use <assert.h> with assert().
-// NK_MEMSET   | You can define this to 'memset' or your own memset implementation replacement. If not nuklear will use its own version.
-// NK_MEMCPY   | You can define this to 'memcpy' or your own memcpy implementation replacement. If not nuklear will use its own version.
-// NK_INV_SQRT | You can define this to your own inverse sqrt implementation replacement. If not nuklear will use its own slow and not highly accurate version.
-// NK_SIN      | You can define this to 'sinf' or your own sine implementation replacement. If not nuklear will use its own approximation implementation.
-// NK_COS      | You can define this to 'cosf' or your own cosine implementation replacement. If not nuklear will use its own approximation implementation.
-// NK_STRTOD   | You can define this to `strtod` or your own string to double conversion implementation replacement. If not defined nuklear will use its own imprecise and possibly unsafe version (does not handle nan or infinity!).
-// NK_DTOA     | You can define this to `dtoa` or your own double to string conversion implementation replacement. If not defined nuklear will use its own imprecise and possibly unsafe version (does not handle nan or infinity!).
-// NK_VSNPRINTF| If you define `NK_INCLUDE_STANDARD_VARARGS` as well as `NK_INCLUDE_STANDARD_IO` and want to be safe define this to `vsnprintf` on compilers supporting later versions of C or C++. By default nuklear will check for your stdlib version in C as well as compiler version in C++. if `vsnprintf` is available it will define it to `vsnprintf` directly. If not defined and if you have older versions of C or C++ it will be defined to `vsprintf` which is unsafe.
-
-
-#define NK_MEMSET(_dst, _b, _size) mem->set(_dst, _b, _size)
-#define NK_MEMCPY(_dst, _src, _size) mem->cpy(_dst, _src, _size)
-#define NK_INV_SQRT(_n) inv_sqrt(_n)
-#define NK_SIN(_n) sin(_n)
-#define NK_COS(_n) cos(_n)
-#define NK_VSNPRINTF(_dst, _size, _fmt, ...) vsnprintf(_dst, _size, _fmt, __VA_ARGS__)
-#define NK_STRTOD(_str, _endptr) strtod(_str, _endptr)
-#define NK_FLOAT_PRECISION 0.00000000000001
-
-#ifndef NK_DTOA
-extern char *nk_dtoa(char *s, double n);
-#define NK_DTOA nk_dtoa
-#endif
-
-
-
+#include "t3/gui/theme.h"
+#include "t3/gui/immediate.h"
 #include "t3/gui/nuklear.h"
+#include "nuklear/nuklear_internal.h"
 
 
-// enum nk_command_type {
-//     NK_COMMAND_NOP,
-//     NK_COMMAND_SCISSOR,
-//     NK_COMMAND_LINE,
-//     NK_COMMAND_CURVE,
-//     NK_COMMAND_RECT,
-//     NK_COMMAND_RECT_FILLED,
-//     NK_COMMAND_RECT_MULTI_COLOR,
-//     NK_COMMAND_CIRCLE,
-//     NK_COMMAND_CIRCLE_FILLED,
-//     NK_COMMAND_ARC,
-//     NK_COMMAND_ARC_FILLED,
-//     NK_COMMAND_TRIANGLE,
-//     NK_COMMAND_TRIANGLE_FILLED,
-//     NK_COMMAND_POLYGON,
-//     NK_COMMAND_POLYGON_FILLED,
-//     NK_COMMAND_POLYLINE,
-//     NK_COMMAND_TEXT,
-//     NK_COMMAND_IMAGE,
-//     NK_COMMAND_CUSTOM
-// };
+#define NUKLEAR_DRAW_DEBUG 0
 
 static color_t __nuklear_color_convert(struct nk_color color) {
     return RGBA(color.r, color.g, color.b, color.a);
@@ -87,85 +31,309 @@ static pt2_t __vecs2pts(struct nk_vec2i *vector) {
     };
 }
 
-code_t nuklear_init(nuklear_interface_t *interface) {
-    interface->canvas = NULL;
+#define RECT2NK(rect) nk_rect(rect.tl.x, rect.tl.y, rect2_width(&rect), rect2_height(&rect))
+
+void *__nk_alloc(nk_handle hnd, void *old, nk_size size) {
+    // TODO: what does 'old' arg represent here?
+    if (old != NULL) {
+        return mem->realloc0(old, size);
+    } else {
+        return mem->alloc0(size);
+    }
 }
 
+void __nk_free(nk_handle hnd, void *old) {
+    // TODO: what does 'old' arg represent here?
+    mem->free(hnd.ptr);
+}
+
+static code_t __nuklear_begin_scene(gui_scene_immediate_t *scene) {
+    nuklear_interface_t *iface = scene->iface->impl;
+    // iface->ctx.style.window.fixed_background = nk_style_item_color(nk_rgba(0, 0, 0, 255));
+    // nk_style_push_style_item(&iface->ctx, &iface->ctx.style.window.fixed_background, nk_style_item_color(nk_rgba(0, 0, 0, 0)));
+    if (!nk_begin(&iface->ctx, scene->base.name, RECT2NK(scene->base.engine->canvas->surface->rect), NK_WINDOW_NO_SCROLLBAR)) {
+        return error(CODE_ERROR, "failed to begin nuklear scene");
+    }
+    // nk_style_pop_style_item(&iface->ctx);
+    return CODE_SUCCESS;
+}
+
+static code_t __nuklear_update_scene(gui_scene_immediate_t *scene) {
+    nuklear_scene_t *self = scene->impl;
+    if (self->update != NULL) {
+        return self->update(self);
+    } else {
+        return CODE_UNHANDLED;
+    }
+}
+
+static code_t __nuklear_draw_scene(gui_scene_immediate_t *scene) {
+    nuklear_scene_t *self = scene->impl;
+    if (self->draw != NULL) {
+        return self->draw(self);
+    } else {
+        return error(CODE_NULL_REF, "nuklear draw handler is NULL for scene: %s", scene->base.name);
+    }
+}
+
+static code_t __nuklear_end_scene(gui_scene_immediate_t *scene) {
+    gui_scene_immediate_t *parent = scene->impl;
+    nuklear_scene_t *self = scene->impl;
+    nk_end(&self->iface->ctx);
+    nuklear_draw(&self->iface->ctx, self->iface->canvas);
+    nk_clear(&self->iface->ctx);
+    return CODE_SUCCESS;
+}
+
+
+static float __nuklear_measure_text(nk_handle hnd, float h, const char* text, int len) {
+    font_t *font = hnd.ptr;
+    font_size_t font_size = font->get_font_size(font, h);
+    return font->measure_text(font, NULL, 0, 0, text, font_size).width;
+}
+
+code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas) {
+    interface->alloc.alloc = __nk_alloc;
+    interface->alloc.free = __nk_free;
+    interface->alloc.userdata.ptr = interface;
+
+    interface->base.impl = interface;
+    // interface->base.begin_scene = __nuklear_begin_scene;
+    // interface->base.update_scene = __nuklear_update_scene;
+    // interface->base.end_scene = __nuklear_end_scene;
+    // interface->base.draw_scene = __nuklear_draw_scene;
+
+    gui_interface_immediate_init(&interface->base, __nuklear_begin_scene, __nuklear_update_scene, 
+        __nuklear_draw_scene, __nuklear_end_scene);
+    
+    font_t *default_font = font_get_default();
+    if (default_font == NULL) {
+        return error(CODE_NULL_REF, "nuklear_init: no default font set");
+    }
+    interface->usr_font.height = default_font->get_height(default_font, 1);
+    interface->usr_font.width = __nuklear_measure_text;
+    interface->usr_font.userdata.ptr = default_font;
+
+    if (!nk_init(&interface->ctx, &interface->alloc, &interface->usr_font)) {
+        return error(CODE_ERROR, "failed to initialize nuklear");
+    }
+    interface->ctx.userdata.ptr = interface;
+
+    nuklear_set_theme(&interface->ctx, COLOR_THEME_DARK);
+    
+    return nuklear_set_canvas(interface, canvas);
+}
+
+code_t nuklear_set_canvas(nuklear_interface_t *interface, canvas_t *canvas) {
+    // TODO: should canvas be stored? or user is required to bass in on each draw call?
+    // or both? which takes priority, the argument or the field?
+    interface->canvas = canvas;
+    return CODE_SUCCESS;
+}
+
+
+static code_t __gui_scene_enter(gui_scene_t *scene) {
+    gui_scene_immediate_t *parent = scene->impl;
+    nuklear_scene_t *self = parent->impl;
+    if (self->on_enter != NULL) {
+        return self->on_enter(self);
+    }
+    return CODE_UNHANDLED;
+}
+
+static code_t __gui_scene_exit(gui_scene_t *scene) {
+    gui_scene_immediate_t *parent = scene->impl;
+    nuklear_scene_t *self = parent->impl;
+    if (self->on_exit != NULL) {
+        return self->on_exit(self);
+    }
+    return CODE_UNHANDLED;
+}
+
+static code_t __gui_scene_update(gui_scene_t *scene) {
+    gui_scene_immediate_t *self = scene->impl;
+    try_fail_seq(
+        self->iface->begin_scene(self),
+        self->iface->update_scene(self)
+    );
+    return CODE_SUCCESS;
+}
+
+static code_t __gui_scene_draw(gui_scene_t *scene) {
+    gui_scene_immediate_t *self = scene->impl;
+    try(self->iface->draw_scene(self));
+    // end_scene needs to be called regardless of draw success
+    // otherwise nuklear will become unresponsive
+    code_t result = self->iface->end_scene(self);
+    if (_os_code < CODE_SUCCESS) {
+        return _os_code;
+    }
+    return result;
+}
+
+static code_t __gui_scene_dispose(gui_scene_t *scene) {
+    gui_scene_immediate_t *self = scene->impl;
+    // TODO: anything needed here? user callback?
+    return CODE_UNHANDLED;
+}
+
+code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, 
+    gui_color_theme_t *theme, nuklear_scene_fn draw_handler, nuklear_scene_fn update_handler, 
+    nuklear_scene_fn scene_enter_handler, nuklear_scene_fn scene_exit_handler, nuklear_scene_fn scene_dispose_handler) {
+    validate(self != NULL);
+    validate(interface != NULL);
+    validate(name != NULL); // TODO: is name important? should it be optional? maybe if we can change scene by name or it is used for debugging
+    validate(draw_handler != NULL);
+
+    self->iface = interface;
+    self->update = update_handler;
+    self->draw = draw_handler;
+    self->on_enter = scene_enter_handler;
+    self->on_exit = scene_exit_handler;
+    self->on_dispose = scene_dispose_handler;
+    self->base.impl = self;
+
+    return gui_scene_immediate_init(&self->base, &interface->base, name, theme, __gui_scene_enter, __gui_scene_exit, 
+        __gui_scene_update, __gui_scene_draw, __gui_scene_dispose);
+}
+
+#if NUKLEAR_DRAW_DEBUG
+#define DRAW_DEBUG(format, ...) debug("nuklear_draw: " format, ##__VA_ARGS__)
+#else
+#define DRAW_DEBUG(format, ...)
+#endif
+
 code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas) {
+    nuklear_interface_t *iface = ctx->userdata.ptr;
+    if (canvas == NULL) {
+        if (iface->canvas == NULL) {
+            return error(CODE_NULL_REF, "nuklear_draw: no canvas provided or set on nuklear_interface");
+        } else {
+            canvas = iface->canvas;
+        }
+    }
+    
+    canvas_clear(canvas);
+    
     const struct nk_command *cmd = 0;
     nk_foreach(cmd, ctx) {
         switch (cmd->type) {
             case NK_COMMAND_LINE:
                 struct nk_command_line *line = (struct nk_command_line *)cmd;
+                DRAW_DEBUG("drawing line: %d, %d, %d, %d", line->begin.x, line->begin.y, line->end.x, line->end.y);
                 canvas_draw_line(canvas, line->begin.x, line->begin.y, line->end.x, line->end.y, __nuklear_color_convert(line->color), line->line_thickness);
+                break;
+            case NK_COMMAND_CURVE:
+                struct nk_command_curve *curve = (struct nk_command_curve *)cmd;
+                DRAW_DEBUG("drawing curve: %d, %d, %d, %d, %d, %d, %d, %d", curve->begin.x, curve->begin.y, curve->ctrl[0].x, curve->ctrl[0].y, curve->ctrl[1].x, curve->ctrl[1].y, curve->end.x, curve->end.y);
+                canvas_draw_curve(canvas, __vec2pt(&curve->begin), __vec2pt(&curve->ctrl[0]), 
+                    __vec2pt(&curve->ctrl[1]), __vec2pt(&curve->end), __nuklear_color_convert(curve->color), 
+                    curve->line_thickness);
+                break;
+            case NK_COMMAND_SCISSOR:
+                struct nk_command_scissor *scissor = (struct nk_command_scissor *)cmd;
+                DRAW_DEBUG("setting scissor: %d, %d, %d, %d", scissor->x, scissor->y, scissor->w, scissor->h);
+                canvas_set_scissor(canvas, scissor->x, scissor->y, scissor->w, scissor->h);
                 break;
             case NK_COMMAND_RECT:
                 struct nk_command_rect *rect = (struct nk_command_rect *)cmd;
                 if (rect->rounding > 0) {
+                    DRAW_DEBUG("drawing round rect: %d, %d, %d, %d, r=%d", rect->x, rect->y, rect->w, rect->h, rect->rounding);
                     canvas_draw_round_rect(canvas, rect->x, rect->y, rect->w, rect->h, rect->rounding, __nuklear_color_convert(rect->color), rect->line_thickness);
                 } else {
+                    DRAW_DEBUG("drawing rect: %d, %d, %d, %d", rect->x, rect->y, rect->w, rect->h);
                     canvas_draw_rect(canvas, rect->x, rect->y, rect->w, rect->h, __nuklear_color_convert(rect->color), rect->line_thickness);
                 }
+                break;
+            case NK_COMMAND_RECT_MULTI_COLOR:
+                struct nk_command_rect_multi_color *rect_multi_color = (struct nk_command_rect_multi_color *)cmd;
+                DRAW_DEBUG("drawing multi color rect: %d, %d, %d, %d", rect_multi_color->x, rect_multi_color->y, rect_multi_color->w, rect_multi_color->h);
+                canvas_fill_rect(canvas, rect_multi_color->x, rect_multi_color->y, 
+                    rect_multi_color->w, rect_multi_color->h, __nuklear_color_convert(rect_multi_color->top));
                 break;
             case NK_COMMAND_RECT_FILLED:
                 struct nk_command_rect_filled *rect_filled = (struct nk_command_rect_filled *)cmd;
                 if (rect_filled->rounding > 0) {
+                    DRAW_DEBUG("filling round rect: %d, %d, %d, %d, r=%d", rect_filled->x, rect_filled->y, rect_filled->w, rect_filled->h, rect_filled->rounding);
                     canvas_fill_round_rect(canvas, rect_filled->x, rect_filled->y, rect_filled->w, rect_filled->h, rect_filled->rounding, __nuklear_color_convert(rect_filled->color));
                 } else {
+                    DRAW_DEBUG("filling rect: %d, %d, %d, %d", rect_filled->x, rect_filled->y, rect_filled->w, rect_filled->h);
                     canvas_fill_rect(canvas, rect_filled->x, rect_filled->y, rect_filled->w, rect_filled->h, __nuklear_color_convert(rect_filled->color));
                 }
                 break;
             case NK_COMMAND_ARC:
                 struct nk_command_arc *arc = (struct nk_command_arc *)cmd;
+                DRAW_DEBUG("drawing arc: %d, %d, %d, %f, %f", arc->cx, arc->cy, arc->r, arc->a[0], arc->a[1]);
                 canvas_draw_arc(canvas, arc->cx, arc->cy, arc->r, arc->a[0], arc->a[1], __nuklear_color_convert(arc->color), arc->line_thickness);
                 break;
             case NK_COMMAND_ARC_FILLED:
                 struct nk_command_arc_filled *arc_filled = (struct nk_command_arc_filled *)cmd;
+                DRAW_DEBUG("filling arc: %d, %d, %d, %f, %f", arc_filled->cx, arc_filled->cy, arc_filled->r, arc_filled->a[0], arc_filled->a[1]);
                 canvas_fill_arc(canvas, arc_filled->cx, arc_filled->cy, arc_filled->r, arc_filled->a[0], arc_filled->a[1], __nuklear_color_convert(arc_filled->color));
                 break;
             case NK_COMMAND_CIRCLE:
                 struct nk_command_circle *circle = (struct nk_command_circle *)cmd;
+                DRAW_DEBUG("drawing circle: %d, %d, %d", circle->x, circle->y, circle->w);
                 canvas_draw_circle(canvas, circle->x, circle->y, circle->w, __nuklear_color_convert(circle->color), circle->line_thickness);
                 break;
             case NK_COMMAND_CIRCLE_FILLED:
                 struct nk_command_circle_filled *circle_filled = (struct nk_command_circle_filled *)cmd;
+                DRAW_DEBUG("filling circle: %d, %d, %d", circle_filled->x, circle_filled->y, circle_filled->w);
                 canvas_fill_circle(canvas, circle_filled->x, circle_filled->y, circle_filled->w, __nuklear_color_convert(circle_filled->color));
                 break;
             case NK_COMMAND_TRIANGLE:
                 struct nk_command_triangle *triangle = (struct nk_command_triangle *)cmd;
+                DRAW_DEBUG("drawing triangle: %d, %d, %d, %d, %d, %d", triangle->a.x, triangle->a.y, triangle->b.x, triangle->b.y, triangle->c.x, triangle->c.y);
                 canvas_draw_triangle(canvas, triangle->a.x, triangle->a.y, triangle->b.x, triangle->b.y, triangle->c.x, triangle->c.y, __nuklear_color_convert(triangle->color), triangle->line_thickness);
                 break;
             case NK_COMMAND_TRIANGLE_FILLED:
                 struct nk_command_triangle_filled *triangle_filled = (struct nk_command_triangle_filled *)cmd;
+                DRAW_DEBUG("filling triangle: %d, %d, %d, %d, %d, %d", triangle_filled->a.x, triangle_filled->a.y, triangle_filled->b.x, triangle_filled->b.y, triangle_filled->c.x, triangle_filled->c.y);
                 canvas_fill_triangle(canvas, triangle_filled->a.x, triangle_filled->a.y, triangle_filled->b.x, triangle_filled->b.y, triangle_filled->c.x, triangle_filled->c.y, __nuklear_color_convert(triangle_filled->color));
                 break;
             case NK_COMMAND_POLYGON:
                 struct nk_command_polygon *polygon = (struct nk_command_polygon *)cmd;
+                DRAW_DEBUG("drawing polygon: %d points", polygon->point_count);
                 canvas_draw_polygon(canvas, (pt2_t *)polygon->points, polygon->point_count, __nuklear_color_convert(polygon->color), polygon->line_thickness);
                 break;
             case NK_COMMAND_POLYGON_FILLED:
                 struct nk_command_polygon_filled *polygon_filled = (struct nk_command_polygon_filled *)cmd;
+                DRAW_DEBUG("filling polygon: %d points", polygon_filled->point_count);
                 canvas_fill_polygon(canvas, (pt2_t *)polygon_filled->points, polygon_filled->point_count, __nuklear_color_convert(polygon_filled->color));
                 break;
             case NK_COMMAND_POLYLINE:
                 struct nk_command_polyline *polyline = (struct nk_command_polyline *)cmd;
+                DRAW_DEBUG("drawing polyline: %d points", polyline->point_count);
                 canvas_draw_polyline(canvas, (pt2_t *)polyline->points, polyline->point_count, __nuklear_color_convert(polyline->color), polyline->line_thickness);
                 break;
             case NK_COMMAND_TEXT:
                 struct nk_command_text *text = (struct nk_command_text *)cmd;
+                DRAW_DEBUG("drawing text: %d, %d, %s", text->x, text->y, text->string);
                 color_t bg_color = __nuklear_color_convert(text->background);
+                font_t *font = text->font->userdata.ptr;
+                if (font == NULL) {
+                    font = font_get_default();
+                    if (font == NULL) {
+                        return error(CODE_NULL_REF, "nuklear_draw: no font provided or set on nuklear_interface and unable to determine default");
+                    }
+                }
+                font_size_t font_size = font->get_font_size(font, text->height);
                 canvas_draw_text(canvas, text->x, text->y, 
                     text->string, __nuklear_color_convert(text->foreground), 
-                    &bg_color, font_get_default(), text->height, NULL);
+                    &bg_color, font, font_size, NULL);
                 break;
             case NK_COMMAND_IMAGE:
                 struct nk_command_image *image = (struct nk_command_image *)cmd;
-                canvas_draw_image(canvas, image->x, image->y, image->w, image->h, image->img, __nuklear_color_convert(image->col));
+                DRAW_DEBUG("drawing image: %d, %d, %d, %d", image->x, image->y, image->w, image->h);
+                // TODO: image drawing
+                // canvas_draw_image(canvas, image->x, image->y, image->w, image->h, image->img, __nuklear_color_convert(image->col));
                 break;
             case NK_COMMAND_CUSTOM:
                 struct nk_command_custom *custom = (struct nk_command_custom *)cmd;
+                DRAW_DEBUG("drawing custom command: x=%d, y=%d, w=%d, h=%d", custom->x, custom->y, custom->w, custom->h);
                 custom->callback(canvas, custom->x, custom->y, custom->w, custom->h, custom->callback_data);
                 break;
+            case NK_COMMAND_NOP:
             default:
                 break;    
         }
@@ -174,79 +342,249 @@ code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas) {
 
 
 
-// char* nk_dtoa(char *s, double n) {
-//     int useExp = 0;
-//     int digit = 0, m = 0, m1 = 0;
-//     char *c = s;
-//     int neg = 0;
+/********* DEPENDENCY IMPLEMENTATIONS *********/
+char* nk_dtoa(char *s, double n) {
+    int useExp = 0;
+    int digit = 0, m = 0, m1 = 0;
+    char *c = s;
+    int neg = 0;
 
-//     NK_ASSERT(s);
-//     if (!s) return 0;
+    NK_ASSERT(s);
+    if (!s) return 0;
 
-//     if (n == 0.0) {
-//         s[0] = '0'; s[1] = '\0';
-//         return s;
-//     }
+    if (n == 0.0) {
+        s[0] = '0'; s[1] = '\0';
+        return s;
+    }
 
-//     neg = (n < 0);
-//     if (neg) n = -n;
+    neg = (n < 0);
+    if (neg) n = -n;
 
-//     /* calculate magnitude */
-//     m = nk_log10(n);
-//     useExp = (m >= 14 || (neg && m >= 9) || m <= -9);
-//     if (neg) *(c++) = '-';
+    /* calculate magnitude */
+    m = nk_log10(n);
+    useExp = (m >= 14 || (neg && m >= 9) || m <= -9);
+    if (neg) *(c++) = '-';
 
-//     /* set up for scientific notation */
-//     if (useExp) {
-//         if (m < 0)
-//            m -= 1;
-//         n = n / (double)nk_pow(10.0, m);
-//         m1 = m;
-//         m = 0;
-//     }
-//     if (m < 1.0) {
-//         m = 0;
-//     }
+    /* set up for scientific notation */
+    if (useExp) {
+        if (m < 0) {
+            m -= 1;
+        }
+        n = n / (double)nk_pow(10.0, m);
+        m1 = m;
+        m = 0;
+    }
+    if (m < 1.0) {
+        m = 0;
+    }
 
-//     /* convert the number */
-//     while (n > NK_FLOAT_PRECISION || m >= 0) {
-//         double weight = nk_pow(10.0, m);
-//         if (weight > 0) {
-//             double t = (double)n / weight;
-//             digit = nk_ifloord(t);
-//             n -= ((double)digit * weight);
-//             *(c++) = (char)('0' + (char)digit);
-//         }
-//         if (m == 0 && n > 0)
-//             *(c++) = '.';
-//         m--;
-//     }
+    /* convert the number */
+    while (n > NK_FLOAT_PRECISION || m >= 0) {
+        double weight = nk_pow(10.0, m);
+        if (weight > 0) {
+            double t = (double)n / weight;
+            digit = nk_ifloord(t);
+            n -= ((double)digit * weight);
+            *(c++) = (char)('0' + (char)digit);
+        }
+        if (m == 0 && n > 0)
+            *(c++) = '.';
+        m--;
+    }
 
-//     if (useExp) {
-//         /* convert the exponent */
-//         int i, j;
-//         *(c++) = 'e';
-//         if (m1 > 0) {
-//             *(c++) = '+';
-//         } else {
-//             *(c++) = '-';
-//             m1 = -m1;
-//         }
-//         m = 0;
-//         while (m1 > 0) {
-//             *(c++) = (char)('0' + (char)(m1 % 10));
-//             m1 /= 10;
-//             m++;
-//         }
-//         c -= m;
-//         for (i = 0, j = m-1; i<j; i++, j--) {
-//             /* swap without temporary */
-//             c[i] ^= c[j];
-//             c[j] ^= c[i];
-//             c[i] ^= c[j];
-//         }
-//         c += m;
-//     }
-//     *(c) = '\0';
-//     return s;
-// }
+    if (useExp) {
+        /* convert the exponent */
+        int i, j;
+        *(c++) = 'e';
+        if (m1 > 0) {
+            *(c++) = '+';
+        } else {
+            *(c++) = '-';
+            m1 = -m1;
+        }
+        m = 0;
+        while (m1 > 0) {
+            *(c++) = (char)('0' + (char)(m1 % 10));
+            m1 /= 10;
+            m++;
+        }
+        c -= m;
+        for (i = 0, j = m-1; i<j; i++, j--) {
+            /* swap without temporary */
+            c[i] ^= c[j];
+            c[j] ^= c[i];
+            c[i] ^= c[j];
+        }
+        c += m;
+    }
+    *(c) = '\0';
+    return s;
+}
+
+
+float nk_atan(float x) {
+    
+    /* ./lolremez --progress --float -d 9 -r "0:pi*2" "atan(x)" */
+    float u = -1.0989005e-05f;
+    NK_ASSERT(x >= 0.0f && "TODO support negative floats");
+    u = u * x + 0.00034117949f;
+    u = u * x + -0.0044932296f;
+    u = u * x + 0.032596264f;
+    u = u * x + -0.14088021f;
+    u = u * x + 0.36040401f;
+    u = u * x + -0.47017866f;
+    u = u * x + 0.00050198776f;
+    u = u * x + 1.0077682f;
+    u = u * x + -0.0004765437f;
+    return u;
+}
+
+float nk_atan2(float y, float x) {
+    float ax = NK_ABS(x), ay = NK_ABS(y);
+    /* 0 = +y +x    1 = -y +x
+       2 = +y -x    3 = -y -x */
+    nk_uint signs = (y < 0) | ((x < 0) << 1);
+
+    float a;
+    if(y == 0.0 && x == 0.0) return 0.0f;
+    a = (ay > ax)
+        ? NK_PI_HALF - NK_ATAN(ax / ay)
+        : NK_ATAN(ay / ax);
+
+    switch(signs){
+        case 0: return a;
+        case 1: return -a;
+        case 2: return -a + NK_PI;
+        case 3: return a - NK_PI;
+    }
+    return 0.0f; /* prevents warning */
+}
+
+
+
+void nuklear_set_theme(struct nk_context *ctx, color_theme_t theme) {
+    struct nk_color table[NK_COLOR_COUNT];
+    if (theme == COLOR_THEME_WHITE) {
+        table[NK_COLOR_TEXT] = nk_rgba(70, 70, 70, 255);
+        table[NK_COLOR_WINDOW] = nk_rgba(175, 175, 175, 255);
+        table[NK_COLOR_HEADER] = nk_rgba(175, 175, 175, 255);
+        table[NK_COLOR_BORDER] = nk_rgba(0, 0, 0, 255);
+        table[NK_COLOR_BUTTON] = nk_rgba(185, 185, 185, 255);
+        table[NK_COLOR_BUTTON_HOVER] = nk_rgba(170, 170, 170, 255);
+        table[NK_COLOR_BUTTON_ACTIVE] = nk_rgba(160, 160, 160, 255);
+        table[NK_COLOR_TOGGLE] = nk_rgba(150, 150, 150, 255);
+        table[NK_COLOR_TOGGLE_HOVER] = nk_rgba(120, 120, 120, 255);
+        table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba(175, 175, 175, 255);
+        table[NK_COLOR_SELECT] = nk_rgba(190, 190, 190, 255);
+        table[NK_COLOR_SELECT_ACTIVE] = nk_rgba(175, 175, 175, 255);
+        table[NK_COLOR_SLIDER] = nk_rgba(190, 190, 190, 255);
+        table[NK_COLOR_SLIDER_CURSOR] = nk_rgba(80, 80, 80, 255);
+        table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba(70, 70, 70, 255);
+        table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba(60, 60, 60, 255);
+        table[NK_COLOR_PROPERTY] = nk_rgba(175, 175, 175, 255);
+        table[NK_COLOR_EDIT] = nk_rgba(150, 150, 150, 255);
+        table[NK_COLOR_EDIT_CURSOR] = nk_rgba(0, 0, 0, 255);
+        table[NK_COLOR_COMBO] = nk_rgba(175, 175, 175, 255);
+        table[NK_COLOR_CHART] = nk_rgba(160, 160, 160, 255);
+        table[NK_COLOR_CHART_COLOR] = nk_rgba(45, 45, 45, 255);
+        table[NK_COLOR_CHART_COLOR_HIGHLIGHT] = nk_rgba( 255, 0, 0, 255);
+        table[NK_COLOR_SCROLLBAR] = nk_rgba(180, 180, 180, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR] = nk_rgba(140, 140, 140, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_HOVER] = nk_rgba(150, 150, 150, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_ACTIVE] = nk_rgba(160, 160, 160, 255);
+        table[NK_COLOR_TAB_HEADER] = nk_rgba(180, 180, 180, 255);
+        nk_style_from_table(ctx, table);
+    } else if (theme == COLOR_THEME_RED) {
+        table[NK_COLOR_TEXT] = nk_rgba(190, 190, 190, 255);
+        table[NK_COLOR_WINDOW] = nk_rgba(30, 33, 40, 215);
+        table[NK_COLOR_HEADER] = nk_rgba(181, 45, 69, 220);
+        table[NK_COLOR_BORDER] = nk_rgba(51, 55, 67, 255);
+        table[NK_COLOR_BUTTON] = nk_rgba(181, 45, 69, 255);
+        table[NK_COLOR_BUTTON_HOVER] = nk_rgba(190, 50, 70, 255);
+        table[NK_COLOR_BUTTON_ACTIVE] = nk_rgba(195, 55, 75, 255);
+        table[NK_COLOR_TOGGLE] = nk_rgba(51, 55, 67, 255);
+        table[NK_COLOR_TOGGLE_HOVER] = nk_rgba(45, 60, 60, 255);
+        table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba(181, 45, 69, 255);
+        table[NK_COLOR_SELECT] = nk_rgba(51, 55, 67, 255);
+        table[NK_COLOR_SELECT_ACTIVE] = nk_rgba(181, 45, 69, 255);
+        table[NK_COLOR_SLIDER] = nk_rgba(51, 55, 67, 255);
+        table[NK_COLOR_SLIDER_CURSOR] = nk_rgba(181, 45, 69, 255);
+        table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba(186, 50, 74, 255);
+        table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba(191, 55, 79, 255);
+        table[NK_COLOR_PROPERTY] = nk_rgba(51, 55, 67, 255);
+        table[NK_COLOR_EDIT] = nk_rgba(51, 55, 67, 225);
+        table[NK_COLOR_EDIT_CURSOR] = nk_rgba(190, 190, 190, 255);
+        table[NK_COLOR_COMBO] = nk_rgba(51, 55, 67, 255);
+        table[NK_COLOR_CHART] = nk_rgba(51, 55, 67, 255);
+        table[NK_COLOR_CHART_COLOR] = nk_rgba(170, 40, 60, 255);
+        table[NK_COLOR_CHART_COLOR_HIGHLIGHT] = nk_rgba( 255, 0, 0, 255);
+        table[NK_COLOR_SCROLLBAR] = nk_rgba(30, 33, 40, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR] = nk_rgba(64, 84, 95, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_HOVER] = nk_rgba(70, 90, 100, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_ACTIVE] = nk_rgba(75, 95, 105, 255);
+        table[NK_COLOR_TAB_HEADER] = nk_rgba(181, 45, 69, 220);
+        nk_style_from_table(ctx, table);
+    } else if (theme == COLOR_THEME_BLUE) {
+        table[NK_COLOR_TEXT] = nk_rgba(20, 20, 20, 255);
+        table[NK_COLOR_WINDOW] = nk_rgba(202, 212, 214, 215);
+        table[NK_COLOR_HEADER] = nk_rgba(137, 182, 224, 220);
+        table[NK_COLOR_BORDER] = nk_rgba(140, 159, 173, 255);
+        table[NK_COLOR_BUTTON] = nk_rgba(137, 182, 224, 255);
+        table[NK_COLOR_BUTTON_HOVER] = nk_rgba(142, 187, 229, 255);
+        table[NK_COLOR_BUTTON_ACTIVE] = nk_rgba(147, 192, 234, 255);
+        table[NK_COLOR_TOGGLE] = nk_rgba(177, 210, 210, 255);
+        table[NK_COLOR_TOGGLE_HOVER] = nk_rgba(182, 215, 215, 255);
+        table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba(137, 182, 224, 255);
+        table[NK_COLOR_SELECT] = nk_rgba(177, 210, 210, 255);
+        table[NK_COLOR_SELECT_ACTIVE] = nk_rgba(137, 182, 224, 255);
+        table[NK_COLOR_SLIDER] = nk_rgba(177, 210, 210, 255);
+        table[NK_COLOR_SLIDER_CURSOR] = nk_rgba(137, 182, 224, 245);
+        table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba(142, 188, 229, 255);
+        table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba(147, 193, 234, 255);
+        table[NK_COLOR_PROPERTY] = nk_rgba(210, 210, 210, 255);
+        table[NK_COLOR_EDIT] = nk_rgba(210, 210, 210, 225);
+        table[NK_COLOR_EDIT_CURSOR] = nk_rgba(20, 20, 20, 255);
+        table[NK_COLOR_COMBO] = nk_rgba(210, 210, 210, 255);
+        table[NK_COLOR_CHART] = nk_rgba(210, 210, 210, 255);
+        table[NK_COLOR_CHART_COLOR] = nk_rgba(137, 182, 224, 255);
+        table[NK_COLOR_CHART_COLOR_HIGHLIGHT] = nk_rgba( 255, 0, 0, 255);
+        table[NK_COLOR_SCROLLBAR] = nk_rgba(190, 200, 200, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR] = nk_rgba(64, 84, 95, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_HOVER] = nk_rgba(70, 90, 100, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_ACTIVE] = nk_rgba(75, 95, 105, 255);
+        table[NK_COLOR_TAB_HEADER] = nk_rgba(156, 193, 220, 255);
+        nk_style_from_table(ctx, table);
+    } else if (theme == COLOR_THEME_DARK) {
+        table[NK_COLOR_TEXT] = nk_rgba(210, 210, 210, 255);
+        table[NK_COLOR_WINDOW] = nk_rgba(57, 67, 71, 215);
+        table[NK_COLOR_HEADER] = nk_rgba(51, 51, 56, 220);
+        table[NK_COLOR_BORDER] = nk_rgba(46, 46, 46, 255);
+        table[NK_COLOR_BUTTON] = nk_rgba(48, 83, 111, 255);
+        table[NK_COLOR_BUTTON_HOVER] = nk_rgba(58, 93, 121, 255);
+        table[NK_COLOR_BUTTON_ACTIVE] = nk_rgba(63, 98, 126, 255);
+        table[NK_COLOR_TOGGLE] = nk_rgba(50, 58, 61, 255);
+        table[NK_COLOR_TOGGLE_HOVER] = nk_rgba(45, 53, 56, 255);
+        table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba(48, 83, 111, 255);
+        table[NK_COLOR_SELECT] = nk_rgba(57, 67, 61, 255);
+        table[NK_COLOR_SELECT_ACTIVE] = nk_rgba(48, 83, 111, 255);
+        table[NK_COLOR_SLIDER] = nk_rgba(50, 58, 61, 255);
+        table[NK_COLOR_SLIDER_CURSOR] = nk_rgba(48, 83, 111, 245);
+        table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba(53, 88, 116, 255);
+        table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba(58, 93, 121, 255);
+        table[NK_COLOR_PROPERTY] = nk_rgba(50, 58, 61, 255);
+        table[NK_COLOR_EDIT] = nk_rgba(50, 58, 61, 225);
+        table[NK_COLOR_EDIT_CURSOR] = nk_rgba(210, 210, 210, 255);
+        table[NK_COLOR_COMBO] = nk_rgba(50, 58, 61, 255);
+        table[NK_COLOR_CHART] = nk_rgba(50, 58, 61, 255);
+        table[NK_COLOR_CHART_COLOR] = nk_rgba(48, 83, 111, 255);
+        table[NK_COLOR_CHART_COLOR_HIGHLIGHT] = nk_rgba(255, 0, 0, 255);
+        table[NK_COLOR_SCROLLBAR] = nk_rgba(50, 58, 61, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR] = nk_rgba(48, 83, 111, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_HOVER] = nk_rgba(53, 88, 116, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_ACTIVE] = nk_rgba(58, 93, 121, 255);
+        table[NK_COLOR_TAB_HEADER] = nk_rgba(48, 83, 111, 255);
+        nk_style_from_table(ctx, table);
+    } else {
+        nk_style_default(ctx);
+    }
+}

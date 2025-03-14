@@ -5,7 +5,7 @@
 #include "t3/core.h"
 #include "t3/hal/atomic.h"
 
-#if CAPS(CORE, ATOMIC)
+#if OS_CAPS(CORE_ATOMIC)
 
 
 atomic_op_t *atomic_transient_begin();

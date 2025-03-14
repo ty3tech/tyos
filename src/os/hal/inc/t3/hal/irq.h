@@ -22,6 +22,7 @@ typedef enum {
     IRQ_TYPE_RTC,
     IRQ_TYPE_CLOCK,
     IRQ_TYPE_WATCHDOG,
+    IRQ_TYPE_PROC,
     IRQ_TYPE_PWM,
     IRQ_TYPE_USB,
     IRQ_TYPE_CAN,

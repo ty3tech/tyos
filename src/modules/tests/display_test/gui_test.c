@@ -14,7 +14,7 @@ prop_t *frame_count_prop = &props[2];
 prop_t *elapsed_total_prop = &props[3];
 prop_t *dpf_prop = &props[4];
 
-static gui_scene_t scene;
+static gui_scene_elements_t scene;
 static gui_label_t labels[4];
 static gui_shape_t tiles[4];
 
@@ -23,13 +23,8 @@ round_rect2_t tile_rect = {
     .r = 3,
 };
 
-color_t bg = {
-    .color32 = 0x00000000
-};
-
-color_t fg = {
-    .color32 = 0xffffffff
-};
+color_t bg = COLOR_BLACK;
+color_t fg = GRAYSCALE(255);
 
 char __label_text_buf[32];
 
@@ -79,8 +74,8 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
     // label_params.base.style.y = (nullable_pt1_t){ .value = 4, .has_value = true };
     // label_params.base.style.width = (nullable_dim_t){ .value = 100, .has_value = true };
     // label_params.base.style.height = (nullable_dim_t){ .value = 12, .has_value = true };
-    gui_label_init(&labels[i], &label_params);
-    gui_container_add_child(&tiles[i].base, &labels[i].base);
+    // gui_label_init(&labels[i], &label_params);
+    // gui_container_add_child(&tiles[i].base, &labels[i].base);
 }
 
 void gui_test_init() {
@@ -90,14 +85,15 @@ void gui_test_init() {
     prop_init(elapsed_total_prop, &PROP_CONFIG(.name = "elapsed", .datatype = DATATYPE_STRING, .pvalue = &elapsed_total, .getter = __get_elapsed, .description = "total seconds elapsed"));
     prop_init(dpf_prop, &PROP_CONFIG(.name = "dpf", .datatype = DATATYPE_STRING, .pvalue = &dpf, .getter = __get_dpf, .description = "draws per frame"));
     
-    gui_scene_init(&scene, &canvas, &sys.clk);
+    gui_scene_elements_init(&scene, "gui_test", NULL);
 
     tile_rect.rect.br = (pt2_t){.x = canvas.surface->rect.br.x, .y = TILE_HEIGHT };
 
     shape_params_t shape_params = SHAPE_PARAMS();
-    nullable32_set(&shape_params.base.base.style.bg_color, bg.color32);
+    nullable32_set(&shape_params.base.base.style.bg_color, bg);
     shape_params.base.base.style.padding = spacing_uniform(1);
     shape_params.base.base.style.margin = spacing_vertical(1);
+    nullable16_set(&shape_params.base.base.style.height, TILE_HEIGHT);
     shape_params.base.base.style.border = (gui_border_t){
         .color = fg,
         .placement = BORDER_PLACEMENT_INNER,
@@ -108,17 +104,20 @@ void gui_test_init() {
     dim_t bottom = 0;
     shape_t tile_shape = {
         .type = SHAPE_ROUND_RECT,
-        .data = &tile_rect
+        .data = &tile_rect,
+        .precision = SHAPE_PRECISION_INT16
     };
 
     for (int i = 0; i < 4; i++) {
         __add_tile(i, &shape_params, &tile_shape, &bottom);
     }
+
+    gui_engine_set_scene(&mod.gui, &scene.base.base);
 }
 
 void gui_test_update() {
-    gui_scene_update(&scene);
-    gui_scene_draw(&scene);
+    gui_engine_update(&mod.gui);
+    gui_engine_draw(&mod.gui);
 
     // if (!scene.is_valid) {
     //     gui_scene_update(&scene);

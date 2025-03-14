@@ -11,6 +11,9 @@ endif()
 t3_add_os_reqs(
     CORE_TIME
     CORE_RAND
+    CORE_MATH2DF
+
+    IO_BOARD
     IO_SPI
     IO_I2C
     IO_DMA

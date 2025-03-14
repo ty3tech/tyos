@@ -11,13 +11,16 @@ t3_add_board_specs(BOARD_I2C_COUNT 2)
 t3_add_board_specs(BOARD_CAN_COUNT 0)
 t3_add_board_specs(BOARD_DMA_CTRL_COUNT 1)
 t3_add_board_specs(BOARD_DMA_CH_COUNT 12)
+t3_add_board_specs(BOARD_PWM_COUNT 24)
 t3_add_board_specs(BOARD_IRQ_COUNT 32)
 t3_add_board_specs(BOARD_CPU_COUNT 2)
+t3_add_board_specs(BOARD_CLK_COUNT 2)
+t3_add_board_specs(BOARD_PIO_COUNT 3)
+t3_add_board_specs(BOARD_HSTX_COUNT 1)
 
 
-t3_add_board_specs(
-    PICO_RP2350=1
-)
+t3_add_board_specs(RP2350 1)
+t3_add_board_specs(RP2_CHIPSET "RP2350")
 
 t3_add_available_hw_caps(
     HW_ADC

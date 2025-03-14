@@ -8,10 +8,12 @@
 #include "t3/sys/messages.h"
 #include "t3/io/uart.h"
 #include "t3/gui/canvas.h"
+#include "t3/gui/core.h"
 
 
 typedef struct {
     module_t base;
+    gui_engine_t gui;
 } display_test_module_t;
 
 

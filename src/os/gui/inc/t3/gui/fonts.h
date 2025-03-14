@@ -10,6 +10,11 @@
 
 #if OS_CAPS(GUI_FONTS)
 
+#define DEFAULT_FONT (default_font == NULL ? fonts[0] : default_font)
+// #define DEFAULT_FONT_PTR &DEFAULT_FONT
+// #define DEFAULT_FONT ascii_font
+// #define DEFAULT_FONT_PTR &DEFAULT_FONT
+
 
 struct __font;
 
@@ -37,8 +42,16 @@ typedef struct __font {
         const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size);
     size2_t (*measure_text)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size);
+    dim_t (*get_height)(struct __font *font, font_size_t font_size);
+    font_size_t (*get_font_size)(struct __font *font, dim_t height);
 } font_t;
 
+extern font_t *default_font;
+#ifdef FONT_COUNT
+extern font_t *fonts[FONT_COUNT + 1];
+#else
+extern font_t **fonts;
+#endif
 
 #if OS_CAPS(CORE_EVENTS)
 extern event_t on_default_font_changed;
@@ -46,7 +59,7 @@ extern event_t on_default_font_changed;
 
 __decl_initializer__(fonts);
 
-
+code_t font_register(font_t *font);
 void font_set_default(font_t *font);
 font_t *font_get_default();
 

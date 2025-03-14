@@ -2,7 +2,7 @@
 #include "t3/core/log.h"
 #include "t3/containers/pool.h"
 
-#if CAPS(CORE, ATOMIC)
+#if OS_CAPS(CORE_ATOMIC)
 
 // indicates whether transient atomic ops will be pre-allocated with a mutex, and
 // retain it even after being used. otherwise, transient ops are 'dynamic' and will

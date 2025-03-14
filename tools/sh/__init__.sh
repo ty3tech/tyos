@@ -1,7 +1,7 @@
 #!/bin/bash
 
 if [[ $GTRPAL_INITIALIZED -eq 1 ]]; then
-    warn "GTRPAL is already initialized"
+    echo "WARNING: GTRPAL is already initialized"
 fi
 
 sleep .1
@@ -68,7 +68,7 @@ envar T3_PORT_DIR "$GTRPAL_DIR/src/ports/$T3_PORT"
 
 # source_port_file init
 
-venv_activate
+venv_activate "$GTRPAL_DIR/.venv"
 
 GTRPAL_INITIALIZED=1
 export GTRPAL_INITIALIZED

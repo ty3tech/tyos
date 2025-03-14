@@ -83,6 +83,13 @@ if (NOT ${T3_ADD_EXE_BEFORE_PORT})
     __t3_add_exe()
 endif()
 
+global_read(comp_flags T3_COMP_FLAGS)
+global_read(link_flags T3_LINK_FLAGS)
+log("adding comp_flags: ${comp_flags}")
+add_compile_options(${comp_flags})
+log("adding link_flags: ${link_flags}")
+add_link_options(${link_flags})
+
 t3_configure_all()
 
 log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/t3_config_generated.h")

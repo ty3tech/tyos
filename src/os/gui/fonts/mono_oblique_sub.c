@@ -81,14 +81,14 @@ font_t mono_oblique_12pt_sub_font = {
     .draw_char = gfx_font_draw_char,
     .draw_text = gfx_font_draw_text,
     .measure_text = gfx_font_measure_text,
+    .get_height = gfx_font_get_height,
+    .get_font_size = gfx_font_get_size,
     .impl = (void *)&__mono_oblique_12pt_sub
 };
 // Approx. 527 bytes
 
 __initializer__(mono_oblique_sub_font,
-    if (font_get_default() == NULL) {
-        font_set_default(&mono_oblique_12pt_sub_font);
-    }
+    font_register(&mono_oblique_12pt_sub_font);
 )
 
 

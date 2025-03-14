@@ -92,20 +92,26 @@ typedef nullable_int16_t nullable_pt1_t;
 typedef nullable_int16_t nullable_dim_t;
 
 typedef struct {
-    nullable_pt1_t x;
-    nullable_pt1_t y;
+    bool has_value;
+    pt1_t x;
+    pt1_t y;
 } nullable_pt2_t;
 
 typedef struct {
-    nullable_dim_t x;
-    nullable_dim_t y;
+    bool has_value;
+    dim_t x;
+    dim_t y;
 } nullable_size2_t;
 
 typedef struct {
-    nullable_pt2_t pos;
-    nullable_size2_t size;
-    anchor_t anchor;
+    bool has_value;
+    bounds2_t bounds;
 } nullable_bounds2_t;
+
+typedef struct {
+    bool has_value;
+    rect2_t rect;
+} nullable_rect2_t;
 
 pt2_t pt2(pt1_t x, pt1_t y);
 bool pt2_eq(pt2_t a, pt2_t b);

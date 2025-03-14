@@ -651,7 +651,7 @@ static void __exec_timed_funcs(frame_t frame) {
 
     while (tf != NULL) {
         if (tf->target_ticks > 0 && tf->target_ticks <= sys.clk.ticks) {
-            debug("executing timed_func %u", tf->id);
+            // debug("executing timed_func %u", tf->id);
             __exec_func = tf;
             timed_func_handler_t func = __exec_func->func;
             void *state = __exec_func->state;

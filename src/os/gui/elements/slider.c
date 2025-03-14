@@ -3,6 +3,7 @@
 #include "t3/math2df.h"
 
 
+#if GUI_MODE_DEFAULT == GUI_MODE_RETAINED
 #if OS_CAPS(GUI_ELEMENTS_SLIDER)
 
 #define SLIDER_WIDTH 50
@@ -101,15 +102,15 @@ static void __gui_slider_draw(gui_element_t *elem) {
         error(CODE_NULL_REF, "__gui_slider_draw: elem->scene is NULL");
         return;
     }
-    if (elem->scene->canvas == NULL) {
+    if (elem->scene->base.engine->canvas == NULL) {
         error(CODE_NULL_REF, "__gui_slider_draw: canvas is NULL");
         return;
     }
 
     if (self->is_vertical) {
-        __gui_slider_draw_vertical(self, elem, &elem->bounds.inner, elem->scene->canvas, elem->scene->theme);
+        __gui_slider_draw_vertical(self, elem, &elem->bounds.inner, elem->scene->base.engine->canvas, elem->scene->base.theme);
     } else {
-        __gui_slider_draw_horizontal(self, elem, &elem->bounds.inner, elem->scene->canvas, elem->scene->theme);
+        __gui_slider_draw_horizontal(self, elem, &elem->bounds.inner, elem->scene->base.engine->canvas, elem->scene->base.theme);
     }
 }
 
@@ -239,4 +240,5 @@ code_t gui_slider_init(gui_slider_t *self, slider_params_t *config) {
 }
 
 
+#endif
 #endif
