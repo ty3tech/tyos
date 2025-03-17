@@ -9,8 +9,10 @@
 #include "t3/gui/immediate.h"
 
 
+#if OS_CAPS(GUI_NUKLEAR)
 #if CFG(GUI_MODE) == GUI_MODE_IMMEDIATE
 
+#include "nuklear/nuklear_internal.h"
 #include "t3/gui/nuklear/__nuklear_overrides.h"
 #include "t3/gui/nuklear/__nuklear_inc.h"
 
@@ -48,4 +50,5 @@ code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface,
 
 void nuklear_set_theme(struct nk_context *ctx, color_theme_t theme);
 
+#endif
 #endif

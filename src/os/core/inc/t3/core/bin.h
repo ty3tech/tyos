@@ -44,6 +44,11 @@ typedef struct {
     data_direction_t direction;
 } bin_writer_t;
 
+typedef enum {
+    RING_BUFFER_DIR_READ,
+    RING_BUFFER_DIR_WRITE,
+} ring_buffer_dir_t;
+
 typedef struct {
     bin_writer_t writer;
     bin_reader_t reader;
@@ -170,3 +175,4 @@ code_t ring_buffer_write(ring_buffer_t *self, void *pvalue, len_t len);
 code_t ring_buffer_write_byte(ring_buffer_t *self, void *value);
 len_t ring_buffer_read(ring_buffer_t *self, void *pvalue, len_t len);
 code_t ring_buffer_read_byte(ring_buffer_t *self, void *pvalue);
+len_t ring_buffer_get_len(ring_buffer_t *self, ring_buffer_dir_t dir);

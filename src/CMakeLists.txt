@@ -13,7 +13,6 @@ t3_add_defs(${hal_board_upper})
 
 t3_add_subdirectory(common)
 t3_add_subdirectory(lib)
-t3_add_subdirectory(os)
 # t3_add_subdirectory(modules)
 
 
@@ -44,6 +43,8 @@ endforeach()
 t3_register_common_scope_vars(REGISTERED_MODULES_COUNT)
 # LOAD MODULES
 
+
+t3_add_subdirectory(os)
 
 # # if we're building a single binary, create the executable target before 
 # # importing the port and toolchain
@@ -84,11 +85,20 @@ if (NOT ${T3_ADD_EXE_BEFORE_PORT})
 endif()
 
 global_read(comp_flags T3_COMP_FLAGS)
+foreach (comp_flag ${comp_flags})
+    log("adding comp_flag: ${comp_flag}")    
+    # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${comp_flag}")
+    add_compile_options(${comp_flag})
+endforeach ()
+# add_compile_options(${comp_flags})
+
 global_read(link_flags T3_LINK_FLAGS)
-log("adding comp_flags: ${comp_flags}")
-add_compile_options(${comp_flags})
-log("adding link_flags: ${link_flags}")
-add_link_options(${link_flags})
+foreach (link_flag ${link_flags})
+    log("adding link_flag: ${link_flag}")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${link_flag}")
+    add_link_options(${link_flag})
+endforeach()
+# add_link_options(${link_flags})
 
 t3_configure_all()
 

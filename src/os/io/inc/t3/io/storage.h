@@ -37,14 +37,19 @@ typedef struct {
 
 
 code_t storage_block_init(storage_block_t *self, ptr_t block_start, size_t block_size, storage_device_t *device);
-len_t storage_block_read(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t read_len);
-len_t storage_block_write(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len);
-len_t storage_block_write_pattern(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len);
+len_t storage_block_read(storage_block_t *self, ptr_t dst_addr, len_t block_offset, len_t read_len);
+len_t storage_block_read_from(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t read_len);
+len_t storage_block_write(storage_block_t *self, len_t block_offset, ptr_t src_addr, len_t write_len);
+len_t storage_block_write_at(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len);
+len_t storage_block_write_pattern(storage_block_t *self, len_t block_offset, ptr_t src_addr, len_t write_len, len_t pattern_len);
+len_t storage_block_write_pattern_at(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len);
 len_t storage_block_set(storage_block_t *self, ptr_t dst_addr, len_t write_len, char c);
+len_t storage_block_erase(storage_block_t *self);
 
 code_t storage_device_init(storage_device_t *self, storage_device_type_t device_type, storage_block_t *blocks,
-    mlen_t block_count, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions);
+    mlen_t block_count, len_t block_size, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions);
 len_t storage_device_get_size(storage_device_t *self);
+code_t storage_device_get_block(storage_device_t *self, ptr_t block_addr, len_t block_offset, storage_block_t **out_block);
 code_t storage_device_get_block_at(storage_device_t *self, ptr_t addr, storage_block_t **out_block);
 code_t storage_device_get_block_from(storage_device_t *self, len_t offset, storage_block_t **out_block, ptr_t *out_block_addr);
 

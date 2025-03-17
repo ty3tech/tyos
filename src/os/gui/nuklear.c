@@ -8,8 +8,9 @@
 #include "t3/gui/theme.h"
 #include "t3/gui/immediate.h"
 #include "t3/gui/nuklear.h"
-#include "nuklear/nuklear_internal.h"
 
+
+#if OS_CAPS(GUI_NUKLEAR)
 
 #define NUKLEAR_DRAW_DEBUG 0
 
@@ -588,3 +589,5 @@ void nuklear_set_theme(struct nk_context *ctx, color_theme_t theme) {
         nk_style_default(ctx);
     }
 }
+
+#endif

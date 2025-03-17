@@ -7,6 +7,7 @@
 
 
 
+#if OS_CAPS(GUI_CORE)
 #if CFG(GUI_MODE) == GUI_MODE_RETAINED
 
 typedef struct __gui_scene_retained gui_scene_retained_t;
@@ -35,4 +36,5 @@ code_t gui_scene_retained_init(gui_scene_retained_t *self, gui_interface_retaine
     gui_scene_handler_t on_scene_dispose);
 
 
+#endif
 #endif

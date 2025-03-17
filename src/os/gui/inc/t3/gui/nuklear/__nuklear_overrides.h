@@ -4,6 +4,9 @@
 #include "t3/core/mem.h"
 
 
+#if OS_CAPS(GUI_NUKLEAR)
+
+
 #ifdef NK_IMPLEMENTATION
 #undef NK_IMPLEMENTATION
 #endif
@@ -50,4 +53,6 @@ char *nk_dtoa(char *s, double n);
 #ifndef NK_ATAN2
 // float nk_atan2(float y, float x);
 #define NK_ATAN2 atan2
+#endif
+
 #endif

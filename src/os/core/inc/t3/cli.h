@@ -154,6 +154,8 @@ typedef struct {
     bool auto_flush;
 } cli_writer_init_args_t;
 
+
+
 #define CLI_WRITER_INIT_ARGS() ((cli_writer_init_args_t){ 128, true, true, true })
 
 

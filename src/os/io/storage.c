@@ -33,41 +33,62 @@ code_t storage_block_init(storage_block_t *self, ptr_t block_start, size_t block
     self->device = device;
 }
 
-len_t storage_block_read(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t read_len) {
-    __VALIDATE_STORAGE_DEVICE(self, write, WRITE)
+
+
+len_t storage_block_read_from(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t read_len) {
+    __VALIDATE_STORAGE_DEVICE(self, read, READ)
     return self->device->interface.write(&self->device->interface, dst_addr, src_addr, read_len);
 }
 
-len_t storage_block_write(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len) {
-    __VALIDATE_STORAGE_DEVICE(self, read, READ)
+len_t storage_block_read(storage_block_t *self, ptr_t dst_addr, len_t block_offset, len_t read_len) {
+    return storage_block_read_from(self, dst_addr, self->start_addr + block_offset, read_len);
+}
+
+len_t storage_block_write_at(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len) {
+    __VALIDATE_STORAGE_DEVICE(self, write, WRITE)
     return self->device->interface.write(&self->device->interface, dst_addr, src_addr, write_len);
 }
 
-len_t storage_block_write_pattern(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len) {
+len_t storage_block_write(storage_block_t *self, len_t block_offset, ptr_t src_addr, len_t write_len) {
+    return storage_block_write_at(self, self->start_addr + block_offset, src_addr, write_len);
+}
+
+len_t storage_block_write_pattern_at(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len) {
+    __VALIDATE_STORAGE_DEVICE(self, write, WRITE)
     divmodu32_result_t divmod = divmodu32(write_len, pattern_len);
     len_t written = 0;
 
     for (len_t i = 0; i < divmod.quotient; i++) {
-        written += storage_block_write(self, dst_addr + written, src_addr, pattern_len);
+        written += storage_block_write_at(self, dst_addr + written, src_addr, pattern_len);
     }
 
     if (divmod.remainder > 0) {
-        written += storage_block_write(self, dst_addr + written, src_addr, divmod.remainder);
+        written += storage_block_write_at(self, dst_addr + written, src_addr, divmod.remainder);
     }
     return written;
 }
 
+len_t storage_block_write_pattern(storage_block_t *self, len_t block_offset, ptr_t src_addr, len_t write_len, len_t pattern_len) {
+    return storage_block_write_pattern_at(self, self->start_addr + block_offset, src_addr, write_len, pattern_len);
+}
+
 len_t storage_block_set(storage_block_t *self, ptr_t dst_addr, len_t write_len, char c) {
-    return storage_block_write_pattern(self, dst_addr, &c, write_len, 1);
+    __VALIDATE_STORAGE_DEVICE(self, write, WRITE)
+    return storage_block_write_pattern_at(self, dst_addr, &c, write_len, 1);
+}
+
+len_t storage_block_erase(storage_block_t *self) {
+    return self->device->interface.erase(&self->device->interface, self->start_addr, self->size);
 }
 
 code_t storage_device_init(storage_device_t *self, storage_device_type_t device_type, storage_block_t *blocks,
-    mlen_t block_count, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions) {
+    mlen_t block_count, len_t block_size, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions) {
     validate(self != NULL);
 
     self->impl = NULL;
     self->blocks = blocks;
     self->block_count = block_count;
+    self->block_size = block_size;
     self->sector_size = sector_size;
     self->page_size = page_size;
     self->word_size = word_size;
@@ -90,6 +111,21 @@ len_t storage_device_get_size(storage_device_t *self) {
         error(CODE_INVALID_STATE, "storage_device_get_size: calculated size %i does not match expected size %i", size1, size2);
     }
     return size1;
+}
+
+code_t storage_device_get_block(storage_device_t *self, ptr_t block_addr, len_t block_offset, storage_block_t **out_block) {
+    for (int i = 0; i < self->block_count; i++) {
+        if (block_addr == self->blocks[i].start_addr) {
+            if (self->blocks[i].size < block_offset) {
+                if (out_block != NULL) {
+                    *out_block = &self->blocks[i];
+                    return CODE_SUCCESS;
+                }
+            } else {
+                return error(CODE_OUT_OF_BOUNDS, "storage_device_get_block: block offset %i is out of bounds for block %i starting at addr %p", block_offset, i, block_addr);
+            }
+        }
+    }
 }
 
 code_t storage_device_get_block_at(storage_device_t *self, ptr_t addr, storage_block_t **out_block) {
@@ -247,7 +283,7 @@ static len_t __storage_stream_read(stream_t *stream, ptr_t dst_addr, len_t read_
         return 0;
     }
 
-    return storage_block_read(block, dst_addr, stream->output, read_len);
+    return storage_block_read_from(block, dst_addr, stream->output, read_len);
 }
 
 static code_t __storage_stream_write(stream_t *stream, ptr_t src_addr, len_t write_len) {
@@ -264,7 +300,7 @@ static code_t __storage_stream_write(stream_t *stream, ptr_t src_addr, len_t wri
         return 0;
     }
 
-    len_t written = storage_block_write(block, stream->input, src_addr, write_len);
+    len_t written = storage_block_write_at(block, stream->input, src_addr, write_len);
     if (written == write_len) {
         stream->input += written;
         return CODE_SUCCESS;
@@ -321,7 +357,7 @@ code_t storage_device_stream_init(storage_device_t *storage, storage_stream_t *s
     store_stream->stream_len = stream_len;
     
     stream_t *stream = &store_stream->base;
-    stream_init(stream);
+    stream_init(stream, NULL);
     stream->impl = storage;
     stream->can_read = __storage_stream_can_read;
     stream->can_write = __storage_stream_can_write;

@@ -1036,7 +1036,14 @@ len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
 }
 
 code_t bin_read_byte_into(bin_reader_t *self, void *out) {
-    return bin_read_into(self, out, 1);
+    len_t read = bin_read_into(self, out, 1);
+    if (read == 1) {
+        return CODE_SUCCESS;
+    } else if (read < 1) {
+        return CODE_INSUFFICIENT_DATA;
+    } else {
+        return CODE_OVERFLOW;
+    }
 }
 
 void bin_reader_dispose(void *impl) {
@@ -1748,7 +1755,7 @@ code_t bin_stream_change_buffers(stream_t *stream, ibuf_t *read_or_shared_buf, i
 }
 
 void bin_stream_init_from_readers(stream_t *stream, bin_reader_t *reader, bin_writer_t *writer, databounds_behavior_t bounds_behavior) {
-    stream_init(stream);
+    stream_init(stream, NULL);
     stream->input = reader;
     stream->output = writer;
     stream->read_byte = __bin_stream_read_byte;
@@ -1971,5 +1978,15 @@ code_t ring_buffer_read_byte(ring_buffer_t *self, void *pvalue) {
         return result;
     } else {
         return CODE_NO_DATA;
+    }
+}
+
+len_t ring_buffer_get_len(ring_buffer_t *self, ring_buffer_dir_t dir) {
+    if (dir == RING_BUFFER_DIR_READ) {
+        return self->reader.len;
+    } else if (dir == RING_BUFFER_DIR_WRITE) {
+        return self->writer.len;
+    } else {
+        return error(CODE_INVALID_ARGS, "ring_buffer_get_len: invalid dir %i", dir);
     }
 }

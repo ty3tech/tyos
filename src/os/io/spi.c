@@ -58,7 +58,7 @@ static void __spi_reset(spi_bus_t *self) {
     self->irq = NULL;
     self->inst_num = IO_SPI_NO_INSTANCE;
     self->actual_baudrate = 0;
-    stream_init(&self->stream);
+    stream_init(&self->stream, NULL);
     self->stream.impl = self;
     self->stream.cfg.caps = STREAM_CAPS_WRITE | STREAM_CAPS_READ;
 }

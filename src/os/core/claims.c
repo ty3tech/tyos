@@ -1,8 +1,11 @@
 #include "t3/hal/claims.h"
+#include "t3/math.h"
+#include "t3/core/mem.h"
 
 
 
 //**** HW_CLAIM FUNCTIONS ****//
+
 
 bool hw_claims_try(hw_claims_t *self, inst_num_t inst_num, bool claim) {
     if (claim && hw_claims_is_claimed(self, inst_num)) {
@@ -10,7 +13,10 @@ bool hw_claims_try(hw_claims_t *self, inst_num_t inst_num, bool claim) {
     } else if (!claim && hw_claims_is_available(self, inst_num)) {
         return false;
     } else {
-        set_flags(self->mask, 1 << inst_num, claim);
+        divmodu32_result_t divmod = divmodu32(inst_num, 8);
+        byte_t *mask = self->mask + divmod.quotient;
+
+        set_flags(*mask, 1 << inst_num, claim);
         return true;
     }
 }
@@ -21,7 +27,13 @@ void hw_claims_reset(hw_claims_t *self) {
     self->min_allowed = 0;
 }
 
-void hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_allowed) {
+code_t hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_allowed) {
+    len_t max_bits = sizeof(self->mask) * BITS_PER_BYTE;
+    validatecsf(max_allowed <= max_bits, CODE_INVALID_ARGS, "max_allowed: %d is greater than the bit length of the claims mask: %d. try using a higher precision mask.", max_allowed, max_bits);
+
+    divmodu32_result_t divmod = divmodu32(max_allowed, 8);
+    self->mask = mem->alloc0(divmod.quotient + (divmod.remainder > 0 ? 1 : 0));
+    
     hw_claims_reset(self);
     self->min_allowed = min_allowed;
     self->max_allowed = max_allowed;
@@ -50,11 +62,17 @@ code_t hw_claims_request(hw_claims_t *self, inst_num_t inst_num) {
 }
 
 bool hw_claims_is_claimed(hw_claims_t *self, inst_num_t inst_num) {
-    return (self->mask & (1 << inst_num)) != 0;
+    divmodu32_result_t divmod = divmodu32(inst_num, 8);
+    byte_t *mask = self->mask + divmod.quotient;
+    return has_flags(*mask, 1 << divmod.remainder);
+    // set_flags(mask, 1 << divmod.remainder, )
+    
+    // return (self->mask & (1 << inst_num)) != 0;
 }
 
 bool hw_claims_is_available(hw_claims_t *self, inst_num_t inst_num) {
-    return (self->mask & (1 << inst_num)) == 0;
+    return !hw_claims_is_claimed(self, inst_num);
+    // return (self->mask & (1 << inst_num)) == 0;
 }
 
 inst_num_t hw_claims_find_available(hw_claims_t *self) {
@@ -106,4 +124,14 @@ void hw_claims_print(hw_claims_t *self, bool claimed, bool available) {
             }
         }
     }
+}
+
+void hw_claims_dispose(hw_claims_t *self) {
+    if (self->mask != NULL) {
+        mem->free(self->mask);
+        self->mask = NULL;
+    }
+    self->mask_size = HW_CLAIMS_MASK_SIZE_0;
+    self->max_allowed = 0;
+    self->min_allowed = 0;
 }

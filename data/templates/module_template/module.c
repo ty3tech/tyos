@@ -19,7 +19,7 @@ static code_t __module_load() {
 
 template_module_t template_mod = { 
     .base = { 
-        debug_name_init("template_module")
+        debug_name_init("template_module"),
         .id = TEMPLATE_MODULE_ID, 
         .load = __module_load,
         .requirements = (module_requirement_t[]) {
@@ -34,6 +34,6 @@ template_module_t template_mod = {
 // using environment config, otherwise it will be registered twice!
 __attribute__((constructor)) static void __register_module() {
     module_register((module_reg_t){
-        .module = &template_module_t.base,
+        .module = &template_mod.base,
     });
 }

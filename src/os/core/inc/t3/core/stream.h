@@ -33,7 +33,8 @@ code_t npf_begin_stream(npf_bufputc_ctx_t *bufputc_ctx, npf_cnt_putc_ctx_t *pc_c
 
 
 
-void stream_init(stream_t *stream);
+void stream_init(stream_t *self, stream_config_t *cfg);
+void stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_supported_events);
 code_t stream_write(stream_t *stream, void *pdata, len_t size);
 vlen_t stream_remaining(stream_t *stream, stream_channel_t channel);
 code_t stream_write_char(stream_t *stream, char c);

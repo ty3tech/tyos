@@ -3,6 +3,10 @@
 #include "t3/sys/os.h"
 #include "t3/core/log.h"
 
+
+
+#if OS_CAPS(IO_GPIO)
+
 static bool __io_dir_convert(io_dir_t io_dir) {
     return io_dir == IO_DIR_OUT;
 }
@@ -336,5 +340,7 @@ code_t rp2_gpio_irq_enable(pin_number_t pin_num, irq_flags_tr irq_flags, bool en
         enabled ? __gpio_irq_handler : NULL);
     return CODE_HANDLED;
 }
+
+#endif
 
 #endif

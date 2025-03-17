@@ -173,10 +173,15 @@ void stream_config_init(stream_config_t *cfg) {
     cfg->write_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
     cfg->read_direction = DATA_DIRECTION_FORWARD;
     cfg->write_direction = DATA_DIRECTION_FORWARD;
+    cfg->polarity = STREAM_POLARITY_RX_READ_TX_WRITE;
 }
 
-__attribute__((weak)) void stream_init(stream_t *self) {
-    stream_config_init(&self->cfg);
+__attribute__((weak)) void stream_init(stream_t *self, stream_config_t *cfg) {
+    if (cfg != NULL) {
+        self->cfg = *cfg;
+    } else {
+        stream_config_init(&self->cfg);
+    }
     self->input = NULL;
     self->output = NULL;
     self->can_read = __stream_can_read;
@@ -198,25 +203,94 @@ __attribute__((weak)) void stream_init(stream_t *self) {
     self->flush = NULL;
     self->dispose = __stream_dispose;
 #if OS_CAPS(CORE_EVENTS)
-    event_manager_init(&self->events, HASHTABLE_KEY_INT);
+    event_manager_config_t em_cfg = EVENT_MANAGER_CONFIG();
+    em_cfg.auto_create_events = true;
+    em_cfg.event_id_type = HASHTABLE_KEY_PTR;
+    event_manager_init(&self->events, &em_cfg);
 #endif
 }
 
+void stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_supported_events) {
+    if (self == NULL) {
+        return;
+    }
+
+    if (update_supported_events && self->events.supported_events.count > 0) {
+        arraylist_clear(&self->events.supported_events, false);
+    }
+    if (update_caps) {
+        clear_flags(self->cfg.caps, STREAM_CAPS_READ | STREAM_CAPS_WRITE | STREAM_CAPS_SEEK | STREAM_CAPS_FLUSH);
+    }
+    
+    if (self->can_read != NULL && self->can_read(self)) {
+        if (update_caps) {
+            set_flags(self->cfg.caps, STREAM_CAPS_READ, true);
+        }
+        if (update_supported_events) {
+            event_manager_add_supported_event(&self->events, &STREAM_EVENT_READ);
+            if (self->cfg.polarity == STREAM_POLARITY_RX_READ_TX_WRITE) {
+                event_manager_add_supported_event(&self->events, &STREAM_EVENT_RX);
+            } else {
+                event_manager_add_supported_event(&self->events, &STREAM_EVENT_TX);
+            }
+        }
+    }
+    if (self->can_write != NULL && self->can_write(self)) {
+        if (update_caps) {
+            set_flags(self->cfg.caps, STREAM_CAPS_WRITE, true);
+        }
+        if (update_supported_events) {
+            event_manager_add_supported_event(&self->events, &STREAM_EVENT_WRITE);
+            if (self->cfg.polarity == STREAM_POLARITY_RX_READ_TX_WRITE) {
+                event_manager_add_supported_event(&self->events, &STREAM_EVENT_TX);
+            } else {
+                event_manager_add_supported_event(&self->events, &STREAM_EVENT_RX);
+            }
+        }
+    }
+    if (self->can_seek != NULL && self->can_seek(self, STREAM_CHANNEL_ANY)) {
+        if (update_caps) {
+            set_flags(self->cfg.caps, STREAM_CAPS_SEEK, true);
+        }
+        if (update_supported_events) {
+            event_manager_add_supported_event(&self->events, &STREAM_EVENT_SEEK);
+        }
+    }
+    if (self->can_flush != NULL && self->can_flush(self)) {
+        if (update_caps) {
+            set_flags(self->cfg.caps, STREAM_CAPS_FLUSH, true);
+        }
+        if (update_supported_events) {
+            event_manager_add_supported_event(&self->events, &STREAM_EVENT_END_OF_STREAM);
+        }
+    }
+
+    if (update_supported_events) {
+        event_manager_add_supported_event(&self->events, &STREAM_EVENT_ERROR);
+    }
+    if (update_caps) {
+        set_flags(self->cfg.caps, STREAM_CAPS_DISPOSE, true);
+    }
+}
 
 /// @brief Overridable function to write_byte a sequence of bytes to a stream
 /// @return Number of bytes written, or negative error code
 WEAK code_t stream_write(stream_t *stream, void *pdata, len_t size) {
-    code_t ret = 0;
-    int written = 0;
-    for (unsigned int i = 0; i < size; i++) {
-        ret = stream->write_byte(stream, pdata + i);
-        if (ret != CODE_SUCCESS) {
-            return ret;
-        } else {
-            written += ret;
+    if (stream->write != NULL) {
+        return stream->write(stream, pdata, size);
+    } else {
+        code_t ret = 0;
+        int written = 0;
+        for (unsigned int i = 0; i < size; i++) {
+            ret = stream->write_byte(stream, pdata + i);
+            if (ret != CODE_SUCCESS) {
+                return ret;
+            } else {
+                written += ret;
+            }
         }
+        return ret;
     }
-    return ret;
 }
 
 WEAK vlen_t stream_remaining(stream_t *stream, stream_channel_t channel) {
@@ -228,7 +302,11 @@ WEAK vlen_t stream_remaining(stream_t *stream, stream_channel_t channel) {
 }
 
 WEAK code_t stream_write_char(stream_t *stream, char c) {
-    return stream->write_byte(stream, &c);
+    if (stream->write_byte != NULL) {
+        return stream->write_byte(stream, &c);
+    } else {
+        return stream_write(stream, &c, 1);
+    }
 }
 
 // TODO: should these return something more useful like the number of bytes written?
@@ -330,17 +408,21 @@ code_t stream_write_strv(stream_t *stream, bool terminate, const char *str, va_l
 /// @brief Overridable function to read_byte a single byte from a stream
 /// @return Number of bytes read, or negative error code
 WEAK len_t stream_read(stream_t *stream, void *pdata, len_t size) {
-    code_t result = CODE_SUCCESS;
-    len_t read = 0;
-    for (len_t i = 0; i < size; i++) {
-        result = stream->read_byte(stream, pdata + i);
-        if (result == CODE_SUCCESS) {
-            read++;
-        } else {
-            break;
+    if (stream->read != NULL) {
+        return stream->read(stream, pdata, size);
+    } else {
+        code_t result = CODE_SUCCESS;
+        len_t read = 0;
+        for (len_t i = 0; i < size; i++) {
+            result = stream->read_byte(stream, pdata + i);
+            if (result == CODE_SUCCESS) {
+                read++;
+            } else {
+                break;
+            }
         }
+        return read;
     }
-    return read;
 }
 
 code_t stream_fill_chunk_at(stream_t *stream, char c, len_t pos, len_t size) {

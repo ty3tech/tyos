@@ -6,6 +6,8 @@
 #include "t3/gui/fonts.h"
 
 
+#if OS_CAPS(GUI_THEME)
+
 typedef enum {
     COLOR_THEME_BLACK, 
     COLOR_THEME_WHITE, 
@@ -62,3 +64,5 @@ typedef struct __gui_color_theme {
     .sliders = SLIDER_COLOR_THEME(DARK)
 #define GUI_COLOR_THEME(_name, ...) CONFIG(gui_color_theme_t, GUI_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
 #define GUI_COLOR_THEME_DEFAULT(...) GUI_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
+
+#endif

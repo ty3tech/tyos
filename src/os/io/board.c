@@ -81,7 +81,14 @@ code_t board_init(board_t *self, bool init_gpio) {
             cpu->proc = NULL;
         }
     }
-
+#if OS_CAPS(IO_IRQ)
+    debug("  BOARD_IRQ_COUNT: %i", BOARD_IRQ_COUNT);
+    self->irq_cnt = BOARD_IRQ_COUNT;
+    for (i = 0; i < BOARD_IRQ_COUNT; i++) {
+        irq_t *irq = &self->irq[i];
+        irq_init(irq, i);
+    }
+#endif
 #if OS_CAPS(IO_GPIO)
     self->io_pin_cnt = BOARD_PIN_COUNT;
     // TODO: create gpio_controller struct to hold higher level state
@@ -148,9 +155,12 @@ code_t board_init(board_t *self, bool init_gpio) {
     self->uart_cnt = BOARD_UART_COUNT;
     for (i = 0; i < BOARD_UART_COUNT; i++) {
         uart_t *uart = &self->uart[i];
-        uart_reset(uart, i);
+        uart_init_inst(uart, i);
         uart->board = self;
         uart->inst_num = i;
+#if OS_CAPS(IO_IRQ)
+        uart->irq = board_get_irq_type(self, IRQ_TYPE_UART, i);
+#endif
     }
 #endif
 #if OS_CAPS(IO_DMA)
@@ -167,14 +177,7 @@ code_t board_init(board_t *self, bool init_gpio) {
         dma->ctrl = &self->dma;
     }
 #endif
-#if OS_CAPS(IO_IRQ)
-    debug("  BOARD_IRQ_COUNT: %i", BOARD_IRQ_COUNT);
-    self->irq_cnt = BOARD_IRQ_COUNT;
-    for (i = 0; i < BOARD_IRQ_COUNT; i++) {
-        irq_t *irq = &self->irq[i];
-        irq_init(irq, i);
-    }
-#endif
+
 #if OS_CAPS(IO_STORAGE)
 #ifdef BOARD_STORAGE_DEVICE_COUNT
     self->storage_device_count = BOARD_STORAGE_DEVICE_COUNT;

@@ -111,6 +111,8 @@ os:
             - OS_IO_ADC
         - DAC
         - DMA
+        - FS:
+            - OS_IO_STORAGE
         - GPIO
         - I2C
         - IRQ
@@ -127,7 +129,8 @@ os:
             - OS_IO_GPIO
         - SPI
         - STORAGE
-        - UART
+        - UART:
+            - OS_IO_GPIO
     audio:
         - CORE:
             - OS_CORE_TIME
@@ -167,10 +170,12 @@ os:
             - OS_GUI_DRAWING
         - COLOR:
             - OS_CORE_MATH2D
+        - CORE
         - DRAWING:
             - OS_CORE_MATH2D
             - OS_GUI_COLOR
         - ELEMENTS:
+            - OS_GUI_CORE
             - OS_CORE_MATH2DF
             - OS_CORE_EVENTS
             - OS_CORE_HASHTABLE
@@ -178,13 +183,19 @@ os:
             - OS_CORE_PROPS
             - OS_GUI_DRAWING
             - OS_GUI_FONTS
+        - ELEMENTS_SLIDER:
+            - OS_GUI_ELEMENTS
         - FONTS:
             - OS_GUI_DRAWING
         - GFX_FONTS:
             - OS_GUI_FONTS
         - MENU
-        - ELEMENTS_SLIDER:
-            - OS_GUI_ELEMENTS
+        - NUKLEAR:
+            - OS_GUI_CORE
+            - OS_GUI_DRAWING
+            - OS_GUI_FONTS
+        - THEME:
+            - OS_GUI_COLOR
     net:
         - IP
         - TCP:

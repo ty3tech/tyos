@@ -4,18 +4,34 @@
 #include "t3/hal/core.h"
 
 
-typedef unsigned int claims_mask_t;
+typedef uint16_t claims_mask16_t;
+typedef uint32_t claims_mask_t;
+typedef uint64_t claims_mask64_t;
+
+typedef enum {
+    HW_CLAIMS_MASK_SIZE_0,
+    HW_CLAIMS_MASK_SIZE_16,
+    HW_CLAIMS_MASK_SIZE_32,
+    HW_CLAIMS_MASK_SIZE_64,
+    HW_CLAIMS_MASK_SIZE_128,
+} hw_claims_mask_size_t;
 
 typedef struct {
-    claims_mask_t mask;
+    void *mask;
+    hw_claims_mask_size_t mask_size;
     // TODO: void *claimants;
     inst_num_t min_allowed;
     inst_num_t max_allowed;
 } hw_claims_t;
 
+// typedef struct {
+//     hw_claims_t base;
+//     claims_mask64_t mask;
+// } hw_claims64_t;
 
 
-void hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_allowed);
+
+code_t hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_allowed);
 void hw_claims_reset(hw_claims_t *self);
 bool hw_claims_try(hw_claims_t *self, inst_num_t inst_num, bool claim);
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out);
@@ -27,3 +43,4 @@ len_t hw_claims_consumed_count(hw_claims_t *claims);
 void hw_claims_print(hw_claims_t *claims, bool claimed, bool available);
 bool hw_claims_is_claimed(hw_claims_t *self, inst_num_t inst_num);
 bool hw_claims_is_available(hw_claims_t *self, inst_num_t inst_num);
+void hw_claims_dispose(hw_claims_t *self);

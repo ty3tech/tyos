@@ -150,4 +150,14 @@ function(rp2_build_exe target)
     endsection()
 endfunction()
 
+
+# TODO: add support for compiler/linker flags
+# warning: FP registers might be clobbered despite 'interrupt' attribute: compile with '-mgeneral-regs-only'
+# -mgeneral-regs-only
+t3_get_board_spec(RP2350 is_2350)
+if (${is_2350})
+    t3_add_compiler_flags("-mgeneral-regs-only")
+endif()
+
+
 endsection()

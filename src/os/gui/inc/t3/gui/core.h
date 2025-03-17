@@ -6,6 +6,9 @@
 #include "t3/gui/theme.h"
 
 
+
+#if OS_CAPS(GUI_CORE)
+
 #ifndef GUI_MODE_DEFAULT
 #define GUI_MODE_DEFAULT GUI_MODE_IMMEDIATE
 #endif
@@ -57,3 +60,5 @@ void gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene);
 code_t gui_scene_init(gui_scene_t *self, char *name, gui_color_theme_t *theme, gui_scene_handler_t on_scene_enter,
     gui_scene_handler_t on_scene_exit, gui_scene_handler_t on_scene_update, gui_scene_handler_t on_scene_draw,
     gui_scene_handler_t on_scene_dispose);
+
+#endif

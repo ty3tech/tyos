@@ -64,7 +64,7 @@ void tcp_client_init(tcp_client_t *self) {
     self->remote_port = 0;
     self->state = IP_CONN_STATE_DISCONNECTED;
 
-    stream_init(&self->stream);
+    stream_init(&self->stream, NULL);
     self->stream.can_read = __stream_can_read;
     self->stream.can_write = stream_caps_true;
     self->stream.read = __stream_read;

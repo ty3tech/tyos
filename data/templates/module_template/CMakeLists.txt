@@ -2,12 +2,13 @@ beginsection("MOD_TEMPLATE")
 
 
 t3_add_os_reqs(
+    IO_BOARD
     SYS_MODULES
 )
 
 set(IMPL_SOURCES
-    module.c
-    template.c
+    ${CMAKE_CURRENT_LIST_DIR}/module.c
+    ${CMAKE_CURRENT_LIST_DIR}/template.c
 )
 
 set(INC_DIRS

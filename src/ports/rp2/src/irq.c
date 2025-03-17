@@ -61,10 +61,6 @@ inst_num_t hal_irq_get_type_inst(irq_type_t irq_type, inst_num_t sub_inst_num) {
     return rp2_irq_type_to_num(irq_type, sub_inst_num);
 }
 
-static void __gpio_irq_handler(uint gpio, uint32_t events) {
-}
-
-
 void hal_irq_disable_all() {
     irq_set_mask_enabled(BOARD_IRQ_COUNT, false);
 }
@@ -138,14 +134,25 @@ code_t hal_irq_enable(irq_t *self) {
     }
     
     if (self->type == IRQ_TYPE_UART) {
+#if OS_CAPS(IO_UART)
         result = rp2_uart_irq_enable(self, true);
+#endif
     } else if (self->type == IRQ_TYPE_SPI) {
+#if OS_CAPS(IO_SPI)
         result = rp2_spi_irq_enable(self, true);
+#endif
     } else if (self->type == IRQ_TYPE_I2C) {
+#if OS_CAPS(IO_SPI)
+        // TODO: implement?
+#endif
     } else if (self->type == IRQ_TYPE_GPIO) {
+#if OS_CAPS(IO_GPIO)
         result = rp2_gpio_irq_enable(self->sub_inst_num, self->flags, true);
+#endif
     } else if (self->type == IRQ_TYPE_DMA) {
+#if OS_CAPS(IO_DMA)
         result = rp2_dma_ch_irq_set_enabled(self, true);
+#endif
     } else if (self->type == IRQ_TYPE_USER) {
         if (self->inst_num < RP2_USER_IRQ_MIN) {
             return error(CODE_INVALID_PARAM, "User IRQ number %i is out of range", self->inst_num);
@@ -183,11 +190,15 @@ code_t hal_irq_disable(irq_t *self) {
     }
 
     if (self->type == IRQ_TYPE_UART) {
+#if OS_CAPS(IO_UART)
         result = rp2_uart_irq_enable(self, false);
+#endif
     } else if (self->type == IRQ_TYPE_SPI) {
     } else if (self->type == IRQ_TYPE_I2C) {
     } else if (self->type == IRQ_TYPE_GPIO) {
+#if OS_CAPS(IO_GPIO)
         result = rp2_gpio_irq_enable(self->sub_inst_num, self->flags, false);
+#endif
     } else if (self->type == IRQ_TYPE_DMA) {
     } else {
         return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);

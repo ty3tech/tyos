@@ -1,3 +1,7 @@
+#include "t3_common.h"
+
+#if OS_CAPS(GUI_NUKLEAR)
+
 /** \file nuklear.h
  * \brief main API and documentation file
  *
@@ -5822,3 +5826,5 @@ template<typename T> struct nk_alignof{struct Big {T x; char c;}; enum {
 
 
 #endif /* NK_NUKLEAR_H_ */
+
+#endif

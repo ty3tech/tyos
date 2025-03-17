@@ -57,7 +57,7 @@ void i2c_dev_init(i2c_dev_t *self, i2c_t *i2c, i2c_addr_t addr, i2c_mode_t mode,
     self->mode = mode;
     self->flags = flags;
 
-    stream_init(&self->stream);
+    stream_init(&self->stream, NULL);
     self->stream.impl = self;
     self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
 

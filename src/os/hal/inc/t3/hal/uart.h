@@ -9,6 +9,11 @@
 
 #if HAL_CAPS(UART)
 
+// TODO: probably more user-definable than this?
+#ifndef UART_BAUD_DEFAULT
+#define UART_BAUD_DEFAULT 115200
+#endif
+
 // RP2040 Raw Interrupt Status Register, UARTRIS
 // 0x00000400 [10]    OERIS        (0) Overrun error interrupt status
 // 0x00000200 [9]     BERIS        (0) Break error interrupt status
@@ -31,6 +36,21 @@ typedef enum {
     UART_ERROR_OVERRUN = 16,
 } uart_error_mask_t;
 
+typedef enum {
+    UART_EVENT_NONE = 0,
+    UART_EVENT_RX = 1,
+    UART_EVENT_TX = 2,
+    UART_EVENT_ERROR = 3,
+} uart_event_t;
+
+typedef enum {
+    UART_STATE_UNINITIALIZED,
+    UART_STATE_INITIALIZED,
+    UART_STATE_ACTIVE,
+    UART_STATE_ERROR,
+    UART_STATE_UNKNOWN,
+} uart_state_t;
+
 typedef struct {
     baudrate_t baud;
     serial_databits_t bit_size;
@@ -42,6 +62,17 @@ typedef struct {
     io_pin_t *cts;
     io_pin_t *rts;
 } uart_config_t;
+#define UART_CONFIG_DEFAULTS \
+    .baud = UART_BAUD_DEFAULT, \
+    .bit_size = SERIAL_DATABITS_8, \
+    .parity = SERIAL_PARITY_NONE, \
+    .stop_bits = SERIAL_STOP_BITS_1, \
+    .use_rbufs = true, \
+    .use_fifo = true, \
+    .translate_crlf = true, \
+    .cts = NULL, \
+    .rts = NULL
+#define UART_CONFIG(...) CONFIG(uart_config_t, UART_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
 
 typedef struct __uart {
     impl_t impl;
@@ -49,6 +80,7 @@ typedef struct __uart {
     inst_num_t inst_num;
     uart_config_t config;
     baudrate_t baud_actual;
+    uart_state_t state;
     io_pin_t *tx;
     io_pin_t *rx;
     struct __board *board;
@@ -58,7 +90,8 @@ typedef struct __uart {
 } uart_t;
 
 
-extern code_t hal_uart_init(uart_t *self, inst_num_t inst_num);
+extern code_t hal_uart_init(uart_t *self);
+extern code_t hal_uart_activate(uart_t *self);
 extern void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num);
 extern void hal_uart_reconfigure(uart_t *self);
 extern bool hal_uart_can_read(uart_t *self);

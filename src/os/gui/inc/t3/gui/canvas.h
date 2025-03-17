@@ -3,7 +3,6 @@
 
 #include "t3/core.h"
 #include "t3/math2d.h"
-#include "t3/gui/shapes.h"
 #include "t3/gui/color.h"
 #include "t3/gui/drawing.h"
 #include "t3/gui/fonts.h"

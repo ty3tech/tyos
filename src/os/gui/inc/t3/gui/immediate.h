@@ -16,6 +16,7 @@
 
 
 
+#if OS_CAPS(GUI_CORE)
 #if CFG(GUI_MODE) == GUI_MODE_IMMEDIATE
 
 typedef struct __gui_scene_immediate gui_scene_immediate_t;
@@ -48,4 +49,5 @@ code_t gui_scene_immediate_init(gui_scene_immediate_t *self, gui_interface_immed
     gui_scene_handler_t on_scene_dispose);
 
 
+#endif
 #endif

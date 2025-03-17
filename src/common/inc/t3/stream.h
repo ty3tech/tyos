@@ -64,6 +64,11 @@ typedef enum {
     STREAM_CHANNEL_RX = STREAM_CHANNEL_OUTPUT,
 } stream_channel_t;
 
+typedef enum {
+    STREAM_POLARITY_RX_READ_TX_WRITE,
+    STREAM_POLARITY_TX_READ_RX_WRITE,
+} stream_polarity_t;
+
 typedef struct {
     ticks_t timeout; // TODO: separate rx/tx timeouts?
     stream_caps_t caps;
@@ -74,7 +79,34 @@ typedef struct {
     bool auto_expand;
     data_direction_t read_direction;
     data_direction_t write_direction;
+    stream_polarity_t polarity;
 } stream_config_t;
+
+#define STREAM_CONFIG_DEFAULTS \
+    .timeout = 0, \
+    .caps = STREAM_CAPS_NONE, \
+    .flags = 0, \
+    .read_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING, \
+    .write_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING, \
+    .resizeable = false, \
+    .auto_expand = false, \
+    .read_direction = DATA_DIRECTION_FORWARD, \
+    .write_direction = DATA_DIRECTION_FORWARD, \
+    .polarity = STREAM_POLARITY_RX_READ_TX_WRITE
+#define STREAM_CONFIG(...) CONFIG(stream_config_t, STREAM_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
+
+// void stream_config_init(stream_config_t *cfg) {
+//     cfg->caps = STREAM_CAPS_NONE;
+//     cfg->timeout = 0;
+//     cfg->resizeable = false;
+//     cfg->auto_expand = false;
+//     cfg->resizeable = false;
+//     cfg->read_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
+//     cfg->write_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
+//     cfg->read_direction = DATA_DIRECTION_FORWARD;
+//     cfg->write_direction = DATA_DIRECTION_FORWARD;
+//     cfg->polarity = STREAM_POLARITY_RX_READ_TX_WRITE;
+// }
 
 // TODO: should return byte? or allow for error code?
 // the stream_t instance functions below should match these typedef delegates, but we're 
@@ -116,6 +148,7 @@ typedef struct __stream {
     code_t(*dispose)(struct __stream *stream);
     impl_t impl;
 } stream_t;
+
 
 typedef struct {
     stream_t *stream;

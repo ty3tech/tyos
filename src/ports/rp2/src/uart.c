@@ -192,19 +192,28 @@ static void __uart_irq_tx_handler(uart_t *uart) {
             debug("    uart_irq_tx: 0x%x", b);
 #endif
         }
-    } else {
-        stream_event_args_t args = {
-            .stream = &uart->stream,
-            .event_id = STREAM_EVENT_TX,
-            .code = result,
-            .len = total,
-            .src = uart,
-            .result = NULL,
-            .is_irq = true
-        };
+    } 
+    // else {
+    //     stream_event_args_t args = {
+    //         .stream = &uart->stream,
+    //         .event_id = STREAM_EVENT_TX,
+    //         .code = result,
+    //         .len = total,
+    //         .src = uart,
+    //         .result = NULL,
+    //         .is_irq = true
+    //     };
 
-        event_manager_emit(&uart->stream.events, &STREAM_EVENT_TX, &uart->stream, &args);
-    }
+    //     if (uart->irq != NULL) {
+    //         // TODO: need a more elegant way for harware to inform IRQ that an event has occured
+    //         // shouldn't be reaching through it and triggering it's event_manager
+    //         event_manager_emit(&uart->irq->events, &IRQ_EVENT_TX, uart->irq, uart);
+    //     }
+        
+    //     event_manager_emit(&uart->stream.events, &STREAM_EVENT_TX, &uart->stream, &args);
+    // }
+
+    try(uart_trigger_event(uart, UART_EVENT_TX, total, result));
 }
 
 
@@ -270,38 +279,60 @@ static len_t __uart_stream_read(stream_t *stream, void *pdata, len_t size) {
     uart_inst_t *inst = uart->impl;
     len_t max_size = 0;
 
-    if (pdata == NULL) {
-        pdata = ((bytes_t *)stream->input)->buf;
-        max_size = ((bytes_t *)stream->input)->size;
-    }
-
-    int read = 0;
-    
-    // while (read < size && (uart_is_readable(inst) || __wait_for_rx(uart, stream))) {
-    while (read < size && uart_is_readable_within_us(inst, stream->cfg.timeout)) {
-        if (max_size > 0 && read >= max_size) {
-            error(CODE_OVERFLOW, "uart%i overflow error: max_size=%i, read=%i", uart->inst_num, max_size, read);
-            return read;
+    if (uart->config.use_rbufs) {
+        ring_buffer_t *rbuf = stream->input; // UART_GET_RX_RBUF(uart->inst_num);
+        max_size = ring_buffer_get_len(rbuf, RING_BUFFER_DIR_READ);
+        len_t read = 0;
+        while (ring_buffer_can_read(rbuf)) {
+            if_try(ring_buffer_read_byte(rbuf, pdata++)) {
+                if (++read >= size || read >= max_size) {
+                    break;
+                }
+            } else {
+                error(_os_code, "error while reading byte from uart%i", uart->inst_num);
+                break;
+            }
         }
-        if (uart_get_hw(inst)->dr & 0xf00) {
-            // overrun bit error
-            error(CODE_OVERFLOW, "uart%i overflow error: dr=0x%x", uart->inst_num, uart_get_hw(inst)->dr);
-            return read;
+        return read;
+    } else {
+        if (pdata == NULL) {
+            if (stream->input != NULL) {
+                pdata = ((bytes_t *)stream->input)->buf;
+                max_size = ((bytes_t *)stream->input)->size;
+            } else {
+                error(CODE_NULL_REF, "uart%i stream input buffer is null and no buf ptr provided", uart->inst_num);
+                return 0;
+            }
         }
-        byte_t b = uart_getc(inst);
-        // debug("  uart: read byte %i/%i: 0x%x", read, size, b);
-        memcpy(pdata + read++, &b, 1);
-    }
 
-    if (read < size) {
-        if (stream->cfg.timeout > 0) {
-            error(CODE_TIMEOUT, "__uart_stream_read: timeout waiting for data");
-        } else {
-            error(CODE_NO_DATA, "__uart_stream_read: failed to read requested data");
+        int read = 0;
+        
+        // while (read < size && (uart_is_readable(inst) || __wait_for_rx(uart, stream))) {
+        while (read < size && uart_is_readable_within_us(inst, stream->cfg.timeout)) {
+            if (max_size > 0 && read >= max_size) {
+                error(CODE_OVERFLOW, "uart%i overflow error: max_size=%i, read=%i", uart->inst_num, max_size, read);
+                return read;
+            }
+            if (uart_get_hw(inst)->dr & 0xf00) {
+                // overrun bit error
+                error(CODE_OVERFLOW, "uart%i overflow error: dr=0x%x", uart->inst_num, uart_get_hw(inst)->dr);
+                return read;
+            }
+            byte_t b = uart_getc(inst);
+            // debug("  uart: read byte %i/%i: 0x%x", read, size, b);
+            memcpy(pdata + read++, &b, 1);
         }
-    }
 
-    return read;
+        if (read < size) {
+            if (stream->cfg.timeout > 0) {
+                error(CODE_TIMEOUT, "__uart_stream_read: timeout waiting for data");
+            } else {
+                error(CODE_NO_DATA, "__uart_stream_read: failed to read requested data");
+            }
+        }
+
+        return read;
+    }
 }
 
 // TODO: not in use?
@@ -364,19 +395,27 @@ static void __uart_irq_rx_handler(uart_t *self) {
             total++;
         }
         // indent(-1);
-    } else {
-        stream_event_args_t args = {
-            .stream = &self->stream,
-            .event_id = STREAM_EVENT_RX,
-            .len = total,
-            .src = self,
-            .code = result,
-            .result = NULL,
-            .is_irq = true
-        };
+    } 
+    // else {
+    //     stream_event_args_t args = {
+    //         .stream = &self->stream,
+    //         .event_id = STREAM_EVENT_RX,
+    //         .len = total,
+    //         .src = self,
+    //         .code = result,
+    //         .result = NULL,
+    //         .is_irq = true
+    //     };
 
-        event_manager_emit(&self->stream.events, &STREAM_EVENT_RX, &self->stream, &args);
-    }
+    //     if (self->irq != NULL) {
+    //         // TODO: need a more elegant way for harware to inform IRQ that an event has occured
+    //         // shouldn't be reaching through it and triggering it's event_manager
+    //         event_manager_emit(&self->irq->events, &IRQ_EVENT_RX, self->irq, self);
+    //     }
+    //     event_manager_emit(&self->stream.events, &STREAM_EVENT_RX, &self->stream, &args);
+    // }
+
+    try(uart_trigger_event(self, UART_EVENT_RX, total, result));
 }
 
 static void __uart_clear_error_mask(uart_hw_t *hw) {
@@ -438,16 +477,18 @@ static void __uart_irq_handler(uart_t *self) {
     }
 }
 
-__attribute__((interrupt("IRQ"))) static void __uart0_irq_handler() {
+// __attribute__((interrupt("IRQ"))) 
+static void __uart0_irq_handler() {
     __uart_irq_handler(UART_GET_INST(0));
 }
 
-__attribute__((interrupt("IRQ"))) static void __uart1_irq_handler() {
+// __attribute__((interrupt("IRQ"))) 
+static void __uart1_irq_handler() {
     __uart_irq_handler(UART_GET_INST(1));
 }
 
 static void __uart_stream_init(uart_t *self) {
-    stream_init(&self->stream);
+    stream_init(&self->stream, NULL);
     self->stream.impl = self;
 
     if (self->config.use_rbufs) {
@@ -464,8 +505,8 @@ static void __uart_stream_init(uart_t *self) {
         self->stream.input = bin_writer_create(bytes_alloc(UART_STREAM_BUF_SIZE)->ibuf, 0, DATABOUNDS_EXPAND);
         self->stream.output = bin_reader_create(bytes_alloc(UART_STREAM_BUF_SIZE)->ibuf, 0, DATABOUNDS_EXPAND);
     }
-    self->stream.can_read = &__uart_stream_can_read;
-    self->stream.can_write = &__uart_stream_can_write;
+    self->stream.can_read = stream_caps_true;
+    self->stream.can_write = stream_caps_true; // set these temporariily to detect the permissions in stream_auto_detect_caps
     self->stream.read_byte = &__uart_stream_read_byte;
     self->stream.write_byte = &__uart_stream_write_byte;
     self->stream.read = &__uart_stream_read;
@@ -473,6 +514,11 @@ static void __uart_stream_init(uart_t *self) {
 
     self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
     self->stream.cfg.timeout = time_convert(UART_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
+    stream_auto_detect_caps(&self->stream, false, true);
+
+    // then change them back
+    self->stream.can_write = &__uart_stream_can_write;
+    self->stream.read_byte = &__uart_stream_read_byte;
 }
 
 void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {
@@ -491,65 +537,68 @@ void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {
     config->rts = NULL;
 }
 
+code_t hal_uart_init(uart_t *self) {
+    validate(self->inst_num < 2);
+    return CODE_SUCCESS;
+}
 
-code_t hal_uart_init(uart_t *self, inst_num_t inst_num) {
-    uart_inst_t *inst = UART_IMPL(inst_num);
+code_t hal_uart_activate(uart_t *self) {
+    uart_inst_t *inst = UART_IMPL(self->inst_num);
     
     if (uart_is_enabled(inst)) {
-        warn("uart%i is already enabled", inst_num);
+        warn("uart%i is already enabled", self->inst_num);
     }
 
     self->impl = inst;
-    self->inst_num = inst_num;
 
     __uart_stream_init(self);
 
     self->baud_actual = uart_init(inst, self->config.baud);
 
     if (self->baud_actual == 0) {
-        error(CODE_ERROR, "uart%i failed to initialize", inst_num);
+        error(CODE_ERROR, "uart%i failed to initialize", self->inst_num);
         return CODE_ERROR;
     } else if (self->baud_actual != self->config.baud) {
-        warn("uart%i baud rate set to %i, requested %i", inst_num, self->baud_actual, self->config.baud);
+        warn("uart%i baud rate set to %i, requested %i", self->inst_num, self->baud_actual, self->config.baud);
     }
 
     code_t result = CODE_SUCCESS;
     if (self->board != NULL) {
         if (self->tx == NULL) {
-            result = board_try_claim_pin(self->board, UART_GET_DEF_TX(inst_num), PIN_SCHEME, self->tx);
+            result = board_try_claim_pin(self->board, UART_GET_DEF_TX(self->inst_num), PIN_SCHEME, self->tx);
         }
         if (self->rx == NULL) {
-            result = board_try_claim_pin(self->board, UART_GET_DEF_RX(inst_num), PIN_SCHEME, self->rx);
+            result = board_try_claim_pin(self->board, UART_GET_DEF_RX(self->inst_num), PIN_SCHEME, self->rx);
         }
     }
 
     if (self->tx == NULL) {
-        if (!board_try_claim_pin(sys.board, UART_GET_DEF_TX(inst_num), PIN_SCHEME, self->tx)) {
-            return error(CODE_ERROR, "failed to set uart%i tx pin", inst_num);
+        if (!board_try_claim_pin(sys.board, UART_GET_DEF_TX(self->inst_num), PIN_SCHEME, self->tx)) {
+            return error(CODE_ERROR, "failed to set uart%i tx pin", self->inst_num);
         }
     }
     self->tx->func.set(self->tx, IO_PIN_FUNC_UART);
 
 
     if (self->rx == NULL) {
-        if (!board_try_claim_pin(sys.board, UART_GET_DEF_RX(inst_num), PIN_SCHEME, self->rx)) {
-            return error(CODE_ERROR, "failed to set uart%i rx pin", inst_num);
+        if (!board_try_claim_pin(sys.board, UART_GET_DEF_RX(self->inst_num), PIN_SCHEME, self->rx)) {
+            return error(CODE_ERROR, "failed to set uart%i rx pin", self->inst_num);
         }
     }
     self->rx->func.set(self->rx, IO_PIN_FUNC_UART);
 
     uart_set_translate_crlf(inst, self->config.translate_crlf);
 
-    UART_SET_INST(inst_num, self);
+    UART_SET_INST(self->inst_num, self);
     bool use_cts = false;
     bool use_rts = false;
     if (self->config.cts != NULL) {
-        debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, inst_num);
+        debug("enabling CTS pin %i for uart%i", self->config.cts->pin_num, self->inst_num);
         io_pin_config_in(self->config.cts, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
         use_cts = true;
     }
     if (self->config.rts != NULL) {
-        debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, inst_num);
+        debug("enabling RTS pin %i for uart%i", self->config.rts->pin_num, self->inst_num);
         io_pin_config_out(self->config.rts, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
         use_rts = true;
     }
@@ -599,6 +648,14 @@ void hal_uart_reconfigure(uart_t *self) {
 
 static code_t __setup_irq(uart_t *self) {
     uart_inst_t *inst = self->impl;
+
+    if (self->irq == NULL) {
+        // TODO: don't fail here but need to notify and find out why...
+        // should we attempt to set it from the board again here?
+        error(CODE_ERROR, "uart%i irq is not initialized", self->inst_num);
+        self->irq = board_get_irq_type(sys.board, IRQ_TYPE_UART, self->inst_num);
+    }
+    
     irq_set_exclusive_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
     irq_set_priority(UART_IRQ(self->inst_num), self->irq->priority);
     irq_set_enabled(UART_IRQ(self->inst_num), self->irq->enabled);

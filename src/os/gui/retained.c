@@ -2,6 +2,8 @@
 #include "t3/gui/retained.h"
 
 
+#if OS_CAPS(GUI_CORE)
+#if CFG(GUI_MODE) == GUI_MODE_RETAINED
 
 code_t gui_interface_retained_init(gui_interface_retained_t *self) {
     self->base.impl = self;
@@ -21,3 +23,6 @@ code_t gui_scene_retained_init(gui_scene_retained_t *self, gui_interface_retaine
     
     return CODE_SUCCESS;
 }
+
+#endif
+#endif

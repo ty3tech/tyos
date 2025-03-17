@@ -3,6 +3,7 @@
 #include "t3/gui/immediate.h"
 
 
+#if OS_CAPS(GUI_CORE)
 #if CFG(GUI_MODE) == GUI_MODE_IMMEDIATE
 
 
@@ -32,4 +33,5 @@ code_t gui_scene_immediate_init(gui_scene_immediate_t *self, gui_interface_immed
     return CODE_SUCCESS;
 }
 
+#endif
 #endif

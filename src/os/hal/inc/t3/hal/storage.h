@@ -22,6 +22,7 @@ typedef enum {
     STORAGE_ACTION_SEEK = 4,
     STORAGE_ACTION_ERASE = 8,
     STORAGE_ACTION_FLUSH = 16,
+    STORAGE_ACTION_SYNC = 32,
 } storage_action_t;
 
 typedef enum {
@@ -37,6 +38,8 @@ typedef struct __storage_interface {
     storage_interface_protocol_t protocol;
     len_t (*read)(storage_interface_t *self, ptr_t dst_addr, ptr_t src_addr, len_t len);
     len_t (*write)(storage_interface_t *self, ptr_t dst_addr, ptr_t src_addr, len_t len);
+    code_t (*erase)(storage_interface_t *self, ptr_t dst_addr, len_t len);
+    code_t (*sync)(storage_interface_t *self);
     void (*dispose)(storage_interface_t *self);
 } storage_interface_t;
 
@@ -48,6 +51,7 @@ typedef struct {
 
 typedef struct __storage_device {
     impl_t impl;
+    id32_t id;
     storage_action_t available_actions;
     storage_interface_t interface;
     storage_device_type_t device_type;
@@ -62,7 +66,3 @@ typedef struct __storage_device {
 
 
 extern code_t hal_storage_device_init(storage_device_t *storage, inst_num_t inst_num);
-
-
-extern len_t hal_storage_read(ptr_t dst_addr, ptr_t src_addr, len_t read_len);
-extern len_t hal_storage_write(ptr_t dst_addr, ptr_t src_addr, len_t write_len);
