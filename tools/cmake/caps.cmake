@@ -161,15 +161,15 @@ function (t3_add_os_reqs)
     t3_parse_outs(TRUE "" "" "REQDEPS" "")
 endfunction()
 
-macro(t3_has_os_reqs caps_name)
+function(t3_has_os_reqs caps_name)
     string(FIND ${caps_name} "OS_" os_index)
     if(NOT ${os_index} EQUAL 0)
         string(CONCAT caps_name "OS_" ${caps_name})
     endif()
 
     global_contains(${caps_name} OS_REQS)
-    t3_parse_outs(FALSE "ENABLED" "" "" "ENABLED ${OUT_FOUND}")
-endmacro()
+    t3_parse_outs(TRUE "ENABLED" "" "" "ENABLED ${OUT_FOUND}")
+endfunction()
 
 macro(t3_has_reqs)
     set(missing_reqs "")

@@ -15,7 +15,6 @@
 #include "t3/gui/canvas.h"
 #include "t3/gui/fonts.h"
 #include "t3/gui/theme.h"
-#include "t3/gui/fonts/ascii.h"
 
 
 #if GUI_MODE_DEFAULT == GUI_MODE_RETAINED
@@ -300,7 +299,7 @@ typedef struct {
     .base = GUI_PARAMS(), \
     .text = NULL, \
     .text_prop = NULL, \
-    .font = &ascii_font, \
+    .font = NULL, \
     .font_size = 1, \
     .text_color = COLOR_WHITE, \
     .text_wrap = TEXT_WRAP_NONE

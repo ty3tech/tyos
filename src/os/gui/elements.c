@@ -1,6 +1,5 @@
 #include "t3/gui/core.h"
 #include "t3/gui/elements.h"
-#include "t3/gui/fonts/ascii.h"
 #include "t3/core/containers/hashtable.h"
 
 

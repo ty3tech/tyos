@@ -4,6 +4,45 @@
 #include "t3/core/stream.h"
 
 
+
+
+bool is_space(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
+}
+
+bool is_digit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+bool is_alpha(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+bool is_alnum(char c) {
+    return is_alpha(c) || is_digit(c);
+}
+
+bool is_hex(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f');
+}
+
+bool is_octal(char c) {
+    return c >= '0' && c <= '7';
+}
+
+bool is_bin(char c) {
+    return c == '0' || c == '1';
+}
+
+bool is_lower(char c) {
+    return c >= 'a' && c <= 'z';
+}
+
+bool is_upper(char c) {
+    return c >= 'A' && c <= 'Z';
+}
+
+
 void strclr(str_t *str) {
     if (str == NULL) {
         return;

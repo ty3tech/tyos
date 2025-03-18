@@ -116,7 +116,7 @@ static bool __test_ssd1306 = false;
 static bool __test_ssd1309 = false;
 static bool __test_st7735 = false;
 static bool __test_st7789v2 = true;
-static bool __test_gui = false;
+static bool __test_gui = true;
 static bool __test_btn1 = true;
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
@@ -298,7 +298,7 @@ code_t display_test_init() {
         __fill_color = COLOR16(0xffff);
     }
 
-    canvas_init(&canvas, &display.surface);
+    canvas_init(&canvas, &display.surface, &ascii_font);
     canvas_set_text_wrap(&canvas, TEXT_WRAP_CHAR);
 
     if (__use_frame_buf) {

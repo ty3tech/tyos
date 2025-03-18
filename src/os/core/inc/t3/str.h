@@ -26,6 +26,16 @@ typedef struct {
 } str_stream_config_t;
 
 
+bool is_space(char c);
+bool is_digit(char c);
+bool is_alpha(char c);
+bool is_alnum(char c);
+bool is_hex(char c);
+bool is_octal(char c);
+bool is_bin(char c);
+bool is_lower(char c);
+bool is_upper(char c);
+
 void strclr(str_t *self);
 code_t strset(str_t *str, char_t *text, str_len_t len);
 code_t strla(str_t *self, char_t *text, str_len_t len);

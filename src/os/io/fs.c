@@ -2,8 +2,11 @@
 #include "t3/io/fs.h"
 #include "t3/io/littlefs/lfs.h"
 
-static struct lfs_config __lfs_cfg;
 
+
+#if OS_CAPS(IO_FS)
+
+static struct lfs_config __lfs_cfg;
 
 // __initializer__(io_fs, 
 //     __lfs_cfg.attr_max
@@ -189,3 +192,5 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *config) {
 
     return result;
 }
+
+#endif

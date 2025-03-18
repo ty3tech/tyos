@@ -12,7 +12,7 @@
 #if OS_CAPS(GUI_NUKLEAR)
 #if CFG(GUI_MODE) == GUI_MODE_IMMEDIATE
 
-#include "nuklear/nuklear_internal.h"
+// #include "nuklear_internal.h"
 #include "t3/gui/nuklear/__nuklear_overrides.h"
 #include "t3/gui/nuklear/__nuklear_inc.h"
 

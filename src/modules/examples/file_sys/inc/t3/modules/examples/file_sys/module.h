@@ -7,9 +7,14 @@
 #include "t3/sys/os.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/messages.h"
+#include "t3/core/stream.h"
+#include "t3/cli.h"
+
 
 typedef struct {
     module_t base;
+    cli_reader_t cli_reader;
+    cli_writer_t cli_writer;
 } file_sys_module_t;
 
 

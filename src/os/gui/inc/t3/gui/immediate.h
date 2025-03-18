@@ -12,7 +12,6 @@
 #include "t3/gui/color.h"
 #include "t3/gui/canvas.h"
 #include "t3/gui/fonts.h"
-#include "t3/gui/fonts/ascii.h"
 
 
 

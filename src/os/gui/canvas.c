@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include "t3/gui/canvas.h"
 #include "t3/gui/fonts.h"
-#include "t3/gui/fonts/ascii.h"
+
 
 
 #if OS_CAPS(GUI_CANVAS)
@@ -17,11 +17,12 @@
 
 
 // CANVAS
-void canvas_init(canvas_t *self, drawing_surface_t *surface) {
+void canvas_init(canvas_t *self, drawing_surface_t *surface, font_t *default_font) {
     self->wrap_text = TEXT_WRAP_NONE;
     self->clear_color = COLOR_BLACK;
     self->scissor.has_value = false;
     self->draw_count = 0;
+    self->default_font = default_font;
     canvas_set_surface(self, surface);
 }
 
@@ -652,7 +653,14 @@ void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, c
     assert(self->surface != NULL);
 
     if (font == NULL) {
-        font = font_get_default();
+        font = self->default_font;
+        if (font == NULL) {
+            font = font_get_default();
+            if (font == NULL) {
+                error(CODE_NULL_REF, "canvas_draw_text: unable to determine a font to use");
+                return;
+            }
+        }
     }
     font->draw_char(font, self->surface, x, y, c, color, bg_color, font_size);
 }
@@ -662,7 +670,14 @@ void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_
     assert(self->surface != NULL);
 
     if (font == NULL) {
-        font = font_get_default();
+        font = self->default_font;
+        if (font == NULL) {
+            font = font_get_default();
+            if (font == NULL) {
+                error(CODE_NULL_REF, "canvas_draw_text: unable to determine a font to use");
+                return;
+            }
+        }
     }
     font->draw_text(font, self->surface, x, y, text, color, bg_color, font_size, out_size);
 }

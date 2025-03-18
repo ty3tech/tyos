@@ -4,6 +4,10 @@
 #include "t3/core.h"
 #include "t3/io/storage.h"
 
+
+
+#if OS_CAPS(IO_FS)
+
 typedef void * fsp_t;
 
 typedef struct {
@@ -24,3 +28,5 @@ typedef struct {
 
 
 code_t fs_init(fs_t *fs, fs_config_t *config);
+
+#endif

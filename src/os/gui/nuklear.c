@@ -344,6 +344,8 @@ code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas) {
 
 
 /********* DEPENDENCY IMPLEMENTATIONS *********/
+
+
 char* nk_dtoa(char *s, double n) {
     int useExp = 0;
     int digit = 0, m = 0, m1 = 0;
@@ -362,7 +364,7 @@ char* nk_dtoa(char *s, double n) {
     if (neg) n = -n;
 
     /* calculate magnitude */
-    m = nk_log10(n);
+    m = (int)log10(n);
     useExp = (m >= 14 || (neg && m >= 9) || m <= -9);
     if (neg) *(c++) = '-';
 
@@ -371,7 +373,7 @@ char* nk_dtoa(char *s, double n) {
         if (m < 0) {
             m -= 1;
         }
-        n = n / (double)nk_pow(10.0, m);
+        n = n / (double)pow(10.0, (double)m);
         m1 = m;
         m = 0;
     }
@@ -381,10 +383,10 @@ char* nk_dtoa(char *s, double n) {
 
     /* convert the number */
     while (n > NK_FLOAT_PRECISION || m >= 0) {
-        double weight = nk_pow(10.0, m);
+        double weight = pow(10.0, (double)m);
         if (weight > 0) {
             double t = (double)n / weight;
-            digit = nk_ifloord(t);
+            digit = (int)floor(t);
             n -= ((double)digit * weight);
             *(c++) = (char)('0' + (char)digit);
         }
@@ -424,42 +426,67 @@ char* nk_dtoa(char *s, double n) {
 
 
 float nk_atan(float x) {
-    
-    /* ./lolremez --progress --float -d 9 -r "0:pi*2" "atan(x)" */
-    float u = -1.0989005e-05f;
-    NK_ASSERT(x >= 0.0f && "TODO support negative floats");
-    u = u * x + 0.00034117949f;
-    u = u * x + -0.0044932296f;
-    u = u * x + 0.032596264f;
-    u = u * x + -0.14088021f;
-    u = u * x + 0.36040401f;
-    u = u * x + -0.47017866f;
-    u = u * x + 0.00050198776f;
-    u = u * x + 1.0077682f;
-    u = u * x + -0.0004765437f;
-    return u;
+    return atanf(x);
+
+//     /* ./lolremez --progress --float -d 9 -r "0:pi*2" "atan(x)" */
+//     float u = -1.0989005e-05f;
+//     NK_ASSERT(x >= 0.0f && "TODO support negative floats");
+//     u = u * x + 0.00034117949f;
+//     u = u * x + -0.0044932296f;
+//     u = u * x + 0.032596264f;
+//     u = u * x + -0.14088021f;
+//     u = u * x + 0.36040401f;
+//     u = u * x + -0.47017866f;
+//     u = u * x + 0.00050198776f;
+//     u = u * x + 1.0077682f;
+//     u = u * x + -0.0004765437f;
+//     return u;
+// }
+
+// float nk_atan2(float y, float x) {
+//     float ax = NK_ABS(x), ay = NK_ABS(y);
+//     /* 0 = +y +x    1 = -y +x
+//        2 = +y -x    3 = -y -x */
+//     nk_uint signs = (y < 0) | ((x < 0) << 1);
+
+//     float a;
+//     if(y == 0.0 && x == 0.0) return 0.0f;
+//     a = (ay > ax)
+//         ? NK_PI_HALF - NK_ATAN(ax / ay)
+//         : NK_ATAN(ay / ax);
+
+//     switch(signs){
+//         case 0: return a;
+//         case 1: return -a;
+//         case 2: return -a + NK_PI;
+//         case 3: return a - NK_PI;
+//     }
+//     return 0.0f; /* prevents warning */
 }
 
-float nk_atan2(float y, float x) {
-    float ax = NK_ABS(x), ay = NK_ABS(y);
-    /* 0 = +y +x    1 = -y +x
-       2 = +y -x    3 = -y -x */
-    nk_uint signs = (y < 0) | ((x < 0) << 1);
+// double nk_pow(double x, int n) {
+//     return pow(x, (double)n);
+// }
 
-    float a;
-    if(y == 0.0 && x == 0.0) return 0.0f;
-    a = (ay > ax)
-        ? NK_PI_HALF - NK_ATAN(ax / ay)
-        : NK_ATAN(ay / ax);
+// int nk_ifloord(double x) {
+//     return (int)floor(x);
+// }
 
-    switch(signs){
-        case 0: return a;
-        case 1: return -a;
-        case 2: return -a + NK_PI;
-        case 3: return a - NK_PI;
-    }
-    return 0.0f; /* prevents warning */
-}
+// int nk_ifloorf(float x) {
+//     return (int)floorf(x);
+// }
+
+// int nk_iceilf(float x) {
+//     return (int)ceilf(x);
+// }
+
+// int nk_log10(double n) {
+//     return (int)log10(n);
+// }
+
+// float nk_roundf(float x) {
+//     return roundf(x);
+// }
 
 
 

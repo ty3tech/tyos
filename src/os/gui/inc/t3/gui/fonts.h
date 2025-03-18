@@ -10,7 +10,6 @@
 
 #if OS_CAPS(GUI_FONTS)
 
-#define DEFAULT_FONT (default_font == NULL ? fonts[0] : default_font)
 // #define DEFAULT_FONT_PTR &DEFAULT_FONT
 // #define DEFAULT_FONT ascii_font
 // #define DEFAULT_FONT_PTR &DEFAULT_FONT

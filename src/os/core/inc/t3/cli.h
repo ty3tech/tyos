@@ -3,6 +3,7 @@
 
 #include "t3_common.h"
 #include "t3/core.h"
+#include "t3/core/bin.h"
 #include "t3/core/stream.h"
 #include "t3/containers/stack.h"
 
@@ -100,6 +101,9 @@ extern const va_list valist_empty;
 #define ANSI_BG_RGB(_r, _g, _b) ANSI_BG_CODE ANSI_SEP ANSI_RGB_CODE ANSI_SEP #_r ";" #_b ";" #_g
 
 
+#define CLI_READER_BUF_SIZE 32
+
+
 struct __cli_writer;
 
 
@@ -153,10 +157,26 @@ typedef struct {
     bool auto_newline;
     bool auto_flush;
 } cli_writer_init_args_t;
-
-
-
 #define CLI_WRITER_INIT_ARGS() ((cli_writer_init_args_t){ 128, true, true, true })
+
+typedef struct {
+    char *name;
+    char **args;
+    mlen_t arg_count;
+} cli_cmd_t;
+
+typedef struct {
+    stream_t *stream;
+    event_t on_receive;
+    event_t on_cmd;
+    char buffer[CLI_READER_BUF_SIZE];
+    blob_t buf;
+    bin_reader_t reader;
+    bin_writer_t writer;
+    bool auto_newline;
+    bool auto_terminate;
+    bool auto_parse_cmds;
+} cli_reader_t;
 
 
 extern cli_heading_t cli_heading1;
@@ -198,5 +218,7 @@ void cli_put(ansi_log_t *self, void *c, len_t len);
 void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...);
 void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist);
 
+code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream);
+code_t cli_reader_parse_cmd(cli_reader_t *self, char *cmd, cli_cmd_t *out_cmd);
 
 __decl_initializer__(cli);

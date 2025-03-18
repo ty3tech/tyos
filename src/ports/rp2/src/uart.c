@@ -507,18 +507,18 @@ static void __uart_stream_init(uart_t *self) {
     }
     self->stream.can_read = stream_caps_true;
     self->stream.can_write = stream_caps_true; // set these temporariily to detect the permissions in stream_auto_detect_caps
-    self->stream.read_byte = &__uart_stream_read_byte;
-    self->stream.write_byte = &__uart_stream_write_byte;
-    self->stream.read = &__uart_stream_read;
-    self->stream.write = &__uart_stream_write;
+    self->stream.read_byte = __uart_stream_read_byte;
+    self->stream.write_byte = __uart_stream_write_byte;
+    self->stream.read = __uart_stream_read;
+    self->stream.write = __uart_stream_write;
 
     self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
     self->stream.cfg.timeout = time_convert(UART_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
     stream_auto_detect_caps(&self->stream, false, true);
 
     // then change them back
-    self->stream.can_write = &__uart_stream_can_write;
-    self->stream.read_byte = &__uart_stream_read_byte;
+    self->stream.can_write = __uart_stream_can_write;
+    self->stream.can_read = __uart_stream_can_read;
 }
 
 void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num) {

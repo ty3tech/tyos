@@ -617,6 +617,10 @@ void bytes_init(bytes_t *bytes, byte_t *buf, len_t len, bool allocd) {
     bytes->ibuf = (ibuf_t *)bytes;
     // TODO: assume we want to 0 out the buffer?
     // memset(buf, 0, len);
+    if (buf == NULL && len > 0) {
+        bytes->buf = mem->alloc0(len);
+        bytes->allocd = true;
+    }
 }
 
 code_t bytes_resize(bytes_t *self, len_t new_len) {
@@ -761,6 +765,10 @@ void blob_init(blob_t *blob, char *buf, len_t len, bool allocd) {
     blob->ibuf = (ibuf_t *)blob;
     // TODO: assume we want to 0 out the buffer?
     // memset(buf, 0, len);
+    if (buf == NULL && len > 0) {
+        blob->buf = mem->alloc0(len);
+        blob->allocd = true;
+    }
 }
 
 code_t blob_resize(blob_t *self, len_t new_len) {

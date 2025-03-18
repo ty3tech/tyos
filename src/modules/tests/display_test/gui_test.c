@@ -2,6 +2,7 @@
 
 #include "t3/gui/elements.h"
 #include "t3/props.h"
+#include "t3/gui/fonts/ascii.h"
 
 #define TILE_HEIGHT 15
 
@@ -66,16 +67,16 @@ static void __add_tile(len_t i, shape_params_t *shape_params, shape_t *tile_shap
     label_params_t label_params = LABEL_PARAMS();
     label_params.text_prop = &props[i];
     // demonstrates two different ways of setting nullables
-    // nullable_set(&label_params.base.style.x, DATATYPE_LEN16, 4);
-    // nullable_set(&label_params.base.style.y, DATATYPE_LEN16, 4);
-    // nullable_set(&label_params.base.style.width, DATATYPE_LEN16, 100);
-    // nullable_set(&label_params.base.style.height, DATATYPE_LEN16, 12);
-    // label_params.base.style.x = (nullable_pt1_t){ .value = 4, .has_value = true };
-    // label_params.base.style.y = (nullable_pt1_t){ .value = 4, .has_value = true };
-    // label_params.base.style.width = (nullable_dim_t){ .value = 100, .has_value = true };
-    // label_params.base.style.height = (nullable_dim_t){ .value = 12, .has_value = true };
-    // gui_label_init(&labels[i], &label_params);
-    // gui_container_add_child(&tiles[i].base, &labels[i].base);
+    nullable_set(&label_params.base.style.left, DATATYPE_LEN16, 4);
+    nullable_set(&label_params.base.style.top, DATATYPE_LEN16, 4);
+    nullable_set(&label_params.base.style.width, DATATYPE_LEN16, 100);
+    nullable_set(&label_params.base.style.height, DATATYPE_LEN16, 12);
+    label_params.base.style.left = (nullable_pt1_t){ .value = 4, .has_value = true };
+    label_params.base.style.top = (nullable_pt1_t){ .value = 4, .has_value = true };
+    label_params.base.style.width = (nullable_dim_t){ .value = 100, .has_value = true };
+    label_params.base.style.height = (nullable_dim_t){ .value = 12, .has_value = true };
+    gui_label_init(&labels[i], &label_params);
+    gui_container_add_child(&tiles[i].base, &labels[i].base);
 }
 
 void gui_test_init() {

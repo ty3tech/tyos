@@ -301,8 +301,9 @@ __attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_n
 __attribute__((weak)) code_t hal_board_claim_available_dma_ch(board_t *board, inst_num_t *ch_out) {
     // return first inst from board that isn't in used
     for (int i = 0; i < board->dma.channel_count; i++) {
-        if ((board->dma.claims.mask & (1 << i)) == 0) {
-            return i;
+        if (!hw_claims_is_claimed(&board->dma.claims, i)) {
+            *ch_out = i;
+            return CODE_SUCCESS;
         }
     }
     return CODE_RESOURCE_UNAVAILABLE;

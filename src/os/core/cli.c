@@ -1,4 +1,7 @@
 #include "t3/cli.h"
+#include "t3/str.h"
+#include "t3/core/events.h"
+#include "t3/core/stream.h"
 #include "t3/containers/pool.h"
 
 
@@ -1046,6 +1049,300 @@ void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, v
         cli_newline(cli, terminate);
     }
 }
+
+
+
+
+
+
+/********* CLI_READER *********/
+
+// static len_t __cli_reader_read_available__(cli_reader_t *self, void **pbuf, len_t pbuf_len) {
+//     stream_t *stream = self->stream;
+//     len_t avail = 0;
+//     len_t read = 0;
+//     void *tmp = NULL;
+//     void *buf = NULL;
+
+//     if (stream->can_seek(stream, STREAM_CHANNEL_READ)) {
+//         avail = stream->get_len(stream, STREAM_CHANNEL_READ);
+//     }
+
+//     if (avail > 0 && avail <= (pbuf_len > 0 ? pbuf_len : CLI_READER_BUF_SIZE)) {
+//         // if we can read the entire buffer in one go, just use our local buffer
+//         if (pbuf == NULL && *pbuf == NULL) {
+//             void *pbuf_tmp;
+//             pbuf = &pbuf_tmp;
+//             *pbuf = self->buffer;
+//             buf = *pbuf;
+//             pbuf_len = CLI_READER_BUF_SIZE;
+//         } else {
+//             buf = *pbuf;
+//         }
+        
+//         len_t read = stream->read(stream, buf, avail);
+//         debug("read %d bytes from uart", read);
+//     } else {
+//         // either we don't know the length, or it's more than our personal buffer so
+//         // we have to fabricate the buffer here
+
+//         // if avail > 0 it indicates that we have the size, it's just bigger than
+//         // our local buffer so use that size, otherwise use the default buffer size
+//         len_t tmp_size = pbuf_len > 0 ? pbuf_len : (avail > 0 ? avail : CLI_READER_BUF_SIZE);
+//         if (pbuf == NULL || *pbuf == NULL) {
+//             tmp = mem->alloc0(tmp_size);
+//             if (tmp == NULL) {
+//                 return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate buffer");
+//             }
+//             void *pbuf_tmp;
+//             pbuf = &pbuf_tmp;
+//             *pbuf = tmp;
+//             buf = *pbuf;
+//         } else {
+//             buf = *pbuf;
+//         }
+
+//         while (stream->can_read(stream)) {
+//             read += stream->read(stream, buf + read, tmp_size);
+
+//             if (read == tmp_size) {
+//                 // we've filled the buffer, so we need to read more
+//                 tmp_size += CLI_READER_BUF_SIZE;
+//                 void *tmp2 = mem->realloc(tmp, tmp_size);
+
+//                 if (tmp2 == NULL) {
+//                     mem->free(tmp);
+//                     return error(CODE_ALLOC_FAIL, "cli_reader: failed to reallocate buffer");
+//                 }
+
+//                 tmp = tmp2;
+//                 *pbuf = tmp;
+//                 buf = *pbuf;
+//             } else {
+//                 // should indicate we've reached EOS
+//                 break;
+//             }
+//         }
+
+//         if (avail == 0) {
+//             avail = read;
+//         }
+//         if (pbuf_len == 0) {
+//             pbuf_len = tmp_size;
+//         }
+//     }
+
+//     if (read > 0 && buf != NULL) {
+//         char *str = (char *)buf;
+//         if (self->auto_newline && str[read - 1] != '\n') {
+            
+//             warn("uart rx did not end with newline, adding one");
+//             str[read++] = '\n';
+//         }
+//         // TODO: do we include the null terminator here in the length/read if this?
+//         if (self->auto_terminate && str[read] != 0) {
+//             if (read == pbuf_len) {
+//                 // we have to move back and overwrite the last character. without null
+//                 // termination this could lead to buffer overflows and such
+//                 read--;
+//             }
+//             str[read] = 0;
+//             warn("uart rx was not null terminated");
+//         }
+        
+//         event_emit(&self->on_receive, self, str);
+
+//         if (self->auto_parse_cmds && self->on_cmd.subscriber_count > 0) {
+//             cli_cmd_t cmd;
+//             if_try (cli_reader_parse_cmd(self, str, &cmd)) {
+//                 event_emit(&self->on_cmd, self, &cmd);
+//             }
+//         }
+//     } else {
+//         warn("cli_reader: __cli_reader_stream_rx event triggered but stream is empty");
+//     }
+
+//     if (tmp != NULL) {
+//         mem->free(tmp);
+//     }
+
+//     return read;
+// }
+
+
+static len_t __cli_reader_read_available(cli_reader_t *self, void **pbuf, len_t pbuf_len) {
+    len_t avail = 0;
+    len_t read = 0;
+    void *tmp = NULL;
+    void *buf = NULL;
+    char c;
+    code_t result = CODE_SUCCESS;
+    bool found_newline = false;
+    len_t start_len = self->writer.len;
+
+    while (self->stream->can_read(self->stream)) {
+        result = self->stream->read_byte(self->stream, &c);
+
+        if (result == CODE_SUCCESS) {
+            if (c == '\n') {
+                found_newline = true;
+                bin_write_byte(&self->writer, 0);
+                break;
+            } else {
+                bin_write_byte(&self->writer, &c);
+            }
+            read++;
+        } else {
+            break;
+        }
+    }
+
+    event_emit(&self->on_receive, self, self->writer.data->buf + start_len);
+
+    if (found_newline) {
+        if (self->auto_parse_cmds && self->on_cmd.subscriber_count > 0) {
+            cli_cmd_t cmd;
+            if_try (cli_reader_parse_cmd(self, self->writer.data->buf, &cmd)) {
+                event_emit(&self->on_cmd, self, &cmd);
+            }
+        }
+        bin_writer_reset(&self->writer, 0);
+    }
+
+    return read;
+}
+
+static void __cli_reader_stream_rx_handler(event_t *event, void *sender, void *args, void *state) {
+    cli_reader_t *self = (cli_reader_t*)state;
+    __cli_reader_read_available(self, NULL, 0);
+}
+
+code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream) {
+    validate(self != NULL);
+    validate(input_stream != NULL);
+    validate(input_stream->can_read != NULL && has_flags(input_stream->cfg.caps, STREAM_CAPS_READ));
+
+    self->auto_newline = false;
+    self->auto_terminate = true;
+    self->auto_parse_cmds = true;
+    
+    self->stream = input_stream;
+    event_init(&self->on_receive);
+
+    blob_init(&self->buf, NULL, CLI_READER_BUF_SIZE, false);
+    bin_writer_init(&self->writer, self->buf.ibuf, 0, DATABOUNDS_EXPAND);
+    bin_reader_init(&self->reader, self->buf.ibuf, 0, DATABOUNDS_EXPAND);
+
+    event_manager_subscribe(&input_stream->events, &STREAM_EVENT_RX, __cli_reader_stream_rx_handler, self);
+}
+
+code_t cli_reader_parse_cmd(cli_reader_t *self, char *cmd, cli_cmd_t *out_cmd) {
+    validate(self != NULL);
+    validate(cmd != NULL);
+    validate(out_cmd != NULL);
+
+    char *p = cmd;
+    char *cmd_start = NULL;
+    char *cmd_end = NULL;
+    char *arg_start = NULL;
+    char *arg_end = NULL;
+    char *arg = NULL;
+    bool in_quotes = false;
+
+    // Initialize the output command structure
+    out_cmd->name = NULL;
+    out_cmd->args = NULL;
+    out_cmd->arg_count = 0;
+
+    // Parse the command
+    while (*p != '\0') {
+        if (cmd_start == NULL && !is_space(*p)) {
+            cmd_start = p;
+        }
+
+        if (cmd_start != NULL && (is_space(*p) || *(p + 1) == '\0')) {
+            cmd_end = (is_space(*p)) ? p : p + 1;
+            break;
+        }
+        p++;
+    }
+
+    if (cmd_start != NULL && cmd_end != NULL) {
+        len_t cmd_len = cmd_end - cmd_start;
+        out_cmd->name = (char *)mem->alloc(cmd_len + 1);
+        strncpy(out_cmd->name, cmd_start, cmd_len);
+        out_cmd->name[cmd_len] = '\0';
+    }
+
+    // Parse the arguments
+    p = cmd_end;
+    while (*p != '\0') {
+        if (arg_start == NULL && !is_space(*p)) {
+            if (*p == '"') {
+                in_quotes = true;
+                arg_start = p + 1;
+            } else {
+                arg_start = p;
+            }
+        } else if (arg_start != NULL && ((in_quotes && *p == '"') || (!in_quotes && is_space(*p)) || *(p + 1) == '\0')) {
+            arg_end = (in_quotes && *p == '"') ? p : (is_space(*p) ? p : p + 1);
+            len_t arg_len = arg_end - arg_start;
+            arg = (char *)mem->alloc(arg_len + 1);
+            strncpy(arg, arg_start, arg_len);
+            arg[arg_len] = '\0';
+
+            // Add the argument to the output command structure
+            out_cmd->args = (char **)mem->realloc(out_cmd->args, sizeof(char *) * (out_cmd->arg_count + 1));
+            out_cmd->args[out_cmd->arg_count] = arg;
+            out_cmd->arg_count++;
+
+            arg_start = NULL;
+            in_quotes = false;
+        }
+        p++;
+    }
+
+    return CODE_SUCCESS;
+}
+
+len_t cli_reader_read_available(cli_reader_t *self, void *buf, len_t max_len, bool wait_for_data) {
+    stream_t *stream = self->stream;
+    validate(stream->can_read != NULL && stream->can_read(stream));
+    len_t read = 0;
+
+    while (!read < max_len) {
+        if (stream->can_read(stream)) {
+            read = __cli_reader_read_available(self, &buf, max_len);
+        }
+
+        // wait for data to be available
+        if (wait_for_data) {
+            sleep_us(100);
+        } else {
+            break;
+        }
+    }
+
+    return read;
+}
+
+void cli_cmd_dispose(cli_cmd_t *cmd) {
+    if (cmd->name != NULL) {
+        mem->free(cmd->name);
+    }
+
+    if (cmd->args != NULL) {
+        for (int i = 0; i < cmd->arg_count; i++) {
+            if (cmd->args[i] != NULL) {
+                mem->free(cmd->args[i]);
+            }
+        }
+        mem->free(cmd->args);
+    }
+}
+
+
+
 
 static void __cli_init() {
     pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();

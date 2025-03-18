@@ -6,6 +6,12 @@ beginsection("T3_GUI")
 
 set(src_dirs
     ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/fonts
+    ${CMAKE_CURRENT_LIST_DIR}/elements
+)
+
+set(inc_dirs
+    ${CMAKE_CURRENT_LIST_DIR}/inc
 )
 
 t3_has_os_reqs(GUI_NUKLEAR)
@@ -13,6 +19,7 @@ t3_has_os_reqs(GUI_NUKLEAR)
 if (${OUT_ENABLED})
     log("adding nuklear src dir")
     list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/nuklear)
+    list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/nuklear)
 endif()
 
 
@@ -21,7 +28,7 @@ t3_create_lib(
     SRC_DIRS
     ${src_dirs}
     INC_DIRS
-    ${CMAKE_CURRENT_LIST_DIR}/inc
+    ${inc_dirs}
     LINK_LIBS
     t3_hal
     t3_core

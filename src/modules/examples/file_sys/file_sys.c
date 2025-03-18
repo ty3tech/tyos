@@ -6,6 +6,7 @@
 
 static char __uart_buf[256];
 
+
 static void __uart_stream_rx_handler(struct __event_t *event, void *sender, void *args, void *state) {
     stream_event_args_t *sargs = (stream_event_args_t *)args;
     stream_t *stream = sargs->stream;
@@ -29,6 +30,21 @@ static void __uart_stream_rx_handler(struct __event_t *event, void *sender, void
     }
 }
 
+static void __cli_reader_receive_handler(struct __event_t *event, void *sender, void *args, void *state) {
+    cli_reader_t *cli_reader = (cli_reader_t *)state;
+
+}
+
+static void __cli_reader_cmd_handler(struct __event_t *event, void *sender, void *args, void *state) {
+    cli_reader_t *cli_reader = (cli_reader_t *)state;
+    cli_cmd_t *cmd = (cli_cmd_t *)args;
+    if (cmd != NULL) {
+        verbose("CLI_CMD: %s", cmd->name);
+        for (int i = 0; i < cmd->arg_count; i++) {
+            verbose("CLI_ARG[%d]: %s", i, cmd->args[i]);
+        } 
+    }
+}
 
 code_t file_sys_init() {
     uart_t *uart = board_get_uart(sys.board, 0);
@@ -40,8 +56,12 @@ code_t file_sys_init() {
         board_get_pin(sys.board, 0, PIN_NUM_SCHEME_GPIO), // tx
         board_get_pin(sys.board, 1, PIN_NUM_SCHEME_GPIO), // rx
         &uart_cfg);
-    event_manager_subscribe(&uart->stream.events, &STREAM_EVENT_RX, __uart_stream_rx_handler, NULL);
+    // event_manager_subscribe(&uart->stream.events, &STREAM_EVENT_RX, __uart_stream_rx_handler, NULL);
     uart_irq_enable(uart, true, true);
+
+    try_fail(cli_reader_init(&file_sys_mod.cli_reader, &uart->stream));
+    // event_subscribe(&file_sys_mod.cli_reader.on_receive, __cli_reader_receive_handler, &file_sys_mod.cli_reader);
+    event_subscribe(&file_sys_mod.cli_reader.on_cmd, __cli_reader_cmd_handler, &file_sys_mod.cli_reader);
     
     return CODE_SUCCESS;
 }

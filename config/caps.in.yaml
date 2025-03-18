@@ -183,6 +183,7 @@ os:
             - OS_CORE_PROPS
             - OS_GUI_DRAWING
             - OS_GUI_FONTS
+            - OS_GUI_THEME
         - ELEMENTS_SLIDER:
             - OS_GUI_ELEMENTS
         - FONTS:

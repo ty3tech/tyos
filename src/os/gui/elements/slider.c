@@ -102,15 +102,15 @@ static void __gui_slider_draw(gui_element_t *elem) {
         error(CODE_NULL_REF, "__gui_slider_draw: elem->scene is NULL");
         return;
     }
-    if (elem->scene->base.engine->canvas == NULL) {
+    if (elem->scene->base.base.engine->canvas == NULL) {
         error(CODE_NULL_REF, "__gui_slider_draw: canvas is NULL");
         return;
     }
 
     if (self->is_vertical) {
-        __gui_slider_draw_vertical(self, elem, &elem->bounds.inner, elem->scene->base.engine->canvas, elem->scene->base.theme);
+        __gui_slider_draw_vertical(self, elem, &elem->bounds.inner, elem->scene->base.base.engine->canvas, elem->scene->base.base.theme);
     } else {
-        __gui_slider_draw_horizontal(self, elem, &elem->bounds.inner, elem->scene->base.engine->canvas, elem->scene->base.theme);
+        __gui_slider_draw_horizontal(self, elem, &elem->bounds.inner, elem->scene->base.base.engine->canvas, elem->scene->base.base.theme);
     }
 }
 

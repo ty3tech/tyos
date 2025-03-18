@@ -10,18 +10,19 @@
 
 #if OS_CAPS(GUI_CANVAS)
 
+#define CANVAS_DEFAULT_FONT &ascii_font
 
 typedef struct {
     drawing_surface_t *surface;
     text_wrap_t wrap_text;
-    // font_t *font;
+    font_t *default_font;
     color_t clear_color;
     len_t draw_count;
     nullable_rect2_t scissor;
 } canvas_t;
 
 
-void canvas_init(canvas_t *self, drawing_surface_t *surface);
+void canvas_init(canvas_t *self, drawing_surface_t *surface, font_t *default_font);
 void canvas_set_surface(canvas_t *self, drawing_surface_t *surface);
 
 void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color);
