@@ -352,7 +352,6 @@ typedef struct {
 #define STR_EMPTY (str_t){0}
 
 
-
 // ******** STRUCTS ********
 
 

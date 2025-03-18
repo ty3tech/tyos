@@ -55,7 +55,7 @@ code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *can
 code_t gui_engine_update(gui_engine_t *self);
 code_t gui_engine_draw(gui_engine_t *self);
 void gui_engine_dispose(gui_engine_t *self);
-void gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene);
+code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene);
 
 code_t gui_scene_init(gui_scene_t *self, char *name, gui_color_theme_t *theme, gui_scene_handler_t on_scene_enter,
     gui_scene_handler_t on_scene_exit, gui_scene_handler_t on_scene_update, gui_scene_handler_t on_scene_draw,

@@ -6,28 +6,36 @@
 
 
 
+#define CR_STATE_INIT 0
+#define CR_STATE_DISPOSED -1
 
 
-
+#define cr_context(_type, _var) _type *_var; if (hashtable_contains_key(&cr->context, #_var)) { _var = hashtable_get(&cr->context, #_var); } else { _var = mem->alloc0(sizeof(_type)); hashtable_insert(&cr->context, #_var, _var); }
+#define cr_contexte() cr_context(cr_context_empty_t, _empty)
+#define cr_contextf(_type, _var, _fn) cr->fn = _fn; _type *_var; if (hashtable_contains_key(&cr->context, #_var)) { _var = hashtable_get(&cr->context, #_var); } else { _var = mem->alloc0(sizeof(_type)); hashtable_insert(&cr->context, #_var, _var); }
+#define cr_contextfe(_fn) cr_contextf(cr_context_empty_t, _empty, _fn)
 #define cr_begin() switch (cr->state) { case 0:
 #define cr_yield() do { cr->state = __LINE__; return; case __LINE__:; } while (0)
 #define cr_yieldx(_x) do { cr->state = __LINE__; return _x; case __LINE__:; } while (0)
-#define cr_context(_type, _name) _type *_name; if (hashtable_contains_key(&cr->context, #_name)) { _name = hashtable_get(&cr->context, #_name); } else { _name = mem->alloc0(sizeof(_type)); hashtable_insert(&cr->context, #_name, _name); }
-#define cr_end(_code) } cr_dispose(cr); cr->result = _code;
-#define cr_endx(_code, _x) } cr_dispose(cr); cr->result = _code;return _x
+#define cr_end() } cr_dispose(&cr)
+#define cr_endx(_x) } cr_dispose(&cr); return _x
 
 
-typedef struct {
+typedef struct __cr {
     int state;
     code_t result;
     hashtable_t context;
+    bool allocd;
+    code_t (*fn)(struct __cr *cr);
 } cr_t;
+
+typedef void *cr_context_empty_t;
 
 
 cr_t *cr_create();
 void cr_init(cr_t *cr);
 bool cr_is_finished(cr_t *cr);
-void cr_dispose(cr_t *cr);
+void cr_dispose(cr_t **cr);
 
 
 
@@ -43,6 +51,16 @@ void cr_dispose(cr_t *cr);
 
 
 ======== EXAMPLE:
+
+typedef struct {
+    debug_name();
+    len_t passed;
+    len_t failed;
+    len_t total;
+    len_t skipped;
+    arraylist_t errors;
+    arraylist_t warnings;
+} unit_test_t;
 
 unit_test_t *run_test_ansi_log(cr_t *cr) {
     int i = 0;

@@ -56,7 +56,7 @@ code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity_t se
     //     return CODE_LOCKED;
     // }
 
-    if (valist_is_empty(valist)) {
+    if (VALIST_IS_EMPTY(valist)) {
         esp_log_write(
             __get_esp_log_level(severity), 
             log_get_severity_tag(severity),

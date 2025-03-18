@@ -692,21 +692,24 @@ code_t hashtable_clear(hashtable_t *self, bool free_values) {
 
     size_t i = 0;
     while (i < self->capacity) {
-        if (self->config.on_remove != NULL) {
-            self->config.on_remove(self->entries[i].key, self->entries[i].value);
-        }
-        if (self->entries[i].key != NULL) {
-            if (self->config.key_type == HASHTABLE_KEY_INT ||
-                self->config.key_type == HASHTABLE_KEY_STR) {
-                self->config.mem->free(self->entries[i].key);
+        if (self->entries[i].key != NULL || self->entries[i].value != NULL) {
+            if (self->config.on_remove != NULL) {
+                self->config.on_remove(self->entries[i].key, self->entries[i].value);
             }
-            self->entries[i].key = NULL;
-        }
-        if (self->entries[i].value != NULL) {
-            if (free_values) {
-                self->config.mem->free(self->entries[i].value);
+            if (self->entries[i].key != NULL) {
+                if (self->config.key_type == HASHTABLE_KEY_INT ||
+                    self->config.key_type == HASHTABLE_KEY_STR) {
+                    self->config.mem->free(self->entries[i].key);
+                }
+                self->entries[i].key = NULL;
             }
-            self->entries[i].value = NULL;
+            if (self->entries[i].value != NULL) {
+                if (free_values) {
+                    self->config.mem->free(self->entries[i].value);
+                }
+                self->entries[i].value = NULL;
+            }
+            self->length--;
         }
         i++;
     }

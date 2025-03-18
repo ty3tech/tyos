@@ -231,11 +231,16 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
 
     if (tag == NULL) {
         tag = log_get_severity_tag(severity);
+        len_t tag_len = strnlen(tag, 16);
+        sprintf(buf + pbuf, "%s ", tag);
+        pbuf += tag_len + 1;
+    } else {
+        len_t tag_len = strnlen(tag, 16);
+        sprintf(buf + pbuf, "[%s] ", tag);
+        pbuf += tag_len + 3;
     }
 
-    len_t tag_len = strnlen(tag, 16);
-    sprintf(buf + pbuf, "[%s] ", tag);
-    pbuf += tag_len + 3;
+    
     // printf("[%s] %s\r\n", tag, log->write_buffer);
     
 #if HAL_CAPS(TIME)
@@ -244,7 +249,11 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
     // }
 #endif
 
-    len = vsprintf(buf + pbuf, msg, valist);
+    if (VALIST_IS_EMPTY(valist)) {
+        len = sprintf(buf + pbuf, "%s", msg);
+    } else {
+        len = vsprintf(buf + pbuf, msg, valist);
+    }
     pbuf += len;
 #if !CFG_PORT_LOG_ADD_NEWLINE
     // these are duplicated now in __log_write_end
@@ -258,7 +267,12 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
         panic(buf);
     } else {
         // atomic operation now happens in the outer scope so we don't need to duplicate it here
-        int written = vprintf(buf, valist);
+        int written;
+        if (VALIST_IS_EMPTY(valist)) {
+            written = printf(buf);
+        } else {
+            written = vprintf(buf, valist);
+        }
         if (written > 0) {
             result = CODE_SUCCESS;
         } else {

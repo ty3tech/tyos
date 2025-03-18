@@ -206,6 +206,7 @@ code_t module_update(module_t *self) {
             self->state = MOD_STATE_RUNNING;
             code_t result = self->update();
             self->state = MOD_STATE_IDLE;
+            return result;
         } else {
             warn("module %x has no update function", self->id);
         }

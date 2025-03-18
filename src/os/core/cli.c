@@ -312,7 +312,7 @@ void ansi_log_style_printv(ansi_log_t *self, char *text, const char *mode, const
     ansi_style_set(&style, mode, fg_color, bg_color);
     stream_write_strn(self->stream, style.buf, sizeof(style.buf), false);
     // write the text itself
-    if (valist_is_empty(valist)) {
+    if (VALIST_IS_EMPTY(valist)) {
         stream_write_str(self->stream, text, false);
     } else {
         stream_write_strv(self->stream, false, text, valist);
@@ -346,7 +346,7 @@ void ansi_log_printf(ansi_log_t *self, char *text, ...) {
 }
 
 void ansi_log_printv(ansi_log_t *self, char *text, va_list valist) {
-    if (valist_is_empty(valist)) {
+    if (VALIST_IS_EMPTY(valist)) {
         stream_write_str(self->stream, text, false);
     } else {
         stream_write_strv(self->stream, false, text, valist);

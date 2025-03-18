@@ -145,8 +145,11 @@ extern int _native_code;
         handle_error_code(_os_code, _native_code, true, NULL, __builtin_return_address(0), __FILE__, __LINE__,    \
                                 __ASSERT_FUNC, #_expr);     \
     } while(0)
-#define __try_seq_member(_expr) if_not_try(_expr) { return _os_code; }
-#define try_fail_seq(...) CALL_MACRO_FOR_EACH(__try_seq_member, ##__VA_ARGS__)
+#define __try_fail_seq_member(_expr) if_not_try(_expr) { return _os_code; }
+#define try_fail_seq(...) CALL_MACRO_FOR_EACH(__try_fail_seq_member, ##__VA_ARGS__)
+
+#define __try_seq_member(_expr) if_not_try(_expr) { break; }
+#define try_seq(...) while(0) { CALL_MACRO_FOR_EACH(__try_seq_member, ##__VA_ARGS__) break; }
 
 
 extern bool datatype_is_null(datatype_t datatype);

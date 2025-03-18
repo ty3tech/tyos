@@ -54,18 +54,33 @@ code_t gui_engine_draw(gui_engine_t *self) {
     }
 }
 
-void gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
+code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
+    validate(self != NULL);
+    validate(scene == NULL || scene->impl != NULL);
+
+    if (scene == self->scene) {
+        warn("gui_engine_set_scene: scene is already set to %s", scene == NULL ? "(none)" : scene->name);
+        return CODE_NO_CHANGE;
+    }
+    
     if (self->scene != NULL) {
+        debug("gui_engine_set_scene: exiting previous scene: %s", self->scene->name);
         // TODO: scene end handler?
-        self->scene->on_scene_exit(self->scene);
+        try_fail(self->scene->on_scene_exit(self->scene));
+        self->scene->bounds = (bounds2_t){0};
         self->scene->engine = NULL;
     }
     self->scene = scene;
     // TODO: scene begin handler?
     if (self->scene != NULL) {
+        debug("gui_engine_set_scene: entering new scene: %s", self->scene->name);
         self->scene->engine = self;
-        self->scene->on_scene_enter(self->scene);
+        self->scene->bounds = rect2_to_bounds2(&self->canvas->surface->rect);
+        try_fail(self->scene->on_scene_enter(self->scene));
+    } else {
+        debug("gui_engine_set_scene: scene is NULL");
     }
+    return CODE_SUCCESS;
 }
 
 void gui_engine_dispose(gui_engine_t *self) {

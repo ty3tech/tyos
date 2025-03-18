@@ -49,6 +49,10 @@ void __nk_free(nk_handle hnd, void *old) {
 }
 
 static code_t __nuklear_begin_scene(gui_scene_immediate_t *scene) {
+    validate(scene != NULL);
+    validate(scene->base.engine != NULL);
+    validate(scene->base.engine->canvas != NULL);
+    
     nuklear_interface_t *iface = scene->iface->impl;
     // iface->ctx.style.window.fixed_background = nk_style_item_color(nk_rgba(0, 0, 0, 255));
     // nk_style_push_style_item(&iface->ctx, &iface->ctx.style.window.fixed_background, nk_style_item_color(nk_rgba(0, 0, 0, 0)));
