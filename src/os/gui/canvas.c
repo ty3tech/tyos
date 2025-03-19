@@ -642,6 +642,18 @@ void canvas_fill_rect_shape(canvas_t *self, rect2_t *rect, color_t color) {
 #if OS_CAPS(GUI_FONTS)
 
 //======== TEXT ========//
+font_t *canvas_get_default_font(canvas_t *self) {
+    if (self->default_font != NULL) {
+        return self->default_font;
+    } else {
+        return font_get_default();
+    }
+}
+
+void canvas_set_default_font(canvas_t *self, font_t *font) {
+    self->default_font = font;
+}
+
 void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap){
     assert(self->surface != NULL);
     self->wrap_text = wrap;

@@ -207,6 +207,7 @@ extern code_t fatal(code_t code, char *msg, ...);
 #define validatec(_cond, _code) if (!(_cond)) return error(_code, "assert failed: "#_cond)
 #define validatecs(_cond, _code, _msg) if (!(_cond)) return error(_code, _msg)
 #define validatecsf(_cond, _code, _msg, ...) if (!(_cond)) return error(_code, _msg, __VA_ARGS__)
+#define validate_alloc(_ptr) if (_ptr == NULL) return error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr)
 
 #define check(_cond) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond) == CODE_SUCCESS)
 #define checks(_cond, _msg) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg) == CODE_SUCCESS)

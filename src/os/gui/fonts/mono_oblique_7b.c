@@ -1,10 +1,17 @@
 #include "t3/gui/fonts/mono_oblique_12pt_7b.h"
 
 
-
-
 #if OS_CAPS(GUI_GFX_FONTS)
 
+typedef struct {
+    uint16_t bitmapOffset; ///< Pointer into GFXfont->bitmap
+    uint8_t width;         ///< Bitmap dimensions in pixels
+    uint8_t height;        ///< Bitmap dimensions in pixels
+    uint8_t xAdvance;      ///< Distance to advance cursor (x axis)
+    int8_t xOffset;        ///< X dist from cursor pos to UL corner
+    int8_t yOffset;        ///< Y dist from cursor pos to UL corner
+    uint8_t yadvance;    ///< Newline distance (y axis)
+} gfx_glyph_t;
 
 const gfx_glyph_t __mono_oblique_12pt_7b_glyph[] = {
     (gfx_glyph_t){0, 0, 0, 14, 0, 1},        // 0x20 ' '

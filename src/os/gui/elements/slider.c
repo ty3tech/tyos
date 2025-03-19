@@ -47,7 +47,7 @@ static void __gui_slider_draw_vertical(gui_slider_t *self, gui_element_t *elem, 
         __value_label_buf[sizeof(__value_label_buf) - 1] = '\0';
     }
     size2_t value_lbl_size = theme->sliders.VALUE_TEXT_FONT->measure_text(theme->sliders.VALUE_TEXT_FONT, 
-        canvas->surface, b.pos.x, b.pos.y, __value_label_buf, 2);
+        canvas->surface, b.pos.x, b.pos.y, __value_label_buf, 2, 0);
 
     b.pos.y = bounds->pos.y + SLIDER_LABEL_PAD;
     b.pos.x = (bounds->pos.x + (bounds->size.width / 2)) - (value_lbl_size.width / 2);
@@ -59,7 +59,7 @@ static void __gui_slider_draw_vertical(gui_slider_t *self, gui_element_t *elem, 
     b.size.width = bounds->size.width - (SLIDER_LABEL_PAD * 2);
     b.size.height = SLIDER_LABEL_HEIGHT;
     size2_t name_lbl_size = theme->sliders.LABEL_TEXT_FONT->measure_text(theme->sliders.LABEL_TEXT_FONT, 
-        canvas->surface, 0, 0, name_txt, 1);
+        canvas->surface, 0, 0, name_txt, 1, 0);
     b.pos.x = (bounds->pos.x + (bounds->size.width / 2)) - (name_lbl_size.width / 2);
     if (b.pos.x < 0) {
         // TODO: measure text with either word wrap or truncate

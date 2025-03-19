@@ -1,6 +1,13 @@
 beginsection("T3_IO")
 
+set(src_dirs ${CMAKE_CURRENT_LIST_DIR})
+
+list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/littlefs)
+list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/zlib)
+
 t3_create_lib(
+    SRC_DIRS
+    ${src_dirs}
     LINK_LIBS
     t3_common
     t3_hal

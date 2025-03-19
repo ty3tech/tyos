@@ -16,6 +16,7 @@ typedef struct {
     drawing_surface_t *surface;
     text_wrap_t wrap_text;
     font_t *default_font;
+    font_size_t default_font_size;
     color_t clear_color;
     len_t draw_count;
     nullable_rect2_t scissor;
@@ -76,6 +77,8 @@ void canvas_fill_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color
 
 #if OS_CAPS(GUI_FONTS)
 // Text
+font_t *canvas_get_default_font(canvas_t *self);
+void canvas_set_default_font(canvas_t *self, font_t *font);
 void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap);
 void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t *bg_color,  
     font_t *font, uint8_t font_size);

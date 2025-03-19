@@ -14,6 +14,9 @@ set(inc_dirs
     ${CMAKE_CURRENT_LIST_DIR}/inc
 )
 
+list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/imaging)
+list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/imaging)
+
 t3_has_os_reqs(GUI_NUKLEAR)
 
 if (${OUT_ENABLED})

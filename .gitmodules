@@ -14,3 +14,6 @@
 [submodule "src/lib/littlefs"]
 	path = src/lib/littlefs
 	url = git@github.com:tye-begotten/littlefs.git
+[submodule "src/lib/zlib"]
+	path = src/lib/zlib
+	url = https://github.com/madler/zlib.git

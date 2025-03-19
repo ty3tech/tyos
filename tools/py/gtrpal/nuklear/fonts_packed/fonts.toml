@@ -1,0 +1,3989 @@
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '@'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 0
+y = 0
+w = 73
+h = 63
+is_rotated = true
+advance = 62
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'W'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 73
+y = 0
+w = 72
+h = 61
+is_rotated = true
+advance = 60
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'm'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 145
+y = 0
+w = 72
+h = 57
+is_rotated = true
+advance = 57
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '%'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 217
+y = 0
+w = 72
+h = 57
+is_rotated = true
+advance = 57
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'M'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 289
+y = 0
+w = 72
+h = 53
+is_rotated = true
+advance = 53
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'G'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 361
+y = 0
+w = 72
+h = 50
+is_rotated = true
+advance = 50
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'w'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 433
+y = 0
+w = 72
+h = 50
+is_rotated = true
+advance = 50
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'O'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 505
+y = 0
+w = 72
+h = 50
+is_rotated = true
+advance = 50
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'Q'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 577
+y = 0
+w = 72
+h = 50
+is_rotated = true
+advance = 50
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'K'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 649
+y = 0
+w = 72
+h = 47
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '&'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 721
+y = 0
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'C'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 793
+y = 0
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'D'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 865
+y = 0
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'U'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 937
+y = 0
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'R'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 0
+y = 63
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'B'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 72
+y = 63
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'H'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 144
+y = 63
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'A'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 216
+y = 63
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'N'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 288
+y = 63
+w = 72
+h = 46
+is_rotated = true
+advance = 46
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'V'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 360
+y = 63
+w = 72
+h = 44
+is_rotated = true
+advance = 43
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'Y'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 432
+y = 63
+w = 72
+h = 44
+is_rotated = true
+advance = 43
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'P'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 504
+y = 63
+w = 72
+h = 43
+is_rotated = true
+advance = 43
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'S'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 576
+y = 63
+w = 72
+h = 43
+is_rotated = true
+advance = 43
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'X'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 648
+y = 63
+w = 72
+h = 43
+is_rotated = true
+advance = 43
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'E'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 720
+y = 63
+w = 72
+h = 43
+is_rotated = true
+advance = 43
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'p'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 792
+y = 63
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'T'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 864
+y = 63
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'F'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 936
+y = 63
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'h'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 0
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'Z'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 72
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'b'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 144
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'd'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 216
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'g'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 288
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'q'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 360
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'L'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 432
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'o'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 504
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'u'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 576
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'n'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 648
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '?'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 720
+y = 109
+w = 72
+h = 39
+is_rotated = true
+advance = 39
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '<'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 792
+y = 109
+w = 72
+h = 37
+is_rotated = true
+advance = 37
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '+'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 864
+y = 109
+w = 72
+h = 37
+is_rotated = true
+advance = 37
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '='
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 936
+y = 109
+w = 72
+h = 37
+is_rotated = true
+advance = 37
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '^'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 0
+y = 148
+w = 72
+h = 37
+is_rotated = true
+advance = 37
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '_'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 72
+y = 148
+w = 72
+h = 37
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '~'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 144
+y = 148
+w = 72
+h = 37
+is_rotated = true
+advance = 37
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '>'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 216
+y = 148
+w = 72
+h = 37
+is_rotated = true
+advance = 37
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'c'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 288
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '2'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 360
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'x'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 432
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'v'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 504
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '9'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 576
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 's'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 648
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'J'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 720
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'k'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 792
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '8'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 864
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '7'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 936
+y = 148
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '#'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 0
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'e'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 72
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '$'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 144
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '6'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 216
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'y'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 288
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'a'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 360
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '5'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 432
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '0'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 504
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '1'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 576
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '4'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 648
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '3'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 720
+y = 185
+w = 72
+h = 36
+is_rotated = true
+advance = 36
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'z'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 792
+y = 185
+w = 72
+h = 32
+is_rotated = true
+advance = 32
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '@'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 864
+y = 185
+w = 36
+h = 32
+is_rotated = true
+advance = 32
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'W'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 900
+y = 185
+w = 36
+h = 30
+is_rotated = true
+advance = 30
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '"'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 936
+y = 185
+w = 72
+h = 30
+is_rotated = true
+advance = 30
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '%'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 0
+y = 221
+w = 36
+h = 28
+is_rotated = true
+advance = 28
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'M'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 36
+y = 221
+w = 36
+h = 27
+is_rotated = true
+advance = 27
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'm'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 72
+y = 221
+w = 36
+h = 27
+is_rotated = true
+advance = 27
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'r'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 108
+y = 221
+w = 72
+h = 26
+is_rotated = true
+advance = 25
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '*'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 180
+y = 221
+w = 72
+h = 25
+is_rotated = true
+advance = 25
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '}'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 252
+y = 221
+w = 72
+h = 25
+is_rotated = true
+advance = 25
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'G'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 324
+y = 221
+w = 36
+h = 25
+is_rotated = true
+advance = 25
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '{'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 360
+y = 221
+w = 72
+h = 25
+is_rotated = true
+advance = 25
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'O'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 432
+y = 221
+w = 36
+h = 25
+is_rotated = true
+advance = 25
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'Q'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 468
+y = 221
+w = 36
+h = 25
+is_rotated = true
+advance = 25
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'f'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 504
+y = 221
+w = 72
+h = 24
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'C'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 576
+y = 221
+w = 36
+h = 23
+is_rotated = true
+advance = 23
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'D'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 612
+y = 221
+w = 36
+h = 23
+is_rotated = true
+advance = 23
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'H'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 648
+y = 221
+w = 36
+h = 23
+is_rotated = true
+advance = 23
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'A'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 684
+y = 221
+w = 36
+h = 23
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'w'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 720
+y = 221
+w = 36
+h = 23
+is_rotated = true
+advance = 23
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'N'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 756
+y = 221
+w = 36
+h = 23
+is_rotated = true
+advance = 23
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'R'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 792
+y = 221
+w = 36
+h = 23
+is_rotated = true
+advance = 23
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'U'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 828
+y = 221
+w = 36
+h = 23
+is_rotated = true
+advance = 23
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'Y'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 864
+y = 221
+w = 36
+h = 22
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'V'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 900
+y = 221
+w = 36
+h = 22
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'X'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 936
+y = 221
+w = 36
+h = 22
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'K'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 972
+y = 221
+w = 36
+h = 22
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'B'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 0
+y = 249
+w = 36
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '&'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 36
+y = 249
+w = 36
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '!'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 72
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 't'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 144
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = ';'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 216
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'j'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 288
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'P'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 360
+y = 249
+w = 36
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'E'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 396
+y = 249
+w = 36
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = ':'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 432
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '('
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 504
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = ')'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 576
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '`'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 648
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = ']'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 720
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '['
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 792
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '-'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 864
+y = 249
+w = 72
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'S'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 936
+y = 249
+w = 36
+h = 21
+is_rotated = true
+advance = 21
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '_'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 972
+y = 249
+w = 36
+h = 20
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'T'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 0
+y = 270
+w = 36
+h = 20
+is_rotated = true
+advance = 20
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'Z'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 36
+y = 270
+w = 36
+h = 20
+is_rotated = true
+advance = 20
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'F'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 72
+y = 270
+w = 36
+h = 20
+is_rotated = true
+advance = 20
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '/'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 108
+y = 270
+w = 72
+h = 19
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '<'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 180
+y = 270
+w = 36
+h = 19
+is_rotated = true
+advance = 19
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '+'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 216
+y = 270
+w = 36
+h = 19
+is_rotated = true
+advance = 19
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '='
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 252
+y = 270
+w = 36
+h = 19
+is_rotated = true
+advance = 19
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '>'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 288
+y = 270
+w = 36
+h = 19
+is_rotated = true
+advance = 19
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '\'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 324
+y = 270
+w = 72
+h = 19
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '~'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 396
+y = 270
+w = 36
+h = 19
+is_rotated = true
+advance = 19
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '7'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 432
+y = 270
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '2'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 468
+y = 270
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '#'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 504
+y = 270
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'q'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 540
+y = 270
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = ' '
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 576
+y = 270
+w = 72
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '$'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 648
+y = 270
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = ','
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 684
+y = 270
+w = 72
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '.'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 756
+y = 270
+w = 72
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'p'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 828
+y = 270
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'o'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 864
+y = 270
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'n'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 900
+y = 270
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = '|'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 936
+y = 270
+w = 72
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'h'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 0
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'u'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 36
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'g'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 72
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'I'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 108
+y = 290
+w = 72
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'e'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 180
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'd'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 216
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'l'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 252
+y = 290
+w = 72
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'b'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 324
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'a'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 360
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = 'i'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 396
+y = 290
+w = 72
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'W'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 468
+y = 290
+w = 23
+h = 18
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '0'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 491
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '1'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 527
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'L'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 563
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '3'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 599
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '?'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 635
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '4'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 671
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '9'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 707
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '8'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 743
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '6'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 779
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '5'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 815
+y = 290
+w = 36
+h = 18
+is_rotated = true
+advance = 18
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '%'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 851
+y = 290
+w = 23
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'v'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 874
+y = 290
+w = 36
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 's'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 910
+y = 290
+w = 36
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'm'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 946
+y = 290
+w = 23
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'z'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 969
+y = 290
+w = 36
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'w'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 0
+y = 308
+w = 23
+h = 16
+is_rotated = true
+advance = 15
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'k'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 23
+y = 308
+w = 36
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'y'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 59
+y = 308
+w = 36
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'x'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 95
+y = 308
+w = 36
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'c'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 131
+y = 308
+w = 36
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'J'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 167
+y = 308
+w = 36
+h = 16
+is_rotated = true
+advance = 16
+
+[[regions]]
+font_name = 'arialbd'
+font_size = 64
+name = "'"
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 74
+x = 203
+y = 308
+w = 72
+h = 15
+is_rotated = true
+advance = 15
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '^'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 275
+y = 308
+w = 36
+h = 15
+is_rotated = true
+advance = 15
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'M'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 311
+y = 308
+w = 23
+h = 15
+is_rotated = true
+advance = 15
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '&'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 334
+y = 308
+w = 23
+h = 14
+is_rotated = true
+advance = 14
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'Q'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 357
+y = 308
+w = 23
+h = 14
+is_rotated = true
+advance = 13
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'K'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 380
+y = 308
+w = 23
+h = 14
+is_rotated = true
+advance = 13
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'Y'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 403
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'V'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 426
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'U'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 449
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 13
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '@'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 472
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'G'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 495
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 13
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'R'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 518
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'H'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 541
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 13
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'O'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 564
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 13
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'N'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 587
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 13
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'X'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 610
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'A'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 633
+y = 308
+w = 23
+h = 13
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '*'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 656
+y = 308
+w = 36
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'B'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 692
+y = 308
+w = 23
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'Z'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 715
+y = 308
+w = 23
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'P'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 738
+y = 308
+w = 23
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'C'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 761
+y = 308
+w = 23
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'S'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 784
+y = 308
+w = 23
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'E'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 807
+y = 308
+w = 23
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'D'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 830
+y = 308
+w = 23
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'T'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 853
+y = 308
+w = 23
+h = 12
+is_rotated = true
+advance = 12
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'r'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 876
+y = 308
+w = 36
+h = 12
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '"'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 912
+y = 308
+w = 36
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '6'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 948
+y = 308
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '~'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 971
+y = 308
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'a'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 994
+y = 308
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'F'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 0
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'J'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 23
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '('
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 46
+y = 324
+w = 36
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = ')'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 82
+y = 324
+w = 36
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'L'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 118
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '#'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 141
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '$'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 164
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '-'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 187
+y = 324
+w = 36
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'x'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 223
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'u'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 246
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '^'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 269
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'q'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 292
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '{'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 315
+y = 324
+w = 36
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'b'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 351
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'c'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 374
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'd'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 397
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'e'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 420
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'p'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 443
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '`'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 466
+y = 324
+w = 36
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'g'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 502
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'o'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 525
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'n'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 548
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'h'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 571
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '+'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 594
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '>'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 617
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '0'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 640
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '='
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 663
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '<'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 686
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '9'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 709
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '8'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 732
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '7'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 755
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '1'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 778
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '5'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 801
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '2'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 824
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '}'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 847
+y = 324
+w = 36
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '4'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 883
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'k'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 906
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '3'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 929
+y = 324
+w = 23
+h = 11
+is_rotated = true
+advance = 11
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '_'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 952
+y = 324
+w = 23
+h = 10
+is_rotated = true
+advance = 8
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'y'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 975
+y = 324
+w = 23
+h = 10
+is_rotated = true
+advance = 10
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'v'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 998
+y = 324
+w = 23
+h = 10
+is_rotated = true
+advance = 10
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '?'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 0
+y = 335
+w = 23
+h = 10
+is_rotated = true
+advance = 10
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'f'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 23
+y = 335
+w = 36
+h = 10
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 's'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 59
+y = 335
+w = 23
+h = 10
+is_rotated = true
+advance = 10
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'j'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 82
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 7
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '.'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 118
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = ']'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 154
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = ';'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 190
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = ':'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 226
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '!'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 262
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 't'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 298
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = ' '
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 334
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'z'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 370
+y = 335
+w = 23
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '['
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 393
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = ','
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 429
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '\'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 465
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '/'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 501
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '*'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 537
+y = 335
+w = 23
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'I'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 560
+y = 335
+w = 36
+h = 9
+is_rotated = true
+advance = 9
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '"'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 596
+y = 335
+w = 23
+h = 8
+is_rotated = true
+advance = 8
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = '|'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 619
+y = 335
+w = 36
+h = 8
+is_rotated = true
+advance = 8
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'r'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 655
+y = 335
+w = 23
+h = 8
+is_rotated = true
+advance = 7
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'i'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 678
+y = 335
+w = 36
+h = 7
+is_rotated = true
+advance = 7
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = 'l'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 714
+y = 335
+w = 36
+h = 7
+is_rotated = true
+advance = 7
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 't'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 750
+y = 335
+w = 23
+h = 7
+is_rotated = true
+advance = 7
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '{'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 773
+y = 335
+w = 23
+h = 7
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '}'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 796
+y = 335
+w = 23
+h = 7
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'f'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 819
+y = 335
+w = 23
+h = 7
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '\'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 842
+y = 335
+w = 23
+h = 6
+is_rotated = true
+advance = 4
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = ')'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 865
+y = 335
+w = 23
+h = 6
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '('
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 888
+y = 335
+w = 23
+h = 6
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'arial'
+font_size = 32
+name = "'"
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 37
+x = 911
+y = 335
+w = 36
+h = 6
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'I'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 947
+y = 335
+w = 23
+h = 6
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '['
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 970
+y = 335
+w = 23
+h = 6
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = ']'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 993
+y = 335
+w = 23
+h = 6
+is_rotated = true
+advance = 6
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'j'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 0
+y = 345
+w = 23
+h = 6
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '/'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 23
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 4
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '.'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 46
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '-'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 69
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = ','
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 92
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = ':'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 115
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = ';'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 138
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'l'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 161
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = ' '
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 184
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '`'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 207
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '!'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 230
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = 'i'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 253
+y = 345
+w = 23
+h = 5
+is_rotated = true
+advance = 5
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = "'"
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 276
+y = 345
+w = 23
+h = 4
+is_rotated = true
+advance = 4
+
+[[regions]]
+font_name = 'ariblk'
+font_size = 16
+name = '|'
+atlas_width = 1024
+atlas_height = 512
+line_spacing = 23
+x = 299
+y = 345
+w = 23
+h = 4
+is_rotated = true
+advance = 4

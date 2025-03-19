@@ -373,7 +373,7 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 }
 
 size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
-        const char *text, font_size_t font_size) {
+        const char *text, font_size_t font_size, len_t str_len) {
     text_wrap_t wrap = surface != NULL ? surface->wrap_text : TEXT_WRAP_NONE;
     size2_t size = {0, 0};
     gfx_font_t *self = (gfx_font_t *) font->impl;
@@ -384,7 +384,7 @@ size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, p
     cursor_x = x, cursor_y = y;
     first_char = self->first;
     last_char  = self->last;
-    textlen    = strlen(text);
+    textlen    = str_len > 0 ? str_len : strlen(text);
     font_size_t size_factor = (font_size_t) (font_size / (self->yadvance * 1.0));
 
     for (i = 0; i < textlen; i++) {

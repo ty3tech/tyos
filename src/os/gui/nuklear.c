@@ -5,14 +5,27 @@
 #endif
 
 
+#include "t3_common.h"
 #include "t3/gui/theme.h"
 #include "t3/gui/immediate.h"
 #include "t3/gui/nuklear.h"
+#include "t3/containers/pool.h"
 
 
 #if OS_CAPS(GUI_NUKLEAR)
 
 #define NUKLEAR_DRAW_DEBUG 0
+
+static pool_t __user_font_pool;
+
+__initializer__(nuklear_init,
+    pool_create_args_t args = POOL_CREATE_ARGS_DEF();
+    args.init_capacity = 5;
+    args.item_init.prealloc = true;
+    args.item_type.datatype = DATATYPE_OBJECT;
+    args.item_type.size_hint = sizeof(struct nk_user_font);
+    pool_init(&__user_font_pool, &args);
+);
 
 static color_t __nuklear_color_convert(struct nk_color color) {
     return RGBA(color.r, color.g, color.b, color.a);
@@ -93,8 +106,7 @@ static code_t __nuklear_end_scene(gui_scene_immediate_t *scene) {
 
 static float __nuklear_measure_text(nk_handle hnd, float h, const char* text, int len) {
     font_t *font = hnd.ptr;
-    font_size_t font_size = font->get_font_size(font, h);
-    return font->measure_text(font, NULL, 0, 0, text, font_size).width;
+    return font->measure_text(font, NULL, 0, 0, text, h, len).width;
 }
 
 code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas) {
@@ -111,14 +123,13 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas) {
     gui_interface_immediate_init(&interface->base, __nuklear_begin_scene, __nuklear_update_scene, 
         __nuklear_draw_scene, __nuklear_end_scene);
     
-    font_t *default_font = font_get_default();
+    font_t *default_font = canvas_get_default_font(canvas);
     if (default_font == NULL) {
         return error(CODE_NULL_REF, "nuklear_init: no default font set");
     }
-    interface->usr_font.height = default_font->get_height(default_font, 1);
+    interface->usr_font.height = 1; //default_font->get_height(default_font, 1);
     interface->usr_font.width = __nuklear_measure_text;
     interface->usr_font.userdata.ptr = default_font;
-
     if (!nk_init(&interface->ctx, &interface->alloc, &interface->usr_font)) {
         return error(CODE_ERROR, "failed to initialize nuklear");
     }
@@ -127,6 +138,21 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas) {
     nuklear_set_theme(&interface->ctx, COLOR_THEME_DARK);
     
     return nuklear_set_canvas(interface, canvas);
+}
+
+void nk_push_font_size(struct nk_context *ctx, font_size_t size) {
+    nuklear_interface_t *interface = ctx->userdata.ptr;
+    struct nk_user_font *font = pool_take(&__user_font_pool);
+    font->height = size;
+    font->width = __nuklear_measure_text;
+    font->userdata.ptr = canvas_get_default_font(interface->canvas);
+    nk_style_push_font(ctx, font);
+}
+
+void nk_pop_font_size(struct nk_context *ctx) {
+    struct nk_user_font *font = (struct nk_user_font *)ctx->style.font;
+    pool_return(&__user_font_pool, font);
+    nk_style_pop_font(ctx);
 }
 
 code_t nuklear_set_canvas(nuklear_interface_t *interface, canvas_t *canvas) {
@@ -322,10 +348,10 @@ code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas) {
                         return error(CODE_NULL_REF, "nuklear_draw: no font provided or set on nuklear_interface and unable to determine default");
                     }
                 }
-                font_size_t font_size = font->get_font_size(font, text->height);
+                // font_size_t font_size = font->get_font_size(font, text->height);
                 canvas_draw_text(canvas, text->x, text->y, 
                     text->string, __nuklear_color_convert(text->foreground), 
-                    &bg_color, font, font_size, NULL);
+                    &bg_color, font, text->height, NULL);
                 break;
             case NK_COMMAND_IMAGE:
                 struct nk_command_image *image = (struct nk_command_image *)cmd;

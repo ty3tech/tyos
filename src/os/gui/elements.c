@@ -827,7 +827,7 @@ static void __gui_label_text_prop_changed(event_t *event, void *sender, void *ar
     gui_label_set_text(self, prop_get_value(prop));
 
     self->text_bounds.size = self->font->measure_text(self->font, self->elem->scene->base.base.engine->canvas->surface, 
-        self->elem->bounds.inner.pos.x, self->elem->bounds.inner.pos.y, self->text_buf, self->font_size);
+        self->elem->bounds.inner.pos.x, self->elem->bounds.inner.pos.y, self->text_buf, self->font_size, 0);
     
     __gui_element_prop_changed(event, sender, args, state);
 }

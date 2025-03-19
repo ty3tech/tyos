@@ -14,7 +14,10 @@ setup(
         "pyyaml",
         "six",
         "pygments",
-        "python-dotenv"
+        "python-dotenv",
+        "CairoSVG",
+        "fonttools",
+        "Pillow"
     ],
     entry_points={
         "console_scripts": [

@@ -1,41 +1,49 @@
 {
     "version": "0.2.0",
-    "inputs": [{
-        "id": "pick_args",
-        "description": "Enter arguments to pass to the program",
-        "type": "promptString",
-        "default": ""
-    }, {
-        "id": "id_name",
-        "type": "promptString",
-        "description": "id_name: enter an identifier name for the id. must be a valid C identifier.\nLeave blank to re-generate existing id's.",
-        "default": ""
-    }, {
-        "id": "id_len",
-        "type": "promptString",
-        "default": "32",
-        "description": "id_len: enter the length of the id, in bytes. must be a power of 2.",
-    }, {
-        "id": "overwrite",
-        "type": "promptString",
-        "default": "0",
-        "description": "overwrite: enter 1 to overwrite the existing id, or 0 to keep it."
-    }, {
-        "id": "port",
-        "type": "promptString",
-        "default": "",
-        "description": "port: enter the name of the port to include in the config."
-    }, {
-        "id": "modules",
-        "type": "promptString",
-        "default": "",
-        "description": "modules: enter a comma-separated list of modules to include in the config."
-    }, {
-        "id": "operation",
-        "type": "promptString",
-        "default": "all",
-        "description": "operation: enter the operation to perform."
-    }],
+    "inputs": [
+        {
+            "id": "pick_args",
+            "description": "Enter arguments to pass to the program",
+            "type": "promptString",
+            "default": ""
+        },
+        {
+            "id": "id_name",
+            "type": "promptString",
+            "description": "id_name: enter an identifier name for the id. must be a valid C identifier.\nLeave blank to re-generate existing id's.",
+            "default": ""
+        },
+        {
+            "id": "id_len",
+            "type": "promptString",
+            "default": "32",
+            "description": "id_len: enter the length of the id, in bytes. must be a power of 2.",
+        },
+        {
+            "id": "overwrite",
+            "type": "promptString",
+            "default": "0",
+            "description": "overwrite: enter 1 to overwrite the existing id, or 0 to keep it."
+        },
+        {
+            "id": "port",
+            "type": "promptString",
+            "default": "",
+            "description": "port: enter the name of the port to include in the config."
+        },
+        {
+            "id": "modules",
+            "type": "promptString",
+            "default": "",
+            "description": "modules: enter a comma-separated list of modules to include in the config."
+        },
+        {
+            "id": "operation",
+            "type": "promptString",
+            "default": "all",
+            "description": "operation: enter the operation to perform."
+        }
+    ],
     "configurations": [
         {
             "name": "t3 (pico/rp2040)",
@@ -172,6 +180,13 @@
             "request": "launch",
             "program": "${workspaceRoot}/tools/py/gtrpal/caps.py",
             "console": "integratedTerminal",
+        },
+        {
+            "name": "Python Debugger: Current File",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal"
         }
     ]
 }

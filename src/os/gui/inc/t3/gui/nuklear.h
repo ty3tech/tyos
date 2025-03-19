@@ -44,9 +44,10 @@ code_t nuklear_set_canvas(nuklear_interface_t *interface, canvas_t *canvas);
 code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas);
 
 code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, 
-    gui_color_theme_t *theme, nuklear_scene_fn draw_handler, nuklear_scene_fn update_handler, 
-    nuklear_scene_fn scene_enter_handler, nuklear_scene_fn scene_exit_handler, nuklear_scene_fn scene_dispose_handler);
-
+gui_color_theme_t *theme, nuklear_scene_fn draw_handler, nuklear_scene_fn update_handler, 
+nuklear_scene_fn scene_enter_handler, nuklear_scene_fn scene_exit_handler, nuklear_scene_fn scene_dispose_handler);
+void nk_push_font_size(struct nk_context *ctx, font_size_t size);    
+void nk_pop_font_size(struct nk_context *ctx);
 
 void nuklear_set_theme(struct nk_context *ctx, color_theme_t theme);
 
