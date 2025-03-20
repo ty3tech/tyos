@@ -80,7 +80,7 @@
         {
             "name": "t3 (pico2/rp2350)",
             "cwd": "${workspaceRoot}",
-            "executable": "${workspaceRoot}/build/gtrpal/src/gtrpal.elf",
+            "executable": "${env:GTRPAL_DIR}/build/gtrpal/src/gtrpal.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",

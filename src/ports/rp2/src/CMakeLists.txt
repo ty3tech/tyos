@@ -24,11 +24,22 @@ t3_create_lib(
     SRC_DIRS ${src_dirs}
 )
 
+# if SEPARATE_LIBS is off, the HAL_LIB_NAME is the same as the the EXE_NAME (gtrpal)
+# if (NOT "${OUT_IMPL_LIB}" STREQUAL "${HAL_LIB_NAME}")
+#     error("OUT_IMPL_LIB (${OUT_IMPL_LIB}) does not match HAL_LIB_NAME (${HAL_LIB_NAME})")
+#     set(OUT_IMPL_LIB ${HAL_LIB_NAME} PARENT_SCOPE)
+# endif()
 
 
-t3_has_reqs(HW_PIO)
+
+t3_has_reqs(HAL_PIO)
 if (${OUT_ENABLED})
     add_subdirectory(pio)
+    t3_target_link_libraries(${HAL_LIB_NAME}
+        EXTERN
+        LINK_SCOPE PUBLIC
+        LIBS ${RP2_PIO_LIB_NAME}
+    )
 endif()
 
 
@@ -41,25 +52,26 @@ var(PICO_CYW43_SUPPORTED)
 # set(PICO_DEFAULT_UART_TX_PIN 8)
 # set(PICO_DEFAULT_UART_RX_PIN 9)
 
-macro (add_opt_lib)
-    t3_parse_args(
-        ""
-        ""
-        "LIBS CAPS"
-        "${ARGN}"
-        ""
-    )
+# has moved into target.cmake as a more general solution
+# macro (add_opt_lib)
+#     t3_parse_args(
+#         ""
+#         ""
+#         "LIBS CAPS"
+#         "${ARGN}"
+#         ""
+#     )
 
-    foreach(cap_name ${__CAPS})
-        t3_has_reqs(${cap_name})
-        if (NOT ${OUT_ENABLED})
-            warn("skipping link_libs ${__LIBS} because req ${cap_name} is not enabled")
-            return()
-        endif()
-    endforeach()
+#     foreach(cap_name ${__CAPS})
+#         t3_has_reqs(${cap_name})
+#         if (NOT ${OUT_ENABLED})
+#             warn("skipping link_libs ${__LIBS} because req ${cap_name} is not enabled")
+#             return()
+#         endif()
+#     endforeach()
     
-    t3_mirrored_link_libraries(${HAL_LIB_NAME} EXTERN LIBS ${__LIBS})
-endmacro()
+#     t3_mirrored_link_libraries(${HAL_LIB_NAME} EXTERN LIBS ${__LIBS})
+# endmacro()
 
 t3_target_link_libraries(${HAL_LIB_NAME} 
     EXTERN
@@ -102,21 +114,22 @@ endif()
 
 
 # OPTIONAL LIBS BASED ON REQS AND CAPS
-add_opt_lib(LIBS pico_rand CAPS HW_RAND)
-add_opt_lib(LIBS hardware_pwm CAPS HW_PWM_OUT)
-add_opt_lib(LIBS hardware_spi CAPS HW_SPI)
-add_opt_lib(LIBS hardware_i2c CAPS HW_I2C)
-add_opt_lib(LIBS hardware_adc CAPS HW_ADC)
-add_opt_lib(LIBS hardware_flash pico_flash CAPS HW_FLASH)
-add_opt_lib(LIBS ${RP2_PIO_LIB_NAME} CAPS HW_PIO)
-add_opt_lib(LIBS hardware_uart CAPS HW_UART)
-add_opt_lib(LIBS hardware_clocks CAPS HW_CLOCKS)
-add_opt_lib(LIBS hardware_timer CAPS HW_TIMER)
-add_opt_lib(LIBS hardware_watchdog CAPS HW_WATCHDOG)
-add_opt_lib(LIBS hardware_dma CAPS HW_DMA)
-add_opt_lib(LIBS hardware_divider CAPS HW_DIVIDER)
-add_opt_lib(LIBS pico_multicore CAPS HW_MULTICORE)
-add_opt_lib(LIBS hardware_interp CPAS HW_INTERP)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_pio CAPS HAL_PIO)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_rand CAPS HAL_RAND)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_pwm CAPS HAL_PWM_OUT)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_spi CAPS HAL_SPI)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_i2c CAPS HAL_I2C)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_adc CAPS HAL_ADC)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_flash pico_flash CAPS HAL_FLASH)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS ${RP2_PIO_LIB_NAME} CAPS HAL_PIO)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_uart CAPS HAL_UART)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_clocks CAPS HAL_CLOCKS)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_timer CAPS HAL_TIMER)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_watchdog CAPS HAL_WATCHDOG)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_dma CAPS HAL_DMA)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_divider CAPS HAL_DIVIDER)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_multicore CAPS HAL_MULTICORE)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_interp CAPS HAL_INTERP)
 
 t3_has_os_reqs(NET_WIFI)
 # has_caps(NET_WIFI has_wifi)

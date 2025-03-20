@@ -29,6 +29,7 @@ typedef enum {
     FONT_TYPE_ASCII,
     FONT_TYPE_BMP,
     FONT_TYPE_TTF,
+    FONT_TYPE_MCUFONT,
 } font_type_t;
 
 typedef struct __font {

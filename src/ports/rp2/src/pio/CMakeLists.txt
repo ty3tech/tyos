@@ -19,14 +19,13 @@ set(RP2_PIO_LIB_NAME ${RP2_PIO_LIB_NAME} PARENT_SCOPE)
 t3_create_lib(
     LIB_NAME ${RP2_PIO_LIB_NAME}
     INC_DIRS ${CMAKE_CURRENT_LIST_DIR}
-    LINK_LIBS
-    hardware_pio
 )
 set(RP2_PIO_LIB_NAME ${OUT_IMPL_LIB})
 set(RP2_PIO_LIB_NAME ${OUT_IMPL_LIB} PARENT_SCOPE)
 
 t3_target_link_libraries(${RP2_PIO_LIB_NAME}
     EXTERN
+    LINK_SCOPE PUBLIC
     LIBS
     hardware_pio
 )

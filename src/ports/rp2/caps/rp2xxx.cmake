@@ -1,4 +1,4 @@
-beginsection("RP2040_CAPS")
+beginsection("RP2xxx_CAPS")
 
 t3_add_board_specs(BOARD_ADC_VREF 3.3)
 t3_add_board_specs(BOARD_GPIO_VREF 3.3)
@@ -14,31 +14,21 @@ t3_add_board_specs(
 t3_add_available_hw_caps(
     HW_ADC
     HW_ATOMIC
-    # HW_DAC
-    # HW_AES
     HW_CLOCK
     HW_DIVIDER
-    # HW_DAC
     HW_DMA
-    # HW_DMA_EX
     HW_GPIO
     HW_I2C
-    # HW_I2C_EX
-    # HW_I2S
     HW_IRQ
     HW_MATH
     HW_PIO
     HW_PWM_OUT
-    # HW_PWM_IN
-    # HW_PWR
-    # HW_PWR_EX
     HW_RAND
-    # HW_RTC
     HW_SPI
     HW_TIME
     HW_UART
-    # HW_WIFI
-    # HW_BLE
+    HW_MULTICORE
+    HW_FLASH
 )
 
 

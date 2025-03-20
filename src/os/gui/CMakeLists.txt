@@ -6,24 +6,59 @@ beginsection("T3_GUI")
 
 set(src_dirs
     ${CMAKE_CURRENT_LIST_DIR}
-    ${CMAKE_CURRENT_LIST_DIR}/fonts
-    ${CMAKE_CURRENT_LIST_DIR}/elements
 )
 
 set(inc_dirs
     ${CMAKE_CURRENT_LIST_DIR}/inc
 )
 
-list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/imaging)
-list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/imaging)
+t3_add_opt_src_dirs(src_dirs
+    SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}/fonts
+    CAPS OS_GUI_FONTS
+)
 
-t3_has_os_reqs(GUI_NUKLEAR)
+t3_add_opt_src_dirs(src_dirs
+    SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}/elements
+    CAPS OS_GUI_ELEMENTS
+)
 
-if (${OUT_ENABLED})
-    log("adding nuklear src dir")
-    list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/nuklear)
-    list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/nuklear)
-endif()
+t3_add_opt_list(
+    OPT_LISTS src_dirs inc_dirs
+    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/fonts/decoder
+    CAPS OS_GUI_MCU_FONTS
+)
+
+# list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/fonts/decoder)
+# list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/fonts/decoder)
+
+t3_add_opt_list(
+    OPT_LISTS src_dirs inc_dirs
+    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/imaging
+    CAPS OS_GUI_IMAGING
+)
+
+# list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/imaging)
+# list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/imaging)
+
+# list(APPEND src_dirs
+#     ${CMAKE_CURRENT_LIST_DIR}
+#     ${CMAKE_CURRENT_LIST_DIR}/fonts
+#     ${CMAKE_CURRENT_LIST_DIR}/elements
+# )
+
+# t3_has_os_reqs(GUI_NUKLEAR)
+
+# if (${OUT_ENABLED})
+#     log("adding nuklear src dir")
+#     list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/nuklear)
+#     list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/nuklear)
+# endif()
+
+t3_add_opt_list(
+    OPT_LISTS src_dirs inc_dirs
+    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/nuklear
+    CAPS OS_GUI_NUKLEAR
+)
 
 
 

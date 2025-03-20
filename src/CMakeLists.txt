@@ -1,6 +1,38 @@
 beginsection("T3_SRC")
 
 
+function (t3_get_port_caps) 
+    log("importing HAL caps files")
+    port_invoke(include_hal_caps)
+
+    if (NOT ${OUT_INVOKE_SUCCESS})
+        # if not specified, by default look for a caps file by convention
+        log("looking for default hal_caps")
+
+        # caps files are self-cascading, meaning each higher level caps should include it's
+        # base caps file(s), which can include it's base file(s), etc.
+        # e.g. esp32_s3_wroom_1_N16R8 -> esp32_s3_wroom_1 -> esp32_s3_wroom -> esp32_s3 -> esp32
+
+        # therefore, we first look for the highest level caps file and let it cascade down
+        # default to the HAL_TARGET name if no other caps are found
+
+        # TODO: should we break down part number and look upwards for a caps file from here?
+        # i.e. esp32_s3_wroom_1_N16R8, esp32_s3_wroom_1, esp32_s3_wroom, esp32_s3, esp32...
+        if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/ports/${HAL_TARGET}/caps/${HAL_BOARD}.cmake)
+            t3_include_hal_caps(${CMAKE_CURRENT_LIST_DIR}/ports/${HAL_TARGET}/caps/${HAL_BOARD}.cmake)
+        elseif (EXISTS ${CMAKE_CURRENT_LIST_DIR}/ports/${HAL_TARGET}/caps/${HAL_TARGET}.cmake)
+            t3_include_hal_caps(${CMAKE_CURRENT_LIST_DIR}/ports/${HAL_TARGET}/caps/${HAL_TARGET}.cmake)
+        else()
+            error("no hal_caps found for ${HAL_TARGET}")
+        endif()
+    endif()
+endfunction()
+
+function (t3_get_mod_caps)
+
+endfunction()
+
+
 t3_find_var(DEBUG)
 t3_add_defs("DEBUG=${DEBUG}")
 t3_add_defs("SYSENV=SYSENV_${SYSENV_NAME}")
@@ -9,6 +41,26 @@ t3_add_defs("SYSENV=SYSENV_${SYSENV_NAME}")
 t3_add_board_specs("HAL_BOARD=\"${HAL_BOARD}\"")
 string(TOUPPER ${HAL_BOARD} hal_board_upper)
 t3_add_defs(${hal_board_upper})
+
+
+# need to load in port capabilities before loading any other modules since
+# they may depend on them
+
+
+t3_get_port_caps()
+
+foreach(inc_mod ${INCLUDE_MODULES})
+    if (EXISTS ${inc_mod})
+        if (EXISTS ${inc_mod}/caps.cmake)
+            log("loading caps from included module ${inc_mod}")
+            include(${inc_mod}/caps.cmake)
+        else()
+            error("no caps file found in included module ${inc_mod}")
+        endif()
+    else()
+        error("module not found at: ${CMAKE_CURRENT_LIST_DIR}/${inc_mod}")
+    endif()
+endforeach()
 
 
 t3_add_subdirectory(common)

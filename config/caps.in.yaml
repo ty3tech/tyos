@@ -117,6 +117,9 @@ os:
         - I2C
         - IRQ
         - LCD
+        - LITTLEFS:
+            - OS_IO_FS
+        - ZLIB
         - PEAK_DETECT
         - PWM_OUT
         - RF:
@@ -190,6 +193,10 @@ os:
             - OS_GUI_DRAWING
         - GFX_FONTS:
             - OS_GUI_FONTS
+        - IMAGING:
+            - OS_GUI_DRAWING
+        - MCU_FONTS:
+            - OS_GUI_FONTS
         - MENU
         - NUKLEAR:
             - OS_GUI_CORE
@@ -240,7 +247,7 @@ os:
             - OS_CORE_TIME
             - OS_CORE_LINKLIST
         - PROC:
-            - HW_MULTICORE
+            - HAL_MULTICORE
         - THREAD:
             - OS_IO_IRQ
     shared:

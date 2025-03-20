@@ -422,7 +422,7 @@ endfunction()
 
 # creates a headers lib and impl lib, optionally with custom sources and lib name
 # ""
-# "LIB_PREFIX LIB_NAME LIB_SRC_PATH SCOPE INC_SCOPE"
+# "LIB_PREFIX LIB_NAME LIB_SRC_PATH SCOPE INC_SCOPE LINK_SCOPE"
 # "IMPL_SOURCES INC_DIRS"
 # "LIB_PREFIX t3 LIB_NAME ${def_lib_name} LIB_SRC_PATH ${CMAKE_CURRENT_LIST_DIR}"
 # inputs:
@@ -441,12 +441,14 @@ function(t3_create_lib)
         get_filename_component(def_lib_name ${CMAKE_CURRENT_LIST_DIR} NAME)
     endif()
 
+    get_default_scope(${def_lib_name} LINK def_link_scope)
+
     t3_parse_args(
         ""
-        "LIB_PREFIX LIB_NAME LIB_SRC_PATH SCOPE INC_SCOPE"
+        "LIB_PREFIX LIB_NAME LIB_SRC_PATH SCOPE INC_SCOPE LINK_SCOPE"
         "IMPL_SOURCES SRC_DIRS INC_DIRS LINK_LIBS"
         "${ARGN}"
-        "LIB_PREFIX t3 LIB_NAME ${def_lib_name} LIB_SRC_PATH ${CMAKE_CURRENT_LIST_DIR}"
+        "LIB_PREFIX t3 LIB_NAME ${def_lib_name} LIB_SRC_PATH ${CMAKE_CURRENT_LIST_DIR} LINK_SCOPE ${def_link_scope}"
     )
 
     temp(lib_full_name "${__LIB_PREFIX}_${__LIB_NAME}")
@@ -543,7 +545,7 @@ function(t3_create_lib)
     endif()
 
     if (NOT "${__LINK_LIBS}" STREQUAL "")
-        t3_mirrored_link_libraries(${impl_lib} LIBS ${__LINK_LIBS})
+        t3_mirrored_link_libraries(${impl_lib} SCOPE ${__LINK_SCOPE} LIBS ${__LINK_LIBS})
     endif()
 
     t3_parse_outs(TRUE "" "LIB_PREFIX HEADERS_LIB IMPL_LIB" "" "HEADERS_LIB ${headers_lib} IMPL_LIB ${impl_lib}")
@@ -553,11 +555,12 @@ function(t3_create_lib)
     clear_temps()
 endfunction()
 
-# "FORCE" 
+# "FORCE EXTERN" 
 # "SCOPE" 
 # "LIBS" 
 # ""
 function(t3_mirrored_link_libraries TARGET)
+    # TODO: rename SCOPE to LINK_SCOPE for consistency and clarity
     t3_parse_args("FORCE EXTERN" "SCOPE" "LIBS" "${ARGN}" "")
 
     if (${ARGC} LESS 2)
@@ -752,3 +755,170 @@ macro(t3_target_conditional_source target scope def)
         log("skipping CONDITIONAL SOURCE: ${ARGN}")
     endif()
 endmacro()
+
+
+function (t3_reqs_conditional)
+t3_parse_args(
+    ""
+    ""
+    "CAPS"
+    "${ARGN}"
+    "")
+
+    set(has_all_caps TRUE)
+    set(missing_caps "")
+    
+    if (NOT "${__CAPS}" STREQUAL "")
+        foreach(cap_name ${__CAPS})
+            t3_has_reqs(${cap_name})
+            if (NOT ${OUT_ENABLED})
+                warn("skipping link_libs ${__LIBS} because req ${cap_name} is not enabled")
+                list(APPEND missing_caps ${cap_name})
+                set(has_all_caps FALSE)
+            endif()
+        endforeach()
+    else()
+        warn("t3_caps_conditional: no capabilities provided")
+    endif()
+
+    t3_parse_outs(TRUE "" "ENABLED" "MISSING_CAPS" "ENABLED ${has_all_caps} MISSING_CAPS ${missing_caps}")
+endfunction()
+
+
+# links LIBS with a target if all provided capabilities are enabled
+# ""
+# "LINK_SCOPE"
+# "LIBS CAPS"
+# "LINK_SCOPE ${def_link_scope}"
+function (t3_add_opt_libs target)
+    get_default_scope(${target} LINK def_link_scope)
+    t3_parse_args(
+        ""
+        "LINK_SCOPE"
+        "LIBS CAPS"
+        "${ARGN}"
+        "LINK_SCOPE ${def_link_scope}"
+    )
+
+    
+    if (${T3_SEPARATE_LIBS} AND NOT DEFINED ${target})
+        error("t3_add_opt_libs: invalid target provided: ${target}")
+    elseif ("${target}" STREQUAL "")
+        error("no target provided")
+    else()
+        t3_reqs_conditional(CAPS ${__CAPS})
+        if (NOT ${OUT_ENABLED})
+            log("skipping link_libs ${__LIBS} because req caps ${OUT_MISSING_CAPS} are not enabled")
+        else()
+            if (NOT "${__LIBS}" STREQUAL "")
+                t3_mirrored_link_libraries(${target} EXTERN SCOPE ${__LINK_SCOPE} LIBS ${__LIBS})
+            else()
+                warn("no LIBS arg passed to add_opt_lib")
+            endif()
+        endif()
+    endif()
+    t3_parse_outs(TRUE "" "ENABLED" "" "ENABLED ${OUT_ENABLED}")
+endfunction()
+
+# adds SRC_DIRS to a target if all provided capabilities are enabled
+# ""
+# ""
+# "SRC_DIRS CAPS"
+# ""
+function (t3_add_opt_src_dirs src_dirs_list)
+    t3_parse_args(
+        ""
+        ""
+        "SRC_DIRS CAPS"
+        "${ARGN}"
+        ""
+    )
+
+    t3_reqs_conditional(CAPS ${__CAPS})
+    if (NOT ${OUT_ENABLED})
+        log("skipping src_dirs ${__SRC_DIRS} because req caps ${OUT_MISSING_CAPS} are not enabled")
+    else()
+        if (NOT "${__SRC_DIRS}" STREQUAL "")
+            set(${src_dirs_list} ${${src_dirs_list}} ${__SRC_DIRS} PARENT_SCOPE)
+        else()
+            warn("no SRC_DIRS arg passed to t3_add_opt_src_dirs")
+        endif()
+    endif()
+
+    t3_parse_outs(TRUE "" "ENABLED" "" "ENABLED ${OUT_ENABLED}")
+endfunction()
+
+# adds SRC_DIRS to a target if all provided capabilities are enabled
+# ""
+# ""
+# "SRC_DIRS CAPS"
+# ""
+function (t3_add_opt_inc_dirs inc_dirs_list)
+    t3_parse_args(
+        ""
+        ""
+        "INC_DIRS CAPS"
+        "${ARGN}"
+        ""
+    )
+
+    t3_reqs_conditional(CAPS ${__CAPS})
+    if (NOT ${OUT_ENABLED})
+        log("skipping inc_dirs ${__INC_DIRS} because req caps ${OUT_MISSING_CAPS} are not enabled")
+        return()
+    else()
+        if (NOT "${__INC_DIRS}" STREQUAL "")
+            set(${inc_dirs_list} ${${inc_dirs_list}} ${__INC_DIRS} PARENT_SCOPE)
+        else()
+            warn("no INC_DIRS arg passed to t3_add_opt_inc_dirs")
+        endif()
+    endif()
+
+    t3_parse_outs(TRUE "" "ENABLED" "" "ENABLED ${OUT_ENABLED}")
+endfunction()
+
+# adds OPTIONS to a one or more lists specified by OPT_LIST (single) and/or OPT_LISTS (multiple)
+# if all provided capabilities are enabled
+# if no OPT_LISTS are provided, the OPTIONS are added to the OUT_OPT_LIST variable
+# ""
+# "OPT_LIST"
+# "OPT_LISTS OPTIONS CAPS"
+# ""
+function (t3_add_opt_list)
+    t3_parse_args(
+        ""
+        "OPT_LIST"
+        "OPT_LISTS OPTIONS CAPS"
+        "${ARGN}"
+        ""
+    )
+
+    set(OUT_OPT_LIST "")
+
+    t3_reqs_conditional(CAPS ${__CAPS})
+
+    if (NOT ${OUT_ENABLED})
+        log("skipping options ${__OPTIONS} because req caps ${OUT_MISSING_CAPS} are not enabled")
+        return()
+    else()
+        if (NOT "${__OPTIONS}" STREQUAL "")
+            if ("${__OPT_LIST}" STREQUAL "" AND "${__OPT_LISTS}" STREQUAL "")
+                warn("t3_add_opt_list: no OPT_LIST or OPT_LISTS provided, creating output variable list 'OUT_OPT_LIST'")
+                list(APPEND OUT_OPT_LIST ${__OPTIONS})
+            else()
+                if (NOT "${__OPT_LIST}" STREQUAL "")
+                    list(APPEND ${__OPT_LIST} ${__OPTIONS})
+                endif()
+                if (NOT "${__OPT_LISTS}" STREQUAL "")
+                    foreach (opt_list ${__OPT_LISTS})
+                        set(${opt_list} ${${opt_list}} ${__OPTIONS} PARENT_SCOPE)
+                    endforeach()
+                endif()
+            endif()
+        else()
+            warn("no OPTIONS arg passed to t3_add_opt_list")
+        endif()
+    endif()
+
+    t3_parse_outs(TRUE "" "ENABLED" "OPT_LIST" "ENABLED ${OUT_ENABLED} OPT_LIST ${OUT_OPT_LIST}")
+endfunction()

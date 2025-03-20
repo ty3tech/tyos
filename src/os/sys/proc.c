@@ -2,6 +2,8 @@
 #include "t3/core/log.h"
 
 
+#if OS_CAPS(SYS_PROC)
+
 static bool __handle_code(proc_t *proc, code_t code) {
     proc->retval = code;
     if (code != CODE_SUCCESS) {
@@ -163,3 +165,5 @@ __attribute__((weak)) code_t hal_proc_init(proc_t *self) {
 __attribute__((weak)) void hal_proc_sleep(proc_t *self, ticks_t ticks) {
     sleep_ticks(ticks);
 }
+
+#endif

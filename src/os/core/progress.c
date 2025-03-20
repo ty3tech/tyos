@@ -101,7 +101,6 @@ void progress_set_status(progress_t *self, int status) {
         return;
     }
     self->status = status;
-    return CODE_SUCCESS;
 }
 
 void progress_increment_status(progress_t *self) {

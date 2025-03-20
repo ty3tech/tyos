@@ -1,5 +1,4 @@
 from functools import reduce
-from turtle import st
 from gtrpal.__init__ import *
 from sys import stdout
 import yaml

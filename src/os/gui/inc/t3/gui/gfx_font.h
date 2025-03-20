@@ -33,7 +33,7 @@ typedef struct {
 } gfx_font_t;
 
 
-font_t *gfx_font_mono_oblique_12pt_7b();
+// font_t *gfx_font_mono_oblique_12pt_7b();
 code_t gfx_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
     uint8_t c, color_t color, color_t *bg_color, font_size_t font_size);
 code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 

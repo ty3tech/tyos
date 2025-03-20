@@ -2,6 +2,8 @@
 
 
 
+#if OS_CAPS(SYS_PROC)
+
 #define CORE_SYNC_FLAG 951
 
 proc_t *core0_async_proc = NULL;
@@ -93,4 +95,4 @@ code_t hal_proc_run_async(proc_t *self) {
     }
 }
 
-
+#endif

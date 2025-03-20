@@ -14,30 +14,33 @@ if (NOT EXISTS ${T3_PORT_PATH})
 endif()
 
 
-log("importing HAL caps files")
-port_invoke(include_hal_caps)
+# this functionality has moved to the parent level so caps can be pulled in before
+# any other modules are loaded
 
-if (NOT ${OUT_INVOKE_SUCCESS})
-    # if not specified, by default look for a caps file by convention
-    log("looking for default hal_caps")
+# log("importing HAL caps files")
+# port_invoke(include_hal_caps)
 
-    # caps files are self-cascading, meaning each higher level caps should include it's
-    # base caps file(s), which can include it's base file(s), etc.
-    # e.g. esp32_s3_wroom_1_N16R8 -> esp32_s3_wroom_1 -> esp32_s3_wroom -> esp32_s3 -> esp32
+# if (NOT ${OUT_INVOKE_SUCCESS})
+#     # if not specified, by default look for a caps file by convention
+#     log("looking for default hal_caps")
 
-    # therefore, we first look for the highest level caps file and let it cascade down
-    # default to the HAL_TARGET name if no other caps are found
+#     # caps files are self-cascading, meaning each higher level caps should include it's
+#     # base caps file(s), which can include it's base file(s), etc.
+#     # e.g. esp32_s3_wroom_1_N16R8 -> esp32_s3_wroom_1 -> esp32_s3_wroom -> esp32_s3 -> esp32
 
-    # TODO: should we break down part number and look upwards for a caps file from here?
-    # i.e. esp32_s3_wroom_1_N16R8, esp32_s3_wroom_1, esp32_s3_wroom, esp32_s3, esp32...
-    if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/caps/${HAL_BOARD}.cmake)
-        t3_include_hal_caps(${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/caps/${HAL_BOARD}.cmake)
-    elseif (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/caps/${HAL_TARGET}.cmake)
-        t3_include_hal_caps(${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/caps/${HAL_TARGET}.cmake)
-    else()
-        error("no hal_caps found for ${HAL_TARGET}")
-    endif()
-endif()
+#     # therefore, we first look for the highest level caps file and let it cascade down
+#     # default to the HAL_TARGET name if no other caps are found
+
+#     # TODO: should we break down part number and look upwards for a caps file from here?
+#     # i.e. esp32_s3_wroom_1_N16R8, esp32_s3_wroom_1, esp32_s3_wroom, esp32_s3, esp32...
+#     if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/caps/${HAL_BOARD}.cmake)
+#         t3_include_hal_caps(${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/caps/${HAL_BOARD}.cmake)
+#     elseif (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/caps/${HAL_TARGET}.cmake)
+#         t3_include_hal_caps(${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/caps/${HAL_TARGET}.cmake)
+#     else()
+#         error("no hal_caps found for ${HAL_TARGET}")
+#     endif()
+# endif()
 
 # if (COMMAND ${HAL_TARGET}_include_hal_caps)
 #     # platform can define it's own routine for including caps files
@@ -53,6 +56,7 @@ endif()
 #         ${CMAKE_CURRENT_LIST_DIR}/${HAL_TARGET}/boards/${HAL_BOARD}_caps.cmake
 #     )
 # endif()
+
 
 
 port_invoke(pre_hal_lib)

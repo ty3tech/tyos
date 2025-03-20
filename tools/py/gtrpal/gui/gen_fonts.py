@@ -11,31 +11,17 @@ FONTS_OUT_DIR = CWD["fonts_packed"]
 FONTS_OUT_DIR.mkdir(exist_ok=True)
 
 FONT_PACKER = CWD["font-packer"]
+MCUFONT = CWD["mcufont"]
 FONT_HEADER_TEMPLATE = GTRPAL_TEMPLATES_DIR["font.h"]
+
+CHAR_RANGES = [range(0, 0xff), range(0x2010, 0x2015)]
+# CHARS = 0-255 0x2010-0x2015
 
 
 class FontRegion:
-    # [[regions]]
-    # font_name = 'arialbd'
-    # font_size = 64
-    # name = 'W'
-    # atlas_width = 1024
-    # atlas_height = 512
-    # line_spacing = 74
-    # x = 73
-    # y = 0
-    # w = 72
-    # h = 61
-    # is_rotated = true
-    # advance = 60
     def __init__(self, props: dict):
         # font name is on the parent
-        # self.font_name = props["font_name"]
-        # self.font_size = props["font_size"]
-        self.name: str = props["name"]
-        # self.atlas_width = props["atlas_width"]
-        # self.atlas_height = props["atlas_height"]
-        # self.line_spacing = props["line_spacing"]
+        self.name: str = props["name"] # character name
         self.x: int = props["x"]
         self.y: int = props["y"]
         self.w: int = props["w"]
@@ -81,22 +67,7 @@ class PackedFont:
         return True
 
 
-
-# typedef struct {
-#     uint16_t bitmapOffset; ///< Pointer into GFXfont->bitmap
-#     uint8_t width;         ///< Bitmap dimensions in pixels
-#     uint8_t height;        ///< Bitmap dimensions in pixels
-#     uint8_t xAdvance;      ///< Distance to advance cursor (x axis)
-#     int8_t xOffset;        ///< X dist from cursor pos to UL corner
-#     int8_t yOffset;        ///< Y dist from cursor pos to UL corner
-#     uint8_t yadvance;    ///< Newline distance (y axis)
-# } gfx_glyph_t;
-
-# const gfx_glyph_t __mono_oblique_12pt_7b_glyph[] = {
-#     (gfx_glyph_t){0, 0, 0, 14, 0, 1},        // 0x20 ' '
-#     (gfx_glyph_t){0, 4, 15, 14, 6, -14},     // 0x21 '!'
-#     (gfx_glyph_t){8, 8, 7, 14, 5, -14},      // 0x22 '"'
-def generate_font_header(font: PackedFont):
+def font_packer_generate_font_header(font: PackedFont):
     template = FONT_HEADER_TEMPLATE.read_all()
     template = template.replace("%font_name%", font.font_name.lower())
     template = template.replace("%FONT_NAME%", font.font_name.upper())
@@ -119,51 +90,8 @@ def generate_font_header(font: PackedFont):
     
     Image.open(FONTS_OUT_DIR[f"fonts.png"].absolute).save(FONTS_OUT_DIR[f"fonts.bmp"].absolute)
     
-    # const gfx_glyph_t __mono_oblique_12pt_7b_glyph[] = {
-    # (gfx_glyph_t){0, 0, 0, 14, 0, 1},        // 0x20 ' '
-    # (gfx_glyph_t){0, 4, 15, 14, 6, -14},     // 0x21 '!'
-    # (gfx_glyph_t){8, 8, 7, 14, 5, -14},      // 0x22 '"'
-    # (gfx_glyph_t){15, 11, 16, 14, 3, -14},   // 0x23 '#'
-    # (gfx_glyph_t){37, 10, 18, 14, 4, -15},   // 0x24 '$'
-    # (gfx_glyph_t){60, 11, 15, 14, 3, -14},   // 0x25 '%'
-    # }
-    
-    # const uint8_t __mono_oblique_12pt_7b_bmp[] = {
-    #     0x11, 0x11, 0x12, 0x22, 0x22, 0x00, 0x0E, 0xE0, 0xE7, 0xE7, 0xC6, 0xC6,
-    #     0xC6, 0x84, 0x84, 0x02, 0x40, 0x88, 0x12, 0x02, 0x40, 0x48, 0x7F, 0xC2,
-    #     0x40, 0x48, 0x11, 0x1F, 0xF8, 0x48, 0x09, 0x02, 0x40, 0x48, 0x09, 0x02,
-    #     0x20, 0x02, 0x01, 0x00, 0xF4, 0xC3, 0x60, 0x50, 0x04, 0x00, 0xC0, 0x0F,
-    #     0x00, 0x60, 0x0A, 0x02, 0x81, 0x30, 0xC7, 0xC0, 0x80, 0x20, 0x08, 0x00,
-    #     0x0E, 0x02, 0x20, 0x84, 0x10, 0x82, 0x20, 0x38, 0x00, 0x38, 0x38, 0x38,
-    # }
-    
-    # const gfx_font_t __mono_oblique_12pt_7b = {
-    #     .bitmap = (uint8_t*)__mono_oblique_12pt_7b_bmp,
-    #     .glyph = (gfx_glyph_t*)__mono_oblique_12pt_7b_glyph, 
-    #     .first = 0x20, 
-    #     .last = 0x7E, 
-    #     .yadvance = 24,
-    #     .subset = NULL
-    # };
 
-    # font_t mono_oblique_12pt_7b_font = {
-    #     .font_type = FONT_TYPE_GFX_GLYPH,
-    #     .can_scale = font_caps_false,
-    #     .draw_char = gfx_font_draw_char,
-    #     .draw_text = gfx_font_draw_text,
-    #     .measure_text = gfx_font_measure_text,
-    #     .get_height = gfx_font_get_height,
-    #     .get_font_size = gfx_font_get_size,
-    #     .impl = (void *)&__mono_oblique_12pt_7b
-    # };
-
-    # __initializer__(mono_oblique_7b_font,
-    #     font_register(&mono_oblique_12pt_7b_font);
-    # )
-    pass
-
-
-def generate_fonts():
+def font_packer_generate_fonts():
     log(FONT_PACKER.absolute)
     if not FONT_PACKER.is_file:
         error(f"Font packer not found: {FONT_PACKER}")
@@ -216,7 +144,129 @@ def generate_fonts():
         log(f"  Regions: {len(font.regions)}")
         for region in font.regions:
             log(f"    {region.name}: {region.x},{region.y} {region.w}x{region.h} ({region.advance})")
-            generate_font_header(font)            
+            font_packer_generate_font_header(font)            
+
+
+
+
+# FONT_SIZES = [8, 12, 16, 20, 24, 32]
+FONT_SIZES = [12]
+
+
+def __mcufont(cmd: str, *args):
+    log(f"calling: mcufont {cmd} {' '.join(args)}")
+    proc = run_proc([MCUFONT.absolute, cmd, *args], cwd=CWD)
+    if proc.return_code != 0:
+        error(f"command: 'mcufont {cmd} {' '.join(args)}' failed with code {proc.return_code}")
+    if proc.stdout:
+        log(proc.stdout)
+    if proc.stderr:
+        log(proc.stderr, color=AnsiColors.RED, io=sys.stderr)
+        
+    return proc
+    
+
+
+# Usage: mcufont <command> [options] ...
+# Commands for importing:
+#    import_ttf <ttffile> <size> [bw]     Import a .ttf font into a data file.
+#    import_bdf <bdffile>                 Import a .bdf font into a data file.
+
+# Commands for inspecting and editing data files:
+#    filter <datfile> <range> ...         Remove everything except specified characters.
+#    show_glyph <datfile> <index>         Show the glyph at index.
+
+# Commands specific to rlefont format:
+#    rlefont_size <datfile>               Check the encoded size of the data file.
+#    rlefont_optimize <datfile>           Perform an optimization pass on the data file.
+#    rlefont_export <datfile> [outfile]   Export to .c source code.
+#    rlefont_show_encoded <datfile>       Show the encoded data for debugging.
+
+# Commands specific to bwfont format:
+#    bwfont_export <datfile> [outfile]    Export to .c source code.
+def mcufont_generate_fonts():
+    log("mcufont_generate_fonts()")
+    log(MCUFONT.absolute)
+
+    for file, depth in FONTS_IN_DIR.walk(include=[".ttf"]):
+        if file.is_dir:
+            continue
+        if file.exists and file.is_file and file.ext == ".ttf":
+            for font_size in FONT_SIZES:
+                log(f"Generating font: {file.name_without_ext}")
+                
+                __mcufont("import_ttf", file.absolute, str(font_size))
+                # proc = run_proc([MCUFONT.absolute, "import_ttf", file.absolute, font_size], cwd=CWD) 
+                # if proc.stdout:
+                #     log(proc.stdout)
+                # if proc.stderr:
+                #     log(proc.stderr, color=AnsiColors.RED, io=sys.stderr)
+                    
+                # if proc.return_code != 0:
+                #     error(f"Font generator failed with code {proc.return_code}")
+                #     continue
+                
+                dat_file = FONTS_IN_DIR[f"{file.name_without_ext}{font_size}.dat"]
+                if not dat_file.exists:
+                    error(f"Font data file not found: {dat_file.absolute}")
+                    continue
+                log(f"font data file generated: {dat_file.absolute}")
+                
+                dat_file = dat_file.move_to(FONTS_OUT_DIR, overwrite=True)
+                log(f"font data file moved to: {dat_file.absolute}")
+                
+
+                # Glyph count:       154
+                # Glyph bbox:        12x14 pixels
+                # Uncompressed size: 12936 bytes
+                # Compressed size:   9332 bytes
+                # Bytes per glyph:   60
+                size_info = __mcufont("rlefont_size", dat_file.absolute).stdout
+                info(f"font data file size: {size_info}")
+                size_info = size_info.split("\n")
+                for line in size_info:
+                    if line.startswith("Glyph count:"):
+                        glyph_count = int(line.split(":")[1].strip())
+                    if line.startswith("Glyph bbox:"):
+                        bbox = line.replace(" pixels", "").split(":")[1].strip().split("x")
+                        bbox = (int(bbox[0]), int(bbox[1]))
+                    if line.startswith("Uncompressed size:"):
+                        uncompressed_size = int(line.replace(" bytes", "").split(":")[1].strip())
+                    if line.startswith("Compressed size:"):
+                        compressed_size = int(line.replace(" bytes", "").split(":")[1].strip())
+                    if line.startswith("Bytes per glyph:"):
+                        bytes_per_glyph = int(line.split(":")[1].strip())
+                log(f"font data file size: {glyph_count} glyphs, {bbox[0]}x{bbox[1]} pixels, {uncompressed_size} bytes uncompressed, {compressed_size} bytes compressed, {bytes_per_glyph} bytes per glyph")
+                
+                ranges = []
+                for range in CHAR_RANGES:
+                    if glyph_count > range.stop:
+                        ranges.append(range)
+                    else:
+                        info(f"skipping range: {hex(range.start)}-{hex(range.stop)}")
+
+                if len(ranges) > 0:  
+                    ranges = list(map(lambda range: f"{hex(range.start)}-{hex(range.stop)}", ranges))
+
+                    verbose(f"filtering font data file: {dat_file.absolute}, ranges: {', '.join(ranges)}")
+                    __mcufont("filter", dat_file.absolute, *ranges)
+                
+                # verbose("optimizing font data file")
+                # __mcufont("rlefont_optimize", dat_file.absolute)
+                
+                out_file = FONTS_OUT_DIR[f"{file.name_without_ext}{font_size}.c"]
+                out_file.parent.mkdir(exist_ok=True)
+                verbose("exporting font data file to C source code")
+                
+                __mcufont("rlefont_export", dat_file.absolute, out_file.absolute)
+                verbose(f"font data file exported to: {out_file.absolute}")
+                
+                info(f"successfully generated font: {file.name_without_ext} {font_size}")                
+        else:
+            warn(f"Skipping invalid path node: {file.absolute}")
+
+
 
 if __name__ == "__main__":
-    generate_fonts()
+    # font_packer_generate_fonts()
+    mcufont_generate_fonts()

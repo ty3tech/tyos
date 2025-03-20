@@ -95,6 +95,11 @@ macro(port_parse_part_num part_num)
 endmacro()
 
 
+# function (rp2_include_hal_caps) 
+#     log("importing RP2 HAL caps files")
+# endfunction()
+
+
 set(CREATE_HEADERS_LIB FALSE)
 set(HEADERS_TRGT_SCOPE INTERFACE)
 set(HEADERS_INC_SCOPE INTERFACE)

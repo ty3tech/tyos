@@ -3,6 +3,7 @@
 
 #include "t3/core.h"
 #include "t3/io/storage.h"
+#include <stdio.h>
 
 
 
