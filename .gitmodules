@@ -17,3 +17,6 @@
 [submodule "src/lib/zlib"]
 	path = src/lib/zlib
 	url = https://github.com/madler/zlib.git
+[submodule "src/lib/mcufont"]
+	path = src/lib/mcufont
+	url = https://github.com/mcufont/mcufont.git
