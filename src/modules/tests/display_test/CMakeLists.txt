@@ -2,41 +2,62 @@ beginsection("MOD_DISPLAY_TEST")
 
 t3_add_defs(DEBUG=1)
 
-if ("${T3_PORT}" STREQUAL "rp2")
-t3_add_hal_reqs(
-    PIO
+# typedef enum {
+#     #if RESX_FONT_FAMILY_ARIAL
+#         ARIAL,
+#     #endif
+#     #if RESX_FONT_FAMILY_ARIALBD
+#         ARIALBD,
+#     #endif
+#     #if RESX_FONT_FAMILY_ARIBLK
+#         ARIBLK,
+#     #endif
+#     #if RESX_FONT_FAMILY_COUSINE_REGULAR
+#         COUSINE_REGULAR,
+#     #endif
+#     #if RESX_FONT_FAMILY_DROIDSANS
+#         DROIDSANS,
+#     #endif
+#     #if RESX_FONT_FAMILY_KARLA_REGULAR
+#         KARLA_REGULAR,
+#     #endif
+#     #if RESX_FONT_FAMILY_KENVECTOR_FUTURE
+#         KENVECTOR_FUTURE,
+#     #endif
+#     #if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
+#         KENVECTOR_FUTURE_THIN,
+#     #endif
+#     #if RESX_FONT_FAMILY_PROGGYCLEAN
+#         PROGGYCLEAN,
+#     #endif
+#     #if RESX_FONT_FAMILY_PROGGYTINY
+#         PROGGYTINY,
+#     #endif
+#     #if RESX_FONT_FAMILY_RALEWAY_BOLD
+#         RALEWAY_BOLD,
+#     #endif
+#     #if RESX_FONT_FAMILY_ROBOTO_BOLD
+#         ROBOTO_BOLD,
+#     #endif
+#     #if RESX_FONT_FAMILY_ROBOTO_LIGHT
+#         ROBOTO_LIGHT,
+#     #endif
+#     #if RESX_FONT_FAMILY_ROBOTO_REGULAR
+#         ROBOTO_REGULAR,
+#     #endif
+#         FONT_FAMILY_COUNT
+#     } font_family_t;
+
+t3_inc_resx(
+    INC_DEPS
+    RESX
+        FONT_FAMILY_ROBOTO_REGULAR
+        FONT_FAMILY_ROBOTO_BOLD
+        FONT_FAMILY_ARIAL
+        FONT_FAMILY_COUSINE_REGULAR
+        FONT_FAMILY_PROGGYCLEAN
+        FONT_FAMILY_RALEWAY_BOLD
 )
-endif()
-
-t3_add_os_reqs(
-    CORE_TIME
-    CORE_RAND
-    CORE_MATH2DF
-
-    IO_BOARD
-    IO_SPI
-    IO_I2C
-    IO_DMA
-    IO_IRQ
-    IO_ADC
-    IO_PWM_OUT
-    IO_CONTROLS
-    IC_DISPLAYS
-    IC_DISPLAYS_FRAME_BUF
-    IC_DISPLAYS_SSD1306
-    IC_DISPLAYS_SSD1309
-    IC_DISPLAYS_SSD1351
-    IC_DISPLAYS_ST7735
-    IC_DISPLAYS_ST7789v2
-    
-    GUI_DRAWING
-    GUI_CANVAS
-    GUI_FONTS
-    GUI_ELEMENTS
-    GUI_ASCII_FONTS
-    GUI_GFX_FONTS
-)
-
 
 set(impl_sources
     module.c

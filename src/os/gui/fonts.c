@@ -15,12 +15,54 @@ font_t **fonts = NULL;
 event_t on_default_font_changed;
 #endif
 
+
+
+const font_t *font_family_get_size(font_family_t *font_family, font_size_t size) {
+    // validate(font_family != NULL, CODE_NULL_REF, "font_family_get_size: font_family is NULL");
+    // validate(size > 0, CODE_INVALID_ARG, "font_family_get_size: size is invalid");
+    // validate(font_family->font_count > 0, CODE_INVALID_ARG, "font_family_get_size: font_family has no fonts");
+
+    for (int i = 0; i < font_family->font_count; i++) {
+        if (font_family->sizes[i] == size) {
+            return font_family->fonts[i];
+        }
+    }
+
+    // if we get here, the size is not found
+    // check if the font family can scale
+    if (font_family->can_scale != NULL && font_family->can_scale(font_family)) {
+        // TODO: implement scaling
+    }
+
+    // if we get here, the size is not found and the font family cannot scale
+    // return the closes size we can find
+    const font_t *closest = NULL;
+    font_size_t closest_diff = 0;
+    for (int i = 0; i < font_family->font_count; i++) {
+        font_size_t diff = abs(font_family->sizes[i] - size);
+
+        if (closest == NULL || closest_diff == 0 || diff < closest_diff) {
+            closest = font_family->fonts[i];
+            closest_diff = diff;
+        }
+    }
+
+    if (closest == NULL) {
+        closest = font_family->fonts[0];
+    }
+
+    return closest;
+}
+
+
+
+
 void font_set_default(font_t *font) {
     font_t *old = default_font;
     default_font = font;
 
 #if OS_CAPS(CORE_EVENTS)
-    event_emit(&on_default_font_changed, default_font, old);
+    event_emit(&on_default_font_changed, (void *)default_font, (void *)old);
 #endif
 }
 
@@ -72,7 +114,7 @@ code_t font_register(font_t *font) {
 __initializer__(fonts, 
     event_init(&on_default_font_changed);
     if (default_font != NULL) {
-        event_emit(&on_default_font_changed, default_font, NULL);
+        event_emit(&on_default_font_changed, (void *)default_font, NULL);
     }
 )
 #endif

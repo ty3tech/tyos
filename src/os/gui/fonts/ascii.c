@@ -108,6 +108,7 @@ const ascii_font_t ascii = {
 };
 
 font_t ascii_font = {
+    .debug_name = "ascii",
     .font_type = FONT_TYPE_ASCII,
     .can_scale = font_caps_false,
     .draw_char = ascii_font_draw_char,

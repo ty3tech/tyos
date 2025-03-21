@@ -1,0 +1,31 @@
+
+#include "t3/gui/mcu_font.h"
+#include "t3/gui/fonts/font_list.h"
+
+#if OS_CAPS(GUI_MCU_FONTS)
+#if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
+
+font_family_t kenvector_future_thin_fonts = {
+    .debug_name = "kenvector_future_thin",
+    .id = FONT_FAMILY_KENVECTOR_FUTURE_THIN,
+    .font_type = FONT_TYPE_MCUFONT,
+    .font_count = 6,
+    .sizes = (font_size_t[6]){ 8, 12, 16, 20, 24, 32 },
+    .can_scale = mcu_font_family_can_scale,
+    .draw_char = mcu_font_draw_char,
+    .draw_text = mcu_font_draw_text,
+    .measure_text = mcu_font_measure_text,
+    .get_height = mcu_font_get_height,
+    .get_font_size = mcu_font_get_size,
+    .fonts = (font_t*[6]){ 
+        &kenvector_future_thin_8_font,
+        &kenvector_future_thin_12_font,
+        &kenvector_future_thin_16_font,
+        &kenvector_future_thin_20_font,
+        &kenvector_future_thin_24_font,
+        &kenvector_future_thin_32_font
+    },
+};
+
+#endif
+#endif

@@ -1,0 +1,31 @@
+
+#include "t3/gui/mcu_font.h"
+#include "t3/gui/fonts/font_list.h"
+
+#if OS_CAPS(GUI_MCU_FONTS)
+#if RESX_FONT_FAMILY_RALEWAY_BOLD
+
+font_family_t raleway_bold_fonts = {
+    .debug_name = "raleway_bold",
+    .id = FONT_FAMILY_RALEWAY_BOLD,
+    .font_type = FONT_TYPE_MCUFONT,
+    .font_count = 6,
+    .sizes = (font_size_t[6]){ 8, 12, 16, 20, 24, 32 },
+    .can_scale = mcu_font_family_can_scale,
+    .draw_char = mcu_font_draw_char,
+    .draw_text = mcu_font_draw_text,
+    .measure_text = mcu_font_measure_text,
+    .get_height = mcu_font_get_height,
+    .get_font_size = mcu_font_get_size,
+    .fonts = (font_t*[6]){ 
+        &raleway_bold_8_font,
+        &raleway_bold_12_font,
+        &raleway_bold_16_font,
+        &raleway_bold_20_font,
+        &raleway_bold_24_font,
+        &raleway_bold_32_font
+    },
+};
+
+#endif
+#endif

@@ -150,7 +150,7 @@ def __add_config_file(title, ext_out_file, config_file, insert = False):
 
 
 
-def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: list[str], specs: list[str], clear: bool):
+def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: list[str], resx: list[str], specs: list[str], clear: bool):
     log("creating config.h template from t3_config_generated.h")
     template_file = GTRPAL_DIR["data/templates/t3_config.h"]
     generated_template_file = GTRPAL_DIR["data/templates/t3_config_generated.h"]
@@ -262,6 +262,16 @@ def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: l
         build_cfg_file.insert(specs_text, line_index = 2)
     else:
         warn("no BOARD_SPECS specified, skipping BOARD_SPECS generation")
+        
+    if resx:
+        verbose(f"adding RESX to config_generated: {specs}")
+        
+        resx_text = __header_section_comment("BEGIN RESX DEFINITIONS")
+        for res in resx:
+            resx_text += f"\n#define {res} 1"
+        resx_text += __header_section_comment("END RESX DEFINITIONS")
+        build_cfg_file.insert(resx_text, line_index = 2)
+        
     
     # std includes and defs
     if len(std_files) == 0:
@@ -300,20 +310,28 @@ def pre_config(ctx, port: str):
 @click.option("--port", required=True, help="port to include in config_ext")
 @click.option("--board", required=True, help="board code to search for board specific config files")
 @click.option("--caps", required=False, help="comma separated list of OS/HAL CAPS to include in config_generated")
+@click.option("--resx", required=False, help="comma separated list of RESX definitions to include in config_generated")
 @click.option("--specs", required=False, help="comma separated list of BOARD_SPECS to include in config_generated")
 # @click.option("--clear", "-c", is_flag=True, default=False, help="clear the build config file before writing")
 @click.option("--add_inc", required=False, help="optional list of additional header files to include in config")
 @click.pass_context
-def post_config(ctx, modules: str, port: str, board: str, caps: str, specs: str, add_inc: str):
+def post_config(ctx, modules: str, port: str, board: str, caps: str, resx: str, specs: str, add_inc: str):
     log("beginning post_config with args:")
     log(f"modules: {modules}")
     log(f"port: {port}")
     log(f"board: {board}")
     log(f"caps: {caps}")
+    log(f"resx: {resx}")
     log(f"specs: {specs}")
     # log(f"clear: {clear}")
     log(f"add_inc: {add_inc}")
-    gen_build_config_out(parse_list_arg(modules), port, board, parse_list_arg(caps), parse_list_arg(specs), False)
+    gen_build_config_out(parse_list_arg(modules), 
+        port, 
+        board, 
+        parse_list_arg(caps), 
+        parse_list_arg(resx), 
+        parse_list_arg(specs), 
+        False)
     run_port_command(port, ctx)
 
 

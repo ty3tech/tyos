@@ -14,6 +14,10 @@ typedef struct {
 } mcu_font_state_t;
 
 
+bool mcu_font_family_can_scale(font_family_t *font_family) {
+    return false;
+}
+
 bool mcu_font_can_scale(font_t *font) {
     return false;
 }
@@ -65,7 +69,7 @@ code_t mcu_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
     mf_render_aligned(&mf->font, x, y, MF_ALIGN_LEFT, text, 0, __mf_character_callback_t, &state);
 }
 
-size2_t mcu_font_measure_text(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+size2_t mcu_font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
     const char *text, font_size_t font_size, len_t str_len) {
     const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
     return (size2_t){
@@ -74,12 +78,12 @@ size2_t mcu_font_measure_text(struct __font *font, drawing_surface_t *surface, p
     };
 }
 
-dim_t mcu_font_get_height(struct __font *font, font_size_t font_size) {
+dim_t mcu_font_get_height(font_t *font, font_size_t font_size) {
     struct mf_rlefont_s *mf = (struct mf_rlefont_s *)font->impl;
     return mf->font.height;
 }
 
-font_size_t mcu_font_get_size(struct __font *font, dim_t height) {
+font_size_t mcu_font_get_size(font_t *font, dim_t height) {
     struct mf_rlefont_s *mf = (struct mf_rlefont_s *)font->impl;
     // TODO: search for the closest font size in this family
     return mf->font.height;

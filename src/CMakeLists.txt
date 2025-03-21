@@ -161,6 +161,7 @@ configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH
 pack(modules ${INCLUDE_MODULES})
 # global_read(modules MODULES_ENABLED)
 global_read(caps CAPS)
+global_read(resx RESX_INC)
 global_read(specs T3_BOARD_SPECS)
 global_read(comp_defs T3_COMP_DEFS)
 global_read(inc_dirs T3_INCLUDE_PATHS)
@@ -172,17 +173,19 @@ if (${T3_OUTPUT_SRC})
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.inc "${inc_dirs}")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.specs "${specs}")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.caps "${caps}")
+    file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.resx "${caps}")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.defs "${comp_defs}")
 endif()
 
 string(JOIN "," modules ${modules})
 string(JOIN "," caps ${caps})
+string(JOIN "," resx ${resx})
 string(JOIN "," specs ${specs})
 string(JOIN "," inc_dirs ${inc_dirs})
 
 
-log("RUNNING POST_CONFIG SCRIPT with args: modules=${modules} port=${HAL_TARGET} board=${HAL_BOARD} caps=${caps}")
-py_cli(post_config "--modules=${modules}" "--port=${HAL_TARGET}" "--board=${HAL_BOARD}" "--caps=${caps}" "--specs=${specs}")
+log("RUNNING POST_CONFIG SCRIPT with args: --modules=${modules} --port=${HAL_TARGET} --board=${HAL_BOARD} --caps=${caps} --resx=${resx}")
+py_cli(post_config "--modules=${modules}" "--port=${HAL_TARGET}" "--board=${HAL_BOARD}" "--caps=${caps}" "--resx=${resx}" "--specs=${specs}")
 
 py_cmd(pre_build "--port=${HAL_TARGET}")
 

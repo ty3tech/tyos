@@ -1,0 +1,31 @@
+
+#include "t3/gui/mcu_font.h"
+#include "t3/gui/fonts/font_list.h"
+
+#if OS_CAPS(GUI_MCU_FONTS)
+#if RESX_FONT_FAMILY_ARIBLK
+
+font_family_t ariblk_fonts = {
+    .debug_name = "ariblk",
+    .id = FONT_FAMILY_ARIBLK,
+    .font_type = FONT_TYPE_MCUFONT,
+    .font_count = 6,
+    .sizes = (font_size_t[6]){ 8, 12, 16, 20, 24, 32 },
+    .can_scale = mcu_font_family_can_scale,
+    .draw_char = mcu_font_draw_char,
+    .draw_text = mcu_font_draw_text,
+    .measure_text = mcu_font_measure_text,
+    .get_height = mcu_font_get_height,
+    .get_font_size = mcu_font_get_size,
+    .fonts = (font_t*[6]){ 
+        &ariblk_8_font,
+        &ariblk_12_font,
+        &ariblk_16_font,
+        &ariblk_20_font,
+        &ariblk_24_font,
+        &ariblk_32_font
+    },
+};
+
+#endif
+#endif

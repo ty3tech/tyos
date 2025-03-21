@@ -47,6 +47,7 @@ endif()
 beginsection("T3")
 
 include(${T3_CMAKE_PATH}/caps.cmake)
+include(${T3_CMAKE_PATH}/resx.cmake)
 include(${T3_CMAKE_PATH}/target.cmake)
 include(${T3_CMAKE_PATH}/configure.cmake)
 include(${T3_CMAKE_PATH}/execute.cmake)

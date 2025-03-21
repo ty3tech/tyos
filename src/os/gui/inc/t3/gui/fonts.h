@@ -6,6 +6,8 @@
 #include "t3/math2d.h"
 #include "t3/gui/color.h"
 #include "t3/gui/drawing.h"
+#include "t3/gui/fonts/font_family.h"
+#include "t3/gui/fonts/font_id.h"
 
 
 #if OS_CAPS(GUI_FONTS)
@@ -15,9 +17,11 @@
 // #define DEFAULT_FONT_PTR &DEFAULT_FONT
 
 
-struct __font;
+typedef const struct __font_family font_family_t;
+typedef const struct __font font_t;
 
-typedef bool (*font_caps_t)(struct __font *font);
+typedef bool (*font_caps_t)(font_t *font);
+typedef bool (*font_family_caps_t)(font_family_t *font_family);
 
 // extern const font_caps_t font_caps_true;
 // extern const font_caps_t font_caps_false;
@@ -32,32 +36,63 @@ typedef enum {
     FONT_TYPE_MCUFONT,
 } font_type_t;
 
-typedef struct __font {
+typedef enum {
+    FONT_STYLE_NONE = 0,
+    FONT_STYLE_BOLD = 1,
+    FONT_STYLE_ITALIC = 2,
+    FONT_STYLE_OBLIQUE = 4,
+} font_style_t;
+
+typedef const struct __font_family {
+    debug_name();
     font_type_t font_type;
+    font_family_id_t id;
+    font_family_caps_t can_scale;
+    code_t (*draw_char)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+        uint8_t c, color_t color, color_t *bg_color, font_size_t font_size);
+    code_t (*draw_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+        const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size);
+    size2_t (*measure_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+        const char *text, font_size_t font_size, len_t str_len);
+    dim_t (*get_height)(font_t *font, font_size_t font_size);
+    font_size_t (*get_font_size)(font_t *font, dim_t height);
+    len_t font_count;
+    font_size_t *sizes;
+    font_t **fonts;
+} font_family_t;
+
+typedef const struct __font {
+    debug_name();
+    font_type_t font_type;
+    font_family_t font_family;
+    font_id_t id;
     impl_t impl;
     font_caps_t can_scale;
-    code_t (*draw_char)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    code_t (*draw_char)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         uint8_t c, color_t color, color_t *bg_color, font_size_t font_size);
-    code_t (*draw_text)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    code_t (*draw_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size);
-    size2_t (*measure_text)(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    size2_t (*measure_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size, len_t str_len);
-    dim_t (*get_height)(struct __font *font, font_size_t font_size);
-    font_size_t (*get_font_size)(struct __font *font, dim_t height);
+    dim_t (*get_height)(font_t *font, font_size_t font_size);
+    font_size_t (*get_font_size)(font_t *font, dim_t height);
 } font_t;
 
 extern font_t *default_font;
-#ifdef FONT_COUNT
-extern font_t *fonts[FONT_COUNT + 1];
-#else
-extern font_t **fonts;
-#endif
+// #ifdef FONT_COUNT
+// extern font_t *fonts[FONT_COUNT + 1];
+// #else
+// extern font_t **fonts;
+// #endif
 
 #if OS_CAPS(CORE_EVENTS)
 extern event_t on_default_font_changed;
 #endif
 
 __decl_initializer__(fonts);
+
+font_t *font_family_get_size(font_family_t *font_family, font_size_t size);
+
 
 code_t font_register(font_t *font);
 void font_set_default(font_t *font);

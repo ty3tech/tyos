@@ -77,6 +77,7 @@
 
 
 
+
 float fps;
 float dps;
 len_t dpf;
@@ -116,7 +117,8 @@ static bool __test_ssd1306 = false;
 static bool __test_ssd1309 = false;
 static bool __test_st7735 = false;
 static bool __test_st7789v2 = true;
-static bool __test_gui = true;
+static bool __test_gui = false;
+static bool __test_fonts = true;
 static bool __test_btn1 = true;
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
@@ -271,7 +273,16 @@ code_t display_test_init() {
     
     __init_comm();
 
-    gui_engine_init(&mod.gui, NULL, &canvas, NULL);
+    mod.theme = GUI_COLOR_THEME_DEFAULT();
+    
+#if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
+    nuklear_init(&mod.nuke, &canvas);
+    mod.iface = &mod.nuke.base.base;
+#elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
+    mod.iface = &mod.elements.base.base;
+#endif
+
+    gui_engine_init(&mod.gui, mod.iface, &canvas, NULL);
 
     ctrl_mgr_init(sys.board, NULL);
 
@@ -325,6 +336,8 @@ code_t display_test_init() {
 
     if (__test_gui) {
         gui_test_init();
+    } else if (__test_fonts) {
+        font_test_init();
     }
 
     return result;
@@ -520,6 +533,8 @@ static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, v
 static void __run_tests() {
     if (__test_gui) {
         gui_test_update();
+    } else if (__test_fonts) {
+        font_test_update();        
     } else {
         // __test_fill_color();
         __test_shapes();

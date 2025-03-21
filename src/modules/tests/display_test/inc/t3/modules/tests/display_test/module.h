@@ -9,11 +9,24 @@
 #include "t3/io/uart.h"
 #include "t3/gui/canvas.h"
 #include "t3/gui/core.h"
+#include "t3/gui/theme.h"
+#if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
+#include "t3/gui/nuklear.h"
+#elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
+#include "t3/gui/elements.h"
+#endif
 
 
 typedef struct {
     module_t base;
     gui_engine_t gui;
+    gui_color_theme_t theme;
+#if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
+    nuklear_interface_t nuke;
+#elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
+    gui_interface_elements_t elements;
+#endif
+    gui_interface_t *iface;
 } display_test_module_t;
 
 
@@ -41,3 +54,6 @@ code_t display_test_enable(bool enabled);
 
 void gui_test_init();
 void gui_test_update();
+
+void font_test_init();
+void font_test_update();

@@ -372,7 +372,7 @@ code_t gfx_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
     return CODE_SUCCESS;
 }
 
-size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+size2_t gfx_font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size, len_t str_len) {
     text_wrap_t wrap = surface != NULL ? surface->wrap_text : TEXT_WRAP_NONE;
     size2_t size = {0, 0};
@@ -422,12 +422,12 @@ size2_t gfx_font_measure_text(struct __font *font, drawing_surface_t *surface, p
     return size;
 }
 
-dim_t gfx_font_get_height(struct __font *font, font_size_t font_size) {
+dim_t gfx_font_get_height(font_t *font, font_size_t font_size) {
     gfx_font_t *self = (gfx_font_t *) font->impl;
     return self->yadvance * font_size;
 }
 
-font_size_t gfx_font_get_size(struct __font *font, dim_t height) {
+font_size_t gfx_font_get_size(font_t *font, dim_t height) {
     gfx_font_t *self = (gfx_font_t *) font->impl;
     if (height < self->yadvance) return 1;
     

@@ -1,0 +1,31 @@
+
+#include "t3/gui/mcu_font.h"
+#include "t3/gui/fonts/font_list.h"
+
+#if OS_CAPS(GUI_MCU_FONTS)
+#if RESX_FONT_FAMILY_PROGGYCLEAN
+
+font_family_t proggyclean_fonts = {
+    .debug_name = "proggyclean",
+    .id = FONT_FAMILY_PROGGYCLEAN,
+    .font_type = FONT_TYPE_MCUFONT,
+    .font_count = 6,
+    .sizes = (font_size_t[6]){ 8, 12, 16, 20, 24, 32 },
+    .can_scale = mcu_font_family_can_scale,
+    .draw_char = mcu_font_draw_char,
+    .draw_text = mcu_font_draw_text,
+    .measure_text = mcu_font_measure_text,
+    .get_height = mcu_font_get_height,
+    .get_font_size = mcu_font_get_size,
+    .fonts = (font_t*[6]){ 
+        &proggyclean_8_font,
+        &proggyclean_12_font,
+        &proggyclean_16_font,
+        &proggyclean_20_font,
+        &proggyclean_24_font,
+        &proggyclean_32_font
+    },
+};
+
+#endif
+#endif

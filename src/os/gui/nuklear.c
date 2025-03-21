@@ -129,7 +129,7 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas) {
     }
     interface->usr_font.height = 1; //default_font->get_height(default_font, 1);
     interface->usr_font.width = __nuklear_measure_text;
-    interface->usr_font.userdata.ptr = default_font;
+    interface->usr_font.userdata.ptr = (void *)default_font;
     if (!nk_init(&interface->ctx, &interface->alloc, &interface->usr_font)) {
         return error(CODE_ERROR, "failed to initialize nuklear");
     }
@@ -145,7 +145,7 @@ void nk_push_font_size(struct nk_context *ctx, font_size_t size) {
     struct nk_user_font *font = pool_take(&__user_font_pool);
     font->height = size;
     font->width = __nuklear_measure_text;
-    font->userdata.ptr = canvas_get_default_font(interface->canvas);
+    font->userdata.ptr = (void *)canvas_get_default_font(interface->canvas);
     nk_style_push_font(ctx, font);
 }
 

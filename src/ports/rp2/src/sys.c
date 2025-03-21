@@ -124,7 +124,9 @@ code_t hal_sys_init() {
     rp2_adc_init();
 #endif
 
+#if OS_CAPS(SYS_PROC)
     rp2_async_proc_reset();
+#endif
 
     if (watchdog_caused_reboot()) {
         debug("rebooted by watchdog!");

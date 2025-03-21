@@ -76,6 +76,7 @@ const gfx_font_t __mono_oblique_12pt_sub = {
 
 
 font_t mono_oblique_12pt_sub_font = {
+    .debug_name = "mono_oblique_sub_12",
     .font_type = FONT_TYPE_GFX_GLYPH,
     .can_scale = font_caps_false,
     .draw_char = gfx_font_draw_char,
