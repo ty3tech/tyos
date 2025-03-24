@@ -73,12 +73,18 @@ typedef struct {
 
 #define __LOG_CONFIG_OPT_ARGS() __LOG_CONFIG_TIME_ARGS() __LOG_CONFIG_ATOMIC_ARGS()
 
-#define LOG_CONFIG_CREATE_ARGS_DEF() ((log_config_t){ \
-    .threshold=LOG_VERBOSE, .print_severity=true, \
-    .print_tag=true, .panic_on_fatal=true, \
-    .tag=NULL, .get_tag=NULL, .prefix=NULL, \
-    .indent=0, .log_counter=0, .format_entry_prefix=NULL \
-    __LOG_CONFIG_OPT_ARGS()})
+#define LOG_CONFIG_DEFAULT \
+    .threshold=LOG_VERBOSE, \
+    .print_severity=true, \
+    .print_tag=true, \
+    .panic_on_fatal=true, \
+    .tag=NULL, \
+    .get_tag=NULL, \
+    .prefix=NULL, \
+    .indent=0, \
+    .log_counter=0, \
+    .format_entry_prefix=NULL
+#define LOG_CONFIG(...) CONFIG(log_config_t, LOG_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
 

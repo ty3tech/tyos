@@ -256,7 +256,10 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
             .x = self->width, 
             .y = self->height 
         }}, color_mode, 
-            display_draw_px, display_fill_rect);
+            ALPHA_COMPOSITING_NONE,
+            display_draw_px,
+            display_draw_px_alpha,
+            display_fill_rect);
     self->surface.impl = self;
 
     try_fail(display_bus_init(&self->bus, driver, &params->bus_params));
@@ -307,9 +310,10 @@ static len_t __bits_per_px;
 static dim_t __total_px;
 // static pt1_t __px_offset;
 
-code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
+code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha) {
     display_t *self = surface->impl;
 
+    // TODO: any way to support alpha blending? would need a display driver with read enabled...
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
 
     self->set_addr_win(self, x, y, 1, 1);
@@ -347,6 +351,10 @@ code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t col
     }
     
     return CODE_SUCCESS;
+}
+
+code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
+    return display_draw_px_alpha(surface, x, y, color, 255);
 }
 
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {

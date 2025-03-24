@@ -9,19 +9,25 @@
 #if OS_CAPS(CORE_RAND)
 
 float randf();
-uint16_t rand8();
-uint16_t rand16();
-uint32_t rand32();
-uint64_t rand64();
-int16_t rand_int16(int16_t min_inc, int16_t max_inc);
-uint16_t rand_uint16(uint16_t min_inc, uint16_t max_inc);
-int32_t rand_int32(int32_t min_inc, int32_t max_inc);
-uint32_t rand_uint32(uint32_t min_inc, uint32_t max_inc);
-int64_t rand_int64(int64_t min_inc, int64_t max_inc);
-uint64_t rand_uint64(uint64_t min_inc, uint64_t max_inc);
+uint8_t randu8();
+int8_t rand8();
+uint16_t randu16();
+int16_t rand16();
+uint32_t randu32();
+int32_t rand32();
+uint64_t randu64();
+int64_t rand64();
+int8_t rand_range8(int8_t min_inc, int8_t max_inc);
+uint8_t rand_rangeu8(uint8_t min_inc, uint8_t max_inc);
+int16_t rand_range16(int16_t min_inc, int16_t max_inc);
+uint16_t rand_rangeu16(uint16_t min_inc, uint16_t max_inc);
+int32_t rand_range32(int32_t min_inc, int32_t max_inc);
+uint32_t rand_rangeu32(uint32_t min_inc, uint32_t max_inc);
+int64_t rand_range64(int64_t min_inc, int64_t max_inc);
+uint64_t rand_rangeu64(uint64_t min_inc, uint64_t max_inc);
 char rand_char(char min_inc, char max_inc);
 byte_t rand_byte(byte_t min_inc, byte_t max_inc);
-len_t rand_range(len_t min_inc, len_t max_exc);
+len_t rand_len(len_t min_inc, len_t max_exc);
 bool rand_chance(float chance);
 uint32_t rand_flag(uint32_t min, uint32_t max);
 bytes_t *rand_bytes(len_t min, len_t max);

@@ -12,8 +12,8 @@ import yaml
 MULTITHREAD = True
 DELETE_DATA_FILES = True
 COPY_TO_SRC = True
-SKIP_EXISTING = True
-OPTIMIZE = True
+SKIP_EXISTING = False
+OPTIMIZE = False
 FONT_SIZES = [8, 12, 16, 20, 24, 32]
 
 
@@ -572,7 +572,7 @@ font_family_t {font_family.family}_fonts = {{
             font_src = src_file.read_all()
             existing_index = font_src.find(SRC_FILE_SEARCH)
             if existing_index == -1:
-                info(f"adding font decl to src file: {file.absolute}")
+                info(f"adding font decl to src file: {src_file.absolute}")
                 font_src = f"#if {family_resx_name}\n#if {font_resx_name}\n\n" + font_src
                 
                 font_src += \
@@ -580,11 +580,12 @@ f"""
 #include "t3/gui/mcu_font.h"
 #include "t3/gui/fonts/font_family.h"
 #include "t3/gui/fonts/font_id.h"
+#include "t3/gui/fonts/font_list.h"
 
 font_t {font.font_name}_font = {{ 
     .debug_name = "{font.font_name}",
     .font_type = FONT_TYPE_MCUFONT,
-    .font_family = FONT_FAMILY_{font.font_family.upper()},
+    .font_family = &{font.font_family}_fonts,
     .id = FONT_ID_{font.font_name.upper()},
     .impl = (void *)&mf_rlefont_{font.font_name},
     .can_scale = mcu_font_can_scale,

@@ -31,6 +31,10 @@ static color_t __nuklear_color_convert(struct nk_color color) {
     return RGBA(color.r, color.g, color.b, color.a);
 }
 
+static bool __nuklear_color_equals(struct nk_color *color1, struct nk_color *color2) {
+    return (color1->r == color2->r && color1->g == color2->g && color1->b == color2->b && color1->a == color2->a);
+}
+
 static pt2_t __vec2pt(struct nk_vec2i *vector) {
     return (pt2_t){
         .x = vector->x,
@@ -127,7 +131,7 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas) {
     if (default_font == NULL) {
         return error(CODE_NULL_REF, "nuklear_init: no default font set");
     }
-    interface->usr_font.height = 1; //default_font->get_height(default_font, 1);
+    interface->usr_font.height = DEFAULT_FONT_SIZE; // default_font->get_height(default_font, 1);
     interface->usr_font.width = __nuklear_measure_text;
     interface->usr_font.userdata.ptr = (void *)default_font;
     if (!nk_init(&interface->ctx, &interface->alloc, &interface->usr_font)) {
@@ -140,19 +144,75 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas) {
     return nuklear_set_canvas(interface, canvas);
 }
 
-void nk_push_font_size(struct nk_context *ctx, font_size_t size) {
-    nuklear_interface_t *interface = ctx->userdata.ptr;
-    struct nk_user_font *font = pool_take(&__user_font_pool);
-    font->height = size;
-    font->width = __nuklear_measure_text;
-    font->userdata.ptr = (void *)canvas_get_default_font(interface->canvas);
-    nk_style_push_font(ctx, font);
+struct nk_color color_channels_to_nk(color_channels_t *channels) {
+    // TODO: can we just cast it? they have the same layout
+    struct nk_color nk_color = {
+        .r = channels->r,
+        .g = channels->g,
+        .b = channels->b,
+        .a = channels->a
+    };
+    return nk_color;
 }
 
-void nk_pop_font_size(struct nk_context *ctx) {
+struct nk_color color_to_nk(color_t color, color_mode_t color_mode) {
+    color_channels_t channels;
+    color_get_channels(&color, &channels, color_mode);
+    return color_channels_to_nk(&channels);
+}
+
+color_t color_from_nk(struct nk_color nk_color, color_mode_t color_mode) {
+    color_channels_t color = {
+        .r = nk_color.r,
+        .g = nk_color.g,
+        .b = nk_color.b,
+        .a = nk_color.a
+    };
+    color_t result;
+    return color_channels_to_color(&color, &result, color_mode);
+}
+
+const struct nk_user_font *nk_peek_font(struct nk_context *ctx) {
+    nuklear_interface_t *interface = ctx->userdata.ptr;
+    if (interface->ctx.stacks.fonts.head > 0) {
+        return *interface->ctx.stacks.fonts.elements[interface->ctx.stacks.fonts.head - 1].address;
+    } else {
+        return ctx->style.font;
+    }
+}
+
+bool nk_push_font(struct nk_context *ctx, font_t *font) {
+    nuklear_interface_t *interface = ctx->userdata.ptr;
+    struct nk_user_font *user_font = pool_take(&__user_font_pool);
+    const struct nk_user_font *current_font = nk_peek_font(ctx);
+    
+    user_font->height = font->get_height(font, current_font == NULL ? 1 : current_font->height);
+    user_font->width = __nuklear_measure_text;
+    user_font->userdata.ptr = (void *)font;
+    return nk_style_push_font(ctx, user_font);
+}
+
+bool nk_pop_font(struct nk_context *ctx) {
     struct nk_user_font *font = (struct nk_user_font *)ctx->style.font;
     pool_return(&__user_font_pool, font);
-    nk_style_pop_font(ctx);
+    return nk_style_pop_font(ctx);
+}
+
+bool nk_push_font_size(struct nk_context *ctx, font_size_t size) {
+    nuklear_interface_t *interface = ctx->userdata.ptr;
+    struct nk_user_font *font = pool_take(&__user_font_pool);
+    const struct nk_user_font *current_font = nk_peek_font(ctx);
+
+    font->height = size;
+    font->width = __nuklear_measure_text;
+    font->userdata.ptr = current_font == NULL ? (void *)canvas_get_default_font(interface->canvas) : current_font->userdata.ptr;
+    return nk_style_push_font(ctx, font);
+}
+
+bool nk_pop_font_size(struct nk_context *ctx) {
+    struct nk_user_font *font = (struct nk_user_font *)ctx->style.font;
+    pool_return(&__user_font_pool, font);
+    return nk_style_pop_font(ctx);
 }
 
 code_t nuklear_set_canvas(nuklear_interface_t *interface, canvas_t *canvas) {
@@ -340,7 +400,14 @@ code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas) {
             case NK_COMMAND_TEXT:
                 struct nk_command_text *text = (struct nk_command_text *)cmd;
                 DRAW_DEBUG("drawing text: %d, %d, %s", text->x, text->y, text->string);
-                color_t bg_color = __nuklear_color_convert(text->background);
+                color_t *bg_color = NULL;
+                
+                // ignore bg_color if it is the same as the window background, because this
+                // will have already been drawn on the canvas and it would be redundant
+                if (!__nuklear_color_equals(&text->background, &ctx->style.window.background)) {
+                    *bg_color = __nuklear_color_convert(text->background);
+                }
+
                 font_t *font = text->font->userdata.ptr;
                 if (font == NULL) {
                     font = font_get_default();
@@ -351,7 +418,7 @@ code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas) {
                 // font_size_t font_size = font->get_font_size(font, text->height);
                 canvas_draw_text(canvas, text->x, text->y, 
                     text->string, __nuklear_color_convert(text->foreground), 
-                    &bg_color, font, text->height, NULL);
+                    bg_color, font, text->height, NULL);
                 break;
             case NK_COMMAND_IMAGE:
                 struct nk_command_image *image = (struct nk_command_image *)cmd;

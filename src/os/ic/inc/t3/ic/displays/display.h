@@ -127,6 +127,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
 drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
+code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha);
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
 display_orientation_t display_get_orientation(display_t *display);
 code_t display_reset(display_t *display, bool hard_reset);

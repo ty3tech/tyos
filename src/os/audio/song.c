@@ -105,7 +105,7 @@ static void __song_generator_change_scale(music_generator_t *self, music_scale_t
     }
 
     for (int i = 0; i < self->config.channel_count; i++) {
-        self->channels[i].octave = 1 + rand_int32(1 + (i * 2), 2 + (i * 2));
+        self->channels[i].octave = 1 + rand_range32(1 + (i * 2), 2 + (i * 2));
     }
     debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);
 #if OS_CAPS(CORE_EVENTS)
@@ -115,7 +115,7 @@ static void __song_generator_change_scale(music_generator_t *self, music_scale_t
     if (self->config.scale_change_interval.start > 0) {
         ticks_t scale_change;
         if (self->config.scale_change_interval.length > 0) {
-            scale_change = self->config.scale_change_interval.start + rand_int64(0, self->config.scale_change_interval.length);
+            scale_change = self->config.scale_change_interval.start + rand_range64(0, self->config.scale_change_interval.length);
         } else {
             scale_change = self->config.scale_change_interval.start;
         }
@@ -141,7 +141,7 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
         else if (r < .9) oct_adj = 1;
         else oct_adj = 2;
 
-        sound_change_note(channel->sound, scale_get_note(self->scale, rand_range(0, self->scale->length), channel->octave + oct_adj, true));
+        sound_change_note(channel->sound, scale_get_note(self->scale, rand_len(0, self->scale->length), channel->octave + oct_adj, true));
         channel->sound->start = player->clock->ticks;
         channel->sound->note.start = channel->sound->start;
         debug("    channel %i note changed:", i);
@@ -227,7 +227,7 @@ static void __scale_generator_change_scale(music_generator_t *self) {
         scale_channel_state_t *channel_state = (scale_channel_state_t*)channel->state;
         channel_state->dir = 1;
         channel_state->interval = 0;
-        channel_state->octave = 1 + rand_int32(1 + (i * 2), 2 + (i * 2));
+        channel_state->octave = 1 + rand_range32(1 + (i * 2), 2 + (i * 2));
     }
     
     debug("scale changed to %s, key=%s, intervals=%i", self->scale->name, self->scale->key->name, self->scale->length);

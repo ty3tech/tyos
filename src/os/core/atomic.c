@@ -33,7 +33,7 @@ static void __init_transient_ops() {
     pool_args.preserve_returned_values = true;
     pool_args.item_type.datatype = DATATYPE_OBJECT;
     pool_args.item_type.size_hint = sizeof(atomic_op_t);
-    log_config_t log_cfg = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config_t log_cfg = LOG_CONFIG();
     // log_cfg.get_tag = __atomic_op_get_tag;
     pool_args.log_config = &log_cfg;
     pool_init(&__transient_ops_pool, &pool_args);

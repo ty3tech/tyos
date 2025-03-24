@@ -1,4 +1,5 @@
 #include "t3/gui/fonts.h"
+#include "t3/gui/fonts/font_list.h"
 
 
 #if OS_CAPS(GUI_FONTS)
@@ -16,16 +17,29 @@ event_t on_default_font_changed;
 #endif
 
 
+font_family_t *font_family_find(font_family_id_t id) {
+    if (id >= FONT_FAMILY_COUNT) {
+        return NULL;
+    }
+    return font_family_list[id];
+}
 
-const font_t *font_family_get_size(font_family_t *font_family, font_size_t size) {
-    // validate(font_family != NULL, CODE_NULL_REF, "font_family_get_size: font_family is NULL");
-    // validate(size > 0, CODE_INVALID_ARG, "font_family_get_size: size is invalid");
-    // validate(font_family->font_count > 0, CODE_INVALID_ARG, "font_family_get_size: font_family has no fonts");
-
+// returns the font with the exact given size, or NULL if not found
+font_t *font_family_get_size(font_family_t *font_family, font_size_t size) {
     for (int i = 0; i < font_family->font_count; i++) {
         if (font_family->sizes[i] == size) {
             return font_family->fonts[i];
         }
+    }
+    return NULL;
+}
+
+// returns the font with closest size to the given size
+// if the size is not found, and the font family can scale, it will scale the font
+font_t *font_family_find_size(font_family_t *font_family, font_size_t size) {
+    const font_t *closest = font_family_get_size(font_family, size);
+    if (closest != NULL) {
+        return closest;
     }
 
     // if we get here, the size is not found
@@ -36,7 +50,6 @@ const font_t *font_family_get_size(font_family_t *font_family, font_size_t size)
 
     // if we get here, the size is not found and the font family cannot scale
     // return the closes size we can find
-    const font_t *closest = NULL;
     font_size_t closest_diff = 0;
     for (int i = 0; i < font_family->font_count; i++) {
         font_size_t diff = abs(font_family->sizes[i] - size);

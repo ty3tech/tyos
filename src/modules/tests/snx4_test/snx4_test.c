@@ -121,7 +121,7 @@ code_t snx4_test_update() {
     debug("-- IC_TEST --------------------------");
     for (i = 0; i < 10; i++) {
         r = 0;
-        w = rand_range(0, 0xFFFF);
+        w = rand_len(0, 0xFFFF);
         // w = 0xffff;
         snx4595_write(&snx4595, &w, CHAIN_LEN);
     #ifdef SNx4_DEBUG_WRITE
@@ -151,7 +151,7 @@ code_t snx4_test_update() {
     claim_cnt = 0;
     for (i = 0; i < 4; i++) {
         int attempts = 0;
-        while (!gpio_ctrl_try_claim_pin(&snx4.gpio, rand_range(0, PIN_CNT), PIN_NUM_SCHEME_GPIO, &test_pins[i]) && attempts < 20) {
+        while (!gpio_ctrl_try_claim_pin(&snx4.gpio, rand_len(0, PIN_CNT), PIN_NUM_SCHEME_GPIO, &test_pins[i]) && attempts < 20) {
             sleep_ms(1);
             attempts++;
         }
@@ -165,7 +165,7 @@ code_t snx4_test_update() {
     }
 
     for (i = 0; i < 10; i++) {
-        p = rand_range(0, claim_cnt);
+        p = rand_len(0, claim_cnt);
         io_pin_t *pin = test_pins[p];
         write = rand_chance(.5);
         pin->value.set(pin, write);

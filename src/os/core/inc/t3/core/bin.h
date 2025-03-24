@@ -6,6 +6,9 @@
 
 
 
+typedef struct __ibin ibin_t;
+
+
 
 typedef struct {
     datatype_t len_type;
@@ -27,12 +30,24 @@ typedef struct {
     databounds_t bounds;
 } data_selection_t;
 
+typedef struct __ibin {
+    ibuf_t *data;
+    len_t len;
+    len_t pos; // TODO: should pos be signed so it can be negative? i.e. before reading/writing starts, after reset, etc.
+    data_selection_t selection;
+    databounds_behavior_t bounds_behavior;
+    data_direction_t direction;
+    ibin_t *follow_target;
+} ibin_t;
+
 typedef struct {
     ibuf_t *data;
     len_t len;
     len_t pos; // TODO: should pos be signed so it can be negative? i.e. before reading/writing starts, after reset, etc.
+    data_selection_t selection;
     databounds_behavior_t bounds_behavior;
     data_direction_t direction;
+    ibin_t *follow_target;
 } bin_reader_t;
 
 typedef struct {
@@ -42,6 +57,7 @@ typedef struct {
     data_selection_t selection;
     databounds_behavior_t bounds_behavior;
     data_direction_t direction;
+    ibin_t *follow_target;
 } bin_writer_t;
 
 typedef enum {
@@ -130,13 +146,20 @@ len_t blob_fill(char *buf, len_t buf_size, len_t start, char *pattern, len_t pat
 code_t blob_select(blob_t *blob, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
 void blob_dispose(void *impl);
 
+void data_selection_reset(data_selection_t *selection);
 bool data_selection_is_valid(data_selection_t *selection);
+void data_selection_mirror(data_selection_t *selection_dest, data_selection_t *selection_src);
+code_t bin_follow(ibin_t *dest, ibin_t *src);
+code_t bin_unfollow(ibin_t *self);
 
 bin_reader_t *bin_reader_create(ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 bin_reader_t *bin_reader_from(bin_writer_t *writer);
 void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior);
 void bin_reader_reset(bin_reader_t *self, len_t len);
 code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, bool reset);
+code_t bin_reader_select(bin_reader_t *self, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds);
+void bin_reader_deselect(bin_reader_t *self);
+len_t bin_read_selection(bin_reader_t *self, len_t offset, len_t size, void *dest);
 len_t bin_read(bin_reader_t *self, len_t size, ibuf_t *dest);
 len_t bin_read_into(bin_reader_t *self, void *buf, len_t size);
 code_t bin_read_byte_into(bin_reader_t *self, void *out);

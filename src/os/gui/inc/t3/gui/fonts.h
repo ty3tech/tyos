@@ -16,6 +16,7 @@
 // #define DEFAULT_FONT ascii_font
 // #define DEFAULT_FONT_PTR &DEFAULT_FONT
 
+#define DEFAULT_FONT_SIZE 12
 
 typedef const struct __font_family font_family_t;
 typedef const struct __font font_t;
@@ -64,7 +65,7 @@ typedef const struct __font_family {
 typedef const struct __font {
     debug_name();
     font_type_t font_type;
-    font_family_t font_family;
+    font_family_t *font_family;
     font_id_t id;
     impl_t impl;
     font_caps_t can_scale;
@@ -91,7 +92,9 @@ extern event_t on_default_font_changed;
 
 __decl_initializer__(fonts);
 
+font_family_t *font_family_find(font_family_id_t id);
 font_t *font_family_get_size(font_family_t *font_family, font_size_t size);
+font_t *font_family_find_size(font_family_t *font_family, font_size_t size);
 
 
 code_t font_register(font_t *font);

@@ -156,7 +156,7 @@ static void __create_all_keys(music_meta_t *meta) {
 
 #if HAL_CAPS(RAND)
 music_key_t *key_random(music_meta_t *meta) {
-    return &meta->all_keys[rand_range(0, KEY_COUNT)];
+    return &meta->all_keys[rand_len(0, KEY_COUNT)];
 }
 #endif
 
@@ -266,7 +266,7 @@ music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_
     }
 
     for (i = 0; i < r; i++) {
-        intervals->intervals_asc[rand_range(0, nsteps)] += 1;
+        intervals->intervals_asc[rand_len(0, nsteps)] += 1;
         r--;
     }
 
@@ -280,11 +280,11 @@ music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_
         }
 
         for (i = 0; i < r; i++) {
-            intervals->intervals_desc[rand_range(0, nsteps)] += 1;
+            intervals->intervals_desc[rand_len(0, nsteps)] += 1;
             r--;
         }
         
-        // uint8_t ioff = rand_range(01, nsteps);
+        // uint8_t ioff = rand_len(01, nsteps);
         // bool valid_up = false;
         // bool valid_down = false;
         // int off_dir = 0;
@@ -298,7 +298,7 @@ music_scale_t *scale_generate(music_meta_t *meta, music_key_t *key, uint8_t min_
         // } while (!valid_up && !valid_down);
 
         // if (valid_up && valid_down) {
-        //     off_dir = rand_int32(-1, 1);
+        //     off_dir = rand_range32(-1, 1);
         // } else if (valid_up) {
         //     off_dir = 1;
         // } else {
@@ -329,7 +329,7 @@ music_scale_t *scale_random(music_meta_t *meta, music_key_t *key, bool include_m
     }
     total += gen_cnt;
 
-    uint32_t r = rand_range(0, total);
+    uint32_t r = rand_len(0, total);
 
     if (key == NULL) {
         key = key_random(meta);
@@ -472,9 +472,9 @@ static uint8_t __tempo_range[2] = { 40, 255 };
 
 void rhythm_random(rhythm_t *self) {
     rhythm_change(self, 
-        __meter_tops[rand_range(0, sizeof(__meter_tops))],
-        __meter_bottoms[rand_range(0, sizeof(__meter_bottoms))],
-        rand_uint16(__tempo_range[0], __tempo_range[1])
+        __meter_tops[rand_len(0, sizeof(__meter_tops))],
+        __meter_bottoms[rand_len(0, sizeof(__meter_bottoms))],
+        rand_rangeu16(__tempo_range[0], __tempo_range[1])
     );
 }
 

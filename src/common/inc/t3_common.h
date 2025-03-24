@@ -151,6 +151,13 @@ extern int _native_code;
 #define __try_seq_member(_expr) if_not_try(_expr) { break; }
 #define try_seq(...) while(0) { CALL_MACRO_FOR_EACH(__try_seq_member, ##__VA_ARGS__) break; }
 
+#define __if_try_seq_member(_expr) if_not_try(_expr) { break; }
+#define if_try_seq(...) while(0) { CALL_MACRO_FOR_EACH(__if_try_seq_member, ##__VA_ARGS__) break; } if (_os_code == CODE_SUCCESS)
+
+#define __if_not_try_seq_member(_expr) if_try(_expr) { break; }
+#define if_not_try_seq(...) while(0) { CALL_MACRO_FOR_EACH(__if_not_try_seq_member, ##__VA_ARGS__) break; } if (_os_code < CODE_SUCCESS)
+
+
 
 extern bool datatype_is_null(datatype_t datatype);
 extern bool datatype_is_len(datatype_t datatype);

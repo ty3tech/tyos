@@ -1351,7 +1351,7 @@ static void __cli_init() {
     pool_args.mem = mem;
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(ansi_style_t) };
     pool_args.item_init.prealloc = true;
-    log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config_t log_config = LOG_CONFIG();
     log_config.threshold = LOG_NONE;
     pool_args.log_config = &log_config;
     pool_init(&__ansi_style_pool, &pool_args);

@@ -6,8 +6,8 @@
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
 
 
-static byte_t __px_buf[4] = {0,0,0,0};
-static len_t __buf_len;
+static byte_t __px_buf[4] = {0,0,0,0}; // should this be sizeof(color_t) as well?
+static const len_t __buf_len = sizeof(color_t);
 static len_t __px_cnt;
 static len_t __bits_per_px;
 static dim_t __total_px;
@@ -30,6 +30,7 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
             .height = height / (-self->bytes_per_px),
             .bounds_behavior = DATABOUNDS_ERROR
         });
+        
     } else {
         bin_writer_select(&self->writer, rect2_width(&self->surface.rect), self->bytes_per_px, (databounds_t) {
             .xoffset = x0,
@@ -39,12 +40,23 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
             .bounds_behavior = DATABOUNDS_ERROR
         });
     }
+    self->reader.selection = self->writer.selection;
+    self->reader.pos = 0;
 }
 
-static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
+static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha) {
+    if (alpha == 0) {
+        return CODE_SUCCESS;
+    }
+    if (x < 0 || x >= rect2_width(&surface->rect) || y < 0 || y >= rect2_height(&surface->rect) ) {
+        return CODE_UNHANDLED;
+    }
+    
+
     frame_buf_t *self = surface->impl;
 
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+    __frame_buf_set_addr_win(self, x, y, 1, 1);
 
     if (bitdepth == 1) {
         // TODO: this makes big assumptions about the ram format of the display
@@ -70,13 +82,86 @@ static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, 
             // TODO: COLOR_MODE_RGB444, etc.
         } else {
             // good ol fashioned 8-bit-based color
-            __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
-            __frame_buf_set_addr_win(self, x, y, 1, 1);
+            len_t px_len;
+            if (surface->alpha_compositing_op != ALPHA_COMPOSITING_NONE && alpha > 0 && alpha < 255) {
+                byte_t bytes_read[__buf_len];
+                color_t px_read = 0;
+                if (bin_read_selection(&self->reader, 0, sizeof(color_t), bytes_read) < __buf_len) {
+                    error(CODE_ERROR, "frame_buf: unable to read from frame buffer");
+                }
+
+                for (int i = 0; i < __buf_len; i++) {
+                    px_read |= (bytes_read[i] << (((__buf_len - 1) - i) * 8));
+                }
+
+                color_channels_t read_ch;
+                color_channels_t write_ch;
+                color_get_channels(&px_read, &read_ch, surface->color_mode);
+                color_get_channels(&color, &write_ch, surface->color_mode);
+                write_ch.a = alpha;
+                color_channels_t blended_ch;
+                color_channels_composite(&read_ch, &write_ch, ALPHA_MODE_NONE, ALPHA_MODE_STRAIGHT, ALPHA_COMPOSITING_OVER, &blended_ch);
+                color_t blended_color = color_channels_to_color(&blended_ch, &color, surface->color_mode);
+                px_len = color_get_bytes(&blended_color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+            } else {
+                px_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+            }
+
+            if (px_len != __buf_len) {
+                return error(CODE_ERROR, "frame_buf: unable to pack color bytes. pack_len=%u, __buf_len=%u", px_len, __buf_len);
+            }
+
             bin_fill_selection(&self->writer, __px_buf, __buf_len);
         }
     }
     
     return CODE_SUCCESS;
+}
+
+static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
+    return __frame_buf_draw_px_alpha(surface, x, y, color, 255);
+    
+    // frame_buf_t *self = surface->impl;
+
+    // bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+
+    // if (bitdepth == 1) {
+    //     // TODO: this makes big assumptions about the ram format of the display
+    //     // currently this assumes "Vertical Addressimg Mode" in the way that it works
+    //     // for the ssd1309. This may not be the case for all displays, and this will
+    //     // need to be adjusted and a parameter will need to be set to indicate
+    //     // the order of bits, i.e. COL_PAGE vs ROW_PAGE
+    //     divmodu32_result_t divmod = divmodu32(y, 8);
+    //     pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
+    //     byte_t px_data = ((byte_t*)self->writer.data->buf)[buf_index];
+
+    //     if (color_meets_mono_threshold(color)) {
+    //         px_data |= (0x01 << divmod.remainder);
+    //     } else {
+    //         px_data &= ~(0x01 << divmod.remainder);
+    //     }
+
+    //     (((byte_t*)self->writer.data->buf)[buf_index]) = px_data;
+    // } else if (bitdepth < 8) {
+    //     // TODO: COLOR_MODE_GRAY111
+    // } else {
+    //     if (__bits_per_px % 8 > 0) {
+    //         // TODO: COLOR_MODE_RGB444, etc.
+    //     } else {
+    //         // good ol fashioned 8-bit-based color
+    //         __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+    //         __frame_buf_set_addr_win(self, x, y, 1, 1);
+
+    //         byte_t px_read[__buf_len];
+    //         if (bin_read_selection(&self->reader, 0, 1, &px_read) < __buf_len) {
+    //             error(CODE_ERROR, "frame_buf: unable to read from frame buffer");
+    //         }
+
+    //         bin_fill_selection(&self->writer, __px_buf, __buf_len);
+    //     }
+    // }
+    
+    // return CODE_SUCCESS;
 }
 
 static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
@@ -209,7 +294,10 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
         } else {
             // pixels fit evenly into bytes
             // no need to re-write the last byte(s)
-            __buf_len = color_pack_bytes(&color, surface->color_mode, __total_px, 0, &__px_offset, __px_buf);
+            len_t pack_len = color_pack_bytes(&color, surface->color_mode, __total_px, 0, &__px_offset, __px_buf);
+            if (pack_len != __buf_len) {
+                return error(CODE_ERROR, "frame_buf: unable to pack color bytes. pack_len=%u, __buf_len=%u", pack_len, __buf_len);
+            }
             bin_fill_selection(&self->writer, __px_buf, __buf_len);
         }
     }
@@ -283,9 +371,13 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     self->active_buffer = self->buffers[0];
     
     bin_writer_init(&self->writer, self->active_buffer->ibuf, buf_len, DATABOUNDS_ERROR);
+    bin_reader_init(&self->reader, self->active_buffer->ibuf, buf_len, DATABOUNDS_ERROR);
     
-    drawing_surface_init(&self->surface, rect2(0, 0, width, height), color_mode,
-        __frame_buf_draw_px, __frame_buf_fill_rect);
+    drawing_surface_init(&self->surface, rect2(0, 0, width, height), 
+        color_mode, ALPHA_COMPOSITING_NONE,
+        __frame_buf_draw_px, 
+        __frame_buf_draw_px_alpha,
+        __frame_buf_fill_rect);
     // TODO: should impl be requried to pass in?
     self->surface.impl = self;
 

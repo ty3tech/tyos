@@ -15,7 +15,7 @@
 %FAM_DECLS%
 
 
-extern const font_t *font_list[FONT_ID_COUNT];
-extern const font_family_t *font_family_list[FONT_FAMILY_COUNT];
+extern font_t *font_list[FONT_ID_COUNT];
+extern font_family_t *font_family_list[FONT_FAMILY_COUNT];
 
 #endif

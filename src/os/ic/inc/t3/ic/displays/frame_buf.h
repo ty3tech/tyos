@@ -5,6 +5,7 @@
 #include "t3/core/bin.h"
 #include "t3/io/dma.h"
 #include "t3/core/time.h"
+#include "t3/gui/color.h"
 
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
@@ -12,6 +13,7 @@
 
 typedef struct __frame_buf {
     bin_writer_t writer;
+    bin_reader_t reader;
     bytes_t *buffers[2];
     bytes_t *active_buffer;
     drawing_surface_t surface;

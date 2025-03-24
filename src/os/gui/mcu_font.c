@@ -24,11 +24,38 @@ bool mcu_font_can_scale(font_t *font) {
 
 static void __mf_pixel_callback(int16_t x, int16_t y, uint8_t count, uint8_t alpha, void *s) {
     mcu_font_state_t *state = (mcu_font_state_t *)s;
+    // alpha = COLOR_CH_MAX - alpha;
+    // alpha = COLOR_CH_MAX;
+
+    // for an outline-like effect, ignore the count value and only draw the first pixel
+    // this omits any interior or contiguous pixels.
+    // it isn't perfect, but with a little bit of work it could be made to work
+    // or it could use a different color for the outline, then fill the interior
+
+    if (alpha == COLOR_CH_MIN) {
+        warn("__mf_pixel_callback: got 0 alpha value at x=%d, y=%d", x, y);
+        return;
+    }
+
     if (state->surface != NULL) {
-        if (alpha) {
-            state->surface->draw_px(state->surface, x, y, state->color);
-        } else if (state->bg_color != NULL) {
-            state->surface->draw_px(state->surface, x, y, *state->bg_color);
+        for (uint8_t i = 0; i < count; i++) {
+            if (state->bg_color != NULL) {
+                state->surface->draw_px(state->surface, x, y, *state->bg_color);
+            }
+
+            state->surface->draw_px_alpha(state->surface, x, y, state->color, alpha);
+
+            // this assumes the font is drawn in a left-to-right direction
+            // if the font is drawn in a right-to-left, or any other direction, this will need to be adjusted
+            x++;
+
+            if (x >= rect2_width(&state->surface->rect)) {
+                x = 0;
+                y++;
+            }
+            if (y >= rect2_height(&state->surface->rect)) {
+                break;
+            }
         }
     } else {
         error(CODE_NULL_REF, "mcu_font: no surface");
@@ -41,7 +68,13 @@ static uint8_t __mf_character_callback_t(int16_t x0, int16_t y0, mf_char charact
 
 code_t mcu_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c,
     color_t color, color_t *bg_color, font_size_t font_size) {
+    font_t *sized_font = font_family_find_size(font->font_family, font_size);
+    if (sized_font != NULL) {
+        font = sized_font;
+    }
+    
     const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
+
     mcu_font_state_t state = {
         .font = font,
         .mf = mf,
@@ -58,7 +91,13 @@ code_t mcu_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 
 code_t mcu_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char *text, 
     color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size) {
+    font_t *sized_font = font_family_find_size(font->font_family, font_size);
+    if (sized_font != NULL) {
+        font = sized_font;
+    }
+    
     const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
+
     mcu_font_state_t state = {
         .font = font,
         .mf = mf,

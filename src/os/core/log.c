@@ -93,7 +93,7 @@ static hal_log_writer_t __def_log = {
             .base = {
                 .write = log_write,
                 .writev = log_writev,
-                .config = LOG_CONFIG_CREATE_ARGS_DEF(),
+                .config = LOG_CONFIG(),
                 .state = &__def_log_state
             }
         }
@@ -345,7 +345,7 @@ static void __log_writer_init(ilog_writer_t *log, log_writer_state_t *state, log
     log->impl = NULL;
 
     queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
-    log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config_t queue_log_config = LOG_CONFIG();
     queue_log_config.threshold = LOG_NONE;
     queue_args.log_config = &queue_log_config;
     queue_init(&state->queue, &queue_args);
@@ -374,7 +374,7 @@ void log_writer_init(ilog_writer_t *log, log_writer_create_args_t *args) {
 }
 
 static void __init_def_log() {
-    log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config_t queue_log_config = LOG_CONFIG();
     queue_log_config.threshold = LOG_NONE;
     pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
     debug_name_set(&pool_args, "log_entry_pool");

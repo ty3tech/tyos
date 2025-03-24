@@ -5,7 +5,7 @@
 
 #if OS_CAPS(GUI_FONTS)
 
-const font_t *font_list[FONT_ID_COUNT] = {
+font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_FAMILY_ARIAL
 #if RESX_FONT_ID_ARIAL_8
     &arial_8_font,
@@ -288,7 +288,7 @@ const font_t *font_list[FONT_ID_COUNT] = {
 #endif
 };
 
-const font_family_t *font_family_list[FONT_FAMILY_COUNT] = {
+font_family_t *font_family_list[FONT_FAMILY_COUNT] = {
 #if RESX_FONT_FAMILY_ARIAL
     &arial_fonts,
 #endif

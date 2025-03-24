@@ -7,7 +7,7 @@
 
 #if OS_CAPS(GUI_FONTS)
 
-#define FONT_LIST_TOTAL_BYTES 0
+#define FONT_LIST_TOTAL_BYTES 7348341
 
 
 #if RESX_FONT_FAMILY_ARIAL
@@ -335,7 +335,7 @@ extern font_family_t roboto_regular_fonts;
 #endif
 
 
-extern const font_t *font_list[FONT_ID_COUNT];
-extern const font_family_t *font_family_list[FONT_FAMILY_COUNT];
+extern font_t *font_list[FONT_ID_COUNT];
+extern font_family_t *font_family_list[FONT_FAMILY_COUNT];
 
 #endif

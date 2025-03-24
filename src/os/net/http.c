@@ -830,7 +830,7 @@ static int __http_route_comparer(void *a, void *b) {
 code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_server_config_t *config) {
     self->state = HTTP_SERVER_STATE_UNINITIALIZED;
 
-    log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config_t log_config = LOG_CONFIG();
     log_config.panic_on_fatal = true;
     log_config.get_tag = __http_server_get_tag;
     component_log_init(&self->log, self, "http_server", &log_config);

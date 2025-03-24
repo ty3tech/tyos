@@ -15,7 +15,11 @@ typedef uint32_t color18_t;
 typedef uint16_t color16_t;
 typedef uint8_t color8_t;
 typedef bool color1_t;
+typedef uint8_t color_ch_t;
 
+#define COLOR_CH_MIN 0
+#define COLOR_CH_MAX 255
+#define COLOR_EMPTY 0
 
 #define __COLOR_CHANNEL_MAX_8 255
 #define __COLOR_CHANNEL_MAX_6 63
@@ -216,6 +220,22 @@ typedef enum {
     COLOR_MODE_ABGR8888, // 32-bit
 } color_mode_t;
 
+// https://en.wikipedia.org/wiki/Alpha_compositing
+typedef enum {
+    ALPHA_MODE_NONE,
+    ALPHA_MODE_STRAIGHT,
+    ALPHA_MODE_PREMULTIPLIED,
+} alpha_mode_t;
+
+typedef enum {
+    ALPHA_COMPOSITING_NONE,
+    ALPHA_COMPOSITING_OVER,
+    ALPHA_COMPOSITING_IN,
+    ALPHA_COMPOSITING_OUT,
+    ALPHA_COMPOSITING_ATOP,
+    ALPHA_COMPOSITING_XOR
+} alpha_compositing_t;
+
 typedef struct {
     color_mode_t *modes;
     len_t len;
@@ -282,6 +302,13 @@ typedef struct {
     void *init_colors;
 } color_palette_config_t;
 
+typedef struct {
+    color_ch_t r;
+    color_ch_t g;
+    color_ch_t b;
+    color_ch_t a;
+} color_channels_t;
+
 #define COLOR_PALETTE_CONFIG_DEFAULTS \
     .color_mode = COLOR_MODE_UNDEFINED, \
     .color_datatype = DATATYPE_UINT32, \
@@ -304,6 +331,10 @@ color_t argb(color8_t a, color8_t r, color8_t g, color8_t b);
 color_t color16(uint16_t color);
 color_t color32(uint32_t color);
 bool color_equals(color_t c1, color_t c2);
+#if OS_CAPS(CORE_RAND)
+color_channels_t color_channels_random(bool rand_alpha);
+color_t color_random(color_mode_t color_mode);
+#endif
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf);
 len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 
@@ -312,6 +343,12 @@ bitdepth_t color_mode_bitdepth(color_mode_t color_mode);
 void color_set_mono_threshold(color_t threshold);
 datatype_t bitdepth_to_datatype(bitdepth_t bd);
 void nullable_color_set(nullable_color_t *self, color_t value);
+
+code_t color_get_channels(color_t *self, color_channels_t *out_channels, color_mode_t color_mode);
+code_t color_channels_to_color(color_channels_t *channels, color_t *out_color, color_mode_t color_mode);
+code_t color_channels_composite(color_channels_t *color_a, color_channels_t *color_b, 
+    alpha_mode_t alpha_mode_a, alpha_mode_t alpha_mode_b, alpha_compositing_t compositing_op, 
+    color_channels_t *out_color);
 
 color_palette_t *color_palette_create(color_palette_config_t *config);
 code_t color_palette_init(color_palette_t *palette, color_palette_config_t *config);

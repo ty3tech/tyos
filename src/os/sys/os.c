@@ -271,7 +271,7 @@ code_t os_run() {
     queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
     debug_name_set(&queue_args, "os_event_queue");
     queue_args.init_capacity = 16;
-    // log_config_t queue_log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    // log_config_t queue_log_config = LOG_CONFIG();
     // queue_args.log_config = &queue_log_config;
     event_queue_init(&__event_queue, &queue_args);
     

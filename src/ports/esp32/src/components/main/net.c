@@ -1261,7 +1261,7 @@ code_t hal_http_server_init(http_server_t *server, http_server_config_t *config,
     __http_server.config = *config;
     __http_server.hal_config = *hal_config;
 
-    log_config_t log_cfg = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config_t log_cfg = LOG_CONFIG();
     log_cfg.threshold = LOG_DEBUG;
     log_cfg.get_tag = __http_server.hal_config.status_tagger;
     component_log_init(&__http_server.log, server, "esp_http_server", &log_cfg);
@@ -1271,7 +1271,7 @@ code_t hal_http_server_init(http_server_t *server, http_server_config_t *config,
     pool_args.item_type.datatype = DATATYPE_OBJECT;
     pool_args.item_type.size_hint = sizeof(esp_http_conn_t);
     pool_args.item_init.prealloc = true;
-    log_config_t pool_log_cfg = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config_t pool_log_cfg = LOG_CONFIG();
     pool_args.log_config = &pool_log_cfg;
     pool_init(&__http_server.client_pool, &pool_args);
 

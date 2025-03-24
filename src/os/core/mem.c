@@ -7,7 +7,7 @@
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 25276
+#define __STATIC_MEM_ALLOCD 25424
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 
@@ -753,7 +753,7 @@ __initializer__(mem,
         fatal(CODE_INVALID_STATE, "allocators already initialized");
     }
 
-    // log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    // log_config_t log_config = LOG_CONFIG();
     // log_config.threshold = LOG_VERBOSE;
     // component_log_init(&__log, &mem, "mem", &log_config);
     

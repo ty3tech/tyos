@@ -393,6 +393,39 @@ databounds_t databounds(len_t xoffset, len_t yoffset, len_t width, len_t height,
 
 
 
+
+void data_selection_reset(data_selection_t *selection) {
+    if (selection == NULL) {
+        return;
+    }
+    selection->width = 0;
+    selection->height = 0;
+    selection->bytes_per_unit = 0;
+    selection->bounds.xoffset = 0;
+    selection->bounds.yoffset = 0;
+    selection->bounds.width = 0;
+    selection->bounds.height = 0;
+}
+
+bool data_selection_is_valid(data_selection_t *selection) {
+    return selection != NULL && selection->height > 0 && selection->width > 0;
+}
+
+void data_selection_mirror(data_selection_t *selection_dest, data_selection_t *selection_src) {
+    if (selection_src == NULL || selection_dest == NULL) {
+        return;
+    }
+    selection_dest->width = selection_src->width;
+    selection_dest->height = selection_src->height;
+    selection_dest->bytes_per_unit = selection_src->bytes_per_unit;
+    selection_dest->bounds.xoffset = selection_src->bounds.xoffset;
+    selection_dest->bounds.yoffset = selection_src->bounds.yoffset;
+    selection_dest->bounds.width = selection_src->bounds.width;
+    selection_dest->bounds.height = selection_src->bounds.height;
+}
+
+
+
 //////////////////////// DATA_SELECTION ////////////////////////
 code_t ibuf_select(ibuf_t *buf, data_selection_t *selection, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
     selection->bounds = bounds;
@@ -425,9 +458,6 @@ code_t blob_select(blob_t *blob, data_selection_t *selection, len_t row_width, u
     return ibuf_select(blob->ibuf, selection, row_width, bytes_per_unit, bounds);
 }
 
-bool data_selection_is_valid(data_selection_t *selection) {
-    return selection != NULL && selection->height > 0 && selection->width > 0;
-}
 
 
 
@@ -686,6 +716,26 @@ len_t bytes_copy(bytes_t *dest, bytes_t *src, len_t start, len_t end) {
 
 len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_t pattern_size, len_t total_size_to_fill) {
     // set initial pattern
+    if (buf == NULL) {
+        error(CODE_NULL_REF, "bytes_fill: buf is null");
+        return 0;
+    } else if (pattern == NULL) {
+        error(CODE_NULL_REF, "bytes_fill: pattern is null");
+        return 0;
+    } else if (start > buf_size) {
+        error(CODE_OUT_OF_BOUNDS, "bytes_fill: start=%i is out of bounds for buf size=%i", start, buf_size);
+        return 0;
+    } else if (pattern_size == 0) {
+        error(CODE_INVALID_SIZE, "bytes_fill: pattern_size is 0");
+        return 0;
+    } else if (buf_size == 0) {
+        error(CODE_INVALID_SIZE, "bytes_fill: buf_size is 0");
+        return 0;
+    } else if (total_size_to_fill == 0) {
+        error(CODE_INVALID_SIZE, "bytes_fill: total_size_to_fill is 0");
+        return 0;
+    }
+
     len_t pos = start;
 
     if (buf_size > 0 && pos + total_size_to_fill > buf_size) {
@@ -693,7 +743,7 @@ len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_
         total_size_to_fill = buf_size - pos;
     }
     
-    memcpy(buf + pos, pattern, pattern_size);
+    mem->cpy(buf + pos, pattern, pattern_size);
     pos += pattern_size;
 
     while ((pos - start) < total_size_to_fill) {
@@ -703,7 +753,7 @@ len_t bytes_fill(byte_t *buf, len_t buf_size, len_t start, byte_t *pattern, len_
             pattern_size = total_size_to_fill - pattern_size;
         }
         
-        memcpy(buf + pos, buf + start, pattern_size);
+        mem->cpy(buf + pos, buf + start, pattern_size);
 
         pos += pattern_size;
 
@@ -883,8 +933,38 @@ void blob_dispose(void *impl) {
 }
 
 
+static void __bin_sync(ibin_t *self) {
+    if (self->follow_target != NULL) {
+        data_selection_mirror(&self->selection, &self->follow_target->selection);
+        self->pos = self->follow_target->pos;
+    } else {
+        data_selection_reset(&self->selection);
+        self->pos = 0;
+    }
+}
 
+code_t bin_follow(ibin_t *dest, ibin_t *src) {
+    validate(dest != NULL);
 
+    dest->follow_target = src;
+
+    __bin_sync(dest);
+
+    return CODE_SUCCESS;
+}
+
+code_t bin_unfollow(ibin_t *self) {
+    validate(self != NULL);
+
+    if (self->follow_target != NULL) {
+        self->follow_target = NULL;
+
+        __bin_sync(self);
+        return CODE_SUCCESS;
+    } else {
+        return CODE_UNHANDLED;
+    }
+}
 
 
 
@@ -904,6 +984,7 @@ bin_reader_t *bin_reader_from(bin_writer_t *writer) {
 void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     self->bounds_behavior = bounds_behavior;
     self->direction = DATA_DIRECTION_FORWARD;
+    self->follow_target = NULL;
 
     if (data == NULL) {
         data = ibuf_alloc(len, DATATYPE_UINT8);
@@ -930,6 +1011,64 @@ code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, boo
         }
     }
     return CODE_SUCCESS;
+}
+
+code_t bin_reader_select(bin_reader_t *self, len_t row_width, uint8_t bytes_per_unit, databounds_t bounds) {
+    code_t result = ibuf_select(self->data, &self->selection, row_width, bytes_per_unit, bounds);
+    self->pos = 0;
+
+    return result;
+}
+
+void bin_reader_deselect(bin_reader_t *self) {
+    self->selection.height = 0;
+    self->selection.width = 0;
+    self->selection.bounds = (databounds_t) {0};
+}
+
+len_t bin_read_selection(bin_reader_t *self, len_t offset, len_t size, void *dest) {
+    if (!data_selection_is_valid(&self->selection)) {
+        error(CODE_INVALID_SELECTION, "bin_read_selection: invalid selection");
+        return 0;
+    }
+    
+    len_t row_len = self->selection.bounds.width;
+    len_t row_bytes = row_len * self->selection.bytes_per_unit;
+
+#if OS_CAPS(CORE_MATH)
+    divmodu32_result_t divmod = divmodu32(self->pos, self->selection.bounds.width);
+    len_t ypos = divmod.quotient;
+    len_t xpos = divmod.remainder;
+#else
+    len_t ypos = self->pos / self->selection.bounds.width;
+    len_t xpos = self->pos % self->selection.bounds.width;
+#endif
+    len_t buf_pos;
+    len_t read = 0;
+    
+    while (ypos < self->selection.bounds.height) {
+        while (xpos < row_len) {
+            if (read >= size) {
+                return CODE_SUCCESS;
+            }
+
+            if (offset > 0) {
+                offset--;
+            } else {
+                buf_pos = (((self->selection.bounds.yoffset + ypos) * self->selection.width) + (self->selection.bounds.xoffset + xpos)) * self->selection.bytes_per_unit;
+                if (buf_pos >= self->data->size) {
+                    return CODE_SUCCESS;
+                }
+                mem->cpy(dest + read, self->data->buf + buf_pos, self->selection.bytes_per_unit);
+                read += self->selection.bytes_per_unit;
+            }
+            xpos++;
+        }
+
+        xpos = 0;
+        ypos++;
+    }
+    return read;
 }
 
 code_t bin_read_datatype_into(bin_reader_t *self, datatype_t datatype, void *pvalue) {
@@ -1087,6 +1226,7 @@ bin_writer_t *bin_writer_from(bin_reader_t *reader) {
 void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_behavior_t bounds_behavior) {
     self->bounds_behavior = bounds_behavior;
     self->direction = DATA_DIRECTION_FORWARD;
+    self->follow_target = NULL;
 
     if (data == NULL) {
         data = ibuf_alloc(len, DATATYPE_UINT8);

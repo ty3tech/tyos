@@ -16,7 +16,6 @@ typedef struct {
     drawing_surface_t *surface;
     text_wrap_t wrap_text;
     font_t *default_font;
-    font_size_t default_font_size;
     color_t clear_color;
     len_t draw_count;
     nullable_rect2_t scissor;

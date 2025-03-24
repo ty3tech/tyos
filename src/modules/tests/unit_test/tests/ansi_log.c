@@ -38,7 +38,7 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     arraylist_init(&test->errors, &ARRAYLIST_CONFIG());
     arraylist_init(&test->warnings, &ARRAYLIST_CONFIG());
 
-    log_config_t log_config = LOG_CONFIG_CREATE_ARGS_DEF();
+    log_config_t log_config = LOG_CONFIG();
     log_config.panic_on_fatal = false;
     log_config.clock = &sys.clk;
     log_config.print_timestamp = true;
@@ -124,7 +124,7 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
         blob_t *blob2 = rand_blob(3, 8, MIN_CHAR, MAX_CHAR, true);
         ansi_log_style_print(ansi, "how [%s](%u) about ansi with some random [%s](%u) injected %d format args %f float", 
             ANSI_STYLE_UNDERLINE, ANSI_FG_256(208), ANSI_BG_256(236), 
-            blob1->buf, strlen(blob1->buf), blob2->buf, strlen(blob2->buf), rand_int32(-99999, 99999), randf());
+            blob1->buf, strlen(blob1->buf), blob2->buf, strlen(blob2->buf), rand_range32(-99999, 99999), randf());
         blob_dispose(blob1);
         blob_dispose(blob2);
 

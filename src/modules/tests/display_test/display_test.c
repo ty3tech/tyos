@@ -207,7 +207,7 @@ static void __init_st7789v2(uint8_t disp_num) {
 
         __init_pio(disp_num);
         display_config_t config = DISPLAY_CONFIG();
-        config.rotation = DISPLAY_ROTATION_270;
+        config.rotation = DISPLAY_ROTATION_90;
         config.resolution = &(size2_t){.width = 170, .height = 320};
         config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
         config.bus_params.custom_interface = custom_display_interface;
@@ -378,7 +378,7 @@ static void __frame_buf_write() {
 }
 
 static void __test_fill() {
-    canvas_fill(&canvas, color16(rand16()));
+    canvas_fill(&canvas, color16(randu16()));
 }
 
 float backlight = 1.0;
@@ -413,11 +413,11 @@ static uint16_t __ishapes;
 static void __test_shapes() {
     canvas_fill(&canvas, COLOR16(0x0000));
 
-    // pt1_t x = rand_range(0, 100);
-    // pt1_t y = rand_range(0, 100);
-    dim_t w = rand_range(2, 30);
-    dim_t h = rand_range(2, 30);
-    // color_t c = color16(rand16());
+    // pt1_t x = rand_len(0, 100);
+    // pt1_t y = rand_len(0, 100);
+    dim_t w = rand_len(2, 30);
+    dim_t h = rand_len(2, 30);
+    // color_t c = color16(randu16());
 
     dim_t sw = rect2_width(&canvas.surface->rect);
     pt1_t mx = sw / 2;
@@ -542,9 +542,8 @@ static void __run_tests() {
         // __test_backlight();
 
         // gui_test_update();
+        __frame_buf_write();
     }
-
-    __frame_buf_write();
 }
 
 static void __next_frame(event_t *event, void *sender, void *args, void *state) {
