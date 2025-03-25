@@ -74,6 +74,15 @@ void __ctrl_reg(ctrl_t *ctrl) {
     }
 }
 
+static bool __is_ctrl_registered(ctrl_t *ctrl) {
+    for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
+        if (ctrl_mgr.ctrls[i] == ctrl) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_update_handler_d update, ctrl_config_t *config) {
     self->impl = impl;
     self->id = idgen_next(&__ctrl_idgen);
@@ -402,6 +411,63 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
 
 
 
+
+//**** POTENTIOMETER 2-GANG ****//
+static void __pot2_update(ctrl_t *ctrl, stopwatch_t *clock) {
+    pot2_ctrl_t *self = ctrl->impl;
+
+    // TODO: since these sub-contols are registered, they should already have been updated
+    // see comment in joy2_init, main concern is that their update function is called either
+    // prior to the parent update, or not at all and it is the parents responsibility to
+    // update them...
+    __pot_update(&self->pot_f.base, clock);
+    __pot_update(&self->pot_r.base, clock);
+}
+
+code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, pot2_ctrl_config_t *config) {
+    if (config == NULL) {
+        config = &POT2_CTRL_CONFIG();
+    }
+
+    pot_init(&self->pot_f, input_f, &config->pot_f);
+    pot_init(&self->pot_r, input_r, &config->pot_r);
+
+    __ctrl_init(&self->base, CTRL_TYPE_POT2, self, __pot2_update, &config->base);
+
+    self->mode = config->mode;
+    
+    event_init(&self->on_change);
+    self->get_value.owner = self;
+    self->get_value.invoke = &pot2_get_value;
+
+    if (self->base.prop != NULL) {
+        if (self->base.prop->datatype != DATATYPE_ARRAY) {
+            warn("pot2_ctrl prop datatype is not VECTOR2, setting to VECTOR2");
+            self->base.prop->datatype = DATATYPE_VECTOR2;
+        }
+        __pot_update(&self->base, ctrl_mgr.clock);
+    }
+
+    return CODE_SUCCESS;
+}
+
+vector2_t pot2_get_value(pot2_ctrl_t *self) {
+    vector2_t value = {0, 0};
+    if (self->mode == DUAL_GANG_FORWARD_REVERSE) {
+        value.x = self->pot_f.get_value.invoke(self->pot_f.get_value.owner);
+        value.y = self->pot_r.get_value.invoke(self->pot_r.get_value.owner);
+    } else if (self->mode == DUAL_GANG_REVERSE_FORWARD) {
+        value.y = self->pot_f.get_value.invoke(self->pot_f.get_value.owner);
+        value.x  = self->pot_r.get_value.invoke(self->pot_r.get_value.owner);
+    } else {
+        error(CODE_INVALID_TYPE, "pot2_ctrl mode %u is invalid", self->mode);
+    }
+    return value;
+}
+
+
+
+
 //**** 2-WAY SWITCH ****//
 bool sw2_get_value(sw2_ctrl_t *self) {
     return self->input->value.get(self->input);
@@ -545,5 +611,74 @@ void rot_dispose(rot_ctrl_t *self) {
         __ctrl_unreg_irq(&self->base, self->a->pin_num);
     }
 }
+
+
+
+
+//**** JOYSTICK ****//
+static vector2_t __joy2_get_value(joy2_ctrl_t *self) {
+    return (vector2_t){ 
+        .x = self->x.get_value.invoke(&self->x),
+        .y = self->y.get_value.invoke(&self->y)
+    };
+}
+
+static void __joy2_update(ctrl_t *ctrl, stopwatch_t *clock) {
+    joy2_ctrl_t *self = ctrl->impl;
+    
+    vector2_t value = __joy2_get_value(self);
+    if (ctrl->prop != NULL) {
+        prop_set_value(ctrl->prop, &value, sizeof(value));
+    }
+}
+
+code_t joy2_init(joy2_ctrl_t *self, input_adc_t *x, input_adc_t *y, joy2_config_t *config) {
+    if (config == NULL) {
+        config = &JOY2_CTRL_CONFIG();
+    }
+    
+    // TODO: compound controls like this, made up of other controls, make the assumption
+    // that the sub-controls are already initialized, which also means they will be registered
+    // with the ctrl_mgr BEFORE the parent control. so by the time the parent control is
+    // updated, the sub-controls have already been updated. if this breaks down for some reason,,
+    // we may need some awareness of parent/child relationships in the ctrl_mgr to ensure
+    // update order and such. for now, this is a simple assumption and should work.
+
+    pot_init(&self->x, x, &config->x);
+    pot_init(&self->y, y, &config->y);
+    
+    // btn is optional, and can be passed in as a pin or as an already initialized btn_ctrl_t
+    // if the pin is passed in, we will create a new btn_ctrl_t instance
+    // if the btn_ctrl_t is passed in, we will use that instance and not create a new one
+    if (config->btn_inst != NULL) {
+        self->btn = config->btn_inst;
+        if (!__is_ctrl_registered(&self->btn->base)) {
+            if (config->btn_pin != NULL) {
+                btn_init(self->btn, config->btn_pin, &config->btn);
+            } else {
+                if (self->btn->input != NULL) {
+                    btn_init(self->btn, self->btn->input, &config->btn);
+                } else {
+                    return error(CODE_NOT_FOUND, "btn_inst is not registered and no pin provided");
+                }
+            }
+        }
+    } else if (config->btn_pin != NULL) {
+        self->btn = mem->alloc(sizeof(btn_ctrl_t));
+        if (self->btn == NULL) {
+            return error(CODE_ALLOC_FAIL, "failed to alloc btn_ctrl_t");
+        }
+        btn_init(self->btn, config->btn_pin, &config->btn);
+    }
+    
+    __ctrl_init(&self->base, CTRL_TYPE_JOY2, self, __joy2_update, &config->base);
+
+    self->get_value.owner = self;
+    self->get_value.invoke = &__joy2_get_value;
+
+    return CODE_SUCCESS;
+}
+
+void joy2_dispose(joy2_ctrl_t *self);
 
 #endif

@@ -14,6 +14,11 @@ typedef struct {
 } mcu_font_state_t;
 
 
+static font_t *__get_sized_font(font_t *font, font_size_t font_size) {
+    font_t *sized_font = font_family_find_size(font->font_family, font_size);
+    return sized_font == NULL ? font : sized_font;
+}
+
 bool mcu_font_family_can_scale(font_family_t *font_family) {
     return false;
 }
@@ -68,10 +73,7 @@ static uint8_t __mf_character_callback_t(int16_t x0, int16_t y0, mf_char charact
 
 code_t mcu_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c,
     color_t color, color_t *bg_color, font_size_t font_size) {
-    font_t *sized_font = font_family_find_size(font->font_family, font_size);
-    if (sized_font != NULL) {
-        font = sized_font;
-    }
+    font = __get_sized_font(font, font_size);
     
     const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
 
@@ -91,10 +93,7 @@ code_t mcu_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 
 code_t mcu_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char *text, 
     color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size) {
-    font_t *sized_font = font_family_find_size(font->font_family, font_size);
-    if (sized_font != NULL) {
-        font = sized_font;
-    }
+    font = __get_sized_font(font, font_size);
     
     const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
 
@@ -110,14 +109,17 @@ code_t mcu_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
 
 size2_t mcu_font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
     const char *text, font_size_t font_size, len_t str_len) {
+    font = __get_sized_font(font, font_size);
+
     const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
     return (size2_t){
         .height = mf->font.height,
-        .width = mf_get_string_width(&mf->font, text, str_len, false)
+        .width = mf_get_string_width(&mf->font, text, str_len, true)
     };
 }
 
 dim_t mcu_font_get_height(font_t *font, font_size_t font_size) {
+    font = __get_sized_font(font, font_size);
     struct mf_rlefont_s *mf = (struct mf_rlefont_s *)font->impl;
     return mf->font.height;
 }

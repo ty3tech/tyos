@@ -272,7 +272,7 @@ code_t module_enable(module_t *self, bool enable) {
                 debug("enabling module %x", self->id);
                 result = self->enable(true);
 
-                if (SUCCESS) {
+                if (!FAILURE) {
                     self->state = MOD_STATE_IDLE;
                 }
             } else {
@@ -289,7 +289,7 @@ code_t module_enable(module_t *self, bool enable) {
                 debug("disabling module %x", self->id);
                 result = self->enable(false);
 
-                if (SUCCESS) {
+                if (!FAILURE) {
                     self->state = MOD_STATE_DISABLED;
                 }
             } else {

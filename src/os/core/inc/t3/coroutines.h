@@ -10,6 +10,11 @@
 #define CR_STATE_DISPOSED -1
 
 
+// TODO: a type of cr_t that is reusable and doesn't automaticllay dispose itself when finished
+// if coroutines are used frequently or in a loop, it would be more efficient to reuse the same instance
+// and not alloc/free each time
+
+
 #define cr_context(_type, _var) _type *_var; if (hashtable_contains_key(&cr->context, #_var)) { _var = hashtable_get(&cr->context, #_var); } else { _var = mem->alloc0(sizeof(_type)); hashtable_insert(&cr->context, #_var, _var); }
 #define cr_contexte() cr_context(cr_context_empty_t, _empty)
 #define cr_contextf(_type, _var, _fn) cr->fn = _fn; _type *_var; if (hashtable_contains_key(&cr->context, #_var)) { _var = hashtable_get(&cr->context, #_var); } else { _var = mem->alloc0(sizeof(_type)); hashtable_insert(&cr->context, #_var, _var); }
@@ -32,7 +37,9 @@ typedef struct __cr {
 typedef void *cr_context_empty_t;
 
 
+// WARNING: allocs
 cr_t *cr_create();
+void cr_reset(cr_t *cr);
 void cr_init(cr_t *cr);
 bool cr_is_finished(cr_t *cr);
 void cr_dispose(cr_t **cr);

@@ -162,6 +162,8 @@ extern int _native_code;
 extern bool datatype_is_null(datatype_t datatype);
 extern bool datatype_is_len(datatype_t datatype);
 extern bool datatype_is_int(datatype_t datatype);
+extern bool datatype_is_signed(datatype_t datatype);
+extern bool datatype_is_tuple(datatype_t datatype);
 extern bool datatype_is_decimal(datatype_t datatype);
 extern bool datatype_is_bool(datatype_t datatype);
 extern bool datatype_is_str(datatype_t datatype);

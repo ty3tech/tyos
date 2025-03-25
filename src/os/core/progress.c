@@ -1,5 +1,6 @@
 #include "t3/progress.h"
 #include "t3/core/mem.h"
+#include "t3/core/log.h"
 
 
 progress_t *progress_create(int step_size, int max, int init_status, const char *init_msg) {
@@ -27,6 +28,8 @@ code_t progress_init(progress_t *self, int step_size, int max, int init_status, 
 
     self->status = init_status;
     self->msg = init_msg;
+
+    return CODE_SUCCESS;
 }
 
 code_t progress_set_current(progress_t *self, int current, int status, const char *msg) {
@@ -49,6 +52,8 @@ code_t progress_set_current(progress_t *self, int current, int status, const cha
         warn("progress_set_current: current %i is greater than max %i", current, self->max);
         // return error(CODE_INVALID_ARGS, "progress_set_current: current %i is greater than max %i", current, self->max);
     }
+
+    verbose("progress[%s]: %i => %i: msg=%s", self->debug_name, current, status, msg);
 
     self->current = current;
     self->status = status;

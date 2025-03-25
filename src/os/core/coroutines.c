@@ -1,6 +1,17 @@
 #include "t3/coroutines.h"
 
 
+// WARNING: allocs
+void cr_reset(cr_t *cr) {
+    cr->state = CR_STATE_INIT;
+    cr->result = CODE_IN_PROGRESS;
+    cr->fn = NULL;
+    if (cr->context.length > 0) {
+        error(CODE_INVALID_STATE, "cr_reset: context is not empty, coroutine is out of sync");
+        hashtable_clear(&cr->context, true);
+    }
+}
+
 cr_t *cr_create() {
     cr_t *cr = mem->alloc(sizeof(cr_t)); 
     cr_init(cr);
@@ -9,11 +20,9 @@ cr_t *cr_create() {
 }
 
 void cr_init(cr_t *cr) {
-    cr->state = CR_STATE_INIT; 
-    cr->result = CODE_IN_PROGRESS;
     cr->allocd = false;
-    cr->fn = NULL;
     hashtable_init(&cr->context, &HASHTABLE_CONFIG(.key_type = HASHTABLE_KEY_STR, .key_size = sizeof(char *))); 
+    cr_reset(cr);
 }
 
 // TODO: what's the expectation here if cr == NULL? 

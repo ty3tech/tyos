@@ -21,12 +21,19 @@
 #define CONTROLS_USE_IRQ_DEFAULT true
 
 typedef enum {
-    CTRL_TYPE_BTN = 0,
-    CTRL_TYPE_POT = 1,
-    CTRL_TYPE_ROT = 2,
-    CTRL_TYPE_SW2 = 3,
-    CTRL_TYPE_SW3 = 4
+    CTRL_TYPE_BTN,
+    CTRL_TYPE_POT,
+    CTRL_TYPE_POT2,
+    CTRL_TYPE_ROT,
+    CTRL_TYPE_SW2,
+    CTRL_TYPE_SW3,
+    CTRL_TYPE_JOY2,
 } ctrl_type_t;
+
+typedef enum {
+    DUAL_GANG_FORWARD_REVERSE,
+    DUAL_GANG_REVERSE_FORWARD,
+} dual_gang_mode_t;
 
 typedef unsigned short ctrl_id_t;
 
@@ -51,6 +58,8 @@ bound_func_##ctrl##_t *func_name##_ctrl
 decl_ctrl_func(bool, sw2)
 decl_ctrl_func(bool, btn)
 decl_ctrl_func(float, pot)
+decl_ctrl_func(vector2_t, pot2)
+decl_ctrl_func(vector2_t, joy2)
 
 
 typedef float(*pot_ctrl_map_f)();
@@ -125,6 +134,42 @@ typedef struct {
 
 #define POT_CTRL_CONFIG(...) CONFIG(pot_ctrl_config_t, POT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+
+
+// dual-gang potentiometer
+typedef struct __pot2_ctrl {
+    ctrl_t base;
+    pot_ctrl_t pot_f;
+    pot_ctrl_t pot_r;
+    dual_gang_mode_t mode;
+    ctrl_func(pot2, get_value);
+#if OS_CAPS(CORE_EVENTS)
+    // args=vector2_changed_event_args_t
+    event_t on_change;
+#endif
+} pot2_ctrl_t;
+
+typedef struct {
+    ctrl_config_t base;
+    pot_ctrl_config_t pot_f;
+    pot_ctrl_config_t pot_r;
+    dual_gang_mode_t mode;
+} pot2_ctrl_config_t;
+
+#define POT2_CTRL_CONFIG_DEFAULT \
+    .base = CTRL_CONFIG(), \
+    .pot_f = POT_CTRL_CONFIG(), \
+    .pot_r = POT_CTRL_CONFIG(), \
+    .mode = DUAL_GANG_FORWARD_REVERSE
+#define POT2_CTRL_CONFIG(...) CONFIG(pot2_ctrl_config_t, POT2_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+
+
+// sw2_ctrl represents a 2-way switch type control, which has two states: active and inactive.
+// the two states are arbitrary and can represent any states that the user wants.
+// The switch is either active high or active low, depending on the configuration.
+// The switch is a toggle, not a momentary press like a btn_ctrl.
 typedef struct __sw2_ctrl {
     ctrl_t base;
     io_pin_t *input;
@@ -143,6 +188,9 @@ typedef struct {
 
 #define SW2_CTRL_CONFIG(...) CONFIG(sw2_ctrl_config_t, SW2_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+// btn_ctrl represents a temporary push-button type control, which has a normal resting state,
+// and a pressed state. The pressed state is active for a short time, and then returns to the
+// normal state. The pressed state is not a toggle, but a momentary press.
 typedef struct __btn_ctrl {
     ctrl_t base;
     io_pin_t *input;
@@ -194,6 +242,32 @@ typedef struct {
 
 #define ROT_CTRL_CONFIG(...) CONFIG(rot_ctrl_config_t, ROT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+
+typedef struct __joy2_ctrl {
+    ctrl_t base;
+    pot_ctrl_t x;
+    pot_ctrl_t y;
+    btn_ctrl_t *btn;
+    ctrl_func(joy2, get_value);
+} joy2_ctrl_t;
+
+typedef struct {
+    ctrl_config_t base;
+    pot_ctrl_config_t x;
+    pot_ctrl_config_t y;
+    btn_ctrl_config_t btn;
+    io_pin_t *btn_pin;
+    btn_ctrl_t *btn_inst;
+} joy2_config_t;
+
+#define JOY2_CTRL_CONFIG_DEFAULT \
+    .base = CTRL_CONFIG(), \
+    .btn = BTN_CTRL_CONFIG(), \
+    .btn_pin = NULL, \
+    .btn_inst = NULL
+#define JOY2_CTRL_CONFIG(...) CONFIG(joy2_config_t, JOY2_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
 #if OS_CAPS(IO_IRQ)
 typedef code_t(*ctrl_irq_callbak_d)(ctrl_t *ctrl, uint32_t event_mask);
 
@@ -240,6 +314,9 @@ void btn_dispose(btn_ctrl_t *self);
 pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config);
 float pot_get_value(pot_ctrl_t *self);
 
+code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, pot2_ctrl_config_t *config);
+vector2_t pot2_get_value(pot2_ctrl_t *self);
+
 //**** 2-WAY SWITCH ****//
 sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config);
 bool sw2_get_value(sw2_ctrl_t *self);
@@ -247,6 +324,9 @@ bool sw2_get_value(sw2_ctrl_t *self);
 //**** ROTARY ENCODER ****//
 rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config);
 void rot_dispose(rot_ctrl_t *self);
+
+code_t joy2_init(joy2_ctrl_t *self, input_adc_t *x, input_adc_t *y, joy2_config_t *config);
+void joy2_dispose(joy2_ctrl_t *self);
 
 //**** CONTROL MANAGER ****//
 void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config);

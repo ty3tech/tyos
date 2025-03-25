@@ -82,6 +82,14 @@ static code_t __nuklear_begin_scene(gui_scene_immediate_t *scene) {
 
 static code_t __nuklear_update_scene(gui_scene_immediate_t *scene) {
     nuklear_scene_t *self = scene->impl;
+    if (self->iface->handle_input != NULL) {
+        nk_input_begin(&self->iface->ctx);
+        code_t result = self->iface->handle_input(self->iface, self);
+        nk_input_end(&self->iface->ctx);
+        if (FAILURE) {
+            return error(result, "failed to handle input for scene: %s", scene->base.name);
+        }
+    }
     if (self->update != NULL) {
         return self->update(self);
     } else {
@@ -113,10 +121,11 @@ static float __nuklear_measure_text(nk_handle hnd, float h, const char* text, in
     return font->measure_text(font, NULL, 0, 0, text, h, len).width;
 }
 
-code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas) {
+code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_input_fn handle_input) {
     interface->alloc.alloc = __nk_alloc;
     interface->alloc.free = __nk_free;
     interface->alloc.userdata.ptr = interface;
+    interface->handle_input = handle_input;
 
     interface->base.impl = interface;
     // interface->base.begin_scene = __nuklear_begin_scene;

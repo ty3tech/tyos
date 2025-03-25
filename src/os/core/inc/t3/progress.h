@@ -16,6 +16,7 @@ typedef enum {
 } progress_overage_behavior_t;
 
 typedef struct {
+    debug_name();
     int step_size;
     int max;
     int current;

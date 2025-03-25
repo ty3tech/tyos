@@ -52,25 +52,28 @@ typedef enum {
     DATATYPE_TRUE,
     DATATYPE_FALSE,
 
-    DATATYPE_INTEGER,
+    DATATYPE_INTEGER, // TODO: are these ambiguous types helpful? i.e. DATATYPE_INTEGER, DATATYPE_INT, DATATYPE_UINT, etc.
+    DATATYPE_ENUM,
     DATATYPE_UINT,
-    DATATYPE_INT,
     DATATYPE_UINT8,
     DATATYPE_BYTE = DATATYPE_UINT8,
+    DATATYPE_UINT16,
+    DATATYPE_UINT32,
+    DATATYPE_UINT64,
+    DATATYPE_INT,
     DATATYPE_INT8,
     DATATYPE_CHAR = DATATYPE_INT8,
-    DATATYPE_UINT16,
     DATATYPE_INT16,
-    DATATYPE_UINT32,
     DATATYPE_INT32,
-    DATATYPE_UINT64,
     DATATYPE_INT64,
-    DATATYPE_ENUM,
 
     DATATYPE_DECIMAL,
     DATATYPE_FLOAT32, // single?
     DATATYPE_FLOAT64, // double?
     DATATYPE_CURRENCY,
+
+    DATATYPE_TUPLE,
+    DATATYPE_VECTOR2,
     
     DATATYPE_TIME,
     DATATYPE_TICKS,
@@ -199,7 +202,6 @@ typedef unsigned char inst_num_t;
 typedef unsigned char priority_t;
 
 typedef char char_t;
-
 
 
 // time
@@ -380,3 +382,218 @@ struct __hashtable;
 
 typedef int(*equality_comparer_t)(void *a, void *b);
 
+
+
+
+
+// #define DECL_TUPLE(_len) \
+// typedef struct __tuple##_len { \
+//     datatype_t datatype; \
+//     tuple_value_t a; \
+//     tuple_value_t b; \
+//     union { \
+//         void *ptr[_len]; \
+//         char_t *str[_len]; \
+//         bool b[_len]; \
+//         uint8_t u8[_len]; \
+//         int8_t i8[_len]; \
+//         uint8_t u8[_len]; \
+//         int16_t i16[_len]; \
+//         uint16_t u16[_len]; \
+//         int32_t i32[_len]; \
+//         uint32_t u32[_len]; \
+//         int64_t i64[_len]; \
+//         uint64_t u64[_len]; \
+//         float f32[_len]; \
+//         double f64[_len]; \
+//     }; \
+// } tuple##_len##_t; \
+
+
+#define __ADD_ARG1(_type, _prefix) _type _prefix##_a
+#define __ADD_ARG2(_type, _prefix) __ADD_ARG1(_type, _prefix), _type _prefix##_b
+#define __ADD_ARG3(_type, _prefix) __ADD_ARG2(_type, _prefix), _type _prefix##_c
+#define __ADD_ARG4(_type, _prefix) __ADD_ARG3(_type, _prefix), _type _prefix##_d
+#define __ADD_ARG5(_type, _prefix) __ADD_ARG4(_type, _prefix), _type _prefix##_e
+#define __ADD_ARG6(_type, _prefix) __ADD_ARG5(_type, _prefix), _type _prefix##_f
+#define __ADD_ARG7(_type, _prefix) __ADD_ARG6(_type, _prefix), _type _prefix##_g
+#define __ADD_ARG8(_type, _prefix) __ADD_ARG7(_type, _prefix), _type _prefix##_h
+#define __ADD_ARG9(_type, _prefix) __ADD_ARG8(_type, _prefix), _type _prefix##_i
+#define __ADD_ARG10(_type, _prefix) __ADD_ARG9(_type, _prefix), _type _prefix##_j
+#define __ADD_ARGS(_len, _type, _prefix) __ADD_ARG##_len(_type, _prefix)
+
+#define __ADD_FIELD1(_type) _type a;
+#define __ADD_FIELD2(_type) __ADD_FIELD1(_type) _type b;
+#define __ADD_FIELD3(_type) __ADD_FIELD2(_type) _type c;
+#define __ADD_FIELD4(_type) __ADD_FIELD3(_type) _type d;
+#define __ADD_FIELD5(_type) __ADD_FIELD4(_type) _type e;
+#define __ADD_FIELD6(_type) __ADD_FIELD5(_type) _type f;
+#define __ADD_FIELD7(_type) __ADD_FIELD6(_type) _type g;
+#define __ADD_FIELD8(_type) __ADD_FIELD7(_type) _type h;
+#define __ADD_FIELD9(_type) __ADD_FIELD8(_type) _type i;
+#define __ADD_FIELD10(_type) __ADD_FIELD9(_type) _type j;
+#define __ADD_FIELDS(_len, _type) __ADD_FIELD##_len(_type)
+
+typedef union {
+    void *ptr;
+    char_t *str;
+    bool bit;
+    uint8_t u8;
+    int8_t i8;
+    int16_t i16;
+    uint16_t u16;
+    int32_t i32;
+    uint32_t u32;
+    int64_t i64;
+    uint64_t u64;
+    float f32;
+    double f64;
+} tuple_value_t;
+
+typedef struct {
+    datatype_t datatype;
+    union {
+        void *ptr;
+        char_t *str;
+        bool bit;
+        uint8_t u8;
+        int8_t i8;
+        int16_t i16;
+        uint16_t u16;
+        int32_t i32;
+        uint32_t u32;
+        int64_t i64;
+        uint64_t u64;
+        float f32;
+        double f64;
+    };
+} tuple_dyn_value_t;
+
+typedef struct {
+    datatype_t datatype;
+    slen_t len;
+    tuple_value_t values[];
+} tuple_t;
+
+typedef struct {
+    slen_t len;
+    tuple_dyn_value_t values[];
+} tuple_dyn_t;
+
+#define DECL_TUPLE_DYN(_len) \
+typedef struct __tuple_dyn##_len { \
+    datatype_t datatype; \
+    slen_t len; \
+    tuple_dyn_value_t values[_len]; \
+    __ADD_FIELDS(_len, tuple_dyn_value_t *) \
+} tuple_dyn##_len##_t; \
+\
+extern tuple_dyn##_len##_t tuple_dyn##_len(__ADD_ARGS(_len, datatype_t, datatype), __ADD_ARGS(_len, void *, value)); \
+extern code_t tuple_dyn##_len##_init(tuple_dyn##_len##_t *self, __ADD_ARGS(_len, datatype_t, datatype), __ADD_ARGS(_len, void *, value))
+
+#define DECL_TUPLE_FIXED(_len) \
+typedef struct __tuple##_len { \
+    datatype_t datatype; \
+    slen_t len; \
+    tuple_value_t values[_len]; \
+    __ADD_FIELDS(_len, tuple_value_t *) \
+} tuple##_len##_t; \
+\
+extern tuple##_len##_t tuple##_len(datatype_t datatype, __ADD_ARGS(_len, void *, value)); \
+extern code_t tuple##_len##_init(tuple##_len##_t *self, datatype_t datatype, __ADD_ARGS(_len, void *, value))
+
+DECL_TUPLE_DYN(2);
+DECL_TUPLE_FIXED(2);
+
+// extern tuple2_t tuple2(datatype_t datatype, void *a, void *b);
+// extern code_t tuple2_init(tuple2_t *self, datatype_t datatype, void *a, void *b);
+
+
+
+#define __NUM_ASSIGN1(_field, _type) tuple->values[0].##_field = *(_type*)value_a; tuple->a = &tuple->values[0];
+#define __NUM_ASSIGN2(_field, _type) __NUM_ASSIGN1(_field, _type) tuple->values[1].##_field = *(_type*)value_b; tuple->b = &tuple->values[1];
+#define __NUM_ASSIGN3(_field, _type) __NUM_ASSIGN2(_field, _type) tuple->values[2].##_field = *(_type*)value_c; tuple->c = &tuple->values[2];
+#define __NUM_ASSIGN4(_field, _type) __NUM_ASSIGN3(_field, _type) tuple->values[3].##_field = *(_type*)value_d; tuple->d = &tuple->values[3];
+#define __NUM_ASSIGN5(_field, _type) __NUM_ASSIGN4(_field, _type) tuple->values[4].##_field = *(_type*)value_e; tuple->e = &tuple->values[4];
+#define __NUM_ASSIGN6(_field, _type) __NUM_ASSIGN5(_field, _type) tuple->values[5].##_field = *(_type*)value_f; tuple->f = &tuple->values[5];
+#define __NUM_ASSIGN7(_field, _type) __NUM_ASSIGN6(_field, _type) tuple->values[6].##_field = *(_type*)value_g; tuple->g = &tuple->values[6];
+#define __NUM_ASSIGN8(_field, _type) __NUM_ASSIGN7(_field, _type) tuple->values[7].##_field = *(_type*)value_h; tuple->h = &tuple->values[7];
+#define __NUM_ASSIGN9(_field, _type) __NUM_ASSIGN8(_field, _type) tuple->values[8].##_field = *(_type*)value_i; tuple->i = &tuple->values[8];
+#define __NUM_ASSIGN10(_field, _type) __NUM_ASSIGN9(_field, _type) tuple->values[9].##_field = *(_type*)value_j; tuple->j = &tuple->values[9];
+#define __NUM_ASSIGN(_len, _field, _type) __NUM_ASSIGN##_len(_field, _type)
+
+#define __ASSIGN1(_field, _type) tuple->values[0].##_field = _type##value_a; tuple->a = &tuple->values[0];
+#define __ASSIGN2(_field, _type) __ASSIGN1(_field, _type) tuple->values[1].##_field = _type##value_b; tuple->b = &tuple->values[1];
+#define __ASSIGN3(_field, _type) __ASSIGN2(_field, _type) tuple->values[2].##_field = _type##value_c; tuple->c = &tuple->values[2];
+#define __ASSIGN4(_field, _type) __ASSIGN3(_field, _type) tuple->values[3].##_field = _type##value_d; tuple->d = &tuple->values[3];
+#define __ASSIGN5(_field, _type) __ASSIGN4(_field, _type) tuple->values[4].##_field = _type##value_e; tuple->e = &tuple->values[4];
+#define __ASSIGN6(_field, _type) __ASSIGN5(_field, _type) tuple->values[5].##_field = _type##value_f; tuple->f = &tuple->values[5];
+#define __ASSIGN7(_field, _type) __ASSIGN6(_field, _type) tuple->values[6].##_field = _type##value_g; tuple->g = &tuple->values[6];
+#define __ASSIGN8(_field, _type) __ASSIGN7(_field, _type) tuple->values[7].##_field = _type##value_h; tuple->h = &tuple->values[7];
+#define __ASSIGN9(_field, _type) __ASSIGN8(_field, _type) tuple->values[8].##_field = _type##value_i; tuple->i = &tuple->values[8];
+#define __ASSIGN10(_field, _type) __ASSIGN9(_field, _type) tuple->values[9].##_field = _type##value_j; tuple->j = &tuple->values[9];
+#define __ASSIGN(_len, _field, _type) __ASSIGN##_len(_field, _type)
+
+#define IMPL_TUPLE(_len) \
+tuple##_len##_t tuple2(datatype_t datatype, void *a, void *b) { \
+    tuple##_len##_t tuple = {0}; \
+    tuple##_len##_init(&tuple, datatype, a, b); \
+    return tuple; \
+} \
+\
+code_t tuple##_len##_init(tuple##_len##_t *tuple, datatype_t datatype, __ADD_ARGS(_len, void *, value)) { \
+    validatecs(tuple != NULL, CODE_NULL_REF, "tuple##_len##_t_init: tuple is null"); \
+    \
+    tuple->datatype = datatype; \
+    tuple->len = _len; \
+    for (int i = 0; i < _len; i++) { \
+        tuple->values[i].ptr = NULL; \
+    } \
+    if (datatype_is_ptr(datatype)) { \
+        __ASSIGN(_len, ptr, (void *)); \
+    } else if (datatype_is_str(datatype)) { \
+        __ASSIGN(_len, str, (char *)); \
+    } else if (datatype_is_bool(datatype)) { \
+        __NUM_ASSIGN(_len, bit, bool); \
+    } else if (datatype_is_int(datatype)) { \
+        len_t size = datatype_get_size(datatype, 0, NULL); \
+        if (size == 1) { \
+            if (datatype_is_signed(datatype)) { \
+                __NUM_ASSIGN(_len, i8, int8_t); \
+            } else { \
+                __NUM_ASSIGN(_len, u8, uint8_t); \
+            } \
+        } else if (size == 2) { \
+            if (datatype_is_signed(datatype)) { \
+                __NUM_ASSIGN(_len, i16, int16_t); \
+            } else { \
+                __NUM_ASSIGN(_len, u16, uint16_t); \
+            } \
+        } else if (size == 4) { \
+            if (datatype_is_signed(datatype)) { \
+                __NUM_ASSIGN(_len, i32, int32_t); \
+            } else { \
+                __NUM_ASSIGN(_len, u32, uint32_t); \
+            } \
+        } else if (size == 8) { \
+            if (datatype_is_signed(datatype)) { \
+                __NUM_ASSIGN(_len, i64, int64_t); \
+            } else { \
+                __NUM_ASSIGN(_len, u64, uint64_t); \
+            } \
+        } else { \
+            return error(CODE_INVALID_DATATYPE, "tuple##_len##: invalid size for datatype=%i", datatype); \
+        } \
+    } else if (datatype_is_decimal(datatype)) { \
+        len_t size = datatype_get_size(datatype, 0, NULL); \
+        if (size == 4) { \
+            __NUM_ASSIGN(_len, f32, float); \
+        } else if (size == 8) { \
+            __NUM_ASSIGN(_len, f64, double); \
+        } else { \
+            return error(CODE_INVALID_DATATYPE, "tuple##_len##: invalid size for datatype=%i", datatype); \
+        } \
+    } \
+    \
+    return CODE_SUCCESS; \
+}

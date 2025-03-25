@@ -30,6 +30,19 @@ bool datatype_is_int(datatype_t datatype) {
     return datatype >= DATATYPE_INTEGER && datatype < DATATYPE_DECIMAL;
 }
 
+bool datatype_is_signed(datatype_t datatype) {
+    if (datatype_is_int(datatype)) {
+        return datatype >= DATATYPE_INT && datatype <= DATATYPE_INT64;
+    } else if (datatype_is_decimal(datatype) || datatype_is_time(datatype)) {
+        return true;
+    }
+    return false;
+}
+
+bool datatype_is_tuple(datatype_t datatype) {
+    return datatype >= DATATYPE_TUPLE && datatype < DATATYPE_TIME;
+}
+
 bool datatype_is_decimal(datatype_t datatype) {
     return datatype >= DATATYPE_DECIMAL && datatype < DATATYPE_TIME;
 }
@@ -62,6 +75,7 @@ bool datatype_is_len(datatype_t datatype) {
     return datatype >= DATATYPE_LEN && datatype < DATATYPE_UNKNOWN;
 }
 
+
 bool datatype_is_scalar(datatype_t datatype) {
     return datatype_is_bool(datatype) || 
         datatype_is_int(datatype) || 
@@ -84,6 +98,8 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
             case DATATYPE_UINT16:
                 return sizeof(int16_t);
             case DATATYPE_INTEGER: // TODO: system word size?
+            case DATATYPE_UINT:
+            case DATATYPE_INT:
             case DATATYPE_INT32:
             case DATATYPE_UINT32:
                 return sizeof(int32_t);
@@ -107,6 +123,11 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
             default:
                 warn("unknown or unimplemented decimal datatype: %i", datatype);
                 return size_hint;
+        }
+    } else if (datatype_is_tuple(datatype)) {
+        switch (datatype) {
+            case DATATYPE_VECTOR2:
+                return sizeof(vector2_t);
         }
     } else if (datatype_is_time(datatype)) {
         switch (datatype) {
