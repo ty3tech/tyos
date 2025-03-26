@@ -129,12 +129,55 @@ io_pin_function_t __convert_gpio_function(gpio_function_t gpio_fx) {
 }
 
 code_t hal_io_get_pin_nums(pin_nums_t *pin_nums, inst_num_t pin, pin_num_scheme_t scheme) {
+    // TODO: verify this is the same for rp2350
     if (scheme == PIN_NUM_SCHEME_BOARD) {
         pin_nums->board = pin;
-        pin_nums->gpio = pin - 1;
+        if (pin < 3) {
+            pin_nums->gpio = pin - 1;
+        } else if (pin < 8) {
+            pin_nums->gpio = pin - 2;
+        } else if (pin < 13) {
+            pin_nums->gpio = pin - 3;
+        } else if (pin < 18) {
+            pin_nums->gpio = pin - 4;
+        } else if (pin < 23) {
+            pin_nums->gpio = pin - 5;
+        } else if (pin < 28) {
+            pin_nums->gpio = pin - 6;
+        } else if (pin < 30) {
+            pin_nums->gpio = pin - 7;
+        } else if (pin < 33) {
+            pin_nums->gpio = pin - 5;
+        } else if (pin == 34) {
+            pin_nums->gpio = pin - 6;
+        } else {
+            pin_nums->gpio = INST_NUM_INVALID;
+            return error(CODE_INVALID_PARAM, "BOARD_PIN %i not supported on RP2040", pin);
+        }
     } else if (scheme == PIN_NUM_SCHEME_GPIO) {
-        pin_nums->board = pin + 1;
         pin_nums->gpio = pin;
+        if (pin < 2) {
+            pin_nums->board = pin + 1;
+        } else if (pin < 6) {
+            pin_nums->board = pin + 2;
+        } else if (pin < 10) {
+            pin_nums->board = pin + 3;
+        } else if (pin < 14) {
+            pin_nums->board = pin + 4;
+        } else if (pin < 18) {
+            pin_nums->board = pin + 5;
+        } else if (pin < 22) {
+            pin_nums->board = pin + 6;
+        } else if (pin < 26) {
+            pin_nums->board = pin + 7;
+        } else if (pin < 28) {
+            pin_nums->board = pin + 5;
+        } else if (pin == 28) {
+            pin_nums->board = pin + 6;
+        } else {
+            pin_nums->board = INST_NUM_INVALID;
+            return error(CODE_INVALID_PARAM, "GPIO_PIN %i not supported on RP2040", pin);
+        }
     } else {
         pin_nums->board = INST_NUM_INVALID;
         pin_nums->gpio = INST_NUM_INVALID;

@@ -325,7 +325,9 @@ bool sw2_get_value(sw2_ctrl_t *self);
 rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config);
 void rot_dispose(rot_ctrl_t *self);
 
+//**** JOYSTICK 2-DIM ****//
 code_t joy2_init(joy2_ctrl_t *self, input_adc_t *x, input_adc_t *y, joy2_config_t *config);
+vector2_t joy2_get_value(joy2_ctrl_t *self);
 void joy2_dispose(joy2_ctrl_t *self);
 
 //**** CONTROL MANAGER ****//

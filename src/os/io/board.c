@@ -168,7 +168,7 @@ code_t board_init(board_t *self, bool init_gpio) {
     self->dma_ch_cnt = BOARD_DMA_CH_COUNT;
     self->dma.channel_count = BOARD_DMA_CH_COUNT;
     self->dma.board = self;
-    hw_claims_reset(&self->dma.claims);
+    hw_claims_init(&self->dma.claims, 0, BOARD_DMA_CH_COUNT);
 
     for (i = 0; i < BOARD_DMA_CH_COUNT; i++) {
         dma_channel_t *dma = &self->dma.channels[i];

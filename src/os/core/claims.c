@@ -5,7 +5,9 @@
 
 
 //**** HW_CLAIM FUNCTIONS ****//
-
+static byte_t __get_mask_byte(hw_claims_t *self, divmodu32_result_t *divmod) {
+    return ((byte_t *)self->mask)[divmod->quotient];
+}
 
 bool hw_claims_try(hw_claims_t *self, inst_num_t inst_num, bool claim) {
     if (claim && hw_claims_is_claimed(self, inst_num)) {
@@ -13,19 +15,28 @@ bool hw_claims_try(hw_claims_t *self, inst_num_t inst_num, bool claim) {
     } else if (!claim && hw_claims_is_available(self, inst_num)) {
         return false;
     } else {
-        divmodu32_result_t divmod = divmodu32(inst_num, 8);
-        byte_t *mask = self->mask + divmod.quotient;
+        divmodu32_result_t divmod = divmodu32(inst_num, BITS_PER_BYTE);
+        byte_t mask = __get_mask_byte(self, &divmod);
+        // byte_t mask = ((byte_t *)self->mask)[divmod.quotient];
+        // byte_t *mask = self->mask + divmod.quotient;
+        set_flags(mask, 1 << divmod.remainder, claim);
+        mem->set(self->mask + divmod.quotient, mask, sizeof(byte_t));
 
-        set_flags(*mask, 1 << inst_num, claim);
         return true;
     }
 }
 
-void hw_claims_reset(hw_claims_t *self) {
-    self->mask = 0;
-    self->max_allowed = 0;
-    self->min_allowed = 0;
+void hw_claims_clear(hw_claims_t *self) {
+    for (int i = 0; i < self->mask_size; i++) {
+        ((byte_t *)self->mask)[i] = 0;
+    }
 }
+
+// void hw_claims_reset(hw_claims_t *self) {
+//     hw_claims_clear(self);
+//     self->max_allowed = 0;
+//     self->min_allowed = 0;
+// }
 
 code_t hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_allowed) {
     len_t max_bits = sizeof(self->mask) * BITS_PER_BYTE;
@@ -34,7 +45,7 @@ code_t hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_
     divmodu32_result_t divmod = divmodu32(max_allowed, 8);
     self->mask = mem->alloc0(divmod.quotient + (divmod.remainder > 0 ? 1 : 0));
     
-    hw_claims_reset(self);
+    // hw_claims_reset(self);
     self->min_allowed = min_allowed;
     self->max_allowed = max_allowed;
 }
@@ -63,8 +74,9 @@ code_t hw_claims_request(hw_claims_t *self, inst_num_t inst_num) {
 
 bool hw_claims_is_claimed(hw_claims_t *self, inst_num_t inst_num) {
     divmodu32_result_t divmod = divmodu32(inst_num, 8);
-    byte_t *mask = self->mask + divmod.quotient;
-    return has_flags(*mask, 1 << divmod.remainder);
+    byte_t mask = __get_mask_byte(self, &divmod);
+    // byte_t *mask = self->mask + divmod.quotient;
+    return has_flags(mask, 1 << divmod.remainder);
     // set_flags(mask, 1 << divmod.remainder, )
     
     // return (self->mask & (1 << inst_num)) != 0;

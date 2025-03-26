@@ -12,9 +12,7 @@ code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {
     } else {
         self->pins = pins;
     }
-    hw_claims_reset(&self->claims);
-    self->claims.min_allowed = 0;
-    self->claims.max_allowed = pin_cnt;
+    hw_claims_init(&self->claims, 0, pin_cnt);
     return CODE_SUCCESS;
 }
 
@@ -71,7 +69,7 @@ bool gpio_ctrl_release_pin(gpio_ctrl_t *self, io_pin_t *pin) {
 
 code_t gpio_ctrl_deinit(gpio_ctrl_t *self) {
     // TODO: release all pins
-    hw_claims_reset(&self->claims);
+    hw_claims_dispose(&self->claims);
     for (int i = 0; i < self->pin_cnt; i++) {
         if (self->pins[i].dispose != NULL) {
             self->pins[i].dispose(&self->pins[i]);

@@ -616,7 +616,7 @@ void rot_dispose(rot_ctrl_t *self) {
 
 
 //**** JOYSTICK ****//
-static vector2_t __joy2_get_value(joy2_ctrl_t *self) {
+vector2_t joy2_get_value(joy2_ctrl_t *self) {
     return (vector2_t){ 
         .x = self->x.get_value.invoke(&self->x),
         .y = self->y.get_value.invoke(&self->y)
@@ -626,7 +626,7 @@ static vector2_t __joy2_get_value(joy2_ctrl_t *self) {
 static void __joy2_update(ctrl_t *ctrl, stopwatch_t *clock) {
     joy2_ctrl_t *self = ctrl->impl;
     
-    vector2_t value = __joy2_get_value(self);
+    vector2_t value = joy2_get_value(self);
     if (ctrl->prop != NULL) {
         prop_set_value(ctrl->prop, &value, sizeof(value));
     }
@@ -674,7 +674,7 @@ code_t joy2_init(joy2_ctrl_t *self, input_adc_t *x, input_adc_t *y, joy2_config_
     __ctrl_init(&self->base, CTRL_TYPE_JOY2, self, __joy2_update, &config->base);
 
     self->get_value.owner = self;
-    self->get_value.invoke = &__joy2_get_value;
+    self->get_value.invoke = joy2_get_value;
 
     return CODE_SUCCESS;
 }

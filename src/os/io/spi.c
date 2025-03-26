@@ -86,6 +86,7 @@ code_t __spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin
     self->sck = sck;
     self->mosi = mosi;
     self->miso = miso;
+    return CODE_SUCCESS;
 }
 
 // activates the SPI bus using the default pins as defined by the HAL

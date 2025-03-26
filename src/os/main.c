@@ -15,6 +15,7 @@ WEAK void wait_for_os_exit() {
 int CFG_PORT_ENTRY_POINT_NAME(void *args) {    
 #ifdef T3_CONFIGURE_ENV
     #include "env.h"
+
     configure_env();
 #endif
     
