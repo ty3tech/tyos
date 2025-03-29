@@ -2,12 +2,12 @@
 #include "t3/mem.h"
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 #include "t3/containers/array.h"
 #include <stdarg.h>
 
 
-#define __STATIC_MEM_ALLOCD 39648
+#define __STATIC_MEM_ALLOCD 21344
 
 #define __INIT_FREE (CFG_SYS_MEM_TOTAL - __STATIC_MEM_ALLOCD)
 
@@ -322,7 +322,7 @@ static bool __free_alloc(void *alloc_ptr, bool force) {
 
         __alloc_stats_add(0, alloc->size);
 
-        if_try(hashtable_remove(&__allocs, alloc_ptr)) {
+        if_try(hashtable_delete(&__allocs, alloc_ptr)) {
 #if TRACK_LARGEST_ALLOC
             if (__stats.largest_alloc != NULL && __stats.largest_alloc->ptr == alloc_ptr) {
                 __stats.largest_alloc = NULL;
@@ -455,7 +455,7 @@ static void __replace_alloc(void *alloc_ptr, void *new_alloc, len_t new_size, bo
 #endif
 
             // remove old alloc, insert new alloc
-            if_not_try(hashtable_remove(&__allocs, alloc_ptr)) {
+            if_not_try(hashtable_delete(&__allocs, alloc_ptr)) {
                 fatal(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
             }
 
@@ -757,7 +757,7 @@ __initializer__(mem,
     // log_config.threshold = LOG_VERBOSE;
     // component_log_init(&__log, &mem, "mem", &log_config);
     
-    hashtable_config_t config = HASHTABLE_CONFIG_DEF();
+    hashtable_config_t config = HASHTABLE_CONFIG();
     debug_name_set(&config, "mem_allocs");
     config.key_type = HASHTABLE_KEY_PTR;
     // use std alloc functions since os_alloc functions rely on this hashtable

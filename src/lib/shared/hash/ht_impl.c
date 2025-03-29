@@ -77,7 +77,7 @@ bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
     return *value != NULL;
 }
 
-int hashtable_remove(hashtable_t *self, void *key) {
+int hashtable_delete(hashtable_t *self, void *key) {
     if (ht_remove(&self->impl, key)) {
         return CODE_SUCCESS;
     } else {
@@ -107,7 +107,7 @@ int hashtable_clear(hashtable_t *self, bool free_values, bool free_hashtable) {
                 if (key != NULL) {
                     void *value = hashtable_get(self, key);
 
-                    hashtable_remove(self, key);
+                    hashtable_delete(self, key);
 
                     if (free_values && value != NULL) {
                         mem->free(value);

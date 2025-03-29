@@ -127,6 +127,7 @@ typedef struct __stream {
 #endif
     stream_config_t cfg;
     stream_state_t state;
+    void *owner; // TODO: owner of the stream? to prevent any other components from disposing it?
     
     // TODO: should these be read/write, or send/receive?
     code_t(*read_byte)(struct __stream *stream, void *b); 

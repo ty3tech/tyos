@@ -2,7 +2,7 @@
 
 #include "t3_common.h"
 #include "t3/events.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 #include "t3/containers/queue.h"
 #include "t3/containers/pool.h"
 #include "t3/containers/array.h"

@@ -1237,7 +1237,7 @@ static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
         // info("http server client disconnected: %s", ip_addr_print(&client->base.base.remote_addr));
         
         // ipv4_conn_disconnect(&client->base.base);
-        hashtable_remove(&__http_server.connections, &sockfd);
+        hashtable_delete(&__http_server.connections, &sockfd);
         // client->base.impl = NULL;
         // client->req = NULL;
         client->sockfd = -1;
@@ -1275,7 +1275,7 @@ code_t hal_http_server_init(http_server_t *server, http_server_config_t *config,
     pool_args.log_config = &pool_log_cfg;
     pool_init(&__http_server.client_pool, &pool_args);
 
-    hashtable_config_t hash_cfg = HASHTABLE_CONFIG_DEF();
+    hashtable_config_t hash_cfg = HASHTABLE_CONFIG();
     debug_name_set(&hash_cfg, "http_server_connections");
     hash_cfg.key_type = HASHTABLE_KEY_INT;
     hash_cfg.key_size = sizeof(int);

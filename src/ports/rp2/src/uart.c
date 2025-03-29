@@ -457,16 +457,20 @@ static void __uart_irq_handler(uart_t *self) {
         // tx irq triggered   
         hw_set_bits(&hw->icr, UART_UARTICR_TXIC_BITS);
         __uart_irq_tx_handler(self);
-        // hw->icr = UART_UARTICR_TXIC_BITS;
-        event_manager_emit(&self->irq->events, &IRQ_EVENT_TX, self->irq, self);
     }
 
-    if (hw->ris & UART_UARTRIS_RXRIS_BITS) {
+    // there are 2 rx interrupts, one for the rx fifo and one for the rx timeout
+    // the rx fifo interrupt is triggered when the fifo is over a certain threshold
+    // the rx timeout interrupt is triggered when the fifo not is empty for a certain amount of time (trailing characters)
+    if (has_flags(hw->ris, UART_UARTRIS_RXRIS_BITS)) {
         // rx irq triggered   
         hw_set_bits(&hw->icr, UART_UARTICR_RXIC_BITS);
         __uart_irq_rx_handler(self);
-        // hw->icr = UART_UARTICR_RXIC_BITS;
-        event_manager_emit(&self->irq->events, &IRQ_EVENT_RX, self->irq, self);
+    }
+    if (has_flags(hw->ris, UART_UARTRIS_RTRIS_BITS)) {
+        // rx fifo timeout irq triggered   
+        hw_set_bits(&hw->icr, UART_UARTICR_RTIC_BITS);
+        __uart_irq_rx_handler(self);
     }
 
     if (__uart_has_error(hw)) {
@@ -604,19 +608,20 @@ code_t hal_uart_activate(uart_t *self) {
     }
     uart_set_hw_flow(inst, use_cts, use_rts);
 
-    if (self->config.use_fifo) {
-        /* The UART is paused for around two character periods whilst the settings are
-        * changed. Data received during this time may be dropped by the UART.
-        *
-        * Any characters still in the transmit FIFO will be lost if the FIFO is
-        * disabled. uart_tx_wait_blocking() can be called before this
-        * function to avoid this.
-        *
-        * This function should not be called from an interrupt context, and the UART
-        * interrupt should be disabled when calling this function. */
-        uart_set_fifo_enabled(inst, self->config.use_fifo);
-        // enabling this without any delay is causing a ghost 0 char in the rbuf on first receive?
-    }
+    uart_set_fifo_enabled(inst, self->config.use_fifo);
+    // if (self->config.use_fifo) {
+    //     /* The UART is paused for around two character periods whilst the settings are
+    //     * changed. Data received during this time may be dropped by the UART.
+    //     *
+    //     * Any characters still in the transmit FIFO will be lost if the FIFO is
+    //     * disabled. uart_tx_wait_blocking() can be called before this
+    //     * function to avoid this.
+    //     *
+    //     * This function should not be called from an interrupt context, and the UART
+    //     * interrupt should be disabled when calling this function. */
+    //     uart_set_fifo_enabled(inst, self->config.use_fifo);
+    //     // enabling this without any delay is causing a ghost 0 char in the rbuf on first receive?
+    // }
 
     // these are the rp2 defaults, if config is different then update
     if (self->config.bit_size != SERIAL_DATABITS_8 || 
@@ -659,7 +664,6 @@ static code_t __setup_irq(uart_t *self) {
     irq_set_exclusive_handler(UART_IRQ(self->inst_num), UART_IRQ_HANDLER(self->inst_num));
     irq_set_priority(UART_IRQ(self->inst_num), self->irq->priority);
     irq_set_enabled(UART_IRQ(self->inst_num), self->irq->enabled);
-
     uart_set_irq_enables(inst, has_flags(self->irq->flags, IRQ_FLAG_RX), has_flags(self->irq->flags, IRQ_FLAG_TX));
     return CODE_SUCCESS;
 }

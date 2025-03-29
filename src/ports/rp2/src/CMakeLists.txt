@@ -76,10 +76,10 @@ var(PICO_CYW43_SUPPORTED)
 t3_target_link_libraries(${HAL_LIB_NAME} 
     EXTERN
     LIBS
+    pico_standard_link
     pico_stdlib
     pico_runtime
     pico_runtime_init
-    pico_standard_link
     pico_printf
     pico_sync
     pico_sync_sem

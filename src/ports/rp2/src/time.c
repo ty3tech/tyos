@@ -49,7 +49,7 @@ void hal_time_init() {
     clocks_init();
     // alarm_pool_init_default();
     // measure_freqs();
-    hashtable_config_t config = HASHTABLE_CONFIG_DEF();
+    hashtable_config_t config = HASHTABLE_CONFIG();
     config.key_type = HASHTABLE_KEY_INT;
 
     hashtable_init(&__alarms, &config);
@@ -196,7 +196,7 @@ void hal_async_alarm_cancel(async_alarm_t *alarm) {
         hardware_alarm_cancel(alarm->id);
         // if (hardware_alarm_is_claimed(alarm_id)) {
         //     hardware_alarm_unclaim(alarm_id);
-        //     hashtable_remove(&__alarms, &alarm_id);
+        //     hashtable_delete(&__alarms, &alarm_id);
         //     return true;
         // } else {
         //     return false;
@@ -213,7 +213,7 @@ void hal_async_alarm_dispose(async_alarm_t *alarm) {
             hardware_alarm_unclaim(alarm->id);
         }
 
-        hashtable_remove(&__alarms, &alarm->id);
+        hashtable_delete(&__alarms, &alarm->id);
 
         alarm->id = INST_NUM_INVALID;
     }

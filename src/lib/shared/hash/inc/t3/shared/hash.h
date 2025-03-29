@@ -35,7 +35,7 @@ bool hashtable_is_initialized(hashtable_t *self);
 code_t hashtable_insert(hashtable_t *self, void *key, void *value);
 code_t hashtable_replace(hashtable_t *self, void *key, void *value);
 code_t hashtable_set(hashtable_t *self, void *key, void *value);
-int hashtable_remove(hashtable_t *self, void *key);
+int hashtable_delete(hashtable_t *self, void *key);
 void *hashtable_get(hashtable_t *self, void *key);
 bool hashtable_contains_key(hashtable_t *self, void *key);
 bool hashtable_try_get(hashtable_t *self, void *key, void **value);
@@ -48,4 +48,4 @@ len_t hashtable_size(hashtable_t *self);
 len_t hashtable_count(hashtable_t *self);
 
 void hashtable_config_init(hashtable_config_t *self);
-hashtable_config_t HASHTABLE_CONFIG_DEF();
+hashtable_config_t HASHTABLE_CONFIG();

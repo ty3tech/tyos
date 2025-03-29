@@ -2,7 +2,7 @@
 #include "t3/core/events.h"
 #include "t3/core/log.h"
 #include "t3/core/bin.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 
 
 #if OS_CAPS(NET_HTTP)
@@ -232,7 +232,7 @@ void http_req_init(http_req_t *self) {
     self->get_query_value = __http_req_get_query_value;
     url_init(&self->url);
 
-    hashtable_config_t query_cfg = HASHTABLE_CONFIG_DEF();
+    hashtable_config_t query_cfg = HASHTABLE_CONFIG();
     debug_name_set(&query_cfg, "http_req_query");
     query_cfg.key_type = HASHTABLE_KEY_STR;
     query_cfg.init_capacity = 6;
@@ -516,7 +516,7 @@ static len_t __avg_header_size() {
 }
 
 void http_headers_init(http_headers_t *self) {
-    hashtable_config_t config = HASHTABLE_CONFIG_DEF();
+    hashtable_config_t config = HASHTABLE_CONFIG();
     config.key_type = HASHTABLE_KEY_STR;
     config.key_size = 0;
     config.init_capacity = 10; // TODO: avg header count
@@ -848,7 +848,7 @@ code_t http_server_init(http_server_t *self, ipv4_binding_t *binding, http_serve
     event_init(&self->on_request);
     self->impl = NULL;
 
-    hashtable_config_t hash_config = HASHTABLE_CONFIG_DEF();
+    hashtable_config_t hash_config = HASHTABLE_CONFIG();
     debug_name_set(&hash_config, "http_server_routes");
     hash_config.key_type = HASHTABLE_KEY_CUSTOM;
     hash_config.init_capacity = 10;
@@ -975,7 +975,7 @@ code_t http_server_unreg_route(http_server_t *self, http_req_method_t method, ch
         http_server_route_t *registered_route = hashtable_get(&self->routes, &route);
         mem->free(registered_route->path);
         mem->free(registered_route);
-        if_try(hashtable_remove(&self->routes, &route)) {
+        if_try(hashtable_delete(&self->routes, &route)) {
             component_info(&self->log, "http server unregistered route: method=%s path=%s", 
                 http_req_method_to_str(method), path);
             return CODE_SUCCESS;

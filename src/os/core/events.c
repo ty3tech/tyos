@@ -1,7 +1,7 @@
 #include "t3_common.h"
 #include "t3/core/events.h"
 #include "t3/core/log.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 #include "t3/containers/sequence.h"
 
 
@@ -125,7 +125,7 @@ int __key_compare_def(void *a, void *b) {
 
 void __event_manager_init_hash(event_manager_t *self, hashtable_key_type_t key_type) {
     if (!hashtable_is_initialized(&self->events)) {
-        hashtable_config_t config = HASHTABLE_CONFIG_DEF();
+        hashtable_config_t config = HASHTABLE_CONFIG();
         config.key_type = key_type;
         debug_name_set(&config, "event_manager");
         hashtable_init(&self->events, &config);
@@ -181,11 +181,11 @@ code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *sup
     iterator_t it;
     try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_DIR_REVERSE));
     while (iterator_next(&it)) {
-        hashtable_entry *entry = (hashtable_entry*)it.current;
+        hashtable_entry_t *entry = (hashtable_entry_t*)it.current;
         event_t *event = (event_t*)entry->value;
         if (!arraylist_contains(&self->supported_events, entry->key)) {
             event_dispose(&event);
-            hashtable_remove(&self->events, entry->key);
+            hashtable_delete(&self->events, entry->key);
         }
     }
 }
@@ -222,7 +222,7 @@ code_t event_manager_remove_event(event_manager_t *self, void *event_id) {
     if (!__event_manager_is_initialized(self)) {
         return error(CODE_NULL_REF, "event_manager uninitialized");
     }
-    if (hashtable_remove(&self->events, event_id) == CODE_SUCCESS) {
+    if (hashtable_delete(&self->events, event_id) == CODE_SUCCESS) {
         self->count--;
         return CODE_SUCCESS;
     } else {

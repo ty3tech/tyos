@@ -34,6 +34,7 @@ typedef enum {
 } storage_interface_protocol_t;
 
 typedef struct __storage_interface {
+    storage_device_t *device;
     impl_t impl;
     storage_interface_protocol_t protocol;
     len_t (*read)(storage_interface_t *self, ptr_t dst_addr, ptr_t src_addr, len_t len);

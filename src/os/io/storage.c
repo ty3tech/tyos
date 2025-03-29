@@ -33,7 +33,18 @@ code_t storage_block_init(storage_block_t *self, ptr_t block_start, size_t block
     self->device = device;
 }
 
+void *storage_device_get_start_addr(storage_device_t *self) {
+    if_not_validate_seq(
+        self != NULL,
+        self->blocks != NULL,
+        self->block_count > 0,
+        self->blocks[0].start_addr != NULL) {
+        error(CODE_UNINITIALIZED, "storage_device_get_start_addr: device is not initialized");
+        return NULL;
+    }
 
+    return self->blocks[0].start_addr;
+}
 
 len_t storage_block_read_from(storage_block_t *self, ptr_t dst_addr, ptr_t src_addr, len_t read_len) {
     __VALIDATE_STORAGE_DEVICE(self, read, READ)

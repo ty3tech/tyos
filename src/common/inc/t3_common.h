@@ -30,7 +30,6 @@
 #define OPT_VARGS(...) , ## __VA_ARGS__ 
 #define __NL__ \
     
-
 #define CONFIG(_type, _defaults, ...) \
 ((_type){ \
     _defaults \
@@ -217,6 +216,13 @@ extern code_t fatal(code_t code, char *msg, ...);
 #define validatecs(_cond, _code, _msg) if (!(_cond)) return error(_code, _msg)
 #define validatecsf(_cond, _code, _msg, ...) if (!(_cond)) return error(_code, _msg, __VA_ARGS__)
 #define validate_alloc(_ptr) if (_ptr == NULL) return error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr)
+#define __validate(_cond) if (_cond) { _os_code = CODE_SUCCESS; } else { _os_code = CODE_VALIDATION_FAILURE; }
+#define if_validate(_cond) __validate(_cond) if (_os_code >= CODE_SUCCESS)
+#define if_not_validate(_cond) __validate(_cond) if (_os_code < CODE_SUCCESS)
+#define __if_not_validate_seq_member(_cond) if_validate(_cond) { break; }
+#define if_not_validate_seq(...) while(0) { CALL_MACRO_FOR_EACH(__if_not_validate_seq_member, ##__VA_ARGS__) break; } if (_os_code < CODE_SUCCESS)
+#define __if_validate_seq_member(_cond) if_not_validate(_cond) { break; }
+#define if_validate_seq(...) while(0) { CALL_MACRO_FOR_EACH(__if_validate_seq_member, ##__VA_ARGS__) break; } if (_os_code >= CODE_SUCCESS)
 
 #define check(_cond) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond) == CODE_SUCCESS)
 #define checks(_cond, _msg) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg) == CODE_SUCCESS)

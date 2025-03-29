@@ -77,7 +77,7 @@ int hashtable_insert(hashtable_t *self, void *key, void *data) {
     return result;
 }
 
-int hashtable_remove(hashtable_t *self, void *key) {
+int hashtable_delete(hashtable_t *self, void *key) {
     int result = hashit_delete(self->impl, key);
     if (result == 0) {
         self->count--;

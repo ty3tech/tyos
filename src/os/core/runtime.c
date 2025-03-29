@@ -1,5 +1,5 @@
 #include "t3/runtime.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 
 
 #if OS_CAPS(CORE_RUNTIME)
@@ -12,7 +12,7 @@ code_t disposable(void *impl, void(*dispose)(void *impl)) {
     validate(impl != NULL && dispose != NULL);
 
     if (!hashtable_is_initialized(&__disposable_reg)) {
-        hashtable_config_t config = HASHTABLE_CONFIG_DEF();
+        hashtable_config_t config = HASHTABLE_CONFIG();
         config.key_type = HASHTABLE_KEY_PTR;
         config.init_capacity = 16;
         debug_name_set(&config, "disposable_reg");

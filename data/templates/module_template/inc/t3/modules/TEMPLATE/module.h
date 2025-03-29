@@ -19,6 +19,7 @@ extern template_module_t template_mod;
 code_t template_init();
 code_t template_get_streams(stream_t **send, stream_t **recv);
 code_t template_start();
+code_t template_enable(bool enabled);
 code_t template_update();
 code_t template_stop();
 code_t template_dispose();

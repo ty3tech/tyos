@@ -8,6 +8,7 @@ static code_t __module_load() {
     file_sys_mod.base.impl = &file_sys_mod;
     file_sys_mod.base.init = file_sys_init;
     file_sys_mod.base.start = file_sys_start;
+    file_sys_mod.base.enable = file_sys_enable;
     file_sys_mod.base.update = file_sys_update;
     file_sys_mod.base.get_comm_streams = file_sys_get_streams;
     file_sys_mod.base.stop = file_sys_stop;

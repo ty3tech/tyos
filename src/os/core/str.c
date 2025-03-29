@@ -264,7 +264,7 @@ len_t strsize(char_t *str) {
     return sizeof(char_t) * len;
 }
 
-char_t *strclone(char_t *src) {
+const char_t *strclone(const char_t *src) {
     if (src == NULL) {
         return NULL;
     }
@@ -277,7 +277,7 @@ char_t *strclone(char_t *src) {
     return dest;   
 }
 
-char_t *strlclone(char_t *src, len_t len) {
+const char_t *strlclone(const char_t *src, len_t len) {
     if (src == NULL) {
         return NULL;
     }

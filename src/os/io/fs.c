@@ -1,4 +1,7 @@
 #include "t3/core/mem.h"
+#include "t3/str.h"
+#include "t3/containers/hashtable.h"
+#include "t3/containers/pool.h"
 #include "t3/io/fs.h"
 #include "t3/io/littlefs/lfs.h"
 
@@ -7,22 +10,356 @@
 #if OS_CAPS(IO_FS)
 
 static struct lfs_config __lfs_cfg;
+static pool_t __fs_desc_pool;
 
-// __initializer__(io_fs, 
-//     __lfs_cfg.attr_max
-// )
+
+static void __fs_desc_reset(fs_desc_t *desc) {
+    if (desc->path != NULL) {
+        mem->free((void *)desc->path);
+        desc->path = NULL;
+    }
+    if (desc->name != NULL) {
+        mem->free((void *)desc->name);
+        desc->name = NULL;
+    }
+    desc->fs = NULL;
+    desc->hnd = NULL;
+    desc->size = 0;
+    desc->offset = 0;
+    desc->attrs = FS_ATTR_NONE;
+    desc->flags = 0;
+    desc->impl = NULL;
+    desc->flags = FS_FLAG_NONE;
+    pool_return(&__fs_desc_pool, desc);
+}
+
+void fs_impl_init(fs_impl_t *self, fs_t *fs) {
+    self->fs = fs;
+    self->impl = NULL;
+    self->open = NULL;
+    self->close = NULL;
+    self->read = NULL;
+    self->write = NULL;
+    self->seek = NULL;
+    self->tell = NULL;
+    self->flush = NULL;
+    self->remove = NULL;
+    self->stat = NULL;
+    self->move = NULL;
+    self->mkdir = NULL;
+    self->mount = NULL;
+    self->unmount = NULL;
+}
 
 code_t fs_init(fs_t *self, fs_config_t *config) {
+    validate(self != NULL);
+    validate(config != NULL);
+    validate(config->storage != NULL);
+
     self->storage = config->storage;
-    self->impl = NULL;
     self->write_protect = NULL;
-    self->root = NULL;
+    self->root = storage_device_get_start_addr(self->storage);
     self->cwd = NULL;
+    fs_impl_init(&self->impl, self);
+    hashtable_config_t hash_cfg = HASHTABLE_CONFIG();
+    debug_name_set(&hash_cfg, "fs_tbl");
+    hash_cfg.key_type = HASHTABLE_KEY_PTR;
+    hashtable_init(&self->tbl, &hash_cfg);
     return CODE_SUCCESS;
+}
+
+code_t fs_format(fs_t *fs) {
+    validate(fs != NULL);
+    code_t result = fs->impl.format(&fs->impl);
+    if (result == CODE_SUCCESS) {
+        return CODE_SUCCESS;
+    } else {
+        return error(result, "fs_format: failed to format filesystem");
+    }
+}
+
+code_t fs_mount(fs_t *fs) {
+    validate(fs != NULL);
+
+    code_t result = fs->impl.mount(&fs->impl);
+    if (result == CODE_SUCCESS) {
+        fs->cwd = fs->root;
+        return CODE_SUCCESS;
+    } else {
+        return error(result, "fs_mount: failed to mount filesystem");
+    }
+}
+
+code_t fs_unmount(fs_t *fs) {
+    validate(fs != NULL);
+    code_t result = fs->impl.unmount(&fs->impl);
+    if (result == CODE_SUCCESS) {
+        iterator_t itr;
+        if_try(hashtable_get_iterator(&fs->tbl, &itr, ITERATOR_DIR_FORWARD)) {
+            while (iterator_next(&itr)) {
+                hashtable_entry_t *entry = (hashtable_entry_t *)itr.current;
+                fs_desc_t *desc = (fs_desc_t *)entry->value;
+                __fs_desc_reset(desc);
+            }
+        }
+        hashtable_clear(&fs->tbl, false);
+        fs->root = NULL;
+        fs->cwd = NULL;
+        return CODE_SUCCESS;
+    } else {
+        return error(result, "fs_unmount: failed to unmount filesystem");
+    }
+}
+
+fs_desc_t *fs_get_root_dir(fs_t *fs) {
+    if_not_validate_seq(
+        fs != NULL,
+        fs->storage != NULL,
+        fs->impl.impl != NULL) {
+        error(CODE_NULL_REF, "fs_get_root_dir: fs is not initialized");
+        return NULL;   
+    }
+
+    // TODO: can we safely return this pointer? it should be to something that already
+    // lives in the heap...
+    fs_desc_t *root;
+    if (fs->root != NULL) {
+        if_try(fs_stat(fs, fs->root, root)) {
+            return root;
+        } else {
+            // TODO: what to do here? do we need to return the root dir to the pool?
+            error(CODE_INVALID_STATE, "fs_get_root_dir: fs->root is set but failed to stat");
+            pool_return(&__fs_desc_pool, fs->root);
+            fs->root = NULL;
+        }
+    }
+
+    // fs->storage->blocks[0].start_addr
+    if_not_try(fs_open(fs, "/", FS_FLAG_READ, &root)) {
+        error(CODE_INVALID_PATH, "fs_get_root_dir: failed to open root dir");
+        return NULL;
+    }
+
+    if (fs->root == NULL) {
+        fs->root = root->hnd;
+    } else if (fs->root != root->hnd) {
+        error(CODE_INVALID_STATE, "fs_get_root_dir: fs->root is not the same as the opened root dir");
+        pool_return(&__fs_desc_pool, fs->root);
+        fs->root = root;
+    }
+
+    return fs->root;
+}
+
+bool fs_is_dir(fs_desc_t *file) {
+    return has_flags(file->attrs, FS_ATTR_DIRECTORY);
+}
+
+bool fs_is_open(fs_t *fs, fs_hnd_t hnd) {
+    fs_desc_t *file = hashtable_get(&fs->tbl, hnd);
+    if (file != NULL) {
+        return true;
+    } else {
+        return false;
+    }
+}
+
+const char *fs_get_path(fs_t *fs, fs_hnd_t hnd) {
+    fs_desc_t *file = hashtable_get(&fs->tbl, hnd);
+    if (file != NULL) {
+        return file->path;
+    } else {
+        return NULL;
+    }
+}
+
+const char *fs_get_hnd(fs_t *fs, const char *path) {
+    // TODO: implement
+    return NULL;
+}
+
+code_t fs_stat(fs_t *fs, fs_hnd_t hnd, fs_desc_t *out_file) {
+    validate(fs != NULL);
+    validate(hnd != NULL);
+    validate(out_file != NULL);
+
+    out_file = hashtable_get(&fs->tbl, hnd);
+    if (out_file != NULL) {
+        return CODE_SUCCESS;
+    } else {
+        // TODO: should we attempt to open the file here?
+        return error(CODE_NOT_FOUND, "fs_stat: file hnd %x not found", hnd);
+    }
+}
+
+code_t fs_open(fs_t *fs, const char *path, fs_flags_t open_mode, fs_desc_t **out_file) {
+    validate(fs != NULL);
+    validate(path != NULL);
+    validate(out_file != NULL);
+
+    fs_desc_t *file = pool_take(&__fs_desc_pool);
+    if (file == NULL) {
+        return error(CODE_ALLOC_FAIL, "fs_open: failed to allocate file descriptor");
+    }
+
+    file->fs = fs;
+
+    code_t result = fs->impl.open(&fs->impl, path, open_mode, file);
+    if (result == CODE_SUCCESS) {
+        hashtable_insert(&fs->tbl, file->hnd, file);
+        *out_file = file;
+        return CODE_SUCCESS;
+    } else {
+        pool_return(&__fs_desc_pool, file);
+        return error(result, "fs_open: faile to open file %s", path);
+    }
+}
+
+code_t fs_close(fs_t *fs, fs_hnd_t hnd) {
+    validate(fs != NULL);
+    validate(hnd != NULL);
+
+    fs_desc_t *desc = hashtable_get(&fs->tbl, hnd);
+    if (desc == NULL) {
+        return error(CODE_NOT_FOUND, "fs_close: file hnd %x not found", hnd);
+    }
+
+    code_t result = fs->impl.close(&fs->impl, hnd);
+    if (result == CODE_SUCCESS) {
+        if_try(hashtable_delete(&fs->tbl, hnd)) {
+            mem->free((void *)desc->path);
+            desc->path = NULL;
+            mem->free((void *)desc->name);
+            desc->name = NULL;
+            desc->hnd = NULL;
+            desc->size = 0;
+            desc->offset = 0;
+            desc->fs = NULL;
+            desc->impl = NULL;
+            desc->attrs = FS_ATTR_NONE;
+            desc->flags = 0;
+            pool_return(&__fs_desc_pool, desc);
+        } else {
+            return error(CODE_NOT_FOUND, "__lfs_impl_close: failed to find file in table");
+        }
+    } else {
+        return error(result, "__lfs_impl_close: failed to close file hnd: %x", hnd);
+    }
+}
+
+code_t fs_read(fs_t *fs, fs_hnd_t file, void *buf, len_t file_offset, len_t size) {
+    validate(fs != NULL);
+    validate(file != NULL);
+    validate(buf != NULL);
+
+    fs_desc_t *desc = hashtable_get(&fs->tbl, file);
+    if (desc == NULL) {
+        return error(CODE_NOT_FOUND, "fs_read: file hnd %x not found", file);
+    }
+
+    code_t result = fs->impl.read(&fs->impl, file, buf, file_offset, size);
+    if (result == CODE_SUCCESS) {
+        return CODE_SUCCESS;
+    } else {
+        return error(result, "fs_read: failed to read file hnd: %x", file);
+    }
+}
+
+code_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len_t size) {
+    validate(fs != NULL);
+    validate(file != NULL);
+    validate(buf != NULL);
+
+    fs_desc_t *desc = hashtable_get(&fs->tbl, file);
+    if (desc == NULL) {
+        return error(CODE_NOT_FOUND, "fs_write: file hnd %x not found", file);
+    }
+
+    code_t result = fs->impl.write(&fs->impl, file, buf, file_offset, size);
+    if (result == CODE_SUCCESS) {
+        return CODE_SUCCESS;
+    } else {
+        return error(result, "fs_write: failed to write file hnd: %x", file);
+    }
+}
+
+code_t fs_remove(fs_t *fs, fs_hnd_t file) {
+    validate(fs != NULL);
+    validate(file != NULL);
+
+    fs_desc_t *desc = hashtable_get(&fs->tbl, file);
+    if (desc == NULL) {
+        return error(CODE_NOT_FOUND, "fs_remove: file hnd %x not found", file);
+    }
+
+    code_t result = fs->impl.remove(&fs->impl, file);
+    if (result == CODE_SUCCESS) {
+        if_try(hashtable_delete(&fs->tbl, file)) {
+            mem->free((void *)desc->path);
+            desc->path = NULL;
+            mem->free((void *)desc->name);
+            desc->name = NULL;
+            desc->hnd = NULL;
+            desc->size = 0;
+            desc->offset = 0;
+            desc->fs = NULL;
+            desc->impl = NULL;
+            desc->attrs = FS_ATTR_NONE;
+            desc->flags = 0;
+            pool_return(&__fs_desc_pool, desc);
+        } else {
+            return error(CODE_NOT_FOUND, "__lfs_impl_remove: failed to find file in table");
+        }
+    } else {
+        return error(result, "__lfs_impl_remove: failed to remove file hnd: %x", file);
+    }
+}
+
+code_t fs_move(fs_t *fs, fs_hnd_t hnd, const char *new_path) {
+    validate(fs != NULL);
+    validate(hnd != NULL);
+    validate(new_path != NULL);
+
+    fs_desc_t *desc = hashtable_get(&fs->tbl, hnd);
+    if (desc == NULL) {
+        return error(CODE_NOT_FOUND, "fs_move: file hnd %x not found", hnd);
+    }
+
+    code_t result = fs->impl.move(&fs->impl, hnd, new_path);
+    if (result == CODE_SUCCESS) {
+        return CODE_SUCCESS;
+    } else {
+        return error(result, "fs_move: failed to move file hnd: %x", hnd);
+    }
+}
+
+code_t fs_mkdir(fs_t *fs, const char *path, bool recursive) {
+    validate(fs != NULL);
+    validate(path != NULL);
+
+    code_t result = fs->impl.mkdir(&fs->impl, path, recursive);
+    if (result == CODE_SUCCESS) {
+        return CODE_SUCCESS;
+    } else {
+        return error(result, "fs_mkdir: failed to create directory %s", path);
+    }
+}
+
+void fs_dispose(fs_t *fs) {
+    if (fs != NULL) {
+        hashtable_clear(&fs->tbl, true);
+        hashtable_dispose(&fs->tbl);
+        fs->storage = NULL;
+        fs->root = NULL;
+        fs->cwd = NULL;
+        fs->write_protect = NULL;
+    }
 }
 
 
 
+
+#if OS_CAPS(IO_LITTLEFS)
 
 static code_t __translate_lfs_code(int lfs_code) {
     // enum lfs_error {
@@ -47,6 +384,8 @@ static code_t __translate_lfs_code(int lfs_code) {
     switch (lfs_code) {
         case LFS_ERR_OK:
             return CODE_SUCCESS;
+        case LFS_ERR_CORRUPT:
+            return CODE_CORRUPT;
         default:
             return CODE_ERROR;
     }
@@ -153,44 +492,491 @@ static int __lfs_sync(const struct lfs_config *cfg) {
     return 0;
 }
 
-code_t fs_init_littlefs(fs_t *self, fs_config_t *config) {
-    try_fail(fs_init(self, config));
+#define lfs_try(_expr) try(__translate_lfs_code(_expr))
+#define lfs_try_fail(_expr) try_fail(__translate_lfs_code(_expr))
+#define lfs_if_try(_expr) if_try(__translate_lfs_code(_expr))
+#define lfs_if_not_try(_expr) if_not_try(__translate_lfs_code(_expr))
 
-    lfs_t *lfs = mem->alloc0(sizeof(lfs_t));
+
+bool __lfs_impl_is_formatted(fs_impl_t *self) {
+    validate(self != NULL);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return CODE_ALLOC_FAIL;
+        return false;
     }
 
+    code_t result = __translate_lfs_code(lfs_mount(lfs, &__lfs_cfg));
+    if (result == CODE_SUCCESS) {
+        lfs_unmount(lfs);
+        return true;
+    } else {
+        return false;
+    }
+}
+
+code_t __lfs_impl_format(fs_impl_t *self) {
+    validate(self != NULL);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_format: lfs is NULL"));
+    }
+
+    // code_t result = __translate_lfs_code(lfs_mount(lfs, &__lfs_cfg));
+    // if (result != CODE_SUCCESS) {
+    //     return error(result, "__lfs_impl_format: failed to mount filesystem");
+    // }
+    
+    const struct lfs_config cfg = {0}; 
+    code_t result = __translate_lfs_code(lfs_format(lfs, &cfg));
+    if (result != CODE_SUCCESS) {
+        return error(result, "__lfs_impl_format: failed to format filesystem");
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __lfs_impl_open(fs_impl_t *self, const char *path, fs_flags_t mode, fs_desc_t *out_file) {
+    validate(self != NULL);
+    validate(path != NULL);
+    validate(out_file != NULL);
+    
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_open: lfs is NULL"));
+    }
+
+    struct lfs_info info;
+    lfs_try_fail(lfs_stat(lfs, path, &info));
+
+    if (info.type == LFS_TYPE_REG) {
+        lfs_file_t *file = mem->alloc(sizeof(lfs_file_t));
+        if (file == NULL) {
+            return __translate_os_code(error(CODE_ALLOC_FAIL, "__lfs_impl_open: failed to allocate file"));
+        }
+
+        int flags = 0;
+        if (mode & FS_FLAG_READ) {
+            flags |= LFS_O_RDONLY;
+        }
+        if (mode & FS_FLAG_WRITE) {
+            flags |= LFS_O_WRONLY;
+        }
+        if (mode & FS_FLAG_APPEND) {
+            flags |= LFS_O_APPEND;
+        }
+        if (mode & FS_FLAG_CREATE) {
+            flags |= LFS_O_CREAT;
+        }
+        if (mode & FS_FLAG_TRUNCATE) {
+            flags |= LFS_O_TRUNC;
+        }
+
+        code_t result = __translate_lfs_code(lfs_file_open(lfs, file, path, flags));
+        
+        lfs_if_not_try(lfs_file_open(lfs, file, path, flags)) {
+            mem->free(file);
+            return error(result, "__lfs_impl_open: failed to open file %s", path);
+        }
+        
+        out_file->hnd = self->fs->root + file->pos;
+
+        if (fs_is_open(self->fs, out_file->hnd)) {
+            mem->free(file);
+            return error(CODE_ACCESS_DENIED, "__lfs_impl_open: file is already open: %s", path);
+        }
+        
+        out_file->path = strlclone(path, LFS_NAME_MAX);
+        out_file->name = strlclone(info.name, LFS_NAME_MAX);
+        out_file->size = info.size;
+        out_file->path;
+        out_file->flags = mode;
+        out_file->offset = file->pos;
+        out_file->fs = self->fs;
+        out_file->impl = file;
+        out_file->attrs = FS_ATTR_NONE;
+    } else if (info.type == LFS_TYPE_DIR) {
+        lfs_dir_t *dir = mem->alloc(sizeof(lfs_dir_t));
+        lfs_if_not_try(lfs_dir_open(lfs, dir, path)) {
+            mem->free(dir);
+            return error(CODE_ACCESS_DENIED, "__lfs_impl_open: failed to open directory %s", path);
+        }
+
+        out_file->hnd = self->fs->root + dir->pos;
+
+        if (fs_is_open(self->fs, out_file->hnd)) {
+            mem->free(dir);
+            return error(CODE_ACCESS_DENIED, "__lfs_impl_open: dir is already open: %s", path);
+        }
+
+        out_file->path = strlclone(path, LFS_NAME_MAX);
+        out_file->name = strlclone(info.name, LFS_NAME_MAX);
+        out_file->size = info.size;
+        out_file->impl = dir;
+        out_file->flags = mode;
+        out_file->offset = dir->pos;
+        out_file->fs = self->fs;
+        out_file->attrs = FS_ATTR_DIRECTORY;
+    }
+    return CODE_SUCCESS;
+}
+
+static code_t __lfs_impl_close(fs_impl_t *self, fs_hnd_t file) {
+    validate(self != NULL);
+    validate(file != NULL);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_close: lfs is NULL"));
+    }
+
+    lfs_file_t *lfs_file = (lfs_file_t *)self->impl;
+    if (lfs_file == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_close: file is NULL"));
+    }
+
+    code_t result = __translate_lfs_code(lfs_file_close(lfs, lfs_file));
+    
+    if (FAILURE) {
+        return error(result, "__lfs_impl_close: failed to close file");
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t __lfs_impl_read(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_offset, len_t size) {
+    validate(self != NULL);
+    validate(file != NULL);
+    validate(buf != NULL);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_read: lfs is NULL"));
+    }
+
+    fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, file);
+    lfs_file_t *lfs_file = (lfs_file_t *)self->impl;
+
+    validate(file_desc != NULL);
+    validate(lfs_file != NULL);
+    validate(file_offset < file_desc->size);
+    validate(size > 0);
+    validate(file_offset + size <= file_desc->size);
+    validate(file_desc->fs == self->fs);
+    
+    lfs_file->pos = file_offset;
+
+    if (lfs_file == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_read: file is NULL"));
+    }
+
+    code_t result = __translate_lfs_code(lfs_file_read(lfs, lfs_file, buf, size));
+    
+    if (FAILURE) {
+        return error(result, "__lfs_impl_read: failed to read file");
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t __lfs_impl_write(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t file_offset, len_t size) {
+    validate(self != NULL);
+    validate(file != NULL);
+    validate(buf != NULL);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_write: lfs is NULL"));
+    }
+
+    fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, file);
+    lfs_file_t *lfs_file = (lfs_file_t *)self->impl;
+
+    validate(file_desc != NULL);
+    validate(lfs_file != NULL);
+    validate(file_offset < file_desc->size);
+    validate(size > 0);
+    validate(file_offset + size <= file_desc->size);
+    validate(file_desc->fs == self->fs);
+    
+    lfs_file->pos = file_offset;
+
+    if (lfs_file == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_write: file is NULL"));
+    }
+
+    code_t result = __translate_lfs_code(lfs_file_write(lfs, lfs_file, buf, size));
+    
+    if (FAILURE) {
+        return error(result, "__lfs_impl_write: failed to write file");
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t __lfs_impl_mkdir(fs_impl_t *self, const char *path, bool recursive) {
+    validate(self != NULL);
+    validate(path != NULL);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_mkdir: lfs is NULL"));
+    }
+
+    code_t result = __translate_lfs_code(lfs_mkdir(lfs, path));
+    
+    if (FAILURE) {
+        return error(result, "__lfs_impl_mkdir: failed to create directory");
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t __lfs_impl_move(fs_impl_t *self, fs_hnd_t hnd, const char *new_path) {
+    validate(self != NULL);
+    validate(hnd != NULL);
+    validate(new_path != NULL);
+
+    fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, hnd);
+    validate(file_desc != NULL);
+    validate(file_desc->fs == self->fs);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_rename: lfs is NULL"));
+    }
+
+    code_t result = __translate_lfs_code(lfs_rename(lfs, file_desc->path, new_path));
+    
+    if (FAILURE) {
+        return error(result, "__lfs_impl_rename: failed to rename file");
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t __lfs_impl_remove(fs_impl_t *self, fs_hnd_t hnd) {
+    validate(self != NULL);
+    validate(hnd != NULL);
+
+    fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, hnd);
+    validate(file_desc != NULL);
+    validate(file_desc->fs == self->fs);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_rmdir: lfs is NULL"));
+    }
+
+    code_t result = __translate_lfs_code(lfs_remove(lfs, file_desc->path));
+    
+    if (FAILURE) {
+        return error(result, "__lfs_impl_rmdir: failed to remove directory");
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __lfs_impl_mount(fs_impl_t *self) {
+    validate(self != NULL);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_mount: lfs is NULL"));
+    }
+
+    const struct lfs_config *lfs_cfg = lfs->cfg;
+    lfs->cfg = NULL;
+
+    if (lfs_cfg == NULL) {
+        return error(CODE_NULL_REF, "__lfs_impl_mount: lfs_cfg is NULL, did you call fs_init_littlefs?");
+    }
+    
+    code_t result = __translate_lfs_code(lfs_mount(lfs, lfs_cfg));
+    
+    if (FAILURE) {
+        return error(result, "__lfs_impl_mount: failed to mount filesystem");
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __lfs_impl_unmount(fs_impl_t *self) {
+    validate(self != NULL);
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_unmount: lfs is NULL"));
+    }
+
+    code_t result = __translate_lfs_code(lfs_unmount(lfs));
+    
+    if (FAILURE) {
+        return error(result, "__lfs_impl_unmount: failed to unmount filesystem");
+    }
+
+    return CODE_SUCCESS;
+}
+
+
+static void __lfs_impl_dispose(fs_impl_t *self) {
+    if (self == NULL) {
+        return;
+    }
+
+    lfs_t *lfs = (lfs_t *)self->impl;
+    if (lfs == NULL) {
+        return;
+    }
+
+    try(__lfs_impl_unmount(self));
+
+    if (lfs->cfg != NULL) {
+        mem->free((void *)lfs->cfg);
+        lfs->cfg = NULL;
+    }
+    mem->free(lfs);
+    self->impl = NULL;
+    self->open = NULL;
+    self->close = NULL;
+    self->read = NULL;
+    self->write = NULL;
+    self->mkdir = NULL;
+    self->move = NULL;
+    self->remove = NULL;
+    self->stat = NULL;
+    self->seek = NULL;
+    self->tell = NULL;
+    self->flush = NULL;
+    self->remove = NULL;
+}
+
+struct lfs_config *lfs_config_create(fs_config_t *fs_cfg) {
     struct lfs_config *lfs_cfg = mem->alloc0(sizeof(struct lfs_config));
-    if (lfs == NULL) {
-        mem->free(lfs);
-        return CODE_ALLOC_FAIL;
+    if (lfs_cfg == NULL) {
+        return NULL;
     }
+    if_not_try(lfs_config_init(lfs_cfg, fs_cfg)) {
+        mem->free(lfs_cfg);
+        return NULL;
+    }
+    return lfs_cfg;
+}
 
-    lfs_cfg->context = self;
+code_t lfs_config_init(struct lfs_config *lfs_cfg, fs_config_t *fs_cfg) {
+    validate(lfs_cfg != NULL);
+    validate(fs_cfg != NULL);
+    validate(fs_cfg->storage != NULL);
 
-    lfs_cfg->attr_max = config->attr_max;
-    lfs_cfg->block_count = self->storage->block_count;
-    lfs_cfg->block_size = self->storage->block_size;
-    lfs_cfg->cache_size = self->storage->page_size;
-    lfs_cfg->file_max = config->file_max;
-    lfs_cfg->inline_max = config->inline_max;
-    lfs_cfg->name_max = config->name_max;
+    lfs_cfg->attr_max = fs_cfg->attr_max;
+    lfs_cfg->file_max = fs_cfg->file_max;
+    lfs_cfg->inline_max = fs_cfg->inline_max;
+    lfs_cfg->name_max = fs_cfg->name_max;
+    lfs_cfg->context = fs_cfg;
+    lfs_cfg->block_count = fs_cfg->storage->block_count;
+    lfs_cfg->block_size = fs_cfg->storage->block_size;
+    lfs_cfg->cache_size = fs_cfg->storage->page_size;
+    lfs_cfg->read_size = 256;
+    lfs_cfg->prog_size = 256;
+    lfs_cfg->lookahead_size = 256;
+    lfs_cfg->block_cycles = 500;
 
     lfs_cfg->read = __lfs_read;
     lfs_cfg->prog = __lfs_prog;
     lfs_cfg->erase = __lfs_erase;
     lfs_cfg->sync = __lfs_sync;
 
-    self->impl = lfs;
-    code_t result = __translate_lfs_code(lfs_mount(lfs, lfs_cfg));
+    fs_cfg->impl_cfg = lfs_cfg;
 
-    if (FAILURE) {
-        mem->free(lfs_cfg);
-        mem->free(lfs);
+    return CODE_SUCCESS;
+}
+
+code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
+    validate(self != NULL);
+    validate(fs_cfg != NULL);
+    validate(fs_cfg->storage != NULL);
+
+    struct lfs_config *lfs_cfg;
+    if (fs_cfg->impl_cfg == NULL) {
+        lfs_cfg = lfs_config_create(fs_cfg);
+        if (lfs_cfg == NULL) {
+            return CODE_ALLOC_FAIL;
+        }
+    } else {
+        lfs_cfg = fs_cfg->impl_cfg;
+        if (lfs_cfg->context != fs_cfg) {
+            info("fs_init_littlefs: lfs_cfg context does not match fs_cfg, initializing it now");
+            lfs_config_init(lfs_cfg, fs_cfg);
+        }
     }
 
-    return result;
+    try_fail(fs_init(self, fs_cfg));
+
+    lfs_t *lfs = mem->alloc0(sizeof(lfs_t));
+    if (lfs == NULL) {
+        return CODE_ALLOC_FAIL;
+    }
+    
+    // struct lfs_config *lfs_cfg = mem->alloc0(sizeof(struct lfs_config));
+    // if (lfs == NULL) {
+    //     mem->free(lfs);
+    //     return CODE_ALLOC_FAIL;
+    // }
+
+    lfs_cfg->context = self;
+
+    // lfs_cfg->attr_max = config->attr_max;
+    // lfs_cfg->block_count = self->storage->block_count;
+    // lfs_cfg->block_size = self->storage->block_size;
+    // lfs_cfg->cache_size = self->storage->page_size;
+    // lfs_cfg->file_max = config->file_max;
+    // lfs_cfg->inline_max = config->inline_max;
+    // lfs_cfg->name_max = config->name_max;
+    // lfs_cfg->read_size = 32;
+    // lfs_cfg->prog_size = 32;
+    // lfs_cfg->block_cycles = 500;
+
+    // lfs_cfg->read = __lfs_read;
+    // lfs_cfg->prog = __lfs_prog;
+    // lfs_cfg->erase = __lfs_erase;
+    // lfs_cfg->sync = __lfs_sync;
+
+    self->impl.impl = lfs;
+    self->impl.format = __lfs_impl_format;
+    self->impl.open = __lfs_impl_open;
+    self->impl.close = __lfs_impl_close;
+    self->impl.read = __lfs_impl_read;
+    self->impl.write = __lfs_impl_write;
+    self->impl.mkdir = __lfs_impl_mkdir;
+    self->impl.move = __lfs_impl_move;
+    self->impl.remove = __lfs_impl_remove;
+    self->impl.dispose = __lfs_impl_dispose;
+    self->impl.mount = __lfs_impl_mount;
+    self->impl.unmount = __lfs_impl_unmount;
+    self->impl.is_formatted = __lfs_impl_is_formatted;
+
+    // we are temporarily storing the config on the lfs struct so we can find it again
+    lfs->cfg = lfs_cfg;
+
+    return CODE_SUCCESS;
 }
+
+#endif
+
+
+
+
+__initializer__(fs, 
+    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    debug_name_set(&pool_args, "fs_desc_pool");
+    pool_args.item_type.datatype = DATATYPE_OBJECT;
+    pool_args.item_type.size_hint = sizeof(fs_desc_t);
+    pool_args.item_init.prealloc = true;
+    pool_args.init_capacity = 8;
+    pool_args.auto_expand = true;
+    pool_init(&__fs_desc_pool, &pool_args);
+);
 
 #endif

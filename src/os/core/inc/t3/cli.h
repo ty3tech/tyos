@@ -3,9 +3,11 @@
 
 #include "t3_common.h"
 #include "t3/core.h"
+#include "t3/core/time.h"
 #include "t3/core/bin.h"
 #include "t3/core/stream.h"
 #include "t3/containers/stack.h"
+#include "t3/containers/queue.h"
 
 
 
@@ -103,9 +105,21 @@ extern const va_list valist_empty;
 
 
 #define CLI_READER_BUF_SIZE 32
+#define CLI_ARG_MAX_LEN 256
+
+typedef struct __cli_writer cli_writer_t;
+typedef struct __cli_reader cli_reader_t;
+typedef struct __cli_cmd cli_cmd_t;
+typedef struct __cli cli_t;
 
 
-struct __cli_writer;
+typedef enum {
+    CLI_LINE_ENDING_NONE,
+    CLI_LINE_ENDING_NULL,
+    CLI_LINE_ENDING_CR,
+    CLI_LINE_ENDING_LF,
+    CLI_LINE_ENDING_CRLF,
+} cli_line_ending_t;
 
 
 typedef struct {
@@ -117,7 +131,7 @@ typedef struct {
 
 typedef struct {
     stream_t *stream;
-    struct __cli_writer *cli;
+    cli_writer_t *cli;
     ansi_style_t def_style;
     ansi_style_t styles[4];
     stack_t style_stack;
@@ -143,13 +157,14 @@ typedef struct {
 } md_writer_t;
 
 typedef struct __cli_writer {
+    cli_t *cli;
     stream_t *stream;
     uint16_t width;
     ansi_log_t ansi;
     md_writer_t md;
     bool auto_terminate;
     bool auto_newline;
-    void(*write)(struct __cli_writer *self, char *format, ...);
+    void(*write)(cli_writer_t *self, char *format, ...);
 } cli_writer_t;
 
 typedef struct {
@@ -160,24 +175,141 @@ typedef struct {
 } cli_writer_init_args_t;
 #define CLI_WRITER_INIT_ARGS() ((cli_writer_init_args_t){ 128, true, true, true })
 
+
+
+
+
+
+typedef enum {
+    CLI_ARG_FLAG_NONE = 0,
+    CLI_ARG_FLAG_REQUIRED = 1,
+    CLI_ARG_FLAG_POSITIONAL = 2,
+    CLI_ARG_FLAG_NO_VALUE = 4,
+    CLI_ARG_FLAG_SINGLE_VALUE = 8,
+    CLI_ARG_FLAG_MULTI_VALUES = 16,
+} cli_arg_flag_t;
+
+typedef enum {
+    CLI_ARG_VALUE_NONE = CLI_ARG_FLAG_NO_VALUE,
+    CLI_ARG_VALUE_SINGLE = CLI_ARG_FLAG_SINGLE_VALUE,
+    CLI_ARG_VALUE_MULTI = CLI_ARG_FLAG_MULTI_VALUES,
+} cli_arg_value_t;
+
+
 typedef struct {
     char *name;
     char **args;
     mlen_t arg_count;
-} cli_cmd_t;
+} cli_msg_t;
+
+typedef code_t (*cli_cmd_parser_t)(cli_msg_t *cmd);
+
+#define CLI_ARG7(_name, _required, _flags, _desc, _usage, _help, _default, _valid, ...) ((cli_cmd_arg_info_t){ \
+    .long_name = _name, \
+    .short_name = NULL, \
+    .datatype = DATATYPE_STRING, \
+    .description = _desc, \
+    .flags = CLI_ARG_FLAG_NONE | (_required ? CLI_ARG_FLAG_REQUIRED : 0) | _flags, \
+    .usage = _usage, \
+    .help = _help, \
+    .default_value = _default, \
+    .valid_values = _valid \
+    OPT_VARGS(__VA_ARGS__) \
+})
+#define CLI_ARG6(_name, _required, _flags, _desc, _usage, _help, _default, ...) CLI_ARG7(_name, _required, _flags, _desc, _usage, _help, _default, NULL, __VA_ARGS__)
+#define CLI_ARG5(_name, _required, _flags, _desc, _usage, _help, ...) CLI_ARG6(_name, _required, _flags, _desc, _usage, _help, NULL, __VA_ARGS__)
+#define CLI_ARG4(_name, _required, _flags, _desc, _usage, ...) CLI_ARG5(_name, _required, _flags, _desc, _usage, NULL, __VA_ARGS__)
+#define CLI_ARG3(_name, _required, _flags, _desc, ...) CLI_ARG4(_name, _required, _flags, _desc, NULL, __VA_ARGS__)
+#define CLI_ARG2(_name, _required, _flags, ...) CLI_ARG3(_name, _required, _flags, NULL, __VA_ARGS__)
+#define CLI_ARG1(_name, _required, ...) CLI_ARG2(_name, _required, CLI_ARG_FLAG_SINGLE_VALUE, __VA_ARGS__)
+
+#define CLI_ARG_FLAG(_name, ...) CLI_ARG2(_name, false, CLI_ARG_VALUE_NONE, .datatype = DATATYPE_BOOL, __VA_ARGS__)
+#define CLI_ARG_POS(_name, ...) CLI_ARG2(_name, true, CLI_ARG_FLAG_POSITIONAL | CLI_ARG_FLAG_SINGLE_VALUE, __VA_ARGS__)
+#define CLI_ARG(_name, ...) CLI_ARG1(_name, false, __VA_ARGS__)
+
+#define CLI_ARG_DEFAULT(_value) .default_value = _value
+#define CLI_ARG_VALID(_value1, ...) .valid_values = ((const char *[]){ _value1 OPT_VARGS(__VA_ARGS__), NULL })
+
 
 typedef struct {
+    const char *long_name;
+    const char *short_name;
+    cli_arg_flag_t flags;
+    datatype_t datatype;
+    const char *description;
+    const char *usage;
+    const char *help;
+    const char *default_value;
+    const char **valid_values;
+} cli_cmd_arg_info_t;
+
+typedef struct {
+    const char *name;
+    const char *description;
+    const char *usage;
+    const char *help;
+    mlen_t impl_size;
+    code_t (*parse_cmd)(cli_cmd_t *cmd, impl_t impl);
+    code_t (*invoke_cmd)(impl_t impl);
+    slen_t arg_count;
+    cli_cmd_arg_info_t args[];
+} cli_cmd_info_t;
+
+typedef struct __cli_cmd {
+    cli_cmd_info_t *info;
+    cli_t *cli;
+    hashtable_t args;
+    impl_t impl;
+} cli_cmd_t;
+
+// TODO: options to handle without events, update/poll based processing?
+typedef struct __cli_reader {
+    cli_t *cli;
     stream_t *stream;
-    event_t on_receive;
+    // [sender] cli_reader_t* [args] cli_msg_t*
+    event_t on_msg;
+    // [sender] cli_reader_t* [args] cli_cmd_t*
     event_t on_cmd;
-    char buffer[CLI_READER_BUF_SIZE];
+    // [sender] cli_reader_t* [args] cli_msg_t*
+    event_t on_unknown_msg;
     blob_t buf;
+    queue_t cmd_queue;
     bin_reader_t reader;
     bin_writer_t writer;
+    cli_line_ending_t line_ending;
     bool auto_newline;
     bool auto_terminate;
     bool auto_parse_cmds;
+    bool auto_invoke_cmds;
+    timed_func_t timed_func;
 } cli_reader_t;
+
+typedef struct {
+    cli_line_ending_t line_ending;
+    bool use_irq;
+    bool auto_newline;
+    bool auto_terminate;
+    bool auto_parse_cmds;
+    bool auto_invoke_cmds;
+} cli_reader_config_t;
+
+#define CLI_READER_CONFIG_DEFAULT \
+    .line_ending = CLI_LINE_ENDING_LF, \
+    .use_irq = true, \
+    .auto_newline = true, \
+    .auto_terminate = true, \
+    .auto_parse_cmds = true, \
+    .auto_invoke_cmds = false
+#define CLI_READER_CONFIG(...) CONFIG(cli_reader_config_t, CLI_READER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+// TODO: implement more of the writer/reader functions on the cli_t, and make them
+// instance methods on the reader/writer structs to allow different implementations
+typedef struct __cli {
+    debug_name();
+    cli_reader_t *reader;
+    cli_writer_t *writer;
+} cli_t;
 
 
 extern cli_heading_t cli_heading1;
@@ -211,15 +343,35 @@ void md_write(md_writer_t *md, char *format, ...);
 void md_writev(md_writer_t *md, char *format, va_list valist);
 
 
-void cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args);
+code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args);
 void cli_newline(cli_writer_t *cli, bool terminate);
 void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist);
 void cli_putc(ansi_log_t *self, char c);
 void cli_put(ansi_log_t *self, void *c, len_t len);
 void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...);
 void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist);
+void cli_writer_dispose(cli_writer_t *self);
 
-code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream);
-code_t cli_reader_parse_cmd(cli_reader_t *self, char *cmd, cli_cmd_t *out_cmd);
+code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_config_t *config);
+code_t cli_reader_update(cli_reader_t *self);
+code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd);
+void cli_reader_dispose(cli_reader_t *self);
+
+void cli_msg_dispose(cli_msg_t *cmd);
+
+code_t cli_cmd_register(cli_cmd_info_t *cmd_info);
+code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg);
+code_t cli_cmd_get_arg(cli_cmd_t *cmd, const char *long_name, const char *short_name, void **out_value);
+code_t cli_cmd_get_str_opt(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value, char *def_value);
+code_t cli_cmd_get_str_req(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value);
+code_t cli_cmd_get_int(cli_cmd_t *cmd, const char *long_name, const char *short_name, int *out_value, int def_value);
+code_t cli_cmd_get_bool(cli_cmd_t *cmd, const char *long_name, const char *short_name, bool *out_value, bool def_value);
+code_t cli_cmd_get_float(cli_cmd_t *cmd, const char *long_name, const char *short_name, float *out_value, float def_value);
+void cli_cmd_dispose(cli_cmd_t *cmd);
+
+code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer);
+void cli_dispose(cli_t *cli);
+
+
 
 __decl_initializer__(cli);

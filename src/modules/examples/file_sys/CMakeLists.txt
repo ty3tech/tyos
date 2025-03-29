@@ -1,14 +1,6 @@
 beginsection("MOD_FILE_SYS")
 
 
-t3_add_os_reqs(
-    IO_BOARD
-    IO_FS
-    IO_UART
-    IO_IRQ
-
-    SYS_MODULES
-)
 
 set(IMPL_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/module.c

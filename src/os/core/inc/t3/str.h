@@ -43,7 +43,8 @@ str_t strl(char_t *text, str_len_t len, bool copy_text);
 code_t stra(str_t *self, char_t *text);
 str_t str(char_t *text, bool copy_text);
 len_t strsize(char_t *str);
-char_t *strclone(char_t *src);
+const char_t *strclone(const char_t *src);
+const char_t *strlclone(const char_t *src, len_t len);
 bool strempty(char_t *str);
 void str_dispose(str_t *str);
 

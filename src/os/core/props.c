@@ -1,6 +1,6 @@
 #include "t3/props.h"
 #include "t3/core/log.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 
 
 #if OS_CAPS(CORE_PROPS)
@@ -66,7 +66,7 @@ static prop_id_t __get_id() {
 
 static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
     if (!hashtable_is_initialized(hash)) {
-        hashtable_config_t config = HASHTABLE_CONFIG_DEF();
+        hashtable_config_t config = HASHTABLE_CONFIG();
         config.key_type = HASHTABLE_KEY_INT;
         config.key_size = sizeof(prop_id_t);
         config.init_capacity = 10;
@@ -77,7 +77,7 @@ static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
 static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
     if (hash != NULL) {
         if (!hashtable_is_initialized(*hash)) {
-            hashtable_config_t config = HASHTABLE_CONFIG_DEF();
+            hashtable_config_t config = HASHTABLE_CONFIG();
             config.key_type = HASHTABLE_KEY_INT;
             config.key_size = sizeof(prop_id_t);
             config.init_capacity = 10;

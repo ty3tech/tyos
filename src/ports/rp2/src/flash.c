@@ -3,7 +3,7 @@
 
 
 #if OS_CAPS(IO_STORAGE)
-
+#if HAL_CAPS(FLASH)
 
 #ifndef BOARD_STORAGE_DEVICE_COUNT
 #pragma error "BOARD_STORAGE_DEVICE_COUNT must be specified to initialize flash storage"
@@ -19,6 +19,18 @@
 #include "hardware/flash.h"
 #include "pico/flash.h"
 #include "t3/io/storage.h"
+
+
+
+#define FLASH_PERSISTENT_SIZE (1024 * 16)
+#define FLASH_PERSISTENT_END (ptr_t)(XIP_END)
+#define FLASH_PERSISTENT_START (ptr_t)(FLASH_PERSISTENT_END - FLASH_PERSISTENT_SIZE)
+
+// extern uint32_t __flash_persistent_start;
+// extern uint32_t __flash_persistent_end;
+// extern uint32_t __flash_persistent_size;
+// #define FLASH_PERSISTENT_START __flash_persistent_start
+
 
 
 typedef struct {
@@ -149,10 +161,12 @@ static void __rp2_flash_storage_dispose(storage_interface_t *iface) {
     self->base.read = NULL;
     self->base.write = NULL;
     self->base.dispose = NULL;
+    
 }
 
-code_t rp2_flash_storage_interface_init(rp2_flash_storage_interface_t *self) {
+code_t rp2_flash_storage_interface_init(rp2_flash_storage_interface_t *self, storage_device_t *device) {
     self->base.impl = self;
+    self->base.device = device;
     self->base.protocol = STORAGE_INTERFACE_PROTOCOL_QSPI;
     self->current_action = STORAGE_ACTION_NOP;
     self->current_dst_addr = NULL;
@@ -169,11 +183,11 @@ code_t rp2_flash_storage_interface_init(rp2_flash_storage_interface_t *self) {
 }
 
 code_t rp2_flash_storage_device_init(storage_device_t *self) {
-    storage_block_init(&__flash_interface.block, (ptr_t)XIP_BASE, BOARD_FLASH_STORAGE_SIZE, self);
+    storage_block_init(&__flash_interface.block, FLASH_PERSISTENT_START, FLASH_PERSISTENT_SIZE, self);
     storage_device_init(self, STORAGE_DEVICE_TYPE_FLASH_NOR, &__flash_interface.block, 1, FLASH_BLOCK_SIZE,
         FLASH_SECTOR_SIZE, FLASH_PAGE_SIZE, 32, STORAGE_ACTION_READ | STORAGE_ACTION_WRITE | STORAGE_ACTION_ERASE);
 
-    rp2_flash_storage_interface_init(&__flash_interface);
+    rp2_flash_storage_interface_init(&__flash_interface, self);
     self->interface.impl = &__flash_interface;
     
     return CODE_SUCCESS;
@@ -186,5 +200,7 @@ code_t hal_storage_device_init(storage_device_t *storage, inst_num_t inst_num) {
     return rp2_flash_storage_device_init(storage);
 }
 
-
+#else
+    #error "Flash storage not supported on this platform"
+#endif
 #endif

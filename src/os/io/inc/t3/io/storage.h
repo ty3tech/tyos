@@ -48,6 +48,7 @@ len_t storage_block_erase(storage_block_t *self);
 
 code_t storage_device_init(storage_device_t *self, storage_device_type_t device_type, storage_block_t *blocks,
     mlen_t block_count, len_t block_size, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions);
+void *storage_device_get_start_addr(storage_device_t *self);
 len_t storage_device_get_size(storage_device_t *self);
 code_t storage_device_get_block(storage_device_t *self, ptr_t block_addr, len_t block_offset, storage_block_t **out_block);
 code_t storage_device_get_block_at(storage_device_t *self, ptr_t addr, storage_block_t **out_block);

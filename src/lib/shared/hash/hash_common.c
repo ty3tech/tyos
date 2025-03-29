@@ -37,7 +37,7 @@ void hashtable_config_init(hashtable_config_t *self) {
     self->size_hint = 0;
 }
 
-hashtable_config_t HASHTABLE_CONFIG_DEF() {
+hashtable_config_t HASHTABLE_CONFIG() {
     // we should be able to just return the same instance every time
     // since we copy the values in hashtable_init
     hashtable_config_t config = {0};

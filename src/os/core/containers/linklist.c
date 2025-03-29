@@ -1011,6 +1011,8 @@ void linklist_dispose(linklist_t *self) {
     //     mem->free(item);
     //     item = next;
     // }
-    self->base.mem->free(self);
+
+    // TODO: need to make it a rule or not that objects don't dispose themselves, only child resources
+    // self->base.mem->free(self);
 }
 

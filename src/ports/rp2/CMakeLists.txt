@@ -8,27 +8,30 @@ t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/lib)
 t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/src)
 
 
-function(rp2_post_config_exe exe_target)
-    log("Configuring ${exe_target} for RP2, setting linker script to memmap_gtrpal.ld")
-    pico_set_linker_script(${exe_target} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/memmap_gtrpal.ld)
-endfunction()
+# function(rp2_post_config_exe exe_target)
+#     log("Configuring ${exe_target} for RP2, setting linker script to memmap_gtrpal.ld")
+#     pico_set_linker_script(${exe_target} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/memmap_gtrpal.ld)
+# endfunction()
 
-macro (rp2_post_config_exe)
+function (rp2_post_config_exe)
     # if configured for single bin output, these need to be called AFTER
     # the main target is created as they try to attach properties to the target
-    pico_enable_stdio_usb(${HAL_LIB_NAME} 0)
+    pico_enable_stdio_usb(${HAL_LIB_NAME} 1)
     pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
 
+    log("Configuring ${HAL_LIB_NAME} for RP2, setting linker script to: ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld")
+    pico_set_linker_script(${HAL_LIB_NAME} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld)
+
     # TODO: scan all dirs looking for .pio files and compile them here
-    if ("${HAL_TARGET}" STREQUAL "rp2")
-        log("generating PIO header for snx4595")
-        if (${T3_SEPARATE_LIBS})
-            pico_generate_pio_header(t3_ic ${T3_SRC_PATH}/os/ic/io/snx4595.pio)
-        else()
-            pico_generate_pio_header(${HAL_LIB_NAME} ${T3_SRC_PATH}/os/ic/io/snx4595.pio)
-        endif()
-    endif()
-endmacro()
+    # if ("${HAL_TARGET}" STREQUAL "rp2")
+    #     log("generating PIO header for snx4595")
+    #     if (${T3_SEPARATE_LIBS})
+    #         pico_generate_pio_header(t3_ic ${T3_SRC_PATH}/os/ic/io/snx4595.pio)
+    #     else()
+    #         pico_generate_pio_header(${HAL_LIB_NAME} ${T3_SRC_PATH}/os/ic/io/snx4595.pio)
+    #     endif()
+    # endif()
+endfunction()
 
 function(rp2_build_exe target)
     beginsection("RP2_BUILD_EXE")

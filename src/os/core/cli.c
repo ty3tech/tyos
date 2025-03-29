@@ -3,11 +3,15 @@
 #include "t3/core/events.h"
 #include "t3/core/stream.h"
 #include "t3/containers/pool.h"
+#include "t3/containers/arraylist.h"
 
 
 #define __CLI_MIN_WIDTH 32
 
 const va_list valist_empty = {0};
+static pool_t __cli_msg_pool;
+static pool_t __cli_cmd_pool;
+static hashtable_t __cli_cmd_reg;
 
 static const char __heading_exclam[] = "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
 static const char __heading_up[] = "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^";
@@ -365,6 +369,19 @@ code_t ansi_log_flush(ansi_log_t *self, bool add_newline) {
     }
 
     return CODE_UNHANDLED;
+}
+
+void ansi_log_dispose(ansi_log_t *self) {
+    if (self == NULL) return;
+
+    // ansi_log should not be the owner of the stream, so don't dispose it here...
+    if (self->stream != NULL && self->stream->owner == self) {
+        stream_dispose(self->stream);
+    }
+    self->stream = NULL;
+
+    stack_dispose(&self->style_stack);
+    self->cli = NULL;
 }
 
 
@@ -921,7 +938,15 @@ static void __cli_write(cli_writer_t *self, char *format, ...) {
     va_end(valist);
 }
 
-void cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args) {
+code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args) {
+    validate(cli != NULL);
+    validate(stream != NULL);
+
+    if (args == NULL) {
+        args = &CLI_WRITER_INIT_ARGS(); 
+    }
+
+    try_fail(stream_claim(stream, cli));
     cli->stream = stream;
     cli->width = args->width < __CLI_MIN_WIDTH ? __CLI_MIN_WIDTH : args->width;
     cli->auto_newline = args->auto_newline;
@@ -930,6 +955,8 @@ void cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t
 
     ansi_log_init(&cli->ansi, cli, args->auto_newline, args->auto_flush);
     md_writer_init(&cli->md, &cli->ansi, args->auto_newline, args->auto_flush);
+
+    return CODE_SUCCESS;
 }
 
 void cli_newline(cli_writer_t *cli, bool terminate) {
@@ -1050,142 +1077,168 @@ void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, v
     }
 }
 
+void cli_writer_dispose(cli_writer_t *self) {
+    // TOOD: verify that we've disposed everything the writer has created
+    if (self->stream != NULL) {
+        // if the stream is owned by the writer, dispose it
+        stream_release(self->stream, self);
+        stream_dispose(self->stream);
+    }
+    self->stream = NULL;
+    self->width = 0;
+    self->auto_newline = false;
+    self->auto_terminate = false;
+    self->write = NULL;
+}
+
+
 
 
 
 
 
 /********* CLI_READER *********/
-
-// static len_t __cli_reader_read_available__(cli_reader_t *self, void **pbuf, len_t pbuf_len) {
-//     stream_t *stream = self->stream;
-//     len_t avail = 0;
-//     len_t read = 0;
-//     void *tmp = NULL;
-//     void *buf = NULL;
-
-//     if (stream->can_seek(stream, STREAM_CHANNEL_READ)) {
-//         avail = stream->get_len(stream, STREAM_CHANNEL_READ);
-//     }
-
-//     if (avail > 0 && avail <= (pbuf_len > 0 ? pbuf_len : CLI_READER_BUF_SIZE)) {
-//         // if we can read the entire buffer in one go, just use our local buffer
-//         if (pbuf == NULL && *pbuf == NULL) {
-//             void *pbuf_tmp;
-//             pbuf = &pbuf_tmp;
-//             *pbuf = self->buffer;
-//             buf = *pbuf;
-//             pbuf_len = CLI_READER_BUF_SIZE;
-//         } else {
-//             buf = *pbuf;
-//         }
-        
-//         len_t read = stream->read(stream, buf, avail);
-//         debug("read %d bytes from uart", read);
-//     } else {
-//         // either we don't know the length, or it's more than our personal buffer so
-//         // we have to fabricate the buffer here
-
-//         // if avail > 0 it indicates that we have the size, it's just bigger than
-//         // our local buffer so use that size, otherwise use the default buffer size
-//         len_t tmp_size = pbuf_len > 0 ? pbuf_len : (avail > 0 ? avail : CLI_READER_BUF_SIZE);
-//         if (pbuf == NULL || *pbuf == NULL) {
-//             tmp = mem->alloc0(tmp_size);
-//             if (tmp == NULL) {
-//                 return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate buffer");
-//             }
-//             void *pbuf_tmp;
-//             pbuf = &pbuf_tmp;
-//             *pbuf = tmp;
-//             buf = *pbuf;
-//         } else {
-//             buf = *pbuf;
-//         }
-
-//         while (stream->can_read(stream)) {
-//             read += stream->read(stream, buf + read, tmp_size);
-
-//             if (read == tmp_size) {
-//                 // we've filled the buffer, so we need to read more
-//                 tmp_size += CLI_READER_BUF_SIZE;
-//                 void *tmp2 = mem->realloc(tmp, tmp_size);
-
-//                 if (tmp2 == NULL) {
-//                     mem->free(tmp);
-//                     return error(CODE_ALLOC_FAIL, "cli_reader: failed to reallocate buffer");
-//                 }
-
-//                 tmp = tmp2;
-//                 *pbuf = tmp;
-//                 buf = *pbuf;
-//             } else {
-//                 // should indicate we've reached EOS
-//                 break;
-//             }
-//         }
-
-//         if (avail == 0) {
-//             avail = read;
-//         }
-//         if (pbuf_len == 0) {
-//             pbuf_len = tmp_size;
-//         }
-//     }
-
-//     if (read > 0 && buf != NULL) {
-//         char *str = (char *)buf;
-//         if (self->auto_newline && str[read - 1] != '\n') {
-            
-//             warn("uart rx did not end with newline, adding one");
-//             str[read++] = '\n';
-//         }
-//         // TODO: do we include the null terminator here in the length/read if this?
-//         if (self->auto_terminate && str[read] != 0) {
-//             if (read == pbuf_len) {
-//                 // we have to move back and overwrite the last character. without null
-//                 // termination this could lead to buffer overflows and such
-//                 read--;
-//             }
-//             str[read] = 0;
-//             warn("uart rx was not null terminated");
-//         }
-        
-//         event_emit(&self->on_receive, self, str);
-
-//         if (self->auto_parse_cmds && self->on_cmd.subscriber_count > 0) {
-//             cli_cmd_t cmd;
-//             if_try (cli_reader_parse_cmd(self, str, &cmd)) {
-//                 event_emit(&self->on_cmd, self, &cmd);
-//             }
-//         }
-//     } else {
-//         warn("cli_reader: __cli_reader_stream_rx event triggered but stream is empty");
-//     }
-
-//     if (tmp != NULL) {
-//         mem->free(tmp);
-//     }
-
-//     return read;
-// }
+#define __MAX_CMD_IMPL_SIZE_STACK 4
 
 
-static len_t __cli_reader_read_available(cli_reader_t *self, void **pbuf, len_t pbuf_len) {
-    len_t avail = 0;
+static code_t __cli_cmd_init(cli_cmd_t *cmd, cli_t *cli) {
+    cmd->cli = cli;
+    cmd->info = NULL;
+    cmd->impl = NULL;
+    hashtable_config_t ht_cfg = HASHTABLE_CONFIG();
+    ht_cfg.init_capacity = 4; // should be able to know this from the cmd_info
+    ht_cfg.key_type = HASHTABLE_KEY_STR;
+    return hashtable_init(&cmd->args, &ht_cfg);
+}
+
+static void __cli_reader_process_queue(void *state) {
+    cli_reader_t *self = (cli_reader_t*)state;
+    
+    if (!self->auto_invoke_cmds && self->on_cmd.subscriber_count == 0) {
+        error(CODE_INVALID_STATE, "cli_reader: have %i queued commands but no subscribers for on_cmd, dropping them", self->cmd_queue.count);
+        while (self->cmd_queue.count > 0) {
+            cli_msg_t *cmd = queue_dequeue(&self->cmd_queue);
+            if (cmd != NULL) {
+                cli_msg_dispose(cmd);
+                pool_return(&__cli_msg_pool, cmd);
+            }
+        }
+    } else {
+        // TODO: should we process all cmds? or just one per update? or a config option to set max?
+        while (self->cmd_queue.count > 0) {
+            cli_cmd_t *cmd = NULL;
+            impl_t impl = NULL;
+            cli_msg_t *msg = queue_dequeue(&self->cmd_queue);
+            if (msg != NULL) {
+                event_emit(&self->on_msg, self, msg);
+
+                if (self->auto_parse_cmds) {
+                    cmd = pool_take(&__cli_cmd_pool);
+                    if (cmd == NULL) {
+                        error(CODE_ALLOC_FAIL, "__cli_reader_process_queue: failed to allocate cli_cmd");
+                        goto cleanup;
+                    }
+                    
+                    __cli_cmd_init(cmd, self->cli);
+
+                    if_try(cli_cmd_parse(cmd, msg)) {                         
+                        event_emit(&self->on_cmd, self, cmd);
+                    } else {
+                        error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cli_msg: %s", msg->name);
+                        event_emit(&self->on_unknown_msg, self, msg);
+                        goto cleanup;
+                    }
+
+                    if (self->auto_invoke_cmds) {
+                        if (cmd->info->parse_cmd != NULL && cmd->info->invoke_cmd != NULL) {
+                            if (cmd->info->impl_size <= __MAX_CMD_IMPL_SIZE_STACK) {
+                                // TODO: use a stack buffer instead of heap for small impls?
+                                byte_t tmp[cmd->info->impl_size];
+                                impl = (impl_t)tmp;
+                            } else {
+                                impl = mem->alloc0(cmd->info->impl_size);
+                            }
+
+                            if (impl == NULL) {
+                                error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate impl for %s", cmd->info->name);
+                                goto cleanup;
+                            }
+
+                            if_try(cmd->info->parse_cmd(cmd, impl)) {
+                                cmd->impl = impl;
+                                try(cmd->info->invoke_cmd(impl));
+                            } else {
+                                error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cmd: %s", cmd->info->name);
+                                event_emit(&self->on_unknown_msg, self, msg);
+                                goto cleanup;
+                            }
+                        } else {
+                            error(CODE_INVALID_STATE, "__cli_reader_process_queue: failed to invoke cmd: %s, parse_cmd or invoke_cmd not implemented", cmd->info->name);
+                            goto cleanup;
+                        }
+                    }
+                }
+cleanup:
+                if (impl != NULL) {
+                    if (cmd != NULL && impl == cmd->impl) {
+                        cmd->impl = NULL;
+                    }
+                    if (cmd != NULL && cmd->info != NULL) {
+                        // only skip free if we know that the impl is on the stack
+                        if (cmd->info->impl_size > __MAX_CMD_IMPL_SIZE_STACK) {
+                            mem->free(impl);
+                        }
+                    } else {
+                        // if unsure, try to free it
+                        mem->try_free(impl);
+                    }
+                }
+                if (msg != NULL) {
+                    cli_msg_dispose(msg);
+                    pool_return(&__cli_msg_pool, msg);
+                }
+                if (cmd != NULL) {
+                    cli_cmd_dispose(cmd);
+                    pool_return(&__cli_cmd_pool, cmd);
+                }
+            }
+        }
+    }
+}
+
+static len_t __cli_reader_read_available(cli_reader_t *self, bool enqueue_events) {
     len_t read = 0;
-    void *tmp = NULL;
-    void *buf = NULL;
-    char c;
+    byte_t c = 0;
     code_t result = CODE_SUCCESS;
-    bool found_newline = false;
+    bool found_nl = false;
+    bool found_cr = false;
+    bool found_null = false;
+    bool is_terminated = false;
     len_t start_len = self->writer.len;
 
     while (self->stream->can_read(self->stream)) {
         result = self->stream->read_byte(self->stream, &c);
 
         if (result == CODE_SUCCESS) {
-            if (c == '\n') {
-                found_newline = true;
+            if (self->line_ending == CLI_LINE_ENDING_CR && c == '\r') {
+                found_cr = true;
+            } else if (self->line_ending == CLI_LINE_ENDING_LF && c == '\n') {
+                found_nl = true;
+            } else if (c == '\0') {
+                found_null = true;
+            }
+
+            if (self->line_ending == CLI_LINE_ENDING_CR && found_cr) {
+                is_terminated = true;
+            } else if (self->line_ending == CLI_LINE_ENDING_LF && found_nl) {
+                is_terminated = true;
+            } else if (self->line_ending == CLI_LINE_ENDING_CRLF && (found_cr || found_nl)) {
+                is_terminated = true;
+            } else if (self->line_ending == CLI_LINE_ENDING_NULL && found_null) {
+                is_terminated = true;
+            }
+
+            if (is_terminated) {
                 bin_write_byte(&self->writer, 0);
                 break;
             } else {
@@ -1197,46 +1250,350 @@ static len_t __cli_reader_read_available(cli_reader_t *self, void **pbuf, len_t 
         }
     }
 
-    event_emit(&self->on_receive, self, self->writer.data->buf + start_len);
+    // TODO: is this useful? if so can we find a way to fire it from the main loop instead of an irq?
+    // event_emit(&self->on_receive, self, self->writer.data->buf + start_len);
 
-    if (found_newline) {
-        if (self->auto_parse_cmds && self->on_cmd.subscriber_count > 0) {
-            cli_cmd_t cmd;
-            if_try (cli_reader_parse_cmd(self, self->writer.data->buf, &cmd)) {
-                event_emit(&self->on_cmd, self, &cmd);
+    if (is_terminated) {
+        // info("cli_reader: found end of line: %.*s", self->writer.len, self->writer.data->buf);
+        if (self->auto_parse_cmds) {
+            cli_msg_t *cmd = pool_take(&__cli_msg_pool);
+            if (cmd == NULL) {
+                return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate command");
             }
-        }
+            if_try (cli_reader_parse_msg(self, self->writer.data->buf, cmd)) {
+                queue_enqueue(&self->cmd_queue, cmd);
+                if (enqueue_events) {
+                    timed_func_reregister(self->timed_func.id, &self->timed_func);
+                } else {
+                    __cli_reader_process_queue(self);
+                }
+            } else {
+                pool_return(&__cli_msg_pool, cmd);
+            }
+        } 
+        // else if (self->on_receive.subscriber_count == 0) {
+        //     warn("cli_reader: __cli_reader_stream_rx cmd received but no subscribers for on_receive or on_cmd");
+        // }
         bin_writer_reset(&self->writer, 0);
+    } else {
+        // info("rx parial cmd: %.*s", self->writer.len, self->writer.data->buf);
     }
 
     return read;
 }
 
+vlen_t cli_reader_read(cli_reader_t *self, void *dest, len_t len) {
+    // TODO: alternative, manual way to read the cli from a main loop instead of an irq?
+    return 0;
+}
+
 static void __cli_reader_stream_rx_handler(event_t *event, void *sender, void *args, void *state) {
     cli_reader_t *self = (cli_reader_t*)state;
-    __cli_reader_read_available(self, NULL, 0);
+    __cli_reader_read_available(self, true);
 }
 
-code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream) {
-    validate(self != NULL);
-    validate(input_stream != NULL);
-    validate(input_stream->can_read != NULL && has_flags(input_stream->cfg.caps, STREAM_CAPS_READ));
+static code_t __find_arg_info(cli_cmd_t *cmd, const char *long_name, const char *short_name, cli_cmd_arg_info_t **out_arg_info) {
+    validate(cmd != NULL);
+    validate(cmd->info != NULL);
+    validate(long_name != NULL || short_name != NULL);
+    validate(cmd->info->args != NULL || cmd->info->arg_count == 0);
 
-    self->auto_newline = false;
-    self->auto_terminate = true;
-    self->auto_parse_cmds = true;
+    for (int i = 0; i < cmd->info->arg_count; i++) {
+        if ((long_name != NULL && strncmp(cmd->info->args[i].long_name, long_name, CLI_ARG_MAX_LEN) == 0) ||
+            (short_name != NULL && strncmp(cmd->info->args[i].short_name, short_name, CLI_ARG_MAX_LEN) == 0)) {
+            if (out_arg_info != NULL) {
+                *out_arg_info = &cmd->info->args[i];
+                return CODE_SUCCESS;
+            }
+        }
+    }
+    return error(CODE_NOT_FOUND, "cli_cmd_get_arg[%s]: failed to find arg info for %s or %s", cmd->info->name, long_name, short_name);
+}
+
+code_t cli_cmd_get_arg(cli_cmd_t *cmd, const char *long_name, const char *short_name, void **out_value) {
+    validate(cmd != NULL);
+    validate(cmd->info != NULL);
+    validate(long_name != NULL || short_name != NULL);
+    validate(cmd->info->args != NULL || cmd->info->arg_count == 0);
+
+    if (long_name == NULL) {
+        cli_cmd_arg_info_t *arg_info = NULL;
+        try_fail(__find_arg_info(cmd, long_name, short_name, &arg_info));
     
-    self->stream = input_stream;
-    event_init(&self->on_receive);
+        if (arg_info == NULL) {
+            return error(CODE_NOT_FOUND, "cli_cmd_get_arg: failed to find arg info for %s or %s", long_name, short_name);
+        }
 
-    blob_init(&self->buf, NULL, CLI_READER_BUF_SIZE, false);
-    bin_writer_init(&self->writer, self->buf.ibuf, 0, DATABOUNDS_EXPAND);
-    bin_reader_init(&self->reader, self->buf.ibuf, 0, DATABOUNDS_EXPAND);
+        long_name = arg_info->long_name;
+    }
 
-    event_manager_subscribe(&input_stream->events, &STREAM_EVENT_RX, __cli_reader_stream_rx_handler, self);
+    if (hashtable_try_get(&cmd->args, (char *)long_name, out_value)) {
+        return CODE_SUCCESS;
+    } else {
+        return CODE_NOT_FOUND;
+    }
 }
 
-code_t cli_reader_parse_cmd(cli_reader_t *self, char *cmd, cli_cmd_t *out_cmd) {
+
+code_t cli_cmd_get_str_opt(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value, char *def_value) {
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, (void **)out_value);
+    if (!SUCCESS) {
+        if (out_value != NULL) {
+            *out_value = def_value;
+        }
+    }
+    return result;
+}
+
+code_t cli_cmd_get_str_req(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value) {
+    code_t result = cli_cmd_get_str_opt(cmd, long_name, short_name, out_value, NULL);
+    if (!SUCCESS) {
+        return error(CODE_NOT_FOUND, "cli_cmd_get_str_req: failed to find required arg %s or %s", long_name, short_name);
+    }
+}
+
+
+code_t cli_cmd_get_int(cli_cmd_t *cmd, const char *long_name, const char *short_name, int *out_value, int def_value) {
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, (void **)&out_value);
+    if (!SUCCESS) {
+        *out_value = def_value;
+    }
+    return result;
+}
+
+code_t cli_cmd_get_bool(cli_cmd_t *cmd, const char *long_name, const char *short_name, bool *out_value, bool def_value) {
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, (void **)&out_value);
+    if (!SUCCESS) {
+        *out_value = def_value;
+    }
+    return result;
+}
+
+code_t cli_cmd_get_float(cli_cmd_t *cmd, const char *long_name, const char *short_name, float *out_value, float def_value) {
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, (void **)&out_value);
+    if (!SUCCESS) {
+        *out_value = def_value;
+    }
+    return result;
+}
+
+code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
+    validate(cmd != NULL);
+    validate(msg != NULL);
+    validate(msg->name != NULL);
+
+    // TODO: write any errors or feedback to the cli writer instead of logging
+    cli_t *cli = cmd->cli;
+    cli_cmd_info_t *info = hashtable_get(&__cli_cmd_reg, (char *)msg->name);
+    if (info == NULL) {
+        return error(CODE_NOT_FOUND, "cli_reader: failed to find command info for %s", cmd->info->name);
+    }
+
+    validate(strncmp(info->name, msg->name, CLI_ARG_MAX_LEN) == 0);
+
+    // TODO: if we init the cmd here, we could know the number of args to expect for the hashtable size
+    cmd->info = info;
+    
+    char *arg_name = NULL;
+    char *short_name = NULL;
+    void *arg_value = NULL;
+    len_t arg_len = 0;
+    index_t arg_pos_count = 0;
+    index_t arg_pos_index = -1;
+    cli_cmd_arg_info_t *arg_info = NULL;
+
+    for (int j = 0; j < cmd->info->arg_count; j++) {
+        if (has_flags(cmd->info->args[j].flags, CLI_ARG_FLAG_POSITIONAL)) {
+            arg_pos_count++;
+        }
+    }
+
+    // TODO: need to go back and make sure that resources are properly disposed when an 
+    // error occurs mid-parse. need to free anything that has been allocd before the error
+    for (int i = 0; i < msg->arg_count; i++) {
+        arg_len = strnlen(msg->args[i], CLI_ARG_MAX_LEN);
+
+        // we don't have an arg info, so we need to find the next arg
+        if (arg_info == NULL) {
+            // long option arg name
+            if (arg_len > 2 && msg->args[i][0] == '-' && msg->args[i][1] == '-') {
+                if (arg_name != NULL) {
+                    return error(CODE_PARSE_FAIL, "cli_reader: found long option '%s' but never found value for previous arg %s", msg->args[i], arg_name);
+                }
+                
+                arg_name = msg->args[i];
+                try_fail(__find_arg_info(cmd, arg_name, NULL, &arg_info));
+            // short option arg name / flag
+            } else if (arg_len > 1 && msg->args[i][0] == '-') {
+                if (arg_name != NULL) {
+                    return error(CODE_PARSE_FAIL, "cli_reader: found long option '%s' but never found value for previous arg %s", msg->args[i], arg_name);
+                }
+
+                short_name = arg_name;
+                try_fail(__find_arg_info(cmd, NULL, short_name, &arg_info));
+                
+                // cmd->flags = mem->realloc(cmd->flags, sizeof(char *) * (cmd->flag_count + 1));
+                // cmd->flags[cmd->flag_count] = msg->args[i];
+                // cmd->flag_count++;
+            // standard arg name or value
+            } else {
+                try_fail(__find_arg_info(cmd, msg->args[i], NULL, &arg_info));
+            }
+
+            if (arg_info == NULL) {
+                // either a bad arg, or a positional value
+                for (int j = 0; j < cmd->info->arg_count; j++) {
+                    if (has_flags(cmd->info->args[j].flags, CLI_ARG_FLAG_POSITIONAL)) {
+                        arg_pos_index++;
+                        if (arg_pos_index >= arg_pos_count) {
+                            return error(CODE_PARSE_FAIL, "cli_reader: found positional arg '%s' but no matching arg info", msg->args[i]);
+                        }
+                        arg_info = &cmd->info->args[j];
+                        arg_value = msg->args[i];
+                        break;
+                    }
+                }
+                
+                if (arg_info == NULL || arg_value == NULL) {
+                    return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but no matching arg info", msg->args[i]);
+                }
+            }
+
+            if (arg_value == NULL) {
+                if (has_flags(arg_info->flags, CLI_ARG_FLAG_NO_VALUE)) {
+                    // this is a flag, so it's presence is the value
+                    arg_value = mem->alloc(1);
+                    if (arg_value == NULL) {
+                        return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate arg value for '%s'", arg_info->long_name);
+                    }
+                    (*(bool*)arg_value) = true;
+                }
+            }
+        } else {
+            // we have an arg info, so the next arg should be its value
+            arg_value = msg->args[i];
+        }
+
+        // if we have an arg info and a value, we can set the value
+        if (arg_info != NULL && arg_value != NULL) {
+            // if the arg is not a string data type, attempt to parse it to it's actual type
+            if (!has_flags(arg_info->flags, CLI_ARG_FLAG_NO_VALUE) && !datatype_is_str(arg_info->datatype)) {
+                len_t arg_size = datatype_get_size(arg_info->datatype, arg_len, arg_value);
+                if (arg_size == 0) {
+                    return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but failed to parse value '%s'", arg_info->long_name, arg_value);
+                }
+                void *arg_alloc = mem->alloc(arg_size);
+                if (arg_alloc == NULL) {
+                    return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate arg value for '%s'", arg_info->long_name);
+                }
+
+                if (datatype_is_int(arg_info->datatype)) {
+                    if (arg_size <= 4) {
+                        int32_t value = atoi(arg_value);
+                        memcpy(arg_alloc, &value, arg_size);
+                    } else if (arg_size <= 8) {
+                        int64_t value = atoll(arg_value);
+                        memcpy(arg_alloc, &value, arg_size);
+                    } else {
+                        return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but value is too large", arg_info->long_name);
+                    }
+                } else if (datatype_is_decimal(arg_info->datatype)) {
+                    if (arg_size <= 4) {
+                        float value = atoff(arg_value);
+                        memcpy(arg_alloc, &value, arg_size);
+                    } else if (arg_size <= 8) {
+                        double value = atof(arg_value);
+                        memcpy(arg_alloc, &value, arg_size);
+                    } else {
+                        return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but value is too large", arg_info->long_name);
+                    }                       
+                } else if (datatype_is_bool(arg_info->datatype)) {
+                    if (arg_size != 1) {
+                        return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but value is not a bool", arg_info->long_name);
+                    }
+                    bool value = (strcmp(arg_value, "true") == 0 || strcmp(arg_value, "1") == 0);
+                    memcpy(arg_alloc, &value, arg_size);
+                } else {
+                    return error(CODE_PARSE_FAIL, "cli_reader: found arg '%s' but value is not a string", arg_info->long_name);
+                }
+
+                arg_value = arg_alloc;
+            }
+
+            if (has_flags(arg_info->flags, CLI_ARG_FLAG_MULTI_VALUES)) {
+                arraylist_t *list = hashtable_get(&cmd->args, arg_name);
+
+                if (list == NULL) {
+                    arraylist_config_t list_cfg = ARRAYLIST_CONFIG();
+                    list_cfg.init_capacity = 2;
+                    list_cfg.item_type.datatype = DATATYPE_PTR;
+                    list_cfg.item_type.size_hint = sizeof(char *);
+                    list = arraylist_create(&list_cfg);
+                    if (list == NULL) {
+                        return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate list for arg %s", arg_name);
+                    }
+                    try_fail(hashtable_insert(&cmd->args, arg_name, list));
+                }
+
+                try_fail(arraylist_add(list, arg_value));
+            } else {
+                try_fail(hashtable_insert(&cmd->args, arg_name, arg_value));
+            }
+
+            arg_info = NULL;
+            arg_value = NULL;
+        }
+        
+        // if (arg_name != NULL) {
+        //     // long option or standard arg value
+        //     if_not_try(hashtable_insert(&cmd->args, arg_name, msg->args[i])) {
+        //         void *existing_arg = hashtable_get(&cmd->args, arg_name);
+
+        //         // if we fail to insert, likely the arg already exists. attempt to make it a list
+        //         if (existing_arg != NULL) {
+        //             arraylist_config_t list_cfg = ARRAYLIST_CONFIG();
+        //             list_cfg.init_capacity = 2;
+        //             list_cfg.item_type.datatype = DATATYPE_PTR;
+        //             list_cfg.item_type.size_hint = sizeof(char *);
+        //             arraylist_t *list = arraylist_create(&list_cfg);
+        //             if (list == NULL) {
+        //                 return error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate list for arg %s", arg_name);
+        //             }
+        //             arraylist_add(list, existing_arg);
+        //             arraylist_add(list, msg->args[i]);
+        //             hashtable_set(&cmd->args, arg_name, list);
+        //         } else {
+        //             return error(_os_code, "cli_reader: failed to insert arg %s", arg_name);
+        //         }
+        //     }
+        //     arg_name = NULL;
+        // } else if (short_name != NULL) {
+        //     for (int j = 0; j < cmd->info->arg_count; j++) {
+        //         if (strncmp(cmd->info->args[j].short_name, short_name, CLI_ARG_MAX_LEN) == 0) {
+        //             // found the arg, set the value
+        //             hashtable_set(&cmd->args, cmd->info->args[j].long_name, msg->args[i]);
+        //             break;
+        //         }
+        //     }
+        //     short_name = NULL;
+        // } else {
+        //     arg_name = msg->args[i];
+        // }
+    }
+
+    // validate parsed cmd
+    for (int i = 0; i < cmd->info->arg_count; i++) {
+        if (has_flags(cmd->info->args[i].flags, CLI_ARG_FLAG_REQUIRED)) {
+            if (hashtable_get(&cmd->args, (void *)cmd->info->args[i].long_name) == NULL) {
+                return error(CODE_PARSE_FAIL, "cli_reader: required arg %s not found", cmd->info->args[i].long_name);
+            }
+        }
+    }
+    
+    return CODE_SUCCESS;
+}
+
+code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
     validate(self != NULL);
     validate(cmd != NULL);
     validate(out_cmd != NULL);
@@ -1250,8 +1607,19 @@ code_t cli_reader_parse_cmd(cli_reader_t *self, char *cmd, cli_cmd_t *out_cmd) {
     bool in_quotes = false;
 
     // Initialize the output command structure
-    out_cmd->name = NULL;
-    out_cmd->args = NULL;
+    if (out_cmd->name != NULL) {
+        warn("cli_reader: command name already set, overwriting");
+        mem->free(out_cmd->name);
+        out_cmd->name = NULL;
+    }
+    if (out_cmd->args != NULL) {
+        warn("cli_reader: command args already set, overwriting");
+        for (int i = 0; i < out_cmd->arg_count; i++) {
+            mem->free(out_cmd->args[i]);
+        }
+        mem->free(out_cmd->args);
+        out_cmd->args = NULL;
+    }
     out_cmd->arg_count = 0;
 
     // Parse the command
@@ -1269,12 +1637,17 @@ code_t cli_reader_parse_cmd(cli_reader_t *self, char *cmd, cli_cmd_t *out_cmd) {
 
     if (cmd_start != NULL && cmd_end != NULL) {
         len_t cmd_len = cmd_end - cmd_start;
+        if (cmd_len > CLI_ARG_MAX_LEN) {
+            return error(CODE_INVALID_PARAM, "cli_reader: command name: '%.*s' too long", cmd_len, cmd_start);
+        } else if (cmd_len == 0) {
+            return error(CODE_INVALID_PARAM, "cli_reader: command name is empty");
+        }
         out_cmd->name = (char *)mem->alloc(cmd_len + 1);
         strncpy(out_cmd->name, cmd_start, cmd_len);
         out_cmd->name[cmd_len] = '\0';
     }
 
-    // Parse the arguments
+    // // Parse the arguments
     p = cmd_end;
     while (*p != '\0') {
         if (arg_start == NULL && !is_space(*p)) {
@@ -1287,6 +1660,9 @@ code_t cli_reader_parse_cmd(cli_reader_t *self, char *cmd, cli_cmd_t *out_cmd) {
         } else if (arg_start != NULL && ((in_quotes && *p == '"') || (!in_quotes && is_space(*p)) || *(p + 1) == '\0')) {
             arg_end = (in_quotes && *p == '"') ? p : (is_space(*p) ? p : p + 1);
             len_t arg_len = arg_end - arg_start;
+            if (arg_len > CLI_ARG_MAX_LEN) {
+                return error(CODE_INVALID_PARAM, "cli_reader: arg: '%.*s' too long", arg_len, cmd_start);
+            }
             arg = (char *)mem->alloc(arg_len + 1);
             strncpy(arg, arg_start, arg_len);
             arg[arg_len] = '\0';
@@ -1305,28 +1681,91 @@ code_t cli_reader_parse_cmd(cli_reader_t *self, char *cmd, cli_cmd_t *out_cmd) {
     return CODE_SUCCESS;
 }
 
-len_t cli_reader_read_available(cli_reader_t *self, void *buf, len_t max_len, bool wait_for_data) {
-    stream_t *stream = self->stream;
-    validate(stream->can_read != NULL && stream->can_read(stream));
-    len_t read = 0;
+code_t cli_reader_update(cli_reader_t *self) {
+    validate(self != NULL);
+    validate(self->stream != NULL);
+    validate(self->stream->can_read != NULL && self->stream->can_read(self->stream));
 
-    while (!read < max_len) {
-        if (stream->can_read(stream)) {
-            read = __cli_reader_read_available(self, &buf, max_len);
-        }
-
-        // wait for data to be available
-        if (wait_for_data) {
-            sleep_us(100);
-        } else {
-            break;
-        }
+    if (self->stream->can_read(self->stream)) {
+        __cli_reader_read_available(self, false);
     }
 
-    return read;
+    return CODE_SUCCESS;
 }
 
-void cli_cmd_dispose(cli_cmd_t *cmd) {
+code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_config_t *config) {
+    validate(self != NULL);
+    validate(input_stream != NULL);
+    validate(input_stream->can_read != NULL && has_flags(input_stream->cfg.caps, STREAM_CAPS_READ));
+    try_fail(stream_claim(input_stream, self));
+
+    if (config == NULL) {
+        config = &CLI_READER_CONFIG();
+    }
+    
+    self->line_ending = config->line_ending;
+    self->auto_newline = config->auto_newline;
+    self->auto_terminate = config->auto_terminate;
+    self->auto_parse_cmds = config->auto_parse_cmds;
+    self->auto_invoke_cmds = config->auto_invoke_cmds;
+    
+    self->stream = input_stream;
+    // event_init(&self->on_receive);
+    event_init(&self->on_cmd);
+
+    timed_func_init(&self->timed_func, 1, TIME_MEASURE_RELATIVE, 0, __cli_reader_process_queue, self);
+
+    queue_create_args_t queue_cfg = QUEUE_CREATE_ARGS_DEF();
+    queue_cfg.auto_expand = true;
+    queue_cfg.init_capacity = 4;
+    try_fail(queue_init(&self->cmd_queue, &queue_cfg));
+    
+    blob_init(&self->buf, NULL, CLI_READER_BUF_SIZE, false);
+    bin_writer_init(&self->writer, self->buf.ibuf, 0, DATABOUNDS_EXPAND);
+    bin_reader_init(&self->reader, self->buf.ibuf, 0, DATABOUNDS_EXPAND);
+
+    if (config->use_irq) {
+        event_manager_subscribe(&input_stream->events, &STREAM_EVENT_RX, __cli_reader_stream_rx_handler, self);
+    }
+}
+
+// len_t cli_reader_read_available(cli_reader_t *self, void *buf, len_t max_len, bool wait_for_data) {
+//     stream_t *stream = self->stream;
+//     validate(stream->can_read != NULL && stream->can_read(stream));
+//     len_t read = 0;
+
+//     while (!read < max_len) {
+//         if (stream->can_read(stream)) {
+//             read = __cli_reader_read_available(self);
+//         }
+
+//         // wait for data to be available
+//         if (wait_for_data) {
+//             sleep_us(100);
+//         } else {
+//             break;
+//         }
+//     }
+
+//     return read;
+// }
+
+void cli_reader_dispose(cli_reader_t *self) {
+    if (self == NULL) return;
+
+    if (self->stream != NULL) {
+        event_manager_unsubscribe(&self->stream->events, &STREAM_EVENT_RX, __cli_reader_stream_rx_handler);
+        stream_release(self->stream, self);
+        stream_dispose(self->stream);
+        self->stream = NULL;
+    }
+}
+
+
+
+
+
+void cli_msg_dispose(cli_msg_t *cmd) {
     if (cmd->name != NULL) {
         mem->free(cmd->name);
     }
@@ -1339,6 +1778,55 @@ void cli_cmd_dispose(cli_cmd_t *cmd) {
         }
         mem->free(cmd->args);
     }
+    cmd->name = NULL;
+    cmd->args = NULL;
+    cmd->arg_count = 0;
+}
+
+void cli_cmd_dispose(cli_cmd_t *cmd) {
+    if (cmd == NULL) return;
+
+    hashtable_clear(&cmd->args, true);
+
+    if (cmd->impl != NULL) {
+        mem->try_free(cmd->impl);
+    }
+    cmd->impl = NULL;
+    cmd->cli = NULL;
+    cmd->info = NULL;
+}
+
+
+code_t cli_cmd_register(cli_cmd_info_t *cmd_info) {
+    validate(cmd_info != NULL);
+    validate(cmd_info->name != NULL);
+
+    if (hashtable_insert(&__cli_cmd_reg, (void *)cmd_info->name, cmd_info) == CODE_SUCCESS) {
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_ALLOC_FAIL, "cli_cmd_register: failed to register command %s", cmd_info->name);
+    }
+}
+
+
+
+
+code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer) {
+    validate(cli != NULL);
+    validate(reader != NULL || writer != NULL);
+    cli->reader = reader;
+    cli->writer = writer;
+}
+
+void cli_dispose(cli_t *cli) {
+    if (cli->reader != NULL) {
+        cli_reader_dispose(cli->reader);
+    }
+    if (cli->writer != NULL) {
+        cli_writer_dispose(cli->writer);
+    }
+    cli->reader = NULL;
+    cli->writer = NULL;
 }
 
 
@@ -1355,6 +1843,18 @@ static void __cli_init() {
     log_config.threshold = LOG_NONE;
     pool_args.log_config = &log_config;
     pool_init(&__ansi_style_pool, &pool_args);
+
+    debug_name_set(&pool_args, "cli_msg_pool");
+    pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(cli_msg_t) };
+    pool_init(&__cli_msg_pool, &pool_args);
+
+    debug_name_set(&pool_args, "cli_cmd_pool");
+    pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(cli_cmd_t) };
+    pool_init(&__cli_cmd_pool, &pool_args);
+
+    hashtable_config_t ht_cfg = HASHTABLE_CONFIG();
+    ht_cfg.key_type = HASHTABLE_KEY_STR;
+    hashtable_init(&__cli_cmd_reg, &ht_cfg);
 }
 
 __initializer__(cli, 

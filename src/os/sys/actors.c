@@ -2,7 +2,7 @@
 #include "t3/io/board.h"
 #include "t3/io/irq.h"
 #include "t3/containers/pool.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 #include "t3/core/log.h"
 
 

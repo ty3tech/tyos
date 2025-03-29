@@ -4,7 +4,7 @@
 #include "t3_common.h"
 #include "t3/core.h"
 #include "t3/core/mem.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 
 
 
@@ -49,7 +49,7 @@ datatype_t hashtable_key_to_datatype(hashtable_key_type_t key_type) {
 
 
 void hashtable_reset(hashtable_t *table) {
-    // table->config = HASHTABLE_CONFIG_DEF();
+    // table->config = HASHTABLE_CONFIG();
     table->entries = NULL;
     table->length = 0;
     table->capacity = 0;
@@ -81,13 +81,13 @@ code_t hashtable_init(hashtable_t *self, hashtable_config_t *config) {
     }
 
     // Allocate (zero'd) space for entry buckets.
-    self->entries = self->config.mem->alloc(sizeof(hashtable_entry) * self->capacity);
+    self->entries = self->config.mem->alloc(sizeof(hashtable_entry_t) * self->capacity);
     if (self->entries == NULL) {
         // self->config.mem->free(self); // error, free table before we return!
         return CODE_ALLOC_FAIL;
     }
 
-    memset(self->entries, 0, sizeof(hashtable_entry) * self->capacity);
+    memset(self->entries, 0, sizeof(hashtable_entry_t) * self->capacity);
 
     return CODE_SUCCESS;
 }
@@ -165,7 +165,7 @@ static int __key_compare(hashtable_t *table, void *a, void *b) {
 }
 
 // WARNING: ALLOCS
-static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry* entries, size_t capacity) {
+static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry_t* entries, size_t capacity) {
     if (table->length == 0) {
         return NULL;
     }
@@ -185,7 +185,7 @@ static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry* entries,
             keys[entry_count++] = entries[i].key;
 
             if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-                hashtable_entry *next = entries[i].next;
+                hashtable_entry_t *next = entries[i].next;
                 while (next != NULL && next->key != NULL) {
                     if (entry_count == table_len) {
                         warn("mismatch between length and actual number of entries");
@@ -201,7 +201,6 @@ static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry* entries,
     }
 
     if (entry_count != table_len) {
-        __hashtable_get_keys(table, entries, capacity);
         error(CODE_ERROR, "ht[%s] entry_count=%i, table_len=%i", debug_name_get(&table->config), entry_count, table_len);
         for (i = 0; i < entry_count; i++) {
             debug("    key[%d]: %x", i, keys[i]);
@@ -213,7 +212,7 @@ static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry* entries,
 }
 
 #if __HASHTABLE_VALIDATE_TABLE
-static void __validate_table(hashtable_t *table, hashtable_entry* entries, size_t capacity) {
+static void __validate_table(hashtable_t *table, hashtable_entry_t* entries, size_t capacity) {
     debug("ht[%s] table len: %d", debug_name_get(&table->config), table->length);
     void **keys = __hashtable_get_keys(table, entries, capacity);
     for (int i = 0; i < table->length; i++) {
@@ -223,11 +222,11 @@ static void __validate_table(hashtable_t *table, hashtable_entry* entries, size_
 }
 #endif
 
-static hashtable_entry *__hashtable_find_empty(hashtable_t *table, hashtable_entry* entries, size_t index, size_t *out_index, hashtable_entry **out_prev) {
+static hashtable_entry_t *__hashtable_find_empty(hashtable_t *table, hashtable_entry_t* entries, size_t index, size_t *out_index, hashtable_entry_t **out_prev) {
     size_t start_index = index;
 
     if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-        hashtable_entry *entry = &entries[index];
+        hashtable_entry_t *entry = &entries[index];
         *out_prev = NULL;
         *out_index = index;
         while (entry != NULL) {
@@ -259,7 +258,7 @@ static hashtable_entry *__hashtable_find_empty(hashtable_t *table, hashtable_ent
     return NULL;
 }
 
-static hashtable_entry* __hashtable_find(hashtable_t *table, hashtable_entry* entries, size_t capacity, void *key, size_t *out_index) {
+static hashtable_entry_t* __hashtable_find(hashtable_t *table, hashtable_entry_t* entries, size_t capacity, void *key, size_t *out_index) {
     // AND hash with capacity-1 to ensure it's within entries array.
     uint64_t hash = __hash_key(table, key);
     size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
@@ -269,7 +268,7 @@ static hashtable_entry* __hashtable_find(hashtable_t *table, hashtable_entry* en
     }
 
     if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-        hashtable_entry *entry = &entries[index];
+        hashtable_entry_t *entry = &entries[index];
         while (entry != NULL && entry->key != NULL) {
             if (__key_compare(table, key, entry->key) == 0) {
                 return entry;
@@ -314,7 +313,7 @@ void* hashtable_get(hashtable_t *table, void *key) {
         return NULL;
     }
     
-    hashtable_entry *entry = __hashtable_find(table, table->entries, table->capacity, key, NULL);
+    hashtable_entry_t *entry = __hashtable_find(table, table->entries, table->capacity, key, NULL);
 
     if (entry != NULL) {
         return entry->value;
@@ -323,9 +322,9 @@ void* hashtable_get(hashtable_t *table, void *key) {
     }
 }
 
-code_t hashtable_remove(hashtable_t *table, void *key) {
+code_t hashtable_remove(hashtable_t *table, void *key, void **out_removed) {
     size_t index;
-    hashtable_entry *entry = __hashtable_find(table, table->entries, table->capacity, key, &index);
+    hashtable_entry_t *entry = __hashtable_find(table, table->entries, table->capacity, key, &index);
 
     if (entry == NULL) {
         return CODE_KEY_NOT_FOUND;
@@ -337,6 +336,11 @@ code_t hashtable_remove(hashtable_t *table, void *key) {
         } else {
             warn("found entry with null key");
         }
+
+        if (out_removed != NULL) {
+            *out_removed = entry->value;
+        }
+        
         entry->key = NULL;
         entry->value = NULL;
         // table->config.mem->free(entry);
@@ -344,8 +348,8 @@ code_t hashtable_remove(hashtable_t *table, void *key) {
 
         if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
             // shift the rest of the entries to the left
-            hashtable_entry *prev = entry;
-            hashtable_entry *next = entry->next;
+            hashtable_entry_t *prev = entry;
+            hashtable_entry_t *next = entry->next;
             while (next != NULL && next->key != NULL) {
                 prev->key = next->key;
                 prev->value = next->value;
@@ -360,12 +364,13 @@ code_t hashtable_remove(hashtable_t *table, void *key) {
                 next->next = NULL;
             }
         } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
+            return error(CODE_UNIMPLEMENTED, "hashtable_remove: linear probing not implemented");
             // shift the rest of the entries to the left
             // will leave us with an extra null entry at the end but that's ok
             // it will be used or cleaned up eventually
 
             // TODO: is this shift safe/necessary? won't it put entries out of their hashed index?
-            // hashtable_entry* entries = table->entries;
+            // hashtable_entry_t* entries = table->entries;
 
             // while (entries[index].key != NULL && index < table->capacity) {
             //     entries[index].key = entries[index + 1].key;
@@ -382,15 +387,19 @@ code_t hashtable_remove(hashtable_t *table, void *key) {
     return CODE_KEY_NOT_FOUND;
 }
 
+code_t hashtable_delete(hashtable_t *table, void *key) {
+    return hashtable_remove(table, key, NULL);
+}
+
 bool hashtable_contains_key(hashtable_t *table, void *key) {
     return __hashtable_find(table, table->entries, table->capacity, key, NULL) != NULL;
 }
 
 // Internal function to set an entry (without expanding table).
 static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value, 
-    hashtable_entry* entries, size_t capacity, bool allow_overwrite, bool allow_insert, size_t *plen) {
+    hashtable_entry_t* entries, size_t capacity, bool allow_overwrite, bool allow_insert, size_t *plen) {
     size_t index;
-    hashtable_entry *entry = __hashtable_find(table, entries, capacity, key, &index);
+    hashtable_entry_t *entry = __hashtable_find(table, entries, capacity, key, &index);
 
     // debug("ht[%s] set_entry: key=%x, index=%i, table_len=%i", table->config.name, key, index, table->length);
 
@@ -438,8 +447,8 @@ static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value,
     }
 
     size_t new_index;
-    hashtable_entry *prev = NULL;
-    hashtable_entry *empty = __hashtable_find_empty(table, entries, index, &new_index, &prev);
+    hashtable_entry_t *prev = NULL;
+    hashtable_entry_t *empty = __hashtable_find_empty(table, entries, index, &new_index, &prev);
 
     if (empty == NULL) {
         // table needs to be expanded
@@ -448,7 +457,7 @@ static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value,
                 return fatal(CODE_ERROR, "creating orphaned entry");
             }
             // alloc new entry at end of chain
-            empty = table->config.mem->alloc(sizeof(hashtable_entry));
+            empty = table->config.mem->alloc(sizeof(hashtable_entry_t));
             if (empty == NULL) {
                 return CODE_ALLOC_FAIL;
             }
@@ -500,22 +509,22 @@ static code_t __hashtable_expand(hashtable_t *table) {
     if (new_capacity < table->capacity) {
         return CODE_OVERFLOW;  // overflow (capacity would be too big)
     }
-    hashtable_entry* new_entries = table->config.mem->calloc(new_capacity, sizeof(hashtable_entry));
+    hashtable_entry_t* new_entries = table->config.mem->calloc(new_capacity, sizeof(hashtable_entry_t));
     if (new_entries == NULL) {
         return CODE_ALLOC_FAIL;
     }
 
-    memset(new_entries, 0, new_capacity * sizeof(hashtable_entry));
+    memset(new_entries, 0, new_capacity * sizeof(hashtable_entry_t));
     
     // Iterate entries, move all non-empty ones to new table's entries.
     for (size_t i = 0; i < table->capacity; i++) {
-        hashtable_entry entry = table->entries[i];
+        hashtable_entry_t entry = table->entries[i];
         if (entry.key != NULL) {
             if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
                 // TODO: not sure if this is necessary?
                 // simply moving the root entry should move the chain
                 // unless the hash index is different after the expand
-                hashtable_entry *next = entry.next;
+                hashtable_entry_t *next = entry.next;
 
                 entry.next = NULL;
                 hashtable_set_entry(table, entry.key, entry.value, 
@@ -595,7 +604,7 @@ void **hashtable_get_values(hashtable_t *table) {
     }
 
     void **values = table->config.mem->alloc(sizeof(void *) * table->length);
-    hashtable_entry* entries = table->entries;
+    hashtable_entry_t* entries = table->entries;
     size_t table_len = table->length;
     size_t entry_count = 0;
     size_t i = 0;
@@ -612,7 +621,7 @@ void **hashtable_get_values(hashtable_t *table) {
             values[entry_count++] = entries[i].value;
 
             if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-                hashtable_entry *next = entries[i].next;
+                hashtable_entry_t *next = entries[i].next;
                 while (next != NULL && next->key != NULL) {
                     if (entry_count >= table_len) {
                         // mismatch between length and actual number of entries
@@ -637,7 +646,7 @@ len_t hashtable_get_count(hashtable_t *ht) {
 }
 
 len_t hashtable_get_size(hashtable_t *ht) {
-    return ht->capacity * sizeof(hashtable_entry);
+    return ht->capacity * sizeof(hashtable_entry_t);
 }
 
 bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
@@ -705,7 +714,9 @@ code_t hashtable_clear(hashtable_t *self, bool free_values) {
             }
             if (self->entries[i].value != NULL) {
                 if (free_values) {
-                    self->config.mem->free(self->entries[i].value);
+                    // this can be dangerous if the value could possibly be a pointer to
+                    // static or stack memory... safer to use try_free unless we are sure
+                    self->config.mem->try_free(self->entries[i].value);
                 }
                 self->entries[i].value = NULL;
             }

@@ -1,7 +1,7 @@
 #include "t3/core/bin.h"
 #include "t3/core/log.h"
 #include "t3/containers/core.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 
 
 #define MAX_STRING_SIZE 1024
@@ -126,8 +126,11 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
         }
     } else if (datatype_is_tuple(datatype)) {
         switch (datatype) {
-            case DATATYPE_VECTOR2:
-                return sizeof(vector2_t);
+            // case DATATYPE_VECTOR2:
+            //     return sizeof(vector2_t);
+            default:
+                warn("unknown or unimplemented tuple datatype: %i", datatype);
+                return size_hint;
         }
     } else if (datatype_is_time(datatype)) {
         switch (datatype) {
@@ -533,7 +536,7 @@ code_t ibuf_resize(ibuf_t *self, len_t new_len) {
     }
 
     if (self->allocd) {
-        void *new_buf = mem->realloc(self->buf, new_len);
+        void *new_buf = mem->realloc0(self->buf, new_len);
         if (new_buf != NULL) {
             self->buf = new_buf;
             self->size = new_len;
@@ -543,7 +546,8 @@ code_t ibuf_resize(ibuf_t *self, len_t new_len) {
         // TODO: need to alloc a new buffer and copy the data over
         void *new_buf = mem->alloc(new_len);
         if (new_buf != NULL) {
-            memcpy(new_buf, self->buf, self->size);
+            mem->cpy(new_buf, self->buf, self->size);
+            mem->set(new_buf + self->size, 0, new_len - self->size);
             self->buf = new_buf;
             self->size = new_len;
             self->allocd = true;
@@ -1198,7 +1202,7 @@ len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
         }
     }
 
-    memccpy(pvalue, self->data->buf + self->pos, size, self->data->size);
+    mem->cpy(pvalue, self->data->buf + self->pos, size);
     self->pos += size;
     return size;
 }
@@ -1411,19 +1415,22 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
 
         if ((self->pos + size) > self->data->size) {
             if (self->bounds_behavior == DATABOUNDS_EXPAND) {
-                len_t grow_amt = maxu32(MIN_BUF_GROW_SIZE, size - (self->data != NULL ? self->data->size : 0));
+                // TODO: expand strategy? e.g. DOUBLE, FIXED, NECESSARY, etc...
+                len_t grow_amt = maxu32(MIN_BUF_GROW_SIZE, self->data->size);
+                // len_t grow_amt = maxu32(MIN_BUF_GROW_SIZE, size - (self->data != NULL ? self->data->size : 0));
                 len_t prev_size = self->data->size;
                 try_fail(ibuf_grow(self->data, grow_amt));
 
-                if (self->direction == DATA_DIRECTION_FORWARD) {
-                    // TODO: in DATA_DIRECTION_REVERSE, should the buffer expand the opposite direction?
-                    // otherwise continuous writes will end up randomly separated when the buffer grows...
-                    len_t prev_size = self->data->size - grow_amt;
-                    // shift buffer contents to the end of the new buffer space
-                    memcpy(self->data->buf, self->data->buf + prev_size, grow_amt);
-                    // zero out the beginning of the buffer up to the point of the prev data
-                    memset(self->data->buf, 0, prev_size);
-                }
+                // the below appears to already be handled in ibuf_grow
+                // if (self->direction == DATA_DIRECTION_FORWARD) {
+                //     // TODO: in DATA_DIRECTION_REVERSE, should the buffer expand the opposite direction?
+                //     // otherwise continuous writes will end up randomly separated when the buffer grows...
+                //     len_t prev_size = self->data->size - grow_amt;
+                //     // shift buffer contents to the end of the new buffer space
+                //     memcpy(self->data->buf, self->data->buf + prev_size, grow_amt);
+                //     // zero out the beginning of the buffer up to the point of the prev data
+                //     memset(self->data->buf, 0, prev_size);
+                // }
             } else if (self->bounds_behavior == DATABOUNDS_WRAP) {
                 // TODO: implement DATA_DIRECTION_REVERSE
                 len_t avail = self->pos - self->data->size;
@@ -1457,12 +1464,12 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
         }
 
         if (self->direction == DATA_DIRECTION_FORWARD) {
-            memcpy(self->data->buf + self->pos, pvalue, size);
+            mem->cpy(self->data->buf + self->pos, pvalue, size);
             self->pos += size;
         } else {
             len_t end = self->data->size - 1;
             for (len_t i = 0; i < size; i++) {
-                memcpy(self->data->buf + (end - self->pos), pvalue + i, 1);
+                mem->cpy(self->data->buf + (end - self->pos), pvalue + i, 1);
                 self->pos++;
             }
         }

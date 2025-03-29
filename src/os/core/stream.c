@@ -210,6 +210,34 @@ __attribute__((weak)) void stream_init(stream_t *self, stream_config_t *cfg) {
 #endif
 }
 
+code_t stream_claim(stream_t *self, void *owner) {
+    validate(self != NULL);
+    validate(owner != NULL);
+
+    if (self->owner != NULL) {
+        return error(CODE_ACCESS_DENIED, "stream_claim: stream already claimed by another owner: %x", self->owner);
+    }
+
+    self->owner = owner;
+    return CODE_SUCCESS;
+}
+
+code_t stream_release(stream_t *self, void *owner) {
+    validate(self != NULL);
+    validate(owner != NULL);
+
+    if (self->owner == NULL) {
+        return error(CODE_ACCESS_DENIED, "stream_release: stream not currently claimed");
+    }
+
+    if (self->owner != owner) {
+        return error(CODE_ACCESS_DENIED, "stream_release: stream not claimed by this owner: %x != %x", owner, self->owner);
+    }
+
+    self->owner = NULL;
+    return CODE_SUCCESS;
+}
+
 void stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_supported_events) {
     if (self == NULL) {
         return;
@@ -381,6 +409,11 @@ WEAK code_t stream_dispose(stream_t *stream) {
     if (stream == NULL) {
         return CODE_NULL_REF;
     }
+
+    if (stream->owner != NULL) {
+        return error(CODE_ACCESS_DENIED, "stream_dispose: stream is owned by another object: %x and must be released first", stream->owner);
+    }
+    
     if (stream->dispose != NULL) {
         return stream->dispose(stream);
     } else {

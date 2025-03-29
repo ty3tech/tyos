@@ -1,6 +1,6 @@
 #include "t3/gui/core.h"
 #include "t3/gui/elements.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 
 
 #if GUI_MODE_DEFAULT == GUI_MODE_RETAINED

@@ -2,7 +2,7 @@
 
 
 #include "t3/core.h"
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 
 
 

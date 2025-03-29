@@ -4,7 +4,7 @@
 #include "t3/io/irq.h"
 #include "t3/sys/os.h"
 #include <assert.h>
-#include "t3/core/containers/hashtable.h"
+#include "t3/containers/hashtable.h"
 #include "t3/sys/messages.h"
 #include "t3/core/time.h"
 #include <string.h>
@@ -240,7 +240,7 @@ static void __syscomm_msg_reg_init() {
 
     // we will need the serializer initialized to calculate msg sizes
     // TODO: define total msg type count somewhere
-    hashtable_config_t config = HASHTABLE_CONFIG_DEF();
+    hashtable_config_t config = HASHTABLE_CONFIG();
     debug_name_set(&config, "syscomm_reg");
     config.key_type = HASHTABLE_KEY_INT;
     config.key_size = sizeof(id32_t);

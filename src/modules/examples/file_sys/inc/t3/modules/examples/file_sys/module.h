@@ -15,6 +15,7 @@ typedef struct {
     module_t base;
     cli_reader_t cli_reader;
     cli_writer_t cli_writer;
+    cli_t cli;
 } file_sys_module_t;
 
 
@@ -27,3 +28,4 @@ code_t file_sys_start();
 code_t file_sys_update();
 code_t file_sys_stop();
 code_t file_sys_dispose();
+code_t file_sys_enable(bool enabled);

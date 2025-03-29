@@ -20,6 +20,15 @@ code_t template_start() {
     return CODE_SUCCESS;
 }
 
+code_t template_enable(bool enabled) {
+    // TODO: called when the system is suspending or resuming the module
+    // this is a good place to enable or disable any hardware components
+    // or other resources that are not needed when the module is not running
+    // this is also a good place to start or stop any threads that are not needed
+    // when the module is not running
+    return CODE_SUCCESS;
+}
+
 code_t template_update() {
     // TODO: called every frame while the module is still running
     return CODE_SUCCESS;

@@ -3,31 +3,130 @@
 
 #include "t3/core.h"
 #include "t3/io/storage.h"
-#include <stdio.h>
-
+#include "t3/containers/hashtable.h"
+#if OS_CAPS(IO_LITTLEFS)
+#include "t3/io/littlefs/lfs.h"
+#endif
 
 
 #if OS_CAPS(IO_FS)
 
-typedef void * fsp_t;
+typedef void * fs_hnd_t;
+typedef struct __fs fs_t;
+typedef struct __fs_impl fs_impl_t;
+
+typedef enum {
+    FS_IMPL_NONE = 0,
+#if OS_CAPS(IO_LITTLEFS)
+    FS_IMPL_LITTLEFS = 1,
+#endif
+    FS_IMPL_FATFS = 2,
+} fs_impl_type_t;
+
+typedef enum {
+    FS_FLAG_NONE = 0x00,
+    FS_FLAG_READ = 0x01,
+    FS_FLAG_WRITE = 0x02,
+    FS_FLAG_APPEND = 0x04,
+    FS_FLAG_CREATE = 0x08,
+    FS_FLAG_TRUNCATE = 0x10,
+} fs_flags_t;
+
+typedef enum {
+    FS_ATTR_NONE = 0x00,
+    FS_ATTR_READ_ONLY = 0x01,
+    FS_ATTR_HIDDEN = 0x02,
+    FS_ATTR_SYSTEM = 0x04,
+    FS_ATTR_VOLUME_ID = 0x08,
+    FS_ATTR_DIRECTORY = 0x10,
+    FS_ATTR_ARCHIVE = 0x20,
+    FS_ATTR_LINK = 0x40,
+} fs_attrs_t;
+
+typedef struct __fs_hdr {
+    fs_t *fs;
+    const char *path;
+    const char *name;
+    fs_hnd_t hnd;
+    len_t size;
+    len_t offset;
+    fs_attrs_t attrs;
+    fs_flags_t flags;
+    impl_t impl;
+} fs_desc_t;
+
+typedef struct __fs_impl {
+    fs_t *fs;
+    impl_t impl;
+    code_t (*format)(fs_impl_t *self);
+    bool (*is_formatted)(fs_impl_t *self);
+    code_t (*mount)(fs_impl_t *self);
+    code_t (*open)(fs_impl_t *self, const char *path, fs_flags_t open_mode, fs_desc_t *out_file);
+    code_t (*close)(fs_impl_t *self, fs_hnd_t file);
+    code_t (*read)(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_offset, len_t size);
+    code_t (*write)(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t file_offset, len_t size);
+    code_t (*remove)(fs_impl_t *self, fs_hnd_t file);
+    code_t (*stat)(fs_impl_t *self, fs_hnd_t file, fs_desc_t *out_file);
+    code_t (*move)(fs_impl_t *self, fs_hnd_t hnd, const char *new_path);
+    code_t (*mkdir)(fs_impl_t *self, const char *path, bool recursive);
+    code_t (*seek)(fs_impl_t *self, fs_hnd_t file, long offset, int whence);
+    code_t (*tell)(fs_impl_t *self, fs_hnd_t file, long *offset);
+    code_t (*flush)(fs_impl_t *self, fs_hnd_t file);
+    code_t (*unmount)(fs_impl_t *self);
+    void (*dispose)(fs_impl_t *self);
+} fs_impl_t;
 
 typedef struct {
     storage_device_t *storage;
+    impl_t impl_cfg;
     uint16_t name_max;
     uint16_t file_max;
     uint16_t attr_max;
     uint16_t inline_max;
 } fs_config_t;
 
-typedef struct {
+#define FS_CONFIG_DEFAULT \
+    .storage = NULL, \
+    .impl_cfg = NULL, \
+    .name_max = 255, \
+    .file_max = 255, \
+    .attr_max = 255, \
+    .inline_max = 255
+#define FS_CONFIG(...) CONFIG(fs_config_t, FS_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+typedef struct __fs {
     storage_device_t *storage;
-    fsp_t root;
-    fsp_t cwd;
-    impl_t impl;
-    code_t (*write_protect)(fsp_t range_start, fsp_t range_end, bool protect);
+    fs_hnd_t root;
+    fs_hnd_t cwd;
+    fs_impl_t impl;
+    hashtable_t tbl;
+    code_t (*write_protect)(fs_hnd_t range_start, fs_hnd_t range_end, bool protect);
 } fs_t;
 
 
 code_t fs_init(fs_t *fs, fs_config_t *config);
+code_t fs_format(fs_t *fs);
+code_t fs_mount(fs_t *fs);
+code_t fs_unmount(fs_t *fs);
+bool fs_is_dir(fs_desc_t *file);
+fs_desc_t *fs_get_root_dir(fs_t *fs);
+code_t fs_stat(fs_t *fs, fs_hnd_t hnd, fs_desc_t *out_file);
+code_t fs_open(fs_t *fs, const char *path, fs_flags_t open_mode, fs_desc_t **out_file);
+code_t fs_close(fs_t *fs, fs_hnd_t file);
+code_t fs_read(fs_t *fs, fs_hnd_t file, void *buf, len_t file_offset, len_t size);
+code_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len_t size);
+code_t fs_remove(fs_t *fs, fs_hnd_t file);
+code_t fs_move(fs_t *fs, fs_hnd_t hnd, const char *new_path);
+code_t fs_mkdir(fs_t *fs, const char *path, bool recursive);
+
+
+#if OS_CAPS(IO_LITTLEFS)
+struct lfs_config *lfs_config_create(fs_config_t *fs_cfg);
+code_t lfs_config_init(struct lfs_config *lfs_cfg, fs_config_t *fs_cfg);
+code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg);
+#endif
+
+
+__decl_initializer__(fs);
 
 #endif
