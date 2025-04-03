@@ -6,6 +6,7 @@
 
 
 #include "t3_common.h"
+#include "t3/core/log.h"
 #include "t3/gui/theme.h"
 #include "t3/gui/immediate.h"
 #include "t3/gui/nuklear.h"
@@ -18,14 +19,6 @@
 
 static pool_t __user_font_pool;
 
-__initializer__(nuklear_init,
-    pool_create_args_t args = POOL_CREATE_ARGS_DEF();
-    args.init_capacity = 5;
-    args.item_init.prealloc = true;
-    args.item_type.datatype = DATATYPE_OBJECT;
-    args.item_type.size_hint = sizeof(struct nk_user_font);
-    pool_init(&__user_font_pool, &args);
-);
 
 static color_t __nuklear_color_convert(struct nk_color color) {
     return RGBA(color.r, color.g, color.b, color.a);
@@ -122,6 +115,11 @@ static float __nuklear_measure_text(nk_handle hnd, float h, const char* text, in
 }
 
 code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_input_fn handle_input) {
+    validate(interface != NULL);
+    validate(canvas != NULL);
+    
+    __initialize__(nuklear);
+    
     interface->alloc.alloc = __nk_alloc;
     interface->alloc.free = __nk_free;
     interface->alloc.userdata.ptr = interface;
@@ -722,5 +720,25 @@ void nuklear_set_theme(struct nk_context *ctx, color_theme_t theme) {
         nk_style_default(ctx);
     }
 }
+
+
+
+static void __nuklear_init() {
+    __initialize__(mem);
+    __initialize__(logging);
+
+    pool_config_t args = POOL_CONFIG();
+    args.init_capacity = 5;
+    args.item_init.prealloc = true;
+    args.item_type.datatype = DATATYPE_OBJECT;
+    args.item_type.size_hint = sizeof(struct nk_user_font);
+    try(pool_init(&__user_font_pool, &args));
+}
+
+__initializer__(nuklear,
+    __nuklear_init();
+);
+
+
 
 #endif

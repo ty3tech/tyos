@@ -2,6 +2,11 @@ beginsection("RP2350_CAPS")
 
 include(${CMAKE_CURRENT_LIST_DIR}/rp2xxx.cmake)
 
+# 0x20000000 - 0x20080000 = 512KB SRAM, striped across 8 64k banks
+# 0x20080000 - 0x20082000 = 8KB SRAM, 2 non-striped 4k banks available for anything, e.g. proc stack, etc.
+# total 520KB SRAM
+t3_add_board_specs(BOARD_RAM_SIZE 532480)
+
 t3_add_board_specs(BOARD_PIN_COUNT 29)
 t3_add_board_specs(BOARD_ADC_COUNT 3)
 t3_add_board_specs(BOARD_DAC_COUNT 0)

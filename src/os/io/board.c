@@ -13,7 +13,7 @@
 
 #if OS_CAPS(IO_BOARD)
 
-board_t *BOARD_LOCAL = NULL;
+board_t BOARD_LOCAL;
 
 #if OS_CAPS(IO_GPIO)
 static io_pin_t gpio_pins[BOARD_PIN_COUNT];
@@ -24,20 +24,12 @@ static input_adc_t adc_pins[BOARD_ADC_COUNT];
 
 //**** BOARD FUNCTIONS ****//
 board_t *board_get_local() {
-    if (BOARD_LOCAL == NULL) {
-        error(CODE_NULL_REF, "BOARD_LOCAL has not been set");
-    }
-    return BOARD_LOCAL;
-}
-
-WEAK board_t *hal_board_create() {
-    return board_create();
+    return &BOARD_LOCAL;
 }
 
 board_t *board_create_local() {
-    BOARD_LOCAL = hal_board_create();
-    try_raise(hal_board_init(BOARD_LOCAL));
-    return BOARD_LOCAL;
+    try_raise(hal_board_init(&BOARD_LOCAL));
+    return &BOARD_LOCAL;
 }
 
 board_t *board_create() {

@@ -12,17 +12,23 @@ typedef struct {
 } stack_t;
 
 typedef struct {
-    debug_name_t debug_name;
+    debug_name();
     container_size_tr init_capacity;
     bool auto_expand;
     const allocator_t *mem;
     log_config_t *log_config;
-} stack_create_args_t;
+} stack_config_t;
 
-#define STACK_CREATE_ARGS_DEF() {{0}, 0, true, mem, NULL}
+#define STACK_CONFIG_DEFAULT \
+    .debug_name = {0}, \
+    .init_capacity = 0, \
+    .auto_expand = true, \
+    .mem = mem, \
+    .log_config = NULL
+#define STACK_CONFIG(...) CONFIG(stack_config_t, STACK_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
-extern code_t stack_init(stack_t *self, stack_create_args_t *args);
+extern code_t stack_init(stack_t *self, stack_config_t *args);
 extern code_t stack_push(stack_t *self, void *value);
 extern void *stack_pop(stack_t *self);
 extern void *stack_peek(stack_t *self);

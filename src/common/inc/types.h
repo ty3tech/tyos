@@ -122,6 +122,8 @@ typedef struct {
     void *b;
 } datatype_comparison_t;
 
+typedef int (*datatype_compare_t)(datatype_comparison_t *comparison);
+
 
 #define INT16_FMT CFG_PORT_INT16_FORMAT
 #define UINT16_FMT CFG_PORT_UINT16_FORMAT
@@ -269,6 +271,7 @@ typedef enum {
     CODE_INVALID_SELECTION,
     CODE_KEY_NOT_FOUND,
     CODE_KEY_EXISTS,
+    CODE_VALUE_EXISTS,
     CODE_UNIMPLEMENTED,
     CODE_UNSUPPORTED,
     CODE_UNINITIALIZED,

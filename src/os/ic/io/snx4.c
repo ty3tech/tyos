@@ -64,7 +64,7 @@ code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, io_pin_t *pi
     }
 
     snx4->gpio.parent = snx4;
-    snx4->gpio.board = BOARD_LOCAL;
+    snx4->gpio.board = &BOARD_LOCAL;
 
     gpio_ctrl_init(&snx4->gpio, pin_cnt, pins);
 

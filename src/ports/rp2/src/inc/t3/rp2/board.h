@@ -7,7 +7,7 @@
 
 
 typedef struct {
-    struct __board base;
+    struct __board *base;
 #if HAL_CAPS(PIO)
     pio_ctrl_t pio;
 #endif

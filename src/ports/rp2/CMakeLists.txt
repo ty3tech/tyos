@@ -16,7 +16,7 @@ t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/src)
 function (rp2_post_config_exe)
     # if configured for single bin output, these need to be called AFTER
     # the main target is created as they try to attach properties to the target
-    pico_enable_stdio_usb(${HAL_LIB_NAME} 1)
+    pico_enable_stdio_usb(${HAL_LIB_NAME} 0)
     pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
 
     log("Configuring ${HAL_LIB_NAME} for RP2, setting linker script to: ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld")

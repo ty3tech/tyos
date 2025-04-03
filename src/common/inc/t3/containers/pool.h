@@ -20,7 +20,7 @@ typedef struct {
 } pool_t;
 
 typedef struct {
-    debug_name_t debug_name;
+    debug_name();
     container_item_init_t item_init;
     container_item_type_t item_type;
     container_size_tr init_capacity;
@@ -28,13 +28,23 @@ typedef struct {
     bool preserve_returned_values;
     const allocator_t *mem;
     log_config_t *log_config;
-} pool_create_args_t;
+} pool_config_t;
 
-#define POOL_CREATE_ARGS_DEF() {{0}, {0}, {DATATYPE_UNKNOWN, 0}, 0, true, true, mem, NULL};
-#define TYPED_POOL_CREATE_ARGS_DEF(_type) {{0}, {0}, {DATATYPE_OBJECT, sizeof(_type)}, 0, true, true, mem, NULL};
+#define POOL_CONFIG_DEFAULT \
+    .debug_name = {0}, \
+    .item_init = {.prealloc = true}, \
+    .item_type = {DATATYPE_UNKNOWN, 0}, \
+    .init_capacity = 0, \
+    .auto_expand = true, \
+    .preserve_returned_values = true, \
+    .mem = mem, \
+    .log_config = NULL
+#define POOL_CONFIG(...) CONFIG(pool_config_t, POOL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+#define TYPED_POOL_CONFIG(_type, ...) POOL_CONFIG(.item_type = {DATATYPE_OBJECT, sizeof(_type)}, __VA_ARGS__)
+// #define TYPED_POOL_CONFIG(_type) {{0}, {0}, {DATATYPE_OBJECT, sizeof(_type)}, 0, true, true, mem, NULL};
 
 
-extern code_t pool_init(pool_t *self, pool_create_args_t *args);
+extern code_t pool_init(pool_t *self, pool_config_t *args);
 extern void pool_reset(pool_t *self);
 extern void *pool_take(pool_t *self);
 extern bool pool_return(pool_t *self, void *value);
@@ -46,7 +56,7 @@ bool pool_is_item_taken(pool_t *self, void *item);
 
 
 #define typed_pool_def(_name, _type) \
-code_t _name##_pool_init(pool_t *self, pool_create_args_t *args); \
+code_t _name##_pool_init(pool_t *self, pool_config_t *args); \
 void _name##_pool_reset(pool_t *self); \
 _type##_t *_name##_pool_take(pool_t *self); \
 bool _name##_pool_return(pool_t *self, _type##_t *value); \
@@ -57,7 +67,7 @@ bool _name##_pool_is_full(pool_t *self); \
 bool _name##_pool_is_item_taken(pool_t *self, void *item);
 
 #define typed_pool_impl(_name, _type) \
-code_t _name##_pool_init(pool_t *self, pool_create_args_t *args) { \
+code_t _name##_pool_init(pool_t *self, pool_config_t *args) { \
     args->item_type.size_hint = sizeof(_type##_t); \
     args->item_type.datatype = DATATYPE_OBJECT;\
     return pool_init(self, args); \

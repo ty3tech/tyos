@@ -84,12 +84,12 @@ WEAK code_t handle_error_code(code_t result, int native_err, bool panic_on_err, 
         }
         heading1("BEGIN handle_error_code");
         if (panic_on_err) {
-            panic("handle_error_code failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
+            hal_sys_panic(result, "handle_error_code failed at %p    %pos_code=%d (%s), native_code=%d (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
                 stack_ptr, __builtin_return_address(0),
                 result, code_to_string(result), native_err, hal_code_to_string(native_err),
                 file, line, function, expression);
         } else {
-            error(result, "handle_error_code failed at %p    %pos_code=0x%x (%s), native_code=0x%x (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
+            error(result, "handle_error_code failed at %p    %pos_code=%d (%s), native_code=%d (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
                 stack_ptr, __builtin_return_address(0),
                 result, code_to_string(result), native_err, hal_code_to_string(native_err),
                 file, line, function, expression);
@@ -100,23 +100,43 @@ WEAK code_t handle_error_code(code_t result, int native_err, bool panic_on_err, 
     return result;
 }
 
-WEAK void panic(const char_t *msg, ...) {
+
+
+// WEAK void panic(code_t code, const char_t *msg, ...) {
+//     va_list valist;
+//     va_start(valist, msg);
+//     panicv(code, msg, valist);
+//     va_end(valist);
+// }
+
+// WEAK void panicv(code_t code, const char_t *msg, va_list valist) {
+//     error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
+//     error(CODE_PANIC, (char *)msg, valist);
+//     error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
+
+//     hal_sys_panicv(code, msg, valist);
+// }
+
+WEAK void hal_sys_panic(code_t code, const char_t *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    panicv(msg, valist);
+    hal_sys_panicv(code, msg, valist);
     va_end(valist);
 }
 
-void panicv(const char_t *msg, va_list valist) {
-    error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
-    error(CODE_PANIC, (char *)msg, valist);
-    error(CODE_PANIC, "!!!!!!!!!! [PANIC] !!!!!!!!!!");
-
-    hal_panic();
-}
-
-WEAK void hal_panic() {
+WEAK void hal_sys_panicv(code_t code, const char_t *msg, va_list valist) {
+    uint32_t ticks = 0;
+    
     while (1) {
+        if (ticks == 0) {
+            printf("!!!!!!!!!! [PANIC] !!!!!!!!!!");
+            vprintf(msg, valist);
+            printf("!!!!!!!!!! [PANIC] !!!!!!!!!!");
+        }
+        ticks++;
+        if (ticks > 1000000) {
+            ticks = 0;
+        }
         hal_nop();
     }
 }

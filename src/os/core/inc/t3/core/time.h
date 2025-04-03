@@ -18,12 +18,72 @@ typedef float freq_base_t;
 extern plot_t freq_curve;
 #endif
 
+typedef struct __timed_func timed_func_t;
+typedef void (*timed_func_handler_t)(timed_func_t *timer);
+typedef bool (*timed_func_predicate_t)(timed_func_t *timer);
+
+
 typedef enum {
     FREQ_PREC_HZ = 1,
     FREQ_PREC_KHZ = 1000,
     FREQ_PREC_MHZ = 1000000,
     FREQ_PREC_GHZ = 1000000000,
 } freq_prec_t;
+
+typedef enum {
+    // no trigger, will not run
+    TIMED_TRIGGER_NONE,
+    // trigger as soon as possible
+    TIMED_TRIGGER_IMMEDIATE,
+    // trigger after the specified delay
+    TIMED_TRIGGER_DELAY,
+    // trigger at the specified time
+    TIMED_TRIGGER_TIME,
+    // trigger after the specified number of frames
+    TIMED_TRIGGER_REL_FRAME,
+    // trigger on the specified absolute frame
+    TIMED_TRIGGER_ABS_FRAME,
+    // triggers when the corresponding pulse addr reads non-zero
+    TIMED_TRIGGER_PULSE,
+    // triggers when the predicate returns true
+    TIMED_TRIGGER_PREDICATE,
+} timed_trigger_type_t;
+
+typedef enum {
+    // do not repeat
+    TIMED_REPEAT_NONE,
+    // repeat again after finishing
+    TIMED_REPEAT_ONCE,
+    // repeats while countdown is non-zero, decrementing countdown each run
+    TIMED_REPEAT_COUNTDOWN,
+    // repeats after the specified delay
+    TIMED_REPEAT_DELAY,
+    // repeats at the specified time
+    TIMED_REPEAT_TIME,
+    // repeats after the specified number of frames
+    TIMED_REPEAT_REL_FRAME,
+    // repeats at the specified frame
+    TIMED_REPEAT_ABS_FRAME,
+    // only repeats if the corresponding pulse addr reads non-zero
+    TIMED_REPEAT_PULSE,
+    // only repeats if the predicate returns true
+    TIMED_REPEAT_TIME_PREDICATE,
+} timed_repeat_type_t;
+
+typedef union {
+    ticks_t ticks;
+    frame_t frame;
+    len_t count;
+    bool (*predicate)(timed_func_t *timer);
+    void *pulse_addr;
+} timed_args_t;
+
+#define TIMED_ARGS_NONE ((timed_args_t){0})
+#define TIMED_ARGS_TICKS(_n) ((timed_args_t){.ticks = _n})
+#define TIMED_ARGS_FRAME(_n) ((timed_args_t){.frame = _n})
+#define TIMED_ARGS_COUNT(_n) ((timed_args_t){.count = _n})
+#define TIMED_ARGS_PREDICATE(_n) ((timed_args_t){.predicate = _n})
+#define TIMED_ARGS_PULSE(_n) ((timed_args_t){.pulse_addr = _n})
 
 #define FREQ_GHZ(n) (n * FREQ_PREC_GHZ)
 #define FREQ_MHZ(n) (n * FREQ_PREC_MHZ)
@@ -101,11 +161,13 @@ typedef struct {
 
 typedef struct __timed_func {
     id32_t id;
-    void (*func)(void *state); // TODO: rename to handler or callback
-    ticks_t target_ticks;
-    ticks_t repeat;
+    priority_t priority;
+    timed_func_handler_t callback; // TODO: rename to handler or callback
+    timed_trigger_type_t trigger_type;
+    timed_repeat_type_t repeat_type;
+    timed_args_t trigger;
+    timed_args_t repeat;
     void *state;
-    struct __timed_func *next;
 } timed_func_t;
 
 
@@ -197,8 +259,10 @@ void counter_reset(counter_t *self);
 
 
 //**** TIMED_FUNC ****//
-code_t timed_func_init(timed_func_t *self, ticks_t target_ticks, time_measure_t target_measure, 
-    ticks_t repeat, void (*func)(void *state), void *state);
+extern code_t timed_func_init(timed_func_t *self, timed_trigger_type_t trigger_type, timed_args_t trigger_arg, 
+    timed_repeat_type_t repeat_type, timed_args_t repeat_args, 
+    void (*func)(timed_func_t *timer), void *state);
+extern void timed_func_reset(timed_func_t *self);
 extern id32_t timed_func_register(timed_func_t *self);
 extern id32_t timed_func_reregister(id32_t id, timed_func_t *self);
 extern code_t timed_func_stop(id32_t func_id);

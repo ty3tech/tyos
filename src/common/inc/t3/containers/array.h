@@ -15,7 +15,7 @@ typedef struct {
 } array_t;
 
 typedef struct {
-    debug_name_t debug_name;
+    debug_name();
     container_item_init_t item_init;
     container_item_type_t item_type;
     len_t capacity;
@@ -23,18 +23,14 @@ typedef struct {
     log_config_t *log_config;
 } array_config_t;
 
-#define __ARRAY_CREATE_ARGS_DEF \
+#define ARRAY_CONFIG_DEFAULT \
     .debug_name = {0}, \
     .item_init = NULL, \
     .item_type = { .datatype = DATATYPE_UNKNOWN, .size_hint = 0 }, \
     .capacity = 0, \
     .mem = mem, \
     .log_config = NULL
-
-#define ARRAY_CONFIG(...) ((array_config_t){ \
-    __ARRAY_CREATE_ARGS_DEF, \
-    __VA_ARGS__ \
-})
+#define ARRAY_CONFIG(...) CONFIG(array_config_t, ARRAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
 extern array_t *array_alloc(len_t item_size, len_t item_count);

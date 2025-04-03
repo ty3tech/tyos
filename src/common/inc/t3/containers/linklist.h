@@ -17,6 +17,7 @@ typedef enum {
     LINKLIST_TYPE_NORMAL = CONTAINER_TYPE_LINKLIST,
     LINKLIST_TYPE_QUEUE = CONTAINER_TYPE_QUEUE,
     LINKLIST_TYPE_STACK = CONTAINER_TYPE_STACK,
+    LINKLIST_TYPE_SORTLIST = CONTAINER_TYPE_SORTLIST,
     LINKLIST_TYPE_CUSTOM = CONTAINER_TYPE_CUSTOM
 } linklist_type_t;
 
@@ -32,11 +33,12 @@ typedef struct {
     linked_item_t *tail;
     linked_item_t *empty;
     container_size_t count;
+    impl_t impl;
     // TODO: container_size_tr count;
 } linklist_t;
 
 typedef struct {
-    debug_name_t debug_name;
+    debug_name();
     container_size_tr init_capacity;
     bool auto_expand;
     linklist_type_t type;
@@ -53,11 +55,7 @@ typedef struct {
     .mem = mem, \
     .log_config = NULL, \
     .impl = NULL
-
-#define LINKLIST_CONFIG(...) ((linklist_config_t){ \
-    LINKLIST_CONFIG_DEFAULT, \
-    __VA_ARGS__ \
-})
+#define LINKLIST_CONFIG(...) CONFIG(linklist_config_t, LINKLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
 extern linklist_t *linklist_create(linklist_config_t *args);
@@ -66,10 +64,13 @@ extern bool linklist_contains(linklist_t *list, void *value);
 extern code_t linklist_remove_first(linklist_t *self, void *value);
 extern code_t linklist_remove_last(linklist_t *self, void *value);
 extern container_size_tr linklist_remove_all(linklist_t *list, void *value);
+extern code_t linklist_remove_item(linklist_t *self, linked_item_t *item);
 extern code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);
 extern void *linklist_dequeue(linklist_t *list, item_flags_tr *out_flags);
 extern code_t linklist_push(linklist_t *list, void *value, item_flags_tr flags);
 extern void *linklist_pop(linklist_t *list, item_flags_tr *out_flags);
+extern void *linklist_peek_head(linklist_t *list);
+extern void *linklist_peek_tail(linklist_t *list);
 extern linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
 extern linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
 extern container_size_tr linklist_clear(linklist_t *list);

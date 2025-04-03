@@ -22,7 +22,7 @@ input_adc_t *input_adc_init(input_adc_t *self, inst_num_t ch, adc_ctrl_t *ctrl) 
     self->get_value = __adc_pin_get_value;
     self->impl = NULL;
 
-    if (ctrl == &BOARD_LOCAL->adc_ctrl) {
+    if (ctrl == &BOARD_LOCAL.adc_ctrl) {
         hal_adc_init(ch);
     }
 

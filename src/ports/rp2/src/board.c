@@ -15,11 +15,6 @@ pico_board_t board_inst;
     // self->base.gpio[pin_num] = board_init_io_pin(&self->base, &self->gp##pin_num, pin_num, true); \
     // sleep_us(100);  // necessary?\
 
-board_t *hal_board_create() {
-    board_inst.base.impl = &board_inst;
-    return &board_inst.base;
-}
-
 // io_pin_t *hal_board_get_pin(board_t *self, pin_number_t pin_num) {
 //     return &self->gpio[pin_num];
 // }
@@ -32,18 +27,23 @@ static code_t __pico_board_init(pico_board_t *self) {
 #if HAL_CAPS(PIO)
     pio_ctrl_init(&self->pio);
 #endif
-    return board_init(&self->base, true);
     
-    // uart_set_fifo_enabled(uart1, true);
+    uart_set_fifo_enabled(uart0, true);
+    uart_set_fifo_enabled(uart1, true);
 
-    // sleep_ms(100);
+#ifndef DEBUG
+    // TODO: if in RELEASE mode, assume most power on cycles are a cold start from power off
+    // and not a warm start from a reset. so, give everything a little time to settle and 
+    // stabilize before we start doing too much with the hardware?
+    sleep_ms(100);
+#endif
+
+    return board_init(self->base, true);
 }
 
-
 code_t hal_board_init(board_t *self) {
-    if (self != &board_inst.base) {
-        return CODE_INVALID_PARAM;
-    }
+    board_inst.base = self;
+    self->impl = &board_inst;
     debug("initializing rp2 board");
     return __pico_board_init(&board_inst);
 }

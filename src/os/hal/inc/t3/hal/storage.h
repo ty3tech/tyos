@@ -44,11 +44,13 @@ typedef struct __storage_interface {
     void (*dispose)(storage_interface_t *self);
 } storage_interface_t;
 
+// TODO: we're using storage_block to basically represent a partition...
 typedef struct {
+    const char *name;
     storage_device_t *device;
     ptr_t start_addr;
     size_t size;
-} storage_block_t;
+} storage_partition_t;
 
 typedef struct __storage_device {
     impl_t impl;
@@ -56,7 +58,8 @@ typedef struct __storage_device {
     storage_action_t available_actions;
     storage_interface_t interface;
     storage_device_type_t device_type;
-    storage_block_t *blocks;
+    slen_t partition_count;
+    storage_partition_t *partitions;
     mlen_t block_count;
     len_t block_size; // TODO: can block sizes vary on a single device? 
     mlen_t sector_size;

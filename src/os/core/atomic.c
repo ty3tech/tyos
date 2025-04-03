@@ -25,7 +25,7 @@ id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
 }
 
 static void __init_transient_ops() {
-    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "transient_ops_pool");
     pool_args.auto_expand = MAX_TRANSIENT_OPS > MIN_TRANSIENT_OPS;
     pool_args.init_capacity = MIN_TRANSIENT_OPS;

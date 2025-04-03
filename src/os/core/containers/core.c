@@ -15,6 +15,7 @@ static char *__container_types[] = {
     "array",
     "arraylist",
     "linklist",
+    "sortlist",
     "stack",
     "queue",
     "pool",
@@ -237,9 +238,9 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
         container_debug("expanding to capacity %u (%u bytes)", new_capacity, self->item_size * new_capacity);
         void *new_items;
         if (self->items == NULL) {
-            new_items = self->mem->alloc(self->item_size * new_capacity);
+            new_items = self->mem->alloc0(self->item_size * new_capacity);
         } else {
-            new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
+            new_items = self->mem->realloc0(self->items, self->item_size * new_capacity);
         }
         
         if (new_items != NULL) {

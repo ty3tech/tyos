@@ -13,7 +13,7 @@ typedef struct {
 } arraylist_t;
 
 typedef struct {
-    debug_name_t debug_name;
+    debug_name();
     container_item_init_t item_init;
     container_item_type_t item_type;
     len_t init_capacity;
@@ -29,10 +29,7 @@ typedef struct {
     .mem = mem, \
     .log_config = NULL 
 
-#define ARRAYLIST_CONFIG(...) ((arraylist_config_t){ \
-    ARRAYLIST_CONFIG_DEFAULT, \
-    __VA_ARGS__ \
-})
+#define ARRAYLIST_CONFIG(...) CONFIG(arraylist_config_t, ARRAYLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
 extern arraylist_t *arraylist_create(arraylist_config_t *args);

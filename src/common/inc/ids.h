@@ -56,3 +56,5 @@ extern const id32_t FLASH_EXAMPLE_MODULE_ID;
 #define FLASH_EXAMPLE_MODULE_ID_VAL 0x5758426D
 extern const id32_t FILE_SYS_MOD_ID;
 #define FILE_SYS_MOD_ID_VAL 0xF5C108AB
+extern const id32_t ID_MOD_TSH;
+#define ID_MOD_TSH_VAL 0xB606A010

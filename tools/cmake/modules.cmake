@@ -36,14 +36,16 @@ macro(t3_create_module)
     var(OUT_IMPL_LIB)
     global_add(T3_MODULES ${OUT_IMPL_LIB})
 
-    t3_register_common_scope_vars(REGISTERED_MODULES_COUNT)
-
-    if (DEFINED REGISTERED_MODULES_COUNT)
-        math(EXPR REGISTERED_MODULES_COUNT "${REGISTERED_MODULES_COUNT} + 1")
-    else()
-        set(REGISTERED_MODULES_COUNT 1)
+    global_get(REGISTERED_MODULES_COUNT modules_count)
+    if (NOT DEFINED modules_count)
+        set(modules_count 0)
     endif()
+    math(EXPR modules_count "${modules_count} + 1")
+    global_set(REGISTERED_MODULES_COUNT ${modules_count})
+    global_add(REGISTERED_MODULES_LIST ${__MOD_NAME})
+    
     log("REGISTERED_MODULES_COUNT=${REGISTERED_MODULES_COUNT}")
+    log("REGISTERED_MODULES_LIST=${REGISTERED_MODULES_LIST}")
 
     # if (EXISTS ${lib_src_path}/config)
     #     log("adding config path module ${lib_name}")
@@ -55,6 +57,7 @@ endmacro()
 
 
 # TODO: these modules should become 'examples'
+# TODO: also, this function doesn't seem to be used anywhere?
 function(t3_load_module)
     t3_parse_args(
         ""

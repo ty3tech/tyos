@@ -1,6 +1,5 @@
 #include "t3/convert.h"
 #include "t3/math.h"
-#include <math.h>
 
 
 // static double __si_factor_from_multiplier(si_factor_t factor) {

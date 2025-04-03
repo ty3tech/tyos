@@ -502,23 +502,49 @@ WEAK code_t timed_func_stop(id32_t func_id) {
     error(CODE_UNIMPLEMENTED, "timed_func_stop: not implemented");
 }
 
-code_t timed_func_init(timed_func_t *self, ticks_t target_ticks, time_measure_t target_measure, 
-    ticks_t repeat, void (*func)(void *state), void *state) {
-    if (target_measure == TIME_MEASURE_ABSOLUTE) {
-        self->target_ticks = target_ticks;
-    } else if (target_measure == TIME_MEASURE_RELATIVE) {
-        self->target_ticks = hal_get_ticks() + target_ticks;
-    } else {
-        return error(CODE_INVALID_PARAM, "timed_func_init: invalid target_measure");
-    }
-
+void timed_func_reset(timed_func_t *self) {
     self->id = ID32_INVALID;
-    self->repeat = repeat;
-    self->func = func;
+    self->trigger_type = TIMED_TRIGGER_NONE;
+    self->trigger.ticks = 0;
+    self->callback = NULL;
+    self->state = NULL;
+    self->repeat_type = TIMED_REPEAT_NONE;
+    self->repeat.ticks = 0;
+    self->priority = PRIORITY_MIN;
+}
+
+code_t timed_func_init(timed_func_t *self, timed_trigger_type_t trigger_type, timed_args_t trigger_arg, 
+    timed_repeat_type_t repeat_type, timed_args_t repeat_args, void (*callback)(timed_func_t *timer), void *state) {
+    timed_func_reset(self);
+    self->trigger_type = trigger_type;
     self->state = state;
-    self->next = NULL;
+    self->callback = callback;
+    self->trigger_type = trigger_type;
+    self->repeat_type = repeat_type;
+    self->repeat = repeat_args;
+    self->trigger = trigger_arg;
 
     return CODE_SUCCESS;
 }
+
+// code_t timed_func_init(timed_func_t *self, ticks_t target_ticks, time_measure_t target_measure, 
+//     ticks_t repeat, void (*func)(timed_func_t *timer), void *state) {
+//     if (target_measure == TIME_MEASURE_ABSOLUTE) {
+//         self->target_ticks = target_ticks;
+//     } else if (target_measure == TIME_MEASURE_RELATIVE) {
+//         self->target_ticks = hal_get_ticks() + target_ticks;
+//     } else {
+//         return error(CODE_INVALID_PARAM, "timed_func_init: invalid target_measure");
+//     }
+
+//     self->id = ID32_INVALID;
+//     self->repeat = repeat;
+//     self->func = func;
+//     self->state = state;
+//     self->next = NULL;
+//     self->trigger = {0};
+
+//     return CODE_SUCCESS;
+// }
 
 #endif

@@ -14,7 +14,10 @@ typedef struct {
     arraylist_t *removed;
 } alloc_comparison_t;
 
-void __print_allocs_summary();
+len_t allocator_available(const allocator_t *allocator);
+void allocator_update_frame(const allocator_t *allocator, frame_t frame);
+
+void __print_allocs_summary(const allocator_t *allocator);
 void mem_update_frame(frame_t frame);
 len_t mem_available();
 void mem_set_def_allocator(const allocator_t *allocator);

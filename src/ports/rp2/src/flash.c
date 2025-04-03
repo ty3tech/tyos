@@ -22,16 +22,35 @@
 
 
 
+#define FLASH_TOTAL_SIZE (uint32_t)BOARD_FLASH_STORAGE_SIZE
 #define FLASH_PERSISTENT_SIZE (1024 * 16)
-#define FLASH_PERSISTENT_END (ptr_t)(XIP_END)
-#define FLASH_PERSISTENT_START (ptr_t)(FLASH_PERSISTENT_END - FLASH_PERSISTENT_SIZE)
+#define FLASH_ROM_SIZE FLASH_TOTAL_SIZE - FLASH_PERSISTENT_SIZE
+#define FLASH_START (ptr_t)(XIP_BASE)
+#define FLASH_END (ptr_t)(XIP_BASE + FLASH_TOTAL_SIZE)
+#define FLASH_PERSISTENT_START (ptr_t)(FLASH_END - FLASH_PERSISTENT_SIZE)
+#define FLASH_PERSISTENT_END FLASH_END
+#define FLASH_BLOCK_COUNT (FLASH_TOTAL_SIZE / FLASH_BLOCK_SIZE)
+#define FLASH_WORD_SIZE 32
+
+// TODO: make this user configurable
+#define FLASH_PARTITION_COUNT 2
+#define FLASH_PARTITION_READ_MASK 0b11
+#define FLASH_PARTITION_WRITE_MASK 0b01
+#define FLASH_PARTITION_EXECUTE_MASK 0b10
+#define FLASH_PARTITION_SIZES {FLASH_ROM_SIZE, FLASH_PERSISTENT_SIZE}
+#define FLASH_PARTITION_NAMES {"ROM", "STOR"}
 
 // extern uint32_t __flash_persistent_start;
 // extern uint32_t __flash_persistent_end;
 // extern uint32_t __flash_persistent_size;
 // #define FLASH_PERSISTENT_START __flash_persistent_start
 
-
+typedef enum {
+    RP2_FLASH_STATUS_UNINITIALIZED = 0,
+    RP2_FLASH_STATUS_INITIALIZED = 1,
+    RP2_FLASH_STATUS_MOUNTED = 2,
+    RP2_FLASH_STATUS_UNMOUNTED = 3,
+} rp2_flash_status_t;
 
 typedef struct {
     storage_interface_t base;
@@ -40,10 +59,15 @@ typedef struct {
     len_t current_len;
     storage_action_t current_action;
     void *current_result;
-    storage_block_t block;
+    rp2_flash_status_t status;
+    // TODO: treat the flash as a single block? since the QSPI interface effectively hides the
+    // block size from the user. or should we keep a literal block representation?
+    storage_partition_t partitions[FLASH_PARTITION_COUNT];
 } rp2_flash_storage_interface_t;
 
-static rp2_flash_storage_interface_t __flash_interface;
+static rp2_flash_storage_interface_t __flash_interface = {
+    .status = RP2_FLASH_STATUS_UNINITIALIZED,
+};
 
 static void __reset_flash_action(rp2_flash_storage_interface_t *self) {
     self->current_action = STORAGE_ACTION_NOP;
@@ -183,15 +207,32 @@ code_t rp2_flash_storage_interface_init(rp2_flash_storage_interface_t *self, sto
 }
 
 code_t rp2_flash_storage_device_init(storage_device_t *self) {
-    storage_block_init(&__flash_interface.block, FLASH_PERSISTENT_START, FLASH_PERSISTENT_SIZE, self);
-    storage_device_init(self, STORAGE_DEVICE_TYPE_FLASH_NOR, &__flash_interface.block, 1, FLASH_BLOCK_SIZE,
-        FLASH_SECTOR_SIZE, FLASH_PAGE_SIZE, 32, STORAGE_ACTION_READ | STORAGE_ACTION_WRITE | STORAGE_ACTION_ERASE);
+    if (__flash_interface.status != RP2_FLASH_STATUS_UNINITIALIZED) {
+        return error(CODE_INVALID_STATE, "rp2_flash_storage_persistent_init: flash storage is already initialized");
+    }
+
+    len_t partition_sizes[] = FLASH_PARTITION_SIZES;
+    const char *partition_names[] = FLASH_PARTITION_NAMES;
+    ptr_t partition_start = FLASH_START;
+    for (int i = 0; i < FLASH_PARTITION_COUNT; i++) {
+        try_fail(storage_partition_init(&__flash_interface.partitions[i], partition_names[i], 
+            partition_start, partition_sizes[i], self));
+
+        partition_start += partition_sizes[i];
+    }
+    
+    storage_device_init(self, STORAGE_DEVICE_TYPE_FLASH_NOR, __flash_interface.partitions, 
+        FLASH_PARTITION_COUNT, FLASH_BLOCK_COUNT, FLASH_BLOCK_SIZE, FLASH_SECTOR_SIZE, 
+        FLASH_PAGE_SIZE, FLASH_WORD_SIZE, STORAGE_ACTION_READ | STORAGE_ACTION_WRITE | STORAGE_ACTION_ERASE);
 
     rp2_flash_storage_interface_init(&__flash_interface, self);
     self->interface.impl = &__flash_interface;
+
+    __flash_interface.status = RP2_FLASH_STATUS_INITIALIZED;
     
     return CODE_SUCCESS;
 }
+
 
 code_t hal_storage_device_init(storage_device_t *storage, inst_num_t inst_num) {
     validate(inst_num < BOARD_STORAGE_DEVICE_COUNT);

@@ -1266,7 +1266,7 @@ code_t hal_http_server_init(http_server_t *server, http_server_config_t *config,
     log_cfg.get_tag = __http_server.hal_config.status_tagger;
     component_log_init(&__http_server.log, server, "esp_http_server", &log_cfg);
 
-    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "http_client_pool");
     pool_args.item_type.datatype = DATATYPE_OBJECT;
     pool_args.item_type.size_hint = sizeof(esp_http_conn_t);

@@ -120,7 +120,7 @@ extern int _native_code;
     _os_code = _expr;  \
     _native_code = hal_sys_translate_os_code(_os_code);  \
     do {                                                \
-        handle_error_code(_os_code, _native_code, false, _catch, __builtin_return_address(0), __FILE__, __LINE__,    \
+        handle_error_code(_os_code, _native_code, false, _catch, __builtin_return_address(0),  __FILE__, __LINE__,    \
                                 __ASSERT_FUNC, #_expr);     \
     } while(0)
 #define hal_try_catch(_expr, _catch) \
@@ -342,7 +342,7 @@ static void __add_startup_task_##_task() { \
 #define __initializer__(_name, _action) \
 static bool __is_initialized = false; \
 __attribute__((constructor)) \
-void __initialize_##_name() { \
+volatile void __initialize_##_name() { \
     if (__is_initialized) return; \
     _action \
     __is_initialized = true; \
@@ -350,7 +350,7 @@ void __initialize_##_name() { \
 }
 
 #define __decl_initializer__(_name) \
-void __initialize_##_name()
+volatile void __initialize_##_name()
 
 #define __initialize__(_name) \
     __initialize_##_name()

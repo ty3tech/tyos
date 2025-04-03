@@ -163,6 +163,7 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
 
     if (self->impl != NULL) {
         spi_slave_t *slave = (spi_slave_t *)self->impl;
+        
         spi_bus_t *spi = slave->bus;
 
         serial_config_t config;

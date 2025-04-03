@@ -347,6 +347,18 @@ code_t fs_mkdir(fs_t *fs, const char *path, bool recursive) {
 
 void fs_dispose(fs_t *fs) {
     if (fs != NULL) {
+        if (fs->storage != NULL) {
+            // TODO: any cleanup needed here?
+            // storage_device_put_block(fs->storage, fs->root);
+        }
+        fs->storage = NULL;
+
+        if (fs->impl.dispose != NULL) {
+            fs->impl.dispose(&fs->impl);
+        }
+        
+        fs_impl_init(&fs->impl, NULL);
+        
         hashtable_clear(&fs->tbl, true);
         hashtable_dispose(&fs->tbl);
         fs->storage = NULL;
@@ -428,13 +440,13 @@ static int __lfs_read(const struct lfs_config *cfg, lfs_block_t block_addr,
         return __translate_os_code(error(CODE_NULL_REF, "__lfs_read: fs is NULL"));
     }
     
-    storage_block_t *block;
+    storage_partition_t *block;
     if_not_try(storage_device_get_block(fs->storage, (ptr_t)block_addr, block_offset, &block)) {
         return __translate_os_code(_os_code);
     }
     
     if (block != NULL) {
-        return storage_block_read(block, buffer, block_offset, size);
+        return storage_partition_read(block, buffer, block_offset, size);
     } else {
         return __translate_os_code(error(CODE_NOT_FOUND, "__lfs_read: failed to find block at addr: %p, offset: %d", block_addr, block_offset));
     }
@@ -447,13 +459,13 @@ static int __lfs_prog(const struct lfs_config *cfg, lfs_block_t block_addr,
         return __translate_os_code(error(CODE_NULL_REF, "__lfs_prog: fs is NULL"));
     }
     
-    storage_block_t *block;
+    storage_partition_t *block;
     if_not_try(storage_device_get_block(fs->storage, (ptr_t)block_addr, block_offset, &block)) {
         return __translate_os_code(_os_code);
     }
 
     if (block != NULL) {
-        return storage_block_write(block, block_offset, (ptr_t)buffer, size);
+        return storage_partition_write(block, block_offset, (ptr_t)buffer, size);
     } else {
         return __translate_os_code(error(CODE_NOT_FOUND, "__lfs_read: failed to find block at addr: %p, offset: %d", block_addr, block_offset));
     }
@@ -465,13 +477,13 @@ static int __lfs_erase(const struct lfs_config *cfg, lfs_block_t block_addr) {
         return __translate_os_code(error(CODE_NULL_REF, "__lfs_erase: fs is NULL"));
     }
 
-    storage_block_t *block;
+    storage_partition_t *block;
     if_not_try(storage_device_get_block_at(fs->storage, (ptr_t)block_addr, &block)) {
         return __translate_os_code(_os_code);
     }
 
     if (block != NULL) {
-        return storage_block_erase(block);
+        return storage_partition_erase(block);
     } else {
         return __translate_os_code(error(CODE_NOT_FOUND, "__lfs_read: failed to find block at addr: %p", block_addr));
     }
@@ -520,7 +532,7 @@ code_t __lfs_impl_format(fs_impl_t *self) {
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_format: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_format: lfs is NULL");
     }
 
     // code_t result = __translate_lfs_code(lfs_mount(lfs, &__lfs_cfg));
@@ -528,8 +540,14 @@ code_t __lfs_impl_format(fs_impl_t *self) {
     //     return error(result, "__lfs_impl_format: failed to mount filesystem");
     // }
     
-    const struct lfs_config cfg = {0}; 
-    code_t result = __translate_lfs_code(lfs_format(lfs, &cfg));
+
+    const struct lfs_config *cfg = lfs->cfg;
+    if (cfg == NULL) {
+        const struct lfs_config tmp = {0};
+        cfg = &tmp;
+        warn("__lfs_impl_format: lfs->cfg is NULL, using default config which is likely incorrect");
+    }
+    code_t result = __translate_lfs_code(lfs_format(lfs, cfg));
     if (result != CODE_SUCCESS) {
         return error(result, "__lfs_impl_format: failed to format filesystem");
     }
@@ -544,7 +562,7 @@ static code_t __lfs_impl_open(fs_impl_t *self, const char *path, fs_flags_t mode
     
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_open: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_open: lfs is NULL");
     }
 
     struct lfs_info info;
@@ -553,7 +571,7 @@ static code_t __lfs_impl_open(fs_impl_t *self, const char *path, fs_flags_t mode
     if (info.type == LFS_TYPE_REG) {
         lfs_file_t *file = mem->alloc(sizeof(lfs_file_t));
         if (file == NULL) {
-            return __translate_os_code(error(CODE_ALLOC_FAIL, "__lfs_impl_open: failed to allocate file"));
+            return error(CODE_ALLOC_FAIL, "__lfs_impl_open: failed to allocate file");
         }
 
         int flags = 0;
@@ -628,12 +646,12 @@ static code_t __lfs_impl_close(fs_impl_t *self, fs_hnd_t file) {
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_close: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_close: lfs is NULL");
     }
 
     lfs_file_t *lfs_file = (lfs_file_t *)self->impl;
     if (lfs_file == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_close: file is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_close: file is NULL");
     }
 
     code_t result = __translate_lfs_code(lfs_file_close(lfs, lfs_file));
@@ -652,7 +670,7 @@ code_t __lfs_impl_read(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_off
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_read: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_read: lfs is NULL");
     }
 
     fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, file);
@@ -668,7 +686,7 @@ code_t __lfs_impl_read(fs_impl_t *self, fs_hnd_t file, void *buf, len_t file_off
     lfs_file->pos = file_offset;
 
     if (lfs_file == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_read: file is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_read: file is NULL");
     }
 
     code_t result = __translate_lfs_code(lfs_file_read(lfs, lfs_file, buf, size));
@@ -687,7 +705,7 @@ code_t __lfs_impl_write(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t f
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_write: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_write: lfs is NULL");
     }
 
     fs_desc_t *file_desc = hashtable_get(&self->fs->tbl, file);
@@ -703,7 +721,7 @@ code_t __lfs_impl_write(fs_impl_t *self, fs_hnd_t file, const void *buf, len_t f
     lfs_file->pos = file_offset;
 
     if (lfs_file == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_write: file is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_write: file is NULL");
     }
 
     code_t result = __translate_lfs_code(lfs_file_write(lfs, lfs_file, buf, size));
@@ -721,7 +739,7 @@ code_t __lfs_impl_mkdir(fs_impl_t *self, const char *path, bool recursive) {
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_mkdir: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_mkdir: lfs is NULL");
     }
 
     code_t result = __translate_lfs_code(lfs_mkdir(lfs, path));
@@ -744,7 +762,7 @@ code_t __lfs_impl_move(fs_impl_t *self, fs_hnd_t hnd, const char *new_path) {
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_rename: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_rename: lfs is NULL");
     }
 
     code_t result = __translate_lfs_code(lfs_rename(lfs, file_desc->path, new_path));
@@ -766,7 +784,7 @@ code_t __lfs_impl_remove(fs_impl_t *self, fs_hnd_t hnd) {
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_rmdir: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_rmdir: lfs is NULL");
     }
 
     code_t result = __translate_lfs_code(lfs_remove(lfs, file_desc->path));
@@ -784,7 +802,7 @@ static code_t __lfs_impl_mount(fs_impl_t *self) {
     lfs_t *lfs = (lfs_t *)self->impl;
     
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_mount: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_mount: lfs is NULL");
     }
 
     const struct lfs_config *lfs_cfg = lfs->cfg;
@@ -808,7 +826,7 @@ static code_t __lfs_impl_unmount(fs_impl_t *self) {
 
     lfs_t *lfs = (lfs_t *)self->impl;
     if (lfs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_impl_unmount: lfs is NULL"));
+        return error(CODE_NULL_REF, "__lfs_impl_unmount: lfs is NULL");
     }
 
     code_t result = __translate_lfs_code(lfs_unmount(lfs));
@@ -819,7 +837,6 @@ static code_t __lfs_impl_unmount(fs_impl_t *self) {
 
     return CODE_SUCCESS;
 }
-
 
 static void __lfs_impl_dispose(fs_impl_t *self) {
     if (self == NULL) {
@@ -969,7 +986,7 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
 
 
 __initializer__(fs, 
-    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "fs_desc_pool");
     pool_args.item_type.datatype = DATATYPE_OBJECT;
     pool_args.item_type.size_hint = sizeof(fs_desc_t);

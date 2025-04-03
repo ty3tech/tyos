@@ -18,10 +18,10 @@ typedef enum {
     HW_CLAIMS_MASK_SIZE_256 = 32,
 } hw_claims_mask_size_t;
 
+// TODO: void *claimants;
 typedef struct {
     void *mask;
     hw_claims_mask_size_t mask_size;
-    // TODO: void *claimants;
     inst_num_t min_allowed;
     inst_num_t max_allowed;
 } hw_claims_t;

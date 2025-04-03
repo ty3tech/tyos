@@ -296,6 +296,20 @@ macro(global_read out_var)
     # set(${out_var} ${tmp_list} PARENT_SCOPE)
 endmacro()
 
+macro(global_get name out_var)
+    get_property(${out_var} GLOBAL PROPERTY ${name})
+endmacro()
+
+macro(global_set name value)
+    global_get(${name} tmp_val)
+    if (NOT tmp_val)
+        log("creating global prop ${name}")
+        define_property(GLOBAL PROPERTY ${name})
+    endif()
+    set_property(GLOBAL PROPERTY ${name} ${value})
+endmacro()
+
+
 # outs("FOUND" "" "" "FOUND ${found}")
 function(global_contains search_var list_name)
     get_property(tmp_list GLOBAL PROPERTY ${list_name})

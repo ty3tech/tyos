@@ -2,6 +2,11 @@ beginsection("RP2040_CAPS")
 
 include(${CMAKE_CURRENT_LIST_DIR}/rp2xxx.cmake)
 
+# 0x20000000 - 0x20040000 = 256KB SRAM, striped across 4 64k banks
+# 0x20040000 - 0x20042000 = 8KB SRAM, 2 non-striped 4k banks available for anything, e.g. proc stack, etc.
+# # total 264KB SRAM
+t3_add_board_specs(BOARD_RAM_SIZE 270336)
+
 t3_add_board_specs(BOARD_PIN_COUNT 29)
 t3_add_board_specs(BOARD_ADC_COUNT 3)
 t3_add_board_specs(BOARD_DAC_COUNT 0)

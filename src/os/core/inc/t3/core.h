@@ -34,5 +34,5 @@ id32_t idgen_next(idgen_t *self);
 
 
 
-void panic(const char *msg, ...);
-void panicv(const char_t *msg, va_list valist);
+// void panic(code_t code, const char *msg, ...);
+// void panicv(code_t code, const char_t *msg, va_list valist);

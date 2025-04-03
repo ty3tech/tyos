@@ -38,12 +38,12 @@ typedef len_t container_size_t;
 #define CONTAINER_LOG self->base.log
 #endif
 
-#define container_debug(_msg, ...) component_debug(CONTAINER_LOG, _msg, ##__VA_ARGS__);
-#define container_verbose(_msg, ...) component_verbose(CONTAINER_LOG, _msg, ##__VA_ARGS__);
-#define container_info(_msg, ...) component_info(CONTAINER_LOG, _msg, ##__VA_ARGS__);
-#define container_warn(_msg, ...) component_warn(CONTAINER_LOG, _msg, ##__VA_ARGS__);
-#define container_error(_code, _msg, ...) component_error(CONTAINER_LOG, _code, _msg, ##__VA_ARGS__);
-#define container_fatal(_code, _msg, ...) component_fatal(CONTAINER_LOG, _code, _msg, ##__VA_ARGS__);
+#define container_debug(_msg, ...) component_debug(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
+#define container_verbose(_msg, ...) component_verbose(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
+#define container_info(_msg, ...) component_info(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
+#define container_warn(_msg, ...) component_warn(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
+#define container_error(_code, _msg, ...) component_error(CONTAINER_LOG, _code, _msg OPT_VARGS(__VA_ARGS__));
+#define container_fatal(_code, _msg, ...) component_fatal(CONTAINER_LOG, _code, _msg OPT_VARGS(__VA_ARGS__));
 
 
 typedef enum {
@@ -51,6 +51,7 @@ typedef enum {
     CONTAINER_TYPE_ARRAY,
     CONTAINER_TYPE_ARRAYLIST,
     CONTAINER_TYPE_LINKLIST,
+    CONTAINER_TYPE_SORTLIST,
     CONTAINER_TYPE_STACK,
     CONTAINER_TYPE_QUEUE,
     CONTAINER_TYPE_POOL,
@@ -75,6 +76,8 @@ typedef struct __iterator {
     iterator_dir_t dir;
     iterate_func_t next;
 } iterator_t;
+
+
 
 typedef struct __container_state container_state_t;
 
@@ -117,7 +120,7 @@ typedef struct __container_item {
 } container_item_t;
 
 typedef struct {
-    debug_name_t debug_name;
+    debug_name();
     container_item_type_t item_type;
     container_item_init_t item_init;
     container_size_t init_capacity;
@@ -131,7 +134,7 @@ typedef struct {
     impl_t impl;
 } container_config_t;
 
-#define CONTAINER_CONFIG_DEFAULT() \
+#define CONTAINER_CONFIG_DEFAULT \
     .debug_name = {0}, \
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .item_init = {0}, \
@@ -144,11 +147,13 @@ typedef struct {
     .get_iterator = NULL, \
     .remove_item = NULL, \
     .impl = NULL
+#define CONTAINER_CONFIG(...) CONFIG(container_config_t, CONTAINER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
-#define CONTAINER_CONFIG(...) ((container_config_t){ \
-    CONTAINER_CONFIG_DEFAULT(), \
-    __VA_ARGS__ \
-})
+
+
+
+
+
 
 extern int container_init(container_t *self, container_config_t *args);
 // TODO: hide thee funcions? they should only be used on init?

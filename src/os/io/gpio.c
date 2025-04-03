@@ -4,6 +4,16 @@
 
 #if OS_CAPS(IO_GPIO)
 
+static inst_num_t __get_pin_claim_id(io_pin_t *pin) {
+    if (pin == NULL) {
+        return INST_NUM_INVALID;
+    }
+
+    // normalize on which pin number scheme to use to store the actual claim
+    inst_num_t claim_id = pin_nums_get_pin(&pin->pin_nums, PIN_NUM_SCHEME_BOARD);
+    return claim_id;
+}
+
 code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {
     self->pin_cnt = pin_cnt;
 
@@ -28,12 +38,12 @@ io_pin_t *gpio_ctrl_get_pin(gpio_ctrl_t *self, inst_num_t pin_num, pin_num_schem
 
 io_pin_t *gpio_ctrl_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num, pin_num_scheme_t scheme) {
     io_pin_t *pin = gpio_ctrl_get_pin(self, pin_num, scheme);
-    
-    if (pin == NULL) {
+    inst_num_t claim_id = __get_pin_claim_id(pin);
+
+    if (claim_id == INST_NUM_INVALID) {
+        error(CODE_INVALID_PARAM, "failed to create claim_id for pin_num: %i", pin_num);
         return NULL;
     }
-
-    inst_num_t claim_id = pin_nums_get_pin(&pin->pin_nums, PIN_NUM_SCHEME_DEFAULT);
     
     // auto-adjust from GPIO number to pin index
     if (hw_claims_is_claimed(&self->claims, claim_id)) {
@@ -52,7 +62,8 @@ bool gpio_ctrl_try_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num, pin_num_sche
         return NULL;
     }
 
-    inst_num_t claim_id = pin_nums_get_pin(&pin->pin_nums, PIN_NUM_SCHEME_DEFAULT);
+    // normalize on which pin number scheme to use to store the actual claim
+    inst_num_t claim_id = pin_nums_get_pin(&pin->pin_nums, PIN_NUM_SCHEME_BOARD);
     
     if (hw_claims_try(&self->claims, claim_id, true)) {
         if (pin_out != NULL) {

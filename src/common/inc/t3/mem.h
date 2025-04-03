@@ -33,6 +33,7 @@ typedef struct {
 } alloc_stats_t;
 
 typedef struct {
+    alloc_stats_t *stats;
     void *(*alloc)(len_t size);
     void *(*alloc0)(len_t size);
     void (*free)(void *ptr);
@@ -45,7 +46,6 @@ typedef struct {
     char *(*strndup)(const char *str, len_t max_size);
     void *(*move)(void *, const void *, len_t);
     void *(*set) (void *, int, len_t);
-    alloc_stats_t stats;
 } allocator_t;
 
 

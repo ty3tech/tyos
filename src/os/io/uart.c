@@ -33,14 +33,14 @@ code_t uart_activate(uart_t *self, io_pin_t *tx, io_pin_t *rx, uart_config_t *cf
         self->config = *cfg;
     }
 
-    if (self->rx != NULL && !hw_claims_is_claimed(&BOARD_LOCAL->gpio.claims, self->rx->pin_num)) {
+    if (self->rx != NULL && !hw_claims_is_claimed(&BOARD_LOCAL.gpio.claims, self->rx->pin_num)) {
         warn("uart_activate: rx pin %d has not been claimed, attempting now...", self->rx->pin_num);
-        try(hw_claims_request(&BOARD_LOCAL->gpio.claims, self->rx->pin_num));
+        try(hw_claims_request(&BOARD_LOCAL.gpio.claims, self->rx->pin_num));
     }
 
-    if (self->tx != NULL && !hw_claims_is_claimed(&BOARD_LOCAL->gpio.claims, self->tx->pin_num)) {
+    if (self->tx != NULL && !hw_claims_is_claimed(&BOARD_LOCAL.gpio.claims, self->tx->pin_num)) {
         warn("uart_activate: tx pin %d has not been claimed, attempting now...", self->tx->pin_num);
-        try(hw_claims_request(&BOARD_LOCAL->gpio.claims, self->tx->pin_num));
+        try(hw_claims_request(&BOARD_LOCAL.gpio.claims, self->tx->pin_num));
     }
 
     if_try(hal_uart_activate(self)) {

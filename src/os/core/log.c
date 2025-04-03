@@ -197,6 +197,11 @@ const char *ansi_style_get_severity_bg_color(log_severity_t severity) {
 
 ansi_style_t *log_get_severity_ansi_style(log_severity_t severity) {
     ansi_style_t *style = ansi_style_take();
+
+    if (style == NULL) {
+        error(CODE_RESOURCE_UNAVAILABLE, "failed to take ansi style from shared pool");
+        return NULL;
+    }
     ansi_style_set(style, ansi_style_get_severity_mode(severity), ansi_style_get_severity_fg_color(severity), NULL);
     return style;
 }
@@ -264,7 +269,12 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
 
     if (severity == LOG_FATAL && config->panic_on_fatal) {
         // TODO: critical section
-        panic(buf);
+        if (VALIST_IS_EMPTY(valist)) {
+            hal_sys_panic(code, buf);
+        } else {
+            hal_sys_panicv(code, buf, valist);
+        }
+        return CODE_PANIC;
     } else {
         // atomic operation now happens in the outer scope so we don't need to duplicate it here
         int written;
@@ -344,7 +354,7 @@ static void __log_writer_init(ilog_writer_t *log, log_writer_state_t *state, log
     log->writev = NULL;
     log->impl = NULL;
 
-    queue_create_args_t queue_args = QUEUE_CREATE_ARGS_DEF();
+    queue_config_t queue_args = QUEUE_CONFIG();
     log_config_t queue_log_config = LOG_CONFIG();
     queue_log_config.threshold = LOG_NONE;
     queue_args.log_config = &queue_log_config;
@@ -376,7 +386,7 @@ void log_writer_init(ilog_writer_t *log, log_writer_create_args_t *args) {
 static void __init_def_log() {
     log_config_t queue_log_config = LOG_CONFIG();
     queue_log_config.threshold = LOG_NONE;
-    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "log_entry_pool");
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(log_entry_t) };
     pool_args.item_init = (container_item_init_t){ .prealloc = true };
@@ -387,7 +397,7 @@ static void __init_def_log() {
     __def_log_stream.impl = &__def_log;
     __def_log_stream.flush = __log_writer_flush;
 
-    cli_writer_init_args_t args = CLI_WRITER_INIT_ARGS();
+    cli_writer_config_t args = CLI_WRITER_CONFIG();
     args.auto_flush = false;
     args.auto_newline = false;
     args.auto_terminate = false;
@@ -447,6 +457,9 @@ __initializer__(logging,
 static ansi_style_t *__log_write_begin(ilog_writer_t *log, log_config_t *config, stream_t *stream, 
     log_severity_t severity, code_t code) {
     ansi_style_t *style = log_get_severity_ansi_style(severity);
+    if (style == NULL) {
+        return NULL;
+    }
     ansi_log_t *ansi = log->type == LOG_WRITER_TYPE_CLI ? &((icli_log_writer_t*)log)->cli->ansi : &__def_log.base.cli->ansi;
     
     ansi_log_reset(ansi); // resets strean to beginning
@@ -596,7 +609,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
 
     if (log->state->status == LOG_WRITER_STATUS_ERROR) {
 #if DEBUG
-        panic("log_write: log writer is already in an error state");
+        hal_sys_panic(CODE_INVALID_STATE, "log_write: log writer is already in an error state");
 #endif
         return;
     } else if (log->state->status != LOG_WRITER_STATUS_IDLE) {
@@ -652,7 +665,14 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
             //     max = LOG_DEF_BUFFER_SIZE;
             // }
 
+            // TODO: need to decouple logging and ansi so it can work with cli/ansi disabled
             ansi_style_t *style = __log_write_begin(log, config, stream, severity, code);
+
+            if (style == NULL) {
+                // TODO: need to track errors outside of just logging, especially when we can't log them
+                log->state->status = LOG_WRITER_STATUS_IDLE;
+                return;
+            }
 
             stream_write_str(stream, msg, false);
 
@@ -931,8 +951,9 @@ code_t log_fatal(log_config_t *config, code_t code, char *msg, ...) {
 code_t fatal(code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_writev(NULL, NULL, LOG_FATAL, code, msg, valist);
+    hal_sys_panicv(code, msg, valist);
     va_end(valist);
+    
     return code;
 }
 

@@ -20,6 +20,11 @@ set(PRINT_VARS FALSE)
 set(BUILD_SHARED_LIBS ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
+# add_compile_options(-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}/=/)
+
+# set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -D__FILENAME__='\"$(shtool subst ${CMAKE_SOURCE_DIR}/,,$(basename $(realpath $<)))\"'")
+# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D__FILENAME__='\"$(shtool subst ${CMAKE_SOURCE_DIR}/,,$(basename $(realpath $<)))\"'")
+
 
 load_env_files(${CMAKE_CURRENT_LIST_DIR})
 set(INCLUDE_MODULES "")
@@ -86,6 +91,7 @@ t3_add_subdirectory(src)
 
 # TODO: this came from pico sdk cmake, not sure if it's needed
 if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    add_compile_options(-Wall)
     add_compile_options(-Wno-maybe-uninitialized)
     add_compile_options(-Wno-missing-braces)
     add_compile_options(-Wno-unused-local-typedefs)

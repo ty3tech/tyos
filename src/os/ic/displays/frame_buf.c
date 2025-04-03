@@ -429,8 +429,8 @@ static code_t __frame_buf_unlock(frame_buf_t *self) {
 #if OS_CAPS_AND(IO_DMA)
 
 
-static void __frame_buf_auto_update_handler(void *state) {
-    frame_buf_t *self = (frame_buf_t *)state;
+static void __frame_buf_auto_update_handler(timed_func_t *timer) {
+    frame_buf_t *self = (frame_buf_t *)timer->state;
     self->is_dma_writing = false;
     __frame_buf_unlock(self);
 
@@ -459,7 +459,7 @@ static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, v
         // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
         // to ensure the frame buffer is in a consistent state when the dma is triggered
         if (self->auto_update_func != NULL) {
-            self->auto_update_func->target_ticks = 1;
+            self->auto_update_func->trigger.ticks = 1;
             timed_func_reregister(self->auto_update_func->id, self->auto_update_func);
             // frame_buf_write_to_display(self, self->display);
         } else {
@@ -483,7 +483,7 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
         // TODO: release previous dma channel
         dma_ch_irq_set_enabled(self->dma, false);
         event_unsubscribe(&self->dma->on_finished, __frame_buf_dma_finished);
-        board_release_dma_ch(BOARD_LOCAL, self->dma->channel);
+        board_release_dma_ch(&BOARD_LOCAL, self->dma->channel);
         self->dma = NULL;
 
         if (config->dma == NULL) {
@@ -550,8 +550,8 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
         self->auto_update_func = config->auto_update_func;
         self->auto_update_dma = config->auto_update_dma;
 
-        timed_func_init(self->auto_update_func, 0, TIME_MEASURE_RELATIVE, 0, 
-            __frame_buf_auto_update_handler, self);
+        timed_func_init(self->auto_update_func, TIMED_TRIGGER_DELAY, TIMED_ARGS_TICKS(1), 
+            TIMED_REPEAT_NONE, TIMED_ARGS_NONE, __frame_buf_auto_update_handler, self);
     }
 
     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);

@@ -118,6 +118,7 @@ code_t fs_write(fs_t *fs, fs_hnd_t file, const void *buf, len_t file_offset, len
 code_t fs_remove(fs_t *fs, fs_hnd_t file);
 code_t fs_move(fs_t *fs, fs_hnd_t hnd, const char *new_path);
 code_t fs_mkdir(fs_t *fs, const char *path, bool recursive);
+void fs_dispose(fs_t *fs);
 
 
 #if OS_CAPS(IO_LITTLEFS)

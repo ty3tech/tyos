@@ -29,6 +29,7 @@ t3_add_available_hw_caps(
     HW_UART
     HW_MULTICORE
     HW_FLASH
+    HW_USB
 )
 
 

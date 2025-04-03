@@ -64,7 +64,7 @@ static code_t __pool_remove_item(container_t *container, void *item) {
     return CODE_NOT_FOUND;
 }
 
-code_t pool_init(pool_t *self, pool_create_args_t *args) {
+code_t pool_init(pool_t *self, pool_config_t *args) {
     args->init_capacity = maxu32(args->init_capacity, MIN_POOL_CAPACITY);
 
     container_config_t base_args = CONTAINER_CONFIG();
@@ -124,6 +124,10 @@ void *pool_take(pool_t *self) {
     for (container_size_tr i = 0; i < self->base.capacity; i++) {
         container_item_t *item = &self->base.items[i];
         if (!has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
+            if (item->value == NULL && has_flags(self->base.flags, CONTAINER_FLAG_PREALLOC)) {
+                container_error(CODE_INVALID_STATE, "%s: item %p is not allocated but prealloc flag is set", debug_name_get(&self->base), item);
+                item->value = self->base.mem->alloc0(self->base.item_size);
+            }
             set_flags(item->flags, POOL_ITEM_FLAG_ALLOCD, true);
             self->count--;
             container_debug("pool_take: taking item %p with value %p, count=%u", item, item->value, self->count);

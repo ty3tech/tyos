@@ -57,6 +57,9 @@ void ansi_style_init(ansi_style_t *style) {
 
 ansi_style_t *ansi_style_take() {
     // TODO: configurable pool? alloc here if pooling disabled?
+    if (__ansi_style_pool.base.capacity == 0) {
+        pool_init(&__ansi_style_pool, &POOL_CONFIG(.item_type = {DATATYPE_OBJECT, sizeof(ansi_style_t)}, .init_capacity = 4));
+    }
     return pool_take(&__ansi_style_pool);
 }
 
@@ -250,7 +253,7 @@ void ansi_log_init(ansi_log_t *self, cli_writer_t *cli, bool auto_newline, bool 
     self->stream = cli->stream;
     self->auto_flush = auto_flush;
     self->auto_newline = auto_newline;
-    stack_create_args_t args = STACK_CREATE_ARGS_DEF();
+    stack_config_t args = STACK_CONFIG();
     debug_name_set(&args, "style_stack");
     args.init_capacity = 4;
     stack_init(&self->style_stack, &args);
@@ -938,12 +941,12 @@ static void __cli_write(cli_writer_t *self, char *format, ...) {
     va_end(valist);
 }
 
-code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args) {
+code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_config_t *args) {
     validate(cli != NULL);
     validate(stream != NULL);
 
     if (args == NULL) {
-        args = &CLI_WRITER_INIT_ARGS(); 
+        args = &CLI_WRITER_CONFIG(); 
     }
 
     try_fail(stream_claim(stream, cli));
@@ -1111,9 +1114,7 @@ static code_t __cli_cmd_init(cli_cmd_t *cmd, cli_t *cli) {
     return hashtable_init(&cmd->args, &ht_cfg);
 }
 
-static void __cli_reader_process_queue(void *state) {
-    cli_reader_t *self = (cli_reader_t*)state;
-    
+static void __cli_reader_process_queue(cli_reader_t *self) {    
     if (!self->auto_invoke_cmds && self->on_cmd.subscriber_count == 0) {
         error(CODE_INVALID_STATE, "cli_reader: have %i queued commands but no subscribers for on_cmd, dropping them", self->cmd_queue.count);
         while (self->cmd_queue.count > 0) {
@@ -1203,6 +1204,15 @@ cleanup:
                 }
             }
         }
+    }
+}
+
+static void __cli_reader_process_queue_callback(timed_func_t *timer) {
+    if (timer->state != NULL) {
+        cli_reader_t *self = (cli_reader_t*)timer->state;
+        __cli_reader_process_queue(self);
+    } else {
+        error(CODE_NULL_REF, "__cli_reader_process_queue_callback: timer state is NULL");
     }
 }
 
@@ -1713,9 +1723,9 @@ code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_co
     // event_init(&self->on_receive);
     event_init(&self->on_cmd);
 
-    timed_func_init(&self->timed_func, 1, TIME_MEASURE_RELATIVE, 0, __cli_reader_process_queue, self);
+    timed_func_init(&self->timed_func, TIMED_TRIGGER_DELAY, TIMED_ARGS_TICKS(1), TIMED_REPEAT_NONE, TIMED_ARGS_NONE, __cli_reader_process_queue_callback, self);
 
-    queue_create_args_t queue_cfg = QUEUE_CREATE_ARGS_DEF();
+    queue_config_t queue_cfg = QUEUE_CONFIG();
     queue_cfg.auto_expand = true;
     queue_cfg.init_capacity = 4;
     try_fail(queue_init(&self->cmd_queue, &queue_cfg));
@@ -1797,11 +1807,11 @@ void cli_cmd_dispose(cli_cmd_t *cmd) {
 }
 
 
-code_t cli_cmd_register(cli_cmd_info_t *cmd_info) {
+code_t cli_cmd_register(const cli_cmd_info_t *cmd_info) {
     validate(cmd_info != NULL);
     validate(cmd_info->name != NULL);
 
-    if (hashtable_insert(&__cli_cmd_reg, (void *)cmd_info->name, cmd_info) == CODE_SUCCESS) {
+    if (hashtable_insert(&__cli_cmd_reg, (void *)cmd_info->name, (void *)cmd_info) == CODE_SUCCESS) {
         return CODE_SUCCESS;
     } else {
         return error(CODE_ALLOC_FAIL, "cli_cmd_register: failed to register command %s", cmd_info->name);
@@ -1833,7 +1843,7 @@ void cli_dispose(cli_t *cli) {
 
 
 static void __cli_init() {
-    pool_create_args_t pool_args = POOL_CREATE_ARGS_DEF();
+    pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "ansi_style_pool");
     pool_args.init_capacity = 4;
     pool_args.mem = mem;

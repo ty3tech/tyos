@@ -25,7 +25,7 @@ t3_option(LOG_ADD_NEWLINE bool OFF "whether or not the port adds a newline to th
 set(OPT_TYPE SYS)
 t3_option(MEM_TOTAL int "(1024 * 256)")
 t3_option(FLASH_TOTAL int "(1024 * 256)")
-t3_option(UPDATE_INTERVAL_MS int 10)
+t3_option(UPDATE_INTERVAL_MS int 0)
 t3_option(SYSTICK_ENABLED bool OFF)
 t3_option(SYSCOMM_ENABLED bool OFF)
 t3_option(SYSCOMM_REQUIRE_ACKS bool OFF)

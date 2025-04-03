@@ -8,6 +8,7 @@
 #define ARRAYLIST_ITEM_SIZE sizeof(container_item_t)
 
 
+
 static void *__arraylist_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     arraylist_t *self = itr->container;

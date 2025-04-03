@@ -75,7 +75,6 @@ typedef struct __board {
 } board_t;
 
 
-extern board_t *hal_board_create();
 extern code_t hal_board_init(board_t *board);
 extern code_t hal_board_after_init(board_t *board);
 #if OS_CAPS(IO_DMA)

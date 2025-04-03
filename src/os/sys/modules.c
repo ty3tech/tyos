@@ -17,7 +17,8 @@ typed_array_impl(module_requirement, module_requirement)
 // }
 
 static arraylist_t *__modreg = NULL;
-static len_t __loaded_mod_count = 0;
+static slen_t __loaded_mod_count = 0;
+static slen_t __started_mod_count = 0;
 
 
 // static void __module_register(void *args) {
@@ -143,19 +144,28 @@ code_t load_registered_modules(sys_t *sys) {
     return CODE_SUCCESS;
 }
 
-void start_registered_modules() {
-    static int i = 0;
-    static code_t result = CODE_UNHANDLED;
-
-    for (i = 0; i < __loaded_mod_count; i++) {
-        result = module_start(sys.modules[i]);
-
-        if (!SUCCESS) {
-            warn("got non-success result from module_update: %s", sys.modules[i]->debug_name);
+code_t start_registered_modules() {
+    if (__started_mod_count < __loaded_mod_count && sys.modules[__started_mod_count] != NULL) {
+        debug("starting module %s", sys.modules[__started_mod_count]->debug_name);
+        code_t result = module_start(sys.modules[__started_mod_count]);
+        if (result != CODE_SUCCESS) {
+            error(result, "failed to start module %s with code: %i", sys.modules[__started_mod_count]->debug_name, result);
+            return result;
+        } else {
+            __started_mod_count++;
+            
+            if (__started_mod_count < __loaded_mod_count) {
+                return CODE_PARTIAL_SUCCESS;
+            } else {
+                debug("all modules started");
+                return CODE_SUCCESS;
+            }
         }
+    } else {
+        warn("all modules started but start_registered_modules still being called");
+        return CODE_SUCCESS;
     }
 }
-
 
 code_t module_init(module_t *self, sys_t *sys, module_reg_t *reg) {
     code_t result = CODE_UNHANDLED;

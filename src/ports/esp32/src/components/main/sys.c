@@ -217,6 +217,6 @@ void hal_sys_print_info() {
 
 }
 
-void hal_panic() {
+void hal_sys_panic() {
     abort();
 }

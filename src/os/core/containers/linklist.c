@@ -205,7 +205,7 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
     }
     
     if (self->head == item && self->tail == NULL) {
-        // if the head and tail are the same item, this is the only item in the self
+        // if the head set and tail is NULL, this is the only item in the self
         self->head = NULL;
         set_flags(item->base.flags, LIST_ITEM_FLAG_HEAD, false);
     } else if (self->head == item) {
@@ -223,6 +223,7 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
             self->head->next = NULL;
             self->head->prev = NULL;
         } else {
+            // head->prev should already be NULL...
             self->head->prev = NULL;
             set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, true);
             if (self->head == self->tail) {
@@ -330,7 +331,6 @@ static void __linklist_expand(linklist_t *self, container_size_tr add_size) {
         for (slen_t i = prev_size; i < self->base.capacity; i++) {
             linked_item_t *item = &((linked_item_t *)self->base.items)[i];
 
-            __linked_item_init(item, self, NULL);
             try(__linklist_append_empty(self, item));
         }
     }
@@ -801,41 +801,51 @@ linked_item_t *linklist_insert_after(linklist_t *self, linked_item_t *after_item
     return empty;
 }
 
-linklist_t *linklist_create(linklist_config_t *args) {
-    if (args->mem == NULL) {
-        args->mem = mem;
+linklist_t *linklist_create(linklist_config_t *config) {
+    if (config == NULL) {
+        config = &LINKLIST_CONFIG();
     }
-    linklist_t *self = args->mem->alloc0(sizeof(linklist_t));
+    if (config->mem == NULL) {
+        config->mem = mem;
+    }
+    linklist_t *self = config->mem->alloc0(sizeof(linklist_t));
     if (self != NULL) {
-        linklist_init(self, args);
+        linklist_init(self, config);
     }
     return self;
 }
 
-code_t linklist_init(linklist_t *self, linklist_config_t *args) {
-    container_config_t base_args = CONTAINER_CONFIG();
-    memccpy(&base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
-    base_args.auto_expand = args->auto_expand;
-    base_args.container_type = args->type;
-    base_args.item_size = LINKED_ITEM_SIZE;
-    base_args.mem = args->mem;
-    base_args.log_config = args->log_config;
-    base_args.impl = self;
-    base_args.get_iterator = __linklist_get_iterator;
-    base_args.remove_item = __linklist_container_remove_item;
+code_t linklist_init(linklist_t *self, linklist_config_t *config) {
+    if (config == NULL) {
+        config = &LINKLIST_CONFIG();
+    }
+    
+    container_config_t base_config = CONTAINER_CONFIG();
+    memccpy(&base_config.debug_name, config->debug_name, 0, sizeof(debug_name_t));
+    base_config.auto_expand = config->auto_expand;
+    base_config.container_type = config->type;
+    base_config.item_size = LINKED_ITEM_SIZE;
+    base_config.item_type.datatype = DATATYPE_OBJECT;
+    base_config.item_type.size_hint = sizeof(linked_item_t);
+    base_config.mem = config->mem;
+    base_config.log_config = config->log_config;
+    base_config.impl = self;
+    base_config.get_iterator = __linklist_get_iterator;
+    base_config.remove_item = __linklist_container_remove_item;
 
-    if (args->init_capacity < MIN_LINKLIST_CAPACITY) {
-        args->init_capacity = MIN_LINKLIST_CAPACITY;
+    if (config->init_capacity < MIN_LINKLIST_CAPACITY) {
+        config->init_capacity = MIN_LINKLIST_CAPACITY;
     }
 
-    container_init(&self->base, &base_args);
+    container_init(&self->base, &base_config);
     self->head = NULL;
     self->tail = NULL;
     self->empty = NULL;
     self->count = 0;
+    self->impl = config->impl;
 
-    if (args->init_capacity > 0) {
-        __linklist_expand(self, args->init_capacity);
+    if (config->init_capacity > 0) {
+        __linklist_expand(self, config->init_capacity);
     }
 
     return CODE_SUCCESS;
@@ -898,6 +908,21 @@ code_t linklist_remove_last(linklist_t *self, void *value) {
 
 container_size_tr linklist_remove_all(linklist_t *self, void *value) {
     return __linklist_remove(self, value, ITERATOR_DIR_FORWARD, true);
+}
+
+code_t linklist_remove_item(linklist_t *self, linked_item_t *item) {
+    validate(self != NULL);
+    validate(item != NULL);
+
+    linked_item_t *removed = __linklist_remove_item(self, item);
+    if (removed != item) {
+        container_error(CODE_INVALID_STATE, "removed item %p does not match expected item %p", removed, item);
+        return CODE_INVALID_STATE;
+    }
+
+    try(__linklist_append_empty(self, item));
+
+    return CODE_SUCCESS;
 }
 
 static void __linked_item_set_user_flags(linked_item_t *item, item_flags_tr flags) {
@@ -965,7 +990,22 @@ void *linklist_pop(linklist_t *self, item_flags_tr *out_flags) {
         return NULL;
     }
 
-    linked_item_t *item = __linklist_remove_item(self, self->tail);
+    linked_item_t *item = NULL;
+
+    if (self->tail != NULL) {
+        item = __linklist_remove_item(self, self->tail);
+    } else if (self->head != NULL) {
+        item = __linklist_remove_item(self, self->head);
+    } else {
+        if (self->count > 0) {
+            // if the count is greater than 0, we should have a tail
+            container_error(CODE_INVALID_STATE, "head and tail are NULL but count > 0");
+            item = self->head;
+        } else {
+            // empty self, nothing to pop
+            return NULL;
+        }
+    }
 
     if (item == NULL) {
         container_error(CODE_INVALID_STATE, "failed to remove tail item");
@@ -979,6 +1019,24 @@ void *linklist_pop(linklist_t *self, item_flags_tr *out_flags) {
     try(__linklist_append_empty(self, item));
 
     return value;
+}
+
+void *linklist_peek_head(linklist_t *list) {
+    if (list->head == NULL) {
+        return NULL;
+    }
+    return list->head->base.value;
+}
+
+void *linklist_peek_tail(linklist_t *list) {
+    if (list->tail == NULL) {
+        if (list->head != NULL) {
+            // if the tail is NULL but the head is not, we only have 1 item but it should be considered the tail as well
+            return list->head->base.value;
+        }
+        return NULL;
+    }
+    return list->tail->base.value;
 }
 
 container_size_tr linklist_clear(linklist_t *self) {

@@ -67,10 +67,54 @@ macro(get_default_scope target scope_type scope_var)
     endif()
 endmacro()
 
+# name: the name of the definition. may be a name=value format or a single name/value
+# ARGN[0]: the optional value of the definition
+macro(t3_add_def name)
+    log("adding definition: ${ARGN}")
+    string(FIND "${name}" "=" index)
+    if (${index} GREATER -1)
+        # if the name contains an '=', it is a name=value format definition
+        # so we need to remove the old definition from the list manually because
+        # if the value has changed it won't be de-duped automatically since it's stored in that format
+        global_read(defs T3_COMP_DEFS)
+        foreach (def ${defs}) 
+            string(FIND "${def}" "${name}" index)
+            if (${index} EQUAL 0)
+                # if the name is at the start of the string, we need to remove it whether it was a name=value or just a name
+                log("removing previous definition: ${def}")
+                global_remove(T3_COMP_DEFS ${def})
+                break()
+            endif()
+        endforeach()
+    endif()
 
+    if("${ARGN}" STREQUAL "")
+        global_add(T3_COMP_DEFS "${name}")
+    else()
+        global_add(T3_COMP_DEFS "${name}=${ARGN}")
+    endif()
+endmacro()
+
+# TODO: merge t3_add_board_specs with t3_add_defs, right now they do the same thing and t3_add_defs is more functional
 function(t3_add_defs)
-    global_add(T3_COMP_DEFS ${ARGN})
+    if (${ARGC} LESS 1)
+        message(FATAL_ERROR "No definitions provided.")
+    elseif (${ARGC} LESS_EQUAL 2)
+        # if there is only one argument, it may be a single name or a name=value
+        t3_add_def(${ARGN})
+    else()
+        # if there are multiple arguments, they are all treated as name or name=value definitions,
+        # but can no longer be name (space) value pairs
+        foreach (def ${ARGN})
+            if (NOT "${def}" STREQUAL "")
+                t3_add_def(${def})
+            else()
+                message(FATAL_ERROR "Empty definition provided.")
+            endif()
+        endforeach()
+    endif()
 endfunction()
+
 
 macro(t3_get_def def out_var)
     get_property(comp_defs GLOBAL PROPERTY T3_COMP_DEFS)
@@ -113,9 +157,25 @@ function(t3_add_hal_caps)
     global_add(HAL_CAPS_ENABLED ${ARGN})
 endfunction(t3_add_hal_caps)
 
+# TODO: merge t3_add_defs with t3_add_board_specs, right now they do the same thing
 function(t3_add_board_specs name)
     if(NOT "${ARGN}" STREQUAL "")
         log("adding board_spec: ${name}=${ARGN}")
+
+        global_read(board_specs T3_BOARD_SPECS)
+        foreach (spec in board_specs) 
+            string(FIND "${spec}" "${name}=" index)
+            if (${index} GREATER -1)
+                string(FIND "${spec}" "=" index)
+                if (${index} GREATER -1)
+                    math(EXPR index "${index} + 1")
+                    string(SUBSTRING "${spec}" ${index} -1 spec_value)
+                    list(REMOVE_ITEM board_specs ${spec})
+                    log("removing old board_spec: ${name}=${spec_value}")
+                endif()
+            endif()
+        endforeach()
+        
         global_add(T3_BOARD_SPECS "${name}=${ARGN}")
     else()
         log("added board_spec: ${name}")
@@ -423,7 +483,7 @@ endfunction()
 # creates a headers lib and impl lib, optionally with custom sources and lib name
 # ""
 # "LIB_PREFIX LIB_NAME LIB_SRC_PATH SCOPE INC_SCOPE LINK_SCOPE"
-# "IMPL_SOURCES INC_DIRS"
+# "IMPL_SOURCES SRC_DIRS INC_DIRS LINK_LIBS"
 # "LIB_PREFIX t3 LIB_NAME ${def_lib_name} LIB_SRC_PATH ${CMAKE_CURRENT_LIST_DIR}"
 # inputs:
 #   LIB_PREFIX: prefix - prefix for the lib name, i.e. t3, shared, etc. [default: t3]

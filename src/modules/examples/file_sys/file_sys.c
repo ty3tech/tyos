@@ -7,7 +7,7 @@
 
 static char __uart_buf[256];
 static fs_t __fs[BOARD_STORAGE_DEVICE_COUNT];
-
+static struct lfs_config __lfs_cfg;
 
 
 typedef struct {
@@ -26,6 +26,8 @@ typedef struct {
 typedef struct {
     cli_cmd_t *cmd;
     index_t storage_device_index;
+    const char *partition_name;
+    index_t partition_index;
     fs_impl_type_t fs_type;
     bool force;
 } fs_cmd_format_t;
@@ -42,6 +44,8 @@ static code_t __fs_format_cmd_invoke(impl_t impl) {
         fs_config_t fs_cfg = FS_CONFIG(
             .storage = &sys.board->storage_devices[self->storage_device_index]
         );
+        __lfs_cfg = (struct lfs_config){0};
+        lfs_config_init(&__lfs_cfg, &fs_cfg);
         code_t result = fs_init_littlefs(fs, &fs_cfg);
 
         if (result == CODE_SUCCESS) {
@@ -66,11 +70,15 @@ static code_t __fs_format_cmd_invoke(impl_t impl) {
             // TODO: prompt user to format and overwrite existing filesystem
         }
         
+        __lfs_cfg = (struct lfs_config){0};
+        lfs_config_init(&__lfs_cfg, &fs_cfg);
+        result = fs_init_littlefs(fs, &fs_cfg);
         result = fs_format(fs);
 
         if (result == CODE_SUCCESS) {
             info("fs_cmd_mount: successfully formatted filesystem");
         } else {
+            fs_dispose(fs);
             return error(result, "fs_cmd_mount: failed to format filesystem");
         }
 
@@ -310,6 +318,9 @@ static void __cli_reader_msg_handler(struct __event_t *event, void *sender, void
     }
 }
 
+// TODO: implement all of this in a non-example module that acts as the built-in system shell (tsh?)
+// it will register all enabled built-in commands, and user modules can extend that with their own
+// it will also allow access to the file system and other system services
 code_t file_sys_init() {
     cli_cmd_register(&fs_format_cmd_info);
     cli_cmd_register(&fs_mount_cmd_info);

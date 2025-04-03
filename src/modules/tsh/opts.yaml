@@ -1,0 +1,16 @@
+CLI_COMM_IFACE:
+    type: string
+    default: "UART"
+    description: "Communication interface for CLI. Options: UART, SPI, I2C, CAN, USB."
+    example: "UART"
+    required: true
+    choices:
+        - UART
+        - SPI
+        - I2C
+        - CAN
+        - USB
+    validate:
+        - type: string
+          pattern: "^(UART|SPI|I2C|CAN|USB)$"
+          message: "Invalid communication interface. Choose from UART, SPI, I2C, CAN, USB."

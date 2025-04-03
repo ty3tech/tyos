@@ -173,6 +173,26 @@ code_t hal_sys_tick_register(sys_handler_t systick_handler, ticks_t interval) {
     return CODE_SUCCESS;
 }
 
+#define weak_raw_vprintf vprintf
+
+void __attribute__((noreturn)) hal_sys_panicv(code_t code, const char_t *msg, va_list valist) {
+    puts("\n*** PANIC ***\n");
+    if (msg) {
+#if LIB_PICO_PRINTF_NONE
+        puts(msg);
+#else
+#if PICO_PRINTF_ALWAYS_INCLUDED
+        vprintf(msg, valist);
+#else
+        weak_raw_vprintf(msg, valist);
+#endif
+        puts("\n");
+#endif
+    }
+
+    exit(1);
+}
+
 code_t hal_sys_deinit() {
     // TODO: lots more
     code_t result = CODE_SUCCESS;

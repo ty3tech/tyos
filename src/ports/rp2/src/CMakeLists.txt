@@ -112,6 +112,16 @@ endif()
 #     pico_runtime
 # )
 
+if (TARGET pico_stdio_uart)
+    t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_stdio_uart CAPS HAL_UART)
+    t3_add_defs("RP2_STDIO_UART_ENABLED=1")
+    endif()
+
+if (TARGET pico_stdio_usb)
+    t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_stdio_usb CAPS HAL_USB)
+    t3_add_defs("RP2_STDIO_USB_ENABLED=1")
+endif()
+
 
 # OPTIONAL LIBS BASED ON REQS AND CAPS
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_pio CAPS HAL_PIO)
@@ -120,6 +130,7 @@ t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_pwm CAPS HAL_PWM_OUT)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_spi CAPS HAL_SPI)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_i2c CAPS HAL_I2C)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_adc CAPS HAL_ADC)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_usb CAPS HAL_USB)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_flash pico_flash CAPS HAL_FLASH)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS ${RP2_PIO_LIB_NAME} CAPS HAL_PIO)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_uart CAPS HAL_UART)

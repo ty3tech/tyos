@@ -1,6 +1,6 @@
 #include "t3/containers/stack.h"
 #include "t3/core.h"
-#include <t3/math.h>
+#include "t3/math.h"
 
 
 #define STACK_MIN_CAPACITY 4
@@ -9,7 +9,7 @@
 #undef CONTAINER_LOG
 #define CONTAINER_LOG self->base.base.log
 
-code_t stack_init(stack_t *self, stack_create_args_t *args) {
+code_t stack_init(stack_t *self, stack_config_t *args) {
     linklist_config_t base_args = LINKLIST_CONFIG();
     memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.auto_expand = args->auto_expand;
@@ -39,7 +39,18 @@ void *stack_pop(stack_t *self) {
 }
 
 void *stack_peek(stack_t *self) {
-    return self->base.tail == NULL ? NULL : self->base.tail->base.value;
+    if (self->base.tail != NULL) {
+        return self->base.tail->base.value;
+    } else if (self->base.head != NULL) {
+        return self->base.head->base.value;
+    } else {
+        if (self->base.count > 0) {
+            container_error(CODE_INVALID_STATE, "stack_peek: stack is empty but count is %u", self->base.count);
+        } else {
+            container_debug("stack_peek: stack is empty");
+        }
+        return NULL;
+    }
 }
 
 void stack_clear(stack_t *self) {

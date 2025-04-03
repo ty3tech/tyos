@@ -49,6 +49,7 @@ t3_add_defs(${hal_board_upper})
 
 t3_get_port_caps()
 
+log("importing MOD caps files")
 foreach(inc_mod ${INCLUDE_MODULES})
     if (EXISTS ${inc_mod})
         if (EXISTS ${inc_mod}/caps.cmake)
@@ -92,7 +93,6 @@ foreach(inc_mod ${INCLUDE_MODULES})
     endif()
 endforeach()
 
-t3_register_common_scope_vars(REGISTERED_MODULES_COUNT)
 # LOAD MODULES
 
 
@@ -123,8 +123,9 @@ if (COMMAND t3_add_env_files)
     t3_add_env_files()
 endif()
 
-t3_add_board_specs(REGISTERED_MODULES_COUNT ${REGISTERED_MODULES_COUNT})
-log("REGISTERED_MODULES_COUNT=${REGISTERED_MODULES_COUNT}")
+global_get(REGISTERED_MODULES_COUNT module_count)
+t3_add_def(REGISTERED_MODULES_COUNT ${module_count})
+log("REGISTERED_MODULES_COUNT=${module_count}")
 
 # # if we're building separate binaries, create the executable target last 
 # if (${T3_SEPARATE_LIBS})

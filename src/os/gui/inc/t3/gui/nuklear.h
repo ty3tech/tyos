@@ -66,5 +66,11 @@ bool nk_pop_font(struct nk_context *ctx);
 
 void nuklear_set_theme(struct nk_context *ctx, color_theme_t theme);
 
+
+
+__decl_initializer__(nuklear);
+
+
+
 #endif
 #endif

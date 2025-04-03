@@ -172,8 +172,13 @@ typedef struct {
     bool auto_terminate;
     bool auto_newline;
     bool auto_flush;
-} cli_writer_init_args_t;
-#define CLI_WRITER_INIT_ARGS() ((cli_writer_init_args_t){ 128, true, true, true })
+} cli_writer_config_t;
+#define CLI_WRITER_CONFIG_DEFAULT \
+    .width = 128, \
+    .auto_terminate = true, \
+    .auto_newline = true, \
+    .auto_flush = true
+#define CLI_WRITER_CONFIG(...) CONFIG(cli_writer_config_t, CLI_WRITER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
 
@@ -343,7 +348,7 @@ void md_write(md_writer_t *md, char *format, ...);
 void md_writev(md_writer_t *md, char *format, va_list valist);
 
 
-code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_init_args_t *args);
+code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_config_t *args);
 void cli_newline(cli_writer_t *cli, bool terminate);
 void cli_heading(cli_writer_t *cli, cli_heading_t *heading, bool terminate, char *format, va_list valist);
 void cli_putc(ansi_log_t *self, char c);
@@ -359,7 +364,7 @@ void cli_reader_dispose(cli_reader_t *self);
 
 void cli_msg_dispose(cli_msg_t *cmd);
 
-code_t cli_cmd_register(cli_cmd_info_t *cmd_info);
+code_t cli_cmd_register(const cli_cmd_info_t *cmd_info);
 code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg);
 code_t cli_cmd_get_arg(cli_cmd_t *cmd, const char *long_name, const char *short_name, void **out_value);
 code_t cli_cmd_get_str_opt(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value, char *def_value);

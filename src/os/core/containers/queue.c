@@ -9,7 +9,7 @@
 #define CONTAINER_LOG self->base.base.log
 
 
-code_t queue_init(queue_t *self, queue_create_args_t *args) {
+code_t queue_init(queue_t *self, queue_config_t *args) {
     linklist_config_t base_args = LINKLIST_CONFIG();
     memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.auto_expand = args->auto_expand;

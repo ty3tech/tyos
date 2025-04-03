@@ -2,6 +2,7 @@ hw:
     - ADC
     - ATOMIC
     - AES
+    - BLE
     - CLOCK
     - DIVIDER
     - DAC
@@ -27,7 +28,7 @@ hw:
     - TIME
     - UART
     - WIFI
-    - BLE
+    - USB
 os:
     core:
         # CONTAINERS
@@ -134,6 +135,10 @@ os:
         - STORAGE
         - UART:
             - OS_IO_GPIO
+        - USB:
+            - HAL_USB
+        - USB_SERIAL:
+            - OS_IO_USB
     audio:
         - CORE:
             - OS_CORE_TIME

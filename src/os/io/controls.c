@@ -158,7 +158,7 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
         //     warn("overwriting existing ctrl_irq[%i]", pin_num);
         // }
 
-        irq_t *irq = board_get_gpio_irq(BOARD_LOCAL, pin_num);
+        irq_t *irq = board_get_gpio_irq(&BOARD_LOCAL, pin_num);
 
         if (irq == NULL) {
             return error(CODE_NOT_FOUND, "gpio[%i] does not have irq", pin_num);

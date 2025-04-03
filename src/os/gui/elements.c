@@ -1,3 +1,4 @@
+#include "t3/core/log.h"
 #include "t3/gui/core.h"
 #include "t3/gui/elements.h"
 #include "t3/containers/hashtable.h"
@@ -1028,6 +1029,7 @@ void gui_scene_add_element(gui_scene_elements_t *self, gui_element_t *elem) {
 
 
 __initializer__(gui_elements, 
+    __initialize__(logging);
     gui_interface_elements_init(&gui_interface_elements_inst); 
     idgen_init(&__element_idgen, 1); 
     for (len_t i = 0; i < ELEMENT_TYPE_COUNT; i++) { 
