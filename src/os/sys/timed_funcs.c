@@ -52,7 +52,8 @@ static bool __timed_func_is_ready(timed_func_t *timer) {
     if (timer->trigger_type == TIMED_TRIGGER_PREDICATE) {
         return timer->trigger.predicate(timer);
     } else if (timer->trigger_type == TIMED_TRIGGER_DELAY) {
-        return timer->trigger.ticks >= sys.clk.ticks;
+        // TIMED_TRIGGER_DELAY should calculate the abs_frame when it is registered and change it's trigger type
+        __error(CODE_INVALID_STATE, "__timed_func_is_ready: relative time trigger should not reach here");
     } else if (timer->trigger_type == TIMED_TRIGGER_REL_FRAME) {
         // TIMED_TRIGGER_REL_FRAME should calculate the abs_frame when it is registered and change it's trigger type
         __error(CODE_INVALID_STATE, "__timed_func_is_ready: relative frame trigger should not reach here");
@@ -133,10 +134,14 @@ static code_t __place_timed_func(timed_func_t *func) {
     validate(func->id != ID32_INVALID);
     validate(func->callback != NULL);
 
+    // transform any relative frame or time triggers into absolute ones so that we don't have 
+    // to keep track of when they were registered and can just use the current frame/ticks
     if (func->trigger_type == TIMED_TRIGGER_REL_FRAME) {
-        // 
         func->trigger.frame = sys.clk.cur_frame + func->trigger.frame;
         func->trigger_type = TIMED_TRIGGER_ABS_FRAME;
+    } else if (func->trigger_type == TIMED_TRIGGER_DELAY) {
+        func->trigger.ticks = sys.clk.ticks + func->trigger.ticks;
+        func->trigger_type = TIMED_TRIGGER_TIME;
     }
 
     return sortlist_add(&__timed_funcs, func);
@@ -144,6 +149,10 @@ static code_t __place_timed_func(timed_func_t *func) {
 
 static timed_func_t *__find_timed_func(id32_t func_id) {
     timed_func_t *tf = NULL;
+
+    if (__exec_func != NULL && __exec_func->id == func_id) {
+        return __exec_func;
+    }
 
     for (int i = 0; i < __timed_funcs.count; i++) {
         if_try(sortlist_get_at(&__timed_funcs, i, (void **)&tf)) {
@@ -228,8 +237,10 @@ code_t os_stop_timed_func(id32_t func_id) {
 }
 
 static void __timed_func_dispose(timed_func_t *timer) {
-    timed_func_reset(timer);
-    pool_return(&__timed_func_pool, timer);
+    if (pool_try_return(&__timed_func_pool, timer)) {
+        // only reset the time if it was allocated from the pool
+        timed_func_reset(timer);
+    }
 }
 
 code_t os_exec_timed_funcs(frame_t frame) {
@@ -321,7 +332,9 @@ code_t os_exec_timed_funcs(frame_t frame) {
 
         tf = sortlist_peek_head(&__timed_funcs);
 
-        if (tf == __exec_func) {
+        // if __exec_func re-registered itself, and the list was empty, it could end up being at the head again
+        // otherwise, if we see it again, it could indicate a circular reference
+        if (tf == __exec_func && __exec_func->repeat_type == TIMED_REPEAT_NONE) {
             result = __error(CODE_INVALID_STATE, "timed function list has a circular reference, func_id=%u", tf->id);
             __exec_func = NULL;
             break;

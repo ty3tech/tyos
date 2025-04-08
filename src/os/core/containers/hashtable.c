@@ -53,7 +53,6 @@ void hashtable_reset(hashtable_t *table) {
     table->entries = NULL;
     table->length = 0;
     table->capacity = 0;
-
 }
 
 hashtable_t *hashtable_create(hashtable_config_t *config) {
@@ -651,14 +650,18 @@ len_t hashtable_get_size(hashtable_t *ht) {
 
 bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
     // TODO: based on err_on_miss config?
-    *value = hashtable_get(self, key);
-    return *value != NULL;
+    void *result = hashtable_get(self, key);
+
+    if (value != NULL) {
+        *value = result;
+    }
+    return result != NULL;
 }
 
 static void *__hashtable_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     hashtable_t *table = itr->container;
-    index_t i = (index_t)itr->state;
+    container_size_t i = (container_size_t)itr->state;
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         while (i < table->capacity) {
@@ -730,13 +733,16 @@ code_t hashtable_clear(hashtable_t *self, bool free_values) {
 
 code_t hashtable_dispose(hashtable_t *self) {
     // First free allocated keys.
-    for (size_t i = 0; i < self->capacity; i++) {
-        self->config.mem->free((void*)self->entries[i].key);
+    if (self->config.key_type == HASHTABLE_KEY_INT ||
+        self->config.key_type == HASHTABLE_KEY_STR) {
+        for (size_t i = 0; i < self->capacity; i++) {
+            self->config.mem->free(self->entries[i].key);
+        }
     }
 
     // Then free entries array and table itself.
     self->config.mem->free(self->entries);
-    self->config.mem->free(self);
+    // self->config.mem->free(self);
 
     hashtable_reset(self);
     return CODE_SUCCESS;

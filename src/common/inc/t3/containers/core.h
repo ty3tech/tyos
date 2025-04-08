@@ -173,7 +173,10 @@ void *container_find_last_item(container_t *self, void *item);
 void *container_find_last(container_t *self, linq_predicate_t predicate, void *args);
 len_t container_remove_all(container_t *self, linq_predicate_t predicate, void *args);
 
+// TODO: interface/linq functions?...
 code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *args);
+code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_dir_t dir);
+code_t container_remove_item(container_t *self, void *item);
 
 extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_dir_t dir);
 extern bool iterator_next(iterator_t *self);

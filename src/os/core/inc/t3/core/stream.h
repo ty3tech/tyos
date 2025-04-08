@@ -8,15 +8,6 @@
 // TODO: any way this stuff can live in the io lib?
 
 
-typedef enum {
-    STREAM_TYPE_UNKNOWN,
-    STREAM_TYPE_UART,
-    STREAM_TYPE_SPI,
-    STREAM_TYPE_I2C,
-    STREAM_TYPE_OTHER,
-} stream_type_t;
-
-
 typedef struct __stream_provider {
     stream_t*(*get_stream)(struct __stream_provider* provider);
     stream_type_t stream_type;

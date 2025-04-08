@@ -89,9 +89,14 @@ typedef struct __uart {
 #endif
 } uart_t;
 
+typedef struct {
+    code_t (*trigger_event)(uart_t *self, uart_event_t event, len_t total_bytes, code_t result);
+    code_t (*init_stream)(uart_t *self, bool alloc_buffers);
+} uart_activate_config_t;
+
 
 extern code_t hal_uart_init(uart_t *self);
-extern code_t hal_uart_activate(uart_t *self);
+extern code_t hal_uart_activate(uart_t *self, uart_activate_config_t *config);
 extern void hal_uart_def_config(uart_config_t *config, inst_num_t inst_num);
 extern void hal_uart_reconfigure(uart_t *self);
 extern bool hal_uart_can_read(uart_t *self);

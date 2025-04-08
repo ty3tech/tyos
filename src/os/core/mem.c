@@ -7,9 +7,9 @@
 #include <stdarg.h>
 
 // .data + .bss
-#define __STATIC_MEM_ALLOCD 40300
+#define __STATIC_MEM_ALLOCD 22508
 // .text
-#define __STATIC_FLASH_ALLOCD 493320
+#define __STATIC_FLASH_ALLOCD 269644
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 
@@ -27,7 +27,7 @@ static hashtable_t __allocs = {0};
 
 
 static len_t __alloc_stats_available(alloc_stats_t *stats);
-static void __alloc_stats_add(alloc_stats_t *stats, len_t allocd, len_t freed);
+static void __alloc_stats_add(alloc_stats_t *stats, size_t allocd, size_t freed);
 static void __alloc_stats_update_frame(alloc_stats_t *stats);
 
 static alloc_stats_t *__unlock_stats(const allocator_t *allocator) {
@@ -36,7 +36,7 @@ static alloc_stats_t *__unlock_stats(const allocator_t *allocator) {
 
 static void __set_largest_alloc(alloc_stats_t *stats, mem_alloc_t *alloc) {
 #if TRACK_LARGEST_ALLOC
-    if (stats->largest_alloc == NULL || alloc->size > stats->largest_alloc->size) {
+    if (stats != NULL && alloc != NULL && (stats->largest_alloc == NULL || alloc->size > stats->largest_alloc->size)) {
         stats->largest_alloc = alloc;
     }
 #endif
@@ -162,7 +162,7 @@ static mem_alloc_t *__find_largest_alloc(const allocator_t *allocator) {
 }
 #endif
 
-static void *__std_alloc0(len_t size) {
+static void *__std_alloc0(size_t size) {
     void *result = malloc(size);
     if (result != NULL) {
         memset(result, 0, size);
@@ -170,7 +170,7 @@ static void *__std_alloc0(len_t size) {
     return result;
 }
 
-static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, len_t size) {
+static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t size) {
     __initialize__(mem);
 
     __alloc_stats_add(__unlock_stats(allocator), size, 0);
@@ -207,7 +207,7 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, len_t s
     }
 }
 
-void *talloc(len_t size) {
+void *talloc(size_t size) {
     if (size == 0) { 
         return NULL;
     }
@@ -234,11 +234,11 @@ void *talloc(len_t size) {
 #endif
 }
 
-void *tcalloc(len_t count, len_t size) {
+void *tcalloc(size_t count, size_t size) {
     return talloc(size *  count);
 }
 
-static void *__os_alloc0(len_t size) {
+static void *__os_alloc0(size_t size) {
     void *result = talloc(size);
     if (result != NULL) {
         memset(result, 0, size);
@@ -399,7 +399,7 @@ void tfree(void *usr_ptr) {
 
 
 //======== REALLOC ========//
-static void *__std_realloc(void *ptr, len_t size) {
+static void *__std_realloc(void *ptr, size_t size) {
     if (ptr == NULL) {
         return malloc(size);
     } else {
@@ -407,7 +407,7 @@ static void *__std_realloc(void *ptr, len_t size) {
     }
 }
 
-static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void *new_alloc, len_t new_size, bool zero_new_mem) {
+static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void *new_alloc, size_t new_size, bool zero_new_mem) {
     // find new alloc whether it's the same or a new addr
     mem_alloc_t *alloc = new_alloc;
 
@@ -428,9 +428,13 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
                 hash_alloc->ptr, hash_alloc->size, hash_alloc->time, alloc_ptr);
         }
 
-        len_t diff = new_size - alloc->size;
+        long diff = new_size - alloc->size;
         ticks_t new_time = get_ticks();
-        __alloc_stats_add(__unlock_stats(allocator), diff, 0);
+        if (diff > 0) {
+            __alloc_stats_add(__unlock_stats(allocator), diff, 0);
+        } else {
+            __alloc_stats_add(__unlock_stats(allocator), 0, -diff);
+        }
 
         if (alloc_ptr == new_alloc) {
             // addr stayed the same, update existing alloc
@@ -440,7 +444,7 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
 #endif
 
             if (zero_new_mem) {
-                len_t diff = new_size - alloc->size;
+                size_t diff = new_size - alloc->size;
                 if (diff > 0) {
                     memset(alloc_ptr + alloc->size, 0, diff);
 #if MEMLOG_VERBOSE
@@ -473,9 +477,9 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
             // re-use same alloc because it should now be located at the beginning of
             // the new memory block, just update and re-insert it into table
             if (zero_new_mem) {
-                len_t diff = new_size - alloc->size;
+                size_t diff = new_size - alloc->size;
                 if (diff > 0) {
-                    memset(new_alloc + alloc->size, 0, diff);
+                    memset(new_usr_ptr + alloc->size, 0, diff);
                 }
 #if MEMLOG_VERBOSE
                 info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
@@ -514,7 +518,7 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
     }
 }
 
-void *__os_realloc(const allocator_t *allocator, void *usr_ptr, len_t size, bool zero_new_mem) {
+void *__os_realloc(const allocator_t *allocator, void *usr_ptr, size_t size, bool zero_new_mem) {
     if (usr_ptr == NULL) {
         return talloc(size);
     } else {
@@ -522,7 +526,7 @@ void *__os_realloc(const allocator_t *allocator, void *usr_ptr, len_t size, bool
         // alloc data is stored before the ptr
         void *alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
         void *new_alloc = realloc(alloc_ptr, size + sizeof(mem_alloc_t));
-        alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
+        // alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
 
         if (new_alloc != NULL) {
             __replace_alloc(allocator, alloc_ptr, new_alloc, size, zero_new_mem);
@@ -537,15 +541,15 @@ void *__os_realloc(const allocator_t *allocator, void *usr_ptr, len_t size, bool
     }
 }
 
-static void *__os_realloc0(void *ptr, len_t new_size) {
+static void *__os_realloc0(void *ptr, size_t new_size) {
     return __os_realloc(&alloc_os, ptr, new_size, true);
 }
 
-void *trealloc(void *obj, len_t size) {
+void *trealloc(void *obj, size_t size) {
     return __os_realloc(&alloc_os, obj, size, false);
 }
 
-bool try_realloc(void **obj, len_t size) {
+bool try_realloc(void **obj, size_t size) {
     void *result = trealloc(*obj, size);
     if (result != NULL) {
         *obj = result;
@@ -563,7 +567,7 @@ static char *tstrdup(const char *src) {
     if (src == NULL) {
         return NULL;
     }
-    len_t len = strlen(src);
+    size_t len = strlen(src);
     if (len == 0 || src[0] == '\0') {
         return NULL;
     }
@@ -573,11 +577,11 @@ static char *tstrdup(const char *src) {
     return result;
 }
 
-static char *tstrndup(const char *src, len_t size) {
+static char *tstrndup(const char *src, size_t size) {
     if (src == NULL) {
         return NULL;
     }
-    len_t len = strnlen(src, size);
+    size_t len = strnlen(src, size);
     if (len == 0 || src[0] == '\0') {
         return NULL;
     }
@@ -597,7 +601,7 @@ void allocator_update_frame(const allocator_t *allocator, frame_t frame) {
 #if CFG_USR_PRINT_FRAME_ALLOCS
     alloc_stats_t *stats = __unlock_stats(allocator);
     if (allocator->stats->last_frame.available > 0) {
-        len_t available = __alloc_stats_available(stats);
+        size_t available = __alloc_stats_available(stats);
         int diff = allocator->stats->last_frame.available - available;
 
         if (diff > 0) {
@@ -613,11 +617,11 @@ void allocator_update_frame(const allocator_t *allocator, frame_t frame) {
 #endif
 }
 
-len_t allocator_available(const allocator_t *allocator) {
+size_t allocator_available(const allocator_t *allocator) {
     return __alloc_stats_available(__unlock_stats(allocator));
 }
 
-len_t mem_available() {
+size_t mem_available() {
     // TODO: aggregate all allocators
     return __INIT_FREE - (__STATIC_MEM_ALLOCD + alloc_os.stats->total.allocd + alloc_std.stats->total.allocd);
 }
@@ -629,7 +633,7 @@ void mem_update_frame(frame_t frame) {
 
 
 //======== COPY ========//
-static void *__os_memcpy(void *dst, const void *src, len_t len) {
+static void *__os_memcpy(void *dst, const void *src, size_t len) {
     // TODO: anything to do here for tracking?
     // what if we are overwriting an existing mem_alloc?
     return memcpy(dst, src, len);
@@ -699,7 +703,7 @@ void mem_set_def_allocator(const allocator_t *allocator) {
 
 static void __alloc_stats_init(alloc_stats_t *stats) {
     // TODO: not sure why the __INIT_FREE macro above is not working...
-    len_t init_free = __INIT_FREE;
+    size_t init_free = __INIT_FREE;
 
     stats->total.alloc_count = 0;
     stats->total.free_count = 0;
@@ -738,7 +742,7 @@ static void __alloc_stats_update_frame(alloc_stats_t *stats) {
     stats->frame.available = stats->total.available;
 }
 
-static void __alloc_stats_add(alloc_stats_t *stats, len_t allocd, len_t freed) {
+static void __alloc_stats_add(alloc_stats_t *stats, size_t allocd, size_t freed) {
     if (allocd > stats->total.available) {
         __mem_error(CODE_ALLOC_FAIL, "!! allocd %i > available %i", allocd, stats->total.available);
     }

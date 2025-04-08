@@ -20,7 +20,6 @@ static void __uart1_irq_rx_handler();
 
 
 #define UART_STREAM_BUF_SIZE 256
-#define UART_DEF_TIMEOUT_MS 2000
 
 // TODO: pre-alloc these? or use a ring buffer?
 // byte_t __uart0_read_buf[UART_STREAM_BUF_SIZE] = {0};
@@ -72,7 +71,106 @@ uart_t *uart0_inst = NULL;
 uart_t *uart1_inst = NULL;
 stopwatch_timer_t tx_timer = {0};
 stopwatch_timer_t rx_timer = {0};
+// all instances can share this config since they pass in the instance number
+static uart_activate_config_t __activate_config;
 
+
+
+// static code_t __uart_stream_seek(stream_t *stream, stream_channel_t channel, len_t pos, void **pout) {
+//     if_try(__uart_stream_set_pos(stream, channel, pos)) {
+//         ring_buffer_t *rbuf = (channel == STREAM_CHANNEL_INPUT) ? self->stream.input : self->stream.output;
+//         if ((stream->cfg.polarity == STREAM_POLARITY_RX_READ_TX_WRITE && channel == STREAM_CHANNEL_INPUT) ||
+//             (stream->cfg.polarity == STREAM_POLARITY_TX_READ_RX_WRITE && channel == STREAM_CHANNEL_OUTPUT)) {
+//             *pout = rbuf->writer.data->buf + rbuf->writer.pos;
+//         } else {
+//             *pout = rbuf->reader.data->buf + rbuf->reader.pos;
+//         }
+
+//         return CODE_SUCCESS;
+//     } else {
+//         return CODE_INVALID_ARGS;
+//     }
+// }
+
+// len_t __uart_stream_get_len(struct __stream *stream, stream_channel_t channel) {
+//     uart_t *self = stream->impl;
+    
+//     if (self->config.use_rbufs) {
+//         ring_buffer_t *rbuf = (channel == STREAM_CHANNEL_INPUT) ? self->stream.input : self->stream.output;
+//         if ((stream->cfg.polarity == STREAM_POLARITY_RX_READ_TX_WRITE && channel == STREAM_CHANNEL_INPUT) ||
+//             (stream->cfg.polarity == STREAM_POLARITY_TX_READ_RX_WRITE && channel == STREAM_CHANNEL_OUTPUT)) {
+//             return rbuf->writer.len;
+//         } else {
+//             return rbuf->reader.len;
+//         }
+//     } else {
+//         return CODE_UNSUPPORTED;
+//     }
+
+//     return CODE_SUCCESS;
+// }
+
+// index_t __uart_stream_get_pos(struct __stream *stream, stream_channel_t channel) {
+//     uart_t *self = stream->impl;
+    
+//     if (self->config.use_rbufs) {
+//         ring_buffer_t *rbuf = (channel == STREAM_CHANNEL_INPUT) ? self->stream.input : self->stream.output;
+//         if ((stream->cfg.polarity == STREAM_POLARITY_RX_READ_TX_WRITE && channel == STREAM_CHANNEL_INPUT) ||
+//             (stream->cfg.polarity == STREAM_POLARITY_TX_READ_RX_WRITE && channel == STREAM_CHANNEL_OUTPUT)) {
+//             return rbuf->writer.pos;
+//         } else {
+//             return rbuf->reader.pos;
+//         }
+//     } else {
+//         return CODE_UNSUPPORTED;
+//     }
+
+//     return CODE_SUCCESS;
+// }
+
+// len_t __uart_stream_get_size(struct __stream *stream, stream_channel_t channel) {
+//     uart_t *self = stream->impl;
+    
+//     if (self->config.use_rbufs) {
+//         ring_buffer_t *rbuf = (channel == STREAM_CHANNEL_INPUT) ? self->stream.input : self->stream.output;
+//         if ((stream->cfg.polarity == STREAM_POLARITY_RX_READ_TX_WRITE && channel == STREAM_CHANNEL_INPUT) ||
+//             (stream->cfg.polarity == STREAM_POLARITY_TX_READ_RX_WRITE && channel == STREAM_CHANNEL_OUTPUT)) {
+//             return rbuf->writer.data->size;
+//         } else {
+//             return rbuf->reader.data->size;
+//         }
+//     } else {
+//         return CODE_UNSUPPORTED;
+//     }
+
+//     return CODE_SUCCESS;
+// }
+
+// code_t __uart_stream_set_pos(struct __stream *stream, stream_channel_t channel, len_t pos) {
+//     uart_t *self = stream->impl;
+    
+//     if (self->config.use_rbufs) {
+//         ring_buffer_t *rbuf = (channel == STREAM_CHANNEL_INPUT) ? self->stream.input : self->stream.output;
+//         if ((stream->cfg.polarity == STREAM_POLARITY_RX_READ_TX_WRITE && channel == STREAM_CHANNEL_INPUT) ||
+//             (stream->cfg.polarity == STREAM_POLARITY_TX_READ_RX_WRITE && channel == STREAM_CHANNEL_OUTPUT)) {
+//             rbuf->writer.pos = pos;
+
+//             while (rbuf->writer.pos > rbuf->writer.data->size) {
+//                 rbuf->writer.pos -= rbuf->writer.data->size;
+//             }
+//         } else {
+//             rbuf->reader.pos = pos;
+
+//             while (rbuf->reader.pos > rbuf->reader.data->size) {
+//                 rbuf->reader.pos -= rbuf->reader.data->size;
+//             }
+//         }
+//     } else {
+//         return CODE_UNSUPPORTED;
+//     }
+
+//     return CODE_SUCCESS;
+// }
 
 /*** WRITE/TX FUNCTIONS ****/
 static bool __wait_for_tx(uart_t *self, stream_t *stream) {
@@ -213,7 +311,7 @@ static void __uart_irq_tx_handler(uart_t *uart) {
     //     event_manager_emit(&uart->stream.events, &STREAM_EVENT_TX, &uart->stream, &args);
     // }
 
-    try(uart_trigger_event(uart, UART_EVENT_TX, total, result));
+    try(__activate_config.trigger_event(uart, UART_EVENT_TX, total, result));
 }
 
 
@@ -415,7 +513,7 @@ static void __uart_irq_rx_handler(uart_t *self) {
     //     event_manager_emit(&self->stream.events, &STREAM_EVENT_RX, &self->stream, &args);
     // }
 
-    try(uart_trigger_event(self, UART_EVENT_RX, total, result));
+    try(__activate_config.trigger_event(self, UART_EVENT_RX, total, result));
 }
 
 static void __uart_clear_error_mask(uart_hw_t *hw) {
@@ -491,9 +589,10 @@ static void __uart1_irq_handler() {
     __uart_irq_handler(UART_GET_INST(1));
 }
 
-static void __uart_stream_init(uart_t *self) {
-    stream_init(&self->stream, NULL);
-    self->stream.impl = self;
+
+
+static void __uart_stream_init(uart_t *self, code_t (*base_init)(uart_t *self, bool alloc_buffers)) {
+    base_init(self, false);
 
     if (self->config.use_rbufs) {
         bin_init_t init = {
@@ -509,15 +608,16 @@ static void __uart_stream_init(uart_t *self) {
         self->stream.input = bin_writer_create(bytes_alloc(UART_STREAM_BUF_SIZE)->ibuf, 0, DATABOUNDS_EXPAND);
         self->stream.output = bin_reader_create(bytes_alloc(UART_STREAM_BUF_SIZE)->ibuf, 0, DATABOUNDS_EXPAND);
     }
-    self->stream.can_read = stream_caps_true;
-    self->stream.can_write = stream_caps_true; // set these temporariily to detect the permissions in stream_auto_detect_caps
+
     self->stream.read_byte = __uart_stream_read_byte;
     self->stream.write_byte = __uart_stream_write_byte;
     self->stream.read = __uart_stream_read;
     self->stream.write = __uart_stream_write;
 
-    self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
-    self->stream.cfg.timeout = time_convert(UART_DEF_TIMEOUT_MS, TIME_PREC_MS, TIME_PREC_TICKS);
+    // set these temporariily to detect the permissions in stream_auto_detect_caps
+    self->stream.can_read = stream_caps_true;
+    self->stream.can_write = stream_caps_true; 
+
     stream_auto_detect_caps(&self->stream, false, true);
 
     // then change them back
@@ -546,7 +646,8 @@ code_t hal_uart_init(uart_t *self) {
     return CODE_SUCCESS;
 }
 
-code_t hal_uart_activate(uart_t *self) {
+
+code_t hal_uart_activate(uart_t *self, uart_activate_config_t *config) {
     uart_inst_t *inst = UART_IMPL(self->inst_num);
     
     if (uart_is_enabled(inst)) {
@@ -555,7 +656,9 @@ code_t hal_uart_activate(uart_t *self) {
 
     self->impl = inst;
 
-    __uart_stream_init(self);
+    __activate_config = *config;
+
+    __uart_stream_init(self, config->init_stream);
 
     self->baud_actual = uart_init(inst, self->config.baud);
 

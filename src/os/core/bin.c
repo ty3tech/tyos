@@ -44,7 +44,7 @@ bool datatype_is_tuple(datatype_t datatype) {
 }
 
 bool datatype_is_decimal(datatype_t datatype) {
-    return datatype >= DATATYPE_DECIMAL && datatype < DATATYPE_TIME;
+    return datatype >= DATATYPE_DECIMAL && datatype < DATATYPE_TUPLE;
 }
 
 bool datatype_is_time(datatype_t datatype) {
@@ -60,7 +60,7 @@ bool datatype_is_ptr(datatype_t datatype) {
 }
 
 bool datatype_is_obj(datatype_t datatype) {
-    return datatype >= DATATYPE_OBJECT && datatype < DATATYPE_BUF;
+    return datatype >= DATATYPE_OBJECT && datatype < DATATYPE_CONTAINER;
 }
 
 bool datatype_is_buf(datatype_t datatype) {
@@ -491,7 +491,7 @@ static ibuf_t ibuf_EMPTY = { .buf = NULL, .size = 0 };
 
 
 // __attribute__((malloc, malloc(ibuf_dispose, 1)))
-ibuf_t *ibuf_alloc(size_t len, datatype_t datatype) {
+ibuf_t *ibuf_alloc(len_t len, datatype_t datatype) {
     if (len == 0) {
         // TODO: return null? allow for an empty buffer?
         return NULL;
@@ -649,7 +649,7 @@ static bytes_t BYTES_EMPTY = { .buf = NULL, .size = 0 };
 
 
 // __attribute__((malloc, malloc(bytes_dispose, 1)))
-bytes_t *bytes_alloc(size_t len) {
+bytes_t *bytes_alloc(len_t len) {
     if (len == 0) {
         // return null?
         return NULL;

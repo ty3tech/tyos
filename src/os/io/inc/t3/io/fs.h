@@ -11,7 +11,8 @@
 
 #if OS_CAPS(IO_FS)
 
-typedef void * fs_hnd_t;
+typedef void *fs_hnd_t;
+typedef void *fs_addr_t;
 typedef struct __fs fs_t;
 typedef struct __fs_impl fs_impl_t;
 
@@ -43,7 +44,7 @@ typedef enum {
     FS_ATTR_LINK = 0x40,
 } fs_attrs_t;
 
-typedef struct __fs_hdr {
+typedef struct __fs_desc {
     fs_t *fs;
     const char *path;
     const char *name;
@@ -77,7 +78,7 @@ typedef struct __fs_impl {
 } fs_impl_t;
 
 typedef struct {
-    storage_device_t *storage;
+    storage_partition_t *partition;
     impl_t impl_cfg;
     uint16_t name_max;
     uint16_t file_max;
@@ -86,7 +87,7 @@ typedef struct {
 } fs_config_t;
 
 #define FS_CONFIG_DEFAULT \
-    .storage = NULL, \
+    .partition = NULL, \
     .impl_cfg = NULL, \
     .name_max = 255, \
     .file_max = 255, \
@@ -95,11 +96,13 @@ typedef struct {
 #define FS_CONFIG(...) CONFIG(fs_config_t, FS_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct __fs {
-    storage_device_t *storage;
+    storage_partition_t *partition;
     fs_hnd_t root;
     fs_hnd_t cwd;
     fs_impl_t impl;
     hashtable_t tbl;
+    bool is_mounted;
+    bool is_formatted;
     code_t (*write_protect)(fs_hnd_t range_start, fs_hnd_t range_end, bool protect);
 } fs_t;
 

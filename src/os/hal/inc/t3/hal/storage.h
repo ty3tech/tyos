@@ -2,9 +2,13 @@
 
 
 #include "t3/hal/core.h"
+#include "t3/hal/storage.h"
 
 typedef struct __storage_device storage_device_t;
+typedef struct __storage_partition storage_partition_t;
 typedef struct __storage_interface storage_interface_t;
+
+typedef void *storage_ptr_t;
 
 typedef enum {
     STORAGE_DEVICE_TYPE_FLASH_NAND,
@@ -16,16 +20,33 @@ typedef enum {
 } storage_device_type_t;
 
 typedef enum {
-    STORAGE_ACTION_NOP = 0,
-    STORAGE_ACTION_READ = 1,
-    STORAGE_ACTION_WRITE = 2,
-    STORAGE_ACTION_SEEK = 4,
-    STORAGE_ACTION_ERASE = 8,
-    STORAGE_ACTION_FLUSH = 16,
-    STORAGE_ACTION_SYNC = 32,
-} storage_action_t;
+    STORAGE_SEGMENT_TYPE_DEVICE,
+    STORAGE_SEGMENT_TYPE_BLOCK,
+    STORAGE_SEGMENT_TYPE_SECTOR,
+    STORAGE_SEGMENT_TYPE_PAGE,
+    STORAGE_SEGMENT_TYPE_COUNT,
+} storage_segment_unit_t;
 
 typedef enum {
+    STORAGE_PARTITION_ACTION_NOP = 0,
+    STORAGE_PARTITION_ACTION_READ = 1,
+    STORAGE_PARTITION_ACTION_WRITE = 2,
+    STORAGE_PARTITION_ACTION_ERASE = 4,
+    STORAGE_PARTITION_ACTION_EXECUTE = 8,
+} storage_partition_action_t;
+
+typedef enum {
+    STORAGE_DEVICE_ACTION_NOP = 0,
+    STORAGE_DEVICE_ACTION_SEEK = 1,
+    STORAGE_DEVICE_ACTION_FORMAT = 2,
+    STORAGE_DEVICE_ACTION_PARTITION = 4,
+    STORAGE_DEVICE_ACTION_MOUNT = 8,
+    STORAGE_DEVICE_ACTION_FLUSH = 16,
+    STORAGE_DEVICE_ACTION_SYNC = 32,
+} storage_device_action_t;
+
+typedef enum {
+    STORAGE_INTERFACE_PROTOCOL_UNKNOWN,
     STORAGE_INTERFACE_PROTOCOL_SPI,
     STORAGE_INTERFACE_PROTOCOL_QSPI,
     STORAGE_INTERFACE_PROTOCOL_I2C,
@@ -33,38 +54,83 @@ typedef enum {
     STORAGE_INTERFACE_PROTOCOL_USB,
 } storage_interface_protocol_t;
 
+typedef enum {
+    STORAGE_ADDRESSING_ABSOLUTE,
+    STORAGE_ADDRESSING_RELATIVE,
+} storage_addressing_t;
+
+typedef struct {
+    // TODO: it would be nice to have a pointer to the device here, but takes extra space for every
+    // instance and usually we have a pointer to the device handy
+    // however, it allows for standalone functions to be called without needing to pass the device
+    storage_device_t *device;
+    storage_partition_t *partition;
+    storage_addressing_t addressing;
+    storage_ptr_t ptr;
+} storage_addr_t;
+
+typedef struct {
+    storage_segment_unit_t unit;
+    len_t size;
+} storage_segment_size_t;
+
+typedef struct {
+    storage_device_t *device;
+    storage_partition_t *partition;
+    storage_addressing_t addressing;
+    storage_ptr_t start;
+    storage_ptr_t end;
+} storage_bounds_t;
+
 typedef struct __storage_interface {
     storage_device_t *device;
     impl_t impl;
     storage_interface_protocol_t protocol;
-    len_t (*read)(storage_interface_t *self, ptr_t dst_addr, ptr_t src_addr, len_t len);
-    len_t (*write)(storage_interface_t *self, ptr_t dst_addr, ptr_t src_addr, len_t len);
-    code_t (*erase)(storage_interface_t *self, ptr_t dst_addr, len_t len);
+    vlen_t (*read)(storage_interface_t *self, storage_ptr_t dst_addr, storage_addr_t src_addr, len_t len);
+    vlen_t (*write)(storage_interface_t *self, storage_addr_t dst_addr, storage_ptr_t src_addr, len_t len);
+    vlen_t (*erase)(storage_interface_t *self, storage_addr_t start_addr, len_t len);
     code_t (*sync)(storage_interface_t *self);
     void (*dispose)(storage_interface_t *self);
 } storage_interface_t;
 
+
 // TODO: we're using storage_block to basically represent a partition...
-typedef struct {
+typedef struct __storage_partition {
     const char *name;
+    slen_t index;
     storage_device_t *device;
-    ptr_t start_addr;
+    // TODO: should partition addressing be relative to the device or absolute? relative to device
+    // feels more natural, but absolute is easier to work with.
+    // or we could include a relative and absolute address?
+    storage_bounds_t bounds;
+    storage_addr_t start_addr;
     size_t size;
+    storage_partition_action_t permissions;
 } storage_partition_t;
 
 typedef struct __storage_device {
+    const char *name;
+    id64_t id;
     impl_t impl;
-    id32_t id;
-    storage_action_t available_actions;
-    storage_interface_t interface;
+    storage_ptr_t base_addr;
+    storage_bounds_t bounds;
+    storage_device_action_t permissions;
+    storage_interface_t *interface;
     storage_device_type_t device_type;
     slen_t partition_count;
     storage_partition_t *partitions;
-    mlen_t block_count;
-    len_t block_size; // TODO: can block sizes vary on a single device? 
-    mlen_t sector_size;
-    mlen_t page_size;
-    slen_t word_size;
+    // smallest erasable unit of the device
+    storage_segment_unit_t primary_segment_unit;
+    storage_segment_size_t segment_sizes[STORAGE_SEGMENT_TYPE_COUNT];
+    // number of 'blocks' in the device
+    mlen_t primary_segment_count;
+    // mlen_t block_count;
+    // // largest erasable unit of the device
+    // len_t block_size; // TODO: can block sizes vary on a single device?
+    // // smallest erasable unit of the device
+    // mlen_t sector_size;
+    // // largest programmable unit of the device
+    // mlen_t page_size;
 } storage_device_t;
 
 

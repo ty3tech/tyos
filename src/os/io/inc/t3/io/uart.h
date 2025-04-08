@@ -5,11 +5,19 @@
 
 #if HAL_CAPS(UART)
 
+#ifndef UART_DEF_TIMEOUT_MS
+#define UART_DEF_TIMEOUT_MS 2000
+#endif
+#ifndef UART_STREAM_BUF_SIZE
+#define UART_STREAM_BUF_SIZE 256
+#endif
+
+
+
 void uart_reset(uart_t *self, inst_num_t inst_num);
 code_t uart_init_inst(uart_t *self, inst_num_t inst_num);
 // activates the UART instance for use if it is initialized, and not already active
 code_t uart_activate(uart_t *self, io_pin_t *tx, io_pin_t *rx, uart_config_t *cfg);
-code_t uart_trigger_event(uart_t *self, uart_event_t event, len_t total_bytes, code_t result);
 void uart_def_config(uart_config_t *config, inst_num_t inst_num);
 void uart_configure(uart_t *self);
 bool uart_can_read(uart_t *self);

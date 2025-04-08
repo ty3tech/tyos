@@ -187,16 +187,32 @@ typedef int(*ex_handler_t)(jmp_t jmp);
 // ******** PRIMITIVES ********
 
 // index_t represents a 0-based index into a collection or array. any negative value is considered an error code.
-typedef long index_t;
-// vlen_t represents a 0-based length or size of a collection or array. any negative value is considered an error code.
-typedef long vlen_t;
-typedef unsigned long llen_t;
-typedef unsigned int len_t;
-typedef unsigned short mlen_t;
-typedef unsigned char slen_t;
+typedef int64_t index_t;
+typedef int32_t mindex_t;
+typedef int16_t sindex_t;
 
+typedef int64_t offset_t;
+typedef int32_t moffset_t;
+typedef int16_t soffset_t;
+// vlen_t represents a 0-based length or size of a collection or array. any negative value is considered an error code.
+typedef int64_t vlen_t;
+typedef uint64_t llen_t;
+typedef uint32_t len_t;
+typedef uint16_t mlen_t;
+typedef uint8_t slen_t;
+
+typedef int64_t comparison_t;
+typedef int32_t mcomparison_t;
+typedef int16_t scomparison_t;
+
+#define INDEX_VALID 0
 #define INDEX_INVALID -1
 #define INDEX_NOT_FOUND -2
+
+#define COMPARISON_EQUAL 0
+#define COMPARISON_INVALID ((comparison_t)INT64_MIN)
+#define MCOMPARISON_INVALID ((mcomparison_t)INT32_MIN)
+#define SCOMPARISON_INVALID ((scomparison_t)INT16_MIN)
 
 typedef unsigned char byte_t;
 typedef void* impl_t;

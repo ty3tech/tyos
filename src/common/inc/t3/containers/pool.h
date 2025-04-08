@@ -47,6 +47,7 @@ typedef struct {
 extern code_t pool_init(pool_t *self, pool_config_t *args);
 extern void pool_reset(pool_t *self);
 extern void *pool_take(pool_t *self);
+extern bool pool_try_return(pool_t *self, void *value);
 extern bool pool_return(pool_t *self, void *value);
 int pool_prealloc_all(pool_t *self, len_t item_size);
 int pool_prealloc(pool_t *self, len_t item_size, len_t item_count); 
@@ -80,6 +81,9 @@ _type##_t *_name##_pool_take(pool_t *self) { \
 } \
 bool _name##_pool_return(pool_t *self, _type##_t *value) { \
     return pool_return(self, value); \
+} \
+bool _name##_pool_try_return(pool_t *self, _type##_t *value) { \
+    return pool_try_return(self, value); \
 } \
 int _name##_pool_prealloc_all(pool_t *self) { \
     return pool_prealloc_all(self, sizeof(_type##_t)); \

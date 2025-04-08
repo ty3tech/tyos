@@ -8,6 +8,7 @@
 
 #if OS_CAPS(IO_STORAGE)
 
+
 typedef enum {
     STORAGE_FILE_TYPE_BINARY,
     STORAGE_FILE_TYPE_TEXT,
@@ -15,6 +16,18 @@ typedef enum {
     STORAGE_FILE_TYPE_LINK,
 } storage_file_type_t;
 
+
+
+
+
+// TODO: need a name that represents a block of storage but doesn't comflict with standard
+// storage terminology like block, sector, page, etc.
+typedef struct {
+    storage_device_t *device;
+    storage_addressing_t addressing;
+    storage_ptr_t start;
+    len_t len;
+} storage_segment_t;
 
 typedef struct {
     storage_file_type_t file_type;
@@ -30,29 +43,126 @@ typedef struct {
 
 typedef struct {
     stream_t base;
+    storage_addressing_t addressing;
+    storage_partition_t *partition;
     storage_device_t *device;
-    ptr_t current_addr;
-    len_t stream_len;
+    storage_addr_t current_addr;
+    storage_bounds_t bounds;
+    // len_t stream_len;
 } storage_stream_t;
 
+typedef enum {
+    STORAGE_OP_STATUS_NONE,
+    STORAGE_OP_STATUS_PENDING,
+    STORAGE_OP_STATUS_IN_PROGRESS,
+    STORAGE_OP_STATUS_COMPLETE,
+} storage_op_status_t;
 
-code_t storage_partition_init(storage_partition_t *self, const char *name, ptr_t block_start, size_t block_size, storage_device_t *device);
-len_t storage_partition_read(storage_partition_t *self, ptr_t dst_addr, len_t block_offset, len_t read_len);
-len_t storage_partition_read_from(storage_partition_t *self, ptr_t dst_addr, ptr_t src_addr, len_t read_len);
-len_t storage_partition_write(storage_partition_t *self, len_t block_offset, ptr_t src_addr, len_t write_len);
-len_t storage_partition_write_at(storage_partition_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len);
-len_t storage_partition_write_pattern(storage_partition_t *self, len_t block_offset, ptr_t src_addr, len_t write_len, len_t pattern_len);
-len_t storage_partition_write_pattern_at(storage_partition_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len);
-len_t storage_partition_set(storage_partition_t *self, ptr_t dst_addr, len_t write_len, char c);
-len_t storage_partition_erase(storage_partition_t *self);
+typedef struct {
+    storage_device_t *device;
+    storage_partition_t *partition;
+    storage_partition_action_t partition_action;
+    storage_device_action_t device_action;
+    storage_addr_t src_addr;
+    storage_addr_t dest_addr;
+    len_t offset;
+    len_t len;
+    storage_op_status_t status;
+    code_t code;
+    void *result;
+} storage_op_t;
 
-code_t storage_device_init(storage_device_t *self, storage_device_type_t device_type, storage_partition_t *partitions, slen_t partition_count,
-    mlen_t block_count, len_t block_size, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions);
-void *storage_device_get_start_addr(storage_device_t *self);
+
+extern const storage_addr_t STORAGE_ADDR_NULL;
+extern const storage_bounds_t STORAGE_BOUNDS_NULL;
+
+#define STORAGE_ADDR_START() ((storage_addr_t){ .addressing = STORAGE_ADDRESSING_RELATIVE, .ptr = (ptr_t)0x00 })
+#define STORAGE_PTR_NULL ((storage_ptr_t)0x00)
+
+
+storage_addr_t storage_addr(storage_device_t *device, storage_partition_t *partition, storage_addressing_t addressing, storage_ptr_t ptr);
+storage_addr_t storage_addr_rel(storage_device_t *device, storage_partition_t *partition, storage_ptr_t ptr);
+storage_addr_t storage_addr_abs(storage_device_t *device, storage_partition_t *partition, storage_ptr_t ptr);
+storage_addr_t storage_partition_addr(storage_partition_t *partition, storage_addressing_t addressing, storage_ptr_t ptr);
+storage_addr_t storage_partition_addr_rel(storage_partition_t *partition, storage_ptr_t ptr);
+storage_addr_t storage_partition_addr_abs(storage_partition_t *partition, storage_ptr_t ptr);
+storage_addr_t storage_device_addr(storage_device_t *device, storage_addressing_t addressing, storage_ptr_t ptr);
+storage_addr_t storage_device_addr_rel(storage_device_t *device, storage_ptr_t ptr);
+storage_addr_t storage_device_addr_abs(storage_device_t *device, storage_ptr_t ptr);
+storage_addr_t storage_addr_offset(storage_addr_t *addr, len_t offset);
+storage_ptr_t storage_addr_to(storage_addr_t *addr, storage_addressing_t addressing);
+storage_ptr_t storage_addr_to_abs(storage_addr_t *addr);
+storage_ptr_t storage_addr_to_rel(storage_addr_t *addr);
+comparison_t storage_addr_compare(storage_addr_t *addr1, storage_addr_t *addr2);
+
+code_t storage_bounds_init(storage_bounds_t *self, storage_device_t *device, storage_partition_t *partition, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end);
+code_t storage_device_bounds_init(storage_bounds_t *self, storage_device_t *device, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end);
+code_t storage_partition_bounds_init(storage_bounds_t *self, storage_partition_t *partition, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end);
+storage_bounds_t storage_bounds(storage_device_t *device, storage_partition_t *partition, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end);
+storage_bounds_t storage_device_bounds(storage_device_t *device, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end);
+storage_bounds_t storage_partition_bounds(storage_partition_t *partition, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end);
+bool storage_bounds_contains_addr(storage_bounds_t *self, storage_addr_t addr);
+bool storage_bounds_contains(storage_bounds_t *self, storage_bounds_t *other);
+storage_addr_t storage_bounds_start_addr(storage_bounds_t *self);
+storage_addr_t storage_bounds_end_addr(storage_bounds_t *self);
+index_t storage_bounds_get_offset_at(storage_bounds_t *self, storage_addr_t *addr);
+storage_addr_t storage_bounds_get_addr_at(storage_bounds_t *self, storage_ptr_t rel_addr);
+storage_addr_t storage_bounds_get_addr_from(storage_bounds_t *self, len_t offset);
+bool storage_bounds_overlap(storage_bounds_t *self, storage_bounds_t *other);
+len_t storage_bounds_get_len(storage_bounds_t *self);
+code_t storage_bounds_validate(storage_bounds_t *self, bool allow_cross_partition);
+
+void storage_op_reset(storage_op_t *self);
+code_t storage_op_validate(storage_op_t *self);
+code_t storage_op_init(storage_device_t *device, storage_op_t *self, storage_partition_action_t partition_action, 
+    storage_device_action_t device_action, storage_addr_t src_addr, storage_addr_t dest_addr, 
+    len_t offset, len_t len);
+
+code_t storage_partition_init(storage_partition_t *self, const char *name, slen_t index, 
+    storage_ptr_t base_addr, size_t partition_size, storage_device_t *device, storage_partition_action_t permissions);
+mlen_t storage_partition_get_count(storage_partition_t *self, storage_segment_unit_t segment_unit);
+index_t storage_partition_get_index(storage_partition_t *self, storage_segment_unit_t segment_unit, ptr_t addr);
+code_t storage_partition_validate_addr(storage_partition_t *self, storage_addr_t *addr, uint32_t offset, len_t len);
+storage_addr_t storage_partition_get_addr(storage_partition_t *self, storage_addressing_t out_addressing, 
+    storage_addr_t in_addr);
+ptr_t storage_partition_get_rel_addr(storage_partition_t *self, storage_ptr_t abs_addr);
+ptr_t storage_partition_get_abs_addr(storage_partition_t *self, storage_ptr_t rel_addr);
+mlen_t storage_partition_get_count(storage_partition_t *self, storage_segment_unit_t segment_unit);
+index_t storage_partition_get_index(storage_partition_t *self, storage_segment_unit_t segment_unit, 
+    ptr_t addr);
+storage_addr_t storage_partition_find_addr(storage_partition_t *self, storage_ptr_t addr);
+vlen_t storage_partition_read(storage_partition_t *self, ptr_t dst_addr, len_t offset, len_t len);
+vlen_t storage_partition_read_from(storage_partition_t *self, ptr_t dst_addr, storage_addr_t src_addr, len_t read_len);
+vlen_t storage_partition_write(storage_partition_t *self, len_t offset, ptr_t src_addr, len_t len);
+vlen_t storage_partition_write_at(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t len);
+vlen_t storage_partition_write_pattern(storage_partition_t *self, len_t offset, ptr_t src_addr, len_t write_len, len_t pattern_len);
+vlen_t storage_partition_write_pattern_at(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len);
+vlen_t storage_partition_set(storage_partition_t *self, storage_addr_t dst_addr, len_t write_len, char c);
+vlen_t storage_partition_erase(storage_partition_t *self, storage_addr_t start, len_t len);
+
+code_t storage_device_init(storage_device_t *self, const char *name, uint64_t id, storage_ptr_t base_addr, storage_interface_t *iface, storage_device_type_t device_type, 
+    storage_partition_t *partitions, slen_t partition_count, storage_segment_size_t segment_sizes[STORAGE_SEGMENT_TYPE_COUNT], 
+    storage_segment_unit_t primary_segment_unit, storage_device_action_t permissions);
+bool storage_device_is_flash(storage_device_t *self);
+code_t storage_device_validate_addr(storage_device_t *device, storage_addr_t *addr);
+storage_ptr_t storage_device_get_rel_addr(storage_device_t *self, storage_ptr_t abs_addr);
+storage_ptr_t storage_device_get_abs_addr(storage_device_t *self, storage_ptr_t rel_addr);
+index_t storage_device_get_offset_at(storage_device_t *self, storage_addr_t *addr);
+storage_addr_t storage_device_get_addr(storage_device_t *self, storage_addressing_t out_addressing, storage_addr_t in_addr);
+storage_ptr_t storage_device_get_start_addr(storage_device_t *self);
 len_t storage_device_get_size(storage_device_t *self);
-code_t storage_device_get_block(storage_device_t *self, ptr_t block_addr, len_t block_offset, storage_partition_t **out_block);
-code_t storage_device_get_block_at(storage_device_t *self, ptr_t addr, storage_partition_t **out_block);
-code_t storage_device_get_block_from(storage_device_t *self, len_t offset, storage_partition_t **out_block, ptr_t *out_block_addr);
+code_t storage_device_get_partition(storage_device_t *self, storage_addr_t addr, len_t offset, 
+    storage_partition_t **out_partition);
+code_t storage_device_get_partition_from(storage_device_t *self, len_t offset, storage_partition_t **out_partition, storage_addr_t *out_partition_addr);
+code_t storage_device_get_partition_at(storage_device_t *self, storage_addr_t addr, 
+    storage_partition_t **out_partition);
+
 
     
 #endif

@@ -28,6 +28,15 @@ static int container_init_values(container_t *self, container_item_init_t *item_
 static int container_prealloc_values(container_t *self, bool overwrite_existing);
 static int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
 
+static code_t __null_get_iterator(container_t *self, iterator_t *itr, iterator_dir_t dir) {
+    return error(CODE_UNSUPPORTED, "container.get_iterator: not implemented for container type %s", 
+        __container_types[self->container_type]);
+}
+
+static code_t __null_remove_item(container_t *self, void *item) {
+    return error(CODE_UNSUPPORTED, "container.remove_item: not implemented for container type %s", 
+        __container_types[self->container_type]);
+}
 
 int container_init(container_t *self, container_config_t *config) {
     if (config == NULL) {
@@ -61,8 +70,8 @@ int container_init(container_t *self, container_config_t *config) {
     idgen_init(&self->idgen, 1);
     self->mem = config->mem == NULL ? mem : config->mem;
     set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, config->auto_expand);
-    self->get_iterator = config->get_iterator;
-    self->remove_item = config->remove_item;
+    self->get_iterator = config->get_iterator ? config->get_iterator : __null_get_iterator;
+    self->remove_item = config->remove_item ? config->remove_item : __null_remove_item;
 
     if (config->log_config != NULL) {
         // TODO: use container type name for tag?
@@ -398,8 +407,21 @@ len_t container_remove_all(container_t *self, linq_predicate_t predicate, void *
     return removed;
 }
 
+code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_dir_t dir) {
+    if (self->get_iterator != NULL) {
+        return self->get_iterator(self, itr, dir);
+    } else {
+        return error(CODE_UNIMPLEMENTED, "container of type %i does not implement get_iterator", self->container_type);
+    }
+}
 
-
+code_t container_remove_item(container_t *self, void *item) {
+    if (self->remove_item != NULL) {
+        return self->remove_item(self, item);
+    } else {
+        return error(CODE_UNIMPLEMENTED, "container of type %i does not implement remove_item", self->container_type);
+    }
+}
 
 //******** ITERATORS/ENUMERATORS ********//
 

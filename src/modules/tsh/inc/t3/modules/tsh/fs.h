@@ -7,16 +7,16 @@
 
 typedef struct {
     cli_cmd_t *cmd;
-    index_t storage_device_index;
-    const char *partition_name;
-    index_t partition_index;
+    sindex_t storage_device_index;
+    sindex_t partition_index;
     fs_impl_type_t fs_type;
     bool force;
 } fs_cmd_format_t;
 
 typedef struct {
     cli_cmd_t *cmd;
-    index_t storage_device_index;
+    sindex_t storage_device_index;
+    sindex_t partition_index;
     fs_impl_type_t fs_type;
 } fs_cmd_mount_t;
 
@@ -31,6 +31,9 @@ typedef struct {
 extern fs_t file_systems[BOARD_STORAGE_DEVICE_COUNT];
 extern const cli_cmd_info_t fs_format_cmd_info;
 extern const cli_cmd_info_t fs_mount_cmd_info;
+
+
+code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_index, fs_config_t *fs_cfg, fs_t **out_fs);
 
 
 __decl_initializer__(tsh_fs);

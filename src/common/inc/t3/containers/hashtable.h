@@ -90,8 +90,6 @@ typedef struct __hashtable {
     hashtable_entry_t* entries;  // hash slots
     size_t capacity;    // size of _entries array
     size_t length;      // number of items in hash table
-    void **keys_cache;
-    void **values_cache;
 } hashtable_t;
 
 

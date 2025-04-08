@@ -33,6 +33,14 @@ typedef enum {
     STREAM_BEHAVIOR_ALL_OR_NOTHING,
 } stream_behavior_t;
 
+typedef enum {
+    STREAM_TYPE_UNKNOWN,
+    STREAM_TYPE_UART,
+    STREAM_TYPE_SPI,
+    STREAM_TYPE_I2C,
+    STREAM_TYPE_OTHER,
+} stream_type_t;
+
 extern id32_t STREAM_EVENT_READ;
 extern id32_t STREAM_EVENT_WRITE;
 extern id32_t STREAM_EVENT_TX;
@@ -73,6 +81,7 @@ typedef struct {
     ticks_t timeout; // TODO: separate rx/tx timeouts?
     stream_caps_t caps;
     flags8_t flags;
+    stream_type_t stream_type;
     stream_behavior_t read_behavior;
     stream_behavior_t write_behavior;
     bool resizeable;
@@ -80,6 +89,7 @@ typedef struct {
     data_direction_t read_direction;
     data_direction_t write_direction;
     stream_polarity_t polarity;
+    ptr_t owner;
 } stream_config_t;
 
 #define STREAM_CONFIG_DEFAULTS \
@@ -92,7 +102,8 @@ typedef struct {
     .auto_expand = false, \
     .read_direction = DATA_DIRECTION_FORWARD, \
     .write_direction = DATA_DIRECTION_FORWARD, \
-    .polarity = STREAM_POLARITY_RX_READ_TX_WRITE
+    .polarity = STREAM_POLARITY_RX_READ_TX_WRITE, \
+    .owner = NULL
 #define STREAM_CONFIG(...) CONFIG(stream_config_t, STREAM_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
 
 // void stream_config_init(stream_config_t *cfg) {

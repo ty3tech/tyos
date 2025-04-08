@@ -5,6 +5,8 @@ t3_add_hal_reqs(
 )
 
 t3_add_os_reqs(
+    CORE_MATH
+    
     IO_BOARD
     IO_FS
     IO_LITTLEFS

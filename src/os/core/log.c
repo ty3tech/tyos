@@ -234,16 +234,16 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
         pbuf += INDENT_SIZE;
     }
 
-    if (tag == NULL) {
-        tag = log_get_severity_tag(severity);
-        len_t tag_len = strnlen(tag, 16);
-        sprintf(buf + pbuf, "%s ", tag);
-        pbuf += tag_len + 1;
-    } else {
-        len_t tag_len = strnlen(tag, 16);
-        sprintf(buf + pbuf, "[%s] ", tag);
-        pbuf += tag_len + 3;
-    }
+    // if (tag == NULL) {
+    //     tag = log_get_severity_tag(severity);
+    //     len_t tag_len = strnlen(tag, 16);
+    //     sprintf(buf + pbuf, "%s ", tag);
+    //     pbuf += tag_len + 1;
+    // } else {
+    //     len_t tag_len = strnlen(tag, 16);
+    //     sprintf(buf + pbuf, "[%s] ", tag);
+    //     pbuf += tag_len + 3;
+    // }
 
     
     // printf("[%s] %s\r\n", tag, log->write_buffer);
@@ -573,7 +573,7 @@ static void __log_write_end(ilog_writer_t *log, log_config_t *config, stream_t *
 // #pragma GCC push_options
 // #pragma GCC optimize ("O0")
 volatile static bool __log_should_write(ilog_writer_t **log, log_config_t **config, log_severity_t severity) {
-    if (!__is_initialized) {
+    if (!__is_initialized__(logging)) {
         return false;
     }
 

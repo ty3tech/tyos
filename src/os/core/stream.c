@@ -182,6 +182,7 @@ __attribute__((weak)) void stream_init(stream_t *self, stream_config_t *cfg) {
     } else {
         stream_config_init(&self->cfg);
     }
+    self->owner = cfg->owner;
     self->input = NULL;
     self->output = NULL;
     self->can_read = __stream_can_read;

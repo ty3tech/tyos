@@ -54,11 +54,21 @@ void fs_impl_init(fs_impl_t *self, fs_t *fs) {
 code_t fs_init(fs_t *self, fs_config_t *config) {
     validate(self != NULL);
     validate(config != NULL);
-    validate(config->storage != NULL);
+    validate(config->partition != NULL);
 
-    self->storage = config->storage;
+    self->is_mounted = false;
+    self->is_formatted = false;
+    self->partition = config->partition;
     self->write_protect = NULL;
-    self->root = storage_device_get_start_addr(self->storage);
+    self->root = self->partition->start_addr.ptr;
+    if (self->impl.fs != self) {
+        if (self->impl.fs == NULL) {
+            self->impl.fs = self;
+        } else {
+            warn("fs_init: fs->impl.fs is not NULL (%x), setting it to self", self->impl.fs);
+            self->impl.fs = self;
+        }
+    }
     self->cwd = NULL;
     fs_impl_init(&self->impl, self);
     hashtable_config_t hash_cfg = HASHTABLE_CONFIG();
@@ -83,15 +93,20 @@ code_t fs_mount(fs_t *fs) {
 
     code_t result = fs->impl.mount(&fs->impl);
     if (result == CODE_SUCCESS) {
+        fs->is_mounted = true;
         fs->cwd = fs->root;
         return CODE_SUCCESS;
     } else {
+        fs->is_mounted = false;
         return error(result, "fs_mount: failed to mount filesystem");
     }
 }
 
 code_t fs_unmount(fs_t *fs) {
     validate(fs != NULL);
+    validate(fs->is_mounted == true);
+    validate(fs->impl.unmount != NULL);
+
     code_t result = fs->impl.unmount(&fs->impl);
     if (result == CODE_SUCCESS) {
         iterator_t itr;
@@ -114,7 +129,7 @@ code_t fs_unmount(fs_t *fs) {
 fs_desc_t *fs_get_root_dir(fs_t *fs) {
     if_not_validate_seq(
         fs != NULL,
-        fs->storage != NULL,
+        fs->partition != NULL,
         fs->impl.impl != NULL) {
         error(CODE_NULL_REF, "fs_get_root_dir: fs is not initialized");
         return NULL;   
@@ -347,11 +362,10 @@ code_t fs_mkdir(fs_t *fs, const char *path, bool recursive) {
 
 void fs_dispose(fs_t *fs) {
     if (fs != NULL) {
-        if (fs->storage != NULL) {
+        if (fs->partition != NULL) {
             // TODO: any cleanup needed here?
             // storage_device_put_block(fs->storage, fs->root);
         }
-        fs->storage = NULL;
 
         if (fs->impl.dispose != NULL) {
             fs->impl.dispose(&fs->impl);
@@ -361,7 +375,7 @@ void fs_dispose(fs_t *fs) {
         
         hashtable_clear(&fs->tbl, true);
         hashtable_dispose(&fs->tbl);
-        fs->storage = NULL;
+        fs->partition = NULL;
         fs->root = NULL;
         fs->cwd = NULL;
         fs->write_protect = NULL;
@@ -372,6 +386,8 @@ void fs_dispose(fs_t *fs) {
 
 
 #if OS_CAPS(IO_LITTLEFS)
+
+#define LFS_STORAGE_ADDRESSING STORAGE_ADDRESSING_RELATIVE
 
 static code_t __translate_lfs_code(int lfs_code) {
     // enum lfs_error {
@@ -398,6 +414,8 @@ static code_t __translate_lfs_code(int lfs_code) {
             return CODE_SUCCESS;
         case LFS_ERR_CORRUPT:
             return CODE_CORRUPT;
+        case LFS_ERR_IO:
+            return CODE_IO_ERROR;
         default:
             return CODE_ERROR;
     }
@@ -433,60 +451,73 @@ static int __translate_os_code(code_t os_code) {
     }
 }
 
-static int __lfs_read(const struct lfs_config *cfg, lfs_block_t block_addr,
+static int __lfs_read(const struct lfs_config *cfg, lfs_block_t block_index,
     lfs_off_t block_offset, void *buffer, lfs_size_t size) {
     fs_t *fs = (fs_t *)cfg->context;
     if (fs == NULL) {
         return __translate_os_code(error(CODE_NULL_REF, "__lfs_read: fs is NULL"));
     }
     
-    storage_partition_t *block;
-    if_not_try(storage_device_get_block(fs->storage, (ptr_t)block_addr, block_offset, &block)) {
-        return __translate_os_code(_os_code);
+    storage_ptr_t block_addr = (storage_ptr_t)((block_index * fs->partition->device->segment_sizes[fs->partition->device->primary_segment_unit].size) + block_offset);
+    storage_addr_t addr = storage_partition_addr(fs->partition, LFS_STORAGE_ADDRESSING, (storage_ptr_t)block_addr);
+
+    if_not_try(storage_partition_validate_addr(fs->partition, &addr, 0, size)) {
+        return __translate_os_code(error(_os_code, "__lfs_read: failed to verify segment addr: %p, offset: %d, size: %d", block_addr, block_offset, size));
     }
     
-    if (block != NULL) {
-        return storage_partition_read(block, buffer, block_offset, size);
-    } else {
-        return __translate_os_code(error(CODE_NOT_FOUND, "__lfs_read: failed to find block at addr: %p, offset: %d", block_addr, block_offset));
+    vlen_t read = storage_partition_read_from(fs->partition, buffer, addr, size);
+    if (read < 0) {
+        return __translate_os_code(error((code_t)read, "__lfs_read: failed to read %d bytes from addr: %p, offset: %d", size, block_addr, block_offset));
+    } else if (read != size) {
+        return __translate_os_code(error(CODE_IO_ERROR, "__lfs_read: requested read %d bytes from addr: %p, offset: %d but only read %d bytes", size, block_addr, block_offset, read));
     }
+    return LFS_ERR_OK;
 }
 
-static int __lfs_prog(const struct lfs_config *cfg, lfs_block_t block_addr,
+static int __lfs_prog(const struct lfs_config *cfg, lfs_block_t block_index,
     lfs_off_t block_offset, const void *buffer, lfs_size_t size) {
     fs_t *fs = (fs_t *)cfg->context;
     if (fs == NULL) {
         return __translate_os_code(error(CODE_NULL_REF, "__lfs_prog: fs is NULL"));
     }
     
-    storage_partition_t *block;
-    if_not_try(storage_device_get_block(fs->storage, (ptr_t)block_addr, block_offset, &block)) {
-        return __translate_os_code(_os_code);
+    storage_ptr_t block_addr = (storage_ptr_t)((block_index * fs->partition->device->segment_sizes[fs->partition->device->primary_segment_unit].size) + block_offset);
+    storage_addr_t addr = storage_partition_addr(fs->partition, LFS_STORAGE_ADDRESSING, (storage_ptr_t)block_addr);
+
+    if_not_try(storage_partition_validate_addr(fs->partition, &addr, 0, size)) {
+        return __translate_os_code(error(_os_code, "__lfs_read: failed to verify sector addr: %p, offset: %d, size: %d", block_addr, block_offset, size));
     }
 
-    if (block != NULL) {
-        return storage_partition_write(block, block_offset, (ptr_t)buffer, size);
-    } else {
-        return __translate_os_code(error(CODE_NOT_FOUND, "__lfs_read: failed to find block at addr: %p, offset: %d", block_addr, block_offset));
+    vlen_t wrote = storage_partition_write_at(fs->partition, addr, (ptr_t)buffer, size);
+    if (wrote < 0) {
+        return __translate_os_code(error((code_t)wrote, "__lfs_prog: failed to write %d bytes to addr: %p, offset: %d", size, block_addr, block_offset));
+    } else if (wrote != size) {
+        return __translate_os_code(error(CODE_IO_ERROR, "__lfs_prog: requested write %d bytes to addr: %p, offset: %d but only wrote %d bytes", size, block_addr, block_offset, wrote));
     }
+    return LFS_ERR_OK;
 }
 
-static int __lfs_erase(const struct lfs_config *cfg, lfs_block_t block_addr) {
+static int __lfs_erase(const struct lfs_config *cfg, lfs_block_t block_index) {
     fs_t *fs = (fs_t *)cfg->context;
     if (fs == NULL) {
         return __translate_os_code(error(CODE_NULL_REF, "__lfs_erase: fs is NULL"));
     }
 
-    storage_partition_t *block;
-    if_not_try(storage_device_get_block_at(fs->storage, (ptr_t)block_addr, &block)) {
-        return __translate_os_code(_os_code);
+    storage_ptr_t block_addr = (storage_ptr_t)(block_index * fs->partition->device->segment_sizes[fs->partition->device->primary_segment_unit].size);
+    storage_addr_t addr = storage_partition_addr(fs->partition, LFS_STORAGE_ADDRESSING, (storage_ptr_t)block_addr);
+    len_t segment_size = fs->partition->device->segment_sizes[fs->partition->device->primary_segment_unit].size;
+
+    if_not_try(storage_partition_validate_addr(fs->partition, &addr, 0, segment_size)) {
+        return __translate_os_code(error(_os_code, "__lfs_erase: failed to verify sector addr: %p, size: %d", block_addr, segment_size));
     }
 
-    if (block != NULL) {
-        return storage_partition_erase(block);
-    } else {
-        return __translate_os_code(error(CODE_NOT_FOUND, "__lfs_read: failed to find block at addr: %p", block_addr));
+    vlen_t erased = storage_partition_erase(fs->partition, addr, segment_size);
+    if (erased < 0) {
+        return __translate_os_code(error((code_t)erased, "__lfs_erase: failed to erase sector addr: %p, size: %d", block_addr, segment_size));
+    } else if (erased != segment_size) {
+        return __translate_os_code(error(CODE_IO_ERROR, "__lfs_erase: requested erase %d bytes at addr: %p, but only erased %d bytes", segment_size, block_addr, erased));
     }
+    return LFS_ERR_OK;
 }
 
 // If your storage caches writes, make sure that the provided `sync` function
@@ -497,11 +528,12 @@ static int __lfs_erase(const struct lfs_config *cfg, lfs_block_t block_addr) {
 static int __lfs_sync(const struct lfs_config *cfg) {
     fs_t *fs = (fs_t *)cfg->context;
     if (fs == NULL) {
-        return __translate_os_code(error(CODE_NULL_REF, "__lfs_erase: fs is NULL"));
+        return __translate_os_code(error(CODE_NULL_REF, "__lfs_sync: fs is NULL"));
     }
 
     // TODO: implement sync if caching is enabled
-    return 0;
+    
+    return LFS_ERR_OK;
 }
 
 #define lfs_try(_expr) try(__translate_lfs_code(_expr))
@@ -848,7 +880,10 @@ static void __lfs_impl_dispose(fs_impl_t *self) {
         return;
     }
 
-    try(__lfs_impl_unmount(self));
+    // TODO: check if we need to unmount here
+    if (self->fs->is_mounted) {
+        try(__lfs_impl_unmount(self));
+    }
 
     if (lfs->cfg != NULL) {
         mem->free((void *)lfs->cfg);
@@ -883,21 +918,26 @@ struct lfs_config *lfs_config_create(fs_config_t *fs_cfg) {
 }
 
 code_t lfs_config_init(struct lfs_config *lfs_cfg, fs_config_t *fs_cfg) {
-    validate(lfs_cfg != NULL);
-    validate(fs_cfg != NULL);
-    validate(fs_cfg->storage != NULL);
+    validate_seq(
+        lfs_cfg != NULL,
+        fs_cfg != NULL,
+        fs_cfg->partition != NULL,
+        fs_cfg->partition->device != NULL);
 
+    storage_device_t *device = fs_cfg->partition->device;
+    
     lfs_cfg->attr_max = fs_cfg->attr_max;
     lfs_cfg->file_max = fs_cfg->file_max;
     lfs_cfg->inline_max = fs_cfg->inline_max;
     lfs_cfg->name_max = fs_cfg->name_max;
     lfs_cfg->context = fs_cfg;
-    lfs_cfg->block_count = fs_cfg->storage->block_count;
-    lfs_cfg->block_size = fs_cfg->storage->block_size;
-    lfs_cfg->cache_size = fs_cfg->storage->page_size;
-    lfs_cfg->read_size = 256;
-    lfs_cfg->prog_size = 256;
-    lfs_cfg->lookahead_size = 256;
+    
+    lfs_cfg->block_count = storage_partition_get_count(fs_cfg->partition, device->primary_segment_unit);
+    lfs_cfg->block_size = device->segment_sizes[device->primary_segment_unit].size;
+    lfs_cfg->cache_size = device->segment_sizes[STORAGE_SEGMENT_TYPE_PAGE].size;
+    lfs_cfg->read_size = 16;
+    lfs_cfg->prog_size = 16;
+    lfs_cfg->lookahead_size = 64;
     lfs_cfg->block_cycles = 500;
 
     lfs_cfg->read = __lfs_read;
@@ -913,7 +953,7 @@ code_t lfs_config_init(struct lfs_config *lfs_cfg, fs_config_t *fs_cfg) {
 code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
     validate(self != NULL);
     validate(fs_cfg != NULL);
-    validate(fs_cfg->storage != NULL);
+    validate(fs_cfg->partition != NULL);
 
     struct lfs_config *lfs_cfg;
     if (fs_cfg->impl_cfg == NULL) {

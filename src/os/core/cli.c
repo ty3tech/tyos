@@ -23,7 +23,7 @@ cli_heading_t cli_heading1 = {
     .close = __heading_up,
     .walls = "!!!",
     .newline_before = true,
-    .newline_after = true
+    .newline_after = false
 };
 
 cli_heading_t cli_heading2 = {
@@ -31,7 +31,7 @@ cli_heading_t cli_heading2 = {
     .close = __heading_eq,
     .walls = "||",
     .newline_before = true,
-    .newline_after = true
+    .newline_after = false
 };
 
 cli_heading_t cli_heading3 = {
@@ -39,7 +39,7 @@ cli_heading_t cli_heading3 = {
     .close = __heading_dash,
     .walls = "|",
     .newline_before = true,
-    .newline_after = true
+    .newline_after = false
 };
 
 
@@ -949,7 +949,9 @@ code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_config_t 
         args = &CLI_WRITER_CONFIG(); 
     }
 
-    try_fail(stream_claim(stream, cli));
+    if (args->claim_stream) {
+        try_fail(stream_claim(stream, cli));
+    }
     cli->stream = stream;
     cli->width = args->width < __CLI_MIN_WIDTH ? __CLI_MIN_WIDTH : args->width;
     cli->auto_newline = args->auto_newline;
@@ -1142,11 +1144,16 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
                     
                     __cli_cmd_init(cmd, self->cli);
 
-                    if_try(cli_cmd_parse(cmd, msg)) {                         
+                    if_try(cli_cmd_parse(cmd, msg)) {
+                        // TODO: chance to cancel auto_invoke here in the return value of the event?                         
                         event_emit(&self->on_cmd, self, cmd);
                     } else {
                         error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cli_msg: %s", msg->name);
-                        event_emit(&self->on_unknown_msg, self, msg);
+                        if (cmd->info == NULL) {
+                            event_emit(&self->on_unknown_msg, self, msg);
+                        } else {
+                            event_emit(&self->on_invalid_cmd, self, cmd);
+                        }
                         goto cleanup;
                     }
 
@@ -1344,7 +1351,6 @@ code_t cli_cmd_get_arg(cli_cmd_t *cmd, const char *long_name, const char *short_
     }
 }
 
-
 code_t cli_cmd_get_str_opt(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value, char *def_value) {
     code_t result = cli_cmd_get_arg(cmd, long_name, short_name, (void **)out_value);
     if (!SUCCESS) {
@@ -1362,10 +1368,45 @@ code_t cli_cmd_get_str_req(cli_cmd_t *cmd, const char *long_name, const char *sh
     }
 }
 
+code_t cli_cmd_get_int8(cli_cmd_t *cmd, const char *long_name, const char *short_name, int8_t *out_value, int8_t def_value) {
+    void *value = NULL;
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, &value);
+    if (SUCCESS && value != NULL) {
+        *out_value = *(int8_t *)value;
+    } else {
+        *out_value = def_value;
+    }
+    return result;
+}
 
-code_t cli_cmd_get_int(cli_cmd_t *cmd, const char *long_name, const char *short_name, int *out_value, int def_value) {
-    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, (void **)&out_value);
-    if (!SUCCESS) {
+code_t cli_cmd_get_int16(cli_cmd_t *cmd, const char *long_name, const char *short_name, int16_t *out_value, int16_t def_value) {
+    void *value = NULL;
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, &value);
+    if (SUCCESS && value != NULL) {
+        *out_value = *(int16_t *)value;
+    } else {
+        *out_value = def_value;
+    }
+    return result;
+}
+
+code_t cli_cmd_get_int32(cli_cmd_t *cmd, const char *long_name, const char *short_name, int32_t *out_value, int32_t def_value) {
+    void *value = NULL;
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, &value);
+    if (SUCCESS && value != NULL) {
+        *out_value = *(int32_t *)value;
+    } else {
+        *out_value = def_value;
+    }
+    return result;
+}
+
+code_t cli_cmd_get_int64(cli_cmd_t *cmd, const char *long_name, const char *short_name, int64_t *out_value, int64_t def_value) {
+    void *value = NULL;
+    code_t result = cli_cmd_get_arg(cmd, long_name, short_name, &value);
+    if (SUCCESS && value != NULL) {
+        *out_value = *(int64_t *)value;
+    } else {
         *out_value = def_value;
     }
     return result;
@@ -1396,7 +1437,7 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
     cli_t *cli = cmd->cli;
     cli_cmd_info_t *info = hashtable_get(&__cli_cmd_reg, (char *)msg->name);
     if (info == NULL) {
-        return error(CODE_NOT_FOUND, "cli_reader: failed to find command info for %s", cmd->info->name);
+        return error(CODE_NOT_FOUND, "cli_reader: failed to find command info for %s", msg->name);
     }
 
     validate(strncmp(info->name, msg->name, CLI_ARG_MAX_LEN) == 0);
@@ -1405,7 +1446,6 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
     cmd->info = info;
     
     char *arg_name = NULL;
-    char *short_name = NULL;
     void *arg_value = NULL;
     len_t arg_len = 0;
     index_t arg_pos_count = 0;
@@ -1436,12 +1476,14 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
             // short option arg name / flag
             } else if (arg_len > 1 && msg->args[i][0] == '-') {
                 if (arg_name != NULL) {
-                    return error(CODE_PARSE_FAIL, "cli_reader: found long option '%s' but never found value for previous arg %s", msg->args[i], arg_name);
+                    return error(CODE_PARSE_FAIL, "cli_reader: found short option '%s' but never found value for previous arg %s", msg->args[i], arg_name);
                 }
 
-                short_name = arg_name;
-                try_fail(__find_arg_info(cmd, NULL, short_name, &arg_info));
+                arg_name = msg->args[i];
+                try_fail(__find_arg_info(cmd, NULL, arg_name, &arg_info));
                 
+                // args are keyed by their long name, so we need to set the arg_name to the long name
+                arg_name = (char *)arg_info->long_name;
                 // cmd->flags = mem->realloc(cmd->flags, sizeof(char *) * (cmd->flag_count + 1));
                 // cmd->flags[cmd->flag_count] = msg->args[i];
                 // cmd->flag_count++;
@@ -1552,6 +1594,7 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg) {
 
             arg_info = NULL;
             arg_value = NULL;
+            arg_name = NULL;
         }
         
         // if (arg_name != NULL) {
@@ -1659,7 +1702,7 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
 
     // // Parse the arguments
     p = cmd_end;
-    while (*p != '\0') {
+    while (*p != '\0' || arg_start != NULL) {
         if (arg_start == NULL && !is_space(*p)) {
             if (*p == '"') {
                 in_quotes = true;
@@ -1667,7 +1710,7 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
             } else {
                 arg_start = p;
             }
-        } else if (arg_start != NULL && ((in_quotes && *p == '"') || (!in_quotes && is_space(*p)) || *(p + 1) == '\0')) {
+        } else if (arg_start != NULL && ((in_quotes && *p == '"') || (!in_quotes && is_space(*p)) || *(p + 1) == '\0' || *(p + 1) == '\n')) {
             arg_end = (in_quotes && *p == '"') ? p : (is_space(*p) ? p : p + 1);
             len_t arg_len = arg_end - arg_start;
             if (arg_len > CLI_ARG_MAX_LEN) {
@@ -1688,6 +1731,22 @@ code_t cli_reader_parse_msg(cli_reader_t *self, char *cmd, cli_msg_t *out_cmd) {
         p++;
     }
 
+    // if (arg_start != NULL && arg_end == NULL) {
+    //     arg_end = p;
+    //     len_t arg_len = arg_end - arg_start;
+    //     if (arg_len > CLI_ARG_MAX_LEN) {
+    //         return error(CODE_INVALID_PARAM, "cli_reader: arg: '%.*s' too long", arg_len, cmd_start);
+    //     }
+    //     arg = (char *)mem->alloc(arg_len + 1);
+    //     strncpy(arg, arg_start, arg_len);
+    //     arg[arg_len] = '\0';
+
+    //     // Add the argument to the output command structure
+    //     out_cmd->args = (char **)mem->realloc(out_cmd->args, sizeof(char *) * (out_cmd->arg_count + 1));
+    //     out_cmd->args[out_cmd->arg_count] = arg;
+    //     out_cmd->arg_count++;
+    // }
+
     return CODE_SUCCESS;
 }
 
@@ -1707,18 +1766,21 @@ code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_co
     validate(self != NULL);
     validate(input_stream != NULL);
     validate(input_stream->can_read != NULL && has_flags(input_stream->cfg.caps, STREAM_CAPS_READ));
-    try_fail(stream_claim(input_stream, self));
 
     if (config == NULL) {
         config = &CLI_READER_CONFIG();
     }
     
+    if (config->claim_stream) {
+        try_fail(stream_claim(input_stream, self));
+    }
+
     self->line_ending = config->line_ending;
     self->auto_newline = config->auto_newline;
     self->auto_terminate = config->auto_terminate;
     self->auto_parse_cmds = config->auto_parse_cmds;
     self->auto_invoke_cmds = config->auto_invoke_cmds;
-    
+
     self->stream = input_stream;
     // event_init(&self->on_receive);
     event_init(&self->on_cmd);
@@ -1840,7 +1902,17 @@ void cli_dispose(cli_t *cli) {
 }
 
 
-
+static char *__cli_cmd_get_log_tag(void *state) {
+    cli_cmd_t *cmd = (cli_cmd_t *)state;
+    if (cmd == NULL) {
+        return "(null)";
+    }
+    if (cmd->info != NULL) {
+        return (char *)cmd->info->name;
+    } else {
+        return "(unknown)";
+    }
+}
 
 static void __cli_init() {
     pool_config_t pool_args = POOL_CONFIG();
@@ -1862,6 +1934,23 @@ static void __cli_init() {
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(cli_cmd_t) };
     pool_init(&__cli_cmd_pool, &pool_args);
 
+    iterator_t it;
+    if_try(container_get_iterator(&__cli_cmd_pool.base, &it, ITERATOR_DIR_FORWARD)) {
+        while (iterator_next(&it)) {
+            cli_cmd_t *cmd = it.current;
+
+            if (cmd != NULL) {
+                log_config_t cmd_log_config = LOG_CONFIG();
+                cmd_log_config.get_tag = __cli_cmd_get_log_tag;
+                component_log_init(&cmd->log, cmd, "cli_cmd", &cmd_log_config);
+            } else {
+                error(CODE_NULL_REF, "__cli_init: failed to get cmd from pool");
+            }
+        }
+    } else {
+        error(CODE_NULL_REF, "__cli_init: failed to get iterator from pool");
+    }
+    
     hashtable_config_t ht_cfg = HASHTABLE_CONFIG();
     ht_cfg.key_type = HASHTABLE_KEY_STR;
     hashtable_init(&__cli_cmd_reg, &ht_cfg);

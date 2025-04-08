@@ -84,13 +84,13 @@ WEAK code_t handle_error_code(code_t result, int native_err, bool panic_on_err, 
         }
         heading1("BEGIN handle_error_code");
         if (panic_on_err) {
-            hal_sys_panic(result, "handle_error_code failed at %p    %pos_code=%d (%s), native_code=%d (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
-                stack_ptr, __builtin_return_address(0),
+            hal_sys_panic(result, "handle_error_code failed at %p\nos_code=%d (%s), native_code=%d (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
+                stack_ptr,
                 result, code_to_string(result), native_err, hal_code_to_string(native_err),
                 file, line, function, expression);
         } else {
-            error(result, "handle_error_code failed at %p    %pos_code=%d (%s), native_code=%d (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
-                stack_ptr, __builtin_return_address(0),
+            error(result, "handle_error_code failed at %p\nos_code=%d (%s), native_code=%d (%s)\nfile: \"%s %d:1\"\nfunc: %s\nexpression: %s\n", 
+                stack_ptr,
                 result, code_to_string(result), native_err, hal_code_to_string(native_err),
                 file, line, function, expression);
         }

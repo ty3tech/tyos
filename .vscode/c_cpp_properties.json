@@ -11,8 +11,8 @@
             ],
             "defines": [],
             "compilerPath": "/usr/bin/arm-none-eabi-gcc",
-            "cStandard": "c11",
-            "cppStandard": "gnu++17",
+            "cStandard": "gnu17",
+            "cppStandard": "gnu++20",
             "intelliSenseMode": "gcc-arm",
             "compileCommands": "${config:cmake.buildDirectory}/compile_commands.json",
             "configurationProvider": "ms-vscode.cmake-tools"
@@ -30,7 +30,7 @@
             "defines": [],
             "compilerPath": "${workspaceFolder}/src/ports/esp32/compilers/bin/xtensa-esp-elf-gcc",
             "cStandard": "gnu17",
-            "cppStandard": "gnu++17",
+            "cppStandard": "gnu++20",
             "intelliSenseMode": "gcc-arm",
             "compileCommands": "${config:cmake.buildDirectory}/compile_commands.json",
             "configurationProvider": "ms-vscode.cmake-tools"

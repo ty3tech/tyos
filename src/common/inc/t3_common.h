@@ -5,6 +5,26 @@
 #include "types.h"
 
 
+#define __VA_OPT__SUPPORTED
+
+#ifdef __VA_OPT__SUPPORTED
+// https://www.scs.stanford.edu/~dm/blog/va-opt.html
+
+#define PARENS ()
+#define EXPAND(...) EXPAND4(EXPAND4(EXPAND4(EXPAND4(__VA_ARGS__))))
+#define EXPAND4(...) EXPAND3(EXPAND3(EXPAND3(EXPAND3(__VA_ARGS__))))
+#define EXPAND3(...) EXPAND2(EXPAND2(EXPAND2(EXPAND2(__VA_ARGS__))))
+#define EXPAND2(...) EXPAND1(EXPAND1(EXPAND1(EXPAND1(__VA_ARGS__))))
+#define EXPAND1(...) __VA_ARGS__
+
+#define CALL_MACRO_FOR_EACH(macro, ...)                                    \
+    __VA_OPT__(EXPAND(FOR_EACH_HELPER(macro, __VA_ARGS__)))
+#define FOR_EACH_HELPER(macro, a1, ...)                         \
+    macro(a1)                                                     \
+    __VA_OPT__(FOR_EACH_AGAIN PARENS (macro, __VA_ARGS__))
+#define FOR_EACH_AGAIN() FOR_EACH_HELPER
+
+#else
 
 // Accept any number of args >= N, but expand to just the Nth one.
 // Here, N == 6.
@@ -23,6 +43,8 @@
     _GET_NTH_ARG("ignored", ##__VA_ARGS__, \
     _fe_5, _fe_4, _fe_3, _fe_2, _fe_1, _fe_0)(_macro, ##__VA_ARGS__)
 
+#endif
+
 
 #define XSTR( _str ) #_str
 #define STR(_str) XSTR(_str)
@@ -36,6 +58,9 @@
     OPT_VARGS(__VA_ARGS__) \
 })
 #define BASE_CONFIG(_TYPE) __CONCAT(_TYPE, _CONFIG_DEFAULT)
+
+
+
 
 
 // Statements like:
@@ -53,7 +78,6 @@
 #define MSG_FIXME(_msg) MAKE_MSG(FIXME, _msg)
 #define MSG_NOTE(_msg) MAKE_MSG(NOTE, _msg)
 #define MSG_TRACE(_msg) MAKE_MSG(TRACE, _msg)
-
 
 typedef struct __ex ex_t;
 
@@ -145,16 +169,16 @@ extern int _native_code;
                                 __ASSERT_FUNC, #_expr);     \
     } while(0)
 #define __try_fail_seq_member(_expr) if_not_try(_expr) { return _os_code; }
-#define try_fail_seq(...) CALL_MACRO_FOR_EACH(__try_fail_seq_member, ##__VA_ARGS__)
+#define try_fail_seq(...) do { CALL_MACRO_FOR_EACH(__try_fail_seq_member, ##__VA_ARGS__) } while(0)
 
-#define __try_seq_member(_expr) if_not_try(_expr) { break; }
-#define try_seq(...) while(0) { CALL_MACRO_FOR_EACH(__try_seq_member, ##__VA_ARGS__) break; }
+#define __try_seq_member(_expr) try(_expr) { break; }
+#define try_seq(...) do { CALL_MACRO_FOR_EACH(__try_seq_member, ##__VA_ARGS__) } while(0)
 
 #define __if_try_seq_member(_expr) if_not_try(_expr) { break; }
-#define if_try_seq(...) while(0) { CALL_MACRO_FOR_EACH(__if_try_seq_member, ##__VA_ARGS__) break; } if (_os_code == CODE_SUCCESS)
+#define if_try_seq(...) do { CALL_MACRO_FOR_EACH(__if_try_seq_member, ##__VA_ARGS__) } while(0); if (_os_code == CODE_SUCCESS) 
 
-#define __if_not_try_seq_member(_expr) if_try(_expr) { break; }
-#define if_not_try_seq(...) while(0) { CALL_MACRO_FOR_EACH(__if_not_try_seq_member, ##__VA_ARGS__) break; } if (_os_code < CODE_SUCCESS)
+#define __if_not_try_seq_member(_expr) if_not_try(_expr) { break; }
+#define if_not_try_seq(...) do { CALL_MACRO_FOR_EACH(__if_not_try_seq_member, ##__VA_ARGS__) } while(0); if (_os_code < CODE_SUCCESS)
 
 
 
@@ -220,9 +244,11 @@ extern code_t fatal(code_t code, char *msg, ...);
 #define if_validate(_cond) __validate(_cond) if (_os_code >= CODE_SUCCESS)
 #define if_not_validate(_cond) __validate(_cond) if (_os_code < CODE_SUCCESS)
 #define __if_not_validate_seq_member(_cond) if_validate(_cond) { break; }
-#define if_not_validate_seq(...) while(0) { CALL_MACRO_FOR_EACH(__if_not_validate_seq_member, ##__VA_ARGS__) break; } if (_os_code < CODE_SUCCESS)
+#define if_not_validate_seq(...) do { CALL_MACRO_FOR_EACH(__if_not_validate_seq_member, ##__VA_ARGS__) break; } while(0); if (_os_code < CODE_SUCCESS)
 #define __if_validate_seq_member(_cond) if_not_validate(_cond) { break; }
-#define if_validate_seq(...) while(0) { CALL_MACRO_FOR_EACH(__if_validate_seq_member, ##__VA_ARGS__) break; } if (_os_code >= CODE_SUCCESS)
+#define if_validate_seq(...) do { CALL_MACRO_FOR_EACH(__if_validate_seq_member, ##__VA_ARGS__) break; } while(0); if (_os_code >= CODE_SUCCESS)
+#define __validate_seq_member(_cond) validate(_cond);
+#define validate_seq(...) do { CALL_MACRO_FOR_EACH(__validate_seq_member, ##__VA_ARGS__) } while(0)
 
 #define check(_cond) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond) == CODE_SUCCESS)
 #define checks(_cond, _msg) ((_cond) ? true : error(CODE_VALIDATION_FAILURE, _msg) == CODE_SUCCESS)
@@ -339,18 +365,21 @@ static void __add_startup_task_##_task() { \
 
 // TODO: name these macro types consistently 
 // (.i.e. all in CAPS, or all as __attributes__, or...)
+#define __is_initialized__(_name) \
+    __##_name##is_initialized
+
 #define __initializer__(_name, _action) \
-static bool __is_initialized = false; \
+static bool __##_name##is_initialized = false; \
 __attribute__((constructor)) \
-volatile void __initialize_##_name() { \
-    if (__is_initialized) return; \
+void __initialize_##_name() { \
+    if (__is_initialized__(_name)) return; \
     _action \
-    __is_initialized = true; \
+    __##_name##is_initialized = true; \
     info(#_name" initialized"); \
 }
 
 #define __decl_initializer__(_name) \
-volatile void __initialize_##_name()
+void __initialize_##_name()
 
 #define __initialize__(_name) \
     __initialize_##_name()

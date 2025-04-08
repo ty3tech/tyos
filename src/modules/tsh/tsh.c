@@ -46,6 +46,11 @@ static void __cli_reader_unknown_handler(struct __event_t *event, void *sender, 
 }
 
 code_t tsh_init() {
+    hashtable_config_t ht_cfg = HASHTABLE_CONFIG();
+    ht_cfg.key_type = HASHTABLE_KEY_STR;
+    ht_cfg.init_capacity = 8;
+    hashtable_init(&sh_local.state, &ht_cfg);
+    
     // TODO: other comm interface initialization
     stream_t *comm_stream = __init_comm_iface();
     if (comm_stream == NULL) {

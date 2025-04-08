@@ -12,7 +12,7 @@
 static void *__arraylist_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     arraylist_t *self = itr->container;
-    index_t i = (index_t)itr->state;
+    container_size_t i = (container_size_t)itr->state;
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         if (i < self->count) {
@@ -20,7 +20,7 @@ static void *__arraylist_iterator_next(iterator_t *itr) {
             return self->base.items[i].value;
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
-        if (i >= 0) {
+        if (i > 0) {
             itr->state = (ptr_t)(i - 1);
             return self->base.items[i].value;
         }
@@ -121,8 +121,8 @@ code_t arraylist_add(arraylist_t *self, void *value) {
     if (self->count >= self->base.capacity) {
         validate(has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND));
 
-        container_resize(&self->base, self->base.capacity < MIN_ARRAYLIST_CAPACITY ? 
-            (MIN_ARRAYLIST_CAPACITY - self->base.capacity) : self->base.capacity * 2);
+        container_expand(&self->base, self->base.capacity < MIN_ARRAYLIST_CAPACITY ? 
+            MIN_ARRAYLIST_CAPACITY : self->base.capacity);
     }
 
     self->base.items[self->count++].value = value;
@@ -189,7 +189,7 @@ index_t arraylist_index_of(arraylist_t *self, void *value) {
 }
 
 bool arraylist_contains(arraylist_t *self, void *value) {
-    return arraylist_index_of(self, value) != INDEX_NOT_FOUND;
+    return arraylist_index_of(self, value) >= INDEX_VALID;
 }
 
 void arraylist_foreach(arraylist_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args) {

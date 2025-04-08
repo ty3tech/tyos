@@ -10,7 +10,7 @@
 static void *__pool_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     pool_t *self = itr->container;
-    index_t i = (index_t)itr->state;
+    container_size_t i = (container_size_t)itr->state;
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         while (i < self->count) {
@@ -22,11 +22,10 @@ static void *__pool_iterator_next(iterator_t *itr) {
             }
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
-        while (i >= 0) {
-            if (pool_is_item_taken(self, self->base.items[i].value)) {
-                i--;
-            } else {
-                itr->state = (ptr_t)(i - 1);
+        while (i > 0) {
+            i--;
+            if (!pool_is_item_taken(self, self->base.items[i].value)) {
+                itr->state = (ptr_t)i;
                 return self->base.items[i].value;
             }
         }
@@ -159,7 +158,8 @@ void *pool_take(pool_t *self) {
     return NULL;
 }
 
-bool pool_return(pool_t *self, void *value) {
+
+bool pool_try_return(pool_t *self, void *value) {
     if (value == NULL) {
         container_error(CODE_INVALID_ARGS, "pool_return: value is NULL");
         return false;
@@ -187,6 +187,14 @@ bool pool_return(pool_t *self, void *value) {
         }
     }
 
-    container_error(CODE_INVALID_ARGS, "pool_return: value %p not found in pool", value);
     return false;
+}
+
+bool pool_return(pool_t *self, void *value) {
+    if (!pool_try_return(self, value)) {
+        container_error(CODE_INVALID_ARGS, "pool_return: failed to return value %p", value);
+        return false;
+    } else {
+        return true;
+    }
 }

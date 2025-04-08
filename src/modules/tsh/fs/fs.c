@@ -4,8 +4,58 @@
 fs_t file_systems[BOARD_STORAGE_DEVICE_COUNT];
 
 
-__initializer__(tsh_fs, 
-    __initialize__(cli);
+
+code_t fs_cmd_parse_lfs_config(index_t storage_device_index, index_t partition_index, fs_config_t *fs_cfg, fs_t **out_fs) {
+    if (storage_device_index < 0 || storage_device_index >= sys.board->storage_device_count) {
+        return error(CODE_INVALID_PARAM, "fs_format_cmd_invoke: invalid storage device index %d", storage_device_index);
+    }
+    storage_device_t *storage = &sys.board->storage_devices[storage_device_index];
+    if (storage == NULL) {
+        return error(CODE_NOT_FOUND, "fs_format_cmd_invoke: storage device %d not found", storage_device_index);
+    }
+
+    if (partition_index < 0 || partition_index >= storage->partition_count) {
+        return error(CODE_INVALID_PARAM, "fs_format_cmd_invoke: invalid partition index %d", partition_index);
+    }
+    storage_partition_t *partition = &storage->partitions[partition_index];
+    if (partition == NULL) {
+        return error(CODE_NOT_FOUND, "fs_format_cmd_invoke: partition %d not found", partition_index);
+    }
+
+    fs_cfg->partition = partition;
+    
+    struct lfs_config *lfs_cfg = hashtable_get(&sh_local.state, "lfs_cfg");
+    if (lfs_cfg == NULL) {
+        lfs_cfg = mem->alloc0(sizeof(struct lfs_config));
+        if (lfs_cfg == NULL) {
+            return error(CODE_ALLOC_FAIL, "fs_cmd_mount: failed to allocate lfs_cfg");
+        }
+        hashtable_set(&sh_local.state, "lfs_cfg", lfs_cfg);
+    }
+
+    fs_t *fs = &file_systems[storage_device_index];
+
+    if_not_try_seq(
+        lfs_config_init(lfs_cfg, fs_cfg),
+        fs_init_littlefs(fs, fs_cfg)) {
+        return error(_os_code, "failed to initialize lfs");
+    }
+
+    if (out_fs != NULL) {
+        *out_fs = fs;
+    }
+
+    info("initialized lfs filesystem");
+
+    return CODE_SUCCESS;
+}
+
+static void __register_tsh_fs_cmds() {
     cli_cmd_register(&fs_format_cmd_info);
     cli_cmd_register(&fs_mount_cmd_info);
+}
+
+__initializer__(tsh_fs, 
+    __initialize__(cli);
+    __register_tsh_fs_cmds();
 );

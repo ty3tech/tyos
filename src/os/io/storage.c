@@ -4,175 +4,1131 @@
 
 #if OS_CAPS(IO_STORAGE)
 
-#define __VALIDATE_STORAGE_DEVICE(_dev, _op, _action) \
-if (self->device == NULL) { \
+
+
+
+
+#define __VALIDATE_PARTITION_ACTION(_part, _op, _action) \
+if (_part->device == NULL) { \
     error(CODE_NULL_REF, "storage_partition_"#_op": device is NULL");\
     return 0;\
 }\
-if (self->start_addr) {\
+if (_part->index > 0 && _part->bounds.start == NULL) {\
     error(CODE_NULL_REF, "storage_partition_"#_op": start_Addr is NULL");\
     return 0;\
 }\
-if (self->size == 0) {\
+if (_part->size == 0) {\
     error(CODE_INVALID_STATE, "storage_partition_"#_op": size is 0");\
     return 0;\
 }\
-if (self->device->interface._op == NULL) {\
+if (_part->device->interface->_op == NULL) {\
     error(CODE_NULL_REF, "storage_partition_"#_op": interface->"#_op" is NULL");\
     return 0;\
 }\
-if (!has_flags(self->device->available_actions, STORAGE_ACTION_##_action)) {\
+if (!has_flags(_part->permissions, STORAGE_PARTITION_ACTION_##_action)) {\
     error(CODE_ACCESS_DENIED, "storage_partition_"#_op": device does not have "#_op" permission");\
     return 0;\
 }
 
-code_t storage_partition_init(storage_partition_t *self, const char *name, ptr_t block_start, size_t block_size, storage_device_t *device) {
-    validate(self != NULL);
-    validate(block_start != NULL);
-    validate(block_size > 0);
-    validate(device != NULL);
+#define __VALIDATE_DEVICE_ACTION(_dev, _op, _action) \
+if (_dev == NULL) { \
+    error(CODE_NULL_REF, "storage_device_"#_op": device is NULL");\
+    return 0;\
+}\
+if (_dev->interface->_op == NULL) {\
+    error(CODE_NULL_REF, "storage_device_"#_op": interface->"#_op" is NULL");\
+    return 0;\
+}\
+if (!has_flags(_dev->permissions, STORAGE_DEVICE_ACTION_##_action)) {\
+    error(CODE_ACCESS_DENIED, "storage_device_"#_op": device does not have "#_op" permission");\
+    return 0;\
+}
 
-    self->name = name ? name : "NON";
-    self->start_addr = block_start;
-    self->size = block_size;
-    self->device = device;
+
+
+
+
+/********* STORAGE_ADDR *********/
+// TODO: this assumes no mcu will ever start storage addressing at 0x00...
+#define STORAGE_PTR_ABS_INVALID (storage_ptr_t)0x00000000
+#define STORAGE_PTR_REL_INVALID (storage_ptr_t)0xFFFFFFFF
+#define STORAGE_PTR_REL_START (storage_ptr_t)0x00000000
+
+const storage_addr_t STORAGE_ADDR_NULL = {
+    .device = NULL,
+    .partition = NULL,
+    .addressing = STORAGE_ADDRESSING_ABSOLUTE,
+    .ptr = STORAGE_PTR_ABS_INVALID
+};
+
+
+bool storage_addr_is_null(storage_addr_t *addr) {
+    return addr == NULL || addr == &STORAGE_ADDR_NULL ||
+        (addr->addressing == STORAGE_ADDRESSING_ABSOLUTE && addr->ptr == STORAGE_PTR_ABS_INVALID);
+}
+
+bool storage_addr_is_invalid(storage_addr_t *addr) {
+    if (addr == NULL || addr->device == NULL ||
+        (addr->addressing == STORAGE_ADDRESSING_ABSOLUTE && addr->ptr == STORAGE_PTR_ABS_INVALID) ||
+        (addr->addressing == STORAGE_ADDRESSING_RELATIVE && addr->ptr == STORAGE_PTR_REL_INVALID)) {
+        return true;
+    }
+    
+    if (addr->addressing == STORAGE_ADDRESSING_ABSOLUTE && (addr->ptr < addr->device->base_addr) ||
+        ((uint32_t)addr->ptr >= (uint32_t)addr->device->base_addr + addr->device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size)) {
+        return true;
+    }
+    if (addr->addressing == STORAGE_ADDRESSING_RELATIVE && (addr->ptr < STORAGE_PTR_REL_START) ||
+        ((uint32_t)addr->ptr >= addr->device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size)) {
+        return true;
+    }
+    return false;
+}
+
+bool storage_addr_is_valid(storage_addr_t *addr) {
+    return !storage_addr_is_invalid(addr);
+}
+
+code_t storage_addr_validate(storage_addr_t *addr) {
+    validate_seq(
+        addr != NULL,
+        addr->device != NULL);
+
+    if (!storage_addr_is_valid(addr)) {
+        return error(CODE_OUT_OF_BOUNDS, "storage_addr_validate: invalid address: %p", addr->ptr);
+    }
 
     return CODE_SUCCESS;
 }
 
-void *storage_device_get_start_addr(storage_device_t *self) {
+storage_addr_t storage_addr_offset(storage_addr_t *addr, len_t offset) {
+    return (storage_addr_t){.device = addr->device, .partition = addr->partition, .addressing = addr->addressing, .ptr = addr->ptr + offset};
+}
+
+storage_addr_t storage_partition_addr(storage_partition_t *partition, storage_addressing_t addressing, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = partition->device, .partition = partition, .addressing = addressing, .ptr = ptr};
+}
+
+storage_addr_t storage_partition_addr_rel(storage_partition_t *partition, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = partition->device, .partition = partition, .addressing = STORAGE_ADDRESSING_RELATIVE, .ptr = ptr};
+}
+
+storage_addr_t storage_partition_addr_abs(storage_partition_t *partition, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = partition->device, .partition = partition, .addressing = STORAGE_ADDRESSING_ABSOLUTE, .ptr = ptr};
+}
+
+storage_addr_t storage_device_addr(storage_device_t *device, storage_addressing_t addressing, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = device, .partition = NULL, .addressing = addressing, .ptr = ptr};
+}
+
+storage_addr_t storage_device_addr_rel(storage_device_t *device, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = device, .partition = NULL, .addressing = STORAGE_ADDRESSING_RELATIVE, .ptr = ptr};
+}
+
+storage_addr_t storage_device_addr_abs(storage_device_t *device, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = device, .partition = NULL, .addressing = STORAGE_ADDRESSING_ABSOLUTE, .ptr = ptr};
+}
+
+storage_addr_t storage_addr(storage_device_t *device, storage_partition_t *partition, storage_addressing_t addressing, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = device, .partition = partition, .addressing = addressing, .ptr = ptr};
+}
+
+storage_addr_t storage_addr_rel(storage_device_t *device, storage_partition_t *partition, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = device, .partition = partition, .addressing = STORAGE_ADDRESSING_RELATIVE, .ptr = ptr};
+}
+
+storage_addr_t storage_addr_abs(storage_device_t *device, storage_partition_t *partition, storage_ptr_t ptr) {
+    return (storage_addr_t){.device = device, .partition = partition, .addressing = STORAGE_ADDRESSING_ABSOLUTE, .ptr = ptr};
+}
+
+storage_ptr_t storage_addr_to(storage_addr_t *addr, storage_addressing_t addressing) {
     if_not_validate_seq(
-        self != NULL,
-        self->partitions != NULL,
-        self->block_count > 0,
-        self->partitions[0].start_addr != NULL) {
-        error(CODE_UNINITIALIZED, "storage_device_get_start_addr: device is not initialized");
-        return NULL;
+        addr != NULL,
+        addr->device != NULL) {
+        return addressing == STORAGE_ADDRESSING_ABSOLUTE ? STORAGE_PTR_ABS_INVALID : STORAGE_PTR_REL_INVALID;
     }
-
-    return self->partitions[0].start_addr;
-}
-
-len_t storage_partition_read_from(storage_partition_t *self, ptr_t dst_addr, ptr_t src_addr, len_t read_len) {
-    __VALIDATE_STORAGE_DEVICE(self, read, READ)
-    return self->device->interface.write(&self->device->interface, dst_addr, src_addr, read_len);
-}
-
-len_t storage_partition_read(storage_partition_t *self, ptr_t dst_addr, len_t block_offset, len_t read_len) {
-    return storage_partition_read_from(self, dst_addr, self->start_addr + block_offset, read_len);
-}
-
-len_t storage_partition_write_at(storage_partition_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len) {
-    __VALIDATE_STORAGE_DEVICE(self, write, WRITE)
-    return self->device->interface.write(&self->device->interface, dst_addr, src_addr, write_len);
-}
-
-len_t storage_partition_write(storage_partition_t *self, len_t block_offset, ptr_t src_addr, len_t write_len) {
-    return storage_partition_write_at(self, self->start_addr + block_offset, src_addr, write_len);
-}
-
-len_t storage_partition_write_pattern_at(storage_partition_t *self, ptr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len) {
-    __VALIDATE_STORAGE_DEVICE(self, write, WRITE)
-    divmodu32_result_t divmod = divmodu32(write_len, pattern_len);
-    len_t written = 0;
-
-    for (len_t i = 0; i < divmod.quotient; i++) {
-        written += storage_partition_write_at(self, dst_addr + written, src_addr, pattern_len);
+    
+    if (addr->addressing == addressing) {
+        return addr->ptr;
+    } else if (addr->addressing == STORAGE_ADDRESSING_ABSOLUTE) {
+        return storage_addr_to_rel(addr);
+    } else if (addr->addressing == STORAGE_ADDRESSING_RELATIVE) {
+        return storage_addr_to_abs(addr);
+    } else {
+        error(CODE_INVALID_STATE, "storage_addr_to: invalid addressing: %d", addr->addressing);
+        return STORAGE_PTR_ABS_INVALID;
     }
+}
 
-    if (divmod.remainder > 0) {
-        written += storage_partition_write_at(self, dst_addr + written, src_addr, divmod.remainder);
+storage_ptr_t storage_addr_to_abs(storage_addr_t *addr) {
+    if_not_validate_seq(
+        addr != NULL,
+        addr->device != NULL) {
+        return STORAGE_PTR_ABS_INVALID;
     }
-    return written;
+    
+    if (addr->addressing == STORAGE_ADDRESSING_ABSOLUTE) {
+        return addr->ptr;
+    } else {
+        if (addr->partition != NULL) {
+            return (storage_ptr_t)((uint32_t)addr->ptr + (uint32_t)addr->partition->bounds.start);
+        } else {
+            return (storage_ptr_t)((uint32_t)addr->ptr + (uint32_t)addr->device->base_addr);
+        }
+    }
 }
 
-len_t storage_partition_write_pattern(storage_partition_t *self, len_t block_offset, ptr_t src_addr, len_t write_len, len_t pattern_len) {
-    return storage_partition_write_pattern_at(self, self->start_addr + block_offset, src_addr, write_len, pattern_len);
+storage_ptr_t storage_addr_to_rel(storage_addr_t *addr) {
+    if_not_validate_seq(
+        addr != NULL,
+        addr->device != NULL) {
+        return STORAGE_PTR_REL_INVALID;
+    }
+    
+    if (addr->addressing == STORAGE_ADDRESSING_RELATIVE) {
+        return addr->ptr;
+    } else {
+        if (addr->partition != NULL) {
+            return (storage_ptr_t)((uint32_t)addr->ptr - (uint32_t)addr->partition->bounds.start);
+        } else {
+            return (storage_ptr_t)((uint32_t)addr->ptr - (uint32_t)addr->device->base_addr);
+        }
+    }
 }
 
-len_t storage_partition_set(storage_partition_t *self, ptr_t dst_addr, len_t write_len, char c) {
-    __VALIDATE_STORAGE_DEVICE(self, write, WRITE)
-    return storage_partition_write_pattern_at(self, dst_addr, &c, write_len, 1);
+comparison_t storage_addr_compare(storage_addr_t *addr1, storage_addr_t *addr2) {
+    if_not_validate_seq(
+        addr1 != NULL,
+        addr2 != NULL,
+        addr1->device != NULL,
+        addr2->device != NULL,
+        addr1->device == addr2->device) {
+        return COMPARISON_INVALID;
+    }
+    
+    int64_t a = (int64_t)(uint32_t)storage_addr_to_abs(addr1);
+    int64_t b = (int64_t)(uint32_t)storage_addr_to_abs(addr2);
+
+    return (comparison_t)(a - b);
 }
 
-len_t storage_partition_erase(storage_partition_t *self) {
-    return self->device->interface.erase(&self->device->interface, self->start_addr, self->size);
-}
 
-code_t storage_device_init(storage_device_t *self, storage_device_type_t device_type, storage_partition_t *partitions, slen_t partition_count,
-    mlen_t block_count, len_t block_size, mlen_t sector_size, mlen_t page_size, slen_t word_size, storage_action_t available_actions) {
+
+
+
+/********* STORAGE_BOUNDS *********/
+const storage_bounds_t STORAGE_BOUNDS_NULL = {
+    .device = NULL,
+    .partition = NULL,
+    .addressing = STORAGE_ADDRESSING_ABSOLUTE,
+    .start = NULL,
+    .end = NULL
+};
+
+bool storage_bounds_contains_addr(storage_bounds_t *self, storage_addr_t addr) {
     validate(self != NULL);
 
-    self->impl = NULL;
-    self->partition_count = partition_count;
-    self->device_type = device_type;
-    self->partitions = partitions;
-    self->block_count = block_count;
-    self->block_size = block_size;
-    self->sector_size = sector_size;
-    self->page_size = page_size;
-    self->word_size = word_size;
-    self->available_actions = available_actions;
+    storage_ptr_t ptr = storage_addr_to(&addr, self->addressing);
 
-    for (mlen_t i = 0; i < self->partition_count; i++) {
-        self->partitions[i].device = self;
+    // TODO: should 'contains' be inclusive or exclusive of start/end addrs? or add an arg to specify?
+    return ptr >= self->start && ptr <= self->end;
+}
+
+bool storage_bounds_contains(storage_bounds_t *self, storage_bounds_t *other) {
+    if_not_validate_seq(
+        self != NULL,
+        other != NULL,
+        self->device != NULL,
+        other->device != NULL,
+        self->device == other->device) {
+        return false;
+    }
+
+    storage_addr_t start = storage_addr(other->device, other->partition, other->addressing, other->start);
+    storage_addr_t end = storage_addr(other->device, other->partition, other->addressing, other->end);
+    
+    return storage_bounds_contains_addr(self, start) && storage_bounds_contains_addr(self, end);
+}
+
+storage_addr_t storage_bounds_start_addr(storage_bounds_t *self) {
+    if_not_validate_seq(
+        self != NULL,
+        self->device != NULL) {
+        return STORAGE_ADDR_NULL;
+    }
+
+    storage_addr_t addr = storage_addr(self->device, self->partition, self->addressing, self->start);
+    return addr;
+}
+
+storage_addr_t storage_bounds_end_addr(storage_bounds_t *self) {
+    if_not_validate_seq(
+        self != NULL,
+        self->device != NULL,
+        self->end != NULL) {
+        return STORAGE_ADDR_NULL;
+    }
+
+    storage_addr_t addr = storage_addr(self->device, self->partition, self->addressing, self->end);
+    return addr;
+}
+
+index_t storage_bounds_get_offset_at(storage_bounds_t *self, storage_addr_t *addr) {
+    if_not_validate_seq(
+        self != NULL,
+        self->device != NULL,
+        self->end >= self->start) {
+        return INDEX_INVALID;
+    }
+
+    storage_addr_t start_addr = storage_bounds_start_addr(self);
+    int64_t offset = storage_addr_compare(addr, &start_addr);
+
+    if (offset < 0) {
+        error(CODE_OUT_OF_BOUNDS, "storage_bounds_get_offset_at: addr %p is before start %p", addr->ptr, start_addr.ptr);
+        return INDEX_INVALID;
+    }
+
+    return offset;
+}
+
+storage_addr_t storage_bounds_get_addr_at(storage_bounds_t *self, storage_ptr_t rel_addr) {
+    if_not_validate_seq(
+        self != NULL,
+        self->device != NULL,
+        self->end >= self->start) {
+        return STORAGE_ADDR_NULL;
+    }
+
+    if (rel_addr > self->end) {
+        error(CODE_OUT_OF_BOUNDS, "storage_bounds_get_addr_from: rel_addr %p is out of bounds", rel_addr);
+        return STORAGE_ADDR_NULL;
+    }
+
+    storage_addr_t addr = storage_addr(self->device, self->partition, self->addressing, self->start + (uint32_t)rel_addr);
+    return addr;
+}
+
+storage_addr_t storage_bounds_get_addr_from(storage_bounds_t *self, len_t offset) {
+    if_not_validate_seq(
+        self != NULL,
+        self->device != NULL,
+        self->end >= self->start) {
+        return STORAGE_ADDR_NULL;
+    }
+
+    if (offset > (self->end - self->start)) {
+        error(CODE_OUT_OF_BOUNDS, "storage_bounds_get_addr_from: offset %p is out of bounds", offset);
+        return STORAGE_ADDR_NULL;
+    }
+
+    storage_addr_t addr = storage_addr(self->device, self->partition, self->addressing, self->start + offset);
+    return addr;
+}
+
+bool storage_bounds_overlap(storage_bounds_t *self, storage_bounds_t *other) {
+    if_not_validate_seq(
+        self != NULL,
+        other != NULL,
+        self->device != NULL,
+        other->device != NULL,
+        self->device == other->device) {
+        return false;
+    }
+
+    storage_addr_t start = storage_addr(other->device, other->partition, other->addressing, other->start);
+    storage_addr_t end = storage_addr(other->device, other->partition, other->addressing, other->end);
+    
+    return storage_bounds_contains_addr(self, start) || storage_bounds_contains_addr(self, end);
+}
+
+len_t storage_bounds_get_len(storage_bounds_t *self) {
+    validate(self != NULL);
+    validate(self->device != NULL);
+    validate(self->end >= self->start);
+
+    return (uint32_t)self->end - (uint32_t)self->start;
+}
+
+code_t storage_bounds_validate_alignment(storage_bounds_t *self) {
+    if (storage_device_is_flash(self->device)) {
+        len_t min_block_size = self->device->segment_sizes[self->device->primary_segment_unit].size;
+        if (min_block_size == 0) {
+            return error(CODE_INVALID_STATE, "storage_bounds_validate_alignment: device %s has no valid block size", self->device->name);
+        } else if ((uint32_t)self->start % min_block_size != 0) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_bounds_validate_alignment: start address %p is not aligned to min_block_size %i", self->start, min_block_size);
+        } else if ((uint32_t)self->end % min_block_size != 0) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_bounds_validate_alignment: end address %p is not aligned to min_block_size %i", self->end, min_block_size);
+        }
+
+        len_t bounds_len = storage_bounds_get_len(self);
+        if (self->device != NULL && bounds_len > self->device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_bounds_validate_alignment: bounds length %u is greater than device size %u", bounds_len, self->device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size);
+        } else if (self->partition != NULL && bounds_len > self->partition->size) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_bounds_validate_alignment: bounds length %u is greater than partition size %u", bounds_len, self->partition->size);
+        } else if (bounds_len % min_block_size != 0) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_bounds_validate_alignment: size %u is not aligned to min_block_size %i", bounds_len, min_block_size);
+        }
+    }
+    return CODE_SUCCESS;
+}
+
+code_t storage_bounds_validate(storage_bounds_t *self, bool allow_cross_partition) {
+    validate_seq(
+        self != NULL,
+        self->device != NULL,
+        self->end >= self->start,
+        self->device->base_addr != NULL);
+
+    if (self->addressing == STORAGE_ADDRESSING_ABSOLUTE) {
+        validate(self->start >= self->device->base_addr);
+        validate(self->end >= self->device->base_addr && (uint32_t)self->end < storage_device_get_size(self->device));
+    } else if (self->addressing == STORAGE_ADDRESSING_RELATIVE) {
+        validate(self->start >= STORAGE_PTR_REL_START);
+        validate(self->end >= STORAGE_PTR_REL_START && (uint32_t)self->end < storage_device_get_size(self->device));
+    } else {
+        return error(CODE_INVALID_STATE, "storage_bounds_validate: invalid addressing %d", self->addressing);
+    }
+
+    if (!allow_cross_partition) {
+        // ensure the bounds do not span across multiple partitions
+        storage_partition_t *start_partition = NULL;
+        storage_partition_t *end_partition = NULL;
+        storage_device_get_partition_at(self->device, storage_addr(self->device, self->partition, self->addressing, self->start), &start_partition);
+        storage_device_get_partition_at(self->device, storage_addr(self->device, self->partition, self->addressing, self->end), &end_partition);
+
+        validate_seq(
+            start_partition != NULL,
+            end_partition != NULL,
+            start_partition->device == self->device,
+            end_partition->device == self->device,
+            start_partition == end_partition
+        );
     }
     
     return CODE_SUCCESS;
 }
 
+code_t storage_bounds_init(storage_bounds_t *self, storage_device_t *device, storage_partition_t *partition, 
+    storage_addressing_t addressing, storage_ptr_t start, storage_ptr_t end) {
+    validate_seq(
+        self != NULL,
+        device != NULL,
+        start != end,
+        device != NULL || partition != NULL,
+        partition == NULL || device == NULL || partition->device == device,
+    );
+
+    self->device = device ? device : partition->device;
+    self->partition = partition;
+    self->addressing = addressing;
+    self->start = start;
+    self->end = end;
+}
+
+code_t storage_device_bounds_init(storage_bounds_t *self, storage_device_t *device, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end) {
+    return storage_bounds_init(self, device, NULL, addressing, start, end);
+}
+
+code_t storage_partition_bounds_init(storage_bounds_t *self, storage_partition_t *partition, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end) {
+    return storage_bounds_init(self, partition->device, partition, addressing, start, end);
+}
+
+storage_bounds_t storage_bounds(storage_device_t *device, storage_partition_t *partition, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end) {
+    storage_bounds_t bounds;
+    if_not_try(storage_bounds_init(&bounds, device, partition, addressing, start, end)) {
+        return STORAGE_BOUNDS_NULL;
+    }
+    return bounds;
+}
+
+storage_bounds_t storage_device_bounds(storage_device_t *device, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end) {
+    storage_bounds_t bounds;
+    if_not_try(storage_bounds_init(&bounds, device, NULL, addressing, start, end)) {
+        return STORAGE_BOUNDS_NULL;
+    }
+    return bounds;
+}
+
+storage_bounds_t storage_partition_bounds(storage_partition_t *partition, storage_addressing_t addressing, 
+    storage_ptr_t start, storage_ptr_t end) {
+    storage_bounds_t bounds;
+    if_not_try(storage_bounds_init(&bounds, partition->device, partition, addressing, start, end)) {
+        return STORAGE_BOUNDS_NULL;
+    }
+    return bounds;
+}
+
+
+
+
+
+/********* STORAGE_OP *********/
+void storage_op_reset(storage_op_t *self) {
+    if (self == NULL) {
+        return;
+    }
+    self->partition_action = STORAGE_PARTITION_ACTION_NOP;
+    self->device_action = STORAGE_DEVICE_ACTION_NOP;
+    self->src_addr = STORAGE_ADDR_NULL;
+    self->dest_addr = STORAGE_ADDR_NULL;
+    self->offset = 0;
+    self->len = 0;
+}
+
+code_t storage_op_validate(storage_op_t *self) {
+    validate_seq(
+        self != NULL,
+        self->device != NULL,
+        self->src_addr.ptr != NULL,
+        self->dest_addr.ptr != NULL,
+        self->len > 0
+    );
+
+    code_t result = CODE_SUCCESS;
+
+    if (self->device == NULL) {
+        result = error(CODE_NULL_REF, "storage_op_validate: device is NULL");
+    }
+
+
+    
+    if (self->src_addr.ptr == NULL) {
+        result = error(CODE_NULL_REF, "storage_op_validate: src_addr is NULL");
+    }
+    if (self->dest_addr.ptr == NULL) {
+        result = error(CODE_NULL_REF, "storage_op_validate: dest_addr is NULL");
+    }
+
+    return result;
+}
+
+code_t storage_op_init(storage_device_t *device, storage_op_t *self, storage_partition_action_t partition_action, 
+    storage_device_action_t device_action, storage_addr_t src_addr, storage_addr_t dest_addr, 
+    len_t offset, len_t len) {
+    validate_seq(
+        self != NULL,
+        device != NULL,
+    );
+
+    self->partition_action = partition_action;
+    self->device_action = device_action;
+    self->src_addr = src_addr;
+    self->dest_addr = dest_addr;
+    self->offset = offset;
+    self->len = len;
+    self->device = device;
+
+    return storage_op_validate(self);
+}
+
+
+
+
+
+
+
+
+/********* STORAGE_PARTITION *********/
+code_t storage_partition_init(storage_partition_t *self, const char *name, slen_t index, 
+    storage_ptr_t base_addr, size_t partition_size, storage_device_t *device, storage_partition_action_t permissions) {
+    validate_seq(
+        self != NULL,
+        partition_size > 0,
+        device != NULL
+    );
+
+    self->device = device;
+    self->name = name ? name : "NON";
+    self->index = index;
+    self->size = partition_size;
+    self->permissions = permissions;
+    storage_partition_bounds_init(&self->bounds, self, STORAGE_ADDRESSING_ABSOLUTE, base_addr, base_addr + partition_size);
+
+    code_t result = CODE_SUCCESS;
+
+    // TODO: currently, storage_device is expects partitions to be initialized first, and then passed in to init_storage_device
+    // therefore, we can't really validate the partition here since we don't yet know the device specs...
+    // would be nice if they initialized independently and then we could validate the partition here
+    // but then we would need to do a second init pass on the device to add the partitions
+    // if (self->size < device->sector_size) {
+    //     return error(CODE_INVALID_PARAM, "storage_partition_init: partition size %u is smaller than sector size %u", self->size, device->sector_size);
+    // }
+
+    // if (self->size % device->block_size != 0) {
+    //     result = error(CODE_INVALID_PARAM, "storage_partition_init: partition size %u is not aligned to block size %u", self->size, device->block_size);
+    // }
+    // if (self->size % device->sector_size != 0) {
+    //     result = error(CODE_INVALID_PARAM, "storage_partition_init: partition size %u is not aligned to sector size %u", self->size, device->sector_size);
+    // }
+    // if (self->size % device->page_size != 0) {
+    //     result = error(CODE_INVALID_PARAM, "storage_partition_init: partition size %u is not aligned to page size %u", self->size, device->page_size);
+    // }
+    
+
+    if (result != CODE_SUCCESS) {
+        return CODE_PARTIAL_SUCCESS;
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __storage_partition_validate(storage_partition_t *self) {
+    validate_seq(
+        self != NULL,
+        self->device != NULL,
+        self->size > 0
+    );
+    
+    code_t result = CODE_SUCCESS;
+    
+    try_fail(storage_bounds_validate(&self->bounds, false));
+
+    len_t min_block_size = self->device->segment_sizes[self->device->primary_segment_unit].size;
+    if (min_block_size == 0) {
+        result = error(CODE_INVALID_STATE, "storage_partition_validate: device %s has no valid block size", self->device->name);
+    }
+
+    if (self->size < min_block_size) {
+        result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u size %i is less than min_block_size %i", self->index, self->size, min_block_size);
+    }
+
+    // TODO: need to ensure this works for all devices... the definition of block/sector/page seems to be
+    // somewhat variable across devices and what we really need to know is the minimum erasable unit
+    // and the minimum programmable unit
+
+    // check the aligment of the start of the partition
+    if (self->index == 0) {
+        // TODO: verify start addr is aligned to the flash block start... needs to happen in hal...
+        if (self->bounds.addressing == STORAGE_ADDRESSING_ABSOLUTE && self->bounds.start != self->device->base_addr) {
+            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is not aligned to device base address %p", self->index, self->start_addr, self->device->base_addr);
+        } else if (self->bounds.addressing == STORAGE_ADDRESSING_RELATIVE && self->bounds.start != STORAGE_PTR_REL_START) {
+            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is not aligned to device base address %p", self->index, self->start_addr, self->device->base_addr);
+        } else {
+            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p has invalid addressing %d", self->index, self->start_addr, self->bounds.addressing);
+        }
+    } else {
+        uint32_t offset = self->bounds.start - self->device->partitions[0].bounds.start;
+        divmodu32_result_t divmod = divmodu32(offset, min_block_size);
+        if (divmod.remainder != 0) {
+            if (self->size > divmod.remainder) {
+                // align the start address to the next sector start
+                self->bounds.start += divmod.remainder;
+                self->size -= divmod.remainder;
+                warn("storage_partition_validate: partition %u with start address %p is not a multiple of min_block_size %i. start_addr will be aligned to the next block start leaving %u bytes stranded.", self->index, self->start_addr, min_block_size, divmod.remainder);
+            } else {
+                result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is too small to align with min_block_size", self->index, self->start_addr, min_block_size, divmod.remainder);
+            }
+        }
+    }
+    
+    // check the aligment of the end of the partition
+    divmodu32_result_t divmod = divmodu32(self->size, min_block_size);
+    if (divmod.remainder != 0) {
+        if (self->size > divmod.remainder) {
+            self->size -= divmod.remainder;
+            warn( "storage_partition_validate: partition_size %i is not a multiple of min_block_size %i. partition_size will be aligned to the last block end leaving %u bytes stranded.", self->index, self->size, min_block_size, divmod.remainder);
+        } else {
+            result = error(CODE_INVALID_STATE, "storage_partition_validate: partition %u with start address %p is too small to align with min_block_size", self->index, self->start_addr, min_block_size, divmod.remainder);
+        }
+    }
+
+    // if (self->size % self->device->block_size != 0) {
+    //     result = error(CODE_INVALID_PARAM, "storage_partition_validate: partition size %u is not aligned to block size %u", self->size, min_block_size);
+    // }
+    if (self->size % min_block_size != 0) {
+        result = error(CODE_INVALID_PARAM, "storage_partition_validate: partition size %u is not aligned to min_block_size %u", self->size, min_block_size);
+    }
+    // if (self->size % self->device->page_size != 0) {
+    //     result = error(CODE_INVALID_PARAM, "storage_partition_validate: partition size %u is not aligned to page size %u", self->size, device->page_size);
+    // }
+
+    return result;
+}
+
+code_t storage_partition_validate_addr(storage_partition_t *self, storage_addr_t *addr, uint32_t offset, len_t len) {
+    validate_seq(
+        self != NULL,
+        self->device != NULL,
+        addr->device == self->device,
+        self->size > 0
+    );
+
+    storage_addr_t start = storage_addr_offset(addr, offset);
+
+    if (!storage_bounds_contains_addr(&self->bounds, start)) {
+        return error(CODE_OUT_OF_BOUNDS, "storage_partition_verify_addr: addr %p is out of bounds", addr->ptr);
+    }
+
+    if (len > 0) {
+        storage_addr_t end = storage_addr_offset(&start, len);
+        if (!storage_bounds_contains_addr(&self->bounds, end)) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_partition_verify_addr: addr %p is out of bounds", addr->ptr);
+        }
+    }
+
+    return CODE_SUCCESS;
+}
+
+storage_addr_t storage_partition_get_addr(storage_partition_t *self, storage_addressing_t out_addressing, storage_addr_t in_addr) {
+    if_not_validate_seq(
+        self != NULL,
+        self->device != NULL,
+        in_addr.device == self->device,
+        self->size > 0) {
+        return STORAGE_ADDR_NULL;
+    }
+
+    if (in_addr.addressing == out_addressing) {
+        return in_addr;
+    }
+
+    storage_addr_t addr;
+    addr.device = self->device;
+    addr.addressing = out_addressing;
+
+    if (out_addressing == STORAGE_ADDRESSING_ABSOLUTE) {
+        addr.ptr = storage_partition_get_abs_addr(self, in_addr.ptr);
+    } else {
+        addr.ptr = storage_partition_get_rel_addr(self, in_addr.ptr);
+    }
+
+    return addr;
+}
+
+ptr_t storage_partition_get_abs_addr(storage_partition_t *self, storage_ptr_t rel_addr) {
+    if (self->device == NULL) {
+        error(CODE_NULL_REF, "storage_partition_get_abs_addr: device is NULL");
+        return 0;
+    }
+    if (self->size == 0) {
+        error(CODE_INVALID_STATE, "storage_partition_get_abs_addr: size is 0");
+        return 0;
+    }
+
+    if ((uint32_t)rel_addr >= self->size) {
+        error(CODE_OUT_OF_BOUNDS, "storage_partition_get_abs_addr: rel_addr %p is out of bounds", rel_addr);
+        return 0;
+    }
+
+    return rel_addr + (uint32_t)self->device->base_addr;
+}
+
+ptr_t storage_partition_get_rel_addr(storage_partition_t *self, storage_ptr_t abs_addr) {
+    if (self->device == NULL) {
+        error(CODE_NULL_REF, "storage_partition_get_rel_addr: device is NULL");
+        return 0;
+    }
+    if (self->size == 0) {
+        error(CODE_INVALID_STATE, "storage_partition_get_rel_addr: size is 0");
+        return 0;
+    }
+
+    if (abs_addr < self->device->base_addr || abs_addr >= self->device->base_addr + self->size) {
+        error(CODE_OUT_OF_BOUNDS, "storage_partition_get_rel_addr: abs_addr %p is out of bounds", abs_addr);
+        return 0;
+    }
+
+    return abs_addr - (uint32_t)self->device->base_addr;
+}
+
+storage_addr_t storage_partition_find_addr(storage_partition_t *self, storage_ptr_t addr) {
+    if (self->device == NULL) {
+        error(CODE_NULL_REF, "storage_partition_find_addr: device is NULL");
+        return STORAGE_ADDR_NULL;
+    }
+    if (self->size == 0) {
+        error(CODE_INVALID_STATE, "storage_partition_find_addr: size is 0");
+        return STORAGE_ADDR_NULL;
+    }
+
+    storage_addr_t result = storage_partition_addr(self, self->bounds.addressing, addr);
+    if (!storage_bounds_contains_addr(&self->bounds, result)) {
+        // if we don't find the address under the current addressing, try the other one
+        // TODO: this may be a bad idea, but based on the stream interface we don't know if the ptr is relative or absolute
+        // so we need to try both, or we need to enforce one or the other at a higher level
+        result = storage_partition_addr(self, 
+            self->bounds.addressing == STORAGE_ADDRESSING_ABSOLUTE ? STORAGE_ADDRESSING_RELATIVE : STORAGE_ADDRESSING_ABSOLUTE, 
+            addr);
+        if (!storage_bounds_contains_addr(&self->bounds, result)) {
+            error(CODE_OUT_OF_BOUNDS, "storage_partition_find_addr: addr %p is out of bounds", addr);
+            return STORAGE_ADDR_NULL;
+        }
+    }
+
+    return result;
+}
+
+mlen_t storage_partition_get_count(storage_partition_t *self, storage_segment_unit_t segment_unit) {
+    if (self->device == NULL) {
+        error(CODE_NULL_REF, "storage_partition_get_block_count: device is NULL");
+        return 0;
+    }
+    if (self->size == 0) {
+        error(CODE_INVALID_STATE, "storage_partition_get_block_count: size is 0");
+        return 0;
+    }
+
+    return self->size / self->device->segment_sizes[segment_unit].size;
+}
+
+index_t storage_partition_get_index(storage_partition_t *self, storage_segment_unit_t segment_unit, ptr_t addr) {
+    if (self->device == NULL) {
+        error(CODE_NULL_REF, "storage_partition_get_index: device is NULL");
+        return INDEX_INVALID;
+    }
+    if (self->size == 0) {
+        error(CODE_INVALID_STATE, "storage_partition_get_index: size is 0");
+        return INDEX_INVALID;
+    }
+    
+    return self->index;
+
+    // if (addr < self->device->partitions[0].start_addr) {
+    //     addr = (uint32_t)addr + self->device->partitions[0].start_addr;
+    // }
+
+    // if (addr >= (self->start_addr + self->size) - self->device->segment_sizes[segment_unit].size) {
+    //     error(CODE_OUT_OF_BOUNDS, "storage_partition_get_index: sector address %p is out of bounds", addr);
+    //     return INDEX_INVALID;
+    // }
+
+    // index_t index = (addr - self->start_addr) / self->device->segment_sizes[segment_unit].size;
+
+    // if (index < 0 || index >= storage_partition_get_count(self, segment_unit)) {
+    //     error(CODE_OUT_OF_BOUNDS, "storage_partition_get_index: sector address %p is out of bounds", addr);
+    //     return INDEX_INVALID;
+    // }
+
+    // return index;
+}
+
+vlen_t storage_partition_read_from(storage_partition_t *self, ptr_t dst_addr, storage_addr_t src_addr, len_t read_len) {
+    __VALIDATE_PARTITION_ACTION(self, read, READ)
+    if (src_addr.partition != self) {
+        error(CODE_INVALID_STATE, "storage_partition_read_from: src_addr %p is not in partition %u", src_addr.ptr, self->index);
+        return 0;
+    }
+    return self->device->interface->read(self->device->interface, dst_addr, src_addr, read_len);
+}
+
+vlen_t storage_partition_read(storage_partition_t *self, ptr_t dst_addr, len_t offset, len_t len) {
+    return storage_partition_read_from(self, dst_addr, storage_partition_addr(self, self->bounds.addressing, self->bounds.start + offset), len);
+}
+
+vlen_t storage_partition_write_at(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t len) {
+    __VALIDATE_PARTITION_ACTION(self, write, WRITE)
+    return self->device->interface->write(self->device->interface, dst_addr, src_addr, len);
+}
+
+vlen_t storage_partition_write(storage_partition_t *self, len_t offset, ptr_t src_addr, len_t len) {
+    return storage_partition_write_at(self, storage_partition_addr(self, self->bounds.addressing, self->bounds.start + offset), src_addr, len);
+}
+
+vlen_t storage_partition_write_pattern_at(storage_partition_t *self, storage_addr_t dst_addr, ptr_t src_addr, len_t write_len, len_t pattern_len) {
+    __VALIDATE_PARTITION_ACTION(self, write, WRITE)
+    divmodu32_result_t divmod = divmodu32(write_len, pattern_len);
+    len_t total = 0;
+    vlen_t written = 0;
+
+    for (len_t i = 0; i < divmod.quotient; i++) {
+        written = storage_partition_write_at(self, storage_addr_offset(&dst_addr, written), src_addr, pattern_len);
+
+        if (written < 0) {
+            return error((code_t)written, "storage_partition_write_pattern_at: write failed");
+        } else {
+            total += written;
+        }
+    }
+
+    if (divmod.remainder > 0) {
+        written = storage_partition_write_at(self, storage_addr_offset(&dst_addr, written), src_addr, divmod.remainder);
+
+        if (written < 0) {
+            return error((code_t)written, "storage_partition_write_pattern_at: write failed");
+        } else {
+            total += written;
+        }
+    }
+
+    return total;
+}
+
+vlen_t storage_partition_write_pattern(storage_partition_t *self, len_t offset, ptr_t src_addr, len_t write_len, len_t pattern_len) {
+    return storage_partition_write_pattern_at(self, storage_partition_addr(self, self->bounds.addressing, self->bounds.start + offset), src_addr, write_len, pattern_len);
+}
+
+vlen_t storage_partition_set(storage_partition_t *self, storage_addr_t dst_addr, len_t write_len, char c) {
+    __VALIDATE_PARTITION_ACTION(self, write, WRITE)
+    return storage_partition_write_pattern_at(self, dst_addr, (storage_ptr_t)&c, write_len, 1);
+}
+
+vlen_t storage_partition_erase(storage_partition_t *self, storage_addr_t start, len_t len) {
+    __VALIDATE_PARTITION_ACTION(self, erase, ERASE)
+
+    storage_bounds_t erase_bounds = storage_partition_bounds(self, start.addressing, start.ptr, start.ptr + len);
+    
+    try_fail(storage_bounds_validate_alignment(&erase_bounds));
+    
+    return self->device->interface->erase(self->device->interface, start, len);
+}
+
+
+
+
+
+
+/********* STORAGE_DEVICE *********/
+code_t storage_device_init(storage_device_t *self, const char *name, uint64_t id, storage_ptr_t base_addr, storage_interface_t *iface, storage_device_type_t device_type, 
+    storage_partition_t *partitions, slen_t partition_count, storage_segment_size_t segment_sizes[STORAGE_SEGMENT_TYPE_COUNT], 
+    storage_segment_unit_t primary_segment_unit, storage_device_action_t permissions) {
+    validate(self != NULL);
+    validate(iface != NULL);
+
+    self->name = name ? name : "NON";
+    self->id = id;
+    self->impl = NULL;
+    self->base_addr = base_addr;
+    self->interface = iface;
+    self->partition_count = partition_count;
+    self->device_type = device_type;
+    self->partitions = partitions;
+    self->primary_segment_unit = primary_segment_unit;
+    self->permissions = permissions;
+    storage_device_bounds_init(&self->bounds, self, STORAGE_ADDRESSING_ABSOLUTE, base_addr, base_addr + segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size);
+
+    for (int i = 0; i < STORAGE_SEGMENT_TYPE_COUNT; i++) {
+        self->segment_sizes[i] = segment_sizes[i];
+
+        if (self->segment_sizes[i].size == 0) {
+            error(CODE_INVALID_ARGS, "storage_device_init: segment size %i is 0", i);
+            return CODE_INVALID_ARGS;
+        }
+    }
+
+    divmodu32_result_t divmod = divmodu32(self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size,
+        self->segment_sizes[self->primary_segment_unit].size);
+
+    if (divmod.remainder != 0) {
+        error(CODE_INVALID_ARGS, "storage_device_init: segment size %i is not a multiple of primary segment size %i", 
+            self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size, self->segment_sizes[self->primary_segment_unit].size);
+        return CODE_INVALID_ARGS;
+    }
+
+    self->primary_segment_count = divmod.quotient;
+
+    code_t result = CODE_SUCCESS;
+
+    for (int i = STORAGE_SEGMENT_TYPE_COUNT; i > 0; i--) {
+        if (self->segment_sizes[i].size == 0) {
+            error(CODE_INVALID_ARGS, "storage_device_init: segment size %i is 0", i);
+            return CODE_INVALID_ARGS;
+        }
+        if (self->segment_sizes[i - 1].size % self->segment_sizes[i].size != 0) {
+            error(CODE_INVALID_ARGS, "storage_device_init: segment size %i is not a multiple of segment size %i", 
+                self->segment_sizes[i - 1].size, self->segment_sizes[i].size);
+            return CODE_INVALID_ARGS;
+        }
+    }
+
+    if (self->partition_count == 0) {
+        return error(CODE_INVALID_STATE, "storage_device_init: partition count is 0");
+    } else {
+        // validate partitions
+        for (mlen_t i = 0; i < self->partition_count; i++) {
+            storage_partition_t *partition = &self->partitions[i];
+
+            result = __storage_partition_validate(partition);
+        }
+    }
+
+    if (result != CODE_SUCCESS) {
+        return CODE_PARTIAL_SUCCESS;
+    }
+    
+    return CODE_SUCCESS;
+}
+
+bool storage_device_is_flash(storage_device_t *self) {
+    return self->device_type == STORAGE_DEVICE_TYPE_FLASH_NAND || 
+        self->device_type == STORAGE_DEVICE_TYPE_FLASH_NOR;
+}
+
+code_t storage_device_validate_addr(storage_device_t *device, storage_addr_t *addr) {
+    validate_seq(
+        device != NULL,
+        device->base_addr != NULL,
+        device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size > 0,
+        addr->device == device
+    );
+
+    if (addr->addressing == STORAGE_ADDRESSING_ABSOLUTE) {
+        if (addr->ptr < device->base_addr || addr->ptr >= device->base_addr + device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_device_validate_addr: addr %p is out of bounds", addr->ptr);
+        }
+    } else if (addr->addressing == STORAGE_ADDRESSING_RELATIVE) {
+        if ((uint32_t)addr->ptr >= device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_device_validate_addr: addr %p is out of bounds", addr->ptr);
+        }
+    } else {
+        return error(CODE_INVALID_STATE, "storage_device_validate_addr: invalid addressing %d", addr->addressing);
+    }
+    return CODE_SUCCESS;
+}
+
+storage_ptr_t storage_device_get_rel_addr(storage_device_t *self, storage_ptr_t abs_addr) {
+    if (self->base_addr == NULL) {
+        error(CODE_NULL_REF, "storage_device_get_rel_addr: base_addr is NULL");
+        return 0;
+    }
+    if ((uint32_t)abs_addr < (uint32_t)self->base_addr || (uint32_t)abs_addr >= (uint32_t)self->base_addr + self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size) {
+        error(CODE_OUT_OF_BOUNDS, "storage_device_get_rel_addr: abs_addr %p is out of bounds", abs_addr);
+        return 0;
+    }
+
+    return abs_addr - (uint32_t)self->base_addr;
+}
+
+storage_ptr_t storage_device_get_abs_addr(storage_device_t *self, storage_ptr_t rel_addr) {
+    if (self->base_addr == STORAGE_PTR_NULL) {
+        error(CODE_NULL_REF, "storage_device_get_abs_addr: base_addr is NULL");
+        return 0;
+    }
+    if ((uint32_t)rel_addr >= self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size) {
+        error(CODE_OUT_OF_BOUNDS, "storage_device_get_abs_addr: rel_addr %p is out of bounds", rel_addr);
+        return 0;
+    }
+
+    return rel_addr + (uint32_t)self->base_addr;
+}
+
+index_t storage_device_get_offset_at(storage_device_t *self, storage_addr_t *addr) {
+    if_not_validate_seq(
+        self != NULL,
+        self->base_addr != NULL,
+        self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size > 0) {
+        return INDEX_INVALID;
+    }
+
+    storage_addr_t start_addr = storage_device_addr_abs(self, self->base_addr);
+    int64_t offset = storage_addr_compare(addr, &start_addr);
+
+    if (offset < 0) {
+        error(CODE_OUT_OF_BOUNDS, "storage_device_get_offset_at: addr %p is before start %p", addr->ptr, start_addr.ptr);
+        return INDEX_INVALID;
+    } else if (offset >= self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size) {
+        error(CODE_OUT_OF_BOUNDS, "storage_device_get_offset_at: addr %p is after end %p", addr->ptr, start_addr.ptr + self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size);
+        return INDEX_INVALID;
+    }
+
+    return offset;
+}
+
+storage_addr_t storage_device_get_addr(storage_device_t *self, storage_addressing_t out_addressing, storage_addr_t in_addr) {
+    if_not_validate_seq(
+        self != NULL,
+        self->base_addr != NULL,
+        self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size > 0) {
+        error(CODE_UNINITIALIZED, "storage_device_get_addr: device is not initialized");
+        return STORAGE_ADDR_NULL;
+    }
+
+    if (in_addr.addressing == out_addressing) {
+        return in_addr;
+    }
+
+    storage_addr_t addr;
+    addr.device = self;
+    addr.addressing = out_addressing;
+
+    if (out_addressing == STORAGE_ADDRESSING_ABSOLUTE) {
+        addr.ptr = storage_device_get_abs_addr(self, in_addr.ptr);
+    } else {
+        addr.ptr = storage_device_get_rel_addr(self, in_addr.ptr);
+    }
+
+    return addr;
+}
+
+storage_ptr_t storage_device_get_start_addr(storage_device_t *self) {
+    if_not_validate_seq(
+        self != NULL,
+        self->partitions != NULL,
+        self->primary_segment_count > 0,
+        storage_addr_is_valid(&self->partitions[0].start_addr),
+        self->partitions[0].bounds.start == NULL || self->partitions[0].bounds.start == self->base_addr) {
+        error(CODE_UNINITIALIZED, "storage_device_get_start_addr: device is not initialized");
+        return NULL;
+    }
+
+    return self->base_addr;
+}
+
 len_t storage_device_get_size(storage_device_t *self) {
     len_t size1 = 0;
-    for (int i = 0; i < self->block_count; i++) {
+    for (int i = 0; i < self->partition_count; i++) {
         size1 += self->partitions[i].size;
     }
-    len_t size2 = self->block_count * self->block_size;
+    len_t size2 = self->primary_segment_count * self->segment_sizes[self->primary_segment_unit].size;
     if (size1 != size2) {
         error(CODE_INVALID_STATE, "storage_device_get_size: calculated size %i does not match expected size %i", size1, size2);
     }
     return size1;
 }
 
-code_t storage_device_get_block(storage_device_t *self, ptr_t block_addr, len_t block_offset, storage_partition_t **out_block) {
-    for (int i = 0; i < self->block_count; i++) {
-        if (block_addr == self->partitions[i].start_addr) {
-            if (self->partitions[i].size < block_offset) {
-                if (out_block != NULL) {
-                    *out_block = &self->partitions[i];
-                    return CODE_SUCCESS;
-                }
-            } else {
-                return error(CODE_OUT_OF_BOUNDS, "storage_device_get_block: block offset %i is out of bounds for block %i starting at addr %p", block_offset, i, block_addr);
-            }
+code_t storage_device_get_partition_at(storage_device_t *self, storage_addr_t addr, storage_partition_t **out_partition) {
+    validate_seq(
+        self != NULL,
+        self->base_addr != NULL,
+        self->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size > 0,
+        self->partitions != NULL,
+        self->partition_count > 0,
+        out_partition != NULL);
+    
+    if (addr.partition != NULL) {
+        if (addr.partition->device != self) {
+            error(CODE_INVALID_STATE, "storage_device_get_partition_at: addr %p is not in device %s", addr.ptr, self->name);
+            return CODE_INVALID_STATE;
+        }
+        // TODO: do we need to verify that the partition is valid or assume if it made it here it has been properly attached?
+        *out_partition = addr.partition;
+        return CODE_SUCCESS;
+    }
+
+    storage_addr_t rel_addr = storage_device_get_addr(self, STORAGE_ADDRESSING_RELATIVE, addr);
+    validate(!storage_addr_is_null(&rel_addr));
+    storage_addr_t partition_addr;
+
+    for (int i = 0; i < self->partition_count; i++) {
+        if (storage_bounds_contains_addr(&self->partitions[i].bounds, rel_addr)) {
+            *out_partition = &self->partitions[i];
+            return CODE_SUCCESS;
         }
     }
+    return CODE_NOT_FOUND;
 }
 
-code_t storage_device_get_block_at(storage_device_t *self, ptr_t addr, storage_partition_t **out_block) {
-    for (int i = 0; i < self->block_count; i++) {
-        if (addr >= self->partitions[i].start_addr && addr <= (self->partitions[i].start_addr + self->partitions[i].size)) {
-            if (out_block != NULL) {
-                *out_block = &self->partitions[i];
-                return CODE_SUCCESS;
-            }
-        }
-    }
-    return CODE_OUT_OF_BOUNDS;
+code_t storage_device_get_partition(storage_device_t *self, storage_addr_t addr, len_t offset, storage_partition_t **out_partition) {
+    return storage_device_get_partition_at(self, storage_addr_offset(&addr, offset), out_partition);
 }
 
-code_t storage_device_get_block_from(storage_device_t *self, len_t offset, storage_partition_t **out_block, ptr_t *out_block_addr) {
-    for (int i = 0; i < self->block_count; i++) {
-        storage_partition_t *block = &self->partitions[i];
-        if (block->size >= offset) {
-            if (out_block != NULL) {
-                *out_block = block;
+code_t storage_device_get_partition_from(storage_device_t *self, len_t offset, storage_partition_t **out_partition, storage_addr_t *out_partition_addr) {
+    for (int i = 0; i < self->partition_count; i++) {
+        storage_partition_t *partition = &self->partitions[i];
+        if (partition->size >= offset) {
+            if (out_partition != NULL) {
+                *out_partition = partition;
             }
-            if (out_block_addr != NULL) {
-                *out_block_addr = block->start_addr + offset;
+            if (out_partition_addr != NULL) {
+                *out_partition_addr = storage_bounds_get_addr_from(&partition->bounds, offset);
             }
             return CODE_SUCCESS;
         } else {
-            offset -= block->size;
+            offset -= partition->size;
         }
     }
     return CODE_OUT_OF_BOUNDS;
@@ -183,33 +1139,38 @@ code_t storage_device_get_block_from(storage_device_t *self, len_t offset, stora
 
 
 /********* STORAGE_STREAM *********/
+#define STORAGE_STREAM_WRITE_PTR(_stream) (_stream)->input
+#define STORAGE_STREAM_WRITE_ADDR(_self) storage_addr(_self->device, _self->partition, _self->addressing, STORAGE_STREAM_WRITE_PTR(&_self->base))
+#define STORAGE_STREAM_READ_PTR(_stream) (_stream)->output
+#define STORAGE_STREAM_READ_ADDR(_self) storage_addr(_self->device, _self->partition, _self->addressing, STORAGE_STREAM_READ_PTR(&_self->base))
+
 static bool __storage_stream_can_read(stream_t *stream) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
-    return has_flags(storage->available_actions, STORAGE_ACTION_READ);
+    return has_flags(self->partition->permissions, STORAGE_PARTITION_ACTION_READ);
 }
 
 static bool __storage_stream_can_write(stream_t *stream) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
-    return has_flags(storage->available_actions, STORAGE_ACTION_WRITE);
+    return has_flags(self->partition->permissions, STORAGE_PARTITION_ACTION_WRITE);
 }
 
 static bool __storage_stream_can_seek(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
-    return has_flags(storage->available_actions, STORAGE_ACTION_SEEK);
+    return has_flags(self->partition->device->permissions, STORAGE_DEVICE_ACTION_SEEK);
 }
 
 static bool __storage_stream_can_flush(stream_t *stream) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
-    return has_flags(storage->available_actions, STORAGE_ACTION_FLUSH);
+    return has_flags(self->partition->device->permissions, STORAGE_DEVICE_ACTION_FLUSH);
 }
 
 static code_t __storage_stream_dispose(stream_t *stream) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
+    self->current_addr = STORAGE_ADDR_NULL;
+    self->partition = NULL;
+    // self->stream_len = 0;
+    self->bounds = STORAGE_BOUNDS_NULL;
+
     stream->impl = NULL;
     stream->can_read = NULL;
     stream->can_write = NULL;
@@ -220,9 +1181,30 @@ static code_t __storage_stream_dispose(stream_t *stream) {
     return CODE_SUCCESS;
 }
 
+static storage_addr_t __storage_stream_get_addr(stream_t *stream, stream_channel_t ch) {
+    storage_stream_t *self = stream->impl;
+    storage_partition_t *partition = self->partition;
+    storage_ptr_t ptr = NULL;
+
+    if (ch == STREAM_CHANNEL_WRITE) {
+        ptr = STORAGE_STREAM_WRITE_PTR(stream);
+    } else if (ch == STREAM_CHANNEL_READ) {
+        ptr = STORAGE_STREAM_READ_PTR(stream);
+    } else {
+        error(CODE_INVALID_ARGS, "__storage_stream_get_addr: invalid channel %i. must specify read or write.", ch);
+        return STORAGE_ADDR_NULL;
+    }
+
+    if (self->partition != NULL) {
+        return storage_partition_get_addr(self->partition, self->addressing, 
+            storage_addr(partition->device, self->partition, self->addressing, ptr));
+    } else {
+        return storage_device_get_addr(self->device, self->addressing, storage_addr(self->device, self->partition, self->addressing, ptr));
+    }
+}
+
 static code_t __storage_stream_flush(stream_t *stream) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
     if (!stream->can_flush(stream)) {
         return CODE_ACCESS_DENIED;
     }
@@ -232,97 +1214,141 @@ static code_t __storage_stream_flush(stream_t *stream) {
 
 static len_t __storage_stream_get_len(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
 
     if (ch == STREAM_CHANNEL_NONE) {
         error(CODE_INVALID_ARGS, "__storage_stream_get_len: invalid channel %i", ch);
         return 0;
     }
-    return storage_device_get_size(storage);
+
+    return storage_bounds_get_len(&self->bounds);
 }
 
 static index_t __storage_stream_get_pos(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
+    storage_device_t *storage = self->partition->device;
     storage_partition_t *block;
-    ptr_t block_addr = NULL;
+    storage_addr_t addr = STORAGE_ADDR_NULL;
 
     if (ch == STREAM_CHANNEL_WRITE) {
-        block_addr = stream->input;
+        addr = STORAGE_STREAM_WRITE_ADDR(self);
     } else if (ch == STREAM_CHANNEL_READ) {
-        block_addr = stream->output;
+        addr = STORAGE_STREAM_READ_ADDR(self);
     } else if (ch == STREAM_CHANNEL_ALL) {
         if (stream->input == stream->output) {
-            block_addr = stream->input;
+            addr = STORAGE_STREAM_WRITE_ADDR(self);
         } else {
             error(CODE_INVALID_STATE, "__storage_stream_get_pos: request for STREAM_CHANNEL_ALL but input and output are not the same");
             return -1;
         }
     } else if (ch == STREAM_CHANNEL_ANY) {
-        if (stream->input != NULL) {
-            block_addr = stream->input;
-        } else if (stream->output != NULL) {
-            block_addr = stream->output;
+        if (stream->input == stream->output) {
+            if (STORAGE_STREAM_WRITE_PTR(stream) != NULL) {
+                addr = STORAGE_STREAM_WRITE_ADDR(self);
+            } else if (STORAGE_STREAM_READ_PTR(stream) != NULL) {
+                addr = STORAGE_STREAM_READ_ADDR(self);
+            }
+        } else {
+            error(CODE_INVALID_STATE, "__storage_stream_get_pos: request for STREAM_CHANNEL_ANY but input and output are not the same");
+            return -1;
         }
     } else {
         error(CODE_INVALID_ARGS, "__storage_stream_get_pos: invalid channel %i", ch);
         return -1;
     }
 
-    if (block_addr == NULL) {
-        // TODO: should this be an error, or a valid state?
-        warn("__storage_stream_read: request for stream_channel %i but block_addr is NULL", ch);
-        // return 0;
+    if (!storage_addr_is_valid(&addr)) {
+        error(CODE_INVALID_STATE, "__storage_stream_get_pos: addr is not valid: %p", addr.ptr);
         return -1;
     }
-    code_t result = storage_device_get_block_at(storage, block_addr, &block);
-    if (result < CODE_SUCCESS) {
-        error(result, "__storage_stream_read: failed to find block at addr: %x", block_addr);
-        return -1;
+
+    if (self->partition != NULL) {
+        if_not_try(storage_partition_validate_addr(self->partition, &addr, 0, 0)) {
+            error(CODE_INVALID_STATE, "__storage_stream_get_pos: partition addr %p is not valid", addr);
+            return INDEX_INVALID;
+        }
+
+        return storage_bounds_get_offset_at(&self->partition->bounds, &addr);
+    } else {
+        if_not_try(storage_device_validate_addr(storage, &addr)) {
+            error(CODE_INVALID_STATE, "__storage_stream_get_pos: device addr %p is not valid", addr);
+            return -1;
+        }
+
+        return storage_device_get_offset_at(storage, &addr);
     }
-    return block_addr - block->start_addr;
 }
 
 static len_t __storage_stream_get_size(stream_t *stream, stream_channel_t ch) {
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
-    return storage->block_size * storage->block_count;
+    if (self->partition != NULL) {
+        return self->partition->size;
+    } else if (self->device != NULL) {
+        return self->device->segment_sizes[STORAGE_SEGMENT_TYPE_DEVICE].size;
+    } else {
+        error(CODE_INVALID_STATE, "__storage_stream_get_size: device is NULL");
+        return 0;
+    }
 }
 
 static len_t __storage_stream_read(stream_t *stream, ptr_t dst_addr, len_t read_len) {
+    storage_stream_t *self = stream->impl;
+    storage_partition_t *partition = self->partition;
+
     if (stream->output == NULL) {
         error(CODE_NULL_REF, "__storage_stream_read: stream->output is NULL");
         return 0;
     }
-    storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
-    storage_partition_t *block;
-    code_t result = storage_device_get_block_at(storage, stream->output, &block);
-    if (result < CODE_SUCCESS) {
-        error(result, "__storage_stream_read: failed to find block at addr: %x", stream->output);
+
+    storage_addr_t addr = __storage_stream_get_addr(stream, STREAM_CHANNEL_READ);
+    
+    if (!storage_addr_is_valid(&addr)) {
+        error(CODE_INVALID_STATE, "__storage_stream_read: addr is not valid: %p", addr.ptr);
         return 0;
     }
 
-    return storage_partition_read_from(block, dst_addr, stream->output, read_len);
+    if (partition == NULL) {
+        storage_device_get_partition_at(self->device, addr, &partition);
+    }
+
+    if (partition == NULL) {
+        error(CODE_INVALID_STATE, "__storage_stream_read: failed to find partition for addr: %p", addr.ptr);
+        return 0;
+    }
+
+    len_t read = storage_partition_read_from(self->partition, dst_addr, addr, read_len);
+    STORAGE_STREAM_READ_PTR(stream) += read;
+
+    if (read == read_len) {
+        return CODE_SUCCESS;
+    } else {
+        error(CODE_IO_ERROR, "__storage_stream_read: requested read_len %i, got result %i", read_len, read);
+        return read;
+    }
 }
 
 static code_t __storage_stream_write(stream_t *stream, ptr_t src_addr, len_t write_len) {
-    if (stream->input == NULL) {
-        error(CODE_NULL_REF, "__storage_stream_read: stream->input is NULL");
-        return 0;
-    }
     storage_stream_t *self = stream->impl;
     storage_device_t *storage = self->device;
-    storage_partition_t *block;
-    code_t result = storage_device_get_block_at(storage, stream->input, &block);
-    if (result < CODE_SUCCESS) {
-        error(result, "__storage_stream_read: failed to find block at addr: %x", stream->input);
+    storage_partition_t *partition = self->partition;
+
+    storage_addr_t addr = __storage_stream_get_addr(stream, STREAM_CHANNEL_WRITE);
+    if (!storage_addr_is_valid(&addr)) {
+        return error(CODE_INVALID_STATE, "__storage_stream_write: addr is not valid: %p", addr.ptr);
+    }
+
+    if (partition == NULL) {
+        storage_device_get_partition_at(self->device, addr, &partition);
+    }
+
+    if (partition == NULL) {
+        error(CODE_INVALID_STATE, "__storage_stream_read: failed to find partition for addr: %p", addr.ptr);
         return 0;
     }
 
-    len_t written = storage_partition_write_at(block, stream->input, src_addr, write_len);
+    len_t written = storage_partition_write_at(partition, addr, src_addr, write_len);
+    STORAGE_STREAM_WRITE_PTR(stream) += written;
+
     if (written == write_len) {
-        stream->input += written;
         return CODE_SUCCESS;
     } else {
         error(CODE_IO_ERROR, "__storage_stream_write: requested write_len %i, got result %i", write_len, written);
@@ -335,50 +1361,86 @@ static code_t __storage_stream_write_byte(stream_t *stream, ptr_t src_addr) {
 }
 
 static code_t __storage_stream_seek(stream_t *stream, stream_channel_t ch, len_t pos, void **out_ptr) {
+    validate_seq(
+        stream != NULL,
+        stream->impl != NULL
+    );
+    
     storage_stream_t *self = stream->impl;
-    storage_device_t *storage = self->device;
-    if (!stream->can_seek(stream, ch)) {
-        return CODE_ACCESS_DENIED;
-    }
+    storage_partition_t *partition = self->partition;
 
-    storage_partition_t *block;
-    ptr_t block_addr;
-    try_fail(storage_device_get_block_from(storage, pos, &block, &block_addr));
+    validatec(self->device != NULL, CODE_NULL_REF);
+    validatec(has_flags(partition->device->permissions, STORAGE_DEVICE_ACTION_SEEK), CODE_ACCESS_DENIED);
 
-    if (ch == STREAM_CHANNEL_WRITE) {
-        stream->input = block_addr;
-    } else if (ch == STREAM_CHANNEL_READ) {
-        stream->output = block_addr;
-    } else if (ch == STREAM_CHANNEL_ALL) {
-        stream->input = block_addr;
-        stream->output = block_addr;
-    } else if (ch == STREAM_CHANNEL_ANY) {
-        if (stream->input == NULL) {
-            stream->input = block_addr;
-        } else if (stream->output == NULL) {
-            stream->output = block_addr;
-        } else {
-            return CODE_INVALID_STATE;
+    storage_addr_t addr = __storage_stream_get_addr(stream, ch);
+
+    if (partition == NULL) {
+        storage_device_get_partition_at(self->device, addr, &partition);
+        if (partition == NULL) {
+            error(CODE_INVALID_STATE, "__storage_stream_seek: failed to find partition for addr: %p", addr.ptr);
+            return CODE_NOT_FOUND;
         }
+
+        addr = storage_partition_get_addr(partition, partition->bounds.addressing, 
+            storage_addr(self->device, partition, partition->bounds.addressing, partition->bounds.start + pos));
+        
+        try_fail(storage_addr_validate(&addr));
+    } else {
+        try_fail(storage_device_validate_addr(partition->device, &addr));
+
+    }
+        
+    if (ch == STREAM_CHANNEL_WRITE) {
+        stream->input = addr.ptr;
+    } else if (ch == STREAM_CHANNEL_READ) {
+        stream->output = addr.ptr;
+    } else if (ch == STREAM_CHANNEL_ALL || ch == STREAM_CHANNEL_ANY) {
+        stream->input = addr.ptr;
+        stream->output = addr.ptr;
     } else {
         return CODE_INVALID_ARGS;
     }
 
     if (out_ptr != NULL) {
-        *out_ptr = block_addr;
+        *out_ptr = addr.ptr;
     }
     
     return CODE_SUCCESS;
 }
 
-code_t storage_device_stream_init(storage_device_t *storage, storage_stream_t *store_stream, ptr_t start_addr, len_t stream_len) {
-    store_stream->device = storage;
-    store_stream->current_addr = start_addr;
-    store_stream->stream_len = stream_len;
+code_t storage_partition_stream_init(storage_stream_t *store_stream, storage_partition_t *partition,
+    len_t offset, len_t stream_len) {
+    validate_seq(
+        store_stream != NULL,
+        partition != NULL
+    );
+
+    storage_partition_bounds_init(&store_stream->bounds, partition, partition->bounds.addressing, partition->bounds.start + offset, partition->bounds.start + offset + stream_len); 
+    try_fail(storage_bounds_validate(&store_stream->bounds, false));
+    
+    if (stream_len > 0) {
+        if (storage_bounds_get_len(&store_stream->bounds) < stream_len) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_device_stream_init: stream bounds size %i is less than stream_len %i", store_stream->partition->size, stream_len);
+        }
+
+        if (((long)partition->size - offset) < stream_len) {
+            return error(CODE_OUT_OF_BOUNDS, "storage_device_stream_init: partition size %i is less than stream_len %i", store_stream->partition->size, stream_len);
+        }
+    }
+
+    // storage_addr_t partition_addr = storage_partition_get_addr(store_stream->partition, STORAGE_ADDRESSING_RELATIVE, start_addr);
+    // if (partition_addr.ptr < partition->start_addr || partition_addr.ptr >= store_stream->partition->start_addr + store_stream->partition->size) {
+    //     return error(CODE_OUT_OF_BOUNDS, "storage_device_stream_init: addr %p is out of bounds", start_addr.ptr);
+    // }
     
     stream_t *stream = &store_stream->base;
     stream_init(stream, NULL);
-    stream->impl = storage;
+
+    // start_addr = storage_partition_get_addr(partition, STORAGE_ADDRESSING_RELATIVE, start_addr);
+    // storage_addr_t end_addr = storage_addr_offset(start_addr, stream_len);
+    // try_fail(storage_partition_validate_addr(partition, partition->device->primary_segment_count, end_addr, 0, 0));
+
+    stream->impl = store_stream;
     stream->can_read = __storage_stream_can_read;
     stream->can_write = __storage_stream_can_write;
     stream->can_seek = __storage_stream_can_seek;
@@ -389,9 +1451,9 @@ code_t storage_device_stream_init(storage_device_t *storage, storage_stream_t *s
     stream->get_pos = __storage_stream_get_pos;
     stream->get_size = __storage_stream_get_size;
     // input will be the WRITE address (input TO the storage device)
-    stream->input = start_addr;
+    stream->input = partition->bounds.start;
     // output will be the READ address (output FROM the storage device)
-    stream->output = start_addr;
+    stream->output = partition->bounds.start;
     stream->read = __storage_stream_read;
     stream->write = __storage_stream_write;
     stream->write_byte = __storage_stream_write_byte;
@@ -403,5 +1465,61 @@ code_t storage_device_stream_init(storage_device_t *storage, storage_stream_t *s
     
     stream->state = STREAM_STATE_INITIALIZED;
 }
+
+// code_t storage_device_stream_init(storage_stream_t *store_stream, storage_device_t *device,
+//     storage_addr_t start_addr, len_t offset, len_t stream_len) {
+
+//     validate_seq(
+//         store_stream != NULL,
+//         device != NULL,
+//         start_addr.ptr != NULL,
+//         stream_len > 0
+//     );
+
+//     try_fail(storage_device_get_partition_at(device, start_addr, &store_stream->partition));
+//     if (store_stream->partition == NULL) {
+//         return error(CODE_OUT_OF_BOUNDS, "storage_device_stream_init: partition not found for addr %p", start_addr.ptr);
+//     }
+
+//     if (store_stream->partition->size < stream_len) {
+//         return error(CODE_OUT_OF_BOUNDS, "storage_device_stream_init: partition size %i is less than stream_len %i", store_stream->partition->size, stream_len);
+//     }
+
+//     storage_addr_t partition_addr = storage_partition_get_addr(store_stream->partition, STORAGE_ADDRESSING_RELATIVE, start_addr);
+//     if (partition_addr.ptr < store_stream->partition->start_addr || partition_addr.ptr >= store_stream->partition->start_addr + store_stream->partition->size) {
+//         return error(CODE_OUT_OF_BOUNDS, "storage_device_stream_init: addr %p is out of bounds", start_addr.ptr);
+//     }
+    
+//     stream_t *stream = &store_stream->base;
+//     stream_init(stream, NULL);
+
+//     store_stream->current_addr = start_addr;
+//     store_stream->stream_len = stream_len > 0 ? stream_len : store_stream->partition->size - (uint32_t)start_addr.ptr;
+    
+//     stream->impl = store_stream;
+//     stream->can_read = __storage_stream_can_read;
+//     stream->can_write = __storage_stream_can_write;
+//     stream->can_seek = __storage_stream_can_seek;
+//     stream->can_flush = __storage_stream_can_flush;
+//     stream->dispose = __storage_stream_dispose;
+//     stream->flush = __storage_stream_flush;
+//     stream->get_len = __storage_stream_get_len;
+//     stream->get_pos = __storage_stream_get_pos;
+//     stream->get_size = __storage_stream_get_size;
+//     // input will be the WRITE address (input TO the storage device)
+//     stream->input = start_addr.ptr;
+//     // output will be the READ address (output FROM the storage device)
+//     stream->output = start_addr;
+//     stream->read = __storage_stream_read;
+//     stream->write = __storage_stream_write;
+//     stream->write_byte = __storage_stream_write_byte;
+//     stream->seek = __storage_stream_seek;
+//     // use default stream behavior for the rest
+//     stream->read_to_end = NULL;
+//     stream->set_pos = NULL;
+    
+    
+//     stream->state = STREAM_STATE_INITIALIZED;
+// }
 
 #endif

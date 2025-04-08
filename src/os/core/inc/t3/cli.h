@@ -172,12 +172,14 @@ typedef struct {
     bool auto_terminate;
     bool auto_newline;
     bool auto_flush;
+    bool claim_stream;
 } cli_writer_config_t;
 #define CLI_WRITER_CONFIG_DEFAULT \
     .width = 128, \
     .auto_terminate = true, \
     .auto_newline = true, \
-    .auto_flush = true
+    .auto_flush = true, \
+    .claim_stream = false
 #define CLI_WRITER_CONFIG(...) CONFIG(cli_writer_config_t, CLI_WRITER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -228,12 +230,13 @@ typedef code_t (*cli_cmd_parser_t)(cli_msg_t *cmd);
 #define CLI_ARG2(_name, _required, _flags, ...) CLI_ARG3(_name, _required, _flags, NULL, __VA_ARGS__)
 #define CLI_ARG1(_name, _required, ...) CLI_ARG2(_name, _required, CLI_ARG_FLAG_SINGLE_VALUE, __VA_ARGS__)
 
-#define CLI_ARG_FLAG(_name, ...) CLI_ARG2(_name, false, CLI_ARG_VALUE_NONE, .datatype = DATATYPE_BOOL, __VA_ARGS__)
-#define CLI_ARG_POS(_name, ...) CLI_ARG2(_name, true, CLI_ARG_FLAG_POSITIONAL | CLI_ARG_FLAG_SINGLE_VALUE, __VA_ARGS__)
-#define CLI_ARG(_name, ...) CLI_ARG1(_name, false, __VA_ARGS__)
-
 #define CLI_ARG_DEFAULT(_value) .default_value = _value
 #define CLI_ARG_VALID(_value1, ...) .valid_values = ((const char *[]){ _value1 OPT_VARGS(__VA_ARGS__), NULL })
+#define CLI_ARG_VALID_BOOL() .valid_values = ((const char *[]){ "0", "1", "false", "true", NULL })
+
+#define CLI_ARG_FLAG(_name, ...) CLI_ARG2(_name, false, CLI_ARG_VALUE_NONE, .datatype = DATATYPE_BOOL, CLI_ARG_VALID_BOOL(), __VA_ARGS__)
+#define CLI_ARG_POS(_name, ...) CLI_ARG2(_name, true, CLI_ARG_FLAG_POSITIONAL | CLI_ARG_FLAG_SINGLE_VALUE, __VA_ARGS__)
+#define CLI_ARG(_name, ...) CLI_ARG1(_name, false, __VA_ARGS__)
 
 
 typedef struct {
@@ -264,6 +267,7 @@ typedef struct __cli_cmd {
     cli_cmd_info_t *info;
     cli_t *cli;
     hashtable_t args;
+    component_log_t log;
     impl_t impl;
 } cli_cmd_t;
 
@@ -275,6 +279,8 @@ typedef struct __cli_reader {
     event_t on_msg;
     // [sender] cli_reader_t* [args] cli_cmd_t*
     event_t on_cmd;
+    // [sender] cli_reader_t* [args] cli_cmd_t*
+    event_t on_invalid_cmd;
     // [sender] cli_reader_t* [args] cli_msg_t*
     event_t on_unknown_msg;
     blob_t buf;
@@ -296,6 +302,7 @@ typedef struct {
     bool auto_terminate;
     bool auto_parse_cmds;
     bool auto_invoke_cmds;
+    bool claim_stream;
 } cli_reader_config_t;
 
 #define CLI_READER_CONFIG_DEFAULT \
@@ -304,7 +311,8 @@ typedef struct {
     .auto_newline = true, \
     .auto_terminate = true, \
     .auto_parse_cmds = true, \
-    .auto_invoke_cmds = false
+    .auto_invoke_cmds = false, \
+    .claim_stream = false
 #define CLI_READER_CONFIG(...) CONFIG(cli_reader_config_t, CLI_READER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -369,7 +377,10 @@ code_t cli_cmd_parse(cli_cmd_t *cmd, cli_msg_t *msg);
 code_t cli_cmd_get_arg(cli_cmd_t *cmd, const char *long_name, const char *short_name, void **out_value);
 code_t cli_cmd_get_str_opt(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value, char *def_value);
 code_t cli_cmd_get_str_req(cli_cmd_t *cmd, const char *long_name, const char *short_name, char **out_value);
-code_t cli_cmd_get_int(cli_cmd_t *cmd, const char *long_name, const char *short_name, int *out_value, int def_value);
+code_t cli_cmd_get_int8(cli_cmd_t *cmd, const char *long_name, const char *short_name, int8_t *out_value, int8_t def_value);
+code_t cli_cmd_get_int16(cli_cmd_t *cmd, const char *long_name, const char *short_name, int16_t *out_value, int16_t def_value);
+code_t cli_cmd_get_int32(cli_cmd_t *cmd, const char *long_name, const char *short_name, int32_t *out_value, int32_t def_value);
+code_t cli_cmd_get_int64(cli_cmd_t *cmd, const char *long_name, const char *short_name, int64_t *out_value, int64_t def_value);
 code_t cli_cmd_get_bool(cli_cmd_t *cmd, const char *long_name, const char *short_name, bool *out_value, bool def_value);
 code_t cli_cmd_get_float(cli_cmd_t *cmd, const char *long_name, const char *short_name, float *out_value, float def_value);
 void cli_cmd_dispose(cli_cmd_t *cmd);

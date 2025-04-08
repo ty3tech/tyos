@@ -7,7 +7,7 @@
 static void *__array_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     array_t *self = itr->container;
-    index_t i = (index_t)itr->state;
+    container_size_t i = (container_size_t)itr->state;
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         if (i < self->count) {
@@ -15,7 +15,7 @@ static void *__array_iterator_next(iterator_t *itr) {
             return self->base.items[i].value;
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
-        if (i >= 0) {
+        if (i > 0) {
             itr->state = (ptr_t)(i - 1);
             return self->base.items[i].value;
         }
