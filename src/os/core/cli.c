@@ -1082,6 +1082,19 @@ void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, v
     }
 }
 
+code_t cli_writer_create_log(cli_writer_t *self, icli_log_writer_t *log_writer, log_config_t *log_config) {
+    if (log_config == NULL) {
+        log_config = &LOG_CONFIG();
+    }
+    
+    log_writer->cli = self;
+    log_writer->base.stream = self->stream;
+    log_writer->base.base.config = *log_config;
+    log_writer->base.base.impl = log_writer;
+    log_writer->base.base.type = LOG_WRITER_TYPE_CLI;
+}
+
+
 void cli_writer_dispose(cli_writer_t *self) {
     // TOOD: verify that we've disposed everything the writer has created
     if (self->stream != NULL) {

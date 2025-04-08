@@ -12,17 +12,6 @@
 #if OS_CAPS(CORE_LOG)
 
 
-typedef enum {
-    LOG_WRITER_STATUS_IDLE,
-    LOG_WRITER_STATUS_WRITING,
-    LOG_WRITER_STATUS_FLUSHING,
-    LOG_WRITER_STATUS_ERROR
-} log_writer_status_t;
-
-typedef struct __log_writer_state {
-    log_writer_status_t status;
-    queue_t queue;
-} log_writer_state_t;
 
 typedef struct {
     log_severity_t severity;
@@ -69,12 +58,15 @@ static char __def_log_buffer[LOG_DEF_BUFFER_SIZE];
 static blob_t __def_log_blob;
 static cli_writer_t __def_log_cli;
 static stream_t __def_log_stream;
+#if CFG_LOG_QUEUE_ENABLED
+static queue_t __def_log_queue;
+#endif
 // static ansi_log_t __ansi_log_def;
 
 log_config_t def_log_config = {
     .threshold = DEF_LOG_SEVERITY, 
     .panic_on_fatal = true, 
-    .clock = NULL, 
+    // .clock = NULL, 
     .print_timestamp = false,
     .indent = 0,
     .log_counter = 0,
@@ -84,7 +76,6 @@ log_config_t def_log_config = {
 // #endif
     .prefix = NULL
 };
-static log_writer_state_t __def_log_state;
 static hal_log_writer_t __def_log = { 
     .base = {
         .cli = &__def_log_cli,
@@ -94,7 +85,7 @@ static hal_log_writer_t __def_log = {
                 .write = log_write,
                 .writev = log_writev,
                 .config = LOG_CONFIG(),
-                .state = &__def_log_state
+                .state = NULL            
             }
         }
     }
@@ -338,15 +329,15 @@ static code_t __log_writer_flush(stream_t *stream) {
 }
 
 
-static void __log_writer_init(ilog_writer_t *log, log_writer_state_t *state, log_writer_create_args_t *args) {
-    // if (log->config == NULL) {
-    //     log->config = mem->alloc0(sizeof(log_config_t));
-    // }
-    
-    if (state == NULL) {
-        state = mem->alloc0(sizeof(log_writer_state_t));
+static void __log_writer_init(ilog_writer_t *log, void *state, log_config_t *config) {
+    if (config == NULL) {
+        config = &LOG_CONFIG();
     }
-    state->status = LOG_WRITER_STATUS_IDLE;
+    
+    // if (state == NULL) {
+    //     state = mem->alloc0(sizeof(log_writer_state_t));
+    // }
+    log->status = LOG_WRITER_STATUS_IDLE;
     log->state = state;
     log->type = LOG_WRITER_TYPE_UNKNOWN;
     log->flush = NULL;
@@ -354,33 +345,37 @@ static void __log_writer_init(ilog_writer_t *log, log_writer_state_t *state, log
     log->writev = NULL;
     log->impl = NULL;
 
-    queue_config_t queue_args = QUEUE_CONFIG();
+#if CFG_LOG_QUEUE_ENABLED
+    queue_config_t queue_config = QUEUE_CONFIG();
     log_config_t queue_log_config = LOG_CONFIG();
     queue_log_config.threshold = LOG_NONE;
     queue_args.log_config = &queue_log_config;
-    queue_init(&state->queue, &queue_args);
+    queue_init(&__def_log_queue, &queue_args);
+#endif
 
-    log->config.threshold = args->threshold;
-    log->config.prefix = NULL;
-    log->config.indent = 0;
-    log->config.log_counter = 0;
-    log->config.panic_on_fatal = args->panic_on_fatal;
-    log->config.print_severity = args->print_severity;
-    log->config.print_tag = args->print_tag;
-    log->config.tag = args->tag;
-    log->config.prefix = args->prefix;
+    log->config = *config;
+    // log->config.threshold = config->threshold;
+    // log->config.prefix = NULL;
+    // log->config.indent = 0;
+    // log->config.log_counter = 0;
+    // log->config.panic_on_fatal = config->panic_on_fatal;
+    // log->config.print_severity = config->print_severity;
+    // log->config.print_tag = config->print_tag;
+    // log->config.tag = config->tag;
+    // log->config.prefix = config->prefix;
 
 #if OS_CAPS(CORE_TIME)
-    log->config.print_timestamp = args->print_timestamp;
-    log->config.clock = args->clock;
-    if (log->config.clock == NULL) {
-        log->config.clock = stopwatch_create(TIME_PREC_US, true);
-    }
+    log->config.print_timestamp = config->print_timestamp;
+    // TODO: revisit if the log having a custom clock is useful 
+    // log->config.clock = config->clock;
+    // if (log->config.clock == NULL) {
+    //     log->config.clock = stopwatch_create(TIME_PREC_US, true);
+    // }
 #endif
 }
 
-void log_writer_init(ilog_writer_t *log, log_writer_create_args_t *args) {
-    __log_writer_init(log, NULL, args);
+void log_writer_init(ilog_writer_t *log, log_config_t *config) {
+    __log_writer_init(log, NULL, config);
 }
 
 static void __init_def_log() {
@@ -403,10 +398,11 @@ static void __init_def_log() {
     args.auto_terminate = false;
     cli_writer_init(&__def_log_cli, &__def_log_stream, &args);
 
-    log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
+    log_config_t def_config = LOG_CONFIG();
+    // log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
     // def_args.cli = &__def_cli;
-    def_args.use_shared_buffer = true;
-    __log_writer_init(&__def_log.base.base.base, &__def_log_state, &def_args);
+    // def_args.use_shared_buffer = true;
+    __log_writer_init(&__def_log.base.base.base, NULL, &def_config);
     __def_log.base.base.base.impl = &__def_log;
     __def_log.base.base.base.type = LOG_WRITER_TYPE_CLI;
     // __def_log.base.base.base.write = log_write;
@@ -539,7 +535,7 @@ static void __log_write_end(ilog_writer_t *log, log_config_t *config, stream_t *
     }
 #endif
 
-    log->state->status = LOG_WRITER_STATUS_FLUSHING;
+    log->status = LOG_WRITER_STATUS_FLUSHING;
 
     if (log->flush == NULL || log->flush(log) < CODE_SUCCESS) {
 #if CAPS(CORE, ATOMIC)
@@ -567,7 +563,7 @@ static void __log_write_end(ilog_writer_t *log, log_config_t *config, stream_t *
 
     ansi_style_dispose(style);
 
-    log->state->status = LOG_WRITER_STATUS_IDLE;
+    log->status = LOG_WRITER_STATUS_IDLE;
 }
 
 // #pragma GCC push_options
@@ -603,16 +599,20 @@ void log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity
 }
 
 void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
+    if (config != NULL && config->log_writer != NULL && log != config->log_writer) {
+        log = config->log_writer;
+    }
+
     if (!__log_should_write(&log, &config, severity)) {
         return;
     }
 
-    if (log->state->status == LOG_WRITER_STATUS_ERROR) {
+    if (log->status == LOG_WRITER_STATUS_ERROR) {
 #if DEBUG
         hal_sys_panic(CODE_INVALID_STATE, "log_write: log writer is already in an error state");
 #endif
         return;
-    } else if (log->state->status != LOG_WRITER_STATUS_IDLE) {
+    } else if (log->status != LOG_WRITER_STATUS_IDLE) {
         // TODO: queue log entries if already writing... this is too treacherous, needs to be rethought
         // and completely bulletproof so we don't have concurrency issues, deadlocks, stack overflows, etc.
         // log_entry_t *entry = pool_take(&__log_entry_pool);
@@ -627,7 +627,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         // queue_enqueue(&log->state->queue, entry);
         return;
     } else {
-        log->state->status = LOG_WRITER_STATUS_WRITING;
+        log->status = LOG_WRITER_STATUS_WRITING;
     }
 
     // TODO: should we always check for log->writev implementation first?
@@ -637,7 +637,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         // better than falling back to the default log writer?
         log->writev(log, config, severity, code, msg, valist);
         if (log->flush != NULL) {
-            log->state->status = LOG_WRITER_STATUS_FLUSHING;
+            log->status = LOG_WRITER_STATUS_FLUSHING;
             log->flush(log);
         }
     } else {
@@ -670,7 +670,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
 
             if (style == NULL) {
                 // TODO: need to track errors outside of just logging, especially when we can't log them
-                log->state->status = LOG_WRITER_STATUS_IDLE;
+                log->status = LOG_WRITER_STATUS_IDLE;
                 return;
             }
 
@@ -733,7 +733,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
                 ansi_style_dispose(style);
 
                 if (log->flush != NULL) {
-                    log->state->status = LOG_WRITER_STATUS_FLUSHING;
+                    log->status = LOG_WRITER_STATUS_FLUSHING;
                     log->flush(log);
                 }
             } else if (log->type == LOG_WRITER_TYPE_CUSTOM || 
@@ -742,7 +742,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
                 // better than falling back to the default log writer?
                 log->writev(log, config, severity, code, msg, valist);
                 if (log->flush != NULL) {
-                    log->state->status = LOG_WRITER_STATUS_FLUSHING;
+                    log->status = LOG_WRITER_STATUS_FLUSHING;
                     log->flush(log);
                 }
             } else {
@@ -754,8 +754,9 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         }
     }
 
-    log->state->status = LOG_WRITER_STATUS_IDLE;
+    log->status = LOG_WRITER_STATUS_IDLE;
 
+#if CFG_LOG_QUEUE_ENABLED
     if (log->state->queue.count > 0) {
         log_entry_t *entry = queue_dequeue(&log->state->queue);
         if (entry != NULL) {
@@ -765,6 +766,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
             error(CODE_COLLECTION_EMPTY, "log_write: failed to dequeue log entry, count > 0 but entry is NULL");
         }
     }
+#endif
 }
 // #pragma GCC pop_options
 
@@ -822,7 +824,19 @@ void indent_to(short indent_to) {
 
 void log_heading(log_config_t *config, cli_heading_t *heading, char *format, va_list valist) {
     // TODO: styling and/or severity options?
-    cli_heading(__def_log.base.cli, heading, true, format, valist);
+    cli_writer_t *cli = __def_log.base.cli;
+
+    if (config != NULL && config->log_writer != NULL) {
+        if (config->log_writer->type == LOG_WRITER_TYPE_CLI) {
+            icli_log_writer_t *cli_log = (icli_log_writer_t*)config->log_writer;
+            cli = cli_log->cli;
+        } else {
+            // TODO: warn that the provided log writer is not a CLI writer?
+            log_warn(config, "cli_heading: config->log_writer is not a CLI writer and will be ignored");
+        }
+    }
+    
+    cli_heading(cli, heading, true, format, valist);
     __def_log.base.cli->stream->flush(__def_log.base.cli->stream);
 }
 
@@ -871,7 +885,7 @@ void heading3(char *msg, ...) {
 void log_debug(log_config_t *config, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_writev(NULL, config, LOG_DEBUG, 0, msg, valist);
+    log_writev(config ? config->log_writer : NULL, config, LOG_DEBUG, 0, msg, valist);
     va_end(valist);
 }
 
@@ -885,7 +899,7 @@ void debug(char *msg, ...) {
 void log_verbose(log_config_t *config, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_writev(NULL, config, LOG_VERBOSE, 0, msg, valist);
+    log_writev(config ? config->log_writer : NULL, config, LOG_VERBOSE, 0, msg, valist);
     va_end(valist);
 }
 
@@ -899,7 +913,7 @@ void verbose(char *msg, ...) {
 void log_info(log_config_t *config, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_writev(NULL, config, LOG_INFO, 0, msg, valist);
+    log_writev(config ? config->log_writer : NULL, config, LOG_INFO, 0, msg, valist);
     va_end(valist);
 }
 
@@ -913,7 +927,7 @@ void info(char *msg, ...) {
 void log_warn(log_config_t *config, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_writev(NULL, config, LOG_WARN, 0, msg, valist);
+    log_writev(config ? config->log_writer : NULL, config, LOG_WARN, 0, msg, valist);
     va_end(valist);
 }
 
@@ -927,7 +941,7 @@ void warn(char *msg, ...) {
 code_t log_error(log_config_t *config, code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_writev(NULL, config, LOG_ERROR, code, msg, valist);
+    log_writev(config ? config->log_writer : NULL, config, LOG_ERROR, code, msg, valist);
     va_end(valist);
     return code;
 }
@@ -943,7 +957,7 @@ code_t error(code_t code, char *msg, ...) {
 code_t log_fatal(log_config_t *config, code_t code, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_writev(NULL, config, LOG_FATAL, code, msg, valist);
+    log_writev(config ? config->log_writer : NULL, config, LOG_FATAL, code, msg, valist);
     va_end(valist);
     return code;
 }
@@ -962,7 +976,7 @@ code_t fatal(code_t code, char *msg, ...) {
 
 
 /********* BIN PRINTING *********/
-char bin_buf[LOG_DEF_BUFFER_SIZE];
+static char bin_buf[LOG_DEF_BUFFER_SIZE];
 
 static void __bin_print_bit(bit_order_t bit_order, byte_t *bytes, uint8_t byte, uint8_t bit) {
     if (bit_order == BIT_ORDER_MSB) {

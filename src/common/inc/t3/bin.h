@@ -2,7 +2,7 @@
 
 
 #include "t3_common.h"
-
+#include "t3/log.h"
 
 typedef enum {
     // the default behavior is to throw an error if the data bounds are exceeded
@@ -42,3 +42,10 @@ typedef struct {
     bool allocd;
     ibuf_t *ibuf;
 } blob_t;
+
+#if OS_CAPS(CORE_LOG)
+typedef struct {
+    ilog_writer_t base;
+    ibuf_t *buf;
+} ibuf_log_writer_t;
+#endif

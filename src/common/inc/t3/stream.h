@@ -4,6 +4,7 @@
 #include "t3_common.h"
 #include "t3/bin.h"
 #include "t3/events.h"
+#include "t3/log.h"
 
 typedef struct __stream stream_t;
 
@@ -160,6 +161,13 @@ typedef struct __stream {
     code_t(*dispose)(struct __stream *stream);
     impl_t impl;
 } stream_t;
+
+#if OS_CAPS(CORE_LOG)
+typedef struct {
+    ilog_writer_t base;
+    stream_t *stream;
+} istream_log_writer_t;
+#endif
 
 
 typedef struct {

@@ -3,6 +3,7 @@
 
 #include "t3_common.h"
 #include "t3/core.h"
+#include "t3/component.h"
 #include "t3/core/time.h"
 #include "t3/core/bin.h"
 #include "t3/core/stream.h"
@@ -325,6 +326,12 @@ typedef struct __cli {
 } cli_t;
 
 
+typedef struct {
+    istream_log_writer_t base;
+    cli_writer_t *cli;
+} icli_log_writer_t;
+
+
 extern cli_heading_t cli_heading1;
 extern cli_heading_t cli_heading2;
 extern cli_heading_t cli_heading3;
@@ -364,6 +371,7 @@ void cli_put(ansi_log_t *self, void *c, len_t len);
 void cli_write(cli_writer_t *cli, bool newline, bool terminate, char *format, ...);
 void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, va_list valist);
 void cli_writer_dispose(cli_writer_t *self);
+code_t cli_writer_create_log(cli_writer_t *self, icli_log_writer_t *log_writer, log_config_t *log_config);
 
 code_t cli_reader_init(cli_reader_t *self, stream_t *input_stream, cli_reader_config_t *config);
 code_t cli_reader_update(cli_reader_t *self);

@@ -7,9 +7,9 @@
 #include <stdarg.h>
 
 // .data + .bss
-#define __STATIC_MEM_ALLOCD 22508
+#define __STATIC_MEM_ALLOCD 22796
 // .text
-#define __STATIC_FLASH_ALLOCD 269644
+#define __STATIC_FLASH_ALLOCD 276476
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 

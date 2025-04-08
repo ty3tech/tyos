@@ -8,7 +8,6 @@
 #include "t3/hal/log.h"
 #include "t3/core/stream.h"
 #include "t3/core/events.h"
-#include "t3/containers/stack.h"
 #include "t3/hal/io.h"
 
 
@@ -27,34 +26,34 @@ __decl_initializer__(hal_logging);
 
 
 
-typedef struct {
-    log_severity_t threshold;
-    bool print_severity;
-    bool print_tag;
-    bool print_source;
-    bool panic_on_fatal;
-    void *source;
-    char *source_name;
-    char *prefix;
-    char *tag;
-    cli_writer_t *cli;
-    bool use_shared_buffer;
-#if OS_CAPS(CORE_TIME)
-    bool print_timestamp;
-    stopwatch_t *clock;
-#endif
-} log_writer_create_args_t;
+// typedef struct {
+//     log_severity_t threshold;
+//     bool print_severity;
+//     bool print_tag;
+//     bool print_source;
+//     bool panic_on_fatal;
+//     void *source;
+//     char *source_name;
+//     char *prefix;
+//     char *tag;
+//     cli_writer_t *cli;
+//     bool use_shared_buffer;
+// #if OS_CAPS(CORE_TIME)
+//     bool print_timestamp;
+//     stopwatch_t *clock;
+// #endif
+// } log_writer_create_args_t;
 
-#if OS_CAPS(CORE_TIME)
-#define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false}
-#else
-#define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false, false, NULL}
-#endif
+// #if OS_CAPS(CORE_TIME)
+// #define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false}
+// #else
+// #define LOG_WRITER_CREATE_ARGS_DEF() {DEF_LOG_SEVERITY, true, true, true, true, NULL, NULL, NULL, NULL, NULL, false, false, NULL}
+// #endif
 
 ilog_writer_t *def_log();
 stream_t *def_log_stream();
 
-void log_writer_init(ilog_writer_t *log, log_writer_create_args_t *args);
+void log_writer_init(ilog_writer_t *log, log_config_t *config);
 const char *log_get_severity_tag(log_severity_t severity);
 void log_indent(log_config_t *config, short indent_by);
 void log_indent_to(log_config_t *config, short indent_to);

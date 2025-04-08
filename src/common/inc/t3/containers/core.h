@@ -4,6 +4,7 @@
 #include "t3_common.h"
 #include "t3/mem.h"
 #include "t3/component.h"
+#include "t3/log.h"
 
 
 struct __container;
