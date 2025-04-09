@@ -115,9 +115,10 @@ typedef struct __ilog_writer {
     impl_t impl;
     log_writer_status_t status;
     void *state;
-    void(*write)(struct __ilog_writer *self, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
-    void(*writev)(struct __ilog_writer *self, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
-    code_t(*flush)(struct __ilog_writer *self);
+    bool (*should_write)(struct __ilog_writer *self, log_config_t *config, log_severity_t severity);
+    void (*write)(struct __ilog_writer *self, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
+    void (*writev)(struct __ilog_writer *self, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+    code_t (*flush)(struct __ilog_writer *self);
 } ilog_writer_t;
 
 

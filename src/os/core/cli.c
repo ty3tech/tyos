@@ -1082,6 +1082,36 @@ void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, v
     }
 }
 
+static void __cli_log_writev(struct __ilog_writer *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
+    log->status = LOG_WRITER_STATUS_WRITING;
+    icli_log_writer_t *self = log->impl;
+    cli_writer_t *cli = self->cli;
+    stream_t *stream = cli->stream;
+
+    cli_writev(cli, cli->auto_newline, true, msg, valist);
+}
+
+static void __cli_log_write(struct __ilog_writer *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...) {
+    log->status = LOG_WRITER_STATUS_WRITING;
+    va_list valist;
+    va_start(valist, msg);
+    __cli_log_writev(log, config, severity, code, msg, valist);
+    va_end(valist);
+}
+
+static code_t __cli_log_flush(struct __ilog_writer *log) {
+    log->status = LOG_WRITER_STATUS_FLUSHING;
+    icli_log_writer_t *self = log->impl;
+    cli_writer_t *cli = self->cli;
+    stream_t *stream = cli->stream;
+
+    if (stream->can_flush != NULL && stream->can_flush(stream)) {
+        return stream->flush(stream);
+    }
+
+    return CODE_UNHANDLED;
+}
+
 code_t cli_writer_create_log(cli_writer_t *self, icli_log_writer_t *log_writer, log_config_t *log_config) {
     if (log_config == NULL) {
         log_config = &LOG_CONFIG();
@@ -1092,6 +1122,10 @@ code_t cli_writer_create_log(cli_writer_t *self, icli_log_writer_t *log_writer, 
     log_writer->base.base.config = *log_config;
     log_writer->base.base.impl = log_writer;
     log_writer->base.base.type = LOG_WRITER_TYPE_CLI;
+    log_writer->base.base.write = __cli_log_write;
+    log_writer->base.base.writev = __cli_log_writev;
+    log_writer->base.base.flush = __cli_log_flush;
+    log_writer->base.base.status = LOG_WRITER_STATUS_IDLE;
 }
 
 
@@ -1896,11 +1930,30 @@ code_t cli_cmd_register(const cli_cmd_info_t *cmd_info) {
 
 
 
+
+
+static char *__cli_cmd_get_log_tag(void *state) {
+    cli_cmd_t *cmd = (cli_cmd_t *)state;
+    if (cmd == NULL) {
+        return "(null)";
+    }
+    if (cmd->info != NULL) {
+        return (char *)cmd->info->name;
+    } else {
+        return "(unknown)";
+    }
+}
+
 code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer) {
     validate(cli != NULL);
     validate(reader != NULL || writer != NULL);
     cli->reader = reader;
     cli->writer = writer;
+
+    log_config_t log_config = LOG_CONFIG();
+    log_config.get_tag = __cli_cmd_get_log_tag;
+
+    cli_writer_create_log(writer, &cli->log_writer, &log_config);
 }
 
 void cli_dispose(cli_t *cli) {
@@ -1915,17 +1968,7 @@ void cli_dispose(cli_t *cli) {
 }
 
 
-static char *__cli_cmd_get_log_tag(void *state) {
-    cli_cmd_t *cmd = (cli_cmd_t *)state;
-    if (cmd == NULL) {
-        return "(null)";
-    }
-    if (cmd->info != NULL) {
-        return (char *)cmd->info->name;
-    } else {
-        return "(unknown)";
-    }
-}
+
 
 static void __cli_init() {
     pool_config_t pool_args = POOL_CONFIG();

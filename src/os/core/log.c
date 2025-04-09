@@ -580,11 +580,14 @@ volatile static bool __log_should_write(ilog_writer_t **log, log_config_t **conf
     if (*config == NULL) {
         *config = &(*log)->config;
         if (*config == NULL) {
-            *config = &__def_log.base.base.base.config;
+            // *config = &__def_log.base.base.base.config;
+            *config = &LOG_CONFIG();
         }
     }
-    
-    if ((*config)->threshold == LOG_NONE || severity < (*config)->threshold) {
+
+    if ((*log)->should_write != NULL) {   
+        return (*log)->should_write(*log, *config, severity);
+    } else if ((*config)->threshold == LOG_NONE || severity < (*config)->threshold) {
         return false;
     }
 

@@ -89,7 +89,9 @@ code_t fs_format(fs_t *fs) {
 }
 
 code_t fs_mount(fs_t *fs) {
-    validate(fs != NULL);
+    validate_seq(
+        fs != NULL,
+        !fs->is_mounted);
 
     code_t result = fs->impl.mount(&fs->impl);
     if (result == CODE_SUCCESS) {

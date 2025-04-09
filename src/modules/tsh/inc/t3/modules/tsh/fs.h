@@ -21,7 +21,15 @@ typedef struct {
 } fs_cmd_mount_t;
 
 typedef struct {
-    cli_msg_t *cmd;
+    cli_cmd_t *cmd;
+    index_t storage_device_index;
+    char *path;
+    bool list_all;
+    bool long_format;
+} fs_cmd_ls_t;
+
+typedef struct {
+    cli_cmd_t *cmd;
     index_t storage_device_index;
     const char *path;
     const char *mount_point;

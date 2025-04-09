@@ -234,6 +234,9 @@ typedef code_t (*cli_cmd_parser_t)(cli_msg_t *cmd);
 #define CLI_ARG_DEFAULT(_value) .default_value = _value
 #define CLI_ARG_VALID(_value1, ...) .valid_values = ((const char *[]){ _value1 OPT_VARGS(__VA_ARGS__), NULL })
 #define CLI_ARG_VALID_BOOL() .valid_values = ((const char *[]){ "0", "1", "false", "true", NULL })
+#define CLI_ARG_SHORT(_name) .short_name = _name
+#define CLI_ARG_DATATYPE(_datatype) .datatype = _datatype
+
 
 #define CLI_ARG_FLAG(_name, ...) CLI_ARG2(_name, false, CLI_ARG_VALUE_NONE, .datatype = DATATYPE_BOOL, CLI_ARG_VALID_BOOL(), __VA_ARGS__)
 #define CLI_ARG_POS(_name, ...) CLI_ARG2(_name, true, CLI_ARG_FLAG_POSITIONAL | CLI_ARG_FLAG_SINGLE_VALUE, __VA_ARGS__)
@@ -316,6 +319,10 @@ typedef struct {
     .claim_stream = false
 #define CLI_READER_CONFIG(...) CONFIG(cli_reader_config_t, CLI_READER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+typedef struct {
+    istream_log_writer_t base;
+    cli_writer_t *cli;
+} icli_log_writer_t;
 
 // TODO: implement more of the writer/reader functions on the cli_t, and make them
 // instance methods on the reader/writer structs to allow different implementations
@@ -323,13 +330,9 @@ typedef struct __cli {
     debug_name();
     cli_reader_t *reader;
     cli_writer_t *writer;
+    icli_log_writer_t log_writer;
 } cli_t;
 
-
-typedef struct {
-    istream_log_writer_t base;
-    cli_writer_t *cli;
-} icli_log_writer_t;
 
 
 extern cli_heading_t cli_heading1;

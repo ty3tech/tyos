@@ -17,7 +17,7 @@ static code_t __fs_mount_cmd_invoke(impl_t impl) {
         result = fs_mount(fs);
         if (result == CODE_SUCCESS) {
             info("fs_cmd_mount: successfully mounted filesystem");
-            try_fail(fs_unmount(fs));
+            // try_fail(fs_unmount(fs));
         } else if (result == CODE_CORRUPT) {
             info("fs_cmd_mount: filesystem is either unformatted or corrupt.");
         } else {
@@ -37,6 +37,7 @@ static code_t __fs_mount_cmd_parse(cli_cmd_t *cmd, impl_t impl) {
     char *fs_type;
     try_fail(cli_cmd_get_str_req(cmd, "--fs", "-f", &fs_type));
     cli_cmd_get_int16(cmd, "--device", "-d", (sindex_t *)&self->storage_device_index, BOARD_STORAGE_DEVICE_COUNT == 1 ? 0 : -1);
+    cli_cmd_get_int16(cmd, "--partition", "-p", (sindex_t *)&self->partition_index, BOARD_STORAGE_PARTITION_COUNT == 1 ? 0 : -1);
 
     if (strcmp(fs_type, "lfs") == 0) {
         self->fs_type = FS_IMPL_LITTLEFS;
