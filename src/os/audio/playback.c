@@ -32,7 +32,7 @@ static void __channel_init(playback_channel_t *self, uint8_t channel_num, playba
     }
     prop_init(&self->volume_prop, &PROP_CONFIG(.name = name_buf, .datatype = DATATYPE_FLOAT32, .pvalue = &self->volume, .description = "volume level for channel"));
 #endif
-    self->plugins = mem->alloc(sizeof(plugin_t) * PLUGINS_PER_CHANNEL);
+    self->plugins = mem->alloc(sizeof(audio_plugin_t) * PLUGINS_PER_CHANNEL);
 
     for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
         self->plugins[i] = NULL;
@@ -60,7 +60,7 @@ static void __channel_update(audio_player_t *player, playback_channel_t *self, s
     self->sound = sound;
 }
 
-bool channel_insert_plugin(playback_channel_t *self, plugin_t *plugin, uint8_t slot, bool overwrite) {
+bool channel_insert_plugin(playback_channel_t *self, audio_plugin_t *plugin, uint8_t slot, bool overwrite) {
     debug("inserting plugin into slot %i...", slot);
     if (slot > PLUGINS_PER_CHANNEL) {
         raise_error_msgf("invalid plugin slot: %i. max per channel is %i", slot, PLUGINS_PER_CHANNEL);
@@ -109,6 +109,15 @@ static void __timeline_update(audio_player_t *player) {
 
 //**** PLAYBACK MIXER ****//
 static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
+    if (player->source == NULL) {
+        return;
+    }
+    if (mixer->channel_count == 0) {
+        return;
+    }
+    if (mixer->channels == NULL) {
+        return;
+    }
     for (uint8_t i = 0; i < mixer->channel_count; i++) {
         sound_t *sound = player->source->get_channel(player->source, i);
         sound->volume.mix = 1.0;
@@ -123,7 +132,7 @@ static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
 
 
 //**** PLUGIN ****//
-void plugin_init(plugin_t *self, char *name, void *impl) {
+void plugin_init(audio_plugin_t *self, char *name, void *impl) {
     self->impl = impl;
     self->is_enabled = true;
     self->next = NULL;
@@ -132,7 +141,7 @@ void plugin_init(plugin_t *self, char *name, void *impl) {
     prop_group_init(&self->props, name, impl);
 }
 
-void plugin_dispose(plugin_t *self) {
+void plugin_dispose(audio_plugin_t *self) {
     if (self->dispose != NULL) {
         self->dispose(self->impl);
     }
@@ -239,7 +248,9 @@ bool audio_player_update(audio_player_t *self) {
 
         if (stopwatch_timer_has_elapsed(&self->timer)) {
             __timeline_update(self);
-            self->source->update(self->source, self);
+            if (self->source != NULL) {
+                self->source->update(self->source, self);
+            }
             __mixer_update(self, &self->mixer);
             stopwatch_timer_reset(&self->timer);
 
@@ -254,6 +265,10 @@ bool audio_player_update(audio_player_t *self) {
 }
 
 void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
+    if (self->source != NULL) {
+        // TODO: dispose of/deactivate old source...
+    }
+
     self->source = src;
     // TODO: probably need to reset some things here...
 }

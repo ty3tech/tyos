@@ -23,7 +23,7 @@ typedef struct {
 } envelope_state_t;
 
 typedef struct {
-    plugin_t base;
+    audio_plugin_t base;
     float attack;
     ctrl(pot, attack);
     float decay;
@@ -41,7 +41,7 @@ typedef struct {
 } chorus_state_t;
 
 typedef struct {
-    plugin_t base;
+    audio_plugin_t base;
     float speed;
     ctrl_map_f speed_ctrl;
     float depth;
@@ -52,7 +52,7 @@ typedef struct {
 } chorus_plugin_t;
 
 typedef struct {
-    plugin_t base;
+    audio_plugin_t base;
     music_meta_t *meta;
     music_scale_t *scale;
 } autotune_plugin_t;

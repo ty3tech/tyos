@@ -131,7 +131,7 @@ cwd() {
         export CWD
         echo "$CWD"
     else
-        CWD=$(realpath $(pwd))
+        CWD=$(realpath "$(pwd)")
         export CWD
         echo "$CWD"
     fi
@@ -319,36 +319,91 @@ venv_deactivate () {
 }
 
 venv_activate () {
-    env="$1"
-
-    if [[ -z "$env" ]]; then
+    if [[ -z "$1" ]]; then
         CWD=$(cwd)
         env="$CWD/.venv"
-        verbose "checking for venv from CWD: $env"
-        if [[ -d "$env" ]]; then
-            info "using relative venv: $env"
+    else
+        CWD=$(realpath "$1")
+        if [[ $(basename "$CWD") == ".venv" ]]; then
+            env="$CWD"
         else
-            warn "no venv exists at $env, creating new venv..."
+            env="$CWD/.venv"
+        fi
+    fi
+
+    verbose "venv_activate: CWD=$env"
+    verbose "venv_activate: env=$env"
+
+    if [[ -n "$VIRTUAL_ENV" ]]; then
+        if [[ "$VIRTUAL_ENV" == "$env" ]]; then
+            log "venv $VIRTUAL_ENV is already active"
+            return 1
+        else
+            warn "venv '$VIRTUAL_ENV' is already active, it must be deactivated before activating another"
+            info "do you want to: \n  (d)eactivate the current venv?\n  (u)se the current venv?\n  (c)ancel the operation?"
+            read -r
+
+            if [[ "$REPLY" == "c" ]]; then
+                warn "cancelling operation"
+                return 1
+            elif [[ "$REPLY" == "d" ]]; then
+                info "deactivating current venv $VIRTUAL_ENV"
+                venv_deactivate
+                if [[ -n "$VIRTUAL_ENV" ]]; then
+                    error "venv '$VIRTUAL_ENV' is still active after deactivation"
+                    return 1
+                else
+                    info "successfully deactivated venv $VIRTUAL_ENV"
+                fi
+            elif [[ "$REPLY" == "u" ]]; then
+                info "using current venv $VIRTUAL_ENV"
+                return 0
+            else
+                warn "invalid option: '$REPLY', cancelling operation..."
+                return 1
+            fi
+        fi
+    fi
+
+    if [[ -z "$env" || ! -d "$env" ]]; then
+        search_dir="$CWD"
+        # search up the parent dir for a .venv
+        warn "no venv exists at $env, searching parent directories for parent env..."
+        while [[ ! -d "$env" && -d "$search_dir" && "$search_dir" != "/" ]]; do
+            search_dir=$(realpath "$search_dir/..")
+            env="$search_dir/.venv"
+            verbose "checking for venv at $env"
+        done
+
+        if [[ -d "$env" ]]; then
+            info "found parent venv at $env"
+            info "do you want to use this venv? (y/n)"
+            read -r
+
+            if [[ "$REPLY" != "y" ]]; then
+                warn "venv not activated, exiting..."
+                return 1
+            fi
+        else
+            # no venv found, create one
+            env="$CWD/.venv"
+
+            warn "no venv found, do you want to create a new venv at $env? (y/n)"
+            read -r
+
+            if [[ "$REPLY" != "y" ]]; then
+                warn "venv not created, exiting..."
+                return 1
+            fi
+            # create a new venv
+            info "creating new venv at $env"
+
             python3 -m venv --system-site-packages "$env"
 
             if [[ -d "$env" ]]; then
                 info "venv successfully created at $env"
             else
                 error "unable to create venv at $env"
-                return 1
-            fi
-        fi
-    fi
-
-    if [[ -n "$VIRTUAL_ENV" ]]; then
-        if [[ "$VIRTUAL_ENV" == "$env" ]]; then
-            log "venv $VIRTUAL_ENV is already active"
-            return 0
-        else
-            warn "venv '$VIRTUAL_ENV' is already active, it must be deactivated before activating another"
-            venv_deactivate
-            if [[ -n "$VIRTUAL_ENV" ]]; then
-                error "venv $VIRTUAL_ENV is still active after deactivation"
                 return 1
             fi
         fi
@@ -881,4 +936,169 @@ load_env() {
     for env_file in "${ENV_FILES[@]}"; do
         load_env_file "$env_file"
     done
+}
+
+
+install_aptdeps() {
+    if [[ -z "$1" ]]; then
+        deps_file="$(cwd)/aptdeps"
+    else
+        deps_file=$(realpath "$1")
+    fi
+
+    if [[ ! -f "$deps_file" ]]; then
+        error "no aptdeps file found at $deps_file"
+        return 1
+    fi
+    
+    info "processing aptdeps file: $deps_file"
+    echo "loading apt dependencies"
+    apt_deps_list="$(cat "$deps_file")"
+
+    if [[ -z "$apt_deps_list" ]]; then
+        error "no apt dependencies found in $deps_file"
+        return 1
+    fi
+    
+    apt_deps=""
+
+    for dep in $apt_deps_list; do
+        if [[ "$dep" =~ ^# ]]; then
+            # skip comments
+            continue
+        fi
+        echo "found apt dependency: $dep"
+        apt_deps="$apt_deps $dep"
+    done
+
+    info "installing apt deps: $apt_deps"
+    sudo apt-get install -y "$apt_deps"
+
+    return 0
+}
+
+install_pipdeps() {
+    if [[ -z "$VIRTUAL_ENV" ]]; then
+        error "no venv is active, cannot install pip dependencies"
+        return 1
+    else
+        info "install_pipdeps: venv is active: $VIRTUAL_ENV"
+    fi
+
+    if [[ -z "$1" ]]; then
+        CWD=$(cwd)
+        deps_file="$CWD/pipdeps"
+        reqs_file="$CWD/requirements.txt"
+    else
+        if [[ $(basename "$1") == "pipdeps" ]]; then
+            deps_file="$1"
+            reqs_file="$(dirname "$1")/requirements.txt"
+        else
+            deps_file="$1/pipdeps"
+            reqs_file="$1/requirements.txt"
+        fi
+    fi
+
+    if [[ ! -f "$deps_file" ]]; then
+        error "no pipdeps file found at $deps_file"
+        return 1
+    fi
+    
+    info "processing pipdeps file: $deps_file"
+    pipdeps_list="$(cat "$deps_file")"
+
+    if [[ -z "$pipdeps_list" ]]; then
+        error "no pip dependencies found in $deps_file"
+        return 1
+    fi
+    
+    # pipdeps=""
+
+    if [[ -f "$reqs_file" ]]; then
+        info "requirements.txt file found at $reqs_file.\ndo you want to overwrite it? (y/n)"
+        read -r
+
+        if [[ "$REPLY" == "y" ]]; then
+            info "overwriting requirements.txt file at $reqs_file"
+            rm "$reqs_file"
+            touch "$reqs_file"
+        else
+            info "keeping existing requirements.txt file at $reqs_file"
+            return 0
+        fi
+    else
+        info "no requirements.txt file found at $reqs_file"
+    fi
+
+    for dep in $pipdeps_list; do
+        if [[ "$dep" =~ ^# ]]; then
+            # skip comments
+            continue
+        fi
+        echo "found pip dependency: $dep"
+        echo "$dep" >> "$reqs_file"
+    done
+
+    # info "generating $reqs_file"
+    # echo "$pipdeps" > "$reqs_file"
+
+    # TODO: maybe an option to install directly instead of from requirements.txt?
+    # info "installing pip deps: $apt_deps"
+    # pip3 install "$pipdeps"
+
+    return 0
+}
+
+install_py() {
+    if [[ -z "$1" ]]; then
+        envar py_path "$(cwd "$@")"
+    else
+        envar py_path "$(realpath "$1")"
+    fi
+
+    if [[ ! -d "$py_path" ]]; then
+        error "no python project found at path: $py_path"
+        return
+    else
+        verbose "python project found at path: $py_path"
+    fi
+
+    info "ensuring python venv is active"
+    
+    if ! venv_activate "$py_path"; then
+        error "failed to activate venv at $py_path"
+        return
+    fi
+
+    if [[ -f "$py_path/aptdeps" ]]; then
+        info "installing apt dependencies from $py_path/aptdeps"
+        install_aptdeps "$py_path/aptdeps"
+    else
+        verbose "no aptdeps file found at $py_path/aptdeps"
+    fi
+
+    if [[ -f "$py_path/pipdeps" ]]; then
+        verbose "adding pip dependencies to requirements.txt"
+        install_pipdeps "$py_path/pipdeps"
+    fi
+
+    reqs_file="$py_path/requirements.txt"
+
+    if [[ -f "$reqs_file" ]]; then
+        info "installing py package: '$py_path' with requirements: '$reqs_file'"
+        verbose "pip3 install -r $py_path/requirements.txt $py_path"
+
+        if ! pip3 install -r "$py_path/requirements.txt" "$py_path"; then
+            error "failed to install python package from $py_path"
+            return 1
+        fi
+    else
+        warn "no requirements.txt file found at $reqs_file, installing without requirements.txt"
+        if ! pip3 install -e "$py_path"; then
+            error "failed to install python package from $py_path"
+            return 1
+        fi
+    fi
+
+    stamp_build_time "$py_path"
 }

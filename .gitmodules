@@ -20,3 +20,6 @@
 [submodule "src/lib/mcufont"]
 	path = src/lib/mcufont
 	url = https://github.com/mcufont/mcufont.git
+[submodule "tools/py/beget"]
+	path = tools/py/beget
+	url = git@github.com:tye-begotten/beget.git

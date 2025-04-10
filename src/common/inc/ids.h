@@ -58,3 +58,5 @@ extern const id32_t FILE_SYS_MOD_ID;
 #define FILE_SYS_MOD_ID_VAL 0xF5C108AB
 extern const id32_t ID_MOD_TSH;
 #define ID_MOD_TSH_VAL 0xB606A010
+extern const id32_t ID_MOD_GTRPAL;
+#define ID_MOD_GTRPAL_VAL 0x86C217C4

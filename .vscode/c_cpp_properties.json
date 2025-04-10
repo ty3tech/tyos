@@ -5,6 +5,7 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "${workspaceFolder}/../digihell/**",
+                "${workspaceFolder}/../gtros/**",
                 "/usr/lib/gcc/arm-none-eabi/**",
                 "${workspaceFolder}/src/ports/rp2/sdk/**",
                 "${workspaceFolder}/src/ports/esp32/sdk/**"
@@ -14,9 +15,11 @@
             "cStandard": "gnu17",
             "cppStandard": "gnu++20",
             "intelliSenseMode": "gcc-arm",
-            "compileCommands": "${config:cmake.buildDirectory}/compile_commands.json",
+            "compileCommands": [
+                "${config:cmake.buildDirectory}/compile_commands.json",
+                "${config:cmake.buildDirectory}/gtrpal/compile_commands.json"
+            ],
             "configurationProvider": "ms-vscode.cmake-tools"
-            
         },
         {
             "name": "CMake ESP32",

@@ -3,6 +3,22 @@
 if [[ $GTRPAL_INITIALIZED -eq 1 ]]; then
     echo "WARNING: GTRPAL is already initialized"
 fi
+if [[ -z "$GTRPAL_DIR" ]]; then
+    echo "ERROR: GTRPAL_DIR is not set in the environment"
+    echo "Please set GTRPAL_DIR to the root of the GTRPAL repository in your environment."
+    GTRPAL_DIR="$HOME/src/t3/gtrpal"
+    echo "Attempting to use default path: $GTRPAL_DIR..."
+    if [[ ! -d "$GTRPAL_DIR" ]]; then
+        echo "ERROR: GTRPAL_DIR does not exist: $GTRPAL_DIR"
+        echo "Please set GTRPAL_DIR to the root of the GTRPAL repository in your environment."
+        exit 1
+    fi
+    echo "GTRPAL_DIR set to $GTRPAL_DIR"
+    echo "Please add the following line to your ~/.bashrc or ~/.bash_profile:"
+    echo "export GTRPAL_DIR=$GTRPAL_DIR"
+    echo "Then run 'source ~/.bashrc' or 'source ~/.bash_profile' to apply the changes."
+    export GTRPAL_DIR
+fi
 
 sleep .1
 
@@ -14,7 +30,7 @@ ENTRY_CMD=$(basename "$ENTRY_SCRIPT")
 export ENTRY_SCRIPT
 export ENTRY_CMD
 
-
+echo "GTRPAL_DIR=$GTRPAL_DIR"
 echo sourcing "$GTRPAL_DIR"/tools/sh/util.sh
 source "$GTRPAL_DIR"/tools/sh/util.sh
 CWD="$(cwd)"
@@ -28,14 +44,27 @@ log "    ENTRY_CMD: $ENTRY_CMD"
 log "    ARGS: $*"
 
 # shellcheck source=/dev/null
-
-envar GTRPAL_DIR "$HOME/src/gtrpal"
-envar GTRPAL_TOOLS_DIR "$GTRPAL_DIR/tools"
+if [[ -z "$GTRPAL_TOOLS_DIR" ]]; then
+    log "GTRPAL_TOOLS_DIR not set, using default: $GTRPAL_DIR/tools"
+    envar GTRPAL_TOOLS_DIR "$GTRPAL_DIR/tools"
+else
+    info "GTRPAL_TOOLS_DIR=$GTRPAL_TOOLS_DIR"
+fi
 
 chmod +x "$GTRPAL_TOOLS_DIR"/sh/*.sh
 
-envar GTRPAL_BUILD_DIR "$GTRPAL_DIR/build"
-envar GTRPAL_PRESET "$(hostname -f)"
+if [[ -z "$GTRPAL_BUILD_DIR" ]]; then
+    log "GTRPAL_BUILD_DIR not set, using default: $GTRPAL_DIR/build"
+    envar GTRPAL_BUILD_DIR "$GTRPAL_DIR/build"
+else
+    info "GTRPAL_BUILD_DIR=$GTRPAL_BUILD_DIR"
+fi
+if [[ -z "$GTRPAL_PRESET" ]]; then
+    log "GTRPAL_PRESET not set, using default: $(hostname -f)"
+    envar GTRPAL_PRESET "$(hostname -f)"
+else
+    info "GTRPAL_PRESET=$GTRPAL_PRESET"
+fi
 
 log "using preset $GTRPAL_PRESET"
 
@@ -68,7 +97,10 @@ envar T3_PORT_DIR "$GTRPAL_DIR/src/ports/$T3_PORT"
 
 # source_port_file init
 
-venv_activate "$GTRPAL_DIR/.venv"
+if ! venv_activate; then
+    error "failed to activate python venv"
+    exit 1
+fi
 
 GTRPAL_INITIALIZED=1
 export GTRPAL_INITIALIZED

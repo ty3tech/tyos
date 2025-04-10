@@ -43,7 +43,7 @@ void __envelope_plot_off(envelope_plugin_t *self) {
     plot_calc_range(&self->state.off_plot);
 }
 
-void __envelope_update(plugin_t *plugin, audio_player_t *player, sound_t *sound) {
+void __envelope_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
     envelope_plugin_t *self = (envelope_plugin_t*)plugin->impl;
 
     bool note_active = note_sound_is_active(&sound->note);
@@ -170,7 +170,7 @@ envelope_plugin_t *envelope_init(envelope_plugin_t *self, float attack, float de
 
 
 //**** CHORUS ****//
-void __chorus_update(plugin_t *plugin, audio_player_t *player, sound_t *sound) {
+void __chorus_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
     if (sound->note.music_note != NULL) {
         chorus_plugin_t *self = (chorus_plugin_t*)plugin->impl;
 
@@ -250,7 +250,7 @@ void __autotune_dispose(void *impl) {
     }
 }
 
-void __autotune_update(plugin_t *plugin, audio_player_t *player, sound_t *sound) {
+void __autotune_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
     autotune_plugin_t *self = (autotune_plugin_t*)plugin->impl;
 
     if (tone_sound_is_active(&sound->tone)) {

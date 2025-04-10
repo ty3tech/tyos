@@ -15,9 +15,6 @@
 #if OS_CAPS(SYS_MAIN)
 
 
-
-
-
 struct __sys sys;
 proc_t main_proc;
 #if OS_CAPS(SYS_THREAD)

@@ -33,7 +33,8 @@ typedef struct __audio_player audio_player_t;
 typedef float(*ctrl_map_f)(void *parent, float current_value, sound_t *sound);
 
 
-struct __plugin {
+// TODO: rename to audio_plugin_t
+typedef struct __plugin {
     bool is_enabled;
     void (*update)(struct __plugin *plugin, audio_player_t *player, sound_t *sound);
     void (*dispose)(void *impl);
@@ -41,8 +42,7 @@ struct __plugin {
     prop_group_t props;
     struct __plugin *next;
     struct __plugin *prev;
-};
-typedef struct __plugin plugin_t;
+} audio_plugin_t;
 
 typedef struct __playback_source {
     void *impl;
@@ -50,10 +50,11 @@ typedef struct __playback_source {
     void (*update)(struct __playback_source *src, audio_player_t *player);
 } playback_source_t;
 
-struct __playback_channel {
+typedef struct __playback_channel {
     uint8_t channel;
     playback_channel_type_t channel_type;
-    plugin_t **plugins;
+    // TODO: use linklist for plugins?
+    audio_plugin_t **plugins;
 #if OS_CAPS(CORE_PROPS)
     prop_t volume_prop;
 #endif
@@ -65,15 +66,14 @@ struct __playback_channel {
 #if OS_CAPS(IO_CONTROLS)
     ctrl_map_f volume_ctrl;
 #endif
-};
-typedef struct __playback_channel playback_channel_t;
+} playback_channel_t;
 
-struct __playback_mixer {
+typedef struct __playback_mixer {
+    // TODO: use linklist for channels?
     playback_channel_t *channels;
     playback_channel_t master;
     uint8_t channel_count;
-};
-typedef struct __playback_mixer playback_mixer_t;
+} playback_mixer_t;
 
 typedef struct {
     time_base_t elapsed;
@@ -99,11 +99,11 @@ typedef struct __audio_player {
 
 
 //**** CHANNEL ****//
-bool channel_insert_plugin(playback_channel_t *self, plugin_t *plugin, uint8_t slot, bool overwrite);
+bool channel_insert_plugin(playback_channel_t *self, audio_plugin_t *plugin, uint8_t slot, bool overwrite);
 
 //**** PLUGIN ****//
-void plugin_init(plugin_t *self, char *name, void *impl);
-void plugin_dispose(plugin_t *self);
+void plugin_init(audio_plugin_t *self, char *name, void *impl);
+void plugin_dispose(audio_plugin_t *self);
 
 //**** AUDIO PLAYER ****//
 code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_source_t *source, stopwatch_t *clock);

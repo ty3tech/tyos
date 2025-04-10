@@ -19,6 +19,8 @@
 
 
 #define CONTROLS_USE_IRQ_DEFAULT true
+#define CTRL_NAME_MAX_LEN 16
+
 
 typedef enum {
     CTRL_TYPE_BTN,

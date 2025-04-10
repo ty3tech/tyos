@@ -221,6 +221,13 @@ typedef unsigned char priority_t;
 
 typedef char char_t;
 
+typedef uint32_t version_num_t;
+typedef struct {
+    uint8_t major;
+    uint8_t minor;
+    uint8_t patch;
+    uint8_t build;
+} version_t;
 
 // time
 // TODO: should these live within core/time.h?
