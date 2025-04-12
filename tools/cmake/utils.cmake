@@ -248,6 +248,49 @@ function(dump_env_vars)
     message("")
 endfunction()
 
+macro(maybe_set var_name)
+    t3_parse_args(
+        "CACHE PARENT_SCOPE ENV"
+        "VALUE CACHE_TYPE"
+        "VALUES"
+        "${ARGN}"
+        "CACHE_TYPE STRING"
+    )
+
+    if (${__CACHE})
+        if (DEFINED $CACHE{var_name})
+            log("CACHE variable ${var_name} already defined")
+            return()
+        else()
+            set(${var_name} ${__VALUE} ${__VALUES} CACHE ${__CACHE_TYPE} FORCE)
+            set(OUT_WAS_SET TRUE)
+        endif()
+    endif()
+
+    if (${__ENV})
+        if (DEFINED $ENV{var_name})
+            log("ENV variable ${var_name} already defined")
+            return()
+        else()
+            set(ENV{${var_name}} ${__VALUE} ${__VALUES})
+            set(OUT_WAS_SET TRUE)
+        endif()
+    endif()
+
+    if (DEFINED ${var_name})
+        log("variable ${var_name} already defined")
+        return()
+    else()
+        if (${__PARENT_SCOPE})
+            set(${var_name} ${__VALUE} ${__VALUES} PARENT_SCOPE)
+        else()
+            set(${var_name} ${__VALUE} ${__VALUES})
+        endif()
+        set(OUT_WAS_SET TRUE)
+    endif()
+
+    t3_parse_outs(FALSE "WAS_SET" "" "" "")
+endmacro()
 
 # call add_subdirectory(subdir) unless SKIP_SUBDIR evaluates to true
 macro(t3_add_subdirectory subdir)

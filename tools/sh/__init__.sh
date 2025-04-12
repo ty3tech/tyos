@@ -20,6 +20,18 @@ if [[ -z "$GTRPAL_DIR" ]]; then
     export GTRPAL_DIR
 fi
 
+# shellcheck source=/dev/null
+if [[ -z "$GTRPAL_TOOLS_DIR" ]]; then
+    log "GTRPAL_TOOLS_DIR not set, using default: $GTRPAL_DIR/tools"
+    GTRPAL_TOOLS_DIR="$GTRPAL_DIR/tools"
+    export GTRPAL_TOOLS_DIR
+    echo "Please add the following line to your ~/.bashrc or ~/.bash_profile:"
+    echo "export GTRPAL_TOOLS_DIR=$GTRPAL_TOOLS_DIR"
+    echo "Then run 'source ~/.bashrc' or 'source ~/.bash_profile' to apply the changes."
+else
+    info "GTRPAL_TOOLS_DIR=$GTRPAL_TOOLS_DIR"
+fi
+
 sleep .1
 
 SCOPE_DEPTH=0
@@ -32,7 +44,7 @@ export ENTRY_CMD
 
 echo "GTRPAL_DIR=$GTRPAL_DIR"
 echo sourcing "$GTRPAL_DIR"/tools/sh/util.sh
-source "$GTRPAL_DIR"/tools/sh/util.sh
+source "$GTRPAL_DIR"/tools/sh/utils/util.sh
 CWD="$(cwd)"
 
 log BEGIN_GTRPAL_"$ENTRY_CMD" | tr '[:lower:]' '[:upper:]'
@@ -42,14 +54,6 @@ log "    CWD: $CWD"
 log "    ENTRY_SCRIPT: $ENTRY_SCRIPT"
 log "    ENTRY_CMD: $ENTRY_CMD"
 log "    ARGS: $*"
-
-# shellcheck source=/dev/null
-if [[ -z "$GTRPAL_TOOLS_DIR" ]]; then
-    log "GTRPAL_TOOLS_DIR not set, using default: $GTRPAL_DIR/tools"
-    envar GTRPAL_TOOLS_DIR "$GTRPAL_DIR/tools"
-else
-    info "GTRPAL_TOOLS_DIR=$GTRPAL_TOOLS_DIR"
-fi
 
 chmod +x "$GTRPAL_TOOLS_DIR"/sh/*.sh
 
@@ -97,7 +101,7 @@ envar T3_PORT_DIR "$GTRPAL_DIR/src/ports/$T3_PORT"
 
 # source_port_file init
 
-if ! venv_activate; then
+if ! venv_activate -ud "$T3_DIR"; then
     error "failed to activate python venv"
     exit 1
 fi

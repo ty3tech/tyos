@@ -28,10 +28,6 @@ function (t3_get_port_caps)
     endif()
 endfunction()
 
-function (t3_get_mod_caps)
-
-endfunction()
-
 
 t3_find_var(DEBUG)
 t3_add_defs("DEBUG=${DEBUG}")

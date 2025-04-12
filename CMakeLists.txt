@@ -13,8 +13,10 @@ endif()
 
 set(IS_TOP_LEVEL_SCOPE 1)
 
-include(${CMAKE_CURRENT_LIST_DIR}/tools/cmake/t3.cmake)
 include(${T3_CMAKE_PATH}/env.cmake)
+load_env_files(${CMAKE_CURRENT_LIST_DIR})
+
+include(${CMAKE_CURRENT_LIST_DIR}/tools/cmake/t3.cmake)
 
 set(PRINT_VARS FALSE)
 set(BUILD_SHARED_LIBS ON)
@@ -25,8 +27,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -D__FILENAME__='\"$(shtool subst ${CMAKE_SOURCE_DIR}/,,$(basename $(realpath $<)))\"'")
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D__FILENAME__='\"$(shtool subst ${CMAKE_SOURCE_DIR}/,,$(basename $(realpath $<)))\"'")
 
-
-load_env_files(${CMAKE_CURRENT_LIST_DIR})
 set(INCLUDE_MODULES "")
 if ("$ENV{INCLUDE_MODULES}" STREQUAL "")
     info("INCLUDE_MODULES not set")
@@ -77,7 +77,7 @@ else()
     message("project name already set: ${PROJECT_NAME}")
 endif()
 
-log("executing pre-config process: ${PYTHON_EXECUTABLE} ${T3_TOOLS_PATH}/py/gen_config.py")
+log("executing python cmd: pre_config")
 # py_cmd(gtrpal_pre_config "--port=${HAL_TARGET}")
 py_cmd(pre_config "--port=${HAL_TARGET}")
 
