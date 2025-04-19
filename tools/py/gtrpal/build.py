@@ -16,7 +16,7 @@ def copy_headers(inc_dirs: list[str]):
             verbose(f"copying inc dir: {inc_path}")
             for child, depth in inc_path.walk(include=[".h"]):
                 if child.is_file and child.ext == ".h":
-                    dest = path(GTRPAL_DIR["build/gtrpal/inc"], child.relative_to(inc_path))
+                    dest = path(GTRPAL_BUILD_DIR["gtrpal/inc"], child.relative_to(inc_path))
                     verbose(f"copying {child} to {dest}")
                     child.copy_to(dest, overwrite=True)
                 else:
@@ -151,7 +151,6 @@ def post_build(ctx: click.Context, port: str):
     
 
 if __name__ == "__main__":
-    # inc_dirs = "/home/tye/src/gtrpal/src/common/inc,/home/tye/src/gtrpal/src/lib/kissfft/inc,/home/tye/src/gtrpal/src/lib/pocketfft/inc,/home/tye/src/gtrpal/src/lib/shared/fft/inc,/home/tye/src/gtrpal/src/lib/spectrum/inc,/home/tye/src/gtrpal/src/os/hal/inc,/home/tye/src/gtrpal/src/os/core/inc,/home/tye/src/gtrpal/src/os/io/inc,/home/tye/src/gtrpal/src/os/gui/inc,/home/tye/src/gtrpal/src/os/ic/inc,/home/tye/src/gtrpal/src/os/audio/inc,/home/tye/src/gtrpal/src/os/sys/inc,/home/tye/src/gtrpal/src/os/net/inc,/home/tye/src/gtrpal/config/env/t3,/home/tye/src/gtrpal/src/modules/tests/blink/inc"
     # run_cmd("pre_build", args=["--inc_dirs", inc_dirs, "--port", "esp32"])
     update_mem_usage()
 

@@ -44,7 +44,7 @@ export ENTRY_CMD
 
 echo "GTRPAL_DIR=$GTRPAL_DIR"
 echo sourcing "$GTRPAL_DIR"/tools/sh/util.sh
-source "$GTRPAL_DIR"/tools/sh/utils/util.sh
+source "$GTRPAL_DIR/tools/sh/util.sh"
 CWD="$(cwd)"
 
 log BEGIN_GTRPAL_"$ENTRY_CMD" | tr '[:lower:]' '[:upper:]'
@@ -101,7 +101,7 @@ envar T3_PORT_DIR "$GTRPAL_DIR/src/ports/$T3_PORT"
 
 # source_port_file init
 
-if ! venv_activate -ud "$T3_DIR"; then
+if ! venv_activate -udn "$T3_DIR"; then
     error "failed to activate python venv"
     exit 1
 fi

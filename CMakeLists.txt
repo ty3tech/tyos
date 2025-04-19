@@ -13,10 +13,11 @@ endif()
 
 set(IS_TOP_LEVEL_SCOPE 1)
 
-include(${T3_CMAKE_PATH}/env.cmake)
-load_env_files(${CMAKE_CURRENT_LIST_DIR})
 
 include(${CMAKE_CURRENT_LIST_DIR}/tools/cmake/t3.cmake)
+
+include(${T3_CMAKE_PATH}/env.cmake)
+load_env_files(${CMAKE_CURRENT_LIST_DIR})
 
 set(PRINT_VARS FALSE)
 set(BUILD_SHARED_LIBS ON)

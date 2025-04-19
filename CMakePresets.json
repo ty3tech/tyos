@@ -108,7 +108,6 @@
                 "PICO_BOARD": "pico",
                 "HAL_BOARD": "rp2pico",
                 "MODULES_ENABLED": "digihell",
-                "GTRPAL_DIR": "/home/tye/src/gtrpal"
             }
         }
     ],

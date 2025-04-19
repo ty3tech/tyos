@@ -47,8 +47,8 @@
     "configurations": [
         {
             "name": "t3 (pico/rp2040)",
-            "cwd": "${workspaceRoot}",
-            "executable": "${workspaceRoot}/build/gtrpal/src/gtrpal.elf",
+            "cwd": "${env:GTRPAL_DIR}",
+            "executable": "${env:GTRPAL_DIR}/build/gtrpal/src/gtrpal.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",
@@ -79,7 +79,7 @@
         },
         {
             "name": "t3 (pico2/rp2350)",
-            "cwd": "${workspaceRoot}",
+            "cwd": "${env:GTRPAL_DIR}",
             "executable": "${env:GTRPAL_DIR}/build/gtrpal/src/gtrpal.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
@@ -169,7 +169,7 @@
             "name": "py: gen_id",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceRoot}/tools/py/gtrpal/gen_id.py",
+            "program": "${env:GTRPAL_DIR}/tools/py/gtrpal/gen_id.py",
             "console": "integratedTerminal",
             "args": "id_name=${input:id_name} id_len=${input:id_len} overwrite=${input:overwrite}"
             // "args": "${command:pickArgs}"
@@ -178,7 +178,7 @@
             "name": "py: caps",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceRoot}/tools/py/gtrpal/caps.py",
+            "program": "${env:GTRPAL_DIR}/tools/py/gtrpal/caps.py",
             "console": "integratedTerminal",
         },
         {

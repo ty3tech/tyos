@@ -10,13 +10,13 @@ BUILD_TARGET="$LAST_ARG"
 log "BUILD_TARGET: $BUILD_TARGET"
 
 build_t3() {
-    if [[ ! -e $GTRPAL_BUILD_DIR/gtrpal/CMakeCache.txt ]]; then
+    if [[ ! -e "$GTRPAL_BUILD_DIR/CMakeCache.txt" ]]; then
         log "configuring gtrpal"
-        run cmake --preset="$GTRPAL_PRESET" -S"$GTRPAL_DIR" -B"$GTRPAL_DIR"/build/gtrpal
+        run cmake --preset="$GTRPAL_PRESET" -S"$GTRPAL_DIR" -B"$GTRPAL_BUILD_DIR"
     fi
 
-    log "building gtrpal"
-    run /usr/bin/cmake --build /home/tye/src/gtrpal/build/gtrpal --parallel 30 --target gtrpal --
+log "building gtrpal, using build_dir: $GTRPAL_BUILD_DIR"
+    run /usr/bin/cmake --build "$GTRPAL_BUILD_DIR" --parallel 30 --target gtrpal --
     # log CAPTURE_RESULT="$result"
     
     # matches=(".*gmake.*Error (\d+)")

@@ -2,17 +2,11 @@
 	"folders": [
 		{
 			"path": "."
-		},
-		{
-			"path": "../digihell"
 		}
 	],
 	
 	"settings": {
 		"terminal.integrated.env.linux": {
-			"GTRPAL_DIR": "${workspaceFolder}",
-			"GTRPAL_TOOLS_DIR": "${workspaceFolder}/tools",
-			"GTRPAL_PORTS_DIR": "${workspaceFolder}/ports",
 			"IDF_PATH": "${workspaceFolder}/src/ports/esp32/sdk",
 			"IDF_TOOLS_PATH": "${workspaceFolder}/src/ports/esp32/sdk_tools",
 			"IDF_TARGET": "esp32s3",

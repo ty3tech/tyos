@@ -1163,100 +1163,105 @@ static code_t __cli_cmd_init(cli_cmd_t *cmd, cli_t *cli) {
     return hashtable_init(&cmd->args, &ht_cfg);
 }
 
-static void __cli_reader_process_queue(cli_reader_t *self) {    
+static void __cli_reader_process_queue(cli_reader_t *self) {
+    cli_cmd_t *cmd = NULL;
+    impl_t impl = NULL;
+    cli_msg_t *msg = NULL;
+
     if (!self->auto_invoke_cmds && self->on_cmd.subscriber_count == 0) {
         error(CODE_INVALID_STATE, "cli_reader: have %i queued commands but no subscribers for on_cmd, dropping them", self->cmd_queue.count);
         while (self->cmd_queue.count > 0) {
             cli_msg_t *cmd = queue_dequeue(&self->cmd_queue);
-            if (cmd != NULL) {
-                cli_msg_dispose(cmd);
-                pool_return(&__cli_msg_pool, cmd);
+            if (cmd == NULL) {
+                break;
             }
+            cli_msg_dispose(cmd);
+            pool_return(&__cli_msg_pool, cmd);
         }
     } else {
         // TODO: should we process all cmds? or just one per update? or a config option to set max?
         while (self->cmd_queue.count > 0) {
-            cli_cmd_t *cmd = NULL;
-            impl_t impl = NULL;
-            cli_msg_t *msg = queue_dequeue(&self->cmd_queue);
-            if (msg != NULL) {
-                event_emit(&self->on_msg, self, msg);
+            msg = queue_dequeue(&self->cmd_queue);
+            if (msg == NULL) {
+                break;
+            }
 
-                if (self->auto_parse_cmds) {
-                    cmd = pool_take(&__cli_cmd_pool);
-                    if (cmd == NULL) {
-                        error(CODE_ALLOC_FAIL, "__cli_reader_process_queue: failed to allocate cli_cmd");
-                        goto cleanup;
-                    }
-                    
-                    __cli_cmd_init(cmd, self->cli);
+            event_emit(&self->on_msg, self, msg);
 
-                    if_try(cli_cmd_parse(cmd, msg)) {
-                        // TODO: chance to cancel auto_invoke here in the return value of the event?                         
-                        event_emit(&self->on_cmd, self, cmd);
+            if (self->auto_parse_cmds) {
+                cmd = pool_take(&__cli_cmd_pool);
+                if (cmd == NULL) {
+                    error(CODE_ALLOC_FAIL, "__cli_reader_process_queue: failed to allocate cli_cmd");
+                    break;
+                }
+                
+                __cli_cmd_init(cmd, self->cli);
+
+                if_try(cli_cmd_parse(cmd, msg)) {
+                    // TODO: chance to cancel auto_invoke here in the return value of the event?                         
+                    event_emit(&self->on_cmd, self, cmd);
+                } else {
+                    error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cli_msg: %s", msg->name);
+                    if (cmd->info == NULL) {
+                        event_emit(&self->on_unknown_msg, self, msg);
                     } else {
-                        error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cli_msg: %s", msg->name);
-                        if (cmd->info == NULL) {
+                        event_emit(&self->on_invalid_cmd, self, cmd);
+                    }
+                    break;
+                }
+
+                if (self->auto_invoke_cmds) {
+                    if (cmd->info->parse_cmd != NULL && cmd->info->invoke_cmd != NULL) {
+                        if (cmd->info->impl_size <= __MAX_CMD_IMPL_SIZE_STACK) {
+                            // TODO: use a stack buffer instead of heap for small impls?
+                            byte_t tmp[cmd->info->impl_size];
+                            impl = (impl_t)tmp;
+                        } else {
+                            impl = mem->alloc0(cmd->info->impl_size);
+                        }
+
+                        if (impl == NULL) {
+                            error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate impl for %s", cmd->info->name);
+                            break;
+                        }
+
+                        if_try(cmd->info->parse_cmd(cmd, impl)) {
+                            cmd->impl = impl;
+                            try(cmd->info->invoke_cmd(impl));
+                        } else {
+                            error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cmd: %s", cmd->info->name);
                             event_emit(&self->on_unknown_msg, self, msg);
-                        } else {
-                            event_emit(&self->on_invalid_cmd, self, cmd);
-                        }
-                        goto cleanup;
-                    }
-
-                    if (self->auto_invoke_cmds) {
-                        if (cmd->info->parse_cmd != NULL && cmd->info->invoke_cmd != NULL) {
-                            if (cmd->info->impl_size <= __MAX_CMD_IMPL_SIZE_STACK) {
-                                // TODO: use a stack buffer instead of heap for small impls?
-                                byte_t tmp[cmd->info->impl_size];
-                                impl = (impl_t)tmp;
-                            } else {
-                                impl = mem->alloc0(cmd->info->impl_size);
-                            }
-
-                            if (impl == NULL) {
-                                error(CODE_ALLOC_FAIL, "cli_reader: failed to allocate impl for %s", cmd->info->name);
-                                goto cleanup;
-                            }
-
-                            if_try(cmd->info->parse_cmd(cmd, impl)) {
-                                cmd->impl = impl;
-                                try(cmd->info->invoke_cmd(impl));
-                            } else {
-                                error(CODE_PARSE_FAIL, "__cli_reader_process_queue: failed to parse cmd: %s", cmd->info->name);
-                                event_emit(&self->on_unknown_msg, self, msg);
-                                goto cleanup;
-                            }
-                        } else {
-                            error(CODE_INVALID_STATE, "__cli_reader_process_queue: failed to invoke cmd: %s, parse_cmd or invoke_cmd not implemented", cmd->info->name);
-                            goto cleanup;
-                        }
-                    }
-                }
-cleanup:
-                if (impl != NULL) {
-                    if (cmd != NULL && impl == cmd->impl) {
-                        cmd->impl = NULL;
-                    }
-                    if (cmd != NULL && cmd->info != NULL) {
-                        // only skip free if we know that the impl is on the stack
-                        if (cmd->info->impl_size > __MAX_CMD_IMPL_SIZE_STACK) {
-                            mem->free(impl);
+                            break;
                         }
                     } else {
-                        // if unsure, try to free it
-                        mem->try_free(impl);
+                        error(CODE_INVALID_STATE, "__cli_reader_process_queue: failed to invoke cmd: %s, parse_cmd or invoke_cmd not implemented", cmd->info->name);
+                        break;
                     }
-                }
-                if (msg != NULL) {
-                    cli_msg_dispose(msg);
-                    pool_return(&__cli_msg_pool, msg);
-                }
-                if (cmd != NULL) {
-                    cli_cmd_dispose(cmd);
-                    pool_return(&__cli_cmd_pool, cmd);
                 }
             }
+        }
+
+        if (impl != NULL) {
+            if (cmd != NULL && impl == cmd->impl) {
+                cmd->impl = NULL;
+            }
+            if (cmd != NULL && cmd->info != NULL) {
+                // only skip free if we know that the impl is on the stack
+                if (cmd->info->impl_size > __MAX_CMD_IMPL_SIZE_STACK) {
+                    mem->free(impl);
+                }
+            } else {
+                // if unsure, try to free it
+                mem->try_free(impl);
+            }
+        }
+        if (msg != NULL) {
+            cli_msg_dispose(msg);
+            pool_return(&__cli_msg_pool, msg);
+        }
+        if (cmd != NULL) {
+            cli_cmd_dispose(cmd);
+            pool_return(&__cli_cmd_pool, cmd);
         }
     }
 }

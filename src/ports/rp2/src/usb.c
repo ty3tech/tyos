@@ -6,10 +6,11 @@
 
 #include "pico/stdio/driver.h"
 #include "pico/stdio.h"
-#include "pico/stdio_usb.h"
 
 
 #if RP2_STDIO_USB_ENABLED
+
+#include "pico/stdio_usb.h"
 
 code_t rp2_init_usb() {
 

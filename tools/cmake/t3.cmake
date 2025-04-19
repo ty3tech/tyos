@@ -1,9 +1,9 @@
 if (NOT TARGET _t3_vars)
     add_custom_target(_t3_vars)
 
-if ("$ENV{T3_DIR}" STREQUAL "" and "$ENV{GTRPAL_DIR}" STREQUAL "")
-    error(FATAL_ERROR "T3_DIR and GTRPAL_DIR not set in the environment. At least one of them must be set.")
-endif()
+# if ("$ENV{T3_DIR}" STREQUAL "" and "$ENV{GTRPAL_DIR}" STREQUAL "")
+#     error(FATAL_ERROR "T3_DIR and GTRPAL_DIR not set in the environment. At least one of them must be set.")
+# endif()
 
 set(T3_DIR $ENV{T3_DIR})
 set(GTRPAL_DIR $ENV{GTRPAL_DIR})

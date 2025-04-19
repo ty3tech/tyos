@@ -353,6 +353,7 @@ bool datatype_compare_predicate(void *item, void *args) {
 static char __strbuf[32] = {0};
 // WARNING: this function uses a static buffer to store the string representation of the value
 // so it is not thread-safe, and the buffer will be overwritten on the next call
+// TODO: need to rethink this, probably the caller should provide the buffer and size
 char *datatype_to_string(datatype_t datatype, void *pvalue, len_t size) {
     switch (datatype) {
         case DATATYPE_STRING:
