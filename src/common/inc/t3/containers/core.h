@@ -7,6 +7,8 @@
 #include "t3/log.h"
 
 
+#if OS_CAPS(CORE_CONTAINERS)
+
 struct __container;
 struct __container_item;
 
@@ -35,16 +37,35 @@ typedef len_t container_size_t;
 #define CONTAINER_ITEM_FLAG_CUSTOM 0x04
 #define CONTAINER_ITEM_FLAG_MASK (~(CONTAINER_ITEM_FLAG_RESERVED))
 
-#ifndef CONTAINER_LOG
-#define CONTAINER_LOG self->base.log
+#if OS_CAPS(CORE_LOG)
+#define CONTAINER_LOG_CONFIG_DEFAULT , .log_config = NULL
+#else
+#define CONTAINER_LOG_CONFIG_DEFAULT
 #endif
 
+#ifndef CONTAINER_LOG
+#if OS_CAPS(CORE_LOG)
+#define CONTAINER_LOG self->base.log
+#else
+#define CONTAINER_LOG NULL
+#endif
+#endif
+
+#if OS_CAPS(CORE_LOG)
 #define container_debug(_msg, ...) component_debug(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
 #define container_verbose(_msg, ...) component_verbose(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
 #define container_info(_msg, ...) component_info(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
 #define container_warn(_msg, ...) component_warn(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
 #define container_error(_code, _msg, ...) component_error(CONTAINER_LOG, _code, _msg OPT_VARGS(__VA_ARGS__));
 #define container_fatal(_code, _msg, ...) component_fatal(CONTAINER_LOG, _code, _msg OPT_VARGS(__VA_ARGS__));
+#else
+#define container_debug(_msg, ...)
+#define container_verbose(_msg, ...)
+#define container_info(_msg, ...)
+#define container_warn(_msg, ...)
+#define container_error(_code, _msg, ...)
+#define container_fatal(_code, _msg, ...)
+#endif
 
 
 typedef enum {
@@ -106,7 +127,9 @@ typedef struct __container {
     const allocator_t *mem;
     idgen_t idgen;
     container_state_t *state;
+#if OS_CAPS(CORE_LOG)
     component_log_t *log;
+#endif
     code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
     code_t (*remove_item)(struct __container *self, void *item);
     impl_t impl;
@@ -129,7 +152,9 @@ typedef struct {
     mlen_t item_size;
     bool auto_expand;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
     log_config_t *log_config;
+#endif
     code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
     code_t (*remove_item)(struct __container *self, void *item);
     impl_t impl;
@@ -144,10 +169,10 @@ typedef struct {
     .item_size = 0, \
     .auto_expand = false, \
     .mem = mem, \
-    .log_config = NULL, \
     .get_iterator = NULL, \
     .remove_item = NULL, \
-    .impl = NULL
+    .impl = NULL \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define CONTAINER_CONFIG(...) CONFIG(container_config_t, CONTAINER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -199,4 +224,4 @@ typedef struct __##_name##container_item { \
     struct __$$_name##_container *container; \
 } _name##_container_item_t; 
 
-
+#endif

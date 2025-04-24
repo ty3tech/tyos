@@ -8,7 +8,7 @@
 
 
 if(EXISTS ${CMAKE_CURRENT_LIST_DIR}/boards/${AVR_MCU}/${AVR_MCU}.h)
-    log("including board implementation: ${AVR_MCU}")
+    info("including board implementation: ${AVR_MCU}")
     set(AVR_BOARD_IMPL ${CMAKE_CURRENT_LIST_DIR}/boards/${AVR_MCU}/${AVR_MCU}.c)
     set(AVR_BOARD_INC ${CMAKE_CURRENT_LIST_DIR}/boards/${AVR_MCU})
     

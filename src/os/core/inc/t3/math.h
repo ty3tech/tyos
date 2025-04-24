@@ -121,21 +121,21 @@ extern algf_t algf_pass;
 
 #else
 
-#define clampu32 (n, min, max) ((n) < (min) ? (min) : ((n) > (max) ? (max) : (n)))
-#define maxu32 (a, b) ((a) > (b) ? (a) : (b))
-#define minu32 (a, b) ((a) < (b) ? (a) : (b))
-#define max32 (a, b) ((a) > (b) ? (a) : (b))
-#define min32 (a, b) ((a) < (b) ? (a) : (b))
-#define maxu16 (a, b) ((a) > (b) ? (a) : (b))
-#define minu16 (a, b) ((a) < (b) ? (a) : (b))
-#define max16 (a, b) ((a) > (b) ? (a) : (b))
-#define min1 6(a, b) ((a) < (b) ? (a) : (b))
-#define abs16 (a) ((a) < 0 ? -(a) : (a))
-#define diff32 (a, b) ((a) - (b))
-#define divmodf (a, b) ((divmodf_result_t){ .quotient = (a) / (b), .remainder = fmodf(a, b) })
-#define divmodu32 (a, b) ((divmodu32_result_t){ .quotient = (a) / (b), .remainder = (a) % (b) })
-#define div_u32 (a, b) ((a) / (b))
+#define clampu32(n, min, max) ((n) < (min) ? (min) : ((n) > (max) ? (max) : (n)))
+#define maxu32(a, b) ((a) > (b) ? (a) : (b))
+#define minu32(a, b) ((a) < (b) ? (a) : (b))
+#define max32(a, b) ((a) > (b) ? (a) : (b))
+#define min32(a, b) ((a) < (b) ? (a) : (b))
+#define maxu16(a, b) ((a) > (b) ? (a) : (b))
+#define minu16(a, b) ((a) < (b) ? (a) : (b))
+#define max16(a, b) ((a) > (b) ? (a) : (b))
+#define min16(a, b) ((a) < (b) ? (a) : (b))
+#define abs16(a) ((a) < 0 ? -(a) : (a))
+#define diff32(a, b) ((a) - (b))
+#define divmodf(a, b) ((divmodf_result_t){ .quotient = (a) / (b), .remainder = fmodf(a, b) })
+#define divmodu32(a, b) ((divmodu32_result_t){ .quotient = (a) / (b), .remainder = (a) % (b) })
+#define div_u32(a, b) ((a) / (b))
 
-#define wrapi (n, min, max) ((n) < (min) ? (max) : ((n) > (max) ? (min) : (n)))
+#define wrapi(n, min, max) ((n) < (min) ? (max) : ((n) > (max) ? (min) : (n)))
 
 #endif

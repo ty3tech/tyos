@@ -7,9 +7,9 @@
 #include <stdarg.h>
 
 // .data + .bss
-#define __STATIC_MEM_ALLOCD 40108
+#define __STATIC_MEM_ALLOCD 28692
 // .text
-#define __STATIC_FLASH_ALLOCD 514088
+#define __STATIC_FLASH_ALLOCD 206772
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 
@@ -407,6 +407,22 @@ static void *__std_realloc(void *ptr, size_t size) {
     }
 }
 
+static void *__std_realloc0(void *ptr, size_t size) {
+    if (ptr == NULL) {
+        return __std_alloc0(size);
+    } else {
+        warn("alloc_std does not support realloc0, using realloc instead. new memory is not guaranteed to be zeroed");
+        void *result = realloc(ptr, size);
+        // TODO: since we don't know the size of the previous allocation, we can't really safely
+        // zero-out the new memory because we don't know where it starts.
+        // is there any way to ask the standard malloc for the size of an alloc?
+        // if (result != NULL) {
+        //     memset(result, 0, size);
+        // }
+        return result;
+    }
+}
+
 static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void *new_alloc, size_t new_size, bool zero_new_mem) {
     // find new alloc whether it's the same or a new addr
     mem_alloc_t *alloc = new_alloc;
@@ -520,7 +536,11 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
 
 void *__os_realloc(const allocator_t *allocator, void *usr_ptr, size_t size, bool zero_new_mem) {
     if (usr_ptr == NULL) {
-        return talloc(size);
+        if (zero_new_mem) {
+            return __os_alloc0(size);
+        } else {
+            return talloc(size);
+        }
     } else {
 #if TRACK_ALLOCS
         // alloc data is stored before the ptr
@@ -558,6 +578,68 @@ bool try_realloc(void **obj, size_t size) {
     return false;
 }
 
+
+
+static code_t __verify_mem_bounds(void *ptr, size_t size, mem_alloc_t **out_alloc) {
+    if ((uint32_t)ptr < BOARD_RAM_START || (uint32_t)ptr > BOARD_RAM_END) {
+        // not in RAM, can't be valid
+        return CODE_INVALID_DATA;
+    }
+    if ((uint32_t)ptr > BOARD_RAM_START && (uint32_t)ptr < (BOARD_RAM_START + __STATIC_MEM_ALLOCD)) {
+        // static memory, can't be a valid alloc
+        return CODE_SUCCESS;
+    }
+    if ((uint32_t)ptr >= BOARD_STACK_START && (uint32_t)(ptr + size) <= BOARD_STACK_END) {
+        // stack memory, no need/way to check that it is a valid alloc
+        return CODE_SUCCESS;
+    }
+    
+    iterator_t it;
+    if_not_try(hashtable_get_iterator(&__allocs, &it, ITERATOR_DIR_FORWARD)) {
+        return false;
+    }
+    
+    while (iterator_next(&it)) {
+        mem_alloc_t *alloc = (mem_alloc_t *)it.current;
+        if (alloc->ptr == NULL) {
+            continue;
+        }
+        if (ptr >= alloc->ptr && ptr < alloc->ptr + alloc->size) {
+            if (ptr + size > alloc->ptr + alloc->size) {
+                return CODE_OUT_OF_BOUNDS;
+            } else {
+                if (out_alloc != NULL) {
+                    *out_alloc = alloc;
+                }
+                return CODE_SUCCESS;
+            }
+        }
+    }
+    return CODE_NOT_FOUND;
+}
+
+
+
+//======== mem->ccpy ========//
+static void *__os_ccpy(void *dest, const void *src, int terminator, size_t len) {
+    // TODO: determine if dest addr is heap or stack, don't verify if it's stack
+    mem_alloc_t *alloc = NULL;
+    code_t result = __verify_mem_bounds(dest, len, &alloc);
+    if (result == CODE_SUCCESS) {
+        return memccpy(dest, src, terminator, len);
+    } else if (result == CODE_OUT_OF_BOUNDS) {
+        __mem_error(CODE_OUT_OF_BOUNDS, "__os_ccpy: dest mem range %p - %p starts within alloc %p - %p, but ends out of bounds", dest, dest + len, alloc->ptr, alloc->ptr + alloc->size);
+    } else if (result == CODE_NOT_FOUND) {
+        __mem_error(CODE_NOT_FOUND, "__os_ccpy: dest mem range %p - %p not found in allocs", dest, dest + len);
+    } else {
+        __mem_error(CODE_INVALID_DATA, "__os_ccpy: unexpected error %i", result);
+    }
+    return NULL;
+}
+
+static void *__std_ccpy(void *dest, const void *src, int terminator, size_t len) {
+    return mem->ccpy(dest, src, terminator, len);
+}
 
 
 
@@ -662,10 +744,15 @@ const allocator_t alloc_std = {
     .free = free,
     .try_free = try_free,
     .realloc = __std_realloc,
+    // TODO: realloc0 - since we don't know the size of the previous allocation, we can't really safely
+    // zero-out the new memory because we don't know where it starts.
+    // is there any way to ask the standard malloc for the size of an alloc?
+    .realloc0 = NULL,
     .calloc = calloc,
     .strdup = strdup,
     .strndup = strndup,
     .cpy = memcpy,
+    .ccpy = memccpy,
     .set = memset,
     .move = memmove,
 };
@@ -682,6 +769,7 @@ const allocator_t alloc_os = {
     .strdup = tstrdup,
     .strndup = tstrndup,
     .cpy = __os_memcpy,
+    .ccpy = __os_ccpy,
     .set = __os_memset,
     .move = __os_memmove,
 };

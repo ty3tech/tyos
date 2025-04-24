@@ -167,8 +167,11 @@ static int __startup_task_count = 0;
 
 // TODO: are these in use anymore?
 void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
+    __initialize__(mem);
+
     if (__startup_tasks == NULL) {
-        __startup_tasks = alloc_std.alloc(sizeof(linklist_t));
+        __startup_tasks = alloc_std.alloc0(sizeof(linklist_t));
+        // __startup_tasks = mem->alloc(sizeof(linklist_t));
         linklist_config_t args = LINKLIST_CONFIG();
         debug_name_set(&args, "startup_tasks");
         args.init_capacity = 8;
@@ -182,7 +185,7 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
 
     startup_task_t *task_entry = __startup_tasks->base.mem->alloc(sizeof(startup_task_t));
     if (task_entry == NULL) {
-        raise_error_msg("failed to allocate memory for startup task");
+        fatal(CODE_ALLOC_FAIL, "failed to allocate memory for startup task");
         return;
     }
 
@@ -203,9 +206,15 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
     }
 
     if (prev == NULL) {
-        linklist_insert_before(__startup_tasks, __startup_tasks->head, task_entry);
+        item = linklist_insert_before(__startup_tasks, __startup_tasks->head, task_entry);
     } else {
-        linklist_insert_after(__startup_tasks, prev, task_entry);
+        item = linklist_insert_after(__startup_tasks, prev, task_entry);
+    }
+
+    if (item == NULL) {
+        __startup_tasks->base.mem->free(task_entry);
+        fatal(CODE_ERROR, "failed to insert startup task into list");
+        return;
     }
 
     // debug("added startup task %i '%s' addr %p with priority %d", 

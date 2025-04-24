@@ -16,15 +16,17 @@ typedef struct {
     container_size_tr init_capacity;
     bool auto_expand;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
     log_config_t *log_config;
+#endif
 } stack_config_t;
 
 #define STACK_CONFIG_DEFAULT \
     .debug_name = {0}, \
     .init_capacity = 0, \
     .auto_expand = true, \
-    .mem = mem, \
-    .log_config = NULL
+    .mem = mem \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define STACK_CONFIG(...) CONFIG(stack_config_t, STACK_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

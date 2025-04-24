@@ -72,17 +72,16 @@ static void __create_all_notes(music_meta_t *meta) {
     uint8_t pitch;
     music_note_t *first = NULL;
     music_note_t *prev = NULL;
+    music_note_t *note = NULL;
 
-    for (int i = 0; i <= MIDI_MAX; i++) {
+    for (int i = 0; i < MIDI_MAX; i++) {
         oct_pitch = divmodu32(i, 12);
         pitch = (uint8_t)(oct_pitch.remainder);
         octave = (uint8_t)(oct_pitch.quotient);
         // pitch = (uint8_t)(oct_pitch >> 32);
         // octave = (uint8_t)(oct_pitch & UINT32_MAX);
         
-        music_note_t *note = &meta->all_notes[i];
-        
-        *note = (music_note_t){ 
+        meta->all_notes[i] = (music_note_t){ 
             .name = __pitch_names[pitch],
             .freq = (float)CONCERT_PITCH * 2.0 * powf(r12, (float)i - 69.0),
             .midi = i,
@@ -90,19 +89,21 @@ static void __create_all_notes(music_meta_t *meta) {
             .pitch = pitch,
         };
 
+        music_note_t *note = &meta->all_notes[i];
+
         note->octave_curve = plot_get_value(&freq_curve, note->freq / 20000);
 
         if (first == NULL) {
-        first = note;
+            first = note;
         }
         if (prev != NULL) {
-        prev->next = note;
-        note->prev = prev;
+            prev->next = note;
+            note->prev = prev;
         }
         if (i == MIDI_MAX) {
-        // should the note ref loop around? or use NULL to determine first/last note?
-        first->prev = note;
-        note->next = first;
+            // should the note ref loop around? or use NULL to determine first/last note?
+            first->prev = note;
+            note->next = first;
         }
         
         prev = note;

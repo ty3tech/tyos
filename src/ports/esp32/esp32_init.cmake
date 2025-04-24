@@ -6,7 +6,7 @@ macro(esp32_include_hal_caps)
         error("T3_PORT_PATH is not defined!")
     endif()
 
-    log("ADDING ESP32 HAL_CAPS from: ${T3_PORT_PATH}")
+    info("ADDING ESP32 HAL_CAPS from: ${T3_PORT_PATH}")
     
     t3_include_hal_caps(
         ${T3_PORT_PATH}/boards/esp32_caps.cmake
@@ -70,7 +70,7 @@ function(port_get_part_number output_var token_count sep)
 endfunction()
 
 macro(port_parse_part_num part_num)
-    log("parsing ESP32 part_num: ${part_num}")
+    info("parsing ESP32 part_num: ${part_num}")
     # TODO: error checking
 
     string(REPLACE "_" " " token_str ${part_num})
@@ -117,7 +117,7 @@ macro(esp32_find_python)
     list(REVERSE env_dirs)
     foreach(dir ${env_dirs})
         if(EXISTS "${dir}/bin/python")
-            log("Found ESP32 python env: ${dir}/bin/python")
+            info("Found ESP32 python env: ${dir}/bin/python")
             set(ENV{IDF_PYTHON_ENV_PATH} ${dir})
             set(PYTHON "${dir}/bin/python")
             break()
@@ -135,7 +135,7 @@ function(esp32_include_hal_caps)
 
     foreach(i RANGE 2 5)
         port_get_part_number(part_num ${i} "_")
-        log("looking for board caps: ${part_num}")
+        info("looking for board caps: ${part_num}")
         t3_include_hal_caps(${T3_PORT_PATH}/boards/${part_num}.cmake)
     endforeach()
 endfunction()
@@ -172,7 +172,7 @@ endfunction()
 
 # function(esp32_link_exe exe_target)
 #     # use the no specification signature for the exe
-#     log("linking exe ${exe_target} to libs: ${ARGN}")
+#     info("linking exe ${exe_target} to libs: ${ARGN}")
 #     target_link_libraries(${exe_target} ${LIB_TARGET_SCOPE} ${ARGN})
 # endfunction()
 
@@ -196,12 +196,12 @@ endfunction()
 # function(esp32_build_exe exe_target)
     # global_read(components IDF_COMPONENTS)
     # list(TRANSFORM components PREPEND idf:: OUTPUT_VARIABLE idf_components)
-    # log("linking exe ${exe_target} to idf components:: ${idf_components}")
+    # info("linking exe ${exe_target} to idf components:: ${idf_components}")
     
     # t3_target_link_libraries(${exe_target} SCOPE ${EXE_LINK_SCOPE} LIBS ${idf_components})
 
     # # foreach(component IN LISTS components)
-    # #     log("linking exe ${exe_target} to idf::${component}")
+    # #     info("linking exe ${exe_target} to idf::${component}")
     # #     target_link_libraries(${exe_target} LIBS idf::${component})
     # # endforeach()
     # idf_build_executable(${exe_target})
@@ -278,7 +278,7 @@ envar(IDF_BIN_PATH ${T3_PORT_PATH}/compilers/bin)
 
 # takes all the compiler tools and flattens them into a simple dir structure that can be referenced
 if(NOT EXISTS ${IDF_BIN_PATH})
-    log("creating esp32 compilers structure")
+    info("creating esp32 compilers structure")
     run_py(${T3_PY_TOOLS_PATH}/esp32/esp32_prepare_bin.py)
 endif()
 esp32_init_toolchain()

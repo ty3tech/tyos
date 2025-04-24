@@ -239,16 +239,22 @@ code_t stream_release(stream_t *self, void *owner) {
     return CODE_SUCCESS;
 }
 
+#if OS_CAPS(CORE_EVENTS)
 void stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_supported_events) {
+#else
+void stream_auto_detect_caps(stream_t *self, bool update_caps) {
+#endif
     if (self == NULL) {
         return;
     }
 
-    if (update_supported_events && self->events.supported_events.count > 0) {
-        arraylist_clear(&self->events.supported_events, false);
-    }
     if (update_caps) {
         clear_flags(self->cfg.caps, STREAM_CAPS_READ | STREAM_CAPS_WRITE | STREAM_CAPS_SEEK | STREAM_CAPS_FLUSH);
+    }
+
+#if OS_CAPS(CORE_EVENTS)
+    if (update_supported_events && self->events.supported_events.count > 0) {
+        arraylist_clear(&self->events.supported_events, false);
     }
     
     if (self->can_read != NULL && self->can_read(self)) {
@@ -297,6 +303,8 @@ void stream_auto_detect_caps(stream_t *self, bool update_caps, bool update_suppo
     if (update_supported_events) {
         event_manager_add_supported_event(&self->events, &STREAM_EVENT_ERROR);
     }
+#endif
+
     if (update_caps) {
         set_flags(self->cfg.caps, STREAM_CAPS_DISPOSE, true);
     }
@@ -604,16 +612,20 @@ code_t stream_transfer(stream_t *src, stream_t *dest, len_t size, len_t *ptransf
     len_t written = 0;
 
     if (read > 0) {
+#if OS_CAPS(CORE_EVENTS)
         event_manager_emit(&src->events, &STREAM_EVENT_READ, src, &read);
+#endif
         
         dest->state = STREAM_STATE_WRITING;
         written = dest->write(dest, buf, read);
         dest->state = STREAM_STATE_IDLE;
 
+#if OS_CAPS(CORE_EVENTS)
         if (written > 0) {
             event_manager_emit(&dest->events, &STREAM_EVENT_WRITE, dest, &written);
         }
     }
+#endif
 
     if (ptransferred != NULL) {
         *ptransferred = written;
@@ -643,9 +655,11 @@ code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
     src->state = STREAM_STATE_READING;
     dest->state = STREAM_STATE_WRITING;
 
+#if OS_CAPS(CORE_EVENTS)
     // suppress events while transferring so we don't spam the event queue, we'll emit them after
     event_manager_set_enabled(&src->events, false);
     event_manager_set_enabled(&dest->events, false);
+#endif
     
     len_t read = 0;
     len_t written = 0;
@@ -670,11 +684,13 @@ code_t stream_transfer_all(stream_t *src, stream_t *dest, len_t *ptransferred) {
         *ptransferred = transferred;
     }
 
+#if OS_CAPS(CORE_EVENTS)
     event_manager_set_enabled(&src->events, true);
     event_manager_set_enabled(&dest->events, true);
 
     event_manager_emit(&src->events, &STREAM_EVENT_READ, src, &transferred);
     event_manager_emit(&dest->events, &STREAM_EVENT_WRITE, dest, &transferred);
+#endif
 
     return result;
 }

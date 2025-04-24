@@ -70,7 +70,7 @@ code_t strset(str_t *str, char_t *text, str_len_t len) {
         return error(CODE_OVERFLOW, "string length %i exceeds allocated length %i", act_len, str->len);
     }
     
-    char *end = memccpy(str->text, text, '\0', act_len);
+    char *end = mem->ccpy(str->text, text, '\0', act_len);
 
     if (end - text != act_len) {
         error(CODE_PARSE_FAIL, "string actual len %i does not match expected len %i", end - text, act_len);
@@ -236,7 +236,7 @@ str_t str(char_t *text, bool copy_text) {
 
     // if (null_term == NULL) {
     //     // text_t str;
-    //     // memccpy(str, text, '\0', TEXT_LEN);
+    //     // mem->ccpy(str, text, '\0', TEXT_LEN);
     //     error(CODE_PARSE_FAIL, "string not null terminated: %s", str);
     //     return (str_t){0};
     // }

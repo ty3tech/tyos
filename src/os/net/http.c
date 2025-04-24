@@ -490,7 +490,7 @@ code_t url_parse(const char *url, url_t *result) {
                 result->path = HTTP_URL_PATH_ROOT;
             } else {
                 result->path = mem->alloc(path_len + 1);
-                memccpy(result->path, path_start, '\0', path_len);
+                mem->ccpy(result->path, path_start, '\0', path_len);
                 result->path[path_len] = '\0';
             }
         }
@@ -736,7 +736,7 @@ char *http_headers_print(http_headers_t *self) {
                 buf = mem->realloc0(buf, expand);
                 buf_size += expand;
             }
-            // TODO: use memccpy here to concat the strings?
+            // TODO: use mem->ccpy here to concat the strings?
             snprintf(buf + len, buf_size - len, "%s: %s\r\n", key, value);
             len += hlen;
         }

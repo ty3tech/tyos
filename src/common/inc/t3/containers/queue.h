@@ -16,15 +16,17 @@ typedef struct {
     container_size_tr init_capacity;
     bool auto_expand;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
     log_config_t *log_config;
+#endif
 } queue_config_t;
 
 #define QUEUE_CONFIG_DEFAULT \
     .debug_name = {0}, \
     .init_capacity = 0, \
     .auto_expand = true, \
-    .mem = mem, \
-    .log_config = NULL
+    .mem = mem \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define QUEUE_CONFIG(...) CONFIG(queue_config_t, QUEUE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

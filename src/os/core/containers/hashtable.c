@@ -80,13 +80,13 @@ code_t hashtable_init(hashtable_t *self, hashtable_config_t *config) {
     }
 
     // Allocate (zero'd) space for entry buckets.
-    self->entries = self->config.mem->alloc(sizeof(hashtable_entry_t) * self->capacity);
+    self->entries = self->config.mem->alloc0(sizeof(hashtable_entry_t) * self->capacity);
     if (self->entries == NULL) {
         // self->config.mem->free(self); // error, free table before we return!
         return CODE_ALLOC_FAIL;
     }
 
-    memset(self->entries, 0, sizeof(hashtable_entry_t) * self->capacity);
+    // memset(self->entries, 0, sizeof(hashtable_entry_t) * self->capacity);
 
     return CODE_SUCCESS;
 }
@@ -508,12 +508,20 @@ static code_t __hashtable_expand(hashtable_t *table) {
     if (new_capacity < table->capacity) {
         return CODE_OVERFLOW;  // overflow (capacity would be too big)
     }
-    hashtable_entry_t* new_entries = table->config.mem->calloc(new_capacity, sizeof(hashtable_entry_t));
+
+    if (table->entries == NULL) {
+
+    } else {
+
+    }
+
+    // hashtable_entry_t* new_entries = table->config.mem->calloc(new_capacity, sizeof(hashtable_entry_t));
+    hashtable_entry_t* new_entries = table->config.mem->alloc0(new_capacity * sizeof(hashtable_entry_t));
     if (new_entries == NULL) {
         return CODE_ALLOC_FAIL;
     }
 
-    memset(new_entries, 0, new_capacity * sizeof(hashtable_entry_t));
+    // memset(new_entries, 0, new_capacity * sizeof(hashtable_entry_t));
     
     // Iterate entries, move all non-empty ones to new table's entries.
     for (size_t i = 0; i < table->capacity; i++) {
@@ -534,7 +542,10 @@ static code_t __hashtable_expand(hashtable_t *table) {
                         new_entries, new_capacity, false, true, NULL);
                     
                     next = next->next;
-                    next->next = NULL;
+
+                    if (next != NULL) {
+                        next->next = NULL;
+                    }
                 }
             } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
                 hashtable_set_entry(table, entry.key, entry.value, 

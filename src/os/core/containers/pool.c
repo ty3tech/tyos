@@ -67,7 +67,7 @@ code_t pool_init(pool_t *self, pool_config_t *args) {
     args->init_capacity = maxu32(args->init_capacity, MIN_POOL_CAPACITY);
 
     container_config_t base_args = CONTAINER_CONFIG();
-    memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+    mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
     base_args.init_capacity = args->init_capacity;
@@ -75,10 +75,12 @@ code_t pool_init(pool_t *self, pool_config_t *args) {
     base_args.auto_expand = args->auto_expand;
     base_args.item_size = POOL_ITEM_SIZE;
     base_args.mem = args->mem;
-    base_args.log_config = args->log_config;
     base_args.impl = self;
     base_args.get_iterator = __pool_get_iterator;
     base_args.remove_item = __pool_remove_item;
+#if OS_CAPS(CORE_LOG)
+    base_args.log_config = args->log_config;
+#endif
     
     int result = container_init(&self->base, &base_args);
     self->count = args->init_capacity;

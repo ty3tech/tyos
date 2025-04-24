@@ -134,8 +134,8 @@
     "idf.openOcdLaunchArgs": [   
     ],
     "idf.svdFilePath": "${workspaceFolder}/src/ports/esp32/svd/esp32s3.svd",
-    "C_Cpp.default.cStandard": "c17",
-    "C_Cpp.default.cppStandard": "c++20",
+    "C_Cpp.default.cStandard": "c11",
+    "C_Cpp.default.cppStandard": "c++11",
     "C_Cpp.files.exclude": {
         "**/build": true,
         "**/.vscode": true,

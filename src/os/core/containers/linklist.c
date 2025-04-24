@@ -821,17 +821,19 @@ code_t linklist_init(linklist_t *self, linklist_config_t *config) {
     }
     
     container_config_t base_config = CONTAINER_CONFIG();
-    memccpy(&base_config.debug_name, config->debug_name, 0, sizeof(debug_name_t));
+    mem->ccpy(&base_config.debug_name, config->debug_name, 0, sizeof(debug_name_t));
     base_config.auto_expand = config->auto_expand;
     base_config.container_type = config->type;
     base_config.item_size = LINKED_ITEM_SIZE;
     base_config.item_type.datatype = DATATYPE_OBJECT;
     base_config.item_type.size_hint = sizeof(linked_item_t);
     base_config.mem = config->mem;
-    base_config.log_config = config->log_config;
     base_config.impl = self;
     base_config.get_iterator = __linklist_get_iterator;
     base_config.remove_item = __linklist_container_remove_item;
+#if OS_CAPS(CORE_LOG)
+    base_config.log_config = config->log_config;
+#endif
 
     if (config->init_capacity < MIN_LINKLIST_CAPACITY) {
         config->init_capacity = MIN_LINKLIST_CAPACITY;

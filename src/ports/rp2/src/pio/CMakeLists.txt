@@ -1,10 +1,17 @@
 beginsection("T3_RP2_PIO")
 
+
+if (EXISTS ${PIOASM_BIN_PATH})
+    info("pioasm found at ${PIOASM_BIN_PATH}")
+else()
+    error("pioasm not found at ${PIOASM_BIN_PATH}")
+endif()
+
 file(GLOB_RECURSE pio_sources ${CMAKE_CURRENT_LIST_DIR}/*.pio)
 
 foreach(pio_source ${pio_sources})
-    log("generating PIO header for ${pio_source}")
-    run(pioasm ${pio_source} ${pio_source}.h)
+    info("generating PIO header for ${pio_source}")
+    run(${PIOASM_BIN_PATH} ${pio_source} ${pio_source}.h)
 
     # if (${T3_SEPARATE_LIBS})
     #     pico_generate_pio_header(${RP2_PIO_LIB_NAME} ${pio_source} OUTPUT_DIR ${CMAKE_CURRENT_LIST_DIR})

@@ -5,7 +5,16 @@ include(${CMAKE_CURRENT_LIST_DIR}/rp2xxx.cmake)
 # 0x20000000 - 0x20080000 = 512KB SRAM, striped across 8 64k banks
 # 0x20080000 - 0x20082000 = 8KB SRAM, 2 non-striped 4k banks available for anything, e.g. proc stack, etc.
 # total 520KB SRAM
+t3_add_board_specs(BOARD_RAM_START 0x20000000)
+t3_add_board_specs(BOARD_RAM_END 0x20082000)
 t3_add_board_specs(BOARD_RAM_SIZE 532480)
+t3_add_board_specs(BOARD_STACK_START 0x20080000)
+t3_add_board_specs(BOARD_STACK_END 0x20082000)
+t3_add_board_specs(BOARD_STACK_SIZE 8192)
+t3_add_board_specs(BOARD_STACK0_START 0x20080000)
+t3_add_board_specs(BOARD_STACK0_SIZE 4096)
+t3_add_board_specs(BOARD_STACK1_START 0x20081000)
+t3_add_board_specs(BOARD_STACK1_SIZE 4096)
 
 t3_add_board_specs(BOARD_PIN_COUNT 29)
 t3_add_board_specs(BOARD_ADC_COUNT 3)

@@ -6,12 +6,15 @@
 #include "t3/containers/arraylist.h"
 
 
+#if OS_CAPS(CORE_CLI)
+
 #define __CLI_MIN_WIDTH 32
 
 const va_list valist_empty = {0};
 static pool_t __cli_msg_pool;
 static pool_t __cli_cmd_pool;
 static hashtable_t __cli_cmd_reg;
+
 
 static const char __heading_exclam[] = "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
 static const char __heading_up[] = "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^";
@@ -43,9 +46,9 @@ cli_heading_t cli_heading3 = {
 };
 
 
+#if OS_CAPS(CORE_ANSI)
 
 /******** ANSI_LOG *********/
-
 static pool_t __ansi_style_pool;
 
 void ansi_style_init(ansi_style_t *style) {
@@ -92,25 +95,25 @@ void ansi_style_set(ansi_style_t *style, const char *mode, const char *fg_color,
     // TODO: can we get rid of buffer and write directly to stream?
     char *end = style->buf + sizeof(style->buf);
     // TODO: necessary to reset graphics first?
-    // char *p = memccpy(style->buf, ANSI_GRAPHICS_BEGIN ANSI_RESET ANSI_GRAPHICS_END, 0, sizeof(style->buf) - 1);
+    // char *p = mem->ccpy(style->buf, ANSI_GRAPHICS_BEGIN ANSI_RESET ANSI_GRAPHICS_END, 0, sizeof(style->buf) - 1);
     char *p = style->buf;
     if (style->mode != NULL || style->fg_color != NULL || style->bg_color != NULL) {
-        p = memccpy(p, ANSI_GRAPHICS_BEGIN, 0, end - p);
+        p = mem->ccpy(p, ANSI_GRAPHICS_BEGIN, 0, end - p);
     
         if (style->mode != NULL) {
-            p = memccpy(p - 1, style->mode, 0, end - p);
-            p = memccpy(p - 1, ANSI_SEP, 0, end - p);
+            p = mem->ccpy(p - 1, style->mode, 0, end - p);
+            p = mem->ccpy(p - 1, ANSI_SEP, 0, end - p);
         }
         if (style->fg_color != NULL) {
-            p = memccpy(p - 1, style->fg_color, 0, end - p);
-            p = memccpy(p - 1, ANSI_SEP, 0, end - p);
+            p = mem->ccpy(p - 1, style->fg_color, 0, end - p);
+            p = mem->ccpy(p - 1, ANSI_SEP, 0, end - p);
         }
         if (style->bg_color != NULL) {
-            p = memccpy(p - 1, style->bg_color, 0, end - p);
-            p = memccpy(p - 1, ANSI_SEP, 0, end - p);
+            p = mem->ccpy(p - 1, style->bg_color, 0, end - p);
+            p = mem->ccpy(p - 1, ANSI_SEP, 0, end - p);
         }
         // p - 2 to remove the last separator
-        p = memccpy(p - 2, ANSI_GRAPHICS_END, 0, end - p);
+        p = mem->ccpy(p - 2, ANSI_GRAPHICS_END, 0, end - p);
     } else {
         // shouldn't ever reach here, at least one of the fields must be set
         // defaults should ensure that all fields are actually set
@@ -132,7 +135,7 @@ char *ansi_style_revert(ansi_style_t *style, ansi_style_t *revert_to) {
         }
         
         char *end = revert_buf + sizeof(revert_buf);
-        memccpy(revert_buf, ANSI_GRAPHICS_BEGIN, 0, sizeof(revert_buf) - 1);
+        mem->ccpy(revert_buf, ANSI_GRAPHICS_BEGIN, 0, sizeof(revert_buf) - 1);
         uint8_t p = sizeof(ANSI_GRAPHICS_BEGIN) - 1;
 
         // TODO: can we get rid of buffer and write directly to stream?
@@ -143,34 +146,34 @@ char *ansi_style_revert(ansi_style_t *style, ansi_style_t *revert_to) {
             if (style->mode[i] == ';') {
                 // echo separators
                 revert_buf[p++] = ';';
-                // p = memccpy(p - 1, ';', 0, end - p);
+                // p = mem->ccpy(p - 1, ';', 0, end - p);
             } else if (style->mode[i] == '0') {
                 // no special revert needed for reset
                 revert_buf[p++] = '0';
-                // p = memccpy(p - 1, '\0', 0, end - p);
+                // p = mem->ccpy(p - 1, '\0', 0, end - p);
             } else {
                 revert_buf[p++] = '2';
-                // p = memccpy(p - 1, '2', 0, end - p);
+                // p = mem->ccpy(p - 1, '2', 0, end - p);
 
                 if (style->mode[i] == '1') {
                     // bold is reset with 22m
                     revert_buf[p++] = '2';
-                    // p = memccpy(p - 1, '2', 0, end - p);
+                    // p = mem->ccpy(p - 1, '2', 0, end - p);
                 } else {
                     // everything else is reset with 2?m where ? is the mode char
                     // i.e. italic (3m) is reset with 23m, etc.
                     revert_buf[p++] = style->mode[i];
-                    // p = memccpy(p - 1, style->mode[i], 0, end - p);
+                    // p = mem->ccpy(p - 1, style->mode[i], 0, end - p);
                 }
             }
         }
         revert_buf[p++] = (ANSI_GRAPHICS_END)[0];
         revert_buf[p] = '\0';
-        // p = memccpy(p - 1, ANSI_GRAPHICS_END, 0, end - p);
-        memccpy(style->buf, revert_buf, 0, sizeof(style->buf));
+        // p = mem->ccpy(p - 1, ANSI_GRAPHICS_END, 0, end - p);
+        mem->ccpy(style->buf, revert_buf, 0, sizeof(style->buf));
         style->mode = revert_buf;
     } else if (revert_to != NULL) {
-        memccpy(revert_buf, revert_to->mode, 0, sizeof(revert_buf));
+        mem->ccpy(revert_buf, revert_to->mode, 0, sizeof(revert_buf));
     } else {
         return NULL;
     }
@@ -197,7 +200,7 @@ char *ansi_style_revert_mode(ansi_style_t *style) {
     
     char revert_buf[16];
     char *end = revert_buf + sizeof(revert_buf);
-    memccpy(revert_buf, ANSI_GRAPHICS_BEGIN, 0, sizeof(revert_buf) - 1);
+    mem->ccpy(revert_buf, ANSI_GRAPHICS_BEGIN, 0, sizeof(revert_buf) - 1);
     uint8_t p = sizeof(ANSI_GRAPHICS_BEGIN) - 1;
 
     // TODO: can we get rid of buffer and write directly to stream?
@@ -208,31 +211,31 @@ char *ansi_style_revert_mode(ansi_style_t *style) {
         if (style->mode[i] == ';') {
             // echo separators
             revert_buf[p++] = ';';
-            // p = memccpy(p - 1, ';', 0, end - p);
+            // p = mem->ccpy(p - 1, ';', 0, end - p);
         } else if (style->mode[i] == '0') {
             // no special revert needed for reset
             revert_buf[p++] = '0';
-            // p = memccpy(p - 1, '\0', 0, end - p);
+            // p = mem->ccpy(p - 1, '\0', 0, end - p);
         } else {
             revert_buf[p++] = '2';
-            // p = memccpy(p - 1, '2', 0, end - p);
+            // p = mem->ccpy(p - 1, '2', 0, end - p);
 
             if (style->mode[i] == '1') {
                 // bold is reset with 22m
                 revert_buf[p++] = '2';
-                // p = memccpy(p - 1, '2', 0, end - p);
+                // p = mem->ccpy(p - 1, '2', 0, end - p);
             } else {
                 // everything else is reset with 2?m where ? is the mode char
                 // i.e. italic (3m) is reset with 23m, etc.
                 revert_buf[p++] = style->mode[i];
-                // p = memccpy(p - 1, style->mode[i], 0, end - p);
+                // p = mem->ccpy(p - 1, style->mode[i], 0, end - p);
             }
         }
     }
     revert_buf[p++] = (ANSI_GRAPHICS_END)[0];
     revert_buf[p] = '\0';
-    // p = memccpy(p - 1, ANSI_GRAPHICS_END, 0, end - p);
-    memccpy(style->buf, revert_buf, 0, sizeof(style->buf));
+    // p = mem->ccpy(p - 1, ANSI_GRAPHICS_END, 0, end - p);
+    mem->ccpy(style->buf, revert_buf, 0, sizeof(style->buf));
     style->mode = style->buf;
     return style->buf;
 }
@@ -387,11 +390,12 @@ void ansi_log_dispose(ansi_log_t *self) {
     self->cli = NULL;
 }
 
+#endif
 
 
+#if OS_CAPS(CORE_MARKDOWN)
 
 /********* MARKDOWN *********/
-
 const char *__markdown_escape_chars = "\\`~*_{}[]()<>/#+-.!|%";
 
 void md_writer_init(md_writer_t *md, ansi_log_t *ansi, bool auto_newline, bool auto_flush) {
@@ -505,7 +509,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 len_t content_len = content_end - content_start;
                 if (content_len > 0) {
                     char content_buf[content_len + 1];
-                    memccpy(content_buf, content_start, 0, content_len);
+                    mem->ccpy(content_buf, content_start, 0, content_len);
                     content_buf[content_len] = '\0';
 
                     if (slvl_open == 1) {
@@ -550,7 +554,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 len_t content_len = content_end - content_start;
                 if (content_len > 0) {
                     char content_buf[content_len + 1];
-                    memccpy(content_buf, content_start, 0, content_len);
+                    mem->ccpy(content_buf, content_start, 0, content_len);
                     content_buf[content_len] = '\0';
 
                     // TODO: heading styles? bold/underline text with special fg/bg colors
@@ -598,7 +602,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 len_t content_len = content_end - content_start;
                 if (content_len > 0) {
                     char content_buf[content_len + 1];
-                    memccpy(content_buf, content_start, 0, content_len);
+                    mem->ccpy(content_buf, content_start, 0, content_len);
                     content_buf[content_len] = '\0';
 
                     // TODO: use this syntax for underline/strikethrough?
@@ -644,7 +648,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 len_t content_len = content_end - content_start;
                 if (content_len > 0) {
                     char content_buf[content_len + 1];
-                    memccpy(content_buf, content_start, 0, content_len);
+                    mem->ccpy(content_buf, content_start, 0, content_len);
                     content_buf[content_len] = '\0';
 
                     char *bp = content_buf;
@@ -752,7 +756,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 
                 if (content_len > 0) {
                     char content_buf[content_len + 1];
-                    memccpy(content_buf, content_start, 0, content_len);
+                    mem->ccpy(content_buf, content_start, 0, content_len);
                     content_buf[content_len] = '\0';
                     ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
                 }
@@ -794,7 +798,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                 
                 if (content_len > 0) {
                     char content_buf[content_len + 1];
-                    memccpy(content_buf, content_start, 0, content_len);
+                    mem->ccpy(content_buf, content_start, 0, content_len);
                     content_buf[content_len] = '\0';
                     ansi_log_style_print(ansi, content_buf, ANSI_STYLE_UNDERLINE, NULL, NULL);
                 }
@@ -833,9 +837,9 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                     close_tag_end = p;
 
                     char open_tag[(open_tag_start + 1) - (open_tag_end - 1)];
-                    memccpy(open_tag, open_tag_start, 0, open_tag_start - open_tag_end);
+                    mem->ccpy(open_tag, open_tag_start, 0, open_tag_start - open_tag_end);
                     char close_tag[(close_tag_start + tag_terminated + 1) - (close_tag_end - 1)];
-                    memccpy(close_tag, close_tag_start, 0, close_tag_start - close_tag_end);
+                    mem->ccpy(close_tag, close_tag_start, 0, close_tag_start - close_tag_end);
                     uint8_t tag_len = strnlen(open_tag, sizeof(open_tag));
 
                     if (strncmp(open_tag, close_tag, sizeof(open_tag)) == 0) {
@@ -843,7 +847,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
                         len_t tag_content_len = close_tag_start - open_tag_end;
                         if (tag_content_len > 0) {
                             char tag_content_buf[tag_content_len];
-                            memccpy(tag_content_buf, open_tag_end, 0, tag_content_len);
+                            mem->ccpy(tag_content_buf, open_tag_end, 0, tag_content_len);
 
                             if (strncmp(open_tag, "code", tag_len) == 0) {
                                 // TODO: code blocks?
@@ -929,6 +933,7 @@ void md_writev(md_writer_t *md, char *format, va_list valist) {
     }
 }
 
+#endif
 
 
 
@@ -1082,6 +1087,21 @@ void cli_writev(cli_writer_t *cli, bool newline, bool terminate, char *format, v
     }
 }
 
+void cli_writer_dispose(cli_writer_t *self) {
+    // TOOD: verify that we've disposed everything the writer has created
+    if (self->stream != NULL) {
+        // if the stream is owned by the writer, dispose it
+        stream_release(self->stream, self);
+        stream_dispose(self->stream);
+    }
+    self->stream = NULL;
+    self->width = 0;
+    self->auto_newline = false;
+    self->auto_terminate = false;
+    self->write = NULL;
+}
+
+#if OS_CAPS(CORE_LOG)
 static void __cli_log_writev(struct __ilog_writer *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist) {
     log->status = LOG_WRITER_STATUS_WRITING;
     icli_log_writer_t *self = log->impl;
@@ -1127,21 +1147,7 @@ code_t cli_writer_create_log(cli_writer_t *self, icli_log_writer_t *log_writer, 
     log_writer->base.base.flush = __cli_log_flush;
     log_writer->base.base.status = LOG_WRITER_STATUS_IDLE;
 }
-
-
-void cli_writer_dispose(cli_writer_t *self) {
-    // TOOD: verify that we've disposed everything the writer has created
-    if (self->stream != NULL) {
-        // if the stream is owned by the writer, dispose it
-        stream_release(self->stream, self);
-        stream_dispose(self->stream);
-    }
-    self->stream = NULL;
-    self->width = 0;
-    self->auto_newline = false;
-    self->auto_terminate = false;
-    self->write = NULL;
-}
+#endif
 
 
 
@@ -1163,6 +1169,7 @@ static code_t __cli_cmd_init(cli_cmd_t *cmd, cli_t *cli) {
     return hashtable_init(&cmd->args, &ht_cfg);
 }
 
+
 static void __cli_reader_process_queue(cli_reader_t *self) {
     cli_cmd_t *cmd = NULL;
     impl_t impl = NULL;
@@ -1180,6 +1187,7 @@ static void __cli_reader_process_queue(cli_reader_t *self) {
         }
     } else {
         // TODO: should we process all cmds? or just one per update? or a config option to set max?
+        
         while (self->cmd_queue.count > 0) {
             msg = queue_dequeue(&self->cmd_queue);
             if (msg == NULL) {
@@ -1955,10 +1963,12 @@ code_t cli_init(cli_t *cli, cli_reader_t *reader, cli_writer_t *writer) {
     cli->reader = reader;
     cli->writer = writer;
 
+#if OS_CAPS(CORE_LOG)
     log_config_t log_config = LOG_CONFIG();
     log_config.get_tag = __cli_cmd_get_log_tag;
 
     cli_writer_create_log(writer, &cli->log_writer, &log_config);
+#endif
 }
 
 void cli_dispose(cli_t *cli) {
@@ -1977,15 +1987,19 @@ void cli_dispose(cli_t *cli) {
 
 static void __cli_init() {
     pool_config_t pool_args = POOL_CONFIG();
+#if OS_CAPS(CORE_ANSI)
     debug_name_set(&pool_args, "ansi_style_pool");
     pool_args.init_capacity = 4;
     pool_args.mem = mem;
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(ansi_style_t) };
     pool_args.item_init.prealloc = true;
+#if OS_CAPS(CORE_LOG)
     log_config_t log_config = LOG_CONFIG();
     log_config.threshold = LOG_NONE;
     pool_args.log_config = &log_config;
+#endif
     pool_init(&__ansi_style_pool, &pool_args);
+#endif
 
     debug_name_set(&pool_args, "cli_msg_pool");
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(cli_msg_t) };
@@ -1995,6 +2009,7 @@ static void __cli_init() {
     pool_args.item_type = (container_item_type_t){ .datatype = DATATYPE_OBJECT, .size_hint = sizeof(cli_cmd_t) };
     pool_init(&__cli_cmd_pool, &pool_args);
 
+#if OS_CAPS(CORE_LOG)
     iterator_t it;
     if_try(container_get_iterator(&__cli_cmd_pool.base, &it, ITERATOR_DIR_FORWARD)) {
         while (iterator_next(&it)) {
@@ -2011,6 +2026,7 @@ static void __cli_init() {
     } else {
         error(CODE_NULL_REF, "__cli_init: failed to get iterator from pool");
     }
+#endif
     
     hashtable_config_t ht_cfg = HASHTABLE_CONFIG();
     ht_cfg.key_type = HASHTABLE_KEY_STR;
@@ -2020,3 +2036,5 @@ static void __cli_init() {
 __initializer__(cli, 
     __cli_init();
 )
+
+#endif

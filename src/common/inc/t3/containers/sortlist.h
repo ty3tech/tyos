@@ -24,12 +24,14 @@ typedef struct {
     container_size_tr init_capacity;
     bool auto_expand;
     const allocator_t *mem;
-    log_config_t *log_config;
     container_item_type_t item_type;
     impl_t impl;
     datatype_compare_t compare;
     bool allow_duplicates;
     bool auto_sort;
+#if OS_CAPS(CORE_LOG)
+    log_config_t *log_config;
+#endif
 } sortlist_config_t;
 
 #define SORTLIST_CONFIG_DEFAULT \
@@ -37,12 +39,12 @@ typedef struct {
     .init_capacity = 0, \
     .auto_expand = true, \
     .mem = mem, \
-    .log_config = NULL, \
     .item_type = {DATATYPE_PTR, sizeof(ptr_t)}, \
     .impl = NULL, \
     .compare = NULL, \
     .allow_duplicates = true, \
-    .auto_sort = false
+    .auto_sort = false \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define SORTLIST_CONFIG(...) CONFIG(sortlist_config_t, SORTLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 extern sortlist_t *sortlist_create(sortlist_config_t *args);

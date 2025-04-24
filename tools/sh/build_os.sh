@@ -12,7 +12,7 @@ if [[ ! -e $GTRPAL_BUILD_DIR/CMakeCache.txt ]]; then
 fi
 
 log "building gtrpal, using build_dir: $GTRPAL_BUILD_DIR"
-run /usr/bin/cmake --build "$GTRPAL_BUILD_DIR" --parallel 30 --target gtrpal --
+run /usr/bin/cmake --build "$GTRPAL_BUILD_DIR" --parallel 20 --target gtrpal --
 
 if [[ $EXIT_CODE -ne 0 ]]; then
     error "os build failed"

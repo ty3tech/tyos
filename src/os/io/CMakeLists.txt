@@ -26,7 +26,7 @@ t3_create_lib(
 )
 
 # if ("${HAL_TARGET}" STREQUAL "rp2")
-#     log("generating PIO header for snx4595")
+#     info("generating PIO header for snx4595")
 #     pico_generate_pio_header(t3_io ${CMAKE_CURRENT_LIST_DIR}/snx4595.pio)
 # endif()
 

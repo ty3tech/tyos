@@ -43,7 +43,9 @@ typedef struct {
     bool auto_expand;
     linklist_type_t type;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
     log_config_t *log_config;
+#endif
     impl_t impl;
 } linklist_config_t;
 
@@ -53,8 +55,8 @@ typedef struct {
     .auto_expand = true, \
     .type = LINKLIST_TYPE_NORMAL, \
     .mem = mem, \
-    .log_config = NULL, \
-    .impl = NULL
+    .impl = NULL \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define LINKLIST_CONFIG(...) CONFIG(linklist_config_t, LINKLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

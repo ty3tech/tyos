@@ -1,7 +1,6 @@
 #!/usr/bin/bash
 
-source "$GTRPAL_DIR"/tools/sh/util.sh
-source "$GTRPAL_DIR/.venv/bin/activate"
+source "$GTRPAL_DIR"/tools/sh/__init__.sh
 
 log "PY_CMD RUNNING CMD: $*"
 

@@ -4,6 +4,8 @@
 #include <string.h>
 
 
+#if OS_CAPS(CORE_LOG)
+
 typedef struct {
     ilog_writer_t *log;
     char *msg;
@@ -119,3 +121,5 @@ void hal_log_init(ilog_writer_t *log) {
     
 //     return CODE_SUCCESS;
 // }
+
+#endif

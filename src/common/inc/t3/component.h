@@ -8,7 +8,6 @@
 
 #if OS_CAPS(CORE_LOG)
 
-
 typedef struct {
     void *source;
     char *source_name;

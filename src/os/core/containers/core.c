@@ -3,6 +3,8 @@
 #include "t3/core/log.h"
 
 
+#if OS_CAPS(CORE_CONTAINERS)
+
 #define __CONTAINER_LOG_REVERT CONTAINER_LOG
 #undef CONTAINER_LOG
 #define CONTAINER_LOG self->log
@@ -58,7 +60,7 @@ int container_init(container_t *self, container_config_t *config) {
         debug_name_set(self, config->debug_name);
     } else {
         // generate a name based on the container type and id
-        void *name_end = memccpy(self->debug_name, container_type_str, 0, sizeof(self->debug_name));
+        void *name_end = mem->ccpy(self->debug_name, container_type_str, 0, sizeof(self->debug_name));
         itoa(self->id, name_end - 1, 10);
     }
     self->item_size = config->item_size;
@@ -73,6 +75,7 @@ int container_init(container_t *self, container_config_t *config) {
     self->get_iterator = config->get_iterator ? config->get_iterator : __null_get_iterator;
     self->remove_item = config->remove_item ? config->remove_item : __null_remove_item;
 
+#if OS_CAPS(CORE_LOG)
     if (config->log_config != NULL) {
         // TODO: use container type name for tag?
         config->log_config->tag = container_type_str;
@@ -80,6 +83,7 @@ int container_init(container_t *self, container_config_t *config) {
     } else {
         self->log = NULL;
     }
+#endif
 
     if (config->init_capacity > 0) {
         try_fail(container_resize(self, config->init_capacity));
@@ -249,7 +253,14 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
         if (self->items == NULL) {
             new_items = self->mem->alloc0(self->item_size * new_capacity);
         } else {
-            new_items = self->mem->realloc0(self->items, self->item_size * new_capacity);
+            if (self->mem->realloc0 != NULL) {
+                new_items = self->mem->realloc0(self->items, self->item_size * new_capacity);
+            } else {
+                new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
+                if (new_items != NULL) {
+                    mem->set(new_items + (self->item_size * prev_capacity), 0, self->item_size * (new_capacity - prev_capacity));
+                }
+            }
         }
         
         if (new_items != NULL) {
@@ -423,6 +434,9 @@ code_t container_remove_item(container_t *self, void *item) {
     }
 }
 
+
+
+
 //******** ITERATORS/ENUMERATORS ********//
 
 static ptr_t __iterator_end_token;
@@ -454,3 +468,5 @@ void *iterator_end(iterator_t *self) {
 #undef CONTAINER_LOG
 #define CONTAINER_LOG __CONTAINER_LOG_REVERT
 #undef __CONTAINER_LOG_REVERT
+
+#endif

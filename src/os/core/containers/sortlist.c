@@ -39,13 +39,15 @@ code_t sortlist_init(sortlist_t *self, sortlist_config_t *config) {
     }
 
     linklist_config_t base_args = LINKLIST_CONFIG();
-    memccpy(base_args.debug_name, config->debug_name, 0, sizeof(debug_name_t));
+    mem->ccpy(base_args.debug_name, config->debug_name, 0, sizeof(debug_name_t));
     base_args.auto_expand = config->auto_expand;
     base_args.init_capacity = config->init_capacity > SORTLIST_MIN_CAPACITY ? config->init_capacity : SORTLIST_MIN_CAPACITY;
     base_args.mem = config->mem;
     base_args.type = LINKLIST_TYPE_SORTLIST;
-    base_args.log_config = config->log_config;
     base_args.impl = self;
+#if OS_CAPS(CORE_LOG)
+    base_args.log_config = config->log_config;
+#endif
 
     try_fail(linklist_init(&self->base, &base_args));
 

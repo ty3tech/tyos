@@ -52,7 +52,7 @@ endfunction()
 # RP2354B QFN-80  2 MB           48   8
 
 macro(port_parse_part_num part_num)
-    log("parsing RP2 part_num: ${part_num}")
+    info("parsing RP2 part_num: ${part_num}")
     # TODO: error checking
 
     string(LENGTH ${part_num} len)
@@ -62,7 +62,7 @@ macro(port_parse_part_num part_num)
         string(SUBSTRING ${part_num} ${i} 1 char)
         math(EXPR i "${i} + 1" OUTPUT_FORMAT DECIMAL)
 
-        log("got part_num char: ${char}")
+        info("got part_num char: ${char}")
 
         if (${i} EQUAL 1)
             # first two letters represent Raspberry Pi, can skip
@@ -95,8 +95,22 @@ macro(port_parse_part_num part_num)
 endmacro()
 
 
+function(rp2_post_config_project)
+    # set(PICO_DEOPTIMIZED_DEBUG 1)
+
+    # info("including pico_sdk_init")
+    # include(${PICO_SDK_PATH}/pico_sdk_init.cmake)
+    # pico_sdk_init()
+
+    # if (PICO_SDK_VERSION_STRING VERSION_LESS "2.1.0")
+    #     error("Raspberry Pi Pico SDK version 2.1.0 (or later) required. Your version is ${PICO_SDK_VERSION_STRING}")
+    # else()
+    #     info("Raspberry Pi Pico SDK version: ${PICO_SDK_VERSION_STRING}")
+    # endif()
+endfunction()
+
 # function (rp2_include_hal_caps) 
-#     log("importing RP2 HAL caps files")
+#     info("importing RP2 HAL caps files")
 # endfunction()
 
 
@@ -128,19 +142,23 @@ if (NOT DEFINED PICO_SDK_PATH)
     warn("PICO_SDK_PATH not defined, setting to ${T3_PORTS_PATH}/rp2/sdk")
     var(PICO_SDK_PATH ${T3_PORTS_PATH}/rp2/sdk)
 else()
-    log("PICO_SDK_PATH already set to ${PICO_SDK_PATH}")
+    info("PICO_SDK_PATH already set to ${PICO_SDK_PATH}")
 endif()
 
-log("including pico_sdk_init")
+
+set(PICO_DEOPTIMIZED_DEBUG 1)
+set(PIOASM_BIN_PATH ${PICO_SDK_PATH}/tools/pioasm/build/pioasm)
+
+info("including pico_sdk_init")
 include(${PICO_SDK_PATH}/pico_sdk_init.cmake)
 pico_sdk_init()
 
 set(PICO_DEOPTIMIZED_DEBUG 1)
 
-if (PICO_SDK_VERSION_STRING VERSION_LESS "1.3.0")
-    log(FATAL_ERROR "Raspberry Pi Pico SDK version 1.3.0 (or later) required. Your version is ${PICO_SDK_VERSION_STRING}")
+if (PICO_SDK_VERSION_STRING VERSION_LESS "2.1.0")
+    error("Raspberry Pi Pico SDK version 2.1.0 (or later) required. Your version is ${PICO_SDK_VERSION_STRING}")
+else()
+    info("Raspberry Pi Pico SDK version: ${PICO_SDK_VERSION_STRING}")
 endif()
-
-
 
 endsection()

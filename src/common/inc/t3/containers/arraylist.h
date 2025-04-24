@@ -18,7 +18,9 @@ typedef struct {
     container_item_type_t item_type;
     len_t init_capacity;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
     log_config_t *log_config;
+#endif
 } arraylist_config_t;
 
 #define ARRAYLIST_CONFIG_DEFAULT \
@@ -26,8 +28,8 @@ typedef struct {
     .item_init = {0}, \
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .init_capacity = 0, \
-    .mem = mem, \
-    .log_config = NULL 
+    .mem = mem \
+    CONTAINER_LOG_CONFIG_DEFAULT
 
 #define ARRAYLIST_CONFIG(...) CONFIG(arraylist_config_t, ARRAYLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 

@@ -2,6 +2,9 @@
 	"folders": [
 		{
 			"path": "."
+		},
+		{
+			"path": "../gtros"
 		}
 	],
 	
@@ -194,9 +197,9 @@
 			"**/.git": true,
 			"**/.svn": true,
 			"**/.hg": true,
-			"**/CVS": true,
 			"**/.DS_Store": true,
 			"**/Thumbs.db": true,
+			"**/CVS": true,
 			".dist": true,
 			".venv": false,
 			"**/__pycache__": true,
@@ -209,11 +212,16 @@
 			"__esp_idf.json": true,
 			"src/modules/archive": true,
 			"docs": true,
-			"tools/py/build": true
+			"tools/py/build": true,
+			"src/ports/rp2/sdk": false
 		},
 		"explorerExclude.backup": {},
 		"explorerExclude.showPicker": false,
 		"cortex-debug.openocdPath": "/home/tye/.config/Code/User/globalStorage/bmd.stm32-for-vscode/@xpack-dev-tools/openocd/0.12.0-4.1/.content/bin/openocd",
+		"cmake.automaticReconfigure": false,
+		"cmake.configureOnEdit": false,
+		"cmake.configureOnOpen": false,
+		"cmake.parallelJobs": 0,
 	},
 	"extensions": {
 		"recommendations": [

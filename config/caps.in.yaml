@@ -32,17 +32,32 @@ hw:
 os:
     core:
         # CONTAINERS
-        - ARRAY
-        - ARRAYLIST
+        - ANSI:
+            - OS_CORE_CLI
+        - ARRAY:
+            - OS_CORE_CONTAINERS
+        - ARRAYLIST:
+            - OS_CORE_CONTAINERS
+        - CLI:
+            - OS_CORE_STREAM
+            - OS_CORE_EVENTS
+        - CLOCK:
+            - OS_CORE_TIME
         - CONTAINERS
-        - HASHTABLE
+        - HASHTABLE:
+            - OS_CORE_CONTAINERS
         - JSON:
             - OS_CORE_STREAM
-        - LINKLIST
-        - POOL
-        - QUEUE
-        - STACK
-        # CORE
+        - LINKLIST:
+            - OS_CORE_CONTAINERS
+        - POOL:
+            - OS_CORE_CONTAINERS
+        - QUEUE:
+            - OS_CORE_CONTAINERS
+            - OS_CORE_LINKLIST
+        - STACK:
+            - OS_CORE_CONTAINERS
+            - OS_CORE_LINKLIST
         - ATOMIC:
             - HAL_ATOMIC
         - EVENTS:
@@ -52,6 +67,8 @@ os:
         - STFT:
             - OS_CORE_FFT
         - LOG
+        - MARKDOWN:
+            - OS_CORE_CLI
         - MATH
         - MATH2D:
             - OS_CORE_MATH

@@ -6,7 +6,7 @@ if (NOT TARGET __t3_init_marker)
     if (NOT DEFINED ESP32_SDK_PATH)
         var(ESP32_SDK_PATH ${T3_PORTS_PATH}/esp32/sdk)
     else()
-        log("ESP32_SDK_PATH already set to ${ESP32_SDK_PATH}")
+        info("ESP32_SDK_PATH already set to ${ESP32_SDK_PATH}")
     endif()
 
     if (NOT DEFINED ESP32_BOARD)

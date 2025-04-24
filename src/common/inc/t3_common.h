@@ -373,9 +373,8 @@ static bool __##_name##is_initialized = false; \
 __attribute__((constructor)) \
 void __initialize_##_name() { \
     if (__is_initialized__(_name)) return; \
-    _action \
     __##_name##is_initialized = true; \
-    info(#_name" initialized"); \
+    _action \
 }
 
 #define __decl_initializer__(_name) \

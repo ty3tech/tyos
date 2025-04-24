@@ -9,6 +9,7 @@
 
 
 
+#if OS_CAPS(CORE_TIME)
 
 //======== TIMED_FUNCS ========//
 
@@ -472,3 +473,5 @@ static void __init_timed_funcs() {
 __initializer__(timed_funcs,
     __init_timed_funcs();
 );
+
+#endif

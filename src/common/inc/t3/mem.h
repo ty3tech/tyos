@@ -42,6 +42,7 @@ typedef struct {
     void *(*realloc0)(void *ptr, size_t size);
     void *(*calloc)(size_t count, size_t size);
     void *(*cpy)(void *dest, const void *src, size_t len);
+    void *(*ccpy)(void *dest, const void *src, int terminator, size_t len);
     char *(*strdup)(const char *str);
     char *(*strndup)(const char *str, size_t max_size);
     void *(*move)(void *, const void *, size_t);

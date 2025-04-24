@@ -58,7 +58,7 @@ code_t array_init(array_t *self, array_config_t *args) {
     self->item_type = args->item_type;
 
     container_config_t base_args = CONTAINER_CONFIG();
-    memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+    mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
     base_args.init_capacity = args->capacity;
@@ -66,10 +66,12 @@ code_t array_init(array_t *self, array_config_t *args) {
     base_args.item_size = ARRAY_ITEM_SIZE;
     base_args.auto_expand = false;
     base_args.mem = args->mem;
-    base_args.log_config = args->log_config;
     base_args.impl = self;
     base_args.get_iterator = __array_get_iterator;
     base_args.remove_item = __array_remove_item;
+#if OS_CAPS(CORE_LOG)
+    base_args.log_config = args->log_config;
+#endif
 
     int result = container_init(&self->base, &base_args);
     // TODO: does count reflect the capacity of the array? or the number if items that have been set??

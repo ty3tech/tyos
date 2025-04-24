@@ -710,7 +710,7 @@ static void __wifi_client_ip_event_handler(void* event_handler_arg, esp_event_ba
         debug("ap assigned ip to sta client: %s, mac: %x:%x:%x:%x:%x:%x", ip_addr_print(&arg->ip.addr), 
             arg->mac[0], arg->mac[1], arg->mac[2], arg->mac[3], arg->mac[4], arg->mac[5]);
         client->ip_binding.ip = arg->ip.addr;
-        memccpy(client->ip_binding.mac, arg->mac, 6, 6);
+        mem->ccpy(client->ip_binding.mac, arg->mac, 6, 6);
     } else if (event_id == IP_EVENT_GOT_IP6) {
         debug("ESP32 IP_EVENT_GOT_IP6");
     } else if (event_id == IP_EVENT_ETH_GOT_IP) {

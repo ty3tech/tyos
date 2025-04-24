@@ -1168,7 +1168,7 @@ len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
                 // there is [ncpy] space available at the end of the buffer
                 // read that first before wrapping around
                 ncpy = minu32(avail, size);
-                memccpy(pvalue, self->data->buf + self->pos, ncpy, self->data->size);
+                mem->ccpy(pvalue, self->data->buf + self->pos, ncpy, self->data->size);
                 pvalue += ncpy;
                 self->pos += ncpy;
                 self->len -= ncpy;
@@ -1184,7 +1184,7 @@ len_t bin_read_into(bin_reader_t *self, void *pvalue, len_t size) {
 
             if (ncpy > 0) {
                 // data remains after wrapping, write the remainder
-                memccpy(pvalue, self->data->buf, ncpy, self->data->size);
+                mem->ccpy(pvalue, self->data->buf, ncpy, self->data->size);
                 self->pos = ncpy;
                 self->len -= ncpy;
                 total_read += ncpy;
