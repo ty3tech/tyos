@@ -23,3 +23,6 @@
 [submodule "tools/py/beget"]
 	path = tools/py/beget
 	url = git@github.com:tye-begotten/beget.git
+[submodule "tools/sh/utils"]
+	path = tools/sh/utils
+	url = git@github.com:tye-begotten/utils-bash.git
