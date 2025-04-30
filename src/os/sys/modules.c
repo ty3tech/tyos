@@ -47,18 +47,16 @@ static slen_t __started_mod_count = 0;
 // }
 
 code_t module_register(module_reg_t reg) {
-    __initialize__(mem);
-
     if (__modreg == NULL) {
         debug("initializing module registry array");
         // __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
-        __modreg = alloc_std.alloc0(sizeof(arraylist_t));
+        __modreg = MALLOC0(sizeof(arraylist_t));
         // __modreg = mem->alloc(sizeof(arraylist_t));
         arraylist_config_t args = ARRAYLIST_CONFIG();
         debug_name_set(&args, "module_reg");
         args.item_type.datatype = DATATYPE_OBJECT;
         args.item_type.size_hint = sizeof(module_reg_t);
-        args.mem = &alloc_std;
+        // args.mem = &alloc_std;
         arraylist_init(__modreg, &args);
     }
 

@@ -58,14 +58,14 @@ code_t array_init(array_t *self, array_config_t *args) {
     self->item_type = args->item_type;
 
     container_config_t base_args = CONTAINER_CONFIG();
-    mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+    base_args.mem = args->mem;
+    args->mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
     base_args.init_capacity = args->capacity;
     base_args.container_type = CONTAINER_TYPE_ARRAY;
     base_args.item_size = ARRAY_ITEM_SIZE;
     base_args.auto_expand = false;
-    base_args.mem = args->mem;
     base_args.impl = self;
     base_args.get_iterator = __array_get_iterator;
     base_args.remove_item = __array_remove_item;

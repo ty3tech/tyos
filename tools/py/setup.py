@@ -25,6 +25,7 @@ setup(
             "post_config = gtrpal.config:post_config",
             "pre_build = gtrpal.build:pre_build",
             "post_build = gtrpal.build:post_build",
+            "parse_build_output = gtrpal.build:parse_build_output",
             "flash_esp32 = gtrpal.esp32.esp32_flash:flash_esp32",
             "parse_board_code = gtrpal.board:parse_board_code_cmd",
             "esp32_get_version = gtrpal.esp32.esp32_build:esp32_get_version",

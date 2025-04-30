@@ -19,6 +19,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/tools/cmake/t3.cmake)
 include(${T3_CMAKE_PATH}/env.cmake)
 load_env_files(${CMAKE_CURRENT_LIST_DIR})
 
+add_link_options(-Wl,--print-memory-usage)
+
 if (DEFINED ENV{LOG_LEVEL})
     set_log_level($ENV{LOG_LEVEL})
 endif()
@@ -95,8 +97,20 @@ t3_add_subdirectory(${T3_ENV_PATH})
 
 t3_add_subdirectory(src)
 
+var(CMAKE_C_COMPILER_ID)
+var(CMAKE_CXX_COMPILER_ID)
+var(CMAKE_ASM_COMPILER_ID)
+
 # TODO: this came from pico sdk cmake, not sure if it's needed
 if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    info("adding GNU specific linker/compiler flags")
+    # add_compile_options(-ffunction-sections)
+    # add_compile_options(-fdata-sections)
+    # add_compile_options(-fno-exceptions)
+    # add_compile_options(-fno-rtti)
+    # add_compile_options(-fno-unwind-tables)
+
+    # add_link_options(-Wl,--gc-sections)
     add_compile_options(-Wall)
     add_compile_options(-Wno-maybe-uninitialized)
     add_compile_options(-Wno-missing-braces)

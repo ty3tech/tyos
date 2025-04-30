@@ -6,13 +6,13 @@
 #include "t3/containers/arraylist.h"
 
 
-__decl_initializer__(mem);
-
 
 typedef struct {
     arraylist_t *added;
     arraylist_t *removed;
 } alloc_comparison_t;
+
+void init_mem();
 
 size_t allocator_available(const allocator_t *allocator);
 void allocator_update_frame(const allocator_t *allocator, frame_t frame);
@@ -21,6 +21,22 @@ void __print_allocs_summary(const allocator_t *allocator);
 void mem_update_frame(frame_t frame);
 size_t mem_available();
 void mem_set_def_allocator(const allocator_t *allocator);
+
+
+code_t ptr_verify(ptr_t ptr, mem_loc_t valid_locs, mem_alloc_t **out_alloc);
+mem_type_t ptr_get_type(ptr_t ptr);
+mem_loc_t ptr_get_loc(ptr_t ptr);
+
+code_t mem_bounds_verify(mem_bounds_t *self, mem_loc_t valid_locs);
+mem_type_t mem_bounds_get_type(mem_bounds_t *self);
+mem_loc_t mem_bounds_get_loc(mem_bounds_t *self);
+size_t mem_bounds_get_len(mem_bounds_t *self);
+
+
+#define MEM_BOUNDS(_start, _end) ((mem_bounds_t){.start = (ptr_t)_start, .end = (ptr_t)_end})
+#define MEM_REGION(_start, _size) ((mem_bounds_t){.start = (ptr_t)_start, .end = ((ptr_t)_start + (size_t)_size)})
+#define MEM_BOUNDS_LEN(_bounds) ((size_t)(_bounds.end - (size_t)_bounds.start))
+
 
 #if TRACK_ALLOCS
 array_t *mem_get_allocs();

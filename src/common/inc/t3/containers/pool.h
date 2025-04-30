@@ -39,7 +39,7 @@ typedef struct {
     .init_capacity = 0, \
     .auto_expand = true, \
     .preserve_returned_values = true, \
-    .mem = mem \
+    .mem = ALLOCATOR_DEFAULT \
     CONTAINER_LOG_CONFIG_DEFAULT
 #define POOL_CONFIG(...) CONFIG(pool_config_t, POOL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 #define TYPED_POOL_CONFIG(_type, ...) POOL_CONFIG(.item_type = {DATATYPE_OBJECT, sizeof(_type)}, __VA_ARGS__)

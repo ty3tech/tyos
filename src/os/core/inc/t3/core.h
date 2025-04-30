@@ -20,7 +20,6 @@ typedef struct __enumerator {
 
 
 
-#define TRACK_ALLOCS 1
 #define DEF_SEARCH_COMBINE SEARCH_COMBINE_AND
 
 
@@ -31,6 +30,8 @@ __decl_initializer__(atomic_ops);
 
 void idgen_init(idgen_t *self, id32_t start_id);
 id32_t idgen_next(idgen_t *self);
+id32_t idgen_peek(idgen_t *self);
+uint64_t idgen_checksum(idgen_t *self);
 
 
 

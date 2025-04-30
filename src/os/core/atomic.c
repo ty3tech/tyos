@@ -24,7 +24,12 @@ id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
     return idgen_next(&__atomic_op_idgen);
 }
 
+static bool __atomic_initialized = false;
+
 static void __init_transient_ops() {
+    if (__atomic_initialized) return;
+    __atomic_initialized = true;
+    
     pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "transient_ops_pool");
     pool_args.auto_expand = MAX_TRANSIENT_OPS > MIN_TRANSIENT_OPS;
@@ -45,9 +50,7 @@ static void __init_transient_ops() {
 #endif
 }
 
-__initializer__(atomic_ops,
-    __init_transient_ops();
-)
+STARTUP_TASK(__init_transient_ops, SET_PRIORITY(PRIORITY_MAX, -1), NULL);
 
 static void __atomic_op_reset(atomic_op_t *self) {
     self->id = 0;
@@ -202,9 +205,5 @@ void atomic_op_dispose(atomic_op_t *self) {
 
 
 #else
-
-__initializer__(atomic_ops,
-    // empty stub
-)
 
 #endif

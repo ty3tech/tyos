@@ -66,7 +66,18 @@ static code_t __sn76489_player_update(audio_player_t *player) {
 
     for (int i = 0; i < self->base.mixer.channel_count; i++) {
         playback_channel_t *channel = &self->base.mixer.channels[i];
+
+        if (channel == NULL || channel->sound == NULL) {
+            continue;
+        }
+
         sound_t *sound = channel->sound;
+
+        if (sound->impl == NULL) {
+            warn("sn76489_player_update: sound->impl is NULL");
+            continue;
+        }
+        
         sn76489_sound_t *sn76489_sound = (sn76489_sound_t*)sound->impl;
         
         if (sound == NULL || !__sn76489_sound_is_active(sound) || channel->is_muted || self->base.mixer.master.is_muted) {

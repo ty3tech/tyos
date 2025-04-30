@@ -43,6 +43,9 @@ endfunction()
 
 function(rp2_build_exe target)
     beginsection("RP2_BUILD_EXE")
+
+    pico_add_uf2_output(${HAL_LIB_NAME})
+
     # set file names
     set(elf_file ${target}.elf)
     set(hex_file ${target}.hex)
@@ -59,6 +62,7 @@ function(rp2_build_exe target)
 
     
     SET_TARGET_PROPERTIES(${target} PROPERTIES LINKER_LANGUAGE C)
+    add_link_options(-Wl,--print-memory-usage)
 
     # TODO: should these be set here? or in toolchain file?
     # set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS}")
@@ -118,12 +122,14 @@ function(rp2_build_exe target)
     )
 
     add_custom_command(TARGET gtrpal POST_BUILD
-        COMMAND arm-none-eabi-size ${elf_file}
-    )
-
-    add_custom_command(TARGET gtrpal POST_BUILD
         COMMAND arm-none-eabi-size ${elf_file} > size.txt
     )
+
+    # add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    #     COMMAND ${CMAKE_COMMAND} -E echo "Generating memory usage report..."
+    #     COMMAND ${CMAKE_LINKER} ${CMAKE_C_LINK_FLAGS} ${CMAKE_CXX_LINK_FLAGS} --print-memory-usage > ${CMAKE_BINARY_DIR}/memory_usage.txt
+    #     COMMENT "Generating memory usage report"
+    # )
 
     # this is handled by the post_build script
     # add_custom_command(TARGET gtrpal POST_BUILD
@@ -194,7 +200,5 @@ if (IS_IN_TRY_COMPILE)
     set(CMAKE_CXX_LINK_FLAGS "${CMAKE_CXX_LINK_FLAGS} -nostdlib")
     cmake_print_variables(CMAKE_C_LINK_FLAGS)
 endif ()
-
-
 
 endsection()

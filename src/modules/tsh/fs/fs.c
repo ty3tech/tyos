@@ -55,7 +55,4 @@ static void __register_tsh_fs_cmds() {
     cli_cmd_register(&fs_mount_cmd_info);
 }
 
-__initializer__(tsh_fs, 
-    __initialize__(cli);
-    __register_tsh_fs_cmds();
-);
+STARTUP_TASK(__register_tsh_fs_cmds, PRIORITY_MIN, NULL);

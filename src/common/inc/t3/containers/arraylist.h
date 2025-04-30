@@ -28,7 +28,7 @@ typedef struct {
     .item_init = {0}, \
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .init_capacity = 0, \
-    .mem = mem \
+    .mem = ALLOCATOR_DEFAULT \
     CONTAINER_LOG_CONFIG_DEFAULT
 
 #define ARRAYLIST_CONFIG(...) CONFIG(arraylist_config_t, ARRAYLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))

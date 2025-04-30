@@ -53,6 +53,8 @@ __decl_initializer__(hal_logging);
 ilog_writer_t *def_log();
 stream_t *def_log_stream();
 
+void init_logging();
+
 void log_writer_init(ilog_writer_t *log, log_config_t *config);
 const char *log_get_severity_tag(log_severity_t severity);
 void log_indent(log_config_t *config, short indent_by);

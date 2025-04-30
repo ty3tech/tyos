@@ -258,7 +258,11 @@ extern code_t fatal(code_t code, char *msg, ...);
 #define checkcsf(_cond, _code, _msg, ...) ((_cond) ? true : error(_code, _msg, __VA_ARGS__) == CODE_SUCCESS)
 
 
-#define has_flags(flags, mask) ((flags & (mask)) > 0)
+#define has_all_flags(flags, mask) ((flags & (mask)) == (mask))
+#define has_any_flags(flags, mask) ((flags & (mask)) > 0)
+#define has_no_flags(flags, mask) ((flags & (mask)) == 0)
+// TODO: has_flags default behavior is "has_any_flags", should we change this to be more explicit?
+#define has_flags(flags, mask) has_any_flags(flags, mask)
 #define set_flags(flags, mask, on) flags = (on) ? (flags | (mask)) : (flags & ~(mask))
 #define toggle_flags(flags, mask) flags ^= (mask)
 #define count_flags(flags) __builtin_popcount(flags)

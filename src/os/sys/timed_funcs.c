@@ -18,6 +18,7 @@
 // TODO: revisit these... still necessary? can use hw timers or irq's or anything else for this?
 // can we at least make them more efficient? maybe use a queue or pool or something?
 
+static bool __timed_funcs_initialized = false;
 static idgen_t __timed_func_idgen = IDGEN_INIT;
 
 // TODO: should we use a pool for these? seems like a good candidate
@@ -245,6 +246,8 @@ static void __timed_func_dispose(timed_func_t *timer) {
 }
 
 code_t os_exec_timed_funcs(frame_t frame) {
+    if (!__timed_funcs_initialized) return CODE_UNINITIALIZED;
+
     if (__exec_func != NULL) {
         return __error(CODE_INVALID_STATE, "timed function %u is already executing", __exec_func->id);
     }
@@ -365,6 +368,11 @@ id32_t os_rereg_timed_func(id32_t id, timed_func_t *self) {
 id32_t os_timed_func(id32_t existing_id_or_zero, timed_trigger_type_t trigger_type, timed_args_t trigger_arg, 
     timed_repeat_type_t repeat_type, timed_args_t repeat_args, priority_t priority, 
     void (*callback)(timed_func_t *timer), void *state) {
+    if (!__timed_funcs_initialized) {
+        __error(CODE_UNINITIALIZED, "os_timed_func: timed functions not initialized");
+        return ID32_INVALID;
+    }
+    
     if (existing_id_or_zero != ID32_INVALID) {
         timed_func_t *tf = __find_timed_func(existing_id_or_zero);
 
@@ -440,10 +448,9 @@ code_t timed_func_stop(id32_t func_id) {
 }
 
 
-
-static void __init_timed_funcs() {
-    __initialize__(mem);
-    __initialize__(logging);
+static void __init_timed_funcs(void *args) {
+    if (__timed_funcs_initialized) return;
+    __timed_funcs_initialized = true;
 
     log_config_t log_cfg = LOG_CONFIG();
     log_cfg.tag = "timed_func_pool";
@@ -470,8 +477,7 @@ static void __init_timed_funcs() {
     component_log_init(&__log, &__timed_funcs, "timed_funcs", &log_cfg);
 }
 
-__initializer__(timed_funcs,
-    __init_timed_funcs();
-);
+STARTUP_TASK(__init_timed_funcs, SET_PRIORITY(PRIORITY_MAX, -10), NULL);
+
 
 #endif

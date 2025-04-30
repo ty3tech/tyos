@@ -1983,9 +1983,12 @@ void cli_dispose(cli_t *cli) {
 }
 
 
+static bool __cli_initialized = false;
 
-
-static void __cli_init() {
+static void __cli_init(void *args) {
+    if (__cli_initialized) return;
+    __cli_initialized = true;
+    
     pool_config_t pool_args = POOL_CONFIG();
 #if OS_CAPS(CORE_ANSI)
     debug_name_set(&pool_args, "ansi_style_pool");
@@ -2033,8 +2036,6 @@ static void __cli_init() {
     hashtable_init(&__cli_cmd_reg, &ht_cfg);
 }
 
-__initializer__(cli, 
-    __cli_init();
-)
+STARTUP_TASK(__cli_init, SET_PRIORITY(PRIORITY_MAX, -3), NULL);
 
 #endif

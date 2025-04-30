@@ -39,6 +39,31 @@ id32_t idgen_next(idgen_t *self) {
     return self->__next_id++;
 }
 
+id32_t idgen_peek(idgen_t *self) {
+    if (self->__next_id == 0) {
+        // warn("idgen not initialized, initializing...");
+        idgen_init(self, 1);
+    }
+    // TODO: thread safety, atomic increment
+    return self->__next_id;
+}
+
+uint64_t idgen_checksum(idgen_t *self) {
+    if (self->__next_id == 0) {
+        // warn("idgen not initialized, initializing...");
+        idgen_init(self, 1);
+        return 0;
+    }
+
+    uint64_t checksum = 0;
+    for (int i = 1; i < self->__next_id; i++) {
+        checksum += i;
+    }
+    
+    // TODO: thread safety, atomic increment
+    return checksum;
+}
+
 const char *code_to_string(code_t os_code) {
     // TODO: maybe generate this?
     return "?";

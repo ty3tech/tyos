@@ -271,9 +271,7 @@ font_t mono_oblique_12pt_7b_font = {
 // Apprx. 2379 bytes
 
 
-__initializer__(mono_oblique_7b_font,
-    font_register(&mono_oblique_12pt_7b_font);
-)
+STARTUP_TASK(font_register, SET_PRIORITY(PRIORITY_MIN, 0), &mono_oblique_12pt_7b_font);
 
 #endif
 

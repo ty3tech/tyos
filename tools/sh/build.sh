@@ -15,8 +15,9 @@ build_t3() {
         run cmake --preset="$GTRPAL_PRESET" -S"$GTRPAL_DIR" -B"$GTRPAL_BUILD_DIR"
     fi
 
-log "building gtrpal, using build_dir: $GTRPAL_BUILD_DIR"
-    run /usr/bin/cmake --build "$GTRPAL_BUILD_DIR" --parallel 30 --target gtrpal --
+    log "building gtrpal, using build_dir: $GTRPAL_BUILD_DIR"
+    result=$(run /usr/bin/cmake -v --build "$GTRPAL_BUILD_DIR" --parallel 30 --target gtrpal --)
+    log "cmake build result: $result"
     # log CAPTURE_RESULT="$result"
     
     # matches=(".*gmake.*Error (\d+)")

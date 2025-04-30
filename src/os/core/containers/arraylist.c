@@ -67,13 +67,13 @@ code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
     self->datatype = args->item_type.datatype;
 
     container_config_t base_args = CONTAINER_CONFIG();
-    mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+    base_args.mem = args->mem;
+    args->mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.init_capacity = maxu32(args->init_capacity, MIN_ARRAYLIST_CAPACITY);
     base_args.item_type = args->item_type;
     base_args.item_init = args->item_init;
     base_args.auto_expand = true;
     base_args.item_size = ARRAYLIST_ITEM_SIZE;
-    base_args.mem = args->mem;
     base_args.container_type = CONTAINER_TYPE_ARRAYLIST;
     base_args.impl = self;
     base_args.get_iterator = __arraylist_get_iterator;

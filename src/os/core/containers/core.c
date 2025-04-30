@@ -47,6 +47,7 @@ int container_init(container_t *self, container_config_t *config) {
     
     self->id = idgen_next(&__container_ids);
     self->impl = config->impl;
+    self->mem = config->mem != NULL ? config->mem : ALLOCATOR_DEFAULT;
 
     // TODO: allow custom container type id's? right now we only infer the debug_name from it...
     // if (config->container_type > CONTAINER_TYPE_CUSTOM) {
@@ -60,7 +61,7 @@ int container_init(container_t *self, container_config_t *config) {
         debug_name_set(self, config->debug_name);
     } else {
         // generate a name based on the container type and id
-        void *name_end = mem->ccpy(self->debug_name, container_type_str, 0, sizeof(self->debug_name));
+        void *name_end = self->mem->ccpy(self->debug_name, container_type_str, 0, sizeof(self->debug_name));
         itoa(self->id, name_end - 1, 10);
     }
     self->item_size = config->item_size;
@@ -70,7 +71,6 @@ int container_init(container_t *self, container_config_t *config) {
     self->flags = 0;
     self->items = NULL;
     idgen_init(&self->idgen, 1);
-    self->mem = config->mem == NULL ? mem : config->mem;
     set_flags(self->flags, CONTAINER_FLAG_AUTO_EXPAND, config->auto_expand);
     self->get_iterator = config->get_iterator ? config->get_iterator : __null_get_iterator;
     self->remove_item = config->remove_item ? config->remove_item : __null_remove_item;
@@ -117,6 +117,17 @@ void container_item_reset(container_item_t *item) {
     item->flags = 0;
 }
 
+container_item_t *container_get_item(container_t *self, container_index_t index) {
+    if (index >= 0 && index < self->capacity) {
+        return (container_item_t *)(((ptr_t)self->items) + (self->item_size * index));
+    } else if (index < 0 && -index <= self->capacity) {
+        // allow grabbing items from the end of the array using negative indexes
+        return (container_item_t *)(((ptr_t)self->items) + (self->item_size * (self->capacity + index)));
+    } else {
+        return NULL;
+    }
+}
+
 void container_item_init(container_item_t *item, void *container, void *value) {
     container_item_reset(item);
     item->container = container;
@@ -155,8 +166,9 @@ static int container_prealloc_values(container_t *self, bool overwrite_existing)
             void *init_values = self->mem->alloc0(item_size * self->capacity);
             if (init_values != NULL) {
                 for (len_t i = 0; i < self->capacity; i++) {
-                    self->items[i].value = init_values + (i * item_size);
-                    set_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
+                    container_item_t *item = container_get_item(self, i);
+                    item->value = init_values + (i * item_size);
+                    set_flags(item->flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
                 }
                 container_debug("array_init: prealloc %i items of size %i", self->capacity, item_size);
                 return self->capacity;
@@ -167,22 +179,23 @@ static int container_prealloc_values(container_t *self, bool overwrite_existing)
             // find all empty items and preallocate them
             container_size_t count = 0;
             for (len_t i = 0; i < self->capacity; i++) {
-                if (self->items[i].value == NULL) {
+                if (container_get_item(self, i)->value == NULL) {
                     count++;
                 }
             }
 
             if (count > 0) {
-                void *init_values = mem->alloc0(item_size * count);
+                void *init_values = self->mem->alloc0(item_size * count);
                 container_size_t allocd = 0;
                 for (len_t i = 0; i < self->capacity; i++) {
                     if (allocd >= count) {
                         // TODO: warn here? shouldn't normally reach here?
                         break;
                     }
-                    if (self->items[i].value == NULL) {
-                        self->items[i].value = init_values + (count * item_size);
-                        set_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
+                    container_item_t *item = container_get_item(self, i);
+                    if (item->value == NULL) {
+                        item->value = init_values + (count * item_size);
+                        set_flags(item->flags, CONTAINER_ITEM_FLAG_PREALLOCD, true);
                         allocd++;
                     }
                 }
@@ -203,8 +216,9 @@ static int container_preset_values(container_t *self, void **values, container_s
     int count = 0;
     for (len_t i = 0; i < self->capacity; i++) {
         if (i < value_count) {
-            if (overwrite_existing || self->items[i].value == NULL) {
-                self->items[i].value = values[i];
+            container_item_t *item = container_get_item(self, i);
+            if (overwrite_existing || item->value == NULL) {
+                item->value = values[i];
                 count++;
             }
         } else {
@@ -235,7 +249,7 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
     if (new_capacity == 0) {
         if (self->items != NULL) {
             container_debug("disposing %u items", self->capacity);
-            mem->free(self->items);
+            self->mem->free(self->items);
             self->items = NULL;
             self->capacity = 0;
             return CODE_SUCCESS;
@@ -249,7 +263,7 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
         new_capacity = minu32(new_capacity, max);
 
         container_debug("expanding to capacity %u (%u bytes)", new_capacity, self->item_size * new_capacity);
-        void *new_items;
+        void *new_items = NULL;
         if (self->items == NULL) {
             new_items = self->mem->alloc0(self->item_size * new_capacity);
         } else {
@@ -258,7 +272,8 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
             } else {
                 new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
                 if (new_items != NULL) {
-                    mem->set(new_items + (self->item_size * prev_capacity), 0, self->item_size * (new_capacity - prev_capacity));
+                    // manually zero-out the new items
+                    self->mem->set(new_items + (self->item_size * prev_capacity), 0, self->item_size * (new_capacity - prev_capacity));
                 }
             }
         }
@@ -267,7 +282,9 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
             self->items = new_items;
             self->capacity = new_capacity;
             for (container_size_tr i = prev_capacity; i < new_capacity; i++) {
-                container_item_init(&self->items[i], self, NULL);
+                container_item_t *item = container_get_item(self, i);
+                container_item_init(item, self, NULL);
+                // container_item_init(((ptr_t)self->items) + (i * self->item_size), self, NULL);
             }
             if (has_flags(self->flags, CONTAINER_FLAG_PREALLOC)) {
                 container_prealloc_values(self, false);
@@ -282,18 +299,19 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
 
         // free any preallocated item values
         for (int i = 0; i < self->capacity; i++) {
-            if (self->items[i].value != NULL && has_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD)) {
-                self->mem->try_free(self->items[i].value);
+            container_item_t *item = container_get_item(self, i);
+            if (item->value != NULL && has_flags(item->flags, CONTAINER_ITEM_FLAG_PREALLOCD)) {
+                self->mem->try_free(item->value);
             }
-            self->items[i].value = NULL;
+            item->value = NULL;
         }
         
         void *new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
 
         if (new_items != NULL) {
             // TODO: is this necessary? realloc should already have shrunk the array in place?
-            // mem->cpy(new_items, self->items, new_capacity * self->item_size);
-            // mem->free(self->items);
+            // self->mem->cpy(new_items, self->items, new_capacity * self->item_size);
+            // self->mem->free(self->items);
             self->items = new_items;
             self->capacity = new_capacity;
 
@@ -309,10 +327,11 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
 void container_dispose(container_t *self) {
     if (self->items != NULL) {
         for (container_size_tr i = 0; i < self->capacity; i++) {
-            if (self->items[i].value != NULL && has_flags(self->items[i].flags, CONTAINER_ITEM_FLAG_PREALLOCD)) {
-                self->mem->try_free(self->items[i].value);
+            container_item_t *item = container_get_item(self, i);
+            if (item->value != NULL && has_flags(item->flags, CONTAINER_ITEM_FLAG_PREALLOCD)) {
+                self->mem->try_free(item->value);
             }
-            self->items[i].value = NULL;
+            item->value = NULL;
         }
         self->mem->free(self->items);
         self->items = NULL;
@@ -439,13 +458,14 @@ code_t container_remove_item(container_t *self, void *item) {
 
 //******** ITERATORS/ENUMERATORS ********//
 
-static ptr_t __iterator_end_token;
+static ptr_t __iterator_end_token = (ptr_t)0xFFFFFFFF;
 
 void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_dir_t dir) {
     self->container = container;
     self->dir = dir;
     self->current = NULL;
-    self->state = __iterator_end_token;
+    // self->state = __iterator_end_token;
+    self->state = NULL;
     self->next = next;
 }
 

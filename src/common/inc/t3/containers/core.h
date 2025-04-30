@@ -27,6 +27,11 @@ typedef len_t container_size_t;
 #define container_size_tr container_size_t
 #endif
 
+#ifndef container_index_tr
+typedef index_t container_index_t;
+#define container_index_tr container_index_t
+#endif
+
 #define CONTAINER_FLAG_AUTO_EXPAND 0x01
 #define CONTAINER_FLAG_PREALLOC 0x02
 #define CONTAINER_FLAG_CUSTOM 0x04
@@ -85,6 +90,11 @@ typedef enum {
     ITERATOR_DIR_FORWARD,
     ITERATOR_DIR_REVERSE,
 } iterator_dir_t;
+
+typedef enum {
+    SORT_DIR_ASCENDING,
+    SORT_DIR_DESCENDING,
+} sort_dir_t;
 
 typedef struct __iterator iterator_t;
 
@@ -155,8 +165,9 @@ typedef struct {
 #if OS_CAPS(CORE_LOG)
     log_config_t *log_config;
 #endif
-    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
-    code_t (*remove_item)(struct __container *self, void *item);
+    code_t (*init_item)(container_t *self, container_item_t *item, void *value);
+    code_t (*get_iterator)(container_t *self, iterator_t *itr, iterator_dir_t dir);
+    code_t (*remove_item)(container_t *self, void *item);
     impl_t impl;
 } container_config_t;
 
@@ -168,7 +179,7 @@ typedef struct {
     .container_type = CONTAINER_TYPE_UNKNOWN, \
     .item_size = 0, \
     .auto_expand = false, \
-    .mem = mem, \
+    .mem = ALLOCATOR_DEFAULT, \
     .get_iterator = NULL, \
     .remove_item = NULL, \
     .impl = NULL \
@@ -193,6 +204,7 @@ extern code_t container_expand(container_t *self, container_size_tr add_capacity
 extern code_t container_resize(container_t *self, container_size_tr new_capacity);
 extern void container_dispose(container_t *self);
 
+container_item_t *container_get_item(container_t *self, container_index_t index);
 void *container_find_first_item(container_t *self, void *item);
 void *container_find_first(container_t *self, linq_predicate_t predicate, void *args);
 void *container_find_last_item(container_t *self, void *item);

@@ -17,6 +17,7 @@ typedef struct {
     datatype_compare_t compare;
     bool allow_duplicates;
     bool auto_sort;
+    sort_dir_t sort_dir;
 } sortlist_t;
 
 typedef struct {
@@ -29,6 +30,7 @@ typedef struct {
     datatype_compare_t compare;
     bool allow_duplicates;
     bool auto_sort;
+    sort_dir_t sort_dir;
 #if OS_CAPS(CORE_LOG)
     log_config_t *log_config;
 #endif
@@ -38,12 +40,13 @@ typedef struct {
     .debug_name = {0}, \
     .init_capacity = 0, \
     .auto_expand = true, \
-    .mem = mem, \
+    .mem = ALLOCATOR_DEFAULT, \
     .item_type = {DATATYPE_PTR, sizeof(ptr_t)}, \
     .impl = NULL, \
     .compare = NULL, \
     .allow_duplicates = true, \
-    .auto_sort = false \
+    .auto_sort = false, \
+    .sort_dir = SORT_DIR_ASCENDING \
     CONTAINER_LOG_CONFIG_DEFAULT
 #define SORTLIST_CONFIG(...) CONFIG(sortlist_config_t, SORTLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
@@ -60,4 +63,5 @@ extern code_t sortlist_remove(sortlist_t *self, void *value);
 extern code_t sortlist_remove_at(sortlist_t *self, index_t index);
 extern code_t sortlist_remove_all(sortlist_t *self, void *value);
 extern container_size_t sortlist_clear(sortlist_t *self);
+extern void sortlist_dispose(sortlist_t *self);
 

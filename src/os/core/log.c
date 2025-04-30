@@ -433,7 +433,13 @@ void log_writer_init(ilog_writer_t *log, log_config_t *config) {
     __log_writer_init(log, NULL, config);
 }
 
-static void __init_def_log() {
+static bool __logging_initialized = false;
+
+static void __init_logging(void *args) {
+    if (__logging_initialized) {
+        return;
+    }
+    __logging_initialized = true;
     log_config_t queue_log_config = LOG_CONFIG();
     queue_log_config.threshold = LOG_NONE;
     pool_config_t pool_args = POOL_CONFIG();
@@ -497,17 +503,10 @@ static void __init_def_log() {
     hal_log_writer_init(ilog);
 }
 
-__initializer__(logging,
-#if OS_CAPS(CORE_ATOMIC)
-    __initialize__(atomic_ops);
-#endif
-#if OS_CAPS(CORE_CLI)
-    __initialize__(cli);
-#endif
-    __initialize__(hal_logging);
-    __init_def_log();
-)
-
+// STARTUP_TASK(__init_logging, PRIORITY_MAX - 2, NULL);
+void init_logging() {
+    __init_logging(NULL);
+}
 
 // code_t log_writer_flush(ilog_writer_t *self, log_config_t *config, log_severity_t severity, code_t code) {
 //     #if CAPS(CORE, ATOMIC)
@@ -674,7 +673,7 @@ static code_t __log_stream_write_end(ilog_writer_t *log, log_config_t *config, s
 // #pragma GCC push_options
 // #pragma GCC optimize ("O0")
 volatile static bool __log_should_write(ilog_writer_t **log, log_config_t **config, log_severity_t severity) {
-    if (!__is_initialized__(logging)) {
+    if (!__logging_initialized) {
         return false;
     }
 
@@ -712,6 +711,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
     }
 
     if (!__log_should_write(&log, &config, severity)) {
+        vprintf(msg, valist);
         log->result = CODE_UNHANDLED;
         return;
     }
@@ -817,10 +817,10 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
 #endif
                 char *end = buf + sizeof(__def_log_buffer);
                 if (config->prefix != NULL) {
-                    p = mem->ccpy(p - 1, config->prefix, 0, end - p);
+                    p = mem->ccpy(p, config->prefix, 0, end - p) - 1;
                 }
                 if (config->print_severity) {
-                    p = mem->ccpy(p - 1, log_get_severity_tag(severity), 0, end - p);
+                    p = mem->ccpy(p, log_get_severity_tag(severity), 0, end - p) - 1;
                 }
                 if (config->print_tag && config->tag != NULL) {
 #if OS_CAPS(CORE_ANSI)

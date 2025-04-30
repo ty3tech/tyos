@@ -39,10 +39,10 @@ code_t sortlist_init(sortlist_t *self, sortlist_config_t *config) {
     }
 
     linklist_config_t base_args = LINKLIST_CONFIG();
-    mem->ccpy(base_args.debug_name, config->debug_name, 0, sizeof(debug_name_t));
+    base_args.mem = config->mem;
+    config->mem->ccpy(base_args.debug_name, config->debug_name, 0, sizeof(debug_name_t));
     base_args.auto_expand = config->auto_expand;
     base_args.init_capacity = config->init_capacity > SORTLIST_MIN_CAPACITY ? config->init_capacity : SORTLIST_MIN_CAPACITY;
-    base_args.mem = config->mem;
     base_args.type = LINKLIST_TYPE_SORTLIST;
     base_args.impl = self;
 #if OS_CAPS(CORE_LOG)
@@ -54,6 +54,7 @@ code_t sortlist_init(sortlist_t *self, sortlist_config_t *config) {
     self->item_type = config->item_type;
     self->allow_duplicates = config->allow_duplicates;
     self->compare = config->compare;
+    self->sort_dir = config->sort_dir;
     self->count = 0;
 
     return CODE_SUCCESS;
@@ -73,7 +74,8 @@ code_t sortlist_sort(sortlist_t *self) {
                 .b = next_item->base.value,
                 .datatype = self->item_type.datatype
             };
-            if (self->compare(&comparison) > 0) {
+            if ((self->sort_dir == SORT_DIR_ASCENDING && self->compare(&comparison) > 0) ||
+                (self->sort_dir == SORT_DIR_DESCENDING && self->compare(&comparison) < 0)) {
                 // swap items
                 void *temp = item->base.value;
                 item->base.value = next_item->base.value;
@@ -103,11 +105,11 @@ code_t sortlist_get_at(sortlist_t *self, index_t index, void **value) {
 
 code_t sortlist_add(sortlist_t *self, void *value) {
     if (self->count == 0 || !self->auto_sort) {
-        linklist_push(&self->base, value, 0);
+        try_fail(linklist_push(&self->base, value, 0));
         return __change_list_count(self, 1);
     } else if (self->compare == NULL) {
-        linklist_push(&self->base, value, 0);
         warn("sortlist_add: compare function is null, item will be appended");
+        try_fail(linklist_push(&self->base, value, 0));
         try_fail(__change_list_count(self, 1));
         return CODE_PARTIAL_SUCCESS;
     }

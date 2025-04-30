@@ -4,15 +4,44 @@
 #include "t3_common.h"
 
 
+// TODO: need to move these to a config
+#define TRACK_ALLOCS 1
 #define TRACK_LARGEST_ALLOC 1
 #define MEMLOG_VERBOSE 0
+#define VALIDATE_MEM_BOUNDS 1
+#define PANIC_ON_MEM_ERRORS 1
 
+
+typedef enum {
+    MEM_TYPE_NONE = 0,
+    MEM_TYPE_SRAM = 1,
+    MEM_TYPE_FLASH = 2,
+    MEM_TYPE_EEPROM = 4,
+    MEM_TYPE_ALL = 7
+} mem_type_t;
+
+typedef enum {
+    MEM_LOC_NONE = 0,
+    MEM_LOC_ROM = 1,
+    MEM_LOC_STATIC = 2,
+    MEM_LOC_STACK = 4,
+    MEM_LOC_HEAP = 8,
+    MEM_LOC_FLASH = 16,
+    MEM_LOC_RAM = MEM_LOC_STATIC | MEM_LOC_STACK | MEM_LOC_HEAP,
+    MEM_LOC_ALL = ((MEM_LOC_FLASH * 2) - 1)
+} mem_loc_t;
+
+typedef struct {
+    ptr_t start;
+    ptr_t end;
+} mem_bounds_t;
 
 typedef struct {
     ticks_t time;
+    // TODO: change size/ptr to be a mem_bounds instead?
     size_t size;
     // TODO: do we need to track ptr? it should be calculable from the ptr to the mem_alloc?
-    void *ptr;
+    ptr_t ptr;
 } mem_alloc_t;
 
 typedef struct {
@@ -40,9 +69,10 @@ typedef struct {
     bool (*try_free)(void *ptr);
     void *(*realloc)(void *ptr, size_t size);
     void *(*realloc0)(void *ptr, size_t size);
+    bool (*try_realloc)(ptr_t ptr, size_t size, bool zero_new_mem, ptr_t *reallocd_mem);
     void *(*calloc)(size_t count, size_t size);
     void *(*cpy)(void *dest, const void *src, size_t len);
-    void *(*ccpy)(void *dest, const void *src, int terminator, size_t len);
+    void *(*ccpy)(void *dest, const void *src, int terminator, size_t max_len);
     char *(*strdup)(const char *str);
     char *(*strndup)(const char *str, size_t max_size);
     void *(*move)(void *, const void *, size_t);
@@ -55,11 +85,23 @@ extern const allocator_t alloc_std;
 extern const allocator_t alloc_os;
 
 
-extern void *talloc(size_t size);
-extern void *tcalloc(size_t count, size_t size);
-extern bool try_realloc(void **obj, size_t size);
-extern void *trealloc(void *obj, size_t size);
-extern void tfree(void *obj);
-extern bool try_free(void *obj);
-// extern void *memt3copy(const void *src, len_t src_start, void *dest, len_t dest_start, len_t len);
-// extern char *tstrdup(const char *str);
+
+bool mem_is_initialized();
+
+
+
+#define ALLOCATOR_DEFAULT (mem != NULL ? mem : (mem_is_initialized() ? &alloc_os : &alloc_std))
+
+#define MALLOC(_size) (mem != NULL ? mem->alloc(_size) : ALLOCATOR_DEFAULT->alloc(_size))
+#define MALLOC0(_size) (mem != NULL ? mem->alloc0(_size) : ALLOCATOR_DEFAULT->alloc0(_size))
+#define FREE(_ptr) (mem != NULL ? mem->free(_ptr) : ALLOCATOR_DEFAULT->free(_ptr))
+#define CALLOC(_count, _size) (mem != NULL ? mem->calloc(_count, _size) : ALLOCATOR_DEFAULT->calloc(_count, _size))
+#define REALLOC(_ptr, _size) (mem != NULL ? mem->realloc(_ptr, _size) : ALLOCATOR_DEFAULT->realloc(_ptr, _size))
+#define REALLOC0(_ptr, _size) ((mem != NULL && mem->realloc0 != NULL ? mem->realloc0(_ptr, _size) : (ALLOCATOR_DEFAULT->realloc0 != NULL ? ALLOCATOR_DEFAULT->realloc0(_ptr, _size) : NULL)))
+// #define REALLOC0(_ptr, _size) (mem != NULL ? mem->realloc0(_ptr, _size) : ALLOCATOR_DEFAULT->realloc0(_ptr, _size))
+#define STRDUP(_str) (mem != NULL ? mem->strdup(_str) : ALLOCATOR_DEFAULT->strdup(_str))
+#define STRNDUP(_str, _max) (mem != NULL ? mem->strndup(_str, _max) : ALLOCATOR_DEFAULT->strndup(_str, _max))
+#define MEMCPY(_dest, _src, _len) (mem != NULL ? mem->cpy(_dest, _src, _len) : ALLOCATOR_DEFAULT->cpy(_dest, _src, _len))
+#define MEMSET(_ptr, _val, _len) (mem != NULL ? mem->set(_ptr, _val, _len) : ALLOCATOR_DEFAULT->set(_ptr, _val, _len))
+#define MEMMOVE(_dest, _src, _len) (mem != NULL ? mem->move(_dest, _src, _len) : ALLOCATOR_DEFAULT->move(_dest, _src, _len))
+#define MEMCCPY(_dest, _src, _val, _len) (mem != NULL ? mem->ccpy(_dest, _src, _val, _len) : ALLOCATOR_DEFAULT->ccpy(_dest, _src, _val, _len))

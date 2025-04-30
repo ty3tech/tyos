@@ -263,8 +263,11 @@ typedef unsigned long flags64_t;
 typedef unsigned short str_dbl_t;
 
 
-#define PRIORITY_MAX MAX_TYPE_VALUE(priority_t)
-#define PRIORITY_MIN 0
+#define PRIORITY_MIN MAX_TYPE_VALUE(priority_t)
+#define PRIORITY_MAX 0
+#define PRIORITY_DEFAULT (PRIORITY_MIN / 2)
+#define GET_PRIORITY(_a, _b) (_a < _b ? -1 : (_a > _b ? 1 : 0))
+#define SET_PRIORITY(_base, _offset) (clampu32(_base - _offset, PRIORITY_MAX, PRIORITY_MIN))
 
 #define INST_NUM_INVALID (MAX_TYPE_VALUE(inst_num_t) - 1)
 #define INST_NUM_MAX (INST_NUM_INVALID - 1)

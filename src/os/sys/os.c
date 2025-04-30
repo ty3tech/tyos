@@ -9,6 +9,7 @@
 #include "t3/sys/actors.h"
 #include "t3/io/irq.h"
 #include "t3/containers/linklist.h"
+#include "t3/containers/sortlist.h"
 #include "t3/containers/pool.h"
 
 
@@ -147,12 +148,16 @@ static code_t __sys_proc_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
-#if OS_CAPS(CORE_LOG)
-__initializer__(sys,
-    __initialize__(mem);
-    __initialize__(logging);
-)
-#endif
+static bool __os_hal_initialized = false;
+static code_t __os_hal_init() {
+    if (__os_hal_initialized) return CODE_NO_CHANGE;
+    __os_hal_initialized = true;
+
+    init_mem();
+    init_logging();
+    hal_time_init();
+    return hal_sys_init();
+}
 
 
 typedef struct {
@@ -162,28 +167,43 @@ typedef struct {
     void *args;
 } startup_task_t;
 
-static linklist_t *__startup_tasks = NULL;
+static sortlist_t *__startup_tasks = NULL;
+// static linklist_t *__startup_tasks = NULL;
 static int __startup_task_count = 0;
 
-// TODO: are these in use anymore?
-void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
-    __initialize__(mem);
+static int __startup_task_compare(datatype_comparison_t *comparison) {
+    startup_task_t *task_a = (startup_task_t *)comparison->a;
+    startup_task_t *task_b = (startup_task_t *)comparison->b;
 
+    return task_a->priority - task_b->priority;
+}
+
+// TODO: add a dependencies argument? or allow vargs to be dependencies?
+void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
     if (__startup_tasks == NULL) {
-        __startup_tasks = alloc_std.alloc0(sizeof(linklist_t));
-        // __startup_tasks = mem->alloc(sizeof(linklist_t));
-        linklist_config_t args = LINKLIST_CONFIG();
-        debug_name_set(&args, "startup_tasks");
-        args.init_capacity = 8;
-        args.mem = &alloc_std;
-        linklist_init(__startup_tasks, &args);
+        __os_hal_init();
+
+        // __startup_tasks = alloc_std.alloc0(sizeof(sortlist_t));
+        __startup_tasks = MALLOC(sizeof(sortlist_t));
+        sortlist_config_t list_cfg = SORTLIST_CONFIG();
+        debug_name_set(&list_cfg, "startup_tasks");
+        list_cfg.init_capacity = 8;
+        // list_cfg.mem = &alloc_std;
+        list_cfg.sort_dir = SORT_DIR_ASCENDING;
+        list_cfg.item_type.datatype = DATATYPE_OBJECT;
+        list_cfg.item_type.size_hint = sizeof(startup_task_t);
+        list_cfg.auto_sort = false;
+        list_cfg.allow_duplicates = false;
+        list_cfg.compare = __startup_task_compare;
+        
+        sortlist_init(__startup_tasks, &list_cfg);
         if (__startup_tasks == NULL) {
             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
             return;
         }
     }
 
-    startup_task_t *task_entry = __startup_tasks->base.mem->alloc(sizeof(startup_task_t));
+    startup_task_t *task_entry = __startup_tasks->base.base.mem->alloc(sizeof(startup_task_t));
     if (task_entry == NULL) {
         fatal(CODE_ALLOC_FAIL, "failed to allocate memory for startup task");
         return;
@@ -194,53 +214,43 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
     task_entry->name = name;
     task_entry->args = args;
 
-    linked_item_t *item = __startup_tasks->head;
-    linked_item_t *prev = NULL;
-
-    while (item != NULL && item->base.value != NULL) {
-        if (task_entry->priority < ((startup_task_t *)item->base.value)->priority) {
-            break;
-        }
-        prev = item;
-        item = item->next;
-    }
-
-    if (prev == NULL) {
-        item = linklist_insert_before(__startup_tasks, __startup_tasks->head, task_entry);
-    } else {
-        item = linklist_insert_after(__startup_tasks, prev, task_entry);
-    }
-
-    if (item == NULL) {
-        __startup_tasks->base.mem->free(task_entry);
-        fatal(CODE_ERROR, "failed to insert startup task into list");
+    if_not_try(sortlist_add(__startup_tasks, task_entry)) {
+        __startup_tasks->base.base.mem->free(task_entry);
+        fatal(CODE_ALLOC_FAIL, "failed to insert startup task into list");
         return;
     }
-
-    // debug("added startup task %i '%s' addr %p with priority %d", 
-    //     __startup_task_count, task_entry->name, task, task_entry->priority);
 
     __startup_task_count++; 
 }
 
 static void __run_startup_tasks() {
     if (__startup_tasks != NULL) {
-        int i = 0;
-        linked_item_t *item = __startup_tasks->head;
-        while (item != NULL) {
-            startup_task_t *task = (startup_task_t *)item->base.value;
-            if (task == NULL) {
-                break;
-            }
-            debug("executing startup task %i '%s' addr %p with priority %d", 
-                i, task->name, task->task, task->priority);
-            task->task(task->args);
-            item = item->next;
-            __startup_tasks->base.mem->free(task);
-            i++;
+        if_not_try(sortlist_sort(__startup_tasks)) {
+            return;
         }
 
-        linklist_dispose(__startup_tasks);
+        int i = 0;
+        iterator_t itr;
+        __startup_tasks->base.base.get_iterator(&__startup_tasks->base.base, &itr, ITERATOR_DIR_FORWARD);
+        
+        while (iterator_next(&itr)) {
+            startup_task_t *task = (startup_task_t *)itr.current;
+            if (task == NULL) {
+                error(CODE_NULL_REF, "startup task is null");
+                continue;
+            } else if (task->task == NULL) {
+                error(CODE_NULL_REF, "startup task delegate is null");
+                continue;
+            }
+            debug("executing startup task %i '%s' addr %p with priority %d", 
+                __startup_task_count, task->name, task->task, task->priority);
+            task->task(task->args);
+            __startup_tasks->base.base.mem->free(task);
+            __startup_task_count--;
+            i++;
+        }
+        
+        sortlist_dispose(__startup_tasks);
         __startup_tasks = NULL;
 
         debug("startup tasks completed, executed %i", i);
@@ -248,6 +258,87 @@ static void __run_startup_tasks() {
         debug("no startup tasks to run");
     }
 }
+
+// void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
+//     if (__startup_tasks == NULL) {
+//         __startup_tasks = alloc_std.alloc0(sizeof(linklist_t));
+//         // __startup_tasks = mem->alloc(sizeof(linklist_t));
+//         linklist_config_t args = LINKLIST_CONFIG();
+//         debug_name_set(&args, "startup_tasks");
+//         args.init_capacity = 8;
+//         args.mem = &alloc_std;
+//         linklist_init(__startup_tasks, &args);
+//         if (__startup_tasks == NULL) {
+//             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
+//             return;
+//         }
+//     }
+
+//     startup_task_t *task_entry = __startup_tasks->base.mem->alloc(sizeof(startup_task_t));
+//     if (task_entry == NULL) {
+//         fatal(CODE_ALLOC_FAIL, "failed to allocate memory for startup task");
+//         return;
+//     }
+
+//     task_entry->task = task;
+//     task_entry->priority = priority;
+//     task_entry->name = name;
+//     task_entry->args = args;
+
+//     linked_item_t *item = __startup_tasks->head;
+//     linked_item_t *prev = NULL;
+
+//     while (item != NULL && item->base.value != NULL) {
+//         if (task_entry->priority < ((startup_task_t *)item->base.value)->priority) {
+//             break;
+//         }
+//         prev = item;
+//         item = item->next;
+//     }
+
+//     if (prev == NULL) {
+//         item = linklist_insert_before(__startup_tasks, __startup_tasks->head, task_entry);
+//     } else {
+//         item = linklist_insert_after(__startup_tasks, prev, task_entry);
+//     }
+
+//     if (item == NULL) {
+//         __startup_tasks->base.mem->free(task_entry);
+//         fatal(CODE_ERROR, "failed to insert startup task into list");
+//         return;
+//     }
+
+//     // debug("added startup task %i '%s' addr %p with priority %d", 
+//     //     __startup_task_count, task_entry->name, task, task_entry->priority);
+
+//     __startup_task_count++; 
+// }
+
+// static void __run_startup_tasks() {
+//     if (__startup_tasks != NULL) {
+//         int i = 0;
+//         linked_item_t *item = __startup_tasks->head;
+//         while (item != NULL) {
+//             startup_task_t *task = (startup_task_t *)item->base.value;
+//             if (task == NULL) {
+//                 break;
+//             }
+//             debug("executing startup task %i '%s' addr %p with priority %d", 
+//                 i, task->name, task->task, task->priority);
+//             task->task(task->args);
+//             item = item->next;
+//             __startup_tasks->base.mem->free(task);
+//             i++;
+//         }
+
+//         linklist_dispose(__startup_tasks);
+//         __startup_tasks = NULL;
+
+//         debug("startup tasks completed, executed %i", i);
+//     } else {
+//         debug("no startup tasks to run");
+//     }
+// }
 
 static void __on_os_started() {
     sys.state = OS_STATE_RUNNING;
@@ -307,9 +398,6 @@ code_t os_run() {
     main_proc.proc_dispose = __sys_proc_exit;
     main_proc.state = PROC_STATE_INIT;
     main_proc.retval = CODE_SUCCESS;
-
-    hal_time_init();
-    hal_sys_init();
 
 #if CFG(THREADING_ENABLED)
     thread_schedulers_init();

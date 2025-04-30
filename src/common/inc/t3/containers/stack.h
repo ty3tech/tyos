@@ -25,7 +25,7 @@ typedef struct {
     .debug_name = {0}, \
     .init_capacity = 0, \
     .auto_expand = true, \
-    .mem = mem \
+    .mem = ALLOCATOR_DEFAULT \
     CONTAINER_LOG_CONFIG_DEFAULT
 #define STACK_CONFIG(...) CONFIG(stack_config_t, STACK_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 

@@ -74,7 +74,7 @@ typedef struct __hashtable_config {
     .init_capacity = HASHTABLE_INITIAL_CAPACITY_DEF, \
     .impl_flags = HASHTABLE_DEF_FLAGS, \
     .flags = HASHTABLE_FLAG_NONE, \
-    .mem = mem
+    .mem = ALLOCATOR_DEFAULT
 #define HASHTABLE_CONFIG(...) CONFIG(hashtable_config_t, HASHTABLE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -87,7 +87,7 @@ typedef struct __hashtable_entry {
 
 typedef struct __hashtable {
     hashtable_config_t config;
-    hashtable_entry_t* entries;  // hash slots
+    hashtable_entry_t *entries;  // hash slots
     size_t capacity;    // size of _entries array
     size_t length;      // number of items in hash table
 } hashtable_t;

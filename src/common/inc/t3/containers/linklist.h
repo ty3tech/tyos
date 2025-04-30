@@ -54,7 +54,7 @@ typedef struct {
     .init_capacity = 0, \
     .auto_expand = true, \
     .type = LINKLIST_TYPE_NORMAL, \
-    .mem = mem, \
+    .mem = ALLOCATOR_DEFAULT, \
     .impl = NULL \
     CONTAINER_LOG_CONFIG_DEFAULT
 #define LINKLIST_CONFIG(...) CONFIG(linklist_config_t, LINKLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))

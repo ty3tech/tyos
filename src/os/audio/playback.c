@@ -18,6 +18,7 @@ static void __channel_init(playback_channel_t *self, uint8_t channel_num, playba
     self->volume = 1.0;
     self->next = NULL;
     self->prev = NULL;
+    self->sound = NULL;
 #if OS_CAPS(IO_CONTROLS)
     self->volume_ctrl = NULL;
 #endif
