@@ -17,6 +17,7 @@ class CmdResult:
 class GtrpalCommand(click.Command):
     registered_cmds = Hashtable()
     __default_cli_return_mode = False
+    __revert_log_level = None
     
     @staticmethod
     def default_cli_return_mode(default_enable: bool = True):
@@ -28,9 +29,10 @@ class GtrpalCommand(click.Command):
             enable = GtrpalCommand.__default_cli_return_mode
             
         if enable:
+            GtrpalCommand.__revert_log_level = log_threshold
             set_log_level(LogSeverities.NONE)
         else:
-            set_log_level(LogSeverities.INFO)
+            set_log_level(GtrpalCommand.__revert_log_level if GtrpalCommand.__revert_log_level else LogSeverities.INFO)
     
     def __init__(self,
         name: Optional[str],

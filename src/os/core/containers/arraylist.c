@@ -13,30 +13,42 @@ static void *__arraylist_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     arraylist_t *self = itr->container;
     container_size_t i = (container_size_t)itr->state;
+    container_item_t *item = NULL;
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         if (i < self->count) {
             itr->state = (ptr_t)(i + 1);
-            return self->base.items[i].value;
+            item = &self->base.items[i];
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
         if (i > 0) {
             itr->state = (ptr_t)(i - 1);
-            return self->base.items[i].value;
+            item = &self->base.items[i];
         }
     } else {
         error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
     }
-    return iterator_end(itr);
+
+    if (item != NULL) {
+        if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
+            return item;
+        } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
+            return (ptr_t)i;
+        } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
+            return item->value;
+        }
+    } else {
+        return iterator_end(itr);
+    }
 }
 
 static code_t __arraylist_remove_item(container_t *container, void *item) {
     return arraylist_remove((arraylist_t*)container->impl, item);
 }
 
-static code_t __arraylist_get_iterator(container_t *container, iterator_t *itr, iterator_dir_t dir) {
+static code_t __arraylist_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
     arraylist_t *self = itr->container;
-    iterator_init(itr, container->impl, __arraylist_iterator_next, dir);
+    iterator_init(itr, container->impl, __arraylist_iterator_next, target, dir);
     if (dir == ITERATOR_DIR_FORWARD) {
         itr->state = (ptr_t)0;
     } else if (dir == ITERATOR_DIR_REVERSE) {

@@ -11,8 +11,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 52324;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 479556;
+volatile static const size_t __STATIC_MEM_ALLOCD = 52372;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 470876;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -34,6 +34,7 @@ static hashtable_t __allocs = {0};
 static len_t __alloc_stats_available(alloc_stats_t *stats);
 static void __alloc_stats_add(alloc_stats_t *stats, size_t allocd, size_t freed);
 static void __alloc_stats_update_frame(alloc_stats_t *stats);
+static void *__os_memset(void *dst, int value, size_t len);
 
 static alloc_stats_t *__unlock_stats(const allocator_t *allocator) {
     return (alloc_stats_t *)allocator->stats;
@@ -128,7 +129,7 @@ static void __mem_error(code_t code, char *msg, ...) {
     va_end(args);
     __print_allocs_summary(&alloc_os);
     __print_allocs_summary(&alloc_std);
-    __print_tracked_allocs();
+    // __print_tracked_allocs();
     // TODO: LOG_FATAL should result in panic in hal layer
 #if PANIC_ON_MEM_ERRORS
     fatal(code, msg, args);
@@ -257,7 +258,7 @@ void *__os_calloc(size_t count, size_t size) {
 static void *__os_alloc0(size_t size) {
     void *result = __os_malloc(size);
     if (result != NULL) {
-        memset(result, 0, size);
+        __os_memset(result, 0, size);
     }
     return result;
 }
@@ -497,23 +498,23 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
                 usr_ptr, alloc->size, new_size, new_time, new_time - alloc->time, (__alloc_total - __free_total));
 #endif
 
-            if (zero_new_mem) {
-                size_t diff = new_size - alloc->size;
-                if (diff > 0) {
-                    memset(alloc_ptr + alloc->size, 0, diff);
-#if MEMLOG_VERBOSE
-                    info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
-                        alloc_ptr, alloc_ptr + alloc->size, alloc_ptr + alloc->size + diff, diff, new_size, new_time);
-#endif
-                }
-            }
-
             alloc->size = new_size;
 #if CAPS(CORE, TIME)
             alloc->time = get_ticks();
 #else
             alloc->time = 0;
 #endif
+
+            if (zero_new_mem) {
+                size_t diff = new_size - alloc->size;
+                if (diff > 0) {
+                    __os_memset(alloc_ptr + alloc->size, 0, diff);
+#if MEMLOG_VERBOSE
+                    info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
+                        alloc_ptr, alloc_ptr + alloc->size, alloc_ptr + alloc->size + diff, diff, new_size, new_time);
+#endif
+                }
+            }
         } else {
             // address changed, update alloc data and re-insert into table
             void *new_usr_ptr = new_alloc + sizeof(mem_alloc_t);
@@ -528,19 +529,6 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
                 fatal(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
             }
 
-            // re-use same alloc because it should now be located at the beginning of
-            // the new memory block, just update and re-insert it into table
-            if (zero_new_mem) {
-                size_t diff = new_size - alloc->size;
-                if (diff > 0) {
-                    memset(new_usr_ptr + alloc->size, 0, diff);
-                }
-#if MEMLOG_VERBOSE
-                info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
-                    new_alloc, new_alloc + alloc->size, new_alloc + alloc->size + diff, diff, new_size, new_time);
-#endif
-            }
-
             alloc->size = new_size;
             alloc->ptr = new_usr_ptr;
 #if CAPS(CORE, TIME)
@@ -548,6 +536,19 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
 #else
             alloc->time = 0;
 #endif
+
+            // re-use same alloc because it should now be located at the beginning of
+            // the new memory block, just update and re-insert it into table
+            if (zero_new_mem) {
+                size_t diff = new_size - alloc->size;
+                if (diff > 0) {
+                    __os_memset(new_usr_ptr + alloc->size, 0, diff);
+                }
+#if MEMLOG_VERBOSE
+                info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
+                    new_alloc, new_alloc + alloc->size, new_alloc + alloc->size + diff, diff, new_size, new_time);
+#endif
+            }
 
             // alloc data is stored before the usr_ptr
             if (hashtable_insert(&__allocs, new_alloc, alloc) == CODE_SUCCESS) {
@@ -667,13 +668,12 @@ static code_t __verify_mem_bounds_valid(mem_bounds_t *bounds, mem_alloc_t **out_
 #if TRACK_ALLOCS
     // if we get here, we are now looking in heap memory to ensure that the bounds fall within a valid alloc
     iterator_t it;
-    if_not_try(hashtable_get_iterator(&__allocs, &it, ITERATOR_DIR_FORWARD)) {
+    if_not_try(hashtable_get_iterator(&__allocs, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD)) {
         return false;
     }
     
     while (iterator_next(&it)) {
-        hashtable_entry_t *entry = (hashtable_entry_t *)it.current;
-        mem_alloc_t *alloc = (mem_alloc_t *)entry->value;
+        mem_alloc_t *alloc = (mem_alloc_t *)it.current;
         if (alloc->ptr == NULL) {
             continue;
         }
@@ -1108,6 +1108,11 @@ static len_t __alloc_stats_available(alloc_stats_t *stats) {
 static void __init_mem(void *args) {
     if (__mem_initialized) return;
     __mem_initialized = true;
+
+    if (__STATIC_MEM_ALLOCD == 0 || __STATIC_FLASH_ALLOCD == 0) {
+        fatal(CODE_INVALID_STATE, "!! static memory not calculated, build may require re-compilation");
+        return;
+    }
 
     if (hashtable_is_initialized(&__allocs)) {
         fatal(CODE_INVALID_STATE, "allocators already initialized");

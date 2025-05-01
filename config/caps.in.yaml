@@ -268,6 +268,8 @@ os:
             - OS_SYS_MODULES
             - OS_CORE_TIME
             - OS_CORE_LINKLIST
+        - PERF:
+            - OS_CORE_TIME
         - PROC:
             - HAL_MULTICORE
         - THREAD:

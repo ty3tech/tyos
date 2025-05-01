@@ -3,6 +3,7 @@
 #include "t3/core/log.h"
 #include "t3/core/time.h"
 #include "t3/sys/os.h"
+#include "t3/sys/perf.h"
 #include "t3/io/cpu.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/thread.h"
@@ -53,6 +54,8 @@ ticks_t get_ticks() {
 #endif
 
 static void __os_begin_frame() {
+    PROF_FUNC_BEGIN(os_begin_frame);
+
     // TODO: decide if log indentation is still a useful feature and if it should be
     // allowed on the global scope like this?
     indent_to(0);
@@ -65,6 +68,8 @@ static void __os_begin_frame() {
 
     os_exec_timed_funcs(sys.clk.cur_frame);
     __process_queued_events();
+
+    PROF_FUNC_END();
 }
 
 static void __os_end_frame() {
@@ -116,22 +121,19 @@ static void __os_update() {
     } else {
         sys.frame++;
 
-        if (sys.frame)
-        
 #if CFG_USR_THREADING_ENABLED
         if (thread_scheduler_update(thread_scheduler_current())) {
             port_switch_context();
         }
 #endif
-        __os_begin_frame();
+        PROF_FUNC(__os_begin_frame);
 #if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
 #endif  
 
-        try(hal_sys_update());
-        update_loaded_modules();
-
-        __os_end_frame();
+        PROF_FUNC(hal_sys_update);
+        PROF_FUNC(update_loaded_modules);
+        PROF_FUNC(__os_end_frame);
     }
 }
 
@@ -195,6 +197,10 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
         list_cfg.auto_sort = false;
         list_cfg.allow_duplicates = false;
         list_cfg.compare = __startup_task_compare;
+
+        log_config_t log_cfg = LOG_CONFIG();
+        log_cfg.tag = "startup_tasks";
+        list_cfg.log_config = &log_cfg;
         
         sortlist_init(__startup_tasks, &list_cfg);
         if (__startup_tasks == NULL) {
@@ -231,7 +237,7 @@ static void __run_startup_tasks() {
 
         int i = 0;
         iterator_t itr;
-        __startup_tasks->base.base.get_iterator(&__startup_tasks->base.base, &itr, ITERATOR_DIR_FORWARD);
+        __startup_tasks->base.base.get_iterator(&__startup_tasks->base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
         
         while (iterator_next(&itr)) {
             startup_task_t *task = (startup_task_t *)itr.current;
@@ -425,9 +431,9 @@ code_t os_run() {
     // pool_args.log_config = &queue_log_config;
     event_pool_init(&__event_pool, &pool_args);
 
-    os_reg_func_frame(0, FRAME_INIT_BOARD, 0, PRIORITY_MAX, __init_board_callback, NULL);
-    os_reg_func_frame(0, FRAME_LOAD_MODULES, 0, PRIORITY_MAX, __load_modules_callback, NULL);
-    os_reg_func_frame(0, FRAME_START_MODULES, 0, PRIORITY_MAX, __start_modules_callback, NULL);
+    // os_reg_func_frame(0, FRAME_INIT_BOARD, 0, PRIORITY_MAX, __init_board_callback, NULL);
+    // os_reg_func_frame(0, FRAME_LOAD_MODULES, 0, PRIORITY_MAX, __load_modules_callback, NULL);
+    // os_reg_func_frame(0, FRAME_START_MODULES, 0, PRIORITY_MAX, __start_modules_callback, NULL);
     
     // debug("initializing board");
     // sys.board = &BOARD_LOCAL;
@@ -545,6 +551,15 @@ static void __process_queued_events() {
         }
     } while (i < max && qe != NULL);
 }
+
+// TODO: can we tell the compiler to place transient functions like this in the heap so we can dispose of it after startup?
+volatile static void __os_register_init_callbacks() {
+    os_reg_func_frame(0, FRAME_INIT_BOARD, 0, PRIORITY_MAX, __init_board_callback, NULL);
+    os_reg_func_frame(0, FRAME_LOAD_MODULES, 0, PRIORITY_MAX, __load_modules_callback, NULL);
+    os_reg_func_frame(0, FRAME_START_MODULES, 0, PRIORITY_MAX, __start_modules_callback, NULL);
+}
+
+STARTUP_TASK(__os_register_init_callbacks, PRIORITY_MIN, NULL);
 
 
 

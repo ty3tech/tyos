@@ -14,6 +14,7 @@
 
 static bool __ext_clk = false;
 ctrl_mgr_t ctrl_mgr;
+static ticks_t __ctrl_mgr_last_update = 0;
 static idgen_t __ctrl_idgen = { .__next_id = 1 };
 
 void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
@@ -23,6 +24,7 @@ void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     
     ctrl_mgr.ctrls = NULL;
     ctrl_mgr.nctrls = 0;
+    ctrl_mgr.update_interval = config->update_interval;
     // ctrl_mgr.nirq_reg = 0;
 #if OS_CAPS(IO_IRQ)
     ctrl_mgr.irq_enabled = config->enable_irq;
@@ -50,8 +52,16 @@ void ctrl_mgr_update() {
     if (!__ext_clk) {
         stopwatch_update(ctrl_mgr.clock);
     }
+
+    if (ctrl_mgr.update_interval > 0 && (ctrl_mgr.clock->ticks - __ctrl_mgr_last_update) < ctrl_mgr.update_interval) {
+        return;
+    }
+
+    __ctrl_mgr_last_update = ctrl_mgr.clock->ticks;
+    
     for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
-        if (ctrl_mgr.ctrls[i]->update != NULL) {
+        // TODO: should we skip update for controls that use IRQ?
+        if (ctrl_mgr.ctrls[i]->update != NULL && !ctrl_mgr.ctrls[i]->use_irq) {
             ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], ctrl_mgr.clock);
         }
     }
@@ -61,6 +71,7 @@ void __ctrl_reg(ctrl_t *ctrl) {
     if (ctrl->id == 0) {
         ctrl->id = idgen_next(&__ctrl_idgen);
     }
+
     ctrl_mgr.ctrls = mem->realloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * (ctrl_mgr.nctrls + 1));
 
     // if (ctrl_mgr.ctrls == NULL) {
@@ -120,7 +131,7 @@ void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
         gpio_irq_event_args_t *irq_args = args;
         irq_t *irq = (irq_t*)sender;
         io_pin_t *pin = irq_args->pin;
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
         // ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];
         if (reg->ctrl != NULL && reg->callback != NULL && (irq_args->event_mask & reg->event_mask) > 0) {
             reg->callback(reg->ctrl, irq_args->event_mask);
@@ -137,7 +148,7 @@ void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
 
 code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, io_event_t event_mask) {
     if (ctrl_mgr.irq_enabled) {
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin_num);
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
         bool already_exists = reg != NULL;
         
         if (already_exists) {
@@ -194,7 +205,7 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
 
 code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
     if (ctrl_mgr.irq_enabled) {
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin_num);
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
 
         if (reg == NULL) {
             return error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered", pin_num);
@@ -420,8 +431,8 @@ static void __pot2_update(ctrl_t *ctrl, stopwatch_t *clock) {
     // see comment in joy2_init, main concern is that their update function is called either
     // prior to the parent update, or not at all and it is the parents responsibility to
     // update them...
-    __pot_update(&self->pot_f.base, clock);
-    __pot_update(&self->pot_r.base, clock);
+    // __pot_update(&self->pot_f.base, clock);
+    // __pot_update(&self->pot_r.base, clock);
 }
 
 code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, pot2_ctrl_config_t *config) {

@@ -54,7 +54,7 @@ def __update_mem_usage(text, define_text, new_size):
 
         new_text = text[:start] + str(new_size) + text[end:]
 
-        return new_text
+        return new_text, diff_mem
     
         
 def update_mem_usage(static_ram_size: int = 0, static_flash_size: int = 0):
@@ -64,8 +64,8 @@ def update_mem_usage(static_ram_size: int = 0, static_flash_size: int = 0):
 
     text = mem_c.read_all()
 
-    text = __update_mem_usage(text, "static const size_t __STATIC_MEM_ALLOCD = ", static_ram_size)
-    text = __update_mem_usage(text, "static const size_t __STATIC_FLASH_ALLOCD = ", static_flash_size)
+    text, mem_diff = __update_mem_usage(text, "static const size_t __STATIC_MEM_ALLOCD = ", static_ram_size)
+    text, flash_diff = __update_mem_usage(text, "static const size_t __STATIC_FLASH_ALLOCD = ", static_flash_size)
     # text = __update_mem_usage(text, "#define __STATIC_MEM_ALLOCD ", static_ram_size)
     # text = __update_mem_usage(text, "#define __STATIC_FLASH_ALLOCD ", static_flash_size)
     
@@ -77,6 +77,8 @@ def update_mem_usage(static_ram_size: int = 0, static_flash_size: int = 0):
     mem_c.write(text)
 
     h1("mem.c UPDATED")
+    
+    return mem_diff, flash_diff
 
 
 
@@ -114,7 +116,7 @@ def __parse_size_file():
     static_ram_size = data_size + bss_size
     static_flash_size = text_size
 
-    update_mem_usage(static_ram_size, static_flash_size)
+    mem_diff, flash_diff = update_mem_usage(static_ram_size, static_flash_size)
 
 
 def __parse_cmake_output(output: str):
@@ -163,12 +165,17 @@ def __parse_cmake_output(output: str):
     
     if static_ram_size == 0:
         error("static_ram_size is 0")
-        return
+        return 0, 0
     if static_flash_size == 0:
         error("static_flash_size is 0")
-        return
+        return 0, 0
     
-    update_mem_usage(static_ram_size, static_flash_size)
+    mem_diff, flash_diff = update_mem_usage(static_ram_size, static_flash_size)
+    
+    if mem_diff != 0 or flash_diff != 0:
+        info("MEMORY USAGE CHANGED, A REBUILD IS REQUIRED")
+    
+    return mem_diff, flash_diff
 
 
 
@@ -197,13 +204,19 @@ def post_build(ctx: click.Context, port: str):
     
 
 
-@click.command(cls=GtrpalCommand)
+@click.command(cls=CliReturnCommand)
 @click.argument("output")
+@click.option("--cli", default=False, is_flag=True,  help="if set, will only return the result of the operation and not log anything")
 @click.pass_context
-def parse_build_output(ctx: click.Context, output: str):
-    GtrpalCommand.cli_return_mode(False)
+def parse_build_output(ctx: click.Context, output: str, cli: bool):
+    # GtrpalCommand.cli_return_mode(cli)
     info("PARSE_BUILD_OUTPUT")
-    __parse_cmake_output(output)
+    mem_diff, flash_diff = __parse_cmake_output(output)
+    if mem_diff != 0 or flash_diff != 0:
+        log("REBUILD")
+        return "REBUILD"
+    else:
+        return "NO_REBUILD"
     
 
 if __name__ == "__main__":

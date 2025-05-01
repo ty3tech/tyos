@@ -5,10 +5,10 @@
 
 
 
-static code_t __arraylist_get_iterator(enumerable_i *target, iterator_t *itr, iterator_dir_t dir) {
-    arraylist_t *self = (arraylist_t*)target->base.impl;
+static code_t __arraylist_get_iterator(enumerable_i *enm, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+    arraylist_t *self = (arraylist_t*)enm->base.impl;
     if (self->base.get_iterator != NULL) {
-        return self->base.get_iterator(&self->base, itr, dir);
+        return self->base.get_iterator(&self->base, itr, target, dir);
     }
     return error(CODE_UNIMPLEMENTED, "arraylist_get_iterator: not implemented");
 }

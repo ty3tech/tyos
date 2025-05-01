@@ -7,7 +7,7 @@
 #define MIN_LINKLIST_CAPACITY 4
 #define VALIDATE_BEFORE 1
 #define VALIDATE_AFTER 1
-#define LINKLIST_LOG_COUNT 0
+#define LINKLIST_LOG_COUNT 1
 
 static code_t __validate_list_state(linklist_t *self, int retry_count, bool list_in_transition);
 static bool __is_item_empty(linklist_t *self, linked_item_t *item);
@@ -15,6 +15,8 @@ static linked_item_t *__find_start(linklist_t *self, linked_item_t *end_item);
 static linked_item_t *__find_end(linklist_t *self, linked_item_t *start_item);
 static code_t __linklist_append_empty(linklist_t *self, linked_item_t *item, bool suppress_validation);
 static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *item);
+
+
 
 static iterator_dir_t __linklist_itr_dir(linklist_t *self, iterator_dir_t dir) {
     if (self->base.container_type == CONTAINER_TYPE_STACK) {
@@ -28,6 +30,36 @@ static iterator_dir_t __linklist_itr_dir(linklist_t *self, iterator_dir_t dir) {
     } else {
         return dir;
     }
+}
+
+static mindex_t __linklist_get_item_index(linklist_t *self, linked_item_t *item, iterator_dir_t dir) {
+    iterator_dir_t actual_dir = __linklist_itr_dir(self, dir);
+
+    if (actual_dir == ITERATOR_DIR_FORWARD) {
+        mindex_t index = 0;
+        linked_item_t *search = self->head;
+
+        while (search != NULL && index < self->count) {
+            if (search == item) {
+                return index;
+            }
+            search = search->next;
+            index++;
+        }
+    } else if (actual_dir == ITERATOR_DIR_REVERSE) {
+        mindex_t index = self->count - 1;
+        linked_item_t *search = self->tail;
+        
+        while (search != NULL && index >= 0) {
+            if (search == item) {
+                return index;
+            }
+            search = search->prev;
+            index--;
+        }
+    }
+
+    return INDEX_NOT_FOUND;
 }
 
 static void *__linklist_iterator_next(iterator_t *itr) {
@@ -59,15 +91,22 @@ static void *__linklist_iterator_next(iterator_t *itr) {
     }
 
     if (itr->state != NULL) { 
+        if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
+            return itr->state;
+        } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
+            return (ptr_t)__linklist_get_item_index(self, (linked_item_t *)itr->state, itr->dir);
+        } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
+            return ((linked_item_t *)itr->state)->base.value;
+        }
         return ((linked_item_t *)itr->state)->base.value;
     } else {
         return iterator_end(itr);
     }
 }
 
-static code_t __linklist_get_iterator(container_t *container, iterator_t *itr, iterator_dir_t dir) {
+static code_t __linklist_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
     linklist_t *self = container->impl;
-    iterator_init(itr, self, __linklist_iterator_next, dir);
+    iterator_init(itr, self, __linklist_iterator_next, target, dir);
     iterator_dir_t actual_dir = __linklist_itr_dir(self, dir);
 
     // if (actual_dir == ITERATOR_DIR_FORWARD) {
@@ -289,7 +328,8 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
     __change_list_count(self, -1);
 
 #if VALIDATE_AFTER
-    __validate_list_state(self, 0, false);
+    // list is still in transition, removed item hasn't been added back to the empty list yet
+    __validate_list_state(self, 0, true);
 #endif
 
     return item;
@@ -335,37 +375,82 @@ static code_t __linklist_append_empty(linklist_t *self, linked_item_t *item, boo
 #endif
 }
 
+static void __update_item_ptr(linked_item_t **item, ptr_t prev_items, ptr_t new_items) {
+    if (*item != NULL) {
+        size_t offset = (size_t)*item - (size_t)prev_items;
+        *item = (linked_item_t *)((ptr_t)new_items + offset);
+    }
+}
 
 static code_t __linklist_expand(linklist_t *self, container_size_tr add_size) {
     container_size_tr prev_size = self->base.capacity;
+    ptr_t prev_items = self->base.items;
     code_t result = container_expand(&self->base, add_size);
 
     if (FAILURE) {
-        container_error(result, "failed to expand linklist '%s'");
-    } else {
-        for (slen_t i = prev_size; i < self->base.capacity; i++) {
-            linked_item_t *item = (linked_item_t *)container_get_item(&self->base, i);
-            // linked_item_t *item = (linked_item_t *)(self->base.items + (i * LINKED_ITEM_SIZE));
+        return container_error(result, "failed to expand linklist '%s'");
+    }
 
-            try(__linklist_append_empty(self, item, true));
+    // TODO: when a container expands, it reallocs the items array which has the chance of
+    // allocating a new array in a different location if there is not enough space after the 
+    // current alloc. this means that any pointers to the items in the old array will be invalidated
+    // and we need to either re-establish the pointers, or maybe store the item index instead of a
+    // pointer to the item itself. this is a problem for all containers, not just linklists.
+    if (prev_items != NULL && self->base.items != prev_items) {
+        __update_item_ptr(&self->head, prev_items, self->base.items);
+        __update_item_ptr(&self->tail, prev_items, self->base.items);
+
+        if (self->head != NULL) {
+            linked_item_t *item = self->head;
+            while (item != NULL) {
+                __update_item_ptr(&item->next, prev_items, self->base.items);
+                __update_item_ptr(&item->prev, prev_items, self->base.items);
+                item = item->next;
+            }
         }
+
+        if (self->empty != NULL) {
+            container_warn("linklist_expand: empty item list is not NULL, updating pointers. this should only happen if an expand is manually called before the list is full.");
+            __update_item_ptr(&self->empty, prev_items, self->base.items);
+
+            linked_item_t *item = self->empty;
+            while (item != NULL) {
+                __update_item_ptr(&item->next, prev_items, self->base.items);
+                item = item->next;
+            }
+        }
+    }
+
+    for (slen_t i = prev_size; i < self->base.capacity; i++) {
+        linked_item_t *item = (linked_item_t *)container_get_item(&self->base, i);
+        // linked_item_t *item = (linked_item_t *)(self->base.items + (i * LINKED_ITEM_SIZE));
+
+        try(__linklist_append_empty(self, item, true));
+    }
 
 #if VALIDATE_BEFORE || VALIDATE_AFTER
-        result = __validate_list_state(self, 0, false);
-        if (!SUCCESS) {
-            container_error(result, "failed to validate list state after expanding");
-        }
-#endif
+    result = __validate_list_state(self, 0, false);
+    if (!SUCCESS) {
+        container_error(result, "failed to validate list state after expanding");
     }
+#endif
+
     return result;
 }
 
 // finds the first empty item in the self, removes it from where it is in the self, and returns it
 // the item must be added back to the self after it is used or it will will be lost (to the linklist)
 static linked_item_t *__find_empty_item(linklist_t *self) {
+#if VALIDATE_BEFORE
+    code_t result = __validate_list_state(self, 0, false);
+    if (!SUCCESS) {
+        return NULL;
+    }
+#endif
+
     if (self->empty == NULL) {
         if (has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
-            __linklist_expand(self, self->base.capacity > 0 ? self->base.capacity : 4);
+            __linklist_expand(self, self->base.capacity > 0 ? self->base.capacity : MIN_LINKLIST_CAPACITY);
         } else {
             container_error(CODE_NO_DATA, "no empty items available");
             return NULL;
@@ -377,6 +462,11 @@ static linked_item_t *__find_empty_item(linklist_t *self) {
     item->next = NULL;
     item->prev = NULL;
     set_flags(item->base.flags, LIST_ITEM_FLAG_EMPTY, false);
+
+#if VALIDATE_AFTER
+    __validate_list_state(self, 0, true);
+#endif
+    
     return item;
 }
 
@@ -756,7 +846,7 @@ static code_t __validate_list_state(linklist_t *self, int retry_count, bool list
     // be missing or in the process of being added/removed, so we want to skip the below validation
     if (!list_in_transition) {
         iterator_t itr;
-        result = container_get_iterator(&self->base, &itr, ITERATOR_DIR_FORWARD);
+        result = container_get_iterator(&self->base, &itr, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD);
         if (FAILURE) {
             container_error(result, "failed to get iterator for self");
             return result;

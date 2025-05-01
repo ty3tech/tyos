@@ -92,6 +92,12 @@ typedef enum {
 } iterator_dir_t;
 
 typedef enum {
+    ITERATOR_TARGET_ITEM_VALUE,
+    ITERATOR_TARGET_ITEM_INDEX,
+    ITERATOR_TARGET_CONTAINER_ITEM,
+} iterator_target_t;
+
+typedef enum {
     SORT_DIR_ASCENDING,
     SORT_DIR_DESCENDING,
 } sort_dir_t;
@@ -106,12 +112,15 @@ typedef struct __iterator {
     void *container;
     void *state;
     iterator_dir_t dir;
+    iterator_target_t target;
     iterate_func_t next;
 } iterator_t;
 
 
 
 typedef struct __container_state container_state_t;
+typedef struct __container container_t;
+typedef struct __container_item container_item_t;
 
 typedef struct {
     datatype_t datatype;
@@ -140,7 +149,8 @@ typedef struct __container {
 #if OS_CAPS(CORE_LOG)
     component_log_t *log;
 #endif
-    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
+    code_t (*container_item_init)(container_t *self, container_item_t *item, void *value);
+    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
     code_t (*remove_item)(struct __container *self, void *item);
     impl_t impl;
 } container_t;
@@ -165,8 +175,8 @@ typedef struct {
 #if OS_CAPS(CORE_LOG)
     log_config_t *log_config;
 #endif
-    code_t (*init_item)(container_t *self, container_item_t *item, void *value);
-    code_t (*get_iterator)(container_t *self, iterator_t *itr, iterator_dir_t dir);
+    code_t (*container_item_init)(container_t *self, container_item_t *item, void *value);
+    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
     code_t (*remove_item)(container_t *self, void *item);
     impl_t impl;
 } container_config_t;
@@ -198,7 +208,7 @@ extern int container_init(container_t *self, container_config_t *args);
 // int container_prealloc_values(container_t *self, bool overwrite_existing);
 // int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
 extern bool container_is_initialized(container_t *self);
-extern void container_item_init(container_item_t *item, void *container, void *value);
+// extern code_t container_item_init(container_item_t *item, void *container, void *value);
 extern void container_item_reset(container_item_t *item);
 extern code_t container_expand(container_t *self, container_size_tr add_capacity);
 extern code_t container_resize(container_t *self, container_size_tr new_capacity);
@@ -206,17 +216,17 @@ extern void container_dispose(container_t *self);
 
 container_item_t *container_get_item(container_t *self, container_index_t index);
 void *container_find_first_item(container_t *self, void *item);
-void *container_find_first(container_t *self, linq_predicate_t predicate, void *args);
+void *container_find_first(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
 void *container_find_last_item(container_t *self, void *item);
-void *container_find_last(container_t *self, linq_predicate_t predicate, void *args);
-len_t container_remove_all(container_t *self, linq_predicate_t predicate, void *args);
+void *container_find_last(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
+len_t container_remove_all(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
 
 // TODO: interface/linq functions?...
 code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *args);
-code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_dir_t dir);
-code_t container_remove_item(container_t *self, void *item);
+code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
+code_t container_remove_item(container_t *self, iterator_target_t target, void *item);
 
-extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_dir_t dir);
+extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);
 

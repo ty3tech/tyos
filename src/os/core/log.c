@@ -20,6 +20,18 @@ typedef struct {
     va_list valist;
 } log_entry_t;
 
+typedef struct {
+#if OS_CAPS(CORE_CLI)
+    icli_log_writer_t base;
+#elif OS_CAPS(CORE_STREAM)
+    istream_log_writer_t base;
+#else
+    ibuf_log_writer_t base;
+#endif
+    log_entry_t entry;
+    bool has_stream;
+    bool has_cli;
+} hal_log_writer_t;
 
 
 static const char LOG_TAG_DEBUG[] = "[DEBUG]";
@@ -51,8 +63,6 @@ static pool_t __log_entry_pool;
 
 const int INDENT_SIZE = sizeof(LOG_INDENT_CHARS) - 1;
 
-// TODO: stream implementation to read/write log from streams
-
 static char __def_log_buffer[LOG_DEF_BUFFER_SIZE];
 static blob_t __def_log_blob;
 
@@ -65,34 +75,19 @@ static stream_t __def_log_stream;
 #if CFG_LOG_QUEUE_ENABLED
 static queue_t __def_log_queue;
 #endif
-// static ansi_log_t __ansi_log_def;
 
-log_config_t def_log_config = {
-    .threshold = DEF_LOG_SEVERITY, 
-    .panic_on_fatal = true, 
-    // .clock = NULL, 
-    .print_timestamp = false,
-    .indent = 0,
-    .log_counter = 0,
-// #if OS_CAPS(CORE_EVENTS)
-//     .on_before_write = {0},
-//     .on_write = {0},
-// #endif
-    .prefix = NULL
-};
-
-typedef struct {
-#if OS_CAPS(CORE_CLI)
-    icli_log_writer_t base;
-#elif OS_CAPS(CORE_STREAM)
-    istream_log_writer_t base;
-#else
-    ibuf_log_writer_t base;
-#endif
-    log_entry_t entry;
-    bool has_stream;
-    bool has_cli;
-} hal_log_writer_t;
+#define LOG_DEF_CONFIG \
+    ((log_config_t){ \
+        .threshold = DEF_LOG_SEVERITY, \
+        .panic_on_fatal = true, \
+        .print_timestamp = false, \
+        .print_severity = true, \
+        .print_tag = true, \
+        .indent = 0, \
+        .log_counter = 0, \
+        .mutex_type = LOG_MUTEX_GLOBAL, \
+        .prefix = NULL \
+    })
 
 static hal_log_writer_t __def_log = { 
     .base = {
@@ -263,78 +258,20 @@ WEAK code_t hal_log_write(ilog_writer_t *log, log_config_t *config, log_severity
     // TODO: rewrite this to reflect the new log writer/stream system
     // i.e. tag, indent, severity, etc. should already be handled
     code_t result = CODE_UNHANDLED;
-    static int len;
-    const char *tag = log->config.prefix;
-    // static time_base_t time;
-
-    if (msg == NULL) {
-        msg = "(empty msg)";
-    }
-
-    int pbuf = 0;
-    char buf[LOG_DEF_BUFFER_SIZE];
-
-    for (int i = 0; i < log->config.indent; i++) {
-        sprintf(buf + pbuf, LOG_INDENT_CHARS);
-        pbuf += INDENT_SIZE;
-    }
-
-    // if (tag == NULL) {
-    //     tag = log_get_severity_tag(severity);
-    //     len_t tag_len = strnlen(tag, 16);
-    //     sprintf(buf + pbuf, "%s ", tag);
-    //     pbuf += tag_len + 1;
-    // } else {
-    //     len_t tag_len = strnlen(tag, 16);
-    //     sprintf(buf + pbuf, "[%s] ", tag);
-    //     pbuf += tag_len + 3;
-    // }
-
     
-    // printf("[%s] %s\r\n", tag, log->write_buffer);
-    
-#if HAL_CAPS(TIME)
-    // if (log->print_timestamp && log->clock != NULL) {
-    //     printf("[%s](%i) %s\r\n", tag, log->clock->last_frame, log->write_buffer);
-    // }
-#endif
-
-    if (VALIST_IS_EMPTY(valist)) {
-        len = sprintf(buf + pbuf, "%s", msg);
-    } else {
-        len = vsprintf(buf + pbuf, msg, valist);
-    }
-    pbuf += len;
-#if !CFG_PORT_LOG_ADD_NEWLINE
-    // these are duplicated now in __log_stream_write_end
-    // buf[pbuf++] = '\r';
-    // buf[pbuf++] = '\n';
-#endif
-    buf[pbuf] = 0;
-
-    if (severity == LOG_FATAL && config->panic_on_fatal) {
-        // TODO: critical section
-        if (VALIST_IS_EMPTY(valist)) {
-            hal_sys_panic(code, buf);
-        } else {
-            hal_sys_panicv(code, buf, valist);
-        }
-        return CODE_PANIC;
-    } else {
         // atomic operation now happens in the outer scope so we don't need to duplicate it here
-        int written;
-        if (VALIST_IS_EMPTY(valist)) {
-            written = printf(buf);
-        } else {
-            written = vprintf(buf, valist);
-        }
-        if (written > 0) {
-            result = CODE_SUCCESS;
-        } else {
-            result = error(CODE_ERROR, "log_write: failed to write to stream with error %d", written);
-        }
+    int written;
+    if (VALIST_IS_EMPTY(valist)) {
+        written = printf(msg);
+    } else {
+        written = vprintf(msg, valist);
     }
-
+    if (written > 0) {
+        result = CODE_SUCCESS;
+    } else {
+        result = error(CODE_ERROR, "log_write: failed to write to stream with error %d", written);
+    }
+    
     return result;
 }
 
@@ -360,14 +297,14 @@ WEAK code_t hal_log_stream(ilog_writer_t *log, log_config_t *config, log_severit
 
 static code_t __hal_log_writer_flush(ilog_writer_t *log) {
     hal_log_writer_t *self = (hal_log_writer_t*)log;
-#if CAPS(CORE, ATOMIC)
+#if OS_CAPS(CORE_ATOMIC)
     atomic_op_t *op = atomic_transient_begin();
 #endif
     try_fail(hal_log_stream(&self->base.base.base, &self->base.base.base.config, self->entry.severity, self->entry.code, self->base.cli->stream, valist_empty));
     if (self->base.cli->stream->can_seek(self->base.cli->stream, STREAM_CHANNEL_ANY)) {
         try_fail(self->base.cli->stream->seek(self->base.cli->stream, STREAM_CHANNEL_ALL, 0, NULL));
     }
-#if CAPS(CORE, ATOMIC)
+#if OS_CAPS(CORE_ATOMIC)
     if (op != NULL) {
         atomic_transient_end(op);
     }
@@ -449,7 +386,7 @@ static void __init_logging(void *args) {
     pool_init(&__log_entry_pool, &pool_args);
 
     ilog_writer_t *ilog = def_log();
-    log_config_t def_config = LOG_CONFIG();
+    log_config_t def_config = LOG_DEF_CONFIG;
     // log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
     // def_args.cli = &__def_cli;
     // def_args.use_shared_buffer = true;
@@ -713,8 +650,21 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
     if (!__log_should_write(&log, &config, severity)) {
         vprintf(msg, valist);
         log->result = CODE_UNHANDLED;
-        return;
+        goto cleanup;
     }
+
+#if CAPS(CORE, ATOMIC)
+    // TODO: implement other LOG_MUTEX options?
+    atomic_op_t *op = NULL;
+    if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+        op = atomic_transient_begin();
+    } else if (config->mutex_type == LOG_MUTEX_GLOBAL) {
+        if (unlikely(__global_log_mutex == NULL)) {
+            __global_log_mutex = atomic_op_create();
+        }
+        op = __global_log_mutex;
+    }
+#endif
 
     if (log->status == LOG_WRITER_STATUS_ERROR) {
 #if DEBUG
@@ -723,7 +673,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         }
         hal_sys_panic(log->result, "log_write: log writer is already in an error state");
 #endif
-        return;
+        goto cleanup;
     } else if (log->status != LOG_WRITER_STATUS_IDLE) {
         // TODO: queue log entries if already writing... this is too treacherous, needs to be rethought
         // and completely bulletproof so we don't have concurrency issues, deadlocks, stack overflows, etc.
@@ -738,10 +688,21 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         // va_copy(entry->valist, valist);
         // queue_enqueue(&log->state->queue, entry);
         log->result = CODE_RESOURCE_UNAVAILABLE;
-        return;
+        goto cleanup;
     } else {
         log->status = LOG_WRITER_STATUS_WRITING;
     }
+
+    if (severity == LOG_FATAL && config->panic_on_fatal) {
+        // TODO: critical section
+        log->result = CODE_PANIC;
+        if (VALIST_IS_EMPTY(valist)) {
+            hal_sys_panic(code, msg);
+        } else {
+            hal_sys_panicv(code, msg, valist);
+        }
+        goto cleanup;
+    } 
 
     // TODO: should we always check for log->writev implementation first?
     // or handle known types first and then fall back to writev?
@@ -749,10 +710,6 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         // TODO: should we try calling log->writev here even if not set to LOG_WRITER_TYPE_CUSTOM? 
         // better than falling back to the default log writer?
         log->writev(log, config, severity, code, msg, valist);
-        if (log->flush != NULL) {
-            log->status = LOG_WRITER_STATUS_FLUSHING;
-            log->flush(log);
-        }
     } else {
 #if OS_CAPS_OR(CORE_CLI, CORE_STREAM)
         stream_t *stream = def_log_stream();
@@ -781,7 +738,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
             if (style == NULL) {
                 // TODO: need to track errors outside of just logging, especially when we can't log them
                 log->status = LOG_WRITER_STATUS_IDLE;
-                return;
+                goto cleanup;
             }
 #else
             __log_stream_write_begin(log, config, stream, severity, code);
@@ -826,73 +783,53 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
 #if OS_CAPS(CORE_ANSI)
                     ansi_style_t *tag_style = ansi_style_take();
                     ansi_style_set(tag_style, LOG_TAG_ANSI_STYLE, LOG_TAG_ANSI_FG, LOG_TAG_ANSI_BG);
-                    p = mem->ccpy(p - 1, style->buf, 0, buf_log->buf->size - 1);
+                    p = mem->ccpy(p, style->buf, 0, buf_log->buf->size - 1) - 1;
 #endif
-                    p = mem->ccpy(p - 1, config->tag, 0, end - p);
+                    p = mem->ccpy(p, config->tag, 0, end - p) - 1;
 #if OS_CAPS(CORE_ANSI)
                     ansi_style_revert(tag_style, style);
-                    p = mem->ccpy(p - 1, tag_style, 0, buf_log->buf->size - 1);
+                    p = mem->ccpy(p - 1, tag_style, 0, buf_log->buf->size - 1) - 1;
                     ansi_style_dispose(tag_style);
 #endif
                 }
-                p = mem->ccpy(p - 1, ": ", 0, end - p);
-                p = mem->ccpy(p - 1, msg, 0, end - p);
+                if (config->print_severity || (config->print_tag && config->tag != NULL)) {
+                    p = mem->ccpy(p, ": ", 0, end - p) - 1;
+                }
+                p = mem->ccpy(p, msg, 0, end - p) - 1;
 #if OS_CAPS(CORE_ANSI)
-                p = mem->ccpy(p - 1, ANSI_ESCAPE ANSI_CSI ANSI_RESET ANSI_GRAPHICS_END, 0, end - p);
+                p = mem->ccpy(p, ANSI_ESCAPE ANSI_CSI ANSI_RESET ANSI_GRAPHICS_END, 0, end - p) - 1;
 #endif
 
 #if !CFG_PORT_LOG_ADD_NEWLINE
-                p = mem->ccpy(p - 1, "\n", 0, end - p);
+                p = mem->ccpy(p, "\n", 0, end - p) - 1;
 #endif
+                p = mem->ccpy(p, "\0", 0, end - p) - 1;
 
-                // TODO: should atomic ops be used here? or leave that to the hal layer?
-#if CAPS(CORE, ATOMIC)
-                // TODO: implement other LOG_MUTEX options?
-                atomic_op_t *op = NULL;
-                if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
-                    op = atomic_transient_begin();
-                } else if (config->mutex_type == LOG_MUTEX_GLOBAL) {
-                    if (unlikely(__global_log_mutex == NULL)) {
-                        __global_log_mutex = atomic_op_create();
-                    }
-                    op = __global_log_mutex;
+                if_try(hal_log_write(log, config, severity, code, buf, valist)) {
+                    log->status = LOG_WRITER_STATUS_FLUSHING;
+                } else {
+                    log->status = LOG_WRITER_STATUS_ERROR;
                 }
-#endif
-                hal_log_write(log, config, severity, code, buf, valist);
-#if CAPS(CORE, ATOMIC)
-                if (op != NULL) {
-                    if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
-                        atomic_transient_end(op);
-                    } else {
-                        atomic_op_end(op);
-                    }
-                }
-#endif
 
 #if OS_CAPS(CORE_ANSI)
                 ansi_style_dispose(style);
 #endif
-
-                if (log->flush != NULL) {
-                    log->status = LOG_WRITER_STATUS_FLUSHING;
-                    log->flush(log);
-                }
             } else if (log->type == LOG_WRITER_TYPE_CUSTOM || 
                 (log->writev != NULL && log->writev != log_writev)) {
                 // TODO: should we try calling log->writev here even if not set to LOG_WRITER_TYPE_CUSTOM? 
                 // better than falling back to the default log writer?
                 log->writev(log, config, severity, code, msg, valist);
-                if (log->flush != NULL) {
-                    log->status = LOG_WRITER_STATUS_FLUSHING;
-                    log->flush(log);
-                }
             } else {
                 // don't know how to write to this log writer type, just use the default log writer
                 error(CODE_INVALID_PARAM, "log_write: log writer type %d is unknown or unimplemented", log->type);
-                log_write(def_log(), &def_log_config, severity, code, msg, valist);
-                return;
+                log_write(def_log(), &LOG_DEF_CONFIG, severity, code, msg, valist);
             }
         }
+    }
+
+    if (log->flush != NULL) {
+        log->status = LOG_WRITER_STATUS_FLUSHING;
+        log->flush(log);
     }
 
     if (log->status != LOG_WRITER_STATUS_ERROR) {
@@ -908,6 +845,17 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
             pool_return(&__log_entry_pool, entry);
         } else {
             error(CODE_COLLECTION_EMPTY, "log_write: failed to dequeue log entry, count > 0 but entry is NULL");
+        }
+    }
+#endif
+
+cleanup:
+#if CAPS(CORE, ATOMIC)
+    if (op != NULL) {
+        if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+            atomic_transient_end(op);
+        } else {
+            atomic_op_end(op);
         }
     }
 #endif
@@ -960,11 +908,11 @@ void log_indent(log_config_t *config, short indent_by) {
 }
 
 void indent(short indent_by) {
-    log_indent(&def_log_config, indent_by);
+    log_indent(&LOG_DEF_CONFIG, indent_by);
 }
 
 void indent_to(short indent_to) {
-    log_indent_to(&def_log_config, indent_to);
+    log_indent_to(&LOG_DEF_CONFIG, indent_to);
 }
 
 #if OS_CAPS(CORE_CLI)
@@ -1051,7 +999,7 @@ void log_heading1(log_config_t *config, char *msg, ...) {
 void heading1(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_heading(&def_log_config, __heading_exclam, msg, valist);
+    log_heading(&LOG_DEF_CONFIG, __heading_exclam, msg, valist);
     va_end(valist);
 }
 
@@ -1065,7 +1013,7 @@ void log_heading2(log_config_t *config, char *msg, ...) {
 void heading2(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_heading(&def_log_config, __heading_eq, msg, valist);
+    log_heading(&LOG_DEF_CONFIG, __heading_eq, msg, valist);
     va_end(valist);
 }
 
@@ -1079,7 +1027,7 @@ void log_heading3(log_config_t *config, char *msg, ...) {
 void heading3(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_heading(&def_log_config, __heading_dash, msg, valist);
+    log_heading(&LOG_DEF_CONFIG, __heading_dash, msg, valist);
     va_end(valist);
 }
 #endif

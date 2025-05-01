@@ -100,7 +100,6 @@ typedef struct {
 #define CTRL_CONFIG_DEFAULT \
     .prop = NULL, \
     .use_irq = CONTROLS_USE_IRQ_DEFAULT
-
 #define CTRL_CONFIG(...) CONFIG(ctrl_config_t, CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -291,6 +290,8 @@ typedef struct {
     arraylist_t irq_reg_list;
     stopwatch_t *clock;
     // uint8_t nirq_reg;
+    // minimum time between updates, 0 for no limit
+    ticks_t update_interval;
 #endif
 } ctrl_mgr_t;
 
@@ -298,13 +299,15 @@ typedef struct {
     stopwatch_t *clock;
     len_t control_count_hint;
     bool enable_irq;
+    // minimum time between updates, 0 for no limit
+    ticks_t update_interval;
 } ctrl_mgr_config_t;
 
 #define CTRL_MGR_CONFIG_DEFAULT \
     .clock = NULL, \
     .control_count_hint = 0, \
-    .enable_irq = CONTROLS_USE_IRQ_DEFAULT 
-
+    .enable_irq = CONTROLS_USE_IRQ_DEFAULT, \
+    .update_interval = 0
 #define CTRL_MGR_CONFIG(...) CONFIG(ctrl_mgr_config_t, CTRL_MGR_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 #if HAL_CAPS(GPIO)

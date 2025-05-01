@@ -13,7 +13,7 @@ void cr_reset(cr_t *cr) {
 }
 
 cr_t *cr_create() {
-    cr_t *cr = mem->alloc(sizeof(cr_t)); 
+    cr_t *cr = MALLOC(sizeof(cr_t)); 
     cr_init(cr);
     cr->allocd = true;
     return cr;
@@ -47,7 +47,7 @@ void cr_dispose(cr_t **cr) {
         (*cr)->result = CODE_DISPOSED;
 
         if ((*cr)->allocd) {
-            mem->free(*cr);
+            FREE(*cr);
             *cr = NULL;
             cr = NULL;
         }

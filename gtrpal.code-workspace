@@ -187,10 +187,11 @@
 			"loader.h": "c",
 			"snx4165.h": "c",
 			"gtrpal.h": "c",
-			"ic.h": "c"
+			"ic.h": "c",
+			"perf.h": "c"
 		},
 		"search.useIgnoreFiles": false,
-		"cortex-debug.variableUseNaturalFormat": false,
+		"cortex-debug.variableUseNaturalFormat": true,
 		"cSpell.language": "en,en-US",
 		"cSpell.words": [
 			"digihell",

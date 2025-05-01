@@ -179,7 +179,7 @@ code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *sup
     }
 
     iterator_t it;
-    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_DIR_REVERSE));
+    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_REVERSE));
     while (iterator_next(&it)) {
         hashtable_entry_t *entry = (hashtable_entry_t*)it.current;
         event_t *event = (event_t*)entry->value;

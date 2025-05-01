@@ -233,7 +233,7 @@ code_t hal_dma_change_dst(dma_channel_t *dma, dma_periph_type_t type, void *id) 
     }
 }
 
-code_t hal_dma_ch_init(dma_channel_t *dma) {
+code_t hal_dma_ch_activate(dma_channel_t *dma) {
     if (dma->channel == INVALID_INST_NUM) {
         int result = dma_claim_unused_channel(false);
         if (result < 0) {
@@ -389,12 +389,17 @@ static void __dma_periph_finished(dma_periph_t *self) {
 #endif
 }
 
+// TODO: the os should pass in an "on_finished_callback" to the hal to call when the dma is finished
+// TODO: need an update function to manually determine if the dma is finished when IRQ is not used
+
 volatile static void __dma_irq_handler(uint8_t irqn) {
     for (int ch = 0; ch < sys.board->dma.channel_count; ch++) {
         if (dma_irqn_get_channel_status(irqn, ch)) {
             dma_irqn_acknowledge_channel(irqn, ch);
 
             dma_channel_t *dma = &sys.board->dma.channels[ch];
+            dma->status = DMA_CH_STATUS_IDLE;
+            
             __dma_periph_finished(&dma->src);
             __dma_periph_finished(&dma->dst);
 

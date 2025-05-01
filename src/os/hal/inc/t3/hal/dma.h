@@ -33,6 +33,13 @@ typedef enum {
 } dma_periph_type_t;
 
 typedef enum {
+    DMA_CH_STATUS_INACTIVE,
+    DMA_CH_STATUS_IDLE,
+    DMA_CH_STATUS_BUSY,
+    DMA_CH_STATUS_ERROR,
+} dma_ch_status_t;
+
+typedef enum {
     DMA_WORD_SIZE_8 = 8,
     DMA_WORD_SIZE_16 = 16,
     DMA_WORD_SIZE_32 = 32,
@@ -56,6 +63,7 @@ typedef struct {
     // volatile void *dst_addr;
     dma_size_t size;
     len_t len;
+    dma_ch_status_t status;
 #if OS_CAPS(CORE_EVENTS)
     event_t on_finished;
 #endif
@@ -81,6 +89,7 @@ typedef struct {
 
 
 extern code_t hal_dma_ch_init(dma_channel_t *dma);
+extern code_t hal_dma_ch_activate(dma_channel_t *dma);
 extern code_t hal_dma_deinit(dma_channel_t *dma);
 extern code_t hal_dma_ch_start(dma_channel_t *dma);
 extern code_t hal_dma_ch_stop(dma_channel_t *dma);

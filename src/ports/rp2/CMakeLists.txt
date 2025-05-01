@@ -64,6 +64,11 @@ function(rp2_build_exe target)
     SET_TARGET_PROPERTIES(${target} PROPERTIES LINKER_LANGUAGE C)
     add_link_options(-Wl,--print-memory-usage)
 
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -pg")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pg")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -pg")
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -pg")
+
     # TODO: should these be set here? or in toolchain file?
     # set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS}")
     # add_link_options(${CMAKE_C_LINK_FLAGS})

@@ -134,15 +134,25 @@ void dma_ch_reset(dma_channel_t *self) {
     self->len = 0;
     self->impl = NULL;
     self->irq = NULL;
+    self->status = DMA_CH_STATUS_INACTIVE;
 }
 
-void dma_ch_init(dma_channel_t *self) {
+WEAK code_t hal_dma_ch_init(dma_channel_t *self) {
+    // TODO: pass a callback to the hal to trigger when a transfer is complete
+    return CODE_SUCCESS;
+}
+
+code_t dma_ch_init(dma_channel_t *self) {
     dma_ch_reset(self);
     event_init(&self->on_finished);
+    return hal_dma_ch_init(self);
 }
 
 code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
     dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatecsf(self->status == DMA_CH_STATUS_INACTIVE, CODE_INVALID_STATE, "dma_ch%u is already active", self->channel);
+        
     self->src.type = src_type;
     self->dst.type = dst_type;
     self->size = size;
@@ -169,7 +179,12 @@ code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *sr
         debug("got dst peripheral type=%i", self->dst.type);
     }
     
-    return hal_dma_ch_init(self);
+    result = hal_dma_ch_activate(self);
+    if (!FAILURE) {
+        self->status = DMA_CH_STATUS_IDLE;
+    }
+
+    return result;
 }
 
 code_t dma_ch_deactivate(dma_channel_t *self) {
@@ -184,13 +199,26 @@ code_t dma_ch_deactivate(dma_channel_t *self) {
 }
 
 code_t dma_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {
+    validatecsf(self->status == DMA_CH_STATUS_IDLE, CODE_INVALID_STATE, "dma_ch%u is not idle", self->channel);
+    
     __dma_periph_reset(&self->src);
     self->src.type = type;
     return __get_dma_periph(self->ctrl->board, &self->src, id);
 }
 
 code_t dma_ch_start(dma_channel_t *self) {
-    return hal_dma_ch_start(self);
+    code_t result = hal_dma_ch_start(self);
+
+    if (!FAILURE) {
+        self->status = DMA_CH_STATUS_BUSY;
+    } else {
+        self->status = DMA_CH_STATUS_ERROR;
+    }
+    return result;
+}
+
+WEAK bool hal_dma_is_ch_busy(dma_channel_t *self) {
+    return self->status == DMA_CH_STATUS_BUSY;
 }
 
 bool dma_ch_busy(dma_channel_t *self) {
@@ -200,6 +228,7 @@ bool dma_ch_busy(dma_channel_t *self) {
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
 static void __dma_irq_handler(event_t *event, void *sender, void *args, void *state) {
     dma_channel_t *self = (dma_channel_t*)state;
+    self->status = DMA_CH_STATUS_IDLE;
     event_emit(&self->on_finished, self, NULL);
 }
 

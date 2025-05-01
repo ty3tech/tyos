@@ -673,16 +673,32 @@ static void *__hashtable_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     hashtable_t *table = itr->container;
     long i = (long)itr->state;
+    hashtable_entry_t *current = NULL;
 
     if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
         if (itr->dir == ITERATOR_DIR_FORWARD) {
             do {
-                hashtable_entry_t *current = NULL;
-
                 if (itr->current != NULL) {
                     // we are in the middle of a chain, so we need to continue
                     // from the last entry we returned
-                    current = ((hashtable_entry_t *)itr->current)->next;
+                    if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
+                        current = ((hashtable_entry_t *)itr->current);
+                    } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
+                        current = &table->entries[i];
+                        while (current != NULL && current->key != itr->current) {
+                            current = current->next;
+                        }
+                    } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
+                        current = &table->entries[i];
+                        // TODO: this requires that values are unique, otherwise we may get stuck in a loop
+                        while (current != NULL && current->value != itr->current) {
+                            current = current->next;
+                        }
+                    }
+
+                    if (current != NULL) {
+                        current = current->next;
+                    }
                     itr->current = NULL;
                 } else if (i >= 0) {
                     // we are at the start of an entry chain, so we need to find the next entry
@@ -695,15 +711,8 @@ static void *__hashtable_iterator_next(iterator_t *itr) {
 
                 if (current != NULL) {
                     // Found next non-empty item, update iterator key and value.
-                    itr->state = (ptr_t)i;
-                    return current;
+                    break;
                 }
-
-                // if (table->entries[i].key != NULL) {
-                //     // Found next non-empty item, update iterator key and value.
-                //     itr->state = (ptr_t)i;
-                //     return &table->entries[i];
-                // }
             } while (++i < table->capacity);
         } else if (itr->dir == ITERATOR_DIR_REVERSE) {
             do {
@@ -718,7 +727,21 @@ static void *__hashtable_iterator_next(iterator_t *itr) {
 
                     prev = &table->entries[i];
 
-                    while (prev != NULL && prev->next != current) {
+                    while (prev != NULL) {
+                        if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
+                            if (prev->next == itr->current) {
+                                break;
+                            }
+                        } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
+                            if (prev->next->key == itr->current) {
+                                break;
+                            }
+                        } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
+                            if (prev->next->value == itr->current) {
+                                break;
+                            }
+                        }
+
                         prev = prev->next;
                     }
 
@@ -740,15 +763,8 @@ static void *__hashtable_iterator_next(iterator_t *itr) {
 
                 if (current != NULL) {
                     // Found next non-empty item, update iterator key and value.
-                    itr->state = (ptr_t)i;
-                    return current;
+                    break;
                 }
-
-                // if (table->entries[i].key != NULL) {
-                //     // Found next non-empty item, update iterator key and value.
-                //     itr->state = (ptr_t)i;
-                //     return &table->entries[i];
-                // }
             } while (--i >= 0);
         }
     } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
@@ -757,16 +773,16 @@ static void *__hashtable_iterator_next(iterator_t *itr) {
                 // Loop til we find an empty entry.
                 if (table->entries[i].key != NULL) {
                     // Found next non-empty item, update iterator key and value.
-                    itr->state = (ptr_t)i;
-                    return &table->entries[i];
+                    current = &table->entries[i];
+                    break;
                 }
             }
         } else if (itr->dir == ITERATOR_DIR_REVERSE) {
             while (--i > 0) {
                 if (table->entries[i].key != NULL) {
                     // Found next non-empty item, update iterator key and value.
-                    itr->state = (ptr_t)i;
-                    return &table->entries[i];
+                    current = &table->entries[i];
+                    break;
                 }
             }
         } else {
@@ -774,70 +790,29 @@ static void *__hashtable_iterator_next(iterator_t *itr) {
         }
     } else {
         error(CODE_INVALID_ARGS, "unsupported hashtable key_strategy %d", table->config.key_strategy);
-        return NULL;
     }
 
-    // TODO: need to check table->config.key_strategy and for CHAINING need to
-    // follow the chain of entries not just the index
-    // if (itr->dir == ITERATOR_DIR_FORWARD) {
-    //     while (++i < table->capacity) {
-    //         if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-    //             // by default, we start at the first entry
-    //             hashtable_entry_t *current = &table->entries[i];
+    if (current != NULL) {
+        // Found next non-empty item, update iterator key and value.
+        itr->state = (ptr_t)i;
 
-    //             if (itr->current != NULL) {
-    //                 // we are in the middle of a chain, so we need to continue
-    //                 // from the last entry we returned
-    //                 current = (hashtable_entry_t *)itr->current;
-    //                 itr->current = NULL;
-    //             }
-
-    //             while (current != NULL && current->key == NULL) {
-    //                 current = current->next;
-    //             }
-
-    //             if (current != NULL) {
-    //                 // Found next non-empty item, update iterator key and value.
-    //                 itr->state = current;
-    //                 return current;
-    //             }
-    //         } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
-    //             // Loop til we find an empty entry.
-    //             if (table->entries[i].key != NULL) {
-    //                 // Found next non-empty item, update iterator key and value.
-    //                 itr->state = (ptr_t)i;
-    //                 return &table->entries[i];
-    //             }
-    //         } else {
-    //             error(CODE_INVALID_ARGS, "unsupported hashtable key_strategy %d", table->config.key_strategy);
-    //             return NULL;
-    //         }
-    //     }
-    // } else if (itr->dir == ITERATOR_DIR_REVERSE) {
-    //     while (--i > 0) {
-    //         if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
-    //             // TODO: implement reverse iterator for chaining
-    //             error(CODE_UNIMPLEMENTED, "reverse iterator not implemented for chaining");
-    //             return NULL;
-    //         } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
-    //             if (table->entries[i].key != NULL) {
-    //                 // Found next non-empty item, update iterator key and value.
-    //                 itr->state = (ptr_t)i;
-    //                 return &table->entries[i];
-    //             }
-    //         } else {
-    //             error(CODE_INVALID_ARGS, "unsupported hashtable key_strategy %d", table->config.key_strategy);
-    //             return NULL;
-    //         }
-    //     }
-    // } else {
-    //     error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
-    // }
-    return iterator_end(itr);
+        if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
+            return current;
+        } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
+            return current->key;
+        } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
+            return current->value;
+        } else {
+            error(CODE_INVALID_ARGS, "unsupported iterator target %d", itr->target);
+            return NULL;
+        }
+    } else {
+        return iterator_end(itr);
+    }
 }
 
-code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_dir_t dir) {
-    iterator_init(itr, table, __hashtable_iterator_next, dir);
+code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+    iterator_init(itr, table, __hashtable_iterator_next, target, dir);
     
     if (dir == ITERATOR_DIR_FORWARD) {
         itr->state = (ptr_t)-1;

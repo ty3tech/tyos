@@ -147,7 +147,6 @@ endif()
 
 
 set(PIOASM_BIN_PATH ${PICO_SDK_PATH}/tools/pioasm/build/pioasm)
-t3_add_board_specs(PICO_DEBUG_MALLOC 1)
 
 info("including pico_sdk_init")
 include(${PICO_SDK_PATH}/pico_sdk_init.cmake)

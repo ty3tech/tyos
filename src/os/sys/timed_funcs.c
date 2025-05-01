@@ -328,12 +328,6 @@ code_t os_exec_timed_funcs(frame_t frame) {
             }
         }
 
-        if (__exec_func->repeat_type == TIMED_REPEAT_NONE) {
-            __timed_func_dispose(__exec_func);
-        } else {
-            os_rereg_timed_func(__exec_func->id, __exec_func);
-        }
-
         tf = sortlist_peek_head(&__timed_funcs);
 
         // if __exec_func re-registered itself, and the list was empty, it could end up being at the head again
@@ -346,6 +340,12 @@ code_t os_exec_timed_funcs(frame_t frame) {
         
         prev = __exec_func;
         __exec_func = NULL;
+
+        if (prev->repeat_type == TIMED_REPEAT_NONE) {
+            __timed_func_dispose(prev);
+        } else {
+            os_rereg_timed_func(prev->id, prev);
+        }
     }
 
     if (__exec_func != NULL) {
@@ -385,6 +385,7 @@ id32_t os_timed_func(id32_t existing_id_or_zero, timed_trigger_type_t trigger_ty
             tf->trigger_type = trigger_type;
             tf->repeat_type = repeat_type;
             tf->trigger = trigger_arg;
+            tf->repeat = repeat_args;
             tf->callback = callback;
             tf->state = state;
             tf->priority = priority;
@@ -396,23 +397,24 @@ id32_t os_timed_func(id32_t existing_id_or_zero, timed_trigger_type_t trigger_ty
                 return ID32_INVALID;
             }
         }
+    } else {
+        timed_func_t *tf = pool_take(&__timed_func_pool);
+        if (tf == NULL) {
+            __error(CODE_ALLOC_FAIL, "os_timed_func: failed to allocate memory for timed function");
+            return ID32_INVALID;
+        }
+
+        tf->id = ID32_INVALID;
+        tf->trigger_type = trigger_type;
+        tf->repeat_type = repeat_type;
+        tf->trigger = trigger_arg;
+        tf->repeat = repeat_args;
+        tf->callback = callback;
+        tf->state = state;
+        tf->priority = priority;
+
+        return __os_reg_timed_func(tf);
     }
-
-    timed_func_t *tf = pool_take(&__timed_func_pool);
-    if (tf == NULL) {
-        __error(CODE_ALLOC_FAIL, "os_timed_func: failed to allocate memory for timed function");
-        return ID32_INVALID;
-    }
-
-    tf->id = ID32_INVALID;
-    tf->trigger_type = trigger_type;
-    tf->repeat_type = repeat_type;
-    tf->trigger = trigger_arg;
-    tf->callback = callback;
-    tf->state = state;
-    tf->priority = priority;
-
-    return __os_reg_timed_func(tf);
 }
 
 id32_t os_reg_func_delay(id32_t existing_id_or_zero, ticks_t delay_ticks, ticks_t repeat_interval, 
