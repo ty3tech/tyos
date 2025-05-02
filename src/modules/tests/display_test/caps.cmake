@@ -1,10 +1,10 @@
 
 
-if ("${T3_PORT}" STREQUAL "rp2")
-t3_add_hal_reqs(
-    PIO
-)
-endif()
+# if ("${T3_PORT}" STREQUAL "rp2")
+# t3_add_hal_reqs(
+#     PIO
+# )
+# endif()
 
 t3_add_os_reqs(
     CORE_TIME

@@ -11,8 +11,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 44928;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 971552;
+volatile static const size_t __STATIC_MEM_ALLOCD = 44724;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 970160;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -625,6 +625,7 @@ bool __os_try_realloc(ptr_t ptr, size_t size, bool zero_new_mem, ptr_t *reallocd
 #define __ptr_is_ram(_ptr) (_ptr != NULL && (size_t)ptr >= BOARD_RAM_START && (size_t)ptr < BOARD_RAM_END)
 
 
+#if VALIDATE_MEM_BOUNDS
 // verifies that the specified memory bounds are fully contained within a valid allocation
 static code_t __verify_mem_bounds_valid(mem_bounds_t *bounds, mem_alloc_t **out_alloc) {
     // check if the bounds are within RAM at all
@@ -697,6 +698,7 @@ static code_t __verify_mem_bounds_valid(mem_bounds_t *bounds, mem_alloc_t **out_
 
     return CODE_NOT_FOUND;
 }
+#endif
 
 size_t mem_bounds_get_len(mem_bounds_t *self) {
     if (self == NULL) {
@@ -827,6 +829,7 @@ code_t ptr_verify(ptr_t ptr, mem_loc_t valid_locs, mem_alloc_t **out_alloc) {
 static void *__os_memccpy(void *dest, const void *src, int terminator, size_t max_len) {
     // TODO: determine if dest addr is heap or stack, don't verify if it's stack
     mem_alloc_t *alloc = NULL;
+#if VALIDATE_MEM_BOUNDS
     code_t result = __verify_mem_bounds_valid(&MEM_REGION(dest, max_len), &alloc);
     if (result == CODE_SUCCESS) {
         return memccpy(dest, src, terminator, max_len);
@@ -838,6 +841,9 @@ static void *__os_memccpy(void *dest, const void *src, int terminator, size_t ma
         __mem_error(CODE_INVALID_DATA, "__os_memccpy: unexpected error %i", result);
     }
     return NULL;
+#else
+    return memccpy(dest, src, terminator, max_len);
+#endif
 }
 
 static void *__std_ccpy(void *dest, const void *src, int terminator, size_t len) {

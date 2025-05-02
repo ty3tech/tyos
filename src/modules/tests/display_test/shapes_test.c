@@ -3,6 +3,7 @@
 #include "t3/gui/fonts/ascii.h"
 
 
+#define SHAPES_PROF_GRP "SHAPES_TEST"
 
 color_t __fill_color;
 static uint16_t __ishapes;
@@ -22,6 +23,7 @@ void shape_test_update() {
     dim_t sh = rect2_height(&canvas.surface->rect);
     pt1_t my = sh / 2;
     
+    PROF_BEGIN(fill_rect1, SHAPES_PROF_GRP);
     // rect red - top left moving right
     w = 20;
     h = 12;
@@ -29,40 +31,52 @@ void shape_test_update() {
         0 + __ishapes, 
         0, 
         w, h, RGB(255, 0, 0));
+    PROF_END();
 
     // rect blue - top right moving down/left
+    PROF_BEGIN(fill_rect2, SHAPES_PROF_GRP);
     w = 10;
     h = 30;
     canvas_fill_rect(&canvas, 
         sw - w - __ishapes, 
         0 + __ishapes, 
         w, h, RGB(0, 255, 0));
+        PROF_END();
 
     // circle - bottom left moving right
+    PROF_BEGIN(fill_circle, SHAPES_PROF_GRP);
     dim_t r = 10;
     canvas_fill_circle(&canvas, 
         0 + (r / 2) + __ishapes, 
         sh - (r / 2), 
         r, RGB(0, 255, 0));
+        PROF_END();
     
     // triangle - center moving left
     w = 20;
     h = 40;
+    PROF_BEGIN(fill_triangle, SHAPES_PROF_GRP);
     canvas_fill_triangle(&canvas, 
         mx - __ishapes, my - (h / 2), 
         mx - (w / 2) - __ishapes, my + (h / 2), 
         mx + (w / 2) - __ishapes, my + (h / 2), 
         RGB(255, 0, 255));
+        PROF_END();
+
+    PROF_BEGIN(draw_triangle, SHAPES_PROF_GRP);
     canvas_draw_triangle(&canvas, 
         mx, my - (h / 2), 
         mx - (w / 2), my + (h / 2), 
         mx + (w / 2), my + (h / 2), 
         RGB(255, 0, 255), 3);
+        PROF_END();
 
+    PROF_BEGIN(fill_round_rect, SHAPES_PROF_GRP);
     // round_rect - bottom right moving up/left
     canvas_fill_round_rect(&canvas, sw - 40 - __ishapes,   
         sh - 40 - __ishapes, 
         40, 40, 8, RGB(0, 255, 255));
+    PROF_END();
 
     // canvas_draw_rect(&canvas, sw - 40 - __ishapes,   
     //     sh - 40 - __ishapes, 
@@ -74,8 +88,10 @@ void shape_test_update() {
 
     __ishapes++;
 
+    PROF_BEGIN(draw_text, SHAPES_PROF_GRP);
     snprintf(__label_text_buf, sizeof(__label_text_buf), "FPS: %.2f  DPS: %.2f", fps, dps);
     canvas_draw_text(&canvas, 0, 0, __label_text_buf, GRAYSCALE(255), NULL, &ascii_font, 1, NULL);
+    PROF_END();
 }
 
 static void __test_rotation() {
@@ -108,4 +124,10 @@ static void __test_rotation() {
             }
         }
     }
+}
+
+void shape_test_init() {
+#if OS_CAPS(CORE_PERF)
+    perf_group_set_auto_print(SHAPES_PROF_GRP, time_convert(5, TIME_PREC_S, TIME_PREC_TICKS));
+#endif
 }

@@ -19,7 +19,7 @@
 #endif
 
 
-#define PROF_GROUP DISPLAY_TEST
+#define PROF_GROUP "DISPLAY_TEST"
 
 
 
@@ -60,7 +60,9 @@ code_t display_test_update();
 code_t display_test_stop();
 code_t display_test_enable(bool enabled);
 
+void shape_test_init();
 void shape_test_update();
+
 void gui_test_init();
 void gui_test_update();
 

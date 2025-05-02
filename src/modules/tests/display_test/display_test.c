@@ -106,10 +106,9 @@ frame_buf_t frame_buf;
 // font_t *oblique_12pt_font = NULL;
 static bool __use_frame_buf = true;
 static bool __use_dma = true;
-static bool __dma_auto_update = true;
+static bool __dma_auto_update = false;
 static bool __use_perf_counters = true;
 color_t fill_color;
-display_bus_custom_interface_t *custom_display_interface = NULL;
 
 static bool __test_ssd1351 = false;
 static bool __test_ssd1306 = false;
@@ -122,7 +121,10 @@ static bool __test_gui = false;
 static bool __test_fonts = false;
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
+display_bus_custom_interface_t *custom_display_interface = NULL;
 rp2_pio_display_bus_interface_spi4_t pio_display_interface;
+#else
+static bool __test_pio = false;
 #endif
 
 static bool __frame_buf_ready = true;
@@ -164,6 +166,7 @@ static void __init_i2c(uint8_t disp_num) {
     }
 }
 
+#if HAL_CAPS(PIO)
 static code_t __init_pio(uint8_t disp_num) {
     try_fail(rp2_pio_display_bus_interface_spi4(&pio_display_interface,
         board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num), PIN_NUM_SCHEME_GPIO),
@@ -171,6 +174,7 @@ static code_t __init_pio(uint8_t disp_num) {
         1.0F));
     custom_display_interface = &pio_display_interface.display_interface;
 }
+#endif
 
 // 0.96" 80x160 RGB SPI4 waveshare oled
 static void __init_st7735(uint8_t disp_num) {
@@ -202,6 +206,7 @@ static void __init_st7789v2(uint8_t disp_num) {
     io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
     io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num), PIN_NUM_SCHEME_GPIO);
 
+#if HAL_CAPS(PIO)
     if (__test_pio) {
         io_pin_t *cs = board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num), PIN_NUM_SCHEME_GPIO);
 
@@ -216,10 +221,12 @@ static void __init_st7789v2(uint8_t disp_num) {
         config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
         config.bus_params.pins[DBUS_PINS_SPI4_CS] = cs;
         st7789v2 = st7789v2_create(&display_test_mod.display, dc, rst, blk, &config);
-    } else {
+    } else 
+#endif
+    {
         __init_spi(disp_num);
         st7789v2_spi_init(&display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
-            &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_270, .resolution = &(size2_t){.width = 170, .height = 320}));
+            &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
     }
     
     display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
@@ -326,7 +333,9 @@ display_test_mod.iface = &display_test_mod.elements.base.base;
         }
     }
 
-    if (__test_gui) {
+    if (__test_shapes) {
+        shape_test_init();
+    } else if (__test_gui) {
         gui_test_init();
     } else if (__test_fonts) {
         font_test_init();
@@ -338,6 +347,13 @@ display_test_mod.iface = &display_test_mod.elements.base.base;
 code_t display_test_start() {
     // TODO: called on first frame when the module should start functioning
 
+#if OS_CAPS(CORE_PERF)
+    if (__use_perf_counters) {
+        perf_counters_set_enabled(true);
+        perf_group_set_auto_print(PROF_GROUP, time_convert(5, TIME_PREC_S, TIME_PREC_TICKS));
+    }
+#endif
+
     if (__use_frame_buf) {
         canvas_set_surface(&canvas, &frame_buf.surface);
     }
@@ -346,13 +362,6 @@ code_t display_test_start() {
         // kick off the first update
         frame_buf_write_to_display(&frame_buf, &display_test_mod.display);
     }
-
-#if OS_CAPS(CORE_PERF)
-    if (__use_perf_counters) {
-        perf_counters_set_auto_print(time_convert(5, TIME_PREC_S, TIME_PREC_TICKS));
-        perf_counters_set_enabled(true);
-    }
-#endif
 
     return CODE_SUCCESS;
 }

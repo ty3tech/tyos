@@ -17,7 +17,7 @@
 #if OS_CAPS(SYS_MAIN)
 
 
-#define PROF_GROUP OS_MAIN
+#define PROF_GROUP "OS_MAIN"
 
 
 struct __sys sys;

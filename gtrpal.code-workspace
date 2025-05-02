@@ -189,7 +189,8 @@
 			"gtrpal.h": "c",
 			"ic.h": "c",
 			"perf.h": "c",
-			"thread.h": "c"
+			"thread.h": "c",
+			"display.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
