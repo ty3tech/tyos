@@ -119,6 +119,9 @@ code_t font_register(font_t *font) {
     return CODE_SUCCESS;
 }
 
+void font_register_handler(void *args) {
+    font_register((font_t *)args);
+}
 
 // const font_caps_t font_caps_true = __font_caps_true;
 // const font_caps_t font_caps_false = __font_caps_false;

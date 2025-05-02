@@ -8,7 +8,6 @@
 #if HAL_CAPS(DMA)
 
 code_t dma_ch_init(dma_channel_t *self);
-void dma_ch_reset(dma_channel_t *self);
 code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
     dma_periph_type_t dst_type, void *dst_id, dma_size_t size, len_t len);
 // TODO: needs testing

@@ -95,12 +95,10 @@ time_base_t __test_elapsed = 0;
 // ssd1309_t ssd1306;
 // ssd1351_t ssd1351;
 // TODO: display should be an array to support multi-display tests
-display_t display;
 st7789v2_t *st7789v2 = NULL;
 spi_bus_t *spi = NULL;
 spi_slave_t spi_slave[2];
 spi_device_t spi_device[2];
-btn_ctrl_t btn1;
 i2c_t *i2c = NULL;
 i2c_dev_t ssd1306_i2c;
 canvas_t canvas;
@@ -109,7 +107,8 @@ frame_buf_t frame_buf;
 static bool __use_frame_buf = true;
 static bool __use_dma = true;
 static bool __dma_auto_update = true;
-color_t __fill_color;
+static bool __use_perf_counters = true;
+color_t fill_color;
 display_bus_custom_interface_t *custom_display_interface = NULL;
 
 static bool __test_ssd1351 = false;
@@ -117,9 +116,10 @@ static bool __test_ssd1306 = false;
 static bool __test_ssd1309 = false;
 static bool __test_st7735 = false;
 static bool __test_st7789v2 = true;
+
+static bool __test_shapes = true;
 static bool __test_gui = false;
-static bool __test_fonts = true;
-static bool __test_btn1 = true;
+static bool __test_fonts = false;
 #if HAL_CAPS(PIO) && __RP2__
 static bool __test_pio = CFG_MOD_TEST_PIO;
 rp2_pio_display_bus_interface_spi4_t pio_display_interface;
@@ -183,14 +183,14 @@ static void __init_st7735(uint8_t disp_num) {
 
     // st7735_spi_init(&st7735, spi, 14, 15, 13);
     // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
-    st7735_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, DISPLAY_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
+    st7735_spi_init(&display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, DISPLAY_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
 
     // st7735_init(&st7735, 80, 160, 
     //     DISPLAY1_ROTATION_90, spi, dc, rst, blk);
 
     // st7735_set_backlight(&st7735, 1.0);
 
-    display.set_backlight(&display, 1.0);
+    display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
     // display.set_rotation(&display, DISPLAY1_ROTATION_90);
     
     // display = &st7735.base;
@@ -215,14 +215,14 @@ static void __init_st7789v2(uint8_t disp_num) {
         config.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
         config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
         config.bus_params.pins[DBUS_PINS_SPI4_CS] = cs;
-        st7789v2 = st7789v2_create(&display, dc, rst, blk, &config);
+        st7789v2 = st7789v2_create(&display_test_mod.display, dc, rst, blk, &config);
     } else {
         __init_spi(disp_num);
-        st7789v2_spi_init(&display, &spi_slave[disp_num], dc, rst, blk, 
+        st7789v2_spi_init(&display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
             &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_270, .resolution = &(size2_t){.width = 170, .height = 320}));
     }
     
-    display.set_backlight(&display, 1.0);
+    display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
 }
 
 // 2.42" 128x64 MONO(white) SPI4 waveshare oled
@@ -233,7 +233,7 @@ static void __init_ssd1309(uint8_t disp_num) {
 
     display_config_t params = DISPLAY_CONFIG(.resolution = &(size2_t){.width = 128, .height = 64});
 
-    display_init_spi4(&display, &display_driver_ssd1309, &spi_slave[disp_num], dc, rst, &params);
+    display_init_spi4(&display_test_mod.display, &display_driver_ssd1309, &spi_slave[disp_num], dc, rst, &params);
 }
 
 // 0.96" 128x64 MONO(yellow/cyan) I2C waveshare oled
@@ -241,7 +241,7 @@ static void __init_ssd1306(uint8_t disp_num) {
     __init_i2c(disp_num);
     i2c_dev_init(&ssd1306_i2c, i2c, 0x3CU, I2C_MODE_SLAVE, I2C_FLAG_NONE);
 
-    display_init_i2c(&display, &display_driver_ssd1306, &ssd1306_i2c, NULL, NULL);
+    display_init_i2c(&display_test_mod.display, &display_driver_ssd1306, &ssd1306_i2c, NULL, NULL);
 }
 
 // 1.5" 128x128 RGB SPI4 waveshare OLED
@@ -257,11 +257,7 @@ static void __init_ssd1351(uint8_t disp_num) {
 
     io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
     io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
-    display_init_spi4(&display, &display_driver_ssd1351, &spi_slave[disp_num], dc, rst, NULL);
-}
-
-static void __test_btn1_pressed(event_t *event, void *sender, void *args, void *state) {
-    display_reinit(&display, NULL);
+    display_init_spi4(&display_test_mod.display, &display_driver_ssd1351, &spi_slave[disp_num], dc, rst, NULL);
 }
 
 code_t display_test_init() {
@@ -273,23 +269,19 @@ code_t display_test_init() {
     
     __init_comm();
 
-    mod.theme = GUI_COLOR_THEME_DEFAULT();
+    display_test_mod.theme = GUI_COLOR_THEME_DEFAULT();
     
 #if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
-    nuklear_init(&mod.nuke, &canvas);
-    mod.iface = &mod.nuke.base.base;
+    nuklear_init(&display_test_mod.nuke, &canvas, NULL);
+    display_test_mod.iface = &display_test_mod.nuke.base.base;
 #elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
-    mod.iface = &mod.elements.base.base;
+display_test_mod.iface = &display_test_mod.elements.base.base;
 #endif
 
-    gui_engine_init(&mod.gui, mod.iface, &canvas, NULL);
+    gui_engine_init(&display_test_mod.gui, display_test_mod.iface, &canvas, NULL);
 
     ctrl_mgr_init(sys.board, NULL);
 
-    if (__test_btn1) {
-        btn_init(&btn1, board_claim_pin(sys.board, 8, PIN_NUM_SCHEME_GPIO), &BTN_CTRL_CONFIG(.active_high = {true, true}, .debounce = { .prec = TIME_PREC_MS, .base = 50 }));
-        event_subscribe(&btn1.on_pressed, __test_btn1_pressed, &btn1);
-    }
 
     if (__test_ssd1351) {
         __init_ssd1351(disp_num++);
@@ -303,22 +295,22 @@ code_t display_test_init() {
         __init_ssd1309(disp_num++);
     }
 
-    if (color_mode_bitdepth(display.surface.color_mode) == 1) {
-        __fill_color = COLOR16(0x0000);
+    if (color_mode_bitdepth(display_test_mod.display.surface.color_mode) == 1) {
+        fill_color = COLOR16(0x0000);
     } else {
-        __fill_color = COLOR16(0xffff);
+        fill_color = COLOR16(0xffff);
     }
 
-    canvas_init(&canvas, &display.surface, &ascii_font);
+    canvas_init(&canvas, &display_test_mod.display.surface, &ascii_font);
     canvas_set_text_wrap(&canvas, TEXT_WRAP_CHAR);
 
     if (__use_frame_buf) {
         frame_buf_config_t fb_config = FRAME_BUF_CONFIG();
         fb_config.use_dma = __use_dma;
         fb_config.auto_update_dma = __dma_auto_update;
-        fb_config.display = &display;
+        fb_config.display = &display_test_mod.display;
 
-        display.init_frame_buf(&display, &frame_buf, &fb_config);
+        display_test_mod.display.init_frame_buf(&display_test_mod.display, &frame_buf, &fb_config);
         canvas_set_surface(&canvas, &frame_buf.surface);
         
         if (__use_dma) {
@@ -352,8 +344,15 @@ code_t display_test_start() {
 
     if (__use_dma && __dma_auto_update) {
         // kick off the first update
-        frame_buf_write_to_display(&frame_buf, &display);
+        frame_buf_write_to_display(&frame_buf, &display_test_mod.display);
     }
+
+#if OS_CAPS(CORE_PERF)
+    if (__use_perf_counters) {
+        perf_counters_set_auto_print(time_convert(5, TIME_PREC_S, TIME_PREC_TICKS));
+        perf_counters_set_enabled(true);
+    }
+#endif
 
     return CODE_SUCCESS;
 }
@@ -369,7 +368,7 @@ code_t display_test_get_streams(stream_t **send, stream_t **recv) {
 static void __frame_buf_write() {
     if (__use_frame_buf && (!__use_dma || (__use_dma && !__dma_auto_update))) {
         __frame_buf_ready = false;
-        code_t result = frame_buf_write_to_display(&frame_buf, &display);
+        code_t result = frame_buf_write_to_display(&frame_buf, &display_test_mod.display);
     }
 
     if (!__use_dma) {
@@ -403,114 +402,13 @@ static void __test_text() {
 
     char *word = words[iword];
     
-    canvas_fill(&canvas, __fill_color);
+    canvas_fill(&canvas, fill_color);
     canvas_draw_text(&canvas, 10, 10, word, GRAYSCALE(255), NULL, &ascii_font, 1, NULL);
     canvas_draw_text(&canvas, 10, 40, word, GRAYSCALE(255), NULL, &mono_oblique_12pt_7b_font, 1, NULL);
 }
 
-static uint16_t __ishapes;
-
-static void __test_shapes() {
-    canvas_fill(&canvas, COLOR16(0x0000));
-
-    // pt1_t x = rand_len(0, 100);
-    // pt1_t y = rand_len(0, 100);
-    dim_t w = rand_len(2, 30);
-    dim_t h = rand_len(2, 30);
-    // color_t c = color16(randu16());
-
-    dim_t sw = rect2_width(&canvas.surface->rect);
-    pt1_t mx = sw / 2;
-    dim_t sh = rect2_height(&canvas.surface->rect);
-    pt1_t my = sh / 2;
-    
-    // rect red - top left moving right
-    w = 20;
-    h = 12;
-    canvas_fill_rect(&canvas, 
-        0 + __ishapes, 
-        0, 
-        w, h, RGB(255, 0, 0));
-
-    // rect blue - top right moving down/left
-    w = 10;
-    h = 30;
-    canvas_fill_rect(&canvas, 
-        sw - w - __ishapes, 
-        0 + __ishapes, 
-        w, h, RGB(0, 255, 0));
-
-    // circle - bottom left moving right
-    dim_t r = 10;
-    canvas_fill_circle(&canvas, 
-        0 + (r / 2) + __ishapes, 
-        sh - (r / 2), 
-        r, RGB(0, 255, 0));
-    
-    // triangle - center moving left
-    w = 20;
-    h = 40;
-    canvas_fill_triangle(&canvas, 
-        mx - __ishapes, my - (h / 2), 
-        mx - (w / 2) - __ishapes, my + (h / 2), 
-        mx + (w / 2) - __ishapes, my + (h / 2), 
-        RGB(255, 0, 255));
-    canvas_draw_triangle(&canvas, 
-        mx, my - (h / 2), 
-        mx - (w / 2), my + (h / 2), 
-        mx + (w / 2), my + (h / 2), 
-        RGB(255, 0, 255), 3);
-
-    // round_rect - bottom right moving up/left
-    canvas_fill_round_rect(&canvas, sw - 40 - __ishapes,   
-        sh - 40 - __ishapes, 
-        40, 40, 8, RGB(0, 255, 255));
-
-    // canvas_draw_rect(&canvas, sw - 40 - __ishapes,   
-    //     sh - 40 - __ishapes, 
-    //     40, 40, RGB(255, 0, 0));
-
-    if (__ishapes > rect2_height(&canvas.surface->rect)) {
-        __ishapes = 0;
-    }
-
-    __ishapes++;
-}
-
-static void __test_rotation() {
-    if (!display.can_rotate(&display)) {
-        error(CODE_UNSUPPORTED, "display driver %s does not support rotation", debug_name_get(display.driver));
-        return;
-    }
-
-    canvas_fill(&canvas, __fill_color);
-
-    color_t colors[4] = {
-        RGB(255, 0, 0), // red
-        RGB(0, 255, 0), // green
-        RGB(0, 0, 255), // blue
-        RGB(255, 0, 255) // purple?
-    };
-    int r = 0;
-    color_t color;
-
-    for (int r = 0; r < 4; r++) {
-        debug("rotation %d", r);
-        color = colors[r];
-        display.set_rotation(&display, r);
-        // st7735_set_rotation(&st7735, r);
-        
-        for (int y = 0; y < rect2_height(&display.surface.rect); y++) {
-            for (int x = 0; x < rect2_width(&display.surface.rect); x++) {
-                canvas_draw_px(&canvas, x, y, color);
-                sleep_us(100);
-            }
-        }
-    }
-}
-
 static void __test_backlight() {
-    if (__test_backlight && display.can_set_backlight(&display)) {
+    if (__test_backlight && display_test_mod.display.can_set_backlight(&display_test_mod.display)) {
         backlight += backlight_dir;
 
         if (backlight <= 0) {
@@ -521,7 +419,7 @@ static void __test_backlight() {
             backlight_dir *= -1;
         }
 
-        display.set_backlight(&display, backlight);
+        display_test_mod.display.set_backlight(&display_test_mod.display, backlight);
     }
 }
 
@@ -531,18 +429,15 @@ static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, v
 }
 
 static void __run_tests() {
-    if (__test_gui) {
+    if (__test_shapes) {
+        PROF_FUNC(shape_test_update, PROF_GROUP);
+        PROF_FUNC(__frame_buf_write, PROF_GROUP);
+    } else if (__test_gui) {
         gui_test_update();
     } else if (__test_fonts) {
         font_test_update();        
     } else {
-        // __test_fill_color();
-        __test_shapes();
-        // __test_text();
-        // __test_backlight();
-
-        // gui_test_update();
-        __frame_buf_write();
+        error(CODE_INVALID_ACTION, "no test selected");
     }
 }
 
@@ -556,10 +451,6 @@ code_t display_test_update() {
     frame_count++;
 
     ctrl_mgr_update();
-
-    // if (btn1.is_held && !btn1.was_held) {
-    //     __test_btn1_pressed(&btn1.on_pressed, &btn1, NULL, NULL);
-    // }
 
     if (__test_gui) {
         prop_set_value(frame_count_prop, &frame_count, 1);

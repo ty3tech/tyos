@@ -76,6 +76,15 @@ code_t module_register(module_reg_t reg) {
     // add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
 }
 
+void module_register_handler(void *args) {
+    if (args == NULL) {
+        error(CODE_INVALID_ARGS, "module_register_handler: args is NULL");
+        return;
+    }
+
+    module_register(*(module_reg_t *)args);
+}
+
 static void __load_module(void *value, index_t i, void *args) {
     sys_t *sys = args;
     module_reg_t *reg = (module_reg_t *)value;

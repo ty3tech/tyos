@@ -89,7 +89,9 @@ font_t mono_oblique_12pt_sub_font = {
 // Approx. 527 bytes
 
 
-STARTUP_TASK(font_register, SET_PRIORITY(PRIORITY_MIN, 0), &mono_oblique_12pt_sub_font);
+
+
+STARTUP_TASK(font_register_handler, SET_PRIORITY(PRIORITY_MIN, 0), (ptr_t)&mono_oblique_12pt_sub_font);
 
 
 #endif

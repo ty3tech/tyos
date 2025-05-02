@@ -359,7 +359,9 @@ typedef char *debug_name_ref_t;
 #define TASK_PRIORITY_MIN 255
 #define TASK_PRIORITY_DEFAULT 128
 
-extern void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args);
+typedef void(*startup_task_handler_t)(void *args);
+
+extern void add_startup_task(startup_task_handler_t task_handler, priority_t priority, char *name, void *args);
 
 #define STARTUP_TASK(_task, _pri, _args) \
 __attribute__((constructor)) \

@@ -917,6 +917,9 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
     }
 
     self->font = params->font;
+    if (self->font == NULL) {
+        self->font = font_get_default();
+    }
     self->font_size = 1;
     self->text_color = params->text_color;
 

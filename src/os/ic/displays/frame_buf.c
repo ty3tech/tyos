@@ -613,12 +613,16 @@ code_t frame_buf_update(frame_buf_t *self) {
 code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(display != NULL, CODE_NULL_REF);
+    code_t result = __frame_buf_lock(self);
+
     
-    if_not_try(__frame_buf_lock(self)) {
+    if (result == CODE_RESOURCE_UNAVAILABLE) {
         // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
         // begin another write to the display
         self->is_write_pending = true;
-        return _os_code;
+        return CODE_IN_PROGRESS;
+    } else if (FAILURE) {
+        return error(result, "frame_buf_write_to_display: unable to lock frame buffer");
     }
     
     self->is_write_pending = false;
@@ -632,7 +636,7 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
         }
     }
 
-    code_t result = display->set_addr_win(display, 
+    result = display->set_addr_win(display, 
         self->surface.rect.tl.x, 
         self->surface.rect.tl.y, 
         rect2_width(&self->surface.rect), 

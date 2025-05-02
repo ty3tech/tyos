@@ -76,6 +76,12 @@ static stream_t __def_log_stream;
 static queue_t __def_log_queue;
 #endif
 
+#if OS_CAPS(CORE_ATOMIC)
+#define LOG_CONFIG_MUTEX_ARGS , .mutex_type = LOG_MUTEX_GLOBAL, 
+#else
+#define LOG_CONFIG_MUTEX_ARGS
+#endif
+
 #define LOG_DEF_CONFIG \
     ((log_config_t){ \
         .threshold = DEF_LOG_SEVERITY, \
@@ -85,8 +91,8 @@ static queue_t __def_log_queue;
         .print_tag = true, \
         .indent = 0, \
         .log_counter = 0, \
-        .mutex_type = LOG_MUTEX_GLOBAL, \
         .prefix = NULL \
+        LOG_CONFIG_MUTEX_ARGS \
     })
 
 static hal_log_writer_t __def_log = { 

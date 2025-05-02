@@ -33,6 +33,7 @@ typedef enum {
 } dma_periph_type_t;
 
 typedef enum {
+    DMA_CH_STATUS_UNINITIALIZED,
     DMA_CH_STATUS_INACTIVE,
     DMA_CH_STATUS_IDLE,
     DMA_CH_STATUS_BUSY,

@@ -252,9 +252,18 @@ code_t os_exec_timed_funcs(frame_t frame) {
         return __error(CODE_INVALID_STATE, "timed function %u is already executing", __exec_func->id);
     }
 
+    bool auto_sort_revert = __timed_funcs.auto_sort;
+    
     if (__timed_funcs.count == 0) {
         return CODE_SUCCESS;
-    } else if (!__timed_funcs.auto_sort) {
+    } else if (__timed_funcs.auto_sort) {
+        // if the list is set to auto-sort, we need to disable it while we process
+        // otherwise, we could end up with a circular list. the process routine expects items
+        // that are re-registered to be at the end of the list, and if we auto-sort
+        // they could end up anywhere
+        warn("os_exec_timed_funcs: timed_funcs list is set to auto-sort, this can cause problems. disabling while processing...");
+        __timed_funcs.auto_sort = false;
+    } else {
         if_not_try(sortlist_sort(&__timed_funcs)) {
             return __error(CODE_INVALID_STATE, "failed to sort timed functions");
         }
@@ -263,6 +272,7 @@ code_t os_exec_timed_funcs(frame_t frame) {
     code_t result = CODE_SUCCESS;
     timed_func_t *prev = NULL;
     timed_func_t *tf = sortlist_peek_head(&__timed_funcs);
+    timed_func_t *tail = sortlist_peek_tail(&__timed_funcs);
 
     if (tf == NULL) {
         return __error(CODE_NULL_REF, "timed_funcs head is NULL but count is %u", __timed_funcs.count);
@@ -292,7 +302,7 @@ code_t os_exec_timed_funcs(frame_t frame) {
             continue;
         }
 
-        __verbose("executing timed_func: %u", tf->id);
+        // __verbose("executing timed_func: %u", tf->id);
         
         callback(tf);
 
@@ -344,7 +354,14 @@ code_t os_exec_timed_funcs(frame_t frame) {
         if (prev->repeat_type == TIMED_REPEAT_NONE) {
             __timed_func_dispose(prev);
         } else {
+            // TODO: need to be careful here, if the timed func is placed back in the list, 
+            // it could end up being ready and triggered again creating an infinite loop possibility
             os_rereg_timed_func(prev->id, prev);
+        }
+
+        if (prev == tail) {
+            // if we are at the end of the list that we started with, break out before we start repeating
+            break;
         }
     }
 
@@ -353,6 +370,7 @@ code_t os_exec_timed_funcs(frame_t frame) {
     }
 
     __exec_func = NULL;
+    __timed_funcs.auto_sort = auto_sort_revert;
 
     return result;
 }

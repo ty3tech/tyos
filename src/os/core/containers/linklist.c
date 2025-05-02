@@ -5,9 +5,9 @@
 
 #define LINKED_ITEM_SIZE sizeof(linked_item_t)
 #define MIN_LINKLIST_CAPACITY 4
-#define VALIDATE_BEFORE 1
-#define VALIDATE_AFTER 1
-#define LINKLIST_LOG_COUNT 1
+#define VALIDATE_BEFORE 0
+#define VALIDATE_AFTER 0
+#define LINKLIST_LOG_COUNT 0
 
 static code_t __validate_list_state(linklist_t *self, int retry_count, bool list_in_transition);
 static bool __is_item_empty(linklist_t *self, linked_item_t *item);

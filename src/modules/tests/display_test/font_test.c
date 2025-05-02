@@ -159,16 +159,16 @@ void font_test_init() {
     current_font_size = MIN_FONT_SIZE;
     current_font_max_size = MAX_FONT_SIZE;
     
-    nuklear_scene_init(&__font_scene, &mod.nuke, "font_test", &mod.theme,
+    nuklear_scene_init(&__font_scene, &display_test_mod.nuke, "font_test", &display_test_mod.theme,
         __font_test_draw, __font_test_update, NULL, NULL, NULL);
-    gui_engine_set_scene(&mod.gui, &__font_scene.base.base);
+    gui_engine_set_scene(&display_test_mod.gui, &__font_scene.base.base);
 
     __font_test_rotate_font();
 }
 
 void font_test_update() {
-    gui_engine_update(&mod.gui);
-    gui_engine_draw(&mod.gui);
+    gui_engine_update(&display_test_mod.gui);
+    gui_engine_draw(&display_test_mod.gui);
 }
 
 #elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED

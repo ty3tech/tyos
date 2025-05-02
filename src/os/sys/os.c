@@ -3,7 +3,7 @@
 #include "t3/core/log.h"
 #include "t3/core/time.h"
 #include "t3/sys/os.h"
-#include "t3/sys/perf.h"
+#include "t3/perf.h"
 #include "t3/io/cpu.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/thread.h"
@@ -15,6 +15,9 @@
 
 
 #if OS_CAPS(SYS_MAIN)
+
+
+#define PROF_GROUP OS_MAIN
 
 
 struct __sys sys;
@@ -54,7 +57,7 @@ ticks_t get_ticks() {
 #endif
 
 static void __os_begin_frame() {
-    PROF_FUNC_BEGIN(os_begin_frame);
+    PROF_BEGIN(os_begin_frame, PROF_GROUP);
 
     // TODO: decide if log indentation is still a useful feature and if it should be
     // allowed on the global scope like this?
@@ -69,7 +72,7 @@ static void __os_begin_frame() {
     os_exec_timed_funcs(sys.clk.cur_frame);
     __process_queued_events();
 
-    PROF_FUNC_END();
+    PROF_END();
 }
 
 static void __os_end_frame() {
@@ -126,14 +129,14 @@ static void __os_update() {
             port_switch_context();
         }
 #endif
-        PROF_FUNC(__os_begin_frame);
+        PROF_FUNC(__os_begin_frame, PROF_GROUP);
 #if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
 #endif  
 
-        PROF_FUNC(hal_sys_update);
-        PROF_FUNC(update_loaded_modules);
-        PROF_FUNC(__os_end_frame);
+        PROF_FUNC(hal_sys_update, PROF_GROUP);
+        PROF_FUNC(update_loaded_modules, PROF_GROUP);
+        PROF_FUNC(__os_end_frame, PROF_GROUP);
     }
 }
 
@@ -163,7 +166,7 @@ static code_t __os_hal_init() {
 
 
 typedef struct {
-    void (*task)(void *args);
+    startup_task_handler_t task_handler;
     priority_t priority;
     char *name;
     void *args;
@@ -181,7 +184,7 @@ static int __startup_task_compare(datatype_comparison_t *comparison) {
 }
 
 // TODO: add a dependencies argument? or allow vargs to be dependencies?
-void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
+void add_startup_task(startup_task_handler_t task_handler, priority_t priority, char *name, void *args) {
     if (__startup_tasks == NULL) {
         __os_hal_init();
 
@@ -195,7 +198,8 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
         list_cfg.item_type.datatype = DATATYPE_OBJECT;
         list_cfg.item_type.size_hint = sizeof(startup_task_t);
         list_cfg.auto_sort = false;
-        list_cfg.allow_duplicates = false;
+        // allow_duplicates is true because some startup tasks may be added multiple times with different args
+        list_cfg.allow_duplicates = true;
         list_cfg.compare = __startup_task_compare;
 
         log_config_t log_cfg = LOG_CONFIG();
@@ -215,7 +219,7 @@ void add_startup_task(void(*task)(void *args), priority_t priority, char *name, 
         return;
     }
 
-    task_entry->task = task;
+    task_entry->task_handler = task_handler;
     task_entry->priority = priority;
     task_entry->name = name;
     task_entry->args = args;
@@ -244,13 +248,13 @@ static void __run_startup_tasks() {
             if (task == NULL) {
                 error(CODE_NULL_REF, "startup task is null");
                 continue;
-            } else if (task->task == NULL) {
+            } else if (task->task_handler == NULL) {
                 error(CODE_NULL_REF, "startup task delegate is null");
                 continue;
             }
             debug("executing startup task %i '%s' addr %p with priority %d", 
-                __startup_task_count, task->name, task->task, task->priority);
-            task->task(task->args);
+                __startup_task_count, task->name, task->task_handler, task->priority);
+            task->task_handler(task->args);
             __startup_tasks->base.base.mem->free(task);
             __startup_task_count--;
             i++;

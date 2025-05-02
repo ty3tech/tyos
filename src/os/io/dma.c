@@ -122,7 +122,10 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
     return CODE_SUCCESS;
 }
 
-void dma_ch_reset(dma_channel_t *self) {
+static code_t __dma_ch_reset(dma_channel_t *self) {
+    validate(self != NULL);
+    validate(self->status != DMA_CH_STATUS_BUSY);
+
     self->channel = INVALID_INST_NUM;
 
     __dma_periph_reset(&self->src);
@@ -143,7 +146,7 @@ WEAK code_t hal_dma_ch_init(dma_channel_t *self) {
 }
 
 code_t dma_ch_init(dma_channel_t *self) {
-    dma_ch_reset(self);
+    __dma_ch_reset(self);
     event_init(&self->on_finished);
     return hal_dma_ch_init(self);
 }
@@ -194,8 +197,7 @@ code_t dma_ch_deactivate(dma_channel_t *self) {
         hal_dma_ch_stop(self);
     }
     dma_ch_release_claim(self);
-    dma_ch_reset(self);
-    return CODE_SUCCESS;
+    return __dma_ch_reset(self);
 }
 
 code_t dma_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {
@@ -206,7 +208,23 @@ code_t dma_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {
     return __get_dma_periph(self->ctrl->board, &self->src, id);
 }
 
+static code_t __verify_dma_ch_available(dma_channel_t *self) {
+    if (self->channel == INVALID_INST_NUM || self->status <= DMA_CH_STATUS_INACTIVE) {
+        return error(CODE_INVALID_STATE, "dma_ch%u is not initialized or activated", self->channel);
+    }
+    if (dma_ch_busy(self)) {
+        return error(CODE_RESOURCE_UNAVAILABLE, "dma_ch%u is already busy", self->channel);
+    }
+    if (self->status != DMA_CH_STATUS_IDLE) {
+        error(CODE_INVALID_STATE, "dma_ch%u->status is not idle (status=%d) but the HAL reports it is not busy.", self->channel);
+        self->status = DMA_CH_STATUS_IDLE;
+    }
+    return CODE_SUCCESS;
+}
+
 code_t dma_ch_start(dma_channel_t *self) {
+    try_fail(__verify_dma_ch_available(self));
+
     code_t result = hal_dma_ch_start(self);
 
     if (!FAILURE) {
@@ -233,6 +251,8 @@ static void __dma_irq_handler(event_t *event, void *sender, void *args, void *st
 }
 
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
+    try_fail(__verify_dma_ch_available(self));
+
     if (enabled && self->irq != NULL) {
         // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
         return error(CODE_ALREADY_INITIALIZED, "dma_ch%u irq_inst%u is already initialized", self->channel, self->irq->inst_num);
