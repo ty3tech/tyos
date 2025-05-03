@@ -60,13 +60,13 @@ else if (n == 1) spi1_inst = inst
 (n == 0 ? 5 : \
 (n == 1 ? 13 : -1))
 
-serial_config_t __spi_default_config = {
+serial_config_t __spi_default_config = SERIAL_CONFIG(
     .baudrate = SPI_DEF_BAUDRATE,
     .bitorder = BIT_ORDER_MSB,
     .data_bits = SERIAL_DATABITS_8,
     .phase = SPI_PHASE_0,
     .polarity = SPI_POLARITY_0,
-};
+);
 
 
 static bool __wait_for_tx(spi_bus_t *self, stream_t *stream) {
@@ -161,6 +161,18 @@ len_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
     spi_bus_t *self = (spi_bus_t*)stream->impl;
     spi_inst_t *inst = self->impl;
     len_t max_size = 0;
+    len_t chunk_size = SERIAL_DEF_CHUNK_SIZE;
+    spi_device_t *target = self->target;
+
+    if (target != NULL) {
+        if (target->mode == SPI_MODE_SLAVE) {
+            chunk_size = target->slave->config.read_chunk_size;
+        }
+    }
+
+    if (chunk_size == 0) {
+        chunk_size = size;
+    }
 
     if (pdata == NULL) {
         pdata = ((bytes_t*)stream->input)->buf;
@@ -168,13 +180,27 @@ len_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
     }
 
     len_t read = 0;
+    len_t remain = size;
 
     while (read < size && (spi_is_readable(inst) || __wait_for_rx(self, stream))) {
         if (max_size > 0 && read >= max_size) {
             error(CODE_OVERFLOW, "spi read overflow");
         }
-        read += spi_read_blocking(inst, 0, pdata + read, 1);
+
+        if (remain < chunk_size) {
+            chunk_size = remain;
+        }
+        
+        len_t n = spi_read_blocking(inst, 0, pdata + read, chunk_size);
+
+        if (n == 0) {
+            return CODE_TIMEOUT;
+        }
+        
+        read += n;
+        remain -= n;
     }
+
     if (read < size) {
         error(CODE_TIMEOUT, "spi read timeout");
     }
@@ -182,10 +208,21 @@ len_t __spi_stream_read(stream_t *stream, void *pdata, len_t size) {
     return read;
 }
 
+// TODO: can these spi_stream functions be moved out of hal into the io lib?
+// only hal call should be the actual write, not the stream specifics
+// that way this logic can be shared with other ports
 code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
     spi_bus_t *self = (spi_bus_t*)stream->impl;
     spi_inst_t *inst = self->impl;
     len_t max_size = 0;
+    len_t chunk_size = SERIAL_DEF_CHUNK_SIZE;
+    spi_device_t *target = self->target;
+
+    if (target != NULL) {
+        if (target->mode == SPI_MODE_SLAVE) {
+            chunk_size = target->slave->config.write_chunk_size;
+        }
+    }
 
     if (pdata == NULL) {
         pdata = ((bytes_t*)stream->input)->buf;
@@ -193,18 +230,36 @@ code_t __spi_stream_write(stream_t *stream, void *pdata, len_t size) {
     }
 
     len_t written = 0;
+    len_t remain = size;
+
+    if (chunk_size == 0) {
+        chunk_size = remain;
+    }
 
     // TODO: write available data in chunks instead of one by one?
     while (written < size && (spi_is_writable(inst) || __wait_for_tx(self, stream))) {
         if (max_size > 0 && written >= max_size) {
             return CODE_OVERFLOW;
         }
-        written += spi_write_blocking(inst, pdata + written, 1);
+
+        if (remain < chunk_size) {
+            chunk_size = remain;
+        }
+
+        len_t n = spi_write_blocking(inst, pdata + written, chunk_size);
+
+        if (n == 0) {
+            return CODE_TIMEOUT;
+        }
+        
+        written += n;
+        remain -= n;
     }
 
     if (written < size) {
         return CODE_TIMEOUT;
     }
+
     return CODE_SUCCESS;
 }
 
@@ -390,11 +445,11 @@ code_t hal_spi_activate(spi_bus_t *self) {
         io_pin_t *pins[3] = { self->mosi, self->miso, self->sck };
         for (int i = 0; i < 3; i++) {
             if (pins[i] == NULL) {
-                warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
+                warn("spi%u does not have a valid pin (%s)", self->inst_num, (i == 0 ? "MOSI" : (i == 1 ? "MISO" : "SCK")));
             } else {
                 if (!board_try_claim_pin(self->board, pins[i]->pin_num, PIN_SCHEME, NULL)) {
                     // TODO: should this fail the activation?
-                    error(CODE_CLAIM_FAIL, "spi%u failed to claim pin%u (index %u)", self->inst_num, pins[i]->pin_num, i);
+                    error(CODE_CLAIM_FAIL, "spi%u failed to claim pin%u (%s)", self->inst_num, pins[i]->pin_num, (i == 0 ? "MOSI" : (i == 1 ? "MISO" : "SCK")));
                 }
             }
         }
@@ -457,12 +512,12 @@ code_t hal_spi_default_pins(spi_bus_t *self) {
         io_pin_t *pins[3] = { self->mosi, self->miso, self->sck };
         for (int i = 0; i < 3; i++) {
             if (pins[i] == NULL) {
-                warn("spi%u does not have a valid pin (index %u)", self->inst_num, i);
+                warn("spi%u does not have a valid pin (%s)", self->inst_num, (i == 0 ? "MOSI" : (i == 1 ? "MISO" : "SCK")));
             } else {
                 code_t claim_result = board_try_claim_pin(self->board, pins[i]->pin_num, PIN_SCHEME, NULL);
 
                 if (claim_result != CODE_SUCCESS) {
-                    result = error(claim_result, "spi%u failed to claim pin%u (index %u)", self->inst_num, pins[i]->pin_num, i);
+                    result = error(claim_result, "spi%u failed to claim pin%u (%s)", self->inst_num, pins[i]->pin_num, (i == 0 ? "MOSI" : (i == 1 ? "MISO" : "SCK")));
                 }
             }
         }

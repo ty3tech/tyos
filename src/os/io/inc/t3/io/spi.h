@@ -39,6 +39,8 @@ int spi_bus_read_write(spi_bus_t *self, uint8_t *read_buf, uint8_t *write_buf, s
 int spi_bus_write(spi_bus_t *self, uint8_t *buf, size_t len);
 code_t spi_bus_configure(spi_bus_t *self, serial_config_t *config);
 void spi_bus_dispose(spi_bus_t *self);
+code_t spi_bus_set_target(spi_bus_t *self, spi_device_t *target);
+code_t spi_bus_clear_target(spi_bus_t *self);
 
 
 /********* SPI_MASTER *********/
@@ -60,6 +62,8 @@ code_t spi_bus_get_slave(spi_bus_t *self, inst_num_t slave_inst, spi_slave_t **s
 code_t spi_bus_remove_slave(spi_bus_t *self, spi_slave_t *slave);
 int spi_slave_write(spi_slave_t *self, uint8_t *buf, size_t len);
 int spi_slave_read_write(spi_slave_t *self, uint8_t *read_buf, uint8_t *write_buf, size_t len);
+code_t spi_slave_select(spi_slave_t *self, bool selected);
+bool spi_slave_is_selected(spi_slave_t *self);
 void spi_slave_dispose(spi_slave_t *self);
 
 /********* SPI_SERIAL_INTERFACE *********/

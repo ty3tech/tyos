@@ -12,11 +12,13 @@
 
 /********* SPI_CONFIG *********/
 WEAK void hal_spi_default_config(serial_config_t *config) {
-    config->baudrate = SPI_DEF_BAUDRATE;
-    config->bitorder = BIT_ORDER_MSB;
-    config->data_bits = SERIAL_DATABITS_8;
-    config->phase = SPI_PHASE_0;
-    config->polarity = SPI_POLARITY_0;
+    *config = SERIAL_CONFIG(
+        .baudrate = SPI_DEF_BAUDRATE,
+        .bitorder = BIT_ORDER_MSB,
+        .data_bits = SERIAL_DATABITS_8,
+        .phase = SPI_PHASE_0,
+        .polarity = SPI_POLARITY_0
+    );
 }
 
 void spi_default_config(serial_config_t *config) {
@@ -67,6 +69,7 @@ static void __spi_reset(spi_bus_t *self) {
 code_t spi_bus_init(spi_bus_t *self, inst_num_t inst_num) {
     __spi_reset(self);
     self->inst_num = inst_num;
+    self->target = NULL;
 
     spi_device_init(&self->local_device, self);
     self->master.bus = self;
@@ -93,6 +96,45 @@ code_t __spi_bus_activate(spi_bus_t *self, io_pin_t *sck, io_pin_t *mosi, io_pin
 code_t spi_bus_activate_default(spi_bus_t *self) {
     try_fail(hal_spi_default_pins(self));
     try_fail(hal_spi_activate(self));
+    return CODE_SUCCESS;
+}
+
+code_t spi_bus_clear_target(spi_bus_t *self) {
+    if (self->target == NULL) {
+        return error(CODE_INVALID_STATE, "spi_bus%d has no target", self->inst_num);
+    }
+
+    if (self->target->mode == SPI_MODE_SLAVE) {
+        spi_slave_select(self->target->slave, false);
+    }
+
+    self->target = NULL;
+
+    return CODE_SUCCESS;
+}
+
+code_t spi_bus_set_target(spi_bus_t *self, spi_device_t *target) {
+    if (self->target == target) {
+        return CODE_NO_CHANGE;
+    } else if (self->target != NULL) {
+        if (target == NULL) {
+            warn("to clear the spi_bus target, call spi_bus_clear_target instead of spi_bus_set_target");
+            return spi_bus_clear_target(self);
+        } else {
+            // warn("spi bus already has a target, to change targets first call spi_bus_clear_target");
+            try_fail(spi_bus_clear_target(self));
+        }
+    }
+
+    // TODO: any additional validation? can an spi_bus target itself? etc.?
+
+    if (self->target->mode == SPI_MODE_SLAVE) {
+        try_fail(spi_bus_configure(self, &self->target->slave->config));
+        try_fail(spi_slave_select(self->target->slave, true));
+    }
+
+    self->target = target;
+
     return CODE_SUCCESS;
 }
 
@@ -251,6 +293,28 @@ code_t spi_bus_get_slave(spi_bus_t *self, inst_num_t slave_inst, spi_slave_t **s
     }
 
     *slave = arraylist_get(&self->slaves, slave_inst);
+    return CODE_SUCCESS;
+}
+
+bool spi_slave_is_selected(spi_slave_t *self) {
+    if (self->cs != NULL) {
+        return self->cs->is_active.get(self->cs);
+    } else {
+        error(CODE_INVALID_STATE, "spi_slave_is_selected: spi_slave%d cs pin is NULL", self->inst_num);
+        return false;
+    }
+}
+
+code_t spi_slave_select(spi_slave_t *self, bool selected) {
+    if (self->cs != NULL) {
+        bool is_selected = spi_slave_is_selected(self);
+        if (is_selected == selected) {
+            return CODE_NO_CHANGE;
+        }
+        io_pin_set_active(self->cs, selected);
+    } else {
+        return error(CODE_INVALID_STATE, "spi_slave_select: spi_slave%d cs pin is NULL", self->inst_num);
+    }
     return CODE_SUCCESS;
 }
 

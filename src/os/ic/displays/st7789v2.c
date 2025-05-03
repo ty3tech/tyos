@@ -190,7 +190,17 @@ static code_t __st7789v2_set_rotation(st7789v2_t *self, display_rotation_t r, bo
 }
 
 static code_t __st7789v2_set_color_mode(display_t *display, color_mode_t color_mode) {
+    validate(display != NULL);
+
+    if (display->surface.color_mode == color_mode) {
+        return CODE_SUCCESS;
+    }
+    
+    validate(display->surface.color_mode != COLOR_MODE_UNDEFINED);
+    validate(display->impl != NULL);
+    
     st7789v2_t *self = display->impl;
+    
     display->surface.color_mode = color_mode;
     if (display->surface.color_mode >= COLOR_MODE_BGR444 && display->surface.color_mode <= COLOR_MODE_ABGR8888) {
         self->madctl.bgr = true;

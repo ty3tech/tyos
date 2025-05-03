@@ -302,7 +302,7 @@ code_t os_exec_timed_funcs(frame_t frame) {
             continue;
         }
 
-        // __verbose("executing timed_func: %u", tf->id);
+        __verbose("executing timed_func: %u", tf->id);
         
         callback(tf);
 

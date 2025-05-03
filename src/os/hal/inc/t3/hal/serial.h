@@ -2,6 +2,11 @@
 
 #include "t3/hal/io.h"
 
+
+#define SERIAL_DEF_CHUNK_SIZE 0
+#define SERIAL_DEF_TIMEOUT_MS 2000
+#define SERIAL_DEF_BAUDRATE 115200
+
 typedef uint32_t baudrate_t;
 
 typedef enum {
@@ -47,8 +52,22 @@ typedef struct {
     serial_polarity_t polarity;
     bit_order_t bitorder;
     byte_order_t byteorder;
+    // 0 = no limit
+    len_t write_chunk_size;
+    // 0 = no limit
+    len_t read_chunk_size;
 } serial_config_t;
 
+#define SERIAL_CONFIG_DEFAULT \
+    .baudrate = SERIAL_DEF_BAUDRATE, \
+    .data_bits = SERIAL_DATABITS_8, \
+    .phase = SPI_PHASE_0, \
+    .polarity = SPI_POLARITY_0, \
+    .bitorder = BIT_ORDER_MSB, \
+    .byteorder = BYTE_ORDER_MSB, \
+    .write_chunk_size = SERIAL_DEF_CHUNK_SIZE, \
+    .read_chunk_size = SERIAL_DEF_CHUNK_SIZE
+#define SERIAL_CONFIG(...) CONFIG(serial_config_t, SERIAL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct __serial_interface {
     impl_t impl;
