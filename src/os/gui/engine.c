@@ -18,10 +18,13 @@ void gui_interface_init(gui_interface_t *self, gui_mode_t mode) {
 
 code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *canvas, gui_scene_t *initial_scene) {
     validate(self != NULL);
+    validate(iface != NULL);
 
     self->iface = iface;
     self->canvas = canvas;
     self->scene = NULL;
+    self->user_callbacks.on_before_scene_draw = NULL;
+    self->user_callbacks.on_after_scene_draw = NULL;
     gui_engine_set_scene(self, initial_scene);
     return CODE_SUCCESS;
 }

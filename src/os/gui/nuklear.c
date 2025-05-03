@@ -94,7 +94,13 @@ static code_t __nuklear_update_scene(gui_scene_immediate_t *scene) {
 static code_t __nuklear_draw_scene(gui_scene_immediate_t *scene) {
     nuklear_scene_t *self = scene->impl;
     if (self->draw != NULL) {
-        return self->draw(self);
+        if (scene->base.engine->user_callbacks.on_before_scene_draw != NULL) {
+            try_fail(scene->base.engine->user_callbacks.on_before_scene_draw(&scene->base));
+        }
+
+        try_fail(self->draw(self));
+
+        return CODE_SUCCESS;
     } else {
         return error(CODE_NULL_REF, "nuklear draw handler is NULL for scene: %s", scene->base.name);
     }
@@ -105,6 +111,11 @@ static code_t __nuklear_end_scene(gui_scene_immediate_t *scene) {
     nuklear_scene_t *self = scene->impl;
     nk_end(&self->iface->ctx);
     nuklear_draw(&self->iface->ctx, self->iface->canvas);
+
+    if (scene->base.engine->user_callbacks.on_after_scene_draw != NULL) {
+        try_fail(scene->base.engine->user_callbacks.on_after_scene_draw(&scene->base));
+    }
+    
     nk_clear(&self->iface->ctx);
     return CODE_SUCCESS;
 }
