@@ -101,9 +101,7 @@ static void *__prop_clone(void *obj, bool deep) {
 }
 
 static void __prop_dispose(void *impl) {
-    prop_t *self = (prop_t *)impl;
-    mem->free(self->name);
-    mem->free(self->description);
+    prop_dispose((prop_t *)impl);
 }
 
 static void __prop_reset(void *impl) {
@@ -129,10 +127,7 @@ static len_t __prop_group_calc_size(void *impl) {
 
 
 static void __prop_group_dispose(void *impl) {
-    prop_group_t *self = (prop_group_t *)impl;
-    // TODO: free props array?
-    // mem->free(self->props);
-    mem->free(self->name);
+    prop_group_dispose((prop_group_t *)impl);
 }
 
 static void __prop_group_copy(void *dest, void *src, bool deep) {
@@ -261,6 +256,11 @@ runtime_info_t prop_group_runtime = {
 
 #endif
 
+
+
+
+
+/********* PROPS *********/
 prop_group_t *prop_group_create(char *name, void *impl) {
     prop_group_t *self = mem->alloc(sizeof(prop_group_t));
     prop_group_init(self, name, impl);
@@ -423,6 +423,35 @@ prop_group_t **prop_group_all(len_t *count) {
     }
 }
 
+void prop_group_dispose(prop_group_t *self) {
+    if (self == NULL) return;
+
+    mem->try_free(self->name);
+
+    if (self->props != NULL) {
+        for (int i = 0; i < self->prop_count; i++) {
+            prop_t *prop = self->props[i];
+            if (prop != NULL) {
+                prop_dispose(prop);
+            }
+        }
+        mem->free(self->props);
+    }
+
+    self->prop_count = 0;
+    self->props = NULL;
+    self->impl = NULL;
+    self->name = NULL;
+    self->id = 0;
+
+    hashtable_remove(&__groups, &self->id, NULL);
+}
+
+
+
+
+
+/********* PROPS *********/
 prop_t *prop_create(prop_config_t *config) {
     prop_t *self = mem->alloc(sizeof(prop_t));
     prop_init(self, config);
@@ -667,6 +696,24 @@ prop_t **prop_all(len_t *count) {
         void **values = hashtable_get_values(&__props);
         return (prop_t**)values;
     }
+}
+
+void prop_dispose(prop_t *self) {
+    if (self == NULL) return;
+
+    hashtable_remove(&__props, &self->id, NULL);
+    
+    if (self->name != NULL) {
+        mem->try_free(self->name);
+    }
+    if (self->description != NULL) {
+        mem->try_free(self->description);
+    }
+    if (self->impl != NULL) {
+        self->impl = NULL;
+    }
+
+    event_dispose(&self->value_changed);
 }
 
 

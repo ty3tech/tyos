@@ -36,20 +36,18 @@ bool cr_is_finished(cr_t *cr) {
     return cr->result != CODE_IN_PROGRESS;
 }
 
-void cr_dispose(cr_t **cr) {
-    if (cr != NULL && *cr != NULL) {
-        if ((*cr)->state == CR_STATE_DISPOSED) {
+void cr_dispose(cr_t *cr) {
+    if (cr != NULL) {
+        if (cr->state == CR_STATE_DISPOSED) {
             warn("cr_dispose: coroutine already disposed");
             return;
         }
-        hashtable_clear(&(*cr)->context, true); 
-        (*cr)->state = CR_STATE_DISPOSED;
-        (*cr)->result = CODE_DISPOSED;
+        hashtable_dispose(&cr->context, true);
+        cr->state = CR_STATE_DISPOSED;
+        cr->result = CODE_DISPOSED;
 
-        if ((*cr)->allocd) {
-            FREE(*cr);
-            *cr = NULL;
-            cr = NULL;
+        if (cr->allocd) {
+            FREE(cr);
         }
     }
 }

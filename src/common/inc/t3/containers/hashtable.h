@@ -106,12 +106,15 @@ extern bool hashtable_is_initialized(hashtable_t *self);
 extern code_t hashtable_insert(hashtable_t *self, void *key, void *value);
 extern code_t hashtable_replace(hashtable_t *self, void *key, void *value);
 extern code_t hashtable_set(hashtable_t *self, void *key, void *value);
+// TODO: to differentiate between remove and delete, see the comments below...
+// TODO: hashtable_remove should just remove the entry and free the key (if applicable) but not free the value
 extern code_t hashtable_remove(hashtable_t *table, void *key, void **out_removed);
+// TODO: hashtable_delete should remove and free the key (if applicable) and value, as opposed to just removing the entry
 extern code_t hashtable_delete(hashtable_t *self, void *key);
 extern void *hashtable_get(hashtable_t *self, void *key);
 extern bool hashtable_contains_key(hashtable_t *self, void *key);
 extern bool hashtable_try_get(hashtable_t *self, void *key, void **value);
-extern code_t hashtable_dispose(hashtable_t *self);
+extern code_t hashtable_dispose(hashtable_t *self, bool free_values);
 extern code_t hashtable_clear(hashtable_t *self, bool free_values);
 /* Accesors */
 extern void **hashtable_get_keys(hashtable_t *self);

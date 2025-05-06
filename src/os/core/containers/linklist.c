@@ -1308,6 +1308,30 @@ void *linklist_peek_tail(linklist_t *list) {
     return list->tail->base.value;
 }
 
+linked_item_t *linklist_get_item_at(linklist_t *list, index_t index) {
+    if (index >= 0) {
+        linked_item_t *item = list->head;
+        for (index_t i = 0; i < index && item != NULL; i++) {
+            item = item->next;
+        }
+        return item;
+    } else {
+        linked_item_t *item = list->tail;
+        for (index_t i = -1; i > index && item != NULL; i--) {
+            item = item->prev;
+        }
+        return item;
+    }
+}
+
+ptr_t linklist_get_at(linklist_t *list, index_t index) {
+    linked_item_t *item = linklist_get_item_at(list, index);
+    if (item != NULL) {
+        return item->base.value;
+    }
+    return NULL;
+}
+
 container_size_tr linklist_clear(linklist_t *self) {
     container_size_tr count = 0;
     linked_item_t *item = NULL;

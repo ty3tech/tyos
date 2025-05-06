@@ -43,7 +43,7 @@ void __envelope_plot_off(envelope_plugin_t *self) {
     plot_calc_range(&self->state.off_plot);
 }
 
-void __envelope_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
+code_t __envelope_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
     envelope_plugin_t *self = (envelope_plugin_t*)plugin->impl;
 
     bool note_active = note_sound_is_active(&sound->note);
@@ -131,13 +131,15 @@ void __envelope_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *
     }
 
     self->state.was_on = note_active || tone_active;
+
+    return CODE_SUCCESS;
 }
 
-void __envelope_dispose(void *impl) {
-    if (impl) {
-        envelope_plugin_t *self = (envelope_plugin_t*)impl;
-        mem->free(self);
-    }
+ptr_t __envelope_dispose(audio_plugin_t *plugin) {
+    if (plugin == NULL) return NULL;
+
+    envelope_plugin_t *self = (envelope_plugin_t*)plugin->impl;
+    return self;
 }
 
 envelope_plugin_t *envelope_create(float attack, float decay, float sustain, float release) {
@@ -159,7 +161,7 @@ envelope_plugin_t *envelope_init(envelope_plugin_t *self, float attack, float de
     self->state.was_on = false;
     plot_init(&self->state.on_plot, 3, NULL, NULL, NULL);
     plot_init(&self->state.off_plot, 2, NULL, NULL, NULL);
-    plugin_init(&self->base, "envelope", self);
+    audio_plugin_init(&self->base, "envelope", self);
     self->base.update = &__envelope_update;
     self->base.dispose = &__envelope_dispose;
     __envelope_plot_on(self);
@@ -170,7 +172,7 @@ envelope_plugin_t *envelope_init(envelope_plugin_t *self, float attack, float de
 
 
 //**** CHORUS ****//
-void __chorus_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
+code_t __chorus_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
     if (sound->note.music_note != NULL) {
         chorus_plugin_t *self = (chorus_plugin_t*)plugin->impl;
 
@@ -197,13 +199,15 @@ void __chorus_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *so
 
         sound->note.freq_adj = (plot_get_value(&self->state.plot, x) - .5) * (6000 * sound->note.music_note->octave_curve) * self->depth;
     }
+
+    return CODE_SUCCESS;
 }
 
-void __chorus_dispose(void *impl) {
-    if (impl) {
-        chorus_plugin_t *self = (chorus_plugin_t*)impl;
-        mem->free(self);
-    }
+ptr_t __chorus_dispose(audio_plugin_t *plugin) {
+    if (plugin == NULL) return NULL;
+
+    chorus_plugin_t *self = (chorus_plugin_t*)plugin->impl;
+    return self;
 }
 
 void __chorus_change_params(chorus_plugin_t *self) {
@@ -216,7 +220,7 @@ chorus_plugin_t *chorus_create(float speed, float depth, float level) {
 }
 
 chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, float level) {
-    plugin_init(&self->base, "chorus", (void*)self);
+    audio_plugin_init(&self->base, "chorus", (void*)self);
     self->base.update = &__chorus_update;
     self->base.dispose = &__chorus_dispose;
     self->speed = speed;
@@ -243,14 +247,14 @@ chorus_plugin_t *chorus_init(chorus_plugin_t *self, float speed, float depth, fl
 
 
 //**** AUTOTUNE ****//
-void __autotune_dispose(void *impl) {
-    if (impl) {
-        autotune_plugin_t *self = (autotune_plugin_t*)impl;
-        mem->free(self);
-    }
+ptr_t __autotune_dispose(audio_plugin_t *plugin) {
+    if (plugin == NULL) return NULL;
+
+    autotune_plugin_t *self = (autotune_plugin_t*)plugin->impl;
+    return self;
 }
 
-void __autotune_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
+code_t __autotune_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *sound) {
     autotune_plugin_t *self = (autotune_plugin_t*)plugin->impl;
 
     if (tone_sound_is_active(&sound->tone)) {
@@ -288,6 +292,8 @@ void __autotune_update(audio_plugin_t *plugin, audio_player_t *player, sound_t *
             // error(-1, "found no matching note for scale %s", self->scale ? self->scale->name : "(none)");
         }
     }
+
+    return CODE_SUCCESS;
 }
 
 autotune_plugin_t *autotune_create(music_meta_t *meta) {
@@ -298,7 +304,7 @@ autotune_plugin_t *autotune_create(music_meta_t *meta) {
 autotune_plugin_t *autotune_init(autotune_plugin_t *self, music_meta_t *meta) {
     self->meta = meta;
     self->scale = NULL;
-    plugin_init(&self->base, "autotune", self);
+    audio_plugin_init(&self->base, "autotune", self);
     self->base.update = &__autotune_update;
     self->base.dispose = &__autotune_dispose;
     return self;

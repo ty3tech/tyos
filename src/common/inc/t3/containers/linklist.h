@@ -25,7 +25,7 @@ typedef struct __linked_item {
     container_item_t base; // TODO:
     struct __linked_item *next;
     struct __linked_item *prev;
-} linked_item_t;
+} linked_item_t; // TODO: should this be renamed to linklist_item_t for clarity?
 
 typedef struct {
     container_t base;
@@ -75,6 +75,8 @@ extern void *linklist_peek_head(linklist_t *list);
 extern void *linklist_peek_tail(linklist_t *list);
 extern linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
 extern linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
+extern linked_item_t *linklist_get_item_at(linklist_t *list, index_t index);
+extern ptr_t linklist_get_at(linklist_t *list, index_t index);
 extern container_size_tr linklist_clear(linklist_t *list);
 extern void linklist_dispose(linklist_t *list);
 

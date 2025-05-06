@@ -46,6 +46,7 @@ ticks_t get_ticks() {
 #define FRAME_LOAD_MODULES 10
 #define FRAME_START_MODULES 20
 #define FRAME_START_NEXT_MODULE 10
+#define MEASURE_OS_FRAME_TIME 0
 
 
 #ifndef OS_LONG_FRAME_TICKS
@@ -56,6 +57,20 @@ ticks_t get_ticks() {
 #endif
 #endif
 
+static void __init_board_callback(timed_func_t *timer);
+static void __load_modules_callback(timed_func_t *timer);
+static void __start_modules_callback(timed_func_t *timer);
+static void __run_startup_tasks();
+
+// TODO: can we tell the compiler to place transient functions like this in the heap so we can dispose of it after startup?
+static void __os_register_init_callbacks(void *args) {
+    os_reg_func_frame(0, FRAME_INIT_BOARD, 0, PRIORITY_MAX, __init_board_callback, NULL);
+    os_reg_func_frame(0, FRAME_LOAD_MODULES, 0, PRIORITY_MAX, __load_modules_callback, NULL);
+    os_reg_func_frame(0, FRAME_START_MODULES, 0, PRIORITY_MAX, __start_modules_callback, NULL);
+}
+
+STARTUP_TASK(__os_register_init_callbacks, PRIORITY_MIN, NULL);
+
 static void __os_begin_frame() {
     PROF_BEGIN(os_begin_frame, PROF_GROUP);
 
@@ -65,9 +80,11 @@ static void __os_begin_frame() {
     stopwatch_update(&sys.clk);
     mem_update_frame(sys.frame);
 
+#if MEASURE_OS_FRAME_TIME
     if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
         warn("frame %llu took %llu ticks to complete", sys.clk.cur_frame, sys.clk.elapsed_ticks);
     }
+#endif
 
     os_exec_timed_funcs(sys.clk.cur_frame);
     __process_queued_events();
@@ -192,7 +209,7 @@ void add_startup_task(startup_task_handler_t task_handler, priority_t priority, 
         __startup_tasks = MALLOC(sizeof(sortlist_t));
         sortlist_config_t list_cfg = SORTLIST_CONFIG();
         debug_name_set(&list_cfg, "startup_tasks");
-        list_cfg.init_capacity = 8;
+        list_cfg.init_capacity = 12;
         // list_cfg.mem = &alloc_std;
         list_cfg.sort_dir = SORT_DIR_ASCENDING;
         list_cfg.item_type.datatype = DATATYPE_OBJECT;
@@ -232,123 +249,6 @@ void add_startup_task(startup_task_handler_t task_handler, priority_t priority, 
 
     __startup_task_count++; 
 }
-
-static void __run_startup_tasks() {
-    if (__startup_tasks != NULL) {
-        if_not_try(sortlist_sort(__startup_tasks)) {
-            return;
-        }
-
-        int i = 0;
-        iterator_t itr;
-        __startup_tasks->base.base.get_iterator(&__startup_tasks->base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
-        
-        while (iterator_next(&itr)) {
-            startup_task_t *task = (startup_task_t *)itr.current;
-            if (task == NULL) {
-                error(CODE_NULL_REF, "startup task is null");
-                continue;
-            } else if (task->task_handler == NULL) {
-                error(CODE_NULL_REF, "startup task delegate is null");
-                continue;
-            }
-            debug("executing startup task %i '%s' addr %p with priority %d", 
-                __startup_task_count, task->name, task->task_handler, task->priority);
-            task->task_handler(task->args);
-            __startup_tasks->base.base.mem->free(task);
-            __startup_task_count--;
-            i++;
-        }
-        
-        sortlist_dispose(__startup_tasks);
-        __startup_tasks = NULL;
-
-        debug("startup tasks completed, executed %i", i);
-    } else {
-        debug("no startup tasks to run");
-    }
-}
-
-// void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args) {
-//     if (__startup_tasks == NULL) {
-//         __startup_tasks = alloc_std.alloc0(sizeof(linklist_t));
-//         // __startup_tasks = mem->alloc(sizeof(linklist_t));
-//         linklist_config_t args = LINKLIST_CONFIG();
-//         debug_name_set(&args, "startup_tasks");
-//         args.init_capacity = 8;
-//         args.mem = &alloc_std;
-//         linklist_init(__startup_tasks, &args);
-//         if (__startup_tasks == NULL) {
-//             fatal(CODE_ALLOC_FAIL, "failed to create startup tasks list");
-//             return;
-//         }
-//     }
-
-//     startup_task_t *task_entry = __startup_tasks->base.mem->alloc(sizeof(startup_task_t));
-//     if (task_entry == NULL) {
-//         fatal(CODE_ALLOC_FAIL, "failed to allocate memory for startup task");
-//         return;
-//     }
-
-//     task_entry->task = task;
-//     task_entry->priority = priority;
-//     task_entry->name = name;
-//     task_entry->args = args;
-
-//     linked_item_t *item = __startup_tasks->head;
-//     linked_item_t *prev = NULL;
-
-//     while (item != NULL && item->base.value != NULL) {
-//         if (task_entry->priority < ((startup_task_t *)item->base.value)->priority) {
-//             break;
-//         }
-//         prev = item;
-//         item = item->next;
-//     }
-
-//     if (prev == NULL) {
-//         item = linklist_insert_before(__startup_tasks, __startup_tasks->head, task_entry);
-//     } else {
-//         item = linklist_insert_after(__startup_tasks, prev, task_entry);
-//     }
-
-//     if (item == NULL) {
-//         __startup_tasks->base.mem->free(task_entry);
-//         fatal(CODE_ERROR, "failed to insert startup task into list");
-//         return;
-//     }
-
-//     // debug("added startup task %i '%s' addr %p with priority %d", 
-//     //     __startup_task_count, task_entry->name, task, task_entry->priority);
-
-//     __startup_task_count++; 
-// }
-
-// static void __run_startup_tasks() {
-//     if (__startup_tasks != NULL) {
-//         int i = 0;
-//         linked_item_t *item = __startup_tasks->head;
-//         while (item != NULL) {
-//             startup_task_t *task = (startup_task_t *)item->base.value;
-//             if (task == NULL) {
-//                 break;
-//             }
-//             debug("executing startup task %i '%s' addr %p with priority %d", 
-//                 i, task->name, task->task, task->priority);
-//             task->task(task->args);
-//             item = item->next;
-//             __startup_tasks->base.mem->free(task);
-//             i++;
-//         }
-
-//         linklist_dispose(__startup_tasks);
-//         __startup_tasks = NULL;
-
-//         debug("startup tasks completed, executed %i", i);
-//     } else {
-//         debug("no startup tasks to run");
-//     }
-// }
 
 static void __on_os_started() {
     sys.state = OS_STATE_RUNNING;
@@ -556,14 +456,42 @@ static void __process_queued_events() {
     } while (i < max && qe != NULL);
 }
 
-// TODO: can we tell the compiler to place transient functions like this in the heap so we can dispose of it after startup?
-volatile static void __os_register_init_callbacks() {
-    os_reg_func_frame(0, FRAME_INIT_BOARD, 0, PRIORITY_MAX, __init_board_callback, NULL);
-    os_reg_func_frame(0, FRAME_LOAD_MODULES, 0, PRIORITY_MAX, __load_modules_callback, NULL);
-    os_reg_func_frame(0, FRAME_START_MODULES, 0, PRIORITY_MAX, __start_modules_callback, NULL);
+static void __run_startup_tasks() {
+    if (__startup_tasks != NULL) {
+        if_not_try(sortlist_sort(__startup_tasks)) {
+            return;
+        }
+
+        int i = 0;
+        iterator_t itr;
+        __startup_tasks->base.base.get_iterator(&__startup_tasks->base.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+        
+        while (iterator_next(&itr)) {
+            startup_task_t *task = (startup_task_t *)itr.current;
+            if (task == NULL) {
+                error(CODE_NULL_REF, "startup task is null");
+                continue;
+            } else if (task->task_handler == NULL) {
+                error(CODE_NULL_REF, "startup task delegate is null");
+                continue;
+            }
+            debug("executing startup task %i '%s' addr %p with priority %d", 
+                __startup_task_count, task->name, task->task_handler, task->priority);
+            task->task_handler(task->args);
+            __startup_tasks->base.base.mem->free(task);
+            __startup_task_count--;
+            i++;
+        }
+        
+        sortlist_dispose(__startup_tasks);
+        __startup_tasks = NULL;
+
+        debug("startup tasks completed, executed %i", i);
+    } else {
+        debug("no startup tasks to run");
+    }
 }
 
-STARTUP_TASK(__os_register_init_callbacks, PRIORITY_MIN, NULL);
 
 
 

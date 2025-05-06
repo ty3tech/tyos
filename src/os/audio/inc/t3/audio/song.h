@@ -48,22 +48,25 @@ typedef struct {
 #endif
 } music_generator_t;
 
-#define MUSIC_GENERATOR_CONFIG_DEFAULT() { \
+#define MUSIC_GENERATOR_CONFIG_DEFAULT \
     .channel_count = 1, \
     .meta = NULL, \
     .scale = NULL, \
     .scale_change_interval = { .start = 0, .length = 0, .measure = TIME_MEASURE_RELATIVE }, \
-    .rhythm_change_interval = { .start = 0, .length = 0, .measure = TIME_MEASURE_RELATIVE } \
-}
+    .rhythm_change_interval = { .start = 0, .length = 0, .measure = TIME_MEASURE_RELATIVE } 
+#define MUSIC_GENERATOR_CONFIG(...) CONFIG(music_generator_config_t, MUSIC_GENERATOR_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
 
 #if HAL_CAPS(RAND)
 #if OS_CAPS(CORE_RAND)
 
-music_generator_t *song_generator_create(music_generator_config_t *config);
-music_generator_t *song_generator_init(music_generator_t *self, music_generator_config_t *config);
+music_generator_t *song_generator_create(audio_player_t *player, music_generator_config_t *config);
+music_generator_t *song_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config);
+void song_generator_dispose(music_generator_t *self);
 
-music_generator_t *scale_generator_create(music_generator_config_t *config);
-music_generator_t *scale_generator_init(music_generator_t *self, music_generator_config_t *config);
+music_generator_t *scale_generator_create(audio_player_t *player, music_generator_config_t *config);
+music_generator_t *scale_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config);
+void scale_generator_dispose(music_generator_t *self);
 
 #endif
 #endif

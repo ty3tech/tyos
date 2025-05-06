@@ -412,16 +412,22 @@ void update_loaded_modules() {
     
     for (i = 0; i < __loaded_mod_count; i++) {
         if (sys.modules[i] != NULL) {
+#if MEASURE_MODULE_UPDATE_TIME
             ticks_t start = hal_get_ticks();
-            result = module_update(sys.modules[i]);
+#endif
+result = module_update(sys.modules[i]);
+#if MEASURE_MODULE_UPDATE_TIME
             ticks_t end = hal_get_ticks();
+#endif
 
             if (FAILURE) {
                 warn("got non-success result from module_update: %s", sys.modules[i]->debug_name);
             }
+#if MEASURE_MODULE_UPDATE_TIME
             if (end - start > 100000) {
                 debug("module %s update took %i ticks", sys.modules[i]->debug_name, end - start);
             }
+#endif
         }
     }
 }

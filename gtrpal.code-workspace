@@ -5,6 +5,9 @@
 		},
 		{
 			"path": "../gtros"
+		},
+		{
+			"path": "../digihell"
 		}
 	],
 	
@@ -190,7 +193,13 @@
 			"ic.h": "c",
 			"perf.h": "c",
 			"thread.h": "c",
-			"display.h": "c"
+			"display.h": "c",
+			"controls.h": "c",
+			"song.h": "c",
+			"effects.h": "c",
+			"gtrpal_config.h": "c",
+			"plugin.h": "c",
+			"st7789v2.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

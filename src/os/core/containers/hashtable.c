@@ -857,18 +857,28 @@ code_t hashtable_clear(hashtable_t *self, bool free_values) {
     return CODE_SUCCESS;
 }
 
-code_t hashtable_dispose(hashtable_t *self) {
-    // First free allocated keys.
-    if (self->config.key_type == HASHTABLE_KEY_INT ||
-        self->config.key_type == HASHTABLE_KEY_STR) {
-        for (size_t i = 0; i < self->capacity; i++) {
-            self->config.mem->free(self->entries[i].key);
-        }
-    }
+code_t hashtable_dispose(hashtable_t *self, bool free_values) {
+    validate(self != NULL);
 
-    // Then free entries array and table itself.
-    self->config.mem->free(self->entries);
-    // self->config.mem->free(self);
+    if (self->entries != NULL) {
+        // First free allocated keys.
+        if (self->config.key_type == HASHTABLE_KEY_INT ||
+            self->config.key_type == HASHTABLE_KEY_STR) {
+            for (size_t i = 0; i < self->capacity; i++) {
+                if (self->entries[i].key != NULL) {
+                    self->config.mem->free(self->entries[i].key);
+                }
+
+                if (self->entries[i].value != NULL && free_values) {
+                    self->config.mem->try_free(self->entries[i].value);
+                }
+            }
+        }
+
+        // Then free entries array and table itself.
+        self->config.mem->free(self->entries);
+        // self->config.mem->free(self);
+    }
 
     hashtable_reset(self);
     return CODE_SUCCESS;

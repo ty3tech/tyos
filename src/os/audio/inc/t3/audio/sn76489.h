@@ -65,8 +65,8 @@ typedef struct {
 } sn76489_player_t;
 
 
-sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
-code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock);
+sn76489_player_t *sn76489_player_create(sn76489_t *hw, stopwatch_t *clock);
+code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, stopwatch_t *clock);
 
 #endif
 

@@ -36,7 +36,7 @@ event_t *event_init(event_t *self);
 code_t event_subscribe(event_t *event, event_handler_t callback, void *state);
 bool event_unsubscribe(event_t *event, event_handler_t callback);
 void event_emit(event_t *event, void *sender, void *args);
-void event_dispose(event_t **event);
+void event_dispose(event_t *event);
 
 
 code_t event_manager_init(event_manager_t *self, event_manager_config_t *config);

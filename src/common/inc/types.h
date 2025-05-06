@@ -40,7 +40,7 @@
 #endif	/* stdbool.h */
 
 
-#define MAX_BIT_VALUE(_int_size_bits) (_int_size_bits == 64 ? 0xffffffffffffffff : (1 << (_int_size_bits / 2)) + ((1 << (_int_size_bits / 2)) - 1))
+#define MAX_BIT_VALUE(_int_size_bits) (_int_size_bits == 64 ? 0xffffffffffffffff : (1 << _int_size_bits) - 1)
 #define MAX_INT_VALUE(_int_size_bytes) MAX_BIT_VALUE((_int_size_bytes * BITS_PER_BYTE))
 #define MAX_TYPE_VALUE(_type) MAX_INT_VALUE(sizeof(_type))
 

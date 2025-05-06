@@ -95,6 +95,7 @@ bool mem_is_initialized();
 #define MALLOC(_size) (mem != NULL ? mem->alloc(_size) : ALLOCATOR_DEFAULT->alloc(_size))
 #define MALLOC0(_size) (mem != NULL ? mem->alloc0(_size) : ALLOCATOR_DEFAULT->alloc0(_size))
 #define FREE(_ptr) (mem != NULL ? mem->free(_ptr) : ALLOCATOR_DEFAULT->free(_ptr))
+#define TRY_FREE(_ptr) (mem != NULL ? mem->try_free(_ptr) : ALLOCATOR_DEFAULT->try_free(_ptr))
 #define CALLOC(_count, _size) (mem != NULL ? mem->calloc(_count, _size) : ALLOCATOR_DEFAULT->calloc(_count, _size))
 #define REALLOC(_ptr, _size) (mem != NULL ? mem->realloc(_ptr, _size) : ALLOCATOR_DEFAULT->realloc(_ptr, _size))
 #define REALLOC0(_ptr, _size) ((mem != NULL && mem->realloc0 != NULL ? mem->realloc0(_ptr, _size) : (ALLOCATOR_DEFAULT->realloc0 != NULL ? ALLOCATOR_DEFAULT->realloc0(_ptr, _size) : NULL)))
