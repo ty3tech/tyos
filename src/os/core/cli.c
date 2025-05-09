@@ -10,7 +10,6 @@
 
 #define __CLI_MIN_WIDTH 32
 
-const va_list valist_empty = {0};
 static pool_t __cli_msg_pool;
 static pool_t __cli_cmd_pool;
 static hashtable_t __cli_cmd_reg;

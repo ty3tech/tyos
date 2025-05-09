@@ -96,14 +96,14 @@ static code_t __spectrum_analyzer_init(proc_t *proc) {
 
 static code_t __spectrum_analyzer_update(proc_t *proc) {
     if (dma_ch_busy(dma)) {
-        proc->state = PROC_STATE_IDLE;
+        proc->state = PROC_STATUS_IDLE;
         return CODE_SUCCESS;
         // dma_ch_await(dma, 0);
     }
 
     // debug("processing sample %i...", sample_num);
 
-    proc->state = PROC_STATE_RUNNING;
+    proc->state = PROC_STATUS_RUNNING;
 
     sum = 0;
     max = 0;
@@ -149,11 +149,11 @@ static code_t __spectrum_analyzer_update(proc_t *proc) {
 
     // if (dma_ch_busy(dma)) {
     //     // if next sample is not ready yet, wait for it
-    //     proc->state = PROC_STATE_IDLE;
+    //     proc->state = PROC_STATUS_IDLE;
     //     dma_ch_await(dma, 0);
     // }
 
-    // proc->state = PROC_STATE_RUNNING;
+    // proc->state = PROC_STATUS_RUNNING;
 
     return CODE_SUCCESS;
 }

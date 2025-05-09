@@ -135,6 +135,8 @@ static void __load_module(void *value, index_t i, void *args) {
 code_t load_registered_modules(sys_t *sys) {
     debug("loading registered modules");
 
+    // TODO: wrap modules in a proc?
+    
     if (__modreg == NULL || __modreg->count == 0) {
         return error(CODE_INVALID_STATE, "no modules registered");
     }

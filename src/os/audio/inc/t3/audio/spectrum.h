@@ -18,13 +18,15 @@
 #if OS_CAPS(AUDIO_SPECTRUM)
 
 
-#define MAIN_FREQ_COUNT 4
-#define DYNAMIC_RANGE 400
-#define ACTIVE_THRESHOLD_FACTOR 3.5
-#define IDLE_THRESHOLD_FACTOR 1.5
-#define POWER_MODIFIER 1.0
-#define MIN_VALID_FREQ 40
-#define MAX_VALID_FREQ 5000
+#define SPECTRUM_MAIN_FREQ_COUNT 4
+#define SPECTRUM_SAMPLE_RATE_DEFAULT 10000
+#define SPECTRUM_AMPLITUDE_DEFAULT 1.0f
+#define SPECTRUM_DYNAMIC_RANGE_FACTOR_DEFAULT 400
+#define SPECTRUM_ACTIVE_THRESHOLD_FACTOR_DEFAULT 3.5
+#define SPECTRUM_IDLE_THRESHOLD_FACTOR_DEFAULT 1.5
+#define SPECTRUM_POWER_MODIFIER_DEFAULT 1.0
+#define SPECTRUM_MIN_VALID_FREQ_DEFAULT 40
+#define SPECTRUM_MAX_VALID_FREQ_DEFAULT 5000
 #define SPECTRUM_BUF_SIZE STFT_FRAME_SIZE
 
 typedef float spectral_val_t;
@@ -68,16 +70,27 @@ typedef struct {
     float sample_rate;
     float freq_res;
     len_t compute_cnt;
-    spectral_freq_t main_freqs[MAIN_FREQ_COUNT];
-    spectral_freq_t avg_freqs[MAIN_FREQ_COUNT];
-    spectral_freq_t totals[MAIN_FREQ_COUNT];
+    spectral_freq_t main_freqs[SPECTRUM_MAIN_FREQ_COUNT];
+    spectral_freq_t avg_freqs[SPECTRUM_MAIN_FREQ_COUNT];
+    spectral_freq_t totals[SPECTRUM_MAIN_FREQ_COUNT];
     float avg_freq;
     float total_power;
+    // idle_threshold = (amplitude * idle_threshold_factor) * power_modifier
     float idle_threshold;
+    // active_threshold = (amplitude * active_threshold_factor) * power_modifier
     float active_threshold;
+    // dynamic_range = (amplitude * dynamic_range) * power_modifier
     float dynamic_range;
+    // true if the no valid tone is currently detected
     bool is_idle;
+    // if true, spectrum will re-compute continuous samples adjusting values based on previous results
+    // if false, spectrum will compute each sample independently
+    // setting this true can lead to smoother results, but can also lead to false positives and 
+    // errors when rapidly changing tones
+    // it true, tone changes will be sharp and abrupt but more responsive and accurate
     bool adjust_analysis;
+    spectral_val_t min_freq;
+    spectral_val_t max_freq;
 #if OS_CAPS(CORE_PROPS)
     prop_t idle_thresh_prop;
     prop_t active_thresh_prop;
@@ -85,11 +98,56 @@ typedef struct {
 #endif
 } spectrum_analyzer_t;
 
-spectrum_analyzer_t *spectrum_create(uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
-code_t spectrum_init(spectrum_analyzer_t *self, uint32_t sample_rate, float amplitude, float idle_threshold, bool auto_compute);
+typedef struct {
+    // number of samples per second [DEFAULT: 10000]
+    uint32_t sample_rate;
+    // relative amplitude of the signal, 1.0 == 100% of the max value [DEFAULT: 1.0]
+    float amplitude;
+    // optional power modifier, used to adjust thresholds relative to 1.0. [DEFAULT: 1.0]
+    float power_modifier;
+    // idle_threshold = (amplitude * idle_threshold_factor) * power_modifier [DEFAULT: 1.5]
+    float idle_threshold_factor;
+    // active_threshold = (amplitude * active_threshold_factor) * power_modifier [DEFAULT: 3.5]
+    float active_threshold_factor;
+    // dynamic_range = (amplitude * dynamic_range) * power_modifier [DEFAULT: 400]
+    float dynamic_range_factor;
+    // if true, spectrum will automatically compute when it receieves enough samples
+    // if false, spectrum will only compute when spectrum_compute() is called
+    // [DEFAULT: false]
+    bool auto_compute;
+    // minimum frequency to consider a valid tone [DEFAULT: 40]
+    uint32_t min_freq;
+    // maximum frequency to consider a valid tone [DEFAULT: 5000]
+    uint32_t max_freq;
+    // if true, spectrum will re-compute continuous samples adjusting values based on previous results
+    // if false, spectrum will compute each sample independently
+    // setting this true can lead to smoother results, but can also lead to false positives and 
+    // errors when rapidly changing tones
+    // it true, tone changes will be sharp and abrupt but more responsive and accurate
+    // [DEFAULT: false]
+    bool adjust_analysis;
+} spectrum_analyzer_config_t;
+
+#define SPECTRUM_CONFIG_DEFAULT \
+    .sample_rate = SPECTRUM_SAMPLE_RATE_DEFAULT, \
+    .amplitude = SPECTRUM_AMPLITUDE_DEFAULT, \
+    .auto_compute = false, \
+    .idle_threshold_factor = SPECTRUM_IDLE_THRESHOLD_FACTOR_DEFAULT, \
+    .active_threshold_factor = SPECTRUM_ACTIVE_THRESHOLD_FACTOR_DEFAULT, \
+    .power_modifier = SPECTRUM_POWER_MODIFIER_DEFAULT, \
+    .dynamic_range_factor = SPECTRUM_DYNAMIC_RANGE_FACTOR_DEFAULT, \
+    .min_freq = SPECTRUM_MIN_VALID_FREQ_DEFAULT, \
+    .max_freq = SPECTRUM_MAX_VALID_FREQ_DEFAULT, \
+    .adjust_analysis = false
+    
+#define SPECTRUM_CONFIG(...) CONFIG(spectrum_analyzer_config_t, SPECTRUM_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+spectrum_analyzer_t *spectrum_create(spectrum_analyzer_config_t *config);
+code_t spectrum_init(spectrum_analyzer_t *self, spectrum_analyzer_config_t *config);
 float spectrum_get_dynamic(spectrum_analyzer_t *self, float freq, float abs_pwr);
 void spectrum_compute(spectrum_analyzer_t *self);
 code_t spectrum_begin_capture(spectrum_analyzer_t *self);
 void spectrum_capture_sample(spectrum_analyzer_t *self, float v);
+void spectrum_reset(spectrum_analyzer_t *self);
 
 #endif

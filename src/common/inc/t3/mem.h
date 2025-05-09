@@ -6,6 +6,7 @@
 
 // TODO: need to move these to a config
 #define TRACK_ALLOCS 1
+#define MEM_TRACK_CPU_CORE (HAL_CAPS(MULTICORE) && TRACK_ALLOCS && 0)
 #define TRACK_LARGEST_ALLOC 1
 #define MEMLOG_VERBOSE 0
 #define VALIDATE_MEM_BOUNDS 0
@@ -42,7 +43,11 @@ typedef struct {
     size_t size;
     // TODO: do we need to track ptr? it should be calculable from the ptr to the mem_alloc?
     ptr_t ptr;
+#if MEM_TRACK_CPU_CORE
+    inst_num_t cpu_core;
+#endif
 } mem_alloc_t;
+
 
 typedef struct {
     len_t alloc_count;

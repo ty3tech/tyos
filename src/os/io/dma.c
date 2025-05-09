@@ -10,6 +10,9 @@
 // #include "t3/rp2/pio.h"
 #endif
 
+
+static event_t __on_dma_finished_manually = {0};
+
 static void __dma_periph_reset(dma_periph_t *self) {
     self->type = DMA_PERIPH_NONE;
     self->impl = NULL;
@@ -140,7 +143,21 @@ static code_t __dma_ch_reset(dma_channel_t *self) {
     self->status = DMA_CH_STATUS_INACTIVE;
 }
 
-WEAK code_t hal_dma_ch_init(dma_channel_t *self) {
+static void __dma_ch_transfer_finished(dma_channel_t *self) {
+    self->status = DMA_CH_STATUS_IDLE;
+    event_emit(&self->on_finished, self, NULL);
+}
+
+static code_t __dma_ch_on_irq_transfer_finished(dma_channel_t *self) {
+    __dma_ch_transfer_finished(self);
+}
+
+static code_t __dma_ch_on_manual_transfer_finished(dma_channel_t *self) {
+    event_emit(&__on_dma_finished_manually, self, NULL);
+    __dma_ch_transfer_finished(self);
+}
+
+WEAK code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dma_channel_t *self), event_t *on_manual_transfer_finished) {
     // TODO: pass a callback to the hal to trigger when a transfer is complete
     return CODE_SUCCESS;
 }
@@ -148,7 +165,7 @@ WEAK code_t hal_dma_ch_init(dma_channel_t *self) {
 code_t dma_ch_init(dma_channel_t *self) {
     __dma_ch_reset(self);
     event_init(&self->on_finished);
-    return hal_dma_ch_init(self);
+    return hal_dma_ch_init(self, __dma_ch_on_irq_transfer_finished, &__on_dma_finished_manually);
 }
 
 code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *src_id,
@@ -216,7 +233,9 @@ static code_t __verify_dma_ch_available(dma_channel_t *self) {
         return error(CODE_RESOURCE_UNAVAILABLE, "dma_ch%u is already busy", self->channel);
     }
     if (self->status != DMA_CH_STATUS_IDLE) {
-        error(CODE_INVALID_STATE, "dma_ch%u->status is not idle (status=%d) but the HAL reports it is not busy.", self->channel);
+        if (self->irq != NULL) {
+            error(CODE_INVALID_STATE, "dma_ch%u->status is not idle (status=%d) but the HAL reports it is not busy. IRQ should have set status to IDLE on completion", self->channel);
+        }
         self->status = DMA_CH_STATUS_IDLE;
     }
     return CODE_SUCCESS;
@@ -240,15 +259,23 @@ WEAK bool hal_dma_is_ch_busy(dma_channel_t *self) {
 }
 
 bool dma_ch_busy(dma_channel_t *self) {
-    return hal_dma_is_ch_busy(self);
+    bool is_busy = hal_dma_is_ch_busy(self);
+
+    if (!is_busy && self->irq == NULL && self->status == DMA_CH_STATUS_BUSY) {
+        // if not using irq, we have no event triggered when dma finishes, so we need to
+        // manually clean up here and inform the HAL that the transfer is finished
+        try(__dma_ch_on_manual_transfer_finished(self));
+    }
+
+    return is_busy;
 }
 
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
-static void __dma_irq_handler(event_t *event, void *sender, void *args, void *state) {
-    dma_channel_t *self = (dma_channel_t*)state;
-    self->status = DMA_CH_STATUS_IDLE;
-    event_emit(&self->on_finished, self, NULL);
-}
+// static void __dma_irq_handler(event_t *event, void *sender, void *args, void *state) {
+//     dma_channel_t *self = (dma_channel_t*)state;
+//     self->status = DMA_CH_STATUS_IDLE;
+//     event_emit(&self->on_finished, self, NULL);
+// }
 
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
     try_fail(__verify_dma_ch_available(self));
@@ -268,9 +295,9 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
         if (enabled) {
             self->irq = board_get_irq(self->ctrl->board, irq_inst);
             event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
-            event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
+            // event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
         } else {
-            event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
+            // event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
             event_manager_clear_supported_events(&self->irq->events);
             self->irq = NULL;
         }

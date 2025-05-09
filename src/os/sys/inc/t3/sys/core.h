@@ -5,6 +5,8 @@
 
 typedef unsigned int system_id_t;
 
-struct __sys;
-struct __module;
-struct __module_reg;
+typedef struct __sys sys_t;
+typedef struct __module module_t;
+typedef struct __module_reg module_reg_t;
+
+

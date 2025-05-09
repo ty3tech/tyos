@@ -3,11 +3,13 @@
 #include "t3/core/time.h"
 #include "t3/core/log.h"
 #include "t3/containers/hashtable.h"
+#include "t3/hal/sys.h"
 #include <stdarg.h>
 #include <string.h>
 
 
 
+const va_list valist_empty = {0};
 code_t _os_code;
 int _native_code;
 const char STR_TERM = '\0';
@@ -18,6 +20,14 @@ WEAK void hal_nop(void) {
 
 void nop(void) {
     hal_nop();
+}
+
+
+int prioritizable_compare(datatype_comparison_t *comparison) {
+    prioritizable_i *a = (prioritizable_i *)comparison->a;
+    prioritizable_i *b = (prioritizable_i *)comparison->b;
+
+    return GET_PRIORITY(a->priority, b->priority);
 }
 
 
@@ -142,12 +152,6 @@ WEAK code_t handle_error_code(code_t result, int native_err, bool panic_on_err, 
 //     hal_sys_panicv(code, msg, valist);
 // }
 
-WEAK void hal_sys_panic(code_t code, const char_t *msg, ...) {
-    va_list valist;
-    va_start(valist, msg);
-    hal_sys_panicv(code, msg, valist);
-    va_end(valist);
-}
 
 WEAK void hal_sys_panicv(code_t code, const char_t *msg, va_list valist) {
     uint32_t ticks = 0;
@@ -164,4 +168,11 @@ WEAK void hal_sys_panicv(code_t code, const char_t *msg, va_list valist) {
         }
         hal_nop();
     }
+}
+
+WEAK void hal_sys_panic(code_t code, const char_t *msg, ...) {
+    va_list valist;
+    va_start(valist, msg);
+    hal_sys_panicv(code, msg, valist);
+    va_end(valist);
 }

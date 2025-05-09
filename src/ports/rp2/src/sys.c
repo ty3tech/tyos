@@ -4,6 +4,7 @@
 #include "t3/rp2/proc.h"
 #include "t3/rp2/adc.h"
 #include "t3/rp2/net.h"
+#include "t3/rp2/cpu.h"
 #include "t3/hal/proc.h"
 #include "pico/runtime.h"
 #include "hardware/watchdog.h"
@@ -125,7 +126,7 @@ code_t hal_sys_init() {
 #endif
 
 #if OS_CAPS(SYS_PROC)
-    rp2_async_proc_reset();
+    rp2_cpu_core1_reset();
 #endif
 
     if (watchdog_caused_reboot()) {
@@ -139,10 +140,6 @@ code_t hal_sys_init() {
 #endif
     
     return result;
-}
-
-code_t hal_sys_update() {
-    return CODE_SUCCESS;
 }
 
 code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handler) {

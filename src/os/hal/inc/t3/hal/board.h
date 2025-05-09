@@ -32,7 +32,6 @@ typedef struct __board {
     board_config_t config;
     void *impl;
     inst_num_t cpu_cnt;
-    cpu_core_t cpu_cores[BOARD_CPU_COUNT];
     cpu_t cpu[BOARD_CPU_COUNT];
 #if OS_CAPS(IO_GPIO)
     inst_num_t io_pin_cnt;
@@ -40,7 +39,7 @@ typedef struct __board {
 #endif
 #if OS_CAPS(IO_ADC)
     inst_num_t adc_pin_cnt;
-    input_adc_t adc[BOARD_ADC_COUNT];
+    // input_adc_t adc[BOARD_ADC_COUNT];
     adc_ctrl_t adc_ctrl;
 #endif
 #if OS_CAPS(IO_DAC)

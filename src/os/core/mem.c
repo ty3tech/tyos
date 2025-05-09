@@ -1,18 +1,22 @@
 #include "t3/t3_config.h"
 #include "t3/mem.h"
+#include "t3/hal/sys.h"
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
 #include "t3/containers/hashtable.h"
 #include "t3/containers/array.h"
 #include <stdarg.h>
+#if HAL_CAPS(MULTICORE)
+#include "t3/hal/cpu.h"
+#endif
 
 // .data + .bss
 // #define __STATIC_MEM_ALLOCD 51804
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 53380;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 481532;
+volatile static const size_t __STATIC_MEM_ALLOCD = 64256;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 522268;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -205,7 +209,12 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
 #else
     alloc->time = 0;
 #endif
+#if MEM_TRACK_CPU_CORE
+    alloc->cpu_core = hal_cpu_get_core_num();
+#endif
 
+    // tracked allocs are stored in a hashtable keyed by the addr of the mem_alloc struct,
+    // not the user ptr
     if_try(hashtable_insert(&__allocs, alloc_ptr, alloc)) {
 #if TRACK_LARGEST_ALLOC
         if (allocator->stats->largest_alloc == NULL || alloc->size > allocator->stats->largest_alloc->size) {
@@ -336,6 +345,16 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
         }
         return false;
     }
+
+#if MEM_TRACK_CPU_CORE
+    if (alloc->cpu_core != hal_cpu_get_core_num()) {
+        if (force) {
+            __mem_error(CODE_FREE_FAIL, "!! __free_alloc: alloc %p, size=%i, time=%lu, core=%i: alloc was not allocated on this core: %i", 
+                alloc->ptr, alloc->size, alloc->time, alloc->cpu_core, hal_cpu_get_core_num());
+        }
+        return false;
+    }
+#endif
     
     mem_alloc_t *hash_alloc;
 
@@ -375,7 +394,41 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
         free(alloc_ptr);
     } else {
         if (force) {
-            __free_alloc(allocator, alloc_ptr, false);
+            // uncomment below to debug retrying the freesn76489_sound_t
+            // __free_alloc(allocator, alloc_ptr, false);
+            mem_alloc_t *closest_alloc;
+            size_t closest_dist = 0xFFFFFFFF;
+            iterator_t itr;
+            hashtable_get_iterator(&__allocs, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+            while (iterator_next(&itr)) {
+                mem_alloc_t *alloc = itr.current;
+                if (alloc == NULL) {
+                    continue;
+                }
+                
+                if (alloc->ptr == usr_ptr) {
+                    __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
+                        alloc->ptr, alloc->size, alloc->time);
+                } else {
+                    if (&alloc == alloc_ptr) {
+                        __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
+                            alloc->ptr, alloc->size, alloc->time);
+                    } else if (alloc->ptr == alloc_ptr) {
+                        __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
+                            alloc->ptr, alloc->size, alloc->time);
+                    } else {
+                        int dist = abs((long)alloc - (long)alloc_ptr);
+                        if (dist < closest_dist) {
+                            closest_dist = dist;
+                            closest_alloc = alloc;
+                        }
+                    }
+                }
+            }
+
+            info("!! alloc %p, size=%i, time=%lu: closest alloc %p, size=%i, time=%lu | diff=%i", 
+                usr_ptr, alloc->size, alloc->time, closest_alloc->ptr, closest_alloc->size, closest_alloc->time, closest_dist);
+            
             __mem_error(CODE_FREE_FAIL, "failed to find allocation for %p", alloc_ptr);
         }
         return false;
@@ -472,6 +525,14 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
         fatal(CODE_ALLOC_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
             alloc->ptr, alloc->size, alloc->time, usr_ptr);
     }
+
+#if MEM_TRACK_CPU_CORE
+    if (alloc->cpu_core != hal_cpu_get_core_num()) {
+        __mem_error(CODE_FREE_FAIL, "!! __replace_alloc: alloc %p, size=%i, time=%lu, core=%i: alloc was not allocated on this core: %i", 
+            alloc->ptr, alloc->size, alloc->time, alloc->cpu_core, hal_cpu_get_core_num());
+        return;
+    }
+#endif
     
     mem_alloc_t *hash_alloc;
 
@@ -1075,6 +1136,7 @@ static void __alloc_stats_update_frame(alloc_stats_t *stats) {
     stats->frame.available = stats->total.available;
 }
 
+// TODO: track stats per cpu core?
 static void __alloc_stats_add(alloc_stats_t *stats, size_t allocd, size_t freed) {
     if (allocd > stats->total.available) {
         __mem_error(CODE_ALLOC_FAIL, "!! allocd %i > available %i", allocd, stats->total.available);

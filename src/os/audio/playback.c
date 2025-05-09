@@ -263,6 +263,8 @@ void audio_plugin_init(audio_plugin_t *self, char *name, void *impl) {
     self->stop = NULL;
     self->enable = NULL;
     self->dispose = NULL;
+    self->slot = AUDIO_PLUGIN_SLOT_NONE;
+    self->slot_type = AUDIO_PLUGIN_SLOT_TYPE_NONE;
     prop_group_init(&self->props, name, impl);
 }
 

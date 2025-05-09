@@ -162,6 +162,12 @@ typedef struct {
 typedef struct __timed_func {
     id32_t id;
     priority_t priority;
+#if HAL_CAPS(MULTICORE)
+#if BOARD_CPU_COUNT > 1
+    cpu_id_t cpu_id;
+#endif
+    inst_num_t core_num;
+#endif
     timed_func_handler_t callback; // TODO: rename to handler or callback
     timed_trigger_type_t trigger_type;
     timed_repeat_type_t repeat_type;

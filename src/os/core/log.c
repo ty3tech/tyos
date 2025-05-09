@@ -1,5 +1,6 @@
 
 #include "t3/cli.h"
+#include "t3/hal/sys.h"
 #include "t3/core/log.h"
 #include "t3/atomic.h"
 #include "t3/core/bin.h"
@@ -131,26 +132,39 @@ static hal_log_writer_t __def_log = {
     }
 };
 
-ilog_writer_t *def_log() {
 #if OS_CAPS(CORE_CLI)
-    // LOG_WRITER_TYPE_CLI
-    return &__def_log.base.base.base;
+#define DEF_LOG_WRITER (&__def_log.base.base.base)
 #elif OS_CAPS(CORE_STREAM)
-    // LOG_WRITER_TYPE_STREAM
-    return &__def_log.base.base;
+#define DEF_LOG_WRITER (&__def_log.base.base)
 #else
-    // LOG_WRITER_TYPE_BUF
-    return &__def_log.base.base;
+#define DEF_LOG_WRITER (&__def_log.base.base)
 #endif
-}
 
-stream_t *def_log_stream() {
+// ilog_writer_t *def_log() {
+// #if OS_CAPS(CORE_CLI)
+//     // LOG_WRITER_TYPE_CLI
+//     return &__def_log.base.base.base;
+// #elif OS_CAPS(CORE_STREAM)
+//     // LOG_WRITER_TYPE_STREAM
+//     return &__def_log.base.base;
+// #else
+//     // LOG_WRITER_TYPE_BUF
+//     return &__def_log.base.base;
+// #endif
+// }
+
 #if OS_CAPS_OR(CORE_CLI, CORE_STREAM)
-    return &__def_log_stream;
+#define DEF_LOG_STREAM (&__def_log_stream)
 #else
-    return NULL;
+#define DEF_LOG_STREAM NULL
 #endif
-}
+
+#if OS_CAPS(CORE_CLI)
+#define DEF_LOG_CLI (&__def_log_cli)
+#else
+#define DEF_LOG_CLI NULL
+#endif
+
 
 const char *log_get_severity_tag(log_severity_t severity) {
     if (severity == LOG_DEBUG) {
@@ -301,14 +315,19 @@ WEAK code_t hal_log_stream(ilog_writer_t *log, log_config_t *config, log_severit
 
 /********* LOG_WRITER *********/
 
+#if OS_CAPS_OR(CORE_CLI, CORE_STREAM)
+
 static code_t __hal_log_writer_flush(ilog_writer_t *log) {
     hal_log_writer_t *self = (hal_log_writer_t*)log;
 #if OS_CAPS(CORE_ATOMIC)
     atomic_op_t *op = atomic_transient_begin();
 #endif
-    try_fail(hal_log_stream(&self->base.base.base, &self->base.base.base.config, self->entry.severity, self->entry.code, self->base.cli->stream, valist_empty));
-    if (self->base.cli->stream->can_seek(self->base.cli->stream, STREAM_CHANNEL_ANY)) {
-        try_fail(self->base.cli->stream->seek(self->base.cli->stream, STREAM_CHANNEL_ALL, 0, NULL));
+    stream_t *stream = DEF_LOG_STREAM;
+    try_fail(hal_log_stream(log, &log->config, self->entry.severity, 
+        self->entry.code, stream, valist_empty));
+
+    if (stream->can_seek(stream, STREAM_CHANNEL_ANY)) {
+        try_fail(stream->seek(stream, STREAM_CHANNEL_ALL, 0, NULL));
     }
 #if OS_CAPS(CORE_ATOMIC)
     if (op != NULL) {
@@ -320,12 +339,13 @@ static code_t __hal_log_writer_flush(ilog_writer_t *log) {
 
 static code_t __log_writer_flush(stream_t *stream) {
     hal_log_writer_t *self = stream->impl;
-    __hal_log_writer_flush(def_log());
+    __hal_log_writer_flush(DEF_LOG_WRITER);
     return CODE_SUCCESS;
 }
 
 #endif
 
+#endif
 
 static void __log_writer_init(ilog_writer_t *log, void *state, log_config_t *config) {
     if (config == NULL) {
@@ -391,7 +411,7 @@ static void __init_logging(void *args) {
     pool_args.item_init = (container_item_init_t){ .prealloc = true };
     pool_init(&__log_entry_pool, &pool_args);
 
-    ilog_writer_t *ilog = def_log();
+    ilog_writer_t *ilog = DEF_LOG_WRITER;
     log_config_t def_config = LOG_DEF_CONFIG;
     // log_writer_create_args_t def_args = LOG_WRITER_CREATE_ARGS_DEF();
     // def_args.cli = &__def_cli;
@@ -405,9 +425,9 @@ static void __init_logging(void *args) {
     blob_init(&__def_log_blob, __def_log_buffer, sizeof(__def_log_buffer), false);
     
 #if OS_CAPS_OR(CORE_CLI, CORE_STREAM)
-    bin_stream_init_blob(&__def_log_stream, &__def_log_blob, NULL, DATABOUNDS_ERROR);
-    __def_log_stream.impl = &__def_log;
-    __def_log_stream.flush = __log_writer_flush;
+    bin_stream_init_blob(DEF_LOG_STREAM, &__def_log_blob, NULL, DATABOUNDS_ERROR);
+    DEF_LOG_STREAM->impl = &__def_log;
+    DEF_LOG_STREAM->flush = __log_writer_flush;
     ilog->type = LOG_WRITER_TYPE_STREAM;
     __def_log.has_stream = true;
 #endif
@@ -417,7 +437,7 @@ static void __init_logging(void *args) {
     args.auto_flush = false;
     args.auto_newline = false;
     args.auto_terminate = false;
-    cli_writer_init(&__def_log_cli, &__def_log_stream, &args);
+    cli_writer_init(&__def_log_cli, DEF_LOG_STREAM, &args);
     ilog->type = LOG_WRITER_TYPE_CLI;
     __def_log.has_cli = true;
 #endif
@@ -437,7 +457,7 @@ static void __init_logging(void *args) {
 
     // if (log->stream == NULL) {
     //     if (args->use_shared_buffer) {
-    //         log->stream = &__def_log_stream;
+    //         log->stream = DEF_LOG_STREAM;
     //     } else {
     //         log->stream = bin_stream_create(LOG_DEF_BUFFER_SIZE, DATABOUNDS_ERROR, true);
     //     }
@@ -621,7 +641,7 @@ volatile static bool __log_should_write(ilog_writer_t **log, log_config_t **conf
     }
 
     if (*log == NULL) {
-        *log = def_log();
+        *log = DEF_LOG_WRITER;
     }
 
     if (*config == NULL) {
@@ -718,7 +738,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         log->writev(log, config, severity, code, msg, valist);
     } else {
 #if OS_CAPS_OR(CORE_CLI, CORE_STREAM)
-        stream_t *stream = def_log_stream();
+        stream_t *stream = DEF_LOG_STREAM;
 
         // stream_t *stream = log->cli != NULL ? log->cli->stream : (log->stream != NULL ? log->stream : NULL);
 
@@ -828,7 +848,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
             } else {
                 // don't know how to write to this log writer type, just use the default log writer
                 error(CODE_INVALID_PARAM, "log_write: log writer type %d is unknown or unimplemented", log->type);
-                log_write(def_log(), &LOG_DEF_CONFIG, severity, code, msg, valist);
+                log_write(DEF_LOG_WRITER, &LOG_DEF_CONFIG, severity, code, msg, valist);
             }
         }
     }

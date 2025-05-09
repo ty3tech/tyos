@@ -3,6 +3,7 @@
 #include "t3/core/log.h"
 #include "t3/core/time.h"
 #include "t3/sys/os.h"
+#include "t3/hal/sys.h"
 #include "t3/perf.h"
 #include "t3/io/cpu.h"
 #include "t3/sys/modules.h"
@@ -12,13 +13,14 @@
 #include "t3/containers/linklist.h"
 #include "t3/containers/sortlist.h"
 #include "t3/containers/pool.h"
+#include "t3/sys/scheduler.h"
 
 
 #if OS_CAPS(SYS_MAIN)
 
 
 #define PROF_GROUP "OS_MAIN"
-
+#define OS_SCHEDULER_COUNT (BOARD_CPU_COUNT * BOARD_CPU_CORE_COUNT)
 
 struct __sys sys;
 proc_t main_proc;
@@ -28,9 +30,10 @@ thread_t *main_thread;
 jmp_t ex_main;
 static queue_t __event_queue;
 static pool_t __event_pool;
+static sys_scheduler_t __schedulers[OS_SCHEDULER_COUNT];
 
 static void __process_queued_events();
-
+static int __proc_priority_compare(datatype_comparison_t *comparison);
 
 void os_switch_context(inst_num_t core_num) {
 }
@@ -107,30 +110,8 @@ static void __os_end_frame() {
 #endif
 }
 
-
-static code_t __os_shutdown() {
-    code_t result = CODE_UNHANDLED;
-    sys.state = OS_STATE_STOPPING;
-
-    // TODO: stop any threads, coroutines, etc.
-    // if (main_thread != NULL) {
-    //     thread_stop(main_thread);
-    // }
-
-    try(module_sys_action(&sys, MOD_ACTION_STOP));
-    try(module_sys_action(&sys, MOD_ACTION_DISPOSE));
-    
-    if (main_proc.proc_dispose != NULL) {
-        main_proc.proc_dispose(&main_proc);
-    }
-
-    // TODO: check all processors for dispose functions and call them
-
-    result = try(hal_sys_deinit());
-    
-    sys.state = OS_STATE_STOPPED;
-
-    return result;
+WEAK code_t hal_sys_update(cpu_core_t *core) {
+    return CODE_SUCCESS;
 }
 
 static void __os_update() {
@@ -151,10 +132,50 @@ static void __os_update() {
         syscomm_update(&sys.comm);
 #endif  
 
-        PROF_FUNC(hal_sys_update, PROF_GROUP);
+        hal_sys_update(&sys.board->cpu->cores[0]);
         PROF_FUNC(update_loaded_modules, PROF_GROUP);
+
+        if (sys.board != NULL && OS_SCHEDULER_COUNT > 0) {
+            // only update the first scheduler, the rest are updated by their own cores
+            sys_scheduler_update(&__schedulers[0]);
+        }
+        
         PROF_FUNC(__os_end_frame, PROF_GROUP);
     }
+}
+
+static code_t __os_shutdown() {
+    code_t result = CODE_UNHANDLED;
+    sys.state = OS_STATE_STOPPING;
+
+    for (int i = 0; i < OS_SCHEDULER_COUNT; i++) {
+        sys_scheduler_t *sched = &__schedulers[i];
+        if (sched->id == 0) {
+            try(sys_scheduler_stop(sched));
+        } else {
+            try(sys_scheduler_stop_wait(sched));
+        }
+    }
+    
+    // TODO: stop any threads, coroutines, etc.
+    // if (main_thread != NULL) {
+    //     thread_stop(main_thread);
+    // }
+
+    try(module_sys_action(&sys, MOD_ACTION_STOP));
+    try(module_sys_action(&sys, MOD_ACTION_DISPOSE));
+    
+    if (main_proc.proc_dispose != NULL) {
+        main_proc.proc_dispose(&main_proc);
+    }
+
+    // TODO: check all processors for dispose functions and call them
+
+    result = try(hal_sys_deinit());
+    
+    sys.state = OS_STATE_STOPPED;
+
+    return result;
 }
 
 static code_t __sys_proc_exit(proc_t *proc) {
@@ -183,8 +204,8 @@ static code_t __os_hal_init() {
 
 
 typedef struct {
-    startup_task_handler_t task_handler;
     priority_t priority;
+    startup_task_handler_t task_handler;
     char *name;
     void *args;
 } startup_task_t;
@@ -193,12 +214,12 @@ static sortlist_t *__startup_tasks = NULL;
 // static linklist_t *__startup_tasks = NULL;
 static int __startup_task_count = 0;
 
-static int __startup_task_compare(datatype_comparison_t *comparison) {
-    startup_task_t *task_a = (startup_task_t *)comparison->a;
-    startup_task_t *task_b = (startup_task_t *)comparison->b;
+// static int __startup_task_compare(datatype_comparison_t *comparison) {
+//     startup_task_t *task_a = (startup_task_t *)comparison->a;
+//     startup_task_t *task_b = (startup_task_t *)comparison->b;
 
-    return task_a->priority - task_b->priority;
-}
+//     return task_a->priority - task_b->priority;
+// }
 
 // TODO: add a dependencies argument? or allow vargs to be dependencies?
 void add_startup_task(startup_task_handler_t task_handler, priority_t priority, char *name, void *args) {
@@ -209,6 +230,9 @@ void add_startup_task(startup_task_handler_t task_handler, priority_t priority, 
         __startup_tasks = MALLOC(sizeof(sortlist_t));
         sortlist_config_t list_cfg = SORTLIST_CONFIG();
         debug_name_set(&list_cfg, "startup_tasks");
+        // TODO: BUG: linklist has a bug somewhere when it expands it's capacity. it seems like
+        // pointers are being corrupted due to reallocating the list. you can see by reducing the
+        // init_capacity below the number of startup tasks
         list_cfg.init_capacity = 12;
         // list_cfg.mem = &alloc_std;
         list_cfg.sort_dir = SORT_DIR_ASCENDING;
@@ -217,7 +241,8 @@ void add_startup_task(startup_task_handler_t task_handler, priority_t priority, 
         list_cfg.auto_sort = false;
         // allow_duplicates is true because some startup tasks may be added multiple times with different args
         list_cfg.allow_duplicates = true;
-        list_cfg.compare = __startup_task_compare;
+        // list_cfg.compare = __startup_task_compare;
+        list_cfg.compare = prioritizable_compare;
 
         log_config_t log_cfg = LOG_CONFIG();
         log_cfg.tag = "startup_tasks";
@@ -230,7 +255,7 @@ void add_startup_task(startup_task_handler_t task_handler, priority_t priority, 
         }
     }
 
-    startup_task_t *task_entry = __startup_tasks->base.base.mem->alloc(sizeof(startup_task_t));
+    startup_task_t *task_entry = MALLOC(sizeof(startup_task_t));
     if (task_entry == NULL) {
         fatal(CODE_ALLOC_FAIL, "failed to allocate memory for startup task");
         return;
@@ -242,7 +267,7 @@ void add_startup_task(startup_task_handler_t task_handler, priority_t priority, 
     task_entry->args = args;
 
     if_not_try(sortlist_add(__startup_tasks, task_entry)) {
-        __startup_tasks->base.base.mem->free(task_entry);
+        FREE(task_entry);
         fatal(CODE_ALLOC_FAIL, "failed to insert startup task into list");
         return;
     }
@@ -255,6 +280,15 @@ static void __on_os_started() {
     info("os started");
 }
 
+sys_scheduler_t *sys_scheduler_find_by_core(cpu_core_t *core) {
+    for (int i = 0; i < OS_SCHEDULER_COUNT; i++) {
+        if (__schedulers[i].core == core) {
+            return &__schedulers[i];
+        }
+    }
+    return NULL;
+}
+
 static void __init_board_callback(timed_func_t *timer) {
     debug("initializing board");
     sys.board = &BOARD_LOCAL;
@@ -262,6 +296,21 @@ static void __init_board_callback(timed_func_t *timer) {
 
     if (result != sys.board) {
         fatal(CODE_UNHANDLED, "failed to create board");
+    }
+
+    for (int icpu = 0; icpu < BOARD_CPU_COUNT; icpu++) {
+        for (int icore = 0; icore < BOARD_CPU_CORE_COUNT; icore++) {
+            cpu_t *cpu = &sys.board->cpu[icpu];
+            cpu_core_t *core = &cpu->cores[icore];
+            id8_t sched_id = (icpu * BOARD_CPU_CORE_COUNT) + icore;
+
+            try(sys_scheduler_init(&__schedulers[sched_id], core));
+
+
+            // if (sched_id > 0) {
+            //     sys_scheduler_start(&__schedulers[sched_id]);
+            // }
+        }
     }
 }
 
@@ -306,7 +355,7 @@ code_t os_run() {
     main_proc.proc_init = NULL;
     main_proc.proc_update = __sys_proc_update;
     main_proc.proc_dispose = __sys_proc_exit;
-    main_proc.state = PROC_STATE_INIT;
+    main_proc.state = PROC_STATUS_INIT;
     main_proc.retval = CODE_SUCCESS;
 
 #if CFG(THREADING_ENABLED)
@@ -335,23 +384,9 @@ code_t os_run() {
     // pool_args.log_config = &queue_log_config;
     event_pool_init(&__event_pool, &pool_args);
 
-    // os_reg_func_frame(0, FRAME_INIT_BOARD, 0, PRIORITY_MAX, __init_board_callback, NULL);
-    // os_reg_func_frame(0, FRAME_LOAD_MODULES, 0, PRIORITY_MAX, __load_modules_callback, NULL);
-    // os_reg_func_frame(0, FRAME_START_MODULES, 0, PRIORITY_MAX, __start_modules_callback, NULL);
-    
-    // debug("initializing board");
-    // sys.board = &BOARD_LOCAL;
-    // board_create_local();
-
 #if CFG(SYSCOMM_ENABLED)
     syscomm_init(&sys.comm);
 #endif
-
-    // main_proc.retval = load_registered_modules(&sys);
-
-    // if (main_proc.retval == CODE_SUCCESS) {
-    //     start_registered_modules();
-    // }
 
     sys.state = OS_STATE_STARTING;
 
@@ -478,12 +513,13 @@ static void __run_startup_tasks() {
             debug("executing startup task %i '%s' addr %p with priority %d", 
                 __startup_task_count, task->name, task->task_handler, task->priority);
             task->task_handler(task->args);
-            __startup_tasks->base.base.mem->free(task);
+            FREE(task);
             __startup_task_count--;
             i++;
         }
         
         sortlist_dispose(__startup_tasks);
+        FREE(__startup_tasks);
         __startup_tasks = NULL;
 
         debug("startup tasks completed, executed %i", i);

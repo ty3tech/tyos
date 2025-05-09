@@ -72,7 +72,7 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int6
         periph->read_addr = &adc_hw->fifo;
         input_adc_t *adc = (input_adc_t*)periph->impl;
         // adc_run(false);
-        hal_adc_init(adc->channel);
+        hal_adc_select(adc->channel);
         // debug("enabling adc fifo");
         rp2_adc_fifo_dma_enable();
         adc_run(false);
@@ -173,6 +173,35 @@ static code_t __dma_periph_post_start(dma_periph_t *periph) {
 #if OS_CAPS(IO_ADC)
     } else if (periph->type == DMA_PERIPH_ADC) {
         adc_run(true);
+#endif
+#if OS_CAPS(IO_SPI)
+    } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
+        // TODO: anything?
+    } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
+        // TODO: anything?
+#endif
+#if OS_CAPS(IO_I2C)
+    } else if (periph->type == DMA_PERIPH_I2C) {
+        // TODO: anything?
+#endif
+#if HAL_CAPS(PIO)
+    } else if (periph->type == DMA_PERIPH_PIO) {
+        // TODO: anything?
+#endif
+    } else {
+        return error(CODE_UNIMPLEMENTED, "Invalid or unimplemented dma_periph: %i", periph->type);
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __dma_periph_finish(dma_periph_t *periph) {
+    if (periph->type == DMA_PERIPH_RAM) {
+        // TODO: anything?
+#if OS_CAPS(IO_ADC)
+    } else if (periph->type == DMA_PERIPH_ADC) {
+        adc_run(false);
+        adc_fifo_drain();
 #endif
 #if OS_CAPS(IO_SPI)
     } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
@@ -387,10 +416,23 @@ static void __dma_periph_finished(dma_periph_t *self) {
         }
     }
 #endif
+#if HAL_CAPS(ADC)
+    if (self->type == DMA_PERIPH_ADC) {
+        adc_run(false);
+        adc_fifo_drain();
+    }
+#endif
 }
 
 // TODO: the os should pass in an "on_finished_callback" to the hal to call when the dma is finished
 // TODO: need an update function to manually determine if the dma is finished when IRQ is not used
+static code_t(*__on_irq_transfer_finished)(dma_channel_t *self) = NULL;
+static event_t *__on_manual_transfer_finished = NULL;
+
+static void __dma_transfer_finished(dma_channel_t *dma) {
+    __dma_periph_finished(&dma->src);
+    __dma_periph_finished(&dma->dst);
+}
 
 volatile static void __dma_irq_handler(uint8_t irqn) {
     for (int ch = 0; ch < sys.board->dma.channel_count; ch++) {
@@ -400,8 +442,7 @@ volatile static void __dma_irq_handler(uint8_t irqn) {
             dma_channel_t *dma = &sys.board->dma.channels[ch];
             dma->status = DMA_CH_STATUS_IDLE;
             
-            __dma_periph_finished(&dma->src);
-            __dma_periph_finished(&dma->dst);
+            __dma_transfer_finished(dma);
 
             // this is called in the base io/dma code i think the intent was
             // to relieve the hal layer from having to implement this 
@@ -410,12 +451,18 @@ volatile static void __dma_irq_handler(uint8_t irqn) {
 //             event_emit(&dma->on_finished, dma, NULL);
 // #endif
 
-            if (sys.board->dma.channels[ch].irq != NULL) {
-                event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_DMA_FINISHED, 
-                    dma->irq, dma);
+            if (__on_irq_transfer_finished != NULL) {
+                // call back to parent code to inform it that the transfer is finished
+                __on_irq_transfer_finished(dma);
             } else {
-                error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);
+                if (sys.board->dma.channels[ch].irq != NULL) {
+                    event_manager_emit(&sys.board->dma.channels[ch].irq->events, &IRQ_EVENT_DMA_FINISHED, 
+                        dma->irq, dma);
+                } else {
+                    error(CODE_NULL_REF, "dma channel %i has no irq callback", ch);
+                }
             }
+            
             return; // assumes there is only 1 event per channel per irqn
         }
     }
@@ -449,6 +496,21 @@ code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t 
     irq_set_exclusive_handler(*out_irq_inst, enabled ? DMA_IRQN_HANDLER(irqn) : NULL);
     irq_set_enabled(*out_irq_inst, enabled);
 
+    return CODE_SUCCESS;
+}
+
+static void __on_dma_finished_manually(event_t *event, void *sender, void *args, void *state) {
+    dma_channel_t *self = (dma_channel_t*)state;
+    __dma_transfer_finished(self);
+}
+
+code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dma_channel_t *self), 
+    event_t *on_manual_transfer_finished) {
+    __on_irq_transfer_finished = on_irq_transfer_finished;
+    __on_manual_transfer_finished = on_manual_transfer_finished;
+    
+    event_subscribe(__on_manual_transfer_finished, __on_dma_finished_manually, self);
+    
     return CODE_SUCCESS;
 }
 

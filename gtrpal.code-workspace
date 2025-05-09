@@ -199,7 +199,10 @@
 			"effects.h": "c",
 			"gtrpal_config.h": "c",
 			"plugin.h": "c",
-			"st7789v2.h": "c"
+			"st7789v2.h": "c",
+			"scheduler.h": "c",
+			"m33_eppb.h": "c",
+			"sortlist.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

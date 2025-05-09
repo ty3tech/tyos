@@ -233,8 +233,23 @@ typedef int16_t scomparison_t;
 
 typedef unsigned char byte_t;
 typedef void* impl_t;
+
 typedef unsigned char inst_num_t;
+#define INST_NUM_INVALID (MAX_TYPE_VALUE(inst_num_t) - 1)
+#define INST_NUM_MAX (INST_NUM_INVALID - 1)
+
 typedef unsigned char priority_t;
+#define PRIORITY_MIN MAX_TYPE_VALUE(priority_t)
+#define PRIORITY_MAX 0
+#define PRIORITY_DEFAULT (PRIORITY_MIN / 2)
+#define GET_PRIORITY(_a, _b) (_a < _b ? -1 : (_a > _b ? 1 : 0))
+#define SET_PRIORITY(_base, _offset) (clampu32(_base - _offset, PRIORITY_MAX, PRIORITY_MIN))
+
+typedef struct {
+    priority_t priority;
+} prioritizable_i;
+
+extern int prioritizable_compare(datatype_comparison_t *comparison);
 
 typedef char char_t;
 
@@ -263,14 +278,9 @@ typedef unsigned long flags64_t;
 typedef unsigned short str_dbl_t;
 
 
-#define PRIORITY_MIN MAX_TYPE_VALUE(priority_t)
-#define PRIORITY_MAX 0
-#define PRIORITY_DEFAULT (PRIORITY_MIN / 2)
-#define GET_PRIORITY(_a, _b) (_a < _b ? -1 : (_a > _b ? 1 : 0))
-#define SET_PRIORITY(_base, _offset) (clampu32(_base - _offset, PRIORITY_MAX, PRIORITY_MIN))
 
-#define INST_NUM_INVALID (MAX_TYPE_VALUE(inst_num_t) - 1)
-#define INST_NUM_MAX (INST_NUM_INVALID - 1)
+
+
 
 // ******** ENUMS ********
 typedef enum {

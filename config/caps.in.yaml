@@ -38,36 +38,24 @@ os:
             - OS_CORE_CONTAINERS
         - ARRAYLIST:
             - OS_CORE_CONTAINERS
+        - ATOMIC:
+            - HAL_ATOMIC
         - CLI:
             - OS_CORE_STREAM
             - OS_CORE_EVENTS
         - CLOCK:
             - OS_CORE_TIME
         - CONTAINERS
+        - EVENTS:
+            - OS_CORE_TIME
+            - HAL_IRQ
+        - FFT
         - HASHTABLE:
             - OS_CORE_CONTAINERS
         - JSON:
             - OS_CORE_STREAM
         - LINKLIST:
             - OS_CORE_CONTAINERS
-        - PERF:
-            - OS_CORE_TIME
-        - POOL:
-            - OS_CORE_CONTAINERS
-        - QUEUE:
-            - OS_CORE_CONTAINERS
-            - OS_CORE_LINKLIST
-        - STACK:
-            - OS_CORE_CONTAINERS
-            - OS_CORE_LINKLIST
-        - ATOMIC:
-            - HAL_ATOMIC
-        - EVENTS:
-            - OS_CORE_TIME
-            - HAL_IRQ
-        - FFT
-        - STFT:
-            - OS_CORE_FFT
         - LOG
         - MARKDOWN:
             - OS_CORE_CLI
@@ -77,15 +65,27 @@ os:
         - MATH2DF:
             - OS_CORE_MATH
         - NULLABLE
+        - PERF:
+            - OS_CORE_TIME
         - PLOT:
             - OS_CORE_MATH2D
+        - POOL:
+            - OS_CORE_CONTAINERS
         - PROPS
+        - QUEUE:
+            - OS_CORE_CONTAINERS
+            - OS_CORE_LINKLIST
         - RAND:
             - HAL_RAND
         - RUNTIME
         - SERIALIZATION:
             - OS_CORE_RUNTIME
+        - STACK:
+            - OS_CORE_CONTAINERS
+            - OS_CORE_LINKLIST
         - STREAM
+        - STFT:
+            - OS_CORE_FFT
         - TEXT
         - TIME:
             - HAL_TIME
@@ -262,6 +262,9 @@ os:
             - OS_CORE_HASHTABLE
             - OS_CORE_LINKLIST
             - OS_CORE_SERIALIZATION
+        - IPC:
+            - OS_SYS_PROC
+            - OS_CORE_STREAM
         - MODULES:
             - OS_CORE_EVENTS
             - OS_CORE_HASHTABLE

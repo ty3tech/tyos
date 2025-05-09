@@ -89,7 +89,8 @@ typedef struct {
 } dma_transfer_t;
 
 
-extern code_t hal_dma_ch_init(dma_channel_t *dma);
+extern code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dma_channel_t *self), 
+    event_t *on_manual_transfer_finished);
 extern code_t hal_dma_ch_activate(dma_channel_t *dma);
 extern code_t hal_dma_deinit(dma_channel_t *dma);
 extern code_t hal_dma_ch_start(dma_channel_t *dma);
