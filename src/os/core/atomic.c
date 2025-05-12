@@ -4,15 +4,17 @@
 
 #if OS_CAPS(CORE_ATOMIC)
 
-// indicates whether transient atomic ops will be pre-allocated with a mutex, and
-// retain it even after being used. otherwise, transient ops are 'dynamic' and will
-// be allocated on demand, and disposed after each use
+// indicates whether transient atomic ops will be pre-allocated with a hal implementation, and
+// retain it even after being used. otherwise, transient ops are 'dynamic' and
+// an implementation will be allocated on demand, and disposed after each use
 #define STATIC_TRANSIENT_OPS 0
 #define DYNAMIC_TRANSIENT_OPS (!STATIC_TRANSIENT_OPS)
 
 #define MIN_TRANSIENT_OPS 2
 #define MAX_TRANSIENT_OPS 8
 #define ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS TICKS_MAX
+
+static code_t __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags);
 
 static component_log_t __atomic_ops_log = {0};
 static pool_t __transient_ops_pool = {0};
@@ -28,7 +30,7 @@ id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
 static initialization_status_t __atomic_initialize_status = INITIALIZATION_STATUS_UNINITIALIZED;
 
 bool __atomic_ops_initialized() {
-    return __atomic_initialize_status == INITIALIZATION_STATUS_UNINITIALIZED;
+    return __atomic_initialize_status == INITIALIZATION_STATUS_INITIALIZED;
 }
 
 void __init_atomic_ops() {
@@ -39,22 +41,27 @@ void __init_atomic_ops() {
     debug_name_set(&pool_args, "transient_ops_pool");
     pool_args.auto_expand = MAX_TRANSIENT_OPS > MIN_TRANSIENT_OPS;
     pool_args.init_capacity = MIN_TRANSIENT_OPS;
+    pool_args.max_capacity = MAX_TRANSIENT_OPS;
     pool_args.item_init.prealloc = true;
     pool_args.preserve_returned_values = true;
     pool_args.item_type.datatype = DATATYPE_OBJECT;
     pool_args.item_type.size_hint = sizeof(atomic_op_t);
-    pool_args.log = &__atomic_ops_log;
-    log_config_t log_cfg = LOG_CONFIG();
+    // pool_args.log = &__atomic_ops_log;
+    // log_config_t log_cfg = LOG_CONFIG();
     // log_cfg.get_tag = __atomic_op_get_tag;
-    pool_args.log_config = &log_cfg;
+    // pool_args.log_config = &log_cfg;
     pool_init(&__transient_ops_pool, &pool_args);
 
 #if STATIC_TRANSIENT_OPS
-    for (int i = 0; i < MIN_TRANSIENT_OPS; i++) {
-        __atomic_op_init(&__transient_ops[i], ATOMIC_OP_FLAG_TRANSIENT);
+    // pre-allocate transient ops with a hal implementation that they will retain
+    iterator_t itr;
+    container_get_iterator(&__transient_ops_pool.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+    while (iterator_next(&itr) != NULL) {
+        atomic_op_t *op = (atomic_op_t *)itr.current;
+        __atomic_op_init(op, ATOMIC_OP_FLAG_TRANSIENT);
     }
 #endif
-    __atomic_initialize_status = INITIALIZATION_STATUS_UNINITIALIZED;
+    __atomic_initialize_status = INITIALIZATION_STATUS_INITIALIZED;
 }
 
 // STARTUP_TASK(__init_atomic_ops, SET_PRIORITY(PRIORITY_MAX, -1), NULL);
@@ -130,10 +137,23 @@ atomic_op_t *atomic_transient_begin_timout(ticks_t wait_timeout) {
     }
 
 #if DYNAMIC_TRANSIENT_OPS
+    // dynamic transient ops are not pre-allocated, so we need to initialize them
+    uint8_t tries = 0;
+    while (op->impl != NULL) {
+        error(CODE_INVALID_STATE, "transient atomic op just came from pool but is already initialized");
+        atomic_op_dispose(op);
+        op = pool_take(&__transient_ops_pool);
+        tries++;
+
+        if (tries > MAX_TRANSIENT_OPS) {
+            error(CODE_RESOURCE_UNAVAILABLE, "transient_ops_pool is exhausted");
+            return NULL;
+        }
+    }
     __atomic_op_init(op, ATOMIC_OP_FLAG_TRANSIENT | ATOMIC_OP_FLAG_ASSIGNED);
 #else
-    __atomic_op_reset(op);
-    op->flags = ATOMIC_OP_FLAG_TRANSIENT | ATOMIC_OP_FLAG_ASSIGNED;
+    // __atomic_op_reset(op);
+    // op->flags |= ATOMIC_OP_FLAG_ASSIGNED;
 #endif
 
     if (atomic_op_begin_timeout(op, wait_timeout) >= CODE_SUCCESS) {
@@ -157,8 +177,6 @@ code_t atomic_transient_end(atomic_op_t *self) {
 #if DYNAMIC_TRANSIENT_OPS
     atomic_op_dispose(self);
 #endif
-
-    pool_return(&__transient_ops_pool, self);
 
     return result;
 }

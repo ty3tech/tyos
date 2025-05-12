@@ -68,6 +68,7 @@ int container_init(container_t *self, container_config_t *config) {
     self->item_type = config->item_type;
     self->container_type = config->container_type;
     self->capacity = 0;
+    self->max_capacity = config->max_capacity;
     self->flags = 0;
     self->items = NULL;
     idgen_init(&self->idgen, 1);
@@ -251,6 +252,20 @@ code_t container_expand(container_t *self, container_size_tr add_capacity) {
 
 // returns true if the operation was successful and the size of the items storage changed.
 code_t container_resize(container_t *self, container_size_tr new_capacity) {
+    if (new_capacity == self->capacity) {
+        return CODE_NO_CHANGE;
+    }
+    if (self->max_capacity > 0 && new_capacity > self->max_capacity) {
+        if (self->capacity < self->max_capacity) {
+            new_capacity = self->max_capacity;
+            container_warn("container_resize: new capacity %u exceeds max capacity %u, resizing to max capacity", 
+                new_capacity, self->max_capacity);
+        } else {
+            return container_error(CODE_INVALID_ARGS, "container_resize: container is already at max capacity %u", 
+                new_capacity, self->max_capacity);
+        }
+    }
+
     container_size_tr prev_capacity = self->capacity;
 
     if (new_capacity == 0) {

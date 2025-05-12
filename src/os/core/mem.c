@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 66812;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 529428;
+volatile static const size_t __STATIC_MEM_ALLOCD = 66800;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 530420;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -217,6 +217,9 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
 
     // tracked allocs are stored in a hashtable keyed by the addr of the mem_alloc struct,
     // not the user ptr
+    // TODO: this storage is a bit redundant, we are storing the same data twice
+    // the hashtable is keyed by the alloc ptr, and the alloc is also the value so it's 
+    // the same ptr in the end. could this be simplified? maybe a simpler/lighter structure to store them?
     if_try(hashtable_insert(&__allocs, alloc_ptr, alloc)) {
 #if TRACK_LARGEST_ALLOC
         if (allocator->stats->largest_alloc == NULL || alloc->size > allocator->stats->largest_alloc->size) {

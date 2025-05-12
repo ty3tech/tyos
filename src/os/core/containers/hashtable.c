@@ -512,9 +512,9 @@ static code_t __hashtable_set_entry(hashtable_t *table, void *key, void* value,
         if (table->config.key_size == 0) {
             table->config.key_size = sizeof(int);
         }
-        void *new_key = table->config.mem->alloc(table->config.key_size);
+        void *new_key = MALLOC_FROM(table->config.mem, table->config.key_size);
         // use the pointer value as the key
-        memcpy(new_key, key, table->config.key_size);
+        MEMCPY_FROM(table->config.mem, new_key, key, table->config.key_size);
         key = new_key;
     } else if (table->config.key_type == HASHTABLE_KEY_PTR){
         // // use the pointer addr as the key?
@@ -544,7 +544,9 @@ static code_t __hashtable_set_entry(hashtable_t *table, void *key, void* value,
                 goto cleanup;
             }
             // alloc new entry at end of chain
-            empty = table->config.mem->alloc(sizeof(hashtable_entry_t));
+            // TODO: this fires a lot creating lots of small allocations and maybe leading to fragmentation?
+            // would it be better to allocate a chunk of memory to grab empty entries from?
+            empty = MALLOC_FROM(table->config.mem, sizeof(hashtable_entry_t));
             if (empty == NULL) {
                 result = CODE_ALLOC_FAIL;
                 goto cleanup;
@@ -559,7 +561,7 @@ static code_t __hashtable_set_entry(hashtable_t *table, void *key, void* value,
                 entries[index] = *empty;
             }
         } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
-            if (__hashtable_expand(table)) {
+            if_try(__hashtable_expand(table)) {
                 // TODO: shouldn't reach here, all public methods validate table size and expand before setting...
                 // expand table and retry
                 warn("ht[%s] expanded within set_entry", debug_name_get(&table->config));
@@ -653,6 +655,8 @@ static code_t __hashtable_expand(hashtable_t *table) {
                 __hashtable_set_entry(table, entry.key, entry.value, 
                     new_entries, new_capacity, false, true, NULL, false);
             }
+        } else if (entry.value != NULL || entry.next != NULL) {
+            result = error(CODE_NULL_REF, "found hashtable entry with null key but non-null value or next");
         }
     }
     

@@ -139,6 +139,8 @@ typedef struct __container {
     id16_t id;
     container_flags_tr flags;
     container_size_tr capacity;
+    // 0 for no limit (unless limited by other means)
+    container_size_tr max_capacity;
     container_type_t container_type;
     struct __container_item *items;
     container_item_type_t item_type;  
@@ -168,6 +170,7 @@ typedef struct {
     container_item_type_t item_type;
     container_item_init_t item_init;
     container_size_t init_capacity;
+    container_size_t max_capacity;
     container_type_t container_type;
     mlen_t item_size;
     bool auto_expand;
@@ -187,6 +190,7 @@ typedef struct {
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .item_init = {0}, \
     .init_capacity = 0, \
+    .max_capacity = 0, \
     .container_type = CONTAINER_TYPE_UNKNOWN, \
     .item_size = 0, \
     .auto_expand = false, \

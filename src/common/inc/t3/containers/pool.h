@@ -24,6 +24,7 @@ typedef struct {
     container_item_init_t item_init;
     container_item_type_t item_type;
     container_size_tr init_capacity;
+    container_size_tr max_capacity;
     bool auto_expand;
     bool preserve_returned_values;
     const allocator_t *mem;
@@ -38,6 +39,7 @@ typedef struct {
     .item_init = {.prealloc = true}, \
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .init_capacity = 0, \
+    .max_capacity = 0, \
     .auto_expand = true, \
     .preserve_returned_values = true, \
     .mem = ALLOCATOR_DEFAULT \

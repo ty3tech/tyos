@@ -83,6 +83,7 @@ code_t pool_init(pool_t *self, pool_config_t *args) {
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
     base_args.init_capacity = args->init_capacity;
+    base_args.max_capacity = args->max_capacity;
     base_args.container_type = CONTAINER_TYPE_POOL;
     base_args.auto_expand = args->auto_expand;
     base_args.item_size = POOL_ITEM_SIZE;
