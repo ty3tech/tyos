@@ -25,7 +25,7 @@ typedef struct __linked_item {
     container_item_t base; // TODO:
     struct __linked_item *next;
     struct __linked_item *prev;
-} linked_item_t;
+} linked_item_t; // TODO: should this be renamed to linklist_item_t for clarity?
 
 typedef struct {
     container_t base;
@@ -43,7 +43,10 @@ typedef struct {
     bool auto_expand;
     linklist_type_t type;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
+#endif
     impl_t impl;
 } linklist_config_t;
 
@@ -52,9 +55,9 @@ typedef struct {
     .init_capacity = 0, \
     .auto_expand = true, \
     .type = LINKLIST_TYPE_NORMAL, \
-    .mem = mem, \
-    .log_config = NULL, \
-    .impl = NULL
+    .mem = ALLOCATOR_DEFAULT, \
+    .impl = NULL \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define LINKLIST_CONFIG(...) CONFIG(linklist_config_t, LINKLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -73,6 +76,8 @@ extern void *linklist_peek_head(linklist_t *list);
 extern void *linklist_peek_tail(linklist_t *list);
 extern linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
 extern linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
+extern linked_item_t *linklist_get_item_at(linklist_t *list, index_t index);
+extern ptr_t linklist_get_at(linklist_t *list, index_t index);
 extern container_size_tr linklist_clear(linklist_t *list);
 extern void linklist_dispose(linklist_t *list);
 

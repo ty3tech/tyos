@@ -19,7 +19,13 @@ include(${CMAKE_CURRENT_LIST_DIR}/tools/cmake/t3.cmake)
 include(${T3_CMAKE_PATH}/env.cmake)
 load_env_files(${CMAKE_CURRENT_LIST_DIR})
 
-set(PRINT_VARS FALSE)
+add_link_options(-Wl,--print-memory-usage)
+
+if (DEFINED ENV{LOG_LEVEL})
+    set_log_level($ENV{LOG_LEVEL})
+endif()
+
+set(PRINT_VARS TRUE)
 set(BUILD_SHARED_LIBS ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
@@ -38,7 +44,7 @@ else()
         set(mod_path ${CMAKE_CURRENT_LIST_DIR}/${inc_mod})
         get_filename_component(mod_path ${mod_path} ABSOLUTE)
         if (EXISTS ${mod_path})
-            log("loading .env from included module ${mod_path}")
+            info("loading .env from included module ${mod_path}")
             list(APPEND INCLUDE_MODULES ${mod_path})
             load_env_files(${mod_path})
         else()
@@ -60,25 +66,26 @@ include(${T3_CMAKE_PATH}/execute.cmake)
 include(${T3_CMAKE_PATH}/modules.cmake)
 include(${T3_CMAKE_PATH}/init.cmake)
 
-port_invoke(config_project)
+port_invoke(pre_config_project)
 
-log("setting up T3 project")
-
-log("toolchain compiler selection:")
+info("setting up T3 project")
+verbose("toolchain compiler selection:")
 var(CMAKE_C_COMPILER)
 var(CMAKE_CXX_COMPILER)
 var(CMAKE_ASM_COMPILER)
 
 if ("${PROJECT_NAME}" STREQUAL "")
-    log("creating project gtrpal")
+info("creating project gtrpal")
     project(gtrpal LANGUAGES C CXX ASM)
-    set(CMAKE_C_STANDARD 11)
-    set(CMAKE_CXX_STANDARD 20)
+    set(CMAKE_C_STANDARD $ENV{C_STANDARD})
+    set(CMAKE_CXX_STANDARD $ENV{CXX_STANDARD})
 else()
     message("project name already set: ${PROJECT_NAME}")
 endif()
 
-log("executing python cmd: pre_config")
+port_invoke(post_config_project)
+
+info("executing python cmd: pre_config")
 # py_cmd(gtrpal_pre_config "--port=${HAL_TARGET}")
 py_cmd(pre_config "--port=${HAL_TARGET}")
 
@@ -90,8 +97,20 @@ t3_add_subdirectory(${T3_ENV_PATH})
 
 t3_add_subdirectory(src)
 
+var(CMAKE_C_COMPILER_ID)
+var(CMAKE_CXX_COMPILER_ID)
+var(CMAKE_ASM_COMPILER_ID)
+
 # TODO: this came from pico sdk cmake, not sure if it's needed
 if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    info("adding GNU specific linker/compiler flags")
+    # add_compile_options(-ffunction-sections)
+    # add_compile_options(-fdata-sections)
+    # add_compile_options(-fno-exceptions)
+    # add_compile_options(-fno-rtti)
+    # add_compile_options(-fno-unwind-tables)
+
+    # add_link_options(-Wl,--gc-sections)
     add_compile_options(-Wall)
     add_compile_options(-Wno-maybe-uninitialized)
     add_compile_options(-Wno-missing-braces)

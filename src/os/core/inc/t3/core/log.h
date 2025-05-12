@@ -53,6 +53,8 @@ __decl_initializer__(hal_logging);
 ilog_writer_t *def_log();
 stream_t *def_log_stream();
 
+void init_logging();
+
 void log_writer_init(ilog_writer_t *log, log_config_t *config);
 const char *log_get_severity_tag(log_severity_t severity);
 void log_indent(log_config_t *config, short indent_by);
@@ -61,13 +63,18 @@ void indent(short indent_by);
 void indent_to(short indent_to);
 void log_write(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
 void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
+#if OS_CAPS(CORE_CLI)
 void log_heading(log_config_t *config, cli_heading_t *heading, char *format, va_list valist);
+#else
+void log_heading(log_config_t *config, const char *heading, char *format, va_list valist);
+#endif
 void heading1(char *msg, ...);
-void log_header1(log_config_t *config, char *msg, ...);
+void log_heading1(log_config_t *config, char *msg, ...);
 void heading2(char *msg, ...);
 void log_heading2(log_config_t *config, char *msg, ...);
 void heading3(char *msg, ...);
 void log_heading3(log_config_t *config, char *msg, ...);
+void debugv(char *msg, va_list valist);
 void log_debug(log_config_t *config, char *msg, ...);
 void log_verbose(log_config_t *log, char *msg, ...);
 void verbose(char *msg, ...);
@@ -75,9 +82,11 @@ void log_info(log_config_t *config, char *msg, ...);
 void log_warn(log_config_t *config, char *msg, ...);
 code_t log_error(log_config_t *config, code_t code, char *msg, ...);
 code_t log_fatal(log_config_t *config, code_t code, char *msg, ...);
+#if OS_CAPS(CORE_MARKDOWN)
+void markdown(log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
 void log_markdown(icli_log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, ...);
 void log_markdownv(icli_log_writer_t *log, log_config_t *config, log_severity_t severity, code_t code, char *msg, va_list valist);
-
+#endif
 char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order);
 char *bin8(char b);
 

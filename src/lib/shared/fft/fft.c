@@ -8,13 +8,12 @@
 #if OS_CAPS(CORE_PROPS)
 static float __fft_dc_offset = FFT_DC_OFFSET;
 static uint32_t __fft_sample_size = FFT_SAMPLE_SIZE;
+prop_t fft_dc_offset_prop;
+prop_t fft_sample_size_prop;
 #endif
 
-void fft_init() {
+static void __fft_init() {
 #if OS_CAPS(CORE_PROPS)
-    prop_t fft_dc_offset_prop;
-    prop_t fft_sample_size_prop;
-
     prop_config_t prop_config = PROP_CONFIG_DEFAULT();
     prop_config.name = "fft_dc_offset";
     prop_config.description = "DC offset for FFT";
@@ -32,6 +31,8 @@ void fft_init() {
     prop_set_uint32(&fft_sample_size_prop, FFT_SAMPLE_SIZE);
 #endif
 }
+
+STARTUP_TASK(__fft_init, TASK_PRIORITY_MIN, NULL);
 
 #endif
 

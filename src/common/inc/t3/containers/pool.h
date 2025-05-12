@@ -27,7 +27,10 @@ typedef struct {
     bool auto_expand;
     bool preserve_returned_values;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
+#endif
 } pool_config_t;
 
 #define POOL_CONFIG_DEFAULT \
@@ -37,8 +40,8 @@ typedef struct {
     .init_capacity = 0, \
     .auto_expand = true, \
     .preserve_returned_values = true, \
-    .mem = mem, \
-    .log_config = NULL
+    .mem = ALLOCATOR_DEFAULT \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define POOL_CONFIG(...) CONFIG(pool_config_t, POOL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 #define TYPED_POOL_CONFIG(_type, ...) POOL_CONFIG(.item_type = {DATATYPE_OBJECT, sizeof(_type)}, __VA_ARGS__)
 // #define TYPED_POOL_CONFIG(_type) {{0}, {0}, {DATATYPE_OBJECT, sizeof(_type)}, 0, true, true, mem, NULL};

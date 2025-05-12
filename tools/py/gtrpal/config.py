@@ -336,8 +336,8 @@ def post_config(ctx, modules: str, port: str, board: str, caps: str, resx: str, 
 
 
 if __name__ == "__main__":
-    # run_cmd("pre_config", args=["--port", "esp32"])
-    GtrpalCommand.default_cli_return_mode(False)
-    run_cmd("post_config", named_args=[("--modules", "/home/tye/src/digihell"), ("--port", "rp2"), 
-                                ("--board", "rp2040")])
+    run_cmd("pre_config", named_args=[("--port", "rp2")])
+    # GtrpalCommand.default_cli_return_mode(False)
+    # run_cmd("post_config", named_args=[("--modules", "/home/tye/src/digihell"), ("--port", "rp2"), 
+    #                             ("--board", "rp2040")])
 

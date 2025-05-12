@@ -1,4 +1,5 @@
 #include "t3/io/board.h"
+#include "t3/io/cpu.h"
 #include "t3/io/pins.h"
 #include "t3/io/gpio.h"
 #include "t3/io/spi.h"
@@ -9,6 +10,7 @@
 #include "t3/io/irq.h"
 #include "t3/io/storage.h"
 #include "t3/core/log.h"
+#include "t3/hal/sys.h"
 
 
 #if OS_CAPS(IO_BOARD)
@@ -58,19 +60,11 @@ code_t board_init(board_t *self, bool init_gpio) {
     int i = 0;
 
     for (i = 0; i < BOARD_CPU_COUNT; i++) {
-        self->cpu_cores[i].core_num = i;
-        cpu_core_init(&self->cpu_cores[i], i);
-    }
-
-    for (i = 0; i < BOARD_CPU_COUNT; i++) {
         cpu_t *cpu = &self->cpu[i];
-        cpu->id = i;
-        cpu->error = CODE_SUCCESS;
+        try_fail(cpu_init(cpu, i));
 
-        if (i == 0) {
-            cpu->proc = &main_proc;
-        } else {
-            cpu->proc = NULL;
+        for (i = 0; i < BOARD_CPU_CORE_COUNT; i++) {
+            try_fail(cpu_core_init(&cpu->cores[i], cpu, i));
         }
     }
 #if OS_CAPS(IO_IRQ)
@@ -108,7 +102,7 @@ code_t board_init(board_t *self, bool init_gpio) {
     adc_ctrl_config_t adc_ctrl_config = ADC_CTRL_CONFIG();
     adc_ctrl_config.channels = adc_pins;
     adc_ctrl_config.num_channels = BOARD_ADC_COUNT;
-    adc_ctrl_config.clock_div = hal_adc_get_clock_div();
+    adc_ctrl_config.clock_div = 0;
 #ifdef BOARD_ADC_VREF
     adc_ctrl_config.vref = BOARD_ADC_VREF;
 #endif
@@ -182,12 +176,34 @@ code_t board_init(board_t *self, bool init_gpio) {
     return hal_board_after_init(self);
 }
 
-cpu_core_t *board_get_cpu_core(board_t *self, inst_num_t core_num) {
-    return &self->cpu_cores[core_num];
+cpu_t *board_get_cpu(board_t *self, cpu_id_t cpu_id) {
+    cpu_t *cpu = NULL;
+    for (int i = 0; i < self->cpu_cnt; i++) {
+        if (self->cpu[i].id == cpu_id) {
+            return &self->cpu[i];
+        }
+    }
+    return NULL;
+}
+
+cpu_core_t *board_get_cpu_core(board_t *self, cpu_id_t cpu_id, inst_num_t core_num) {
+    if (core_num >= BOARD_CPU_CORE_COUNT) {
+        error(CODE_INVALID_PARAM, "invalid core_num: %i", core_num);
+        return NULL;
+    }
+    
+    cpu_t *cpu = board_get_cpu(self, cpu_id);
+    
+    if (cpu == NULL) {
+        error(CODE_INVALID_PARAM, "invalid cpu_id: %i", cpu_id);
+        return NULL;
+    }
+    
+    return &cpu->cores[core_num];
 }
 
 cpu_core_t *board_get_current_cpu_core(board_t *self) {
-    return board_get_cpu_core(self, cpu_get_core_num());
+    return board_get_cpu_core(self, cpu_get_id(), cpu_get_core_num());
 }
 
 
@@ -275,7 +291,21 @@ __attribute__((weak)) spi_bus_t *board_get_spi(board_t *self, inst_num_t inst_nu
 __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
     hal_adc_select(inst_num);
-    return &self->adc[inst_num];
+    return &self->adc_ctrl.channels[inst_num];
+}
+
+input_adc_t *board_claim_adc(board_t *self, inst_num_t inst_num) {
+    input_adc_t *adc = board_get_adc(self, inst_num);
+    if (adc == NULL) {
+        error(CODE_INVALID_PARAM, "invalid adc number: %i", inst_num);
+        return NULL;
+    }
+    code_t result = adc_ctrl_claim_ch(&self->adc_ctrl, inst_num, adc);
+    if (result != CODE_SUCCESS) {
+        error(result, "failed to claim adc channel %i", inst_num);
+        return NULL;
+    }
+    return adc;
 }
 #endif
 

@@ -33,8 +33,9 @@ template_module_t template_mod = {
 // registers the module automatically on system startup
 // only use this method if the module is not being loaded dynamically
 // using environment config, otherwise it will be registered twice!
-__attribute__((constructor)) static void __register_module() {
+static void __register_module(void *args) {
     module_register((module_reg_t){
         .module = &template_mod.base,
     });
 }
+STARTUP_TASK(__register_module, PRIORITY_MIN, NULL);

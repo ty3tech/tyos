@@ -33,6 +33,14 @@ typedef enum {
 } dma_periph_type_t;
 
 typedef enum {
+    DMA_CH_STATUS_UNINITIALIZED,
+    DMA_CH_STATUS_INACTIVE,
+    DMA_CH_STATUS_IDLE,
+    DMA_CH_STATUS_BUSY,
+    DMA_CH_STATUS_ERROR,
+} dma_ch_status_t;
+
+typedef enum {
     DMA_WORD_SIZE_8 = 8,
     DMA_WORD_SIZE_16 = 16,
     DMA_WORD_SIZE_32 = 32,
@@ -56,6 +64,7 @@ typedef struct {
     // volatile void *dst_addr;
     dma_size_t size;
     len_t len;
+    dma_ch_status_t status;
 #if OS_CAPS(CORE_EVENTS)
     event_t on_finished;
 #endif
@@ -80,13 +89,16 @@ typedef struct {
 } dma_transfer_t;
 
 
-extern code_t hal_dma_ch_init(dma_channel_t *dma);
+extern code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dma_channel_t *self), 
+    event_t *on_manual_transfer_finished);
+extern code_t hal_dma_ch_activate(dma_channel_t *dma);
 extern code_t hal_dma_deinit(dma_channel_t *dma);
 extern code_t hal_dma_ch_start(dma_channel_t *dma);
 extern code_t hal_dma_ch_stop(dma_channel_t *dma);
 extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_out);
 extern bool hal_dma_is_ch_busy(dma_channel_t *self);
 extern code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);
+uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self);
 #if OS_CAPS(IO_IRQ)
 extern code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst);
 #endif

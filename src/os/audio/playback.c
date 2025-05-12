@@ -1,6 +1,8 @@
 #include "t3/audio/playback.h"
 #include "t3/math.h"
 #include "t3/core/log.h"
+#include "t3/containers/core.h"
+#include "t3/containers/linklist.h"
 
 
 #if OS_CAPS(AUDIO_PLAYBACK)
@@ -9,15 +11,137 @@
 id32_t AUDIO_PLAYER_STATE_CHANGED_EVENT = 2001;
 id32_t AUDIO_PLAYER_RHYTHM_CHANGED_EVENT = 2002;
 
+static code_t __remove_plugin(audio_plugin_host_t *host, audio_plugin_t *plugin, bool dispose) {
+    // TODO: a standalone remove_plugin function that updates the host list etc.
+    try_fail_seq(
+        audio_plugin_stop(plugin),
+        audio_plugin_dispose(plugin));
+    return CODE_SUCCESS;
+}
+
+static code_t __insert_plugin(audio_plugin_host_t *host, audio_plugin_t *plugin, 
+    audio_plugin_slot_types_t slot_type, audio_plugin_slot_t slot, audio_plugin_insert_t insert_behavior) {
+    validatec(host != NULL, CODE_NULL_REF);
+
+    validatecs(plugin != NULL, CODE_INVALID_ARGS, "plugin is null");
+    validate(plugin->compatible_slots != AUDIO_PLUGIN_SLOT_TYPE_NONE);
+    validatecsf(has_any_flags(slot_type, plugin->compatible_slots), CODE_INVALID_TYPE, "plugin %s is not compatible with slot type", plugin->name);
+    validatecsf(has_any_flags(slot_type, host->compatible_slots), CODE_INVALID_TYPE, "host is not compatible with slot type: %i", slot_type);
+    validatecsf(has_any_flags(host->compatible_slots, plugin->compatible_slots), CODE_INVALID_TYPE, "plugin %s is not compatible with host", plugin->name);
+    validatecsf(slot != AUDIO_PLUGIN_SLOT_NONE, CODE_INVALID_ARGS, "invalid plugin slot: %i. AUDIO_PLUGIN_SLOT_NONE not a valid insert target", slot);
+
+    
+    linklist_t *plugin_list = &host->plugins;
+    validate(plugin_list != NULL);
+
+    if (slot == AUDIO_PLUGIN_SLOT_ANY) {
+        uint8_t slot_num = 0;
+
+        // TODO: find an empty slot in the list
+        linked_item_t *item = plugin_list->head;
+        while (item != NULL) {
+            if (item->base.value == NULL) {
+                slot = slot_num;
+                break;
+            }
+            item = item->next;
+            slot_num++;
+        }
+        if (item == NULL) {
+            return error(CODE_RESOURCE_UNAVAILABLE, "no empty slot found for plugin");
+        }
+    }
+
+    validatecsf(slot < plugin_list->base.capacity, CODE_INVALID_ARGS, "invalid plugin slot: %i", slot);
+
+    code_t result = CODE_SUCCESS;
+    debug("inserting plugin into slot %i...", slot);
+    
+    // TODO: verify plugin isn't already added to another host
+
+    linked_item_t *item = linklist_get_item_at(plugin_list, slot);
+    validatecsf(item != NULL, CODE_INVALID_ARGS, "invalid plugin slot: %i", slot);
+
+    if (insert_behavior == AUDIO_PLUGIN_INSERT_ADD) {
+        if (item->base.value != NULL) {
+            return error(CODE_RESOURCE_UNAVAILABLE, "plugin slot %i already active and insert_behavior=ADD", slot);
+        } else {
+            item->base.value = plugin;
+            debug("plugin inserted into slot %i", slot);
+        }
+    } else if (insert_behavior == AUDIO_PLUGIN_INSERT_REPLACE) {
+        if (item->base.value != NULL) {
+            try_fail_seq(
+                audio_plugin_stop(item->base.value),
+                audio_plugin_dispose((audio_plugin_t *)item->base.value));
+            debug("plugin replaced in slot %i", slot);
+        } else {
+            debug("plugin inserted into slot %i", slot);
+        }
+        item->base.value = plugin;
+    } else if (insert_behavior == AUDIO_PLUGIN_INSERT_SHIFT_DESTRUCTIVE || 
+        insert_behavior == AUDIO_PLUGIN_INSERT_SHIFT_NON_DESTRUCTIVE) {
+        linked_item_t *shift = item->next;
+        // look for the next empty slot starting from the slot to be inserted
+        while (shift != NULL && shift->base.value != NULL) {
+            shift = shift->next;
+        }
+
+        if (shift == NULL) {
+            // no empty slot was found
+            if (insert_behavior == AUDIO_PLUGIN_INSERT_SHIFT_NON_DESTRUCTIVE) {
+                return error(CODE_RESOURCE_UNAVAILABLE, "no empty slot found for plugin shift");
+            } else {
+                // destructive shift - if no empty slot was found, start from the tail
+                // this will shift all proceeding plugins forward one slot, 
+                // and shift one plugin off the end of the list
+                shift = plugin_list->tail;
+                try_fail_seq(
+                    audio_plugin_stop(shift->base.value),
+                    audio_plugin_dispose((audio_plugin_t *)shift->base.value));
+            }
+        } // else we found at least one empty slot so we can shift without removing any plugins
+
+        do {
+            int shift_slot = PLUGINS_PER_CHANNEL;
+            linked_item_t *prev = shift->prev;
+
+            if (prev->base.value != NULL) {
+                shift->base.value = prev->base.value;
+                prev->base.value = NULL;
+                debug("plugin shifted from slot %i to slot %i", shift_slot - 1, shift_slot);
+            }
+            shift = prev;
+            shift_slot--;
+        }
+        while (shift != NULL && shift->prev != NULL && shift != item);
+    } else {
+        return error(CODE_INVALID_ARGS, "invalid insert behavior: %i", insert_behavior);
+    }
+
+    plugin->slot_type = slot_type;
+    plugin->slot = slot;
+    plugin->host = host;
+    // plugin->is_enabled = true; // TODO: enable by default when inserting?
+
+    if (plugin->start != NULL) {
+        result = plugin->start(plugin);
+    }
+
+    return result;
+}
+
 
 //**** PLAYBACK CHANNEL ****//
 static void __channel_init(playback_channel_t *self, uint8_t channel_num, playback_channel_type_t channel_type) {
     self->channel = channel_num;
     self->channel_type = channel_type;
+    self->compatible_slots = AUDIO_PLUGIN_SLOT_TYPE_SINGLE_CHANNEL | AUDIO_PLUGIN_SLOT_TYPE_MULTI_CHANNEL;
     self->is_muted = false;
     self->volume = 1.0;
     self->next = NULL;
     self->prev = NULL;
+    self->sound = NULL;
 #if OS_CAPS(IO_CONTROLS)
     self->volume_ctrl = NULL;
 #endif
@@ -32,18 +156,28 @@ static void __channel_init(playback_channel_t *self, uint8_t channel_num, playba
     }
     prop_init(&self->volume_prop, &PROP_CONFIG(.name = name_buf, .datatype = DATATYPE_FLOAT32, .pvalue = &self->volume, .description = "volume level for channel"));
 #endif
-    self->plugins = mem->alloc(sizeof(audio_plugin_t) * PLUGINS_PER_CHANNEL);
 
+    linklist_config_t plug_list_cfg = LINKLIST_CONFIG();
+    plug_list_cfg.auto_expand = false;
+    plug_list_cfg.init_capacity = PLUGINS_PER_CHANNEL;
+    debug_name_setf(&plug_list_cfg, "playback_channel_%d_plugins", channel_num);
+    linklist_init(&self->plugins, &plug_list_cfg);
+
+    // TODO: ensure this is working, list looks empty...
+    // initialize the plugin list with empty slots so they can be traversed
     for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
-        self->plugins[i] = NULL;
+        linklist_push(&self->plugins, NULL, 0);
     }
 }
 
 static void __channel_update(audio_player_t *player, playback_channel_t *self, sound_t *sound) {
     if (sound != NULL) {
-        for (uint8_t i = 0; i < PLUGINS_PER_CHANNEL; i++) {
-            if (self->plugins[i] != NULL && self->plugins[i]->is_enabled) {
-                self->plugins[i]->update(self->plugins[i], player, sound);
+        iterator_t itr;
+        container_get_iterator(&self->plugins.base, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+        while (itr.next(&itr)) {
+            audio_plugin_t *plugin = (audio_plugin_t *)itr.next(&itr);
+            if (plugin != NULL && plugin->is_enabled) {
+                plugin->update(plugin, player, sound);
             }
         }
 
@@ -60,25 +194,8 @@ static void __channel_update(audio_player_t *player, playback_channel_t *self, s
     self->sound = sound;
 }
 
-bool channel_insert_plugin(playback_channel_t *self, audio_plugin_t *plugin, uint8_t slot, bool overwrite) {
-    debug("inserting plugin into slot %i...", slot);
-    if (slot > PLUGINS_PER_CHANNEL) {
-        raise_error_msgf("invalid plugin slot: %i. max per channel is %i", slot, PLUGINS_PER_CHANNEL);
-        return false;
-    }
-
-    if (self->plugins[slot] != NULL) {
-        if (!overwrite) {
-            raise_error_msgf("plugin slot %i already active and overwrite=false", slot);
-            return false;
-        } else {
-            plugin_dispose(self->plugins[slot]);
-        }
-    }
-
-    self->plugins[slot] = plugin;
-    debug("plugin inserted into slot %i", slot);
-    return true;
+code_t channel_insert_plugin(playback_channel_t *self, audio_plugin_t *plugin, audio_plugin_slot_t slot, audio_plugin_insert_t insert_behavior) {
+    return __insert_plugin((audio_plugin_host_t *)self, plugin, AUDIO_PLUGIN_SLOT_TYPE_SINGLE_CHANNEL, slot, insert_behavior);
 }
 
 
@@ -108,8 +225,8 @@ static void __timeline_update(audio_player_t *player) {
 
 
 //**** PLAYBACK MIXER ****//
-static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
-    if (player->source == NULL) {
+static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer, playback_source_t *source) {
+    if (source == NULL) {
         return;
     }
     if (mixer->channel_count == 0) {
@@ -118,8 +235,9 @@ static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
     if (mixer->channels == NULL) {
         return;
     }
+
     for (uint8_t i = 0; i < mixer->channel_count; i++) {
-        sound_t *sound = player->source->get_channel(player->source, i);
+        sound_t *sound = source->get_channel(source, i);
         sound->volume.mix = 1.0;
         // sound->note.volume = 1.0;
         __channel_update(player, &mixer->channels[i], sound);
@@ -132,21 +250,75 @@ static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer) {
 
 
 //**** PLUGIN ****//
-void plugin_init(audio_plugin_t *self, char *name, void *impl) {
+void audio_plugin_init(audio_plugin_t *self, char *name, void *impl) {
+    self->name = name;
     self->impl = impl;
+    self->compatible_slots = AUDIO_PLUGIN_SLOT_TYPE_NONE;
+    self->plugin_type = AUDIO_PLUGIN_TYPE_NONE;
+    self->persistence = AUDIO_PLUGIN_PERSISTENCE_INSTANCED;
     self->is_enabled = true;
-    self->next = NULL;
-    self->prev = NULL;
+    self->host = NULL;
     self->update = NULL;
+    self->start = NULL;
+    self->stop = NULL;
+    self->enable = NULL;
+    self->dispose = NULL;
+    self->slot = AUDIO_PLUGIN_SLOT_NONE;
+    self->slot_type = AUDIO_PLUGIN_SLOT_TYPE_NONE;
     prop_group_init(&self->props, name, impl);
 }
 
-void plugin_dispose(audio_plugin_t *self) {
+code_t audio_plugin_start(audio_plugin_t *self) {
+    if (self->start != NULL) {
+        return self->start(self->impl);
+    }
+    return CODE_SUCCESS;
+}
+
+code_t audio_plugin_stop(audio_plugin_t *self) {
+    if (self->start != NULL) {
+        return self->stop(self->impl);
+    }
+    return CODE_SUCCESS;
+}
+
+code_t audio_plugin_update(audio_plugin_t *self, audio_player_t *player, sound_t *sound) {
+    if (self->update != NULL) {
+        return self->update(self->impl, player, sound);
+    }
+    return CODE_SUCCESS;
+}
+
+code_t audio_plugin_enable(audio_plugin_t *self, bool enabled) {
+    if (self->enable != NULL) {
+        if_try(self->enable(self->impl, enabled)) {
+            self->is_enabled = enabled;
+        } else {
+            return error(_os_code, "failed to %s plugin %s", enabled ? "enable" : "disable", self->name);
+        }
+    }
+    return CODE_SUCCESS;
+}
+
+code_t audio_plugin_dispose(audio_plugin_t *self) {
+    ptr_t dispose_impl = NULL;
+
     if (self->dispose != NULL) {
-        self->dispose(self->impl);
+        dispose_impl = self->dispose(self->impl);
     }
 
-    mem->free(self);
+    if (self->persistence == AUDIO_PLUGIN_PERSISTENCE_INSTANCED || self->persistence == AUDIO_PLUGIN_PERSISTENCE_SINGLETON) {
+        if (dispose_impl == NULL) {
+            dispose_impl = self->impl;
+        }
+
+        TRY_FREE(dispose_impl);
+    } else if (self->persistence == AUDIO_PLUGIN_PERSISTENCE_STATIC) {
+        // static plugins live in static memory and can not be fully disposed of
+        // TODO: anything to do here?
+    }
+
+    return CODE_SUCCESS;
 }
 
 code_t audio_player_change_rhythm(audio_player_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
@@ -169,7 +341,8 @@ static bool __audio_player_change_state(audio_player_t *self, audio_player_state
 
 
 //**** AUDIO PLAYER ****//
-code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_source_t *source, stopwatch_t *clock) {
+// TODO: take in a config struct instead of impl and clock
+code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, stopwatch_t *clock) {
 #if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, &EVENT_MANAGER_CONFIG(.event_id_type = HASHTABLE_KEY_PTR));
     event_manager_add_event(&self->events, &AUDIO_PLAYER_STATE_CHANGED_EVENT);
@@ -179,11 +352,29 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_sour
 #endif
     
     __audio_player_change_state(self, AUDIO_PLAYER_STATE_UNINITIALIZED);
+
+    arraylist_config_t src_list_cfg = ARRAYLIST_CONFIG();
+    src_list_cfg.item_type.datatype = DATATYPE_OBJECT;
+    src_list_cfg.item_type.size_hint = sizeof(playback_source_t*);
+    debug_name_set(&src_list_cfg, "audio_player_sources");
+    arraylist_init(&self->sources, &src_list_cfg);
+
+    linklist_config_t plug_list_cfg = LINKLIST_CONFIG();
+    plug_list_cfg.auto_expand = false;
+    plug_list_cfg.init_capacity = PLUGINS_PER_PLAYER;
+    debug_name_set(&plug_list_cfg, "audio_player_plugins");
+    linklist_init(&self->plugins, &plug_list_cfg);
+
+    // TODO: ensure this is working, list looks empty...
+    // initialize the plugin list with empty slots so they can be traversed
+    for (uint8_t i = 0; i < PLUGINS_PER_PLAYER; i++) {
+        linklist_push(&self->plugins, NULL, 0);
+    }
     
+    self->compatible_slots = AUDIO_PLUGIN_SLOT_TYPE_AUDIO_PLAYER | AUDIO_PLUGIN_SLOT_TYPE_ALL_CHANNELS;
     self->audio = impl;
     self->ext_clock = clock;
     self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
-    self->source = source;
 
     self->timeline.bar = 0;
     self->timeline.note = 0;
@@ -197,7 +388,7 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, playback_sour
     code_t result = CODE_SUCCESS;
 
     if (self->audio != NULL && self->audio->init_playback != NULL) {
-        result = self->audio->init_playback(self, source, clock);
+        result = self->audio->init_playback(self, clock);
     } else {
         result = error(CODE_INVALID_ARGS, "audio_player_init: audio_player->audio->init_playback not set");
     }
@@ -248,10 +439,17 @@ bool audio_player_update(audio_player_t *self) {
 
         if (stopwatch_timer_has_elapsed(&self->timer)) {
             __timeline_update(self);
-            if (self->source != NULL) {
-                self->source->update(self->source, self);
+
+            for (uint8_t s = 0; s < self->sources.count; s++) {
+                playback_source_t *source = (playback_source_t*)arraylist_get(&self->sources, s);
+
+                if (source != NULL && source->is_enabled) {
+                    source->update(source, self);
+                
+                    __mixer_update(self, &self->mixer, source);
+                }
             }
-            __mixer_update(self, &self->mixer);
+
             stopwatch_timer_reset(&self->timer);
 
             if (self->audio != NULL && self->audio->update_playback != NULL) {
@@ -264,13 +462,8 @@ bool audio_player_update(audio_player_t *self) {
     return false;
 }
 
-void audio_player_change_source(audio_player_t *self, playback_source_t *src) {
-    if (self->source != NULL) {
-        // TODO: dispose of/deactivate old source...
-    }
-
-    self->source = src;
-    // TODO: probably need to reset some things here...
+code_t audio_player_insert_plugin(audio_player_t *self, audio_plugin_t *plugin, audio_plugin_slot_t slot, audio_plugin_insert_t insert_behavior) {
+    return __insert_plugin((audio_plugin_host_t *)self, plugin, AUDIO_PLUGIN_SLOT_TYPE_AUDIO_PLAYER, slot, insert_behavior);
 }
 
 code_t audio_player_pause(audio_player_t *self, bool is_paused) {
@@ -306,6 +499,44 @@ code_t audio_player_start(audio_player_t *self) {
     }
 
     return __audio_player_change_state(self, AUDIO_PLAYER_STATE_PLAYING) ? CODE_SUCCESS : CODE_NO_CHANGE;
+}
+
+#define AUDIO_PLAYER_MAX_SOURCES 8
+
+code_t audio_player_add_source(audio_player_t *self, playback_source_t *src) {
+    if (self->state == AUDIO_PLAYER_STATE_UNINITIALIZED) {
+        return error(CODE_INVALID_STATE, "audio_player_add_source: player is not initialized");
+    }
+
+    if (self->sources.count >= AUDIO_PLAYER_MAX_SOURCES) {
+        return error(CODE_INVALID_STATE, "audio_player_add_source: sources list is at max capacity (%d)", AUDIO_PLAYER_MAX_SOURCES);
+    }
+
+    if_try(arraylist_add(&self->sources, src)) {
+        // TODO: trigger any activation events for the source? auto-enable?
+        src->is_enabled = true;
+        return CODE_SUCCESS;
+    } else {
+        return error(_os_code, "audio_player_add_source: failed to add source to sources list");
+    }
+}
+
+code_t audio_player_remove_source(audio_player_t *self, playback_source_t *src) {
+    index_t index = arraylist_index_of(&self->sources, src);
+
+    if (index >= 0) {
+        // TODO: trigger any deactivation events for the source?
+        ptr_t removed = arraylist_remove_at(&self->sources, (container_size_t)index);
+
+        if (removed == src) {
+            src->is_enabled = false;
+            return CODE_SUCCESS;
+        } else {
+            return error(CODE_INVALID_STATE, "audio_player_remove_source: source not found in sources list");
+        }
+    } else {
+        return error(CODE_INVALID_STATE, "audio_player_remove_source: source not found in sources list");
+    }
 }
 
 // #if OS_CAPS(AUDIO_SN76489)

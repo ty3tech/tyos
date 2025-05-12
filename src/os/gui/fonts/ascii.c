@@ -120,8 +120,6 @@ font_t ascii_font = {
 };
 
 
-__initializer__(ascii_font,
-    font_register(&ascii_font);
-)
+STARTUP_TASK(font_register_handler, SET_PRIORITY(PRIORITY_MIN, 0), (ptr_t)&ascii_font);
 
 #endif

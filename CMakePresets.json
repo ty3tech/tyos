@@ -63,7 +63,18 @@
             }
         },
 
-
+        {
+            "name": "picotool",
+            "inherits": "default",
+            "hidden": false,
+            "cacheVariables": {
+                "CMAKE_PROJECT_NAME": "picotool"
+            },
+            "environment": {
+                "PICO_SDK_PATH": "${sourceDir}/src/ports/rp2/sdk",
+                "PICOTOOL_FETCH_FROM_GIT_PATH": "${sourceDir}/src/ports/rp2/picotool"
+            }
+        },
         {
             "name": "t3",
             "inherits": "default",

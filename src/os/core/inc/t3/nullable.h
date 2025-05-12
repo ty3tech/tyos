@@ -51,6 +51,7 @@ typedef struct {
     bool has_value;
     bool value;
 } nullable_bool_t;
+#define NULLABLE_BOOL(_value) ((nullable_bool_t){.has_value = true, .value = _value})
 
 typedef struct {
     bool has_value;

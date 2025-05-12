@@ -100,7 +100,6 @@ typedef struct {
 #define CTRL_CONFIG_DEFAULT \
     .prop = NULL, \
     .use_irq = CONTROLS_USE_IRQ_DEFAULT
-
 #define CTRL_CONFIG(...) CONFIG(ctrl_config_t, CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -197,8 +196,14 @@ typedef struct __btn_ctrl {
     ctrl_t base;
     io_pin_t *input;
     ptime_t debounce;
+    // was the button active in the previous frame?
     bool was_held;
+    // is the button currently active?
     bool is_held;
+    // was the button pressed/activated in the current frame?
+    bool was_pressed;
+    // was the button released/deactivated in the current frame?
+    bool was_released;
     ticks_t last_change;
     bound_func_b is_pressed;
 #if OS_CAPS(CORE_EVENTS)
@@ -244,12 +249,22 @@ typedef struct {
 
 #define ROT_CTRL_CONFIG(...) CONFIG(rot_ctrl_config_t, ROT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+typedef enum {
+    JOY2_AXIS_NORMAL,
+    JOY2_AXIS_ROTATE_90,
+    JOY2_AXIS_ROTATE_180,
+    JOY2_AXIS_ROTATE_270,
+    JOY2_AXIS_FLIP_X,
+    JOY2_AXIS_FLIP_Y,
+    JOY2_AXIS_FLIP_XY,
+} joy2_axis_t;
 
 typedef struct __joy2_ctrl {
     ctrl_t base;
     pot_ctrl_t x;
     pot_ctrl_t y;
     btn_ctrl_t *btn;
+    joy2_axis_t axis;
     ctrl_func(joy2, get_value);
 } joy2_ctrl_t;
 
@@ -260,13 +275,15 @@ typedef struct {
     btn_ctrl_config_t btn;
     io_pin_t *btn_pin;
     btn_ctrl_t *btn_inst;
+    joy2_axis_t axis;
 } joy2_config_t;
 
 #define JOY2_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
     .btn = BTN_CTRL_CONFIG(), \
     .btn_pin = NULL, \
-    .btn_inst = NULL
+    .btn_inst = NULL, \
+    .axis = JOY2_AXIS_NORMAL
 #define JOY2_CTRL_CONFIG(...) CONFIG(joy2_config_t, JOY2_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -291,6 +308,8 @@ typedef struct {
     arraylist_t irq_reg_list;
     stopwatch_t *clock;
     // uint8_t nirq_reg;
+    // minimum time between updates, 0 for no limit
+    ticks_t update_interval;
 #endif
 } ctrl_mgr_t;
 
@@ -298,18 +317,21 @@ typedef struct {
     stopwatch_t *clock;
     len_t control_count_hint;
     bool enable_irq;
+    // minimum time between updates, 0 for no limit
+    ticks_t update_interval;
 } ctrl_mgr_config_t;
 
 #define CTRL_MGR_CONFIG_DEFAULT \
     .clock = NULL, \
     .control_count_hint = 0, \
-    .enable_irq = CONTROLS_USE_IRQ_DEFAULT 
-
+    .enable_irq = CONTROLS_USE_IRQ_DEFAULT, \
+    .update_interval = 0
 #define CTRL_MGR_CONFIG(...) CONFIG(ctrl_mgr_config_t, CTRL_MGR_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 #if HAL_CAPS(GPIO)
 //**** BUTTON ****//
-btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config);
+code_t btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config);
+bool btn_get_value(btn_ctrl_t *self);
 void btn_dispose(btn_ctrl_t *self);
 
 //**** POTENTIOMETER ****//

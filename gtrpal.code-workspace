@@ -2,6 +2,12 @@
 	"folders": [
 		{
 			"path": "."
+		},
+		{
+			"path": "../gtros"
+		},
+		{
+			"path": "../digihell"
 		}
 	],
 	
@@ -179,7 +185,31 @@
 			"serial.h": "c",
 			"flash.h": "c",
 			"divider.h": "c",
-			"storage.h": "c"
+			"storage.h": "c",
+			"fft.h": "c",
+			"loader.h": "c",
+			"snx4165.h": "c",
+			"gtrpal.h": "c",
+			"ic.h": "c",
+			"perf.h": "c",
+			"thread.h": "c",
+			"display.h": "c",
+			"controls.h": "c",
+			"song.h": "c",
+			"effects.h": "c",
+			"gtrpal_config.h": "c",
+			"plugin.h": "c",
+			"st7789v2.h": "c",
+			"scheduler.h": "c",
+			"m33_eppb.h": "c",
+			"sortlist.h": "c",
+			"music.h": "c",
+			"nuklear.h": "c",
+			"*.def": "c",
+			"bit": "c",
+			"map": "c",
+			"set": "c",
+			"canvas.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -194,9 +224,9 @@
 			"**/.git": true,
 			"**/.svn": true,
 			"**/.hg": true,
-			"**/CVS": true,
 			"**/.DS_Store": true,
 			"**/Thumbs.db": true,
+			"**/CVS": true,
 			".dist": true,
 			".venv": false,
 			"**/__pycache__": true,
@@ -209,11 +239,17 @@
 			"__esp_idf.json": true,
 			"src/modules/archive": true,
 			"docs": true,
-			"tools/py/build": true
+			"tools/py/build": true,
+			"src/ports/rp2/sdk": true,
+			"src/ports/rp2/picotool": true
 		},
 		"explorerExclude.backup": {},
 		"explorerExclude.showPicker": false,
 		"cortex-debug.openocdPath": "/home/tye/.config/Code/User/globalStorage/bmd.stm32-for-vscode/@xpack-dev-tools/openocd/0.12.0-4.1/.content/bin/openocd",
+		"cmake.automaticReconfigure": false,
+		"cmake.configureOnEdit": false,
+		"cmake.configureOnOpen": false,
+		"cmake.parallelJobs": 0,
 	},
 	"extensions": {
 		"recommendations": [

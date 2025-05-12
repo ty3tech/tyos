@@ -7,6 +7,7 @@
 #include "t3/mem.h"
 #include "t3/hash.h"
 #include "t3/containers/core.h"
+#include "t3/atomic.h"
 // #include "t3/lib/common/hash_common.h"
 // #include CFG_USR_IMPL_HASHTABLE_INC
 
@@ -61,8 +62,18 @@ typedef struct __hashtable_config {
     flags8_t impl_flags;
     len_t init_capacity;
     const allocator_t *mem;
+#if OS_CAPS(CORE_ATOMIC)
+    atomic_op_t *lock;
+    ticks_t lock_timeout;
+#endif
     flags8_t flags;
 } hashtable_config_t;
+
+#if OS_CAPS(CORE_ATOMIC)
+#define HASHTABLE_CONFIG_LOCK_DEFAULT .lock = NULL, .lock_timeout = 0,
+#else
+#define HASHTABLE_CONFIG_LOCK_DEFAULT
+#endif
 
 #define HASHTABLE_CONFIG_DEFAULT \
     .key_type = HASHTABLE_KEY_PTR, \
@@ -73,8 +84,9 @@ typedef struct __hashtable_config {
     .on_remove = NULL, \
     .init_capacity = HASHTABLE_INITIAL_CAPACITY_DEF, \
     .impl_flags = HASHTABLE_DEF_FLAGS, \
+    HASHTABLE_CONFIG_LOCK_DEFAULT \
     .flags = HASHTABLE_FLAG_NONE, \
-    .mem = mem
+    .mem = ALLOCATOR_DEFAULT
 #define HASHTABLE_CONFIG(...) CONFIG(hashtable_config_t, HASHTABLE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -87,7 +99,7 @@ typedef struct __hashtable_entry {
 
 typedef struct __hashtable {
     hashtable_config_t config;
-    hashtable_entry_t* entries;  // hash slots
+    hashtable_entry_t *entries;  // hash slots
     size_t capacity;    // size of _entries array
     size_t length;      // number of items in hash table
 } hashtable_t;
@@ -106,16 +118,19 @@ extern bool hashtable_is_initialized(hashtable_t *self);
 extern code_t hashtable_insert(hashtable_t *self, void *key, void *value);
 extern code_t hashtable_replace(hashtable_t *self, void *key, void *value);
 extern code_t hashtable_set(hashtable_t *self, void *key, void *value);
+// TODO: to differentiate between remove and delete, see the comments below...
+// TODO: hashtable_remove should just remove the entry and free the key (if applicable) but not free the value
 extern code_t hashtable_remove(hashtable_t *table, void *key, void **out_removed);
+// TODO: hashtable_delete should remove and free the key (if applicable) and value, as opposed to just removing the entry
 extern code_t hashtable_delete(hashtable_t *self, void *key);
 extern void *hashtable_get(hashtable_t *self, void *key);
 extern bool hashtable_contains_key(hashtable_t *self, void *key);
 extern bool hashtable_try_get(hashtable_t *self, void *key, void **value);
-extern code_t hashtable_dispose(hashtable_t *self);
+extern code_t hashtable_dispose(hashtable_t *self, bool free_values);
 extern code_t hashtable_clear(hashtable_t *self, bool free_values);
 /* Accesors */
 extern void **hashtable_get_keys(hashtable_t *self);
 extern void **hashtable_get_values(hashtable_t *self);
 extern len_t hashtable_get_size(hashtable_t *self);
 extern len_t hashtable_get_count(hashtable_t *self);
-code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_dir_t dir);
+code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);

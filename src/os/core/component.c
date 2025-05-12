@@ -2,6 +2,8 @@
 #include "t3/core/log.h"
 
 
+#if OS_CAPS(CORE_LOG)
+
 component_log_t *component_log_create(void *source, char *source_name, log_config_t *config) {
     component_log_t *log = mem->alloc0(sizeof(component_log_t));
     component_log_init(log, source, source_name, config);
@@ -40,7 +42,7 @@ void component_log_write(component_log_t *log, log_severity_t severity, code_t c
 void component_header1(component_log_t *log, char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_header1(&log->config, msg, valist);
+    log_heading1(&log->config, msg, valist);
     va_end(valist);
 }
 
@@ -114,6 +116,7 @@ code_t component_fatal(component_log_t *log, code_t code, char *msg, ...) {
     return code;
 }
 
+#if OS_CAPS(CORE_MARKDOWN)
 void component_markdown(component_log_t *log, log_severity_t severity, code_t code, char *msg, ...) {
     if (log != NULL) {
         va_list valist;
@@ -122,3 +125,6 @@ void component_markdown(component_log_t *log, log_severity_t severity, code_t co
         va_end(valist);
     }
 }
+#endif
+
+#endif

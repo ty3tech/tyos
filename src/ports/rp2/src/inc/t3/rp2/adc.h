@@ -18,6 +18,9 @@
 
 
 void rp2_adc_init();
+void rp2_adc_fifo_setup(bool fifo_enabled, bool dma_access_enabled, uint16_t dreq_thresh, 
+    bool error_bit_in_samples, bool shift_right);
 void rp2_adc_fifo_dma_enable();
+void rp2_adc_fifo_dma_disable();
 
 #endif

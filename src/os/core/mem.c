@@ -1,18 +1,29 @@
 #include "t3/t3_config.h"
 #include "t3/mem.h"
+#include "t3/hal/sys.h"
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
 #include "t3/containers/hashtable.h"
 #include "t3/containers/array.h"
 #include <stdarg.h>
+#if HAL_CAPS(MULTICORE)
+#include "t3/hal/cpu.h"
+#endif
 
 // .data + .bss
-#define __STATIC_MEM_ALLOCD 40108
+// #define __STATIC_MEM_ALLOCD 51804
 // .text
-#define __STATIC_FLASH_ALLOCD 514088
+// #define __STATIC_FLASH_ALLOCD 326788
+
+volatile static const size_t __STATIC_MEM_ALLOCD = 66812;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 529428;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
+#define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
+#define __BOARD_HEAP_END BOARD_STACK_START
 
+static initialization_status_t __mem_init_status = INITIALIZATION_STATUS_UNINITIALIZED;
+#define MEM_INITIALIZED (__mem_init_status == INITIALIZATION_STATUS_INITIALIZED)
 
 const allocator_t alloc_os;
 const allocator_t alloc_std;
@@ -29,6 +40,7 @@ static hashtable_t __allocs = {0};
 static len_t __alloc_stats_available(alloc_stats_t *stats);
 static void __alloc_stats_add(alloc_stats_t *stats, size_t allocd, size_t freed);
 static void __alloc_stats_update_frame(alloc_stats_t *stats);
+static void *__os_memset(void *dst, int value, size_t len);
 
 static alloc_stats_t *__unlock_stats(const allocator_t *allocator) {
     return (alloc_stats_t *)allocator->stats;
@@ -123,9 +135,13 @@ static void __mem_error(code_t code, char *msg, ...) {
     va_end(args);
     __print_allocs_summary(&alloc_os);
     __print_allocs_summary(&alloc_std);
-    __print_tracked_allocs();
+    // __print_tracked_allocs();
     // TODO: LOG_FATAL should result in panic in hal layer
-    hal_sys_panic(code, msg, args);
+#if PANIC_ON_MEM_ERRORS
+    fatal(code, msg, args);
+#else
+    error(code, msg, args);
+#endif
 #endif
 }
 
@@ -165,13 +181,20 @@ static mem_alloc_t *__find_largest_alloc(const allocator_t *allocator) {
 static void *__std_alloc0(size_t size) {
     void *result = malloc(size);
     if (result != NULL) {
-        memset(result, 0, size);
+        void *set_result = alloc_std.set(result, 0, size);
+
+        if (set_result != result) {
+            __mem_error(CODE_ALLOC_FAIL, "!! failed to set memory to zero, alloc_std.set returned %p, malloc returned %p", set_result, result);
+        }
     }
     return result;
 }
 
 static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t size) {
-    __initialize__(mem);
+    if (!MEM_INITIALIZED) {
+        __mem_error(CODE_UNINITIALIZED, "!! memory not initialized");
+        return;
+    }
 
     __alloc_stats_add(__unlock_stats(allocator), size, 0);
 
@@ -188,7 +211,12 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
 #else
     alloc->time = 0;
 #endif
+#if MEM_TRACK_CPU_CORE
+    alloc->cpu_core = hal_cpu_get_core_num();
+#endif
 
+    // tracked allocs are stored in a hashtable keyed by the addr of the mem_alloc struct,
+    // not the user ptr
     if_try(hashtable_insert(&__allocs, alloc_ptr, alloc)) {
 #if TRACK_LARGEST_ALLOC
         if (allocator->stats->largest_alloc == NULL || alloc->size > allocator->stats->largest_alloc->size) {
@@ -199,15 +227,15 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
         info("mem << alloc %p, size=%i, time=%lu, total=%d", usr_ptr, alloc->size, alloc->time, (__alloc_total - __free_total));
 #endif
     } else {
-        // place to set a break point to see the error occur
 #if MEMDBG_RETRY
+        // place to set a break point to see the error occur
         try(hashtable_insert(&__allocs, alloc_ptr, alloc));
 #endif
-        hal_sys_panic(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", alloc_ptr);
+        __mem_error(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", alloc_ptr);
     }
 }
 
-void *talloc(size_t size) {
+void *__os_malloc(size_t size) {
     if (size == 0) { 
         return NULL;
     }
@@ -234,14 +262,14 @@ void *talloc(size_t size) {
 #endif
 }
 
-void *tcalloc(size_t count, size_t size) {
-    return talloc(size *  count);
+void *__os_calloc(size_t count, size_t size) {
+    return __os_malloc(size *  count);
 }
 
 static void *__os_alloc0(size_t size) {
-    void *result = talloc(size);
+    void *result = __os_malloc(size);
     if (result != NULL) {
-        memset(result, 0, size);
+        __os_memset(result, 0, size);
     }
     return result;
 }
@@ -319,6 +347,16 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
         }
         return false;
     }
+
+#if MEM_TRACK_CPU_CORE
+    if (alloc->cpu_core != hal_cpu_get_core_num()) {
+        if (force) {
+            __mem_error(CODE_FREE_FAIL, "!! __free_alloc: alloc %p, size=%i, time=%lu, core=%i: alloc was not allocated on this core: %i", 
+                alloc->ptr, alloc->size, alloc->time, alloc->cpu_core, hal_cpu_get_core_num());
+        }
+        return false;
+    }
+#endif
     
     mem_alloc_t *hash_alloc;
 
@@ -344,6 +382,10 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
 #endif
         } else {
             if (force) {
+#if MEMDBG_RETRY
+                // place to set a break point to see the error occur
+                __free_alloc(allocator, alloc_ptr, false);
+#endif
                 __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
             }
             return false;
@@ -358,7 +400,41 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
         free(alloc_ptr);
     } else {
         if (force) {
-            __free_alloc(allocator, alloc_ptr, false);
+            // uncomment below to debug retrying the freesn76489_sound_t
+            // __free_alloc(allocator, alloc_ptr, false);
+            mem_alloc_t *closest_alloc;
+            size_t closest_dist = 0xFFFFFFFF;
+            iterator_t itr;
+            hashtable_get_iterator(&__allocs, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+            while (iterator_next(&itr)) {
+                mem_alloc_t *alloc = itr.current;
+                if (alloc == NULL) {
+                    continue;
+                }
+                
+                if (alloc->ptr == usr_ptr) {
+                    __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
+                        alloc->ptr, alloc->size, alloc->time);
+                } else {
+                    if (&alloc == alloc_ptr) {
+                        __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
+                            alloc->ptr, alloc->size, alloc->time);
+                    } else if (alloc->ptr == alloc_ptr) {
+                        __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
+                            alloc->ptr, alloc->size, alloc->time);
+                    } else {
+                        int dist = abs((long)alloc - (long)alloc_ptr);
+                        if (dist < closest_dist) {
+                            closest_dist = dist;
+                            closest_alloc = alloc;
+                        }
+                    }
+                }
+            }
+
+            info("!! alloc %p, size=%i, time=%lu: closest alloc %p, size=%i, time=%lu | diff=%i", 
+                usr_ptr, alloc->size, alloc->time, closest_alloc->ptr, closest_alloc->size, closest_alloc->time, closest_dist);
+            
             __mem_error(CODE_FREE_FAIL, "failed to find allocation for %p", alloc_ptr);
         }
         return false;
@@ -366,7 +442,7 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
     return true;
 }
 
-bool try_free(void *usr_ptr) {
+static bool __os_try_free(void *usr_ptr) {
     if (usr_ptr != NULL) {
 #if TRACK_ALLOCS
         // TODO: log warning or something here?
@@ -380,7 +456,7 @@ bool try_free(void *usr_ptr) {
     return false;
 }
 
-void tfree(void *usr_ptr) {
+void __os_free(void *usr_ptr) {
     if (usr_ptr != NULL) {
 #if TRACK_ALLOCS
         void *alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
@@ -407,6 +483,44 @@ static void *__std_realloc(void *ptr, size_t size) {
     }
 }
 
+static void *__std_realloc0(void *ptr, size_t size) {
+    if (ptr == NULL) {
+        return __std_alloc0(size);
+    } else {
+        warn("alloc_std does not support realloc0, using realloc instead. new memory is not guaranteed to be zeroed");
+        void *result = realloc(ptr, size);
+        // TODO: since we don't know the size of the previous allocation, we can't really safely
+        // zero-out the new memory because we don't know where it starts.
+        // is there any way to ask the standard malloc for the size of an alloc?
+        // if (result != NULL) {
+        //     memset(result, 0, size);
+        // }
+        return result;
+    }
+}
+
+static bool __std_try_realloc(void *ptr, size_t size, bool zero_new_mem, ptr_t *reallocd_mem) {
+    if (ptr == NULL) {
+        return false;
+    } else {
+        if (zero_new_mem) {
+            __mem_error(CODE_UNSUPPORTED, "!! alloc_std does not support realloc0, using realloc instead. new memory is not guaranteed to be zeroed");
+            return false;
+        }
+        
+        void *result = realloc(ptr, size);
+        if (result != NULL) {
+            
+            if (reallocd_mem != NULL) {
+                *reallocd_mem = result;
+            }
+            return true;
+        } else {
+            return false;
+        }
+    }
+}
+
 static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void *new_alloc, size_t new_size, bool zero_new_mem) {
     // find new alloc whether it's the same or a new addr
     mem_alloc_t *alloc = new_alloc;
@@ -417,6 +531,14 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
         fatal(CODE_ALLOC_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
             alloc->ptr, alloc->size, alloc->time, usr_ptr);
     }
+
+#if MEM_TRACK_CPU_CORE
+    if (alloc->cpu_core != hal_cpu_get_core_num()) {
+        __mem_error(CODE_FREE_FAIL, "!! __replace_alloc: alloc %p, size=%i, time=%lu, core=%i: alloc was not allocated on this core: %i", 
+            alloc->ptr, alloc->size, alloc->time, alloc->cpu_core, hal_cpu_get_core_num());
+        return;
+    }
+#endif
     
     mem_alloc_t *hash_alloc;
 
@@ -443,23 +565,23 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
                 usr_ptr, alloc->size, new_size, new_time, new_time - alloc->time, (__alloc_total - __free_total));
 #endif
 
-            if (zero_new_mem) {
-                size_t diff = new_size - alloc->size;
-                if (diff > 0) {
-                    memset(alloc_ptr + alloc->size, 0, diff);
-#if MEMLOG_VERBOSE
-                    info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
-                        alloc_ptr, alloc_ptr + alloc->size, alloc_ptr + alloc->size + diff, diff, new_size, new_time);
-#endif
-                }
-            }
-
             alloc->size = new_size;
 #if CAPS(CORE, TIME)
             alloc->time = get_ticks();
 #else
             alloc->time = 0;
 #endif
+
+            if (zero_new_mem) {
+                size_t diff = new_size - alloc->size;
+                if (diff > 0) {
+                    __os_memset(alloc_ptr + alloc->size, 0, diff);
+#if MEMLOG_VERBOSE
+                    info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
+                        alloc_ptr, alloc_ptr + alloc->size, alloc_ptr + alloc->size + diff, diff, new_size, new_time);
+#endif
+                }
+            }
         } else {
             // address changed, update alloc data and re-insert into table
             void *new_usr_ptr = new_alloc + sizeof(mem_alloc_t);
@@ -474,19 +596,6 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
                 fatal(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
             }
 
-            // re-use same alloc because it should now be located at the beginning of
-            // the new memory block, just update and re-insert it into table
-            if (zero_new_mem) {
-                size_t diff = new_size - alloc->size;
-                if (diff > 0) {
-                    memset(new_usr_ptr + alloc->size, 0, diff);
-                }
-#if MEMLOG_VERBOSE
-                info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
-                    new_alloc, new_alloc + alloc->size, new_alloc + alloc->size + diff, diff, new_size, new_time);
-#endif
-            }
-
             alloc->size = new_size;
             alloc->ptr = new_usr_ptr;
 #if CAPS(CORE, TIME)
@@ -494,6 +603,19 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
 #else
             alloc->time = 0;
 #endif
+
+            // re-use same alloc because it should now be located at the beginning of
+            // the new memory block, just update and re-insert it into table
+            if (zero_new_mem) {
+                size_t diff = new_size - alloc->size;
+                if (diff > 0) {
+                    __os_memset(new_usr_ptr + alloc->size, 0, diff);
+                }
+#if MEMLOG_VERBOSE
+                info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
+                    new_alloc, new_alloc + alloc->size, new_alloc + alloc->size + diff, diff, new_size, new_time);
+#endif
+            }
 
             // alloc data is stored before the usr_ptr
             if (hashtable_insert(&__allocs, new_alloc, alloc) == CODE_SUCCESS) {
@@ -518,9 +640,13 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
     }
 }
 
-void *__os_realloc(const allocator_t *allocator, void *usr_ptr, size_t size, bool zero_new_mem) {
+static void *__do_realloc(const allocator_t *allocator, void *usr_ptr, size_t size, bool zero_new_mem) {
     if (usr_ptr == NULL) {
-        return talloc(size);
+        if (zero_new_mem) {
+            return __os_alloc0(size);
+        } else {
+            return __os_malloc(size);
+        }
     } else {
 #if TRACK_ALLOCS
         // alloc data is stored before the ptr
@@ -542,17 +668,19 @@ void *__os_realloc(const allocator_t *allocator, void *usr_ptr, size_t size, boo
 }
 
 static void *__os_realloc0(void *ptr, size_t new_size) {
-    return __os_realloc(&alloc_os, ptr, new_size, true);
+    return __do_realloc(&alloc_os, ptr, new_size, true);
 }
 
-void *trealloc(void *obj, size_t size) {
-    return __os_realloc(&alloc_os, obj, size, false);
+void *__os_realloc(void *obj, size_t size) {
+    return __do_realloc(&alloc_os, obj, size, false);
 }
 
-bool try_realloc(void **obj, size_t size) {
-    void *result = trealloc(*obj, size);
+bool __os_try_realloc(ptr_t ptr, size_t size, bool zero_new_mem, ptr_t *reallocd_mem) {
+    void *result = __do_realloc(&alloc_os, ptr, size, zero_new_mem);
     if (result != NULL) {
-        *obj = result;
+        if (reallocd_mem != NULL) {
+            *reallocd_mem = result;
+        }
         return true;
     }
     return false;
@@ -560,10 +688,292 @@ bool try_realloc(void **obj, size_t size) {
 
 
 
+#define __mem_bounds_is_ram(_ptr) (_ptr != NULL && (size_t)self->start >= BOARD_RAM_START && (size_t)self->end < BOARD_RAM_END)
+#define __ptr_is_ram(_ptr) (_ptr != NULL && (size_t)ptr >= BOARD_RAM_START && (size_t)ptr < BOARD_RAM_END)
+
+
+#if VALIDATE_MEM_BOUNDS
+// verifies that the specified memory bounds are fully contained within a valid allocation
+static code_t __verify_mem_bounds_valid(mem_bounds_t *bounds, mem_alloc_t **out_alloc) {
+    // check if the bounds are within RAM at all
+    if ((uint32_t)bounds->start < BOARD_RAM_START || (uint32_t)bounds->start > BOARD_RAM_END ||
+        (uint32_t)bounds->end < BOARD_RAM_START || (uint32_t)bounds->end > BOARD_RAM_END ||
+        (uint32_t)bounds->end < (uint32_t)bounds->start) {
+        // not in RAM, can't be valid
+        return CODE_INVALID_DATA;
+    }
+
+    // check if the bounds are in static memory
+    uint32_t static_ram_start = (uint32_t)BOARD_RAM_START;
+    uint32_t static_ram_end = (uint32_t)BOARD_RAM_START + __STATIC_MEM_ALLOCD;
+
+    if (static_ram_start >= static_ram_end) {
+        __mem_error(CODE_INVALID_STATE, "static ram start %p is greater than or equal to end %p. if __STATIC_MEM_ALLOCD changed it may require a re-compilation.", static_ram_start, static_ram_end);
+    }
+
+    if ((uint32_t)bounds->start > static_ram_start && (uint32_t)bounds->start < static_ram_end) {
+        if ((uint32_t)bounds->end < static_ram_end) {
+            // static memory, can't be a valid alloc and should be writable
+            return CODE_SUCCESS;
+        } else {
+            // starts in static memory, but ends in heap
+            return CODE_OUT_OF_BOUNDS;
+        }
+    }
+    // TODO: per-cpu stack check for multi-core... also multicore stacks can be joined when one core isn't
+    // in use (for example on the rp2040/rp2350) so that should be accounted for in the HAL
+    if ((uint32_t)bounds->start >= BOARD_STACK_START) {
+        if ((uint32_t)bounds->end <= BOARD_STACK_END) {
+            // stack memory, should verify that the stack belongs to us and the region is valid
+            // (e.g. can not write to the stack of another core, or write to memory below our frame, etc.)
+            return CODE_SUCCESS;
+        } else {
+            // starts in stack, but ends outside of it
+            return CODE_OUT_OF_BOUNDS;
+        }
+    }
+    
+#if TRACK_ALLOCS
+    // if we get here, we are now looking in heap memory to ensure that the bounds fall within a valid alloc
+    iterator_t it;
+    if_not_try(hashtable_get_iterator(&__allocs, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD)) {
+        return false;
+    }
+    
+    while (iterator_next(&it)) {
+        mem_alloc_t *alloc = (mem_alloc_t *)it.current;
+        if (alloc->ptr == NULL) {
+            continue;
+        }
+        if (bounds->start >= (ptr_t)alloc && bounds->start < (alloc->ptr + alloc->size)) {
+            if (bounds->end > alloc->ptr + alloc->size) {
+                return CODE_OUT_OF_BOUNDS;
+            } else {
+                if (out_alloc != NULL) {
+                    *out_alloc = alloc;
+                }
+                return CODE_SUCCESS;
+            }
+        }
+    }
+#else
+// if we're not tracking allocs, all we can do is verify that the bounds are valid and within the heap
+    if ((size_t)bounds->start >= __BOARD_HEAP_START && (size_t)bounds->end < __BOARD_HEAP_END) {
+        return CODE_SUCCESS;
+    }
+#endif
+
+    return CODE_NOT_FOUND;
+}
+#endif
+
+size_t mem_bounds_get_len(mem_bounds_t *self) {
+    if (self == NULL) {
+        return 0;
+    }
+    return self->end - self->start;
+}
+
+mem_loc_t mem_bounds_get_loc(mem_bounds_t *self) {
+    mem_loc_t loc = MEM_LOC_NONE;
+    
+    if (self == NULL) {
+        return loc;
+    }
+
+    if ((size_t)self->start >= BOARD_ROM_START && (size_t)self->end < BOARD_ROM_END) {
+        loc |= MEM_LOC_ROM;
+    } else if ((size_t)self->start >= BOARD_RAM_START && (size_t)self->end < BOARD_RAM_END) {
+        loc |= MEM_LOC_RAM;
+
+        if ((size_t)self->start >= BOARD_STACK_START && (size_t)self->end < BOARD_STACK_END) {
+            loc |= MEM_LOC_STACK;
+        } else if ((size_t)self->start >= BOARD_STACK_START && (size_t)self->end < BOARD_STACK_END) {
+            loc |= MEM_LOC_STACK;
+        } else if ((size_t)self->end < __STATIC_MEM_ALLOCD) {
+            loc |= MEM_LOC_STATIC;
+        } else if ((size_t)self->end < (BOARD_RAM_START + BOARD_RAM_SIZE)) {
+            loc |= MEM_LOC_HEAP;
+        } else {
+            // TODO: somewhere else in ram? shouldn't reach here?
+        }
+    } else if ((size_t)self->start >= BOARD_FLASH_START && (size_t)self->end < BOARD_FLASH_END) {
+        loc |= MEM_LOC_FLASH;
+    }
+
+    return loc;
+}
+
+mem_type_t mem_bounds_get_type(mem_bounds_t *self) {
+    mem_loc_t loc = mem_bounds_get_loc(self);
+    if (has_flags(loc, MEM_LOC_ROM)) {
+        return MEM_TYPE_EEPROM;
+    } else if (has_flags(loc, MEM_LOC_FLASH)) {
+        return MEM_TYPE_FLASH;
+    } else if (__mem_bounds_is_ram(self)) {
+        return MEM_TYPE_SRAM;
+    } else {
+        return MEM_TYPE_NONE;
+    }
+}
+
+code_t mem_bounds_verify(mem_bounds_t *self, mem_loc_t valid_locs) {
+    mem_loc_t loc = ptr_get_loc(self->start);
+    
+    if (has_flags(loc, MEM_LOC_ROM)) {
+        return (size_t)self->end < BOARD_ROM_END ? CODE_SUCCESS : CODE_OUT_OF_BOUNDS;
+    } else if (has_flags(loc, MEM_LOC_FLASH)) {
+        return (size_t)self->end < BOARD_FLASH_END ? CODE_SUCCESS : CODE_OUT_OF_BOUNDS;
+    } else if (has_flags(loc, MEM_LOC_RAM)) {
+        return (size_t)self->end < BOARD_RAM_END ? CODE_SUCCESS : CODE_OUT_OF_BOUNDS;
+    } else if (has_flags(loc, MEM_LOC_STACK)) {
+        return (size_t)self->end < BOARD_STACK_END ? CODE_SUCCESS : CODE_OUT_OF_BOUNDS;
+    } else if (has_flags(loc, MEM_LOC_STATIC)) {
+        return (size_t)self->end < __STATIC_MEM_ALLOCD ? CODE_SUCCESS : CODE_OUT_OF_BOUNDS;
+    } else if (has_flags(loc, MEM_LOC_HEAP)) {
+        return (size_t)self->end < (BOARD_RAM_START + BOARD_RAM_SIZE) ? CODE_SUCCESS : CODE_OUT_OF_BOUNDS;
+    } else {
+        return CODE_NOT_FOUND;
+    }
+}
+
+mem_loc_t ptr_get_loc(ptr_t ptr) {
+    mem_loc_t loc = MEM_LOC_NONE;
+    
+    if (ptr == NULL) {
+        return loc;
+    }
+
+    if ((size_t)ptr >= BOARD_ROM_START && (size_t)ptr < BOARD_ROM_END) {
+        loc |= MEM_LOC_ROM;
+    } else if ((size_t)ptr >= BOARD_RAM_START && (size_t)ptr < BOARD_RAM_END) {
+        loc |= MEM_LOC_RAM;
+
+        if ((size_t)ptr >= BOARD_STACK_START && (size_t)ptr < BOARD_STACK_END) {
+            loc |= MEM_LOC_STACK;
+        } else if ((size_t)ptr >= BOARD_STACK_START && (size_t)ptr < BOARD_STACK_END) {
+            loc |= MEM_LOC_STACK;
+        } else if ((size_t)ptr < __STATIC_MEM_ALLOCD) {
+            loc |= MEM_LOC_STATIC;
+        } else if ((size_t)ptr < (BOARD_RAM_START + BOARD_RAM_SIZE)) {
+            loc |= MEM_LOC_HEAP;
+        } else {
+            // TODO: somewhere else in ram? shouldn't reach here?
+        }
+    } else if ((size_t)ptr >= BOARD_FLASH_START && (size_t)ptr < BOARD_FLASH_END) {
+        loc |= MEM_LOC_FLASH;
+    }
+
+    return loc;
+}
+
+mem_type_t ptr_get_type(ptr_t ptr) {
+    mem_loc_t loc = ptr_get_loc(ptr);
+
+    if (has_flags(loc, MEM_LOC_ROM)) {
+        return MEM_TYPE_EEPROM;
+    } else if (has_flags(loc, MEM_LOC_FLASH)) {
+        return MEM_TYPE_FLASH;
+    } else if (__ptr_is_ram(ptr)) {
+        return MEM_TYPE_SRAM;
+    } else {
+        return MEM_TYPE_NONE;
+    }
+}
+
+code_t ptr_verify(ptr_t ptr, mem_loc_t valid_locs, mem_alloc_t **out_alloc) {
+    if (ptr == NULL) {
+        return CODE_NULL_REF;
+    }
+    mem_loc_t loc = ptr_get_loc(ptr);
+    return has_any_flags(loc, valid_locs) ? CODE_SUCCESS : CODE_NOT_FOUND;
+}
+
+
+
+
+//======== MEMCCPY ========//
+static void *__os_memccpy(void *dest, const void *src, int terminator, size_t max_len) {
+    // TODO: determine if dest addr is heap or stack, don't verify if it's stack
+    mem_alloc_t *alloc = NULL;
+#if VALIDATE_MEM_BOUNDS
+    code_t result = __verify_mem_bounds_valid(&MEM_REGION(dest, max_len), &alloc);
+    if (result == CODE_SUCCESS) {
+        return memccpy(dest, src, terminator, max_len);
+    } else if (result == CODE_OUT_OF_BOUNDS) {
+        __mem_error(CODE_OUT_OF_BOUNDS, "__os_memccpy: dest mem range %p - %p starts within alloc %p - %p, but ends out of bounds", dest, dest + max_len, alloc->ptr, alloc->ptr + alloc->size);
+    } else if (result == CODE_NOT_FOUND) {
+        __mem_error(CODE_NOT_FOUND, "__os_memccpy: dest mem range %p - %p not found in allocs", dest, dest + max_len);
+    } else {
+        __mem_error(CODE_INVALID_DATA, "__os_memccpy: unexpected error %i", result);
+    }
+    return NULL;
+#else
+    return memccpy(dest, src, terminator, max_len);
+#endif
+}
+
+static void *__std_ccpy(void *dest, const void *src, int terminator, size_t len) {
+    return memccpy(dest, src, terminator, len);
+}
+
+
+
+
+//======== MEMCPY ========//
+static void *__os_memcpy(void *dst, const void *src, size_t len) {
+    // TODO: anything to do here for tracking?
+    // what if we are overwriting an existing mem_alloc?
+#if VALIDATE_MEM_BOUNDS
+    mem_alloc_t *alloc = NULL;
+    code_t result = __verify_mem_bounds_valid(&MEM_REGION(dst, len), &alloc);
+    if (FAILURE) {
+        __mem_error(result, "__os_memcpy: dest mem range %p - %p is not writable", dst, dst + len);
+        return NULL;
+    }
+#endif
+    return memcpy(dst, src, len);
+}
+
+static void *__os_memset(void *dst, int value, size_t len) {
+    // TODO: anything to do here for tracking?
+    // what if we are overwriting an existing mem_alloc?
+#if VALIDATE_MEM_BOUNDS
+    mem_alloc_t *alloc = NULL;
+    code_t result = __verify_mem_bounds_valid(&MEM_REGION(dst, len), &alloc);
+    if (FAILURE) {
+        __mem_error(result, "__os_memset: dest mem range %p - %p is not writable", dst, dst + len);
+        return NULL;
+    }
+#endif
+    return memset(dst, value, len);
+}
+
+static void *__os_memmove(void *dst, const void *src, size_t len) {
+    // TODO: anything to do here for tracking?
+    // what if we are overwriting an existing mem_alloc?
+#if VALIDATE_MEM_BOUNDS
+    mem_alloc_t *alloc = NULL;
+    code_t result = __verify_mem_bounds_valid(&MEM_REGION(src, len), &alloc);
+    if (FAILURE) {
+        __mem_error(result, "__os_memmove: src mem range %p - %p is not valid", src, src + len);
+        return NULL;
+    }
+    result = __verify_mem_bounds_valid(&MEM_REGION(dst, len), &alloc);
+    if (FAILURE) {
+        __mem_error(result, "__os_memmove: dest mem range %p - %p is not valid", dst, dst + len);
+        return NULL;
+    }
+#endif
+    return memmove(dst, src, len);
+}
+
+
+
 
 
 //======== STRDUP ========//
-static char *tstrdup(const char *src) {
+static char *__os_strdup(const char *src) {
     if (src == NULL) {
         return NULL;
     }
@@ -571,13 +981,13 @@ static char *tstrdup(const char *src) {
     if (len == 0 || src[0] == '\0') {
         return NULL;
     }
-    char *result = talloc(len + 1);
-    memcpy(result, src, len);
+    char *result = __os_malloc(len + 1);
+    __os_memcpy(result, src, len);
     result[len] = '\0';
     return result;
 }
 
-static char *tstrndup(const char *src, size_t size) {
+static char *__os_strndup(const char *src, size_t size) {
     if (src == NULL) {
         return NULL;
     }
@@ -585,8 +995,8 @@ static char *tstrndup(const char *src, size_t size) {
     if (len == 0 || src[0] == '\0') {
         return NULL;
     }
-    char *result = talloc(len + 1);
-    memcpy(result, src, len);
+    char *result = __os_malloc(len + 1);
+    __os_memcpy(result, src, len);
     result[len] = '\0';
     return result;
 }
@@ -632,27 +1042,6 @@ void mem_update_frame(frame_t frame) {
 }
 
 
-//======== COPY ========//
-static void *__os_memcpy(void *dst, const void *src, size_t len) {
-    // TODO: anything to do here for tracking?
-    // what if we are overwriting an existing mem_alloc?
-    return memcpy(dst, src, len);
-}
-
-static void *__os_memset(void *dst, int value, size_t len) {
-    // TODO: anything to do here for tracking?
-    // what if we are overwriting an existing mem_alloc?
-    return memset(dst, value, len);
-}
-
-static void *__os_memmove(void *dst, const void *src, size_t len) {
-    // TODO: anything to do here for tracking?
-    // what if we are overwriting an existing mem_alloc?
-    return memmove(dst, src, len);
-}
-
-
-
 
 //======== ALLOCATORS ========//
 const allocator_t alloc_std = {
@@ -660,40 +1049,51 @@ const allocator_t alloc_std = {
     .alloc = malloc,
     .alloc0 = __std_alloc0,
     .free = free,
-    .try_free = try_free,
+    .try_free = __os_try_free,
     .realloc = __std_realloc,
+    // TODO: realloc0 - since we don't know the size of the previous allocation, we can't really safely
+    // zero-out the new memory because we don't know where it starts.
+    // is there any way to ask the standard malloc for the size of an alloc?
+    .realloc0 = NULL,
+    .try_realloc = __std_try_realloc,
     .calloc = calloc,
     .strdup = strdup,
     .strndup = strndup,
     .cpy = memcpy,
+    .ccpy = memccpy,
     .set = memset,
     .move = memmove,
 };
 
 const allocator_t alloc_os = {
     .stats = &__os_stats,
-    .alloc = talloc,
+    .alloc = __os_malloc,
     .alloc0 = __os_alloc0,
-    .free = tfree,
-    .try_free = try_free,
-    .realloc = trealloc,
+    .free = __os_free,
+    .try_free = __os_try_free,
+    .realloc = __os_realloc,
     .realloc0 = __os_realloc0,
-    .calloc = tcalloc,
-    .strdup = tstrdup,
-    .strndup = tstrndup,
+    .try_realloc = __os_try_realloc,
+    .calloc = __os_calloc,
+    .strdup = __os_strdup,
+    .strndup = __os_strndup,
     .cpy = __os_memcpy,
+    .ccpy = __os_memccpy,
     .set = __os_memset,
     .move = __os_memmove,
 };
 
 // TODO: should just be a copy of alloc_os...
 // allocator_t *mem = (allocator_t*)&alloc_os;
-const allocator_t *mem = &alloc_os;
+const allocator_t *mem = NULL;
 
 void mem_set_def_allocator(const allocator_t *allocator) {
     mem = allocator;
 }
 
+bool mem_is_initialized() {
+    return MEM_INITIALIZED;
+}
 
 // static component_log_t __log;
 // TODO: keep stats per allocator? or global stats?
@@ -742,6 +1142,7 @@ static void __alloc_stats_update_frame(alloc_stats_t *stats) {
     stats->frame.available = stats->total.available;
 }
 
+// TODO: track stats per cpu core?
 static void __alloc_stats_add(alloc_stats_t *stats, size_t allocd, size_t freed) {
     if (allocd > stats->total.available) {
         __mem_error(CODE_ALLOC_FAIL, "!! allocd %i > available %i", allocd, stats->total.available);
@@ -778,7 +1179,15 @@ static len_t __alloc_stats_available(alloc_stats_t *stats) {
 // }
 
 //======== INITIALIZER ========//
-__initializer__(mem,
+static void __init_mem(void *args) {
+    if (__mem_init_status != INITIALIZATION_STATUS_UNINITIALIZED) return;
+    __mem_init_status = INITIALIZATION_STATUS_INITIALIZING;
+
+    if (__STATIC_MEM_ALLOCD == 0 || __STATIC_FLASH_ALLOCD == 0) {
+        fatal(CODE_INVALID_STATE, "!! static memory not calculated, build may require re-compilation");
+        return;
+    }
+
     if (hashtable_is_initialized(&__allocs)) {
         fatal(CODE_INVALID_STATE, "allocators already initialized");
     }
@@ -793,8 +1202,16 @@ __initializer__(mem,
     // use std alloc functions since os_alloc functions rely on this hashtable
     config.mem = (allocator_t*)&alloc_std;
     hashtable_init(&__allocs, &config);
-    debug("mem initialized, using default allocator: alloc_os");
+    // debug("mem initialized, using default allocator: alloc_os");
     mem_set_def_allocator(&alloc_os);
     __alloc_stats_init(__unlock_stats(&alloc_os));
     __alloc_stats_init(__unlock_stats(&alloc_std));
-)
+
+    __mem_init_status = INITIALIZATION_STATUS_INITIALIZED;
+}
+
+void init_mem() {
+    __init_mem(NULL);
+}
+
+// STARTUP_TASK(__init_mem, PRIORITY_MAX, NULL);

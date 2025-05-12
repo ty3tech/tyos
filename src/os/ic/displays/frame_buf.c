@@ -383,7 +383,7 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
 
     frame_buf_set_rotation(self, config->rotation);
 
-#if OS_CAPS_AND(IO_DMA)
+#if OS_CAPS(IO_DMA)
     if (config->use_dma) {
         __frame_buf_set_dma(self, config);
     }
@@ -426,8 +426,7 @@ static code_t __frame_buf_unlock(frame_buf_t *self) {
     }
 }
 
-#if OS_CAPS_AND(IO_DMA)
-
+#if OS_CAPS(IO_DMA)
 
 static void __frame_buf_auto_update_handler(timed_func_t *timer) {
     frame_buf_t *self = (frame_buf_t *)timer->state;
@@ -481,8 +480,10 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
         return CODE_NO_CHANGE;
     } else if (self->dma != NULL) {
         // TODO: release previous dma channel
+#if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
         dma_ch_irq_set_enabled(self->dma, false);
         event_unsubscribe(&self->dma->on_finished, __frame_buf_dma_finished);
+#endif
         board_release_dma_ch(&BOARD_LOCAL, self->dma->channel);
         self->dma = NULL;
 
@@ -554,8 +555,10 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
             TIMED_REPEAT_NONE, TIMED_ARGS_NONE, __frame_buf_auto_update_handler, self);
     }
 
+#if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
     event_subscribe(&self->dma->on_finished, __frame_buf_dma_finished, self);
     dma_ch_irq_set_enabled(self->dma, true);
+#endif
 
     return result;
 }
@@ -580,13 +583,46 @@ static void __frame_buf_swap_buffers(frame_buf_t *self) {
 #endif
 }
 
+code_t frame_buf_update(frame_buf_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(self->display != NULL, CODE_NULL_REF);
+
+    if (self->dma != NULL) {
+        if (self->dma->irq != NULL) {
+            if (self->dma->on_finished.subscriber_count > 0) {
+                warn("frame_buf_update: dma->irq is not NULL and on_finished appears to be subscribed. manual update may result in double event triggering");
+            } else {
+                warn("frame_buf_update: dma->irq is not NULL but on_finished appears to not be subscribed.");
+            }
+        }
+
+        if (self->is_dma_writing) {
+            if (dma_ch_busy(self->dma)) {
+                return CODE_IN_PROGRESS;
+            } else {
+                // dma was writing and is no longer busy, manually trigger the write complete event
+                __frame_buf_dma_finished(&self->dma->on_finished, self->dma, NULL, self);
+            }
+        }
+        return CODE_SUCCESS;
+    }
+
+    return CODE_NO_CHANGE;
+}
+
 code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(display != NULL, CODE_NULL_REF);
+    code_t result = __frame_buf_lock(self);
+
     
-    if_not_try(__frame_buf_lock(self)) {
+    if (result == CODE_RESOURCE_UNAVAILABLE) {
+        // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
+        // begin another write to the display
         self->is_write_pending = true;
-        return _os_code;
+        return CODE_IN_PROGRESS;
+    } else if (FAILURE) {
+        return error(result, "frame_buf_write_to_display: unable to lock frame buffer");
     }
     
     self->is_write_pending = false;
@@ -600,7 +636,7 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
         }
     }
 
-    code_t result = display->set_addr_win(display, 
+    result = display->set_addr_win(display, 
         self->surface.rect.tl.x, 
         self->surface.rect.tl.y, 
         rect2_width(&self->surface.rect), 

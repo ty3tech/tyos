@@ -186,7 +186,7 @@ class Cap:
             self.reqs = [req]
         else:
             if req in self.reqs:
-                error(f"Requirement '{req}' already exists for '{self.symbol}'")
+                warn(f"Requirement '{req}' already exists for '{self.symbol}'")
             else:
                 self.reqs.append(req)
             
@@ -357,7 +357,7 @@ def load_caps_in():
 
 async def find_caps_refs_async(caps: Caps | None=None):
     caps = caps if caps else load_caps_in()
-    verbose(f"Searching for caps refs...")
+    verbose("Searching for caps refs...")
     root_dir = path(GTRPAL_OS_DIR, root_dir=GTRPAL_DIR)
     
     ignore_dirs = [
@@ -382,15 +382,15 @@ async def find_caps_refs_async(caps: Caps | None=None):
 
         def __validate_parent_caps(cap, file):
             if capstack:
-                for parentCap in capstack:
-                    parentCaps = None
-                    if isinstance(parentCap, list):
-                        parentCaps = parentCap
-                    elif isinstance(parentCap, Cap):
-                        parentCaps = [parentCap]
+                for parent_cap in capstack:
+                    parent_caps = None
+                    if isinstance(parent_cap, list):
+                        parent_caps = parent_cap
+                    elif isinstance(parent_cap, Cap):
+                        parent_caps = [parent_cap]
                     
-                    if parentCaps:
-                        for reqCap in parentCaps:
+                    if parent_caps:
+                        for reqCap in parent_caps:
                             if cap.reqs and reqCap not in cap.reqs:
                                 if not cap.symbol:
                                     error(f"Cap '{cap}' has no symbol")
@@ -399,16 +399,16 @@ async def find_caps_refs_async(caps: Caps | None=None):
 
         def __end_cap(file):
             if capstack and len(capstack) > 0:
-                parentCap = capstack.pop()
-                if isinstance(parentCap, list):
-                    parentCaps = parentCap
-                elif isinstance(parentCap, Cap):
-                    parentCaps = [parentCap]
+                parent_cap = capstack.pop()
+                if isinstance(parent_cap, list):
+                    parent_caps = parent_cap
+                elif isinstance(parent_cap, Cap):
+                    parent_caps = [parent_cap]
                 else:
-                    parentCaps = None
+                    parent_caps = None
                     
-                if parentCaps:
-                    for reqCap in parentCaps:
+                if parent_caps:
+                    for reqCap in parent_caps:
                         if len(cap_symbols) > 0:
                             reqCap.add_symbols(cap_symbols)
                         for i in range(len(reqCap.deps) - 1, -1, -1):
@@ -433,55 +433,55 @@ async def find_caps_refs_async(caps: Caps | None=None):
                 if line.startswith("#if"):
                     if line.startswith("#if HAL_CAPS"):
                         find = re.findall(regx, line)[0].replace(" ", "").split(",")
-                        parentCaps = []
+                        parent_caps = []
                         for c in find:
                             cap = first(caps.hal, lambda cap: cap.name == c)
                             
                             if cap:
                                 cap.add_ref(file, line, line_num)
                                 __validate_parent_caps(cap, file)
-                                parentCaps.append(cap)
+                                parent_caps.append(cap)
                             else:
                                 error(f"HAL_CAPS '{c}' not found at '{file} {line_num}:1'")
-                        capstack.append(parentCaps)
+                        capstack.append(parent_caps)
                     elif line.startswith("#if OS_CAPS"):
                         find = re.findall(regx, line)[0].replace(" ", "").split(",")
-                        parentCaps = []
+                        parent_caps = []
                         for c in find:
                             cap = first(caps.os, lambda cap: f"{cap.parent}_{cap.name}" == c)
                             
                             if cap:
                                 cap.add_ref(file, line, line_num)
                                 __validate_parent_caps(cap, file)
-                                parentCaps.append(cap)
+                                parent_caps.append(cap)
                             else:
                                 error(f"OS_CAPS '{c}' not found at '{file} {line_num}:1'")
-                        capstack.append(parentCaps)
+                        capstack.append(parent_caps)
                     elif line.startswith("#if CAPS"):
                         find = re.findall(regx, line)[0].replace(" ", "").split(",")
                         os_grp = find[0]
                         for c in find[1:]:
-                            osCap = first(caps.os, lambda cap: cap.parent == os_grp and cap.name == c)
-                            halCap = first(caps.hal, lambda cap: cap.name == c)
+                            os_cap = first(caps.os, lambda cap: cap.parent == os_grp and cap.name == c)
+                            hal_cap = first(caps.hal, lambda cap: cap.name == c)
                             
-                            parentCaps = []
+                            parent_caps = []
                             
-                            if osCap or halCap:
-                                osCap.add_ref(file, line, line_num)
+                            if os_cap or hal_cap:
+                                os_cap.add_ref(file, line, line_num)
                             
-                            if osCap:
-                                __validate_parent_caps(osCap, file)
-                                parentCaps.append(osCap)
+                            if os_cap:
+                                __validate_parent_caps(os_cap, file)
+                                parent_caps.append(os_cap)
                             else:
                                 error(f"OS_CAPS '{os_grp}', '{c}' not found at '{file} {line_num}:1'")
                                 
-                            if halCap:
-                                __validate_parent_caps(halCap, file)
-                                parentCaps.append(halCap)
+                            if hal_cap:
+                                __validate_parent_caps(hal_cap, file)
+                                parent_caps.append(hal_cap)
                             else:
                                 error(f"HAL_CAPS '{c}' not found at '{file} {line_num}:1'")
 
-                            capstack.append(parentCaps)
+                            capstack.append(parent_caps)
                     else:
                         # non-caps related #if
                         capstack.append(False)

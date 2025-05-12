@@ -5,6 +5,8 @@
 #include "t3/core/time.h"
 
 
+#if OS_CAPS(CORE_CLOCK)
+
 typedef enum {
     CLK_TYPE_HW,
     CLK_TYPE_SW,
@@ -35,3 +37,5 @@ code_t clk_pause(clk_t *self, bool is_paused);
 code_t clk_set_freq(clk_t *self, freq_base_t freq_hz);
 code_t clk_set_div(clk_t *self, float div);
 freq_base_t clk_get_freq(clk_t *self);
+
+#endif

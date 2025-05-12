@@ -11,22 +11,9 @@
 #include "t3/containers/queue.h"
 
 
+#if OS_CAPS(CORE_CLI)
 
-extern const va_list valist_empty;
 
-/* the ESP32 implementation of va_list includes some hidden fields we can use to determine of a va_list is empty 
-    need to find the equivalent for other platforms */
-#ifdef __ESP32__
-#define VALIST_IS_EMPTY(_valist) (_valist.__va_ndx == 0 && _valist.__va_stk == NULL && _valist.__va_reg == NULL)
-#endif
-#ifdef __RP2__
-/* TODO: find a solution to this that works cross-platform 
-    one idea is to wrap the va calls in a custom struct that can determine 
-    it's own empty state, kind of described in this article:
-    https://stackoverflow.com/questions/11695237/creating-va-list-dynamically-in-gcc-can-it-be-done */
-#define VALIST_IS_EMPTY(_valist) (_valist.__ap == NULL)
-// #define VALIST_IS_EMPTY(_valist) (false)
-#endif
 
 /******** ANSI *********/
 // https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
@@ -182,9 +169,6 @@ typedef struct {
     .auto_flush = true, \
     .claim_stream = false
 #define CLI_WRITER_CONFIG(...) CONFIG(cli_writer_config_t, CLI_WRITER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
-
-
-
 
 
 
@@ -402,3 +386,5 @@ void cli_dispose(cli_t *cli);
 
 
 __decl_initializer__(cli);
+
+#endif

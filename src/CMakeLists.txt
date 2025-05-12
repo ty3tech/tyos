@@ -2,12 +2,12 @@ beginsection("T3_SRC")
 
 
 function (t3_get_port_caps) 
-    log("importing HAL caps files")
+    info("importing HAL caps files")
     port_invoke(include_hal_caps)
 
     if (NOT ${OUT_INVOKE_SUCCESS})
         # if not specified, by default look for a caps file by convention
-        log("looking for default hal_caps")
+        info("looking for default hal_caps")
 
         # caps files are self-cascading, meaning each higher level caps should include it's
         # base caps file(s), which can include it's base file(s), etc.
@@ -45,11 +45,11 @@ t3_add_defs(${hal_board_upper})
 
 t3_get_port_caps()
 
-log("importing MOD caps files")
+info("importing MOD caps files")
 foreach(inc_mod ${INCLUDE_MODULES})
     if (EXISTS ${inc_mod})
         if (EXISTS ${inc_mod}/caps.cmake)
-            log("loading caps from included module ${inc_mod}")
+            info("loading caps from included module ${inc_mod}")
             include(${inc_mod}/caps.cmake)
         else()
             error("no caps file found in included module ${inc_mod}")
@@ -73,7 +73,7 @@ t3_add_subdirectory(lib)
 
 # foreach (args ${inc_modules})
 #     unpack(mod_args ${args})
-#     log("loading included module ${args}")
+#     info("loading included module ${args}")
 #     get_filename_component(mod_name ${mod_args} NAME)
 #     add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../${mod_args} ${CMAKE_BINARY_DIR}/modules/${mod_name})
 #     # t3_load_module(${mod_args})
@@ -81,7 +81,7 @@ t3_add_subdirectory(lib)
 
 foreach(inc_mod ${INCLUDE_MODULES})
     if (EXISTS ${inc_mod})
-        log("loading .env from included module ${inc_mod}")
+        info("loading .env from included module ${inc_mod}")
         get_filename_component(mod_name ${inc_mod} NAME)
         add_subdirectory(${inc_mod} ${CMAKE_BINARY_DIR}/modules/${mod_name})
     else()
@@ -121,7 +121,7 @@ endif()
 
 global_get(REGISTERED_MODULES_COUNT module_count)
 t3_add_def(REGISTERED_MODULES_COUNT ${module_count})
-log("REGISTERED_MODULES_COUNT=${module_count}")
+info("REGISTERED_MODULES_COUNT=${module_count}")
 
 # # if we're building separate binaries, create the executable target last 
 # if (${T3_SEPARATE_LIBS})
@@ -135,7 +135,7 @@ endif()
 
 global_read(comp_flags T3_COMP_FLAGS)
 foreach (comp_flag ${comp_flags})
-    log("adding comp_flag: ${comp_flag}")    
+    info("adding comp_flag: ${comp_flag}")    
     # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${comp_flag}")
     add_compile_options(${comp_flag})
 endforeach ()
@@ -143,7 +143,7 @@ endforeach ()
 
 global_read(link_flags T3_LINK_FLAGS)
 foreach (link_flag ${link_flags})
-    log("adding link_flag: ${link_flag}")
+    info("adding link_flag: ${link_flag}")
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${link_flag}")
     add_link_options(${link_flag})
 endforeach()
@@ -151,7 +151,7 @@ endforeach()
 
 t3_configure_all()
 
-log("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/t3_config_generated.h")
+info("GENERATING CONFIG_BUILD: ${T3_SRC_PATH}/common/inc/t3_config_generated.h")
 var(CFG_USR_IMPL_HASHTABLE)
 configure_file(${T3_CMAKE_PATH}/__generated/config.generated.cmake ${T3_SRC_PATH}/common/inc/t3_config_generated.h)
 
@@ -165,7 +165,7 @@ global_read(inc_dirs T3_INCLUDE_PATHS)
 global_read(sources T3_COMBINED_SOURCES)
 
 if (${T3_OUTPUT_SRC})
-    log("outputting source file list to ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}...")
+    info("outputting source file list to ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}...")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.src "${sources}")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.inc "${inc_dirs}")
     file(WRITE ${CMAKE_BINARY_DIR}/${T3_EXE_LIB_NAME}.specs "${specs}")
@@ -181,7 +181,7 @@ string(JOIN "," specs ${specs})
 string(JOIN "," inc_dirs ${inc_dirs})
 
 
-log("RUNNING POST_CONFIG SCRIPT with args: --modules=${modules} --port=${HAL_TARGET} --board=${HAL_BOARD} --caps=${caps} --resx=${resx}")
+info("RUNNING POST_CONFIG SCRIPT with args: --modules=${modules} --port=${HAL_TARGET} --board=${HAL_BOARD} --caps=${caps} --resx=${resx}")
 py_cli(post_config "--modules=${modules}" "--port=${HAL_TARGET}" "--board=${HAL_BOARD}" "--caps=${caps}" "--resx=${resx}" "--specs=${specs}")
 
 py_cmd(pre_build "--port=${HAL_TARGET}")

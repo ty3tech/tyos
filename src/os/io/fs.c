@@ -1025,9 +1025,7 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
 #endif
 
 
-
-
-__initializer__(fs, 
+static void __initialize_fs(void *args) {
     pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "fs_desc_pool");
     pool_args.item_type.datatype = DATATYPE_OBJECT;
@@ -1036,6 +1034,9 @@ __initializer__(fs,
     pool_args.init_capacity = 8;
     pool_args.auto_expand = true;
     pool_init(&__fs_desc_pool, &pool_args);
-);
+}
+
+STARTUP_TASK(__initialize_fs, SET_PRIORITY(PRIORITY_DEFAULT, -2), NULL);
+
 
 #endif

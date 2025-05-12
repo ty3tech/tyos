@@ -258,7 +258,11 @@ extern code_t fatal(code_t code, char *msg, ...);
 #define checkcsf(_cond, _code, _msg, ...) ((_cond) ? true : error(_code, _msg, __VA_ARGS__) == CODE_SUCCESS)
 
 
-#define has_flags(flags, mask) ((flags & (mask)) > 0)
+#define has_all_flags(flags, mask) ((flags & (mask)) == (mask))
+#define has_any_flags(flags, mask) ((flags & (mask)) > 0)
+#define has_no_flags(flags, mask) ((flags & (mask)) == 0)
+// TODO: has_flags default behavior is "has_any_flags", should we change this to be more explicit?
+#define has_flags(flags, mask) has_any_flags(flags, mask)
 #define set_flags(flags, mask, on) flags = (on) ? (flags | (mask)) : (flags & ~(mask))
 #define toggle_flags(flags, mask) flags ^= (mask)
 #define count_flags(flags) __builtin_popcount(flags)
@@ -355,7 +359,9 @@ typedef char *debug_name_ref_t;
 #define TASK_PRIORITY_MIN 255
 #define TASK_PRIORITY_DEFAULT 128
 
-extern void add_startup_task(void(*task)(void *args), priority_t priority, char *name, void *args);
+typedef void(*startup_task_handler_t)(void *args);
+
+extern void add_startup_task(startup_task_handler_t task_handler, priority_t priority, char *name, void *args);
 
 #define STARTUP_TASK(_task, _pri, _args) \
 __attribute__((constructor)) \
@@ -373,9 +379,8 @@ static bool __##_name##is_initialized = false; \
 __attribute__((constructor)) \
 void __initialize_##_name() { \
     if (__is_initialized__(_name)) return; \
-    _action \
     __##_name##is_initialized = true; \
-    info(#_name" initialized"); \
+    _action \
 }
 
 #define __decl_initializer__(_name) \

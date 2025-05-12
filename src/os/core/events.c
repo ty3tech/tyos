@@ -107,16 +107,15 @@ void event_emit(event_t *event, void *sender, void *args) {
     }
 }
 
-void event_dispose(event_t **event) {
-    if (event && *event) {
-        event_t *self = *event;
+void event_dispose(event_t *self) {
+    if (self == NULL) return;
 
-        if (self != NULL) {
-            mem->free((*event)->subscriptions);
-            mem->free(self);
-        }
-        event = NULL;
+    if (self->subscriptions != NULL) {
+        mem->free(self->subscriptions);
     }
+    self->subscriber_count = 0;
+    self->chain_event = NULL;
+    self->chain_handler = NULL;
 }
 
 int __key_compare_def(void *a, void *b) {
@@ -179,12 +178,12 @@ code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *sup
     }
 
     iterator_t it;
-    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_DIR_REVERSE));
+    try_fail(hashtable_get_iterator(&self->events, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_REVERSE));
     while (iterator_next(&it)) {
         hashtable_entry_t *entry = (hashtable_entry_t*)it.current;
         event_t *event = (event_t*)entry->value;
         if (!arraylist_contains(&self->supported_events, entry->key)) {
-            event_dispose(&event);
+            event_dispose(event);
             hashtable_delete(&self->events, entry->key);
         }
     }
@@ -274,7 +273,7 @@ void event_manager_emit(event_manager_t *self, void *event_id, void *sender, voi
 
 void event_manager_dispose(event_manager_t *self) {
     if (__event_manager_is_initialized(self)) {
-        hashtable_dispose(&self->events);
+        hashtable_dispose(&self->events, false);
     }
     self->count = 0;
     self->impl = NULL;

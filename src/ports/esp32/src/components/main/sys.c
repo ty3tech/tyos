@@ -170,12 +170,6 @@ code_t hal_sys_init() {
     return CODE_SUCCESS;
 }
 
-code_t hal_sys_update() {
-    // return hal_try(esp_task_wdt_reset());
-
-    return CODE_SUCCESS;
-}
-
 code_t hal_set_exception_handler(sys_exception_t exception, sys_handler_t handler) {
     // TODO: any IRQ exception handlers to set?
     return CODE_UNHANDLED;

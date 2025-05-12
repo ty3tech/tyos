@@ -65,11 +65,18 @@ static json_global_cfg_t __global_cfg = {
 	},
 };
 
-static void __json_init_global_cfg() {
+static bool __json_initialized = false;
+
+static void __json_init_global_cfg(void *args) {
+	if (__json_initialized) return;
+	__json_initialized = true;
+
+#if OS_CAPS(CORE_EVENTS)
 	event_init(&__global_cfg.on_error);
+#endif
 }
 
-__initializer__(json, __json_init_global_cfg();)
+STARTUP_TASK(__json_init_global_cfg, SET_PRIORITY(PRIORITY_MIN, 20), NULL);
 
 
 

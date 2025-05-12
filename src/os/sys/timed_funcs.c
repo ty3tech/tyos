@@ -9,6 +9,7 @@
 
 
 
+#if OS_CAPS(CORE_TIME)
 
 //======== TIMED_FUNCS ========//
 
@@ -17,6 +18,7 @@
 // TODO: revisit these... still necessary? can use hw timers or irq's or anything else for this?
 // can we at least make them more efficient? maybe use a queue or pool or something?
 
+static bool __timed_funcs_initialized = false;
 static idgen_t __timed_func_idgen = IDGEN_INIT;
 
 // TODO: should we use a pool for these? seems like a good candidate
@@ -244,13 +246,24 @@ static void __timed_func_dispose(timed_func_t *timer) {
 }
 
 code_t os_exec_timed_funcs(frame_t frame) {
+    if (!__timed_funcs_initialized) return CODE_UNINITIALIZED;
+
     if (__exec_func != NULL) {
         return __error(CODE_INVALID_STATE, "timed function %u is already executing", __exec_func->id);
     }
 
+    bool auto_sort_revert = __timed_funcs.auto_sort;
+    
     if (__timed_funcs.count == 0) {
         return CODE_SUCCESS;
-    } else if (!__timed_funcs.auto_sort) {
+    } else if (__timed_funcs.auto_sort) {
+        // if the list is set to auto-sort, we need to disable it while we process
+        // otherwise, we could end up with a circular list. the process routine expects items
+        // that are re-registered to be at the end of the list, and if we auto-sort
+        // they could end up anywhere
+        warn("os_exec_timed_funcs: timed_funcs list is set to auto-sort, this can cause problems. disabling while processing...");
+        __timed_funcs.auto_sort = false;
+    } else {
         if_not_try(sortlist_sort(&__timed_funcs)) {
             return __error(CODE_INVALID_STATE, "failed to sort timed functions");
         }
@@ -259,6 +272,7 @@ code_t os_exec_timed_funcs(frame_t frame) {
     code_t result = CODE_SUCCESS;
     timed_func_t *prev = NULL;
     timed_func_t *tf = sortlist_peek_head(&__timed_funcs);
+    timed_func_t *tail = sortlist_peek_tail(&__timed_funcs);
 
     if (tf == NULL) {
         return __error(CODE_NULL_REF, "timed_funcs head is NULL but count is %u", __timed_funcs.count);
@@ -324,12 +338,6 @@ code_t os_exec_timed_funcs(frame_t frame) {
             }
         }
 
-        if (__exec_func->repeat_type == TIMED_REPEAT_NONE) {
-            __timed_func_dispose(__exec_func);
-        } else {
-            os_rereg_timed_func(__exec_func->id, __exec_func);
-        }
-
         tf = sortlist_peek_head(&__timed_funcs);
 
         // if __exec_func re-registered itself, and the list was empty, it could end up being at the head again
@@ -342,6 +350,19 @@ code_t os_exec_timed_funcs(frame_t frame) {
         
         prev = __exec_func;
         __exec_func = NULL;
+
+        if (prev->repeat_type == TIMED_REPEAT_NONE) {
+            __timed_func_dispose(prev);
+        } else {
+            // TODO: need to be careful here, if the timed func is placed back in the list, 
+            // it could end up being ready and triggered again creating an infinite loop possibility
+            os_rereg_timed_func(prev->id, prev);
+        }
+
+        if (prev == tail) {
+            // if we are at the end of the list that we started with, break out before we start repeating
+            break;
+        }
     }
 
     if (__exec_func != NULL) {
@@ -349,6 +370,7 @@ code_t os_exec_timed_funcs(frame_t frame) {
     }
 
     __exec_func = NULL;
+    __timed_funcs.auto_sort = auto_sort_revert;
 
     return result;
 }
@@ -364,6 +386,11 @@ id32_t os_rereg_timed_func(id32_t id, timed_func_t *self) {
 id32_t os_timed_func(id32_t existing_id_or_zero, timed_trigger_type_t trigger_type, timed_args_t trigger_arg, 
     timed_repeat_type_t repeat_type, timed_args_t repeat_args, priority_t priority, 
     void (*callback)(timed_func_t *timer), void *state) {
+    if (!__timed_funcs_initialized) {
+        __error(CODE_UNINITIALIZED, "os_timed_func: timed functions not initialized");
+        return ID32_INVALID;
+    }
+    
     if (existing_id_or_zero != ID32_INVALID) {
         timed_func_t *tf = __find_timed_func(existing_id_or_zero);
 
@@ -376,6 +403,7 @@ id32_t os_timed_func(id32_t existing_id_or_zero, timed_trigger_type_t trigger_ty
             tf->trigger_type = trigger_type;
             tf->repeat_type = repeat_type;
             tf->trigger = trigger_arg;
+            tf->repeat = repeat_args;
             tf->callback = callback;
             tf->state = state;
             tf->priority = priority;
@@ -387,23 +415,24 @@ id32_t os_timed_func(id32_t existing_id_or_zero, timed_trigger_type_t trigger_ty
                 return ID32_INVALID;
             }
         }
+    } else {
+        timed_func_t *tf = pool_take(&__timed_func_pool);
+        if (tf == NULL) {
+            __error(CODE_ALLOC_FAIL, "os_timed_func: failed to allocate memory for timed function");
+            return ID32_INVALID;
+        }
+
+        tf->id = ID32_INVALID;
+        tf->trigger_type = trigger_type;
+        tf->repeat_type = repeat_type;
+        tf->trigger = trigger_arg;
+        tf->repeat = repeat_args;
+        tf->callback = callback;
+        tf->state = state;
+        tf->priority = priority;
+
+        return __os_reg_timed_func(tf);
     }
-
-    timed_func_t *tf = pool_take(&__timed_func_pool);
-    if (tf == NULL) {
-        __error(CODE_ALLOC_FAIL, "os_timed_func: failed to allocate memory for timed function");
-        return ID32_INVALID;
-    }
-
-    tf->id = ID32_INVALID;
-    tf->trigger_type = trigger_type;
-    tf->repeat_type = repeat_type;
-    tf->trigger = trigger_arg;
-    tf->callback = callback;
-    tf->state = state;
-    tf->priority = priority;
-
-    return __os_reg_timed_func(tf);
 }
 
 id32_t os_reg_func_delay(id32_t existing_id_or_zero, ticks_t delay_ticks, ticks_t repeat_interval, 
@@ -439,10 +468,9 @@ code_t timed_func_stop(id32_t func_id) {
 }
 
 
-
-static void __init_timed_funcs() {
-    __initialize__(mem);
-    __initialize__(logging);
+static void __init_timed_funcs(void *args) {
+    if (__timed_funcs_initialized) return;
+    __timed_funcs_initialized = true;
 
     log_config_t log_cfg = LOG_CONFIG();
     log_cfg.tag = "timed_func_pool";
@@ -469,6 +497,7 @@ static void __init_timed_funcs() {
     component_log_init(&__log, &__timed_funcs, "timed_funcs", &log_cfg);
 }
 
-__initializer__(timed_funcs,
-    __init_timed_funcs();
-);
+STARTUP_TASK(__init_timed_funcs, SET_PRIORITY(PRIORITY_MAX, -10), NULL);
+
+
+#endif

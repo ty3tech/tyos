@@ -46,6 +46,12 @@ typedef struct __gui_engine {
     gui_interface_t *iface;
     canvas_t *canvas;
     gui_scene_t *scene;
+    struct {
+        // user callbacks for injecting global behavior before/after drawing a scene,
+        // such as drawing a background or overlay, or handling global input
+        gui_scene_handler_t on_before_scene_draw;
+        gui_scene_handler_t on_after_scene_draw;
+    } user_callbacks;
 } gui_engine_t;
 
 

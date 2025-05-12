@@ -68,6 +68,7 @@ typedef struct __spi_bus {
     struct __board *board;
     spi_master_t master;
     arraylist_t slaves;
+    spi_device_t *target;
     io_pin_t *sck;
     io_pin_t *mosi;
     io_pin_t *miso;

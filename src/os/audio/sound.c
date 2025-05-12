@@ -98,6 +98,39 @@ float sound_get_freq(sound_t *self) {
     }
 }
 
+void sound_dispose(ptr_t sound) {
+    sound_t *self = (sound_t*)sound;
+
+    if (self == NULL) {
+        return;
+    }
+    if (self->note.music_note != NULL) {
+        mem->try_free(self->note.music_note);
+    }
+    
+    self->impl = NULL;
+    self->start = 0;
+    self->end = 0;
+    self->note.music_note = NULL;
+    self->note.freq_adj = 0;
+    self->note.start = 0;
+    self->note.end = 0;
+    self->note.volume = 0;
+    self->tone.freq = 0;
+    self->tone.volume = 0;
+    self->tone.start = 0;
+    self->tone.end = 0;
+    self->noise.start = 0;
+    self->noise.end = 0;
+    self->noise.volume = 0;
+    self->is_active = NULL;
+    self->id = 0;
+
+    prop_dispose(&self->volume_prop);
+}
+
+
+
 
 //**** VOLUME ****//
 void volume_set(volume_t *self, float target) {

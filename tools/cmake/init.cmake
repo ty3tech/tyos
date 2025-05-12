@@ -71,14 +71,14 @@ if (NOT DEFINED HAL_LIB_NAME)
     if (${T3_SEPARATE_LIBS})
         # port lib will live on it's own
         var(HAL_LIB_NAME t3_${T3_PORT_NAME})
-        log("HAL_LIB_NAME set to ${T3_PORT_NAME}")
+        info("HAL_LIB_NAME set to ${T3_PORT_NAME}")
     else()
         # port lib will be combined with the exe
         var(HAL_LIB_NAME ${T3_EXE_LIB_NAME})
-        log("HAL_LIB_NAME set to ${T3_EXE_LIB_NAME}")
+        info("HAL_LIB_NAME set to ${T3_EXE_LIB_NAME}")
     endif()
 else()
-    log("HAL_LIB_NAME already set to ${HAL_LIB_NAME}")
+    info("HAL_LIB_NAME already set to ${HAL_LIB_NAME}")
 endif()
 
 

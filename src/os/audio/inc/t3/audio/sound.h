@@ -87,6 +87,7 @@ bool noise_sound_is_active(noise_sound_t *noise);
 bool sound_is_active(sound_t *self);
 bool sound_has_freq(sound_t *self);
 float sound_get_freq(sound_t *self);
+void sound_dispose(ptr_t sound);
 
 //**** VOLUME ****//
 void volume_set(volume_t *self, float target);

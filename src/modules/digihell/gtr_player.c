@@ -30,6 +30,112 @@ spectrum_analyzer_t spectrum;
 uint32_t sample_num = 0;
 gtr_source_t gtr;
 
+
+static code_t __take_sample() {
+    return dma_ch_start(dma);
+}
+
+static code_t __spectrum_analyzer_init(proc_t *proc) {
+    debug("initializing spectrum");
+    if (!try_catch(__exception, spectrum_init(&spectrum, SAMPLE_RATE, 1.0f, .1f, false))) {
+        return CODE_INIT_FAIL;
+    }
+
+    debug("claiming dma channel");
+    if (!try_catch(__exception, board_claim_available_dma_ch(sys.board, &dma))) {
+        return CODE_INIT_FAIL;
+    }
+    
+    debug("dma channel claimed: %i", dma->channel);
+
+    debug("initializing dma channel");
+    dma->src.auto_increment = false;
+    dma->dst.auto_increment = true;
+    if (!try_catch(__exception, dma_ch_activate(dma, DMA_PERIPH_ADC, &sys.board->adc[0].channel,
+        DMA_PERIPH_RAM, &cap_buf, DMA_WORD_SIZE_8, FFT_SAMPLE_SIZE, NULL)))
+    {
+        return CODE_INIT_FAIL;
+    }
+
+    // it appears the clock div must happen AFTER adc input init/select... otherwise it isn't applied?
+    float div = adc_calc_clock_div(SAMPLE_RATE);
+    debug("setting adc clock div to %f", div);
+    hal_adc_set_clock_div(div);
+    sleep_time(1000, TIME_PREC_MS);
+
+    debug("sprectrum analyzer init complete");
+
+    try_catch(__exception, __take_sample());
+
+    return CODE_SUCCESS;
+}
+
+static code_t __spectrum_analyzer_update(proc_t *proc) {
+    if (dma_ch_busy(dma)) {
+        proc->state = PROC_STATUS_IDLE;
+        return CODE_SUCCESS;
+        // dma_ch_await(dma, 0);
+    }
+
+    // debug("processing sample %i...", sample_num);
+
+    proc->state = PROC_STATUS_RUNNING;
+
+    sum = 0;
+    max = 0;
+    min = UINT8_MAX;
+
+    for (int i = 0; i < FFT_SAMPLE_SIZE; i++)
+    {
+        if (cap_buf[i] > max)
+        {
+            max = cap_buf[i];
+        }
+        if (cap_buf[i] < min)
+        {
+            min = cap_buf[i];
+        }
+        // sum += ((float)cap_buf[i]) / UINT8_MAX;
+        sum += cap_buf[i];
+    }
+
+    avg = sum > 0 ? sum / FFT_SAMPLE_SIZE : 0;
+    // printf("sample sum/avg/min/max: %0.2f / %0.2f / %i / %i\n", sum, avg, min, max);
+
+    while (spectrum_begin_capture(&spectrum) != CODE_SUCCESS) {
+        // should never reach...
+        sleep_time(10, TIME_PREC_MS);
+    }
+
+    for (int i = 0; i < FFT_SAMPLE_SIZE; i++)
+    {
+        // float v =(float)cap_buf[i] - avg;
+        // printf("converted adc sample: %i from %i to %f, avg=%f\n", i, cap_buf[i], v, avg);
+        // spectrum_capture_sample(spectrum, fabsf(((float)cap_buf[i] - avg)));
+        spectrum_capture_sample(&spectrum, fabsf(((float)cap_buf[i] - avg) / UINT8_MAX));
+    }
+
+    // debug("computing sample %i...", sample_num);
+    sample_num++;
+
+    // begin capturing next sample while we process this one
+    try_catch(__exception, __take_sample());
+
+    spectrum_compute(&spectrum);
+
+    // if (dma_ch_busy(dma)) {
+    //     // if next sample is not ready yet, wait for it
+    //     proc->state = PROC_STATUS_IDLE;
+    //     dma_ch_await(dma, 0);
+    // }
+
+    // proc->state = PROC_STATUS_RUNNING;
+
+    return CODE_SUCCESS;
+}
+
+
+
 static void take_sample() {
     // debug("spectrum_analyzer taking sample %i", sample_num);
     

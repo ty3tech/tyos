@@ -10,6 +10,8 @@
 #include "t3/gui/canvas.h"
 #include "t3/gui/core.h"
 #include "t3/gui/theme.h"
+#include "t3/perf.h"
+#include "t3/ic/displays/display.h"
 #if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
 #include "t3/gui/nuklear.h"
 #elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
@@ -17,8 +19,13 @@
 #endif
 
 
+#define PROF_GROUP "DISPLAY_TEST"
+
+
+
 typedef struct {
     module_t base;
+    display_t display;
     gui_engine_t gui;
     gui_color_theme_t theme;
 #if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
@@ -30,7 +37,7 @@ typedef struct {
 } display_test_module_t;
 
 
-extern display_test_module_t mod;
+extern display_test_module_t display_test_mod;
 extern canvas_t canvas;
 
 extern float fps;
@@ -43,6 +50,7 @@ extern prop_t *dps_prop;
 extern prop_t *dpf_prop;
 extern prop_t *frame_count_prop;
 extern prop_t *elapsed_total_prop;
+extern color_t fill_color;
 
 
 code_t display_test_init();
@@ -51,6 +59,9 @@ code_t display_test_start();
 code_t display_test_update();
 code_t display_test_stop();
 code_t display_test_enable(bool enabled);
+
+void shape_test_init();
+void shape_test_update();
 
 void gui_test_init();
 void gui_test_update();

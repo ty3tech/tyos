@@ -32,6 +32,59 @@ hashtable_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
 hashtable_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
 
+static code_t __hashtable_lock(hashtable_t *table) {
+#if OS_CAPS(CORE_ATOMIC)
+    // since we use a hashtable to track allocations, we might reach here before atomic ops are initialized
+    // so we need to check if they are initialized before using them, only during startup
+    if (__atomic_ops_initialized()) {
+        if (table->config.lock == NULL) {
+            table->config.lock = atomic_transient_begin();
+
+            if (table->config.lock != NULL) {
+                if (atomic_op_is_active(table->config.lock)) {
+                    return CODE_SUCCESS;
+                } else {
+                    atomic_transient_end(table->config.lock);
+                    table->config.lock = NULL;
+                    return error(CODE_NULL_REF, "failed to activate atomic op");
+                }
+            } else {
+                return error(CODE_NULL_REF, "failed to create transient atomic op");
+            }
+        } else {
+            if (table->config.lock != NULL) {
+                if (table->config.lock_timeout > 0) {
+                    return atomic_op_begin_timeout(table->config.lock, table->config.lock_timeout);
+                } else {
+                    return atomic_op_begin(table->config.lock);
+                }
+            }
+        }
+    }
+#endif
+    
+return CODE_UNHANDLED;
+}
+
+static code_t __hashtable_unlock(hashtable_t *table) {
+#if OS_CAPS(CORE_ATOMIC)
+    if (__atomic_ops_initialized()) {
+        if (table->config.lock != NULL) {
+            if (atomic_op_is_transient(table->config.lock)) {
+                code_t result = atomic_transient_end(table->config.lock);
+                table->config.lock = NULL;
+                return result;
+            } else {
+                return atomic_op_end(table->config.lock);
+            }
+        }
+    }
+#endif
+
+    return CODE_UNHANDLED;
+}
+
+
 datatype_t hashtable_key_to_datatype(hashtable_key_type_t key_type) {
     if (key_type == HASHTABLE_KEY_INT) {
         return DATATYPE_INT;
@@ -80,13 +133,13 @@ code_t hashtable_init(hashtable_t *self, hashtable_config_t *config) {
     }
 
     // Allocate (zero'd) space for entry buckets.
-    self->entries = self->config.mem->alloc(sizeof(hashtable_entry_t) * self->capacity);
+    self->entries = self->config.mem->alloc0(sizeof(hashtable_entry_t) * self->capacity);
     if (self->entries == NULL) {
         // self->config.mem->free(self); // error, free table before we return!
         return CODE_ALLOC_FAIL;
     }
 
-    memset(self->entries, 0, sizeof(hashtable_entry_t) * self->capacity);
+    // memset(self->entries, 0, sizeof(hashtable_entry_t) * self->capacity);
 
     return CODE_SUCCESS;
 }
@@ -169,7 +222,7 @@ static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry_t* entrie
         return NULL;
     }
     
-    void **keys = table->config.mem->alloc(sizeof(void *) * table->length);
+    void **keys = MALLOC_FROM(table->config.mem, sizeof(void *) * table->length);
     size_t table_len = table->length;
     size_t entry_count = 0;
     size_t i = 0;
@@ -179,7 +232,7 @@ static void **__hashtable_get_keys(hashtable_t *table, hashtable_entry_t* entrie
             if (entry_count == table_len) {
                 warn("mismatch between length and actual number of entries");
                 table_len++;
-                keys = table->config.mem->realloc(keys, sizeof(void *) * table_len);
+                keys = REALLOC_FROM(table->config.mem, keys, sizeof(void *) * table_len);
             }
             keys[entry_count++] = entries[i].key;
 
@@ -257,8 +310,16 @@ static hashtable_entry_t *__hashtable_find_empty(hashtable_t *table, hashtable_e
     return NULL;
 }
 
-static hashtable_entry_t* __hashtable_find(hashtable_t *table, hashtable_entry_t* entries, size_t capacity, void *key, size_t *out_index) {
+static hashtable_entry_t* __hashtable_find(hashtable_t *table, hashtable_entry_t* entries, 
+    size_t capacity, void *key, size_t *out_index, bool lock_table) {
     // AND hash with capacity-1 to ensure it's within entries array.
+    if (lock_table) {
+        if_not_try(__hashtable_lock(table)) {
+            return NULL;
+        }
+    }
+
+    hashtable_entry_t *result = NULL;
     uint64_t hash = __hash_key(table, key);
     size_t index = (size_t)(hash & (uint64_t)(capacity - 1));
 
@@ -270,7 +331,8 @@ static hashtable_entry_t* __hashtable_find(hashtable_t *table, hashtable_entry_t
         hashtable_entry_t *entry = &entries[index];
         while (entry != NULL && entry->key != NULL) {
             if (__key_compare(table, key, entry->key) == 0) {
-                return entry;
+                result = entry;
+                goto cleanup;
             }
             entry = entry->next;
         }
@@ -284,7 +346,8 @@ static hashtable_entry_t* __hashtable_find(hashtable_t *table, hashtable_entry_t
                 if (out_index != NULL) {
                     *out_index = index;
                 }
-                return &entries[index];
+                result = &entries[index];
+                goto cleanup;
             }
             // Key wasn't in this slot, move to next (linear probing).
             index++;
@@ -304,7 +367,12 @@ static hashtable_entry_t* __hashtable_find(hashtable_t *table, hashtable_entry_t
         // TODO: ERROR
     }
 
-    return NULL;
+cleanup:
+    if (lock_table) {
+        try(__hashtable_unlock(table));
+    }
+
+    return result;
 }
 
 void* hashtable_get(hashtable_t *table, void *key) {
@@ -312,7 +380,7 @@ void* hashtable_get(hashtable_t *table, void *key) {
         return NULL;
     }
     
-    hashtable_entry_t *entry = __hashtable_find(table, table->entries, table->capacity, key, NULL);
+    hashtable_entry_t *entry = __hashtable_find(table, table->entries, table->capacity, key, NULL, true);
 
     if (entry != NULL) {
         return entry->value;
@@ -322,15 +390,19 @@ void* hashtable_get(hashtable_t *table, void *key) {
 }
 
 code_t hashtable_remove(hashtable_t *table, void *key, void **out_removed) {
+    try_fail(__hashtable_lock(table));
+
+    code_t result = CODE_KEY_NOT_FOUND;
     size_t index;
-    hashtable_entry_t *entry = __hashtable_find(table, table->entries, table->capacity, key, &index);
+    hashtable_entry_t *entry = __hashtable_find(table, table->entries, table->capacity, key, &index, false);
 
     if (entry == NULL) {
-        return CODE_KEY_NOT_FOUND;
+        result = CODE_KEY_NOT_FOUND;
+        goto cleanup;
     } else {
         if (entry->key != NULL) {
             if (table->config.key_type != HASHTABLE_KEY_PTR) {
-                table->config.mem->free(entry->key);
+                FREE_FROM(table->config.mem, entry->key);
             }
         } else {
             warn("found entry with null key");
@@ -363,7 +435,8 @@ code_t hashtable_remove(hashtable_t *table, void *key, void **out_removed) {
                 next->next = NULL;
             }
         } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
-            return error(CODE_UNIMPLEMENTED, "hashtable_remove: linear probing not implemented");
+            result = error(CODE_UNIMPLEMENTED, "hashtable_remove: linear probing not implemented");
+            goto cleanup;
             // shift the rest of the entries to the left
             // will leave us with an extra null entry at the end but that's ok
             // it will be used or cleaned up eventually
@@ -380,10 +453,13 @@ code_t hashtable_remove(hashtable_t *table, void *key, void **out_removed) {
 
         // __validate_table(table, table->entries, table->capacity);
         
-        return CODE_SUCCESS;
+        result = CODE_SUCCESS;
     }
 
-    return CODE_KEY_NOT_FOUND;
+cleanup:
+    try_fail(__hashtable_unlock(table));
+    
+    return result;
 }
 
 code_t hashtable_delete(hashtable_t *table, void *key) {
@@ -391,26 +467,35 @@ code_t hashtable_delete(hashtable_t *table, void *key) {
 }
 
 bool hashtable_contains_key(hashtable_t *table, void *key) {
-    return __hashtable_find(table, table->entries, table->capacity, key, NULL) != NULL;
+    return __hashtable_find(table, table->entries, table->capacity, key, NULL, true) != NULL;
 }
 
 // Internal function to set an entry (without expanding table).
-static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value, 
-    hashtable_entry_t* entries, size_t capacity, bool allow_overwrite, bool allow_insert, size_t *plen) {
+static code_t __hashtable_set_entry(hashtable_t *table, void *key, void* value, 
+    hashtable_entry_t* entries, size_t capacity, bool allow_overwrite, bool allow_insert, 
+    size_t *plen, bool lock) {
+    if (lock) {
+        try_fail(__hashtable_lock(table));
+    }
+    
+    code_t result = CODE_SUCCESS;
     size_t index;
-    hashtable_entry_t *entry = __hashtable_find(table, entries, capacity, key, &index);
+    hashtable_entry_t *entry = __hashtable_find(table, entries, capacity, key, &index, false);
 
     // debug("ht[%s] set_entry: key=%x, index=%i, table_len=%i", table->config.name, key, index, table->length);
 
     if (entry != NULL) {
         if (!allow_overwrite) {
-            return CODE_INVALID_OPERATION;
+            result = CODE_KEY_EXISTS;
+            goto cleanup;
         }
         entry->value = value;
-        return CODE_SUCCESS;
+        result = CODE_SUCCESS;
+        goto cleanup;
     } else {
         if (!allow_insert) {
-            return CODE_INVALID_OPERATION;
+            result = CODE_NOT_FOUND;
+            goto cleanup;
         }
     }
 
@@ -419,7 +504,8 @@ static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value,
         if (plen != NULL) { // indicates we are expanding the table
             key = table->config.mem->strdup(key);
             if (key == NULL) {
-                return CODE_ALLOC_FAIL;
+                result = CODE_ALLOC_FAIL;
+                goto cleanup;
             }
         }
     } else if (table->config.key_type == HASHTABLE_KEY_INT){
@@ -436,7 +522,8 @@ static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value,
         // key = new_key;
     } else {
         // TODO: custom key type?
-        return CODE_UNIMPLEMENTED;
+        result = CODE_UNIMPLEMENTED;
+        goto cleanup;
     }
 
     if (index > capacity) {
@@ -453,12 +540,14 @@ static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value,
         // table needs to be expanded
         if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
             if (prev == NULL) {
-                return fatal(CODE_ERROR, "creating orphaned entry");
+                result = fatal(CODE_ERROR, "creating orphaned entry");
+                goto cleanup;
             }
             // alloc new entry at end of chain
             empty = table->config.mem->alloc(sizeof(hashtable_entry_t));
             if (empty == NULL) {
-                return CODE_ALLOC_FAIL;
+                result = CODE_ALLOC_FAIL;
+                goto cleanup;
             }
             empty->key = key;
             empty->value = value;
@@ -474,14 +563,17 @@ static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value,
                 // TODO: shouldn't reach here, all public methods validate table size and expand before setting...
                 // expand table and retry
                 warn("ht[%s] expanded within set_entry", debug_name_get(&table->config));
-                return hashtable_set_entry(table, key, value, table->entries, table->capacity, allow_overwrite, allow_insert, plen);
+                result = __hashtable_set_entry(table, key, value, table->entries, table->capacity, allow_overwrite, allow_insert, plen, false);
+                goto cleanup;
             } else {
                 // OOM
-                return CODE_OUT_OF_MEMORY;
+                result = CODE_OUT_OF_MEMORY;
+                goto cleanup;
             }
         } else {
             // TODO: ERROR
-            return CODE_UNIMPLEMENTED;
+            result = CODE_UNIMPLEMENTED;
+            goto cleanup;
         }
     } else {
         empty->key = key;
@@ -497,23 +589,41 @@ static code_t hashtable_set_entry(hashtable_t *table, void *key, void* value,
         // __validate_table(table, entries, capacity);
     }
 
-    return CODE_SUCCESS;
+cleanup:
+    if (lock) {
+        try_fail(__hashtable_unlock(table));
+    }
+
+    return result;
 }
 
 // Expand hash table to twice its current size. Return true on success,
 // false if out of memory.
 static code_t __hashtable_expand(hashtable_t *table) {
     // Allocate new entries array.
+    try_fail(__hashtable_lock(table));
+    code_t result = CODE_SUCCESS;
+
     size_t new_capacity = table->capacity * 2;
     if (new_capacity < table->capacity) {
-        return CODE_OVERFLOW;  // overflow (capacity would be too big)
-    }
-    hashtable_entry_t* new_entries = table->config.mem->calloc(new_capacity, sizeof(hashtable_entry_t));
-    if (new_entries == NULL) {
-        return CODE_ALLOC_FAIL;
+        result = CODE_OVERFLOW;  // overflow (capacity would be too big)
+        goto cleanup;
     }
 
-    memset(new_entries, 0, new_capacity * sizeof(hashtable_entry_t));
+    if (table->entries == NULL) {
+
+    } else {
+
+    }
+
+    // hashtable_entry_t* new_entries = table->config.mem->calloc(new_capacity, sizeof(hashtable_entry_t));
+    hashtable_entry_t* new_entries = MALLOC0_FROM(table->config.mem, new_capacity * sizeof(hashtable_entry_t));
+    if (new_entries == NULL) {
+        result = CODE_ALLOC_FAIL;
+        goto cleanup;
+    }
+
+    // memset(new_entries, 0, new_capacity * sizeof(hashtable_entry_t));
     
     // Iterate entries, move all non-empty ones to new table's entries.
     for (size_t i = 0; i < table->capacity; i++) {
@@ -526,29 +636,36 @@ static code_t __hashtable_expand(hashtable_t *table) {
                 hashtable_entry_t *next = entry.next;
 
                 entry.next = NULL;
-                hashtable_set_entry(table, entry.key, entry.value, 
-                    new_entries, new_capacity, true, true, NULL);
+                __hashtable_set_entry(table, entry.key, entry.value, 
+                    new_entries, new_capacity, true, true, NULL, false);
                 
                 while (next != NULL && next->key != NULL) {
-                    hashtable_set_entry(table, next->key, next->value, 
-                        new_entries, new_capacity, false, true, NULL);
+                    __hashtable_set_entry(table, next->key, next->value, 
+                        new_entries, new_capacity, false, true, NULL, false);
                     
                     next = next->next;
-                    next->next = NULL;
+
+                    if (next != NULL) {
+                        next->next = NULL;
+                    }
                 }
             } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
-                hashtable_set_entry(table, entry.key, entry.value, 
-                    new_entries, new_capacity, false, true, NULL);
+                __hashtable_set_entry(table, entry.key, entry.value, 
+                    new_entries, new_capacity, false, true, NULL, false);
             }
         }
     }
     
 
     // Free old entries array and update this table's details.
-    table->config.mem->free(table->entries);
+    FREE_FROM(table->config.mem, table->entries);
     table->entries = new_entries;
     table->capacity = new_capacity;
-    return CODE_SUCCESS;
+
+cleanup:
+    try_fail(__hashtable_unlock(table));
+
+    return result;
 }
 
 static code_t __hashtable_check_table_size(hashtable_t *table) {
@@ -565,7 +682,7 @@ code_t hashtable_insert(hashtable_t *table, void *key, void* value) {
     RETURN_ON_FAILURE;
 
     // Set entry and update length.
-    return hashtable_set_entry(table, key, value, table->entries, table->capacity, false, true, &table->length);
+    return __hashtable_set_entry(table, key, value, table->entries, table->capacity, false, true, &table->length, true);
 }
 
 code_t hashtable_replace(hashtable_t *table, void *key, void* value) {
@@ -574,7 +691,7 @@ code_t hashtable_replace(hashtable_t *table, void *key, void* value) {
     RETURN_ON_FAILURE;
 
     // Set entry and update length.
-    return hashtable_set_entry(table, key, value, table->entries, table->capacity, true, false, &table->length);
+    return __hashtable_set_entry(table, key, value, table->entries, table->capacity, true, false, &table->length, true);
 }
 
 code_t hashtable_set(hashtable_t *table, void *key, void* value) {
@@ -583,7 +700,7 @@ code_t hashtable_set(hashtable_t *table, void *key, void* value) {
     RETURN_ON_FAILURE;
 
     // Set entry and update length.
-    return hashtable_set_entry(table, key, value, table->entries, table->capacity, true, true, &table->length);
+    return __hashtable_set_entry(table, key, value, table->entries, table->capacity, true, true, &table->length, true);
 }
 
 
@@ -597,12 +714,15 @@ void **hashtable_get_keys(hashtable_t *table) {
 }
 
 // WARNING: ALLOCS
-void **hashtable_get_values(hashtable_t *table) {
+void **hashtable_get_values(hashtable_t *table) {    
     if (table->length == 0) {
         return NULL;
     }
 
-    void **values = table->config.mem->alloc(sizeof(void *) * table->length);
+    if_not_try(__hashtable_lock(table));
+    return NULL;
+
+    void **values = MALLOC_FROM(table->config.mem, (sizeof(void *) * table->length));
     hashtable_entry_t* entries = table->entries;
     size_t table_len = table->length;
     size_t entry_count = 0;
@@ -612,7 +732,7 @@ void **hashtable_get_values(hashtable_t *table) {
         if (entries[i].key != NULL) {
             if (entry_count >= table_len) {
                 // mismatch between length and actual number of entries
-                values = table->config.mem->realloc(values, sizeof(void *) * (table_len + 4));
+                values = REALLOC_FROM(table->config.mem, values, sizeof(void *) * (table_len + 4));
                 table_len += 4;
                 break;
             }
@@ -624,7 +744,7 @@ void **hashtable_get_values(hashtable_t *table) {
                 while (next != NULL && next->key != NULL) {
                     if (entry_count >= table_len) {
                         // mismatch between length and actual number of entries
-                        values = table->config.mem->realloc(values, sizeof(void *) * (table_len + 4));
+                        values = REALLOC_FROM(table->config.mem, values, sizeof(void *) * (table_len + 4));
                         table_len += 4;
                         break;
                     }
@@ -635,6 +755,8 @@ void **hashtable_get_values(hashtable_t *table) {
         }
         i++;
     }
+
+    try(__hashtable_unlock(table));
 
     return values;
 }
@@ -661,34 +783,153 @@ bool hashtable_try_get(hashtable_t *self, void *key, void **value) {
 static void *__hashtable_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     hashtable_t *table = itr->container;
-    container_size_t i = (container_size_t)itr->state;
+    long i = (long)itr->state;
+    hashtable_entry_t *current = NULL;
 
-    if (itr->dir == ITERATOR_DIR_FORWARD) {
-        while (i < table->capacity) {
-            i++;
-            if (table->entries[i].key != NULL) {
-                // Found next non-empty item, update iterator key and value.
-                itr->state = (ptr_t)i;
-                return &table->entries[i];
-            }
+    if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_CHAINING) {
+        if (itr->dir == ITERATOR_DIR_FORWARD) {
+            do {
+                if (itr->current != NULL) {
+                    // we are in the middle of a chain, so we need to continue
+                    // from the last entry we returned
+                    if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
+                        current = ((hashtable_entry_t *)itr->current);
+                    } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
+                        current = &table->entries[i];
+                        while (current != NULL && current->key != itr->current) {
+                            current = current->next;
+                        }
+                    } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
+                        current = &table->entries[i];
+                        // TODO: this requires that values are unique, otherwise we may get stuck in a loop
+                        while (current != NULL && current->value != itr->current) {
+                            current = current->next;
+                        }
+                    }
+
+                    if (current != NULL) {
+                        current = current->next;
+                    }
+                    itr->current = NULL;
+                } else if (i >= 0) {
+                    // we are at the start of an entry chain, so we need to find the next entry
+                    current = &table->entries[i];
+                }
+
+                while (current != NULL && current->key == NULL) {
+                    current = current->next;
+                }
+
+                if (current != NULL) {
+                    // Found next non-empty item, update iterator key and value.
+                    break;
+                }
+            } while (++i < table->capacity);
+        } else if (itr->dir == ITERATOR_DIR_REVERSE) {
+            do {
+                hashtable_entry_t *current = NULL;
+                hashtable_entry_t *prev = NULL;
+
+                if (itr->current != NULL) {
+                    // we are in the middle of a chain, so we need to continue
+                    // from the last entry we returned
+                    current = ((hashtable_entry_t *)itr->current);
+                    itr->current = NULL;
+
+                    prev = &table->entries[i];
+
+                    while (prev != NULL) {
+                        if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
+                            if (prev->next == itr->current) {
+                                break;
+                            }
+                        } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
+                            if (prev->next->key == itr->current) {
+                                break;
+                            }
+                        } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
+                            if (prev->next->value == itr->current) {
+                                break;
+                            }
+                        }
+
+                        prev = prev->next;
+                    }
+
+                    current = prev;
+                } else if (i >= 0 && i < table->capacity) {
+                    // we are at the start of an entry chain, so we need to find the next entry
+                    current = &table->entries[i];
+                }
+
+                while (current != NULL && current->key == NULL) {
+                    prev = &table->entries[i];
+
+                    while (prev != NULL && prev->next != current) {
+                        prev = prev->next;
+                    }
+                    
+                    current = prev;
+                }
+
+                if (current != NULL) {
+                    // Found next non-empty item, update iterator key and value.
+                    break;
+                }
+            } while (--i >= 0);
         }
-    } else if (itr->dir == ITERATOR_DIR_REVERSE) {
-        while (i > 0) {
-            i--;
-            if (table->entries[i].key != NULL) {
-                // Found next non-empty item, update iterator key and value.
-                itr->state = (ptr_t)i;
-                return &table->entries[i];
+    } else if (table->config.key_strategy == HASHTABLE_KEY_STRATEGY_LINEAR_PROBE) {
+        if (itr->dir == ITERATOR_DIR_FORWARD) {
+            while (++i < table->capacity) {
+                // Loop til we find an empty entry.
+                if (table->entries[i].key != NULL) {
+                    // Found next non-empty item, update iterator key and value.
+                    current = &table->entries[i];
+                    break;
+                }
             }
+        } else if (itr->dir == ITERATOR_DIR_REVERSE) {
+            while (--i > 0) {
+                if (table->entries[i].key != NULL) {
+                    // Found next non-empty item, update iterator key and value.
+                    current = &table->entries[i];
+                    break;
+                }
+            }
+        } else {
+            error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
         }
     } else {
-        error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
+        error(CODE_INVALID_ARGS, "unsupported hashtable key_strategy %d", table->config.key_strategy);
     }
-    return iterator_end(itr);
+
+    if (current != NULL) {
+        // Found next non-empty item, update iterator key and value.
+        itr->state = (ptr_t)i;
+
+        if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
+            return current;
+        } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
+            return current->key;
+        } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
+            return current->value;
+        } else {
+            error(CODE_INVALID_ARGS, "unsupported iterator target %d", itr->target);
+            return NULL;
+        }
+    } else {
+        try(__hashtable_unlock(table));
+
+        return iterator_end(itr);
+    }
 }
 
-code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_dir_t dir) {
-    iterator_init(itr, table, __hashtable_iterator_next, dir);
+code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
+    // TODO: should an iterator lock the table until it's done? what if it never finishes?
+    try_fail(__hashtable_lock(table));
+
+    iterator_init(itr, table, __hashtable_iterator_next, target, dir);
+    
     if (dir == ITERATOR_DIR_FORWARD) {
         itr->state = (ptr_t)-1;
     } else if (dir == ITERATOR_DIR_REVERSE) {
@@ -696,12 +937,15 @@ code_t hashtable_get_iterator(hashtable_t *table, iterator_t *itr, iterator_dir_
     } else {
         return error(CODE_INVALID_ARGS, "unsupported iterator direction %d", dir);
     }
+    
     return CODE_SUCCESS;
 }
 
 code_t hashtable_clear(hashtable_t *self, bool free_values) {
     validate(self != NULL);
 
+    try_fail(__hashtable_lock(self));
+    
     size_t i = 0;
     while (i < self->capacity) {
         if (self->entries[i].key != NULL || self->entries[i].value != NULL) {
@@ -728,22 +972,44 @@ code_t hashtable_clear(hashtable_t *self, bool free_values) {
         i++;
     }
 
+    try_fail(__hashtable_unlock(self));
+
     return CODE_SUCCESS;
 }
 
-code_t hashtable_dispose(hashtable_t *self) {
-    // First free allocated keys.
-    if (self->config.key_type == HASHTABLE_KEY_INT ||
-        self->config.key_type == HASHTABLE_KEY_STR) {
-        for (size_t i = 0; i < self->capacity; i++) {
-            self->config.mem->free(self->entries[i].key);
+code_t hashtable_dispose(hashtable_t *self, bool free_values) {
+    validate(self != NULL);
+
+    try_fail(__hashtable_lock(self));
+
+    if (self->entries != NULL) {
+        // First free allocated keys.
+        if (self->config.key_type == HASHTABLE_KEY_INT ||
+            self->config.key_type == HASHTABLE_KEY_STR) {
+            for (size_t i = 0; i < self->capacity; i++) {
+                if (self->entries[i].key != NULL) {
+                    TRY_FREE_FROM(self->config.mem, self->entries[i].key);
+                }
+
+                if (self->entries[i].value != NULL && free_values) {
+                    TRY_FREE_FROM(self->config.mem, self->entries[i].value);
+                }
+            }
         }
+
+        // Then free entries array and table itself.
+        FREE_FROM(self->config.mem, self->entries);
     }
 
-    // Then free entries array and table itself.
-    self->config.mem->free(self->entries);
-    // self->config.mem->free(self);
-
     hashtable_reset(self);
+
+    try_fail(__hashtable_unlock(self));
+
+#if OS_CAPS(CORE_ATOMIC)
+    // TODO: dispose of the atomic op?
+    // atomic_op_dispose(self->config.lock);
+    self->config.lock = NULL;
+#endif
+
     return CODE_SUCCESS;
 }

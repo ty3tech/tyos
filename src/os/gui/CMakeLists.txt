@@ -49,7 +49,7 @@ t3_add_opt_list(
 # t3_has_os_reqs(GUI_NUKLEAR)
 
 # if (${OUT_ENABLED})
-#     log("adding nuklear src dir")
+#     info("adding nuklear src dir")
 #     list(APPEND src_dirs ${CMAKE_CURRENT_LIST_DIR}/nuklear)
 #     list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/nuklear)
 # endif()

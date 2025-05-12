@@ -63,6 +63,8 @@ set(impl_sources
     module.c
     display_test.c
     gui_test.c
+    font_test.c
+    shapes_test.c
 )
 
 t3_create_module()

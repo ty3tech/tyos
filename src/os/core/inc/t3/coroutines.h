@@ -9,21 +9,23 @@
 #define CR_STATE_INIT 0
 #define CR_STATE_DISPOSED -1
 
+#define CR_CODE_
+
 
 // TODO: a type of cr_t that is reusable and doesn't automaticllay dispose itself when finished
 // if coroutines are used frequently or in a loop, it would be more efficient to reuse the same instance
 // and not alloc/free each time
 
 
-#define cr_context(_type, _var) _type *_var; if (hashtable_contains_key(&cr->context, #_var)) { _var = hashtable_get(&cr->context, #_var); } else { _var = mem->alloc0(sizeof(_type)); hashtable_insert(&cr->context, #_var, _var); }
+#define cr_context(_type, _var) _type *_var; if (hashtable_contains_key(&cr->context, #_var)) { _var = hashtable_get(&cr->context, #_var); } else { _var = MALLOC0(sizeof(_type)); hashtable_insert(&cr->context, #_var, _var); }
 #define cr_contexte() cr_context(cr_context_empty_t, _empty)
-#define cr_contextf(_type, _var, _fn) cr->fn = _fn; _type *_var; if (hashtable_contains_key(&cr->context, #_var)) { _var = hashtable_get(&cr->context, #_var); } else { _var = mem->alloc0(sizeof(_type)); hashtable_insert(&cr->context, #_var, _var); }
+#define cr_contextf(_type, _var, _fn) cr->fn = _fn; _type *_var; if (hashtable_contains_key(&cr->context, #_var)) { _var = hashtable_get(&cr->context, #_var); } else { _var = MALLOC0(sizeof(_type)); hashtable_insert(&cr->context, #_var, _var); }
 #define cr_contextfe(_fn) cr_contextf(cr_context_empty_t, _empty, _fn)
 #define cr_begin() switch (cr->state) { case 0:
-#define cr_yield() do { cr->state = __LINE__; return; case __LINE__:; } while (0)
 #define cr_yieldx(_x) do { cr->state = __LINE__; return _x; case __LINE__:; } while (0)
-#define cr_end() } cr_dispose(&cr)
-#define cr_endx(_x) } cr_dispose(&cr); return _x
+#define cr_yield() cr_yieldx(CODE_IN_PROGRESS)
+#define cr_endx(_x) } cr->result = _x; cr_dispose(cr); return _x
+#define cr_end() cr_endx(CODE_SUCCESS)
 
 
 typedef struct __cr {
@@ -42,7 +44,11 @@ cr_t *cr_create();
 void cr_reset(cr_t *cr);
 void cr_init(cr_t *cr);
 bool cr_is_finished(cr_t *cr);
-void cr_dispose(cr_t **cr);
+void cr_dispose(cr_t *cr);
+
+ptr_t cr_context_alloc(cr_t *cr, void *key, size_t data_size);
+uint32_t *cr_context_uint32(cr_t *cr, void *key, uint32_t init_value);
+uint8_t *cr_context_uint8(cr_t *cr, void *key, uint8_t init_value);
 
 
 
@@ -155,7 +161,7 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
         ansi_log_style_end(ansi);
 
         ansi_log_style_begin(ansi, ANSI_STYLE_UNDERLINE, ANSI_FG_RGB(180, 10, 180), ANSI_BG_BRIGHT_YELLOW);
-        ansi_log_print(ansi, "underline rgb(180,10,180) on yellow");
+        ansi_log_print(ansi, "underline rgb(151, 74, 151) on yellow");
         ansi_log_style_end(ansi);
 
         ansi_log_style_print(ansi, "bold italic 256(135) on bright white", ANSI_STYLE_BOLD ANSI_SEP ANSI_STYLE_ITALIC, ANSI_FG_256(135), ANSI_BG_BRIGHT_WHITE);

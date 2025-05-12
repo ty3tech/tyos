@@ -48,7 +48,7 @@
         {
             "name": "t3 (pico/rp2040)",
             "cwd": "${env:GTRPAL_DIR}",
-            "executable": "${env:GTRPAL_DIR}/build/gtrpal/src/gtrpal.elf",
+            "executable": "${config:cmake.buildDirectory}/src/gtrpal.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",
@@ -80,7 +80,7 @@
         {
             "name": "t3 (pico2/rp2350)",
             "cwd": "${env:GTRPAL_DIR}",
-            "executable": "${env:GTRPAL_DIR}/build/gtrpal/src/gtrpal.elf",
+            "executable": "${config:cmake.buildDirectory}/src/gtrpal.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",
@@ -106,7 +106,7 @@
                 "continue"
             ],
             // "postLaunchCommands": [
-            //     "monitor rp2040.core1 arp_reset assert 0 ; rp2040.core0 arp_reset assert 0 ; reset halt"
+            //     "monitor rp2350.core1 arp_reset assert 0 ; rp2350.core0 arp_reset assert 0 ; reset halt"
             // ]
         },
         {

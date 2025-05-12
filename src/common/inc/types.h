@@ -40,8 +40,8 @@
 #endif	/* stdbool.h */
 
 
-#define MAX_BIT_VALUE(_int_size_bits) ((1 << _int_size_bits) - 1)
-#define MAX_INT_VALUE(_int_size_bytes) MAX_BIT_VALUE(_int_size_bytes * BITS_PER_BYTE)
+#define MAX_BIT_VALUE(_int_size_bits) (_int_size_bits == 64 ? 0xffffffffffffffff : (1 << _int_size_bits) - 1)
+#define MAX_INT_VALUE(_int_size_bytes) MAX_BIT_VALUE((_int_size_bytes * BITS_PER_BYTE))
 #define MAX_TYPE_VALUE(_type) MAX_INT_VALUE(sizeof(_type))
 
 
@@ -91,6 +91,7 @@ typedef enum {
 
     DATATYPE_PTR,
     DATATYPE_OBJECT,
+    DATATYPE_FUNC,
     DATATYPE_BUF,
     DATATYPE_BYTES,
     DATATYPE_BLOB,
@@ -179,6 +180,23 @@ typedef int (*datatype_compare_t)(datatype_comparison_t *comparison);
 // #endif
 
 
+extern const va_list valist_empty;
+
+/* the ESP32 implementation of va_list includes some hidden fields we can use to determine of a va_list is empty 
+    need to find the equivalent for other platforms */
+#ifdef __ESP32__
+#define VALIST_IS_EMPTY(_valist) (_valist.__va_ndx == 0 && _valist.__va_stk == NULL && _valist.__va_reg == NULL)
+#endif
+#ifdef __RP2__
+/* TODO: find a solution to this that works cross-platform 
+    one idea is to wrap the va calls in a custom struct that can determine 
+    it's own empty state, kind of described in this article:
+    https://stackoverflow.com/questions/11695237/creating-va-list-dynamically-in-gcc-can-it-be-done */
+#define VALIST_IS_EMPTY(_valist) (_valist.__ap == NULL)
+// #define VALIST_IS_EMPTY(_valist) (false)
+#endif
+
+
 typedef void *ptr_t;
 typedef void **ptr_list_t;
 typedef jmp_buf jmp_t;
@@ -216,8 +234,23 @@ typedef int16_t scomparison_t;
 
 typedef unsigned char byte_t;
 typedef void* impl_t;
+
 typedef unsigned char inst_num_t;
+#define INST_NUM_INVALID (MAX_TYPE_VALUE(inst_num_t) - 1)
+#define INST_NUM_MAX (INST_NUM_INVALID - 1)
+
 typedef unsigned char priority_t;
+#define PRIORITY_MIN MAX_TYPE_VALUE(priority_t)
+#define PRIORITY_MAX 0
+#define PRIORITY_DEFAULT (PRIORITY_MIN / 2)
+#define GET_PRIORITY(_a, _b) (_a < _b ? -1 : (_a > _b ? 1 : 0))
+#define SET_PRIORITY(_base, _offset) (clampu32(_base - _offset, PRIORITY_MAX, PRIORITY_MIN))
+
+typedef struct {
+    priority_t priority;
+} prioritizable_i;
+
+extern int prioritizable_compare(datatype_comparison_t *comparison);
 
 typedef char char_t;
 
@@ -246,11 +279,9 @@ typedef unsigned long flags64_t;
 typedef unsigned short str_dbl_t;
 
 
-#define PRIORITY_MAX MAX_TYPE_VALUE(priority_t)
-#define PRIORITY_MIN 0
 
-#define INST_NUM_INVALID (MAX_TYPE_VALUE(inst_num_t) - 1)
-#define INST_NUM_MAX (INST_NUM_INVALID - 1)
+
+
 
 // ******** ENUMS ********
 typedef enum {
@@ -286,6 +317,7 @@ typedef enum {
     CODE_DUPLICATE,
     CODE_PARSE_FAIL,
     CODE_INIT_FAIL,
+    CODE_LOAD_FAIL,
     CODE_IRQ_ERROR,
     CODE_RESOURCE_UNAVAILABLE,
     CODE_OUT_OF_MEMORY,
@@ -337,7 +369,9 @@ typedef enum {
     CODE_WRAPPED,
     CODE_IN_PROGRESS,
     CODE_ALLOCATED,
+    CODE_NONE,
 } code_t;
+
 
 // TODO: print_code function, maybe generated code strings for each code_t value only used in debug
 
@@ -346,6 +380,14 @@ typedef enum {
 #define FAILURE (result < CODE_SUCCESS)
 #define RETURN_ON_FAILURE if (result < CODE_SUCCESS) return result
 #define MSG_ON_FAILURE(msg, ...) if (FAILURE) return error(result, msg, __VA_ARGS__)
+
+
+typedef enum {
+    INITIALIZATION_STATUS_UNINITIALIZED = 0,
+    INITIALIZATION_STATUS_INITIALIZING = 1,
+    INITIALIZATION_STATUS_INITIALIZED = 2,
+    INITIALIZATION_STATUS_ERROR = -1,
+} initialization_status_t;
 
 typedef enum {
     BIT_ORDER_LSB = 0,

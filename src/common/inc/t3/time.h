@@ -15,6 +15,7 @@ typedef enum {
 } time_measure_t;
 
 typedef enum {
+    // TODO: rename to TIME_PREC_SEC?
     TIME_PREC_S = 1,
     TIME_PREC_MS = 1000,
     TIME_PREC_US = 1000000, 

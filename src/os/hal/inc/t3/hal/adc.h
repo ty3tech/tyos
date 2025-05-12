@@ -45,7 +45,7 @@ typedef struct {
 #define ADC_CTRL_CONFIG(...) CONFIG(adc_ctrl_config_t, ADC_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
-extern void hal_adc_init(inst_num_t channel);
+extern code_t hal_adc_init(inst_num_t channel);
 extern code_t hal_adc_select(inst_num_t channel);
 extern float hal_adc_readf(inst_num_t channel);
 extern unsigned int hal_adc_read(inst_num_t channel);

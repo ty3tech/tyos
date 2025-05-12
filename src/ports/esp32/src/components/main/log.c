@@ -36,8 +36,6 @@ void hal_log_writer_init(ilog_writer_t *log) {
     // esp_log_set_vprintf(esp_apptrace_vprintf);
 }
 
-// __initializer__(hal_logging,   
-// )
 void initialize_hal_logging() {
     // TODO: not sure this is needed? both hal_log_init and initialize_hal_logging?
     // maybe hal_log_init initializes a single writer if there are ever multiple?...

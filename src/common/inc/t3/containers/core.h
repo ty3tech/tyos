@@ -7,6 +7,8 @@
 #include "t3/log.h"
 
 
+#if OS_CAPS(CORE_CONTAINERS)
+
 struct __container;
 struct __container_item;
 
@@ -25,6 +27,11 @@ typedef len_t container_size_t;
 #define container_size_tr container_size_t
 #endif
 
+#ifndef container_index_tr
+typedef index_t container_index_t;
+#define container_index_tr container_index_t
+#endif
+
 #define CONTAINER_FLAG_AUTO_EXPAND 0x01
 #define CONTAINER_FLAG_PREALLOC 0x02
 #define CONTAINER_FLAG_CUSTOM 0x04
@@ -35,16 +42,35 @@ typedef len_t container_size_t;
 #define CONTAINER_ITEM_FLAG_CUSTOM 0x04
 #define CONTAINER_ITEM_FLAG_MASK (~(CONTAINER_ITEM_FLAG_RESERVED))
 
-#ifndef CONTAINER_LOG
-#define CONTAINER_LOG self->base.log
+#if OS_CAPS(CORE_LOG)
+#define CONTAINER_LOG_CONFIG_DEFAULT , .log_config = NULL, .log = NULL
+#else
+#define CONTAINER_LOG_CONFIG_DEFAULT
 #endif
 
+#ifndef CONTAINER_LOG
+#if OS_CAPS(CORE_LOG)
+#define CONTAINER_LOG self->base.log
+#else
+#define CONTAINER_LOG NULL
+#endif
+#endif
+
+#if OS_CAPS(CORE_LOG)
 #define container_debug(_msg, ...) component_debug(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
 #define container_verbose(_msg, ...) component_verbose(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
 #define container_info(_msg, ...) component_info(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
 #define container_warn(_msg, ...) component_warn(CONTAINER_LOG, _msg OPT_VARGS(__VA_ARGS__));
 #define container_error(_code, _msg, ...) component_error(CONTAINER_LOG, _code, _msg OPT_VARGS(__VA_ARGS__));
 #define container_fatal(_code, _msg, ...) component_fatal(CONTAINER_LOG, _code, _msg OPT_VARGS(__VA_ARGS__));
+#else
+#define container_debug(_msg, ...)
+#define container_verbose(_msg, ...)
+#define container_info(_msg, ...)
+#define container_warn(_msg, ...)
+#define container_error(_code, _msg, ...)
+#define container_fatal(_code, _msg, ...)
+#endif
 
 
 typedef enum {
@@ -65,6 +91,17 @@ typedef enum {
     ITERATOR_DIR_REVERSE,
 } iterator_dir_t;
 
+typedef enum {
+    ITERATOR_TARGET_ITEM_VALUE,
+    ITERATOR_TARGET_ITEM_INDEX,
+    ITERATOR_TARGET_CONTAINER_ITEM,
+} iterator_target_t;
+
+typedef enum {
+    SORT_DIR_ASCENDING,
+    SORT_DIR_DESCENDING,
+} sort_dir_t;
+
 typedef struct __iterator iterator_t;
 
 typedef void *(*iterate_func_t)(iterator_t *self);
@@ -75,12 +112,15 @@ typedef struct __iterator {
     void *container;
     void *state;
     iterator_dir_t dir;
+    iterator_target_t target;
     iterate_func_t next;
 } iterator_t;
 
 
 
 typedef struct __container_state container_state_t;
+typedef struct __container container_t;
+typedef struct __container_item container_item_t;
 
 typedef struct {
     datatype_t datatype;
@@ -106,8 +146,11 @@ typedef struct __container {
     const allocator_t *mem;
     idgen_t idgen;
     container_state_t *state;
+#if OS_CAPS(CORE_LOG)
     component_log_t *log;
-    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
+#endif
+    code_t (*container_item_init)(container_t *self, container_item_t *item, void *value);
+    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
     code_t (*remove_item)(struct __container *self, void *item);
     impl_t impl;
 } container_t;
@@ -129,9 +172,13 @@ typedef struct {
     mlen_t item_size;
     bool auto_expand;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
-    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_dir_t dir);
-    code_t (*remove_item)(struct __container *self, void *item);
+#endif
+    code_t (*container_item_init)(container_t *self, container_item_t *item, void *value);
+    code_t (*get_iterator)(struct __container *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
+    code_t (*remove_item)(container_t *self, void *item);
     impl_t impl;
 } container_config_t;
 
@@ -143,11 +190,11 @@ typedef struct {
     .container_type = CONTAINER_TYPE_UNKNOWN, \
     .item_size = 0, \
     .auto_expand = false, \
-    .mem = mem, \
-    .log_config = NULL, \
+    .mem = ALLOCATOR_DEFAULT, \
     .get_iterator = NULL, \
     .remove_item = NULL, \
-    .impl = NULL
+    .impl = NULL \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define CONTAINER_CONFIG(...) CONFIG(container_config_t, CONTAINER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
@@ -162,24 +209,25 @@ extern int container_init(container_t *self, container_config_t *args);
 // int container_prealloc_values(container_t *self, bool overwrite_existing);
 // int container_preset_values(container_t *self, void **values, container_size_t value_count, bool overwrite_existing);
 extern bool container_is_initialized(container_t *self);
-extern void container_item_init(container_item_t *item, void *container, void *value);
+// extern code_t container_item_init(container_item_t *item, void *container, void *value);
 extern void container_item_reset(container_item_t *item);
 extern code_t container_expand(container_t *self, container_size_tr add_capacity);
 extern code_t container_resize(container_t *self, container_size_tr new_capacity);
 extern void container_dispose(container_t *self);
 
+container_item_t *container_get_item(container_t *self, container_index_t index);
 void *container_find_first_item(container_t *self, void *item);
-void *container_find_first(container_t *self, linq_predicate_t predicate, void *args);
+void *container_find_first(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
 void *container_find_last_item(container_t *self, void *item);
-void *container_find_last(container_t *self, linq_predicate_t predicate, void *args);
-len_t container_remove_all(container_t *self, linq_predicate_t predicate, void *args);
+void *container_find_last(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
+len_t container_remove_all(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
 
 // TODO: interface/linq functions?...
 code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *args);
-code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_dir_t dir);
-code_t container_remove_item(container_t *self, void *item);
+code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
+code_t container_remove_item(container_t *self, iterator_target_t target, void *item);
 
-extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_dir_t dir);
+extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);
 
@@ -199,4 +247,4 @@ typedef struct __##_name##container_item { \
     struct __$$_name##_container *container; \
 } _name##_container_item_t; 
 
-
+#endif

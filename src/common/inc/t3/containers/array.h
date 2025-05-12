@@ -20,7 +20,10 @@ typedef struct {
     container_item_type_t item_type;
     len_t capacity;
     const allocator_t *mem;
+#if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
+#endif
 } array_config_t;
 
 #define ARRAY_CONFIG_DEFAULT \
@@ -28,8 +31,8 @@ typedef struct {
     .item_init = NULL, \
     .item_type = { .datatype = DATATYPE_UNKNOWN, .size_hint = 0 }, \
     .capacity = 0, \
-    .mem = mem, \
-    .log_config = NULL
+    .mem = ALLOCATOR_DEFAULT \
+    CONTAINER_LOG_CONFIG_DEFAULT
 #define ARRAY_CONFIG(...) CONFIG(array_config_t, ARRAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

@@ -12,12 +12,11 @@
             ],
             "defines": [],
             "compilerPath": "/usr/bin/arm-none-eabi-gcc",
-            "cStandard": "gnu17",
-            "cppStandard": "gnu++20",
+            "cStandard": "gnu11",
+            "cppStandard": "gnu++11",
             "intelliSenseMode": "gcc-arm",
             "compileCommands": [
                 "${config:cmake.buildDirectory}/compile_commands.json",
-                "${config:cmake.buildDirectory}/gtrpal/compile_commands.json"
             ],
             "configurationProvider": "ms-vscode.cmake-tools"
         },

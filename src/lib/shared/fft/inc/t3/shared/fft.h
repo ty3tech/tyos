@@ -47,8 +47,5 @@ typedef double fft_real_t;
 typedef double fft_complex_t;
 #endif
 
-void fft_init();
-
-STARTUP_TASK(fft_init, TASK_PRIORITY_DEFAULT, NULL);
 
 #endif

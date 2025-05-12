@@ -265,13 +265,6 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     try_fail(display_bus_init(&self->bus, driver, &params->bus_params));
     self->reset(self);
 
-    if (self->set_color_mode != NULL) {
-        self->set_color_mode(self, color_mode);
-    }
-    if (self->rotation != DISPLAY_ROTATION_0) {
-        self->set_rotation(self, self->rotation);
-    }
-
     byte_t *init_args = NULL;
     bool free_init_args = false;
 
@@ -290,6 +283,14 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     }
     
     display_bus_run_seq(&self->bus, driver->init_seq, init_args);
+
+    // run these after the init sequence so that the display is in a known state
+    if (self->set_color_mode != NULL) {
+        self->set_color_mode(self, color_mode);
+    }
+    if (self->rotation != DISPLAY_ROTATION_0) {
+        self->set_rotation(self, self->rotation);
+    }
 
     if (init_args != NULL && free_init_args) {
         mem->try_free(init_args);

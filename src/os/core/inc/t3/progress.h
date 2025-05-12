@@ -2,6 +2,7 @@
 
 
 #include "t3/core.h"
+#include "t3/core/events.h"
 
 
 #define PROGRESS_WARN_ON_OVERAGE 1
@@ -23,6 +24,10 @@ typedef struct {
     int status;
     const char *msg;
     progress_overage_behavior_t overage_behavior; 
+#if OS_CAPS(CORE_EVENTS)
+    event_t on_finished;
+    event_t on_update;
+#endif
 } progress_t;
 
 

@@ -119,17 +119,22 @@ code_t font_register(font_t *font) {
     return CODE_SUCCESS;
 }
 
+void font_register_handler(void *args) {
+    font_register((font_t *)args);
+}
 
 // const font_caps_t font_caps_true = __font_caps_true;
 // const font_caps_t font_caps_false = __font_caps_false;
 
 #if OS_CAPS(CORE_EVENTS)
-__initializer__(fonts, 
+static void __init_fonts(void *args) {
     event_init(&on_default_font_changed);
     if (default_font != NULL) {
         event_emit(&on_default_font_changed, (void *)default_font, NULL);
     }
-)
+}
+
+STARTUP_TASK(__init_fonts, SET_PRIORITY(PRIORITY_MIN, 10), NULL);
 #endif
 
 

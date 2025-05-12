@@ -917,6 +917,9 @@ void gui_label_init(gui_label_t *self, label_params_t *params) {
     }
 
     self->font = params->font;
+    if (self->font == NULL) {
+        self->font = font_get_default();
+    }
     self->font_size = 1;
     self->text_color = params->text_color;
 
@@ -1027,15 +1030,15 @@ void gui_scene_add_element(gui_scene_elements_t *self, gui_element_t *elem) {
     gui_container_add_child(&self->root.base, elem);
 }
 
-
-__initializer__(gui_elements, 
-    __initialize__(logging);
+static void __init_gui_elements(void *args) {
     gui_interface_elements_init(&gui_interface_elements_inst); 
     idgen_init(&__element_idgen, 1); 
     for (len_t i = 0; i < ELEMENT_TYPE_COUNT; i++) { 
         __element_type_counts[i] = 0; 
     } 
-)
+}
+
+STARTUP_TASK(__init_gui_elements, SET_PRIORITY(PRIORITY_DEFAULT, 2), NULL);
 
 
 #endif

@@ -1,4 +1,5 @@
 #include "t3/rp2/proc.h"
+#include "t3/sys/scheduler.h"
 
 
 
@@ -49,49 +50,70 @@ static void __ready_async() {
 static void __run_async_proc() {
     proc_t *proc = ASYNC_PROC;
     if (proc != NULL) {
+        ASYNC_PROC_SET(proc->cpu_core->id, NULL);
         debug("running async proc %x on core%i...", proc->id, get_core_num());
 
         __ready_async();
         __wait_async();
         
-        proc_monitor(proc);
-        // code_t result = proc->entry();
-        // proc->retval = result;
-        // proc_exit(proc);
-        // debug("async proc %x on core%i finished", proc->id, get_core_num());
+        sys_scheduler_t *sched = sys_scheduler_find_by_core(proc->cpu_core);
+        
+        if (sched != NULL) {
+            if (sched->status < SYS_SCHEDULER_STATUS_PAUSED) {
+                sys_scheduler_start(sched);
+            } else {
+                // should not reach here, this should only be run by the first proc added
+                // to the core, so the scheduler should not be running yet
+                error(CODE_INVALID_STATE, "scheduler %p is already running on core%i", sched, proc->cpu_core->id);
+            }
+        } else {
+            error(CODE_NULL_REF, "proc %x has no scheduler and will run synchronously", proc->id);
+            proc_monitor(proc);
+        }
     } else {
-        raise_error_msgf("no async proc to run on core%i", get_core_num());
+        error(CODE_NULL_REF, "no async proc to run on core%i", get_core_num());
     }
 }
 
 
-void rp2_async_proc_reset() {
-    multicore_fifo_clear_irq(); 
-    multicore_fifo_drain();
-    sleep_ms(100);
-    multicore_reset_core1();
-    sleep_ms(100);
-}
+code_t hal_proc_run_async(proc_t *proc) {
+    if (proc->status > PROC_STATUS_READY) {
+        return error(CODE_INVALID_STATE, "proc %x is already running with status: %i", proc->id, proc->status);
+    }
 
-code_t hal_proc_run_async(proc_t *self) {
-    if (get_core_num() > 0) {
-        raise_error_msgf("run_async should only be called from core 0, not %i", get_core_num());
-    } else if (self->cpu != 1) {
-        raise_error_msgf("run_async should only be called with core 1, not %i", self->cpu);
-    } else if (ASYNC_PROC_GET(self->cpu) != NULL) {
-        raise_error_msgf("async proc %x is already running on core %i", ASYNC_PROC_GET(self->cpu)->id, self->cpu);
+    // if (proc->cpu_core != NULL) {
+    //     return error(CODE_INVALID_ACTION, "proc %x is already running on core %i", proc->id, proc->cpu_core->id);
+    // }
+
+    inst_num_t current_core_id = get_core_num();
+    if (proc->cpu_core->id == current_core_id) {
+        return error(CODE_INVALID_ACTION, "hal_proc_run_async: proc cannot run on the same core as the caller");
+    }
+
+    if (proc->cpu_core->id == 0) {
+        // core 0 procs run within the main loop, no need to launch any cores
+        return CODE_SUCCESS;
+    } else if (proc->cpu_core->id == 1) {
+        if (proc->cpu_core->procs.count == 0) {
+            // first proc on core 1, need to reset and launch core 1
+            // TODO: is the reset needed here on the first run?
+            rp2_cpu_core1_reset();
+            
+            // set the proc var so we can find if from within the core
+            ASYNC_PROC_SET(proc->cpu_core->id, proc);
+
+            debug("launching proc %x on core%i...", proc->id, proc->cpu_core->id);
+            multicore_launch_core1(__run_async_proc);
+            sleep_ms(100);
+
+            if (__wait_async()) {
+                __ready_async();
+            }
+        } // else at least one proc is running on core 1, so we can just launch the new proc
+
+        return CODE_SUCCESS;
     } else {
-        ASYNC_PROC_SET(self->cpu, self);
-
-        // async_reset();
-
-        debug("launching proc %x on core%i...", self->id, self->cpu);
-        multicore_launch_core1(__run_async_proc);
-        sleep_ms(100);
-
-        if (__wait_async()) {
-            __ready_async();
-        }
+        return error(CODE_INVALID_ACTION, "hal_proc_run_async: invalid core number %i", proc->cpu_core->id);
     }
 }
 

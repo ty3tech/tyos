@@ -1,7 +1,7 @@
 #include "t3/stm/core.h"
 #include "t3/hal/time.h"
 
-void hal_time_init(void)
+code_t hal_time_init(void)
 {
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
     RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
@@ -35,6 +35,8 @@ void hal_time_init(void)
 
 
     SystemCoreClockUpdate();
+
+    return CODE_SUCCESS;
 }
 
 void SysTick_Handler(void)

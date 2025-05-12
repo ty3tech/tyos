@@ -26,7 +26,7 @@ void port_switch_context() {
 /*-----------------------------------------------------------*/
 
 void port_start_first_task() {
-    #if ( BOARD_CPU_COUNT == 1 )
+    #if ( BOARD_CPU_CORE_COUNT == 1 )
         __asm volatile (
             "   .syntax unified             \n"
             "   ldr  r2, asm_current_thread_1 \n" /* Obtain location of pxCurrentTCB. */
@@ -95,7 +95,7 @@ void port_start_first_task() {
 void isr_pendsv( void )
 {
     /* This is a naked function. */
-    #if ( BOARD_CPU_COUNT == 1 )
+    #if ( BOARD_CPU_CORE_COUNT == 1 )
         __asm volatile
         (
             "   .syntax unified                     \n"

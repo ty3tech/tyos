@@ -166,14 +166,14 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
         
         spi_bus_t *spi = slave->bus;
 
-        serial_config_t config;
-        spi_default_config(&config);
+        // serial_config_t config;
+        // spi_default_config(&config);
 
         slave->config.baudrate = self->driver->max_speed_hz;
         // config.phase = SPI_PHASE_0;
         // config.polarity = SPI_POLARITY_0;
         // spi_bus_activate_slave_mode(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
-        spi_bus_configure(spi, &config);
+        spi_bus_configure(spi, &slave->config);
     } else if (self->custom_interface == NULL) {
         return error(CODE_INVALID_ARGS, "display_bus_init_spi: spi_slave was not provided and no custom_interface is set.");
     }
@@ -354,6 +354,7 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
         // relies on the SPI CS behavior, it needs to be set before the custom interface is called
         // e.g. pio_display_bus_interface_spi4
         spi_slave_t *slave = (spi_slave_t *)self->impl;
+        // TODO: this should be handled by spi_bus_set_target now...
         __display_bus_select(self, true);
     }
 
@@ -376,7 +377,9 @@ static code_t __display_bus_write_bytes(display_bus_t *self, void *data, len_t l
     } else if (self->interface == DISPLAY_BUS_INTERFACE_SPI4 ||
         self->interface == DISPLAY_BUS_INTERFACE_SPI3) {
         spi_slave_t *slave = (spi_slave_t *)self->impl;
+        spi_bus_set_target(slave->bus, slave->device);
         slave->bus->stream.write(&slave->bus->stream, data, len);
+        // TODO: this should be handled by spi_bus_set_target now...
         __display_bus_select(self, false);
 #endif
 #if OS_CAPS(IO_I2C)

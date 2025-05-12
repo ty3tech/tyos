@@ -82,9 +82,10 @@ code_t adc_ctrl_init(adc_ctrl_t *self, adc_ctrl_config_t *config) {
 
     if (self->channels == NULL) {
         self->channels = (input_adc_t*)mem->alloc(sizeof(input_adc_t) * self->num_channels);
-        for (inst_num_t i = 0; i < self->num_channels; i++) {
-            input_adc_init(&self->channels[i], i, self);
-        }
+    }
+
+    for (inst_num_t i = 0; i < self->num_channels; i++) {
+        input_adc_init(&self->channels[i], i, self);
     }
     
     return CODE_SUCCESS;

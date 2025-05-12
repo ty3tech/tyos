@@ -33,6 +33,7 @@ typedef struct {
     void *sender;
     void *args;
     void *state;
+    code_t return_code;
     void *result;
 } event_args_t; // TODO: replace event handler args with this? remove return value and use result?
 

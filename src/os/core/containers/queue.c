@@ -11,12 +11,15 @@
 
 code_t queue_init(queue_t *self, queue_config_t *args) {
     linklist_config_t base_args = LINKLIST_CONFIG();
-    memccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+    mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
     base_args.auto_expand = args->auto_expand;
     base_args.init_capacity = maxu32(args->init_capacity, QUEUE_MIN_CAPACITY);
     base_args.mem = args->mem;
     base_args.type = LINKLIST_TYPE_QUEUE;
+#if OS_CAPS(CORE_LOG)
+    base_args.log = args->log;
     base_args.log_config = args->log_config;
+#endif
 
     return linklist_init(&self->base, &base_args);
 }

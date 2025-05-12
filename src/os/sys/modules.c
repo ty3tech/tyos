@@ -1,6 +1,7 @@
 #include "t3/sys/modules.h"
 #include "t3/sys/os.h"
 #include "t3/core/log.h"
+#include "t3/core/mem.h"
 #include "t3/containers/arraylist.h"
 
 
@@ -49,12 +50,13 @@ code_t module_register(module_reg_t reg) {
     if (__modreg == NULL) {
         debug("initializing module registry array");
         // __modreg = arraylist_create(DATATYPE_OBJECT, 2, true);
-        __modreg = alloc_std.alloc(sizeof(arraylist_t));
+        __modreg = MALLOC0(sizeof(arraylist_t));
+        // __modreg = mem->alloc(sizeof(arraylist_t));
         arraylist_config_t args = ARRAYLIST_CONFIG();
         debug_name_set(&args, "module_reg");
         args.item_type.datatype = DATATYPE_OBJECT;
         args.item_type.size_hint = sizeof(module_reg_t);
-        args.mem = &alloc_std;
+        // args.mem = &alloc_std;
         arraylist_init(__modreg, &args);
     }
 
@@ -72,6 +74,15 @@ code_t module_register(module_reg_t reg) {
     debug("registering module %s", debug_name_get(reg.module));
     return arraylist_add(__modreg, sreg);
     // add_startup_task(__module_register, PRIORITY_MIN, "module_register", sreg);
+}
+
+void module_register_handler(void *args) {
+    if (args == NULL) {
+        error(CODE_INVALID_ARGS, "module_register_handler: args is NULL");
+        return;
+    }
+
+    module_register(*(module_reg_t *)args);
 }
 
 static void __load_module(void *value, index_t i, void *args) {
@@ -124,6 +135,8 @@ static void __load_module(void *value, index_t i, void *args) {
 code_t load_registered_modules(sys_t *sys) {
     debug("loading registered modules");
 
+    // TODO: wrap modules in a proc?
+    
     if (__modreg == NULL || __modreg->count == 0) {
         return error(CODE_INVALID_STATE, "no modules registered");
     }
@@ -401,11 +414,22 @@ void update_loaded_modules() {
     
     for (i = 0; i < __loaded_mod_count; i++) {
         if (sys.modules[i] != NULL) {
-            result = module_update(sys.modules[i]);
+#if MEASURE_MODULE_UPDATE_TIME
+            ticks_t start = hal_get_ticks();
+#endif
+result = module_update(sys.modules[i]);
+#if MEASURE_MODULE_UPDATE_TIME
+            ticks_t end = hal_get_ticks();
+#endif
 
             if (FAILURE) {
                 warn("got non-success result from module_update: %s", sys.modules[i]->debug_name);
             }
+#if MEASURE_MODULE_UPDATE_TIME
+            if (end - start > 100000) {
+                debug("module %s update took %i ticks", sys.modules[i]->debug_name, end - start);
+            }
+#endif
         }
     }
 }

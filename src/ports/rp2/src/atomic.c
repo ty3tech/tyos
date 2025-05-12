@@ -56,6 +56,10 @@ code_t hal_atomic_op_end(atomic_op_t *op) {
         uint32_t lock_num = op->id;
         spin_lock_t *inst = spin_lock_instance(lock_num);
 
+        if (inst != op->impl) {
+            return error(CODE_INVALID_STATE, "atomic_op_t not in the same instance: %p != %p", inst, op->impl);
+        }
+
         if (op->flags & ATOMIC_OP_FLAG_DISABLE_IRQ) {
             uint32_t status = (uint32_t)op->impl;
             spin_unlock(inst, status);
@@ -68,6 +72,8 @@ code_t hal_atomic_op_end(atomic_op_t *op) {
     } else {
         critical_section_exit(op->impl);
     }
+
+    return CODE_SUCCESS;
 }
 
 void hal_atomic_op_dispose(atomic_op_t *op) {

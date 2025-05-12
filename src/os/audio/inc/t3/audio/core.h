@@ -21,8 +21,8 @@ typedef enum {
 
 typedef struct __audio_impl {
     audio_impl_type_t type;
-    void *impl;
-    code_t (*init_playback)(audio_player_t *player, playback_source_t *source, stopwatch_t *clock);
+    impl_t impl;
+    code_t (*init_playback)(audio_player_t *player, stopwatch_t *clock);
     code_t (*update_playback)(audio_player_t *player);
     sound_t *(*create_sound)(audio_impl_t *self);
     code_t (*init_sound)(audio_impl_t *self, sound_t *sound);

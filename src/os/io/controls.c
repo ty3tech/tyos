@@ -14,6 +14,7 @@
 
 static bool __ext_clk = false;
 ctrl_mgr_t ctrl_mgr;
+static ticks_t __ctrl_mgr_last_update = 0;
 static idgen_t __ctrl_idgen = { .__next_id = 1 };
 
 void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
@@ -23,6 +24,7 @@ void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     
     ctrl_mgr.ctrls = NULL;
     ctrl_mgr.nctrls = 0;
+    ctrl_mgr.update_interval = config->update_interval;
     // ctrl_mgr.nirq_reg = 0;
 #if OS_CAPS(IO_IRQ)
     ctrl_mgr.irq_enabled = config->enable_irq;
@@ -50,8 +52,16 @@ void ctrl_mgr_update() {
     if (!__ext_clk) {
         stopwatch_update(ctrl_mgr.clock);
     }
+
+    if (ctrl_mgr.update_interval > 0 && (ctrl_mgr.clock->ticks - __ctrl_mgr_last_update) < ctrl_mgr.update_interval) {
+        return;
+    }
+
+    __ctrl_mgr_last_update = ctrl_mgr.clock->ticks;
+    
     for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
-        if (ctrl_mgr.ctrls[i]->update != NULL) {
+        // TODO: should we skip update for controls that use IRQ?
+        if (ctrl_mgr.ctrls[i]->update != NULL && !ctrl_mgr.ctrls[i]->use_irq) {
             ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], ctrl_mgr.clock);
         }
     }
@@ -61,6 +71,7 @@ void __ctrl_reg(ctrl_t *ctrl) {
     if (ctrl->id == 0) {
         ctrl->id = idgen_next(&__ctrl_idgen);
     }
+
     ctrl_mgr.ctrls = mem->realloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * (ctrl_mgr.nctrls + 1));
 
     // if (ctrl_mgr.ctrls == NULL) {
@@ -120,7 +131,7 @@ void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
         gpio_irq_event_args_t *irq_args = args;
         irq_t *irq = (irq_t*)sender;
         io_pin_t *pin = irq_args->pin;
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
         // ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];
         if (reg->ctrl != NULL && reg->callback != NULL && (irq_args->event_mask & reg->event_mask) > 0) {
             reg->callback(reg->ctrl, irq_args->event_mask);
@@ -137,7 +148,7 @@ void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
 
 code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, io_event_t event_mask) {
     if (ctrl_mgr.irq_enabled) {
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin_num);
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
         bool already_exists = reg != NULL;
         
         if (already_exists) {
@@ -194,7 +205,7 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
 
 code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
     if (ctrl_mgr.irq_enabled) {
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, __ctrl_irq_reg_compare_predicate, &pin_num);
+        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
 
         if (reg == NULL) {
             return error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered", pin_num);
@@ -231,31 +242,18 @@ bool __btn_get_pressed(void *owner) {
     return self->input->is_active.get(self->input);
 }
 
-code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
-    code_t result = CODE_SUCCESS;
-    if (ctrl != NULL) {
-        if (ctrl->ctrl_type == CTRL_TYPE_BTN) {
-            btn_ctrl_t *btn = ctrl->impl;
-            bool high = (mask & GPIO_EDGE_RISE) == GPIO_EDGE_RISE;
-            if (ctrl->prop != NULL) {
-                prop_set_bool(ctrl->prop, __btn_get_pressed(btn));
-            }
-            if (btn->input->active_high == high) {
-                event_emit(&btn->on_pressed, btn, NULL);
-            } else {
-                event_emit(&btn->on_released, btn, NULL);
-            }
-        } else {
-            result = error(CODE_INVALID_TYPE, "btn_press expected btn_ctrl_t but got %i", ctrl->ctrl_type);
-        }
-    } else {
-        result = error(CODE_NOT_FOUND, "btn_press but no ctrl registered");
-    }
-    return result;
+bool __btn_was_pressed(void *owner) {
+    btn_ctrl_t *self = owner;
+    
+    return self->was_held;
 }
 
 void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
     btn_ctrl_t *self = ctrl->impl;
+
+    if (self->base.use_irq) {
+        warn("btn_ctrl%d is using IRQ but also being updated, this is not recommended", self->base.id);
+    }
 
     if (self->debounce.base > 0) {
         time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
@@ -266,20 +264,83 @@ void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
     }
 
     self->is_held = self->is_pressed.invoke(self);
-    if (ctrl->prop != NULL) {
-        prop_set_bool(ctrl->prop, __btn_get_pressed(self));
-    }
-    if (!self->was_held && self->is_held) {
+    self->was_pressed = false;
+    self->was_released = false;
+    
+    if (!self->was_held && self->is_held && !self->was_pressed) {
+        self->was_pressed = true;
         event_emit(&self->on_pressed, self, NULL);
         self->last_change = clock->ticks;
-    } else if (self->was_held && !self->is_held) {
+    } else if (self->was_held && !self->is_held && !self->was_released) {
+        self->was_released = true;
         event_emit(&self->on_released, self, NULL);
         self->last_change = clock->ticks;
     }
     self->was_held = self->is_held;
+
+    if (ctrl->prop != NULL) {
+        prop_set_bool(ctrl->prop, __btn_get_pressed(self));
+    }
 }
 
-btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
+// TODO: controls should either use IRQ for updates, or update polling, but not both
+code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+    if (!ctrl->use_irq) {
+        warn("ctrl%d is not using IRQ but ended up inside IRQ handler", ctrl->id);
+    }
+    
+    code_t result = CODE_SUCCESS;
+    if (ctrl != NULL) {
+        if (ctrl->ctrl_type == CTRL_TYPE_BTN) {
+            btn_ctrl_t *btn = ctrl->impl;
+            __btn_update(ctrl, ctrl_mgr.clock);
+            return CODE_SUCCESS;
+            
+            // bool high = (mask & GPIO_EDGE_RISE) == GPIO_EDGE_RISE;
+            // if (ctrl->prop != NULL) {
+            //     prop_set_bool(ctrl->prop, __btn_get_pressed(btn));
+            // }
+            // if (btn->input->active_high == high) {
+            //     event_emit(&btn->on_pressed, btn, NULL);
+            // } else {
+            //     event_emit(&btn->on_released, btn, NULL);
+            // }
+        } else {
+            result = error(CODE_INVALID_TYPE, "btn_press expected btn_ctrl_t but got %i", ctrl->ctrl_type);
+        }
+    } else {
+        result = error(CODE_NOT_FOUND, "btn_press but no ctrl registered");
+    }
+
+    
+    return result;
+
+    // code_t result = CODE_SUCCESS;
+    // if (ctrl != NULL) {
+    //     if (ctrl->ctrl_type == CTRL_TYPE_BTN) {
+    //         btn_ctrl_t *btn = ctrl->impl;
+    //         bool high = (mask & GPIO_EDGE_RISE) == GPIO_EDGE_RISE;
+    //         if (ctrl->prop != NULL) {
+    //             prop_set_bool(ctrl->prop, __btn_get_pressed(btn));
+    //         }
+    //         if (btn->input->active_high == high) {
+    //             event_emit(&btn->on_pressed, btn, NULL);
+    //         } else {
+    //             event_emit(&btn->on_released, btn, NULL);
+    //         }
+    //     } else {
+    //         result = error(CODE_INVALID_TYPE, "btn_press expected btn_ctrl_t but got %i", ctrl->ctrl_type);
+    //     }
+    // } else {
+    //     result = error(CODE_NOT_FOUND, "btn_press but no ctrl registered");
+    // }
+    // return result;
+}
+
+code_t btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
+    validate(self != NULL);
+    validate(pin != NULL);
+    
     if (config == NULL) {
         config = &BTN_CTRL_CONFIG();
     }
@@ -315,7 +376,7 @@ btn_ctrl_t *btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config)
         __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, GPIO_EDGE_RISE | GPIO_EDGE_FALL);
     }
 
-    return self;
+    return CODE_SUCCESS;
 }
 
 void btn_dispose(btn_ctrl_t *self) {
@@ -420,8 +481,8 @@ static void __pot2_update(ctrl_t *ctrl, stopwatch_t *clock) {
     // see comment in joy2_init, main concern is that their update function is called either
     // prior to the parent update, or not at all and it is the parents responsibility to
     // update them...
-    __pot_update(&self->pot_f.base, clock);
-    __pot_update(&self->pot_r.base, clock);
+    // __pot_update(&self->pot_f.base, clock);
+    // __pot_update(&self->pot_r.base, clock);
 }
 
 code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, pot2_ctrl_config_t *config) {
@@ -617,10 +678,32 @@ void rot_dispose(rot_ctrl_t *self) {
 
 //**** JOYSTICK ****//
 vector2_t joy2_get_value(joy2_ctrl_t *self) {
-    return (vector2_t){ 
+    vector2_t values = (vector2_t){ 
         .x = self->x.get_value.invoke(&self->x),
         .y = self->y.get_value.invoke(&self->y)
     };
+
+    if (self->axis == JOY2_AXIS_FLIP_X) {
+        values.x = 1.0f - values.x;
+    } else if (self->axis == JOY2_AXIS_FLIP_Y) {
+        values.y = 1.0f - values.y;
+    } else if (self->axis == JOY2_AXIS_FLIP_XY) {
+        values.x = 1.0f - values.x;
+        values.y = 1.0f - values.y;
+    } else if (self->axis == JOY2_AXIS_ROTATE_90) {
+        float tmp = values.x;
+        values.x = values.y;
+        values.y = tmp;
+    } else if (self->axis == JOY2_AXIS_ROTATE_180) {
+        values.x = 1.0f - values.x;
+        values.y = 1.0f - values.y;
+    } else if (self->axis == JOY2_AXIS_ROTATE_270) {
+        float tmp = values.x;
+        values.x = values.y;
+        values.y = 1.0f - tmp;
+    }
+
+    return values;
 }
 
 static void __joy2_update(ctrl_t *ctrl, stopwatch_t *clock) {
@@ -636,6 +719,9 @@ code_t joy2_init(joy2_ctrl_t *self, input_adc_t *x, input_adc_t *y, joy2_config_
     if (config == NULL) {
         config = &JOY2_CTRL_CONFIG();
     }
+    
+    self->axis = config->axis;
+    self->btn = NULL;
     
     // TODO: compound controls like this, made up of other controls, make the assumption
     // that the sub-controls are already initialized, which also means they will be registered

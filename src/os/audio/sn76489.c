@@ -39,17 +39,17 @@ static bool __sn76489_sound_is_active(sound_t *sound) {
     return note_sound_is_active(&sound->note) || tone_sound_is_active(&sound->tone) || __sn76489_noise_sound_is_active(&sound->noise);
 }
 
-sn76489_player_t *sn76489_player_create(sn76489_t *hw,  playback_source_t *source, stopwatch_t *clock) {
+sn76489_player_t *sn76489_player_create(sn76489_t *hw, stopwatch_t *clock) {
     sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
     if (self == NULL) {
         error(CODE_ALLOC_FAIL, "failed to allocate sn76489_player_t");
         return NULL;
     }
-    try(sn76489_player_init(self, hw, source, clock));
+    try(sn76489_player_init(self, hw, clock));
     return self;
 }
 
-static code_t __sn76489_init_playback(audio_player_t *player, playback_source_t *source, stopwatch_t *clock) {
+static code_t __sn76489_init_playback(audio_player_t *player, stopwatch_t *clock) {
     // this gets called from audio_player_init if the audio impl has been set
     sn76489_t *self = (sn76489_t *)player->audio->impl;
 
@@ -66,7 +66,18 @@ static code_t __sn76489_player_update(audio_player_t *player) {
 
     for (int i = 0; i < self->base.mixer.channel_count; i++) {
         playback_channel_t *channel = &self->base.mixer.channels[i];
+
+        if (channel == NULL || channel->sound == NULL) {
+            continue;
+        }
+
         sound_t *sound = channel->sound;
+
+        if (sound->impl == NULL) {
+            warn("sn76489_player_update: sound->impl is NULL");
+            continue;
+        }
+        
         sn76489_sound_t *sn76489_sound = (sn76489_sound_t*)sound->impl;
         
         if (sound == NULL || !__sn76489_sound_is_active(sound) || channel->is_muted || self->base.mixer.master.is_muted) {
@@ -137,12 +148,13 @@ static void __sn76489_init_audio_impl(sn76489_t *self) {
 }
 
 
-code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
+code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, stopwatch_t *clock) {
     int i;
     self->hw = hw;
     self->base.impl = self;
     self->base.mixer.channel_count = 4;
-    audio_player_init(&self->base, &self->hw->audio_impl, source, clock);
+    __sn76489_init_audio_impl(hw);
+    audio_player_init(&self->base, &self->hw->audio_impl, clock);
 
     // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
     // stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
@@ -343,8 +355,6 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489
     } else {
         return error(CODE_INVALID_ARGS, "SN76489AN requires either shift_reg or outputs");
     }
-
-    __sn76489_init_audio_impl(self);
 
     return CODE_SUCCESS;
 }

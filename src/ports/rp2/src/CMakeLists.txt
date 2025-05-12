@@ -16,7 +16,7 @@ elseif("${chipset}" STREQUAL "RP2350")
     )
 endif()
 
-log("creating t3_rp2 lib with RP2_CHIPSET: ${chipset}, src_dirs: ${src_dirs}")
+info("creating t3_rp2 lib with RP2_CHIPSET: ${chipset}, src_dirs: ${src_dirs}")
 
 t3_create_lib(
     LIB_NAME ${HAL_TARGET}
@@ -124,7 +124,7 @@ endif()
 
 
 # OPTIONAL LIBS BASED ON REQS AND CAPS
-t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_pio CAPS HAL_PIO)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_pio ${RP2_PIO_LIB_NAME} CAPS HAL_PIO)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_rand CAPS HAL_RAND)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_pwm CAPS HAL_PWM_OUT)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_spi CAPS HAL_SPI)
@@ -132,7 +132,6 @@ t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_i2c CAPS HAL_I2C)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_adc CAPS HAL_ADC)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_usb pico_stdio_usb CAPS HAL_USB)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_flash pico_flash CAPS HAL_FLASH)
-t3_add_opt_libs(${HAL_LIB_NAME} LIBS ${RP2_PIO_LIB_NAME} CAPS HAL_PIO)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_uart CAPS HAL_UART)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_clocks CAPS HAL_CLOCKS)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_timer CAPS HAL_TIMER)

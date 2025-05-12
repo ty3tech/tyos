@@ -1,5 +1,7 @@
 #!/bin/bash
 
+source "$HOME/.bashrc" 2>/dev/null
+
 if [[ $GTRPAL_INITIALIZED -eq 1 ]]; then
     echo "WARNING: GTRPAL is already initialized"
 fi
@@ -18,19 +20,14 @@ if [[ -z "$GTRPAL_DIR" ]]; then
     echo "export GTRPAL_DIR=$GTRPAL_DIR"
     echo "Then run 'source ~/.bashrc' or 'source ~/.bash_profile' to apply the changes."
     export GTRPAL_DIR
+else
+    echo "GTRPAL_DIR=$GTRPAL_DIR"
 fi
 
-# shellcheck source=/dev/null
-if [[ -z "$GTRPAL_TOOLS_DIR" ]]; then
-    log "GTRPAL_TOOLS_DIR not set, using default: $GTRPAL_DIR/tools"
-    GTRPAL_TOOLS_DIR="$GTRPAL_DIR/tools"
-    export GTRPAL_TOOLS_DIR
-    echo "Please add the following line to your ~/.bashrc or ~/.bash_profile:"
-    echo "export GTRPAL_TOOLS_DIR=$GTRPAL_TOOLS_DIR"
-    echo "Then run 'source ~/.bashrc' or 'source ~/.bash_profile' to apply the changes."
-else
-    info "GTRPAL_TOOLS_DIR=$GTRPAL_TOOLS_DIR"
-fi
+export GTRPAL_TOOLS_DIR="$GTRPAL_DIR/tools"
+export GTRPAL_BUILD_DIR="$GTRPAL_DIR/build"
+export GTRPAL_BIN_FILE="$GTRPAL_BUILD_DIR/src/gtrpal.elf"
+
 
 sleep .1
 
@@ -42,14 +39,16 @@ ENTRY_CMD=$(basename "$ENTRY_SCRIPT")
 export ENTRY_SCRIPT
 export ENTRY_CMD
 
-echo "GTRPAL_DIR=$GTRPAL_DIR"
-echo sourcing "$GTRPAL_DIR"/tools/sh/util.sh
-source "$GTRPAL_DIR/tools/sh/util.sh"
+start_cwd="$(realpath .)"
+
+echo sourcing "$GTRPAL_TOOLS_DIR/sh/util.sh"
+source "$GTRPAL_TOOLS_DIR/sh/util.sh"
 CWD="$(cwd)"
 
 log BEGIN_GTRPAL_"$ENTRY_CMD" | tr '[:lower:]' '[:upper:]'
 
 log "[initializing GTRPAL environment]"
+log "    START_CWD: $start_cwd"
 log "    CWD: $CWD"
 log "    ENTRY_SCRIPT: $ENTRY_SCRIPT"
 log "    ENTRY_CMD: $ENTRY_CMD"
@@ -57,12 +56,6 @@ log "    ARGS: $*"
 
 chmod +x "$GTRPAL_TOOLS_DIR"/sh/*.sh
 
-if [[ -z "$GTRPAL_BUILD_DIR" ]]; then
-    log "GTRPAL_BUILD_DIR not set, using default: $GTRPAL_DIR/build"
-    envar GTRPAL_BUILD_DIR "$GTRPAL_DIR/build"
-else
-    info "GTRPAL_BUILD_DIR=$GTRPAL_BUILD_DIR"
-fi
 if [[ -z "$GTRPAL_PRESET" ]]; then
     log "GTRPAL_PRESET not set, using default: $(hostname -f)"
     envar GTRPAL_PRESET "$(hostname -f)"
@@ -91,7 +84,8 @@ load_env "$GTRPAL_DIR"
 if [[ -z "$T3_PORT" ]]; then
     if [[ -z "$HAL_BOARD" ]]; then
         error "HAL_BOARD not set"
-        exit 1
+        # exit 1
+        return 1
     else
         IFS='_' read -r -a HAL_BOARD <<< "$HAL_BOARD"
         envar T3_PORT "${HAL_BOARD[0]//\"/}"
@@ -101,13 +95,16 @@ envar T3_PORT_DIR "$GTRPAL_DIR/src/ports/$T3_PORT"
 
 # source_port_file init
 
-if ! venv_activate -udn "$T3_DIR"; then
+if ! venv_activate -udn "$GTRPAL_DIR"; then
     error "failed to activate python venv"
-    exit 1
+    # exit 1
+    # return 1
 fi
 
 GTRPAL_INITIALIZED=1
 export GTRPAL_INITIALIZED
+
+tcd "$start_cwd"
 
 log "__init__.sh finished"
 # fi

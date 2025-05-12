@@ -113,12 +113,12 @@ void gui_test_init() {
         __add_tile(i, &shape_params, &tile_shape, &bottom);
     }
 
-    gui_engine_set_scene(&mod.gui, &scene.base.base);
+    gui_engine_set_scene(&display_test_mod.gui, &scene.base.base);
 }
 
 void gui_test_update() {
-    gui_engine_update(&mod.gui);
-    gui_engine_draw(&mod.gui);
+    gui_engine_update(&display_test_mod.gui);
+    gui_engine_draw(&display_test_mod.gui);
 
     // if (!scene.is_valid) {
     //     gui_scene_update(&scene);

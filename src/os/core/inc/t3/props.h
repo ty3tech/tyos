@@ -119,6 +119,7 @@ code_t prop_group_add_prop(prop_group_t *self, prop_t *prop);
 prop_t *prop_group_create_prop(prop_group_t *self, prop_config_t *config);
 prop_t *prop_group_find(prop_group_t *self, prop_id_t id, char *name);
 prop_group_t **prop_group_all(len_t *count);
+void prop_group_dispose(prop_group_t *self);
 
 prop_t *prop_create(prop_config_t *config);
 void prop_init(prop_t *prop, prop_config_t *config);
@@ -140,6 +141,7 @@ uint32_t prop_get_uint32(prop_t *self);
 int32_t prop_get_int32(prop_t *self);
 char *prop_get_str(prop_t *self);
 char *prop_to_str(prop_t *self);
+void prop_dispose(prop_t *self);
 
 ext_prop_group_t *prop_group_register_ext(prop_group_t *group);
 prop_t *prop_find_in_group(prop_group_t *group, prop_id_t prop_id, char *prop_name);

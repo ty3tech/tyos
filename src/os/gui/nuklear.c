@@ -17,6 +17,7 @@
 
 #define NUKLEAR_DRAW_DEBUG 0
 
+static bool __nuklear_initialized = false;
 static pool_t __user_font_pool;
 
 
@@ -93,7 +94,13 @@ static code_t __nuklear_update_scene(gui_scene_immediate_t *scene) {
 static code_t __nuklear_draw_scene(gui_scene_immediate_t *scene) {
     nuklear_scene_t *self = scene->impl;
     if (self->draw != NULL) {
-        return self->draw(self);
+        // if (scene->base.engine->user_callbacks.on_before_scene_draw != NULL) {
+        //     try_fail(scene->base.engine->user_callbacks.on_before_scene_draw(&scene->base));
+        // }
+
+        try_fail(self->draw(self));
+
+        return CODE_SUCCESS;
     } else {
         return error(CODE_NULL_REF, "nuklear draw handler is NULL for scene: %s", scene->base.name);
     }
@@ -104,6 +111,11 @@ static code_t __nuklear_end_scene(gui_scene_immediate_t *scene) {
     nuklear_scene_t *self = scene->impl;
     nk_end(&self->iface->ctx);
     nuklear_draw(&self->iface->ctx, self->iface->canvas);
+
+    // if (scene->base.engine->user_callbacks.on_after_scene_draw != NULL) {
+    //     try_fail(scene->base.engine->user_callbacks.on_after_scene_draw(&scene->base));
+    // }
+    
     nk_clear(&self->iface->ctx);
     return CODE_SUCCESS;
 }
@@ -115,10 +127,12 @@ static float __nuklear_measure_text(nk_handle hnd, float h, const char* text, in
 }
 
 code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_input_fn handle_input) {
+    if (!__nuklear_initialized) {
+        return CODE_UNINITIALIZED;
+    }
+    
     validate(interface != NULL);
     validate(canvas != NULL);
-    
-    __initialize__(nuklear);
     
     interface->alloc.alloc = __nk_alloc;
     interface->alloc.free = __nk_free;
@@ -259,6 +273,7 @@ static code_t __gui_scene_update(gui_scene_t *scene) {
 
 static code_t __gui_scene_draw(gui_scene_t *scene) {
     gui_scene_immediate_t *self = scene->impl;
+    canvas_clear(scene->engine->canvas);
     try(self->iface->draw_scene(self));
     // end_scene needs to be called regardless of draw success
     // otherwise nuklear will become unresponsive
@@ -310,9 +325,7 @@ code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas) {
             canvas = iface->canvas;
         }
     }
-    
-    canvas_clear(canvas);
-    
+        
     const struct nk_command *cmd = 0;
     nk_foreach(cmd, ctx) {
         switch (cmd->type) {
@@ -722,23 +735,19 @@ void nuklear_set_theme(struct nk_context *ctx, color_theme_t theme) {
 }
 
 
+static void __nuklear_init(void *args) {
+    if (__nuklear_initialized) return;
+    __nuklear_initialized = true;
 
-static void __nuklear_init() {
-    __initialize__(mem);
-    __initialize__(logging);
-
-    pool_config_t args = POOL_CONFIG();
-    args.init_capacity = 5;
-    args.item_init.prealloc = true;
-    args.item_type.datatype = DATATYPE_OBJECT;
-    args.item_type.size_hint = sizeof(struct nk_user_font);
-    try(pool_init(&__user_font_pool, &args));
+    pool_config_t pool_cfg = POOL_CONFIG();
+    pool_cfg.init_capacity = 5;
+    pool_cfg.item_init.prealloc = true;
+    pool_cfg.item_type.datatype = DATATYPE_OBJECT;
+    pool_cfg.item_type.size_hint = sizeof(struct nk_user_font);
+    try(pool_init(&__user_font_pool, &pool_cfg));
 }
 
-__initializer__(nuklear,
-    __nuklear_init();
-);
-
+STARTUP_TASK(__nuklear_init, SET_PRIORITY(PRIORITY_DEFAULT, -20), NULL);
 
 
 #endif

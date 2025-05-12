@@ -1,8 +1,8 @@
 beginsection("ESP32_BUILD_IDF")
 
 
-log("building idf for ${IDF_TARGET}")
-log("including components: $ENV{T3_ESP32_COMPONENTS}")
+info("building idf for ${IDF_TARGET}")
+info("including components: $ENV{T3_ESP32_COMPONENTS}")
 
 
 include($ENV{IDF_PATH}/tools/cmake/idf.cmake)
@@ -10,7 +10,7 @@ include($ENV{IDF_PATH}/tools/cmake/idf.cmake)
 
 # Include for ESP-IDF build system functions
 # Create idf::{target} and idf::freertos static libraries
-log("building idf for ${IDF_TARGET}")
+info("building idf for ${IDF_TARGET}")
 
 idf_build_process("${IDF_TARGET}"
                 # try and trim the build; additional components

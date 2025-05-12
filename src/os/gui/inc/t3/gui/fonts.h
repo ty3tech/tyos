@@ -98,6 +98,8 @@ font_t *font_family_find_size(font_family_t *font_family, font_size_t size);
 
 
 code_t font_register(font_t *font);
+// for use by startup tasks
+void font_register_handler(void *args);
 void font_set_default(font_t *font);
 font_t *font_get_default();
 

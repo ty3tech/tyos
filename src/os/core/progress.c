@@ -29,6 +29,11 @@ code_t progress_init(progress_t *self, int step_size, int max, int init_status, 
     self->status = init_status;
     self->msg = init_msg;
 
+#if OS_CAPS(CORE_EVENTS)
+    event_init(&self->on_update);
+    event_init(&self->on_finished);
+#endif
+
     return CODE_SUCCESS;
 }
 
@@ -58,6 +63,14 @@ code_t progress_set_current(progress_t *self, int current, int status, const cha
     self->current = current;
     self->status = status;
     self->msg = msg;
+
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->on_update, self, NULL);
+    
+    if (progress_is_finished(self)) {
+        event_emit(&self->on_finished, self, NULL);
+    }
+#endif
 
     return CODE_SUCCESS;
 }

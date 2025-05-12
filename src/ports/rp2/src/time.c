@@ -44,7 +44,7 @@ void measure_freqs(void) {
     // Can't measure clk_ref / xosc as it is the ref
 }
 
-void hal_time_init() {
+code_t hal_time_init() {
     timer_hw->dbgpause = 0;
     clocks_init();
     // alarm_pool_init_default();
@@ -52,7 +52,7 @@ void hal_time_init() {
     hashtable_config_t config = HASHTABLE_CONFIG();
     config.key_type = HASHTABLE_KEY_INT;
 
-    hashtable_init(&__alarms, &config);
+    return hashtable_init(&__alarms, &config);
 }
 
 ticks_t hal_get_ticks() {

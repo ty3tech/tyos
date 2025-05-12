@@ -86,7 +86,9 @@ typedef struct {
 // TODO: implement some or all of these global settings?
 typedef struct {
 	char *indent_space;
+#if OS_CAPS(CORE_EVENTS)
 	event_t on_error;
+#endif
 	struct {
 		naming_scheme_t naming_scheme;
 		bool quote_keys;
