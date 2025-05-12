@@ -2,6 +2,7 @@
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
 #include "t3/core/time.h"
+#include "t3/atomic.h"
 #include "t3/sys/os.h"
 #include "t3/hal/sys.h"
 #include "t3/perf.h"
@@ -191,15 +192,32 @@ static code_t __sys_proc_update(proc_t *proc) {
     return CODE_SUCCESS;
 }
 
-static bool __os_hal_initialized = false;
+WEAK code_t hal_io_init() {
+    return CODE_UNHANDLED;
+}
+
+
+static initialization_status_t __os_hal_init_status = INITIALIZATION_STATUS_UNINITIALIZED;
+
 static code_t __os_hal_init() {
-    if (__os_hal_initialized) return CODE_NO_CHANGE;
-    __os_hal_initialized = true;
+    if (__os_hal_init_status != INITIALIZATION_STATUS_UNINITIALIZED) return CODE_NO_CHANGE;
+    __os_hal_init_status = INITIALIZATION_STATUS_INITIALIZING;
+
+    // try_fail(hal_io_init());
 
     init_mem();
+    // TODO: BUG: adding transient ops to hashtables and containers is causing a dependency loop
+    // initializing atomic ops allocates a pool, which 
+    __init_atomic_ops();
+    try_fail_seq(
+        hal_time_init(),
+        hal_sys_init());
     init_logging();
-    hal_time_init();
-    return hal_sys_init();
+    
+    
+    __os_hal_init_status = INITIALIZATION_STATUS_INITIALIZED;
+
+    return CODE_SUCCESS;
 }
 
 
@@ -224,7 +242,10 @@ static int __startup_task_count = 0;
 // TODO: add a dependencies argument? or allow vargs to be dependencies?
 void add_startup_task(startup_task_handler_t task_handler, priority_t priority, char *name, void *args) {
     if (__startup_tasks == NULL) {
-        __os_hal_init();
+        if_not_try(__os_hal_init()) {
+            fatal(CODE_UNINITIALIZED, "failed to initialize HAL");
+            return;
+        }
 
         // __startup_tasks = alloc_std.alloc0(sizeof(sortlist_t));
         __startup_tasks = MALLOC(sizeof(sortlist_t));

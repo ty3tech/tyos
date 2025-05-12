@@ -46,6 +46,7 @@ code_t sortlist_init(sortlist_t *self, sortlist_config_t *config) {
     base_args.type = LINKLIST_TYPE_SORTLIST;
     base_args.impl = self;
 #if OS_CAPS(CORE_LOG)
+    base_args.log = config->log;
     base_args.log_config = config->log_config;
 #endif
 

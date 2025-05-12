@@ -101,7 +101,7 @@ code_t cpu_core_add_proc(cpu_core_t *core, proc_t *proc) {
     if_try(sortlist_add(&core->procs, proc)) {
         proc->cpu_core = core;
 #if OS_CAPS(CORE_EVENTS)
-    event_emit(&core->on_proc_added, core, proc);
+        event_emit(&core->on_proc_added, core, proc);
 #endif
         return CODE_SUCCESS;
     } else {

@@ -120,7 +120,7 @@ code_t hal_sys_init() {
     code_t result = CODE_SUCCESS;
 
     stdio_init_all();
-    
+
 #if HAL_CAPS(ADC)
     rp2_adc_init();
 #endif

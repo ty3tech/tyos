@@ -27,17 +27,37 @@
 
 volatile static void __dma_irq0_handler();
 volatile static void __dma_irq1_handler();
+volatile static void __dma_irq2_handler();
+volatile static void __dma_irq3_handler();
 
+
+#define PRE_ALLOC_DMA_CHANNELS 1
 #define DREQ_INVALID -1
 
 #define DMA_CH_IRQN(channel) \
-(channel % 2)
+(channel % NUM_DMA_IRQS)
 
+// rp2040 has 2 DMA IRQs
+// rp2350 has 4 DMA IRQs
+#if NUM_DMA_IRQS == 2
 #define DMA_CH_IRQ_INST(channel) \
-(channel % 2 == 0 ? DMA_IRQ_0 : DMA_IRQ_1)
+(channel % NUM_DMA_IRQS == 0 ? DMA_IRQ_0 : DMA_IRQ_1)
+#elif NUM_DMA_IRQS == 4
+#define DMA_CH_IRQ_INST(channel) \
+(channel % NUM_DMA_IRQS == 0 ? DMA_IRQ_0 : \
+    (channel % NUM_DMA_IRQS == 1 ? DMA_IRQ_1 : \
+    (channel % NUM_DMA_IRQS == 2 ? DMA_IRQ_2 : DMA_IRQ_3)))
+#endif
 
+#if NUM_DMA_IRQS == 2
 #define DMA_IRQN_HANDLER(irqn) \
 (irqn == 0 ? __dma_irq0_handler : __dma_irq1_handler)
+#elif NUM_DMA_IRQS == 4
+#define DMA_IRQN_HANDLER(irqn) \
+(irqn == 0 ? __dma_irq0_handler : \
+    (irqn == 1 ? __dma_irq1_handler : \
+    (irqn == 2 ? __dma_irq2_handler : __dma_irq3_handler)))
+#endif
 
 typedef struct {
     dma_channel_t *dma;
@@ -46,6 +66,10 @@ typedef struct {
     uint irqn;
     dma_channel_config hw_cfg;
 } rp2_dma_channel_t;
+
+#if PRE_ALLOC_DMA_CHANNELS
+static rp2_dma_channel_t __rp2_dma_channels[NUM_DMA_CHANNELS];
+#endif
 
 static enum dma_channel_transfer_size __convert_dma_size(dma_size_t size) {
     switch (size) {
@@ -101,12 +125,14 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int6
         *dreq_out = spi_get_dreq(spi->impl, periph->dir == DMA_DIR_RX);
         periph->write_addr = &spi_get_hw(spi->impl)->dr;
         periph->read_addr = periph->write_addr;
+        periph->auto_increment = false;
     } else if (periph->type == DMA_PERIPH_SPI_MASTER) {
         // TODO: direction spi_slave -> spi_master... needs testing, is not fully implemented
         spi_bus_t *spi = (spi_bus_t*)periph->impl;
         *dreq_out = spi_get_dreq(spi->impl, periph->dir == DMA_DIR_RX);
         periph->write_addr = &spi_get_hw(spi->impl)->dr;
         periph->read_addr = periph->write_addr;
+        periph->auto_increment = false;
         // TODO: anything else?
 #endif
 #if OS_CAPS(IO_I2C)
@@ -262,6 +288,13 @@ code_t hal_dma_change_dst(dma_channel_t *dma, dma_periph_type_t type, void *id) 
     }
 }
 
+static void __rp2_dma_ch_reset(rp2_dma_channel_t *rp2_dma, dma_channel_t *dma) {
+    rp2_dma->src_dreq = DREQ_INVALID;
+    rp2_dma->dst_dreq = DREQ_INVALID;
+    rp2_dma->dma = dma;
+    rp2_dma->hw_cfg = dma_channel_get_default_config(dma->channel);
+}
+
 code_t hal_dma_ch_activate(dma_channel_t *dma) {
     if (dma->channel == INVALID_INST_NUM) {
         int result = dma_claim_unused_channel(false);
@@ -278,13 +311,15 @@ code_t hal_dma_ch_activate(dma_channel_t *dma) {
     }
 
     if (dma->impl == NULL) {
+#if PRE_ALLOC_DMA_CHANNELS
+        dma->impl = &__rp2_dma_channels[dma->channel];
+#else
         dma->impl = mem->alloc(sizeof(rp2_dma_channel_t));
+#endif
     }
+    
     rp2_dma_channel_t *rp2_dma = dma->impl;
-    rp2_dma->src_dreq = DREQ_INVALID;
-    rp2_dma->dst_dreq = DREQ_INVALID;
-    rp2_dma->dma = dma;
-    rp2_dma->hw_cfg = dma_channel_get_default_config(dma->channel);
+    __rp2_dma_ch_reset(rp2_dma, dma);
 
     // set these again just in case they've changed
     dma->src.dir = DMA_DIR_TX;
@@ -385,6 +420,15 @@ bool hal_dma_is_ch_busy(dma_channel_t *self) {
     return dma_channel_is_busy(self->channel);
 }
 
+uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self) {
+    if (self->len == 0) {
+        return 0;
+    }
+    uint32_t trans_cnt = 0;
+    mem->cpy(&trans_cnt, (ptr_t)&dma_hw->ch[self->channel].al1_ctrl + 0x8, 4);
+    return trans_cnt;
+}
+
 code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
     if (timeout == 0) {
         dma_channel_wait_for_finish_blocking(self->channel);
@@ -479,6 +523,17 @@ volatile static void __dma_irq1_handler() {
     __dma_irq_handler(1);
 }
 
+#if NUM_DMA_IRQS == 4
+volatile static void __dma_irq2_handler() {
+    __dma_irq_handler(2);
+}
+
+volatile static void __dma_irq3_handler() {
+    __dma_irq_handler(3);
+}
+#endif
+
+
 code_t rp2_dma_ch_irq_set_enabled(irq_t *self, bool enabled) {
     // TODO: this path is from the irq manager, not the dma channel
     // not sure if this routce can/should be supported? or if it should be handled in the dma channel
@@ -508,9 +563,15 @@ code_t hal_dma_ch_init(dma_channel_t *self, code_t(*on_irq_transfer_finished)(dm
     event_t *on_manual_transfer_finished) {
     __on_irq_transfer_finished = on_irq_transfer_finished;
     __on_manual_transfer_finished = on_manual_transfer_finished;
+
+#if PRE_ALLOC_DMA_CHANNELS
+        self->impl = &__rp2_dma_channels[self->channel];
+#endif
     
+#if OS_CAPS(CORE_EVENTS)
     event_subscribe(__on_manual_transfer_finished, __on_dma_finished_manually, self);
-    
+#endif
+
     return CODE_SUCCESS;
 }
 

@@ -271,11 +271,11 @@ bool dma_ch_busy(dma_channel_t *self) {
 }
 
 #if OS_CAPS_AND(IO_IRQ, CORE_EVENTS)
-// static void __dma_irq_handler(event_t *event, void *sender, void *args, void *state) {
-//     dma_channel_t *self = (dma_channel_t*)state;
-//     self->status = DMA_CH_STATUS_IDLE;
-//     event_emit(&self->on_finished, self, NULL);
-// }
+static void __dma_irq_handler(event_t *event, void *sender, void *args, void *state) {
+    dma_channel_t *self = (dma_channel_t*)state;
+    self->status = DMA_CH_STATUS_IDLE;
+    event_emit(&self->on_finished, self, NULL);
+}
 
 code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
     try_fail(__verify_dma_ch_available(self));
@@ -295,9 +295,9 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
         if (enabled) {
             self->irq = board_get_irq(self->ctrl->board, irq_inst);
             event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
-            // event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
+            event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
         } else {
-            // event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
+            event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
             event_manager_clear_supported_events(&self->irq->events);
             self->irq = NULL;
         }
@@ -312,6 +312,19 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
 
 code_t dma_ch_release_claim(dma_channel_t *self) {
     return hw_claims_release(&self->ctrl->claims, self->channel);
+}
+
+float dma_ch_get_transfer_progress(dma_channel_t *self) {
+    if (self->status == DMA_CH_STATUS_BUSY) {
+        uint32_t remaining = hal_dma_ch_get_transfer_remaining(self);
+
+        if (remaining > 0) {
+            return 1.0f - ((float)(self->len - remaining) / (float)self->len);
+        } else {
+            return 1.0f;
+        }
+    }
+    return 0.0f;
 }
 
 __attribute__((weak)) code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {

@@ -11,7 +11,8 @@
 #define HAL_TICKS_PER_SEC 1000000
 #endif
 
-extern void hal_time_init();
+extern code_t hal_time_init();
+
 extern ticks_t hal_get_ticks();
 extern void hal_sleep_sec(time_base_t seconds);
 extern void hal_sleep_ms(uint32_t ms);

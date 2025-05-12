@@ -15,13 +15,15 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 64256;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 522268;
+volatile static const size_t __STATIC_MEM_ALLOCD = 66812;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 529428;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_END BOARD_STACK_START
-static bool __mem_initialized = false;
+
+static initialization_status_t __mem_init_status = INITIALIZATION_STATUS_UNINITIALIZED;
+#define MEM_INITIALIZED (__mem_init_status == INITIALIZATION_STATUS_INITIALIZED)
 
 const allocator_t alloc_os;
 const allocator_t alloc_std;
@@ -189,7 +191,7 @@ static void *__std_alloc0(size_t size) {
 }
 
 static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t size) {
-    if (!__mem_initialized) {
+    if (!MEM_INITIALIZED) {
         __mem_error(CODE_UNINITIALIZED, "!! memory not initialized");
         return;
     }
@@ -225,11 +227,11 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
         info("mem << alloc %p, size=%i, time=%lu, total=%d", usr_ptr, alloc->size, alloc->time, (__alloc_total - __free_total));
 #endif
     } else {
-        // place to set a break point to see the error occur
 #if MEMDBG_RETRY
+        // place to set a break point to see the error occur
         try(hashtable_insert(&__allocs, alloc_ptr, alloc));
 #endif
-        hal_sys_panic(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", alloc_ptr);
+        __mem_error(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", alloc_ptr);
     }
 }
 
@@ -380,6 +382,10 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
 #endif
         } else {
             if (force) {
+#if MEMDBG_RETRY
+                // place to set a break point to see the error occur
+                __free_alloc(allocator, alloc_ptr, false);
+#endif
                 __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
             }
             return false;
@@ -1086,7 +1092,7 @@ void mem_set_def_allocator(const allocator_t *allocator) {
 }
 
 bool mem_is_initialized() {
-    return __mem_initialized;
+    return MEM_INITIALIZED;
 }
 
 // static component_log_t __log;
@@ -1174,8 +1180,8 @@ static len_t __alloc_stats_available(alloc_stats_t *stats) {
 
 //======== INITIALIZER ========//
 static void __init_mem(void *args) {
-    if (__mem_initialized) return;
-    __mem_initialized = true;
+    if (__mem_init_status != INITIALIZATION_STATUS_UNINITIALIZED) return;
+    __mem_init_status = INITIALIZATION_STATUS_INITIALIZING;
 
     if (__STATIC_MEM_ALLOCD == 0 || __STATIC_FLASH_ALLOCD == 0) {
         fatal(CODE_INVALID_STATE, "!! static memory not calculated, build may require re-compilation");
@@ -1200,6 +1206,8 @@ static void __init_mem(void *args) {
     mem_set_def_allocator(&alloc_os);
     __alloc_stats_init(__unlock_stats(&alloc_os));
     __alloc_stats_init(__unlock_stats(&alloc_std));
+
+    __mem_init_status = INITIALIZATION_STATUS_INITIALIZED;
 }
 
 void init_mem() {

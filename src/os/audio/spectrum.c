@@ -8,7 +8,7 @@
 #if OS_CAPS(AUDIO_SPECTRUM)
 
 
-#define LOG_DEBUG 1
+#define LOG_DEBUG 0
 
 
 static void __spectrum_sample_reset(spectrum_analyzer_t *self) {

@@ -28,6 +28,7 @@ typedef struct {
     bool preserve_returned_values;
     const allocator_t *mem;
 #if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
 #endif
 } pool_config_t;

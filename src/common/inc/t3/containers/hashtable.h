@@ -7,6 +7,7 @@
 #include "t3/mem.h"
 #include "t3/hash.h"
 #include "t3/containers/core.h"
+#include "t3/atomic.h"
 // #include "t3/lib/common/hash_common.h"
 // #include CFG_USR_IMPL_HASHTABLE_INC
 
@@ -61,8 +62,18 @@ typedef struct __hashtable_config {
     flags8_t impl_flags;
     len_t init_capacity;
     const allocator_t *mem;
+#if OS_CAPS(CORE_ATOMIC)
+    atomic_op_t *lock;
+    ticks_t lock_timeout;
+#endif
     flags8_t flags;
 } hashtable_config_t;
+
+#if OS_CAPS(CORE_ATOMIC)
+#define HASHTABLE_CONFIG_LOCK_DEFAULT .lock = NULL, .lock_timeout = 0,
+#else
+#define HASHTABLE_CONFIG_LOCK_DEFAULT
+#endif
 
 #define HASHTABLE_CONFIG_DEFAULT \
     .key_type = HASHTABLE_KEY_PTR, \
@@ -73,6 +84,7 @@ typedef struct __hashtable_config {
     .on_remove = NULL, \
     .init_capacity = HASHTABLE_INITIAL_CAPACITY_DEF, \
     .impl_flags = HASHTABLE_DEF_FLAGS, \
+    HASHTABLE_CONFIG_LOCK_DEFAULT \
     .flags = HASHTABLE_FLAG_NONE, \
     .mem = ALLOCATOR_DEFAULT
 #define HASHTABLE_CONFIG(...) CONFIG(hashtable_config_t, HASHTABLE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))

@@ -17,6 +17,7 @@ code_t queue_init(queue_t *self, queue_config_t *args) {
     base_args.mem = args->mem;
     base_args.type = LINKLIST_TYPE_QUEUE;
 #if OS_CAPS(CORE_LOG)
+    base_args.log = args->log;
     base_args.log_config = args->log_config;
 #endif
 

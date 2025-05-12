@@ -1099,6 +1099,7 @@ code_t linklist_init(linklist_t *self, linklist_config_t *config) {
     base_config.get_iterator = __linklist_get_iterator;
     base_config.remove_item = __linklist_container_remove_item;
 #if OS_CAPS(CORE_LOG)
+    base_config.log = config->log;
     base_config.log_config = config->log_config;
 #endif
 

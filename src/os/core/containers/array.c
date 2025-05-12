@@ -82,6 +82,7 @@ code_t array_init(array_t *self, array_config_t *args) {
     base_args.get_iterator = __array_get_iterator;
     base_args.remove_item = __array_remove_item;
 #if OS_CAPS(CORE_LOG)
+    base_args.log = args->log;
     base_args.log_config = args->log_config;
 #endif
 

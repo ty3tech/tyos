@@ -17,6 +17,7 @@ typedef struct {
     bool auto_expand;
     const allocator_t *mem;
 #if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
 #endif
 } queue_config_t;

@@ -74,6 +74,7 @@ void heading2(char *msg, ...);
 void log_heading2(log_config_t *config, char *msg, ...);
 void heading3(char *msg, ...);
 void log_heading3(log_config_t *config, char *msg, ...);
+void debugv(char *msg, va_list valist);
 void log_debug(log_config_t *config, char *msg, ...);
 void log_verbose(log_config_t *log, char *msg, ...);
 void verbose(char *msg, ...);

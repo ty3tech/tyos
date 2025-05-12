@@ -61,7 +61,7 @@ int container_init(container_t *self, container_config_t *config) {
         debug_name_set(self, config->debug_name);
     } else {
         // generate a name based on the container type and id
-        void *name_end = self->mem->ccpy(self->debug_name, container_type_str, 0, sizeof(self->debug_name));
+        void *name_end = MEMCCPY_FROM(self->mem, self->debug_name, container_type_str, 0, sizeof(self->debug_name));
         itoa(self->id, name_end - 1, 10);
     }
     self->item_size = config->item_size;
@@ -77,12 +77,17 @@ int container_init(container_t *self, container_config_t *config) {
     self->remove_item = config->remove_item ? config->remove_item : __null_remove_item;
 
 #if OS_CAPS(CORE_LOG)
+    self->log = config->log;
+
     if (config->log_config != NULL) {
         // TODO: use container type name for tag?
         config->log_config->tag = container_type_str;
-        self->log = component_log_create(self, self->debug_name, config->log_config);
-    } else {
-        self->log = NULL;
+
+        if (self->log != NULL) {
+            component_log_init(self->log, self, self->debug_name, config->log_config);
+        } else {
+            self->log = component_log_create(self, self->debug_name, config->log_config);
+        }
     }
 #endif
 
@@ -165,7 +170,7 @@ static int container_prealloc_values(container_t *self, bool overwrite_existing)
 
     if (item_size > 0) {
         if (overwrite_existing) {
-            void *init_values = self->mem->alloc0(item_size * self->capacity);
+            void *init_values = MALLOC0_FROM(self->mem, item_size * self->capacity);
             if (init_values != NULL) {
                 for (len_t i = 0; i < self->capacity; i++) {
                     container_item_t *item = container_get_item(self, i);
@@ -187,7 +192,7 @@ static int container_prealloc_values(container_t *self, bool overwrite_existing)
             }
 
             if (count > 0) {
-                void *init_values = self->mem->alloc0(item_size * count);
+                void *init_values = MALLOC0_FROM(self->mem, item_size * count);
                 container_size_t allocd = 0;
                 for (len_t i = 0; i < self->capacity; i++) {
                     if (allocd >= count) {
@@ -251,7 +256,7 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
     if (new_capacity == 0) {
         if (self->items != NULL) {
             container_debug("disposing %u items", self->capacity);
-            self->mem->free(self->items);
+            FREE_FROM(self->mem, self->items);
             self->items = NULL;
             self->capacity = 0;
             return CODE_SUCCESS;
@@ -266,23 +271,31 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
 
         container_debug("expanding to capacity %u (%u bytes)", new_capacity, self->item_size * new_capacity);
         void *new_items = NULL;
+
+        // HACK: due to the fact that an alloc call could lead to another call to this container
+        // before this function gets a chance to indicate it's new capacity, leading to an 
+        // auto-expand call because capacity is still 0, so we don't know if we're already in the 
+        // middle of expanding. so, setting this ahead of the alloc bypasses that issue.
+        container_size_t prev_capacity = self->capacity;
+        self->capacity = new_capacity;
+        
         if (self->items == NULL) {
-            new_items = self->mem->alloc0(self->item_size * new_capacity);
+            new_items = MALLOC0_FROM(self->mem, self->item_size * new_capacity);
         } else {
             if (self->mem->realloc0 != NULL) {
-                new_items = self->mem->realloc0(self->items, self->item_size * new_capacity);
+                new_items = REALLOC0_FROM(self->mem, self->items, self->item_size * new_capacity);
             } else {
-                new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
+                new_items = REALLOC_FROM(self->mem, self->items, self->item_size * new_capacity);
                 if (new_items != NULL) {
                     // manually zero-out the new items
-                    self->mem->set(new_items + (self->item_size * prev_capacity), 0, self->item_size * (new_capacity - prev_capacity));
+                    MEMSET_FROM(self->mem, new_items + (self->item_size * prev_capacity), 0, self->item_size * (new_capacity - prev_capacity));
+                    // self->mem->set(new_items + (self->item_size * prev_capacity), 0, self->item_size * (new_capacity - prev_capacity));
                 }
             }
         }
         
         if (new_items != NULL) {
             self->items = new_items;
-            self->capacity = new_capacity;
             for (container_size_tr i = prev_capacity; i < new_capacity; i++) {
                 container_item_t *item = container_get_item(self, i);
                 __container_item_init(item, self, NULL);
@@ -296,6 +309,8 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
             }
             return CODE_SUCCESS;
         } else {
+            // revert capactity to previous value, due to the HACK described above ^^
+            self->capacity = prev_capacity;
             return container_error(CODE_ALLOC_FAIL, "failed to expand to capacity %u", new_capacity);
         }
     } else if (new_capacity < prev_capacity) {
@@ -306,12 +321,12 @@ code_t container_resize(container_t *self, container_size_tr new_capacity) {
         for (int i = 0; i < self->capacity; i++) {
             container_item_t *item = container_get_item(self, i);
             if (item->value != NULL && has_flags(item->flags, CONTAINER_ITEM_FLAG_PREALLOCD)) {
-                self->mem->try_free(item->value);
+                TRY_FREE_FROM(self->mem, item->value);
             }
             item->value = NULL;
         }
         
-        void *new_items = self->mem->realloc(self->items, self->item_size * new_capacity);
+        void *new_items = REALLOC_FROM(self->mem, self->items, self->item_size * new_capacity);
 
         if (new_items != NULL) {
             // TODO: is this necessary? realloc should already have shrunk the array in place?
@@ -334,11 +349,11 @@ void container_dispose(container_t *self) {
         for (container_size_tr i = 0; i < self->capacity; i++) {
             container_item_t *item = container_get_item(self, i);
             if (item->value != NULL && has_flags(item->flags, CONTAINER_ITEM_FLAG_PREALLOCD)) {
-                self->mem->try_free(item->value);
+                TRY_FREE_FROM(self->mem, item->value);
             }
             item->value = NULL;
         }
-        self->mem->free(self->items);
+        FREE_FROM(self->mem, self->items);
         self->items = NULL;
     }
     self->capacity = 0;

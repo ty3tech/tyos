@@ -384,6 +384,17 @@ code_t rp2_gpio_irq_enable(pin_number_t pin_num, irq_flags_tr irq_flags, bool en
     return CODE_HANDLED;
 }
 
+
+code_t hal_io_init() {
+    code_t result = CODE_SUCCESS;
+
+    if (!stdio_init_all()) {
+        result = CODE_UNINITIALIZED;
+    }
+
+    return result;
+}
+
 #endif
 
 #endif

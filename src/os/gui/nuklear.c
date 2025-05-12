@@ -94,9 +94,9 @@ static code_t __nuklear_update_scene(gui_scene_immediate_t *scene) {
 static code_t __nuklear_draw_scene(gui_scene_immediate_t *scene) {
     nuklear_scene_t *self = scene->impl;
     if (self->draw != NULL) {
-        if (scene->base.engine->user_callbacks.on_before_scene_draw != NULL) {
-            try_fail(scene->base.engine->user_callbacks.on_before_scene_draw(&scene->base));
-        }
+        // if (scene->base.engine->user_callbacks.on_before_scene_draw != NULL) {
+        //     try_fail(scene->base.engine->user_callbacks.on_before_scene_draw(&scene->base));
+        // }
 
         try_fail(self->draw(self));
 
@@ -112,9 +112,9 @@ static code_t __nuklear_end_scene(gui_scene_immediate_t *scene) {
     nk_end(&self->iface->ctx);
     nuklear_draw(&self->iface->ctx, self->iface->canvas);
 
-    if (scene->base.engine->user_callbacks.on_after_scene_draw != NULL) {
-        try_fail(scene->base.engine->user_callbacks.on_after_scene_draw(&scene->base));
-    }
+    // if (scene->base.engine->user_callbacks.on_after_scene_draw != NULL) {
+    //     try_fail(scene->base.engine->user_callbacks.on_after_scene_draw(&scene->base));
+    // }
     
     nk_clear(&self->iface->ctx);
     return CODE_SUCCESS;
@@ -273,6 +273,7 @@ static code_t __gui_scene_update(gui_scene_t *scene) {
 
 static code_t __gui_scene_draw(gui_scene_t *scene) {
     gui_scene_immediate_t *self = scene->impl;
+    canvas_clear(scene->engine->canvas);
     try(self->iface->draw_scene(self));
     // end_scene needs to be called regardless of draw success
     // otherwise nuklear will become unresponsive
@@ -324,9 +325,7 @@ code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas) {
             canvas = iface->canvas;
         }
     }
-    
-    canvas_clear(canvas);
-    
+        
     const struct nk_command *cmd = 0;
     nk_foreach(cmd, ctx) {
         switch (cmd->type) {

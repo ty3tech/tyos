@@ -32,6 +32,7 @@ typedef struct {
     bool auto_sort;
     sort_dir_t sort_dir;
 #if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
 #endif
 } sortlist_config_t;

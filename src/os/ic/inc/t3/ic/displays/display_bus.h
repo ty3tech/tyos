@@ -265,6 +265,7 @@ typedef struct __display_bus_custom_interface {
     code_t (*write_arg)(display_bus_t *db, byte_t arg);
     code_t (*reset)(display_bus_t *db);
     code_t (*run_seq)(display_bus_t *db, display_bus_seq_t seq, byte_t *data_args);
+    // TODO: implement?
     code_t (*get_dma_dst)(display_bus_t *db, dma_periph_type_t *dst_type, void **dst);
 } display_bus_custom_interface_t;
 

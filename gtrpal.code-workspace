@@ -202,7 +202,14 @@
 			"st7789v2.h": "c",
 			"scheduler.h": "c",
 			"m33_eppb.h": "c",
-			"sortlist.h": "c"
+			"sortlist.h": "c",
+			"music.h": "c",
+			"nuklear.h": "c",
+			"*.def": "c",
+			"bit": "c",
+			"map": "c",
+			"set": "c",
+			"canvas.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -233,7 +240,8 @@
 			"src/modules/archive": true,
 			"docs": true,
 			"tools/py/build": true,
-			"src/ports/rp2/sdk": false
+			"src/ports/rp2/sdk": true,
+			"src/ports/rp2/picotool": true
 		},
 		"explorerExclude.backup": {},
 		"explorerExclude.showPicker": false,

@@ -56,10 +56,11 @@ static void __async_alarm_callback(void *arg) {
 // static TickType_t __last_sleep_wakeup;
 
 
-void hal_time_init() {
+code_t hal_time_init() {
     // TODO: clock setup?
     // portTICK_PERIOD_MS
     // configTICK_RATE_HZ
+    return CODE_SUCCESS;
 }
 
 ticks_t hal_get_ticks() {

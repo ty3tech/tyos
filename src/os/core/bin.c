@@ -17,7 +17,7 @@ unsigned char reverse_bits8(unsigned char b)
 }
 
 
-
+// TODO: move datatype functions out of here
 bool datatype_is_null(datatype_t datatype) {
     return datatype == DATATYPE_NULL;
 }
@@ -187,7 +187,7 @@ len_t datatype_get_size(datatype_t datatype, len_t size_hint, void *pvalue) {
                 return 0;
         }
     } else if (datatype_is_ptr(datatype)) {
-        return sizeof(void );
+        return sizeof(void *);
     } else if (datatype_is_obj(datatype)) {
         if (size_hint > 0) {
             return size_hint;

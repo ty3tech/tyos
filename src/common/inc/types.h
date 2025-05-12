@@ -91,6 +91,7 @@ typedef enum {
 
     DATATYPE_PTR,
     DATATYPE_OBJECT,
+    DATATYPE_FUNC,
     DATATYPE_BUF,
     DATATYPE_BYTES,
     DATATYPE_BLOB,
@@ -316,6 +317,7 @@ typedef enum {
     CODE_DUPLICATE,
     CODE_PARSE_FAIL,
     CODE_INIT_FAIL,
+    CODE_LOAD_FAIL,
     CODE_IRQ_ERROR,
     CODE_RESOURCE_UNAVAILABLE,
     CODE_OUT_OF_MEMORY,
@@ -370,6 +372,7 @@ typedef enum {
     CODE_NONE,
 } code_t;
 
+
 // TODO: print_code function, maybe generated code strings for each code_t value only used in debug
 
 // TODO: should SUCCESS be result >= CODE_SUCCESS? or we just consider that !FAILURE?
@@ -377,6 +380,14 @@ typedef enum {
 #define FAILURE (result < CODE_SUCCESS)
 #define RETURN_ON_FAILURE if (result < CODE_SUCCESS) return result
 #define MSG_ON_FAILURE(msg, ...) if (FAILURE) return error(result, msg, __VA_ARGS__)
+
+
+typedef enum {
+    INITIALIZATION_STATUS_UNINITIALIZED = 0,
+    INITIALIZATION_STATUS_INITIALIZING = 1,
+    INITIALIZATION_STATUS_INITIALIZED = 2,
+    INITIALIZATION_STATUS_ERROR = -1,
+} initialization_status_t;
 
 typedef enum {
     BIT_ORDER_LSB = 0,

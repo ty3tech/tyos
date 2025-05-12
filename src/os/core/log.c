@@ -57,7 +57,8 @@ static const char LOG_TAG_NONE[] = "";
 #define LOG_MAX_PREFIX_LEN 64
 
 #if OS_CAPS(CORE_ATOMIC)
-static atomic_op_t *__global_log_mutex = NULL;
+static atomic_op_t __global_log_mutex;
+#define GLOBAL_LOG_MUTEX_TIMEOUT 1000
 #endif
 
 static pool_t __log_entry_pool;
@@ -396,13 +397,17 @@ void log_writer_init(ilog_writer_t *log, log_config_t *config) {
     __log_writer_init(log, NULL, config);
 }
 
-static bool __logging_initialized = false;
+#define LOGGING_INIT_STATUS_NONE 0
+#define LOGGING_INIT_STATUS_INITIALIZING 1
+#define LOGGING_INIT_STATUS_INITIALIZED 2
+#define LOGGING_INITIALIZED (__logging_init_status == INITIALIZATION_STATUS_INITIALIZED)
+
+static initialization_status_t __logging_init_status = INITIALIZATION_STATUS_UNINITIALIZED;
 
 static void __init_logging(void *args) {
-    if (__logging_initialized) {
-        return;
-    }
-    __logging_initialized = true;
+    if (__logging_init_status != INITIALIZATION_STATUS_UNINITIALIZED) return;
+    __logging_init_status = INITIALIZATION_STATUS_INITIALIZING;
+    
     log_config_t queue_log_config = LOG_CONFIG();
     queue_log_config.threshold = LOG_NONE;
     pool_config_t pool_args = POOL_CONFIG();
@@ -446,6 +451,11 @@ static void __init_logging(void *args) {
     ilog->type = LOG_WRITER_TYPE_BUF;
     __def_log.base.buf = __def_log_blob.ibuf;
 #endif
+
+    if (def_config.mutex_type == LOG_MUTEX_GLOBAL) {
+        atomic_op_init(&__global_log_mutex);
+    }
+
     
     // __def_log.base.base.base.write = log_write;
     // __def_log.base.base.base.writev = log_writev;
@@ -464,6 +474,7 @@ static void __init_logging(void *args) {
     // }
     
     hal_log_writer_init(ilog);
+    __logging_init_status = INITIALIZATION_STATUS_INITIALIZED;
 }
 
 // STARTUP_TASK(__init_logging, PRIORITY_MAX - 2, NULL);
@@ -636,7 +647,7 @@ static code_t __log_stream_write_end(ilog_writer_t *log, log_config_t *config, s
 // #pragma GCC push_options
 // #pragma GCC optimize ("O0")
 volatile static bool __log_should_write(ilog_writer_t **log, log_config_t **config, log_severity_t severity) {
-    if (!__logging_initialized) {
+    if (!LOGGING_INITIALIZED) {
         return false;
     }
 
@@ -673,22 +684,33 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
         log = config->log_writer;
     }
 
+#if CAPS(CORE, ATOMIC)
+    // TODO: implement other LOG_MUTEX options?
+
+    // NOTICE: this must be declared here, before the [goto cleanup] below, or it will be set to
+    // an unpredictable pointer value when got jumps to cleanup because the assigment is skipped
+    atomic_op_t *op = NULL;
+#endif
+
     if (!__log_should_write(&log, &config, severity)) {
-        vprintf(msg, valist);
+        // vprintf(msg, valist);
         log->result = CODE_UNHANDLED;
         goto cleanup;
     }
 
 #if CAPS(CORE, ATOMIC)
     // TODO: implement other LOG_MUTEX options?
-    atomic_op_t *op = NULL;
     if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
         op = atomic_transient_begin();
     } else if (config->mutex_type == LOG_MUTEX_GLOBAL) {
-        if (unlikely(__global_log_mutex == NULL)) {
-            __global_log_mutex = atomic_op_create();
+        if (unlikely(__global_log_mutex.impl == NULL)) {
+            if_not_try(atomic_op_begin_timeout(&__global_log_mutex, GLOBAL_LOG_MUTEX_TIMEOUT)) {
+                log->result = CODE_RESOURCE_UNAVAILABLE;
+                log->status = LOG_WRITER_STATUS_ERROR;
+                goto cleanup;
+            } 
         }
-        op = __global_log_mutex;
+        op = &__global_log_mutex;
     }
 #endif
 
@@ -878,7 +900,7 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
 cleanup:
 #if CAPS(CORE, ATOMIC)
     if (op != NULL) {
-        if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+        if (atomic_op_is_transient(op)) {
             atomic_transient_end(op);
         } else {
             atomic_op_end(op);
@@ -1063,6 +1085,10 @@ void log_debug(log_config_t *config, char *msg, ...) {
     va_start(valist, msg);
     log_writev(config ? config->log_writer : NULL, config, LOG_DEBUG, 0, msg, valist);
     va_end(valist);
+}
+
+void debugv(char *msg, va_list valist) {
+    log_writev(NULL, NULL, LOG_DEBUG, 0, msg, valist);
 }
 
 void debug(char *msg, ...) {

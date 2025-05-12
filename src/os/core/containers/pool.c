@@ -91,6 +91,7 @@ code_t pool_init(pool_t *self, pool_config_t *args) {
     base_args.get_iterator = __pool_get_iterator;
     base_args.remove_item = __pool_remove_item;
 #if OS_CAPS(CORE_LOG)
+    base_args.log = args->log;
     base_args.log_config = args->log_config;
 #endif
     
@@ -153,7 +154,7 @@ void *pool_take(pool_t *self) {
             self->base.capacity, self->base.capacity * 2);
 
         container_size_t next = self->base.capacity;
-        if_try(container_expand(&self->base, self->base.capacity)) {
+        if_try(container_expand(&self->base, maxu32(MIN_POOL_CAPACITY, self->base.capacity))) {
             self->count += (self->base.capacity - next);
             container_item_t *item = &self->base.items[next];
             if (!has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {

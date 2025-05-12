@@ -44,6 +44,7 @@ typedef struct {
     linklist_type_t type;
     const allocator_t *mem;
 #if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
 #endif
     impl_t impl;

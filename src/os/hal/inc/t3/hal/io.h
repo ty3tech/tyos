@@ -150,6 +150,14 @@ typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
 #if HAL_CAPS(GPIO)
 
+// initialize any IO functionality such as UART/USB logging, stdio, etc.
+// this is called from sys_init and should not make use of any higher level OS
+// functionality such as memory allocation, logging, etc. as these subsystems may not
+// be initialized yet. if IO initialization requires any of these subsystems, it should
+// be done in a separate function that is called after the OS has been initialized.
+// such as called from hal_sys_init().
+extern code_t hal_io_init();
+
 extern void hal_io_pin_init(io_pin_t *pin);
 extern code_t hal_io_get_pin_nums(pin_nums_t *pin_nums, inst_num_t pin, pin_num_scheme_t scheme);
 extern bool hal_io_pin_reserved(pin_nums_t *pins);

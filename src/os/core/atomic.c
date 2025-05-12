@@ -14,6 +14,7 @@
 #define MAX_TRANSIENT_OPS 8
 #define ATOMIC_OP_WAIT_TIMEOUT_DEF_TICKS TICKS_MAX
 
+static component_log_t __atomic_ops_log = {0};
 static pool_t __transient_ops_pool = {0};
 static atomic_op_t __transient_ops[MIN_TRANSIENT_OPS] = {0};
 static unsigned char __transient_op_index = 0;
@@ -24,11 +25,15 @@ id32_t hal_atomic_op_assign_id(atomic_op_t *op) {
     return idgen_next(&__atomic_op_idgen);
 }
 
-static bool __atomic_initialized = false;
+static initialization_status_t __atomic_initialize_status = INITIALIZATION_STATUS_UNINITIALIZED;
 
-static void __init_transient_ops() {
-    if (__atomic_initialized) return;
-    __atomic_initialized = true;
+bool __atomic_ops_initialized() {
+    return __atomic_initialize_status == INITIALIZATION_STATUS_UNINITIALIZED;
+}
+
+void __init_atomic_ops() {
+    if (__atomic_initialize_status != INITIALIZATION_STATUS_UNINITIALIZED) return;
+    __atomic_initialize_status = INITIALIZATION_STATUS_INITIALIZING;
     
     pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "transient_ops_pool");
@@ -38,6 +43,7 @@ static void __init_transient_ops() {
     pool_args.preserve_returned_values = true;
     pool_args.item_type.datatype = DATATYPE_OBJECT;
     pool_args.item_type.size_hint = sizeof(atomic_op_t);
+    pool_args.log = &__atomic_ops_log;
     log_config_t log_cfg = LOG_CONFIG();
     // log_cfg.get_tag = __atomic_op_get_tag;
     pool_args.log_config = &log_cfg;
@@ -48,9 +54,10 @@ static void __init_transient_ops() {
         __atomic_op_init(&__transient_ops[i], ATOMIC_OP_FLAG_TRANSIENT);
     }
 #endif
+    __atomic_initialize_status = INITIALIZATION_STATUS_UNINITIALIZED;
 }
 
-STARTUP_TASK(__init_transient_ops, SET_PRIORITY(PRIORITY_MAX, -1), NULL);
+// STARTUP_TASK(__init_atomic_ops, SET_PRIORITY(PRIORITY_MAX, -1), NULL);
 
 static void __atomic_op_reset(atomic_op_t *self) {
     self->id = 0;
@@ -60,16 +67,26 @@ static void __atomic_op_reset(atomic_op_t *self) {
     self->flags = ATOMIC_OP_FLAG_NONE;
 }
 
-static void __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
+bool atomic_op_is_initialized(atomic_op_t *self) {
+    return self->impl != NULL && self->id != 0;
+}
+
+static code_t __atomic_op_init(atomic_op_t *op, atomic_op_flags_t flags) {
+    if (atomic_op_is_initialized(op)) {
+        return error(CODE_INVALID_STATE, "atomic_op_t already initialized");
+    }
+    
     __atomic_op_reset(op);
     op->flags = flags;
-    hal_atomic_op_init(op);
+    try_fail(hal_atomic_op_init(op));
     if (op->id == 0) {
         op->id = hal_atomic_op_assign_id(op);
     }
     if (op->id == 0) {
         op->id = idgen_next(&__atomic_op_idgen);
     }
+    
+    return CODE_SUCCESS;
 }
 
 atomic_op_t *atomic_op_create() {
@@ -78,8 +95,8 @@ atomic_op_t *atomic_op_create() {
     return op;
 }
 
-void atomic_op_init(atomic_op_t *self) {
-    __atomic_op_init(self, ATOMIC_OP_FLAG_ASSIGNED);
+code_t atomic_op_init(atomic_op_t *self) {
+    return __atomic_op_init(self, ATOMIC_OP_FLAG_ASSIGNED);
 }
 
 code_t atomic_op_begin(atomic_op_t *self) {
@@ -87,6 +104,10 @@ code_t atomic_op_begin(atomic_op_t *self) {
 }
 
 code_t atomic_op_begin_timeout(atomic_op_t *self, ticks_t wait_timeout) {
+    if (atomic_op_is_active(self)) {
+        return error(CODE_INVALID_ACTION, "atomic_op is already active, must call atomic_op_end first");
+    }
+
     code_t result = hal_atomic_op_begin(self);
     set_flags(self->flags, ATOMIC_OP_FLAG_ACTIVE, !FAILURE);
     if (atomic_op_is_active(self)) {

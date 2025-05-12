@@ -43,7 +43,7 @@ typedef index_t container_index_t;
 #define CONTAINER_ITEM_FLAG_MASK (~(CONTAINER_ITEM_FLAG_RESERVED))
 
 #if OS_CAPS(CORE_LOG)
-#define CONTAINER_LOG_CONFIG_DEFAULT , .log_config = NULL
+#define CONTAINER_LOG_CONFIG_DEFAULT , .log_config = NULL, .log = NULL
 #else
 #define CONTAINER_LOG_CONFIG_DEFAULT
 #endif
@@ -173,6 +173,7 @@ typedef struct {
     bool auto_expand;
     const allocator_t *mem;
 #if OS_CAPS(CORE_LOG)
+    component_log_t *log;
     log_config_t *log_config;
 #endif
     code_t (*container_item_init)(container_t *self, container_item_t *item, void *value);

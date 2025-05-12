@@ -98,6 +98,7 @@ extern code_t hal_dma_ch_stop(dma_channel_t *dma);
 extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_out);
 extern bool hal_dma_is_ch_busy(dma_channel_t *self);
 extern code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);
+uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self);
 #if OS_CAPS(IO_IRQ)
 extern code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst);
 #endif

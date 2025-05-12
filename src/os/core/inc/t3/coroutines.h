@@ -46,6 +46,10 @@ void cr_init(cr_t *cr);
 bool cr_is_finished(cr_t *cr);
 void cr_dispose(cr_t *cr);
 
+ptr_t cr_context_alloc(cr_t *cr, void *key, size_t data_size);
+uint32_t *cr_context_uint32(cr_t *cr, void *key, uint32_t init_value);
+uint8_t *cr_context_uint8(cr_t *cr, void *key, uint8_t init_value);
+
 
 
 /*
