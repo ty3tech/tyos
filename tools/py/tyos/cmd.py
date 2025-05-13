@@ -1,6 +1,6 @@
 from typing import List, MutableMapping
 from sys import stdout
-from gtrpal.__init__ import *
+from tyos.__init__ import *
 import click
 from click.testing import CliRunner, Result
 from importlib.metadata import entry_points

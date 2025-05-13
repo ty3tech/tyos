@@ -612,12 +612,6 @@ static code_t __hashtable_expand(hashtable_t *table) {
         goto cleanup;
     }
 
-    if (table->entries == NULL) {
-
-    } else {
-
-    }
-
     // hashtable_entry_t* new_entries = table->config.mem->calloc(new_capacity, sizeof(hashtable_entry_t));
     hashtable_entry_t* new_entries = MALLOC0_FROM(table->config.mem, new_capacity * sizeof(hashtable_entry_t));
     if (new_entries == NULL) {
@@ -662,7 +656,9 @@ static code_t __hashtable_expand(hashtable_t *table) {
     
 
     // Free old entries array and update this table's details.
-    FREE_FROM(table->config.mem, table->entries);
+    if (table->entries != NULL) {
+        FREE_FROM(table->config.mem, table->entries);
+    }
     table->entries = new_entries;
     table->capacity = new_capacity;
 

@@ -16,7 +16,7 @@ src/ports/esp32/compilers
 .vscode_idf
 .vscode/.espidf.peripherals.state.json
 caps.out.yaml
-tools/py/gtrpal/gui/fonts_packed
+tools/py/tyos/gui/fonts_packed
 
 src/lib/utf8proc
 src/lib/ccan_json

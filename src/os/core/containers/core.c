@@ -40,7 +40,7 @@ static code_t __null_remove_item(container_t *self, void *item) {
         __container_types[self->container_type]);
 }
 
-int container_init(container_t *self, container_config_t *config) {
+code_t container_init(container_t *self, container_config_t *config) {
     if (config == NULL) {
         config = &CONTAINER_CONFIG();
     }
@@ -102,8 +102,8 @@ int container_init(container_t *self, container_config_t *config) {
                     count, config->init_capacity);
             } else if (count < self->capacity) {
                 container_warn("failed to init all values, only %i/%i", count, self->capacity);
+                return CODE_PARTIAL_SUCCESS;
             }
-            return count;
         }
     } else if (config->item_init.values != NULL || config->item_init.prealloc) {
         // TODO: should this just be an error? allow 0 length arrays?
@@ -495,8 +495,8 @@ code_t container_remove_item(container_t *self, iterator_target_t target, void *
 
 static ptr_t __iterator_end_token = (ptr_t)0xFFFFFFFF;
 
-void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_target_t target, iterator_dir_t dir) {
-    self->container = container;
+void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_dir_t dir) {
+    self->container = container_impl;
     self->dir = dir;
     self->target = target;
     self->current = NULL;

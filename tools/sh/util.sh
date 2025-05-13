@@ -2,7 +2,7 @@
 
 
 
-source "$GTRPAL_TOOLS_DIR/sh/utils/util.sh"
+source "$TYOS_TOOLS_DIR/sh/utils/util.sh"
 return 0
 
 
@@ -248,7 +248,7 @@ return 0
 # get_port_file() {
 #     # TODO: check if extension was provided and only add it if not
 #     # echo instead of log so we don't get indentation
-#     echo "$GTRPAL_DIR"/src/ports/"$T3_PORT"/tools/"$T3_PORT"_"$1".sh
+#     echo "$TYOS_DIR"/src/ports/"$T3_PORT"/tools/"$T3_PORT"_"$1".sh
 # }
 
 # import_port_script() {

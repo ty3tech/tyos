@@ -14,10 +14,10 @@
                 "DEBUG": "1",
                 "CMAKE_BUILD_TYPE": "Debug",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "CMAKE_PROJECT_NAME": "gtrpal",
+                "CMAKE_PROJECT_NAME": "tyos",
                 "PRINT_VARS": "1",
                 "HAL_TARGET": "esp32",
-                "T3_EXE_LIB_NAME": "gtrpal"
+                "T3_EXE_LIB_NAME": "tyos"
             },
             "environment": {
                 "DEBUG": "1",

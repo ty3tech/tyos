@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 
 
-source "$GTRPAL_DIR/tools/sh/util.sh"
+source "$TYOS_DIR/tools/sh/util.sh"
 
 
 FORCE_SYNC=0
@@ -132,7 +132,7 @@ if [[ -z "$op_content" ]]; then
             if [[ "$choice" == "y" || "$choice" == "yes" || "$choice" == "1" ]]; then
                 op item create --category 003 --vault dev --title "$FILE_NAME" notesPlain="$local_content"
 
-                # op create item create --category "Login" "gtrpal.env" --notes-plain "$ENV_FILE"
+                # op create item create --category "Login" "tyos.env" --notes-plain "$ENV_FILE"
                 info "item created: $FILE_NAME"
             else
                 notice "no changes were made."
@@ -226,7 +226,7 @@ else
     if [[ "$choice" == "y" || "$choice" == "yes" || "$choice" == "1" ]]; then
         if is_true $local_newer; then
             info "UPDATING ONEPASSWORD WITH LOCAL CONTENT"
-            op item edit gtrpal.env notesPlain="$local_content"
+            op item edit tyos.env notesPlain="$local_content"
         else
             info "UPDATING LOCAL CONTENT with ONEPASSWORD"
             echo "$op_content" > "$ENV_FILE"

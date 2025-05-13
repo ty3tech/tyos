@@ -1,7 +1,7 @@
-from gtrpal.esp32.__init__ import *
+from tyos.esp32.__init__ import *
 import click
 from typing import List, Optional, MutableMapping, Any, Callable
-from gtrpal.port import PortCommand
+from tyos.port import PortCommand
 
 PORT_NAME = "esp32"
 

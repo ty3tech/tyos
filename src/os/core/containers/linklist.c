@@ -1086,7 +1086,6 @@ code_t linklist_init(linklist_t *self, linklist_config_t *config) {
     if (config == NULL) {
         config = &LINKLIST_CONFIG();
     }
-    
     container_config_t base_config = CONTAINER_CONFIG();
     base_config.mem = config->mem;
     config->mem->ccpy(&base_config.debug_name, config->debug_name, 0, sizeof(debug_name_t));

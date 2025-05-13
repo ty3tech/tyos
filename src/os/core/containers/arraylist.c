@@ -13,6 +13,13 @@ static void *__arraylist_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     arraylist_t *self = itr->container;
     container_size_t i = (container_size_t)itr->state;
+
+    if (i >= self->count) {
+        // use count as the iterator reference, not base capacity because arraylist
+        // can have preallocated items that are not yet assigned and should not be iterated
+        return iterator_end(itr);
+    }
+
     container_item_t *item = NULL;
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
@@ -47,12 +54,12 @@ static code_t __arraylist_remove_item(container_t *container, void *item) {
 }
 
 static code_t __arraylist_get_iterator(container_t *container, iterator_t *itr, iterator_target_t target, iterator_dir_t dir) {
-    arraylist_t *self = itr->container;
-    iterator_init(itr, container->impl, __arraylist_iterator_next, target, dir);
+    arraylist_t *self = container->impl;
+    iterator_init(itr, self, __arraylist_iterator_next, target, dir);
     if (dir == ITERATOR_DIR_FORWARD) {
         itr->state = (ptr_t)0;
     } else if (dir == ITERATOR_DIR_REVERSE) {
-        itr->state = (ptr_t)(self->count - 1);
+        itr->state = self->count > 0 ? (ptr_t)(self->count - 1) : (ptr_t)0;
     } else {
         return error(CODE_INVALID_ARGS, "unsupported iterator direction %d", dir);
     }
@@ -77,6 +84,7 @@ arraylist_t *arraylist_create(arraylist_config_t *args) {
 
 code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
     self->datatype = args->item_type.datatype;
+    self->count = 0;
 
     container_config_t base_args = CONTAINER_CONFIG();
     base_args.mem = args->mem;
@@ -94,14 +102,19 @@ code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
     base_args.log = args->log;
     base_args.log_config = args->log_config;
 #endif
-    int result = container_init(&self->base, &base_args);
+    try_fail(container_init(&self->base, &base_args));
 
-    if (result >= 0) {
-        self->count = result;
-    } else if (base_args.init_capacity > 0) {
-        self->count = 0;
-        return container_error(result, "%s: failed to init array", debug_name_get(&self->base));
+    if (self->base.capacity < base_args.init_capacity) {
+        container_warn("%s: failed to fully prealloc arraylist, requested=%i, capacity=%i", 
+            debug_name_get(&self->base), base_args.init_capacity, self->base.capacity);
     }
+    
+    // if (result >= 0) {
+    //     self->count = result;
+    // } else if (base_args.init_capacity > 0) {
+    //     self->count = 0;
+    //     return container_error(result, "%s: failed to init array", debug_name_get(&self->base));
+    // }
 
     return CODE_SUCCESS;
 }

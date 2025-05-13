@@ -1,8 +1,8 @@
-from gtrpal.__init__ import *
-from gtrpal.cmd import *
+from tyos.__init__ import *
+from tyos.cmd import *
 
 
-ESP32_PATH = path(GTRPAL_DIR["src/ports/esp32"])
+ESP32_PATH = path(TYOS_DIR["src/ports/esp32"])
 IDF_PATH = ESP32_PATH["sdk"]
 IDF_TOOLS_PATH = ESP32_PATH["sdk_tools"]
 IDF_COMPILERS_PATH = ESP32_PATH["compilers"]

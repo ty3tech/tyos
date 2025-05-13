@@ -1,4 +1,4 @@
-from gtrpal.nuklear.__init__ import *
+from tyos.nuklear.__init__ import *
 
 ## CONTENTS OF PAQ.SH FILE:
 ##
@@ -7,7 +7,7 @@ from gtrpal.nuklear.__init__ import *
 
 
 def parse_src_list():
-    paq_file = GTRPAL_SRC_DIR["lib/nuklear/src/paq.sh"]
+    paq_file = TYOS_SRC_DIR["lib/nuklear/src/paq.sh"]
     src_list = paq_file.read_all()
     src_list = src_list.split(" ")
     verbose(src_list)

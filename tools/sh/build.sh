@@ -1,6 +1,6 @@
 #!/bin/bash
 clear
-source "$GTRPAL_DIR/tools/sh/__init__.sh"
+source "$TYOS_DIR/tools/sh/__init__.sh"
 begin_cmd
 
 # log "ARGS: $*"
@@ -10,13 +10,13 @@ BUILD_TARGET="$LAST_ARG"
 log "BUILD_TARGET: $BUILD_TARGET"
 
 build_t3() {
-    if [[ ! -e "$GTRPAL_BUILD_DIR/CMakeCache.txt" ]]; then
-        log "configuring gtrpal"
-        run cmake --preset="$GTRPAL_PRESET" -S"$GTRPAL_DIR" -B"$GTRPAL_BUILD_DIR"
+    if [[ ! -e "$TYOS_BUILD_DIR/CMakeCache.txt" ]]; then
+        log "configuring tyos"
+        run cmake --preset="$TYOS_PRESET" -S"$TYOS_DIR" -B"$TYOS_BUILD_DIR"
     fi
 
-    log "building gtrpal, using build_dir: $GTRPAL_BUILD_DIR"
-    result=$(run /usr/bin/cmake -v --build "$GTRPAL_BUILD_DIR" --parallel 30 --target gtrpal --)
+    log "building tyos, using build_dir: $TYOS_BUILD_DIR"
+    result=$(run /usr/bin/cmake -v --build "$TYOS_BUILD_DIR" --parallel 30 --target tyos --)
     log "cmake build result: $result"
     # log CAPTURE_RESULT="$result"
     

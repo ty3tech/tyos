@@ -1,5 +1,5 @@
 from functools import reduce
-from gtrpal.__init__ import *
+from tyos.__init__ import *
 from sys import stdout
 import yaml
 import asyncio
@@ -278,7 +278,7 @@ class Caps:
 
 
 def load_caps_in():
-    CAPS_IN_FILE = GTRPAL_CONFIG_DIR["caps.in.yaml"]
+    CAPS_IN_FILE = TYOS_CONFIG_DIR["caps.in.yaml"]
     
     with CAPS_IN_FILE.open() as file:
         capsIn = yaml.load(file, Loader=yaml.FullLoader)
@@ -358,7 +358,7 @@ def load_caps_in():
 async def find_caps_refs_async(caps: Caps | None=None):
     caps = caps if caps else load_caps_in()
     verbose("Searching for caps refs...")
-    root_dir = path(GTRPAL_OS_DIR, root_dir=GTRPAL_DIR)
+    root_dir = path(TYOS_OS_DIR, root_dir=TYOS_DIR)
     
     ignore_dirs = [
         "lib",
@@ -587,12 +587,12 @@ class YmlCap(yaml.YAMLObject):
         self.deps = list(map(lambda r: YmlRefs(r), cap.deps)) if cap.deps else []
         self.symbols = list(map(lambda r: YmlSymbol(r), cap.symbols)) if cap.symbols else []
         
-        # self.refs = list(map(lambda r: map(lambda f: map(lambda l: f"{f.file.relative_to(GTRPAL_DIR)} {l}:1", f.line_nums), r.files), cap.refs)) if cap.refs else []
-        # self.opts = list(map(lambda r: map(lambda f: map(lambda l: f"{f.file.relative_to(GTRPAL_DIR)} {l}:1", f.line_nums), r.files), cap.opts)) if cap.opts else []
+        # self.refs = list(map(lambda r: map(lambda f: map(lambda l: f"{f.file.relative_to(TYOS_DIR)} {l}:1", f.line_nums), r.files), cap.refs)) if cap.refs else []
+        # self.opts = list(map(lambda r: map(lambda f: map(lambda l: f"{f.file.relative_to(TYOS_DIR)} {l}:1", f.line_nums), r.files), cap.opts)) if cap.opts else []
 
         
-        # self.refs = list(map(lambda r: f"{r.file.relative_to(GTRPAL_DIR)} {r.line_num}:1", cap.refs)) if cap.refs else []
-        # self.opts = list(map(lambda r: f"{r.file.relative_to(GTRPAL_DIR)} {r.line_num}:1", cap.opts)) if cap.opts else []
+        # self.refs = list(map(lambda r: f"{r.file.relative_to(TYOS_DIR)} {r.line_num}:1", cap.refs)) if cap.refs else []
+        # self.opts = list(map(lambda r: f"{r.file.relative_to(TYOS_DIR)} {r.line_num}:1", cap.opts)) if cap.opts else []
 
     # def __repr__(self):
     #     return "%s(%r, %r, %r)" % (self.symbol, self.reqs, self.refs)
@@ -606,7 +606,7 @@ yaml.add_representer(YmlSymbol, YmlSymbol.to_yaml)
 
 async def gen_caps_out_yml(caps: Caps | None=None):
     caps = caps if caps else await Caps.load()
-    CAPS_OUT_YAML_FILE = GTRPAL_CONFIG_DIR["caps.out.yaml"]
+    CAPS_OUT_YAML_FILE = TYOS_CONFIG_DIR["caps.out.yaml"]
     
     info(f"Generating {CAPS_OUT_YAML_FILE.relative}")
     
@@ -633,7 +633,7 @@ async def gen_caps_out_yml(caps: Caps | None=None):
 
 async def gen_caps_out_cmake(caps=None):
     caps = caps if caps else await Caps.load()
-    CAPS_OUT_CMAKE = GTRPAL_CMAKE_DIR["__generated/caps.out.cmake"]
+    CAPS_OUT_CMAKE = TYOS_CMAKE_DIR["__generated/caps.out.cmake"]
     
     info(f"Generating {CAPS_OUT_CMAKE.relative}")
     

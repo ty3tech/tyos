@@ -282,6 +282,7 @@ typedef char *debug_name_ref_t;
 #define debug_name_setf(_obj, _name, ...) snprintf((_obj)->DEBUG_NAME_FIELD, DEBUG_NAME_LEN, _name, __VA_ARGS__)
 #define debug_name_set(_obj, _name) strncpy((_obj)->DEBUG_NAME_FIELD, _name, DEBUG_NAME_LEN)
 #define debug_name_get(_obj) ((_obj)->DEBUG_NAME_FIELD != NULL ? (_obj)->DEBUG_NAME_FIELD : "(noname)")
+#define debug_name_clear(_obj) memset((_obj)->DEBUG_NAME_FIELD, 0, DEBUG_NAME_LEN)
 
 #define debug_name_ref() debug_name_ref_t DEBUG_NAME_FIELD
 #define debug_name_ref_init(_ref) .DEBUG_NAME_FIELD = (_ref)->DEBUG_NAME_FIELD,

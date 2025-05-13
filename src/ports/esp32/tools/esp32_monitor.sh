@@ -3,20 +3,20 @@
 begin_cmd
 import_port_script init
 
-if [[ -z "$GTRPAL_PRESET" ]]; then
-    error "ERROR: env var GTRPAL_PRESET is not set"
-elif [[ "$GTRPAL_PRESET" == "t3" ]]; then
+if [[ -z "$TYOS_PRESET" ]]; then
+    error "ERROR: env var TYOS_PRESET is not set"
+elif [[ "$TYOS_PRESET" == "t3" ]]; then
     COMM_PORT=ttyACM1
-elif [[ "$GTRPAL_PRESET" == "argon" ]]; then
+elif [[ "$TYOS_PRESET" == "argon" ]]; then
     COMM_PORT=serial0
-elif [[ "$GTRPAL_PRESET" == "cinco" ]]; then
+elif [[ "$TYOS_PRESET" == "cinco" ]]; then
     COMM_PORT=ttyACM0
     # COMM_PORT=ttyAMA0
 else
-    error "ERROR: unknown GTRPAL_PRESET: $GTRPAL_PRESET"
+    error "ERROR: unknown TYOS_PRESET: $TYOS_PRESET"
 fi
 
-tcd "$GTRPAL_DIR"
+tcd "$TYOS_DIR"
 
 if [[ -z "$ESPPORT" ]]; then
     echo "env var ESPPORT is not set, using COMM_PORT $COMM_PORT"

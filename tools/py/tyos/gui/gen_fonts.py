@@ -1,7 +1,7 @@
 
 from resource import RLIMIT_SIGPENDING
-from gtrpal.nuklear.__init__ import *
-from gtrpal.utils.proc import *
+from tyos.nuklear.__init__ import *
+from tyos.utils.proc import *
 import tomllib as toml
 from PIL import Image
 import threading
@@ -19,15 +19,15 @@ FONT_SIZES = [8, 12, 16, 20, 24, 32]
 
 
 
-CWD = GTRPAL_DIR["tools/py/gtrpal/gui"]
+CWD = TYOS_DIR["tools/py/tyos/gui"]
 FONTS_IN_DIR = CWD["fonts"]
 FONTS_OUT_DIR = CWD["fonts_packed"]
 FONTS_OUT_DIR.mkdir(exist_ok=True)
 
 FONT_PACKER = CWD["font-packer"]
 MCUFONT = CWD["mcufont"]
-FONT_RESX_FILE = GTRPAL_RESX_DIR["fonts.resx"]
-FONT_TEMPLATES_DIR = GTRPAL_TEMPLATES_DIR["fonts"]
+FONT_RESX_FILE = TYOS_RESX_DIR["fonts.resx"]
+FONT_TEMPLATES_DIR = TYOS_TEMPLATES_DIR["fonts"]
 FONT_HEADER_TEMPLATE = FONT_TEMPLATES_DIR["font.h"]
 FONT_LIST_TEMPLATE = FONT_TEMPLATES_DIR["font_list.h"]
 FONT_LIST_SRC_TEMPLATE = FONT_TEMPLATES_DIR["font_list.c"]
@@ -391,7 +391,7 @@ def __mcu_generate_font(file: PathNode):
             
         if COPY_TO_SRC:
             _verbose(f"copying font data file to src: {out_file.absolute}")
-            out_file.copy_to(GTRPAL_SRC_DIR["os/gui/fonts"], overwrite=True)
+            out_file.copy_to(TYOS_SRC_DIR["os/gui/fonts"], overwrite=True)
             _verbose(f"font data file copied to src: {out_file.absolute}")
         
 def __mcu_thread_generate_font():
@@ -480,10 +480,10 @@ def mcufont_create_metadata():
     list_src_template = FONT_LIST_SRC_TEMPLATE.read_all()
     family_template = FONT_FAMILY_TEMPLATE.read_all()
     id_template = FONT_ID_TEMPLATE.read_all()
-    FONT_LIST_FILE = GTRPAL_SRC_DIR["os/gui/inc/t3/gui/fonts/font_list.h"]
-    FONT_LIST_SRC_FILE = GTRPAL_SRC_DIR["os/gui/fonts/font_list.c"]
-    FONT_FAMILY_FILE = GTRPAL_SRC_DIR["os/gui/inc/t3/gui/fonts/font_family.h"]
-    FONT_ID_FILE = GTRPAL_SRC_DIR["os/gui/inc/t3/gui/fonts/font_id.h"]
+    FONT_LIST_FILE = TYOS_SRC_DIR["os/gui/inc/t3/gui/fonts/font_list.h"]
+    FONT_LIST_SRC_FILE = TYOS_SRC_DIR["os/gui/fonts/font_list.c"]
+    FONT_FAMILY_FILE = TYOS_SRC_DIR["os/gui/inc/t3/gui/fonts/font_family.h"]
+    FONT_ID_FILE = TYOS_SRC_DIR["os/gui/inc/t3/gui/fonts/font_id.h"]
 
     
     total_bytes = 0
@@ -523,7 +523,7 @@ def mcufont_create_metadata():
         fam_decls.append(f"extern font_family_t {font_family.family}_fonts;")
         fam_decls.append(f"#endif")
         
-        fam_src_file = GTRPAL_SRC_DIR[f"os/gui/fonts/{font_family.family}.c"]
+        fam_src_file = TYOS_SRC_DIR[f"os/gui/fonts/{font_family.family}.c"]
         sizes_text = ", ".join(map(lambda font: str(font.font_size), font_family.fonts))
         fonts_text = ",\n".join(map(lambda font: f"        &{font.font_name}_font", font_family.fonts))
         fam_src = \
@@ -568,7 +568,7 @@ font_family_t {font_family.family}_fonts = {{
             font_ids.append(f"#endif")
             font_decls.append(f"#endif")
             font_list.append(f"#endif")
-            src_file = GTRPAL_SRC_DIR[f"os/gui/fonts/{font.font_name}.c"]
+            src_file = TYOS_SRC_DIR[f"os/gui/fonts/{font.font_name}.c"]
             font_src = src_file.read_all()
             existing_index = font_src.find(SRC_FILE_SEARCH)
             if existing_index == -1:

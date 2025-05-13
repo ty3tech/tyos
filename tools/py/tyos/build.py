@@ -1,7 +1,7 @@
-from gtrpal.__init__ import *
+from tyos.__init__ import *
 import click
-from gtrpal.port import run_port_command
-from gtrpal.cmd import *
+from tyos.port import run_port_command
+from tyos.cmd import *
 
 
 
@@ -19,7 +19,7 @@ class MemRegionUsage:
 def copy_headers(inc_dirs: list[str]):
     begin_section("COPY_HEADERS")
     for inc_dir in inc_dirs:
-        inc_path = path(inc_dir, root_dir=GTRPAL_DIR)
+        inc_path = path(inc_dir, root_dir=TYOS_DIR)
         
         if not inc_path.exists:
             error(f"include directory not found: {inc_path.absolute}")
@@ -28,7 +28,7 @@ def copy_headers(inc_dirs: list[str]):
             verbose(f"copying inc dir: {inc_path}")
             for child, _ in inc_path.walk(include=[".h"]):
                 if child.is_file and child.ext == ".h":
-                    dest = path(GTRPAL_BUILD_DIR["gtrpal/inc"], child.relative_to(inc_path))
+                    dest = path(TYOS_BUILD_DIR["tyos/inc"], child.relative_to(inc_path))
                     verbose(f"copying {child} to {dest}")
                     child.copy_to(dest, overwrite=True)
                 else:
@@ -60,7 +60,7 @@ def __update_mem_usage(text, define_text, new_size):
 def update_mem_usage(static_ram_size: int = 0, static_flash_size: int = 0):
     log("UPDATING MEM USAGE")
     
-    mem_c = GTRPAL_DIR["src/os/core/mem.c"]
+    mem_c = TYOS_DIR["src/os/core/mem.c"]
 
     text = mem_c.read_all()
 
@@ -69,7 +69,7 @@ def update_mem_usage(static_ram_size: int = 0, static_flash_size: int = 0):
     # text = __update_mem_usage(text, "#define __STATIC_MEM_ALLOCD ", static_ram_size)
     # text = __update_mem_usage(text, "#define __STATIC_FLASH_ALLOCD ", static_flash_size)
     
-    __bak = GTRPAL_DIR["data/__bak/__mem.c.bak"]
+    __bak = TYOS_DIR["data/__bak/__mem.c.bak"]
     info(f"backing up mem.c to {__bak.absolute}")
     __bak.write(text)
     info(f"updating mem.c at {mem_c.absolute}")
@@ -85,15 +85,15 @@ def update_mem_usage(static_ram_size: int = 0, static_flash_size: int = 0):
 def __parse_size_file():
     log("UPDATING MEM USAGE")
     
-    size_file = GTRPAL_BUILD_DIR.find_file("size.txt", find_multi=False, recursive=True)
-    # size_file = GTRPAL_BUILD_DIR[f"{GTRPAL_PRESET}/src/os/size.txt"]
+    size_file = TYOS_BUILD_DIR.find_file("size.txt", find_multi=False, recursive=True)
+    # size_file = TYOS_BUILD_DIR[f"{TYOS_PRESET}/src/os/size.txt"]
 
     # if not size_file.exists:
     #     error(f"size file not found at {size_file.absolute}")
     #     return
     
     if not size_file or not size_file.exists:
-        error(f"size file not found in {GTRPAL_BUILD_DIR.absolute}")
+        error(f"size file not found in {TYOS_BUILD_DIR.absolute}")
         return
     
     columns = ["text", "data", "bss", "dec", "hex", "filename"]
@@ -223,34 +223,34 @@ if __name__ == "__main__":
     # run_cmd("pre_build", args=["--inc_dirs", inc_dirs, "--port", "esp32"])
     # update_mem_usage()
     
-    cmake_output_snippet = """[ 94%] Building ASM object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_float/float_common_m33.S.o
-[ 95%] Building ASM object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_crt0/crt0.S.o
-[ 96%] Building CXX object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_cxx_options/new_delete.cpp.o
-[ 96%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_atomic/atomic.c.o
-[ 96%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_printf/printf.c.o
-[ 96%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_standard_binary_info/standard_binary_info.c.o
-[ 96%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_clib_interface/newlib_interface.c.o
-[ 96%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_stdio/stdio.c.o
-[ 96%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_stdio_uart/stdio_uart.c.o
-[ 96%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_async_context/async_context_threadsafe_background.c.o
-[ 97%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/hardware_exception/exception.c.o
-[ 97%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_async_context/async_context_base.c.o
-[ 97%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_rand/rand.c.o
-[ 98%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_unique_id/unique_id.c.o
-[ 98%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/hardware_xip_cache/xip_cache.c.o
-[ 98%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/hardware_flash/flash.c.o
-[ 98%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/hardware_spi/spi.c.o
-[ 98%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/hardware_dma/dma.c.o
-[100%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/hardware_adc/adc.c.o
-[100%] Building C object src/CMakeFiles/gtrpal.dir/ports/rp2/sdk/src/rp2_common/pico_multicore/multicore.c.o
-[100%] Linking C executable gtrpal.elf
+    cmake_output_snippet = """[ 94%] Building ASM object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_float/float_common_m33.S.o
+[ 95%] Building ASM object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_crt0/crt0.S.o
+[ 96%] Building CXX object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_cxx_options/new_delete.cpp.o
+[ 96%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_atomic/atomic.c.o
+[ 96%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_printf/printf.c.o
+[ 96%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_standard_binary_info/standard_binary_info.c.o
+[ 96%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_clib_interface/newlib_interface.c.o
+[ 96%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_stdio/stdio.c.o
+[ 96%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_stdio_uart/stdio_uart.c.o
+[ 96%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_async_context/async_context_threadsafe_background.c.o
+[ 97%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/hardware_exception/exception.c.o
+[ 97%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_async_context/async_context_base.c.o
+[ 97%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_rand/rand.c.o
+[ 98%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_unique_id/unique_id.c.o
+[ 98%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/hardware_xip_cache/xip_cache.c.o
+[ 98%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/hardware_flash/flash.c.o
+[ 98%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/hardware_spi/spi.c.o
+[ 98%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/hardware_dma/dma.c.o
+[100%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/hardware_adc/adc.c.o
+[100%] Building C object src/CMakeFiles/tyos.dir/ports/rp2/sdk/src/rp2_common/pico_multicore/multicore.c.o
+[100%] Linking C executable tyos.elf
 Memory region         Used Size  Region Size  %age Used
            FLASH:      327956 B      4080 KB      7.85%
 FLASH_PERSISTENT:           0 B        16 KB      0.00%
              RAM:       51804 B       512 KB      9.88%
        SCRATCH_X:          2 KB         4 KB     50.00%
        SCRATCH_Y:           0 B         4 KB      0.00%
-[100%] Built target gtrpal
+[100%] Built target tyos
 begin_section depth: 0"""
 
     __parse_cmake_output(cmake_output_snippet)

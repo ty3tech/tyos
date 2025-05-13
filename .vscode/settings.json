@@ -20,7 +20,7 @@
     "cmake.allowCommentsInPresetsFile": true,
     "cmake.buildBeforeRun": true,
     "cmake.configureArgs": [
-        "--graphviz=./viz/gtrpal_deps.dot",
+        "--graphviz=./viz/tyos_deps.dot",
     ],
     "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
     "C_Cpp.intelliSenseEngine": "default",

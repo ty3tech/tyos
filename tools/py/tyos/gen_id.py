@@ -1,9 +1,9 @@
 import random
-from gtrpal.__init__ import *
+from tyos.__init__ import *
 
 
-if (GTRPAL_DIR is None):
-    error("GTRPAL_DIR env var not set")
+if (TYOS_DIR is None):
+    error("TYOS_DIR env var not set")
     exit(1)
 
 id_name = parse_arg("id_name", None)
@@ -12,7 +12,7 @@ overwrite = bool(parse_arg("overwrite", False))
 log("reading ids.txt")
 names = []
 ids = []
-ids_file = GTRPAL_DIR["data"]["ids.txt"]
+ids_file = TYOS_DIR["data"]["ids.txt"]
 for exid in ids_file.read_lines():
     kvp = exid.split("=")
     names.append(kvp[0])
@@ -62,10 +62,10 @@ else:
 # re-generate ids.h
 log("re-generating ids.h and ids.c")
 
-template_h = GTRPAL_DIR["data"]["templates"]["ids.h"]
-template_c = GTRPAL_DIR["data"]["templates"]["ids.c"]
-ids_h = GTRPAL_DIR["src"]["common"]["inc"]["ids.h"]
-ids_c = GTRPAL_DIR["src"]["common"]["ids.c"]
+template_h = TYOS_DIR["data"]["templates"]["ids.h"]
+template_c = TYOS_DIR["data"]["templates"]["ids.c"]
+ids_h = TYOS_DIR["src"]["common"]["inc"]["ids.h"]
+ids_c = TYOS_DIR["src"]["common"]["ids.c"]
 
 text_h = template_h.read_all()
 text_c = template_c.read_all()

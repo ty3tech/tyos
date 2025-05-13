@@ -1,21 +1,21 @@
 from sys import stdin
-from gtrpal.esp32.__init__ import *
-from gtrpal.utils.ls import PathNode, path
-from gtrpal.utils.log import error, log
-from gtrpal.cmd import *
-from gtrpal.utils.proc import run_proc
+from tyos.esp32.__init__ import *
+from tyos.utils.ls import PathNode, path
+from tyos.utils.log import error, log
+from tyos.cmd import *
+from tyos.utils.proc import run_proc
 import os
 from subprocess import Popen, PIPE, STDOUT
 
-flash_args = GTRPAL_BUILD_DIR["flash_args"]
+flash_args = TYOS_BUILD_DIR["flash_args"]
 esptool = IDF_PYTHON_BIN_PATH["esptool.py"]
 port = os.environ.get("ESP32_PORT")
 
 if not port:
-    if GTRPAL_PRESET == "t3":
+    if TYOS_PRESET == "t3":
         port = "/dev/ttyACM0"
     else:
-        throw(f"PORT not defined and no default port for this preset: {GTRPAL_PRESET}")
+        throw(f"PORT not defined and no default port for this preset: {TYOS_PRESET}")
 
 if not flash_args.exists:
     throw(f"flash_args file not found at {flash_args.absolute}")
@@ -25,7 +25,7 @@ if not flash_args.exists:
 def __run_cmd(cmd, cwd = None, throw_on_error = True):
     log(f"running command: {cmd}")
     
-    with Popen(cmd, cwd=cwd if cwd else GTRPAL_BUILD_DIR.absolute, 
+    with Popen(cmd, cwd=cwd if cwd else TYOS_BUILD_DIR.absolute, 
                 stdout=PIPE, stderr=STDOUT) as proc:
         output = proc.stdout.readlines()
         for line in output:
@@ -46,8 +46,8 @@ def __run_cmd(cmd, cwd = None, throw_on_error = True):
 def flash_esp32():
     log("creating image file")
     
-    cmd = [IDF_PYTHON_BIN_PATH["python"].absolute, esptool.absolute, "make_image", GTRPAL_BUILD_DIR["gtrpal.bin"].absolute]
-    proc = run_proc(cmd, cwd=GTRPAL_BUILD_DIR)
+    cmd = [IDF_PYTHON_BIN_PATH["python"].absolute, esptool.absolute, "make_image", TYOS_BUILD_DIR["tyos.bin"].absolute]
+    proc = run_proc(cmd, cwd=TYOS_BUILD_DIR)
     
     # __run_cmd(cmd)
 
@@ -66,7 +66,7 @@ def flash_esp32():
 
     log(f"running flash command: {cmd}")
 
-    proc = run_proc(cmd, cwd=GTRPAL_BUILD_DIR)
+    proc = run_proc(cmd, cwd=TYOS_BUILD_DIR)
     if __run_cmd(cmd) == 0:
         log("flash complete")
     else:

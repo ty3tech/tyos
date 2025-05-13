@@ -1,5 +1,5 @@
-from gtrpal.esp32.__init__ import *
-from gtrpal.board import BoardCode
+from tyos.esp32.__init__ import *
+from tyos.board import BoardCode
 
 
 

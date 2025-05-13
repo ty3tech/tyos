@@ -19,7 +19,7 @@
             },
         },
         {
-            "label": "Build GTRPAL",
+            "label": "Build TYOS",
             "type": "shell",
             "command": "${workspaceFolder}/tools/sh/build.sh",
             "options": {
@@ -58,7 +58,7 @@
             "dependsOn": "t3_env_init"
         },
         {
-            "label": "flash_gtrpal",
+            "label": "flash_tyos",
             "type": "shell",
             "command": "${workspaceFolder}/tools/sh/flash.sh",
             "presentation": {
@@ -71,8 +71,8 @@
             },
             "problemMatcher": {
                 "background": {
-                    "beginsPattern": "\bBEGIN_FLASHING_GTRPAL\b",
-                    "endsPattern": "END_FLASHING_GTRPAL",
+                    "beginsPattern": "\bBEGIN_FLASHING_TYOS\b",
+                    "endsPattern": "END_FLASHING_TYOS",
                     "activeOnStart": true
                 },
                 "pattern": {
@@ -86,7 +86,7 @@
             },
         },
         {
-            "label": "run_gtrpal",
+            "label": "run_tyos",
             "type": "shell",
             "command": "${workspaceFolder}/tools/sh/run.sh",
             "presentation": {
@@ -147,7 +147,7 @@
                     }
                 }
             ],
-            "dependsOn": "Init GTRPAL env",
+            "dependsOn": "Init TYOS env",
             "dependsOrder": "sequence"
         },
         {

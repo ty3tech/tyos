@@ -207,7 +207,7 @@ typedef struct {
 
 
 
-extern int container_init(container_t *self, container_config_t *args);
+extern code_t container_init(container_t *self, container_config_t *args);
 // TODO: hide thee funcions? they should only be used on init?
 // int container_init_values(container_t *self, container_item_init_t *item_init);
 // int container_prealloc_values(container_t *self, bool overwrite_existing);
@@ -231,7 +231,7 @@ code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *arg
 code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
 code_t container_remove_item(container_t *self, iterator_target_t target, void *item);
 
-extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
+extern void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);
 

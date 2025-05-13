@@ -1,24 +1,24 @@
 from urllib import request
-from gtrpal.__init__ import *
+from tyos.__init__ import *
 import click
-from gtrpal.cmd import *
-from gtrpal.port import run_port_command
-from gtrpal.board import parse_board_code
+from tyos.cmd import *
+from tyos.port import run_port_command
+from tyos.board import parse_board_code
 
 
 GENERATED_HEADER = "#pragma once\n\n/* GENERATED FILE - DO NOT EDIT */\n\n"
 
 
-cmake_config_file = GTRPAL_CMAKE_DIR["config.cmake"]
-config_out_file = GTRPAL_CMAKE_DIR["__generated/config.generated.cmake"]
-config_def_file = GTRPAL_CMAKE_DIR["__generated/config_defaults.generated.cmake"]
+cmake_config_file = TYOS_CMAKE_DIR["config.cmake"]
+config_out_file = TYOS_CMAKE_DIR["__generated/config.generated.cmake"]
+config_def_file = TYOS_CMAKE_DIR["__generated/config_defaults.generated.cmake"]
 
 def __header_section_comment(title: str) -> str:
     return f"\n\n/******** [{title}] ********/\n\n"
 
 def gen_cmake_config_in():
     # TODO: no longer taking default values from src t3_config.h, instead using cmake defaults
-    # src_config_file = GTRPAL_DIR["src/common/inc/t3_config.h"]
+    # src_config_file = TYOS_DIR["src/common/inc/t3_config.h"]
     # def_values = {}
     
     # if src_config_file.exists:
@@ -37,7 +37,7 @@ def gen_cmake_config_in():
     #             def_values[cfg_sect][cfg_name] = def_val
         
     
-    ext_out_file = GTRPAL_DIR["src/common/ext/t3/t3_config.h"]
+    ext_out_file = TYOS_DIR["src/common/ext/t3/t3_config.h"]
     ext_out_file.write(GENERATED_HEADER)
     
     out_text = ""
@@ -152,9 +152,9 @@ def __add_config_file(title, ext_out_file, config_file, insert = False):
 
 def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: list[str], resx: list[str], specs: list[str], clear: bool):
     log("creating config.h template from t3_config_generated.h")
-    template_file = GTRPAL_DIR["data/templates/t3_config.h"]
-    generated_template_file = GTRPAL_DIR["data/templates/t3_config_generated.h"]
-    build_cfg_file = GTRPAL_DIR["src/common/inc/t3_config_generated.h"]
+    template_file = TYOS_DIR["data/templates/t3_config.h"]
+    generated_template_file = TYOS_DIR["data/templates/t3_config_generated.h"]
+    build_cfg_file = TYOS_DIR["src/common/inc/t3_config_generated.h"]
     template_file.write(build_cfg_file.read_all())
     
     board = parse_board_code(board_code, port)
@@ -174,8 +174,8 @@ def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: l
         build_cfg_file.clear()
         build_cfg_file.write(generated_template_file.read_all())
 
-    port_dir = GTRPAL_DIR[f"src/ports/{port}"]
-    ext_out_file = GTRPAL_DIR["src/common/ext/t3/t3_config.h"]
+    port_dir = TYOS_DIR[f"src/ports/{port}"]
+    ext_out_file = TYOS_DIR["src/common/ext/t3/t3_config.h"]
     ext_out_file.write(generated_template_file.read_all())
 
     if modules and len(modules) > 0: 
@@ -185,7 +185,7 @@ def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: l
                 if mod.find("=") >= 0:
                     # module is standalone and passed as NAME=DIR
                     mod_name, mod_dir = mod.split("=")
-                    mod_config_file = GTRPAL_DIR[f"{mod_dir}/inc/t3/modules/{mod_name}/t3_config.h"]
+                    mod_config_file = TYOS_DIR[f"{mod_dir}/inc/t3/modules/{mod_name}/t3_config.h"]
                 else:
                     mod_path = path(mod)
                     if mod_path.exists:
@@ -193,7 +193,7 @@ def gen_build_config_out(modules: list[str], port: str, board_code: str, caps: l
                         mod_config_file = mod_path.find_file("t3_config.h", find_multi=False, recursive=True)
                     else:
                         # module is a built-in module relative to src/modules?
-                        mod_config_file = GTRPAL_DIR[f"src/modules/{mod}/inc/t3/modules/{mod}/t3_config.h"]
+                        mod_config_file = TYOS_DIR[f"src/modules/{mod}/inc/t3/modules/{mod}/t3_config.h"]
                 
                 if mod_config_file and mod_config_file.exists:
                     log(f"adding module t3_config.h from: {mod}")

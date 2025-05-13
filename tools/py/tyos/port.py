@@ -1,7 +1,7 @@
 from logging import fatal
 from typing import List, MutableMapping
-from gtrpal.__init__ import *
-from gtrpal.cmd import GtrpalCommand, run_cmd
+from tyos.__init__ import *
+from tyos.cmd import GtrpalCommand, run_cmd
 import click
 from click.testing import Result
 
@@ -52,7 +52,7 @@ def run_port_command(port, ctx: click.Context, required=False, cli_mode=True):
     #     if __port_cmds.contains(cmd_name):
     #         cmd = __port_cmds.get(cmd_name)
     #     else:
-    #         mod = __import__(f"gtrpal.{port}.{port}_{port}", None, None, ["get_port_cmd"])
+    #         mod = __import__(f"tyos.{port}.{port}_{port}", None, None, ["get_port_cmd"])
     #         cmd = mod.get_port_cmd(cmd_name)
     # except ImportError as ex:
     #     error(f"port command module not found: {cmd_name}")
@@ -69,7 +69,7 @@ def run_port_command(port, ctx: click.Context, required=False, cli_mode=True):
 
 
 def run_port_script(port, script_name, *args, required=False) -> Result | bool:
-    port_cmd_file = GTRPAL_PY_DIR[f"{port}/{port}_{script_name}.py"]
+    port_cmd_file = TYOS_PY_DIR[f"{port}/{port}_{script_name}.py"]
     if port_cmd_file.exists:
         log(f"running port script: {port_cmd_file.name}")
         # Popen(["python3", port_cfg_file.absolute], stdout=PIPE, stderr=STDOUT).wait()

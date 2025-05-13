@@ -1,6 +1,6 @@
-from gtrpal.__init__ import *
-from gtrpal.cmd import run_cmd
-from gtrpal.cmd import GtrpalCommand
+from tyos.__init__ import *
+from tyos.cmd import run_cmd
+from tyos.cmd import GtrpalCommand
 
 
 

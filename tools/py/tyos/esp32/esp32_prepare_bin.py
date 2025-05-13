@@ -1,7 +1,7 @@
 import re
-from gtrpal.esp32.__init__ import *
-from gtrpal.utils.ls import PathNode, path
-from gtrpal.utils.log import error, log
+from tyos.esp32.__init__ import *
+from tyos.utils.ls import PathNode, path
+from tyos.utils.log import error, log
 import os
 
 log("checking for ESP32 binaries...")

@@ -2,26 +2,26 @@
 
 clear
 
-source "$GTRPAL_DIR/tools/sh/__init__.sh"
+source "$TYOS_DIR/tools/sh/__init__.sh"
 
 
 if [[ -z "$COMM_PORT" ]]; then
-    log "COMM_PORT is not set, attempting to determine it from GTRPAL_PRESET"
-    if [[ -z "$GTRPAL_PRESET" ]]; then
-        error "ERROR: env var GTRPAL_PRESET is not set"
-    elif [[ "$GTRPAL_PRESET" == "t3" ]]; then
+    log "COMM_PORT is not set, attempting to determine it from TYOS_PRESET"
+    if [[ -z "$TYOS_PRESET" ]]; then
+        error "ERROR: env var TYOS_PRESET is not set"
+    elif [[ "$TYOS_PRESET" == "t3" ]]; then
         if [[ "$T3_PORT" == "esp32" ]]; then
             COMM_PORT=ttyACM1
         else
             COMM_PORT=ttyACM0
         fi
-    elif [[ "$GTRPAL_PRESET" == "argon" ]]; then
+    elif [[ "$TYOS_PRESET" == "argon" ]]; then
         COMM_PORT=serial0
-    elif [[ "$GTRPAL_PRESET" == "cinco" ]]; then
+    elif [[ "$TYOS_PRESET" == "cinco" ]]; then
         COMM_PORT=ttyACM0
         # COMM_PORT=ttyAMA0
     else
-        error "ERROR: unknown GTRPAL_PRESET: $GTRPAL_PRESET"
+        error "ERROR: unknown TYOS_PRESET: $TYOS_PRESET"
     fi
 fi
 

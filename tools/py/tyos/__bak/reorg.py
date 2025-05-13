@@ -18,7 +18,7 @@ src_dir = parse_arg("src")
 lib_name = parse_arg("lib")
 silent = True
 
-src_dir = "/home/tye/src/gtrpal_menu/t3/src/os"
+src_dir = "/home/tye/src/tyos_menu/t3/src/os"
 
 tools_dir = path(__file__).dir.parent
 print(f"CWD: {get_cwd()}")
