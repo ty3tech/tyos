@@ -119,6 +119,10 @@ code_t sys_scheduler_init(sys_scheduler_t *self, cpu_core_t *core) {
 }
 
 code_t sys_scheduler_update(sys_scheduler_t *self) {
+    if (self->core->procs.count == 0) {
+        return CODE_NO_CHANGE;
+    }
+    
     self->status = SYS_SCHEDULER_STATUS_SCHEDULING;
 
     if (self->before_update != NULL) {

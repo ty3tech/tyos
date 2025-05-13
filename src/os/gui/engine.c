@@ -136,4 +136,9 @@ code_t gui_scene_init(gui_scene_t *self, char *name, gui_color_theme_t *theme, g
     return CODE_SUCCESS;
 }
 
+bool gui_scene_is_active(gui_scene_t *self) {
+    return self->engine != NULL && self->engine->scene == self;
+}
+
+
 #endif

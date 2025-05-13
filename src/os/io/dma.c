@@ -318,7 +318,10 @@ float dma_ch_get_transfer_progress(dma_channel_t *self) {
     if (self->status == DMA_CH_STATUS_BUSY) {
         uint32_t remaining = hal_dma_ch_get_transfer_remaining(self);
 
-        if (remaining > 0) {
+        if (remaining > self->len) {
+            error(CODE_INVALID_STATE, "dma_ch%u reported more remaining bytes than total length: %d > %d", self->channel, remaining, self->len);
+            return 0.0f;
+        } else if (remaining > 0) {
             return 1.0f - ((float)(self->len - remaining) / (float)self->len);
         } else {
             return 1.0f;

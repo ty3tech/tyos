@@ -505,6 +505,28 @@ typedef int(*equality_comparer_t)(void *a, void *b);
 #define __ADD_FIELD10(_type) __ADD_FIELD9(_type) _type j;
 #define __ADD_FIELDS(_len, _type) __ADD_FIELD##_len(_type)
 
+// TODO: eliminate the tuple_value structs below and just use the primitive structs
+typedef union {
+    void *ptr;
+    char_t *str;
+    bool bit;
+    uint8_t u8;
+    int8_t i8;
+    int16_t i16;
+    uint16_t u16;
+    int32_t i32;
+    uint32_t u32;
+    int64_t i64;
+    uint64_t u64;
+    float f32;
+    double f64;
+} primitive_value_t;
+
+typedef union {
+    datatype_t datatype;
+    primitive_value_t value;
+} primitive_t;
+
 typedef union {
     void *ptr;
     char_t *str;

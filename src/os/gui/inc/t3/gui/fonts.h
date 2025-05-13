@@ -93,7 +93,10 @@ extern event_t on_default_font_changed;
 __decl_initializer__(fonts);
 
 font_family_t *font_family_find(font_family_id_t id);
+// returns the font with the exact given size, or NULL if not found
 font_t *font_family_get_size(font_family_t *font_family, font_size_t size);
+// returns the font with closest size to the given size
+// if the size is not found, and the font family can scale, it will scale the font
 font_t *font_family_find_size(font_family_t *font_family, font_size_t size);
 
 

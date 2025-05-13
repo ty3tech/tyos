@@ -11,6 +11,8 @@ typedef struct {
     drawing_surface_t *surface;
     color_t color;
     color_t *bg_color;
+    // bottom-right corner of the text, for measuring text size
+    pt2_t text_br;
 } mcu_font_state_t;
 
 
@@ -65,6 +67,13 @@ static void __mf_pixel_callback(int16_t x, int16_t y, uint8_t count, uint8_t alp
     } else {
         error(CODE_NULL_REF, "mcu_font: no surface");
     }
+
+    if (x > state->text_br.x) {
+        state->text_br.x = x;
+    }
+    if (y > state->text_br.y) {
+        state->text_br.y = y;
+    }
 }
 
 static uint8_t __mf_character_callback_t(int16_t x0, int16_t y0, mf_char character, void *s) {
@@ -105,6 +114,12 @@ code_t mcu_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
         .bg_color = bg_color,
     };
     mf_render_aligned(&mf->font, x, y, MF_ALIGN_LEFT, text, 0, __mf_character_callback_t, &state);
+
+    if (out_size != NULL) {
+        out_size->width = state.text_br.x - x;
+        out_size->height = state.text_br.y - y;
+    }
+    return CODE_SUCCESS;
 }
 
 size2_t mcu_font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 

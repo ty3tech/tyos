@@ -114,6 +114,9 @@ music_note_t *note_step(music_note_t *self, uint8_t n);
 music_note_t *note_octave_step(music_note_t *self, uint8_t n);
 float note_get_octave_curve(music_note_t *self);
 void note_print(music_note_t *note);
+// finds the closest note to the given frequency. if threshold is > 0, 
+// it will only return a note if the frequency is within the threshold of the note's frequency
+music_note_t *note_from_tone(music_meta_t *meta, freq_base_t freq, float threshold);
 
 //**** KEYS ****//
 #if OS_CAPS(CORE_RAND)

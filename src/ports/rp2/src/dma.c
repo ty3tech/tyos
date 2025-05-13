@@ -425,7 +425,7 @@ uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self) {
         return 0;
     }
     uint32_t trans_cnt = 0;
-    mem->cpy(&trans_cnt, (ptr_t)&dma_hw->ch[self->channel].al1_ctrl + 0x8, 4);
+    mem->cpy(&trans_cnt, (ptr_t)&dma_hw->ch[self->channel].al2_transfer_count, 4);
     return trans_cnt;
 }
 
