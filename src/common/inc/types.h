@@ -382,6 +382,22 @@ typedef enum {
 #define MSG_ON_FAILURE(msg, ...) if (FAILURE) return error(result, msg, __VA_ARGS__)
 
 
+// #if OS_CAPS(CORE_ATOMIC)
+typedef enum {
+    // no mutex/locking when logging
+    MUTEX_TYPE_NONE,
+    // use a singleton mutex that is shared by other components
+    MUTEX_TYPE_GLOBAL,
+    // create and retain a persistent mutex that is used every time
+    MUTEX_TYPE_LOCAL,
+    // try to use a transient atomic op each time if any are available
+    MUTEX_TYPE_TRANSIENT,
+    // use custom locking logic that is provided by the caller
+    MUTEX_TYPE_CUSTOM,
+} mutex_type_t;
+// #endif
+
+
 typedef enum {
     INITIALIZATION_STATUS_UNINITIALIZED = 0,
     INITIALIZATION_STATUS_INITIALIZING = 1,

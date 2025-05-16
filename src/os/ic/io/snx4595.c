@@ -47,9 +47,9 @@ static code_t __snx4595_write(snx4595_t *self, snx4595_interface_t *iface) {
             }
             iface->shift_bit_out(self, bit);
             iface->clock_pulse(self);
-    #ifdef SNx4_DEBUG_WRITE
-            debug("snx4595: %i:%i", (self->chain_len * SNx4595_PIN_COUNT) - i, bit);
-    #endif
+#if SNx4_DEBUG_WRITE
+            debug("snx4595: %i:%i", (self->chain_len * SNx4595_PIN_COUNT) - ic, bit);
+#endif
         }
     }
     iface->latch_bit(self);
@@ -439,7 +439,7 @@ code_t snx4595_pin_init(snx4595_t *self, io_pin_t *pin, pin_number_t pin_num, bo
     // if gpio is already set, we're initializing a gpio parented pin and the base has already been initialized
     if (pin->gpio == NULL) {
         // otherwise these are standalone pins and we need to initialize the gpio
-        snx4_pin_init(pin, pin_num, active_high);
+        snx4_pin_init(NULL, pin, pin_num, active_high);
         pin->dir.get = pin->dir.get == NULL ? __snx4595_pin_get_dir : pin->dir.get;
         pin->dir.set = pin->dir.set == NULL ? __snx4595_pin_set_dir : pin->dir.set;
 

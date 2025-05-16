@@ -1001,8 +1001,15 @@ void gui_interface_elements_init(gui_interface_elements_t *self) {
 }
 
 void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_color_theme_t *theme) {
-    gui_scene_retained_init(&self->base, &gui_interface_elements_inst.base, name, theme, __gui_scene_enter, __gui_scene_exit, 
-        __gui_scene_update, __gui_scene_draw, __gui_scene_dispose);
+    gui_scene_config_t base_config = GUI_SCENE_CONFIG();
+    base_config.theme = theme;
+    base_config.on_scene_enter = __gui_scene_enter;
+    base_config.on_scene_exit = __gui_scene_exit;
+    base_config.on_scene_update = __gui_scene_update;
+    base_config.on_scene_draw = __gui_scene_draw;
+    base_config.on_scene_dispose = __gui_scene_dispose;
+
+    gui_scene_retained_init(&self->base, &gui_interface_elements_inst.base, name, &base_config);
     self->base.impl = self;
     self->active_element = NULL;
 

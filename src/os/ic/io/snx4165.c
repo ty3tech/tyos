@@ -99,13 +99,76 @@ static code_t __snx4165_serial_read(snx4165_t *self, void *out_data, snx4_chain_
     return __snx4165_arrange_output(self, out_data, len);
 }
 
+
+static code_t __snx4165_gpio_load_pins(snx4165_t *self) {
+    snx4165_gpio_interface_t *iface = (snx4165_gpio_interface_t*)self->interface.gpio;
+
+    iface->clk->value.set(iface->clk, true);
+    // data is loaded into each input pin on sh_ld falling edge
+    if (iface->clk_inh != NULL) {
+        iface->clk_inh->value.set(iface->clk_inh, true);
+        // io_pin_set_active(iface->clk_inh, true);
+    }
+
+    // io_pin_set_active(iface->clk, false);
+    iface->sh_ld->value.set(iface->sh_ld, false);
+    iface->sh_ld->value.set(iface->sh_ld, true);
+    // io_pin_set_active(iface->sh_ld, true);
+    // sleep_us(1);
+    // io_pin_set_active(iface->sh_ld, false);
+    // sleep_us(1);
+    return CODE_SUCCESS;
+}
+
+static code_t __snx4165_gpio_shift_pins(snx4165_t *self) {
+    snx4165_gpio_interface_t *iface = (snx4165_gpio_interface_t*)self->interface.gpio;
+
+    if (iface->clk_inh != NULL) {
+        iface->clk_inh->value.set(iface->clk_inh, false);
+        // io_pin_set_active(iface->clk_inh, false);
+        // sleep_us(1);
+    }
+
+    // io_pin_set_active(iface->clk, true);
+    // sleep_us(1);
+    // io_pin_set_active(iface->clk, false);
+
+    
+    return CODE_SUCCESS;
+}
+
+static bool __snx4165_gpio_read_bit(snx4165_t *self) {
+    snx4165_gpio_interface_t *iface = (snx4165_gpio_interface_t*)self->interface.gpio;
+
+    static bool b;
+    iface->clk->value.set(iface->clk, true);
+    // io_pin_set_active(iface->clk, true);
+    // sleep_us(1);
+    b = iface->qh->value.get(iface->qh);
+    iface->clk->value.set(iface->clk, false);
+    // io_pin_set_active(iface->clk, false); 
+    // sleep_us(1);
+
+    return b;
+}
+
 static code_t __snx4165_custom_read(snx4165_t *self, snx4165_interface_t *iface, void *out_data, snx4_chain_len_t len) {
     iface->load_pins(self);
     iface->shift_pins(self);
+    bool bit;
     for (int i = 0; i < len; i++) {
         ((byte_t*)out_data)[i] = 0;
         for (int j = 0; j < SNx4_PIN_CNT; j++) {
-            ((byte_t*)out_data)[i] |= iface->read_bit(self) << j;
+            bit = iface->read_bit(self);
+            // if invert_output is true, we need to invert the bit read
+            if (self->invert_output) {
+                bit = !bit;
+            }
+            ((byte_t*)out_data)[i] |= bit << j;
+#if SNx4_DEBUG_READ
+    debug("snx4165: %i:%i", (i * SNx4165_PIN_COUNT) + j, bit);
+    // debug("snx4165: %i:%i", (l * SNx4_PIN_CNT) + i, b);
+#endif
         }
     }
     return __snx4165_arrange_output(self, out_data, len);
@@ -244,44 +307,10 @@ byte_t snx4165_read_byte(snx4165_t *self) {
 
 
 
-static code_t __snx4165_gpio_load_pins(snx4165_t *self) {
-    snx4165_gpio_interface_t *iface = (snx4165_gpio_interface_t*)self->interface.gpio;
-
-    // data is loaded into each input pin on sh_ld falling edge
-    if (iface->clk_inh != NULL) {
-        io_pin_set_active(iface->clk_inh, true);
-    }
-
-    io_pin_set_active(iface->clk, false);
-    io_pin_set_active(iface->sh_ld, true);
-    io_pin_set_active(iface->sh_ld, false);
-    return CODE_SUCCESS;
-}
-
-static code_t __snx4165_gpio_shift_pins(snx4165_t *self) {
-    snx4165_gpio_interface_t *iface = (snx4165_gpio_interface_t*)self->interface.gpio;
-
-    io_pin_set_active(iface->clk, true);
-    io_pin_set_active(iface->clk, false);
-
-    if (iface->clk_inh != NULL) {
-        io_pin_set_active(iface->clk_inh, false);
-    }
-    return CODE_SUCCESS;
-}
-
-static bool __snx4165_gpio_read_bit(snx4165_t *self) {
-    snx4165_gpio_interface_t *iface = (snx4165_gpio_interface_t*)self->interface.gpio;
-
-    static bool b;
-    io_pin_set_active(iface->clk, true);
-    b = io_pin_get_active(iface->qh);
-    io_pin_set_active(iface->clk, false); 
-    return b;
-}
-
+// TODO: there is no reason to provide ser pin, it must be wired to the QH of another snx4165
+// and the clk_inh pin is supposedly optional, so we can just use clk for the clocking and save a pin
 code_t snx4165_gpio_interface_init(snx4165_gpio_interface_t *self, snx4165_interfaces_t *interfaces,
-    io_pin_t *clk, io_pin_t *sh_ld, io_pin_t *qh, io_pin_t *clk_inh, io_pin_t *ser) {
+    io_pin_t *clk, io_pin_t *sh_ld, io_pin_t *qh, io_pin_t *clk_inh) {
     validate(interfaces != NULL);
     validate(self != NULL);
     validate(clk != NULL);
@@ -290,7 +319,6 @@ code_t snx4165_gpio_interface_init(snx4165_gpio_interface_t *self, snx4165_inter
 
     self->clk = clk;
     self->clk_inh = clk_inh;
-    self->ser = ser;
     self->sh_ld = sh_ld;
     self->qh = qh;
     self->base.impl = self;
@@ -298,7 +326,7 @@ code_t snx4165_gpio_interface_init(snx4165_gpio_interface_t *self, snx4165_inter
     self->base.shift_pins = &__snx4165_gpio_shift_pins;
     self->base.read_bit = &__snx4165_gpio_read_bit;
 
-    io_pin_config_out(self->clk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    io_pin_config_out(self->clk, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
     io_pin_config_out(self->sh_ld, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
     
     // qh can be one of two pins, one that inverts the bits or one that doesn't
@@ -307,11 +335,6 @@ code_t snx4165_gpio_interface_init(snx4165_gpio_interface_t *self, snx4165_inter
     if (self->clk_inh != NULL) {
         // if clk_inh is not provided, then clk is always active and we need to ensure it is set properly during the loading process?
         io_pin_config_out(self->clk_inh, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, true);
-    }
-
-    if (self->ser != NULL) {
-        // if clk_inh is not provided, it should either be pulled low or configured from a parent snx4165?
-        io_pin_config_out(self->ser, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, true, false);
     }
 
     interfaces->gpio = self;
@@ -362,7 +385,7 @@ code_t snx4165_pin_init(snx4165_t *self, io_pin_t *pin, pin_number_t pin_num, bo
     // if gpio is already set, we're initializing a gpio parented pin and the base has already been initialized
     if (pin->gpio == NULL) {
         // otherwise these are standalone pins and we need to initialize the gpio
-        snx4_pin_init(pin, pin_num, active_high);
+        snx4_pin_init(NULL, pin, pin_num, active_high);
         pin->dir.get = pin->dir.get == NULL ? __snx4165_pin_get_dir : pin->dir.get;
         pin->dir.set = pin->dir.set == NULL ? __snx4165_pin_set_dir : pin->dir.set;
 

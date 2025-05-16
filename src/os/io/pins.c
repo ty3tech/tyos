@@ -1,6 +1,7 @@
 #include "t3/io/pins.h"
 #include "t3/core/log.h"
 #include "t3/hal/claims.h"
+#include "t3/hal/board.h"
 
 // TODO: rename to gpio.h?
 
@@ -43,20 +44,85 @@ static bool __pin_is_disposed(pin_number_t pin) {
 
 
 //**** IO PIN ****//
+static bool __verify_caps_functions(io_pin_t *self, gpio_caps_t caps) {
+    if (has_flags(caps, GPIO_CAPS_INPUT) && self->value.get == NULL) {
+        error(CODE_INVALID_STATE, "pin%i has GPIO_CAPS_INPUT but no value.get", self->pin_num);
+        return false;
+    }
+    if (has_flags(caps, GPIO_CAPS_OUTPUT) && self->value.set == NULL) {
+        error(CODE_INVALID_STATE, "pin%i has GPIO_CAPS_OUTPUT but no value.set", self->pin_num);
+        return false;
+    }
+    if (has_flags(caps, GPIO_CAPS_PULL_UP_DOWN) && (self->pull.get == NULL || self->pull.set == NULL)) {
+        error(CODE_INVALID_STATE, "pin%i has GPIO_CAPS_PULL_UP_DOWN but no pull.get/set", self->pin_num);
+        return false;
+    }
+    if (has_flags(caps, GPIO_CAPS_DRIVE) && (self->drive.get == NULL || self->drive.set == NULL)) {
+        error(CODE_INVALID_STATE, "pin%i has GPIO_CAPS_DRIVE but no drive.get/set", self->pin_num);
+        return false;
+    }
+    if (has_flags(caps, GPIO_CAPS_FUNC) && (self->func.get == NULL || self->func.set == NULL)) {
+        error(CODE_INVALID_STATE, "pin%i has GPIO_CAPS_FUNC but no func.get/set", self->pin_num);
+        return false;
+    }
+
+    return true;
+}
+
+bool io_pin_has_any_caps(io_pin_t *self, gpio_caps_t caps) {
+    if (!has_any_flags(self->caps, caps)) {
+        return false;
+    }
+    
+    return __verify_caps_functions(self, caps);
+}
+
+bool io_pin_has_all_caps(io_pin_t *self, gpio_caps_t caps) {
+    if (!has_all_flags(self->caps, caps)) {
+        return false;
+    }
+    
+    return __verify_caps_functions(self, caps);
+}
+
 // TODO: should this be split into 2 functions? configure_in and configure_out?
 io_pin_t *io_pin_config_in(io_pin_t *self, io_pin_function_t function, io_pull_t pull, bool active_high) {
-    self->func.set(self, function);
-    self->dir.set(self, IO_DIR_IN);
-    self->pull.set(self, pull);
+    if (!io_pin_has_all_caps(self, GPIO_CAPS_INPUT)) {
+        error(CODE_INVALID_STATE, "pin%i does not support GPIO_CAPS_INPUT", self->pin_num);
+        return NULL;
+    }
+    
+    if (io_pin_has_all_caps(self, GPIO_CAPS_FUNC)) {
+        self->func.set(self, function);
+    }
+    if (io_pin_has_all_caps(self, GPIO_CAPS_INPUT_OUTPUT)) {
+        self->dir.set(self, IO_DIR_IN);
+    }
+    if ((pull == IO_PULL_UP && io_pin_has_all_caps(self, GPIO_CAPS_PULL_UP)) ||
+        (pull == IO_PULL_DOWN && io_pin_has_all_caps(self, GPIO_CAPS_PULL_DOWN)) ||
+        (pull == IO_PULL_FLOAT && io_pin_has_all_caps(self, GPIO_CAPS_PULL_FLOAT))) {
+        self->pull.set(self, pull);
+    }
     self->active_high = active_high;
     return self;
 }
 
 // TODO: should be init_value or init_active?
 io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive_t drive, bool active_high, bool init_value) {
-    self->func.set(self, function);
-    self->dir.set(self, IO_DIR_OUT);
-    self->drive.set(self, drive);
+    if (!io_pin_has_all_caps(self, GPIO_CAPS_OUTPUT)) {
+        error(CODE_INVALID_STATE, "pin%i does not support GPIO_CAPS_OUTPUT", self->pin_num);
+        return NULL;
+    }
+    
+    if (io_pin_has_all_caps(self, GPIO_CAPS_FUNC)) {
+        self->func.set(self, function);
+    }
+    if (io_pin_has_all_caps(self, GPIO_CAPS_INPUT_OUTPUT)) {
+        self->dir.set(self, IO_DIR_OUT);
+    }
+    if (io_pin_has_all_caps(self, GPIO_CAPS_DRIVE)) {
+        self->drive.set(self, drive);
+    }
     self->active_high = active_high;
     self->value.set(self, init_value);
     return self;
@@ -66,9 +132,18 @@ code_t io_pin_reset(io_pin_t *self) {
     if (hw_claims_is_claimed(&self->gpio->claims, self->pin_num)) {
         return error(CODE_ALREADY_CLAIMED, "pin %i is claimed, you must first release the claim before resetting it");
     }
-    self->func.set(self, IO_PIN_FUNC_DEFAULT);
-    self->dir.set(self, IO_DIR_NONE);
-    self->drive.set(self, IO_DRIVE_DEFAULT);
+    if (io_pin_has_all_caps(self, GPIO_CAPS_FUNC)) {
+        self->func.set(self, IO_PIN_FUNC_DEFAULT);
+    }
+    if (io_pin_has_any_caps(self, GPIO_CAPS_PULL_UP | GPIO_CAPS_PULL_DOWN | GPIO_CAPS_PULL_FLOAT)) {
+        self->pull.set(self, IO_PULL_NONE);
+    }
+    if (io_pin_has_all_caps(self, GPIO_CAPS_INPUT_OUTPUT)) {
+        self->dir.set(self, IO_DIR_NONE);
+    }
+    if (io_pin_has_all_caps(self, GPIO_CAPS_DRIVE)) {
+        self->drive.set(self, IO_DRIVE_DEFAULT);
+    }
     self->active_high = false;
     return CODE_SUCCESS;
 }
@@ -104,6 +179,14 @@ void io_pin_set_active(io_pin_t *self, bool value) {
     self->value.set(self, value == self->active_high);
 }
 
+WEAK gpio_caps_t hal_io_get_pin_caps(pin_nums_t *pin_nums) {
+    if (hal_io_pin_reserved(pin_nums)) {
+        return GPIO_CAPS_NONE;
+    } else {
+        return GPIO_CAPS_ALL;
+    }
+}
+
 void io_pin_dispose(io_pin_t *self) {
     // TODO: should we allow board pins to be disposed?
     if (self != NULL && !__pin_is_disposed(self->pin_num)) {
@@ -117,30 +200,98 @@ void io_pin_dispose(io_pin_t *self) {
     }
 }
 
-code_t io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins) {
+code_t io_pin_init(io_pin_t *self, pin_nums_t *pins, io_pin_config_t *config) {
     validate(pins != NULL);
 
+    if (config == NULL) {
+        config = &IO_PIN_CONFIG();
+    }
+
     self->pin_nums = *pins;
+    // TODO: remove and use pin_nums instead
     self->pin_num = pin_nums_get_pin(pins, PIN_NUM_SCHEME_GPIO);
     
-    self->active_high = false;
-    self->last_value = false;
-    self->gpio = gpio;
+    self->caps = config->caps;
+    self->active_high = config->active_high;
+    self->last_value = !self->active_high;
+    self->gpio = config->gpio;
     // PROPS
-    self->pull.get = hal_io_pin_get_pull;
-    self->pull.set = hal_io_pin_set_pull;
-    self->func.get = hal_io_pin_get_func;
-    self->func.set = hal_io_pin_set_func;
-    self->dir.get = hal_io_pin_get_dir;
-    self->dir.set = hal_io_pin_set_dir;
-    self->is_active.get = io_pin_get_active;
-    self->is_active.set = io_pin_set_active;
-    self->value.get = io_pin_get_value;
-    self->value.set = io_pin_set_value;
-    self->drive.get = hal_io_pin_get_drive;
-    self->drive.set = hal_io_pin_set_drive;
-    // DELEGATES
-    self->dispose = &io_pin_dispose;
+    self->pull.get = config->get_pull;
+    self->pull.set = config->set_pull;
+    self->func.get = config->get_func;
+    self->func.set = config->set_func;
+    self->dir.get = config->get_dir;
+    self->dir.set = config->set_dir;
+    self->is_active.get = config->get_is_active;
+    self->is_active.set = config->set_is_active;
+    self->value.get = config->get_value;
+    self->value.set = config->set_value;
+    self->drive.get = config->get_drive;
+    self->drive.set = config->set_drive;
+    self->dispose = config->dispose;
+
+    if (self->dispose == NULL) {
+        self->dispose = io_pin_dispose;
+    }
+
+    if (self->caps == GPIO_CAPS_NONE) {
+        // dynamically determine caps based on configured functions
+        if (self->value.get != NULL) {
+            self->caps |= GPIO_CAPS_INPUT;
+        }
+        if (self->value.set != NULL) {
+            self->caps |= GPIO_CAPS_OUTPUT;
+        }
+        if (self->pull.get != NULL || self->pull.set != NULL) {
+            self->caps |= GPIO_CAPS_PULL_UP_DOWN;
+        } else {
+            self->caps |= GPIO_CAPS_PULL_FLOAT;
+        }
+        if (self->func.get != NULL || self->func.set != NULL) {
+            self->caps |= GPIO_CAPS_FUNC;
+        }
+        if (self->drive.get != NULL || self->drive.set != NULL) {
+            self->caps |= GPIO_CAPS_DRIVE;
+        }
+    } else {
+        // dynamically determine functions based on caps
+        if (self->value.get == NULL && has_flags(self->caps, GPIO_CAPS_INPUT)) {
+            self->value.get = &io_pin_get_value;
+        }
+        if (self->value.set == NULL && has_flags(self->caps, GPIO_CAPS_OUTPUT)) {
+            self->value.set = &io_pin_set_value;
+        }
+        if (self->is_active.get == NULL && has_flags(self->caps, GPIO_CAPS_INPUT)) {
+            self->is_active.get = &io_pin_get_active;
+        }
+        if (self->is_active.set == NULL && has_flags(self->caps, GPIO_CAPS_OUTPUT)) {
+            self->is_active.set = &io_pin_set_active;
+        }
+        if (self->dir.get == NULL && has_all_flags(self->caps, GPIO_CAPS_INPUT_OUTPUT)) {
+            self->dir.get = &hal_io_pin_get_dir;
+        }
+        if (self->dir.set == NULL && has_all_flags(self->caps, GPIO_CAPS_INPUT_OUTPUT)) {
+            self->dir.set = &hal_io_pin_set_dir;
+        }
+        if (self->pull.get == NULL && has_any_flags(self->caps, GPIO_CAPS_PULL_UP_DOWN)) {
+            self->pull.get = &hal_io_pin_get_pull;
+        }
+        if (self->pull.set == NULL && has_any_flags(self->caps, GPIO_CAPS_PULL_UP_DOWN)) {
+            self->pull.set = &hal_io_pin_set_pull;
+        }
+        if (self->func.get == NULL && has_any_flags(self->caps, GPIO_CAPS_FUNC)) {
+            self->func.get = &hal_io_pin_get_func;
+        }
+        if (self->func.set == NULL && has_any_flags(self->caps, GPIO_CAPS_FUNC)) {
+            self->func.set = &hal_io_pin_set_func;
+        }
+        if (self->drive.get == NULL && has_any_flags(self->caps, GPIO_CAPS_DRIVE)) {
+            self->drive.get = &hal_io_pin_get_drive;
+        }
+        if (self->drive.set == NULL && has_any_flags(self->caps, GPIO_CAPS_DRIVE)) {
+            self->drive.set = &hal_io_pin_set_drive;
+        }
+    }
 
     return CODE_SUCCESS;
 }
@@ -230,6 +381,8 @@ code_t io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins)
     self->drive.set = __io_pin_reserved_set_drive;
     // DELEGATES
     self->dispose = &__io_pin_reserved_dispose;
+
+    return CODE_SUCCESS;
 }
 
 bool io_pin_is_reserved(pin_number_t pin_num, pin_num_scheme_t scheme) {

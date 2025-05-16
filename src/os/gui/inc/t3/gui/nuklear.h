@@ -45,13 +45,28 @@ typedef struct __nuklear_scene {
     nuklear_scene_fn handle_input;
 } nuklear_scene_t;
 
+typedef struct {
+    gui_color_theme_t *theme;
+    nuklear_scene_fn draw_handler;
+    nuklear_scene_fn update_handler;
+    nuklear_scene_fn scene_enter_handler;
+    nuklear_scene_fn scene_exit_handler;
+    nuklear_scene_fn scene_dispose_handler;
+} nuklear_scene_config_t;
+#define NUKLEAR_SCENE_CONFIG_DEFAULT \
+    .theme = NULL, \
+    .draw_handler = NULL, \
+    .update_handler = NULL, \
+    .scene_enter_handler = NULL, \
+    .scene_exit_handler = NULL, \
+    .scene_dispose_handler = NULL
+#define NUKLEAR_SCENE_CONFIG(...) CONFIG(nuklear_scene_config_t, NUKLEAR_SCENE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
 code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_input_fn handle_input);
 code_t nuklear_set_canvas(nuklear_interface_t *interface, canvas_t *canvas);
 code_t nuklear_draw(struct nk_context *ctx, canvas_t *canvas);
 
-code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, 
-gui_color_theme_t *theme, nuklear_scene_fn draw_handler, nuklear_scene_fn update_handler, 
-nuklear_scene_fn scene_enter_handler, nuklear_scene_fn scene_exit_handler, nuklear_scene_fn scene_dispose_handler);
+code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, nuklear_scene_config_t *config);
 
 struct nk_color color_channels_to_nk(color_channels_t *channels);
 struct nk_color color_to_nk(color_t color, color_mode_t color_mode);

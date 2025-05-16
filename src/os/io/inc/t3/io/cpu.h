@@ -21,6 +21,8 @@ inst_num_t cpu_get_id();
 inst_num_t cpu_get_core_num();
 code_t cpu_core_init(cpu_core_t *core, cpu_t *cpu, inst_num_t core_num);
 code_t cpu_core_run(cpu_core_t *core, code_t(*main)(void *args), void *args);
+#if OS_CAPS(SYS_PROC)
 code_t cpu_core_add_proc(cpu_core_t *core, proc_t *proc);
 code_t cpu_core_remove_proc(cpu_core_t *core, proc_t *proc);
+#endif
 // clk_t *cpu_get_clk(cpu_core_t *cpu);

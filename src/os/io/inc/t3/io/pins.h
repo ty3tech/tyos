@@ -7,9 +7,11 @@
 
 #if OS_CAPS(IO_GPIO)
 
+typedef struct __led led_t;
+
 typedef struct __led {
     io_pin_t *pin;
-    prop(bool, __led, is_active);
+    prop(bool, led_t, is_active);
 } led_t;
 
 typedef struct {
@@ -37,8 +39,9 @@ bool pin_nums_equals(pin_nums_t *self, inst_num_t pin_num, pin_num_scheme_t sche
 
 //**** IO PIN ****//
 io_pin_t *io_pin_create(void *parent, pin_number_t pin_num, bool active_high);
-code_t io_pin_init(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins);
+code_t io_pin_init(io_pin_t *self, pin_nums_t *pins, io_pin_config_t *config);
 code_t io_pin_reset(io_pin_t *self);
+bool io_pin_has_caps(io_pin_t *self, gpio_caps_t caps);
 code_t io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins);
 bool io_pin_is_reserved(pin_number_t pin_num, pin_num_scheme_t scheme);
 // void io_pin_set_value(io_pin_t *self, bool value);

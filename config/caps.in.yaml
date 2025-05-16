@@ -219,6 +219,9 @@ os:
             - OS_GUI_FONTS
         - IMAGING:
             - OS_GUI_DRAWING
+        - INPUT:
+            - OS_GUI_CORE
+            - OS_CORE_EVENTS
         - MCU_FONTS:
             - OS_GUI_FONTS
         - MENU
@@ -275,6 +278,11 @@ os:
             - OS_CORE_LINKLIST
         - PROC:
             - HAL_MULTICORE
+        - SCHEDULER:
+            - HAL_MULTICORE
+            - OS_CORE_EVENTS
+            - OS_CORE_TIME
+            - OS_SYS_PROC
         - THREAD:
             - OS_IO_IRQ
     shared:

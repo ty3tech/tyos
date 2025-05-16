@@ -80,7 +80,7 @@ code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, io_pin_t *pi
 #endif
 
     for (int i = 0; i < pin_cnt; i++) {
-        snx4_pin_init(&snx4->gpio.pins[i], i, false);
+        snx4_pin_init(snx4, &snx4->gpio.pins[i], i, false);
         snx4->gpio.pins[i].gpio = &snx4->gpio;
 #if OS_CAPS(IC_SNx4165)
         if (snx4->snx4165 != NULL && i < snx4->snx4165->chain_len * SNx4_PIN_CNT) {
@@ -220,26 +220,68 @@ static void __snx4_pin_set_drive(io_pin_t *pin, io_drive_t drive) {
     error(CODE_INVALID_ACTION, "snx4165 pin %i is read only", pin->pin_num);
 }
 
-code_t snx4_pin_init(io_pin_t *pin, pin_number_t pin_num, bool active_high) {
-    pin->pin_nums.board = pin_num;
-    pin->pin_nums.chip = pin_num;
-    pin->pin_nums.gpio = pin_num;
-    pin->gpio = NULL;
-    pin->pin_num = pin_num;
-    pin->active_high = active_high;
-    // PROPS
-    pin->value.get = NULL;
-    pin->value.set = NULL;
-    pin->dir.get = __snx4_pin_get_dir;
-    pin->dir.set = __snx4_pin_set_dir;
-    pin->func.get = __snx4_pin_get_func;
-    pin->func.set = __snx4_pin_set_func;
-    pin->pull.get = __snx4_pin_get_pull;
-    pin->pull.set = __snx4_pin_set_pull;
-    pin->drive.get = __snx4_pin_get_drive;
-    pin->drive.set = __snx4_pin_set_drive;
-    pin->is_active.get = io_pin_get_active;
-    pin->is_active.set = io_pin_set_active;
+static void __snx4_pin_dispose(io_pin_t *pin) {
+    if (pin == NULL) return;
+
+    if (pin->gpio == NULL || pin->gpio->parent == NULL) {
+        error(CODE_NULL_REF, "pin->gpio is NULL");
+        return;
+    }
+
+    // TODO: any cleanup needed for snx4_gpio_t?
+    // or do we only dispose when the snx4_gpio_t is disposed?
+}
+
+code_t snx4_pin_init(snx4_gpio_t *snx4, io_pin_t *pin, pin_number_t pin_num, bool active_high) {
+    io_pin_config_t cfg = IO_PIN_CONFIG(
+        .gpio = snx4 != NULL ? &snx4->gpio : NULL,
+        .active_high = active_high,
+        .get_dir = __snx4_pin_get_dir,
+        .set_dir = __snx4_pin_set_dir,
+        .get_func = __snx4_pin_get_func,
+        .set_func = __snx4_pin_set_func,
+        .get_pull = __snx4_pin_get_pull,
+        .set_pull = __snx4_pin_set_pull,
+        .get_drive = __snx4_pin_get_drive,
+        .set_drive = __snx4_pin_set_drive,
+        .dispose = __snx4_pin_dispose,
+    );
+
+    if (snx4->snx4165 != NULL) {
+        cfg.caps |= GPIO_CAPS_INPUT;
+    }
+
+    if (snx4->snx4595 != NULL) {
+        cfg.caps |= GPIO_CAPS_OUTPUT;
+    }
+
+    pin_nums_t pin_nums = {
+        .board = pin_num,
+        .chip = pin_num,
+        .gpio = pin_num,
+    };
+
+    try_fail(io_pin_init(pin, &pin_nums, &cfg));
+
+    // pin->pin_nums.board = pin_num;
+    // pin->pin_nums.chip = pin_num;
+    // pin->pin_nums.gpio = pin_num;
+    // pin->gpio = NULL;
+    // pin->pin_num = pin_num;
+    // pin->active_high = active_high;
+    // // PROPS
+    // pin->value.get = NULL;
+    // pin->value.set = NULL;
+    // pin->dir.get = __snx4_pin_get_dir;
+    // pin->dir.set = __snx4_pin_set_dir;
+    // pin->func.get = __snx4_pin_get_func;
+    // pin->func.set = __snx4_pin_set_func;
+    // pin->pull.get = __snx4_pin_get_pull;
+    // pin->pull.set = __snx4_pin_set_pull;
+    // pin->drive.get = __snx4_pin_get_drive;
+    // pin->drive.set = __snx4_pin_set_drive;
+    // pin->is_active.get = io_pin_get_active;
+    // pin->is_active.set = io_pin_set_active;
     
     return CODE_SUCCESS;
 }

@@ -9,6 +9,7 @@
 
 
 
+#if OS_CAPS(SYS_SCHEDULER)
 
 #define GET_CURRENT_CORE_ID() ((hal_cpu_get_id()) * BOARD_CPU_CORE_COUNT + hal_cpu_get_core_num())
 
@@ -147,9 +148,6 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
         }
 #endif
         __scheduler_begin_frame(self);
-#if CFG_SYS_SYSCOMM_ENABLED
-        syscomm_update(&sys.comm);
-#endif  
 
         if (self->core->procs.count > 0) {
             iterator_t itr;
@@ -246,3 +244,4 @@ code_t sys_scheduler_stop_wait(sys_scheduler_t *self) {
     return __sys_scheduler_stop(self, true);
 }
 
+#endif

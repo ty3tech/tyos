@@ -67,8 +67,6 @@ void os_switch_context(inst_num_t core_num);
 // void os_begin_frame();
 // void os_end_frame();
 
-code_t os_register_proc(proc_t *proc);
-
 code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_handler_t dispose_callback);
 
 // id32_t os_reg_timed_func(ticks_t target_ticks, ticks_t repeat, void (*func)(void *state), void *state);

@@ -58,7 +58,7 @@ static const char LOG_TAG_NONE[] = "";
 
 #if OS_CAPS(CORE_ATOMIC)
 static atomic_op_t __global_log_mutex;
-#define GLOBAL_LOG_MUTEX_TIMEOUT 1000
+#define GLOBAL_MUTEX_TYPE_TIMEOUT 1000
 #endif
 
 static pool_t __log_entry_pool;
@@ -79,7 +79,7 @@ static queue_t __def_log_queue;
 #endif
 
 #if OS_CAPS(CORE_ATOMIC)
-#define LOG_CONFIG_MUTEX_ARGS , .mutex_type = LOG_MUTEX_GLOBAL, 
+#define LOG_CONFIG_MUTEX_ARGS , .mutex_type = MUTEX_TYPE_GLOBAL, 
 #else
 #define LOG_CONFIG_MUTEX_ARGS
 #endif
@@ -452,10 +452,11 @@ static void __init_logging(void *args) {
     __def_log.base.buf = __def_log_blob.ibuf;
 #endif
 
-    if (def_config.mutex_type == LOG_MUTEX_GLOBAL) {
+#if OS_CAPS(CORE_ATOMIC)
+    if (def_config.mutex_type == MUTEX_TYPE_GLOBAL) {
         atomic_op_init(&__global_log_mutex);
     }
-
+#endif
     
     // __def_log.base.base.base.write = log_write;
     // __def_log.base.base.base.writev = log_writev;
@@ -615,7 +616,7 @@ static code_t __log_stream_write_end(ilog_writer_t *log, log_config_t *config, s
 #if CAPS(CORE, ATOMIC)
         atomic_op_t *op = NULL;
         // TODO: other mutex types? persistent/global?
-        if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+        if (config->mutex_type == MUTEX_TYPE_TRANSIENT) {
             op = atomic_transient_begin();
         }
 #endif
@@ -628,7 +629,7 @@ static code_t __log_stream_write_end(ilog_writer_t *log, log_config_t *config, s
         }
 #if CAPS(CORE, ATOMIC)
         if (op != NULL) {
-            if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+            if (config->mutex_type == MUTEX_TYPE_TRANSIENT) {
                 atomic_transient_end(op);
             }
         }
@@ -700,11 +701,11 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
 
 #if CAPS(CORE, ATOMIC)
     // TODO: implement other LOG_MUTEX options?
-    if (config->mutex_type == LOG_MUTEX_TRANSIENT) {
+    if (config->mutex_type == MUTEX_TYPE_TRANSIENT) {
         op = atomic_transient_begin();
-    } else if (config->mutex_type == LOG_MUTEX_GLOBAL) {
+    } else if (config->mutex_type == MUTEX_TYPE_GLOBAL) {
         if (unlikely(__global_log_mutex.impl == NULL)) {
-            if_not_try(atomic_op_begin_timeout(&__global_log_mutex, GLOBAL_LOG_MUTEX_TIMEOUT)) {
+            if_not_try(atomic_op_begin_timeout(&__global_log_mutex, GLOBAL_MUTEX_TYPE_TIMEOUT)) {
                 log->result = CODE_RESOURCE_UNAVAILABLE;
                 log->status = LOG_WRITER_STATUS_ERROR;
                 goto cleanup;

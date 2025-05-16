@@ -128,6 +128,14 @@ io_pin_function_t __convert_gpio_function(gpio_function_t gpio_fx) {
     }
 }
 
+gpio_caps_t hal_io_get_pin_caps(pin_nums_t *pin_nums) {
+    if (!hal_io_pin_reserved(pin_nums)) {
+        return GPIO_CAPS_ALL;
+    } else {
+        return GPIO_CAPS_NONE;
+    }
+}
+
 code_t hal_io_get_pin_nums(pin_nums_t *pin_nums, inst_num_t pin, pin_num_scheme_t scheme) {
     // TODO: verify this is the same for rp2350
     if (scheme == PIN_NUM_SCHEME_BOARD) {

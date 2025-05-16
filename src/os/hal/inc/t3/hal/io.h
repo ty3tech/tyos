@@ -4,8 +4,8 @@
 #include "t3/hal/claims.h"
 
 
-struct __gpio_ctrl;
-struct __io_pin;
+typedef struct __gpio_ctrl gpio_ctrl_t;
+typedef struct __io_pin io_pin_t;
 
 
 
@@ -127,6 +127,19 @@ typedef struct __gpio_ctrl {
     struct __board *board;
 } gpio_ctrl_t;
 
+typedef enum {
+    GPIO_CAPS_NONE = 0,
+    GPIO_CAPS_INPUT = 0x1u,
+    GPIO_CAPS_OUTPUT = 0x2u,
+    GPIO_CAPS_PULL_UP = 0x4u,
+    GPIO_CAPS_PULL_DOWN = 0x8u,
+    GPIO_CAPS_PULL_FLOAT = 0x10u,
+    GPIO_CAPS_DRIVE = 0x20u,
+    GPIO_CAPS_FUNC = 0x40u,
+    GPIO_CAPS_INPUT_OUTPUT = (GPIO_CAPS_INPUT | GPIO_CAPS_OUTPUT),
+    GPIO_CAPS_PULL_UP_DOWN = (GPIO_CAPS_PULL_UP | GPIO_CAPS_PULL_DOWN),
+    GPIO_CAPS_ALL = (GPIO_CAPS_INPUT | GPIO_CAPS_OUTPUT | GPIO_CAPS_PULL_UP | GPIO_CAPS_PULL_DOWN | GPIO_CAPS_PULL_FLOAT | GPIO_CAPS_DRIVE | GPIO_CAPS_FUNC),
+} gpio_caps_t;
 
 typedef struct __io_pin {
     // struct __board *board;
@@ -135,16 +148,53 @@ typedef struct __io_pin {
     // TODO: replace with inst_num
     inst_num_t pin_num;
     pin_nums_t pin_nums;
+    gpio_caps_t caps;
     bool active_high;
     bool last_value;
-    prop(io_dir_t, __io_pin, dir);
-    prop(io_pull_t, __io_pin, pull);
-    prop(io_drive_t, __io_pin, drive);
-    prop(io_pin_function_t, __io_pin, func);
-    prop(bool, __io_pin, is_active);
-    prop(bool, __io_pin, value);
-    void(*dispose)(struct __io_pin *self);
+    prop(io_dir_t, io_pin_t, dir);
+    prop(io_pull_t, io_pin_t, pull);
+    prop(io_drive_t, io_pin_t, drive);
+    prop(io_pin_function_t, io_pin_t, func);
+    prop(bool, io_pin_t, is_active);
+    prop(bool, io_pin_t, value);
+    void(*dispose)(io_pin_t *self);
 } io_pin_t;
+
+typedef struct {
+    gpio_ctrl_t *gpio;
+    gpio_caps_t caps;
+    bool active_high;
+    bool (*get_value)(io_pin_t *pin);
+    void (*set_value)(io_pin_t *pin, bool value);
+    bool (*get_is_active)(io_pin_t *pin);
+    void (*set_is_active)(io_pin_t *pin, bool is_active);
+    io_dir_t (*get_dir)(io_pin_t *pin);
+    void (*set_dir)(io_pin_t *pin, io_dir_t dir);
+    io_pull_t (*get_pull)(io_pin_t *pin);
+    void (*set_pull)(io_pin_t *pin, io_pull_t pull);
+    io_drive_t (*get_drive)(io_pin_t *pin);
+    void (*set_drive)(io_pin_t *pin, io_drive_t drive);
+    io_pin_function_t (*get_func)(io_pin_t *pin);
+    void (*set_func)(io_pin_t *pin, io_pin_function_t func);
+    void (*dispose)(io_pin_t *self);
+} io_pin_config_t;
+
+#define IO_PIN_CONFIG_DEFAULT \
+    .gpio = NULL, \
+    .caps = GPIO_CAPS_NONE, \
+    .active_high = false, \
+    .get_value = NULL, \
+    .get_is_active = NULL, \
+    .get_dir = NULL, \
+    .set_dir = NULL, \
+    .get_pull = NULL, \
+    .set_pull = NULL, \
+    .get_drive = NULL, \
+    .set_drive = NULL, \
+    .get_func = NULL, \
+    .set_func = NULL, \
+    .dispose = NULL
+#define IO_PIN_CONFIG(...) CONFIG(io_pin_config_t, IO_PIN_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 
@@ -159,6 +209,7 @@ typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
 extern code_t hal_io_init();
 
 extern void hal_io_pin_init(io_pin_t *pin);
+extern gpio_caps_t hal_io_get_pin_caps(pin_nums_t *pin_nums);
 extern code_t hal_io_get_pin_nums(pin_nums_t *pin_nums, inst_num_t pin, pin_num_scheme_t scheme);
 extern bool hal_io_pin_reserved(pin_nums_t *pins);
 extern void hal_io_pin_write(pin_number_t pin_num, bool value);

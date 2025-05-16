@@ -126,6 +126,12 @@ static float __nuklear_measure_text(nk_handle hnd, float h, const char* text, in
     return font->measure_text(font, NULL, 0, 0, text, h, len).width;
 }
 
+static code_t __nuklear_update_input(gui_engine_t *gui, gui_input_mgr_t *input_mgr) {
+    if (gui == NULL || input_mgr == NULL) {
+        return error(CODE_NULL_REF, "__nuklear_update_input: gui or input_mgr is NULL");
+    }
+}
+
 code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_input_fn handle_input) {
     if (!__nuklear_initialized) {
         return CODE_UNINITIALIZED;
@@ -278,8 +284,8 @@ static code_t __gui_scene_draw(gui_scene_t *scene) {
     // end_scene needs to be called regardless of draw success
     // otherwise nuklear will become unresponsive
     code_t result = self->iface->end_scene(self);
-    if (_os_code < CODE_SUCCESS) {
-        return _os_code;
+    if (FAILURE) {
+        return result;
     }
     return result;
 }
@@ -290,24 +296,28 @@ static code_t __gui_scene_dispose(gui_scene_t *scene) {
     return CODE_UNHANDLED;
 }
 
-code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, 
-    gui_color_theme_t *theme, nuklear_scene_fn draw_handler, nuklear_scene_fn update_handler, 
-    nuklear_scene_fn scene_enter_handler, nuklear_scene_fn scene_exit_handler, nuklear_scene_fn scene_dispose_handler) {
+code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, nuklear_scene_config_t *config) {
     validate(self != NULL);
     validate(interface != NULL);
     validate(name != NULL); // TODO: is name important? should it be optional? maybe if we can change scene by name or it is used for debugging
-    validate(draw_handler != NULL);
 
     self->iface = interface;
-    self->update = update_handler;
-    self->draw = draw_handler;
-    self->on_enter = scene_enter_handler;
-    self->on_exit = scene_exit_handler;
-    self->on_dispose = scene_dispose_handler;
+    self->update = config->update_handler;
+    self->draw = config->draw_handler;
+    self->on_enter = config->scene_enter_handler;
+    self->on_exit = config->scene_exit_handler;
+    self->on_dispose = config->scene_dispose_handler;
     self->base.impl = self;
 
-    return gui_scene_immediate_init(&self->base, &interface->base, name, theme, __gui_scene_enter, __gui_scene_exit, 
-        __gui_scene_update, __gui_scene_draw, __gui_scene_dispose);
+    gui_scene_config_t base_config = GUI_SCENE_CONFIG();
+    base_config.theme = config->theme;
+    base_config.on_scene_enter = __gui_scene_enter;
+    base_config.on_scene_exit = __gui_scene_exit;
+    base_config.on_scene_update = __gui_scene_update;
+    base_config.on_scene_draw = __gui_scene_draw;
+    base_config.on_scene_dispose = __gui_scene_dispose;
+
+    return gui_scene_immediate_init(&self->base, &interface->base, name, &base_config);
 }
 
 #if NUKLEAR_DRAW_DEBUG

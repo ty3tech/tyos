@@ -11,8 +11,6 @@
 
 #if OS_CAPS(IO_BOARD)
 
-extern board_t BOARD_LOCAL;
-
 
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out);
 code_t hw_claims_request(hw_claims_t *self, inst_num_t inst_num);

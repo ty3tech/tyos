@@ -578,6 +578,20 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
 
 
 //**** ROTARY ENCODER ****//
+void __rot_update_value(rot_ctrl_t *self) {
+    bool a_active = self->a->is_active.get(self->a);
+    if (a_active) {
+        ticks_t now = hal_get_ticks(); 
+
+        self->dir = a_active == self->b->is_active.get(self->b) ? -1 : 1;
+        self->last_change = now;
+        if (self->base.prop != NULL) {
+            prop_set_int8(self->base.prop, self->dir);
+        }
+        event_emit(&self->on_rotate, self, NULL);
+    }
+}
+
 code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     // TODO: shouldn't this be able to simply call __rot_update?
     code_t result = CODE_SUCCESS;
@@ -591,16 +605,18 @@ code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
             // debug("irq: (%li - %li) ticks=%li, elapsed=%lfms", ctrl_mgr.clock->ticks, self->last_change, te, elapsed);
             
             if (elapsed > ROT_DEBOUNCE_RATE_MS) {
-                self->last_change = now;
-                int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
+                __rot_update_value(self);
 
-                self->dir = dir;
+                // self->last_change = now;
+                // int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
 
-                if (ctrl->prop != NULL) {
-                    prop_set_value(ctrl->prop, &self->dir, sizeof(self->dir));
-                }
+                // self->dir = dir;
+
+                // if (ctrl->prop != NULL) {
+                //     prop_set_value(ctrl->prop, &self->dir, sizeof(self->dir));
+                // }
                 
-                event_emit(&self->on_rotate, self, NULL);
+                // event_emit(&self->on_rotate, self, NULL);
             }
         } else {
             result = error(CODE_INVALID_TYPE, "rot_changed expected rot_ctrl_t but got %i", ctrl->ctrl_type);
@@ -615,14 +631,17 @@ void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
     rot_ctrl_t *self = ctrl->impl;
     time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
     if (elapsed > ROT_DEBOUNCE_RATE_MS) {
-        if (!self->a->value.get(self->a)) {
-            self->dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
-            self->last_change = stopwatch_now(clock);
-            if (ctrl->prop != NULL) {
-                prop_set_int8(ctrl->prop, self->dir);
-            }
-            event_emit(&self->on_rotate, self, NULL);
-        }
+        __rot_update_value(self);
+
+        // bool a_active = self->a->is_active.get(self->a);
+        // if (a_active) {
+        //     self->dir = a_active == self->b->is_active.get(self->b) ? -1 : 1;
+        //     self->last_change = stopwatch_now(clock);
+        //     if (ctrl->prop != NULL) {
+        //         prop_set_int8(ctrl->prop, self->dir);
+        //     }
+        //     event_emit(&self->on_rotate, self, NULL);
+        // }
     }
 }
 
@@ -644,8 +663,8 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, r
     self->a = a;
     self->b = b;
     
-    io_pin_config_in(self->a, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
-    io_pin_config_in(self->b, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
+    io_pin_config_in(self->a, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
+    io_pin_config_in(self->b, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
     // self->dir = self->a->value.get(self->a);
 
     if (self->base.prop != NULL) {

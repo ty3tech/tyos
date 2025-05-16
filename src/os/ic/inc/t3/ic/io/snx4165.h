@@ -42,7 +42,6 @@ typedef enum {
 #if HAL_CAPS(GPIO)
 typedef struct {
     snx4165_interface_t base;
-    io_pin_t *ser;
     io_pin_t *clk;
     io_pin_t *clk_inh;
     io_pin_t *sh_ld;
@@ -109,7 +108,7 @@ byte_t snx4165_read_byte(snx4165_t *self);
 code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len);
 
 code_t snx4165_gpio_interface_init(snx4165_gpio_interface_t *self, snx4165_interfaces_t *interfaces,
-    io_pin_t *clk, io_pin_t *sh_ld, io_pin_t *qh, io_pin_t *clk_inh, io_pin_t *ser);
+    io_pin_t *clk, io_pin_t *sh_ld, io_pin_t *qh, io_pin_t *clk_inh);
 
 #if OS_CAPS(IO_GPIO)
 io_pin_t *snx4165_pin_create(snx4165_t *self, pin_number_t pin_num, bool active_high);

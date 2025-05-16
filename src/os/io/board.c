@@ -81,11 +81,16 @@ code_t board_init(board_t *self, bool init_gpio) {
     debug("  BOARD_PIN_COUNT: %i", BOARD_PIN_COUNT);
     gpio_ctrl_init(&self->gpio, BOARD_PIN_COUNT, gpio_pins);
     pin_nums_t pin_nums;
+    io_pin_config_t pin_config = IO_PIN_CONFIG(
+        .gpio = &self->gpio,
+    );
     for (i = 0; i < BOARD_PIN_COUNT; i++) {
         hal_io_get_pin_nums(&pin_nums, i, PIN_NUM_SCHEME_GPIO);
 
         if (!hal_io_pin_reserved(&pin_nums)) {
-            io_pin_init(&gpio_pins[i], &self->gpio, &pin_nums);
+            pin_config.caps = hal_io_get_pin_caps(&pin_nums);
+
+            io_pin_init(&gpio_pins[i], &pin_nums, &pin_config);
 
             if (init_gpio) {
                 hal_io_pin_init(&self->gpio.pins[i]);
