@@ -58,6 +58,8 @@ endif()
 
 beginsection("T3")
 
+add_compile_options(-Wno-override-init-side-effects)
+
 include(${T3_CMAKE_PATH}/caps.cmake)
 include(${T3_CMAKE_PATH}/resx.cmake)
 include(${T3_CMAKE_PATH}/target.cmake)
@@ -115,6 +117,7 @@ if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-Wno-maybe-uninitialized)
     add_compile_options(-Wno-missing-braces)
     add_compile_options(-Wno-unused-local-typedefs)
+    
 endif()
 
 

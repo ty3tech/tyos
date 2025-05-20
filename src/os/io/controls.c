@@ -62,7 +62,7 @@ void ctrl_mgr_update() {
     for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
         // TODO: should we skip update for controls that use IRQ?
         if (ctrl_mgr.ctrls[i]->update != NULL && !ctrl_mgr.ctrls[i]->use_irq) {
-            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], ctrl_mgr.clock);
+            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i]);
         }
     }
 }
@@ -253,7 +253,7 @@ bool __btn_was_pressed(void *owner) {
     return self->was_held;
 }
 
-void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
+void __btn_update(ctrl_t *ctrl) {
     btn_ctrl_t *self = ctrl->impl;
 
     if (self->base.use_irq) {
@@ -261,7 +261,7 @@ void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
     }
 
     if (self->debounce.base > 0) {
-        time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+        time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
         time_base_t debounce = time_convert(self->debounce.base, self->debounce.prec, TIME_PREC_MS);
         if (elapsed < debounce) {
             return;
@@ -275,11 +275,11 @@ void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
     if (!self->was_held && self->is_held && !self->was_pressed) {
         self->was_pressed = true;
         event_emit(&self->on_pressed, self, NULL);
-        self->last_change = clock->ticks;
+        self->last_change = ctrl_mgr.clock->ticks;
     } else if (self->was_held && !self->is_held && !self->was_released) {
         self->was_released = true;
         event_emit(&self->on_released, self, NULL);
-        self->last_change = clock->ticks;
+        self->last_change = ctrl_mgr.clock->ticks;
     }
     self->was_held = self->is_held;
 
@@ -298,7 +298,7 @@ code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     if (ctrl != NULL) {
         if (ctrl->ctrl_type == CTRL_TYPE_BTN) {
             btn_ctrl_t *btn = ctrl->impl;
-            __btn_update(ctrl, ctrl_mgr.clock);
+            __btn_update(ctrl);
             return CODE_SUCCESS;
             
             // bool high = (mask & GPIO_EDGE_RISE) == GPIO_EDGE_RISE;
@@ -403,7 +403,7 @@ float pot_get_value(pot_ctrl_t *self) {
     }
 }
 
-static void __pot_update(ctrl_t *ctrl, stopwatch_t *clock) {
+static void __pot_update(ctrl_t *ctrl) {
     pot_ctrl_t *self = ctrl->impl;
     float last_value = self->input->last_value;
     float value = pot_get_value(self);
@@ -469,7 +469,7 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
             warn("pot_ctrl prop datatype is not FLOAT32, setting to FLOAT32");
             self->base.prop->datatype = DATATYPE_FLOAT32;
         }
-        __pot_update(&self->base, ctrl_mgr.clock);
+        __pot_update(&self->base);
     }
     
     return self;
@@ -479,7 +479,7 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
 
 
 //**** POTENTIOMETER 2-GANG ****//
-static void __pot2_update(ctrl_t *ctrl, stopwatch_t *clock) {
+static void __pot2_update(ctrl_t *ctrl) {
     pot2_ctrl_t *self = ctrl->impl;
 
     // TODO: since these sub-contols are registered, they should already have been updated
@@ -511,7 +511,7 @@ code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, 
             warn("pot2_ctrl prop datatype is not VECTOR2, setting to VECTOR2");
             self->base.prop->datatype = DATATYPE_VECTOR2;
         }
-        __pot_update(&self->base, ctrl_mgr.clock);
+        __pot_update(&self->base);
     }
 
     return CODE_SUCCESS;
@@ -536,21 +536,44 @@ vector2_t pot2_get_value(pot2_ctrl_t *self) {
 
 //**** 2-WAY SWITCH ****//
 bool sw2_get_value(sw2_ctrl_t *self) {
-    return self->input->value.get(self->input);
+    if (self->base.use_value_cache) {
+        return self->input->last_read_value == self->input->active_high;
+    } else {
+        return self->input->is_active.get(self->input);
+    }
+
+    // return self->input->value.get(self->input);
 }
 
-void __sw2_update(ctrl_t *ctrl, stopwatch_t *clock) {
+void __sw2_update(ctrl_t *ctrl) {
     if (ctrl->prop != NULL) {
         sw2_ctrl_t *self = ctrl->impl;
-        prop_set_bool(ctrl->prop, sw2_get_value(self));
+        bool is_active = sw2_get_value(self);
+
+#if OS_CAPS(CORE_EVENTS)
+        if (is_active && !self->was_active) {
+            event_emit(&self->on_activated, self, NULL);
+            self->last_change = ctrl_mgr.clock->ticks;
+            event_emit(&self->on_change, self, NULL);
+        } else if (!is_active && self->was_active) {
+            event_emit(&self->on_deactivated, self, NULL);
+            self->last_change = ctrl_mgr.clock->ticks;
+            event_emit(&self->on_change, self, NULL);
+        }
+#endif
+        self->was_active = is_active;
+
+        prop_set_bool(ctrl->prop, is_active);
     }
 }
 
 code_t __sw2_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
-    if (ctrl->prop != NULL) {
-        sw2_ctrl_t *self = ctrl->impl;
-        prop_set_bool(ctrl->prop, sw2_get_value(self));
-    }
+    __sw2_update(ctrl);
+
+    // if (ctrl->prop != NULL) {
+    //     sw2_ctrl_t *self = ctrl->impl;
+    //     prop_set_bool(ctrl->prop, sw2_get_value(self));
+    // }
 }
 
 sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config) {
@@ -565,7 +588,17 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
     self->get_value.owner = self;
     self->get_value.invoke = &sw2_get_value;
 
-    io_pin_config_in(input, IO_PIN_FUNC_GPIO, config->active_high ? IO_PULL_DOWN : IO_PULL_UP, config->active_high);
+#if OS_CAPS(CORE_EVENTS)
+    event_init(&self->on_activated);
+    event_init(&self->on_deactivated);
+    event_init(&self->on_change);
+#endif
+
+    bool active_high = self->input->active_high;
+    if (config->active_high.has_value) {
+        active_high = config->active_high.value;
+    }
+    io_pin_config_in(input, IO_PIN_FUNC_GPIO, active_high ? IO_PULL_DOWN : IO_PULL_UP, active_high);
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_BOOL) {
@@ -636,9 +669,9 @@ code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     return result;
 }
 
-void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
+void __rot_update(ctrl_t *ctrl) {
     rot_ctrl_t *self = ctrl->impl;
-    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
     if (elapsed > ROT_DEBOUNCE_RATE_MS) {
         __rot_update_value(self);
 
@@ -734,7 +767,7 @@ vector2_t joy2_get_value(joy2_ctrl_t *self) {
     return values;
 }
 
-static void __joy2_update(ctrl_t *ctrl, stopwatch_t *clock) {
+static void __joy2_update(ctrl_t *ctrl) {
     joy2_ctrl_t *self = ctrl->impl;
     
     vector2_t value = joy2_get_value(self);

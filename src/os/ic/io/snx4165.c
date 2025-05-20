@@ -218,7 +218,7 @@ static code_t __snx4165_gpio_load_pins(snx4165_t *self) {
     //     __snx4165_gpio_pulse_clk(self);
     // }
 
-    iface->clk->value.set(iface->clk, false);
+    iface->clk->value.set(iface->clk, true);
     // data is loaded into each input pin on sh_ld falling edge
     // if (iface->clk_inh != NULL) {
     //     iface->clk_inh->value.set(iface->clk_inh, true);
@@ -296,6 +296,7 @@ static code_t __snx4165_custom_read(snx4165_t *self, snx4165_interface_t *iface,
     // each snx4165 produces 8-bits of output, so each one is effectively a byte.
     // when chained together, the first snx4165 in the chain produces the first byte,
     // so we read them in ascending order
+    int i = 0;
     // for (int ibyte = 0; ibyte < len; ibyte++) {
     for (int ibyte = len - 1; ibyte >= 0; ibyte--) {
         data_buf[ibyte] = 0;
@@ -311,9 +312,11 @@ static code_t __snx4165_custom_read(snx4165_t *self, snx4165_interface_t *iface,
             }
             data_buf[ibyte] |= bit << ibit;
 #if SNx4_DEBUG_READ
-            debug("snx4165: %i:%i", (ibyte * SNx4165_PIN_COUNT) + ibit, bit);
+            debug("snx4165_read[%d]: %d:%d", i, (ibyte * SNx4165_PIN_COUNT) + ibit, bit);
             // debug("snx4165: %i:%i", (l * SNx4_PIN_CNT) + i, b);
 #endif
+
+            i++;
         }
     }
 
@@ -376,9 +379,9 @@ code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len) {
             MEMCPY(out_data, self->value_cache, len);
         }
 
-        for (int i = 0; i < SNx4_PIN_CNT; i++) {
-            __snx4165_gpio_pulse_clk(self);
-        }
+        // for (int i = 0; i < SNx4_PIN_CNT; i++) {
+        //     __snx4165_gpio_pulse_clk(self);
+        // }
         
         __snx4165_sync_pin_values(self, data_buf);
     }

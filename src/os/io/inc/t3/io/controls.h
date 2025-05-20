@@ -81,7 +81,7 @@ make_event(Tret, Tctrl##_##name, struct __##Tctrl##_##ctrl sender)
 struct __ctrl;
 // TODO: can we remove clock from this handler? it's not used in all cases and 
 // is available on ctrl_mgr
-typedef void(*ctrl_update_handler_d)(struct __ctrl *ctrl, stopwatch_t *clock);
+typedef void(*ctrl_update_handler_d)(struct __ctrl *ctrl);
 
 typedef struct __ctrl {
     ctrl_id_t id;
@@ -177,20 +177,28 @@ typedef struct {
 typedef struct __sw2_ctrl {
     ctrl_t base;
     io_pin_t *input;
-    bool active_high;
+    // bool active_high;
+    bool was_active;
+    ticks_t last_change;
+#if OS_CAPS(CORE_EVENTS)
+    event_t on_activated;
+    event_t on_deactivated;
+    event_t on_change;
+#endif
     ctrl_func(sw2, get_value);
 } sw2_ctrl_t;
 
 typedef struct {
     ctrl_config_t base;
-    bool active_high;
+    nullable_bool_t active_high;
 } sw2_ctrl_config_t;
 
 #define SW2_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
-    .active_high = true 
+    .active_high = NULLABLE_EMPTY(bool) 
 
 #define SW2_CTRL_CONFIG(...) CONFIG(sw2_ctrl_config_t, SW2_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
 
 // btn_ctrl represents a temporary push-button type control, which has a normal resting state,
 // and a pressed state. The pressed state is active for a short time, and then returns to the
@@ -224,10 +232,12 @@ typedef struct {
 
 #define BTN_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
-    .active_high = { .has_value = false, .value = false }, \
+    .active_high = NULLABLE_EMPTY(bool), \
     .debounce = { .base = 60, .prec = TIME_PREC_MS }
 
 #define BTN_CTRL_CONFIG(...) CONFIG(btn_ctrl_config_t, BTN_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
 
 typedef struct __rot_ctrl {
     ctrl_t base;
@@ -251,6 +261,10 @@ typedef struct {
     .sw_config = BTN_CTRL_CONFIG() 
 
 #define ROT_CTRL_CONFIG(...) CONFIG(rot_ctrl_config_t, ROT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+
+
 
 typedef enum {
     JOY2_AXIS_NORMAL,
