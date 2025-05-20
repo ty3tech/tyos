@@ -155,19 +155,43 @@ void io_pin_set_value(io_pin_t *self, bool value) {
     } else {
         hal_io_pin_write(self->pin_num, value);
     }
-    self->last_value = value;
+    self->last_write_value = value;
 }
 
 bool io_pin_get_value(io_pin_t *self) {
     if (self->dir.get(self) != IO_DIR_IN) {
         io_pin_config_in(self, self->func.get(self), self->pull.get(self), self->active_high);
     }
-    self->last_value = hal_io_pin_read(self->pin_num);
-    return self->last_value;
+    self->last_read_value = hal_io_pin_read(self->pin_num);
+    return self->last_read_value;
+}
+
+static bool __io_pin_get_last_value(io_pin_t *self) {
+    io_dir_t dir = self->dir.get(self);
+    if (dir == IO_DIR_IN) {
+        self->last_read_value = hal_io_pin_read(self->pin_num);
+        return self->last_read_value;
+    } else if (dir == IO_DIR_OUT) {
+        return self->last_write_value;
+    } else {
+        error(CODE_INVALID_STATE, "pin %i is not configured as input or output", self->pin_num);
+        return false;
+    }
+}
+
+static void __io_pin_set_last_value(io_pin_t *self, bool value) {
+    io_dir_t dir = self->dir.get(self);
+    if (dir == IO_DIR_IN) {
+        self->last_read_value = value;
+    } else if (dir == IO_DIR_OUT) {
+        self->last_write_value = value;
+    } else {
+        error(CODE_INVALID_STATE, "pin %i is not configured as input or output", self->pin_num);
+    }
 }
 
 void io_pin_toggle(io_pin_t *self) {
-    io_pin_set_value(self, !self->last_value);
+    io_pin_set_value(self, !self->last_value.get(self));
 }
 
 // TODO: rename to io_pin_is_active
@@ -213,7 +237,8 @@ code_t io_pin_init(io_pin_t *self, pin_nums_t *pins, io_pin_config_t *config) {
     
     self->caps = config->caps;
     self->active_high = config->active_high;
-    self->last_value = !self->active_high;
+    self->last_read_value = !self->active_high;
+    self->last_write_value = !self->active_high;
     self->gpio = config->gpio;
     // PROPS
     self->pull.get = config->get_pull;
@@ -344,6 +369,15 @@ static void __io_pin_reserved_set_value(io_pin_t *self, bool value) {
     error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
 }
 
+static bool __io_pin_reserved_get_last_value(io_pin_t *self) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+    return false;
+}
+
+static void __io_pin_reserved_set_last_value(io_pin_t *self, bool value) {
+    error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
+}
+
 static io_drive_t __io_pin_reserved_get_drive(io_pin_t *self) {
     error(CODE_RESERVED, "pin %i is reserved", self->pin_num);
     return IO_DRIVE_DEFAULT;
@@ -364,7 +398,8 @@ code_t io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins)
     self->pin_num = pin_nums_get_pin(pins, PIN_NUM_SCHEME_GPIO);
 
     self->active_high = false;
-    self->last_value = false;
+    self->last_read_value = false;
+    self->last_write_value = false;
     self->gpio = gpio;
     // PROPS
     self->pull.get = __io_pin_reserved_get_pull;
@@ -377,6 +412,8 @@ code_t io_pin_init_reserved(io_pin_t *self, gpio_ctrl_t *gpio, pin_nums_t *pins)
     self->is_active.set = __io_pin_reserved_set_is_active;
     self->value.get = __io_pin_reserved_get_value;
     self->value.set = __io_pin_reserved_set_value;
+    self->last_value.get = __io_pin_reserved_get_last_value;
+    self->last_value.set = __io_pin_reserved_set_last_value;
     self->drive.get = __io_pin_reserved_get_drive;
     self->drive.set = __io_pin_reserved_set_drive;
     // DELEGATES

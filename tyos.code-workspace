@@ -206,7 +206,15 @@
 			"bit": "c",
 			"map": "c",
 			"set": "c",
-			"canvas.h": "c"
+			"canvas.h": "c",
+			"mutex": "c",
+			"numeric": "c",
+			"streambuf": "c",
+			"mcp32xx.h": "c",
+			"shared_mutex": "c",
+			"syncstream": "c",
+			"props.h": "c",
+			"cstddef": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

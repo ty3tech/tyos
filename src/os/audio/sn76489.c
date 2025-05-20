@@ -250,15 +250,30 @@ static void __write_next_byte(sn76489_t *self, uint8_t b) {
     __await_ready(self, true);
 
     if (self->outputs[0] != NULL) {
+        bool sr_auto_update_revert = false;
+        if (self->shift_reg != NULL && has_flags(self->shift_reg->flags, SNx4595_FLAGS_AUTO_FLUSH)) {
+            // temporarily disable auto-update to prevent the shift register from updating
+            // the output pins while we are writing to them, we will flush the shift register
+            // after we are done writing and re-enable auto-update
+            sr_auto_update_revert = true;
+            set_flags(self->shift_reg->flags, SNx4595_FLAGS_AUTO_FLUSH, false);
+        }
+        
         for (uint8_t i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
             self->outputs[i]->value.set(self->outputs[i], ((b & (1 << i)) >> i) > 0);
         }
 
-        if (self->shift_reg != NULL && !self->shift_reg->pin_auto_update) {
+        if (self->shift_reg != NULL) {
             snx4595_flush(self->shift_reg);
+
+            if (sr_auto_update_revert) {
+                set_flags(self->shift_reg->flags, SNx4595_FLAGS_AUTO_FLUSH, true);
+            }
         }
 #if OS_CAPS(IC_SNx4595)
     } else if (self->shift_reg != NULL) {
+        // TODO: this call does not use the same auto-update/flush logic as the outputs
+        // it should be updated to use the same logic as the outputs
         snx4595_write_byte(self->shift_reg, b);
 #endif
     } else {
@@ -323,8 +338,8 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489
         }
 
         self->clock_freq = clock_freq;
-        self->min_tone = div_u32(div_u32(clock_freq, MAX_FREQ_N), 32);
-        self->max_tone = div_u32(clock_freq, 32);
+        self->min_tone = div_u32(div_u32(clock_freq, MAX_FREQ_N), 32) + 1;
+        self->max_tone = div_u32(clock_freq, 32) - 1;
     } else {
         // external clock
         self->clock = NULL;
@@ -338,7 +353,7 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489
 #if OS_CAPS(IC_SNx4595)
     } else if (params->shift_reg != NULL) {
         self->shift_reg = params->shift_reg;
-        // self->shift_reg->pin_auto_update = false;
+        // self->shift_reg->auto_flush = false;
         self->shift_reg->bit_order = BIT_ORDER_MSB;
         if (self->shift_reg->snx4 == NULL) {
             debug("auto-creating snx4_gpio for snx4595");
@@ -397,7 +412,10 @@ void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
     uint32_t n = div_u32(div_u32(self->clock_freq, freq), 32);
 
     if (n > MAX_FREQ_N) {
-        raise_error_msgf("freq n must be less than %i", MAX_FREQ_N);
+        // TODO: round to nearest freq?
+        error(CODE_INVALID_ARGS, "sn76489_set_tone: invalid freq: %i, must be between %i and %i", freq, self->min_tone, self->max_tone);
+
+        return;
     }
 
     uint8_t lb = (LATCH_BYTE << 7) | (channel << 5) | (MODE_TONE << 4) | (n & 0b00001111);

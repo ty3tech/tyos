@@ -60,7 +60,7 @@ static bool __timed_func_is_ready(timed_func_t *timer) {
         // TIMED_TRIGGER_REL_FRAME should calculate the abs_frame when it is registered and change it's trigger type
         __error(CODE_INVALID_STATE, "__timed_func_is_ready: relative frame trigger should not reach here");
     } else if (timer->trigger_type == TIMED_TRIGGER_ABS_FRAME) {
-        return timer->trigger.frame <= sys.clk.cur_frame;
+        return timer->trigger.frame <= sys.clk.frame;
     } else if (timer->trigger_type == TIMED_TRIGGER_PULSE) {
         return *((byte_t *)timer->trigger.pulse_addr) > 0;
     } else if (timer->trigger_type == TIMED_TRIGGER_TIME) {
@@ -85,7 +85,7 @@ static uint32_t __timed_func_calc_score(timed_func_t *timer) {
         // TIMED_TRIGGER_REL_FRAME should calculate the abs_frame when it is registered and change it's trigger type
         __error(CODE_INVALID_STATE, "timed_func_calc_score: relative frame trigger should not reach here");
     } else if (timer->trigger_type == TIMED_TRIGGER_ABS_FRAME) {
-        long diff = timer->trigger.frame - sys.clk.cur_frame;
+        long diff = timer->trigger.frame - sys.clk.frame;
         if (diff > 0) {
             return diff + timer->priority;
         } else {
@@ -139,7 +139,7 @@ static code_t __place_timed_func(timed_func_t *func) {
     // transform any relative frame or time triggers into absolute ones so that we don't have 
     // to keep track of when they were registered and can just use the current frame/ticks
     if (func->trigger_type == TIMED_TRIGGER_REL_FRAME) {
-        func->trigger.frame = sys.clk.cur_frame + func->trigger.frame;
+        func->trigger.frame = sys.clk.frame + func->trigger.frame;
         func->trigger_type = TIMED_TRIGGER_ABS_FRAME;
     } else if (func->trigger_type == TIMED_TRIGGER_DELAY) {
         func->trigger.ticks = sys.clk.ticks + func->trigger.ticks;
@@ -308,7 +308,7 @@ code_t os_exec_timed_funcs(frame_t frame) {
 
         if (__exec_func->repeat_type == TIMED_REPEAT_ONCE) {
             __exec_func->trigger_type = TIMED_TRIGGER_REL_FRAME;
-            __exec_func->trigger.frame = sys.clk.cur_frame + 1;
+            __exec_func->trigger.frame = sys.clk.frame + 1;
             __exec_func->repeat_type = TIMED_REPEAT_NONE;
             __exec_func->repeat.frame = 0;
         } else if (__exec_func->repeat_type == TIMED_REPEAT_REL_FRAME) {

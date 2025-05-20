@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 10432;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 116292;
+volatile static const size_t __STATIC_MEM_ALLOCD = 67512;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 677760;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -403,8 +403,10 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
         free(alloc_ptr);
     } else {
         if (force) {
-            // uncomment below to debug retrying the freesn76489_sound_t
-            // __free_alloc(allocator, alloc_ptr, false);
+#if MEMDBG_RETRY
+            // place to set a break point to see the error occur
+            __free_alloc(allocator, alloc_ptr, false);
+#endif
             mem_alloc_t *closest_alloc;
             size_t closest_dist = 0xFFFFFFFF;
             iterator_t itr;
@@ -1019,10 +1021,10 @@ void allocator_update_frame(const allocator_t *allocator, frame_t frame) {
 
         if (diff > 0) {
             // allocd
-            info("frame[%u]: %i bytes ALLOCD, %u bytes available", frame, diff, available);
+            info("frame[%llu]: %d bytes ALLOCD, %u bytes available", frame, diff, available);
         } else if (diff < 0) {
             // freed
-            info("frame[%u]: %d bytes FREED, %u bytes available", frame, diff, available);
+            info("frame[%llu]: %d bytes FREED, %u bytes available", frame, diff, available);
         }
     }
 
@@ -1199,11 +1201,14 @@ static void __init_mem(void *args) {
     // log_config.threshold = LOG_VERBOSE;
     // component_log_init(&__log, &mem, "mem", &log_config);
     
-    hashtable_config_t config = HASHTABLE_CONFIG();
-    debug_name_set(&config, "mem_allocs");
-    config.key_type = HASHTABLE_KEY_PTR;
-    // use std alloc functions since os_alloc functions rely on this hashtable
+        // use std alloc functions since os_alloc functions rely on this hashtable
+    hashtable_config_t config = HASHTABLE_CONFIG(
+        debug_name_init("mem_allocs"),
+        .key_type = HASHTABLE_KEY_PTR        
+    );
     config.mem = (allocator_t*)&alloc_std;
+    config.lock.scope = LOCK_SCOPE_GLOBAL;
+    config.lock.type = LOCK_TYPE_MUTEX;
     hashtable_init(&__allocs, &config);
     // debug("mem initialized, using default allocator: alloc_os");
     mem_set_def_allocator(&alloc_os);

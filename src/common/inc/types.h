@@ -382,20 +382,7 @@ typedef enum {
 #define MSG_ON_FAILURE(msg, ...) if (FAILURE) return error(result, msg, __VA_ARGS__)
 
 
-// #if OS_CAPS(CORE_ATOMIC)
-typedef enum {
-    // no mutex/locking when logging
-    MUTEX_TYPE_NONE,
-    // use a singleton mutex that is shared by other components
-    MUTEX_TYPE_GLOBAL,
-    // create and retain a persistent mutex that is used every time
-    MUTEX_TYPE_LOCAL,
-    // try to use a transient atomic op each time if any are available
-    MUTEX_TYPE_TRANSIENT,
-    // use custom locking logic that is provided by the caller
-    MUTEX_TYPE_CUSTOM,
-} mutex_type_t;
-// #endif
+
 
 
 typedef enum {
@@ -416,6 +403,41 @@ typedef enum {
 } byte_order_t;
 
 #define BITS_PER_BYTE 8
+
+// #define NATURAL_BYTE_ORDER BYTE_ORDER_LSB
+// #define NATURAL_BIT_ORDER BIT_ORDER_LSB
+
+typedef enum {
+    // data order (i.e. bit_order/byte_order) vs index order (0, 1, 2, etc.) relationship is
+    // LSB == INDEX_0, MSB == INDEX_[END]
+    DATA_ORDER_LSB_INDEX_0 = 0,
+    // data order (i.e. bit_order/byte_order) vs index order (0, 1, 2, etc.) relationship is
+    // MSB == INDEX_0, LSB == INDEX_[END]
+    DATA_ORDER_MSB_INDEX_0 = 1,
+    // data order is determined by the system platform's default ordering, which may be LSB or MSB
+    DATA_ORDER_SYSTEM = 2, // use the system's default data order
+    // the natural data order from a code/engineering, or user config, perspective, which is usually LSB == INDEX_0
+    DATA_ORDER_NATURAL = 3, 
+} data_order_t;
+
+#define NATURAL_BIT_ORDER(_bit_order) \
+    (_bit_order == CFG_SYS_BIT_ORDER ? \
+        (_bit_order == BIT_ORDER_LSB ? DATA_ORDER_LSB_INDEX_0 : DATA_ORDER_MSB_INDEX_0) : \
+        (_bit_order == BIT_ORDER_LSB ? DATA_ORDER_MSB_INDEX_0 : DATA_ORDER_LSB_INDEX_0))
+#define NATURAL_BYTE_ORDER(_byte_order) \
+    (_byte_order == CFG_SYS_BYTE_ORDER ? \
+        (_byte_order == BYTE_ORDER_LSB ? DATA_ORDER_LSB_INDEX_0 : DATA_ORDER_MSB_INDEX_0) : \
+        (_byte_order == BYTE_ORDER_LSB ? DATA_ORDER_MSB_INDEX_0 : DATA_ORDER_LSB_INDEX_0))
+
+
+typedef enum {
+    NUMERAL_SYSTEM_NONE = 0,
+    NUMERAL_SYSTEM_BIN_BASE2 = 2,
+    NUMERAL_SYSTEM_OCT_BASE8 = 8,
+    NUMERAL_SYSTEM_DEC_BASE10 = 10,
+    NUMERAL_SYSTEM_HEX_BASE16 = 16,
+    NUMERAL_SYSTEM_UNKNOWN = 0xff,
+} numeral_system_t;
 
 
 //======== STRINGS ========//

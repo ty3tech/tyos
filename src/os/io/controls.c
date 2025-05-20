@@ -98,6 +98,7 @@ static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_up
     self->impl = impl;
     self->id = idgen_next(&__ctrl_idgen);
     self->prop = config->prop;
+    self->use_value_cache = config->use_value_cache;
     self->use_irq = config->use_irq;
     self->ctrl_type = ctrl_type;
     self->update = update;
@@ -239,7 +240,11 @@ code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
 //**** BUTTON ****//
 bool __btn_get_pressed(void *owner) {
     btn_ctrl_t *self = owner;
-    return self->input->is_active.get(self->input);
+    if (self->base.use_value_cache) {
+        return self->input->last_read_value == self->input->active_high;
+    } else {
+        return self->input->is_active.get(self->input);
+    }
 }
 
 bool __btn_was_pressed(void *owner) {
@@ -579,11 +584,15 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
 
 //**** ROTARY ENCODER ****//
 void __rot_update_value(rot_ctrl_t *self) {
-    bool a_active = self->a->is_active.get(self->a);
+    bool a_active = self->base.use_value_cache ? 
+        self->a->last_read_value == self->a->active_high : self->a->is_active.get(self->a);
+        
     if (a_active) {
         ticks_t now = hal_get_ticks(); 
+        bool b_active = self->base.use_value_cache ? 
+            self->b->last_read_value == self->b->active_high : self->b->is_active.get(self->b);
 
-        self->dir = a_active == self->b->is_active.get(self->b) ? -1 : 1;
+        self->dir = a_active == b_active ? -1 : 1;
         self->last_change = now;
         if (self->base.prop != NULL) {
             prop_set_int8(self->base.prop, self->dir);

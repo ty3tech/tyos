@@ -1465,12 +1465,12 @@ code_t bin_write(bin_writer_t *self, void *pvalue, len_t size) {
         }
 
         if (self->direction == DATA_DIRECTION_FORWARD) {
-            mem->cpy(self->data->buf + self->pos, pvalue, size);
+            MEMCPY(self->data->buf + self->pos, pvalue, size);
             self->pos += size;
         } else {
             len_t end = self->data->size - 1;
             for (len_t i = 0; i < size; i++) {
-                mem->cpy(self->data->buf + (end - self->pos), pvalue + i, 1);
+                MEMCPY(self->data->buf + (end - self->pos), pvalue + i, 1);
                 self->pos++;
             }
         }
@@ -2166,4 +2166,271 @@ len_t ring_buffer_get_len(ring_buffer_t *self, ring_buffer_dir_t dir) {
     } else {
         return error(CODE_INVALID_ARGS, "ring_buffer_get_len: invalid dir %i", dir);
     }
+}
+
+
+
+
+
+
+/********* BIN PRINTING *********/
+
+static char __printb_buf[PRINTB_BUF_SIZE];
+ibuf_t __printb_ibuf = {
+    .buf = __printb_buf,
+    .size = PRINTB_BUF_SIZE,
+    .datatype = DATATYPE_CHAR,
+    .allocd = false
+};
+
+static void __bin_print_bit(bit_order_t bit_order, byte_t *bytes, uint8_t byte, uint8_t bit) {
+    if (bit_order == BIT_ORDER_MSB) {
+        __printb_buf[(byte * 9) + bit] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+    } else {
+        __printb_buf[(byte * 9) + (7 - bit)] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+    }
+}
+
+static void __bin_print_byte(bit_order_t bit_order, divmodu32_result_t divmod, byte_t *bytes, uint8_t byte, uint8_t bit) {
+    for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
+        __bin_print_bit(bit_order, bytes, byte, bit);
+    }
+    bytes += 1;
+    if (byte < divmod.quotient - 1) {
+        __printb_buf[(byte * 9) + 8] = PRINTB_DEF_SPACE_CHAR;
+    }
+}
+
+char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order) {
+    // TODO: add byte_order option? 
+    // TODO: add spacing/format option?
+    if (bits > PRINTB_BUF_SIZE) {
+        error(CODE_TRUNCATED, "bin buffer size %i is less than requested bits %i. result will be truncated.", PRINTB_BUF_SIZE, bits);
+        bits = PRINTB_BUF_SIZE;
+    } else if (bits == 0) {
+        error(CODE_INVALID_ARGS, "requested bits is 0, no bits to convert");
+        return NULL;
+    }
+
+    byte_t *bytes = (byte_t*)b;
+        divmodu32_result_t divmod = divmodu32(bits, 8);
+
+    if (byte_order == CFG_SYS_BYTE_ORDER) {
+        for (int byte = 0; byte < divmod.quotient; byte++) {
+            __bin_print_byte(bit_order, divmod, bytes, byte, 0);
+            // for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
+            //     __bin_print_bit(bit_order, bytes, byte, bit);
+            // }
+            // bytes += 1;
+            // if (byte < divmod.quotient - 1) {
+            //     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
+            // }
+            bytes += 1;
+        }
+    } else {
+        // need to reverse the byte order on the output
+        for (int byte = divmod.quotient - 1; byte >= 0; byte--) {
+            __bin_print_byte(bit_order, divmod, bytes, byte, 0);
+            // for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
+            //     __bin_print_bit(bit_order, bytes, byte, bit);
+            // }
+            // bytes += 1;
+            // if (byte < divmod.quotient - 1) {
+            //     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
+            // }
+            bytes += 1;
+        }
+    } 
+
+    __printb_buf[((bits / 8) * 9) - 1] = 0;
+
+    return __printb_buf;
+}
+
+char *bin8(char b) {
+    return bin(&b, 8, BYTE_ORDER_MSB, BIT_ORDER_LSB);
+}
+
+
+
+
+// ASS: these macros are used in printb functions and make assumptions about the naming
+// convention of local args, specifically the config argument.
+#define __PRINTB_CHARS_PER_BYTE (config->print_space ? 9 : 8)
+#define __PRINTB_PREFIX_LEN (config->print_radix ? 2 : 0)
+
+static int __printb_bit(byte_t *bytes, uint8_t ibyte, uint8_t bit, bin_writer_t *writer, printb_config_t *config) {
+    if_try (bin_write_byte(writer, (*bytes & (1 << bit)) > 0 ? "1" : "0")) {
+        // TODO: could be different lengths for different numeral systems
+        return 1;
+    }
+
+    return -1;
+    
+    // if (bit_order == BIT_ORDER_LSB) {
+    //     // little-endian stores the least-significant byte at the smallest address
+    //     // so go in natural 0+ order
+    //     bin_buf[__PRINTB_PREFIX_LEN + (ibyte * __PRINTB_CHARS_PER_BYTE) + bit] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+    // } else {
+
+    //     // big-endian stores the most significant byte of a word at the smallest memory address,
+    //     // so reverse the order of the bits for display
+    //     bin_buf[__PRINTB_PREFIX_LEN + (ibyte * __PRINTB_CHARS_PER_BYTE) + (7 - bit)] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
+    // }
+}
+
+static void __printb_byte(divmodu32_result_t *divmod, byte_t *bytes, int i, uint8_t ibyte, bin_writer_t *writer, printb_config_t *config) {
+    bool reverse_order = false;
+
+    if (config->src_bit_order == config->print_bit_order) {
+        if (config->print_bit_order == BIT_ORDER_MSB) {
+            reverse_order = true;
+        }
+    } else if (config->print_bit_order == BIT_ORDER_LSB) {
+        reverse_order = true;
+    }
+
+    if (config->byte_group_size > 0 && config->byte_group_size % i == 0 && config->byte_group_chars[0] != 0) {
+        // if we byte groups and this is the beginning of one, print the group start char
+        bin_write_byte(writer, config->byte_group_chars);
+    }
+
+    if ((config->bit_group_size == 0 && i == 0) || 
+        (config->bit_group_size >= 0 && config->byte_group_chars[0] != 0)) {
+        // start a new bit group
+        bin_write_byte(writer, config->bit_group_chars);
+    }
+
+    if (config->print_byte_numbers) {
+        int written = snprintf(writer->data->buf + writer->pos, writer->data->size - writer->pos - 1, "%i:", ibyte);
+        writer->len += written;
+        writer->pos += written;
+    }
+    
+    if (config->num_sys == NUMERAL_SYSTEM_BIN_BASE2) {
+        if (reverse_order) {
+            for (int ibit = (config->bit_group_size - 1); ibit >= 0; ibit--) {
+                __printb_bit(bytes, ibyte, ibit, writer, config);
+            }
+            if (config->show_bit_order) {
+                bin_write_byte(writer, "^");
+            }
+        } else {
+            if (config->show_bit_order) {
+                bin_write_byte(writer, "^");
+            }
+            for (int ibit = 0; ibit < config->bit_group_size; ibit++) {
+                __printb_bit(bytes, ibyte, ibit, writer, config);
+            }
+        }
+    } else {
+        error(CODE_UNIMPLEMENTED, "printb: numeral system %i is not implemented", config->num_sys);
+        return;
+    }
+
+    if ((config->bit_group_size == 0 && i == 0) || 
+        (i < (divmod->quotient - 1)) || 
+            (config->byte_group_size > 0 && 
+            (config->byte_group_size % (i + 1)) == 0 && 
+            config->byte_group_chars[1] != 0)) {
+        // start a new bit group
+        bin_write_byte(writer, config->bit_group_chars + 1);
+    }
+
+    // bytes += 1;
+    if (i < (divmod->quotient - 1)) {
+        if (config->byte_spacing > 0 && config->space_char != 0) {
+            for (int ispace = 0; ispace < config->byte_spacing; ispace++) {
+                bin_write_byte(writer, &config->space_char);
+                // bin_buf[__PRINTB_PREFIX_LEN + (ibyte * __PRINTB_CHARS_PER_BYTE) + 8 + ispace] = config->space_char;
+            }
+        }
+    }
+}
+
+char *printb(ptr_t b, len_t bits, printb_config_t *config) {
+    if (config == NULL) {
+        config = &PRINTB_CONFIG();
+    }
+
+    if (config->buf == NULL) {
+        // if no buffer is provided, use the default buffer
+        config->buf = &__printb_ibuf;
+    }
+
+    bin_writer_t writer;
+    bin_writer_init(&writer, config->buf, 0, DATABOUNDS_TRUNCATE);
+
+    if (bits > config->buf->size) {
+        error(CODE_TRUNCATED, "printb buffer size %i is less than requested bits %i. result will be truncated.", config->buf->size, bits);
+        bits = config->buf->size;
+    } else if (bits == 0) {
+        error(CODE_INVALID_ARGS, "requested bits is 0, no bits to convert");
+        return NULL;
+    }
+
+    if (config->byte_group_size >= 0 && config->byte_group_chars[0] != 0) {
+        bin_write_byte(&writer, config->byte_group_chars);
+    }
+
+    if (config->num_sys == NUMERAL_SYSTEM_BIN_BASE2) {
+        if (config->print_radix) {
+            bin_write(&writer, "0b", 2);
+        }
+
+        if (config->show_byte_order) {
+            if (config->print_byte_order == BIT_ORDER_MSB) {
+                bin_write_byte(&writer, "<");
+            } else {
+                bin_write_byte(&writer, ">");
+            }
+        }
+
+        if (config->bit_group_size < 0) {
+            config->bit_group_size = 8;
+        } else if (config->bit_group_size == 0) {
+            config->bit_group_size = bits;
+        } else if (config->bit_group_size > bits) {
+            config->bit_group_size = 0;
+            error(CODE_TRUNCATED, "printb bit_group_size %i is greater than requested bits %i. result will be truncated.", config->bit_group_size, bits);
+        }
+
+        byte_t *bytes = (byte_t*)b;
+
+        divmodu32_result_t divmod;
+        divmod = divmodu32(bits, config->bit_group_size);
+
+        if (config->src_byte_order == config->print_byte_order) {
+            if (config->print_byte_order == BYTE_ORDER_LSB) {
+                for (int ibyte = divmod.quotient - 1; ibyte >= 0; ibyte--) {
+                    __printb_byte(&divmod, bytes, (divmod.quotient - 1) - ibyte, ibyte, &writer, config);
+                    bytes += 1;
+                }
+            } else  {
+                for (int ibyte = 0; ibyte < divmod.quotient; ibyte++) {
+                    __printb_byte(&divmod, bytes, ibyte, ibyte, &writer, config);
+                    bytes += 1;
+                }
+            }
+        } else {
+            // if we store (the src) in the opposite format, then we need to reverse the byte order on the output
+            // regardless of which byte order is which
+            for (int ibyte = divmod.quotient - 1; ibyte >= 0; ibyte--) {
+                __printb_byte(&divmod, bytes, (divmod.quotient - 1) - ibyte, ibyte, &writer, config);
+                bytes += 1;
+            }
+        }
+
+        if (config->byte_group_size == 0 && config->byte_group_chars[1] != 0) {
+            bin_write_byte(&writer, config->byte_group_chars + 1);
+        }
+
+        bin_write_byte(&writer, '\0');
+        // bin_buf[__PRINTB_PREFIX_LEN + ((bits / 8) * __PRINTB_CHARS_PER_BYTE) - 1] = 0;
+    } else {
+        error(CODE_UNIMPLEMENTED, "printb: numeral system %i is not implemented", config->num_sys);
+        return NULL;
+    }
+
+    return writer.data->buf;
 }

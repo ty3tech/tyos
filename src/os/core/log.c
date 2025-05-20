@@ -2,7 +2,7 @@
 #include "t3/cli.h"
 #include "t3/hal/sys.h"
 #include "t3/core/log.h"
-#include "t3/atomic.h"
+#include "t3/core/atomic.h"
 #include "t3/core/bin.h"
 #include "t3/containers/pool.h"
 #include <assert.h>
@@ -58,7 +58,7 @@ static const char LOG_TAG_NONE[] = "";
 
 #if OS_CAPS(CORE_ATOMIC)
 static atomic_op_t __global_log_mutex;
-#define GLOBAL_MUTEX_TYPE_TIMEOUT 1000
+#define GLOBAL_LOCK_SCOPE_TIMEOUT 1000
 #endif
 
 static pool_t __log_entry_pool;
@@ -79,7 +79,7 @@ static queue_t __def_log_queue;
 #endif
 
 #if OS_CAPS(CORE_ATOMIC)
-#define LOG_CONFIG_MUTEX_ARGS , .mutex_type = MUTEX_TYPE_GLOBAL, 
+#define LOG_CONFIG_MUTEX_ARGS , .mutex_type = LOCK_SCOPE_GLOBAL, 
 #else
 #define LOG_CONFIG_MUTEX_ARGS
 #endif
@@ -453,7 +453,7 @@ static void __init_logging(void *args) {
 #endif
 
 #if OS_CAPS(CORE_ATOMIC)
-    if (def_config.mutex_type == MUTEX_TYPE_GLOBAL) {
+    if (def_config.mutex_type == LOCK_SCOPE_GLOBAL) {
         atomic_op_init(&__global_log_mutex);
     }
 #endif
@@ -616,7 +616,7 @@ static code_t __log_stream_write_end(ilog_writer_t *log, log_config_t *config, s
 #if CAPS(CORE, ATOMIC)
         atomic_op_t *op = NULL;
         // TODO: other mutex types? persistent/global?
-        if (config->mutex_type == MUTEX_TYPE_TRANSIENT) {
+        if (config->mutex_type == LOCK_SCOPE_TRANSIENT) {
             op = atomic_transient_begin();
         }
 #endif
@@ -629,7 +629,7 @@ static code_t __log_stream_write_end(ilog_writer_t *log, log_config_t *config, s
         }
 #if CAPS(CORE, ATOMIC)
         if (op != NULL) {
-            if (config->mutex_type == MUTEX_TYPE_TRANSIENT) {
+            if (config->mutex_type == LOCK_SCOPE_TRANSIENT) {
                 atomic_transient_end(op);
             }
         }
@@ -701,11 +701,11 @@ void log_writev(ilog_writer_t *log, log_config_t *config, log_severity_t severit
 
 #if CAPS(CORE, ATOMIC)
     // TODO: implement other LOG_MUTEX options?
-    if (config->mutex_type == MUTEX_TYPE_TRANSIENT) {
+    if (config->mutex_type == LOCK_SCOPE_TRANSIENT) {
         op = atomic_transient_begin();
-    } else if (config->mutex_type == MUTEX_TYPE_GLOBAL) {
+    } else if (config->mutex_type == LOCK_SCOPE_GLOBAL) {
         if (unlikely(__global_log_mutex.impl == NULL)) {
-            if_not_try(atomic_op_begin_timeout(&__global_log_mutex, GLOBAL_MUTEX_TYPE_TIMEOUT)) {
+            if_not_try(atomic_op_begin_timeout(&__global_log_mutex, GLOBAL_LOCK_SCOPE_TIMEOUT)) {
                 log->result = CODE_RESOURCE_UNAVAILABLE;
                 log->status = LOG_WRITER_STATUS_ERROR;
                 goto cleanup;
@@ -1178,75 +1178,6 @@ code_t fatal(code_t code, char *msg, ...) {
 
 
 
-/********* BIN PRINTING *********/
-static char bin_buf[LOG_DEF_BUFFER_SIZE];
 
-static void __bin_print_bit(bit_order_t bit_order, byte_t *bytes, uint8_t byte, uint8_t bit) {
-    if (bit_order == BIT_ORDER_MSB) {
-        bin_buf[(byte * 9) + bit] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
-    } else {
-        bin_buf[(byte * 9) + (7 - bit)] = (*bytes & (1 << bit)) > 0 ? '1' : '0';
-    }
-}
-
-static void __bin_print_byte(bit_order_t bit_order, divmodu32_result_t divmod, byte_t *bytes, uint8_t byte, uint8_t bit) {
-    for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
-        __bin_print_bit(bit_order, bytes, byte, bit);
-    }
-    bytes += 1;
-    if (byte < divmod.quotient - 1) {
-        bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
-    }
-}
-
-char *bin(void *b, uint16_t bits, byte_order_t byte_order, bit_order_t bit_order) {
-    // TODO: add byte_order option? 
-    // TODO: add spacing/format option?
-    if (bits > LOG_DEF_BUFFER_SIZE) {
-        error(CODE_TRUNCATED, "bin buffer size %i is less than requested bits %i. result will be truncated.", LOG_DEF_BUFFER_SIZE, bits);
-        bits = LOG_DEF_BUFFER_SIZE;
-    } else if (bits == 0) {
-        error(CODE_INVALID_ARGS, "requested bits is 0, no bits to convert");
-        return NULL;
-    }
-
-    byte_t *bytes = (byte_t*)b;
-        divmodu32_result_t divmod = divmodu32(bits, 8);
-
-    if (byte_order == CFG_SYS_BYTE_ORDER) {
-        for (int byte = 0; byte < divmod.quotient; byte++) {
-            __bin_print_byte(bit_order, divmod, bytes, byte, 0);
-            // for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
-            //     __bin_print_bit(bit_order, bytes, byte, bit);
-            // }
-            // bytes += 1;
-            // if (byte < divmod.quotient - 1) {
-            //     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
-            // }
-            bytes += 1;
-        }
-    } else {
-        // need to reverse the byte order on the output
-        for (int byte = divmod.quotient - 1; byte >= 0; byte--) {
-            __bin_print_byte(bit_order, divmod, bytes, byte, 0);
-            // for (int bit = 0; bit < (byte == divmod.quotient ? (7 - divmod.remainder) : 8); bit++) {
-            //     __bin_print_bit(bit_order, bytes, byte, bit);
-            // }
-            // bytes += 1;
-            // if (byte < divmod.quotient - 1) {
-            //     bin_buf[(byte * 9) + 8] = BIN_DEF_SPACE_CHAR;
-            // }
-            bytes += 1;
-        }
-    } 
-
-    bin_buf[((bits / 8) * 9) - 1] = 0;
-
-    return bin_buf;
-}
-
-char *bin8(char b) {
-    return bin(&b, 8, BYTE_ORDER_MSB, BIT_ORDER_LSB);
-}
 
 #endif

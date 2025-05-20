@@ -27,16 +27,16 @@ typedef char *(*log_tagger_t)(void *source);
 // #if OS_CAPS(CORE_ATOMIC)
 // typedef enum {
 //     // no mutex/locking when logging
-//     MUTEX_TYPE_NONE,
+//     LOCK_SCOPE_NONE,
 //     // use a singleton mutex that is shared by other components
-//     MUTEX_TYPE_GLOBAL,
+//     LOCK_SCOPE_GLOBAL,
 //     // create and retain a persistent mutex that is used every time
-//     MUTEX_TYPE_LOCAL,
+//     LOCK_SCOPE_LOCAL,
 //     // try to use a transient atomic op each time if any are available
-//     MUTEX_TYPE_TRANSIENT,
+//     LOCK_SCOPE_TRANSIENT,
 //     // use custom locking logic that is provided by the caller
-//     MUTEX_TYPE_CUSTOM,
-// } log_mutex_type_t;
+//     LOCK_SCOPE_CUSTOM,
+// } log_lock_scope_t;
 // #endif
 
 typedef struct __log_config {
@@ -60,7 +60,7 @@ typedef struct __log_config {
     // stopwatch_t *clock;
 #endif
 #if OS_CAPS(CORE_ATOMIC)
-    mutex_type_t mutex_type;
+    lock_scope_t mutex_type;
 #endif
 // #if OS_CAPS(CORE_EVENTS)
 //     event_t on_before_write;
@@ -75,7 +75,7 @@ typedef struct __log_config {
 #define __LOG_CONFIG_TIME_ARGS()
 #endif
 #if OS_CAPS(CORE_ATOMIC)
-#define __LOG_CONFIG_ATOMIC_ARGS() , MUTEX_TYPE_NONE
+#define __LOG_CONFIG_ATOMIC_ARGS() , LOCK_SCOPE_NONE
 #else
 #define __LOG_CONFIG_ATOMIC_ARGS()
 #endif

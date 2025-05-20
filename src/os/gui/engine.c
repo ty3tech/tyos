@@ -76,7 +76,7 @@ code_t gui_engine_update(gui_engine_t *self) {
 
     if (self->user_callbacks.on_update_input != NULL) {
         if (self->input_mgr == NULL) {
-            return error(CODE_INVALID_STATE, "gui_engine_update: on_update_input is set but input_mgr is NULL");
+            warn("gui_engine_update: on_update_input is set but input_mgr is NULL");
         } else {
             try_fail(self->user_callbacks.on_update_input(self, self->input_mgr));
         }

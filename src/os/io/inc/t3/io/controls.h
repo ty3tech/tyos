@@ -90,16 +90,19 @@ typedef struct __ctrl {
     ctrl_update_handler_d update;
     prop_t *prop;
     bool use_irq;
+    bool use_value_cache;
 } ctrl_t;
 
 typedef struct {
     prop_t *prop;
     bool use_irq;
+    bool use_value_cache;
 } ctrl_config_t;
 
 #define CTRL_CONFIG_DEFAULT \
     .prop = NULL, \
-    .use_irq = CONTROLS_USE_IRQ_DEFAULT
+    .use_irq = CONTROLS_USE_IRQ_DEFAULT, \
+    .use_value_cache = false
 #define CTRL_CONFIG(...) CONFIG(ctrl_config_t, CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

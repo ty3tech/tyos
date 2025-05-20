@@ -28,8 +28,8 @@ typedef struct __stopwatch {
     ticks_t start;
     ticks_t ticks;
     ticks_t stop;
-    frame_t last_frame;
-    frame_t cur_frame;
+    ticks_t prev_ticks;
+    frame_t frame;
     ticks_t elapsed_ticks;
     time_base_t elapsed;
     time_base_t total_elapsed;

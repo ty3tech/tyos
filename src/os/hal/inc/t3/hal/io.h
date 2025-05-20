@@ -150,13 +150,15 @@ typedef struct __io_pin {
     pin_nums_t pin_nums;
     gpio_caps_t caps;
     bool active_high;
-    bool last_value;
+    bool last_read_value;
+    bool last_write_value;
     prop(io_dir_t, io_pin_t, dir);
     prop(io_pull_t, io_pin_t, pull);
     prop(io_drive_t, io_pin_t, drive);
     prop(io_pin_function_t, io_pin_t, func);
     prop(bool, io_pin_t, is_active);
     prop(bool, io_pin_t, value);
+    prop(bool, io_pin_t, last_value);
     void(*dispose)(io_pin_t *self);
 } io_pin_t;
 

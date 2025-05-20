@@ -5,6 +5,7 @@
 #include "t3/ic/io/snx4.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
+#include "t3/core/atomic.h"
 
 
 #if OS_CAPS(IC_SNx4595)
@@ -17,6 +18,7 @@ typedef struct __snx4595 snx4595_t;
 #define SNx4595_DEFAULT_BIT_ORDER  BIT_ORDER_LSB
 // TODO: find out what this is
 #define SNx4595_MAX_CHAIN_LEN     4
+// TODO: this is not correct, nor does it appear to be used anywhere
 #define snx4595_DEF_BAUD_RATE     100000
 
 typedef enum {
@@ -26,11 +28,22 @@ typedef enum {
     SNx4595_INTERFACE_MODE_CUSTOM,
 } snx4595_interface_mode_t;
 
+typedef enum {
+    SNx4595_FLAGS_NONE = 0,
+    SNx4595_FLAGS_AUTO_FLUSH = 1,
+    SNx4595_FLAGS_INVERT_OUTPUT = 2,
+    SNx4595_FLAGS_DIRTY = 4,
+    SNx4595_FLAGS_LATCH_EVERY_BIT = 8,
+    SNx4595_FLAGS_LATCH_EVERY_BYTE = 16,
+    SNx4595_FLAGS_REVERSE_BIT_ORDER = 32,
+    SNx4595_FLAGS_REVERSE_BYTE_ORDER = 64,
+} snx4595_flags_t;
+
 typedef struct {
     impl_t impl;
     code_t (*begin_op)(snx4595_t *self);
     code_t (*shift_bit_out)(snx4595_t *self, bool bit);
-    code_t (*latch_bit)(snx4595_t *self);
+    code_t (*latch)(snx4595_t *self);
     code_t (*clock_pulse)(snx4595_t *self);
     code_t (*end_op)(snx4595_t *self);
     void (*dispose)(snx4595_t *self);
@@ -65,8 +78,13 @@ typedef struct __snx4595 {
     snx4_chain_len_t chain_len;
     bit_order_t bit_order;
     byte_order_t byte_order;
-    bool pin_auto_update;
-    byte_t *data;
+    ticks_t wait_delay;
+    snx4595_flags_t flags;
+    // if true, flush the output after each write. if false, the output will only be flushed when snx4595_flush is called
+    byte_t *value_cache;
+#if OS_CAPS(CORE_ATOMIC)
+    lock_t *lock;
+#endif
     snx4_gpio_t *snx4;
 } snx4595_t;
 
@@ -74,15 +92,25 @@ typedef struct {
     snx4_chain_len_t chain_len;
     bit_order_t bit_order;
     byte_order_t byte_order;
-    bool pin_auto_update;
+    ticks_t wait_delay;
+    // if true, flush the output after each write. if false, the output will only be flushed when snx4595_flush is called
+    bool auto_flush;
+    bool invert_output;
+    byte_t *value_cache;
     snx4_gpio_t *snx4;
+#if OS_CAPS(CORE_ATOMIC)
+    lock_config_t lock;
+#endif
 } snx4595_config_t;
 
 #define SNx4595_CONFIG_DEFAULT \
     .chain_len = 1, \
+    .wait_delay = 100, \
     .bit_order = SNx4595_DEFAULT_BIT_ORDER, \
     .byte_order = SNx4595_DEFAULT_BYTE_ORDER, \
-    .pin_auto_update = true, \
+    .auto_flush = true, \
+    .value_cache = NULL, \
+    LOCK_CONFIG_INC() \
     .snx4 = NULL
 #define SNx4595_CONFIG(...) CONFIG(snx4595_config_t, SNx4595_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 

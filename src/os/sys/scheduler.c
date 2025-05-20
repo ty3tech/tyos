@@ -69,7 +69,7 @@ static void __scheduler_begin_frame(sys_scheduler_t *self) {
     }
 #endif
 
-    os_exec_timed_funcs(sys.clk.cur_frame);
+    os_exec_timed_funcs(sys.clk.frame);
     __process_queued_events(self);
 
     PROF_END();
@@ -77,7 +77,7 @@ static void __scheduler_begin_frame(sys_scheduler_t *self) {
 
 static void __scheduler_end_frame(sys_scheduler_t *self) {
 #ifdef REPORT_FRAME_ALLOCS
-    mem_update_frame(sys.clk.cur_frame);
+    mem_update_frame(sys.clk.frame);
 #endif
 
 #if OS_LOG_FRAMES
@@ -140,8 +140,6 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
         sleep_ticks(100);
         return CODE_NO_CHANGE;
     } else {
-        sys.frame++;
-
 #if CFG_USR_THREADING_ENABLED
         if (thread_scheduler_update(thread_scheduler_current())) {
             port_switch_context();

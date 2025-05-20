@@ -63,17 +63,10 @@ typedef struct __hashtable_config {
     len_t init_capacity;
     const allocator_t *mem;
 #if OS_CAPS(CORE_ATOMIC)
-    atomic_op_t *lock;
-    ticks_t lock_timeout;
+    lock_config_t lock;
 #endif
     flags8_t flags;
 } hashtable_config_t;
-
-#if OS_CAPS(CORE_ATOMIC)
-#define HASHTABLE_CONFIG_LOCK_DEFAULT .lock = NULL, .lock_timeout = 0,
-#else
-#define HASHTABLE_CONFIG_LOCK_DEFAULT
-#endif
 
 #define HASHTABLE_CONFIG_DEFAULT \
     .key_type = HASHTABLE_KEY_PTR, \
@@ -84,7 +77,7 @@ typedef struct __hashtable_config {
     .on_remove = NULL, \
     .init_capacity = HASHTABLE_INITIAL_CAPACITY_DEF, \
     .impl_flags = HASHTABLE_DEF_FLAGS, \
-    HASHTABLE_CONFIG_LOCK_DEFAULT \
+    LOCK_CONFIG_INC() \
     .flags = HASHTABLE_FLAG_NONE, \
     .mem = ALLOCATOR_DEFAULT
 #define HASHTABLE_CONFIG(...) CONFIG(hashtable_config_t, HASHTABLE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
@@ -102,6 +95,9 @@ typedef struct __hashtable {
     hashtable_entry_t *entries;  // hash slots
     size_t capacity;    // size of _entries array
     size_t length;      // number of items in hash table
+#if OS_CAPS(CORE_ATOMIC)
+    lock_t *lock;  // lock for thread safety
+#endif
 } hashtable_t;
 
 

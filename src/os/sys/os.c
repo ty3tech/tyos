@@ -2,7 +2,7 @@
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
 #include "t3/core/time.h"
-#include "t3/atomic.h"
+#include "t3/core/atomic.h"
 #include "t3/sys/os.h"
 #include "t3/hal/sys.h"
 #include "t3/perf.h"
@@ -87,7 +87,7 @@ static void __os_begin_frame() {
     // allowed on the global scope like this?
     indent_to(0);
     stopwatch_update(&sys.clk);
-    mem_update_frame(sys.frame);
+    mem_update_frame(sys.clk.frame);
 
 #if MEASURE_OS_FRAME_TIME
     if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
@@ -95,7 +95,7 @@ static void __os_begin_frame() {
     }
 #endif
 
-    os_exec_timed_funcs(sys.clk.cur_frame);
+    os_exec_timed_funcs(sys.clk.frame);
     __process_queued_events();
 
     PROF_END();
@@ -103,7 +103,7 @@ static void __os_begin_frame() {
 
 static void __os_end_frame() {
 #ifdef REPORT_FRAME_ALLOCS
-    mem_update_frame(sys.clk.cur_frame);
+    mem_update_frame(sys.clk.frame);
 #endif
 
 #if OS_LOG_FRAMES
@@ -126,7 +126,7 @@ static void __os_update() {
     } else if (sys.state == OS_STATE_SLEEPING) {
         sleep_ticks(100);
     } else {
-        sys.frame++;
+        sys.clk.frame++;
 
 #if CFG_USR_THREADING_ENABLED
         if (thread_scheduler_update(thread_scheduler_current())) {
