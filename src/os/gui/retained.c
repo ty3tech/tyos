@@ -8,6 +8,7 @@
 code_t gui_interface_retained_init(gui_interface_retained_t *self) {
     self->base.impl = self;
     self->base.mode = GUI_MODE_RETAINED;
+    self->base.impl_type = GUI_IMPL_ELEMENTS;
     return CODE_SUCCESS;
 }
 

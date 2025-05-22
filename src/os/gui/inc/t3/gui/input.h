@@ -14,7 +14,7 @@ typedef enum {
     GUI_INPUT_TYPE_BUTTON = 1,
     GUI_INPUT_TYPE_SCROLLER = 2,
     GUI_INPUT_TYPE_POINTER = 4,
-    GUI_INPUT_TYPE_CUSTOM = 4,
+    GUI_INPUT_TYPE_CUSTOM = 8,
 } gui_input_type_t;
 
 typedef enum {
@@ -37,6 +37,8 @@ typedef struct __gui_input {
     impl_t impl;
     code_t (*impl_update)(gui_input_t *self, queue_t *event_queue);
     event_t on_input_event;
+    uint32_t flags;
+    uint32_t tag;
     bool is_enabled;
     bool is_active;
 } gui_input_t;
@@ -46,12 +48,14 @@ typedef struct {
     gui_input_type_t input_type;
     gui_input_event_t event_type;
     impl_t impl;
+    size_t impl_size;
 } gui_input_event_args_t;
 
 typedef struct {
     gui_input_type_t input_type;
     gui_input_event_t events;
     impl_t impl;
+    uint32_t flags;
     bool is_enabled;
     code_t (*impl_update)(gui_input_t *self, queue_t *event_queue);
 } gui_input_config_t;
@@ -60,6 +64,7 @@ typedef struct {
     .input_type = GUI_INPUT_TYPE_NONE, \
     .events = GUI_INPUT_EVENT_NONE, \
     .impl = NULL, \
+    .flags = 0, \
     .impl_update = NULL, \
     .is_enabled = true
 #define GUI_INPUT_CONFIG(...) CONFIG(gui_input_config_t, GUI_INPUT_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
@@ -228,7 +233,8 @@ code_t gui_input_button_init_from_btn(gui_input_button_t *self, btn_ctrl_t *btn,
     gui_input_button_config_t *config);
 #endif
 
-code_t gui_input_scroller_init(gui_input_scroller_t *self, gui_input_scroller_config_t *config);
+code_t gui_input_scroller_init(gui_input_scroller_t *self, gui_input_scroll_direction_t directions,
+    gui_input_scroller_config_t *config);
 #if OS_CAPS(IO_CONTROLS)
 code_t gui_input_scroller_init_from_rot(gui_input_scroller_t *self, rot_ctrl_t *rot_vertical, 
     rot_ctrl_t *rot_horizontal, gui_input_scroller_config_t *config);

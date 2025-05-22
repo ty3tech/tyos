@@ -3,6 +3,7 @@
 
 #include "t3/core.h"
 #include "t3/core/time.h"
+#include "t3/component.h"
 #include "t3/core/events.h"
 #include "t3/nullable.h"
 #include "t3/props.h"
@@ -21,6 +22,31 @@
 #define CONTROLS_USE_IRQ_DEFAULT true
 #define CTRL_NAME_MAX_LEN 16
 
+#ifndef CTRL_LOG
+#if OS_CAPS(CORE_LOG)
+#define CTRL_LOG self->base.log
+#else
+#define CTRL_LOG NULL
+#endif
+#endif
+
+#if OS_CAPS(CORE_LOG)
+#define CTRL_LOG_CONFIG_DEFAULT , .log_config = NULL, .log = NULL
+#define ctrl_debug(_msg, ...) CTRL_LOG != NULL ? component_debug(CTRL_LOG, _msg OPT_VARGS(__VA_ARGS__)) : debug(_msg OPT_VARGS(__VA_ARGS__));
+#define ctrl_verbose(_msg, ...) CTRL_LOG != NULL ? component_verbose(CTRL_LOG, _msg OPT_VARGS(__VA_ARGS__)) : verbose(_msg OPT_VARGS(__VA_ARGS__));
+#define ctrl_info(_msg, ...) CTRL_LOG != NULL ? component_info(CTRL_LOG, _msg OPT_VARGS(__VA_ARGS__)) : info(_msg OPT_VARGS(__VA_ARGS__));
+#define ctrl_warn(_msg, ...) CTRL_LOG != NULL ? component_warn(CTRL_LOG, _msg OPT_VARGS(__VA_ARGS__)) : warn(_msg OPT_VARGS(__VA_ARGS__));
+#define ctrl_error(_code, _msg, ...) CTRL_LOG != NULL ? component_error(CTRL_LOG, _code, _msg OPT_VARGS(__VA_ARGS__)) : error(_code, _msg OPT_VARGS(__VA_ARGS__));
+#define ctrl_fatal(_code, _msg, ...) CTRL_LOG != NULL ? component_fatal(CTRL_LOG, _code, _msg OPT_VARGS(__VA_ARGS__)) : fatal(_code, _msg OPT_VARGS(__VA_ARGS__));
+#else
+#define CTRL_LOG_CONFIG_DEFAULT
+#define ctrl_debug(_msg, ...)
+#define ctrl_verbose(_msg, ...)
+#define ctrl_info(_msg, ...)
+#define ctrl_warn(_msg, ...)
+#define ctrl_error(_code, _msg, ...)
+#define ctrl_fatal(_code, _msg, ...)
+#endif
 
 typedef enum {
     CTRL_TYPE_BTN,
@@ -30,6 +56,7 @@ typedef enum {
     CTRL_TYPE_SW2,
     CTRL_TYPE_SW3,
     CTRL_TYPE_JOY2,
+    CTRL_TYPE_CUSTOM,
 } ctrl_type_t;
 
 typedef enum {
@@ -78,32 +105,52 @@ make_event(Tret, Tctrl##_##name, struct __##Tctrl##_##ctrl sender)
 
 // make_ctrl_event(void, btn, pressed);
 
-struct __ctrl;
+typedef struct __ctrl ctrl_t;
+typedef struct __ctrl_impl ctrl_impl_t;
 // TODO: can we remove clock from this handler? it's not used in all cases and 
 // is available on ctrl_mgr
-typedef void(*ctrl_update_handler_d)(struct __ctrl *ctrl);
+typedef void(*ctrl_update_handler_d)(ctrl_t *ctrl);
+
 
 typedef struct __ctrl {
     ctrl_id_t id;
     ctrl_type_t ctrl_type;
-    void *impl;
+    impl_t impl;
     ctrl_update_handler_d update;
     prop_t *prop;
     bool use_irq;
     bool use_value_cache;
+    debug_name();
+#if OS_CAPS(CORE_LOG)
+    component_log_t *log;
+#endif
 } ctrl_t;
 
+typedef struct __ctrl_impl {
+    ctrl_t base;
+} ctrl_impl_t;
+
 typedef struct {
+    debug_name();
     prop_t *prop;
     bool use_irq;
     bool use_value_cache;
+#if OS_CAPS(CORE_LOG)
+    component_log_t *log;
+    log_config_t *log_config;
+#endif
 } ctrl_config_t;
 
 #define CTRL_CONFIG_DEFAULT \
+    .debug_name = {0}, \
     .prop = NULL, \
     .use_irq = CONTROLS_USE_IRQ_DEFAULT, \
-    .use_value_cache = false
+    .use_value_cache = false \
+    CTRL_LOG_CONFIG_DEFAULT
 #define CTRL_CONFIG(...) CONFIG(ctrl_config_t, CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+
 
 
 
@@ -334,6 +381,7 @@ typedef struct {
     stopwatch_t *clock;
     len_t control_count_hint;
     bool enable_irq;
+    pool_t *ctrl_logs;
     // minimum time between updates, 0 for no limit
     ticks_t update_interval;
 } ctrl_mgr_config_t;
@@ -342,6 +390,7 @@ typedef struct {
     .clock = NULL, \
     .control_count_hint = 0, \
     .enable_irq = CONTROLS_USE_IRQ_DEFAULT, \
+    .ctrl_logs = NULL, \
     .update_interval = 0
 #define CTRL_MGR_CONFIG(...) CONFIG(ctrl_mgr_config_t, CTRL_MGR_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 

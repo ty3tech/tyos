@@ -26,8 +26,16 @@ typedef enum {
     GUI_MODE_RETAINED,
 } gui_mode_t;
 
+typedef enum {
+    GUI_IMPL_NONE,
+    GUI_IMPL_NUKLEAR,
+    GUI_IMPL_ELEMENTS,
+    GUI_IMPL_CUSTOM,
+} gui_impl_t;
+
 typedef struct {
     gui_mode_t mode;
+    gui_impl_t impl_type;
     impl_t impl;
 } gui_interface_t;
 
@@ -70,6 +78,7 @@ typedef struct __gui_engine {
     canvas_t *canvas;
     gui_scene_t *scene;
     gui_input_mgr_t *input_mgr;
+    bool is_locked;
     struct {
         // user callbacks for injecting global behavior before/after drawing a scene,
         // such as drawing a background or overlay, or handling global input
@@ -104,6 +113,8 @@ code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *can
 code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr);
 code_t gui_engine_update(gui_engine_t *self);
 code_t gui_engine_draw(gui_engine_t *self);
+code_t gui_engine_lock(gui_engine_t *self);
+code_t gui_engine_unlock(gui_engine_t *self);
 void gui_engine_dispose(gui_engine_t *self);
 code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene);
 

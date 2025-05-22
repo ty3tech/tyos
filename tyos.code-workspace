@@ -214,7 +214,10 @@
 			"shared_mutex": "c",
 			"syncstream": "c",
 			"props.h": "c",
-			"cstddef": "c"
+			"cstddef": "c",
+			"gui.h": "c",
+			"menu.h": "c",
+			"gtrpal_config.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

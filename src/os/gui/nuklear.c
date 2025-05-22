@@ -145,6 +145,7 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_in
     interface->alloc.userdata.ptr = interface;
     interface->handle_input = handle_input;
 
+    interface->base.base.impl_type = GUI_IMPL_NUKLEAR;
     interface->base.impl = interface;
     // interface->base.begin_scene = __nuklear_begin_scene;
     // interface->base.update_scene = __nuklear_update_scene;

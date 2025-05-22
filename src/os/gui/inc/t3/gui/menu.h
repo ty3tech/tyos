@@ -9,6 +9,7 @@ typedef void(*menu_action_t)(struct __menu_item *self);
 
 typedef struct __menu_item {
     char *title;
+    char *description;
     int index;
     struct __menu_item *parent;
     struct __menu_item **children;
@@ -26,6 +27,12 @@ typedef struct {
     void(*load_menu)(menu_item_t *menu);
     bool(*on_rotate)(int delta);
 } menu_state_t;
+
+// typedef struct {
+//     arraylist_t *root_items;
+//     menu_item_t *active_menu;
+//     int selected_index;
+// } menu_t;
 
 
 void menu_state_init(menu_state_t *self, menu_item_t *root, menu_action_t load_menu);

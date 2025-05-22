@@ -8,13 +8,26 @@ static void __gui_input_mgr_on_input_event(event_t *event, void *sender, void *a
     gui_input_mgr_t *self = (gui_input_mgr_t *)state;
     gui_input_t *input = (gui_input_t *)sender;
     gui_input_event_args_t *event_args = (gui_input_event_args_t *)args;
-
+    
     if (self == NULL || input == NULL || event_args == NULL) {
         error(CODE_NULL_REF, "__gui_input_mgr_on_input_event: self, input, or event_args is NULL");
         return;
     }
 
-    try(queue_enqueue(&self->event_queue, event_args));
+    // if we're using an event queue, we have to assume these event_args are stack allocated
+    // and need to be in the heap since by the time they're processed, the stack frame
+    // will be gone along with the event_args. so, we create a copy here which is
+    // not ideal, and could use a better solution, but for now this works
+    // TODO: maybe a pool, but the arg size is variable
+    // TODO: maybe just a pre-allocated chunk of memory that we self-manage for the queue?
+    gui_input_event_args_t *event_args_copy = MALLOC(event_args->impl_size);
+    if (event_args_copy == NULL) {
+        error(CODE_ALLOC_FAIL, "__gui_input_mgr_on_input_event: failed to allocate memory for event_args_copy");
+        return;
+    }
+    MEMCPY(event_args_copy, event_args, event_args->impl_size);
+
+    try(queue_enqueue(&self->event_queue, event_args_copy));
 }
 
 code_t gui_input_mgr_init(gui_input_mgr_t *self, gui_input_t **inputs, slen_t input_count) {
@@ -107,6 +120,7 @@ static code_t __gui_input_init(gui_input_t *self, gui_input_config_t *config) {
     self->input_type = config->input_type;
     self->events = config->events;
     self->impl = config->impl;
+    self->flags = config->flags;
     self->impl_update = config->impl_update;
     self->is_enabled = config->is_enabled;
     self->is_active = false;
@@ -130,16 +144,17 @@ static code_t __gui_input_button_handle_event(gui_input_button_t *self, void *sr
     }
 
     gui_input_button_event_args_t event_args = {
-        .btn = self,
-        .src = src,
-        .event = event_type,
-        .last_change = last_change,
         .base = {
             .input = &self->base,
             .input_type = self->base.input_type,
             .event_type = event_type,
-            .impl = &event_args
-        }
+            .impl = &event_args,
+            .impl_size = sizeof(gui_input_button_event_args_t),
+        },
+        .btn = self,
+        .src = src,
+        .event = event_type,
+        .last_change = last_change,
     };
 
     if (event_type == GUI_INPUT_EVENT_PRESS) {
@@ -161,7 +176,7 @@ static code_t __gui_input_button_handle_event(gui_input_button_t *self, void *sr
 
     self->base.is_active = true;
 
-    event_emit(&self->on_press, self, &event_args);
+    event_emit(&self->on_press, self, &event_args.base);
 
     self->base.is_active = false;
 
@@ -322,6 +337,13 @@ static void __gui_input_scroller_rot_vertical_handler(event_t *event, void *send
     self->base.is_active = true;
 
     gui_input_scroll_event_args_t event_args = {
+        .base = {
+            .input = &self->base,
+            .input_type = self->base.input_type,
+            .event_type = GUI_INPUT_EVENT_VERTICAL_SCROLL,
+            .impl = &event_args,
+            .impl_size = sizeof(gui_input_scroll_event_args_t),
+        },
         .scroller = self,
         .src = rot,
         .direction = rot->dir > 0 ? GUI_INPUT_SCROLL_UP : 
@@ -329,7 +351,7 @@ static void __gui_input_scroller_rot_vertical_handler(event_t *event, void *send
         .delta = rot->dir
     };
 
-    event_emit(&self->on_scroll, self, &event_args);
+    event_emit(&self->on_scroll, self, &event_args.base);
 
     self->base.is_active = false;
 }
@@ -360,6 +382,13 @@ static void __gui_input_scroller_rot_horizontal_handler(event_t *event, void *se
     self->base.is_active = true;
 
     gui_input_scroll_event_args_t event_args = {
+        .base = {
+            .input = &self->base,
+            .input_type = self->base.input_type,
+            .event_type = GUI_INPUT_EVENT_HORIZONTAL_SCROLL,
+            .impl = &event_args,
+            .impl_size = sizeof(gui_input_scroll_event_args_t),
+        },
         .scroller = self,
         .src = rot,
         .direction = rot->dir > 0 ? GUI_INPUT_SCROLL_RIGHT : 
@@ -367,17 +396,20 @@ static void __gui_input_scroller_rot_horizontal_handler(event_t *event, void *se
         .delta = rot->dir
     };
 
-    event_emit(&self->on_scroll, self, &event_args);
+    event_emit(&self->on_scroll, self, &event_args.base);
 
     self->base.is_active = false;
 }
 
-code_t gui_input_scroller_init(gui_input_scroller_t *self, gui_input_scroller_config_t *config) {
+code_t gui_input_scroller_init(gui_input_scroller_t *self, gui_input_scroll_direction_t directions, 
+    gui_input_scroller_config_t *config) {
     validate(self != NULL);
 
     if (config == NULL) {
         config = &GUI_INPUT_SCROLLER_CONFIG();
     }
+
+    self->directions = directions;
 
     if (config->base.impl == NULL) {
         config->base.impl = self;
@@ -405,6 +437,8 @@ code_t gui_input_scroller_init_from_rot(gui_input_scroller_t *self, rot_ctrl_t *
         config = &GUI_INPUT_SCROLLER_CONFIG();
     }
     
+    gui_input_scroll_direction_t directions = GUI_INPUT_SCROLL_NONE;
+
     if (config->rot_vertical != NULL && config->rot_vertical != rot_vertical) {
         return error(CODE_INVALID_ARGS, "gui_input_scroll_init_from_rot: config->rot is not NULL and not the same as rot");
     } else if (config->rot_horizontal != NULL && config->rot_horizontal != rot_horizontal) {
@@ -420,13 +454,15 @@ code_t gui_input_scroller_init_from_rot(gui_input_scroller_t *self, rot_ctrl_t *
 
     if (config->rot_vertical != NULL) {
         config->base.events = GUI_INPUT_EVENT_VERTICAL_SCROLL;
+        directions |= GUI_INPUT_SCROLL_UP | GUI_INPUT_SCROLL_DOWN;
         event_subscribe(&config->rot_vertical->on_rotate, __gui_input_scroller_rot_vertical_handler, self);
     } else if (config->rot_horizontal != NULL) {
         config->base.events = GUI_INPUT_EVENT_HORIZONTAL_SCROLL;
+        directions |= GUI_INPUT_SCROLL_LEFT | GUI_INPUT_SCROLL_RIGHT;
         event_subscribe(&config->rot_horizontal->on_rotate, __gui_input_scroller_rot_horizontal_handler, self);
     }
     
-    return gui_input_scroller_init(self, config);
+    return gui_input_scroller_init(self, directions, config);
 }
 
 #endif

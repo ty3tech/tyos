@@ -1,5 +1,6 @@
 #include "t3/ic/io/snx4.h"
 #include "t3/math.h"
+#include "t3/core/bin.h"
 #include "t3/io/board.h"
 #include "t3/io/gpio.h"
 #include "t3/ic/io/snx4165.h"
@@ -285,5 +286,149 @@ code_t snx4_pin_init(snx4_gpio_t *snx4, io_pin_t *pin, pin_number_t pin_num, boo
     
     return CODE_SUCCESS;
 }
+
+
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+static code_t __snx4_validate_print(snx4_gpio_t *self, bool validate_sync, bool print_pin_values, 
+    bool print_reg_values, bool print_read, bool print_write) {
+#else
+static code_t __snx4_validate_print(snx4_gpio_t *self, bool validate_sync, bool print_pin_values, 
+    bool print_reg_values) {
+    bool print_read = true;
+    bool print_write = true;
+#endif
+    validate(self != NULL);
+    validatecs(print_pin_values || print_reg_values, CODE_INVALID_ARGS, "print_pin_values and print_reg_values cannot both be false");
+
+#if OS_CAPS(IC_SNx4165)
+    byte_t read_pin_mask[self->snx4165 != NULL ? self->gpio.pin_cnt / SNx4_PIN_CNT : 0];
+    MEMSET(read_pin_mask, 0, sizeof(read_pin_mask));
+    bool read_mismatch = false;
+#endif
+
+#if OS_CAPS(IC_SNx4595)
+    byte_t write_pin_mask[self->snx4595 != NULL ? self->gpio.pin_cnt / SNx4_PIN_CNT : 0];
+    MEMSET(write_pin_mask, 0, sizeof(write_pin_mask));
+    bool write_mismatch = false;
+#endif
+
+    divmodu32_result_t divmod;
+
+    for (int i = 0; i < self->gpio.pin_cnt; i++) {
+        io_pin_t *pin = &self->gpio.pins[i];
+        if (pin == NULL) {
+            error(CODE_NULL_REF, "snx4_sync_pin_values: pin %d is null", i);
+            continue;
+        }
+
+        divmod = divmodu32(i, SNx4165_PIN_COUNT);
+        slen_t ibyte = divmod.quotient;
+        slen_t ibit = divmod.remainder;
+
+#if OS_CAPS(IC_SNx4165)
+        if (print_read && self->snx4165 != NULL) {
+            bool snx4_value = (self->snx4165->value_cache[ibyte] & (1 << ibit)) > 0;
+            read_pin_mask[ibyte] |= (pin->last_read_value << ibit);
+
+            if (pin->last_read_value != snx4_value) {
+                read_mismatch = true;
+                // error(CODE_INVALID_STATE, "snx4165_validate_pin_sync: pin[%d] value mismatch: %i != %i", i, pin->last_read_value, snx4_value);
+                // pin->last_read_value = snx4_value;
+            }
+        }
+#endif
+
+#if OS_CAPS(IC_SNx4595)
+        if (print_write && self->snx4595 != NULL) {
+            bool snx4_value = (self->snx4595->value_cache[ibyte] & (1 << ibit)) > 0;
+            write_pin_mask[ibyte] |= (pin->last_write_value << ibit);
+            
+            if (pin->last_write_value != snx4_value) {
+                write_mismatch = true;
+            }
+        }
+    }
+#endif
+
+    if (validate_sync && (read_mismatch || write_mismatch)) {
+        // this is for testing purposes only, PRINTB has a global buffer that is reused, so if there
+        // are multiple calls to it before the buffer is printed, it will overwrite the previous output
+        char printb_buf2[PRINTB_BUF_SIZE];
+        ibuf_t printb_ibuf2;
+        ibuf_init(&printb_ibuf2, printb_buf2, PRINTB_BUF_SIZE, DATATYPE_CHAR, false);
+        
+#if OS_CAPS(IC_SNx4165)
+        if (read_mismatch) {
+            error(CODE_INVALID_STATE, "snx4165_validate_pin_sync: pins:%s != snx4:%s", 
+                PRINTB(read_pin_mask, (self->snx4165->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4165->byte_order, .print_byte_order = self->snx4165->bit_order),
+                PRINTB(self->snx4165->value_cache, (self->snx4165->chain_len * SNx4_PIN_CNT), .buf = &printb_ibuf2, .print_byte_order = self->snx4165->byte_order, .print_byte_order = self->snx4165->bit_order));
+        }
+#endif
+#if OS_CAPS(IC_SNx4595)
+        if (write_mismatch) {
+            error(CODE_INVALID_STATE, "snx4595_validate_pin_sync: pins:%s != snx4:%s", 
+                PRINTB(write_pin_mask, (self->snx4595->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4595->byte_order, .print_byte_order = self->snx4595->bit_order),
+                PRINTB(self->snx4595->value_cache, (self->snx4595->chain_len * SNx4_PIN_CNT), .buf = &printb_ibuf2, .print_byte_order = self->snx4595->byte_order, .print_byte_order = self->snx4595->bit_order));
+        }
+#endif
+
+        return CODE_INVALID_STATE;
+    } else {
+        if (!validate_sync) {
+            // only print if not validating sync, otherwise we only print the mismatches
+            if (print_read) {
+                if (print_pin_values && print_reg_values) {
+                    info("snx4_print_values: pins_read:%s | snx4165:%s", 
+                        PRINTB(read_pin_mask, (self->snx4165->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4165->byte_order, .print_byte_order = self->snx4165->bit_order),
+                        PRINTB(self->snx4165->value_cache, (self->snx4165->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4165->byte_order, .print_byte_order = self->snx4165->bit_order));
+                } else if (print_pin_values) {
+                    info("snx4_print_values: pins_read:%s", 
+                        PRINTB(read_pin_mask, (self->snx4165->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4165->byte_order, .print_byte_order = self->snx4165->bit_order));
+                } else {
+                    info("snx4_print_values: snx4165:%s", 
+                        PRINTB(self->snx4165->value_cache, (self->snx4165->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4165->byte_order, .print_byte_order = self->snx4165->bit_order));
+                }
+            }
+            if (print_write) {
+                if (print_pin_values && print_reg_values) {
+                    info("snx4_print_values: pins_write:%s | snx4595:%s", 
+                        PRINTB(write_pin_mask, (self->snx4595->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4595->byte_order, .print_byte_order = self->snx4595->bit_order),
+                        PRINTB(self->snx4595->value_cache, (self->snx4595->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4595->byte_order, .print_byte_order = self->snx4595->bit_order));
+                } else if (print_pin_values) {
+                    info("snx4_print_values: pins_write:%s", 
+                        PRINTB(write_pin_mask, (self->snx4595->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4595->byte_order, .print_byte_order = self->snx4595->bit_order));
+                } else {
+                    info("snx4_print_values: snx4595:%s", 
+                        PRINTB(self->snx4595->value_cache, (self->snx4595->chain_len * SNx4_PIN_CNT), .print_byte_order = self->snx4595->byte_order, .print_byte_order = self->snx4595->bit_order));
+                }
+            }
+        }
+        
+        return CODE_SUCCESS;
+    }
+}
+
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+code_t snx4_validate_pin_sync(snx4_gpio_t *self, bool validate_read_pins, bool validate_write_pins) {
+#else
+code_t snx4_validate_pin_sync(snx4_gpio_t *self) {
+    bool validate_read_pins = true;
+    bool validate_write_pins = true;
+#endif
+
+    return __snx4_validate_print(self, true, true, true, validate_read_pins, validate_write_pins);
+}
+
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+code_t snx4_print_values(snx4_gpio_t *self, bool print_pin_values, bool print_reg_values, 
+    bool print_read, bool print_write) {
+#else
+code_t snx4_print_values(snx4_gpio_t *self, bool print_pin_values, bool print_reg_values) {
+    bool print_read = true;
+    bool print_write = true;
+#endif
+    return __snx4_validate_print(self, false, print_pin_values, print_reg_values, print_read, print_write);
+}
+
 
 #endif

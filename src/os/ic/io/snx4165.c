@@ -7,7 +7,7 @@
 #if OS_CAPS(IC_SNx4165)
 
 #define SNx4_DEBUG_READ 0
-#define VALIDATE_PIN_SYNC 1
+#define VALIDATE_PIN_SYNC 0
 
 // TODO: safe to use a global buffer here? should just alloc per instance?
 static byte_t __read_cache[SNx4165_MAX_CHAIN_LEN];
@@ -39,48 +39,48 @@ code_t snx4165_init(snx4165_t *self, snx4165_interfaces_t *interface, snx4165_co
     return CODE_SUCCESS;
 }
 
-static code_t __snx4165_validate_pin_sync(snx4165_t *self) {
-    byte_t pin_mask[self->chain_len];
-    MEMSET(pin_mask, 0, sizeof(pin_mask));
-    bool mismatch = false;
-    divmodu32_result_t divmod;
+// static code_t __snx4165_validate_pin_sync(snx4165_t *self) {
+//     byte_t pin_mask[self->chain_len];
+//     MEMSET(pin_mask, 0, sizeof(pin_mask));
+//     bool mismatch = false;
+//     divmodu32_result_t divmod;
 
-    for (int i = 0; i < self->chain_len * SNx4_PIN_CNT; i++) {
-        io_pin_t *pin = &self->snx4->gpio.pins[i];
-        if (pin == NULL) {
-            error(CODE_NULL_REF, "snx4165_sync_pin_values: pin %d is null", i);
-            continue;
-        }
+//     for (int i = 0; i < self->chain_len * SNx4_PIN_CNT; i++) {
+//         io_pin_t *pin = &self->snx4->gpio.pins[i];
+//         if (pin == NULL) {
+//             error(CODE_NULL_REF, "snx4165_sync_pin_values: pin %d is null", i);
+//             continue;
+//         }
 
-        divmod = divmodu32(i, SNx4165_PIN_COUNT);
+//         divmod = divmodu32(i, SNx4165_PIN_COUNT);
 
-        bool snx4_value = (self->value_cache[divmod.quotient] & (1 << divmod.remainder)) > 0;
-        // bool snx4_value = (self->value_cache[i / 8] & (1 << (i % 8))) > 0;
+//         bool snx4_value = (self->value_cache[divmod.quotient] & (1 << divmod.remainder)) > 0;
+//         // bool snx4_value = (self->value_cache[i / 8] & (1 << (i % 8))) > 0;
 
-        // pin_mask[(self->chain_len - 1) - divmod.quotient] |= (snx4_value << divmod.remainder);
-        pin_mask[divmod.quotient] |= (pin->last_read_value << divmod.remainder);
+//         // pin_mask[(self->chain_len - 1) - divmod.quotient] |= (snx4_value << divmod.remainder);
+//         pin_mask[divmod.quotient] |= (pin->last_read_value << divmod.remainder);
         
-        if (pin->last_read_value != snx4_value) {
-            mismatch = true;
-            // error(CODE_INVALID_STATE, "snx4165_validate_pin_sync: pin[%d] value mismatch: %i != %i", i, pin->last_read_value, snx4_value);
-            // pin->last_read_value = snx4_value;
-        }
-    }
+//         if (pin->last_read_value != snx4_value) {
+//             mismatch = true;
+//             // error(CODE_INVALID_STATE, "snx4165_validate_pin_sync: pin[%d] value mismatch: %i != %i", i, pin->last_read_value, snx4_value);
+//             // pin->last_read_value = snx4_value;
+//         }
+//     }
 
-    if (mismatch) {
-        // this is for testing purposes only, PRINTB has a global buffer that is reused, so if there
-        // are multiple calls to it before the buffer is printed, it will overwrite the previous output
-        char printb_buf2[PRINTB_BUF_SIZE];
-        ibuf_t printb_ibuf2;
-        ibuf_init(&printb_ibuf2, printb_buf2, PRINTB_BUF_SIZE, DATATYPE_CHAR, false);
+//     if (mismatch) {
+//         // this is for testing purposes only, PRINTB has a global buffer that is reused, so if there
+//         // are multiple calls to it before the buffer is printed, it will overwrite the previous output
+//         char printb_buf2[PRINTB_BUF_SIZE];
+//         ibuf_t printb_ibuf2;
+//         ibuf_init(&printb_ibuf2, printb_buf2, PRINTB_BUF_SIZE, DATATYPE_CHAR, false);
         
-        return error(CODE_INVALID_STATE, "snx4165_validate_pin_sync: pins:%s != snx4:%s", 
-            PRINTB(pin_mask, (self->chain_len * SNx4_PIN_CNT), .print_byte_order = self->byte_order, .print_byte_order = self->bit_order),
-            PRINTB(self->value_cache, (self->chain_len * SNx4_PIN_CNT), .buf = &printb_ibuf2, .print_byte_order = self->byte_order, .print_byte_order = self->bit_order));
-    } else {
-        return CODE_SUCCESS;
-    }
-}
+//         return error(CODE_INVALID_STATE, "snx4165_validate_pin_sync: pins:%s != snx4:%s", 
+//             PRINTB(pin_mask, (self->chain_len * SNx4_PIN_CNT), .print_byte_order = self->byte_order, .print_byte_order = self->bit_order),
+//             PRINTB(self->value_cache, (self->chain_len * SNx4_PIN_CNT), .buf = &printb_ibuf2, .print_byte_order = self->byte_order, .print_byte_order = self->bit_order));
+//     } else {
+//         return CODE_SUCCESS;
+//     }
+// }
 
 static code_t __snx4165_sync_pin_values(snx4165_t *self, byte_t *data_buf) {
     if (self->snx4 != NULL) {
@@ -110,42 +110,13 @@ static code_t __snx4165_sync_pin_values(snx4165_t *self, byte_t *data_buf) {
             }
         }
 
-        // // bytes are read in MSB first, but bits are read in LSB first,
-        // // so we need to reverse the bits in each byte if the bit order is MSB
-        // for (int ibyte = 0; ibyte < self->chain_len; ibyte++) {
-        //     for (int ibit = SNx4_PIN_CNT - 1; ibit >= 0; ibit--) {
-        //         // TODO: need to sort out these bit/byte order checks throughout these
-        //         // snx4 functions and make sure they are consistent with the config and working
-        //         inst_num_t pin_num = (SNx4_PIN_CNT * self->chain_len) - ((SNx4_PIN_CNT * ibyte) + ibit);
-        //         inst_num_t bit_num = (SNx4_PIN_CNT * ibyte) + (ibit - (SNx4_PIN_CNT - 1));
-
-        //         io_pin_t *pin = &self->snx4->gpio.pins[pin_num];
-        //         if (pin == NULL) {
-        //             error(CODE_NULL_REF, "snx4165_sync_pin_values: pin %d is null", pin_num);
-        //             error_count++;
-        //             continue;
-        //         }
-        
-        //         divmod = divmodu32(bit_num, SNx4165_PIN_COUNT);
-        //         pin->last_read_value = (data_buf[divmod.quotient] & (1 << divmod.remainder)) > 0;
-        //     }
-        // }
-
 #if VALIDATE_PIN_SYNC
-        __snx4165_validate_pin_sync(self);
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+        snx4_validate_pin_sync(self->snx4, true, false);
+#else
+        snx4_validate_pin_sync(self->snx4);
 #endif
-
-        // for (int i = 0; i < self->chain_len * SNx4_PIN_CNT; i++) {
-        //     io_pin_t *pin = &self->snx4->gpio.pins[i];
-        //     if (pin == NULL) {
-        //         error(CODE_NULL_REF, "snx4165_sync_pin_values: pin %d is null", i);
-        //         error_count++;
-        //         continue;
-        //     }
-    
-        //     divmod = divmodu32(i, SNx4165_PIN_COUNT);
-        //     pin->last_read_value = (data_buf[divmod.quotient] & (1 << divmod.remainder)) > 0;
-        // }
+#endif
 
         if (error_count == self->snx4->gpio.pin_cnt) {
             return error(CODE_NULL_REF, "snx4165_sync_pin_values: all pins are null");
@@ -212,29 +183,24 @@ static code_t __snx4165_serial_read(snx4165_t *self, byte_t *data_buf, snx4_chai
 static code_t __snx4165_gpio_load_pins(snx4165_t *self) {
     snx4165_gpio_interface_t *iface = (snx4165_gpio_interface_t*)self->interface.gpio;
 
-    // iface->sh_ld->value.set(iface->sh_ld, true);
-
-    // for (int i = 0; i < SNx4_PIN_CNT; i++) {
-    //     __snx4165_gpio_pulse_clk(self);
-    // }
-
     iface->clk->value.set(iface->clk, true);
-    // data is loaded into each input pin on sh_ld falling edge
-    // if (iface->clk_inh != NULL) {
-    //     iface->clk_inh->value.set(iface->clk_inh, true);
-    //     // io_pin_set_active(iface->clk_inh, true);
-    // }
+    
+    if (iface->clk_inh != NULL) {
+        iface->clk_inh->value.set(iface->clk_inh, true);
+    }
 
-    // io_pin_set_active(iface->clk, false);
+    if (iface->sh_ld->last_read_value == false) {
+        // if the load pin is already low, we need to set it high first
+        iface->sh_ld->value.set(iface->sh_ld, true);
+        wait_ticks(self->wait_delay);
+    }
+    
+    // data is loaded into each input pin on sh_ld falling edge
     iface->sh_ld->value.set(iface->sh_ld, false);
     wait_ticks(self->wait_delay);
     iface->sh_ld->value.set(iface->sh_ld, true);
     wait_ticks(self->wait_delay);
-    // sleep_us(2);
-    // io_pin_set_active(iface->sh_ld, true);
-    // sleep_us(1);
-    // io_pin_set_active(iface->sh_ld, false);
-    // sleep_us(1);
+
     return CODE_SUCCESS;
 }
 
@@ -245,9 +211,6 @@ static void __snx4165_gpio_pulse_clk(snx4165_t *self) {
     wait_ticks(self->wait_delay);
     iface->clk->value.set(iface->clk, true);
     wait_ticks(self->wait_delay);
-    // sleep_us(2);
-    // iface->clk->value.set(iface->clk, false);
-    // sleep_us(2);
 }
 
 static code_t __snx4165_gpio_shift_pins(snx4165_t *self) {
@@ -274,12 +237,6 @@ static bool __snx4165_gpio_read_bit(snx4165_t *self) {
     b = iface->qh->value.get(iface->qh);
     __snx4165_gpio_pulse_clk(self);
 
-    // sleep_us(1);
-    // io_pin_set_active(iface->clk, true);
-    // sleep_us(1);
-    // io_pin_set_active(iface->clk, false); 
-    // sleep_us(1);
-
     return b;
 }
 
@@ -297,14 +254,13 @@ static code_t __snx4165_custom_read(snx4165_t *self, snx4165_interface_t *iface,
     // when chained together, the first snx4165 in the chain produces the first byte,
     // so we read them in ascending order
     int i = 0;
-    // for (int ibyte = 0; ibyte < len; ibyte++) {
-    for (int ibyte = len - 1; ibyte >= 0; ibyte--) {
+    // for (int ibyte = len - 1; ibyte >= 0; ibyte--) {
+    for (int ibyte = 0; ibyte < len; ibyte++) {
         data_buf[ibyte] = 0;
         // bits are read back from pin H - A, so we need to read them in reverse order
         // for them to end up in the 'expected' order in the byte. from there, they can be
         // rearranged based on the bit/byte order settings
         for (int ibit = SNx4_PIN_CNT - 1; ibit >= 0; ibit--) {
-        // for (int ibit = 0; ibit < BITS_PER_BYTE; ibit++) {
             bit = iface->read_bit(self);
             // if invert_output is true, we need to invert the bit read
             if (self->invert_output) {
@@ -315,26 +271,9 @@ static code_t __snx4165_custom_read(snx4165_t *self, snx4165_interface_t *iface,
             debug("snx4165_read[%d]: %d:%d", i, (ibyte * SNx4165_PIN_COUNT) + ibit, bit);
             // debug("snx4165: %i:%i", (l * SNx4_PIN_CNT) + i, b);
 #endif
-
             i++;
         }
     }
-
-//     for (int i = 0; i < len; i++) {
-//         data_buf[i] = 0;
-//         for (int j = 0; j < SNx4_PIN_CNT; j++) {
-//             bit = iface->read_bit(self);
-//             // if invert_output is true, we need to invert the bit read
-//             if (self->invert_output) {
-//                 bit = !bit;
-//             }
-//             data_buf[i] |= bit << j;
-// #if SNx4_DEBUG_READ
-//     debug("snx4165: %i:%i", (i * SNx4165_PIN_COUNT) + j, bit);
-//     // debug("snx4165: %i:%i", (l * SNx4_PIN_CNT) + i, b);
-// #endif
-//         }
-//     }
 
     try_fail(__snx4165_arrange_output(self, data_buf, len));
 
@@ -347,9 +286,9 @@ static code_t __snx4165_custom_read(snx4165_t *self, snx4165_interface_t *iface,
         __snx4165_gpio_pulse_clk(self);
         self->interface.gpio->sh_ld->value.set(self->interface.gpio->clk, true);
         self->interface.gpio->clk->value.set(self->interface.gpio->clk, true);
-        // if (self->interface.gpio->clk_inh != NULL) {
-        //     self->interface.gpio->clk_inh->value.set(self->interface.gpio->clk_inh, true);
-        // }
+        if (self->interface.gpio->clk_inh != NULL) {
+            self->interface.gpio->clk_inh->value.set(self->interface.gpio->clk_inh, true);
+        }
     }
     
     return CODE_SUCCESS;
@@ -378,10 +317,6 @@ code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len) {
         if (self->value_cache != NULL && out_data != NULL && out_data != self->value_cache) {
             MEMCPY(out_data, self->value_cache, len);
         }
-
-        // for (int i = 0; i < SNx4_PIN_CNT; i++) {
-        //     __snx4165_gpio_pulse_clk(self);
-        // }
         
         __snx4165_sync_pin_values(self, data_buf);
     }

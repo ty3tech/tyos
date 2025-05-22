@@ -43,6 +43,30 @@ code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *can
     return CODE_SUCCESS;
 }
 
+code_t gui_engine_lock(gui_engine_t *self) {
+    validate(self != NULL);
+
+    if (self->is_locked) {
+        return CODE_NO_CHANGE;
+    }
+
+    self->is_locked = true;
+
+    return CODE_SUCCESS;
+}
+
+code_t gui_engine_unlock(gui_engine_t *self) {
+    validate(self != NULL);
+
+    if (!self->is_locked) {
+        return CODE_NO_CHANGE;
+    }
+
+    self->is_locked = false;
+
+    return CODE_SUCCESS;
+}
+
 code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr) {
     validate(self != NULL);
 
@@ -64,6 +88,10 @@ code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr) 
 }
 
 code_t gui_engine_update(gui_engine_t *self) {
+    if (self->is_locked) {
+        return CODE_LOCKED;
+    }
+
 #if GUI_WARN_ON_INVALID_STATE
     if (self->scene == NULL) {
         warn("gui_engine_update: scene is NULL");
@@ -94,6 +122,10 @@ code_t gui_engine_update(gui_engine_t *self) {
 }
 
 code_t gui_engine_draw(gui_engine_t *self) {
+    if (self->is_locked) {
+        return CODE_LOCKED;
+    }
+    
 #if GUI_WARN_ON_INVALID_STATE
     if (self->scene == NULL) {
         warn("gui_engine_draw: scene is NULL");
@@ -122,6 +154,10 @@ code_t gui_engine_draw(gui_engine_t *self) {
 code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
     validate(self != NULL);
     // validate(scene == NULL || scene->impl != NULL);
+
+    if (self->is_locked) {
+        return CODE_LOCKED;
+    }
 
     if (scene == self->scene) {
         warn("gui_engine_set_scene: scene is already set to %s", scene == NULL ? "(none)" : scene->name);
@@ -153,6 +189,11 @@ code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
 }
 
 void gui_engine_dispose(gui_engine_t *self) {
+    if (self->is_locked) {
+        error(CODE_LOCKED, "gui_engine_dispose: engine is locked");
+        return;
+    }
+
     self->canvas = NULL;
     self->iface = NULL;
     // TODO: dispose scenes here? or let the caller handle it?
