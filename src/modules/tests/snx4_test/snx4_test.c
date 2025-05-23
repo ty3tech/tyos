@@ -52,8 +52,7 @@ code_t snx4_test_init() {
         board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK, PIN_NUM_SCHEME_GPIO),
         board_claim_pin(sys.board, SNx4_TEST_165_PIN_SH_LD, PIN_NUM_SCHEME_GPIO),
         board_claim_pin(sys.board, SNx4_TEST_165_PIN_QH, PIN_NUM_SCHEME_GPIO),
-        board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK_INH, PIN_NUM_SCHEME_GPIO),
-        NULL
+        board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK_INH, PIN_NUM_SCHEME_GPIO)
     );
     snx4165_config_t snx4165_config = SNx4165_CONFIG();
     snx4165_config.chain_len = CHAIN_LEN;
@@ -102,8 +101,32 @@ code_t snx4_test_start() {
 
 static uint16_t counter = 0;
 
+static code_t __run_read_only_test() {
+    static code_t result;
+    uint16_t r = 0;
+    uint32_t i = 1;
+    
+    while (i > 0) {
+        r = 0;
+        
+        result = snx4165_read(&snx4165, &r, CHAIN_LEN);
+        if (r < 0xffff) {
+            info("ic_test[%i]: INPUT DETECTED", i);
+        }
+        debug("ic_test[%i]: read:%i (0b|%s)", i,
+                r, bin(&r, (PIN_CNT), byte_order, bit_order));
+        
+        sleep_ms(100);
+        i++;
+    }
+
+    return result;
+}
+
 code_t snx4_test_update() {
     // TODO: called every frame while the module is still running
+    return __run_read_only_test();
+    
     static code_t result;
     static len_t claim_cnt = 0;
     static int i, p, c;
@@ -127,22 +150,24 @@ code_t snx4_test_update() {
     #ifdef SNx4_DEBUG_WRITE
         debug("ic_test[%i]: write:%i (0b|%s)", i,
                 w, bin(&w, (PIN_CNT), byte_order, bit_order));
-        debug("----------------------------");
+        // debug("----------------------------");
     #endif
         result = snx4165_read(&snx4165, &r, CHAIN_LEN);
     #ifdef SNx4_DEBUG_READ
         debug("ic_test[%i]: read:%i (0b|%s)", i,
                 r, bin(&r, (PIN_CNT), byte_order, bit_order));
-        debug("----------------------------");
+        // debug("----------------------------");
     #endif
         if (w != r) {
-            error(CODE_TEST_FAIL, "ic_test[%i]: write and read do not match");
+            error(CODE_TEST_FAIL, "ic_test[%i]: write and read do not match", i);
         }
         debug("ic_test[%i]: write:%i (0b|%s) / read:%i (0b|%s) == %s", i,
             w, bin(&w, (PIN_CNT), byte_order, bit_order),
             r, bin(&r, (PIN_CNT), byte_order, bit_order),
             w == r ? "PASS" : "FAIL");
+        debug("----------------------------");
         
+        sleep_ms(500);
     }
 
 

@@ -16,28 +16,111 @@ void gui_interface_init(gui_interface_t *self, gui_mode_t mode) {
     self->impl = NULL;
 }
 
-code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *canvas, gui_scene_t *initial_scene) {
+code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *canvas, gui_engine_config_t *config) {
     validate(self != NULL);
     validate(iface != NULL);
 
+    if (config == NULL) {
+        config = &GUI_ENGINE_CONFIG();
+    }
+
     self->iface = iface;
     self->canvas = canvas;
+    self->input_mgr = NULL;
     self->scene = NULL;
-    self->user_callbacks.on_before_scene_draw = NULL;
-    self->user_callbacks.on_after_scene_draw = NULL;
-    if (initial_scene != NULL) {
-        gui_engine_set_scene(self, initial_scene);
+    self->user_callbacks.on_before_scene_draw = config->on_before_scene_draw;
+    self->user_callbacks.on_after_scene_draw = config->on_after_scene_draw;
+    self->user_callbacks.on_update_input = config->on_update_input;
+    self->user_callbacks.on_begin_scene = config->on_begin_scene;
+    self->user_callbacks.on_end_scene = config->on_end_scene;
+
+    if (config->initial_scene != NULL) {
+        gui_engine_set_scene(self, config->initial_scene);
     }
+
+    if (config->input_mgr != NULL) {
+        gui_engine_set_input_mgr(self, config->input_mgr);
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t gui_engine_lock(gui_engine_t *self) {
+    validate(self != NULL);
+
+    if (self->is_locked) {
+        return CODE_NO_CHANGE;
+    }
+
+    self->is_locked = true;
+
+    return CODE_SUCCESS;
+}
+
+code_t gui_engine_unlock(gui_engine_t *self) {
+    validate(self != NULL);
+
+    if (!self->is_locked) {
+        return CODE_NO_CHANGE;
+    }
+
+    self->is_locked = false;
+
+    return CODE_SUCCESS;
+}
+
+code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr) {
+    validate(self != NULL);
+
+    if (input_mgr == self->input_mgr) {
+        return CODE_NO_CHANGE;
+    }
+
+    if (self->input_mgr != NULL) {
+        if (input_mgr != NULL) {
+            warn("gui_engine_set_input_mgr: input_mgr is already set to %p and will be disposed. you can clear the existing mgr by calling gui_engine_set_input_mgr with NULL", self->input_mgr);
+        }
+        gui_input_mgr_dispose(self->input_mgr);
+        self->input_mgr = NULL;
+    }
+
+    self->input_mgr = input_mgr;
+
     return CODE_SUCCESS;
 }
 
 code_t gui_engine_update(gui_engine_t *self) {
+    if (self->is_locked) {
+        return CODE_LOCKED;
+    }
+
 #if GUI_WARN_ON_INVALID_STATE
     if (self->scene == NULL) {
         warn("gui_engine_update: scene is NULL");
         return CODE_NULL_REF;
     }
 #endif
+
+    if (self->user_callbacks.on_begin_scene != NULL) {
+        try_fail(self->user_callbacks.on_begin_scene(self->scene));
+    }
+
+    if (self->input_mgr != NULL) {
+        try_fail(gui_input_mgr_update(self->input_mgr));
+    }
+
+    if (self->user_callbacks.on_update_input != NULL) {
+        if (self->input_mgr == NULL) {
+            warn("gui_engine_update: on_update_input is set but input_mgr is NULL");
+        } else {
+            try_fail(self->user_callbacks.on_update_input(self, self->input_mgr));
+        }
+    }
+
+    if (self->scene != NULL && self->scene->on_scene_handle_input != NULL) {
+        try_fail(self->scene->on_scene_handle_input(self->scene, self->input_mgr));
+    }
+
     if (self->scene != NULL && self->scene->on_scene_update != NULL) {
         return self->scene->on_scene_update(self->scene);
     } else {
@@ -46,6 +129,10 @@ code_t gui_engine_update(gui_engine_t *self) {
 }
 
 code_t gui_engine_draw(gui_engine_t *self) {
+    if (self->is_locked) {
+        return CODE_LOCKED;
+    }
+    
 #if GUI_WARN_ON_INVALID_STATE
     if (self->scene == NULL) {
         warn("gui_engine_draw: scene is NULL");
@@ -68,12 +155,20 @@ code_t gui_engine_draw(gui_engine_t *self) {
         try_fail(self->user_callbacks.on_after_scene_draw(self->scene));
     }
 
+    if (self->user_callbacks.on_end_scene != NULL) {
+        try_fail(self->user_callbacks.on_end_scene(self->scene));
+    }
+
     return CODE_SUCCESS;
 }
 
 code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
     validate(self != NULL);
     // validate(scene == NULL || scene->impl != NULL);
+
+    if (self->is_locked) {
+        return CODE_LOCKED;
+    }
 
     if (scene == self->scene) {
         warn("gui_engine_set_scene: scene is already set to %s", scene == NULL ? "(none)" : scene->name);
@@ -105,6 +200,11 @@ code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
 }
 
 void gui_engine_dispose(gui_engine_t *self) {
+    if (self->is_locked) {
+        error(CODE_LOCKED, "gui_engine_dispose: engine is locked");
+        return;
+    }
+
     self->canvas = NULL;
     self->iface = NULL;
     // TODO: dispose scenes here? or let the caller handle it?
@@ -113,16 +213,18 @@ void gui_engine_dispose(gui_engine_t *self) {
 }
 
 
-code_t gui_scene_init(gui_scene_t *self, char *name, gui_color_theme_t *theme, gui_scene_handler_t on_scene_enter,
-    gui_scene_handler_t on_scene_exit, gui_scene_handler_t on_scene_update, gui_scene_handler_t on_scene_draw,
-    gui_scene_handler_t on_scene_dispose) {
+code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config) {
+    if (config == NULL) {
+        config = &GUI_SCENE_CONFIG();
+    }
+    
     self->name = name;
-    self->theme = theme;
-    self->on_scene_enter = on_scene_enter;
-    self->on_scene_exit = on_scene_exit;
-    self->on_scene_update = on_scene_update;
-    self->on_scene_draw = on_scene_draw;
-    self->on_scene_dispose = on_scene_dispose;
+    self->theme = config->theme;
+    self->on_scene_enter = config->on_scene_enter;
+    self->on_scene_exit = config->on_scene_exit;
+    self->on_scene_update = config->on_scene_update;
+    self->on_scene_draw = config->on_scene_draw;
+    self->on_scene_dispose = config->on_scene_dispose;
     self->bounds = BOUNDS2(0, 0, 0, 0, ANCHOR_TOP_LEFT);
 
     if (self->theme == NULL) {
@@ -135,5 +237,10 @@ code_t gui_scene_init(gui_scene_t *self, char *name, gui_color_theme_t *theme, g
     
     return CODE_SUCCESS;
 }
+
+bool gui_scene_is_active(gui_scene_t *self) {
+    return self->engine != NULL && self->engine->scene == self;
+}
+
 
 #endif

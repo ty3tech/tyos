@@ -316,7 +316,7 @@ static void __rf_rx_on_interrupt(rf_rx_t *self) {
     last_time = time;  
 }
 
-static void *__rf_rx_on_edge_change(event_t *event, void *sender, void *args, void *state) {
+static void *__rf_rx_on_edge_change(event_args_t *eargs) {
     rf_rx_t *self = state;
     __rf_rx_on_interrupt(self);
     return NULL;

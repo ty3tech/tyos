@@ -22,7 +22,6 @@ __decl_initializer__(logging);
 __decl_initializer__(hal_logging);
 
 #define DEF_LOG_SEVERITY LOG_VERBOSE
-#define BIN_DEF_SPACE_CHAR '|'
 
 
 

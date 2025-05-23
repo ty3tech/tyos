@@ -17,7 +17,7 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
 message("creating ESP32 project with components: ${COMPONENTS}")
 
-project(gtrpal)
+project(tyos)
 
 
 

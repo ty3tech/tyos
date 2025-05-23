@@ -9,6 +9,7 @@
 
 
 
+#if OS_CAPS(SYS_SCHEDULER)
 
 #define GET_CURRENT_CORE_ID() ((hal_cpu_get_id()) * BOARD_CPU_CORE_COUNT + hal_cpu_get_core_num())
 
@@ -37,7 +38,7 @@ static void __exec_queued_event(sys_scheduler_t *self, queued_event_t *qe) {
     }
 
     if (dispose_callback != NULL) {
-        dispose_callback(event, sender, args, state);
+        dispose_callback(&EVENT_ARGS(event, sender, args, state));
     }
 }
 
@@ -68,7 +69,7 @@ static void __scheduler_begin_frame(sys_scheduler_t *self) {
     }
 #endif
 
-    os_exec_timed_funcs(sys.clk.cur_frame);
+    os_exec_timed_funcs(sys.clk.frame);
     __process_queued_events(self);
 
     PROF_END();
@@ -76,7 +77,7 @@ static void __scheduler_begin_frame(sys_scheduler_t *self) {
 
 static void __scheduler_end_frame(sys_scheduler_t *self) {
 #ifdef REPORT_FRAME_ALLOCS
-    mem_update_frame(sys.clk.cur_frame);
+    mem_update_frame(sys.clk.frame);
 #endif
 
 #if OS_LOG_FRAMES
@@ -119,6 +120,10 @@ code_t sys_scheduler_init(sys_scheduler_t *self, cpu_core_t *core) {
 }
 
 code_t sys_scheduler_update(sys_scheduler_t *self) {
+    if (self->core->procs.count == 0) {
+        return CODE_NO_CHANGE;
+    }
+    
     self->status = SYS_SCHEDULER_STATUS_SCHEDULING;
 
     if (self->before_update != NULL) {
@@ -135,17 +140,12 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
         sleep_ticks(100);
         return CODE_NO_CHANGE;
     } else {
-        sys.frame++;
-
 #if CFG_USR_THREADING_ENABLED
         if (thread_scheduler_update(thread_scheduler_current())) {
             port_switch_context();
         }
 #endif
         __scheduler_begin_frame(self);
-#if CFG_SYS_SYSCOMM_ENABLED
-        syscomm_update(&sys.comm);
-#endif  
 
         if (self->core->procs.count > 0) {
             iterator_t itr;
@@ -242,3 +242,4 @@ code_t sys_scheduler_stop_wait(sys_scheduler_t *self) {
     return __sys_scheduler_stop(self, true);
 }
 
+#endif

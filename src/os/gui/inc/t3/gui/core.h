@@ -4,6 +4,7 @@
 #include "t3/core.h"
 #include "t3/gui/canvas.h"
 #include "t3/gui/theme.h"
+#include "t3/gui/input.h"
 
 
 
@@ -17,14 +18,24 @@ typedef struct __gui_engine gui_engine_t;
 typedef struct __gui_scene gui_scene_t;
 
 typedef code_t (*gui_scene_handler_t)(gui_scene_t *scene);
+typedef code_t (*gui_scene_input_handler_t)(gui_scene_t *scene, gui_input_mgr_t *input_mgr);
+typedef code_t (*gui_input_handler_t)(gui_engine_t *engine, gui_input_mgr_t *input_mgr);
 
 typedef enum {
     GUI_MODE_IMMEDIATE,
     GUI_MODE_RETAINED,
 } gui_mode_t;
 
+typedef enum {
+    GUI_IMPL_NONE,
+    GUI_IMPL_NUKLEAR,
+    GUI_IMPL_ELEMENTS,
+    GUI_IMPL_CUSTOM,
+} gui_impl_t;
+
 typedef struct {
     gui_mode_t mode;
+    gui_impl_t impl_type;
     impl_t impl;
 } gui_interface_t;
 
@@ -40,31 +51,78 @@ typedef struct __gui_scene {
     gui_scene_handler_t on_scene_draw;
     gui_scene_handler_t on_scene_update;
     gui_scene_handler_t on_scene_dispose;
+    gui_scene_input_handler_t on_scene_handle_input;
 } gui_scene_t;
+
+typedef struct {
+    gui_color_theme_t *theme;
+    gui_scene_handler_t on_scene_enter;
+    gui_scene_handler_t on_scene_exit;
+    gui_scene_handler_t on_scene_draw;
+    gui_scene_handler_t on_scene_update;
+    gui_scene_handler_t on_scene_dispose;
+    gui_scene_input_handler_t on_scene_handle_input;
+} gui_scene_config_t;
+#define GUI_SCENE_CONFIG_DEFAULT \
+    .theme = NULL, \
+    .on_scene_enter = NULL, \
+    .on_scene_exit = NULL, \
+    .on_scene_draw = NULL, \
+    .on_scene_update = NULL, \
+    .on_scene_dispose = NULL, \
+    .on_scene_handle_input = NULL
+#define GUI_SCENE_CONFIG(...) CONFIG(gui_scene_config_t, GUI_SCENE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct __gui_engine {
     gui_interface_t *iface;
     canvas_t *canvas;
     gui_scene_t *scene;
+    gui_input_mgr_t *input_mgr;
+    bool is_locked;
     struct {
         // user callbacks for injecting global behavior before/after drawing a scene,
         // such as drawing a background or overlay, or handling global input
+        gui_scene_handler_t on_begin_scene;
         gui_scene_handler_t on_before_scene_draw;
         gui_scene_handler_t on_after_scene_draw;
+        gui_input_handler_t on_update_input;
+        gui_scene_handler_t on_end_scene;
+        // are all of these needed?
+        // gui_scene_handler_t on_before_update;
+        // gui_scene_handler_t on_after_update;
     } user_callbacks;
 } gui_engine_t;
+
+typedef struct {
+    gui_scene_handler_t on_begin_scene;
+    gui_scene_handler_t on_before_scene_draw;
+    gui_scene_handler_t on_after_scene_draw;
+    gui_input_handler_t on_update_input;
+    gui_scene_handler_t on_end_scene;
+    gui_scene_t *initial_scene;
+    gui_input_mgr_t *input_mgr;
+} gui_engine_config_t;
+#define GUI_ENGINE_CONFIG_DEFAULT \
+    .on_before_scene_draw = NULL, \
+    .on_after_scene_draw = NULL, \
+    .on_update_input = NULL, \
+    .input_mgr = NULL, \
+    .initial_scene = NULL
+#define GUI_ENGINE_CONFIG(...) CONFIG(gui_engine_config_t, GUI_ENGINE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
 void gui_interface_init(gui_interface_t *self, gui_mode_t mode);
 
-code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *canvas, gui_scene_t *initial_scene);
+code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *canvas, gui_engine_config_t *config);
+code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr);
 code_t gui_engine_update(gui_engine_t *self);
 code_t gui_engine_draw(gui_engine_t *self);
+code_t gui_engine_lock(gui_engine_t *self);
+code_t gui_engine_unlock(gui_engine_t *self);
 void gui_engine_dispose(gui_engine_t *self);
 code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene);
 
-code_t gui_scene_init(gui_scene_t *self, char *name, gui_color_theme_t *theme, gui_scene_handler_t on_scene_enter,
-    gui_scene_handler_t on_scene_exit, gui_scene_handler_t on_scene_update, gui_scene_handler_t on_scene_draw,
-    gui_scene_handler_t on_scene_dispose);
+code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config);
+bool gui_scene_is_active(gui_scene_t *self);
 
 #endif

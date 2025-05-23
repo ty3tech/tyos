@@ -425,7 +425,7 @@ uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self) {
         return 0;
     }
     uint32_t trans_cnt = 0;
-    mem->cpy(&trans_cnt, (ptr_t)&dma_hw->ch[self->channel].al1_ctrl + 0x8, 4);
+    mem->cpy(&trans_cnt, (ptr_t)&dma_hw->ch[self->channel].al2_transfer_count, 4);
     return trans_cnt;
 }
 
@@ -554,8 +554,8 @@ code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t 
     return CODE_SUCCESS;
 }
 
-static void __on_dma_finished_manually(event_t *event, void *sender, void *args, void *state) {
-    dma_channel_t *self = (dma_channel_t*)state;
+static void __on_dma_finished_manually(event_args_t *eargs) {
+    dma_channel_t *self = (dma_channel_t*)eargs->state;
     __dma_transfer_finished(self);
 }
 

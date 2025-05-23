@@ -106,10 +106,15 @@ WEAK void hal_sleep_us(uint64_t us) {
     hal_sleep_ticks(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
 }
 WEAK void hal_wait_ticks(ticks_t ticks) {
-    for (ticks_t start = get_ticks(); get_ticks() - start < ticks; ) {
+    for (ticks_t start = hal_get_ticks(); hal_get_ticks() - start < ticks; ) {
         nop();
     }
 }
+// WEAK void hal_wait_ticks(ticks_t ticks) {
+//     for (ticks_t i = 0; i < ticks; i++) {
+//         nop(); // yield to allow other tasks to run?
+//     }
+// }
 WEAK void hal_sleep_ticks(ticks_t ticks) {
     hal_wait_ticks(ticks);
 }
@@ -149,18 +154,17 @@ WEAK void sleep_us(llen_t us) {
 }
 #endif
 
+void wait_ticks(ticks_t ticks) {
+    if (ticks == 0) {
+        return; // no need to wait
+    }
+    hal_wait_ticks(ticks);
+}
 
-// #if !CFG_PORT_IMPL_SLEEP_MS
-// void sleep_ms(len_t ms) {
-//     hal_sleep_ticks(time_convert(ms, TIME_PREC_MS, TIME_PREC_TICKS));
-// }
-// #endif
+void wait_time(time_base_t time, time_prec_t prec) {
+    wait_ticks(time_convert(time, prec, TIME_PREC_TICKS));
+}
 
-// #if !CFG_PORT_IMPL_SLEEP_US
-// void sleep_us(len_t us) {
-//     hal_sleep_ticks(time_convert(us, TIME_PREC_US, TIME_PREC_TICKS));
-// }
-// #endif
 
 
 
@@ -236,14 +240,14 @@ ticks_t timespan_end(timespan_t *self) {
 
 /**** STOPWATCH FUNCTIONS */
 void stopwatch_reset(stopwatch_t *self) {
-    self->last_frame = 0;
+    self->prev_ticks = 0;
     self->start = 0;
     self->ticks = 0;
     self->stop = 0;
     self->elapsed_ticks = 0;
     self->elapsed = 0;
     self->total_elapsed = 0;
-    self->cur_frame = 0;
+    self->frame = 0;
     self->is_running = false;
 }
 
@@ -310,21 +314,20 @@ time_base_t stopwatch_convert_now(stopwatch_t *self, time_prec_t to) {
 }
 
 void stopwatch_update(stopwatch_t *self) {
-    if (self->start > 0) {
-        self->last_frame = self->ticks;
-        if (self->is_running) {
-            self->ticks = hal_get_ticks();
-            if (self->ticks < self->last_frame) {
-                error(CODE_INVALID_STATE, "stopwatch_update: ticks went backwards");
-                self->elapsed_ticks = 0;
-                self->elapsed = 0;
-            } else {
-                self->elapsed_ticks = stopwatch_ticks_elapsed(self, self->last_frame);
-                self->elapsed = stopwatch_convert_from(self, self->elapsed_ticks, TIME_PREC_TICKS);
-                self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
-            }
-            self->cur_frame++;
+    if (self->start > 0 && self->is_running) {
+        self->prev_ticks = self->ticks;
+        self->ticks = hal_get_ticks();
+        
+        if (self->ticks < self->prev_ticks) {
+            error(CODE_INVALID_STATE, "stopwatch_update: ticks went backwards");
+            self->elapsed_ticks = 0;
+            self->elapsed = 0;
+        } else {
+            self->elapsed_ticks = stopwatch_ticks_elapsed(self, self->prev_ticks);
+            self->elapsed = stopwatch_convert_from(self, self->elapsed_ticks, TIME_PREC_TICKS);
+            self->total_elapsed = stopwatch_convert_from(self, stopwatch_ticks_elapsed(self, self->start), TIME_PREC_TICKS);
         }
+        self->frame++;
     }
 }
 

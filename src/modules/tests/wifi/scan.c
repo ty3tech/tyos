@@ -79,7 +79,7 @@ static void __on_wifi_scan_results(wifi_ap_scanner_t *scanner, wifi_ap_array_t *
     }
 }
 
-static void *__wifi_scan_results_handler(event_t *event, void *sender, void *args, void *state) {
+static void *__wifi_scan_results_handler(event_args_t *eargs) {
     wifi_ap_scanner_t *scanner = sender;
     wifi_ap_array_t *results = args;
     __on_wifi_scan_results(scanner, results);
@@ -94,7 +94,7 @@ static void __on_wifi_scan_finished(wifi_ap_scanner_t *scanner) {
     }
 }
 
-static void *__wifi_scan_finished_handler(event_t *event, void *sender, void *args, void *state) {
+static void *__wifi_scan_finished_handler(event_args_t *eargs) {
     wifi_ap_scanner_t *scanner = sender;
     __on_wifi_scan_finished(scanner);
     return NULL;

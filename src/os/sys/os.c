@@ -2,7 +2,7 @@
 #include "t3/core/mem.h"
 #include "t3/core/log.h"
 #include "t3/core/time.h"
-#include "t3/atomic.h"
+#include "t3/core/atomic.h"
 #include "t3/sys/os.h"
 #include "t3/hal/sys.h"
 #include "t3/perf.h"
@@ -24,14 +24,19 @@
 #define OS_SCHEDULER_COUNT (BOARD_CPU_COUNT * BOARD_CPU_CORE_COUNT)
 
 struct __sys sys;
+#if OS_CAPS(SYS_PROC)
 proc_t main_proc;
+#endif
+code_t *retval;
 #if OS_CAPS(SYS_THREAD)
 thread_t *main_thread;
 #endif
 jmp_t ex_main;
 static queue_t __event_queue;
 static pool_t __event_pool;
+#if OS_CAPS(SYS_SCHEDULER)
 static sys_scheduler_t __schedulers[OS_SCHEDULER_COUNT];
+#endif
 
 static void __process_queued_events();
 static int __proc_priority_compare(datatype_comparison_t *comparison);
@@ -82,7 +87,7 @@ static void __os_begin_frame() {
     // allowed on the global scope like this?
     indent_to(0);
     stopwatch_update(&sys.clk);
-    mem_update_frame(sys.frame);
+    mem_update_frame(sys.clk.frame);
 
 #if MEASURE_OS_FRAME_TIME
     if (sys.clk.elapsed_ticks > OS_LONG_FRAME_TICKS) {
@@ -90,7 +95,7 @@ static void __os_begin_frame() {
     }
 #endif
 
-    os_exec_timed_funcs(sys.clk.cur_frame);
+    os_exec_timed_funcs(sys.clk.frame);
     __process_queued_events();
 
     PROF_END();
@@ -98,7 +103,7 @@ static void __os_begin_frame() {
 
 static void __os_end_frame() {
 #ifdef REPORT_FRAME_ALLOCS
-    mem_update_frame(sys.clk.cur_frame);
+    mem_update_frame(sys.clk.frame);
 #endif
 
 #if OS_LOG_FRAMES
@@ -121,14 +126,16 @@ static void __os_update() {
     } else if (sys.state == OS_STATE_SLEEPING) {
         sleep_ticks(100);
     } else {
-        sys.frame++;
+        sys.clk.frame++;
 
 #if CFG_USR_THREADING_ENABLED
         if (thread_scheduler_update(thread_scheduler_current())) {
             port_switch_context();
         }
 #endif
+
         PROF_FUNC(__os_begin_frame, PROF_GROUP);
+        
 #if CFG_SYS_SYSCOMM_ENABLED
         syscomm_update(&sys.comm);
 #endif  
@@ -136,11 +143,12 @@ static void __os_update() {
         hal_sys_update(&sys.board->cpu->cores[0]);
         PROF_FUNC(update_loaded_modules, PROF_GROUP);
 
+#if OS_CAPS(SYS_SCHEDULER)
         if (sys.board != NULL && OS_SCHEDULER_COUNT > 0) {
             // only update the first scheduler, the rest are updated by their own cores
             sys_scheduler_update(&__schedulers[0]);
         }
-        
+#endif        
         PROF_FUNC(__os_end_frame, PROF_GROUP);
     }
 }
@@ -149,6 +157,7 @@ static code_t __os_shutdown() {
     code_t result = CODE_UNHANDLED;
     sys.state = OS_STATE_STOPPING;
 
+#if OS_CAPS(SYS_SCHEDULER)
     for (int i = 0; i < OS_SCHEDULER_COUNT; i++) {
         sys_scheduler_t *sched = &__schedulers[i];
         if (sched->id == 0) {
@@ -157,7 +166,7 @@ static code_t __os_shutdown() {
             try(sys_scheduler_stop_wait(sched));
         }
     }
-    
+#endif
     // TODO: stop any threads, coroutines, etc.
     // if (main_thread != NULL) {
     //     thread_stop(main_thread);
@@ -165,10 +174,12 @@ static code_t __os_shutdown() {
 
     try(module_sys_action(&sys, MOD_ACTION_STOP));
     try(module_sys_action(&sys, MOD_ACTION_DISPOSE));
-    
+
+#if OS_CAPS(SYS_PROC)
     if (main_proc.proc_dispose != NULL) {
         main_proc.proc_dispose(&main_proc);
     }
+#endif
 
     // TODO: check all processors for dispose functions and call them
 
@@ -179,6 +190,7 @@ static code_t __os_shutdown() {
     return result;
 }
 
+#if OS_CAPS(SYS_PROC)
 static code_t __sys_proc_exit(proc_t *proc) {
     // TODO: graceful shutdown/restart? do what?
     if (main_proc.proc_dispose != NULL) {
@@ -191,6 +203,7 @@ static code_t __sys_proc_update(proc_t *proc) {
     __os_update();
     return CODE_SUCCESS;
 }
+#endif
 
 WEAK code_t hal_io_init() {
     return CODE_UNHANDLED;
@@ -208,12 +221,15 @@ static code_t __os_hal_init() {
     init_mem();
     // TODO: BUG: adding transient ops to hashtables and containers is causing a dependency loop
     // initializing atomic ops allocates a pool, which 
+#if OS_CAPS(CORE_ATOMIC)
     __init_atomic_ops();
+#endif
     try_fail_seq(
         hal_time_init(),
         hal_sys_init());
+#if OS_CAPS(CORE_LOG)
     init_logging();
-    
+#endif
     
     __os_hal_init_status = INITIALIZATION_STATUS_INITIALIZED;
 
@@ -301,6 +317,7 @@ static void __on_os_started() {
     info("os started");
 }
 
+#if OS_CAPS(SYS_SCHEDULER)
 sys_scheduler_t *sys_scheduler_find_by_core(cpu_core_t *core) {
     for (int i = 0; i < OS_SCHEDULER_COUNT; i++) {
         if (__schedulers[i].core == core) {
@@ -309,6 +326,7 @@ sys_scheduler_t *sys_scheduler_find_by_core(cpu_core_t *core) {
     }
     return NULL;
 }
+#endif
 
 static void __init_board_callback(timed_func_t *timer) {
     debug("initializing board");
@@ -319,6 +337,7 @@ static void __init_board_callback(timed_func_t *timer) {
         fatal(CODE_UNHANDLED, "failed to create board");
     }
 
+#if OS_CAPS(SYS_SCHEDULER)
     for (int icpu = 0; icpu < BOARD_CPU_COUNT; icpu++) {
         for (int icore = 0; icore < BOARD_CPU_CORE_COUNT; icore++) {
             cpu_t *cpu = &sys.board->cpu[icpu];
@@ -333,28 +352,28 @@ static void __init_board_callback(timed_func_t *timer) {
             // }
         }
     }
+#endif
 }
 
 static void __load_modules_callback(timed_func_t *timer) {
-    main_proc.retval = load_registered_modules(&sys);
+    *retval = load_registered_modules(&sys);
 
-    if (main_proc.retval != CODE_SUCCESS) {
-        fatal(main_proc.retval, "failed to load modules");
+    if (*retval != CODE_SUCCESS) {
+        fatal(*retval, "failed to load modules");
     }
 }
 
 static void __start_modules_callback(timed_func_t *timer) {
-    main_proc.retval = start_registered_modules();
+    *retval = start_registered_modules();
 
-    if (main_proc.retval == CODE_SUCCESS) {
-        main_proc.retval = CODE_SUCCESS;
+    if (*retval == CODE_SUCCESS) {
         timer->repeat_type = TIMED_REPEAT_NONE;
         __on_os_started();
-    } else if (main_proc.retval == CODE_PARTIAL_SUCCESS) {
+    } else if (*retval == CODE_PARTIAL_SUCCESS) {
         timer->repeat_type = TIMED_REPEAT_REL_FRAME;
         timer->repeat = TIMED_ARGS_FRAME(FRAME_START_NEXT_MODULE);
     } else {
-        fatal(main_proc.retval, "failed to start modules");
+        fatal(*retval, "failed to start modules");
     }
 }
 
@@ -371,6 +390,8 @@ code_t os_run() {
     sys.id = 0x0;
 #endif
 
+
+#if OS_CAPS(SYS_PROC)
     main_proc.id = MAIN_PROC_ID;
     main_proc.impl = NULL;
     main_proc.proc_init = NULL;
@@ -378,6 +399,11 @@ code_t os_run() {
     main_proc.proc_dispose = __sys_proc_exit;
     main_proc.state = PROC_STATUS_INIT;
     main_proc.retval = CODE_SUCCESS;
+    retval = &main_proc.retval;
+#else
+    code_t __retval = CODE_SUCCESS;
+    retval = &__retval;
+#endif
 
 #if CFG(THREADING_ENABLED)
     thread_schedulers_init();
@@ -425,14 +451,14 @@ code_t os_run() {
 #endif
 
     if (sys.state == OS_STATE_STOP_REQUESTED) {
-        main_proc.retval = __os_shutdown();
+        *retval = __os_shutdown();
     } else {
         // otherwise shutdown is already in progress
         // should we wait here for it to finish?
         // can it even be triggered externally?
     }
 
-    return main_proc.retval;
+    return *retval;
 }
 
 code_t os_shutdown() {
@@ -449,25 +475,25 @@ code_t os_shutdown() {
 
 /********* QUEUED EVENTS *********/
 // TODO: move these somewhere else?
-code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_handler_t dispose_callback) {
-    validate(event != NULL);
+code_t os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback) {
+    validate(eargs->event != NULL);
 
     queued_event_t *qe = event_pool_take(&__event_pool);
     if (qe == NULL) {
         return error(CODE_NULL_REF, "failed to find queued_event in pool");
     }
 
-    qe->event = event;
-    qe->sender = sender;
-    qe->args = args;
-    qe->state = state;
+    qe->event = eargs->event;
+    qe->sender = eargs->sender;
+    qe->args = eargs->args;
+    qe->state = eargs->state;
     qe->dispose_callback = dispose_callback;
 
     if_not_try(event_queue_enqueue(&__event_queue, qe)) {
         return error(_os_code, "failed to enqueue event");
     } 
 
-    debug("enqueued_event %p with event %p", qe, event);
+    debug("enqueued_event %p with event %p", qe, eargs->event);
     return CODE_SUCCESS;
 }
 
@@ -494,7 +520,7 @@ static void __exec_queued_event(queued_event_t *qe) {
     }
 
     if (dispose_callback != NULL) {
-        dispose_callback(event, sender, args, state);
+        dispose_callback(&EVENT_ARGS(event, sender, args, state));
     }
 }
 

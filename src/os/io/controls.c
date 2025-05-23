@@ -2,9 +2,13 @@
 #include "t3/io/irq.h"
 #include "t3/io/controls.h"
 #include "t3/core/log.h"
+#include "t3/containers/pool.h"
 
 
 #if OS_CAPS_AND(IO_GPIO, IO_CONTROLS)
+
+
+
 
 
 #define ROT_DEBOUNCE_RATE_MS 100.0
@@ -16,6 +20,7 @@ static bool __ext_clk = false;
 ctrl_mgr_t ctrl_mgr;
 static ticks_t __ctrl_mgr_last_update = 0;
 static idgen_t __ctrl_idgen = { .__next_id = 1 };
+static pool_t *__ctrl_logs = NULL;
 
 void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     if (config == NULL) {
@@ -25,6 +30,8 @@ void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     ctrl_mgr.ctrls = NULL;
     ctrl_mgr.nctrls = 0;
     ctrl_mgr.update_interval = config->update_interval;
+    __ctrl_logs = config->ctrl_logs;
+
     // ctrl_mgr.nirq_reg = 0;
 #if OS_CAPS(IO_IRQ)
     ctrl_mgr.irq_enabled = config->enable_irq;
@@ -62,7 +69,7 @@ void ctrl_mgr_update() {
     for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
         // TODO: should we skip update for controls that use IRQ?
         if (ctrl_mgr.ctrls[i]->update != NULL && !ctrl_mgr.ctrls[i]->use_irq) {
-            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i], ctrl_mgr.clock);
+            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i]);
         }
     }
 }
@@ -94,13 +101,80 @@ static bool __is_ctrl_registered(ctrl_t *ctrl) {
     return false;
 }
 
+void __ctrl_unreg(ctrl_t *ctrl) {
+    // TODO: need controls to be able to unregister themselves when no longer needed
+    // the container for controls should probably be upgraded to an arratlist or something
+
+    if (ctrl->log != NULL) {
+        pool_try_return(__ctrl_logs, ctrl->log);
+        ctrl->log = NULL;
+    }
+}
+
+// typedef enum {
+//     CTRL_TYPE_BTN,
+//     CTRL_TYPE_POT,
+//     CTRL_TYPE_POT2,
+//     CTRL_TYPE_ROT,
+//     CTRL_TYPE_SW2,
+//     CTRL_TYPE_SW3,
+//     CTRL_TYPE_JOY2,
+//     CTRL_TYPE_CUSTOM,
+// } ctrl_type_t;
+static char *__ctrl_type_names[CTRL_TYPE_CUSTOM + 1] = {
+    [CTRL_TYPE_BTN] "btn",
+    [CTRL_TYPE_POT] "pot",
+    [CTRL_TYPE_POT2] "pot2",
+    [CTRL_TYPE_ROT] "rot",
+    [CTRL_TYPE_SW2] "sw2",
+    [CTRL_TYPE_SW3] "sw3",
+    [CTRL_TYPE_JOY2] "joy2",
+    [CTRL_TYPE_CUSTOM] "custom",
+};
+
 static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_update_handler_d update, ctrl_config_t *config) {
+    if (config == NULL) {
+        // should never be...
+        config = &CTRL_CONFIG();
+    }
+    
     self->impl = impl;
     self->id = idgen_next(&__ctrl_idgen);
     self->prop = config->prop;
+    self->use_value_cache = config->use_value_cache;
     self->use_irq = config->use_irq;
     self->ctrl_type = ctrl_type;
     self->update = update;
+    
+    char *container_type_str = __ctrl_type_names[ctrl_type];
+
+    if (strnlen(config->debug_name, sizeof(config->debug_name)) > 0) {
+        debug_name_set(self, config->debug_name);
+    } else {
+        // generate a name based on the container type and id
+        void *name_end = MEMCCPY(self->debug_name, container_type_str, 0, sizeof(self->debug_name));
+        itoa(self->id, name_end - 1, 10);
+    }
+
+#if OS_CAPS(CORE_LOG)
+    self->log = config->log;
+
+    if (self->log == NULL && __ctrl_logs != NULL) {
+        self->log = pool_take(__ctrl_logs);
+    }
+
+    if (config->log_config != NULL) {
+        // TODO: use container type name for tag?
+        config->log_config->tag = container_type_str;
+
+        if (self->log != NULL) {
+            component_log_init(self->log, self, self->debug_name, config->log_config);
+        } else {
+            self->log = component_log_create(self, self->debug_name, config->log_config);
+        }
+    }
+#endif
+    
     __ctrl_reg(self);
 }
 
@@ -112,10 +186,10 @@ static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_up
 //         if (reg->ctrl != NULL && reg->callback != NULL && (mask & reg->event_mask) > 0) {
 //             ctrl_mgr.irq_reg[gpio].callback(ctrl_mgr.irq_reg[gpio].ctrl, mask);
 //         } else {
-//             error(CODE_IRQ_ERROR, "ctrl_irq[%i] triggered without proper reg", gpio);
+//             ctrl_error(CODE_IRQ_ERROR, "ctrl_irq[%i] triggered without proper reg", gpio);
 //         }
 //     } else {
-//         error(CODE_IRQ_ERROR, "ctrl_irq triggered while irq disabled");
+//         ctrl_error(CODE_IRQ_ERROR, "ctrl_irq triggered while irq disabled");
 //         // TODO: unreg irq? assume it's a leak?
 //     }
 // }
@@ -126,13 +200,14 @@ static bool __ctrl_irq_reg_compare_predicate(void *value, void *args) {
     return reg->pin_num == *pin_num;
 }
 
-void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
+void __gpio_irq_handler(event_args_t *eargs) {
     if (ctrl_mgr.irq_enabled) {
-        gpio_irq_event_args_t *irq_args = args;
-        irq_t *irq = (irq_t*)sender;
+        gpio_irq_event_args_t *irq_args = eargs->args;
+        irq_t *irq = (irq_t*)eargs->sender;
         io_pin_t *pin = irq_args->pin;
         ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
         // ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];
+
         if (reg->ctrl != NULL && reg->callback != NULL && (irq_args->event_mask & reg->event_mask) > 0) {
             reg->callback(reg->ctrl, irq_args->event_mask);
             // ctrl_mgr.irq_reg[pin->pin_num].callback(ctrl_mgr.irq_reg[pin->pin_num].ctrl, irq_args->event_mask);
@@ -147,12 +222,16 @@ void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
 
 
 code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, io_event_t event_mask) {
+    validatec(ctrl != NULL, CODE_NULL_REF);
+    
+    ctrl_impl_t *self = ctrl->impl;
+        
     if (ctrl_mgr.irq_enabled) {
         ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
         bool already_exists = reg != NULL;
         
         if (already_exists) {
-            warn("overwriting existing ctrl_irq[%i]", pin_num);
+            ctrl_warn("overwriting existing ctrl_irq[%i]", pin_num);
         } else {
             if (ctrl_mgr.irq_reg_list.count < ctrl_mgr.irq_reg_list.base.capacity) {
                 // ctrl_irq_reg items should be preallocated, so grab the next available item
@@ -166,13 +245,13 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
 
         // TODO: pass overwrite flag into function?
         // if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
-        //     warn("overwriting existing ctrl_irq[%i]", pin_num);
+        //     ctrl_warn("overwriting existing ctrl_irq[%i]", pin_num);
         // }
 
         irq_t *irq = board_get_gpio_irq(&BOARD_LOCAL, pin_num);
 
         if (irq == NULL) {
-            return error(CODE_NOT_FOUND, "gpio[%i] does not have irq", pin_num);
+            return ctrl_error(CODE_NOT_FOUND, "gpio[%i] does not have irq", pin_num);
         }
 
         reg->ctrl = ctrl;
@@ -199,16 +278,19 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
 
         return CODE_SUCCESS;
     } else {
-        return error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
+        return ctrl_error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
     }
 }
 
 code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
+    validatec(ctrl != NULL, CODE_NULL_REF);
+    ctrl_impl_t *self = ctrl->impl;
+    
     if (ctrl_mgr.irq_enabled) {
         ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
 
         if (reg == NULL) {
-            return error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered", pin_num);
+            return ctrl_error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered", pin_num);
         }
         
         try(arraylist_remove(&ctrl_mgr.irq_reg_list, reg));
@@ -226,10 +308,10 @@ code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
 
             return CODE_SUCCESS;
         // } else {
-        //     return error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered to ctrl[%i]", pin_num, ctrl->id);
+        //     return ctrl_error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered to ctrl[%i]", pin_num, ctrl->id);
         // }
     } else {
-        return error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
+        return ctrl_error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
     }
 }
 
@@ -239,7 +321,11 @@ code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
 //**** BUTTON ****//
 bool __btn_get_pressed(void *owner) {
     btn_ctrl_t *self = owner;
-    return self->input->is_active.get(self->input);
+    if (self->base.use_value_cache) {
+        return self->input->last_read_value == self->input->active_high;
+    } else {
+        return self->input->is_active.get(self->input);
+    }
 }
 
 bool __btn_was_pressed(void *owner) {
@@ -248,15 +334,15 @@ bool __btn_was_pressed(void *owner) {
     return self->was_held;
 }
 
-void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
+void __btn_update(ctrl_t *ctrl) {
     btn_ctrl_t *self = ctrl->impl;
 
     if (self->base.use_irq) {
-        warn("btn_ctrl%d is using IRQ but also being updated, this is not recommended", self->base.id);
+        ctrl_warn("btn_ctrl%d is using IRQ but also being updated, this is not recommended", self->base.id);
     }
 
     if (self->debounce.base > 0) {
-        time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+        time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
         time_base_t debounce = time_convert(self->debounce.base, self->debounce.prec, TIME_PREC_MS);
         if (elapsed < debounce) {
             return;
@@ -264,18 +350,23 @@ void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
     }
 
     self->is_held = self->is_pressed.invoke(self);
-    self->was_pressed = false;
-    self->was_released = false;
     
     if (!self->was_held && self->is_held && !self->was_pressed) {
         self->was_pressed = true;
+        self->last_change = ctrl_mgr.clock->ticks;
         event_emit(&self->on_pressed, self, NULL);
-        self->last_change = clock->ticks;
-    } else if (self->was_held && !self->is_held && !self->was_released) {
-        self->was_released = true;
-        event_emit(&self->on_released, self, NULL);
-        self->last_change = clock->ticks;
+    } else {
+        self->was_pressed = false;
     }
+
+    if (self->was_held && !self->is_held && !self->was_released) {
+        self->was_released = true;
+        self->last_change = ctrl_mgr.clock->ticks;
+        event_emit(&self->on_released, self, NULL);
+    } else {
+        self->was_released = false;
+    }
+
     self->was_held = self->is_held;
 
     if (ctrl->prop != NULL) {
@@ -285,15 +376,17 @@ void __btn_update(ctrl_t *ctrl, stopwatch_t *clock) {
 
 // TODO: controls should either use IRQ for updates, or update polling, but not both
 code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+    btn_ctrl_t *self = ctrl->impl;
+
     if (!ctrl->use_irq) {
-        warn("ctrl%d is not using IRQ but ended up inside IRQ handler", ctrl->id);
+        ctrl_warn("ctrl%d is not using IRQ but ended up inside IRQ handler", ctrl->id);
     }
     
     code_t result = CODE_SUCCESS;
     if (ctrl != NULL) {
         if (ctrl->ctrl_type == CTRL_TYPE_BTN) {
             btn_ctrl_t *btn = ctrl->impl;
-            __btn_update(ctrl, ctrl_mgr.clock);
+            __btn_update(ctrl);
             return CODE_SUCCESS;
             
             // bool high = (mask & GPIO_EDGE_RISE) == GPIO_EDGE_RISE;
@@ -306,10 +399,10 @@ code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
             //     event_emit(&btn->on_released, btn, NULL);
             // }
         } else {
-            result = error(CODE_INVALID_TYPE, "btn_press expected btn_ctrl_t but got %i", ctrl->ctrl_type);
+            result = ctrl_error(CODE_INVALID_TYPE, "btn_press expected btn_ctrl_t but got %i", ctrl->ctrl_type);
         }
     } else {
-        result = error(CODE_NOT_FOUND, "btn_press but no ctrl registered");
+        result = ctrl_error(CODE_NOT_FOUND, "btn_press but no ctrl registered");
     }
 
     
@@ -329,10 +422,10 @@ code_t __btn_press_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     //             event_emit(&btn->on_released, btn, NULL);
     //         }
     //     } else {
-    //         result = error(CODE_INVALID_TYPE, "btn_press expected btn_ctrl_t but got %i", ctrl->ctrl_type);
+    //         result = ctrl_error(CODE_INVALID_TYPE, "btn_press expected btn_ctrl_t but got %i", ctrl->ctrl_type);
     //     }
     // } else {
-    //     result = error(CODE_NOT_FOUND, "btn_press but no ctrl registered");
+    //     result = ctrl_error(CODE_NOT_FOUND, "btn_press but no ctrl registered");
     // }
     // return result;
 }
@@ -347,8 +440,6 @@ code_t btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
 
     __ctrl_init(&self->base, CTRL_TYPE_BTN, self, __btn_update, &config->base);
     
-    self->was_held = false;
-    self->is_held = false;
     self->last_change = 0;
     self->input = pin;
     self->is_pressed.owner = self;
@@ -360,12 +451,19 @@ code_t btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
     }
     io_pin_config_in(self->input, IO_PIN_FUNC_GPIO, active_high ? IO_PULL_DOWN : IO_PULL_UP, active_high);
 
+    // initialize the state of the input in case this is the first time it's being read
+    self->input->last_read_value = self->input->value.get(self->input);
+    self->was_held = self->input->last_read_value == self->input->active_high;
+    self->is_held = self->was_held;
+    self->was_pressed = false;
+    self->was_released = false;
+    
     event_init(&self->on_pressed);
     event_init(&self->on_released);
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_BOOL) {
-            warn("btn_ctrl prop datatype is not BOOL, setting to BOOL");
+            ctrl_warn("btn_ctrl prop datatype is not BOOL, setting to BOOL");
             self->base.prop->datatype = DATATYPE_BOOL;
         }
         bool value = __btn_get_pressed(self);
@@ -398,7 +496,7 @@ float pot_get_value(pot_ctrl_t *self) {
     }
 }
 
-static void __pot_update(ctrl_t *ctrl, stopwatch_t *clock) {
+static void __pot_update(ctrl_t *ctrl) {
     pot_ctrl_t *self = ctrl->impl;
     float last_value = self->input->last_value;
     float value = pot_get_value(self);
@@ -426,7 +524,7 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
     }
 
     if (config->base.use_irq) {
-        warn("pot_ctrl does not support irq, setting to false");
+        ctrl_warn("pot_ctrl does not support irq, setting to false");
         config->base.use_irq = false;
     }
 
@@ -445,26 +543,26 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
     event_init(&self->on_change);
 
     if (self->range.y <= self->range.x) {
-        warn("pot_ctrl range is invalid, setting to default range");
+        ctrl_warn("pot_ctrl range is invalid, setting to default range");
         self->range.x = 0;
         self->range.y = 1;
     }
 
     if (self->snap_range.x < self->range.x) {
-        warn("pot_ctrl snap_range.x is invalid, setting to range.x");
+        ctrl_warn("pot_ctrl snap_range.x is invalid, setting to range.x");
         self->snap_range.x = self->range.x;
     }
     if (self->snap_range.y > self->range.y) {
-        warn("pot_ctrl snap_range.y is invalid, setting to range.y");
+        ctrl_warn("pot_ctrl snap_range.y is invalid, setting to range.y");
         self->snap_range.y = self->range.y;
     }
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_FLOAT32) {
-            warn("pot_ctrl prop datatype is not FLOAT32, setting to FLOAT32");
+            ctrl_warn("pot_ctrl prop datatype is not FLOAT32, setting to FLOAT32");
             self->base.prop->datatype = DATATYPE_FLOAT32;
         }
-        __pot_update(&self->base, ctrl_mgr.clock);
+        __pot_update(&self->base);
     }
     
     return self;
@@ -474,7 +572,7 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
 
 
 //**** POTENTIOMETER 2-GANG ****//
-static void __pot2_update(ctrl_t *ctrl, stopwatch_t *clock) {
+static void __pot2_update(ctrl_t *ctrl) {
     pot2_ctrl_t *self = ctrl->impl;
 
     // TODO: since these sub-contols are registered, they should already have been updated
@@ -503,10 +601,10 @@ code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, 
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_ARRAY) {
-            warn("pot2_ctrl prop datatype is not VECTOR2, setting to VECTOR2");
+            ctrl_warn("pot2_ctrl prop datatype is not VECTOR2, setting to VECTOR2");
             self->base.prop->datatype = DATATYPE_VECTOR2;
         }
-        __pot_update(&self->base, ctrl_mgr.clock);
+        __pot_update(&self->base);
     }
 
     return CODE_SUCCESS;
@@ -521,7 +619,7 @@ vector2_t pot2_get_value(pot2_ctrl_t *self) {
         value.y = self->pot_f.get_value.invoke(self->pot_f.get_value.owner);
         value.x  = self->pot_r.get_value.invoke(self->pot_r.get_value.owner);
     } else {
-        error(CODE_INVALID_TYPE, "pot2_ctrl mode %u is invalid", self->mode);
+        ctrl_error(CODE_INVALID_TYPE, "pot2_ctrl mode %u is invalid", self->mode);
     }
     return value;
 }
@@ -531,21 +629,44 @@ vector2_t pot2_get_value(pot2_ctrl_t *self) {
 
 //**** 2-WAY SWITCH ****//
 bool sw2_get_value(sw2_ctrl_t *self) {
-    return self->input->value.get(self->input);
+    if (self->base.use_value_cache) {
+        return self->input->last_read_value == self->input->active_high;
+    } else {
+        return self->input->is_active.get(self->input);
+    }
+
+    // return self->input->value.get(self->input);
 }
 
-void __sw2_update(ctrl_t *ctrl, stopwatch_t *clock) {
+void __sw2_update(ctrl_t *ctrl) {
     if (ctrl->prop != NULL) {
         sw2_ctrl_t *self = ctrl->impl;
-        prop_set_bool(ctrl->prop, sw2_get_value(self));
+        bool is_active = sw2_get_value(self);
+
+#if OS_CAPS(CORE_EVENTS)
+        if (is_active && !self->was_active) {
+            event_emit(&self->on_activated, self, NULL);
+            self->last_change = ctrl_mgr.clock->ticks;
+            event_emit(&self->on_change, self, NULL);
+        } else if (!is_active && self->was_active) {
+            event_emit(&self->on_deactivated, self, NULL);
+            self->last_change = ctrl_mgr.clock->ticks;
+            event_emit(&self->on_change, self, NULL);
+        }
+#endif
+        self->was_active = is_active;
+
+        prop_set_bool(ctrl->prop, is_active);
     }
 }
 
 code_t __sw2_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
-    if (ctrl->prop != NULL) {
-        sw2_ctrl_t *self = ctrl->impl;
-        prop_set_bool(ctrl->prop, sw2_get_value(self));
-    }
+    __sw2_update(ctrl);
+
+    // if (ctrl->prop != NULL) {
+    //     sw2_ctrl_t *self = ctrl->impl;
+    //     prop_set_bool(ctrl->prop, sw2_get_value(self));
+    // }
 }
 
 sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config) {
@@ -560,11 +681,21 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
     self->get_value.owner = self;
     self->get_value.invoke = &sw2_get_value;
 
-    io_pin_config_in(input, IO_PIN_FUNC_GPIO, config->active_high ? IO_PULL_DOWN : IO_PULL_UP, config->active_high);
+#if OS_CAPS(CORE_EVENTS)
+    event_init(&self->on_activated);
+    event_init(&self->on_deactivated);
+    event_init(&self->on_change);
+#endif
+
+    bool active_high = self->input->active_high;
+    if (config->active_high.has_value) {
+        active_high = config->active_high.value;
+    }
+    io_pin_config_in(input, IO_PIN_FUNC_GPIO, active_high ? IO_PULL_DOWN : IO_PULL_UP, active_high);
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_BOOL) {
-            warn("rot_ctrl prop datatype is not BOOL, setting to BOOL");
+            ctrl_warn("rot_ctrl prop datatype is not BOOL, setting to BOOL");
             self->base.prop->datatype = DATATYPE_BOOL;
         }
     }
@@ -578,6 +709,24 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
 
 
 //**** ROTARY ENCODER ****//
+void __rot_update_value(rot_ctrl_t *self) {
+    bool a_active = self->base.use_value_cache ? 
+        self->a->last_read_value == self->a->active_high : self->a->is_active.get(self->a);
+        
+    if (a_active) {
+        ticks_t now = hal_get_ticks(); 
+        bool b_active = self->base.use_value_cache ? 
+            self->b->last_read_value == self->b->active_high : self->b->is_active.get(self->b);
+
+        self->dir = a_active == b_active ? -1 : 1;
+        self->last_change = now;
+        if (self->base.prop != NULL) {
+            prop_set_int8(self->base.prop, self->dir);
+        }
+        event_emit(&self->on_rotate, self, NULL);
+    }
+}
+
 code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     // TODO: shouldn't this be able to simply call __rot_update?
     code_t result = CODE_SUCCESS;
@@ -588,22 +737,25 @@ code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
             ticks_t now = get_ticks(); 
             ticks_t te = now - self->last_change; //stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change);
             time_base_t elapsed = time_convert(te, TIME_PREC_TICKS, TIME_PREC_MS);
-            // debug("irq: (%li - %li) ticks=%li, elapsed=%lfms", ctrl_mgr.clock->ticks, self->last_change, te, elapsed);
+            // ctrl_debug("irq: (%li - %li) ticks=%li, elapsed=%lfms", ctrl_mgr.clock->ticks, self->last_change, te, elapsed);
             
             if (elapsed > ROT_DEBOUNCE_RATE_MS) {
-                self->last_change = now;
-                int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
+                __rot_update_value(self);
 
-                self->dir = dir;
+                // self->last_change = now;
+                // int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
 
-                if (ctrl->prop != NULL) {
-                    prop_set_value(ctrl->prop, &self->dir, sizeof(self->dir));
-                }
+                // self->dir = dir;
+
+                // if (ctrl->prop != NULL) {
+                //     prop_set_value(ctrl->prop, &self->dir, sizeof(self->dir));
+                // }
                 
-                event_emit(&self->on_rotate, self, NULL);
+                // event_emit(&self->on_rotate, self, NULL);
             }
         } else {
-            result = error(CODE_INVALID_TYPE, "rot_changed expected rot_ctrl_t but got %i", ctrl->ctrl_type);
+            ctrl_impl_t *self = ctrl->impl;
+            result = ctrl_error(CODE_INVALID_TYPE, "rot_changed expected rot_ctrl_t but got %i", ctrl->ctrl_type);
         }
     } else {
         result = error(CODE_NOT_FOUND, "rot_changed but no ctrl registered");
@@ -611,18 +763,21 @@ code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     return result;
 }
 
-void __rot_update(ctrl_t *ctrl, stopwatch_t *clock) {
+void __rot_update(ctrl_t *ctrl) {
     rot_ctrl_t *self = ctrl->impl;
-    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
     if (elapsed > ROT_DEBOUNCE_RATE_MS) {
-        if (!self->a->value.get(self->a)) {
-            self->dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
-            self->last_change = stopwatch_now(clock);
-            if (ctrl->prop != NULL) {
-                prop_set_int8(ctrl->prop, self->dir);
-            }
-            event_emit(&self->on_rotate, self, NULL);
-        }
+        __rot_update_value(self);
+
+        // bool a_active = self->a->is_active.get(self->a);
+        // if (a_active) {
+        //     self->dir = a_active == self->b->is_active.get(self->b) ? -1 : 1;
+        //     self->last_change = stopwatch_now(clock);
+        //     if (ctrl->prop != NULL) {
+        //         prop_set_int8(ctrl->prop, self->dir);
+        //     }
+        //     event_emit(&self->on_rotate, self, NULL);
+        // }
     }
 }
 
@@ -635,7 +790,7 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, r
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_INT8) {
-            warn("rot_ctrl prop datatype is not INT8, setting to INT8");
+            ctrl_warn("rot_ctrl prop datatype is not INT8, setting to INT8");
             self->base.prop->datatype = DATATYPE_INT8;
         }
     }
@@ -644,13 +799,13 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, r
     self->a = a;
     self->b = b;
     
-    io_pin_config_in(self->a, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
-    io_pin_config_in(self->b, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
+    io_pin_config_in(self->a, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
+    io_pin_config_in(self->b, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
     // self->dir = self->a->value.get(self->a);
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_INT8) {
-            warn("rot_ctrl prop datatype is not INT8, setting to INT8");
+            ctrl_warn("rot_ctrl prop datatype is not INT8, setting to INT8");
             self->base.prop->datatype = DATATYPE_INT8;
             prop_set_int8(self->base.prop, 0);
         }
@@ -706,7 +861,7 @@ vector2_t joy2_get_value(joy2_ctrl_t *self) {
     return values;
 }
 
-static void __joy2_update(ctrl_t *ctrl, stopwatch_t *clock) {
+static void __joy2_update(ctrl_t *ctrl) {
     joy2_ctrl_t *self = ctrl->impl;
     
     vector2_t value = joy2_get_value(self);
@@ -745,14 +900,14 @@ code_t joy2_init(joy2_ctrl_t *self, input_adc_t *x, input_adc_t *y, joy2_config_
                 if (self->btn->input != NULL) {
                     btn_init(self->btn, self->btn->input, &config->btn);
                 } else {
-                    return error(CODE_NOT_FOUND, "btn_inst is not registered and no pin provided");
+                    return ctrl_error(CODE_NOT_FOUND, "btn_inst is not registered and no pin provided");
                 }
             }
         }
     } else if (config->btn_pin != NULL) {
         self->btn = mem->alloc(sizeof(btn_ctrl_t));
         if (self->btn == NULL) {
-            return error(CODE_ALLOC_FAIL, "failed to alloc btn_ctrl_t");
+            return ctrl_error(CODE_ALLOC_FAIL, "failed to alloc btn_ctrl_t");
         }
         btn_init(self->btn, config->btn_pin, &config->btn);
     }

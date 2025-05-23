@@ -133,8 +133,8 @@ static void __gui_element_invalidate(gui_element_t *self) {
     scene->base.is_valid = false;
 }
 
-static void __gui_element_prop_changed(event_t *event, void *sender, void *args, void *state) {
-    __gui_element_invalidate((gui_element_t *)state);
+static void __gui_element_prop_changed(event_args_t *eargs) {
+    __gui_element_invalidate((gui_element_t *)eargs->state);
 }
 
 static void __gui_element_add_prop(gui_element_t *self, prop_t *prop, event_handler_t callback) {
@@ -820,9 +820,9 @@ code_t gui_label_set_text(gui_label_t *self, const char *text) {
     return CODE_SUCCESS;
 }
 
-static void __gui_label_text_prop_changed(event_t *event, void *sender, void *args, void *state) {
-    gui_element_t *elem = (gui_element_t *)state;
-    prop_t *prop = (prop_t *)sender;
+static void __gui_label_text_prop_changed(event_args_t *eargs) {
+    gui_element_t *elem = (gui_element_t *)eargs->state;
+    prop_t *prop = (prop_t *)eargs->sender;
     gui_label_t *self = (gui_label_t *)elem->impl;
 
     gui_label_set_text(self, prop_get_value(prop));
@@ -830,7 +830,7 @@ static void __gui_label_text_prop_changed(event_t *event, void *sender, void *ar
     self->text_bounds.size = self->font->measure_text(self->font, self->elem->scene->base.base.engine->canvas->surface, 
         self->elem->bounds.inner.pos.x, self->elem->bounds.inner.pos.y, self->text_buf, self->font_size, 0);
     
-    __gui_element_prop_changed(event, sender, args, state);
+    __gui_element_prop_changed(eargs);
 }
 
 static size2_t __gui_label_measure_content(gui_element_t *elem) {
@@ -1001,8 +1001,15 @@ void gui_interface_elements_init(gui_interface_elements_t *self) {
 }
 
 void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_color_theme_t *theme) {
-    gui_scene_retained_init(&self->base, &gui_interface_elements_inst.base, name, theme, __gui_scene_enter, __gui_scene_exit, 
-        __gui_scene_update, __gui_scene_draw, __gui_scene_dispose);
+    gui_scene_config_t base_config = GUI_SCENE_CONFIG();
+    base_config.theme = theme;
+    base_config.on_scene_enter = __gui_scene_enter;
+    base_config.on_scene_exit = __gui_scene_exit;
+    base_config.on_scene_update = __gui_scene_update;
+    base_config.on_scene_draw = __gui_scene_draw;
+    base_config.on_scene_dispose = __gui_scene_dispose;
+
+    gui_scene_retained_init(&self->base, &gui_interface_elements_inst.base, name, &base_config);
     self->base.impl = self;
     self->active_element = NULL;
 

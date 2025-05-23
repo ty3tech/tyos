@@ -20,11 +20,8 @@ code_t gui_interface_immediate_init(gui_interface_immediate_t *self, gui_scene_i
 }
 
 code_t gui_scene_immediate_init(gui_scene_immediate_t *self, gui_interface_immediate_t *iface, 
-    char *name, gui_color_theme_t *theme, gui_scene_handler_t on_scene_enter,
-    gui_scene_handler_t on_scene_exit, gui_scene_handler_t on_scene_update, gui_scene_handler_t on_scene_draw,
-    gui_scene_handler_t on_scene_dispose) {
-    gui_scene_init(&self->base, name, theme, on_scene_enter, on_scene_exit, 
-        on_scene_update, on_scene_draw, on_scene_dispose);
+    char *name, gui_scene_config_t *config) {
+    gui_scene_init(&self->base, name, config);
     self->iface = iface;
     self->base.impl = self;
     return CODE_SUCCESS;

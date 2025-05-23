@@ -382,6 +382,9 @@ typedef enum {
 #define MSG_ON_FAILURE(msg, ...) if (FAILURE) return error(result, msg, __VA_ARGS__)
 
 
+
+
+
 typedef enum {
     INITIALIZATION_STATUS_UNINITIALIZED = 0,
     INITIALIZATION_STATUS_INITIALIZING = 1,
@@ -400,6 +403,41 @@ typedef enum {
 } byte_order_t;
 
 #define BITS_PER_BYTE 8
+
+// #define NATURAL_BYTE_ORDER BYTE_ORDER_LSB
+// #define NATURAL_BIT_ORDER BIT_ORDER_LSB
+
+typedef enum {
+    // data order (i.e. bit_order/byte_order) vs index order (0, 1, 2, etc.) relationship is
+    // LSB == INDEX_0, MSB == INDEX_[END]
+    DATA_ORDER_LSB_INDEX_0 = 0,
+    // data order (i.e. bit_order/byte_order) vs index order (0, 1, 2, etc.) relationship is
+    // MSB == INDEX_0, LSB == INDEX_[END]
+    DATA_ORDER_MSB_INDEX_0 = 1,
+    // data order is determined by the system platform's default ordering, which may be LSB or MSB
+    DATA_ORDER_SYSTEM = 2, // use the system's default data order
+    // the natural data order from a code/engineering, or user config, perspective, which is usually LSB == INDEX_0
+    DATA_ORDER_NATURAL = 3, 
+} data_order_t;
+
+#define NATURAL_BIT_ORDER(_bit_order) \
+    (_bit_order == CFG_SYS_BIT_ORDER ? \
+        (_bit_order == BIT_ORDER_LSB ? DATA_ORDER_LSB_INDEX_0 : DATA_ORDER_MSB_INDEX_0) : \
+        (_bit_order == BIT_ORDER_LSB ? DATA_ORDER_MSB_INDEX_0 : DATA_ORDER_LSB_INDEX_0))
+#define NATURAL_BYTE_ORDER(_byte_order) \
+    (_byte_order == CFG_SYS_BYTE_ORDER ? \
+        (_byte_order == BYTE_ORDER_LSB ? DATA_ORDER_LSB_INDEX_0 : DATA_ORDER_MSB_INDEX_0) : \
+        (_byte_order == BYTE_ORDER_LSB ? DATA_ORDER_MSB_INDEX_0 : DATA_ORDER_LSB_INDEX_0))
+
+
+typedef enum {
+    NUMERAL_SYSTEM_NONE = 0,
+    NUMERAL_SYSTEM_BIN_BASE2 = 2,
+    NUMERAL_SYSTEM_OCT_BASE8 = 8,
+    NUMERAL_SYSTEM_DEC_BASE10 = 10,
+    NUMERAL_SYSTEM_HEX_BASE16 = 16,
+    NUMERAL_SYSTEM_UNKNOWN = 0xff,
+} numeral_system_t;
 
 
 //======== STRINGS ========//
@@ -504,6 +542,28 @@ typedef int(*equality_comparer_t)(void *a, void *b);
 #define __ADD_FIELD9(_type) __ADD_FIELD8(_type) _type i;
 #define __ADD_FIELD10(_type) __ADD_FIELD9(_type) _type j;
 #define __ADD_FIELDS(_len, _type) __ADD_FIELD##_len(_type)
+
+// TODO: eliminate the tuple_value structs below and just use the primitive structs
+typedef union {
+    void *ptr;
+    char_t *str;
+    bool bit;
+    uint8_t u8;
+    int8_t i8;
+    int16_t i16;
+    uint16_t u16;
+    int32_t i32;
+    uint32_t u32;
+    int64_t i64;
+    uint64_t u64;
+    float f32;
+    double f64;
+} primitive_value_t;
+
+typedef union {
+    datatype_t datatype;
+    primitive_value_t value;
+} primitive_t;
 
 typedef union {
     void *ptr;

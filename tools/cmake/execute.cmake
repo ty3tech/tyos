@@ -43,7 +43,7 @@ function(t3_add_os_executable target)
         )
     else()
         # build combined output lib/exe
-        beginsection("GTRPAL_COMBINED_LIB")
+        beginsection("TYOS_COMBINED_LIB")
         global_read(sources T3_COMBINED_SOURCES)
         global_read(inc_dirs T3_INCLUDE_PATHS)
         global_read(env_sources T3_ENV_SOURCES)
@@ -160,11 +160,11 @@ function(t3_build_exe target)
     #     DEPENDS ${target}
     # )
 
-    # add_custom_command(TARGET gtrpal POST_BUILD
+    # add_custom_command(TARGET tyos POST_BUILD
     #     COMMAND ${CMAKE_TOOLCHAIN_PREFIX}size ${exe_file}
     # )
 
-    # add_custom_command(TARGET gtrpal POST_BUILD
+    # add_custom_command(TARGET tyos POST_BUILD
     #     COMMAND ${CMAKE_TOOLCHAIN_PREFIX}size ${exe_file} > size.txt
     # )
 

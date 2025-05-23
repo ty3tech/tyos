@@ -7,11 +7,12 @@
 
 #if OS_CAPS(CORE_EVENTS)
 
-
-struct __event_t;
+// __event is already defined somewhere else so we use __event_t even though it breaks the naming convention
+typedef struct __event_t event_t;
+typedef struct __event_args event_args_t;
 
 // TODO: remove return value from event callback?
-typedef void (*event_handler_t)(struct __event_t *event, void *sender, void *args, void *state);
+typedef void (*event_handler_t)(event_args_t *eargs);
 
 // TODO: add event subscription state
 typedef struct {
@@ -23,12 +24,12 @@ typedef struct __event_t {
     debug_name();
     len_t subscriber_count;
     event_subscription_t *subscriptions;
-    void(*on_emit_result)(void *result);
+    event_handler_t on_emit_result;
     struct __event_t *chain_event;
     event_handler_t chain_handler;
 } event_t;
 
-typedef struct {
+typedef struct __event_args {
     event_t *event;
     void *sender;
     void *args;
@@ -36,6 +37,15 @@ typedef struct {
     code_t return_code;
     void *result;
 } event_args_t; // TODO: replace event handler args with this? remove return value and use result?
+
+#define EVENT_ARGS(_event, _sender, _args, _state) ((event_args_t){ \
+    .event = _event, \
+    .sender = _sender, \
+    .args = _args, \
+    .state = _state, \
+    .return_code = CODE_SUCCESS, \
+    .result = NULL \
+})
 
 typedef struct {
     void *prev_value;

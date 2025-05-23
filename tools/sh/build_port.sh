@@ -1,6 +1,6 @@
 #!/bin/bash
 clear
-source "$GTRPAL_DIR/tools/sh/__init__.sh"
+source "$TYOS_DIR/tools/sh/__init__.sh"
 begin_cmd
 
 

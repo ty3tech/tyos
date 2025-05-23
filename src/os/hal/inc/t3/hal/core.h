@@ -7,8 +7,8 @@
 // PROPERTIES
 #define prop(Tval, Tobj, name) \
 struct { \
-    Tval (*get)(struct Tobj *owner); \
-    void (*set)(struct Tobj *owner, Tval value); \
+    Tval (*get)(Tobj *owner); \
+    void (*set)(Tobj *owner, Tval value); \
 } name
 
 #define propg(Tval, Tobj, name) \

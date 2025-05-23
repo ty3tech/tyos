@@ -139,8 +139,8 @@ static void __gui_slider_update(gui_element_t *elem) {
     }
 }
 
-static void __gui_slider_value_prop_changed(event_t *event, void *sender, void *args, void *state) {
-    gui_slider_t *self = state;
+static void __gui_slider_value_prop_changed(event_args_t *eargs) {
+    gui_slider_t *self = eargs->state;
     self->value = *(float *)self->value_prop->pvalue;
 }
 

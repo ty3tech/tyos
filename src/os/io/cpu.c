@@ -89,6 +89,19 @@ inst_num_t cpu_get_core_num() {
     return hal_cpu_get_core_num();
 }
 
+code_t cpu_core_run(cpu_core_t *core, code_t(*main)(void *args), void *args) {
+    if (core->main != NULL) {
+        return error(CODE_INVALID_STATE, "cpu core %i already has a main function: %p", core->id, core->main);
+    }
+
+    core->main = main;
+    core->result = main(args);
+    core->main = NULL;
+
+    return CODE_SUCCESS;
+}
+
+#if OS_CAPS(SYS_PROC)
 code_t cpu_core_add_proc(cpu_core_t *core, proc_t *proc) {
     validate(core != NULL);
     validate(proc != NULL);
@@ -130,15 +143,5 @@ code_t cpu_core_remove_proc(cpu_core_t *core, proc_t *proc) {
         return error(CODE_INVALID_STATE, "proc %x is not on cpu core %i", proc->id, core->id);
     }
 }
+#endif
 
-code_t cpu_core_run(cpu_core_t *core, code_t(*main)(void *args), void *args) {
-    if (core->main != NULL) {
-        return error(CODE_INVALID_STATE, "cpu core %i already has a main function: %p", core->id, core->main);
-    }
-
-    core->main = main;
-    core->result = main(args);
-    core->main = NULL;
-
-    return CODE_SUCCESS;
-}

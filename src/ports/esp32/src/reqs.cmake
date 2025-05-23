@@ -1,32 +1,32 @@
 message("importing t3.cmake")
-include($ENV{GTRPAL_DIR}/tools/cmake/t3.cmake)
+include($ENV{TYOS_DIR}/tools/cmake/t3.cmake)
 include(${T3_CMAKE_PATH}/utils.cmake)
 include(${T3_CMAKE_PATH}/caps.cmake)
 
 message("importing config_defaults.generated.cmake")
 include(${T3_CMAKE_PATH}/__generated/config_defaults.generated.cmake)
 
-set(GTRPAL_OUT_DIR ${CMAKE_BINARY_DIR}/gtrpal)
-message("GTRPAL_BUILD_DIR=${GTRPAL_BUILD_DIR}")
+set(TYOS_OUT_DIR ${CMAKE_BINARY_DIR}/tyos)
+message("TYOS_BUILD_DIR=${TYOS_BUILD_DIR}")
 
-set(CMAKE_BINARY_DIR $ENV{GTRPAL_DIR}/build)
+set(CMAKE_BINARY_DIR $ENV{TYOS_DIR}/build)
 # set(CMAKE_BINARY_DIR ${CMAKE_BINARY_DIR}/t3_esp32)
 # message("CMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}")
 
-file(READ ${GTRPAL_OUT_DIR}/gtrpal.src gtrpal_sources)
-file(READ ${GTRPAL_OUT_DIR}/gtrpal.inc gtrpal_inc_dirs)
-file(READ ${GTRPAL_OUT_DIR}/gtrpal.specs gtrpal_specs)
-file(READ ${GTRPAL_OUT_DIR}/gtrpal.caps gtrpal_caps)
-file(READ ${GTRPAL_OUT_DIR}/gtrpal.defs gtrpal_defs)
+file(READ ${TYOS_OUT_DIR}/tyos.src tyos_sources)
+file(READ ${TYOS_OUT_DIR}/tyos.inc tyos_inc_dirs)
+file(READ ${TYOS_OUT_DIR}/tyos.specs tyos_specs)
+file(READ ${TYOS_OUT_DIR}/tyos.caps tyos_caps)
+file(READ ${TYOS_OUT_DIR}/tyos.defs tyos_defs)
 
-# global_add(CAPS ${gtrpal_caps})
+# global_add(CAPS ${tyos_caps})
 
 macro(add_req_dependency req)
     # string(TOUPPER ${req_type} req_prefix)
     # t3_has_caps(${req})
     # invoke(t3_has_caps ${req_prefix}_req)
 
-    if (${req} IN_LIST gtrpal_caps)
+    if (${req} IN_LIST tyos_caps)
         message("dependency found, adding components: ${ARGN}")
         list(APPEND COMPONENTS ${ARGN})
     else()

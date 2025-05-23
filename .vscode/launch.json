@@ -47,8 +47,8 @@
     "configurations": [
         {
             "name": "t3 (pico/rp2040)",
-            "cwd": "${env:GTRPAL_DIR}",
-            "executable": "${config:cmake.buildDirectory}/src/gtrpal.elf",
+            "cwd": "${env:TYOS_DIR}",
+            "executable": "${config:cmake.buildDirectory}/src/tyos.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",
@@ -79,8 +79,8 @@
         },
         {
             "name": "t3 (pico2/rp2350)",
-            "cwd": "${env:GTRPAL_DIR}",
-            "executable": "${config:cmake.buildDirectory}/src/gtrpal.elf",
+            "cwd": "${env:TYOS_DIR}",
+            "executable": "${config:cmake.buildDirectory}/src/tyos.elf",
             "request": "launch",
             "preLaunchTask": "serial_monitor",
             "type": "cortex-debug",
@@ -143,13 +143,13 @@
             "request": "attach",
             "name": "Eclipse CDT GDB Adapter",
             // "runOpenOCD": true,
-            // "preLaunchTask": "run_gtrpal",
+            // "preLaunchTask": "run_tyos",
             // "initCommands": [
             //     "set remote hardware-watchpoint-limit {IDF_TARGET_CPU_WATCHPOINT_NUM}",
             //     "mon reset halt",
             //     "maintenance flush register-cache"
             // ],
-            "program": "${workspaceFolder}/build/gtrpal.elf",
+            "program": "${workspaceFolder}/build/tyos.elf",
             // "gdb": "${command:espIdf.getToolchainGdb}",
         },
         {
@@ -169,7 +169,7 @@
             "name": "py: gen_id",
             "type": "debugpy",
             "request": "launch",
-            "program": "${env:GTRPAL_DIR}/tools/py/gtrpal/gen_id.py",
+            "program": "${env:TYOS_DIR}/tools/py/tyos/gen_id.py",
             "console": "integratedTerminal",
             "args": "id_name=${input:id_name} id_len=${input:id_len} overwrite=${input:overwrite}"
             // "args": "${command:pickArgs}"
@@ -178,7 +178,7 @@
             "name": "py: caps",
             "type": "debugpy",
             "request": "launch",
-            "program": "${env:GTRPAL_DIR}/tools/py/gtrpal/caps.py",
+            "program": "${env:TYOS_DIR}/tools/py/tyos/caps.py",
             "console": "integratedTerminal",
         },
         {

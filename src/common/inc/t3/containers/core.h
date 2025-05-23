@@ -116,7 +116,12 @@ typedef struct __iterator {
     iterate_func_t next;
 } iterator_t;
 
-
+typedef struct {
+    iterator_t base;
+    void *items;
+    len_t item_count;
+    size_t item_size;
+} iterator_simple_t;
 
 typedef struct __container_state container_state_t;
 typedef struct __container container_t;
@@ -139,6 +144,8 @@ typedef struct __container {
     id16_t id;
     container_flags_tr flags;
     container_size_tr capacity;
+    // 0 for no limit (unless limited by other means)
+    container_size_tr max_capacity;
     container_type_t container_type;
     struct __container_item *items;
     container_item_type_t item_type;  
@@ -168,6 +175,7 @@ typedef struct {
     container_item_type_t item_type;
     container_item_init_t item_init;
     container_size_t init_capacity;
+    container_size_t max_capacity;
     container_type_t container_type;
     mlen_t item_size;
     bool auto_expand;
@@ -187,6 +195,7 @@ typedef struct {
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .item_init = {0}, \
     .init_capacity = 0, \
+    .max_capacity = 0, \
     .container_type = CONTAINER_TYPE_UNKNOWN, \
     .item_size = 0, \
     .auto_expand = false, \
@@ -203,7 +212,7 @@ typedef struct {
 
 
 
-extern int container_init(container_t *self, container_config_t *args);
+extern code_t container_init(container_t *self, container_config_t *args);
 // TODO: hide thee funcions? they should only be used on init?
 // int container_init_values(container_t *self, container_item_init_t *item_init);
 // int container_prealloc_values(container_t *self, bool overwrite_existing);
@@ -227,7 +236,8 @@ code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *arg
 code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
 code_t container_remove_item(container_t *self, iterator_target_t target, void *item);
 
-extern void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
+extern void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
+extern void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size, len_t item_count, iterator_dir_t dir, iterate_func_t next);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);
 

@@ -116,6 +116,7 @@ font_t ascii_font = {
     .measure_text = ascii_font_measure_text,
     .get_height = ascii_font_get_height,
     .get_font_size = ascii_font_get_size,
+    .fixed_size = false,
     .impl = (void *)&ascii
 };
 

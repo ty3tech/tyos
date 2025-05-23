@@ -11,8 +11,12 @@
 
 
 #define SNx4165_PIN_COUNT 8
-#define SNx4165_DEFAULT_BYTE_ORDER BYTE_ORDER_LSB
-#define SNx4165_DEFAULT_BIT_ORDER  BIT_ORDER_LSB
+// data_order_t: bits are shifted out from H to A, so if H is considered the MSB, then that would be the bit order
+#define SNx4165_DEFAULT_BIT_ORDER (BIT_ORDER_MSB)
+// data_order_t: bytes represent a single snx4165 IC, so if you have 2 IC's chained together, you will have 2 bytes of output
+// the order of the bytes as they are read is the first IC in the chain will be read first (i.e. index 0), 
+// so if natural byte order is used, this will be considered BYTE_ORDER_LSB.
+#define SNx4165_DEFAULT_BYTE_ORDER (BYTE_ORDER_LSB)
 // TODO: find out what this is
 #define SNx4165_MAX_CHAIN_LEN 4
 #define SNx4165_MIN_VREF 2.0
@@ -30,6 +34,7 @@ typedef struct {
     code_t (*load_pins)(snx4165_t *self);
     code_t (*shift_pins)(snx4165_t *self);
     bool (*read_bit)(snx4165_t *self);
+    code_t (*end_read)(snx4165_t *self);
 } snx4165_interface_t;
 
 typedef enum {
@@ -42,7 +47,6 @@ typedef enum {
 #if HAL_CAPS(GPIO)
 typedef struct {
     snx4165_interface_t base;
-    io_pin_t *ser;
     io_pin_t *clk;
     io_pin_t *clk_inh;
     io_pin_t *sh_ld;
@@ -73,9 +77,11 @@ typedef struct __snx4165 {
     byte_order_t byte_order;
     // true to invert the bit output, 0's -> 1's and 1's -> 0's. by default, the secondary serial output (^QH)
     // produces the inverse of the primary output (QH). setting this true will reverse that default.
+    ticks_t wait_delay;
     bool invert_output;
     // snx4165_config_t config;
     snx4_gpio_t *snx4;
+    byte_t *value_cache;
 } snx4165_t;
 
 typedef struct {
@@ -91,7 +97,9 @@ typedef struct {
     byte_order_t byte_order;
     // true to invert the bit output, 0's -> 1's and 1's -> 0's. by default, the secondary serial output (^QH)
     // produces the inverse of the primary output (QH). setting this true will reverse that default.
+    ticks_t wait_delay;
     bool invert_output;
+    byte_t *value_cache;
     snx4_gpio_t *snx4;
 } snx4165_config_t;
 
@@ -99,7 +107,9 @@ typedef struct {
     .chain_len = 1, \
     .bit_order = SNx4165_DEFAULT_BIT_ORDER, \
     .byte_order = SNx4165_DEFAULT_BYTE_ORDER, \
+    .wait_delay = 100, \
     .invert_output = false, \
+    .value_cache = NULL, \
     .snx4 = NULL
 #define SNx4165_CONFIG(...) CONFIG(snx4165_config_t, SNx4165_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
@@ -109,7 +119,7 @@ byte_t snx4165_read_byte(snx4165_t *self);
 code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len);
 
 code_t snx4165_gpio_interface_init(snx4165_gpio_interface_t *self, snx4165_interfaces_t *interfaces,
-    io_pin_t *clk, io_pin_t *sh_ld, io_pin_t *qh, io_pin_t *clk_inh, io_pin_t *ser);
+    io_pin_t *clk, io_pin_t *sh_ld, io_pin_t *qh, io_pin_t *clk_inh);
 
 #if OS_CAPS(IO_GPIO)
 io_pin_t *snx4165_pin_create(snx4165_t *self, pin_number_t pin_num, bool active_high);

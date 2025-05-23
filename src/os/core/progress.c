@@ -4,7 +4,7 @@
 
 
 progress_t *progress_create(int step_size, int max, int init_status, const char *init_msg) {
-    progress_t *self = mem->alloc(sizeof(progress_t));
+    progress_t *self = MALLOC(sizeof(progress_t));
     if (self == NULL) {
         return NULL;
     }
@@ -28,6 +28,8 @@ code_t progress_init(progress_t *self, int step_size, int max, int init_status, 
 
     self->status = init_status;
     self->msg = init_msg;
+
+    debug_name_set(self, "progress");
 
 #if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_update);

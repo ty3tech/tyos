@@ -1,18 +1,18 @@
 #!/usr/bin/bash
 clear
-source "$GTRPAL_DIR/tools/sh/__init__.sh"
+source "$TYOS_DIR/tools/sh/__init__.sh"
 begin_cmd
 
 log "BUILD_TARGET: T3_OS"
 
-if [[ ! -e $GTRPAL_BUILD_DIR/CMakeCache.txt ]]; then
-    log "configuring gtrpal"
-    # run cmake --preset="$GTRPAL_PRESET" -S"$GTRPAL_DIR" -B"$GTRPAL_BUILD_DIR"
-    result=$(run cmake -S"$GTRPAL_DIR" -B"$GTRPAL_BUILD_DIR")
+if [[ ! -e $TYOS_BUILD_DIR/CMakeCache.txt ]]; then
+    log "configuring tyos"
+    # run cmake --preset="$TYOS_PRESET" -S"$TYOS_DIR" -B"$TYOS_BUILD_DIR"
+    result=$(run cmake -S"$TYOS_DIR" -B"$TYOS_BUILD_DIR")
 fi
 
-log "building gtrpal, using build_dir: $GTRPAL_BUILD_DIR"
-result=$(run /usr/bin/cmake --build "$GTRPAL_BUILD_DIR" --parallel 20 --target gtrpal --)
+log "building tyos, using build_dir: $TYOS_BUILD_DIR"
+result=$(run /usr/bin/cmake --build "$TYOS_BUILD_DIR" --parallel 20 --target tyos --)
 info "cmake build result:"
 log "$result"
 
@@ -22,7 +22,7 @@ log "$result"
 
 if [[ "$result" =~ "MEMORY USAGE CHANGED, A REBUILD IS REQUIRED" ]]; then
     info "rebuilding to re-calculate memory usage"
-    result=$(run /usr/bin/cmake --build "$GTRPAL_BUILD_DIR" --parallel 20 --target gtrpal --)
+    result=$(run /usr/bin/cmake --build "$TYOS_BUILD_DIR" --parallel 20 --target tyos --)
     info "cmake rebuild result:"
     log "$result"
 

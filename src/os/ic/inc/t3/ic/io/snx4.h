@@ -51,13 +51,26 @@ code_t snx4_gpio_init(snx4_gpio_t *snx4, struct __snx4165 *snx4165, io_pin_t *pi
 #error "SNx4 requires at least one shift register to be initialized"
 #endif
 
-code_t snx4_pin_init(io_pin_t *pin, pin_number_t pin_num, bool active_high);
+code_t snx4_pin_init(snx4_gpio_t *snx4, io_pin_t *pin, pin_number_t pin_num, bool active_high);
 
 #if OS_CAPS(IC_SNx4595)
 code_t snx4_gpio_set_595(snx4_gpio_t *snx4, struct __snx4595 *snx4595);
 #endif
 #if OS_CAPS(IC_SNx4165)
 code_t snx4_gpio_set_165(snx4_gpio_t *snx4, struct __snx4165 *snx4165);
+#endif
+
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+code_t snx4_validate_pin_sync(snx4_gpio_t *self, bool validate_read_pins, bool validate_write_pins);
+#else
+code_t snx4_validate_pin_sync(snx4_gpio_t *self);
+#endif
+
+#if OS_CAPS_AND(IC_SNx4165, IC_SNx4595)
+code_t snx4_print_values(snx4_gpio_t *self, bool print_pin_values, bool print_reg_values, 
+    bool print_read, bool print_write);
+#else
+code_t snx4_print_values(snx4_gpio_t *self, bool print_pin_values, bool print_reg_values);
 #endif
 
 #endif

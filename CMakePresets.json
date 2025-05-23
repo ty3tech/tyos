@@ -14,7 +14,7 @@
                 "DEBUG": "1",
                 "CMAKE_BUILD_TYPE": "Debug",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "CMAKE_PROJECT_NAME": "gtrpal",
+                "CMAKE_PROJECT_NAME": "tyos",
                 "PRINT_VARS": "1"
             },
             "environment": {
@@ -80,7 +80,7 @@
             "inherits": "default",
             "cacheVariables": {
                 // "DEBUG": "1",
-                // "GTRPAL_PRESET": "t3",
+                // "TYOS_PRESET": "t3",
                 // "PICO_BOARD": "pico",
                 // "HAL_BOARD": "esp32_s3_wroom_1_N16R8",
                 // "MODULES_ENABLED": "tests/wifi",
@@ -105,7 +105,7 @@
                 "HAL_BOARD": "rp2pico",
                 "MODULES_ENABLED": "digihell",
                 "PICO_DEOPTIMIZED_DEBUG": "1",
-                "GTRPAL_PRESET": "argon"
+                "TYOS_PRESET": "argon"
             }
         },
         {
@@ -115,7 +115,7 @@
                 "PICO_DEOPTIMIZED_DEBUG": "1"
             },
             "environment": {
-                "GTRPAL_PRESET": "cinco",
+                "TYOS_PRESET": "cinco",
                 "PICO_BOARD": "pico",
                 "HAL_BOARD": "rp2pico",
                 "MODULES_ENABLED": "digihell",

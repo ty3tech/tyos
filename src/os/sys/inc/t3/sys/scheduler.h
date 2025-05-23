@@ -7,6 +7,9 @@
 #include "t3/containers/pool.h"
 
 
+
+#if OS_CAPS(SYS_SCHEDULER)
+
 typedef struct __sys_scheduler sys_scheduler_t;
 
 typedef enum {
@@ -38,3 +41,5 @@ code_t sys_scheduler_start(sys_scheduler_t *self);
 code_t sys_scheduler_stop(sys_scheduler_t *self);
 code_t sys_scheduler_stop_wait(sys_scheduler_t *self);
 sys_scheduler_t *sys_scheduler_find_by_core(cpu_core_t *core);
+
+#endif

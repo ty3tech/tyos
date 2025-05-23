@@ -76,9 +76,9 @@ static code_t __nuklear_begin_scene(gui_scene_immediate_t *scene) {
 
 static code_t __nuklear_update_scene(gui_scene_immediate_t *scene) {
     nuklear_scene_t *self = scene->impl;
-    if (self->iface->handle_input != NULL) {
+    if (self->iface->handle_input != NULL && self->base.base.engine->input_mgr != NULL) {
         nk_input_begin(&self->iface->ctx);
-        code_t result = self->iface->handle_input(self->iface, self);
+        code_t result = self->iface->handle_input(self->iface, self->base.base.engine->input_mgr, self);
         nk_input_end(&self->iface->ctx);
         if (FAILURE) {
             return error(result, "failed to handle input for scene: %s", scene->base.name);
@@ -126,6 +126,12 @@ static float __nuklear_measure_text(nk_handle hnd, float h, const char* text, in
     return font->measure_text(font, NULL, 0, 0, text, h, len).width;
 }
 
+static code_t __nuklear_update_input(gui_engine_t *gui, gui_input_mgr_t *input_mgr) {
+    if (gui == NULL || input_mgr == NULL) {
+        return error(CODE_NULL_REF, "__nuklear_update_input: gui or input_mgr is NULL");
+    }
+}
+
 code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_input_fn handle_input) {
     if (!__nuklear_initialized) {
         return CODE_UNINITIALIZED;
@@ -139,6 +145,7 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_in
     interface->alloc.userdata.ptr = interface;
     interface->handle_input = handle_input;
 
+    interface->base.base.impl_type = GUI_IMPL_NUKLEAR;
     interface->base.impl = interface;
     // interface->base.begin_scene = __nuklear_begin_scene;
     // interface->base.update_scene = __nuklear_update_scene;
@@ -204,19 +211,50 @@ const struct nk_user_font *nk_peek_font(struct nk_context *ctx) {
 
 bool nk_push_font(struct nk_context *ctx, font_t *font) {
     nuklear_interface_t *interface = ctx->userdata.ptr;
-    struct nk_user_font *user_font = pool_take(&__user_font_pool);
+    struct nk_user_font *nk_font = pool_take(&__user_font_pool);
     const struct nk_user_font *current_font = nk_peek_font(ctx);
-    
-    user_font->height = font->get_height(font, current_font == NULL ? 1 : current_font->height);
-    user_font->width = __nuklear_measure_text;
-    user_font->userdata.ptr = (void *)font;
-    return nk_style_push_font(ctx, user_font);
+    font_size_t font_size;
+
+    if (font->font_family->fixed_size) {
+        font_size = font_get_fixed_size(font);
+    } else {
+        font_size = current_font == NULL ? DEFAULT_FONT_SIZE : current_font->height;
+    }
+
+    nk_font->height = font->get_height(font, font_size);
+    nk_font->width = __nuklear_measure_text;
+    nk_font->userdata.ptr = (void *)font;
+    if (nk_style_push_font(ctx, nk_font)) {
+        return true;
+        // if (font->font_family->fixed_size) {
+        //     return nk_push_font_size(ctx, font_get_fixed_size(font));
+        // } else {
+        //     return true;
+        // }
+    } else {
+        pool_return(&__user_font_pool, nk_font);
+        error(CODE_ERROR, "nk_push_font: failed to push font: %s", font->debug_name);
+        return false;
+    }
 }
 
 bool nk_pop_font(struct nk_context *ctx) {
-    struct nk_user_font *font = (struct nk_user_font *)ctx->style.font;
-    pool_return(&__user_font_pool, font);
-    return nk_style_pop_font(ctx);
+    struct nk_user_font *nk_font = (struct nk_user_font *)ctx->style.font;
+    font_t *font = (font_t *)nk_font->userdata.ptr;
+    pool_return(&__user_font_pool, nk_font);
+
+    if (nk_style_pop_font(ctx)) {
+        return true;
+        // if (font->font_family->fixed_size) {
+        //     return nk_push_font_size(ctx, font_get_fixed_size(font));
+        // } else {
+        //     return true;
+        // }
+    } else {
+        pool_return(&__user_font_pool, nk_font);
+        error(CODE_ERROR, "nk_pop_font: failed to pop font: %s", font->debug_name);
+        return false;
+    }
 }
 
 bool nk_push_font_size(struct nk_context *ctx, font_size_t size) {
@@ -278,8 +316,8 @@ static code_t __gui_scene_draw(gui_scene_t *scene) {
     // end_scene needs to be called regardless of draw success
     // otherwise nuklear will become unresponsive
     code_t result = self->iface->end_scene(self);
-    if (_os_code < CODE_SUCCESS) {
-        return _os_code;
+    if (FAILURE) {
+        return result;
     }
     return result;
 }
@@ -290,24 +328,29 @@ static code_t __gui_scene_dispose(gui_scene_t *scene) {
     return CODE_UNHANDLED;
 }
 
-code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, 
-    gui_color_theme_t *theme, nuklear_scene_fn draw_handler, nuklear_scene_fn update_handler, 
-    nuklear_scene_fn scene_enter_handler, nuklear_scene_fn scene_exit_handler, nuklear_scene_fn scene_dispose_handler) {
+code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, nuklear_scene_config_t *config) {
     validate(self != NULL);
     validate(interface != NULL);
     validate(name != NULL); // TODO: is name important? should it be optional? maybe if we can change scene by name or it is used for debugging
-    validate(draw_handler != NULL);
 
     self->iface = interface;
-    self->update = update_handler;
-    self->draw = draw_handler;
-    self->on_enter = scene_enter_handler;
-    self->on_exit = scene_exit_handler;
-    self->on_dispose = scene_dispose_handler;
+    self->update = config->update_handler;
+    self->draw = config->draw_handler;
+    self->on_enter = config->scene_enter_handler;
+    self->on_exit = config->scene_exit_handler;
+    self->on_dispose = config->scene_dispose_handler;
+    self->handle_input = config->scene_input_handler;
     self->base.impl = self;
 
-    return gui_scene_immediate_init(&self->base, &interface->base, name, theme, __gui_scene_enter, __gui_scene_exit, 
-        __gui_scene_update, __gui_scene_draw, __gui_scene_dispose);
+    gui_scene_config_t base_config = GUI_SCENE_CONFIG();
+    base_config.theme = config->theme;
+    base_config.on_scene_enter = __gui_scene_enter;
+    base_config.on_scene_exit = __gui_scene_exit;
+    base_config.on_scene_update = __gui_scene_update;
+    base_config.on_scene_draw = __gui_scene_draw;
+    base_config.on_scene_dispose = __gui_scene_dispose;
+
+    return gui_scene_immediate_init(&self->base, &interface->base, name, &base_config);
 }
 
 #if NUKLEAR_DRAW_DEBUG

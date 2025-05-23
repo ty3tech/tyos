@@ -444,8 +444,8 @@ static void __frame_buf_auto_update_handler(timed_func_t *timer) {
     }
 }
 
-static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
-    frame_buf_t *self = (frame_buf_t *)state;
+static void __frame_buf_dma_finished(event_args_t *eargs) {
+    frame_buf_t *self = (frame_buf_t *)eargs->state;
     // self->is_dma_writing = false;
     // __frame_buf_unlock(self);
 
@@ -601,7 +601,15 @@ code_t frame_buf_update(frame_buf_t *self) {
                 return CODE_IN_PROGRESS;
             } else {
                 // dma was writing and is no longer busy, manually trigger the write complete event
-                __frame_buf_dma_finished(&self->dma->on_finished, self->dma, NULL, self);
+                event_args_t eargs = {
+                    .event = &self->dma->on_finished,
+                    .sender = self,
+                    .args = NULL,
+                    .state = self,
+                    .return_code = CODE_SUCCESS,
+                    .result = NULL
+                };
+                __frame_buf_dma_finished(&eargs);
             }
         }
         return CODE_SUCCESS;

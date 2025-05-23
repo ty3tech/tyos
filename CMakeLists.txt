@@ -58,6 +58,8 @@ endif()
 
 beginsection("T3")
 
+add_compile_options(-Wno-override-init-side-effects)
+
 include(${T3_CMAKE_PATH}/caps.cmake)
 include(${T3_CMAKE_PATH}/resx.cmake)
 include(${T3_CMAKE_PATH}/target.cmake)
@@ -75,8 +77,8 @@ var(CMAKE_CXX_COMPILER)
 var(CMAKE_ASM_COMPILER)
 
 if ("${PROJECT_NAME}" STREQUAL "")
-info("creating project gtrpal")
-    project(gtrpal LANGUAGES C CXX ASM)
+info("creating project tyos")
+    project(tyos LANGUAGES C CXX ASM)
     set(CMAKE_C_STANDARD $ENV{C_STANDARD})
     set(CMAKE_CXX_STANDARD $ENV{CXX_STANDARD})
 else()
@@ -86,14 +88,14 @@ endif()
 port_invoke(post_config_project)
 
 info("executing python cmd: pre_config")
-# py_cmd(gtrpal_pre_config "--port=${HAL_TARGET}")
+# py_cmd(tyos_pre_config "--port=${HAL_TARGET}")
 py_cmd(pre_config "--port=${HAL_TARGET}")
 
 include(${T3_CMAKE_PATH}/__generated/config_defaults.generated.cmake)
 
 t3_add_subdirectory(${T3_ENV_PATH})
 
-# string(TOUPPER $ENV{GTRPAL_PRESET} SYSENV_NAME)
+# string(TOUPPER $ENV{TYOS_PRESET} SYSENV_NAME)
 
 t3_add_subdirectory(src)
 
@@ -115,6 +117,7 @@ if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-Wno-maybe-uninitialized)
     add_compile_options(-Wno-missing-braces)
     add_compile_options(-Wno-unused-local-typedefs)
+    
 endif()
 
 

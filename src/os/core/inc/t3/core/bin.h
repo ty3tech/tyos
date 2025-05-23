@@ -6,6 +6,10 @@
 
 
 
+#define PRINTB_BUF_SIZE 256
+
+
+
 typedef struct __ibin ibin_t;
 
 
@@ -107,6 +111,52 @@ typedef struct {
 } bin_init_t;
 
 
+typedef struct {
+    byte_order_t src_byte_order;
+    bit_order_t src_bit_order;
+    byte_order_t print_byte_order;
+    bit_order_t print_bit_order;
+    numeral_system_t num_sys;
+    bool print_byte_numbers;
+    bool print_radix;
+    bool show_bit_order;
+    bool show_byte_order;
+    slen_t byte_spacing;
+    char space_char;
+    int byte_group_size;
+    int bit_group_size;
+    char byte_group_chars[2];
+    char bit_group_chars[2];
+    ibuf_t *buf;
+} printb_config_t;
+#define PRINTB_DEF_SPACE_CHAR '|'
+#define PRINTB_CONFIG_DEFAULT \
+    .src_byte_order = CFG_SYS_BYTE_ORDER, \
+    .src_bit_order = CFG_SYS_BIT_ORDER, \
+    .print_byte_order = CFG_SYS_BYTE_ORDER, \
+    .print_bit_order = CFG_SYS_BIT_ORDER, \
+    .num_sys = NUMERAL_SYSTEM_BIN_BASE2, \
+    .show_bit_order = true, \
+    .show_byte_order = true, \
+    .buf = NULL, \
+    .print_byte_numbers = true, \
+    .print_radix = true, \
+    .byte_spacing = 0, \
+    .byte_group_size = 0, \
+    .bit_group_size = -1, \
+    .byte_group_chars = {'{', '}'}, \
+    .bit_group_chars = {'[', ']'}, \
+    .space_char = ' '
+#define PRINTB_CONFIG(...) CONFIG(printb_config_t, PRINTB_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+// prints the provided data as a binary string, with the specified number of bits. 
+// config can be NULL, in which case the default config will be used.
+char *printb(ptr_t b, len_t bits, printb_config_t *config);
+
+#define PRINTB(_b, _bits, ...) printb((ptr_t)(_b), (_bits), &PRINTB_CONFIG(__VA_ARGS__))
+
+
 unsigned char reverse_bits8(unsigned char b);
 
 extern ibuf_t *ibuf_alloc(len_t len, datatype_t datatype);
@@ -199,3 +249,4 @@ code_t ring_buffer_write_byte(ring_buffer_t *self, void *value);
 len_t ring_buffer_read(ring_buffer_t *self, void *pvalue, len_t len);
 code_t ring_buffer_read_byte(ring_buffer_t *self, void *pvalue);
 len_t ring_buffer_get_len(ring_buffer_t *self, ring_buffer_dir_t dir);
+

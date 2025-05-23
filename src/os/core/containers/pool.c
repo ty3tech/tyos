@@ -83,6 +83,7 @@ code_t pool_init(pool_t *self, pool_config_t *args) {
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
     base_args.init_capacity = args->init_capacity;
+    base_args.max_capacity = args->max_capacity;
     base_args.container_type = CONTAINER_TYPE_POOL;
     base_args.auto_expand = args->auto_expand;
     base_args.item_size = POOL_ITEM_SIZE;
@@ -95,15 +96,16 @@ code_t pool_init(pool_t *self, pool_config_t *args) {
     base_args.log_config = args->log_config;
 #endif
     
-    int result = container_init(&self->base, &base_args);
+    try_fail(container_init(&self->base, &base_args));
     self->count = args->init_capacity;
 
     if (args->preserve_returned_values) {
         set_flags(self->base.flags, POOL_FLAG_PRESERVE, true);
     }
 
-    if (result < args->init_capacity) {
-        return error(result, "failed to init pool");
+    if (self->base.capacity < args->init_capacity) {
+        return error(CODE_ALLOC_FAIL, "failed to init pool. requested capacity %u, but got %u",
+            args->init_capacity, self->base.capacity);
     }
 
     return CODE_SUCCESS;

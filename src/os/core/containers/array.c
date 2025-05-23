@@ -68,6 +68,7 @@ array_t *array_create(array_config_t *args) {
 
 code_t array_init(array_t *self, array_config_t *args) {
     self->item_type = args->item_type;
+    self->count = 0;
 
     container_config_t base_args = CONTAINER_CONFIG();
     base_args.mem = args->mem;
@@ -86,14 +87,13 @@ code_t array_init(array_t *self, array_config_t *args) {
     base_args.log_config = args->log_config;
 #endif
 
-    int result = container_init(&self->base, &base_args);
+    try_fail(container_init(&self->base, &base_args));
     // TODO: does count reflect the capacity of the array? or the number if items that have been set??
     // if this is items set, we need to track which items are set with a flag
 
-    if (result >= 0) {
-        self->count = result;
-    } else {
-        return container_error(result, "failed to init array");
+    if (self->base.capacity < base_args.init_capacity) {
+        container_warn("%s: failed to fully prealloc array, requested=%i, capacity=%i", 
+            debug_name_get(&self->base), base_args.init_capacity, self->base.capacity);
     }
     
     return CODE_SUCCESS;

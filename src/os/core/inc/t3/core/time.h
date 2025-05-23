@@ -201,6 +201,8 @@ void sleep_ms(len_t ms);
 #if !CFG_PORT_IMPL_SLEEP_US
 void sleep_us(llen_t us);
 #endif
+void wait_ticks(ticks_t ticks);
+void wait_time(time_base_t time, time_prec_t prec);
 
 //**** PREC TIME ****//
 void ptime_convert(ptime_t *from, ptime_t *to);

@@ -45,7 +45,7 @@ static void __http_server_req_time(http_server_t *server, http_conn_t *client, v
     // stream_write_strf(&client->rsp.base.content, true, "{\"time\": \"%li\"}");
 }
 
-static void *__http_server_on_req(event_t *event, void *sender, void *args, void *state) {
+static void *__http_server_on_req(event_args_t *eargs) {
     http_server_t *server = sender;
     http_conn_t *client = args;
     http_req_t *req = &client->req;
@@ -107,14 +107,14 @@ static void *__http_server_on_req(event_t *event, void *sender, void *args, void
     return NULL;
 }
 
-static void *__http_server_on_error(event_t *event, void *sender, void *args, void *state) {
+static void *__http_server_on_error(event_args_t *eargs) {
     http_server_failure_t *failure = args;
     warn("http server error occured. code=%i, event=%i, reason=%i", failure->error_code, failure->event_type, failure->reason);
 
     return NULL;
 }
 
-static void *__http_server_on_startup(event_t *event, void *sender, void *args, void *state) {
+static void *__http_server_on_startup(event_args_t *eargs) {
     info("http server on_startup, registering url handlers");
     
     http_server_reg_route(&__http_server, HTTP_REQ_METHOD_GET, "/time", __http_server_req_time, NULL);

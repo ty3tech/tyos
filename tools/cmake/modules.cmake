@@ -92,7 +92,7 @@ function(t3_load_module)
         endif()
 
         if (EXISTS ${__MOD_DIR}/CMakeLists.txt)
-            add_subdirectory(${__MOD_DIR} $ENV{GTRPAL_DIR}/build/modules/${__MOD_NAME})
+            add_subdirectory(${__MOD_DIR} $ENV{TYOS_DIR}/build/modules/${__MOD_NAME})
         endif()
 
         if (DEFINED REGISTERED_MODULES_COUNT)
@@ -122,7 +122,7 @@ function(t3_load_module)
         
         global_add(MODULES_ENABLED "${__MOD_NAME}=${__MOD_DIR}")
 
-        # add_subdirectory(${__MOD_DIR} $ENV{GTRPAL_DIR}/build/modules)
+        # add_subdirectory(${__MOD_DIR} $ENV{TYOS_DIR}/build/modules)
 
         var(MODULE_CONFIG_FILE ${__MOD_DIR}/inc/t3/modules/${__MOD_NAME}/t3_config.h)
         if (EXISTS ${MODULE_CONFIG_FILE})

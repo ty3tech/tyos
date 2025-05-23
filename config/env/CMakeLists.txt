@@ -21,15 +21,15 @@ macro(t3_add_env_files)
     endif()
 endmacro()
 
-if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${GTRPAL_PRESET}/env.cmake)
-    info("env folder found for active GTRPAL_PRESET ${GTRPAL_PRESET}")
+if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/${TYOS_PRESET}/env.cmake)
+    info("env folder found for active TYOS_PRESET ${TYOS_PRESET}")
 
     var(T3_CONFIGURE_ENV 1 PARENT)
     t3_add_defs(T3_CONFIGURE_ENV)
-    set(T3_ACTIVE_ENV_PATH ${CMAKE_CURRENT_LIST_DIR}/${GTRPAL_PRESET})
+    set(T3_ACTIVE_ENV_PATH ${CMAKE_CURRENT_LIST_DIR}/${TYOS_PRESET})
     
-    # info("loading env file: ${CMAKE_CURRENT_LIST_DIR}/${GTRPAL_PRESET}/env.cmake")
-    # include(${CMAKE_CURRENT_LIST_DIR}/${GTRPAL_PRESET}/env.cmake)
+    # info("loading env file: ${CMAKE_CURRENT_LIST_DIR}/${TYOS_PRESET}/env.cmake")
+    # include(${CMAKE_CURRENT_LIST_DIR}/${TYOS_PRESET}/env.cmake)
 endif()
 
 

@@ -7,9 +7,6 @@
 
 font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_FAMILY_ARIAL
-#if RESX_FONT_ID_ARIAL_8
-    &arial_8_font,
-#endif
 #if RESX_FONT_ID_ARIAL_12
     &arial_12_font,
 #endif
@@ -25,11 +22,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_ARIAL_32
     &arial_32_font,
 #endif
+#if RESX_FONT_ID_ARIAL_64
+    &arial_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_ARIALBD
-#if RESX_FONT_ID_ARIALBD_8
-    &arialbd_8_font,
-#endif
 #if RESX_FONT_ID_ARIALBD_12
     &arialbd_12_font,
 #endif
@@ -45,11 +42,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_ARIALBD_32
     &arialbd_32_font,
 #endif
+#if RESX_FONT_ID_ARIALBD_64
+    &arialbd_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_ARIBLK
-#if RESX_FONT_ID_ARIBLK_8
-    &ariblk_8_font,
-#endif
 #if RESX_FONT_ID_ARIBLK_12
     &ariblk_12_font,
 #endif
@@ -65,11 +62,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_ARIBLK_32
     &ariblk_32_font,
 #endif
+#if RESX_FONT_ID_ARIBLK_64
+    &ariblk_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_COUSINE_REGULAR
-#if RESX_FONT_ID_COUSINE_REGULAR_8
-    &cousine_regular_8_font,
-#endif
 #if RESX_FONT_ID_COUSINE_REGULAR_12
     &cousine_regular_12_font,
 #endif
@@ -85,11 +82,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_COUSINE_REGULAR_32
     &cousine_regular_32_font,
 #endif
+#if RESX_FONT_ID_COUSINE_REGULAR_64
+    &cousine_regular_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_DROIDSANS
-#if RESX_FONT_ID_DROIDSANS_8
-    &droidsans_8_font,
-#endif
 #if RESX_FONT_ID_DROIDSANS_12
     &droidsans_12_font,
 #endif
@@ -105,11 +102,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_DROIDSANS_32
     &droidsans_32_font,
 #endif
+#if RESX_FONT_ID_DROIDSANS_64
+    &droidsans_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_KARLA_REGULAR
-#if RESX_FONT_ID_KARLA_REGULAR_8
-    &karla_regular_8_font,
-#endif
 #if RESX_FONT_ID_KARLA_REGULAR_12
     &karla_regular_12_font,
 #endif
@@ -125,11 +122,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_KARLA_REGULAR_32
     &karla_regular_32_font,
 #endif
+#if RESX_FONT_ID_KARLA_REGULAR_64
+    &karla_regular_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_KENVECTOR_FUTURE
-#if RESX_FONT_ID_KENVECTOR_FUTURE_8
-    &kenvector_future_8_font,
-#endif
 #if RESX_FONT_ID_KENVECTOR_FUTURE_12
     &kenvector_future_12_font,
 #endif
@@ -145,31 +142,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_KENVECTOR_FUTURE_32
     &kenvector_future_32_font,
 #endif
-#endif
-#if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
-#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_8
-    &kenvector_future_thin_8_font,
-#endif
-#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_12
-    &kenvector_future_thin_12_font,
-#endif
-#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_16
-    &kenvector_future_thin_16_font,
-#endif
-#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_20
-    &kenvector_future_thin_20_font,
-#endif
-#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_24
-    &kenvector_future_thin_24_font,
-#endif
-#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_32
-    &kenvector_future_thin_32_font,
+#if RESX_FONT_ID_KENVECTOR_FUTURE_64
+    &kenvector_future_64_font,
 #endif
 #endif
 #if RESX_FONT_FAMILY_PROGGYCLEAN
-#if RESX_FONT_ID_PROGGYCLEAN_8
-    &proggyclean_8_font,
-#endif
 #if RESX_FONT_ID_PROGGYCLEAN_12
     &proggyclean_12_font,
 #endif
@@ -185,11 +162,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_PROGGYCLEAN_32
     &proggyclean_32_font,
 #endif
+#if RESX_FONT_ID_PROGGYCLEAN_64
+    &proggyclean_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_PROGGYTINY
-#if RESX_FONT_ID_PROGGYTINY_8
-    &proggytiny_8_font,
-#endif
 #if RESX_FONT_ID_PROGGYTINY_12
     &proggytiny_12_font,
 #endif
@@ -205,11 +182,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_PROGGYTINY_32
     &proggytiny_32_font,
 #endif
+#if RESX_FONT_ID_PROGGYTINY_64
+    &proggytiny_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_RALEWAY_BOLD
-#if RESX_FONT_ID_RALEWAY_BOLD_8
-    &raleway_bold_8_font,
-#endif
 #if RESX_FONT_ID_RALEWAY_BOLD_12
     &raleway_bold_12_font,
 #endif
@@ -225,11 +202,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_RALEWAY_BOLD_32
     &raleway_bold_32_font,
 #endif
+#if RESX_FONT_ID_RALEWAY_BOLD_64
+    &raleway_bold_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_ROBOTO_BOLD
-#if RESX_FONT_ID_ROBOTO_BOLD_8
-    &roboto_bold_8_font,
-#endif
 #if RESX_FONT_ID_ROBOTO_BOLD_12
     &roboto_bold_12_font,
 #endif
@@ -245,11 +222,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_ROBOTO_BOLD_32
     &roboto_bold_32_font,
 #endif
+#if RESX_FONT_ID_ROBOTO_BOLD_64
+    &roboto_bold_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_ROBOTO_LIGHT
-#if RESX_FONT_ID_ROBOTO_LIGHT_8
-    &roboto_light_8_font,
-#endif
 #if RESX_FONT_ID_ROBOTO_LIGHT_12
     &roboto_light_12_font,
 #endif
@@ -265,11 +242,11 @@ font_t *font_list[FONT_ID_COUNT] = {
 #if RESX_FONT_ID_ROBOTO_LIGHT_32
     &roboto_light_32_font,
 #endif
+#if RESX_FONT_ID_ROBOTO_LIGHT_64
+    &roboto_light_64_font,
+#endif
 #endif
 #if RESX_FONT_FAMILY_ROBOTO_REGULAR
-#if RESX_FONT_ID_ROBOTO_REGULAR_8
-    &roboto_regular_8_font,
-#endif
 #if RESX_FONT_ID_ROBOTO_REGULAR_12
     &roboto_regular_12_font,
 #endif
@@ -284,6 +261,9 @@ font_t *font_list[FONT_ID_COUNT] = {
 #endif
 #if RESX_FONT_ID_ROBOTO_REGULAR_32
     &roboto_regular_32_font,
+#endif
+#if RESX_FONT_ID_ROBOTO_REGULAR_64
+    &roboto_regular_64_font,
 #endif
 #endif
 };
@@ -309,9 +289,6 @@ font_family_t *font_family_list[FONT_FAMILY_COUNT] = {
 #endif
 #if RESX_FONT_FAMILY_KENVECTOR_FUTURE
     &kenvector_future_fonts,
-#endif
-#if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
-    &kenvector_future_thin_fonts,
 #endif
 #if RESX_FONT_FAMILY_PROGGYCLEAN
     &proggyclean_fonts,

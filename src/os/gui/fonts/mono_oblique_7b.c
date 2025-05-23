@@ -265,6 +265,7 @@ font_t mono_oblique_12pt_7b_font = {
     .measure_text = gfx_font_measure_text,
     .get_height = gfx_font_get_height,
     .get_font_size = gfx_font_get_size,
+    .fixed_size = false,
     .impl = (void *)&__mono_oblique_12pt_7b
 };
 

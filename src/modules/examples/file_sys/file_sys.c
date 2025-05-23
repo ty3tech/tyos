@@ -286,14 +286,14 @@ static cli_cmd_info_t fs_mount_cmd_info = {
 //     return CODE_UNHANDLED;
 // }
 
-static void __cli_reader_unknown_handler(struct __event_t *event, void *sender, void *args, void *state) {
+static void __cli_reader_unknown_handler(struct __event_args_t *eargs) {
     cli_reader_t *cli_reader = (cli_reader_t *)state;
     cli_msg_t *msg = (cli_msg_t *)args;
 
     error(CODE_INVALID_ARGS, "received unknown cmd or msg: %s", msg->name);
 }
 
-static void __cli_reader_cmd_handler(struct __event_t *event, void *sender, void *args, void *state) {
+static void __cli_reader_cmd_handler(struct __event_args_t *eargs) {
     cli_reader_t *cli_reader = (cli_reader_t *)state;
     cli_msg_t *cmd = (cli_msg_t *)args;
     if (cmd != NULL) {
@@ -306,7 +306,7 @@ static void __cli_reader_cmd_handler(struct __event_t *event, void *sender, void
     }
 }
 
-static void __cli_reader_msg_handler(struct __event_t *event, void *sender, void *args, void *state) {
+static void __cli_reader_msg_handler(struct __event_args_t *eargs) {
     cli_reader_t *cli_reader = (cli_reader_t *)state;
     cli_msg_t *msg = (cli_msg_t *)args;
     if (msg != NULL) {

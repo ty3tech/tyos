@@ -50,7 +50,7 @@ static void __select_control(menu_item_t *self) {
     }
 }
 
-static void *__prop_value_msg_handler(event_t *event, void *sender, void *args, void *state) {
+static void *__prop_value_msg_handler(event_args_t *eargs) {
     syscomm_msg_prop_value_t *msg = (syscomm_msg_prop_value_t *)args;
     if (msg->base.is_response) {
         debug("prop value response received, prop_id=%i, value=%i", msg->prop_id, msg->pvalue);
@@ -130,7 +130,7 @@ static void __request_prop_values() {
     }
 }
 
-static void *__get_props_msg_handler(event_t *event, void *sender, void *args, void *state) {
+static void *__get_props_msg_handler(event_args_t *eargs) {
     syscomm_msg_get_props_t *msg = (syscomm_msg_get_props_t *)args;
     if (msg->base.is_response) {
         debug("get props response received, initializing controls menu: groups=%i, props=", msg->prop_count, msg->prop_count);
@@ -170,7 +170,7 @@ static void *__get_props_msg_handler(event_t *event, void *sender, void *args, v
     return NULL;
 }
 
-// static void *__on_syscomm_msg_receive(event_t *event, void *sender, void *args, void *state) {
+// static void *__on_syscomm_msg_receive(event_args_t *eargs) {
 //     syscomm_msg_t *msg = (syscomm_msg_t *)args;
     
 //     debug("syscomm message received, type=%d", msg->type);

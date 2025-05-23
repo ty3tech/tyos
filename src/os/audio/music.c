@@ -138,6 +138,29 @@ float note_get_octave_curve(music_note_t *self) {
     // return plot_get_value(&__octave_curve, self->freq / 20000);
 }
 
+music_note_t *note_from_tone(music_meta_t *meta, freq_base_t freq, float threshold) {
+    music_note_t *result = NULL;
+    float min_dist = 0;
+    float dist = 0;
+    music_note_t *note = NULL;
+
+    for (uint8_t i = 0; i < NOTE_COUNT; i++) {
+        note = &meta->all_notes[i];
+        dist = fabsf(note->freq - freq);
+        if (threshold == 0 || dist < threshold) {
+            if (min_dist == 0 || dist < min_dist) {
+                min_dist = dist;
+                result = note;
+            }
+        }
+    }
+
+    return result;
+}
+
+
+
+
 //**** KEYS ****//
 static void __create_all_keys(music_meta_t *meta) {
     for (uint8_t ik = 0; ik < OCTAVE_SIZE; ik++) {

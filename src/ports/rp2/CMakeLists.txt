@@ -9,8 +9,8 @@ t3_add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/src)
 
 
 # function(rp2_post_config_exe exe_target)
-#     info("Configuring ${exe_target} for RP2, setting linker script to memmap_gtrpal.ld")
-#     pico_set_linker_script(${exe_target} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/memmap_gtrpal.ld)
+#     info("Configuring ${exe_target} for RP2, setting linker script to memmap_tyos.ld")
+#     pico_set_linker_script(${exe_target} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/memmap_tyos.ld)
 # endfunction()
 
 function (rp2_post_config_exe)
@@ -126,7 +126,7 @@ function(rp2_build_exe target)
         DEPENDS ${target}
     )
 
-    add_custom_command(TARGET gtrpal POST_BUILD
+    add_custom_command(TARGET tyos POST_BUILD
         COMMAND arm-none-eabi-size ${elf_file} > size.txt
     )
 
@@ -137,7 +137,7 @@ function(rp2_build_exe target)
     # )
 
     # this is handled by the post_build script
-    # add_custom_command(TARGET gtrpal POST_BUILD
+    # add_custom_command(TARGET tyos POST_BUILD
     #     COMMAND python3 ${T3_TOOLS_PATH}/py/post_build.py
     #     COMMENT "RUNNING POST_BUILD SCRIPT"
     # )

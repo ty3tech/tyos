@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3_common.h"
+#include "t3/atomic.h"
 #include <stdarg.h>
 
 
@@ -22,20 +23,21 @@ typedef struct __log_config log_config_t;
 typedef str_t(*log_entry_formatter)(log_config_t *config, log_severity_t severity, code_t code);
 typedef char *(*log_tagger_t)(void *source);
 
-#if OS_CAPS(CORE_ATOMIC)
-typedef enum {
-    // no mutex/locking when logging
-    LOG_MUTEX_NONE,
-    // use a singleton mutex that is shared by other components
-    LOG_MUTEX_GLOBAL,
-    // create and retain a persistent mutex that is used every time
-    LOG_MUTEX_LOCAL,
-    // try to use a transient atomic op each time if any are available
-    LOG_MUTEX_TRANSIENT,
-    // use custom locking logic that is provided by the caller
-    LOG_MUTEX_CUSTOM,
-} log_mutex_type_t;
-#endif
+// moved to atomic.h as a generic mutex type enum
+// #if OS_CAPS(CORE_ATOMIC)
+// typedef enum {
+//     // no mutex/locking when logging
+//     LOCK_SCOPE_NONE,
+//     // use a singleton mutex that is shared by other components
+//     LOCK_SCOPE_GLOBAL,
+//     // create and retain a persistent mutex that is used every time
+//     LOCK_SCOPE_LOCAL,
+//     // try to use a transient atomic op each time if any are available
+//     LOCK_SCOPE_TRANSIENT,
+//     // use custom locking logic that is provided by the caller
+//     LOCK_SCOPE_CUSTOM,
+// } log_lock_scope_t;
+// #endif
 
 typedef struct __log_config {
     log_severity_t threshold;
@@ -58,7 +60,7 @@ typedef struct __log_config {
     // stopwatch_t *clock;
 #endif
 #if OS_CAPS(CORE_ATOMIC)
-    log_mutex_type_t mutex_type;
+    lock_scope_t mutex_type;
 #endif
 // #if OS_CAPS(CORE_EVENTS)
 //     event_t on_before_write;
@@ -73,7 +75,7 @@ typedef struct __log_config {
 #define __LOG_CONFIG_TIME_ARGS()
 #endif
 #if OS_CAPS(CORE_ATOMIC)
-#define __LOG_CONFIG_ATOMIC_ARGS() , LOG_MUTEX_NONE
+#define __LOG_CONFIG_ATOMIC_ARGS() , LOCK_SCOPE_NONE
 #else
 #define __LOG_CONFIG_ATOMIC_ARGS()
 #endif

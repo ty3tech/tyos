@@ -26,7 +26,7 @@ else()
 endif()
 
 
-add_subdirectory($ENV{GTRPAL_DIR} ${mod_lib_name}/build/gtrpal)
+add_subdirectory($ENV{TYOS_DIR} ${mod_lib_name}/build/tyos)
 
 
 # if (DEFINED REGISTERED_MODULES_COUNT)

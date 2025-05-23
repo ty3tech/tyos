@@ -1,11 +1,11 @@
 #!/bin/bash
 
 clear
-source "$GTRPAL_DIR/tools/sh/__init__.sh"
+source "$TYOS_DIR/tools/sh/__init__.sh"
 begin_cmd
 
 log "removing/recreating build dir..."
-tcd "$GTRPAL_DIR"
+tcd "$TYOS_DIR"
 rm -rf ./build
 mkdir build
 log "clean finished"

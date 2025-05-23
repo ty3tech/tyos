@@ -64,7 +64,7 @@ static void(*__scan_finished_callback)(wifi_ap_scanner_t *scanner) = NULL;
 // static wifi_ap_scanner_t *__active_scanner;
 
 static esp_netif_t *__esp_netif;
-static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, void *state);
+static void *__on_ap_scan_finished(event_args_t *eargs);
 static wifi_access_point_t __connected_ap;
 static event_t __ap_scan_finished_event;
 
@@ -541,14 +541,14 @@ code_t hal_wifi_ap_scanner_update(wifi_ap_scanner_t *scanner) {
     return CODE_SUCCESS;
 }
 
-void *__on_dispose_ap_results(event_t *event, void *sender, void *args, void *state) {
+void *__on_dispose_ap_results(event_args_t *eargs) {
     wifi_ap_array_t *ap_results = (wifi_ap_array_t*)args;
     wifi_ap_array_dispose(ap_results);
     mem->free(ap_results);
     return NULL;
 }
 
-static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, void *state) {
+static void *__on_ap_scan_finished(event_args_t *eargs) {
     wifi_ap_scanner_t *scanner = (wifi_ap_scanner_t*)sender;
     hal_try(esp_event_handler_unregister(WIFI_EVENT, WIFI_EVENT_SCAN_DONE, __ap_scanner_event_handler));
     
@@ -609,7 +609,7 @@ static void *__on_ap_scan_finished(event_t *event, void *sender, void *args, voi
 
 
 //******** WIFI_CLIENT *********/
-static void *__after_wifi_client_disconnect(event_t *event, void *sender, void *args, void *state) {
+static void *__after_wifi_client_disconnect(event_args_t *eargs) {
     wifi_client_t *client = (wifi_client_t*)sender;
     if (client->aid != WIFI_AUTH_ID_NONE) {
         hal_try(esp_wifi_deauth_sta(client->aid));
@@ -1252,7 +1252,7 @@ static void __http_server_on_disconnect(httpd_handle_t hd, int sockfd) {
 }
 
 static event_t __on_http_server_user_req;
-static void *__http_server_user_req_event_handler(event_t *event, void *sender, void *args, void *state);
+static void *__http_server_user_req_event_handler(event_args_t *eargs);
 
 code_t hal_http_server_init(http_server_t *server, http_server_config_t *config, 
     hal_http_server_config_t *hal_config) {
@@ -1597,7 +1597,7 @@ static esp_err_t __http_server_def_req_handler(httpd_req_t *req) {
 }
 
 
-static void *__http_server_user_req_event_handler(event_t *event, void *sender, void *args, void *state) {
+static void *__http_server_user_req_event_handler(event_args_t *eargs) {
     httpd_req_t *req = (httpd_req_t*)args;
     component_debug(&__http_server.log, "http server user request handler: %s %s", 
         http_method_str(req->method), req->uri);

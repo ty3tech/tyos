@@ -24,7 +24,7 @@ t3_create_lib(
     SRC_DIRS ${src_dirs}
 )
 
-# if SEPARATE_LIBS is off, the HAL_LIB_NAME is the same as the the EXE_NAME (gtrpal)
+# if SEPARATE_LIBS is off, the HAL_LIB_NAME is the same as the the EXE_NAME (tyos)
 # if (NOT "${OUT_IMPL_LIB}" STREQUAL "${HAL_LIB_NAME}")
 #     error("OUT_IMPL_LIB (${OUT_IMPL_LIB}) does not match HAL_LIB_NAME (${HAL_LIB_NAME})")
 #     set(OUT_IMPL_LIB ${HAL_LIB_NAME} PARENT_SCOPE)

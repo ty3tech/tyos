@@ -2,31 +2,31 @@
 
 source "$HOME/.bashrc" 2>/dev/null
 
-if [[ $GTRPAL_INITIALIZED -eq 1 ]]; then
-    echo "WARNING: GTRPAL is already initialized"
+if [[ $TYOS_INITIALIZED -eq 1 ]]; then
+    echo "WARNING: TYOS is already initialized"
 fi
-if [[ -z "$GTRPAL_DIR" ]]; then
-    echo "ERROR: GTRPAL_DIR is not set in the environment"
-    echo "Please set GTRPAL_DIR to the root of the GTRPAL repository in your environment."
-    GTRPAL_DIR="$HOME/src/t3/gtrpal"
-    echo "Attempting to use default path: $GTRPAL_DIR..."
-    if [[ ! -d "$GTRPAL_DIR" ]]; then
-        echo "ERROR: GTRPAL_DIR does not exist: $GTRPAL_DIR"
-        echo "Please set GTRPAL_DIR to the root of the GTRPAL repository in your environment."
+if [[ -z "$TYOS_DIR" ]]; then
+    echo "ERROR: TYOS_DIR is not set in the environment"
+    echo "Please set TYOS_DIR to the root of the TYOS repository in your environment."
+    TYOS_DIR="$HOME/src/t3/tyos"
+    echo "Attempting to use default path: $TYOS_DIR..."
+    if [[ ! -d "$TYOS_DIR" ]]; then
+        echo "ERROR: TYOS_DIR does not exist: $TYOS_DIR"
+        echo "Please set TYOS_DIR to the root of the TYOS repository in your environment."
         exit 1
     fi
-    echo "GTRPAL_DIR set to $GTRPAL_DIR"
+    echo "TYOS_DIR set to $TYOS_DIR"
     echo "Please add the following line to your ~/.bashrc or ~/.bash_profile:"
-    echo "export GTRPAL_DIR=$GTRPAL_DIR"
+    echo "export TYOS_DIR=$TYOS_DIR"
     echo "Then run 'source ~/.bashrc' or 'source ~/.bash_profile' to apply the changes."
-    export GTRPAL_DIR
+    export TYOS_DIR
 else
-    echo "GTRPAL_DIR=$GTRPAL_DIR"
+    echo "TYOS_DIR=$TYOS_DIR"
 fi
 
-export GTRPAL_TOOLS_DIR="$GTRPAL_DIR/tools"
-export GTRPAL_BUILD_DIR="$GTRPAL_DIR/build"
-export GTRPAL_BIN_FILE="$GTRPAL_BUILD_DIR/src/gtrpal.elf"
+export TYOS_TOOLS_DIR="$TYOS_DIR/tools"
+export TYOS_BUILD_DIR="$TYOS_DIR/build"
+export TYOS_BIN_FILE="$TYOS_BUILD_DIR/src/tyos.elf"
 
 
 sleep .1
@@ -41,45 +41,45 @@ export ENTRY_CMD
 
 start_cwd="$(realpath .)"
 
-echo sourcing "$GTRPAL_TOOLS_DIR/sh/util.sh"
-source "$GTRPAL_TOOLS_DIR/sh/util.sh"
+echo sourcing "$TYOS_TOOLS_DIR/sh/util.sh"
+source "$TYOS_TOOLS_DIR/sh/util.sh"
 CWD="$(cwd)"
 
-log BEGIN_GTRPAL_"$ENTRY_CMD" | tr '[:lower:]' '[:upper:]'
+log BEGIN_TYOS_"$ENTRY_CMD" | tr '[:lower:]' '[:upper:]'
 
-log "[initializing GTRPAL environment]"
+log "[initializing TYOS environment]"
 log "    START_CWD: $start_cwd"
 log "    CWD: $CWD"
 log "    ENTRY_SCRIPT: $ENTRY_SCRIPT"
 log "    ENTRY_CMD: $ENTRY_CMD"
 log "    ARGS: $*"
 
-chmod +x "$GTRPAL_TOOLS_DIR"/sh/*.sh
+chmod +x "$TYOS_TOOLS_DIR"/sh/*.sh
 
-if [[ -z "$GTRPAL_PRESET" ]]; then
-    log "GTRPAL_PRESET not set, using default: $(hostname -f)"
-    envar GTRPAL_PRESET "$(hostname -f)"
+if [[ -z "$TYOS_PRESET" ]]; then
+    log "TYOS_PRESET not set, using default: $(hostname -f)"
+    envar TYOS_PRESET "$(hostname -f)"
 else
-    info "GTRPAL_PRESET=$GTRPAL_PRESET"
+    info "TYOS_PRESET=$TYOS_PRESET"
 fi
 
-log "using preset $GTRPAL_PRESET"
+log "using preset $TYOS_PRESET"
 
 # TODO: move to port scripts
-if [[ "$GTRPAL_PRESET" == "t3" || "$GTRPAL_PRESET" == "xps" ]]; then
-    export GTRPAL_OPENOCD_INTERFACE="interface/cmsis-dap.cfg"
-    export GTRPAL_OPENOCD_POST_ARGS="-c adapter speed 5000"
-elif [[ "$GTRPAL_PRESET" == "argon" ]]; then
-    export GTRPAL_OPENOCD_INTERFACE="interface/raspberrypi-swd.cfg"
-elif [[ "$GTRPAL_PRESET" == "cinco" ]]; then
-    export GTRPAL_OPENOCD_INTERFACE="interface/raspberrypi5-swd.cfg"
+if [[ "$TYOS_PRESET" == "t3" || "$TYOS_PRESET" == "xps" ]]; then
+    export TYOS_OPENOCD_INTERFACE="interface/cmsis-dap.cfg"
+    export TYOS_OPENOCD_POST_ARGS="-c adapter speed 5000"
+elif [[ "$TYOS_PRESET" == "argon" ]]; then
+    export TYOS_OPENOCD_INTERFACE="interface/raspberrypi-swd.cfg"
+elif [[ "$TYOS_PRESET" == "cinco" ]]; then
+    export TYOS_OPENOCD_INTERFACE="interface/raspberrypi5-swd.cfg"
 else
-    error "ERROR: unknown preset $GTRPAL_PRESET"
+    error "ERROR: unknown preset $TYOS_PRESET"
 fi
 
-load_env "$GTRPAL_DIR"
+load_env "$TYOS_DIR"
 
-# envar HAL_BOARD "$(< "$GTRPAL_DIR"/CMakePresets.json jq '.configurePresets[] | select(.name=="'"$GTRPAL_PRESET"'") | .cacheVariables.HAL_BOARD')"
+# envar HAL_BOARD "$(< "$TYOS_DIR"/CMakePresets.json jq '.configurePresets[] | select(.name=="'"$TYOS_PRESET"'") | .cacheVariables.HAL_BOARD')"
 
 if [[ -z "$T3_PORT" ]]; then
     if [[ -z "$HAL_BOARD" ]]; then
@@ -91,18 +91,18 @@ if [[ -z "$T3_PORT" ]]; then
         envar T3_PORT "${HAL_BOARD[0]//\"/}"
     fi
 fi
-envar T3_PORT_DIR "$GTRPAL_DIR/src/ports/$T3_PORT"
+envar T3_PORT_DIR "$TYOS_DIR/src/ports/$T3_PORT"
 
 # source_port_file init
 
-if ! venv_activate -udn "$GTRPAL_DIR"; then
+if ! venv_activate -udn "$TYOS_DIR"; then
     error "failed to activate python venv"
     # exit 1
     # return 1
 fi
 
-GTRPAL_INITIALIZED=1
-export GTRPAL_INITIALIZED
+TYOS_INITIALIZED=1
+export TYOS_INITIALIZED
 
 tcd "$start_cwd"
 

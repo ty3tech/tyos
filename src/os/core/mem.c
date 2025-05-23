@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 66812;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 529428;
+volatile static const size_t __STATIC_MEM_ALLOCD = 69732;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 588320;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -217,6 +217,9 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
 
     // tracked allocs are stored in a hashtable keyed by the addr of the mem_alloc struct,
     // not the user ptr
+    // TODO: this storage is a bit redundant, we are storing the same data twice
+    // the hashtable is keyed by the alloc ptr, and the alloc is also the value so it's 
+    // the same ptr in the end. could this be simplified? maybe a simpler/lighter structure to store them?
     if_try(hashtable_insert(&__allocs, alloc_ptr, alloc)) {
 #if TRACK_LARGEST_ALLOC
         if (allocator->stats->largest_alloc == NULL || alloc->size > allocator->stats->largest_alloc->size) {
@@ -400,8 +403,10 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
         free(alloc_ptr);
     } else {
         if (force) {
-            // uncomment below to debug retrying the freesn76489_sound_t
-            // __free_alloc(allocator, alloc_ptr, false);
+#if MEMDBG_RETRY
+            // place to set a break point to see the error occur
+            __free_alloc(allocator, alloc_ptr, false);
+#endif
             mem_alloc_t *closest_alloc;
             size_t closest_dist = 0xFFFFFFFF;
             iterator_t itr;
@@ -1016,10 +1021,10 @@ void allocator_update_frame(const allocator_t *allocator, frame_t frame) {
 
         if (diff > 0) {
             // allocd
-            info("frame[%u]: %i bytes ALLOCD, %u bytes available", frame, diff, available);
+            info("frame[%llu]: %d bytes ALLOCD, %u bytes available", frame, diff, available);
         } else if (diff < 0) {
             // freed
-            info("frame[%u]: %d bytes FREED, %u bytes available", frame, diff, available);
+            info("frame[%llu]: %d bytes FREED, %u bytes available", frame, diff, available);
         }
     }
 
@@ -1196,11 +1201,14 @@ static void __init_mem(void *args) {
     // log_config.threshold = LOG_VERBOSE;
     // component_log_init(&__log, &mem, "mem", &log_config);
     
-    hashtable_config_t config = HASHTABLE_CONFIG();
-    debug_name_set(&config, "mem_allocs");
-    config.key_type = HASHTABLE_KEY_PTR;
-    // use std alloc functions since os_alloc functions rely on this hashtable
+        // use std alloc functions since os_alloc functions rely on this hashtable
+    hashtable_config_t config = HASHTABLE_CONFIG(
+        debug_name_init("mem_allocs"),
+        .key_type = HASHTABLE_KEY_PTR        
+    );
     config.mem = (allocator_t*)&alloc_std;
+    config.lock.scope = LOCK_SCOPE_GLOBAL;
+    config.lock.type = LOCK_TYPE_MUTEX;
     hashtable_init(&__allocs, &config);
     // debug("mem initialized, using default allocator: alloc_os");
     mem_set_def_allocator(&alloc_os);

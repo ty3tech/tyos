@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 
-source "$GTRPAL_DIR"/tools/sh/__init__.sh
+source "$TYOS_DIR"/tools/sh/__init__.sh
 
 log "PY_CMD RUNNING CMD: $*"
 

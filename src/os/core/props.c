@@ -70,7 +70,7 @@ static void __verify_hashtable(hashtable_t *hash, len_t obj_size) {
         config.key_type = HASHTABLE_KEY_INT;
         config.key_size = sizeof(prop_id_t);
         config.init_capacity = 10;
-        hashtable_init(hash, &config);
+        try(hashtable_init(hash, &config));
     }
 }
 
@@ -82,6 +82,10 @@ static void __verify_ext_hashtable(hashtable_t **hash, len_t obj_size) {
             config.key_size = sizeof(prop_id_t);
             config.init_capacity = 10;
             *hash = hashtable_create(&config);
+
+            if (*hash == NULL) {
+                error(CODE_ALLOC_FAIL, "failed to create hashtable for ext props");
+            }
         }
     }
 }

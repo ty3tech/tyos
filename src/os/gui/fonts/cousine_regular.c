@@ -10,20 +10,21 @@ font_family_t cousine_regular_fonts = {
     .id = FONT_FAMILY_COUSINE_REGULAR,
     .font_type = FONT_TYPE_MCUFONT,
     .font_count = 6,
-    .sizes = (font_size_t[6]){ 8, 12, 16, 20, 24, 32 },
+    .sizes = (font_size_t[6]){ 12, 16, 20, 24, 32, 64 },
     .can_scale = mcu_font_family_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
     .measure_text = mcu_font_measure_text,
+    .fixed_size = true,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size,
     .fonts = (font_t*[6]){ 
-        &cousine_regular_8_font,
         &cousine_regular_12_font,
         &cousine_regular_16_font,
         &cousine_regular_20_font,
         &cousine_regular_24_font,
-        &cousine_regular_32_font
+        &cousine_regular_32_font,
+        &cousine_regular_64_font
     },
 };
 

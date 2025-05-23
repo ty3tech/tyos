@@ -40,7 +40,7 @@ static code_t __null_remove_item(container_t *self, void *item) {
         __container_types[self->container_type]);
 }
 
-int container_init(container_t *self, container_config_t *config) {
+code_t container_init(container_t *self, container_config_t *config) {
     if (config == NULL) {
         config = &CONTAINER_CONFIG();
     }
@@ -68,6 +68,7 @@ int container_init(container_t *self, container_config_t *config) {
     self->item_type = config->item_type;
     self->container_type = config->container_type;
     self->capacity = 0;
+    self->max_capacity = config->max_capacity;
     self->flags = 0;
     self->items = NULL;
     idgen_init(&self->idgen, 1);
@@ -101,8 +102,8 @@ int container_init(container_t *self, container_config_t *config) {
                     count, config->init_capacity);
             } else if (count < self->capacity) {
                 container_warn("failed to init all values, only %i/%i", count, self->capacity);
+                return CODE_PARTIAL_SUCCESS;
             }
-            return count;
         }
     } else if (config->item_init.values != NULL || config->item_init.prealloc) {
         // TODO: should this just be an error? allow 0 length arrays?
@@ -251,6 +252,20 @@ code_t container_expand(container_t *self, container_size_tr add_capacity) {
 
 // returns true if the operation was successful and the size of the items storage changed.
 code_t container_resize(container_t *self, container_size_tr new_capacity) {
+    if (new_capacity == self->capacity) {
+        return CODE_NO_CHANGE;
+    }
+    if (self->max_capacity > 0 && new_capacity > self->max_capacity) {
+        if (self->capacity < self->max_capacity) {
+            new_capacity = self->max_capacity;
+            container_warn("container_resize: new capacity %u exceeds max capacity %u, resizing to max capacity", 
+                new_capacity, self->max_capacity);
+        } else {
+            return container_error(CODE_INVALID_ARGS, "container_resize: container is already at max capacity %u", 
+                new_capacity, self->max_capacity);
+        }
+    }
+
     container_size_tr prev_capacity = self->capacity;
 
     if (new_capacity == 0) {
@@ -480,8 +495,8 @@ code_t container_remove_item(container_t *self, iterator_target_t target, void *
 
 static ptr_t __iterator_end_token = (ptr_t)0xFFFFFFFF;
 
-void iterator_init(iterator_t *self, void *container, iterate_func_t next, iterator_target_t target, iterator_dir_t dir) {
-    self->container = container;
+void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_dir_t dir) {
+    self->container = container_impl;
     self->dir = dir;
     self->target = target;
     self->current = NULL;
@@ -489,6 +504,8 @@ void iterator_init(iterator_t *self, void *container, iterate_func_t next, itera
     self->state = NULL;
     self->next = next;
 }
+
+
 
 bool iterator_next(iterator_t *self) {
     if (self->current == __iterator_end_token) {
@@ -511,8 +528,56 @@ void *iterator_end(iterator_t *self) {
 }
 
 
+static void *iterator_simple_next(iterator_t *self) {
+    iterator_simple_t *simple = (iterator_simple_t *)self;
+    mindex_t i = *(mindex_t *)self->state;
+
+    if (simple->item_count == 0) {
+        return __iterator_end_token;
+    }
+
+    if (self->dir == ITERATOR_DIR_FORWARD) {
+        if (i >= simple->item_count) {
+            return __iterator_end_token;
+        } else {
+            simple->items += simple->item_size;
+            simple->item_count--;
+            i++;
+        }
+    } else {
+        if (i < 0) {
+            return __iterator_end_token;
+        } else {
+            simple->items -= simple->item_size;
+            simple->item_count++;
+            i--;
+        }
+    }
+
+    return simple->items;
+}
+
+void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size, len_t item_count, iterator_dir_t dir, iterate_func_t next) {
+    if (next == NULL) {
+        next = iterator_simple_next;
+    }
+
+    iterator_init(&self->base, items, next, ITERATOR_TARGET_CONTAINER_ITEM, dir);
+    self->item_count = item_count;
+
+    if (dir == ITERATOR_DIR_FORWARD) {
+        self->base.state = (void *)(mindex_t)0;
+    } else {
+        self->base.state = (void *)((mindex_t)(item_count - 1));
+    }
+}
+
+
+
 #undef CONTAINER_LOG
 #define CONTAINER_LOG __CONTAINER_LOG_REVERT
 #undef __CONTAINER_LOG_REVERT
 
 #endif
+
+
