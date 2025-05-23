@@ -19,7 +19,7 @@ static void __start_tcp_connection(void *state) {
     }
 }
 
-static void *__tcp_conn_state_changed(event_t *event, void *sender, void *args, void *state) {
+static void *__tcp_conn_state_changed(event_args_t *eargs) {
     tcp_client_t *conn = sender;
     ip_conn_state_t prev_state = *(ip_conn_state_t*)args;
     debug("tcp connection state changed from %i to %i", prev_state, conn->state);
@@ -30,7 +30,7 @@ static void *__tcp_conn_state_changed(event_t *event, void *sender, void *args, 
     return NULL;
 }
 
-static void *__tcp_conn_connected(event_t *event, void *sender, void *args, void *state) {
+static void *__tcp_conn_connected(event_args_t *eargs) {
     tcp_client_t *conn = sender;
     debug("tcp connection established!");
 

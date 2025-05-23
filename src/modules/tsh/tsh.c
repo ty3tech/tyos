@@ -38,7 +38,7 @@ static stream_t *__init_comm_iface() {
     return comm_stream;
 }
 
-static void __cli_reader_unknown_handler(struct __event_t *event, void *sender, void *args, void *state) {
+static void __cli_reader_unknown_handler(struct __event_args_t *eargs) {
     cli_reader_t *cli_reader = (cli_reader_t *)state;
     cli_msg_t *msg = (cli_msg_t *)args;
 

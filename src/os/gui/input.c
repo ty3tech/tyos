@@ -4,10 +4,10 @@
 
 #if OS_CAPS(GUI_INPUT)
 
-static void __gui_input_mgr_on_input_event(event_t *event, void *sender, void *args, void *state) {
-    gui_input_mgr_t *self = (gui_input_mgr_t *)state;
-    gui_input_t *input = (gui_input_t *)sender;
-    gui_input_event_args_t *event_args = (gui_input_event_args_t *)args;
+static void __gui_input_mgr_on_input_event(event_args_t *eargs) {
+    gui_input_mgr_t *self = (gui_input_mgr_t *)eargs->state;
+    gui_input_t *input = (gui_input_t *)eargs->sender;
+    gui_input_event_args_t *event_args = (gui_input_event_args_t *)eargs->args;
     
     if (self == NULL || input == NULL || event_args == NULL) {
         error(CODE_NULL_REF, "__gui_input_mgr_on_input_event: self, input, or event_args is NULL");
@@ -213,8 +213,8 @@ static code_t __gui_input_button_handle_event(gui_input_button_t *self, void *sr
     return CODE_SUCCESS;
 }
 
-static void __gui_input_button_on_pressed_handler(event_t *event, void *sender, void *args, void *state) {
-    gui_input_button_t *self = (gui_input_button_t *)state;
+static void __gui_input_button_on_pressed_handler(event_args_t *eargs) {
+    gui_input_button_t *self = (gui_input_button_t *)eargs->state;
 
     if (self == NULL) {
         error(CODE_NULL_REF, "gui_input_button_on_pressed_handler: self is NULL");
@@ -225,7 +225,7 @@ static void __gui_input_button_on_pressed_handler(event_t *event, void *sender, 
         return;
     }
 
-    btn_ctrl_t *btn = (btn_ctrl_t *)sender;
+    btn_ctrl_t *btn = (btn_ctrl_t *)eargs->sender;
 
     if (btn == NULL) {
         error(CODE_NULL_REF, "gui_input_button_on_pressed_handler: btn is NULL");
@@ -235,8 +235,8 @@ static void __gui_input_button_on_pressed_handler(event_t *event, void *sender, 
     try(__gui_input_button_handle_event(self, btn, GUI_INPUT_EVENT_PRESS, btn->last_change));
 }
 
-static void __gui_input_button_on_released_handler(event_t *event, void *sender, void *args, void *state) {
-    gui_input_button_t *self = (gui_input_button_t *)state;
+static void __gui_input_button_on_released_handler(event_args_t *eargs) {
+    gui_input_button_t *self = (gui_input_button_t *)eargs->state;
 
     if (self == NULL) {
         error(CODE_NULL_REF, "gui_input_button_on_pressed_handler: self is NULL");
@@ -247,7 +247,7 @@ static void __gui_input_button_on_released_handler(event_t *event, void *sender,
         return;
     }
 
-    btn_ctrl_t *btn = (btn_ctrl_t *)sender;
+    btn_ctrl_t *btn = (btn_ctrl_t *)eargs->sender;
 
     if (btn == NULL) {
         error(CODE_NULL_REF, "gui_input_button_on_pressed_handler: btn is NULL");
@@ -341,8 +341,8 @@ code_t gui_input_button_init_from_btn(gui_input_button_t *self, btn_ctrl_t *btn,
 
 
 /********* GUI_INPUT_SCROLLER *********/
-static void __gui_input_scroller_rot_vertical_handler(event_t *event, void *sender, void *args, void *state) {
-    gui_input_scroller_t *self = (gui_input_scroller_t *)state;
+static void __gui_input_scroller_rot_vertical_handler(event_args_t *eargs) {
+    gui_input_scroller_t *self = (gui_input_scroller_t *)eargs->state;
 
     if (!self->base.is_enabled) {
         return;
@@ -353,7 +353,7 @@ static void __gui_input_scroller_rot_vertical_handler(event_t *event, void *send
         return;
     }
 
-    rot_ctrl_t *rot = (rot_ctrl_t *)sender;
+    rot_ctrl_t *rot = (rot_ctrl_t *)eargs->sender;
 
     if (self == NULL) {
         error(CODE_NULL_REF, "gui_input_scroll_rot_handler: self is NULL");
@@ -386,8 +386,8 @@ static void __gui_input_scroller_rot_vertical_handler(event_t *event, void *send
     self->base.is_active = false;
 }
 
-static void __gui_input_scroller_rot_horizontal_handler(event_t *event, void *sender, void *args, void *state) {
-    gui_input_scroller_t *self = (gui_input_scroller_t *)state;
+static void __gui_input_scroller_rot_horizontal_handler(event_args_t *eargs) {
+    gui_input_scroller_t *self = (gui_input_scroller_t *)eargs->state;
 
     if (!self->base.is_enabled) {
         return;
@@ -398,7 +398,7 @@ static void __gui_input_scroller_rot_horizontal_handler(event_t *event, void *se
         return;
     }
 
-    rot_ctrl_t *rot = (rot_ctrl_t *)sender;
+    rot_ctrl_t *rot = (rot_ctrl_t *)eargs->sender;
 
     if (self == NULL) {
         error(CODE_NULL_REF, "gui_input_scroll_rot_handler: self is NULL");

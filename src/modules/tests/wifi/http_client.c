@@ -27,14 +27,14 @@ static void __make_http_req(void *state) {
     }
 }
 
-static void *__on_http_headers_received(event_t *event, void *sender, void *args, void *state) {
+static void *__on_http_headers_received(event_args_t *eargs) {
     http_client_t *client = sender;
     http_header_t *header = args;
     debug("__on_http_headers_received name=%s, value=%s", header->name, header->value);
     return NULL;
 }
 
-static void *__on_http_content_received(event_t *event, void *sender, void *args, void *state) {
+static void *__on_http_content_received(event_args_t *eargs) {
     http_client_t *client = sender;
     ibuf_t content = {0};
     len_t len = __http_client.base.rsp.content.read_to_end(&__http_client.base.rsp.content, &content);
@@ -48,7 +48,7 @@ static void *__on_http_content_received(event_t *event, void *sender, void *args
     return NULL;
 }
 
-static void *__on_http_req_completed(event_t *event, void *sender, void *args, void *state) {
+static void *__on_http_req_completed(event_args_t *eargs) {
     http_client_t *client = sender;
     debug("__on_http_req_completed response_code=%d, err=%d", client->base.rsp.status_code, client->base.req.error);
     http_client_end_req(&__http_client, true);

@@ -23,13 +23,13 @@ static void __tx_send_code() {
     __code++;
 }
 
-static void *__on_tx_complete(event_t *event, void *sender, void *args, void *state) {
+static void *__on_tx_complete(event_args_t *eargs) {
     // debug("tx finished, rescheduling");
     // __tx_send_code();
     // async_alarm_set(&__tx_alarm, to_ticks(3, TIME_PREC_S));
 }
 
-static void *__on_rx_code(event_t *event, void *sender, void *args, void *state) {
+static void *__on_rx_code(event_args_t *eargs) {
     rf_rx_t *rx = (rf_rx_t*)sender;
     rf_code_t code = *(rf_code_t*)args;
     debug("rx code: %x", code);

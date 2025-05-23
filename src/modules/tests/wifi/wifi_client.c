@@ -11,7 +11,7 @@ len_t __wifi_connect_retry_count = 0;
 id32_t __reconnect_func_id = 0;
 
 
-static void *__wifi_client_connected(event_t *event, void *sender, void *args, void *state) {
+static void *__wifi_client_connected(event_args_t *eargs) {
     wifi_client_t *client = sender;
     debug("wifi client connected!");
 
@@ -51,7 +51,7 @@ code_t wifi_client_test_join_ap(wifi_access_point_t *ap) {
     return result;
 }
 
-static void *__wifi_client_reconnect(event_t *event, void *sender, void *args, void *state) {
+static void *__wifi_client_reconnect(event_args_t *eargs) {
     wifi_client_failure_t *failure = args;
 
     if (failure->event == WIFI_EVENT_DISCONNECTED) {

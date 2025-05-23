@@ -130,9 +130,9 @@ static bool __test_pio = false;
 static bool __frame_buf_ready = true;
 
 
-static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state);
+static void __frame_buf_dma_finished(event_args_t *eargs);
 static void __test_frame_buf_dma();
-static void __next_frame(event_t *event, void *sender, void *args, void *state);
+static void __next_frame(event_args_t *eargs);
 
 
 static void __init_comm() {
@@ -432,7 +432,7 @@ static void __test_backlight() {
     }
 }
 
-static void __frame_buf_dma_finished(event_t *event, void *sender, void *args, void *state) {
+static void __frame_buf_dma_finished(event_args_t *eargs) {
     __frames_drawn++;
     __frame_buf_ready = true;
 }
@@ -450,7 +450,7 @@ static void __run_tests() {
     }
 }
 
-static void __next_frame(event_t *event, void *sender, void *args, void *state) {
+static void __next_frame(event_args_t *eargs) {
     __run_tests();
 }
 

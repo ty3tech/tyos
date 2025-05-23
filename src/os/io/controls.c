@@ -200,10 +200,10 @@ static bool __ctrl_irq_reg_compare_predicate(void *value, void *args) {
     return reg->pin_num == *pin_num;
 }
 
-void __gpio_irq_handler(event_t *event, void *sender, void *args, void *state) {
+void __gpio_irq_handler(event_args_t *eargs) {
     if (ctrl_mgr.irq_enabled) {
-        gpio_irq_event_args_t *irq_args = args;
-        irq_t *irq = (irq_t*)sender;
+        gpio_irq_event_args_t *irq_args = eargs->args;
+        irq_t *irq = (irq_t*)eargs->sender;
         io_pin_t *pin = irq_args->pin;
         ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
         // ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];

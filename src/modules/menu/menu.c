@@ -121,7 +121,7 @@ static void __menu_item_close(menu_item_t *self) {
     lcd_set_display(lcd, false, false, false);
 }
 
-static void *__menu_rotate(event_t *event, void *sender, void *args, void *state) {
+static void *__menu_rotate(event_args_t *eargs) {
     if (menu.state.menu_active) {
         if (menu.state.on_rotate != NULL && menu.state.on_rotate(rot->dir)) {
             return NULL;
@@ -149,7 +149,7 @@ static void *__menu_rotate(event_t *event, void *sender, void *args, void *state
     return NULL;
 }
 
-static void *__menu_press(event_t *event, void *sender, void *args, void *state) {
+static void *__menu_press(event_args_t *eargs) {
     if (menu.state.menu_active) {
         menu_item_invoke(menu.state.active_menu->children[menu.state.selected_index], &menu.state);
         // if (menu.state.active_menu->children[menu.state.selected_index].action != NULL) {
@@ -167,7 +167,7 @@ static void *__menu_press(event_t *event, void *sender, void *args, void *state)
     return NULL;
 }
 
-static void *__menu_release(event_t *event, void *sender, void *args, void *state) {
+static void *__menu_release(event_args_t *eargs) {
     debug("menu released");
     return NULL;
 }

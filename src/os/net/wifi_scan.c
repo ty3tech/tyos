@@ -13,7 +13,7 @@ typedef void(*wifi_ap_scanner_event_handler_t)(wifi_ap_scanner_t *scanner);
 
 
 #if OS_CAPS(CORE_EVENTS)
-static void *__wifi_scan_finished_handler(event_t *event, void *sender, void *args, void *state) {
+static void *__wifi_scan_finished_handler(event_args_t *eargs) {
     wifi_ap_scanner_t *scanner = sender;
     wifi_access_point_t *result = args;
     scanner->state = WIFI_AP_SCAN_STATE_IDLE;

@@ -475,25 +475,25 @@ code_t os_shutdown() {
 
 /********* QUEUED EVENTS *********/
 // TODO: move these somewhere else?
-code_t os_enqueue_event(event_t *event, void *sender, void *args, void *state, event_handler_t dispose_callback) {
-    validate(event != NULL);
+code_t os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback) {
+    validate(eargs->event != NULL);
 
     queued_event_t *qe = event_pool_take(&__event_pool);
     if (qe == NULL) {
         return error(CODE_NULL_REF, "failed to find queued_event in pool");
     }
 
-    qe->event = event;
-    qe->sender = sender;
-    qe->args = args;
-    qe->state = state;
+    qe->event = eargs->event;
+    qe->sender = eargs->sender;
+    qe->args = eargs->args;
+    qe->state = eargs->state;
     qe->dispose_callback = dispose_callback;
 
     if_not_try(event_queue_enqueue(&__event_queue, qe)) {
         return error(_os_code, "failed to enqueue event");
     } 
 
-    debug("enqueued_event %p with event %p", qe, event);
+    debug("enqueued_event %p with event %p", qe, eargs->event);
     return CODE_SUCCESS;
 }
 
@@ -520,7 +520,7 @@ static void __exec_queued_event(queued_event_t *qe) {
     }
 
     if (dispose_callback != NULL) {
-        dispose_callback(event, sender, args, state);
+        dispose_callback(&EVENT_ARGS(event, sender, args, state));
     }
 }
 

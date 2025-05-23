@@ -70,7 +70,7 @@ static void __retry_failed_deliveries() {
     }
 }
 
-static void *__hw_queue_src_handler(event_t *event, void *sender, void *args, void *state) {
+static void *__hw_queue_src_handler(event_args_t *eargs) {
     actor_queue_t *queue = hashtable_get(&__queue_src_map, event);
     if (queue == NULL) {
         error(CODE_NULL_REF, "queue not found for event %p", event);
@@ -88,7 +88,7 @@ static void *__hw_queue_src_handler(event_t *event, void *sender, void *args, vo
     return NULL;
 }
 
-static void *__usr_queue_src_handler(event_t *event, void *sender, void *args, void *state) {
+static void *__usr_queue_src_handler(event_args_t *eargs) {
     actor_queue_t *queue = hashtable_get(&__queue_src_map, event);
     if (queue == NULL) {
         error(CODE_NULL_REF, "queue not found for event %p", event);

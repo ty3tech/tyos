@@ -554,8 +554,8 @@ code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t 
     return CODE_SUCCESS;
 }
 
-static void __on_dma_finished_manually(event_t *event, void *sender, void *args, void *state) {
-    dma_channel_t *self = (dma_channel_t*)state;
+static void __on_dma_finished_manually(event_args_t *eargs) {
+    dma_channel_t *self = (dma_channel_t*)eargs->state;
     __dma_transfer_finished(self);
 }
 

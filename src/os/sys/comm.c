@@ -319,7 +319,7 @@ static code_t __async_read_field(serializer_t *serializer, serialized_field_t *f
     return CODE_SUCCESS;
 }
 
-static void __on_async_read_field(event_t *event, void *sender, void *args, void *state) {
+static void __on_async_read_field(event_args_t *eargs) {
     serializer_t *serializer = (serializer_t*)sender;
     serialized_field_t *field = (serialized_field_t*)args;
 
@@ -356,7 +356,7 @@ static void __on_syscomm_irq_rx(event_t *event, void *sender, void *args) {
     // irq_enable(sys.comm.recv->irq_rx);
 }
 
-static void __on_serializer_job_finished(event_t *event, void *sender, void *args, void *state) {
+static void __on_serializer_job_finished(event_args_t *eargs) {
     serializer_t *serializer = (serializer_t*)sender;
     syscomm_msg_t *rcv_msg = args; //serializer_get_obj(&__msg_serializer, MSG_START_OFFSET);
     syscomm_msg_def_t *def = syscomm_msg_get_def(rcv_msg->type);
@@ -406,19 +406,19 @@ void syscomm_init(syscomm_t *comm) {
     mem->free(keys);
 }
 
-static void __on_syscomm_stream_rx(event_t *event, void *sender, void *args, void *state) {
+static void __on_syscomm_stream_rx(event_args_t *eargs) {
     stream_t *stream = sender;
     syscomm_t *comm = stream->impl;
     // TODO: event based message handling
 }
 
-static void __on_syscomm_stream_tx(event_t *event, void *sender, void *args, void *state) {
+static void __on_syscomm_stream_tx(event_args_t *eargs) {
     stream_t *stream = sender;
     syscomm_t *comm = stream->impl;
     // TODO: event based message handling
 }
 
-static void __on_syscomm_stream_error(event_t *event, void *sender, void *args, void *state) {
+static void __on_syscomm_stream_error(event_args_t *eargs) {
     stream_t *stream = sender;
     syscomm_t *comm = stream->impl;
 }

@@ -1363,7 +1363,7 @@ vlen_t cli_reader_read(cli_reader_t *self, void *dest, len_t len) {
     return 0;
 }
 
-static void __cli_reader_stream_rx_handler(event_t *event, void *sender, void *args, void *state) {
+static void __cli_reader_stream_rx_handler(event_args_t *eargs) {
     cli_reader_t *self = (cli_reader_t*)state;
     __cli_reader_read_available(self, true);
 }

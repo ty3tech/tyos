@@ -11,10 +11,10 @@
 typed_queue_impl(event, queued_event);
 typed_pool_impl(event, queued_event);
 
-void *queued_event_dispose_args(event_t *event, void *sender, void *args, void *state) {
-    if (args != NULL) {
+void *queued_event_dispose_args(event_args_t *eargs) {
+    if (eargs->args != NULL) {
         // TODO: try_free?
-        mem->free(args);
+        mem->free(eargs->args);
     }
     return NULL;
 }
@@ -88,22 +88,39 @@ len_t event_manager_subscriber_count(event_manager_t *self, void *event_id) {
 
 void event_emit(event_t *event, void *sender, void *args) {
     void *result = NULL;
+    event_args_t eargs = {
+        .event = event,
+        .sender = sender,
+        .args = args,
+        .state = NULL,
+        .return_code = CODE_SUCCESS,
+        .result = NULL
+    };
+
     for (int i = 0; i < event->subscriber_count; i++) {
         if (event->subscriptions[i].callback != NULL) {
-            event->subscriptions[i].callback(event, sender, args, event->subscriptions[i].state);
+            eargs.state = event->subscriptions[i].state;
 
-            // if (result != NULL && event->on_emit_result != NULL) {
-            //     event->on_emit_result(result);
-            // }
+            event->subscriptions[i].callback(&eargs);
+
+            if (eargs.result != NULL && event->on_emit_result != NULL) {
+                event->on_emit_result(result);
+            }
         } else {
             error(CODE_NULL_REF, "found NULL in event callbacks[%i]", i);
         }
+
+        eargs.state = NULL;
+        eargs.result = NULL;
+        eargs.return_code = CODE_SUCCESS;
     }
+
     if (event->chain_event != NULL) {
         event_emit(event->chain_event, sender, args);
     }
+
     if (event->chain_handler != NULL) {
-        event->chain_handler(event, sender, args, NULL);
+        event->chain_handler(&eargs);
     }
 }
 

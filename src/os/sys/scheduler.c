@@ -38,7 +38,7 @@ static void __exec_queued_event(sys_scheduler_t *self, queued_event_t *qe) {
     }
 
     if (dispose_callback != NULL) {
-        dispose_callback(event, sender, args, state);
+        dispose_callback(&EVENT_ARGS(event, sender, args, state));
     }
 }
 

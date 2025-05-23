@@ -20,13 +20,13 @@ static void *__init_syscomm() {
 }
 
 #if TEST_ENABLE_MOTION_SENSOR
-static void *__motion_sensor_activated(event_t *event, void *sender, void *args, void *state) {
+static void *__motion_sensor_activated(event_args_t *eargs) {
     sensor_t *sensor = args;
     debug("sensor activated!");
     return NULL;
 }
 
-static void *__motion_sensor_deactivated(event_t *event, void *sender, void *args, void *state) {
+static void *__motion_sensor_deactivated(event_args_t *eargs) {
     sensor_t *sensor = args;
     debug("sensor deactivated!");
     return NULL;
