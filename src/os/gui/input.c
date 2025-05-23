@@ -20,14 +20,44 @@ static void __gui_input_mgr_on_input_event(event_t *event, void *sender, void *a
     // not ideal, and could use a better solution, but for now this works
     // TODO: maybe a pool, but the arg size is variable
     // TODO: maybe just a pre-allocated chunk of memory that we self-manage for the queue?
-    gui_input_event_args_t *event_args_copy = MALLOC(event_args->impl_size);
-    if (event_args_copy == NULL) {
-        error(CODE_ALLOC_FAIL, "__gui_input_mgr_on_input_event: failed to allocate memory for event_args_copy");
+    if (event_args->event_type == GUI_INPUT_EVENT_VERTICAL_SCROLL ||
+        event_args->event_type == GUI_INPUT_EVENT_HORIZONTAL_SCROLL) {
+        gui_input_scroll_event_args_t *scroll_args = (gui_input_scroll_event_args_t *)event_args;
+        if (pt2_is_zero(scroll_args->delta)) {
+            // no change, so don't bother
+            return;
+        }
+        gui_input_scroll_event_args_t *event_args_copy = MALLOC(sizeof(gui_input_scroll_event_args_t));
+        *event_args_copy = *scroll_args;
+        event_args_copy->base.impl = event_args_copy;
+        try(queue_enqueue(&self->event_queue, event_args_copy));
+    } else if (event_args->event_type == GUI_INPUT_EVENT_PRESS ||
+        event_args->event_type == GUI_INPUT_EVENT_RELEASE ||
+        event_args->event_type == GUI_INPUT_EVENT_CLICK) {
+        gui_input_button_event_args_t *button_args = (gui_input_button_event_args_t *)event_args;
+        if (button_args->last_change == 0) {
+            // no change, so don't bother
+            return;
+        }
+        gui_input_button_event_args_t *event_args_copy = MALLOC(sizeof(gui_input_button_event_args_t));
+        *event_args_copy = *button_args;
+        event_args_copy->base.impl = event_args_copy;
+        try(queue_enqueue(&self->event_queue, event_args_copy));
+    } else if (event_args->event_type == GUI_INPUT_EVENT_MOVE ||
+        event_args->event_type == GUI_INPUT_EVENT_HOVER) {
+        gui_input_pointer_event_args_t *pointer_args = (gui_input_pointer_event_args_t *)event_args;
+        if (pointer_args->pos.x == 0 && pointer_args->pos.y == 0) {
+            // no change, so don't bother
+            return;
+        }
+        gui_input_pointer_event_args_t *event_args_copy = MALLOC(sizeof(gui_input_pointer_event_args_t));
+        *event_args_copy = *pointer_args;
+        event_args_copy->base.impl = event_args_copy;
+        try(queue_enqueue(&self->event_queue, event_args_copy));
+    } else {
+        error(CODE_INVALID_TYPE, "__gui_input_mgr_on_input_event: invalid event type %d", event_args->event_type);
         return;
     }
-    MEMCPY(event_args_copy, event_args, event_args->impl_size);
-
-    try(queue_enqueue(&self->event_queue, event_args_copy));
 }
 
 code_t gui_input_mgr_init(gui_input_mgr_t *self, gui_input_t **inputs, slen_t input_count) {
@@ -176,7 +206,7 @@ static code_t __gui_input_button_handle_event(gui_input_button_t *self, void *sr
 
     self->base.is_active = true;
 
-    event_emit(&self->on_press, self, &event_args.base);
+    event_emit(&self->on_press, &self->base, &event_args.base);
 
     self->base.is_active = false;
 
@@ -348,10 +378,10 @@ static void __gui_input_scroller_rot_vertical_handler(event_t *event, void *send
         .src = rot,
         .direction = rot->dir > 0 ? GUI_INPUT_SCROLL_UP : 
             (rot->dir < 0 ? GUI_INPUT_SCROLL_DOWN : GUI_INPUT_SCROLL_NONE),
-        .delta = rot->dir
+        .delta.y = rot->dir
     };
 
-    event_emit(&self->on_scroll, self, &event_args.base);
+    event_emit(&self->on_scroll, &self->base, &event_args.base);
 
     self->base.is_active = false;
 }
@@ -393,10 +423,10 @@ static void __gui_input_scroller_rot_horizontal_handler(event_t *event, void *se
         .src = rot,
         .direction = rot->dir > 0 ? GUI_INPUT_SCROLL_RIGHT : 
             (rot->dir < 0 ? GUI_INPUT_SCROLL_LEFT : GUI_INPUT_SCROLL_NONE),
-        .delta = rot->dir
+        .delta.x = rot->dir
     };
 
-    event_emit(&self->on_scroll, self, &event_args.base);
+    event_emit(&self->on_scroll, &self->base, &event_args.base);
 
     self->base.is_active = false;
 }

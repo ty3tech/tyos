@@ -691,6 +691,16 @@ void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_
             }
         }
     }
+
+    if (font->font_family != NULL && font->font_family->fixed_size) {
+        font_size_t fixed_size = font_get_fixed_size(font);
+        if (fixed_size != font_size) {
+            // TODO: should we look for the size here? or should the fixed size win and we change font_size to match?
+            // currently this lookup happens inside the mcu_font draw_text function, but should
+            // be moved here to be more universal
+        }
+    }
+    
     font->draw_text(font, self->surface, x, y, text, color, bg_color, font_size, out_size);
 }
 

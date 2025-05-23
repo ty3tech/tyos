@@ -123,6 +123,21 @@ void font_register_handler(void *args) {
     font_register((font_t *)args);
 }
 
+font_size_t font_get_fixed_size(font_t *font) {
+    if (font->font_family->fixed_size) {
+        for (int i = 0; i < font->font_family->font_count; i++) {
+            if (font->font_family->fonts[i] == font) {
+                return font->font_family->sizes[i];
+            }
+        }
+        
+        error(CODE_INVALID_ARGS, "font_get_fixed_size: font %s not found in font family", font->debug_name);
+    } else {
+        error(CODE_INVALID_ARGS, "font_get_fixed_size: font family is not fixed size");
+    }
+
+    return FONT_SIZE_INVALID;
+}
 // const font_caps_t font_caps_true = __font_caps_true;
 // const font_caps_t font_caps_false = __font_caps_false;
 

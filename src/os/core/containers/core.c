@@ -505,6 +505,8 @@ void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, 
     self->next = next;
 }
 
+
+
 bool iterator_next(iterator_t *self) {
     if (self->current == __iterator_end_token) {
         return false;
@@ -526,8 +528,56 @@ void *iterator_end(iterator_t *self) {
 }
 
 
+static void *iterator_simple_next(iterator_t *self) {
+    iterator_simple_t *simple = (iterator_simple_t *)self;
+    mindex_t i = *(mindex_t *)self->state;
+
+    if (simple->item_count == 0) {
+        return __iterator_end_token;
+    }
+
+    if (self->dir == ITERATOR_DIR_FORWARD) {
+        if (i >= simple->item_count) {
+            return __iterator_end_token;
+        } else {
+            simple->items += simple->item_size;
+            simple->item_count--;
+            i++;
+        }
+    } else {
+        if (i < 0) {
+            return __iterator_end_token;
+        } else {
+            simple->items -= simple->item_size;
+            simple->item_count++;
+            i--;
+        }
+    }
+
+    return simple->items;
+}
+
+void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size, len_t item_count, iterator_dir_t dir, iterate_func_t next) {
+    if (next == NULL) {
+        next = iterator_simple_next;
+    }
+
+    iterator_init(&self->base, items, next, ITERATOR_TARGET_CONTAINER_ITEM, dir);
+    self->item_count = item_count;
+
+    if (dir == ITERATOR_DIR_FORWARD) {
+        self->base.state = (void *)(mindex_t)0;
+    } else {
+        self->base.state = (void *)((mindex_t)(item_count - 1));
+    }
+}
+
+
+
 #undef CONTAINER_LOG
 #define CONTAINER_LOG __CONTAINER_LOG_REVERT
 #undef __CONTAINER_LOG_REVERT
 
 #endif
+
+

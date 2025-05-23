@@ -29,6 +29,8 @@ typedef bool (*font_family_caps_t)(font_family_t *font_family);
 
 typedef uint8_t font_size_t;
 
+#define FONT_SIZE_INVALID 0x00
+
 typedef enum {
     FONT_TYPE_GFX_GLYPH,
     FONT_TYPE_ASCII,
@@ -58,6 +60,7 @@ typedef const struct __font_family {
     dim_t (*get_height)(font_t *font, font_size_t font_size);
     font_size_t (*get_font_size)(font_t *font, dim_t height);
     len_t font_count;
+    bool fixed_size;
     font_size_t *sizes;
     font_t **fonts;
 } font_family_t;
@@ -105,6 +108,7 @@ code_t font_register(font_t *font);
 void font_register_handler(void *args);
 void font_set_default(font_t *font);
 font_t *font_get_default();
+font_size_t font_get_fixed_size(font_t *font);
 
 bool font_caps_true(font_t *font);
 bool font_caps_false(font_t *font);

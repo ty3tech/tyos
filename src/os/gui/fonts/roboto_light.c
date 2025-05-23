@@ -10,20 +10,21 @@ font_family_t roboto_light_fonts = {
     .id = FONT_FAMILY_ROBOTO_LIGHT,
     .font_type = FONT_TYPE_MCUFONT,
     .font_count = 6,
-    .sizes = (font_size_t[6]){ 8, 12, 16, 20, 24, 32 },
+    .sizes = (font_size_t[6]){ 12, 16, 20, 24, 32, 64 },
     .can_scale = mcu_font_family_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
     .measure_text = mcu_font_measure_text,
+    .fixed_size = true,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size,
     .fonts = (font_t*[6]){ 
-        &roboto_light_8_font,
         &roboto_light_12_font,
         &roboto_light_16_font,
         &roboto_light_20_font,
         &roboto_light_24_font,
-        &roboto_light_32_font
+        &roboto_light_32_font,
+        &roboto_light_64_font
     },
 };
 

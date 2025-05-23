@@ -31,6 +31,8 @@ code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *can
     self->user_callbacks.on_before_scene_draw = config->on_before_scene_draw;
     self->user_callbacks.on_after_scene_draw = config->on_after_scene_draw;
     self->user_callbacks.on_update_input = config->on_update_input;
+    self->user_callbacks.on_begin_scene = config->on_begin_scene;
+    self->user_callbacks.on_end_scene = config->on_end_scene;
 
     if (config->initial_scene != NULL) {
         gui_engine_set_scene(self, config->initial_scene);
@@ -98,6 +100,11 @@ code_t gui_engine_update(gui_engine_t *self) {
         return CODE_NULL_REF;
     }
 #endif
+
+    if (self->user_callbacks.on_begin_scene != NULL) {
+        try_fail(self->user_callbacks.on_begin_scene(self->scene));
+    }
+
     if (self->input_mgr != NULL) {
         try_fail(gui_input_mgr_update(self->input_mgr));
     }
@@ -146,6 +153,10 @@ code_t gui_engine_draw(gui_engine_t *self) {
 
     if (self->user_callbacks.on_after_scene_draw != NULL) {
         try_fail(self->user_callbacks.on_after_scene_draw(self->scene));
+    }
+
+    if (self->user_callbacks.on_end_scene != NULL) {
+        try_fail(self->user_callbacks.on_end_scene(self->scene));
     }
 
     return CODE_SUCCESS;

@@ -1,12 +1,17 @@
 #pragma once
 
 #include "t3/io/controls.h"
+#include "t3/math2d.h"
 
 
 
 #if OS_CAPS(GUI_INPUT)
 
 typedef struct __gui_input gui_input_t;
+typedef struct __gui_input_pointer gui_input_pointer_t;
+typedef struct __gui_input_button gui_input_button_t;
+typedef struct __gui_input_scroller gui_input_scroller_t;
+typedef struct __gui_input_mgr gui_input_mgr_t;
 
 // TODO: should there be a polling variation of these inputs? right now they depend on events
 typedef enum {
@@ -72,7 +77,7 @@ typedef struct {
 
 
 
-typedef struct {
+typedef struct __gui_input_button {
     gui_input_t base;
     // args=gui_input_button_event_args_t
     event_t on_press;
@@ -136,7 +141,7 @@ typedef enum {
     GUI_INPUT_SCROLL_RIGHT = 8,
 } gui_input_scroll_direction_t;
 
-typedef struct {
+typedef struct __gui_input_scroller {
     gui_input_t base;
     gui_input_scroll_direction_t directions;
     // args=gui_input_scroll_event_args_t
@@ -148,7 +153,7 @@ typedef struct {
     gui_input_scroller_t *scroller;
     ptr_t src;
     gui_input_scroll_direction_t direction;
-    int8_t delta;
+    pt2_t delta;
 } gui_input_scroll_event_args_t;
 
 typedef struct {
@@ -201,8 +206,14 @@ typedef struct {
 
 
 
-
 typedef struct {
+    gui_input_event_args_t base;
+    gui_input_pointer_t *pointer;
+    pt2_t pos;
+    pt2_t delta;
+} gui_input_pointer_event_args_t;
+
+typedef struct __gui_input_pointer {
     gui_input_t base;
     gui_input_scroller_t *scroll;
     gui_input_button_t *buttons;
@@ -212,7 +223,8 @@ typedef struct {
 
 
 
-typedef struct {
+
+typedef struct __gui_input_mgr {
     gui_input_t **inputs;
     slen_t input_count;
     queue_t event_queue;

@@ -21,6 +21,8 @@ setup(
     ],
     entry_points={
         "console_scripts": [
+            "tyos_gen_fonts = tyos.gui.gen_fonts:tyos_gen_fonts",
+            "tyos_gen_resx = tyos.resx:tyos_gen_resx",
             "pre_config = tyos.config:pre_config",
             "post_config = tyos.config:post_config",
             "pre_build = tyos.build:pre_build",

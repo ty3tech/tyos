@@ -1,4 +1,5 @@
 from tyos.__init__ import *
+from tyos.cmd import *
 import yaml
 import asyncio
 
@@ -138,6 +139,19 @@ def generate_resx_cmake():
         cmake.load_yaml_resx(file)
         
     cmake.save_to_file(CMAKE_OUT_FILE)
+
+
+
+@click.command(cls=GtrpalCommand)
+@click.option("--cmake", default=True, is_flag=True,  help="if true, generate cmake resx files")
+@click.pass_context
+def tyos_gen_resx(ctx: click.Context, cmake: bool):
+    if cmake:
+        generate_resx_cmake()
+    else:
+        error("no generation options specified")
+        ctx.exit(1)
+    
 
 
 if __name__ == "__main__":

@@ -116,7 +116,12 @@ typedef struct __iterator {
     iterate_func_t next;
 } iterator_t;
 
-
+typedef struct {
+    iterator_t base;
+    void *items;
+    len_t item_count;
+    size_t item_size;
+} iterator_simple_t;
 
 typedef struct __container_state container_state_t;
 typedef struct __container container_t;
@@ -232,6 +237,7 @@ code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_targe
 code_t container_remove_item(container_t *self, iterator_target_t target, void *item);
 
 extern void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
+extern void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size, len_t item_count, iterator_dir_t dir, iterate_func_t next);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);
 

@@ -1,7 +1,9 @@
+# https://github.com/mcufont/mcufont
 
-from resource import RLIMIT_SIGPENDING
 from tyos.nuklear.__init__ import *
 from tyos.utils.proc import *
+from tyos.cmd import *
+import click
 import tomllib as toml
 from PIL import Image
 import threading
@@ -9,12 +11,13 @@ import yaml
 
 
 
-MULTITHREAD = True
+MULTITHREAD = False
 DELETE_DATA_FILES = True
 COPY_TO_SRC = True
-SKIP_EXISTING = False
-OPTIMIZE = False
-FONT_SIZES = [8, 12, 16, 20, 24, 32]
+SKIP_EXISTING = True
+DELETE_NON_EXISTING = True
+OPTIMIZE = 50
+FONT_SIZES = [12, 16, 20, 24, 32, 64]
 
 
 
@@ -23,6 +26,7 @@ CWD = TYOS_DIR["tools/py/tyos/gui"]
 FONTS_IN_DIR = CWD["fonts"]
 FONTS_OUT_DIR = CWD["fonts_packed"]
 FONTS_OUT_DIR.mkdir(exist_ok=True)
+FONTS_SRC_DIR = TYOS_SRC_DIR["os/gui/fonts"]
 
 FONT_PACKER = CWD["font-packer"]
 MCUFONT = CWD["mcufont"]
@@ -205,6 +209,11 @@ class RleFont:
     all_fonts: list["RleFont"] = []
     
     def __init__(self, font_family: str, font_size: int, input_file: PathNode, output_file: PathNode, size_info: str):
+        global FONT_SIZES
+        if not font_size in FONT_SIZES:
+            error(f"{font_family}_{font_size}: Font size {font_size} not in FONT_SIZES: {FONT_SIZES}")
+            return
+        
         self.font_family: str = font_family
         self.font_size: int = font_size
         self.input_file: PathNode = input_file
@@ -329,10 +338,32 @@ def __mcu_generate_font(file: PathNode):
         _error(f"Font file not found: {file.absolute}")
         return
     
+    font_family = f"{__sanitize_name(file.name_without_ext)}"
+    existing_src_files = dict[str, PathNode]()
+    existing_data_files = dict[str, PathNode]()
+    
+    for existing, _ in FONTS_SRC_DIR.walk(include=[".c"]):
+        if existing.is_dir:
+            continue
+        if existing.name_without_ext.startswith(f"{font_family.lower()}_"):
+            existing_src_files[existing.name_without_ext] = existing
+            _info(f"Found existing font src file: {existing.absolute}")
+    
+    for existing, _ in FONTS_OUT_DIR.walk(include=[".c"]):
+        if existing.is_dir:
+            continue
+        if existing.name_without_ext.startswith(f"{font_family.lower()}_"):
+            existing_src_files[existing.name_without_ext] = existing
+            _info(f"Found existing font data file: {existing.absolute}")
+    
     for font_size in FONT_SIZES:
-        font_family = f"{__sanitize_name(file.name_without_ext)}"
         font_name = f"{font_family}_{font_size}"
         out_file = FONTS_OUT_DIR[f"{font_name}.c"]
+        
+        if font_name in existing_src_files:
+            del existing_src_files[font_name]
+        if font_name in existing_data_files:
+            del existing_data_files[font_name]
         
         if SKIP_EXISTING and out_file.exists:
             _info(f"skipping generation of font file: {out_file.absolute} because it already exists and SKIP_EXISTING is set")
@@ -358,21 +389,21 @@ def __mcu_generate_font(file: PathNode):
             _log(f"font data file size: {font_info}")
             
             ranges = []
-            for range in CHAR_RANGES:
-                if font_info.glyph_count > range.stop:
-                    ranges.append(range)
+            for char_range in CHAR_RANGES:
+                if font_info.glyph_count > char_range.stop:
+                    ranges.append(char_range)
                 else:
-                    _info(f"skipping range: {hex(range.start)}-{hex(range.stop)}")
+                    _info(f"skipping range: {hex(char_range.start)}-{hex(char_range.stop)}")
 
-            if len(ranges) > 0:  
-                ranges = list(map(lambda range: f"{hex(range.start)}-{hex(range.stop)}", ranges))
+            if len(ranges) > 0:
+                ranges = list(map(lambda char_range: f"{hex(char_range.start)}-{hex(char_range.stop)}", ranges))
 
                 _verbose(f"filtering font data file: {dat_file.absolute}, ranges: {', '.join(ranges)}")
                 __mcufont("filter", dat_file.absolute, *ranges)
             
             if OPTIMIZE:
                 _verbose("optimizing font data file")
-                __mcufont("rlefont_optimize", dat_file.absolute)
+                __mcufont("rlefont_optimize", dat_file.absolute, str(OPTIMIZE))
             else:
                 _verbose("skipping optimization")
             
@@ -387,12 +418,21 @@ def __mcu_generate_font(file: PathNode):
         if DELETE_DATA_FILES and dat_file.exists:
             _verbose(f"deleting font data file: {dat_file.absolute}")
             dat_file.delete(recursive=False)
-            _verbose(f"font data file deleted")
+            _verbose(f"font data file: '{dat_file.absolute}' deleted")
             
         if COPY_TO_SRC:
             _verbose(f"copying font data file to src: {out_file.absolute}")
-            out_file.copy_to(TYOS_SRC_DIR["os/gui/fonts"], overwrite=True)
+            out_file.copy_to(FONTS_SRC_DIR, overwrite=True)
             _verbose(f"font data file copied to src: {out_file.absolute}")
+    
+    if DELETE_NON_EXISTING:
+        for del_list in [existing_src_files, existing_data_files]:
+            for existing in del_list.values():
+                _verbose(f"deleting unused font src file: {existing.absolute}")
+                if existing.delete(recursive=False):
+                    _verbose(f"font data file '{existing.absolute}' deleted")
+                else:
+                    _error(f"failed to delete font data file: {existing.absolute}")
         
 def __mcu_thread_generate_font():
     font_name = threading.current_thread().name
@@ -442,7 +482,8 @@ def mcufont_generate_fonts():
 
         info("all threads finished")
 
-def noop(self, *args, **kw): pass
+def noop(self, *args, **kw): 
+    pass
 
 yaml.emitter.Emitter.process_tag = noop
 yaml.add_representer(YmlFontFamily, YmlFontFamily.to_yaml)
@@ -544,6 +585,7 @@ font_family_t {font_family.family}_fonts = {{
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
     .measure_text = mcu_font_measure_text,
+    .fixed_size = true,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size,
     .fonts = (font_t*[{len(font_family.fonts)}]){{ 
@@ -644,6 +686,34 @@ font_t {font.font_name}_font = {{
     #     .get_font_size = mcu_font_get_size,
     # };
     
+    
+@click.command(cls=GtrpalCommand)
+@click.option("--multithread", default=MULTITHREAD, is_flag=True,  help="if true, create a thread to generate each font")
+@click.option("--delete-old", default=DELETE_DATA_FILES, is_flag=True,  help="if true, delete any previously generated fonts that are no longer in gen list")
+@click.option("--cleanup-data", default=DELETE_DATA_FILES, is_flag=True,  help="if true, delete any generated data files after generating the font")
+@click.option("--skip-existing", default=SKIP_EXISTING, is_flag=True,  help="if true, skip generating fonts that already exist")
+@click.option("--copy-to-src", default=COPY_TO_SRC, is_flag=True,  help="if true, copy the generated font files to the src directory")
+@click.option("--optimize", default=OPTIMIZE, type=int, help="if greater then 0, optimize the font data files this many iterations")
+@click.option("--font-sizes", default=FONT_SIZES, type=int, multiple=True, help="font sizes to generate")
+@click.pass_context
+def tyos_gen_fonts(ctx: click.Context, multithread: bool, delete_old, cleanup_data: bool, skip_existing: bool, copy_to_src: bool, optimize: bool, font_sizes: list[int]):
+    global MULTITHREAD
+    MULTITHREAD = multithread
+    global DELETE_DATA_FILES
+    DELETE_DATA_FILES = cleanup_data
+    global COPY_TO_SRC
+    COPY_TO_SRC = copy_to_src
+    global SKIP_EXISTING
+    SKIP_EXISTING = skip_existing
+    global OPTIMIZE
+    OPTIMIZE = optimize
+    global FONT_SIZES
+    FONT_SIZES = font_sizes
+    global DELETE_NON_EXISTING
+    DELETE_NON_EXISTING = delete_old
+    
+    mcufont_generate_fonts()
+    mcufont_create_metadata()
 
 if __name__ == "__main__":
     # font_packer_generate_fonts()

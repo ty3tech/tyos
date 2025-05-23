@@ -82,9 +82,11 @@ typedef struct __gui_engine {
     struct {
         // user callbacks for injecting global behavior before/after drawing a scene,
         // such as drawing a background or overlay, or handling global input
+        gui_scene_handler_t on_begin_scene;
         gui_scene_handler_t on_before_scene_draw;
         gui_scene_handler_t on_after_scene_draw;
         gui_input_handler_t on_update_input;
+        gui_scene_handler_t on_end_scene;
         // are all of these needed?
         // gui_scene_handler_t on_before_update;
         // gui_scene_handler_t on_after_update;
@@ -92,9 +94,11 @@ typedef struct __gui_engine {
 } gui_engine_t;
 
 typedef struct {
+    gui_scene_handler_t on_begin_scene;
     gui_scene_handler_t on_before_scene_draw;
     gui_scene_handler_t on_after_scene_draw;
     gui_input_handler_t on_update_input;
+    gui_scene_handler_t on_end_scene;
     gui_scene_t *initial_scene;
     gui_input_mgr_t *input_mgr;
 } gui_engine_config_t;

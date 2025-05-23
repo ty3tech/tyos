@@ -217,7 +217,12 @@
 			"cstddef": "c",
 			"gui.h": "c",
 			"menu.h": "c",
-			"gtrpal_config.h": "c"
+			"gtrpal_config.h": "c",
+			"font_list.h": "c",
+			"input.h": "c",
+			"pedal.h": "c",
+			"gtrpal.h": "c",
+			"elements.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
