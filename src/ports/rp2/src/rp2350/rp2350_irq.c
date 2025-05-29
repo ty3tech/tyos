@@ -5,7 +5,7 @@
 #include "t3/rp2/dma.h"
 
 
-#if RP2350
+#if __RP2350__
 #if OS_CAPS(IO_IRQ)
 
 #include "hardware/structs/nvic.h"

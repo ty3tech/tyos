@@ -8,6 +8,20 @@
 #define MIN_BUF_GROW_SIZE 32
 
 
+// TODO: make this more generic, i.e. bit count, search for first 0 or 1, etc.
+uint32_t mask_bit_index(uint32_t mask) {
+    // Returns the index of the first bit set in the mask
+    uint32_t index = 0;
+    // shift right initially once, if the first bit is set, we want to return a 0 index
+    mask >>= 1;
+
+    while (mask > 0) {
+        index++;
+        mask >>= 1;
+    }
+
+    return index;
+}
 
 unsigned char reverse_bits8(unsigned char b)
 {
@@ -2283,7 +2297,7 @@ static void __printb_byte(divmodu32_result_t *divmod, byte_t *bytes, int i, uint
     bool reverse_order = false;
 
     if (config->src_bit_order == config->print_bit_order) {
-        if (config->print_bit_order == BIT_ORDER_MSB) {
+        if (config->print_bit_order == BIT_ORDER_LSB) {
             reverse_order = true;
         }
     } else if (config->print_bit_order == BIT_ORDER_LSB) {
@@ -2291,7 +2305,7 @@ static void __printb_byte(divmodu32_result_t *divmod, byte_t *bytes, int i, uint
     }
 
     if (config->byte_group_size > 0 && config->byte_group_size % i == 0 && config->byte_group_chars[0] != 0) {
-        // if we byte groups and this is the beginning of one, print the group start char
+        // if we group bytes and this is the beginning of one, print the group start char
         bin_write_byte(writer, config->byte_group_chars);
     }
 
@@ -2309,18 +2323,18 @@ static void __printb_byte(divmodu32_result_t *divmod, byte_t *bytes, int i, uint
     
     if (config->num_sys == NUMERAL_SYSTEM_BIN_BASE2) {
         if (reverse_order) {
+            if (config->show_bit_order) {
+                bin_write_byte(writer, "^");
+            }
             for (int ibit = (config->bit_group_size - 1); ibit >= 0; ibit--) {
                 __printb_bit(bytes, ibyte, ibit, writer, config);
             }
-            if (config->show_bit_order) {
-                bin_write_byte(writer, "^");
-            }
         } else {
-            if (config->show_bit_order) {
-                bin_write_byte(writer, "^");
-            }
             for (int ibit = 0; ibit < config->bit_group_size; ibit++) {
                 __printb_bit(bytes, ibyte, ibit, writer, config);
+            }
+            if (config->show_bit_order) {
+                bin_write_byte(writer, "^");
             }
         }
     } else {
@@ -2379,7 +2393,7 @@ char *printb(ptr_t b, len_t bits, printb_config_t *config) {
         }
 
         if (config->show_byte_order) {
-            if (config->print_byte_order == BIT_ORDER_MSB) {
+            if (config->print_byte_order == BYTE_ORDER_LSB) {
                 bin_write_byte(&writer, "<");
             } else {
                 bin_write_byte(&writer, ">");
@@ -2401,7 +2415,7 @@ char *printb(ptr_t b, len_t bits, printb_config_t *config) {
         divmod = divmodu32(bits, config->bit_group_size);
 
         if (config->src_byte_order == config->print_byte_order) {
-            if (config->print_byte_order == BYTE_ORDER_LSB) {
+            if (config->print_byte_order == BYTE_ORDER_MSB) {
                 for (int ibyte = divmod.quotient - 1; ibyte >= 0; ibyte--) {
                     __printb_byte(&divmod, bytes, (divmod.quotient - 1) - ibyte, ibyte, &writer, config);
                     bytes += 1;

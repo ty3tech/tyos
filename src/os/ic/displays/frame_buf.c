@@ -1,16 +1,19 @@
 #include "t3/ic/displays/frame_buf.h"
 #include "t3/ic/displays/display.h"
 #include "t3/core/log.h"
+#include "t3/gui/color.h"
 
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
 
 
-static byte_t __px_buf[4] = {0,0,0,0}; // should this be sizeof(color_t) as well?
-static const len_t __buf_len = sizeof(color_t);
+
+// static const len_t __buf_len = sizeof(color_t);
+#define __buf_len (CFG_MOD_COLOR_MAX_BITDEPTH / 4)
+static byte_t __px_buf[__buf_len] = {0}; // should this be sizeof(color_t) as well?
 static len_t __px_cnt;
 static len_t __bits_per_px;
-static dim_t __total_px;
+static len_t __total_px;
 static pt1_t __px_offset;
 
 
@@ -56,6 +59,7 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
     frame_buf_t *self = surface->impl;
 
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+    slen_t bytes_per_px = bitdepth / 8;
     __frame_buf_set_addr_win(self, x, y, 1, 1);
 
     if (bitdepth == 1) {
@@ -96,22 +100,22 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
 
                 color_channels_t read_ch;
                 color_channels_t write_ch;
-                color_get_channels(&px_read, &read_ch, surface->color_mode);
-                color_get_channels(&color, &write_ch, surface->color_mode);
+                color_get_channels(&px_read, surface->color_mode, &read_ch);
+                color_get_channels(&color, surface->color_mode, &write_ch);
                 write_ch.a = alpha;
                 color_channels_t blended_ch;
                 color_channels_composite(&read_ch, &write_ch, ALPHA_MODE_NONE, ALPHA_MODE_STRAIGHT, ALPHA_COMPOSITING_OVER, &blended_ch);
-                color_t blended_color = color_channels_to_color(&blended_ch, &color, surface->color_mode);
+                color_t blended_color = color_channels_convert(&blended_ch, surface->color_mode, &color);
                 px_len = color_get_bytes(&blended_color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
             } else {
                 px_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
             }
 
-            if (px_len != __buf_len) {
-                return error(CODE_ERROR, "frame_buf: unable to pack color bytes. pack_len=%u, __buf_len=%u", px_len, __buf_len);
+            if (px_len != bytes_per_px) {
+                return error(CODE_ERROR, "frame_buf: unable to pack color bytes. pack_len=%u, __buf_len=%u", px_len, bytes_per_px);
             }
 
-            bin_fill_selection(&self->writer, __px_buf, __buf_len);
+            bin_fill_selection(&self->writer, __px_buf, bytes_per_px);
         }
     }
     
@@ -168,6 +172,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     frame_buf_t *self = surface->impl;
 
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+    slen_t bytes_per_px = bitdepth / 8;
     __total_px = w * h;
     __px_offset = 0;
     
@@ -295,10 +300,10 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
             // pixels fit evenly into bytes
             // no need to re-write the last byte(s)
             len_t pack_len = color_pack_bytes(&color, surface->color_mode, __total_px, 0, &__px_offset, __px_buf);
-            if (pack_len != __buf_len) {
-                return error(CODE_ERROR, "frame_buf: unable to pack color bytes. pack_len=%u, __buf_len=%u", pack_len, __buf_len);
+            if (pack_len != bytes_per_px) {
+                return error(CODE_ERROR, "frame_buf: unable to pack color bytes. pack_len=%u, __buf_len=%u", pack_len, bytes_per_px);
             }
-            bin_fill_selection(&self->writer, __px_buf, __buf_len);
+            bin_fill_selection(&self->writer, __px_buf, bytes_per_px);
         }
     }
 
@@ -642,6 +647,19 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
         } else {
             self->active_buffer = self->buffers[0];
         }
+    }
+
+    len_t non_white_px = 0;
+    for (len_t i = 0; i < self->active_buffer->size; i++) {
+        if (self->active_buffer->buf[i] != 0xff) {
+            non_white_px++;
+        }
+    }
+
+    if (non_white_px == 0) {
+        error(CODE_NO_DATA, "frame_buf_write_to_display: no non-white pixels to write to display");
+        __frame_buf_unlock(self);
+        return CODE_NO_DATA;
     }
 
     result = display->set_addr_win(display, 

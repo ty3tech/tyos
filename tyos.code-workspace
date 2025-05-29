@@ -222,7 +222,11 @@
 			"input.h": "c",
 			"pedal.h": "c",
 			"gtrpal.h": "c",
-			"elements.h": "c"
+			"elements.h": "c",
+			"display_bus.h": "c",
+			"pio.h": "c",
+			"intctrl.h": "c",
+			"snx4165.pio.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -242,8 +246,8 @@
 			"**/CVS": true,
 			".dist": true,
 			".venv": false,
-			"**/__pycache__": true,
-			"**/*.egg-info": true,
+			"**/__pycache__": false,
+			"**/*.egg-info": false,
 			"build": false,
 			"test": true,
 			"tools/tyos_tools.egg-info": true,
@@ -253,7 +257,7 @@
 			"src/modules/archive": true,
 			"docs": true,
 			"tools/py/build": true,
-			"src/ports/rp2/sdk": true,
+			"src/ports/rp2/sdk": false,
 			"src/ports/rp2/picotool": true
 		},
 		"explorerExclude.backup": {},

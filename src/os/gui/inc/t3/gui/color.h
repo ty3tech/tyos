@@ -205,7 +205,8 @@ typedef enum {
 typedef enum {
     COLOR_MODE_UNDEFINED,
     COLOR_MODE_MONO, // 1-bit
-    COLOR_MODE_GS111, // 3-bit grayscale
+    COLOR_MODE_BGR111, // 3-bit grayscale
+    COLOR_MODE_RGB111, // 3-bit grayscale
     COLOR_MODE_RGB444, // 12-bit
     COLOR_MODE_RGB565, // 16-bit
     COLOR_MODE_RGB666, // 18-bit
@@ -331,6 +332,10 @@ color_t argb(color8_t a, color8_t r, color8_t g, color8_t b);
 color_t color16(uint16_t color);
 color_t color32(uint32_t color);
 bool color_equals(color_t c1, color_t c2);
+code_t color_convert(color_t *src_color, color_mode_t src_color_mode, 
+    color_mode_t target_color_mode, color_t *out_color);
+code_t color_convert_to(color_t *src_color, color_mode_t target_color_mode, color_t *out_color);
+code_t color_convert_from(color_t *src_color, color_mode_t src_color_mode, color_t *out_color);
 #if OS_CAPS(CORE_RAND)
 color_channels_t color_channels_random(bool rand_alpha);
 color_t color_random(color_mode_t color_mode);
@@ -344,8 +349,8 @@ void color_set_mono_threshold(color_t threshold);
 datatype_t bitdepth_to_datatype(bitdepth_t bd);
 void nullable_color_set(nullable_color_t *self, color_t value);
 
-code_t color_get_channels(color_t *self, color_channels_t *out_channels, color_mode_t color_mode);
-code_t color_channels_to_color(color_channels_t *channels, color_t *out_color, color_mode_t color_mode);
+code_t color_get_channels(color_t *self, color_mode_t color_mode, color_channels_t *out_channels);
+code_t color_channels_convert(color_channels_t *channels, color_mode_t color_mode, color_t *out_color);
 code_t color_channels_composite(color_channels_t *color_a, color_channels_t *color_b, 
     alpha_mode_t alpha_mode_a, alpha_mode_t alpha_mode_b, alpha_compositing_t compositing_op, 
     color_channels_t *out_color);

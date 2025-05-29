@@ -7,9 +7,9 @@
 #include "t3/hal/sys.h"
 #include "pico/stdlib.h"
 
-#if RP2040
+#if __RP2040__
 #include "hardware/regs/m0plus.h"
-#elif RP2350
+#elif __RP2350__
 #include "hardware/regs/m33.h"
 #include "hardware/regs/m33_eppb.h"
 #else

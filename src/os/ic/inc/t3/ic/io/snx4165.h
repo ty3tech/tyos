@@ -35,6 +35,7 @@ typedef struct {
     code_t (*shift_pins)(snx4165_t *self);
     bool (*read_bit)(snx4165_t *self);
     code_t (*end_read)(snx4165_t *self);
+    code_t (*read)(snx4165_t *self, void *out_data, snx4_chain_len_t len);
 } snx4165_interface_t;
 
 typedef enum {
@@ -120,6 +121,9 @@ code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len);
 
 code_t snx4165_gpio_interface_init(snx4165_gpio_interface_t *self, snx4165_interfaces_t *interfaces,
     io_pin_t *clk, io_pin_t *sh_ld, io_pin_t *qh, io_pin_t *clk_inh);
+
+// TODO: this should be private, but we need to sync pin values after reading in the PIO interface
+code_t __snx4165_sync_pin_values(snx4165_t *self);
 
 #if OS_CAPS(IO_GPIO)
 io_pin_t *snx4165_pin_create(snx4165_t *self, pin_number_t pin_num, bool active_high);

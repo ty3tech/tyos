@@ -8,6 +8,7 @@ setup(
     packages=find_packages(),
     include_package_data=True,
     install_requires=[
+        "ty3",
         "capturer",
         "esptool",
         "click",
@@ -23,6 +24,7 @@ setup(
         "console_scripts": [
             "tyos_gen_fonts = tyos.gui.gen_fonts:tyos_gen_fonts",
             "tyos_gen_resx = tyos.resx:tyos_gen_resx",
+            "rp2_pio_compile = tyos.rp2.pio:rp2_pio_compile",
             "pre_config = tyos.config:pre_config",
             "post_config = tyos.config:post_config",
             "pre_build = tyos.build:pre_build",

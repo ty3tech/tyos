@@ -68,7 +68,16 @@ void ctrl_mgr_update() {
     
     for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
         // TODO: should we skip update for controls that use IRQ?
-        if (ctrl_mgr.ctrls[i]->update != NULL && !ctrl_mgr.ctrls[i]->use_irq) {
+        ctrl_update_mode_t update_mode = ctrl_get_update_mode(ctrl_mgr.ctrls[i]);
+        if (update_mode == CTRL_UPDATE_MODE_NONE) {
+            // no update handler set, skip
+            warn("ctrl_mgr_update: ctrl %s has no update handler set", ctrl_mgr.ctrls[i]->debug_name);
+            continue;
+        } else if (update_mode == CTRL_UPDATE_MODE_MGR) {
+            if (ctrl_mgr.ctrls[i]->update == NULL) {
+                error(CODE_NULL_REF, "ctrl_mgr_update: ctrl->update is NULL for ctrl %d", ctrl_mgr.ctrls[i]->id);
+                continue;
+            }
             ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i]);
         }
     }
@@ -80,11 +89,6 @@ void __ctrl_reg(ctrl_t *ctrl) {
     }
 
     ctrl_mgr.ctrls = mem->realloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * (ctrl_mgr.nctrls + 1));
-
-    // if (ctrl_mgr.ctrls == NULL) {
-    //     ctrl_mgr.ctrls = mem->alloc(sizeof(ctrl_t*));
-    // } else {
-    // }
 
     if (ctrl_mgr.ctrls != NULL) {
         ctrl_mgr.ctrls[ctrl_mgr.nctrls] = ctrl;
@@ -111,16 +115,7 @@ void __ctrl_unreg(ctrl_t *ctrl) {
     }
 }
 
-// typedef enum {
-//     CTRL_TYPE_BTN,
-//     CTRL_TYPE_POT,
-//     CTRL_TYPE_POT2,
-//     CTRL_TYPE_ROT,
-//     CTRL_TYPE_SW2,
-//     CTRL_TYPE_SW3,
-//     CTRL_TYPE_JOY2,
-//     CTRL_TYPE_CUSTOM,
-// } ctrl_type_t;
+
 static char *__ctrl_type_names[CTRL_TYPE_CUSTOM + 1] = {
     [CTRL_TYPE_BTN] "btn",
     [CTRL_TYPE_POT] "pot",
@@ -131,6 +126,15 @@ static char *__ctrl_type_names[CTRL_TYPE_CUSTOM + 1] = {
     [CTRL_TYPE_JOY2] "joy2",
     [CTRL_TYPE_CUSTOM] "custom",
 };
+
+static void __ctrl_update_trigger_handler(event_args_t *eargs) {
+    ctrl_t *ctrl = eargs->state;
+    if (ctrl != NULL && ctrl->update != NULL) {
+        ctrl->update(ctrl);
+    } else {
+        error(CODE_NULL_REF, "ctrl_update_trigger_handler: ctrl is NULL or update handler is not set");
+    }
+}
 
 static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_update_handler_d update, ctrl_config_t *config) {
     if (config == NULL) {
@@ -145,6 +149,19 @@ static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_up
     self->use_irq = config->use_irq;
     self->ctrl_type = ctrl_type;
     self->update = update;
+    self->update_trigger = config->update_trigger;
+
+    if (self->update_trigger != NULL) {
+        if (self->use_irq) {
+            error(CODE_INVALID_STATE, "ctrl_init: update_trigger is set but use_irq is true");
+            self->use_irq = false; // disable IRQ if update_trigger is set
+        }
+        
+        if (self->update == NULL) {
+            error(CODE_NULL_REF, "ctrl_init: update handler is NULL but update_trigger is set");
+        }
+        event_subscribe(self->update_trigger, __ctrl_update_trigger_handler, self);
+    }
     
     char *container_type_str = __ctrl_type_names[ctrl_type];
 
@@ -177,6 +194,23 @@ static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_up
     
     __ctrl_reg(self);
 }
+
+ctrl_update_mode_t ctrl_get_update_mode(ctrl_t *ctrl) {
+    if (ctrl == NULL) {
+        error(CODE_NULL_REF, "ctrl_get_update_mode: ctrl is NULL");
+        return CTRL_UPDATE_MODE_NONE;
+    }
+    if (ctrl->use_irq && ctrl_mgr.irq_enabled) {
+        return CTRL_UPDATE_MODE_IRQ;
+    } else if (ctrl->update_trigger != NULL) {
+        return CTRL_UPDATE_MODE_EVENT;
+    } else if (ctrl->update != NULL) {
+        return CTRL_UPDATE_MODE_MGR;
+    } else {
+        return CTRL_UPDATE_MODE_NONE;
+    }
+}
+
 
 #if OS_CAPS(IO_IRQ)
 
@@ -500,9 +534,9 @@ static void __pot_update(ctrl_t *ctrl) {
     pot_ctrl_t *self = ctrl->impl;
     float last_value = self->input->last_value;
     float value = pot_get_value(self);
-    if (value < self->snap_range.x) {
+    if (value < (self->range.x + self->snap_range.x)) {
         value = self->range.x;
-    } else if (value > self->snap_range.y) {
+    } else if (value > (self->range.y - self->snap_range.y)) {
         value = self->range.y;
     }
 #if OS_CAPS(CORE_EVENTS)
@@ -544,17 +578,17 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
 
     if (self->range.y <= self->range.x) {
         ctrl_warn("pot_ctrl range is invalid, setting to default range");
-        self->range.x = 0;
-        self->range.y = 1;
+        self->range.x = 0.0f;
+        self->range.y = 1.0f;
     }
 
-    if (self->snap_range.x < self->range.x) {
-        ctrl_warn("pot_ctrl snap_range.x is invalid, setting to range.x");
-        self->snap_range.x = self->range.x;
+    if (self->snap_range.x > (self->range.y - self->range.x)) {
+        ctrl_warn("pot_ctrl snap_range.x is invalid, setting to default");
+        self->snap_range.x = POT_CTRL_SNAP_RANGE_DEFAULT;
     }
-    if (self->snap_range.y > self->range.y) {
-        ctrl_warn("pot_ctrl snap_range.y is invalid, setting to range.y");
-        self->snap_range.y = self->range.y;
+    if (self->snap_range.y > (self->range.y - self->range.x)) {
+        ctrl_warn("pot_ctrl snap_range.y is invalid, setting to default");
+        self->snap_range.y = POT_CTRL_SNAP_RANGE_DEFAULT;
     }
 
     if (self->base.prop != NULL) {

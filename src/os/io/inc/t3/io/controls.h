@@ -19,7 +19,8 @@
 #if OS_CAPS(IO_CONTROLS)
 
 
-#define CONTROLS_USE_IRQ_DEFAULT true
+#define CONTROLS_USE_IRQ_DEFAULT false
+#define POT_CTRL_SNAP_RANGE_DEFAULT 0.01f
 #define CTRL_NAME_MAX_LEN 16
 
 #ifndef CTRL_LOG
@@ -58,6 +59,14 @@ typedef enum {
     CTRL_TYPE_JOY2,
     CTRL_TYPE_CUSTOM,
 } ctrl_type_t;
+
+typedef enum {
+    CTRL_UPDATE_MODE_NONE = 0,
+    // update via the ctrl_mgr update handler
+    CTRL_UPDATE_MODE_MGR,
+    CTRL_UPDATE_MODE_IRQ,
+    CTRL_UPDATE_MODE_EVENT,
+} ctrl_update_mode_t;
 
 typedef enum {
     DUAL_GANG_FORWARD_REVERSE,
@@ -118,6 +127,7 @@ typedef struct __ctrl {
     impl_t impl;
     ctrl_update_handler_d update;
     prop_t *prop;
+    event_t *update_trigger;
     bool use_irq;
     bool use_value_cache;
     debug_name();
@@ -133,6 +143,7 @@ typedef struct __ctrl_impl {
 typedef struct {
     debug_name();
     prop_t *prop;
+    event_t *update_trigger;
     bool use_irq;
     bool use_value_cache;
 #if OS_CAPS(CORE_LOG)
@@ -144,6 +155,7 @@ typedef struct {
 #define CTRL_CONFIG_DEFAULT \
     .debug_name = {0}, \
     .prop = NULL, \
+    .update_trigger = NULL, \
     .use_irq = CONTROLS_USE_IRQ_DEFAULT, \
     .use_value_cache = false \
     CTRL_LOG_CONFIG_DEFAULT
@@ -177,10 +189,10 @@ typedef struct {
 } pot_ctrl_config_t;
 
 #define POT_CTRL_CONFIG_DEFAULT \
-    .base = CTRL_CONFIG(), \
-    .range = {0, 1}, \
-    .snap_range = {0.010, 0.990}, \
-    .change_threshold = 0.02, \
+    .base = CTRL_CONFIG(.use_irq = false), \
+    .range = { .x = 0.0f, .y = 1.0f }, \
+    .snap_range = { POT_CTRL_SNAP_RANGE_DEFAULT, POT_CTRL_SNAP_RANGE_DEFAULT }, \
+    .change_threshold = 0.02f, \
     .alg = NULL
 
 #define POT_CTRL_CONFIG(...) CONFIG(pot_ctrl_config_t, POT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
@@ -208,7 +220,7 @@ typedef struct {
 } pot2_ctrl_config_t;
 
 #define POT2_CTRL_CONFIG_DEFAULT \
-    .base = CTRL_CONFIG(), \
+    .base = CTRL_CONFIG(.use_irq = false), \
     .pot_f = POT_CTRL_CONFIG(), \
     .pot_r = POT_CTRL_CONFIG(), \
     .mode = DUAL_GANG_FORWARD_REVERSE
@@ -344,6 +356,8 @@ typedef struct {
 
 #define JOY2_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
+    .x = POT_CTRL_CONFIG(), \
+    .y = POT_CTRL_CONFIG(), \
     .btn = BTN_CTRL_CONFIG(), \
     .btn_pin = NULL, \
     .btn_inst = NULL, \
@@ -423,6 +437,8 @@ void joy2_dispose(joy2_ctrl_t *self);
 //**** CONTROL MANAGER ****//
 void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config);
 void ctrl_mgr_update();
+
+ctrl_update_mode_t ctrl_get_update_mode(ctrl_t *ctrl);
 
 extern ctrl_mgr_t ctrl_mgr;
 

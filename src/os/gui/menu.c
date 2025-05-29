@@ -287,13 +287,23 @@ code_t menu_item_remove_child(menu_item_t *self, menu_item_t *child) {
 
 code_t menu_item_activate(menu_item_t *self) {
     if (self->action != NULL) {
-        self->action(self);
+        // TODO: we are not setting this as the active menu item because we don't know what the
+        // action handler does, it may change the menu item or just invoke some other function
+        // so it is up to the action handler to set the active menu item which 
+        // is not necessarily intuitive after calling 'menu_item_activate'...
+        // maybe the action handler should return in indication of whether it is now active or something?
+        code_t result = self->action(self);
+
+        if (self->menu->state.active_menu == self) {
+            __load_menu_item(self);
+        }
+
+        return result;
     } else if (self->children != NULL) {
-        __load_menu_item(self);
+        return __load_menu_item(self);
     } else {
         return error(CODE_INVALID_ACTION, "Menu item '%s' has no action or children", self->title);
     }
-    return CODE_SUCCESS;
 }
 
 code_t menu_item_is_active(menu_item_t *self) {

@@ -15,7 +15,9 @@
 #define AUTO_FLUSH (has_flags(self->flags, SNx4595_FLAGS_AUTO_FLUSH))
 #define INVERT_OUTPUT (has_flags(self->flags, SNx4595_FLAGS_INVERT_OUTPUT))
 
+#if OS_CAPS(CORE_ATOMIC)
 static atomic_op_t *__global_atomic_op = NULL;
+#endif
 
 code_t snx4595_init(snx4595_t *self, snx4595_interfaces_t *interface, snx4595_config_t *config) {
     validate(self != NULL);

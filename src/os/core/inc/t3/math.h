@@ -76,6 +76,10 @@ int16_t maxu16(uint16_t a, uint16_t b);
 int32_t max32(int32_t a, int32_t b);
 int32_t maxu32(uint32_t a, uint32_t b);
 
+#ifndef __STD_MATH_SQRTF
+float sqrtf(float x);
+#endif
+
 uint16_t abs16(int16_t a);
 
 float avgf(int num, ...);

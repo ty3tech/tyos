@@ -392,7 +392,7 @@ display_driver_t display_driver_st7789v2 = (display_driver_t){
         .len = 4,
         .modes = (color_mode_t[]){
             COLOR_MODE_RGB565,
-            COLOR_MODE_GS111,
+            COLOR_MODE_RGB111,
             COLOR_MODE_RGB444,
             COLOR_MODE_RGB666,
         }

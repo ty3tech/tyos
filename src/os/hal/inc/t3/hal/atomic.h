@@ -23,10 +23,12 @@
 
 
 
-
+#if OS_CAPS(CORE_ATOMIC)
 
 extern code_t hal_atomic_op_init(atomic_op_t *op);
 extern code_t hal_atomic_op_begin(atomic_op_t *op);
 extern code_t hal_atomic_op_end(atomic_op_t *op);
 extern void hal_atomic_op_dispose(atomic_op_t *op);
 extern id32_t hal_atomic_op_assign_id(atomic_op_t *op);
+
+#endif

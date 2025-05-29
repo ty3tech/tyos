@@ -1,6 +1,6 @@
 from sys import stdin
 from tyos.esp32.__init__ import *
-from tyos.utils.app import run_tool
+from ty3.app import run_tool
 import click
 
 

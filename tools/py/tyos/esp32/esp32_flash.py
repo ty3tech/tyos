@@ -1,9 +1,9 @@
 from sys import stdin
 from tyos.esp32.__init__ import *
-from tyos.utils.ls import PathNode, path
-from tyos.utils.log import error, log
+from ty3.fs import PathNode, path
+from ty3.log import error, log
 from tyos.cmd import *
-from tyos.utils.proc import run_proc
+from ty3.proc import run_proc
 import os
 from subprocess import Popen, PIPE, STDOUT
 

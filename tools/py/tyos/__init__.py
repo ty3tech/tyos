@@ -1,11 +1,11 @@
-from tyos.utils.linq import *
-from tyos.utils.ls import *
-from tyos.utils.log import *
-from tyos.utils.args import *
-from tyos.utils.gen import *
-from tyos.utils.app import *
-# from tyos.utils.proc import *
-from tyos.utils.hash import *
+from ty3.linq import *
+from ty3.fs import *
+from ty3.log import *
+from ty3.args import *
+from ty3.gen import *
+from ty3.app import *
+# from ty3.proc import *
+from ty3.hash import *
 import os
 
 

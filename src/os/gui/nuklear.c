@@ -185,7 +185,7 @@ struct nk_color color_channels_to_nk(color_channels_t *channels) {
 
 struct nk_color color_to_nk(color_t color, color_mode_t color_mode) {
     color_channels_t channels;
-    color_get_channels(&color, &channels, color_mode);
+    color_get_channels(&color, color_mode, &channels);
     return color_channels_to_nk(&channels);
 }
 
@@ -197,7 +197,7 @@ color_t color_from_nk(struct nk_color nk_color, color_mode_t color_mode) {
         .a = nk_color.a
     };
     color_t result;
-    return color_channels_to_color(&color, &result, color_mode);
+    return color_channels_convert(&color, color_mode, &result);
 }
 
 const struct nk_user_font *nk_peek_font(struct nk_context *ctx) {
@@ -328,6 +328,18 @@ static code_t __gui_scene_dispose(gui_scene_t *scene) {
     return CODE_UNHANDLED;
 }
 
+static code_t __gui_scene_handle_input(gui_scene_t *scene, gui_input_mgr_t *input_mgr) {
+    gui_scene_immediate_t *parent = scene->impl;
+    nuklear_scene_t *self = parent->impl;
+    validate(self != NULL);
+    validate(self->iface != NULL);
+
+    if (self->iface->handle_input != NULL) {
+        return self->iface->handle_input(self->iface, input_mgr, self);
+    }
+    return CODE_UNHANDLED;
+}
+
 code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, nuklear_scene_config_t *config) {
     validate(self != NULL);
     validate(interface != NULL);
@@ -349,6 +361,10 @@ code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface,
     base_config.on_scene_update = __gui_scene_update;
     base_config.on_scene_draw = __gui_scene_draw;
     base_config.on_scene_dispose = __gui_scene_dispose;
+
+    if (self->handle_input != NULL) {
+        base_config.on_scene_handle_input = __gui_scene_handle_input;
+    }
 
     return gui_scene_immediate_init(&self->base, &interface->base, name, &base_config);
 }

@@ -7,11 +7,11 @@
 
 #if OS_CAPS(IO_IRQ)
 
-#if RP2040
+#if __RP2040__
 #define RP2_IRQ_MAX 31
 #define RP2_USER_IRQ_MIN 26
 #define RP2_USER_IRQ_MAX RP2_IRQ_MAX
-#elif RP2350
+#elif __RP2350__
 #define RP2_IRQ_MAX IRQ_COUNT
 #define RP2_USER_IRQ_MIN SPARE_IRQ_0
 #define RP2_USER_IRQ_MAX SPARE_IRQ_5

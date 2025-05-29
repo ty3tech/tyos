@@ -91,10 +91,10 @@ static const char* const exception_names[] = {
 static bool verify_stack_address(uint address) {
     if ((address & 3) != 0) return false;
 
-#if RP2040
+#if __RP2040__
     // Check SP falls in SRAM banks 0-3, either the striped or unstriped aliases, or in SRAM banks 4 or 5.
     return (address >= SRAM_BASE && address < SRAM_END) || (address >= SRAM0_BASE && address < (SRAM3_BASE + 0x10000));
-#elif RP2350
+#elif __RP2350__
     return (address >= SRAM_BASE && address < SRAM_END);
 #else
 #error "unsupported RP2 chipset"

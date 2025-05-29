@@ -1,5 +1,8 @@
 beginsection("MOD_SNx4_TEST_CAPS")
 
+t3_add_hal_reqs(
+    HAL_PIO
+)
 
 t3_add_os_reqs(
     CORE_RAND

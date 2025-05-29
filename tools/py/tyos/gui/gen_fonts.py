@@ -1,7 +1,7 @@
 # https://github.com/mcufont/mcufont
 
 from tyos.nuklear.__init__ import *
-from tyos.utils.proc import *
+from ty3.proc import *
 from tyos.cmd import *
 import click
 import tomllib as toml

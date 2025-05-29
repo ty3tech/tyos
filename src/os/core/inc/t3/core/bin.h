@@ -157,6 +157,7 @@ char *printb(ptr_t b, len_t bits, printb_config_t *config);
 #define PRINTB(_b, _bits, ...) printb((ptr_t)(_b), (_bits), &PRINTB_CONFIG(__VA_ARGS__))
 
 
+uint32_t mask_bit_index(uint32_t mask);
 unsigned char reverse_bits8(unsigned char b);
 
 extern ibuf_t *ibuf_alloc(len_t len, datatype_t datatype);

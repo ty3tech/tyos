@@ -4,6 +4,7 @@
 #include "t3/ic/io/snx4165.h"
 #include "t3/ic/io/snx4595.h"
 #include "t3/rand.h"
+#include "t3/rp2/snx4165.h"
 
 
 
@@ -18,6 +19,7 @@
 
 #define CHAIN_LEN 2
 #define PIN_CNT (CHAIN_LEN * SNx4_PIN_CNT)
+#define SNx4165_PIO_DRIVER 1
 
 snx4165_t snx4165;
 snx4595_t snx4595;
@@ -34,6 +36,7 @@ io_pin_t *test_pin2;
 io_pin_t *test_pin3;
 io_pin_t *test_pin4;
 
+snx4165_pio_interface_t snx4165_pio_interface;
 snx4165_gpio_interface_t snx4165_gpio_interface;
 snx4165_interfaces_t snx4165_interfaces;
 snx4595_gpio_interface_t snx4595_gpio_interface;
@@ -48,6 +51,21 @@ code_t snx4_test_init() {
     // TODO: initialize any components, allocate any memory etc. that the module will need to run
     __init_comm();
 
+#if SNx4165_PIO_DRIVER
+    snx4165_pio_interface_config_t cfg = SNx4165_PIO_INTERFACE_CONFIG();
+    cfg.interfaces = &snx4165_interfaces;
+    cfg.chain_len = CHAIN_LEN;
+    cfg.base_pin = board_claim_pin(sys.board, SNx4_TEST_165_PIN_SH_LD, PIN_NUM_SCHEME_GPIO);
+    cfg.read_mask = 0b100;
+    cfg.pulse_mask = 0b010;
+    cfg.shift_mask = 0b001;
+    cfg.snx4165 = &snx4165;
+    snx4165_pio_interface_init(&snx4165_pio_interface, &cfg);
+
+    snx4165_config_t snx4165_config = SNx4165_CONFIG();
+    snx4165_config.chain_len = CHAIN_LEN;
+    snx4165_init(&snx4165, &snx4165_interfaces, &snx4165_config);
+#else
     snx4165_gpio_interface_init(&snx4165_gpio_interface, &snx4165_interfaces,
         board_claim_pin(sys.board, SNx4_TEST_165_PIN_CLK, PIN_NUM_SCHEME_GPIO),
         board_claim_pin(sys.board, SNx4_TEST_165_PIN_SH_LD, PIN_NUM_SCHEME_GPIO),
@@ -60,6 +78,7 @@ code_t snx4_test_init() {
     // snx4165_config.bit_order = bit_order;
     snx4165_config.invert_output = false;
     snx4165_init(&snx4165, &snx4165_interfaces, &snx4165_config);
+#endif
 
     snx4595_gpio_interface_init(&snx4595_gpio_interface, &snx4595_interfaces,
         board_claim_pin(sys.board, SNx4_TEST_595_PIN_SER, PIN_NUM_SCHEME_GPIO),
@@ -123,9 +142,14 @@ static code_t __run_read_only_test() {
     return result;
 }
 
+static code_t __run_pio_test() {
+    // return snx4165_pio_interface_read(&snx4165_pio_interface);
+    return CODE_SUCCESS;
+}
+
 code_t snx4_test_update() {
     // TODO: called every frame while the module is still running
-    return __run_read_only_test();
+    return __run_pio_test();
     
     static code_t result;
     static len_t claim_cnt = 0;
@@ -134,6 +158,9 @@ code_t snx4_test_update() {
     
     prev = elapsed_time;
     elapsed_time += sys.clk.elapsed;
+
+    return CODE_SUCCESS;
+
 
     debug("==== FRAME %u ================================", counter);
 

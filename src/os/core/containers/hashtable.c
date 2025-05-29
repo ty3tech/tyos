@@ -34,7 +34,9 @@ hashtable_key_comparer_t hash_key_compare_by_ref = &__key_compare_by_ref;
 hashtable_key_comparer_t hash_key_compare_by_val = &__key_compare_by_val;
 hashtable_key_comparer_t hash_key_default_compare = &__key_compare_by_ref;
 
+#if OS_CAPS(CORE_ATOMIC)
 static atomic_op_t *__global_lock = NULL;
+#endif
 
 static code_t __hashtable_lock(hashtable_t *self) {
 #if OS_CAPS(CORE_ATOMIC)

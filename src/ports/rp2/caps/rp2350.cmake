@@ -38,7 +38,7 @@ t3_add_board_specs(BOARD_PIO_COUNT 3)
 t3_add_board_specs(BOARD_HSTX_COUNT 1)
 
 
-t3_add_board_specs(RP2350 1)
+t3_add_board_specs(__RP2350__ 1)
 t3_add_board_specs(RP2_CHIPSET "RP2350")
 
 # TODO: does 2350 have RTC? or HW_DIVIDER?

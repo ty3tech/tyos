@@ -68,6 +68,23 @@ void avg_add(avg_t *avg, uint32_t count, float total) {
     }
 }
 
+#ifndef __STD_MATH_SQRTF
+float sqrtf(float x) {
+    // TODO: copilot generated this... double check that it works
+    if (x < 0) {
+        raise_error_msg("sqrtf: negative input");
+        return 0.0f;
+    }
+    float result = x;
+    float delta;
+    do {
+        delta = (result * result - x) / (2 * result);
+        result -= delta;
+    } while (delta > 0.00001f || delta < -0.00001f);
+    return result;
+}
+#endif
+
 unsigned int clampu32(unsigned int n, unsigned int min, unsigned int max) {
     if (n < min) {
         return min;

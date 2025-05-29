@@ -25,7 +25,7 @@ t3_add_board_specs(BOARD_PIO_COUNT 2)
 t3_add_board_specs(BOARD_HSTX_COUNT 0)
 
 
-t3_add_board_specs(RP2040 1)
+t3_add_board_specs(__RP2040__ 1)
 t3_add_board_specs(RP2_CHIPSET "RP2040")
 
 t3_add_available_hw_caps(

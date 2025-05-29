@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 69732;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 588320;
+volatile static const size_t __STATIC_MEM_ALLOCD = 70788;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 609168;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -1207,8 +1207,10 @@ static void __init_mem(void *args) {
         .key_type = HASHTABLE_KEY_PTR        
     );
     config.mem = (allocator_t*)&alloc_std;
+#if OS_CAPS(CORE_ATOMIC)
     config.lock.scope = LOCK_SCOPE_GLOBAL;
     config.lock.type = LOCK_TYPE_MUTEX;
+#endif
     hashtable_init(&__allocs, &config);
     // debug("mem initialized, using default allocator: alloc_os");
     mem_set_def_allocator(&alloc_os);

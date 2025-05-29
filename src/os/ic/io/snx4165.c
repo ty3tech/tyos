@@ -30,8 +30,12 @@ code_t snx4165_init(snx4165_t *self, snx4165_interfaces_t *interface, snx4165_co
     self->wait_delay = config->wait_delay;
     self->invert_output = config->invert_output;
     self->snx4 = config->snx4;
-    self->value_cache = config->value_cache;
+    self->value_cache = config->value_cache != NULL ? config->value_cache : __read_cache;
 
+    if (self->interface.custom->read == NULL) {
+        self->interface.custom->read = snx4165_read;
+    }
+    
     if (self->snx4 != NULL) {
         snx4_gpio_set_165(self->snx4, self);
     }
@@ -82,9 +86,9 @@ code_t snx4165_init(snx4165_t *self, snx4165_interfaces_t *interface, snx4165_co
 //     }
 // }
 
-static code_t __snx4165_sync_pin_values(snx4165_t *self, byte_t *data_buf) {
+code_t __snx4165_sync_pin_values(snx4165_t *self) {
     if (self->snx4 != NULL) {
-        validatec(data_buf != NULL, CODE_NULL_REF);
+        validatec(self->value_cache != NULL, CODE_NULL_REF);
 
         divmodu32_result_t divmod;
         uint8_t error_count = 0;
@@ -106,7 +110,7 @@ static code_t __snx4165_sync_pin_values(snx4165_t *self, byte_t *data_buf) {
                 }
         
                 divmod = divmodu32(bit_num, SNx4165_PIN_COUNT);
-                pin->last_read_value = (data_buf[divmod.quotient] & (1 << divmod.remainder)) > 0;
+                pin->last_read_value = (self->value_cache[divmod.quotient] & (1 << divmod.remainder)) > 0;
             }
         }
 
@@ -298,30 +302,35 @@ code_t snx4165_read(snx4165_t *self, void *out_data, snx4_chain_len_t len) {
     // TODO: add a lock/mutex to prevent multiple threads from reading at the same time?
     code_t result = CODE_SUCCESS;
 
-    byte_t *data_buf = self->value_cache != NULL ? self->value_cache : out_data;
-    if (data_buf == NULL) {
-        return error(CODE_INVALID_ARGS, "snx4165_read: no data buffer provided");
+    if (self->value_cache == NULL) {
+        error(CODE_INVALID_STATE, "snx4165_read: value_cache is NULL, setting it to global read cache");
+        self->value_cache = __read_cache;
     }
 
-    if (self->interface.mode == SNx4165_INTERFACE_MODE_SERIAL) {
-        result = __snx4165_serial_read(self, data_buf, len);
-    } else if (self->interface.mode == SNx4165_INTERFACE_MODE_GPIO) {
-        result = __snx4165_custom_read(self, &self->interface.gpio->base, data_buf, len);
-    } else if (self->interface.mode == SNx4165_INTERFACE_MODE_CUSTOM) {
-        result = __snx4165_custom_read(self, self->interface.custom, data_buf, len);
+    if (self->interface.custom->read != NULL && self->interface.custom->read != snx4165_read) {
+        // if a custom read function is provided, use it
+        return self->interface.custom->read(self, out_data, len);
     } else {
-        return error(CODE_UNIMPLEMENTED, "unknown snx4165 mode: %i", self->interface.mode);
-    }
-
-    if (!FAILURE) {
-        if (self->value_cache != NULL && out_data != NULL && out_data != self->value_cache) {
-            MEMCPY(out_data, self->value_cache, len);
+        if (self->interface.mode == SNx4165_INTERFACE_MODE_SERIAL) {
+            result = __snx4165_serial_read(self, self->value_cache, len);
+        } else if (self->interface.mode == SNx4165_INTERFACE_MODE_GPIO) {
+            result = __snx4165_custom_read(self, &self->interface.gpio->base, self->value_cache, len);
+        } else if (self->interface.mode == SNx4165_INTERFACE_MODE_CUSTOM) {
+            result = __snx4165_custom_read(self, self->interface.custom, self->value_cache, len);
+        } else {
+            return error(CODE_UNIMPLEMENTED, "unknown snx4165 mode: %i", self->interface.mode);
         }
-        
-        __snx4165_sync_pin_values(self, data_buf);
-    }
 
-    return result;
+        if (!FAILURE) {
+            if (out_data != NULL && out_data != self->value_cache) {
+                MEMCPY(out_data, self->value_cache, len);
+            }
+            
+            __snx4165_sync_pin_values(self);
+        }
+
+        return result;
+    }
 }
 
 byte_t snx4165_read_byte(snx4165_t *self) {
@@ -373,10 +382,15 @@ code_t snx4165_gpio_interface_init(snx4165_gpio_interface_t *self, snx4165_inter
 bool __snx4165_pin_get_value(io_pin_t *pin) {
     snx4_gpio_t *snx4 = (snx4_gpio_t*)pin->gpio->parent;
     snx4165_t *self = snx4->snx4165;
-    ptr_t data_buf = self->value_cache == NULL ? __read_cache : self->value_cache;
+
+    if (self->value_cache == NULL) {
+        error(CODE_INVALID_STATE, "__snx4165_pin_get_value: value_cache is NULL, setting it to global read cache");
+        self->value_cache = __read_cache;
+    }
+    
     divmodu32_result_t divmod = divmodu32(pin->pin_num, SNx4165_PIN_COUNT);
-    if_try(snx4165_read(self, data_buf, divmod.quotient + 1)) {
-        pin->last_read_value = (((byte_t *)data_buf)[divmod.quotient] & (1 << divmod.remainder)) > 0;
+    if_try(snx4165_read(self, NULL, divmod.quotient + 1)) {
+        pin->last_read_value = (((byte_t *)self->value_cache)[divmod.quotient] & (1 << divmod.remainder)) > 0;
     } else {
         error(CODE_IO_ERROR, "snx4165 pin[%i] read error", pin->pin_num);
     }

@@ -1,0 +1,124 @@
+
+.define public SNx4165_PIO_IRQ_NUM 0
+.define public SNx4165_CHAIN_LEN 2
+.define SNx4165_PIO_BIT_LOOP_ITERATIONS (SNx4165_CHAIN_LEN * 8) - 1
+.define SNx4165_PIO_DISCARD_BITS (32 - (SNx4165_CHAIN_LEN * 8))
+
+.define SNx4165_PIO_RESET_DELAY 7
+.define SNx4165_PIO_SHIFT_DELAY 7
+.define SNx4165_PIO_PULSE_DELAY 7
+
+; ------------------------------------------------------------------------
+; SNx4165 Shift-Register Interface
+;
+
+
+.program snx4165_pio
+
+.side_set 1 opt
+
+mov y, null ; initialize y to 0, it will be used to store the last read state
+; in y, 32 ; [SNx4165_PIO_RESET_DELAY] ; push y into the RX-Fifo to reset it
+
+.wrap_target
+public mainloop:
+mov x, null ; initialize x to 0, it will be used to store the bits read from the shift register
+set x, SNx4165_PIO_BIT_LOOP_ITERATIONS ; number of bits depends on the number of devices in the chain, 8 pins per device
+
+; set pin(s) are configured as the sh_ld pin to latch the data into the shift register
+set pins, 0 side 1 ; [SNx4165_PIO_SHIFT_DELAY]
+set pins, 1 side 1 ; [SNx4165_PIO_SHIFT_DELAY]
+
+bitloop:
+; in pin(s) are configured as the data input pin QH
+in pins, 1 side 0 ; [SNx4165_PIO_PULSE_DELAY]
+jmp x-- bitloop side 1 ; [SNx4165_PIO_PULSE_DELAY]
+
+; after reading all bits, we discard unused bits and check if the state of the inputs has changed
+in null, SNx4165_PIO_DISCARD_BITS ; Fill unused bits with 0
+mov x, isr ; copy the current state of the inputs to y
+jmp x != y value_changed ; check if the state of the inputs has changed
+jmp mainloop ; if not, continue the main loop
+
+value_changed:
+; save the current state to y
+mov y, x 
+; if value has changed, we push the new state into the RX-Fifo
+push
+; then trigger an interrupt to notify the application
+irq wait 0b000
+; and finally, continue the main loop
+.wrap
+
+% c-sdk {
+
+#include "t3/rp2/core.h"
+#include "t3/rp2/pio.h"
+#include "t3/ic/io/snx4165.h"
+#include "hardware/clocks.h"
+
+code_t snx4165_pio_init(PIO pio, uint sm, uint offset, uint base_pin, slen_t chain_len, 
+    uint8_t shift_mask, uint8_t pulse_mask, uint8_t read_mask, uint32_t shift_clk_hz) {
+    validate(pio != NULL);
+    validate(sm < NUM_PIO_STATE_MACHINES);
+    validate(base_pin < PIO_MAX_PIN_COUNT);
+    validate(chain_len > 0 && chain_len <= SNx4165_MAX_CHAIN_LEN);
+    validate(shift_mask > 0 && shift_mask <= 4);
+    validate(pulse_mask > 0 && pulse_mask <= 4);
+    validate(read_mask > 0 && read_mask <= 4);
+    // validate(shift_clk_hz >= SNx4165_MIN_CLK_HZ && shift_clk_hz <= SNx4165_MAX_CLK_HZ);
+    // default clk/sh_ld pin to 1
+    
+    // uint32_t value_mask = (shift_mask | pulse_mask);
+    // uint32_t pin_mask = (shift_mask | pulse_mask | read_mask);
+    // info(printb(&value_mask, 32, NULL));
+    // info(printb(&pin_mask, 32, NULL));
+    // value_mask <<= base_pin;
+    // pin_mask <<= base_pin;
+    // info(printb(&value_mask, 32, NULL));
+    // info(printb(&pin_mask, 32, NULL));
+	// pio_sm_set_pins_with_mask(pio, sm, (shift_mask | pulse_mask), (shift_mask | pulse_mask) << base_pin);
+
+    // value_mask = ~read_mask;
+    // pin_mask = (shift_mask | pulse_mask | read_mask);
+    // info(printb(&value_mask, 32, NULL));
+    // info(printb(&pin_mask, 32, NULL));
+    // value_mask <<= base_pin;
+    // pin_mask <<= base_pin;
+    // info(printb(&value_mask, 32, NULL));
+    // info(printb(&pin_mask, 32, NULL));
+    // pio_sm_set_pindirs_with_mask(pio, sm, ~read_mask, (shift_mask | pulse_mask | read_mask) << base_pin);
+
+    pio_sm_set_consecutive_pindirs(pio, sm, base_pin + mask_bit_index(shift_mask), 1, true); // set sh_ld pin to output
+    pio_sm_set_consecutive_pindirs(pio, sm, base_pin + mask_bit_index(pulse_mask), 1, true); // set clk pin to output
+    pio_sm_set_consecutive_pindirs(pio, sm, base_pin + mask_bit_index(read_mask), 1, false); // set qh pin to input
+
+	for (uint i = 0 ; i < 3; i++) {
+		pio_gpio_init(pio, base_pin + i);
+    }
+    
+    // TODO: determine which program to use based on the chain length
+    if (offset == 0) {
+        offset = pio_add_program(pio, &snx4165_pio_program);
+    }
+
+	pio_sm_config c = snx4165_pio_program_get_default_config(offset);
+    // IN shifts to right, no autopull
+	sm_config_set_in_shift(&c, false, false, chain_len * SNx4165_PIN_COUNT);
+    // in pin(s) are set to the data pin QH
+    sm_config_set_in_pins(&c, base_pin + mask_bit_index(read_mask));
+    // sideset pin is the clk
+    sm_config_set_sideset_pins(&c, base_pin + mask_bit_index(pulse_mask));	   // pins to use in SIDE instr
+    // set pin is sh_ld
+	sm_config_set_set_pins(&c, base_pin + mask_bit_index(shift_mask), 1);   // pins to use in SET instr
+    
+	float div = (float)clock_get_hz(clk_sys) / (shift_clk_hz * 2);
+	sm_config_set_clkdiv(&c, div);
+	hal_try_fail(pio_sm_init(pio, sm, offset, &c));
+
+    pio_sm_clear_fifos(pio, sm);  // clear the FIFOs before starting the state machine
+
+	pio_sm_set_enabled(pio, sm, true);
+}
+
+%}

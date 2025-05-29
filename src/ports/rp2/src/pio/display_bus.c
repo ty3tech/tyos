@@ -27,7 +27,7 @@
 // } display_bus_custom_interface_t;
 
 
-
+#if OS_CAPS(IC_DISPLAYS)
 #if HAL_CAPS(PIO)
 
 #include "hardware/pio.h"
@@ -140,4 +140,5 @@ code_t rp2_pio_display_bus_interface_spi4(rp2_pio_display_bus_interface_spi4_t *
     return CODE_SUCCESS;
 }
 
+#endif
 #endif

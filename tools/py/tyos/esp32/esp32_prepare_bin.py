@@ -1,7 +1,7 @@
 import re
 from tyos.esp32.__init__ import *
-from tyos.utils.ls import PathNode, path
-from tyos.utils.log import error, log
+from ty3.fs import PathNode, path
+from ty3.log import error, log
 import os
 
 log("checking for ESP32 binaries...")

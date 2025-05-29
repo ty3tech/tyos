@@ -25,7 +25,7 @@ static void __fft_init() {
 
     prop_config.name = "fft_sample_size";
     prop_config.description = "sample size for FFT";
-    prop_config.datatype = DATATYPE_INT32;
+    prop_config.datatype = DATATYPE_UINT32;
     prop_config.pvalue = &__fft_sample_size;
     prop_init(&fft_sample_size_prop, &prop_config);
     prop_set_uint32(&fft_sample_size_prop, FFT_SAMPLE_SIZE);
