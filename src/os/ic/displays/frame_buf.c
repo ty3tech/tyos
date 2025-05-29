@@ -18,7 +18,30 @@ static pt1_t __px_offset;
 
 
 static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config);
+static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index);
 
+static sindex_t __frame_buf_current_index(frame_buf_t *self) {
+    if (self->active_buffer == self->buffers[0]) {
+        return 0;
+    } else if (self->active_buffer == self->buffers[1]) {
+        return 1;
+    } else {
+        return INDEX_INVALID; // should never happen, but just in case
+    }
+}
+
+static sindex_t __frame_buf_dma_index(frame_buf_t *self) {
+    if (self->dma == NULL) {
+        return INDEX_INVALID; // no DMA, so we are not using it
+    }
+    if (self->dma->src.impl == self->buffers[0]->buf) {
+        return 0;
+    } else if (self->dma->src.impl == self->buffers[1]->buf) {
+        return 1;
+    } else {
+        return INDEX_INVALID; // should never happen, but just in case
+    }
+}
 
 void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width, pt1_t height) {
     if (self->bytes_per_px < 0) {
@@ -363,15 +386,13 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
         self->buffers[0] = bytes_alloc(buf_len);
     }
     
-    if (config->double_buffer) {
         if (config->buffers[1] != NULL) {
             self->buffers[1] = config->buffers[1];
-        } else {
+        } else if (config->double_buffer) {
             self->buffers[1] = bytes_alloc(buf_len);
+        } else {
+            self->buffers[1] = NULL;
         }
-    } else {
-        self->buffers[1] = NULL;
-    }
 
     self->active_buffer = self->buffers[0];
     
@@ -411,20 +432,20 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
 }
 
 bool frame_buf_is_locked(frame_buf_t *self) {
-    return self->is_locked;
+    return self->is_locked[__frame_buf_current_index(self)];
 }
 
-static code_t __frame_buf_lock(frame_buf_t *self) {
-    if (frame_buf_is_locked(self)) {
+static code_t __frame_buf_lock(frame_buf_t *self, uint8_t index) {
+    if (self->is_locked[index]) {
         return CODE_RESOURCE_UNAVAILABLE;
     }
-    self->is_locked = true;
+    self->is_locked[index] = true;
     return CODE_SUCCESS;
 }
 
-static code_t __frame_buf_unlock(frame_buf_t *self) {
-    if (frame_buf_is_locked(self)) {
-        self->is_locked = false;
+static code_t __frame_buf_unlock(frame_buf_t *self, uint8_t index) {
+    if (self->is_locked[index]) {
+        self->is_locked[index] = false;
         return CODE_SUCCESS;
     } else {
         return CODE_INVALID_ACTION;
@@ -436,7 +457,7 @@ static code_t __frame_buf_unlock(frame_buf_t *self) {
 static void __frame_buf_auto_update_handler(timed_func_t *timer) {
     frame_buf_t *self = (frame_buf_t *)timer->state;
     self->is_dma_writing = false;
-    __frame_buf_unlock(self);
+    __frame_buf_unlock(self, __frame_buf_dma_index(self));
 
 #if OS_CAPS(CORE_EVENTS)
     event_emit(&self->write_complete, self, NULL);
@@ -451,32 +472,31 @@ static void __frame_buf_auto_update_handler(timed_func_t *timer) {
 
 static void __frame_buf_dma_finished(event_args_t *eargs) {
     frame_buf_t *self = (frame_buf_t *)eargs->state;
-    // self->is_dma_writing = false;
-    // __frame_buf_unlock(self);
 
-// #if OS_CAPS(CORE_EVENTS)
-//     event_emit(&self->write_complete, self, NULL);
-// #endif
-
-    // TODO: make configurable
-    // if (self->auto_update_dma || self->is_write_pending) {
-        // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
-        // to ensure the frame buffer is in a consistent state when the dma is triggered
-        if (self->auto_update_func != NULL) {
-            self->auto_update_func->trigger.ticks = 1;
-            timed_func_reregister(self->auto_update_func->id, self->auto_update_func);
-            // frame_buf_write_to_display(self, self->display);
-        } else {
-            // TODO: this should probably just use the auto_update_func regardless. this introduces
-            // a chance that the event handler does too much work on an IRQ context
-            self->is_dma_writing = false;
-            __frame_buf_unlock(self);
+    if (self->auto_update_func != NULL) {
+        self->auto_update_func->trigger.ticks = 1;
+        timed_func_reregister(self->auto_update_func->id, self->auto_update_func);
+        // frame_buf_write_to_display(self, self->display);
+    } else {
+        // TODO: this should probably just use the auto_update_func regardless. this introduces
+        // a chance that the event handler does too much work on an IRQ context
+        self->is_dma_writing = false;
+        sindex_t buf_index = __frame_buf_dma_index(self);
+        if (buf_index < 0) {
+            warn("frame_buf_dma_finished: no dma index found, cannot unlock frame buffer");
+            return;
+        }
+        __frame_buf_unlock(self, buf_index); // !buf_index assumes we will only ever have up to 2 buffers
 
 #if OS_CAPS(CORE_EVENTS)
-            event_emit(&self->write_complete, self, NULL);
+        event_emit(&self->write_complete, self, NULL);
 #endif
+        if (self->auto_update_dma || self->is_write_pending) {
+            // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
+            // to ensure the frame buffer is in a consistent state when the dma is triggered
+            __frame_buf_write_to_display(self, self->display, !buf_index);
         }
-    // }
+    }
 }
 
 static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config) {
@@ -567,25 +587,37 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
 
     return result;
 }
-
 #endif
 
-static void __frame_buf_swap_buffers(frame_buf_t *self) {
+static code_t __frame_buf_swap_buffers(frame_buf_t *self) {
+    if (!self->is_locked[__frame_buf_current_index(self)]) {
+        return error(CODE_INVALID_ACTION, "frame_buf_swap_buffers: frame buffer is not locked");
+    }
+    
     if (self->buffers[1] == NULL) {
-        return;
+        return error(CODE_NULL_REF, "frame_buf_swap_buffers: no second buffer to swap to");
     }
 
-    if (self->active_buffer == self->buffers[0]) {
+    if (__frame_buf_current_index(self) == 0) {
         self->active_buffer = self->buffers[1];
     } else {
         self->active_buffer = self->buffers[0];
     }
 
-    bin_writer_change_buffer(&self->writer, self->active_buffer->ibuf, self->active_buffer->size, false);
+    bin_writer_change_buffer(&self->writer, self->active_buffer->ibuf, self->active_buffer->size, true);
+    bin_reader_change_buffer(&self->reader, self->active_buffer->ibuf, self->active_buffer->size, true);
+
+#if OS_CAPS(IO_DMA)
+    if (self->dma != NULL) {
+        try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->active_buffer->buf));
+    }
+#endif
 
 #if OS_CAPS(CORE_EVENTS)
     event_emit(&self->buffer_swapped, self, NULL);
 #endif
+
+    return CODE_SUCCESS;
 }
 
 code_t frame_buf_update(frame_buf_t *self) {
@@ -626,10 +658,9 @@ code_t frame_buf_update(frame_buf_t *self) {
 code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(display != NULL, CODE_NULL_REF);
-    code_t result = __frame_buf_lock(self);
+    code_t result = __frame_buf_lock(self, __frame_buf_current_index(self));
 
-    
-    if (result == CODE_RESOURCE_UNAVAILABLE) {
+    if (result == CODE_RESOURCE_UNAVAILABLE || self->is_dma_writing) {
         // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
         // begin another write to the display
         self->is_write_pending = true;
@@ -637,32 +668,22 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     } else if (FAILURE) {
         return error(result, "frame_buf_write_to_display: unable to lock frame buffer");
     }
+
+    return __frame_buf_write_to_display(self, display, __frame_buf_current_index(self));
+}
+
+static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index) {
+    if (!self->is_locked[buf_index]) {
+        return error(CODE_INVALID_ACTION, "frame_buf_write_to_display: frame buffer[%i] is not locked", buf_index);
+    }
     
     self->is_write_pending = false;
 
     if (self->buffers[1] != NULL) {
-        // double buffering
-        if (self->active_buffer == self->buffers[0]) {
-            self->active_buffer = self->buffers[1];
-        } else {
-            self->active_buffer = self->buffers[0];
-        }
+        try_fail(__frame_buf_swap_buffers(self));
     }
 
-    len_t non_white_px = 0;
-    for (len_t i = 0; i < self->active_buffer->size; i++) {
-        if (self->active_buffer->buf[i] != 0xff) {
-            non_white_px++;
-        }
-    }
-
-    if (non_white_px == 0) {
-        error(CODE_NO_DATA, "frame_buf_write_to_display: no non-white pixels to write to display");
-        __frame_buf_unlock(self);
-        return CODE_NO_DATA;
-    }
-
-    result = display->set_addr_win(display, 
+    code_t result = display->set_addr_win(display, 
         self->surface.rect.tl.x, 
         self->surface.rect.tl.y, 
         rect2_width(&self->surface.rect), 
@@ -678,7 +699,7 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
         } else {
 #endif
             result = display_bus_write_data(&display->bus, self->writer.data->buf, self->writer.data->size);
-            __frame_buf_unlock(self);
+            __frame_buf_unlock(self, __frame_buf_current_index(self));
 
 #if OS_CAPS(CORE_EVENTS)
             event_emit(&self->write_complete, self, NULL);

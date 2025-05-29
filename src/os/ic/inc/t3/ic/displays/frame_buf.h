@@ -22,7 +22,7 @@ typedef struct __frame_buf {
     display_dim_t width;
     display_dim_t height;
     display_rotation_t rotation;
-    bool is_locked;
+    bool is_locked[2];
     bool is_write_pending;
 #if OS_CAPS(CORE_EVENTS)
     event_t write_complete;

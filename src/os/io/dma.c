@@ -217,12 +217,36 @@ code_t dma_ch_deactivate(dma_channel_t *self) {
     return __dma_ch_reset(self);
 }
 
-code_t dma_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {
+code_t dma_ch_change_src(dma_channel_t *self, dma_periph_type_t type, void *id) {
     validatecsf(self->status == DMA_CH_STATUS_IDLE, CODE_INVALID_STATE, "dma_ch%u is not idle", self->channel);
     
     __dma_periph_reset(&self->src);
     self->src.type = type;
-    return __get_dma_periph(self->ctrl->board, &self->src, id);
+    try_fail(__get_dma_periph(self->ctrl->board, &self->src, id));
+
+    return hal_dma_ch_change_src(self);
+}
+
+code_t dma_ch_change_dst(dma_channel_t *self, dma_periph_type_t type, void *id) {
+    validatecsf(self->status == DMA_CH_STATUS_IDLE, CODE_INVALID_STATE, "dma_ch%u is not idle", self->channel);
+    
+    __dma_periph_reset(&self->dst);
+    self->src.type = type;
+    try_fail(__get_dma_periph(self->ctrl->board, &self->dst, id));
+
+    return hal_dma_ch_change_dst(self);
+}
+
+code_t dma_ch_change_periph(dma_channel_t *self, dma_target_t target_periph, dma_periph_type_t new_type, void *new_id) {
+    validatecsf(self->status == DMA_CH_STATUS_IDLE, CODE_INVALID_STATE, "dma_ch%u is not idle", self->channel);
+    
+    if (target_periph == DMA_TARGET_SRC) {
+        return dma_ch_change_src(self, new_type, new_id);
+    } else if (target_periph == DMA_TARGET_DEST) {
+        return dma_ch_change_dst(self, new_type, new_id);
+    } else {
+        return error(CODE_INVALID_PARAM, "invalid dma_target_t: %d", target_periph);
+    }
 }
 
 static code_t __verify_dma_ch_available(dma_channel_t *self) {

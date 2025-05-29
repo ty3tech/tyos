@@ -761,45 +761,10 @@ void __rot_update_value(rot_ctrl_t *self) {
     }
 }
 
-code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
-    // TODO: shouldn't this be able to simply call __rot_update?
-    code_t result = CODE_SUCCESS;
-    if (ctrl != NULL) {
-        if (ctrl->ctrl_type == CTRL_TYPE_ROT) {
-            rot_ctrl_t *self = ctrl->impl;
-            
-            ticks_t now = get_ticks(); 
-            ticks_t te = now - self->last_change; //stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change);
-            time_base_t elapsed = time_convert(te, TIME_PREC_TICKS, TIME_PREC_MS);
-            // ctrl_debug("irq: (%li - %li) ticks=%li, elapsed=%lfms", ctrl_mgr.clock->ticks, self->last_change, te, elapsed);
-            
-            if (elapsed > ROT_DEBOUNCE_RATE_MS) {
-                __rot_update_value(self);
-
-                // self->last_change = now;
-                // int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
-
-                // self->dir = dir;
-
-                // if (ctrl->prop != NULL) {
-                //     prop_set_value(ctrl->prop, &self->dir, sizeof(self->dir));
-                // }
-                
-                // event_emit(&self->on_rotate, self, NULL);
-            }
-        } else {
-            ctrl_impl_t *self = ctrl->impl;
-            result = ctrl_error(CODE_INVALID_TYPE, "rot_changed expected rot_ctrl_t but got %i", ctrl->ctrl_type);
-        }
-    } else {
-        result = error(CODE_NOT_FOUND, "rot_changed but no ctrl registered");
-    }
-    return result;
-}
-
 void __rot_update(ctrl_t *ctrl) {
     rot_ctrl_t *self = ctrl->impl;
-    time_base_t elapsed = time_convert(stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change), TIME_PREC_TICKS, TIME_PREC_MS);
+    ticks_t now = hal_get_ticks(); 
+    time_base_t elapsed = time_convert(now - self->last_change, TIME_PREC_TICKS, TIME_PREC_MS);
     if (elapsed > ROT_DEBOUNCE_RATE_MS) {
         __rot_update_value(self);
 
@@ -813,6 +778,46 @@ void __rot_update(ctrl_t *ctrl) {
         //     event_emit(&self->on_rotate, self, NULL);
         // }
     }
+}
+
+code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
+    // TODO: shouldn't this be able to simply call __rot_update?
+    __rot_update(ctrl);
+    return CODE_SUCCESS;
+
+    // code_t result = CODE_SUCCESS;
+    // if (ctrl != NULL) {
+    //     if (ctrl->ctrl_type == CTRL_TYPE_ROT) {
+    //         rot_ctrl_t *self = ctrl->impl;
+    //         __rot_update_value(self);
+            
+    //         // ticks_t now = hal_get_ticks(); 
+    //         // ticks_t te = now - self->last_change; //stopwatch_ticks_elapsed(ctrl_mgr.clock, self->last_change);
+    //         // time_base_t elapsed = time_convert(te, TIME_PREC_TICKS, TIME_PREC_MS);
+    //         // // ctrl_debug("irq: (%li - %li) ticks=%li, elapsed=%lfms", ctrl_mgr.clock->ticks, self->last_change, te, elapsed);
+            
+    //         // if (elapsed > ROT_DEBOUNCE_RATE_MS) {
+    //         //     __rot_update_value(self);
+
+    //         //     // self->last_change = now;
+    //         //     // int8_t dir = self->a->value.get(self->a) == self->b->value.get(self->b) ? -1 : 1;
+
+    //         //     // self->dir = dir;
+
+    //         //     // if (ctrl->prop != NULL) {
+    //         //     //     prop_set_value(ctrl->prop, &self->dir, sizeof(self->dir));
+    //         //     // }
+                
+    //         //     // event_emit(&self->on_rotate, self, NULL);
+    //         // }
+    //     } else {
+    //         ctrl_impl_t *self = ctrl->impl;
+    //         result = ctrl_error(CODE_INVALID_TYPE, "rot_changed expected rot_ctrl_t but got %i", ctrl->ctrl_type);
+    //     }
+    // } else {
+    //     result = error(CODE_NOT_FOUND, "rot_changed but no ctrl registered");
+    // }
+    // return result;
 }
 
 rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config) {

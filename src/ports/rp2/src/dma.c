@@ -250,8 +250,15 @@ static code_t __dma_periph_finish(dma_periph_t *periph) {
     return CODE_SUCCESS;
 }
 
-code_t hal_dma_change_src(dma_channel_t *dma, dma_periph_type_t type, void *id) {
+code_t hal_dma_ch_change_src(dma_channel_t *dma) {
+    validate(dma != NULL);
+    validate(dma->impl != NULL);
     rp2_dma_channel_t *rp2_dma = dma->impl;
+
+    if (dma->status != DMA_CH_STATUS_IDLE) {
+        return error(CODE_INVALID_STATE, "dma channel %i is not idle, cannot change src", dma->channel);
+    }
+    
     dma->src.dir = DMA_DIR_TX;
     
     try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
@@ -264,10 +271,14 @@ code_t hal_dma_change_src(dma_channel_t *dma, dma_periph_type_t type, void *id) 
 
     if (dma->src.read_addr == NULL) {
         return error(CODE_INVALID_STATE, "dma [src: type=%i] has no read_addr", dma->src.type);
-    } 
+    }
+
+    return CODE_SUCCESS;
 }
 
-code_t hal_dma_change_dst(dma_channel_t *dma, dma_periph_type_t type, void *id) {
+code_t hal_dma_ch_change_dst(dma_channel_t *dma) {
+    validate(dma != NULL);
+    validate(dma->impl != NULL);
     rp2_dma_channel_t *rp2_dma = dma->impl;
     dma->dst.dir = DMA_DIR_RX;
 
@@ -286,6 +297,8 @@ code_t hal_dma_change_dst(dma_channel_t *dma, dma_periph_type_t type, void *id) 
     if (dma->dst.write_addr == NULL) {
         return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
     }
+    
+    return CODE_SUCCESS;
 }
 
 static void __rp2_dma_ch_reset(rp2_dma_channel_t *rp2_dma, dma_channel_t *dma) {

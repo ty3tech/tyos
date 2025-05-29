@@ -17,6 +17,11 @@ typedef enum {
 } dma_dir_t;
 
 typedef enum {
+    DMA_TARGET_SRC,
+    DMA_TARGET_DEST,
+} dma_target_t;
+
+typedef enum {
     DMA_PERIPH_NONE,
     DMA_PERIPH_RAM,
     DMA_PERIPH_ADC,
@@ -99,6 +104,8 @@ extern code_t hal_dma_find_unused_channel(struct __board *board, inst_num_t *ch_
 extern bool hal_dma_is_ch_busy(dma_channel_t *self);
 extern code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout);
 uint32_t hal_dma_ch_get_transfer_remaining(dma_channel_t *self);
+code_t hal_dma_ch_change_src(dma_channel_t *dma);
+code_t hal_dma_ch_change_dst(dma_channel_t *dma);
 #if OS_CAPS(IO_IRQ)
 extern code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst);
 #endif
