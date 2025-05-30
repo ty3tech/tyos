@@ -1002,6 +1002,7 @@ void gui_interface_elements_init(gui_interface_elements_t *self) {
 
 void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_color_theme_t *theme) {
     gui_scene_config_t base_config = GUI_SCENE_CONFIG();
+    base_config.gui_type = GUI_IMPL_ELEMENTS;
     base_config.theme = theme;
     base_config.on_scene_enter = __gui_scene_enter;
     base_config.on_scene_exit = __gui_scene_exit;

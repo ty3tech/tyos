@@ -118,9 +118,9 @@ typedef struct __iterator {
 
 typedef struct {
     iterator_t base;
-    void *items;
     len_t item_count;
     size_t item_size;
+    void *items;
 } iterator_simple_t;
 
 typedef struct __container_state container_state_t;
@@ -240,7 +240,8 @@ extern void iterator_init(iterator_t *self, void *container_impl, iterate_func_t
 extern void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size, len_t item_count, iterator_dir_t dir, iterate_func_t next);
 extern bool iterator_next(iterator_t *self);
 extern void *iterator_end(iterator_t *self);
-
+extern len_t iterator_count(iterator_t *self);
+extern len_t iterator_remaining(iterator_t *self);
 
 #define typed_container_def(_name, _type) \
 typedef struct __##_name##_container { \

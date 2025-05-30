@@ -22,8 +22,14 @@
 // For optimal use of DMA bandwidth we would use an autopull threshold of 32,
 // but we are using a threshold of 8 here (consume 1 byte from each FIFO entry
 // and discard the remainder) to make things easier for software on the other side
-
 static inline void rp2_pio_spi4_display_bus_interface_program_init(PIO pio, uint sm, uint offset, uint data_pin, uint clk_pin, float clk_div) {
+    uint base_pin = data_pin < clk_pin ? data_pin : clk_pin;
+
+    if ((data_pin + clk_pin) - (base_pin * 2) != 1) {
+        error(CODE_INVALID_ARGS, "rp2_pio_spi4_display_bus: data_pin and clk_pin must be consecutive pins");
+        return;
+    }
+
     pio_gpio_init(pio, data_pin);
     pio_gpio_init(pio, clk_pin);
     pio_sm_set_consecutive_pindirs(pio, sm, data_pin, 1, true);

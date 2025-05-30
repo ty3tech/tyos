@@ -405,6 +405,13 @@ pt1_t bounds2_left(bounds2_t *self) {
     return self->pos.x;
 }
 
+pt2_t bounds2_center(bounds2_t *bounds) {
+    return (pt2_t) {
+        .x = bounds->pos.x + bounds->size.width / 2,
+        .y = bounds->pos.y + bounds->size.height / 2
+    };
+}
+
 rect2_t bounds2_to_rect2(bounds2_t *bounds) {
     pt2_t size = size2_to_pt2(size2_div(bounds->size, 2));
 

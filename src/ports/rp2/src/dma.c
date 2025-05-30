@@ -151,6 +151,7 @@ static code_t __dma_periph_config(dma_channel_t *dma, dma_periph_t *periph, int6
         *dreq_out = pio_get_dreq(pio_inst->pio, pio_inst->sm_inst_num, periph->dir == DMA_DIR_RX);
         periph->write_addr = &pio_inst->pio->txf[pio_inst->sm_inst_num];
         periph->read_addr = (volatile void*)&pio_inst->pio->rxf[pio_inst->sm_inst_num];
+        periph->auto_increment = false;
 #endif
     } else {
         return error(CODE_UNIMPLEMENTED, "Invalid dma_periph_t: %i", periph->type);
@@ -263,6 +264,10 @@ code_t hal_dma_ch_change_src(dma_channel_t *dma) {
     
     try(__dma_periph_config(dma, &dma->src, &rp2_dma->src_dreq));
     if (rp2_dma->src_dreq >= 0) {
+        if (rp2_dma->dst_dreq >= 0) {
+            warn("both periphs returned a valid dreq, [src: type=%i, dreq=%i] , [dst: type=%i, dreq=%i]",
+                dma->src.type, rp2_dma->src_dreq, dma->dst.type, rp2_dma->dst_dreq);
+        }
         // debug("setting dreq %i for src", src_dreq);
         channel_config_set_dreq(&rp2_dma->hw_cfg, (uint)rp2_dma->src_dreq);
     }
@@ -297,7 +302,7 @@ code_t hal_dma_ch_change_dst(dma_channel_t *dma) {
     if (dma->dst.write_addr == NULL) {
         return error(CODE_INVALID_STATE, "dma [dst: type=%i] has no write_addr", dma->dst.type);
     }
-    
+
     return CODE_SUCCESS;
 }
 

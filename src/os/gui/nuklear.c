@@ -355,6 +355,7 @@ code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface,
     self->base.impl = self;
 
     gui_scene_config_t base_config = GUI_SCENE_CONFIG();
+    base_config.gui_type = GUI_IMPL_NUKLEAR;
     base_config.theme = config->theme;
     base_config.on_scene_enter = __gui_scene_enter;
     base_config.on_scene_exit = __gui_scene_exit;

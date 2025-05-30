@@ -73,25 +73,80 @@ sindex_t pio_sm_from_interrupt(const uint32_t irq_val, const uint32_t ir, bool i
     return INDEX_NOT_FOUND;
 }
 
-code_t pio_irq_handler_find_src(pio_inst_t **inst, pio_interrupt_source_t *src, bool is_rel) {
+code_t pio_irq_handler_find_src(pio_inst_t **out_inst, pio_interrupt_source_t *out_src, bool is_rel) {
+    validatec(out_inst != NULL, CODE_NULL_REF);
+    validatec(out_src != NULL, CODE_NULL_REF);
+
+    for (slen_t ip = 0; ip < NUM_PIOS; ip++) {
+        pio_inst_t *inst = &board_inst.pio.instances[ip * NUM_PIO_STATE_MACHINES];
+
+        for (slen_t iq = 0; iq < 2; iq++) {
+            // the ints registers are 3 32bit words apart (96 bits total)
+            uint8_t irq_bits = *(&inst->pio->ints0 + (iq * 96)) >> 8;
+
+            for (slen_t ir = 0; ir < 8; ir++) {
+                if ((irq_bits & 1) > 0) {
+                    *out_src = 8 + ir;
+                    // TODO: figure out how this is supposed to work... there are 2
+                    // PIO IRQ's shared between all PIO instances/sm's, and 8 virtual
+                    // interrupts for each IRS... which adds up to more than the total
+                    // number of state machines (12 for RP2350, 8 for RP2040)
+                    // so this logic is probably not correct and needs to be adjusted
+                    if (ir > 3) {
+                        if (ip < 2) {
+                            // for now if we get an interrupt source > 4, we move to the next PIO instance
+                            ip++;
+                        }
+                        
+                        ir = 3;
+                    }
+                    *out_inst = &board_inst.pio.instances[(ip * NUM_PIO_STATE_MACHINES) + ir];
+                    return CODE_SUCCESS; // found a source
+                }
+                irq_bits >>= 1; // shift right to check the next bit
+            }
+        }
+    }
+
+    return CODE_NOT_FOUND;
+}
+
+code_t __pio_irq_handler_find_src(pio_inst_t **inst, pio_interrupt_source_t *src, bool is_rel) {
     for (slen_t i = 0; i < NUM_PIO_INSTANCES; i++) {
         for (slen_t ir = 0; ir < 8; ir++) {
             sindex_t ix = pio_sm_from_interrupt(board_inst.pio.instances[i * NUM_PIO_STATE_MACHINES].pio->irq, ir, is_rel);
 
             if (ix >= 0 && ix < NUM_PIO_STATE_MACHINES) {
-                pio_interrupt_source_t isrc = pio_rel_interrupt_source(pis_interrupt0, ix);
-                if (isrc < 16) {
-                    // Handle the interrupt source
-                    // This is where you would add your custom handling logic
-                    if (src != NULL) {
-                        *src = isrc;
-                    }
-                    if (inst != NULL) {
-                        *inst = &board_inst.pio.instances[i / NUM_PIO_STATE_MACHINES];
-                    }
+                if (is_rel) {
+                    pio_interrupt_source_t isrc = pio_rel_interrupt_source(pis_interrupt0, ix);
+                    if (isrc < 16) {
+                        // Handle the interrupt source
+                        // This is where you would add your custom handling logic
+                        if (src != NULL) {
+                            *src = isrc;
+                        }
+                        if (inst != NULL) {
+                            *inst = &board_inst.pio.instances[i / NUM_PIO_STATE_MACHINES];
+                        }
 
-                    return CODE_SUCCESS;
+                        return CODE_SUCCESS;
+                    }
+                } else {
+                    // For absolute interrupts, we can directly map the irq_val to the state machine
+                    if (ir < 8) {
+                        pio_interrupt_source_t isrc = (pio_interrupt_source_t)(1 << ir);
+                        if (src != NULL) {
+                            *src = isrc;
+                        }
+                        if (inst != NULL) {
+                            *inst = &board_inst.pio.instances[i / NUM_PIO_STATE_MACHINES];
+                        }
+
+                        return CODE_SUCCESS;
+                    }
                 }
+            } else {
+
             }
         }
     }

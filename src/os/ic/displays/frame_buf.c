@@ -9,7 +9,7 @@
 
 
 // static const len_t __buf_len = sizeof(color_t);
-#define __buf_len (CFG_MOD_COLOR_MAX_BITDEPTH / 4)
+#define __buf_len (CFG_MOD_COLOR_MAX_BITDEPTH / BITS_PER_BYTE) // this is the maximum size of a color_t in bytes, i.e. 4 bytes for RGB888
 static byte_t __px_buf[__buf_len] = {0}; // should this be sizeof(color_t) as well?
 static len_t __px_cnt;
 static len_t __bits_per_px;
@@ -147,48 +147,6 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
 
 static code_t __frame_buf_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
     return __frame_buf_draw_px_alpha(surface, x, y, color, 255);
-    
-    // frame_buf_t *self = surface->impl;
-
-    // bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
-
-    // if (bitdepth == 1) {
-    //     // TODO: this makes big assumptions about the ram format of the display
-    //     // currently this assumes "Vertical Addressimg Mode" in the way that it works
-    //     // for the ssd1309. This may not be the case for all displays, and this will
-    //     // need to be adjusted and a parameter will need to be set to indicate
-    //     // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-    //     divmodu32_result_t divmod = divmodu32(y, 8);
-    //     pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
-    //     byte_t px_data = ((byte_t*)self->writer.data->buf)[buf_index];
-
-    //     if (color_meets_mono_threshold(color)) {
-    //         px_data |= (0x01 << divmod.remainder);
-    //     } else {
-    //         px_data &= ~(0x01 << divmod.remainder);
-    //     }
-
-    //     (((byte_t*)self->writer.data->buf)[buf_index]) = px_data;
-    // } else if (bitdepth < 8) {
-    //     // TODO: COLOR_MODE_GRAY111
-    // } else {
-    //     if (__bits_per_px % 8 > 0) {
-    //         // TODO: COLOR_MODE_RGB444, etc.
-    //     } else {
-    //         // good ol fashioned 8-bit-based color
-    //         __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
-    //         __frame_buf_set_addr_win(self, x, y, 1, 1);
-
-    //         byte_t px_read[__buf_len];
-    //         if (bin_read_selection(&self->reader, 0, 1, &px_read) < __buf_len) {
-    //             error(CODE_ERROR, "frame_buf: unable to read from frame buffer");
-    //         }
-
-    //         bin_fill_selection(&self->writer, __px_buf, __buf_len);
-    //     }
-    // }
-    
-    // return CODE_SUCCESS;
 }
 
 static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
@@ -386,13 +344,13 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
         self->buffers[0] = bytes_alloc(buf_len);
     }
     
-        if (config->buffers[1] != NULL) {
-            self->buffers[1] = config->buffers[1];
-        } else if (config->double_buffer) {
-            self->buffers[1] = bytes_alloc(buf_len);
-        } else {
-            self->buffers[1] = NULL;
-        }
+    if (config->buffers[1] != NULL) {
+        self->buffers[1] = config->buffers[1];
+    } else if (config->double_buffer) {
+        self->buffers[1] = bytes_alloc(buf_len);
+    } else {
+        self->buffers[1] = NULL;
+    }
 
     self->active_buffer = self->buffers[0];
     
@@ -609,7 +567,7 @@ static code_t __frame_buf_swap_buffers(frame_buf_t *self) {
 
 #if OS_CAPS(IO_DMA)
     if (self->dma != NULL) {
-        try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->active_buffer->buf));
+        try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->active_buffer->ibuf->buf));
     }
 #endif
 

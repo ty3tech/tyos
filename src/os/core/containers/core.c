@@ -505,7 +505,42 @@ void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, 
     self->next = next;
 }
 
+len_t iterator_count(iterator_t *self) {
+    if (self->container == NULL) {
+        return error(CODE_NULL_REF, "iterator_count: container is NULL");
+    }
 
+    len_t count = 0;
+    iterator_t counter;
+    // start a new iterator to count items from the beginning
+    container_get_iterator(self->container, &counter, self->target, self->dir);
+    if (counter.next == NULL) {
+        return error(CODE_NULL_REF, "iterator_count: next function is null, cannot count");
+    }
+
+    while (iterator_next(&counter)) {
+        count++;
+    }
+
+    return count;
+}
+
+len_t iterator_remaining(iterator_t *self) {
+    if (self->container == NULL) {
+        return error(CODE_NULL_REF, "iterator_count: container is NULL");
+    }
+
+    iterator_t __bak = *self; // backup current iterator state
+    len_t count = 0;
+
+    // use the current iterator to count remaining items
+    while (iterator_next(self)) {
+        count++;
+    }
+    *self = __bak; // restore iterator state
+
+    return count;
+}
 
 bool iterator_next(iterator_t *self) {
     if (self->current == __iterator_end_token) {
@@ -527,20 +562,19 @@ void *iterator_end(iterator_t *self) {
     return __iterator_end_token;
 }
 
-
 static void *iterator_simple_next(iterator_t *self) {
     iterator_simple_t *simple = (iterator_simple_t *)self;
-    mindex_t i = *(mindex_t *)self->state;
+    mindex_t i = (mindex_t)self->state;
 
     if (simple->item_count == 0) {
         return __iterator_end_token;
     }
 
     if (self->dir == ITERATOR_DIR_FORWARD) {
-        if (i >= simple->item_count) {
+        if (i >= (mindex_t)simple->item_count) {
             return __iterator_end_token;
         } else {
-            simple->items += simple->item_size;
+            // simple->base.container += simple->item_size;
             simple->item_count--;
             i++;
         }
@@ -548,13 +582,15 @@ static void *iterator_simple_next(iterator_t *self) {
         if (i < 0) {
             return __iterator_end_token;
         } else {
-            simple->items -= simple->item_size;
+            // simple->base.container -= simple->item_size;
             simple->item_count++;
             i--;
         }
     }
 
-    return simple->items;
+    self->state = (void *)i;
+
+    return (void *)simple->base.container + (i * simple->item_size);
 }
 
 void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size, len_t item_count, iterator_dir_t dir, iterate_func_t next) {
@@ -564,13 +600,15 @@ void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size
 
     iterator_init(&self->base, items, next, ITERATOR_TARGET_CONTAINER_ITEM, dir);
     self->item_count = item_count;
+    self->item_size = item_size;
 
     if (dir == ITERATOR_DIR_FORWARD) {
-        self->base.state = (void *)(mindex_t)0;
+        self->base.state = (void *)(mindex_t)-1;
     } else {
-        self->base.state = (void *)((mindex_t)(item_count - 1));
+        self->base.state = (void *)((mindex_t)(item_count));
     }
 }
+
 
 
 

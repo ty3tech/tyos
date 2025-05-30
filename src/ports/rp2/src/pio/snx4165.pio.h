@@ -36,7 +36,7 @@ static const uint16_t snx4165_pio_program_instructions[] = {
     0x0001, // 10: jmp    1                          
     0xa041, // 11: mov    y, x                       
     0x8020, // 12: push   block                      
-    0xc020, // 13: irq    wait 0                     
+    0xc021, // 13: irq    wait 1                     
             //     .wrap
 };
 
@@ -71,26 +71,6 @@ code_t snx4165_pio_init(PIO pio, uint sm, uint offset, uint base_pin, slen_t cha
     validate(shift_mask > 0 && shift_mask <= 4);
     validate(pulse_mask > 0 && pulse_mask <= 4);
     validate(read_mask > 0 && read_mask <= 4);
-    // validate(shift_clk_hz >= SNx4165_MIN_CLK_HZ && shift_clk_hz <= SNx4165_MAX_CLK_HZ);
-    // default clk/sh_ld pin to 1
-    // uint32_t value_mask = (shift_mask | pulse_mask);
-    // uint32_t pin_mask = (shift_mask | pulse_mask | read_mask);
-    // info(printb(&value_mask, 32, NULL));
-    // info(printb(&pin_mask, 32, NULL));
-    // value_mask <<= base_pin;
-    // pin_mask <<= base_pin;
-    // info(printb(&value_mask, 32, NULL));
-    // info(printb(&pin_mask, 32, NULL));
-	// pio_sm_set_pins_with_mask(pio, sm, (shift_mask | pulse_mask), (shift_mask | pulse_mask) << base_pin);
-    // value_mask = ~read_mask;
-    // pin_mask = (shift_mask | pulse_mask | read_mask);
-    // info(printb(&value_mask, 32, NULL));
-    // info(printb(&pin_mask, 32, NULL));
-    // value_mask <<= base_pin;
-    // pin_mask <<= base_pin;
-    // info(printb(&value_mask, 32, NULL));
-    // info(printb(&pin_mask, 32, NULL));
-    // pio_sm_set_pindirs_with_mask(pio, sm, ~read_mask, (shift_mask | pulse_mask | read_mask) << base_pin);
     pio_sm_set_consecutive_pindirs(pio, sm, base_pin + mask_bit_index(shift_mask), 1, true); // set sh_ld pin to output
     pio_sm_set_consecutive_pindirs(pio, sm, base_pin + mask_bit_index(pulse_mask), 1, true); // set clk pin to output
     pio_sm_set_consecutive_pindirs(pio, sm, base_pin + mask_bit_index(read_mask), 1, false); // set qh pin to input

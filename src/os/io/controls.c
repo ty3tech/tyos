@@ -743,12 +743,11 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
 
 
 //**** ROTARY ENCODER ****//
-void __rot_update_value(rot_ctrl_t *self) {
+void __rot_update_value(rot_ctrl_t *self, ticks_t now) {
     bool a_active = self->base.use_value_cache ? 
         self->a->last_read_value == self->a->active_high : self->a->is_active.get(self->a);
         
     if (a_active) {
-        ticks_t now = hal_get_ticks(); 
         bool b_active = self->base.use_value_cache ? 
             self->b->last_read_value == self->b->active_high : self->b->is_active.get(self->b);
 
@@ -764,9 +763,10 @@ void __rot_update_value(rot_ctrl_t *self) {
 void __rot_update(ctrl_t *ctrl) {
     rot_ctrl_t *self = ctrl->impl;
     ticks_t now = hal_get_ticks(); 
-    time_base_t elapsed = time_convert(now - self->last_change, TIME_PREC_TICKS, TIME_PREC_MS);
-    if (elapsed > ROT_DEBOUNCE_RATE_MS) {
-        __rot_update_value(self);
+    // time_base_t elapsed = time_convert(now - self->last_change, TIME_PREC_TICKS, TIME_PREC_MS);
+    ticks_t elapsed = now - self->last_change;
+    if (elapsed > self->debounce) {
+        __rot_update_value(self, now);
 
         // bool a_active = self->a->is_active.get(self->a);
         // if (a_active) {
@@ -837,6 +837,7 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, r
     self->last_change = 0;
     self->a = a;
     self->b = b;
+    self->debounce = config->debounce;
     
     io_pin_config_in(self->a, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
     io_pin_config_in(self->b, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);

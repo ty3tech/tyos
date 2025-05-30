@@ -86,7 +86,7 @@ typedef struct {
     dim_t right;
     dim_t bottom;
     dim_t left;
-} spacing_t;
+} spacing_t; // TODO: thickness_t?
 
 typedef nullable_int16_t nullable_pt1_t;
 typedef nullable_int16_t nullable_dim_t;
@@ -183,6 +183,7 @@ pt1_t bounds2_top(bounds2_t *self);
 pt1_t bounds2_bottom(bounds2_t *self);
 pt1_t bounds2_left(bounds2_t *self);
 pt1_t bounds2_right(bounds2_t *self);
+pt2_t bounds2_center(bounds2_t *bounds);
 bool bounds2_contains_pt(bounds2_t *bounds, pt2_t pt);
 bool bounds2_collide(bounds2_t *bounds, bounds2_t *other);
 void bounds2_constrict_pt(bounds2_t *bounds, pt2_t *pt);

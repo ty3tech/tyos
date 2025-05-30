@@ -53,16 +53,50 @@ typedef struct {
 #define SLIDER_COLOR_THEME(_name, ...) CONFIG(slider_color_theme_t, SLIDER_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
 #define SLIDER_COLOR_THEME_DEFAULT(...) SLIDER_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
 
+typedef struct {
+    color_t color;
+    dim_t thickness;
+    // spacing_t thickness; // TODO: support?
+} gui_border_theme_t;
+#define GUI_BORDER_THEME_DARK \
+    .color = GRAYSCALE(120), \
+    .thickness = 1
+#define GUI_BORDER_THEME(_name, ...) CONFIG(gui_border_theme_t, GUI_BORDER_THEME_##_name OPT_VARGS(__VA_ARGS__))
 
+typedef struct {
+    color_t font_color;
+    font_size_t font_size;
+    font_family_id_t font_family;
+} gui_text_theme_t;
+#define GUI_TEXT_THEME_DARK \
+    .font_color = GRAYSCALE(225), \
+    .font_size = 14, \
+    .font_family = FONT_FAMILY_ROBOTO_REGULAR
+#define GUI_TEXT_THEME(_name, ...) CONFIG(gui_text_theme_t, GUI_TEXT_THEME_##_name OPT_VARGS(__VA_ARGS__))
 
 //======== GUI_THEME ========//
 typedef struct __gui_color_theme {
+    struct {
+        color_t bg_color;
+        gui_border_theme_t border;
+        gui_text_theme_t text;
+    } root;
     slider_color_theme_t sliders;
 } gui_color_theme_t;
 
 #define GUI_COLOR_THEME_DARK \
+    .root = { \
+        .bg_color = GRAYSCALE(20), \
+        .border = GUI_BORDER_THEME(DARK), \
+        .text = GUI_TEXT_THEME(DARK) \
+    }, \
     .sliders = SLIDER_COLOR_THEME(DARK)
 #define GUI_COLOR_THEME(_name, ...) CONFIG(gui_color_theme_t, GUI_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
 #define GUI_COLOR_THEME_DEFAULT(...) GUI_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
+
+
+
+font_t *gui_text_theme_find_font(gui_text_theme_t *text_theme);
+
 
 #endif

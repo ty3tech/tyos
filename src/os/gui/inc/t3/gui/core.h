@@ -45,6 +45,7 @@ typedef struct __gui_scene {
     char *name;
     gui_color_theme_t *theme;
     gui_engine_t *engine;
+    gui_impl_t gui_type;
     bounds2_t bounds;
     gui_scene_handler_t on_scene_enter;
     gui_scene_handler_t on_scene_exit;
@@ -55,6 +56,7 @@ typedef struct __gui_scene {
 } gui_scene_t;
 
 typedef struct {
+    gui_impl_t gui_type;
     gui_color_theme_t *theme;
     gui_scene_handler_t on_scene_enter;
     gui_scene_handler_t on_scene_exit;
@@ -64,6 +66,7 @@ typedef struct {
     gui_scene_input_handler_t on_scene_handle_input;
 } gui_scene_config_t;
 #define GUI_SCENE_CONFIG_DEFAULT \
+    .gui_type = GUI_IMPL_CUSTOM, \
     .theme = NULL, \
     .on_scene_enter = NULL, \
     .on_scene_exit = NULL, \

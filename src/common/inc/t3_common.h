@@ -120,6 +120,7 @@ code_t _try_hal(int hal_code, void *stack_ptr, const char *file, int line, const
 extern code_t _os_code;
 extern int _native_code;
 
+// TODO: should try consider a non-zero _os_code as a failure? or should anything non-negative be success??
 #define if_try(_expr) \
     _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
     if (_os_code == CODE_SUCCESS) 

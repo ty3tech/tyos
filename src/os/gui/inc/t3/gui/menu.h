@@ -18,6 +18,7 @@ typedef struct __menu_item {
     menu_item_t *parent;
     menu_item_t **children;
     slen_t child_count;
+    sindex_t selected_child_index;
     menu_action_t action;
     menu_t *menu;
     impl_t impl;
@@ -39,7 +40,7 @@ typedef struct __menu_state {
     bool is_menu_active;
     menu_item_t *active_menu;
     menu_item_t *selected_menu;
-    int selected_index;
+    sindex_t selected_index;
     int menu_scroll;
 } menu_state_t;
 

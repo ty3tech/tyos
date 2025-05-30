@@ -304,6 +304,7 @@ typedef struct __rot_ctrl {
     io_pin_t *b;
     btn_ctrl_t sw;
     int8_t dir;
+    ticks_t debounce;
     ticks_t last_change;
 #if OS_CAPS(CORE_EVENTS)
     event_t on_rotate;
@@ -313,12 +314,13 @@ typedef struct __rot_ctrl {
 typedef struct {
     ctrl_config_t base;
     btn_ctrl_config_t sw_config;
+    ticks_t debounce;
 } rot_ctrl_config_t;
 
 #define ROT_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
-    .sw_config = BTN_CTRL_CONFIG() 
-
+    .sw_config = BTN_CTRL_CONFIG(), \
+    .debounce = to_ticks(100, TIME_PREC_MS)
 #define ROT_CTRL_CONFIG(...) CONFIG(rot_ctrl_config_t, ROT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

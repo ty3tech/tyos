@@ -48,6 +48,7 @@ static code_t __rp2_pio_display_bus_init_spi4(display_bus_t *db, display_bus_con
 
         self->pio_inst = pio_inst;
     }
+    self->pio_inst->impl = self;
     self->offset = pio_add_program(self->pio_inst->pio, &rp2_pio_spi4_display_bus_interface_program);
     
     // io_pin_t *cs = params->pins[DBUS_PINS_SPI4_CS];

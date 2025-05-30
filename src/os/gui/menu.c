@@ -4,22 +4,29 @@
 
 
 
-static code_t __load_menu_item(menu_item_t *menu_item) {
-    menu_state_t *menu_state = &menu_item->menu->state;
-    menu_item->parent = menu_state->active_menu;
-    menu_state->active_menu = menu_item;
-    menu_state->menu_scroll = 0;
+static code_t __load_menu_item(menu_t *self, menu_item_t *menu_item) {
+    if (menu_item != NULL) {
+        menu_state_t *menu_state = &self->state;
+        menu_item->parent = menu_state->active_menu;
+        menu_state->active_menu = menu_item;
+        menu_state->menu_scroll = 0;
 
-    if (menu_item->child_count > 0) {
-        menu_state->selected_index = 0;
-        menu_state->selected_menu = menu_item->children[0];
+        if (menu_item->child_count > 0) {
+            menu_state->selected_index = 0;
+            menu_state->selected_menu = menu_item->children[0];
+        } else {
+            menu_state->selected_index = INDEX_INVALID;
+            menu_state->selected_menu = NULL;
+        }
     } else {
-        menu_state->selected_index = INDEX_INVALID;
-        menu_state->selected_menu = NULL;
+        self->state.active_menu = NULL;
+        self->state.selected_index = INDEX_INVALID;
+        self->state.selected_menu = NULL;
+        self->state.menu_scroll = 0;
     }
-    
+
 #if OS_CAPS(CORE_EVENTS)
-    event_emit(&menu_state->menu->on_load_menu_item, menu_state->menu, menu_item);
+    event_emit(&self->on_load_menu_item, self, menu_item);
 #else
     if (menu_state->menu->load_menu_item == NULL) {
         return error(CODE_INVALID_STATE, "menu_state.load_menu is NULL");
@@ -126,9 +133,9 @@ void menu_init(menu_t *self, menu_config_t *config) {
 
 menu_item_t *menu_nav_back(menu_t *self) {
     if (self->state.active_menu != NULL && self->state.active_menu->parent != NULL) {
-        __load_menu_item(self->state.active_menu->parent);
+        __load_menu_item(self, self->state.active_menu->parent);
     } else if (self->state.active_menu != NULL) {
-        __load_menu_item(NULL);
+        __load_menu_item(self, NULL);
     }
     return self->state.active_menu;
 }
@@ -149,8 +156,16 @@ void *menu_navigate(menu_t *self, int8_t dir) {
         new_index += dir;
         if (new_index < 0) {
             new_index = 0;
-        } else if (new_index >= self->state.active_menu->child_count) {
-            new_index = self->state.active_menu->child_count - 1;
+        } else {
+            if (self->state.active_menu != NULL) {
+                if (new_index >= self->state.active_menu->child_count) {
+                    new_index = self->state.active_menu->child_count - 1;
+                }
+            } else {
+                if (new_index >= self->root_items.count) {
+                    new_index = self->root_items.count - 1;
+                }
+            }
         }
 
         if (new_index != self->state.selected_index) {
@@ -203,11 +218,13 @@ void menu_item_init(menu_item_t *self, char *title, menu_item_config_t *config) 
     self->title = title;
     self->description = config->description;
     self->action = config->action;
+    self->selected_child_index = INDEX_INVALID;
     self->parent = NULL;
     self->index = -1;
     self->children = NULL;
     self->child_count = 0;
     self->impl = config->impl;
+    self->menu = NULL;
 }
 
 menu_item_t *menu_item_create_child(menu_item_t *self, char *title, menu_item_config_t *config) {
@@ -226,7 +243,7 @@ code_t menu_item_init_child(menu_item_t *self, menu_item_t *child, char *title, 
 }
 
 code_t menu_item_add_child(menu_item_t *self, menu_item_t *child) {
-    void *children = REALLOC(self->children, sizeof(menu_item_t) * (self->child_count + 1));
+    void *children = REALLOC(self->children, sizeof(menu_item_t *) * (self->child_count + 1));
     if (children == NULL) {
         return error(CODE_ALLOC_FAIL, "failed to alloc for menu_item_t");
     }
@@ -286,6 +303,8 @@ code_t menu_item_remove_child(menu_item_t *self, menu_item_t *child) {
 }
 
 code_t menu_item_activate(menu_item_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    
     if (self->action != NULL) {
         // TODO: we are not setting this as the active menu item because we don't know what the
         // action handler does, it may change the menu item or just invoke some other function
@@ -295,12 +314,12 @@ code_t menu_item_activate(menu_item_t *self) {
         code_t result = self->action(self);
 
         if (self->menu->state.active_menu == self) {
-            __load_menu_item(self);
+            __load_menu_item(self->menu, self);
         }
 
         return result;
     } else if (self->children != NULL) {
-        return __load_menu_item(self);
+        return __load_menu_item(self->menu, self);
     } else {
         return error(CODE_INVALID_ACTION, "Menu item '%s' has no action or children", self->title);
     }

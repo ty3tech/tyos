@@ -12,7 +12,8 @@ static code_t __display_bus_run_seq(display_bus_t *self, bool select, bool desel
 #define DBUS_PIN_CS (self->pins[DBUS_PINS_SPI_CS])
 #define DBUS_PIN_DC (self->pins[DBUS_PINS_SPI4_DC])
 #define DBUS_PIN_RST (self->pins[DBUS_PINS_RST])
-#define DBUS_PIN_DELAY() hal_wait_ticks(1)
+#define DBUS_PIN_DELAY() 
+// #define DBUS_PIN_DELAY() hal_wait_ticks(1)
 
 // TODO: pass the pin active states in as args
 static const byte_t __default_select_seq[] = {
