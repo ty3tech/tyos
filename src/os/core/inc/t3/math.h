@@ -92,7 +92,8 @@ int diff32(int a, int b);
 bool in_rangef_abs(float a, float b, float range_down, float range_up);
 bool in_rangef_rel(float a, float b, float range_down, float range_up);
 
-unsigned int clampu32(unsigned int n, unsigned int min, unsigned int max);
+int32_t clamp32(int32_t n, int32_t min, int32_t max);
+uint32_t clampu32(uint32_t n, uint32_t min, uint32_t max);
 float clampf(float n, float min, float max);
 // float log7f(float in);
 int wrapi(int n, int min, int max);
@@ -126,6 +127,7 @@ extern algf_t algf_pass;
 #else
 
 #define clampu32(n, min, max) ((n) < (min) ? (min) : ((n) > (max) ? (max) : (n)))
+#define clamp32(n, min, max) ((n) < (min) ? (min) : ((n) > (max) ? (max) : (n)))
 #define maxu32(a, b) ((a) > (b) ? (a) : (b))
 #define minu32(a, b) ((a) < (b) ? (a) : (b))
 #define max32(a, b) ((a) > (b) ? (a) : (b))

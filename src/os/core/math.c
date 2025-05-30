@@ -85,7 +85,17 @@ float sqrtf(float x) {
 }
 #endif
 
-unsigned int clampu32(unsigned int n, unsigned int min, unsigned int max) {
+uint32_t clampu32(uint32_t n, uint32_t min, uint32_t max) {
+    if (n < min) {
+        return min;
+    } else if (n > max) {
+        return max;
+    } else {
+        return n;
+    }
+}
+
+int32_t clamp32(int32_t n, int32_t min, int32_t max) {
     if (n < min) {
         return min;
     } else if (n > max) {

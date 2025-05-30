@@ -7,21 +7,38 @@
 static code_t __load_menu_item(menu_t *self, menu_item_t *menu_item) {
     if (menu_item != NULL) {
         menu_state_t *menu_state = &self->state;
-        menu_item->parent = menu_state->active_menu;
+
+        if (menu_item->parent != self->state.active_menu) {
+            return error(CODE_INVALID_STATE, "menu_item.parent does not match menu_state.active_menu");
+        }
+        // menu_item->parent = menu_state->active_menu;
         menu_state->active_menu = menu_item;
         menu_state->menu_scroll = 0;
 
         if (menu_item->child_count > 0) {
-            menu_state->selected_index = 0;
-            menu_state->selected_menu = menu_item->children[0];
+            if (menu_item->selected_child_index >= 0 && menu_item->selected_child_index < menu_item->child_count) {
+                menu_state->selected_menu = menu_item->children[menu_item->selected_child_index];
+            } else {
+                menu_item->selected_child_index = 0;
+                menu_state->selected_menu = menu_item->children[0];
+            }
         } else {
-            menu_state->selected_index = INDEX_INVALID;
+            menu_item->selected_child_index = INDEX_INVALID;
             menu_state->selected_menu = NULL;
         }
     } else {
         self->state.active_menu = NULL;
-        self->state.selected_index = INDEX_INVALID;
-        self->state.selected_menu = NULL;
+        if (menu_item->child_count > 0) {
+            if (self->state.selected_index >= 0 && self->state.selected_index < self->root_items.count) {
+                self->state.selected_menu = arraylist_get(&self->root_items, self->state.selected_index);
+            } else {
+                self->state.selected_index = 0;
+                self->state.selected_menu = arraylist_get(&self->root_items, 0);
+            }
+        } else {
+            self->state.selected_index = INDEX_INVALID;
+            self->state.selected_menu = NULL;
+        }
         self->state.menu_scroll = 0;
     }
 
@@ -38,11 +55,22 @@ static code_t __load_menu_item(menu_t *self, menu_item_t *menu_item) {
     return CODE_SUCCESS;
 }
 
-static void __select_menu_item(menu_t *self, int index) {
-    int offset = self->state.selected_index - self->state.menu_scroll;
-
-    self->state.selected_index = index;
-    offset = self->state.selected_index - self->state.menu_scroll;
+static code_t __select_menu_item(menu_t *self, sindex_t index) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(index >= 0, CODE_OUT_OF_BOUNDS);
+    
+    sindex_t prev_index;
+    if (self->state.active_menu == NULL) {
+        validatec(index < self->root_items.count, CODE_OUT_OF_BOUNDS);
+        prev_index = self->state.selected_index;
+        self->state.selected_index = index;
+    } else {
+        validatec(index < self->state.active_menu->child_count, CODE_OUT_OF_BOUNDS);
+        prev_index = self->state.active_menu->selected_child_index;
+        self->state.active_menu->selected_child_index = index;
+    }
+    
+    int offset = prev_index - self->state.menu_scroll;
     self->state.menu_scroll += offset;
     
 #if OS_CAPS(CORE_EVENTS)
@@ -54,8 +82,7 @@ static void __select_menu_item(menu_t *self, int index) {
     }
 
     if (menu_item == NULL) {
-        error(CODE_INVALID_SELECTION, "menu_item is NULL");
-        return;
+        return error(CODE_INVALID_SELECTION, "menu_item is NULL");
     }
 
     self->state.selected_menu = menu_item;
@@ -70,6 +97,8 @@ static void __select_menu_item(menu_t *self, int index) {
         self->on_select_menu_item(self, index);
     }
 #endif
+
+    return CODE_SUCCESS;
 }
 
 
@@ -150,26 +179,19 @@ void *menu_navigate(menu_t *self, int8_t dir) {
             return NULL;
         }
 #endif
-        
-        int new_index = self->state.selected_index;
-
-        new_index += dir;
-        if (new_index < 0) {
-            new_index = 0;
-        } else {
-            if (self->state.active_menu != NULL) {
-                if (new_index >= self->state.active_menu->child_count) {
-                    new_index = self->state.active_menu->child_count - 1;
-                }
-            } else {
-                if (new_index >= self->root_items.count) {
-                    new_index = self->root_items.count - 1;
-                }
+        sindex_t new_index;
+        if (self->state.active_menu == NULL) {
+            new_index = clamp32(self->state.selected_index + dir, 0, self->root_items.count - 1);
+            if (new_index != self->state.selected_index) {
+                // self->state.selected_index = new_index;
+                __select_menu_item(self, new_index);
             }
-        }
-
-        if (new_index != self->state.selected_index) {
-            __select_menu_item(self, new_index);
+        } else {
+            new_index = clamp32(self->state.active_menu->selected_child_index + dir, 0, self->state.active_menu->child_count - 1);
+            if (new_index != self->state.active_menu->selected_child_index) {
+                // self->state.active_menu->selected_child_index = new_index;
+                __select_menu_item(self, new_index);
+            }
         }
     } else {
 #if OS_CAPS(CORE_EVENTS)
@@ -332,5 +354,17 @@ code_t menu_item_is_active(menu_item_t *self) {
 // if the menu item it is selected, it is not active but is highlighted/hovered/etc. and
 // will be activated when the user presses the select button
 code_t menu_item_is_selected(menu_item_t *self) {
+    if (self->parent == NULL) {
+        // if the parent is NULL, it is a root item
+        return self->menu != NULL && self->menu->state.selected_index == self->index && 
+            self->menu->state.selected_menu == self;
+    } else {
+        // if the parent is not NULL, it is a child item
+        if (self->parent->selected_child_index < 0 || self->parent->selected_child_index >= self->parent->child_count) {
+            return false; // invalid selection
+        }
+        return self->menu != NULL && self->menu->state.selected_menu == self && 
+            self->parent->children[self->parent->selected_child_index] == self;
+    }
     return self->menu != NULL && self->menu->state.selected_menu == self;
 }
