@@ -79,11 +79,13 @@ void text_store_dispose(text_store_t *store);
 
 
 /********* UNICODE/UTF8 *********/
-typedef uint32_t uchar_t;
+typedef uint16_t char16_t;
+typedef uint32_t char32_t;
+typedef char32_t uchar_t;
 
 int utf8_validate_cz(const char *s);
 bool utf8_validate(const char *s);
-int utf8_read_char(const char *s, uchar_t *out);
-int utf8_write_char(uchar_t unicode, char *out);
-bool utf8_from_surrogate_pair(uint16_t uc, uint16_t lc, uchar_t *unicode);
-void utf8_to_surrogate_pair(uchar_t unicode, uint16_t *uc, uint16_t *lc);
+int utf8_read_char(const char *s, char32_t *out);
+int utf8_write_char(char32_t unicode, char *out);
+bool utf8_from_surrogate_pair(uint16_t uc, uint16_t lc, char32_t *unicode);
+void utf8_to_surrogate_pair(char32_t unicode, uint16_t *uc, uint16_t *lc);

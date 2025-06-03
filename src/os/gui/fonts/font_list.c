@@ -86,24 +86,84 @@ font_t *font_list[FONT_ID_COUNT] = {
     &cousine_regular_64_font,
 #endif
 #endif
-#if RESX_FONT_FAMILY_DROIDSANS
-#if RESX_FONT_ID_DROIDSANS_12
-    &droidsans_12_font,
+#if RESX_FONT_FAMILY_DROID_SANS
+#if RESX_FONT_ID_DROID_SANS_12
+    &droid_sans_12_font,
 #endif
-#if RESX_FONT_ID_DROIDSANS_16
-    &droidsans_16_font,
+#if RESX_FONT_ID_DROID_SANS_16
+    &droid_sans_16_font,
 #endif
-#if RESX_FONT_ID_DROIDSANS_20
-    &droidsans_20_font,
+#if RESX_FONT_ID_DROID_SANS_20
+    &droid_sans_20_font,
 #endif
-#if RESX_FONT_ID_DROIDSANS_24
-    &droidsans_24_font,
+#if RESX_FONT_ID_DROID_SANS_24
+    &droid_sans_24_font,
 #endif
-#if RESX_FONT_ID_DROIDSANS_32
-    &droidsans_32_font,
+#if RESX_FONT_ID_DROID_SANS_32
+    &droid_sans_32_font,
 #endif
-#if RESX_FONT_ID_DROIDSANS_64
-    &droidsans_64_font,
+#if RESX_FONT_ID_DROID_SANS_64
+    &droid_sans_64_font,
+#endif
+#endif
+#if RESX_FONT_FAMILY_FA_REGULAR
+#if RESX_FONT_ID_FA_REGULAR_12
+    &fa_regular_12_font,
+#endif
+#if RESX_FONT_ID_FA_REGULAR_16
+    &fa_regular_16_font,
+#endif
+#if RESX_FONT_ID_FA_REGULAR_20
+    &fa_regular_20_font,
+#endif
+#if RESX_FONT_ID_FA_REGULAR_24
+    &fa_regular_24_font,
+#endif
+#if RESX_FONT_ID_FA_REGULAR_32
+    &fa_regular_32_font,
+#endif
+#if RESX_FONT_ID_FA_REGULAR_64
+    &fa_regular_64_font,
+#endif
+#endif
+#if RESX_FONT_FAMILY_FA_SOLID
+#if RESX_FONT_ID_FA_SOLID_12
+    &fa_solid_12_font,
+#endif
+#if RESX_FONT_ID_FA_SOLID_16
+    &fa_solid_16_font,
+#endif
+#if RESX_FONT_ID_FA_SOLID_20
+    &fa_solid_20_font,
+#endif
+#if RESX_FONT_ID_FA_SOLID_24
+    &fa_solid_24_font,
+#endif
+#if RESX_FONT_ID_FA_SOLID_32
+    &fa_solid_32_font,
+#endif
+#if RESX_FONT_ID_FA_SOLID_64
+    &fa_solid_64_font,
+#endif
+#endif
+#if RESX_FONT_FAMILY_FONT_AWESOME
+#if RESX_FONT_ID_FONT_AWESOME_12
+    &font_awesome_12_font,
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_16
+    &font_awesome_16_font,
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_20
+    &font_awesome_20_font,
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_24
+    &font_awesome_24_font,
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_32
+    &font_awesome_32_font,
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_64
+    &font_awesome_64_font,
 #endif
 #endif
 #if RESX_FONT_FAMILY_KARLA_REGULAR
@@ -146,44 +206,64 @@ font_t *font_list[FONT_ID_COUNT] = {
     &kenvector_future_64_font,
 #endif
 #endif
-#if RESX_FONT_FAMILY_PROGGYCLEAN
-#if RESX_FONT_ID_PROGGYCLEAN_12
-    &proggyclean_12_font,
+#if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_12
+    &kenvector_future_thin_12_font,
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_16
-    &proggyclean_16_font,
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_16
+    &kenvector_future_thin_16_font,
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_20
-    &proggyclean_20_font,
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_20
+    &kenvector_future_thin_20_font,
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_24
-    &proggyclean_24_font,
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_24
+    &kenvector_future_thin_24_font,
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_32
-    &proggyclean_32_font,
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_32
+    &kenvector_future_thin_32_font,
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_64
-    &proggyclean_64_font,
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_64
+    &kenvector_future_thin_64_font,
 #endif
 #endif
-#if RESX_FONT_FAMILY_PROGGYTINY
-#if RESX_FONT_ID_PROGGYTINY_12
-    &proggytiny_12_font,
+#if RESX_FONT_FAMILY_PROGGY_CLEAN
+#if RESX_FONT_ID_PROGGY_CLEAN_12
+    &proggy_clean_12_font,
 #endif
-#if RESX_FONT_ID_PROGGYTINY_16
-    &proggytiny_16_font,
+#if RESX_FONT_ID_PROGGY_CLEAN_16
+    &proggy_clean_16_font,
 #endif
-#if RESX_FONT_ID_PROGGYTINY_20
-    &proggytiny_20_font,
+#if RESX_FONT_ID_PROGGY_CLEAN_20
+    &proggy_clean_20_font,
 #endif
-#if RESX_FONT_ID_PROGGYTINY_24
-    &proggytiny_24_font,
+#if RESX_FONT_ID_PROGGY_CLEAN_24
+    &proggy_clean_24_font,
 #endif
-#if RESX_FONT_ID_PROGGYTINY_32
-    &proggytiny_32_font,
+#if RESX_FONT_ID_PROGGY_CLEAN_32
+    &proggy_clean_32_font,
 #endif
-#if RESX_FONT_ID_PROGGYTINY_64
-    &proggytiny_64_font,
+#if RESX_FONT_ID_PROGGY_CLEAN_64
+    &proggy_clean_64_font,
+#endif
+#endif
+#if RESX_FONT_FAMILY_PROGGY_TINY
+#if RESX_FONT_ID_PROGGY_TINY_12
+    &proggy_tiny_12_font,
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_16
+    &proggy_tiny_16_font,
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_20
+    &proggy_tiny_20_font,
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_24
+    &proggy_tiny_24_font,
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_32
+    &proggy_tiny_32_font,
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_64
+    &proggy_tiny_64_font,
 #endif
 #endif
 #if RESX_FONT_FAMILY_RALEWAY_BOLD
@@ -281,8 +361,17 @@ font_family_t *font_family_list[FONT_FAMILY_COUNT] = {
 #if RESX_FONT_FAMILY_COUSINE_REGULAR
     &cousine_regular_fonts,
 #endif
-#if RESX_FONT_FAMILY_DROIDSANS
-    &droidsans_fonts,
+#if RESX_FONT_FAMILY_DROID_SANS
+    &droid_sans_fonts,
+#endif
+#if RESX_FONT_FAMILY_FA_REGULAR
+    &fa_regular_fonts,
+#endif
+#if RESX_FONT_FAMILY_FA_SOLID
+    &fa_solid_fonts,
+#endif
+#if RESX_FONT_FAMILY_FONT_AWESOME
+    &font_awesome_fonts,
 #endif
 #if RESX_FONT_FAMILY_KARLA_REGULAR
     &karla_regular_fonts,
@@ -290,11 +379,14 @@ font_family_t *font_family_list[FONT_FAMILY_COUNT] = {
 #if RESX_FONT_FAMILY_KENVECTOR_FUTURE
     &kenvector_future_fonts,
 #endif
-#if RESX_FONT_FAMILY_PROGGYCLEAN
-    &proggyclean_fonts,
+#if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
+    &kenvector_future_thin_fonts,
 #endif
-#if RESX_FONT_FAMILY_PROGGYTINY
-    &proggytiny_fonts,
+#if RESX_FONT_FAMILY_PROGGY_CLEAN
+    &proggy_clean_fonts,
+#endif
+#if RESX_FONT_FAMILY_PROGGY_TINY
+    &proggy_tiny_fonts,
 #endif
 #if RESX_FONT_FAMILY_RALEWAY_BOLD
     &raleway_bold_fonts,

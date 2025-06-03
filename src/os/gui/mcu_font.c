@@ -122,6 +122,11 @@ code_t mcu_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
     return CODE_SUCCESS;
 }
 
+// code_t (*draw_text16)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+//         const char16_t *text, canvas_text_params_t *params) {
+//     mf_wordwrap
+// }
+
 size2_t mcu_font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
     const char *text, font_size_t font_size, len_t str_len) {
     font = __get_sized_font(font, font_size);

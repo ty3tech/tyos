@@ -8,9 +8,10 @@ static code_t __load_menu_item(menu_t *self, menu_item_t *menu_item) {
     if (menu_item != NULL) {
         menu_state_t *menu_state = &self->state;
 
-        if (menu_item->parent != self->state.active_menu) {
-            return error(CODE_INVALID_STATE, "menu_item.parent does not match menu_state.active_menu");
-        }
+        // if (menu_item->parent != self->state.active_menu) {
+        //     return error(CODE_INVALID_STATE, "menu_item.parent does not match menu_state.active_menu");
+        // }
+
         // menu_item->parent = menu_state->active_menu;
         menu_state->active_menu = menu_item;
         menu_state->menu_scroll = 0;
@@ -247,6 +248,8 @@ void menu_item_init(menu_item_t *self, char *title, menu_item_config_t *config) 
     self->child_count = 0;
     self->impl = config->impl;
     self->menu = NULL;
+    self->icon = config->icon;
+    self->flags = config->flags;
 }
 
 menu_item_t *menu_item_create_child(menu_item_t *self, char *title, menu_item_config_t *config) {

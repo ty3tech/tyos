@@ -1,6 +1,3 @@
-#if RESX_FONT_FAMILY_PROGGYTINY
-#if RESX_FONT_ID_PROGGYTINY_16
-
 
 
 /* Start of automatically generated font definition for proggytiny_16. */
@@ -212,25 +209,3 @@ static const struct mf_font_list_s mf_rlefont_proggytiny_16_listentry = {
 
 /* End of automatically generated font definition for proggytiny_16. */
 
-
-#include "t3/gui/mcu_font.h"
-#include "t3/gui/fonts/font_family.h"
-#include "t3/gui/fonts/font_id.h"
-#include "t3/gui/fonts/font_list.h"
-
-font_t proggytiny_16_font = { 
-    .debug_name = "proggytiny_16",
-    .font_type = FONT_TYPE_MCUFONT,
-    .font_family = &proggytiny_fonts,
-    .id = FONT_ID_PROGGYTINY_16,
-    .impl = (void *)&mf_rlefont_proggytiny_16,
-    .can_scale = mcu_font_can_scale,
-    .draw_char = mcu_font_draw_char,
-    .draw_text = mcu_font_draw_text,
-    .measure_text = mcu_font_measure_text,
-    .get_height = mcu_font_get_height,
-    .get_font_size = mcu_font_get_size,
-};
-
-#endif
-#endif

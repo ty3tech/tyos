@@ -1,9 +1,9 @@
-#if RESX_FONT_FAMILY_DROIDSANS
-#if RESX_FONT_ID_DROIDSANS_24
+#if RESX_FONT_FAMILY_DROID_SANS
+#if RESX_FONT_ID_DROID_SANS_24
 
 
 
-/* Start of automatically generated font definition for droidsans_24. */
+/* Start of automatically generated font definition for droid_sans_24. */
 
 #ifndef MF_RLEFONT_INTERNALS
 #define MF_RLEFONT_INTERNALS
@@ -14,7 +14,7 @@
 #error The font file is not compatible with this version of mcufont.
 #endif
 
-static const uint8_t mf_rlefont_droidsans_24_dictionary_data[1848] PROGMEM = {
+static const uint8_t mf_rlefont_droid_sans_24_dictionary_data[1848] PROGMEM = {
     0x06, 0x0d, 0xc6, 0x80, 0xcc, 0x01, 0x08, 0x14, 0x07, 0xda, 0xc4, 0x80, 0xc7, 0x15, 0xc4, 0x80,
     0xc7, 0x15, 0xc4, 0x80, 0xc7, 0x15, 0xc4, 0x80, 0xc7, 0x80, 0xc8, 0x15, 0xca, 0x80, 0xc8, 0x15,
     0xca, 0x80, 0xc8, 0x15, 0xca, 0xce, 0xcc, 0xc6, 0x10, 0xc1, 0xcd, 0x81, 0xdc, 0x81, 0xcb, 0x0f,
@@ -133,7 +133,7 @@ static const uint8_t mf_rlefont_droidsans_24_dictionary_data[1848] PROGMEM = {
     0x0c, 0x68, 0x07, 0x05, 0x05, 0x07, 0x0b, 0x68,
 };
 
-static const uint16_t mf_rlefont_droidsans_24_dictionary_offsets[233] PROGMEM = {
+static const uint16_t mf_rlefont_droid_sans_24_dictionary_offsets[233] PROGMEM = {
     0x0000, 0x0001, 0x0002, 0x0006, 0x0007, 0x0008, 0x0009, 0x000a,
     0x0019, 0x0025, 0x0028, 0x0030, 0x0031, 0x0032, 0x0033, 0x0036,
     0x0046, 0x0048, 0x004a, 0x004c, 0x0050, 0x0051, 0x0053, 0x0054,
@@ -166,7 +166,7 @@ static const uint16_t mf_rlefont_droidsans_24_dictionary_offsets[233] PROGMEM = 
     0x0738,
 };
 
-static const uint8_t mf_rlefont_droidsans_24_glyph_data_0[4425] PROGMEM = {
+static const uint8_t mf_rlefont_droid_sans_24_glyph_data_0[4425] PROGMEM = {
     0x06, 0x00, 0x10, 0x06, 0xe4, 0x01, 0x0f, 0xa2, 0x34, 0x0f, 0x81, 0x34, 0x0e, 0x4c, 0x1b, 0x7f,
     0x8b, 0x9c, 0x8b, 0x5d, 0x04, 0x75, 0x03, 0x75, 0x02, 0x1d, 0xa1, 0x5e, 0x34, 0x4f, 0x7a, 0xf2,
     0x0f, 0x79, 0x45, 0x2e, 0x55, 0xde, 0x10, 0x0a, 0xa0, 0x8d, 0x80, 0x00, 0x6a, 0x01, 0x44, 0xaa,
@@ -446,7 +446,7 @@ static const uint8_t mf_rlefont_droidsans_24_glyph_data_0[4425] PROGMEM = {
     0xf2, 0x03, 0x2e, 0x02, 0x07, 0x5d, 0x68, 0x04, 0x10,
 };
 
-static const uint16_t mf_rlefont_droidsans_24_glyph_offsets_0[95] PROGMEM = {
+static const uint16_t mf_rlefont_droid_sans_24_glyph_offsets_0[95] PROGMEM = {
     0x0000, 0x0003, 0x0027, 0x0049, 0x00ae, 0x0110, 0x01a1, 0x020f,
     0x0220, 0x0253, 0x0286, 0x02c3, 0x02ce, 0x02db, 0x02e7, 0x02ed,
     0x0303, 0x0368, 0x0384, 0x03ca, 0x041c, 0x0463, 0x04a8, 0x0505,
@@ -461,7 +461,7 @@ static const uint16_t mf_rlefont_droidsans_24_glyph_offsets_0[95] PROGMEM = {
     0x1035, 0x1073, 0x1079, 0x10a9, 0x10e7, 0x10f0, 0x112e,
 };
 
-static const uint8_t mf_rlefont_droidsans_24_glyph_data_1[3675] PROGMEM = {
+static const uint8_t mf_rlefont_droid_sans_24_glyph_data_1[3675] PROGMEM = {
     0x06, 0x00, 0x10, 0x06, 0x6c, 0x33, 0xde, 0x2e, 0x55, 0x45, 0x79, 0x4f, 0x79, 0x4f, 0x01, 0x34,
     0x82, 0x25, 0x49, 0x5e, 0x36, 0xc0, 0x03, 0x36, 0xc0, 0x67, 0x9c, 0x67, 0x5a, 0x8b, 0x0f, 0x4c,
     0x34, 0x0f, 0x81, 0x6f, 0x0f, 0x81, 0x10, 0x0d, 0xcf, 0x8d, 0x63, 0x25, 0x65, 0x03, 0x36, 0x7c,
@@ -694,7 +694,7 @@ static const uint8_t mf_rlefont_droidsans_24_glyph_data_1[3675] PROGMEM = {
     0x23, 0x02, 0x3e, 0x00, 0x56, 0x3f, 0x31, 0x28, 0xc2, 0xda, 0x10,
 };
 
-static const uint16_t mf_rlefont_droidsans_24_glyph_offsets_1[96] PROGMEM = {
+static const uint16_t mf_rlefont_droid_sans_24_glyph_offsets_1[96] PROGMEM = {
     0x0000, 0x0003, 0x0027, 0x0069, 0x00ad, 0x00f4, 0x013c, 0x0148,
     0x01a9, 0x01ae, 0x0226, 0x024f, 0x0286, 0x0299, 0x02a5, 0x032d,
     0x033d, 0x0369, 0x037c, 0x03a6, 0x03d5, 0x03e4, 0x0416, 0x046f,
@@ -709,15 +709,15 @@ static const uint16_t mf_rlefont_droidsans_24_glyph_offsets_1[96] PROGMEM = {
     0x0d55, 0x0db6, 0x0dc9, 0x0ddb, 0x0df6, 0x0e0e, 0x0e21, 0x0e42,
 };
 
-static const struct mf_rlefont_char_range_s mf_rlefont_droidsans_24_char_ranges[] = {
-    {32, 95, mf_rlefont_droidsans_24_glyph_offsets_0, mf_rlefont_droidsans_24_glyph_data_0},
-    {160, 96, mf_rlefont_droidsans_24_glyph_offsets_1, mf_rlefont_droidsans_24_glyph_data_1},
+static const struct mf_rlefont_char_range_s mf_rlefont_droid_sans_24_char_ranges[] = {
+    {32, 95, mf_rlefont_droid_sans_24_glyph_offsets_0, mf_rlefont_droid_sans_24_glyph_data_0},
+    {160, 96, mf_rlefont_droid_sans_24_glyph_offsets_1, mf_rlefont_droid_sans_24_glyph_data_1},
 };
 
-const struct mf_rlefont_s mf_rlefont_droidsans_24 = {
+const struct mf_rlefont_s mf_rlefont_droid_sans_24 = {
     {
     "Droid Sans Regular 24",
-    "droidsans_24",
+    "droid_sans_24",
     24, /* width */
     29, /* height */
     5, /* min x advance */
@@ -731,26 +731,26 @@ const struct mf_rlefont_s mf_rlefont_droidsans_24 = {
     &mf_rlefont_render_character,
     },
     4, /* version */
-    mf_rlefont_droidsans_24_dictionary_data,
-    mf_rlefont_droidsans_24_dictionary_offsets,
+    mf_rlefont_droid_sans_24_dictionary_data,
+    mf_rlefont_droid_sans_24_dictionary_offsets,
     148, /* rle dict count */
     232, /* total dict count */
     2, /* char range count */
-    mf_rlefont_droidsans_24_char_ranges,
+    mf_rlefont_droid_sans_24_char_ranges,
 };
 
 #ifdef MF_INCLUDED_FONTS
 /* List entry for searching fonts by name. */
-static const struct mf_font_list_s mf_rlefont_droidsans_24_listentry = {
+static const struct mf_font_list_s mf_rlefont_droid_sans_24_listentry = {
     MF_INCLUDED_FONTS,
-    (struct mf_font_s*)&mf_rlefont_droidsans_24
+    (struct mf_font_s*)&mf_rlefont_droid_sans_24
 };
 #undef MF_INCLUDED_FONTS
-#define MF_INCLUDED_FONTS (&mf_rlefont_droidsans_24_listentry)
+#define MF_INCLUDED_FONTS (&mf_rlefont_droid_sans_24_listentry)
 #endif
 
 
-/* End of automatically generated font definition for droidsans_24. */
+/* End of automatically generated font definition for droid_sans_24. */
 
 
 #include "t3/gui/mcu_font.h"
@@ -758,12 +758,12 @@ static const struct mf_font_list_s mf_rlefont_droidsans_24_listentry = {
 #include "t3/gui/fonts/font_id.h"
 #include "t3/gui/fonts/font_list.h"
 
-font_t droidsans_24_font = { 
-    .debug_name = "droidsans_24",
+font_t droid_sans_24_font = { 
+    .debug_name = "droid_sans_24",
     .font_type = FONT_TYPE_MCUFONT,
-    .font_family = &droidsans_fonts,
-    .id = FONT_ID_DROIDSANS_24,
-    .impl = (void *)&mf_rlefont_droidsans_24,
+    .font_family = &droid_sans_fonts,
+    .id = FONT_ID_DROID_SANS_24,
+    .impl = (void *)&mf_rlefont_droid_sans_24,
     .can_scale = mcu_font_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,

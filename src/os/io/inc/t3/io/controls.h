@@ -265,7 +265,7 @@ typedef struct {
 typedef struct __btn_ctrl {
     ctrl_t base;
     io_pin_t *input;
-    ptime_t debounce;
+    ticks_t debounce;
     // was the button active in the previous frame?
     bool was_held;
     // is the button currently active?
@@ -286,13 +286,13 @@ typedef struct __btn_ctrl {
 typedef struct {
     ctrl_config_t base;
     nullable_bool_t active_high;
-    ptime_t debounce;
+    ticks_t debounce;
 } btn_ctrl_config_t;
 
 #define BTN_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
     .active_high = NULLABLE_EMPTY(bool), \
-    .debounce = { .base = 60, .prec = TIME_PREC_MS }
+    .debounce = to_ticks(50, TIME_PREC_MS)
 
 #define BTN_CTRL_CONFIG(...) CONFIG(btn_ctrl_config_t, BTN_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 

@@ -226,7 +226,9 @@
 			"display_bus.h": "c",
 			"pio.h": "c",
 			"intctrl.h": "c",
-			"snx4165.pio.h": "c"
+			"snx4165.pio.h": "c",
+			"mcp23x17.h": "c",
+			"text.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

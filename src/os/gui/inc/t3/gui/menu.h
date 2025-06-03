@@ -3,6 +3,8 @@
 #include "t3/core.h"
 #include "t3/containers/arraylist.h"
 #include "t3/core/events.h"
+#include "t3/gui/fonts/font_awesome.h"
+
 
 typedef struct __menu_item menu_item_t;
 typedef struct __menu_state menu_state_t;
@@ -20,18 +22,24 @@ typedef struct __menu_item {
     slen_t child_count;
     sindex_t selected_child_index;
     menu_action_t action;
+    uint32_t icon;
     menu_t *menu;
+    uint32_t flags;
     impl_t impl;
 } menu_item_t;
 
 typedef struct {
     char *description;
     menu_action_t action;
+    fa_icon_t icon;
+    uint32_t flags;
     impl_t impl;
 } menu_item_config_t;
 #define MENU_ITEM_CONFIG_DEFAULT \
     .description = NULL, \
     .action = NULL, \
+    .icon = FA_ICON_NONE, \
+    .flags = 0, \
     .impl = NULL
 #define MENU_ITEM_CONFIG(...) CONFIG(menu_item_config_t, MENU_ITEM_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 

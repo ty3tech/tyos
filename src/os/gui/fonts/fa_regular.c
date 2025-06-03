@@ -1,14 +1,16 @@
 
+#include "t3/text.h"
 #include "t3/gui/mcu_font.h"
 #include "t3/gui/fonts/font_list.h"
 
 #if OS_CAPS(GUI_MCU_FONTS)
-#if RESX_FONT_FAMILY_DROIDSANS
+#if RESX_FONT_FAMILY_FA_REGULAR
 
-font_family_t droidsans_fonts = {
-    .debug_name = "droidsans",
-    .id = FONT_FAMILY_DROIDSANS,
+font_family_t fa_regular_fonts = {
+    .debug_name = "fa_regular",
+    .id = FONT_FAMILY_FA_REGULAR,
     .font_type = FONT_TYPE_MCUFONT,
+    .encoding = TEXT_ENCODING_ASCII,
     .font_count = 6,
     .sizes = (font_size_t[6]){ 12, 16, 20, 24, 32, 64 },
     .can_scale = mcu_font_family_can_scale,
@@ -19,12 +21,12 @@ font_family_t droidsans_fonts = {
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size,
     .fonts = (font_t*[6]){ 
-        &droidsans_12_font,
-        &droidsans_16_font,
-        &droidsans_20_font,
-        &droidsans_24_font,
-        &droidsans_32_font,
-        &droidsans_64_font
+        &fa_regular_12_font,
+        &fa_regular_16_font,
+        &fa_regular_20_font,
+        &fa_regular_24_font,
+        &fa_regular_32_font,
+        &fa_regular_64_font
     },
 };
 

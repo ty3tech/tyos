@@ -66,11 +66,10 @@ typedef enum {
 
 typedef struct {
     mcp23x17_interface_mode_t mode;
-    byte_t hw_addr;
 } mcp23x17_interfaces_t;
 
 typedef struct {
-
+    byte_t hw_addr;
 } mcp23x17_t;
 
 
@@ -81,4 +80,4 @@ typedef struct {
 
 code_t mcp23x17_init();
 
-code_t mcp23x17_write_register(mcp23x17_t *self, byte_t reg_data, mcp23x17_bank_t bank);
+code_t mcp23x17_write_register(mcp23x17_t *self, mcp23x17_reg_t reg, mcp23x17_bank_t bank, byte_t reg_data);

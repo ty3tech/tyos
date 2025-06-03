@@ -78,6 +78,7 @@ void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color) {
 
 void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     canvas_fill_rect(self, x, y, w, thickness, color);
 }
@@ -85,6 +86,7 @@ void canvas_draw_hline(canvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color,
 
 void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     canvas_draw_line(self, x0, y0, x1, y1, color, thickness);
     canvas_draw_line(self, x1, y1, x2, y2, color, thickness);
@@ -93,12 +95,14 @@ void canvas_draw_triangle(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1
 
 void canvas_draw_vline(canvas_t *self, pt1_t x, pt1_t y, dim_t h, color_t color, dim_t thickness){
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
     
     canvas_fill_rect(self, x, y, thickness, h, color);
 }
 
 void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     pt1_t f, ddF_x, ddF_y, x, y;
     f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
@@ -128,6 +132,7 @@ void canvas_draw_circle(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t col
 
 void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     canvas_draw_hline(self, x, y, w, color, thickness);
     canvas_draw_hline(self, x, y + h - 1, w, color, thickness);
@@ -137,6 +142,7 @@ void canvas_draw_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, color_
 
 void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     int16_t steep, dx, dy, err, ystep;
     steep = abs(y1 - y0) > abs(x1 - x0);
@@ -174,6 +180,7 @@ void canvas_draw_line(canvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, co
 
 static void __canvas_draw_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, uint8_t cornername, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     pt1_t f, ddF_x, ddF_y, x, y;
     f = 1 - r, ddF_x = 1, ddF_y = -2 * r, x = 0, y = r;
@@ -207,6 +214,7 @@ static void __canvas_draw_corner(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, ui
 
 void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, dim_t r, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     canvas_draw_hline(self, x+r  , y    , w-2*r, color, thickness);
     canvas_draw_hline(self, x+r  , y+h-1, w-2*r, color, thickness);
@@ -220,6 +228,7 @@ void canvas_draw_round_rect(canvas_t *self, pt1_t x, pt1_t y, dim_t w, dim_t h, 
 
 void canvas_draw_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     for (dim_t i = 0; i < point_count - 1; i++) {
         canvas_draw_line(self, points[i].x, points[i].y, points[i+1].x, points[i+1].y, color, thickness);
@@ -229,6 +238,7 @@ void canvas_draw_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color
 
 void canvas_draw_polyline(canvas_t *self, pt2_t *points, dim_t point_count, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     for (dim_t i = 0; i < point_count - 1; i++) {
         canvas_draw_line(self, points[i].x, points[i].y, points[i+1].x, points[i+1].y, color, thickness);
@@ -237,6 +247,7 @@ void canvas_draw_polyline(canvas_t *self, pt2_t *points, dim_t point_count, colo
 
 void canvas_draw_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_angle, float end_angle, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     int16_t x, y;
     float angle;
@@ -249,6 +260,7 @@ void canvas_draw_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_an
 
 void canvas_draw_curve(canvas_t *self, pt2_t begin, pt2_t ctrl0, pt2_t ctrl1, pt2_t end, color_t color, dim_t thickness) {
     if (self->surface == NULL) return;
+    else if (thickness == 0) return;
 
     float t;
     pt2_t last = begin;
@@ -703,6 +715,13 @@ void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_
     
     font->draw_text(font, self->surface, x, y, text, color, bg_color, font_size, out_size);
 }
+
+void canvas_draw_text16(canvas_t *self, pt1_t x, pt1_t y, const char16_t *text, canvas_text_params_t *params) {
+    
+}
+
+
+
 
 // ------ not functional yet ----------------------------------------------
 // needs fat-library

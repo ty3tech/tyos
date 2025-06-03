@@ -2,6 +2,7 @@
 
 
 #include "t3/core.h"
+#include "t3/text.h"
 #include "t3/math2d.h"
 #include "t3/gui/color.h"
 #include "t3/gui/drawing.h"
@@ -20,6 +21,16 @@ typedef struct {
     len_t draw_count;
     nullable_rect2_t scissor;
 } canvas_t;
+
+typedef struct {
+    color_t *bg_color;
+    bounds2_t *bounds;
+    text_wrap_t wrap;
+    font_t *font;
+    uint8_t font_size;
+    size2_t *out_size;
+    text_encoding_t encoding;
+} canvas_text_params_t;
 
 
 void canvas_init(canvas_t *self, drawing_surface_t *surface, font_t *default_font);
@@ -83,6 +94,8 @@ void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, c
     font_t *font, uint8_t font_size);
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
     color_t *bg_color, font_t *font, uint8_t font_size, size2_t *out_size);
+void canvas_draw_text16(canvas_t *self, pt1_t x, pt1_t y, const char16_t *text, 
+    canvas_text_params_t *params);
 #endif
 
 #endif

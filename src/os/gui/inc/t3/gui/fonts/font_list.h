@@ -7,7 +7,7 @@
 
 #if OS_CAPS(GUI_FONTS)
 
-#define FONT_LIST_TOTAL_BYTES 0
+#define FONT_LIST_TOTAL_BYTES 1356943
 
 
 #if RESX_FONT_FAMILY_ARIAL
@@ -90,24 +90,84 @@ extern font_t cousine_regular_32_font;
 extern font_t cousine_regular_64_font;
 #endif
 #endif
-#if RESX_FONT_FAMILY_DROIDSANS
-#if RESX_FONT_ID_DROIDSANS_12
-extern font_t droidsans_12_font;
+#if RESX_FONT_FAMILY_DROID_SANS
+#if RESX_FONT_ID_DROID_SANS_12
+extern font_t droid_sans_12_font;
 #endif
-#if RESX_FONT_ID_DROIDSANS_16
-extern font_t droidsans_16_font;
+#if RESX_FONT_ID_DROID_SANS_16
+extern font_t droid_sans_16_font;
 #endif
-#if RESX_FONT_ID_DROIDSANS_20
-extern font_t droidsans_20_font;
+#if RESX_FONT_ID_DROID_SANS_20
+extern font_t droid_sans_20_font;
 #endif
-#if RESX_FONT_ID_DROIDSANS_24
-extern font_t droidsans_24_font;
+#if RESX_FONT_ID_DROID_SANS_24
+extern font_t droid_sans_24_font;
 #endif
-#if RESX_FONT_ID_DROIDSANS_32
-extern font_t droidsans_32_font;
+#if RESX_FONT_ID_DROID_SANS_32
+extern font_t droid_sans_32_font;
 #endif
-#if RESX_FONT_ID_DROIDSANS_64
-extern font_t droidsans_64_font;
+#if RESX_FONT_ID_DROID_SANS_64
+extern font_t droid_sans_64_font;
+#endif
+#endif
+#if RESX_FONT_FAMILY_FA_REGULAR
+#if RESX_FONT_ID_FA_REGULAR_12
+extern font_t fa_regular_12_font;
+#endif
+#if RESX_FONT_ID_FA_REGULAR_16
+extern font_t fa_regular_16_font;
+#endif
+#if RESX_FONT_ID_FA_REGULAR_20
+extern font_t fa_regular_20_font;
+#endif
+#if RESX_FONT_ID_FA_REGULAR_24
+extern font_t fa_regular_24_font;
+#endif
+#if RESX_FONT_ID_FA_REGULAR_32
+extern font_t fa_regular_32_font;
+#endif
+#if RESX_FONT_ID_FA_REGULAR_64
+extern font_t fa_regular_64_font;
+#endif
+#endif
+#if RESX_FONT_FAMILY_FA_SOLID
+#if RESX_FONT_ID_FA_SOLID_12
+extern font_t fa_solid_12_font;
+#endif
+#if RESX_FONT_ID_FA_SOLID_16
+extern font_t fa_solid_16_font;
+#endif
+#if RESX_FONT_ID_FA_SOLID_20
+extern font_t fa_solid_20_font;
+#endif
+#if RESX_FONT_ID_FA_SOLID_24
+extern font_t fa_solid_24_font;
+#endif
+#if RESX_FONT_ID_FA_SOLID_32
+extern font_t fa_solid_32_font;
+#endif
+#if RESX_FONT_ID_FA_SOLID_64
+extern font_t fa_solid_64_font;
+#endif
+#endif
+#if RESX_FONT_FAMILY_FONT_AWESOME
+#if RESX_FONT_ID_FONT_AWESOME_12
+extern font_t font_awesome_12_font;
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_16
+extern font_t font_awesome_16_font;
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_20
+extern font_t font_awesome_20_font;
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_24
+extern font_t font_awesome_24_font;
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_32
+extern font_t font_awesome_32_font;
+#endif
+#if RESX_FONT_ID_FONT_AWESOME_64
+extern font_t font_awesome_64_font;
 #endif
 #endif
 #if RESX_FONT_FAMILY_KARLA_REGULAR
@@ -150,44 +210,64 @@ extern font_t kenvector_future_32_font;
 extern font_t kenvector_future_64_font;
 #endif
 #endif
-#if RESX_FONT_FAMILY_PROGGYCLEAN
-#if RESX_FONT_ID_PROGGYCLEAN_12
-extern font_t proggyclean_12_font;
+#if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_12
+extern font_t kenvector_future_thin_12_font;
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_16
-extern font_t proggyclean_16_font;
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_16
+extern font_t kenvector_future_thin_16_font;
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_20
-extern font_t proggyclean_20_font;
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_20
+extern font_t kenvector_future_thin_20_font;
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_24
-extern font_t proggyclean_24_font;
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_24
+extern font_t kenvector_future_thin_24_font;
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_32
-extern font_t proggyclean_32_font;
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_32
+extern font_t kenvector_future_thin_32_font;
 #endif
-#if RESX_FONT_ID_PROGGYCLEAN_64
-extern font_t proggyclean_64_font;
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_64
+extern font_t kenvector_future_thin_64_font;
 #endif
 #endif
-#if RESX_FONT_FAMILY_PROGGYTINY
-#if RESX_FONT_ID_PROGGYTINY_12
-extern font_t proggytiny_12_font;
+#if RESX_FONT_FAMILY_PROGGY_CLEAN
+#if RESX_FONT_ID_PROGGY_CLEAN_12
+extern font_t proggy_clean_12_font;
 #endif
-#if RESX_FONT_ID_PROGGYTINY_16
-extern font_t proggytiny_16_font;
+#if RESX_FONT_ID_PROGGY_CLEAN_16
+extern font_t proggy_clean_16_font;
 #endif
-#if RESX_FONT_ID_PROGGYTINY_20
-extern font_t proggytiny_20_font;
+#if RESX_FONT_ID_PROGGY_CLEAN_20
+extern font_t proggy_clean_20_font;
 #endif
-#if RESX_FONT_ID_PROGGYTINY_24
-extern font_t proggytiny_24_font;
+#if RESX_FONT_ID_PROGGY_CLEAN_24
+extern font_t proggy_clean_24_font;
 #endif
-#if RESX_FONT_ID_PROGGYTINY_32
-extern font_t proggytiny_32_font;
+#if RESX_FONT_ID_PROGGY_CLEAN_32
+extern font_t proggy_clean_32_font;
 #endif
-#if RESX_FONT_ID_PROGGYTINY_64
-extern font_t proggytiny_64_font;
+#if RESX_FONT_ID_PROGGY_CLEAN_64
+extern font_t proggy_clean_64_font;
+#endif
+#endif
+#if RESX_FONT_FAMILY_PROGGY_TINY
+#if RESX_FONT_ID_PROGGY_TINY_12
+extern font_t proggy_tiny_12_font;
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_16
+extern font_t proggy_tiny_16_font;
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_20
+extern font_t proggy_tiny_20_font;
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_24
+extern font_t proggy_tiny_24_font;
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_32
+extern font_t proggy_tiny_32_font;
+#endif
+#if RESX_FONT_ID_PROGGY_TINY_64
+extern font_t proggy_tiny_64_font;
 #endif
 #endif
 #if RESX_FONT_FAMILY_RALEWAY_BOLD
@@ -283,8 +363,17 @@ extern font_family_t ariblk_fonts;
 #if RESX_FONT_FAMILY_COUSINE_REGULAR
 extern font_family_t cousine_regular_fonts;
 #endif
-#if RESX_FONT_FAMILY_DROIDSANS
-extern font_family_t droidsans_fonts;
+#if RESX_FONT_FAMILY_DROID_SANS
+extern font_family_t droid_sans_fonts;
+#endif
+#if RESX_FONT_FAMILY_FA_REGULAR
+extern font_family_t fa_regular_fonts;
+#endif
+#if RESX_FONT_FAMILY_FA_SOLID
+extern font_family_t fa_solid_fonts;
+#endif
+#if RESX_FONT_FAMILY_FONT_AWESOME
+extern font_family_t font_awesome_fonts;
 #endif
 #if RESX_FONT_FAMILY_KARLA_REGULAR
 extern font_family_t karla_regular_fonts;
@@ -292,11 +381,14 @@ extern font_family_t karla_regular_fonts;
 #if RESX_FONT_FAMILY_KENVECTOR_FUTURE
 extern font_family_t kenvector_future_fonts;
 #endif
-#if RESX_FONT_FAMILY_PROGGYCLEAN
-extern font_family_t proggyclean_fonts;
+#if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
+extern font_family_t kenvector_future_thin_fonts;
 #endif
-#if RESX_FONT_FAMILY_PROGGYTINY
-extern font_family_t proggytiny_fonts;
+#if RESX_FONT_FAMILY_PROGGY_CLEAN
+extern font_family_t proggy_clean_fonts;
+#endif
+#if RESX_FONT_FAMILY_PROGGY_TINY
+extern font_family_t proggy_tiny_fonts;
 #endif
 #if RESX_FONT_FAMILY_RALEWAY_BOLD
 extern font_family_t raleway_bold_fonts;

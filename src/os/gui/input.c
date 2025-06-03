@@ -257,7 +257,7 @@ static void __gui_input_button_on_released_handler(event_args_t *eargs) {
     try(__gui_input_button_handle_event(self, btn, GUI_INPUT_EVENT_RELEASE, btn->last_change));
     ticks_t now = hal_get_ticks();
 
-    if (from_ticks(now - btn->last_change, TIME_PREC_MS) < self->click_timing_threshold_ms) {
+    if (now - btn->last_change < self->click_timing_threshold) {
         try(__gui_input_button_handle_event(self, btn, GUI_INPUT_EVENT_CLICK, btn->last_change));
     }
 }
@@ -296,7 +296,7 @@ code_t gui_input_button_init(gui_input_button_t *self, gui_input_button_config_t
 
     __gui_input_init(&self->base, &config->base);
 
-    self->click_timing_threshold_ms = config->click_timing_threshold_ms;
+    self->click_timing_threshold = config->click_timing_threshold;
 
     event_init(&self->on_press);
     event_init(&self->on_release);
@@ -332,7 +332,7 @@ code_t gui_input_button_init_from_btn(gui_input_button_t *self, btn_ctrl_t *btn,
 
     event_subscribe(&btn->on_pressed, __gui_input_button_on_pressed_handler, self);
     event_subscribe(&btn->on_released, __gui_input_button_on_released_handler, self);
-    
+
     return gui_input_button_init(self, config);
 }
 #endif

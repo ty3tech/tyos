@@ -1,3 +1,6 @@
+#if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
+#if RESX_FONT_ID_KENVECTOR_FUTURE_THIN_32
+
 
 
 /* Start of automatically generated font definition for kenvector_future_thin_32. */
@@ -341,3 +344,25 @@ static const struct mf_font_list_s mf_rlefont_kenvector_future_thin_32_listentry
 
 /* End of automatically generated font definition for kenvector_future_thin_32. */
 
+
+#include "t3/gui/mcu_font.h"
+#include "t3/gui/fonts/font_family.h"
+#include "t3/gui/fonts/font_id.h"
+#include "t3/gui/fonts/font_list.h"
+
+font_t kenvector_future_thin_32_font = { 
+    .debug_name = "kenvector_future_thin_32",
+    .font_type = FONT_TYPE_MCUFONT,
+    .font_family = &kenvector_future_thin_fonts,
+    .id = FONT_ID_KENVECTOR_FUTURE_THIN_32,
+    .impl = (void *)&mf_rlefont_kenvector_future_thin_32,
+    .can_scale = mcu_font_can_scale,
+    .draw_char = mcu_font_draw_char,
+    .draw_text = mcu_font_draw_text,
+    .measure_text = mcu_font_measure_text,
+    .get_height = mcu_font_get_height,
+    .get_font_size = mcu_font_get_size,
+};
+
+#endif
+#endif

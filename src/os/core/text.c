@@ -239,7 +239,7 @@ bool utf8_validate(const char *s) {
  * This function assumes input is valid UTF-8,
  * and that there are enough characters in front of @s.
  */
-int utf8_read_char(const char *s, uchar_t *out) {
+int utf8_read_char(const char *s, char32_t *out) {
 	const unsigned char *c = (const unsigned char*) s;
 	
 	assert(utf8_validate_cz(s));
@@ -250,21 +250,21 @@ int utf8_read_char(const char *s, uchar_t *out) {
 		return 1;
 	} else if (c[0] <= 0xDF) {
 		/* C2..DF (unless input is invalid) */
-		*out = ((uchar_t)c[0] & 0x1F) << 6 |
-			((uchar_t)c[1] & 0x3F);
+		*out = ((char32_t)c[0] & 0x1F) << 6 |
+			((char32_t)c[1] & 0x3F);
 		return 2;
 	} else if (c[0] <= 0xEF) {
 		/* E0..EF */
-		*out = ((uchar_t)c[0] &  0xF) << 12 |
-			((uchar_t)c[1] & 0x3F) << 6  |
-			((uchar_t)c[2] & 0x3F);
+		*out = ((char32_t)c[0] &  0xF) << 12 |
+			((char32_t)c[1] & 0x3F) << 6  |
+			((char32_t)c[2] & 0x3F);
 		return 3;
 	} else {
 		/* F0..F4 (unless input is invalid) */
-		*out = ((uchar_t)c[0] &  0x7) << 18 |
-			((uchar_t)c[1] & 0x3F) << 12 |
-			((uchar_t)c[2] & 0x3F) << 6  |
-			((uchar_t)c[3] & 0x3F);
+		*out = ((char32_t)c[0] &  0x7) << 18 |
+			((char32_t)c[1] & 0x3F) << 12 |
+			((char32_t)c[2] & 0x3F) << 6  |
+			((char32_t)c[3] & 0x3F);
 		return 4;
 	}
 }
@@ -277,7 +277,7 @@ int utf8_read_char(const char *s, uchar_t *out) {
  *
  * This function will write up to 4 bytes to @out.
  */
-int utf8_write_char(uchar_t unicode, char *out) {
+int utf8_write_char(char32_t unicode, char *out) {
 	unsigned char *o = (unsigned char*) out;
 	
 	assert(unicode <= 0x10FFFF && !(unicode >= 0xD800 && unicode <= 0xDFFF));
@@ -313,9 +313,9 @@ int utf8_write_char(uchar_t unicode, char *out) {
  * @uc should be 0xD800..0xDBFF, and @lc should be 0xDC00..0xDFFF.
  * If they aren't, this function returns false.
  */
-bool utf8_from_surrogate_pair(uint16_t uc, uint16_t lc, uchar_t *unicode) {
+bool utf8_from_surrogate_pair(uint16_t uc, uint16_t lc, char32_t *unicode) {
 	if (uc >= 0xD800 && uc <= 0xDBFF && lc >= 0xDC00 && lc <= 0xDFFF) {
-		*unicode = 0x10000 + ((((uchar_t)uc & 0x3FF) << 10) | (lc & 0x3FF));
+		*unicode = 0x10000 + ((((char32_t)uc & 0x3FF) << 10) | (lc & 0x3FF));
 		return true;
 	} else {
 		return false;
@@ -327,8 +327,8 @@ bool utf8_from_surrogate_pair(uint16_t uc, uint16_t lc, uchar_t *unicode) {
  *
  * @unicode must be U+10000..U+10FFFF.
  */
-void utf8_to_surrogate_pair(uchar_t unicode, uint16_t *uc, uint16_t *lc) {
-	uchar_t n;
+void utf8_to_surrogate_pair(char32_t unicode, uint16_t *uc, uint16_t *lc) {
+	char32_t n;
 	
 	assert(unicode >= 0x10000 && unicode <= 0x10FFFF);
 	

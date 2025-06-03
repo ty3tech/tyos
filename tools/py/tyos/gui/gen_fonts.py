@@ -3,6 +3,7 @@
 from tyos.nuklear.__init__ import *
 from ty3.proc import *
 from tyos.cmd import *
+from tyos.resx import generate_resx_cmake
 import click
 import tomllib as toml
 from PIL import Image
@@ -10,15 +11,50 @@ import threading
 import yaml
 
 
+# typedef enum {
+#     TEXT_CHARSET_UNKNOWN,
+#     TEXT_CHARSET_ASCII,
+#     TEXT_CHARSET_ECMA6,
+#     TEXT_CHARSET_ECMA48,
+#     TEXT_CHARSET_UNICODE,
+# } text_charset_t;
 
-MULTITHREAD = False
-DELETE_DATA_FILES = True
+# typedef enum {
+#     TEXT_ENCODING_UNKNOWN,
+#     TEXT_ENCODING_ASCII,
+#     TEXT_ENCODING_ISO_8859_1,
+#     TEXT_ENCODING_ISO_8859_2,
+#     TEXT_ENCODING_ISO_8859_7,
+#     TEXT_ENCODING_ISO_8859_8,
+#     TEXT_ENCODING_ISO_8859_15,
+#     TEXT_ENCODING_UTF8,
+#     TEXT_ENCODING_UTF16,
+#     TEXT_ENCODING_UTF32,
+#     TEXT_ENCODING_WINDOWS_1250,
+#     TEXT_ENCODING_WINDOWS_1251,
+#     TEXT_ENCODING_WINDOWS_1252, // ANSI
+#     TEXT_ENCODING_WINDOWS_1254,
+#     TEXT_ENCODING_WINDOWS_1255,
+#     TEXT_ENCODING_WINDOWS_1256,
+#     TEXT_ENCODING_WINDOWS_1257,
+#     TEXT_ENCODING_WINDOWS_1258,
+# } text_encoding_t;
+
+class TextEncoding(enum.Enum):
+    UTF8 = "TEXT_ENCODING_UTF8"
+    UTF16 = "TEXT_ENCODING_UTF16"
+    UTF32 = "TEXT_ENCODING_UTF32"
+    ASCII = "TEXT_ENCODING_ASCII"
+
+
+MULTITHREAD = True
+DELETE_DATA_FILES = False
 COPY_TO_SRC = True
 SKIP_EXISTING = True
 DELETE_NON_EXISTING = True
 OPTIMIZE = 50
 FONT_SIZES = [12, 16, 20, 24, 32, 64]
-
+GEN_RESX = True
 
 
 
@@ -267,6 +303,11 @@ class McuFontFamily:
         self.total_bytes = 0
         self.fonts: list[RleFont] = []
         self.yml = YmlFontFamily(self)
+        
+        if family == "font_awesome":
+            self.encoding = TextEncoding.UTF8
+        else:
+            self.encoding = TextEncoding.ASCII
     
     def add_font(self, font: RleFont):
         if font.font_family != self.family:
@@ -366,28 +407,30 @@ def __mcu_generate_font(file: PathNode):
             del existing_data_files[font_name]
         
         if SKIP_EXISTING and out_file.exists:
-            _info(f"skipping generation of font file: {out_file.absolute} because it already exists and SKIP_EXISTING is set")
             dat_file = FONTS_OUT_DIR[f"{font_name}.dat"]
         else:
             _log(f"Generating font: {font_name}")
             __mcufont("import_ttf", file.absolute, str(font_size))
         
             dat_file = FONTS_IN_DIR[f"{file.name_without_ext}{font_size}.dat"]
-
-            if not dat_file.exists:
-                error(f"Font data file not found: {dat_file.absolute}")
-                continue
             _log(f"font data file generated: {dat_file.absolute}")
             
             dat_file = dat_file.move_to(FONTS_OUT_DIR[f"{font_name}.dat"], overwrite=True)
             _log(f"font data file moved to: {dat_file.absolute}")
-            
-            size_info = __mcufont("rlefont_size", dat_file.absolute).stdout
-            _info(f"font data file size: {size_info}")
-            font_info = RleFont(font_family, font_size, file, out_file, size_info)
 
-            _log(f"font data file size: {font_info}")
+        if not dat_file.exists:
+            error(f"Font data file not found: {dat_file.absolute}")
+            continue
+        
+        size_info = __mcufont("rlefont_size", dat_file.absolute).stdout
+        _info(f"font data file size: {size_info}")
+        font_info = RleFont(font_family, font_size, file, out_file, size_info)
+
+        _log(f"font data file size: {font_info}")
             
+        if SKIP_EXISTING and out_file.exists:
+            _info(f"skipping generation of font file: {out_file.absolute} because it already exists and SKIP_EXISTING is set")
+        else:
             ranges = []
             for char_range in CHAR_RANGES:
                 if font_info.glyph_count > char_range.stop:
@@ -569,6 +612,7 @@ def mcufont_create_metadata():
         fonts_text = ",\n".join(map(lambda font: f"        &{font.font_name}_font", font_family.fonts))
         fam_src = \
 f"""
+#include "t3/text.h"
 #include "t3/gui/mcu_font.h"
 #include "t3/gui/fonts/font_list.h"
 
@@ -579,6 +623,7 @@ font_family_t {font_family.family}_fonts = {{
     .debug_name = "{font_family.family}",
     .id = FONT_FAMILY_{font_family.family.upper()},
     .font_type = FONT_TYPE_MCUFONT,
+    .encoding = {font_family.encoding.value},
     .font_count = {len(font_family.fonts)},
     .sizes = (font_size_t[{len(font_family.fonts)}]){{ {sizes_text} }},
     .can_scale = mcu_font_family_can_scale,
@@ -673,30 +718,24 @@ font_t {font.font_name}_font = {{
     info(f"{len(font_families)} font families created with {len(RleFont.all_fonts)} total fonts")
     info(f"total bytes: {total_bytes}")
     
-# /* End of automatically generated font definition for proggytiny_12. */
-    
-    # font_t arial16_font = {
-    #     .font_type = FONT_TYPE_GFX_GLYPH,
-    #     .impl = (void *)&mf_rlefont_arial16,
-    #     .can_scale = mcu_font_can_scale,
-    #     .draw_char = mcu_font_draw_char,
-    #     .draw_text = mcu_font_draw_text,
-    #     .measure_text = mcu_font_measure_text,
-    #     .get_height = mcu_font_get_height,
-    #     .get_font_size = mcu_font_get_size,
-    # };
+    if GEN_RESX:
+        info("generating resx files for cmake and other tools")
+        generate_resx_cmake()
+        info("resx files generated")
     
     
 @click.command(cls=GtrpalCommand)
-@click.option("--multithread", default=MULTITHREAD, is_flag=True,  help="if true, create a thread to generate each font")
-@click.option("--delete-old", default=DELETE_DATA_FILES, is_flag=True,  help="if true, delete any previously generated fonts that are no longer in gen list")
+@click.option("--multithread", default=MULTITHREAD, is_flag=True, help="if true, create a thread to generate each font")
+@click.option("--delete-old", default=DELETE_DATA_FILES, is_flag=True, help="if true, delete any previously generated fonts that are no longer in gen list")
 @click.option("--cleanup-data", default=DELETE_DATA_FILES, is_flag=True,  help="if true, delete any generated data files after generating the font")
 @click.option("--skip-existing", default=SKIP_EXISTING, is_flag=True,  help="if true, skip generating fonts that already exist")
 @click.option("--copy-to-src", default=COPY_TO_SRC, is_flag=True,  help="if true, copy the generated font files to the src directory")
 @click.option("--optimize", default=OPTIMIZE, type=int, help="if greater then 0, optimize the font data files this many iterations")
 @click.option("--font-sizes", default=FONT_SIZES, type=int, multiple=True, help="font sizes to generate")
+@click.option("--gen-resx", default=GEN_RESX, is_flag=True, help="if true, generate resx files for cmake and other tools")
 @click.pass_context
-def tyos_gen_fonts(ctx: click.Context, multithread: bool, delete_old, cleanup_data: bool, skip_existing: bool, copy_to_src: bool, optimize: bool, font_sizes: list[int]):
+def tyos_gen_fonts(ctx: click.Context, multithread: bool, delete_old, cleanup_data: bool, 
+                    skip_existing: bool, copy_to_src: bool, optimize: bool, font_sizes: list[int], gen_resx: bool):
     global MULTITHREAD
     MULTITHREAD = multithread
     global DELETE_DATA_FILES
@@ -711,6 +750,8 @@ def tyos_gen_fonts(ctx: click.Context, multithread: bool, delete_old, cleanup_da
     FONT_SIZES = font_sizes
     global DELETE_NON_EXISTING
     DELETE_NON_EXISTING = delete_old
+    global GEN_RESX
+    GEN_RESX = gen_resx
     
     mcufont_generate_fonts()
     mcufont_create_metadata()

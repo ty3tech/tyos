@@ -85,7 +85,7 @@ typedef struct __gui_input_button {
     event_t on_release;
     // args=gui_input_button_event_args_t
     event_t on_click;
-    ticks_t click_timing_threshold_ms;
+    ticks_t click_timing_threshold;
 } gui_input_button_t;
 
 typedef struct {
@@ -100,7 +100,7 @@ typedef struct {
     gui_input_config_t base;
     event_handler_t on_press_handler;
     event_handler_t on_release_handler;
-    time_base_t click_timing_threshold_ms;
+    ticks_t click_timing_threshold;
 #if OS_CAPS(IO_GPIO)
     io_pin_t *input;
 #endif
@@ -123,7 +123,7 @@ typedef struct {
 
 #define GUI_INPUT_BUTTON_CONFIG_DEFAULT \
     .base = GUI_INPUT_CONFIG(), \
-    .click_timing_threshold_ms = 100, \
+    .click_timing_threshold = to_ticks(100, TIME_PREC_MS), \
     .on_press_handler = NULL, \
     .on_release_handler = NULL, \
     __GUI_INPUT_BUTTON_GPIO_CONFIG_DEFAULT, \

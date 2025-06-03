@@ -1,9 +1,9 @@
-#if RESX_FONT_FAMILY_DROIDSANS
-#if RESX_FONT_ID_DROIDSANS_12
+#if RESX_FONT_FAMILY_DROID_SANS
+#if RESX_FONT_ID_DROID_SANS_12
 
 
 
-/* Start of automatically generated font definition for droidsans_12. */
+/* Start of automatically generated font definition for droid_sans_12. */
 
 #ifndef MF_RLEFONT_INTERNALS
 #define MF_RLEFONT_INTERNALS
@@ -14,7 +14,7 @@
 #error The font file is not compatible with this version of mcufont.
 #endif
 
-static const uint8_t mf_rlefont_droidsans_12_dictionary_data[887] PROGMEM = {
+static const uint8_t mf_rlefont_droid_sans_12_dictionary_data[887] PROGMEM = {
     0x02, 0xc6, 0x09, 0xc5, 0x06, 0xce, 0xc4, 0x03, 0xc5, 0xcc, 0x05, 0xc2, 0x80, 0x04, 0xc1, 0x80,
     0x05, 0xc4, 0xce, 0x05, 0x80, 0xc2, 0x04, 0x16, 0x05, 0x04, 0xcc, 0xcd, 0x29, 0x07, 0x15, 0x80,
     0xc1, 0x0b, 0x80, 0xc1, 0xcc, 0xce, 0xdd, 0x14, 0x08, 0xc6, 0xc1, 0xce, 0x0a, 0x08, 0x2b, 0xc3,
@@ -73,7 +73,7 @@ static const uint8_t mf_rlefont_droidsans_12_dictionary_data[887] PROGMEM = {
     0x4f, 0x31, 0x4c, 0x39, 0x31, 0x3c, 0x02,
 };
 
-static const uint16_t mf_rlefont_droidsans_12_dictionary_offsets[197] PROGMEM = {
+static const uint16_t mf_rlefont_droid_sans_12_dictionary_offsets[197] PROGMEM = {
     0x0000, 0x0001, 0x0003, 0x0017, 0x0018, 0x0019, 0x001a, 0x001c,
     0x001d, 0x001e, 0x001f, 0x0024, 0x0027, 0x0028, 0x002a, 0x002c,
     0x002d, 0x002e, 0x002f, 0x0031, 0x0033, 0x0034, 0x0035, 0x0037,
@@ -101,7 +101,7 @@ static const uint16_t mf_rlefont_droidsans_12_dictionary_offsets[197] PROGMEM = 
     0x0360, 0x036c, 0x036e, 0x0370, 0x0377,
 };
 
-static const uint8_t mf_rlefont_droidsans_12_glyph_data_0[1910] PROGMEM = {
+static const uint8_t mf_rlefont_droid_sans_12_glyph_data_0[1910] PROGMEM = {
     0x03, 0x00, 0x10, 0x03, 0x1f, 0xfe, 0x04, 0x30, 0xb7, 0x67, 0x93, 0x8c, 0x56, 0x0c, 0x3e, 0x7d,
     0x85, 0xaa, 0x10, 0x05, 0x1f, 0x2a, 0x55, 0x93, 0x57, 0x0e, 0x93, 0x7d, 0x00, 0x0c, 0x10, 0x08,
     0x29, 0x8f, 0x61, 0x04, 0x25, 0x7a, 0x80, 0x31, 0x4b, 0x74, 0x5f, 0x5e, 0x20, 0x80, 0x03, 0x0a,
@@ -224,7 +224,7 @@ static const uint8_t mf_rlefont_droidsans_12_glyph_data_0[1910] PROGMEM = {
     0x51, 0x02, 0x59, 0x0d, 0x09, 0x10,
 };
 
-static const uint16_t mf_rlefont_droidsans_12_glyph_offsets_0[95] PROGMEM = {
+static const uint16_t mf_rlefont_droid_sans_12_glyph_offsets_0[95] PROGMEM = {
     0x0000, 0x0003, 0x0013, 0x001f, 0x0048, 0x006c, 0x009f, 0x00cd,
     0x00d5, 0x00ec, 0x0104, 0x011a, 0x0120, 0x0127, 0x012e, 0x0134,
     0x0148, 0x016b, 0x017a, 0x0198, 0x01bb, 0x01da, 0x01f9, 0x021b,
@@ -239,7 +239,7 @@ static const uint16_t mf_rlefont_droidsans_12_glyph_offsets_0[95] PROGMEM = {
     0x06ff, 0x0715, 0x071b, 0x0731, 0x0748, 0x0752, 0x0769,
 };
 
-static const uint8_t mf_rlefont_droidsans_12_glyph_data_1[1525] PROGMEM = {
+static const uint8_t mf_rlefont_droid_sans_12_glyph_data_1[1525] PROGMEM = {
     0x03, 0x00, 0x10, 0x03, 0xcb, 0xaa, 0x2c, 0x7d, 0x46, 0x0c, 0x30, 0x8c, 0x56, 0x67, 0x27, 0x64,
     0x30, 0x64, 0x10, 0x07, 0x29, 0x7d, 0xd6, 0x59, 0x8b, 0x49, 0x61, 0x94, 0x8a, 0x28, 0x5e, 0x30,
     0x35, 0x30, 0x5e, 0x37, 0x0b, 0x00, 0x8a, 0x28, 0x59, 0x8b, 0xd9, 0x7c, 0x10, 0x07, 0x29, 0x09,
@@ -338,7 +338,7 @@ static const uint8_t mf_rlefont_droidsans_12_glyph_data_1[1525] PROGMEM = {
     0x21, 0xc5, 0x7d, 0x44, 0x10,
 };
 
-static const uint16_t mf_rlefont_droidsans_12_glyph_offsets_1[96] PROGMEM = {
+static const uint16_t mf_rlefont_droid_sans_12_glyph_offsets_1[96] PROGMEM = {
     0x0000, 0x0003, 0x0013, 0x002d, 0x004b, 0x0067, 0x008a, 0x0095,
     0x00b9, 0x00bc, 0x00df, 0x00ec, 0x00ff, 0x010c, 0x0113, 0x0139,
     0x013f, 0x014f, 0x0157, 0x0166, 0x0176, 0x017c, 0x0191, 0x01b9,
@@ -353,15 +353,15 @@ static const uint16_t mf_rlefont_droidsans_12_glyph_offsets_1[96] PROGMEM = {
     0x0595, 0x05b4, 0x05be, 0x05c7, 0x05d3, 0x05d9, 0x05e4, 0x05eb,
 };
 
-static const struct mf_rlefont_char_range_s mf_rlefont_droidsans_12_char_ranges[] = {
-    {32, 95, mf_rlefont_droidsans_12_glyph_offsets_0, mf_rlefont_droidsans_12_glyph_data_0},
-    {160, 96, mf_rlefont_droidsans_12_glyph_offsets_1, mf_rlefont_droidsans_12_glyph_data_1},
+static const struct mf_rlefont_char_range_s mf_rlefont_droid_sans_12_char_ranges[] = {
+    {32, 95, mf_rlefont_droid_sans_12_glyph_offsets_0, mf_rlefont_droid_sans_12_glyph_data_0},
+    {160, 96, mf_rlefont_droid_sans_12_glyph_offsets_1, mf_rlefont_droid_sans_12_glyph_data_1},
 };
 
-const struct mf_rlefont_s mf_rlefont_droidsans_12 = {
+const struct mf_rlefont_s mf_rlefont_droid_sans_12 = {
     {
     "Droid Sans Regular 12",
-    "droidsans_12",
+    "droid_sans_12",
     13, /* width */
     15, /* height */
     2, /* min x advance */
@@ -375,26 +375,26 @@ const struct mf_rlefont_s mf_rlefont_droidsans_12 = {
     &mf_rlefont_render_character,
     },
     4, /* version */
-    mf_rlefont_droidsans_12_dictionary_data,
-    mf_rlefont_droidsans_12_dictionary_offsets,
+    mf_rlefont_droid_sans_12_dictionary_data,
+    mf_rlefont_droid_sans_12_dictionary_offsets,
     128, /* rle dict count */
     196, /* total dict count */
     2, /* char range count */
-    mf_rlefont_droidsans_12_char_ranges,
+    mf_rlefont_droid_sans_12_char_ranges,
 };
 
 #ifdef MF_INCLUDED_FONTS
 /* List entry for searching fonts by name. */
-static const struct mf_font_list_s mf_rlefont_droidsans_12_listentry = {
+static const struct mf_font_list_s mf_rlefont_droid_sans_12_listentry = {
     MF_INCLUDED_FONTS,
-    (struct mf_font_s*)&mf_rlefont_droidsans_12
+    (struct mf_font_s*)&mf_rlefont_droid_sans_12
 };
 #undef MF_INCLUDED_FONTS
-#define MF_INCLUDED_FONTS (&mf_rlefont_droidsans_12_listentry)
+#define MF_INCLUDED_FONTS (&mf_rlefont_droid_sans_12_listentry)
 #endif
 
 
-/* End of automatically generated font definition for droidsans_12. */
+/* End of automatically generated font definition for droid_sans_12. */
 
 
 #include "t3/gui/mcu_font.h"
@@ -402,12 +402,12 @@ static const struct mf_font_list_s mf_rlefont_droidsans_12_listentry = {
 #include "t3/gui/fonts/font_id.h"
 #include "t3/gui/fonts/font_list.h"
 
-font_t droidsans_12_font = { 
-    .debug_name = "droidsans_12",
+font_t droid_sans_12_font = { 
+    .debug_name = "droid_sans_12",
     .font_type = FONT_TYPE_MCUFONT,
-    .font_family = &droidsans_fonts,
-    .id = FONT_ID_DROIDSANS_12,
-    .impl = (void *)&mf_rlefont_droidsans_12,
+    .font_family = &droid_sans_fonts,
+    .id = FONT_ID_DROID_SANS_12,
+    .impl = (void *)&mf_rlefont_droid_sans_12,
     .can_scale = mcu_font_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,

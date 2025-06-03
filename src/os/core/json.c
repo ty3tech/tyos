@@ -614,7 +614,7 @@ static bool parse_string(json_t *json, const char **sp, char **out) {
 				case 'u':
 				{
 					uint16_t uc, lc;
-					uchar_t unicode;
+					char32_t unicode;
 					
 					if (!parse_hex16(&s, &uc))
 						goto failed;

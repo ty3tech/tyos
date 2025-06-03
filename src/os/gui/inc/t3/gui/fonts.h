@@ -2,6 +2,7 @@
 
 
 #include "t3/core.h"
+#include "t3/text.h"
 #include "t3/core/events.h"
 #include "t3/math2d.h"
 #include "t3/gui/color.h"
@@ -61,6 +62,7 @@ typedef const struct __font_family {
     font_size_t (*get_font_size)(font_t *font, dim_t height);
     len_t font_count;
     bool fixed_size;
+    text_encoding_t encoding;
     font_size_t *sizes;
     font_t **fonts;
 } font_family_t;
@@ -76,6 +78,8 @@ typedef const struct __font {
         uint8_t c, color_t color, color_t *bg_color, font_size_t font_size);
     code_t (*draw_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size);
+    // code_t (*draw_text16)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    //     const char16_t *text, canvas_text_params_t *params);
     size2_t (*measure_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size, len_t str_len);
     dim_t (*get_height)(font_t *font, font_size_t font_size);

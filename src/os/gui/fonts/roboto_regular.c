@@ -1,4 +1,5 @@
 
+#include "t3/text.h"
 #include "t3/gui/mcu_font.h"
 #include "t3/gui/fonts/font_list.h"
 
@@ -9,6 +10,7 @@ font_family_t roboto_regular_fonts = {
     .debug_name = "roboto_regular",
     .id = FONT_FAMILY_ROBOTO_REGULAR,
     .font_type = FONT_TYPE_MCUFONT,
+    .encoding = TEXT_ENCODING_ASCII,
     .font_count = 6,
     .sizes = (font_size_t[6]){ 12, 16, 20, 24, 32, 64 },
     .can_scale = mcu_font_family_can_scale,
