@@ -8,7 +8,7 @@
 
 #define GUI_WARN_ON_INVALID_STATE 1
 
-static gui_color_theme_t *default_color_theme = NULL;
+static gui_theme_t *default_color_theme = NULL;
 
 
 void gui_interface_init(gui_interface_t *self, gui_mode_t mode) {
@@ -109,16 +109,18 @@ code_t gui_engine_update(gui_engine_t *self) {
         try_fail(gui_input_mgr_update(self->input_mgr));
     }
 
-    if (self->user_callbacks.on_update_input != NULL) {
+    code_t handler_result = CODE_UNHANDLED;
+    if (self->scene != NULL && self->scene->on_scene_handle_input != NULL) {
+        // scene specific input handler has a chance to handle input and cancel the default input handling
+        handler_result = self->scene->on_scene_handle_input(self->scene, self->input_mgr);
+    }
+
+    if (self->user_callbacks.on_update_input != NULL && handler_result == CODE_UNHANDLED) {
         if (self->input_mgr == NULL) {
             warn("gui_engine_update: on_update_input is set but input_mgr is NULL");
         } else {
             try_fail(self->user_callbacks.on_update_input(self, self->input_mgr));
         }
-    }
-
-    if (self->scene != NULL && self->scene->on_scene_handle_input != NULL) {
-        try_fail(self->scene->on_scene_handle_input(self->scene, self->input_mgr));
     }
 
     if (self->scene != NULL && self->scene->on_scene_update != NULL) {
@@ -225,12 +227,13 @@ code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config)
     self->on_scene_update = config->on_scene_update;
     self->on_scene_draw = config->on_scene_draw;
     self->on_scene_dispose = config->on_scene_dispose;
+    self->on_scene_handle_input = config->on_scene_handle_input;
     self->bounds = BOUNDS2(0, 0, 0, 0, ANCHOR_TOP_LEFT);
 
     if (self->theme == NULL) {
         if (default_color_theme == NULL) {
-            default_color_theme = mem->alloc(sizeof(gui_color_theme_t));
-            *default_color_theme = GUI_COLOR_THEME_DEFAULT();
+            default_color_theme = mem->alloc(sizeof(gui_theme_t));
+            *default_color_theme = GUI_THEME_DEFAULT();
         }
         self->theme = default_color_theme;
     }

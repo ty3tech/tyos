@@ -22,7 +22,7 @@ int vector1_range_format(vector1_t value, vector1_t min, vector1_t max, range_fo
         case RANGE_FORMAT_DECIMAL:
             return snprintf(buf, buf_len, "%*.*f", prec_len, prec_len, value);
         case RANGE_FORMAT_DECIMAL_PCT:
-            return snprintf(buf, buf_len, "%4.4f%%", prec_len, prec_len - 1, pct * 100);
+            return snprintf(buf, buf_len, "%4.2f%%", prec_len, prec_len - 1, pct * 100);
         default:
             return 0;
     }

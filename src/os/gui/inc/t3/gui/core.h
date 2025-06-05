@@ -43,7 +43,7 @@ typedef struct {
 typedef struct __gui_scene {
     impl_t impl;
     char *name;
-    gui_color_theme_t *theme;
+    gui_theme_t *theme;
     gui_engine_t *engine;
     gui_impl_t gui_type;
     bounds2_t bounds;
@@ -57,7 +57,7 @@ typedef struct __gui_scene {
 
 typedef struct {
     gui_impl_t gui_type;
-    gui_color_theme_t *theme;
+    gui_theme_t *theme;
     gui_scene_handler_t on_scene_enter;
     gui_scene_handler_t on_scene_exit;
     gui_scene_handler_t on_scene_draw;

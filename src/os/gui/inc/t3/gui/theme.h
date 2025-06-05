@@ -23,7 +23,7 @@ typedef enum {
 #endif
 
 
-typedef struct __gui_color_theme gui_color_theme_t;
+typedef struct __gui_theme gui_theme_t;
 
 
 typedef struct {
@@ -75,24 +75,22 @@ typedef struct {
 #define GUI_TEXT_THEME(_name, ...) CONFIG(gui_text_theme_t, GUI_TEXT_THEME_##_name OPT_VARGS(__VA_ARGS__))
 
 //======== GUI_THEME ========//
-typedef struct __gui_color_theme {
+typedef struct __gui_theme {
     struct {
         color_t bg_color;
         gui_border_theme_t border;
         gui_text_theme_t text;
     } root;
-    slider_color_theme_t sliders;
-} gui_color_theme_t;
+} gui_theme_t;
 
-#define GUI_COLOR_THEME_DARK \
+#define GUI_THEME_DARK \
     .root = { \
         .bg_color = GRAYSCALE(20), \
         .border = GUI_BORDER_THEME(DARK), \
         .text = GUI_TEXT_THEME(DARK) \
-    }, \
-    .sliders = SLIDER_COLOR_THEME(DARK)
-#define GUI_COLOR_THEME(_name, ...) CONFIG(gui_color_theme_t, GUI_COLOR_THEME_##_name OPT_VARGS(__VA_ARGS__))
-#define GUI_COLOR_THEME_DEFAULT(...) GUI_COLOR_THEME(DARK OPT_VARGS(__VA_ARGS__))
+    }
+#define GUI_THEME(_name, ...) CONFIG(gui_theme_t, GUI_THEME_##_name OPT_VARGS(__VA_ARGS__))
+#define GUI_THEME_DEFAULT(...) GUI_THEME(DARK OPT_VARGS(__VA_ARGS__))
 
 
 

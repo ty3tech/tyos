@@ -29,7 +29,7 @@ static code_t __load_menu_item(menu_t *self, menu_item_t *menu_item) {
         }
     } else {
         self->state.active_menu = NULL;
-        if (menu_item->child_count > 0) {
+        if (self->root_items.count > 0) {
             if (self->state.selected_index >= 0 && self->state.selected_index < self->root_items.count) {
                 self->state.selected_menu = arraylist_get(&self->root_items, self->state.selected_index);
             } else {
@@ -114,6 +114,7 @@ void menu_init(menu_t *self, menu_config_t *config) {
     event_init(&self->on_navigate);
     event_init(&self->on_select_menu_item);
     event_init(&self->on_show_request);
+    event_init(&self->on_hide_request);
 
     if (config->on_load_menu_item != NULL) {
         event_subscribe(&self->on_load_menu_item, config->on_load_menu_item, self);
@@ -127,11 +128,15 @@ void menu_init(menu_t *self, menu_config_t *config) {
     if (config->on_show_request != NULL) {
         event_subscribe(&self->on_show_request, config->on_show_request, self);
     }
+    if (config->on_hide_request != NULL) {
+        event_subscribe(&self->on_hide_request, config->on_hide_request, self);
+    }
 #else
     self->on_load_menu_item = config->on_load_menu_item;
     self->on_navigate = config->on_navigate;
     self->on_select_menu_item = config->on_select_menu_item;
     self->on_show_request = config->on_show_request;
+    self->on_hide_request = config->on_hide_request;
 #endif
 
     arraylist_config_t arr_cfg = ARRAYLIST_CONFIG();
@@ -159,6 +164,25 @@ void menu_init(menu_t *self, menu_config_t *config) {
     }
     
     menu_state_init(&self->state, self);
+}
+
+code_t menu_show(menu_t *self) {
+    if (!self->state.is_menu_active) {
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_show_request, self, NULL);
+#else
+        if (self->on_show_request != NULL) {
+            self->on_show_request(self);
+        }
+#endif
+        return CODE_SUCCESS;
+    } else {
+        return CODE_NO_CHANGE;
+    }
+}
+
+code_t menu_hide(menu_t *self) {
+
 }
 
 menu_item_t *menu_nav_back(menu_t *self) {
@@ -195,13 +219,7 @@ void *menu_navigate(menu_t *self, int8_t dir) {
             }
         }
     } else {
-#if OS_CAPS(CORE_EVENTS)
-        event_emit(&self->on_show_request, self, &dir);
-#else
-        if (self->on_show_request != NULL) {
-            self->on_show_request(self, dir);
-        }
-#endif
+        menu_show(self);
     }
 
     return NULL;
@@ -350,13 +368,13 @@ code_t menu_item_activate(menu_item_t *self) {
     }
 }
 
-code_t menu_item_is_active(menu_item_t *self) {
+bool menu_item_is_active(menu_item_t *self) {
     return self->menu != NULL && self->menu->state.active_menu == self;
 }
 
 // if the menu item it is selected, it is not active but is highlighted/hovered/etc. and
 // will be activated when the user presses the select button
-code_t menu_item_is_selected(menu_item_t *self) {
+bool menu_item_is_selected(menu_item_t *self) {
     if (self->parent == NULL) {
         // if the parent is NULL, it is a root item
         return self->menu != NULL && self->menu->state.selected_index == self->index && 

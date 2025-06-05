@@ -46,7 +46,7 @@ typedef struct __nuklear_scene {
 } nuklear_scene_t;
 
 typedef struct {
-    gui_color_theme_t *theme;
+    gui_theme_t *theme;
     nuklear_scene_fn draw_handler;
     nuklear_scene_fn update_handler;
     nuklear_scene_fn scene_enter_handler;

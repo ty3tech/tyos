@@ -60,6 +60,7 @@ typedef struct __menu {
     event_t on_load_menu_item;
     event_t on_select_menu_item;
     event_t on_show_request;
+    event_t on_hide_request;
 #else
     menu_action_t on_load_menu_item;
     bool(*on_select_menu_item)(menu_t *self, int selected_index);
@@ -78,11 +79,13 @@ typedef struct {
     event_handler_t on_select_menu_item;
     event_handler_t on_navigate;
     event_handler_t on_show_request;
+    event_handler_t on_hide_request;
 #else
     bool(*on_select_menu_item)(menu_t *self, int selected_index);
     bool(*on_navigate)(menu_t *self, int delta);
     menu_action_t on_load_menu_item;
     menu_action_t on_show_request;
+    menu_action_t on_hide_request;
 #endif
 } menu_config_t;
 #define MENU_CONFIG_DEFAULT \
@@ -92,7 +95,8 @@ typedef struct {
     .on_load_menu_item = NULL, \
     .on_select_menu_item = NULL, \
     .on_navigate = NULL, \
-    .on_show_request = NULL
+    .on_show_request = NULL, \
+    .on_hide_request = NULL
 #define MENU_CONFIG(...) CONFIG(menu_config_t, MENU_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 // typedef struct {
@@ -104,6 +108,8 @@ typedef struct {
 void menu_init(menu_t *self, menu_config_t *config);
 menu_item_t *menu_nav_back(menu_t *self);
 void *menu_navigate(menu_t *self, int8_t dir);
+code_t menu_show(menu_t *self);
+code_t menu_hide(menu_t *self);
 
 void menu_state_init(menu_state_t *self, menu_t *menu);
 
@@ -118,7 +124,7 @@ code_t menu_item_remove_child(menu_item_t *self, menu_item_t *child);
 code_t menu_item_activate(menu_item_t *self);
 // is this the active parent menu item? if so, the current list of menu items will be
 // the children of this menu item
-code_t menu_item_is_active(menu_item_t *self);
+bool menu_item_is_active(menu_item_t *self);
 // if the menu item it is selected, it is not active but is highlighted/hovered/etc. and
 // will be activated when the user presses the select button
-code_t menu_item_is_selected(menu_item_t *self);
+bool menu_item_is_selected(menu_item_t *self);

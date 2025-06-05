@@ -49,6 +49,7 @@ typedef enum {
     DATATYPE_NULL,
 
     DATATYPE_BOOL,
+    DATATYPE_OPT,
     DATATYPE_TRUE,
     DATATYPE_FALSE,
 
@@ -301,6 +302,7 @@ typedef enum {
     CODE_INVALID_ID,
     CODE_INVALID_OPTION,
     CODE_INVALID_ARGS,
+    CODE_INVALID_VALUE,
     CODE_COLLECTION_EMPTY,
     CODE_TIMEOUT,
     CODE_IO_ERROR,
@@ -543,11 +545,41 @@ typedef int(*equality_comparer_t)(void *a, void *b);
 #define __ADD_FIELD10(_type) __ADD_FIELD9(_type) _type j;
 #define __ADD_FIELDS(_len, _type) __ADD_FIELD##_len(_type)
 
+
+// a boolean-like option type that can be true, false, or null.
+// bit0 - VAL: true/false value
+// bit1 - NUL: if 1, the option is null and value bit should be ignored. if 0, the value bit is valid.
+// bit2 - DEF: an optional default value bit which can be used when the option is not set.
+// bit3 - REQ: indicates if the option should be considered "required", 1 for required, 0 for optional.
+typedef enum {
+    OPT_NULL =                  0b0010, // null option
+    OPT_FALSE =                 0b0000, // false option
+    OPT_TRUE =                  0b0001, // true option
+    OPT_NULL_DEF_FALSE =        0b0010,
+    OPT_NULL_DEF_TRUE =         0b0111,
+    OPT_NULL_REQ =              0b1010,
+    OPT_NULL_REQ_DEF_FALSE =    0b1010,
+    OPT_NULL_REQ_DEF_TRUE =     0b1111,
+    OPT_REQ =                   0b1000,
+    OPT_REQ_DEF_FALSE =         0b1000,
+    OPT_REQ_DEF_TRUE =          0b1100,
+} opt_value_t;
+
+typedef enum {
+    OPT_MASK_VALUE =        0b0001, // mask for the value bit
+    OPT_MASK_NULL =         0b0010, // mask for the default value bit
+    OPT_MASK_DEF =          0b0100, // mask for the default value bit
+    OPT_MASK_REQ =          0b1000, // mask for the required bit
+} opt_mask_t;
+
+typedef uint8_t opt_t;
+
 // TODO: eliminate the tuple_value structs below and just use the primitive structs
 typedef union {
     void *ptr;
     char_t *str;
     bool bit;
+    opt_t opt;
     uint8_t u8;
     int8_t i8;
     int16_t i16;
@@ -559,6 +591,11 @@ typedef union {
     float f32;
     double f64;
 } primitive_value_t;
+
+typedef struct {
+    primitive_value_t min;
+    primitive_value_t max;
+} primitive_range_t;
 
 typedef union {
     datatype_t datatype;

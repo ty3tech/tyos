@@ -152,7 +152,7 @@ typedef struct __gui_element {
     void (*calc_layout_size)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*calc_layout_pos)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*on_scene_changed)(struct __gui_element *self, gui_scene_elements_t *scene);
-    void (*apply_theme)(struct __gui_element *self, gui_color_theme_t *theme);
+    void (*apply_theme)(struct __gui_element *self, gui_theme_t *theme);
     void (*dispose)(struct __gui_element *self);
 } gui_element_t;
 
@@ -173,7 +173,7 @@ typedef struct {
     void (*calc_layout_size)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*calc_layout_pos)(struct __gui_element *self, struct __gui_element *prev_sibling, struct __gui_element *next_sibling);
     void (*on_scene_changed)(struct __gui_element *self, gui_scene_elements_t *scene);
-    void (*apply_theme)(struct __gui_element *self, gui_color_theme_t *theme);
+    void (*apply_theme)(struct __gui_element *self, gui_theme_t *theme);
     void (*dispose)(struct __gui_element *self);
 } gui_params_t;
 
@@ -311,55 +311,55 @@ typedef struct {
 
 //======== GUI_SLIDER ========//
 
-typedef struct {
-    gui_element_t *elem;
-    gui_element_t base;
-    // gui_container_t base;
-    // gui_shape_t knob;
-    // gui_shape_t track;
-    // gui_shape_t fill;
-    gui_label_t label;
-    slider_color_theme_t *theme;
-    float value;
-    prop_t *value_prop;
-    vector2_t range;
-    vector2_t step;
-    bool is_vertical;
-    bool is_inverted;
-    char *label_text;
-    range_format_style_t value_format;
-} gui_slider_t;
+// typedef struct {
+//     gui_element_t *elem;
+//     gui_element_t base;
+//     // gui_container_t base;
+//     // gui_shape_t knob;
+//     // gui_shape_t track;
+//     // gui_shape_t fill;
+//     gui_label_t label;
+//     slider_color_theme_t *theme;
+//     float value;
+//     prop_t *value_prop;
+//     vector2_t range;
+//     vector2_t step;
+//     bool is_vertical;
+//     bool is_inverted;
+//     char *label_text;
+//     range_format_style_t value_format;
+// } gui_slider_t;
 
-typedef struct {
-    gui_params_t base;
-    // shape_params_t knob;
-    // shape_params_t track;
-    // shape_params_t fill;
-    label_params_t label;
-    slider_color_theme_t *theme;
-    float value;
-    prop_t *value_prop;
-    vector2_t range;
-    vector2_t step;
-    bool is_vertical;
-    bool is_inverted;
-    char *label_text;
-    range_format_style_t value_format;
-} slider_params_t;
+// typedef struct {
+//     gui_params_t base;
+//     // shape_params_t knob;
+//     // shape_params_t track;
+//     // shape_params_t fill;
+//     label_params_t label;
+//     slider_color_theme_t *theme;
+//     float value;
+//     prop_t *value_prop;
+//     vector2_t range;
+//     vector2_t step;
+//     bool is_vertical;
+//     bool is_inverted;
+//     char *label_text;
+//     range_format_style_t value_format;
+// } slider_params_t;
 
-#define SLIDER_PARAMS_DEFAULT \
-    .base = GUI_PARAMS(), \
-    .theme = NULL, \
-    .label = LABEL_PARAMS(), \
-    .theme = NULL, \
-    .value = 0, \
-    .value_prop = NULL, \
-    .range = { 0, 1 }, \
-    .step = { 0.01, 0.01 }, \
-    .is_vertical = false, \
-    .label_text = NULL, \
-    .value_format = RANGE_FORMAT_DECIMAL
-#define SLIDER_PARAMS(...) CONFIG(slider_params_t, SLIDER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
+// #define SLIDER_PARAMS_DEFAULT \
+//     .base = GUI_PARAMS(), \
+//     .theme = NULL, \
+//     .label = LABEL_PARAMS(), \
+//     .theme = NULL, \
+//     .value = 0, \
+//     .value_prop = NULL, \
+//     .range = { 0, 1 }, \
+//     .step = { 0.01, 0.01 }, \
+//     .is_vertical = false, \
+//     .label_text = NULL, \
+//     .value_format = RANGE_FORMAT_DECIMAL
+// #define SLIDER_PARAMS(...) CONFIG(slider_params_t, SLIDER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
 
@@ -387,7 +387,7 @@ typedef struct __gui_scene_elements {
 
 
 // code_t gui_scene_retained_init(gui_scene_elements_t *self, gui_interface_retained_t *iface, 
-//     char *name, gui_color_theme_t *theme, gui_scene_handler_t on_scene_enter,
+//     char *name, gui_theme_t *theme, gui_scene_handler_t on_scene_enter,
 //     gui_scene_handler_t on_scene_exit, gui_scene_handler_t on_scene_update, gui_scene_handler_t on_scene_draw,
 //     gui_scene_handler_t on_scene_dispose);
 
@@ -407,9 +407,9 @@ void gui_shape_init(gui_shape_t *self, shape_params_t *params);
 void gui_container_init(gui_container_t *self, container_params_t *params);
 void gui_container_add_child(gui_container_t *self, gui_element_t *child);
 
-code_t gui_slider_init(gui_slider_t *slider, slider_params_t *config);
+// code_t gui_slider_init(gui_slider_t *slider, slider_params_t *config);
 
-void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_color_theme_t *theme);
+void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t *theme);
 void gui_scene_add_element(gui_scene_elements_t *self, gui_element_t *elem);
 // void gui_scene_update(gui_scene_t *self);
 // void gui_scene_draw(gui_scene_t *self);

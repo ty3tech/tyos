@@ -471,9 +471,11 @@ code_t gui_input_scroller_init_from_rot(gui_input_scroller_t *self, rot_ctrl_t *
 
     if (config->rot_vertical != NULL && config->rot_vertical != rot_vertical) {
         return error(CODE_INVALID_ARGS, "gui_input_scroll_init_from_rot: config->rot is not NULL and not the same as rot");
-    } else if (config->rot_horizontal != NULL && config->rot_horizontal != rot_horizontal) {
+    }
+    if (config->rot_horizontal != NULL && config->rot_horizontal != rot_horizontal) {
         return error(CODE_INVALID_ARGS, "gui_input_scroll_init_from_rot: config->rot is not NULL and not the same as rot");
-    } else if (config->btn_up != NULL || config->btn_down != NULL) {
+    }
+    if (config->btn_up != NULL || config->btn_down != NULL) {
         return error(CODE_INVALID_ARGS, "gui_input_scroll_init_from_rot: config->btn_up or config->btn_down is not NULL");
     }
     
@@ -483,11 +485,12 @@ code_t gui_input_scroller_init_from_rot(gui_input_scroller_t *self, rot_ctrl_t *
     config->base.input_type = GUI_INPUT_TYPE_SCROLLER;
 
     if (config->rot_vertical != NULL) {
-        config->base.events = GUI_INPUT_EVENT_VERTICAL_SCROLL;
+        config->base.events |= GUI_INPUT_EVENT_VERTICAL_SCROLL;
         directions |= GUI_INPUT_SCROLL_UP | GUI_INPUT_SCROLL_DOWN;
         event_subscribe(&config->rot_vertical->on_rotate, __gui_input_scroller_rot_vertical_handler, self);
-    } else if (config->rot_horizontal != NULL) {
-        config->base.events = GUI_INPUT_EVENT_HORIZONTAL_SCROLL;
+    }
+    if (config->rot_horizontal != NULL) {
+        config->base.events |= GUI_INPUT_EVENT_HORIZONTAL_SCROLL;
         directions |= GUI_INPUT_SCROLL_LEFT | GUI_INPUT_SCROLL_RIGHT;
         event_subscribe(&config->rot_horizontal->on_rotate, __gui_input_scroller_rot_horizontal_handler, self);
     }

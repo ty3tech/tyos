@@ -27,7 +27,7 @@ typedef struct {
     module_t base;
     display_t display;
     gui_engine_t gui;
-    gui_color_theme_t theme;
+    gui_theme_t theme;
 #if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
     nuklear_interface_t nuke;
 #elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED

@@ -152,7 +152,7 @@ static void __gui_element_on_scene_changed(gui_element_t *self, gui_scene_elemen
     }
 }
 
-static void __gui_element_apply_theme(gui_element_t *elem, gui_color_theme_t *theme) {
+static void __gui_element_apply_theme(gui_element_t *elem, gui_theme_t *theme) {
     elem->is_valid = false;
 }
 
@@ -564,7 +564,7 @@ static void __gui_container_on_scene_changed(gui_element_t *elem, gui_scene_elem
     }
 }
 
-static void __gui_container_apply_theme(gui_element_t *elem, gui_color_theme_t *theme) {
+static void __gui_container_apply_theme(gui_element_t *elem, gui_theme_t *theme) {
     __gui_element_apply_theme(elem, theme);
     
     gui_container_t *self = (gui_container_t *)elem->impl;
@@ -1000,7 +1000,7 @@ void gui_interface_elements_init(gui_interface_elements_t *self) {
     self->base.impl = self;
 }
 
-void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_color_theme_t *theme) {
+void gui_scene_elements_init(gui_scene_elements_t *self, char *name, gui_theme_t *theme) {
     gui_scene_config_t base_config = GUI_SCENE_CONFIG();
     base_config.gui_type = GUI_IMPL_ELEMENTS;
     base_config.theme = theme;

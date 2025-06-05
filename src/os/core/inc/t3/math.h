@@ -92,9 +92,17 @@ int diff32(int a, int b);
 bool in_rangef_abs(float a, float b, float range_down, float range_up);
 bool in_rangef_rel(float a, float b, float range_down, float range_up);
 
+int64_t clamp64(int64_t n, int64_t min, int64_t max);
 int32_t clamp32(int32_t n, int32_t min, int32_t max);
+int16_t clamp16(int16_t n, int16_t min, int16_t max);
+int8_t clamp8(int8_t n, int8_t min, int8_t max);
+uint64_t clampu64(uint64_t n, uint64_t min, uint64_t max);
 uint32_t clampu32(uint32_t n, uint32_t min, uint32_t max);
+uint16_t clampu16(uint16_t n, uint16_t min, uint16_t max);
+uint8_t clampu8(uint8_t n, uint8_t min, uint8_t max);
 float clampf(float n, float min, float max);
+double clampd(double n, double min, double max);
+
 // float log7f(float in);
 int wrapi(int n, int min, int max);
 
