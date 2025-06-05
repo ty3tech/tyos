@@ -1,7 +1,6 @@
 #pragma once
 
 #include "t3_common.h"
-#include "t3/math.h"
 #include "t3/hal/core.h"
 
 
@@ -55,7 +54,4 @@ bool opt_set_null(opt_t *opt, bool is_null);
 bool opt_set_default(opt_t *opt, bool def_value);
 bool opt_set_required(opt_t *opt, bool required);
 
-
-code_t primitive_value_change(primitive_value_t *self, primitive_value_t *change_amt, datatype_t datatype, primitive_change_op_t op);
-code_t primitive_value_set(primitive_value_t *self, primitive_value_t *new_value, datatype_t datatype);
-code_t primitive_value_clamp(primitive_value_t *self, primitive_range_t *range, datatype_t datatype);
+len_t primitive_value_print(primitive_value_t *value, datatype_t datatype, char *buf, size_t buf_len);

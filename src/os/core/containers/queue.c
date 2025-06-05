@@ -1,4 +1,5 @@
 #include "t3/core.h"
+#include "t3/math.h"
 #include "t3/containers/queue.h"
 
 

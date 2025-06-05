@@ -132,6 +132,16 @@ extern algf_t algf_lin;
 extern algf_t algf_pass;
 
 
+
+code_t primitive_value_change(primitive_value_t *self, primitive_value_t *change_amt, datatype_t datatype, primitive_change_op_t op);
+code_t primitive_value_set(primitive_value_t *self, primitive_value_t *new_value, datatype_t datatype);
+code_t primitive_value_clamp(primitive_value_t *self, primitive_range_t *range, datatype_t datatype);
+float primitive_value_lerp(primitive_value_t *start, primitive_value_t *end, primitive_value_t *value, datatype_t datatype);
+float primitive_value_range_format(primitive_value_t *value, primitive_range_t *range, 
+    datatype_t datatype, range_format_style_t style, char *buf, size_t buf_len);
+
+
+
 #else
 
 #define clampu32(n, min, max) ((n) < (min) ? (min) : ((n) > (max) ? (max) : (n)))

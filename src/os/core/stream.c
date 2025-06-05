@@ -1,3 +1,4 @@
+#include "t3/math.h"
 #include "t3/core/stream.h"
 #include "t3/core/events.h"
 #include "t3/core/bin.h"

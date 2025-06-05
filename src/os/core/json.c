@@ -22,6 +22,7 @@
 */
 
 #include "t3/json.h"
+#include "t3/math.h"
 
 
 #define JSON_NULL_TOKEN "null"
