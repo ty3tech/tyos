@@ -1,17 +1,17 @@
 #include "t3/gui/tyui/toggle.h"
 
 
-code_t gui_toggle_draw(canvas_t *canvas, dim_t x, dim_t y, opt_t value, gui_toggle_params_t *params) {
+code_t tyui_toggle_draw(canvas_t *canvas, dim_t x, dim_t y, opt_t value, tyui_toggle_params_t *params) {
     if (params == NULL) {
-        params = &GUI_TOGGLE_PARAMS();
+        params = &TYUI_TOGGLE_PARAMS();
     }
     
     if (params->theme == NULL) {
-        params->theme = &GUI_TOGGLE_THEME_DEFAULT();
+        params->theme = &TYUI_TOGGLE_THEME_DEFAULT();
     }
 
     if (!params->is_three_state && opt_is_null(&value)) {
-        return error(CODE_INVALID_VALUE, "gui_toggle_draw: value cannot be null for a two-state toggle");
+        return error(CODE_INVALID_VALUE, "tyui_toggle_draw: value cannot be null for a two-state toggle");
     }
 
     color_t color = params->theme->border.color;
@@ -31,8 +31,8 @@ code_t gui_toggle_draw(canvas_t *canvas, dim_t x, dim_t y, opt_t value, gui_togg
             color = params->theme->null_color;
         }
 
-        canvas_fill_circle(canvas, x + params->theme->outer_size / 2,
-            y + params->theme->outer_size / 2, 
+        canvas_fill_circle(canvas, x + ((params->theme->outer_size - params->theme->inner_size) / 4) - (params->theme->border.thickness * 2),
+            y + ((params->theme->outer_size - params->theme->inner_size) / 4) - (params->theme->border.thickness * 2), 
             params->theme->inner_size / 2, 
             color);
     }

@@ -36,9 +36,9 @@ typedef struct {
     } knob;
     gui_text_theme_t label_text;
     gui_text_theme_t value_text;
-} gui_slider_theme_t;
+} tyui_slider_theme_t;
 
-#define GUI_SLIDER_THEME_DARK \
+#define TYUI_SLIDER_THEME_DARK \
     .bg_color = GRAYSCALE(30), \
     .border = { .color = GRAYSCALE(150), .thickness = 0 }, \
     .size = 50, \
@@ -69,23 +69,11 @@ typedef struct {
         .font_size = 16, \
         .font_family = FONT_FAMILY_ROBOTO_REGULAR, \
     }
-#define GUI_SLIDER_THEME(_name, ...) CONFIG(gui_slider_theme_t, GUI_SLIDER_THEME_##_name OPT_VARGS(__VA_ARGS__))
-#define GUI_SLIDER_THEME_DEFAULT(...) GUI_SLIDER_THEME(DARK OPT_VARGS(__VA_ARGS__))
+#define TYUI_SLIDER_THEME(_name, ...) CONFIG(tyui_slider_theme_t, TYUI_SLIDER_THEME_##_name OPT_VARGS(__VA_ARGS__))
+#define TYUI_SLIDER_THEME_DEFAULT(...) TYUI_SLIDER_THEME(DARK OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
-    gui_slider_theme_t *theme;
-    float value;
-    prop_t *value_prop;
-    vector2_t range;
-    vector2_t step;
-    bool is_vertical;
-    bool is_inverted;
-    char *label_text;
-    range_format_style_t value_format;
-} gui_slider_t;
-
-typedef struct {
-    gui_slider_theme_t *theme;
+    tyui_slider_theme_t *theme;
     pt2_t pos;
     dim_t length;
     datatype_t datatype;
@@ -99,9 +87,9 @@ typedef struct {
     bool draw_name_label;
     const char *label_text;
     range_format_style_t value_format;
-} gui_slider_params_t;
+} tyui_slider_params_t;
 
-#define GUI_SLIDER_PARAMS_DEFAULT \
+#define TYUI_SLIDER_PARAMS_DEFAULT \
     .theme = NULL, \
     .length = 0, \
     .value = {.f32=0.0f}, \
@@ -116,7 +104,7 @@ typedef struct {
     .step = {.f32=0.01f}, \
     .label_text = NULL, \
     .value_format = RANGE_FORMAT_DECIMAL
-#define GUI_SLIDER_PARAMS(...) CONFIG(gui_slider_params_t, GUI_SLIDER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
+#define TYUI_SLIDER_PARAMS(...) CONFIG(tyui_slider_params_t, TYUI_SLIDER_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
-code_t gui_slider_draw(canvas_t *canvas, gui_slider_params_t *params);
+code_t tyui_slider_draw(canvas_t *canvas, tyui_slider_params_t *params);

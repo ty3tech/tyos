@@ -16,25 +16,27 @@ typedef struct {
     color_t null_color;
     dim_t padding;
     gui_border_theme_t border;
-} gui_toggle_theme_t;
-#define GUI_TOGGLE_THEME_DARK \
+} tyui_toggle_theme_t;
+#define TYUI_TOGGLE_THEME_DARK \
+        .padding = 5, \
+        .null_color = GRAYSCALE(100), \
         .outer_size = 30, \
         .inner_size = 20, \
         .inner_color = GRAYSCALE(255), \
         .border = { .color = GRAYSCALE(255), .thickness = 1 }
-#define GUI_TOGGLE_THEME(_name, ...) CONFIG(gui_toggle_theme_t, GUI_TOGGLE_THEME_##_name OPT_VARGS(__VA_ARGS__))
-#define GUI_TOGGLE_THEME_DEFAULT(...) GUI_TOGGLE_THEME(DARK OPT_VARGS(__VA_ARGS__))
+#define TYUI_TOGGLE_THEME(_name, ...) CONFIG(tyui_toggle_theme_t, TYUI_TOGGLE_THEME_##_name OPT_VARGS(__VA_ARGS__))
+#define TYUI_TOGGLE_THEME_DEFAULT(...) TYUI_TOGGLE_THEME(DARK OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
     bool is_three_state;
     opt_t value;
-    gui_toggle_theme_t *theme;
-} gui_toggle_params_t;
-#define GUI_TOGGLE_PARAMS_DEFAULT \
+    tyui_toggle_theme_t *theme;
+} tyui_toggle_params_t;
+#define TYUI_TOGGLE_PARAMS_DEFAULT \
         .is_three_state = false, \
         .value = OPT_FALSE, \
         .theme = NULL
-#define GUI_TOGGLE_PARAMS(...) CONFIG(gui_toggle_params_t, GUI_TOGGLE_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
+#define TYUI_TOGGLE_PARAMS(...) CONFIG(tyui_toggle_params_t, TYUI_TOGGLE_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 
-code_t gui_toggle_draw(canvas_t *canvas, dim_t x, dim_t y, opt_t value, gui_toggle_params_t *params);
+code_t tyui_toggle_draw(canvas_t *canvas, dim_t x, dim_t y, opt_t value, tyui_toggle_params_t *params);

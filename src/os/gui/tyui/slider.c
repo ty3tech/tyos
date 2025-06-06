@@ -3,8 +3,8 @@
 
 static char __value_label_buf[32] = {0};
 
-static code_t __gui_slider_draw_horizontal(canvas_t *canvas, gui_slider_params_t *params) {
-    gui_slider_theme_t *theme = params->theme;
+static code_t __gui_slider_draw_horizontal(canvas_t *canvas, tyui_slider_params_t *params) {
+    tyui_slider_theme_t *theme = params->theme;
     bounds2_t bounds = BOUNDS2(params->pos.x, params->pos.y, params->length, theme->size, ANCHOR_TOP_LEFT);
     bounds2_t b = bounds;
     
@@ -89,8 +89,8 @@ static code_t __gui_slider_draw_horizontal(canvas_t *canvas, gui_slider_params_t
     return CODE_SUCCESS;
 }
 
-static code_t __gui_slider_draw_vertical(canvas_t *canvas, gui_slider_params_t *params) {
-    gui_slider_theme_t *theme = params->theme;
+static code_t __gui_slider_draw_vertical(canvas_t *canvas, tyui_slider_params_t *params) {
+    tyui_slider_theme_t *theme = params->theme;
     bounds2_t bounds = BOUNDS2(params->pos.x, params->pos.y, theme->size, params->length, ANCHOR_TOP_LEFT);
     bounds2_t b = bounds;
     
@@ -178,19 +178,19 @@ static code_t __gui_slider_draw_vertical(canvas_t *canvas, gui_slider_params_t *
     return CODE_SUCCESS;
 }
 
-code_t gui_slider_draw(canvas_t *canvas, gui_slider_params_t *params) {
+code_t tyui_slider_draw(canvas_t *canvas, tyui_slider_params_t *params) {
     validatec(canvas != NULL, CODE_NULL_REF);
 
     if (params == NULL) {
-        params = &GUI_SLIDER_PARAMS();
+        params = &TYUI_SLIDER_PARAMS();
     }
 
     validatecsf(datatype_is_decimal(params->datatype) || 
         datatype_is_int(params->datatype), CODE_INVALID_DATATYPE,
-        "gui_slider_draw: unsupported/non-numeric datatype %i", params->datatype);
+        "tyui_slider_draw: unsupported/non-numeric datatype %i", params->datatype);
 
     if (params->theme == NULL) {
-        params->theme = &GUI_SLIDER_THEME_DEFAULT();
+        params->theme = &TYUI_SLIDER_THEME_DEFAULT();
     }
 
     if (params->length <= 0) {
