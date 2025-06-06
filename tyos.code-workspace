@@ -228,7 +228,8 @@
 			"intctrl.h": "c",
 			"snx4165.pio.h": "c",
 			"mcp23x17.h": "c",
-			"text.h": "c"
+			"text.h": "c",
+			"toggle.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

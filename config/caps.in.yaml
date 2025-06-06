@@ -231,6 +231,11 @@ os:
             - OS_GUI_FONTS
         - THEME:
             - OS_GUI_COLOR
+        - TYUI:
+            - OS_GUI_COLOR
+            - OS_GUI_DRAWING
+            - OS_GUI_FONTS
+            - OS_GUI_THEME
     net:
         - IP
         - TCP:

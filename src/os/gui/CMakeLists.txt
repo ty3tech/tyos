@@ -60,6 +60,12 @@ t3_add_opt_list(
     CAPS OS_GUI_NUKLEAR
 )
 
+t3_add_opt_list(
+    OPT_LISTS src_dirs inc_dirs
+    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/tyui
+    CAPS OS_GUI_TYUI
+)
+
 
 
 t3_create_lib(
