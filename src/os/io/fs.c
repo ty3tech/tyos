@@ -1,4 +1,5 @@
 #include "t3/core/mem.h"
+#include "t3/math.h"
 #include "t3/str.h"
 #include "t3/containers/hashtable.h"
 #include "t3/containers/pool.h"
@@ -112,7 +113,7 @@ code_t fs_unmount(fs_t *fs) {
     code_t result = fs->impl.unmount(&fs->impl);
     if (result == CODE_SUCCESS) {
         iterator_t itr;
-        if_try(hashtable_get_iterator(&fs->tbl, &itr, ITERATOR_DIR_FORWARD)) {
+        if_try(hashtable_get_iterator(&fs->tbl, &itr, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD)) {
             while (iterator_next(&itr)) {
                 hashtable_entry_t *entry = (hashtable_entry_t *)itr.current;
                 fs_desc_t *desc = (fs_desc_t *)entry->value;
@@ -375,8 +376,8 @@ void fs_dispose(fs_t *fs) {
         
         fs_impl_init(&fs->impl, NULL);
         
-        hashtable_clear(&fs->tbl, true);
-        hashtable_dispose(&fs->tbl);
+        // hashtable_clear(&fs->tbl, true);
+        hashtable_dispose(&fs->tbl, true);
         fs->partition = NULL;
         fs->root = NULL;
         fs->cwd = NULL;
@@ -1025,7 +1026,7 @@ code_t fs_init_littlefs(fs_t *self, fs_config_t *fs_cfg) {
 #endif
 
 
-static void __initialize_fs(void *args) {
+void __initialize_fs(void *args) {
     pool_config_t pool_args = POOL_CONFIG();
     debug_name_set(&pool_args, "fs_desc_pool");
     pool_args.item_type.datatype = DATATYPE_OBJECT;
