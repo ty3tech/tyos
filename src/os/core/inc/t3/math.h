@@ -5,6 +5,13 @@
 #include "t3/hal/math.h"
 #include <math.h>
 
+#ifndef MIN
+#define MIN(_a, _b) (_a > _b ? _b : _a)
+#endif
+#ifndef MAX
+#define MAX(_a, _b) (_a < _b ? _b : _a)
+#endif
+
 #if OS_CAPS(CORE_MATH)
 
 #ifndef PI

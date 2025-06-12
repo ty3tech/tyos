@@ -42,13 +42,15 @@ typedef struct __cpu_core {
     // for multi-cpu systems, this is the ((cpu_id * CORES_PER_CPU) + core number)
     // and the cpu-specific core number is in the core_num field
     id8_t id;
-#if BOARD_CPU_COUNT > 1
-    // only applicable for multi-cpu systems
+#if BOARD_CPU_CORE_COUNT > 1
+    // only applicable for multi-core cpu systems
     inst_num_t core_num;
 #endif
 #if OS_CAPS(SYS_PROC)
     sortlist_t procs;
 #endif
+    // indicates if the core is currently active (initialized and running processes)
+    bool is_active;
     code_t result;
     code_t(*main)(void *args);
 #if OS_CAPS(CORE_EVENTS)

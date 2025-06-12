@@ -17,6 +17,7 @@
 #endif
 
 #define HASHTABLE_INITIAL_CAPACITY_DEF 16  // must not be zero
+#define HASHTABLE_INITIAL_CAPACITY_MIN 8
 
 #ifndef HASHTABLE_DEF_FLAGS
 #define HASHTABLE_DEF_FLAGS 0

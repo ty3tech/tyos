@@ -21,6 +21,10 @@ load_env_files(${CMAKE_CURRENT_LIST_DIR})
 
 add_link_options(-Wl,--print-memory-usage)
 
+# supposedly able to dump all preprocessor definitions, but not sure exactly how to use it
+# https://www.math-linux.com/c/faq-c/faq-c-gcc-g/article/gcc-g-how-to-dump-all-preprocessor-definitions
+# add_compile_options(-E -dM)
+
 if (DEFINED ENV{LOG_LEVEL})
     set_log_level($ENV{LOG_LEVEL})
 endif()

@@ -221,6 +221,7 @@ code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config)
     }
     
     self->name = name;
+    self->gui_type = config->gui_type;
     self->theme = config->theme;
     self->on_scene_enter = config->on_scene_enter;
     self->on_scene_exit = config->on_scene_exit;

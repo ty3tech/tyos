@@ -82,5 +82,6 @@ extern code_t hal_board_after_init(board_t *board);
 #if OS_CAPS(IO_DMA)
 extern code_t hal_board_claim_available_dma_ch(struct __board *self, inst_num_t *dma_ch_out);
 #endif
+extern cpu_core_t *hal_board_get_available_cpu_core(board_t *self);
 
 #endif

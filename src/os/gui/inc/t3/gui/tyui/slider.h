@@ -60,12 +60,12 @@ typedef struct {
         }, \
     }, \
     .label_text = { \
-        .font_color = GRAYSCALE(200), \
+        .color = GRAYSCALE(200), \
         .font_size = 16, \
         .font_family = FONT_FAMILY_ROBOTO_REGULAR, \
     }, \
     .value_text = { \
-        .font_color = GRAYSCALE(200), \
+        .color = GRAYSCALE(200), \
         .font_size = 16, \
         .font_family = FONT_FAMILY_ROBOTO_REGULAR, \
     }

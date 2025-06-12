@@ -145,6 +145,8 @@ nk_widget(struct nk_rect *bounds, const struct nk_context *ctx)
     if (!ctx || !ctx->current || !ctx->current->layout)
         return NK_WIDGET_INVALID;
 
+    ((struct nk_context *)ctx)->current_widget_id++;
+
     /* allocate space and check if the widget needs to be updated and drawn */
     nk_panel_alloc_space(bounds, ctx);
     win = ctx->current;
@@ -177,7 +179,7 @@ nk_widget(struct nk_rect *bounds, const struct nk_context *ctx)
         return NK_WIDGET_INVALID;
     if (win->widgets_disabled)
         return NK_WIDGET_DISABLED;
-    if (!NK_INBOX(in->mouse.pos.x, in->mouse.pos.y, v.x, v.y, v.w, v.h))
+    if (!nk_input_is_widget_selected(in) && !NK_INBOX(in->mouse.pos.x, in->mouse.pos.y, v.x, v.y, v.w, v.h))
         return NK_WIDGET_ROM;
     return NK_WIDGET_VALID;
 }

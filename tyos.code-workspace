@@ -230,7 +230,15 @@
 			"mcp23x17.h": "c",
 			"text.h": "c",
 			"toggle.h": "c",
-			"slider.h": "c"
+			"slider.h": "c",
+			"button.h": "c",
+			"messagebox.h": "c",
+			"theme.h": "c",
+			"__nuklear_overrides.h": "c",
+			"__nuklear_extensions.h": "c",
+			"fs.h": "c",
+			"ostream": "c",
+			"print": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -259,7 +267,7 @@
 			"README.md": true,
 			"__esp_idf.json": true,
 			"src/modules/archive": true,
-			"docs": true,
+			"docs": false,
 			"tools/py/build": true,
 			"src/ports/rp2/sdk": false,
 			"src/ports/rp2/picotool": true

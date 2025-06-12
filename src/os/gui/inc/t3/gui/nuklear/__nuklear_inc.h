@@ -4703,6 +4703,8 @@ struct nk_keyboard {
 struct nk_input {
     struct nk_keyboard keyboard;
     struct nk_mouse mouse;
+    int16_t prev_selected_widget_id;
+    int16_t selected_widget_id;
 };
 
 NK_API nk_bool nk_input_has_mouse_click(const struct nk_input*, enum nk_buttons);
@@ -5715,6 +5717,8 @@ struct nk_context {
     enum nk_button_behavior button_behavior;
     struct nk_configuration_stacks stacks;
     float delta_time_seconds;
+    int16_t prev_widget_id;
+    int16_t current_widget_id;
 
 /* private:
     should only be accessed if you

@@ -26,6 +26,7 @@ code_t board_init(board_t *board, bool init_gpio);
 cpu_t *board_get_cpu(board_t *self, cpu_id_t cpu_id);
 cpu_core_t *board_get_cpu_core(board_t *self, cpu_id_t cpu_id, inst_num_t core_num);
 cpu_core_t *board_get_current_cpu_core(board_t *self);
+cpu_core_t *board_get_available_cpu_core(board_t *self);
 #if OS_CAPS(IO_UART)
 uart_t *board_get_uart(board_t *self, inst_num_t inst_num);
 #endif

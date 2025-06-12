@@ -542,6 +542,54 @@ color_t color_random(color_mode_t color_mode) {
 }
 #endif
 
+float color_get_luminance(color_t color, color_mode_t color_mode) {
+    // https://en.wikipedia.org/wiki/Luma_(video)
+    // https://en.wikipedia.org/wiki/Relative_luminance
+    // https://www.w3.org/TR/WCAG20/#relativeluminancedef
+    color_channels_t channels;
+    if (color_get_channels(&color, color_mode, &channels) < CODE_SUCCESS) {
+        return 0.0f;
+    }
+
+    float r = (float)channels.r / COLOR_CH_MAX;
+    float g = (float)channels.g / COLOR_CH_MAX;
+    float b = (float)channels.b / COLOR_CH_MAX;
+
+    // Rec. 709 coefficients
+    return (0.2126f * r + 0.7152f * g + 0.0722f * b);
+}
+
+float color_get_contrast_ratio(color_t color1, color_mode_t color_mode1, 
+    color_t color2, color_mode_t color_mode2) {
+    // https://www.w3.org/TR/WCAG20/#contrast-ratiodef
+    float lum1 = color_get_luminance(color1, color_mode1);
+    float lum2 = color_get_luminance(color2, color_mode2);
+
+    if (lum1 > lum2) {
+        return (lum1 + 0.05f) / (lum2 + 0.05f);
+    } else {
+        return (lum2 + 0.05f) / (lum1 + 0.05f);
+    }
+}
+
+bool color_is_contrasting(color_t color1, color_mode_t color_mode1, 
+    color_t color2, color_mode_t color_mode2, float threshold) {
+    // https://www.w3.org/TR/WCAG20/#contrast-ratiodef
+    float ratio = color_get_contrast_ratio(color1, color_mode1, color2, color_mode2);
+    return ratio >= threshold;
+}
+
+bool color_is_dark(color_t color, color_mode_t color_mode) {
+    // https://www.w3.org/TR/WCAG20/#contrast-ratiodef
+    float lum = color_get_luminance(color, color_mode);
+    return lum < 0.5f; // threshold for dark colors
+}
+
+bool color_is_light(color_t color, color_mode_t color_mode) {
+    // https://www.w3.org/TR/WCAG20/#contrast-ratiodef
+    float lum = color_get_luminance(color, color_mode);
+    return lum >= 0.5f; // threshold for light colors
+}
 
 
 
@@ -563,25 +611,92 @@ code_t color_palette_init(color_palette_t *palette, color_palette_config_t *conf
         config = &COLOR_PALETTE_CONFIG();
     }
 
+    palette->color_mode = config->color_mode;
     bitdepth_t bd = color_mode_bitdepth(config->color_mode);
     palette->color_datatype = bitdepth_to_datatype(bd);
-    palette->index_datatype = config->index_datatype;
 
-    arraylist_config_t list_config = ARRAYLIST_CONFIG();
-    list_config.item_type.datatype = palette->color_datatype;
-    list_config.item_type.size_hint = datatype_get_size(palette->color_datatype, 0, NULL);
-    list_config.init_capacity = config->init_count;
+    hashtable_config_t ht_config = HASHTABLE_CONFIG();
+    ht_config.key_type = config->index_datatype;
+    ht_config.init_capacity = config->init_count;
+    debug_name_set(&ht_config, "color_palette_colors");
 
-    if (config->init_colors == NULL) {
-        list_config.item_init.prealloc = true;
-    } else {
-        *list_config.item_init.values = config->init_colors;
+    try_fail(hashtable_init(&palette->colors, &ht_config));
+
+    if (config->init_colors != NULL && config->init_count > 0) {
+        void **ids;
+
+        if (config->init_color_ids != NULL) {
+            ids = config->init_color_ids;
+        } else {
+            if (config->index_datatype != HASHTABLE_KEY_INT) {
+                warn("color_palette_init: init_colors provided without init_color_ids, using int index type instead of %d", config->index_datatype);
+            }
+            config->index_datatype = HASHTABLE_KEY_INT;
+            // create a temporary array for ids that will be index based, this way we can use the same code for both int and pointer indices
+            // this is only used for the initial colors, so we can use a static array
+            id32_t tmp_ids[config->init_count];
+            // fill the temporary array with indices
+            for (len_t i = 0; i < config->init_count; i++) {
+                tmp_ids[i] = i;
+            }
+            ids = (void **)&tmp_ids;
+        }
+
+        for (len_t i = 0; i < config->init_count; i++) {
+            color_t color = config->init_colors[i];
+            if (color != COLOR_EMPTY) {
+                try_fail(color_palette_add(palette, color, ids[i]));
+            }
+        }
     }
-    arraylist_init(&palette->colors, &list_config);
 }
 
-len_t color_palette_add(color_palette_t *palette, color_t color) {
-    return arraylist_add(&palette->colors, &color);
+code_t color_palette_add(color_palette_t *palette, color_t color, void *index) {
+    return hashtable_insert(&palette->colors, &color, index);
+}
+
+color_t color_palette_get(color_palette_t *palette, void *index) {
+    if (palette == NULL || index == NULL) {
+        error(CODE_INVALID_ARGS, "invalid arguments to color_palette_get");
+        return COLOR_EMPTY;
+    }
+    
+    color_t *out_color = hashtable_get(&palette->colors, index);
+    if (out_color == NULL) {
+        error(CODE_NOT_FOUND, "color not found in palette");
+        return COLOR_EMPTY;
+    }
+    
+    return *out_color;
+}
+
+code_t color_palette_try_get(color_palette_t *palette, void *index, color_t *out_color) {
+    if (palette == NULL || index == NULL || out_color == NULL) {
+        return error(CODE_INVALID_ARGS, "invalid arguments to color_palette_try_get");
+    }
+    
+    if (hashtable_try_get(&palette->colors, index, (void **)&out_color) < CODE_SUCCESS) {
+        return error(CODE_NOT_FOUND, "color not found in palette");
+    }
+    
+    return CODE_SUCCESS;
+}
+
+code_t color_palette_remove(color_palette_t *palette, void *index) {
+    return hashtable_remove(&palette->colors, index, NULL);
+}
+
+code_t color_palette_remove_color(color_palette_t *palette, color_t color) {
+    iterator_t it;
+    hashtable_get_iterator(&palette->colors, &it, ITERATOR_TARGET_CONTAINER_ITEM, ITERATOR_DIR_FORWARD);
+    while (iterator_next(&it)) {
+        hashtable_entry_t *entry = it.current;
+        if (color_equals(*(color_t *)entry->value, color)) {
+            // found the color, remove it
+            return hashtable_remove(&palette->colors, entry->key, NULL);
+        }
+    }
+    return error(CODE_NOT_FOUND, "color not found in palette");
 }
 
 // len_t color_palette_add_range(color_palette_t *self, len_t count, ...) {

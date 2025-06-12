@@ -3,7 +3,7 @@
 
 #include "t3/core.h"
 #include "t3/math2d.h"
-#include "t3/containers/arraylist.h"
+#include "t3/containers/hashtable.h"
 
 
 #if OS_CAPS(GUI_COLOR)
@@ -60,8 +60,6 @@ typedef uint8_t color_ch_t;
 
 
 typedef color_tr color_t;
-
-
 
 
 // TODO: these macros shouldn't be called by the user, they are for internal use only
@@ -168,21 +166,50 @@ typedef color_tr color_t;
 #define COLOR_DARK_GRAY RGB(64, 64, 64)
 #define COLOR_TRANSPARENT RGBA(0, 0, 0, 0)
 
+#define COLOR_LIGHTEN(color, amt) \
+    RGB( \
+        MIN(COLOR_CH_MAX, (color >> 16 & COLOR_CH_MAX) + amt), \
+        MIN(COLOR_CH_MAX, (color >> 8 & COLOR_CH_MAX) + amt), \
+        MIN(COLOR_CH_MAX, (color & COLOR_CH_MAX) + amt) \
+    )
+#define COLOR_DARKEN(color, amt) \
+    RGB( \
+        MAX(COLOR_CH_MIN, (color >> 16 & COLOR_CH_MAX) - amt), \
+        MAX(COLOR_CH_MIN, (color >> 8 & COLOR_CH_MAX) - amt), \
+        MAX(COLOR_CH_MIN, (color & COLOR_CH_MAX) - amt) \
+    )
+#define COLOR_LIGHTEN_BY(_color, _ratio) \
+    RGB( \
+        (color_ch_t)MIN(COLOR_CH_MAX, (_color >> 16 & COLOR_CH_MAX) + (color_ch_t)MIN(COLOR_CH_MAX, (float)(_color & COLOR_CH_MAX) * _ratio)), \
+        (color_ch_t)MIN(COLOR_CH_MAX, (_color >> 8 & COLOR_CH_MAX) + (color_ch_t)MIN(COLOR_CH_MAX, (float)(_color & COLOR_CH_MAX) * _ratio)), \
+        (color_ch_t)MIN(COLOR_CH_MAX, (_color & COLOR_CH_MAX) + (color_ch_t)MIN(COLOR_CH_MAX, (float)(_color & COLOR_CH_MAX) * _ratio)), \
+    )
+#define COLOR_DARKEN_BY(_color, _ratio) \
+    RGB( \
+        (color_ch_t)MAX(COLOR_CH_MIN, (_color >> 16 & COLOR_CH_MAX) - (color_ch_t)MAX(COLOR_CH_MIN, (float)(_color & COLOR_CH_MAX) * _ratio)), \
+        (color_ch_t)MAX(COLOR_CH_MIN, (_color >> 8 & COLOR_CH_MAX) - (color_ch_t)MAX(COLOR_CH_MIN, (float)(_color & COLOR_CH_MAX) * _ratio)), \
+        (color_ch_t)MAX(COLOR_CH_MIN, (_color & COLOR_CH_MAX) - (color_ch_t)MAX(COLOR_CH_MIN, (float)(_color & COLOR_CH_MAX) * _ratio)), \
+    )
 
 
-// drawing/canvas types
+#define COLOR_CONTRAST_THRESHOLD_NORMAL 4.5f
+#define COLOR_CONTRAST_THRESHOLD_LARGE 3.0f
 
+#define COLOR_CH_GET_LUMINANCE(_r, _g, _b) \
+    (0.2126f * ((float)_r / COLOR_CH_MAX) + 0.7152f * ((float)_g / COLOR_CH_MAX) + 0.0722f * ((float)_b / COLOR_CH_MAX))
 
-// TODO: this union doesn't make much sense as it doesn't automatically convert between types
-// typedef union {
-//     color1_t color1;
-//     color8_t color8;
-//     color16_t color16;
-//     color16_t color12;
-//     color18_t color18;
-//     color24_t color24;
-//     color32_t color32;
-// } color_t;
+#define COLOR_GET_LUMINANCE(_color) \
+    COLOR_CH_GET_LUMINANCE( \
+        (_color >> 16) & COLOR_CH_MAX, \
+        (_color >> 8) & COLOR_CH_MAX, \
+        _color & COLOR_CH_MAX)
+
+#define COLOR_GET_CONTRAST_RATIO(_lum1, _lum2) \
+    (((_lum1) > (_lum2)) ? (((_lum1) + 0.05f) / ((_lum2) + 0.05f)) : (((_lum2) + 0.05f) / ((_lum1) + 0.05f)))
+
+#define COLOR_IS_CONTRASTING(_color1, _color_mode1, _color2, _color_mode2, _threshold) \
+    (COLOR_GET_CONTRAST_RATIO(_color1, _color_mode1, _color2, _color_mode2) >= _threshold)
+
 
 #if OS_CAPS(CORE_NULLABLE)
 typedef struct {
@@ -243,87 +270,135 @@ typedef struct {
 } color_modes_t;
 
 typedef struct {
-    datatype_t color_datatype;
-    datatype_t index_datatype;
-    arraylist_t colors;
-} color_palette_t;
-
-typedef struct {
-    color_palette_t base;
-    len_t len;
-    color32_t *colors;
-} color32_palette32_t;
-
-typedef struct {
-    color_palette_t base;
-    mlen_t len;
-    color32_t *colors;
-} color32_palette16_t;
-
-typedef struct {
-    color_palette_t base;
-    slen_t len;
-    color32_t *colors;
-} color32_palette8_t;
-
-typedef struct {
-    color_palette_t base;
-    len_t len;
-    color16_t *colors;
-} color16_palette32_t;
-
-typedef struct {
-    color_palette_t base;
-    mlen_t len;
-    color16_t *colors;
-} color16_palette16_t;
-
-typedef struct {
-    color_palette_t base;
-    slen_t len;
-    color16_t *colors;
-} color16_palette8_t;
-
-typedef struct {
-    color_palette_t base;
-    mlen_t len;
-    color1_t *colors;
-} color1_palette16_t;
-
-extern color_t MONO_THRESHOLD;
-
-// const color_t COLORS_WHITE = { .color32 = 0xFFFFFFFF };
-// const color_t COLORS_BLACK = { .color32 = 0xFF000000 };
-
-typedef struct {
-    color_mode_t color_mode;
-    datatype_t color_datatype;
-    datatype_t index_datatype;
-    len_t init_count;
-    void *init_colors;
-} color_palette_config_t;
-
-typedef struct {
     color_ch_t r;
     color_ch_t g;
     color_ch_t b;
     color_ch_t a;
 } color_channels_t;
 
-#define COLOR_PALETTE_CONFIG_DEFAULTS \
-    .color_mode = COLOR_MODE_UNDEFINED, \
-    .color_datatype = DATATYPE_UINT32, \
-    .index_datatype = DATATYPE_UINT16, \
-    .init_count = 0
-#define COLOR_PALETTE_CONFIG(...) CONFIG(color_palette_config_t, COLOR_PALETTE_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
+typedef struct {
+    color_t primary;
+    color_t secondary;
+} color_scheme2_t;
 
+typedef struct {
+    color_t primary;
+    color_t secondary;
+    color_t tertiary;
+} color_scheme3_t;
+
+typedef struct {
+    color_t primary;
+    color_t secondary;
+    color_t tertiary;
+    color_t quaternary;
+} color_scheme4_t;
+
+#define COLOR_SCHEME2_DARKEN(_scheme, _amt) \
+    (color_scheme2_t){ \
+        .primary = COLOR_DARKEN((_scheme).primary, _amt), \
+        .secondary = COLOR_DARKEN((_scheme).secondary, _amt), \
+    }
+#define COLOR_SCHEME2_DARKEN_BY(_scheme, _ratio) \
+    (color_scheme2_t){ \
+        .primary = COLOR_DARKEN_BY((_scheme).primary, _ratio), \
+        .secondary = COLOR_DARKEN_BY((_scheme).secondary, _ratio), \
+    }
+#define COLOR_SCHEME2_LIGHTEN(_scheme, _amt) \
+    (color_scheme2_t){ \
+        .primary = COLOR_LIGHTEN((_scheme).primary, _amt), \
+        .secondary = COLOR_LIGHTEN((_scheme).secondary, _amt), \
+    }
+#define COLOR_SCHEME2_LIGHTEN_BY(_scheme, _ratio) \
+    (color_scheme2_t){ \
+        .primary = COLOR_LIGHTEN_BY((_scheme).primary, _ratio), \
+        .secondary = COLOR_LIGHTEN_BY((_scheme).secondary, _ratio), \
+    }
+
+#define COLOR_SCHEME3_DARKEN(_scheme, _amt) \
+    (color_scheme3_t){ \
+        .primary = COLOR_DARKEN((_scheme).primary, _amt), \
+        .secondary = COLOR_DARKEN((_scheme).secondary, _amt), \
+        .tertiary = COLOR_DARKEN((_scheme).tertiary, _amt) \
+    }
+#define COLOR_SCHEME3_DARKEN_BY(_scheme, _ratio) \
+    (color_scheme3_t){ \
+        .primary = COLOR_DARKEN_BY((_scheme).primary, _ratio), \
+        .secondary = COLOR_DARKEN_BY((_scheme).secondary, _ratio), \
+        .tertiary = COLOR_DARKEN_BY((_scheme).tertiary, _ratio) \
+    }
+#define COLOR_SCHEME3_LIGHTEN(_scheme, _amt) \
+    (color_scheme3_t){ \
+        .primary = COLOR_LIGHTEN((_scheme).primary, _amt), \
+        .secondary = COLOR_LIGHTEN((_scheme).secondary, _amt), \
+        .tertiary = COLOR_LIGHTEN((_scheme).tertiary, _amt) \
+    }
+#define COLOR_SCHEME3_LIGHTEN_BY(_scheme, _ratio) \
+    (color_scheme3_t){ \
+        .primary = COLOR_LIGHTEN_BY((_scheme).primary, _ratio), \
+        .secondary = COLOR_LIGHTEN_BY((_scheme).secondary, _ratio), \
+        .tertiary = COLOR_LIGHTEN_BY((_scheme).tertiary, _ratio) \
+    }
+
+#define COLOR_SCHEME4_DARKEN(_scheme, _amt) \
+    (color_scheme4_t){ \
+        .primary = COLOR_DARKEN((_scheme).primary, _amt), \
+        .secondary = COLOR_DARKEN((_scheme).secondary, _amt), \
+        .tertiary = COLOR_DARKEN((_scheme).tertiary, _amt), \
+        .quaternary = COLOR_DARKEN((_scheme).quaternary, _amt) \
+    }
+#define COLOR_SCHEME4_DARKEN_BY(_scheme, _ratio) \
+    (color_scheme4_t){ \
+        .primary = COLOR_DARKEN_BY((_scheme).primary, _ratio), \
+        .secondary = COLOR_DARKEN_BY((_scheme).secondary, _ratio), \
+        .tertiary = COLOR_DARKEN_BY((_scheme).tertiary, _ratio), \
+        .quaternary = COLOR_DARKEN_BY((_scheme).quaternary, _ratio) \
+    }
+#define COLOR_SCHEME4_LIGHTEN(_scheme, _amt) \
+    (color_scheme4_t){ \
+        .primary = COLOR_LIGHTEN((_scheme).primary, _amt), \
+        .secondary = COLOR_LIGHTEN((_scheme).secondary, _amt), \
+        .tertiary = COLOR_LIGHTEN((_scheme).tertiary, _amt), \
+        .quaternary = COLOR_LIGHTEN((_scheme).quaternary, _amt) \
+    }
+#define COLOR_SCHEME4_LIGHTEN_BY(_scheme, _ratio) \
+    (color_scheme4_t){ \
+        .primary = COLOR_LIGHTEN_BY((_scheme).primary, _ratio), \
+        .secondary = COLOR_LIGHTEN_BY((_scheme).secondary, _ratio), \
+        .tertiary = COLOR_LIGHTEN_BY((_scheme).tertiary, _ratio), \
+        .quaternary = COLOR_LIGHTEN_BY((_scheme).quaternary, _ratio) \
+    }
+
+typedef struct {
+    color_mode_t color_mode;
+    datatype_t color_datatype;
+    hashtable_t colors;
+} color_palette_t;
+
+typedef struct {
+    color_mode_t color_mode;
+    hashtable_key_type_t index_datatype;
+    len_t init_count;
+    color_t *init_colors;
+    // optional, used for initializing the palette with specific color IDs. if omitted,
+    // an index will be used to key the colors in the palette. if index_type is provided and is not HASHTABLE_KEY_INT,
+    // the color IDs must be provided in init_color_ids, otherwise the index type will be changed to int 
+    // and the colors will be indexed by their position in the init_colors array.
+    void **init_color_ids; 
+} color_palette_config_t;
+#define COLOR_PALETTE_CONFIG_DEFAULTS \
+    .color_mode = COLOR_MODE_RGB565, \
+    .index_datatype = HASHTABLE_KEY_INT, \
+    .init_count = 0, \
+    .init_colors = NULL
+#define COLOR_PALETTE_CONFIG(...) CONFIG(color_palette_config_t, COLOR_PALETTE_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
+#define COLOR_PALETTE(...) (color_palette_t){ __VA_ARGS__ }
 
 #define color_meets_mono_threshold(color) \
 (color >= MONO_THRESHOLD)
 
 
-#define COLOR_PALETTE(...) 
-
+extern color_t MONO_THRESHOLD;
 
 
 color_t rgb16(color8_t r, color8_t g, color8_t b);
@@ -347,6 +422,7 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
 bitdepth_t color_mode_bitdepth(color_mode_t color_mode);
 void color_set_mono_threshold(color_t threshold);
 datatype_t bitdepth_to_datatype(bitdepth_t bd);
+color_t color_bitdepth_convert(color_t *self, bitdepth_t target_bitdepth);
 void nullable_color_set(nullable_color_t *self, color_t value);
 
 code_t color_get_channels(color_t *self, color_mode_t color_mode, color_channels_t *out_channels);
@@ -355,8 +431,22 @@ code_t color_channels_composite(color_channels_t *color_a, color_channels_t *col
     alpha_mode_t alpha_mode_a, alpha_mode_t alpha_mode_b, alpha_compositing_t compositing_op, 
     color_channels_t *out_color);
 
+float color_get_luminance(color_t color, color_mode_t color_mode);
+float color_get_contrast_ratio(color_t color1, color_mode_t color_mode1, 
+    color_t color2, color_mode_t color_mode2);
+bool color_is_contrasting(color_t color1, color_mode_t color_mode1, 
+    color_t color2, color_mode_t color_mode2, float threshold);
+bool color_is_dark(color_t color, color_mode_t color_mode);
+bool color_is_light(color_t color, color_mode_t color_mode);
+
+
 color_palette_t *color_palette_create(color_palette_config_t *config);
 code_t color_palette_init(color_palette_t *palette, color_palette_config_t *config);
-color_t color_bitdepth_convert(color_t *self, bitdepth_t target_bitdepth);
+code_t color_palette_add(color_palette_t *palette, color_t color, void *index);
+color_t color_palette_get(color_palette_t *palette, void *index);
+code_t color_palette_try_get(color_palette_t *palette, void *index, color_t *out_color);
+code_t color_palette_remove(color_palette_t *palette, void *index);
+code_t color_palette_remove_color(color_palette_t *palette, color_t color);
+
 
 #endif

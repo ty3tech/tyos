@@ -378,6 +378,13 @@ dim_t rect2_height(rect2_t *self) {
     return self->br.y - self->tl.y;
 }
 
+size2_t rect2_size(rect2_t *self) {
+    return (size2_t){
+        .width = rect2_width(self),
+        .height = rect2_height(self)
+    };
+}
+
 
 
 // BOUNDS

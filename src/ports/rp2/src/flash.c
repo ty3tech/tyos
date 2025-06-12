@@ -18,6 +18,7 @@
 #define FLASH_MULTICORE_TIMEOUT_MS 100
 
 #include "hardware/flash.h"
+#include "pico/multicore.h"
 #include "pico/flash.h"
 #include "t3/io/storage.h"
 
@@ -231,8 +232,17 @@ static vlen_t __rp2_flash_storage_read(storage_interface_t *iface, storage_ptr_t
     self->current_op.len = len;
     self->current_op.partition_action = STORAGE_PARTITION_ACTION_READ;
 
-    int rp2_code = flash_safe_execute(__call_flash_read, self, FLASH_MULTICORE_TIMEOUT_MS);
-    code_t result = hal_sys_translate_native_code(rp2_code);
+    code_t result = CODE_UNHANDLED;
+    int rp2_code = PICO_OK;
+
+    if (multicore_lockout_victim_is_initialized(get_core_num()^1)) {
+        rp2_code = flash_safe_execute(__call_flash_read, self, FLASH_MULTICORE_TIMEOUT_MS);
+        code_t result = hal_sys_translate_native_code(rp2_code);
+    } else {
+        // if the other core is not initialized, we can just call the function directly
+        __call_flash_read(self);
+        result = self->current_op.code;
+    }
 
     if (FAILURE) {
         return error(result, "__rp2_flash_storage_read: operation failed with native code: %d", rp2_code);

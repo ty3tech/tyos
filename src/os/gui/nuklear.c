@@ -19,7 +19,7 @@
 
 static bool __nuklear_initialized = false;
 static pool_t __user_font_pool;
-
+static struct nk_context *__nk_ctx = NULL;
 
 static color_t __nuklear_color_convert(struct nk_color color) {
     return RGBA(color.r, color.g, color.b, color.a);
@@ -132,9 +132,20 @@ static code_t __nuklear_update_input(gui_engine_t *gui, gui_input_mgr_t *input_m
     }
 }
 
+NK_API struct nk_context *nk_get_current_context(void) {
+    if (!__nuklear_initialized || __nk_ctx == NULL) {
+        error(CODE_UNINITIALIZED, "nuklear_get_current_context: nuklear is not initialized or context is NULL");
+        return NULL;
+    }
+    return __nk_ctx;
+}
+
 code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_input_fn handle_input) {
     if (!__nuklear_initialized) {
         return CODE_UNINITIALIZED;
+    }
+    if (__nk_ctx != NULL) {
+        return error(CODE_ALREADY_INITIALIZED, "nuklear_init: nuklear context already initialized, only one may be active at a time");
     }
     
     validate(interface != NULL);
@@ -166,6 +177,7 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_in
         return error(CODE_ERROR, "failed to initialize nuklear");
     }
     interface->ctx.userdata.ptr = interface;
+    __nk_ctx = &interface->ctx;
 
     nuklear_set_theme(&interface->ctx, COLOR_THEME_DARK);
     
@@ -294,6 +306,10 @@ static code_t __gui_scene_enter(gui_scene_t *scene) {
 static code_t __gui_scene_exit(gui_scene_t *scene) {
     gui_scene_immediate_t *parent = scene->impl;
     nuklear_scene_t *self = parent->impl;
+    if (__nk_ctx != NULL) {
+        __nk_ctx->input.selected_widget_id = -1;
+        __nk_ctx->input.prev_selected_widget_id = -1;
+    }
     if (self->on_exit != NULL) {
         return self->on_exit(self);
     }
@@ -334,8 +350,8 @@ static code_t __gui_scene_handle_input(gui_scene_t *scene, gui_input_mgr_t *inpu
     validate(self != NULL);
     validate(self->iface != NULL);
 
-    if (self->iface->handle_input != NULL) {
-        return self->iface->handle_input(self->iface, input_mgr, self);
+    if (self->handle_input != NULL) {
+        return self->handle_input(self->iface, input_mgr, self);
     }
     return CODE_UNHANDLED;
 }

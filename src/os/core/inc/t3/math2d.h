@@ -11,7 +11,9 @@
 // TODO: configurable shape precision? 16, 32 or 64 bit?
 // TODO: or do we need to support multiple at once? i.e. pt16, pt32, size16, size32, etc.
 typedef int16_t pt1_t; // TODO: pt_t?
+typedef uint16_t upt1_t; // TODO: pt_t?
 typedef int16_t dim_t; // TODO: dim1_t?
+typedef uint16_t udim_t; // TODO: dim1_t?
 
 
 
@@ -48,11 +50,27 @@ typedef struct {
 } rect2_t;
 #define RECT2(_x, _y, _w, _h) ((rect2_t){ .tl = { .x = _x, .y = _y }, .br = { .x = (_x + _w), .y = (_y + _h) }})
 
+typedef enum {
+    CORNER_NONE = 0,
+    CORNER_TOP_LEFT = 1,
+    CORNER_TOP_RIGHT = 2,
+    CORNER_BOTTOM_LEFT = 4,
+    CORNER_BOTTOM_RIGHT = 8,
+} corners_t;
+
+typedef struct {
+    udim_t tl;
+    udim_t tr;
+    udim_t bl;
+    udim_t br;
+} rect2_corners_t;
+
 typedef struct {
     rect2_t rect;
-    dim_t r;
+    rect2_corners_t r;
 } round_rect2_t;
-#define ROUND_RECT2(_r, _x, _y, _w, _h) ((round_rect2_t){ .r = _r, .rect = { .tl = { .x = _x, .y = _y }, .br = { .x = (_x + _w), .y = (_y + _h) }}})
+#define ROUND_RECT2_UNIFORM(_x, _y, _w, _h, _r) ((round_rect2_t){ .r = { .tl = _r, .tr = _r, .bl = _r, .br = _r }, .rect = { .tl = { .x = _x, .y = _y }, .br = { .x = (_x + _w), .y = (_y + _h) }}})
+#define ROUND_RECT2(_x, _y, _w, _h, _tl, _tr, _bl, _br) ((round_rect2_t){ .r = { .tl = _tl, .tr = _tr, .bl = _bl, .br = _br }, .rect = { .tl = { .x = _x, .y = _y }, .br = { .x = (_x + _w), .y = (_y + _h) }}})
 
 typedef struct {
     pt2_t start;
@@ -176,6 +194,7 @@ bool rect2_contains_pt(rect2_t *rect, pt2_t pt);
 void rect2_constrict_pt(rect2_t *rect, pt2_t *pt);
 dim_t rect2_width(rect2_t *self);
 dim_t rect2_height(rect2_t *self);
+size2_t rect2_size(rect2_t *self);
 
 bounds2_t bounds2(pt1_t x, pt1_t y, dim_t width, dim_t height, anchor_t anchor);
 rect2_t bounds2_to_rect2(bounds2_t *bounds);

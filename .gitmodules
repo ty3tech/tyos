@@ -8,9 +8,6 @@
 	path = src/ports/esp32/sdk
 	url = git@github.com:tye-begotten/esp-idf.git
 	branch = release/v5.4
-[submodule "src/lib/nuklear"]
-	path = src/lib/nuklear
-	url = git@github.com:tye-begotten/Nuklear.git
 [submodule "src/lib/littlefs"]
 	path = src/lib/littlefs
 	url = git@github.com:tye-begotten/littlefs.git

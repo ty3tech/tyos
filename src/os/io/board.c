@@ -211,6 +211,37 @@ cpu_core_t *board_get_current_cpu_core(board_t *self) {
     return board_get_cpu_core(self, cpu_get_id(), cpu_get_core_num());
 }
 
+WEAK cpu_core_t *hal_board_get_available_cpu_core(board_t *self) {
+    // TODO: this selection logic could be improved, and/or criteria should be configurable
+    if (self == NULL) {
+        error(CODE_NULL_REF, "board_get_available_cpu_core: board is NULL");
+        return NULL;
+    }
+
+    cpu_core_t *avail_core = NULL;
+    // assign the proc to a core with the least active procs to balance the load
+    for (uint8_t icpu = 0; icpu < BOARD_CPU_COUNT; icpu++) {
+        for (uint8_t icore = 0; icore < BOARD_CPU_CORE_COUNT; icore++) {
+            if (avail_core == NULL) {
+                avail_core = &self->cpu[icpu].cores[icore];
+            } else if (!self->cpu[icpu].cores[icore].is_active) {
+                // TODO: cpu_core priority?
+                // if the core is not active, we can use it unless another inactive core with lower priority is also available
+                if (avail_core == NULL || avail_core->id < self->cpu[icpu].cores[icore].id) {
+                    avail_core = &self->cpu[icpu].cores[icore];
+                }
+            } else if (self->cpu[icpu].cores[icore].procs.count < avail_core->procs.count) {
+                // if the core has less procs than the current available core, use it
+                avail_core = &self->cpu[icpu].cores[icore];
+            }
+        }
+    }
+    return avail_core;
+}
+
+cpu_core_t *board_get_available_cpu_core(board_t *self) {
+    return hal_board_get_available_cpu_core(self);
+}
 
 #if OS_CAPS(IO_GPIO)
 /* does not check or guarantee a claim on the returned pin */

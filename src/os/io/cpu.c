@@ -111,6 +111,8 @@ code_t cpu_core_add_proc(cpu_core_t *core, proc_t *proc) {
         return error(CODE_OUT_OF_MEMORY, "cpu core %i has reached max proc count of: %i", core->id, CPU_CORE_MAX_PROCS);
     }
 
+    // TODO: probably want to use a mutex or some other synchronization mechanism here
+    // to ensure that the proc list is not modified while we are adding a proc
     if_try(sortlist_add(&core->procs, proc)) {
         proc->cpu_core = core;
 #if OS_CAPS(CORE_EVENTS)

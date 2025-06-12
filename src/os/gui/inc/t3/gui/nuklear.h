@@ -15,6 +15,7 @@
 // #include "nuklear_internal.h"
 #include "t3/gui/nuklear/__nuklear_overrides.h"
 #include "t3/gui/nuklear/__nuklear_inc.h"
+#include "t3/gui/nuklear/__nuklear_extensions.h"
 
 
 typedef struct __nuklear_interface nuklear_interface_t;

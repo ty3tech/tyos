@@ -15,6 +15,8 @@ nk_setup(struct nk_context *ctx, const struct nk_user_font *font)
     nk_zero_struct(*ctx);
     nk_style_default(ctx);
     ctx->seq = 1;
+    ctx->input.selected_widget_id = -1;
+    ctx->input.prev_selected_widget_id = -1;
     if (font) ctx->style.font = font;
 #ifdef NK_INCLUDE_VERTEX_BUFFER_OUTPUT
     nk_draw_list_init(&ctx->draw_list);
@@ -122,6 +124,8 @@ nk_clear(struct nk_context *ctx)
     ctx->build = 0;
     ctx->memory.calls = 0;
     ctx->last_widget_state = 0;
+    ctx->prev_widget_id = ctx->current_widget_id;
+    ctx->current_widget_id = -1;
     ctx->style.cursor_active = ctx->style.cursors[NK_CURSOR_ARROW];
     NK_MEMSET(&ctx->overlay, 0, sizeof(ctx->overlay));
 

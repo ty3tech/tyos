@@ -3,6 +3,7 @@
 
 #include "t3_common.h"
 #include "t3/core.h"
+#include "t3/math.h"
 #include "t3/core/mem.h"
 #include "t3/core/atomic.h"
 #include "t3/containers/hashtable.h"
@@ -140,7 +141,7 @@ code_t hashtable_init(hashtable_t *self, hashtable_config_t *config) {
 #endif
 
     self->length = 0;
-    self->capacity = config->init_capacity == 0 ? HASHTABLE_INITIAL_CAPACITY_DEF : config->init_capacity;
+    self->capacity = config->init_capacity == 0 ? HASHTABLE_INITIAL_CAPACITY_DEF : MAX(config->init_capacity, HASHTABLE_INITIAL_CAPACITY_MIN);
     self->config = *config;
     if (self->config.mem == NULL) {
         self->config.mem = ALLOCATOR_DEFAULT;

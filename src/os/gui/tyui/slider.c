@@ -32,7 +32,7 @@ static code_t __gui_slider_draw_horizontal(canvas_t *canvas, tyui_slider_params_
         b.pos.y = bounds.pos.y + SLIDER_LABEL_PAD;
         b.pos.x = bounds.pos.x;
         canvas_draw_text(canvas, b.pos.x, b.pos.y, __value_label_buf, 
-            theme->value_text.font_color, NULL, value_font, theme->value_text.font_size, &value_lbl_size);
+            theme->value_text.color, NULL, value_font, theme->value_text.font_size, &value_lbl_size);
     }
 
     // TRACK
@@ -75,7 +75,7 @@ static code_t __gui_slider_draw_horizontal(canvas_t *canvas, tyui_slider_params_
         }
         b.pos.y = (bounds.pos.y + bounds.size.height) - (name_lbl_size.height + SLIDER_LABEL_PAD) + (theme->knob.height / 2);
         canvas_draw_text(canvas, b.pos.x, b.pos.y, name_txt, 
-            theme->label_text.font_color, NULL, name_font, theme->label_text.font_size, &name_lbl_size);
+            theme->label_text.color, NULL, name_font, theme->label_text.font_size, &name_lbl_size);
     }
 
     if (theme->border.thickness > 0) {
@@ -118,7 +118,7 @@ static code_t __gui_slider_draw_vertical(canvas_t *canvas, tyui_slider_params_t 
         b.pos.y = bounds.pos.y + SLIDER_LABEL_PAD;
         b.pos.x = (bounds.pos.x + (bounds.size.width / 2)) - (value_lbl_size.width / 2);
         canvas_draw_text(canvas, b.pos.x, b.pos.y, __value_label_buf, 
-            theme->value_text.font_color, NULL, value_font, theme->value_text.font_size, &value_lbl_size);
+            theme->value_text.color, NULL, value_font, theme->value_text.font_size, &value_lbl_size);
     }
 
     size2_t name_lbl_size = {0};
@@ -138,7 +138,7 @@ static code_t __gui_slider_draw_vertical(canvas_t *canvas, tyui_slider_params_t 
         }
         b.pos.y = (bounds.pos.y + bounds.size.height) - (name_lbl_size.height + SLIDER_LABEL_PAD);
         canvas_draw_text(canvas, b.pos.x, b.pos.y, name_txt, 
-            theme->label_text.font_color, NULL, name_font, theme->label_text.font_size, &name_lbl_size);
+            theme->label_text.color, NULL, name_font, theme->label_text.font_size, &name_lbl_size);
     }
 
     // TRACK

@@ -104,6 +104,37 @@ nk_input_scroll(struct nk_context *ctx, struct nk_vec2 val)
     ctx->input.mouse.scroll_delta.y += val.y;
 }
 NK_API void
+nk_input_selection(struct nk_context *ctx, short delta)
+{
+    NK_ASSERT(ctx);
+    if (!ctx) return;
+    ctx->input.prev_selected_widget_id = ctx->input.selected_widget_id;
+    ctx->input.selected_widget_id += delta;
+
+    // TODO: should selection loop around immediately, or after selecting the last widget should
+    // the next selection be NONE before looping around?
+    if (ctx->input.selected_widget_id > ctx->prev_widget_id) {
+        ctx->input.selected_widget_id = -1;
+    } else if (ctx->input.selected_widget_id < -1) {
+        if (ctx->prev_widget_id > 0) {
+            ctx->input.selected_widget_id = ctx->prev_widget_id;
+        } else {
+            ctx->input.selected_widget_id = -1;
+        }
+    }
+
+    // TODO: or should selection loop around immediately after selecting the last widget?
+    // if (ctx->input.selected_widget_id < 0) {
+    //     if (ctx->prev_widget_id > 0) {
+    //         ctx->input.selected_widget_id = ctx->prev_widget_id;
+    //     } else {
+    //         ctx->input.selected_widget_id = -1;
+    //     }
+    // } else if (ctx->input.selected_widget_id > ctx->prev_widget_id) {
+    //     ctx->input.selected_widget_id = 0;
+    // }
+}
+NK_API void
 nk_input_glyph(struct nk_context *ctx, const nk_glyph glyph)
 {
     int len = 0;
@@ -154,6 +185,9 @@ nk_input_has_mouse_click_in_rect(const struct nk_input *i, enum nk_buttons id,
     const struct nk_mouse_button *btn;
     if (!i) return nk_false;
     btn = &i->mouse.buttons[id];
+    if (nk_input_is_widget_selected(i)) {
+        return nk_true;
+    }
     if (!NK_INBOX(btn->clicked_pos.x,btn->clicked_pos.y,b.x,b.y,b.w,b.h))
         return nk_false;
     return nk_true;
@@ -165,6 +199,9 @@ nk_input_has_mouse_click_in_button_rect(const struct nk_input *i, enum nk_button
     const struct nk_mouse_button *btn;
     if (!i) return nk_false;
     btn = &i->mouse.buttons[id];
+    if (nk_input_is_widget_selected(i)) {
+        return nk_true;
+    }
 #ifdef NK_BUTTON_TRIGGER_ON_RELEASE
     if (!NK_INBOX(btn->clicked_pos.x,btn->clicked_pos.y,b.x,b.y,b.w,b.h)
         || !NK_INBOX(i->mouse.down_pos.x,i->mouse.down_pos.y,b.x,b.y,b.w,b.h))
@@ -181,6 +218,9 @@ nk_input_has_mouse_click_down_in_rect(const struct nk_input *i, enum nk_buttons 
     const struct nk_mouse_button *btn;
     if (!i) return nk_false;
     btn = &i->mouse.buttons[id];
+    if (nk_input_is_widget_selected(i) && btn->down == down) {
+        return nk_true;
+    }
     return nk_input_has_mouse_click_in_rect(i, id, b) && (btn->down == down);
 }
 NK_API nk_bool
@@ -190,6 +230,9 @@ nk_input_is_mouse_click_in_rect(const struct nk_input *i, enum nk_buttons id,
     const struct nk_mouse_button *btn;
     if (!i) return nk_false;
     btn = &i->mouse.buttons[id];
+    if (nk_input_is_widget_selected(i) && btn->clicked > 0) {
+        return nk_true;
+    }
     return (nk_input_has_mouse_click_down_in_rect(i, id, b, nk_false) &&
             btn->clicked) ? nk_true : nk_false;
 }
@@ -215,13 +258,39 @@ NK_API nk_bool
 nk_input_is_mouse_hovering_rect(const struct nk_input *i, struct nk_rect rect)
 {
     if (!i) return nk_false;
+    struct nk_context *ctx = nk_get_current_context();
+    if (ctx != NULL && ctx->current_widget_id == i->selected_widget_id) {
+        /* if the widget is selected, it is always hovering */
+        return nk_true;
+    }
     return NK_INBOX(i->mouse.pos.x, i->mouse.pos.y, rect.x, rect.y, rect.w, rect.h);
 }
 NK_API nk_bool
 nk_input_is_mouse_prev_hovering_rect(const struct nk_input *i, struct nk_rect rect)
 {
     if (!i) return nk_false;
+    struct nk_context *ctx = nk_get_current_context();
+    if (ctx != NULL && ctx->current_widget_id == i->prev_selected_widget_id) {
+        /* if the widget is selected, it is always hovering */
+        return nk_true;
+    }
     return NK_INBOX(i->mouse.prev.x, i->mouse.prev.y, rect.x, rect.y, rect.w, rect.h);
+}
+NK_API nk_bool
+nk_input_is_widget_selected(const struct nk_input *i)
+{
+    if (!i) return nk_false;
+    struct nk_context *ctx = nk_get_current_context();
+    if (!ctx) return nk_false;
+    return ctx->current_widget_id == i->selected_widget_id;
+}
+NK_API nk_bool
+nk_input_was_widget_selected(const struct nk_input *i)
+{
+    if (!i) return nk_false;
+    struct nk_context *ctx = nk_get_current_context();
+    if (!ctx) return nk_false;
+    return ctx->current_widget_id == i->prev_selected_widget_id;
 }
 NK_API nk_bool
 nk_input_mouse_clicked(const struct nk_input *i, enum nk_buttons id, struct nk_rect rect)

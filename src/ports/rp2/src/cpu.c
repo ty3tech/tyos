@@ -32,3 +32,4 @@ code_t hal_cpu_core_empty(cpu_core_t *core) {
     }
     return CODE_SUCCESS;
 }
+

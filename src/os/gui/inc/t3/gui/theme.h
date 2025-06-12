@@ -64,12 +64,12 @@ typedef struct {
 #define GUI_BORDER_THEME(_name, ...) CONFIG(gui_border_theme_t, GUI_BORDER_THEME_##_name OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
-    color_t font_color;
+    color_t color;
     font_size_t font_size;
     font_family_id_t font_family;
 } gui_text_theme_t;
 #define GUI_TEXT_THEME_DARK \
-    .font_color = GRAYSCALE(225), \
+    .color = GRAYSCALE(225), \
     .font_size = 14, \
     .font_family = FONT_FAMILY_ROBOTO_REGULAR
 #define GUI_TEXT_THEME(_name, ...) CONFIG(gui_text_theme_t, GUI_TEXT_THEME_##_name OPT_VARGS(__VA_ARGS__))
