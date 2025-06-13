@@ -96,6 +96,8 @@ void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, c
     font_t *font, uint8_t font_size);
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
     color_t *bg_color, font_t *font, uint8_t font_size, size2_t *out_size);
+void canvas_draw_text_bounds(canvas_t *self, bounds2_t *bounds, const char *text, text_wrap_t wrap, 
+    color_t color, color_t *bg_color, font_t *font, uint8_t font_size, dim_t line_spacing);
 void canvas_draw_text16(canvas_t *self, pt1_t x, pt1_t y, const char16_t *text, 
     canvas_text_params_t *params);
 #endif

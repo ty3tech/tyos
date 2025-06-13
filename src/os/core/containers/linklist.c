@@ -73,6 +73,10 @@ static void *__linklist_iterator_next(iterator_t *itr) {
             itr->state = self->head;
         } else if (actual_dir == ITERATOR_DIR_REVERSE && self->tail != NULL) {
             itr->state = self->tail;
+        } else if (actual_dir == ITERATOR_DIR_REVERSE && self->head != NULL) {
+            // if we are looking in reverse and the tail is NULL, then if HEAD is not NULL,
+            // it means it is a single item list, so we set the state to head
+            itr->state = self->head;
         }
     } else {
         if (actual_dir == ITERATOR_DIR_FORWARD) {

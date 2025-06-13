@@ -320,7 +320,7 @@ typedef struct {
 #define ROT_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
     .sw_config = BTN_CTRL_CONFIG(), \
-    .debounce = to_ticks(100, TIME_PREC_MS)
+    .debounce = to_ticks(150, TIME_PREC_MS)
 #define ROT_CTRL_CONFIG(...) CONFIG(rot_ctrl_config_t, ROT_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

@@ -23,7 +23,7 @@ typedef struct __nuklear_interface nuklear_interface_t;
 typedef struct __nuklear_scene nuklear_scene_t;
 
 typedef code_t (*nuklear_scene_fn)(nuklear_scene_t *scene);
-typedef code_t (*nuklear_input_fn)(nuklear_interface_t *interface, gui_input_mgr_t *input_mgr, nuklear_scene_t *scene);
+typedef gui_input_handler_result_t (*nuklear_input_fn)(nuklear_interface_t *interface, gui_input_mgr_t *input_mgr, nuklear_scene_t *scene);
 
 typedef struct __nuklear_interface {
     gui_interface_immediate_t base;

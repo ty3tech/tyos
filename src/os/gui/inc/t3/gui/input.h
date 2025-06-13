@@ -2,6 +2,7 @@
 
 #include "t3/io/controls.h"
 #include "t3/math2d.h"
+#include "t3/containers/stack.h"
 
 
 
@@ -222,12 +223,24 @@ typedef struct __gui_input_pointer {
 } gui_input_pointer_t;
 
 
+typedef enum {
+    // the input event was not handled by the input handler
+    GUI_INPUT_HANDLER_RESULT_UNHANDLED,
+    // the input event was handled by the input handler but not consumed so it may bubble up to other handlers
+    GUI_INPUT_HANDLER_RESULT_HANDLED,
+    // the input event was handled by the input handler and consumed, it will not bubble up to other handlers
+    GUI_INPUT_HANDLER_RESULT_CONSUMED,
+    // the input handler encountered an error while processing the input event
+    GUI_INPUT_HANDLER_RESULT_ERROR,
+} gui_input_handler_result_t;
 
+typedef gui_input_handler_result_t (*gui_input_handler_fn)(gui_input_event_args_t *eargs);
 
 typedef struct __gui_input_mgr {
     gui_input_t **inputs;
     slen_t input_count;
     queue_t event_queue;
+    stack_t handler_stack;
 } gui_input_mgr_t;
 
 
@@ -235,6 +248,9 @@ code_t gui_input_mgr_init(gui_input_mgr_t *self, gui_input_t **inputs, slen_t in
 code_t gui_input_mgr_update(gui_input_mgr_t *self);
 code_t gui_input_mgr_add(gui_input_mgr_t *self, gui_input_t *input);
 code_t gui_input_mgr_remove(gui_input_mgr_t *self, gui_input_t *input);
+code_t gui_input_mgr_add_handler(gui_input_mgr_t *self, gui_input_handler_fn handler);
+code_t gui_input_mgr_remove_handler(gui_input_mgr_t *self, gui_input_handler_fn handler);
+code_t gui_input_mgr_handle_input(gui_input_mgr_t *self);
 void gui_input_mgr_dispose(gui_input_mgr_t *self);
 
 code_t gui_input_update(gui_input_t *self, queue_t *event_queue);

@@ -31,8 +31,10 @@ typedef struct {
 } progress_t;
 
 
-progress_t *progress_create(int step_size, int max, int init_status, const char *init_msg);
-code_t progress_init(progress_t *self, int step_size, int max, int init_status, const char *init_msg);
+progress_t *progress_create(int step_size, int max, progress_overage_behavior_t overage_behavior,
+     int init_status, const char *init_msg);
+code_t progress_init(progress_t *self, int step_size, int max, progress_overage_behavior_t overage_behavior, 
+    int init_status, const char *init_msg);
 code_t progress_increment(progress_t *self, int steps, int status, const char *msg);
 code_t progress_set_current(progress_t *self, int current, int status, const char *msg);
 code_t progress_set_max(progress_t *self, int max);

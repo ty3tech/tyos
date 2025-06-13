@@ -81,6 +81,10 @@ code_t gui_input_mgr_init(gui_input_mgr_t *self, gui_input_t **inputs, slen_t in
     debug_name_set(&queue_cfg, "gui_input_mgr_event_queue");
     queue_init(&self->event_queue, &queue_cfg);
 
+    stack_config_t stack_cfg = STACK_CONFIG();
+    debug_name_set(&stack_cfg, "gui_input_mgr_handler_stack");
+    stack_init(&self->handler_stack, &stack_cfg);
+
     for (slen_t i = 0; i < input_count; i++) {
         gui_input_t *input = inputs[i];
         if (input == NULL) {
@@ -125,6 +129,83 @@ code_t gui_input_mgr_update(gui_input_mgr_t *self) {
 code_t gui_input_mgr_add(gui_input_mgr_t *self, gui_input_t *input);
 
 code_t gui_input_mgr_remove(gui_input_mgr_t *self, gui_input_t *input);
+
+code_t gui_input_mgr_add_handler(gui_input_mgr_t *self, gui_input_handler_fn handler) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(handler != NULL, CODE_NULL_REF);
+
+    return stack_push(&self->handler_stack, handler);
+}
+
+code_t gui_input_mgr_remove_handler(gui_input_mgr_t *self, gui_input_handler_fn handler) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(handler != NULL, CODE_NULL_REF);
+
+    gui_input_handler_fn top_handler = stack_peek(&self->handler_stack);
+
+    if (top_handler == NULL) {
+        return error(CODE_NOT_FOUND, "gui_input_mgr_remove_handler: handler stack empty");
+    } else if (top_handler != handler) {
+        error(CODE_NOT_FOUND, "gui_input_mgr_remove_handler: handler %p not found at top of stack", handler);
+        // search the stack for the handler
+        iterator_t it;
+        container_get_iterator(&self->handler_stack.base.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_REVERSE);
+        while (it.next(&it)) {
+            gui_input_handler_fn current_handler = (gui_input_handler_fn)it.current;
+            if (current_handler == handler) {
+                // found the handler, remove it
+                return linklist_remove_last(&self->handler_stack.base, handler);
+            }
+        }
+        return error(CODE_NOT_FOUND, "gui_input_mgr_remove_handler: handler %p not found in stack", handler);
+    } else {
+        // if the handler is at the top of the stack, we can just pop it
+        stack_pop(&self->handler_stack);
+        return CODE_SUCCESS;
+    }
+}
+
+code_t gui_input_mgr_handle_input(gui_input_mgr_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    container_size_t event_count = self->event_queue.count;
+    slen_t errors = 0;
+    iterator_t it;
+    
+    while (self->event_queue.count > 0) {
+        gui_input_event_args_t *eargs = queue_dequeue(&self->event_queue);
+        // ITERATOR_DIR_FORWARD for a stack means we actually process the last item first (top of stack)
+        container_get_iterator(&self->handler_stack.base.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
+
+        while (iterator_next(&it)) {
+            gui_input_handler_fn current_handler = (gui_input_handler_fn)it.current;
+            gui_input_handler_result_t result = current_handler(eargs);
+            if (result == GUI_INPUT_HANDLER_RESULT_ERROR) {
+                errors++;
+                error(CODE_ERROR, "gui_input_mgr_handle_input: handler %p returned an error", current_handler);
+            } else if (result == GUI_INPUT_HANDLER_RESULT_CONSUMED) {
+                // event was handled and consumed, so we can stop processing
+                break;
+            } else if (result == GUI_INPUT_HANDLER_RESULT_UNHANDLED) {
+                // event was not handled, continue to the next handler
+                continue;
+            } else if (result == GUI_INPUT_HANDLER_RESULT_HANDLED) {
+                // event was handled but not consumed, so we can continue to the next handler
+                // TODO: anything different to do here than just continue?
+                // maybe we can get rid of one of the handler results if handled/unhandled are the same?
+                continue;
+            }
+        }
+    }
+
+    if (event_count > 0 && errors == event_count) {
+        return CODE_ERROR;
+    } else if (errors > 0) {
+        return CODE_PARTIAL_SUCCESS;
+    } else {
+        return CODE_SUCCESS; 
+    }
+}
 
 void gui_input_mgr_dispose(gui_input_mgr_t *self) {
     if (self == NULL) return;

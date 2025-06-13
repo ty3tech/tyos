@@ -56,6 +56,8 @@ typedef const struct __font_family {
         uint8_t c, color_t color, color_t *bg_color, font_size_t font_size);
     code_t (*draw_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size);
+    code_t (*draw_text_bounds)(font_t *font, drawing_surface_t *surface, bounds2_t *bounds, 
+        const char *text, text_wrap_t wrap, color_t color, color_t *bg_color, font_size_t font_size, dim_t line_spacing);
     size2_t (*measure_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, font_size_t font_size, len_t str_len);
     dim_t (*get_height)(font_t *font, font_size_t font_size);
@@ -78,6 +80,8 @@ typedef const struct __font {
         uint8_t c, color_t color, color_t *bg_color, font_size_t font_size);
     code_t (*draw_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
         const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size);
+    code_t (*draw_text_bounds)(font_t *font, drawing_surface_t *surface, bounds2_t *bounds, 
+        const char *text, text_wrap_t wrap, color_t color, color_t *bg_color, font_size_t font_size, dim_t line_spacing);
     // code_t (*draw_text16)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
     //     const char16_t *text, canvas_text_params_t *params);
     size2_t (*measure_text)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 

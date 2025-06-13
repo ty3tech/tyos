@@ -344,7 +344,7 @@ static code_t __gui_scene_dispose(gui_scene_t *scene) {
     return CODE_UNHANDLED;
 }
 
-static code_t __gui_scene_handle_input(gui_scene_t *scene, gui_input_mgr_t *input_mgr) {
+static gui_input_handler_result_t __gui_scene_handle_input(gui_scene_t *scene, gui_input_mgr_t *input_mgr) {
     gui_scene_immediate_t *parent = scene->impl;
     nuklear_scene_t *self = parent->impl;
     validate(self != NULL);
@@ -353,7 +353,7 @@ static code_t __gui_scene_handle_input(gui_scene_t *scene, gui_input_mgr_t *inpu
     if (self->handle_input != NULL) {
         return self->handle_input(self->iface, input_mgr, self);
     }
-    return CODE_UNHANDLED;
+    return GUI_INPUT_HANDLER_RESULT_UNHANDLED;
 }
 
 code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface, char *name, nuklear_scene_config_t *config) {

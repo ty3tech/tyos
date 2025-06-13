@@ -19,7 +19,7 @@ font_family_t cousine_regular_fonts = {
     .measure_text = mcu_font_measure_text,
     .fixed_size = true,
     .get_height = mcu_font_get_height,
-    .get_font_size = mcu_font_get_size,
+    .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
     .fonts = (font_t*[6]){ 
         &cousine_regular_12_font,
         &cousine_regular_16_font,

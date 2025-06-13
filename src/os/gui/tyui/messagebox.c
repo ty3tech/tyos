@@ -103,11 +103,25 @@ code_t tyui_messagebox_draw(canvas_t *canvas, tyui_messagebox_params_t *params) 
     }
 
     if (params->message != NULL) {
-        canvas_draw_text(canvas, params->bounds.pos.x + theme->padding, 
-            params->bounds.pos.y + theme->padding + theme->title.text.font_size + theme->padding, 
-            params->message, theme->message_text.color, NULL, 
-            gui_text_theme_find_font(&theme->message_text), 
-            theme->message_text.font_size, NULL);
+        canvas_draw_text_bounds(canvas, &(bounds2_t){ 
+            .pos = { 
+                .x = params->bounds.pos.x + theme->padding,
+                .y = params->bounds.pos.y + theme->padding + theme->title.text.font_size + theme->padding
+            },
+            .size = { 
+                .width = params->bounds.size.width - (theme->padding * 2), 
+                .height = params->bounds.size.height - (theme->padding * 2) - theme->title.text.font_size - (theme->padding * 2)
+            },
+            .anchor = ANCHOR_TOP_LEFT
+        }, params->message, TEXT_WRAP_WORD, theme->message_text.color, NULL,
+            gui_text_theme_find_font(&theme->message_text),
+            theme->message_text.font_size, 0);
+
+        // canvas_draw_text(canvas, params->bounds.pos.x + theme->padding, 
+        //     params->bounds.pos.y + theme->padding + theme->title.text.font_size + theme->padding, 
+        //     params->message, theme->message_text.color, NULL, 
+        //     gui_text_theme_find_font(&theme->message_text), 
+        //     theme->message_text.font_size, NULL);
     }
     
     tyui_messagebox_btn_t **buttons = params->buttons;

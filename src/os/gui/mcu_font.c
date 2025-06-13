@@ -11,6 +11,8 @@ typedef struct {
     drawing_surface_t *surface;
     color_t color;
     color_t *bg_color;
+    pt2_t text_tl;
+    dim_t line_spacing;
     // bottom-right corner of the text, for measuring text size
     pt2_t text_br;
 } mcu_font_state_t;
@@ -76,7 +78,7 @@ static void __mf_pixel_callback(int16_t x, int16_t y, uint8_t count, uint8_t alp
     }
 }
 
-static uint8_t __mf_character_callback_t(int16_t x0, int16_t y0, mf_char character, void *s) {
+static uint8_t __mf_character_callback(int16_t x0, int16_t y0, mf_char character, void *s) {
     return mf_render_character(&((mcu_font_state_t *)s)->mf->font, x0, y0, character, __mf_pixel_callback, s);
 }
 
@@ -111,15 +113,62 @@ code_t mcu_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1
         .mf = mf,
         .surface = surface,
         .color = color,
+        .line_spacing = 0,
         .bg_color = bg_color,
+        .text_tl = {.x = x, .y = y},
     };
-    mf_render_aligned(&mf->font, x, y, MF_ALIGN_LEFT, text, 0, __mf_character_callback_t, &state);
-
+    mf_render_aligned(&mf->font, x, y, MF_ALIGN_LEFT, text, 0, __mf_character_callback, &state);
+    
     if (out_size != NULL) {
         out_size->width = state.text_br.x - x;
         out_size->height = state.text_br.y - y;
     }
     return CODE_SUCCESS;
+}
+
+static bool __mf_line_callback(mf_str line, uint16_t count, void *s) {
+    mcu_font_state_t *state = (mcu_font_state_t *)s;
+    size2_t line_size;
+
+    if_try (mcu_font_draw_text(state->font, state->surface, 
+        state->text_tl.x, state->text_tl.y, line, state->color, state->bg_color, 
+        state->font->get_font_size(state->font, state->mf->font.height), &line_size)) {
+        state->text_tl.y += line_size.height + state->line_spacing;
+        if (state->text_tl.x + line_size.width > state->text_br.x) {
+            state->text_br.x = state->text_tl.x + line_size.width;
+        }
+        if (state->text_tl.y > state->text_br.y) {
+            state->text_br.y = state->text_tl.y;
+        }
+        return true; // continue processing lines
+    } else {
+        error(CODE_ERROR, "mcu_font: mf_wordwrap failed to draw line");
+        return false; // stop processing lines
+    }
+    
+}
+
+code_t mcu_font_draw_text_bounds(font_t *font, drawing_surface_t *surface, bounds2_t *bounds, const char *text, 
+    text_wrap_t wrap, color_t color, color_t *bg_color, font_size_t font_size, dim_t line_spacing) {
+    font = __get_sized_font(font, font_size);
+    
+    const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
+
+    mcu_font_state_t state = {
+        .font = font,
+        .mf = mf,
+        .surface = surface,
+        .color = color,
+        .bg_color = bg_color,
+        .line_spacing = line_spacing,
+        .text_tl = bounds->pos,
+        .text_br = {
+            .x = bounds->pos.x + bounds->size.width,
+            .y = bounds->pos.y + bounds->size.height
+        }
+    };
+
+    mf_wordwrap(&mf->font, bounds->size.width, text, __mf_line_callback, &state);
 }
 
 // code_t (*draw_text16)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 

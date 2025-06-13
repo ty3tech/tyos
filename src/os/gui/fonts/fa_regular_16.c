@@ -2211,7 +2211,7 @@ font_t fa_regular_16_font = {
     .draw_text = mcu_font_draw_text,
     .measure_text = mcu_font_measure_text,
     .get_height = mcu_font_get_height,
-    .get_font_size = mcu_font_get_size,
+    .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
 };
 
 #endif

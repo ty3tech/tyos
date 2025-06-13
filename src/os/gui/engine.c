@@ -30,7 +30,7 @@ code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *can
     self->scene = NULL;
     self->user_callbacks.on_before_scene_draw = config->on_before_scene_draw;
     self->user_callbacks.on_after_scene_draw = config->on_after_scene_draw;
-    self->user_callbacks.on_update_input = config->on_update_input;
+    self->user_callbacks.on_handle_input = config->on_handle_input;
     self->user_callbacks.on_begin_scene = config->on_begin_scene;
     self->user_callbacks.on_end_scene = config->on_end_scene;
 
@@ -89,6 +89,30 @@ code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr) 
     return CODE_SUCCESS;
 }
 
+code_t gui_engine_add_input_handler(gui_engine_t *self, gui_input_handler_fn handler) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(handler != NULL, CODE_NULL_REF);
+
+    if (self->input_mgr == NULL) {
+        warn("gui_engine_add_input_handler: input_mgr is NULL, cannot add handler");
+        return CODE_NULL_REF;
+    }
+
+    return gui_input_mgr_add_handler(self->input_mgr, handler);
+}
+
+code_t gui_engine_remove_input_handler(gui_engine_t *self, gui_input_handler_fn handler) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(handler != NULL, CODE_NULL_REF);
+
+    if (self->input_mgr == NULL) {
+        warn("gui_engine_add_input_handler: input_mgr is NULL, cannot add handler");
+        return CODE_NULL_REF;
+    }
+
+    return gui_input_mgr_remove_handler(self->input_mgr, handler);
+}
+
 code_t gui_engine_update(gui_engine_t *self) {
     if (self->is_locked) {
         return CODE_LOCKED;
@@ -107,22 +131,23 @@ code_t gui_engine_update(gui_engine_t *self) {
 
     if (self->input_mgr != NULL) {
         try_fail(gui_input_mgr_update(self->input_mgr));
-    }
 
-    code_t handler_result = CODE_UNHANDLED;
-    if (self->scene != NULL && self->scene->on_scene_handle_input != NULL) {
-        // scene specific input handler has a chance to handle input and cancel the default input handling
-        handler_result = self->scene->on_scene_handle_input(self->scene, self->input_mgr);
-    }
+        // TODO: revisit all of these different input handlers and maybe consolidate into one system?
+        gui_input_handler_result_t handler_result = GUI_INPUT_HANDLER_RESULT_UNHANDLED;
+        if (self->scene != NULL && self->scene->on_scene_handle_input != NULL) {
+            // scene specific input handler has a chance to handle input and cancel the default input handling
+            handler_result = self->scene->on_scene_handle_input(self->scene, self->input_mgr);
+        }
 
-    if (self->user_callbacks.on_update_input != NULL && handler_result == CODE_UNHANDLED) {
-        if (self->input_mgr == NULL) {
-            warn("gui_engine_update: on_update_input is set but input_mgr is NULL");
-        } else {
-            try_fail(self->user_callbacks.on_update_input(self, self->input_mgr));
+        if (self->user_callbacks.on_handle_input != NULL && handler_result != GUI_INPUT_HANDLER_RESULT_CONSUMED) {
+            handler_result = self->user_callbacks.on_handle_input(self, self->input_mgr);
+        }
+
+        // TODO: should this happen before or after the scene/user input handlers?
+        if (handler_result != GUI_INPUT_HANDLER_RESULT_CONSUMED) {
+            try(gui_input_mgr_handle_input(self->input_mgr));
         }
     }
-
     if (self->scene != NULL && self->scene->on_scene_update != NULL) {
         return self->scene->on_scene_update(self->scene);
     } else {

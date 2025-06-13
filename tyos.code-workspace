@@ -238,7 +238,8 @@
 			"__nuklear_extensions.h": "c",
 			"fs.h": "c",
 			"ostream": "c",
-			"print": "c"
+			"print": "c",
+			"mcufont.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

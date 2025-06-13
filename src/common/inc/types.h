@@ -380,6 +380,8 @@ typedef enum {
 // TODO: should SUCCESS be result >= CODE_SUCCESS? or we just consider that !FAILURE?
 #define SUCCESS (result == CODE_SUCCESS)
 #define FAILURE (result < CODE_SUCCESS)
+#define IS_FAILURE(_result) (_result < CODE_SUCCESS)
+#define IS_SUCCESS(_result) (_result >= CODE_SUCCESS)
 #define RETURN_ON_FAILURE if (result < CODE_SUCCESS) return result
 #define MSG_ON_FAILURE(msg, ...) if (FAILURE) return error(result, msg, __VA_ARGS__)
 

@@ -3,12 +3,13 @@
 #include "t3/core/log.h"
 
 
-progress_t *progress_create(int step_size, int max, int init_status, const char *init_msg) {
+progress_t *progress_create(int step_size, int max, progress_overage_behavior_t overage_behavior,
+     int init_status, const char *init_msg) {
     progress_t *self = MALLOC(sizeof(progress_t));
     if (self == NULL) {
         return NULL;
     }
-    if_not_try(progress_init(self, step_size, max, init_status, init_msg)) {
+    if_not_try(progress_init(self, step_size, max, overage_behavior, init_status, init_msg)) {
         mem->free(self);
         return NULL;
     }
@@ -16,13 +17,14 @@ progress_t *progress_create(int step_size, int max, int init_status, const char 
     return self;
 }
 
-code_t progress_init(progress_t *self, int step_size, int max, int init_status, const char *init_msg) {
+code_t progress_init(progress_t *self, int step_size, int max, progress_overage_behavior_t overage_behavior, 
+    int init_status, const char *init_msg) {
     validate(self != NULL);
     validate(step_size != 0);
     validate(max != 0);
 
     self->current = 0;
-    self->overage_behavior = PROGRESS_OVERAGE_BEHAVIOR_CLAMP;
+    self->overage_behavior = overage_behavior;
     self->step_size = step_size;
     try_fail(progress_set_max(self, max));
 

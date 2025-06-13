@@ -51,8 +51,8 @@ typedef struct {
     } title;
 } tyui_messagebox_theme_t;
 #define TYUI_MESSAGEBOX_THEME_DARK \
-    .margin = 15, \
-    .padding = 10, \
+    .margin = 10, \
+    .padding = 5, \
     .bg = GRAYSCALE(30), \
     .border = { .color = GRAYSCALE(150), .thickness = 1 }, \
     .corner_radius = 8, \
@@ -95,6 +95,7 @@ typedef struct {
     // optional array of custom buttons. if NULL, default buttons will be used based on the action type
     tyui_messagebox_btn_t **buttons; 
     slen_t buttons_count;
+    sindex_t selected_button; // index of the currently selected button, if any
 } tyui_messagebox_params_t;
 #define TYUI_MESSAGEBOX_PARAMS_DEFAULT \
     .type = TYUI_MESSAGEBOX_TYPE_INFO, \
@@ -108,7 +109,8 @@ typedef struct {
     .user_data = NULL, \
     .bounds = {0}, \
     .buttons = NULL, \
-    .buttons_count = 0
+    .buttons_count = 0, \
+    .selected_button = -1
 #define TYUI_MESSAGEBOX_PARAMS(...) CONFIG(tyui_messagebox_params_t, TYUI_MESSAGEBOX_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

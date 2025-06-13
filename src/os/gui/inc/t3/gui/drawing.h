@@ -18,6 +18,13 @@ typedef enum {
 } text_wrap_t;
 
 typedef enum {
+    TEXT_ALIGN_LEFT,
+    TEXT_ALIGN_CENTER,
+    TEXT_ALIGN_RIGHT,
+    TEXT_ALIGN_JUSTIFY,
+} text_align_t;
+
+typedef enum {
     BORDER_PLACEMENT_INNER,
     BORDER_PLACEMENT_OUTER,
     BORDER_PLACEMENT_CENTER,

@@ -18,8 +18,8 @@ typedef struct __gui_engine gui_engine_t;
 typedef struct __gui_scene gui_scene_t;
 
 typedef code_t (*gui_scene_handler_t)(gui_scene_t *scene);
-typedef code_t (*gui_scene_input_handler_t)(gui_scene_t *scene, gui_input_mgr_t *input_mgr);
-typedef code_t (*gui_input_handler_t)(gui_engine_t *engine, gui_input_mgr_t *input_mgr);
+typedef gui_input_handler_result_t (*gui_scene_input_handler_t)(gui_scene_t *scene, gui_input_mgr_t *input_mgr);
+typedef gui_input_handler_result_t (*gui_input_handler_t)(gui_engine_t *engine, gui_input_mgr_t *input_mgr);
 
 typedef enum {
     GUI_MODE_IMMEDIATE,
@@ -88,7 +88,7 @@ typedef struct __gui_engine {
         gui_scene_handler_t on_begin_scene;
         gui_scene_handler_t on_before_scene_draw;
         gui_scene_handler_t on_after_scene_draw;
-        gui_input_handler_t on_update_input;
+        gui_input_handler_t on_handle_input;
         gui_scene_handler_t on_end_scene;
         // are all of these needed?
         // gui_scene_handler_t on_before_update;
@@ -100,7 +100,7 @@ typedef struct {
     gui_scene_handler_t on_begin_scene;
     gui_scene_handler_t on_before_scene_draw;
     gui_scene_handler_t on_after_scene_draw;
-    gui_input_handler_t on_update_input;
+    gui_input_handler_t on_handle_input;
     gui_scene_handler_t on_end_scene;
     gui_scene_t *initial_scene;
     gui_input_mgr_t *input_mgr;
@@ -108,7 +108,7 @@ typedef struct {
 #define GUI_ENGINE_CONFIG_DEFAULT \
     .on_before_scene_draw = NULL, \
     .on_after_scene_draw = NULL, \
-    .on_update_input = NULL, \
+    .on_handle_input = NULL, \
     .input_mgr = NULL, \
     .initial_scene = NULL
 #define GUI_ENGINE_CONFIG(...) CONFIG(gui_engine_config_t, GUI_ENGINE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
@@ -118,6 +118,8 @@ void gui_interface_init(gui_interface_t *self, gui_mode_t mode);
 
 code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *canvas, gui_engine_config_t *config);
 code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr);
+code_t gui_engine_add_input_handler(gui_engine_t *self, gui_input_handler_fn handler);
+code_t gui_engine_remove_input_handler(gui_engine_t *self, gui_input_handler_fn handler);
 code_t gui_engine_update(gui_engine_t *self);
 code_t gui_engine_draw(gui_engine_t *self);
 code_t gui_engine_lock(gui_engine_t *self);
