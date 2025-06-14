@@ -77,6 +77,7 @@ typedef struct {
     messagebox_action_handler_t handler;
     // optional theme for the button, if NULL, the default theme will be used
     tyui_button_theme_t *theme;
+    tyui_messagebox_action_t action;
     void *user_data;
 } tyui_messagebox_btn_t;
 
@@ -96,6 +97,7 @@ typedef struct {
     tyui_messagebox_btn_t **buttons; 
     slen_t buttons_count;
     sindex_t selected_button; // index of the currently selected button, if any
+    bool button_pressed;
 } tyui_messagebox_params_t;
 #define TYUI_MESSAGEBOX_PARAMS_DEFAULT \
     .type = TYUI_MESSAGEBOX_TYPE_INFO, \
@@ -110,7 +112,8 @@ typedef struct {
     .bounds = {0}, \
     .buttons = NULL, \
     .buttons_count = 0, \
-    .selected_button = -1
+    .selected_button = -1, \
+    .button_pressed = false
 #define TYUI_MESSAGEBOX_PARAMS(...) CONFIG(tyui_messagebox_params_t, TYUI_MESSAGEBOX_PARAMS_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

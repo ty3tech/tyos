@@ -13,6 +13,7 @@ typedef struct __gui_input_pointer gui_input_pointer_t;
 typedef struct __gui_input_button gui_input_button_t;
 typedef struct __gui_input_scroller gui_input_scroller_t;
 typedef struct __gui_input_mgr gui_input_mgr_t;
+typedef struct __gui_input_handler gui_input_handler_t;
 
 // TODO: should there be a polling variation of these inputs? right now they depend on events
 typedef enum {
@@ -230,11 +231,21 @@ typedef enum {
     GUI_INPUT_HANDLER_RESULT_HANDLED,
     // the input event was handled by the input handler and consumed, it will not bubble up to other handlers
     GUI_INPUT_HANDLER_RESULT_CONSUMED,
+    // the input handler wants to invalidate the event queue, e.g. to prevent further processing of events
+    // this is useful when the input handler makes a change that renders any further input events irrelevant
+    // such as a scene change or a state change that affects the input handling logic
+    GUI_INPUT_HANDLER_RESULT_INVALIDATE_QUEUE, 
     // the input handler encountered an error while processing the input event
     GUI_INPUT_HANDLER_RESULT_ERROR,
 } gui_input_handler_result_t;
 
-typedef gui_input_handler_result_t (*gui_input_handler_fn)(gui_input_event_args_t *eargs);
+typedef gui_input_handler_result_t (*gui_input_handler_fn)(gui_input_handler_t *handler, gui_input_event_args_t *eargs);
+
+typedef struct __gui_input_handler {
+    gui_input_handler_fn handler;
+    impl_t impl;
+    void *user_data;
+} gui_input_handler_t;
 
 typedef struct __gui_input_mgr {
     gui_input_t **inputs;
@@ -248,9 +259,10 @@ code_t gui_input_mgr_init(gui_input_mgr_t *self, gui_input_t **inputs, slen_t in
 code_t gui_input_mgr_update(gui_input_mgr_t *self);
 code_t gui_input_mgr_add(gui_input_mgr_t *self, gui_input_t *input);
 code_t gui_input_mgr_remove(gui_input_mgr_t *self, gui_input_t *input);
-code_t gui_input_mgr_add_handler(gui_input_mgr_t *self, gui_input_handler_fn handler);
-code_t gui_input_mgr_remove_handler(gui_input_mgr_t *self, gui_input_handler_fn handler);
+code_t gui_input_mgr_add_handler(gui_input_mgr_t *self, gui_input_handler_t *handler);
+code_t gui_input_mgr_remove_handler(gui_input_mgr_t *self, gui_input_handler_t *handler);
 code_t gui_input_mgr_handle_input(gui_input_mgr_t *self);
+void gui_input_mgr_clear_events(gui_input_mgr_t *self);
 void gui_input_mgr_dispose(gui_input_mgr_t *self);
 
 code_t gui_input_update(gui_input_t *self, queue_t *event_queue);

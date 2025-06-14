@@ -89,7 +89,7 @@ code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr) 
     return CODE_SUCCESS;
 }
 
-code_t gui_engine_add_input_handler(gui_engine_t *self, gui_input_handler_fn handler) {
+code_t gui_engine_add_input_handler(gui_engine_t *self, gui_input_handler_t *handler) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(handler != NULL, CODE_NULL_REF);
 
@@ -101,7 +101,7 @@ code_t gui_engine_add_input_handler(gui_engine_t *self, gui_input_handler_fn han
     return gui_input_mgr_add_handler(self->input_mgr, handler);
 }
 
-code_t gui_engine_remove_input_handler(gui_engine_t *self, gui_input_handler_fn handler) {
+code_t gui_engine_remove_input_handler(gui_engine_t *self, gui_input_handler_t *handler) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(handler != NULL, CODE_NULL_REF);
 
@@ -131,6 +131,13 @@ code_t gui_engine_update(gui_engine_t *self) {
 
     if (self->input_mgr != NULL) {
         try_fail(gui_input_mgr_update(self->input_mgr));
+
+        // TODO: some input handlers can change the scene or other actions that should invalidate
+        // any remaining input events in the queue, as they may not be relevant anymore or worse they
+        // may cause unexpected behavior if processed after the scene has changed, etc.
+        // right now this happens inside the input_mgr, which has no reference to the engine or scene,
+        // so it cannot make decisions based on the current scene or engine state.
+        // this may be handled now using the GUI_INPUT_HANDLER_RESULT_INVALIDATE_QUEUE result...
 
         // TODO: revisit all of these different input handlers and maybe consolidate into one system?
         gui_input_handler_result_t handler_result = GUI_INPUT_HANDLER_RESULT_UNHANDLED;

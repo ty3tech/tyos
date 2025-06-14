@@ -130,34 +130,36 @@ code_t gui_input_mgr_add(gui_input_mgr_t *self, gui_input_t *input);
 
 code_t gui_input_mgr_remove(gui_input_mgr_t *self, gui_input_t *input);
 
-code_t gui_input_mgr_add_handler(gui_input_mgr_t *self, gui_input_handler_fn handler) {
+code_t gui_input_mgr_add_handler(gui_input_mgr_t *self, gui_input_handler_t *handler) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(handler != NULL, CODE_NULL_REF);
 
     return stack_push(&self->handler_stack, handler);
 }
 
-code_t gui_input_mgr_remove_handler(gui_input_mgr_t *self, gui_input_handler_fn handler) {
+code_t gui_input_mgr_remove_handler(gui_input_mgr_t *self, gui_input_handler_t *handler) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(handler != NULL, CODE_NULL_REF);
 
-    gui_input_handler_fn top_handler = stack_peek(&self->handler_stack);
+    gui_input_handler_t *top_handler = stack_peek(&self->handler_stack);
 
     if (top_handler == NULL) {
         return error(CODE_NOT_FOUND, "gui_input_mgr_remove_handler: handler stack empty");
     } else if (top_handler != handler) {
         error(CODE_NOT_FOUND, "gui_input_mgr_remove_handler: handler %p not found at top of stack", handler);
         // search the stack for the handler
-        iterator_t it;
-        container_get_iterator(&self->handler_stack.base.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_REVERSE);
-        while (it.next(&it)) {
-            gui_input_handler_fn current_handler = (gui_input_handler_fn)it.current;
-            if (current_handler == handler) {
-                // found the handler, remove it
-                return linklist_remove_last(&self->handler_stack.base, handler);
-            }
-        }
-        return error(CODE_NOT_FOUND, "gui_input_mgr_remove_handler: handler %p not found in stack", handler);
+        return linklist_remove_last(&self->handler_stack.base, handler);
+
+        // iterator_t it;
+        // container_get_iterator(&self->handler_stack.base.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_REVERSE);
+        // while (it.next(&it)) {
+        //     gui_input_handler_t *current_handler = (gui_input_handler_t *)it.current;
+        //     if (current_handler == handler) {
+        //         // found the handler, remove it
+        //         return linklist_remove_last(&self->handler_stack.base, handler);
+        //     }
+        // }
+        // return error(CODE_NOT_FOUND, "gui_input_mgr_remove_handler: handler %p not found in stack", handler);
     } else {
         // if the handler is at the top of the stack, we can just pop it
         stack_pop(&self->handler_stack);
@@ -178,8 +180,8 @@ code_t gui_input_mgr_handle_input(gui_input_mgr_t *self) {
         container_get_iterator(&self->handler_stack.base.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
 
         while (iterator_next(&it)) {
-            gui_input_handler_fn current_handler = (gui_input_handler_fn)it.current;
-            gui_input_handler_result_t result = current_handler(eargs);
+            gui_input_handler_t *current_handler = (gui_input_handler_t *)it.current;
+            gui_input_handler_result_t result = current_handler->handler(current_handler, eargs);
             if (result == GUI_INPUT_HANDLER_RESULT_ERROR) {
                 errors++;
                 error(CODE_ERROR, "gui_input_mgr_handle_input: handler %p returned an error", current_handler);
@@ -194,6 +196,13 @@ code_t gui_input_mgr_handle_input(gui_input_mgr_t *self) {
                 // TODO: anything different to do here than just continue?
                 // maybe we can get rid of one of the handler results if handled/unhandled are the same?
                 continue;
+            } else if (result == GUI_INPUT_HANDLER_RESULT_INVALIDATE_QUEUE) {
+                // the handler wants to invalidate the event queue, so we clear it
+                gui_input_mgr_clear_events(self);
+                // and stop processing further handlers
+                break;
+            } else {
+                warn("gui_input_mgr_handle_input: handler %p returned an unknown result %d", current_handler, result);
             }
         }
     }
@@ -205,6 +214,16 @@ code_t gui_input_mgr_handle_input(gui_input_mgr_t *self) {
     } else {
         return CODE_SUCCESS; 
     }
+}
+
+void gui_input_mgr_clear_events(gui_input_mgr_t *self) {
+    if (self == NULL) {
+        error(CODE_NULL_REF, "gui_input_mgr_clear_events: self is NULL");
+        return;
+    }
+
+    // clear the event queue
+    queue_clear(&self->event_queue);
 }
 
 void gui_input_mgr_dispose(gui_input_mgr_t *self) {

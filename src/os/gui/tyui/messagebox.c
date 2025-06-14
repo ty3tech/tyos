@@ -12,6 +12,10 @@ static void __messagebox_hide_handler(tyui_messagebox_action_t action, void *use
     }
 }
 
+code_t tyui_messagebox_register_input_handler(gui_engine_t *engine, tyui_messagebox_params_t *params) {
+    
+}
+
 code_t tyui_messagebox_draw(canvas_t *canvas, tyui_messagebox_params_t *params) {
     if (params == NULL) {
         return error(CODE_NULL_REF, "gui_messagebox_show: params is NULL");
@@ -133,6 +137,7 @@ code_t tyui_messagebox_draw(canvas_t *canvas, tyui_messagebox_params_t *params) 
         if (has_all_flags(params->actions, TYUI_MESSAGEBOX_ACTION_OK)) {
             tyui_messagebox_btn_t *btn = &tmp_buttons[btn_count++];
             btn->text = "OK";
+            btn->action = TYUI_MESSAGEBOX_ACTION_OK;
             btn->handler = params->ok_action != NULL ? params->ok_action : __messagebox_hide_handler;
             btn->theme = &theme->buttons.ok;
             btn->user_data = params->user_data;
@@ -140,6 +145,7 @@ code_t tyui_messagebox_draw(canvas_t *canvas, tyui_messagebox_params_t *params) 
         if (has_all_flags(params->actions, TYUI_MESSAGEBOX_ACTION_CANCEL)) {
             tyui_messagebox_btn_t *btn = &tmp_buttons[btn_count++];
             btn->text = "CANCEL";
+            btn->action = TYUI_MESSAGEBOX_ACTION_CANCEL;
             btn->handler = params->cancel_action != NULL ? params->cancel_action : __messagebox_hide_handler;
             btn->theme = &theme->buttons.cancel;
             btn->user_data = params->user_data;
@@ -147,6 +153,7 @@ code_t tyui_messagebox_draw(canvas_t *canvas, tyui_messagebox_params_t *params) 
         if (has_all_flags(params->actions, TYUI_MESSAGEBOX_ACTION_YES)) {
             tyui_messagebox_btn_t *btn = &tmp_buttons[btn_count++];
             btn->text = "YES";
+            btn->action = TYUI_MESSAGEBOX_ACTION_YES;
             btn->handler = params->yes_action != NULL ? params->yes_action : __messagebox_hide_handler;
             btn->theme = &theme->buttons.yes;
             btn->user_data = params->user_data;
@@ -154,6 +161,7 @@ code_t tyui_messagebox_draw(canvas_t *canvas, tyui_messagebox_params_t *params) 
         if (has_all_flags(params->actions, TYUI_MESSAGEBOX_ACTION_NO)) {
             tyui_messagebox_btn_t *btn = &tmp_buttons[btn_count++];
             btn->text = "NO";
+            btn->action = TYUI_MESSAGEBOX_ACTION_NO;
             btn->handler = params->no_action != NULL ? params->no_action : __messagebox_hide_handler;
             btn->theme = &theme->buttons.no;
             btn->user_data = params->user_data;
@@ -185,10 +193,25 @@ code_t tyui_messagebox_draw(canvas_t *canvas, tyui_messagebox_params_t *params) 
                 .anchor = ANCHOR_TOP_LEFT
             };
 
+            tyui_button_state_t btn_state = TYUI_BUTTON_STATE_NORMAL;
+            
+            if (params->selected_button == i) {
+                if (params->button_pressed) {
+                    btn_state = TYUI_BUTTON_STATE_PRESSED;
+
+                    // TODO: this is pretty inelegant at the moment, button handlers should be
+                    // handled within the button function itself, not here
+                    // we need to hook up the handler to the button press
+                    btn->handler(btn->action, btn->user_data);
+                } else {
+                    btn_state = TYUI_BUTTON_STATE_SELECTED;
+                }
+            }
+
             tyui_button_draw(canvas, &(tyui_button_params_t){
                 .theme = btn->theme ? btn->theme : &theme->buttons.custom,
                 .text = btn->text,
-                .state = TYUI_BUTTON_STATE_NORMAL,
+                .state = btn_state,
                 .bounds = btn_bounds,
                 .user_data = btn->user_data
             });
