@@ -7,24 +7,52 @@
 
 //**** RHYTHM ****//
 static void __rhythm_calc_durations(rhythm_t *self) {
-    self->note_duration = (ticks_t)(time_convert(60.0 / ((time_base_t)self->tempo / ((time_base_t)self->meter.bottom / 4.0)), TIME_PREC_S, TIME_PREC_TICKS));
-    self->bar_duration = self->note_duration * self->meter.top;
+    self->beat_duration = time_convert(60.0 / self->tempo, TIME_PREC_S, TIME_PREC_TICKS);
+
+    if (self->timecode_precision == 0) {
+        error(CODE_INVALID_ARGS, "timecode_precision cannot be 0");
+        self->timecode_precision = TIMECODE_PRECISION_DEFAULT;
+    }
+
+    if (self->timecode_precision > 0) {
+        self->frame_duration = self->beat_duration / self->frame_duration;
+    } else if (self->timecode_precision < 0) {
+        self->frame_duration = self->beat_duration * -self->frame_duration;
+    }
+
+    // self->beat_duration = (ticks_t)(time_convert(60.0 / ((time_base_t)self->tempo / ((time_base_t)self->meter.bottom)), TIME_PREC_S, TIME_PREC_TICKS));
+    // self->note_duration = (ticks_t)(time_convert(60.0 / ((time_base_t)self->tempo / ((time_base_t)self->meter.bottom / 4.0)), TIME_PREC_S, TIME_PREC_TICKS));
+    // self->bar_duration = self->note_duration * self->meter.top;
 }
 
-rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, beat_precision_t precision) {
+rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision) {
     rhythm_t *self = mem->alloc(sizeof(rhythm_t));
-    return rhythm_init(self, clock, tempo, meter_top, meter_bottom, precision);
+    return rhythm_init(self, clock, tempo, meter_top, meter_bottom, timecode_precision);
 }
 
-rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, beat_precision_t precision) {
+rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision) {
     self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
-    rhythm_change(self, tempo, meter_top, meter_bottom, precision);
+    rhythm_change(self, tempo, meter_top, meter_bottom, timecode_precision);
     return self;
 }
 
-// ticks_t rhythm_get_duration(rhythm_t *self, note_duration_t note_len, bool triplet, bool dotted) {
-ticks_t rhythm_get_duration(rhythm_t *self, beat_t note_len, bool triplet, bool dotted) {
-    ticks_t len = (ticks_t)(((double)self->meter.bottom / (double)note_len) * (double)self->note_duration);
+ticks_t rhythm_get_beat_duration(rhythm_t *self, beat_t beat) {
+    if (beat <= 0) {
+        error(CODE_INVALID_ARGS, "beat must be greater than 0");
+        return 0;
+    }
+
+    divmodu32_result_t divmod = divmodu32(beat, self->meter.bottom);
+    ticks_t len = (divmod.quotient * self->beat_duration) + (self->beat_duration / divmod.remainder);
+    
+    return self->beat_duration * beat;
+}
+
+// ticks_t rhythm_get_note_duration(rhythm_t *self, note_duration_t note_len, bool triplet, bool dotted) {
+ticks_t rhythm_get_note_duration(rhythm_t *self, beat_t note_len, bool triplet, bool dotted) {
+    ticks_t len = rhythm_get_beat_duration(self, note_len);
+
+    // ticks_t len = (ticks_t)(((double)self->meter.bottom / (double)note_len) * (double)self->note_duration);
     if (triplet) {
         len *= (2.0 / 3.0);
     }
@@ -34,15 +62,12 @@ ticks_t rhythm_get_duration(rhythm_t *self, beat_t note_len, bool triplet, bool 
     return len;
 }
 
-ticks_t rhythm_get_beat_duration(rhythm_t *self, beat_t beat) {
-    if (beat > 0) {
-        return self->bar_duration / beat;
-    } else if (beat < 0) {
-        return self->bar_duration - (self->bar_duration / -beat);
-    } else {
-        error(CODE_INVALID_ARGS, "invalid beat value: 0");
-        return 0;
-    }
+ticks_t rhythm_get_bar_duration(rhythm_t *self) {
+    return self->beat_duration * self->meter.top;
+}
+
+ticks_t rhythm_get_timecode_duration(rhythm_t *self, timecode_t tc) {
+    return tc * self->frame_duration;
 }
 
 void rhythm_change_tempo(rhythm_t *self, uint16_t tempo) {
@@ -135,7 +160,7 @@ code_t rhythmic_timeline_init(rhythmic_timeline_t *self, rhythm_t *rhythm, stopw
 
     if (self->rhythm == NULL) {
         warn("rhythmic_timeline_init: rhythm is NULL, allocating default rhythm");
-        self->rhythm = rhythm_create(NULL, 120, 4, 4, BEAT_PRECISION_DEFAULT); // default to 120 BPM, 4/4 time
+        self->rhythm = rhythm_create(NULL, 120, 4, 4, TIMECODE_PRECISION_DEFAULT); // default to 120 BPM, 4/4 time
         if (self->rhythm == NULL) {
             return error(CODE_ALLOC_FAIL, "Failed to create default rhythm");
         }
@@ -206,7 +231,7 @@ static code_t __update_pos(rhythmic_timeline_t *self) {
     validatec(self->clock != NULL, CODE_NULL_REF);
 
     // TODO: recalculate the current bar and beat based on the elapsed ticks
-    divmodu64_result_t divmod = divmodu64(self->clock->elapsed_ticks, self->rhythm->bar_duration);
+    divmodu64_result_t divmod = divmodu64(self->clock->elapsed_ticks, rhythm_get_bar_duration(self->rhythm));
     self->pos.bar = (beat_t)divmod.quotient;
 
 

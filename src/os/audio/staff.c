@@ -120,7 +120,7 @@ index_t music_staff_get_measure_at(music_staff_t *self, ticks_t ticks) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(self->measure_count > 0, CODE_INVALID_STATE);
 
-    ticks_t measure_duration = self->timeline.base->rhythm->bar_duration;
+    ticks_t measure_duration = rhythm_get_bar_duration(self->timeline.base->rhythm);
     index_t measure_index = (index_t)(ticks / measure_duration);
 
     if (measure_index < 0 || measure_index >= self->measure_count) {

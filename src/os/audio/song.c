@@ -199,8 +199,8 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
     note_rhythm_set_dotted(&channel->sound->note.note_rhythm, rand_chance(.05));
     note_rhythm_set_tuplet(&channel->sound->note.note_rhythm, rand_chance(.05));
     note_rhythm_set_tied(&channel->sound->note.note_rhythm, rand_chance(.05));
-    // channel->note_end = player->clock->ticks + rhythm_get_duration(&player->rhythm, channel->rhythm.duration, channel->rhythm.triplet, channel->rhythm.dotted);
-    channel->sound->end = player->clock->ticks + rhythm_get_duration(&player->rhythm, 
+    // channel->note_end = player->clock->ticks + rhythm_get_note_duration(&player->rhythm, channel->rhythm.duration, channel->rhythm.triplet, channel->rhythm.dotted);
+    channel->sound->end = player->clock->ticks + rhythm_get_note_duration(&player->rhythm, 
         channel->sound->note.note_rhythm.duration, 
         note_rhythm_is_tuplet(&channel->sound->note.note_rhythm), 
         note_rhythm_is_dotted(&channel->sound->note.note_rhythm, 1));
@@ -304,14 +304,14 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
     scale_state_t *state = (scale_state_t*)self->state;
 
     if (state->duration == 0) {
-        state->duration = rhythm_get_duration(&player->rhythm, SCALE_NOTE_LENGTH, false, false);
+        state->duration = rhythm_get_note_duration(&player->rhythm, SCALE_NOTE_LENGTH, false, false);
         for (uint8_t i = 0; i < self->config.channel_count; i++) {
             music_generator_channel_t *channel = &self->channels[i];
             // TODO: channel settings shouldn't be necessary
             channel->sound->note.note_rhythm.duration = SCALE_NOTE_LENGTH;
             note_rhythm_set_dotted(&channel->sound->note.note_rhythm, false);
             note_rhythm_set_tuplet(&channel->sound->note.note_rhythm, false);
-            channel->duration = rhythm_get_duration(&player->rhythm, 
+            channel->duration = rhythm_get_note_duration(&player->rhythm, 
                 channel->sound->note.note_rhythm.duration, 
                 note_rhythm_is_tuplet(&channel->sound->note.note_rhythm),
                 note_rhythm_is_dotted(&channel->sound->note.note_rhythm, 1));

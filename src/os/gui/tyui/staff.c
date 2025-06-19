@@ -57,7 +57,7 @@ code_t tyui_staff_draw(canvas_t *canvas, music_staff_t *staff, tyui_staff_params
 
     udim_t offset = params->selection_bar_offset;
 
-    ticks_t ticks_offset = staff->timeline.base->rhythm->bar_duration * params->staff_pos.bar;
+    // ticks_t ticks_offset = staff->timeline.base->rhythm->bar_duration * params->staff_pos.bar;
     
 
     return CODE_SUCCESS;
