@@ -3,6 +3,7 @@
 
 #include "t3/core.h"
 #include "t3/gui/canvas.h"
+#include "t3/gui/color.h"
 #include "t3/gui/theme.h"
 #include "t3/gui/input.h"
 
@@ -28,6 +29,7 @@ typedef enum {
 
 typedef enum {
     GUI_IMPL_NONE,
+    GUI_IMPL_TYUI,
     GUI_IMPL_NUKLEAR,
     GUI_IMPL_ELEMENTS,
     GUI_IMPL_CUSTOM,
@@ -64,6 +66,10 @@ typedef struct {
     gui_scene_handler_t on_scene_update;
     gui_scene_handler_t on_scene_dispose;
     gui_scene_input_handler_fn on_scene_handle_input;
+    // optional, to specify less than the full display bounds for the scene to be rendered
+    // if left unset, the scene will use the full canvas bounds
+    bounds2_t bounds;
+    impl_t impl; // implementation-specific data, can be used to store additional state or context for the scene
 } gui_scene_config_t;
 #define GUI_SCENE_CONFIG_DEFAULT \
     .gui_type = GUI_IMPL_CUSTOM, \
@@ -73,7 +79,9 @@ typedef struct {
     .on_scene_draw = NULL, \
     .on_scene_update = NULL, \
     .on_scene_dispose = NULL, \
-    .on_scene_handle_input = NULL
+    .on_scene_handle_input = NULL, \
+    .bounds = BOUNDS2_EMPTY, \
+    .impl = NULL
 #define GUI_SCENE_CONFIG(...) CONFIG(gui_scene_config_t, GUI_SCENE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 typedef struct __gui_engine {
@@ -129,5 +137,6 @@ code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene);
 
 code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config);
 bool gui_scene_is_active(gui_scene_t *self);
+canvas_t *gui_scene_get_canvas(gui_scene_t *self);
 
 #endif

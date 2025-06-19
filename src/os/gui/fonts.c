@@ -138,8 +138,127 @@ font_size_t font_get_fixed_size(font_t *font) {
 
     return FONT_SIZE_INVALID;
 }
-// const font_caps_t font_caps_true = __font_caps_true;
-// const font_caps_t font_caps_false = __font_caps_false;
+
+code_t font_draw_char(font_t *self, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    char c, color_t color, color_t *bg_color, font_size_t font_size) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(surface != NULL, CODE_NULL_REF);
+
+    if (self->draw_char == NULL) {
+        return error(CODE_UNIMPLEMENTED, "font_draw_char: font does not support drawing characters");
+    }
+    
+    return self->draw_char(self, surface, x, y, c, color, bg_color, font_size);
+}
+
+code_t font_draw_text(font_t *self, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    const char *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(surface != NULL, CODE_NULL_REF);
+    validatec(text != NULL, CODE_NULL_REF);
+    if (self->draw_text == NULL) {
+        return error(CODE_UNIMPLEMENTED, "font_draw_text: font does not support drawing text");
+    }
+
+    return self->draw_text(self, surface, x, y, text, color, bg_color, font_size, out_size);
+}
+
+code_t font_draw_text_bounds(font_t *font, drawing_surface_t *surface, bounds2_t *bounds, 
+    const char *text, text_wrap_t wrap, color_t color, color_t *bg_color, font_size_t font_size, dim_t line_spacing) {
+    validatec(font != NULL, CODE_NULL_REF);
+    validatec(surface != NULL, CODE_NULL_REF);
+    validatec(bounds != NULL, CODE_NULL_REF);
+    validatec(text != NULL, CODE_NULL_REF);
+    if (font->draw_text_bounds == NULL) {
+        return error(CODE_UNIMPLEMENTED, "font_draw_text_bounds: font does not support drawing text bounds");
+    }
+    if (bounds->size.width <= 0 || bounds->size.height <= 0) {
+        return error(CODE_INVALID_SIZE, "font_draw_text_bounds: bounds size is invalid");
+    }
+    if (wrap == TEXT_WRAP_NONE) {
+        warn("font_draw_text_bounds: wrap is set to TEXT_WRAP_NONE, text will not be wrapped");
+        return font_draw_text(font, surface, bounds->pos.x, bounds->pos.y, text, color, bg_color, font_size, NULL);
+    }
+
+    return font->draw_text_bounds(font, surface, bounds, text, wrap, color, bg_color, font_size, line_spacing);
+}
+
+code_t font_draw_char16(font_t *self, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    char16_t c, color_t color, color_t *bg_color, font_size_t font_size) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(surface != NULL, CODE_NULL_REF);
+    if (self->draw_char16 == NULL) {
+        return error(CODE_UNIMPLEMENTED, "font_draw_char16: font does not support drawing characters");
+    }
+    return self->draw_char16(self, surface, x, y, c, color, bg_color, font_size);
+}
+
+code_t font_draw_text16(font_t *self, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    const char16_t *text, color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(surface != NULL, CODE_NULL_REF);
+    validatec(text != NULL, CODE_NULL_REF);
+    if (self->draw_text16 == NULL) {
+        return error(CODE_UNIMPLEMENTED, "font_draw_text16: font does not support drawing text");
+    }
+    return self->draw_text16(self, surface, x, y, text, color, bg_color, font_size, out_size);
+}
+
+code_t font_draw_text_bounds16(font_t *font, drawing_surface_t *surface, bounds2_t *bounds, 
+    const char16_t *text, text_wrap_t wrap, color_t color, color_t *bg_color, font_size_t font_size, dim_t line_spacing) {
+    validatec(font != NULL, CODE_NULL_REF);
+    validatec(surface != NULL, CODE_NULL_REF);
+    validatec(bounds != NULL, CODE_NULL_REF);
+    validatec(text != NULL, CODE_NULL_REF);
+    if (font->draw_text_bounds16 == NULL) {
+        return error(CODE_UNIMPLEMENTED, "font_draw_text_bounds16: font does not support drawing text bounds");
+    }
+    if (bounds->size.width <= 0 || bounds->size.height <= 0) {
+        return error(CODE_INVALID_SIZE, "font_draw_text_bounds16: bounds size is invalid");
+    }
+    if (wrap == TEXT_WRAP_NONE) {
+        warn("font_draw_text_bounds16: wrap is set to TEXT_WRAP_NONE, text will not be wrapped");
+        return font_draw_text16(font, surface, bounds->pos.x, bounds->pos.y, text, color, bg_color, font_size, NULL);
+    }
+    return font->draw_text_bounds16(font, surface, bounds, text, wrap, color, bg_color, font_size, line_spacing);
+}
+
+size2_t font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    const char *text, font_size_t font_size, len_t str_len) {
+    if (font == NULL || surface == NULL || text == NULL) {
+        error(CODE_NULL_REF, "font_measure_text: font, surface or text is NULL");
+        return SIZE2_ZERO;
+    }
+
+    if (font->measure_text == NULL) {
+        error(CODE_UNIMPLEMENTED, "font_measure_text: font does not support measuring text");
+        return SIZE2_ZERO;
+    }
+
+    if (str_len == 0) {
+        return SIZE2_ZERO;
+    }
+    return font->measure_text(font, surface, x, y, text, font_size, str_len);
+}
+size2_t font_measure_text16(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+    const char16_t *text, font_size_t font_size, len_t str_len) {
+        if (font == NULL || surface == NULL || text == NULL) {
+        error(CODE_NULL_REF, "font_measure_text: font, surface or text is NULL");
+        return SIZE2_ZERO;
+    }
+
+    if (font->measure_text16 == NULL) {
+        error(CODE_UNIMPLEMENTED, "font_measure_text: font does not support measuring text");
+        return SIZE2_ZERO;
+    }
+    
+    if (str_len == 0) {
+        return SIZE2_ZERO;
+    }
+    return font->measure_text16(font, surface, x, y, text, font_size, str_len);
+}
+
+
 
 #if OS_CAPS(CORE_EVENTS)
 static void __init_fonts(void *args) {

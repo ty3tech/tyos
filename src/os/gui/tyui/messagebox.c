@@ -2,6 +2,8 @@
 #include "t3/gui/tyui/button.h"
 
 
+#if OS_CAPS(GUI_TYUI)
+
 static bool __show_messagebox = false;
 static tyui_messagebox_params_t __messagebox_params = {0};
 
@@ -232,3 +234,5 @@ code_t tyui_messagebox_hide() {
         return CODE_NO_CHANGE;
     }
 }
+
+#endif

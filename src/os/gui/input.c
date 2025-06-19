@@ -567,7 +567,6 @@ code_t gui_input_scroller_init_from_rot(gui_input_scroller_t *self, rot_ctrl_t *
         config = &GUI_INPUT_SCROLLER_CONFIG();
     }
     
-    gui_input_scroll_direction_t directions = GUI_INPUT_SCROLL_NONE;
 
     if (config->rot_vertical != NULL && config->rot_vertical != rot_vertical) {
         return error(CODE_INVALID_ARGS, "gui_input_scroll_init_from_rot: config->rot is not NULL and not the same as rot");
@@ -578,21 +577,33 @@ code_t gui_input_scroller_init_from_rot(gui_input_scroller_t *self, rot_ctrl_t *
     if (config->btn_up != NULL || config->btn_down != NULL) {
         return error(CODE_INVALID_ARGS, "gui_input_scroll_init_from_rot: config->btn_up or config->btn_down is not NULL");
     }
+
+    if (rot_vertical == NULL && config->rot_vertical != NULL) {
+        rot_vertical = config->rot_vertical;
+    }
+    if (rot_horizontal == NULL && config->rot_horizontal != NULL) {
+        rot_horizontal = config->rot_horizontal;
+    }
+    if (rot_vertical == NULL && rot_horizontal == NULL) {
+        return error(CODE_INVALID_ARGS, "gui_input_scroll_init_from_rot: both rot_vertical and rot_horizontal are NULL");
+    }
     
+    // make sure config and args are consistent
     config->rot_vertical = rot_vertical;
     config->rot_horizontal = rot_horizontal;
 
     config->base.input_type = GUI_INPUT_TYPE_SCROLLER;
+    gui_input_scroll_direction_t directions = GUI_INPUT_SCROLL_NONE;
 
-    if (config->rot_vertical != NULL) {
+    if (rot_vertical != NULL) {
         config->base.events |= GUI_INPUT_EVENT_VERTICAL_SCROLL;
         directions |= GUI_INPUT_SCROLL_UP | GUI_INPUT_SCROLL_DOWN;
-        event_subscribe(&config->rot_vertical->on_rotate, __gui_input_scroller_rot_vertical_handler, self);
+        event_subscribe(&rot_vertical->on_rotate, __gui_input_scroller_rot_vertical_handler, self);
     }
-    if (config->rot_horizontal != NULL) {
+    if (rot_horizontal != NULL) {
         config->base.events |= GUI_INPUT_EVENT_HORIZONTAL_SCROLL;
         directions |= GUI_INPUT_SCROLL_LEFT | GUI_INPUT_SCROLL_RIGHT;
-        event_subscribe(&config->rot_horizontal->on_rotate, __gui_input_scroller_rot_horizontal_handler, self);
+        event_subscribe(&rot_horizontal->on_rotate, __gui_input_scroller_rot_horizontal_handler, self);
     }
     
     return gui_input_scroller_init(self, directions, config);

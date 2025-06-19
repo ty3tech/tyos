@@ -53,7 +53,7 @@ COPY_TO_SRC = True
 SKIP_EXISTING = True
 DELETE_NON_EXISTING = True
 OPTIMIZE = 50
-FONT_SIZES = [12, 16, 20, 24, 32, 64]
+FONT_SIZES = [8, 12, 16, 20, 24, 32, 48, 64]
 GEN_RESX = True
 
 
@@ -629,6 +629,7 @@ font_family_t {font_family.family}_fonts = {{
     .can_scale = mcu_font_family_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
+    .draw_text_bounds = mcu_font_draw_text_bounds,
     .measure_text = mcu_font_measure_text,
     .fixed_size = true,
     .get_height = mcu_font_get_height,
@@ -679,6 +680,10 @@ font_t {font.font_name}_font = {{
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
     .measure_text = mcu_font_measure_text,
+    .draw_char16 = mcu_font_draw_char16,
+    .draw_text16 = mcu_font_draw_text16,
+    .draw_text_bounds16 = mcu_font_draw_text_bounds16,
+    .measure_text16 = mcu_font_measure_text16,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
 }};

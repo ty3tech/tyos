@@ -6,6 +6,8 @@
 #include "t3/gui/theme.h"
 
 
+#if OS_CAPS(GUI_TYUI)
+
 typedef struct {
     // outer circle size (radius * 2)
     dim_t outer_size;
@@ -40,3 +42,5 @@ typedef struct {
 
 
 code_t tyui_toggle_draw(canvas_t *canvas, dim_t x, dim_t y, opt_t value, tyui_toggle_params_t *params);
+
+#endif

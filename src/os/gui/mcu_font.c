@@ -82,48 +82,14 @@ static uint8_t __mf_character_callback(int16_t x0, int16_t y0, mf_char character
     return mf_render_character(&((mcu_font_state_t *)s)->mf->font, x0, y0, character, __mf_pixel_callback, s);
 }
 
-code_t mcu_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c,
+code_t mcu_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, char c,
     color_t color, color_t *bg_color, font_size_t font_size) {
-    font = __get_sized_font(font, font_size);
-    
-    const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
-
-    mcu_font_state_t state = {
-        .font = font,
-        .mf = mf,
-        .surface = surface,
-        .color = color,
-        .bg_color = bg_color,
-    };
-    uint8_t w = mf_render_character(&mf->font, x, y, c, __mf_pixel_callback, &state);
-    if (w == 0) {
-        return error(CODE_ERROR, "mcu_font: mf_render_character returned 0 width");
-    }
-    return CODE_SUCCESS;
+    return mcu_font_draw_char16(font, surface, x, y, (char16_t)c, color, bg_color, font_size);
 }
 
 code_t mcu_font_draw_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char *text, 
     color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size) {
-    font = __get_sized_font(font, font_size);
-    
-    const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
-
-    mcu_font_state_t state = {
-        .font = font,
-        .mf = mf,
-        .surface = surface,
-        .color = color,
-        .line_spacing = 0,
-        .bg_color = bg_color,
-        .text_tl = {.x = x, .y = y},
-    };
-    mf_render_aligned(&mf->font, x, y, MF_ALIGN_LEFT, text, 0, __mf_character_callback, &state);
-    
-    if (out_size != NULL) {
-        out_size->width = state.text_br.x - x;
-        out_size->height = state.text_br.y - y;
-    }
-    return CODE_SUCCESS;
+    return mcu_font_draw_text16(font, surface, x, y, (const char16_t *)text, color, bg_color, font_size, out_size);
 }
 
 static bool __mf_line_callback(mf_str line, uint16_t count, void *s) {
@@ -150,6 +116,72 @@ static bool __mf_line_callback(mf_str line, uint16_t count, void *s) {
 
 code_t mcu_font_draw_text_bounds(font_t *font, drawing_surface_t *surface, bounds2_t *bounds, const char *text, 
     text_wrap_t wrap, color_t color, color_t *bg_color, font_size_t font_size, dim_t line_spacing) {
+    return mcu_font_draw_text_bounds16(font, surface, bounds, (const char16_t *)text, wrap, color, bg_color, font_size, line_spacing);
+}
+
+size2_t mcu_font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+        const char *text, font_size_t font_size, len_t str_len) {
+    return mcu_font_measure_text16(font, surface, x, y, (const char16_t *)text, font_size, str_len);
+}
+
+dim_t mcu_font_get_height(font_t *font, font_size_t font_size) {
+    font = __get_sized_font(font, font_size);
+    struct mf_rlefont_s *mf = (struct mf_rlefont_s *)font->impl;
+    return mf->font.height;
+}
+
+font_size_t mcu_font_get_size(font_t *font, dim_t height) {
+    struct mf_rlefont_s *mf = (struct mf_rlefont_s *)font->impl;
+    // TODO: search for the closest font size in this family
+    return mf->font.height;
+}
+
+code_t mcu_font_draw_char16(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, char16_t c, 
+    color_t color, color_t *bg_color, font_size_t font_size) {
+    font = __get_sized_font(font, font_size);
+    
+    const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
+
+    mcu_font_state_t state = {
+        .font = font,
+        .mf = mf,
+        .surface = surface,
+        .color = color,
+        .bg_color = bg_color,
+    };
+    uint8_t w = mf_render_character(&mf->font, x, y, c, __mf_pixel_callback, &state);
+    if (w == 0) {
+        return error(CODE_ERROR, "mcu_font: mf_render_character returned 0 width");
+    }
+    return CODE_SUCCESS;
+}
+
+code_t mcu_font_draw_text16(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, const char16_t *text, 
+    color_t color, color_t *bg_color, font_size_t font_size, size2_t *out_size) {
+    font = __get_sized_font(font, font_size);
+    
+    const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
+
+    mcu_font_state_t state = {
+        .font = font,
+        .mf = mf,
+        .surface = surface,
+        .color = color,
+        .line_spacing = 0,
+        .bg_color = bg_color,
+        .text_tl = {.x = x, .y = y},
+    };
+    mf_render_aligned(&mf->font, x, y, MF_ALIGN_LEFT, (const char *)text, 0, __mf_character_callback, &state);
+    
+    if (out_size != NULL) {
+        out_size->width = state.text_br.x - x;
+        out_size->height = state.text_br.y - y;
+    }
+    return CODE_SUCCESS;
+}
+
+code_t mcu_font_draw_text_bounds16(font_t *font, drawing_surface_t *surface, bounds2_t *bounds, const char16_t *text, 
+    text_wrap_t wrap, color_t color, color_t *bg_color, font_size_t font_size, dim_t line_spacing) {
     font = __get_sized_font(font, font_size);
     
     const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
@@ -168,35 +200,18 @@ code_t mcu_font_draw_text_bounds(font_t *font, drawing_surface_t *surface, bound
         }
     };
 
-    mf_wordwrap(&mf->font, bounds->size.width, text, __mf_line_callback, &state);
+    mf_wordwrap(&mf->font, bounds->size.width, (const char *)text, __mf_line_callback, &state);
 }
 
-// code_t (*draw_text16)(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
-//         const char16_t *text, canvas_text_params_t *params) {
-//     mf_wordwrap
-// }
-
-size2_t mcu_font_measure_text(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
-    const char *text, font_size_t font_size, len_t str_len) {
+size2_t mcu_font_measure_text16(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+        const char16_t *text, font_size_t font_size, len_t str_len) {
     font = __get_sized_font(font, font_size);
 
     const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
     return (size2_t){
         .height = mf->font.height,
-        .width = mf_get_string_width(&mf->font, text, str_len, true)
+        .width = mf_get_string_width(&mf->font, (const char *)text, str_len, true)
     };
-}
-
-dim_t mcu_font_get_height(font_t *font, font_size_t font_size) {
-    font = __get_sized_font(font, font_size);
-    struct mf_rlefont_s *mf = (struct mf_rlefont_s *)font->impl;
-    return mf->font.height;
-}
-
-font_size_t mcu_font_get_size(font_t *font, dim_t height) {
-    struct mf_rlefont_s *mf = (struct mf_rlefont_s *)font->impl;
-    // TODO: search for the closest font size in this family
-    return mf->font.height;
 }
 
 #endif

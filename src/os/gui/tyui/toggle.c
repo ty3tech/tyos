@@ -1,6 +1,8 @@
 #include "t3/gui/tyui/toggle.h"
 
 
+#if OS_CAPS(GUI_TYUI)
+
 code_t tyui_toggle_draw(canvas_t *canvas, dim_t x, dim_t y, opt_t value, tyui_toggle_params_t *params) {
     if (params == NULL) {
         params = &TYUI_TOGGLE_PARAMS();
@@ -39,3 +41,5 @@ code_t tyui_toggle_draw(canvas_t *canvas, dim_t x, dim_t y, opt_t value, tyui_to
 
     return CODE_SUCCESS;
 }
+
+#endif

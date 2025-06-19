@@ -31,13 +31,18 @@ typedef enum {
 } border_placement_t;
 
 typedef enum {
-    BORDER_STYLE_NONE,
-    BORDER_STYLE_SOLID,
-    BORDER_STYLE_DASHED,
-    BORDER_STYLE_DOTTED,
-    BORDER_STYLE_DASH_DOT,
-} border_style_t;
+    LINE_STYLE_NONE,
+    LINE_STYLE_SOLID,
+    LINE_STYLE_DASHED,
+    LINE_STYLE_DOTTED,
+    LINE_STYLE_DASH_DOT,
+} line_style_t;
 
+typedef struct {
+    color_t color;
+    udim_t thickness;
+    line_style_t style;
+} gui_line_t;
 
 typedef code_t (*surface_draw_px_t)(struct __drawing_surface *self, pt1_t x, pt1_t y, color_t color);
 typedef code_t (*surface_draw_px_alpha_t)(struct __drawing_surface *self, pt1_t x, pt1_t y, color_t color, uint8_t alpha);

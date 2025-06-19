@@ -239,7 +239,13 @@
 			"fs.h": "c",
 			"ostream": "c",
 			"print": "c",
-			"mcufont.h": "c"
+			"mcufont.h": "c",
+			"tyui.h": "c",
+			"color.h": "c",
+			"progress.h": "c",
+			"staff.h": "c",
+			"musisync.h": "c",
+			"rhythm.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

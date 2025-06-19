@@ -31,6 +31,10 @@ typedef struct __menu_item {
 typedef struct {
     char *description;
     menu_action_t action;
+    menu_t *menu;
+    menu_item_t *parent;
+    menu_item_t **children;
+    slen_t child_count;
     fa_icon_t icon;
     uint32_t flags;
     impl_t impl;
@@ -38,6 +42,9 @@ typedef struct {
 #define MENU_ITEM_CONFIG_DEFAULT \
     .description = NULL, \
     .action = NULL, \
+    .parent = NULL, \
+    .children = NULL, \
+    .child_count = 0, \
     .icon = FA_ICON_NONE, \
     .flags = 0, \
     .impl = NULL
@@ -110,11 +117,13 @@ menu_item_t *menu_nav_back(menu_t *self);
 void *menu_navigate(menu_t *self, int8_t dir);
 code_t menu_show(menu_t *self);
 code_t menu_hide(menu_t *self);
+code_t menu_add_item(menu_t *self, menu_item_t *item);
+code_t menu_remove_item(menu_t *self, menu_item_t *item);
 
 void menu_state_init(menu_state_t *self, menu_t *menu);
 
 menu_item_t *menu_item_create(char *title, menu_item_config_t *config);
-void menu_item_init(menu_item_t *self, char *title, menu_item_config_t *config);
+code_t menu_item_init(menu_item_t *self, char *title, menu_item_config_t *config);
 menu_item_t *menu_item_create_child(menu_item_t *self, char *title, menu_item_config_t *config);
 // initializes and adds a child menu item to the end of the parent menu
 code_t menu_item_init_child(menu_item_t *self, menu_item_t *child, char *title, menu_item_config_t *config);

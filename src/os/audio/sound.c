@@ -29,10 +29,8 @@ sound_t *sound_init(sound_t *self) {
     self->note.start = 0;
     self->note.end = 0;
     self->note.volume = 1.0;
-    self->note.note_rhythm.note_type = QUARTER_NOTE;
-    self->note.note_rhythm.dotted = false;
-    self->note.note_rhythm.triplet = false;
-    self->note.note_rhythm.tied = false;
+    self->note.note_rhythm.duration = NOTE_DURATION_QUARTER;
+    self->note.note_rhythm.flags = NOTE_RHYTHM_FLAG_NONE;
     self->start = get_ticks();
     self->tone.freq = 0;
     self->tone.volume = 0;
@@ -81,9 +79,7 @@ bool noise_sound_is_active(noise_sound_t *noise) {
 }
 
 bool sound_is_active(sound_t *self) {
-    return note_sound_is_active(&self->note) || 
-        tone_sound_is_active(&self->tone) || 
-        noise_sound_is_active(&self->noise);
+    return sound_get_source(self) != SOUND_SOURCE_NONE;
 }
 
 bool sound_has_freq(sound_t *self) {
@@ -95,6 +91,21 @@ float sound_get_freq(sound_t *self) {
         return note_sound_freq(&self->note);
     } else {
         return self->tone.freq;
+    }
+}
+
+sound_source_t sound_get_source(sound_t *self) {
+    // TODO: how to determine priority of sound sources when multiple are active?
+    if (note_sound_is_active(&self->note)) {
+        return SOUND_SOURCE_NOTE;
+    } else if (tone_sound_is_active(&self->tone)) {
+        return SOUND_SOURCE_TONE;
+    } else if (noise_sound_is_active(&self->noise)) {
+        return SOUND_SOURCE_NOISE;
+    // } else if (self->impl != NULL) {
+    //     return SOUND_SOURCE_SAMPLE;
+    } else {
+        return SOUND_SOURCE_NONE;
     }
 }
 

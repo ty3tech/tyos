@@ -39,16 +39,6 @@ static bool __sn76489_sound_is_active(sound_t *sound) {
     return note_sound_is_active(&sound->note) || tone_sound_is_active(&sound->tone) || __sn76489_noise_sound_is_active(&sound->noise);
 }
 
-sn76489_player_t *sn76489_player_create(sn76489_t *hw, stopwatch_t *clock) {
-    sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
-    if (self == NULL) {
-        error(CODE_ALLOC_FAIL, "failed to allocate sn76489_player_t");
-        return NULL;
-    }
-    try(sn76489_player_init(self, hw, clock));
-    return self;
-}
-
 static code_t __sn76489_init_playback(audio_player_t *player, stopwatch_t *clock) {
     // this gets called from audio_player_init if the audio impl has been set
     sn76489_t *self = (sn76489_t *)player->audio->impl;
@@ -147,14 +137,36 @@ static void __sn76489_init_audio_impl(sn76489_t *self) {
     self->audio_impl.init_sound = &__sn76489_sound_init;
 }
 
+sn76489_player_t *sn76489_player_create(sn76489_t *hw, audio_player_config_t *config) {
+    sn76489_player_t *self = (sn76489_player_t*)mem->alloc0(sizeof(sn76489_player_t));
+    if (self == NULL) {
+        error(CODE_ALLOC_FAIL, "failed to allocate sn76489_player_t");
+        return NULL;
+    }
+    try(sn76489_player_init(self, hw, config));
+    return self;
+}
 
-code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, stopwatch_t *clock) {
+code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, audio_player_config_t *config) {
     int i;
     self->hw = hw;
-    self->base.impl = self;
-    self->base.mixer.channel_count = 4;
+
+    if (config == NULL) {
+        config = &AUDIO_PLAYER_CONFIG();
+    }
+    
+    config->impl = self;
+
+    if (config->channels != NULL) {
+        if (config->channel_count < 0 && config->channel_count != 4) {
+            return error(CODE_INVALID_ARGS, "sn76489_player_init: channel_count must be 4, got %d", config->channel_count);
+        }
+    }
+    config->channel_count = 4;
+    
     __sn76489_init_audio_impl(hw);
-    audio_player_init(&self->base, &self->hw->audio_impl, clock);
+
+    audio_player_init(&self->base, &self->hw->audio_impl, config);
 
     // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
     // stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
@@ -304,44 +316,63 @@ static bool is_disposed(sn76489_t *self) {
     return self->clock == NULL;
 }
 
-sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t *params) {
+sn76489_t *sn76489_create(io_pin_t *clk, sn76489_config_t *config) {
     sn76489_t *self = (sn76489_t*)mem->alloc(sizeof(sn76489_t));
-    try(sn76489_init(self, clk, clock_freq, params));
+    try(sn76489_init(self, clk, config));
     return self;
 }
 
-code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t *params) {
+code_t sn76489_init(sn76489_t *self, io_pin_t *clk, sn76489_config_t *config) {
     // !!!REMINDER: Pins from the shift_register must be connected in reverse order to the sn76489
     // (i.e. snx4595.1 -> sn76489.8, snx4595.2 -> sn76489.7, etc.)
     // Maybe the byte creation logic can be reversed to allow the order to match
     
+    if (config == NULL) {
+        config = &SN76489_CONFIG();
+    }
     
-    self->ce = io_pin_config_out(params->ce, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
-    self->we = io_pin_config_out(params->we, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
-    self->rdy = io_pin_config_in(params->rdy, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
+    self->ce = io_pin_config_out(config->ce, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    self->we = io_pin_config_out(config->we, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
+    self->rdy = io_pin_config_in(config->rdy, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
     self->shift_reg = NULL;
     
     int pin_cnt = 0;
     for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
-        self->outputs[i] = params->outputs[i];
+        self->outputs[i] = config->outputs[i];
         if (self->outputs[i] != NULL) {
             pin_cnt++;
         }
     }
 
+    if (config->clock_freq > 0) {
+        // if clock_freq is set, calculate min/max tone from clock_freq
+        self->clock_freq = config->clock_freq;
+        self->min_tone = div_u32(div_u32(self->clock_freq, MAX_FREQ_N), 32) + 1;
+        self->max_tone = div_u32(self->clock_freq, 32) - 1;
+    } else if (config->min_tone > 0 && config->max_tone > 0) {
+        // otherwise, attempt to calculate clock_freq from min/max tone
+        // and also verify that min_tone and max_tone are valid and/or clamp them to a valid range
+        // TODO: ensure that min_tone and max_tone are valid based on the calculated clock_freq
+        // it is unlikely that the user will be able to set both min_tone and max_tone correctly,
+        // so determine which one should win and then adjust the other accordingly
+        self->min_tone = config->min_tone;
+        self->max_tone = config->max_tone;
+        // TODO: verify this calculation, this was copilot generated
+        self->clock_freq = div_u32(config->max_tone, 32) * MAX_FREQ_N;
+    } else {
+        return error(CODE_INVALID_ARGS, "sn76489_init: clock_freq or min/max tone must be set");
+    }
+    self->clock_freq = config->clock_freq;
+
     if (clk != NULL) {
         pwmout_result_t result = PWMOUT_OK;
-        self->clock = pwmout_create(clk, 0xffff / 2, clock_freq, false, &result);
+        self->clock = pwmout_create(clk, 0xffff / 2, self->clock_freq, false, &result);
 
         if (result != PWMOUT_OK) {
             return error(CODE_RESOURCE_UNAVAILABLE, "error creating pwmout: %i", result);
         }
-
-        self->clock_freq = clock_freq;
-        self->min_tone = div_u32(div_u32(clock_freq, MAX_FREQ_N), 32) + 1;
-        self->max_tone = div_u32(clock_freq, 32) - 1;
     } else {
-        // external clock
+        // external clock connected directly to the SN76489AN
         self->clock = NULL;
     }
 
@@ -351,20 +382,20 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489
         }
         init_output_pins(self);
 #if OS_CAPS(IC_SNx4595)
-    } else if (params->shift_reg != NULL) {
-        self->shift_reg = params->shift_reg;
+    } else if (config->shift_reg != NULL) {
+        self->shift_reg = config->shift_reg;
         // self->shift_reg->auto_flush = false;
         self->shift_reg->bit_order = BIT_ORDER_MSB;
         if (self->shift_reg->snx4 == NULL) {
             debug("auto-creating snx4_gpio for snx4595");
-            snx4595_create_gpio(params->shift_reg, true);
-            if (params->shift_reg->snx4 == NULL) {
+            snx4595_create_gpio(config->shift_reg, true);
+            if (config->shift_reg->snx4 == NULL) {
                 return error(CODE_ALLOC_FAIL, "failed to allocate snx4595 gpio");
             }
         }
         
         for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
-            self->outputs[i] = &params->shift_reg->snx4->gpio.pins[i];
+            self->outputs[i] = &config->shift_reg->snx4->gpio.pins[i];
         }
 #endif
     } else {

@@ -16,6 +16,7 @@ font_family_t roboto_regular_fonts = {
     .can_scale = mcu_font_family_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
+    .draw_text_bounds = mcu_font_draw_text_bounds,
     .measure_text = mcu_font_measure_text,
     .fixed_size = true,
     .get_height = mcu_font_get_height,

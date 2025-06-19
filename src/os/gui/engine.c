@@ -223,6 +223,7 @@ code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
     if (self->scene != NULL) {
         debug("gui_engine_set_scene: entering new scene: %s", self->scene->name);
         self->scene->engine = self;
+        // TODO: allow custom bounds for the scene? need to track somehow if the scene is using the full canvas bounds or a custom one
         self->scene->bounds = rect2_to_bounds2(&self->canvas->surface->rect);
         if (self->scene->on_scene_enter != NULL) {
             try_fail(self->scene->on_scene_enter(self->scene));
@@ -261,7 +262,8 @@ code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config)
     self->on_scene_draw = config->on_scene_draw;
     self->on_scene_dispose = config->on_scene_dispose;
     self->on_scene_handle_input = config->on_scene_handle_input;
-    self->bounds = BOUNDS2(0, 0, 0, 0, ANCHOR_TOP_LEFT);
+    self->bounds = config->bounds;
+    self->impl = config->impl;
 
     if (self->theme == NULL) {
         if (default_color_theme == NULL) {
@@ -276,6 +278,13 @@ code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config)
 
 bool gui_scene_is_active(gui_scene_t *self) {
     return self->engine != NULL && self->engine->scene == self;
+}
+
+canvas_t *gui_scene_get_canvas(gui_scene_t *self) {
+    if (self == NULL || self->engine == NULL) {
+        return NULL;
+    }
+    return self->engine->canvas;
 }
 
 

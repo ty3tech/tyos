@@ -121,9 +121,11 @@ float algf_calc(algf_t *self, float input);
 
 
 extern uint32_t div_u32(uint32_t a, uint32_t b);
+extern uint64_t div_u64(uint64_t a, uint64_t b);
 
-divmodf_result_t divmodf(float a, float b);
-divmodu32_result_t divmodu32(uint32_t a, uint32_t b);
+extern divmodf_result_t divmodf(float a, float b);
+extern divmodu32_result_t divmodu32(uint32_t a, uint32_t b);
+extern divmodu64_result_t divmodu64(uint64_t a, uint64_t b);
 
 extern funcf log7f;
 extern funcf log6f;

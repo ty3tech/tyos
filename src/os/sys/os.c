@@ -413,6 +413,7 @@ code_t os_run() {
 #endif
 
     stopwatch_init(&sys.clk, TIME_PREC_S, true);
+    sys.clk.owner = &sys;
     
     queue_config_t queue_args = QUEUE_CONFIG();
     debug_name_set(&queue_args, "os_event_queue");

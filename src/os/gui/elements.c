@@ -28,7 +28,7 @@ len_t __element_type_counts[ELEMENT_TYPE_COUNT];
 //     .style = {
 //         // .bg_color = NULL,
 //         .border = {
-//             .style = BORDER_STYLE_NONE,
+//             .style = LINE_STYLE_NONE,
 //             // .size = (spacing_t){}
 //         },
 //         .display = GUI_STYLE_DISPLAY_INITIAL,
@@ -89,7 +89,7 @@ static const char *__get_element_type_name(gui_element_type_t type) {
 
 
 //======== GUI_BORDER ========//
-gui_border_t gui_border_uniform(dim_t size, color_t color, border_placement_t placement, border_style_t style) {
+gui_border_t gui_border_uniform(dim_t size, color_t color, border_placement_t placement, line_style_t style) {
     return (gui_border_t) {
         .size = spacing_uniform(size),
         .color = color,
@@ -180,7 +180,7 @@ static void __gui_element_calc_dimensions(gui_element_t *self) {
         .left = self->style.margin.left,
     };
     
-    if (self->style.border.style != BORDER_STYLE_NONE) {
+    if (self->style.border.style != LINE_STYLE_NONE) {
         if (self->style.border.placement == BORDER_PLACEMENT_OUTER) {
             self->size.outer.width += spacing_horizontal_size(&self->style.border.size);
             self->size.outer.height += spacing_vertical_size(&self->style.border.size);
@@ -232,7 +232,7 @@ static void __gui_element_calc_layout_size(gui_element_t *self, gui_element_t *p
     //     .left = self->style.margin.left,
     // };
     
-    // if (self->style.border.style != BORDER_STYLE_NONE) {
+    // if (self->style.border.style != LINE_STYLE_NONE) {
     //     if (self->style.border.placement == BORDER_PLACEMENT_OUTER) {
     //         self->size.outer.width += spacing_horizontal_size(&self->style.border.size);
     //         self->size.outer.height += spacing_vertical_size(&self->style.border.size);
@@ -420,7 +420,7 @@ static void __gui_element_draw(gui_element_t *self) {
         canvas_fill_bounds(self->scene->base.base.engine->canvas, &self->bounds.inner, self->style.bg_color.value);
     }
 
-    if (self->style.border.style != BORDER_STYLE_NONE) {
+    if (self->style.border.style != LINE_STYLE_NONE) {
         canvas_draw_border(self->scene->base.base.engine->canvas, &self->bounds.content, &self->style.border.size, 
             self->style.border.placement, self->style.border.style, self->style.border.color);
     }
@@ -764,7 +764,7 @@ static void __gui_shape_draw(gui_element_t *elem) {
     if (elem->style.bg_color.has_value) {
         canvas_fill_shape(canvas, self->shape.type, self->shape.data, elem->style.bg_color.value);
     }
-    if (elem->style.border.style != BORDER_STYLE_NONE) {
+    if (elem->style.border.style != LINE_STYLE_NONE) {
         // TODO: is it possible to draw all border parameters for various shapes??
         // i.e. tblr, placement, style...
         canvas_draw_shape(canvas, self->shape.type, self->shape.data, elem->style.border.color, 1);

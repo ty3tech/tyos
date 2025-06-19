@@ -33,6 +33,10 @@ typedef enum {
 } sn76489_shift_t;
 
 typedef struct {
+    audio_player_config_t base;
+    uint32_t clock_freq;
+    uint32_t min_tone;
+    uint32_t max_tone;
     io_pin_t *ce;
     io_pin_t *we;
     io_pin_t *rdy;
@@ -40,7 +44,17 @@ typedef struct {
 #if OS_CAPS(IC_SNx4595)
     snx4595_t *shift_reg;
 #endif
-} sn76489_init_params_t;
+} sn76489_config_t;
+#define SN76489_CONFIG_DEFAULT \
+    .clock_freq = 1600000, \
+    .min_tone = 100, \
+    .max_tone = 20000, \
+    .ce = NULL, \
+    .we = NULL, \
+    .rdy = NULL, \
+    .outputs = {NULL}, \
+    .shift_reg = NULL
+#define SN76489_CONFIG(...) CONFIG(sn76489_config_t, SN76489_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
     
 typedef struct {
     audio_impl_t audio_impl;
@@ -65,8 +79,8 @@ typedef struct {
 } sn76489_player_t;
 
 
-sn76489_player_t *sn76489_player_create(sn76489_t *hw, stopwatch_t *clock);
-code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, stopwatch_t *clock);
+sn76489_player_t *sn76489_player_create(sn76489_t *hw, audio_player_config_t *config);
+code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, audio_player_config_t *config);
 
 #endif
 
@@ -87,8 +101,8 @@ code_t sn76489_sound_init(sn76489_sound_t *sound, sn76489_t *hw);
 #endif
 
 
-sn76489_t *sn76489_create(io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t *params);
-code_t sn76489_init(sn76489_t *self, io_pin_t *clk, uint32_t clock_freq, sn76489_init_params_t *params);
+sn76489_t *sn76489_create(io_pin_t *clk, sn76489_config_t *config);
+code_t sn76489_init(sn76489_t *self, io_pin_t *clk, sn76489_config_t *config);
 audio_impl_t *sn76489_get_audio_impl(sn76489_t *self);
 void sn76489_mute(sn76489_t *self);
 void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten);

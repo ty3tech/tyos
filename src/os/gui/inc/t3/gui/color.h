@@ -103,7 +103,7 @@ typedef color_tr color_t;
 (__RGB888(_r, _g, _b) << 8 | _a)
 
 
-#define __RGB32(_r, _g, _b) ((color_t)__RGBA32(_r, _g, _b, __COLOR_CHANNEL_MAX_8))
+#define __RGB32(_r, _g, _b) ((const color_t)__RGBA32(_r, _g, _b, __COLOR_CHANNEL_MAX_8))
 #define __RGB24(_r, _g, _b) ((color_t)__RGB888(_r, _g, _b))
 #define __RGB18(_r, _g, _b) ((color_t)__RGB666(_r, _g, _b))
 #define __RGB16(_r, _g, _b) ((color_t)__RGB565(_r, _g, _b))
@@ -164,7 +164,8 @@ typedef color_tr color_t;
 #define COLOR_GRAY RGB(128, 128, 128)
 #define COLOR_LIGHT_GRAY RGB(192, 192, 192)
 #define COLOR_DARK_GRAY RGB(64, 64, 64)
-#define COLOR_TRANSPARENT RGBA(0, 0, 0, 0)
+#define COLOR_TRANSPARENT ((color_t)0x00000000)
+#define COLOR_NONE COLOR_TRANSPARENT
 
 #define COLOR_LIGHTEN(color, amt) \
     RGB( \
@@ -376,6 +377,28 @@ typedef struct {
 } color_palette_t;
 
 typedef struct {
+    color_t a;
+    color_t b;
+    // 0.0 to 1.0 how much of color a or b to use in the mix
+    float ratio;
+} color_gradient2_t;
+
+#define COLOR_GRADIENT2(_a, _b, _ratio) \
+    (color_gradient2_t){ \
+        .a = (_a), \
+        .b = (_b), \
+        .ratio = (_ratio) \
+    }
+#define COLOR_GRADIENT2_NONE \
+    (color_gradient2_t){ \
+        .a = COLOR_NONE, \
+        .b = COLOR_NONE, \
+        .ratio = 0.0f \
+    }
+#define COLOR_GRADIENT2_IS_NONE(_gradient) \
+    ((_gradient).a == COLOR_NONE && (_gradient).b == COLOR_NONE && (_gradient).ratio == 0.0f)
+
+typedef struct {
     color_mode_t color_mode;
     hashtable_key_type_t index_datatype;
     len_t init_count;
@@ -411,6 +434,8 @@ code_t color_convert(color_t *src_color, color_mode_t src_color_mode,
     color_mode_t target_color_mode, color_t *out_color);
 code_t color_convert_to(color_t *src_color, color_mode_t target_color_mode, color_t *out_color);
 code_t color_convert_from(color_t *src_color, color_mode_t src_color_mode, color_t *out_color);
+// TODO: implement or remove this?
+vlen_t color_to_string(color_t color, char *buf, len_t buf_len, color_mode_t color_mode);
 #if OS_CAPS(CORE_RAND)
 color_channels_t color_channels_random(bool rand_alpha);
 color_t color_random(color_mode_t color_mode);

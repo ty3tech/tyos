@@ -134,6 +134,7 @@ static code_t __insert_plugin(audio_plugin_host_t *host, audio_plugin_t *plugin,
 
 //**** PLAYBACK CHANNEL ****//
 static void __channel_init(playback_channel_t *self, uint8_t channel_num, playback_channel_type_t channel_type) {
+
     self->channel = channel_num;
     self->channel_type = channel_type;
     self->compatible_slots = AUDIO_PLUGIN_SLOT_TYPE_SINGLE_CHANNEL | AUDIO_PLUGIN_SLOT_TYPE_MULTI_CHANNEL;
@@ -194,33 +195,47 @@ static void __channel_update(audio_player_t *player, playback_channel_t *self, s
     self->sound = sound;
 }
 
-code_t channel_insert_plugin(playback_channel_t *self, audio_plugin_t *plugin, audio_plugin_slot_t slot, audio_plugin_insert_t insert_behavior) {
+code_t playback_channel_insert_plugin(playback_channel_t *self, audio_plugin_t *plugin, audio_plugin_slot_t slot, audio_plugin_insert_t insert_behavior) {
     return __insert_plugin((audio_plugin_host_t *)self, plugin, AUDIO_PLUGIN_SLOT_TYPE_SINGLE_CHANNEL, slot, insert_behavior);
+}
+
+code_t playback_channel_rename(playback_channel_t *self, char *name) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(name != NULL, CODE_INVALID_ARGS);
+
+    if (self->name != NULL) {
+        TRY_FREE(self->name);
+    }
+    self->name = strdup(name);
+    if (self->name == NULL) {
+        return error(CODE_ALLOC_FAIL, "failed to allocate memory for channel name");
+    }
+    return CODE_SUCCESS;
 }
 
 
 
 //**** PLAYBACK TIMELINE ****//
-static void __timeline_update(audio_player_t *player) {
-    playback_timeline_t *timeline = &player->timeline;
-    timeline->elapsed += player->clock->elapsed;
-    divmodf_result_t dm = divmodf(timeline->elapsed, player->rhythm.bar_duration);
+// static void __timeline_update(audio_player_t *player) {
+//     playback_timeline_t *timeline = &player->timeline;
+//     timeline->elapsed += player->clock->elapsed;
+//     divmodf_result_t dm = divmodf(timeline->elapsed, player->rhythm.bar_duration);
 
-    uint32_t prev = timeline->bar;
-    timeline->bar = dm.quotient;
-#if OS_CAPS(CORE_EVENTS)
-    if (timeline->bar != prev) {
-        event_emit(timeline->bar_changed, timeline, NULL);
-    }
-#endif
-    prev = timeline->note;
-    timeline->note = (int)(dm.remainder / player->rhythm.note_duration);
-#if OS_CAPS(CORE_EVENTS)
-    if (timeline->note != prev) {
-        event_emit(timeline->note_changed, timeline, NULL);
-    }
-#endif
-}
+//     uint32_t prev = timeline->bar;
+//     timeline->bar = dm.quotient;
+// #if OS_CAPS(CORE_EVENTS)
+//     if (timeline->bar != prev) {
+//         event_emit(timeline->bar_changed, timeline, NULL);
+//     }
+// #endif
+//     prev = timeline->note;
+//     timeline->note = (int)(dm.remainder / player->rhythm.note_duration);
+// #if OS_CAPS(CORE_EVENTS)
+//     if (timeline->note != prev) {
+//         event_emit(timeline->note_changed, timeline, NULL);
+//     }
+// #endif
+// }
 
 
 
@@ -322,7 +337,7 @@ code_t audio_plugin_dispose(audio_plugin_t *self) {
 }
 
 code_t audio_player_change_rhythm(audio_player_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
-    rhythm_change(&self->rhythm, tempo, meter_top, meter_bottom);
+    rhythm_change(&self->rhythm, tempo, meter_top, meter_bottom, self->rhythm.beat_precision);
 #if OS_CAPS(CORE_EVENTS)
     event_manager_emit(&self->events, &AUDIO_PLAYER_RHYTHM_CHANGED_EVENT, self, NULL);
 #endif
@@ -342,13 +357,20 @@ static bool __audio_player_change_state(audio_player_t *self, audio_player_state
 
 //**** AUDIO PLAYER ****//
 // TODO: take in a config struct instead of impl and clock
-code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, stopwatch_t *clock) {
+code_t audio_player_init(audio_player_t *self, audio_impl_t *audio_impl, audio_player_config_t *config) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(audio_impl != NULL, CODE_INVALID_ARGS);
+
+    if (config == NULL) {
+        config = &AUDIO_PLAYER_CONFIG();
+    }
+
 #if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, &EVENT_MANAGER_CONFIG(.event_id_type = HASHTABLE_KEY_PTR));
     event_manager_add_event(&self->events, &AUDIO_PLAYER_STATE_CHANGED_EVENT);
     event_manager_add_event(&self->events, &AUDIO_PLAYER_RHYTHM_CHANGED_EVENT);
-    self->timeline.note_changed = event_create();
-    self->timeline.bar_changed = event_create();
+    // self->timeline.note_changed = event_create();
+    // self->timeline.bar_changed = event_create();
 #endif
     
     __audio_player_change_state(self, AUDIO_PLAYER_STATE_UNINITIALIZED);
@@ -372,61 +394,71 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, stopwatch_t *
     }
     
     self->compatible_slots = AUDIO_PLUGIN_SLOT_TYPE_AUDIO_PLAYER | AUDIO_PLUGIN_SLOT_TYPE_ALL_CHANNELS;
-    self->audio = impl;
-    self->ext_clock = clock;
-    self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
+    self->audio = audio_impl;
+    self->impl = config->impl;
+    self->ext_clock = config->clock;
+    self->clock = config->clock == NULL ? stopwatch_create(TIME_PREC_S, true) : config->clock;
 
-    self->timeline.bar = 0;
-    self->timeline.note = 0;
-    self->timeline.elapsed = 0;
-    self->mixer.channel_count = 0;
-    self->mixer.channels = NULL;
+    rhythmic_timeline_init(&self->timeline, &self->rhythm, self->clock);
+    // self->timeline.bar = 0;
+    // self->timeline.note = 0;
+    // self->timeline.elapsed = 0;
+    self->mixer.channel_count = config->channel_count;
+    self->mixer.channels = config->channels;
 
-    rhythm_init(&self->rhythm, self->clock, 120, 4, 4);
+    rhythm_init(&self->rhythm, self->clock, config->tempo, config->meter.top, config->meter.bottom, BEAT_PRECISION_DEFAULT);
     stopwatch_timer_init(&self->timer, self->clock, "audio_player", 100, TIME_PREC_MS , true);
 
     code_t result = CODE_SUCCESS;
 
     if (self->audio != NULL && self->audio->init_playback != NULL) {
-        result = self->audio->init_playback(self, clock);
+        result = self->audio->init_playback(self, self->clock);
     } else {
-        result = error(CODE_INVALID_ARGS, "audio_player_init: audio_player->audio->init_playback not set");
+        return error(CODE_INVALID_ARGS, "audio_player_init: audio_player->audio->init_playback not set");
     }
 
-    if (!FAILURE) {
-        if (self->mixer.channel_count == 0) {
-            return error(CODE_INVALID_STATE, "audio_player_init: channel_count must be > 0");
-        }
-
-        self->mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->mixer.channel_count);
-        __channel_init(&self->mixer.master, self->mixer.channel_count, PLAYBACK_CHANNEL_TYPE_MASTER);
-        playback_channel_t *first = NULL;
-        playback_channel_t *prev = NULL;
-        playback_channel_t *channel = NULL;
-        for (int i = 0; i < self->mixer.channel_count; i++) {
-            channel = &self->mixer.channels[i];
-
-            __channel_init(channel, i, PLAYBACK_CHANNEL_TYPE_AUDIO);
-
-            if (first == NULL) {
-                first = channel;
-            } else {
-                channel->prev = prev;
-                prev->next = channel;
-
-                // TODO: wrap channels? or keep NULLs to identify first/last?
-                // if (i == self->base.mixer.channel_count - 1) {
-                //     first->prev = channel;
-                //     channel->next = first;
-                // }
-                
-            }
-
-            prev = channel;
-        }
-
-        __audio_player_change_state(self, AUDIO_PLAYER_STATE_PLAYING);
+    if (self->mixer.channel_count == 0) {
+        return error(CODE_INVALID_STATE, "audio_player_init: channel_count must be > 0");
     }
+
+    char name_buf[8];
+
+    if (config->channels == NULL && config->channel_count > 0) {
+        self->mixer.channels = (playback_channel_t*)mem->alloc0(sizeof(playback_channel_t) * self->mixer.channel_count);
+    }
+    
+    __channel_init(&self->mixer.master, self->mixer.channel_count, PLAYBACK_CHANNEL_TYPE_MASTER);
+    snprintf(name_buf, sizeof(name_buf), "master");
+    playback_channel_rename(&self->mixer.master, name_buf);
+    
+    playback_channel_t *first = NULL;
+    playback_channel_t *prev = NULL;
+    playback_channel_t *channel = NULL;
+    for (int i = 0; i < self->mixer.channel_count; i++) {
+        channel = &self->mixer.channels[i];
+
+        __channel_init(channel, i, PLAYBACK_CHANNEL_TYPE_AUDIO);
+        snprintf(name_buf, sizeof(name_buf), "ch%d", self->mixer.channel_count);
+        playback_channel_rename(channel, name_buf);
+
+        if (first == NULL) {
+            first = channel;
+        } else {
+            channel->prev = prev;
+            prev->next = channel;
+
+            // TODO: wrap channels? or keep NULLs to identify first/last?
+            // if (i == self->base.mixer.channel_count - 1) {
+            //     first->prev = channel;
+            //     channel->next = first;
+            // }
+            
+        }
+
+        prev = channel;
+    }
+
+    __audio_player_change_state(self, AUDIO_PLAYER_STATE_PLAYING);
 
     return result;
 }
@@ -438,7 +470,9 @@ bool audio_player_update(audio_player_t *self) {
         }
 
         if (stopwatch_timer_has_elapsed(&self->timer)) {
-            __timeline_update(self);
+            rhythmic_timeline_update(&self->timeline);
+
+            // __timeline_update(self);
 
             for (uint8_t s = 0; s < self->sources.count; s++) {
                 playback_source_t *source = (playback_source_t*)arraylist_get(&self->sources, s);
@@ -539,90 +573,58 @@ code_t audio_player_remove_source(audio_player_t *self, playback_source_t *src) 
     }
 }
 
-// #if OS_CAPS(AUDIO_SN76489)
-// #include "t3/audio/sn76489.h"
+void audio_player_dispose(audio_player_t *self) {
+    if (self->state == AUDIO_PLAYER_STATE_UNINITIALIZED) {
+        return;
+    }
 
-// //**** SN76489 PLAYER ****//
-// sn76489_player_t *sn76489_player_create(sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
-//     sn76489_player_t *self = (sn76489_player_t*)mem->alloc(sizeof(sn76489_player_t));
-//     return sn76489_player_init(self, hw, source, clock);
-// }
+    __audio_player_change_state(self, AUDIO_PLAYER_STATE_UNINITIALIZED);
 
-// sn76489_player_t *sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, playback_source_t *source, stopwatch_t *clock) {
-//     int i;
-//     self->hw = hw;
-//     audio_player_init(&self->base, source, clock, self);
+    // Dispose of all sources
+    for (int i = 0; i < self->sources.count; i++) {
+        playback_source_t *src = (playback_source_t*)arraylist_get(&self->sources, i);
+        if (src != NULL) {
+            playback_source_dispose(src);
+        }
+    }
+    arraylist_clear(&self->sources, false);
 
-//     // self->base.timer = stopwatch_timer_create(self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
-//     stopwatch_timer_init(&self->base.timer, self->base.clock, "sn76489_player", 100, TIME_PREC_MS , true);
+    // Dispose of all plugins
+    linked_item_t *item = self->plugins.head;
+    while (item != NULL) {
+        audio_plugin_t *plugin = (audio_plugin_t*)item->base.value;
+        if (plugin != NULL) {
+            audio_plugin_dispose(plugin);
+        }
+        item = item->next;
+    }
+    linklist_clear(&self->plugins);
+    self->audio = NULL;
+    self->impl = NULL;
+    self->clock = NULL;
+    self->ext_clock = NULL;
+    self->state = AUDIO_PLAYER_STATE_UNINITIALIZED;
+    // self->timeline.bar = 0;
+    // self->timeline.note = 0;
+    // self->timeline.elapsed = 0;
+    self->mixer.channel_count = 0;
+    self->mixer.channels = NULL;
+    rhythmic_timeline_dispose(&self->timeline);
+    event_manager_dispose(&self->events);
+    arraylist_dispose(&self->sources);
+    linklist_dispose(&self->plugins);
+}
 
-//     self->base.mixer.channel_count = 4;
-//     self->base.mixer.channels = (playback_channel_t*)mem->alloc(sizeof(playback_channel_t) * self->base.mixer.channel_count);
-//     __channel_init(&self->base.mixer.master);
-//     playback_channel_t *first = NULL;
-//     playback_channel_t *prev = NULL;
-//     playback_channel_t *channel = NULL;
-//     for (i = 0; i < self->base.mixer.channel_count; i++) {
-//         channel = &self->base.mixer.channels[i];
 
-//         __channel_init(channel);
 
-//         if (first == NULL) {
-//             first = channel;
-//         } else {
-//             channel->prev = prev;
-//             prev->next = channel;
+//**** PLAYBACK SOURCE ****//
 
-//             // TODO: wrap channels? or keep NULLs to identify first/last?
-//             // if (i == self->base.mixer.channel_count - 1) {
-//             //     first->prev = channel;
-//             //     channel->next = first;
-//             // }
-            
-//         }
-
-//         prev = channel;
-//     }
-
-//     self->base.state = AUDIO_PLAYER_STATE_PLAYING;
-
-//     return self;
-// }
-
-// void sn76489_player_update(sn76489_player_t *self) {
-//     if (audio_player_update(&self->base)) {
-//         bool noise_active = false;
-
-//         for (int i = 0; i < self->base.mixer.channel_count; i++) {
-//             playback_channel_t *channel = &self->base.mixer.channels[i];
-//             sound_t *sound = channel->sound;
-//             if (sound == NULL || channel->is_muted || self->base.mixer.master.is_muted) {
-//                 sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
-//             } else {
-//                 if (note_sound_is_active(&sound->note)) {
-//                     sn76489_set_tone(self->hw, i, (uint16_t)note_sound_freq(&sound->note));
-//                     sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->note.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
-//                 } else if (tone_sound_is_active(&sound->tone)) {
-//                     sn76489_set_tone(self->hw, i, (uint16_t)sound->tone.freq);
-//                     sn76489_set_atten(self->hw, i, (uint8_t)(SN76489_ATTEN_MUTE - (uint8_t)(sound->tone.volume * volume_get_level(&sound->volume) * (float)SN76489_ATTEN_MUTE)));
-//                 } else {
-//                     sn76489_set_atten(self->hw, i, SN76489_ATTEN_MUTE);
-//                 }
-
-//                 if (noise_sound_is_active(&sound->noise)) {
-//                     // TODO: add noise up across channels?
-//                     sn76489_set_atten(self->hw, i, SN76489_CH_NOISE - (uint8_t)(sound->noise.volume * volume_get_level(&sound->volume) * SN76489_ATTEN_MUTE));
-//                     sn76489_set_noise(self->hw, sound->noise.type, sound->noise.rate);
-//                     noise_active = true;
-//                 }
-//             }
-//         }
-
-//         if (!noise_active) {
-//             sn76489_set_atten(self->hw, SN76489_CH_NOISE, SN76489_ATTEN_MUTE);
-//         }
-//     }
-// }
-// #endif
+// implementation specific
+void playback_source_dispose(playback_source_t *self) {
+    if (self == NULL || self->dispose == NULL) {
+        return;
+    }
+    self->dispose(self);
+}
 
 #endif

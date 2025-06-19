@@ -166,8 +166,53 @@ void menu_init(menu_t *self, menu_config_t *config) {
     menu_state_init(&self->state, self);
 }
 
+code_t menu_add_item(menu_t *self, menu_item_t *item) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(item != NULL, CODE_NULL_REF);
+
+    if (arraylist_contains(&self->root_items, item)) {
+        return error(CODE_INVALID_STATE, "menu_item already exists in menu");
+    }
+
+    if (item->menu != NULL && item->menu != self) {
+        warn("menu_item %s already has a menu assigned, reassigning to new menu", item->title);
+        try(menu_remove_item(item->menu, item));
+    }
+
+    item->menu = self;
+    item->index = self->root_items.count;
+
+    if (item->parent != NULL) {
+        warn("menu_add_item: unparenting menu_item %s from %s", item->title, item->parent->title);
+        menu_item_remove_child(item, item->parent);
+        item->parent = NULL;
+    }
+
+    return arraylist_add(&self->root_items, item);
+}
+
+code_t menu_remove_item(menu_t *self, menu_item_t *item) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(item != NULL, CODE_NULL_REF);
+
+    if (item->menu != self) {
+        return error(CODE_INVALID_STATE, "menu_item does not belong to this menu");
+    }
+
+    item->menu = NULL;
+    item->index = -1;
+    item->parent = NULL;
+
+    if (arraylist_remove(&self->root_items, item) == CODE_SUCCESS) {
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_NOT_FOUND, "failed to remove menu item '%s' from menu", item->title);
+    }
+}
+
 code_t menu_show(menu_t *self) {
     if (!self->state.is_menu_active) {
+        self->state.is_menu_active = true;
 #if OS_CAPS(CORE_EVENTS)
         event_emit(&self->on_show_request, self, NULL);
 #else
@@ -182,7 +227,20 @@ code_t menu_show(menu_t *self) {
 }
 
 code_t menu_hide(menu_t *self) {
-
+    validatec(self != NULL, CODE_NULL_REF);
+    if (self->state.is_menu_active) {
+        self->state.is_menu_active = false;
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_hide_request, self, NULL);
+#else
+        if (self->on_hide_request != NULL) {
+            self->on_hide_request(self);
+        }
+#endif
+        return CODE_SUCCESS;
+    } else {
+        return CODE_NO_CHANGE;
+    }
 }
 
 menu_item_t *menu_nav_back(menu_t *self) {
@@ -248,11 +306,14 @@ menu_item_t *menu_item_create(char *title, menu_item_config_t *config) {
         error(CODE_ALLOC_FAIL, "failed to alloc for menu_item_t");
         return NULL;
     }
-    menu_item_init(self, title, config);
+    if_not_try(menu_item_init(self, title, config)) {
+        FREE(self);
+        error(_os_code, "failed to init menu_item_t '%s'", title);
+    }
     return self;
 }
 
-void menu_item_init(menu_item_t *self, char *title, menu_item_config_t *config) {
+code_t menu_item_init(menu_item_t *self, char *title, menu_item_config_t *config) {
     if (config == NULL) {
         config = &MENU_ITEM_CONFIG();
     }
@@ -268,6 +329,30 @@ void menu_item_init(menu_item_t *self, char *title, menu_item_config_t *config) 
     self->menu = NULL;
     self->icon = config->icon;
     self->flags = config->flags;
+
+    if (config->parent != NULL) {
+        try_fail(menu_item_add_child(config->parent, self));
+        if (self->parent != config->parent) {
+             // The parent should have been set by menu_item_add_child
+            return error(CODE_ALLOC_FAIL, "failed to add menu item '%s' to parent '%s'", title, config->parent->title);
+        }
+    } else if (config->menu != NULL) {
+        try_fail(menu_add_item(config->menu, self));
+        if (self->menu != config->menu) {
+            return error(CODE_INVALID_STATE, "menu_item '%s' was not added to the menu '%p'", title, config->menu);
+        }
+    }
+
+    if (config->children != NULL) {
+        for (slen_t i = 0; i < config->child_count; i++) {
+            menu_item_t *child = config->children[i];
+            if (menu_item_add_child(self, child) != CODE_SUCCESS) {
+                return error(CODE_ALLOC_FAIL, "failed to add child menu item '%s' to parent '%s'", child->title, title);
+            }
+        }
+    }
+
+    return CODE_SUCCESS;
 }
 
 menu_item_t *menu_item_create_child(menu_item_t *self, char *title, menu_item_config_t *config) {

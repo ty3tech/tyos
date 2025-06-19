@@ -61,7 +61,12 @@ typedef struct {
 #define GUI_BORDER_THEME_DARK \
     .color = GRAYSCALE(120), \
     .thickness = 1
+#define GUI_BORDER_THEME_NONE \
+    .color = COLOR_NONE, \
+    .thickness = 0
 #define GUI_BORDER_THEME(_name, ...) CONFIG(gui_border_theme_t, GUI_BORDER_THEME_##_name OPT_VARGS(__VA_ARGS__))
+#define GUI_BORDER_THEME_IS_NONE(_theme) \
+    ((_theme).color == COLOR_NONE || (_theme).thickness == 0)
 
 typedef struct {
     color_t color;

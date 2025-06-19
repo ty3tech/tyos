@@ -64,7 +64,7 @@ static code_t __nuklear_begin_scene(gui_scene_immediate_t *scene) {
     validate(scene->base.engine != NULL);
     validate(scene->base.engine->canvas != NULL);
     
-    nuklear_interface_t *iface = scene->iface->impl;
+    nuklear_interface_t *iface = scene->iface->base.impl;
     // iface->ctx.style.window.fixed_background = nk_style_item_color(nk_rgba(0, 0, 0, 255));
     // nk_style_push_style_item(&iface->ctx, &iface->ctx.style.window.fixed_background, nk_style_item_color(nk_rgba(0, 0, 0, 0)));
     if (!nk_begin(&iface->ctx, scene->base.name, RECT2NK(scene->base.engine->canvas->surface->rect), NK_WINDOW_NO_SCROLLBAR)) {
@@ -75,7 +75,7 @@ static code_t __nuklear_begin_scene(gui_scene_immediate_t *scene) {
 }
 
 static code_t __nuklear_update_scene(gui_scene_immediate_t *scene) {
-    nuklear_scene_t *self = scene->impl;
+    nuklear_scene_t *self = scene->base.impl;
     if (self->iface->handle_input != NULL && self->base.base.engine->input_mgr != NULL) {
         nk_input_begin(&self->iface->ctx);
         code_t result = self->iface->handle_input(self->iface, self->base.base.engine->input_mgr, self);
@@ -92,7 +92,7 @@ static code_t __nuklear_update_scene(gui_scene_immediate_t *scene) {
 }
 
 static code_t __nuklear_draw_scene(gui_scene_immediate_t *scene) {
-    nuklear_scene_t *self = scene->impl;
+    nuklear_scene_t *self = scene->base.impl;
     if (self->draw != NULL) {
         // if (scene->base.engine->user_callbacks.on_before_scene_draw != NULL) {
         //     try_fail(scene->base.engine->user_callbacks.on_before_scene_draw(&scene->base));
@@ -107,8 +107,8 @@ static code_t __nuklear_draw_scene(gui_scene_immediate_t *scene) {
 }
 
 static code_t __nuklear_end_scene(gui_scene_immediate_t *scene) {
-    gui_scene_immediate_t *parent = scene->impl;
-    nuklear_scene_t *self = scene->impl;
+    gui_scene_immediate_t *parent = scene->base.impl;
+    nuklear_scene_t *self = scene->base.impl;
     nk_end(&self->iface->ctx);
     nuklear_draw(&self->iface->ctx, self->iface->canvas);
 
@@ -157,7 +157,8 @@ code_t nuklear_init(nuklear_interface_t *interface, canvas_t *canvas, nuklear_in
     interface->handle_input = handle_input;
 
     interface->base.base.impl_type = GUI_IMPL_NUKLEAR;
-    interface->base.impl = interface;
+    interface->base.base.mode = GUI_MODE_IMMEDIATE;
+    interface->base.base.impl = interface;
     // interface->base.begin_scene = __nuklear_begin_scene;
     // interface->base.update_scene = __nuklear_update_scene;
     // interface->base.end_scene = __nuklear_end_scene;
@@ -296,7 +297,7 @@ code_t nuklear_set_canvas(nuklear_interface_t *interface, canvas_t *canvas) {
 
 static code_t __gui_scene_enter(gui_scene_t *scene) {
     gui_scene_immediate_t *parent = scene->impl;
-    nuklear_scene_t *self = parent->impl;
+    nuklear_scene_t *self = parent->base.impl;
     if (self->on_enter != NULL) {
         return self->on_enter(self);
     }
@@ -305,7 +306,7 @@ static code_t __gui_scene_enter(gui_scene_t *scene) {
 
 static code_t __gui_scene_exit(gui_scene_t *scene) {
     gui_scene_immediate_t *parent = scene->impl;
-    nuklear_scene_t *self = parent->impl;
+    nuklear_scene_t *self = parent->base.impl;
     if (__nk_ctx != NULL) {
         __nk_ctx->input.selected_widget_id = -1;
         __nk_ctx->input.prev_selected_widget_id = -1;
@@ -346,7 +347,7 @@ static code_t __gui_scene_dispose(gui_scene_t *scene) {
 
 static gui_input_handler_result_t __gui_scene_handle_input(gui_scene_t *scene, gui_input_mgr_t *input_mgr) {
     gui_scene_immediate_t *parent = scene->impl;
-    nuklear_scene_t *self = parent->impl;
+    nuklear_scene_t *self = parent->base.impl;
     validate(self != NULL);
     validate(self->iface != NULL);
 
@@ -368,7 +369,7 @@ code_t nuklear_scene_init(nuklear_scene_t *self, nuklear_interface_t *interface,
     self->on_exit = config->scene_exit_handler;
     self->on_dispose = config->scene_dispose_handler;
     self->handle_input = config->scene_input_handler;
-    self->base.impl = self;
+    self->base.base.impl = self;
 
     gui_scene_config_t base_config = GUI_SCENE_CONFIG();
     base_config.gui_type = GUI_IMPL_NUKLEAR;

@@ -77,6 +77,7 @@ t3_create_lib(
     t3_hal
     t3_core
     t3_io
+    t3_audio
 )
 
 # t3_target_include_directories(${OUT_IMPL_LIB} ${CMAKE_CURRENT_LIST_DIR}/nuklear INC_SCOPE PRIVATE)

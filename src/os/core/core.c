@@ -333,3 +333,13 @@ len_t primitive_value_print(primitive_value_t *value, datatype_t datatype, char 
         }
     }
 }
+
+len_t len(void *parray, size_t item_size) {
+    len_t i = 0;
+    void *pitem = parray;
+    while (pitem != NULL) {
+        i++;
+        pitem = (char *)pitem + item_size;
+    }
+    return i;
+}

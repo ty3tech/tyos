@@ -5,6 +5,7 @@
 #include "t3/core/events.h"
 #include "t3/audio/core.h"
 #include "t3/audio/sound.h"
+#include "t3/audio/rhythm.h"
 
 
 #if OS_CAPS(AUDIO_PLAYBACK)
@@ -140,9 +141,11 @@ typedef struct __playback_source {
     bool is_enabled;
     sound_t *(*get_channel)(struct __playback_source *src, uint8_t channel);
     void (*update)(struct __playback_source *src, audio_player_t *player);
+    void (*dispose)(struct __playback_source *src);
 } playback_source_t;
 
 typedef struct __playback_channel {
+    char *name;
     linklist_t plugins;
     audio_plugin_slot_types_t compatible_slots;
     uint8_t channel;
@@ -168,17 +171,18 @@ typedef struct __playback_mixer {
     uint8_t channel_count;
 } playback_mixer_t;
 
-typedef struct {
-    time_base_t elapsed;
-    uint32_t bar;
-    uint32_t note;
-    event_t *bar_changed;
-    event_t *note_changed;
-} playback_timeline_t;
+// typedef struct {
+//     time_base_t elapsed;
+//     uint32_t bar;
+//     uint32_t note;
+//     event_t *bar_changed;
+//     event_t *note_changed;
+// } playback_timeline_t;
 
 typedef struct __audio_player {
     linklist_t plugins;
     audio_plugin_slot_types_t compatible_slots;
+    // TODO: don't recall why we have two clocks... need to clarify this
     stopwatch_t *clock;
     stopwatch_t *ext_clock;
     audio_player_state_t state;
@@ -187,15 +191,33 @@ typedef struct __audio_player {
     rhythm_t rhythm;
     // type: playback_source_t
     arraylist_t sources;
-    playback_timeline_t timeline;
+    rhythmic_timeline_t timeline;
     audio_impl_t *audio;
     void *impl; // is this needed? is it meant to hold something other than the audio_impl?
     event_manager_t events;
 } audio_player_t;
 
+typedef struct {
+    playback_channel_t *channels;
+    uint8_t channel_count;
+    stopwatch_t *clock;
+    uint16_t tempo;
+    rhythm_meter_t meter;
+    void *impl; // is this needed? is it meant to hold something other than the audio_impl?
+} audio_player_config_t;
+#define AUDIO_PLAYER_CONFIG_DEFAULT \
+    .clock = NULL, \
+    .channels = NULL, \
+    .channel_count = 0, \
+    .tempo = 120, \
+    .meter = {4, 4}, \
+    .impl = NULL
+#define AUDIO_PLAYER_CONFIG(...) CONFIG(audio_player_config_t, AUDIO_PLAYER_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
 
 //**** CHANNEL ****//
-code_t channel_insert_plugin(playback_channel_t *self, audio_plugin_t *plugin, uint8_t slot, audio_plugin_insert_t insert_behavior);
+code_t playback_channel_insert_plugin(playback_channel_t *self, audio_plugin_t *plugin, uint8_t slot, audio_plugin_insert_t insert_behavior);
+code_t playback_channel_rename(playback_channel_t *self, char *name);
 
 //**** PLUGIN ****//
 void audio_plugin_init(audio_plugin_t *self, char *name, void *impl);
@@ -206,7 +228,7 @@ code_t audio_plugin_enable(audio_plugin_t *self, bool enabled);
 code_t audio_plugin_dispose(audio_plugin_t *self);
 
 //**** AUDIO PLAYER ****//
-code_t audio_player_init(audio_player_t *self, audio_impl_t *impl, stopwatch_t *clock);
+code_t audio_player_init(audio_player_t *self, audio_impl_t *audio_impl, audio_player_config_t *config);
 bool audio_player_update(audio_player_t *self);
 code_t audio_player_insert_plugin(audio_player_t *self, audio_plugin_t *plugin, uint8_t slot, audio_plugin_insert_t insert_behavior);
 code_t audio_player_add_source(audio_player_t *self, playback_source_t *src);
@@ -215,8 +237,9 @@ code_t audio_player_change_rhythm(audio_player_t *self, uint16_t tempo, uint8_t 
 code_t audio_player_pause(audio_player_t *self, bool is_paused);
 code_t audio_player_stop(audio_player_t *self);
 code_t audio_player_start(audio_player_t *self);
+void audio_player_dispose(audio_player_t *self);
 
-
+void playback_source_dispose(playback_source_t *self);
 
 
 #endif

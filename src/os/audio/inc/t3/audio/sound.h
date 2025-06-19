@@ -14,6 +14,14 @@
 #define VOLUME_LOG_RANGE_OUTPUT 7.0
 
 
+typedef enum {
+    SOUND_SOURCE_NONE,
+    SOUND_SOURCE_FREQ,
+    SOUND_SOURCE_NOTE,
+    SOUND_SOURCE_TONE,
+    SOUND_SOURCE_NOISE,
+    SOUND_SOURCE_SAMPLE,
+} sound_source_t;
 
 typedef struct {
     float target;
@@ -60,6 +68,7 @@ typedef struct {
     impl_t impl;
 } noise_sound_t;
 
+// TODO: separate out the implementations of sound into sub-types
 typedef struct __sound {
     id32_t id;
     note_sound_t note;
@@ -87,6 +96,7 @@ bool noise_sound_is_active(noise_sound_t *noise);
 bool sound_is_active(sound_t *self);
 bool sound_has_freq(sound_t *self);
 float sound_get_freq(sound_t *self);
+sound_source_t sound_get_source(sound_t *self);
 void sound_dispose(ptr_t sound);
 
 //**** VOLUME ****//

@@ -4,19 +4,25 @@
 #include "t3/audio/music.h"
 #include "t3/audio/sound.h"
 #include "t3/audio/playback.h"
+#include "t3/audio/staff.h"
 
 // TODO: assuming this could eventually exist without requiring RAND,
 // but as of now it only exists to generate random scales and sequences.
 #if OS_CAPS(AUDIO_SONG)
 
 
-#define SCALE_NOTE_LENGTH EIGHTH_NOTE
+#define SCALE_NOTE_LENGTH NOTE_DURATION_EIGHTH
 
 #if OS_CAPS(CORE_EVENTS)
 extern id32_t MUSIC_GENERATOR_NOTE_CHANGED_EVENT;
 extern id32_t MUSIC_GENERATOR_SCALE_CHANGED_EVENT;
 extern id32_t MUSIC_GENERATOR_RHYTHM_CHANGED_EVENT;
 #endif
+
+typedef enum {
+    MUSIC_GENERATOR_MODE_SONG,
+    MUSIC_GENERATOR_MODE_SCALE,
+} music_generator_mode_t;
 
 typedef struct {
     inst_num_t ch_num;
@@ -37,7 +43,9 @@ typedef struct {
 
 typedef struct {
     playback_source_t base;
+    music_staff_t staff;
     music_generator_config_t config;
+    music_generator_mode_t mode;
     music_generator_channel_t *channels;
     music_scale_t *scale;
     ticks_t next_scale_change;
@@ -61,11 +69,11 @@ typedef struct {
 #if OS_CAPS(CORE_RAND)
 
 music_generator_t *song_generator_create(audio_player_t *player, music_generator_config_t *config);
-music_generator_t *song_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config);
+code_t song_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config);
 void song_generator_dispose(music_generator_t *self);
 
 music_generator_t *scale_generator_create(audio_player_t *player, music_generator_config_t *config);
-music_generator_t *scale_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config);
+code_t scale_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config);
 void scale_generator_dispose(music_generator_t *self);
 
 #endif

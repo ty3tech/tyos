@@ -345,10 +345,10 @@ code_t digihell_init() {
     // chorus_plugin_t *chorus = chorus_create(.15, .3, 1);
     // chorus->speed_ctrl = &__pot2_ctrl;
     // chorus->depth_ctrl = &__pot3_ctrl;
-    // channel_insert_plugin(&app->player.base.mixer.channels[0], &chorus->base, 0, false);
+    // playback_channel_insert_plugin(&app->player.base.mixer.channels[0], &chorus->base, 0, false);
 
     // autotune_plugin_t *autotune = autotune_create(&app->meta.music);
-    // channel_insert_plugin(&app->player.base.mixer.master, &autotune->base, 0, false);
+    // playback_channel_insert_plugin(&app->player.base.mixer.master, &autotune->base, 0, false);
     // autotune->base.is_enabled = false;
     // autotune->scale = scale_std(music_key(&app->meta.music, "C"), STD_SCALE_PENTATONIC_MIN);
     

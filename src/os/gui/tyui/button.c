@@ -1,6 +1,8 @@
 #include "t3/gui/tyui/button.h"
 
 
+#if OS_CAPS(GUI_TYUI)
+
 code_t tyui_button_draw(canvas_t *canvas, tyui_button_params_t *params) {
     if (canvas == NULL || params == NULL || params->theme == NULL) {
         return error(CODE_NULL_REF, "tyui_button_draw: canvas or params or params->theme is NULL");
@@ -96,3 +98,5 @@ code_t tyui_button_draw(canvas_t *canvas, tyui_button_params_t *params) {
 
     return CODE_SUCCESS;
 }
+
+#endif

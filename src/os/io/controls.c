@@ -44,6 +44,7 @@ void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     ctrl_mgr.clock = config->clock;
     if (ctrl_mgr.clock == NULL) {
         ctrl_mgr.clock = stopwatch_create(TIME_PREC_S, true);
+        __ext_clk = false;
     } else {
         __ext_clk = true;
     }

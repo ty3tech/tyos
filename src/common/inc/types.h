@@ -213,8 +213,13 @@ typedef int16_t sindex_t;
 typedef int64_t offset_t;
 typedef int32_t moffset_t;
 typedef int16_t soffset_t;
-// vlen_t represents a 0-based length or size of a collection or array. any negative value is considered an error code.
+// vlen_t generally represents a number that should be non-negative, and the negative values are reserved for error codes
+// or communicating results or conditions back to the caller that are not strictly a length.
+// for example, when writing to an array stream and returning a vlen_t, positive number would be 'written_count', negative would be an error code
+// or a 0-based length or size of a collection or array. any negative value is considered an error code.
 typedef int64_t vlen_t;
+typedef int32_t mvlen_t;
+typedef int16_t svlen_t;
 typedef uint64_t llen_t;
 typedef uint32_t len_t;
 typedef uint16_t mlen_t;

@@ -24,7 +24,6 @@ typedef code_t (*gui_scene_immediate_fn)(gui_scene_immediate_t *scene);
 
 typedef struct {
     gui_interface_t base;
-    impl_t impl;
     gui_scene_immediate_fn begin_scene;
     gui_scene_immediate_fn update_scene;
     gui_scene_immediate_fn draw_scene;
@@ -35,7 +34,6 @@ typedef struct {
 typedef struct __gui_scene_immediate {
     gui_scene_t base;
     gui_interface_immediate_t *iface;
-    impl_t impl;
 } gui_scene_immediate_t;
 
 

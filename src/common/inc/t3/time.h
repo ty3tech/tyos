@@ -34,6 +34,7 @@ typedef struct __stopwatch {
     time_base_t elapsed;
     time_base_t total_elapsed;
     bool is_running;
+    void *owner;
 } stopwatch_t;
 
 /**

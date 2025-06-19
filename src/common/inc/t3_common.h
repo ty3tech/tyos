@@ -120,19 +120,24 @@ code_t _try_hal(int hal_code, void *stack_ptr, const char *file, int line, const
 extern code_t _os_code;
 extern int _native_code;
 
+// TODO: should success be defined as == CODE_SUCCESS, or >= CODE_SUCCESS? 
+// anythong >CODE_SUCCESS is a non-failure code, to technically success?
+#define TRY_SUCCESS _os_code >= CODE_SUCCESS
+#define TRY_FAILURE _os_code < CODE_SUCCESS
+
 // TODO: should try consider a non-zero _os_code as a failure? or should anything non-negative be success??
 #define if_try(_expr) \
     _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
-    if (_os_code == CODE_SUCCESS) 
+    if (TRY_SUCCESS) 
 #define hal_if_try(_expr) \
     _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
-    if (_os_code == CODE_SUCCESS) 
+    if (TRY_SUCCESS) 
 #define if_not_try(_expr) \
     _os_code = _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
-    if (_os_code < CODE_SUCCESS) 
+    if (TRY_FAILURE) 
 #define hal_if_not_try(_expr) \
     _os_code = _try_hal(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr); \
-    if (_os_code < CODE_SUCCESS) 
+    if (TRY_FAILURE) 
 #define try(_expr) \
     _try_os(_expr, __builtin_return_address(0), __FILE__, __LINE__, __ASSERT_FUNC, #_expr)
 #define try_fail(_expr) \
@@ -229,7 +234,7 @@ extern void warn(char *msg, ...);
 extern code_t error(code_t code, char *msg, ...);
 extern code_t fatal(code_t code, char *msg, ...);
 
-
+extern len_t len(void *parray, size_t item_size);
 
 // TODO: should these be turned off in release?
 #define fail(_cond) if (_cond) return error(CODE_VALIDATION_FAILURE, "assert failed: "#_cond)

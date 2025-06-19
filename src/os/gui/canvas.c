@@ -563,7 +563,7 @@ void canvas_draw_shape(canvas_t *self, shape_type_t type, void *shape, color_t c
 }
 
 void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, 
-    border_placement_t placement, border_style_t style, color_t color) {
+    border_placement_t placement, line_style_t style, color_t color) {
     // TODO: finish all placements and styles
     if (border->bottom > 0) {
         switch(style) {
@@ -699,7 +699,7 @@ void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap){
 }
 
 void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t *bg_color,  
-    font_t *font, uint8_t font_size) {
+    font_t *font, font_size_t font_size) {
     assert(self->surface != NULL);
 
     if (font == NULL) {
@@ -712,11 +712,43 @@ void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, c
             }
         }
     }
+
+    if (font->draw_char == NULL) {
+        error(CODE_UNIMPLEMENTED, "canvas_draw_char: font does not support draw_char");
+        return;
+    }
+    
     font->draw_char(font, self->surface, x, y, c, color, bg_color, font_size);
 }
 
+void canvas_draw_char16(canvas_t *self, pt1_t x, pt1_t y, char16_t c, color_t color, color_t *bg_color,  
+    font_t *font, font_size_t font_size) {
+    if (self == NULL || self->surface == NULL) {
+        error(CODE_NULL_REF, "canvas_draw_char16: canvas or surface is NULL");
+        return;
+    }
+
+    if (font == NULL) {
+        font = self->default_font;
+        if (font == NULL) {
+            font = font_get_default();
+            if (font == NULL) {
+                error(CODE_NULL_REF, "canvas_draw_text: unable to determine a font to use");
+                return;
+            }
+        }
+    }
+
+    if (font->draw_char16 == NULL) {
+        error(CODE_UNIMPLEMENTED, "canvas_draw_char16: font does not support draw_char16");
+        return;
+    }
+
+    font->draw_char16(font, self->surface, x, y, c, color, bg_color, font_size);
+}
+
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
-    color_t *bg_color, font_t *font, uint8_t font_size, size2_t *out_size) {
+    color_t *bg_color, font_t *font, font_size_t font_size, size2_t *out_size) {
     assert(self->surface != NULL);
 
     if (font == NULL) {
@@ -737,14 +769,18 @@ void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_
             // currently this lookup happens inside the mcu_font draw_text function, but should
             // be moved here to be more universal
         }
+    }
+    
+    if (font->draw_text == NULL) {
+        error(CODE_UNIMPLEMENTED, "canvas_draw_char16: font does not support draw_text");
+        return;
     }
     
     font->draw_text(font, self->surface, x, y, text, color, bg_color, font_size, out_size);
 }
 
-// TODO: line spacing
-void canvas_draw_text_bounds(canvas_t *self, bounds2_t *bounds, const char *text, text_wrap_t wrap, 
-    color_t color, color_t *bg_color, font_t *font, uint8_t font_size, dim_t line_spacing) {
+void canvas_draw_text16(canvas_t *self, pt1_t x, pt1_t y, const char16_t *text, color_t color, 
+    color_t *bg_color, font_t *font, font_size_t font_size, size2_t *out_size) {
     assert(self->surface != NULL);
 
     if (font == NULL) {
@@ -766,11 +802,97 @@ void canvas_draw_text_bounds(canvas_t *self, bounds2_t *bounds, const char *text
             // be moved here to be more universal
         }
     }
+
+    if (font->draw_text16 == NULL) {
+        error(CODE_UNIMPLEMENTED, "canvas_draw_char16: font does not support draw_text16");
+        return;
+    }
+    
+    font->draw_text16(font, self->surface, x, y, text, color, bg_color, font_size, out_size);
+}
+
+// TODO: line spacing
+void canvas_draw_text_bounds(canvas_t *self, bounds2_t *bounds, const char *text, text_wrap_t wrap, 
+    color_t color, color_t *bg_color, font_t *font, font_size_t font_size, dim_t line_spacing) {
+    assert(self->surface != NULL);
+
+    if (bounds == NULL) {
+        error(CODE_NULL_REF, "canvas_draw_text_bounds: bounds cannot be NULL");
+        return;
+    }
+    if (bounds->size.width <= 0 || bounds->size.height <= 0) {
+        error(CODE_INVALID_ARGS, "canvas_draw_text_bounds: bounds size must be greater than zero");
+        return;
+    }
+
+    if (font == NULL) {
+        font = self->default_font;
+        if (font == NULL) {
+            font = font_get_default();
+            if (font == NULL) {
+                error(CODE_NULL_REF, "canvas_draw_text: unable to determine a font to use");
+                return;
+            }
+        }
+    }
+
+    if (font->font_family != NULL && font->font_family->fixed_size) {
+        font_size_t fixed_size = font_get_fixed_size(font);
+        if (fixed_size != font_size) {
+            // TODO: should we look for the size here? or should the fixed size win and we change font_size to match?
+            // currently this lookup happens inside the mcu_font draw_text function, but should
+            // be moved here to be more universal
+        }
+    }
+
+    if (font->draw_text_bounds == NULL) {
+        error(CODE_UNIMPLEMENTED, "canvas_draw_text_bounds: font does not support draw_text_bounds");
+        return;
+    }
     
     font->draw_text_bounds(font, self->surface, bounds, text, wrap, color, bg_color, font_size, line_spacing);
 }
 
+void canvas_draw_text_bounds16(canvas_t *self, bounds2_t *bounds, const char16_t *text, text_wrap_t wrap, 
+    color_t color, color_t *bg_color, font_t *font, font_size_t font_size, dim_t line_spacing) {
+    assert(self->surface != NULL);
 
+    if (bounds == NULL) {
+        error(CODE_NULL_REF, "canvas_draw_text_bounds: bounds cannot be NULL");
+        return;
+    }
+    if (bounds->size.width <= 0 || bounds->size.height <= 0) {
+        error(CODE_INVALID_ARGS, "canvas_draw_text_bounds: bounds size must be greater than zero");
+        return;
+    }
+
+    if (font == NULL) {
+        font = self->default_font;
+        if (font == NULL) {
+            font = font_get_default();
+            if (font == NULL) {
+                error(CODE_NULL_REF, "canvas_draw_text: unable to determine a font to use");
+                return;
+            }
+        }
+    }
+
+    if (font->font_family != NULL && font->font_family->fixed_size) {
+        font_size_t fixed_size = font_get_fixed_size(font);
+        if (fixed_size != font_size) {
+            // TODO: should we look for the size here? or should the fixed size win and we change font_size to match?
+            // currently this lookup happens inside the mcu_font draw_text function, but should
+            // be moved here to be more universal
+        }
+    }
+
+    if (font->draw_text_bounds16 == NULL) {
+        error(CODE_UNIMPLEMENTED, "canvas_draw_text_bounds: font does not support draw_text_bounds16");
+        return;
+    }
+    
+    font->draw_text_bounds16(font, self->surface, bounds, text, wrap, color, bg_color, font_size, line_spacing);
+}
 
 
 

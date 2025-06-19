@@ -37,6 +37,7 @@ typedef struct {
     anchor_t anchor;
 } bounds2_t;
 #define BOUNDS2(_x, _y, _w, _h, _a) ((bounds2_t){ .pos = { .x = _x, .y = _y }, .size = { .width = _w, .height = _h }, .anchor = _a })
+#define BOUNDS2_EMPTY ((bounds2_t){ .pos = { .x = 0, .y = 0 }, .size = { .width = 0, .height = 0 }, .anchor = ANCHOR_TOP_LEFT })
 
 typedef struct {
     pt2_t center;
@@ -208,6 +209,7 @@ bool bounds2_collide(bounds2_t *bounds, bounds2_t *other);
 void bounds2_constrict_pt(bounds2_t *bounds, pt2_t *pt);
 bounds2_t bounds2_offset(bounds2_t *bounds, pt2_t pt);
 bounds2_t bounds2_expand(bounds2_t *bounds, size2_t size);
+bool bounds2_is_empty(bounds2_t *bounds);
 
 bounds2_t shape_bounds(shape_t *shape);
 rect2_t shape_rect(shape_t *shape);

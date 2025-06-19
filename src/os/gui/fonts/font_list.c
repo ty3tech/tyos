@@ -226,6 +226,46 @@ font_t *font_list[FONT_ID_COUNT] = {
     &kenvector_future_thin_64_font,
 #endif
 #endif
+#if RESX_FONT_FAMILY_MUSISYNC
+#if RESX_FONT_ID_MUSISYNC_12
+    &musisync_12_font,
+#endif
+#if RESX_FONT_ID_MUSISYNC_16
+    &musisync_16_font,
+#endif
+#if RESX_FONT_ID_MUSISYNC_20
+    &musisync_20_font,
+#endif
+#if RESX_FONT_ID_MUSISYNC_24
+    &musisync_24_font,
+#endif
+#if RESX_FONT_ID_MUSISYNC_32
+    &musisync_32_font,
+#endif
+#if RESX_FONT_ID_MUSISYNC_64
+    &musisync_64_font,
+#endif
+#endif
+#if RESX_FONT_FAMILY_NOTO_MUSIC
+#if RESX_FONT_ID_NOTO_MUSIC_12
+    &noto_music_12_font,
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_16
+    &noto_music_16_font,
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_20
+    &noto_music_20_font,
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_24
+    &noto_music_24_font,
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_32
+    &noto_music_32_font,
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_64
+    &noto_music_64_font,
+#endif
+#endif
 #if RESX_FONT_FAMILY_PROGGY_CLEAN
 #if RESX_FONT_ID_PROGGY_CLEAN_12
     &proggy_clean_12_font,
@@ -381,6 +421,12 @@ font_family_t *font_family_list[FONT_FAMILY_COUNT] = {
 #endif
 #if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
     &kenvector_future_thin_fonts,
+#endif
+#if RESX_FONT_FAMILY_MUSISYNC
+    &musisync_fonts,
+#endif
+#if RESX_FONT_FAMILY_NOTO_MUSIC
+    &noto_music_fonts,
 #endif
 #if RESX_FONT_FAMILY_PROGGY_CLEAN
     &proggy_clean_fonts,

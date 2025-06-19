@@ -4,6 +4,8 @@
 #include "t3/gui/tyui/button.h"
 
 
+#if OS_CAPS(GUI_TYUI)
+
 typedef enum {
     TYUI_MESSAGEBOX_TYPE_DEBUG,
     TYUI_MESSAGEBOX_TYPE_INFO,
@@ -119,3 +121,5 @@ typedef struct {
 
 code_t tyui_messagebox_draw(canvas_t *canvas, tyui_messagebox_params_t *params);
 code_t tyui_messagebox_hide();
+
+#endif

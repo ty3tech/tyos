@@ -305,6 +305,9 @@ static color_ch_t __parse_color_ch(color_t color, slen_t start, slen_t len) {
     return __scale_color_ch((color >> start) & len, len);
 }
 
+// TODO: can we scale channels without using floats? need to simply find the bit difference between the 
+// channel and the max channel value, then either divide or multipy by that difference
+// divide if we are scaling down, multiply if we are scaling up
 #define __scale_color_ch(_ch, _max) (color_ch_t)(((float)_ch / _max) * COLOR_CH_MAX);
 
 #define __parse_color_ch(_color, _start, _len) __scale_color_ch((((_color) >> _start) & _len), _len)
@@ -415,7 +418,8 @@ code_t color_channels_convert(color_channels_t *channels, color_mode_t color_mod
     } else if (color_mode == COLOR_MODE_BGR666) {
         *out_color = ((channels->b & 0xFC) << 16) | ((channels->g & 0xFC) << 8) | (channels->r & 0xFC);
     } else if (color_mode == COLOR_MODE_RGB565) {
-        *out_color = ((channels->r & 0xF8) << 8) | ((channels->g & 0xFC) << 3) | (channels->b >> 3);
+        *out_color = (color_t)__RGB565(channels->r, channels->g, channels->b);
+        // *out_color = __scale_color_ch(channels->r, __COLOR_CHANNEL_MAX_8) | ((channels->r & 0xF8) << 8) | ((channels->g & 0xFC) << 3) | (channels->b >> 3);
     } else if (color_mode == COLOR_MODE_BGR565) {
         *out_color = ((channels->b & 0xF8) << 8) | ((channels->g & 0xFC) << 3) | (channels->r >> 3);
     } else if (color_mode == COLOR_MODE_RGB444) {

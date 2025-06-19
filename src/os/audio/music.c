@@ -12,6 +12,8 @@
 #define SCALE_PENTATONIC_LEN 5
 #define SCALE_MODAL_LEN 7
 
+static music_meta_t *__meta = NULL;
+
 // TODO: cleanup 
 static char *__pitch_names[12] = { "C", "C#/Db", "D", "D#/Eb", "E", "F", "F#/Gb", "G", "G#/Ab", "A", "A#/Bb", "B" };
 static char *__mode_names[7] =  { "Ionian", "Dorian", "Phrygian", "Lydian", "Mixolydian", "Aeolian", "Locrian" };
@@ -442,74 +444,139 @@ void scale_dispose(music_scale_t **scale) {
 }
 
 
-//**** RHYTHM ****//
-static void __rhythm_calc_durations(rhythm_t *self) {
-    self->note_duration = (ticks_t)(time_convert(60.0 / ((time_base_t)self->tempo / ((time_base_t)self->meter.bottom / 4.0)), TIME_PREC_S, TIME_PREC_TICKS));
-    self->bar_duration = self->note_duration * self->meter.top;
+
+
+//**** NOTE RHYTHM ****//
+bool note_rhythm_is_tuplet(note_rhythm_t *rhythm) {
+    return has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_TUPLET);
 }
 
-rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
-    rhythm_t *self = mem->alloc(sizeof(rhythm_t));
-    return rhythm_init(self, clock, tempo, meter_top, meter_bottom);
-}
-
-rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
-    self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
-    rhythm_change(self, tempo, meter_top, meter_bottom);
-    return self;
-}
-
-ticks_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted) {
-    ticks_t len = (ticks_t)(((double)self->meter.bottom / (double)note_len) * (double)self->note_duration);
-    if (triplet) {
-        len *= (2.0 / 3.0);
+void note_rhythm_set_tuplet(note_rhythm_t *rhythm, bool is_tuplet) {
+    if (is_tuplet) {
+        rhythm->flags |= NOTE_RHYTHM_FLAG_TUPLET;
+    } else {
+        rhythm->flags &= ~NOTE_RHYTHM_FLAG_TUPLET;
     }
-    if (dotted) {
-        len *= 1.5;
+}
+
+// returns true if the note is dotted. if dot_count is > 0, will only return true if note has that many dots (i.e. 2 == double-dotted)
+bool note_rhythm_is_dotted(note_rhythm_t *rhythm, uint8_t dot_count) {
+    if (dot_count == 0) {
+        return has_any_flags(rhythm->flags, NOTE_RHYTHM_FLAG_DOTTED);
+    } else if (dot_count == 1) {
+        return has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE);
+    } else if (dot_count == 2) {
+        return has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_QUADRUPLE);
+    } else if (dot_count == 3) {
+        return has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE | NOTE_RHYTHM_FLAG_QUADRUPLE);
+    } else {
+        raise_error_msgf("invalid dot count: %i", dot_count);
+        return false;
     }
-    return len;
 }
 
-void rhythm_change_tempo(rhythm_t *self, uint16_t tempo) {
-    self->tempo = tempo;
-    __rhythm_calc_durations(self);
+void note_rhythm_set_dotted(note_rhythm_t *rhythm, uint8_t dot_count) {
+    if (dot_count == 0) {
+        rhythm->flags &= ~(NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE | NOTE_RHYTHM_FLAG_QUADRUPLE);
+    } else if (dot_count == 1) {
+        rhythm->flags |= NOTE_RHYTHM_FLAG_DOTTED;
+        rhythm->flags &= ~NOTE_RHYTHM_FLAG_DOUBLE;
+    } else if (dot_count == 2) {
+        rhythm->flags |= NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE;
+        rhythm->flags &= ~NOTE_RHYTHM_FLAG_QUADRUPLE;
+    } else if (dot_count == 3) {
+        rhythm->flags |= NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE | NOTE_RHYTHM_FLAG_QUADRUPLE;
+    } else {
+        raise_error_msgf("invalid dot count: %i", dot_count);
+    }
 }
 
-void rhythm_change_meter(rhythm_t *self, uint8_t meter_top, uint8_t meter_bottom) {
-    self->meter.top = meter_top;
-    self->meter.bottom = meter_bottom;
-    __rhythm_calc_durations(self);
+bool note_rhythm_is_tied(note_rhythm_t *rhythm) {
+    return has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_TIED);
 }
 
-void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
-    self->tempo = tempo;
-    self->meter.top = meter_top;
-    self->meter.bottom = meter_bottom;
-    __rhythm_calc_durations(self);
+void note_rhythm_set_tied(note_rhythm_t *rhythm, bool is_tied) {
+    if (is_tied) {
+        rhythm->flags |= NOTE_RHYTHM_FLAG_TIED;
+    } else {
+        rhythm->flags &= ~NOTE_RHYTHM_FLAG_TIED;
+    }
 }
 
-#if OS_CAPS(CORE_RAND)
-
-static uint8_t __meter_tops[] = { 2, 3, 3, 4, 4, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9 };
-static uint8_t __meter_bottoms[] = { 2, 3, 3, 4, 4, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9 };
-static uint8_t __tempo_range[2] = { 40, 255 };
-
-void rhythm_random(rhythm_t *self) {
-    rhythm_change(self, 
-        __meter_tops[rand_len(0, sizeof(__meter_tops))],
-        __meter_bottoms[rand_len(0, sizeof(__meter_bottoms))],
-        rand_rangeu16(__tempo_range[0], __tempo_range[1])
-    );
+bool note_rhythm_is_beamed(note_rhythm_t *rhythm) {
+    return has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_BEAMED);
 }
 
-#endif
+void note_rhythm_set_beamed(note_rhythm_t *rhythm, bool is_beamed) {
+    if (is_beamed) {
+        rhythm->flags |= NOTE_RHYTHM_FLAG_BEAMED;
+    } else {
+        rhythm->flags &= ~NOTE_RHYTHM_FLAG_BEAMED;
+    }
+}
+
+bool note_rhythm_is_rest(note_rhythm_t *rhythm) {
+    return has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_REST);
+}
+
+void note_rhythm_set_rest(note_rhythm_t *rhythm, bool is_rest) {
+    if (is_rest) {
+        rhythm->flags |= NOTE_RHYTHM_FLAG_REST;
+    } else {
+        rhythm->flags &= ~NOTE_RHYTHM_FLAG_REST;
+    }
+}
+
+rhythmic_unit_t note_rhythm_get_units(note_rhythm_t *rhythm) {
+    rhythmic_unit_t units = { .value = rhythm->duration, .multiplier = rhythm->multiplier };
+
+    if (note_rhythm_is_tuplet(rhythm)) {
+        // TODO: how to handle triplets? should they be 2/3 of the duration?
+        units.value *= 2;
+        units.multiplier *= 2;
+    } else if (note_rhythm_is_dotted(rhythm, 1)) {
+        units.value = (units.value * 3) / 2;
+    } else if (note_rhythm_is_dotted(rhythm, 2)) {
+        units.value = (units.value * 7) / 4;
+    } else if (note_rhythm_is_dotted(rhythm, 3)) {
+        units.value = (units.value * 15) / 8;
+    }
+
+    return units;
+}
+
+mvlen_t tuplet_get_name(char *buf, size_t len, tuplet_t *tuplet) {
+    if (tuplet->irrational == 3 && tuplet->rational == 2) {
+        return snprintf(buf, len, "triplet");
+    } else if (tuplet->irrational == 2 && tuplet->rational == 3) {
+        return snprintf(buf, len, "duplet");
+    } else if (tuplet->irrational == 5 && tuplet->rational == 4) {
+        return snprintf(buf, len, "quintuplet");
+    } else if (tuplet->irrational == 6 && tuplet->rational == 4) {
+        return snprintf(buf, len, "sextuplet");
+    } else if (tuplet->irrational == 7 && tuplet->rational == 4) {
+        return snprintf(buf, len, "septuplet");
+    } else if (tuplet->irrational == 9 && tuplet->rational == 4) {
+        return snprintf(buf, len, "nonuplet");
+    } else {
+        return CODE_NOT_FOUND;
+    }
+}
+
+
 
 
 //**** META ****//
-void music_init(music_meta_t *meta) {
+code_t music_init(music_meta_t *meta) {
+    validatec(meta != NULL, CODE_NULL_REF);
+
     plot_init(&freq_curve, 2, (plot_pt_t[2]){ { .x = 0, .y = 0 }, { .x = 1, .y = 1 }}, NULL, NULL);
     __create_all_notes(meta);
     __create_all_keys(meta);
+
+    __meta = meta;
+
+    return CODE_SUCCESS;
 }
 
 music_key_t *music_key(music_meta_t *meta, char *name) {
@@ -520,6 +587,20 @@ music_key_t *music_key(music_meta_t *meta, char *name) {
     }
 
     return NULL;
+}
+
+music_note_t *music_note_find(music_pitch_t pitch, music_octave_t octave) {
+    if (__meta == NULL) {
+        error(CODE_NULL_REF, "music meta not initialized");
+        return NULL;
+    }
+
+    if (pitch * octave >= NOTE_COUNT) {
+        error(CODE_INDEX_OUT_OF_RANGE, "invalid note pitch=%i, octave=%i", pitch, octave);
+        return NULL;
+    }
+    
+    return &__meta->all_notes[pitch * octave];
 }
 
 #endif

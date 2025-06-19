@@ -98,7 +98,7 @@ void gui_test_init() {
     shape_params.base.base.style.border = (gui_border_t){
         .color = fg,
         .placement = BORDER_PLACEMENT_INNER,
-        .style = BORDER_STYLE_SOLID,
+        .style = LINE_STYLE_SOLID,
         .size = spacing_uniform(1)
     };
 

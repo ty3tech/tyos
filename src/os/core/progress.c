@@ -3,13 +3,13 @@
 #include "t3/core/log.h"
 
 
-progress_t *progress_create(int step_size, int max, progress_overage_behavior_t overage_behavior,
-     int init_status, const char *init_msg) {
+progress_t *progress_create(int step_size, int max_steps, int init_status, int end_status, progress_end_marker_t end_marker, 
+    progress_overage_behavior_t overage_behavior, const char *init_msg) {
     progress_t *self = MALLOC(sizeof(progress_t));
     if (self == NULL) {
         return NULL;
     }
-    if_not_try(progress_init(self, step_size, max, overage_behavior, init_status, init_msg)) {
+    if_not_try(progress_init(self, step_size, max_steps, init_status, end_status, end_marker, overage_behavior, init_msg)) {
         mem->free(self);
         return NULL;
     }
@@ -17,16 +17,18 @@ progress_t *progress_create(int step_size, int max, progress_overage_behavior_t 
     return self;
 }
 
-code_t progress_init(progress_t *self, int step_size, int max, progress_overage_behavior_t overage_behavior, 
-    int init_status, const char *init_msg) {
+code_t progress_init(progress_t *self, int step_size, int max_steps, int init_status, int end_status, progress_end_marker_t end_marker, 
+    progress_overage_behavior_t overage_behavior, const char *init_msg) {
     validate(self != NULL);
     validate(step_size != 0);
-    validate(max != 0);
+    validate(max_steps != 0);
 
     self->current = 0;
     self->overage_behavior = overage_behavior;
+    self->end_marker = end_marker;
+    self->end_status = end_status;
     self->step_size = step_size;
-    try_fail(progress_set_max(self, max));
+    try_fail(progress_set_max(self, max_steps));
 
     self->status = init_status;
     self->msg = init_msg;
@@ -97,11 +99,9 @@ code_t progress_set_max(progress_t *self, int max) {
     }
     
     self->max = max;
-    if (max > 0 && self->current > self->max) {
-        self->current = self->max;
-    } else if (max < 0 && self->current < self->max) {
-        self->current = self->max;
-    }
+    if ((max > 0 && self->current > self->max) || (max < 0 && self->current < self->max)) {
+        return progress_set_current(self, self->max, self->status, self->msg);
+    } 
 
     return CODE_SUCCESS;
 }
@@ -117,16 +117,15 @@ float progress_get_pct(progress_t *self) {
     return (float)self->current / (float)self->max;
 }
 
-void progress_set_status(progress_t *self, int status) {
+code_t progress_set_status(progress_t *self, int status) {
     if (self == NULL) {
-        error(CODE_NULL_REF, "progress_set_msg: progress is NULL");
-        return;
+        return error(CODE_NULL_REF, "progress_set_msg: progress is NULL");
     }
-    self->status = status;
+    return progress_set_current(self, self->current, status, self->msg);
 }
 
-void progress_increment_status(progress_t *self) {
-    progress_set_status(self, self->status + 1);
+code_t progress_increment_status(progress_t *self) {
+    return progress_set_status(self, self->status + 1);
 }
 
 // TODO: what's the expectation here if progress == NULL? 
@@ -138,10 +137,19 @@ bool progress_is_finished(progress_t *self) {
     if (self == NULL) {
         return false;
     }
-    if (self->max > 0 && self->current >= self->max) {
-        return true;
-    } else if (self->max < 0 && self->current <= self->max) {
-        return true;
+
+    if (self->end_marker == PROGRESS_END_MARKER_STEP || self->end_marker == PROGRESS_END_MARKER_ANY) {
+        if (self->max > 0 && self->current >= self->max) {
+            return true;
+        } else if (self->max < 0 && self->current <= self->max) {
+            return true;
+        }
+    } else if (self->end_marker == PROGRESS_END_MARKER_STATUS || self->end_marker == PROGRESS_END_MARKER_ANY) {
+        if (self->status >= self->end_status) {
+            return true;
+        }
+    } else {
+        error(CODE_INVALID_ARGS, "progress_is_finished: invalid end_marker %i", self->end_marker);
     }
     return false;
 }

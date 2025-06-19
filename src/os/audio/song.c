@@ -47,27 +47,36 @@ static music_generator_t *__music_generator_create(audio_player_t *player, music
     return self;
 }
 
-static music_generator_t *__music_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config) {
+static code_t __music_generator_init(music_generator_t *self, audio_player_t *player, 
+    music_generator_config_t *config, music_generator_mode_t mode) {
     if (config == NULL) {
         music_generator_config_t tmp = MUSIC_GENERATOR_CONFIG();
         config = &tmp;
     }
 
     if (config->channel_count < 1) {
-        error(CODE_INVALID_ARGS, "__music_generator_init: channel count must be at least 1");
-        return NULL;
+        return error(CODE_INVALID_ARGS, "__music_generator_init: channel count must be at least 1");
     }
 
     if (config->meta == NULL) {
+        warn("__music_generator_init: music meta is NULL, allocating default meta");
         config->meta = MALLOC(sizeof(music_meta_t));
-        music_init(config->meta);
+        try_fail(music_init(config->meta));
     }
     
     self->base.impl = self;
+    self->mode = mode;
     self->config = *config;
     self->base.get_channel = &__music_generator_get_channel;
     self->base.update = NULL;
 
+    try_fail(music_staff_init(&self->staff, &MUSIC_STAFF_CONFIG(
+        .clef = MUSIC_CLEF_TREBLE, 
+        .timeline = &player->timeline,
+        .measure_count = 0, // infinite timeline
+        .elapsed = 0
+    )));
+    
     self->channels = (music_generator_channel_t*)MALLOC(sizeof(music_generator_channel_t) * self->config.channel_count);
     self->scale = NULL;
 
@@ -88,13 +97,13 @@ static music_generator_t *__music_generator_init(music_generator_t *self, audio_
         self->channels[i].duration = 0;
         self->channels[i].elapsed = 0;
 
-        self->channels[i].sound->note.note_rhythm.note_type = QUARTER_NOTE;
-        self->channels[i].sound->note.note_rhythm.triplet = false;
-        self->channels[i].sound->note.note_rhythm.dotted = false;
+        self->channels[i].sound->note.note_rhythm.duration = NOTE_DURATION_QUARTER;
+        note_rhythm_set_tuplet(&self->channels[i].sound->note.note_rhythm, false);
+        note_rhythm_set_dotted(&self->channels[i].sound->note.note_rhythm, 0);
         self->channels[i].state = NULL;
     }
 
-    return self;
+    return CODE_SUCCESS;
 }
 
 void music_generator_dispose(music_generator_t *self) {
@@ -186,15 +195,15 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
     uint8_t type_start = 1 + (types_per_ch * channel->ch_num);
     uint8_t type_end = type_start + types_per_ch + unused_types;
     
-    channel->sound->note.note_rhythm.note_type = (note_type_t)rand_byte(type_start, type_end);
-    channel->sound->note.note_rhythm.dotted = rand_chance(.05);
-    channel->sound->note.note_rhythm.triplet = rand_chance(.05);
-    channel->sound->note.note_rhythm.tied = rand_chance(.15);
-    // channel->note_end = player->clock->ticks + rhythm_get_duration(&player->rhythm, channel->rhythm.note_type, channel->rhythm.triplet, channel->rhythm.dotted);
+    channel->sound->note.note_rhythm.duration = (note_duration_t)rand_byte(type_start, type_end);
+    note_rhythm_set_dotted(&channel->sound->note.note_rhythm, rand_chance(.05));
+    note_rhythm_set_tuplet(&channel->sound->note.note_rhythm, rand_chance(.05));
+    note_rhythm_set_tied(&channel->sound->note.note_rhythm, rand_chance(.05));
+    // channel->note_end = player->clock->ticks + rhythm_get_duration(&player->rhythm, channel->rhythm.duration, channel->rhythm.triplet, channel->rhythm.dotted);
     channel->sound->end = player->clock->ticks + rhythm_get_duration(&player->rhythm, 
-        channel->sound->note.note_rhythm.note_type, 
-        channel->sound->note.note_rhythm.triplet, 
-        channel->sound->note.note_rhythm.dotted);
+        channel->sound->note.note_rhythm.duration, 
+        note_rhythm_is_tuplet(&channel->sound->note.note_rhythm), 
+        note_rhythm_is_dotted(&channel->sound->note.note_rhythm, 1));
     channel->sound->note.end = channel->sound->end;
 }
 
@@ -226,15 +235,24 @@ static void __song_generator_update(playback_source_t *src, audio_player_t *play
 
 music_generator_t *song_generator_create(audio_player_t *player, music_generator_config_t *config) {
     music_generator_t *self = __music_generator_create(player, config);
-    return song_generator_init(self, player, config);
+    if (self == NULL) {
+        error(CODE_ALLOC_FAIL, "song_generator_create: failed to allocate memory for music_generator_t");
+        return NULL;
+    }
+    if_not_try(song_generator_init(self, player, config)) {
+        music_generator_dispose(self);
+        return NULL;
+    }
+
+    return self;
 }
 
-music_generator_t *song_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config) {
-    __music_generator_init(self, player, config);
+code_t song_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config) {
+    try_fail(__music_generator_init(self, player, config, MUSIC_GENERATOR_MODE_SONG));
     self->base.update = &__song_generator_update;
     self->state = NULL;
     __song_generator_change_scale(self, self->config.scale);
-    return self;
+    return CODE_SUCCESS;
 }
 
 
@@ -290,13 +308,13 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
         for (uint8_t i = 0; i < self->config.channel_count; i++) {
             music_generator_channel_t *channel = &self->channels[i];
             // TODO: channel settings shouldn't be necessary
-            channel->sound->note.note_rhythm.note_type = SCALE_NOTE_LENGTH;
-            channel->sound->note.note_rhythm.dotted = false;
-            channel->sound->note.note_rhythm.triplet = false;
+            channel->sound->note.note_rhythm.duration = SCALE_NOTE_LENGTH;
+            note_rhythm_set_dotted(&channel->sound->note.note_rhythm, false);
+            note_rhythm_set_tuplet(&channel->sound->note.note_rhythm, false);
             channel->duration = rhythm_get_duration(&player->rhythm, 
-                channel->sound->note.note_rhythm.note_type, 
-                channel->sound->note.note_rhythm.triplet, 
-                channel->sound->note.note_rhythm.dotted);
+                channel->sound->note.note_rhythm.duration, 
+                note_rhythm_is_tuplet(&channel->sound->note.note_rhythm),
+                note_rhythm_is_dotted(&channel->sound->note.note_rhythm, 1));
         }
     }
 
@@ -331,11 +349,19 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
 
 music_generator_t *scale_generator_create(audio_player_t *player, music_generator_config_t *config) {
     music_generator_t *self = __music_generator_create(player, config);
-    return scale_generator_init(self, player, config);
+    if (self == NULL) {
+        error(CODE_ALLOC_FAIL, "scale_generator_create: failed to allocate memory for music_generator_t");
+        return NULL;
+    }
+    if_not_try(scale_generator_init(self, player, config)) {
+        music_generator_dispose(self);
+        return NULL;
+    }
+    return self;
 }
 
-music_generator_t *scale_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config) {
-    __music_generator_init(self, player, config);
+code_t scale_generator_init(music_generator_t *self, audio_player_t *player, music_generator_config_t *config) {
+    try_fail(__music_generator_init(self, player, config, MUSIC_GENERATOR_MODE_SCALE));
     self->base.update = &__scale_generator_update;
     scale_state_t *state = (scale_state_t*)mem->alloc(sizeof(scale_state_t));
     self->state = state;
@@ -360,7 +386,7 @@ music_generator_t *scale_generator_init(music_generator_t *self, audio_player_t 
     }
     
     __scale_generator_change_scale(self);
-    return self;
+    return CODE_SUCCESS;
 }
 
 void song_generator_dispose(music_generator_t *self) {

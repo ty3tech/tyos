@@ -303,6 +303,10 @@ font_t kenvector_future_16_font = {
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
     .measure_text = mcu_font_measure_text,
+    .draw_char16 = mcu_font_draw_char16,
+    .draw_text16 = mcu_font_draw_text16,
+    .draw_text_bounds16 = mcu_font_draw_text_bounds16,
+    .measure_text16 = mcu_font_measure_text16,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
 };

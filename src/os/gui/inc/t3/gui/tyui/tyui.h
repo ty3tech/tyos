@@ -9,6 +9,17 @@
 #include "t3/gui/tyui/slider.h"
 #include "t3/gui/tyui/messagebox.h"
 #include "t3/gui/tyui/button.h"
+#include "t3/gui/tyui/label.h"
+
+
+#if OS_CAPS(GUI_TYUI)
+
+
+typedef struct __tyui_scene tyui_scene_t;
+typedef struct __tyui_interface tyui_interface_t;
+
+typedef code_t (*tyui_scene_handler_t)(tyui_scene_t *scene);
+typedef gui_input_handler_result_t (*tyui_scene_input_handler_fn)(tyui_scene_t *scene, gui_input_mgr_t *input_mgr);
 
 
 typedef struct {
@@ -32,8 +43,39 @@ typedef struct __tyui_interface {
     gui_interface_immediate_t base;
 } tyui_interface_t;
 
-typedef struct {
+
+typedef struct __tyui_scene {
     gui_scene_immediate_t base;
     tyui_interface_t *iface;
+    tyui_scene_handler_t on_scene_enter;
+    tyui_scene_handler_t on_scene_exit;
+    tyui_scene_handler_t on_scene_draw;
+    tyui_scene_handler_t on_scene_update;
+    tyui_scene_handler_t on_scene_dispose;
+    tyui_scene_input_handler_fn on_scene_handle_input;
 } tyui_scene_t;
 
+typedef struct {
+    tyui_theme_t *theme; // theme for the scene
+    tyui_scene_handler_t on_scene_enter;
+    tyui_scene_handler_t on_scene_exit;
+    tyui_scene_handler_t on_scene_draw;
+    tyui_scene_handler_t on_scene_update;
+    tyui_scene_handler_t on_scene_dispose;
+    tyui_scene_input_handler_fn on_scene_handle_input;
+} tyui_scene_config_t;
+#define TYUI_SCENE_CONFIG_DEFAULT \
+    .theme = NULL, \
+    .on_scene_enter = NULL, \
+    .on_scene_exit = NULL, \
+    .on_scene_draw = NULL, \
+    .on_scene_update = NULL, \
+    .on_scene_dispose = NULL, \
+    .on_scene_handle_input = NULL
+#define TYUI_SCENE_CONFIG(...) CONFIG(tyui_scene_config_t, TYUI_SCENE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+code_t tyui_init(tyui_interface_t *iface, canvas_t *canvas);
+code_t tyui_scene_init(tyui_scene_t *self, tyui_interface_t *iface, char *name, tyui_scene_config_t *config);
+
+#endif

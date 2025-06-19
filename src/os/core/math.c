@@ -364,12 +364,80 @@ int diff32(int a, int b) {
 //     // return a > b ? a - b : b - a;
 // }
 
+static uint32_t __div_u32u32(uint32_t a, uint32_t b) {
+    if (b == 0) {
+        raise_error_msg("__div_u32u32: division by zero");
+        return 0;
+    }
+    return a / b;
+}
+
+static uint64_t __div_u64u64(uint64_t a, uint64_t b) {
+    if (b == 0) {
+        raise_error_msg("__div_u64u64: division by zero");
+        return 0;
+    }
+    return a / b;
+}
+
+static divmodf_result_t __divmodf(float a, float b) {
+    divmodf_result_t result;
+    result.quotient = (int)(a / b);
+    result.remainder = (a - (b * result.quotient));
+    return result;
+}
+
+static divmodu32_result_t __divmodu32(uint32_t a, uint32_t b) {
+    divmodu32_result_t result;
+    result.quotient = a / b;
+    result.remainder = a % b;
+    return result;
+}
+
+static divmodu64_result_t __divmodu64(uint64_t a, uint64_t b) {
+    divmodu64_result_t result;
+    result.quotient = a / b;
+    result.remainder = a % b;
+    return result;
+}
+
+#if HAL_CAPS(DIVIDER)
+WEAK uint32_t hal_div_u32u32(uint32_t a, uint32_t b) {
+    return __div_u32u32(a, b);
+}
+
+WEAK divmodf_result_t hal_divmodf(float a, float b) {
+    return __divmodf(a, b);
+}
+
+WEAK divmodu32_result_t hal_divmodu32(uint32_t a, uint32_t b) {
+    return __divmodu32(a, b);
+}
+#endif
+
+#if HAL_CAPS(DIVIDER64)
+WEAK uint64_t hal_div_u64u64(uint64_t a, uint64_t b) {
+    return __div_u64u64(a, b);
+}
+
+WEAK divmodu64_result_t hal_divmodu64(uint64_t a, uint64_t b) {
+    return __divmodu64(a, b);
+}
+#endif
 
 uint32_t div_u32(uint32_t a, uint32_t b) {
 #if HAL_CAPS(DIVIDER)
     return hal_div_u32u32(a, b);
 #else
-    return a / b;
+    return __div_u32u32(a, b);
+#endif
+}
+
+uint64_t div_u64(uint64_t a, uint64_t b) {
+#if HAL_CAPS(DIVIDER64)
+    return hal_div_u64u64(a, b);
+#else
+    return __div_u64u64(a, b);
 #endif
 }
 
@@ -395,7 +463,13 @@ divmodu32_result_t divmodu32(uint32_t a, uint32_t b) {
 #endif
 }
 
-
+divmodu64_result_t divmodu64(uint64_t a, uint64_t b) {
+#if HAL_CAPS(DIVIDER)
+    return hal_divmodu64(a, b);
+#else
+    return __divmodu64(a, b);
+#endif
+}
 
 
 
@@ -859,7 +933,7 @@ float primitive_value_range_format(primitive_value_t *value, primitive_range_t *
         case RANGE_FORMAT_BASE_10_PCT:
             return snprintf(buf, buf_len, "%d%%", (uint8_t)(pct * 100));
         case RANGE_FORMAT_DECIMAL:
-            return snprintf(buf, buf_len, "%*.*f", prec_len, prec_len, value);
+            return snprintf(buf, buf_len, "%*.*f", prec_len, prec_len, pct);
         case RANGE_FORMAT_DECIMAL_PCT:
             return snprintf(buf, buf_len, "%4.2f%%", prec_len, prec_len - 1, pct * 100);
         default:

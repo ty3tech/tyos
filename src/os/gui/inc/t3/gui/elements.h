@@ -81,7 +81,7 @@ typedef struct {
     spacing_t size;
     color_t color;
     border_placement_t placement;
-    border_style_t style;
+    line_style_t style;
 } gui_border_t;
 
 typedef struct {
@@ -196,7 +196,7 @@ typedef struct {
         .width = 0, \
         .height = 0, \
         .border = { \
-            .style = BORDER_STYLE_NONE, \
+            .style = LINE_STYLE_NONE, \
             .size = {0}, \
             .placement = BORDER_PLACEMENT_CENTER, \
             .color = COLOR_TRANSPARENT, \
@@ -416,7 +416,7 @@ void gui_scene_add_element(gui_scene_elements_t *self, gui_element_t *elem);
 
 void gui_interface_elements_init(gui_interface_elements_t *self);
 
-gui_border_t gui_border_uniform(dim_t size, color_t color, border_placement_t placement, border_style_t style);
+gui_border_t gui_border_uniform(dim_t size, color_t color, border_placement_t placement, line_style_t style);
 
 #endif
 #endif

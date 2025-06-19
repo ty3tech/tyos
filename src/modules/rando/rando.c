@@ -66,13 +66,13 @@ void rando_init() {
     // chorus_plugin_t *chorus = chorus_create(.15, .3, 1);
     // chorus->speed_ctrl = &__pot2_ctrl;
     // chorus->depth_ctrl = &__pot3_ctrl;
-    // channel_insert_plugin(&app->player.base.mixer.master, &chorus->base, 0, false);
+    // playback_channel_insert_plugin(&app->player.base.mixer.master, &chorus->base, 0, false);
 
     // debug("creating envelope plugin...");
     // envelope_plugin_t *env = envelope_create(.01, .1, .3, .2);
     // env->attack_ctrl = &app->pot2.get_value;
     // env->decay_ctrl = &app->pot3.get_value;
-    // channel_insert_plugin(&app->player.base.mixer.master, &env->base, 0, true);
+    // playback_channel_insert_plugin(&app->player.base.mixer.master, &env->base, 0, true);
 
 }
 

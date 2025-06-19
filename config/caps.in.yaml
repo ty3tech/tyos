@@ -5,6 +5,7 @@ hw:
     - BLE
     - CLOCK
     - DIVIDER
+    - DIVIDER64
     - DAC
     - DMA
     - DMA_EX
@@ -190,6 +191,8 @@ os:
             - OS_CORE_MATH
             - OS_CORE_TIME
             - OS_CORE_FFT
+        - STAFF:
+            - OS_AUDIO_MUSIC
     gui:
         - ASCII_FONTS:
             - OS_GUI_FONTS

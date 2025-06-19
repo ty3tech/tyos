@@ -66,7 +66,7 @@ void canvas_fill_arc(canvas_t *self, pt1_t x0, pt1_t y0, dim_t r, float start_an
 void canvas_fill_polygon(canvas_t *self, pt2_t *points, dim_t point_count, color_t color);
 
 // struct shapes
-void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, border_placement_t placement, border_style_t style, color_t color);
+void canvas_draw_border(canvas_t *self, bounds2_t *bounds, spacing_t *border, border_placement_t placement, line_style_t style, color_t color);
 void canvas_draw_bounds(canvas_t *self, bounds2_t *bounds, color_t color, dim_t thickness);
 void canvas_draw_circle_shape(canvas_t *self, circle2_t *circle, color_t color, dim_t thickness);
 void canvas_draw_line_shape(canvas_t *self, line2_t *line, color_t color, dim_t thickness);
@@ -93,13 +93,18 @@ font_t *canvas_get_default_font(canvas_t *self);
 void canvas_set_default_font(canvas_t *self, font_t *font);
 void canvas_set_text_wrap(canvas_t *self, text_wrap_t wrap);
 void canvas_draw_char(canvas_t *self, pt1_t x, pt1_t y, char c, color_t color, color_t *bg_color,  
-    font_t *font, uint8_t font_size);
+    font_t *font, font_size_t font_size);
 void canvas_draw_text(canvas_t *self, pt1_t x, pt1_t y, const char *text, color_t color, 
-    color_t *bg_color, font_t *font, uint8_t font_size, size2_t *out_size);
+    color_t *bg_color, font_t *font, font_size_t font_size, size2_t *out_size);
 void canvas_draw_text_bounds(canvas_t *self, bounds2_t *bounds, const char *text, text_wrap_t wrap, 
-    color_t color, color_t *bg_color, font_t *font, uint8_t font_size, dim_t line_spacing);
-void canvas_draw_text16(canvas_t *self, pt1_t x, pt1_t y, const char16_t *text, 
-    canvas_text_params_t *params);
+    color_t color, color_t *bg_color, font_t *font, font_size_t font_size, dim_t line_spacing);
+void canvas_draw_char16(canvas_t *self, pt1_t x, pt1_t y, char16_t c, color_t color, color_t *bg_color,  
+    font_t *font, font_size_t font_size);
+void canvas_draw_text16(canvas_t *self, pt1_t x, pt1_t y, const char16_t *text, color_t color, 
+    color_t *bg_color, font_t *font, font_size_t font_size, size2_t *out_size);
+void canvas_draw_text_bounds16(canvas_t *self, bounds2_t *bounds, const char16_t *text, text_wrap_t wrap, 
+    color_t color, color_t *bg_color, font_t *font, font_size_t font_size, dim_t line_spacing);
+
 #endif
 
 #endif

@@ -205,7 +205,7 @@
 //     // config->knob.base.base.style.border = (gui_border_t){
 //     //     .color = config->theme.KNOB_BORDER,
 //     //     .placement = BORDER_PLACEMENT_INNER,
-//     //     .style = BORDER_STYLE_SOLID,
+//     //     .style = LINE_STYLE_SOLID,
 //     //     .size = spacing_uniform(1)
 //     // };
     
@@ -221,7 +221,7 @@
 //     // config->track.base.base.style.border = (gui_border_t){
 //     //     .color = config->theme.TRACK_BORDER,
 //     //     .placement = BORDER_PLACEMENT_INNER,
-//     //     .style = BORDER_STYLE_SOLID,
+//     //     .style = LINE_STYLE_SOLID,
 //     //     .size = spacing_uniform(1)
 //     // };
 

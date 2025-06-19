@@ -4,6 +4,8 @@
 #include "t3/gui/theme.h"
 
 
+#if OS_CAPS(GUI_TYUI)
+
 #define TYUI_BUTTON_CORNER_RADIUS_DEFAULT 4
 #define TYUI_BUTTON_WIDTH_DEFAULT 100
 #define TYUI_BUTTON_HEIGHT_DEFAULT 40
@@ -107,3 +109,5 @@ typedef struct {
 
 
 code_t tyui_button_draw(canvas_t *canvas, tyui_button_params_t *params);
+
+#endif

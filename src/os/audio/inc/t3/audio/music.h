@@ -3,6 +3,8 @@
 #include "t3/core.h"
 #include "t3/core/time.h"
 #include "t3/math.h"
+#include "t3/audio/rhythm.h"
+#include "t3/containers/sortlist.h"
 
 
 #if OS_CAPS(AUDIO_MUSIC)
@@ -19,6 +21,40 @@
 #define SCALE_MODAL_COUNT 7
 #define SCALE_STD_COUNT 4
 #define NOTE_TYPE_COUNT 7
+
+
+typedef enum {
+    MUSIC_PITCH_C,
+    MUSIC_PITCH_C_SHARP,
+    MUSIC_PITCH_D_FLAT = MUSIC_PITCH_C_SHARP,
+    MUSIC_PITCH_D,
+    MUSIC_PITCH_D_SHARP,
+    MUSIC_PITCH_E_FLAT = MUSIC_PITCH_D_SHARP,
+    MUSIC_PITCH_E,
+    MUSIC_PITCH_F,
+    MUSIC_PITCH_F_SHARP,
+    MUSIC_PITCH_G_FLAT = MUSIC_PITCH_F_SHARP,
+    MUSIC_PITCH_G,
+    MUSIC_PITCH_G_SHARP,
+    MUSIC_PITCH_A_FLAT = MUSIC_PITCH_G_SHARP,
+    MUSIC_PITCH_A,
+    MUSIC_PITCH_A_SHARP,
+    MUSIC_PITCH_B_FLAT = MUSIC_PITCH_A_SHARP,
+    MUSIC_PITCH_B,
+} music_pitch_t;
+
+typedef enum {
+    MUSIC_OCTAVE_0 = 0,
+    MUSIC_OCTAVE_1 = 1,
+    MUSIC_OCTAVE_2 = 2,
+    MUSIC_OCTAVE_3 = 3,
+    MUSIC_OCTAVE_4 = 4,
+    MUSIC_OCTAVE_5 = 5,
+    MUSIC_OCTAVE_6 = 6,
+    MUSIC_OCTAVE_7 = 7,
+    MUSIC_OCTAVE_8 = 8,
+    MUSIC_OCTAVE_9 = 9,
+} music_octave_t;
 
 typedef enum {
     MODE_IONIAN = 0,
@@ -38,19 +74,19 @@ typedef enum {
 } std_scale_t;
 
 typedef enum {
-    WHOLE_NOTE = 1,
-    HALF_NOTE = 2,
-    QUARTER_NOTE = 4,
-    EIGHTH_NOTE = 8,
-    SIXTEENTH_NOTE = 16,
-    THIRTYSECOND_NOTE = 32,
-    SIXTYFOURTH_NOTE = 64,
-} note_type_t;
+    NOTE_DURATION_WHOLE = 1,
+    NOTE_DURATION_HALF = 2,
+    NOTE_DURATION_QUARTER = 4,
+    NOTE_DURATION_EIGHTH = 8,
+    NOTE_DURATION_SIXTEENTH = 16,
+    NOTE_DURATION_THIRTYSECOND = 32,
+    NOTE_DURATION_SIXTYFOURTH = 64,
+} note_duration_t;
 
 typedef struct __music_note {
     char *name;
-    uint8_t pitch;
-    uint8_t octave;
+    music_pitch_t pitch;
+    music_octave_t octave;
     uint8_t midi;
     float freq;
     float octave_curve;
@@ -81,25 +117,43 @@ typedef struct {
     uint8_t length;
 } music_scale_t;
 
-typedef struct {
-    uint8_t top;
-    uint8_t bottom;
-} rhythm_meter_t;
 
 typedef struct {
-    stopwatch_t *clock;
-    uint16_t tempo;
-    rhythm_meter_t meter;
-    ticks_t note_duration;
-    ticks_t bar_duration;
-} rhythm_t;
+    // the number of beats in the tuplet (i.e. 3 for triplet, 5 for quintuplet, etc.)
+    beat_t irrational;
+    // the number of beats that the tuplet replaces (i.e. 2 for triplet, 4 for quintuplet, etc.)
+    beat_t rational;
+    // the duration of the notes within the tuplet
+    note_duration_t duration;
+} tuplet_t;
+
+typedef enum {
+    // no notes about the note
+    NOTE_RHYTHM_FLAG_NONE = 0x00,
+    // note is part of a tuplet sequence, i.e. 3 notes in the space of 2
+    NOTE_RHYTHM_FLAG_TUPLET = 0x01,
+    // note is dotted (i.e. 1.5x the duration). this flag can be multiplied, i.e. for double-dotted notes, use NOTE_RHYTHM_FLAG_DOTTED and NOTE_RHYTHM_FLAG_DOUBLE
+    NOTE_RHYTHM_FLAG_DOTTED = 0x02,
+    // note is part of a tied sequence of notes
+    NOTE_RHYTHM_FLAG_TIED = 0x04,
+    // for sixteenth notes, etc.
+    NOTE_RHYTHM_FLAG_BEAMED = 0x08, 
+    // change a note into a rest
+    NOTE_RHYTHM_FLAG_REST = 0x10, 
+    // for dotted notes, double_whole, etc.
+    NOTE_RHYTHM_FLAG_DOUBLE = 0x20, 
+    // for quadruple_whole, dividing 256th notes, etc.
+    NOTE_RHYTHM_FLAG_QUADRUPLE = 0x40,
+    // set to change multiplier flags into dividers (i.e. to get 128th notes, use NOTE_RHYTHM_FLAG_DOUBLE and NOTE_RHYTHM_FLAG_DIVIDE)
+    NOTE_RHYTHM_FLAG_DIVIDE = 0x80,
+} note_rhythm_flags_t;
 
 typedef struct {
-    note_type_t note_type;
-    bool triplet;
-    bool dotted;
-    bool tied;
+    note_duration_t duration;
+    note_rhythm_flags_t flags;
+    int8_t multiplier; // for dotted notes, double_whole, etc. negative value for divider (i.e. to get 128th notes, use note_duration 64th and a -1 multiplier)
 } note_rhythm_t;
+
 
 typedef struct {
     // plot_t octave_curve;
@@ -107,6 +161,12 @@ typedef struct {
     music_key_t all_keys[KEY_COUNT];
 } music_meta_t;
 
+
+// TODO: prefix these functions/structs with music_?
+
+// returns the name of the tuplet, if it is a common standard tuplet (i.e. 3/2, 5/4, etc.)
+// otherwise, returns CODE_NOT_FOUND and the caller should determine a default name
+mvlen_t tuplet_get_name(char *buf, size_t len, tuplet_t *tuplet);
 
 //**** NOTES ****//
 music_note_t *note_half_step(music_note_t *self, uint8_t n);
@@ -136,20 +196,24 @@ music_note_t *scale_get_note(music_scale_t *self, uint8_t interval, uint8_t octa
 void scale_print(music_scale_t *scale);
 void scale_dispose(music_scale_t **scale);
 
-//**** RHYTHM ****//
-rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
-rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
-ticks_t rhythm_get_duration(rhythm_t *self, note_type_t note_len, bool triplet, bool dotted);
-void rhythm_change_tempo(rhythm_t *self, uint16_t tempo);
-void rhythm_change_meter(rhythm_t *self, uint8_t meter_top, uint8_t meter_bottom);
-void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);
-#if OS_CAPS(CORE_RAND)
-void rhythm_random(rhythm_t *self);
-#endif
+
+bool note_rhythm_is_tuplet(note_rhythm_t *rhythm);
+// returns true if the note is dotted. if dot_count is > 0, will only return true if note has that many dots (i.e. 2 == double-dotted)
+bool note_rhythm_is_dotted(note_rhythm_t *rhythm, uint8_t dot_count);
+bool note_rhythm_is_tied(note_rhythm_t *rhythm);
+bool note_rhythm_is_beamed(note_rhythm_t *rhythm);
+bool note_rhythm_is_rest(note_rhythm_t *rhythm);
+rhythmic_unit_t note_rhythm_get_units(note_rhythm_t *rhythm);
+void note_rhythm_set_rest(note_rhythm_t *rhythm, bool is_rest);
+void note_rhythm_set_beamed(note_rhythm_t *rhythm, bool is_beamed);
+void note_rhythm_set_tied(note_rhythm_t *rhythm, bool is_tied);
+void note_rhythm_set_dotted(note_rhythm_t *rhythm, uint8_t dot_count);
+void note_rhythm_set_tuplet(note_rhythm_t *rhythm, bool is_tuplet);
 
 //**** META ****//
 music_key_t *music_key(music_meta_t *meta, char *name);
-void music_init(music_meta_t *meta);
+code_t music_init(music_meta_t *meta);
+music_note_t *music_note_find(music_pitch_t pitch, music_octave_t octave);
 
 
 #endif

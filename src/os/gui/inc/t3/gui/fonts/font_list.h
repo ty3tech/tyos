@@ -7,7 +7,7 @@
 
 #if OS_CAPS(GUI_FONTS)
 
-#define FONT_LIST_TOTAL_BYTES 1356943
+#define FONT_LIST_TOTAL_BYTES 1472961
 
 
 #if RESX_FONT_FAMILY_ARIAL
@@ -230,6 +230,46 @@ extern font_t kenvector_future_thin_32_font;
 extern font_t kenvector_future_thin_64_font;
 #endif
 #endif
+#if RESX_FONT_FAMILY_MUSISYNC
+#if RESX_FONT_ID_MUSISYNC_12
+extern font_t musisync_12_font;
+#endif
+#if RESX_FONT_ID_MUSISYNC_16
+extern font_t musisync_16_font;
+#endif
+#if RESX_FONT_ID_MUSISYNC_20
+extern font_t musisync_20_font;
+#endif
+#if RESX_FONT_ID_MUSISYNC_24
+extern font_t musisync_24_font;
+#endif
+#if RESX_FONT_ID_MUSISYNC_32
+extern font_t musisync_32_font;
+#endif
+#if RESX_FONT_ID_MUSISYNC_64
+extern font_t musisync_64_font;
+#endif
+#endif
+#if RESX_FONT_FAMILY_NOTO_MUSIC
+#if RESX_FONT_ID_NOTO_MUSIC_12
+extern font_t noto_music_12_font;
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_16
+extern font_t noto_music_16_font;
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_20
+extern font_t noto_music_20_font;
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_24
+extern font_t noto_music_24_font;
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_32
+extern font_t noto_music_32_font;
+#endif
+#if RESX_FONT_ID_NOTO_MUSIC_64
+extern font_t noto_music_64_font;
+#endif
+#endif
 #if RESX_FONT_FAMILY_PROGGY_CLEAN
 #if RESX_FONT_ID_PROGGY_CLEAN_12
 extern font_t proggy_clean_12_font;
@@ -383,6 +423,12 @@ extern font_family_t kenvector_future_fonts;
 #endif
 #if RESX_FONT_FAMILY_KENVECTOR_FUTURE_THIN
 extern font_family_t kenvector_future_thin_fonts;
+#endif
+#if RESX_FONT_FAMILY_MUSISYNC
+extern font_family_t musisync_fonts;
+#endif
+#if RESX_FONT_FAMILY_NOTO_MUSIC
+extern font_family_t noto_music_fonts;
 #endif
 #if RESX_FONT_FAMILY_PROGGY_CLEAN
 extern font_family_t proggy_clean_fonts;
