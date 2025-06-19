@@ -406,7 +406,7 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *audio_impl, audio_p
     self->mixer.channel_count = config->channel_count;
     self->mixer.channels = config->channels;
 
-    rhythm_init(&self->rhythm, self->clock, config->tempo, config->meter.top, config->meter.bottom, TIMECODE_PRECISION_DEFAULT);
+    rhythm_init(&self->rhythm, config->tempo, config->meter.top, config->meter.bottom, TIMECODE_PRECISION_DEFAULT);
     stopwatch_timer_init(&self->timer, self->clock, "audio_player", 100, TIME_PREC_MS , true);
 
     code_t result = CODE_SUCCESS;

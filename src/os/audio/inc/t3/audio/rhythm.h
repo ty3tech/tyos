@@ -105,7 +105,6 @@ typedef enum {
 } beat_precision_t;
 
 typedef struct {
-    stopwatch_t *clock;
     uint16_t tempo;
     rhythm_meter_t meter;
     // TODO: note_duration is not really helpful anymore, maybe not bar_duration either
@@ -174,8 +173,8 @@ typedef struct {
 
 
 //**** RHYTHM ****//
-rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision);
-rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision);
+rhythm_t *rhythm_create(uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision);
+rhythm_t *rhythm_init(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision);
 ticks_t rhythm_get_note_duration(rhythm_t *self, beat_t note_len, bool triplet, bool dotted);
 ticks_t rhythm_get_beat_duration(rhythm_t *self, beat_t beat);
 ticks_t rhythm_get_bar_duration(rhythm_t *self);

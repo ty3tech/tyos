@@ -25,13 +25,12 @@ static void __rhythm_calc_durations(rhythm_t *self) {
     // self->bar_duration = self->note_duration * self->meter.top;
 }
 
-rhythm_t *rhythm_create(stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision) {
+rhythm_t *rhythm_create(uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision) {
     rhythm_t *self = mem->alloc(sizeof(rhythm_t));
-    return rhythm_init(self, clock, tempo, meter_top, meter_bottom, timecode_precision);
+    return rhythm_init(self, tempo, meter_top, meter_bottom, timecode_precision);
 }
 
-rhythm_t *rhythm_init(rhythm_t *self, stopwatch_t *clock, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision) {
-    self->clock = clock == NULL ? stopwatch_create(TIME_PREC_S, true) : clock;
+rhythm_t *rhythm_init(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision) {
     rhythm_change(self, tempo, meter_top, meter_bottom, timecode_precision);
     return self;
 }
@@ -160,7 +159,7 @@ code_t rhythmic_timeline_init(rhythmic_timeline_t *self, rhythm_t *rhythm, stopw
 
     if (self->rhythm == NULL) {
         warn("rhythmic_timeline_init: rhythm is NULL, allocating default rhythm");
-        self->rhythm = rhythm_create(NULL, 120, 4, 4, TIMECODE_PRECISION_DEFAULT); // default to 120 BPM, 4/4 time
+        self->rhythm = rhythm_create(120, 4, 4, TIMECODE_PRECISION_DEFAULT); // default to 120 BPM, 4/4 time
         if (self->rhythm == NULL) {
             return error(CODE_ALLOC_FAIL, "Failed to create default rhythm");
         }
