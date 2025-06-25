@@ -5,10 +5,15 @@
 #if OS_CAPS(AUDIO_STAFF)
 
 
+#if CFG_MUSIC_STAFF_EVENT_POOL_ENABLED
 static pool_t __staff_event_pool;
+#endif
+#if MUSIC_STAFF_NOTE_POOL_ENABLED
+static pool_t __staff_note_pool;
+#endif
 
 
-music_staff_event_t *music_staff_event_create() {
+music_staff_event_t *music_staff_event_create(music_staff_t *self) {
     music_staff_event_t *event = NULL;
 
 #if CFG_MUSIC_STAFF_EVENT_POOL_ENABLED
@@ -23,18 +28,25 @@ music_staff_event_t *music_staff_event_create() {
         }
     }
 
-    music_staff_event_init(event);
+    music_staff_event_init(self, event);
 
     return event;
 }
 
-code_t music_staff_event_init(music_staff_event_t *event) {
+code_t music_staff_event_init(music_staff_t *self, music_staff_event_t *event) {
     validatec(event != NULL, CODE_NULL_REF);
 
-    rhythmic_timeline_event_init(&event->base);
+    rhythmic_event_init(&event->base);
+    event->base.event_type = RHYTHMIC_EVENT_TYPE_STAFF;
+    event->base.timeline = self->timeline.base;
+    event->base.impl = event;
+    event->base.event_pos = self->timeline.base->pos; // set the event position to the current timeline position
+
+    event->staff_event_type = MUSIC_STAFF_EVENT_NONE; // default to no specific staff event type
     event->eargs = NULL; // event arguments, can be set later
     event->base.impl = event;
     event->is_active = false;
+    event->channel = 0;
 
     return CODE_SUCCESS;
 }
@@ -102,7 +114,19 @@ code_t music_staff_init(music_staff_t *self, music_staff_config_t *config) {
     self->timeline.base = config->timeline;
     // self->timeline->base->pos = config->elapsed;
     self->measure_count = config->measure_count;
+    self->key = config->key;
 
+    if (self->key == NULL) {
+        music_meta_t *meta = music_meta_get();
+
+        if (meta == NULL) {
+            return error(CODE_NULL_REF, "music_staff_init: music_meta is NULL");
+        }
+
+        // choose a default key, CMAJ?
+        self->key = &meta->all_keys[0];
+    }
+    
     if (self->timeline.base == NULL) {
         warn("__music_staff_init: timeline.base is NULL, allocating default rhythmic_timeline");
         self->timeline.base = (rhythmic_timeline_t *)MALLOC(sizeof(rhythmic_timeline_t));
@@ -110,6 +134,10 @@ code_t music_staff_init(music_staff_t *self, music_staff_config_t *config) {
             return error(CODE_ALLOC_FAIL, "Failed to allocate memory for music_timeline_t");
         }
     }
+
+#if OS_CAPS(CORE_EVENTS)
+    event_init(&self->on_key_changed);
+#endif
     
     rhythmic_timeline_set_elapsed(self->timeline.base, config->elapsed);
 
@@ -118,16 +146,55 @@ code_t music_staff_init(music_staff_t *self, music_staff_config_t *config) {
 
 index_t music_staff_get_measure_at(music_staff_t *self, ticks_t ticks) {
     validatec(self != NULL, CODE_NULL_REF);
-    validatec(self->measure_count > 0, CODE_INVALID_STATE);
 
     ticks_t measure_duration = rhythm_get_bar_duration(self->timeline.base->rhythm);
     index_t measure_index = (index_t)(ticks / measure_duration);
 
-    if (measure_index < 0 || measure_index >= self->measure_count) {
+    if (measure_index < 0 || (self->measure_count > 0 && measure_index >= self->measure_count)) {
+        error(CODE_OUT_OF_BOUNDS, "music_staff_get_measure_at: measure index out of range");
         return INDEX_INVALID; // out of bounds
     }
 
     return measure_index;
+}
+
+code_t music_staff_change_key(music_staff_t *self, music_key_t *key) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(key != NULL, CODE_NULL_REF);
+
+    self->key = key;
+
+#if OS_CAPS(CORE_EVENTS)
+    event_emit(&self->on_key_changed, self, key);
+#endif
+
+    music_staff_event_t *event = music_staff_event_create(self);
+    if (event == NULL) {
+        return error(CODE_ALLOC_FAIL, "Failed to create music_staff_event_t for key change");
+    }
+
+    event->staff_event_type = MUSIC_STAFF_EVENT_KEY;
+    event->channel = 0;
+    event->is_active = true;
+
+    return rhythmic_timeline_add_event(self->timeline.base, &event->base);
+}
+
+code_t music_staff_add_note(music_staff_t *self, music_staff_note_t *staff_note) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(staff_note != NULL, CODE_NULL_REF);
+
+    music_staff_event_t *event = music_staff_event_create(self);
+    if (event == NULL) {
+        return error(CODE_ALLOC_FAIL, "Failed to create music_staff_event_t for note");
+    }
+
+    event->staff_event_type = MUSIC_STAFF_EVENT_NOTE;
+    event->channel = 0; // set the channel from the note
+    event->is_active = true;
+    event->eargs = (impl_t)staff_note; // store the staff note as event arguments
+
+    return rhythmic_timeline_add_event(self->timeline.base, &event->base);
 }
 
 code_t music_staff_update(music_staff_t *self) {
@@ -156,17 +223,69 @@ void music_staff_dispose(music_staff_t *self) {
 
 
 
+
+
+music_staff_note_t *music_staff_note_create(music_staff_t *self) {
+    music_staff_note_t *staff_note = NULL;
+
+#if CFG_MUSIC_STAFF_EVENT_POOL_ENABLED
+    staff_note = pool_take(&__staff_event_pool);
+#endif
+    if (staff_note == NULL) {
+        staff_note = (music_staff_note_t *)MALLOC(sizeof(music_staff_note_t));
+
+        if (staff_note == NULL) {
+            error(CODE_ALLOC_FAIL, "Failed to allocate memory for music_staff_event_t");
+            return NULL;
+        }
+    }
+
+    music_staff_note_init(self, staff_note);
+
+    return staff_note;
+}
+
+code_t music_staff_note_init(music_staff_t *self, music_staff_note_t *staff_note) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(staff_note != NULL, CODE_NULL_REF);
+
+    staff_note->note = NULL; // no note assigned yet
+    staff_note->pos = self->timeline.base->pos; // set the position to the current timeline position
+    staff_note->note_rhythm = NOTE_RHYTHM_QUARTER(); // default note rhythm
+    staff_note->articulation = MUSIC_STAFF_ARTICULATION_NONE; // default articulation
+    staff_note->ornament = MUSIC_STAFF_ORNAMENT_NONE; // default ornament
+    staff_note->accidental = MUSIC_STAFF_ACCIDENTAL_NONE; // default accidental
+    staff_note->microtone = MUSIC_STAFF_MICROTONE_NONE; // default microtone
+
+    return CODE_SUCCESS;
+}
+
+
+
+
 static void __music_staff_init(void *args) {
 #if CFG_MUSIC_STAFF_EVENT_POOL_ENABLED
     pool_config_t pool_args = POOL_CONFIG(
         debug_name_init("music_staff_event_pool"),
-        .item_type = {.datatype = DATATYPE_OBJECT, .size_hint = sizeof(music_staff_event_t *)},
+        .item_type = {.datatype = DATATYPE_OBJECT, .size_hint = sizeof(music_staff_event_t)},
         .init_capacity = 24,
         .item_init.prealloc = true,
         .preserve_returned_values = true,
         .auto_expand = true,
     );
     try(pool_init(&__staff_event_pool, &pool_args));
+#endif
+
+#if MUSIC_STAFF_NOTE_POOL_ENABLED
+    pool_config_t note_pool_args = POOL_CONFIG(
+        debug_name_init("music_staff_note_pool"),
+        .item_type = {.datatype = DATATYPE_OBJECT, .size_hint = sizeof(music_staff_note_t)},
+        .init_capacity = 32,
+        .item_init.prealloc = true,
+        .preserve_returned_values = true,
+        .auto_expand = true,
+    );
+    try(pool_init(&__staff_note_pool, &note_pool_args));
 #endif
 }
 

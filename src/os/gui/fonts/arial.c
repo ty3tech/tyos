@@ -11,8 +11,8 @@ font_family_t arial_fonts = {
     .id = FONT_FAMILY_ARIAL,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,
-    .font_count = 6,
-    .sizes = (font_size_t[6]){ 12, 16, 20, 24, 32, 64 },
+    .font_count = 9,
+    .sizes = (font_size_t[9]){ 8, 12, 16, 20, 24, 32, 48, 64, 96 },
     .can_scale = mcu_font_family_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
@@ -21,13 +21,16 @@ font_family_t arial_fonts = {
     .fixed_size = true,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
-    .fonts = (font_t*[6]){ 
+    .fonts = (font_t*[9]){ 
+        &arial_8_font,
         &arial_12_font,
         &arial_16_font,
         &arial_20_font,
         &arial_24_font,
         &arial_32_font,
-        &arial_64_font
+        &arial_48_font,
+        &arial_64_font,
+        &arial_96_font
     },
 };
 

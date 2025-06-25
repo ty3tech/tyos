@@ -81,6 +81,7 @@ typedef enum {
     NOTE_DURATION_SIXTEENTH = 16,
     NOTE_DURATION_THIRTYSECOND = 32,
     NOTE_DURATION_SIXTYFOURTH = 64,
+    NOTE_DURATION_ONETWENTYEIGHTH = 128,
 } note_duration_t;
 
 typedef struct __music_note {
@@ -93,6 +94,7 @@ typedef struct __music_note {
     struct __music_note *prev;
     struct __music_note *next;
 } music_note_t;
+#define MUSIC_NOTE_REST (NULL)
 
 typedef struct {
     char *name;
@@ -118,15 +120,6 @@ typedef struct {
 } music_scale_t;
 
 
-typedef struct {
-    // the number of beats in the tuplet (i.e. 3 for triplet, 5 for quintuplet, etc.)
-    beat_t irrational;
-    // the number of beats that the tuplet replaces (i.e. 2 for triplet, 4 for quintuplet, etc.)
-    beat_t rational;
-    // the duration of the notes within the tuplet
-    note_duration_t duration;
-} tuplet_t;
-
 typedef enum {
     // no notes about the note
     NOTE_RHYTHM_FLAG_NONE = 0x00,
@@ -148,11 +141,31 @@ typedef enum {
     NOTE_RHYTHM_FLAG_DIVIDE = 0x80,
 } note_rhythm_flags_t;
 
+// describes the rhythmic value of a single note, indluding it's base duration and additional modifiers.
+// the base duration is first multiplied (or divided) by the multiplier, and then the flags are applied to modify the duration further.
+// for example, a note with duration NOTE_DURATION_QUARTER, flags NOTE_RHYTHM_FLAG_DOTTED, and a multiplier of (0 or) 1 would be a dotted quarter note.
+// however a note with duration NOTE_DURATION_QUARTER, flags NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE, and a multiplier of 2 would be a double-dotted half note.
+// and a note with duration NOTE_DURATION_QUARTER, flags NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE, and a multiplier of -2 would be a double-dotted eighth note.
 typedef struct {
+    // the base duration of the note, i.e. whole, half, quarter, eighth, sixteenth, etc.
+    // additional fields of this struct can be used to modify this base duration
     note_duration_t duration;
+    // used to multiply or divide the base note duration to achieve calculated durations, or durations that are non-standard such double_whole, etc. negative value for divider (i.e. to get 128th notes, use note_duration 64th and a -1 multiplier)
+    // a positive value represents a multiplier, i.e. 2 for double, 3 for triple, etc.
+    // a negative value represents a divider, i.e. -2 for half, -3 for third, etc.
+    // a multiplier of 1 (or -1) is the default, and represents the base duration
+    // a 0 represents no multiplier, which is effectively treated as a 1 and the note duration is absolute
+    int8_t multiplier; 
+    // combination of 0 or more note_rhythm_flags_t that affect the note's rhythm
     note_rhythm_flags_t flags;
-    int8_t multiplier; // for dotted notes, double_whole, etc. negative value for divider (i.e. to get 128th notes, use note_duration 64th and a -1 multiplier)
+    tuplet_t tuplet;
 } note_rhythm_t;
+#define NOTE_RHYTHM_WHOLE() ((note_rhythm_t){ .duration = NOTE_DURATION_WHOLE, .multiplier = 1, .flags = NOTE_RHYTHM_FLAG_NONE, .tuplet = TUPLET_NONE})
+#define NOTE_RHYTHM_HALF() ((note_rhythm_t){ .duration = NOTE_DURATION_HALF, .multiplier = 1, .flags = NOTE_RHYTHM_FLAG_NONE, .tuplet = TUPLET_NONE})
+#define NOTE_RHYTHM_QUARTER() ((note_rhythm_t){ .duration = NOTE_DURATION_QUARTER, .multiplier = 1, .flags = NOTE_RHYTHM_FLAG_NONE, .tuplet = TUPLET_NONE})
+#define NOTE_RHYTHM_EIGHTH() ((note_rhythm_t){ .duration = NOTE_DURATION_EIGHTH, .multiplier = 1, .flags = NOTE_RHYTHM_FLAG_NONE, .tuplet = TUPLET_NONE})
+#define NOTE_RHYTHM_SIXTEENTH() ((note_rhythm_t){ .duration = NOTE_DURATION_SIXTEENTH, .multiplier = 1, .flags = NOTE_RHYTHM_FLAG_NONE, .tuplet = TUPLET_NONE})
+#define NOTE_RHYTHM_THIRTYSECOND() ((note_rhythm_t){ .duration = NOTE_DURATION_THIRTYSECOND, .multiplier = 1, .flags = NOTE_RHYTHM_FLAG_NONE, .tuplet = TUPLET_NONE})
 
 
 typedef struct {
@@ -208,11 +221,13 @@ void note_rhythm_set_rest(note_rhythm_t *rhythm, bool is_rest);
 void note_rhythm_set_beamed(note_rhythm_t *rhythm, bool is_beamed);
 void note_rhythm_set_tied(note_rhythm_t *rhythm, bool is_tied);
 void note_rhythm_set_dotted(note_rhythm_t *rhythm, uint8_t dot_count);
-void note_rhythm_set_tuplet(note_rhythm_t *rhythm, bool is_tuplet);
+uint8_t note_rhythm_get_dot_count(note_rhythm_t *rhythm);
+void note_rhythm_set_tuplet(note_rhythm_t *rhythm, tuplet_t *tuplet);
 
 //**** META ****//
 music_key_t *music_key(music_meta_t *meta, char *name);
 code_t music_init(music_meta_t *meta);
+music_meta_t *music_meta_get();
 music_note_t *music_note_find(music_pitch_t pitch, music_octave_t octave);
 
 

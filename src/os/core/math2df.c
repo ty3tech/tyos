@@ -529,7 +529,7 @@ rect2f_t bounds2f_to_rect2f(bounds2f_t *bounds) {
                     .y = bounds->pos.y + size.y
                 }
             };
-        case ANCHOR_CENTER_LEFT:
+        case ANCHOR_MIDDLE_LEFT:
             return (rect2f_t){
                 .tl = {
                     .x = bounds->pos.x,
@@ -540,12 +540,12 @@ rect2f_t bounds2f_to_rect2f(bounds2f_t *bounds) {
                     .y = bounds->pos.y + size.y
                 }
             };
-        case ANCHOR_CENTER:
+        case ANCHOR_MIDDLE_CENTER:
             return (rect2f_t){
                 .tl = vector2_sub2(bounds->pos, size),
                 .br = vector2_add2(bounds->pos, size)
             };
-        case ANCHOR_CENTER_RIGHT:
+        case ANCHOR_MIDDLE_RIGHT:
             return (rect2f_t){
                 .tl = {
                     .x = bounds->pos.x - size.x,

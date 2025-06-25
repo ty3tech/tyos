@@ -27,5 +27,7 @@ size2_t mcu_font_measure_text16(font_t *font, drawing_surface_t *surface, pt1_t 
         const char16_t *text, font_size_t font_size, len_t str_len);
 dim_t mcu_font_get_height(font_t *font, font_size_t font_size);
 font_size_t mcu_font_get_size(font_t *font, dim_t height);
+code_t mcu_font_get_char_bounds(font_t *font, char16_t c, font_size_t font_size, bounds2_t *out_bounds);
+code_t mcu_font_get_char_rect(font_t *font, char16_t c, font_size_t font_size, rect2_t *out_rect);
 
 #endif

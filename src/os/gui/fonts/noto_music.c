@@ -11,8 +11,8 @@ font_family_t noto_music_fonts = {
     .id = FONT_FAMILY_NOTO_MUSIC,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,
-    .font_count = 6,
-    .sizes = (font_size_t[6]){ 12, 16, 20, 24, 32, 64 },
+    .font_count = 9,
+    .sizes = (font_size_t[9]){ 8, 12, 16, 20, 24, 32, 48, 64, 96 },
     .can_scale = mcu_font_family_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
@@ -21,13 +21,16 @@ font_family_t noto_music_fonts = {
     .fixed_size = true,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
-    .fonts = (font_t*[6]){ 
+    .fonts = (font_t*[9]){ 
+        &noto_music_8_font,
         &noto_music_12_font,
         &noto_music_16_font,
         &noto_music_20_font,
         &noto_music_24_font,
         &noto_music_32_font,
-        &noto_music_64_font
+        &noto_music_48_font,
+        &noto_music_64_font,
+        &noto_music_96_font
     },
 };
 

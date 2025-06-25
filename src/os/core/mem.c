@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 196260;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 1020328;
+volatile static const size_t __STATIC_MEM_ALLOCD = 196676;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 1446472;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -53,6 +53,12 @@ static void __set_largest_alloc(alloc_stats_t *stats, mem_alloc_t *alloc) {
     }
 #endif
 }
+
+#define ALLOC_PTR(_usr_ptr) ((void *)_usr_ptr - sizeof(mem_alloc_t))
+#define USR_PTR(_alloc_ptr) ((void *)_alloc_ptr + sizeof(mem_alloc_t))
+#define ALLOC_PTR_KEY(_alloc_ptr) ((void *)_alloc_ptr)
+#define USR_PTR_KEY(_usr_ptr) ALLOC_PTR(_usr_ptr)
+
 
 //======== ERROR HANDLING ========//
 static const char *__alloc_summary_template = 
@@ -190,7 +196,7 @@ static void *__std_alloc0(size_t size) {
     return result;
 }
 
-static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t size) {
+static void __track_alloc(const allocator_t *allocator, mem_alloc_t *alloc, size_t size) {
     if (!MEM_INITIALIZED) {
         __mem_error(CODE_UNINITIALIZED, "!! memory not initialized");
         return;
@@ -198,11 +204,12 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
 
     __alloc_stats_add(__unlock_stats(allocator), size, 0);
 
-    mem_alloc_t *alloc = alloc_ptr;
     // alloc data is stored before the ptr that is passed back to the user
     // since that is the only addr the user knows about, we need to translate
     // the addr to the actual alloc data and back
-    void *usr_ptr = alloc_ptr + sizeof(mem_alloc_t);
+    usr_ptr_t usr_ptr = USR_PTR(alloc);
+
+    if (usr_ptr != alloc->ptr)
 
     alloc->ptr = usr_ptr;
     alloc->size = size;
@@ -220,7 +227,7 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
     // TODO: this storage is a bit redundant, we are storing the same data twice
     // the hashtable is keyed by the alloc ptr, and the alloc is also the value so it's 
     // the same ptr in the end. could this be simplified? maybe a simpler/lighter structure to store them?
-    if_try(hashtable_insert(&__allocs, alloc_ptr, alloc)) {
+    if_try(hashtable_insert(&__allocs, alloc, alloc)) {
 #if TRACK_LARGEST_ALLOC
         if (allocator->stats->largest_alloc == NULL || alloc->size > allocator->stats->largest_alloc->size) {
             __set_largest_alloc(__unlock_stats(allocator), alloc);
@@ -232,25 +239,25 @@ static void __track_alloc(const allocator_t *allocator, void *alloc_ptr, size_t 
     } else {
 #if MEMDBG_RETRY
         // place to set a break point to see the error occur
-        try(hashtable_insert(&__allocs, alloc_ptr, alloc));
+        try(hashtable_insert(&__allocs, alloc, alloc));
 #endif
-        __mem_error(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", alloc_ptr);
+        __mem_error(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", alloc);
     }
 }
 
-void *__os_malloc(size_t size) {
+usr_ptr_t __os_malloc(size_t size) {
     if (size == 0) { 
         return NULL;
     }
 #if TRACK_ALLOCS
-    void *alloc_ptr = malloc(size + sizeof(mem_alloc_t));
+    mem_alloc_t *alloc = malloc(size + sizeof(mem_alloc_t));
 #else
-    void *alloc_ptr = malloc(size);
+    void *alloc = malloc(size);
 #endif
 
-    if (alloc_ptr != NULL) {
+    if (alloc != NULL) {
 #if TRACK_ALLOCS
-        __track_alloc(&alloc_os, alloc_ptr, size);
+        __track_alloc(&alloc_os, alloc, size);
 #endif
     } else {
         __mem_error(CODE_ALLOC_FAIL, "failed to allocate %i bytes", size);
@@ -259,18 +266,18 @@ void *__os_malloc(size_t size) {
 
 #if TRACK_ALLOCS
     // alloc data is stored before the ptr
-    return alloc_ptr + sizeof(mem_alloc_t);
+    return alloc->ptr;
 #else
-    return alloc_ptr;
+    return alloc;
 #endif
 }
 
-void *__os_calloc(size_t count, size_t size) {
+static usr_ptr_t __os_calloc(size_t count, size_t size) {
     return __os_malloc(size *  count);
 }
 
-static void *__os_alloc0(size_t size) {
-    void *result = __os_malloc(size);
+static usr_ptr_t __os_alloc0(size_t size) {
+    usr_ptr_t result = __os_malloc(size);
     if (result != NULL) {
         __os_memset(result, 0, size);
     }
@@ -340,9 +347,10 @@ alloc_comparison_t *mem_compare_allocs(array_t *prev_allocs) {
 
 
 //======== FREE ========//
-static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool force) {
-    mem_alloc_t *alloc = alloc_ptr;
-    void *usr_ptr = alloc_ptr + sizeof(mem_alloc_t);
+static bool __free_alloc(const allocator_t *allocator, usr_ptr_t usr_ptr, bool force) {
+    mem_alloc_t *alloc = ALLOC_PTR(usr_ptr);
+    void *key = ALLOC_PTR_KEY(alloc);
+    // void *usr_ptr = alloc_ptr + sizeof(mem_alloc_t);
     if (alloc->ptr != usr_ptr) {
         if (force) {
             fatal(CODE_ALLOC_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
@@ -363,20 +371,20 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
     
     mem_alloc_t *hash_alloc;
 
-    if (hashtable_try_get(&__allocs, alloc_ptr, (void**)&hash_alloc) && hash_alloc != NULL) {
+    if (hashtable_try_get(&__allocs, key, (void**)&hash_alloc) && hash_alloc != NULL) {
         if (hash_alloc != alloc) {
             if (force) {
                 __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match key: %p", 
-                    hash_alloc->ptr, hash_alloc->size, hash_alloc->time, alloc_ptr);
+                    hash_alloc->ptr, hash_alloc->size, hash_alloc->time, key);
             }
             return false;
         }
 
         __alloc_stats_add(__unlock_stats(allocator), 0, alloc->size);
 
-        if_try(hashtable_delete(&__allocs, alloc_ptr)) {
+        if_try(hashtable_delete(&__allocs, key)) {
 #if TRACK_LARGEST_ALLOC
-            if (allocator->stats->largest_alloc != NULL && allocator->stats->largest_alloc->ptr == alloc_ptr) {
+            if (allocator->stats->largest_alloc != NULL && allocator->stats->largest_alloc->ptr == key) {
             __set_largest_alloc(__unlock_stats(allocator), NULL);
 
                 // find next largest alloc?
@@ -387,9 +395,9 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
             if (force) {
 #if MEMDBG_RETRY
                 // place to set a break point to see the error occur
-                __free_alloc(allocator, alloc_ptr, false);
+                __free_alloc(allocator, usr_ptr, false);
 #endif
-                __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
+                __mem_error(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc);
             }
             return false;
         }
@@ -400,39 +408,35 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
 #endif
 
         // alloc data is stored before the usr_ptr
-        free(alloc_ptr);
+        free(alloc);
     } else {
         if (force) {
 #if MEMDBG_RETRY
             // place to set a break point to see the error occur
-            __free_alloc(allocator, alloc_ptr, false);
+            __free_alloc(allocator, usr_ptr, false);
 #endif
             mem_alloc_t *closest_alloc;
             size_t closest_dist = 0xFFFFFFFF;
             iterator_t itr;
             hashtable_get_iterator(&__allocs, &itr, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD);
             while (iterator_next(&itr)) {
-                mem_alloc_t *alloc = itr.current;
-                if (alloc == NULL) {
+                mem_alloc_t *existing = itr.current;
+                if (existing == NULL) {
                     continue;
                 }
                 
-                if (alloc->ptr == usr_ptr) {
+                if (existing == alloc ||
+                    existing == usr_ptr ||
+                    existing->ptr == usr_ptr ||
+                    existing->ptr == alloc ||
+                    existing->ptr == alloc->ptr) {
                     __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
                         alloc->ptr, alloc->size, alloc->time);
                 } else {
-                    if (&alloc == alloc_ptr) {
-                        __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
-                            alloc->ptr, alloc->size, alloc->time);
-                    } else if (alloc->ptr == alloc_ptr) {
-                        __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: found in hash but not in hashtable", 
-                            alloc->ptr, alloc->size, alloc->time);
-                    } else {
-                        int dist = abs((long)alloc - (long)alloc_ptr);
-                        if (dist < closest_dist) {
-                            closest_dist = dist;
-                            closest_alloc = alloc;
-                        }
+                    int dist = abs((long)alloc - (long)alloc);
+                    if (dist < closest_dist) {
+                        closest_dist = dist;
+                        closest_alloc = alloc;
                     }
                 }
             }
@@ -440,19 +444,18 @@ static bool __free_alloc(const allocator_t *allocator, void *alloc_ptr, bool for
             info("!! alloc %p, size=%i, time=%lu: closest alloc %p, size=%i, time=%lu | diff=%i", 
                 usr_ptr, alloc->size, alloc->time, closest_alloc->ptr, closest_alloc->size, closest_alloc->time, closest_dist);
             
-            __mem_error(CODE_FREE_FAIL, "failed to find allocation for %p", alloc_ptr);
+            __mem_error(CODE_FREE_FAIL, "failed to find allocation for %p", alloc);
         }
         return false;
     }
     return true;
 }
 
-static bool __os_try_free(void *usr_ptr) {
+static bool __os_try_free(usr_ptr_t usr_ptr) {
     if (usr_ptr != NULL) {
 #if TRACK_ALLOCS
         // TODO: log warning or something here?
-        void *alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
-        return __free_alloc(&alloc_os, alloc_ptr, false);
+        return __free_alloc(&alloc_os, usr_ptr, false);
 #else
         free(obj);
         return true;
@@ -461,11 +464,10 @@ static bool __os_try_free(void *usr_ptr) {
     return false;
 }
 
-void __os_free(void *usr_ptr) {
+void __os_free(usr_ptr_t usr_ptr) {
     if (usr_ptr != NULL) {
 #if TRACK_ALLOCS
-        void *alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
-        __free_alloc(&alloc_os, alloc_ptr, true);
+        __free_alloc(&alloc_os, usr_ptr, true);
 #else
         free(usr_ptr);
 #endif
@@ -526,36 +528,43 @@ static bool __std_try_realloc(void *ptr, size_t size, bool zero_new_mem, ptr_t *
     }
 }
 
-static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void *new_alloc, size_t new_size, bool zero_new_mem) {
+static void __replace_alloc(const allocator_t *allocator, mem_alloc_t *old_alloc, mem_alloc_t *new_alloc, size_t new_size, bool zero_new_mem) {
     // find new alloc whether it's the same or a new addr
-    mem_alloc_t *alloc = new_alloc;
+    // mem_alloc_t *alloc = new_alloc;
+    if (new_alloc == old_alloc) {
+        new_alloc->size = new_size;
+#if CAPS(CORE, TIME)
+        new_alloc->time = get_ticks();
+#endif
+    }
 
-    // usr_ptr would have been based on the prev addr
-    void *usr_ptr = alloc_ptr + sizeof(mem_alloc_t);
-    if (alloc->ptr != usr_ptr) {
-        fatal(CODE_ALLOC_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
-            alloc->ptr, alloc->size, alloc->time, usr_ptr);
+    usr_ptr_t new_usr_ptr = USR_PTR(new_alloc);
+    if (new_alloc->ptr != old_alloc->ptr) {
+        // this would mean that the new_alloc did not have the mem_alloc data copied over, or it is an incorrect pointer altogether
+        fatal(CODE_ALLOC_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match new_usr_ptr: %p", 
+            new_alloc->ptr, new_alloc->size, new_alloc->time, new_usr_ptr);
     }
 
 #if MEM_TRACK_CPU_CORE
-    if (alloc->cpu_core != hal_cpu_get_core_num()) {
+    if (new_alloc->cpu_core != hal_cpu_get_core_num()) {
         __mem_error(CODE_FREE_FAIL, "!! __replace_alloc: alloc %p, size=%i, time=%lu, core=%i: alloc was not allocated on this core: %i", 
-            alloc->ptr, alloc->size, alloc->time, alloc->cpu_core, hal_cpu_get_core_num());
+            new_alloc->ptr, new_alloc->size, new_alloc->time, new_alloc->cpu_core, hal_cpu_get_core_num());
         return;
     }
 #endif
     
     mem_alloc_t *hash_alloc;
+    void *old_key = ALLOC_PTR_KEY(old_alloc);
 
-    // TODO: should first check if alloc_ptr == new_alloc, it true then do hash_try_get and update,
+    // TODO: should first check if old_alloc == new_alloc, it true then do hash_try_get and update,
     // if false, skip ahead to hash_remove/insert to save a redundant lookup
-    if (hashtable_try_get(&__allocs, alloc_ptr, (void**)&hash_alloc) && hash_alloc != NULL) {
-        if (hash_alloc != alloc_ptr) {
+    if (hashtable_try_get(&__allocs, old_key, (void**)&hash_alloc) && hash_alloc != NULL) {
+        if (hash_alloc != old_alloc) {
             __mem_error(CODE_FREE_FAIL, "!! alloc %p, size=%i, time=%lu: ptr does not match key: %p", 
-                hash_alloc->ptr, hash_alloc->size, hash_alloc->time, alloc_ptr);
+                hash_alloc->ptr, hash_alloc->size, hash_alloc->time, old_alloc);
         }
 
-        long diff = new_size - alloc->size;
+        long diff = new_size - old_alloc->size;
         ticks_t new_time = get_ticks();
         if (diff > 0) {
             __alloc_stats_add(__unlock_stats(allocator), diff, 0);
@@ -563,75 +572,78 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
             __alloc_stats_add(__unlock_stats(allocator), 0, -diff);
         }
 
-        if (alloc_ptr == new_alloc) {
+        if (old_alloc == new_alloc) {
             // addr stayed the same, update existing alloc
 #if MEMLOG_VERBOSE
             info("mem >> realloc update %p, from_size=%i, to_size=%i, time=%lu, elapsed=%lu, total=%d", 
-                usr_ptr, alloc->size, new_size, new_time, new_time - alloc->time, (__alloc_total - __free_total));
+                new_usr_ptr, new_alloc->size, new_size, new_time, new_time - new_alloc->time, (__alloc_total - __free_total));
 #endif
 
-            alloc->size = new_size;
+            new_alloc->size = new_size;
 #if CAPS(CORE, TIME)
-            alloc->time = get_ticks();
+            new_alloc->time = get_ticks();
 #else
-            alloc->time = 0;
+            new_alloc->time = 0;
 #endif
 
             if (zero_new_mem) {
-                size_t diff = new_size - alloc->size;
+                size_t diff = new_size - old_alloc->size;
                 if (diff > 0) {
-                    __os_memset(alloc_ptr + alloc->size, 0, diff);
+                    __os_memset(old_alloc + old_alloc->size, 0, diff);
 #if MEMLOG_VERBOSE
                     info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
-                        alloc_ptr, alloc_ptr + alloc->size, alloc_ptr + alloc->size + diff, diff, new_size, new_time);
+                        old_alloc, old_alloc + new_alloc->size, old_alloc + new_alloc->size + diff, diff, new_size, new_time);
 #endif
                 }
             }
         } else {
             // address changed, update alloc data and re-insert into table
-            void *new_usr_ptr = new_alloc + sizeof(mem_alloc_t);
+            void *new_usr_ptr = USR_PTR(new_alloc);
 
 #if MEMLOG_VERBOSE
             info("mem >> realloc changed %p to %p, from_size=%i, to_size=%i, time=%lu, elapsed=%lu, total=%d", 
-                usr_ptr, new_usr_ptr, alloc->size, new_size, new_time, new_time - alloc->time, (__alloc_total - __free_total));
+                new_usr_ptr, new_usr_ptr, new_alloc->size, new_size, new_time, new_time - new_alloc->time, (__alloc_total - __free_total));
 #endif
 
             // remove old alloc, insert new alloc
-            if_not_try(hashtable_delete(&__allocs, alloc_ptr)) {
-                fatal(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", alloc_ptr);
+            // this does not free the old alloc, that is the responsibility of the caller
+            if_not_try(hashtable_delete(&__allocs, old_key)) {
+                fatal(CODE_FREE_FAIL, "failed to remove allocation %p from hashtable", old_alloc);
             }
 
-            alloc->size = new_size;
-            alloc->ptr = new_usr_ptr;
+            new_alloc->size = new_size;
+            new_alloc->ptr = new_usr_ptr;
 #if CAPS(CORE, TIME)
-            alloc->time = new_time;
+            new_alloc->time = new_time;
 #else
-            alloc->time = 0;
+            new_alloc->time = 0;
 #endif
 
             // re-use same alloc because it should now be located at the beginning of
             // the new memory block, just update and re-insert it into table
             if (zero_new_mem) {
-                size_t diff = new_size - alloc->size;
+                size_t diff = new_size - old_alloc->size;
                 if (diff > 0) {
-                    __os_memset(new_usr_ptr + alloc->size, 0, diff);
+                    __os_memset(new_usr_ptr + old_alloc->size, 0, diff);
                 }
 #if MEMLOG_VERBOSE
                 info("mem >> zero %p, from=%p, to=%p, size=%i, time=%lu", 
-                    new_alloc, new_alloc + alloc->size, new_alloc + alloc->size + diff, diff, new_size, new_time);
+                    new_alloc, new_alloc + new_alloc->size, new_alloc + new_alloc->size + diff, diff, new_size, new_time);
 #endif
             }
 
-            // alloc data is stored before the usr_ptr
-            if (hashtable_insert(&__allocs, new_alloc, alloc) == CODE_SUCCESS) {
+            void *new_key = ALLOC_PTR_KEY(new_alloc);
+
+            // alloc data is stored before the new_usr_ptr
+            if (hashtable_insert(&__allocs, new_key, new_alloc) == CODE_SUCCESS) {
 #if TRACK_LARGEST_ALLOC
-                if (allocator->stats->largest_alloc == NULL || alloc->size > allocator->stats->largest_alloc->size) {
-                    __set_largest_alloc(__unlock_stats(allocator), alloc);
+                if (allocator->stats->largest_alloc == NULL || new_alloc->size > allocator->stats->largest_alloc->size) {
+                    __set_largest_alloc(__unlock_stats(allocator), new_alloc);
                 }
 #endif
             } else {
                 // to allow debugging, try again
-                if (hashtable_insert(&__allocs, new_alloc, alloc) == CODE_SUCCESS) {
+                if (hashtable_insert(&__allocs, new_key, new_alloc) == CODE_SUCCESS) {
                     __mem_error(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", new_alloc);
                 }
                 __mem_error(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", new_alloc);
@@ -639,13 +651,95 @@ static void __replace_alloc(const allocator_t *allocator, void *alloc_ptr, void 
         }
     } else {
         // to allow debugging, try again
-        hashtable_try_get(&__allocs, alloc_ptr, (void**)&hash_alloc);
+        hashtable_try_get(&__allocs, old_key, (void**)&hash_alloc);
         // throw error either way, outcome shouldn't be different
-        __mem_error(CODE_KEY_NOT_FOUND, "!! failed to find allocation for key %p", alloc_ptr);            
+        __mem_error(CODE_KEY_NOT_FOUND, "!! failed to find allocation for key %p", old_alloc);            
     }
 }
 
-static void *__do_realloc(const allocator_t *allocator, void *usr_ptr, size_t size, bool zero_new_mem) {
+static mem_alloc_t *__realloc(usr_ptr_t usr_ptr, size_t new_size, bool zero_new_mem, bool free_old_alloc) {
+    if (usr_ptr == NULL) {
+        // shouldn't be reaching here, but if we do, handle it gracefully
+        if (new_size == 0) {
+            return NULL; // realloc(NULL, 0) is implementation-defined, but we return NULL for consistency
+        }
+        // realloc(NULL, size) is equivalent to malloc(size)
+        return __os_malloc(new_size);
+    }
+
+    mem_alloc_t *old_alloc = ALLOC_PTR(usr_ptr);
+
+    if (old_alloc->ptr != usr_ptr) {
+        __mem_error(CODE_ALLOC_FAIL, "__realloc: alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
+            old_alloc->ptr, old_alloc->size, old_alloc->time, usr_ptr);
+        return NULL;
+    }
+
+    if (new_size == old_alloc->size) {
+        return old_alloc; // no need to realloc if the size is the same
+    } else {
+        // TODO: this function does not handle properly shrinking or expanding the memory alloc in-place,
+        // it simply allocates a new block and copies the old data over whether it is shrinking or expanding.
+        // this is not ideal, but it is a simple implementation that works for most cases if std realloc 
+        // does not suffice for some reason.
+        
+        usr_ptr_t new_usr_ptr = __os_malloc(new_size);
+
+        if (new_usr_ptr == NULL) {
+            __mem_error(CODE_ALLOC_FAIL, "__realloc: failed to allocate %i bytes for realloc", new_size);
+            return NULL;
+        }
+
+        mem_alloc_t *new_alloc = ALLOC_PTR(new_usr_ptr);
+
+        if (new_alloc->ptr != new_usr_ptr || new_alloc->size != new_size) {
+            __mem_error(CODE_ALLOC_FAIL, "__realloc: alloc %p, size=%i, time=%lu: ptr does not match usr_ptr: %p", 
+                new_alloc->ptr, new_alloc->size, new_alloc->time, new_usr_ptr);
+            return NULL;
+        }
+        
+        // we should only need to copy the memory if the new allocation is different from the old one
+        // otherwise, the realloc simply extended the existing allocation
+        // also, only copy if the new size is actually larger than the old size, otherwise this 
+        // was a "shrink" operation and we don't need to copy anything, instead we're truncating
+        if (new_alloc != old_alloc && new_size > old_alloc->size) {
+            void *result = alloc_os.cpy(new_usr_ptr, usr_ptr, old_alloc->size);
+            if (result != new_usr_ptr) {
+                __mem_error(CODE_ALLOC_FAIL, "__realloc: failed to copy memory from %p to %p", usr_ptr, new_usr_ptr);
+                __free_alloc(&alloc_os, new_usr_ptr, true);
+                return NULL;
+            }
+        }
+
+        if (zero_new_mem && new_size > old_alloc->size) {
+            // zero out only the new memory
+            size_t diff = new_size - old_alloc->size;
+            if (diff > 0) {
+                __os_memset(new_usr_ptr + old_alloc->size, 0, diff);
+            }
+        }
+
+        // only free if specified, AND if the new allocation is actually different from the old one
+        if (new_alloc != old_alloc && free_old_alloc) {
+            // should be no need to update the alloc data, since __os_alloc (above) creates a new alloc
+            // with the relevant data already set, so we should be safe to free the old alloc now
+
+            // we use the std free function, because if we call __free_alloc, it will remove the alloc
+            // from the hashtable, which we don't want to do yet, since we still need to update the hashtable
+            // with the new alloc data inside __replace_alloc. so if free_old_alloc is true, we will
+            // only free the memory, but not remove the alloc from the hashtable yet.
+            // alloc_std.free(old_alloc);
+            if (!__free_alloc(&alloc_os, usr_ptr, true)) {
+                // if we failed to free the old alloc, we should still return the new alloc
+                __mem_error(CODE_FREE_FAIL, "__realloc: failed to free old allocation %p", old_alloc);
+            }
+
+            return new_alloc;
+        }
+    }
+}
+
+static usr_ptr_t __do_realloc(const allocator_t *allocator, usr_ptr_t usr_ptr, size_t size, bool zero_new_mem) {
     if (usr_ptr == NULL) {
         if (zero_new_mem) {
             return __os_alloc0(size);
@@ -655,33 +749,36 @@ static void *__do_realloc(const allocator_t *allocator, void *usr_ptr, size_t si
     } else {
 #if TRACK_ALLOCS
         // alloc data is stored before the ptr
-        void *alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
-        void *new_alloc = realloc(alloc_ptr, size + sizeof(mem_alloc_t));
-        // alloc_ptr = usr_ptr - sizeof(mem_alloc_t);
+        mem_alloc_t *old_alloc = ALLOC_PTR(usr_ptr);
+        // we free the old alloc in this call to __realloc, so we need to ensure that
+        // we don't try to free it again in __replace_alloc
+        // mem_alloc_t *new_alloc = __realloc(usr_ptr, size, zero_new_mem, true); 
+        mem_alloc_t *new_alloc = realloc(old_alloc, size + sizeof(mem_alloc_t)); 
 
         if (new_alloc != NULL) {
-            __replace_alloc(allocator, alloc_ptr, new_alloc, size, zero_new_mem);
-            return new_alloc + sizeof(mem_alloc_t);
+            // we don't pass zero_new_mem here because we already zeroed the new memory in __realloc
+            __replace_alloc(allocator, old_alloc, new_alloc, size, false);
+            return USR_PTR(new_alloc);
         } else {
             __mem_error(CODE_ALLOC_FAIL, "failed to reallocate %p to %i bytes", usr_ptr, size);
+            return NULL;
         }
-        return new_alloc;
 #else
         return realloc(usr_ptr, size);
 #endif
     }
 }
 
-static void *__os_realloc0(void *ptr, size_t new_size) {
-    return __do_realloc(&alloc_os, ptr, new_size, true);
+static usr_ptr_t __os_realloc0(usr_ptr_t usr_ptr, size_t new_size) {
+    return __do_realloc(&alloc_os, usr_ptr, new_size, true);
 }
 
-void *__os_realloc(void *obj, size_t size) {
-    return __do_realloc(&alloc_os, obj, size, false);
+static usr_ptr_t __os_realloc(usr_ptr_t usr_ptr, size_t size) {
+    return __do_realloc(&alloc_os, usr_ptr, size, false);
 }
 
-bool __os_try_realloc(ptr_t ptr, size_t size, bool zero_new_mem, ptr_t *reallocd_mem) {
-    void *result = __do_realloc(&alloc_os, ptr, size, zero_new_mem);
+static bool __os_try_realloc(usr_ptr_t usr_ptr, size_t size, bool zero_new_mem, ptr_t *reallocd_mem) {
+    void *result = __do_realloc(&alloc_os, usr_ptr, size, zero_new_mem);
     if (result != NULL) {
         if (reallocd_mem != NULL) {
             *reallocd_mem = result;

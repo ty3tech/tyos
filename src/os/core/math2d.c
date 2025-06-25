@@ -450,7 +450,7 @@ rect2_t bounds2_to_rect2(bounds2_t *bounds) {
                     .y = bounds->pos.y + size.y
                 }
             };
-        case ANCHOR_CENTER_LEFT:
+        case ANCHOR_MIDDLE_LEFT:
             return (rect2_t){
                 .tl = {
                     .x = bounds->pos.x,
@@ -461,12 +461,12 @@ rect2_t bounds2_to_rect2(bounds2_t *bounds) {
                     .y = bounds->pos.y + size.y
                 }
             };
-        case ANCHOR_CENTER:
+        case ANCHOR_MIDDLE_CENTER:
             return (rect2_t){
                 .tl = pt2_sub(bounds->pos, size),
                 .br = pt2_add(bounds->pos, size)
             };
-        case ANCHOR_CENTER_RIGHT:
+        case ANCHOR_MIDDLE_RIGHT:
             return (rect2_t){
                 .tl = {
                     .x = bounds->pos.x - size.x,
@@ -550,6 +550,13 @@ bounds2_t bounds2_expand(bounds2_t *bounds, size2_t size) {
 
 bool bounds2_is_empty(bounds2_t *bounds) {
     return bounds->size.width <= 0 || bounds->size.height <= 0;
+}
+
+size2_t bounds2_size(bounds2_t *bounds) {
+    return (size2_t){
+        .width = bounds->size.width,
+        .height = bounds->size.height
+    };
 }
 
 

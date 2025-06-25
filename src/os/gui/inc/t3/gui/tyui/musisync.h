@@ -13,6 +13,7 @@
 #endif
 
 typedef enum {
+    __MUSISYNC_BEGIN = 0x1e,
     MUSISYNC_CLEF_BASS = 0x1f,
     MUSISYNC_TIME_2_2 = 0x21,
     MUSISYNC_BAR_DOUBLE = 0x22,
@@ -147,8 +148,13 @@ typedef enum {
 } musisync_symbol_t;
 
 
-code_t tyui_draw_musisync_symbol(canvas_t *canvas, musisync_symbol_t symbol, pt2_t pos, color_t color, font_size_t size);
+code_t tyui_draw_musisync_symbol(canvas_t *canvas, musisync_symbol_t symbol, pt2_t pos, color_t color, 
+    font_size_t size, anchor_t anchor, bounds2_t *out_bounds);
 musisync_symbol_t musisync_symbol_from_clef(music_clef_t clef);
 musisync_symbol_t musisync_symbol_from_time_signature(rhythm_meter_t meter);
 musisync_symbol_t musisync_symbol_from_rhythm(rhythm_t *rhythm);
 musisync_symbol_t musisync_symbol_from_note_sound(note_sound_t *sound);
+musisync_symbol_t musisync_symbol_from_staff_note(music_staff_note_t *staff_note, rhythm_t *rhythm);
+
+code_t musisync_symbol_rect(musisync_symbol_t symbol, font_size_t size, rect2_t *out_rect);
+code_t musisync_symbol_bounds(musisync_symbol_t symbol, font_size_t size, bounds2_t *out_bounds);

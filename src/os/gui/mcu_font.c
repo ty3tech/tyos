@@ -214,4 +214,57 @@ size2_t mcu_font_measure_text16(font_t *font, drawing_surface_t *surface, pt1_t 
     };
 }
 
+code_t mcu_font_get_char_rect(font_t *font, char16_t c, font_size_t font_size, rect2_t *out_rect) {
+    validatec(font != NULL && out_rect != NULL, CODE_NULL_REF);
+    font = __get_sized_font(font, font_size);
+    validatecsf(font != NULL, CODE_NOT_FOUND, "mcu_font_get_char_bounds: font not found for size %d", font_size);
+    
+    const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
+    uint8_t top = 0;
+    uint8_t right = 0;
+    uint8_t bottom = 0;
+    uint8_t left = 0;
+
+    mf_character_whitespace(&mf->font, c, &left, &top, &right, &bottom);
+    
+    out_rect->tl.x = left;
+    out_rect->tl.y = top;
+    out_rect->br.x = right;
+    out_rect->br.y = bottom;
+    
+    if (size2_is_zero(rect2_size(out_rect))) {
+        return CODE_NOT_FOUND;
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t mcu_font_get_char_bounds(font_t *font, char16_t c, font_size_t font_size, bounds2_t *out_bounds) {
+    validatec(font != NULL && out_bounds != NULL, CODE_NULL_REF);
+    font = __get_sized_font(font, font_size);
+    validatecsf(font != NULL, CODE_NOT_FOUND, "mcu_font_get_char_bounds: font not found for size %d", font_size);
+    
+    uint8_t top = 0;
+    uint8_t right = 0;
+    uint8_t bottom = 0;
+    uint8_t left = 0;
+    
+    const struct mf_rlefont_s *mf = (const struct mf_rlefont_s *)font->impl;
+    mf_character_whitespace(&mf->font, c, &left, &top, &right, &bottom);
+
+    *out_bounds = (bounds2_t){
+        .pos = (pt2_t){.x = left, .y = top},
+        .size = (size2_t){
+            .width = mf->font.width - (left + right),
+            .height = mf->font.height - (top + bottom)
+        }
+    };
+
+    if (size2_is_zero(out_bounds->size)) {
+        return CODE_NOT_FOUND;
+    }
+    
+    return CODE_SUCCESS;
+}
+
 #endif

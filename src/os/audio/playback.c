@@ -240,16 +240,13 @@ code_t playback_channel_rename(playback_channel_t *self, char *name) {
 
 
 //**** PLAYBACK MIXER ****//
-static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer, playback_source_t *source) {
-    if (source == NULL) {
-        return;
-    }
-    if (mixer->channel_count == 0) {
-        return;
-    }
-    if (mixer->channels == NULL) {
-        return;
-    }
+static code_t __mixer_update(audio_player_t *player, playback_mixer_t *mixer, playback_source_t *source) {
+    validatec(player != NULL, CODE_NULL_REF);
+    validatec(mixer != NULL, CODE_NULL_REF);
+    validatec(source != NULL, CODE_NULL_REF);
+    validatec(mixer->channel_count > 0, CODE_INVALID_ARGS);
+    validatec(mixer->channels != NULL, CODE_INVALID_ARGS);
+    validatec(player->clock != NULL, CODE_INVALID_ARGS);
 
     for (uint8_t i = 0; i < mixer->channel_count; i++) {
         sound_t *sound = source->get_channel(source, i);
@@ -261,6 +258,8 @@ static void __mixer_update(audio_player_t *player, playback_mixer_t *mixer, play
         // sound->volume.target = 1.0;
         volume_update(&sound->volume, player->clock);
     }
+
+    return CODE_SUCCESS;
 }
 
 
@@ -397,9 +396,13 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *audio_impl, audio_p
     self->audio = audio_impl;
     self->impl = config->impl;
     self->ext_clock = config->clock;
-    self->clock = config->clock == NULL ? stopwatch_create(TIME_PREC_S, true) : config->clock;
+    self->clock = config->clock == NULL ? stopwatch_create(TIME_PREC_S, false) : config->clock;
+    if (self->clock->owner == NULL) {
+        // take ownership of the clock if it is not already owned
+        self->clock->owner = self;
+    }
 
-    rhythmic_timeline_init(&self->timeline, &self->rhythm, self->clock);
+    try_fail(rhythmic_timeline_init(&self->timeline, &self->rhythm, self->clock));
     // self->timeline.bar = 0;
     // self->timeline.note = 0;
     // self->timeline.elapsed = 0;
@@ -458,14 +461,14 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *audio_impl, audio_p
         prev = channel;
     }
 
-    __audio_player_change_state(self, AUDIO_PLAYER_STATE_PLAYING);
+    __audio_player_change_state(self, AUDIO_PLAYER_STATE_STOPPED);
 
     return result;
 }
 
-bool audio_player_update(audio_player_t *self) {
+code_t audio_player_update(audio_player_t *self) {
     if (self->state == AUDIO_PLAYER_STATE_PLAYING) {
-        if (self->ext_clock == NULL) {
+        if (self->clock->owner == self) {
             stopwatch_update(self->clock);
         }
 
@@ -480,7 +483,7 @@ bool audio_player_update(audio_player_t *self) {
                 if (source != NULL && source->is_enabled) {
                     source->update(source, self);
                 
-                    __mixer_update(self, &self->mixer, source);
+                    try_fail(__mixer_update(self, &self->mixer, source));
                 }
             }
 
@@ -489,11 +492,11 @@ bool audio_player_update(audio_player_t *self) {
             if (self->audio != NULL && self->audio->update_playback != NULL) {
                 return self->audio->update_playback(self);
             } else {
-                return true;
+                return CODE_SUCCESS;
             }
         }
     }
-    return false;
+    return CODE_NO_CHANGE;
 }
 
 code_t audio_player_insert_plugin(audio_player_t *self, audio_plugin_t *plugin, audio_plugin_slot_t slot, audio_plugin_insert_t insert_behavior) {
@@ -513,6 +516,11 @@ code_t audio_player_pause(audio_player_t *self, bool is_paused) {
     }
 
     if (changed) {
+        if (is_paused) {
+            stopwatch_stop(self->clock);
+        } else {
+            stopwatch_start(self->clock);
+        }
         return CODE_SUCCESS;
     } else {
         return CODE_NO_CHANGE;
@@ -524,6 +532,9 @@ code_t audio_player_stop(audio_player_t *self) {
         return error(CODE_INVALID_STATE, "audio_player_pause: player is not initialized");
     }
 
+    stopwatch_stop(self->clock);
+    stopwatch_reset(self->clock);
+
     return __audio_player_change_state(self, AUDIO_PLAYER_STATE_STOPPED) ? CODE_SUCCESS : CODE_NO_CHANGE;
 }
 
@@ -531,6 +542,8 @@ code_t audio_player_start(audio_player_t *self) {
     if (self->state == AUDIO_PLAYER_STATE_UNINITIALIZED) {
         return error(CODE_INVALID_STATE, "audio_player_pause: player is not initialized");
     }
+
+    stopwatch_start(self->clock);
 
     return __audio_player_change_state(self, AUDIO_PLAYER_STATE_PLAYING) ? CODE_SUCCESS : CODE_NO_CHANGE;
 }

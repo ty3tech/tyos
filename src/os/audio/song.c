@@ -42,6 +42,28 @@ static sound_t *__music_generator_get_channel(playback_source_t *src, uint8_t ch
     }
 }
 
+static code_t __music_generator_channel_init(music_generator_channel_t *channel, 
+    uint8_t ch_num, audio_player_t *player) {
+    channel->ch_num = ch_num;
+    // use the audio impl to create the sound if it exists
+    channel->sound = (player->audio != NULL && player->audio->create_sound != NULL) ? 
+        player->audio->create_sound(player->audio) : sound_create();
+    channel->octave = 0;
+    channel->duration = 0;
+    channel->elapsed = 0;
+
+    channel->sound->note.note_rhythm.duration = NOTE_DURATION_QUARTER;
+    note_rhythm_set_tuplet(&channel->sound->note.note_rhythm, false);
+    note_rhythm_set_dotted(&channel->sound->note.note_rhythm, 0);
+    channel->state = NULL;
+
+    linklist_config_t list_cfg = {
+        .auto_expand = true,
+        .init_capacity = 32,
+    };
+    return linklist_init(&channel->notes, &list_cfg);
+}
+
 static music_generator_t *__music_generator_create(audio_player_t *player, music_generator_config_t *config) {
     music_generator_t *self = (music_generator_t*)MALLOC(sizeof(music_generator_t));
     return self;
@@ -69,13 +91,20 @@ static code_t __music_generator_init(music_generator_t *self, audio_player_t *pl
     self->config = *config;
     self->base.get_channel = &__music_generator_get_channel;
     self->base.update = NULL;
+    self->staff = config->staff;
+    
+    if (self->staff == NULL) {
+        self->staff = (music_staff_t*)MALLOC(sizeof(music_staff_t));
+        if (self->staff == NULL) {
+            return error(CODE_ALLOC_FAIL, "__music_generator_init: failed to allocate memory for music staff");
+        }
 
-    try_fail(music_staff_init(&self->staff, &MUSIC_STAFF_CONFIG(
-        .clef = MUSIC_CLEF_TREBLE, 
-        .timeline = &player->timeline,
-        .measure_count = 0, // infinite timeline
-        .elapsed = 0
-    )));
+        try_fail(music_staff_init(self->staff, &MUSIC_STAFF_CONFIG(
+            .clef = MUSIC_CLEF_TREBLE, 
+            .timeline = &player->timeline,
+            .measure_count = 0, // infinite timeline
+        )));
+    }
     
     self->channels = (music_generator_channel_t*)MALLOC(sizeof(music_generator_channel_t) * self->config.channel_count);
     self->scale = NULL;
@@ -88,19 +117,8 @@ static code_t __music_generator_init(music_generator_t *self, audio_player_t *pl
     event_manager_add_event(&self->events, &MUSIC_GENERATOR_NOTE_CHANGED_EVENT);
 #endif
 
-    for (int i = 0; i < self->config.channel_count; i++) {
-        self->channels[i].ch_num = i;
-        // use the audio impl to create the sound if it exists
-        self->channels[i].sound = (player->audio != NULL && player->audio->create_sound != NULL) ? 
-            player->audio->create_sound(player->audio) : sound_create();
-        self->channels[i].octave = 0;
-        self->channels[i].duration = 0;
-        self->channels[i].elapsed = 0;
-
-        self->channels[i].sound->note.note_rhythm.duration = NOTE_DURATION_QUARTER;
-        note_rhythm_set_tuplet(&self->channels[i].sound->note.note_rhythm, false);
-        note_rhythm_set_dotted(&self->channels[i].sound->note.note_rhythm, 0);
-        self->channels[i].state = NULL;
+    for (uint8_t i = 0; i < self->config.channel_count; i++) {
+        __music_generator_channel_init(&self->channels[i], i, player);
     }
 
     return CODE_SUCCESS;
@@ -126,6 +144,19 @@ void music_generator_dispose(music_generator_t *self) {
 
 
 //**** SONG GENERATOR ****//
+static void __song_generator_change_key(music_generator_t *self, music_key_t *key) {
+    if (key == NULL) {
+        key = key_random(self->config.meta);
+    }
+
+    while (key == self->staff->key) {
+        // if the key is the same as the current key, get a new one
+        key = key_random(self->config.meta);
+    }
+    
+    music_staff_change_key(self->staff, key);
+}
+
 static void __song_generator_change_scale(music_generator_t *self, music_scale_t *scale) {
     if (self->scale != NULL) {
         scale_dispose(&self->scale);
@@ -165,9 +196,20 @@ static void __song_generator_change_rhythm(music_generator_t *self, audio_player
     audio_player_change_rhythm(player, tmp.tempo, tmp.meter.top, tmp.meter.bottom);
 }
 
-static void __song_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel, uint8_t i) {
+static music_staff_note_t *__song_generator_add_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel,
+    rhythmic_pos_t start_pos) {
+    music_staff_note_t *staff_note = music_staff_note_create(self->staff);
+    if (staff_note == NULL) {
+        error(CODE_ALLOC_FAIL, "__song_generator_change_note: failed to allocate memory for music_staff_note_t");
+        return NULL;
+    }
+
+    music_staff_note_t *prev_note = linklist_get_tail(&channel->notes);
+    
     if (rand_chance(.25)) {
+        // note is a rest
         channel->sound->note.music_note = NULL;
+        staff_note->note = MUSIC_NOTE_REST;
     } else {
         float r = randf();
         int8_t oct_adj;
@@ -177,17 +219,8 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
         else if (r < .9) oct_adj = 1;
         else oct_adj = 2;
 
-        sound_change_note(channel->sound, scale_get_note(self->scale, rand_len(0, self->scale->length), channel->octave + oct_adj, true));
-        channel->sound->start = player->clock->ticks;
-        channel->sound->note.start = channel->sound->start;
-#if SONG_GEN_DEBUG_LOG
-        debug("    channel %i note changed:", i);
-        note_print(channel->sound->note.music_note);
-#endif
-
-#if OS_CAPS(CORE_EVENTS)
-        event_manager_emit(&self->events, &MUSIC_GENERATOR_NOTE_CHANGED_EVENT, self, channel);
-#endif
+        music_note_t *note = scale_get_note(self->scale, rand_len(0, self->scale->length), channel->octave + oct_adj, true);
+        staff_note->note = note;
     }
 
     uint8_t types_per_ch = NOTE_TYPE_COUNT / self->config.channel_count;
@@ -195,16 +228,147 @@ static void __song_generator_change_note(music_generator_t *self, audio_player_t
     uint8_t type_start = 1 + (types_per_ch * channel->ch_num);
     uint8_t type_end = type_start + types_per_ch + unused_types;
     
-    channel->sound->note.note_rhythm.duration = (note_duration_t)rand_byte(type_start, type_end);
-    note_rhythm_set_dotted(&channel->sound->note.note_rhythm, rand_chance(.05));
-    note_rhythm_set_tuplet(&channel->sound->note.note_rhythm, rand_chance(.05));
-    note_rhythm_set_tied(&channel->sound->note.note_rhythm, rand_chance(.05));
-    // channel->note_end = player->clock->ticks + rhythm_get_note_duration(&player->rhythm, channel->rhythm.duration, channel->rhythm.triplet, channel->rhythm.dotted);
-    channel->sound->end = player->clock->ticks + rhythm_get_note_duration(&player->rhythm, 
-        channel->sound->note.note_rhythm.duration, 
-        note_rhythm_is_tuplet(&channel->sound->note.note_rhythm), 
-        note_rhythm_is_dotted(&channel->sound->note.note_rhythm, 1));
+    staff_note->note_rhythm.duration = (note_duration_t)rand_byte(type_start, type_end);
+    staff_note->pos = start_pos;
+
+    note_rhythm_set_dotted(&staff_note->note_rhythm, rand_chance(.05) ? (rand_chance(.025) ? 2 : 1) : 0);
+    if (rand_chance(.05)) {
+        // if the note is a tuplet, set the tuplet
+        tuplet_t tuplet = tuplet_random(staff_note->note_rhythm.duration);
+        note_rhythm_set_tuplet(&staff_note->note_rhythm, &tuplet);
+    } else {
+        // otherwise, clear the tuplet
+        note_rhythm_set_tuplet(&staff_note->note_rhythm, NULL);
+    }
+    note_rhythm_set_tied(&staff_note->note_rhythm, rand_chance(.05));
+
+    ticks_t note_duration = rhythm_get_note_duration(&player->rhythm, 
+        staff_note->note_rhythm.duration, 
+        &staff_note->note_rhythm.tuplet,
+        note_rhythm_get_dot_count(&staff_note->note_rhythm));
+    
+    
+    // update channel sound
+    // channel->sound->end = player->clock->ticks + rhythm_get_note_duration(&player->rhythm, 
+    //     staff_note->note_rhythm.duration, 
+    //     note_rhythm_is_tuplet(&staff_note->note_rhythm), 
+    //     note_rhythm_is_dotted(&staff_note->note_rhythm, 1));
+    channel->sound->end = staff_note->pos.ticks + note_duration;
     channel->sound->note.end = channel->sound->end;
+
+    channel->duration = channel->sound->end;
+
+    music_staff_event_t *note_event = music_staff_event_create(self->staff);
+    if (note_event == NULL) {
+        error(CODE_ALLOC_FAIL, "__song_generator_add_note: failed to allocate memory for music_staff_note_event_t");
+        return NULL;
+    }
+    note_event->eargs = staff_note;
+    note_event->channel = channel->ch_num;
+    note_event->staff_event_type = MUSIC_STAFF_EVENT_NOTE;
+    note_event->base.impl = note_event;
+    note_event->base.event_pos = staff_note->pos;
+    rhythmic_timeline_add_event(self->staff->timeline.base, &note_event->base);
+    
+    return staff_note;
+}
+
+static void __song_generator_add_notes(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel,
+    rhythmic_measurement_t span) {
+    
+    music_staff_note_t *last_note = linklist_get_tail(&channel->notes);
+    ticks_t end_ticks = 0;
+    if (span.is_relative) {
+        end_ticks = channel->duration + span.ticks;
+    } else {
+        end_ticks = span.ticks;
+    }
+
+    rhythmic_pos_t start_pos = rhythmic_pos_from_ticks(&player->rhythm, channel->duration);
+
+    uint16_t attempts = 0;
+    while (channel->duration < end_ticks && attempts < 1000) {
+        
+        // if the last note is not a rest, add a rest before the new note
+        if (last_note != NULL && last_note->note != MUSIC_NOTE_REST) {
+            start_pos.ticks += rhythm_get_note_duration(&player->rhythm, NOTE_DURATION_QUARTER, NULL, 0);
+        }
+
+        music_staff_note_t *staff_note = __song_generator_add_note(self, player, channel, start_pos);
+        if (staff_note == NULL) {
+            error(CODE_ALLOC_FAIL, "__song_generator_add_notes: failed to allocate memory for music_staff_note_t");
+            return;
+        }
+
+        start_pos.ticks = channel->duration;
+        attempts++;
+    }
+}
+
+// static void __song_generator_change_note(music_generator_t *self, audio_player_t *player, music_generator_channel_t *channel) {
+//     music_staff_note_t *staff_note = music_staff_note_create(self->staff);
+//     if (staff_note == NULL) {
+//         error(CODE_ALLOC_FAIL, "__song_generator_change_note: failed to allocate memory for music_staff_note_t");
+//         return;
+//     }
+    
+//     if (rand_chance(.25)) {
+//         channel->sound->note.music_note = NULL;
+//     } else {
+//         float r = randf();
+//         int8_t oct_adj;
+//         if (r < .1) oct_adj = -2;
+//         else if (r < .35) oct_adj = -1;
+//         else if (r < .65) oct_adj = 0;
+//         else if (r < .9) oct_adj = 1;
+//         else oct_adj = 2;
+
+//         music_note_t *note = scale_get_note(self->scale, rand_len(0, self->scale->length), channel->octave + oct_adj, true);
+//         staff_note->note = note;
+        
+//         sound_change_note(channel->sound, note);
+//         channel->sound->start = player->clock->ticks;
+//         channel->sound->note.start = channel->sound->start;
+// #if SONG_GEN_DEBUG_LOG
+//         debug("    channel %i note changed:", i);
+//         note_print(channel->sound->note.music_note);
+// #endif
+
+// #if OS_CAPS(CORE_EVENTS)
+//         event_manager_emit(&self->events, &MUSIC_GENERATOR_NOTE_CHANGED_EVENT, self, channel);
+// #endif
+//     }
+
+//     uint8_t types_per_ch = NOTE_TYPE_COUNT / self->config.channel_count;
+//     uint8_t unused_types = NOTE_TYPE_COUNT % self->config.channel_count;
+//     uint8_t type_start = 1 + (types_per_ch * channel->ch_num);
+//     uint8_t type_end = type_start + types_per_ch + unused_types;
+    
+//     channel->sound->note.note_rhythm.duration = (note_duration_t)rand_byte(type_start, type_end);
+//     note_rhythm_set_dotted(&channel->sound->note.note_rhythm, rand_chance(.05));
+//     note_rhythm_set_tuplet(&channel->sound->note.note_rhythm, rand_chance(.05));
+//     note_rhythm_set_tied(&channel->sound->note.note_rhythm, rand_chance(.05));
+//     // channel->note_end = player->clock->ticks + rhythm_get_note_duration(&player->rhythm, channel->rhythm.duration, channel->rhythm.triplet, channel->rhythm.dotted);
+//     channel->sound->end = player->clock->ticks + rhythm_get_note_duration(&player->rhythm, 
+//         channel->sound->note.note_rhythm.duration, 
+//         note_rhythm_is_tuplet(&channel->sound->note.note_rhythm), 
+//         note_rhythm_is_dotted(&channel->sound->note.note_rhythm, 1));
+//     channel->sound->note.end = channel->sound->end;
+
+    
+
+//     staff_note->note = channel->sound->note.music_note;
+//     staff_note->note_rhythm = channel->sound->note.note_rhythm;
+// }
+
+ticks_t music_generator_get_duration(music_generator_t *self) {
+    ticks_t duration = 0;
+    for (uint8_t i = 0; i < self->config.channel_count; i++) {
+        if (self->channels[i].duration > duration) {
+            duration = self->channels[i].duration;
+        }
+    }
+    return duration;
 }
 
 static void __song_generator_update(playback_source_t *src, audio_player_t *player) {
@@ -218,19 +382,33 @@ static void __song_generator_update(playback_source_t *src, audio_player_t *play
         __song_generator_change_rhythm(self, player);
     }
 
-    for (uint8_t i = 0; i < self->config.channel_count; i++) {
-        music_generator_channel_t *channel = &self->channels[i];
-        // channel->elapsed += player->clock->elapsed_ticks;
-        if (player->clock->ticks > channel->sound->note.end) {
-        // if (channel->elapsed > channel->duration) {
-            if (channel->duration > 0) {
-                channel->elapsed -= channel->duration;
-            } else {
-                channel->elapsed = 0;
-            }
-            __song_generator_change_note(self, player, channel, i);
+    ticks_t duration = music_generator_get_duration(self);
+
+    if (duration < player->timeline.clock->ticks || (duration - player->timeline.clock->ticks) < 10000) {
+        for (uint8_t i = 0; i < self->config.channel_count; i++) {
+            music_generator_channel_t *channel = &self->channels[i];
+            __song_generator_add_notes(self, player, channel, 
+                (rhythmic_measurement_t){
+                    .is_relative = true,
+                    .ticks = rhythm_get_bar_duration(self->staff->timeline.base->rhythm) * 8,
+                });
         }
+
     }
+
+    // for (uint8_t i = 0; i < self->config.channel_count; i++) {
+    //     music_generator_channel_t *channel = &self->channels[i];
+    //     // channel->elapsed += player->clock->elapsed_ticks;
+    //     if (player->clock->ticks > channel->sound->note.end) {
+    //     // if (channel->elapsed > channel->duration) {
+    //         if (channel->duration > 0) {
+    //             channel->elapsed -= channel->duration;
+    //         } else {
+    //             channel->elapsed = 0;
+    //         }
+    //         __song_generator_change_note(self, player, channel);
+    //     }
+    // }
 }
 
 music_generator_t *song_generator_create(audio_player_t *player, music_generator_config_t *config) {
@@ -252,6 +430,15 @@ code_t song_generator_init(music_generator_t *self, audio_player_t *player, musi
     self->base.update = &__song_generator_update;
     self->state = NULL;
     __song_generator_change_scale(self, self->config.scale);
+    for (uint8_t ich = 0; ich < config->channel_count; ich++) {
+        // generate enough initial notes for each channel to fill at least the visible staff
+        music_generator_channel_t *channel = &self->channels[ich];
+        rhythmic_measurement_t span = {
+            .is_relative = false,
+            .ticks = rhythm_get_bar_duration(self->staff->timeline.base->rhythm) * 8,
+        };
+        __song_generator_add_notes(self, player, channel, span);
+    }
     return CODE_SUCCESS;
 }
 
@@ -313,7 +500,7 @@ static void __scale_generator_update(playback_source_t *src, audio_player_t *pla
             note_rhythm_set_tuplet(&channel->sound->note.note_rhythm, false);
             channel->duration = rhythm_get_note_duration(&player->rhythm, 
                 channel->sound->note.note_rhythm.duration, 
-                note_rhythm_is_tuplet(&channel->sound->note.note_rhythm),
+                &channel->sound->note.note_rhythm.tuplet,
                 note_rhythm_is_dotted(&channel->sound->note.note_rhythm, 1));
         }
     }

@@ -448,14 +448,26 @@ void scale_dispose(music_scale_t **scale) {
 
 //**** NOTE RHYTHM ****//
 bool note_rhythm_is_tuplet(note_rhythm_t *rhythm) {
-    return has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_TUPLET);
+    if (has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_TUPLET)) {
+        if (TUPLET_IS_NONE(&rhythm->tuplet)) {
+            error(CODE_INVALID_STATE, "note rhythm is marked as tuplet, but has no tuplet data");
+            rhythm->flags &= ~NOTE_RHYTHM_FLAG_TUPLET;
+            return false;
+        } else {
+            return true;
+        }
+    } else {
+        return false;
+    }
 }
 
-void note_rhythm_set_tuplet(note_rhythm_t *rhythm, bool is_tuplet) {
-    if (is_tuplet) {
+void note_rhythm_set_tuplet(note_rhythm_t *rhythm, tuplet_t *tuplet) {
+    if (tuplet != NULL) {
         rhythm->flags |= NOTE_RHYTHM_FLAG_TUPLET;
+        rhythm->tuplet = *tuplet;
     } else {
         rhythm->flags &= ~NOTE_RHYTHM_FLAG_TUPLET;
+        rhythm->tuplet = TUPLET_NONE;
     }
 }
 
@@ -488,6 +500,18 @@ void note_rhythm_set_dotted(note_rhythm_t *rhythm, uint8_t dot_count) {
         rhythm->flags |= NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE | NOTE_RHYTHM_FLAG_QUADRUPLE;
     } else {
         raise_error_msgf("invalid dot count: %i", dot_count);
+    }
+}
+
+uint8_t note_rhythm_get_dot_count(note_rhythm_t *rhythm) {
+    if (has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_QUADRUPLE)) {
+        return 4;
+    } else if (has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_DOTTED | NOTE_RHYTHM_FLAG_DOUBLE)) {
+        return 2;
+    } else if (has_all_flags(rhythm->flags, NOTE_RHYTHM_FLAG_DOTTED)) {
+        return 1;
+    } else {
+        return 0;
     }
 }
 
@@ -545,6 +569,39 @@ rhythmic_unit_t note_rhythm_get_units(note_rhythm_t *rhythm) {
     return units;
 }
 
+// rhythmic_measurement_t rhythm_get_note_duration(rhythm_t *rhythm, note_rhythm_t *note_rhythm, rhythmic_measurement_type_t duration_type) {
+//     rhythmic_measurement_t result = { .type = duration_type, .is_relative = false };
+
+//     rhythmic_pos_t start_pos = rhythmic_pos_from_beats(rhythm, note_rhythm->duration);
+    
+//     if (duration_type == RHYTHMIC_MEASUREMENT_TYPE_TICKS) {
+//         rhythm->duration * self->beat_duration
+//         units.ticks = rhythm->duration * rhythm->multiplier;
+//     } else if (duration_type == RHYTHMIC_MEASUREMENT_TYPE_FRAME) {
+//         units.frame = rhythm->duration * rhythm->multiplier;
+//     } else if (duration_type == RHYTHMIC_MEASUREMENT_TYPE_BEAT) {
+//         units.beat = rhythm->duration * rhythm->multiplier;
+//     } else if (duration_type == RHYTHMIC_MEASUREMENT_TYPE_BAR) {
+//         units.bar = rhythm->duration * rhythm->multiplier;
+//     } else {
+//         error(CODE_INVALID_ARG, "invalid rhythmic measurement type: %i", duration_type);
+//     }
+    
+//     if (note_rhythm_is_tuplet(rhythm)) {
+//         // TODO: how to handle triplets? should they be 2/3 of the duration?
+//         units.value *= 2;
+//         units.multiplier *= 2;
+//     } else if (note_rhythm_is_dotted(rhythm, 1)) {
+//         units.value = (units.value * 3) / 2;
+//     } else if (note_rhythm_is_dotted(rhythm, 2)) {
+//         units.value = (units.value * 7) / 4;
+//     } else if (note_rhythm_is_dotted(rhythm, 3)) {
+//         units.value = (units.value * 15) / 8;
+//     }
+
+//     return units;
+// }
+
 mvlen_t tuplet_get_name(char *buf, size_t len, tuplet_t *tuplet) {
     if (tuplet->irrational == 3 && tuplet->rational == 2) {
         return snprintf(buf, len, "triplet");
@@ -577,6 +634,14 @@ code_t music_init(music_meta_t *meta) {
     __meta = meta;
 
     return CODE_SUCCESS;
+}
+
+music_meta_t *music_meta_get() {
+    if (__meta == NULL) {
+        error(CODE_NULL_REF, "music meta not initialized");
+        return NULL;
+    }
+    return __meta;
 }
 
 music_key_t *music_key(music_meta_t *meta, char *name) {

@@ -11,8 +11,8 @@ font_family_t roboto_regular_fonts = {
     .id = FONT_FAMILY_ROBOTO_REGULAR,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,
-    .font_count = 6,
-    .sizes = (font_size_t[6]){ 12, 16, 20, 24, 32, 64 },
+    .font_count = 9,
+    .sizes = (font_size_t[9]){ 8, 12, 16, 20, 24, 32, 48, 64, 96 },
     .can_scale = mcu_font_family_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
@@ -21,13 +21,16 @@ font_family_t roboto_regular_fonts = {
     .fixed_size = true,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
-    .fonts = (font_t*[6]){ 
+    .fonts = (font_t*[9]){ 
+        &roboto_regular_8_font,
         &roboto_regular_12_font,
         &roboto_regular_16_font,
         &roboto_regular_20_font,
         &roboto_regular_24_font,
         &roboto_regular_32_font,
-        &roboto_regular_64_font
+        &roboto_regular_48_font,
+        &roboto_regular_64_font,
+        &roboto_regular_96_font
     },
 };
 

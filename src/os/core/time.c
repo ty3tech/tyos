@@ -248,9 +248,6 @@ void stopwatch_reset(stopwatch_t *self) {
     self->elapsed = 0;
     self->total_elapsed = 0;
     self->frame = 0;
-    self->is_running = false;
-    self->owner = NULL;
-    self->prec = TIME_PREC_TICKS; // default precision
 }
 
 stopwatch_t *stopwatch_create(time_prec_t prec, bool auto_start) {
@@ -259,8 +256,10 @@ stopwatch_t *stopwatch_create(time_prec_t prec, bool auto_start) {
 }
 
 stopwatch_t *stopwatch_init(stopwatch_t *self, time_prec_t prec, bool auto_start) {
-    stopwatch_reset(self);
+    self->is_running = false;
+    self->owner = NULL;
     self->prec = prec;
+    stopwatch_reset(self);
 
     if (auto_start) {
         stopwatch_start(self);
@@ -282,7 +281,6 @@ void stopwatch_start(stopwatch_t *self) {
 
 void stopwatch_stop(stopwatch_t *self) {
     self->is_running = false;
-    self->stop = get_ticks();
     self->stop = get_ticks();
 }
 

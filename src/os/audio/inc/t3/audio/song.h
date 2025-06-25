@@ -30,11 +30,14 @@ typedef struct {
     uint8_t octave;
     ticks_t duration;
     ticks_t elapsed;
+    linklist_t notes;
+    music_staff_note_t *current_note;
     void *state;
 } music_generator_channel_t;
 
 typedef struct {
     uint8_t channel_count;
+    music_staff_t *staff;
     music_meta_t *meta;
     music_scale_t *scale;
     timespan_t scale_change_interval;
@@ -43,7 +46,7 @@ typedef struct {
 
 typedef struct {
     playback_source_t base;
-    music_staff_t staff;
+    music_staff_t *staff;
     music_generator_config_t config;
     music_generator_mode_t mode;
     music_generator_channel_t *channels;
@@ -58,6 +61,7 @@ typedef struct {
 
 #define MUSIC_GENERATOR_CONFIG_DEFAULT \
     .channel_count = 1, \
+    .staff = NULL, \
     .meta = NULL, \
     .scale = NULL, \
     .scale_change_interval = { .start = 0, .length = 0, .measure = TIME_MEASURE_RELATIVE }, \

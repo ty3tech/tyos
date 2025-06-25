@@ -1092,7 +1092,7 @@ code_t linklist_init(linklist_t *self, linklist_config_t *config) {
     }
     container_config_t base_config = CONTAINER_CONFIG();
     base_config.mem = config->mem;
-    config->mem->ccpy(&base_config.debug_name, config->debug_name, 0, sizeof(debug_name_t));
+    MEMCCPY_FROM(config->mem, &base_config.debug_name, config->debug_name, 0, sizeof(debug_name_t));
     base_config.auto_expand = config->auto_expand;
     base_config.container_type = config->type;
     base_config.item_size = LINKED_ITEM_SIZE;
@@ -1201,6 +1201,24 @@ code_t linklist_remove_item(linklist_t *self, linked_item_t *item) {
 static void __linked_item_set_user_flags(linked_item_t *item, item_flags_tr flags) {
     // TODO: validate flags are valid?
     item->base.flags |= (flags & LIST_ITEM_FLAG_MASK);
+}
+
+void *linklist_get_head(linklist_t *list) {
+    if (list->head == NULL) {
+        return NULL;
+    }
+    return list->head->base.value;
+}
+
+void *linklist_get_tail(linklist_t *list) {
+    if (list->tail == NULL) {
+        if (list->head != NULL) {
+            // if the tail is NULL but the head is not, we only have 1 item but it should be considered the tail as well
+            return list->head->base.value;
+        }
+        return NULL;
+    }
+    return list->tail->base.value;
 }
 
 // enqueues an item to the end of the self ensuring that the order is preserved chronologically

@@ -11,8 +11,10 @@
 #if OS_CAPS(AUDIO_STAFF)
 
 #define MUSIC_STAFF_LINE_COUNT 5
-#define MUSIC_STAFF_SPACE_COUNT 4
+#define MUSIC_STAFF_SPACE_COUNT (MUSIC_STAFF_LINE_COUNT - 1)
+
 #define CFG_MUSIC_STAFF_EVENT_POOL_ENABLED 1
+#define CFG_MUSIC_STAFF_NOTE_POOL_ENABLED 1
 
 
 typedef struct __music_staff music_staff_t;
@@ -187,6 +189,26 @@ typedef enum {
     MUSIC_STAFF_END,
 } music_staff_event_type_t;
 
+
+typedef struct {
+    // the music note that this staff note is based on.
+    // if this is NULL, the staff note is a rest.
+    music_note_t *note;
+    rhythmic_pos_t pos;
+    note_rhythm_t note_rhythm;
+    music_staff_articulation_t articulation;
+    music_staff_ornament_t ornament;
+    music_staff_accidental_t accidental;
+    music_staff_microtone_t microtone;
+} music_staff_note_t;
+
+typedef struct {
+    music_staff_note_t **notes; // array of notes in this grouping
+    len_t note_count;
+    music_staff_note_relation_t note_relation;
+    impl_t impl;
+} music_staff_note_grouping_t;
+
 typedef struct {
     rhythmic_timeline_t *base;
     // stopwatch_t *clock;
@@ -200,16 +222,30 @@ typedef struct {
 } music_staff_timeline_t;
 
 typedef struct {
-    rhythmic_timeline_event_t base;
+    rhythmic_event_t base;
     music_staff_event_type_t staff_event_type;
     bool is_active;
+    // the "channel" that this event is associated with. what a channel means depends on 
+    // the context and type of the event. for example, in a MIDI context, it could be the MIDI channel,
+    // in a playback context, it could be the playback channel, etc.
+    // in a music staff context, it could be the channel of the instrument or voice.
+    uint8_t channel;
     impl_t eargs;
 } music_staff_event_t;
 
+typedef struct {
+    music_staff_event_t base;
+    music_staff_note_t *note; // the note associated with this event, if any
+} music_staff_note_event_t;
+
 typedef struct __music_staff {
     music_clef_t clef;
+    music_key_t *key;
     music_staff_timeline_t timeline;
     len_t measure_count;
+#if OS_CAPS(CORE_EVENTS)
+    event_t on_key_changed;
+#endif
 } music_staff_t;
 
 typedef struct {
@@ -219,6 +255,7 @@ typedef struct {
     // rhythm_t *rhythm;
     // stopwatch_t *clock;
     rhythmic_timeline_t *timeline;
+    music_key_t *key;
     music_clef_t clef;
 } music_staff_config_t;
 #define MUSIC_STAFF_CONFIG_DEFAULT \
@@ -226,6 +263,7 @@ typedef struct {
     .measure_count = 0, \
     .elapsed = 0, \
     .timeline = NULL, \
+    .key = NULL, \
     .clef = MUSIC_CLEF_TREBLE
 #define MUSIC_STAFF_CONFIG(...) CONFIG(music_staff_config_t, MUSIC_STAFF_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
@@ -237,14 +275,18 @@ music_note_t *music_clef_get_root_note(music_clef_t clef);
 // initialize the music staff. if measure_count is 0, the staff will be initialized as an infinite timeline
 code_t music_staff_init(music_staff_t *self, music_staff_config_t *config);
 index_t music_staff_get_measure_at(music_staff_t *self, ticks_t ticks);
+code_t music_staff_change_key(music_staff_t *self, music_key_t *key);
 
 code_t music_timeline_init(music_staff_timeline_t *self, rhythm_t *rhythm, stopwatch_t *clock);
 code_t music_timeline_add_event(music_staff_timeline_t *self, music_staff_event_t *event);
 code_t music_timeline_add_events(music_staff_timeline_t *self, music_staff_event_t **events, len_t event_count);
 
-music_staff_event_t *music_staff_event_create();
-code_t music_staff_event_init(music_staff_event_t *event);
+music_staff_event_t *music_staff_event_create(music_staff_t *self);
+code_t music_staff_event_init(music_staff_t *self, music_staff_event_t *event);
 void music_staff_event_dispose(music_staff_event_t *event);
+
+music_staff_note_t *music_staff_note_create(music_staff_t *self);
+code_t music_staff_note_init(music_staff_t *self, music_staff_note_t *staff_note);
 
 
 #endif

@@ -68,6 +68,8 @@ extern code_t linklist_remove_first(linklist_t *self, void *value);
 extern code_t linklist_remove_last(linklist_t *self, void *value);
 extern container_size_tr linklist_remove_all(linklist_t *list, void *value);
 extern code_t linklist_remove_item(linklist_t *self, linked_item_t *item);
+extern void *linklist_get_head(linklist_t *list);
+extern void *linklist_get_tail(linklist_t *list);
 extern code_t linklist_enqueue(linklist_t *list, void *value, item_flags_tr flags);
 extern void *linklist_dequeue(linklist_t *list, item_flags_tr *out_flags);
 extern code_t linklist_push(linklist_t *list, void *value, item_flags_tr flags);

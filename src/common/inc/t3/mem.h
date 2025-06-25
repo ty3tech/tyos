@@ -38,16 +38,19 @@ typedef struct {
     ptr_t end;
 } mem_bounds_t;
 
+typedef ptr_t usr_ptr_t;
+
 typedef struct {
     ticks_t time;
     // TODO: change size/ptr to be a mem_bounds instead?
     size_t size;
     // TODO: do we need to track ptr? it should be calculable from the ptr to the mem_alloc?
-    ptr_t ptr;
+    usr_ptr_t ptr;
 #if MEM_TRACK_CPU_CORE
     inst_num_t cpu_core;
 #endif
 } mem_alloc_t;
+
 
 
 typedef struct {

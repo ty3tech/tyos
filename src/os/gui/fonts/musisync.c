@@ -11,8 +11,8 @@ font_family_t musisync_fonts = {
     .id = FONT_FAMILY_MUSISYNC,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,
-    .font_count = 6,
-    .sizes = (font_size_t[6]){ 12, 16, 20, 24, 32, 64 },
+    .font_count = 9,
+    .sizes = (font_size_t[9]){ 8, 12, 16, 20, 24, 32, 48, 64, 96 },
     .can_scale = mcu_font_family_can_scale,
     .draw_char = mcu_font_draw_char,
     .draw_text = mcu_font_draw_text,
@@ -21,13 +21,16 @@ font_family_t musisync_fonts = {
     .fixed_size = true,
     .get_height = mcu_font_get_height,
     .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
-    .fonts = (font_t*[6]){ 
+    .fonts = (font_t*[9]){ 
+        &musisync_8_font,
         &musisync_12_font,
         &musisync_16_font,
         &musisync_20_font,
         &musisync_24_font,
         &musisync_32_font,
-        &musisync_64_font
+        &musisync_48_font,
+        &musisync_64_font,
+        &musisync_96_font
     },
 };
 

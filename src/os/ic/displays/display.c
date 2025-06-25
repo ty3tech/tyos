@@ -486,6 +486,23 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
     return CODE_SUCCESS;
 }
 
+size2_t display_get_resolution(display_t *self) {
+    if (self->rotation % 2 == 0) {
+        return (size2_t) { .width = self->width, .height = self->height };
+    } else {
+        // if the display is rotated, the width and height are swapped
+        return (size2_t) { .width = self->height, .height = self->width };
+    }
+}
+
+bounds2_t display_get_bounds(display_t *self) {
+    return (bounds2_t) {
+        .pos = { .x = 0, .y = 0 },
+        .size = display_get_resolution(self),
+        .anchor = ANCHOR_TOP_LEFT
+    };
+}
+
 code_t display_reset(display_t *display, bool hard_reset) {
     // TODO: differentiate hard vs soft reset, see if most displays support both?
     code_t result = CODE_UNHANDLED;

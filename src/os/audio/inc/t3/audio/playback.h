@@ -229,7 +229,7 @@ code_t audio_plugin_dispose(audio_plugin_t *self);
 
 //**** AUDIO PLAYER ****//
 code_t audio_player_init(audio_player_t *self, audio_impl_t *audio_impl, audio_player_config_t *config);
-bool audio_player_update(audio_player_t *self);
+code_t audio_player_update(audio_player_t *self);
 code_t audio_player_insert_plugin(audio_player_t *self, audio_plugin_t *plugin, uint8_t slot, audio_plugin_insert_t insert_behavior);
 code_t audio_player_add_source(audio_player_t *self, playback_source_t *src);
 code_t audio_player_remove_source(audio_player_t *self, playback_source_t *src);
