@@ -6,6 +6,7 @@
 #include "t3/containers/sortlist.h"
 
 
+#if OS_CAPS(AUDIO_RHYTHM)
 
 /**
 TODO: disambiguate beat_t, ticks_t, and a third time unit such as "frame" or "rhythmic_time" or something better
@@ -290,3 +291,5 @@ code_t rhythmic_timeline_set_elapsed(rhythmic_timeline_t *self, ticks_t elapsed)
 code_t rhythmic_timeline_update(rhythmic_timeline_t *self);
 code_t rhythmic_timeline_get_pos(rhythmic_timeline_t *self, rhythmic_measurement_t *measurement, rhythmic_pos_t *out_pos);
 void rhythmic_timeline_dispose(rhythmic_timeline_t *self);
+
+#endif

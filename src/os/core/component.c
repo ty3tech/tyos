@@ -78,11 +78,17 @@ void component_verbose(component_log_t *log, char *msg, ...) {
     }
 }
 
+void component_infov(component_log_t *log, char *msg, va_list valist) {
+    if (log != NULL) {
+        component_log_write(log, LOG_INFO, CODE_SUCCESS, msg, valist);
+    }
+}
+
 void component_info(component_log_t *log, char *msg, ...) {
     if (log != NULL) {
         va_list valist;
         va_start(valist, msg);
-        component_log_write(log, LOG_INFO, CODE_SUCCESS, msg, valist);
+        component_infov(log, msg, valist);
         va_end(valist);
     }
 }
@@ -96,11 +102,18 @@ void component_warn(component_log_t *log, char *msg, ...) {
     }
 }
 
+code_t component_errorv(component_log_t *log, code_t code, char *msg, va_list valist) {
+    if (log != NULL) {
+        component_log_write(log, LOG_ERROR, code, msg, valist);
+    }
+    return code;
+}
+
 code_t component_error(component_log_t *log, code_t code, char *msg, ...) {
     if (log != NULL) {
         va_list valist;
         va_start(valist, msg);
-        component_log_write(log, LOG_ERROR, code, msg, valist);
+        component_errorv(log, code, msg, valist);
         va_end(valist);
     }
     return code;

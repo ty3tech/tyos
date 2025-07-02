@@ -20,7 +20,7 @@ typedef struct {
 } pool_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     container_item_init_t item_init;
     container_item_type_t item_type;
     container_size_tr init_capacity;
@@ -35,7 +35,7 @@ typedef struct {
 } pool_config_t;
 
 #define POOL_CONFIG_DEFAULT \
-    .debug_name = {0}, \
+    debug_name_init({0}) \
     .item_init = {.prealloc = true}, \
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .init_capacity = 0, \

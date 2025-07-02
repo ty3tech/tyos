@@ -25,12 +25,12 @@ static void *__arraylist_iterator_next(iterator_t *itr) {
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         if (i < self->count) {
             itr->state = (ptr_t)(i + 1);
-            item = &self->base.items[i];
+            item = container_get_item(&self->base, i);
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
         if (i > 0) {
             itr->state = (ptr_t)(i - 1);
-            item = &self->base.items[i];
+            item = container_get_item(&self->base, i);
         }
     } else {
         error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
@@ -83,12 +83,18 @@ arraylist_t *arraylist_create(arraylist_config_t *args) {
 }
 
 code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
+    if (args == NULL) {
+        args = &ARRAYLIST_CONFIG();
+    }
+    
     self->datatype = args->item_type.datatype;
     self->count = 0;
 
     container_config_t base_args = CONTAINER_CONFIG();
     base_args.mem = args->mem;
-    args->mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+#ifdef DEBUG
+    MEMCCPY_FROM(args->mem, base_args.debug_name, debug_name_get(args), 0, sizeof(debug_name_t));
+#endif
     base_args.init_capacity = maxu32(args->init_capacity, MIN_ARRAYLIST_CAPACITY);
     base_args.item_type = args->item_type;
     base_args.item_init = args->item_init;
@@ -121,7 +127,7 @@ code_t arraylist_init(arraylist_t *self, arraylist_config_t *args) {
 
 bool arraylist_contains_value(arraylist_t *self, void *value) {
     for (container_size_tr i = 0; i < self->count; i++) {
-        if (datatype_compare(self->datatype, self->base.items + (i * self->base.item_size), value) == 0) {
+        if (datatype_compare(self->datatype, container_get_value(&self->base, i), value) == 0) {
             return true;
         }
     }
@@ -131,10 +137,11 @@ bool arraylist_contains_value(arraylist_t *self, void *value) {
 container_size_tr arraylist_remove_all(arraylist_t *self, void *value) {
     container_size_tr removed = 0;
     for (long i = self->count; i >= 0; i--) {
-        if (datatype_compare(self->datatype, self->base.items[i].value, value) == 0) {
+        if (datatype_compare(self->datatype, container_get_value(&self->base, i), value) == 0) {
             // Shift elements to the left to fill the gap
             for (container_size_tr j = i; j < self->count - 1; j++) {
-                self->base.items[j] = self->base.items[j + 1];
+                container_set_value(&self->base, j, container_get_value(&self->base, j + 1));
+                // self->base.blocks.items[j] = self->base.blocks.items[j + 1];
             }
             self->count--;
             i++; // Revisit the same index after shifting elements
@@ -148,11 +155,11 @@ code_t arraylist_add(arraylist_t *self, void *value) {
     if (self->count >= self->base.capacity) {
         validate(has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND));
 
-        container_expand(&self->base, self->base.capacity < MIN_ARRAYLIST_CAPACITY ? 
-            MIN_ARRAYLIST_CAPACITY : self->base.capacity);
+        try_fail(container_expand(&self->base, self->base.capacity < MIN_ARRAYLIST_CAPACITY ? 
+            MIN_ARRAYLIST_CAPACITY : self->base.capacity));
     }
-
-    self->base.items[self->count++].value = value;
+    container_set_value(&self->base, self->count++, value);
+    // self->base.items[self->count++].value = value;
     container_debug("%s: item inserted at index %u, new count: %u", debug_name_get(&self->base), self->count - 1, self->count);
     return CODE_SUCCESS;
 }
@@ -171,18 +178,29 @@ code_t arraylist_remove(arraylist_t *self, void *value) {
 
 void *arraylist_remove_at(arraylist_t *self, container_size_tr index) {
     if (index >= self->count) {
+        error(CODE_INDEX_OUT_OF_RANGE, "index %u is out of range for %s with count %u", index, debug_name_get(&self->base), self->count);
         return NULL;
     }
-    void *value = self->base.items[index].value;
+
+    container_item_t *item = container_get_item(&self->base, index);
+    void *value = item->value;
+    
+    if (item == NULL) {
+        error(CODE_NOT_FOUND, "item not found at index %u in %s", index, debug_name_get(&self->base));
+        return NULL; // Item not found
+    }
     
     // Shift elements to the left to fill the gap
     if (self->count > 1) {
         for (container_size_tr i = index; i < self->count - 1; i++) {
-            self->base.items[i] = self->base.items[i + 1];
+            container_set_value(&self->base, i, container_get_value(&self->base, i + 1));
+            // self->base.items[i] = self->base.items[i + 1];
         }
-    } else {
-        self->base.items[index].value = NULL;
     }
+
+    // clear the last item since all items have been shifted left
+    container_set_value(&self->base, self->count, NULL);
+    
     self->count--;
     return value;
 }
@@ -191,9 +209,9 @@ len_t arraylist_clear(arraylist_t *self, bool dispose_values) {
     len_t count = self->count;
     for (len_t i = 0; i < count; i++) {
         if (dispose_values) {
-            self->base.mem->try_free(self->base.items[i].value);
+            self->base.mem->try_free(container_get_value(&self->base, i));
         }
-        container_item_reset(&self->base.items[i]);
+        container_item_reset(container_get_item(&self->base, i));
     }
     self->count = 0;
     return count;
@@ -203,12 +221,12 @@ void *arraylist_get(arraylist_t *self, container_size_tr index) {
     if (index >= self->count) {
         return NULL;
     }
-    return self->base.items[index].value;
+    return container_get_value(&self->base, index);
 }
 
 index_t arraylist_index_of(arraylist_t *self, void *value) {
     for (container_size_tr i = 0; i < self->count; i++) {
-        if (datatype_compare(self->datatype, self->base.items[i].value, value) == 0) {
+        if (datatype_compare(self->datatype, container_get_value(&self->base, i), value) == 0) {
             return i;
         }
     }
@@ -221,7 +239,13 @@ bool arraylist_contains(arraylist_t *self, void *value) {
 
 void arraylist_foreach(arraylist_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args) {
     for (container_size_tr i = 0; i < self->count; i++) {
-        callback(self->base.items[i].value, i, args);
+        container_item_t *item = container_get_item(&self->base, i);
+
+        if (item != NULL) {
+            // TODO: allow NULL values to be passed to the callback?
+            // they can be legitimately used in some cases...
+            callback(item->value, i, args);
+        }
     }
 }
 

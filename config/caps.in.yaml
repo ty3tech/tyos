@@ -59,7 +59,7 @@ os:
             - OS_CORE_CONTAINERS
         - LOG
         - MARKDOWN:
-            - OS_CORE_CLI
+            - OS_CORE_ANSI
         - MATH
         - MATH2D:
             - OS_CORE_MATH
@@ -78,6 +78,7 @@ os:
             - OS_CORE_LINKLIST
         - RAND:
             - HAL_RAND
+            - OS_CORE_MATH
         - RUNTIME
         - SERIALIZATION:
             - OS_CORE_RUNTIME
@@ -175,12 +176,17 @@ os:
         - PLAYBACK:
             - OS_AUDIO_CORE
             - OS_AUDIO_SOUND
+            - OS_AUDIO_RHYTHM
         - SN76489:
             - OS_AUDIO_CORE
             - OS_AUDIO_SOUND
             - OS_AUDIO_PLAYBACK
             - OS_IO_GPIO
             - OS_IO_PWM_OUT
+        - RHYTHM:
+            - OS_AUDIO_CORE
+            - OS_CORE_MATH
+            - OS_CORE_TIME
         - SONG:
             - OS_AUDIO_PLAYBACK
             - OS_AUDIO_MUSIC
@@ -193,6 +199,7 @@ os:
             - OS_CORE_FFT
         - STAFF:
             - OS_AUDIO_MUSIC
+            - OS_AUDIO_RHYTHM
     gui:
         - ASCII_FONTS:
             - OS_GUI_FONTS

@@ -40,6 +40,7 @@ code_t event_subscribe(event_t *event, event_handler_t callback, void *state) {
         return error(CODE_NULL_REF, "event_subscribe called with NULL ref");
     }
 
+    // TODO: replace subscriptions with an arraylist or similar so we aren't constantly allocating?
     if (event->subscriptions == NULL) {
         event->subscriptions = mem->alloc(sizeof(event_subscription_t));
     } else {

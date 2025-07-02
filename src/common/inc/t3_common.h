@@ -217,6 +217,7 @@ extern void raise_error_type(int err_type);
 extern void raise_error_type_msg(int err_type, char *msg, ...);
 
 
+// TODO: add NOTICE level betweeb INFO and WARN?
 typedef enum {
     LOG_VERBOSE = 0,
     LOG_DEBUG = 1,
@@ -283,9 +284,10 @@ extern len_t len(void *parray, size_t item_size);
 #define DEBUG_NAME_FIELD debug_name
 typedef char debug_name_t[DEBUG_NAME_LEN];
 typedef char *debug_name_ref_t;
-#define debug_name() debug_name_t DEBUG_NAME_FIELD
-#define debug_name_init_base(_base, _name) _base.DEBUG_NAME_FIELD = _name
-#define debug_name_init(_name) .DEBUG_NAME_FIELD = _name
+#define debug_name() debug_name_t DEBUG_NAME_FIELD;
+#define debug_name_init_base(_base, _name) _base.DEBUG_NAME_FIELD = _name,
+#define debug_name_init(_name) .DEBUG_NAME_FIELD = _name,
+#define debug_name_init_empty() .DEBUG_NAME_FIELD = {0},
 #define debug_name_setf(_obj, _name, ...) snprintf((_obj)->DEBUG_NAME_FIELD, DEBUG_NAME_LEN, _name, __VA_ARGS__)
 #define debug_name_set(_obj, _name) strncpy((_obj)->DEBUG_NAME_FIELD, _name, DEBUG_NAME_LEN)
 #define debug_name_get(_obj) ((_obj)->DEBUG_NAME_FIELD != NULL ? (_obj)->DEBUG_NAME_FIELD : "(noname)")
@@ -298,6 +300,8 @@ typedef char *debug_name_ref_t;
 
 #else // RELEASE
 #define debug_name_init(_name) 
+#define debug_name_init_empty() 
+#define debug_name_init_base(_base, _name)
 #define debug_name(_name) 
 #define debug_name_setf(_obj, _name, ...) 
 #define debug_name_set(_obj, _name) 

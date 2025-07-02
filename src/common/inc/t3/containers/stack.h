@@ -12,7 +12,7 @@ typedef struct {
 } stack_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     container_size_tr init_capacity;
     bool auto_expand;
     const allocator_t *mem;
@@ -23,7 +23,7 @@ typedef struct {
 } stack_config_t;
 
 #define STACK_CONFIG_DEFAULT \
-    .debug_name = {0}, \
+    debug_name_init_empty() \
     .init_capacity = 0, \
     .auto_expand = true, \
     .mem = ALLOCATOR_DEFAULT \

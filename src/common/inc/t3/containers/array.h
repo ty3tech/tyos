@@ -15,7 +15,7 @@ typedef struct {
 } array_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     container_item_init_t item_init;
     container_item_type_t item_type;
     len_t capacity;
@@ -27,7 +27,7 @@ typedef struct {
 } array_config_t;
 
 #define ARRAY_CONFIG_DEFAULT \
-    .debug_name = {0}, \
+    debug_name_init_empty() \
     .item_init = NULL, \
     .item_type = { .datatype = DATATYPE_UNKNOWN, .size_hint = 0 }, \
     .capacity = 0, \
@@ -131,7 +131,7 @@ bool _name##_array_contains(_name##_array_t *self, _type##_t *value) {\
 \
 void _name##_array_foreach(_name##_array_t *self, void (*callback)(_type##_t *_value, index_t _index, void *_args), void *args) {\
     for (container_size_tr i = 0; i < self->base.count; i++) {\
-        callback((_type##_t *)self->base.base.items[i].value, i, args);\
+        callback((_type##_t *)container_get_value(&self->base.base, i), i, args);\
     }\
 }\
 \

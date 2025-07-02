@@ -5,6 +5,8 @@
 #include "t3/containers/sortlist.h"
 
 
+#if OS_CAPS(AUDIO_RHYTHM)
+
 tuplet_t tuplet_random(beat_t note_duration) {
     uint8_t rationals[6] = {2, 3, 4, 6, 8, 9};
     uint8_t irrational_max = 16;
@@ -461,7 +463,7 @@ code_t rhythmic_timeline_init(rhythmic_timeline_t *self, rhythm_t *rhythm, stopw
     }
 
     sortlist_config_t sort_args = SORTLIST_CONFIG(
-        debug_name_init("rhythmic_timeline_events"),
+        debug_name_init("rhythmic_timeline_events")
         .item_type = {.datatype = DATATYPE_OBJECT, .size_hint = sizeof(rhythmic_event_t *)},
         .auto_expand = true,
         .auto_sort = true, // TODO: configurable?
@@ -671,3 +673,5 @@ void rhythmic_timeline_dispose(rhythmic_timeline_t *self) {
     // Dispose of the events list
     sortlist_dispose(&self->events);
 }
+
+#endif

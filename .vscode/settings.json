@@ -19,9 +19,9 @@
     "cmake.useCMakePresets": "always",
     "cmake.allowCommentsInPresetsFile": true,
     "cmake.buildBeforeRun": true,
-    "cmake.configureArgs": [
-        "--graphviz=./viz/tyos_deps.dot",
-    ],
+    // "cmake.configureArgs": [
+    //     "--graphviz=./viz/tyos_deps.dot",
+    // ],
     "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
     "C_Cpp.intelliSenseEngine": "default",
     "files.associations": {

@@ -18,6 +18,19 @@
 #include "t3_config_generated.h"
 
 
+// ensure that the main DEBUG macro is defined if the confic is set
+#if CFG_USR_DEBUG && !defined(DEBUG)
+#define DEBUG
+#ifdef RELEASE
+#undef RELEASE
+#endif
+#elif !defined(RELEASE)
+#define RELEASE
+#ifdef DEBUG
+#undef DEBUG
+#endif
+#endif
+
 
 /*
 // #define DEFINED(_macro) \

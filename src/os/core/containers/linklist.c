@@ -5,9 +5,13 @@
 
 #define LINKED_ITEM_SIZE sizeof(linked_item_t)
 #define MIN_LINKLIST_CAPACITY 4
-#define VALIDATE_BEFORE 0
-#define VALIDATE_AFTER 0
-#define LINKLIST_LOG_COUNT 0
+#ifndef LINKLIST_VALIDATE_BEFORE
+#define LINKLIST_VALIDATE_BEFORE 1
+#endif
+#ifndef LINKLIST_VALIDATE_AFTER
+#define LINKLIST_VALIDATE_AFTER 1
+#endif
+#define LINKLIST_LOG_COUNT 1
 
 static code_t __validate_list_state(linklist_t *self, int retry_count, bool list_in_transition);
 static bool __is_item_empty(linklist_t *self, linked_item_t *item);
@@ -32,7 +36,7 @@ static iterator_dir_t __linklist_itr_dir(linklist_t *self, iterator_dir_t dir) {
     }
 }
 
-static mindex_t __linklist_get_item_index(linklist_t *self, linked_item_t *item, iterator_dir_t dir) {
+mindex_t linklist_get_item_index(linklist_t *self, linked_item_t *item, iterator_dir_t dir) {
     iterator_dir_t actual_dir = __linklist_itr_dir(self, dir);
 
     if (actual_dir == ITERATOR_DIR_FORWARD) {
@@ -52,6 +56,36 @@ static mindex_t __linklist_get_item_index(linklist_t *self, linked_item_t *item,
         
         while (search != NULL && index >= 0) {
             if (search == item) {
+                return index;
+            }
+            search = search->prev;
+            index--;
+        }
+    }
+
+    return INDEX_NOT_FOUND;
+}
+
+mindex_t linklist_get_index(linklist_t *self, ptr_t value, iterator_dir_t dir) {
+    iterator_dir_t actual_dir = __linklist_itr_dir(self, dir);
+
+    if (actual_dir == ITERATOR_DIR_FORWARD) {
+        mindex_t index = 0;
+        linked_item_t *search = self->head;
+
+        while (search != NULL && index < self->count) {
+            if (search->base.value == value) {
+                return index;
+            }
+            search = search->next;
+            index++;
+        }
+    } else if (actual_dir == ITERATOR_DIR_REVERSE) {
+        mindex_t index = self->count - 1;
+        linked_item_t *search = self->tail;
+        
+        while (search != NULL && index >= 0) {
+            if (search->base.value == value) {
                 return index;
             }
             search = search->prev;
@@ -98,7 +132,7 @@ static void *__linklist_iterator_next(iterator_t *itr) {
         if (itr->target == ITERATOR_TARGET_CONTAINER_ITEM) {
             return itr->state;
         } else if (itr->target == ITERATOR_TARGET_ITEM_INDEX) {
-            return (ptr_t)__linklist_get_item_index(self, (linked_item_t *)itr->state, itr->dir);
+            return (ptr_t)linklist_get_item_index(self, (linked_item_t *)itr->state, itr->dir);
         } else if (itr->target == ITERATOR_TARGET_ITEM_VALUE) {
             return ((linked_item_t *)itr->state)->base.value;
         }
@@ -242,7 +276,7 @@ static bool __is_item_empty(linklist_t *self, linked_item_t *item) {
 }
 
 static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *item) {
-#if VALIDATE_BEFORE
+#if LINKLIST_VALIDATE_BEFORE
     code_t result = __validate_list_state(self, 0, false);
     if (!SUCCESS) {
         return NULL;
@@ -331,7 +365,7 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
 
     __change_list_count(self, -1);
 
-#if VALIDATE_AFTER
+#if LINKLIST_VALIDATE_AFTER
     // list is still in transition, removed item hasn't been added back to the empty list yet
     __validate_list_state(self, 0, true);
 #endif
@@ -342,7 +376,7 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
 static code_t __linklist_append_empty(linklist_t *self, linked_item_t *item, bool suppress_validation) {
     // once removed the item should not retain it's previous place
     code_t result = CODE_SUCCESS;
-#if VALIDATE_BEFORE
+#if LINKLIST_VALIDATE_BEFORE
     if (!suppress_validation) {
         code_t result = __validate_list_state(self, 0, true);
         if (!SUCCESS) {
@@ -370,7 +404,7 @@ static code_t __linklist_append_empty(linklist_t *self, linked_item_t *item, boo
         }
     }
 
-#if VALIDATE_AFTER
+#if LINKLIST_VALIDATE_AFTER
     if (!suppress_validation) {
         return __validate_list_state(self, 0, false);
     }
@@ -381,14 +415,36 @@ static code_t __linklist_append_empty(linklist_t *self, linked_item_t *item, boo
 
 static void __update_item_ptr(linked_item_t **item, ptr_t prev_items, ptr_t new_items) {
     if (*item != NULL) {
-        size_t offset = (size_t)*item - (size_t)prev_items;
+        size_t offset = ((size_t)*item) - (size_t)prev_items;
         *item = (linked_item_t *)((ptr_t)new_items + offset);
     }
 }
 
+static code_t __validate_item_ptrs(linklist_t *self, container_item_t *prev_items, const char *stage) {
+    for (len_t i = 0; i < self->base.capacity; i++) {
+        container_item_t *new_item = &self->base.blocks.items[i];
+        container_item_t *prev_item = &prev_items[i];
+
+        if (new_item->id != prev_item->id) {
+            container_error(CODE_INVALID_STATE, "item id mismatch %s update_ptrs at index %d: new id %d, prev id %d", 
+                stage, i, new_item->id, prev_item->id);
+            return CODE_INVALID_STATE;
+        }
+    }
+
+    return CODE_SUCCESS;
+}
+
 static code_t __linklist_expand(linklist_t *self, container_size_tr add_size) {
     container_size_tr prev_size = self->base.capacity;
-    ptr_t prev_items = self->base.items;
+    // if we're not configured to expand blocks, we need to capture the previous items array
+    // so we can update the pointers to the items in the new array after the expand
+    // this is because the items array is reallocated and the pointers to the items in the
+    // old array will be invalidated if the new array is allocated in a different location
+    // if we are configured to expand blocks, we don't need to do this because the items
+    // array is not reallocated, it is just expanded in place and the pointers to the
+    // items in the array remain valid.
+    container_item_t *prev_items = has_flags(self->base.flags, CONTAINER_FLAG_BLOCK_EXPAND) ? NULL : self->base.blocks.items;
     code_t result = container_expand(&self->base, add_size);
 
     if (FAILURE) {
@@ -400,29 +456,39 @@ static code_t __linklist_expand(linklist_t *self, container_size_tr add_size) {
     // current alloc. this means that any pointers to the items in the old array will be invalidated
     // and we need to either re-establish the pointers, or maybe store the item index instead of a
     // pointer to the item itself. this is a problem for all containers, not just linklists.
-    if (prev_items != NULL && self->base.items != prev_items) {
-        __update_item_ptr(&self->head, prev_items, self->base.items);
-        __update_item_ptr(&self->tail, prev_items, self->base.items);
+    if (!has_flags(self->base.flags, CONTAINER_FLAG_BLOCK_EXPAND)) {
+        if (prev_items != NULL && self->base.blocks.items != prev_items) {
+            __validate_item_ptrs(self, prev_items, "BEFORE");
 
-        if (self->head != NULL) {
-            linked_item_t *item = self->head;
-            while (item != NULL) {
-                __update_item_ptr(&item->next, prev_items, self->base.items);
-                __update_item_ptr(&item->prev, prev_items, self->base.items);
-                item = item->next;
+            __update_item_ptr(&self->head, prev_items, self->base.blocks.items);
+            __update_item_ptr(&self->tail, prev_items, self->base.blocks.items);
+
+            if (self->head != NULL) {
+                linked_item_t *item = self->head;
+                while (item != NULL) {
+                    __update_item_ptr(&item->next, prev_items, self->base.blocks.items);
+                    __update_item_ptr(&item->prev, prev_items, self->base.blocks.items);
+                    item = item->next;
+                }
             }
-        }
 
-        if (self->empty != NULL) {
-            container_warn("linklist_expand: empty item list is not NULL, updating pointers. this should only happen if an expand is manually called before the list is full.");
-            __update_item_ptr(&self->empty, prev_items, self->base.items);
+            if (self->empty != NULL) {
+                container_warn("linklist_expand: empty item list is not NULL, updating pointers. this should only happen if an expand is manually called before the list is full.");
+                __update_item_ptr(&self->empty, prev_items, self->base.blocks.items);
 
-            linked_item_t *item = self->empty;
-            while (item != NULL) {
-                __update_item_ptr(&item->next, prev_items, self->base.items);
-                item = item->next;
+                linked_item_t *item = self->empty;
+                while (item != NULL) {
+                    __update_item_ptr(&item->next, prev_items, self->base.blocks.items);
+                    item = item->next;
+                }
             }
+
+            __validate_item_ptrs(self, prev_items, "AFTER");
         }
+    }
+
+    if (self->empty != NULL) {
+        warn("linklist_expand: empty item list is not NULL, this should only happen if an expand is manually called before the list is full.");
     }
 
     for (slen_t i = prev_size; i < self->base.capacity; i++) {
@@ -432,7 +498,7 @@ static code_t __linklist_expand(linklist_t *self, container_size_tr add_size) {
         try(__linklist_append_empty(self, item, true));
     }
 
-#if VALIDATE_BEFORE || VALIDATE_AFTER
+#if LINKLIST_VALIDATE_BEFORE || LINKLIST_VALIDATE_AFTER
     result = __validate_list_state(self, 0, false);
     if (!SUCCESS) {
         container_error(result, "failed to validate list state after expanding");
@@ -445,7 +511,7 @@ static code_t __linklist_expand(linklist_t *self, container_size_tr add_size) {
 // finds the first empty item in the self, removes it from where it is in the self, and returns it
 // the item must be added back to the self after it is used or it will will be lost (to the linklist)
 static linked_item_t *__find_empty_item(linklist_t *self) {
-#if VALIDATE_BEFORE
+#if LINKLIST_VALIDATE_BEFORE
     code_t result = __validate_list_state(self, 0, false);
     if (!SUCCESS) {
         return NULL;
@@ -467,7 +533,7 @@ static linked_item_t *__find_empty_item(linklist_t *self) {
     item->prev = NULL;
     set_flags(item->base.flags, LIST_ITEM_FLAG_EMPTY, false);
 
-#if VALIDATE_AFTER
+#if LINKLIST_VALIDATE_AFTER
     __validate_list_state(self, 0, true);
 #endif
     
@@ -876,6 +942,17 @@ static code_t __validate_list_state(linklist_t *self, int retry_count, bool list
                 continue;
             }
 
+            if (item->next == item) {
+                container_error(CODE_INVALID_STATE, "item %p has next item %p which is itself, creating a circular dependency", item, item->next);
+                item->next = NULL;
+                retry = true;
+            }
+            if (item->prev == item) {
+                container_error(CODE_INVALID_STATE, "item %p has prev item %p which is itself, creating a circular dependency", item, item->prev);
+                item->prev = NULL;
+                retry = true;
+            }
+
             if (item == self->head) {
                 // these checks may have already been done above, but just in case...
                 if (item->prev != NULL) {
@@ -943,12 +1020,19 @@ static code_t __validate_list_state(linklist_t *self, int retry_count, bool list
 
         item = self->empty;
         while (item != NULL) {
-            calculated_checksum += item->base.id;
-            if (ids[item->base.id - 1]) {
-                container_error(CODE_INVALID_STATE, "item %p id %d is not unique. list may be corrupt.", item, item->base.id);
+            if (item->base.id > idgen_peek(&self->base.idgen)) {
+                container_error(CODE_INVALID_STATE, "item %p id %d is greater than the current idgen %d. list may be corrupt.", item, item->base.id, idgen_peek(&self->base.idgen));
+            } else if (item->base.id == 0) {
+                container_error(CODE_INVALID_STATE, "item %p id is 0. list may be corrupt.", item);
             } else {
-                ids[item->base.id - 1] = true;
+                calculated_checksum += item->base.id;
+                if (ids[item->base.id - 1]) {
+                    container_error(CODE_INVALID_STATE, "item %p id %d is not unique. list may be corrupt.", item, item->base.id);
+                } else {
+                    ids[item->base.id - 1] = true;
+                }
             }
+            
             item = item->next;
         }
 
@@ -973,7 +1057,7 @@ static code_t __validate_list_state(linklist_t *self, int retry_count, bool list
 }
 
 static code_t __linklist_insert_item_after(linklist_t *self, linked_item_t *after_item, linked_item_t *new_item) {
-#if VALIDATE_BEFORE
+#if LINKLIST_VALIDATE_BEFORE
     code_t result = __validate_list_state(self, 0, true);
     if (!SUCCESS) {
         return result;
@@ -1004,7 +1088,7 @@ static code_t __linklist_insert_item_after(linklist_t *self, linked_item_t *afte
         __change_list_count(self, 1);
     }
 
-#if VALIDATE_AFTER
+#if LINKLIST_VALIDATE_AFTER
     return __validate_list_state(self, 0, false);
 #else
     return result;
@@ -1012,7 +1096,7 @@ static code_t __linklist_insert_item_after(linklist_t *self, linked_item_t *afte
 }
 
 static code_t __linklist_insert_item_before(linklist_t *self, linked_item_t *before_item, linked_item_t *new_item) {
-#if VALIDATE_BEFORE
+#if LINKLIST_VALIDATE_BEFORE
     code_t result = __validate_list_state(self, 0, true);
     if (!SUCCESS) {
         return result;
@@ -1040,7 +1124,7 @@ static code_t __linklist_insert_item_before(linklist_t *self, linked_item_t *bef
         __change_list_count(self, 1);
     }
 
-#if VALIDATE_AFTER
+#if LINKLIST_VALIDATE_AFTER
     return __validate_list_state(self, 0, false);
 #else
     return result;
@@ -1048,7 +1132,7 @@ static code_t __linklist_insert_item_before(linklist_t *self, linked_item_t *bef
 }
 
 
-linked_item_t *linklist_insert_before(linklist_t *self, linked_item_t *before_item, void *new_item) {
+linked_item_t *linklist_insert_before_item(linklist_t *self, linked_item_t *before_item, void *new_item) {
     linked_item_t *empty = __find_empty_item(self);
     
     if (empty != NULL) {
@@ -1060,7 +1144,59 @@ linked_item_t *linklist_insert_before(linklist_t *self, linked_item_t *before_it
     return empty;
 }
 
-linked_item_t *linklist_insert_after(linklist_t *self, linked_item_t *after_item, void *new_item) {
+linked_item_t *linklist_insert_after_item(linklist_t *self, linked_item_t *after_item, void *new_item) {
+    linked_item_t *empty = __find_empty_item(self);
+    
+    if (empty != NULL) {
+        empty->base.value = new_item;
+        
+        __linklist_insert_item_after(self, after_item, empty);
+    }
+
+    return empty;
+}
+
+linked_item_t *linklist_insert_before(linklist_t *self, ptr_t before_value, void *new_item) {
+    mindex_t index = linklist_get_index(self, before_value, __linklist_itr_dir(self, ITERATOR_DIR_FORWARD));
+    
+    if (index < 0) {
+        container_error(CODE_NOT_FOUND, "item with value %p not found in the list", before_value);
+        return NULL;
+    }
+
+    linked_item_t *before_item = linklist_get_item_at(self, index);
+
+    if (before_item == NULL) {
+        container_error(CODE_NOT_FOUND, "item with value %p not found in the list at index %d", before_value, index);
+        return NULL;
+    }
+    
+    linked_item_t *empty = __find_empty_item(self);
+    
+    if (empty != NULL) {
+        empty->base.value = new_item;
+
+        __linklist_insert_item_before(self, before_item, empty);
+    }
+
+    return empty;
+}
+
+linked_item_t *linklist_insert_after(linklist_t *self, ptr_t after_value, void *new_item) {
+    mindex_t index = linklist_get_index(self, after_value, __linklist_itr_dir(self, ITERATOR_DIR_FORWARD));
+    
+    if (index < 0) {
+        container_error(CODE_NOT_FOUND, "item with value %p not found in the list", after_value);
+        return NULL;
+    }
+
+    linked_item_t *after_item = linklist_get_item_at(self, index);
+
+    if (after_item == NULL) {
+        container_error(CODE_NOT_FOUND, "item with value %p not found in the list at index %d", after_value, index);
+        return NULL;
+    }
+    
     linked_item_t *empty = __find_empty_item(self);
     
     if (empty != NULL) {
@@ -1092,7 +1228,9 @@ code_t linklist_init(linklist_t *self, linklist_config_t *config) {
     }
     container_config_t base_config = CONTAINER_CONFIG();
     base_config.mem = config->mem;
+#ifdef DEBUG
     MEMCCPY_FROM(config->mem, &base_config.debug_name, config->debug_name, 0, sizeof(debug_name_t));
+#endif
     base_config.auto_expand = config->auto_expand;
     base_config.container_type = config->type;
     base_config.item_size = LINKED_ITEM_SIZE;

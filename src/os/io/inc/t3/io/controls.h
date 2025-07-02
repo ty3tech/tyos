@@ -380,8 +380,9 @@ typedef struct {
 #endif
 
 typedef struct {
-    ctrl_t **ctrls;
-    uint8_t nctrls;
+    // ctrl_t **ctrls;
+    // uint8_t nctrls;
+    arraylist_t ctrls;
 #if OS_CAPS(IO_IRQ)
     bool irq_enabled;
     // ctrl_irq_reg_t *irq_reg;

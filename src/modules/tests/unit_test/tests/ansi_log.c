@@ -3,14 +3,13 @@
 #include "t3/cli.h"
 #include "t3/core/log.h"
 #include "t3/sys/os.h"
-#include "t3/rand.h"
 
 
 #define MIN_CHAR 97
 #define MAX_CHAR 122
 
 static char __log_buffer[512];
-blob_t __log_blob;
+static blob_t __log_blob;
 static stream_t __log_stream;
 static component_log_t __log;
 // static cli_writer_t __cli;
@@ -32,7 +31,7 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     int i = 0;
     cr_context(unit_test_t, test);
 
-    len_t mem_start = mem->stats.total.available;
+    len_t mem_start = mem->stats->total.available;
     cr_begin();
 
     arraylist_init(&test->errors, &ARRAYLIST_CONFIG());
@@ -40,12 +39,11 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
 
     log_config_t log_config = LOG_CONFIG();
     log_config.panic_on_fatal = false;
-    log_config.clock = &sys.clk;
     log_config.print_timestamp = true;
     log_config.threshold = LOG_DEBUG;
     component_log_init(&__log, &test, "ansi_log_test", &log_config);
 
-    mem_start = mem->stats.total.available;
+    mem_start = mem->stats->total.available;
 
 
     component_header2(&__log, "SIMPLE SEVERITY TESTS");
@@ -59,44 +57,44 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
         component_fatal(&__log, CODE_TEST_ERROR, "fatal message %d", i);
         test->total += 6;
     }
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    if (mem->stats->total.available != mem_start) {
+        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats->total.available);
     }
     cr_yieldx(test);
 
 
     component_header2(&__log, "SMALL BLOB TESTS");
-    mem_start = mem->stats.total.available;
+    mem_start = mem->stats->total.available;
     
     __run_blob_test(test, 256);
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    if (mem->stats->total.available != mem_start) {
+        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats->total.available);
     }
     cr_yieldx(test);
 
 
     component_header2(&__log, "LARGE BLOB TESTS");
-    mem_start = mem->stats.total.available;
+    mem_start = mem->stats->total.available;
 
     __run_blob_test(test, 640);
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    if (mem->stats->total.available != mem_start) {
+        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats->total.available);
     }
     cr_yieldx(test);
 
     __run_blob_test(test, 1024);
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    if (mem->stats->total.available != mem_start) {
+        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats->total.available);
     }
     cr_yieldx(test);
 
 
     component_header2(&__log, "ANSI STYLE TESTS");
-    mem_start = mem->stats.total.available;
+    mem_start = mem->stats->total.available;
 
     ansi_log_t *ansi = NULL;
     if (def_log()->type == LOG_WRITER_TYPE_CLI) {
-        icli_log_writer_t *cli_log = def_log();
+        icli_log_writer_t *cli_log = (icli_log_writer_t *)def_log();
         ansi = &cli_log->cli->ansi;
     } else {
         error(CODE_TEST_FAIL, "def_log no longer supports CLI or ANSI");
@@ -131,14 +129,14 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
         ansi->auto_flush = false;
         ansi->auto_newline = false;
         
-        if (mem->stats.total.available != mem_start) {
-            error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+        if (mem->stats->total.available != mem_start) {
+            error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats->total.available);
         }
         cr_yieldx(test);
     }
 
     component_header2(&__log, "MARKDOWN STYLE TESTS");
-    mem_start = mem->stats.total.available;
+    mem_start = mem->stats->total.available;
 
     component_markdown(&__log, LOG_VERBOSE, CODE_SUCCESS, "this is a *markdown* test");
     component_markdown(&__log, LOG_DEBUG, CODE_SUCCESS, "this is **bold text** and then not **and then bold again**");
@@ -150,9 +148,9 @@ unit_test_t *run_test_ansi_log(cr_t *cr) {
     component_markdown(&__log, LOG_NONE, CODE_SUCCESS, "this is `a code block. i'm not sure how it will look\nprobably not good is my guess.\nbut who cares, am i right?`");
     component_markdown(&__log, LOG_NONE, CODE_SUCCESS, "this is a [Hyperlink Test](https://google.com) that should link to google.com.");
 
-    if (mem->stats.total.available != mem_start) {
-        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats.total.available);
+    if (mem->stats->total.available != mem_start) {
+        error(CODE_TEST_ERROR, "memory leak detected: %u bytes", mem_start - mem->stats->total.available);
     }
 
-    cr_endx(CODE_SUCCESS, test);
+    cr_endv(test);
 }

@@ -2,6 +2,7 @@
 #include "t3/core/log.h"
 #include "t3/containers/core.h"
 #include "t3/containers/hashtable.h"
+#include "t3/math.h"
 
 
 #define MAX_STRING_SIZE 1024

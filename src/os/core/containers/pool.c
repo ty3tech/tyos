@@ -15,19 +15,21 @@ static void *__pool_iterator_next(iterator_t *itr) {
 
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         while (i < self->count) {
-            if (pool_is_item_taken(self, self->base.items[i].value)) {
+            if (pool_is_item_taken(self, container_get_value(&self->base, i))) {
                 i++;
             } else {
                 itr->state = (ptr_t)(i + 1);
-                item = &self->base.items[i];
+                item = container_get_item(&self->base, i);
+                break;
             }
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
         while (i > 0) {
             i--;
-            if (!pool_is_item_taken(self, self->base.items[i].value)) {
+            if (!pool_is_item_taken(self, container_get_value(&self->base, i))) {
                 itr->state = (ptr_t)i;
-                item = &self->base.items[i];
+                item = container_get_item(&self->base, i);
+                break;
             }
         }
     } else {
@@ -63,23 +65,32 @@ static code_t __pool_get_iterator(container_t *container, iterator_t *itr, itera
 static code_t __pool_remove_item(container_t *container, void *item) {
     pool_t *self = (pool_t*)container->impl;
     for (int i = 0; i < self->base.capacity; i++) {
-        if (datatype_compare(container->item_type.datatype, item, self->base.items[i].value) == 0) {
-            if (has_flags(self->base.items[i].flags, POOL_ITEM_FLAG_ALLOCD)) {
-                pool_return(self, self->base.items[i].value);
-            } else {
-                container_item_reset(&self->base.items[i]);
+        container_item_t *pool_item = container_get_item(&self->base, i);
+        if (pool_item != NULL && pool_item->value != NULL) {
+            if (datatype_compare(container->item_type.datatype, item, pool_item->value) == 0) {
+                if (has_flags(pool_item->flags, POOL_ITEM_FLAG_ALLOCD)) {
+                    pool_return(self, pool_item->value);
+                } else {
+                    container_item_reset(pool_item);
+                }
+                return CODE_SUCCESS;
             }
-            return CODE_SUCCESS;
         }
     }
     return CODE_NOT_FOUND;
 }
 
 code_t pool_init(pool_t *self, pool_config_t *args) {
+    if (args == NULL) {
+        args = &POOL_CONFIG();
+    }
+    
     args->init_capacity = maxu32(args->init_capacity, MIN_POOL_CAPACITY);
 
     container_config_t base_args = CONTAINER_CONFIG();
-    mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+#ifdef DEBUG
+    MEMCCPY_FROM(args->mem, base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+#endif
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
     base_args.init_capacity = args->init_capacity;
@@ -113,7 +124,7 @@ code_t pool_init(pool_t *self, pool_config_t *args) {
 
 void pool_reset(pool_t *self) {
     for (container_size_tr i = 0; i < self->base.capacity; i++) {
-        container_item_t *item = &self->base.items[i];
+        container_item_t *item = container_get_item(&self->base, i);
         container_item_reset(item);
     }
 }
@@ -128,7 +139,7 @@ bool pool_is_full(pool_t *self) {
 
 bool pool_is_item_taken(pool_t *self, void *item) {
     for (container_size_tr i = 0; i < self->base.capacity; i++) {
-        container_item_t *pool_item = &self->base.items[i];
+        container_item_t *pool_item = container_get_item(&self->base, i);
         if (pool_item->value == item) {
             return has_flags(pool_item->flags, POOL_ITEM_FLAG_ALLOCD);
         }
@@ -138,7 +149,7 @@ bool pool_is_item_taken(pool_t *self, void *item) {
 
 void *pool_take(pool_t *self) {
     for (container_size_tr i = 0; i < self->base.capacity; i++) {
-        container_item_t *item = &self->base.items[i];
+        container_item_t *item = container_get_item(&self->base, i);
         if (!has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
             if (item->value == NULL && has_flags(self->base.flags, CONTAINER_FLAG_PREALLOC)) {
                 container_error(CODE_INVALID_STATE, "%s: item %p is not allocated but prealloc flag is set", debug_name_get(&self->base), item);
@@ -158,7 +169,7 @@ void *pool_take(pool_t *self) {
         container_size_t next = self->base.capacity;
         if_try(container_expand(&self->base, maxu32(MIN_POOL_CAPACITY, self->base.capacity))) {
             self->count += (self->base.capacity - next);
-            container_item_t *item = &self->base.items[next];
+            container_item_t *item = container_get_item(&self->base, next);
             if (!has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
                 set_flags(item->flags, POOL_ITEM_FLAG_ALLOCD, true);
                 self->count--;
@@ -183,7 +194,7 @@ bool pool_try_return(pool_t *self, void *value) {
     }
 
     for (container_size_tr i = 0; i < self->base.capacity; i++) {
-        container_item_t *item = &self->base.items[i];
+        container_item_t *item = container_get_item(&self->base, i);
         if (datatype_compare(self->base.item_type.datatype, item->value, value) == 0) {
             if (has_flags(item->flags, POOL_ITEM_FLAG_ALLOCD)) {
                 set_flags(item->flags, POOL_ITEM_FLAG_ALLOCD, false);

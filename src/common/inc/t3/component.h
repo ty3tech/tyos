@@ -25,8 +25,10 @@ void component_header3(component_log_t *log, char *msg, ...);
 void component_debug(component_log_t *log, char *msg, ...);
 void component_verbose(component_log_t *log, char *msg, ...);
 void component_info(component_log_t *log, char *msg, ...);
+void component_infov(component_log_t *log, char *msg, va_list valist);
 void component_warn(component_log_t *log, char *msg, ...);
 code_t component_error(component_log_t *log, code_t code, char *msg, ...);
+code_t component_errorv(component_log_t *log, code_t code, char *msg, va_list valist);
 code_t component_fatal(component_log_t *log, code_t code, char *msg, ...);
 void component_markdown(component_log_t *log, log_severity_t severity, code_t code, char *msg, ...);
 

@@ -40,7 +40,9 @@ code_t sortlist_init(sortlist_t *self, sortlist_config_t *config) {
 
     linklist_config_t base_args = LINKLIST_CONFIG();
     base_args.mem = config->mem;
-    config->mem->ccpy(base_args.debug_name, config->debug_name, 0, sizeof(debug_name_t));
+#ifdef DEBUG
+    MEMCCPY_FROM(config->mem, base_args.debug_name, config->debug_name, 0, sizeof(debug_name_t));
+#endif
     base_args.auto_expand = config->auto_expand;
     base_args.init_capacity = config->init_capacity > SORTLIST_MIN_CAPACITY ? config->init_capacity : SORTLIST_MIN_CAPACITY;
     base_args.type = LINKLIST_TYPE_SORTLIST;
@@ -133,7 +135,7 @@ code_t sortlist_add(sortlist_t *self, void *value) {
     while (item != NULL) {
         comparison.b = item->base.value;
         if (self->compare(&comparison) < 0) {
-            linked_item_t *new_item = linklist_insert_before(&self->base, item, value);
+            linked_item_t *new_item = linklist_insert_before_item(&self->base, item, value);
             if (new_item == NULL) {
                 return CODE_ALLOC_FAIL;
             }
@@ -147,7 +149,7 @@ code_t sortlist_add(sortlist_t *self, void *value) {
 
         if (item->next == NULL || item == self->base.tail) {
             // reached the end of the list, add to the end
-            linked_item_t *new_item = linklist_insert_after(&self->base, item, value);
+            linked_item_t *new_item = linklist_insert_after_item(&self->base, item, value);
             if (new_item == NULL) {
                 return CODE_ALLOC_FAIL;
             }

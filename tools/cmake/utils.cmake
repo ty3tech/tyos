@@ -214,7 +214,7 @@ macro(t3_register_common_scope_vars)
 endmacro()
 
 if (NOT DEFINED PRINT_VARS)
-    set(PRINT_VARS 1)
+    set(PRINT_VARS 0)
 endif()
 
 macro(var var_name)

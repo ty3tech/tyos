@@ -38,7 +38,7 @@ typedef struct {
 } linklist_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     container_size_tr init_capacity;
     bool auto_expand;
     linklist_type_t type;
@@ -51,7 +51,7 @@ typedef struct {
 } linklist_config_t;
 
 #define LINKLIST_CONFIG_DEFAULT \
-    .debug_name = {0}, \
+    debug_name_init_empty() \
     .init_capacity = 0, \
     .auto_expand = true, \
     .type = LINKLIST_TYPE_NORMAL, \
@@ -76,10 +76,14 @@ extern code_t linklist_push(linklist_t *list, void *value, item_flags_tr flags);
 extern void *linklist_pop(linklist_t *list, item_flags_tr *out_flags);
 extern void *linklist_peek_head(linklist_t *list);
 extern void *linklist_peek_tail(linklist_t *list);
-extern linked_item_t *linklist_insert_before(linklist_t *list, linked_item_t *before_item, void *new_item);
-extern linked_item_t *linklist_insert_after(linklist_t *list, linked_item_t *after_item, void *new_item);
-extern linked_item_t *linklist_get_item_at(linklist_t *list, index_t index);
+extern linked_item_t *linklist_insert_before_item(linklist_t *list, linked_item_t *before_item, void *new_item);
+extern linked_item_t *linklist_insert_after_item(linklist_t *list, linked_item_t *after_item, void *new_item);
+extern linked_item_t *linklist_insert_before(linklist_t *list, ptr_t before_value, void *new_item);
+extern linked_item_t *linklist_insert_after(linklist_t *list, ptr_t after_value, void *new_item);
 extern ptr_t linklist_get_at(linklist_t *list, index_t index);
+extern linked_item_t *linklist_get_item_at(linklist_t *list, index_t index);
+extern mindex_t linklist_get_index(linklist_t *self, ptr_t value, iterator_dir_t dir);
+extern mindex_t linklist_get_item_index(linklist_t *self, linked_item_t *item, iterator_dir_t dir);
 extern container_size_tr linklist_clear(linklist_t *list);
 extern void linklist_dispose(linklist_t *list);
 

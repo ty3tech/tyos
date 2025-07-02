@@ -230,9 +230,14 @@ WEAK cpu_core_t *hal_board_get_available_cpu_core(board_t *self) {
                 if (avail_core == NULL || avail_core->id < self->cpu[icpu].cores[icore].id) {
                     avail_core = &self->cpu[icpu].cores[icore];
                 }
+#if OS_CAPS(SYS_PROC)
             } else if (self->cpu[icpu].cores[icore].procs.count < avail_core->procs.count) {
                 // if the core has less procs than the current available core, use it
                 avail_core = &self->cpu[icpu].cores[icore];
+#endif
+            } else {
+                error(CODE_INVALID_STATE, "board_get_available_cpu_core: no available cpu core found");
+                return NULL;
             }
         }
     }

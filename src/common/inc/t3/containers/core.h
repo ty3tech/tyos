@@ -9,6 +9,11 @@
 
 #if OS_CAPS(CORE_CONTAINERS)
 
+// if defined, containers will expand using blocks of items instead of a single contiguous block
+// this allows for more efficient memory usage when the container is sparsely populated
+// but may result in slower access times due to the need to traverse multiple blocks
+#define CFG_CONTAINER_BLOCK_EXPAND 1
+
 struct __container;
 struct __container_item;
 
@@ -32,9 +37,23 @@ typedef index_t container_index_t;
 #define container_index_tr container_index_t
 #endif
 
+// if set, containers will automatically expand when they reach capacity and items are added
+// this is the default behavior for some containers, but can be disabled/enabled for specific use cases
 #define CONTAINER_FLAG_AUTO_EXPAND 0x01
+// if set, this flag indicates the the container items have preallocated values that should be freed
+// when the container is disposed or resized. this is useful for containers that are initialized 
+// with a set of values that should be reused, such as pools
 #define CONTAINER_FLAG_PREALLOC 0x02
-#define CONTAINER_FLAG_CUSTOM 0x04
+// if set, containers will expand using blocks of items instead of a single contiguous block
+// this allows for more efficient memory usage when the container is sparsely populated
+// but may result in slower access times due to the need to traverse multiple blocks
+// without this flag, containers will expand using a single contiguous block of items
+#define CONTAINER_FLAG_BLOCK_EXPAND 0x04
+// this flag marks the beginning of any custom flags defined by container implementations 
+// or user code. it is used to distinguish custom flags from the standard flags defined above
+// and should not be used by container implementations or user code directly
+// instead, custom flags should be defined in the range 0x08 - 0xFF
+#define CONTAINER_FLAG_CUSTOM 0x08
 #define CONTAINER_FLAG_MASK (~(CONTAINER_FLAG_AUTO_EXPAND))
 
 #define CONTAINER_ITEM_FLAG_PREALLOCD 0x01
@@ -126,6 +145,7 @@ typedef struct {
 typedef struct __container_state container_state_t;
 typedef struct __container container_t;
 typedef struct __container_item container_item_t;
+typedef struct __container_item_block container_item_block_t;
 
 typedef struct {
     datatype_t datatype;
@@ -138,6 +158,21 @@ typedef union {
     bool prealloc;
 } container_item_init_t;
 
+// TODO: lowest level list item that can be reused and expanded in other list types?
+typedef struct __container_item {
+    id16_t id;
+    void *value;
+    item_flags_tr flags;
+    struct __container *container; // TODO: necessary?
+} container_item_t;
+
+typedef struct __container_item_block {
+    container_item_block_t *prev; // for linked list of blocks
+    container_item_block_t *next; // for linked list of blocks
+    container_size_t capacity;
+    container_item_t *items;
+} container_item_block_t;
+
 // TODO: lowest level container that can be reused and expanded in other container types?
 typedef struct __container {
     debug_name();
@@ -147,7 +182,8 @@ typedef struct __container {
     // 0 for no limit (unless limited by other means)
     container_size_tr max_capacity;
     container_type_t container_type;
-    struct __container_item *items;
+    // container_item_t *items;
+    container_item_block_t blocks;
     container_item_type_t item_type;  
     mlen_t item_size;
     const allocator_t *mem;
@@ -162,16 +198,8 @@ typedef struct __container {
     impl_t impl;
 } container_t;
 
-// TODO: lowest level list item that can be reused and expanded in other list types?
-typedef struct __container_item {
-    id16_t id;
-    void *value;
-    item_flags_tr flags;
-    struct __container *container; // TODO: necessary?
-} container_item_t;
-
 typedef struct {
-    debug_name();
+    debug_name()
     container_item_type_t item_type;
     container_item_init_t item_init;
     container_size_t init_capacity;
@@ -179,6 +207,7 @@ typedef struct {
     container_type_t container_type;
     mlen_t item_size;
     bool auto_expand;
+    bool block_expand;
     const allocator_t *mem;
 #if OS_CAPS(CORE_LOG)
     component_log_t *log;
@@ -191,7 +220,7 @@ typedef struct {
 } container_config_t;
 
 #define CONTAINER_CONFIG_DEFAULT \
-    .debug_name = {0}, \
+    debug_name_init_empty() \
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .item_init = {0}, \
     .init_capacity = 0, \
@@ -199,6 +228,7 @@ typedef struct {
     .container_type = CONTAINER_TYPE_UNKNOWN, \
     .item_size = 0, \
     .auto_expand = false, \
+    .block_expand = CFG_CONTAINER_BLOCK_EXPAND, \
     .mem = ALLOCATOR_DEFAULT, \
     .get_iterator = NULL, \
     .remove_item = NULL, \
@@ -224,17 +254,19 @@ extern code_t container_expand(container_t *self, container_size_tr add_capacity
 extern code_t container_resize(container_t *self, container_size_tr new_capacity);
 extern void container_dispose(container_t *self);
 
-container_item_t *container_get_item(container_t *self, container_index_t index);
-void *container_find_first_item(container_t *self, void *item);
-void *container_find_first(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
-void *container_find_last_item(container_t *self, void *item);
-void *container_find_last(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
-len_t container_remove_all(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
+extern container_item_t *container_get_item(container_t *self, container_index_t index);
+extern void *container_get_value(container_t *self, container_index_t index);
+extern code_t container_set_value(container_t *self, container_index_t index, void *value);
+extern void *container_find_first_item(container_t *self, void *item);
+extern void *container_find_first(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
+extern void *container_find_last_item(container_t *self, void *item);
+extern void *container_find_last(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
+extern len_t container_remove_all(container_t *self, iterator_target_t target, linq_predicate_t predicate, void *args);
 
 // TODO: interface/linq functions?...
-code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *args);
-code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
-code_t container_remove_item(container_t *self, iterator_target_t target, void *item);
+extern code_t iterator_remove_all(iterator_t *it, linq_predicate_t predicate, void *args);
+extern code_t container_get_iterator(container_t *self, iterator_t *itr, iterator_target_t target, iterator_dir_t dir);
+extern code_t container_remove_item(container_t *self, iterator_target_t target, void *item);
 
 extern void iterator_init(iterator_t *self, void *container_impl, iterate_func_t next, iterator_target_t target, iterator_dir_t dir);
 extern void iterator_simple_init(iterator_simple_t *self, void *items, size_t item_size, len_t item_count, iterator_dir_t dir, iterate_func_t next);

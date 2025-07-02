@@ -2,6 +2,7 @@
 
 
 
+#if OS_CAPS(GUI_THEME)
 
 font_t *gui_text_theme_find_font(gui_text_theme_t *text_theme) {
     if (text_theme == NULL) {
@@ -15,3 +16,5 @@ font_t *gui_text_theme_find_font(gui_text_theme_t *text_theme) {
 
     return font_family_find_size(font_family, text_theme->font_size);
 }
+
+#endif

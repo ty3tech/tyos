@@ -159,10 +159,10 @@ code_t load_registered_modules(sys_t *sys) {
 
 code_t start_registered_modules() {
     if (__started_mod_count < __loaded_mod_count && sys.modules[__started_mod_count] != NULL) {
-        debug("starting module %s", sys.modules[__started_mod_count]->debug_name);
+        debug("starting module %s", debug_name_get(sys.modules[__started_mod_count]));
         code_t result = module_start(sys.modules[__started_mod_count]);
         if (result != CODE_SUCCESS) {
-            error(result, "failed to start module %s with code: %i", sys.modules[__started_mod_count]->debug_name, result);
+            error(result, "failed to start module %s with code: %i", debug_name_get(sys.modules[__started_mod_count]), result);
             return result;
         } else {
             __started_mod_count++;
@@ -398,7 +398,7 @@ code_t module_sys_action(sys_t *sys, module_action_t action) {
             }
 
             if (FAILURE) {
-                error(result, "got non-success result from module %s action %i", sys->modules[i]->debug_name, action);
+                error(result, "got non-success result from module %s action %i", debug_name_get(sys->modules[i]), action);
             } else {
                 success_count++;
             }
@@ -423,7 +423,7 @@ result = module_update(sys.modules[i]);
 #endif
 
             if (FAILURE) {
-                warn("got non-success result from module_update: %s", sys.modules[i]->debug_name);
+                warn("got non-success result from module_update: %s", debug_name_get(sys.modules[i]));
             }
 #if MEASURE_MODULE_UPDATE_TIME
             if (end - start > 100000) {

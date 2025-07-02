@@ -438,11 +438,11 @@ static void __init_logging(void *args) {
 #endif
 
 #if OS_CAPS(CORE_CLI)
-    cli_writer_config_t args = CLI_WRITER_CONFIG();
-    args.auto_flush = false;
-    args.auto_newline = false;
-    args.auto_terminate = false;
-    cli_writer_init(&__def_log_cli, DEF_LOG_STREAM, &args);
+    cli_writer_config_t cli_cfg = CLI_WRITER_CONFIG();
+    cli_cfg.auto_flush = false;
+    cli_cfg.auto_newline = false;
+    cli_cfg.auto_terminate = false;
+    cli_writer_init(&__def_log_cli, DEF_LOG_STREAM, &cli_cfg);
     ilog->type = LOG_WRITER_TYPE_CLI;
     __def_log.has_cli = true;
 #endif
@@ -933,7 +933,12 @@ void log_markdownv(icli_log_writer_t *log, log_config_t *config, log_severity_t 
     }
 
     if (log->cli->stream != NULL) {
+#if OS_CAPS(CORE_ANSI)
         ansi_style_t *style = __log_stream_write_begin(&log->base.base, config, log->cli->stream, severity, code);
+#else
+        __log_stream_write_begin(&log->base.base, config, log->cli->stream, severity, code);
+#endif
+
         md_writev(&log->cli->md, msg, valist);
         __log_stream_write_end(&log->base.base, config, log->cli->stream, style, severity, code, msg, valist);
     } else {
@@ -966,6 +971,10 @@ void indent_to(short indent_to) {
 
 #if OS_CAPS(CORE_CLI)
 void log_heading(log_config_t *config, cli_heading_t *heading, char *format, va_list valist) {
+    if (__logging_init_status < INITIALIZATION_STATUS_INITIALIZED) {
+        return; // logging not initialized yet, can't log headings
+    }
+    
     // TODO: styling and/or severity options?
     cli_writer_t *cli = __def_log.base.cli;
 
@@ -994,7 +1003,7 @@ void log_heading1(log_config_t *config, char *msg, ...) {
 void heading1(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_heading(&def_log_config, &cli_heading1, msg, valist);
+    log_heading(NULL, &cli_heading1, msg, valist);
     va_end(valist);
 }
 
@@ -1008,7 +1017,7 @@ void log_heading2(log_config_t *config, char *msg, ...) {
 void heading2(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_heading(&def_log_config, &cli_heading2, msg, valist);
+    log_heading(NULL, &cli_heading2, msg, valist);
     va_end(valist);
 }
 
@@ -1022,7 +1031,7 @@ void log_heading3(log_config_t *config, char *msg, ...) {
 void heading3(char *msg, ...) {
     va_list valist;
     va_start(valist, msg);
-    log_heading(&def_log_config, &cli_heading3, msg, valist);
+    log_heading(NULL, &cli_heading3, msg, valist);
     va_end(valist);
 }
 #else

@@ -4,6 +4,7 @@
 #include "t3/core/stream.h"
 #include "t3/containers/pool.h"
 #include "t3/containers/arraylist.h"
+#include "t3/math.h"
 
 
 #if OS_CAPS(CORE_CLI)
@@ -97,7 +98,7 @@ void ansi_style_set(ansi_style_t *style, const char *mode, const char *fg_color,
     // char *p = mem->ccpy(style->buf, ANSI_GRAPHICS_BEGIN ANSI_RESET ANSI_GRAPHICS_END, 0, sizeof(style->buf) - 1);
     char *p = style->buf;
     if (style->mode != NULL || style->fg_color != NULL || style->bg_color != NULL) {
-        p = mem->ccpy(p, ANSI_GRAPHICS_BEGIN, 0, end - p);
+        p = MEMCCPY(p, ANSI_GRAPHICS_BEGIN, 0, end - p);
     
         if (style->mode != NULL) {
             p = mem->ccpy(p - 1, style->mode, 0, end - p);
@@ -1364,7 +1365,7 @@ vlen_t cli_reader_read(cli_reader_t *self, void *dest, len_t len) {
 }
 
 static void __cli_reader_stream_rx_handler(event_args_t *eargs) {
-    cli_reader_t *self = (cli_reader_t*)state;
+    cli_reader_t *self = (cli_reader_t*)eargs->state;
     __cli_reader_read_available(self, true);
 }
 
@@ -2013,7 +2014,7 @@ static void __cli_init(void *args) {
 
 #if OS_CAPS(CORE_LOG)
     iterator_t it;
-    if_try(container_get_iterator(&__cli_cmd_pool.base, &it, ITERATOR_DIR_FORWARD)) {
+    if_try(container_get_iterator(&__cli_cmd_pool.base, &it, ITERATOR_TARGET_ITEM_VALUE, ITERATOR_DIR_FORWARD)) {
         while (iterator_next(&it)) {
             cli_cmd_t *cmd = it.current;
 

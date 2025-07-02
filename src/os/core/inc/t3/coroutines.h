@@ -24,8 +24,10 @@
 #define cr_begin() switch (cr->state) { case 0:
 #define cr_yieldx(_x) do { cr->state = __LINE__; return _x; case __LINE__:; } while (0)
 #define cr_yield() cr_yieldx(CODE_IN_PROGRESS)
-#define cr_endx(_x) } cr->result = _x; cr_dispose(cr); return _x
-#define cr_end() cr_endx(CODE_SUCCESS)
+#define cr_endc(_result) } cr->result = _result; cr_dispose(cr); return _result
+#define cr_endv(_value) } cr->result = CODE_SUCCESS; cr_dispose(cr); return _value
+#define cr_endcv(_result, _value) } cr->result = _result; cr_dispose(cr); return _value
+#define cr_end() cr_endc(CODE_SUCCESS)
 
 
 typedef struct __cr {

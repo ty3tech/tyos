@@ -1,4 +1,5 @@
 #include "t3_common.h"
+#include "t3/math.h"
 #include "t3/rp2/core.h"
 #include "t3/rp2/irq.h"
 #include "t3/rp2/io.h"

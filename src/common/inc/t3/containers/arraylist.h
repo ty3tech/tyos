@@ -13,7 +13,7 @@ typedef struct {
 } arraylist_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     container_item_init_t item_init;
     container_item_type_t item_type;
     len_t init_capacity;
@@ -25,13 +25,12 @@ typedef struct {
 } arraylist_config_t;
 
 #define ARRAYLIST_CONFIG_DEFAULT \
-    .debug_name = {0}, \
+    debug_name_init_empty() \
     .item_init = {0}, \
     .item_type = {DATATYPE_UNKNOWN, 0}, \
     .init_capacity = 0, \
     .mem = ALLOCATOR_DEFAULT \
     CONTAINER_LOG_CONFIG_DEFAULT
-
 #define ARRAYLIST_CONFIG(...) CONFIG(arraylist_config_t, ARRAYLIST_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

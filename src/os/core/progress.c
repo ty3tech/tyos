@@ -64,7 +64,7 @@ code_t progress_set_current(progress_t *self, int current, int status, const cha
         // return error(CODE_INVALID_ARGS, "progress_set_current: current %i is greater than max %i", current, self->max);
     }
 
-    verbose("progress[%s]: %i => %i: msg=%s", self->debug_name, current, status, msg);
+    verbose("progress[%s]: %i => %i: msg=%s", debug_name_get(self), current, status, msg);
 
     self->current = current;
     self->status = status;

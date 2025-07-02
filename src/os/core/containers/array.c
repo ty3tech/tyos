@@ -13,12 +13,12 @@ static void *__array_iterator_next(iterator_t *itr) {
     if (itr->dir == ITERATOR_DIR_FORWARD) {
         if (i < self->count) {
             itr->state = (ptr_t)(i + 1);
-            item = &self->base.items[i];
+            item = container_get_item(&self->base, i);
         }
     } else if (itr->dir == ITERATOR_DIR_REVERSE) {
         if (i > 0) {
             itr->state = (ptr_t)(i - 1);
-            item = &self->base.items[i];
+            item = container_get_item(&self->base, i);
         }
     } else {
         error(CODE_INVALID_ARGS, "unsupported iterator direction %d", itr->dir);
@@ -72,7 +72,9 @@ code_t array_init(array_t *self, array_config_t *args) {
 
     container_config_t base_args = CONTAINER_CONFIG();
     base_args.mem = args->mem;
-    args->mem->ccpy(base_args.debug_name, args->debug_name, 0, sizeof(debug_name_t));
+#ifdef DEBUG
+    args->mem->ccpy(base_args.debug_name, debug_name_get(args), 0, sizeof(debug_name_t));
+#endif
     base_args.item_init = args->item_init;
     base_args.item_type = args->item_type;
     base_args.init_capacity = args->capacity;
@@ -105,14 +107,14 @@ len_t array_get_count(array_t *self) {
 
 void *array_get(array_t *self, len_t index) {
     if (index < self->count) {
-        return self->base.items[index].value;
+        return container_get_value(&self->base, index);
     }
     return NULL;
 }
 
 bool array_try_get(array_t *self, len_t index, void **out_value) {
     if (index < self->count) {
-        *out_value = self->base.items[index].value;
+        *out_value = container_get_value(&self->base, index);
         return true;
     }
     return CODE_INDEX_OUT_OF_RANGE;
@@ -120,7 +122,7 @@ bool array_try_get(array_t *self, len_t index, void **out_value) {
 
 code_t array_set(array_t *self, len_t index, void *value) {
     if (index < self->count) {
-        self->base.items[index].value = value;
+        container_set_value(&self->base, index, value);
         return CODE_SUCCESS;
     }
     return CODE_INDEX_OUT_OF_RANGE;
@@ -144,7 +146,7 @@ array_t *array_slice(array_t *self, len_t slices[]) {
 
 index_t array_index_of(array_t *self, void *value) {
     for (container_size_tr i = 0; i < self->count; i++) {
-        if (datatype_compare(self->item_type.datatype, self->base.items[i].value, value) == 0) {
+        if (datatype_compare(self->item_type.datatype, container_get_value(&self->base, i), value) == 0) {
             return i;
         }
     }
@@ -157,7 +159,7 @@ bool array_contains(array_t *self, void *value) {
 
 void array_foreach(array_t *self, void (*callback)(void *_value, index_t _index, void *_args), void *args) {
     for (container_size_tr i = 0; i < self->count; i++) {
-        callback(self->base.items[i].value, i, args);
+        callback(container_get_value(&self->base, i), i, args);
     }
 }
 

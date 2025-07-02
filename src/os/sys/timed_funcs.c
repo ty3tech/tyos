@@ -1,4 +1,5 @@
 #include "t3/sys/core.h"
+#include "t3/math.h"
 #include "t3/core/time.h"
 #include "t3/core/mem.h"
 #include "t3/core/log.h"

@@ -21,10 +21,16 @@ void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
         config = &CTRL_MGR_CONFIG();
     }
     
-    ctrl_mgr.ctrls = NULL;
-    ctrl_mgr.nctrls = 0;
     ctrl_mgr.update_interval = config->update_interval;
     __ctrl_logs = config->ctrl_logs;
+
+    arraylist_config_t list_cfg = {
+        debug_name_init("ctrl_mgr.ctrls"),
+        .init_capacity = config->control_count_hint,
+        .item_type.datatype = DATATYPE_OBJECT,
+        .item_type.size_hint = sizeof(ctrl_t*),
+    };
+    arraylist_init(&ctrl_mgr.ctrls, &list_cfg);
 
     // ctrl_mgr.nirq_reg = 0;
 #if OS_CAPS(IO_IRQ)
@@ -61,53 +67,59 @@ void ctrl_mgr_update() {
 
     __ctrl_mgr_last_update = ctrl_mgr.clock->ticks;
     
-    for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
+    for (uint8_t i = 0; i < ctrl_mgr.ctrls.count; i++) {
         // TODO: should we skip update for controls that use IRQ?
-        ctrl_update_mode_t update_mode = ctrl_get_update_mode(ctrl_mgr.ctrls[i]);
+        ctrl_t *ctrl = arraylist_get(&ctrl_mgr.ctrls, i);
+        if (ctrl == NULL) {
+            warn("ctrl_mgr_update: ctrl at index %d is NULL", i);
+            continue;
+        }
+        ctrl_update_mode_t update_mode = ctrl_get_update_mode(ctrl);
         if (update_mode == CTRL_UPDATE_MODE_NONE) {
             // no update handler set, skip
-            warn("ctrl_mgr_update: ctrl %s has no update handler set", ctrl_mgr.ctrls[i]->debug_name);
+            warn("ctrl_mgr_update: ctrl %s has no update handler set", ctrl->debug_name);
             continue;
         } else if (update_mode == CTRL_UPDATE_MODE_MGR) {
-            if (ctrl_mgr.ctrls[i]->update == NULL) {
-                error(CODE_NULL_REF, "ctrl_mgr_update: ctrl->update is NULL for ctrl %d", ctrl_mgr.ctrls[i]->id);
+            if (ctrl->update == NULL) {
+                error(CODE_NULL_REF, "ctrl_mgr_update: ctrl->update is NULL for ctrl %d", ctrl->id);
                 continue;
             }
-            ctrl_mgr.ctrls[i]->update(ctrl_mgr.ctrls[i]);
+            ctrl->update(ctrl);
         }
     }
 }
 
-void __ctrl_reg(ctrl_t *ctrl) {
+code_t __ctrl_reg(ctrl_t *ctrl) {
     if (ctrl->id == 0) {
         ctrl->id = idgen_next(&__ctrl_idgen);
     }
 
-    ctrl_mgr.ctrls = mem->realloc(ctrl_mgr.ctrls, sizeof(ctrl_t*) * (ctrl_mgr.nctrls + 1));
-
-    if (ctrl_mgr.ctrls != NULL) {
-        ctrl_mgr.ctrls[ctrl_mgr.nctrls] = ctrl;
-        ctrl_mgr.nctrls++;
-    }
+    return arraylist_add(&ctrl_mgr.ctrls, ctrl);
 }
 
 static bool __is_ctrl_registered(ctrl_t *ctrl) {
-    for (uint8_t i = 0; i < ctrl_mgr.nctrls; i++) {
-        if (ctrl_mgr.ctrls[i] == ctrl) {
+    for (uint8_t i = 0; i < ctrl_mgr.ctrls.count; i++) {
+        if (arraylist_get(&ctrl_mgr.ctrls, i) == ctrl) {
             return true;
         }
     }
     return false;
 }
 
-void __ctrl_unreg(ctrl_t *ctrl) {
+code_t __ctrl_unreg(ctrl_t *ctrl) {
     // TODO: need controls to be able to unregister themselves when no longer needed
     // the container for controls should probably be upgraded to an arratlist or something
+    validatec(ctrl != NULL, CODE_NULL_REF);
 
     if (ctrl->log != NULL) {
-        pool_try_return(__ctrl_logs, ctrl->log);
-        ctrl->log = NULL;
+        if (pool_try_return(__ctrl_logs, ctrl->log)) {
+            ctrl->log = NULL;
+        } else {
+            warn("ctrl_unreg: failed to return log %s to pool", ctrl->log->source_name);
+        }
     }
+
+    return arraylist_remove(&ctrl_mgr.ctrls, ctrl);
 }
 
 
