@@ -130,7 +130,7 @@ typedef struct __ctrl {
     event_t *update_trigger;
     bool use_irq;
     bool use_value_cache;
-    debug_name();
+    debug_name()
 #if OS_CAPS(CORE_LOG)
     component_log_t *log;
 #endif
@@ -141,7 +141,7 @@ typedef struct __ctrl_impl {
 } ctrl_impl_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     prop_t *prop;
     event_t *update_trigger;
     bool use_irq;
@@ -153,7 +153,7 @@ typedef struct {
 } ctrl_config_t;
 
 #define CTRL_CONFIG_DEFAULT \
-    .debug_name = {0}, \
+    debug_name_init_empty() \
     .prop = NULL, \
     .update_trigger = NULL, \
     .use_irq = CONTROLS_USE_IRQ_DEFAULT, \

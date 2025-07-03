@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_ARIAL
 
 font_family_t arial_fonts = {
-    .debug_name = "arial",
+    debug_name_init("arial")
     .id = FONT_FAMILY_ARIAL,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

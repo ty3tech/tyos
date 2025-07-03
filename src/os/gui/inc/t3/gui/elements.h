@@ -131,7 +131,7 @@ typedef enum {
 
 //======== GUI_ELEMENT ========//
 typedef struct __gui_element {
-    debug_name();
+    debug_name()
     id32_t id;
     gui_element_type_t element_type;
     gui_bounds_t bounds;

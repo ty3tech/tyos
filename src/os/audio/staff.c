@@ -266,7 +266,7 @@ code_t music_staff_note_init(music_staff_t *self, music_staff_note_t *staff_note
 static void __music_staff_init(void *args) {
 #if CFG_MUSIC_STAFF_EVENT_POOL_ENABLED
     pool_config_t pool_args = POOL_CONFIG(
-        debug_name_init("music_staff_event_pool"),
+        debug_name_init("music_staff_event_pool")
         .item_type = {.datatype = DATATYPE_OBJECT, .size_hint = sizeof(music_staff_event_t)},
         .init_capacity = 24,
         .item_init.prealloc = true,

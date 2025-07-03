@@ -3411,7 +3411,7 @@ static const struct mf_font_list_s mf_rlefont_droid_sans_96_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t droid_sans_96_font = { 
-    .debug_name = "droid_sans_96",
+    debug_name_init("droid_sans_96")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &droid_sans_fonts,
     .id = FONT_ID_DROID_SANS_96,

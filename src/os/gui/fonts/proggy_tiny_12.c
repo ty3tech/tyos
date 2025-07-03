@@ -263,7 +263,7 @@ static const struct mf_font_list_s mf_rlefont_proggy_tiny_12_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t proggy_tiny_12_font = { 
-    .debug_name = "proggy_tiny_12",
+    debug_name_init("proggy_tiny_12")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &proggy_tiny_fonts,
     .id = FONT_ID_PROGGY_TINY_12,

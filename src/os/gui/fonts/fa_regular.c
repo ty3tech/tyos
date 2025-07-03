@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_FA_REGULAR
 
 font_family_t fa_regular_fonts = {
-    .debug_name = "fa_regular",
+    debug_name_init("fa_regular")
     .id = FONT_FAMILY_FA_REGULAR,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

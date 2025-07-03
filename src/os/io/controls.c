@@ -25,7 +25,7 @@ void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     __ctrl_logs = config->ctrl_logs;
 
     arraylist_config_t list_cfg = {
-        debug_name_init("ctrl_mgr.ctrls"),
+        debug_name_init("ctrl_mgr.ctrls")
         .init_capacity = config->control_count_hint,
         .item_type.datatype = DATATYPE_OBJECT,
         .item_type.size_hint = sizeof(ctrl_t*),
@@ -77,7 +77,7 @@ void ctrl_mgr_update() {
         ctrl_update_mode_t update_mode = ctrl_get_update_mode(ctrl);
         if (update_mode == CTRL_UPDATE_MODE_NONE) {
             // no update handler set, skip
-            warn("ctrl_mgr_update: ctrl %s has no update handler set", ctrl->debug_name);
+            warn("ctrl_mgr_update: ctrl %s has no update handler set", debug_name_get(ctrl));
             continue;
         } else if (update_mode == CTRL_UPDATE_MODE_MGR) {
             if (ctrl->update == NULL) {
@@ -172,13 +172,15 @@ static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_up
     
     char *container_type_str = __ctrl_type_names[ctrl_type];
 
-    if (strnlen(config->debug_name, sizeof(config->debug_name)) > 0) {
+#if DEBUG
+    if (strnlen(debug_name_get(self), DEBUG_NAME_LEN) > 0) {
         debug_name_set(self, config->debug_name);
     } else {
         // generate a name based on the container type and id
         void *name_end = MEMCCPY(self->debug_name, container_type_str, 0, sizeof(self->debug_name));
         itoa(self->id, name_end - 1, 10);
     }
+#endif
 
 #if OS_CAPS(CORE_LOG)
     self->log = config->log;
@@ -192,9 +194,9 @@ static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_up
         config->log_config->tag = container_type_str;
 
         if (self->log != NULL) {
-            component_log_init(self->log, self, self->debug_name, config->log_config);
+            component_log_init(self->log, self, debug_name_get(self), config->log_config);
         } else {
-            self->log = component_log_create(self, self->debug_name, config->log_config);
+            self->log = component_log_create(self, debug_name_get(self), config->log_config);
         }
     }
 #endif
@@ -276,7 +278,7 @@ code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d cal
         } else {
             if (ctrl_mgr.irq_reg_list.count < ctrl_mgr.irq_reg_list.base.capacity) {
                 // ctrl_irq_reg items should be preallocated, so grab the next available item
-                reg = ctrl_mgr.irq_reg_list.base.items[ctrl_mgr.irq_reg_list.count].value;
+                reg = container_get_value(&ctrl_mgr.irq_reg_list.base, ctrl_mgr.irq_reg_list.count);
             } else {
                 // if we run out of preallocated items, we just allocate a new one and expand the list
                 // TODO: should we preallocate more items here or just alloc one by one at this point?

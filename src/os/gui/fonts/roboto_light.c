@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_ROBOTO_LIGHT
 
 font_family_t roboto_light_fonts = {
-    .debug_name = "roboto_light",
+    debug_name_init("roboto_light")
     .id = FONT_FAMILY_ROBOTO_LIGHT,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

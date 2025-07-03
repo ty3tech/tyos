@@ -2183,7 +2183,7 @@ static const struct mf_font_list_s mf_rlefont_arialbd_64_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t arialbd_64_font = { 
-    .debug_name = "arialbd_64",
+    debug_name_init("arialbd_64")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &arialbd_fonts,
     .id = FONT_ID_ARIALBD_64,

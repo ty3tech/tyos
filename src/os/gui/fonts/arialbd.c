@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_ARIALBD
 
 font_family_t arialbd_fonts = {
-    .debug_name = "arialbd",
+    debug_name_init("arialbd")
     .id = FONT_FAMILY_ARIALBD,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

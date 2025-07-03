@@ -350,7 +350,7 @@ static const struct mf_font_list_s mf_rlefont_roboto_bold_8_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t roboto_bold_8_font = { 
-    .debug_name = "roboto_bold_8",
+    debug_name_init("roboto_bold_8")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &roboto_bold_fonts,
     .id = FONT_ID_ROBOTO_BOLD_8,

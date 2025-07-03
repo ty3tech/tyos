@@ -1054,7 +1054,7 @@ static const struct mf_font_list_s mf_rlefont_arial_32_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t arial_32_font = { 
-    .debug_name = "arial_32",
+    debug_name_init("arial_32")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &arial_fonts,
     .id = FONT_ID_ARIAL_32,

@@ -1743,7 +1743,7 @@ static const struct mf_font_list_s mf_rlefont_karla_regular_64_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t karla_regular_64_font = { 
-    .debug_name = "karla_regular_64",
+    debug_name_init("karla_regular_64")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &karla_regular_fonts,
     .id = FONT_ID_KARLA_REGULAR_64,

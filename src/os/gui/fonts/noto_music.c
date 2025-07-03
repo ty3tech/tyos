@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_NOTO_MUSIC
 
 font_family_t noto_music_fonts = {
-    .debug_name = "noto_music",
+    debug_name_init("noto_music")
     .id = FONT_FAMILY_NOTO_MUSIC,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

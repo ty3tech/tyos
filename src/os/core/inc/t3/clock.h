@@ -19,7 +19,7 @@ typedef enum {
 } clk_state_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     inst_num_t inst_num;
     clk_type_t type;
     clk_state_t state;

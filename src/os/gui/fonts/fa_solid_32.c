@@ -562,7 +562,7 @@ static const struct mf_font_list_s mf_rlefont_fa_solid_32_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t fa_solid_32_font = { 
-    .debug_name = "fa_solid_32",
+    debug_name_init("fa_solid_32")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &fa_solid_fonts,
     .id = FONT_ID_FA_SOLID_32,

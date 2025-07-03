@@ -384,7 +384,7 @@ static const struct mf_font_list_s mf_rlefont_cousine_regular_8_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t cousine_regular_8_font = { 
-    .debug_name = "cousine_regular_8",
+    debug_name_init("cousine_regular_8")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &cousine_regular_fonts,
     .id = FONT_ID_COUSINE_REGULAR_8,

@@ -318,7 +318,7 @@ static const struct mf_font_list_s mf_rlefont_font_awesome_12_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t font_awesome_12_font = { 
-    .debug_name = "font_awesome_12",
+    debug_name_init("font_awesome_12")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &font_awesome_fonts,
     .id = FONT_ID_FONT_AWESOME_12,

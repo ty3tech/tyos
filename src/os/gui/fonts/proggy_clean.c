@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_PROGGY_CLEAN
 
 font_family_t proggy_clean_fonts = {
-    .debug_name = "proggy_clean",
+    debug_name_init("proggy_clean")
     .id = FONT_FAMILY_PROGGY_CLEAN,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

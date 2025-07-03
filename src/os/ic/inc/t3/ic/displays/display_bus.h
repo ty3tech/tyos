@@ -171,7 +171,7 @@ typedef enum {
 // TODO: instead of bus_interface, driver should have supported_interfaces
 // and the selected interface lives on the display_bus
 typedef struct {
-    debug_name();
+    debug_name()
     display_dim_t width;
     display_dim_t height;
     display_bus_seq_t init_seq;

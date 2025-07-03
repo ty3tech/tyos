@@ -622,7 +622,7 @@ static const struct mf_font_list_s mf_rlefont_roboto_light_20_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t roboto_light_20_font = { 
-    .debug_name = "roboto_light_20",
+    debug_name_init("roboto_light_20")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &roboto_light_fonts,
     .id = FONT_ID_ROBOTO_LIGHT_20,

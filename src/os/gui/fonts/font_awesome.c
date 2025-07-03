@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_FONT_AWESOME
 
 font_family_t font_awesome_fonts = {
-    .debug_name = "font_awesome",
+    debug_name_init("font_awesome")
     .id = FONT_FAMILY_FONT_AWESOME,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_UTF8,

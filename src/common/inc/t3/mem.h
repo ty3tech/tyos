@@ -5,9 +5,9 @@
 
 
 // TODO: need to move these to a config
-#define TRACK_ALLOCS 1
+#define TRACK_ALLOCS 0
 #define MEM_TRACK_CPU_CORE (HAL_CAPS(MULTICORE) && TRACK_ALLOCS && 0)
-#define TRACK_LARGEST_ALLOC 1
+#define TRACK_LARGEST_ALLOC 0
 #define MEMLOG_VERBOSE 0
 #define VALIDATE_MEM_BOUNDS 0
 #define PANIC_ON_MEM_ERRORS 1

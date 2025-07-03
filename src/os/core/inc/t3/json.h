@@ -123,7 +123,7 @@ typedef struct {
 #define JSON_CFG_DEF() (json_cfg_t){ .root_node_type = JSON_OBJECT, .root_node_value = NULL, .mem = NULL, .text_store = NULL }
 
 typedef struct __json {
-	debug_name();
+	debug_name()
 	json_node_t root;
 	str_builder_t *sb;
 	const allocator_t *mem;

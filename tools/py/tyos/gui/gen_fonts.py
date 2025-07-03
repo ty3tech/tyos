@@ -620,7 +620,7 @@ f"""
 #if RESX_FONT_FAMILY_{font_family.family.upper()}
 
 font_family_t {font_family.family}_fonts = {{
-    .debug_name = "{font_family.family}",
+    debug_name_init("{font_family.family}")
     .id = FONT_FAMILY_{font_family.family.upper()},
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = {font_family.encoding.value},
@@ -671,7 +671,7 @@ f"""
 #include "t3/gui/fonts/font_list.h"
 
 font_t {font.font_name}_font = {{ 
-    .debug_name = "{font.font_name}",
+    debug_name_init("{font.font_name}")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &{font.font_family}_fonts,
     .id = FONT_ID_{font.font_name.upper()},

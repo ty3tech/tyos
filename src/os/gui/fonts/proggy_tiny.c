@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_PROGGY_TINY
 
 font_family_t proggy_tiny_fonts = {
-    .debug_name = "proggy_tiny",
+    debug_name_init("proggy_tiny")
     .id = FONT_FAMILY_PROGGY_TINY,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

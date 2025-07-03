@@ -1010,7 +1010,7 @@ static const struct mf_font_list_s mf_rlefont_roboto_light_32_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t roboto_light_32_font = { 
-    .debug_name = "roboto_light_32",
+    debug_name_init("roboto_light_32")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &roboto_light_fonts,
     .id = FONT_ID_ROBOTO_LIGHT_32,

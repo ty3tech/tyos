@@ -23,7 +23,7 @@ typedef enum {
 }  progress_end_marker_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     int step_size;
     int max;
     int current;

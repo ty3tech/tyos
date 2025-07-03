@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_KARLA_REGULAR
 
 font_family_t karla_regular_fonts = {
-    .debug_name = "karla_regular",
+    debug_name_init("karla_regular")
     .id = FONT_FAMILY_KARLA_REGULAR,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

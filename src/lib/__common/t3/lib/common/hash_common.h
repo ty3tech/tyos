@@ -33,7 +33,7 @@ extern hashtable_key_comparer_t hash_key_default_compare;
 // TODO: should type and size be necessary? size is only used for integer keys now,
 // can we use a union and assume 32bit if integer is set? or if size is set assume integer?
 typedef struct __hashtable_config {
-    debug_name();
+    debug_name()
     hashtable_key_type_t key_type;
     hashtable_key_strategy_t key_strategy;
     len_t key_size;

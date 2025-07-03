@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_RALEWAY_BOLD
 
 font_family_t raleway_bold_fonts = {
-    .debug_name = "raleway_bold",
+    debug_name_init("raleway_bold")
     .id = FONT_FAMILY_RALEWAY_BOLD,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

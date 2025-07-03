@@ -42,7 +42,7 @@ typedef enum {
 } module_requirement_type_t;
 
 typedef struct __module_requirement {
-    debug_name();
+    debug_name()
     id32_t req_id;
     module_requirement_type_t req_type;
     inst_num_t req_count;
@@ -73,7 +73,7 @@ typedef struct __module_reg {
 
 
 typedef struct __module {
-    debug_name();
+    debug_name()
     mod_id_t id;
     void *impl;
     struct __sys *sys;

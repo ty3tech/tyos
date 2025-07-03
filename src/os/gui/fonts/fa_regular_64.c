@@ -8038,7 +8038,7 @@ static const struct mf_font_list_s mf_rlefont_fa_regular_64_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t fa_regular_64_font = { 
-    .debug_name = "fa_regular_64",
+    debug_name_init("fa_regular_64")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &fa_regular_fonts,
     .id = FONT_ID_FA_REGULAR_64,

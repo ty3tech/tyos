@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_COUSINE_REGULAR
 
 font_family_t cousine_regular_fonts = {
-    .debug_name = "cousine_regular",
+    debug_name_init("cousine_regular")
     .id = FONT_FAMILY_COUSINE_REGULAR,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

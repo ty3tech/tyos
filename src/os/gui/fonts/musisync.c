@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_MUSISYNC
 
 font_family_t musisync_fonts = {
-    .debug_name = "musisync",
+    debug_name_init("musisync")
     .id = FONT_FAMILY_MUSISYNC,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

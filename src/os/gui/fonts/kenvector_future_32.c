@@ -358,7 +358,7 @@ static const struct mf_font_list_s mf_rlefont_kenvector_future_32_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t kenvector_future_32_font = { 
-    .debug_name = "kenvector_future_32",
+    debug_name_init("kenvector_future_32")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &kenvector_future_fonts,
     .id = FONT_ID_KENVECTOR_FUTURE_32,

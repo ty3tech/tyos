@@ -48,7 +48,7 @@ typedef enum {
 } font_style_t;
 
 typedef const struct __font_family {
-    debug_name();
+    debug_name()
     font_type_t font_type;
     font_family_id_t id;
     font_family_caps_t can_scale;
@@ -70,7 +70,7 @@ typedef const struct __font_family {
 } font_family_t;
 
 typedef const struct __font {
-    debug_name();
+    debug_name()
     font_type_t font_type;
     font_family_t *font_family;
     font_id_t id;

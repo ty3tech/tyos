@@ -68,7 +68,7 @@ uint8_t *cr_context_uint8(cr_t *cr, void *key, uint8_t init_value);
 ======== EXAMPLE:
 
 typedef struct {
-    debug_name();
+    debug_name()
     len_t passed;
     len_t failed;
     len_t total;

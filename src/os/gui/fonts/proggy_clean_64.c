@@ -298,7 +298,7 @@ static const struct mf_font_list_s mf_rlefont_proggy_clean_64_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t proggy_clean_64_font = { 
-    .debug_name = "proggy_clean_64",
+    debug_name_init("proggy_clean_64")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &proggy_clean_fonts,
     .id = FONT_ID_PROGGY_CLEAN_64,

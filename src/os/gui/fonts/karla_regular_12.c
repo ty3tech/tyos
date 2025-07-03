@@ -406,7 +406,7 @@ static const struct mf_font_list_s mf_rlefont_karla_regular_12_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t karla_regular_12_font = { 
-    .debug_name = "karla_regular_12",
+    debug_name_init("karla_regular_12")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &karla_regular_fonts,
     .id = FONT_ID_KARLA_REGULAR_12,

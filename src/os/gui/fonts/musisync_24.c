@@ -757,7 +757,7 @@ static const struct mf_font_list_s mf_rlefont_musisync_24_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t musisync_24_font = { 
-    .debug_name = "musisync_24",
+    debug_name_init("musisync_24")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &musisync_fonts,
     .id = FONT_ID_MUSISYNC_24,

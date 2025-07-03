@@ -131,7 +131,7 @@ font_size_t font_get_fixed_size(font_t *font) {
             }
         }
         
-        error(CODE_INVALID_ARGS, "font_get_fixed_size: font %s not found in font family", font->debug_name);
+        error(CODE_INVALID_ARGS, "font_get_fixed_size: font %s not found in font family", debug_name_get(font));
     } else {
         error(CODE_INVALID_ARGS, "font_get_fixed_size: font family is not fixed size");
     }

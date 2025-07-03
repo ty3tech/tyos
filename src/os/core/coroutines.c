@@ -31,7 +31,7 @@ void cr_init(cr_t *cr) {
 // ideally the caller would check for NULL before calling this function and handle that scenario accordingly
 bool cr_is_finished(cr_t *cr) {
     if (cr == NULL) {
-        return false;
+        return true;
     }
     return cr->result != CODE_IN_PROGRESS;
 }

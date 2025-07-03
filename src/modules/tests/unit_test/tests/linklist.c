@@ -15,7 +15,7 @@ typedef enum {
 } linklist_test_action_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     int id;
     int int1;
     int int2;

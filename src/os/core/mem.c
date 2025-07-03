@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 16344;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 145964;
+volatile static const size_t __STATIC_MEM_ALLOCD = 188296;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 1442472;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -31,11 +31,12 @@ static alloc_stats_t __os_stats;
 static alloc_stats_t __std_stats;
 // static const alloc_stats_t *__stats();
 
+#if TRACK_ALLOCS
 // TODO: is it necessary to store these in a hash? 
 // or can we simply look for the mem_alloc based of the ptr
 // and know whether it's valid or not? i.e. if the mem_alloc has the ptr it's valid
 static hashtable_t __allocs = {0};
-
+#endif
 
 static len_t __alloc_stats_available(alloc_stats_t *stats);
 static void __alloc_stats_add(alloc_stats_t *stats, size_t allocd, size_t freed);
@@ -95,6 +96,7 @@ void __print_allocs_summary(const allocator_t *allocator) {
 #endif
 }
 
+#if TRACK_ALLOCS
 static void __print_tracked_allocs() {
 #if OS_CAPS(CORE_LOG)
     len_t key_count = hashtable_get_count(&__allocs);
@@ -132,6 +134,7 @@ static void __print_tracked_allocs() {
     }
 #endif
 }
+#endif
 
 static void __mem_error(code_t code, char *msg, ...) {
 #if DEBUG
@@ -196,6 +199,7 @@ static void *__std_alloc0(size_t size) {
     return result;
 }
 
+#if TRACK_ALLOCS
 static void __track_alloc(const allocator_t *allocator, mem_alloc_t *alloc, size_t size) {
     if (!MEM_INITIALIZED) {
         __mem_error(CODE_UNINITIALIZED, "!! memory not initialized");
@@ -244,6 +248,7 @@ static void __track_alloc(const allocator_t *allocator, mem_alloc_t *alloc, size
         __mem_error(CODE_ALLOC_FAIL, "failed to insert allocation %p into hashtable", alloc);
     }
 }
+#endif
 
 usr_ptr_t __os_malloc(size_t size) {
     if (size == 0) { 
@@ -351,6 +356,7 @@ alloc_comparison_t *mem_compare_allocs(array_t *prev_allocs) {
 
 
 //======== FREE ========//
+#if TRACK_ALLOCS
 static bool __free_alloc(const allocator_t *allocator, usr_ptr_t usr_ptr, bool force) {
     mem_alloc_t *alloc = ALLOC_PTR(usr_ptr);
     void *key = ALLOC_PTR_KEY(alloc);
@@ -454,6 +460,7 @@ static bool __free_alloc(const allocator_t *allocator, usr_ptr_t usr_ptr, bool f
     }
     return true;
 }
+#endif
 
 static bool __os_try_free(usr_ptr_t usr_ptr) {
     if (usr_ptr != NULL) {
@@ -461,7 +468,7 @@ static bool __os_try_free(usr_ptr_t usr_ptr) {
         // TODO: log warning or something here?
         return __free_alloc(&alloc_os, usr_ptr, false);
 #else
-        free(obj);
+        free(usr_ptr);
         return true;
 #endif
     }
@@ -532,6 +539,7 @@ static bool __std_try_realloc(void *ptr, size_t size, bool zero_new_mem, ptr_t *
     }
 }
 
+#if TRACK_ALLOCS
 static void __replace_alloc(const allocator_t *allocator, mem_alloc_t *old_alloc, mem_alloc_t *new_alloc, size_t new_size, bool zero_new_mem) {
     // find new alloc whether it's the same or a new addr
     // mem_alloc_t *alloc = new_alloc;
@@ -659,6 +667,7 @@ static void __replace_alloc(const allocator_t *allocator, mem_alloc_t *old_alloc
         __mem_error(CODE_KEY_NOT_FOUND, "!! failed to find allocation for key %p", old_alloc);            
     }
 }
+#endif
 
 static mem_alloc_t *__realloc(usr_ptr_t usr_ptr, size_t new_size, bool zero_new_mem, bool free_old_alloc) {
     if (usr_ptr == NULL) {
@@ -709,7 +718,7 @@ static mem_alloc_t *__realloc(usr_ptr_t usr_ptr, size_t new_size, bool zero_new_
             void *result = alloc_os.cpy(new_usr_ptr, usr_ptr, old_alloc->size);
             if (result != new_usr_ptr) {
                 __mem_error(CODE_ALLOC_FAIL, "__realloc: failed to copy memory from %p to %p", usr_ptr, new_usr_ptr);
-                __free_alloc(&alloc_os, new_usr_ptr, true);
+                __os_free(new_usr_ptr);
                 return NULL;
             }
         }
@@ -732,7 +741,7 @@ static mem_alloc_t *__realloc(usr_ptr_t usr_ptr, size_t new_size, bool zero_new_
             // with the new alloc data inside __replace_alloc. so if free_old_alloc is true, we will
             // only free the memory, but not remove the alloc from the hashtable yet.
             // alloc_std.free(old_alloc);
-            if (!__free_alloc(&alloc_os, usr_ptr, true)) {
+            if (!__os_try_free(usr_ptr)) {
                 // if we failed to free the old alloc, we should still return the new alloc
                 __mem_error(CODE_FREE_FAIL, "__realloc: failed to free old allocation %p", old_alloc);
             }
@@ -1300,9 +1309,11 @@ static void __init_mem(void *args) {
         return;
     }
 
+#if TRACK_ALLOCS
     if (hashtable_is_initialized(&__allocs)) {
         fatal(CODE_INVALID_STATE, "allocators already initialized");
     }
+#endif
 
     // log_config_t log_config = LOG_CONFIG();
     // log_config.threshold = LOG_VERBOSE;
@@ -1318,9 +1329,13 @@ static void __init_mem(void *args) {
     config.lock.scope = LOCK_SCOPE_GLOBAL;
     config.lock.type = LOCK_TYPE_MUTEX;
 #endif
+
+#if TRACK_ALLOCS
     hashtable_init(&__allocs, &config);
+#endif
     // debug("mem initialized, using default allocator: alloc_os");
-    mem_set_def_allocator(&alloc_os);
+    // mem_set_def_allocator(&alloc_os);
+    mem_set_def_allocator(&alloc_std);
     __alloc_stats_init(__unlock_stats(&alloc_os));
     __alloc_stats_init(__unlock_stats(&alloc_std));
 

@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_ARIBLK
 
 font_family_t ariblk_fonts = {
-    .debug_name = "ariblk",
+    debug_name_init("ariblk")
     .id = FONT_FAMILY_ARIBLK,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

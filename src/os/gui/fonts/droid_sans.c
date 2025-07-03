@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_DROID_SANS
 
 font_family_t droid_sans_fonts = {
-    .debug_name = "droid_sans",
+    debug_name_init("droid_sans")
     .id = FONT_FAMILY_DROID_SANS,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

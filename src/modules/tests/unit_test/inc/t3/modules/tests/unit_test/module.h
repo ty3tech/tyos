@@ -24,7 +24,7 @@
 
 
 typedef struct {
-    debug_name();
+    debug_name()
     len_t passed;
     len_t failed;
     len_t total;

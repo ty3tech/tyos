@@ -311,7 +311,7 @@ typedef struct {
 // TODO: implement more of the writer/reader functions on the cli_t, and make them
 // instance methods on the reader/writer structs to allow different implementations
 typedef struct __cli {
-    debug_name();
+    debug_name()
     cli_reader_t *reader;
     cli_writer_t *writer;
     icli_log_writer_t log_writer;

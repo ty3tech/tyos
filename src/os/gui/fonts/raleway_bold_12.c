@@ -463,7 +463,7 @@ static const struct mf_font_list_s mf_rlefont_raleway_bold_12_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t raleway_bold_12_font = { 
-    .debug_name = "raleway_bold_12",
+    debug_name_init("raleway_bold_12")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &raleway_bold_fonts,
     .id = FONT_ID_RALEWAY_BOLD_12,

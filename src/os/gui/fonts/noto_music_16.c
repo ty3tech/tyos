@@ -532,7 +532,7 @@ static const struct mf_font_list_s mf_rlefont_noto_music_16_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t noto_music_16_font = { 
-    .debug_name = "noto_music_16",
+    debug_name_init("noto_music_16")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &noto_music_fonts,
     .id = FONT_ID_NOTO_MUSIC_16,

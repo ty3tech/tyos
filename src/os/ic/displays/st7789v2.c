@@ -375,7 +375,7 @@ void st7789v2_dispose(st7789v2_t *self) {
 #endif
 
 display_driver_t display_driver_st7789v2 = (display_driver_t){
-    debug_name_init("st7789v2_driver"),
+    debug_name_init("st7789v2_driver")
     .width = ST7789v2_DRIVER_WIDTH,
     .height = ST7789v2_DRIVER_HEIGHT,
     .supported_interfaces = {

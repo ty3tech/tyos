@@ -30,7 +30,7 @@ typedef enum {
 // represents a single spi device on a bus, which may be a master or slave
 // how the device communicates with the bus is determined by the mode
 typedef struct __spi_device {
-    debug_name_ref();
+    debug_name_ref()
     spi_mode_t mode;
     union {
         spi_master_t *master;
@@ -39,14 +39,14 @@ typedef struct __spi_device {
 } spi_device_t;
 
 typedef struct __spi_master {
-    debug_name();
+    debug_name()
     spi_bus_t *bus;
     spi_device_t *device;
 } spi_master_t;
 
 // represents a single device on an spi bus, which may have it's own chip select pin and other configuration
 typedef struct __spi_slave {
-    debug_name();
+    debug_name()
     serial_config_t config;
     spi_bus_t *bus;
     io_pin_t *cs;
@@ -61,7 +61,7 @@ typedef struct {
 
 
 typedef struct __spi_bus {
-    debug_name();
+    debug_name()
     // serial_config_t config;
     spi_device_t local_device;
     inst_num_t inst_num;

@@ -246,7 +246,7 @@ bool nk_push_font(struct nk_context *ctx, font_t *font) {
         // }
     } else {
         pool_return(&__user_font_pool, nk_font);
-        error(CODE_ERROR, "nk_push_font: failed to push font: %s", font->debug_name);
+        error(CODE_ERROR, "nk_push_font: failed to push font: %s", debug_name_get(font));
         return false;
     }
 }
@@ -265,7 +265,7 @@ bool nk_pop_font(struct nk_context *ctx) {
         // }
     } else {
         pool_return(&__user_font_pool, nk_font);
-        error(CODE_ERROR, "nk_pop_font: failed to pop font: %s", font->debug_name);
+        error(CODE_ERROR, "nk_pop_font: failed to pop font: %s", debug_name_get(font));
         return false;
     }
 }

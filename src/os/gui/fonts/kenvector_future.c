@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_KENVECTOR_FUTURE
 
 font_family_t kenvector_future_fonts = {
-    .debug_name = "kenvector_future",
+    debug_name_init("kenvector_future")
     .id = FONT_FAMILY_KENVECTOR_FUTURE,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

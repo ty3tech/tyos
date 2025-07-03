@@ -798,7 +798,7 @@ static const struct mf_font_list_s mf_rlefont_roboto_regular_24_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t roboto_regular_24_font = { 
-    .debug_name = "roboto_regular_24",
+    debug_name_init("roboto_regular_24")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &roboto_regular_fonts,
     .id = FONT_ID_ROBOTO_REGULAR_24,

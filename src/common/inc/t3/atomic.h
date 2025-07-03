@@ -40,7 +40,7 @@ typedef enum {
 } lock_scope_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     ticks_t start;
     id32_t id;
     atomic_op_flags_t flags;

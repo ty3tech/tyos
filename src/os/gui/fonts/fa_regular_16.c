@@ -2201,7 +2201,7 @@ static const struct mf_font_list_s mf_rlefont_fa_regular_16_listentry = {
 #include "t3/gui/fonts/font_list.h"
 
 font_t fa_regular_16_font = { 
-    .debug_name = "fa_regular_16",
+    debug_name_init("fa_regular_16")
     .font_type = FONT_TYPE_MCUFONT,
     .font_family = &fa_regular_fonts,
     .id = FONT_ID_FA_REGULAR_16,

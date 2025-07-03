@@ -7,7 +7,7 @@
 #if RESX_FONT_FAMILY_FA_SOLID
 
 font_family_t fa_solid_fonts = {
-    .debug_name = "fa_solid",
+    debug_name_init("fa_solid")
     .id = FONT_FAMILY_FA_SOLID,
     .font_type = FONT_TYPE_MCUFONT,
     .encoding = TEXT_ENCODING_ASCII,

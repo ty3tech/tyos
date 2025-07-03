@@ -35,7 +35,7 @@ typedef struct {
 } i2c_config_t;
 
 typedef struct {
-    debug_name();
+    debug_name()
     struct __i2c *i2c;
     i2c_addr_t addr;
     i2c_mode_t mode;

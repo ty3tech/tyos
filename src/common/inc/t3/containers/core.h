@@ -175,7 +175,7 @@ typedef struct __container_item_block {
 
 // TODO: lowest level container that can be reused and expanded in other container types?
 typedef struct __container {
-    debug_name();
+    debug_name()
     id16_t id;
     container_flags_tr flags;
     container_size_tr capacity;
@@ -277,7 +277,7 @@ extern len_t iterator_remaining(iterator_t *self);
 
 #define typed_container_def(_name, _type) \
 typedef struct __##_name##_container { \
-    debug_name(); \
+    debug_name() \
     container_flags_tr flags; \
     container_size_tr capacity; \
     struct __##_name##_container_item *items; \
