@@ -20,7 +20,7 @@
 #define NOTE_COUNT (MIDI_MAX - MIDI_MIN)
 #define SCALE_MODAL_COUNT 7
 #define SCALE_STD_COUNT 4
-#define NOTE_TYPE_COUNT 7
+#define NOTE_TYPE_COUNT 8
 
 
 typedef enum {

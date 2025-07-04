@@ -92,7 +92,7 @@ static code_t __music_generator_init(music_generator_t *self, audio_player_t *pl
     self->base.get_channel = &__music_generator_get_channel;
     self->base.update = NULL;
     self->staff = config->staff;
-    
+
     if (self->staff == NULL) {
         self->staff = (music_staff_t*)MALLOC(sizeof(music_staff_t));
         if (self->staff == NULL) {
@@ -109,6 +109,16 @@ static code_t __music_generator_init(music_generator_t *self, audio_player_t *pl
     self->channels = (music_generator_channel_t*)MALLOC(sizeof(music_generator_channel_t) * self->config.channel_count);
     self->scale = NULL;
 
+    if (config->log != NULL) {
+        self->log = config->log;
+    } else if (config->log_config != NULL) {
+        self->log = MALLOC0(sizeof(component_log_t));
+    }
+
+    if (self->log != NULL) {
+        component_log_init(self->log, self, "music_generator", config->log_config);
+    }
+    
 #if OS_CAPS(CORE_EVENTS)
     event_manager_init(&self->events, &EVENT_MANAGER_CONFIG(.event_id_type = HASHTABLE_KEY_PTR));
 
@@ -253,6 +263,9 @@ static music_staff_note_t *__song_generator_add_note(music_generator_t *self, au
     //     staff_note->note_rhythm.duration, 
     //     note_rhythm_is_tuplet(&staff_note->note_rhythm), 
     //     note_rhythm_is_dotted(&staff_note->note_rhythm, 1));
+    sound_change_note(channel->sound, staff_note->note);
+    channel->sound->start = staff_note->pos.ticks;
+    channel->sound->note.start = staff_note->pos.ticks;
     channel->sound->end = staff_note->pos.ticks + note_duration;
     channel->sound->note.end = channel->sound->end;
 
@@ -268,7 +281,13 @@ static music_staff_note_t *__song_generator_add_note(music_generator_t *self, au
     note_event->staff_event_type = MUSIC_STAFF_EVENT_NOTE;
     note_event->base.impl = note_event;
     note_event->base.event_pos = staff_note->pos;
+    note_event->base.duration.type = RHYTHMIC_MEASUREMENT_TYPE_TICKS;
+    note_event->base.duration.ticks = note_duration;
     rhythmic_timeline_add_event(self->staff->timeline.base, &note_event->base);
+
+    component_info(self->log, "__song_generator_add_note: added note [%s/%d] to channel %i at ticks pos %lu, duration %i",
+        staff_note->note == MUSIC_NOTE_REST ? "rest" : staff_note->note->name, staff_note->note_rhythm.duration,
+        channel->ch_num, staff_note->pos.ticks, staff_note->note_rhythm.duration);
     
     return staff_note;
 }
@@ -288,11 +307,11 @@ static void __song_generator_add_notes(music_generator_t *self, audio_player_t *
 
     uint16_t attempts = 0;
     while (channel->duration < end_ticks && attempts < 1000) {
-        
+        // TODO: is this automatic rest insertion really needed?
         // if the last note is not a rest, add a rest before the new note
-        if (last_note != NULL && last_note->note != MUSIC_NOTE_REST) {
-            start_pos.ticks += rhythm_get_note_duration(&player->rhythm, NOTE_DURATION_QUARTER, NULL, 0);
-        }
+        // if (last_note != NULL && last_note->note != MUSIC_NOTE_REST) {
+        //     start_pos.ticks += rhythm_get_note_duration(&player->rhythm, NOTE_DURATION_QUARTER, NULL, 0);
+        // }
 
         music_staff_note_t *staff_note = __song_generator_add_note(self, player, channel, start_pos);
         if (staff_note == NULL) {
@@ -300,7 +319,8 @@ static void __song_generator_add_notes(music_generator_t *self, audio_player_t *
             return;
         }
 
-        start_pos.ticks = channel->duration;
+        rhythmic_pos_set_ticks(&start_pos, self->staff->timeline.base->rhythm, channel->duration);
+        last_note = staff_note;
         attempts++;
     }
 }
@@ -385,6 +405,9 @@ static void __song_generator_update(playback_source_t *src, audio_player_t *play
     ticks_t duration = music_generator_get_duration(self);
 
     if (duration < player->timeline.clock->ticks || (duration - player->timeline.clock->ticks) < 10000) {
+        component_info(self->log, "__song_generator_update: duration %lu is less than player clock ticks %lu, adding new notes",
+            duration, player->timeline.clock->ticks);
+
         for (uint8_t i = 0; i < self->config.channel_count; i++) {
             music_generator_channel_t *channel = &self->channels[i];
             __song_generator_add_notes(self, player, channel, 

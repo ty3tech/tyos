@@ -28,10 +28,10 @@ static void __rhythmic_pos_beats_from_ticks(rhythmic_pos_t *pos, rhythm_t *rhyth
         error(CODE_NULL_REF, "rhythmic_pos_calc_ticks: pos or rhythm is NULL");
         return;
     }
-
+    
     divmodu32_result_t divmod = divmodu32(pos->ticks, rhythm_get_bar_duration(rhythm));
     pos->bar = divmod.quotient;
-    pos->beat = divmod.remainder;
+    pos->beat = divmod.remainder / rhythm->beat_duration;
 }
 
 static void __rhythmic_pos_frame_from_beats(rhythmic_pos_t *pos, rhythm_t *rhythm) {
@@ -40,6 +40,8 @@ static void __rhythmic_pos_frame_from_beats(rhythmic_pos_t *pos, rhythm_t *rhyth
         return;
     }
 
+    // TODO: this doesn't look like it was finished or tested properly...
+    // we aren't even using the divmod result here, so it seems like a bug
     divmodu32_result_t divmod = divmodu32((pos->bar * rhythm->meter.bottom * rhythm->beat_precision) + pos->beat, rhythm->timecode_precision);
     pos->frame = pos->beat * rhythm->timecode_precision;
 }
@@ -184,13 +186,15 @@ static void __rhythm_calc_durations(rhythm_t *self) {
     // self->bar_duration = self->note_duration * self->meter.top;
 }
 
-rhythm_t *rhythm_create(uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision) {
+rhythm_t *rhythm_create(uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, 
+    beat_precision_t beat_precision, timecode_precision_t timecode_precision) {
     rhythm_t *self = mem->alloc(sizeof(rhythm_t));
-    return rhythm_init(self, tempo, meter_top, meter_bottom, timecode_precision);
+    return rhythm_init(self, tempo, meter_top, meter_bottom, beat_precision, timecode_precision);
 }
 
-rhythm_t *rhythm_init(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision) {
-    rhythm_change(self, tempo, meter_top, meter_bottom, timecode_precision);
+rhythm_t *rhythm_init(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, 
+    beat_precision_t beat_precision, timecode_precision_t timecode_precision) {
+    rhythm_change(self, tempo, meter_top, meter_bottom, beat_precision, timecode_precision);
     return self;
 }
 
@@ -210,7 +214,7 @@ ticks_t rhythm_get_beat_duration(rhythm_t *self, beat_t beat) {
 ticks_t rhythm_get_note_duration(rhythm_t *self, beat_t note_len, tuplet_t *tuplet, uint8_t dot_count) {
     ticks_t len = rhythm_get_beat_duration(self, note_len);
 
-    if (tuplet != NULL) {
+    if (tuplet != NULL && !TUPLET_IS_NONE(tuplet)) {
         // triplet notes are 2/3 of the duration
         len = (len * tuplet->rational) / tuplet->irrational;
     }
@@ -248,11 +252,13 @@ void rhythm_change_meter(rhythm_t *self, uint8_t meter_top, uint8_t meter_bottom
     __rhythm_calc_durations(self);
 }
 
-void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, beat_precision_t precision) {
+void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, 
+    beat_precision_t precision, timecode_precision_t timecode_precision) {
     self->tempo = tempo;
     self->meter.top = meter_top;
     self->meter.bottom = meter_bottom;
     self->beat_precision = precision;
+    self->timecode_precision = timecode_precision;
     __rhythm_calc_durations(self);
 }
 
@@ -267,6 +273,7 @@ void rhythm_random(rhythm_t *self) {
         __meter_tops[rand_len(0, sizeof(__meter_tops))],
         __meter_bottoms[rand_len(0, sizeof(__meter_bottoms))],
         rand_rangeu16(__tempo_range[0], __tempo_range[1]),
+        self->timecode_precision,
         self->beat_precision
     );
 }
@@ -445,7 +452,7 @@ code_t rhythmic_timeline_init(rhythmic_timeline_t *self, rhythm_t *rhythm, stopw
 
     if (self->rhythm == NULL) {
         warn("rhythmic_timeline_init: rhythm is NULL, allocating default rhythm");
-        self->rhythm = rhythm_create(120, 4, 4, TIMECODE_PRECISION_DEFAULT); // default to 120 BPM, 4/4 time
+        self->rhythm = rhythm_create(120, 4, 4, BEAT_PRECISION_DEFAULT, TIMECODE_PRECISION_DEFAULT); // default to 120 BPM, 4/4 time
         if (self->rhythm == NULL) {
             return error(CODE_ALLOC_FAIL, "Failed to create default rhythm");
         }
@@ -462,14 +469,24 @@ code_t rhythmic_timeline_init(rhythmic_timeline_t *self, rhythm_t *rhythm, stopw
         self->clock->owner = self; // set owner to self for easier management
     }
 
+    if (self->clock->owner == NULL) {
+        // take ownership of the clock if it is not already owned
+        self->clock->owner = self;
+    } else if (self->clock->owner != self) {
+        error(CODE_ACCESS_DENIED, "rhythmic_timeline_init: clock already has an owner (%p), not taking ownership. this means the clock must be updated externally to the timeline.", self->clock->owner);
+    }
+
     sortlist_config_t sort_args = SORTLIST_CONFIG(
         debug_name_init("rhythmic_timeline_events")
         .item_type = {.datatype = DATATYPE_OBJECT, .size_hint = sizeof(rhythmic_event_t *)},
         .auto_expand = true,
-        .auto_sort = true, // TODO: configurable?
+        .auto_sort = false, // TODO: configurable?
         .allow_duplicates = true,
         .compare = __rhythmic_event_compare,
         .init_capacity = 32,
+        .log_config = &LOG_CONFIG(
+            .tag = "rhythmic_timeline_events"
+        )
     );
 
     return sortlist_init(&self->events, &sort_args);
@@ -648,7 +665,8 @@ code_t rhythmic_timeline_update(rhythmic_timeline_t *self) {
         .ticks = self->clock->ticks
     });
 
-    if (!self->events.auto_sort) {
+    if (!self->events.is_sorted) {
+        info("rhythmic_timeline_update: sorting events list");
         try_fail(sortlist_sort(&self->events));
     }
 

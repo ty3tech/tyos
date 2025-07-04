@@ -204,40 +204,35 @@ code_t sn76489_player_init(sn76489_player_t *self, sn76489_t *hw, audio_player_c
 }
 
 
-static bool __validate_channel(uint8_t channel) {
-    if (channel > 3) {
-        raise_error_msgf("invalid channel: %i, must be between 0 and 3", channel);
-        return false;
+static code_t __validate_channel(uint8_t channel) {
+    if (channel > (SN76489_NUM_CHANNELS - 1)) {
+        return error(CODE_INVALID_ARGS, "invalid channel: %i, must be between 0 and %d", channel, SN76489_NUM_CHANNELS - 1);
     }
-    return true;
+    return CODE_SUCCESS;
 }
 
-static bool __validate_atten(uint8_t atten) {
-    if (atten > 15) {
-        // printf("invalid atten: %i, must be between 0 and 15\n", atten);
-        return false;
+static code_t __validate_atten(uint8_t atten) {
+    if (atten > SN76489_ATTEN_MUTE) {
+        return error(CODE_INVALID_ARGS, "invalid atten: %i, must be between 0 and 15\n", atten);
     }
-    return true;
+    return CODE_SUCCESS;
 }
 
-static bool __validate_freq(sn76489_t *self, uint16_t freq) {
+static code_t __validate_freq(sn76489_t *self, uint16_t freq) {
     if (freq < self->min_tone || freq > self->max_tone) {
-        // printf("invalid freq: %i, must be between %i and %i\n", freq, self->min_tone, self->max_tone);
-        return false;
+        return error(CODE_INVALID_ARGS, "invalid freq: %i, must be between %i and %i\n", freq, self->min_tone, self->max_tone);
     }
-    return true;
+    return CODE_SUCCESS;
 }
 
-static bool __validate_noise(uint8_t noise_type, uint8_t shift_rate) {
+static code_t __validate_noise(uint8_t noise_type, uint8_t shift_rate) {
     if (noise_type > SN76489_NOISE_NONE) {
-        printf("invalid noise_type: %i, must be between 0 and %i\n", noise_type, SN76489_NOISE_NONE);
-        return false;
+        return error(CODE_INVALID_ARGS, "invalid noise_type: %i, must be between 0 and %i\n", noise_type, SN76489_NOISE_NONE);
     }
     if (shift_rate > 3) {
-        printf("invalid shift_rate: %i, must be between 0 and 3\n", shift_rate);
-        return false;
+        return error(CODE_INVALID_ARGS, "invalid shift_rate: %i, must be between 0 and 3\n", shift_rate);
     }
-    return true;
+    return CODE_SUCCESS;
 }
 
 static code_t __await_ready(sn76489_t *self, bool value) {
@@ -335,6 +330,8 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, sn76489_config_t *config) {
     self->we = io_pin_config_out(config->we, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
     self->rdy = io_pin_config_in(config->rdy, IO_PIN_FUNC_GPIO, IO_PULL_UP, true);
     self->shift_reg = NULL;
+    self->flags = SN76489_FLAGS_NONE;
+    set_flags(self->flags, SN76489_FLAGS_AUTO_UPDATE, config->auto_update);
     
     int pin_cnt = 0;
     for (int i = 0; i < SN76489_OUTPUT_PIN_COUNT; i++) {
@@ -402,6 +399,11 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, sn76489_config_t *config) {
         return error(CODE_INVALID_ARGS, "SN76489AN requires either shift_reg or outputs");
     }
 
+    for (uint8_t i = 0; i < SN76489_NUM_CHANNELS; i++) {
+        self->channels[i].value = 0;
+        self->channels[i].atten = SN76489_ATTEN_MUTE;
+    }
+
     return CODE_SUCCESS;
 }
 
@@ -413,47 +415,144 @@ void sn76489_mute(sn76489_t *self) {
     sn76489_set_atten(self, 3, SN76489_ATTEN_MUTE);
 }
 
-void sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten) {
-    if (!__validate_channel(channel) || !__validate_atten(atten)) {
-        return;
-    }
-
-    // printf("setting channel %i atten to %i\n", channel, atten);
-
+static void __write_atten_bytes(sn76489_t *self, uint8_t channel) {
+    uint8_t atten = self->channels[channel].atten;
     uint8_t b = (LATCH_BYTE << 7) | (channel << 5) | MODE_ATTEN << 4 | (0b00001111 & atten);
     __write_next_byte(self, b);
 }
 
-void sn76489_set_noise(sn76489_t *self, uint8_t noise_type, uint8_t shift_rate) {
-    if (!__validate_noise(noise_type, shift_rate)) {
-        return;
+uint8_t sn76489_get_atten(sn76489_t *self, uint8_t channel) {
+    if_try(__validate_channel(channel)) {
+        return self->channels[channel].atten;
+    } else {
+        return SN76489_ATTEN_MUTE; // return mute if channel is invalid
+    }
+}
+
+code_t sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten) {
+    try_fail_seq(
+        __validate_channel(channel),
+        __validate_atten(atten)
+    );
+
+    // debug("setting channel %i atten to %i\n", channel, atten);
+
+    if (atten > SN76489_ATTEN_MUTE) {
+        // clamp atten to max atten
+        warn("sn76489_set_atten: atten %i is greater than max atten %i, clamping to max", atten, SN76489_ATTEN_MUTE);
+        atten = SN76489_ATTEN_MUTE;
     }
 
-    uint8_t b = (LATCH_BYTE << 7) | (REG_NOISE << 5) | (noise_type << 2) | shift_rate;
+    if (self->channels[channel].atten == atten) {
+        // no change, return early
+        return CODE_NO_CHANGE;
+    }
+
+    self->channels[channel].atten = atten;
+
+    if (has_flags(self->flags, SN76489_FLAGS_AUTO_UPDATE)) {
+        // if auto-update is enabled, write the attenuation bytes immediately
+        __write_atten_bytes(self, channel);
+    }
+
+    return CODE_SUCCESS;
+}
+
+static void __write_noise_bytes(sn76489_t *self) {
+    uint8_t b = self->channels[SN76489_CH_NOISE].value;
     __write_next_byte(self, b);
 }
 
-void sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
-    // printf("setting tone channel %i freq to %i\n", channel, freq);
+sn76489_noise_t sn76489_get_noise_type(sn76489_t *self) {
+    return (sn76489_noise_t)(self->channels[SN76489_CH_NOISE].value & 0x03);
+}
+
+sn76489_shift_t sn76489_get_noise_shift_rate(sn76489_t *self) {
+    return (sn76489_shift_t)((self->channels[SN76489_CH_NOISE].value >> 2) & 0x03);
+}
+
+code_t sn76489_set_noise(sn76489_t *self, sn76489_noise_t noise_type, sn76489_shift_t shift_rate) {
+    try_fail(__validate_noise(noise_type, shift_rate));
+
+    // store the noise_type/shift_rate as it will be written for easier access later
+    uint8_t b = (LATCH_BYTE << 7) | (REG_NOISE << 5) | (noise_type << 2) | shift_rate;
     
-    if (!__validate_channel(channel) || !__validate_freq(self, freq)) {
-        return;
+    if (b == self->channels[SN76489_CH_NOISE].value) {
+        // no change, return early
+        return CODE_NO_CHANGE;
+    }
+    
+    self->channels[SN76489_CH_NOISE].value = b;
+    
+    if (has_flags(self->flags, SN76489_FLAGS_AUTO_UPDATE)) {
+        // if auto-update is enabled, write the noise bytes immediately
+        __write_noise_bytes(self);
     }
 
+    return CODE_SUCCESS;
+}
+
+static void __write_tone_bytes(sn76489_t *self, uint8_t channel) {
+    uint16_t freq = self->channels[channel].value;
     uint32_t n = div_u32(div_u32(self->clock_freq, freq), 32);
 
     if (n > MAX_FREQ_N) {
         // TODO: round to nearest freq?
         error(CODE_INVALID_ARGS, "sn76489_set_tone: invalid freq: %i, must be between %i and %i", freq, self->min_tone, self->max_tone);
-
         return;
     }
-
+    
     uint8_t lb = (LATCH_BYTE << 7) | (channel << 5) | (MODE_TONE << 4) | (n & 0b00001111);
     uint8_t db = ((n >> 4) & 0b00111111) | (DATA_BYTE << 7); // Unnecessary but demonstrates the data byte placement.
 
     __write_next_byte(self, lb);
     __write_next_byte(self, db);
+}
+
+uint16_t sn76489_get_tone(sn76489_t *self, uint8_t channel) {
+    if_try(__validate_channel(channel)) {
+        return self->channels[channel].value;
+    } else {
+        return 0; // return 0 if channel is invalid
+    }
+}
+
+code_t sn76489_set_tone(sn76489_t *self, uint8_t channel, uint16_t freq) {
+    // debug("setting tone channel %i freq to %i\n", channel, freq);
+    
+    try_fail_seq(
+        __validate_channel(channel),
+        __validate_freq(self, freq));
+
+    if (self->channels[channel].value == freq) {
+        // no change, return early
+        return CODE_NO_CHANGE;
+    }
+
+    self->channels[channel].value = freq;
+
+    if (has_flags(self->flags, SN76489_FLAGS_AUTO_UPDATE)) {
+        // if auto-update is enabled, write the tone bytes immediately
+        __write_tone_bytes(self, channel);
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t sn76489_update(sn76489_t *self) {
+    // flush all current channel values to the SN76489
+    // if SN76489_FLAGS_AUTO_UPDATE is set, this call should not be necessary but will force an update of the output pins anyway
+    for (uint8_t i = 0; i < SN76489_NUM_CHANNELS; i++) {
+        sn76489_channel_t *channel = &self->channels[i];
+        if (i == SN76489_CH_NOISE) {
+            // noise channel
+            sn76489_set_noise(self, (sn76489_noise_t)(channel->value & 0x03), (sn76489_shift_t)((channel->value >> 8) & 0x03));
+        } else {
+            sn76489_set_tone(self, i, channel->value);
+            sn76489_set_atten(self, i, channel->atten);
+        }
+    }
+    return CODE_SUCCESS;
 }
 
 void sn76489_dispose(sn76489_t *self) {

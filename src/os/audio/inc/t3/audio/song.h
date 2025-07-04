@@ -42,6 +42,10 @@ typedef struct {
     music_scale_t *scale;
     timespan_t scale_change_interval;
     timespan_t rhythm_change_interval;
+#if OS_CAPS(CORE_LOG)
+    component_log_t *log;
+    log_config_t *log_config;
+#endif
 } music_generator_config_t;
 
 typedef struct {
@@ -54,6 +58,9 @@ typedef struct {
     ticks_t next_scale_change;
     ticks_t next_rhythm_change;
     void *state;
+#if OS_CAPS(CORE_LOG)
+    component_log_t *log;
+#endif
 #if OS_CAPS(CORE_EVENTS)
     event_manager_t events;
 #endif

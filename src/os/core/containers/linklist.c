@@ -6,12 +6,12 @@
 #define LINKED_ITEM_SIZE sizeof(linked_item_t)
 #define MIN_LINKLIST_CAPACITY 4
 #ifndef LINKLIST_VALIDATE_BEFORE
-#define LINKLIST_VALIDATE_BEFORE 1
+#define LINKLIST_VALIDATE_BEFORE 0
 #endif
 #ifndef LINKLIST_VALIDATE_AFTER
-#define LINKLIST_VALIDATE_AFTER 1
+#define LINKLIST_VALIDATE_AFTER 0
 #endif
-#define LINKLIST_LOG_COUNT 1
+#define LINKLIST_LOG_COUNT 0
 
 static code_t __validate_list_state(linklist_t *self, int retry_count, bool list_in_transition);
 static bool __is_item_empty(linklist_t *self, linked_item_t *item);
@@ -275,6 +275,13 @@ static bool __is_item_empty(linklist_t *self, linked_item_t *item) {
     return false;
 }
 
+// removes an item from it's position in the list, fixes connections between neighboring items,
+// updates the list count, and returns the item that was removed. 
+// this function does not free the item or it's value, nor does it reassign the item to the empty list. 
+// it is the caller's responsibility to do so. after removing the item, it is effectively in a "limbo" state,
+// where it is no longer part of the list, but also not part of the empty list, so it can easily be lost if not
+// properly handled by the caller.
+// if the item is not found, returns NULL.
 static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *item) {
 #if LINKLIST_VALIDATE_BEFORE
     code_t result = __validate_list_state(self, 0, false);
@@ -323,6 +330,7 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
                 self->tail = NULL;
             }
         }
+        set_flags(item->base.flags, LIST_ITEM_FLAG_HEAD, false);
     } else if (self->tail == item) {
         // removing the tail.. check various states and edge cases
         if (item->prev == NULL) {
@@ -352,6 +360,7 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
                 set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, true);
             }
         }
+        set_flags(item->base.flags, LIST_ITEM_FLAG_TAIL, false);
     } else {
         // if the item is not the head or tail, it must be in the middle of the self
         // stitch together any items before and after the item to remove it
@@ -362,6 +371,9 @@ static linked_item_t *__linklist_remove_item(linklist_t *self, linked_item_t *it
             item->next->prev = item->prev;
         }
     }
+
+    item->next = NULL;
+    item->prev = NULL;
 
     __change_list_count(self, -1);
 
@@ -1208,6 +1220,112 @@ linked_item_t *linklist_insert_after(linklist_t *self, ptr_t after_value, void *
     return empty;
 }
 
+code_t linklist_move_item_before(linklist_t *self, linked_item_t *item, linked_item_t *before_item) {
+    validate(self != NULL);
+    validate(item != NULL);
+    validate(before_item != NULL);
+
+    if (item == before_item) {
+        // nothing to do, item is already before itself
+        return CODE_NO_CHANGE;
+    }
+
+    if (self->count < 2) {
+        // if there's only 1 item in self, we can't move it before anything
+        container_error(CODE_INVALID_STATE, "cannot move item %p before item %p when self has less than 2 items", item, before_item);
+        return CODE_INVALID_STATE;
+    }
+
+    linked_item_t *removed = __linklist_remove_item(self, item);
+
+    if (removed == NULL) {
+        // if the item was not found in the self, return an error
+        container_error(CODE_NOT_FOUND, "item %p not found in the list", item);
+        return CODE_NOT_FOUND;
+    }
+
+    if (removed != item) {
+        // if the removed item is not the same as the item we wanted to move, return an error
+        container_error(CODE_INVALID_STATE, "removed item %p is not the same as the item %p we wanted to move", removed, item);
+        return CODE_INVALID_STATE;
+    }
+
+    // remove item from its current position by linking its prev and next items to their neighbors
+    // if (item == self->head) {
+    //     if (self->count == 2) {
+    //         // should only have head and tail, so tail gets promoted to head
+    //         self->head = self->tail;
+    //         set_flags(self->head->base.flags, LIST_ITEM_FLAG_HEAD, true);
+    //         set_flags(self->tail->base.flags, LIST_ITEM_FLAG_TAIL, false);
+    //         self->head->prev = NULL;
+    //         self->head->next = NULL;
+    //         self->tail = NULL;
+    //     } else if (item->next != NULL) {
+    //         // if the item is the head, we need to set the next item as the new head
+    //         self->head = item->next;
+    //         self->head->prev = NULL;
+    //     } else {
+    //         // if the item is the head and has no next, we need to set the tail as the new head
+    //         return error(CODE_INVALID_STATE, "item %p is the head but has no next item, and list count is %d, this should not happen", item, self->count);
+    //     }
+    // } else if (item == self->tail) {
+    //     if (self->count == 2) {
+    //         // should only have head and tail, so tail simply gets removed
+    //         self->tail = NULL;
+    //         set_flags(item->base.flags, LIST_ITEM_FLAG_TAIL, false);
+    //     } else if (item->prev != NULL) {
+    //         // if the item is the tail, we need to set the previous item as the new tail
+    //         self->tail = item->prev;
+    //         self->tail->next = NULL;
+    //     } else {
+    //         // if the item is the tail and has no prev, we need to set the head as the new tail
+    //         return error(CODE_INVALID_STATE, "item %p is the tail but has no prev item, and list count is %d, this should not happen", item, self->count);
+    //     }
+    // } else {
+    //     if (item->prev != NULL) {
+    //         item->prev->next = item->next;
+    //     }
+    //     if (item->next != NULL) {
+    //         item->next->prev = item->prev;
+    //     }
+    // }
+
+    return __linklist_insert_item_before(self, before_item, item);
+}
+
+code_t linklist_move_item_after(linklist_t *self, linked_item_t *item, linked_item_t *after_item) {
+    validate(self != NULL);
+    validate(item != NULL);
+    validate(after_item != NULL);
+
+    if (item == after_item) {
+        // nothing to do, item is already after itself
+        return CODE_NO_CHANGE;
+    }
+
+    if (self->count < 2) {
+        // if there's only 1 item in self, we can't move it before anything
+        container_error(CODE_INVALID_STATE, "cannot move item %p after item %p when self has less than 2 items", item, after_item);
+        return CODE_INVALID_STATE;
+    }
+
+    linked_item_t *removed = __linklist_remove_item(self, item);
+
+    if (removed == NULL) {
+        // if the item was not found in the self, return an error
+        container_error(CODE_NOT_FOUND, "item %p not found in the list", item);
+        return CODE_NOT_FOUND;
+    }
+
+    if (removed != item) {
+        // if the removed item is not the same as the item we wanted to move, return an error
+        container_error(CODE_INVALID_STATE, "removed item %p is not the same as the item %p we wanted to move", removed, item);
+        return CODE_INVALID_STATE;
+    }
+
+    return __linklist_insert_item_after(self, after_item, item);
+}
+
 linklist_t *linklist_create(linklist_config_t *config) {
     if (config == NULL) {
         config = &LINKLIST_CONFIG();
@@ -1385,7 +1503,7 @@ void *linklist_dequeue(linklist_t *self, item_flags_tr *out_flags) {
     linked_item_t *item = __linklist_remove_item(self, self->head);
     
     if (item == NULL) {
-        container_error(CODE_INVALID_STATE, "failed to remove tail item");
+        container_error(CODE_INVALID_STATE, "failed to remove head item");
         return NULL;
     } 
 

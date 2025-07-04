@@ -18,6 +18,7 @@ typedef struct {
     bool allow_duplicates;
     bool auto_sort;
     sort_dir_t sort_dir;
+    bool is_sorted;
 } sortlist_t;
 
 typedef struct {

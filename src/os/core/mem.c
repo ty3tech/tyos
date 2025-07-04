@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 188296;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 1442472;
+volatile static const size_t __STATIC_MEM_ALLOCD = 188372;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 1441716;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -1010,6 +1010,9 @@ code_t ptr_verify(ptr_t ptr, mem_loc_t valid_locs, mem_alloc_t **out_alloc) {
     return has_any_flags(loc, valid_locs) ? CODE_SUCCESS : CODE_NOT_FOUND;
 }
 
+bool is_ptr_valid(ptr_t ptr) {
+    return ptr_verify(ptr, MEM_LOC_RAM, NULL) == CODE_SUCCESS;
+}
 
 
 

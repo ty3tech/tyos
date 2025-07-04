@@ -259,14 +259,17 @@ rhythmic_pos_t rhythmic_pos_from_beats(rhythm_t *rhythm, beat_t beats);
 beat_t rhythm_duration_to_beats(rhythm_t *rhythm, beat_t duration, int8_t multiplier, tuplet_t *tuplet, uint8_t dot_count);
 
 //**** RHYTHM ****//
-rhythm_t *rhythm_create(uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision);
-rhythm_t *rhythm_init(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, timecode_precision_t timecode_precision);
+rhythm_t *rhythm_create(uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, 
+    beat_precision_t beat_precision, timecode_precision_t timecode_precision);
+rhythm_t *rhythm_init(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, 
+    beat_precision_t beat_precision, timecode_precision_t timecode_precision);
 ticks_t rhythm_get_note_duration(rhythm_t *self, beat_t note_len, tuplet_t *tuplet, uint8_t dot_count);
 ticks_t rhythm_get_beat_duration(rhythm_t *self, beat_t beat);
 ticks_t rhythm_get_bar_duration(rhythm_t *self);
 void rhythm_change_tempo(rhythm_t *self, uint16_t tempo);
 void rhythm_change_meter(rhythm_t *self, uint8_t meter_top, uint8_t meter_bottom);
-void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, beat_precision_t precision);
+void rhythm_change(rhythm_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom, 
+    beat_precision_t precision, timecode_precision_t timecode_precision);
 code_t rhythm_change_pos(rhythm_t *rhythm, rhythmic_pos_t *pos, rhythmic_measurement_t *amt);
 rhythmic_measurement_t rhythm_get_duration(rhythm_t *self, rhythmic_pos_t *start, rhythmic_pos_t *end, rhythmic_measurement_type_t duration_type);
 rhythmic_pos_t rhythm_get_end_pos(rhythm_t *self, rhythmic_pos_t *start, rhythmic_measurement_t duration);

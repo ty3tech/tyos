@@ -336,7 +336,7 @@ code_t audio_plugin_dispose(audio_plugin_t *self) {
 }
 
 code_t audio_player_change_rhythm(audio_player_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom) {
-    rhythm_change(&self->rhythm, tempo, meter_top, meter_bottom, self->rhythm.beat_precision);
+    rhythm_change(&self->rhythm, tempo, meter_top, meter_bottom, self->rhythm.beat_precision, self->rhythm.timecode_precision);
 #if OS_CAPS(CORE_EVENTS)
     event_manager_emit(&self->events, &AUDIO_PLAYER_RHYTHM_CHANGED_EVENT, self, NULL);
 #endif
@@ -399,18 +399,21 @@ code_t audio_player_init(audio_player_t *self, audio_impl_t *audio_impl, audio_p
     self->clock = config->clock == NULL ? stopwatch_create(TIME_PREC_S, false) : config->clock;
     if (self->clock->owner == NULL) {
         // take ownership of the clock if it is not already owned
-        self->clock->owner = self;
+        self->clock->owner = &self->timeline;
+    } else if (self->clock->owner != &self->timeline) {
+        error(CODE_ACCESS_DENIED, "audio_player_init: clock already has an owner (%p), not taking ownership. this means the clock must be updated externally to the timeline.", self->clock->owner);
     }
 
-    try_fail(rhythmic_timeline_init(&self->timeline, &self->rhythm, self->clock));
     // self->timeline.bar = 0;
     // self->timeline.note = 0;
     // self->timeline.elapsed = 0;
     self->mixer.channel_count = config->channel_count;
     self->mixer.channels = config->channels;
 
-    rhythm_init(&self->rhythm, config->tempo, config->meter.top, config->meter.bottom, TIMECODE_PRECISION_DEFAULT);
+    rhythm_init(&self->rhythm, config->tempo, config->meter.top, config->meter.bottom, BEAT_PRECISION_DEFAULT, TIMECODE_PRECISION_DEFAULT);
     stopwatch_timer_init(&self->timer, self->clock, "audio_player", 100, TIME_PREC_MS , true);
+
+    try_fail(rhythmic_timeline_init(&self->timeline, &self->rhythm, self->clock));
 
     code_t result = CODE_SUCCESS;
 

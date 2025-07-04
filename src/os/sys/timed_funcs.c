@@ -264,7 +264,7 @@ code_t os_exec_timed_funcs(frame_t frame) {
         // they could end up anywhere
         warn("os_exec_timed_funcs: timed_funcs list is set to auto-sort, this can cause problems. disabling while processing...");
         __timed_funcs.auto_sort = false;
-    } else {
+    } else if (!__timed_funcs.is_sorted) {
         if_not_try(sortlist_sort(&__timed_funcs)) {
             return __error(CODE_INVALID_STATE, "failed to sort timed functions");
         }
@@ -491,7 +491,7 @@ static void __init_timed_funcs(void *args) {
     list_cfg.item_type.size_hint = sizeof(timed_func_t);
     list_cfg.compare = __timed_func_compare;
     list_cfg.allow_duplicates = false;
-    list_cfg.auto_sort = false;
+    list_cfg.auto_sort = true;
     pool_cfg.log_config = &log_cfg;
     sortlist_init(&__timed_funcs, &list_cfg);
 

@@ -80,6 +80,8 @@ extern linked_item_t *linklist_insert_before_item(linklist_t *list, linked_item_
 extern linked_item_t *linklist_insert_after_item(linklist_t *list, linked_item_t *after_item, void *new_item);
 extern linked_item_t *linklist_insert_before(linklist_t *list, ptr_t before_value, void *new_item);
 extern linked_item_t *linklist_insert_after(linklist_t *list, ptr_t after_value, void *new_item);
+extern code_t linklist_move_item_after(linklist_t *self, linked_item_t *item, linked_item_t *after_item);
+extern code_t linklist_move_item_before(linklist_t *self, linked_item_t *item, linked_item_t *before_item);
 extern ptr_t linklist_get_at(linklist_t *list, index_t index);
 extern linked_item_t *linklist_get_item_at(linklist_t *list, index_t index);
 extern mindex_t linklist_get_index(linklist_t *self, ptr_t value, iterator_dir_t dir);

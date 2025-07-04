@@ -1,4 +1,5 @@
 #include "t3/containers/sortlist.h"
+#include "t3/core/mem.h"
 
 
 #define SORTLIST_MIN_CAPACITY 4
@@ -59,6 +60,8 @@ code_t sortlist_init(sortlist_t *self, sortlist_config_t *config) {
     self->compare = config->compare;
     self->sort_dir = config->sort_dir;
     self->count = 0;
+    self->auto_sort = config->auto_sort;
+    self->is_sorted = false;
 
     return CODE_SUCCESS;
 }
@@ -68,27 +71,78 @@ code_t sortlist_sort(sortlist_t *self) {
         return error(CODE_UNIMPLEMENTED, "sortlist_sort: compare function is null");
     }
 
-    linked_item_t *item = self->base.head;
-    while (item != NULL) {
-        linked_item_t *next_item = item->next;
-        while (next_item != NULL) {
-            datatype_comparison_t comparison = {
-                .a = item->base.value,
-                .b = next_item->base.value,
-                .datatype = self->item_type.datatype
-            };
-            if ((self->sort_dir == SORT_DIR_ASCENDING && self->compare(&comparison) > 0) ||
-                (self->sort_dir == SORT_DIR_DESCENDING && self->compare(&comparison) < 0)) {
-                // swap items
-                void *temp = item->base.value;
-                item->base.value = next_item->base.value;
-                next_item->base.value = temp;
-            }
-            next_item = next_item->next;
-        }
-        item = item->next;
+    if (self->is_sorted) {
+        warn("sortlist_sort: sortlist is already sorted, operation may be redundant");
     }
 
+    uint32_t iitem = 0;
+    linked_item_t *item = self->base.head;
+    while (item != NULL) {
+        if (!PTR_VALID_RAM(item)) {
+            return error(CODE_INVALID_STATE, "sortlist_sort: item %p is not a valid pointer", item);
+        }
+
+        if (item->base.value == NULL) {
+            // skip null values
+            warn("sortlist_sort: skipping NULL item value in sortlist");
+        } else {
+            linked_item_t *next_item = item->next;
+            linked_item_t *prev_item = NULL;
+            uint32_t inext = 0;
+            while (next_item != NULL) {
+                if (!PTR_VALID_RAM(next_item)) {
+                    return error(CODE_INVALID_STATE, "sortlist_sort: next_item %p is not a valid pointer", next_item);
+                }
+
+                prev_item = next_item;
+                
+                
+                if (next_item->base.value == NULL) {
+                    // skip null values
+                    warn("sortlist_sort: skipping NULL next_item value in sortlist");
+                } else {
+                    datatype_comparison_t comparison = {
+                        .a = item->base.value,
+                        .b = next_item->base.value,
+                        .datatype = self->item_type.datatype
+                    };
+                    if ((self->sort_dir == SORT_DIR_ASCENDING && self->compare(&comparison) > 0) ||
+                        (self->sort_dir == SORT_DIR_DESCENDING && self->compare(&comparison) < 0)) {
+                        // sort dir is ascending and item is greater than next_item, so we need to swap them
+                        // try_fail(linklist_move_item_after(&self->base, item, next_item));
+                        void *temp = item->base.value;
+                        item->base.value = next_item->base.value;
+                        next_item->base.value = temp;
+                    }
+                    // else if (self->sort_dir == SORT_DIR_DESCENDING && self->compare(&comparison) < 0) {
+                    //     // sort dir is descending and item is less than next_item, so we need to swap them
+                    //     // try_fail(linklist_move_item_after(&self->base, item, next_item));
+                    //     void *temp = item->base.value;
+                    //     item->base.value = next_item->base.value;
+                    //     next_item->base.value = temp;
+                    // }
+                }
+
+                if (!PTR_VALID_RAM(next_item->next)) {
+                    return error(CODE_INVALID_STATE, "sortlist_sort: next_item->next %p is not a valid pointer", next_item->next);
+                }
+
+                linked_item_t *temp = next_item;
+                next_item = next_item->next;
+                prev_item = next_item;
+                inext++;
+            }
+        }
+
+        if (!PTR_VALID_RAM(item->next)) {
+            return error(CODE_INVALID_STATE, "sortlist_sort: item->next %p is not a valid pointer", item->next);
+        }
+
+        item = item->next;
+        iitem++;
+    }
+
+    self->is_sorted = true;
     return CODE_SUCCESS;
 }
 
@@ -107,23 +161,27 @@ code_t sortlist_get_at(sortlist_t *self, index_t index, void **value) {
 }
 
 code_t sortlist_add(sortlist_t *self, void *value) {
+    if (value == NULL) {
+        warn("sortlist_add: adding NULL value to sortlist");
+    }
+
     if (self->count == 0 || !self->auto_sort) {
+        self->is_sorted = false;
         try_fail(linklist_push(&self->base, value, 0));
         return __change_list_count(self, 1);
     } else if (self->compare == NULL) {
         warn("sortlist_add: compare function is null, item will be appended");
+        self->is_sorted = false;
         try_fail(linklist_push(&self->base, value, 0));
         try_fail(__change_list_count(self, 1));
         return CODE_PARTIAL_SUCCESS;
     }
 
-    // TODO: linklist should handle resizing automatically, make sure it does
-    // if (self->count == self->base.capacity) {
-    //     code_t result = linklist_expand(&self->base, self->base.capacity);
-    //     if (result != CODE_SUCCESS) {
-    //         return error(result, "failed to expand sortlist");
-    //     }
-    // }
+    // if we reach here, auto_sort is enabled and compare function is set
+    // if we're not sorted at this point, we need to sort first so we can insert the item in the correct position
+    if (!self->is_sorted) {
+        sortlist_sort(self);
+    }
 
     linked_item_t *item = self->base.head;
     datatype_comparison_t comparison = {
