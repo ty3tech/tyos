@@ -90,8 +90,8 @@ float invoke_ctrl_##st(bound_func_##st##_t *bfunc); // { return bfunc->invoke(bf
 #define ctrl_func(st, name) \
 bound_func_##st##_t name
 
-#define ctrl(ctrl, func_name) \
-bound_func_##ctrl##_t *func_name##_ctrl
+// #define ctrl(ctrl, func_name) \
+// bound_func_##ctrl##_t *func_name##_ctrl
 
 decl_ctrl_func(bool, sw2)
 decl_ctrl_func(bool, btn)

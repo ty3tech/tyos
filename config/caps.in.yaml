@@ -33,8 +33,7 @@ hw:
 os:
     core:
         # CONTAINERS
-        - ANSI:
-            - OS_CORE_CLI
+        - ANSI
         - ARRAY:
             - OS_CORE_CONTAINERS
         - ARRAYLIST:
@@ -44,6 +43,7 @@ os:
         - CLI:
             - OS_CORE_STREAM
             - OS_CORE_EVENTS
+            - OS_CORE_ANSI
         - CLOCK:
             - OS_CORE_TIME
         - CONTAINERS
@@ -117,6 +117,7 @@ os:
             - OS_IO_ADC
         - SNx4:
             - OS_IO_GPIO
+            - OS_CORE_MATH
         - SNx4595:
             - OS_IC_SNx4
         - SNx4165:
@@ -127,6 +128,9 @@ os:
         - ADC:
             - HAL_ADC
         - BOARD
+        - BUZZER:
+            - OS_IO_GPIO
+            - OS_IO_PWM_OUT
         - CONTROLS:
             - OS_CORE_MATH2DF
             - OS_IO_GPIO
@@ -138,6 +142,8 @@ os:
         - GPIO
         - I2C
         - IRQ
+        - KEYPAD:
+            - OS_IO_GPIO
         - LCD
         - LITTLEFS:
             - OS_IO_FS

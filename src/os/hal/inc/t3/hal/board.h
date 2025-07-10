@@ -2,6 +2,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/io.h"
+#include "t3/hal/pwm.h"
 #include "t3/hal/adc.h"
 #include "t3/hal/uart.h"
 #include "t3/hal/storage.h"
@@ -36,6 +37,9 @@ typedef struct __board {
 #if OS_CAPS(IO_GPIO)
     inst_num_t io_pin_cnt;
     gpio_ctrl_t gpio;
+#endif
+#if OS_CAPS(IO_PWM_OUT) && defined(BOARD_PWMOUT_COUNT)
+    pwm_ctrl_t pwm;
 #endif
 #if OS_CAPS(IO_ADC)
     inst_num_t adc_pin_cnt;

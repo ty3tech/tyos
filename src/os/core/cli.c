@@ -964,8 +964,9 @@ code_t cli_writer_init(cli_writer_t *cli, stream_t *stream, cli_writer_config_t 
     cli->write = __cli_write;
 
     ansi_log_init(&cli->ansi, cli, args->auto_newline, args->auto_flush);
+#if OS_CAPS(CORE_MARKDOWN)
     md_writer_init(&cli->md, &cli->ansi, args->auto_newline, args->auto_flush);
-
+#endif
     return CODE_SUCCESS;
 }
 

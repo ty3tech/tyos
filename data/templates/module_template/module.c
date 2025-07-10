@@ -20,8 +20,8 @@ static code_t __module_load() {
 
 template_module_t template_mod = { 
     .base = { 
-        debug_name_init("template_module"),
-        .id = TEMPLATE_MODULE_ID, 
+        debug_name_init("template_module")
+        .id = ID_MOD_TEMPLATE_VAL, 
         .load = __module_load,
         .requirements = (module_requirement_t[]) {
             

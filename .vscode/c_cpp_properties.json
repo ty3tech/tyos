@@ -5,6 +5,7 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "${workspaceFolder}/../gtrpal/**",
+                "${workspaceFolder}/../locky/**",
                 "/usr/lib/gcc/arm-none-eabi/**",
                 "${workspaceFolder}/src/ports/rp2/sdk/**",
                 "${workspaceFolder}/src/ports/esp32/sdk/**"

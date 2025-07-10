@@ -24,6 +24,7 @@ typedef unsigned int irq_mask_t;
 
 irq_t *irq_create(inst_num_t inst_num, irq_type_t type, irq_handler_tr handler);
 void irq_init(irq_t *self, inst_num_t inst_num);
+void irq_set_event_types(irq_t *self, irq_event_type_t event_types);
 void irq_set_handler(irq_t *self, irq_handler_tr handler);
 code_t irq_enable_handler(irq_t *self, irq_handler_tr handler);
 code_t irq_enable(irq_t *self);
@@ -32,7 +33,7 @@ code_t irq_priority(irq_t *irq, priority_t new_priority);
 
 
 // TODO: get rid of these (from controls.c)
-void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
-void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
+// void io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler);
+// void io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled);
 
 #endif

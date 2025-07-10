@@ -4,7 +4,7 @@
 #include "pico/multicore.h"
 
 
-#if RP2040
+#if __RP2040__
 
 code_t hal_cpu_init(cpu_t *cpu) {
     cpu->id = 0;

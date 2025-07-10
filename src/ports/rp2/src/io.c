@@ -321,41 +321,78 @@ void hal_io_pin_deinit(io_pin_t *pin) {
 
 #if OS_CAPS(IO_IRQ)
 
-static uint32_t __translate_irq_flags(irq_flags_tr irq_flags) {
+// static uint32_t __translate_irq_flags(irq_flags_tr irq_flags) {
+//     uint32_t flags = 0;
+
+//     if (irq_flags & IRQ_FLAG_EDGE_RISE) {
+//         flags |= GPIO_IRQ_EDGE_RISE;
+//     }
+//     if (irq_flags & IRQ_FLAG_EDGE_FALL) {
+//         flags |= GPIO_IRQ_EDGE_FALL;
+//     }
+//     if (irq_flags & IRQ_FLAG_HIGH) {
+//         flags |= GPIO_IRQ_LEVEL_HIGH;
+//     }
+//     if (irq_flags & IRQ_FLAG_LOW) {
+//         flags |= GPIO_IRQ_LEVEL_LOW;
+//     }
+
+//     return flags;
+// }
+
+static uint32_t __translate_irq_event_types(irq_event_type_t event_types) {
     uint32_t flags = 0;
 
-    if (irq_flags & IRQ_FLAG_EDGE_RISE) {
+    if (has_flags(event_types, IRQ_EVENT_TYPE_EDGE_RISE)) {
         flags |= GPIO_IRQ_EDGE_RISE;
     }
-    if (irq_flags & IRQ_FLAG_EDGE_FALL) {
+    if (has_flags(event_types, IRQ_EVENT_TYPE_EDGE_FALL)) {
         flags |= GPIO_IRQ_EDGE_FALL;
     }
-    if (irq_flags & IRQ_FLAG_HIGH) {
+    if (has_flags(event_types, IRQ_EVENT_TYPE_HIGH)) {
         flags |= GPIO_IRQ_LEVEL_HIGH;
     }
-    if (irq_flags & IRQ_FLAG_LOW) {
+    if (has_flags(event_types, IRQ_EVENT_TYPE_LOW)) {
         flags |= GPIO_IRQ_LEVEL_LOW;
     }
 
     return flags;
 }
 
-static irq_flags_t __translate_event_mask(uint32_t event_mask) {
-    irq_flags_t flags = 0;
+// static irq_flags_t __translate_event_mask(uint32_t event_mask) {
+//     irq_flags_t flags = 0;
+
+//     if (has_flags(event_mask, GPIO_IRQ_EDGE_RISE)) {
+//         set_flags(flags, IRQ_FLAG_EDGE_RISE, true);
+//     }
+//     if (has_flags(event_mask, GPIO_IRQ_EDGE_FALL)) {
+//         set_flags(flags, IRQ_FLAG_EDGE_FALL, true);
+//     }
+//     if (has_flags(event_mask, GPIO_IRQ_LEVEL_HIGH)) {
+//         set_flags(flags, IRQ_FLAG_HIGH, true);
+//     }
+//     if (has_flags(event_mask, GPIO_IRQ_LEVEL_LOW)) {
+//         set_flags(flags, IRQ_FLAG_LOW, true);
+//     }
+//     return flags;
+// }
+
+static irq_event_type_t __translate_event_mask(uint32_t event_mask) {
+    irq_event_type_t events = IRQ_EVENT_TYPE_NONE;
 
     if (has_flags(event_mask, GPIO_IRQ_EDGE_RISE)) {
-        set_flags(flags, IRQ_FLAG_EDGE_RISE, true);
+        set_flags(events, IRQ_EVENT_TYPE_EDGE_RISE, true);
     }
     if (has_flags(event_mask, GPIO_IRQ_EDGE_FALL)) {
-        set_flags(flags, IRQ_FLAG_EDGE_FALL, true);
+        set_flags(events, IRQ_EVENT_TYPE_EDGE_FALL, true);
     }
     if (has_flags(event_mask, GPIO_IRQ_LEVEL_HIGH)) {
-        set_flags(flags, IRQ_FLAG_HIGH, true);
+        set_flags(events, IRQ_EVENT_TYPE_HIGH, true);
     }
     if (has_flags(event_mask, GPIO_IRQ_LEVEL_LOW)) {
-        set_flags(flags, IRQ_FLAG_LOW, true);
+        set_flags(events, IRQ_EVENT_TYPE_LOW, true);
     }
-    return flags;
+    return events;
 }
 
 static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
@@ -363,8 +400,8 @@ static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
 
     irq_t *irq = board_get_irq_type(sys.board, IRQ_TYPE_GPIO, gpio);
     io_pin_t *pin = board_get_pin(sys.board, gpio, PIN_NUM_SCHEME_GPIO);
-    irq_flags_t irq_flags = __translate_event_mask(event_mask);
-    gpio_irq_event_args_t args = { .pin = pin, .event_mask = irq_flags };
+    irq_event_type_t irq_events = __translate_event_mask(event_mask);
+    gpio_irq_event_args_t args = { .pin = pin, .event_mask = irq_events };
 
     event_manager_emit(&irq->events, &IRQ_EVENT_TRIGGERED, irq, &args);
     event_manager_emit(&irq->events, &IRQ_EVENT_GPIO, irq, &args);
@@ -384,9 +421,9 @@ static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
     }
 }
 
-code_t rp2_gpio_irq_enable(pin_number_t pin_num, irq_flags_tr irq_flags, bool enabled) {
+code_t rp2_gpio_irq_enable(pin_number_t pin_num, irq_event_type_t event_types, bool enabled) {
     gpio_set_irq_enabled_with_callback(pin_num, 
-        __translate_irq_flags(irq_flags), 
+        __translate_irq_event_types(event_types), 
         enabled, 
         enabled ? __gpio_irq_handler : NULL);
     return CODE_HANDLED;

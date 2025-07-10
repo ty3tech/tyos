@@ -74,6 +74,19 @@ bool event_unsubscribe(event_t *event, event_handler_t callback) {
     }
 }
 
+bool event_is_subscribed(event_t *event, event_handler_t callback) {
+    if (event == NULL || event->subscriptions == NULL) {
+        return false;
+    }
+
+    for (int i = 0; i < event->subscriber_count; i++) {
+        if ((void*)event->subscriptions[i].callback == callback) {
+            return true;
+        }
+    }
+    return false;
+}
+
 len_t event_manager_event_count(event_manager_t *self) {
     return hashtable_get_count(&self->events);
 }
@@ -219,6 +232,11 @@ bool event_manager_is_supported(event_manager_t *self, void *event_id) {
     }
 }
 
+bool event_manager_is_empty(event_manager_t *self) {
+    return self->count == 0;
+}
+
+
 event_t *event_manager_add_event(event_manager_t *self, void *event_id) {
     if (!__event_manager_is_initialized(self)) {
         error(CODE_NULL_REF, "event_manager uninitialized");
@@ -270,6 +288,15 @@ bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t 
     event_t *event = hashtable_get(&self->events, id);
     if (event != NULL) {
         return event_unsubscribe(event, callback);
+    } else {
+        return false;
+    }
+}
+
+bool event_manager_is_subscribed(event_manager_t *self, void *event_id, event_handler_t callback) {
+    event_t *event = hashtable_get(&self->events, event_id);
+    if (event != NULL) {
+        return event_is_subscribed(event, callback);
     } else {
         return false;
     }

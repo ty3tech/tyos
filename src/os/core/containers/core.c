@@ -556,8 +556,9 @@ void *container_find_first(container_t *self, iterator_target_t target, linq_pre
         self->get_iterator(self, &itr, target, ITERATOR_DIR_FORWARD);
         while (iterator_next(&itr)) {
             if (predicate(itr.current, args)) {
+                void *item = itr.current;
                 iterator_end(&itr);
-                return itr.current;
+                return item;
             }
         }
     }

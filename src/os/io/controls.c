@@ -251,8 +251,10 @@ void __gpio_irq_handler(event_args_t *eargs) {
         ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin->pin_num);
         // ctrl_irq_reg_t *reg = &ctrl_mgr.irq_reg[pin->pin_num];
 
-        if (reg->ctrl != NULL && reg->callback != NULL && (irq_args->event_mask & reg->event_mask) > 0) {
-            reg->callback(reg->ctrl, irq_args->event_mask);
+        if (reg->ctrl != NULL && reg->callback != NULL) {  // && (irq_args->event_mask & reg->event_mask) > 0) {
+            if (has_any_flags(irq_args->event_mask, reg->event_mask)) {
+                reg->callback(reg->ctrl, irq_args->event_mask);
+            }
             // ctrl_mgr.irq_reg[pin->pin_num].callback(ctrl_mgr.irq_reg[pin->pin_num].ctrl, irq_args->event_mask);
         } else {
             error(CODE_IRQ_ERROR, "ctrl_irq[%i] triggered without proper reg", pin->pin_num);
@@ -264,65 +266,66 @@ void __gpio_irq_handler(event_args_t *eargs) {
 }
 
 
-code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, io_event_t event_mask) {
+code_t __ctrl_reg_irq(ctrl_t *ctrl, pin_number_t pin_num, ctrl_irq_callbak_d callback, irq_event_type_t event_mask) {
     validatec(ctrl != NULL, CODE_NULL_REF);
-    
+    validatecsf(ctrl_mgr.irq_enabled, CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_mgr.irq_enabled disabled", pin_num);
+    validatecsf(ctrl->use_irq, CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl->use_irq disabled", pin_num);
+
     ctrl_impl_t *self = ctrl->impl;
         
-    if (ctrl_mgr.irq_enabled) {
-        ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
-        bool already_exists = reg != NULL;
-        
-        if (already_exists) {
-            ctrl_warn("overwriting existing ctrl_irq[%i]", pin_num);
-        } else {
-            if (ctrl_mgr.irq_reg_list.count < ctrl_mgr.irq_reg_list.base.capacity) {
-                // ctrl_irq_reg items should be preallocated, so grab the next available item
-                reg = container_get_value(&ctrl_mgr.irq_reg_list.base, ctrl_mgr.irq_reg_list.count);
-            } else {
-                // if we run out of preallocated items, we just allocate a new one and expand the list
-                // TODO: should we preallocate more items here or just alloc one by one at this point?
-                reg = mem->alloc(sizeof(ctrl_irq_reg_t));
-            }
-        }
-
-        // TODO: pass overwrite flag into function?
-        // if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
-        //     ctrl_warn("overwriting existing ctrl_irq[%i]", pin_num);
-        // }
-
-        irq_t *irq = board_get_gpio_irq(&BOARD_LOCAL, pin_num);
-
-        if (irq == NULL) {
-            return ctrl_error(CODE_NOT_FOUND, "gpio[%i] does not have irq", pin_num);
-        }
-
-        reg->ctrl = ctrl;
-        reg->callback = callback;
-        reg->event_mask = event_mask;
-        reg->pin_num = pin_num;
-        if (!already_exists) {
-            arraylist_add(&ctrl_mgr.irq_reg_list, reg);
-        }
-
-        // ctrl_mgr.irq_reg[pin_num].ctrl = ctrl;
-        // ctrl_mgr.irq_reg[pin_num].callback = callback;
-        // ctrl_mgr.irq_reg[pin_num].event_mask = event_mask;
-
-        event_manager_subscribe(&irq->events, &IRQ_EVENT_GPIO, &__gpio_irq_handler, NULL);
-        irq_enable(irq);
-
-        // if (ctrl_mgr.nirq_reg == 0) {
-        //     io_irq_configure(pin_num, event_mask, true, &__ctrl_irq_handler);
-        // } else {
-        //     io_irq_set_enabled(pin_num, event_mask, true);
-        // }
-        // ctrl_mgr.nirq_reg++;
-
-        return CODE_SUCCESS;
+    ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
+    bool already_exists = reg != NULL;
+    
+    if (already_exists) {
+        ctrl_warn("overwriting existing ctrl_irq[%i]", pin_num);
     } else {
-        return ctrl_error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
+        if (ctrl_mgr.irq_reg_list.count < ctrl_mgr.irq_reg_list.base.capacity) {
+            // ctrl_irq_reg items should be preallocated, so grab the next available item
+            reg = container_get_value(&ctrl_mgr.irq_reg_list.base, ctrl_mgr.irq_reg_list.count);
+        } else {
+            // if we run out of preallocated items, we just allocate a new one and expand the list
+            // TODO: should we preallocate more items here or just alloc one by one at this point?
+            reg = mem->alloc(sizeof(ctrl_irq_reg_t));
+        }
     }
+
+    // TODO: pass overwrite flag into function?
+    // if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL) {
+    //     ctrl_warn("overwriting existing ctrl_irq[%i]", pin_num);
+    // }
+
+    irq_t *irq = board_get_gpio_irq(&BOARD_LOCAL, pin_num);
+
+    if (irq == NULL) {
+        return ctrl_error(CODE_NOT_FOUND, "gpio[%i] does not have irq", pin_num);
+    }
+
+    reg->ctrl = ctrl;
+    reg->callback = callback;
+    reg->event_mask = event_mask;
+    reg->pin_num = pin_num;
+    if (!already_exists) {
+        arraylist_add(&ctrl_mgr.irq_reg_list, reg);
+    }
+
+    // ctrl_mgr.irq_reg[pin_num].ctrl = ctrl;
+    // ctrl_mgr.irq_reg[pin_num].callback = callback;
+    // ctrl_mgr.irq_reg[pin_num].event_mask = event_mask;
+    irq_set_event_types(irq, IRQ_EVENT_TYPE_TRIGGERED | event_mask);
+    // event_manager_set_supported_events(&irq->events, &SEQUENCE(&IRQ_EVENT_EDGE_RISE, &IRQ_EVENT_EDGE_FALL));
+
+    event_manager_subscribe(&irq->events, &IRQ_EVENT_TRIGGERED, &__gpio_irq_handler, NULL);
+    
+    irq_enable(irq);
+
+    // if (ctrl_mgr.nirq_reg == 0) {
+    //     io_irq_configure(pin_num, event_mask, true, &__ctrl_irq_handler);
+    // } else {
+    //     io_irq_set_enabled(pin_num, event_mask, true);
+    // }
+    // ctrl_mgr.nirq_reg++;
+
+    return CODE_SUCCESS;
 }
 
 code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
@@ -331,28 +334,27 @@ code_t __ctrl_unreg_irq(ctrl_t *ctrl, pin_number_t pin_num) {
     
     if (ctrl_mgr.irq_enabled) {
         ctrl_irq_reg_t *reg = container_find_first(&ctrl_mgr.irq_reg_list.base, ITERATOR_TARGET_ITEM_VALUE, __ctrl_irq_reg_compare_predicate, &pin_num);
-
         if (reg == NULL) {
             return ctrl_error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered", pin_num);
         }
+
+        irq_t *irq = reg->irq;
         
         try(arraylist_remove(&ctrl_mgr.irq_reg_list, reg));
         
-        // if (ctrl_mgr.irq_reg[pin_num].ctrl != NULL && ctrl_mgr.irq_reg[pin_num].ctrl->id == ctrl->id) {
-            // ctrl_mgr.irq_reg[pin_num].ctrl = NULL;
-            // ctrl_mgr.irq_reg[pin_num].callback = NULL;
-            // ctrl_mgr.nirq_reg--;
-
+        // TODO: revisit this logic, need to check if the IRQ still has any pins registered
+        // before disabling it, also should probably be using hw_claims here to claim/release these 
+        // IRQs instead of just taking them
+        if (irq != NULL) {
             if (ctrl_mgr.irq_reg_list.count == 0) {
-                io_irq_configure(pin_num, CTRL_IRQ_ALL_EVENTS, false, NULL);
+                irq_disable(reg->irq);
+                // io_irq_configure(pin_num, CTRL_IRQ_ALL_EVENTS, false, NULL);
             } else {
-                io_irq_set_enabled(pin_num, CTRL_IRQ_ALL_EVENTS, false);
+                // io_irq_set_enabled(pin_num, CTRL_IRQ_ALL_EVENTS, false);
             }
-
-            return CODE_SUCCESS;
-        // } else {
-        //     return ctrl_error(CODE_NOT_FOUND, "ctrl_irq[%i] not registered to ctrl[%i]", pin_num, ctrl->id);
-        // }
+        }
+        
+        return CODE_SUCCESS;
     } else {
         return ctrl_error(CODE_IRQ_ERROR, "attempt to register irq[%i] event while ctrl_irq disabled", pin_num);
     }
@@ -380,9 +382,11 @@ bool __btn_was_pressed(void *owner) {
 void __btn_update(ctrl_t *ctrl) {
     btn_ctrl_t *self = ctrl->impl;
 
-    if (self->base.use_irq) {
-        ctrl_warn("btn_ctrl%d is using IRQ but also being updated, this is not recommended", self->base.id);
-    }
+    // __btn_press_irq_handler now calls this function directly to share the logic
+    // so we don't need to check if we're in IRQ mode here
+    // if (self->base.use_irq) {
+    //     ctrl_warn("btn_ctrl%d is using IRQ but also being updated, this is not recommended", self->base.id);
+    // }
 
     ticks_t now = hal_get_ticks();
     
@@ -485,7 +489,7 @@ code_t btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
     }
     
     if (self->base.use_irq) {
-        __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, GPIO_EDGE_RISE | GPIO_EDGE_FALL);
+        __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, IRQ_EVENT_TYPE_EDGE_RISE | IRQ_EVENT_TYPE_EDGE_FALL);
     }
 
     return CODE_SUCCESS;
@@ -715,7 +719,7 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
     }
 
     if (self->base.use_irq) {
-        __ctrl_reg_irq(&self->base, input->pin_num, __sw2_changed_irq_handler, GPIO_EDGE_FALL);
+        __ctrl_reg_irq(&self->base, input->pin_num, __sw2_changed_irq_handler, IRQ_EVENT_TYPE_EDGE_FALL | IRQ_EVENT_TYPE_EDGE_RISE);
     }
 
     return self;
@@ -801,7 +805,7 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, r
     event_init(&self->on_rotate);
 
     if (config->base.use_irq) {
-        __ctrl_reg_irq(&self->base, a->pin_num, __rot_changed_irq_handler, GPIO_EDGE_FALL);
+        __ctrl_reg_irq(&self->base, a->pin_num, __rot_changed_irq_handler, IRQ_EVENT_TYPE_EDGE_FALL);
     }
 
     return self;

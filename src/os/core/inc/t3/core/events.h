@@ -35,6 +35,7 @@ event_t *event_create();
 event_t *event_init(event_t *self);
 code_t event_subscribe(event_t *event, event_handler_t callback, void *state);
 bool event_unsubscribe(event_t *event, event_handler_t callback);
+bool event_is_subscribed(event_t *event, event_handler_t callback);
 void event_emit(event_t *event, void *sender, void *args);
 void event_dispose(event_t *event);
 
@@ -47,12 +48,14 @@ code_t event_manager_subscribe(event_manager_t *self, void *id, event_handler_t 
 bool event_manager_unsubscribe(event_manager_t *self, void *id, event_handler_t callback);
 void event_manager_emit(event_manager_t *self, void *id, void *sender, void *args);
 void event_manager_set_enabled(event_manager_t *self, bool enabled);
-void event_manager_dispose(event_manager_t *self);
 code_t event_manager_add_supported_event(event_manager_t *self, void *event_id);
 code_t event_manager_remove_supported_event(event_manager_t *self, void *event_id);
 len_t event_manager_clear_supported_events(event_manager_t *self);
 code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *supported_event_ids);
 bool event_manager_is_supported(event_manager_t *self, void *event_id);
+bool event_manager_is_empty(event_manager_t *self);
+bool event_manager_is_subscribed(event_manager_t *self, void *event_id, event_handler_t callback);
+void event_manager_dispose(event_manager_t *self);
 
 
 

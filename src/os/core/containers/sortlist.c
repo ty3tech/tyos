@@ -123,7 +123,7 @@ code_t sortlist_sort(sortlist_t *self) {
                     // }
                 }
 
-                if (!PTR_VALID_RAM(next_item->next)) {
+                if (next_item->next != NULL && !PTR_VALID_RAM(next_item->next)) {
                     return error(CODE_INVALID_STATE, "sortlist_sort: next_item->next %p is not a valid pointer", next_item->next);
                 }
 
@@ -134,7 +134,7 @@ code_t sortlist_sort(sortlist_t *self) {
             }
         }
 
-        if (!PTR_VALID_RAM(item->next)) {
+        if (item->next != NULL && !PTR_VALID_RAM(item->next)) {
             return error(CODE_INVALID_STATE, "sortlist_sort: item->next %p is not a valid pointer", item->next);
         }
 

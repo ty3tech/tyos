@@ -80,6 +80,9 @@ typedef union {
 
 #define TIMED_ARGS_NONE ((timed_args_t){0})
 #define TIMED_ARGS_TICKS(_n) ((timed_args_t){.ticks = _n})
+#define TIMED_ARGS_US(_n) ((timed_args_t){.ticks = time_convert(_n, TIME_PREC_US, TIME_PREC_TICKS)})
+#define TIMED_ARGS_MS(_n) ((timed_args_t){.ticks = time_convert(_n, TIME_PREC_MS, TIME_PREC_TICKS)})
+#define TIMED_ARGS_SEC(_n) ((timed_args_t){.ticks = time_convert(_n, TIME_PREC_S, TIME_PREC_TICKS)})
 #define TIMED_ARGS_FRAME(_n) ((timed_args_t){.frame = _n})
 #define TIMED_ARGS_COUNT(_n) ((timed_args_t){.count = _n})
 #define TIMED_ARGS_PREDICATE(_n) ((timed_args_t){.predicate = _n})

@@ -204,7 +204,7 @@ code_t hal_irq_enable(irq_t *self) {
 #endif
     } else if (self->type == IRQ_TYPE_GPIO) {
 #if OS_CAPS(IO_GPIO)
-        result = rp2_gpio_irq_enable(self->sub_inst_num, self->flags, true);
+        result = rp2_gpio_irq_enable(self->sub_inst_num, self->event_types, true);
 #endif
     } else if (self->type == IRQ_TYPE_DMA) {
 #if OS_CAPS(IO_DMA)
@@ -292,12 +292,12 @@ code_t hal_irq_set_priority(irq_t *irq, priority_t new_priority) {
 }
 
 //**** IRQ EVENTS ****//
-void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
-    gpio_set_irq_enabled_with_callback(pin_num, event_mask, enabled, (gpio_irq_callback_t)handler);
-}
+// void hal_io_irq_configure(pin_number_t pin_num, io_event_t event_mask, bool enabled, io_event_handler_d handler) {
+//     gpio_set_irq_enabled_with_callback(pin_num, event_mask, enabled, (gpio_irq_callback_t)handler);
+// }
 
-void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
-    gpio_set_irq_enabled(pin_num, event_mask, enabled);
-}
+// void hal_io_irq_set_enabled(pin_number_t pin_num, io_event_t event_mask, bool enabled) {
+//     gpio_set_irq_enabled(pin_num, event_mask, enabled);
+// }
 
 #endif

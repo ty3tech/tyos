@@ -129,7 +129,7 @@ io_pin_t *io_pin_config_out(io_pin_t *self, io_pin_function_t function, io_drive
 }
 
 code_t io_pin_reset(io_pin_t *self) {
-    if (hw_claims_is_claimed(&self->gpio->claims, self->pin_num)) {
+    if (self->gpio != NULL && hw_claims_is_claimed(&self->gpio->claims, self->pin_num)) {
         return error(CODE_ALREADY_CLAIMED, "pin %i is claimed, you must first release the claim before resetting it");
     }
     if (io_pin_has_all_caps(self, GPIO_CAPS_FUNC)) {
@@ -624,6 +624,9 @@ led_t *led_init(led_t *self, io_pin_t *pin, bool init_active) {
     self->pin->active_high = true;
     self->is_active.get = &__led_get_active;
     self->is_active.set = &__led_set_active;
+
+    self->pin->is_active.set(self->pin, init_active);
+    
     return self;
 }
 

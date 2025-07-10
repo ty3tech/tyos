@@ -2,6 +2,7 @@
 
 #include "t3/hal/core.h"
 #include "t3/hal/claims.h"
+#include "t3/hal/irq.h"
 
 
 typedef struct __gpio_ctrl gpio_ctrl_t;
@@ -40,12 +41,12 @@ typedef enum {
     IO_PIN_ACTIVE_HIGH = 1,
 } io_pin_active_mode_t;
 
-typedef enum {
-    GPIO_LEVEL_LOW = 0x1u,
-    GPIO_LEVEL_HIGH = 0x2u,
-    GPIO_EDGE_FALL = 0x4u,
-    GPIO_EDGE_RISE = 0x8u,
-} io_event_t;
+// typedef enum {
+//     GPIO_LEVEL_LOW = 0x1u,
+//     GPIO_LEVEL_HIGH = 0x2u,
+//     GPIO_EDGE_FALL = 0x4u,
+//     GPIO_EDGE_RISE = 0x8u,
+// } io_event_t;
 
 
 // RP2040 specific
@@ -77,6 +78,12 @@ typedef enum {
     IO_PIN_FUNC_DAC,
     IO_PIN_FUNC_UNKNOWN,
 } io_pin_function_t;
+
+typedef struct {
+    io_pin_t *pin;
+    irq_event_type_t event_mask;
+    // irq_flags_t event_mask;
+} gpio_irq_event_args_t;
 
 // TODO: differentiate between optional and required pins in functions?
 // TODO: rename to pin_num_t 
@@ -198,7 +205,7 @@ typedef struct {
     .dispose = NULL
 #define IO_PIN_CONFIG(...) CONFIG(io_pin_config_t, IO_PIN_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
-typedef void(*io_event_handler_d)(pin_number_t pin_num, io_event_t event_mask);
+typedef void(*io_event_handler_d)(pin_number_t pin_num, irq_event_type_t event_mask);
 
 #if HAL_CAPS(GPIO)
 

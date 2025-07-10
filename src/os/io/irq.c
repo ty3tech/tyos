@@ -35,6 +35,7 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
     self->impl = NULL;
     self->priority = PRIORITY_MIN;
     self->flags = IRQ_FLAG_NONE;
+    self->event_types = IRQ_EVENT_TYPE_NONE;
     event_manager_init(&self->events, HASHTABLE_KEY_INT);
     hal_irq_init(self);
 }
@@ -60,6 +61,38 @@ code_t irq_enable_handler(irq_t *self, irq_handler_tr handler) {
 
 code_t irq_enable(irq_t *self) {
     irq_enable_handler(self, NULL);
+}
+
+void irq_set_event_types(irq_t *self, irq_event_type_t event_types) {
+    self->event_types = event_types;
+
+    event_manager_clear_supported_events(&self->events);
+
+    // Set the supported events based on the event types
+    if (has_flags(event_types, IRQ_EVENT_TYPE_TRIGGERED)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_TRIGGERED);
+    }
+    if (has_flags(event_types, IRQ_EVENT_TYPE_RX)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_RX);
+    }
+    if (has_flags(event_types, IRQ_EVENT_TYPE_TX)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_TX);
+    }
+    if (has_flags(event_types, IRQ_EVENT_TYPE_LOW)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_LOW);
+    }
+    if (has_flags(event_types, IRQ_EVENT_TYPE_HIGH)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_HIGH);
+    }
+    if (has_flags(event_types, IRQ_EVENT_TYPE_EDGE_RISE)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_EDGE_RISE);
+    }
+    if (has_flags(event_types, IRQ_EVENT_TYPE_EDGE_FALL)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_EDGE_FALL);
+    }
+    if (has_flags(event_types, IRQ_EVENT_TYPE_DMA_FINISHED)) {
+        event_manager_add_supported_event(&self->events, &IRQ_EVENT_DMA_FINISHED);
+    }
 }
 
 code_t irq_disable(irq_t *self) {

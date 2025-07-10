@@ -1,7 +1,6 @@
 #pragma once
 
 #include "t3/hal/core.h"
-#include "t3/hal/io.h"
 #include "t3/events.h"
 // TODO: hal shouldn't be allowed to reference core directly
 
@@ -75,8 +74,24 @@ typedef enum {
     IRQ_FLAG_HIGH = 64,
     IRQ_FLAG_EDGE_RISE = 128,
     IRQ_FLAG_EDGE_FALL = 256,
+    IRQ_FLAG_EDGE_CHANGE = IRQ_FLAG_EDGE_RISE | IRQ_FLAG_EDGE_FALL,
     IRQ_FLAG_PORT = 512,
 } irq_flags_t;
+
+typedef enum {
+    IRQ_EVENT_TYPE_NONE = 0,
+    IRQ_EVENT_TYPE_TRIGGERED = 1,
+    IRQ_EVENT_TYPE_RX = 2,
+    IRQ_EVENT_TYPE_TX = 4,
+    IRQ_EVENT_TYPE_LOW = 8,
+    IRQ_EVENT_TYPE_HIGH = 16,
+    IRQ_EVENT_TYPE_EDGE_RISE = 32,
+    IRQ_EVENT_TYPE_EDGE_FALL = 64,
+    IRQ_EVENT_TYPE_EDGE_CHANGE = IRQ_EVENT_TYPE_EDGE_RISE | IRQ_EVENT_TYPE_EDGE_FALL,
+    IRQ_EVENT_TYPE_DMA_FINISHED = 128,
+    IRQ_EVENT_TYPE_ERROR = 256,
+} irq_event_type_t;
+
 
 #ifndef irq_inst_num_tr
 #define irq_inst_num_tr inst_num_t
@@ -92,13 +107,11 @@ typedef void(*irq_handler_t)(void);
 // #define irq_flags_tr irq_flags_t
 // #endif
 
-typedef struct {
-    io_pin_t *pin;
-    irq_flags_t event_mask;
-} gpio_irq_event_args_t;
+
 
 typedef struct __irq {
     irq_flags_t flags;
+    irq_event_type_t event_types;
     event_manager_t events;
     irq_inst_num_tr inst_num;
     irq_inst_num_tr sub_inst_num;

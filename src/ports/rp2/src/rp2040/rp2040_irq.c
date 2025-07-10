@@ -1,11 +1,12 @@
 #include "t3_common.h"
+#include "t3/math.h"
 #include "t3/rp2/core.h"
 #include "t3/rp2/irq.h"
 #include "t3/rp2/io.h"
 #include "t3/rp2/dma.h"
 
 
-#if RP2040
+#if __RP2040__
 #if OS_CAPS(IO_IRQ)
 
 #include "hardware/structs/nvic.h"

@@ -1,4 +1,5 @@
 #include "t3/props.h"
+#include "t3/math.h"
 #include "t3/core/log.h"
 #include "t3/containers/hashtable.h"
 

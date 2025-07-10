@@ -5,6 +5,7 @@
 #include "t3/ic/io/snx4595.h"
 #include "t3/core/log.h"
 #include "t3/core/time.h"
+#include "t3/math.h"
 
 
 #if OS_CAPS(IC_SNx4595)

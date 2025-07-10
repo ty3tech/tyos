@@ -5,20 +5,20 @@
 #include "t3/io/pins.h"
 #include "t3/hal/pwm.h"
 
+
 #if OS_CAPS(IO_PWM_OUT)
 
-typedef struct {
-    pwmout_t *pwmout;
-    pwmout_result_t code;
-} pwmout_create_result_t;
-
+code_t pwm_ctrl_init(pwm_ctrl_t *self);
 
 void pwm_reset(void);
 void pwmout_set_top(pwmout_t *self, uint16_t top);
-pwmout_t *pwmout_create(io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency, pwmout_result_t* result);
-pwmout_result_t pwmout_init(pwmout_t *self, io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency);
-code_t pwmout_set_duty_cycle(pwmout_t *self, uint16_t duty);
-void pwmout_set_frequency(pwmout_t *self, uint32_t frequency);
+code_t pwmout_create(inst_num_t inst_num, pwmout_config_t *config, pwmout_result_t* result);
+code_t pwmout_init(pwmout_t *self, inst_num_t inst_num, pwmout_config_t *config, pwmout_result_t* result);
+bool pwmout_is_configured(pwmout_t *self);
+code_t pwmout_set_enabled(pwmout_t *self, bool enabled);
+code_t pwmout_configure(pwmout_t *self, pwmout_config_t *config, pwmout_result_t *out_result);
+code_t pwmout_set_duty_cycle(pwmout_t *self, float duty);
+code_t pwmout_set_frequency(pwmout_t *self, uint32_t frequency);
 // enum pwmout_result_t pwmout_allocate(uint8_t slice, uint8_t ab_channel, bool variable_frequency, uint32_t frequency);
 void pwmout_dispose(pwmout_t *self);
 // void pwmout_free(uint8_t slice, uint8_t ab_channel);

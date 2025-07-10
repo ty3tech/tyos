@@ -518,7 +518,6 @@ void timed_func_reset(timed_func_t *self) {
 code_t timed_func_init(timed_func_t *self, timed_trigger_type_t trigger_type, timed_args_t trigger_arg, 
     timed_repeat_type_t repeat_type, timed_args_t repeat_args, void (*callback)(timed_func_t *timer), void *state) {
     timed_func_reset(self);
-    self->trigger_type = trigger_type;
     self->state = state;
     self->callback = callback;
     self->trigger_type = trigger_type;

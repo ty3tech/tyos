@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 188372;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 1441716;
+volatile static const size_t __STATIC_MEM_ALLOCD = 27276;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 219056;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)

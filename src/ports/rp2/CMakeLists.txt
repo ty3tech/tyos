@@ -19,17 +19,21 @@ function (rp2_post_config_exe)
 
 
     if (TARGET pico_stdio_uart)
-        pico_enable_stdio_usb(${HAL_LIB_NAME} 0)
+        pico_enable_stdio_usb(${HAL_LIB_NAME} 1)
     endif()
 
     if (TARGET pico_stdio_usb)
-        pico_enable_stdio_uart(${HAL_LIB_NAME} 1)
+        pico_enable_stdio_uart(${HAL_LIB_NAME} 0)
     endif()
     
 
-    info("Configuring ${HAL_LIB_NAME} for RP2, setting linker script to: ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld")
-    pico_set_linker_script(${HAL_LIB_NAME} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld)
-
+    if (EXISTS ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld)
+        info("Configuring ${HAL_LIB_NAME} for RP2, setting linker script to: ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld")
+        pico_set_linker_script(${HAL_LIB_NAME} ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link/${PICO_BOARD}.ld)
+    else()
+        info("Configuring ${HAL_LIB_NAME} for RP2, using default sdk linker script")
+    endif()
+    
     # TODO: scan all dirs looking for .pio files and compile them here
     # if ("${HAL_TARGET}" STREQUAL "rp2")
     #     info("generating PIO header for snx4595")

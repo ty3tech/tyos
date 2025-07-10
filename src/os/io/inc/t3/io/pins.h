@@ -1,6 +1,7 @@
 #pragma once
 
 #include "t3/core.h"
+#include "t3/core/events.h"
 #include "t3/hal/io.h"
 #include "t3/hal/serial.h"
 
@@ -63,6 +64,12 @@ void io_pin_toggle(io_pin_t *self);
 // bool io_pin_set_function(io_pin_t *self, io_pin_function_t function);
 // void io_pin_dispose(io_pin_t *pin);
 void io_pin_dispose(io_pin_t *self);
+
+
+// these three functions are implemented in io/board.c since pins can't reference the board without a circular dependency
+code_t io_pin_irq_set_enabled(io_pin_t *self, bool enabled);
+code_t io_pin_irq_add_callback(io_pin_t *self, event_handler_t callback, void *state);
+code_t io_pin_irq_remove_callback(io_pin_t *self, event_handler_t callback);
 
 
 

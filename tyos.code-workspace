@@ -5,6 +5,9 @@
 		},
 		{
 			"path": "../gtrpal"
+		},
+		{
+			"path": "../locky"
 		}
 	],
 	
@@ -16,6 +19,7 @@
 			"ESP32_DIR": "${workspaceFolder}/src/ports/esp32",
 		},
 		"files.associations": {
+			"*.dbclient-js": "javascript",
 			"*.yaml": "yaml",
 			"log.h": "c",
 			"time.h": "c",
@@ -245,7 +249,8 @@
 			"progress.h": "c",
 			"staff.h": "c",
 			"musisync.h": "c",
-			"rhythm.h": "c"
+			"rhythm.h": "c",
+			"nvic.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

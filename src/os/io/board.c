@@ -2,6 +2,7 @@
 #include "t3/io/cpu.h"
 #include "t3/io/pins.h"
 #include "t3/io/gpio.h"
+#include "t3/io/pwm.h"
 #include "t3/io/spi.h"
 #include "t3/io/i2c.h"
 #include "t3/io/uart.h"
@@ -100,6 +101,17 @@ code_t board_init(board_t *self, bool init_gpio) {
             debug("gpio pin %i is reserved", i);
         }
     }
+#endif
+#if OS_CAPS(IO_PWM_OUT) && defined(BOARD_PWMOUT_COUNT)
+    debug("  BOARD_PWMOUT_COUNT: %i", BOARD_PWMOUT_COUNT);
+    try(pwm_ctrl_init(&self->pwm));
+
+    // pwmout_config_t pwm_cfg = PWMOUT_CONFIG();
+    // pwmout_result_t pwm_result;
+    // for (i = 0; i < BOARD_PWMOUT_COUNT; i++) {
+    //     pwmout_t *pwm_out = &self->pwm.outputs[i];
+    //     try(pwmout_init(pwm_out, i, &pwm_cfg, &pwm_result));
+    // }
 #endif
 #if OS_CAPS(IO_ADC)
     debug("  BOARD_ADC_COUNT: %i", BOARD_ADC_COUNT);
@@ -314,6 +326,65 @@ bool board_release_pin(board_t *self, pin_number_t pin_num, pin_num_scheme_t sch
 
 #endif
 
+#if OS_CAPS(IO_PWM_OUT)
+code_t board_claim_available_pwmout(board_t *self, pwmout_t **out_pwmout) {
+    try_fail(board_get_available_pwmout(self, out_pwmout));
+
+    if (*out_pwmout == NULL) {
+        return error(CODE_RESOURCE_UNAVAILABLE, "no available pwmout found");
+    }
+
+    if (!hw_claims_try(&self->pwm.claims, (*out_pwmout)->inst_num, true)) {
+        return error(CODE_CLAIM_FAIL, "pwmout %i is already claimed", (*out_pwmout)->inst_num);
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t board_claim_pwmout(board_t *self, inst_num_t inst_num, pwmout_t **out_pwmout) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(out_pwmout != NULL, CODE_NULL_REF);
+
+    if (inst_num < 0 || inst_num >= BOARD_PWMOUT_COUNT) {
+        return error(CODE_INVALID_PARAM, "invalid pwmout inst_num: %i", inst_num);
+    }
+
+    if (!hw_claims_try(&self->pwm.claims, inst_num, true)) {
+        return error(CODE_CLAIM_FAIL, "pwmout %i is already claimed", inst_num);
+    }
+
+    *out_pwmout = &self->pwm.outputs[inst_num];
+
+    return CODE_SUCCESS;
+}
+
+code_t board_get_available_pwmout(board_t *self, pwmout_t **out_pwmout) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(out_pwmout != NULL, CODE_NULL_REF);
+
+    inst_num_t available_inst = hw_claims_find_available(&self->pwm.claims);
+
+    if (available_inst == INST_NUM_INVALID || available_inst >= BOARD_PWMOUT_COUNT) {
+        return error(CODE_RESOURCE_UNAVAILABLE, "no available pwmout found");
+    }
+    
+    return board_get_pwmout(self, available_inst, out_pwmout);
+}
+
+code_t board_get_pwmout(board_t *self, inst_num_t inst_num, pwmout_t **out_pwmout) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(out_pwmout != NULL, CODE_NULL_REF);
+
+    if (inst_num < 0 || inst_num >= BOARD_PWMOUT_COUNT) {
+        return error(CODE_INVALID_PARAM, "invalid pwmout inst_num: %i", inst_num);
+    }
+
+    *out_pwmout = &self->pwm.outputs[inst_num];
+
+    return CODE_SUCCESS;
+}
+#endif
+
 #if OS_CAPS(IO_UART)
 __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
@@ -411,6 +482,68 @@ irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num) {
     irq_t *irq = board_get_irq_type(self, IRQ_TYPE_GPIO, pin_num);
     irq->sub_inst_num = pin_num;
     return irq;
+}
+
+code_t io_pin_irq_set_enabled(io_pin_t *self, bool enabled) {
+    irq_t *irq = board_get_gpio_irq(&BOARD_LOCAL, self->pin_nums.gpio);
+
+    if (irq == NULL) {
+        return error(CODE_NOT_FOUND, "gpio[%i] does not have irq", self->pin_nums.gpio);
+    }
+
+    if (enabled) {
+        return irq_enable(irq);
+    } else {
+        return irq_disable(irq);
+    }
+}
+
+code_t io_pin_irq_add_callback(io_pin_t *self, event_handler_t callback, void *state) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(callback != NULL, CODE_NULL_REF);
+    
+    irq_t *irq = board_get_gpio_irq(&BOARD_LOCAL, self->pin_nums.gpio);
+
+    if (irq == NULL) {
+        return error(CODE_NOT_FOUND, "gpio[%i] does not have irq", self->pin_nums.gpio);
+    }
+
+    try_fail(event_manager_subscribe(&irq->events, &IRQ_EVENT_GPIO, callback, state != NULL ? state : self));
+
+    if (!irq->enabled) {
+        // if the irq is not enabled, enable it
+        code_t result = irq_enable(irq);
+        if (FAILURE) {
+            error(result, "failed to enable irq for gpio[%i]", self->pin_nums.gpio);
+            return CODE_PARTIAL_SUCCESS;
+        }
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t io_pin_irq_remove_callback(io_pin_t *self, event_handler_t callback) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(callback != NULL, CODE_NULL_REF);
+    
+    irq_t *irq = board_get_gpio_irq(&BOARD_LOCAL, self->pin_nums.gpio);
+
+    if (irq == NULL) {
+        return error(CODE_NOT_FOUND, "gpio[%i] does not have irq", self->pin_nums.gpio);
+    }
+
+    try_fail(event_manager_unsubscribe(&irq->events, &IRQ_EVENT_GPIO, callback));
+
+    if (event_manager_is_empty(&irq->events)) {
+        // if there are no more callbacks, disable the irq
+        code_t result = irq_disable(irq);
+        if (FAILURE) {
+            error(result, "failed to disable irq for gpio[%i]", self->pin_nums.gpio);
+            return CODE_PARTIAL_SUCCESS;
+        }
+    }
+
+    return CODE_SUCCESS;
 }
 
 irq_mask_tr board_get_irq_user_mask(board_t *self) {

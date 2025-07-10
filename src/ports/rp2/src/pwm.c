@@ -5,6 +5,7 @@
 
 #include "hardware/clocks.h"
 #include "hardware/platform_defs.h"
+#include "t3/io/pwm.h"
 
 
 uint32_t target_slice_frequencies[NUM_PWM_SLICES];
@@ -106,27 +107,29 @@ pwmout_result_t __pwmout_allocate(uint8_t slice, uint8_t ab_channel, bool variab
     return PWMOUT_OK;
 }
 
-pwmout_result_t hal_pwm_create(pwmout_t *self, io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency) {
+pwmout_result_t hal_pwm_init(pwmout_t *self, pwmout_config_t *config) {
+    if (config == NULL || config->pin == NULL) {
+        return PWMOUT_INITIALIZATION_ERROR;
+    }
+    
     // TODO: claim_pin...
     pwmout_result_t result = PWMOUT_OK;
 
-    if (frequency == 0 || frequency > (clock_get_hz(clk_sys) / 2)) {
+    if (config->frequency == 0 || config->frequency > (clock_get_hz(clk_sys) / 2)) {
         result = PWMOUT_INVALID_FREQUENCY;
         return result;
     }
 
-    self->pin = pin;
-    self->variable_frequency = variable_frequency;
-    self->duty_cycle = duty;
+    self->pin = config->pin;
 
-    uint8_t slice = pwm_gpio_to_slice_num(pin->pin_num);
-    uint8_t ab_channel = pwm_gpio_to_channel(pin->pin_num);
+    uint8_t slice = pwm_gpio_to_slice_num(config->pin->pin_num);
+    uint8_t ab_channel = pwm_gpio_to_channel(config->pin->pin_num);
 
     // if (!pwm_claim_slice_ab_channels(slice)) {
     //     return PWMOUT_ALL_TIMERS_ON_PIN_IN_USE;
     // }
 
-    result = __pwmout_allocate(slice, ab_channel, variable_frequency, frequency);
+    result = __pwmout_allocate(slice, ab_channel, self->variable_frequency, config->frequency);
     if (result != PWMOUT_OK) {
         return result;
     }
@@ -134,40 +137,56 @@ pwmout_result_t hal_pwm_create(pwmout_t *self, io_pin_t *pin, uint16_t duty, uin
     self->slice = slice;
     self->ab_channel = ab_channel;
 
-    if (target_slice_frequencies[slice] != frequency) {
+    if (target_slice_frequencies[slice] != config->frequency) {
         // Reset the counter and compare values.
         pwm_hw->slice[slice].ctr = PWM_CH0_CTR_RESET;
-        hal_pwm_set_duty_cycle(self, duty);
-        hal_pwmout_set_frequency(self, frequency);
-        pwm_set_enabled(slice, true);
+        hal_pwm_set_duty_cycle(self, config->duty);
+        hal_pwmout_set_frequency(self, config->frequency);
     } else {
-        hal_pwmout_set_frequency(self, frequency);
-        hal_pwm_set_duty_cycle(self, duty);
+        hal_pwmout_set_frequency(self, config->frequency);
+        hal_pwm_set_duty_cycle(self, config->duty);
     }
 
-    // Connect to the pad last to avoid any glitches from changing settings.
-    gpio_set_function(pin->pin_num, GPIO_FUNC_PWM);
+    try(hal_pwmout_set_enabled(self, self->is_enabled));
 
     return result;
 }
 
-code_t hal_pwm_set_duty_cycle(pwmout_t *self, uint16_t duty) {
-    self->duty_cycle = duty;
+code_t hal_pwm_set_duty_cycle(pwmout_t *self, float duty) {
+    uint16_t duty16 = (uint16_t)(duty * 65535.0f);
     // Do arithmetic in 32 bits to prevent overflow.
     uint16_t compare_count;
-    if (duty == 65535) {
+    if (duty16 == 65535) {
         // Ensure that 100% duty cycle is 100% full on and not rounded down,
         // but do MIN() to keep value in range, just in case.
         compare_count = MIN(UINT16_MAX, (uint32_t)self->top + 1);
     } else {
-        compare_count = ((uint32_t)duty * self->top + PWM_MAX_TOP / 2) / PWM_MAX_TOP;
+        compare_count = ((uint32_t)duty16 * self->top + PWM_MAX_TOP / 2) / PWM_MAX_TOP;
     }
     // compare_count is the CC register value, which should be TOP+1 for 100% duty cycle.
     pwm_set_chan_level(self->slice, self->ab_channel, compare_count);
 
+    self->duty_cycle = duty;
+
     return CODE_SUCCESS;
 }
 
+code_t hal_pwmout_set_enabled(pwmout_t *self, bool enabled) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatecs(self->pin != NULL, CODE_INVALID_PARAM, "hal_pwmout_set_enabled: pin must be set before enabling PWM output");
+    
+    pwm_set_enabled(self->slice, enabled);
+
+    // TODO: ensure this is how to properly enable/disable the PWM output.
+    if (enabled) {
+        // Connect to the pad last to avoid any glitches from changing settings.
+        gpio_set_function(self->pin->pin_nums.gpio, GPIO_FUNC_PWM);
+    } else {
+        gpio_set_function(self->pin->pin_nums.gpio, GPIO_FUNC_NULL);
+    }
+
+    return CODE_SUCCESS;
+}
 
 void hal_pwmout_set_top(pwmout_t *self, uint16_t top) {
     self->actual_frequency = clock_get_hz(clk_sys) / top;
@@ -228,8 +247,6 @@ void hal_pwm_deinit(pwmout_t *self) {
         pwm_set_enabled(self->slice, false);
     }
     self->is_disposed = true;
-    // TODO: free?
-    mem->free(self);
 }
 
 #endif

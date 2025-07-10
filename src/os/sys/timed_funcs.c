@@ -139,6 +139,11 @@ static code_t __place_timed_func(timed_func_t *func) {
 
     // transform any relative frame or time triggers into absolute ones so that we don't have 
     // to keep track of when they were registered and can just use the current frame/ticks
+
+    // TODO: this can be very confusing for users, if the register a relative delay trigger,
+    // and attempt to re-use it later, it will be converted to an absolute trigger
+    // and will either trigger immediately or not at all, depending on the current time
+    // we really should find a better way to handle this
     if (func->trigger_type == TIMED_TRIGGER_REL_FRAME) {
         func->trigger.frame = sys.clk.frame + func->trigger.frame;
         func->trigger_type = TIMED_TRIGGER_ABS_FRAME;
@@ -253,7 +258,6 @@ code_t os_exec_timed_funcs(frame_t frame) {
         return __error(CODE_INVALID_STATE, "timed function %u is already executing", __exec_func->id);
     }
 
-    bool auto_sort_revert = __timed_funcs.auto_sort;
     
     if (__timed_funcs.count == 0) {
         return CODE_SUCCESS;
@@ -262,13 +266,15 @@ code_t os_exec_timed_funcs(frame_t frame) {
         // otherwise, we could end up with a circular list. the process routine expects items
         // that are re-registered to be at the end of the list, and if we auto-sort
         // they could end up anywhere
-        warn("os_exec_timed_funcs: timed_funcs list is set to auto-sort, this can cause problems. disabling while processing...");
+        // warn("os_exec_timed_funcs: timed_funcs list is set to auto-sort, this can cause problems. disabling while processing...");
         __timed_funcs.auto_sort = false;
     } else if (!__timed_funcs.is_sorted) {
         if_not_try(sortlist_sort(&__timed_funcs)) {
             return __error(CODE_INVALID_STATE, "failed to sort timed functions");
         }
     }
+    
+    bool auto_sort_revert = __timed_funcs.auto_sort;
     
     code_t result = CODE_SUCCESS;
     timed_func_t *prev = NULL;

@@ -149,7 +149,9 @@ typedef struct __cli_writer {
     stream_t *stream;
     uint16_t width;
     ansi_log_t ansi;
+#if OS_CAPS(CORE_MARKDOWN)
     md_writer_t md;
+#endif
     bool auto_terminate;
     bool auto_newline;
     void(*write)(cli_writer_t *self, char *format, ...);

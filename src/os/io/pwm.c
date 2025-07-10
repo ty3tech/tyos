@@ -1,6 +1,7 @@
 
 #include "t3/io/pwm.h"
 #include "t3/core/mem.h"
+#include "t3/io/gpio.h"
 
 
 // Per the RP2040 datasheet:
@@ -17,18 +18,136 @@
 
 #if OS_CAPS(IO_PWM_OUT)
 
-pwmout_t *pwmout_create(io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency, pwmout_result_t* result) {
-    pwmout_t *self = mem->alloc(sizeof(pwmout_t));
-    *result = pwmout_init(self, pin, duty, frequency, variable_frequency);
-    return self;
+
+
+code_t pwm_ctrl_init(pwm_ctrl_t *self) {
+    hw_claims_init(&self->claims, 0, BOARD_PWMOUT_COUNT - 1);
+    
+    pwmout_config_t pwm_cfg = PWMOUT_CONFIG();
+    pwmout_result_t pwm_result;
+    for (slen_t i = 0; i < BOARD_PWMOUT_COUNT; i++) {
+        pwmout_t *pwm_out = &self->outputs[i];
+        try(pwmout_init(pwm_out, i, &pwm_cfg, &pwm_result));
+    }
+    return CODE_SUCCESS;
 }
 
-pwmout_result_t pwmout_init(pwmout_t *self, io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency) {
-    return hal_pwm_create(self, pin, duty, frequency, variable_frequency);
+
+
+
+static bool __pwmout_is_disposed(pwmout_t *self) {
+    return self == NULL || self->is_disposed == true;
+}
+
+code_t pwmout_create(inst_num_t inst_num, pwmout_config_t *config, pwmout_result_t* out_result) {
+    pwmout_t *self = MALLOC(sizeof(pwmout_t));
+    validate_alloc(self);
+
+    code_t result = pwmout_init(self, inst_num, config, out_result);
+
+    if (FAILURE) {
+        FREE(self);
+    }
+
+    return result;
+}
+
+code_t pwmout_init(pwmout_t *self, inst_num_t inst_num, pwmout_config_t *config, pwmout_result_t *out_result) {
+    if (config == NULL) {
+        config = &PWMOUT_CONFIG();
+    }
+    
+    self->inst_num = inst_num;
+    self->is_disposed = false;
+
+    return pwmout_configure(self, config, out_result);
+}
+
+bool pwmout_is_configured(pwmout_t *self) {
+    if (__pwmout_is_disposed(self)) {
+        return false;
+    }
+    return self->pin != NULL && self->actual_frequency > 0 && self->duty_cycle >= 0.0f && self->duty_cycle <= 1.0f;
+}
+
+code_t pwmout_set_pin(pwmout_t *self, io_pin_t *pin, pwmout_result_t *out_result) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(pin != NULL, CODE_INVALID_PARAM);
+
+    if (__pwmout_is_disposed(self)) {
+        return error(CODE_DISPOSED, "pwmout_set_pin: pwmout is disposed");
+    }
+
+    if (self->pin == pin) {
+        return CODE_NO_CHANGE;
+    }
+
+    self->pin = pin;
+
+    // Reconfigure the PWM output with the new pin.
+    return pwmout_configure(self, NULL, out_result);
+}
+
+code_t pwmout_configure(pwmout_t *self, pwmout_config_t *config, pwmout_result_t *out_result) {
+    if (__pwmout_is_disposed(self)) {
+        return error(CODE_DISPOSED, "pwmout_configure: pwmout is disposed");
+    }
+
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(config != NULL, CODE_INVALID_PARAM);
+
+    self->pin = config->pin;
+    self->duty_cycle = config->duty;
+    self->actual_frequency = config->frequency;
+    self->variable_frequency = config->variable_frequency;
+    self->is_enabled = config->is_enabled;
+
+    pwmout_result_t result = hal_pwm_init(self, config);
+    if (out_result != NULL) {
+        *out_result = result;
+    }
+
+    if (result != PWMOUT_OK) {
+        return error(CODE_INIT_FAIL, "pwmout_init: failed to create PWM output: %d", result);
+    }
+    
+    return CODE_SUCCESS;
+}
+
+code_t pwmout_set_enabled(pwmout_t *self, bool enabled) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    if (self->is_enabled == enabled) {
+        return CODE_NO_CHANGE;
+    }
+    
+    if (!pwmout_is_configured(self)) {
+        return error(CODE_DISPOSED, "pwmout_set_enabled: pwmout is not configured");
+    }
+
+    try_fail(hal_pwmout_set_enabled(self, enabled));
+    self->is_enabled = enabled;
+    return CODE_SUCCESS;
+}
+
+code_t pwmout_set_frequency(pwmout_t *self, uint32_t frequency) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    if (self->actual_frequency == frequency) {
+        return CODE_NO_CHANGE; // No change
+    }
+
+    if (!pwmout_is_configured(self)) {
+        return error(CODE_DISPOSED, "pwmout_set_frequency: pwmout is not configured");
+    }
+
+    hal_pwmout_set_frequency(self, frequency);
+
+    return CODE_SUCCESS;
 }
 
 // TODO: move more of this logic out of the hal
-code_t pwmout_set_duty_cycle(pwmout_t *self, uint16_t duty) {
+code_t pwmout_set_duty_cycle(pwmout_t *self, float duty) {
     code_t result = hal_pwm_set_duty_cycle(self, duty);
 
     if (result == CODE_SUCCESS) {
@@ -38,17 +157,26 @@ code_t pwmout_set_duty_cycle(pwmout_t *self, uint16_t duty) {
     return result;
 }
 
-bool pwmout_deinited(pwmout_t *self) {
-    return self == NULL || self->is_disposed == true;
-}
-
 void pwmout_dispose(pwmout_t *self) {
-    if (pwmout_deinited(self)) {
+    if (__pwmout_is_disposed(self)) {
         return;
     }
+
+    if (self->pin != NULL) {
+        if (self->pin->gpio != NULL) {
+            gpio_ctrl_release_pin(self->pin->gpio, self->pin);
+            self->pin = NULL;
+        } else {
+            // If the pin is not controlled by a GPIO controller, we cannot release it.
+            // This might happen if the pin was not properly initialized or if it was
+            // created without a GPIO controller.
+            warn("pwmout_dispose: pin is not controlled by a GPIO controller");
+        }
+        self->pin = NULL;
+    }
+    
     hal_pwm_deinit(self);
-    // reset_pin_number(self->pin);
-    self->pin = NULL;
+    self->is_disposed = true;
 }
 
 #endif
