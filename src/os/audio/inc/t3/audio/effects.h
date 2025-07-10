@@ -25,9 +25,9 @@ typedef struct {
 typedef struct {
     audio_plugin_t base;
     float attack;
-    ctrl(pot, attack);
+    CTRL(pot, attack);
     float decay;
-    ctrl(pot, decay);
+    CTRL(pot, decay);
     float sustain;
     ctrl_map_f sustain_ctrl;
     float release;

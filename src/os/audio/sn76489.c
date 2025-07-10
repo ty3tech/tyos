@@ -8,6 +8,7 @@
 #include "t3/audio/sn76489.h"
 #include "t3/audio/sound.h"
 #include "t3/io/pwm.h"
+#include "t3/io/board.h"
 // TODO: HAL
 // #include "hardware/divider.h"
 // #include "hardware/clocks.h"
@@ -311,20 +312,23 @@ static bool is_disposed(sn76489_t *self) {
     return self->clock == NULL;
 }
 
-sn76489_t *sn76489_create(io_pin_t *clk, sn76489_config_t *config) {
-    sn76489_t *self = (sn76489_t*)mem->alloc(sizeof(sn76489_t));
-    try(sn76489_init(self, clk, config));
+sn76489_t *sn76489_create(sn76489_config_t *config) {
+    sn76489_t *self = (sn76489_t*)MALLOC(sizeof(sn76489_t));
+    validate_allocn(self);
+    if_not_try(sn76489_init(self, config)) {
+        // if sn76489_init fails, free the memory and return NULL
+        FREE(self);
+        return NULL;
+    }
     return self;
 }
 
-code_t sn76489_init(sn76489_t *self, io_pin_t *clk, sn76489_config_t *config) {
+code_t sn76489_init(sn76489_t *self, sn76489_config_t *config) {
     // !!!REMINDER: Pins from the shift_register must be connected in reverse order to the sn76489
     // (i.e. snx4595.1 -> sn76489.8, snx4595.2 -> sn76489.7, etc.)
     // Maybe the byte creation logic can be reversed to allow the order to match
-    
-    if (config == NULL) {
-        config = &SN76489_CONFIG();
-    }
+    validatec(config != NULL, CODE_NULL_REF);
+    validatecs(config->clk_pin != NULL || config->clk_pwm != NULL, CODE_NULL_REF, "sn76489_init: clk_pin or clk_pwm must be set in config");
     
     self->ce = io_pin_config_out(config->ce, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
     self->we = io_pin_config_out(config->we, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, false);
@@ -361,17 +365,42 @@ code_t sn76489_init(sn76489_t *self, io_pin_t *clk, sn76489_config_t *config) {
     }
     self->clock_freq = config->clock_freq;
 
-    if (clk != NULL) {
+    if (config->clk_pwm != NULL) {
+        self->clock = config->clk_pwm;
+        if (!pwmout_is_configured(self->clock)) {
+            return error(CODE_INVALID_ARGS, "sn76489_init: clk_pwm must be configured before passing to sn76489_init");
+        }
+    } else if (config->clk_pin != NULL) {
+        try_fail(board_claim_available_pwmout(&BOARD_LOCAL, &self->clock));
+        
         pwmout_result_t result = PWMOUT_OK;
-        self->clock = pwmout_create(clk, 0xffff / 2, self->clock_freq, false, &result);
+        pwmout_config_t pwm_cfg = PWMOUT_CONFIG(
+            .pin = config->clk_pin
+        );
+        try_fail(pwmout_configure(self->clock, &pwm_cfg, &result));
+        
+        // self->clock = pwmout_create(config->clk_pin, 0xffff / 2, self->clock_freq, false, &result);
 
         if (result != PWMOUT_OK) {
             return error(CODE_RESOURCE_UNAVAILABLE, "error creating pwmout: %i", result);
         }
     } else {
         // external clock connected directly to the SN76489AN
+        info("sn76489_init: no clock configured, expecting external clock to be connected to SN76489AN");
         self->clock = NULL;
     }
+    
+    // if (clk != NULL) {
+    //     pwmout_result_t result = PWMOUT_OK;
+    //     self->clock = pwmout_create(clk, 0xffff / 2, self->clock_freq, false, &result);
+
+    //     if (result != PWMOUT_OK) {
+    //         return error(CODE_RESOURCE_UNAVAILABLE, "error creating pwmout: %i", result);
+    //     }
+    // } else {
+    //     // external clock connected directly to the SN76489AN
+    //     self->clock = NULL;
+    // }
 
     if (pin_cnt > 0) {
         if (pin_cnt != SN76489_OUTPUT_PIN_COUNT) {

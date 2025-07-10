@@ -261,15 +261,29 @@ static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc
 #if HAL_CAPS(PWM_OUT)
     if (blk != NULL) {
         pwmout_result_t result;
-        pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
-        if (result == PWMOUT_OK) {
-            self->backlight_pwm = pwm;
+        // pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
+        pwmout_t *pwm = NULL;
+        if_try(board_claim_available_pwmout(&BOARD_LOCAL, &pwm)) {
+            pwmout_config_t pwm_cfg = PWMOUT_CONFIG(
+                .duty = .5f,
+                .frequency = 100000,
+                .pin = blk,
+                .variable_frequency = false,
+                .is_enabled = true,
+            );
 
-            st7789v2_set_backlight(self, 1.0);
-            config->set_backlight = __st7789v2_display_set_backlight;
+            if_try(pwmout_configure(pwm, &pwm_cfg, &result) && result == PWMOUT_OK) {
+                self->backlight_pwm = pwm;
+
+                st7789v2_set_backlight(self, 1.0);
+                config->set_backlight = __st7789v2_display_set_backlight;
+            } else {
+                self->backlight_pwm = NULL;
+                error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
+            }
         } else {
             self->backlight_pwm = NULL;
-            error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
+            error(CODE_ERROR, "failed to claim pwmout for backlight, board_claim_available_pwmout failed");
         }
     } else {
         self->backlight_pwm = NULL;

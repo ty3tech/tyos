@@ -43,7 +43,7 @@ typedef struct {
     .variable_frequency = false, \
     .pin = NULL, \
     .is_enabled = true
-#define PWMOUT_CONFIG(...) CONFIG(pwmout_config_t, PWMOUT_CONFIG_DEFAULTS, OPT_VARGS(__VA_ARGS__))
+#define PWMOUT_CONFIG(...) CONFIG(pwmout_config_t, PWMOUT_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
 
 typedef struct {
     hw_claims_t claims;

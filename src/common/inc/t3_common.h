@@ -247,6 +247,7 @@ extern len_t len(void *parray, size_t item_size);
 #define validatecs(_cond, _code, _msg) if (!(_cond)) return error(_code, _msg)
 #define validatecsf(_cond, _code, _msg, ...) if (!(_cond)) return error(_code, _msg, __VA_ARGS__)
 #define validate_alloc(_ptr) if (_ptr == NULL) return error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr)
+#define validate_allocn(_ptr) if (_ptr == NULL) error(CODE_ALLOC_FAIL, "failed to allocate memory for "#_ptr); return NULL
 #define __validate(_cond) if (_cond) { _os_code = CODE_SUCCESS; } else { _os_code = CODE_VALIDATION_FAILURE; }
 #define if_validate(_cond) __validate(_cond) if (_os_code >= CODE_SUCCESS)
 #define if_not_validate(_cond) __validate(_cond) if (_os_code < CODE_SUCCESS)

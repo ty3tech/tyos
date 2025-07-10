@@ -6,6 +6,6 @@ t3_add_board_specs(PICO2 1)
 
 t3_add_board_specs(BOARD_STORAGE_DEVICE_COUNT 1)
 t3_add_board_specs(BOARD_STORAGE_PARTITION_COUNT 2)
-t3_add_board_specs(BOARD_FLASH_STORAGE_SIZE 4194304) # pico2 have 4MB QSPI flash, however rp2350 supports up to 16MB and 2 devices
+t3_add_board_specs(BOARD_FLASH_STORAGE_SIZE 4194304u) # pico2 have 4MB QSPI flash, however rp2350 supports up to 16MB and 2 devices
 
 endsection()

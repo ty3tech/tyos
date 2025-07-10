@@ -25,11 +25,18 @@
 
 
 // TODO: make more of this user configurable
-#define FLASH_TOTAL_SIZE (uint32_t)BOARD_FLASH_STORAGE_SIZE
+#define FLASH_TOTAL_SIZE BOARD_FLASH_STORAGE_SIZE
 #define FLASH_PERSISTENT_SIZE (1024 * 16)
-#define FLASH_ROM_SIZE FLASH_TOTAL_SIZE - FLASH_PERSISTENT_SIZE
-#define FLASH_START (storage_ptr_t)(XIP_BASE)
-#define FLASH_END (storage_ptr_t)(XIP_BASE + FLASH_TOTAL_SIZE)
+#define FLASH_ROM_SIZE (FLASH_TOTAL_SIZE - FLASH_PERSISTENT_SIZE)
+#define FLASH_START ((storage_ptr_t)(XIP_BASE))
+#define FLASH_END ((storage_ptr_t)(XIP_BASE + FLASH_TOTAL_SIZE))
+#ifdef XIP_END
+#if (XIP_BASE + FLASH_TOTAL_SIZE) != XIP_END
+#pragma error "XIP_END must match FLASH_END"
+#endif
+#else
+#define XIP_END (size_t)FLASH_END
+#endif
 #define FLASH_PERSISTENT_START (storage_ptr_t)(FLASH_END - FLASH_PERSISTENT_SIZE)
 #define FLASH_PERSISTENT_END FLASH_END
 #define FLASH_BLOCK_COUNT (FLASH_TOTAL_SIZE / FLASH_BLOCK_SIZE)

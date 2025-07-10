@@ -56,6 +56,12 @@ typedef struct {
     io_pin_t *we;
     io_pin_t *rdy;
     io_pin_t *outputs[SN76489_OUTPUT_PIN_COUNT];
+    // optional, if set, the SN76489 will use this PWM output for the clock signal
+    // if omitted, one will be allocated internally
+    pwmout_t *clk_pwm; 
+    // optional, if set, the SN76489 will attempt to use this pin to create a PWM output for the clock signal
+    // if omitted, one will be allocated internally
+    io_pin_t *clk_pin;
     // if true, the SN76489 will set the SN76489_FLAGS_AUTO_UPDATE, causing automatic updates 
     // of the output pins after any change to the channels tone, attenuation, or noise type/shift rate
     bool auto_update; 
@@ -71,6 +77,8 @@ typedef struct {
     .we = NULL, \
     .rdy = NULL, \
     .outputs = {NULL}, \
+    .clk_pwm = NULL, \
+    .clk_pin = NULL, \
     .auto_update = true, \
     .shift_reg = NULL
 #define SN76489_CONFIG(...) CONFIG(sn76489_config_t, SN76489_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
@@ -132,8 +140,8 @@ code_t sn76489_sound_init(sn76489_sound_t *sound, sn76489_t *hw);
 #endif
 
 
-sn76489_t *sn76489_create(io_pin_t *clk, sn76489_config_t *config);
-code_t sn76489_init(sn76489_t *self, io_pin_t *clk, sn76489_config_t *config);
+sn76489_t *sn76489_create(sn76489_config_t *config);
+code_t sn76489_init(sn76489_t *self, sn76489_config_t *config);
 audio_impl_t *sn76489_get_audio_impl(sn76489_t *self);
 void sn76489_mute(sn76489_t *self);
 code_t sn76489_set_atten(sn76489_t *self, uint8_t channel, uint8_t atten);

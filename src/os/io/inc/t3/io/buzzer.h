@@ -47,7 +47,7 @@ typedef struct {
     .pwm_pin = NULL, \
     .pwm = NULL, \
     .is_enabled = false
-#define BUZZER_CONFIG(...) CONFIG(buzzer_config_t, BUZZER_CONFIG_DEFAULTS, OPT_VARGS(__VA_ARGS__))
+#define BUZZER_CONFIG(...) CONFIG(buzzer_config_t, BUZZER_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
 
 
 code_t buzzer_init(buzzer_t *self, buzzer_config_t *config);
