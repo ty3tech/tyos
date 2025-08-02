@@ -185,9 +185,16 @@
  */
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))        /**< min function */
 
+#define __validate(_self) \
+    validatecs(_self != NULL, CODE_NULL_REF, "mpu6050: self is NULL"); \
+    validatecs(_self->inited, CODE_UNINITIALIZED, "mpu6050: not initialized");
+#define __validate_dmp(_self) \
+    __validate(_self); \
+    validatecs(_self->dmp_inited, CODE_UNINITIALIZED, "mpu6050: dmp is not initialized");
+
 static code_t __validate_i2c(mpu6050_t *self)
 {
-    validatec(self != NULL, CODE_NULL_REF)
+    validatec(self != NULL, CODE_NULL_REF);
     validatecs(self->i2c_dev != NULL, CODE_UNINITIALIZED, "i2c_dev is NULL");
     return CODE_SUCCESS;
 }
@@ -246,7 +253,7 @@ static code_t a_mpu6050_iic_write(mpu6050_t *self, uint8_t reg, uint8_t *buf, ui
  *            - 2 len is invalid
  * @note      none
  */
-static uint8_t a_mpu6050_write_mem(mpu6050_t *self, uint16_t addr, uint8_t *buf, uint16_t len)
+static code_t a_mpu6050_write_mem(mpu6050_t *self, uint16_t addr, uint8_t *buf, uint16_t len)
 {
     uint8_t tmp[2];
 
@@ -255,19 +262,15 @@ static uint8_t a_mpu6050_write_mem(mpu6050_t *self, uint16_t addr, uint8_t *buf,
 
     if (tmp[1] + len > 256)                                                                       /* check the range */
     {
-        return 2;                                                                                 /* return error */
+        return error(CODE_OUT_OF_BOUNDS, "mpu6050: write_mem %i + %i is out of range (256)", tmp[1], len);
     }
 
-    if (self->iic_write(self->iic_addr, MPU6050_REG_BANK_SEL, (uint8_t *)tmp, 2) != 0)        /* write data */
-    {
-        return 1;                                                                                 /* return error */
+    if_not_try_seq(
+        a_mpu6050_iic_write(self, MPU6050_REG_BANK_SEL, (uint8_t *)tmp, 2),        /* write data */
+        a_mpu6050_iic_write(self, MPU6050_REG_MEM, (uint8_t *)buf, len)) {           /* write data */
+        return error(_os_code, "mpu6050: write mem failed.");                         /* write mem failed */
     }
-    if (self->iic_write(self->iic_addr, MPU6050_REG_MEM, (uint8_t *)buf, len) != 0)           /* write data */
-    {
-        return 1;                                                                                 /* return error */
-    }
-
-    return 0;                                                                                     /* success return 0 */
+    return CODE_SUCCESS;                                                                                     /* success return 0 */
 }
 
 /**
@@ -282,7 +285,7 @@ static uint8_t a_mpu6050_write_mem(mpu6050_t *self, uint16_t addr, uint8_t *buf,
  *             - 2 len is invalid
  * @note       none
  */
-static uint8_t a_mpu6050_read_mem(mpu6050_t *self, uint16_t addr, uint8_t *buf, uint16_t len)
+static code_t a_mpu6050_read_mem(mpu6050_t *self, uint16_t addr, uint8_t *buf, uint16_t len)
 {
     uint8_t tmp[2];
 
@@ -291,19 +294,15 @@ static uint8_t a_mpu6050_read_mem(mpu6050_t *self, uint16_t addr, uint8_t *buf, 
 
     if (tmp[1] + len > 256)                                                                       /* check the range */
     {
-        return 2;                                                                                 /* return error */
+        return error(CODE_OUT_OF_BOUNDS, "mpu6050: read_mem %i + %i is out of range (256)", tmp[1], len);
     }
 
-    if (self->iic_write(self->iic_addr, MPU6050_REG_BANK_SEL, (uint8_t *)tmp, 2) != 0)        /* write data */
-    {
-        return 1;                                                                                 /* return error */
+    if_not_try_seq(
+        a_mpu6050_iic_write(self, MPU6050_REG_BANK_SEL, (uint8_t *)tmp, 2),        /* write data */
+        a_mpu6050_iic_read(self, MPU6050_REG_MEM, (uint8_t *)buf, len)) {           /* read data */
+        return error(_os_code, "mpu6050: read mem failed.");                          /* read mem failed */
     }
-    if (self->iic_read(self->iic_addr, MPU6050_REG_MEM, (uint8_t *)buf, len) != 0)            /* read data */
-    {
-        return 1;                                                                                 /* return error */
-    }
-
-    return 0;                                                                                     /* success return 0 */
+    return CODE_SUCCESS;                                                                                     /* success return 0 */
 }
 
 /**
@@ -321,43 +320,23 @@ static uint8_t a_mpu6050_reset_fifo(mpu6050_t *self)
     uint8_t fifo_enable;
     uint8_t user_ctrl;
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_ENABLE, &int_enable, 1);            /* read the int enable */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: read int enable register failed.\n");              /* read int enable register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_ENABLE, &int_enable, 1)) {            /* read the int enable */
+        return error(_os_code, "mpu6050: read int enable register failed.");              /* read int enable register failed */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, &fifo_enable, 1);              /* read the fifo enable */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: read fifo enable register failed.\n");             /* read fifo enable register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, &fifo_enable, 1)) {              /* read the fifo enable */
+        return error(_os_code, "mpu6050: read fifo enable register failed.");             /* read fifo enable register failed */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, &user_ctrl, 1);              /* read the user ctrl */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: read user ctrl register failed.\n");               /* read user ctrl register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, &user_ctrl, 1)) {             /* read the user ctrl */
+        return error(_os_code, "mpu6050: read user ctrl register failed.");               /* read user ctrl register failed */
     }
 
     prev = 0;                                                                            /* set 0 */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_ENABLE, &prev, 1);                 /* disable all interrupt */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: write int enable register failed.\n");             /* write int enable register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_INT_ENABLE, &prev, 1)) {                 /* disable all interrupt */
+        return error(_os_code, "mpu6050: write int enable register failed.");             /* write int enable register failed */
     }
     prev = 0;                                                                            /* set 0 */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, &prev, 1);                    /* disable all fifo */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: write fifo enable register failed.\n");            /* write fifo enable register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, &prev, 1)) {                    /* disable all fifo */
+        return error(_os_code, "mpu6050: write fifo enable register failed.");            /* write fifo enable register failed */
     }
     user_ctrl &= ~(1 << 6);                                                              /* disable the fifo */
     user_ctrl &= ~(1 << 7);                                                              /* disable the dmp */
@@ -369,14 +348,10 @@ static uint8_t a_mpu6050_reset_fifo(mpu6050_t *self)
     {
         user_ctrl |= 1 << 2;                                                             /* reset the fifo */
     }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, &user_ctrl, 1);             /* write the user ctrl */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: write user ctrl register failed.\n");              /* write user ctrl register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, &user_ctrl, 1)) {             /* write the user ctrl */
+        return error(_os_code, "mpu6050: write user ctrl register failed.");              /* write user ctrl register failed */
     }
-    self->delay_ms(50);                                                                /* delay 50 ms */
+    sleep_ms(50);                                                                /* delay 50 ms */
     if (self->dmp_inited == 1)                                                         /* if we use dmp */
     {
         user_ctrl |= (1 << 6) | (1 << 7);                                                /* enable fifo and dmp */
@@ -385,30 +360,18 @@ static uint8_t a_mpu6050_reset_fifo(mpu6050_t *self)
     {
         user_ctrl |= 1 << 6;                                                             /* enable fifo */
     }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, &user_ctrl, 1);             /* write the user ctrl */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: write user ctrl register failed.\n");              /* write user ctrl register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, &user_ctrl, 1)) {             /* write the user ctrl */
+        return error(_os_code, "mpu6050: write user ctrl register failed.");              /* write user ctrl register failed */
     }
 
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_ENABLE, &int_enable, 1);           /* restore the int enable */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: write int enable register failed.\n");             /* write int enable register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_INT_ENABLE, &int_enable, 1)) {           /* restore the int enable */
+        return error(_os_code, "mpu6050: write int enable register failed.");             /* write int enable register failed */
     }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, &fifo_enable, 1);             /* restore the fifo enable */
-    if (res != 0)                                                                        /* check the result */
-    {
-        self->debug_print("mpu6050: write fifo enable register failed.\n");            /* write fifo enable register failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, &fifo_enable, 1)) {             /* restore the fifo enable */
+        return error(_os_code, "mpu6050: write fifo enable register failed.");            /* write fifo enable register failed */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -484,21 +447,30 @@ static void a_mpu6050_dmp_decode_gesture(mpu6050_t *self, uint8_t gesture[4])
     tap = 0x3F & gesture[3];                                   /* set the tap */
     if ((gesture[1] & MPU6050_DMP_INT_SRC_TAP) != 0)           /* check the tap output */
     {
-        uint8_t direction, count;
-
-        direction = tap >> 3;                                  /* get the direction */
-        count = (tap % 8) + 1;                                 /* get the count */
+        mpu6050_dmp_tap_event_args_t eargs = {
+            .direction = tap >> 3,
+            .count = (tap % 8) + 1
+        };
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_dmp_tap, self, &eargs);
+#else
         if (self->dmp_tap_callback != NULL)                  /* check the dmp tap callback */
         {
-            self->dmp_tap_callback(direction, count);        /* run the dmp tap callback */
+            self->dmp_tap_callback(eargs.direction, eargs.count);        /* run the dmp tap callback */
         }
+#endif 
     }
     if ((gesture[1] & MPU6050_DMP_INT_SRC_ORIENT) != 0)        /* check the orient output */
     {
+        uint8_t eargs = orient >> 6;
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_dmp_orient, self, &eargs);
+#else
         if (self->dmp_orient_callback != NULL)               /* check the dmp orient callback */
         {
-            self->dmp_orient_callback(orient >> 6);          /* run the dmp orient callback */
+            self->dmp_orient_callback(eargs);          /* run the dmp orient callback */
         }
+#endif
     }
 }
 
@@ -518,11 +490,7 @@ static uint8_t a_mpu6050_get_accel_prod_shift(mpu6050_t *self, float *st_shift)
     uint8_t shift_code[3];
     uint8_t i;
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, tmp, 4);      /* read the tmp */
-    if (res != 0)                                                           /* check the result */
-    {
-        return 1;                                                           /* return error */
-    }
+    try_fail(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, tmp, 4));      /* read the tmp */
 
     shift_code[0] = ((tmp[0] & 0xE0) >> 3) | ((tmp[3] & 0x30) >> 4);        /* shift code 0 */
     shift_code[1] = ((tmp[1] & 0xE0) >> 3) | ((tmp[3] & 0x0C) >> 2);        /* shift code 1 */
@@ -542,7 +510,7 @@ static uint8_t a_mpu6050_get_accel_prod_shift(mpu6050_t *self, float *st_shift)
         }
     }
 
-    return 0;                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                               /* success return 0 */
 }
 
 /**
@@ -560,10 +528,8 @@ static uint8_t a_mpu6050_accel_self_test(mpu6050_t *self, int32_t *bias_regular,
     uint8_t j, result = 0;
     float st_shift[3], st_shift_cust, st_shift_var;
 
-    if (a_mpu6050_get_accel_prod_shift(self, st_shift) != 0)               /* get accel prod shift */
-    {
-        return 1;                                                            /* return error */
-    }
+    try_fail(a_mpu6050_get_accel_prod_shift(self, st_shift));               /* get accel prod shift */
+
     for (j = 0; j < 3; j++)                                                  /* 3 times */
     {
         st_shift_cust = labs(bias_regular[j] - bias_st[j]) / 65536.f;        /* get the st shift cust */
@@ -605,11 +571,7 @@ static uint8_t a_mpu6050_gyro_self_test(mpu6050_t *self, int32_t *bias_regular, 
     uint8_t tmp[3];
     float st_shift, st_shift_cust, st_shift_var;
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, tmp, 3);       /* read tmp */
-    if (res != 0)                                                            /* check the result */
-    {
-        return 1;                                                            /* return error */
-    }
+    try_fail(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, tmp, 3));       /* read tmp */
 
     tmp[0] &= 0x1F;                                                          /* set part 0 */
     tmp[1] &= 0x1F;                                                          /* set part 1 */
@@ -666,58 +628,25 @@ static uint8_t a_mpu6050_get_st_biases(mpu6050_t *self,
 
     data[0] = 0x01;                                                                                 /* set 0x01 */
     data[1] = 0x00;                                                                                 /* set 0x00 */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, data, 2);                             /* write pwr mgmt1 */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
-    self->delay_ms(200);                                                                          /* delay 200ms */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, data, 2));                             /* write pwr mgmt1 */
+    sleep_ms(200);                                                                          /* delay 200ms */
     data[0] = 0;                                                                                    /* set 0 */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_ENABLE, data, 1);                             /* write int enable */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, data, 1);                                /* write the fifo enable */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, data, 1);                             /* write the pwr mgmt 1 */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, data, 1);                           /* write the i2c mst ctrl */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, data, 1);                              /* write the user ctrl */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_ENABLE, data, 1));                             /* write int enable */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, data, 1));                                /* write the fifo enable */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, data, 1));                             /* write the pwr mgmt 1 */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, data, 1));                           /* write the i2c mst ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, data, 1));                              /* write the user ctrl */
 
     data[0] = 1 << 3 | 1 << 2;                                                                      /* set fifo and dmp reset */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, data, 1);                              /* write user ctrl */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
-    self->delay_ms(15);                                                                           /* delay 15 ms */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, data, 1));                              /* write user ctrl */
+
+    sleep_ms(15);                                                                           /* delay 15 ms */
     data[0] = 0x01;                                                                                 /* set 0x01 */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_CONFIG, data, 1);                                 /* write config */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_CONFIG, data, 1));                                 /* write config */
+
     data[0] = 0x00;                                                                                 /* set 0 */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SMPRT_DIV, data, 1);                              /* write div */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SMPRT_DIV, data, 1));                              /* write div */
+
     if (hw_test_enable != 0)                                                                        /* if enable */
     {
         data[0] = 0x00 | 0xE0;                                                                      /* set 250dps and test */
@@ -726,11 +655,9 @@ static uint8_t a_mpu6050_get_st_biases(mpu6050_t *self,
     {
         data[0] = 0x00;                                                                             /* set 250dps */
     }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_GYRO_CONFIG, data, 1);                            /* read the gyro config */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
+
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_GYRO_CONFIG, data, 1));                            /* read the gyro config */
+    
     if (hw_test_enable != 0)                                                                        /* if enable */
     {
         data[0] = 0x18 | 0xE0;                                                                      /* enable 2g and test */
@@ -739,41 +666,24 @@ static uint8_t a_mpu6050_get_st_biases(mpu6050_t *self,
     {
         data[0] = 0x18;                                                                             /* enable 2g */
     }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_ACCEL_CONFIG, data, 1);                           /* read the accel config */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_ACCEL_CONFIG, data, 1));                           /* read the accel config */
+
     if (hw_test_enable != 0)                                                                        /* if enable */
     {
-        self->delay_ms(200);                                                                      /* delay 200ms */
+        sleep_ms(200);                                                                      /* delay 200ms */
     }
 
     data[0] = 1 << 6;                                                                               /* enable fifo */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, data, 1);                              /* write user ctrl */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
-    data[0] = 0x78;                                                                                 /* enable xyz */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, data, 1);                                /* write fifo enable */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
-    self->delay_ms(50);                                                                           /* delay 50 ms */
-    data[0] = 0x00;                                                                                 /* set disable */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, data, 1);                                /* write fifo enable */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, data, 1));                              /* write user ctrl */
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_COUNTH, data, 2);                             /* read fifo counter */
-    if (res != 0)                                                                                   /* check the result */
-    {
-        return 1;                                                                                   /* return error */
-    }
+    data[0] = 0x78;                                                                                 /* enable xyz */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, data, 1));                                /* write fifo enable */
+
+    sleep_ms(50);                                                                           /* delay 50 ms */
+    data[0] = 0x00;                                                                                 /* set disable */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, data, 1));                                /* write fifo enable */
+    try_fail(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_COUNTH, data, 2));                             /* read fifo counter */
+
     cnt = ((uint16_t)data[0] << 8) | data[1];                                                       /* set the counter */
     pack_cnt = cnt / 12;                                                                            /* set the packet counter */
 
@@ -788,11 +698,7 @@ static uint8_t a_mpu6050_get_st_biases(mpu6050_t *self,
         int16_t accel_cur[3];
         int16_t gyro_cur[3];
 
-        res = a_mpu6050_iic_read(self, MPU6050_REG_R_W, data, 12);                                /* read data */
-        if (res != 0)                                                                               /* check the result */
-        {
-            return 1;                                                                               /* return error */
-        }
+        try_fail(a_mpu6050_iic_read(self, MPU6050_REG_R_W, data, 12));                                /* read data */
 
         accel_cur[0] = ((int16_t)data[0] << 8) | data[1];                                           /* accel cur 0 */
         accel_cur[1] = ((int16_t)data[2] << 8) | data[3];                                           /* accel cur 1 */
@@ -823,7 +729,7 @@ static uint8_t a_mpu6050_get_st_biases(mpu6050_t *self,
         accel_offset[2] += 65536L;                                                                  /* +65536 */
     }
 
-    return 0;                                                                                       /* success return 0 */
+    return CODE_SUCCESS;                                                                                       /* success return 0 */
 }
 
 /**
@@ -839,7 +745,7 @@ static uint8_t a_mpu6050_get_st_biases(mpu6050_t *self,
  *            - 6 set program start failed
  * @note      none
  */
-uint8_t mpu6050_dmp_load_firmware(mpu6050_t *self)
+code_t mpu6050_dmp_load_firmware(mpu6050_t *self)
 {
     uint8_t res;
     uint16_t i;
@@ -848,19 +754,11 @@ uint8_t mpu6050_dmp_load_firmware(mpu6050_t *self)
     uint8_t tmp[2];
     uint8_t cur[16];
 
-    if (self == NULL)                                                                  /* check self */
-    {
-        return 2;                                                                        /* return error */
-    }
-    if (self->inited != 1)                                                             /* check self initialization */
-    {
-        return 3;                                                                        /* return error */
-    }
+    __validate(self);
+
     if (self->dmp_inited != 0)                                                         /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is running.\n");                               /* dmp is running */
-
-        return 4;                                                                        /* return error */
+        return error(CODE_INVALID_ACTION, "mpu6050: dmp is running.");                               /* dmp is running */
     }
 
     size = MPU6050_DMP_CODE_SIZE;                                                        /* set the code size */
@@ -868,41 +766,24 @@ uint8_t mpu6050_dmp_load_firmware(mpu6050_t *self)
     {
         this_write = MIN(16, size - i);                                                  /* get the written size */
 
-        res = a_mpu6050_write_mem(self, i, (uint8_t *)(gs_mpu6050_dmp_code + i),
-                                  this_write);                                           /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
-        res = a_mpu6050_read_mem(self, i, cur, this_write);                            /* read data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: read mem failed.\n");                          /* read mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, i, (uint8_t *)(gs_mpu6050_dmp_code + i),
+                                  this_write));                                           /* write data */
+        try_fail(a_mpu6050_read_mem(self, i, cur, this_write));                            /* read data */
         if (memcmp(gs_mpu6050_dmp_code + i, cur, this_write) != 0)                       /* check the code */
         {
-            self->debug_print("mpu6050: code compare error.\n");                       /* code compare error */
-
-            return 5;                                                                    /* return error */
+            return error(_os_code, "mpu6050: code compare error.");                       /* code compare error */
         }
     }
     tmp[0] = (0x0400 >> 8) & 0xFF;                                                       /* set the addr high */
     tmp[1] = (0x0400 >> 0) & 0xFF;                                                       /* set the addr low */
 
-    if (self->iic_write(self->iic_addr, MPU6050_REG_PROGRAM_START,
-                         (uint8_t *)tmp, 2) != 0)                                        /* write data */
-    {
-        self->debug_print("mpu6050: set program start failed.\n");                     /* set program start failed */
-
-        return 6;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_PROGRAM_START,
+                         (uint8_t *)tmp, 2) != 0) {                                        /* write data */
+        return error(_os_code, "mpu6050: set program start failed.");                     /* set program start failed */
     }
     self->dmp_inited = 1;                                                              /* flag the dmp inited bit */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -932,7 +813,7 @@ uint8_t mpu6050_dmp_set_pedometer_walk_time(mpu6050_t *self, uint32_t ms)
     }
     if (self->dmp_inited != 1)                                                         /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                            /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                            /* dmp is not inited */
 
         return 4;                                                                        /* return error */
     }
@@ -943,15 +824,9 @@ uint8_t mpu6050_dmp_set_pedometer_walk_time(mpu6050_t *self, uint32_t ms)
     tmp[2] = (uint8_t)((ms >> 8) & 0xFF);                                                /* set part 2 */
     tmp[3] = (uint8_t)(ms & 0xFF);                                                       /* set part 3 */
 
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_PEDSTD_TIMECTR, tmp, 4);             /* write data */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                             /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_PEDSTD_TIMECTR, tmp, 4));             /* write data */
 
-        return 1;                                                                        /* return error */
-    }
-
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -981,22 +856,16 @@ uint8_t mpu6050_dmp_get_pedometer_walk_time(mpu6050_t *self, uint32_t *ms)
     }
     if (self->dmp_inited != 1)                                                   /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                      /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                      /* dmp is not inited */
 
         return 4;                                                                  /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_PEDSTD_TIMECTR, tmp, 4);        /* read data */
-    if (res != 0)                                                                  /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                        /* read mem failed */
-
-        return 1;                                                                  /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_PEDSTD_TIMECTR, tmp, 4));        /* read data */
     *ms = (((uint32_t)tmp[0] << 24) | ((uint32_t)tmp[1] << 16) |
            ((uint32_t)tmp[2] << 8) | tmp[3]) * 20;                                 /* get the ms */
 
-    return 0;                                                                      /* success return 0 */
+    return CODE_SUCCESS;                                                                      /* success return 0 */
 }
 
 /**
@@ -1026,7 +895,7 @@ uint8_t mpu6050_dmp_set_pedometer_step_count(mpu6050_t *self, uint32_t count)
     }
     if (self->dmp_inited != 1)                                                         /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                            /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                            /* dmp is not inited */
 
         return 4;                                                                        /* return error */
     }
@@ -1036,15 +905,9 @@ uint8_t mpu6050_dmp_set_pedometer_step_count(mpu6050_t *self, uint32_t count)
     tmp[2] = (uint8_t)((count >> 8) & 0xFF);                                             /* set part 2 */
     tmp[3] = (uint8_t)(count & 0xFF);                                                    /* set part 3 */
 
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_PEDSTD_STEPCTR, tmp, 4);             /* write data */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                             /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_PEDSTD_STEPCTR, tmp, 4));             /* write data */
 
-        return 1;                                                                        /* return error */
-    }
-
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -1074,22 +937,16 @@ uint8_t mpu6050_dmp_get_pedometer_step_count(mpu6050_t *self, uint32_t *count)
     }
     if (self->dmp_inited != 1)                                                   /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                      /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                      /* dmp is not inited */
 
         return 4;                                                                  /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_PEDSTD_STEPCTR, tmp, 4);        /* read data */
-    if (res != 0)                                                                  /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                        /* read mem failed */
-
-        return 1;                                                                  /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_PEDSTD_STEPCTR, tmp, 4));        /* read data */
     *count = (((uint32_t)tmp[0] << 24) | ((uint32_t)tmp[1] << 16) |
              ((uint32_t)tmp[2] << 8) | tmp[3]);                                    /* get the ms */
 
-    return 0;                                                                      /* success return 0 */
+    return CODE_SUCCESS;                                                                      /* success return 0 */
 }
 
 /**
@@ -1119,7 +976,7 @@ uint8_t mpu6050_dmp_set_shake_reject_timeout(mpu6050_t *self, uint16_t ms)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
@@ -1128,15 +985,9 @@ uint8_t mpu6050_dmp_set_shake_reject_timeout(mpu6050_t *self, uint16_t ms)
     tmp[0] = (ms >> 8) & 0xFF;                                                 /* set part 0 */
     tmp[1] = (ms >> 0) & 0xFF;                                                 /* set part 1 */
 
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_88, tmp, 2);             /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_88, tmp, 2));             /* write data */
 
-        return 1;                                                              /* return error */
-    }
-
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1166,22 +1017,16 @@ uint8_t mpu6050_dmp_get_shake_reject_timeout(mpu6050_t *self, uint16_t *ms)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_1_88, tmp, 2);              /* read data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                    /* read mem failed */
-
-        return 1;                                                              /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_1_88, tmp, 2));              /* read data */
     *ms = (uint16_t)((uint16_t)tmp[0] << 8) | tmp[1];                          /* get the raw time */
     *ms *= (1000 / MPU6050_DMP_SAMPLE_RATE);                                   /* convert time */
 
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1211,7 +1056,7 @@ uint8_t mpu6050_dmp_set_shake_reject_time(mpu6050_t *self, uint16_t ms)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
@@ -1220,15 +1065,9 @@ uint8_t mpu6050_dmp_set_shake_reject_time(mpu6050_t *self, uint16_t ms)
     tmp[0] = (ms >> 8) & 0xFF;                                                 /* set part 0 */
     tmp[1] = (ms >> 0) & 0xFF;                                                 /* set part 1 */
 
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_90, tmp, 2);             /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_90, tmp, 2));             /* write data */
 
-        return 1;                                                              /* return error */
-    }
-
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1258,22 +1097,16 @@ uint8_t mpu6050_dmp_get_shake_reject_time(mpu6050_t *self, uint16_t *ms)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_1_90, tmp, 2);              /* read data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                    /* read mem failed */
-
-        return 1;                                                              /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_1_90, tmp, 2));              /* read data */
     *ms = (uint16_t)((uint16_t)tmp[0] << 8) | tmp[1];                          /* get the raw time */
     *ms *= (1000 / MPU6050_DMP_SAMPLE_RATE);                                   /* convert time */
 
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1304,7 +1137,7 @@ uint8_t mpu6050_dmp_set_shake_reject_thresh(mpu6050_t *self, uint16_t dps)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
@@ -1315,15 +1148,9 @@ uint8_t mpu6050_dmp_set_shake_reject_thresh(mpu6050_t *self, uint16_t dps)
     tmp[2] = (uint8_t)(((uint32_t)thresh_scaled >> 8) & 0xFF);                 /* set the part 1 */
     tmp[3] = (uint8_t)((uint32_t)thresh_scaled & 0xFF);                        /* set the part 0 */
 
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_92, tmp, 4);             /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_92, tmp, 4));             /* write data */
 
-        return 1;                                                              /* return error */
-    }
-
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1354,24 +1181,18 @@ uint8_t mpu6050_dmp_get_shake_reject_thresh(mpu6050_t *self, uint16_t *dps)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_1_92, tmp, 4);              /* read data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                    /* read mem failed */
-
-        return 1;                                                              /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_1_92, tmp, 4));              /* read data */
     thresh_scaled = (((uint32_t)tmp[0] << 24) | ((uint32_t)tmp[1] << 16) |
                     ((uint32_t)tmp[2] << 8) | tmp[3]);                         /* get the thresh scaled */
     *dps = (uint16_t)((float)(thresh_scaled) /
                      ((float)(MPU6050_DMP_GYRO_SF) / 1000.0f));                /* convert the thresh scaled */
 
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1401,7 +1222,7 @@ uint8_t mpu6050_dmp_set_tap_time_multi(mpu6050_t *self, uint16_t ms)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
@@ -1410,15 +1231,9 @@ uint8_t mpu6050_dmp_set_tap_time_multi(mpu6050_t *self, uint16_t ms)
     tmp[0] = (ms >> 8) & 0xFF;                                                 /* set part 0 */
     tmp[1] = (ms >> 0) & 0xFF;                                                 /* set part 1 */
 
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_218, tmp, 2);            /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_218, tmp, 2));            /* write data */
 
-        return 1;                                                              /* return error */
-    }
-
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1448,22 +1263,16 @@ uint8_t mpu6050_dmp_get_tap_time_multi(mpu6050_t *self, uint16_t *ms)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_1_218, tmp, 2);             /* read data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                    /* read mem failed */
-
-        return 1;                                                              /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_1_218, tmp, 2));             /* read data */
     *ms = (uint16_t)((uint16_t)tmp[0] << 8) | tmp[1];                          /* get the raw time */
     *ms *= (1000 / MPU6050_DMP_SAMPLE_RATE);                                   /* convert time */
 
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1493,7 +1302,7 @@ uint8_t mpu6050_dmp_set_tap_time(mpu6050_t *self, uint16_t ms)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
@@ -1502,15 +1311,9 @@ uint8_t mpu6050_dmp_set_tap_time(mpu6050_t *self, uint16_t ms)
     tmp[0] = (ms >> 8) & 0xFF;                                                 /* set part 0 */
     tmp[1] = (ms >> 0) & 0xFF;                                                 /* set part 1 */
 
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_TAPW_MIN, tmp, 2);           /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_TAPW_MIN, tmp, 2));           /* write data */
 
-        return 1;                                                              /* return error */
-    }
-
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1540,22 +1343,16 @@ uint8_t mpu6050_dmp_get_tap_time(mpu6050_t *self, uint16_t *ms)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_TAPW_MIN, tmp, 2);            /* read data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                    /* read mem failed */
-
-        return 1;                                                              /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_TAPW_MIN, tmp, 2));            /* read data */
     *ms = (uint16_t)((uint16_t)tmp[0] << 8) | tmp[1];                          /* get the raw time */
     *ms *= (1000 / MPU6050_DMP_SAMPLE_RATE);                                   /* convert time */
 
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1586,27 +1383,21 @@ uint8_t mpu6050_dmp_set_min_tap_count(mpu6050_t *self, uint8_t cnt)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
     if ((cnt < 1) || (cnt > 4))                                                /* check cnt */
     {
-        self->debug_print("mpu6050: cnt must be between 1 and 4.\n");        /* cnt must be between 1 and 4 */
+        error(_os_code, "mpu6050: cnt must be between 1 and 4.");        /* cnt must be between 1 and 4 */
 
         return 5;                                                              /* return error */
     }
 
     tmp = cnt - 1;                                                             /* set the counter */
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_79, &tmp, 1);            /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_79, &tmp, 1));            /* write data */
 
-        return 1;                                                              /* return error */
-    }
-
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -1636,21 +1427,15 @@ uint8_t mpu6050_dmp_get_min_tap_count(mpu6050_t *self, uint8_t *cnt)
     }
     if (self->dmp_inited != 1)                                          /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");             /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");             /* dmp is not inited */
 
         return 4;                                                         /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_1_79, &tmp, 1);        /* read data */
-    if (res != 0)                                                         /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");               /* read mem failed */
-
-        return 1;                                                         /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_1_79, &tmp, 1));        /* read data */
     *cnt = tmp + 1;                                                       /* set the counter */
 
-    return 0;                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                             /* success return 0 */
 }
 
 /**
@@ -1679,7 +1464,7 @@ uint8_t mpu6050_dmp_set_gyro_calibrate(mpu6050_t *self, mpu6050_bool_t enable)
     }
     if (self->dmp_inited != 1)                                                        /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                           /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                           /* dmp is not inited */
 
         return 4;                                                                       /* return error */
     }
@@ -1688,31 +1473,19 @@ uint8_t mpu6050_dmp_set_gyro_calibrate(mpu6050_t *self, mpu6050_bool_t enable)
     {
         uint8_t regs[9] = {0xb8, 0xaa, 0xb3, 0x8d, 0xb4, 0x98, 0x0d, 0x35, 0x5d};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_MOTION_BIAS, regs, 9);        /* write data */
-        if (res != 0)                                                                   /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                        /* write mem failed */
-
-            return 1;                                                                   /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_MOTION_BIAS, regs, 9));        /* write data */
         self->mask |= MPU6050_DMP_FEATURE_GYRO_CAL;                                   /* set the mask */
 
-        return 0;                                                                       /* success return 0 */
+        return CODE_SUCCESS;                                                                       /* success return 0 */
     }
     else                                                                                /* disable */
     {
         uint8_t regs[9] = {0xb8, 0xaa, 0xaa, 0xaa, 0xb0, 0x88, 0xc3, 0xc5, 0xc7};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_MOTION_BIAS, regs, 9);        /* write data */
-        if (res != 0)                                                                   /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                        /* write mem failed */
-
-            return 1;                                                                   /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_MOTION_BIAS, regs, 9));        /* write data */
         self->mask &= ~MPU6050_DMP_FEATURE_GYRO_CAL;                                  /* set the mask */
 
-        return 0;                                                                       /* success return 0 */
+        return CODE_SUCCESS;                                                                       /* success return 0 */
     }
 }
 
@@ -1742,7 +1515,7 @@ uint8_t mpu6050_dmp_set_3x_quaternion(mpu6050_t *self, mpu6050_bool_t enable)
     }
     if (self->dmp_inited != 1)                                              /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                 /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                 /* dmp is not inited */
 
         return 4;                                                             /* return error */
     }
@@ -1751,45 +1524,25 @@ uint8_t mpu6050_dmp_set_3x_quaternion(mpu6050_t *self, mpu6050_bool_t enable)
     {
         uint8_t regs[4] = {0xC0, 0xC2, 0xC4, 0xC6};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_LP_QUAT, regs, 4);  /* write data */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-            return 1;                                                         /* return error */
-        }
-        res = a_mpu6050_reset_fifo(self);                                   /* reset the fifo */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: reset fifo failed.\n");             /* reset fifo failed */
-
-            return 1;                                                         /* return error */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_LP_QUAT, regs, 4));  /* write data */
+        if_not_try(a_mpu6050_reset_fifo(self)) {                                   /* reset the fifo */
+            return error(_os_code, "mpu6050: reset fifo failed.");             /* reset fifo failed */
         }
         self->mask |= MPU6050_DMP_FEATURE_3X_QUAT;                          /* set the mask */
 
-        return 0;                                                             /* success return 0 */
+        return CODE_SUCCESS;                                                             /* success return 0 */
     }
     else                                                                      /* disable */
     {
         uint8_t regs[4] = {0x8B, 0x8B, 0x8B, 0x8B};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_LP_QUAT, regs, 4);  /* write data */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-            return 1;                                                         /* return error */
-        }
-        res = a_mpu6050_reset_fifo(self);                                   /* reset the fifo */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: reset fifo failed.\n");             /* reset fifo failed */
-
-            return 1;                                                         /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_LP_QUAT, regs, 4));  /* write data */
+        if_not_try(a_mpu6050_reset_fifo(self)) {                                   /* reset the fifo */
+            return error(_os_code, "mpu6050: reset fifo failed.");             /* reset fifo failed */
+        }                                 /* reset the fifo */
         self->mask &= ~MPU6050_DMP_FEATURE_3X_QUAT;                         /* set the mask */
 
-        return 0;                                                             /* success return 0 */
+        return CODE_SUCCESS;                                                             /* success return 0 */
     }
 }
 
@@ -1819,7 +1572,7 @@ uint8_t mpu6050_dmp_set_6x_quaternion(mpu6050_t *self, mpu6050_bool_t enable)
     }
     if (self->dmp_inited != 1)                                              /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                 /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                 /* dmp is not inited */
 
         return 4;                                                             /* return error */
     }
@@ -1828,45 +1581,26 @@ uint8_t mpu6050_dmp_set_6x_quaternion(mpu6050_t *self, mpu6050_bool_t enable)
     {
         uint8_t regs[4] = {0x20, 0x28, 0x30, 0x38};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_8, regs, 4);        /* write data */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_8, regs, 4));        /* write data */
 
-            return 1;                                                         /* return error */
-        }
-        res = a_mpu6050_reset_fifo(self);                                   /* reset the fifo */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: reset fifo failed.\n");             /* reset fifo failed */
-
-            return 1;                                                         /* return error */
+        if_not_try(a_mpu6050_reset_fifo(self)) {                                   /* reset the fifo */
+            return error(_os_code, "mpu6050: reset fifo failed.");             /* reset fifo failed */
         }
         self->mask |= MPU6050_DMP_FEATURE_6X_QUAT;                          /* set the mask */
 
-        return 0;                                                             /* success return 0 */
+        return CODE_SUCCESS;                                                             /* success return 0 */
     }
     else                                                                      /* disable */
     {
         uint8_t regs[4] = {0xA3, 0xA3, 0xA3, 0xA3};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_8, regs, 4);        /* write data */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-            return 1;                                                         /* return error */
-        }
-        res = a_mpu6050_reset_fifo(self);                                   /* reset the fifo */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: reset fifo failed.\n");             /* reset fifo failed */
-
-            return 1;                                                         /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_8, regs, 4));        /* write data */
+        if_not_try(a_mpu6050_reset_fifo(self)) {                                   /* reset the fifo */
+            return error(_os_code, "mpu6050: reset fifo failed.");             /* reset fifo failed */
+        }                                 /* reset the fifo */
         self->mask &= ~MPU6050_DMP_FEATURE_6X_QUAT;                         /* set the mask */
 
-        return 0;                                                             /* success return 0 */
+        return CODE_SUCCESS;                                                             /* success return 0 */
     }
 }
 
@@ -1896,7 +1630,7 @@ uint8_t mpu6050_dmp_set_interrupt_mode(mpu6050_t *self, mpu6050_dmp_interrupt_mo
     }
     if (self->dmp_inited != 1)                                              /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                 /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                 /* dmp is not inited */
 
         return 4;                                                             /* return error */
     }
@@ -1908,16 +1642,9 @@ uint8_t mpu6050_dmp_set_interrupt_mode(mpu6050_t *self, mpu6050_dmp_interrupt_mo
                                        0x91, 0xb6, 0x09,
                                        0xb4, 0xd9};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_FIFO_ON_EVENT,
-                                  (uint8_t *)regs_continuous, 11);            /* write data */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-            return 1;                                                         /* return error */
-        }
-
-        return 0;                                                             /* success return 0 */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_FIFO_ON_EVENT,
+                                  (uint8_t *)regs_continuous, 11));            /* write data */
+        return CODE_SUCCESS;                                                             /* success return 0 */
     }
     else                                                                      /* disable */
     {
@@ -1926,16 +1653,9 @@ uint8_t mpu6050_dmp_set_interrupt_mode(mpu6050_t *self, mpu6050_dmp_interrupt_mo
                                     0x91, 0xb6, 0xda,
                                     0xb4, 0xda};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_FIFO_ON_EVENT,
-                                  (uint8_t *)regs_gesture, 11);               /* write data */
-        if (res != 0)                                                         /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-            return 1;                                                         /* return error */
-        }
-
-        return 0;                                                             /* success return 0 */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_FIFO_ON_EVENT,
+                                  (uint8_t *)regs_gesture, 11));               /* write data */
+        return CODE_SUCCESS;                                                             /* success return 0 */
     }
 }
 
@@ -1967,7 +1687,7 @@ uint8_t mpu6050_dmp_set_gyro_bias(mpu6050_t *self, int32_t bias[3])
     }
     if (self->dmp_inited != 1)                                                                    /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                                       /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                                       /* dmp is not inited */
 
         return 4;                                                                                   /* return error */
     }
@@ -1996,37 +1716,19 @@ uint8_t mpu6050_dmp_set_gyro_bias(mpu6050_t *self, int32_t bias[3])
     regs[1] = (uint8_t)((gyro_bias_body[0] >> 16) & 0xFF);                                          /* set part 1 */
     regs[2] = (uint8_t)((gyro_bias_body[0] >> 8) & 0xFF);                                           /* set part 2 */
     regs[3] = (uint8_t)(gyro_bias_body[0] & 0xFF);                                                  /* set part 3 */
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_EXT_GYRO_BIAS_X, (uint8_t *)regs, 4);           /* write data */
-    if (res != 0)                                                                                   /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                                        /* write mem failed */
-
-        return 1;                                                                                   /* return error */
-    }
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_EXT_GYRO_BIAS_X, (uint8_t *)regs, 4));           /* write data */
     regs[0] = (uint8_t)((gyro_bias_body[1] >> 24) & 0xFF);                                          /* set part 0 */
     regs[1] = (uint8_t)((gyro_bias_body[1] >> 16) & 0xFF);                                          /* set part 1 */
     regs[2] = (uint8_t)((gyro_bias_body[1] >> 8) & 0xFF);                                           /* set part 2 */
     regs[3] = (uint8_t)(gyro_bias_body[1] & 0xFF);                                                  /* set part 3 */
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_EXT_GYRO_BIAS_Y, (uint8_t *)regs, 4);           /* write data */
-    if (res != 0)                                                                                   /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                                        /* write mem failed */
-
-        return 1;                                                                                   /* return error */
-    }
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_EXT_GYRO_BIAS_Y, (uint8_t *)regs, 4));           /* write data */
     regs[0] = (uint8_t)((gyro_bias_body[2] >> 24) & 0xFF);                                          /* set part 0 */
     regs[1] = (uint8_t)((gyro_bias_body[2] >> 16) & 0xFF);                                          /* set part 1 */
     regs[2] = (uint8_t)((gyro_bias_body[2] >> 8) & 0xFF);                                           /* set part 2 */
     regs[3] = (uint8_t)(gyro_bias_body[2] & 0xFF);                                                  /* set part 3 */
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_EXT_GYRO_BIAS_Z, (uint8_t *)regs, 4);           /* write data */
-    if (res != 0)                                                                                   /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                                        /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_EXT_GYRO_BIAS_Z, (uint8_t *)regs, 4));           /* write data */
 
-        return 1;                                                                                   /* return error */
-    }
-
-    return 0;                                                                                       /* success return 0 */
+    return CODE_SUCCESS;                                                                                       /* success return 0 */
 }
 
 /**
@@ -2060,15 +1762,15 @@ uint8_t mpu6050_dmp_set_accel_bias(mpu6050_t *self, int32_t bias[3])
     }
     if (self->dmp_inited != 1)                                                            /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                               /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                               /* dmp is not inited */
 
         return 4;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read accelerometer config failed.\n");                /* read accelerometer config failed */
+        error(_os_code, "mpu6050: read accelerometer config failed.");                /* read accelerometer config failed */
 
         return 1;                                                                           /* return error */
     }
@@ -2121,15 +1823,9 @@ uint8_t mpu6050_dmp_set_accel_bias(mpu6050_t *self, int32_t bias[3])
     regs[9] = (uint8_t)((accel_bias_body[2] >> 16) & 0xFF);                                 /* set reg 9 */
     regs[10] = (uint8_t)((accel_bias_body[2] >> 8) & 0xFF);                                 /* set reg 10 */
     regs[11] = (uint8_t)(accel_bias_body[2] & 0xFF);                                        /* set reg 11 */
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_ACCEL_BIAS, (uint8_t *)regs, 12);       /* write data */
-    if (res != 0)                                                                           /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                                /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_ACCEL_BIAS, (uint8_t *)regs, 12));       /* write data */
 
-        return 1;                                                                           /* return error */
-    }
-
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -2165,7 +1861,7 @@ uint8_t mpu6050_dmp_set_orientation(mpu6050_t *self, int8_t mat[9])
     }
     if (self->dmp_inited != 1)                                          /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");             /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");             /* dmp is not inited */
 
         return 4;                                                         /* return error */
     }
@@ -2177,22 +1873,10 @@ uint8_t mpu6050_dmp_set_orientation(mpu6050_t *self, int8_t mat[9])
     accel_regs[0] = accel_axes[orient & 3];                               /* set the accel regs 0 */
     accel_regs[1] = accel_axes[(orient >> 3) & 3];                        /* set the accel regs 1 */
     accel_regs[2] = accel_axes[(orient >> 6) & 3];                        /* set the accel regs 2 */
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_FCFG_1,
-                              (uint8_t *)gyro_regs, 3);                   /* write data */
-    if (res != 0)                                                         /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-        return 1;                                                         /* return error */
-    }
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_FCFG_2,
-                              (uint8_t *)accel_regs, 3);                  /* write data */
-    if (res != 0)                                                         /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-        return 1;                                                         /* return error */
-    }
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_FCFG_1,
+                              (uint8_t *)gyro_regs, 3));                   /* write data */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_FCFG_2,
+                              (uint8_t *)accel_regs, 3));                  /* write data */
 
     memcpy(gyro_regs, gyro_sign, 3);                                      /* copy the gyro regs */
     memcpy(accel_regs, accel_sign, 3);                                    /* copy the accel regs */
@@ -2211,25 +1895,13 @@ uint8_t mpu6050_dmp_set_orientation(mpu6050_t *self, int8_t mat[9])
         gyro_regs[2] |= 1;                                                /* set 1 */
         accel_regs[2] |= 1;                                               /* set 1 */
     }
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_FCFG_3,
-                              (uint8_t *)gyro_regs, 3);                   /* write data */
-    if (res != 0)                                                         /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-        return 1;                                                         /* return error */
-    }
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_FCFG_7,
-                              (uint8_t *)accel_regs, 3);                  /* write data */
-    if (res != 0)                                                         /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");              /* write mem failed */
-
-        return 1;                                                         /* return error */
-    }
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_FCFG_3,
+                              (uint8_t *)gyro_regs, 3));                   /* write data */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_FCFG_7,
+                              (uint8_t *)accel_regs, 3));                  /* write data */
     self->orient = orient;                                              /* set the orient */
 
-    return 0;                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                             /* success return 0 */
 }
 
 /**
@@ -2263,7 +1935,7 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
     }
     if (self->dmp_inited != 1)                                                         /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                            /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                            /* dmp is not inited */
 
         return 4;                                                                        /* return error */
     }
@@ -2272,13 +1944,7 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
     tmp[1] = (uint8_t)((MPU6050_DMP_GYRO_SF >> 16) & 0xFF);                              /* set the param 1 */
     tmp[2] = (uint8_t)((MPU6050_DMP_GYRO_SF >> 8) & 0xFF);                               /* set the param 2 */
     tmp[3] = (uint8_t)(MPU6050_DMP_GYRO_SF & 0xFF);                                      /* set the param 3 */
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_0_104, tmp, 4);                      /* write data */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                             /* write mem failed */
-
-        return 1;                                                                        /* return error */
-    }
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_0_104, tmp, 4));                      /* write data */
 
     tmp[0] = 0xA3;
     if ((mask & MPU6050_DMP_FEATURE_SEND_RAW_ACCEL) != 0)                                /* set the raw accel */
@@ -2308,13 +1974,7 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
     tmp[7] = 0xA3;                                                                       /* set the param 7 */
     tmp[8] = 0xA3;                                                                       /* set the param 8 */
     tmp[9] = 0xA3;                                                                       /* set the param 9 */
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_15, tmp, 10);                      /* write data */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                             /* write mem failed */
-
-        return 1;                                                                        /* return error */
-    }
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_15, tmp, 10));                      /* write data */
 
     if ((mask & (MPU6050_DMP_FEATURE_TAP | MPU6050_DMP_FEATURE_ORIENT)) != 0)            /* set the cfg */
     {
@@ -2324,37 +1984,19 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
     {
         tmp[0] = 0xD8;                                                                   /* set the param */
     }
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_27, tmp, 1);                       /* write data */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                             /* write mem failed */
-
-        return 1;                                                                        /* return error */
-    }
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_27, tmp, 1));                       /* write data */
 
     if ((mask & MPU6050_DMP_FEATURE_GYRO_CAL) != 0)                                      /* if true */
     {
         uint8_t regs[9] = {0xb8, 0xaa, 0xb3, 0x8d, 0xb4, 0x98, 0x0d, 0x35, 0x5d};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_MOTION_BIAS, regs, 9);         /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_MOTION_BIAS, regs, 9));         /* write data */
     }
     else
     {
         uint8_t regs[9] = {0xb8, 0xaa, 0xaa, 0xaa, 0xb0, 0x88, 0xc3, 0xc5, 0xc7};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_MOTION_BIAS, regs, 9);         /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_MOTION_BIAS, regs, 9));         /* write data */
     }
 
     if ((mask & MPU6050_DMP_FEATURE_SEND_ANY_GYRO) != 0)                                 /* check the gyro */
@@ -2373,13 +2015,7 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
             tmp[2] = 0xC2;                                                               /* set the param 2 */
             tmp[3] = 0x90;                                                               /* set the param 3 */
         }
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_GYRO_RAW_DATA, tmp, 4);        /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_GYRO_RAW_DATA, tmp, 4));        /* write data */
     }
 
     if ((mask & MPU6050_DMP_FEATURE_TAP) != 0)                                           /* check the tap */
@@ -2394,23 +2030,11 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
         float scaled_thresh;
 
         tmp[0] = 0xF8;                                                                   /* set the param */
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_20, tmp, 1);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_20, tmp, 1));                   /* write data */
 
         scaled_thresh = (float)MPU6050_DMP_TAP_THRESH / MPU6050_DMP_SAMPLE_RATE;         /* get the scaled thresh */
-        res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG,
-                                (uint8_t *)&prev, 1);                                    /* read accelerometer config */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: read accelerometer config failed.\n");         /* read accelerometer config failed */
-
-            return 1;                                                                    /* return error */
-        }
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG,
+                                (uint8_t *)&prev, 1));                                    /* read accelerometer config */
         range = ((prev >> 3) & 0x3);                                                     /* get the range */
         if (range == 0)                                                                  /* if 2g */
         {
@@ -2437,94 +2061,34 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
         tmp[2] = (uint8_t)(dmp_thresh_2 >> 8);                                           /* set part 2 */
         tmp[3] = (uint8_t)(dmp_thresh_2 & 0xFF);                                         /* set part 3 */
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THX, tmp, 2);                  /* write tap threshold x */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THX, tmp, 2));                  /* write tap threshold x */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_36, tmp + 2, 2));               /* write register 36 */
 
-            return 1;                                                                    /* return error */
-        }
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_36, tmp + 2, 2);               /* write register 36 */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THY, tmp, 2));                  /* write tap threshold y */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_40, tmp + 2, 2);               /* write register 40 */
 
-            return 1;                                                                    /* return error */
-        }
-
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THY, tmp, 2);                  /* write tap threshold y */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_40, tmp + 2, 2);               /* write register 40 */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
-
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THZ, tmp, 2);                  /* write tap threshold z */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_44, tmp + 2, 2);               /* write register 44 */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THZ, tmp, 2));                  /* write tap threshold z */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_44, tmp + 2, 2));               /* write register 44 */
 
         tmp[0] = 0x3F;                                                                   /* enable all tap axis */
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_72, tmp, 1);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_72, tmp, 1));                   /* write data */
 
         tmp[0] = MPU6050_DMP_TAP_MIN_TAP_COUNT - 1;                                      /* set the counter */
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_79, tmp, 1);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_79, tmp, 1));                   /* write data */
 
         ms = MPU6050_DMP_TAP_TIME;                                                       /* set tap time */
         ms /= (1000 / MPU6050_DMP_SAMPLE_RATE);                                          /* convert time */
         tmp[0] = (ms >> 8) & 0xFF;                                                       /* set part 0 */
         tmp[1] = (ms >> 0) & 0xFF;                                                       /* set part 1 */
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_TAPW_MIN, tmp, 2);                 /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_TAPW_MIN, tmp, 2));                 /* write data */
 
         ms = MPU6050_DMP_TAP_TIME_MULTI;                                                 /* set tap time multi */
         ms /= (1000 / MPU6050_DMP_SAMPLE_RATE);                                          /* convert time */
         tmp[0] = (ms >> 8) & 0xFF;                                                       /* set part 0 */
         tmp[1] = (ms >> 0) & 0xFF;                                                       /* set part 1 */
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_218, tmp, 2);                  /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_218, tmp, 2));                  /* write data */
 
         dps = MPU6050_DMP_SHAKE_REJECT_THRESH;                                           /* set the shake reject thresh */
         thresh_scaled = MPU6050_DMP_GYRO_SF / 1000 * dps;                                /* convert to thresh scaled */
@@ -2533,50 +2097,26 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
         tmp[2] = (uint8_t)(((uint32_t)thresh_scaled >> 8) & 0xFF);                       /* set the part 1 */
         tmp[3] = (uint8_t)((uint32_t)thresh_scaled & 0xFF);                              /* set the part 0 */
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_92, tmp, 4);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_92, tmp, 4));                   /* write data */
 
         ms = MPU6050_DMP_SHAKE_REJECT_TIME;                                              /* set the reject time */
         ms /= (1000 / MPU6050_DMP_SAMPLE_RATE);                                          /* convert time */
         tmp[0] = (ms >> 8) & 0xFF;                                                       /* set part 0 */
         tmp[1] = (ms >> 0) & 0xFF;                                                       /* set part 1 */
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_90, tmp, 2);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_90, tmp, 2));                   /* write data */
 
         ms = MPU6050_DMP_SHAKE_REJECT_TIMEOUT;                                           /* set the reject timeout */
         ms /= (1000 / MPU6050_DMP_SAMPLE_RATE);                                          /* convert time */
         tmp[0] = (ms >> 8) & 0xFF;                                                       /* set part 0 */
         tmp[1] = (ms >> 0) & 0xFF;                                                       /* set part 1 */
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_88, tmp, 2);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_88, tmp, 2));                   /* write data */
     }
     else
     {
         tmp[0] = 0xD8;                                                                   /* set the param */
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_20, tmp, 1);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_20, tmp, 1));                   /* write data */
     }
 
     if ((mask & MPU6050_DMP_FEATURE_ORIENT) != 0)                                        /* set the orient */
@@ -2587,50 +2127,24 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
     {
         tmp[0] = 0xD8;                                                                   /* set the param */
     }
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_ORIENT_INT, tmp, 1);               /* write data */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                             /* write mem failed */
-
-        return 1;                                                                        /* return error */
-    }
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_ORIENT_INT, tmp, 1));               /* write data */
 
     if ((mask & MPU6050_DMP_FEATURE_3X_QUAT) != 0)                                       /* true */
     {
         uint8_t regs[4] = {0xC0, 0xC2, 0xC4, 0xC6};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_LP_QUAT, regs, 4);             /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
-        res = a_mpu6050_reset_fifo(self);                                              /* reset the fifo */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: reset fifo failed.\n");                        /* reset fifo failed */
-
-            return 1;                                                                    /* return error */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_LP_QUAT, regs, 4));             /* write data */
+        if_not_try(a_mpu6050_reset_fifo(self)) {                                              /* reset the fifo */
+            return error(_os_code, "mpu6050: reset fifo failed.");                        /* reset fifo failed */
         }
     }
     else
     {
         uint8_t regs[4] = {0x8B, 0x8B, 0x8B, 0x8B};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_LP_QUAT, regs, 4);             /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
-        res = a_mpu6050_reset_fifo(self);                                              /* reset the fifo */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: reset fifo failed.\n");                        /* reset fifo failed */
-
-            return 1;                                                                    /* return error */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_LP_QUAT, regs, 4));             /* write data */
+        if_not_try(a_mpu6050_reset_fifo(self)) {                                              /* reset the fifo */
+            return error(_os_code, "mpu6050: reset fifo failed.");                        /* reset fifo failed */
         }
     }
 
@@ -2638,38 +2152,18 @@ uint8_t mpu6050_dmp_set_feature(mpu6050_t *self, uint16_t mask)
     {
         uint8_t regs[4] = {0x20, 0x28, 0x30, 0x38};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_8, regs, 4);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
-        res = a_mpu6050_reset_fifo(self);                                              /* reset the fifo */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: reset fifo failed.\n");                        /* reset fifo failed */
-
-            return 1;                                                                    /* return error */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_8, regs, 4));                   /* write data */
+        if_not_try(a_mpu6050_reset_fifo(self)) {                                              /* reset the fifo */
+            return error(_os_code, "mpu6050: reset fifo failed.");                        /* reset fifo failed */
         }
     }
     else
     {
         uint8_t regs[4] = {0xA3, 0xA3, 0xA3, 0xA3};
 
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_8, regs, 4);                   /* write data */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");                         /* write mem failed */
-
-            return 1;                                                                    /* return error */
-        }
-        res = a_mpu6050_reset_fifo(self);                                              /* reset the fifo */
-        if (res != 0)                                                                    /* check result */
-        {
-            self->debug_print("mpu6050: reset fifo failed.\n");                        /* reset fifo failed */
-
-            return 1;                                                                    /* return error */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_8, regs, 4));                   /* write data */
+        if_not_try(a_mpu6050_reset_fifo(self)) {                                              /* reset the fifo */
+            return error(_os_code, "mpu6050: reset fifo failed.");                        /* reset fifo failed */
         }
     }
 
@@ -2711,13 +2205,13 @@ uint8_t mpu6050_dmp_set_fifo_rate(mpu6050_t *self, uint16_t rate)
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
     if (rate > MPU6050_DMP_SAMPLE_RATE)                                        /* check rate */
     {
-        self->debug_print("mpu6050: rate > 200.\n");                         /* rate > 200 */
+        error(_os_code, "mpu6050: rate > 200.");                         /* rate > 200 */
 
         return 5;                                                              /* return error */
     }
@@ -2726,23 +2220,11 @@ uint8_t mpu6050_dmp_set_fifo_rate(mpu6050_t *self, uint16_t rate)
     tmp[0] = (uint8_t)((d >> 8) & 0xFF);                                       /* set tmp part0 */
     tmp[1] = (uint8_t)(d & 0xFF);                                              /* set tmp part1 */
 
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_0_22, tmp, 2);             /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_0_22, tmp, 2));             /* write data */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_CFG_6,
+                             (uint8_t *)regs_end, 12));                         /* write data */
 
-        return 1;                                                              /* return error */
-    }
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_CFG_6,
-                             (uint8_t *)regs_end, 12);                         /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
-
-        return 1;                                                              /* return error */
-    }
-
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -2773,22 +2255,16 @@ uint8_t mpu6050_dmp_get_fifo_rate(mpu6050_t *self, uint16_t *rate)
     }
     if (self->dmp_inited != 1)                                         /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");            /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");            /* dmp is not inited */
 
         return 4;                                                        /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_0_22, tmp, 2);        /* read data */
-    if (res != 0)                                                        /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");              /* read mem failed */
-
-        return 1;                                                        /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_0_22, tmp, 2));        /* read data */
     d = (uint16_t)tmp[0] << 8 | tmp[1];                                  /* get the div */
     *rate = MPU6050_DMP_SAMPLE_RATE / (d + 1);                           /* set the rate */
 
-    return 0;                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                            /* success return 0 */
 }
 
 /**
@@ -2820,18 +2296,12 @@ uint8_t mpu6050_dmp_set_tap_axes(mpu6050_t *self, mpu6050_axis_t axis, mpu6050_b
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_1_72, &tmp, 1);             /* read data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                    /* read mem failed */
-
-        return 1;                                                              /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_1_72, &tmp, 1));             /* read data */
     pos = (uint8_t)((axis - 5) * 2);                                           /* get the pos */
     if (enable == MPU6050_BOOL_TRUE)                                           /* if enable */
     {
@@ -2841,15 +2311,9 @@ uint8_t mpu6050_dmp_set_tap_axes(mpu6050_t *self, mpu6050_axis_t axis, mpu6050_b
     {
         tmp &= ~(3 << pos);                                                    /* disable */
     }
-    res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_72, &tmp, 1);            /* write data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: write mem failed.\n");                   /* write mem failed */
+    try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_72, &tmp, 1));            /* write data */
 
-        return 1;                                                              /* return error */
-    }
-
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -2881,18 +2345,12 @@ uint8_t mpu6050_dmp_get_tap_axes(mpu6050_t *self, mpu6050_axis_t axis, mpu6050_b
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
 
-    res = a_mpu6050_read_mem(self, MPU6050_DMP_D_1_72, &tmp, 1);             /* read data */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: read mem failed.\n");                    /* read mem failed */
-
-        return 1;                                                              /* return error */
-    }
+    try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_D_1_72, &tmp, 1));             /* read data */
     pos = (uint8_t)((axis - 5) * 2);                                           /* get the pos */
     if (((tmp >> pos) & 0x3) == 0x3)                                           /* if enable */
     {
@@ -2903,7 +2361,7 @@ uint8_t mpu6050_dmp_get_tap_axes(mpu6050_t *self, mpu6050_axis_t axis, mpu6050_b
         *enable = MPU6050_BOOL_FALSE;                                          /* set disable */
     }
 
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -2941,23 +2399,23 @@ uint8_t mpu6050_dmp_set_tap_thresh(mpu6050_t *self, mpu6050_axis_t axis, uint16_
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
     if (mg_ms > 1600)                                                          /* check the mg/ms */
     {
-        self->debug_print("mpu6050: mg/ms > 1600.\n");                       /* mg/ms > 1600 */
+        error(_os_code, "mpu6050: mg/ms > 1600.");                       /* mg/ms > 1600 */
 
         return 5;                                                              /* return error */
     }
 
     scaled_thresh = (float)mg_ms / MPU6050_DMP_SAMPLE_RATE;                    /* get the scaled thresh */
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG,
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG,
                             (uint8_t *)&prev, 1);                              /* read accelerometer config */
     if (res != 0)                                                              /* check result */
     {
-        self->debug_print("mpu6050: read accelerometer config failed.\n");   /* read accelerometer config failed */
+        error(_os_code, "mpu6050: read accelerometer config failed.");   /* read accelerometer config failed */
 
         return 1;                                                              /* return error */
     }
@@ -2989,64 +2447,28 @@ uint8_t mpu6050_dmp_set_tap_thresh(mpu6050_t *self, mpu6050_axis_t axis, uint16_
 
     if (axis == MPU6050_AXIS_X)                                                /* if axis x */
     {
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THX, tmp, 2);        /* write tap threshold x */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");               /* write mem failed */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THX, tmp, 2));        /* write tap threshold x */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_36, tmp + 2, 2));     /* write register 36 */
 
-            return 1;                                                          /* return error */
-        }
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_36, tmp + 2, 2);     /* write register 36 */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");               /* write mem failed */
-
-            return 1;                                                          /* return error */
-        }
-
-        return 0;                                                              /* success return 0 */
+        return CODE_SUCCESS;                                                              /* success return 0 */
     }
     else if (axis == MPU6050_AXIS_Y)                                           /* if axis y */
     {
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THY, tmp, 2);        /* write tap threshold y */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");               /* write mem failed */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THY, tmp, 2));        /* write tap threshold y */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_40, tmp + 2, 2));     /* write register 40 */
 
-            return 1;                                                          /* return error */
-        }
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_40, tmp + 2, 2);     /* write register 40 */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");               /* write mem failed */
-
-            return 1;                                                          /* return error */
-        }
-
-        return 0;                                                              /* success return 0 */
+        return CODE_SUCCESS;                                                              /* success return 0 */
     }
     else if (axis == MPU6050_AXIS_Z)                                           /* if axis z */
     {
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THZ, tmp, 2);        /* write tap threshold z */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");               /* write mem failed */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_TAP_THZ, tmp, 2));        /* write tap threshold z */
+        try_fail(a_mpu6050_write_mem(self, MPU6050_DMP_D_1_44, tmp + 2, 2));     /* write register 44 */
 
-            return 1;                                                          /* return error */
-        }
-        res = a_mpu6050_write_mem(self, MPU6050_DMP_D_1_44, tmp + 2, 2);     /* write register 44 */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: write mem failed.\n");               /* write mem failed */
-
-            return 1;                                                          /* return error */
-        }
-
-        return 0;                                                              /* success return 0 */
+        return CODE_SUCCESS;                                                              /* success return 0 */
     }
     else
     {
-        self->debug_print("mpu6050: invalid axis.\n");                       /* invalid axis */
+        error(_os_code, "mpu6050: invalid axis.");                       /* invalid axis */
 
         return 6;                                                              /* return error */
     }
@@ -3085,57 +2507,33 @@ uint8_t mpu6050_dmp_get_tap_thresh(mpu6050_t *self, mpu6050_axis_t axis, uint16_
     }
     if (self->dmp_inited != 1)                                               /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                  /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                  /* dmp is not inited */
 
         return 4;                                                              /* return error */
     }
 
     if (axis == MPU6050_AXIS_X)                                                /* if axis x */
     {
-        res = a_mpu6050_read_mem(self, MPU6050_DMP_TAP_THX, tmp, 2);         /* read tap threshold x */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: read mem failed.\n");                /* read mem failed */
-
-            return 1;                                                          /* return error */
-        }
+        try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_TAP_THX, tmp, 2));         /* read tap threshold x */
     }
     else if (axis == MPU6050_AXIS_Y)                                           /* if axis y */
     {
-        res = a_mpu6050_read_mem(self, MPU6050_DMP_TAP_THY, tmp, 2);         /* read tap threshold y */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: read mem failed.\n");                /* read mem failed */
-
-            return 1;                                                          /* return error */
-        }
+        try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_TAP_THY, tmp, 2));         /* read tap threshold y */
     }
     else if (axis == MPU6050_AXIS_Z)                                           /* if axis z */
     {
-        res = a_mpu6050_read_mem(self, MPU6050_DMP_TAP_THZ, tmp, 2);         /* read tap threshold z */
-        if (res != 0)                                                          /* check result */
-        {
-            self->debug_print("mpu6050: read mem failed.\n");                /* read mem failed */
-
-            return 1;                                                          /* return error */
-        }
+        try_fail(a_mpu6050_read_mem(self, MPU6050_DMP_TAP_THZ, tmp, 2));         /* read tap threshold z */
     }
     else
     {
-        self->debug_print("mpu6050: invalid axis.\n");                       /* invalid axis */
+        error(_os_code, "mpu6050: invalid axis.");                       /* invalid axis */
 
         return 5;                                                              /* return error */
     }
     dmp_thresh = (uint16_t)tmp[0] << 8 | tmp[1];                               /* set the dmp thresh */
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG,
-                            (uint8_t *)&prev, 1);                              /* read accelerometer config */
-    if (res != 0)                                                              /* check result */
-    {
-        self->debug_print("mpu6050: read accelerometer config failed.\n");   /* read accelerometer config failed */
-
-        return 1;                                                              /* return error */
-    }
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG,
+                            (uint8_t *)&prev, 1));                              /* read accelerometer config */
     range = ((prev >> 3) & 0x3);                                               /* get the range */
     if (range == 0)                                                            /* if 2g */
     {
@@ -3155,7 +2553,7 @@ uint8_t mpu6050_dmp_get_tap_thresh(mpu6050_t *self, mpu6050_axis_t axis, uint16_
     }
     *mg_ms = (uint16_t)(scaled_thresh * MPU6050_DMP_SAMPLE_RATE);              /* set the mg/ms */
 
-    return 0;                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                  /* success return 0 */
 }
 
 /**
@@ -3208,21 +2606,17 @@ uint8_t mpu6050_dmp_read(mpu6050_t *self,
     }
     if (self->dmp_inited != 1)                                                                                          /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                                                             /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                                                             /* dmp is not inited */
 
         return 4;                                                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_STATUS, (uint8_t *)&prev, 1);                                        /* read config */
-    if (res != 0)                                                                                                         /* check result */
-    {
-        self->debug_print("mpu6050: read int status failed.\n");                                                        /* read int status failed */
-
-        return 1;                                                                                                         /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_STATUS, (uint8_t *)&prev, 1)) {                                        /* read config */
+        return error(_os_code, "mpu6050: read int status failed.");                                                        /* read int status failed */
     }
     if ((prev & (1 << MPU6050_INTERRUPT_FIFO_OVERFLOW)) != 0)                                                             /* if fifo overflow */
     {
-        self->debug_print("mpu6050: fifo overflow.\n");                                                                 /* fifo overflow */
+        error(_os_code, "mpu6050: fifo overflow.");                                                                 /* fifo overflow */
         (void)a_mpu6050_reset_fifo(self);                                                                               /* reset the fifo */
 
         return 6;                                                                                                         /* return error */
@@ -3247,35 +2641,25 @@ uint8_t mpu6050_dmp_read(mpu6050_t *self,
     }
     if (len == 0)                                                                                                         /* check the len */
     {
-        self->debug_print("mpu6050: no data.\n");                                                                       /* no data */
+        error(_os_code, "mpu6050: no data.");                                                                       /* no data */
 
         return 8;                                                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_COUNTH, (uint8_t *)buf, 2);                                         /* read fifo count */
-    if (res != 0)                                                                                                         /* check result */
-    {
-        self->debug_print("mpu6050: read fifo count failed.\n");                                                        /* read fifo count failed */
-
-        return 1;                                                                                                         /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_COUNTH, (uint8_t *)buf, 2)) {                                         /* read fifo count */
+        return error(_os_code, "mpu6050: read fifo count failed.");                                                        /* read fifo count failed */
     }
     count = (uint16_t)(((uint16_t)buf[0] << 8) | buf[1]);                                                                 /* set count */
     count = (count < 1024) ? count : 1024;                                                                                /* just the counter */
     count = (count < (*l) * len) ? count : ((*l) *len);                                                                   /* just outer buffer size */
     count = (count / len) * len;                                                                                          /* len times */
     *l = count / len;                                                                                                     /* set the output length */
-    res = a_mpu6050_iic_read(self, MPU6050_REG_R_W, self->buf, count);                                                /* read data */
-    if (res != 0)                                                                                                         /* check result */
-    {
-        self->debug_print("mpu6050: read failed.\n");                                                                   /* read failed */
-
-        return 1;                                                                                                         /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_R_W, self->buf, count)) {                                          /* read data */
+        return error(_os_code, "mpu6050: read failed.");                                                                   /* read failed */
     }
     if (count < len)                                                                                                      /* check the count */
     {
-        self->debug_print("mpu6050: fifo data is too little.\n");                                                       /* fifo data is too little */
-
-        return 7;                                                                                                         /* return error */
+        return error(CODE_INSUFFICIENT_DATA, "mpu6050: fifo data is too little.");                                                       /* fifo data is too little */
     }
 
     for (j = 0; j < (*l); j++)                                                                                            /* (*l) times */
@@ -3306,10 +2690,8 @@ uint8_t mpu6050_dmp_read(mpu6050_t *self,
             if ((quat_mag_sq < MPU6050_DMP_QUAT_MAG_SQ_MIN) ||
                 (quat_mag_sq > MPU6050_DMP_QUAT_MAG_SQ_MAX))                                                              /* check the size */
             {
-                self->debug_print("mpu6050: quat check error.\n");                                                      /* quat check error */
                 (void)a_mpu6050_reset_fifo(self);                                                                       /* reset the fifo */
-
-                return 5;                                                                                                 /* return error */
+                return error(CODE_INVALID_STATE, "mpu6050: quat check error.");                                                      /* quat check error */
             }
             q0 = quat[j][0] / 1073741824.0f;                                                                              /* set q0 */
             q1 = quat[j][1] / 1073741824.0f;                                                                              /* set q1 */
@@ -3338,12 +2720,8 @@ uint8_t mpu6050_dmp_read(mpu6050_t *self,
             accel_raw[j][2] = ((int16_t)self->buf[i + 4 + len * j] << 8) | self->buf[i + 5 + len * j];                /* set the accel z raw data */
             i += 6;                                                                                                       /* size += 6 */
 
-            res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&accel_conf, 1);                        /* read accel config */
-            if (res != 0)                                                                                                 /* check result */
-            {
-                self->debug_print("mpu6050: read accel config failed.\n");                                              /* read accel config failed */
-
-                return 1;                                                                                                 /* return error */
+            if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&accel_conf, 1)) {                        /* read accel config */
+                return error(_os_code, "mpu6050: read accel config failed.");                                              /* read accel config failed */
             }
             accel_conf = (accel_conf >> 3) & 0x3;                                                                         /* get the accel conf */
             if (accel_conf == 0)                                                                                          /* ±2g */
@@ -3389,12 +2767,8 @@ uint8_t mpu6050_dmp_read(mpu6050_t *self,
             gyro_raw[j][2] = ((int16_t)self->buf[i + 4 + len * j] << 8) | self->buf[i + 5 + len * j];                 /* set the gyro z raw data */
             i += 6;                                                                                                       /* size += 6 */
 
-            res = a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&gyro_conf, 1);                          /* read gyro config */
-            if (res != 0)                                                                                                 /* check result */
-            {
-                self->debug_print("mpu6050: read gyro config failed.\n");                                               /* read gyro config failed */
-
-                return 1;                                                                                                 /* return error */
+            if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&gyro_conf, 1)) {                          /* read gyro config */
+                return error(_os_code, "mpu6050: read gyro config failed.");                                               /* read gyro config failed */
             }
             gyro_conf = (gyro_conf >> 3) & 0x3;                                                                           /* get the gyro conf */
             if (gyro_conf == 0)                                                                                           /* ±250dps */
@@ -3437,7 +2811,7 @@ uint8_t mpu6050_dmp_read(mpu6050_t *self,
         }
     }
 
-    return 0;                                                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                                                             /* success return 0 */
 }
 
 /**
@@ -3464,14 +2838,12 @@ uint8_t mpu6050_dmp_set_tap_callback(mpu6050_t *self, void (*callback)(uint8_t c
     }
     if (self->dmp_inited != 1)                                     /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");        /* dmp is not inited */
-
-        return 4;                                                    /* return error */
+        return error(CODE_UNINITIALIZED, "mpu6050: dmp is not inited.");        /* dmp is not inited */
     }
 
     self->dmp_tap_callback = callback;                             /* set the callback */
 
-    return 0;                                                        /* success return 0 */
+    return CODE_SUCCESS;                                                        /* success return 0 */
 }
 
 /**
@@ -3488,24 +2860,11 @@ uint8_t mpu6050_dmp_set_tap_callback(mpu6050_t *self, void (*callback)(uint8_t c
  */
 uint8_t mpu6050_dmp_set_orient_callback(mpu6050_t *self, void (*callback)(uint8_t orientation))
 {
-    if (self == NULL)                                              /* check self */
-    {
-        return 2;                                                    /* return error */
-    }
-    if (self->inited != 1)                                         /* check self initialization */
-    {
-        return 3;                                                    /* return error */
-    }
-    if (self->dmp_inited != 1)                                     /* check dmp initialization */
-    {
-        self->debug_print("mpu6050: dmp is not inited.\n");        /* dmp is not inited */
-
-        return 4;                                                    /* return error */
-    }
+    __validate_dmp(self);
 
     self->dmp_orient_callback = callback;                          /* set the callback */
 
-    return 0;                                                        /* success return 0 */
+    return CODE_SUCCESS;                                                        /* success return 0 */
 }
 
 /**
@@ -3525,39 +2884,18 @@ uint8_t mpu6050_dmp_set_enable(mpu6050_t *self, mpu6050_bool_t enable)
     uint8_t res;
     uint8_t prev;
 
-    if (self == NULL)                                                                  /* check self */
-    {
-        return 2;                                                                        /* return error */
-    }
-    if (self->inited != 1)                                                             /* check self initialization */
-    {
-        return 3;                                                                        /* return error */
-    }
-    if (self->dmp_inited != 1)                                                         /* check dmp initialization */
-    {
-        self->debug_print("mpu6050: dmp is not inited.\n");                            /* dmp is not inited */
+    __validate_dmp(self);
 
-        return 4;                                                                        /* return error */
-    }
-
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {        /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
     }
     prev &= ~(1 << 7);                                                                   /* clear config */
     prev |= enable << 7;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);       /* write config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write user ctrl failed.\n");                       /* write user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {       /* write config */
+        return error(_os_code, "mpu6050: write user ctrl failed.");                       /* write user ctrl failed */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -3593,24 +2931,16 @@ uint8_t mpu6050_dmp_gyro_accel_raw_offset_convert(mpu6050_t *self,
     }
     if (self->dmp_inited != 1)                                                                  /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is not inited.\n");                                     /* dmp is not inited */
+        error(_os_code, "mpu6050: dmp is not inited.");                                     /* dmp is not inited */
 
         return 4;                                                                                 /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&accel_conf, 1);        /* read accel config */
-    if (res != 0)                                                                                 /* check result */
-    {
-        self->debug_print("mpu6050: read accel config failed.\n");                              /* read accel config failed */
-
-        return 1;                                                                                 /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&accel_conf, 1)) {        /* read accel config */
+        return error(_os_code, "mpu6050: read accel config failed.");                              /* read accel config failed */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&gyro_conf, 1);          /* read gyro config */
-    if (res != 0)                                                                                 /* check result */
-    {
-        self->debug_print("mpu6050: read gyro config failed.\n");                               /* read gyro config failed */
-
-        return 1;                                                                                 /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&gyro_conf, 1)) {          /* read gyro config */
+        return error(_os_code, "mpu6050: read gyro config failed.");                               /* read gyro config failed */
     }
     accel_conf = (accel_conf >> 3) & 0x3;                                                         /* get the accel conf */
     gyro_conf = (gyro_conf >> 3) & 0x3;                                                           /* get the gyro conf */
@@ -3663,7 +2993,7 @@ uint8_t mpu6050_dmp_gyro_accel_raw_offset_convert(mpu6050_t *self,
         gyro_offset[2] = (int32_t)(gyro_offset_raw[2] * 16.4f);                                   /* set gyro offset 2 */
     }
 
-    return 0;                                                                                     /* success return 0 */
+    return CODE_SUCCESS;                                                                                     /* success return 0 */
 }
 
 /**
@@ -3677,14 +3007,11 @@ uint8_t mpu6050_dmp_gyro_accel_raw_offset_convert(mpu6050_t *self,
  */
 uint8_t mpu6050_set_addr_pin(mpu6050_t *self, mpu6050_address_t addr_pin)
 {
-    if (self == NULL)                          /* check self */
-    {
-        return 2;                                /* return error */
-    }
+    __validate(self);
 
     self->iic_addr = (uint8_t)addr_pin;        /* set iic addr */
 
-    return 0;                                    /* success return 0 */
+    return CODE_SUCCESS;                                    /* success return 0 */
 }
 
 /**
@@ -3698,14 +3025,11 @@ uint8_t mpu6050_set_addr_pin(mpu6050_t *self, mpu6050_address_t addr_pin)
  */
 uint8_t mpu6050_get_addr_pin(mpu6050_t *self, mpu6050_address_t *addr_pin)
 {
-    if (self == NULL)                                      /* check self */
-    {
-        return 2;                                            /* return error */
-    }
+    __validate(self);
 
     *addr_pin = (mpu6050_address_t)(self->iic_addr);       /* get iic addr */
 
-    return 0;                                                /* success return 0 */
+    return CODE_SUCCESS;                                                /* success return 0 */
 }
 
 /**
@@ -3720,59 +3044,20 @@ uint8_t mpu6050_get_addr_pin(mpu6050_t *self, mpu6050_address_t *addr_pin)
  *            - 5 id is invalid
  * @note      none
  */
-uint8_t mpu6050_init(mpu6050_t *self, mpu6050_config_t *config)
+code_t mpu6050_init(mpu6050_t *self, mpu6050_config_t *config)
 {
     uint8_t res, prev;
     uint32_t timeout;
 
-    if (self == NULL)                                                             /* check self */
-    {
-        return 2;                                                                   /* return error */
-    }
-    if (self->debug_print == NULL)                                                /* check debug_print */
-    {
-        return 3;                                                                   /* return error */
-    }
-    if (self->iic_init == NULL)                                                   /* check iic_init */
-    {
-        self->debug_print("mpu6050: iic_init is null.\n");                        /* iic_init is null */
-
-        return 3;                                                                   /* return error */
-    }
-    if (self->iic_deinit == NULL)                                                 /* check iic_deinit */
-    {
-        self->debug_print("mpu6050: iic_deinit is null.\n");                      /* iic_deinit is null */
-
-        return 3;                                                                   /* return error */
-    }
-    if (self->iic_read == NULL)                                                   /* check iic_read */
-    {
-        self->debug_print("mpu6050: iic_read is null.\n");                        /* iic_read is null */
-
-        return 3;                                                                   /* return error */
-    }
-    if (self->iic_write == NULL)                                                  /* check iic_write */
-    {
-        self->debug_print("mpu6050: iic_write is null.\n");                       /* iic_write is null */
-
-        return 3;                                                                   /* return error */
-    }
-    if (self->delay_ms == NULL)                                                   /* check delay_ms */
-    {
-        self->debug_print("mpu6050: delay_ms is null.\n");                        /* delay_ms is null */
-
-        return 3;                                                                   /* return error */
-    }
-    if (self->receive_callback == NULL)                                           /* check receive_callback */
-    {
-        self->debug_print("mpu6050: receive_callback is null.\n");                /* receive_callback is null */
-
-        return 3;                                                                   /* return error */
-    }
+    validatec(self != NULL, CODE_NULL_REF);
+    validatecs(!self->inited, CODE_INIT_FAIL, "mpu6050: already inited.");
 
     if (config == NULL) {
-
+        config = &MPU6050_CONFIG();
     }
+
+    self->inited = false;                                                               /* flag closed */
+    self->dmp_inited = false;                                                           /* flag closed */
     
     self->iic_addr = config->addr_pin;
     self->i2c_dev = config->i2c_dev != NULL ? config->i2c_dev : MALLOC(sizeof(i2c_dev_t));
@@ -3793,73 +3078,52 @@ uint8_t mpu6050_init(mpu6050_t *self, mpu6050_config_t *config)
         }
     }
     
-    // TODO: 
-    // i2c_dev_set_addr(self->i2c_dev, self->iic_addr);
-    
     if (config->i2c_dev != NULL) {
         self->i2c_dev = config->i2c_dev;
     } else if (config->i2c_bus != NULL) {
         i2c_dev_init(config->i2c_dev, config->i2c_bus, self->iic_addr, I2C_MODE_SLAVE, 0); /* initialize i2c device */
     }
     
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_WHO_AM_I, &prev, 1)) {               /* read who am I */
+        error(_os_code, "mpu6050: read who am i failed.");                    /* read who am I failed */
+        mpu6050_dispose(self);                                            /* iic deinit */
 
-    res = self->iic_init();                                                       /* iic init */
-    if (res != 0)                                                                   /* check the result */
-    {
-        self->debug_print("mpu6050: iic init failed.\n");                         /* iic init failed */
-
-        return 1;                                                                   /* return error */
-    }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_WHO_AM_I, &prev, 1);               /* read who am I */
-    if (res != 0)                                                                   /* check the result */
-    {
-        self->debug_print("mpu6050: read who am i failed.\n");                    /* read who am I failed */
-        (void)self->iic_deinit();                                                 /* iic deinit */
-
-        return 5;                                                                   /* return error */
+        return _os_code;                                                                   /* return error */
     }
     if (prev != 0x68)                                                               /* check the id */
     {
-        self->debug_print("mpu6050: id is invalid.\n");                           /* id is invalid */
-        (void)self->iic_deinit();                                                 /* iic deinit */
-
-        return 5;                                                                   /* return error */
+        mpu6050_dispose(self);                                            /* iic deinit */
+        return error(CODE_INVALID_ID, "mpu6050: id is invalid.");                           /* id is invalid */
     }    
     
     prev = 1 << 7;                                                                  /* reset the device */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, &prev, 1);            /* write pwr mgmt 1 */
-    if (res != 0)                                                                   /* check the result */
-    {
-        self->debug_print("mpu6050: write pwr mgmt 1 failed.\n");                 /* write pwr mgmt 1 failed */
-        (void)self->iic_deinit();                                                 /* iic deinit */
-
-        return 4;                                                                   /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, &prev, 1)) {            /* write pwr mgmt 1 */
+        mpu6050_dispose(self);                                            /* iic deinit */
+        return error(_os_code, "mpu6050: write pwr mgmt 1 failed.");                 /* write pwr mgmt 1 failed */
     }
     timeout = 100;                                                                  /* set the timeout 1000 ms */
     while (timeout != 0)                                                            /* check the timeout */
     {
-        self->delay_ms(10);                                                       /* delay 10 ms */
-        res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, &prev, 1);         /* read pwr mgmt 1 */
-        if (res != 0)                                                               /* check the result */
-        {
-            self->debug_print("mpu6050: read pwr mgmt 1 failed.\n");              /* read pwr mgmt 1 failed */
-            (void)self->iic_deinit();                                             /* iic deinit */
-
-            return 4;                                                               /* return error */
+        sleep_ms(10);                                                       /* delay 10 ms */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, &prev, 1)) {         /* read pwr mgmt 1 */
+            mpu6050_dispose(self);                                            /* iic deinit */
+            return error(_os_code, "mpu6050: read pwr mgmt 1 failed.");              /* read pwr mgmt 1 failed */
         }
         if ((prev & (1 << 7)) == 0)                                                 /* check the result */
         {
-            self->inited = 1;                                                     /* flag the inited bit */
-            self->dmp_inited = 0;                                                 /* flag closed */
+            self->inited = true;                                                     /* flag the inited bit */
+            self->dmp_inited = false;                                                 /* flag closed */
 
-            return 0;                                                               /* success return 0 */
+            return CODE_SUCCESS;                                                               /* success return 0 */
         }
         timeout--;                                                                  /* timeout-- */
     }
 
-    self->debug_print("mpu6050: reset failed.\n");                                /* reset failed */
+    return error(CODE_TIMEOUT, "mpu6050: reset failed.");                                /* reset failed */
+}
 
-    return 4;                                                                       /* return error */
+code_t mpu6050_configure(mpu6050_t *self, mpu6050_config_t *config) {
+    mpu6050_set_accelerometer_range(self, config->accel_range);
 }
 
 /**
@@ -3873,40 +3137,26 @@ uint8_t mpu6050_init(mpu6050_t *self, mpu6050_config_t *config)
  *            - 4 enter sleep mode failed
  * @note      none
  */
-uint8_t mpu6050_deinit(mpu6050_t *self)
+code_t mpu6050_dispose(mpu6050_t *self)
 {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(self->inited, CODE_UNINITIALIZED);
+
     uint8_t res;
     uint8_t prev;
 
-    if (self == NULL)                                                             /* check self */
-    {
-        return 2;                                                                   /* return error */
-    }
-    if (self->inited != 1)                                                        /* check self initialization */
-    {
-        return 3;                                                                   /* return error */
-    }
-
     prev = (1 << 6) | (1 << 3) | (7 << 0);                                          /* enter sleep mode */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, &prev, 1);            /* write pwr mgmt 1 */
-    if (res != 0)                                                                   /* check the result */
-    {
-        self->debug_print("mpu6050: write pwr mgmt 1 failed.\n");                 /* write pwr mgmt 1 failed */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, &prev, 1));            /* write pwr mgmt 1 */
+    sleep_ms(10);     
+    
+    i2c_dev_dispose(self->i2c_dev);
 
-        return 4;                                                                   /* return error */
-    }
-    self->delay_ms(10);                                                           /* delay 10 ms */
-    res = self->iic_deinit();                                                     /* iic deinit */
-    if (res != 0)                                                                   /* check the result */
-    {
-        self->debug_print("mpu6050: iic deinit failed.\n");                       /* iic deinit failed */
-
-        return 1;                                                                   /* return error */
-    }
+    self->iic_addr = 0;
+    self->i2c_dev = NULL;                                                           /* set i2c dev to NULL */
     self->inited = 0;                                                             /* flag closed */
     self->dmp_inited = 0;                                                         /* flag closed */
 
-    return 0;                                                                       /* success return 0 */
+    return CODE_SUCCESS;                                                                       /* success return 0 */
 }
 
 /**
@@ -3945,37 +3195,25 @@ uint8_t mpu6050_read(mpu6050_t *self, int16_t (*accel_raw)[3], float (*accel_g)[
     }
     if ((*len) == 0)                                                                               /* check length */
     {
-        self->debug_print("mpu6050: length is zero.\n");                                         /* length is zero */
+        error(_os_code, "mpu6050: length is zero.");                                         /* length is zero */
 
         return 4;                                                                                  /* return error */
     }
     if (self->dmp_inited != 0)                                                                   /* check dmp initialization */
     {
-        self->debug_print("mpu6050: dmp is running.\n");                                         /* dmp is running */
+        error(_os_code, "mpu6050: dmp is running.");                                         /* dmp is running */
 
         return 5;                                                                                  /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);                  /* read config */
-    if (res != 0)                                                                                  /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                                  /* read user ctrl failed */
-
-        return 1;                                                                                  /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {                  /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                                  /* read user ctrl failed */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&accel_conf, 1);         /* read accel config */
-    if (res != 0)                                                                                  /* check result */
-    {
-        self->debug_print("mpu6050: read accel config failed.\n");                               /* read accel config failed */
-
-        return 1;                                                                                  /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&accel_conf, 1)) {         /* read accel config */
+        return error(_os_code, "mpu6050: read accel config failed.");                               /* read accel config failed */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&gyro_conf, 1);           /* read gyro config */
-    if (res != 0)                                                                                  /* check result */
-    {
-        self->debug_print("mpu6050: read gyro config failed.\n");                                /* read gyro config failed */
-
-        return 1;                                                                                  /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&gyro_conf, 1)) {           /* read gyro config */
+        return error(_os_code, "mpu6050: read gyro config failed.");                                /* read gyro config failed */
     }
     accel_conf = (accel_conf >> 3) & 0x3;                                                          /* get the accel conf */
     gyro_conf = (gyro_conf >> 3) & 0x3;                                                            /* get the gyro conf */
@@ -3986,38 +3224,24 @@ uint8_t mpu6050_read(mpu6050_t *self, int16_t (*accel_raw)[3], float (*accel_g)[
         uint16_t count;
         uint16_t i;
 
-        res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&conf, 1);                /* read fifo enable */
-        if (res != 0)                                                                              /* check result */
-        {
-            self->debug_print("mpu6050: read fifo enable failed.\n");                            /* read fifo enable failed */
-
-            return 1;                                                                              /* return error */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&conf, 1)) {
+            return error(_os_code, "mpu6050: read fifo enable failed.");                            /* read fifo enable failed */
         }
         if (conf != 0x78)                                                                          /* check the conf */
         {
-            self->debug_print("mpu6050: fifo conf is error.\n");                                 /* fifo conf is error */
-
-            return 6;                                                                              /* return error */
+            error(CODE_CONFIG_ERROR, "mpu6050: fifo conf is error.");                                 /* fifo conf is error */
         }
 
-        res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_COUNTH, (uint8_t *)buf, 2);              /* read fifo count */
-        if (res != 0)                                                                              /* check result */
-        {
-            self->debug_print("mpu6050: read fifo count failed.\n");                             /* read fifo count failed */
-
-            return 1;                                                                              /* return error */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_COUNTH, (uint8_t *)buf, 2)) {              /* read fifo count */
+            return error(_os_code, "mpu6050: read fifo count failed.");                             /* read fifo count failed */
         }
         count = (uint16_t)(((uint16_t)buf[0] << 8) | buf[1]);                                      /* set count */
         count = (count < 1024) ? count : 1024;                                                     /* just the counter */
         count = (count < ((*len) * 12)) ? count : ((*len) * 12);                                   /* just outer buffer size */
         count = (count / 12) * 12;                                                                 /* 12 times */
         *len = count / 12;                                                                         /* set the output length */
-        res = a_mpu6050_iic_read(self, MPU6050_REG_R_W, self->buf, count);                     /* read data */
-        if (res != 0)                                                                              /* check result */
-        {
-            self->debug_print("mpu6050: read failed.\n");                                        /* read failed */
-
-            return 1;                                                                              /* return error */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_R_W, self->buf, count)) {                     /* read data */
+            return error(_os_code, "mpu6050: read failed.");                                        /* read failed */
         }
         for (i = 0; i < (*len); i++)                                                               /* *len times */
         {
@@ -4085,17 +3309,13 @@ uint8_t mpu6050_read(mpu6050_t *self, int16_t (*accel_raw)[3], float (*accel_g)[
             }
         }
 
-        return 0;                                                                                  /* success return 0 */
+        return CODE_SUCCESS;                                                                                  /* success return 0 */
     }
     else                                                                                           /* if normal mode */
     {
         *len = 1;                                                                                  /* set 1 */
-        res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_XOUT_H, self->buf, 14);               /* read data */
-        if (res != 0)                                                                              /* check result */
-        {
-            self->debug_print("mpu6050: read failed.\n");                                        /* read failed */
-
-            return 1;                                                                              /* return error */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_XOUT_H, self->buf, 14)) {               /* read data */
+            return error(_os_code, "mpu6050: read failed.");                                        /* read failed */
         }
         accel_raw[0][0] = (int16_t)((uint16_t)self->buf[0] << 8) | self->buf[1];               /* set raw accel x */
         accel_raw[0][1] = (int16_t)((uint16_t)self->buf[2] << 8) | self->buf[3];               /* set raw accel y */
@@ -4154,7 +3374,7 @@ uint8_t mpu6050_read(mpu6050_t *self, int16_t (*accel_raw)[3], float (*accel_g)[
             gyro_dps[0][2] = (float)(gyro_raw[0][2]) / 16.4f;                                      /* set gyro z */
         }
 
-        return 0;                                                                                  /* success return 0 */
+        return CODE_SUCCESS;                                                                                  /* success return 0 */
     }
 }
 
@@ -4184,17 +3404,11 @@ uint8_t mpu6050_read_temperature(mpu6050_t *self, int16_t (*raw), float *degrees
         return 3;                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_TEMP_OUT_H, buf, 2);        /* read data */
-    if (res != 0)                                                            /* check result */
-    {
-        self->debug_print("mpu6050: read failed.\n");                      /* read failed */
-
-        return 1;                                                            /* return error */
-    }
+    try_fail(a_mpu6050_iic_read(self, MPU6050_REG_TEMP_OUT_H, buf, 2));        /* read data */
     *raw = (int16_t)((uint16_t)buf[0] << 8) | buf[1];                        /* get the raw */
     *degrees = (float)(*raw) / 340.0f + 36.53f;                              /* convert the degrees */
 
-    return 0;                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                /* success return 0 */
 }
 
 /**
@@ -4221,51 +3435,46 @@ uint8_t mpu6050_irq_handler(mpu6050_t *self)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_STATUS, (uint8_t *)&prev, 1);        /* read config */
-    if (res != 0)                                                                         /* check result */
-    {
-        self->debug_print("mpu6050: read int status failed.\n");                        /* read int status failed */
+    try_fail(a_mpu6050_iic_read(self, MPU6050_REG_INT_STATUS, (uint8_t *)&prev, 1));        /* read config */
 
-        return 1;                                                                         /* return error */
-    }
+    mpu6050_interrupt_t event_type = -1;
+    
     if ((prev & (1 << MPU6050_INTERRUPT_MOTION)) != 0)                                    /* if motion */
     {
-        if (self->receive_callback != NULL)                                             /* if receive callback */
-        {
-            self->receive_callback(MPU6050_INTERRUPT_MOTION);                           /* run callback */
-        }
+        event_type = MPU6050_INTERRUPT_MOTION;        
     }
     if ((prev & (1 << MPU6050_INTERRUPT_FIFO_OVERFLOW)) != 0)                             /* if fifo overflow */
     {
-        if (self->receive_callback != NULL)                                             /* if receive callback */
-        {
-            self->receive_callback(MPU6050_INTERRUPT_FIFO_OVERFLOW);                    /* run callback */
-        }
-        (void)a_mpu6050_reset_fifo(self);                                               /* reset the fifo */
+        event_type = MPU6050_INTERRUPT_FIFO_OVERFLOW;
     }
     if ((prev & (1 << MPU6050_INTERRUPT_I2C_MAST)) != 0)                                  /* if i2c master */
     {
-        if (self->receive_callback != NULL)                                             /* if receive callback */
-        {
-            self->receive_callback(MPU6050_INTERRUPT_I2C_MAST);                         /* run callback */
-        }
+        event_type = MPU6050_INTERRUPT_I2C_MAST;
     }
     if ((prev & (1 << MPU6050_INTERRUPT_DMP)) != 0)                                       /* if dmp */
     {
-        if (self->receive_callback != NULL)                                             /* if receive callback */
-        {
-            self->receive_callback(MPU6050_INTERRUPT_DMP);                              /* run callback */
-        }
+        event_type = MPU6050_INTERRUPT_DMP;
     }
     if ((prev & (1 << MPU6050_INTERRUPT_DATA_READY)) != 0)                                /* if data ready */
     {
-        if (self->receive_callback != NULL)                                             /* if receive callback */
+        event_type = MPU6050_INTERRUPT_DATA_READY;
+    }
+
+    if (event_type >= 0 && event_type <= MPU6050_INTERRUPT_MOTION) {
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_receive, self, &event_type);
+#else
+        if (self->on_receive != NULL)                                             /* if receive callback */
         {
-            self->receive_callback(MPU6050_INTERRUPT_DATA_READY);                       /* run callback */
+            self->on_receive(event_type);                           /* run callback */
+        }
+#endif
+        if (event_type == MPU6050_INTERRUPT_FIFO_OVERFLOW) {
+            (void)a_mpu6050_reset_fifo(self);                                               /* reset the fifo */
         }
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -4293,24 +3502,16 @@ uint8_t mpu6050_set_fifo(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);         /* read config */
-    if (res != 0)                                                                         /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                         /* read user ctrl failed */
-
-        return 1;                                                                         /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {         /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                         /* read user ctrl failed */
     }
     prev &= ~(1 << 6);                                                                    /* clear config */
     prev |= enable << 6;                                                                  /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* write config */
-    if (res != 0)                                                                         /* check result */
-    {
-        self->debug_print("mpu6050: write user ctrl failed.\n");                        /* write user ctrl failed */
-
-        return 1;                                                                         /* return error */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {        /* write config */
+        return error(_os_code, "mpu6050: write user ctrl failed.");                        /* write user ctrl failed */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -4338,16 +3539,12 @@ uint8_t mpu6050_get_fifo(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {        /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
     }
     *enable = (mpu6050_bool_t)((prev >> 6) & 0x01);                                      /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4373,15 +3570,9 @@ uint8_t mpu6050_force_fifo_reset(mpu6050_t *self)
         return 3;                                                          /* return error */
     }
 
-    res = a_mpu6050_reset_fifo(self);                                    /* reset the fifo */
-    if (res != 0)                                                          /* check result */
-    {
-        self->debug_print("mpu6050: force reset fifo failed.\n");        /* force reset fifo failed */
+    try_fail(a_mpu6050_reset_fifo(self));                                    /* reset the fifo */
 
-        return 1;                                                          /* return error */
-    }
-
-    return 0;                                                              /* success return 0 */
+    return CODE_SUCCESS;                                                              /* success return 0 */
 }
 
 /**
@@ -4409,24 +3600,16 @@ uint8_t mpu6050_set_iic_master(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {        /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
     }
     prev &= ~(1 << 5);                                                                   /* clear config */
     prev |= enable << 5;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);       /* write config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write user ctrl failed.\n");                       /* write user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {       /* write config */
+        return error(_os_code, "mpu6050: write user ctrl failed.");                       /* write user ctrl failed */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4454,16 +3637,12 @@ uint8_t mpu6050_get_iic_master(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {        /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
     }
     *enable = (mpu6050_bool_t)((prev >> 5) & 0x01);                                      /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4490,24 +3669,16 @@ uint8_t mpu6050_fifo_reset(mpu6050_t *self)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {        /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
     }
     prev &= ~(1 << 2);                                                                   /* clear config */
     prev |= 1 << 2;                                                                      /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);       /* write config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write user ctrl failed.\n");                       /* write user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {       /* write config */
+        return error(_os_code, "mpu6050: write user ctrl failed.");                       /* write user ctrl failed */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4535,16 +3706,12 @@ uint8_t mpu6050_get_fifo_reset(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {        /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
     }
     *enable = (mpu6050_bool_t)((prev >> 2) & 0x01);                                      /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4571,24 +3738,16 @@ uint8_t mpu6050_iic_master_reset(mpu6050_t *self)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {        /* read config */
+        return error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
     }
     prev &= ~(1 << 1);                                                                   /* clear config */
     prev |= 1 << 1;                                                                      /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);       /* write config */
-    if (res != 0)                                                                        /* check result */
-    {
-        self->debug_print("mpu6050: write user ctrl failed.\n");                       /* write user ctrl failed */
-
-        return 1;                                                                        /* return error */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1)) {       /* write config */
+        return error(_os_code, "mpu6050: write user ctrl failed.");                       /* write user ctrl failed */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4616,16 +3775,16 @@ uint8_t mpu6050_get_iic_master_reset(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
+        error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
 
         return 1;                                                                        /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 1) & 0x01);                                      /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4652,24 +3811,24 @@ uint8_t mpu6050_sensor_reset(mpu6050_t *self)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
+        error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
 
         return 1;                                                                        /* return error */
     }
     prev &= ~(1 << 0);                                                                   /* clear config */
     prev |= 1 << 0;                                                                      /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);       /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);       /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write user ctrl failed.\n");                       /* write user ctrl failed */
+        error(_os_code, "mpu6050: write user ctrl failed.");                       /* write user ctrl failed */
 
         return 1;                                                                        /* return error */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4697,16 +3856,16 @@ uint8_t mpu6050_get_sensor_reset(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_USER_CTRL, (uint8_t *)&prev, 1);        /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read user ctrl failed.\n");                        /* read user ctrl failed */
+        error(_os_code, "mpu6050: read user ctrl failed.");                        /* read user ctrl failed */
 
         return 1;                                                                        /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 0) & 0x01);                                      /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4733,25 +3892,25 @@ uint8_t mpu6050_device_reset(mpu6050_t *self)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     prev &= ~(1 << 7);                                                                   /* clear config */
     prev |= 1 << 7;                                                                      /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write power management 1 failed.\n");              /* write power management 1 failed */
+        error(_os_code, "mpu6050: write power management 1 failed.");              /* write power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
-    self->delay_ms(10);                                                                /* delay 10 ms */
+    sleep_ms(10);                                                                /* delay 10 ms */
     
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4779,16 +3938,16 @@ uint8_t mpu6050_get_device_reset(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 7) & 0x01);                                      /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4816,24 +3975,24 @@ uint8_t mpu6050_set_clock_source(mpu6050_t *self, mpu6050_clock_source_t clock_s
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     prev &= ~(0x7 << 0);                                                                 /* clear config */
     prev |= clock_source << 0;                                                           /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write power management 1 failed.\n");              /* write power management 1 failed */
+        error(_os_code, "mpu6050: write power management 1 failed.");              /* write power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4861,16 +4020,16 @@ uint8_t mpu6050_get_clock_source(mpu6050_t *self, mpu6050_clock_source_t *clock_
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     *clock_source = (mpu6050_clock_source_t)((prev >> 0) & (0x7));                       /* get clock source */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4898,24 +4057,24 @@ uint8_t mpu6050_set_temperature_sensor(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     prev &= ~(1 << 3);                                                                   /* clear config */
     prev |= (!enable) << 3;                                                              /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write power management 1 failed.\n");              /* write power management 1 failed */
+        error(_os_code, "mpu6050: write power management 1 failed.");              /* write power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4943,16 +4102,16 @@ uint8_t mpu6050_get_temperature_sensor(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     *enable = (mpu6050_bool_t)(!((prev >> 3) & (0x1)));                                  /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -4980,24 +4139,24 @@ uint8_t mpu6050_set_cycle_wake_up(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     prev &= ~(1 << 5);                                                                   /* clear config */
     prev |= enable << 5;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write power management 1 failed.\n");              /* write power management 1 failed */
+        error(_os_code, "mpu6050: write power management 1 failed.");              /* write power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5025,16 +4184,16 @@ uint8_t mpu6050_get_cycle_wake_up(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 5) & (0x1));                                     /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5062,24 +4221,24 @@ uint8_t mpu6050_set_sleep(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     prev &= ~(1 << 6);                                                                   /* clear config */
     prev |= enable << 6;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);      /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write power management 1 failed.\n");              /* write power management 1 failed */
+        error(_os_code, "mpu6050: write power management 1 failed.");              /* write power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5107,16 +4266,16 @@ uint8_t mpu6050_get_sleep(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");               /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");               /* read power management 1 failed */
 
         return 1;                                                                        /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 6) & (0x1));                                     /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5145,24 +4304,24 @@ uint8_t mpu6050_set_standby_mode(mpu6050_t *self, mpu6050_source_t source, mpu60
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 2 failed.\n");               /* read power management 2 failed */
+        error(_os_code, "mpu6050: read power management 2 failed.");               /* read power management 2 failed */
 
         return 1;                                                                        /* return error */
     }
     prev &= ~(1 << source);                                                              /* clear config */
     prev |= enable << source;                                                            /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);      /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);      /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write power management 2 failed.\n");              /* write power management 2 failed */
+        error(_os_code, "mpu6050: write power management 2 failed.");              /* write power management 2 failed */
 
         return 1;                                                                        /* return error */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5191,16 +4350,16 @@ uint8_t mpu6050_get_standby_mode(mpu6050_t *self, mpu6050_source_t source, mpu60
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 2 failed.\n");               /* read power management 2 failed */
+        error(_os_code, "mpu6050: read power management 2 failed.");               /* read power management 2 failed */
 
         return 1;                                                                        /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> source) & (0x1));                                /* get bool */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5228,24 +4387,24 @@ uint8_t mpu6050_set_wake_up_frequency(mpu6050_t *self, mpu6050_wake_up_frequency
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 2 failed.\n");               /* read power management 2 failed */
+        error(_os_code, "mpu6050: read power management 2 failed.");               /* read power management 2 failed */
 
         return 1;                                                                        /* return error */
     }
     prev &= ~(0x3 << 6);                                                                 /* clear config */
     prev |= frequency << 6;                                                              /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);      /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);      /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write power management 2 failed.\n");              /* write power management 2 failed */
+        error(_os_code, "mpu6050: write power management 2 failed.");              /* write power management 2 failed */
 
         return 1;                                                                        /* return error */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5273,16 +4432,16 @@ uint8_t mpu6050_get_wake_up_frequency(mpu6050_t *self, mpu6050_wake_up_frequency
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);       /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_2, (uint8_t *)&prev, 1);       /* read config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: read power management 2 failed.\n");               /* read power management 2 failed */
+        error(_os_code, "mpu6050: read power management 2 failed.");               /* read power management 2 failed */
 
         return 1;                                                                        /* return error */
     }
     *frequency = (mpu6050_wake_up_frequency_t)((prev >> 6) & 0x03);                      /* get frequency */
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5310,16 +4469,16 @@ uint8_t mpu6050_get_fifo_count(mpu6050_t *self, uint16_t* count)
         return 3;                                                                       /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_COUNTH, (uint8_t *)buf, 2);       /* read fifo count */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_COUNTH, (uint8_t *)buf, 2);       /* read fifo count */
     if (res != 0)                                                                       /* check result */
     {
-        self->debug_print("mpu6050: read fifo count failed.\n");                      /* read fifo count failed */
+        error(_os_code, "mpu6050: read fifo count failed.");                      /* read fifo count failed */
 
         return 1;                                                                       /* return error */
     }
     *count = (uint16_t)(((uint16_t)buf[0] << 8) | buf[1]);                              /* set count */
 
-    return 0;                                                                           /* success return 0 */
+    return CODE_SUCCESS;                                                                           /* success return 0 */
 }
 
 /**
@@ -5347,15 +4506,15 @@ uint8_t mpu6050_fifo_get(mpu6050_t *self, uint8_t *buf, uint16_t len)
         return 3;                                                      /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_R_W, buf, len);       /* read fifo */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_R_W, buf, len);       /* read fifo */
     if (res != 0)                                                      /* check result */
     {
-        self->debug_print("mpu6050: fifo read failed.\n");           /* fifo read failed */
+        error(_os_code, "mpu6050: fifo read failed.");           /* fifo read failed */
 
         return 1;                                                      /* return error */
     }
 
-    return 0;                                                          /* success return 0 */
+    return CODE_SUCCESS;                                                          /* success return 0 */
 }
 
 /**
@@ -5383,15 +4542,15 @@ uint8_t mpu6050_fifo_set(mpu6050_t *self, uint8_t *buf, uint16_t len)
         return 3;                                                       /* return error */
     }
 
-    res = a_mpu6050_iic_write(self, MPU6050_REG_R_W, buf, len);       /* write fifo */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_R_W, buf, len);       /* write fifo */
     if (res != 0)                                                       /* check result */
     {
-        self->debug_print("mpu6050: fifo write failed.\n");           /* fifo write failed */
+        error(_os_code, "mpu6050: fifo write failed.");           /* fifo write failed */
 
         return 1;                                                       /* return error */
     }
 
-    return 0;                                                           /* success return 0 */
+    return CODE_SUCCESS;                                                           /* success return 0 */
 }
 
 /**
@@ -5419,24 +4578,24 @@ uint8_t mpu6050_set_signal_path_reset(mpu6050_t *self, mpu6050_signal_path_reset
         return 3;                                                                                 /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SIGNAL_PATH_RESET, (uint8_t *)&prev, 1);         /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SIGNAL_PATH_RESET, (uint8_t *)&prev, 1);         /* read config */
     if (res != 0)                                                                                 /* check result */
     {
-        self->debug_print("mpu6050: read signal path reset failed.\n");                         /* read signal path reset failed */
+        error(_os_code, "mpu6050: read signal path reset failed.");                         /* read signal path reset failed */
 
         return 1;                                                                                 /* return error */
     }
     prev &= ~(1 << path);                                                                         /* clear config */
     prev |= 1 << path;                                                                            /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SIGNAL_PATH_RESET, (uint8_t *)&prev, 1);        /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SIGNAL_PATH_RESET, (uint8_t *)&prev, 1);        /* write config */
     if (res != 0)                                                                                 /* check result */
     {
-        self->debug_print("mpu6050: write signal path reset failed.\n");                        /* write signal path reset failed */
+        error(_os_code, "mpu6050: write signal path reset failed.");                        /* write signal path reset failed */
 
         return 1;                                                                                 /* return error */
     }
 
-    return 0;                                                                                     /* success return 0 */
+    return CODE_SUCCESS;                                                                                     /* success return 0 */
 }
 
 /**
@@ -5463,15 +4622,15 @@ uint8_t mpu6050_set_sample_rate_divider(mpu6050_t *self, uint8_t d)
         return 3;                                                                        /* return error */
     }
 
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SMPRT_DIV, (uint8_t *)&d, 1);          /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SMPRT_DIV, (uint8_t *)&d, 1);          /* write config */
     if (res != 0)                                                                        /* check result */
     {
-        self->debug_print("mpu6050: write smprt div failed.\n");                       /* write smprt div failed */
+        error(_os_code, "mpu6050: write smprt div failed.");                       /* write smprt div failed */
 
         return 1;                                                                        /* return error */
     }
 
-    return 0;                                                                            /* success return 0 */
+    return CODE_SUCCESS;                                                                            /* success return 0 */
 }
 
 /**
@@ -5498,15 +4657,15 @@ uint8_t mpu6050_get_sample_rate_divider(mpu6050_t *self, uint8_t *d)
         return 3;                                                                      /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SMPRT_DIV, (uint8_t *)d, 1);          /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SMPRT_DIV, (uint8_t *)d, 1);          /* read config */
     if (res != 0)                                                                      /* check result */
     {
-        self->debug_print("mpu6050: read smprt div failed.\n");                      /* read smprt div failed */
+        error(_os_code, "mpu6050: read smprt div failed.");                      /* read smprt div failed */
 
         return 1;                                                                      /* return error */
     }
 
-    return 0;                                                                          /* success return 0 */
+    return CODE_SUCCESS;                                                                          /* success return 0 */
 }
 
 /**
@@ -5534,24 +4693,24 @@ uint8_t mpu6050_set_extern_sync(mpu6050_t *self, mpu6050_extern_sync_t sync)
         return 3;                                                                      /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);         /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);         /* read config */
     if (res != 0)                                                                      /* check result */
     {
-        self->debug_print("mpu6050: read config failed.\n");                         /* read config failed */
+        error(_os_code, "mpu6050: read config failed.");                         /* read config failed */
 
         return 1;                                                                      /* return error */
     }
     prev &= ~(0x7 << 3);                                                               /* clear config */
     prev |= sync << 3;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);        /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);        /* write config */
     if (res != 0)                                                                      /* check result */
     {
-        self->debug_print("mpu6050: write config failed.\n");                        /* write config failed */
+        error(_os_code, "mpu6050: write config failed.");                        /* write config failed */
 
         return 1;                                                                      /* return error */
     }
 
-    return 0;                                                                          /* success return 0 */
+    return CODE_SUCCESS;                                                                          /* success return 0 */
 }
 
 /**
@@ -5579,16 +4738,16 @@ uint8_t mpu6050_get_extern_sync(mpu6050_t *self, mpu6050_extern_sync_t *sync)
         return 3;                                                                      /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);         /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);         /* read config */
     if (res != 0)                                                                      /* check result */
     {
-        self->debug_print("mpu6050: read config failed.\n");                         /* read config failed */
+        error(_os_code, "mpu6050: read config failed.");                         /* read config failed */
 
         return 1;                                                                      /* return error */
     }
     *sync = (mpu6050_extern_sync_t)((prev >> 3) & 0x7);                                /* get the extern sync */
 
-    return 0;                                                                          /* success return 0 */
+    return CODE_SUCCESS;                                                                          /* success return 0 */
 }
 
 /**
@@ -5616,24 +4775,24 @@ uint8_t mpu6050_set_low_pass_filter(mpu6050_t *self, mpu6050_low_pass_filter_t f
         return 3;                                                                      /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);         /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);         /* read config */
     if (res != 0)                                                                      /* check result */
     {
-        self->debug_print("mpu6050: read config failed.\n");                         /* read config failed */
+        error(_os_code, "mpu6050: read config failed.");                         /* read config failed */
 
         return 1;                                                                      /* return error */
     }
     prev &= ~(0x7 << 0);                                                               /* clear config */
     prev |= filter << 0;                                                               /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);        /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);        /* write config */
     if (res != 0)                                                                      /* check result */
     {
-        self->debug_print("mpu6050: write config failed.\n");                        /* write config failed */
+        error(_os_code, "mpu6050: write config failed.");                        /* write config failed */
 
         return 1;                                                                      /* return error */
     }
 
-    return 0;                                                                          /* success return 0 */
+    return CODE_SUCCESS;                                                                          /* success return 0 */
 }
 
 /**
@@ -5661,16 +4820,16 @@ uint8_t mpu6050_get_low_pass_filter(mpu6050_t *self, mpu6050_low_pass_filter_t *
         return 3;                                                                      /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);         /* read config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_CONFIG, (uint8_t *)&prev, 1);         /* read config */
     if (res != 0)                                                                      /* check result */
     {
-        self->debug_print("mpu6050: read config failed.\n");                         /* read config failed */
+        error(_os_code, "mpu6050: read config failed.");                         /* read config failed */
 
         return 1;                                                                      /* return error */
     }
     *filter = (mpu6050_low_pass_filter_t)((prev >> 0) & 0x7);                          /* get the filter */
 
-    return 0;                                                                          /* success return 0 */
+    return CODE_SUCCESS;                                                                          /* success return 0 */
 }
 
 /**
@@ -5699,24 +4858,24 @@ uint8_t mpu6050_set_gyroscope_test(mpu6050_t *self, mpu6050_axis_t axis, mpu6050
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);         /* read gyroscope config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);         /* read gyroscope config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read gyroscope config failed.\n");                    /* read gyroscope config failed */
+        error(_os_code, "mpu6050: read gyroscope config failed.");                    /* read gyroscope config failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << axis);                                                                   /* clear config */
     prev |= enable << axis;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);        /* write gyroscope config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);        /* write gyroscope config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write gyroscope config failed.\n");                   /* write gyroscope config failed */
+        error(_os_code, "mpu6050: write gyroscope config failed.");                   /* write gyroscope config failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -5745,16 +4904,16 @@ uint8_t mpu6050_get_gyroscope_test(mpu6050_t *self, mpu6050_axis_t axis, mpu6050
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);         /* read gyroscope config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);         /* read gyroscope config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read gyroscope config failed.\n");                    /* read gyroscope config failed */
+        error(_os_code, "mpu6050: read gyroscope config failed.");                    /* read gyroscope config failed */
 
         return 1;                                                                           /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> axis) & 0x01);                                      /* get the bool */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -5782,24 +4941,24 @@ uint8_t mpu6050_set_gyroscope_range(mpu6050_t *self, mpu6050_gyroscope_range_t r
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);         /* read gyroscope config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);         /* read gyroscope config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read gyroscope config failed.\n");                    /* read gyroscope config failed */
+        error(_os_code, "mpu6050: read gyroscope config failed.");                    /* read gyroscope config failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(3 << 3);                                                                      /* clear config */
     prev |= range << 3;                                                                     /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);        /* write gyroscope config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);        /* write gyroscope config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write gyroscope config failed.\n");                   /* write gyroscope config failed */
+        error(_os_code, "mpu6050: write gyroscope config failed.");                   /* write gyroscope config failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -5827,16 +4986,16 @@ uint8_t mpu6050_get_gyroscope_range(mpu6050_t *self, mpu6050_gyroscope_range_t *
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);         /* read gyroscope config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_GYRO_CONFIG, (uint8_t *)&prev, 1);         /* read gyroscope config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read gyroscope config failed.\n");                    /* read gyroscope config failed */
+        error(_os_code, "mpu6050: read gyroscope config failed.");                    /* read gyroscope config failed */
 
         return 1;                                                                           /* return error */
     }
     *range = (mpu6050_gyroscope_range_t)((prev >> 3) & 0x3);                                /* get the range */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -5865,24 +5024,24 @@ uint8_t mpu6050_set_accelerometer_test(mpu6050_t *self, mpu6050_axis_t axis, mpu
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read accelerometer config failed.\n");                /* read accelerometer config failed */
+        error(_os_code, "mpu6050: read accelerometer config failed.");                /* read accelerometer config failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << axis);                                                                   /* clear config */
     prev |= enable << axis;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);       /* write accelerometer config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);       /* write accelerometer config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write accelerometer config failed.\n");               /* write accelerometer config failed */
+        error(_os_code, "mpu6050: write accelerometer config failed.");               /* write accelerometer config failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -5911,17 +5070,19 @@ uint8_t mpu6050_get_accelerometer_test(mpu6050_t *self, mpu6050_axis_t axis, mpu
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read accelerometer config failed.\n");                /* read accelerometer config failed */
+        error(_os_code, "mpu6050: read accelerometer config failed.");                /* read accelerometer config failed */
 
         return 1;                                                                           /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> axis) & 0x01);                                      /* get the bool */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
+
+static code_t __update_register(mpu6050_t *self, uint8_t reg, 
 
 /**
  * @brief     set the accelerometer range
@@ -5934,38 +5095,23 @@ uint8_t mpu6050_get_accelerometer_test(mpu6050_t *self, mpu6050_axis_t axis, mpu
  *            - 3 self is not initialized
  * @note      none
  */
-uint8_t mpu6050_set_accelerometer_range(mpu6050_t *self, mpu6050_accelerometer_range_t range)
-{
+code_t mpu6050_set_accelerometer_range(mpu6050_t *self, mpu6050_accelerometer_range_t range) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(self != NULL, CODE_UNINITIALIZED);
+    
     uint8_t res;
     uint8_t prev;
 
-    if (self == NULL)                                                                     /* check self */
-    {
-        return 2;                                                                           /* return error */
-    }
-    if (self->inited != 1)                                                                /* check self initialization */
-    {
-        return 3;                                                                           /* return error */
-    }
-
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
-    if (res != 0)                                                                           /* check result */
-    {
-        self->debug_print("mpu6050: read accelerometer config failed.\n");                /* read accelerometer config failed */
-
-        return 1;                                                                           /* return error */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1)) {        /* read accelerometer config */
+        return error(_os_code, "mpu6050: read accelerometer config failed.");                /* read accelerometer config failed */
     }
     prev &= ~(3 << 3);                                                                      /* clear config */
     prev |= range << 3;                                                                     /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);       /* write accelerometer config */
-    if (res != 0)                                                                           /* check result */
-    {
-        self->debug_print("mpu6050: write accelerometer config failed.\n");               /* write accelerometer config failed */
-
-        return 1;                                                                           /* return error */
+    if_not_try(a_mpu6050_iic_write(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1)) {       /* write accelerometer config */
+        return error(_os_code, "mpu6050: write accelerometer config failed.");               /* write accelerometer config failed */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -5993,16 +5139,16 @@ uint8_t mpu6050_get_accelerometer_range(mpu6050_t *self, mpu6050_accelerometer_r
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* read accelerometer config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read accelerometer config failed.\n");                /* read accelerometer config failed */
+        error(_os_code, "mpu6050: read accelerometer config failed.");                /* read accelerometer config failed */
 
         return 1;                                                                           /* return error */
     }
     *range = (mpu6050_accelerometer_range_t)((prev >> 3) & 0x3);                            /* get the range */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6031,24 +5177,24 @@ uint8_t mpu6050_set_fifo_enable(mpu6050_t *self, mpu6050_fifo_t fifo, mpu6050_bo
         return 3;                                                                       /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);         /* read fifo enable config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);         /* read fifo enable config */
     if (res != 0)                                                                       /* check result */
     {
-        self->debug_print("mpu6050: read fifo enable config failed.\n");              /* read fifo enable config failed */
+        error(_os_code, "mpu6050: read fifo enable config failed.");              /* read fifo enable config failed */
 
         return 1;                                                                       /* return error */
     }
     prev &= ~(1 << fifo);                                                               /* clear config */
     prev |= enable << fifo;                                                             /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);        /* write fifo enable config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);        /* write fifo enable config */
     if (res != 0)                                                                       /* check result */
     {
-        self->debug_print("mpu6050: write fifo enable config failed.\n");             /* write fifo enable config failed */
+        error(_os_code, "mpu6050: write fifo enable config failed.");             /* write fifo enable config failed */
 
         return 1;                                                                       /* return error */
     }
 
-    return 0;                                                                           /* success return 0 */
+    return CODE_SUCCESS;                                                                           /* success return 0 */
 }
 
 /**
@@ -6077,16 +5223,16 @@ uint8_t mpu6050_get_fifo_enable(mpu6050_t *self, mpu6050_fifo_t fifo, mpu6050_bo
         return 3;                                                                       /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);         /* read fifo enable config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);         /* read fifo enable config */
     if (res != 0)                                                                       /* check result */
     {
-        self->debug_print("mpu6050: read fifo enable config failed.\n");              /* read fifo enable config failed */
+        error(_os_code, "mpu6050: read fifo enable config failed.");              /* read fifo enable config failed */
 
         return 1;                                                                       /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> fifo) & 0x01);                                  /* get the bool */
 
-    return 0;                                                                           /* success return 0 */
+    return CODE_SUCCESS;                                                                           /* success return 0 */
 }
 
 /**
@@ -6114,24 +5260,24 @@ uint8_t mpu6050_set_interrupt_level(mpu6050_t *self, mpu6050_pin_level_t level)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << 7);                                                                      /* clear config */
     prev |= level << 7;                                                                     /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write interrupt pin failed.\n");                      /* write interrupt pin failed */
+        error(_os_code, "mpu6050: write interrupt pin failed.");                      /* write interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6159,16 +5305,16 @@ uint8_t mpu6050_get_interrupt_level(mpu6050_t *self, mpu6050_pin_level_t *level)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     *level = (mpu6050_pin_level_t)((prev >> 7) & 0x01);                                     /* get the level */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6196,24 +5342,24 @@ uint8_t mpu6050_set_interrupt_pin_type(mpu6050_t *self, mpu6050_pin_type_t type)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << 6);                                                                      /* clear config */
     prev |= type << 6;                                                                      /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write interrupt pin failed.\n");                      /* write interrupt pin failed */
+        error(_os_code, "mpu6050: write interrupt pin failed.");                      /* write interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6241,16 +5387,16 @@ uint8_t mpu6050_get_interrupt_pin_type(mpu6050_t *self, mpu6050_pin_type_t *type
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     *type = (mpu6050_pin_type_t)((prev >> 6) & 0x01);                                       /* get the pin type */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6278,24 +5424,24 @@ uint8_t mpu6050_set_interrupt_latch(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << 5);                                                                      /* clear config */
     prev |= (!enable) << 5;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write interrupt pin failed.\n");                      /* write interrupt pin failed */
+        error(_os_code, "mpu6050: write interrupt pin failed.");                      /* write interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6323,16 +5469,16 @@ uint8_t mpu6050_get_interrupt_latch(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     *enable = (mpu6050_bool_t)(!((prev >> 5) & 0x01));                                      /* get the bool */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6360,24 +5506,24 @@ uint8_t mpu6050_set_interrupt_read_clear(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << 4);                                                                      /* clear config */
     prev |= enable << 4;                                                                    /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write interrupt pin failed.\n");                      /* write interrupt pin failed */
+        error(_os_code, "mpu6050: write interrupt pin failed.");                      /* write interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6405,16 +5551,16 @@ uint8_t mpu6050_get_interrupt_read_clear(mpu6050_t *self, mpu6050_bool_t *enable
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     *enable  = (mpu6050_bool_t)((prev >> 4) & 0x01);                                        /* get the bool */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6442,24 +5588,24 @@ uint8_t mpu6050_set_fsync_interrupt_level(mpu6050_t *self, mpu6050_pin_level_t l
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << 3);                                                                      /* clear config */
     prev |= level << 3;                                                                     /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write interrupt pin failed.\n");                      /* write interrupt pin failed */
+        error(_os_code, "mpu6050: write interrupt pin failed.");                      /* write interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6487,16 +5633,16 @@ uint8_t mpu6050_get_fsync_interrupt_level(mpu6050_t *self, mpu6050_pin_level_t *
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     *level = (mpu6050_pin_level_t)((prev >> 3) & 0x01);                                     /* get the level */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6524,24 +5670,24 @@ uint8_t mpu6050_set_fsync_interrupt(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << 2);                                                                      /* clear config */
     prev |= enable << 2;                                                                    /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write interrupt pin failed.\n");                      /* write interrupt pin failed */
+        error(_os_code, "mpu6050: write interrupt pin failed.");                      /* write interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6569,16 +5715,16 @@ uint8_t mpu6050_get_fsync_interrupt(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin config */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 2) & 0x01);                                         /* get the bool */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6606,24 +5752,24 @@ uint8_t mpu6050_set_iic_bypass(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << 1);                                                                      /* clear config */
     prev |= enable << 1;                                                                    /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);        /* write interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write interrupt pin failed.\n");                      /* write interrupt pin failed */
+        error(_os_code, "mpu6050: write interrupt pin failed.");                      /* write interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6651,16 +5797,16 @@ uint8_t mpu6050_get_iic_bypass(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_PIN_CFG, (uint8_t *)&prev, 1);         /* read interrupt pin */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt pin failed.\n");                       /* read interrupt pin failed */
+        error(_os_code, "mpu6050: read interrupt pin failed.");                       /* read interrupt pin failed */
 
         return 1;                                                                           /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 1) & 0x01);                                         /* get the bool */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6689,24 +5835,24 @@ uint8_t mpu6050_set_interrupt(mpu6050_t *self, mpu6050_interrupt_t type, mpu6050
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_ENABLE, (uint8_t *)&prev, 1);          /* read interrupt enable */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_ENABLE, (uint8_t *)&prev, 1);          /* read interrupt enable */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt enable failed.\n");                    /* read interrupt enable failed */
+        error(_os_code, "mpu6050: read interrupt enable failed.");                    /* read interrupt enable failed */
 
         return 1;                                                                           /* return error */
     }
     prev &= ~(1 << type);                                                                   /* clear config */
     prev |= enable << type;                                                                 /* set config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_INT_ENABLE, (uint8_t *)&prev, 1);         /* write interrupt enable */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_INT_ENABLE, (uint8_t *)&prev, 1);         /* write interrupt enable */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write interrupt enable failed.\n");                   /* write interrupt enable failed */
+        error(_os_code, "mpu6050: write interrupt enable failed.");                   /* write interrupt enable failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6735,16 +5881,16 @@ uint8_t mpu6050_get_interrupt(mpu6050_t *self, mpu6050_interrupt_t type, mpu6050
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_ENABLE, (uint8_t *)&prev, 1);          /* read interrupt enable */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_ENABLE, (uint8_t *)&prev, 1);          /* read interrupt enable */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt enable failed.\n");                    /* read interrupt enable failed */
+        error(_os_code, "mpu6050: read interrupt enable failed.");                    /* read interrupt enable failed */
 
         return 1;                                                                           /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> type) & 0x01);                                      /* get the bool */
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6771,15 +5917,15 @@ uint8_t mpu6050_get_interrupt_status(mpu6050_t *self, uint8_t *status)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_INT_STATUS, (uint8_t *)status, 1);         /* read interrupt status */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_INT_STATUS, (uint8_t *)status, 1);         /* read interrupt status */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: read interrupt status failed.\n");                    /* read interrupt status failed */
+        error(_os_code, "mpu6050: read interrupt status failed.");                    /* read interrupt status failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -6809,29 +5955,29 @@ uint8_t mpu6050_set_gyroscope_x_test(mpu6050_t *self, uint8_t data)
     }
     if (data > 0x1F)                                                                      /* check the data */
     {
-        self->debug_print("mpu6050: data is over 0x1F.\n");                             /* data is over 0x1F. */
+        error(_os_code, "mpu6050: data is over 0x1F.");                             /* data is over 0x1F. */
 
         return 4;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev, 1);       /* read self test x */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev, 1);       /* read self test x */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test x failed.\n");                       /* read self test x failed */
+        error(_os_code, "mpu6050: read self test x failed.");                       /* read self test x failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(0x1F);                                                                      /* get the data */
     prev |= data;                                                                         /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev, 1);      /* write self test x */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev, 1);      /* write self test x */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test x failed.\n");                      /* write self test x failed */
+        error(_os_code, "mpu6050: write self test x failed.");                      /* write self test x failed */
 
         return 1;                                                                         /* return error */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -6858,16 +6004,16 @@ uint8_t mpu6050_get_gyroscope_x_test(mpu6050_t *self, uint8_t *data)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)data, 1);        /* read self test x */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)data, 1);        /* read self test x */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test x failed.\n");                       /* read self test x failed */
+        error(_os_code, "mpu6050: read self test x failed.");                       /* read self test x failed */
 
         return 1;                                                                         /* return error */
     }
     *data &= 0x1F;                                                                        /* get the data */
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -6897,29 +6043,29 @@ uint8_t mpu6050_set_gyroscope_y_test(mpu6050_t *self, uint8_t data)
     }
     if (data > 0x1F)                                                                      /* check the data */
     {
-        self->debug_print("mpu6050: data is over 0x1F.\n");                             /* data is over 0x1F. */
+        error(_os_code, "mpu6050: data is over 0x1F.");                             /* data is over 0x1F. */
 
         return 4;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev, 1);       /* read self test y */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev, 1);       /* read self test y */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test y failed.\n");                       /* read self test y failed */
+        error(_os_code, "mpu6050: read self test y failed.");                       /* read self test y failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(0x1F);                                                                      /* get the data */
     prev |= data;                                                                         /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev, 1);      /* write self test y */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev, 1);      /* write self test y */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test y failed.\n");                      /* write self test y failed */
+        error(_os_code, "mpu6050: write self test y failed.");                      /* write self test y failed */
 
         return 1;                                                                         /* return error */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -6946,16 +6092,16 @@ uint8_t mpu6050_get_gyroscope_y_test(mpu6050_t *self, uint8_t *data)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)data, 1);        /* read self test y */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)data, 1);        /* read self test y */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test y failed.\n");                       /* read self test y failed */
+        error(_os_code, "mpu6050: read self test y failed.");                       /* read self test y failed */
 
         return 1;                                                                         /* return error */
     }
     *data &= 0x1F;                                                                        /* get the data */
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -6985,29 +6131,29 @@ uint8_t mpu6050_set_gyroscope_z_test(mpu6050_t *self, uint8_t data)
     }
     if (data > 0x1F)                                                                      /* check the data */
     {
-        self->debug_print("mpu6050: data is over 0x1F.\n");                             /* data is over 0x1F. */
+        error(_os_code, "mpu6050: data is over 0x1F.");                             /* data is over 0x1F. */
 
         return 4;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev, 1);       /* read self test z */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev, 1);       /* read self test z */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test z failed.\n");                       /* read self test z failed */
+        error(_os_code, "mpu6050: read self test z failed.");                       /* read self test z failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(0x1F);                                                                      /* get the data */
     prev |= data;                                                                         /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev, 1);      /* write self test z */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev, 1);      /* write self test z */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test z failed.\n");                      /* write self test z failed */
+        error(_os_code, "mpu6050: write self test z failed.");                      /* write self test z failed */
 
         return 1;                                                                         /* return error */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -7034,16 +6180,16 @@ uint8_t mpu6050_get_gyroscope_z_test(mpu6050_t *self, uint8_t *data)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)data, 1);        /* read self test z */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)data, 1);        /* read self test z */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test z failed.\n");                       /* read self test z failed */
+        error(_os_code, "mpu6050: read self test z failed.");                       /* read self test z failed */
 
         return 1;                                                                         /* return error */
     }
     *data &= 0x1F;                                                                        /* get the data */
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -7073,45 +6219,45 @@ uint8_t mpu6050_set_accelerometer_x_test(mpu6050_t *self, uint8_t data)
     }
     if (data > 0x1F)                                                                      /* check the data */
     {
-        self->debug_print("mpu6050: data is over 0x1F.\n");                             /* data is over 0x1F. */
+        error(_os_code, "mpu6050: data is over 0x1F.");                             /* data is over 0x1F. */
 
         return 4;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev, 1);       /* read self test x */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev, 1);       /* read self test x */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test x failed.\n");                       /* read self test x failed */
+        error(_os_code, "mpu6050: read self test x failed.");                       /* read self test x failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(7 << 5);                                                                    /* get the data */
     prev |= ((data >> 2) & 0x7) << 5;                                                     /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev, 1);      /* write self test x */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev, 1);      /* write self test x */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test x failed.\n");                      /* write self test x failed */
+        error(_os_code, "mpu6050: write self test x failed.");                      /* write self test x failed */
 
         return 1;                                                                         /* return error */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);       /* read self test a */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);       /* read self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test a failed.\n");                       /* read self test a failed */
+        error(_os_code, "mpu6050: read self test a failed.");                       /* read self test a failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(3 << 4);                                                                    /* clear the settings */
     prev |= (data & 0x3) << 4;                                                            /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);      /* write self test a */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);      /* write self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test a failed.\n");                      /* write self test a failed */
+        error(_os_code, "mpu6050: write self test a failed.");                      /* write self test a failed */
 
         return 1;                                                                         /* return error */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -7140,23 +6286,23 @@ uint8_t mpu6050_get_accelerometer_x_test(mpu6050_t *self, uint8_t *data)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev1, 1);      /* read self test x */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_X, (uint8_t *)&prev1, 1);      /* read self test x */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test x failed.\n");                       /* read self test x failed */
+        error(_os_code, "mpu6050: read self test x failed.");                       /* read self test x failed */
 
         return 1;                                                                         /* return error */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev2, 1);      /* read self test a */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev2, 1);      /* read self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test a failed.\n");                       /* read self test a failed */
+        error(_os_code, "mpu6050: read self test a failed.");                       /* read self test a failed */
 
         return 1;                                                                         /* return error */
     }
     *data = ((prev1 & (0x7 << 5)) >> 5) << 2 | ((prev2 >> 4) & 0x3);                      /* get the data */
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -7186,45 +6332,45 @@ uint8_t mpu6050_set_accelerometer_y_test(mpu6050_t *self, uint8_t data)
     }
     if (data > 0x1F)                                                                      /* check the data */
     {
-        self->debug_print("mpu6050: data is over 0x1F.\n");                             /* data is over 0x1F. */
+        error(_os_code, "mpu6050: data is over 0x1F.");                             /* data is over 0x1F. */
 
         return 4;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev, 1);       /* read self test y */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev, 1);       /* read self test y */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test y failed.\n");                       /* read self test y failed */
+        error(_os_code, "mpu6050: read self test y failed.");                       /* read self test y failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(7 << 5);                                                                    /* get the data */
     prev |= ((data >> 2) & 0x7) << 5;                                                     /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev, 1);      /* write self test y */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev, 1);      /* write self test y */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test y failed.\n");                      /* write self test y failed */
+        error(_os_code, "mpu6050: write self test y failed.");                      /* write self test y failed */
 
         return 1;                                                                         /* return error */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);       /* read self test a */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);       /* read self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test a failed.\n");                       /* read self test a failed */
+        error(_os_code, "mpu6050: read self test a failed.");                       /* read self test a failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(3 << 2);                                                                    /* clear the settings */
     prev |= (data & 0x3) << 2;                                                            /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);      /* write self test a */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);      /* write self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test a failed.\n");                      /* write self test a failed */
+        error(_os_code, "mpu6050: write self test a failed.");                      /* write self test a failed */
 
         return 1;                                                                         /* return error */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -7253,23 +6399,23 @@ uint8_t mpu6050_get_accelerometer_y_test(mpu6050_t *self, uint8_t *data)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev1, 1);      /* read self test y */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Y, (uint8_t *)&prev1, 1);      /* read self test y */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test y failed.\n");                       /* read self test y failed */
+        error(_os_code, "mpu6050: read self test y failed.");                       /* read self test y failed */
 
         return 1;                                                                         /* return error */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev2, 1);      /* read self test a */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev2, 1);      /* read self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test a failed.\n");                       /* read self test a failed */
+        error(_os_code, "mpu6050: read self test a failed.");                       /* read self test a failed */
 
         return 1;                                                                         /* return error */
     }
     *data = ((prev1 & (0x7 << 5)) >> 5) << 2 | ((prev2 >> 2) & 0x3);                      /* get the data */
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -7299,45 +6445,45 @@ uint8_t mpu6050_set_accelerometer_z_test(mpu6050_t *self, uint8_t data)
     }
     if (data > 0x1F)                                                                      /* check the data */
     {
-        self->debug_print("mpu6050: data is over 0x1F.\n");                             /* data is over 0x1F. */
+        error(_os_code, "mpu6050: data is over 0x1F.");                             /* data is over 0x1F. */
 
         return 4;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev, 1);       /* read self test z */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev, 1);       /* read self test z */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test z failed.\n");                       /* read self test z failed */
+        error(_os_code, "mpu6050: read self test z failed.");                       /* read self test z failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(7 << 5);                                                                    /* get the data */
     prev |= ((data >> 2) & 0x7) << 5;                                                     /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev, 1);      /* write self test z */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev, 1);      /* write self test z */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test z failed.\n");                      /* write self test z failed */
+        error(_os_code, "mpu6050: write self test z failed.");                      /* write self test z failed */
 
         return 1;                                                                         /* return error */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);       /* read self test a */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);       /* read self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test a failed.\n");                       /* read self test a failed */
+        error(_os_code, "mpu6050: read self test a failed.");                       /* read self test a failed */
 
         return 1;                                                                         /* return error */
     }
     prev &= ~(3 << 0);                                                                    /* clear the settings */
     prev |= (data & 0x3) << 0;                                                            /* set the data */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);      /* write self test a */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev, 1);      /* write self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: write self test a failed.\n");                      /* write self test a failed */
+        error(_os_code, "mpu6050: write self test a failed.");                      /* write self test a failed */
 
         return 1;                                                                         /* return error */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -7366,23 +6512,23 @@ uint8_t mpu6050_get_accelerometer_z_test(mpu6050_t *self, uint8_t *data)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev1, 1);      /* read self test z */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_Z, (uint8_t *)&prev1, 1);      /* read self test z */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test z failed.\n");                       /* read self test z failed */
+        error(_os_code, "mpu6050: read self test z failed.");                       /* read self test z failed */
 
         return 1;                                                                         /* return error */
     }
-    res = a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev2, 1);      /* read self test a */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_SELF_TEST_A, (uint8_t *)&prev2, 1);      /* read self test a */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read self test a failed.\n");                       /* read self test a failed */
+        error(_os_code, "mpu6050: read self test a failed.");                       /* read self test a failed */
 
         return 1;                                                                         /* return error */
     }
     *data = ((prev1 & (0x7 << 5)) >> 5) << 2 | ((prev2 >> 0) & 0x3);                      /* get the data */
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -7409,15 +6555,15 @@ uint8_t mpu6050_set_motion_threshold(mpu6050_t *self, uint8_t threshold)
         return 3;                                                                                     /* return error */
     }
 
-    res = a_mpu6050_iic_write(self, MPU6050_REG_MOTION_THRESHOLD, (uint8_t *)&threshold, 1);        /* write motion threshold */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_MOTION_THRESHOLD, (uint8_t *)&threshold, 1);        /* write motion threshold */
     if (res != 0)                                                                                     /* check result */
     {
-        self->debug_print("mpu6050: write motion threshold failed.\n");                             /* write motion threshold failed*/
+        error(_os_code, "mpu6050: write motion threshold failed.");                             /* write motion threshold failed*/
 
         return 1;                                                                                     /* return error */
     }
 
-    return 0;                                                                                         /* success return 0 */
+    return CODE_SUCCESS;                                                                                         /* success return 0 */
 }
 
 /**
@@ -7444,15 +6590,15 @@ uint8_t mpu6050_get_motion_threshold(mpu6050_t *self, uint8_t *threshold)
         return 3;                                                                                   /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_MOTION_THRESHOLD, (uint8_t *)threshold, 1);        /* read motion threshold */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_MOTION_THRESHOLD, (uint8_t *)threshold, 1);        /* read motion threshold */
     if (res != 0)                                                                                   /* check result */
     {
-        self->debug_print("mpu6050: read motion threshold failed.\n");                            /* read motion threshold failed*/
+        error(_os_code, "mpu6050: read motion threshold failed.");                            /* read motion threshold failed*/
 
         return 1;                                                                                   /* return error */
     }
 
-    return 0;                                                                                       /* success return 0 */
+    return CODE_SUCCESS;                                                                                       /* success return 0 */
 }
 
 /**
@@ -7479,7 +6625,7 @@ uint8_t mpu6050_motion_threshold_convert_to_register(mpu6050_t *self, float mg, 
 
     *reg = (uint8_t)(mg / 32.0f);        /* convert real data to register data */
 
-    return 0;                            /* success return 0 */
+    return CODE_SUCCESS;                            /* success return 0 */
 }
 
 /**
@@ -7506,7 +6652,7 @@ uint8_t mpu6050_motion_threshold_convert_to_data(mpu6050_t *self, uint8_t reg, f
 
     *mg = (float)(reg) * 32.0f;         /* convert raw data to real data */
 
-    return 0;                           /* success return 0 */
+    return CODE_SUCCESS;                           /* success return 0 */
 }
 
 /**
@@ -7533,15 +6679,15 @@ uint8_t mpu6050_set_motion_duration(mpu6050_t *self, uint8_t duration)
         return 3;                                                                                   /* return error */
     }
 
-    res = a_mpu6050_iic_write(self, MPU6050_REG_MOTION_DURATION, (uint8_t *)&duration, 1);        /* write motion duration */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_MOTION_DURATION, (uint8_t *)&duration, 1);        /* write motion duration */
     if (res != 0)                                                                                   /* check result */
     {
-        self->debug_print("mpu6050: write motion duration failed.\n");                            /* write motion duration failed*/
+        error(_os_code, "mpu6050: write motion duration failed.");                            /* write motion duration failed*/
 
         return 1;                                                                                   /* return error */
     }
 
-    return 0;                                                                                       /* success return 0 */
+    return CODE_SUCCESS;                                                                                       /* success return 0 */
 }
 
 /**
@@ -7568,15 +6714,15 @@ uint8_t mpu6050_get_motion_duration(mpu6050_t *self, uint8_t *duration)
         return 3;                                                                                 /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_MOTION_DURATION, (uint8_t *)duration, 1);        /* read motion duration */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_MOTION_DURATION, (uint8_t *)duration, 1);        /* read motion duration */
     if (res != 0)                                                                                 /* check result */
     {
-        self->debug_print("mpu6050: read motion duration failed.\n");                           /* read motion duration failed*/
+        error(_os_code, "mpu6050: read motion duration failed.");                           /* read motion duration failed*/
 
         return 1;                                                                                 /* return error */
     }
 
-    return 0;                                                                                     /* success return 0 */
+    return CODE_SUCCESS;                                                                                     /* success return 0 */
 }
 
 /**
@@ -7603,7 +6749,7 @@ uint8_t mpu6050_motion_duration_convert_to_register(mpu6050_t *self, uint8_t ms,
 
     *reg = (uint8_t)ms;             /* convert real data to register data */
 
-    return 0;                       /* success return 0 */
+    return CODE_SUCCESS;                       /* success return 0 */
 }
 
 /**
@@ -7630,7 +6776,7 @@ uint8_t mpu6050_motion_duration_convert_to_data(mpu6050_t *self, uint8_t reg, ui
 
     *ms = reg;                      /* convert raw data to real data */
 
-    return 0;                       /* success return 0 */
+    return CODE_SUCCESS;                       /* success return 0 */
 }
 
 /**
@@ -7658,11 +6804,11 @@ uint8_t mpu6050_set_force_accel_sample(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                            /* return error */
     }
 
-    self->delay_ms(5);                                                                     /* 5ms */
-    res = a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);         /* read accel config */
+    sleep_ms(5);                                                                     /* 5ms */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);         /* read accel config */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read accel config failed.\n");                         /* read accel config failed */
+        error(_os_code, "mpu6050: read accel config failed.");                         /* read accel config failed */
 
         return 1;                                                                            /* return error */
     }
@@ -7674,15 +6820,15 @@ uint8_t mpu6050_set_force_accel_sample(mpu6050_t *self, mpu6050_bool_t enable)
     {
         prev &= ~0x7;                                                                        /* clear the accel sample */
     }
-    res = a_mpu6050_iic_write(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* write accel config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_ACCEL_CONFIG, (uint8_t *)&prev, 1);        /* write accel config */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: write accel config failed.\n");                        /* write accel config failed */
+        error(_os_code, "mpu6050: write accel config failed.");                        /* write accel config failed */
 
         return 1;                                                                            /* return error */
     }
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -7716,58 +6862,58 @@ uint8_t mpu6050_self_test(mpu6050_t *self, int32_t gyro_offset_raw[3], int32_t a
     res = a_mpu6050_get_st_biases(self, gyro_offset_raw, accel_offset_raw, 0);           /* get st biases */
     if (res != 0)                                                                          /* check result */
     {
-        self->debug_print("mpu6050: get st biases failed.\n");                           /* get st biases failed */
+        error(_os_code, "mpu6050: get st biases failed.");                           /* get st biases failed */
 
         return 1;                                                                          /* return error */
     }
     res = a_mpu6050_get_st_biases(self, gyro_offset_raw_st, accel_offset_raw_st, 1);     /* get st biases */
     if (res != 0)                                                                          /* check result */
     {
-        self->debug_print("mpu6050: get st biases failed.\n");                           /* get st biases failed */
+        error(_os_code, "mpu6050: get st biases failed.");                           /* get st biases failed */
 
         return 1;                                                                          /* return error */
     }
     res = a_mpu6050_accel_self_test(self, accel_offset_raw, accel_offset_raw_st);        /* accel self test */
     if (res != 0)                                                                          /* check result */
     {
-        self->debug_print("mpu6050: accel self test failed.\n");                         /* accel self test failed */
+        error(_os_code, "mpu6050: accel self test failed.");                         /* accel self test failed */
 
         return 1;                                                                          /* return error */
     }
     res = a_mpu6050_gyro_self_test(self, gyro_offset_raw, gyro_offset_raw_st);           /* gyro self test */
     if (res != 0)                                                                          /* check result */
     {
-        self->debug_print("mpu6050: gyro self test failed.\n");                          /* gyro self test failed */
+        error(_os_code, "mpu6050: gyro self test failed.");                          /* gyro self test failed */
 
         return 1;                                                                          /* return error */
     }
 
     prev = 1 << 7;                                                                         /* reset the device */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, &prev, 1);                   /* write pwr mgmt 1 */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, &prev, 1);                   /* write pwr mgmt 1 */
     if (res != 0)                                                                          /* check the result */
     {
-        self->debug_print("mpu6050: write pwr mgmt 1 failed.\n");                        /* write pwr mgmt 1 failed */
+        error(_os_code, "mpu6050: write pwr mgmt 1 failed.");                        /* write pwr mgmt 1 failed */
 
         return 1;                                                                          /* return error */
     }
-    self->delay_ms(100);                                                                 /* delay 100ms */
-    res = a_mpu6050_iic_read(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);         /* read config */
+    sleep_ms(100);                                                                 /* delay 100ms */
+    if_not_try(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);         /* read config */
     if (res != 0)                                                                          /* check result */
     {
-        self->debug_print("mpu6050: read power management 1 failed.\n");                 /* read power management 1 failed */
+        error(_os_code, "mpu6050: read power management 1 failed.");                 /* read power management 1 failed */
 
         return 1;                                                                          /* return error */
     }
     prev &= ~(1 << 6);                                                                     /* clear config */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);        /* write config */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_PWR_MGMT_1, (uint8_t *)&prev, 1);        /* write config */
     if (res != 0)                                                                          /* check result */
     {
-        self->debug_print("mpu6050: write power management 1 failed.\n");                /* write power management 1 failed */
+        error(_os_code, "mpu6050: write power management 1 failed.");                /* write power management 1 failed */
 
         return 1;                                                                          /* return error */
     }
 
-    return 0;                                                                              /* success return 0 */
+    return CODE_SUCCESS;                                                                              /* success return 0 */
 }
 
 /**
@@ -7795,24 +6941,24 @@ uint8_t mpu6050_set_iic_clock(mpu6050_t *self, mpu6050_iic_clock_t clk)
         return 3;                                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
+    if_not_try(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                         /* read i2c mst ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst ctrl failed.");                         /* read i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
     prev &= ~0xF;                                                                            /* clear the buffer */
     prev |= clk;                                                                             /* set the clock */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* write i2c mst ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* write i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: write i2c mst ctrl failed.\n");                        /* write i2c mst ctrl failed */
+        error(_os_code, "mpu6050: write i2c mst ctrl failed.");                        /* write i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -7840,16 +6986,16 @@ uint8_t mpu6050_get_iic_clock(mpu6050_t *self, mpu6050_iic_clock_t *clk)
         return 3;                                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
+    if_not_try(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                         /* read i2c mst ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst ctrl failed.");                         /* read i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
     *clk = (mpu6050_iic_clock_t)(prev & 0x0F);                                               /* get the clock */
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -7877,24 +7023,24 @@ uint8_t mpu6050_set_iic_multi_master(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                         /* read i2c mst ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst ctrl failed.");                         /* read i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
     prev &= ~(1 << 7);                                                                       /* clear the settings */
     prev |= enable << 7;                                                                     /* set the bool */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* write i2c mst ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* write i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: write i2c mst ctrl failed.\n");                        /* write i2c mst ctrl failed */
+        error(_os_code, "mpu6050: write i2c mst ctrl failed.");                        /* write i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -7922,16 +7068,16 @@ uint8_t mpu6050_get_iic_multi_master(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                         /* read i2c mst ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst ctrl failed.");                         /* read i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 7) & 0x1);                                           /* get the bool */
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -7959,24 +7105,24 @@ uint8_t mpu6050_set_iic_wait_for_external_sensor(mpu6050_t *self, mpu6050_bool_t
         return 3;                                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                         /* read i2c mst ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst ctrl failed.");                         /* read i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
     prev &= ~(1 << 6);                                                                       /* clear the settings */
     prev |= enable << 6;                                                                     /* set the bool */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* write i2c mst ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* write i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: write i2c mst ctrl failed.\n");                        /* write i2c mst ctrl failed */
+        error(_os_code, "mpu6050: write i2c mst ctrl failed.");                        /* write i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -8004,16 +7150,16 @@ uint8_t mpu6050_get_iic_wait_for_external_sensor(mpu6050_t *self, mpu6050_bool_t
         return 3;                                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                         /* read i2c mst ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst ctrl failed.");                         /* read i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 6) & 0x1);                                           /* get the bool */
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -8041,24 +7187,24 @@ uint8_t mpu6050_set_iic_read_mode(mpu6050_t *self, mpu6050_iic_read_mode_t mode)
         return 3;                                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                         /* read i2c mst ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst ctrl failed.");                         /* read i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
     prev &= ~(1 << 4);                                                                       /* clear the settings */
     prev |= mode << 4;                                                                       /* set the mode */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* write i2c mst ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* write i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: write i2c mst ctrl failed.\n");                        /* write i2c mst ctrl failed */
+        error(_os_code, "mpu6050: write i2c mst ctrl failed.");                        /* write i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -8086,16 +7232,16 @@ uint8_t mpu6050_get_iic_read_mode(mpu6050_t *self, mpu6050_iic_read_mode_t *mode
         return 3;                                                                            /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);         /* read i2c mst ctrl */
     if (res != 0)                                                                            /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                         /* read i2c mst ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst ctrl failed.");                         /* read i2c mst ctrl failed */
 
         return 1;                                                                            /* return error */
     }
     *mode = (mpu6050_iic_read_mode_t)((prev >> 4) & 0x1);                                    /* get the mode */
 
-    return 0;                                                                                /* success return 0 */
+    return CODE_SUCCESS;                                                                                /* success return 0 */
 }
 
 /**
@@ -8130,50 +7276,50 @@ uint8_t mpu6050_set_iic_fifo_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, 
         (slave == MPU6050_IIC_SLAVE_2)
        )                                                                                        /* slave0-2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);             /* read fifo enable */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);             /* read fifo enable */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read fifo enable failed.\n");                         /* read fifo enable failed */
+            error(_os_code, "mpu6050: read fifo enable failed.");                         /* read fifo enable failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << slave);                                                                  /* clear the settings */
         prev |= enable << slave;                                                                /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);            /* write fifo enable ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);            /* write fifo enable ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write fifo enable failed.\n");                        /* write fifo enable failed */
+            error(_os_code, "mpu6050: write fifo enable failed.");                        /* write fifo enable failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave3 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* read i2c mst ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* read i2c mst ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                        /* read i2c mst ctrl failed */
+            error(_os_code, "mpu6050: read i2c mst ctrl failed.");                        /* read i2c mst ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 5);                                                                      /* clear the settings */
         prev |= enable << 5;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);       /* write i2c mst ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);       /* write i2c mst ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c mst ctrl failed.\n");                       /* write i2c mst ctrl failed */
+            error(_os_code, "mpu6050: write i2c mst ctrl failed.");                       /* write i2c mst ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -8208,10 +7354,10 @@ uint8_t mpu6050_get_iic_fifo_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, 
         (slave == MPU6050_IIC_SLAVE_2)
        )                                                                                        /* slave0-2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);             /* read fifo enable */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_FIFO_EN, (uint8_t *)&prev, 1);             /* read fifo enable */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read fifo enable failed.\n");                         /* read fifo enable failed */
+            error(_os_code, "mpu6050: read fifo enable failed.");                         /* read fifo enable failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8219,10 +7365,10 @@ uint8_t mpu6050_get_iic_fifo_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, 
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave3 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* read i2c mst ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_CTRL, (uint8_t *)&prev, 1);        /* read i2c mst ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c mst ctrl failed.\n");                        /* read i2c mst ctrl failed */
+            error(_os_code, "mpu6050: read i2c mst ctrl failed.");                        /* read i2c mst ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8230,12 +7376,12 @@ uint8_t mpu6050_get_iic_fifo_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, 
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -8267,107 +7413,107 @@ uint8_t mpu6050_set_iic_mode(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu6050
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv0 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv0 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 addr failed.\n");                       /* read i2c slv0 addr failed */
+            error(_os_code, "mpu6050: read i2c slv0 addr failed.");                       /* read i2c slv0 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= mode << 7;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv0 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv0 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 addr failed.\n");                      /* write i2c slv0 addr failed */
+            error(_os_code, "mpu6050: write i2c slv0 addr failed.");                      /* write i2c slv0 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv1 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv1 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 addr failed.\n");                       /* read i2c slv1 addr failed */
+            error(_os_code, "mpu6050: read i2c slv1 addr failed.");                       /* read i2c slv1 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= mode << 7;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv1 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv1 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 addr failed.\n");                      /* write i2c slv1 addr failed */
+            error(_os_code, "mpu6050: write i2c slv1 addr failed.");                      /* write i2c slv1 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv2 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv2 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 addr failed.\n");                       /* read i2c slv2 addr failed */
+            error(_os_code, "mpu6050: read i2c slv2 addr failed.");                       /* read i2c slv2 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= mode << 7;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv2 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv2 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 addr failed.\n");                      /* write i2c slv2 addr failed */
+            error(_os_code, "mpu6050: write i2c slv2 addr failed.");                      /* write i2c slv2 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv3 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv3 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 addr failed.\n");                       /* read i2c slv3 addr failed */
+            error(_os_code, "mpu6050: read i2c slv3 addr failed.");                       /* read i2c slv3 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= mode << 7;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv3 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv3 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 addr failed.\n");                      /* write i2c slv3 addr failed */
+            error(_os_code, "mpu6050: write i2c slv3 addr failed.");                      /* write i2c slv3 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_4)                                                      /* slave4 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv4 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv4 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv4 addr failed.\n");                       /* read i2c slv4 addr failed */
+            error(_os_code, "mpu6050: read i2c slv4 addr failed.");                       /* read i2c slv4 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= mode << 7;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv4 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv4 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv4 addr failed.\n");                      /* write i2c slv4 addr failed */
+            error(_os_code, "mpu6050: write i2c slv4 addr failed.");                      /* write i2c slv4 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -8399,10 +7545,10 @@ uint8_t mpu6050_get_iic_mode(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu6050
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv0 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv0 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 addr failed.\n");                       /* read i2c slv0 addr failed */
+            error(_os_code, "mpu6050: read i2c slv0 addr failed.");                       /* read i2c slv0 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8410,10 +7556,10 @@ uint8_t mpu6050_get_iic_mode(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu6050
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv1 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv1 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 addr failed.\n");                       /* read i2c slv1 addr failed */
+            error(_os_code, "mpu6050: read i2c slv1 addr failed.");                       /* read i2c slv1 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8421,10 +7567,10 @@ uint8_t mpu6050_get_iic_mode(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu6050
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv2 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv2 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 addr failed.\n");                       /* read i2c slv2 addr failed */
+            error(_os_code, "mpu6050: read i2c slv2 addr failed.");                       /* read i2c slv2 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8432,10 +7578,10 @@ uint8_t mpu6050_get_iic_mode(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu6050
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv3 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv3 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 addr failed.\n");                       /* read i2c slv3 addr failed */
+            error(_os_code, "mpu6050: read i2c slv3 addr failed.");                       /* read i2c slv3 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8443,10 +7589,10 @@ uint8_t mpu6050_get_iic_mode(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu6050
     }
     else if (slave == MPU6050_IIC_SLAVE_4)                                                      /* slave4 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv4 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv4 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv4 addr failed.\n");                       /* read i2c slv4 addr failed */
+            error(_os_code, "mpu6050: read i2c slv4 addr failed.");                       /* read i2c slv4 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8454,12 +7600,12 @@ uint8_t mpu6050_get_iic_mode(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu6050
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -8491,107 +7637,107 @@ uint8_t mpu6050_set_iic_address(mpu6050_t *self, mpu6050_iic_slave_t slave, uint
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv0 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv0 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 addr failed.\n");                       /* read i2c slv0 addr failed */
+            error(_os_code, "mpu6050: read i2c slv0 addr failed.");                       /* read i2c slv0 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0x7F;                                                                          /* clear the settings */
         prev |= addr_7bit & 0x7F;                                                               /* set the address */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv0 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv0 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 addr failed.\n");                      /* write i2c slv0 addr failed */
+            error(_os_code, "mpu6050: write i2c slv0 addr failed.");                      /* write i2c slv0 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv1 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv1 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 addr failed.\n");                       /* read i2c slv1 addr failed */
+            error(_os_code, "mpu6050: read i2c slv1 addr failed.");                       /* read i2c slv1 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0x7F;                                                                          /* clear the settings */
         prev |= addr_7bit & 0x7F;                                                               /* set the address */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv1 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv1 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 addr failed.\n");                      /* write i2c slv1 addr failed */
+            error(_os_code, "mpu6050: write i2c slv1 addr failed.");                      /* write i2c slv1 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv2 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv2 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 addr failed.\n");                       /* read i2c slv2 addr failed */
+            error(_os_code, "mpu6050: read i2c slv2 addr failed.");                       /* read i2c slv2 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0x7F;                                                                          /* clear the settings */
         prev |= addr_7bit & 0x7F;                                                               /* set the address */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv2 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv2 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 addr failed.\n");                      /* write i2c slv2 addr failed */
+            error(_os_code, "mpu6050: write i2c slv2 addr failed.");                      /* write i2c slv2 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv3 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv3 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 addr failed.\n");                       /* read i2c slv3 addr failed */
+            error(_os_code, "mpu6050: read i2c slv3 addr failed.");                       /* read i2c slv3 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0x7F;                                                                          /* clear the settings */
         prev |= addr_7bit & 0x7F;                                                               /* set the address */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv3 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv3 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 addr failed.\n");                      /* write i2c slv3 addr failed */
+            error(_os_code, "mpu6050: write i2c slv3 addr failed.");                      /* write i2c slv3 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_4)                                                      /* slave4 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv4 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv4 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv4 addr failed.\n");                       /* read i2c slv4 addr failed */
+            error(_os_code, "mpu6050: read i2c slv4 addr failed.");                       /* read i2c slv4 addr failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0x7F;                                                                          /* clear the settings */
         prev |= addr_7bit & 0x7F;                                                               /* set the address */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv4 addr */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);      /* write i2c slv4 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv4 addr failed.\n");                      /* write i2c slv4 addr failed */
+            error(_os_code, "mpu6050: write i2c slv4 addr failed.");                      /* write i2c slv4 addr failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -8623,10 +7769,10 @@ uint8_t mpu6050_get_iic_address(mpu6050_t *self, mpu6050_iic_slave_t slave, uint
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv0 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv0 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 addr failed.\n");                       /* read i2c slv0 addr failed */
+            error(_os_code, "mpu6050: read i2c slv0 addr failed.");                       /* read i2c slv0 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8634,10 +7780,10 @@ uint8_t mpu6050_get_iic_address(mpu6050_t *self, mpu6050_iic_slave_t slave, uint
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv1 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv1 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 addr failed.\n");                       /* read i2c slv1 addr failed */
+            error(_os_code, "mpu6050: read i2c slv1 addr failed.");                       /* read i2c slv1 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8645,10 +7791,10 @@ uint8_t mpu6050_get_iic_address(mpu6050_t *self, mpu6050_iic_slave_t slave, uint
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv2 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv2 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 addr failed.\n");                       /* read i2c slv2 addr failed */
+            error(_os_code, "mpu6050: read i2c slv2 addr failed.");                       /* read i2c slv2 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8656,10 +7802,10 @@ uint8_t mpu6050_get_iic_address(mpu6050_t *self, mpu6050_iic_slave_t slave, uint
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv3 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv3 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 addr failed.\n");                       /* read i2c slv3 addr failed */
+            error(_os_code, "mpu6050: read i2c slv3 addr failed.");                       /* read i2c slv3 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8667,10 +7813,10 @@ uint8_t mpu6050_get_iic_address(mpu6050_t *self, mpu6050_iic_slave_t slave, uint
     }
     else if (slave == MPU6050_IIC_SLAVE_4)                                                      /* slave4 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv4 addr */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_ADDR, (uint8_t *)&prev, 1);       /* read i2c slv4 addr */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv4 addr failed.\n");                       /* read i2c slv4 addr failed */
+            error(_os_code, "mpu6050: read i2c slv4 addr failed.");                       /* read i2c slv4 addr failed */
 
             return 1;                                                                           /* return error */
         }
@@ -8678,12 +7824,12 @@ uint8_t mpu6050_get_iic_address(mpu6050_t *self, mpu6050_iic_slave_t slave, uint
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -8714,62 +7860,62 @@ uint8_t mpu6050_set_iic_register(mpu6050_t *self, mpu6050_iic_slave_t slave, uin
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_REG, (uint8_t *)&reg, 1);        /* write i2c slv0 reg */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_REG, (uint8_t *)&reg, 1);        /* write i2c slv0 reg */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 reg failed.\n");                       /* write i2c slv0 reg failed */
+            error(_os_code, "mpu6050: write i2c slv0 reg failed.");                       /* write i2c slv0 reg failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_REG, (uint8_t *)&reg, 1);        /* write i2c slv1 reg */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_REG, (uint8_t *)&reg, 1);        /* write i2c slv1 reg */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 reg failed.\n");                       /* write i2c slv1 reg failed */
+            error(_os_code, "mpu6050: write i2c slv1 reg failed.");                       /* write i2c slv1 reg failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_REG, (uint8_t *)&reg, 1);        /* write i2c slv2 reg */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_REG, (uint8_t *)&reg, 1);        /* write i2c slv2 reg */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 reg failed.\n");                       /* write i2c slv2 reg failed */
+            error(_os_code, "mpu6050: write i2c slv2 reg failed.");                       /* write i2c slv2 reg failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_REG, (uint8_t *)&reg, 1);        /* write i2c slv3 reg */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_REG, (uint8_t *)&reg, 1);        /* write i2c slv3 reg */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 reg failed.\n");                       /* write i2c slv3 reg failed */
+            error(_os_code, "mpu6050: write i2c slv3 reg failed.");                       /* write i2c slv3 reg failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_4)                                                      /* slave4 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_REG, (uint8_t *)&reg, 1);        /* write i2c slv4 reg */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_REG, (uint8_t *)&reg, 1);        /* write i2c slv4 reg */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv4 reg failed.\n");                       /* write i2c slv4 reg failed */
+            error(_os_code, "mpu6050: write i2c slv4 reg failed.");                       /* write i2c slv4 reg failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -8800,62 +7946,62 @@ uint8_t mpu6050_get_iic_register(mpu6050_t *self, mpu6050_iic_slave_t slave, uin
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                         /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_REG, (uint8_t *)reg, 1);        /* read i2c slv0 reg */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_REG, (uint8_t *)reg, 1);        /* read i2c slv0 reg */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 reg failed.\n");                      /* read i2c slv0 reg failed */
+            error(_os_code, "mpu6050: read i2c slv0 reg failed.");                      /* read i2c slv0 reg failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                    /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_REG, (uint8_t *)reg, 1);        /* read i2c slv1 reg */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_REG, (uint8_t *)reg, 1);        /* read i2c slv1 reg */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 reg failed.\n");                      /* read i2c slv1 reg failed */
+            error(_os_code, "mpu6050: read i2c slv1 reg failed.");                      /* read i2c slv1 reg failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                    /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_REG, (uint8_t *)reg, 1);        /* read i2c slv2 reg */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_REG, (uint8_t *)reg, 1);        /* read i2c slv2 reg */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 reg failed.\n");                      /* read i2c slv2 reg failed */
+            error(_os_code, "mpu6050: read i2c slv2 reg failed.");                      /* read i2c slv2 reg failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                    /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_REG, (uint8_t *)reg, 1);        /* read i2c slv3 reg */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_REG, (uint8_t *)reg, 1);        /* read i2c slv3 reg */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 reg failed.\n");                      /* read i2c slv3 reg failed */
+            error(_os_code, "mpu6050: read i2c slv3 reg failed.");                      /* read i2c slv3 reg failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_4)                                                    /* slave4 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_REG, (uint8_t *)reg, 1);        /* read i2c slv4 reg */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_REG, (uint8_t *)reg, 1);        /* read i2c slv4 reg */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv4 reg failed.\n");                      /* read i2c slv4 reg failed */
+            error(_os_code, "mpu6050: read i2c slv4 reg failed.");                      /* read i2c slv4 reg failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                     /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                     /* invalid slave */
 
         return 4;                                                                             /* return error */
     }
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -8886,52 +8032,52 @@ uint8_t mpu6050_set_iic_data_out(mpu6050_t *self, mpu6050_iic_slave_t slave, uin
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_DO, (uint8_t *)&data, 1);        /* write i2c slv0 do */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_DO, (uint8_t *)&data, 1);        /* write i2c slv0 do */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 do failed.\n");                        /* write i2c slv0 do fail */
+            error(_os_code, "mpu6050: write i2c slv0 do failed.");                        /* write i2c slv0 do fail */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_DO, (uint8_t *)&data, 1);        /* write i2c slv1 do */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_DO, (uint8_t *)&data, 1);        /* write i2c slv1 do */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 do failed.\n");                        /* write i2c slv1 do fail */
+            error(_os_code, "mpu6050: write i2c slv1 do failed.");                        /* write i2c slv1 do fail */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_DO, (uint8_t *)&data, 1);        /* write i2c slv2 do */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_DO, (uint8_t *)&data, 1);        /* write i2c slv2 do */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 do failed.\n");                        /* write i2c slv2 do fail */
+            error(_os_code, "mpu6050: write i2c slv2 do failed.");                        /* write i2c slv2 do fail */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_DO, (uint8_t *)&data, 1);        /* write i2c slv3 do */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_DO, (uint8_t *)&data, 1);        /* write i2c slv3 do */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 do failed.\n");                        /* write i2c slv3 do fail */
+            error(_os_code, "mpu6050: write i2c slv3 do failed.");                        /* write i2c slv3 do fail */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -8962,52 +8108,52 @@ uint8_t mpu6050_get_iic_data_out(mpu6050_t *self, mpu6050_iic_slave_t slave, uin
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                         /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_DO, (uint8_t *)data, 1);        /* read i2c slv0 do */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_DO, (uint8_t *)data, 1);        /* read i2c slv0 do */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 do failed.\n");                       /* read i2c slv0 do failed */
+            error(_os_code, "mpu6050: read i2c slv0 do failed.");                       /* read i2c slv0 do failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                    /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_DO, (uint8_t *)data, 1);        /* read i2c slv1 do */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_DO, (uint8_t *)data, 1);        /* read i2c slv1 do */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 do failed.\n");                       /* read i2c slv1 do failed */
+            error(_os_code, "mpu6050: read i2c slv1 do failed.");                       /* read i2c slv1 do failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                    /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_DO, (uint8_t *)data, 1);        /* read i2c slv2 do */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_DO, (uint8_t *)data, 1);        /* read i2c slv2 do */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 do failed.\n");                       /* read i2c slv2 do failed */
+            error(_os_code, "mpu6050: read i2c slv2 do failed.");                       /* read i2c slv2 do failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                    /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_DO, (uint8_t *)data, 1);        /* read i2c slv3 do */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_DO, (uint8_t *)data, 1);        /* read i2c slv3 do */
         if (res != 0)                                                                         /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 do failed.\n");                       /* read i2c slv3 do failed */
+            error(_os_code, "mpu6050: read i2c slv3 do failed.");                       /* read i2c slv3 do failed */
 
             return 1;                                                                         /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                     /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                     /* invalid slave */
 
         return 4;                                                                             /* return error */
     }
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -9039,88 +8185,88 @@ uint8_t mpu6050_set_iic_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu60
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= enable << 7;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 ctrl failed.\n");                      /* write i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv0 ctrl failed.");                      /* write i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= enable << 7;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 ctrl failed.\n");                      /* write i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv1 ctrl failed.");                      /* write i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= enable << 7;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 ctrl failed.\n");                      /* write i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv2 ctrl failed.");                      /* write i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 7);                                                                      /* clear the settings */
         prev |= enable << 7;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 ctrl failed.\n");                      /* write i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv3 ctrl failed.");                      /* write i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9152,10 +8298,10 @@ uint8_t mpu6050_get_iic_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu60
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9163,10 +8309,10 @@ uint8_t mpu6050_get_iic_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu60
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9174,10 +8320,10 @@ uint8_t mpu6050_get_iic_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu60
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9185,10 +8331,10 @@ uint8_t mpu6050_get_iic_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu60
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9196,12 +8342,12 @@ uint8_t mpu6050_get_iic_enable(mpu6050_t *self, mpu6050_iic_slave_t slave, mpu60
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9233,88 +8379,88 @@ uint8_t mpu6050_set_iic_byte_swap(mpu6050_t *self, mpu6050_iic_slave_t slave, mp
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 6);                                                                      /* clear the settings */
         prev |= enable << 6;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 ctrl failed.\n");                      /* write i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv0 ctrl failed.");                      /* write i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 6);                                                                      /* clear the settings */
         prev |= enable << 6;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 ctrl failed.\n");                      /* write i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv1 ctrl failed.");                      /* write i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 6);                                                                      /* clear the settings */
         prev |= enable << 6;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 ctrl failed.\n");                      /* write i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv2 ctrl failed.");                      /* write i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 6);                                                                      /* clear the settings */
         prev |= enable << 6;                                                                    /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 ctrl failed.\n");                      /* write i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv3 ctrl failed.");                      /* write i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9346,10 +8492,10 @@ uint8_t mpu6050_get_iic_byte_swap(mpu6050_t *self, mpu6050_iic_slave_t slave, mp
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9357,10 +8503,10 @@ uint8_t mpu6050_get_iic_byte_swap(mpu6050_t *self, mpu6050_iic_slave_t slave, mp
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9368,10 +8514,10 @@ uint8_t mpu6050_get_iic_byte_swap(mpu6050_t *self, mpu6050_iic_slave_t slave, mp
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9379,10 +8525,10 @@ uint8_t mpu6050_get_iic_byte_swap(mpu6050_t *self, mpu6050_iic_slave_t slave, mp
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9390,12 +8536,12 @@ uint8_t mpu6050_get_iic_byte_swap(mpu6050_t *self, mpu6050_iic_slave_t slave, mp
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9427,88 +8573,88 @@ uint8_t mpu6050_set_iic_transaction_mode(mpu6050_t *self, mpu6050_iic_slave_t sl
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 5);                                                                      /* clear the settings */
         prev |= mode << 5;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 ctrl failed.\n");                      /* write i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv0 ctrl failed.");                      /* write i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 5);                                                                      /* clear the settings */
         prev |= mode << 5;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 ctrl failed.\n");                      /* write i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv1 ctrl failed.");                      /* write i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 5);                                                                      /* clear the settings */
         prev |= mode << 5;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 ctrl failed.\n");                      /* write i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv2 ctrl failed.");                      /* write i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 5);                                                                      /* clear the settings */
         prev |= mode << 5;                                                                      /* set the bool */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 ctrl failed.\n");                      /* write i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv3 ctrl failed.");                      /* write i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9540,10 +8686,10 @@ uint8_t mpu6050_get_iic_transaction_mode(mpu6050_t *self, mpu6050_iic_slave_t sl
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9551,10 +8697,10 @@ uint8_t mpu6050_get_iic_transaction_mode(mpu6050_t *self, mpu6050_iic_slave_t sl
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9562,10 +8708,10 @@ uint8_t mpu6050_get_iic_transaction_mode(mpu6050_t *self, mpu6050_iic_slave_t sl
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9573,10 +8719,10 @@ uint8_t mpu6050_get_iic_transaction_mode(mpu6050_t *self, mpu6050_iic_slave_t sl
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9584,12 +8730,12 @@ uint8_t mpu6050_get_iic_transaction_mode(mpu6050_t *self, mpu6050_iic_slave_t sl
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9621,88 +8767,88 @@ uint8_t mpu6050_set_iic_group_order(mpu6050_t *self, mpu6050_iic_slave_t slave, 
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 4);                                                                      /* clear the settings */
         prev |= order << 4;                                                                     /* set the order */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 ctrl failed.\n");                      /* write i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv0 ctrl failed.");                      /* write i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 4);                                                                      /* clear the settings */
         prev |= order << 4;                                                                     /* set the order */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 ctrl failed.\n");                      /* write i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv1 ctrl failed.");                      /* write i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 4);                                                                      /* clear the settings */
         prev |= order << 4;                                                                     /* set the order */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 ctrl failed.\n");                      /* write i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv2 ctrl failed.");                      /* write i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~(1 << 4);                                                                      /* clear the settings */
         prev |= order << 4;                                                                     /* set the order */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 ctrl failed.\n");                      /* write i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv3 ctrl failed.");                      /* write i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9734,10 +8880,10 @@ uint8_t mpu6050_get_iic_group_order(mpu6050_t *self, mpu6050_iic_slave_t slave, 
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9745,10 +8891,10 @@ uint8_t mpu6050_get_iic_group_order(mpu6050_t *self, mpu6050_iic_slave_t slave, 
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9756,10 +8902,10 @@ uint8_t mpu6050_get_iic_group_order(mpu6050_t *self, mpu6050_iic_slave_t slave, 
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9767,10 +8913,10 @@ uint8_t mpu6050_get_iic_group_order(mpu6050_t *self, mpu6050_iic_slave_t slave, 
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9778,12 +8924,12 @@ uint8_t mpu6050_get_iic_group_order(mpu6050_t *self, mpu6050_iic_slave_t slave, 
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9815,95 +8961,95 @@ uint8_t mpu6050_set_iic_transferred_len(mpu6050_t *self, mpu6050_iic_slave_t sla
     }
     if (len > 0xF)                                                                              /* check self initialization */
     {
-        self->debug_print("mpu6050: len > 0xF.\n");                                           /* len > 0xF */
+        error(_os_code, "mpu6050: len > 0xF.");                                           /* len > 0xF */
 
         return 5;                                                                               /* return error */
     }
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0xF;                                                                           /* clear the settings */
         prev |= len;                                                                            /* set the len */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv0 ctrl failed.\n");                      /* write i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv0 ctrl failed.");                      /* write i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0xF;                                                                           /* clear the settings */
         prev |= len;                                                                            /* set the len */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv1 ctrl failed.\n");                      /* write i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv1 ctrl failed.");                      /* write i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0xF;                                                                           /* clear the settings */
         prev |= len;                                                                            /* set the len */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv2 ctrl failed.\n");                      /* write i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv2 ctrl failed.");                      /* write i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
         prev &= ~0xF;                                                                           /* clear the settings */
         prev |= len;                                                                            /* set the len */
-        res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
+        try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);      /* write i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: write i2c slv3 ctrl failed.\n");                      /* write i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: write i2c slv3 ctrl failed.");                      /* write i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -9935,10 +9081,10 @@ uint8_t mpu6050_get_iic_transferred_len(mpu6050_t *self, mpu6050_iic_slave_t sla
 
     if (slave == MPU6050_IIC_SLAVE_0)                                                           /* slave0 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV0_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv0 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv0 ctrl failed.\n");                       /* read i2c slv0 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv0 ctrl failed.");                       /* read i2c slv0 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9946,10 +9092,10 @@ uint8_t mpu6050_get_iic_transferred_len(mpu6050_t *self, mpu6050_iic_slave_t sla
     }
     else if (slave == MPU6050_IIC_SLAVE_1)                                                      /* slave1 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV1_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv1 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv1 ctrl failed.\n");                       /* read i2c slv1 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv1 ctrl failed.");                       /* read i2c slv1 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9957,10 +9103,10 @@ uint8_t mpu6050_get_iic_transferred_len(mpu6050_t *self, mpu6050_iic_slave_t sla
     }
     else if (slave == MPU6050_IIC_SLAVE_2)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV2_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv2 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv2 ctrl failed.\n");                       /* read i2c slv2 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv2 ctrl failed.");                       /* read i2c slv2 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9968,10 +9114,10 @@ uint8_t mpu6050_get_iic_transferred_len(mpu6050_t *self, mpu6050_iic_slave_t sla
     }
     else if (slave == MPU6050_IIC_SLAVE_3)                                                      /* slave2 */
     {
-        res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
+        if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV3_CTRL, (uint8_t *)&prev, 1);       /* read i2c slv3 ctrl */
         if (res != 0)                                                                           /* check result */
         {
-            self->debug_print("mpu6050: read i2c slv3 ctrl failed.\n");                       /* read i2c slv3 ctrl failed */
+            error(_os_code, "mpu6050: read i2c slv3 ctrl failed.");                       /* read i2c slv3 ctrl failed */
 
             return 1;                                                                           /* return error */
         }
@@ -9979,12 +9125,12 @@ uint8_t mpu6050_get_iic_transferred_len(mpu6050_t *self, mpu6050_iic_slave_t sla
     }
     else
     {
-        self->debug_print("mpu6050: invalid slave.\n");                                       /* invalid slave */
+        error(_os_code, "mpu6050: invalid slave.");                                       /* invalid slave */
 
         return 4;                                                                               /* return error */
     }
 
-    return 0;                                                                                   /* success return 0 */
+    return CODE_SUCCESS;                                                                                   /* success return 0 */
 }
 
 /**
@@ -10011,15 +9157,15 @@ uint8_t mpu6050_get_iic_status(mpu6050_t *self, uint8_t *status)
         return 3;                                                                              /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_STATUS, (uint8_t *)status, 1);        /* read i2c mst status */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_STATUS, (uint8_t *)status, 1);        /* read i2c mst status */
     if (res != 0)                                                                              /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst status failed.\n");                         /* read i2c mst status failed */
+        error(_os_code, "mpu6050: read i2c mst status failed.");                         /* read i2c mst status failed */
 
         return 1;                                                                              /* return error */
     }
 
-    return 0;                                                                                  /* success return 0 */
+    return CODE_SUCCESS;                                                                                  /* success return 0 */
 }
 
 /**
@@ -10048,24 +9194,24 @@ uint8_t mpu6050_set_iic_delay_enable(mpu6050_t *self, mpu6050_iic_delay_t delay,
         return 3;                                                                                 /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_DELAY_CTRL, (uint8_t *)&prev, 1);        /* read i2c mst delay ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_DELAY_CTRL, (uint8_t *)&prev, 1);        /* read i2c mst delay ctrl */
     if (res != 0)                                                                                 /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst delay ctrl failed.\n");                        /* read i2c mst delay ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst delay ctrl failed.");                        /* read i2c mst delay ctrl failed */
 
         return 1;                                                                                 /* return error */
     }
     prev &= ~(1 << delay);                                                                        /* clear the settings */
     prev |= enable << delay;                                                                      /* set the bool */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_DELAY_CTRL, (uint8_t *)&prev, 1);       /* write i2c mst delay ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_MST_DELAY_CTRL, (uint8_t *)&prev, 1);       /* write i2c mst delay ctrl */
     if (res != 0)                                                                                 /* check result */
     {
-        self->debug_print("mpu6050: write i2c mst delay ctrl failed.\n");                       /* write i2c mst delay ctrl failed */
+        error(_os_code, "mpu6050: write i2c mst delay ctrl failed.");                       /* write i2c mst delay ctrl failed */
 
         return 1;                                                                                 /* return error */
     }
 
-    return 0;                                                                                     /* success return 0 */
+    return CODE_SUCCESS;                                                                                     /* success return 0 */
 }
 
 /**
@@ -10094,16 +9240,16 @@ uint8_t mpu6050_get_iic_delay_enable(mpu6050_t *self, mpu6050_iic_delay_t delay,
         return 3;                                                                                 /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_DELAY_CTRL, (uint8_t *)&prev, 1);        /* read i2c mst delay ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_MST_DELAY_CTRL, (uint8_t *)&prev, 1);        /* read i2c mst delay ctrl */
     if (res != 0)                                                                                 /* check result */
     {
-        self->debug_print("mpu6050: read i2c mst delay ctrl failed.\n");                        /* read i2c mst delay ctrl failed */
+        error(_os_code, "mpu6050: read i2c mst delay ctrl failed.");                        /* read i2c mst delay ctrl failed */
 
         return 1;                                                                                 /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> delay) & 0x1);                                            /* get the bool */
 
-    return 0;                                                                                     /* success return 0 */
+    return CODE_SUCCESS;                                                                                     /* success return 0 */
 }
 
 /**
@@ -10131,24 +9277,24 @@ uint8_t mpu6050_set_iic4_enable(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                             /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 ctrl failed.\n");                         /* read i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: read i2c slv4 ctrl failed.");                         /* read i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
     prev &= ~(1 << 7);                                                                        /* clear the settings */
     prev |= enable << 7;                                                                      /* set the bool */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);        /* write i2c slv4 ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);        /* write i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: write i2c slv4 ctrl failed.\n");                        /* write i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: write i2c slv4 ctrl failed.");                        /* write i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -10176,16 +9322,16 @@ uint8_t mpu6050_get_iic4_enable(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                             /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 ctrl failed.\n");                         /* read i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: read i2c slv4 ctrl failed.");                         /* read i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 7) & 0x1);                                            /* get the bool */
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -10213,24 +9359,24 @@ uint8_t mpu6050_set_iic4_interrupt(mpu6050_t *self, mpu6050_bool_t enable)
         return 3;                                                                             /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 ctrl failed.\n");                         /* read i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: read i2c slv4 ctrl failed.");                         /* read i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
     prev &= ~(1 << 6);                                                                        /* clear the settings */
     prev |= enable << 6;                                                                      /* set the bool */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);        /* write i2c slv4 ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);        /* write i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: write i2c slv4 ctrl failed.\n");                        /* write i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: write i2c slv4 ctrl failed.");                        /* write i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -10258,16 +9404,16 @@ uint8_t mpu6050_get_iic4_interrupt(mpu6050_t *self, mpu6050_bool_t *enable)
         return 3;                                                                             /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 ctrl failed.\n");                         /* read i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: read i2c slv4 ctrl failed.");                         /* read i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
     *enable = (mpu6050_bool_t)((prev >> 6) & 0x1);                                            /* get the bool */
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -10295,24 +9441,24 @@ uint8_t mpu6050_set_iic4_transaction_mode(mpu6050_t *self, mpu6050_iic4_transact
         return 3;                                                                             /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 ctrl failed.\n");                         /* read i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: read i2c slv4 ctrl failed.");                         /* read i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
     prev &= ~(1 << 5);                                                                        /* clear the settings */
     prev |= mode << 5;                                                                        /* set the mode */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);        /* write i2c slv4 ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);        /* write i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: write i2c slv4 ctrl failed.\n");                        /* write i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: write i2c slv4 ctrl failed.");                        /* write i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -10340,16 +9486,16 @@ uint8_t mpu6050_get_iic4_transaction_mode(mpu6050_t *self, mpu6050_iic4_transact
         return 3;                                                                             /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 ctrl failed.\n");                         /* read i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: read i2c slv4 ctrl failed.");                         /* read i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
     *mode = (mpu6050_iic4_transaction_mode_t)((prev >> 5) & 0x1);                             /* get the mode */
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -10379,29 +9525,29 @@ uint8_t mpu6050_set_iic_delay(mpu6050_t *self, uint8_t delay)
     }
     if (delay > 0x1F)                                                                         /* check the delay */
     {
-        self->debug_print("mpu6050: delay > 0x1F.\n");                                      /* delay > 0x1F */
+        error(_os_code, "mpu6050: delay > 0x1F.");                                      /* delay > 0x1F */
 
         return 4;                                                                             /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 ctrl failed.\n");                         /* read i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: read i2c slv4 ctrl failed.");                         /* read i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
     prev &= ~0x1F;                                                                            /* clear the settings */
     prev |= delay;                                                                            /* set the delay */
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);        /* write i2c slv4 ctrl */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);        /* write i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: write i2c slv4 ctrl failed.\n");                        /* write i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: write i2c slv4 ctrl failed.");                        /* write i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -10429,16 +9575,16 @@ uint8_t mpu6050_get_iic_delay(mpu6050_t *self, uint8_t *delay)
         return 3;                                                                             /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_CTRL, (uint8_t *)&prev, 1);         /* read i2c slv4 ctrl */
     if (res != 0)                                                                             /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 ctrl failed.\n");                         /* read i2c slv4 ctrl failed */
+        error(_os_code, "mpu6050: read i2c slv4 ctrl failed.");                         /* read i2c slv4 ctrl failed */
 
         return 1;                                                                             /* return error */
     }
     *delay = prev & 0x1F;                                                                     /* get the delay */
 
-    return 0;                                                                                 /* success return 0 */
+    return CODE_SUCCESS;                                                                                 /* success return 0 */
 }
 
 /**
@@ -10465,15 +9611,15 @@ uint8_t mpu6050_set_iic4_data_out(mpu6050_t *self, uint8_t data)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_DO, (uint8_t *)&data, 1);        /* write i2c slv4 do */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_DO, (uint8_t *)&data, 1);        /* write i2c slv4 do */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write i2c slv4 do failed.\n");                        /* write i2c slv4 do fail */
+        error(_os_code, "mpu6050: write i2c slv4 do failed.");                        /* write i2c slv4 do fail */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -10500,15 +9646,15 @@ uint8_t mpu6050_get_iic4_data_out(mpu6050_t *self, uint8_t *data)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_DO, (uint8_t *)data, 1);        /* read i2c slv4 do */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_DO, (uint8_t *)data, 1);        /* read i2c slv4 do */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 do failed.\n");                       /* read i2c slv4 do failed */
+        error(_os_code, "mpu6050: read i2c slv4 do failed.");                       /* read i2c slv4 do failed */
 
         return 1;                                                                         /* return error */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -10535,15 +9681,15 @@ uint8_t mpu6050_set_iic4_data_in(mpu6050_t *self, uint8_t data)
         return 3;                                                                           /* return error */
     }
 
-    res = a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_DI, (uint8_t *)&data, 1);        /* write i2c slv4 di */
+    try_fail(a_mpu6050_iic_write(self, MPU6050_REG_I2C_SLV4_DI, (uint8_t *)&data, 1);        /* write i2c slv4 di */
     if (res != 0)                                                                           /* check result */
     {
-        self->debug_print("mpu6050: write i2c slv4 di failed.\n");                        /* write i2c slv4 di failed */
+        error(_os_code, "mpu6050: write i2c slv4 di failed.");                        /* write i2c slv4 di failed */
 
         return 1;                                                                           /* return error */
     }
 
-    return 0;                                                                               /* success return 0 */
+    return CODE_SUCCESS;                                                                               /* success return 0 */
 }
 
 /**
@@ -10570,15 +9716,15 @@ uint8_t mpu6050_get_iic4_data_in(mpu6050_t *self, uint8_t *data)
         return 3;                                                                         /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_DI, (uint8_t *)data, 1);        /* read i2c slv4 di */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_I2C_SLV4_DI, (uint8_t *)data, 1);        /* read i2c slv4 di */
     if (res != 0)                                                                         /* check result */
     {
-        self->debug_print("mpu6050: read i2c slv4 di failed.\n");                       /* read i2c slv4 di failed */
+        error(_os_code, "mpu6050: read i2c slv4 di failed.");                       /* read i2c slv4 di failed */
 
         return 1;                                                                         /* return error */
     }
 
-    return 0;                                                                             /* success return 0 */
+    return CODE_SUCCESS;                                                                             /* success return 0 */
 }
 
 /**
@@ -10608,20 +9754,20 @@ uint8_t mpu6050_read_extern_sensor_data(mpu6050_t *self, uint8_t *data, uint8_t 
     }
     if (len > 24)                                                                                /* check self initialization */
     {
-        self->debug_print("mpu6050: len > 24.\n");                                             /* len > 24 */
+        error(_os_code, "mpu6050: len > 24.");                                             /* len > 24 */
 
         return 4;                                                                                /* return error */
     }
 
-    res = a_mpu6050_iic_read(self, MPU6050_REG_EXT_SENS_DATA_00, (uint8_t *)data, len);        /* read ext sens data 00 */
+    if_not_try(a_mpu6050_iic_read(self, MPU6050_REG_EXT_SENS_DATA_00, (uint8_t *)data, len);        /* read ext sens data 00 */
     if (res != 0)                                                                                /* check result */
     {
-        self->debug_print("mpu6050: read ext sens data 00 failed.\n");                         /* read ext sens data 00 failed */
+        error(_os_code, "mpu6050: read ext sens data 00 failed.");                         /* read ext sens data 00 failed */
 
         return 1;                                                                                /* return error */
     }
 
-    return 0;                                                                                    /* success return 0 */
+    return CODE_SUCCESS;                                                                                    /* success return 0 */
 }
 
 /**
@@ -10704,5 +9850,5 @@ uint8_t mpu6050_info(mpu6050_info_t *info)
     info->temperature_min = TEMPERATURE_MIN;                        /* set maximum temperature */
     info->driver_version = DRIVER_VERSION;                          /* set driver version */
 
-    return 0;                                                       /* success return 0 */
+    return CODE_SUCCESS;                                                       /* success return 0 */
 }

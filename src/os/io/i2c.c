@@ -51,6 +51,10 @@ code_t i2c_reconfigure(i2c_t *self) {
     return hal_i2c_reconfigure(self);
 }
 
+code_t i2c_deactivate(i2c_t *self) {
+    return error(CODE_UNIMPLEMENTED, "i2c_deactivate not yet implemented");
+}
+
 
 
 
@@ -72,5 +76,14 @@ code_t i2c_dev_set_addr(i2c_dev_t *self, i2c_addr_t addr) {
         return error(CODE_INVALID_OPERATION, "i2c_dev_set_addr: cannot set address in master mode");
     }
     self->addr = addr;
+    return CODE_SUCCESS;
+}
+
+code_t i2c_dev_dispose(i2c_dev_t *self) {
+    stream_dispose(&self->stream);
+    self->i2c = NULL;
+    self->addr = 0x00;
+    self->mode = I2C_MODE_MASTER;
+    self->flags = I2C_DEV_FLAG_NONE;
     return CODE_SUCCESS;
 }

@@ -44,6 +44,7 @@
 #include <string.h>
 
 #include "t3/core.h"
+#include "t3/core/events.h"
 #include "t3/io/i2c.h"
 
 #ifdef __cplusplus
@@ -399,6 +400,11 @@ typedef enum
     MPU6050_DMP_ORIENT_REVERSE_LANDSCAPE = 0x03,        /**< reverse landscape */
 } mpu6050_dmp_orient_t;
 
+typedef struct {
+    uint8_t direction;
+    uint8_t count;
+} mpu6050_dmp_tap_event_args_t;
+
 /**
  * @}
  */
@@ -414,17 +420,17 @@ typedef enum
 typedef struct mpu6050_handle_s
 {
     uint8_t iic_addr;                                                                   /**< iic device address */
-    uint8_t (*iic_init)(void);                                                          /**< point to an iic_init function address */
-    uint8_t (*iic_deinit)(void);                                                        /**< point to an iic_deinit function address */
-    uint8_t (*iic_read)(uint8_t addr, uint8_t reg, uint8_t *buf, uint16_t len);         /**< point to an iic_read function address */
-    uint8_t (*iic_write)(uint8_t addr, uint8_t reg, uint8_t *buf, uint16_t len);        /**< point to an iic_write function address */
-    void (*delay_ms)(uint32_t ms);                                                      /**< point to a delay_ms function address */
-    void (*debug_print)(const char *const fmt, ...);                                    /**< point to a debug_print function address */
+#if OS_CAPS(CORE_EVENTS)
+    event_t on_receive;
+    event_t on_dmp_tap;
+    event_t on_dmp_orient;
+#else
     void (*receive_callback)(uint8_t type);                                             /**< point to a receive_callback function address */
     void (*dmp_tap_callback)(uint8_t count, uint8_t direction);                         /**< point to a dmp_tap_callback function address */
-    void (*dmp_orient_callback)(uint8_t orientation);                                   /**< point to a dmp_orient_callback function address */
-    uint8_t inited;                                                                     /**< inited flag */
-    uint8_t dmp_inited;                                                                 /**< dmp inited flag */
+    void (*dmp_orient_callback)(uint8_t orientation);   
+#endif
+    bool inited;                                                                     /**< inited flag */
+    bool dmp_inited;                                                                 /**< dmp inited flag */
     uint16_t orient;                                                                    /**< orient */
     uint16_t mask;                                                                      /**< mask */
     uint8_t buf[1024];                                                                  /**< inner buffer */
@@ -448,7 +454,38 @@ typedef struct {
     bool standby_enabled;
     bool cycle_wake_up_enabled;
     bool fifo_enabled;
+#if OS_CAPS(CORE_EVENTS)
+    event_handler_t on_receive;
+    event_handler_t on_dmp_tap;
+    event_handler_t on_dmp_orient;
+#else
+    void (*on_receive)(uint8_t type);                                             /**< point to a receive_callback function address */
+    void (*on_dmp_tap)(uint8_t count, uint8_t direction);                         /**< point to a dmp_tap_callback function address */
+    void (*on_dmp_orient)(uint8_t orientation);   
+#endif
 } mpu6050_config_t;
+#define MPU6050_CONFIG_DEFAULT \
+    .i2c_bus = NULL, \
+    .i2c_dev = NULL, \
+    .addr_pin = MPU6050_ADDRESS_AD0_LOW, \
+    .clock_source = MPU6050_CLOCK_SOURCE_PLL_X_GYRO, \
+    .sample_rate_divider = 0, \
+    .wake_up_frequency = MPU6050_WAKE_UP_FREQUENCY_1P25_HZ, \
+    .lpf = MPU6050_LOW_PASS_FILTER_0, \
+    .accel_range = MPU6050_ACCELEROMETER_RANGE_2G, \
+    .gyro_range = MPU6050_GYROSCOPE_RANGE_250DPS, \
+    .dmp_interrupt_mode = MPU6050_DMP_INTERRUPT_MODE_CONTINUOUS, \
+    .dmp_features_enabled = 0, \
+    .dmp_enabled = false, \
+    .temp_enabled = false, \
+    .standby_enabled = false, \
+    .cycle_wake_up_enabled = false, \
+    .fifo_enabled = false, \
+    .on_receive = NULL, \
+    .on_dmp_tap = NULL, \
+    .on_dmp_orient = NULL
+#define MPU6050_CONFIG(...) CONFIG(mpu6050_config_t, MPU6050_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
 
 /**
  * @brief mpu6050 information structure definition
@@ -608,7 +645,7 @@ uint8_t mpu6050_irq_handler(mpu6050_t *self);
  *            - 5 id is invalid
  * @note      none
  */
-uint8_t mpu6050_init(mpu6050_t *self, mpu6050_config_t *config);
+code_t mpu6050_init(mpu6050_t *self, mpu6050_config_t *config);
 
 /**
  * @brief     close the chip
@@ -621,7 +658,7 @@ uint8_t mpu6050_init(mpu6050_t *self, mpu6050_config_t *config);
  *            - 4 enter sleep mode failed
  * @note      none
  */
-uint8_t mpu6050_deinit(mpu6050_t *self);
+code_t mpu6050_dispose(mpu6050_t *self);
 
 /**
  * @brief         read the data
