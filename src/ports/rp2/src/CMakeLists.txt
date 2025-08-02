@@ -139,6 +139,7 @@ t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_watchdog CAPS HAL_WATCHDOG)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_dma CAPS HAL_DMA)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_divider CAPS HAL_DIVIDER)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_multicore CAPS HAL_MULTICORE)
+t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_multicore CAPS HAL_CPU)
 t3_add_opt_libs(${HAL_LIB_NAME} LIBS hardware_interp CAPS HAL_INTERP)
 
 t3_has_os_reqs(NET_WIFI)

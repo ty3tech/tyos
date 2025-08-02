@@ -68,3 +68,7 @@ extern const id32_t ID_PLUGIN_RANDO;
 #define ID_PLUGIN_RANDO_VAL 0xF88C819E
 extern const id32_t ID_MOD_LOCKY;
 #define ID_MOD_LOCKY_VAL 0x50B0F732
+extern const id32_t ID_MOD_TUNDRAT;
+#define ID_MOD_TUNDRAT_VAL 0x275B3304
+extern const id32_t ID_MOD_TUNDRATA;
+#define ID_MOD_TUNDRATA_VAL 0xC91B8C8B

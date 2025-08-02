@@ -158,7 +158,7 @@ static void __prop_group_reset(void *impl) {
     self->impl = NULL;
 }
 
-#if OS_CAPS(CORE_RUNTIME)
+#if OS_CAPS(CORE_SERIALIZATION)
 
 static serialized_fields_t __prop_fields = {
     .fields = (serialized_field_t[]) {
@@ -250,6 +250,7 @@ runtime_info_t prop_group_runtime = {
     .reset = &__prop_group_reset,
     .copy = &__prop_group_copy,
     .clone = &__prop_group_clone,
+
     .serializable = {
         .get_fields = &__prop_group_get_fields,
         .on_deserialized = NULL,

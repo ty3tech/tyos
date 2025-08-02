@@ -12,11 +12,12 @@
 
 static bool __ext_clk = false;
 ctrl_mgr_t ctrl_mgr;
+static bool __ctrl_mgr_initialized = false;
 static ticks_t __ctrl_mgr_last_update = 0;
 static idgen_t __ctrl_idgen = { .__next_id = 1 };
 static pool_t *__ctrl_logs = NULL;
 
-void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
+code_t ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     if (config == NULL) {
         config = &CTRL_MGR_CONFIG();
     }
@@ -54,15 +55,30 @@ void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     } else {
         __ext_clk = true;
     }
+
+    __ctrl_mgr_initialized = true;
+    return CODE_SUCCESS;
 }
 
-void ctrl_mgr_update() {
+static bool __ctrl_mgr_is_initialized() {
+    if (!__ctrl_mgr_initialized) {
+        error(CODE_UNINITIALIZED, "ctrl_mgr is not initialized");
+        return false;
+    }
+    return true;
+}
+
+code_t ctrl_mgr_update() {
+    if (!__ctrl_mgr_is_initialized()) {
+        return CODE_UNINITIALIZED;
+    }
+
     if (!__ext_clk) {
         stopwatch_update(ctrl_mgr.clock);
     }
 
     if (ctrl_mgr.update_interval > 0 && (ctrl_mgr.clock->ticks - __ctrl_mgr_last_update) < ctrl_mgr.update_interval) {
-        return;
+        return CODE_NO_CHANGE;
     }
 
     __ctrl_mgr_last_update = ctrl_mgr.clock->ticks;
@@ -87,9 +103,15 @@ void ctrl_mgr_update() {
             ctrl->update(ctrl);
         }
     }
+
+    return CODE_SUCCESS;
 }
 
 code_t __ctrl_reg(ctrl_t *ctrl) {
+    if (!__ctrl_mgr_is_initialized()) {
+        return CODE_UNINITIALIZED;
+    }
+
     if (ctrl->id == 0) {
         ctrl->id = idgen_next(&__ctrl_idgen);
     }
@@ -98,6 +120,10 @@ code_t __ctrl_reg(ctrl_t *ctrl) {
 }
 
 static bool __is_ctrl_registered(ctrl_t *ctrl) {
+    if (!__ctrl_mgr_initialized) {
+        return false;
+    }
+
     for (uint8_t i = 0; i < ctrl_mgr.ctrls.count; i++) {
         if (arraylist_get(&ctrl_mgr.ctrls, i) == ctrl) {
             return true;
@@ -107,6 +133,10 @@ static bool __is_ctrl_registered(ctrl_t *ctrl) {
 }
 
 code_t __ctrl_unreg(ctrl_t *ctrl) {
+    if (!__ctrl_mgr_is_initialized()) {
+        return CODE_UNINITIALIZED;
+    }
+    
     // TODO: need controls to be able to unregister themselves when no longer needed
     // the container for controls should probably be upgraded to an arratlist or something
     validatec(ctrl != NULL, CODE_NULL_REF);
@@ -143,7 +173,11 @@ static void __ctrl_update_trigger_handler(event_args_t *eargs) {
     }
 }
 
-static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_update_handler_d update, ctrl_config_t *config) {
+static code_t __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_update_handler_d update, ctrl_config_t *config) {
+    if (!__ctrl_mgr_is_initialized()) {
+        return CODE_UNINITIALIZED;
+    }
+
     if (config == NULL) {
         // should never be...
         config = &CTRL_CONFIG();
@@ -201,7 +235,7 @@ static void __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_up
     }
 #endif
     
-    __ctrl_reg(self);
+    return __ctrl_reg(self);
 }
 
 ctrl_update_mode_t ctrl_get_update_mode(ctrl_t *ctrl) {
@@ -455,8 +489,8 @@ code_t btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
         config = &BTN_CTRL_CONFIG();
     }
 
-    __ctrl_init(&self->base, CTRL_TYPE_BTN, self, __btn_update, &config->base);
-    
+    try_fail(__ctrl_init(&self->base, CTRL_TYPE_BTN, self, __btn_update, &config->base));
+
     self->last_change = 0;
     self->input = pin;
     self->is_pressed.owner = self;
@@ -535,7 +569,7 @@ static void __pot_update(ctrl_t *ctrl) {
     }
 }
 
-pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config) {
+code_t pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config) {
     if (config == NULL) {
         pot_ctrl_config_t tmp = POT_CTRL_CONFIG();
         config = &tmp;
@@ -546,7 +580,7 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
         config->base.use_irq = false;
     }
 
-    __ctrl_init(&self->base, CTRL_TYPE_POT, self, __pot_update, &config->base);
+    try_fail(__ctrl_init(&self->base, CTRL_TYPE_POT, self, __pot_update, &config->base));
 
     self->input = input;
     self->alg = config->alg;
@@ -583,7 +617,7 @@ pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *co
         __pot_update(&self->base);
     }
     
-    return self;
+    return CODE_SUCCESS;
 }
 
 
@@ -609,7 +643,7 @@ code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, 
     pot_init(&self->pot_f, input_f, &config->pot_f);
     pot_init(&self->pot_r, input_r, &config->pot_r);
 
-    __ctrl_init(&self->base, CTRL_TYPE_POT2, self, __pot2_update, &config->base);
+    try_fail(__ctrl_init(&self->base, CTRL_TYPE_POT2, self, __pot2_update, &config->base));
 
     self->mode = config->mode;
     
@@ -657,43 +691,44 @@ bool sw2_get_value(sw2_ctrl_t *self) {
 }
 
 void __sw2_update(ctrl_t *ctrl) {
-    if (ctrl->prop != NULL) {
-        sw2_ctrl_t *self = ctrl->impl;
-        bool is_active = sw2_get_value(self);
+    sw2_ctrl_t *self = ctrl->impl;
+    bool is_active = sw2_get_value(self);
 
+    if (is_active && !self->was_active) {
+        self->last_change = ctrl_mgr.clock->ticks;
 #if OS_CAPS(CORE_EVENTS)
-        if (is_active && !self->was_active) {
-            event_emit(&self->on_activated, self, NULL);
-            self->last_change = ctrl_mgr.clock->ticks;
-            event_emit(&self->on_change, self, NULL);
-        } else if (!is_active && self->was_active) {
-            event_emit(&self->on_deactivated, self, NULL);
-            self->last_change = ctrl_mgr.clock->ticks;
-            event_emit(&self->on_change, self, NULL);
-        }
+        event_emit(&self->on_activated, self, NULL);
+        event_emit(&self->on_change, self, NULL);
 #endif
-        self->was_active = is_active;
-
+    } else if (!is_active && self->was_active) {
+        self->last_change = ctrl_mgr.clock->ticks;
+#if OS_CAPS(CORE_EVENTS)
+        event_emit(&self->on_deactivated, self, NULL);
+        event_emit(&self->on_change, self, NULL);
+#endif
+    }
+#if OS_CAPS(CORE_PROPS)
+    if (ctrl->prop != NULL) {
         prop_set_bool(ctrl->prop, is_active);
     }
+#endif
+    self->was_active = is_active;
 }
 
 code_t __sw2_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     __sw2_update(ctrl);
-
-    // if (ctrl->prop != NULL) {
-    //     sw2_ctrl_t *self = ctrl->impl;
-    //     prop_set_bool(ctrl->prop, sw2_get_value(self));
-    // }
 }
 
-sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config) {
+code_t sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(input != NULL, CODE_NULL_REF);
+    
     if (config == NULL) {
         sw2_ctrl_config_t tmp = SW2_CTRL_CONFIG();
         config = &tmp;
     }
 
-    __ctrl_init(&self->base, CTRL_TYPE_SW2, self, __sw2_update, &config->base);
+    try_fail(__ctrl_init(&self->base, CTRL_TYPE_SW2, self, __sw2_update, &config->base));
     
     self->input = input;
     self->get_value.owner = self;
@@ -705,11 +740,13 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
     event_init(&self->on_change);
 #endif
 
-    bool active_high = self->input->active_high;
-    if (config->active_high.has_value) {
-        active_high = config->active_high.value;
+    bool active_high = NULLABLE_GET(config->active_high, self->input->active_high);
+
+    if (NULLABLE_GET(config->use_pull, false)) {
+        io_pin_config_in(input, IO_PIN_FUNC_GPIO, active_high ? IO_PULL_DOWN : IO_PULL_UP, active_high);
+    } else {
+        io_pin_config_in(input, IO_PIN_FUNC_GPIO, IO_PULL_NONE, active_high);
     }
-    io_pin_config_in(input, IO_PIN_FUNC_GPIO, active_high ? IO_PULL_DOWN : IO_PULL_UP, active_high);
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_BOOL) {
@@ -719,10 +756,10 @@ sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *confi
     }
 
     if (self->base.use_irq) {
-        __ctrl_reg_irq(&self->base, input->pin_num, __sw2_changed_irq_handler, IRQ_EVENT_TYPE_EDGE_FALL | IRQ_EVENT_TYPE_EDGE_RISE);
+        try_fail(__ctrl_reg_irq(&self->base, input->pin_num, __sw2_changed_irq_handler, IRQ_EVENT_TYPE_EDGE_FALL | IRQ_EVENT_TYPE_EDGE_RISE));
     }
 
-    return self;
+    return CODE_SUCCESS;
 }
 
 
@@ -770,12 +807,12 @@ code_t __rot_changed_irq_handler(ctrl_t *ctrl, uint32_t mask) {
     return CODE_SUCCESS;
 }
 
-rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config) {
+code_t rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config) {
     if (config == NULL) {
         config = &ROT_CTRL_CONFIG();
     }
 
-    __ctrl_init(&self->base, CTRL_TYPE_ROT, self, __rot_update, &config->base);
+    try_fail(__ctrl_init(&self->base, CTRL_TYPE_ROT, self, __rot_update, &config->base));
 
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_INT8) {
@@ -808,7 +845,7 @@ rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, r
         __ctrl_reg_irq(&self->base, a->pin_num, __rot_changed_irq_handler, IRQ_EVENT_TYPE_EDGE_FALL);
     }
 
-    return self;
+    return CODE_SUCCESS;
 }
 
 void rot_dispose(rot_ctrl_t *self) {
@@ -901,8 +938,8 @@ code_t joy2_init(joy2_ctrl_t *self, input_adc_t *x, input_adc_t *y, joy2_config_
         }
         btn_init(self->btn, config->btn_pin, &config->btn);
     }
-    
-    __ctrl_init(&self->base, CTRL_TYPE_JOY2, self, __joy2_update, &config->base);
+
+    try_fail(__ctrl_init(&self->base, CTRL_TYPE_JOY2, self, __joy2_update, &config->base));
 
     self->get_value.owner = self;
     self->get_value.invoke = joy2_get_value;

@@ -45,7 +45,11 @@ set pins, LATCH_LOW 			; Latch low (data and clock remain low)
 
 
 % c-sdk {
+
+#include "t3/core.h"
 #include "hardware/clocks.h"
+
+#if OS_CAPS(IC_SNx4595)
 
 const uint32_t SHIFT_CLK  = 100 * 1000;	// 100 kHz
 
@@ -117,5 +121,7 @@ void snx4595_pio_set_device_output(PIO pio, uint sm, int device, int dout, bool 
 void snx4595_pio_set_global_output(PIO pio, uint sm, int gout, bool val){
 	snx4595_pio_set_device_output(pio, sm, gout / 8, gout % 8, val);
 }
+
+#endif
 
 %}

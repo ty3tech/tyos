@@ -69,6 +69,8 @@ typedef struct {
     char* value;
 } nullable_string_t;
 
+
+
 #define __DEFAULT_VALUE_bool (bool)0
 #define __DEFAULT_VALUE__Bool __DEFAULT_VALUE_bool
 #define __DEFAULT_VALUE_char (char)0
@@ -93,7 +95,7 @@ typedef struct {
 
 #define NULLABLE_EMPTY(_type) ((nullable_##_type##_t){.has_value = false, .value = DEFAULT_VALUE(_type)})
 #define NULLABLE(_type, _value) ((nullable_##_type##_t){.has_value = true, .value = _value})
-
+#define NULLABLE_GET(_nullable, _default) ((_nullable).has_value ? (_nullable).value : _default)
 
 // int64 is arbitrary to ensure it reserves at least 8 bytes (largest nullable) of value
 void nullable1_set(void *nullable, bool value);

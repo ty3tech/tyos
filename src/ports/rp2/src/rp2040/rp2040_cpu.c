@@ -5,6 +5,7 @@
 
 
 #if __RP2040__
+#if OS_CAPS(IO_CPU)
 
 code_t hal_cpu_init(cpu_t *cpu) {
     cpu->id = 0;
@@ -17,4 +18,5 @@ code_t hal_cpu_init(cpu_t *cpu) {
 }
 
 
+#endif
 #endif

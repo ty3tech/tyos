@@ -218,7 +218,9 @@ code_t hal_irq_enable(irq_t *self) {
         return error(CODE_UNIMPLEMENTED, "unimplemented irq: inst=%i, type=%i", self->inst_num, self->type);
     }
 
-    if (result != CODE_HANDLED) {
+    if (FAILURE) {
+        return error(result, "hal_irq_enable: failed to enable irq%i.%i", self->inst_num, self->sub_inst_num);
+    } else if (result != CODE_HANDLED) {
         if (self->handler != NULL) {
 
         } else if (self->handler != NULL) {
@@ -235,9 +237,9 @@ code_t hal_irq_enable(irq_t *self) {
         set_flags(self->flags, IRQ_FLAG_ENABLED, true);
         irq_set_enabled(self->inst_num, true);
         result = CODE_SUCCESS;
+    } else {
+        return CODE_SUCCESS;
     }
-
-    return result;
 }
 
 code_t hal_irq_disable(irq_t *self) {

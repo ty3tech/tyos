@@ -7,7 +7,7 @@
 			"path": "../gtrpal"
 		},
 		{
-			"path": "../locky"
+			"path": "../tundrata"
 		}
 	],
 	
@@ -250,7 +250,10 @@
 			"staff.h": "c",
 			"musisync.h": "c",
 			"rhythm.h": "c",
-			"nvic.h": "c"
+			"nvic.h": "c",
+			"multicore.h": "c",
+			"clocks.h": "c",
+			"buzzer.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

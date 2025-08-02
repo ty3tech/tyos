@@ -80,8 +80,9 @@ code_t gpio_serial_interface_init(gpio_serial_interface_t *self, io_pin_t *clk, 
 
 
 //**** LED ****//
-void led_toggle(led_t *self);
 led_t *led_init(led_t *self, io_pin_t *pin, bool init_active);
+void led_toggle(led_t *self);
+code_t led_set_active(led_t *self, bool active);
 
 
 #endif

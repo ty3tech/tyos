@@ -5,6 +5,7 @@
 
 
 #if __RP2350__
+#if __RP2040__
 
 code_t hal_cpu_init(cpu_t *cpu) {
     cpu->id = 0;
@@ -19,4 +20,5 @@ code_t hal_cpu_init(cpu_t *cpu) {
     return CODE_SUCCESS;
 }
 
+#endif
 #endif

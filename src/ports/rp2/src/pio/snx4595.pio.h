@@ -49,7 +49,9 @@ static inline pio_sm_config snx4595_program_get_default_config(uint offset) {
     return c;
 }
 
+#include "t3/core.h"
 #include "hardware/clocks.h"
+#if OS_CAPS(IC_SNx4595)
 const uint32_t SHIFT_CLK  = 100 * 1000;	// 100 kHz
 enum SNx4595_PIN		// GPIO pins to use
 {
@@ -103,6 +105,7 @@ void snx4595_pio_set_device_output(PIO pio, uint sm, int device, int dout, bool 
 void snx4595_pio_set_global_output(PIO pio, uint sm, int gout, bool val){
 	snx4595_pio_set_device_output(pio, sm, gout / 8, gout % 8, val);
 }
+#endif
 
 #endif
 

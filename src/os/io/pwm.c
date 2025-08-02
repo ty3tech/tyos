@@ -23,11 +23,9 @@
 code_t pwm_ctrl_init(pwm_ctrl_t *self) {
     hw_claims_init(&self->claims, 0, BOARD_PWMOUT_COUNT - 1);
     
-    pwmout_config_t pwm_cfg = PWMOUT_CONFIG();
-    pwmout_result_t pwm_result;
     for (slen_t i = 0; i < BOARD_PWMOUT_COUNT; i++) {
         pwmout_t *pwm_out = &self->outputs[i];
-        try(pwmout_init(pwm_out, i, &pwm_cfg, &pwm_result));
+        try(pwmout_init(pwm_out, i));
     }
     return CODE_SUCCESS;
 }
@@ -39,11 +37,11 @@ static bool __pwmout_is_disposed(pwmout_t *self) {
     return self == NULL || self->is_disposed == true;
 }
 
-code_t pwmout_create(inst_num_t inst_num, pwmout_config_t *config, pwmout_result_t* out_result) {
+code_t pwmout_create(inst_num_t inst_num) {
     pwmout_t *self = MALLOC(sizeof(pwmout_t));
     validate_alloc(self);
 
-    code_t result = pwmout_init(self, inst_num, config, out_result);
+    code_t result = pwmout_init(self, inst_num);
 
     if (FAILURE) {
         FREE(self);
@@ -52,15 +50,20 @@ code_t pwmout_create(inst_num_t inst_num, pwmout_config_t *config, pwmout_result
     return result;
 }
 
-code_t pwmout_init(pwmout_t *self, inst_num_t inst_num, pwmout_config_t *config, pwmout_result_t *out_result) {
-    if (config == NULL) {
-        config = &PWMOUT_CONFIG();
-    }
-    
+code_t pwmout_init(pwmout_t *self, inst_num_t inst_num) {    
     self->inst_num = inst_num;
     self->is_disposed = false;
+    self->pin = NULL;
+    self->slice = 0;
+    self->ab_channel = 0;
+    self->variable_frequency = false;
+    self->duty_cycle = 0.0f;
+    self->requested_frequency = 0;
+    self->actual_frequency = 0;
+    self->top = 0;
+    self->is_enabled = true; // Default to enabled
 
-    return pwmout_configure(self, config, out_result);
+    return CODE_SUCCESS;
 }
 
 bool pwmout_is_configured(pwmout_t *self) {
@@ -85,7 +88,7 @@ code_t pwmout_set_pin(pwmout_t *self, io_pin_t *pin, pwmout_result_t *out_result
     self->pin = pin;
 
     // Reconfigure the PWM output with the new pin.
-    return pwmout_configure(self, NULL, out_result);
+    return pwmout_activate(self, out_result);
 }
 
 code_t pwmout_configure(pwmout_t *self, pwmout_config_t *config, pwmout_result_t *out_result) {
@@ -98,19 +101,51 @@ code_t pwmout_configure(pwmout_t *self, pwmout_config_t *config, pwmout_result_t
 
     self->pin = config->pin;
     self->duty_cycle = config->duty;
-    self->actual_frequency = config->frequency;
     self->variable_frequency = config->variable_frequency;
     self->is_enabled = config->is_enabled;
+    self->requested_frequency = config->frequency;
 
-    pwmout_result_t result = hal_pwm_init(self, config);
-    if (out_result != NULL) {
-        *out_result = result;
-    }
+    if (config->activate) {
+        if (self->pin != NULL) {
+            pwmout_result_t pwm_result;
+            code_t result = pwmout_activate(self, &pwm_result);
 
-    if (result != PWMOUT_OK) {
-        return error(CODE_INIT_FAIL, "pwmout_init: failed to create PWM output: %d", result);
+            if (out_result != NULL) {
+                *out_result = pwm_result;
+            }
+
+            if (pwm_result != PWMOUT_OK) {
+                return error(CODE_INIT_FAIL, "pwmout_init: failed to create PWM output: %d", pwm_result);
+            }
+        } else {
+            return error(CODE_INVALID_PARAM, "pwmout_configure: pin must be set before activating PWM output");
+        }
     }
     
+    return CODE_SUCCESS;
+}
+
+code_t pwmout_activate(pwmout_t *self, pwmout_result_t *out_result) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(self->pin != NULL, CODE_INVALID_PARAM);
+
+    if (__pwmout_is_disposed(self)) {
+        return error(CODE_DISPOSED, "pwmout_activate: pwmout is disposed");
+    }
+
+    if (!self->is_enabled) {
+        warn("pwmout_activate: pwmout is not enabled");
+    }
+
+    pwmout_result_t pwm_result = hal_pwm_init(self);
+    if (out_result != NULL) {
+        *out_result = pwm_result;
+    }
+
+    if (pwm_result != PWMOUT_OK) {
+        return error(CODE_INIT_FAIL, "pwmout_init: failed to create PWM output: %d", pwm_result);
+    }
+
     return CODE_SUCCESS;
 }
 
@@ -175,7 +210,7 @@ void pwmout_dispose(pwmout_t *self) {
         self->pin = NULL;
     }
     
-    hal_pwm_deinit(self);
+    hal_pwm_dispose(self);
     self->is_disposed = true;
 }
 

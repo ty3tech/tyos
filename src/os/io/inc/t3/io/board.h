@@ -23,10 +23,12 @@ board_t *board_create_local();
 board_t *board_get_local();
 board_t *board_create();
 code_t board_init(board_t *board, bool init_gpio);
+#if OS_CAPS(IO_CPU)
 cpu_t *board_get_cpu(board_t *self, cpu_id_t cpu_id);
 cpu_core_t *board_get_cpu_core(board_t *self, cpu_id_t cpu_id, inst_num_t core_num);
 cpu_core_t *board_get_current_cpu_core(board_t *self);
 cpu_core_t *board_get_available_cpu_core(board_t *self);
+#endif
 #if OS_CAPS(IO_PWM_OUT)
 code_t board_claim_available_pwmout(board_t *self, pwmout_t **out_pwmout);
 code_t board_claim_pwmout(board_t *self, inst_num_t inst_num, pwmout_t **out_pwmout);

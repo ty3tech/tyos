@@ -55,10 +55,11 @@ code_t board_init(board_t *self, bool init_gpio) {
 #endif
     debug("initializing board");
 
+    int i = 0;
+
+#if OS_CAPS(IO_CPU)
     debug("  BOARD_CPU_COUNT: %i", BOARD_CPU_COUNT);
     self->cpu_cnt = BOARD_CPU_COUNT;
-
-    int i = 0;
 
     for (i = 0; i < BOARD_CPU_COUNT; i++) {
         cpu_t *cpu = &self->cpu[i];
@@ -68,6 +69,7 @@ code_t board_init(board_t *self, bool init_gpio) {
             try_fail(cpu_core_init(&cpu->cores[i], cpu, i));
         }
     }
+#endif // OS_CAPS(IO_CPU)
 #if OS_CAPS(IO_IRQ)
     debug("  BOARD_IRQ_COUNT: %i", BOARD_IRQ_COUNT);
     self->irq_cnt = BOARD_IRQ_COUNT;
@@ -193,6 +195,7 @@ code_t board_init(board_t *self, bool init_gpio) {
     return hal_board_after_init(self);
 }
 
+#if OS_CAPS(IO_CPU)
 cpu_t *board_get_cpu(board_t *self, cpu_id_t cpu_id) {
     cpu_t *cpu = NULL;
     for (int i = 0; i < self->cpu_cnt; i++) {
@@ -220,7 +223,7 @@ cpu_core_t *board_get_cpu_core(board_t *self, cpu_id_t cpu_id, inst_num_t core_n
 }
 
 cpu_core_t *board_get_current_cpu_core(board_t *self) {
-    return board_get_cpu_core(self, cpu_get_id(), cpu_get_core_num());
+    return board_get_cpu_core(self, cpu_get_id(), cpu_get_current_core_num());
 }
 
 WEAK cpu_core_t *hal_board_get_available_cpu_core(board_t *self) {
@@ -236,7 +239,7 @@ WEAK cpu_core_t *hal_board_get_available_cpu_core(board_t *self) {
         for (uint8_t icore = 0; icore < BOARD_CPU_CORE_COUNT; icore++) {
             if (avail_core == NULL) {
                 avail_core = &self->cpu[icpu].cores[icore];
-            } else if (!self->cpu[icpu].cores[icore].is_active) {
+            } else if (!cpu_core_is_active(&self->cpu[icpu].cores[icore])) {
                 // TODO: cpu_core priority?
                 // if the core is not active, we can use it unless another inactive core with lower priority is also available
                 if (avail_core == NULL || avail_core->id < self->cpu[icpu].cores[icore].id) {
@@ -259,6 +262,7 @@ WEAK cpu_core_t *hal_board_get_available_cpu_core(board_t *self) {
 cpu_core_t *board_get_available_cpu_core(board_t *self) {
     return hal_board_get_available_cpu_core(self);
 }
+#endif // OS_CAPS(IO_CPU)
 
 #if OS_CAPS(IO_GPIO)
 /* does not check or guarantee a claim on the returned pin */

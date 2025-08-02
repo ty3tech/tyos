@@ -1,4 +1,5 @@
 #include "t3/sys/proc.h"
+#include "t3/sys/scheduler.h"
 #include "t3/core/log.h"
 #include "t3/io/board.h"
 
@@ -110,25 +111,80 @@ code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, inst_num_t target_cpu
 code_t proc_run_async(proc_t *self) {
     if (self->status != PROC_STATUS_READY) {
         return error(CODE_INVALID_STATE, "proc %x is not ready to run with status: %i", self->id, self->status);
-    } else {
-        if (self->proc_init != NULL) {
-            try_fail(self->proc_init(self));
-        }
-
-        try_fail(hal_proc_run_async(self));
-        try_fail(cpu_core_add_proc(self->cpu_core, self));
-
-        if (self->status == PROC_STATUS_READY) {
-            self->status = PROC_STATUS_RUNNING;
-        }
-
-        if (self->run_mode == PROC_RUN_MODE_SYNCHRONOUS) {
-            // this will cause the proc to run in an infinite loop until it is stopped
-            proc_monitor(self);
-        }
-
-        return CODE_SUCCESS;
     }
+    // TODO: this proc_init should be called by the scheduler, or the HAL when the core is started
+    if (self->proc_init != NULL) {
+        try_fail(self->proc_init(self));
+    }
+
+    // if the proc does not have a cpu_core assigned, we need to select one
+    if (self->cpu_core == NULL) {
+        self->cpu_core = board_get_available_cpu_core(&BOARD_LOCAL);
+
+        if (self->cpu_core == NULL) {
+            return error(CODE_RESOURCE_UNAVAILABLE, "hal_proc_run_async: no available cpu core for proc %x", self->id);
+        }
+    }
+
+    uint8_t core_num = self->cpu_core->core_num;
+
+#if !OS_CAPS(SYS_SCHEDULER)
+    // if the scheduler is not enabled, core0 is reserved exclusively for the main OS loop
+    if (core_num == 0) {
+        return error(CODE_INVALID_ACTION, "hal_proc_run_async: proc %x cannot run on core 0, it is reserved for the main OS loop", self->id);
+    }
+#endif
+
+#if OS_CAPS(SYS_SCHEDULER)
+    sys_scheduler_t *sched = sys_scheduler_find_by_core_num(core_num);
+
+    if (sched == NULL) {
+        return error(CODE_NULL_REF, "hal_proc_run_async: core %i has no scheduler assigned", core_num);
+    }
+    
+    if (!sys_scheduler_is_running(sched)) {
+        try_fail(cpu_core_add_proc(self->cpu_core, self));
+        if_not_try(hal_proc_run_async(self)) {
+            cpu_core_remove_proc(self->cpu_core, self);
+            return error(_os_code, "hal_proc_run_async: failed to run proc %x on core %i", self->id, core_num);
+        }
+    } else {
+        // should not reach here, this should only be run by the first proc added
+        // to the core, so the scheduler should not be running yet
+        error(CODE_INVALID_STATE, "scheduler %p is already running on core%i", sched, core_num);
+    }
+#else
+    proc_t *proc = ASYNC_PROC;
+    if (proc != NULL) {
+        ASYNC_PROC_SET(proc->cpu_core->id, NULL);
+        debug("running async proc %x on core%i...", proc->id, get_core_num());
+        proc_monitor(proc);
+    } else {
+        error(CODE_NULL_REF, "no async proc to run on core%i", get_core_num());
+    }
+#endif
+
+    // if (self->cpu_core->procs.count > 0) {
+    //     return error(CODE_INVALID_STATE, "hal_proc_run_async: core %i has running procs", core_num);
+    // } else if (self->cpu_core->main != NULL) {
+    //     return error(CODE_INVALID_STATE, "hal_proc_run_async: core %i already has a main function: %p", core_num, self->cpu_core->main);
+    // } else if (cpu_core_is_active(self->cpu_core)) {
+    //     return error(CODE_INVALID_STATE, "hal_proc_run_async: core %i is already active", core_num);
+    // }
+
+    // try_fail(hal_proc_run_async(self));
+    // try_fail(cpu_core_add_proc(self->cpu_core, self));
+
+    // if (self->status == PROC_STATUS_READY) {
+    //     self->status = PROC_STATUS_RUNNING;
+    // }
+
+    // if (self->run_mode == PROC_RUN_MODE_SYNCHRONOUS) {
+    //     // this will cause the proc to run in an infinite loop until it is stopped
+    //     proc_monitor(self);
+    // }
+
+    return CODE_SUCCESS;
 }
 
 code_t proc_monitor_async(proc_t *self) {

@@ -9,6 +9,8 @@
 #endif
 
 
+#if OS_CAPS(IO_CPU)
+
 typedef struct __cpu cpu_t;
 typedef struct __cpu_core cpu_core_t;
 
@@ -49,8 +51,6 @@ typedef struct __cpu_core {
 #if OS_CAPS(SYS_PROC)
     sortlist_t procs;
 #endif
-    // indicates if the core is currently active (initialized and running processes)
-    bool is_active;
     code_t result;
     code_t(*main)(void *args);
 #if OS_CAPS(CORE_EVENTS)
@@ -77,3 +77,5 @@ extern code_t hal_cpu_core_init(cpu_core_t *core);
 extern inst_num_t hal_cpu_get_core_num();
 // called when a cpu core has become empty of processes
 extern code_t hal_cpu_core_empty(cpu_core_t *core);
+
+#endif

@@ -62,6 +62,7 @@ static inline pio_sm_config snx4165_pio_program_get_default_config(uint offset) 
 #include "t3/rp2/pio.h"
 #include "t3/ic/io/snx4165.h"
 #include "hardware/clocks.h"
+#if OS_CAPS(IC_SNx4165)
 code_t snx4165_pio_init(PIO pio, uint sm, uint offset, uint base_pin, slen_t chain_len, 
     uint8_t shift_mask, uint8_t pulse_mask, uint8_t read_mask, uint32_t shift_clk_hz) {
     validate(pio != NULL);
@@ -96,6 +97,7 @@ code_t snx4165_pio_init(PIO pio, uint sm, uint offset, uint base_pin, slen_t cha
     pio_sm_clear_fifos(pio, sm);  // clear the FIFOs before starting the state machine
 	pio_sm_set_enabled(pio, sm, true);
 }
+#endif
 
 #endif
 

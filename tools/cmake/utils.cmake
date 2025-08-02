@@ -276,9 +276,11 @@ endmacro()
 
 
 macro(beginsection section_name)
-    if (${SECTION_STACK_DEPTH} GREATER 0)
-        header()# TODO: make the same length as the prev section name
-        message("")
+    if (LOG_LEVEL LESS_EQUAL ${SECTION_LOG_LEVEL})
+        if (${SECTION_STACK_DEPTH} GREATER 0)
+            header()# TODO: make the same length as the prev section name
+            message("")
+        endif()
     endif()
 
     list(APPEND SECTION_STACK ${section_name})
@@ -304,8 +306,10 @@ endmacro()
 
 macro(endsection)
     if (LOG_LEVEL LESS_EQUAL ${SECTION_LOG_LEVEL})
-        header("END: [${CURRENT_SECTION}]")
-        message("")
+        if (LOG_LEVEL LESS_EQUAL ${SECTION_LOG_LEVEL})
+            header("END: [${CURRENT_SECTION}]")
+            message("")
+        endif()
     endif()
 
     math(EXPR SECTION_STACK_DEPTH "${SECTION_STACK_DEPTH} - 1")

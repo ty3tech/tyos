@@ -15,6 +15,7 @@ typedef struct __sys_scheduler sys_scheduler_t;
 typedef enum {
     SYS_SCHEDULER_STATUS_UNINITIALIZED,
     SYS_SCHEDULER_STATUS_INITIALIZED,
+    SYS_SCHEDULER_STATUS_IDLE,
     SYS_SCHEDULER_STATUS_SCHEDULING,
     SYS_SCHEDULER_STATUS_RUNNING_PROC,
     SYS_SCHEDULER_STATUS_PAUSED,
@@ -40,6 +41,8 @@ code_t sys_scheduler_update(sys_scheduler_t *self);
 code_t sys_scheduler_start(sys_scheduler_t *self);
 code_t sys_scheduler_stop(sys_scheduler_t *self);
 code_t sys_scheduler_stop_wait(sys_scheduler_t *self);
+bool sys_scheduler_is_running(sys_scheduler_t *self);
 sys_scheduler_t *sys_scheduler_find_by_core(cpu_core_t *core);
+sys_scheduler_t *sys_scheduler_find_by_core_num(inst_num_t core_num);
 
 #endif

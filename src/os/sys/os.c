@@ -116,7 +116,7 @@ static void __os_end_frame() {
 #endif
 }
 
-WEAK code_t hal_sys_update(cpu_core_t *core) {
+WEAK code_t hal_sys_update(inst_num_t core_num) {
     return CODE_SUCCESS;
 }
 
@@ -140,7 +140,7 @@ static void __os_update() {
         syscomm_update(&sys.comm);
 #endif  
 
-        hal_sys_update(&sys.board->cpu->cores[0]);
+        hal_sys_update(0);
         PROF_FUNC(update_loaded_modules, PROF_GROUP);
 
 #if OS_CAPS(SYS_SCHEDULER)
@@ -321,6 +321,15 @@ static void __on_os_started() {
 sys_scheduler_t *sys_scheduler_find_by_core(cpu_core_t *core) {
     for (int i = 0; i < OS_SCHEDULER_COUNT; i++) {
         if (__schedulers[i].core == core) {
+            return &__schedulers[i];
+        }
+    }
+    return NULL;
+}
+
+sys_scheduler_t *sys_scheduler_find_by_core_num(inst_num_t core_num) {
+    for (int i = 0; i < OS_SCHEDULER_COUNT; i++) {
+        if (__schedulers[i].core->core_num == core_num) {
             return &__schedulers[i];
         }
     }

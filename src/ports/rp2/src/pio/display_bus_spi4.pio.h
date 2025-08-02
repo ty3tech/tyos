@@ -41,6 +41,8 @@ static inline pio_sm_config rp2_pio_spi4_display_bus_interface_program_get_defau
     return c;
 }
 
+#include "t3/core.h"
+#if OS_CAPS(IC_DISPLAYS)
 // For optimal use of DMA bandwidth we would use an autopull threshold of 32,
 // but we are using a threshold of 8 here (consume 1 byte from each FIFO entry
 // and discard the remainder) to make things easier for software on the other side
@@ -77,6 +79,7 @@ static inline void rp2_pio_spi4_display_bus_interface_wait_idle(PIO pio, uint sm
     while (!(pio->fdebug & sm_stall_mask))
         ;
 }
+#endif
 
 #endif
 

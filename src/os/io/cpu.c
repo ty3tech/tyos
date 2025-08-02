@@ -1,5 +1,8 @@
 #include "t3/io/cpu.h"
+#include "t3/hal/board.h"
 
+
+#if OS_CAPS(IO_CPU)
 
 // TODO: support for multiple CPU's?? doesn't seem likely but you never know
 
@@ -85,8 +88,37 @@ WEAK code_t hal_cpu_core_empty(cpu_core_t *core) {
     return CODE_UNHANDLED;
 }
 
-inst_num_t cpu_get_core_num() {
+inst_num_t cpu_get_current_core_num() {
     return hal_cpu_get_core_num();
+}
+
+cpu_core_t *cpu_get_core(inst_num_t core_num) {
+    if (core_num < 0 || core_num >= BOARD_CPU_CORE_COUNT) {
+        error(CODE_INDEX_OUT_OF_RANGE, "cpu_get_core: core number %i is out of range (0-%i)", core_num, BOARD_CPU_CORE_COUNT - 1);
+        return NULL;
+    }
+    return &BOARD_LOCAL.cpu->cores[core_num];
+}
+
+cpu_core_t *cpu_get_current_core() {
+    return cpu_get_core(cpu_get_current_core_num());
+}
+
+bool cpu_core_is_active(cpu_core_t *core) {
+    if (core == NULL) {
+        return false;
+    }
+#if OS_CAPS(SYS_PROC)
+    if (core->procs.count > 0 || core->main != NULL) {
+        return true;
+    }
+#endif
+    return false;
+}
+
+bool cpu_core_num_is_active(inst_num_t core_num) {
+    cpu_core_t *core = cpu_get_core(core_num);
+    return cpu_core_is_active(core);
 }
 
 code_t cpu_core_run(cpu_core_t *core, code_t(*main)(void *args), void *args) {
@@ -129,6 +161,8 @@ code_t cpu_core_remove_proc(cpu_core_t *core, proc_t *proc) {
     validate(proc != NULL);
 
     if (proc->cpu_core == core) {
+        info("removing proc %x from cpu core %i", proc->id, core->id);
+        
         if_try(sortlist_remove(&core->procs, proc)) {
             proc->cpu_core = NULL;
 #if OS_CAPS(CORE_EVENTS)
@@ -147,3 +181,4 @@ code_t cpu_core_remove_proc(cpu_core_t *core, proc_t *proc) {
 }
 #endif
 
+#endif

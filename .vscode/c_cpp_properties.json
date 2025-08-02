@@ -4,8 +4,10 @@
             "name": "CMake RP2",
             "includePath": [
                 "${workspaceFolder}/**",
+                "${env:T3_DIR}/**",
                 "${workspaceFolder}/../gtrpal/**",
                 "${workspaceFolder}/../locky/**",
+                "${workspaceFolder}/../tundrata/**",
                 "/usr/lib/gcc/arm-none-eabi/**",
                 "${workspaceFolder}/src/ports/rp2/sdk/**",
                 "${workspaceFolder}/src/ports/esp32/sdk/**"

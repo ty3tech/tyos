@@ -76,6 +76,8 @@ static void __scheduler_begin_frame(sys_scheduler_t *self) {
 }
 
 static void __scheduler_end_frame(sys_scheduler_t *self) {
+    self->status = SYS_SCHEDULER_STATUS_IDLE;
+    
 #ifdef REPORT_FRAME_ALLOCS
     mem_update_frame(sys.clk.frame);
 #endif
@@ -163,7 +165,7 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
                 }
             }
         } else {
-            sleep_ms(100);
+            sleep_ms(20);
         }
         
         __scheduler_end_frame(self);
@@ -199,6 +201,10 @@ static code_t __scheduler_run_synchronously(void *args) {
 code_t sys_scheduler_start(sys_scheduler_t *self) {
     if (self->core->cpu->id == 0 && self->core->id == 0) {
         return error(CODE_INVALID_ACTION, "cannot run scheduler 0.0 independently, it is updated by the main OS loop");
+    }
+
+    if (self->status >= SYS_SCHEDULER_STATUS_INITIALIZED) {
+        return error(CODE_INVALID_STATE, "scheduler %p has already been started", self);
     }
 
     id8_t core_id = GET_CURRENT_CORE_ID();
@@ -242,4 +248,8 @@ code_t sys_scheduler_stop_wait(sys_scheduler_t *self) {
     return __sys_scheduler_stop(self, true);
 }
 
+bool sys_scheduler_is_running(sys_scheduler_t *self) { 
+    return self->status >= SYS_SCHEDULER_STATUS_IDLE && self->status <= SYS_SCHEDULER_STATUS_RUNNING_PROC; 
+
+}
 #endif

@@ -51,7 +51,10 @@ code_t i2c_reconfigure(i2c_t *self) {
     return hal_i2c_reconfigure(self);
 }
 
-void i2c_dev_init(i2c_dev_t *self, i2c_t *i2c, i2c_addr_t addr, i2c_mode_t mode, flags8_t flags) {
+
+
+
+code_t i2c_dev_init(i2c_dev_t *self, i2c_t *i2c, i2c_addr_t addr, i2c_mode_t mode, flags8_t flags) {
     self->i2c = i2c;
     self->addr = addr;
     self->mode = mode;
@@ -61,5 +64,13 @@ void i2c_dev_init(i2c_dev_t *self, i2c_t *i2c, i2c_addr_t addr, i2c_mode_t mode,
     self->stream.impl = self;
     self->stream.cfg.caps = STREAM_CAPS_READ | STREAM_CAPS_WRITE;
 
-    hal_i2c_dev_init(self);
+    return hal_i2c_dev_init(self);
+}
+
+code_t i2c_dev_set_addr(i2c_dev_t *self, i2c_addr_t addr) {
+    if (self->mode != I2C_MODE_SLAVE) {
+        return error(CODE_INVALID_OPERATION, "i2c_dev_set_addr: cannot set address in master mode");
+    }
+    self->addr = addr;
+    return CODE_SUCCESS;
 }

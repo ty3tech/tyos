@@ -619,6 +619,28 @@ void led_toggle(led_t *self) {
     self->is_active.set(self, !self->is_active.get(self));
 }
 
+code_t led_set_active(led_t *self, bool active) {
+    validatec(self != NULL && self->pin != NULL, CODE_NULL_REF);
+    
+    if (self->is_active.get != NULL) {
+        if (self->is_active.get(self)) {
+            return CODE_NO_CHANGE;
+        }
+    } else {
+        if (self->pin->is_active.get(self->pin)) {
+            return CODE_NO_CHANGE;
+        }
+    }
+    
+    if (self->is_active.set != NULL) {
+        self->is_active.set(self, active);
+    } else {
+        self->pin->is_active.set(self->pin, active);
+    }
+
+    return CODE_SUCCESS;
+}
+
 led_t *led_init(led_t *self, io_pin_t *pin, bool init_active) {
     self->pin = pin;
     self->pin->active_high = true;

@@ -1,5 +1,6 @@
 #include "t3/io/board.h"
 #include "t3/rp2/board.h"
+#include "t3/rp2/cpu.h"
 #include "t3/core/log.h"
 
 
@@ -92,5 +93,19 @@ code_t board_release_pio_inst(board_t *board, pio_inst_t *pio_inst) {
 
     return hw_claims_release(&self->pio.claims, i);
 }
+
+#if OS_CAPS(IO_CPU)
+rp2_cpu_core_t *board_get_rp2_core(inst_num_t core_num) {
+    return &board_inst.rp2_cores[core_num];
+}
+
+rp2_cpu_core_t *board_get_current_rp2_core() {
+    return board_get_rp2_core(get_core_num());
+}
+
+rp2_cpu_core_t *board_get_other_rp2_core() {
+    return board_get_rp2_core(get_other_core_num());
+}
+#endif
 
 #endif

@@ -12,9 +12,10 @@ code_t pwm_ctrl_init(pwm_ctrl_t *self);
 
 void pwm_reset(void);
 void pwmout_set_top(pwmout_t *self, uint16_t top);
-code_t pwmout_create(inst_num_t inst_num, pwmout_config_t *config, pwmout_result_t* result);
-code_t pwmout_init(pwmout_t *self, inst_num_t inst_num, pwmout_config_t *config, pwmout_result_t* result);
+code_t pwmout_create(inst_num_t inst_num);
+code_t pwmout_init(pwmout_t *self, inst_num_t inst_num);
 bool pwmout_is_configured(pwmout_t *self);
+code_t pwmout_activate(pwmout_t *self, pwmout_result_t *out_result);
 code_t pwmout_set_enabled(pwmout_t *self, bool enabled);
 code_t pwmout_configure(pwmout_t *self, pwmout_config_t *config, pwmout_result_t *out_result);
 code_t pwmout_set_duty_cycle(pwmout_t *self, float duty);

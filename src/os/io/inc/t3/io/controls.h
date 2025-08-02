@@ -251,11 +251,13 @@ typedef struct __sw2_ctrl {
 typedef struct {
     ctrl_config_t base;
     nullable_bool_t active_high;
+    nullable_bool_t use_pull;
 } sw2_ctrl_config_t;
 
 #define SW2_CTRL_CONFIG_DEFAULT \
     .base = CTRL_CONFIG(), \
-    .active_high = NULLABLE_EMPTY(bool) 
+    .active_high = NULLABLE_EMPTY(bool), \
+    .use_pull = false
 
 #define SW2_CTRL_CONFIG(...) CONFIG(sw2_ctrl_config_t, SW2_CTRL_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
@@ -419,18 +421,18 @@ bool btn_get_value(btn_ctrl_t *self);
 void btn_dispose(btn_ctrl_t *self);
 
 //**** POTENTIOMETER ****//
-pot_ctrl_t *pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config);
+code_t pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config);
 float pot_get_value(pot_ctrl_t *self);
 
 code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, pot2_ctrl_config_t *config);
 vector2_t pot2_get_value(pot2_ctrl_t *self);
 
 //**** 2-WAY SWITCH ****//
-sw2_ctrl_t *sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config);
+code_t sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config);
 bool sw2_get_value(sw2_ctrl_t *self);
 
 //**** ROTARY ENCODER ****//
-rot_ctrl_t *rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config);
+code_t rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ctrl_config_t *config);
 void rot_dispose(rot_ctrl_t *self);
 
 //**** JOYSTICK 2-DIM ****//
@@ -439,8 +441,8 @@ vector2_t joy2_get_value(joy2_ctrl_t *self);
 void joy2_dispose(joy2_ctrl_t *self);
 
 //**** CONTROL MANAGER ****//
-void ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config);
-void ctrl_mgr_update();
+code_t ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config);
+code_t ctrl_mgr_update();
 
 ctrl_update_mode_t ctrl_get_update_mode(ctrl_t *ctrl);
 

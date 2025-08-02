@@ -57,13 +57,16 @@ code_t buzzer_init(buzzer_t *self, buzzer_config_t *config) {
     pwm_cfg.frequency = config->frequency;
     pwm_cfg.duty = config->duty_cycle;
     pwm_cfg.is_enabled = config->is_enabled;
-
+    
     pwmout_result_t result;
     code_t init_result = pwmout_configure(self->pwm, &pwm_cfg, &result);
 
     if (FAILURE) {
         return error(init_result, "buzzer_init: failed to initialize pwmout");
     }
+
+    // TODO: can we control volume this way?
+    pwm_cfg.pin->drive.set(pwm_cfg.pin, IO_DRIVE_MAX);
 
     if (config->sequence != NULL) {
         buzzer_play_sequence(self, config->sequence);

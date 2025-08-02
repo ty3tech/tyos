@@ -32,8 +32,10 @@ typedef struct {
 typedef struct __board {
     board_config_t config;
     void *impl;
+#if OS_CAPS(IO_CPU)
     inst_num_t cpu_cnt;
     cpu_t cpu[BOARD_CPU_COUNT];
+#endif
 #if OS_CAPS(IO_GPIO)
     inst_num_t io_pin_cnt;
     gpio_ctrl_t gpio;
@@ -86,6 +88,8 @@ extern code_t hal_board_after_init(board_t *board);
 #if OS_CAPS(IO_DMA)
 extern code_t hal_board_claim_available_dma_ch(struct __board *self, inst_num_t *dma_ch_out);
 #endif
+#if OS_CAPS(IO_CPU)
 extern cpu_core_t *hal_board_get_available_cpu_core(board_t *self);
+#endif
 
 #endif

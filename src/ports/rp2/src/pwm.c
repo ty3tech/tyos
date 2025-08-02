@@ -107,29 +107,29 @@ pwmout_result_t __pwmout_allocate(uint8_t slice, uint8_t ab_channel, bool variab
     return PWMOUT_OK;
 }
 
-pwmout_result_t hal_pwm_init(pwmout_t *self, pwmout_config_t *config) {
-    if (config == NULL || config->pin == NULL) {
+pwmout_result_t hal_pwm_init(pwmout_t *self) {
+    if (self == NULL || self->pin == NULL) {
         return PWMOUT_INITIALIZATION_ERROR;
     }
     
     // TODO: claim_pin...
     pwmout_result_t result = PWMOUT_OK;
 
-    if (config->frequency == 0 || config->frequency > (clock_get_hz(clk_sys) / 2)) {
+    if (self->requested_frequency == 0 || self->requested_frequency > (clock_get_hz(clk_sys) / 2)) {
         result = PWMOUT_INVALID_FREQUENCY;
         return result;
     }
 
-    self->pin = config->pin;
+    self->pin = self->pin;
 
-    uint8_t slice = pwm_gpio_to_slice_num(config->pin->pin_num);
-    uint8_t ab_channel = pwm_gpio_to_channel(config->pin->pin_num);
+    uint8_t slice = pwm_gpio_to_slice_num(self->pin->pin_num);
+    uint8_t ab_channel = pwm_gpio_to_channel(self->pin->pin_num);
 
     // if (!pwm_claim_slice_ab_channels(slice)) {
     //     return PWMOUT_ALL_TIMERS_ON_PIN_IN_USE;
     // }
 
-    result = __pwmout_allocate(slice, ab_channel, self->variable_frequency, config->frequency);
+    result = __pwmout_allocate(slice, ab_channel, self->variable_frequency, self->requested_frequency);
     if (result != PWMOUT_OK) {
         return result;
     }
@@ -137,17 +137,19 @@ pwmout_result_t hal_pwm_init(pwmout_t *self, pwmout_config_t *config) {
     self->slice = slice;
     self->ab_channel = ab_channel;
 
-    if (target_slice_frequencies[slice] != config->frequency) {
+    if (target_slice_frequencies[slice] != self->requested_frequency) {
         // Reset the counter and compare values.
         pwm_hw->slice[slice].ctr = PWM_CH0_CTR_RESET;
-        hal_pwm_set_duty_cycle(self, config->duty);
-        hal_pwmout_set_frequency(self, config->frequency);
+        hal_pwm_set_duty_cycle(self, self->duty_cycle);
+        hal_pwmout_set_frequency(self, self->requested_frequency);
     } else {
-        hal_pwmout_set_frequency(self, config->frequency);
-        hal_pwm_set_duty_cycle(self, config->duty);
+        hal_pwmout_set_frequency(self, self->requested_frequency);
+        hal_pwm_set_duty_cycle(self, self->duty_cycle);
     }
 
     try(hal_pwmout_set_enabled(self, self->is_enabled));
+
+    self->is_disposed = false;
 
     return result;
 }
@@ -233,7 +235,7 @@ void hal_pwmout_set_frequency(pwmout_t *self, uint32_t frequency) {
     hal_pwm_set_duty_cycle(self, self->duty_cycle);
 }
 
-void hal_pwm_deinit(pwmout_t *self) {
+void hal_pwm_dispose(pwmout_t *self) {
     // pwm_release_slice_ab_channels(self->slice);
     // pwm_reset_slice(self->slice);
 

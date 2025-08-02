@@ -126,7 +126,7 @@ static void __thread_assign(thread_t *self, priority_t priority, proc_t *proc, i
 }
 
 thread_scheduler_t *thread_scheduler_current() {
-    inst_num_t core_num = cpu_get_core_num();
+    inst_num_t core_num = cpu_get_current_core_num();
     return &schedulers[core_num];
 }
 
@@ -238,7 +238,7 @@ code_t thread_enqueue_work_item(thread_t *self, void(*work_handler_t)(void *args
 }
 
 thread_t *thread_current() {
-    inst_num_t core_num = cpu_get_core_num();
+    inst_num_t core_num = cpu_get_current_core_num();
     // return __current_threads[core_num];
     return schedulers[core_num].current_thread;
 }

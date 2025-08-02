@@ -52,7 +52,7 @@ code_t irq_enable_handler(irq_t *self, irq_handler_tr handler) {
     self->enabled = true;
     set_flags(self->flags, IRQ_FLAG_ENABLED, true);
     code_t result = hal_irq_enable(self);
-    if (result != CODE_SUCCESS) {
+    if (FAILURE) {
         self->enabled = false;
         set_flags(self->flags, IRQ_FLAG_ENABLED, false);
     }
