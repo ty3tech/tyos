@@ -242,6 +242,11 @@ os:
         - INPUT:
             - OS_GUI_CORE
             - OS_CORE_EVENTS
+        - LVGL:
+            - OS_GUI_CORE
+            - OS_GUI_DRAWING
+            - OS_GUI_FONTS
+            - OS_GUI_THEME
         - MCU_FONTS:
             - OS_GUI_FONTS
         - MENU

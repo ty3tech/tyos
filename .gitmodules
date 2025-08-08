@@ -23,3 +23,6 @@
 [submodule "tools/py/ty3"]
 	path = tools/py/ty3
 	url = git@github.com:tye-begotten/ty3_py.git
+[submodule "src/lib/lvgl"]
+	path = src/lib/lvgl
+	url = git@github.com:tye-begotten/lvgl.git

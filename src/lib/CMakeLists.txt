@@ -17,4 +17,7 @@ t3_add_subdirectory(spectrum)
 t3_add_subdirectory(nanoprintf)
 # t3_add_subdirectory(utf8proc)
 
+set(LV_BUILD_CONF_PATH ${TYOS_DIR}/src/os/gui/inc/t3/gui/lvgl/lvgl_config.h)
+t3_add_subdirectory(lvgl)
+
 endsection()
