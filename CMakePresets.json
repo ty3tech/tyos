@@ -89,13 +89,13 @@
         },
         {
             "name": "xps",
-            "inherits": "rp2",
+            "inherits": "default",
             "cacheVariables": {
-                "PICO_BOARD": "pico",
-                "HAL_BOARD": "rp2pico",
-                "MODULES_ENABLED": "ina219_test",
-                "PICO_DEOPTIMIZED_DEBUG": "1",
-                "SYSENV": "SYSENV_XPS"
+                // "PICO_BOARD": "pico",
+                // "HAL_BOARD": "rp2pico",
+                // "MODULES_ENABLED": "ina219_test",
+                // "PICO_DEOPTIMIZED_DEBUG": "1",
+                // "SYSENV": "SYSENV_XPS"
             }
         },
         {
