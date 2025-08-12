@@ -21,6 +21,8 @@ tools/py/tyos/gui/fonts_packed
 src/lib/utf8proc
 src/lib/ccan_json
 
+buildtime
+
 # generated files
 cmake/__generated
 tools/cmake/__generated

@@ -151,7 +151,7 @@ def tyos_gen_resx(ctx: click.Context, cmake: bool):
     else:
         error("no generation options specified")
         ctx.exit(1)
-    
+
 
 
 if __name__ == "__main__":
