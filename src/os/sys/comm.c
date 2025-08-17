@@ -395,7 +395,9 @@ void syscomm_init(syscomm_t *comm) {
     syscomm_msg_init(&__ack.base, SYSCOMM_MSG_ACK);
     __ack.ack_msg_id = 0;
     event_init(&comm->on_msg_receive);
-    event_manager_init(&comm->rx_events, HASHTABLE_KEY_INT);
+    event_manager_init(&comm->rx_events, &EVENT_MANAGER_CONFIG(
+        .event_id_type = HASHTABLE_KEY_INT
+    ));
 
     len_t len = hashtable_get_count(&__syscomm_msg_reg);
     void **keys = hashtable_get_keys(&__syscomm_msg_reg);

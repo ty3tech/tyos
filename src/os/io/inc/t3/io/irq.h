@@ -29,6 +29,7 @@ void irq_set_handler(irq_t *self, irq_handler_tr handler);
 code_t irq_enable_handler(irq_t *self, irq_handler_tr handler);
 code_t irq_enable(irq_t *self);
 code_t irq_disable(irq_t *self);
+// code_t irq_set_enabled(irq_t *self, bool enabled);
 code_t irq_priority(irq_t *irq, priority_t new_priority);
 
 

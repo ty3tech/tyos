@@ -47,7 +47,7 @@ WEAK code_t hal_cpu_core_init(cpu_core_t *core) {
 code_t cpu_core_init(cpu_core_t *core, cpu_t *cpu, inst_num_t core_num) {
     core->cpu = cpu;
     core->id = (cpu->id * BOARD_CPU_CORE_COUNT) + core_num;
-#if BOARD_CPU_COUNT > 1
+#if BOARD_CPU_CORE_COUNT > 1
     core->core_num = core_num;
 #endif
     core->impl = NULL;
@@ -84,6 +84,19 @@ WEAK code_t hal_cpu_get_core_num() {
 }
 #endif
 
+WEAK cpu_t *hal_cpu_get_current() {
+#if BOARD_CPU_COUNT == 1
+    return &BOARD_LOCAL.cpu[0];
+#else
+    error(CODE_UNSUPPORTED, "hal_cpu_get_current: multiple CPUs not supported or not implemented for this port");
+    return NULL;
+#endif
+}
+
+cpu_t *cpu_get_current() {
+    return hal_cpu_get_current();
+}
+
 WEAK code_t hal_cpu_core_empty(cpu_core_t *core) {
     return CODE_UNHANDLED;
 }
@@ -92,16 +105,21 @@ inst_num_t cpu_get_current_core_num() {
     return hal_cpu_get_core_num();
 }
 
-cpu_core_t *cpu_get_core(inst_num_t core_num) {
-    if (core_num < 0 || core_num >= BOARD_CPU_CORE_COUNT) {
-        error(CODE_INDEX_OUT_OF_RANGE, "cpu_get_core: core number %i is out of range (0-%i)", core_num, BOARD_CPU_CORE_COUNT - 1);
+cpu_core_t *cpu_get_core(cpu_t *self, inst_num_t core_num) {
+    if (core_num < 0 || core_num >= self->core_cnt) {
+        error(CODE_INDEX_OUT_OF_RANGE, "cpu_get_core: core number %i is out of range (0-%i)", core_num, self->core_cnt - 1);
         return NULL;
     }
-    return &BOARD_LOCAL.cpu->cores[core_num];
+    return &self->cores[core_num];
 }
 
 cpu_core_t *cpu_get_current_core() {
-    return cpu_get_core(cpu_get_current_core_num());
+    cpu_t *cpu = cpu_get_current();
+    if (cpu == NULL) {
+        error(CODE_NULL_REF, "cpu_get_current_core: current CPU is NULL");
+        return NULL;
+    }
+    return cpu_get_core(cpu, cpu_get_current_core_num());
 }
 
 bool cpu_core_is_active(cpu_core_t *core) {
@@ -117,7 +135,8 @@ bool cpu_core_is_active(cpu_core_t *core) {
 }
 
 bool cpu_core_num_is_active(inst_num_t core_num) {
-    cpu_core_t *core = cpu_get_core(core_num);
+    cpu_t *cpu = cpu_get_current();
+    cpu_core_t *core = cpu_get_core(cpu, core_num);
     return cpu_core_is_active(core);
 }
 

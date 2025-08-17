@@ -1085,6 +1085,16 @@ macro(print_build_vars tag)
 endmacro()
 
 macro(run_sh file_path)
+    # TODO: finish implementing, FILE_PATH should be a path to a shell script, SHELL should be the optional shell (bash by default)
+    # ARGS, etc.
+    # t3_parse_args(
+    #     ""
+    #     "FILE_PATH SHELL WORKING_DIRECTORY"
+    #     "ARGS"
+    #     "${ARGN}"
+    #     "SHELL /usr/bin/bash WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}"
+    # )
+
     set(path ${file_path})
 
     set(script_dir ${CMAKE_CURRENT_LIST_DIR})
@@ -1115,7 +1125,17 @@ macro(run_sh file_path)
     endif()
 endmacro()
 
+# directly run an executable or command
 macro(run)
+    # TODO: finish implementing, FILE_PATH should be a path to a shell script, SHELL should be the optional shell (bash by default)
+    # ARGS, etc.
+    # t3_parse_args(
+    #     ""
+    #     "CMD WORKING_DIRECTORY"
+    #     "ARGS"
+    #     "${ARGN}"
+    #     "WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}"
+    # )
     set(script_dir ${CMAKE_CURRENT_LIST_DIR})
 
     info("running shell cmd: ${ARGV}")

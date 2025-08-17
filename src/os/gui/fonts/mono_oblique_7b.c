@@ -257,7 +257,7 @@ const gfx_font_t __mono_oblique_12pt_7b = {
 };
 
 font_t mono_oblique_12pt_7b_font = {
-    .debug_name = "mono_oblique_12",
+    debug_name_init("mono_oblique_12")
     .font_type = FONT_TYPE_GFX_GLYPH,
     .can_scale = font_caps_false,
     .draw_char = gfx_font_draw_char,
@@ -265,7 +265,6 @@ font_t mono_oblique_12pt_7b_font = {
     .measure_text = gfx_font_measure_text,
     .get_height = gfx_font_get_height,
     .get_font_size = gfx_font_get_size,
-    .fixed_size = false,
     .impl = (void *)&__mono_oblique_12pt_7b
 };
 

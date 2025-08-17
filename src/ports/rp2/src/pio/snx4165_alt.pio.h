@@ -20,21 +20,21 @@
 
 static const uint16_t sn74165_program_instructions[] = {
             //     .wrap_target
-    0xa043, //  0: mov    y, null                    
-    0x4040, //  1: in     y, 32                      
-    0xe027, //  2: set    x, 7                       
-    0xe001, //  3: set    pins, 1                    
-    0xe003, //  4: set    pins, 3                    
-    0x5001, //  5: in     pins, 1         side 0     
-    0x1845, //  6: jmp    x--, 5          side 1     
-    0x4078, //  7: in     null, 24                   
-    0xa026, //  8: mov    x, isr                     
-    0x00ab, //  9: jmp    x != y, 11                 
-    0x0002, // 10: jmp    2                          
-    0xa041, // 11: mov    y, x                       
-    0x8020, // 12: push   block                      
-    0xc020, // 13: irq    wait 0                     
-    0x0002, // 14: jmp    2                          
+    0xa043, //  0: mov    y, null
+    0x4040, //  1: in     y, 32
+    0xe027, //  2: set    x, 7
+    0xe001, //  3: set    pins, 1
+    0xe003, //  4: set    pins, 3
+    0x5001, //  5: in     pins, 1         side 0
+    0x1845, //  6: jmp    x--, 5          side 1
+    0x4078, //  7: in     null, 24
+    0xa026, //  8: mov    x, isr
+    0x00ab, //  9: jmp    x != y, 11
+    0x0002, // 10: jmp    2
+    0xa041, // 11: mov    y, x
+    0x8020, // 12: push   block
+    0xc020, // 13: irq    wait 0
+    0x0002, // 14: jmp    2
             //     .wrap
 };
 

@@ -13,6 +13,7 @@
 
 proc_t *core0_async_proc = NULL;
 proc_t *core1_async_proc = NULL;
+irq_t *__doorbell_irq = NULL;
 
 typedef void (*rp2_multicore_entry_t)(void);
 
@@ -175,6 +176,8 @@ static void __run_async_proc() {
         // attempt to inform core0 that we have launched successfully
         if (rp2_cpu_doorbell_is_valid(core0->doorbell_num)) {
             int irq_num = DOORBELL_IRQ_NUM(core0->doorbell_num);
+            irq_t *irq = board_get_irq(&BOARD_LOCAL, irq_num);
+            
         }
     }
 
@@ -182,12 +185,12 @@ static void __run_async_proc() {
     sys_scheduler_t *sched = sys_scheduler_find_by_core_num(core_num);
         
     if (sched != NULL) {
-        if (sched->status < SYS_SCHEDULER_STATUS_PAUSED) {
+        if (sched->status < SYS_SCHEDULER_STATUS_IDLE) {
             try(sys_scheduler_start(sched));
         } else {
             // should not reach here, this should only be run by the first proc added
             // to the core, so the scheduler should not be running yet
-            error(CODE_INVALID_STATE, "scheduler %p is already running on core%i", sched, core_num);
+            error(CODE_INVALID_STATE, "scheduler %p is already running on core%i, status=%i", sched, core_num, sched->status);
         }
     } else {
         if (proc != NULL) {
@@ -216,6 +219,12 @@ code_t hal_proc_run_async(proc_t *proc) {
         return error(CODE_INVALID_STATE, "proc %x is already running with status: %i", proc->id, proc->status);
     }
 
+    rp2_cpu_core_t *rp2_core = board_get_rp2_core(proc->cpu_core->id);
+    if (rp2_core == NULL) {
+        error(CODE_NULL_REF, "hal_proc_run_async: failed to get rp2 core for proc %x", proc->id);
+        return CODE_NULL_REF;
+    }
+
     if (proc->cpu_core->id == 0) {
         // core 0 procs run within the main loop, no need to launch any cores
         // we shouldn't reach here since io/proc.c should handle this scenario.
@@ -237,6 +246,9 @@ code_t hal_proc_run_async(proc_t *proc) {
         // debug("adding proc %x to core%i, scheduler %d", proc->id, proc->cpu_core->id, sched->id);
         // try_fail(cpu_core_add_proc(proc->cpu_core, proc));
 
+        // proc should already be added to the cpu_core procs list by the outer scope, so here we only need to
+        // determine if we need to start the scheduler on the second core. if not, we should be done
+
         if (sys_scheduler_is_running(sched)) {
             if (!CORE_RUNNING_GET(proc->cpu_core->id)) {
                 // if the scheduler is running, the core should be too so something is wrong
@@ -246,7 +258,8 @@ code_t hal_proc_run_async(proc_t *proc) {
                 multicore_launch_core1(__run_async_proc);
             } else {
                 // if the core is already running, we can just add the proc to the list
-                error(CODE_INVALID_STATE, "hal_proc_run_async: scheduler and proc %x is already running on core%i and should not have reached here.", proc->id, proc->cpu_core->id);
+                info("hal_proc_run_async: added proc %x to core%i, scheduler already running", proc->id, proc->cpu_core->id);
+                // error(CODE_INVALID_STATE, "hal_proc_run_async: scheduler and proc %x is already running on core%i and should not have reached here.", proc->id, proc->cpu_core->id);
             }
         } else {
             proc_t *existing = ASYNC_PROC_GET(proc->cpu_core->id);
@@ -261,6 +274,10 @@ code_t hal_proc_run_async(proc_t *proc) {
         // if we reach here, we should have just launched the core and should be receiving the ready flag
         // TODO: this should be handled by the scheduler in a polling manner so we don't end up
         // blocking here waiting for the core to be ready
+#if CFG_SYS_PROC_VERIFY_MULTICORE_LAUNCH
+        if (rp2_cpu_doorbell_is_valid(rp2_core->doorbell_num)) {
+            
+        }
         sleep_ms(100);
         if (__wait_async()) {
             sleep_ms(100);
@@ -268,6 +285,7 @@ code_t hal_proc_run_async(proc_t *proc) {
         } else {
             error(CODE_TIMEOUT, "hal_proc_run_async: timed out waiting for core %i to be ready", proc->cpu_core->id);
         }
+#endif
 
         return CODE_SUCCESS;
 #else

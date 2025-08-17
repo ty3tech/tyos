@@ -36,6 +36,9 @@
 
 #include "t3/ic/io/mpu6050_interface.h"
 
+
+#if OS_CAPS(IC_IO_MPU6050)
+
 /**
  * @brief  interface iic bus init
  * @return status code
@@ -256,3 +259,5 @@ void mpu6050_interface_dmp_orient_callback(uint8_t orientation)
         }
     }
 }
+
+#endif

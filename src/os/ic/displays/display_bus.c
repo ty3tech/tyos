@@ -169,8 +169,12 @@ static code_t __display_bus_init_spi3(display_bus_t *self, display_bus_config_t 
 
         // serial_config_t config;
         // spi_default_config(&config);
-
+        
         slave->config.baudrate = self->driver->max_speed_hz;
+
+        if (params->serial_config != NULL) {
+            slave->config = *params->serial_config;
+        } 
         // config.phase = SPI_PHASE_0;
         // config.polarity = SPI_POLARITY_0;
         // spi_bus_activate_slave_mode(spi, self->pins[DBUS_PINS_SPI_CS], &config, NULL);
@@ -226,6 +230,10 @@ code_t display_bus_init(display_bus_t *self, display_driver_t *driver, display_b
     self->interface = params->interface;
     self->impl = params->impl;
     self->custom_interface = params->custom_interface;
+
+    if (params->serial_config == NULL) {
+        params->serial_config = &driver->serial_config;
+    }
 
     for (uint8_t i = 0; i < DBUS_PINS_MAX_COUNT; i++) {
         self->pins[i] = NULL;

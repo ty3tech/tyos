@@ -50,6 +50,7 @@ typedef struct {
     serial_databits_t data_bits;
     serial_phase_t phase;
     serial_polarity_t polarity;
+    serial_parity_t parity;
     bit_order_t bitorder;
     byte_order_t byteorder;
     // 0 = no limit
@@ -63,6 +64,7 @@ typedef struct {
     .data_bits = SERIAL_DATABITS_8, \
     .phase = SPI_PHASE_0, \
     .polarity = SPI_POLARITY_0, \
+    .parity = SERIAL_PARITY_NONE, \
     .bitorder = BIT_ORDER_MSB, \
     .byteorder = BYTE_ORDER_MSB, \
     .write_chunk_size = SERIAL_DEF_CHUNK_SIZE, \

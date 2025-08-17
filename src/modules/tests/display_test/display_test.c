@@ -16,6 +16,7 @@
 #include "t3/gui/fonts/mono_oblique_12pt_7b.h"
 #include "t3/gui/fonts/mono_oblique_12pt_sub.h"
 #include "t3/io/controls.h"
+#include "t3/gui/nuklear.h"
 
 
 #if HAL_CAPS(PIO) && __RP2__
@@ -26,7 +27,7 @@
 // BACKLIGHT
 #define DISPLAY0_PIN_BLK 15
 // RESET
-#define DISPLAY0_PIN_RST 9
+#define DISPLAY0_PIN_RST 14
 // SPI
 #define DISPLAY0_SPI_INST 1
 #define DISPLAY0_PIN_CS 13
@@ -95,7 +96,7 @@ time_base_t __test_elapsed = 0;
 // ssd1309_t ssd1306;
 // ssd1351_t ssd1351;
 // TODO: display should be an array to support multi-display tests
-st7789v2_t *st7789v2 = NULL;
+st7789v2_t st7789v2;
 spi_bus_t *spi = NULL;
 spi_slave_t spi_slave[2];
 spi_device_t spi_device[2];
@@ -204,7 +205,7 @@ static void __init_st7735(uint8_t disp_num) {
 static void __init_st7789v2(uint8_t disp_num) {
     io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
     io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
-    io_pin_t *blk = board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *blk = NULL; // board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num), PIN_NUM_SCHEME_GPIO);
 
 #if HAL_CAPS(PIO)
     if (__test_pio) {
@@ -225,11 +226,11 @@ static void __init_st7789v2(uint8_t disp_num) {
 #endif
     {
         __init_spi(disp_num);
-        st7789v2_spi_init(&display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
+        st7789v2_spi_init(&st7789v2, &display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
             &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
     }
     
-    display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
+    // display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
 }
 
 // 2.42" 128x64 MONO(white) SPI4 waveshare oled
@@ -276,18 +277,18 @@ code_t display_test_init() {
     
     __init_comm();
 
-    display_test_mod.theme = GUI_COLOR_THEME_DEFAULT();
+//     display_test_mod.theme = GUI_THEME_DEFAULT();
     
-#if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
-    nuklear_init(&display_test_mod.nuke, &canvas, NULL);
-    display_test_mod.iface = &display_test_mod.nuke.base.base;
-#elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
-display_test_mod.iface = &display_test_mod.elements.base.base;
-#endif
+// #if GUI_MODE_DEFAULT == GUI_MODE_IMMEDIATE
+//     nuklear_init(&display_test_mod.nuke, &canvas, NULL);
+//     display_test_mod.iface = &display_test_mod.nuke.base.base;
+// #elif GUI_MODE_DEFAULT == GUI_MODE_RETAINED
+// display_test_mod.iface = &display_test_mod.elements.base.base;
+// #endif
 
-    gui_engine_init(&display_test_mod.gui, display_test_mod.iface, &canvas, NULL);
+//     gui_engine_init(&display_test_mod.gui, display_test_mod.iface, &canvas, NULL);
 
-    ctrl_mgr_init(sys.board, NULL);
+//     ctrl_mgr_init(sys.board, &CTRL_MGR_CONFIG());
 
 
     if (__test_ssd1351) {

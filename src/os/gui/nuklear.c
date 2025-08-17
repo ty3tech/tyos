@@ -10,6 +10,7 @@
 #include "t3/gui/theme.h"
 #include "t3/gui/immediate.h"
 #include "t3/gui/nuklear.h"
+#include "t3/gui/input.h"
 #include "t3/containers/pool.h"
 
 

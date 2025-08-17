@@ -203,6 +203,10 @@ float clampf(float n, float min, float max) {
     }
 }
 
+float clampf01(float n) {
+    return clampf(n, 0.0f, 1.0f);
+}
+
 double clampd(double n, double min, double max) {
     if (n < min) {
         return min;

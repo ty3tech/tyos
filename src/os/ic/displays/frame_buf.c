@@ -497,12 +497,13 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
         if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI4 || 
             self->display->bus.interface == DISPLAY_BUS_INTERFACE_SPI3) {
             spi_slave_t *slave = self->display->bus.impl;
-            dma_dest_type = DMA_PERIPH_SPI_SLAVE; 
-            spi_slave_inst_num_t slave_inst = {
-                .spi_inst_num = slave->bus->inst_num,
-                .slave_inst_num = slave->inst_num
-            };
-            dma_dest = &slave_inst;
+            dma_dest_type = DMA_PERIPH_SPI_SLAVE;
+            dma_dest = &slave->inst_num;
+            // spi_slave_inst_num_t slave_inst = {
+            //     .bus_inst_num = slave->bus->inst_num,
+            //     .slave_inst_num = slave->inst_num
+            // };
+            // dma_dest = &slave_inst;
         } else if (self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C ||
             self->display->bus.interface == DISPLAY_BUS_INTERFACE_I2C_HS) {
             i2c_dev_t *i2c_dev = self->display->bus.impl;

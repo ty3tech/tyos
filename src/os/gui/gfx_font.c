@@ -281,7 +281,7 @@
 // }
 
 code_t gfx_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
-    uint8_t c, color_t color, color_t *bg_color, uint8_t size) {
+    char c, color_t color, color_t *bg_color, font_size_t size) {
     gfx_font_t *self = (gfx_font_t *) font->impl;
     code_t result = CODE_SUCCESS;
 

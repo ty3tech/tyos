@@ -11,6 +11,8 @@ t3_add_os_reqs(
     CORE_RAND
     CORE_MATH2DF
     CORE_PERF
+    CORE_LOG
+    CORE_CLI
 
     IO_BOARD
     IO_SPI
@@ -30,7 +32,9 @@ t3_add_os_reqs(
     
     GUI_DRAWING
     GUI_CANVAS
+    GUI_INPUT
     GUI_FONTS
+    GUI_THEME
     GUI_ELEMENTS
     GUI_ASCII_FONTS
     GUI_GFX_FONTS

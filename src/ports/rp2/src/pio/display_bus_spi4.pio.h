@@ -18,8 +18,8 @@
 
 static const uint16_t rp2_pio_spi4_display_bus_interface_program_instructions[] = {
             //     .wrap_target
-    0x6001, //  0: out    pins, 1         side 0     
-    0xb042, //  1: nop                    side 1     
+    0x6001, //  0: out    pins, 1         side 0
+    0xb042, //  1: nop                    side 1
             //     .wrap
 };
 

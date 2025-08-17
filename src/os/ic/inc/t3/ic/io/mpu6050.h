@@ -47,6 +47,9 @@
 #include "t3/core/events.h"
 #include "t3/io/i2c.h"
 
+
+#if OS_CAPS(IC_IO_MPU6050)
+
 #ifdef __cplusplus
 extern "C"{
 #endif
@@ -3022,6 +3025,8 @@ uint8_t mpu6050_get_reg(mpu6050_t *self, uint8_t reg, uint8_t *buf, uint16_t len
 
 #ifdef __cplusplus
 }
+#endif
+
 #endif
 
 #endif

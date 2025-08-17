@@ -2,6 +2,7 @@
 #include "t3/gui/core.h"
 #include "t3/gui/theme.h"
 #include "t3/gui/immediate.h"
+#include "t3/gui/input.h"
 
 
 #if OS_CAPS(GUI_CORE)

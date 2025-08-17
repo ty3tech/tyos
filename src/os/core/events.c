@@ -218,6 +218,8 @@ code_t event_manager_set_supported_events(event_manager_t *self, sequence_t *sup
             hashtable_delete(&self->events, entry->key);
         }
     }
+
+    return CODE_SUCCESS;
 }
 
 bool event_manager_is_supported(event_manager_t *self, void *event_id) {

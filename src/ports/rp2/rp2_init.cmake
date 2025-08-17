@@ -146,7 +146,8 @@ else()
 endif()
 
 
-set(PIOASM_BIN_PATH ${PICO_SDK_PATH}/tools/pioasm/build/pioasm)
+set(PIOASM_PATH ${PICO_SDK_PATH}/tools/pioasm)
+set(PIOASM_BIN_PATH ${PIOASM_PATH}/build/pioasm)
 
 info("including pico_sdk_init")
 include(${PICO_SDK_PATH}/pico_sdk_init.cmake)

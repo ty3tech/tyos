@@ -28,6 +28,7 @@ typedef enum {
 typedef enum {
     CPU_TYPE_UNKNOWN,
     CPU_TYPE_ARM_CORTEX_M0,
+    CPU_TYPE_ARM_CORTEX_M0plus,
     CPU_TYPE_ARM_CORTEX_M3,
     CPU_TYPE_ARM_CORTEX_M4,
     CPU_TYPE_ARM_CORTEX_M7,
@@ -77,5 +78,6 @@ extern code_t hal_cpu_core_init(cpu_core_t *core);
 extern inst_num_t hal_cpu_get_core_num();
 // called when a cpu core has become empty of processes
 extern code_t hal_cpu_core_empty(cpu_core_t *core);
+extern cpu_t *hal_cpu_get_current();
 
 #endif

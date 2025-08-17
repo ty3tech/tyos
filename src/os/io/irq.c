@@ -36,7 +36,12 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
     self->priority = PRIORITY_MIN;
     self->flags = IRQ_FLAG_NONE;
     self->event_types = IRQ_EVENT_TYPE_NONE;
-    event_manager_init(&self->events, HASHTABLE_KEY_INT);
+
+    event_manager_config_t mgr_cfg = EVENT_MANAGER_CONFIG(
+        .event_id_type = HASHTABLE_KEY_INT,
+    );
+
+    event_manager_init(&self->events, &mgr_cfg);
     hal_irq_init(self);
 }
 
@@ -44,11 +49,13 @@ void irq_set_handler(irq_t *self, irq_handler_tr handler) {
     self->handler = handler;
 }
 
-code_t irq_enable_handler(irq_t *self, irq_handler_tr handler) {
+code_t irq_enable(irq_t *self) {
     if (self->enabled) {
         return error(CODE_INVALID_STATE, "irq[%i] already enabled", self->inst_num);
     }
-    irq_set_handler(self, handler);
+    if (self->handler == NULL) {
+        warn("irq_enable: irq[%i] handler is not set", self->inst_num);
+    }
     self->enabled = true;
     set_flags(self->flags, IRQ_FLAG_ENABLED, true);
     code_t result = hal_irq_enable(self);
@@ -59,8 +66,43 @@ code_t irq_enable_handler(irq_t *self, irq_handler_tr handler) {
     return result;
 }
 
-code_t irq_enable(irq_t *self) {
-    irq_enable_handler(self, NULL);
+code_t irq_enable_handler(irq_t *self, irq_handler_tr handler) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(handler != NULL, CODE_NULL_REF);
+
+    irq_set_handler(self, handler);
+    if_not_try(irq_enable(self)) {
+        irq_set_handler(self, NULL);
+        return error(_os_code, "failed to enable irq[%i] with handler", self->inst_num);
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t irq_disable(irq_t *self) {
+    if (!self->enabled) {
+        return error(CODE_NO_CHANGE, "irq[%i] already disabled", self->inst_num);
+    }
+    self->enabled = false;
+    set_flags(self->flags, IRQ_FLAG_ENABLED, false);
+    code_t result = hal_irq_disable(self);
+    if (result != CODE_SUCCESS) {
+        set_flags(self->flags, IRQ_FLAG_ENABLED, true);
+        self->enabled = true;
+    }
+    return result;
+}
+
+// code_t irq_set_enabled(irq_t *self, bool enabled) {
+//     if (enabled) {
+//         return irq_enable(self);
+//     } else {
+//         return irq_disable(self);
+//     }
+// }
+
+code_t irq_priority(irq_t *irq, priority_t new_priority) {
+    return hal_irq_set_priority(irq, new_priority);
 }
 
 void irq_set_event_types(irq_t *self, irq_event_type_t event_types) {
@@ -93,24 +135,6 @@ void irq_set_event_types(irq_t *self, irq_event_type_t event_types) {
     if (has_flags(event_types, IRQ_EVENT_TYPE_DMA_FINISHED)) {
         event_manager_add_supported_event(&self->events, &IRQ_EVENT_DMA_FINISHED);
     }
-}
-
-code_t irq_disable(irq_t *self) {
-    if (!self->enabled) {
-        return error(CODE_INVALID_STATE, "irq[%i] already disabled", self->inst_num);
-    }
-    self->enabled = false;
-    set_flags(self->flags, IRQ_FLAG_ENABLED, false);
-    code_t result = hal_irq_disable(self);
-    if (result != CODE_SUCCESS) {
-        set_flags(self->flags, IRQ_FLAG_ENABLED, true);
-        self->enabled = true;
-    }
-    return result;
-}
-
-code_t irq_priority(irq_t *irq, priority_t new_priority) {
-    return hal_irq_set_priority(irq, new_priority);
 }
 
 #endif

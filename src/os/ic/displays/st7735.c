@@ -485,6 +485,7 @@ code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc,
     // TODO: make impl an arg so we don't alloc here?
     st7735_t *self = mem->alloc(sizeof(st7735_t));
     self->madctl = __st7735_madctl_from_reg(0b00000000);
+    self->backlight_pwm = NULL;
 
     if (self == NULL) {
         return CODE_ALLOC_FAIL;
@@ -508,16 +509,29 @@ code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc,
 
 #if HAL_CAPS(PWM_OUT)
     if (blk != NULL) {
-        pwmout_result_t result;
-        pwmout_t *pwm = pwmout_create(blk, 1000, 100000, false, &result);
-        if (result == PWMOUT_OK) {
-            self->backlight_pwm = pwm;
+        pwmout_t *pwm;
+        if_try(board_claim_available_pwmout(&BOARD_LOCAL, &pwm)) {
+            pwmout_result_t result;
+            pwmout_config_t pwm_cfg = PWMOUT_CONFIG();
+            pwm_cfg.duty = 0.5f; //1000;
+            pwm_cfg.frequency = 100000;
+            pwm_cfg.variable_frequency = false;
+            if_try(pwmout_configure(pwm, &pwm_cfg, &result)) {
+                if (result == PWMOUT_OK) {
+                    self->backlight_pwm = pwm;
 
-            st7735_set_backlight(self, 1.0);
-            params.set_backlight = __st7735_display_set_backlight;
-        } else {
-            self->backlight_pwm = NULL;
-            error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
+                    st7735_set_backlight(self, 1.0);
+                    params.set_backlight = __st7735_display_set_backlight;
+                } else {
+                    error(CODE_ERROR, "failed to create pwmout for backlight, pwmout_result: %i", result);
+                }
+            } else {
+                error(_os_code, "st7735_spi_init: failed to configure PWM for backlight");
+            }
+
+            if (self->backlight_pwm == NULL && pwm != NULL) {
+                try(hw_claims_release(&BOARD_LOCAL.pwm.claims, pwm->inst_num));
+            }
         }
     } else {
         self->backlight_pwm = NULL;
@@ -543,7 +557,7 @@ void st7735_dispose(st7735_t *self) {
 #endif
 
 display_driver_t display_driver_st7735 = {
-    debug_name_init("st7735_driver"),
+    debug_name_init("st7735_driver")
     .width = ST7735_DRIVER_WIDTH,
     .height = ST7735_DRIVER_HEIGHT,
     .supported_interfaces = {
@@ -560,7 +574,7 @@ display_driver_t display_driver_st7735 = {
         .len = 4,
         .modes = (color_mode_t[]){
             COLOR_MODE_RGB565,
-            COLOR_MODE_GS111,
+            COLOR_MODE_RGB111,
             COLOR_MODE_RGB444,
             COLOR_MODE_RGB666,
         }

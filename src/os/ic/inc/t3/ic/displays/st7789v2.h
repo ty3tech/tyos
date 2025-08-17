@@ -134,7 +134,9 @@ typedef struct {
 
 
 #if OS_CAPS(IO_SPI)
-code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
+st7789v2_t *st7789v2_spi_create(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
+                       io_pin_t *blk, display_config_t *config);
+code_t st7789v2_spi_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst,
                        io_pin_t *blk, display_config_t *config);
 #endif
 

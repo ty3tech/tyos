@@ -472,9 +472,13 @@ code_t hal_dma_ch_await(dma_channel_t *self, ticks_t timeout) {
 static void __dma_periph_finished(dma_periph_t *self) {
 #if HAL_CAPS(SPI)
     if (self->type == DMA_PERIPH_SPI_SLAVE) {
-        spi_slave_t *slave = (spi_slave_t*)self->impl;
-        if (slave->cs != NULL) {
-            slave->cs->is_active.set(slave->cs, false);
+        if (self->impl == NULL) {
+            error(CODE_NULL_REF, "__dma_periph_finished: DMA SPI slave peripheral is not initialized");
+        } else {
+            spi_slave_t *slave = (spi_slave_t*)self->impl;
+            if (slave->cs != NULL) {
+                slave->cs->is_active.set(slave->cs, false);
+            }
         }
     }
 #endif
@@ -573,7 +577,7 @@ code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t 
 }
 
 static void __on_dma_finished_manually(event_args_t *eargs) {
-    dma_channel_t *self = (dma_channel_t*)eargs->state;
+    dma_channel_t *self = (dma_channel_t*)eargs->sender;
     __dma_transfer_finished(self);
 }
 

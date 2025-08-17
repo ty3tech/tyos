@@ -158,10 +158,26 @@ code_t sys_scheduler_update(sys_scheduler_t *self) {
                     warn("proc %x is disposed but still in procs list, skipping update", proc->id);
                     continue;
                 }
+
+                if (proc->status == PROC_STATUS_READY) {
+                    info("scheduler %i is starting proc %i", self->id, proc->id);
+                    proc->status = PROC_STATUS_STARTING;
+
+                    if (proc->proc_start != NULL) {
+                        try_fail(proc->proc_start(proc));
+                    }
+
+                    if (proc->status >= PROC_STATUS_READY && proc->status <= PROC_STATUS_STOP_REQUESTED) {
+                        proc->status = PROC_STATUS_RUNNING;
+                    }
+                }
+                
                 if (proc->run_mode == PROC_RUN_MODE_ASYNCHRONOUS) {
                     self->status = SYS_SCHEDULER_STATUS_RUNNING_PROC;
                     try(proc_monitor_async(proc));
                     self->status = SYS_SCHEDULER_STATUS_SCHEDULING;
+                } else {
+                    error(CODE_UNIMPLEMENTED, "proc.run_mode %i is not yet implemented", proc->run_mode);
                 }
             }
         } else {
@@ -203,8 +219,8 @@ code_t sys_scheduler_start(sys_scheduler_t *self) {
         return error(CODE_INVALID_ACTION, "cannot run scheduler 0.0 independently, it is updated by the main OS loop");
     }
 
-    if (self->status >= SYS_SCHEDULER_STATUS_INITIALIZED) {
-        return error(CODE_INVALID_STATE, "scheduler %p has already been started", self);
+    if (self->status > SYS_SCHEDULER_STATUS_INITIALIZED) {
+        return error(CODE_INVALID_STATE, "scheduler %p has already been started, status=%i", self, self->status);
     }
 
     id8_t core_id = GET_CURRENT_CORE_ID();

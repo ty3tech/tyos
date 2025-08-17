@@ -26,7 +26,11 @@ add_link_options(-Wl,--print-memory-usage)
 # add_compile_options(-E -dM)
 
 if (DEFINED ENV{LOG_LEVEL})
+    message("using LOG_LEVEL from ENV: $ENV{LOG_LEVEL}")
     set_log_level($ENV{LOG_LEVEL})
+else()
+    message("no LOG_LEVEL defined in ENV, defaulting to ${DEFAULT_LOG_LEVEL}")
+    set_log_level(${DEFAULT_LOG_LEVEL})
 endif()
 
 # set(PRINT_VARS TRUE)

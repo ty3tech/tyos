@@ -37,6 +37,10 @@
 #ifndef DRIVER_MPU6050_INTERFACE_H
 #define DRIVER_MPU6050_INTERFACE_H
 
+#include "t3_common.h"
+
+#if OS_CAPS(IC_IO_MPU6050)
+
 #include "driver_mpu6050.h"
 
 #ifdef __cplusplus
@@ -136,6 +140,8 @@ void mpu6050_interface_dmp_orient_callback(uint8_t orientation);
 
 #ifdef __cplusplus
 }
+#endif
+
 #endif
 
 #endif

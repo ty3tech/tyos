@@ -566,7 +566,6 @@ code_t gui_input_scroller_init_from_rot(gui_input_scroller_t *self, rot_ctrl_t *
     if (config == NULL) {
         config = &GUI_INPUT_SCROLLER_CONFIG();
     }
-    
 
     if (config->rot_vertical != NULL && config->rot_vertical != rot_vertical) {
         return error(CODE_INVALID_ARGS, "gui_input_scroll_init_from_rot: config->rot is not NULL and not the same as rot");

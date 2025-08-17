@@ -258,7 +258,9 @@ color_t color_bitdepth_convert(color_t *self, bitdepth_t target_bitdepth) {
 code_t color_convert(color_t *src_color, color_mode_t src_color_mode,
     color_mode_t target_color_mode, color_t *out_color) {
     if (src_color_mode == target_color_mode) {
-        return *src_color;
+        *out_color = *src_color;
+        return CODE_SUCCESS;
+        // return *src_color;
     }
 
     color_channels_t channels;

@@ -33,14 +33,19 @@
  * <table>
  * <tr><th>Date        <th>Version  <th>Author      <th>Description
  * <tr><td>2022/06/30  <td>1.0      <td>Shifeng Li  <td>first upload
- * </table>
+ * </table> * </table>
+
  */
+
 
 #include "t3/ic/io/mpu6050.h"
 #include "t3/ic/io/mpu6050_code.h"
 #include <math.h>
 #include <stdlib.h>
 #include "t3/io/i2c.h"
+
+
+#if OS_CAPS(IC_IO_MPU6050)
 
 /**
  * @brief chip information definition
@@ -9852,3 +9857,5 @@ uint8_t mpu6050_info(mpu6050_info_t *info)
 
     return CODE_SUCCESS;                                                       /* success return 0 */
 }
+
+#endif

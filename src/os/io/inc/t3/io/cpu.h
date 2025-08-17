@@ -21,8 +21,10 @@ inst_num_t cpu_get_id();
 
 // retrieves the current core number of the calling code
 inst_num_t cpu_get_current_core_num();
+cpu_t *cpu_get_current();
 cpu_core_t *cpu_get_current_core();
-cpu_core_t *cpu_get_core(inst_num_t core_num);
+cpu_core_t *cpu_get_core(cpu_t *self, inst_num_t core_num);
+
 // indicates if the core is currently active (initialized and running processes)
 bool cpu_core_is_active(cpu_core_t *core);
 // indicates if the core number is currently active (initialized and running processes)

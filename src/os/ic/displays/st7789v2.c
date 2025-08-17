@@ -114,7 +114,7 @@ code_t st7789v2_set_backlight(st7789v2_t *self, float value) {
     if (self->backlight_pwm != NULL) {
         value = clampf(value, 0.0f, 1.0f);
 
-        return pwmout_set_duty_cycle(self->backlight_pwm, UINT16_MAX * value);
+        return pwmout_set_duty_cycle(self->backlight_pwm,  value);
     }
 
     return error(CODE_RESOURCE_UNAVAILABLE, "backlight_pwm was never set for st7789v2_t");
@@ -265,7 +265,7 @@ static code_t __st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc
         pwmout_t *pwm = NULL;
         if_try(board_claim_available_pwmout(&BOARD_LOCAL, &pwm)) {
             pwmout_config_t pwm_cfg = PWMOUT_CONFIG(
-                .duty = .5f,
+                .duty = 1.0f,
                 .frequency = 100000,
                 .pin = blk,
                 .variable_frequency = false,
@@ -306,19 +306,29 @@ code_t st7789v2_init(st7789v2_t *self, display_t *display, io_pin_t *dc, io_pin_
 }
 
 #if OS_CAPS(IO_SPI)
-code_t st7789v2_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
+st7789v2_t *st7789v2_spi_create(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
+    io_pin_t *blk, display_config_t *config) {
+    // TODO: make impl an arg so we don't alloc here?
+    st7789v2_t *self = MALLOC0(sizeof(st7789v2_t));
+    if (self == NULL) {
+        error(CODE_ALLOC_FAIL, "st7789v2_spi_create: failed to alloc st7789v2_spi_create_t");
+        return NULL;
+    }
+
+    if_not_try(st7789v2_init(self, display, dc, rst, blk, config)) {
+        FREE(self);
+        return NULL;
+    }
+
+    return self;
+}
+
+code_t st7789v2_spi_init(st7789v2_t *self, display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
     io_pin_t *blk, display_config_t *config) {
     validate(spi_slave != NULL);
 
     if (config == NULL) {
         config = &DISPLAY_CONFIG();
-    }
-
-    // TODO: make impl an arg so we don't alloc here?
-    st7789v2_t *self = mem->alloc(sizeof(st7789v2_t));
-
-    if (self == NULL) {
-        return CODE_ALLOC_FAIL;
     }
 
     spi_slave->config.baudrate = display_driver_st7789v2.max_speed_hz;
@@ -402,6 +412,9 @@ display_driver_t display_driver_st7789v2 = (display_driver_t){
         .len = 4,
     },
     .max_speed_hz = FREQ_MHZ(40),
+    .serial_config = SERIAL_CONFIG(
+        .baudrate = FREQ_MHZ(40),
+    ),
     .supported_color_modes = {
         .len = 4,
         .modes = (color_mode_t[]){

@@ -17,7 +17,7 @@ static code_t __module_load() {
 
 display_test_module_t display_test_mod = { 
     .base = { 
-        debug_name_init("display_test_module"),
+        debug_name_init("display_test_module")
         .id = DISPLAY_TEST_MODULE_ID_VAL, 
         .load = __module_load,
     } 

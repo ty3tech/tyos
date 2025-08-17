@@ -43,6 +43,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#if OS_CAPS(IC_IO_MPU6050)
+
 #ifdef __cplusplus
 extern "C"{
 #endif
@@ -285,6 +287,8 @@ static uint8_t gs_mpu6050_dmp_code[MPU6050_DMP_CODE_SIZE] =
 
 #ifdef __cplusplus
 }
+#endif
+
 #endif
 
 #endif

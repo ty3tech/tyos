@@ -294,6 +294,7 @@
 		"cmake.configureOnEdit": false,
 		"cmake.configureOnOpen": false,
 		"cmake.parallelJobs": 0,
+		"cmake.buildDirectory": "${env:TYOS_DIR}/build",
 	},
 	"extensions": {
 		"recommendations": [

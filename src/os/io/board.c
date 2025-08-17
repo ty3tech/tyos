@@ -259,6 +259,40 @@ WEAK cpu_core_t *hal_board_get_available_cpu_core(board_t *self) {
     return avail_core;
 }
 
+WEAK code_t hal_board_get_available_cpu(board_t *self, cpu_t **out_cpu) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(out_cpu != NULL, CODE_NULL_REF);
+
+    cpu_t *avail_cpu = NULL;
+    int proc_count = -1;
+
+    // TODO: better system for determining most available cpu/core
+    for (uint8_t icpu = 0; icpu < BOARD_CPU_COUNT; icpu++) {
+        for (uint8_t icore = 0; icore < BOARD_CPU_CORE_COUNT; icore++) {
+            if (proc_count < 0 || self->cpu[icpu].cores[icore].procs.count < proc_count) {
+                proc_count = self->cpu[icpu].cores[icore].procs.count;
+                avail_cpu = &self->cpu[icpu];
+            }
+        }
+    }
+
+    if (avail_cpu != NULL) {
+        *out_cpu = avail_cpu;
+        return CODE_SUCCESS;
+    }
+    return CODE_NOT_FOUND;
+}
+
+cpu_t *board_get_available_cpu(board_t *self) {
+    cpu_t *out_cpu = NULL;
+    if_try(hal_board_get_available_cpu(self, &out_cpu)) {
+        return out_cpu;
+    } else {
+        error(CODE_NOT_FOUND, "board_get_available_cpu: failed to find available cpu");
+        return NULL;
+    }
+}
+
 cpu_core_t *board_get_available_cpu_core(board_t *self) {
     return hal_board_get_available_cpu_core(self);
 }

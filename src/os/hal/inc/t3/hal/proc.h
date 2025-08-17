@@ -31,10 +31,11 @@ typedef enum {
     PROC_RUN_MODE_ASYNCHRONOUS,
 } proc_run_mode_t;
 
-typedef unsigned int proc_id_t;
+typedef id32_t proc_id_t;
 typedef code_t(*proc_handler_t)(struct __proc *proc);
 typedef code_t(*proc_error_handler_t)(struct __proc *self, code_t error_code);
 
+#define PROC_ID_INVALID ID32_INVALID
 #define CPU_ID_INVALID 0xff
 #define CPU_ID_NONE 0xfe
 #define CPU_ID_ANY 0xfd
@@ -56,6 +57,7 @@ typedef struct __proc {
     stream_t ipc_stream;
 #endif
     proc_handler_t proc_init;
+    proc_handler_t proc_start;
     proc_handler_t proc_update;
     proc_handler_t proc_stop;
     proc_handler_t proc_dispose;

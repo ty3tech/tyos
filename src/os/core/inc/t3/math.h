@@ -108,6 +108,7 @@ uint32_t clampu32(uint32_t n, uint32_t min, uint32_t max);
 uint16_t clampu16(uint16_t n, uint16_t min, uint16_t max);
 uint8_t clampu8(uint8_t n, uint8_t min, uint8_t max);
 float clampf(float n, float min, float max);
+float clampf01(float n);
 double clampd(double n, double min, double max);
 
 // float log7f(float in);

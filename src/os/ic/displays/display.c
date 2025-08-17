@@ -137,6 +137,16 @@ static frame_buf_t *__display_create_frame_buf(display_t *display, frame_buf_con
 }
 #endif
 
+code_t __display_get_serial_config_default(display_t *display, serial_config_t *out_config) {
+    validatec(display != NULL && out_config != NULL, CODE_NULL_REF);
+
+    return error(CODE_UNIMPLEMENTED, "display type: %s does not provide serial config, using defaults", debug_name_get(display->driver));
+    // TODO: should we return defaults, or just NULL to force the caller to determine what to do?
+    // *out_config = SERIAL_CONFIG();
+
+    // return CODE_UNHANDLED;
+}
+
 #if OS_CAPS(IO_SPI)
 code_t display_init_spi4(display_t *self, display_driver_t *driver, 
     spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, display_config_t *params) {
@@ -147,12 +157,12 @@ code_t display_init_spi4(display_t *self, display_driver_t *driver,
     params->bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
     params->bus_params.impl = spi_slave;
 
-    if (params->bus_params.pins == NULL) {
-        params->bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
+    // if (params->bus_params.pins == NULL) {
+        // params->bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
         params->bus_params.pins[DBUS_PINS_SPI4_CS] = spi_slave->cs;
         params->bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
         params->bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
-    }
+    // }
 
     return display_init(self, driver, params);
 }
@@ -171,7 +181,7 @@ code_t display_init_i2c(display_t *self, display_driver_t *driver,
 
     if (rst != NULL) {
         if (params->bus_params.pins == NULL) {
-            params->bus_params.pins = (io_pin_t*[DBUS_PINS_I2C_COUNT]){0};
+            // params->bus_params.pins = (io_pin_t*[DBUS_PINS_I2C_COUNT]){0};
             params->bus_params.pins[DBUS_PINS_RST] = rst;
         }
     }
@@ -184,6 +194,11 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     validate(driver != NULL);
     validate(driver->init_seq != NULL);
 
+    if (params == NULL) {
+        // not sure if there's any way to properly init a display without display_config?
+        params = &DISPLAY_CONFIG();
+    }
+
     self->driver = driver;
     self->impl = params->display_impl;
 
@@ -193,6 +208,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->can_set_backlight = __display_caps_false;
     self->set_backlight = NULL;
     self->set_rotation = NULL;
+    self->get_serial_config = __display_get_serial_config_default;
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     self->create_frame_buf = __display_create_frame_buf;
@@ -235,6 +251,9 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     if (params->resolution != NULL) {
         self->width = params->resolution->width;
         self->height = params->resolution->height;
+    }
+    if (params->get_serial_config != NULL) {
+        self->get_serial_config = params->get_serial_config;
     }
 
     // TODO: set tl instead of using self->win.xstart/ystart?

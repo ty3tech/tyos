@@ -34,6 +34,8 @@ t3_create_lib(
 
 t3_has_reqs(HAL_PIO)
 if (${OUT_ENABLED})
+    
+
     add_subdirectory(pio)
     t3_target_link_libraries(${HAL_LIB_NAME}
         EXTERN

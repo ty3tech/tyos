@@ -51,10 +51,10 @@ static code_t __get_dma_periph(board_t *board, dma_periph_t *periph, void *id) {
 #if HAL_CAPS(SPI)
     } else if (periph->type == DMA_PERIPH_SPI_SLAVE) {
         spi_slave_inst_num_t *inst = (spi_slave_inst_num_t*)id;
-        if (!__validate_inst_num(inst->spi_inst_num, board->spi_bus_cnt)) {
+        if (!__validate_inst_num(inst->bus_inst_num, board->spi_bus_cnt)) {
             return error(CODE_INVALID_PARAM, "invalid spi inst_num: %i", inst);
         }
-        spi_bus_t *spi = board_get_spi(board, inst->spi_inst_num);
+        spi_bus_t *spi = board_get_spi(board, inst->bus_inst_num);
         spi_slave_t *slave;
         try_fail(spi_bus_get_slave(spi, inst->slave_inst_num, &slave));
         periph->impl = slave;
@@ -306,6 +306,9 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
 
     if (enabled && self->irq != NULL) {
         // irq is already set can verify if it's still viable and use it instead but we shouldn't be reaching this
+        if (!self->irq->enabled) {
+            try_fail(irq_enable(self->irq));
+        }
         return error(CODE_ALREADY_INITIALIZED, "dma_ch%u irq_inst%u is already initialized", self->channel, self->irq->inst_num);
     } else if (!enabled && self->irq == NULL) {
         // no irq is set. can still ensure it's disabled at the hw level but we shouldn't be reaching this
@@ -320,10 +323,16 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
             self->irq = board_get_irq(self->ctrl->board, irq_inst);
             event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
             event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
+            irq_enable(self->irq);
         } else {
-            event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
-            event_manager_clear_supported_events(&self->irq->events);
-            self->irq = NULL;
+            if (self->irq != NULL) {
+                irq_disable(self->irq);
+                event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
+                event_manager_clear_supported_events(&self->irq->events);
+                self->irq = NULL;
+            } else {
+                warn("dma_ch%u irq_inst%u is already uninitialized", self->channel, irq_inst);
+            }
         }
     } else {
         error(result, "failed to %s dma_ch%u irq", enabled ? "enable" : "disable", self->channel);

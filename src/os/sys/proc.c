@@ -6,6 +6,7 @@
 
 #if OS_CAPS(SYS_PROC)
 
+static idgen_t __idgen = {.__next_id = 1};
 static code_t __proc_try_dispose(proc_t *self);
 
 int proc_priority_compare(datatype_comparison_t *comparison) {
@@ -77,23 +78,59 @@ static code_t __proc_try_dispose(proc_t *self) {
     return CODE_UNHANDLED;
 }
 
-code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, inst_num_t target_cpu_core, priority_t priority, proc_handler_t init, 
-    proc_handler_t update, proc_handler_t dispose, proc_error_handler_t error_handler, void *state) {
-    cpu_core_t *core = board_get_cpu_core(&BOARD_LOCAL, cpu, target_cpu_core);
+code_t proc_init(proc_t *self, proc_config_t *config) {
+// code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, inst_num_t target_cpu_core, priority_t priority, proc_handler_t init, 
+//     proc_handler_t update, proc_handler_t dispose, proc_error_handler_t error_handler, void *state) {
+    if (config == NULL) {
+        config = &PROC_CONFIG();
+    }
+
+    cpu_core_t *core = config->target_cpu_core;
+    
     if (core == NULL) {
-        return error(CODE_INVALID_PARAM, "invalid cpu/core combination: %i/%i", cpu, target_cpu_core);
-    } 
+        cpu_t *cpu = NULL;
+
+        if (config->target_cpu_id.has_value) {
+            cpu = board_get_cpu(&BOARD_LOCAL, config->target_cpu_id.value);
+            validatecsf(cpu != NULL, CODE_NULL_REF, "invalid target_cpu_id: %i", config->target_cpu_id.value);
+        }
+
+        if (cpu == NULL) {
+            if (config->target_cpu_core_num.has_value) {
+                cpu = board_get_available_cpu(&BOARD_LOCAL);
+
+                if (cpu != NULL) {
+                    core = cpu_get_core(cpu, config->target_cpu_core_num.value);
+                    // core = board_get_cpu_core(&BOARD_LOCAL, cpu, config->target_cpu_core_num.value);
+                    validatecsf(core != NULL, CODE_NULL_REF, "proc_init: invalid cpu_core target: %i/%i", cpu->id, config->target_cpu_core_num.value);
+                } else {
+                    return error(CODE_NULL_REF, "proc_init: failed to find available cpu/core");
+                }
+            }
+        }
+        
+        // last attempt to find any available core to run on
+        core = board_get_available_cpu_core(&BOARD_LOCAL);
+
+        if (core == NULL) {
+            return error(CODE_INVALID_PARAM, "proc_init: failed to find any available cpu_core and none was provided");
+        } 
+    }
 
     try_fail(__proc_reset(self));
     
-    self->id = id;
+    self->id = NULLABLE_GET(config->proc_id, PROC_ID_INVALID);
+    if (self->id == PROC_ID_INVALID) {
+        self->id = idgen_next(&__idgen);
+    }
     self->cpu_core = core;
-    self->priority = priority;
-    self->proc_init = init;
-    self->proc_update = update;
-    self->proc_dispose = dispose;
-    self->proc_error = error_handler;
-    self->state = state;
+    self->priority = config->priority;
+    self->proc_init = config->init;
+    self->proc_start = config->start;
+    self->proc_update = config->update;
+    self->proc_dispose = config->dispose;
+    self->proc_error = config->error_handler;
+    self->state = config->state;
 
     // TODO: ipc_stream init
     
@@ -104,7 +141,7 @@ code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, inst_num_t target_cpu
         return CODE_SUCCESS;
     } else {
         __proc_reset(self);
-        return error(CODE_ALLOC_FAIL, "failed to init proc %x", id);
+        return error(CODE_ALLOC_FAIL, "failed to init proc %x", self->id);
     }
 }
 
@@ -141,9 +178,11 @@ code_t proc_run_async(proc_t *self) {
     if (sched == NULL) {
         return error(CODE_NULL_REF, "hal_proc_run_async: core %i has no scheduler assigned", core_num);
     }
+
+    try_fail(cpu_core_add_proc(self->cpu_core, self));
     
     if (!sys_scheduler_is_running(sched)) {
-        try_fail(cpu_core_add_proc(self->cpu_core, self));
+        info("hal_proc_run_async: added proc %p to scheduler %p which is not running on core%i, starting now", self->id, sched, core_num);
         if_not_try(hal_proc_run_async(self)) {
             cpu_core_remove_proc(self->cpu_core, self);
             return error(_os_code, "hal_proc_run_async: failed to run proc %x on core %i", self->id, core_num);
@@ -151,7 +190,8 @@ code_t proc_run_async(proc_t *self) {
     } else {
         // should not reach here, this should only be run by the first proc added
         // to the core, so the scheduler should not be running yet
-        error(CODE_INVALID_STATE, "scheduler %p is already running on core%i", sched, core_num);
+        // error(CODE_INVALID_STATE, "scheduler %p is already running on core%i", sched, core_num);
+        info("hal_proc_run_async: added proc %p to scheduler %p which is already running on core%i", self->id, sched, core_num);
     }
 #else
     proc_t *proc = ASYNC_PROC;

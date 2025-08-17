@@ -37,7 +37,7 @@ void spi_validate_config(serial_config_t *config) {
 
 
 spi_device_t *spi_device_create(spi_bus_t *spi) {
-    spi_device_t *device = mem->alloc(sizeof(spi_device_t));
+    spi_device_t *device = MALLOC(sizeof(spi_device_t));
     spi_device_init(device, spi);
     return device;
 }
@@ -213,6 +213,8 @@ spi_slave_t *spi_slave_create(spi_bus_t *bus, io_pin_t *cs, spi_device_t *device
 }
 
 code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_device_t *device, char *name, serial_config_t *config) {
+    validatec(self != NULL && spi != NULL, CODE_NULL_REF);
+    
     self->bus = spi;
     self->cs = io_pin_config_out(cs, IO_PIN_FUNC_GPIO, IO_DRIVE_DEFAULT, false, true);
     
@@ -222,7 +224,8 @@ code_t spi_slave_init(spi_slave_t *self, spi_bus_t *spi, io_pin_t *cs, spi_devic
         spi_default_config(&self->config);
     }
 
-    self->inst_num = spi->slaves.count;
+    self->inst_num.slave_inst_num = spi->slaves.count;
+    self->inst_num.bus_inst_num = spi->inst_num;
 
     if (name == NULL) {
         debug_name_setf(self, "spi%i_slave%i", spi->inst_num, self->inst_num);
@@ -349,7 +352,8 @@ void spi_slave_dispose(spi_slave_t *self) {
     self->bus = NULL;
     self->cs = NULL;
     self->device = NULL;
-    self->inst_num = INST_NUM_INVALID;
+    self->inst_num.slave_inst_num = INST_NUM_INVALID;
+    self->inst_num.bus_inst_num = INST_NUM_INVALID;
     // mem->try_free(self);
 }
 

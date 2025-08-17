@@ -108,7 +108,7 @@ const ascii_font_t ascii = {
 };
 
 font_t ascii_font = {
-    .debug_name = "ascii",
+    debug_name_init("ascii_font")
     .font_type = FONT_TYPE_ASCII,
     .can_scale = font_caps_false,
     .draw_char = ascii_font_draw_char,
@@ -116,9 +116,37 @@ font_t ascii_font = {
     .measure_text = ascii_font_measure_text,
     .get_height = ascii_font_get_height,
     .get_font_size = ascii_font_get_size,
-    .fixed_size = false,
     .impl = (void *)&ascii
 };
+
+// TODO: should ascii have a font_Family?
+// font_family_t ascii_fonts = {
+//     debug_name_init("ascii")
+//     .id = FONT_FAMILY_ASCII,
+//     .font_type = FONT_TYPE_MCUFONT,
+//     .encoding = TEXT_ENCODING_ASCII,
+//     .font_count = 9,
+//     .sizes = (font_size_t[9]){ 8, 12, 16, 20, 24, 32, 48, 64, 96 },
+//     .can_scale = mcu_font_family_can_scale,
+//     .draw_char = mcu_font_draw_char,
+//     .draw_text = mcu_font_draw_text,
+//     .draw_text_bounds = mcu_font_draw_text_bounds,
+//     .measure_text = mcu_font_measure_text,
+//     .fixed_size = true,
+//     .get_height = mcu_font_get_height,
+//     .get_font_size = mcu_font_get_size, .draw_text_bounds = mcu_font_draw_text_bounds,
+//     .fonts = (font_t*[9]){ 
+//         &roboto_light_8_font,
+//         &roboto_light_12_font,
+//         &roboto_light_16_font,
+//         &roboto_light_20_font,
+//         &roboto_light_24_font,
+//         &roboto_light_32_font,
+//         &roboto_light_48_font,
+//         &roboto_light_64_font,
+//         &roboto_light_96_font
+//     },
+// };
 
 
 STARTUP_TASK(font_register_handler, SET_PRIORITY(PRIORITY_MIN, 0), (ptr_t)&ascii_font);

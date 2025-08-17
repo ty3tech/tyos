@@ -15,6 +15,7 @@ t3_add_available_hw_caps(
     HW_ADC
     HW_ATOMIC
     HW_CLOCK
+    HW_CPU
     HW_DIVIDER
     HW_DMA
     HW_GPIO

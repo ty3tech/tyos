@@ -44,6 +44,11 @@ typedef struct __spi_master {
     spi_device_t *device;
 } spi_master_t;
 
+typedef struct {
+    inst_num_t bus_inst_num;
+    inst_num_t slave_inst_num;
+} spi_slave_inst_num_t;
+
 // represents a single device on an spi bus, which may have it's own chip select pin and other configuration
 typedef struct __spi_slave {
     debug_name()
@@ -51,14 +56,8 @@ typedef struct __spi_slave {
     spi_bus_t *bus;
     io_pin_t *cs;
     spi_device_t *device;
-    inst_num_t inst_num;
+    spi_slave_inst_num_t inst_num;
 } spi_slave_t; // spi_slave_t?
-
-typedef struct {
-    inst_num_t spi_inst_num;
-    inst_num_t slave_inst_num;
-} spi_slave_inst_num_t;
-
 
 typedef struct __spi_bus {
     debug_name()

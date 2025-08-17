@@ -37,6 +37,9 @@ static bool __pwmout_is_disposed(pwmout_t *self) {
     return self == NULL || self->is_disposed == true;
 }
 
+/* previous function signature:
+   pwmout_t *pwmout_create(io_pin_t *pin, uint16_t duty, uint32_t frequency, bool variable_frequency, pwmout_result_t* result);
+*/
 code_t pwmout_create(inst_num_t inst_num) {
     pwmout_t *self = MALLOC(sizeof(pwmout_t));
     validate_alloc(self);

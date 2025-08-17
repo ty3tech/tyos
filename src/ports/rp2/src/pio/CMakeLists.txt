@@ -1,6 +1,17 @@
 beginsection("T3_RP2_PIO")
 
 
+function(rp2_install_pioasm)
+    # TODO: run script to build pioasm
+    
+    # find_program(PIOASM_BIN_PATH pioasm)
+    if (NOT EXISTS ${PIOASM_PATH}/build)
+        info("pioasm build directory does not exist, creating it")
+        file(MAKE_DIRECTORY ${PIOASM_PATH}/build)
+    endif()
+
+endfunction()
+
 if (EXISTS ${PIOASM_BIN_PATH})
     info("pioasm found at ${PIOASM_BIN_PATH}")
 else()

@@ -20,14 +20,14 @@
 
 static const uint16_t snx4595_program_instructions[] = {
             //     .wrap_target
-    0x80a0, //  0: pull   block                      
-    0xe027, //  1: set    x, 7                       
-    0x6078, //  2: out    null, 24                   
-    0x7001, //  3: out    pins, 1         side 0     
-    0x1843, //  4: jmp    x--, 3          side 1     
-    0xf000, //  5: set    pins, 0         side 0     
-    0xe004, //  6: set    pins, 4                    
-    0xe000, //  7: set    pins, 0                    
+    0x80a0, //  0: pull   block
+    0xe027, //  1: set    x, 7
+    0x6078, //  2: out    null, 24
+    0x7001, //  3: out    pins, 1         side 0
+    0x1843, //  4: jmp    x--, 3          side 1
+    0xf000, //  5: set    pins, 0         side 0
+    0xe004, //  6: set    pins, 4
+    0xe000, //  7: set    pins, 0
             //     .wrap
 };
 

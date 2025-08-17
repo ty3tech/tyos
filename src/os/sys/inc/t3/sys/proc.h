@@ -3,14 +3,48 @@
 
 #include "t3/sys/core.h"
 #include "t3/hal/proc.h"
+#include "t3/nullable.h"
 
 
 #if OS_CAPS(SYS_PROC)
 
+
+#define CFG_SYS_PROC_VERIFY_MULTICORE_LAUNCH 0
+
+typedef struct {
+    nullable_uint32_t proc_id;
+    cpu_core_t *target_cpu_core;
+    nullable_int8_t target_cpu_id;
+    nullable_int8_t target_cpu_core_num;
+    priority_t priority;
+    proc_handler_t init;
+    proc_handler_t start;
+    proc_handler_t update;
+    proc_handler_t dispose;
+    proc_error_handler_t error_handler;
+    void *state;
+} proc_config_t;
+
+#define PROC_CONFIG_DEFAULTS \
+    .proc_id = NULLABLE_EMPTY(uint32), \
+    .target_cpu_core = NULL, \
+    .target_cpu_id = NULLABLE_EMPTY(int8), \
+    .target_cpu_core_num = NULLABLE_EMPTY(int8), \
+    .priority = PRIORITY_DEFAULT, \
+    .init = NULL, \
+    .start = NULL, \
+    .update = NULL, \
+    .dispose = NULL, \
+    .error_handler = NULL, \
+    .state = NULL
+#define PROC_CONFIG(...) CONFIG(proc_config_t, PROC_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
+
+
 int proc_priority_compare(datatype_comparison_t *comparison);
 
-code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, inst_num_t target_cpu_core, priority_t priority, proc_handler_t init, 
-    proc_handler_t update, proc_handler_t dispose, proc_error_handler_t error_handler, void *state);
+code_t proc_init(proc_t *self, proc_config_t *config);
+// code_t proc_init(proc_t *self, proc_id_t id, cpu_id_t cpu, inst_num_t target_cpu_core, priority_t priority, proc_handler_t init, 
+//     proc_handler_t update, proc_handler_t dispose, proc_error_handler_t error_handler, void *state);
 // TODO: rename to proc_launch?
 code_t proc_run_async(proc_t *self);
 code_t proc_stop(proc_t *self);

@@ -67,12 +67,13 @@ typedef struct __display {
     code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
     code_t (*set_color_mode)(struct __display *display, color_mode_t color_mode);
+    code_t (*get_serial_config)(struct __display *display, serial_config_t *out_config);
     impl_t impl;
     display_state_t *state;
 } display_t;
 
 typedef struct {
-    void *display_impl;
+    impl_t display_impl;
     display_rotation_t rotation;
     size2_t *resolution;
     color_mode_t color_mode;
@@ -84,6 +85,7 @@ typedef struct {
     code_t (*dispose)(struct __display *display);
     byte_t *init_args;
     byte_t *(*get_init_args)(struct __display *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]);
+    code_t (*get_serial_config)(struct __display *display, serial_config_t *out_config);
     display_bus_config_t bus_params;
 } display_config_t;
 
@@ -100,6 +102,7 @@ typedef struct {
     .dispose = NULL, \
     .init_args = NULL, \
     .get_init_args = NULL, \
+    .get_serial_config = NULL, \
     .bus_params = { \
         .interface = DISPLAY_BUS_INTERFACE_UNKNOWN, \
         .impl = NULL, \

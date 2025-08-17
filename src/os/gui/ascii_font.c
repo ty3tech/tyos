@@ -9,8 +9,8 @@
 
 
 
-code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, uint8_t c, 
-    color_t color, color_t *bg_color, uint8_t font_size) {
+code_t ascii_font_draw_char(font_t *font, drawing_surface_t *surface, pt1_t x, pt1_t y, 
+        char c, color_t color, color_t *bg_color, font_size_t font_size) {
     ascii_font_t *self = (ascii_font_t *) font->impl;
     int8_t i, j;
     if ((x >= rect2_width(&surface->rect)) || (y >= rect2_height(&surface->rect))) {

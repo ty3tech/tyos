@@ -79,15 +79,15 @@ typedef struct {
 #define __DEFAULT_VALUE_long (long)0
 #define __DEFAULT_VALUE_float (float)0.0f
 #define __DEFAULT_VALUE_double (double)0.0
-#define __DEFAULT_VALUE_int8_t (int8_t)0
-#define __DEFAULT_VALUE_int16_t (int16_t)0
-#define __DEFAULT_VALUE_int32_t (int32_t)0
-#define __DEFAULT_VALUE_int64_t (int64_t)0
-#define __DEFAULT_VALUE_uint8_t (uint8_t)0
-#define __DEFAULT_VALUE_uint16_t (uint16_t)0
-#define __DEFAULT_VALUE_uint32_t (uint32_t)0
-#define __DEFAULT_VALUE_uint64_t (uint64_t)0
-#define __DEFAULT_VALUE_ptr_t NULL
+#define __DEFAULT_VALUE_int8 (int8_t)0
+#define __DEFAULT_VALUE_int16 (int16_t)0
+#define __DEFAULT_VALUE_int32 (int32_t)0
+#define __DEFAULT_VALUE_int64 (int64_t)0
+#define __DEFAULT_VALUE_uint8 (uint8_t)0
+#define __DEFAULT_VALUE_uint16 (uint16_t)0
+#define __DEFAULT_VALUE_uint32 (uint32_t)0
+#define __DEFAULT_VALUE_uint64 (uint64_t)0
+#define __DEFAULT_VALUE_ptr NULL
 #define __DEFAULT_VALUE_string NULL
 #define __DEFAULT_VALUE_str NULL
 

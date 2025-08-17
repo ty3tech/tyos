@@ -30,7 +30,7 @@ static color_channels_t font_color;
 #define _error(_code, _msg, ...) component_error(&__log, _code, _msg OPT_VARGS(__VA_ARGS__))
 
 static void __font_test_rotate_font() {
-    _verbose("rotating out font: %s[%u]", current_font->debug_name, current_font_size);
+    _verbose("rotating out font: %s[%u]", debug_name_get(current_font), current_font_size);
     current_font = NULL;
 
     if (current_font_family == NULL) {
@@ -58,7 +58,7 @@ static void __font_test_rotate_font() {
     font_color = color_channels_random(canvas.surface->color_mode);
     
     canvas_set_default_font(&canvas, current_font);
-    _info("rotated in font: %s[%u]", current_font->debug_name, current_font_size);
+    _info("rotated in font: %s[%u]", debug_name_get(current_font), current_font_size);
 }
 
 static code_t __font_test_update(nuklear_scene_t *scene) {
@@ -94,7 +94,7 @@ static code_t __font_test_draw(nuklear_scene_t *scene) {
     nk_layout_row_static(ctx, MAX_FONT_SIZE + 6, bounds->width, 1);
     // sprintf(__font_test_text_buf, "%s: %u", current_font_family->debug_name, current_font_size);
     // nk_label_colored(ctx, __font_test_text_buf, NK_TEXT_CENTERED, color_to_nk(font_color, canvas->surface->color_mode));
-    nk_labelf_colored_wrap(ctx, nk_rgb(255, 255, 255), "%s: %u", current_font_family->debug_name, current_font_size);
+    nk_labelf_colored_wrap(ctx, nk_rgb(255, 255, 255), "%s: %u", debug_name_get(current_font_family), current_font_size);
     nk_pop_font(ctx);
 
     // nk_layout_row_static(ctx, 20, bounds->width, 1);
@@ -134,7 +134,7 @@ void font_test_init() {
     for (int i = 0; i < FONT_FAMILY_COUNT; i++) {
         font_family_t *font_family = font_family_find(i);
         if (font_family != NULL) {
-            _info("found font family: %s", font_family->debug_name);
+            _info("found font family: %s", debug_name_get(font_family));
             if (font_family->font_count > 0) {
                 _info("found %u fonts", font_family->font_count);
                 for (int j = 0; j < font_family->font_count; j++) {
@@ -159,8 +159,14 @@ void font_test_init() {
     current_font_size = MIN_FONT_SIZE;
     current_font_max_size = MAX_FONT_SIZE;
     
-    nuklear_scene_init(&__font_scene, &display_test_mod.nuke, "font_test", &display_test_mod.theme,
-        __font_test_draw, __font_test_update, NULL, NULL, NULL);
+    nuklear_scene_config_t scene_cfg = NUKLEAR_SCENE_CONFIG();
+    scene_cfg.theme = &display_test_mod.theme;
+    scene_cfg.draw_handler = __font_test_draw;
+    scene_cfg.update_handler = __font_test_update;
+    
+    nuklear_scene_init(&__font_scene, &display_test_mod.nuke, "font_test", &scene_cfg);
+    // nuklear_scene_init(&__font_scene, &display_test_mod.nuke, "font_test", &display_test_mod.theme,
+    //     __font_test_draw, __font_test_update, NULL, NULL, NULL);
     gui_engine_set_scene(&display_test_mod.gui, &__font_scene.base.base);
 
     __font_test_rotate_font();

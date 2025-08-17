@@ -192,6 +192,7 @@ typedef struct {
     dbus_cad_t dbus_cad;
     bool use_seq_for_pin_ops;
     uint16_t rst_interval_ms;
+    serial_config_t serial_config;
     // io_pin_t **pins;
 } display_driver_t;
 
@@ -210,6 +211,7 @@ typedef struct {
     .dbus_cad = DBUS_CAD_011, \
     .use_seq_for_pin_ops = false, \
     .rst_interval_ms = 100, \
+    .serial_config = NULL, \
     .cmd_mode = IO_PIN_ACTIVE_LOW, \
     .cs_mode = IO_PIN_ACTIVE_LOW, \
     .rst_mode = IO_PIN_ACTIVE_LOW 
@@ -229,14 +231,16 @@ typedef struct {
     display_driver_t *driver;
     display_bus_interface_t interface;
     display_bus_custom_interface_t *custom_interface;
+    serial_config_t *serial_config;
     void *impl;
     io_pin_t *pins[DBUS_PINS_MAX_COUNT];
 } display_bus_t;
 
 typedef struct {
-    io_pin_t **pins;
+    io_pin_t *pins[DBUS_PINS_MAX_COUNT];
     display_bus_interface_t interface;
     display_bus_custom_interface_t *custom_interface;
+    serial_config_t *serial_config;
     void *impl;
 } display_bus_config_t;
 
@@ -244,6 +248,7 @@ typedef struct {
     .pins = NULL, \
     .interface = DISPLAY_BUS_INTERFACE_UNKNOWN, \
     .custom_interface = NULL, \
+    .serial_config = NULL, \
     .impl = NULL
 #define DISPLAY_BUS_CONFIG(...) ((display_bus_config_t){ \
     DISPLAY_BUS_CONFIG_DEFAULTS \

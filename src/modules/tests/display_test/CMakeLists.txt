@@ -55,7 +55,7 @@ t3_inc_resx(
         FONT_FAMILY_ROBOTO_BOLD
         FONT_FAMILY_ARIAL
         FONT_FAMILY_COUSINE_REGULAR
-        FONT_FAMILY_PROGGYCLEAN
+        FONT_FAMILY_PROGGY_CLEAN
         FONT_FAMILY_RALEWAY_BOLD
 )
 
@@ -70,6 +70,7 @@ set(impl_sources
 t3_create_module()
 
 t3_mirrored_link_libraries(${OUT_IMPL_LIB}
+    LIBS
     t3_hal
     t3_core
     t3_sys
@@ -80,6 +81,7 @@ t3_mirrored_link_libraries(${OUT_IMPL_LIB}
 
 if ("${T3_PORT}" STREQUAL "rp2")
 t3_mirrored_link_libraries(${OUT_IMPL_LIB}
+    LIBS
     ${HAL_LIB_NAME}
 )
 endif()

@@ -12,5 +12,5 @@ void i2c_deinit_inst(i2c_t *self);
 i2c_config_t i2c_default_config(inst_num_t inst_num);
 code_t i2c_reconfigure(i2c_t *self);
 
-void i2c_dev_init(i2c_dev_t *self, i2c_t *i2c, i2c_addr_t addr, i2c_mode_t mode, flags8_t flags);
+code_t i2c_dev_init(i2c_dev_t *self, i2c_t *i2c, i2c_addr_t addr, i2c_mode_t mode, flags8_t flags);
 code_t i2c_dev_dispose(i2c_dev_t *self);

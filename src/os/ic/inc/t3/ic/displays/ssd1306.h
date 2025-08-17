@@ -67,7 +67,7 @@ static const byte_t __ssd1306_set_addr_win_seq[] = {
 };
 
 display_driver_t display_driver_ssd1306 = {
-    debug_name_init("ssd1306_driver"),
+    debug_name_init("ssd1306_driver")
     .width = SSD1306_DRIVER_WIDTH,
     .height = SSD1306_DRIVER_HEIGHT,
     .supported_interfaces = {
