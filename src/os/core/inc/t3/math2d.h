@@ -8,6 +8,12 @@
 
 #if OS_CAPS(CORE_MATH2D)
 
+
+// determines whether 'contains' functions consider an exact fit a match? e.g. a rect x=0,y=0,w=50,h=30 'contains' a second rect of x=0,y=0,w=50,h=30
+// or does the second rect need to be strictly inside the first? e.g. x=1,y=1,w=48,h=48
+// 0 = exact fit is a match, 1 = strict containment required
+#define CFG_MATH2D_CONTAINS_MODE_STRICT 0
+
 // TODO: configurable shape precision? 16, 32 or 64 bit?
 // TODO: or do we need to support multiple at once? i.e. pt16, pt32, size16, size32, etc.
 typedef int16_t pt1_t; // TODO: pt_t?
@@ -190,21 +196,31 @@ dim_t spacing_horizontal_size(spacing_t *self);
 dim_t spacing_vertical_size(spacing_t *self);
 
 rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1);
-bounds2_t rect2_to_bounds2(rect2_t *rect);
+bounds2_t rect2_to_bounds2(rect2_t *rect, anchor_t anchor);
 bool rect2_contains_pt(rect2_t *rect, pt2_t pt);
+// returns true if rect_b is fully 'contained' within rect_a
+// this function honors the CFG_MATH2D_CONTAINS_MODE_STRICT setting
+bool rect2_contains(rect2_t *rect_a, rect2_t *rect_b);
+// constricts pt to fit within rect, moving the pt as necessary until it is 'contained' within the rect. 
+// this function modifies pt in place and honors the CFG_MATH2D_CONTAINS_MODE_STRICT setting
 void rect2_constrict_pt(rect2_t *rect, pt2_t *pt);
+// constricts rect_b to fit within rect_a, truncating dimensions as necessary. this function
+// modifies rect_b in place and honors the CFG_MATH2D_CONTAINS_MODE_STRICT setting
+void rect2_constrict(rect2_t *rect_a, rect2_t *rect_b);
 dim_t rect2_width(rect2_t *self);
 dim_t rect2_height(rect2_t *self);
 size2_t rect2_size(rect2_t *self);
 
 bounds2_t bounds2(pt1_t x, pt1_t y, dim_t width, dim_t height, anchor_t anchor);
 rect2_t bounds2_to_rect2(bounds2_t *bounds);
+void bounds2_change_anchor(bounds2_t *bounds, anchor_t new_anchor);
 pt1_t bounds2_top(bounds2_t *self);
 pt1_t bounds2_bottom(bounds2_t *self);
 pt1_t bounds2_left(bounds2_t *self);
 pt1_t bounds2_right(bounds2_t *self);
 pt2_t bounds2_center(bounds2_t *bounds);
 bool bounds2_contains_pt(bounds2_t *bounds, pt2_t pt);
+bool bounds2_contains(bounds2_t *bounds, bounds2_t *other);
 bool bounds2_collide(bounds2_t *bounds, bounds2_t *other);
 void bounds2_constrict_pt(bounds2_t *bounds, pt2_t *pt);
 bounds2_t bounds2_offset(bounds2_t *bounds, pt2_t pt);

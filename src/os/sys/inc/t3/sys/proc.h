@@ -48,6 +48,10 @@ code_t proc_init(proc_t *self, proc_config_t *config);
 // TODO: rename to proc_launch?
 code_t proc_run_async(proc_t *self);
 code_t proc_stop(proc_t *self);
+// requests the process to stop gracefully, and after waiting for the specified timeout, it will return an error code if the process hasn't stopped
+code_t proc_stop_wait(proc_t *self, ticks_t timeout);
+// requests the process to stop gracefully, and after waiting for the specified timeout, it will forcefully terminate the process if it hasn't stopped
+code_t proc_stop_exit(proc_t *self, ticks_t timeout, code_t exit_code);
 code_t proc_exit(proc_t *self, code_t exit_code);
 bool proc_is_running(proc_t *self);
 // continually updates the proc in a synchronous loop until it is stopped or disposed
@@ -55,5 +59,6 @@ void proc_monitor(proc_t *self);
 // updates the proc by one frame depending on the proc's status
 code_t proc_monitor_async(proc_t *self);
 void proc_sleep(proc_t *self, ticks_t ticks);
+// code_t proc_yield(proc_t *self);
 
 #endif

@@ -412,6 +412,30 @@ code_t proc_stop(proc_t *self) {
     return CODE_SUCCESS;
 }
 
+code_t proc_stop_wait(proc_t *self, ticks_t timeout) {
+    try_fail(proc_stop(self));
+
+    // Wait for the process to stop or timeout
+    ticks_t start = get_ticks();
+    while (proc_is_running(self)) {
+        if (get_ticks() - start > timeout) {
+            return error(CODE_TIMEOUT, "failed to gracefully stop proc %i after %li ticks", self->id, timeout);
+        }
+        sleep_time(1, TIME_PREC_MS);
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t proc_stop_exit(proc_t *self, ticks_t timeout, code_t exit_code) {
+    if_not_try(proc_stop_wait(self, timeout)) {
+        error(_os_code, "forcefully exiting proc %i with code %i", self->id, exit_code);
+        try_fail(proc_exit(self, exit_code));
+    }
+
+    return proc_exit(self, exit_code);
+}
+
 void proc_sleep(proc_t *self, ticks_t ticks) {
     self->status = PROC_STATUS_SLEEPING;
     hal_proc_sleep(self, ticks);

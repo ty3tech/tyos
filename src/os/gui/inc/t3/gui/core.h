@@ -138,5 +138,7 @@ code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene);
 code_t gui_scene_init(gui_scene_t *self, char *name, gui_scene_config_t *config);
 bool gui_scene_is_active(gui_scene_t *self);
 canvas_t *gui_scene_get_canvas(gui_scene_t *self);
+code_t gui_scene_set_engine(gui_scene_t *self, gui_engine_t *engine);
+code_t gui_scene_set_bounds(gui_scene_t *self, bounds2_t *bounds);
 
 #endif

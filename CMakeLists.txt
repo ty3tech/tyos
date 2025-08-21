@@ -34,7 +34,7 @@ else()
 endif()
 
 # set(PRINT_VARS TRUE)
-set(BUILD_SHARED_LIBS ON)
+set(BUILD_SHARED_LIBS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
 # add_compile_options(-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}/=/)

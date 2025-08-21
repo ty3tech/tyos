@@ -25,12 +25,12 @@ code_t ctrl_mgr_init(board_t *board, ctrl_mgr_config_t *config) {
     ctrl_mgr.update_interval = config->update_interval;
     __ctrl_logs = config->ctrl_logs;
 
-    arraylist_config_t list_cfg = {
+    arraylist_config_t list_cfg = ARRAYLIST_CONFIG(
         debug_name_init("ctrl_mgr.ctrls")
         .init_capacity = config->control_count_hint,
         .item_type.datatype = DATATYPE_OBJECT,
         .item_type.size_hint = sizeof(ctrl_t*),
-    };
+    );
     arraylist_init(&ctrl_mgr.ctrls, &list_cfg);
 
     // ctrl_mgr.nirq_reg = 0;

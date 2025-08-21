@@ -335,8 +335,8 @@ rect2_t rect2(pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1) {
 }
 
 // TODO: what is the anchor point of bounds? top-left? center? needs to be configurable??
-bounds2_t rect2_to_bounds2(rect2_t *rect) {
-    return (bounds2_t){
+bounds2_t rect2_to_bounds2(rect2_t *rect, anchor_t anchor) {
+    bounds2_t b = (bounds2_t){
         .anchor = ANCHOR_TOP_LEFT,
         .pos = {
             .x = rect->tl.x,
@@ -347,14 +347,32 @@ bounds2_t rect2_to_bounds2(rect2_t *rect) {
             .height = rect2_height(rect)
         }
     };
+    if (anchor != b.anchor) {
+        bounds2_change_anchor(&b, anchor);
+    }
+    return b;
 }
 
+// TODO: should 'contains' functions consider an exact fit a match? e.g. a rect x=0,y=0,w=50,h=30 'contains' a second rect of x=0,y=0,w=50,h=30
+// or does the second rect need to be strictly inside the first? e.g. x=1,y=1,w=48,h=48
 bool rect2_contains_pt(rect2_t *rect, pt2_t pt) {
+#if CFG_MATH2D_CONTAINS_MODE_STRICT
     return 
         pt.x > rect->tl.x &&
         pt.x < rect->br.x &&
         pt.y > rect->tl.y &&
         pt.y < rect->br.y;
+#else
+    return 
+        pt.x >= rect->tl.x &&
+        pt.x <= rect->br.x &&
+        pt.y >= rect->tl.y &&
+        pt.y <= rect->br.y;
+#endif
+}
+
+bool rect2_contains(rect2_t *self, rect2_t *other) {
+    return rect2_contains_pt(self, other->tl) && rect2_contains_pt(self, other->br);
 }
 
 void rect2_constrict_pt(rect2_t *rect, pt2_t *pt) {
@@ -368,6 +386,11 @@ void rect2_constrict_pt(rect2_t *rect, pt2_t *pt) {
     } else if (pt->y > rect->br.y) {
         pt->y = rect->br.y;
     }
+}
+
+void rect2_constrict(rect2_t *rect, rect2_t *other) {
+    rect2_constrict_pt(rect, &other->tl);
+    rect2_constrict_pt(rect, &other->br);
 }
 
 dim_t rect2_width(rect2_t *self) {
@@ -420,90 +443,91 @@ pt2_t bounds2_center(bounds2_t *bounds) {
 }
 
 rect2_t bounds2_to_rect2(bounds2_t *bounds) {
-    pt2_t size = size2_to_pt2(size2_div(bounds->size, 2));
+    pt2_t half = size2_to_pt2(size2_div(bounds->size, 2));
+    pt2_t whole = size2_to_pt2(bounds->size);
 
     switch (bounds->anchor) {
         case ANCHOR_TOP_LEFT:
             return (rect2_t){
                 .tl = bounds->pos,
-                .br = pt2_add(bounds->pos, size)
+                .br = pt2_add(bounds->pos, whole)
             };
         case ANCHOR_TOP_CENTER:
             return (rect2_t){
                 .tl = {
-                    .x = bounds->pos.x - size.x,
+                    .x = bounds->pos.x - half.x,
                     .y = bounds->pos.y
                 },
                 .br = {
-                    .x = bounds->pos.x + size.x,
-                    .y = bounds->pos.y + size.y
+                    .x = bounds->pos.x + half.x,
+                    .y = bounds->pos.y + half.y
                 }
             };
         case ANCHOR_TOP_RIGHT:
             return (rect2_t){
                 .tl = {
-                    .x = bounds->pos.x - size.x * 2,
+                    .x = bounds->pos.x - whole.x,
                     .y = bounds->pos.y
                 },
                 .br = {
                     .x = bounds->pos.x,
-                    .y = bounds->pos.y + size.y
+                    .y = bounds->pos.y + half.y
                 }
             };
         case ANCHOR_MIDDLE_LEFT:
             return (rect2_t){
                 .tl = {
                     .x = bounds->pos.x,
-                    .y = bounds->pos.y - size.y
+                    .y = bounds->pos.y - half.y
                 },
                 .br = {
-                    .x = bounds->pos.x + size.x,
-                    .y = bounds->pos.y + size.y
+                    .x = bounds->pos.x + whole.x,
+                    .y = bounds->pos.y + half.y
                 }
             };
         case ANCHOR_MIDDLE_CENTER:
             return (rect2_t){
-                .tl = pt2_sub(bounds->pos, size),
-                .br = pt2_add(bounds->pos, size)
+                .tl = pt2_sub(bounds->pos, half),
+                .br = pt2_add(bounds->pos, half)
             };
         case ANCHOR_MIDDLE_RIGHT:
             return (rect2_t){
                 .tl = {
-                    .x = bounds->pos.x - size.x,
-                    .y = bounds->pos.y - size.y
+                    .x = bounds->pos.x - half.x,
+                    .y = bounds->pos.y - half.y
                 },
                 .br = {
-                    .x = bounds->pos.x + size.x,
-                    .y = bounds->pos.y + size.y
+                    .x = bounds->pos.x + half.x,
+                    .y = bounds->pos.y + half.y
                 }
             };
         case ANCHOR_BOTTOM_LEFT:
             return (rect2_t){
                 .tl = {
                     .x = bounds->pos.x,
-                    .y = bounds->pos.y - size.y * 2
+                    .y = bounds->pos.y - whole.y
                 },
                 .br = {
-                    .x = bounds->pos.x + size.x,
+                    .x = bounds->pos.x + half.x,
                     .y = bounds->pos.y
                 }
             };
         case ANCHOR_BOTTOM_CENTER:
             return (rect2_t){
                 .tl = {
-                    .x = bounds->pos.x - size.x,
-                    .y = bounds->pos.y - size.y * 2
+                    .x = bounds->pos.x - half.x,
+                    .y = bounds->pos.y - whole.y
                 },
                 .br = {
-                    .x = bounds->pos.x + size.x,
+                    .x = bounds->pos.x + half.x,
                     .y = bounds->pos.y
                 }
             };
         case ANCHOR_BOTTOM_RIGHT:
             return (rect2_t){
                 .tl = {
-                    .x = bounds->pos.x - size.x * 2,
-                    .y = bounds->pos.y - size.y * 2
+                    .x = bounds->pos.x - whole.x * 2,
+                    .y = bounds->pos.y - whole.y * 2
                 },
                 .br = {
                     .x = bounds->pos.x,
@@ -516,9 +540,336 @@ rect2_t bounds2_to_rect2(bounds2_t *bounds) {
     }
 }
 
+void bounds2_change_anchor(bounds2_t *bounds, anchor_t new_anchor) {
+    anchor_t prev_anchor = bounds->anchor;
+    if (prev_anchor == new_anchor) return;
+
+    pt2_t half = size2_to_pt2(size2_div(bounds->size, 2));
+    pt2_t whole = size2_to_pt2(bounds->size);
+
+    switch (new_anchor) {
+        case ANCHOR_TOP_LEFT:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    bounds->pos.x += half.x;
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += whole.x;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    bounds->pos = pt2_sub(bounds->pos, half);
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+        case ANCHOR_TOP_CENTER:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    bounds->pos.x += half.x;
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += whole.x;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    bounds->pos = pt2_sub(bounds->pos, half);
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+        case ANCHOR_TOP_RIGHT:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    bounds->pos.x += half.x;
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += whole.x;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    bounds->pos = pt2_sub(bounds->pos, half);
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+        case ANCHOR_MIDDLE_LEFT:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    bounds->pos.x += half.x;
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += whole.x;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    bounds->pos = pt2_sub(bounds->pos, half);
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+        case ANCHOR_MIDDLE_CENTER:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+        case ANCHOR_MIDDLE_RIGHT:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+
+        case ANCHOR_BOTTOM_LEFT:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+
+        case ANCHOR_BOTTOM_CENTER:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+        case ANCHOR_BOTTOM_RIGHT:
+            switch (prev_anchor) {
+                case ANCHOR_TOP_LEFT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_CENTER:
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_TOP_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_MIDDLE_LEFT:
+                    break;
+                case ANCHOR_MIDDLE_CENTER:
+                    break;
+                case ANCHOR_MIDDLE_RIGHT:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y -= half.y;
+                    break;
+                case ANCHOR_BOTTOM_LEFT:
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_CENTER:
+                    bounds->pos.x += half.x;
+                    bounds->pos.y += whole.y;
+                    break;
+                case ANCHOR_BOTTOM_RIGHT:
+                    bounds->pos.x += whole.x;
+                    bounds->pos.y += whole.y;
+                    break;
+            }
+            break;
+        default:
+            error(CODE_UNIMPLEMENTED, "bounds2_change_anchor: unimplemented or invalid anchor_t: %u", bounds->anchor);
+    }
+}
+
 bool bounds2_contains_pt(bounds2_t *bounds, pt2_t pt) {
     rect2_t rect = bounds2_to_rect2(bounds);
     return rect2_contains_pt(&rect, pt);
+}
+
+bool bounds2_contains(bounds2_t *self, bounds2_t *other) {
+    if (self == NULL || other == NULL) {
+        return false;
+    }
+
+    rect2_t rect = bounds2_to_rect2(self);
+    rect2_t other_rect = bounds2_to_rect2(other);
+
+    return rect2_contains(&rect, &other_rect);
 }
 
 bool bounds2_collide(bounds2_t *bounds, bounds2_t *other) {
@@ -586,9 +937,9 @@ bounds2_t shape_bounds(shape_t *shape) {
     
     switch (shape->type) {
         case SHAPE_RECT:
-            return rect2_to_bounds2((rect2_t *)shape->data);
+            return rect2_to_bounds2((rect2_t *)shape->data, ANCHOR_TOP_LEFT);
         case SHAPE_ROUND_RECT:
-            return rect2_to_bounds2(&((round_rect2_t *)shape->data)->rect);
+            return rect2_to_bounds2(&((round_rect2_t *)shape->data)->rect, ANCHOR_TOP_LEFT);
         case SHAPE_CIRCLE:
             circle2_t *circle = (circle2_t *)shape->data;
             return (bounds2_t){

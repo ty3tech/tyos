@@ -9,7 +9,7 @@ static inst_num_t __get_pin_claim_id(io_pin_t *pin) {
         return INST_NUM_INVALID;
     }
 
-    // normalize on which pin number scheme to use to store the actual claim
+    // TODO: normalize on which pin number scheme to use to store the actual claim
     inst_num_t claim_id = pin_nums_get_pin(&pin->pin_nums, PIN_NUM_SCHEME_BOARD);
     return claim_id;
 }
@@ -46,11 +46,10 @@ io_pin_t *gpio_ctrl_claim_pin(gpio_ctrl_t *self, inst_num_t pin_num, pin_num_sch
     }
     
     // auto-adjust from GPIO number to pin index
-    if (hw_claims_is_claimed(&self->claims, claim_id)) {
-        return NULL;
-    }
     if (hw_claims_try(&self->claims, claim_id, true)) {
         return pin;
+    } else {
+        error(CODE_CLAIM_FAIL, "pin %i is already claimed", pin_num);
     }
     return NULL;
 }

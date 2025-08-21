@@ -1,0 +1,14 @@
+beginsection("MOD_LVGLEX_RESX")
+
+t3_inc_resx(
+    INC_DEPS 
+    RESX 
+        FONT_FAMILY_ROBOTO_REGULAR
+        FONT_FAMILY_ROBOTO_BOLD
+        FONT_FAMILY_FONT_AWESOME
+        FONT_FAMILY_FA_SOLID
+        FONT_FAMILY_MUSISYNC
+        FONT_FAMILY_NOTO_MUSIC
+)
+
+endsection()

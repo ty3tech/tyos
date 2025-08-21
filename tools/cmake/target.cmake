@@ -885,27 +885,39 @@ endfunction()
 # ""
 # "SRC_DIRS CAPS"
 # ""
-function (t3_add_opt_src_dirs src_dirs_list)
+function (t3_add_opt_src_dirs)
     t3_parse_args(
         ""
-        ""
-        "SRC_DIRS CAPS"
+        "ROOT_DIR SRC_LIST CAP OPTION"
+        "SRC_LISTS CAPS OPTIONS"
         "${ARGN}"
         ""
     )
 
-    t3_reqs_conditional(CAPS ${__CAPS})
-    if (NOT ${OUT_ENABLED})
-        info("skipping src_dirs ${__SRC_DIRS} because req caps ${OUT_MISSING_CAPS} are not enabled")
-    else()
-        if (NOT "${__SRC_DIRS}" STREQUAL "")
-            set(${src_dirs_list} ${${src_dirs_list}} ${__SRC_DIRS} PARENT_SCOPE)
-        else()
-            warn("no SRC_DIRS arg passed to t3_add_opt_src_dirs")
-        endif()
-    endif()
+    t3_add_opt_list(${ARGN})
+    # t3_add_opt_list(
+    #     ROOT_DIR ${__ROOT_DIR}
+    #     SRC_DIR ${__SRC_DIR}
+    #     SRC_DIRS ${__SRC_DIRS}
+    #     CAP ${__CAP}
+    #     CAPS "${__CAPS}"
+    #     OPTION ${__OPTION}
+    #     OPTIONS ${__OPTIONS}
+    # )
 
-    t3_parse_outs(TRUE "" "ENABLED" "" "ENABLED ${OUT_ENABLED}")
+    # t3_reqs_conditional(CAPS ${__CAPS})
+    # if (NOT ${OUT_ENABLED})
+    #     info("skipping src_dirs ${__SRC_DIRS} because req caps ${OUT_MISSING_CAPS} are not enabled")
+    # else()
+    #     if (NOT "${__SRC_DIRS}" STREQUAL "")
+    #         set(${src_dirs_list} ${${src_dirs_list}} ${__SRC_DIRS} PARENT_SCOPE)
+    #     else()
+    #         warn("no SRC_DIRS arg passed to t3_add_opt_src_dirs")
+    #     endif()
+    # endif()
+
+    t3_parse_outs(TRUE "" "ENABLED" "OPT_LIST" "ENABLED ${OUT_ENABLED} OPT_LIST ${OUT_OPT_LIST}")
+    # t3_parse_outs(TRUE "" "ENABLED" "" "ENABLED ${OUT_ENABLED}")
 endfunction()
 
 # adds SRC_DIRS to a target if all provided capabilities are enabled
@@ -937,7 +949,7 @@ function (t3_add_opt_inc_dirs inc_dirs_list)
     t3_parse_outs(TRUE "" "ENABLED" "" "ENABLED ${OUT_ENABLED}")
 endfunction()
 
-# adds OPTIONS to a one or more lists specified by OPT_LIST (single) and/or OPT_LISTS (multiple)
+# adds OPTIONS to one or more lists specified by OPT_LIST (single) and/or OPT_LISTS (multiple)
 # if all provided capabilities are enabled
 # if no OPT_LISTS are provided, the OPTIONS are added to the OUT_OPT_LIST variable
 # ""
@@ -947,31 +959,114 @@ endfunction()
 function (t3_add_opt_list)
     t3_parse_args(
         ""
-        "OPT_LIST"
-        "OPT_LISTS OPTIONS CAPS"
+        "CAP ROOT_DIR SRC_LIST INC_LIST"
+        "CAPS OPTIONS SRC_LISTS INC_LISTS"
         "${ARGN}"
         ""
     )
 
+    if (NOT "${__ROOT_DIR}" STREQUAL "")
+        # list(APPEND __SRC_LISTS ${__ROOT_DIR})
+        list(APPEND __SRC_LISTS src_dirs)
+        list(REMOVE_DUPLICATES __SRC_LISTS)
+        list(APPEND __INC_LISTS inc_dirs)
+        # list(APPEND __INC_LISTS ${__ROOT_DIR}/inc)
+        list(REMOVE_DUPLICATES __INC_LISTS)
+        set(__ROOT_DIR ${__ROOT_DIR}/)
+        set(gen_base_lists TRUE)
+    else()
+        set(gen_base_lists FALSE)
+    endif()
+
     set(OUT_OPT_LIST "")
 
-    t3_reqs_conditional(CAPS ${__CAPS})
+    if ("${__CAP}" STREQUAL "" AND "${__CAPS}" STREQUAL "")
+        warn("no CAPS arg passed to t3_add_opt_list")
+    endif()
+
+    set(caps ${__CAPS})
+
+    if (NOT "${__CAP}" STREQUAL "")
+        list(APPEND caps ${__CAP})
+    endif()
+
+    if (NOT "${__ROOT_DIR}" STREQUAL "")
+        string(REPLACE "${T3_SRC_PATH}" "/t3" src_path "${__ROOT_DIR}")
+        string(REPLACE "os/" "" src_path "${src_path}")
+        # TODO: this only accounts for paths within the os/ src dirs, not sure of any other
+        # src dirs will use this? (i.e. lib, common, modules, ports, etc.) but if so,
+        # we need to sanitize those inc paths here as well
+    else()
+        set(src_path "/t3/")
+    endif()
+
+    t3_reqs_conditional(CAPS ${caps})
+    
+    # if (NOT "${__CAPS}" STREQUAL "")
+    #     t3_reqs_conditional(CAPS ${__CAPS})
+    # endif()
 
     if (NOT ${OUT_ENABLED})
         info("skipping options ${__OPTIONS} because req caps ${OUT_MISSING_CAPS} are not enabled")
         return()
     else()
-        if (NOT "${__OPTIONS}" STREQUAL "")
-            if ("${__OPT_LIST}" STREQUAL "" AND "${__OPT_LISTS}" STREQUAL "")
+        set(opts ${__OPTIONS})
+        if (NOT "${__OPTION}" STREQUAL "")
+            list(APPEND opts ${__OPTION})
+        endif()
+
+        list(REMOVE_DUPLICATES opts)
+
+        if (NOT "${opts}" STREQUAL "")
+            if ("${__SRC_LIST}" STREQUAL "" AND "${__SRC_LISTS}" STREQUAL "" AND "${__INC_LIST}" STREQUAL "" AND "${__INC_LISTS}" STREQUAL "")
                 warn("t3_add_opt_list: no OPT_LIST or OPT_LISTS provided, creating output variable list 'OUT_OPT_LIST'")
-                list(APPEND OUT_OPT_LIST ${__OPTIONS})
+                list(APPEND OUT_OPT_LIST ${opts})
             else()
-                if (NOT "${__OPT_LIST}" STREQUAL "")
-                    list(APPEND ${__OPT_LIST} ${__OPTIONS})
+                if (NOT "${__SRC_LIST}" STREQUAL "")
+                    if (EXISTS ${__ROOT_DIR}${opt})
+                        foreach (opt ${opts})
+                            info("adding optional src_dir ${__ROOT_DIR}${opt} to src_list")
+                            set(${__SRC_LIST} ${${__SRC_LIST}} ${__ROOT_DIR}${opt} PARENT_SCOPE)
+                        endforeach()
+                    else()
+                        warn("t3_add_opt_list: no src dir found for ${__ROOT_DIR}${opt}")
+                    endif()
                 endif()
-                if (NOT "${__OPT_LISTS}" STREQUAL "")
-                    foreach (opt_list ${__OPT_LISTS})
-                        set(${opt_list} ${${opt_list}} ${__OPTIONS} PARENT_SCOPE)
+
+                if (NOT "${__INC_LIST}" STREQUAL "")
+                    if (EXISTS ${__ROOT_DIR}inc${src_path}${opt})
+                        foreach (opt ${opts})
+                            info("adding optional inc_dir ${__ROOT_DIR}inc${src_path}${opt} to inc_list")
+                            set(${__INC_LIST} ${${__INC_LIST}} ${__ROOT_DIR}inc${src_path}${opt} PARENT_SCOPE)
+                        endforeach()
+                    else()
+                        warn("t3_add_opt_list: no inc dir found for ${__ROOT_DIR}inc${src_path}${opt}")
+                    endif()
+                endif()
+
+                if (NOT "${__SRC_LISTS}" STREQUAL "")
+                    foreach (src_list ${__SRC_LISTS})
+                        foreach (opt ${opts})
+                            if (EXISTS ${__ROOT_DIR}${opt})
+                                info("adding optional src_dir ${__ROOT_DIR}${opt} to src_list")
+                                set(${src_list} ${${src_list}} ${__ROOT_DIR}${opt} PARENT_SCOPE)
+                            elseif (NOT "${src_list}" STREQUAL "src_dirs" OR NOT ${gen_base_lists})
+                                warn("t3_add_opt_list: no src dir found for ${__ROOT_DIR}${opt}")
+                            endif()
+                        endforeach()
+                    endforeach()
+                endif()
+
+                if (NOT "${__INC_LISTS}" STREQUAL "")
+                    foreach (inc_list ${__INC_LISTS})
+                        foreach (opt ${opts})
+                            if (EXISTS ${__ROOT_DIR}inc${src_path}${opt})
+                                info("adding optional inc_dir ${__ROOT_DIR}inc${src_path}${opt} to inc_list")
+                                set(${inc_list} ${${inc_list}} ${__ROOT_DIR}inc${src_path}${opt} PARENT_SCOPE)
+                            elseif (NOT "${inc_list}" STREQUAL "inc_dirs" OR NOT ${gen_base_lists})
+                                warn("t3_add_opt_list: no inc dir found for ${__ROOT_DIR}inc${src_path}${opt}")
+                            endif()
+                        endforeach()
                     endforeach()
                 endif()
             endif()

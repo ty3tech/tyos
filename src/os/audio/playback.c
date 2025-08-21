@@ -283,34 +283,65 @@ void audio_plugin_init(audio_plugin_t *self, char *name, void *impl) {
 }
 
 code_t audio_plugin_start(audio_plugin_t *self) {
-    if (self->start != NULL) {
-        return self->start(self->impl);
+    validatec(self != NULL, CODE_NULL_REF);
+    if (self->status == AUDIO_PLUGIN_STATUS_STARTED) {
+        return CODE_NO_CHANGE;
     }
+
+    if (self->status == AUDIO_PLUGIN_STATUS_UNINITIALIZED) {
+        return error(CODE_INVALID_STATE, "plugin %s is not initialized", self->name);
+    }
+
+    if (self->start != NULL) {
+        try_fail(self->start(self->impl));
+    }
+
+    self->status = AUDIO_PLUGIN_STATUS_STARTED;
+
     return CODE_SUCCESS;
 }
 
 code_t audio_plugin_stop(audio_plugin_t *self) {
-    if (self->start != NULL) {
-        return self->stop(self->impl);
+    validatec(self != NULL, CODE_NULL_REF);
+    if (self->status == AUDIO_PLUGIN_STATUS_STOPPED) {
+        return CODE_NO_CHANGE;
     }
+
+    if (self->status == AUDIO_PLUGIN_STATUS_UNINITIALIZED) {
+        return error(CODE_INVALID_STATE, "plugin %s is not initialized", self->name);
+    }
+
+    if (self->stop != NULL) {
+        try_fail(self->stop(self->impl));
+    }
+
+    self->status = AUDIO_PLUGIN_STATUS_STOPPED;
+
     return CODE_SUCCESS;
 }
 
 code_t audio_plugin_update(audio_plugin_t *self, audio_player_t *player, sound_t *sound) {
+    if (self->status != AUDIO_PLUGIN_STATUS_STARTED) {
+        return error(CODE_INVALID_STATE, "plugin %s is not running", self->name);
+    } else if (!self->is_enabled) {
+        return CODE_UNHANDLED;
+    }
+
     if (self->update != NULL) {
-        return self->update(self->impl, player, sound);
+        try_fail(self->update(self->impl, player, sound));
     }
     return CODE_SUCCESS;
 }
 
 code_t audio_plugin_enable(audio_plugin_t *self, bool enabled) {
-    if (self->enable != NULL) {
-        if_try(self->enable(self->impl, enabled)) {
-            self->is_enabled = enabled;
-        } else {
-            return error(_os_code, "failed to %s plugin %s", enabled ? "enable" : "disable", self->name);
-        }
+    if (self->is_enabled == enabled) {
+        return CODE_NO_CHANGE;
     }
+
+    if (self->enable != NULL) {
+        try_fail(self->enable(self->impl, enabled));
+    }
+    self->is_enabled = enabled;
     return CODE_SUCCESS;
 }
 
@@ -504,6 +535,20 @@ code_t audio_player_update(audio_player_t *self) {
 
 code_t audio_player_insert_plugin(audio_player_t *self, audio_plugin_t *plugin, audio_plugin_slot_t slot, audio_plugin_insert_t insert_behavior) {
     return __insert_plugin((audio_plugin_host_t *)self, plugin, AUDIO_PLUGIN_SLOT_TYPE_AUDIO_PLAYER, slot, insert_behavior);
+}
+
+code_t audio_player_remove_plugin(audio_player_t *self, audio_plugin_t *plugin) {
+    audio_plugin_host_t *host = (audio_plugin_host_t *)self;
+    try_fail(audio_plugin_stop(plugin));
+
+    if_try(linklist_remove_first(&host->plugins, plugin)) {
+        plugin->slot_type = AUDIO_PLUGIN_SLOT_TYPE_NONE;
+        plugin->slot = AUDIO_PLUGIN_SLOT_NONE;
+        plugin->host = NULL;
+        return CODE_SUCCESS;
+    } else {
+        return error(CODE_INVALID_STATE, "audio_player_remove_plugin: plugin not found in player plugins list");
+    }
 }
 
 code_t audio_player_pause(audio_player_t *self, bool is_paused) {

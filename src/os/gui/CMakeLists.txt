@@ -12,19 +12,21 @@ set(inc_dirs
     ${CMAKE_CURRENT_LIST_DIR}/inc
 )
 
-t3_add_opt_src_dirs(src_dirs
-    SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}/fonts
+t3_add_opt_list(
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS fonts
     CAPS OS_GUI_FONTS
 )
 
-t3_add_opt_src_dirs(src_dirs
-    SRC_DIRS ${CMAKE_CURRENT_LIST_DIR}/elements
+t3_add_opt_list(
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS elements
     CAPS OS_GUI_ELEMENTS
 )
 
 t3_add_opt_list(
-    OPT_LISTS src_dirs inc_dirs
-    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/fonts/decoder
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS fonts/decoder
     CAPS OS_GUI_MCU_FONTS
 )
 
@@ -32,8 +34,8 @@ t3_add_opt_list(
 # list(APPEND inc_dirs ${CMAKE_CURRENT_LIST_DIR}/fonts/decoder)
 
 t3_add_opt_list(
-    OPT_LISTS src_dirs inc_dirs
-    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/imaging
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS imaging
     CAPS OS_GUI_IMAGING
 )
 
@@ -55,15 +57,21 @@ t3_add_opt_list(
 # endif()
 
 t3_add_opt_list(
-    OPT_LISTS src_dirs inc_dirs
-    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/nuklear
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS nuklear
     CAPS OS_GUI_NUKLEAR
 )
 
 t3_add_opt_list(
-    OPT_LISTS src_dirs inc_dirs
-    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/tyui
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS tyui
     CAPS OS_GUI_TYUI
+)
+
+t3_add_opt_list(
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS lvgl
+    CAPS OS_GUI_LVGL
 )
 
 

@@ -48,7 +48,7 @@ t3_option(IMPL_HASHTABLE_KEY_STRATEGY def HASHTABLE_KEY_STRATEGY_CHAINING)
 t3_option(THREADING_ENABLED bool OFF)
 t3_option(ACTORS_ENABLED bool OFF)
 t3_option(PRINT_FRAME_ALLOCS bool ON)
-t3_option(DEBUG bool ON)
+t3_option(DEBUG int 1)
 t3_option(SPI_FALLBACK_DEFAULT_PINS bool ON)
 t3_option(GUI_MODE enum.gui_mode_t GUI_MODE_IMMEDIATE "the default GUI mode. modes are mutually exclusive and only one mode may be selected as they use similar resources and constructs that can conflict")
 

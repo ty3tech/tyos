@@ -253,7 +253,8 @@
 			"nvic.h": "c",
 			"multicore.h": "c",
 			"clocks.h": "c",
-			"buzzer.h": "c"
+			"buzzer.h": "c",
+			"lvgl.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

@@ -19,13 +19,16 @@
 
 
 // ensure that the main DEBUG macro is defined if the confic is set
-#if CFG_USR_DEBUG && !defined(DEBUG)
-#define DEBUG
+#if CFG_USR_DEBUG
+#ifdef DEBUG
+#undef DEBUG
+#endif
+#define DEBUG CFG_USR_DEBUG
 #ifdef RELEASE
 #undef RELEASE
 #endif
 #elif !defined(RELEASE)
-#define RELEASE
+#define RELEASE 1
 #ifdef DEBUG
 #undef DEBUG
 #endif

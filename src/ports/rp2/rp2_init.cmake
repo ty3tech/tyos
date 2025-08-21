@@ -149,11 +149,12 @@ endif()
 set(PIOASM_PATH ${PICO_SDK_PATH}/tools/pioasm)
 set(PIOASM_BIN_PATH ${PIOASM_PATH}/build/pioasm)
 
+set(PICO_DEOPTIMIZED_DEBUG 1)
+
 info("including pico_sdk_init")
 include(${PICO_SDK_PATH}/pico_sdk_init.cmake)
 pico_sdk_init()
 
-set(PICO_DEOPTIMIZED_DEBUG 1)
 
 if (PICO_SDK_VERSION_STRING VERSION_LESS "2.1.0")
     error("Raspberry Pi Pico SDK version 2.1.0 (or later) required. Your version is ${PICO_SDK_VERSION_STRING}")

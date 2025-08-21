@@ -225,7 +225,7 @@ code_t gui_engine_set_scene(gui_engine_t *self, gui_scene_t *scene) {
         debug("gui_engine_set_scene: entering new scene: %s", self->scene->name);
         self->scene->engine = self;
         // TODO: allow custom bounds for the scene? need to track somehow if the scene is using the full canvas bounds or a custom one
-        self->scene->bounds = rect2_to_bounds2(&self->canvas->surface->rect);
+        self->scene->bounds = rect2_to_bounds2(&self->canvas->surface->rect, ANCHOR_TOP_LEFT);
         if (self->scene->on_scene_enter != NULL) {
             try_fail(self->scene->on_scene_enter(self->scene));
         }
@@ -288,5 +288,42 @@ canvas_t *gui_scene_get_canvas(gui_scene_t *self) {
     return self->engine->canvas;
 }
 
+code_t gui_scene_set_engine(gui_scene_t *self, gui_engine_t *engine) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    if (self->engine == engine) {
+        return CODE_NO_CHANGE;
+    }
+    
+    self->engine = engine;
+
+    bounds2_t canvas_bounds;
+
+    if (self->engine == NULL) {
+        canvas_bounds = BOUNDS2_EMPTY;
+    } else {
+        // default to full canvas bounds?
+        canvas_bounds = rect2_to_bounds2(&self->engine->canvas->surface->rect, ANCHOR_TOP_LEFT);
+    }
+
+    try_fail(gui_scene_set_bounds(self, &canvas_bounds));
+        gui_scene_set_bounds(self, &canvas_bounds);
+
+    return CODE_SUCCESS;
+}
+
+code_t gui_scene_set_bounds(gui_scene_t *self, bounds2_t *bounds) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    rect2_t other_rect = bounds2_to_rect2(bounds);
+    if (!rect2_contains(&self->engine->canvas->surface->rect, &other_rect)) {
+        // TODO: clamp to canvas bounds? fail?
+        warn("gui_scene_set_bounds: bounds are outside canvas");
+    }
+
+    self->bounds = *bounds;
+
+    return CODE_SUCCESS;
+}
 
 #endif

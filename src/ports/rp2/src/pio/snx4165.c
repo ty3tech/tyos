@@ -129,10 +129,6 @@ code_t snx4165_pio_interface_init(snx4165_pio_interface_t *self, snx4165_pio_int
         config = &SNx4165_PIO_INTERFACE_CONFIG();
     }
 
-    if (config->pio_inst == NULL) {
-        try_fail(board_claim_available_pio_inst(sys.board, &config->pio_inst));
-    }
-
     self->base.impl = self;
     self->pio_inst = config->pio_inst;
 

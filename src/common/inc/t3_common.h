@@ -5,6 +5,11 @@
 #include "types.h"
 
 
+#ifndef DEBUG
+#define DEBUG 1
+#endif
+
+
 #define __VA_OPT__SUPPORTED
 
 #ifdef __VA_OPT__SUPPORTED

@@ -59,10 +59,10 @@ typedef enum {
 } audio_plugin_slot_types_t;
 
 typedef enum {
-    AUDIO_PLUGIN_STATE_UNINITIALIZED,
-    AUDIO_PLUGIN_STATE_INITIALIZED,
-    AUDIO_PLUGIN_STATE_STARTED,
-    AUDIO_PLUGIN_STATE_STOPPED,
+    AUDIO_PLUGIN_STATUS_UNINITIALIZED,
+    AUDIO_PLUGIN_STATUS_INITIALIZED,
+    AUDIO_PLUGIN_STATUS_STARTED,
+    AUDIO_PLUGIN_STATUS_STOPPED,
 } audio_plugin_status_t;
 
 
@@ -231,6 +231,7 @@ code_t audio_plugin_dispose(audio_plugin_t *self);
 code_t audio_player_init(audio_player_t *self, audio_impl_t *audio_impl, audio_player_config_t *config);
 code_t audio_player_update(audio_player_t *self);
 code_t audio_player_insert_plugin(audio_player_t *self, audio_plugin_t *plugin, uint8_t slot, audio_plugin_insert_t insert_behavior);
+code_t audio_player_remove_plugin(audio_player_t *self, audio_plugin_t *plugin);
 code_t audio_player_add_source(audio_player_t *self, playback_source_t *src);
 code_t audio_player_remove_source(audio_player_t *self, playback_source_t *src);
 code_t audio_player_change_rhythm(audio_player_t *self, uint16_t tempo, uint8_t meter_top, uint8_t meter_bottom);

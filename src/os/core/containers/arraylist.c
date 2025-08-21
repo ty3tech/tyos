@@ -153,7 +153,10 @@ container_size_tr arraylist_remove_all(arraylist_t *self, void *value) {
 
 code_t arraylist_add(arraylist_t *self, void *value) {
     if (self->count >= self->base.capacity) {
-        validate(has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND));
+        if (!has_all_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND)) {
+            return error(CODE_INVALID_ACTION, "arraylist_add: container is full and cannot expand");
+        }
+        // validate(has_flags(self->base.flags, CONTAINER_FLAG_AUTO_EXPAND));
 
         try_fail(container_expand(&self->base, self->base.capacity < MIN_ARRAYLIST_CAPACITY ? 
             MIN_ARRAYLIST_CAPACITY : self->base.capacity));
