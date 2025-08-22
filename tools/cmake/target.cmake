@@ -489,7 +489,13 @@ endfunction()
 #   LIB_PREFIX: prefix - prefix for the lib name, i.e. t3, shared, etc. [default: t3]
 #   LIB_NAME (optional): name of the lib. [default: CMAKE_CURRENT_LIST_DIR]
 #   LIB_SRC_PATH (optional): the root src path of the lib. [default: CMAKE_CURRENT_LIST_DIR]
-#   IMPL_SOURCES (optional): list of src files. can also be defined in outer scope. [default: all source files in lib_src_path]
+#   SCOPE (optional): scope used to define the library. [default: LIB_TARGET_SCOPE]
+#   INC_SCOPE (optional): scope used for include dirs. [default: INC_TARGET_SCOPE]
+#   LINK_SCOPE (optional): scope used for link libraries. [default: LINK_TARGET_SCOPE]
+#   IMPL_SOURCES (optional): list of src files. specifying this will override default behavior of dynamically finding src files. can also be defined in outer scope. [default: all source files in lib_src_path]
+#   SRC_DIRS (optional): list of src directories. specifying this will override default behavior of dynamically finding src files. [default: all source files in lib_src_path]
+#   INC_DIRS (optional): list of include directories. specifying this will override default behavior of dynamically finding inc dirs. [default: all source files in lib_src_path]
+#   LINK_LIBS (optional): list of link libraries to link to the produced lib. can also be defined in outer scope. [default: all source files in lib_src_path]
 # outputs:
 #   OUT_LIB_PREFIX: the lib prefix
 #   OUT_HEADERS_LIB: the headers lib name
@@ -545,64 +551,39 @@ function(t3_create_lib)
 
     var(__IMPL_SOURCES)
     temp(has_caps TRUE)
-    # foreach (src ${__IMPL_SOURCES})
-    #     get_filename_component(req_name ${src} NAME_WLE)
-
-    #     if (DEFINED reqs_${req_name})
-    #         list(APPEND reqs reqs_${req_name})
-    #         info("file_req: ${src} requires ${reqs}")
-
-    #         foreach(req ${reqs})
-    #             t3_has_caps(${req} has_caps)
-
-    #             if (${has_caps})
-    #                 info("file_req ${req} satisfied")
-    #             else()
-    #                 info("file_req ${req} missing, skipping ${src}")
-    #                 continue()
-    #             endif()
-    #         endforeach()
-    #     else()
-    #         info("no file_reqs for ${src}")
-    #     endif()
-    # endforeach ()
     
-    if (${has_caps})
-        info("all file_reqs satisfied. creating impl_lib: ${impl_lib}")
-
+    if ("${__INC_DIRS}" STREQUAL "")
         list(APPEND __INC_DIRS ${__LIB_SRC_PATH}/inc)
-        list(REMOVE_DUPLICATES __INC_DIRS)
-
-        # if (__INC_DIRS)
-        #     info("using custom include sources for lib ${__LIB_NAME}: ${__INC_DIRS}")
-        #     list(APPEND inc_sources ${__INC_DIRS})
-        #     # t3_target_include_directories(${headers_lib} ${__INC_DIRS})
-        # endif()
-        
-        if (${CREATE_HEADERS_LIB})
-            t3_create_headers_lib(${lib_full_name}
-                SCOPE ${__SCOPE}
-                INC_SCOPE ${__INC_SCOPE}
-                INC_DIRS ${__INC_DIRS}
-            )
-            t3_create_impl_lib(${impl_lib}
-                SCOPE ${__SCOPE}
-                INC_SCOPE ${__INC_SCOPE}
-                IMPL_SOURCES "${__IMPL_SOURCES}"
-            )
-        else()
-            t3_create_impl_lib(${impl_lib} 
-                SCOPE ${__SCOPE}
-                INC_SCOPE ${__INC_SCOPE}
-                IMPL_SOURCES "${__IMPL_SOURCES}"
-                INC_DIRS "${__INC_DIRS}"
-            )
-        endif()
-
-        t3_add_include_paths(${__INC_DIRS})
-    else()
-        info("skipping lib due to lack of required caps ${__LIB_NAME}")
     endif()
+    list(REMOVE_DUPLICATES __INC_DIRS)
+
+    # if (__INC_DIRS)
+    #     info("using custom include sources for lib ${__LIB_NAME}: ${__INC_DIRS}")
+    #     list(APPEND inc_sources ${__INC_DIRS})
+    #     # t3_target_include_directories(${headers_lib} ${__INC_DIRS})
+    # endif()
+    
+    if (${CREATE_HEADERS_LIB})
+        t3_create_headers_lib(${lib_full_name}
+            SCOPE ${__SCOPE}
+            INC_SCOPE ${__INC_SCOPE}
+            INC_DIRS ${__INC_DIRS}
+        )
+        t3_create_impl_lib(${impl_lib}
+            SCOPE ${__SCOPE}
+            INC_SCOPE ${__INC_SCOPE}
+            IMPL_SOURCES "${__IMPL_SOURCES}"
+        )
+    else()
+        t3_create_impl_lib(${impl_lib} 
+            SCOPE ${__SCOPE}
+            INC_SCOPE ${__INC_SCOPE}
+            IMPL_SOURCES "${__IMPL_SOURCES}"
+            INC_DIRS "${__INC_DIRS}"
+        )
+    endif()
+
+    t3_add_include_paths(${__INC_DIRS})
 
     if (NOT "${__LINK_LIBS}" STREQUAL "")
         t3_mirrored_link_libraries(${impl_lib} SCOPE ${__LINK_SCOPE} LIBS ${__LINK_LIBS})
@@ -649,6 +630,8 @@ function(t3_mirrored_link_libraries TARGET)
             warn("${TARGET} does not have a _headers lib")
         endif()
 
+        list(APPEND flags ${__FORCE} ${__EXTERN})
+
         # library should depend on its own header
         # should already be done
         # target_link_libraries(${TARGET} ${SCOPE} ${TARGET}_headers)
@@ -664,14 +647,14 @@ function(t3_mirrored_link_libraries TARGET)
                 if (NOT TARGET ${DEPENDENCY}_headers)
                     warn("${DEPENDENCY} does not have headers")
                 else()
-                    t3_target_link_libraries(${TARGET}_headers LIBS ${DEPENDENCY}_headers)
+                    t3_target_link_libraries(${TARGET}_headers ${flags} LIBS ${DEPENDENCY}_headers)
                 endif()
             endif()
             # t3_target_link_libraries(${TARGET} ${SCOPE} ${DEPENDENCY}_headers)
             if (NOT TARGET ${DEPENDENCY})
                 error("${DEPENDENCY} does not exist")
             else()
-                t3_target_link_libraries(${TARGET} LIBS ${DEPENDENCY})
+                t3_target_link_libraries(${TARGET} ${flags} LIBS ${DEPENDENCY})
             endif()
         endforeach()
     endif()
@@ -953,14 +936,14 @@ endfunction()
 # if all provided capabilities are enabled
 # if no OPT_LISTS are provided, the OPTIONS are added to the OUT_OPT_LIST variable
 # ""
-# "OPT_LIST"
-# "OPT_LISTS OPTIONS CAPS"
+# "CAP ROOT_DIR SRC_LIST INC_LIST LINK_LIST"
+# "CAPS OPTIONS SRC_LISTS INC_LISTS LINK_LISTS"
 # ""
 function (t3_add_opt_list)
     t3_parse_args(
         ""
-        "CAP ROOT_DIR SRC_LIST INC_LIST"
-        "CAPS OPTIONS SRC_LISTS INC_LISTS"
+        "CAP ROOT_DIR SRC_LIST INC_LIST LINK_LIST LINK_LIB"
+        "CAPS OPTIONS SRC_LISTS INC_LISTS LINK_LISTS LINK_LIBS"
         "${ARGN}"
         ""
     )
@@ -976,6 +959,19 @@ function (t3_add_opt_list)
         set(gen_base_lists TRUE)
     else()
         set(gen_base_lists FALSE)
+    endif()
+
+    if (NOT "${__LINK_LIST}" STREQUAL "")
+        list(APPEND __LINK_LISTS ${__LINK_LIST})
+    endif()
+
+    if (NOT "${__LINK_LIB}" STREQUAL "")
+        list(APPEND __LINK_LIBS ${__LINK_LIB})
+    endif()
+
+    if ("${__LINK_LISTS}" STREQUAL "" AND NOT "${__LINK_LIBS}" STREQUAL "")
+        info("no link_list provided but link_libs provided, using defailt var 'link_libs' as link_list")
+        list(APPEND __LINK_LISTS link_libs)
     endif()
 
     set(OUT_OPT_LIST "")
@@ -1018,8 +1014,8 @@ function (t3_add_opt_list)
         list(REMOVE_DUPLICATES opts)
 
         if (NOT "${opts}" STREQUAL "")
-            if ("${__SRC_LIST}" STREQUAL "" AND "${__SRC_LISTS}" STREQUAL "" AND "${__INC_LIST}" STREQUAL "" AND "${__INC_LISTS}" STREQUAL "")
-                warn("t3_add_opt_list: no OPT_LIST or OPT_LISTS provided, creating output variable list 'OUT_OPT_LIST'")
+            if ("${__SRC_LIST}" STREQUAL "" AND "${__SRC_LISTS}" STREQUAL "" AND "${__INC_LIST}" STREQUAL "" AND "${__INC_LISTS}" STREQUAL "" AND "${__LINK_LIST}" STREQUAL "" AND "${__LINK_LISTS}" STREQUAL "")
+                warn("t3_add_opt_list: no lists provided, creating output variable list 'OUT_OPT_LIST'")
                 list(APPEND OUT_OPT_LIST ${opts})
             else()
                 if (NOT "${__SRC_LIST}" STREQUAL "")
@@ -1056,22 +1052,20 @@ function (t3_add_opt_list)
                         endforeach()
                     endforeach()
                 endif()
-
-                if (NOT "${__INC_LISTS}" STREQUAL "")
-                    foreach (inc_list ${__INC_LISTS})
-                        foreach (opt ${opts})
-                            if (EXISTS ${__ROOT_DIR}inc${src_path}${opt})
-                                info("adding optional inc_dir ${__ROOT_DIR}inc${src_path}${opt} to inc_list")
-                                set(${inc_list} ${${inc_list}} ${__ROOT_DIR}inc${src_path}${opt} PARENT_SCOPE)
-                            elseif (NOT "${inc_list}" STREQUAL "inc_dirs" OR NOT ${gen_base_lists})
-                                warn("t3_add_opt_list: no inc dir found for ${__ROOT_DIR}inc${src_path}${opt}")
-                            endif()
-                        endforeach()
-                    endforeach()
-                endif()
             endif()
         else()
-            warn("no OPTIONS arg passed to t3_add_opt_list")
+            if ("${__LINK_LISTS}" STREQUAL "")
+                warn("no OPTIONS or LINK_LIB args passed to t3_add_opt_list")
+            endif()
+        endif()
+
+        if (NOT "${__LINK_LISTS}" STREQUAL "")
+            foreach (link_list ${__LINK_LISTS})
+                foreach (link_lib ${__LINK_LIBS})
+                    info("adding optional link_lib ${link_lib} to link_list ${link_list}")
+                    list(APPEND ${link_list} ${link_lib})
+                endforeach()
+            endforeach()
         endif()
     endif()
 

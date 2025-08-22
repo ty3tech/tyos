@@ -42,6 +42,7 @@ function(t3_add_os_executable target)
             t3_ic
         )
     else()
+
         # build combined output lib/exe
         beginsection("TYOS_COMBINED_LIB")
         global_read(sources T3_COMBINED_SOURCES)
@@ -62,6 +63,11 @@ function(t3_add_os_executable target)
         endif()
         t3_target_sources(${target} FORCE SRC_SCOPE ${src_scope} SOURCES ${sources})
         t3_target_sources(${target} FORCE SRC_SCOPE ${src_scope} SOURCES ${env_sources})
+
+        t3_target_link_libraries(${target}
+            FORCE
+            LIBS lvgl::lvgl
+        )
 
         if (${CREATE_HEADERS_LIB})
             t3_create_headers_lib(${target} FORCE INC_SCOPE INTERFACE INC_DIRS ${inc_dirs})

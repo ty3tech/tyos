@@ -16,6 +16,10 @@
             "visibility": "hidden"
         }
     },
+    "cmake.cmakeAPI": "File API",
+    "cmake.cmakePath": "/home/tye/.local/cmake-4.1.0/bin/cmake",
+    "cmake.cpackPath": "/home/tye/.local/cmake-4.1.0/bin/cpack",
+    "cmake.ctestPath": "/home/tye/.local/cmake-4.1.0/bin/ctest",
     "cmake.useCMakePresets": "always",
     "cmake.allowCommentsInPresetsFile": true,
     "cmake.buildBeforeRun": true,

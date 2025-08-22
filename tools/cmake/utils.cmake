@@ -1060,6 +1060,11 @@ macro(t3_option name type)
     endif()
 endmacro()
 
+macro(t3_option_set name value)
+    set(CFG_${OPT_TYPE}_${name} ${value} CACHE)
+endmacro()
+
+
 macro(print_build_vars tag)
     info("BUILD_VARS: ${tag}")
 

@@ -17,7 +17,7 @@
             "id": "id_len",
             "type": "promptString",
             "default": "32",
-            "description": "id_len: enter the length of the id, in bytes. must be a power of 2.",
+            "description": "id_len: enter the length of the id, in bytes. must be a power of 2."
         },
         {
             "id": "overwrite",
@@ -54,8 +54,6 @@
             "type": "cortex-debug",
             "servertype": "openocd",
             "serverpath": "openocd",
-            // This may need to be "arm-none-eabi-gdb" for some previous builds
-            // "gdbPath": "arm-none-eabi-gdb",
             "gdbPath": "gdb-multiarch",
             "device": "RP2040",
             "configFiles": [
@@ -68,14 +66,10 @@
             "svdFile": "${env:PICO_SDK_PATH}/src/rp2040/hardware_regs/rp2040.svd",
             "runToEntryPoint": "main",
             "showDevDebugOutput": "raw",
-            // Work around for stopping at main on restart
             "postRestartCommands": [
                 "break main",
                 "continue"
-            ],
-            // "postLaunchCommands": [
-            //     "monitor rp2040.core1 arp_reset assert 0 ; rp2040.core0 arp_reset assert 0 ; reset halt"
-            // ]
+            ]
         },
         {
             "name": "t3 (pico2/rp2350)",
@@ -86,8 +80,6 @@
             "type": "cortex-debug",
             "servertype": "openocd",
             "serverpath": "openocd",
-            // This may need to be "arm-none-eabi-gdb" for some previous builds
-            // "gdbPath": "arm-none-eabi-gdb",
             "gdbPath": "gdb-multiarch",
             "device": "RP2350",
             "configFiles": [
@@ -100,14 +92,10 @@
             "svdFile": "${env:PICO_SDK_PATH}/src/rp2350/hardware_regs/rp2350.svd",
             "runToEntryPoint": "main",
             "showDevDebugOutput": "raw",
-            // Work around for stopping at main on restart
             "postRestartCommands": [
                 "break main",
                 "continue"
-            ],
-            // "postLaunchCommands": [
-            //     "monitor rp2350.core1 arp_reset assert 0 ; rp2350.core0 arp_reset assert 0 ; reset halt"
-            // ]
+            ]
         },
         {
             "name": "GDB",
@@ -123,7 +111,7 @@
             "setupCommands": [
                 {
                     "text": "set remotetimeout 20"
-                },
+                }
             ],
             "postRemoteConnectCommands": [
                 {
@@ -131,7 +119,7 @@
                 },
                 {
                     "text": "maintenance flush register-cache"
-                },
+                }
             ],
             "externalConsole": false,
             "logging": {
@@ -142,15 +130,7 @@
             "type": "gdbtarget",
             "request": "attach",
             "name": "Eclipse CDT GDB Adapter",
-            // "runOpenOCD": true,
-            // "preLaunchTask": "run_tyos",
-            // "initCommands": [
-            //     "set remote hardware-watchpoint-limit {IDF_TARGET_CPU_WATCHPOINT_NUM}",
-            //     "mon reset halt",
-            //     "maintenance flush register-cache"
-            // ],
-            "program": "${workspaceFolder}/build/tyos.elf",
-            // "gdb": "${command:espIdf.getToolchainGdb}",
+            "program": "${workspaceFolder}/build/tyos.elf"
         },
         {
             "type": "espidf",
@@ -162,8 +142,8 @@
             "request": "launch",
             "name": "CMake: Configure project",
             "cmakeDebugType": "configure",
-            "clean": false,
-            "configureAll": false,
+            "clean": true,
+            "configureAll": true
         },
         {
             "name": "py: gen_id",
@@ -172,14 +152,13 @@
             "program": "${env:TYOS_DIR}/tools/py/tyos/gen_id.py",
             "console": "integratedTerminal",
             "args": "id_name=${input:id_name} id_len=${input:id_len} overwrite=${input:overwrite}"
-            // "args": "${command:pickArgs}"
         },
         {
             "name": "py: caps",
             "type": "debugpy",
             "request": "launch",
             "program": "${env:TYOS_DIR}/tools/py/tyos/caps.py",
-            "console": "integratedTerminal",
+            "console": "integratedTerminal"
         },
         {
             "name": "Python Debugger: Current File",
@@ -187,7 +166,15 @@
             "request": "launch",
             "program": "${file}",
             "console": "integratedTerminal",
-            "justMyCode": false,
+            "justMyCode": false
+        },
+        {
+            "name": "CMake: Current File",
+            "type": "cmake",
+            "request": "launch",
+            "cmakeDebugType": "script",
+            "scriptPath": "/home/tye/src/t3/tyos/CMakeLists.txt",
+            "debugServer": 4711
         }
     ]
 }

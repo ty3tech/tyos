@@ -15,6 +15,7 @@ set(LINK_LIBS
     t3_core
     t3_sys
     t3_io
+    lvgl::lvgl
 )
 
 get_filename_component(mod_name ${CMAKE_CURRENT_LIST_DIR} NAME)

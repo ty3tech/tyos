@@ -111,6 +111,8 @@ function(t3_configure_target target)
     endif()
 
     if (${is_exe})
+        info("configuring exe: ${target}")
+
         if (${T3_SEPARATE_LIBS})
             if (modules)
                 info("enabling modules: ${modules}")
