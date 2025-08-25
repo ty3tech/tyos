@@ -433,6 +433,10 @@ __attribute__((weak)) uart_t *board_get_uart(board_t *self, inst_num_t inst_num)
 #if OS_CAPS(IO_SPI)
 __attribute__((weak)) spi_bus_t *board_get_spi(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
+    if (inst_num >= BOARD_SPI_COUNT) {
+        error(CODE_INVALID_INST, "invalid spi number: %i", inst_num);
+        return NULL;
+    }
     return &self->spi[inst_num];
 }
 #endif
@@ -440,6 +444,10 @@ __attribute__((weak)) spi_bus_t *board_get_spi(board_t *self, inst_num_t inst_nu
 #if OS_CAPS(IO_ADC)
 __attribute__((weak)) input_adc_t *board_get_adc(board_t *self, inst_num_t inst_num) {
     // TODO: validation, return code_t
+    if (inst_num >= BOARD_ADC_COUNT) {
+        error(CODE_INVALID_INST, "invalid adc number: %i", inst_num);
+        return NULL;
+    }
     hal_adc_select(inst_num);
     return &self->adc_ctrl.channels[inst_num];
 }

@@ -93,6 +93,8 @@ os:
         - TIME:
             - HAL_TIME
     ic:
+        - DISPLAY_MGR:
+            - OS_IC_DISPLAYS
         - DISPLAYS:
             - OS_IO_GPIO
             - OS_GUI_DRAWING

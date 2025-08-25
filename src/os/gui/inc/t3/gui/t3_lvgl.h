@@ -19,6 +19,6 @@ typedef struct {
 } lvgl_scene_t;
 
 
-code_t lvgl_init(lvgl_interface_t *interface, canvas_t *canvas, ibuf_t *draw_buf);
+code_t lvgl_init(lvgl_interface_t *interface, canvas_t *canvas, ibuf_t *draw_bufs[3]);
 
 #endif

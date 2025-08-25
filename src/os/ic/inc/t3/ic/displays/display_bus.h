@@ -203,7 +203,7 @@ typedef struct {
     .supported_interfaces = {0}, \
     .max_speed_hz = FREQ_MHZ(10), \
     .supported_color_modes = {0}, \
-    .default_color_mode = COLOR_MODE_UNDEFINED, \
+    .default_color_mode = COLOR_MODE_DEFAULT, \
     .init_seq = NULL, \
     .reset_seq = NULL, \
     .set_addr_win_seq = NULL, \

@@ -1,0 +1,433 @@
+#include "t3/ic/displays/display_mgr.h"
+#include "t3/ic/displays/ssd1306.h"
+#include "t3/ic/displays/ssd1309.h"
+#include "t3/ic/displays/ssd1351.h"
+#include "t3/ic/displays/st7735.h"
+#include "t3/ic/displays/st7789v2.h"
+
+
+#define __ensure_component(_type, _component, _allocd) \
+    bool _allocd = false; \
+    if (_component == NULL) { \
+        _component = MALLOC0(sizeof(_type)); \
+        validate_alloc(_component); \
+        _allocd = true; \
+    } else { \
+        _allocd = false; \
+    }
+
+#define __revert_component(_component, _allocd) \
+    if (_allocd) { \
+        FREE(_component); \
+    }
+
+
+static code_t __init_spi(display_mgr_t *self, display_mgr_bus_config_t *bus_config) {
+    validatec(self != NULL && bus_config != NULL, CODE_NULL_REF);
+    validatec(bus_config->bus_type == DISPLAY_MGR_BUS_TYPE_SPI, CODE_INVALID_STATE);
+    validatec(bus_config->spi.inst_num != INST_NUM_INVALID &&
+        bus_config->spi.sck != INST_NUM_INVALID && 
+        bus_config->spi.mosi != INST_NUM_INVALID, CODE_INVALID_INST);
+
+    board_t *board = board_get_local();
+    spi_bus_t *spi = board_get_spi(board, bus_config->spi.inst_num);
+
+    validatec(spi != NULL, CODE_INVALID_INST);
+
+    io_pin_t *sck = board_claim_pin(board, bus_config->spi.sck, PIN_NUM_SCHEME_GPIO);
+    io_pin_t *mosi = board_claim_pin(board, bus_config->spi.mosi, PIN_NUM_SCHEME_GPIO);
+
+    validatec(mosi != NULL && sck != NULL, CODE_INVALID_INST);
+
+    io_pin_t *miso = NULL;
+    io_pin_t *cs = NULL;
+    spi_slave_t *spi_slave = bus_config->spi.spi_slave;
+    spi_device_t *spi_dev = bus_config->spi.spi_dev;
+    
+    if (bus_config->spi.miso != INST_NUM_INVALID) {
+        miso = board_claim_pin(board, bus_config->spi.miso, PIN_NUM_SCHEME_GPIO);
+    }
+    if (bus_config->spi.cs != INST_NUM_INVALID) {
+        cs = board_claim_pin(board, bus_config->spi.cs, PIN_NUM_SCHEME_GPIO);
+    }
+
+    if (spi_dev == NULL) {
+        spi_dev = spi_device_create(spi);
+        validatec(spi_dev != NULL, CODE_ALLOC_FAIL);
+        bus_config->spi.spi_dev = spi_dev;
+    } else {
+        spi_device_init(spi_dev, spi);
+    }
+
+    if (spi_slave == NULL) {
+        // spi_slave = spi_slave_create(spi, cs, spi_dev, "display_spi_slave", bus_config->bus_params.serial_config);
+        spi_slave = MALLOC0(sizeof(spi_slave_t));
+        bus_config->spi.spi_slave = spi_slave;
+    }
+
+    if_not_try_seq(
+        spi_bus_activate_master_mode(spi, sck, mosi, miso),
+        spi_slave_init(spi_slave, spi, cs, spi_dev, "display_spi_slave", bus_config->bus_params.serial_config)
+    ) {
+        if (miso != NULL) {
+            board_release_pin(board, bus_config->spi.miso, bus_config->pin_num_scheme);
+        }
+        if (cs != NULL) {
+            board_release_pin(board, bus_config->spi.cs, bus_config->pin_num_scheme);
+        }
+    }
+
+    return CODE_SUCCESS;
+}
+
+static code_t __init_i2c(display_mgr_t *self, display_mgr_bus_config_t *bus_config) {
+    validatec(self != NULL && bus_config != NULL, CODE_NULL_REF);
+    validatec(bus_config->bus_type == DISPLAY_MGR_BUS_TYPE_I2C, CODE_INVALID_STATE);
+    validatec(bus_config->i2c.inst_num != INST_NUM_INVALID &&
+        bus_config->i2c.scl != INST_NUM_INVALID && 
+        bus_config->i2c.sda != INST_NUM_INVALID, CODE_INVALID_INST);
+    board_t *board = board_get_local();
+
+    io_pin_t *scl = board_claim_pin(board, bus_config->i2c.scl, bus_config->pin_num_scheme);
+    validatec(scl != NULL, CODE_INVALID_INST);
+    io_pin_t *sda = board_claim_pin(board, bus_config->i2c.sda, bus_config->pin_num_scheme);
+    validatec(sda != NULL, CODE_INVALID_INST);
+
+    i2c_t *i2c = board_get_i2c(board, bus_config->i2c.inst_num);
+    validatec(i2c != NULL, CODE_INVALID_INST);
+
+    if_not_try(i2c_activate(i2c, scl, sda)) {
+        board_release_pin(board, bus_config->i2c.scl, bus_config->pin_num_scheme);
+        board_release_pin(board, bus_config->i2c.sda, bus_config->pin_num_scheme);
+        return error(_os_code, "failed to initialized i2c bus: %d", bus_config->i2c.inst_num);
+    }
+
+    __ensure_component(i2c_dev_t, bus_config->i2c.i2c_dev, i2c_dev_allocd);
+
+    if_not_try(i2c_dev_init(bus_config->i2c.i2c_dev, i2c, bus_config->i2c.addr, I2C_MODE_SLAVE, I2C_FLAG_NONE)) {
+        i2c_dev_dispose(bus_config->i2c.i2c_dev);
+        __revert_component(bus_config->i2c.i2c_dev, i2c_dev_allocd);
+        return error(_os_code, "failed to initialized i2c_dev");
+    }
+
+    return CODE_SUCCESS;
+}
+
+#if HAL_CAPS(PIO)
+// TODO: fix pio display options
+static code_t __init_pio(display_mgr_t *self, display_mgr_bus_config_t *bus_config) {
+    try_fail(rp2_pio_display_bus_interface_spi4(&pio_display_interface,
+        board_get_pin(sys.board, DISPLAY_PIN_SCK(disp_num), PIN_NUM_SCHEME_GPIO),
+        board_get_pin(sys.board, DISPLAY_PIN_MOSI(disp_num), PIN_NUM_SCHEME_GPIO), 
+        1.0F));
+    custom_display_interface = &pio_display_interface.display_interface;
+}
+#endif
+
+
+#if OS_CAPS(IC_DISPLAYS_SSD1306)
+code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_config_t *config) {
+    validatec(self != NULL && config != NULL, CODE_NULL_REF);
+    board_t *board = board_get_local();
+
+    try_fail(__init_i2c(self, &config->bus_config));
+
+    __ensure_component(display_t, config->display, display_allocd);
+
+    if_not_try(display_init_i2c(config->display, &display_driver_ssd1306, 
+        config->bus_config.i2c.i2c_dev, NULL, &DISPLAY_CONFIG(
+            .rotation = config->rotation, 
+            .resolution = &config->resolution,
+            .color_mode = config->color_mode
+    ))) {
+        __revert_component(config->display, display_allocd);
+        return error(_os_code, "failed to initialize ssd1306 i2c");
+    }
+
+    return arraylist_add(&self->displays, config->display);
+}
+#endif
+
+#if OS_CAPS(IC_DISPLAYS_SSD1309)
+code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+    validatec(self != NULL && config != NULL, CODE_NULL_REF);
+    board_t *board = board_get_local();
+
+    io_pin_t *dc = board_get_pin(board, config->bus_config.spi.dc, PIN_NUM_SCHEME_GPIO);
+
+    validatec(dc != NULL, CODE_NULL_REF);
+
+    io_pin_t *rst = board_get_pin(board, config->bus_config.spi.rst, PIN_NUM_SCHEME_GPIO);
+
+    try_fail(__init_spi(self, &config->bus_config));
+
+    __ensure_component(display_t, config->display, display_allocd);
+    
+    if_not_try(display_init_spi4(config->display, &display_driver_ssd1309, config->bus_config.spi.spi_slave, dc, rst, 
+        &DISPLAY_CONFIG(
+            .rotation = config->rotation, 
+            .resolution = &config->resolution,
+            .color_mode = config->color_mode
+    ))) {
+        __revert_component(config->display, display_allocd);
+    }
+
+    return arraylist_add(&self->displays, config->display);
+}
+#endif
+
+#if OS_CAPS(IC_DISPLAYS_SSD1351)
+code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+    validatec(self != NULL && config != NULL, CODE_NULL_REF);
+    board_t *board = board_get_local();
+
+    io_pin_t *dc = board_claim_pin(board, config->bus_config.spi.dc, config->bus_config.pin_num_scheme);
+    validatec(dc != NULL, CODE_NULL_REF);
+    io_pin_t *rst = board_claim_pin(board, config->bus_config.spi.rst, config->bus_config.pin_num_scheme);
+
+    __ensure_component(display_t, config->display, display_allocd);
+    
+    try_fail(__init_spi(self, &config->bus_config));
+
+    if_not_try(display_init_spi4(config->display, &display_driver_ssd1351, config->bus_config.spi.spi_slave, 
+        dc, rst, &DISPLAY_CONFIG(
+            .rotation = config->rotation, 
+            .resolution = &config->resolution,
+            .color_mode = config->color_mode
+    ))) {
+        __revert_component(config->display, display_allocd);
+        return error(_os_code, "failed to initialize ssd1351 spi");
+    }
+
+    return arraylist_add(&self->displays, config->display);
+}
+#endif
+
+#if OS_CAPS(IC_DISPLAYS_ST7735)
+code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+    validatec(self != NULL && config != NULL, CODE_NULL_REF);
+    board_t *board = board_get_local();
+
+    io_pin_t *dc = board_claim_pin(board, config->bus_config.spi.dc, config->bus_config.pin_num_scheme);
+    validatec(dc != NULL, CODE_NULL_REF);
+    io_pin_t *rst = board_claim_pin(board, config->bus_config.spi.rst, config->bus_config.pin_num_scheme);
+    io_pin_t *blk = board_claim_pin(board, config->bus_config.spi.blk, config->bus_config.pin_num_scheme);
+
+    __ensure_component(display_t, config->display, display_allocd);
+
+    try_fail(__init_spi(self, &config->bus_config));
+
+    if_not_try(st7735_spi_init(config->display, config->bus_config.spi.spi_slave, dc, rst, blk, 
+        config->rotation, &config->resolution)) {
+        __revert_component(config->display, display_allocd);
+        return error(_os_code, "failed to initialize st7735 spi");
+    }
+
+    if (config->display->set_backlight != NULL) {
+        config->display->set_backlight(&config->display, 1.0);
+    }
+
+    return arraylist_add(&self->displays, config->display);
+}
+#endif
+
+#if OS_CAPS(IC_DISPLAYS_ST7789v2)
+code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+    validatec(self != NULL && config != NULL, CODE_NULL_REF);
+
+    board_t *board = board_get_local();
+    io_pin_t *dc = board_claim_pin(board, config->bus_config.spi.dc, config->bus_config.pin_num_scheme);
+
+    validatec(dc != NULL, CODE_NULL_REF);
+
+    io_pin_t *rst = board_claim_pin(board, config->bus_config.spi.rst, config->bus_config.pin_num_scheme);
+    io_pin_t *blk = board_claim_pin(board, config->bus_config.spi.blk, config->bus_config.pin_num_scheme);
+
+    __ensure_component(display_t, config->display, display_allocd);
+    __ensure_component(st7789v2_t, config->display_impl, display_impl_allocd);
+
+    try_fail(__init_spi(self, &config->bus_config));
+
+    if_not_try(st7789v2_spi_init((st7789v2_t *)config->display_impl, config->display,
+        config->bus_config.spi.spi_slave, dc, rst, blk,
+        &DISPLAY_CONFIG(
+            .rotation = config->rotation, 
+            .resolution = &config->resolution,
+            .color_mode = config->color_mode
+        ))) {
+        __revert_component(config->display, display_allocd);
+        __revert_component(config->display_impl, display_impl_allocd);
+        return error(_os_code, "Failed to initialize ST7789V2 spi display");
+    }
+
+    if (config->display->set_backlight != NULL) {
+        config->display->set_backlight(config->display, 1.0);
+    }
+
+    return arraylist_add(&self->displays, config->display);
+}
+
+#if HAL_CAPS(PIO)
+// TODO: fix pio display options
+static void display_mgr_add_st7789v2_pio(display_mgr_t *self, io_pin_t *dc, io_pin_t *rst, io_pin_t *cs, io_pin_t *blk, display_mgr_config_t *config) {
+    io_pin_t *dc = board_get_pin(sys.board, DISPLAY_PIN_DC(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *rst = board_get_pin(sys.board, DISPLAY_PIN_RST(disp_num), PIN_NUM_SCHEME_GPIO);
+    io_pin_t *blk = NULL; // board_get_pin(sys.board, DISPLAY_PIN_BLK(disp_num), PIN_NUM_SCHEME_GPIO);
+
+    if (__test_pio) {
+        io_pin_t *cs = board_get_pin(sys.board, DISPLAY_PIN_CS(disp_num), PIN_NUM_SCHEME_GPIO);
+
+        __init_pio(disp_num);
+        display_config_t config = DISPLAY_CONFIG();
+        config.rotation = DISPLAY_ROTATION_90;
+        config.resolution = &(size2_t){.width = 170, .height = 320};
+        config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
+        config.bus_params.custom_interface = custom_display_interface;
+        config.bus_params.pins = (io_pin_t*[DBUS_PINS_SPI4_COUNT]){0};
+        config.bus_params.pins[DBUS_PINS_SPI4_DC] = dc;
+        config.bus_params.pins[DBUS_PINS_SPI4_RST] = rst;
+        config.bus_params.pins[DBUS_PINS_SPI4_CS] = cs;
+        st7789v2 = st7789v2_create(&display_test_mod.display, dc, rst, blk, &config);
+    } 
+    else 
+    {
+        __init_spi(disp_num);
+        st7789v2_spi_init(&st7789v2, &display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
+            &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
+    }
+    
+    // display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
+}
+#endif
+#endif
+
+
+code_t display_mgr_init(display_mgr_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+    
+    self->default_display = NULL;
+
+    arraylist_config_t config = {
+        .item_type.datatype = DATATYPE_PTR,
+        .item_type.size_hint = sizeof(display_t *),
+        .init_capacity = 4
+    };
+    try_fail(arraylist_init(&self->displays, &config));
+
+    return CODE_SUCCESS;
+}
+
+code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t *config) {
+    validatec(self != NULL && config != NULL, CODE_NULL_REF);
+
+    switch (config->driver_type) {
+#if OS_CAPS(IC_DISPLAYS_SSD1306)
+        case DISPLAY_DRIVER_SSD1306:
+            // Add SSD1306 display
+            if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_I2C) {
+                return display_mgr_add_ssd1306_i2c(self, config);
+            } else {
+                return error(CODE_INVALID_PARAM, "Unsupported bus type %d for SSD1306 display", config->bus_config.bus_type);
+            }
+#endif
+#if OS_CAPS(IC_DISPLAYS_SSD1309)
+        case DISPLAY_DRIVER_SSD1309:
+            if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
+                return display_mgr_add_ssd1309_spi(self, config);
+            } else {
+                return error(CODE_INVALID_PARAM, "Unsupported bus type %d for SSD1309 display", config->bus_config.bus_type);
+            }
+#endif
+#if OS_CAPS(IC_DISPLAYS_SSD1351)
+        case DISPLAY_DRIVER_SSD1351:
+            // Add SSD1351 display
+            if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
+                return display_mgr_add_ssd1351_spi(self, config);
+            } else {
+                return error(CODE_UNIMPLEMENTED, "SSD1351 display support not yet implemented");
+            }
+#endif
+#if OS_CAPS(IC_DISPLAYS_ST7735)
+        case DISPLAY_DRIVER_ST7735:
+            if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
+                return display_mgr_add_st7735_spi(self, config);
+            } else {
+                return error(CODE_INVALID_PARAM, "Unsupported bus type %d for ST7735 display", config->bus_config.bus_type);
+            }
+#endif
+#if OS_CAPS(IC_DISPLAYS_ST7789v2)
+        case DISPLAY_DRIVER_ST7789v2:
+            if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
+                return display_mgr_add_st7789v2_spi(self, config);
+#if HAL_CAPS(PIO)
+            } else if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_PIO) {
+                return display_mgr_add_st7789v2_pio(self, config);
+#endif
+            } else {
+                return error(CODE_INVALID_PARAM, "Unsupported bus type %d for ST7789v2 display", config->bus_config.bus_type);
+            }
+#endif
+        default:
+            return error(CODE_INVALID_TYPE, "Unsupported display driver type: %d", config->driver_type);
+    }
+
+    return CODE_SUCCESS;
+}
+
+code_t display_mgr_get_display(display_mgr_t *self, sindex_t index, display_t **out_display) {
+    if (abs(index) > self->displays.count - 1) {
+        return error(CODE_OUT_OF_BOUNDS, "Display index %d out of bounds (count=%d)", index, self->displays.count);
+    }
+    if (index < 0) {
+        index = self->displays.count + index;
+    }
+
+    *out_display = arraylist_get(&self->displays, index);
+
+    if (*out_display == NULL) {
+        return error(CODE_NULL_REF, "Display not found at index %d", index);
+    }
+
+    return CODE_SUCCESS;
+}
+
+sindex_t display_mgr_get_display_index(display_mgr_t *self, display_t *display) {
+    if (self == NULL || display == NULL) {
+        return INDEX_INVALID;
+    }
+
+    for (sindex_t i = 0; i < self->displays.count; i++) {
+        if (arraylist_get(&self->displays, i) == display) {
+            return i;
+        }
+    }
+
+    return INDEX_NOT_FOUND;
+}
+
+display_t *display_mgr_get_default(display_mgr_t *self) {
+    if (self == NULL) {
+        error(CODE_NULL_REF, "Display manager is NULL");
+        return NULL;
+    }
+
+    if (self->default_display != NULL) {
+        return self->default_display;
+    } else if (self->displays.count > 0) {
+        return arraylist_get(&self->displays, 0);
+    } else {
+        error(CODE_NULL_REF, "No displays available");
+        return NULL;
+    }
+}
+
+code_t display_mgr_set_default(display_mgr_t *self, display_t *display) {
+    validatec(self != NULL && display != NULL, CODE_NULL_REF);
+    
+    sindex_t ix = display_mgr_get_display_index(self, display);
+    if (ix == INDEX_INVALID) {
+        return error(CODE_INVALID_PARAM, "Display not found");
+    }
+    self->default_display = display;
+    return CODE_SUCCESS;
+}

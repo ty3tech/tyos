@@ -7,9 +7,11 @@
 #include "t3/sys/os.h"
 #include "t3/sys/modules.h"
 #include "t3/sys/messages.h"
+#include "t3/ic/displays/display_mgr.h"
 
 typedef struct {
     module_t base;
+    display_mgr_t display_mgr;
 } lvglex_module_t;
 
 

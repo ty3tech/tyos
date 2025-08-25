@@ -22,7 +22,7 @@ color_t MONO_THRESHOLD = 1;
 len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 
     pt1_t px_start, pt1_t *px_offset, uint8_t *px_buf) {
     color_t color_converted = 0;
-    if (color_mode == COLOR_MODE_UNDEFINED) {
+    if (color_mode == COLOR_MODE_DEFAULT) {
         return 0; // no color mode defined
     }
     if_not_try(color_convert_to(color, color_mode, &color_converted)) {
@@ -114,7 +114,7 @@ len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px,
 
 len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt, len_t *out_bits_per_px, uint8_t *buf) {
     color_t color_converted = 0;
-    if (color_mode == COLOR_MODE_UNDEFINED) {
+    if (color_mode == COLOR_MODE_DEFAULT) {
         return 0; // no color mode defined
     }
     if_not_try(color_convert_to(color, color_mode, &color_converted)) {
@@ -193,6 +193,16 @@ bitdepth_t color_mode_bitdepth(color_mode_t color_mode) {
             error(CODE_INVALID_OPTION, "invalid or unimplemented color_mode: %u", color_mode);
             return 0;
     }
+}
+
+slen_t bitdepth_bytes_per_px(bitdepth_t bd) {
+    divmodu32_result_t dm = divmodu32(bd, 8);
+    return dm.quotient + (dm.remainder > 0 ? 1 : 0);
+}
+
+slen_t color_mode_bytes_per_px(color_mode_t color_mode) {
+    bitdepth_t bd = color_mode_bitdepth(color_mode);
+    return bitdepth_bytes_per_px(bd);
 }
 
 datatype_t bitdepth_to_datatype(bitdepth_t bd) {

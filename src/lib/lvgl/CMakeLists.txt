@@ -11,6 +11,7 @@ add_subdirectory(lvgl)
 
 set(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL "Build demos")
 set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "Build examples")
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries")
 
 # file(GLOB_RECURSE SOURCES 
 #                         ${CMAKE_CURRENT_LIST_DIR}/lv_conf.h

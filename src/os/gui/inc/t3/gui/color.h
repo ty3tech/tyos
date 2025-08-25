@@ -231,7 +231,7 @@ typedef enum {
 } bitdepth_t;
 
 typedef enum {
-    COLOR_MODE_UNDEFINED,
+    COLOR_MODE_DEFAULT,
     COLOR_MODE_MONO, // 1-bit
     COLOR_MODE_BGR111, // 3-bit grayscale
     COLOR_MODE_RGB111, // 3-bit grayscale
@@ -445,10 +445,12 @@ len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt
 len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 
     pt1_t px_start, pt1_t *px_offset, uint8_t *px_buf);
 bitdepth_t color_mode_bitdepth(color_mode_t color_mode);
+slen_t color_mode_bytes_per_px(color_mode_t color_mode);
 void color_set_mono_threshold(color_t threshold);
 datatype_t bitdepth_to_datatype(bitdepth_t bd);
 color_t color_bitdepth_convert(color_t *self, bitdepth_t target_bitdepth);
 void nullable_color_set(nullable_color_t *self, color_t value);
+slen_t bitdepth_bytes_per_px(bitdepth_t bd);
 
 code_t color_get_channels(color_t *self, color_mode_t color_mode, color_channels_t *out_channels);
 code_t color_channels_convert(color_channels_t *channels, color_mode_t color_mode, color_t *out_color);

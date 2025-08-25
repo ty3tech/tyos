@@ -258,9 +258,9 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
 
     // TODO: set tl instead of using self->win.xstart/ystart?
     color_mode_t color_mode = params->color_mode;
-    if (color_mode == COLOR_MODE_UNDEFINED) {
+    if (color_mode == COLOR_MODE_DEFAULT) {
         color_mode = driver->default_color_mode;
-        if (color_mode == COLOR_MODE_UNDEFINED) {
+        if (color_mode == COLOR_MODE_DEFAULT) {
             if (self->driver->supported_color_modes.len > 0) {
                 color_mode = driver->supported_color_modes.modes[0];
             } else {

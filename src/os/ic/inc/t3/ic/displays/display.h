@@ -93,7 +93,7 @@ typedef struct {
     .display_impl = NULL, \
     .rotation = DISPLAY_ROTATION_0, \
     .resolution = NULL, \
-    .color_mode = COLOR_MODE_UNDEFINED, \
+    .color_mode = COLOR_MODE_DEFAULT, \
     .set_rotation = NULL, \
     .set_backlight = NULL, \
     .init_frame_buf = NULL, \
@@ -126,8 +126,6 @@ code_t display_init_spi4(display_t *self, display_driver_t *driver,
 #endif
 
 code_t display_init(display_t *self, display_driver_t *driver, display_config_t *params);
-
-drawing_surface_t *display_create_buf(display_t *self);
 code_t display_set_color_mode(color_mode_t color_mode);
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
 code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha);

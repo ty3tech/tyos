@@ -2,8 +2,65 @@
 
 
 
+// BACKLIGHT
+#define DISPLAY0_PIN_BLK 15
+// RESET
+#define DISPLAY0_PIN_RST 14
+// SPI
+#define DISPLAY0_SPI_INST 1
+#define DISPLAY0_PIN_CS 13
+#define DISPLAY0_PIN_SCK 10
+#define DISPLAY0_PIN_MOSI 11
+#define DISPLAY0_PIN_DC 12
+// I2C
+#define DISPLAY0_I2C_INST 0
+#define DISPLAY0_PIN_SDA 4
+#define DISPLAY0_PIN_SCL 5
+
+
+// BACKLIGHT
+#define DISPLAY1_PIN_BLK 15
+// RESET
+#define DISPLAY1_PIN_RST 9
+// SPI
+#define DISPLAY1_SPI_INST 0
+#define DISPLAY1_PIN_CS 13
+#define DISPLAY1_PIN_SCK 14
+#define DISPLAY1_PIN_MOSI 15
+#define DISPLAY1_PIN_DC 22
+// I2C
+#define DISPLAY1_I2C_INST 1
+#define DISPLAY1_PIN_SDA 2
+#define DISPLAY1_PIN_SCL 3
+
+
+static spi_slave_t __spi_slave;
+static spi_device_t __spi_dev;
+
 code_t lvglex_init() {
-    // TODO: initialize any components, allocate any memory etc. that the module will need to run
+    try_fail(display_mgr_init(&lvglex_mod.display_mgr));
+
+    display_mgr_display_config_t config = {
+        .driver_type = DISPLAY_DRIVER_ST7789v2,
+        .rotation = DISPLAY_ROTATION_90,
+        .resolution = {.width = 320, .height = 170},
+        .bus_config = {
+            .bus_type = DISPLAY_MGR_BUS_TYPE_SPI,
+            .spi = {
+                .spi_dev = &__spi_dev,
+                .spi_slave = &__spi_slave,
+                .sck = DISPLAY0_PIN_SCK,
+                .mosi = DISPLAY0_PIN_MOSI,
+                .cs = DISPLAY0_PIN_CS,
+                .dc = DISPLAY0_PIN_DC,
+                .rst = DISPLAY0_PIN_RST,
+                .blk = DISPLAY0_PIN_BLK
+            }
+        }
+    };
+    
+    try_fail(display_mgr_add_display(&lvglex_mod.display_mgr, &config));
+    
     return CODE_SUCCESS;
 }
 

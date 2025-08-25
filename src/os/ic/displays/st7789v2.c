@@ -196,7 +196,7 @@ static code_t __st7789v2_set_color_mode(display_t *display, color_mode_t color_m
         return CODE_SUCCESS;
     }
     
-    validate(display->surface.color_mode != COLOR_MODE_UNDEFINED);
+    validate(display->surface.color_mode != COLOR_MODE_DEFAULT);
     validate(display->impl != NULL);
     
     st7789v2_t *self = display->impl;
