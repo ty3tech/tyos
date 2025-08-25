@@ -7,6 +7,7 @@ t3_add_os_reqs(
     CORE_PERF
     CORE_LOG
     CORE_CLI
+    CORE_NULLABLE
 
     IO_BOARD
     IO_SPI
@@ -26,7 +27,6 @@ t3_add_os_reqs(
     GUI_INPUT
     GUI_FONTS
     GUI_THEME
-    GUI_ELEMENTS
     GUI_ASCII_FONTS
     GUI_GFX_FONTS
     GUI_MCU_FONTS

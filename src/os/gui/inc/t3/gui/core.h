@@ -29,9 +29,18 @@ typedef enum {
 
 typedef enum {
     GUI_IMPL_NONE,
+#if OS_CAPS(GUI_TYUI)
     GUI_IMPL_TYUI,
+#endif
+#if OS_CAPS(GUI_NUKLEAR)
     GUI_IMPL_NUKLEAR,
+#endif
+#if OS_CAPS(GUI_ELEMENTS)
     GUI_IMPL_ELEMENTS,
+#endif
+#if OS_CAPS(GUI_LVGL)
+    GUI_IMPL_LVGL,
+#endif
     GUI_IMPL_CUSTOM,
 } gui_impl_t;
 

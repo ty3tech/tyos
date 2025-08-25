@@ -185,7 +185,9 @@ static code_t __ctrl_init(ctrl_t *self, ctrl_type_t ctrl_type, void *impl, ctrl_
     
     self->impl = impl;
     self->id = idgen_next(&__ctrl_idgen);
+#if OS_CAPS(CORE_PROPS)
     self->prop = config->prop;
+#endif
     self->use_value_cache = config->use_value_cache;
     self->use_irq = config->use_irq;
     self->ctrl_type = ctrl_type;
@@ -451,9 +453,11 @@ void __btn_update(ctrl_t *ctrl) {
 
     self->was_held = self->is_held;
 
+#if OS_CAPS(CORE_PROPS)
     if (ctrl->prop != NULL) {
         prop_set_bool(ctrl->prop, __btn_get_pressed(self));
     }
+#endif
 }
 
 // TODO: controls should either use IRQ for updates, or update polling, but not both
@@ -510,9 +514,12 @@ code_t btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
     self->was_pressed = false;
     self->was_released = false;
     
+#if OS_CAPS(CORE_EVENTS)
     event_init(&self->on_pressed);
     event_init(&self->on_released);
+#endif
 
+#if OS_CAPS(CORE_PROPS)
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_BOOL) {
             ctrl_warn("btn_ctrl prop datatype is not BOOL, setting to BOOL");
@@ -521,6 +528,7 @@ code_t btn_init(btn_ctrl_t *self, io_pin_t *pin, btn_ctrl_config_t *config) {
         bool value = __btn_get_pressed(self);
         prop_set_value(self->base.prop, &value, sizeof(value));
     }
+#endif
     
     if (self->base.use_irq) {
         __ctrl_reg_irq(&self->base, pin->pin_num, __btn_press_irq_handler, IRQ_EVENT_TYPE_EDGE_RISE | IRQ_EVENT_TYPE_EDGE_FALL);
@@ -564,9 +572,12 @@ static void __pot_update(ctrl_t *ctrl) {
         event_emit(&self->on_change, self, &args);
     }
 #endif
+
+#if OS_CAPS(CORE_PROPS)
     if (ctrl->prop != NULL) {
         prop_set_float(ctrl->prop, value);
     }
+#endif
 }
 
 code_t pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config) {
@@ -609,6 +620,7 @@ code_t pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config)
         self->snap_range.y = POT_CTRL_SNAP_RANGE_DEFAULT;
     }
 
+#if OS_CAPS(CORE_PROPS)
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_FLOAT32) {
             ctrl_warn("pot_ctrl prop datatype is not FLOAT32, setting to FLOAT32");
@@ -616,7 +628,8 @@ code_t pot_init(pot_ctrl_t *self, input_adc_t *input, pot_ctrl_config_t *config)
         }
         __pot_update(&self->base);
     }
-    
+#endif
+
     return CODE_SUCCESS;
 }
 
@@ -651,6 +664,7 @@ code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, 
     self->get_value.owner = self;
     self->get_value.invoke = &pot2_get_value;
 
+#if OS_CAPS(CORE_PROPS)
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_ARRAY) {
             ctrl_warn("pot2_ctrl prop datatype is not VECTOR2, setting to VECTOR2");
@@ -658,6 +672,7 @@ code_t pot2_init(pot2_ctrl_t *self, input_adc_t *input_f, input_adc_t *input_r, 
         }
         __pot_update(&self->base);
     }
+#endif
 
     return CODE_SUCCESS;
 }
@@ -748,12 +763,14 @@ code_t sw2_init(sw2_ctrl_t *self, io_pin_t *input, sw2_ctrl_config_t *config) {
         io_pin_config_in(input, IO_PIN_FUNC_GPIO, IO_PULL_NONE, active_high);
     }
 
+#if OS_CAPS(CORE_PROPS)
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_BOOL) {
             ctrl_warn("rot_ctrl prop datatype is not BOOL, setting to BOOL");
             self->base.prop->datatype = DATATYPE_BOOL;
         }
     }
+#endif
 
     if (self->base.use_irq) {
         try_fail(__ctrl_reg_irq(&self->base, input->pin_num, __sw2_changed_irq_handler, IRQ_EVENT_TYPE_EDGE_FALL | IRQ_EVENT_TYPE_EDGE_RISE));
@@ -774,10 +791,16 @@ void __rot_update_value(rot_ctrl_t *self, ticks_t now) {
 
         self->dir = a_active == b_active ? -1 : 1;
         self->last_change = now;
+
+#if OS_CAPS(CORE_PROPS)
         if (self->base.prop != NULL) {
             prop_set_int8(self->base.prop, self->dir);
         }
+#endif
+
+#if OS_CAPS(CORE_EVENTS)
         event_emit(&self->on_rotate, self, NULL);
+#endif
     }
 }
 
@@ -814,13 +837,6 @@ code_t rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ct
 
     try_fail(__ctrl_init(&self->base, CTRL_TYPE_ROT, self, __rot_update, &config->base));
 
-    if (self->base.prop != NULL) {
-        if (self->base.prop->datatype != DATATYPE_INT8) {
-            ctrl_warn("rot_ctrl prop datatype is not INT8, setting to INT8");
-            self->base.prop->datatype = DATATYPE_INT8;
-        }
-    }
-    
     self->last_change = 0;
     self->a = a;
     self->b = b;
@@ -830,6 +846,7 @@ code_t rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ct
     io_pin_config_in(self->b, IO_PIN_FUNC_GPIO, IO_PULL_UP, false);
     // self->dir = self->a->value.get(self->a);
 
+#if OS_CAPS(CORE_PROPS)
     if (self->base.prop != NULL) {
         if (self->base.prop->datatype != DATATYPE_INT8) {
             ctrl_warn("rot_ctrl prop datatype is not INT8, setting to INT8");
@@ -837,6 +854,7 @@ code_t rot_init(rot_ctrl_t *self, io_pin_t *a, io_pin_t *b, io_pin_t *sw, rot_ct
             prop_set_int8(self->base.prop, 0);
         }
     }
+#endif
 
     btn_init(&self->sw, sw, &config->sw_config);
     event_init(&self->on_rotate);
@@ -892,9 +910,12 @@ static void __joy2_update(ctrl_t *ctrl) {
     joy2_ctrl_t *self = ctrl->impl;
     
     vector2_t value = joy2_get_value(self);
+
+#if OS_CAPS(CORE_PROPS)
     if (ctrl->prop != NULL) {
         prop_set_value(ctrl->prop, &value, sizeof(value));
     }
+#endif
 }
 
 code_t joy2_init(joy2_ctrl_t *self, input_adc_t *x, input_adc_t *y, joy2_config_t *config) {

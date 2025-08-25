@@ -449,7 +449,9 @@ slen_t color_mode_bytes_per_px(color_mode_t color_mode);
 void color_set_mono_threshold(color_t threshold);
 datatype_t bitdepth_to_datatype(bitdepth_t bd);
 color_t color_bitdepth_convert(color_t *self, bitdepth_t target_bitdepth);
+#if OS_CAPS(CORE_NULLABLE)
 void nullable_color_set(nullable_color_t *self, color_t value);
+#endif
 slen_t bitdepth_bytes_per_px(bitdepth_t bd);
 
 code_t color_get_channels(color_t *self, color_mode_t color_mode, color_channels_t *out_channels);

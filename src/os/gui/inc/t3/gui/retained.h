@@ -28,7 +28,7 @@ typedef struct __gui_scene_retained {
 } gui_scene_retained_t;
 
 
-code_t gui_interface_retained_init(gui_interface_retained_t *self);
+code_t gui_interface_retained_init(gui_interface_retained_t *self, gui_impl_t impl_type);
 
 code_t gui_scene_retained_init(gui_scene_retained_t *self, gui_interface_retained_t *iface, 
     char *name, gui_scene_config_t *config);

@@ -64,6 +64,8 @@ code_t lvgl_init(lvgl_interface_t *interface, canvas_t *canvas, ibuf_t *draw_buf
 
     lv_display_set_flush_cb(lv_display, __lv_display_flush_cb);
 
+    gui_interface_retained_init(&interface->base, GUI_IMPL_LVGL);
+
     return CODE_SUCCESS;
 }
 

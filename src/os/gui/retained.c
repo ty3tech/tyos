@@ -5,10 +5,10 @@
 #if OS_CAPS(GUI_CORE)
 #if CFG(GUI_MODE) == GUI_MODE_RETAINED
 
-code_t gui_interface_retained_init(gui_interface_retained_t *self) {
+code_t gui_interface_retained_init(gui_interface_retained_t *self, gui_impl_t impl_type) {
     self->base.impl = self;
     self->base.mode = GUI_MODE_RETAINED;
-    self->base.impl_type = GUI_IMPL_ELEMENTS;
+    self->base.impl_type = impl_type;
     return CODE_SUCCESS;
 }
 
