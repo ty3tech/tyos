@@ -16,7 +16,8 @@
 // https://www.scs.stanford.edu/~dm/blog/va-opt.html
 
 #define PARENS ()
-#define EXPAND(...) EXPAND4(EXPAND4(EXPAND4(EXPAND4(__VA_ARGS__))))
+#define EXPAND(...) EXPAND5(EXPAND5(EXPAND5(EXPAND5(__VA_ARGS__))))
+#define EXPAND5(...) EXPAND4(EXPAND4(EXPAND4(EXPAND4(__VA_ARGS__))))
 #define EXPAND4(...) EXPAND3(EXPAND3(EXPAND3(EXPAND3(__VA_ARGS__))))
 #define EXPAND3(...) EXPAND2(EXPAND2(EXPAND2(EXPAND2(__VA_ARGS__))))
 #define EXPAND2(...) EXPAND1(EXPAND1(EXPAND1(EXPAND1(__VA_ARGS__))))
@@ -24,8 +25,8 @@
 
 #define CALL_MACRO_FOR_EACH(macro, ...)                                    \
     __VA_OPT__(EXPAND(FOR_EACH_HELPER(macro, __VA_ARGS__)))
-#define FOR_EACH_HELPER(macro, a1, ...)                         \
-    macro(a1)                                                     \
+#define FOR_EACH_HELPER(macro, a1, ...)                                    \
+    macro(a1)                                                             \
     __VA_OPT__(FOR_EACH_AGAIN PARENS (macro, __VA_ARGS__))
 #define FOR_EACH_AGAIN() FOR_EACH_HELPER
 
@@ -182,7 +183,7 @@ extern int _native_code;
 #define __try_fail_seq_member(_expr) if_not_try(_expr) { return _os_code; }
 #define try_fail_seq(...) do { CALL_MACRO_FOR_EACH(__try_fail_seq_member, ##__VA_ARGS__) } while(0)
 
-#define __try_seq_member(_expr) try(_expr) { break; }
+#define __try_seq_member(_expr) try(_expr);
 #define try_seq(...) do { CALL_MACRO_FOR_EACH(__try_seq_member, ##__VA_ARGS__) } while(0)
 
 #define __if_try_seq_member(_expr) if_not_try(_expr) { break; }
@@ -191,6 +192,8 @@ extern int _native_code;
 #define __if_not_try_seq_member(_expr) if_not_try(_expr) { break; }
 #define if_not_try_seq(...) do { CALL_MACRO_FOR_EACH(__if_not_try_seq_member, ##__VA_ARGS__) } while(0); if (_os_code < CODE_SUCCESS)
 
+#define __try_partial_seq_member(_expr) if_try(_expr) { if (_os_code < CODE_SUCCESS) { _os_code = CODE_PARTIAL_SUCCESS; } } else { if (_os_code == CODE_SUCCESS) { _os_code = CODE_PARTIAL_SUCCESS; } }
+#define try_partial_seq(...) do { _os_code = CODE_SUCCESS; CALL_MACRO_FOR_EACH(__try_partial_seq_member, ##__VA_ARGS__) } while(0)
 
 
 extern bool datatype_is_null(datatype_t datatype);
@@ -240,6 +243,7 @@ extern void warn(char *msg, ...);
 extern code_t error(code_t code, char *msg, ...);
 extern code_t fatal(code_t code, char *msg, ...);
 
+#define LEN(_array) (sizeof(_array) / sizeof(*_array))
 extern len_t len(void *parray, size_t item_size);
 
 // TODO: should these be turned off in release?

@@ -32,13 +32,20 @@ code_t *retval;
 thread_t *main_thread;
 #endif
 jmp_t ex_main;
+
+#if OS_CAPS(CORE_EVENTS)
 static queue_t __event_queue;
 static pool_t __event_pool;
+static event_coordinator_t __event_coord;
+static code_t __os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback);
+static void __process_queued_events();
+#endif
+
 #if OS_CAPS(SYS_SCHEDULER)
 static sys_scheduler_t __schedulers[OS_SCHEDULER_COUNT];
 #endif
 
-static void __process_queued_events();
+
 static int __proc_priority_compare(datatype_comparison_t *comparison);
 
 void os_switch_context(inst_num_t core_num) {
@@ -96,7 +103,8 @@ static void __os_begin_frame() {
 #endif
 
     os_exec_timed_funcs(sys.clk.frame);
-    __process_queued_events();
+    __event_coord.process_queued_events();
+    // __process_queued_events();
 
     PROF_END();
 }
@@ -424,12 +432,16 @@ code_t os_run() {
     stopwatch_init(&sys.clk, TIME_PREC_S, true);
     sys.clk.owner = &sys;
     
+#if OS_CAPS(CORE_EVENTS)
     queue_config_t queue_args = QUEUE_CONFIG();
     debug_name_set(&queue_args, "os_event_queue");
     queue_args.init_capacity = 16;
     // log_config_t queue_log_config = LOG_CONFIG();
     // queue_args.log_config = &queue_log_config;
     event_queue_init(&__event_queue, &queue_args);
+
+    try(event_coordinator_init(&__event_coord, __os_enqueue_event, __process_queued_events));
+#endif
     
     pool_config_t pool_args = TYPED_POOL_CONFIG(queued_event_t);
     // pool_args.item_type = (container_item_type_t){DATATYPE_OBJECT, sizeof(queued_event_t)};
@@ -439,7 +451,7 @@ code_t os_run() {
     pool_args.item_init.prealloc = true;
     pool_args.preserve_returned_values = true;
     // pool_args.log_config = &queue_log_config;
-    event_pool_init(&__event_pool, &pool_args);
+    try(event_pool_init(&__event_pool, &pool_args));
 
 #if CFG(SYSCOMM_ENABLED)
     syscomm_init(&sys.comm);
@@ -485,7 +497,7 @@ code_t os_shutdown() {
 
 /********* QUEUED EVENTS *********/
 // TODO: move these somewhere else?
-code_t os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback) {
+static code_t __os_enqueue_event(event_args_t *eargs, event_handler_t dispose_callback) {
     validate(eargs->event != NULL);
 
     queued_event_t *qe = event_pool_take(&__event_pool);
@@ -547,6 +559,8 @@ static void __process_queued_events() {
         }
     } while (i < max && qe != NULL);
 }
+
+
 
 static void __run_startup_tasks() {
     if (__startup_tasks != NULL) {

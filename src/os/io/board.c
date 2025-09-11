@@ -468,6 +468,14 @@ input_adc_t *board_claim_adc(board_t *self, inst_num_t inst_num) {
 #endif
 
 #if OS_CAPS(IO_DMA)
+dma_channel_t *board_get_dma_ch(board_t *self, inst_num_t inst_num) {
+    if (inst_num >= BOARD_DMA_CH_COUNT) {
+        error(CODE_INVALID_PARAM, "invalid dma channel number: %i", inst_num);
+        return NULL;
+    }
+    return &self->dma.channels[inst_num];
+}
+
 __attribute__((weak)) code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out) {
     if (hw_claims_try(&self->dma.claims, inst_num, true)) {
         *dma_out = &self->dma.channels[inst_num];
@@ -519,9 +527,21 @@ irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
     return &self->irq[inst_num];
 }
 
+// TODO: irq claims to prevent conflicts
 irq_t *board_get_irq_type(board_t *self, irq_type_t type, inst_num_t sub_inst_num) {
     inst_num_t irq_inst = hal_irq_get_type_inst(type, sub_inst_num);
-    return board_get_irq(self, irq_inst);
+    irq_t *irq = board_get_irq(self, irq_inst);
+
+    if (irq != NULL) {
+        if (irq->type != type) {
+            warn("irq type mismatch: expected %i, got %i", type, irq->type);
+        }
+        irq->sub_inst_num = sub_inst_num;
+    } else {
+        error(CODE_NOT_FOUND, "irq not found for type: %i, sub_inst: %i", type, sub_inst_num);
+    }
+
+    return irq;
 }
 
 irq_t *board_get_gpio_irq(board_t *self, pin_number_t pin_num) {

@@ -7,7 +7,7 @@
 #include "t3/containers/arraylist.h"
 
 
-
+#if OS_CAPS(IC_DISPLAY_MGR)
 
 // BACKLIGHT
 #define DISPLAY0_PIN_BLK 15
@@ -141,7 +141,7 @@ typedef struct {
 
 typedef struct {
     display_driver_type_t driver_type;
-    display_rotation_t rotation;
+    drawing_surface_rotation_t rotation;
     size2_t resolution;
     color_mode_t color_mode;
     display_mgr_bus_config_t bus_config;
@@ -150,7 +150,7 @@ typedef struct {
 } display_mgr_display_config_t;
 #define DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT \
     .driver_type = DISPLAY_DRIVER_NONE, \
-    .rotation = DISPLAY_ROTATION_0, \
+    .rotation = DRAWING_SURFACE_ROTATION_0, \
     .resolution = {0}, \
     .color_mode = COLOR_MODE_DEFAULT, \
     .bus_config = DISPLAY_MGR_BUS_CONFIG(), \
@@ -158,9 +158,15 @@ typedef struct {
     .display_impl = NULL
 #define DISPLAY_MGR_DISPLAY_CONFIG(...) CONFIG(display_mgr_display_config_t, DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
+typedef struct {
+    display_t *display;
+    impl_t *display_impl;
+    frame_buf_t *frame_buf;
+} managed_display_t;
 
 typedef struct {
     arraylist_t displays;
+
     display_t *default_display;
 } display_mgr_t;
 
@@ -186,4 +192,6 @@ code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_confi
 #endif
 #if OS_CAPS(IC_DISPLAYS_ST7789v2)
 code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_config_t *config);
+#endif
+
 #endif

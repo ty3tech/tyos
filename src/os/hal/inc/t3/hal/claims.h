@@ -16,7 +16,10 @@ typedef enum {
     HW_CLAIMS_MASK_SIZE_64 = 8,
     HW_CLAIMS_MASK_SIZE_128 = 16,
     HW_CLAIMS_MASK_SIZE_256 = 32,
+    HW_CLAIMS_MASK_SIZE_MAX = HW_CLAIMS_MASK_SIZE_256,
 } hw_claims_mask_size_t;
+
+#define HW_CLAIMS_MAX_LEN (HW_CLAIMS_MASK_SIZE_MAX * BITS_PER_BYTE)
 
 // TODO: void *claimants;
 typedef struct {

@@ -3,6 +3,9 @@
 #pragma once
 
 
+#define SPEED_OF_SOUND_M_S 343.0f
+#define SPEED_OF_SOUND_CM_S 34300.0f
+
 
 typedef enum {
     SI_FACTOR_PETA = 15,
@@ -41,6 +44,31 @@ typedef enum {
     SI_UNIT_RADIAN,
 } si_unit_t;
 
+typedef struct {
+    double value;
+    si_unit_t unit;
+    si_factor_t factor;
+} si_value_t;
+#define SI_VALUE(_value, _unit, _factor) ((si_value_t){ .value = _value, .unit = _unit, .factor = _factor })
+
+typedef struct {
+    float value;
+    si_unit_t unit;
+    si_factor_t factor;
+} si_valuef_t;
+#define SI_VALUEF(_value, _unit, _factor) ((si_valuef_t){ .value = _value, .unit = _unit, .factor = _factor })
+
+typedef struct {
+    si_value_t distance;
+    si_value_t time;
+} si_speed_t;
+#define SI_SPEED(_dist_val, _dist_factor, _speed_val, _speed_factor) ((si_speed_t){ .distance = SI_VALUE(_dist_val, SI_UNIT_METRE, _dist_factor), .time = SI_VALUE(_speed_val, SI_UNIT_SECOND, _speed_factor) })
+
 
 double convert_si(double value, si_factor_t from, si_factor_t to);
 float convertf_si(float value, si_factor_t from, si_factor_t to);
+
+si_value_t si_value_convert(si_value_t *from, si_factor_t to);
+
+si_speed_t speed_of_sound(si_factor_t dist_factor, si_factor_t time_factor);
+si_value_t distance_of_sound(si_value_t *time, si_factor_t dist_factor);

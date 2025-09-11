@@ -10,18 +10,20 @@
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
 
+#define FRAME_BUF_MAX_BUFFERS 2
 
 typedef struct __frame_buf {
     bin_writer_t writer;
     bin_reader_t reader;
-    bytes_t *buffers[2];
-    bytes_t *active_buffer;
+    ibuf_t *buffers[FRAME_BUF_MAX_BUFFERS];
+    ibuf_t *write_buffer;
+    ibuf_t *read_buffer;
     drawing_surface_t surface;
     struct __display *display;
     int16_t bytes_per_px;
     display_dim_t width;
     display_dim_t height;
-    display_rotation_t rotation;
+    drawing_surface_rotation_t rotation;
     bool is_locked[2];
     bool is_write_pending;
 #if OS_CAPS(CORE_EVENTS)
@@ -38,9 +40,9 @@ typedef struct __frame_buf {
 } frame_buf_t;
 
 typedef struct __frame_buf_config {
-    bytes_t *buffers[2];
+    ibuf_t *buffers[2];
     bool double_buffer;
-    display_rotation_t rotation;
+    drawing_surface_rotation_t rotation;
     struct __display *display;
 #if OS_CAPS(IO_DMA)
     bool use_dma;
@@ -54,7 +56,7 @@ typedef struct __frame_buf_config {
 #define FRAME_BUF_CONFIG_DEFAULTS \
     .buffers = {NULL, NULL}, \
     .double_buffer = false, \
-    .rotation = DISPLAY_ROTATION_0, \
+    .rotation = DRAWING_SURFACE_ROTATION_0, \
     .display = NULL, \
     .use_dma = true, \
     .dma = NULL, \
@@ -63,7 +65,7 @@ typedef struct __frame_buf_config {
 #define FRAME_BUF_CONFIG_DEFAULTS \
     .buffers = {NULL, NULL}, \
     .double_buffer = false, \
-    .rotation = DISPLAY_ROTATION_0, \
+    .rotation = DRAWING_SURFACE_ROTATION_0, \
     .display = NULL
 #endif
 
@@ -74,8 +76,9 @@ typedef struct __frame_buf_config {
 
 code_t frame_buf_from_display(frame_buf_t *self, struct __display *display, frame_buf_config_t *config);
 code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t height, color_mode_t color_mode, frame_buf_config_t *config);
-void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation);
+void frame_buf_set_rotation(frame_buf_t *self, drawing_surface_rotation_t rotation);
 code_t frame_buf_write_to_display(frame_buf_t *self, struct __display *display);
+code_t frame_buf_set_active_buffers(frame_buf_t *self, void *write_buffer, void *read_buffer);
 bool frame_buf_is_locked(frame_buf_t *self);
 // can be called to manually update the state of the frame buffer if events/irq are not used
 code_t frame_buf_update(frame_buf_t *self);

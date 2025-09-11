@@ -26,87 +26,135 @@
 
 ina219_config_t ina219_default_config(float rshunt_ohms, float max_expected_current_amps) {
     return (ina219_config_t) {
-        .rshunt = rshunt_ohms,
-        .max_expected_current = max_expected_current_amps,
         .brng = INA219_BRNG_32V_FSR,
         .pga = INA219_PGA_DIV8_320MV,
         .badc = INA219_ADC_RES_12BIT,
         .sadc = INA219_ADC_RES_12BIT,
         .mode = INA219_MODE_SHUNT_BUS_CONTINUOUS,
-        .config_reg = INA219_CONFIG_DEFAULT,
+        .config_reg = INA219_CONFIG_REG_DEFAULT,
     };
 }
 
-static code_t __ina219_update_config_reg(ina219_t *self) {
-    return ina219_write_reg(self, INA219_REG_CONFIG, self->config.config_reg);
+bool ina219_config_reg_is_empty(ina219_config_reg_t config_reg) {
+    return has_all_flags(config_reg, INA219_CONFIG_EMPTY_MASK);
 }
 
-void ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t config) {
-    i2c_dev_init(&self->dev, i2c, addr, I2C_MODE_SLAVE, I2C_DEV_FLAG_NONE);
-    self->config = config;
-    ina219_calibrate(self);
+ina219_config_reg_t ina219_config_to_reg(ina219_config_t *config) {
+    ina219_config_reg_t reg = 0;
+    reg |= (config->brng << INA219_CONFIG_BRNG_OFFSET) & INA219_CONFIG_BRNG_MASK;
+    reg |= (config->pga << INA219_CONFIG_PGA_OFFSET) & INA219_CONFIG_PGA_MASK;
+    reg |= (config->badc << INA219_CONFIG_BADC_OFFSET) & INA219_CONFIG_BADC_MASK;
+    reg |= (config->sadc << INA219_CONFIG_SADC_OFFSET) & INA219_CONFIG_SADC_MASK;
+    reg |= (config->mode << INA219_CONFIG_MODE_OFFSET) & INA219_CONFIG_MODE_MASK;
+    return reg;
+}
+
+ina219_config_t ina219_reg_to_config(ina219_config_reg_t reg) {
+    return (ina219_config_t) {
+        .config_reg = reg,
+        .brng = (reg & INA219_CONFIG_BRNG_MASK) >> INA219_CONFIG_BRNG_OFFSET,
+        .pga = (reg & INA219_CONFIG_PGA_MASK) >> INA219_CONFIG_PGA_OFFSET,
+        .badc = (reg & INA219_CONFIG_BADC_MASK) >> INA219_CONFIG_BADC_OFFSET,
+        .sadc = (reg & INA219_CONFIG_SADC_MASK) >> INA219_CONFIG_SADC_OFFSET,
+        .mode = (reg & INA219_CONFIG_MODE_MASK) >> INA219_CONFIG_MODE_OFFSET,
+    };
+}
+
+
+
+static code_t __ina219_update_config_reg(ina219_t *self) {
+    return ina219_write_reg(self, INA219_REG_CONFIG, self->config_reg);
+}
+
+code_t ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t *config) {
+    validatec(self != NULL && i2c != NULL, CODE_NULL_REF);
+    validatecs(i2c->status == I2C_STATUS_ACTIVATED, CODE_INVALID_STATE, "i2c not activated");
+
+    // TODO: addr validation (there is a list of valid addresses in the datasheet)
+    
+    if (config == NULL) {
+        config = &INA219_CONFIG();
+    }
+    
+    try_fail(i2c_dev_init(&self->dev, i2c, addr, I2C_MODE_SLAVE, I2C_DEV_FLAG_NONE));
+    
+    self->rshunt = config->rshunt_ohms;
+    self->max_expected_current = config->max_expected_current_amps;
+
+    if (ina219_config_reg_is_empty(config->config_reg)) {
+        self->config_reg = ina219_config_to_reg(config);
+    } else {
+        self->config_reg = config->config_reg;
+    }
+
+    return ina219_calibrate(self);
 }
 
 code_t ina219_calibrate(ina219_t *self) {
     // TODO: clean this calibration up and document better, it's pretty messy
-    float vbus_max = self->config.brng == INA219_BRNG_16V_FSR ? 16.0 : 32.0;
+    float vbus_max = ina219_brng_get(self) == INA219_BRNG_16V_FSR ? 16.0 : 32.0;
+    ina219_pga_t pga = ina219_pga_get(self);
     float vshunt_max = 
-        self->config.pga == INA219_PGA_DIV1_40MV ? 0.04 : 
-        self->config.pga == INA219_PGA_DIV2_80MV ? 0.08 : 
-        self->config.pga == INA219_PGA_DIV4_160MV ? 0.16 : 0.32; // INA219_PGA_DIV8_320MV
-    float max_possible_current = vshunt_max / self->config.rshunt;
+        pga == INA219_PGA_DIV1_40MV ? 0.04 : 
+        pga == INA219_PGA_DIV2_80MV ? 0.08 : 
+        pga == INA219_PGA_DIV4_160MV ? 0.16 : 0.32; // INA219_PGA_DIV8_320MV
+    float max_possible_current = vshunt_max / self->rshunt;
 
-    if (self->config.max_expected_current > max_possible_current) {
-        self->config.max_expected_current = self->config.max_expected_current;
+    if (self->max_expected_current > max_possible_current) {
+        self->max_expected_current = self->max_expected_current;
     }
 
-    float min_lsb = self->config.max_expected_current / INA219_MAX_BIT_PREC; // 15-bit current LSB
-    float max_lsb = self->config.max_expected_current / INA219_MIN_BIT_PREC; // 12-bit current LSB
+    float min_lsb = self->max_expected_current / INA219_MAX_BIT_PREC; // 15-bit current LSB
+    float max_lsb = self->max_expected_current / INA219_MIN_BIT_PREC; // 12-bit current LSB
 
     debug("current min_lsb: %f, max_lsb: %f", min_lsb, max_lsb);
 
-    self->config.current_lsb = min_lsb;
+    self->current_lsb = min_lsb;
     uint16_t pdec = 0;
-    while (self->config.current_lsb < 1) {
-        self->config.current_lsb *= 10;
+    while (self->current_lsb < 1) {
+        self->current_lsb *= 10;
         pdec++;
     }
-    // float rounded = roundf(self->config.current_lsb);
-    float rounded = self->config.current_lsb + 1;
+    // float rounded = roundf(self->current_lsb);
+    float rounded = self->current_lsb + 1;
     rounded = trunc(rounded);
     rounded /= pow(10, pdec);
     if (rounded > max_lsb) rounded = max_lsb;
-    self->config.current_lsb = rounded;
-    debug("ina219 current_lsb set to %f", self->config.current_lsb);
+    self->current_lsb = rounded;
+    debug("ina219 current_lsb set to %f", self->current_lsb);
     // self->config.current_lsb = (float)trunc(roundf(self->config.current_lsb)) / pdec;
     
     // self->config.max_current = max_expected_current;
     // self->config.current_lsb = max_expected_current / (powu16(2, 15));
-    self->config.pow_lsb = self->config.current_lsb * INA219_POWER_FACTOR;
-    self->config.cal = trunc(INA219_CALIBRATION_FACTOR / (self->config.current_lsb * self->config.rshunt));
-    debug("ina219 calibration set to %u", self->config.cal);
+    self->pow_lsb = self->current_lsb * INA219_POWER_FACTOR;
+    self->cal = trunc(INA219_CALIBRATION_FACTOR / (self->current_lsb * self->rshunt));
+    debug("ina219 calibration set to %u", self->cal);
 
-    float max_ovf_current = self->config.current_lsb * INA219_MAX_BIT_PREC;
+    float max_ovf_current = self->current_lsb * INA219_MAX_BIT_PREC;
 
     if (max_ovf_current > max_possible_current) {
         max_ovf_current = max_possible_current;
     }
-    
-    float max_ovf_vshunt = max_ovf_current * self->config.rshunt;
+
+    float max_ovf_vshunt = max_ovf_current * self->rshunt;
 
     if (max_ovf_vshunt > vshunt_max) {
-        self->config.max_vshunt = vshunt_max;
+        self->max_vshunt = vshunt_max;
     }
 
-    self->config.max_pow = max_ovf_current * vbus_max;
+    self->max_pow = max_ovf_current * vbus_max;
 
-    self->config.current_div_ma = 1.0F / (self->config.current_lsb * 1000);
-    self->config.power_mult_mw = self->config.pow_lsb * 1000;
+    self->current_div_ma = 1.0F / (self->current_lsb * 1000);
+    self->power_mult_mw = self->pow_lsb * 1000;
     
     // Corrected_Full_Scale_Cal = trunc((Cal * MeasShuntCurrent) / INA219_Current))
 
-    ina219_write_reg(self, INA219_REG_CALIBRATION, self->config.cal);
-    return __ina219_update_config_reg(self);
+    try_fail_seq(
+        ina219_write_reg(self, INA219_REG_CALIBRATION, self->cal),
+        __ina219_update_config_reg(self)
+    );
+
+    return CODE_SUCCESS;
 }
 
 code_t select_reg(ina219_t *self, ina219_reg_t reg) {
@@ -139,7 +187,7 @@ code_t ina219_write_reg(ina219_t *self, ina219_reg_t reg, uint16_t value) {
 }
 
 code_t ina219_read_reg(ina219_t *self, ina219_reg_t reg, uint16_t *out_val) {
-    ina219_write_reg(self, INA219_REG_CALIBRATION, self->config.cal);
+    ina219_write_reg(self, INA219_REG_CALIBRATION, self->cal);
 
     if (self->last_reg != reg) {
         select_reg(self, reg);
@@ -159,11 +207,14 @@ code_t ina219_read_reg(ina219_t *self, ina219_reg_t reg, uint16_t *out_val) {
 code_t ina219_reset(ina219_t *self) {
     code_t result = ina219_write_reg(self, INA219_REG_CONFIG, INA219_CONFIG_RST_MASK);
     if (result == CODE_SUCCESS) {
-        self->config = ina219_default_config(self->config.rshunt, self->config.max_expected_current);
-        self->config_reg = INA219_CONFIG_DEFAULT;
+        self->config_reg = INA219_CONFIG_REG_DEFAULT;
         return ina219_calibrate(self);
     }
     return result;
+}
+
+ina219_brng_t ina219_brng_get(ina219_t *self) {
+    return (self->config_reg & INA219_CONFIG_BRNG_MASK) >> INA219_CONFIG_BRNG_OFFSET;
 }
 
 // Bus Voltage Range (BRNG)
@@ -173,10 +224,12 @@ code_t ina219_set_brng(ina219_t *self, ina219_brng_t brng) {
     // TODO: there must be a bitwise way to do this in one operation?
     clear_flags(self->config_reg, INA219_CONFIG_BRNG_MASK);
     set_flags(self->config_reg, brng << INA219_CONFIG_BRNG_OFFSET, 1);
-    self->config.brng = brng;
     return ina219_calibrate(self);
 }
 
+ina219_pga_t ina219_pga_get(ina219_t *self) {
+    return (self->config_reg & INA219_CONFIG_PGA_MASK) >> INA219_CONFIG_PGA_OFFSET;
+}
 // Sets PGA gain and range. Note that the PGA defaults to ÷8 (320mV range). Table 4 shows the gain and range for
 // the various product gain settings
 // PG1 PG0 GAIN Range
@@ -187,28 +240,37 @@ code_t ina219_set_brng(ina219_t *self, ina219_brng_t brng) {
 code_t ina219_set_pga(ina219_t *self, ina219_pga_t pga) {
     clear_flags(self->config_reg, INA219_CONFIG_PGA_MASK);
     set_flags(self->config_reg, pga << INA219_CONFIG_PGA_OFFSET, 1);
-    self->config.pga = pga;
     return ina219_calibrate(self);
+}
+
+ina219_adc_res_t ina219_get_bus_adc(ina219_t *self) {
+    ina219_config_t cfg = ina219_reg_to_config(self->config_reg);
+    return cfg.badc;
 }
 
 code_t ina219_set_bus_adc(ina219_t *self, ina219_adc_res_t badc) {
     clear_flags(self->config_reg, INA219_CONFIG_BADC_MASK);
     set_flags(self->config_reg, badc << INA219_CONFIG_BADC_OFFSET, 1);
-    self->config.badc = badc;
     return __ina219_update_config_reg(self);
+}
+
+ina219_adc_res_t ina219_get_shunt_adc(ina219_t *self) {
+    return (self->config_reg & INA219_CONFIG_SADC_MASK) >> INA219_CONFIG_SADC_OFFSET;
 }
 
 code_t ina219_set_shunt_adc(ina219_t *self, ina219_adc_res_t sadc) {
     clear_flags(self->config_reg, INA219_CONFIG_SADC_MASK);
     set_flags(self->config_reg, sadc << INA219_CONFIG_SADC_OFFSET, 1);
-    self->config.sadc = sadc;
     return __ina219_update_config_reg(self);
+}
+
+ina219_mode_t ina219_get_mode(ina219_t *self) {
+    return (self->config_reg & INA219_CONFIG_MODE_MASK) >> INA219_CONFIG_MODE_OFFSET;
 }
 
 code_t ina219_set_mode(ina219_t *self, ina219_mode_t mode) {
     clear_flags(self->config_reg, INA219_CONFIG_MODE_MASK);
     set_flags(self->config_reg, mode << INA219_CONFIG_MODE_OFFSET, 1);
-    self->config.mode = mode;
     return __ina219_update_config_reg(self);
 }
 
@@ -253,7 +315,7 @@ float ina219_get_load_voltage(ina219_t *self, si_factor_t volt_factor) {
 float ina219_get_current(ina219_t *self, si_factor_t afactor) {
     uint16_t cur;
     ina219_read_reg(self, INA219_REG_CURRENT, &cur);
-    return convertf_si(cur / self->config.current_div_ma, SI_FACTOR_MILLI, afactor);
+    return convertf_si(cur / self->current_div_ma, SI_FACTOR_MILLI, afactor);
 }
 
 // The value expected in the Power register (03h) can be calculated by multiplying the Current register value by the
@@ -263,7 +325,7 @@ float ina219_get_current(ina219_t *self, si_factor_t afactor) {
 float ina219_get_power(ina219_t *self, si_factor_t watt_factor) {
     uint16_t pwr;
     ina219_read_reg(self, INA219_REG_POWER, &pwr);
-    return convertf_si(pwr * self->config.power_mult_mw, SI_FACTOR_MILLI, watt_factor);
+    return convertf_si(pwr * self->power_mult_mw, SI_FACTOR_MILLI, watt_factor);
 }
 
 #endif

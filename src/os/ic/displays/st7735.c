@@ -20,8 +20,8 @@
 
 
 // static code_t __st7735_display_set_backlight(display_t *display, float value);
-// static code_t __st7735_display_set_rotation(display_t *display, display_rotation_t r);
-// static void __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool send_cmd);
+// static code_t __st7735_display_set_rotation(display_t *display, drawing_surface_rotation_t r);
+// static void __st7735_set_rotation(st7735_t *self, drawing_surface_rotation_t r, bool send_cmd);
 
 
 // static code_t __st7735_write_cmd(st7735_t *self, byte_t cmd) {
@@ -200,7 +200,7 @@
 // // }
 
 // code_t st7735_init(st7735_t *self, display_dim_t width,
-//     display_dim_t height, display_rotation_t r, spi_bus_t *spi, io_pin_t *dc, 
+//     display_dim_t height, drawing_surface_rotation_t r, spi_bus_t *spi, io_pin_t *dc, 
 //     io_pin_t *rst, io_pin_t *blk) {
 //     validate(spi != NULL);
 //     validate(dc != NULL);
@@ -392,11 +392,11 @@ static code_t __st7735_display_set_backlight(display_t *display, float value) {
 
 // #endif
 
-static code_t __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool send_cmd) {
+static code_t __st7735_set_rotation(st7735_t *self, drawing_surface_rotation_t r, bool send_cmd) {
     self->display->rotation = r % 4;
 
     switch (self->display->rotation) {
-        case DISPLAY_ROTATION_0:
+        case DRAWING_SURFACE_ROTATION_0:
             self->madctl.mx = true;
             self->madctl.my = true;
             self->madctl.mv = false;
@@ -405,7 +405,7 @@ static code_t __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool s
             // self->display->win.xstart = self->display->win.colstart;
             // self->display->win.ystart = self->display->win.rowstart;
             break;
-        case DISPLAY_ROTATION_90:
+        case DRAWING_SURFACE_ROTATION_90:
             self->madctl.mx = false;
             self->madctl.my = true;
             self->madctl.mv = true;
@@ -414,7 +414,7 @@ static code_t __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool s
             // self->display->win.ystart = self->display->win.colstart;
             // self->display->win.xstart = self->display->win.rowstart;
             break;
-        case DISPLAY_ROTATION_180:
+        case DRAWING_SURFACE_ROTATION_180:
             self->madctl.mx = false;
             self->madctl.my = false;
             self->madctl.mv = false;
@@ -423,7 +423,7 @@ static code_t __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool s
             // self->display->win.xstart = self->display->win.colstart;
             // self->display->win.ystart = self->display->win.rowstart;
             break;
-        case DISPLAY_ROTATION_270:
+        case DRAWING_SURFACE_ROTATION_270:
             self->madctl.mx = true;
             self->madctl.my = false;
             self->madctl.mv = true;
@@ -460,15 +460,15 @@ static code_t __st7735_set_rotation(st7735_t *self, display_rotation_t r, bool s
     return CODE_SUCCESS;
 }
 
-// void st7735_set_rotation(st7735_t *self, display_rotation_t r) {
+// void st7735_set_rotation(st7735_t *self, drawing_surface_rotation_t r) {
 //     __st7735_set_rotation(self, r, true);
 // }
 
-static code_t __st7735_display_set_rotation(display_t *self, display_rotation_t r) {
+static code_t __st7735_display_set_rotation(display_t *self, drawing_surface_rotation_t r) {
     return __st7735_set_rotation((st7735_t*)self->impl, r, true);
 }
 
-static code_t __st7735_display_init_rotation(display_t *self, display_rotation_t r) {
+static code_t __st7735_display_init_rotation(display_t *self, drawing_surface_rotation_t r) {
     return __st7735_set_rotation((st7735_t*)self->impl, r, false);
 }
 
@@ -481,7 +481,7 @@ static byte_t *__st7735_get_init_args(display_t *display, byte_t init_args_data[
 
 #if OS_CAPS(IO_SPI)
 code_t st7735_spi_init(display_t *display, spi_slave_t *spi_slave, io_pin_t *dc, io_pin_t *rst, 
-    io_pin_t *blk, display_rotation_t rot, size2_t *resolution) {
+    io_pin_t *blk, drawing_surface_rotation_t rot, size2_t *resolution) {
     // TODO: make impl an arg so we don't alloc here?
     st7735_t *self = mem->alloc(sizeof(st7735_t));
     self->madctl = __st7735_madctl_from_reg(0b00000000);

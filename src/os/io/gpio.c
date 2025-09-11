@@ -18,11 +18,12 @@ code_t gpio_ctrl_init(gpio_ctrl_t *self, inst_num_t pin_cnt, io_pin_t *pins) {
     self->pin_cnt = pin_cnt;
 
     if (pins == NULL) {
-        self->pins = mem->alloc0(sizeof(io_pin_t) * pin_cnt);
+        self->pins = MALLOC0(sizeof(io_pin_t) * pin_cnt);
     } else {
         self->pins = pins;
     }
-    hw_claims_init(&self->claims, 0, pin_cnt);
+    try_fail(hw_claims_init(&self->claims, 0, pin_cnt));
+    
     return CODE_SUCCESS;
 }
 

@@ -5,16 +5,14 @@ set(inc_dirs ${CMAKE_CURRENT_LIST_DIR}/inc)
 
 
 t3_add_opt_list(
-    SRC_LIST src_dirs 
-    INC_LIST inc_dirs
-    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/littlefs
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS littlefs
     CAPS OS_IO_LITTLEFS
 )
 
 t3_add_opt_list(
-    SRC_LIST src_dirs 
-    INC_LIST inc_dirs
-    OPTIONS ${CMAKE_CURRENT_LIST_DIR}/zlib
+    ROOT_DIR ${CMAKE_CURRENT_LIST_DIR}
+    OPTIONS zlib
     CAPS OS_IO_ZLIB
 )
 

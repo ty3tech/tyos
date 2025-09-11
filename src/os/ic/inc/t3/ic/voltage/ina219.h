@@ -10,9 +10,10 @@
 
 typedef uint16_t ina219_config_reg_t;
 
-#define INA219_CONFIG_DEFAULT     0b0011100110011111
+#define INA219_CONFIG_REG_DEFAULT     0b0011100110011111
 
 #define INA219_CONFIG_RST_MASK    0b1000000000000000
+#define INA219_CONFIG_EMPTY_MASK  0b0100000000000000
 #define INA219_CONFIG_BRNG_MASK   0b0010000000000000
 #define INA219_CONFIG_PGA_MASK    0b0001100000000000
 #define INA219_CONFIG_BADC_MASK   0b0000011110000000
@@ -187,11 +188,49 @@ typedef struct {
     ina219_config_reg_t config_reg;
     // TODO: these settings are redundant and can be removed eventually
     // (they are bits in the config_reg)
+    float rshunt_ohms;
+    float max_expected_current_amps;
     ina219_pga_t pga;
     ina219_brng_t brng;
     ina219_adc_res_t badc;
     ina219_adc_res_t sadc;
     ina219_mode_t mode;
+    // float max_vshunt;
+    // float max_expected_current;
+    // float max_pow;
+    // float current_lsb;
+    // float rshunt;
+    // float pow_lsb;
+    // uint16_t cal;
+    // float current_div_ma;
+    // float power_mult_mw;
+} ina219_config_t;
+#define INA219_CONFIG_DEFAULT \
+    .rshunt_ohms = 1.0, \
+    .max_expected_current_amps = 2.0, \
+    .config_reg = INA219_CONFIG_EMPTY_MASK, \
+    .pga = INA219_PGA_DIV8_320MV, \
+    .brng = INA219_BRNG_32V_FSR, \
+    .sadc = INA219_ADC_RES_12BIT, \
+    .mode = INA219_MODE_SHUNT_BUS_CONTINUOUS
+    // .max_vshunt = 0, \
+    // .max_expected_current = 0, \
+    // .max_pow = 0, \
+    // .current_lsb = 0, \
+    // .rshunt = 0, \
+    // .pow_lsb = 0, \
+    // .cal = 0, \
+    // .current_div_ma = 0, \
+    // .power_mult_mw = 0,
+#define INA219_CONFIG(...) CONFIG(ina219_config_t, INA219_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
+
+
+typedef struct {
+    i2c_dev_t dev;
+    // ina219_config_t config;
+    float max_current;
+    ina219_config_reg_t config_reg;
+    ina219_reg_t last_reg;
     float max_vshunt;
     float max_expected_current;
     float max_pow;
@@ -201,27 +240,17 @@ typedef struct {
     uint16_t cal;
     float current_div_ma;
     float power_mult_mw;
-} ina219_config_t;
-
-
-typedef struct {
-    i2c_dev_t dev;
-    ina219_config_t config;
-    float max_current;
-    float current_lsb;
-    ina219_config_reg_t config_reg;
-    ina219_reg_t last_reg;
 } ina219_t;
 
 
-ina219_config_t ina219_default_config(float rshunt_ohms, float max_expected_current_amps);
-void ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t config);
+code_t ina219_init(ina219_t *self, i2c_t *i2c, i2c_addr_t addr, ina219_config_t *config);
 code_t ina219_reset(ina219_t *self);
 
 code_t ina219_calibrate(ina219_t *self);
 code_t ina219_write_reg(ina219_t *self, ina219_reg_t reg, uint16_t value);
 code_t ina219_read_reg(ina219_t *self, ina219_reg_t reg, uint16_t *out_val);
 
+ina219_brng_t ina219_brng_get(ina219_t *self);
 code_t ina219_set_brng(ina219_t *self, ina219_brng_t brng);
 // Sets PGA gain and range. Note that the PGA defaults to ÷8 (320mV range). Table 4 shows the gain and range for
 // the various product gain settings
@@ -230,6 +259,7 @@ code_t ina219_set_brng(ina219_t *self, ina219_brng_t brng);
 // 0   1   /2   ±80 mV
 // 1   0   /4   ±160 mV
 // 1   1   /8   ±320 mV (default)
+ina219_pga_t ina219_pga_get(ina219_t *self);
 code_t ina219_set_pga(ina219_t *self, ina219_pga_t pga);
 // These bits adjust the Bus ADC resolution (9-, 10-, 11-, or 12-bit) 
 // or set the number of samples used when averaging results for the Bus Voltage Register (02h).
@@ -248,6 +278,7 @@ code_t ina219_set_pga(ina219_t *self, ina219_pga_t pga);
 // 1    1    0    1    32 samples  17.02 ms
 // 1    1    1    0    64 samples  34.05 ms
 // 1    1    1    1    128 samples 68.10 ms
+ina219_adc_res_t ina219_get_bus_adc(ina219_t *self);
 code_t ina219_set_bus_adc(ina219_t *self, ina219_adc_res_t badc);
 // These bits adjust the Shunt ADC resolution (9-, 10-, 11-, or 12-bit) or set the number of samples used when
 // averaging results for the Shunt Voltage Register (01h).
@@ -266,6 +297,7 @@ code_t ina219_set_bus_adc(ina219_t *self, ina219_adc_res_t badc);
 // 1    1    0    1    32 samples  17.02 ms
 // 1    1    1    0    64 samples  34.05 ms
 // 1    1    1    1    128 samples 68.10 ms
+ina219_adc_res_t ina219_get_shunt_adc(ina219_t *self);
 code_t ina219_set_shunt_adc(ina219_t *self, ina219_adc_res_t sadc);
 // MODE: Operating Mode
 // Bits 0–2 Selects continuous, triggered, or power-down mode of operation. These bits default to continuous shunt and bus
@@ -279,6 +311,7 @@ code_t ina219_set_shunt_adc(ina219_t *self, ina219_adc_res_t sadc);
 // 1        0       1       Shunt voltage, continuous
 // 1        1       0       Bus voltage, continuous
 // 1        1       1       Shunt and bus, continuous
+ina219_mode_t ina219_get_mode(ina219_t *self);
 code_t ina219_set_mode(ina219_t *self, ina219_mode_t mode);
 // 8.6.3.1 Shunt Voltage Register (address = 01h)
 // The Shunt Voltage register stores the current shunt voltage reading, VSHUNT. Shunt Voltage register bits are
@@ -332,8 +365,9 @@ float ina219_get_current(ina219_t *self, si_factor_t afactor);
 // multiplied by Power LSB which is 20 times the Current_LSB for a power value in watts.
 // PowerRegister = (CurrentRegister * BusVoltageRegister) / 5000
 float ina219_get_power(ina219_t *self, si_factor_t watt_factor);
-
-
+bool ina219_config_reg_is_empty(ina219_config_reg_t config_reg);
+ina219_config_reg_t ina219_config_to_reg(ina219_config_t *config);
+ina219_config_t ina219_reg_to_config(ina219_config_reg_t reg);
 
 
 

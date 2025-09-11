@@ -56,7 +56,7 @@ static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
     if (stream->cfg.write_behavior == STREAM_BEHAVIOR_BLOCK_TIMEOUT && stream->cfg.timeout > 0) {
         read = i2c_write_timeout_us(impl, dev->addr, pdata, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
     } else {
-        read = i2c_write_blocking(impl, dev->addr, pdata, size, true);
+        read = i2c_write_blocking(impl, dev->addr, pdata, size, false);
     }
 
     if (read == PICO_ERROR_GENERIC) {

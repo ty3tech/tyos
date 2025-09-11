@@ -37,6 +37,10 @@ volatile static void __dma_irq3_handler();
 #define DMA_CH_IRQN(channel) \
 (channel % NUM_DMA_IRQS)
 
+#define DMA_IRQ_INST_TO_DMA_CH(_irq_inst_num) \
+    ((inst_num_t)(_irq_inst_num - DMA_IRQ_0))
+
+
 // rp2040 has 2 DMA IRQs
 // rp2350 has 4 DMA IRQs
 #if NUM_DMA_IRQS == 2
@@ -50,13 +54,13 @@ volatile static void __dma_irq3_handler();
 #endif
 
 #if NUM_DMA_IRQS == 2
-#define DMA_IRQN_HANDLER(irqn) \
-(irqn == 0 ? __dma_irq0_handler : __dma_irq1_handler)
+#define DMA_IRQN_HANDLER(_dma_ch_num) \
+(_dma_ch_num == 0 ? __dma_irq0_handler : __dma_irq1_handler)
 #elif NUM_DMA_IRQS == 4
-#define DMA_IRQN_HANDLER(irqn) \
-(irqn == 0 ? __dma_irq0_handler : \
-    (irqn == 1 ? __dma_irq1_handler : \
-    (irqn == 2 ? __dma_irq2_handler : __dma_irq3_handler)))
+#define DMA_IRQN_HANDLER(_dma_ch_num) \
+(_dma_ch_num == 0 ? __dma_irq0_handler : \
+    (_dma_ch_num == 1 ? __dma_irq1_handler : \
+    (_dma_ch_num == 2 ? __dma_irq2_handler : __dma_irq3_handler)))
 #endif
 
 typedef struct {
@@ -556,23 +560,72 @@ volatile static void __dma_irq3_handler() {
 #endif
 
 
-code_t rp2_dma_ch_irq_set_enabled(irq_t *self, bool enabled) {
-    // TODO: this path is from the irq manager, not the dma channel
-    // not sure if this routce can/should be supported? or if it should be handled in the dma channel
-    return CODE_UNIMPLEMENTED;
+code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
+    // if (self->irq == NULL) {
+    //     uint irqn = DMA_CH_IRQN(self->channel);
+    //     if (out_irq_inst == NULL) {
+    //         inst_num_t tmp;
+    //         out_irq_inst = &tmp;
+    //     }
+    //     *out_irq_inst = DMA_CH_IRQ_INST(self->channel);
+
+    //     self->irq = board_get_irq(board_get_local(), *out_irq_inst);
+
+    //     if (self->irq == NULL) {
+    //         return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: failed to get IRQ for inst %i", *out_irq_inst);
+    //     }
+    // }
+
+    if (self->irq != NULL) {
+        // set the handler since the io lib can't know about it, otherwise we will set
+        // it inside rp2_dma_ch_irq_set_enabled when the irq is enabled
+        try_fail(irq_set_handler(self->irq, enabled ? DMA_IRQN_HANDLER(self->channel) : NULL));
+    }
+    // if (enabled) {
+    //     return irq_enable(self->irq);
+    // } else {
+    //     return irq_disable(self->irq);
+    // }
+
+    return CODE_UNHANDLED; // force the io lib to enable irq normally
+    
+    // dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
+    // irq_set_exclusive_handler(*out_irq_inst, enabled ? DMA_IRQN_HANDLER(irqn) : NULL);
+    // irq_set_enabled(*out_irq_inst, enabled);
+
+    // return CODE_SUCCESS;
 }
 
-code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
-    uint irqn = DMA_CH_IRQN(self->channel);
-    if (out_irq_inst == NULL) {
-        inst_num_t tmp;
-        out_irq_inst = &tmp;
-    }
-    *out_irq_inst = DMA_CH_IRQ_INST(self->channel);
-    dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
-    irq_set_exclusive_handler(*out_irq_inst, enabled ? DMA_IRQN_HANDLER(irqn) : NULL);
-    irq_set_enabled(*out_irq_inst, enabled);
+code_t rp2_dma_ch_irq_set_enabled(irq_t *irq, bool enabled, inst_num_t *out_dma_inst) {
+    // TODO: this path is from the irq manager, not the dma channel
+    // not sure if this routce can/should be supported? or if it should be handled in the dma channel
+    inst_num_t dma_inst = DMA_IRQ_INST_TO_DMA_CH(irq->inst_num);
+    dma_channel_t *dma = board_get_dma_ch(board_get_local(), dma_inst);
 
+    if (dma == NULL) {
+        return error(CODE_INVALID_INST, "hal_irq_enable: failed to get DMA channel for irq %i", irq->inst_num);
+    }
+
+    if (dma->irq != irq) {
+        return error(CODE_INVALID_STATE, "hal_irq_enable: dma channel %i is not assigned to irq %i", 
+            dma->channel, irq->inst_num);
+    }
+
+    if (out_dma_inst != NULL) {
+        *out_dma_inst = dma_inst;
+    }
+
+    if (dma->irq->handler == NULL) {
+        // warn("dma channel %i irq handler is NULL, setting it now", dma->channel);
+        try_fail(irq_set_handler(dma->irq, enabled ? DMA_IRQN_HANDLER(dma->channel) : NULL));
+    }
+
+    dma_irqn_set_channel_enabled(irq->inst_num, dma->channel, enabled);
+    // these two functions are called by irq.c upon success of this function, so calling
+    // them here would be duplicating work
+    // irq_set_exclusive_handler(irq->inst_num, dma->irq->handler);
+    // irq_set_enabled(irq->inst_num, enabled);
+    
     return CODE_SUCCESS;
 }
 

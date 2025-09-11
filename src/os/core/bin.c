@@ -1040,6 +1040,10 @@ void bin_reader_reset(bin_reader_t *self, len_t len) {
 }
 
 code_t bin_reader_change_buffer(bin_reader_t *self, ibuf_t *data, len_t len, bool reset) {
+    if (self->data == data) {
+        return CODE_NO_CHANGE;
+    }
+    
     self->data = data;
     if (reset) {
         bin_reader_reset(self, len);
@@ -1283,6 +1287,10 @@ void bin_writer_reset(bin_writer_t *self, len_t len) {
 }
 
 code_t bin_writer_change_buffer(bin_writer_t *self, ibuf_t *data, len_t len, bool reset) {
+    if (self->data == data) {
+        return CODE_NO_CHANGE;
+    }
+    
     self->data = data;
     if (reset) {
         bin_writer_reset(self, len);

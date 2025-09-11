@@ -50,7 +50,7 @@ ticks_t to_ticks(time_base_t time, time_prec_t prec) {
 }
 
 time_base_t from_ticks(ticks_t ticks, time_prec_t prec) {
-    return (ticks_t)time_convert(ticks, TIME_PREC_TICKS, prec);
+    return time_convert(ticks, TIME_PREC_TICKS, prec);
 }
 
 WEAK ticks_t get_ticks() {
@@ -64,9 +64,9 @@ time_base_t time_elapsed(time_base_t start, time_base_t end, time_prec_t from, t
 
 time_base_t time_convert(time_base_t time, time_prec_t from, time_prec_t to) {
     if ((uint64_t)from == (uint64_t)to) {
-        return time;
+        return (time_base_t)time;
     } else {
-        return time * ((time_base_t)to / (time_prec_t)from);
+        return (time_base_t)time * ((time_base_t)to / (time_prec_t)from);
     }
 }
 

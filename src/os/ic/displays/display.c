@@ -21,8 +21,25 @@ typedef struct __display_state {
     code_t (*dispose)(display_t *display);
 } display_state_t;
 
+// returns the current orientation of the display, taking rotation/scaling/etc. into account
 display_orientation_t display_get_orientation(display_t *display) {
-    return display->rotation % 2 ? DISPLAY_ORIENTATION_VERTICAL : DISPLAY_ORIENTATION_HORIZONTAL;
+    size2_t res = display_get_resolution(display);
+
+    // TODO: add more possibilities? i.e. DISPLAY_ORIENTATION_SQUARE, DISPLAY_ORIENTATION_VERTICAL_FLIPPED, DISPLAY_ORIENTATION_HORIZONTAL_FLIPPED
+    if (res.width >= res.height) {
+        return DISPLAY_ORIENTATION_HORIZONTAL;
+    } else {
+        return DISPLAY_ORIENTATION_VERTICAL;
+    }
+}
+
+// returns the native orientation of the display/driver ignoring any rotation/scaling/etc.
+display_orientation_t display_get_native_orientation(display_t *display) {
+    if (display->driver->width >= display->driver->height) {
+        return DISPLAY_ORIENTATION_HORIZONTAL;
+    } else {
+        return DISPLAY_ORIENTATION_VERTICAL;
+    }
 }
 
 static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h) {
@@ -42,13 +59,15 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     } else {
         page_end = y0 + (h - 1);
     }
+
+    size2_t res = display_get_resolution(self);
     
-    if (self->rotation % 2 == 0) {
-        if (col_end >= self->width || page_end >= self->height) {
+    if (display_get_orientation(self) == DISPLAY_ORIENTATION_HORIZONTAL) {
+        if (col_end >= res.width || page_end >= res.height) {
             return CODE_OUT_OF_BOUNDS;
         }
     } else {
-        if (col_end >= self->height || page_end >= self->width) {
+        if (col_end >= res.height || page_end >= res.width) {
             return CODE_OUT_OF_BOUNDS;
         }
     }
@@ -71,13 +90,15 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     //     }
     // }
 
+    pt2_t offset = display_get_win_offset(self);
+
     // TODO: this is a lot of extra work for edge cases... should we just do this when 
     // addr_win_bitdepth > 8?
     if (self->driver->addr_win_bitdepth > 8) {
-        display_dim_t xstart = x0 + self->win.xstart;
-        display_dim_t ystart = y0 + self->win.ystart;
-        display_dim_t xend = x0 + self->win.xstart + (w - 1);
-        display_dim_t yend = y0 + self->win.ystart + (h - 1);
+        display_dim_t xstart = x0 + offset.x;
+        display_dim_t ystart = y0 + offset.y;
+        display_dim_t xend = x0 + offset.x + (w - 1);
+        display_dim_t yend = y0 + offset.y + (h - 1);
         byte_t data[8] =  { 
             (xstart >> 8) & 0xff, xstart & 0xff, 
             (xend >> 8) & 0xff, xend & 0xff, 
@@ -91,8 +112,8 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
         //     0, y0 + self->win.ystart, 0, y0 + self->win.ystart + (h - 1) });
     } else {
         return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, 
-            (byte_t[4]) { x0 + self->win.xstart, (byte_t)col_end + self->win.xstart, \
-                y0 + self->win.ystart, (byte_t)page_end + self->win.ystart });
+            (byte_t[4]) { x0 + offset.x, (byte_t)col_end + offset.x, \
+                y0 + offset.y, (byte_t)page_end + offset.y });
     }
 
     
@@ -111,6 +132,33 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     // }
 
     // return display_bus_run_seq(&self->bus, self->driver->set_addr_win_seq, addr_args);
+}
+
+code_t display_draw(display_t *self, rect2_t *area, byte_t *px_map) {
+    drawing_surface_t *surface = &self->surface;
+    slen_t bpp = color_mode_bytes_per_px(surface->color_mode);
+    size2_t area_size = {
+        .width = rect2_width(area),
+        .height = rect2_height(area)
+    };
+
+    len_t total_bytes = (area_size.width * area_size.height) * bpp;
+
+    try_fail_seq(
+        __display_set_addr_win(self, area->tl.x, area->tl.y, area_size.width, area_size.height),
+        display_bus_write_data(&self->bus, px_map, total_bytes)
+    );
+
+    return drawing_surface_async_draw_completed(&self->surface);
+}
+
+static code_t __display_surface_draw(drawing_surface_t *surface, rect2_t *area, byte_t *px_map) {
+    validatec(surface != NULL && area != NULL && px_map != NULL, CODE_NULL_REF);
+
+    display_t *self = surface->impl;
+    validatec(self != NULL, CODE_NULL_REF);
+
+    return display_draw(self, area, px_map);
 }
 
 static code_t __display_reset(display_t *self) {
@@ -218,7 +266,7 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->reset = __display_reset;
 
     self->impl = params->display_impl;
-    self->rotation = params->rotation;
+    // self->rotation = params->rotation;
 
     self->width = driver->width;
     self->height = driver->height;
@@ -230,6 +278,11 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
 
     self->win.colstart = 0;
     self->win.rowstart = 0;
+    // xstart/ystart indicate the offset of the actual display according to the 
+    // native display driver resolution. e.g. if the driver has a native
+    // resolution of 320x240 and the display is 160x120, the offsets would be
+    // xstart = (320 - 160) / 2 = 80, ystart = (240 - 120) / 2 = 60
+    // to center it within the driver display buffer
     self->win.xstart = (driver->width - self->width) / 2;
     self->win.ystart = (driver->height - self->height) / 2;
 
@@ -268,18 +321,24 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
             }
         }
     }
-    drawing_surface_init(&self->surface, (rect2_t) { 
-        .tl = { 
-            .x = 0, .y = 0 
-        }, .br = { 
-            .x = self->width, 
-            .y = self->height 
-        }}, color_mode, 
-            ALPHA_COMPOSITING_NONE,
-            display_draw_px,
-            display_draw_px_alpha,
-            display_fill_rect);
-    self->surface.impl = self;
+
+    drawing_surface_config_t sf_cfg = DRAWING_SURFACE_CONFIG(
+        .color_mode = color_mode,
+        // .rotation = params->rotation,
+        .alpha_compositing_op = ALPHA_COMPOSITING_NONE,
+        .draw_px = display_draw_px,
+        .draw_px_alpha = display_draw_px_alpha,
+        .fill_rect = display_fill_rect,
+        .draw = __display_surface_draw,
+        .impl = self
+    );
+
+    rect2_t rect = {
+        .tl = { .x = 0, .y = 0 },
+        .br = { .x = self->width, .y = self->height }
+    };
+
+    try_fail(drawing_surface_init(&self->surface, DRAWING_SURFACE_TYPE_DISPLAY, &rect, &sf_cfg));
 
     try_fail(display_bus_init(&self->bus, driver, &params->bus_params));
     self->reset(self);
@@ -307,8 +366,14 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     if (self->set_color_mode != NULL) {
         self->set_color_mode(self, color_mode);
     }
-    if (self->rotation != DISPLAY_ROTATION_0) {
-        self->set_rotation(self, self->rotation);
+    if (params->rotation != DRAWING_SURFACE_ROTATION_0) {
+        if (self->set_rotation != NULL) {
+            try(self->set_rotation(self, params->rotation));
+        }
+
+        if (self->surface.rotation != params->rotation) {
+            drawing_surface_rotate(&self->surface, params->rotation);
+        }
     }
 
     if (init_args != NULL && free_init_args) {
@@ -319,8 +384,22 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     return CODE_SUCCESS;
 }
 
-void display_set_resolution() {
+pt2_t display_get_win_offset(display_t *self) {
+    switch (self->surface.rotation) {
+        case DRAWING_SURFACE_ROTATION_0:
+        case DRAWING_SURFACE_ROTATION_180:
+            return (pt2_t){ .x = self->win.xstart, .y = self->win.ystart };
+        case DRAWING_SURFACE_ROTATION_90:
+        case DRAWING_SURFACE_ROTATION_270:
+            return (pt2_t){ .x = self->win.ystart, .y = self->win.xstart };
+        default:
+            error(CODE_INVALID_OPTION, "display_get_win_offset: invalid rotation: %d", self->surface.rotation);
+            return (pt2_t){ .x = self->win.xstart, .y = self->win.ystart };
+    }
+}
 
+void display_set_resolution() {
+    // TODO: support this at runtime?
 }
 
 static byte_t __px_buf[4] = {0,0,0,0};
@@ -506,12 +585,14 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
 }
 
 size2_t display_get_resolution(display_t *self) {
-    if (self->rotation % 2 == 0) {
-        return (size2_t) { .width = self->width, .height = self->height };
-    } else {
-        // if the display is rotated, the width and height are swapped
-        return (size2_t) { .width = self->height, .height = self->width };
-    }
+    return drawing_surface_get_dimensions(&self->surface, true);
+}
+
+size2_t display_get_native_resolution(display_t *self) {
+    return (size2_t) {
+        .width = self->driver->width,
+        .height = self->driver->height
+    };
 }
 
 bounds2_t display_get_bounds(display_t *self) {

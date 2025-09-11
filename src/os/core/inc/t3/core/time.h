@@ -11,6 +11,10 @@
 
 #define HZ_PER_S 60
 
+#ifndef HAL_TICKS_PER_SEC
+#error HAL_TICKS_PER_SEC is not defined
+#endif
+#define TICKS_PER_SEC HAL_TICKS_PER_SEC
 
 typedef float freq_base_t;
 #if OS_CAPS(CORE_PLOT)

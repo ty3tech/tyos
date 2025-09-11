@@ -15,6 +15,7 @@ code_t gui_interface_retained_init(gui_interface_retained_t *self, gui_impl_t im
 code_t gui_scene_retained_init(gui_scene_retained_t *self, gui_interface_retained_t *iface, 
     char *name, gui_scene_config_t *config) {
     gui_scene_init(&self->base, name, config);
+    self->impl = NULL;
     self->base.impl = self;
     self->is_valid = false;
     self->iface = iface;

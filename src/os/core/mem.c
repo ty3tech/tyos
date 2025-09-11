@@ -15,8 +15,8 @@
 // .text
 // #define __STATIC_FLASH_ALLOCD 326788
 
-volatile static const size_t __STATIC_MEM_ALLOCD = 29960;
-volatile static const size_t __STATIC_FLASH_ALLOCD = 258908;
+volatile static const size_t __STATIC_MEM_ALLOCD = 29544;
+volatile static const size_t __STATIC_FLASH_ALLOCD = 212296;
 
 #define __INIT_FREE (BOARD_RAM_SIZE - __STATIC_MEM_ALLOCD)
 #define __BOARD_HEAP_START (BOARD_RAM_START + __STATIC_MEM_ALLOCD)
@@ -1132,6 +1132,7 @@ static char *__os_strndup(const char *src, size_t size) {
 
 //======== STATISTICS ========//
 void allocator_update_frame(const allocator_t *allocator, frame_t frame) {
+#if TRACK_ALLOCS
 #if CFG_USR_PRINT_FRAME_ALLOCS
     alloc_stats_t *stats = __unlock_stats(allocator);
     if (allocator->stats->last_frame.available > 0) {
@@ -1148,6 +1149,7 @@ void allocator_update_frame(const allocator_t *allocator, frame_t frame) {
     }
 
     __alloc_stats_update_frame(stats);
+#endif
 #endif
 }
 

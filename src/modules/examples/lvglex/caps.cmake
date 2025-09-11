@@ -4,7 +4,6 @@ t3_add_os_reqs(
     CORE_TIME
     CORE_RAND
     CORE_MATH2DF
-    CORE_PERF
     CORE_LOG
     CORE_CLI
     CORE_NULLABLE
@@ -12,6 +11,7 @@ t3_add_os_reqs(
     IO_BOARD
     IO_SPI
     IO_I2C
+    IO_UART
     IO_DMA
     IO_IRQ
     IO_PWM_OUT

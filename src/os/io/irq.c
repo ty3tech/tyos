@@ -45,20 +45,37 @@ void irq_init(irq_t *self, irq_inst_num_tr inst_num) {
     hal_irq_init(self);
 }
 
-void irq_set_handler(irq_t *self, irq_handler_tr handler) {
+code_t irq_set_handler(irq_t *self, irq_handler_tr handler) {
+    validatec(self != NULL, CODE_NULL_REF);
+    
     self->handler = handler;
+    return CODE_SUCCESS;
 }
 
 code_t irq_enable(irq_t *self) {
     if (self->enabled) {
         return error(CODE_INVALID_STATE, "irq[%i] already enabled", self->inst_num);
     }
-    if (self->handler == NULL) {
-        warn("irq_enable: irq[%i] handler is not set", self->inst_num);
+
+    if (self->event_types == IRQ_EVENT_TYPE_NONE) {
+        // attempt to set default events based on irq type
+        debug("irq[%i] event types not set, attempting to set defaults", self->inst_num);
+
+        if (self->type == IRQ_TYPE_GPIO) {
+            irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_EDGE_CHANGE);
+        } else {
+            warn("irq[%i] event types not set, unable to set defaults", self->inst_num);
+        }
     }
+    
     self->enabled = true;
     set_flags(self->flags, IRQ_FLAG_ENABLED, true);
     code_t result = hal_irq_enable(self);
+    if (self->handler == NULL) {
+        warn("irq_enable: irq[%i] handler is not set after being enabled", self->inst_num);
+    } else {
+        // set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, true); 
+    }
     if (FAILURE) {
         self->enabled = false;
         set_flags(self->flags, IRQ_FLAG_ENABLED, false);

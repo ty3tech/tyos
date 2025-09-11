@@ -15,17 +15,61 @@ static len_t __total_px;
 static pt1_t __px_offset;
 
 
+static code_t __frame_buf_swap_buffers(frame_buf_t *self);
 static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config);
-static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index);
+// static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index);
+static code_t __frame_buf_lock(frame_buf_t *self, uint8_t index);
+static code_t __frame_buf_unlock(frame_buf_t *self, uint8_t index);
 
-static sindex_t __frame_buf_current_index(frame_buf_t *self) {
-    if (self->active_buffer == self->buffers[0]) {
-        return 0;
-    } else if (self->active_buffer == self->buffers[1]) {
-        return 1;
-    } else {
+#define __INCREMENT0(_n, _max) _n, __INCREMENT(_n + 1, _max)
+
+#define __INCREMENT(_n, _max) _n, __INCREMENT ## _n(_n + 1, _max)
+#define INCREMENT(_n) __INCREMENT(0, _max)
+
+#define __BUF_COUNT(_out_count) \
+    _out_count = 0; \
+    for (int i = 0; i < FRAME_BUF_MAX_BUFFERS; i++) { \
+        if (self->buffers[i] != NULL) { \
+            _out_count++; \
+        } else { break; } \
+    }
+
+
+static sindex_t __frame_buf_current_index(frame_buf_t *self, ibuf_t *buf) {
+    for (int i = 0; i < FRAME_BUF_MAX_BUFFERS; i++) {
+        if (buf == self->buffers[i]) {
+            return i;
+        }
+    }
+    return INDEX_INVALID; // should never happen, but just in case
+}
+
+static sindex_t __frame_buf_current_write_index(frame_buf_t *self) {
+    return __frame_buf_current_index(self, self->write_buffer);
+}
+
+static sindex_t __frame_buf_current_read_index(frame_buf_t *self) {
+    return __frame_buf_current_index(self, self->read_buffer);
+}
+
+static sindex_t __frame_buf_next_index(frame_buf_t *self, ibuf_t *buf) {
+    sindex_t ix_cur = __frame_buf_current_index(self, buf);
+    sindex_t ix_next = ix_cur + 1;
+    if (ix_next >= FRAME_BUF_MAX_BUFFERS) {
+        ix_next = 0;
+    }
+    if (self->buffers[ix_next] == NULL) {
         return INDEX_INVALID; // should never happen, but just in case
     }
+    return ix_next;
+}
+
+static sindex_t __frame_buf_next_write_index(frame_buf_t *self) {
+    return __frame_buf_next_index(self, self->write_buffer);
+}
+
+static sindex_t __frame_buf_next_read_index(frame_buf_t *self) {
+    return __frame_buf_next_index(self, self->read_buffer);
 }
 
 static sindex_t __frame_buf_dma_index(frame_buf_t *self) {
@@ -42,12 +86,14 @@ static sindex_t __frame_buf_dma_index(frame_buf_t *self) {
 }
 
 void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width, pt1_t height) {
+    size2_t win_rect = drawing_surface_get_dimensions(&self->surface, true);
+
     if (self->bytes_per_px < 0) {
         // TODO: this assumes ram is storead in "COL/PAGE" order, where there is a column per 
         // horizontal px, and a pager per 8 vertical px. This is the case for most displays
         // but maybe not all? if not, this will need to be adjusted and a parameter will
         // need to be set to indicate the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        bin_writer_select(&self->writer, rect2_width(&self->surface.rect), 1, (databounds_t) {
+        bin_writer_select(&self->writer, win_rect.width, 1, (databounds_t) {
             .xoffset = x0,
             .yoffset = y0 / (-self->bytes_per_px),
             .width = width,
@@ -56,7 +102,7 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
         });
         
     } else {
-        bin_writer_select(&self->writer, rect2_width(&self->surface.rect), self->bytes_per_px, (databounds_t) {
+        bin_writer_select(&self->writer, win_rect.width, self->bytes_per_px, (databounds_t) {
             .xoffset = x0,
             .yoffset = y0,
             .width = width,
@@ -66,6 +112,87 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
     }
     self->reader.selection = self->writer.selection;
     self->reader.pos = 0;
+}
+
+
+static code_t __frame_buf_write_to_display_area(frame_buf_t *self, display_t *display, uint8_t buf_index, rect2_t *area, void *buf, len_t buf_len) {
+    // we lock the write buffer because it is about to become the read buffer (or if we are single
+    // buffered, they will be the same)
+    code_t result = __frame_buf_lock(self, __frame_buf_current_write_index(self));
+
+    if (result == CODE_RESOURCE_UNAVAILABLE || self->is_dma_writing) {
+        // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
+        // begin another write to the display
+        self->is_write_pending = true;
+        return CODE_IN_PROGRESS;
+    } else if (FAILURE) {
+        return error(result, "frame_buf_write_to_display: unable to lock frame buffer");
+    }
+    
+    if (!self->is_locked[buf_index]) {
+        return error(CODE_INVALID_ACTION, "frame_buf_write_to_display: frame buffer[%i] is not locked", buf_index);
+    }
+    
+    self->is_write_pending = false;
+
+    slen_t buf_count;
+    __BUF_COUNT(buf_count);
+    
+    if (buf_count > 1) {
+        try_fail(__frame_buf_swap_buffers(self));
+    }
+    
+    if (area == NULL) {
+        rect2_t win_rect = drawing_surface_get_rect(&self->surface, true);
+        area = &win_rect;
+    }
+    
+    result = display->set_addr_win(display, 
+        area->tl.x, 
+        area->tl.y, 
+        rect2_width(area), 
+        rect2_height(area));
+    
+    if (SUCCESS) {
+#if OS_CAPS(IO_DMA)
+        if (self->dma != NULL) {
+            // enable data mode
+            self->is_dma_writing = true;
+            display_bus_write_data(&display->bus, NULL, 0);
+            if_not_try(dma_ch_start(self->dma)) {
+                __frame_buf_unlock(self, __frame_buf_current_read_index(self));
+                return error(_os_code, "__frame_buf_write_to_display_area: failed to start DMA channel");
+            }
+            // to indicate to the caller that the draw op is asynchronous
+            return CODE_IN_PROGRESS;
+        } else {
+#endif
+            result = display_bus_write_data(&display->bus, buf, buf_len);
+            __frame_buf_unlock(self, __frame_buf_current_read_index(self));
+
+            if (FAILURE) {
+                return error(result, "__frame_buf_write_to_display_area: failed to write to display bus");
+            } else {
+#if OS_CAPS(CORE_EVENTS)
+                event_emit(&self->write_complete, self, NULL);
+#endif
+                return drawing_surface_async_draw_completed(&self->surface);
+            }
+        }
+#if OS_CAPS(IO_DMA)
+    } else {
+        return error(result, "failed to set address window");
+    }
+}
+
+static code_t __frame_buf_surface_draw(drawing_surface_t *surface, rect2_t *area, byte_t *px_map) {
+    validatec(surface != NULL && area != NULL && px_map != NULL, CODE_NULL_REF);
+
+    frame_buf_t *self = surface->impl;
+    validatec(self != NULL, CODE_NULL_REF);
+
+    return __frame_buf_write_to_display_area(self, self->display, __frame_buf_current_write_index(self), area, px_map, 
+        rect2_width(area) * rect2_height(area) * color_mode_bytes_per_px(surface->color_mode));
 }
 
 static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha) {
@@ -293,7 +420,7 @@ code_t frame_buf_from_display(frame_buf_t *self, struct __display *display, fram
     if (config == NULL) {
         config = &FRAME_BUF_CONFIG();
     }
-    config->rotation = display->rotation;
+    config->rotation = display->surface.rotation;
     config->display = display;
     code_t result = frame_buf_init(self, display->width, display->height, display->surface.color_mode, config);
     // TODO: hook to rotation_changed event
@@ -339,29 +466,43 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     if (config->buffers[0] != NULL) {
         self->buffers[0] = config->buffers[0];
     } else {
-        self->buffers[0] = bytes_alloc(buf_len);
+        self->buffers[0] = ibuf_alloc(buf_len, DATATYPE_BYTE);
     }
     
     if (config->buffers[1] != NULL) {
         self->buffers[1] = config->buffers[1];
     } else if (config->double_buffer) {
-        self->buffers[1] = bytes_alloc(buf_len);
+        self->buffers[1] = ibuf_alloc(buf_len, DATATYPE_BYTE);
     } else {
         self->buffers[1] = NULL;
     }
 
-    self->active_buffer = self->buffers[0];
+    self->write_buffer = self->buffers[0];
+    self->read_buffer = self->buffers[0];
     
-    bin_writer_init(&self->writer, self->active_buffer->ibuf, buf_len, DATABOUNDS_ERROR);
-    bin_reader_init(&self->reader, self->active_buffer->ibuf, buf_len, DATABOUNDS_ERROR);
+    bin_writer_init(&self->writer, self->write_buffer, buf_len, DATABOUNDS_ERROR);
+    bin_reader_init(&self->reader, self->read_buffer, buf_len, DATABOUNDS_ERROR);
     
-    drawing_surface_init(&self->surface, rect2(0, 0, width, height), 
-        color_mode, ALPHA_COMPOSITING_NONE,
-        __frame_buf_draw_px, 
-        __frame_buf_draw_px_alpha,
-        __frame_buf_fill_rect);
-    // TODO: should impl be requried to pass in?
-    self->surface.impl = self;
+    drawing_surface_config_t sf_config = DRAWING_SURFACE_CONFIG(
+        .color_mode = color_mode,
+        .draw_px = __frame_buf_draw_px,
+        .draw_px_alpha = __frame_buf_draw_px_alpha,
+        .fill_rect = __frame_buf_fill_rect,
+        .draw = __frame_buf_surface_draw,
+        .impl = self
+    );
+
+    rect2_t rect = rect2(0, 0, width, height);
+
+    drawing_surface_init(&self->surface, DRAWING_SURFACE_TYPE_FRAMEBUF, &rect, &sf_config);
+    // drawing_surface_init(&self->surface, rect2(0, 0, width, height),
+    //     color_mode, ALPHA_COMPOSITING_NONE,
+    //     __frame_buf_draw_px, 
+    //     __frame_buf_draw_px_alpha,
+    //     __frame_buf_fill_rect,
+    //     __frame_buf_surface_draw);
+    // // TODO: should impl be requried to pass in?
+    // self->surface.impl = self;
 
     frame_buf_set_rotation(self, config->rotation);
 
@@ -374,13 +515,14 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     return CODE_SUCCESS;
 }
 
-void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
+void frame_buf_set_rotation(frame_buf_t *self, drawing_surface_rotation_t rotation) {
     self->rotation = rotation;
-    if (self->rotation == DISPLAY_ROTATION_90 || self->rotation == DISPLAY_ROTATION_270) {
-        self->surface.rect = rect2(0, 0, self->height, self->width);
-    } else {
-        self->surface.rect = rect2(0, 0, self->width, self->height);
-    }
+    drawing_surface_rotate(&self->surface, rotation);
+    // if (self->rotation == DRAWING_SURFACE_ROTATION_90 || self->rotation == DRAWING_SURFACE_ROTATION_270) {
+    //     self->surface.rect = rect2(0, 0, self->height, self->width);
+    // } else {
+    //     self->surface.rect = rect2(0, 0, self->width, self->height);
+    // }
 
 #if OS_CAPS(CORE_EVENTS)
     event_emit(&self->rotation_changed, self, NULL);
@@ -388,7 +530,7 @@ void frame_buf_set_rotation(frame_buf_t *self, display_rotation_t rotation) {
 }
 
 bool frame_buf_is_locked(frame_buf_t *self) {
-    return self->is_locked[__frame_buf_current_index(self)];
+    return self->is_locked[__frame_buf_current_write_index(self)];
 }
 
 static code_t __frame_buf_lock(frame_buf_t *self, uint8_t index) {
@@ -419,6 +561,8 @@ static void __frame_buf_auto_update_handler(timed_func_t *timer) {
     event_emit(&self->write_complete, self, NULL);
 #endif
 
+    try(drawing_surface_async_draw_completed(&self->surface));
+
     if (self->auto_update_dma || self->is_write_pending) {
         // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
         // to ensure the frame buffer is in a consistent state when the dma is triggered
@@ -447,10 +591,15 @@ static void __frame_buf_dma_finished(event_args_t *eargs) {
 #if OS_CAPS(CORE_EVENTS)
         event_emit(&self->write_complete, self, NULL);
 #endif
+
+        try(drawing_surface_async_draw_completed(&self->surface));
+
         if (self->auto_update_dma || self->is_write_pending) {
             // not sure auto-update makes sense, it has no way to synchronize with the drawing calls
             // to ensure the frame buffer is in a consistent state when the dma is triggered
-            __frame_buf_write_to_display(self, self->display, !buf_index);
+            // __frame_buf_write_to_display(self, self->display, !buf_index);
+            rect2_t rect = drawing_surface_get_rect(&self->surface, true);
+            try(__frame_buf_write_to_display_area(self, self->display, __frame_buf_next_write_index(self), &rect, self->writer.data->buf, self->writer.data->size));
         }
     }
 }
@@ -515,8 +664,8 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
     }
 
     // TODO: DMA_WORD_SIZE?
-    try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->writer.data->buf, 
-        dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->writer.data->size));
+    try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->reader.data->buf,
+        dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->reader.data->size));
 
 
     if (config->auto_update_dma) {
@@ -546,27 +695,39 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
 }
 #endif
 
-static code_t __frame_buf_swap_buffers(frame_buf_t *self) {
-    if (!self->is_locked[__frame_buf_current_index(self)]) {
-        return error(CODE_INVALID_ACTION, "frame_buf_swap_buffers: frame buffer is not locked");
-    }
+static code_t __set_buffers(frame_buf_t *self, ibuf_t *write_buf, ibuf_t *read_buf) {
+    validatec(self != NULL && (write_buf != NULL || read_buf != NULL), CODE_NULL_REF);
+
+    code_t result = CODE_SUCCESS;
     
-    if (self->buffers[1] == NULL) {
-        return error(CODE_NULL_REF, "frame_buf_swap_buffers: no second buffer to swap to");
+    if (write_buf != NULL && write_buf == self->write_buffer) {
+        // already the current buffer
+        result = CODE_NO_CHANGE;
+    } else if (write_buf != NULL) {
+        self->write_buffer = write_buf;
     }
 
-    if (__frame_buf_current_index(self) == 0) {
-        self->active_buffer = self->buffers[1];
-    } else {
-        self->active_buffer = self->buffers[0];
+    if (read_buf != NULL && read_buf == self->read_buffer) {
+        // already the current buffer
+        if (result == CODE_SUCCESS) {
+            result = CODE_PARTIAL_SUCCESS;
+        } else {
+            result = CODE_NO_CHANGE;
+        }
+    } else if (read_buf != NULL) {
+        self->read_buffer = read_buf;
+        if (result != CODE_SUCCESS) {
+            result = CODE_PARTIAL_SUCCESS;
+        }
     }
 
-    bin_writer_change_buffer(&self->writer, self->active_buffer->ibuf, self->active_buffer->size, true);
-    bin_reader_change_buffer(&self->reader, self->active_buffer->ibuf, self->active_buffer->size, true);
+    try_fail_seq(
+        bin_writer_change_buffer(&self->writer, self->write_buffer, self->write_buffer->size, true),
+        bin_reader_change_buffer(&self->reader, self->read_buffer, self->read_buffer->size, true));
 
 #if OS_CAPS(IO_DMA)
     if (self->dma != NULL) {
-        try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->active_buffer->ibuf->buf));
+        try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->read_buffer->buf));
     }
 #endif
 
@@ -574,7 +735,127 @@ static code_t __frame_buf_swap_buffers(frame_buf_t *self) {
     event_emit(&self->buffer_swapped, self, NULL);
 #endif
 
-    return CODE_SUCCESS;
+    return result;
+}
+
+code_t frame_buf_set_active_buffers(frame_buf_t *self, void *write_buffer, void *read_buffer) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(write_buffer != NULL || read_buffer != NULL, CODE_NULL_REF);
+
+    sindex_t ix_cur_write = write_buffer == NULL ? INDEX_INVALID : __frame_buf_current_write_index(self);
+    sindex_t ix_cur_read = read_buffer == NULL ? INDEX_INVALID : __frame_buf_current_read_index(self);
+    sindex_t ix_write_buf = INDEX_INVALID;
+    sindex_t ix_read_buf = INDEX_INVALID;
+
+    if (ix_cur_write != INDEX_INVALID && self->is_locked[ix_cur_write]) {
+        return error(CODE_INVALID_ACTION, "frame_buf_set_active_buffer: write frame buffer is locked");
+    }
+    if (ix_cur_read != INDEX_INVALID && self->is_locked[ix_cur_read]) {
+        return error(CODE_INVALID_ACTION, "frame_buf_set_active_buffer: read frame buffer is locked");
+    }
+
+    for (int i = 0; i < FRAME_BUF_MAX_BUFFERS; i++) {
+        if (write_buffer != NULL && self->buffers[i]->buf == write_buffer) {
+            if (self->is_locked[i]) {
+                return error(CODE_INVALID_ACTION, "frame_buf_set_active_buffer: frame buffer is locked");
+            }
+            if (ix_write_buf != INDEX_INVALID) {
+                warn("frame_buf_set_active_buffer: multiple write buffers found");
+            }
+            ix_write_buf = i;
+        }
+        if (read_buffer != NULL && self->buffers[i]->buf == read_buffer) {
+            if (self->is_locked[i]) {
+                return error(CODE_INVALID_ACTION, "frame_buf_set_active_buffer: frame buffer is locked");
+            }
+            if (ix_read_buf != INDEX_INVALID) {
+                warn("frame_buf_set_active_buffer: multiple write buffers found");
+            }
+            ix_read_buf = i;
+        }
+    }
+
+    if (write_buffer != NULL && ix_write_buf == INDEX_INVALID) {
+        return error(CODE_INVALID_ACTION, "frame_buf_set_active_buffer: write frame buffer not found");
+    }
+    if (read_buffer != NULL && ix_read_buf == INDEX_INVALID) {
+        return error(CODE_INVALID_ACTION, "frame_buf_set_active_buffer: read frame buffer not found");
+    }
+
+    return __set_buffers(self, 
+        write_buffer == NULL ? NULL : self->buffers[ix_write_buf], 
+        read_buffer == NULL ? NULL : self->buffers[ix_read_buf]);
+
+//     code_t result = CODE_SUCCESS;
+    
+//     if (write_buffer != NULL && ix_write_buf == ix_cur_write) {
+//         // already the current buffer
+//         result = CODE_NO_CHANGE;
+//     } else {
+//         self->write_buffer = self->buffers[ix_write_buf];
+//     }
+
+//     if (read_buffer != NULL && ix_read_buf == ix_cur_read) {
+//         // already the current buffer
+//         if (result == CODE_SUCCESS) {
+//             result = CODE_PARTIAL_SUCCESS;
+//         } else {
+//             result = CODE_NO_CHANGE;
+//         }
+//     } else {
+//         self->read_buffer = self->buffers[ix_read_buf];
+//         if (result != CODE_SUCCESS) {
+//             result = CODE_PARTIAL_SUCCESS;
+//         }
+//     }
+
+//     bin_writer_change_buffer(&self->writer, self->write_buffer, self->write_buffer->size, true);
+//     bin_reader_change_buffer(&self->reader, self->read_buffer, self->read_buffer->size, true);
+
+// #if OS_CAPS(IO_DMA)
+//     if (self->dma != NULL) {
+//         try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->read_buffer->buf));
+//     }
+// #endif
+
+// #if OS_CAPS(CORE_EVENTS)
+//     event_emit(&self->buffer_swapped, self, NULL);
+// #endif
+
+//     return result;
+}
+
+static code_t __frame_buf_swap_buffers(frame_buf_t *self) {
+    if (!self->is_locked[__frame_buf_current_write_index(self)]) {
+        return error(CODE_INVALID_ACTION, "frame_buf_swap_buffers: frame buffer is not locked");
+    }
+    
+    sindex_t ix_cur = __frame_buf_current_write_index(self);
+    sindex_t ix_next = __frame_buf_next_write_index(self);
+
+    if (ix_next < 0 || ix_next >= FRAME_BUF_MAX_BUFFERS || ix_cur == ix_next) {
+        return error(CODE_NULL_REF, "frame_buf_swap_buffers: no second buffer to swap to");
+    }
+
+    return __set_buffers(self, self->buffers[ix_next], self->buffers[ix_cur]);
+
+//     self->read_buffer = self->buffers[ix_cur];
+//     self->write_buffer = self->buffers[ix_next];
+
+//     bin_writer_change_buffer(&self->writer, self->write_buffer, self->write_buffer->size, true);
+//     bin_reader_change_buffer(&self->reader, self->read_buffer, self->read_buffer->size, true);
+
+// #if OS_CAPS(IO_DMA)
+//     if (self->dma != NULL) {
+//         try_fail(dma_ch_change_src(self->dma, DMA_PERIPH_RAM, self->read_buffer->buf));
+//     }
+// #endif
+
+// #if OS_CAPS(CORE_EVENTS)
+//     event_emit(&self->buffer_swapped, self, NULL);
+// #endif
+
+//     return CODE_SUCCESS;
 }
 
 code_t frame_buf_update(frame_buf_t *self) {
@@ -615,60 +896,56 @@ code_t frame_buf_update(frame_buf_t *self) {
 code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     validatec(self != NULL, CODE_NULL_REF);
     validatec(display != NULL, CODE_NULL_REF);
-    code_t result = __frame_buf_lock(self, __frame_buf_current_index(self));
 
-    if (result == CODE_RESOURCE_UNAVAILABLE || self->is_dma_writing) {
-        // is_write_pending indicates that when the frame buffer is unlocked, it should immediately
-        // begin another write to the display
-        self->is_write_pending = true;
-        return CODE_IN_PROGRESS;
-    } else if (FAILURE) {
-        return error(result, "frame_buf_write_to_display: unable to lock frame buffer");
-    }
-
-    return __frame_buf_write_to_display(self, display, __frame_buf_current_index(self));
+    rect2_t rect = drawing_surface_get_rect(&self->surface, true);
+    return __frame_buf_write_to_display_area(self, display, __frame_buf_current_write_index(self), &rect, self->writer.data->buf, self->writer.data->size);
+    // return __frame_buf_write_to_display(self, display, __frame_buf_current_index(self));
 }
 
-static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index) {
-    if (!self->is_locked[buf_index]) {
-        return error(CODE_INVALID_ACTION, "frame_buf_write_to_display: frame buffer[%i] is not locked", buf_index);
-    }
+// static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index) {
+//     // if (!self->is_locked[buf_index]) {
+//     //     return error(CODE_INVALID_ACTION, "frame_buf_write_to_display: frame buffer[%i] is not locked", buf_index);
+//     // }
     
-    self->is_write_pending = false;
+//     // self->is_write_pending = false;
 
-    if (self->buffers[1] != NULL) {
-        try_fail(__frame_buf_swap_buffers(self));
-    }
+//     // if (self->buffers[1] != NULL) {
+//     //     try_fail(__frame_buf_swap_buffers(self));
+//     // }
 
-    code_t result = display->set_addr_win(display, 
-        self->surface.rect.tl.x, 
-        self->surface.rect.tl.y, 
-        rect2_width(&self->surface.rect), 
-        rect2_height(&self->surface.rect));
+//     // TODO: is this function still necessary?
+//     rect2_t rect = drawing_surface_get_rect(&self->surface, true);
+//     return __frame_buf_write_to_display_area(self, display, buf_index, &rect, self->writer.data->buf, self->writer.data->size);
+
+// //     code_t result = display->set_addr_win(display, 
+// //         area->tl.x, 
+// //         area->tl.y, 
+// //         rect2_width(area), 
+// //         rect2_height(area));
     
-    if (SUCCESS) {
-#if OS_CAPS(IO_DMA)
-        if (self->dma != NULL) {
-            // enable data mode
-            self->is_dma_writing = true;
-            display_bus_write_data(&display->bus, NULL, 0);
-            result = dma_ch_start(self->dma);
-        } else {
-#endif
-            result = display_bus_write_data(&display->bus, self->writer.data->buf, self->writer.data->size);
-            __frame_buf_unlock(self, __frame_buf_current_index(self));
+// //     if (SUCCESS) {
+// // #if OS_CAPS(IO_DMA)
+// //         if (self->dma != NULL) {
+// //             // enable data mode
+// //             self->is_dma_writing = true;
+// //             display_bus_write_data(&display->bus, NULL, 0);
+// //             result = dma_ch_start(self->dma);
+// //         } else {
+// // #endif
+// //             result = display_bus_write_data(&display->bus, self->writer.data->buf, self->writer.data->size);
+// //             __frame_buf_unlock(self, __frame_buf_current_index(self));
 
-#if OS_CAPS(CORE_EVENTS)
-            event_emit(&self->write_complete, self, NULL);
-#endif
-        }
-#if OS_CAPS(IO_DMA)
-    } else {
-        return error(result, "failed to set address window");
-    }
+// // #if OS_CAPS(CORE_EVENTS)
+// //             event_emit(&self->write_complete, self, NULL);
+// // #endif
+// //         }
+// // #if OS_CAPS(IO_DMA)
+// //     } else {
+// //         return error(result, "failed to set address window");
+// //     }
 
-    return result;
-}
+// //     return result;
+// }
 
 #endif
 #endif

@@ -188,7 +188,7 @@ static void __init_st7735(uint8_t disp_num) {
 
     // st7735_spi_init(&st7735, spi, 14, 15, 13);
     // TODO: simply pass in spi_inst or inst_num here instead of making it 2 calls and passing stream
-    st7735_spi_init(&display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, DISPLAY_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
+    st7735_spi_init(&display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, DRAWING_SURFACE_ROTATION_90, &((size2_t){.width = 80, .height = 160}));
 
     // st7735_init(&st7735, 80, 160, 
     //     DISPLAY1_ROTATION_90, spi, dc, rst, blk);
@@ -213,7 +213,7 @@ static void __init_st7789v2(uint8_t disp_num) {
 
         __init_pio(disp_num);
         display_config_t config = DISPLAY_CONFIG();
-        config.rotation = DISPLAY_ROTATION_90;
+        config.rotation = DRAWING_SURFACE_ROTATION_90;
         config.resolution = &(size2_t){.width = 170, .height = 320};
         config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
         config.bus_params.custom_interface = custom_display_interface;
@@ -227,7 +227,7 @@ static void __init_st7789v2(uint8_t disp_num) {
     {
         __init_spi(disp_num);
         st7789v2_spi_init(&st7789v2, &display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
-            &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
+            &DISPLAY_CONFIG(.rotation = DRAWING_SURFACE_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
     }
     
     // display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);

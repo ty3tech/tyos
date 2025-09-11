@@ -233,7 +233,7 @@ typedef enum {
 typedef enum {
     COLOR_MODE_DEFAULT,
     COLOR_MODE_MONO, // 1-bit
-    COLOR_MODE_BGR111, // 3-bit grayscale
+    COLOR_MODE_8BIT, // TODO: determine what the format is? could be an index? or e.g. RRRGGBBB or another variation?
     COLOR_MODE_RGB111, // 3-bit grayscale
     COLOR_MODE_RGB444, // 12-bit
     COLOR_MODE_RGB565, // 16-bit
@@ -241,12 +241,16 @@ typedef enum {
     COLOR_MODE_RGB888, // 24-bit
     COLOR_MODE_RGBA8888, // 32-bit
     COLOR_MODE_ARGB8888, // 32-bit
+    COLOR_MODE_BGR111, // 3-bit grayscale
     COLOR_MODE_BGR444, // 12-bit
     COLOR_MODE_BGR565, // 16-bit
     COLOR_MODE_BGR666, // 18-bit
     COLOR_MODE_BGR888, // 24-bit
     COLOR_MODE_BGRA8888, // 32-bit
     COLOR_MODE_ABGR8888, // 32-bit
+    COLOR_MODE_IX8,
+    COLOR_MODE_IX16,
+    COLOR_MODE_IX32,
 } color_mode_t;
 
 // https://en.wikipedia.org/wiki/Alpha_compositing

@@ -53,9 +53,11 @@ typedef struct __display {
     display_driver_t *driver;
     display_bus_t bus;
     drawing_surface_t surface;
+    // the native width of the display, before any transformations
     display_dim_t width;
+    // the native height of the display, before any transformations
     display_dim_t height;
-    display_rotation_t rotation;
+    // drawing_surface_rotation_t rotation;
     display_window_t win;
     code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
     struct __frame_buf *(*create_frame_buf)(struct __display *display, struct __frame_buf_config *config);
@@ -64,7 +66,7 @@ typedef struct __display {
     display_caps_t can_scroll;
     display_caps_t can_rotate;
     display_caps_t can_set_backlight;
-    code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
+    code_t (*set_rotation)(struct __display *display, drawing_surface_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
     code_t (*set_color_mode)(struct __display *display, color_mode_t color_mode);
     code_t (*get_serial_config)(struct __display *display, serial_config_t *out_config);
@@ -74,10 +76,10 @@ typedef struct __display {
 
 typedef struct {
     impl_t display_impl;
-    display_rotation_t rotation;
+    drawing_surface_rotation_t rotation;
     size2_t *resolution;
     color_mode_t color_mode;
-    code_t (*set_rotation)(struct __display *display, display_rotation_t rot);
+    code_t (*set_rotation)(struct __display *display, drawing_surface_rotation_t rot);
     code_t (*set_backlight)(struct __display *display, float brightness);
     code_t (*init_frame_buf)(struct __display *display, struct __frame_buf *frame_buf, struct __frame_buf_config *config);
     code_t (*set_color_mode)(struct __display *display, color_mode_t color_mode);
@@ -91,7 +93,7 @@ typedef struct {
 
 #define DISPLAY_CONFIG_DEFAULTS \
     .display_impl = NULL, \
-    .rotation = DISPLAY_ROTATION_0, \
+    .rotation = DRAWING_SURFACE_ROTATION_0, \
     .resolution = NULL, \
     .color_mode = COLOR_MODE_DEFAULT, \
     .set_rotation = NULL, \
@@ -130,8 +132,11 @@ code_t display_set_color_mode(color_mode_t color_mode);
 code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color);
 code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha);
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
+code_t display_draw(display_t *self, rect2_t *area, byte_t *px_map);
+display_orientation_t display_get_native_orientation(display_t *display);
 display_orientation_t display_get_orientation(display_t *display);
 size2_t display_get_resolution(display_t *display);
+pt2_t display_get_win_offset(display_t *self);
 bounds2_t display_get_bounds(display_t *display);
 code_t display_reset(display_t *display, bool hard_reset);
 code_t display_reinit(display_t *self, byte_t *init_args);

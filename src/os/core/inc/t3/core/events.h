@@ -31,6 +31,26 @@ typedef struct {
     __VA_ARGS__ \
 })
 
+typedef struct {
+    code_t (*enqueue_event)(event_args_t *eargs, event_handler_t dispose_callback);
+    void (*process_queued_events)();
+} event_coordinator_t;
+
+typedef struct __queued_event {
+    event_t *event;
+    void *sender;
+    void *args;
+    void *state;
+    event_handler_t dispose_callback;
+} queued_event_t;
+
+typed_queue_def(event, queued_event);
+typed_pool_def(event, queued_event);
+
+
+extern event_coordinator_t *event_coordinator;
+
+
 event_t *event_create();
 event_t *event_init(event_t *self);
 code_t event_subscribe(event_t *event, event_handler_t callback, void *state);
@@ -58,18 +78,11 @@ bool event_manager_is_subscribed(event_manager_t *self, void *event_id, event_ha
 void event_manager_dispose(event_manager_t *self);
 
 
-
-typedef struct __queued_event {
-    event_t *event;
-    void *sender;
-    void *args;
-    void *state;
-    event_handler_t dispose_callback;
-} queued_event_t;
-
-typed_queue_def(event, queued_event);
-typed_pool_def(event, queued_event);
-
+code_t event_coordinator_init(event_coordinator_t *self, 
+    code_t (*enqueue_event)(event_args_t *eargs, event_handler_t dispose_callback), 
+    void (*process_queued_events)());
+code_t event_enqueue(event_t *event, void *sender, void *args, void *state, event_handler_t dispose_callback);
+code_t event_enqueue_args(event_args_t *eargs, event_handler_t dispose_callback);
 void *queued_event_dispose_args(event_args_t *eargs);
 
 

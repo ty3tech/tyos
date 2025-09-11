@@ -4,6 +4,8 @@ beginsection("MOD_LVGL")
 set(IMPL_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/module.c
     ${CMAKE_CURRENT_LIST_DIR}/lvglex.c
+    ${CMAKE_CURRENT_LIST_DIR}/example1.c
+    ${CMAKE_CURRENT_LIST_DIR}/example2.c
 )
 
 set(INC_DIRS

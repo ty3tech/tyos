@@ -14,7 +14,7 @@ typed_pool_impl(event, queued_event);
 void *queued_event_dispose_args(event_args_t *eargs) {
     if (eargs->args != NULL) {
         // TODO: try_free?
-        mem->free(eargs->args);
+        FREE(eargs->args);
     }
     return NULL;
 }
@@ -101,6 +101,15 @@ len_t event_manager_subscriber_count(event_manager_t *self, void *event_id) {
 }
 
 void event_emit(event_t *event, void *sender, void *args) {
+    if (event == NULL) {
+        error(CODE_NULL_REF, "event_emit called with NULL event");
+        return;
+    }
+
+    if (event->subscriber_count < 1) {
+        return;
+    }
+    
     void *result = NULL;
     event_args_t eargs = {
         .event = event,
@@ -328,6 +337,62 @@ void event_manager_dispose(event_manager_t *self) {
 
 void event_manager_set_enabled(event_manager_t *self, bool enabled) {
     self->is_enabled = enabled;
+}
+
+
+
+
+/********* QUEUED EVENTS *********/
+event_coordinator_t *event_coordinator = NULL;
+
+code_t event_enqueue_args(event_args_t *eargs, event_handler_t dispose_callback) {
+    if (event_coordinator != NULL && event_coordinator->enqueue_event != NULL) {
+        return event_coordinator->enqueue_event(eargs, dispose_callback);
+    } else {
+        if (event_coordinator == NULL) {
+            warn("event_enqueue_args called but no event_coordinator initialized, emitting immediately");
+        } else if (event_coordinator->enqueue_event == NULL) {
+            warn("event_enqueue_args called but event_coordinator has no enqueue_event function, emitting immediately");
+        }
+
+        event_emit(eargs->event, eargs->sender, eargs->args);
+
+        if (dispose_callback != NULL) {
+            dispose_callback(eargs);
+        }
+    }
+}
+
+code_t event_enqueue(event_t *event, void *sender, void *args, void *state, event_handler_t dispose_callback) {
+    event_args_t eargs = {
+        .event = event,
+        .sender = sender,
+        .args = args,
+        .state = state,
+        .return_code = CODE_SUCCESS,
+        .result = NULL
+    };
+    return event_enqueue_args(&eargs, dispose_callback);
+}
+
+// TODO: move these somewhere else?
+code_t event_coordinator_init(event_coordinator_t *self, 
+    code_t (*enqueue_event)(event_args_t *eargs, event_handler_t dispose_callback), 
+    void (*process_queued_events)()) {
+    validatec(self != NULL, CODE_NULL_REF);
+    validatec(enqueue_event != NULL, CODE_NULL_REF);
+    validatec(process_queued_events != NULL, CODE_NULL_REF);
+        
+    if (event_coordinator != NULL) {
+        return error(CODE_INVALID_STATE, "an event_coordinator already initialized, to replace it first call event_coordinator_dispose");
+    }
+    
+    self->enqueue_event = enqueue_event;
+    self->process_queued_events = process_queued_events;
+
+    event_coordinator = self;
+    
+    return CODE_SUCCESS;
 }
 
 

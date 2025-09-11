@@ -95,31 +95,7 @@ static const byte_t __ssd1309_set_addr_win_seq[] = {
     DBUS_END_SEQ()             			
 };
 
-display_driver_t display_driver_ssd1309 = {
-    debug_name_init("ssd1309_driver")
-    .width = SSD1309_DRIVER_WIDTH,
-    .height = SSD1309_DRIVER_HEIGHT,
-    .max_speed_hz = FREQ_MHZ(4),
-    .supported_color_modes = {
-        .len = 1,
-        .modes = (color_mode_t[]){
-            COLOR_MODE_MONO
-        }
-    },
-    .init_seq = __ssd1309_128x64_noname_init_seq,
-    .set_addr_win_seq = __ssd1309_set_addr_win_seq,
-    // use default sequences for the rest
-    .reset_seq = NULL,
-    .cmd_mode_seq = NULL,
-    .select_seq = NULL,
-    .deselect_seq = NULL,
-    .data_mode_seq = NULL,
-    .cmd_mode = IO_PIN_ACTIVE_LOW,
-    .rst_mode = IO_PIN_ACTIVE_LOW,
-    .cs_mode = IO_PIN_ACTIVE_LOW,
-    .dbus_cad = DBUS_CAD_001,
-    .use_seq_for_pin_ops = false,
-    .rst_interval_ms = 100,
-};
+extern display_driver_t display_driver_ssd1309;
+
 
 #endif

@@ -6,6 +6,8 @@
 #include "t3/ic/displays/st7789v2.h"
 
 
+#if OS_CAPS(IC_DISPLAY_MGR)
+
 #define __ensure_component(_type, _component, _allocd) \
     bool _allocd = false; \
     if (_component == NULL) { \
@@ -22,6 +24,19 @@
     }
 
 
+static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display) {
+    validatec(self != NULL && display != NULL, CODE_NULL_REF);
+
+    managed_display_t *managed_display = MALLOC0(sizeof(managed_display_t));
+    validate_alloc(managed_display);
+
+    managed_display->display = display;
+    managed_display->display_impl = display->impl;
+    managed_display->frame_buf = NULL;
+
+    return arraylist_add(&self->displays, managed_display);
+}
+
 static code_t __init_spi(display_mgr_t *self, display_mgr_bus_config_t *bus_config) {
     validatec(self != NULL && bus_config != NULL, CODE_NULL_REF);
     validatec(bus_config->bus_type == DISPLAY_MGR_BUS_TYPE_SPI, CODE_INVALID_STATE);
@@ -34,8 +49,8 @@ static code_t __init_spi(display_mgr_t *self, display_mgr_bus_config_t *bus_conf
 
     validatec(spi != NULL, CODE_INVALID_INST);
 
-    io_pin_t *sck = board_claim_pin(board, bus_config->spi.sck, PIN_NUM_SCHEME_GPIO);
-    io_pin_t *mosi = board_claim_pin(board, bus_config->spi.mosi, PIN_NUM_SCHEME_GPIO);
+    io_pin_t *sck = board_claim_pin(board, bus_config->spi.sck, bus_config->pin_num_scheme);
+    io_pin_t *mosi = board_claim_pin(board, bus_config->spi.mosi, bus_config->pin_num_scheme);
 
     validatec(mosi != NULL && sck != NULL, CODE_INVALID_INST);
 
@@ -45,10 +60,10 @@ static code_t __init_spi(display_mgr_t *self, display_mgr_bus_config_t *bus_conf
     spi_device_t *spi_dev = bus_config->spi.spi_dev;
     
     if (bus_config->spi.miso != INST_NUM_INVALID) {
-        miso = board_claim_pin(board, bus_config->spi.miso, PIN_NUM_SCHEME_GPIO);
+        miso = board_claim_pin(board, bus_config->spi.miso, bus_config->pin_num_scheme);
     }
     if (bus_config->spi.cs != INST_NUM_INVALID) {
-        cs = board_claim_pin(board, bus_config->spi.cs, PIN_NUM_SCHEME_GPIO);
+        cs = board_claim_pin(board, bus_config->spi.cs, bus_config->pin_num_scheme);
     }
 
     if (spi_dev == NULL) {
@@ -144,7 +159,7 @@ code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_conf
         return error(_os_code, "failed to initialize ssd1306 i2c");
     }
 
-    return arraylist_add(&self->displays, config->display);
+    return __display_mgr_add_display(self, config->display);
 }
 #endif
 
@@ -172,7 +187,7 @@ code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_conf
         __revert_component(config->display, display_allocd);
     }
 
-    return arraylist_add(&self->displays, config->display);
+    return __display_mgr_add_display(self, config->display);
 }
 #endif
 
@@ -199,7 +214,7 @@ code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_conf
         return error(_os_code, "failed to initialize ssd1351 spi");
     }
 
-    return arraylist_add(&self->displays, config->display);
+    return __display_mgr_add_display(self, config->display);
 }
 #endif
 
@@ -227,7 +242,7 @@ code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_confi
         config->display->set_backlight(&config->display, 1.0);
     }
 
-    return arraylist_add(&self->displays, config->display);
+    return __display_mgr_add_display(self, config->display);
 }
 #endif
 
@@ -264,7 +279,7 @@ code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_con
         config->display->set_backlight(config->display, 1.0);
     }
 
-    return arraylist_add(&self->displays, config->display);
+    return __display_mgr_add_display(self, config->display);
 }
 
 #if HAL_CAPS(PIO)
@@ -279,7 +294,7 @@ static void display_mgr_add_st7789v2_pio(display_mgr_t *self, io_pin_t *dc, io_p
 
         __init_pio(disp_num);
         display_config_t config = DISPLAY_CONFIG();
-        config.rotation = DISPLAY_ROTATION_90;
+        config.rotation = DRAWING_SURFACE_ROTATION_90;
         config.resolution = &(size2_t){.width = 170, .height = 320};
         config.bus_params.interface = DISPLAY_BUS_INTERFACE_SPI4;
         config.bus_params.custom_interface = custom_display_interface;
@@ -293,7 +308,7 @@ static void display_mgr_add_st7789v2_pio(display_mgr_t *self, io_pin_t *dc, io_p
     {
         __init_spi(disp_num);
         st7789v2_spi_init(&st7789v2, &display_test_mod.display, &spi_slave[disp_num], dc, rst, blk, 
-            &DISPLAY_CONFIG(.rotation = DISPLAY_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
+            &DISPLAY_CONFIG(.rotation = DRAWING_SURFACE_ROTATION_90, .resolution = &(size2_t){.width = 170, .height = 320}));
     }
     
     // display_test_mod.display.set_backlight(&display_test_mod.display, 1.0);
@@ -397,7 +412,8 @@ sindex_t display_mgr_get_display_index(display_mgr_t *self, display_t *display) 
     }
 
     for (sindex_t i = 0; i < self->displays.count; i++) {
-        if (arraylist_get(&self->displays, i) == display) {
+        managed_display_t *md = arraylist_get(&self->displays, i);
+        if (md->display == display) {
             return i;
         }
     }
@@ -414,7 +430,12 @@ display_t *display_mgr_get_default(display_mgr_t *self) {
     if (self->default_display != NULL) {
         return self->default_display;
     } else if (self->displays.count > 0) {
-        return arraylist_get(&self->displays, 0);
+        managed_display_t *md = arraylist_get(&self->displays, 0);
+        if (md == NULL) {
+            error(CODE_NULL_REF, "Managed display 0 is a NULL");
+            return NULL;
+        }
+        return md->display;
     } else {
         error(CODE_NULL_REF, "No displays available");
         return NULL;
@@ -431,3 +452,5 @@ code_t display_mgr_set_default(display_mgr_t *self, display_t *display) {
     self->default_display = display;
     return CODE_SUCCESS;
 }
+
+#endif

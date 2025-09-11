@@ -128,43 +128,45 @@ static code_t __st7789v2_display_set_backlight(display_t *display, float value) 
     return st7789v2_set_backlight(self, value);
 }
 
-static code_t __st7789v2_set_rotation(st7789v2_t *self, display_rotation_t r, bool send_cmd) {
-    self->display->rotation = r % 4;
+static code_t __st7789v2_set_rotation(st7789v2_t *self, drawing_surface_rotation_t r, bool send_cmd) {
+    if (self->display->surface.rotation != r) {
+        try_fail(drawing_surface_rotate(&self->display->surface, r));
+    }
 
-    switch (self->display->rotation) {
-        case DISPLAY_ROTATION_0:
+    switch (self->display->surface.rotation) {
+        case DRAWING_SURFACE_ROTATION_0:
             self->madctl.mx = true;
             self->madctl.my = true;
             self->madctl.mv = false;
             // madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MY | ST7735_MADCTL_RGB;
-            self->display->surface.rect.br = (pt2_t){ .x = self->display->width, .y = self->display->height };
+            // self->display->surface.rect.br = (pt2_t){ .x = self->display->width, .y = self->display->height };
             // self->display->win.xstart = self->display->win.colstart;
             // self->display->win.ystart = self->display->win.rowstart;
             break;
-        case DISPLAY_ROTATION_90:
+        case DRAWING_SURFACE_ROTATION_90:
             self->madctl.mx = false;
             self->madctl.my = true;
             self->madctl.mv = true;
-            self->display->surface.rect.br = (pt2_t){ .x = self->display->height, .y = self->display->width };
+            // self->display->surface.rect.br = (pt2_t){ .x = self->display->height, .y = self->display->width };
             // madctl = ST7735_MADCTL_MY | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
             // self->display->win.ystart = self->display->win.colstart;
             // self->display->win.xstart = self->display->win.rowstart;
             break;
-        case DISPLAY_ROTATION_180:
+        case DRAWING_SURFACE_ROTATION_180:
             self->madctl.mx = false;
             self->madctl.my = false;
             self->madctl.mv = false;
             // madctl = ST7735_MADCTL_RGB;
-            self->display->surface.rect.br = (pt2_t){ .x = self->display->width, .y = self->display->height };
+            // self->display->surface.rect.br = (pt2_t){ .x = self->display->width, .y = self->display->height };
             // self->display->win.xstart = self->display->win.colstart;
             // self->display->win.ystart = self->display->win.rowstart;
             break;
-        case DISPLAY_ROTATION_270:
+        case DRAWING_SURFACE_ROTATION_270:
             self->madctl.mx = true;
             self->madctl.my = false;
             self->madctl.mv = true;
             // madctl = ST7735_MADCTL_MX | ST7735_MADCTL_MV | ST7735_MADCTL_RGB;
-            self->display->surface.rect.br = (pt2_t){ .x = self->display->height, .y = self->display->width };
+            // self->display->surface.rect.br = (pt2_t){ .x = self->display->height, .y = self->display->width };
             // self->display->win.ystart = self->display->win.colstart;
             // self->display->win.xstart = self->display->win.rowstart;
             break;
@@ -173,14 +175,16 @@ static code_t __st7789v2_set_rotation(st7789v2_t *self, display_rotation_t r, bo
     // self->display->win.xstart = (ST7735_DRIVER_WIDTH - rect2_width(&self->display->surface.rect)) / 2;
     // self->display->win.ystart = (ST7735_DRIVER_HEIGHT - rect2_height(&self->display->surface.rect)) / 2;
 
-    if (self->madctl.mv) {
-        // flip horizontal/vertical orientation
-        self->display->win.xstart = (ST7789v2_DRIVER_HEIGHT - self->display->height) / 2;
-        self->display->win.ystart = (ST7789v2_DRIVER_WIDTH - self->display->width) / 2;
-    } else {
-        self->display->win.xstart = (ST7789v2_DRIVER_WIDTH - self->display->width) / 2;
-        self->display->win.ystart = (ST7789v2_DRIVER_HEIGHT - self->display->height) / 2;
-    }
+    // TODO: display implementation should not be reaching through the display to change these...
+    // instead the display will calculate these based on rotation when it needs them
+    // if (self->madctl.mv) {
+    //     // flip horizontal/vertical orientation
+    //     self->display->win.xstart = (ST7789v2_DRIVER_HEIGHT - self->display->height) / 2;
+    //     self->display->win.ystart = (ST7789v2_DRIVER_WIDTH - self->display->width) / 2;
+    // } else {
+    //     self->display->win.xstart = (ST7789v2_DRIVER_WIDTH - self->display->width) / 2;
+    //     self->display->win.ystart = (ST7789v2_DRIVER_HEIGHT - self->display->height) / 2;
+    // }
 
     if (send_cmd) {
         return __st7789v2_update_madctl(self);
@@ -211,17 +215,17 @@ static code_t __st7789v2_set_color_mode(display_t *display, color_mode_t color_m
     __st7789v2_update_madctl(self);
 }
 
-static code_t __st7789v2_display_set_rotation(display_t *self, display_rotation_t r) {
+static code_t __st7789v2_display_set_rotation(display_t *self, drawing_surface_rotation_t r) {
     return __st7789v2_set_rotation((st7789v2_t*)self->impl, r, true);
 }
 
-static code_t __st7789v2_display_init_rotation(display_t *self, display_rotation_t r) {
+static code_t __st7789v2_display_init_rotation(display_t *self, drawing_surface_rotation_t r) {
     return __st7789v2_set_rotation((st7789v2_t*)self->impl, r, false);
 }
 
 static byte_t *__st7789v2_get_init_args(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]) {
     st7789v2_t *self = display->impl;
-    __st7789v2_set_rotation(self, display->rotation, false);
+    __st7789v2_set_rotation(self, display->surface.rotation, false);
     init_args_data[0] = __st7789v2_madctl_to_reg(self->madctl);
     return init_args_data;
 }

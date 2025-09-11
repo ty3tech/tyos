@@ -403,6 +403,10 @@ static void __gpio_irq_handler(uint gpio, uint32_t event_mask) {
     irq_event_type_t irq_events = __translate_event_mask(event_mask);
     gpio_irq_event_args_t args = { .pin = pin, .event_mask = irq_events };
 
+    if (irq->handler != NULL) {
+        irq->handler();
+    }
+
     event_manager_emit(&irq->events, &IRQ_EVENT_TRIGGERED, irq, &args);
     event_manager_emit(&irq->events, &IRQ_EVENT_GPIO, irq, &args);
 

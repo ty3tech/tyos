@@ -13,6 +13,16 @@
 
 #define CANVAS_DEFAULT_FONT &ascii_font
 
+typedef struct __icanvas icanvas_t;
+
+typedef struct __icanvas {
+    drawing_surface_t *surface;
+    void (*draw_circle)(icanvas_t *self, pt1_t x0, pt1_t y0, dim_t r, color_t color, dim_t thickness);
+    void (*draw_hline)(icanvas_t *self, pt1_t x, pt1_t y, dim_t w, color_t color, dim_t thickness);
+    void (*draw_triangle)(icanvas_t *self, pt1_t x0, pt1_t y0, pt1_t x1, pt1_t y1, pt1_t x2, pt1_t y2, color_t color, dim_t thickness);
+    impl_t impl;
+} icanvas_t;
+
 typedef struct {
     drawing_surface_t *surface;
     text_wrap_t wrap_text;
@@ -20,6 +30,7 @@ typedef struct {
     color_t clear_color;
     len_t draw_count;
     nullable_rect2_t scissor;
+    impl_t impl;
 } canvas_t;
 
 typedef struct {
@@ -33,7 +44,7 @@ typedef struct {
 } canvas_text_params_t;
 
 
-void canvas_init(canvas_t *self, drawing_surface_t *surface, font_t *default_font);
+code_t canvas_init(canvas_t *self, drawing_surface_t *surface, font_t *default_font);
 void canvas_set_surface(canvas_t *self, drawing_surface_t *surface);
 
 void canvas_draw_px(canvas_t *self, pt1_t x, pt1_t y, color_t color);

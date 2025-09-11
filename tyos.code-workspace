@@ -8,6 +8,12 @@
 		},
 		{
 			"path": "../tundrata"
+		},
+		{
+			"path": "../ccsense"
+		},
+		{
+			"path": "../srsense"
 		}
 	],
 	
@@ -254,7 +260,11 @@
 			"multicore.h": "c",
 			"clocks.h": "c",
 			"buzzer.h": "c",
-			"lvgl.h": "c"
+			"lvgl.h": "c",
+			"drawing.h": "c",
+			"ssd1309.h": "c",
+			"ultrasonic.h": "c",
+			"convert.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

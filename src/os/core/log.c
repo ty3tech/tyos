@@ -319,6 +319,10 @@ WEAK code_t hal_log_stream(ilog_writer_t *log, log_config_t *config, log_severit
 #if OS_CAPS_OR(CORE_CLI, CORE_STREAM)
 
 static code_t __hal_log_writer_flush(ilog_writer_t *log) {
+    if (log->status >= LOG_WRITER_STATUS_FLUSHING) {
+        return CODE_INVALID_STATE;
+    }
+
     hal_log_writer_t *self = (hal_log_writer_t*)log;
 #if OS_CAPS(CORE_ATOMIC)
     atomic_op_t *op = atomic_transient_begin();

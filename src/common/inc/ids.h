@@ -74,3 +74,7 @@ extern const id32_t ID_MOD_TUNDRATA;
 #define ID_MOD_TUNDRATA_VAL 0xC91B8C8B
 extern const id32_t ID_MOD_LVGLEX;
 #define ID_MOD_LVGLEX_VAL 0x086CE33D
+extern const id32_t ID_MOD_CCSENSE;
+#define ID_MOD_CCSENSE_VAL 0xAF08996C
+extern const id32_t ID_MOD_SRSENSE;
+#define ID_MOD_SRSENSE_VAL 0xB78021A0

@@ -39,15 +39,23 @@ void hw_claims_clear(hw_claims_t *self) {
 // }
 
 code_t hw_claims_init(hw_claims_t *self, inst_num_t min_allowed, inst_num_t max_allowed) {
-    len_t max_bits = sizeof(self->mask) * BITS_PER_BYTE;
-    validatecsf(max_allowed <= max_bits, CODE_INVALID_ARGS, "max_allowed: %d is greater than the bit length of the claims mask: %d. try using a higher precision mask.", max_allowed, max_bits);
+    validatec(self != NULL, CODE_NULL_REF);
+    validatecsf(min_allowed < max_allowed && max_allowed < HW_CLAIMS_MAX_LEN, CODE_INVALID_ARGS, "min_allowed: %d, max_allowed: %d are out of range", min_allowed, max_allowed);
 
     divmodu32_result_t divmod = divmodu32(max_allowed, 8);
-    self->mask = mem->alloc0(divmod.quotient + (divmod.remainder > 0 ? 1 : 0));
-    
+    self->mask_size = (divmod.quotient + (divmod.remainder > 0 ? 1 : 0));
+    if (self->mask_size == 0) {
+        return error(CODE_INVALID_SIZE, "cannot create claims with zero size");
+    } else if (self->mask_size > HW_CLAIMS_MASK_SIZE_MAX) {
+        return error(CODE_INVALID_SIZE, "cannot create claims larger than 32 bytes: %i bytes requested", self->mask_size);
+    }
+    self->mask = MALLOC0(self->mask_size);
+    validate_alloc(self->mask);
     // hw_claims_reset(self);
     self->min_allowed = min_allowed;
     self->max_allowed = max_allowed;
+
+    return CODE_SUCCESS;
 }
 
 code_t hw_claims_request_any(hw_claims_t *self, inst_num_t *claim_out) {

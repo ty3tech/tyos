@@ -12,6 +12,7 @@ import os
 
 
 TYOS_PRESET = os.environ["TYOS_PRESET"]
+T3_DIR = path(os.environ["T3_DIR"])
 TYOS_DIR = path(os.environ["TYOS_DIR"])
 TYOS_CONFIG_DIR = TYOS_DIR["config"]
 TYOS_RESX_DIR = TYOS_CONFIG_DIR["resx"]

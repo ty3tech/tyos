@@ -22,21 +22,21 @@
 #define snx4165_pio_offset_mainloop 1u
 
 static const uint16_t snx4165_pio_program_instructions[] = {
-    0xa043, //  0: mov    y, null
+    0xa043, //  0: mov    y, null                    
             //     .wrap_target
-    0xa023, //  1: mov    x, null
-    0xe02f, //  2: set    x, 15
-    0xf800, //  3: set    pins, 0         side 1
-    0xf801, //  4: set    pins, 1         side 1
-    0x5001, //  5: in     pins, 1         side 0
-    0x1845, //  6: jmp    x--, 5          side 1
-    0x4070, //  7: in     null, 16
-    0xa026, //  8: mov    x, isr
-    0x00ab, //  9: jmp    x != y, 11
-    0x0001, // 10: jmp    1
-    0xa041, // 11: mov    y, x
-    0x8020, // 12: push   block
-    0xc021, // 13: irq    wait 1
+    0xa023, //  1: mov    x, null                    
+    0xe02f, //  2: set    x, 15                      
+    0xf800, //  3: set    pins, 0         side 1     
+    0xf801, //  4: set    pins, 1         side 1     
+    0x5001, //  5: in     pins, 1         side 0     
+    0x1845, //  6: jmp    x--, 5          side 1     
+    0x4070, //  7: in     null, 16                   
+    0xa026, //  8: mov    x, isr                     
+    0x00ab, //  9: jmp    x != y, 11                 
+    0x0001, // 10: jmp    1                          
+    0xa041, // 11: mov    y, x                       
+    0x8020, // 12: push   block                      
+    0xc021, // 13: irq    wait 1                     
             //     .wrap
 };
 

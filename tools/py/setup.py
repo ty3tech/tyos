@@ -22,6 +22,8 @@ setup(
     ],
     entry_points={
         "console_scripts": [
+            "tyos_mod_create = tyos.mod:tyos_mod_create",
+            "tyos_gen_id = tyos.gen_id:tyos_gen_id",
             "tyos_gen_fonts = tyos.gui.gen_fonts:tyos_gen_fonts",
             "tyos_gen_resx = tyos.resx:tyos_gen_resx",
             "rp2_pio_compile = tyos.rp2.pio:rp2_pio_compile",

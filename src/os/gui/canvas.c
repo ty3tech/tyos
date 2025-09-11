@@ -17,13 +17,17 @@
 
 
 // CANVAS
-void canvas_init(canvas_t *self, drawing_surface_t *surface, font_t *default_font) {
+code_t canvas_init(canvas_t *self, drawing_surface_t *surface, font_t *default_font) {
+    validatec(self != NULL && surface != NULL, CODE_NULL_REF);
+    
     self->wrap_text = TEXT_WRAP_NONE;
     self->clear_color = COLOR_BLACK;
     self->scissor.has_value = false;
     self->draw_count = 0;
     self->default_font = default_font;
+
     canvas_set_surface(self, surface);
+    return CODE_SUCCESS;
 }
 
 void canvas_set_surface(canvas_t *self, drawing_surface_t *surface) {

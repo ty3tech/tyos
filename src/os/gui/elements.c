@@ -996,7 +996,7 @@ static code_t __gui_scene_dispose(gui_scene_t *scene) {
 }
 
 void gui_interface_elements_init(gui_interface_elements_t *self) {
-    gui_interface_retained_init(&self->base);
+    gui_interface_retained_init(&self->base, GUI_IMPL_ELEMENTS);
     self->base.impl = self;
 }
 

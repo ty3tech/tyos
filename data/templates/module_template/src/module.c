@@ -1,4 +1,4 @@
-#include "t3/modules/TEMPLATE/module.h"
+#include "t3/modules/template/module.h"
 
 
 

@@ -158,7 +158,7 @@ typedef struct {
 } ctrl_config_t;
 
 #if OS_CAPS(CORE_PROPS)
-#define CTRL_CONFIG_PROPS_DEFAULT
+#define CTRL_CONFIG_PROPS_DEFAULT \
     .prop = NULL,
 #else
 #define CTRL_CONFIG_PROPS_DEFAULT

@@ -17,12 +17,6 @@ typedef struct {
     display_dim_t y;
 } px_t;
 
-typedef enum {
-    DISPLAY_ROTATION_0 = 0,
-    DISPLAY_ROTATION_90 = 1,
-    DISPLAY_ROTATION_180 = 2,
-    DISPLAY_ROTATION_270 = 3,
-} display_rotation_t;
 
 // TODO: is this indicating the natural orientation of the display? i.e. which axis is larger? 
 // or is it indicating the current orientation taking into account rotation?

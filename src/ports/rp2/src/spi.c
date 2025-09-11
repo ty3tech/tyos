@@ -449,7 +449,7 @@ code_t hal_spi_activate(spi_bus_t *self) {
             } else {
                 if (!board_try_claim_pin(self->board, pins[i]->pin_num, PIN_SCHEME, NULL)) {
                     // TODO: should this fail the activation?
-                    error(CODE_CLAIM_FAIL, "spi%u failed to claim pin%u (%s)", self->inst_num, pins[i]->pin_num, (i == 0 ? "MOSI" : (i == 1 ? "MISO" : "SCK")));
+                    warn("spi%u failed to claim pin%u (%s)", self->inst_num, pins[i]->pin_num, (i == 0 ? "MOSI" : (i == 1 ? "MISO" : "SCK")));
                 }
             }
         }

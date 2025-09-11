@@ -42,6 +42,18 @@
             "type": "promptString",
             "default": "all",
             "description": "operation: enter the operation to perform."
+        },
+        {
+            "id": "mod_name",
+            "type": "promptString",
+            "default": "",
+            "description": "mod_name: enter the name of the module to create."
+        },
+        {
+            "id": "mod_root",
+            "type": "promptString",
+            "default": "",
+            "description": "mod_root: enter the root directory to create the module within. this should be the target parent directory of the module, and a dir with the name of the module can not already exist there."
         }
     ],
     "configurations": [
@@ -151,7 +163,17 @@
             "request": "launch",
             "program": "${env:TYOS_DIR}/tools/py/tyos/gen_id.py",
             "console": "integratedTerminal",
-            "args": "id_name=${input:id_name} id_len=${input:id_len} overwrite=${input:overwrite}"
+            "args": "id_name=${input:id_name} id_len=${input:id_len} overwrite=${input:overwrite}",
+            "justMyCode": false
+        },
+        {
+            "name": "py: create_mod",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${env:TYOS_DIR}/tools/py/tyos/mod.py",
+            "console": "integratedTerminal",
+            "args": "name=${input:mod_name} root_dir=${input:mod_root}",
+            "justMyCode": false
         },
         {
             "name": "py: caps",

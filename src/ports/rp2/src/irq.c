@@ -208,10 +208,25 @@ code_t hal_irq_enable(irq_t *self) {
 #endif
     } else if (self->type == IRQ_TYPE_DMA) {
 #if OS_CAPS(IO_DMA)
-        // return error(CODE_INVALID_ACTION, "hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_irq_set_enabled instead of hal_irq_enable");
-        warn("hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_irq_set_enabled instead of hal_irq_enable");
-        // result = rp2_dma_ch_irq_set_enabled(self, true);
-        return CODE_UNHANDLED;
+        // inst_num_t dma_inst = DMA_IRQ_INST_TO_DMA_CH(self->inst_num);
+        // dma_channel_t *dma = board_get_dma_ch(board_get_local(), dma_inst);
+
+        // if (dma == NULL) {
+        //     error(CODE_INVALID_INST, "hal_irq_enable: failed to get DMA channel for irq %i", self->inst_num);
+        //     return CODE_UNHANDLED;
+        // }
+
+        inst_num_t dma_inst; // = DMA_IRQ_INST_TO_DMA_CH(self->inst_num);
+        result = rp2_dma_ch_irq_set_enabled(self, true, &dma_inst);
+
+        if (self->sub_inst_num != dma_inst) {
+            warn("hal_irq_enable: DMA IRQ inst %i does not match expected dma channel %i", self->inst_num, dma_inst);
+            self->sub_inst_num = dma_inst;
+        }
+        // // return error(CODE_INVALID_ACTION, "hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_irq_set_enabled instead of hal_irq_enable");
+        // warn("hal_irq_enable: DMA IRQ must be enabled using hal_dma_ch_irq_set_enabled instead of hal_irq_enable");
+        // // result = rp2_dma_ch_irq_set_enabled(self, true);
+        // return CODE_UNHANDLED;
 #endif
     } else if (self->type == IRQ_TYPE_USER) {
         if (self->inst_num < RP2_USER_IRQ_MIN) {
@@ -224,16 +239,20 @@ code_t hal_irq_enable(irq_t *self) {
     if (FAILURE) {
         return error(result, "hal_irq_enable: failed to enable irq%i.%i", self->inst_num, self->sub_inst_num);
     } else if (result != CODE_HANDLED) {
+        // if an implementation-specific handler returns CODE_HANDLED, it indicates that it took
+        // care of the below functions on its own. otherwise, we need to hook up the generic
+        // irq handler below
         if (self->handler != NULL) {
-
-        } else if (self->handler != NULL) {
             irq_set_exclusive_handler(self->inst_num, self->handler);
             set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, true); 
         } else if (has_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET)) {
             // TODO: should we assume we're clearing here? or should we just leave whatever is set alone?
+            error(CODE_INVALID_STATE, "hal_irq_enable: irq%i.%i has RP2_IRQ_FLAGS_HANDLER_SET set but no handler specified, clearing handler", self->inst_num, self->sub_inst_num);
             irq_handler_t handler = irq_get_exclusive_handler(self->inst_num);
-            irq_remove_handler(self->inst_num, handler);
-            set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, false); 
+            if (handler != NULL) {
+                irq_remove_handler(self->inst_num, handler);
+            }
+            set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, false);
         } else {
             // no handler specified by port or user... generic unhandled_irq event?
             warn("no handler specified for irq%i.%i", self->inst_num, self->sub_inst_num);

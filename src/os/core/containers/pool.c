@@ -6,7 +6,6 @@
 #define MIN_POOL_CAPACITY 4
 #define POOL_ITEM_SIZE sizeof(container_item_t)
 
-
 static void *__pool_iterator_next(iterator_t *itr) {
     // Loop til we've hit end of entries array.
     pool_t *self = itr->container;

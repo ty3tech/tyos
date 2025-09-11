@@ -133,6 +133,7 @@ typedef struct {
 
 void gui_interface_init(gui_interface_t *self, gui_mode_t mode);
 
+// TODO: gui_engine should take a drawing_surface, not canvas since that's not the only possible surface for it
 code_t gui_engine_init(gui_engine_t *self, gui_interface_t *iface, canvas_t *canvas, gui_engine_config_t *config);
 code_t gui_engine_set_input_mgr(gui_engine_t *self, gui_input_mgr_t *input_mgr);
 code_t gui_engine_add_input_handler(gui_engine_t *self, gui_input_handler_t *handler);

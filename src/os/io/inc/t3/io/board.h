@@ -57,6 +57,7 @@ bool board_can_claim_pin(board_t *self, inst_num_t pin_num, pin_num_scheme_t sch
 bool board_release_pin(board_t *self, inst_num_t pin_num, pin_num_scheme_t scheme);
 #endif
 #if OS_CAPS(IO_DMA)
+dma_channel_t *board_get_dma_ch(board_t *self, inst_num_t inst_num);
 code_t board_claim_dma_ch(board_t *self, inst_num_t inst_num, dma_channel_t **dma_out);
 code_t board_claim_available_dma_ch(board_t *board, dma_channel_t **dma_out);
 code_t board_release_dma_ch(board_t *self, inst_num_t inst_num);
