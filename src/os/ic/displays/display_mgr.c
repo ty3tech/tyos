@@ -32,17 +32,24 @@ static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display)
 
     managed_display->display = display;
     managed_display->display_impl = display->impl;
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     managed_display->frame_buf = NULL;
+#endif
 
     return arraylist_add(&self->displays, managed_display);
 }
 
-static code_t __init_spi(display_mgr_t *self, display_mgr_bus_config_t *bus_config) {
+static code_t __init_spi(display_mgr_t *self, display_mgr_display_config_t *config) {
+    validatec(config != NULL, CODE_NULL_REF);
+
+    display_mgr_bus_config_t *bus_config = &config->bus_config;
+
     validatec(self != NULL && bus_config != NULL, CODE_NULL_REF);
     validatec(bus_config->bus_type == DISPLAY_MGR_BUS_TYPE_SPI, CODE_INVALID_STATE);
     validatec(bus_config->spi.inst_num != INST_NUM_INVALID &&
         bus_config->spi.sck != INST_NUM_INVALID && 
         bus_config->spi.mosi != INST_NUM_INVALID, CODE_INVALID_INST);
+
 
     board_t *board = board_get_local();
     spi_bus_t *spi = board_get_spi(board, bus_config->spi.inst_num);
@@ -82,7 +89,7 @@ static code_t __init_spi(display_mgr_t *self, display_mgr_bus_config_t *bus_conf
 
     if_not_try_seq(
         spi_bus_activate_master_mode(spi, sck, mosi, miso),
-        spi_slave_init(spi_slave, spi, cs, spi_dev, "display_spi_slave", bus_config->bus_params.serial_config)
+        spi_slave_init(spi_slave, spi, cs, spi_dev, "display_spi_slave", config->display_config.bus_params.serial_config)
     ) {
         if (miso != NULL) {
             board_release_pin(board, bus_config->spi.miso, bus_config->pin_num_scheme);
@@ -95,7 +102,11 @@ static code_t __init_spi(display_mgr_t *self, display_mgr_bus_config_t *bus_conf
     return CODE_SUCCESS;
 }
 
-static code_t __init_i2c(display_mgr_t *self, display_mgr_bus_config_t *bus_config) {
+static code_t __init_i2c(display_mgr_t *self, display_mgr_display_config_t *config) {
+    validatec(config != NULL, CODE_NULL_REF);
+
+    display_mgr_bus_config_t *bus_config = &config->bus_config;
+
     validatec(self != NULL && bus_config != NULL, CODE_NULL_REF);
     validatec(bus_config->bus_type == DISPLAY_MGR_BUS_TYPE_I2C, CODE_INVALID_STATE);
     validatec(bus_config->i2c.inst_num != INST_NUM_INVALID &&
@@ -119,7 +130,7 @@ static code_t __init_i2c(display_mgr_t *self, display_mgr_bus_config_t *bus_conf
 
     __ensure_component(i2c_dev_t, bus_config->i2c.i2c_dev, i2c_dev_allocd);
 
-    if_not_try(i2c_dev_init(bus_config->i2c.i2c_dev, i2c, bus_config->i2c.addr, I2C_MODE_SLAVE, I2C_FLAG_NONE)) {
+    if_not_try(i2c_dev_init(bus_config->i2c.i2c_dev, i2c, bus_config->i2c.addr, I2C_MODE_SLAVE, I2C_DEV_FLAG_NONE)) {
         i2c_dev_dispose(bus_config->i2c.i2c_dev);
         __revert_component(bus_config->i2c.i2c_dev, i2c_dev_allocd);
         return error(_os_code, "failed to initialized i2c_dev");
@@ -144,17 +155,18 @@ static code_t __init_pio(display_mgr_t *self, display_mgr_bus_config_t *bus_conf
 code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_config_t *config) {
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
     board_t *board = board_get_local();
+    config->bus_config.bus_type = DISPLAY_MGR_BUS_TYPE_I2C;
 
-    try_fail(__init_i2c(self, &config->bus_config));
+    if (config->display_config.bus_params.serial_config == NULL) {
+        config->display_config.bus_params.serial_config = &display_driver_ssd1306.serial_config;
+    }
+    
+    try_fail(__init_i2c(self, config));
 
     __ensure_component(display_t, config->display, display_allocd);
 
     if_not_try(display_init_i2c(config->display, &display_driver_ssd1306, 
-        config->bus_config.i2c.i2c_dev, NULL, &DISPLAY_CONFIG(
-            .rotation = config->rotation, 
-            .resolution = &config->resolution,
-            .color_mode = config->color_mode
-    ))) {
+        config->bus_config.i2c.i2c_dev, NULL, &config->display_config)) {
         __revert_component(config->display, display_allocd);
         return error(_os_code, "failed to initialize ssd1306 i2c");
     }
@@ -181,7 +193,7 @@ code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_conf
     if_not_try(display_init_spi4(config->display, &display_driver_ssd1309, config->bus_config.spi.spi_slave, dc, rst, 
         &DISPLAY_CONFIG(
             .rotation = config->rotation, 
-            .resolution = &config->resolution,
+            .resolution = config->resolution,
             .color_mode = config->color_mode
     ))) {
         __revert_component(config->display, display_allocd);
@@ -207,7 +219,7 @@ code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_conf
     if_not_try(display_init_spi4(config->display, &display_driver_ssd1351, config->bus_config.spi.spi_slave, 
         dc, rst, &DISPLAY_CONFIG(
             .rotation = config->rotation, 
-            .resolution = &config->resolution,
+            .resolution = config->resolution,
             .color_mode = config->color_mode
     ))) {
         __revert_component(config->display, display_allocd);
@@ -267,7 +279,7 @@ code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_con
         config->bus_config.spi.spi_slave, dc, rst, blk,
         &DISPLAY_CONFIG(
             .rotation = config->rotation, 
-            .resolution = &config->resolution,
+            .resolution = config->resolution,
             .color_mode = config->color_mode
         ))) {
         __revert_component(config->display, display_allocd);

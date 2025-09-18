@@ -6,6 +6,8 @@
 #include "t3/core.h"
 #include "t3/io/pins.h"
 
+// TODO: move into ic/displays/...
+
 #if OS_CAPS(IO_LCD)
 
 #define LCD_DATA_PIN_COUNT 8

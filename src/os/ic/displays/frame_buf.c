@@ -416,6 +416,17 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
     return CODE_SUCCESS;
 }
 
+static code_t __validate_buffer(ibuf_t *buf, len_t required_size) {
+    if (buf == NULL) {
+        return error(CODE_NULL_REF, "__validate_buffer: provided buffer is NULL");
+    } else if (buf->buf == NULL) {
+        return error(CODE_NULL_REF, "__validate_buffer: provided buffer has NULL data");
+    } else if (buf->size < required_size) {
+        return error(CODE_INVALID_SIZE, "__validate_buffer: provided buffer is too small. buf_size=%u, required_size=%u", buf->size, required_size);
+    }
+    return CODE_SUCCESS;
+}
+
 code_t frame_buf_from_display(frame_buf_t *self, struct __display *display, frame_buf_config_t *config) {
     if (config == NULL) {
         config = &FRAME_BUF_CONFIG();
@@ -464,14 +475,18 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     }
     
     if (config->buffers[0] != NULL) {
+        try_fail(__validate_buffer(config->buffers[0], buf_len));
         self->buffers[0] = config->buffers[0];
     } else {
+        info("frame_buf_init: allocating frame buffer of size %u bytes", buf_len);
         self->buffers[0] = ibuf_alloc(buf_len, DATATYPE_BYTE);
     }
     
     if (config->buffers[1] != NULL) {
+        try_fail(__validate_buffer(config->buffers[1], buf_len));
         self->buffers[1] = config->buffers[1];
     } else if (config->double_buffer) {
+        info("frame_buf_init: allocating frame buffer of size %u bytes", buf_len);
         self->buffers[1] = ibuf_alloc(buf_len, DATATYPE_BYTE);
     } else {
         self->buffers[1] = NULL;

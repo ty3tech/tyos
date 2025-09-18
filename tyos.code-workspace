@@ -264,7 +264,10 @@
 			"drawing.h": "c",
 			"ssd1309.h": "c",
 			"ultrasonic.h": "c",
-			"convert.h": "c"
+			"convert.h": "c",
+			"font_family.h": "c",
+			"tm1637.h": "c",
+			"stdint.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,

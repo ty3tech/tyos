@@ -76,7 +76,7 @@ typedef struct {
 #define GUI_TEXT_THEME_DARK \
     .color = GRAYSCALE(225), \
     .font_size = 16, \
-    .font_family = FONT_FAMILY_ROBOTO_REGULAR
+    .font_family = FONT_FAMILY_ID_DEFAULT
 #define GUI_TEXT_THEME(_name, ...) CONFIG(gui_text_theme_t, GUI_TEXT_THEME_##_name OPT_VARGS(__VA_ARGS__))
 
 //======== GUI_THEME ========//

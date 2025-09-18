@@ -105,7 +105,9 @@ typedef struct {
     dim_t length;
     datatype_t datatype;
     primitive_value_t value;
+#if OS_CAPS(CORE_PROPS)
     prop_t *value_prop;
+#endif
     primitive_range_t range;
     primitive_value_t step;
     bool is_vertical;
@@ -116,7 +118,12 @@ typedef struct {
     bool value_label_above;
     range_format_style_t value_format;
 } tyui_slider_params_t;
-
+#if OS_CAPS(CORE_PROPS)
+#define __TYUI_SLIDER_PARAMS_PROP_DEFAULTS \
+    .value_prop = NULL,
+#else
+#define __TYUI_SLIDER_PARAMS_PROP_DEFAULTS
+#endif
 #define TYUI_SLIDER_PARAMS_DEFAULT \
     .name = NULL, \
     .theme = NULL, \
@@ -132,7 +139,7 @@ typedef struct {
     .value_label_above = true, \
     .name_label_above = false, \
     .pos = { 0, 0 }, \
-    .value_prop = NULL, \
+    __TYUI_SLIDER_PARAMS_PROP_DEFAULTS \
     .range = { .min = {.f32 = 0.0f}, .max = {.f32=1.0f} }, \
     .step = {.f32=0.01f}, \
     .value_format = RANGE_FORMAT_DECIMAL

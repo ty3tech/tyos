@@ -12,7 +12,7 @@
 //     impl_t impl;
 //     code_t (*init)(display_bus_t *self, display_bus_config_t *params);
 //     code_t (*select)(display_bus_t *self, bool selected);
-//     code_t (*set_dc)(display_bus_t *self, io_pin_active_mode_t mode);
+//     code_t (*set_mode)(display_bus_t *self, io_pin_active_mode_t mode);
 //     code_t (*data_mode)(display_bus_t *self);
 //     code_t (*write_bytes)(display_bus_t *self, void *data, len_t len);
 //     code_t (*write_cmd)(display_bus_t *self, void *cmd, len_t len);
@@ -135,7 +135,7 @@ code_t rp2_pio_display_bus_interface_spi4(rp2_pio_display_bus_interface_spi4_t *
     self->display_interface.init = __rp2_pio_display_bus_init_spi4;
     self->display_interface.write_bytes = __rp2_pio_display_write_bytes;
     self->display_interface.get_dma_dst = __rp2_pio_display_get_dma_dst;
-    self->display_interface.set_dc = __rp2_pio_display_set_dc;
+    self->display_interface.set_mode = __rp2_pio_display_set_dc;
     self->display_interface.select = __rp2_pio_display_select;
     
     return CODE_SUCCESS;

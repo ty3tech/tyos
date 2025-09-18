@@ -2,6 +2,13 @@
 #include "t3/core/stream.h"
 
 
+
+#if OS_CAPS(IO_I2C)
+
+bool i2c_addr_is_valid(i2c_addr_t addr) {
+    return addr > 0x00 && addr < I2C_ADDR_INVALID;
+}
+
 i2c_config_t i2c_default_config(inst_num_t inst_num);
 
 
@@ -55,14 +62,19 @@ code_t i2c_deactivate(i2c_t *self) {
     return error(CODE_UNIMPLEMENTED, "i2c_deactivate not yet implemented");
 }
 
-
-
-
 code_t i2c_dev_init(i2c_dev_t *self, i2c_t *i2c, i2c_addr_t addr, i2c_mode_t mode, flags8_t flags) {
     self->i2c = i2c;
-    self->addr = addr;
+    self->addr = I2C_ADDR_INVALID;
     self->mode = mode;
     self->flags = flags;
+
+    if (mode == I2C_MODE_SLAVE) {
+        if (i2c_addr_is_valid(addr)) {
+            try_fail(i2c_dev_set_addr(self, addr));
+        } else {
+            return error(CODE_INVALID_PARAM, "i2c_dev_init: i2c SLAVE initialized with invalid address 0x%02x", addr);
+        }
+    }
 
     stream_init(&self->stream, NULL);
     self->stream.impl = self;
@@ -87,3 +99,5 @@ code_t i2c_dev_dispose(i2c_dev_t *self) {
     self->flags = I2C_DEV_FLAG_NONE;
     return CODE_SUCCESS;
 }
+
+#endif

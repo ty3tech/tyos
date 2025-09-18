@@ -12,6 +12,8 @@
 
 #define I2C_DEV_FLAG_NONE 0
 #define I2C_DEV_FLAG_HOST 1
+#define I2C_DEV_FLAG_SLAVE 2
+#define I2C_DEV_FLAG_NOSTOP 4
 
 struct __i2c;
 
@@ -28,6 +30,8 @@ typedef enum {
 } i2c_mode_t;
 
 typedef uint8_t i2c_addr_t;
+
+#define I2C_ADDR_INVALID 0x7f
 
 typedef struct {
     baudrate_t baudrate;
@@ -61,6 +65,5 @@ extern code_t hal_i2c_init(i2c_t *self);
 code_t hal_i2c_activate(i2c_t *self);
 extern i2c_config_t hal_i2c_default_config(inst_num_t inst_num);
 extern code_t hal_i2c_reconfigure(i2c_t *self);
-
 
 extern code_t hal_i2c_dev_init(i2c_dev_t *self);

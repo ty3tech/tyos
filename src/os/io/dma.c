@@ -217,7 +217,7 @@ code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *sr
 
     debug("finding src periph, type=%i, id=%i", self->src.type, *(unsigned int*)src_id);
     code_t result = __get_dma_periph(self->ctrl->board, &self->src, src_id);
-    if (result != CODE_SUCCESS) {
+    if (FAILURE) {
         return result;
     } else {
         debug("got src peripheral type=%i", self->src.type);
@@ -225,7 +225,7 @@ code_t dma_ch_activate(dma_channel_t *self, dma_periph_type_t src_type, void *sr
 
     debug("finding dst periph, type=%i, id=%i", self->dst.type, *(unsigned int*)dst_id);
     result = __get_dma_periph(self->ctrl->board, &self->dst, dst_id);
-    if (result != CODE_SUCCESS) {
+    if (FAILURE) {
         return result;
     } else {
         debug("got dst peripheral type=%i", self->dst.type);

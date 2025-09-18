@@ -107,6 +107,7 @@ typedef enum {
 #endif
 } pin_num_scheme_t;
 
+// TODO: make this more configurable
 #define PIN_NUM_SCHEME_DEFAULT PIN_NUM_SCHEME_BOARD
 
 static const pin_number_t IO_PIN_NULL = -1;

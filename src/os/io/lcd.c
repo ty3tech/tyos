@@ -3,6 +3,9 @@
 #include "t3/core/log.h"
 #include "t3/core/time.h"
 
+
+// TODO: move into ic/displays/...
+
 #if HAL_CAPS(GPIO)
 #if OS_CAPS(IO_LCD)
 

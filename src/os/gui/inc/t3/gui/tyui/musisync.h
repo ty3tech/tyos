@@ -8,6 +8,8 @@
 #include "t3/audio/staff.h"
 
 
+#if OS_CAPS(GUI_TYUI_MUSISYNC)
+
 #ifndef RESX_FONT_FAMILY_MUSISYNC
 #error "RESX_FONT_FAMILY_MUSISYNC must be defined to use musisync"
 #endif
@@ -158,3 +160,5 @@ musisync_symbol_t musisync_symbol_from_staff_note(music_staff_note_t *staff_note
 
 code_t musisync_symbol_rect(musisync_symbol_t symbol, font_size_t size, rect2_t *out_rect);
 code_t musisync_symbol_bounds(musisync_symbol_t symbol, font_size_t size, bounds2_t *out_bounds);
+
+#endif

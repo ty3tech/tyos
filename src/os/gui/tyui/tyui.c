@@ -17,6 +17,7 @@ static code_t __on_scene_enter(gui_scene_t *scene) {
     return CODE_UNHANDLED;
 }
 
+#if OS_CAPS(GUI_INPUT)
 static gui_input_handler_result_t __on_scene_handle_input(gui_scene_t *scene, gui_input_mgr_t *input_mgr) {
     validate(scene != NULL);
     validate(scene->engine != NULL);
@@ -30,6 +31,7 @@ static gui_input_handler_result_t __on_scene_handle_input(gui_scene_t *scene, gu
 
     return GUI_INPUT_HANDLER_RESULT_UNHANDLED;
 }
+#endif
 
 static code_t __on_scene_update(gui_scene_t *scene) {
     validate(scene != NULL);
@@ -121,8 +123,9 @@ code_t tyui_scene_init(tyui_scene_t *self, tyui_interface_t *iface, char *name,
     self->on_scene_exit = config->on_scene_exit;
     self->on_scene_update = config->on_scene_update;
     self->on_scene_draw = config->on_scene_draw;
+# if OS_CAPS(GUI_INPUT)
     self->on_scene_handle_input = config->on_scene_handle_input;
-
+#endif
     gui_scene_config_t base_config = GUI_SCENE_CONFIG();
     base_config.gui_type = GUI_IMPL_TYUI;
     if (config->theme != NULL) {
@@ -133,7 +136,9 @@ code_t tyui_scene_init(tyui_scene_t *self, tyui_interface_t *iface, char *name,
     base_config.on_scene_dispose = __on_scene_dispose;
     base_config.on_scene_update = __on_scene_update;
     base_config.on_scene_draw = __on_scene_draw;
+# if OS_CAPS(GUI_INPUT)
     base_config.on_scene_handle_input = __on_scene_handle_input;
+#endif
 
     return gui_scene_immediate_init(&self->base, &iface->base, name, &base_config);
 }

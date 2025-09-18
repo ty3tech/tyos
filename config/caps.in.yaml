@@ -217,9 +217,11 @@ os:
             - OS_GUI_FONTS
         - CANVAS:
             - OS_GUI_DRAWING
+            - OS_GUI_FONTS
         - COLOR:
             - OS_CORE_MATH2D
-        - CORE
+        - CORE:
+            - OS_GUI_CANVAS
         - DRAWING:
             - OS_CORE_MATH2D
             - OS_GUI_COLOR
@@ -247,7 +249,7 @@ os:
         - LVGL:
             - OS_GUI_CORE
             - OS_GUI_DRAWING
-            - OS_GUI_FONTS
+            - OS_GUI_MCU_FONTS
             - OS_GUI_THEME
         - MCU_FONTS:
             - OS_GUI_FONTS
@@ -255,14 +257,19 @@ os:
         - NUKLEAR:
             - OS_GUI_CORE
             - OS_GUI_DRAWING
-            - OS_GUI_FONTS
+            - OS_GUI_MCU_FONTS
         - THEME:
             - OS_GUI_COLOR
         - TYUI:
+            - OS_GUI_CORE
             - OS_GUI_COLOR
             - OS_GUI_DRAWING
-            - OS_GUI_FONTS
+            - OS_GUI_MCU_FONTS
             - OS_GUI_THEME
+        - TYUI_MUSISYNC:
+            - OS_AUDIO_STAFF
+            - OS_GUI_TYUI
+            - OS_GUI_MCU_FONTS
     net:
         - IP
         - TCP:

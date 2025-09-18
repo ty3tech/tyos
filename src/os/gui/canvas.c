@@ -821,8 +821,10 @@ void canvas_draw_text_bounds(canvas_t *self, bounds2_t *bounds, const char *text
     assert(self->surface != NULL);
 
     if (bounds == NULL) {
-        error(CODE_NULL_REF, "canvas_draw_text_bounds: bounds cannot be NULL");
-        return;
+        bounds2_t tmp = rect2_to_bounds2(&self->surface->rect, ANCHOR_TOP_LEFT);
+        bounds = &tmp;
+        // error(CODE_NULL_REF, "canvas_draw_text_bounds: bounds cannot be NULL");
+        // return;
     }
     if (bounds->size.width <= 0 || bounds->size.height <= 0) {
         error(CODE_INVALID_ARGS, "canvas_draw_text_bounds: bounds size must be greater than zero");

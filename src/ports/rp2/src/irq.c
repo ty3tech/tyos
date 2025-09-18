@@ -260,9 +260,9 @@ code_t hal_irq_enable(irq_t *self) {
         set_flags(self->flags, IRQ_FLAG_ENABLED, true);
         irq_set_enabled(self->inst_num, true);
         result = CODE_SUCCESS;
-    } else {
-        return CODE_SUCCESS;
     }
+
+    return result;
 }
 
 code_t hal_irq_disable(irq_t *self) {

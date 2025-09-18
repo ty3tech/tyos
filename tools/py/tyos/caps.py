@@ -1,5 +1,6 @@
 from functools import reduce
 from tyos.__init__ import *
+from tyos.cmd import GtrpalCommand
 from sys import stdout
 import yaml
 import asyncio
@@ -490,7 +491,7 @@ async def find_caps_refs_async(caps: Caps | None=None):
                         __end_cap(file)
                         # capstack.pop()
                     else:
-                        error("reach #endif without matching #if at {file.relative} {line_num}:1")
+                        error(f"reach #endif without matching #if at {file.relative} {line_num}:1")
                 elif file.ext == ".h":
                     # only take symbols from header files?
                     if line.startswith("//") or line.startswith("/*"):
@@ -604,7 +605,7 @@ yaml.add_representer(YmlCap, YmlCap.to_yaml)
 yaml.add_representer(YmlSymbol, YmlSymbol.to_yaml)
 # yaml.add_representer(YmlCap, lambda dumper, data: dumper.represent_mapping('tag:yaml.org,2002:map', data.__dict__))
 
-async def gen_caps_out_yml(caps: Caps | None=None):
+async def gen_caps_out_yaml(caps: Caps | None=None):
     caps = caps if caps else await Caps.load()
     CAPS_OUT_YAML_FILE = TYOS_CONFIG_DIR["caps.out.yaml"]
     
@@ -667,8 +668,21 @@ async def gen_caps_out_cmake(caps=None):
 
 async def gen_all():
     caps = await Caps.load()
-    await gen_caps_out_yml(caps)
+    await gen_caps_out_yaml(caps)
     await gen_caps_out_cmake(caps)
+    
+    
+    
+
+@click.command(cls=GtrpalCommand)
+@click.pass_context
+def tyos_gen_caps(ctx: click.Context):
+    try:
+        asyncio.run(gen_all())
+
+    except Exception as ex:
+        error(f"caps generation failed: {ex}")
+        exit(1)
 
 
 if __name__ == "__main__":

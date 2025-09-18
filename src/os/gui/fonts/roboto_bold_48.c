@@ -1,3 +1,4 @@
+#include "t3_common.h"
 #if RESX_FONT_FAMILY_ROBOTO_BOLD
 #if RESX_FONT_ID_ROBOTO_BOLD_48
 

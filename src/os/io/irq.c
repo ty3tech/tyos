@@ -63,6 +63,8 @@ code_t irq_enable(irq_t *self) {
 
         if (self->type == IRQ_TYPE_GPIO) {
             irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_EDGE_CHANGE);
+        } else if (self->type == IRQ_TYPE_DMA) {
+            irq_set_event_types(self, IRQ_EVENT_TYPE_TRIGGERED | IRQ_EVENT_TYPE_DMA_FINISHED);
         } else {
             warn("irq[%i] event types not set, unable to set defaults", self->inst_num);
         }

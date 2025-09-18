@@ -53,10 +53,12 @@ static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
         }
     }
 
+    bool nostop = has_flags(dev->flags, I2C_DEV_FLAG_NOSTOP);
+
     if (stream->cfg.write_behavior == STREAM_BEHAVIOR_BLOCK_TIMEOUT && stream->cfg.timeout > 0) {
-        read = i2c_write_timeout_us(impl, dev->addr, pdata, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
+        read = i2c_write_timeout_us(impl, dev->addr, pdata, size, nostop, stream->cfg.timeout); // ticks is microseconds on the rp2040
     } else {
-        read = i2c_write_blocking(impl, dev->addr, pdata, size, false);
+        read = i2c_write_blocking(impl, dev->addr, pdata, size, nostop);
     }
 
     if (read == PICO_ERROR_GENERIC) {
@@ -121,10 +123,12 @@ static len_t __i2c_stream_read(stream_t *stream, void *out_buf, len_t size) {
         }
     }
 
+    bool nostop = has_flags(dev->flags, I2C_DEV_FLAG_NOSTOP);
+
     if (stream->cfg.read_behavior == STREAM_BEHAVIOR_BLOCK_TIMEOUT && stream->cfg.timeout > 0) {
-        read = i2c_read_timeout_us(impl, dev->addr, out_buf, size, false, stream->cfg.timeout); // ticks is microseconds on the rp2040
+        read = i2c_read_timeout_us(impl, dev->addr, out_buf, size, nostop, stream->cfg.timeout); // ticks is microseconds on the rp2040
     } else {
-        read = i2c_read_blocking(impl, dev->addr, out_buf, size, false);
+        read = i2c_read_blocking(impl, dev->addr, out_buf, size, nostop);
     }
 
     if (read == PICO_ERROR_GENERIC) {
@@ -251,6 +255,7 @@ code_t hal_i2c_activate(i2c_t *self) {
     gpio_set_function(self->sda->pin_num, GPIO_FUNC_I2C);
 
     // TODO: is this standard expectation for i2c? ina219 expects it, but maybe it is not appropriate here
+    
     gpio_set_pulls(self->scl->pin_num, true, false);
     gpio_set_pulls(self->sda->pin_num, true, false);
 

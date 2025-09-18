@@ -104,7 +104,8 @@ code_t board_init(board_t *self, bool init_gpio) {
         }
     }
 #endif
-#if OS_CAPS(IO_PWM_OUT) && defined(BOARD_PWMOUT_COUNT)
+#if OS_CAPS(IO_PWM_OUT)
+#ifdef BOARD_PWMOUT_COUNT
     debug("  BOARD_PWMOUT_COUNT: %i", BOARD_PWMOUT_COUNT);
     try(pwm_ctrl_init(&self->pwm));
 
@@ -114,6 +115,9 @@ code_t board_init(board_t *self, bool init_gpio) {
     //     pwmout_t *pwm_out = &self->pwm.outputs[i];
     //     try(pwmout_init(pwm_out, i, &pwm_cfg, &pwm_result));
     // }
+#else
+#warning "CAPS_IO_PWM_OUT: BOARD_PWMOUT_COUNT not defined, skipping PWM initialization"
+#endif
 #endif
 #if OS_CAPS(IO_ADC)
     debug("  BOARD_ADC_COUNT: %i", BOARD_ADC_COUNT);

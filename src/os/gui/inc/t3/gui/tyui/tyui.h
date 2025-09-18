@@ -19,8 +19,9 @@ typedef struct __tyui_scene tyui_scene_t;
 typedef struct __tyui_interface tyui_interface_t;
 
 typedef code_t (*tyui_scene_handler_t)(tyui_scene_t *scene);
+#if OS_CAPS(GUI_INPUT)
 typedef gui_input_handler_result_t (*tyui_scene_input_handler_fn)(tyui_scene_t *scene, gui_input_mgr_t *input_mgr);
-
+#endif
 
 typedef struct {
     gui_theme_t base;
@@ -52,7 +53,9 @@ typedef struct __tyui_scene {
     tyui_scene_handler_t on_scene_draw;
     tyui_scene_handler_t on_scene_update;
     tyui_scene_handler_t on_scene_dispose;
+#if OS_CAPS(GUI_INPUT)
     tyui_scene_input_handler_fn on_scene_handle_input;
+#endif
 } tyui_scene_t;
 
 typedef struct {
@@ -62,8 +65,16 @@ typedef struct {
     tyui_scene_handler_t on_scene_draw;
     tyui_scene_handler_t on_scene_update;
     tyui_scene_handler_t on_scene_dispose;
+#if OS_CAPS(GUI_INPUT)
     tyui_scene_input_handler_fn on_scene_handle_input;
+#endif
 } tyui_scene_config_t;
+#if OS_CAPS(GUI_INPUT)
+#define __TYUI_SCENE_CONFIG_INPUT_DEFAULT \
+    .on_scene_handle_input = NULL
+#else
+#define __TYUI_SCENE_CONFIG_INPUT_DEFAULT
+#endif
 #define TYUI_SCENE_CONFIG_DEFAULT \
     .theme = NULL, \
     .on_scene_enter = NULL, \
@@ -71,7 +82,7 @@ typedef struct {
     .on_scene_draw = NULL, \
     .on_scene_update = NULL, \
     .on_scene_dispose = NULL, \
-    .on_scene_handle_input = NULL
+    __TYUI_SCENE_CONFIG_INPUT_DEFAULT
 #define TYUI_SCENE_CONFIG(...) CONFIG(tyui_scene_config_t, TYUI_SCENE_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
 
 

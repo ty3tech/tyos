@@ -305,9 +305,11 @@ void color_set_mono_threshold(color_t threshold) {
     MONO_THRESHOLD = threshold;
 }
 
+#if OS_CAPS(CORE_NULLABLE)
 void nullable_color_set(nullable_color_t *nullable, color_t value) {
     nullable_set(nullable, bitdepth_to_datatype(CFG_MOD_COLOR_MAX_BITDEPTH), value);
 }
+#endif
 
 static color_ch_t __scale_color_ch(color_ch_t ch, color_ch_t max) {
     return (color_ch_t)(((float)ch / max) * COLOR_CH_MAX);

@@ -80,15 +80,18 @@ void font_set_default(font_t *font) {
 }
 
 font_t *font_get_default() {
-    if (default_font == NULL) {
-        if (fonts != NULL) {
-            return fonts[0];
-        } else {
-            error(CODE_NULL_REF, "no default font set and no fonts available");
-            return NULL;
-        }
+    if (default_font != NULL) {
+        return default_font;
+    } else if (FONT_DEFAULT != NULL) {
+        return FONT_DEFAULT;
+    } else if (font_list != NULL && font_list[0] != NULL) {
+        return font_list[0];
+    } else if (fonts != NULL) {
+        return fonts[0];
     }
-    return default_font;
+
+    error(CODE_NULL_REF, "no default font set and no fonts available");
+    return NULL;
 }
 
 bool font_caps_true(font_t *font) {

@@ -16,6 +16,8 @@ typedef enum {
     DBUS_OP_UNKNOWN,
     DBUS_OP_BEGIN_SEQ,
     DBUS_OP_END_SEQ,
+    // write raw byte(s) to interface without changing modes
+    DBUS_OP_RAW,
     DBUS_OP_CMD,
     DBUS_OP_DATA,
     DBUS_OP_VDATA,
@@ -47,6 +49,10 @@ typedef enum {
 // #define DBUS_CAAAA(cmd, a0, a1, a2, a3) (DBUS_OP_CMD), (4), (cmd), (a0), (a1), (a2), (a3)
 // #define DBUS_CVA(cmd, nargs, ...) (DBUS_OP_CMD), (nargs), (cmd), __VA_ARGS__
 
+#define DBUS_R(b0) (DBUS_OP_RAW), (b0)
+#define DBUS_RR(b0, b1) DBUS_R(b0), DBUS_R(b1)
+#define DBUS_RRR(b0, b1, b2) DBUS_R(b0), DBUS_R(b1), DBUS_R(b2)
+#define DBUS_RV(nbytes, ...) (DBUS_OP_RAW), (nbytes), __VA_ARGS__
 
 #define DBUS_C(cmd) (DBUS_OP_CMD), (cmd)
 #define DBUS_CA(cmd, a0) (DBUS_OP_CMD), (cmd), (DBUS_OP_ARG), (a0)
@@ -120,10 +126,23 @@ typedef enum {
 typedef struct __display_bus_custom_interface display_bus_custom_interface_t;
 
 typedef enum {
+    DBUS_MODE_CMD = 0,
+    DBUS_MODE_ARGS = 1,
+    DBUS_MODE_DATA = 2,
+    DBUS_MODE_RAW = 3,
+} dbus_mode_t;
+
+typedef enum {
     DBUS_PIN_TYPE_RST,
     DBUS_PIN_TYPE_CS,
     DBUS_PIN_TYPE_DC
 } dbus_pin_type_t;
+
+typedef enum {
+    DBUS_MODE_CHANGE_TYPE_PIN,
+    DBUS_MODE_CHANGE_TYPE_BYTE,
+    DBUS_MODE_CHANGE_TYPE_SEQ,
+} dbus_mode_change_type_t;
 
 typedef enum {
     DISPLAY_BUS_INTERFACE_UNKNOWN,
@@ -156,6 +175,7 @@ typedef enum {
     DBUS_SEQ_DESELECT,
     DBUS_SEQ_CMD_MODE,
     DBUS_SEQ_DATA_MODE,
+    DBUS_SEQ_ARGS_MODE,
     DBUS_SEQ_SET_ADDR_WIN,
     DBUS_SEQ_CUSTOM
 } dbus_seq_type_t;
@@ -168,6 +188,23 @@ typedef enum {
     DBUS_CAD_110 = 0b110,
 } dbus_cad_t;
 
+typedef struct {
+    dbus_mode_change_type_t mode_change_type;
+    union {
+        dbus_cad_t pins_cad;
+        struct {
+            byte_t cmd_mode_byte;
+            byte_t data_mode_byte;
+            nullable_uint8_t args_mode_byte;
+        } bytes;
+        struct {
+            display_bus_seq_t cmd_mode_seq;
+            display_bus_seq_t data_mode_seq;
+            display_bus_seq_t args_mode_seq;
+        } seq;
+    };
+} dbus_mode_change_t;
+
 // TODO: instead of bus_interface, driver should have supported_interfaces
 // and the selected interface lives on the display_bus
 typedef struct {
@@ -178,19 +215,29 @@ typedef struct {
     display_bus_seq_t set_addr_win_seq;
     display_bus_seq_t reset_seq;
     display_bus_seq_t select_seq;
+    dbus_mode_change_t mode_change;
     display_bus_seq_t deselect_seq;
-    display_bus_seq_t data_mode_seq;
-    display_bus_seq_t cmd_mode_seq;
-    io_pin_active_mode_t cmd_mode;
     io_pin_active_mode_t cs_mode;
     io_pin_active_mode_t rst_mode;
+
+    // display_bus_seq_t data_mode_seq;
+    // display_bus_seq_t cmd_mode_seq;
+    
+    // io_pin_active_mode_t cmd_mode;
+    
+
+    // bool use_byte_for_mode_change;
+    // byte_t cmd_mode_byte;
+    // byte_t data_mode_byte;
+
     color_modes_t supported_color_modes;
     color_mode_t default_color_mode;
     display_bus_interfaces_t supported_interfaces;
     uint32_t max_speed_hz;
     uint8_t addr_win_bitdepth;
-    dbus_cad_t dbus_cad;
+    // dbus_cad_t dbus_cad;
     bool use_seq_for_pin_ops;
+
     uint16_t rst_interval_ms;
     serial_config_t serial_config;
     // io_pin_t **pins;
@@ -212,9 +259,14 @@ typedef struct {
     .use_seq_for_pin_ops = false, \
     .rst_interval_ms = 100, \
     .serial_config = NULL, \
-    .cmd_mode = IO_PIN_ACTIVE_LOW, \
-    .cs_mode = IO_PIN_ACTIVE_LOW, \
-    .rst_mode = IO_PIN_ACTIVE_LOW 
+    .mode_change = { \
+        .mode_change_type = DBUS_MODE_CHANGE_TYPE_PIN, \
+        .pins = { \
+            .cmd_mode = IO_PIN_ACTIVE_LOW, \
+            .cs_mode = IO_PIN_ACTIVE_LOW, \
+            .rst_mode = IO_PIN_ACTIVE_LOW \
+        } \
+    }
 
 #define DISPLAY_DRIVER(...) ((display_driver_t){ \
     DISPLAY_DRIVER_DEFAULTS, \
@@ -234,6 +286,7 @@ typedef struct {
     serial_config_t *serial_config;
     void *impl;
     io_pin_t *pins[DBUS_PINS_MAX_COUNT];
+    component_log_t *log;
 } display_bus_t;
 
 typedef struct {
@@ -242,6 +295,8 @@ typedef struct {
     display_bus_custom_interface_t *custom_interface;
     serial_config_t *serial_config;
     void *impl;
+    log_config_t *log_config;
+    component_log_t *log;
 } display_bus_config_t;
 
 #define DISPLAY_BUS_CONFIG_DEFAULTS \
@@ -249,7 +304,9 @@ typedef struct {
     .interface = DISPLAY_BUS_INTERFACE_UNKNOWN, \
     .custom_interface = NULL, \
     .serial_config = NULL, \
-    .impl = NULL
+    .impl = NULL, \
+    .log_config = NULL, \
+    .log = NULL
 #define DISPLAY_BUS_CONFIG(...) ((display_bus_config_t){ \
     DISPLAY_BUS_CONFIG_DEFAULTS \
     OPT_VARGS(__VA_ARGS__) \
@@ -259,13 +316,16 @@ typedef struct __display_bus_custom_interface {
     impl_t impl;
     code_t (*init)(display_bus_t *db, display_bus_config_t *params);
     code_t (*select)(display_bus_t *db, bool selected);
-    code_t (*set_dc)(display_bus_t *db, io_pin_active_mode_t mode);
+    code_t (*set_mode)(display_bus_t *db, dbus_mode_t mode);
     code_t (*data_mode)(display_bus_t *db);
     code_t (*write_bytes)(display_bus_t *db, void *data, len_t len);
+    code_t (*write_raw)(display_bus_t *db, void *raw, len_t len);
+    // TODO: do away with the _byte functions? they can be handled by write_bytes/write_raw
+    // code_t (*write_raw_byte)(display_bus_t *db, byte_t raw);
     code_t (*write_cmd)(display_bus_t *db, void *cmd, len_t len);
-    code_t (*write_cmd_byte)(display_bus_t *db, byte_t cmd);
+    // code_t (*write_cmd_byte)(display_bus_t *db, byte_t cmd);
     code_t (*write_data)(display_bus_t *db, void *data, len_t len);
-    code_t (*write_data_byte)(display_bus_t *db, byte_t data);
+    // code_t (*write_data_byte)(display_bus_t *db, byte_t data);
     code_t (*write_args)(display_bus_t *db, void *args, len_t len);
     code_t (*write_arg)(display_bus_t *db, byte_t arg);
     code_t (*reset)(display_bus_t *db);

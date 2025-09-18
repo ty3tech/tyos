@@ -851,6 +851,9 @@ void bounds2_change_anchor(bounds2_t *bounds, anchor_t new_anchor) {
                     break;
             }
             break;
+        case ANCHOR_FILL:
+            error(CODE_UNIMPLEMENTED, "bounds2_change_anchor: cannot change to ANCHOR_FILL");
+            break;
         default:
             error(CODE_UNIMPLEMENTED, "bounds2_change_anchor: unimplemented or invalid anchor_t: %u", bounds->anchor);
     }

@@ -53,10 +53,12 @@ typedef struct {
     serial_parity_t parity;
     bit_order_t bitorder;
     byte_order_t byteorder;
+    serial_stop_bits_t stop_bits;
     // 0 = no limit
     len_t write_chunk_size;
     // 0 = no limit
     len_t read_chunk_size;
+
 } serial_config_t;
 
 #define SERIAL_CONFIG_DEFAULT \

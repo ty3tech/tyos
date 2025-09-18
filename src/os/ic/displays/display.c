@@ -46,6 +46,9 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     // most displays have 8-bit address fields (since the resolution is <= 256), 
     // but for some reason a few (st7735) have 16-bit address fields. so, we need
     // to determine that here and adjust the address window command accordingly.
+    if (w == 0 || h == 0) {
+        return error(CODE_INVALID_PARAM, "width and height must be greater than 0, got w=%d, h=%d", w, h);
+    }
 
     bitdepth_t bitdepth = color_mode_bitdepth(self->surface.color_mode);
     uint16_t col_end = x0 + (w - 1);
@@ -64,11 +67,13 @@ static code_t __display_set_addr_win(display_t *self, display_dim_t x0, display_
     
     if (display_get_orientation(self) == DISPLAY_ORIENTATION_HORIZONTAL) {
         if (col_end >= res.width || page_end >= res.height) {
-            return CODE_OUT_OF_BOUNDS;
+            return error(CODE_OUT_OF_BOUNDS, "address window out of bounds: col_end=%d (res.width=%d), page_end=%d (res.height=%d)", 
+                col_end, res.width, page_end, res.height);
         }
     } else {
         if (col_end >= res.height || page_end >= res.width) {
-            return CODE_OUT_OF_BOUNDS;
+            return error(CODE_OUT_OF_BOUNDS, "address window out of bounds: col_end=%d (res.height=%d), page_end=%d (res.width=%d)", 
+                col_end, res.height, page_end, res.width);
         }
     }
 
@@ -220,7 +225,7 @@ code_t display_init_spi4(display_t *self, display_driver_t *driver,
 code_t display_init_i2c(display_t *self, display_driver_t *driver, 
     i2c_dev_t *i2c_dev, io_pin_t *rst, display_config_t *params) {
     if (params == NULL) {
-        display_config_t tmp = {0};
+        display_config_t tmp = DISPLAY_CONFIG();
         params = &tmp;
     }
 
@@ -286,12 +291,14 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->win.xstart = (driver->width - self->width) / 2;
     self->win.ystart = (driver->height - self->height) / 2;
 
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     if (params->create_frame_buf != NULL) {
         self->create_frame_buf = params->create_frame_buf;
     }
     if (params->init_frame_buf != NULL) {
         self->init_frame_buf = params->init_frame_buf;
     }
+#endif
     if (params->set_rotation != NULL) {
         self->can_rotate = __display_caps_true;
         self->set_rotation = params->set_rotation;
@@ -360,7 +367,12 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
         init_args = params->init_args;
     }
     
-    display_bus_run_seq(&self->bus, driver->init_seq, init_args);
+    if (driver->init_seq != NULL) {
+        info("running init sequence for display: %s", debug_name_get(driver));
+        display_bus_run_seq(&self->bus, driver->init_seq, init_args);
+    } else {
+        warn("no init sequence for display: %s", debug_name_get(driver));
+    }
 
     // run these after the init sequence so that the display is in a known state
     if (self->set_color_mode != NULL) {

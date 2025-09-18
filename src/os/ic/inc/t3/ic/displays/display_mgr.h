@@ -112,7 +112,7 @@ typedef struct {
 
 typedef struct {
     display_mgr_bus_type_t bus_type;
-    display_bus_config_t bus_params;
+    // display_bus_config_t bus_params;
     pin_num_scheme_t pin_num_scheme;
     union {
         display_mgr_spi_config_t spi;
@@ -133,7 +133,6 @@ typedef struct {
 #define DISPLAY_MGR_BUS_CONFIG_DEFAULT \
     .bus_type = DISPLAY_MGR_BUS_TYPE_NONE, \
     .pin_num_scheme = PIN_NUM_SCHEME_GPIO, \
-    .bus_params = {0}, \
     DISPLAY_MGR_BUS_PIO_CONFIG_DEFAULT \
     .i2c = DISPLAY_MGR_I2C_CONFIG(), \
     .spi = DISPLAY_MGR_SPI_CONFIG()
@@ -142,18 +141,20 @@ typedef struct {
 typedef struct {
     display_driver_type_t driver_type;
     drawing_surface_rotation_t rotation;
-    size2_t resolution;
+    size2_t *resolution;
     color_mode_t color_mode;
     display_mgr_bus_config_t bus_config;
+    display_config_t display_config;
     display_t *display;
     impl_t *display_impl;
 } display_mgr_display_config_t;
 #define DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT \
     .driver_type = DISPLAY_DRIVER_NONE, \
     .rotation = DRAWING_SURFACE_ROTATION_0, \
-    .resolution = {0}, \
+    .resolution = NULL, \
     .color_mode = COLOR_MODE_DEFAULT, \
     .bus_config = DISPLAY_MGR_BUS_CONFIG(), \
+    .display_config = DISPLAY_CONFIG(), \
     .display = NULL, \
     .display_impl = NULL
 #define DISPLAY_MGR_DISPLAY_CONFIG(...) CONFIG(display_mgr_display_config_t, DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
@@ -161,7 +162,9 @@ typedef struct {
 typedef struct {
     display_t *display;
     impl_t *display_impl;
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     frame_buf_t *frame_buf;
+#endif
 } managed_display_t;
 
 typedef struct {

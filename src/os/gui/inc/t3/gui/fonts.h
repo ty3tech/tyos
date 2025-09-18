@@ -17,6 +17,28 @@
 // #define DEFAULT_FONT ascii_font
 // #define DEFAULT_FONT_PTR &DEFAULT_FONT
 
+#ifndef FONT_FAMILY_DEFAULT
+#if FONT_FAMILY_COUNT == 0
+#define FONT_FAMILY_DEFAULT NULL
+#define FONT_FAMILY_ID_DEFAULT 0
+#warning "No font families are included in the build. Please enable at least one font family in the configuration."
+#else
+#define FONT_FAMILY_DEFAULT &font_family_list[0]
+#define FONT_FAMILY_ID_DEFAULT ((font_family_id_t)0);
+#endif
+#endif
+
+#ifndef FONT_DEFAULT
+#if FONT_ID_COUNT == 0
+#define FONT_DEFAULT NULL
+#define FONT_ID_DEFAULT 0
+#warning "No fonts are included in the build. Please enable at least one font in the configuration."
+#else
+#define FONT_DEFAULT &font_list[0]
+#define FONT_ID_DEFAULT ((font_id_t)0);
+#endif
+#endif
+
 #define DEFAULT_FONT_SIZE 12
 
 typedef const struct __font_family font_family_t;

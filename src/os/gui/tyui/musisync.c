@@ -5,6 +5,7 @@
 
 // TODO: rename to just draw?
 
+#if OS_CAPS(GUI_TYUI_MUSISYNC)
 #if OS_CAPS(GUI_MCU_FONTS)
 #if RESX_FONT_FAMILY_MUSISYNC
 
@@ -291,5 +292,6 @@ code_t musisync_symbol_rect(musisync_symbol_t symbol, font_size_t size, rect2_t 
 }
 
 
+#endif
 #endif
 #endif
