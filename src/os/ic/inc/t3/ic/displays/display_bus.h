@@ -2,6 +2,7 @@
 
 
 #include "t3/ic/displays/core.h"
+#include "t3/ic/displays/display_driver.h"
 #include "t3/core/time.h"
 #include "t3/io/pins.h"
 #include "t3/io/spi.h"
@@ -10,6 +11,9 @@
 
 
 #if OS_CAPS(IC_DISPLAYS)
+
+
+#define CFG_IC_DISPLAYS_LOG_DBUS_DATA 0
 
 
 typedef enum {
@@ -138,33 +142,6 @@ typedef enum {
     DBUS_PIN_TYPE_DC
 } dbus_pin_type_t;
 
-typedef enum {
-    DBUS_MODE_CHANGE_TYPE_PIN,
-    DBUS_MODE_CHANGE_TYPE_BYTE,
-    DBUS_MODE_CHANGE_TYPE_SEQ,
-} dbus_mode_change_type_t;
-
-typedef enum {
-    DISPLAY_BUS_INTERFACE_UNKNOWN,
-    DISPLAY_BUS_INTERFACE_SPI4,
-    DISPLAY_BUS_INTERFACE_SPI3,
-    DISPLAY_BUS_INTERFACE_I2C,
-    DISPLAY_BUS_INTERFACE_I2C_HS,
-    DISPLAY_BUS_INTERFACE_PARALLEL6800,
-    DISPLAY_BUS_INTERFACE_PARALLEL8080,
-    DISPLAY_BUS_INTERFACE_PARALLEL8080_II,
-#if HAL_CAPS(PIO)
-    DISPLAY_BUS_INTERFACE_PIO_SPI4,
-#endif
-    DISPLAY_BUS_INTERFACE_CUSTOM
-} display_bus_interface_t;
-
-typedef struct {
-    display_bus_interface_t *interfaces;
-    len_t len;
-} display_bus_interfaces_t;
-
-typedef const byte_t *display_bus_seq_t;
 
 
 typedef enum {
@@ -180,98 +157,6 @@ typedef enum {
     DBUS_SEQ_CUSTOM
 } dbus_seq_type_t;
 
-// defines the D/C pin state for (C)md (A)rg (D)ata bytes of a sequence
-typedef enum {
-    DBUS_CAD_001 = 0b001,
-    DBUS_CAD_011 = 0b011,
-    DBUS_CAD_100 = 0b100,
-    DBUS_CAD_110 = 0b110,
-} dbus_cad_t;
-
-typedef struct {
-    dbus_mode_change_type_t mode_change_type;
-    union {
-        dbus_cad_t pins_cad;
-        struct {
-            byte_t cmd_mode_byte;
-            byte_t data_mode_byte;
-            nullable_uint8_t args_mode_byte;
-        } bytes;
-        struct {
-            display_bus_seq_t cmd_mode_seq;
-            display_bus_seq_t data_mode_seq;
-            display_bus_seq_t args_mode_seq;
-        } seq;
-    };
-} dbus_mode_change_t;
-
-// TODO: instead of bus_interface, driver should have supported_interfaces
-// and the selected interface lives on the display_bus
-typedef struct {
-    debug_name()
-    display_dim_t width;
-    display_dim_t height;
-    display_bus_seq_t init_seq;
-    display_bus_seq_t set_addr_win_seq;
-    display_bus_seq_t reset_seq;
-    display_bus_seq_t select_seq;
-    dbus_mode_change_t mode_change;
-    display_bus_seq_t deselect_seq;
-    io_pin_active_mode_t cs_mode;
-    io_pin_active_mode_t rst_mode;
-
-    // display_bus_seq_t data_mode_seq;
-    // display_bus_seq_t cmd_mode_seq;
-    
-    // io_pin_active_mode_t cmd_mode;
-    
-
-    // bool use_byte_for_mode_change;
-    // byte_t cmd_mode_byte;
-    // byte_t data_mode_byte;
-
-    color_modes_t supported_color_modes;
-    color_mode_t default_color_mode;
-    display_bus_interfaces_t supported_interfaces;
-    uint32_t max_speed_hz;
-    uint8_t addr_win_bitdepth;
-    // dbus_cad_t dbus_cad;
-    bool use_seq_for_pin_ops;
-
-    uint16_t rst_interval_ms;
-    serial_config_t serial_config;
-    // io_pin_t **pins;
-} display_driver_t;
-
-#define DISPLAY_DRIVER_DEFAULTS \
-    debug_name_init("display_driver"), \
-    .width = 0, \
-    .height = 0, \
-    .supported_interfaces = {0}, \
-    .max_speed_hz = FREQ_MHZ(10), \
-    .supported_color_modes = {0}, \
-    .default_color_mode = COLOR_MODE_DEFAULT, \
-    .init_seq = NULL, \
-    .reset_seq = NULL, \
-    .set_addr_win_seq = NULL, \
-    .addr_win_bitdepth = 16, \
-    .dbus_cad = DBUS_CAD_011, \
-    .use_seq_for_pin_ops = false, \
-    .rst_interval_ms = 100, \
-    .serial_config = NULL, \
-    .mode_change = { \
-        .mode_change_type = DBUS_MODE_CHANGE_TYPE_PIN, \
-        .pins = { \
-            .cmd_mode = IO_PIN_ACTIVE_LOW, \
-            .cs_mode = IO_PIN_ACTIVE_LOW, \
-            .rst_mode = IO_PIN_ACTIVE_LOW \
-        } \
-    }
-
-#define DISPLAY_DRIVER(...) ((display_driver_t){ \
-    DISPLAY_DRIVER_DEFAULTS, \
-    __VA_ARGS__ \
-})
 
 
 typedef struct {

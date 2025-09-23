@@ -29,6 +29,9 @@ typedef struct {
     unsigned long reserved_gpio;
 } board_config_t;
 
+// TODO: these _cnt fields are a bit redundant since we have the BOARD_ defines
+// but they do make iterating over the arrays easier without relying on the defines
+// and they allow for boards that might have a variable number of certain peripherals...
 typedef struct __board {
     board_config_t config;
     void *impl;

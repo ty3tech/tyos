@@ -14,7 +14,7 @@
 // - interface format (spi3/spi4/i2c), e.g. spi3 requires a command bit and color is shifted differently
 
 
-color_t MONO_THRESHOLD = 1;
+color_t MONO_THRESHOLD = GRAYSCALE(COLOR_MONO_CHANNEL_THRESHOLD);
 
 #define COLOR_MONO_THRESHOLD MONO_THRESHOLD
 #define COLOR_MONO_THRESHOLD_FLOAT .05
@@ -195,12 +195,20 @@ bitdepth_t color_mode_bitdepth(color_mode_t color_mode) {
     }
 }
 
-slen_t bitdepth_bytes_per_px(bitdepth_t bd) {
-    divmodu32_result_t dm = divmodu32(bd, 8);
-    return dm.quotient + (dm.remainder > 0 ? 1 : 0);
+int8_t bitdepth_bytes_per_px(bitdepth_t bd) {
+    if (bd == 0) {
+        return 0;
+    }
+    if (bd < BITS_PER_BYTE) {
+        // negative return value indicates bits per pixel
+        return -BITS_PER_BYTE / bd;
+    } else {
+        divmodu32_result_t dm = divmodu32(bd, 8);
+        return dm.quotient + (dm.remainder > 0 ? 1 : 0);
+    }
 }
 
-slen_t color_mode_bytes_per_px(color_mode_t color_mode) {
+int8_t color_mode_bytes_per_px(color_mode_t color_mode) {
     bitdepth_t bd = color_mode_bitdepth(color_mode);
     return bitdepth_bytes_per_px(bd);
 }

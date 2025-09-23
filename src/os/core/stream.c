@@ -170,8 +170,8 @@ void stream_config_init(stream_config_t *cfg) {
     cfg->resizeable = false;
     cfg->auto_expand = false;
     cfg->resizeable = false;
-    cfg->read_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
-    cfg->write_behavior = STREAM_BEHAVIOR_ALL_OR_NOTHING;
+    cfg->read_behavior = STREAM_BEHAVIOR_BLOCK_WAIT;
+    cfg->write_behavior = STREAM_BEHAVIOR_BLOCK_WAIT;
     cfg->read_direction = DATA_DIRECTION_FORWARD;
     cfg->write_direction = DATA_DIRECTION_FORWARD;
     cfg->polarity = STREAM_POLARITY_RX_READ_TX_WRITE;

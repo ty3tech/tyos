@@ -561,33 +561,52 @@ volatile static void __dma_irq3_handler() {
 
 
 code_t hal_dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled, inst_num_t *out_irq_inst) {
-    // if (self->irq == NULL) {
-    //     uint irqn = DMA_CH_IRQN(self->channel);
-    //     if (out_irq_inst == NULL) {
-    //         inst_num_t tmp;
-    //         out_irq_inst = &tmp;
-    //     }
-    //     *out_irq_inst = DMA_CH_IRQ_INST(self->channel);
+    validatec(self != NULL && out_irq_inst != NULL, CODE_NULL_REF);
+    
+    if (self->irq == NULL) {
+        // uint irqn = DMA_CH_IRQN(self->channel);
+        // if (out_irq_inst == NULL) {
+        //     inst_num_t tmp;
+        //     out_irq_inst = &tmp;
+        // }
+        inst_num_t inst_num = DMA_CH_IRQ_INST(self->channel);
 
-    //     self->irq = board_get_irq(board_get_local(), *out_irq_inst);
+        if (!board_irq_inst_num_is_valid(self->ctrl->board, inst_num)) {
+            return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: invalid irq inst %i for dma channel %i", 
+                inst_num, self->channel);
+        }
+        
+        // if we simply send the inst_num back to the io lib, it will call hal_irq_enable
+        // which will result in irq calling into rp2_dma_ch_irq_set_enabled().
+        // it may seem redundant, but this keeps the irq code in control of enabling/disabling the irq
+        // and keeps the hal dma code from having to know about the irq manager as much as possible
+        // so we just return the inst_num and let the io lib handle the rest
+        *out_irq_inst = inst_num;
 
-    //     if (self->irq == NULL) {
-    //         return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: failed to get IRQ for inst %i", *out_irq_inst);
-    //     }
+        return CODE_SUCCESS;
+        
+        // self->irq = board_get_irq(board_get_local(), inst_num);
+
+        // if (self->irq == NULL) {
+        //     return error(CODE_INVALID_INST, "hal_dma_ch_irq_set_enabled: failed to get IRQ for inst %i", *out_irq_inst);
+        // }
+    } else {
+        return error(CODE_INVALID_STATE, "hal_dma_ch_irq_set_enabled: dma channel %i already has an assigned irq assigned to it", self->channel);
+    }
+
+    // if (self->irq != NULL) {
+    //     // set the handler since the io lib can't know about it, otherwise we will set
+    //     // it inside rp2_dma_ch_irq_set_enabled when the irq is enabled
+    //     try_fail(irq_set_handler(self->irq, enabled ? DMA_IRQN_HANDLER(self->channel) : NULL));
     // }
 
-    if (self->irq != NULL) {
-        // set the handler since the io lib can't know about it, otherwise we will set
-        // it inside rp2_dma_ch_irq_set_enabled when the irq is enabled
-        try_fail(irq_set_handler(self->irq, enabled ? DMA_IRQN_HANDLER(self->channel) : NULL));
-    }
     // if (enabled) {
     //     return irq_enable(self->irq);
     // } else {
     //     return irq_disable(self->irq);
     // }
 
-    return CODE_UNHANDLED; // force the io lib to enable irq normally
+    // return CODE_UNHANDLED; // force the io lib to enable irq normally
     
     // dma_irqn_set_channel_enabled(irqn, self->channel, enabled);
     // irq_set_exclusive_handler(*out_irq_inst, enabled ? DMA_IRQN_HANDLER(irqn) : NULL);
@@ -620,11 +639,12 @@ code_t rp2_dma_ch_irq_set_enabled(irq_t *irq, bool enabled, inst_num_t *out_dma_
         try_fail(irq_set_handler(dma->irq, enabled ? DMA_IRQN_HANDLER(dma->channel) : NULL));
     }
 
-    dma_irqn_set_channel_enabled(irq->inst_num, dma->channel, enabled);
-    // these two functions are called by irq.c upon success of this function, so calling
-    // them here would be duplicating work
-    // irq_set_exclusive_handler(irq->inst_num, dma->irq->handler);
-    // irq_set_enabled(irq->inst_num, enabled);
+    uint irqn = DMA_CH_IRQN(dma->channel);
+
+    // IMPORTANT: the irq_index here is NOT the same as the irq inst_num...
+    // irq_index is 0 for DMA_IRQ_0, 1 for DMA_IRQ_1, etc., it doesn't care the
+    // irq inst_num, just which irq it is in the sequence of dma irqs
+    dma_irqn_set_channel_enabled(irqn, dma->channel, enabled);
     
     return CODE_SUCCESS;
 }

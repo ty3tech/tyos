@@ -119,10 +119,10 @@ if (TARGET pico_stdio_uart)
     t3_add_defs("RP2_STDIO_UART_ENABLED=1")
     endif()
 
-if (TARGET pico_stdio_usb)
-    t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_stdio_usb CAPS HAL_USB)
-    t3_add_defs("RP2_STDIO_USB_ENABLED=1")
-endif()
+# if (TARGET pico_stdio_usb)
+#     t3_add_opt_libs(${HAL_LIB_NAME} LIBS pico_stdio_usb CAPS HAL_USB)
+#     t3_add_defs("RP2_STDIO_USB_ENABLED=1")
+# endif()
 
 
 # OPTIONAL LIBS BASED ON REQS AND CAPS

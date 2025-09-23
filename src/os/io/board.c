@@ -522,6 +522,10 @@ __attribute__((weak)) code_t board_release_dma_ch(board_t *self, inst_num_t inst
 #endif
 
 #if OS_CAPS(IO_IRQ)
+bool board_irq_inst_num_is_valid(board_t *self, inst_num_t inst_num) {
+    return (inst_num >= 0 && inst_num < self->irq_cnt);
+}
+
 irq_t *board_get_irq(board_t *self, inst_num_t inst_num) {
     if (inst_num >= self->irq_cnt) {
         error(CODE_INVALID_PARAM, "invalid irq number: %i", inst_num);

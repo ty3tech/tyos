@@ -1,0 +1,138 @@
+#include "t3/ic/displays/ssd1306.h"
+
+
+
+static len_t __calc_px_buf_size(display_t *display, size2_t area) {
+    return ((area.width * area.height) / 8) + 1; // +1 for the data/command mode byte
+}
+
+static byte_t *__alloc_px_buf(display_t *display, size_t buf_size) {
+    // if (buf_size == 0 || buf_size <= CFG_IC_DISPLAYS_PX_BUF_MAX_STACK_SIZE) {
+    //     // we want to use stack allocation for small buffers
+    //     return NULL;
+    // }
+    return (byte_t *)MALLOC(buf_size + 1); // +1 for the data/command mode byte
+}
+
+static byte_t *__init_px_buf(display_t *display, byte_t *buf, len_t buf_size) {
+    if (buf == NULL) {
+        error(CODE_NULL_REF, "buf is NULL");
+        return NULL;
+    }
+    // memset should happen in the calling function since we don't know anything about
+    // the color data it wants to initialize with
+    // memset(buf, 0x00, buf_size);
+    buf[0] = 0x40; // set to data mode by default
+    
+    return buf + 1; // return start_pointer to the pixel data, skipping the mode byte
+}
+
+display_driver_t display_driver_ssd1306 = {
+    debug_name_init("ssd1306_driver")
+    .width = SSD1306_DRIVER_WIDTH,
+    .height = SSD1306_DRIVER_HEIGHT,
+    .supported_interfaces = {
+        .interfaces = (display_bus_interface_t[]){
+            DISPLAY_BUS_INTERFACE_PARALLEL6800,
+            DISPLAY_BUS_INTERFACE_PARALLEL8080,
+            DISPLAY_BUS_INTERFACE_SPI4,
+            DISPLAY_BUS_INTERFACE_SPI3,
+            DISPLAY_BUS_INTERFACE_I2C
+        },
+        .len = 5,
+    },
+    .max_speed_hz = FREQ_KHZ(400),
+    .supported_color_modes = {
+        .len = 1,
+        .modes = (color_mode_t[]){
+            COLOR_MODE_MONO
+        }
+    },
+    .mode_change = {
+        .mode_change_type = DBUS_MODE_CHANGE_TYPE_BYTE,
+        .bytes = {
+            .cmd_mode_byte = NULLABLE(uint8, 0x00),
+            .args_mode_byte = NULLABLE(uint8, 0x00),
+            .data_mode_byte = NULLABLE_EMPTY(uint8), // it is set in __ssd1306_set_addr_win_seq
+        }
+    },
+    .init_seq = __ssd1306_128x64_noname_init_seq_cpy,
+    .set_addr_win_seq = __ssd1306_set_addr_win_seq,
+    // use default sequences for the rest
+    .reset_seq = NULL,
+    // .cmd_mode_seq = __ssd1306_cmd_mode_seq,
+    .select_seq = NULL,
+    .deselect_seq = NULL,
+    // .data_mode_seq = __ssd1306_data_mode_seq,
+    // .cmd_mode = IO_PIN_ACTIVE_LOW,
+    // .rst_mode = IO_PIN_ACTIVE_LOW,
+    // .cs_mode = IO_PIN_ACTIVE_LOW,
+    // .dbus_cad = DBUS_CAD_011,
+    .use_seq_for_pin_ops = true,
+    .rst_interval_ms = 200,
+    // .serial_config = {
+    //     .baudrate = FREQ_KHZ(100),
+    //     .data_bits = SERIAL_DATABITS_8,
+    //     .stop_bits = SERIAL_STOP_BITS_1,
+    //     .parity = SERIAL_PARITY_NONE
+    // }
+    .alloc_px_buf = __alloc_px_buf,
+    .calc_px_buf_size = __calc_px_buf_size,
+    .init_px_buf = __init_px_buf
+};
+
+
+static size_t __ssd1306_calc_frame_buf_size(display_t *display) {
+    size2_t size = display_get_resolution(display);
+    // each byte in the buffer represents 8 vertical pixels, so we divide the total "pixels" by 8
+    // the +1 is specific to 1306 and i2c 2-wire interface... we need an extra byte to set the mode 
+    // (data/command) for each transmission, and it needs to be contiguous with the data bytes,
+    // so if we're using a frame buffer we need to allocate an extra byte at the start of the buffer
+    // for this purpose, but not allow the frame_buf to use it for pixel data, the driver needs to internally
+    // account for this offset when writing data from the frame buffer to the display as well as change
+    // the byte depending on whether it's a command or data write. que pena.
+    return ((size.width * size.height) / 8) + 1;
+}
+
+static memblock_t __ssd1306_alloc_frame_buf_bytes(display_t *display) {
+    size_t buf_size = __ssd1306_calc_frame_buf_size(display);
+    memblock_t memblock = MEMBLOCK_ALLOC0(buf_size);
+    if (memblock.start == NULL || memblock.size < buf_size) {
+        error(CODE_ALLOC_FAIL, "failed to alloc %d bytes for ssd1306 frame buffer", buf_size);
+        return (memblock_t){0};
+    }
+
+    // first byte is reserved for the data/command mode byte, so we need to offset the start of the
+    // frame buffer by 1 byte
+    byte_t *buf_start = (byte_t *)memblock.start;
+    buf_start[0] = 0x40; // set to data mode by default
+    // memblock.start = &buf_start[1];
+    // memblock.size = buf_size - 1;
+
+    return memblock;
+}
+
+static code_t __ssd1306_init_frame_buf(display_t *display, frame_buf_t *frame_buf, frame_buf_config_t *config) {
+    if (config == NULL) {
+        config = &FRAME_BUF_CONFIG();
+    }
+    
+    config->buffer_offset = 1; // reserve first byte for data/command mode
+    return frame_buf_from_display(frame_buf, display, config);
+}
+
+
+code_t ssd1306_init_i2c(display_t *self, i2c_dev_t *i2c_dev, display_config_t *params) {
+    if (params == NULL) {
+        params = &DISPLAY_CONFIG();
+    }
+        
+    params->bus_params.interface = DISPLAY_BUS_INTERFACE_I2C;
+    params->bus_params.impl = i2c_dev;
+
+    params->calc_frame_buf_size = __ssd1306_calc_frame_buf_size;
+    params->alloc_frame_buf_bytes = __ssd1306_alloc_frame_buf_bytes;
+    params->init_frame_buf = __ssd1306_init_frame_buf;
+
+    return display_init_i2c(self, &display_driver_ssd1306, i2c_dev, NULL, params);
+}

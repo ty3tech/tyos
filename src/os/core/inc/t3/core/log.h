@@ -24,7 +24,6 @@ __decl_initializer__(hal_logging);
 #define DEF_LOG_SEVERITY LOG_VERBOSE
 
 
-
 // typedef struct {
 //     log_severity_t threshold;
 //     bool print_severity;

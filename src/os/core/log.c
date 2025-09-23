@@ -51,7 +51,7 @@ static const char LOG_TAG_NONE[] = "";
 
 /******** LOG_WRITER *********/
 
-#define LOG_DEF_BUFFER_SIZE 512
+#define LOG_DEF_BUFFER_SIZE CFG_CORE_LOG_MAX_MSG_LEN
 #define LOG_INDENT_CHARS "    "
 #define LOG_MAX_INDENT 24
 #define LOG_MAX_PREFIX_LEN 64

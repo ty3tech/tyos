@@ -12,6 +12,14 @@ typedef struct {
     arraylist_t *removed;
 } alloc_comparison_t;
 
+// TODO: implement memory transactions, a simple mechanism to group multiple allocations and frees together
+// so that they can be rolled back if needed. this is useful for complex operations that may
+// fail partway through and need to clean up after themselves
+typedef struct {
+    arraylist_t *allocs;
+    arraylist_t *frees;
+} mem_transaction_t;
+
 void init_mem();
 
 size_t allocator_available(const allocator_t *allocator);

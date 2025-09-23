@@ -55,3 +55,14 @@ bool opt_set_default(opt_t *opt, bool def_value);
 bool opt_set_required(opt_t *opt, bool required);
 
 len_t primitive_value_print(primitive_value_t *value, datatype_t datatype, char *buf, size_t buf_len);
+
+// TODO: settle on a simple consistent naming scheme for these macros
+// that isn't likely to collide or conflict with other libraries or user code.
+// maybe something like _OR_() or AORB() (a or b) or VALUE
+
+// returns the first value if it's not null, otherwise returns the second value as a default.
+#define _OR_(_value, _default) (_value != NULL ? _value : _default)
+// returns the first value if it's not null, otherwise returns the second value as a default.
+#define VAL_OR_DEF(_value, _default) (_value != NULL ? _value : _default)
+// returns A if it's not null, otherwise returns B.
+#define AORB(_a, _b) (_a != NULL ? _a : _b)

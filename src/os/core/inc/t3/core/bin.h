@@ -32,6 +32,9 @@ typedef struct {
     len_t height;
     uint8_t bytes_per_unit;
     databounds_t bounds;
+    // the number of bytes to skip before applying the selection
+    // can be used to preserve fixed data at the start of the buffer or other purposes
+    size_t offset;
 } data_selection_t;
 
 typedef struct __ibin {
@@ -162,6 +165,9 @@ unsigned char reverse_bits8(unsigned char b);
 
 extern ibuf_t *ibuf_alloc(len_t len, datatype_t datatype);
 ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd);
+ibuf_t *ibuf_from_memblock(memblock_t block, datatype_t datatype, bool allocd);
+ibuf_t *ibuf_from_sized_array(sized_array_t array, datatype_t datatype, bool allocd);
+ibuf_t *ibuf_from_typed_array(typed_array_t array, bool allocd);
 void ibuf_init(ibuf_t *ibuf, void *buf, len_t len, datatype_t datatype, bool allocd);
 len_t ibuf_get_len(ibuf_t *buf);
 void ibuf_write(ibuf_t *ibuf, len_t insert_at, len_t len, len_t *buf);

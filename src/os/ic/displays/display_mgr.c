@@ -24,7 +24,7 @@
     }
 
 
-static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display) {
+static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display, display_mgr_display_config_t *config) {
     validatec(self != NULL && display != NULL, CODE_NULL_REF);
 
     managed_display_t *managed_display = MALLOC0(sizeof(managed_display_t));
@@ -34,6 +34,60 @@ static code_t __display_mgr_add_display(display_mgr_t *self, display_t *display)
     managed_display->display_impl = display->impl;
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
     managed_display->frame_buf = NULL;
+
+    if (config->frame_buf.type != FRAME_BUF_INIT_TYPE_NONE) {
+        frame_buf_config_t *fb_cfg = config->frame_buf.config;
+        if (fb_cfg == NULL) {
+            fb_cfg = &FRAME_BUF_CONFIG();
+        }
+
+        fb_cfg->display = display;
+        fb_cfg->rotation = display_get_rotation(display);
+
+        ibuf_t *ibuf = NULL;
+
+        if (config->frame_buf.type == FRAME_BUF_INIT_TYPE_INST) {
+            validatecs(config->frame_buf.init_args.buf != NULL, CODE_INVALID_PARAM, "__display_mgr_add_display: config->frame_buf.type == FRAME_BUF_INIT_TYPE_INST but frame_buf_init_args.inst is NULL");
+            managed_display->frame_buf = config->frame_buf.init_args.inst;
+        } else if (config->frame_buf.type == FRAME_BUF_INIT_TYPE_ALLOC) {
+            managed_display->frame_buf = MALLOC0(sizeof(frame_buf_t));
+            validate_alloc(managed_display->frame_buf);
+        } else if (config->frame_buf.type == FRAME_BUF_INIT_TYPE_BUF) {
+            validatecs(config->frame_buf.init_args.buf != NULL, CODE_INVALID_PARAM, "__display_mgr_add_display: config->frame_buf.type == FRAME_BUF_INIT_TYPE_BUF but frame_buf_init_args.buf is NULL");
+            ibuf = config->frame_buf.init_args.buf;
+        } else if (config->frame_buf.type == FRAME_BUF_INIT_TYPE_MEMBLOCK) {
+            validatecs(!MEMBLOCK_IS_EMPTY(config->frame_buf.init_args.memblock), CODE_INVALID_PARAM, "__display_mgr_add_display: config->frame_buf.type == FRAME_BUF_INIT_TYPE_MEMBLOCK but frame_buf_init_args.memblock is empty");
+            ibuf = ibuf_from_memblock(config->frame_buf.init_args.memblock, DATATYPE_BYTE, false);
+            validatecs(ibuf != NULL, CODE_INVALID_PARAM, "__display_mgr_add_display: failed to create ibuf from memblock for frame buffer");
+        } else {
+            error(CODE_INVALID_PARAM, "__display_mgr_add_display: invalid frame_buf_init_type_t: %d", config->frame_buf.type);
+            FREE(managed_display);
+            return CODE_INVALID_PARAM;
+        }
+
+        if (ibuf != NULL) {
+            if (fb_cfg->buffers[0] == NULL) {
+                fb_cfg->buffers[0] = ibuf;
+            } else if (fb_cfg->buffers[1] == NULL) {
+                fb_cfg->buffers[1] = ibuf;
+                fb_cfg->double_buffer = true;
+            } else {
+                error(CODE_INVALID_PARAM, "Too many buffers provided for frame_buf init");
+                FREE(managed_display);
+                return CODE_INVALID_PARAM;
+            }
+        }
+
+        if (managed_display->frame_buf == NULL) {
+            managed_display->frame_buf = MALLOC0(sizeof(frame_buf_t));
+            validate_alloc(managed_display->frame_buf);
+        }
+
+        if_not_try(display->init_frame_buf(display, managed_display->frame_buf, fb_cfg)) {
+            FREE(managed_display);
+            return _os_code;
+        }
+    }
 #endif
 
     return arraylist_add(&self->displays, managed_display);
@@ -165,13 +219,13 @@ code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_conf
 
     __ensure_component(display_t, config->display, display_allocd);
 
-    if_not_try(display_init_i2c(config->display, &display_driver_ssd1306, 
-        config->bus_config.i2c.i2c_dev, NULL, &config->display_config)) {
+    if_not_try(ssd1306_init_i2c(config->display, 
+        config->bus_config.i2c.i2c_dev, &config->display_config)) {
         __revert_component(config->display, display_allocd);
         return error(_os_code, "failed to initialize ssd1306 i2c");
     }
 
-    return __display_mgr_add_display(self, config->display);
+    return __display_mgr_add_display(self, config->display, config);
 }
 #endif
 
@@ -199,7 +253,7 @@ code_t display_mgr_add_ssd1309_spi(display_mgr_t *self, display_mgr_display_conf
         __revert_component(config->display, display_allocd);
     }
 
-    return __display_mgr_add_display(self, config->display);
+    return __display_mgr_add_display(self, config->display, config);
 }
 #endif
 
@@ -226,7 +280,7 @@ code_t display_mgr_add_ssd1351_spi(display_mgr_t *self, display_mgr_display_conf
         return error(_os_code, "failed to initialize ssd1351 spi");
     }
 
-    return __display_mgr_add_display(self, config->display);
+    return __display_mgr_add_display(self, config->display, config);
 }
 #endif
 
@@ -254,7 +308,7 @@ code_t display_mgr_add_st7735_spi(display_mgr_t *self, display_mgr_display_confi
         config->display->set_backlight(&config->display, 1.0);
     }
 
-    return __display_mgr_add_display(self, config->display);
+    return __display_mgr_add_display(self, config->display, config);
 }
 #endif
 
@@ -291,7 +345,7 @@ code_t display_mgr_add_st7789v2_spi(display_mgr_t *self, display_mgr_display_con
         config->display->set_backlight(config->display, 1.0);
     }
 
-    return __display_mgr_add_display(self, config->display);
+    return __display_mgr_add_display(self, config->display, config);
 }
 
 #if HAL_CAPS(PIO)
@@ -346,13 +400,15 @@ code_t display_mgr_init(display_mgr_t *self) {
 
 code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t *config) {
     validatec(self != NULL && config != NULL, CODE_NULL_REF);
+    code_t result = CODE_SUCCESS;
 
     switch (config->driver_type) {
 #if OS_CAPS(IC_DISPLAYS_SSD1306)
         case DISPLAY_DRIVER_SSD1306:
             // Add SSD1306 display
             if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_I2C) {
-                return display_mgr_add_ssd1306_i2c(self, config);
+                result = display_mgr_add_ssd1306_i2c(self, config);
+                break;
             } else {
                 return error(CODE_INVALID_PARAM, "Unsupported bus type %d for SSD1306 display", config->bus_config.bus_type);
             }
@@ -360,7 +416,8 @@ code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t
 #if OS_CAPS(IC_DISPLAYS_SSD1309)
         case DISPLAY_DRIVER_SSD1309:
             if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
-                return display_mgr_add_ssd1309_spi(self, config);
+                result =  display_mgr_add_ssd1309_spi(self, config);
+                break;
             } else {
                 return error(CODE_INVALID_PARAM, "Unsupported bus type %d for SSD1309 display", config->bus_config.bus_type);
             }
@@ -369,7 +426,8 @@ code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t
         case DISPLAY_DRIVER_SSD1351:
             // Add SSD1351 display
             if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
-                return display_mgr_add_ssd1351_spi(self, config);
+                result =  display_mgr_add_ssd1351_spi(self, config);
+                break;
             } else {
                 return error(CODE_UNIMPLEMENTED, "SSD1351 display support not yet implemented");
             }
@@ -377,7 +435,8 @@ code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t
 #if OS_CAPS(IC_DISPLAYS_ST7735)
         case DISPLAY_DRIVER_ST7735:
             if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
-                return display_mgr_add_st7735_spi(self, config);
+                result =  display_mgr_add_st7735_spi(self, config);
+                break;
             } else {
                 return error(CODE_INVALID_PARAM, "Unsupported bus type %d for ST7735 display", config->bus_config.bus_type);
             }
@@ -385,10 +444,12 @@ code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t
 #if OS_CAPS(IC_DISPLAYS_ST7789v2)
         case DISPLAY_DRIVER_ST7789v2:
             if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_SPI) {
-                return display_mgr_add_st7789v2_spi(self, config);
+                result =  display_mgr_add_st7789v2_spi(self, config);
+                break;
 #if HAL_CAPS(PIO)
             } else if (config->bus_config.bus_type == DISPLAY_MGR_BUS_TYPE_PIO) {
-                return display_mgr_add_st7789v2_pio(self, config);
+                result =  display_mgr_add_st7789v2_pio(self, config);
+                break;
 #endif
             } else {
                 return error(CODE_INVALID_PARAM, "Unsupported bus type %d for ST7789v2 display", config->bus_config.bus_type);
@@ -433,7 +494,7 @@ sindex_t display_mgr_get_display_index(display_mgr_t *self, display_t *display) 
     return INDEX_NOT_FOUND;
 }
 
-display_t *display_mgr_get_default(display_mgr_t *self) {
+managed_display_t *display_mgr_get_default(display_mgr_t *self) {
     if (self == NULL) {
         error(CODE_NULL_REF, "Display manager is NULL");
         return NULL;
@@ -447,7 +508,7 @@ display_t *display_mgr_get_default(display_mgr_t *self) {
             error(CODE_NULL_REF, "Managed display 0 is a NULL");
             return NULL;
         }
-        return md->display;
+        return md;
     } else {
         error(CODE_NULL_REF, "No displays available");
         return NULL;
@@ -461,8 +522,25 @@ code_t display_mgr_set_default(display_mgr_t *self, display_t *display) {
     if (ix == INDEX_INVALID) {
         return error(CODE_INVALID_PARAM, "Display not found");
     }
-    self->default_display = display;
+    self->default_display = arraylist_get(&self->displays, ix);
+    validatec(self->default_display != NULL, CODE_NULL_REF);
     return CODE_SUCCESS;
+}
+
+
+
+
+drawing_surface_t *managed_display_get_surface(managed_display_t *md) {
+    if (md == NULL) {
+        error(CODE_NULL_REF, "Managed display is NULL");
+        return NULL;
+    }
+
+    if (md->frame_buf != NULL) {
+        return &md->frame_buf->surface;
+    } else {
+        return display_get_surface(md->display);
+    }
 }
 
 #endif

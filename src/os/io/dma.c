@@ -378,45 +378,53 @@ code_t dma_ch_irq_set_enabled(dma_channel_t *self, bool enabled) {
         return error(CODE_NULL_REF, "dma_ch%u irq_inst is already uninitialized", self->channel);
     }
 
-    inst_num_t irq_inst;
+    inst_num_t irq_inst = INST_NUM_INVALID;
     code_t result = hal_dma_ch_irq_set_enabled(self, enabled, &irq_inst);
 
     if (FAILURE) {
+        // null this in case this was set but not cleared after failure
         self->irq = NULL;
         return error(result, "hal_dma_ch_irq_set_enabled failed to set dma_ch%u irq", self->channel);
-    } else if (result == CODE_UNHANDLED) {
-        self->irq = board_get_irq_type(self->ctrl->board, IRQ_TYPE_DMA, self->channel);
+    }
+
+    // if we've reached here but still have no irq inst set, it means the HAL doesn't 
+    // support automatic irq assignment, so we will try to go through the normal board methods
+    // of getting the irq, starting with the inst_num if it was provided by the HAL
+    if (self->irq == NULL) {
+        if (board_irq_inst_num_is_valid(self->ctrl->board, irq_inst)) {
+            self->irq = board_get_irq(self->ctrl->board, irq_inst);
+        }
 
         if (self->irq == NULL) {
-            return error(CODE_NOT_FOUND, "dma_ch%u board does not have a dma irq", self->channel);
+            self->irq = board_get_irq_type(self->ctrl->board, IRQ_TYPE_DMA, self->channel);
         }
 
-        if (enabled) {
-            try_fail(irq_enable(self->irq));
-        } else {
-            try_fail(irq_disable(self->irq));
+        if (self->irq == NULL) {
+            return error(CODE_NULL_REF, "dma_ch%u irq is NULL after hal_dma_ch_irq_set_enabled returned inst_num: %d", self->channel, irq_inst);
         }
     }
+
+    if (enabled) {
+        try_fail(irq_enable(self->irq));
+    } else {
+        try_fail(irq_disable(self->irq));
+    }
     
-    // if (result == CODE_SUCCESS) {
-        if (enabled) {
-            // self->irq = board_get_irq(self->ctrl->board, irq_inst);
-            event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
-            event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
-            // irq_enable(self->irq);
+    if (enabled) {
+        // self->irq = board_get_irq(self->ctrl->board, irq_inst);
+        event_manager_set_supported_events(&self->irq->events, &SEQUENCE(&IRQ_EVENT_DMA_FINISHED));
+        event_manager_subscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler, self);
+        // irq_enable(self->irq);
+    } else {
+        if (self->irq != NULL) {
+            // irq_disable(self->irq);
+            event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
+            event_manager_clear_supported_events(&self->irq->events);
+            self->irq = NULL;
         } else {
-            if (self->irq != NULL) {
-                // irq_disable(self->irq);
-                event_manager_unsubscribe(&self->irq->events, &IRQ_EVENT_DMA_FINISHED, __dma_irq_handler);
-                event_manager_clear_supported_events(&self->irq->events);
-                self->irq = NULL;
-            } else {
-                warn("dma_ch%u irq_inst%u is already uninitialized", self->channel, irq_inst);
-            }
+            warn("dma_ch%u irq_inst%u is already uninitialized", self->channel, irq_inst);
         }
-    // } else {
-    //     error(result, "failed to %s dma_ch%u irq", enabled ? "enable" : "disable", self->channel);
-    // }
+    }
 
     return result;
 }

@@ -49,7 +49,7 @@ static code_t __i2c_stream_write(stream_t *stream, void *pdata, len_t size) {
         if (stream->cfg.write_behavior == STREAM_BEHAVIOR_AVAILABLE) {
             return __i2c_stream_write(stream, pdata, avail);
         } else if (stream->cfg.write_behavior == STREAM_BEHAVIOR_ALL_OR_NOTHING) {
-            return CODE_INSUFFICIENT_SPACE;
+            return error(CODE_INSUFFICIENT_SPACE, "__i2c_stream_write: insufficient space available to write %d bytes and behavior set to STREAM_BEHAVIOR_ALL_OR_NOTHING", size);
         }
     }
 
@@ -79,9 +79,9 @@ static code_t __i2c_stream_write_byte(stream_t *stream, void *out_b) {
     
     if (avail < 1) {
         if (stream->cfg.write_behavior == STREAM_BEHAVIOR_ALL_OR_NOTHING) {
-            return CODE_INSUFFICIENT_DATA;
+            return error(CODE_INSUFFICIENT_SPACE, "__i2c_stream_write_byte: insufficient space available to write 1 byte and behavior set to STREAM_BEHAVIOR_ALL_OR_NOTHING");
         } else if (stream->cfg.write_behavior == STREAM_BEHAVIOR_AVAILABLE) {
-            return CODE_TRUNCATED;
+            return error(CODE_INSUFFICIENT_SPACE, "__i2c_stream_write_byte: insufficient space available to write 1 byte and behavior set to STREAM_BEHAVIOR_AVAILABLE");
         } else {
             // i2c_read_byte_raw is not blocking and asserts on empty queue, so if configured to
             // wait or timeout we need to use read instead

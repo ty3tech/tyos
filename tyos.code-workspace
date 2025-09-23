@@ -18,6 +18,143 @@
 	],
 	
 	"settings": {
+		// Controls if quick suggestions should show up while typing
+		"editor.quickSuggestions": {
+			"other": true,
+			"comments": false,
+			"strings": false
+		},
+
+		// Controls whether suggestions should be accepted on commit characters. For example, in JavaScript, the semi-colon (`;`) can be a commit character that accepts a suggestion and types that character.
+		"editor.acceptSuggestionOnCommitCharacter": true,
+
+		// Controls if suggestions should be accepted on 'Enter' - in addition to 'Tab'. Helps to avoid ambiguity between inserting new lines or accepting suggestions. The value 'smart' means only accept a suggestion with Enter when it makes a textual change
+		"editor.acceptSuggestionOnEnter": "on",
+
+		// Controls the delay in ms after which quick suggestions will show up.
+		"editor.quickSuggestionsDelay": 10,
+
+		// Controls if suggestions should automatically show up when typing trigger characters
+		"editor.suggestOnTriggerCharacters": true,
+
+		// Controls if pressing tab inserts the best suggestion and if tab cycles through other suggestions
+		"editor.tabCompletion": "off",
+
+		// Controls whether sorting favours words that appear close to the cursor
+		"editor.suggest.localityBonus": true,
+
+		// Controls how suggestions are pre-selected when showing the suggest list
+		"editor.suggestSelection": "first",
+
+		// Enable word based suggestions
+		"editor.wordBasedSuggestions": "matchingDocuments",
+
+		// Enable parameter hints
+		"editor.parameterHints.enabled": true,
+
+		"task.allowAutomaticTasks": "on",
+		
+		"cmake.cmakeAPI": "File API",
+		"cmake.cmakePath": "/home/tye/.local/cmake-4.1.0/bin/cmake",
+		"cmake.cpackPath": "/home/tye/.local/cmake-4.1.0/bin/cpack",
+		"cmake.ctestPath": "/home/tye/.local/cmake-4.1.0/bin/ctest",
+		"cmake.useCMakePresets": "always",
+		"cmake.allowCommentsInPresetsFile": true,
+		"cmake.buildBeforeRun": true,
+		// "cmake.configureArgs": [
+		//     "--graphviz=./viz/tyos_deps.dot",
+		// ],
+		"C_Cpp.default.cStandard": "c11",
+		"C_Cpp.default.cppStandard": "c++11",
+		"C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+		"C_Cpp.intelliSenseEngine": "default",
+		"C_Cpp.files.exclude": {
+			"**/.git": true,
+			"**/.svn": true,
+			"**/.hg": true,
+			"**/.logs": true,
+			"**/.DS_Store": true,
+			"**/Thumbs.db": true,
+			"**/build": true,
+			"**/.vscode": true,
+			"**/.vscode_idf": true,
+			"**/.vs": true,
+			"**/.venv": true,
+			"**/.mypy_cache": true,
+			"**/__pycache__": true,
+			"**/config": true,
+			"**/data": true,
+			"**/docs": true,
+			"**/src/ports/esp32/sdk": true,
+			"**/src/ports/esp32/sdk_tools": true,
+			"**/src/ports/avr": true,
+			"**/src/ports/stm32": true,
+			"**/src/ports/rp2": false,
+			"**/__bak": true
+		},
+		"files.exclude": {
+			"**/.git": true,
+			"**/.svn": true,
+			"**/.hg": true,
+			"**/.logs": true,
+			"**/.DS_Store": true,
+			"**/Thumbs.db": true,
+			"**/build": true,
+			"**/.vscode": false,
+			"**/.vscode_idf": true,
+			"**/.vs": true,
+			"**/.venv": true,
+			"**/.mypy_cache": true,
+			"**/__pycache__": true,
+			"**/__bak": true,
+			"**/CVS": true,
+			".dist": true,
+			".venv": false,
+			"**/*.egg-info": false,
+			"build": false,
+			"test": true,
+			"tools/tyos_tools.egg-info": true,
+			"data/__bak": true,
+			"README.md": true,
+			"__esp_idf.json": true,
+			"src/modules/archive": true,
+			"docs": false,
+			"tools/py/build": true,
+			"src/ports/rp2/sdk": false,
+			"src/ports/rp2/picotool": true
+		},
+		"search.exclude": {
+			"**/node_modules": true,
+			"**/bower_components": true,
+			"**/*.code-search": true,
+			"**/.git": true,
+			"**/.svn": true,
+			"**/.hg": true,
+			"**/.logs": true,
+			"**/.DS_Store": true,
+			"**/Thumbs.db": true,
+			"**/build": true,
+			"**/.vscode": true,
+			"**/.vscode_idf": true,
+			"**/.vs": true,
+			"**/.venv": true,
+			"**/.mypy_cache": true,
+			"**/__pycache__": true,
+			"**/__bak": true
+		},
+		"idf.adapterTargetName": "esp32s3",
+		"idf.toolsPath": "${workspaceFolder}/src/ports/esp32/sdk_tools",
+		"idf.buildPath": "${workspaceFolder}/build",
+		"idf.espIdfPath": "${workspaceFolder}/src/ports/esp32/sdk",
+		"idf.espAdfPathWin": "${env:ADF_PATH}",
+		"idf.flashType": "UART",
+		"idf.port": "/dev/ttyACM0",
+		"idf.openOcdConfigs": [
+			"board/esp32s3-builtin.cfg"
+		],
+		"idf.openOcdLaunchArgs": [   
+		],
+		"idf.svdFilePath": "${workspaceFolder}/src/ports/esp32/svd/esp32s3.svd",
 		"terminal.integrated.env.linux": {
 			"IDF_PATH": "${workspaceFolder}/src/ports/esp32/sdk",
 			"IDF_TOOLS_PATH": "${workspaceFolder}/src/ports/esp32/sdk_tools",
@@ -267,7 +404,9 @@
 			"convert.h": "c",
 			"font_family.h": "c",
 			"tm1637.h": "c",
-			"stdint.h": "c"
+			"stdint.h": "c",
+			"ssd1306.h": "c",
+			"display_driver.h": "c"
 		},
 		"search.useIgnoreFiles": false,
 		"cortex-debug.variableUseNaturalFormat": true,
@@ -278,29 +417,6 @@
 			"t3"
 		],
 		"cSpell.enabled": false,
-		"files.exclude": {
-			"**/.git": true,
-			"**/.svn": true,
-			"**/.hg": true,
-			"**/.DS_Store": true,
-			"**/Thumbs.db": true,
-			"**/CVS": true,
-			".dist": true,
-			".venv": false,
-			"**/__pycache__": false,
-			"**/*.egg-info": false,
-			"build": false,
-			"test": true,
-			"tools/tyos_tools.egg-info": true,
-			"data/__bak": true,
-			"README.md": true,
-			"__esp_idf.json": true,
-			"src/modules/archive": true,
-			"docs": false,
-			"tools/py/build": true,
-			"src/ports/rp2/sdk": false,
-			"src/ports/rp2/picotool": true
-		},
 		"explorerExclude.backup": {},
 		"explorerExclude.showPicker": false,
 		"cortex-debug.openocdPath": "/home/tye/.config/Code/User/globalStorage/bmd.stm32-for-vscode/@xpack-dev-tools/openocd/0.12.0-4.1/.content/bin/openocd",
@@ -309,6 +425,11 @@
 		"cmake.configureOnOpen": false,
 		"cmake.parallelJobs": 0,
 		"cmake.buildDirectory": "${env:TYOS_DIR}/build",
+		"cmake.defaultActiveFolder": "${env:TYOS_DIR}",
+		"cmake.default.env": {
+			"TYOS_DIR": "${env:TYOS_DIR}",
+			"TYOS_PRESET": "${env:TYOS_PRESET}"
+		}
 	},
 	"extensions": {
 		"recommendations": [

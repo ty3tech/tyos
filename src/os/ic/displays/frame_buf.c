@@ -100,7 +100,8 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
             .height = height / (-self->bytes_per_px),
             .bounds_behavior = DATABOUNDS_ERROR
         });
-        
+        // TODO: should bin_writer_select accept an offset parameter?
+        self->writer.selection.offset = self->buffer_offset;
     } else {
         bin_writer_select(&self->writer, win_rect.width, self->bytes_per_px, (databounds_t) {
             .xoffset = x0,
@@ -109,6 +110,8 @@ void __frame_buf_set_addr_win(frame_buf_t *self, pt1_t x0, pt1_t y0, pt1_t width
             .height = height,
             .bounds_behavior = DATABOUNDS_ERROR
         });
+        // TODO: should bin_writer_select accept an offset parameter?
+        self->writer.selection.offset = self->buffer_offset;
     }
     self->reader.selection = self->writer.selection;
     self->reader.pos = 0;
@@ -226,7 +229,7 @@ static code_t __frame_buf_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1
             px_data &= ~(0x01 << divmod.remainder);
         }
 
-        (((byte_t*)self->writer.data->buf)[buf_index]) = px_data;
+        (((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index]) = px_data;
     } else if (bitdepth < 8) {
         // TODO: COLOR_MODE_GRAY111
     } else {
@@ -290,9 +293,9 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
         if ((__total_px / 8) == self->writer.data->size) {
             // fill the entire frame buffer with the color
             if (color_meets_mono_threshold(color)) {
-                memset(self->writer.data->buf, 0xff, self->writer.data->size);
+                memset(self->writer.data->buf + self->buffer_offset, 0xff, self->writer.data->size);
             } else {
-                memset(self->writer.data->buf, 0x00, self->writer.data->size);
+                memset(self->writer.data->buf + self->buffer_offset, 0x00, self->writer.data->size);
             }
             return CODE_SUCCESS;
         }
@@ -323,7 +326,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
                 bit_end = by == ybyte_end ? ybit_end : 8;
 
                 // start with the current data in the frame buffer to blend in the new color
-                px_data = ((byte_t*)self->writer.data->buf)[buf_index];
+                px_data = ((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index];
 
                 for (bit = bit_start; bit < bit_end; bit++) {
                     if (is_color) {
@@ -334,7 +337,7 @@ static code_t __frame_buf_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y
                 }
                 
                 // write the new color data back to the frame buffer
-                ((byte_t*)self->writer.data->buf)[buf_index] = px_data;
+                ((byte_t*)self->writer.data->buf + self->buffer_offset)[buf_index] = px_data;
             }
         }
     } else if (bitdepth < 8) {
@@ -446,11 +449,15 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
     self->width = width;
     self->height = height;
     self->display = config->display;
+    self->buffer_offset = config->buffer_offset;
     self->is_write_pending = false;
+    self->is_locked[0] = false;
+    self->is_locked[1] = false;
 #if OS_CAPS(IO_DMA)
     self->dma = NULL;
     self->is_dma_writing = false;
     self->auto_update_dma = false;
+    self->auto_update_func = NULL;
 #endif
 
 #if OS_CAPS(CORE_EVENTS)
@@ -479,7 +486,12 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
         self->buffers[0] = config->buffers[0];
     } else {
         info("frame_buf_init: allocating frame buffer of size %u bytes", buf_len);
-        self->buffers[0] = ibuf_alloc(buf_len, DATATYPE_BYTE);
+        if (self->display != NULL && self->display->alloc_frame_buf_bytes != NULL) {
+            self->buffers[0] = ibuf_from_memblock(self->display->alloc_frame_buf_bytes(self->display), DATATYPE_BYTE, true);
+        }
+        if (self->buffers[0] == NULL) { // display did not provide a buffer
+            self->buffers[0] = ibuf_alloc(buf_len, DATATYPE_BYTE);
+        }
     }
     
     if (config->buffers[1] != NULL) {
@@ -487,7 +499,12 @@ code_t frame_buf_init(frame_buf_t *self, display_dim_t width, display_dim_t heig
         self->buffers[1] = config->buffers[1];
     } else if (config->double_buffer) {
         info("frame_buf_init: allocating frame buffer of size %u bytes", buf_len);
-        self->buffers[1] = ibuf_alloc(buf_len, DATATYPE_BYTE);
+        if (self->display != NULL && self->display->alloc_frame_buf_bytes != NULL) {
+            self->buffers[1] = ibuf_from_memblock(self->display->alloc_frame_buf_bytes(self->display), DATATYPE_BYTE, true);
+        }
+        if (self->buffers[1] == NULL) { // display did not provide a buffer
+            self->buffers[1] = ibuf_alloc(buf_len, DATATYPE_BYTE);
+        }
     } else {
         self->buffers[1] = NULL;
     }
@@ -678,10 +695,11 @@ static code_t __frame_buf_set_dma(frame_buf_t *self, frame_buf_config_t *config)
         }
     }
 
-    // TODO: DMA_WORD_SIZE?
+    // TODO: DMA_WORD_SIZE? can we speed up tranfer by using 16 or 32 bit transfers?
+    // TODO: we intentionally don't apply the frame_buf_offset here (mainly due to how ssd1306 works and the need for an extra byte at the start of the transfer)
+    // we can make this configurable later if there's ever a use case for not wanting to include the offset bytes in the dma transfer
     try_fail(dma_ch_activate(self->dma, DMA_PERIPH_RAM, self->reader.data->buf,
         dma_dest_type, dma_dest, DMA_WORD_SIZE_8, self->reader.data->size));
-
 
     if (config->auto_update_dma) {
         if (config->auto_update_func == NULL) {
@@ -916,6 +934,23 @@ code_t frame_buf_write_to_display(frame_buf_t *self, display_t *display) {
     return __frame_buf_write_to_display_area(self, display, __frame_buf_current_write_index(self), &rect, self->writer.data->buf, self->writer.data->size);
     // return __frame_buf_write_to_display(self, display, __frame_buf_current_index(self));
 }
+
+float frame_buf_get_write_progress(frame_buf_t *self) {
+    validatec(self != NULL, CODE_NULL_REF);
+
+    if (self->dma == NULL) {
+        return self->is_write_pending ? 0.0f : 1.0f;
+    } else {
+        if (self->is_dma_writing) {
+            len_t remaining = hal_dma_ch_get_transfer_remaining(self->dma);
+            return 1.0f - ((float)remaining / (float)self->reader.data->size);
+        } else {
+            return 1.0f;
+        }
+    }
+}
+
+// hal_dma_ch_get_transfer_remaining
 
 // static code_t __frame_buf_write_to_display(frame_buf_t *self, display_t *display, uint8_t buf_index) {
 //     // if (!self->is_locked[buf_index]) {

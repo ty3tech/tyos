@@ -176,18 +176,68 @@ static code_t __display_init_frame_buf(display_t *display, frame_buf_t *frame_bu
 }
 
 static frame_buf_t *__display_create_frame_buf(display_t *display, frame_buf_config_t *config) {
-    frame_buf_t *frame_buf = mem->alloc(sizeof(frame_buf_t));
+    frame_buf_t *frame_buf = MALLOC(sizeof(frame_buf_t));
     if (frame_buf == NULL) {
         error(CODE_ALLOC_FAIL, "failed to alloc frame_buf_t");
         return NULL;
     }
-    if_not_try(frame_buf_from_display(frame_buf, display, config)) {
-        mem->free(frame_buf);
-        error(CODE_ERROR, "failed to init frame_buf_t");
-        return NULL;
+    if (display->init_frame_buf != NULL) {
+        if_not_try(display->init_frame_buf(display, frame_buf, config)) {
+            FREE(frame_buf);
+            error(CODE_ERROR, "failed to init frame_buf_t");
+            return NULL;
+        }
+        return frame_buf;
+    } else {
+        if_not_try(frame_buf_from_display(frame_buf, display, config)) {
+            FREE(frame_buf);
+            error(CODE_ERROR, "failed to init frame_buf_t");
+            return NULL;
+        }
     }
     return frame_buf;
 }
+
+static size_t __display_calc_frame_buf_size(display_t *display) {
+    if (display == NULL) {
+        error(CODE_NULL_REF, "display is NULL");
+        return 0;
+    }
+    validatec(display != NULL, CODE_NULL_REF);
+
+    size_t width = display->width;
+    size_t height = display->height;
+    size_t bpp = color_mode_bytes_per_px(display->surface.color_mode);
+
+    return width * height * bpp;
+}
+
+static memblock_t __display_alloc_frame_buf_bytes(display_t *display) {
+    if (display == NULL) {
+        error(CODE_NULL_REF, "display is NULL");
+        return MEMBLOCK_NULL;
+    }
+
+    size_t buf_size;
+    if (display->calc_frame_buf_size != NULL) {
+        buf_size = display->calc_frame_buf_size(display);
+    } else {
+        buf_size = __display_calc_frame_buf_size(display);
+    }
+
+    if (buf_size == 0) {
+        error(CODE_INVALID_STATE, "display frame buffer size is 0");
+        return MEMBLOCK_NULL;
+    }
+
+    memblock_t mb = MEMBLOCK_ALLOC(buf_size);
+    if (MEMBLOCK_IS_EMPTY(mb)) {
+        error(CODE_ALLOC_FAIL, "failed to alloc bytes_t for frame buffer");
+    }
+
+    return mb;
+}
+
 #endif
 
 code_t __display_get_serial_config_default(display_t *display, serial_config_t *out_config) {
@@ -261,12 +311,9 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->can_set_backlight = __display_caps_false;
     self->set_backlight = NULL;
     self->set_rotation = NULL;
-    self->get_serial_config = __display_get_serial_config_default;
+    self->get_serial_config = _OR_(params->get_serial_config, __display_get_serial_config_default);
+    self->set_color_mode = _OR_(params->set_color_mode, NULL);
 
-#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
-    self->create_frame_buf = __display_create_frame_buf;
-    self->init_frame_buf = __display_init_frame_buf;
-#endif
     self->set_addr_win = __display_set_addr_win;
     self->reset = __display_reset;
 
@@ -292,13 +339,12 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
     self->win.ystart = (driver->height - self->height) / 2;
 
 #if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
-    if (params->create_frame_buf != NULL) {
-        self->create_frame_buf = params->create_frame_buf;
-    }
-    if (params->init_frame_buf != NULL) {
-        self->init_frame_buf = params->init_frame_buf;
-    }
+    self->create_frame_buf = _OR_(params->create_frame_buf, __display_create_frame_buf);
+    self->init_frame_buf = _OR_(params->init_frame_buf, __display_init_frame_buf);
+    self->calc_frame_buf_size = _OR_(params->calc_frame_buf_size, __display_calc_frame_buf_size);
+    self->alloc_frame_buf_bytes = _OR_(params->alloc_frame_buf_bytes, __display_alloc_frame_buf_bytes);
 #endif
+
     if (params->set_rotation != NULL) {
         self->can_rotate = __display_caps_true;
         self->set_rotation = params->set_rotation;
@@ -307,13 +353,9 @@ code_t display_init(display_t *self, display_driver_t *driver, display_config_t 
         self->can_set_backlight = __display_caps_true;
         self->set_backlight = params->set_backlight;
     }
-    self->set_color_mode = params->set_color_mode;
     if (params->resolution != NULL) {
         self->width = params->resolution->width;
         self->height = params->resolution->height;
-    }
-    if (params->get_serial_config != NULL) {
-        self->get_serial_config = params->get_serial_config;
     }
 
     // TODO: set tl instead of using self->win.xstart/ystart?
@@ -421,124 +463,218 @@ static len_t __bits_per_px;
 static dim_t __total_px;
 // static pt1_t __px_offset;
 
-code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha) {
-    display_t *self = surface->impl;
-
-    // TODO: any way to support alpha blending? would need a display driver with read enabled...
-    bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
-
-    self->set_addr_win(self, x, y, 1, 1);
-
-    // TODO: test bitdepth == 1
-    if (bitdepth == 1) {
-        // TODO: this makes big assumptions about the ram format of the display
-        // currently this assumes "Vertical Addressimg Mode" in the way that it works
-        // for the ssd1309. This may not be the case for all displays, and this will
-        // need to be adjusted and a parameter will need to be set to indicate
-        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        divmodu32_result_t divmod = divmodu32(y, 8);
-        // pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
-
-        // TODO: SPI ssd1309 driver doesn't support read, so we have no way
-        // to know the color data here...
-        // start with the current data in the frame buffer to blend in the new color
-        // px_data = self->writer.data->buf[buf_index];
-        // byte_t px_data = self->writer.data->buf[buf_index];
-        byte_t px_data = 0;
-
-        if (color_meets_mono_threshold(color)) {
-            px_data |= (0x01 << divmod.remainder);
-        } else {
-            px_data &= ~(0x01 << divmod.remainder);
-        }
-
-        display_bus_write_data(&self->bus, &px_data, 1);
-    } else if (bitdepth < 8) {
-        // TODO: COLOR_MODE_GRAY111
+static code_t __display_alloc_px_data(display_t *self, dim_t w, dim_t h, byte_t **px_data, byte_t **px_data_start) {
+    if (self->driver->calc_px_buf_size != NULL) {
+        __total_px = self->driver->calc_px_buf_size(self, (size2_t){ .width = w, .height = h });
     } else {
-        __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
-            
-        display_bus_write_data(&self->bus, __px_buf, __buf_len);
+        int8_t bpp = color_mode_bytes_per_px(self->surface.color_mode);
+        if (bpp == 0) {
+            return error(CODE_INVALID_STATE, "invalid color mode for display");
+        }
+        if (bpp < 0) {
+            // negative bpp indicates bits per pixel instead of bytes per pixel
+            __total_px = (w * h) / (-bpp);
+        } else {
+            __total_px = (w * h) * bpp;
+        }
     }
-    
+
+    if (self->driver->alloc_px_buf != NULL) {
+        *px_data = self->driver->alloc_px_buf(self, __total_px);
+    }
+
+    if (*px_data == NULL) {
+        if (__total_px > CFG_IC_DISPLAYS_PX_BUF_MAX_STACK_SIZE) {
+            *px_data = MALLOC(__total_px);
+            validate_alloc(px_data);
+        }
+    }
+
     return CODE_SUCCESS;
 }
 
-code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
-    return display_draw_px_alpha(surface, x, y, color, 255);
-}
+// we use a macro here to allow for stack allocation of the pixel buffer and use
+// of local variables for tracking allocation state
+#define __DISPLAY_BEGIN_WRITE() \
+    byte_t *px_data = NULL; \
+    byte_t *px_data_start = NULL; \
+    bool is_allocd = false; \
+    try_fail(__display_alloc_px_data(self, w, h, &px_data, &px_data_start)); \
+    is_allocd = px_data != NULL; \
+    if (px_data == NULL) { \
+        if (CFG_IC_DISPLAYS_PX_BUF_ALWAYS_ALLOC) { \
+            px_data = MALLOC(__total_px); \
+        } else { \
+            byte_t tmp[__total_px]; \
+            px_data = tmp; \
+        } \
+    } \
+    if (px_data == NULL) { \
+        return error(CODE_ALLOC_FAIL, "failed to alloc px_data for fill_rect"); \
+    } else { \
+        if (self->driver->init_px_buf != NULL) { \
+            px_data_start = self->driver->init_px_buf(self, px_data, __total_px); \
+        } else { \
+            px_data_start = px_data; \
+        } \
+    }
+
+#define __DISPLAY_END_WRITE() \
+    code_t result = display_bus_write_data(&self->bus, px_data, __total_px); \
+    if (is_allocd) { \
+        TRY_FREE(px_data); \
+        px_data = NULL; \
+    } \
+    return result;
 
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color) {
     display_t *self = surface->impl;
     bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
-    __total_px = w * h;
 
     self->set_addr_win(self, x, y, w, h);
 
     // display_bus_data_mode(&self->bus);
     // display_bus_select(&self->bus, true);
 
-    // TODO: test bitdepth == 1
     if (bitdepth == 1) {
         bool is_color = color_meets_mono_threshold(color);
 
         if (w == self->width && h == self->height) {
-            byte_t px_data[__total_px / 8];
-            memset(px_data, is_color ? 0xff : 0x00, sizeof(px_data));
+            // special case logic for filling the entire screen, since this is a common
+            // operation and we can optimize it better than the general case
 
-            display_bus_write_data(&self->bus, px_data, sizeof(px_data));
+            __DISPLAY_BEGIN_WRITE();
+            
+            // if (self->driver->calc_px_buf_size != NULL) {
+            //     __total_px = self->driver->calc_px_buf_size(self, (size2_t){ .width = w, .height = h });
+            // } else {
+            //     __total_px = (w * h) / 8;
+            // }
 
-            return CODE_SUCCESS;
-        }
+            // byte_t *px_data = NULL;
+            // byte_t *px_data_start = NULL;
+            // bool is_allocd = false;
+            // // this has the potential to be a large allocation on the stack, but
+            // // it's the simplest way to do this for now. if this is a problem in the
+            // // future we can allocate a smaller buffer and write it multiple times
+            // // or malloc and free it, but both are more complex and slower.
+            // if (self->driver->alloc_px_buf != NULL) {
+            //     px_data = self->driver->alloc_px_buf(self, __total_px);
+            //     is_allocd = px_data != NULL;
+            // }
 
-        // TODO: this makes big assumptions about the ram format of the display
-        // currently this assumes "Vertical Addressimg Mode" in the way that it works
-        // for the ssd1309. This may not be the case for all displays, and this will
-        // need to be adjusted and a parameter will need to be set to indicate
-        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
-        divmodu32_result_t divmod = divmodu32(y, 8);
-        pt1_t ybyte_start = divmod.quotient;
-        pt1_t ybit_start = divmod.remainder;
-        divmod = divmodu32(y + h, 8);
-        pt1_t ybyte_end = divmod.quotient;
-        pt1_t ybit_end = divmod.remainder;
+            // if (px_data == NULL) {
+            //     if (__total_px > CFG_IC_DISPLAYS_PX_BUF_MAX_STACK_SIZE) {
+            //         px_data = MALLOC(__total_px);
+            //         validate_alloc(px_data);
+            //         is_allocd = true;
+            //     } else {
+            //         byte_t tmp[__total_px];
+            //         px_data = tmp;
+            //     }
+            // }
 
-        byte_t px_data = 0;
-        pt1_t bit = 0, bit_start = 0, bit_end = 0;
+            // if (px_data == NULL) {
+            //     return error(CODE_ALLOC_FAIL, "failed to alloc px_data for fill_rect");
+            // } else {
+            //     if (self->driver->init_px_buf != NULL) {
+            //         px_data_start = self->driver->init_px_buf(self, px_data, __total_px);
+            //     } else {
+            //         px_data_start = px_data;
+            //     }
+            // }
 
-        pt1_t bx, by;
-        // pt1_t buf_index, y_start_index, x_start_index;
+            memset(px_data_start, is_color ? 0xff : 0x00, __total_px);
 
-        for (bx = x; bx < (x + w); bx++) {
-            for (by = ybyte_start; by <= ybyte_end; by++) {
-                // buf_index = (bx * (self->height / 8)) + by;
+            // code_t result = display_bus_write_data(&self->bus, px_data, __total_px);
 
-                bit_start = by == ybyte_start ? ybit_start : 0;
-                bit_end = by == ybyte_end ? ybit_end : 8;
+            __DISPLAY_END_WRITE();
+        } else {
+            // TODO: this makes big assumptions about the ram format of the display
+            // currently this assumes "Vertical Addressimg Mode" in the way that it works
+            // for the ssd1309. This may not be the case for all displays, and this will
+            // need to be adjusted and a parameter will need to be set to indicate
+            // the order of bits, i.e. COL_PAGE vs ROW_PAGE
+            divmodu32_result_t divmod = divmodu32(y, 8);
+            pt1_t ybyte_start = divmod.quotient;
+            pt1_t ybit_start = divmod.remainder;
+            divmod = divmodu32(y + h, 8);
+            pt1_t ybyte_end = divmod.quotient;
+            pt1_t ybit_end = divmod.remainder;
 
-                // TODO: SPI ssd1309 driver doesn't support read, so we have no way
-                // to know the color data here...
-                // start with the current data in the frame buffer to blend in the new color
-                // px_data = self->writer.data->buf[buf_index];
+            pt1_t bit = 0, bit_start = 0, bit_end = 0;
 
-                px_data = 0;
+            byte_t px = 0;
+            pt1_t bx, by;
 
-                for (bit = bit_start; bit < bit_end; bit++) {
-                    if (is_color) {
-                        px_data |= (0x01 << bit);
-                    } else {
-                        px_data &= ~(0x01 << bit);
+            __DISPLAY_BEGIN_WRITE();
+            // byte_t *px_data = NULL; \
+            // byte_t *px_data_start = NULL; \
+            // bool is_allocd = false; \
+            // try_fail(__display_alloc_px_data(self, w, h, &px_data, &px_data_start)); \
+            // is_allocd = px_data != NULL; \
+            // if (px_data == NULL) { \
+            //     byte_t tmp[__total_px]; \
+            //     px_data = tmp; \
+            // } \
+            // if (px_data == NULL) { \
+            //     return error(CODE_ALLOC_FAIL, "failed to alloc px_data for fill_rect"); \
+            // } else { \
+            //     if (self->driver->init_px_buf != NULL) { \
+            //         px_data_start = self->driver->init_px_buf(self, px_data, __total_px); \
+            //     } else { \
+            //         px_data_start = px_data; \
+            //     } \
+            // }
+            
+            // byte_t *px = px_data_start;
+            // pt1_t buf_index, y_start_index, x_start_index;
+
+            for (bx = x; bx < (x + w); bx++) {
+                for (by = ybyte_start; by <= ybyte_end; by++) {
+                    // buf_index = (bx * (self->height / 8)) + by;
+                    // px = &px_data_start[buf_index];
+
+                    bit_start = by == ybyte_start ? ybit_start : 0;
+                    bit_end = by == ybyte_end ? ybit_end : 8;
+
+                    // TODO: SPI ssd1309 driver doesn't support read, so we have no way
+                    // to know the color data here...
+                    // start with the current data in the frame buffer to blend in the new color
+                    // px_data = px_data_start[buf_index];
+
+                    // px_data = 0;
+
+                    for (bit = bit_start; bit < bit_end; bit++) {
+                        if (is_color) {
+                            px |= (0x01 << bit);
+                        } else {
+                            px &= ~(0x01 << bit);
+                        }
                     }
+
+                    *px_data_start = px;
+                    px_data_start++;
                 }
-                
-                // write the new color data back to the frame buffer
-                display_bus_write_data(&self->bus, &px_data, 1);
             }
+
+            // if (px_data == px_data_start) {
+            //     return error(CODE_INVALID_STATE, "no pixel data written for fill_rect");
+            // }
+
+
+            // code_t result = display_bus_write_data(&self->bus, px_data, __total_px);
+
+            // BUG: for some reason, this code path does not work with a stack allocated px_data
+            // everything works fine up to this point, but the display_bus_write_data call
+            // does not recieve the correct data.
+            // mallocing the px_data works fine...
+            // the code path above (filling the entire screen) works fine with stack allocation....
+            // need to investigate further....
+            __DISPLAY_END_WRITE();
         }
     } else {
         __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
-
-
 
         // bitdepth_t bitdepth = color_mode_bit_depth(&surface->color_mode);
         
@@ -568,9 +704,6 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
         //     display_bus_write_data(&self->bus, __px_buf, __buf_len);
         // }
 
-
-
-
         if (__px_cnt > 1) {
             // some color modes (RGB444) split pixels across bytes, so half of the px is in one bytes,
             // and the other half is in the next meaning we need to make sure we aren't writing too many
@@ -596,8 +729,69 @@ code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, 
     return CODE_SUCCESS;
 }
 
+code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha) {
+    display_t *self = surface->impl;
+
+    // TODO: any way to support alpha blending? would need a display driver with read enabled...
+    bitdepth_t bitdepth = color_mode_bitdepth(surface->color_mode);
+
+    self->set_addr_win(self, x, y, 1, 1);
+
+    // TODO: test bitdepth == 1
+    if (bitdepth == 1) {
+        // TODO: this makes big assumptions about the ram format of the display
+        // currently this assumes "Vertical Addressimg Mode" in the way that it works
+        // for the ssd1309. This may not be the case for all displays, and this will
+        // need to be adjusted and a parameter will need to be set to indicate
+        // the order of bits, i.e. COL_PAGE vs ROW_PAGE
+        divmodu32_result_t divmod = divmodu32(y, 8);
+        // pt1_t buf_index = (x * (self->height / 8)) + divmod.quotient;
+
+        // TODO: SPI ssd1309 driver doesn't support read, so we have no way
+        // to know the color data here...
+        // start with the current data in the frame buffer to blend in the new color
+        // px_data = self->writer.data->buf[buf_index];
+        // byte_t px_data = self->writer.data->buf[buf_index];
+        // byte_t px_data = 0;
+
+        dim_t w = 1, h = 1;
+        __DISPLAY_BEGIN_WRITE();
+
+        if (color_meets_mono_threshold(color)) {
+            *px_data_start |= (0x01 << divmod.remainder);
+        } else {
+            *px_data_start &= ~(0x01 << divmod.remainder);
+        }
+
+        __DISPLAY_END_WRITE();
+    } else if (bitdepth < 8) {
+        // TODO: COLOR_MODE_GRAY111
+    } else {
+        __buf_len = color_get_bytes(&color, surface->color_mode, &__px_cnt, &__bits_per_px, __px_buf);
+            
+        display_bus_write_data(&self->bus, __px_buf, __buf_len);
+    }
+    
+    return CODE_SUCCESS;
+}
+
+code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color) {
+    return display_draw_px_alpha(surface, x, y, color, 255);
+}
+
+drawing_surface_t *display_get_surface(display_t *self) {
+    if (self == NULL) {
+        return NULL;
+    }
+    return &self->surface;
+}
+
 size2_t display_get_resolution(display_t *self) {
     return drawing_surface_get_dimensions(&self->surface, true);
+}
+
+drawing_surface_rotation_t display_get_rotation(display_t *display) {
+    return display->surface.rotation;
 }
 
 size2_t display_get_native_resolution(display_t *self) {

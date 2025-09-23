@@ -16,6 +16,9 @@
 #if OS_CAPS(CORE_LOG)
 
 
+#define CFG_CORE_LOG_MAX_MSG_LEN 512
+
+
 typedef struct __log_writer_state log_writer_state_t;
 typedef struct __ilog_writer ilog_writer_t;
 typedef struct __log_config log_config_t;
@@ -45,6 +48,7 @@ typedef struct __log_config {
     bool print_tag;
     bool panic_on_fatal;
     char *tag;
+    len_t max_msg_len;
     // TODO: this is awkward because it's really expecting the source of a component_log,
     // but it's not clear how to make that work from here without a circular dependency
     // since this will end up being called by the log_writer, not the component_log
@@ -84,6 +88,7 @@ typedef struct __log_config {
 
 #define LOG_CONFIG_DEFAULT \
     .threshold=LOG_VERBOSE, \
+    .max_msg_len=CFG_CORE_LOG_MAX_MSG_LEN, \
     .print_severity=true, \
     .print_tag=true, \
     .panic_on_fatal=true, \

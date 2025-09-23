@@ -478,10 +478,53 @@ typedef struct {
 
 // ******** STRUCTS ********
 
+// represents a contiguous block of memory with a starting pointer and size
+typedef struct {
+    // pointer to the start of the memory block
+    void *start;
+    // size of the memory block in bytes
+    size_t size;
+} memblock_t;
+#define MEMBLOCK_NULL ((memblock_t){ .start = NULL, .size = 0 })
+#define MEMBLOCK(_ptr, _size) ((memblock_t){ .start = _ptr, .size = _size })
+#define MEMBLOCK_IS_EMPTY(_block) (_block.start == NULL || _block.size == 0)
+#define MEMBLOCK_ALLOC(_size) MEMBLOCK(MALLOC(_size), _size)
+#define MEMBLOCK_ALLOC0(_size) MEMBLOCK(MALLOC0(_size), _size)
 
+// a sized array is an array of elements where the size of each element is known, and the number of elements is also known.
+// struct layout matches that of memblock_t for easy conversion between the two.
+typedef struct {
+    // pointer to where the array data starts
+    void *data;
+    // size of each element in the array
+    size_t size;
+    // number of elements in the array
+    len_t len;
+} sized_array_t;
 
+// a typed array is an array of elements where the type of each element is known, and the number of elements is also known.
+typedef struct {
+    // pointer to where the array data starts
+    void *data;
+    // datatype of each element in the array
+    datatype_t datatype;
+    // number of elements in the array
+    len_t len;
+} typed_array_t;
 
-
+// TODO: rename or remove, redundant with sized_array_t and typed_array_t? maybe a user wants an array
+// with both a known size and datatype for convenience and to not have to calculate size from datatype?
+// struct layout matches that of memblock_t for easy conversion between the two.
+typedef struct {
+    // pointer to where the array data starts
+    void *data;
+    // size of each element in the array
+    size_t size;
+    // number of elements in the array
+    len_t len;
+    // datatype of each element in the array
+    datatype_t datatype;
+} smart_array_t; 
 
 
 #define IDGEN_INIT { \

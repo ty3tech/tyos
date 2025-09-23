@@ -328,60 +328,15 @@ static const byte_t __ssd1306_set_addr_win_seq[] = {
     
     DBUS_CIVA(0x21, 0, 2), // set column address
     DBUS_CIVA(0x22, 2, 2), // set page address
-    DBUS_C(0x40), // set display start line to 0
+    // DBUS_R(0x40), // set display start line to 0
 
     DBUS_END_SEQ()             			
 };
 
-display_driver_t display_driver_ssd1306 = {
-    debug_name_init("ssd1306_driver")
-    .width = SSD1306_DRIVER_WIDTH,
-    .height = SSD1306_DRIVER_HEIGHT,
-    .supported_interfaces = {
-        .interfaces = (display_bus_interface_t[]){
-            DISPLAY_BUS_INTERFACE_PARALLEL6800,
-            DISPLAY_BUS_INTERFACE_PARALLEL8080,
-            DISPLAY_BUS_INTERFACE_SPI4,
-            DISPLAY_BUS_INTERFACE_SPI3,
-            DISPLAY_BUS_INTERFACE_I2C
-        },
-        .len = 5,
-    },
-    .max_speed_hz = FREQ_KHZ(400),
-    .supported_color_modes = {
-        .len = 1,
-        .modes = (color_mode_t[]){
-            COLOR_MODE_MONO
-        }
-    },
-    .mode_change = {
-        .mode_change_type = DBUS_MODE_CHANGE_TYPE_BYTE,
-        .bytes = {
-            .cmd_mode_byte = 0x00,
-            .args_mode_byte = NULLABLE(uint8, 0x00),
-            .data_mode_byte = 0x40,
-        }
-    },
-    .init_seq = __ssd1306_128x64_noname_init_seq_cpy,
-    .set_addr_win_seq = __ssd1306_set_addr_win_seq,
-    // use default sequences for the rest
-    .reset_seq = NULL,
-    // .cmd_mode_seq = __ssd1306_cmd_mode_seq,
-    .select_seq = NULL,
-    .deselect_seq = NULL,
-    // .data_mode_seq = __ssd1306_data_mode_seq,
-    // .cmd_mode = IO_PIN_ACTIVE_LOW,
-    // .rst_mode = IO_PIN_ACTIVE_LOW,
-    // .cs_mode = IO_PIN_ACTIVE_LOW,
-    // .dbus_cad = DBUS_CAD_011,
-    .use_seq_for_pin_ops = true,
-    .rst_interval_ms = 200,
-    // .serial_config = {
-    //     .baudrate = FREQ_KHZ(100),
-    //     .data_bits = SERIAL_DATABITS_8,
-    //     .stop_bits = SERIAL_STOP_BITS_1,
-    //     .parity = SERIAL_PARITY_NONE
-    // }
-};
+extern display_driver_t display_driver_ssd1306;
+
+
+code_t ssd1306_init_i2c(display_t *self, i2c_dev_t *i2c_dev, display_config_t *params);
+
 
 #endif

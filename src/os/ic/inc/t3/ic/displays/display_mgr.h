@@ -147,6 +147,7 @@ typedef struct {
     display_config_t display_config;
     display_t *display;
     impl_t *display_impl;
+    frame_buf_init_args_t frame_buf;
 } display_mgr_display_config_t;
 #define DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT \
     .driver_type = DISPLAY_DRIVER_NONE, \
@@ -155,6 +156,7 @@ typedef struct {
     .color_mode = COLOR_MODE_DEFAULT, \
     .bus_config = DISPLAY_MGR_BUS_CONFIG(), \
     .display_config = DISPLAY_CONFIG(), \
+    .frame_buf = FRAME_BUF_INIT_ARGS_NONE, \
     .display = NULL, \
     .display_impl = NULL
 #define DISPLAY_MGR_DISPLAY_CONFIG(...) CONFIG(display_mgr_display_config_t, DISPLAY_MGR_DISPLAY_CONFIG_DEFAULT OPT_VARGS(__VA_ARGS__))
@@ -169,8 +171,7 @@ typedef struct {
 
 typedef struct {
     arraylist_t displays;
-
-    display_t *default_display;
+    managed_display_t *default_display;
 } display_mgr_t;
 
 
@@ -178,8 +179,10 @@ code_t display_mgr_init(display_mgr_t *self);
 code_t display_mgr_add_display(display_mgr_t *self, display_mgr_display_config_t *config);
 code_t display_mgr_get_display(display_mgr_t *self, sindex_t index, display_t **out_display);
 sindex_t display_mgr_get_display_index(display_mgr_t *self, display_t *display);
-display_t *display_mgr_get_default(display_mgr_t *self);
+managed_display_t *display_mgr_get_default(display_mgr_t *self);
 code_t display_mgr_set_default(display_mgr_t *self, display_t *display);
+
+drawing_surface_t *managed_display_get_surface(managed_display_t *md);
 
 #if OS_CAPS(IC_DISPLAYS_SSD1306)
 code_t display_mgr_add_ssd1306_i2c(display_mgr_t *self, display_mgr_display_config_t *config);

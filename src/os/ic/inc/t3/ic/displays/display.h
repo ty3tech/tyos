@@ -7,6 +7,7 @@
 
 
 #include "t3/ic/displays/core.h"
+#include "t3/ic/displays/display_driver.h"
 #include "t3/core/stream.h"
 #include "t3/core/time.h"
 #include "t3/ic/displays/display_bus.h"
@@ -16,7 +17,10 @@
 #if OS_CAPS(IC_DISPLAYS)
 
 #define DISPLAY_INIT_ARGS_LEN 16
+#define CFG_IC_DISPLAYS_PX_BUF_MAX_STACK_SIZE 1024
+#define CFG_IC_DISPLAYS_PX_BUF_ALWAYS_ALLOC 0 // if set to 1, will always use heap allocation for pixel buffers instead of stack allocation
 
+typedef struct __display display_t;
 typedef bool (*display_caps_t)(struct __display *display);
 
 extern const display_caps_t display_caps_true;
@@ -59,17 +63,27 @@ typedef struct __display {
     display_dim_t height;
     // drawing_surface_rotation_t rotation;
     display_window_t win;
-    code_t (*set_addr_win)(struct __display *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
-    struct __frame_buf *(*create_frame_buf)(struct __display *display, struct __frame_buf_config *config);
-    code_t (*init_frame_buf)(struct __display *display, struct __frame_buf *frame_buf, struct __frame_buf_config *config);
-    code_t (*reset)(struct __display *self);
+    code_t (*set_addr_win)(display_t *display, display_dim_t x0, display_dim_t y0, display_dim_t w, display_dim_t h);
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
+    size_t (*calc_frame_buf_size)(display_t *display);
+    memblock_t (*alloc_frame_buf_bytes)(display_t *display);
+    frame_buf_t *(*create_frame_buf)(display_t *display, frame_buf_config_t *config);
+    code_t (*init_frame_buf)(display_t *display, frame_buf_t *frame_buf, frame_buf_config_t *config);
+#endif
+    code_t (*reset)(display_t *self);
+    // TODO: start storing caps fields like these in a sub-structure for organization?
+    // struct {
+    //     display_caps_t can_scroll;
+    //     display_caps_t can_rotate;
+    //     display_caps_t can_set_backlight;
+    // } caps;
     display_caps_t can_scroll;
     display_caps_t can_rotate;
     display_caps_t can_set_backlight;
-    code_t (*set_rotation)(struct __display *display, drawing_surface_rotation_t rot);
-    code_t (*set_backlight)(struct __display *display, float brightness);
-    code_t (*set_color_mode)(struct __display *display, color_mode_t color_mode);
-    code_t (*get_serial_config)(struct __display *display, serial_config_t *out_config);
+    code_t (*set_rotation)(display_t *display, drawing_surface_rotation_t rot);
+    code_t (*set_backlight)(display_t *display, float brightness);
+    code_t (*set_color_mode)(display_t *display, color_mode_t color_mode);
+    code_t (*get_serial_config)(display_t *display, serial_config_t *out_config);
     impl_t impl;
     display_state_t *state;
 } display_t;
@@ -79,18 +93,31 @@ typedef struct {
     drawing_surface_rotation_t rotation;
     size2_t *resolution;
     color_mode_t color_mode;
-    code_t (*set_rotation)(struct __display *display, drawing_surface_rotation_t rot);
-    code_t (*set_backlight)(struct __display *display, float brightness);
-    code_t (*init_frame_buf)(struct __display *display, struct __frame_buf *frame_buf, struct __frame_buf_config *config);
-    code_t (*set_color_mode)(struct __display *display, color_mode_t color_mode);
-    struct __frame_buf *(*create_frame_buf)(struct __display *display, struct __frame_buf_config *config);
-    code_t (*dispose)(struct __display *display);
+    code_t (*set_rotation)(display_t *display, drawing_surface_rotation_t rot);
+    code_t (*set_backlight)(display_t *display, float brightness);
+    code_t (*set_color_mode)(display_t *display, color_mode_t color_mode);
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
+    size_t (*calc_frame_buf_size)(display_t *display);
+    memblock_t (*alloc_frame_buf_bytes)(display_t *display);
+    frame_buf_t *(*create_frame_buf)(display_t *display, frame_buf_config_t *config);
+    code_t (*init_frame_buf)(display_t *display, frame_buf_t *frame_buf, frame_buf_config_t *config);
+#endif
+    code_t (*dispose)(display_t *display);
     byte_t *init_args;
-    byte_t *(*get_init_args)(struct __display *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]);
-    code_t (*get_serial_config)(struct __display *display, serial_config_t *out_config);
+    byte_t *(*get_init_args)(display_t *display, byte_t init_args_data[DISPLAY_INIT_ARGS_LEN]);
+    code_t (*get_serial_config)(display_t *display, serial_config_t *out_config);
     display_bus_config_t bus_params;
 } display_config_t;
-
+#if OS_CAPS(IC_DISPLAYS_FRAME_BUF)
+#define DISPLAY_FRAME_BUF_CONFIG_DEFAULTS \
+    .init_frame_buf = NULL, \
+    .calc_frame_buf_size = NULL, \
+    .alloc_frame_buf_bytes = NULL, \
+    .create_frame_buf = NULL, \
+    .init_frame_buf = NULL
+#else
+#define DISPLAY_FRAME_BUF_CONFIG_DEFAULTS
+#endif
 #define DISPLAY_CONFIG_DEFAULTS \
     .display_impl = NULL, \
     .rotation = DRAWING_SURFACE_ROTATION_0, \
@@ -100,7 +127,7 @@ typedef struct {
     .set_backlight = NULL, \
     .init_frame_buf = NULL, \
     .set_color_mode = NULL, \
-    .create_frame_buf = NULL, \
+    DISPLAY_FRAME_BUF_CONFIG_DEFAULTS, \
     .dispose = NULL, \
     .init_args = NULL, \
     .get_init_args = NULL, \
@@ -133,11 +160,13 @@ code_t display_draw_px(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t col
 code_t display_draw_px_alpha(drawing_surface_t *surface, pt1_t x, pt1_t y, color_t color, uint8_t alpha);
 code_t display_fill_rect(drawing_surface_t *surface, pt1_t x, pt1_t y, dim_t w, dim_t h, color_t color);
 code_t display_draw(display_t *self, rect2_t *area, byte_t *px_map);
+drawing_surface_t *display_get_surface(display_t *self);
 display_orientation_t display_get_native_orientation(display_t *display);
 display_orientation_t display_get_orientation(display_t *display);
 size2_t display_get_resolution(display_t *display);
 pt2_t display_get_win_offset(display_t *self);
 bounds2_t display_get_bounds(display_t *display);
+drawing_surface_rotation_t display_get_rotation(display_t *display);
 code_t display_reset(display_t *display, bool hard_reset);
 code_t display_reinit(display_t *self, byte_t *init_args);
 

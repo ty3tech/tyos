@@ -74,7 +74,12 @@ code_t irq_enable(irq_t *self) {
     set_flags(self->flags, IRQ_FLAG_ENABLED, true);
     code_t result = hal_irq_enable(self);
     if (self->handler == NULL) {
-        warn("irq_enable: irq[%i] handler is not set after being enabled", self->inst_num);
+        // TODO: is it a problem if the handler is still NULL here?
+        // some ports may set the handler internally and not expose it to the user,
+        // and communicate handlers through events only, for example GPIO irqs on the rp2xxx
+        // has an internal handler that is provided the event mask and pin number, 
+        // and then emits events through the event manager
+        // warn("irq_enable: irq[%i] handler is not set after being enabled", self->inst_num);
     } else {
         // set_flags(self->flags, RP2_IRQ_FLAGS_HANDLER_SET, true); 
     }

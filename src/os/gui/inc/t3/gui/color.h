@@ -421,6 +421,7 @@ typedef struct {
 #define COLOR_PALETTE_CONFIG(...) CONFIG(color_palette_config_t, COLOR_PALETTE_CONFIG_DEFAULTS OPT_VARGS(__VA_ARGS__))
 #define COLOR_PALETTE(...) (color_palette_t){ __VA_ARGS__ }
 
+#define COLOR_MONO_CHANNEL_THRESHOLD 16
 #define color_meets_mono_threshold(color) \
 (color >= MONO_THRESHOLD)
 
@@ -449,14 +450,16 @@ len_t color_get_bytes(color_t *color, color_mode_t color_mode, len_t *out_px_cnt
 len_t color_pack_bytes(color_t *color, color_mode_t color_mode, dim_t total_px, 
     pt1_t px_start, pt1_t *px_offset, uint8_t *px_buf);
 bitdepth_t color_mode_bitdepth(color_mode_t color_mode);
-slen_t color_mode_bytes_per_px(color_mode_t color_mode);
+// returns negative value to indicate bits per pixel instead of bytes per pixel for bit depths < 8
+int8_t color_mode_bytes_per_px(color_mode_t color_mode);
 void color_set_mono_threshold(color_t threshold);
 datatype_t bitdepth_to_datatype(bitdepth_t bd);
 color_t color_bitdepth_convert(color_t *self, bitdepth_t target_bitdepth);
 #if OS_CAPS(CORE_NULLABLE)
 void nullable_color_set(nullable_color_t *self, color_t value);
 #endif
-slen_t bitdepth_bytes_per_px(bitdepth_t bd);
+// returns negative value to indicate bits per pixel instead of bytes per pixel for bit depths < 8
+int8_t bitdepth_bytes_per_px(bitdepth_t bd);
 
 code_t color_get_channels(color_t *self, color_mode_t color_mode, color_channels_t *out_channels);
 code_t color_channels_convert(color_channels_t *channels, color_mode_t color_mode, color_t *out_color);

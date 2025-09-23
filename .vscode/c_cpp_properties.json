@@ -3,17 +3,11 @@
         {
             "name": "CMake RP2",
             "includePath": [
-                "${workspaceFolder}/**",
-                "${env:T3_DIR}/**",
-                "${workspaceFolder}/../gtrpal/**",
-                "${workspaceFolder}/../locky/**",
-                "${workspaceFolder}/../tundrata/**",
-                "${workspaceFolder}/../srsense/**",
+                "${env:TYOS_DIR}/src/**",
                 "/usr/lib/gcc/arm-none-eabi/**",
                 "${workspaceFolder}/src/ports/rp2/sdk/**",
                 "${workspaceFolder}/src/ports/esp32/sdk/**"
             ],
-            "defines": [],
             "compilerPath": "/usr/bin/arm-none-eabi-gcc",
             "cStandard": "gnu11",
             "cppStandard": "gnu++11",

@@ -523,11 +523,36 @@ ibuf_t *ibuf_wrap(void *buf, len_t len, datatype_t datatype, bool allocd) {
     return bytes;
 }
 
+ibuf_t *ibuf_from_memblock(memblock_t block, datatype_t datatype, bool allocd) {
+    if (block.start == NULL || block.size == 0) {
+        error(CODE_INVALID_ARGS, "ibuf_from_memblock: invalid block data or size");
+        return NULL;
+    }
+    return ibuf_wrap(block.start, block.size, datatype, allocd);
+}
+
+ibuf_t *ibuf_from_sized_array(sized_array_t array, datatype_t datatype, bool allocd) {
+    if (array.data == NULL || array.size == 0) {
+        error(CODE_INVALID_ARGS, "ibuf_from_sized_array: invalid array data or size");
+        return NULL;
+    }
+    return ibuf_wrap(array.data, array.size, datatype, allocd);
+}
+
+ibuf_t *ibuf_from_typed_array(typed_array_t array, bool allocd) {
+    if (array.data == NULL || array.datatype == DATATYPE_UNKNOWN) {
+        error(CODE_INVALID_ARGS, "ibuf_from_typed_array: invalid array data or type");
+        return NULL;
+    }
+    return ibuf_wrap(array.data, datatype_get_size(array.datatype, 0, array.data), array.datatype, allocd);
+}
+
 void ibuf_init(ibuf_t *buf, void *pdata, len_t size, datatype_t datatype, bool allocd) {
     buf->buf = pdata;
     buf->size = size;
     buf->allocd = allocd;
     buf->datatype = datatype;
+
     // TODO: assume we want to 0 out the buffer?
     // memset(buf, 0, len);
 }
@@ -1026,6 +1051,9 @@ void bin_reader_init(bin_reader_t *self, ibuf_t *data, len_t len, databounds_beh
     self->bounds_behavior = bounds_behavior;
     self->direction = DATA_DIRECTION_FORWARD;
     self->follow_target = NULL;
+    self->selection = (data_selection_t) {0};
+    self->data = NULL;
+    self->pos = 0;
 
     if (data == NULL) {
         data = ibuf_alloc(len, DATATYPE_UINT8);
@@ -1100,7 +1128,7 @@ len_t bin_read_selection(bin_reader_t *self, len_t offset, len_t size, void *des
             if (offset > 0) {
                 offset--;
             } else {
-                buf_pos = (((self->selection.bounds.yoffset + ypos) * self->selection.width) + (self->selection.bounds.xoffset + xpos)) * self->selection.bytes_per_unit;
+                buf_pos = self->selection.offset + ((((self->selection.bounds.yoffset + ypos) * self->selection.width) + (self->selection.bounds.xoffset + xpos)) * self->selection.bytes_per_unit);
                 if (buf_pos >= self->data->size) {
                     return CODE_SUCCESS;
                 }
@@ -1272,6 +1300,9 @@ void bin_writer_init(bin_writer_t *self, ibuf_t *data, len_t len, databounds_beh
     self->bounds_behavior = bounds_behavior;
     self->direction = DATA_DIRECTION_FORWARD;
     self->follow_target = NULL;
+    self->selection = (data_selection_t) {0};
+    self->data = NULL;
+    self->pos = 0;
 
     if (data == NULL) {
         data = ibuf_alloc(len, DATATYPE_UINT8);
@@ -1338,7 +1369,7 @@ code_t bin_fill_selection(bin_writer_t *self, void *pattern, len_t pattern_size)
     }
     
     len_t row_len = self->selection.bounds.width;
-    len_t row_bytes = row_len * self->selection.bytes_per_unit;
+    len_t row_bytes = self->selection.offset + (row_len * self->selection.bytes_per_unit);
     byte_t pattern_row[row_bytes];
     // fill a temp buf representing one full row of data
     bytes_fill(pattern_row, row_bytes, 0, pattern, pattern_size, row_bytes);
